@@ -10,9 +10,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const STORE = 'me/private';
 const DOC = 'One.\n\nTwo.\n\nThree.\n\nFour.\n';
@@ -20,26 +19,14 @@ const CALL = { id: 'c0ffee01-doc', session: 'c0ffee01', kind: 'documentation', q
   brief: 'Tidy the doc.', file: 'me/widget@main:docs/x.md', recommend: 'Apply all three',
   edits: [{ from: 'One.', to: 'First.', why: 'clearer', notes: [{ kind: 'clarify', text: 'reads poorly' }] }, { from: 'Two.', to: 'Second.', background: 'Two reads as a count on 2026-10-29.', proposal: 'Names the **order** with `Second`.' }, { from: 'Gone.', to: 'Nothing.' },
           { from: 'Three.\n\nFour.', to: 'Third.\n\nFourth.', notes: [{ kind: 'clarify', text: 'reads poorly' }, { kind: 'correct', text: 'says the wrong count' }] }] };
-const puts = [];
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; }
-  async get(p) {
-    if (this.repo === 'me/widget' && p === 'docs/x.md') return { text: DOC };
-    if (this.repo === STORE && p === 'user-calls/c0ffee01-doc.json') return { text: JSON.stringify(CALL) };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(p, o = {}) {
-    if (p === '/user') return { login: 'owner' };
-    if (o.method === 'PUT') { puts.push({ repo: this.repo, path: p, body: JSON.parse(o.body) }); return {}; }
-    return {};
-  }
-  static FRESH = { cache: 'no-store' };
-  static toBase64 = (s) => Buffer.from(s, 'utf8').toString('base64');
-}
+const AT = STORE + ':user-calls/c0ffee01-doc.json', ANSWERS = 'user-calls/c0ffee01-doc.answers.jsonl';
+const gh = fakeGH({ files: { 'me/widget:docs/x.md': DOC, [AT]: CALL }, answers: { '/user': { login: 'owner' } } });
+// The answer line the last write put at the end of its file.
+const written = () => JSON.parse(gh.writes.at(-1).text.trim().split('\n').pop());
 
 const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
   <div id="form" x-data="userCallForm(window.__form)"></div></body></html>` });
-window.GH = FakeGH;
+window.GH = gh.GH;
 // jsdom has no layout: a scroll is recorded, by the element it would bring into view.
 // A row's tap scrolls the document pane alone (owner, 2026-11-14): the test
 // below records the pane's scrollTo, and scrollIntoView, which would also move
@@ -48,9 +35,6 @@ const walked = [];
 window.Element.prototype.scrollIntoView = function () { walked.push(this); };
 window.TOKEN = 'tkn';
 window.gh = { load: async () => {} };
-// The marks are the shared kit's, so the form draws what every call draws.
-window.eval(readFileSync(new URL('../../lib/kits/call-marks.js', import.meta.url), 'utf8'));
-window.AssistantMark = { shortBranch: (b) => String(b || '') };
 // md-diff's own suite holds its drawing; here it draws one container per
 // changed block, with the host's actions as buttons, as the real one does.
 const drawn = [];
@@ -85,20 +69,22 @@ window.MdSurface = { patch: (p, a, b) => 'PATCH ' + p + ' ' + JSON.stringify(b) 
 const heads = [];
 window.__form = { src: STORE + ':user-calls/c0ffee01-doc.json', onHead: (hd) => heads.push(hd), listed: true };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/call-answer.js', 'lib/kits/panel-tip.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
-}
-for (const p of ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/alpineComponents/user-call-form.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/kits/call-marks.js', 'lib/kits/call-answer.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
+  'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
-const until = async (ok) => { for (let i = 0; i < 80 && !ok(); i++) await tick(2); return ok(); };
-await until(() => data().doc.ready && root().querySelectorAll('[data-md-diff-change]').length === 4);
+await until(() => data().doc.ready && root().querySelectorAll('[data-md-diff-change]').length === 4, 'the four changes to be drawn');
+// Every edit back to undecided, no note, nothing written: where a deciding case starts.
+const undecided = async () => {
+  const doc = data().doc;
+  doc.sent = doc.sentKey = '';
+  doc.dec = doc.status.map((x) => (x === 'staged' ? 'open' : x));
+  doc.notes = doc.status.map(() => '');
+  doc.note = '';
+  data().docPaint();
+  gh.writes.length = 0;
+  await tick(2);
+};
 const box = (n) => root().querySelector(`[data-doc-mark][data-doc-edit="${n}"]`)?.closest('[data-md-diff-change]');
 const act = (n, a) => box(n).querySelector(`[data-act="${a}"]`).click();
 const mark = (n) => root().querySelector(`[data-doc-mark][data-doc-edit="${n}"]`);
@@ -209,7 +195,8 @@ test('the edits are listed at the top, each with its summary, and a tap scrolls 
   assert.equal(walked.length, 0, 'and only the pane: nothing walks the ancestors, so a deck around the call stays on it (owner, 2026-11-14)');
   assert.equal(data().docActive, 1);
   assert.match(rows[1].className, /bg-primary\/10/, 'and its row is marked by its background (owner, 2026-11-14)');
-  assert.doesNotMatch(rows[1].className, /inset_3px/, 'with no bar at its edge');
+  // own way: the owner's decision is about the bar itself, which jsdom shows only as a class
+  assert.doesNotMatch(rows[1].className, /(^|[\s:])(border-(l|s)|inset-shadow|inset-ring|shadow|ring)\b/, 'with no bar at its edge');
   assert.ok(box(2).hasAttribute('data-md-diff-here'), 'its container is selected in md-diff, so the tap shows even with the edit in view');
   assert.equal(root().querySelectorAll('[data-md-diff-here]').length, 1, 'and only it');
   assert.match(rows[1].querySelector('[data-doc-row-n]').className, /bg-primary\/15 text-primary/, 'its number keeps its tint');
@@ -324,6 +311,7 @@ test('the list shows in Changes only, the one view that draws the edits', async 
 });
 
 test('an edit md-diff draws as several changes names it on each, under the one decision', async () => {
+  await undecided();
   const marks = () => [...root().querySelectorAll('[data-doc-mark][data-doc-edit="4"]')];
   assert.equal(marks().length, 2, 'a two-block edit is two containers');
   assert.deepEqual(marks().map((m) => m.textContent), ['Edit 4 · 1 of 2', 'Edit 4 · 2 of 2'], 'each container names its edit and its place');
@@ -332,8 +320,6 @@ test('an edit md-diff draws as several changes names it on each, under the one d
   await tick(2);
   assert.deepEqual(marks().map((m) => m.dataset.decision), ['discarded', 'discarded'], 'both containers show the decision');
   assert.deepEqual(marks().map((m) => m.textContent), ['Edit 4 · 1 of 2 · discarded', 'Edit 4 · 2 of 2 · discarded']);
-  act(4, 'Discard');
-  await tick(2);
 });
 
 test('an edit the file cannot place says why, under the document, with no container', () => {
@@ -343,6 +329,7 @@ test('an edit the file cannot place says why, under the document, with no contai
 });
 
 test('nothing records until every staged edit is decided, and a decision stays marked', async () => {
+  await undecided();
   assert.equal(send().disabled, true);
   assert.match(send().textContent, /3 to decide/);
   act(1, 'Keep');
@@ -357,34 +344,32 @@ test('nothing records until every staged edit is decided, and a decision stays m
 });
 
 test('one edit still open with no notes keeps Record disabled and sends nothing', async () => {
+  await undecided();
   act(1, 'Keep');
   act(2, 'Discard');
   await tick(2);
-  const before = puts.length;
   assert.equal(send().disabled, true, 'one undecided edit blocks the record');
   assert.match(send().textContent, /1 to decide/);
   await data().sendDoc();
-  assert.equal(puts.length, before, 'sendDoc writes nothing while an edit is open');
-  act(1, 'Keep');
-  act(2, 'Discard');
-  await tick(2);
+  assert.equal(gh.writes.length, 0, 'sendDoc writes nothing while an edit is open');
 });
 
 test('Old and New draw the whole file as it stands and as proposed; Changes keeps its decisions', async () => {
+  await undecided();
   act(1, 'Keep');
   await tick(2);
-  const view = (v) => root().querySelector(`[data-doc-view="${v}"]`).click();
-  view('old');
-  await until(() => drawn.length >= 2);
+  const view = (v) => {
+    const before = drawn.length;
+    root().querySelector(`[data-doc-view="${v}"]`).click();
+    return until(() => drawn.length > before, `${v} to be drawn`);
+  };
+  await view('old');
   assert.deepEqual(drawn.at(-1), { a: DOC, b: DOC }, 'the file as it stands');
-  view('new');
-  await until(() => drawn.length >= 3);
+  await view('new');
   assert.deepEqual(drawn.at(-1), { a: 'First.\n\nSecond.\n\nThird.\n\nFourth.\n', b: 'First.\n\nSecond.\n\nThird.\n\nFourth.\n' }, 'the file with every edit');
-  view('changes');
-  await until(() => mark(1));
+  await view('changes');
+  await until(() => mark(1), 'the marks to be drawn');
   assert.equal(mark(1).dataset.decision, 'confirmed', 'a decision survives the switch');
-  act(1, 'Keep');
-  await tick(2);
   assert.equal(root().querySelector('[data-doc-file]'), null, 'no link out to the file');
 });
 
@@ -412,14 +397,15 @@ test("an edit's label carries a book for its background, and no bulb anywhere", 
 });
 
 test('a note sends back while edits are still open, with no patch, and the call stays answerable', async () => {
+  await undecided();
   assert.equal(send().disabled, true, 'nothing typed, nothing to send');
   data().doc.note = 'remove this passage rather than reverse it';
   await tick(2);
   assert.equal(send().disabled, false);
   assert.match(send().textContent, /Send notes/);
   send().click();
-  await until(() => puts.length);
-  const line = JSON.parse(Buffer.from(puts[0].body.content, 'base64').toString('utf8').trim().split('\n').pop());
+  await until(() => gh.writes.length);
+  const line = written();
   assert.equal(line.answer, '3 open, 1 stale');
   assert.equal(line.note, 'remove this passage rather than reverse it');
   assert.equal(line.patch, undefined, 'an open edit is not taken out of the branch as though discarded');
@@ -432,13 +418,12 @@ test('a note sends back while edits are still open, with no patch, and the call 
   data().doc.note = 'remove this passage rather than reverse it, please';
   await tick(2);
   assert.equal(send().disabled, false, 'a changed note can be sent');
-  data().doc.note = '';
-  puts.length = 0;
-  await tick(2);
+  await undecided();
   assert.equal(send().disabled, true);
 });
 
 test('the answer line is the one Dictate and the Docs tab write, with the kept edits as a patch', async () => {
+  await undecided();
   act(1, 'Keep');
   act(2, 'Discard');
   act(4, 'Keep');
@@ -449,10 +434,10 @@ test('the answer line is the one Dictate and the Docs tab write, with the kept e
   note.dispatchEvent(new window.Event('input'));
   assert.equal(send().disabled, false);
   send().click();
-  await until(() => puts.length);
-  const put = puts[0], line = JSON.parse(Buffer.from(put.body.content, 'base64').toString('utf8').trim());
+  await until(() => gh.writes.length);
+  const put = gh.writes[0], line = written();
   assert.equal(put.repo, STORE);
-  assert.equal(put.path, 'contents/user-calls/c0ffee01-doc.answers.jsonl');
+  assert.equal(put.path, ANSWERS);
   assert.equal(line.answer, '2 confirmed, 1 discarded, 1 stale');
   assert.deepEqual(line.decisions, [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'discarded', note: 'keep the number' },
                                     { edit: 3, decision: 'stale' }, { edit: 4, decision: 'confirmed' }]);
@@ -469,6 +454,7 @@ test('the answer line is the one Dictate and the Docs tab write, with the kept e
 // there, each holding its own document, are held to their own fields, and
 // the scope around them keeps its own.
 test('forms mounted inside another scope keep their fields to themselves', async () => {
+  delete gh.files[`${STORE}@main:${ANSWERS}`];   // unanswered, so each form draws its edits
   const outer = window.document.createElement('div');
   outer.setAttribute('x-data', "{ _notes: 'the host\\'s' }");
   outer.innerHTML = '<div data-n="1" x-data="userCallForm(window.__form)"></div><div data-n="2" x-data="userCallForm(window.__form)"></div>';
@@ -491,13 +477,13 @@ test('forms mounted inside another scope keep their fields to themselves', async
 // writes: every staged edit kept, any other standing kept as it stands, and
 // the kept edits as the patch, beside the call file.
 test('releaseCall records what the form\'s Release records, with no form mounted', async () => {
-  puts.length = 0;
+  gh.writes.length = 0;
   const c = { ...CALL, open: true, _repo: STORE, _ref: 'main', _path: 'user-calls/c0ffee01-doc.json' };
   const entry = await window.UserCallForm.releaseCall(c, { token: 't' });
-  assert.equal(puts.length, 1, 'one write');
-  const put = puts[0], line = JSON.parse(Buffer.from(put.body.content, 'base64').toString('utf8').trim().split('\n').pop());
+  assert.equal(gh.writes.length, 1, 'one write');
+  const put = gh.writes[0], line = written();
   assert.equal(put.repo, STORE);
-  assert.equal(put.path, 'contents/user-calls/c0ffee01-doc.answers.jsonl');
+  assert.equal(put.path, ANSWERS);
   assert.equal(line.answer, '3 confirmed, 1 stale');
   assert.deepEqual(line.decisions, [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'confirmed' },
                                     { edit: 3, decision: 'stale' }, { edit: 4, decision: 'confirmed' }]);
@@ -506,7 +492,7 @@ test('releaseCall records what the form\'s Release records, with no form mounted
   assert.equal(line.patch, 'PATCH docs/x.md ' + JSON.stringify('First.\n\nSecond.\n\nThird.\n\nFourth.\n'));
   assert.equal(entry.answer, line.answer, 'it resolves to the line it wrote');
   await assert.rejects(window.UserCallForm.releaseCall({ ...c, open: false }), /already answered/, 'an answered call is left alone');
-  assert.equal(puts.length, 1);
+  assert.equal(gh.writes.length, 1);
 });
 
 // The Docs view's Approve and a document reading's Record hand releaseCall the
@@ -514,19 +500,19 @@ test('releaseCall records what the form\'s Release records, with no form mounted
 // line the form would: each staged edit as decided, one left out still open,
 // so no patch while one is, and an edit standing any other way as it stands.
 test('releaseCall takes the chips\' decisions in place of confirming every staged edit', async () => {
-  puts.length = 0;
+  gh.writes.length = 0;
   const c = { ...CALL, open: true, _repo: STORE, _ref: 'main', _path: 'user-calls/c0ffee01-doc.json' };
   await window.UserCallForm.releaseCall(c, { token: 't', decisions: ['confirmed', 'discarded', 'confirmed', 'confirmed'],
                                              notes: ['', 'not this one', '', ''], note: 'As marked.', comment: false });
-  let line = JSON.parse(Buffer.from(puts[0].body.content, 'base64').toString('utf8').trim().split('\n').pop());
+  let line = written();
   assert.deepEqual(line.decisions, [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'discarded', note: 'not this one' },
                                     { edit: 3, decision: 'stale' }, { edit: 4, decision: 'confirmed' }],
     'a staged edit as decided, a stale one as it stands');
   assert.equal(line.note, 'As marked.');
   assert.equal(line.patch, 'PATCH docs/x.md ' + JSON.stringify('First.\n\nTwo.\n\nThird.\n\nFourth.\n'), 'the discarded edit keeps main\'s text in the patch');
-  puts.length = 0;
+  gh.writes.length = 0;
   await window.UserCallForm.releaseCall(c, { token: 't', decisions: ['confirmed'] });
-  line = JSON.parse(Buffer.from(puts[0].body.content, 'base64').toString('utf8').trim().split('\n').pop());
+  line = written();
   assert.deepEqual(line.decisions.map((d) => d.decision), ['confirmed', 'open', 'stale', 'open'], 'an edit left out stays open');
   assert.equal(line.patch, undefined, 'and no patch is written while one is');
 });

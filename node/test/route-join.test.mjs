@@ -21,29 +21,31 @@
 // pane's aggregates read off the rows rather than off the manifest.
 //
 // The shell's own half is a memo (which ref the join was read at, and whether
-// it has been tried), so the stub below implements it the way app/index.html
-// does. That page is not loadable here, which is the reason the fetching is in
-// a kit at all rather than beside the state.
+// it has been tried), run here from app/index.html itself through shell.mjs.
 //
-// No network, no pixels: GH is stubbed and answers from a fixture.
+// No network, no pixels: a fake GitHub answers from a fixture.
 
-import test from 'node:test';
+import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { MAP_FILES, mapScope } from './map-source.mjs';
+import { makeShell } from './shell.mjs';
 
+// Declared in an order the ranking has to change, with the shell among one
+// route's files.
 const MANIFEST = {
   shell: 'app/index.html',
   shellNote: 'every route’s file, so no route’s signal',
   groups: [{ key: 'estate', label: 'Estate', gloss: 'above any repo' }],
   routes: [
+    { key: 'landing', address: '?repo=owner/name', label: 'Landing', group: 'estate',
+      what: 'a repo front door', files: [], note: 'inline in the shell' },
     { key: 'map', address: '?view=map', label: 'Map', group: 'estate', what: 'the coordination layer',
       files: ['lib/alpineComponents/map.js'] },
     { key: 'sessions', address: '?view=sessions', label: 'Sessions', group: 'estate',
       what: 'the work that made the branches',
-      files: ['lib/alpineComponents/estate.js', 'lib/kits/repo-sessions-cache.js'] },
-    { key: 'landing', address: '?repo=owner/name', label: 'Landing', group: 'estate',
-      what: 'a repo front door', files: [], note: 'inline in the shell' },
+      files: ['app/index.html', 'lib/alpineComponents/estate.js', 'lib/kits/repo-sessions-cache.js'] },
   ],
 };
 
@@ -65,7 +67,6 @@ const VOCAB_CSV = csv(['registry', 'property', 'value', 'label', 'gloss'],
   MANIFEST.groups.map(g => ({ registry: 'app-routes', property: 'group',
                               value: g.key, label: g.label, gloss: g.gloss })));
 
-// Newest first per path, so the ranking has something to order by.
 const COMMITS = {
   'lib/alpineComponents/map.js': { sha: 'aaaaaaa1', date: '2026-08-14T10:00:00Z', msg: 'map: registries tab' },
   'lib/kits/repo-sessions-cache.js': { sha: 'bbbbbbb2', date: '2026-08-02T10:00:00Z', msg: 'sessions: derive the branch' },
@@ -74,58 +75,32 @@ const COMMITS = {
   'app/index.html': { sha: 'ccccccc3', date: '2026-08-14T23:00:00Z', msg: 'shell: route table' },
 };
 
-let asked = [];
-let failNext = false;
-let gotRef = null;      // the ref the pane built its client at
-let manifestRef = null; // the ref it read the manifest at
-
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; gotRef = this.ref; }
-  ago(iso) {
-    const d = Math.round((Date.parse('2026-08-15T00:00:00Z') - Date.parse(iso)) / 86400000);
-    return d < 1 ? 'just now' : d + ' days ago';
-  }
-  async get(path) {
-    if (failNext) throw new Error('GitHub Error 404: Not Found');
-    // The manifest exists only at the ref the code came from, which is the
-    // whole point: reading it at main while running branch code is the bug
-    // this fixture reproduces.
-    if (path === 'docs/app-routes.csv') {
-      manifestRef = this.ref;
-      if (this.ref !== 'main' && this.ref !== 'claude/branch') throw new Error('GitHub Error 404: Not Found');
-      return { text: ROUTES_CSV };
-    }
-    if (path === 'docs/vocabularies.csv') return { text: VOCAB_CSV };
-    throw new Error('404');
-  }
-  async req(path) {
-    if (path.startsWith('commits?path=')) {
-      const p = decodeURIComponent(path.slice('commits?path='.length).split('&')[0]);
-      asked.push(p);
-      // The dates ride the same ref as the manifest, so the pane speaks about
-      // one tree rather than mixing a branch's code with main's history.
-      assert.match(path, new RegExp('&sha=' + encodeURIComponent(this.ref).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '&'));
-      const c = COMMITS[p];
-      if (!c) return [];
-      return [{ sha: c.sha, html_url: 'https://github.com/x/y/commit/' + c.sha,
-                commit: { message: c.msg, committer: { date: c.date } },
-                author: { login: 'mehrlander' } }];
-    }
-    if (/^pulls\/\d+\/files/.test(path)) {
-      const n = +path.match(/^pulls\/(\d+)/)[1];
-      return n === 7
-        ? [{ filename: 'lib/alpineComponents/map.js' }, { filename: 'README.md' }]
-        : [{ filename: 'docs/SNAGS.md' }];
-    }
-    throw new Error('404 ' + path);
-  }
-  async pulls() {
-    return [
-      { number: 7, title: 'map: a registries tab', head: 'claude/registries', draft: true, session: 's7' },
-      { number: 8, title: 'a snag', head: 'claude/snag', draft: false, session: '' },
-    ];
-  }
-  async ls() { throw new Error('404'); }
+const HUB = 'mehrlander/web-tools', AT_MAIN = HUB + '@main:docs/app-routes.csv';
+const gh = fakeGH({
+  // The manifest exists only at the ref the code came from, which is the whole
+  // point: reading it at main while running branch code is the bug this
+  // fixture reproduces.
+  files: { [AT_MAIN]: ROUTES_CSV, [HUB + '@claude/branch:docs/app-routes.csv']: ROUTES_CSV, [HUB + ':docs/vocabularies.csv']: VOCAB_CSV },
+  answers: {
+    'commits': ({ query }) => { const c = COMMITS[query.path]; return !c ? [] : [{ sha: c.sha, html_url: 'https://github.com/x/y/commit/' + c.sha,
+      commit: { message: c.msg, committer: { date: c.date } }, author: { login: 'mehrlander' } }]; },
+    'pulls': [
+      { number: 7, title: 'map: a registries tab', head: { ref: 'claude/registries' }, base: { ref: 'main' }, draft: true },
+      { number: 8, title: 'a snag', head: { ref: 'claude/snag' }, base: { ref: 'main' }, draft: false },
+    ],
+    '/user/repos': [],
+    'pulls/7/files': [{ filename: 'lib/alpineComponents/map.js' }, { filename: 'README.md' }],
+    'pulls/*/files': [{ filename: 'docs/SNAGS.md' }],
+  },
+});
+// What `run` asks GitHub for: each path whose last commit is read, and the refs
+// everything was read at.
+async function asking(run) {
+  const from = gh.requests.length;
+  await run();
+  const asked = gh.requests.slice(from), dated = asked.filter(r => r.path === 'commits').map(r => r.query);
+  return { paths: dated.map(q => q.path).sort(),
+           refs: [...new Set([...dated.map(q => q.sha), ...asked.filter(r => r.path.startsWith('contents/')).map(r => r.ref)])] };
 }
 
 const { window, problems } = makeWindow({
@@ -134,40 +109,18 @@ const { window, problems } = makeWindow({
     <div id="mp" x-data="map()"></div>
   </body></html>`,
 });
+// The shell's own loadRouteJoin and routesRef. `page.search` is its address.
+const { shell, location: page } = makeShell({ win: window });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.gh = { load: async () => {} };
-
-// The shell's half, implemented here the way app/index.html implements it: the
-// memo and the guard, with the fetching delegated to the kit. A page is not
-// loadable in this harness, which is why the fetching is in the kit and only
-// these dozen lines are restated.
-window.__app = {
+window.__app = Object.defineProperties({
   REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth',
   routed: [],
   routeFromUrl(u){ this.routed.push(u); },
-  ROUTES_REPO: 'mehrlander/web-tools',
-  routeManifest: null,
-  routeJoinRef: '',
-  routeBranchFiles: [],
-  routeJoinTried: false,
-  get routesRef(){
-    try { return new URLSearchParams(window.location.search).get('use') || 'main'; }
-    catch { return 'main'; }
-  },
-  async loadRouteJoin(force){
-    if (!this.hasToken()) return null;
-    const ref = this.routesRef;
-    if (this.routeJoinTried && !force && this.routeJoinRef === ref) return null;
-    this.routeJoinTried = true;
-    this.routeJoinRef = ref;
-    const gh = new window.GH({ token: window.TOKEN, repo: this.ROUTES_REPO, ref });
-    this.routeManifest = await window.RouteJoin.manifest(gh);
-    this.routeBranchFiles = await window.RouteJoin.branchFiles(gh, this.ROUTES_REPO);
-    return gh;
-  },
-};
+}, Object.fromEntries(['ROUTES_REPO', 'routeManifest', 'routeJoinRef', 'routeBranchFiles', 'routeJoinTried', 'routesRef', 'loadRouteJoin']
+  .map((k) => [k, Object.getOwnPropertyDescriptor(shell, k)])));
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -186,17 +139,19 @@ const view = await mapScope(window.document.getElementById('mp'), Alpine, tick);
 // identity alone (every other estate suite does the same).
 const plain_ = (v) => JSON.parse(JSON.stringify(v));
 
+before(() => view.loadAppViews(true));
+
 test('the loader asks for exactly the declared files plus the shell', async () => {
-  asked = [];
-  await view.loadAppViews(true);
+  const { paths, refs } = await asking(() => view.loadAppViews(true));
   // Sorted, so the shell leads: it moved from pages/show-repo/show-repo.html
   // to app/index.html on 2026-08-16 and now sorts ahead of every lib/ file.
-  assert.deepEqual(plain_(asked).sort(), [
+  assert.deepEqual(paths, [
     'app/index.html',
     'lib/alpineComponents/estate.js',
     'lib/alpineComponents/map.js',
     'lib/kits/repo-sessions-cache.js',
   ]);
+  assert.deepEqual(refs, ['main'], 'the dates at the manifest\'s own ref, so the pane speaks about one tree');
 });
 
 test('a file with no commits leaves its route undated rather than throwing', () => {
@@ -251,29 +206,25 @@ test('only a bare ?view= address is offered as a tap', () => {
 // same key through toss-render's params shim, so one read covers both.
 test('the pane reads at the running ref, so a preview is not pinned to main', async () => {
   assert.equal(view.viewsRef, 'main');           // the deployed default
-  window.history.replaceState(null, '', '?use=claude/branch');
+  page.search = '?use=claude/branch';
   assert.equal(view.viewsRef, 'claude/branch');
-  await view.loadAppViews(true);
-  assert.equal(manifestRef, 'claude/branch');
-  assert.equal(gotRef, 'claude/branch');
+  assert.deepEqual((await asking(() => view.loadAppViews(true))).refs, ['claude/branch']);
   assert.equal(view.viewsError, '');
   assert.equal(view.viewTouches['lib/alpineComponents/map.js']?.sha, 'aaaaaaa1');
-  window.history.replaceState(null, '', '?');
+  page.search = '';
   assert.equal(view.viewsRef, 'main');
 });
 
 test('a failed load names the address it could not read', async () => {
-  failNext = true;
+  gh.files[AT_MAIN] = 404;
   await view.loadAppViews(true);
   assert.match(view.viewsError, /mehrlander\/web-tools@main:docs\/app-routes\.csv/);
   assert.match(view.viewsError, /404/);
   assert.equal(view.viewsBusy, false);
   // The x-effect fires again on the next render; the attempt-once guard is
   // what stops it pegging the main thread, so an unforced call is a no-op.
-  asked = [];
-  await view.loadAppViews();
-  assert.deepEqual(plain_(asked), []);
-  failNext = false;
+  assert.deepEqual(await asking(() => view.loadAppViews()), { paths: [], refs: [] });
+  gh.files[AT_MAIN] = ROUTES_CSV;
 });
 
 // The Branches pane's side of the join. It reads the SAME state the Routes
@@ -285,6 +236,7 @@ test('a branch row reports the routes it touches, and only for the hub', async (
   const r = data.branchRoutes(row);
   assert.deepEqual(plain_(r.on.map(x => x.key)), ['map']);
   // A row from any other repo has no answer here rather than an empty one.
+  window.__app.routeBranchFiles.unshift({ repo: 'mehrlander/home', name: 'claude/registries', files: ['lib/alpineComponents/map.js'] });
   assert.equal(data.branchRoutes({ repo: 'mehrlander/home', name: 'claude/registries' }), null);
   // A hub branch nobody has file lists for is also absent, not empty.
   assert.equal(data.branchRoutes({ repo: 'mehrlander/web-tools', name: 'claude/unknown' }), null);
@@ -296,10 +248,9 @@ test('the shared half loads without the dating, and only once', async () => {
   const sh = window.__app;
   sh.routeJoinTried = false;
   sh.routeManifest = null;
-  asked = [];
-  await sh.loadRouteJoin();
+  const { paths } = await asking(() => sh.loadRouteJoin());
   assert.ok(sh.routeManifest, 'manifest loaded');
-  assert.deepEqual(plain_(asked), [], 'no per-file commit reads for the join alone');
+  assert.deepEqual(paths, [], 'no per-file commit reads for the join alone');
   assert.equal(sh.routeBranchFiles.length, 2);
   // Guarded: the x-effect on the Branches pane fires on every render.
   sh.routeBranchFiles = [];
@@ -323,12 +274,12 @@ test('the kit pools its reads and drops a dead one without failing the batch', a
 });
 
 test('the kit dates only the paths it is given, at the ref it is given', async () => {
-  const gh = new FakeGH({ repo: 'mehrlander/web-tools', ref: 'main' });
-  asked = [];
-  const touches = await window.RouteJoin.dates(gh, ['lib/alpineComponents/map.js',
-                                                    'lib/alpineComponents/estate.js'], 'main');
-  assert.deepEqual(plain_(asked).sort(),
-                   ['lib/alpineComponents/estate.js', 'lib/alpineComponents/map.js']);
+  let touches;
+  const asked = await asking(async () => {
+    touches = await window.RouteJoin.dates(new gh.GH({ repo: HUB, ref: 'main' }),
+      ['lib/alpineComponents/map.js', 'lib/alpineComponents/estate.js'], 'claude/branch');
+  });
+  assert.deepEqual(asked, { paths: ['lib/alpineComponents/estate.js', 'lib/alpineComponents/map.js'], refs: ['claude/branch'] });
   assert.equal(touches['lib/alpineComponents/map.js'].sha, 'aaaaaaa1');
   // A path with no commits is absent rather than present and empty, which is
   // what leaves its route undated instead of dated wrong.

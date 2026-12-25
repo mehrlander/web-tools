@@ -76,6 +76,7 @@ test('filtering searches past the initial window and resets limit when changed',
 });
 
 test('filtered getter memoizes identical file list and query', () => {
+  data.filter = 'txt';
   const a = data.filtered;
   const b = data.filtered;
   assert.equal(a, b, 'repeated read returns the memoized array');

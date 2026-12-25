@@ -6,14 +6,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/repo-activity-cache.js'), 'utf8');
-const window = {};
-new Function('window', src)(window);
-const A = window.RepoActivityCache;
+const A = loadKit('repo-activity-cache').RepoActivityCache;
 
 const commit = (sha, day) => ({ sha, msg: 'c' + sha, date: `2026-07-${String(day).padStart(2, '0')}T00:00:00Z`, author: 'me' });
 
@@ -115,6 +110,8 @@ test('changedRepos names movers and membership changes, sorted', () => {
   const left = A.buildCache(a, { 'o/a': { counts: { branches: 1 } } }, 't4');
   assert.deepEqual(A.changedRepos(a, left), ['o/b']);          // so does a leaver
   assert.equal(A.cacheChanged(a, left), true);                 // and the gate agrees
+  const both = A.buildCache(a, { 'o/b': { counts: { branches: 2 } }, 'o/a': { counts: { branches: 2 } }, 'o/0': {} }, 't5');
+  assert.deepEqual(A.changedRepos(a, both), ['o/0', 'o/a', 'o/b'], 'by name, whatever order the crawl met them in');
 });
 
 test('recentStream merges and caps across repos, newest-first, repo-tagged', () => {
@@ -312,8 +309,7 @@ const ACTIVITY_SUBJECTS = ['sessions: 2026-10-29-7674990d', 'Merge pull request 
 test('a state write is told from activity by its subject, as write-kinds.js classifies it', () => {
   for (const msg of STATE_SUBJECTS) assert.ok(A.stateWrite({ msg }), msg);
   for (const msg of ACTIVITY_SUBJECTS) assert.ok(!A.stateWrite({ msg }), msg);
-  const kinds = {};
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/write-kinds.js'), 'utf8'))(kinds);
+  const kinds = loadKit('write-kinds');
   for (const msg of STATE_SUBJECTS) assert.ok(kinds.WriteKinds.classify({ msg, author: 'mehrlander' }).state, msg);
 });
 

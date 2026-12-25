@@ -141,13 +141,13 @@ test('an SVG that cannot be read, or is not an SVG, draws the glyph', async () =
 
 test('each file and each manifest is read once, at the page\'s selection', async () => {
   reads.length = 0;
-  const [a1, a2] = await Promise.all([M.of('me/a'), M.of('me/a')]);
-  await M.load(M.spec({ mark: 'icon.svg' }, 'me/a'));
+  for (const f of ['.web-tools.json', 'icon.svg']) files['me/once:' + f] = files['me/a:' + f];
+  const [a1, a2] = await Promise.all([M.of('me/once'), M.of('me/once')]);
+  await M.load(M.spec({ mark: 'icon.svg' }, 'me/once'));
   await tick();
   assert.equal(a1, a2);
   assert.deepEqual([a1.glyph, a1.tone, !!a1.svg.ink], ['ph-house', 'orange', true], 'the manifest, its mark read');
-  // icon.svg was read by the earlier test, which is the memo working.
-  assert.deepEqual(reads, ['me/a:.web-tools.json'], 'no ref named, so refs= and ?use= decide');
+  assert.deepEqual(reads, ['me/once:.web-tools.json', 'me/once:icon.svg'], 'no ref named, so refs= and ?use= decide');
   assert.equal(await M.of('me/c'), null, 'a manifest declaring no icon or mark is null, for the caller to count');
   assert.equal(await M.of('me/missing'), null);
   await M.load(M.spec({ mark: 'me/hub@dev:marks/b.svg' }, 'me/a'));
@@ -178,12 +178,11 @@ test('the hub\'s drawn mark is a repository\'s default, and a manifest mark repl
 });
 
 // ── The render sites ────────────────────────────────────────────────────────
-// THE GATE. Every place that draws a repository's mark goes through the kit, so
-// a new site that reaches for `class="ph" :class="<a repo's icon>"` again is
-// the drift this file exists to end. Listed by the expressions that hold a
-// repository's icon in each file; the Map (map.js) still paints the hub's drawn
-// marks itself and is outside the gate until it moves.
-test('no render site draws a repository mark around the kit', () => {
+// Every place that draws a repository's mark goes through the kit. This holds
+// the bindings four files used before it to staying out of them, and it does not
+// see a new one written another way. The Map (map.js) paints the hub's drawn
+// marks itself.
+test('no render site brings back the bindings that drew a repository mark around the kit', () => {
   const sites = {
     'lib/alpineComponents/session-brief.js': [/:class="marks\[/, /:class="g\.icon"/],
     'lib/alpineComponents/estate.js': [/:class="repoIcon\(/, /:class="face\(e\)\.icon"/, /:class="e\.icon"/,

@@ -8965,6 +8965,7 @@ document.addEventListener('alpine:init', () => {\n\
             </template>\n\
           </div>\n\
           <div class=\"flex shrink-0 items-center gap-1 text-sm text-base-content/60\">\n\
+            <span x-show=\"asOf\" class=\"text-xs text-base-content/50\" data-docs-asof x-text=\"asOf ? 'as of ' + window.GH.ago(asOf) : ''\"></span>\n\
             <span x-show=\"loading\" class=\"loading loading-spinner loading-xs\"></span>\n\
           </div>\n\
         </div>\n\
@@ -9264,6 +9265,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
 \n\
     unreadHolds: [], unreadMatters: [], mattersErr: '',\n\
  \n\
+    asOfs: { holds: 0, matters: 0 }, holdsAt: 0, mattersReadAt: 0,\n\
     matters: [], focusMatter: (PROPS && window.__app?.propsMatter) || '',\n\
  \n\
     copiedMatter: '',\n\
@@ -9553,21 +9555,20 @@ ${ROWS('h')}\n\
     async load(fresh = false) {\n\
       if (!this.token) { this.loading = false; return; }\n\
       this.loading = true; this.error = '';\n\
+      const from = Date.now();\n\
+      if (this.allCalls.length) this.asOfs.holds = this.holdsAt;\n\
       try {\n\
         if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js');\n\
         if (!window.DocReleases) await window.gh?.load?.('kits/doc-releases.js').catch(() => {});\n\
         if (PROPS) this.readMatters(fresh);\n\
-        const all = window.DocReleases ? await window.DocReleases.list({ token: this.token, fresh }) : [];\n\
-        this.allCalls = all;\n\
-        this.unreadHolds = all.unread || [];\n\
- \n\
- \n\
 \n\
-        this.calls = all.filter((c) => (c.open || (c.undecided && c.undecided.length)) && c.kind === 'documentation' && parse(c.file)?.path);\n\
-        if (!PROPS) this.heldAt = new Map(this.calls.map((c) => { const f = parse(c.file); return [f.repo + ':' + f.path, c.id]; }));\n\
+        const kept = PROPS && !this.allCalls.length ? (all, at) => { this.asOfs.holds = this.holdsAt = at; this.takeHolds(all); } : null;\n\
+        this.takeHolds(window.DocReleases ? await window.DocReleases.list({ token: this.token, fresh, kept }) : []);\n\
+        this.asOfs.holds = 0; this.holdsAt = from;\n\
       } catch (e) {\n\
-        this.error = 'The held documents could not be read: ' + (e?.message || e);\n\
-        window.__note?.(e, { where: 'alpineComponents/docs-held.js', why: PROPS ? 'The list of held documents is empty' : 'No document is marked as held' });\n\
+        const why = window.KeptFiles?.why(e) || e?.message || e, some = this.allCalls.length;\n\
+        this.error = (some ? 'Could not refresh the held documents: ' : 'The held documents could not be read: ') + why;\n\
+        window.__note?.(e, { where: 'alpineComponents/docs-held.js', why: some ? 'The held documents are shown as last read' : PROPS ? 'The list of held documents is empty' : 'No document is marked as held' });\n\
       }\n\
 \n\
       if (PROPS) this.loading = false;\n\
@@ -9585,21 +9586,41 @@ ${ROWS('h')}\n\
       if (PROPS && !this.cfg.activity) this.readActivity(fresh);\n\
       if (!this.cfg.sessions) this.readSessions(fresh);\n\
     },\n\
-\n\
  \n\
+    takeHolds(all) {\n\
+      this.unreadHolds = all.unread || [];\n\
+      if (all.rev && all.rev === this.allCalls.rev) return;\n\
+      this.allCalls = all;\n\
+ \n\
+ \n\
+\n\
+      this.calls = all.filter((c) => (c.open || (c.undecided && c.undecided.length)) && c.kind === 'documentation' && parse(c.file)?.path);\n\
+      if (!PROPS) this.heldAt = new Map(this.calls.map((c) => { const f = parse(c.file); return [f.repo + ':' + f.path, c.id]; }));\n\
+    },\n\
+ \n\
+\n\
+\n\
     async readMatters(fresh) {\n\
+      const from = Date.now(), some = () => this.matters.length;\n\
+      const take = (all) => {\n\
+        this.unreadMatters = all.unread || [];\n\
+        if (all.rev && all.rev === this.matters.rev) return;\n\
+        this.matters = all;\n\
+        this.$nextTick(() => this.showMatter());\n\
+      };\n\
+      if (some()) this.asOfs.matters = this.mattersReadAt;\n\
       try {\n\
         if (!window.Matters) await window.gh?.load?.('kits/matters.js');\n\
-        this.matters = window.Matters ? await window.Matters.list({ token: this.token, fresh }) : [];\n\
+        take(window.Matters ? await window.Matters.list({ token: this.token, fresh, kept: some() ? null : (all, at) => { this.asOfs.matters = this.mattersReadAt = at; take(all); } }) : []);\n\
         this.mattersErr = '';\n\
+        this.asOfs.matters = 0; this.mattersReadAt = from;\n\
       } catch (e) {\n\
-        this.matters = [];\n\
-        this.mattersErr = 'The matters could not be read: ' + (e?.message || e);\n\
-        window.__note?.(e, { where: 'alpineComponents/docs-held.js', why: 'Every held document is listed under No matter' });\n\
+        this.mattersErr = (some() ? 'Could not refresh the matters: ' : 'The matters could not be read: ') + (window.KeptFiles?.why(e) || e?.message || e);\n\
+        window.__note?.(e, { where: 'alpineComponents/docs-held.js', why: some() ? 'The matters are shown as last read' : 'Every held document is listed under No matter' });\n\
       }\n\
-      this.unreadMatters = this.matters.unread || [];\n\
-      this.$nextTick(() => this.showMatter());\n\
     },\n\
+ \n\
+    get asOf() { const at = [this.asOfs.holds, this.asOfs.matters].filter(Boolean); return at.length ? Math.min(...at) : 0; },\n\
 \n\
     get unreadAll() { return [...new Map([...this.unreadHolds, ...this.unreadMatters].map((u) => [u.id, u])).values()]; },\n\
     get leftOut() {\n\
@@ -31796,91 +31817,98 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
  \n\
+\n\
+ \n\
  \n\
 \n\
 \n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
 \n\
 \n\
 \n\
 function registerFloorFinds() {\n\
-  Alpine.data('floorFindsTab', () => ({\n\
-    floorFinds: [], floorFindsLoading: false, floorFindsError: '', floorFindsAt: 0,\n\
-\n\
-    floorFindsTotal: 0, floorFindsMore: 0,\n\
+  Alpine.data('floorFindsTab', () => {\n\
+ \n\
+ \n\
+    let finds = null, list = null;\n\
+ \n\
+    const seen = new Set();\n\
+    let watch = null;\n\
+    return {\n\
+ \n\
+    floorFinds: [], floorFindsTotal: 0, floorFindsShown: 0,\n\
+    floorFindsLoading: false, floorFindsError: '', floorFindsAt: 0, floorFindsAsOf: 0,\n\
     init() {\n\
-      this.floorPartHandle('finds', { refresh: () => this.loadFloorFinds(true), busy: () => this.floorFindsLoading,\n\
-                                      rows: () => this.floorFinds, apply: () => this._floorFindApply() });\n\
+      if (window.IntersectionObserver) watch = new window.IntersectionObserver((es) => {\n\
+        const now = es.filter(e => e.isIntersecting).map(e => e.target);\n\
+        for (const el of now) { watch.unobserve(el); seen.add(el.dataset.fabFind); }\n\
+        if (now.length) this._floorFindsMark();\n\
+      });\n\
+      this.floorPartHandle('finds', { refresh: (auto) => this.loadFloorFinds(true, auto), busy: () => this.floorFindsLoading,\n\
+                                      rows: () => this.floorFinds, apply: () => this._floorFindApply(), note: () => this._listNote('Finds') });\n\
       if (this.floorShown === 'finds') this.loadFloorFinds();\n\
       this.$watch('floorShown', (v) => { if (v === 'finds') this.loadFloorFinds(); });\n\
       this.$watch('floorFinds.length', (n) => this._floorReachTo('finds', n));\n\
     },\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-    async loadFloorFinds(force) {\n\
-      if (this.floorFindsLoading) return;\n\
-      if (!force && this.floorFindsAt && Date.now() - this.floorFindsAt < 60000) return;\n\
-      const token = this._savedToken();\n\
-      if (!token) { this.floorFindsError = 'Save a GitHub token to read the finds: they are in a private repository.'; return; }\n\
-      this.floorFindsLoading = true; this.floorFindsError = '';\n\
-      try {\n\
-        if (!window.Lists) await this._selfLoad('kits/lists.js', () => !!window.Lists);\n\
-        const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-\n\
-\n\
-        const index = this._findSeats(reg).catch(() => ({}));\n\
-        const { items } = await window.Lists.read(reg, 'lists/finds.json');\n\
-        let seats = this._seatsKnown();\n\
-        const draw = () => {\n\
-          this.floorFinds = this._floorRenew(this.floorFinds, this.floorFindRows(items, seats, this._floorFind || this.floorFindAt));\n\
-          this._findHitStates(this.floorFinds.flatMap(f => f.hits));\n\
-        };\n\
-        const titles = () => this._askedTitles(this.floorFinds.map(f => f.asked), seats, token)\n\
-          .then(found => { if (found && this.floorFindsAt === at) draw(); });\n\
-        const at = this.floorFindsAt = Date.now();\n\
-        draw();\n\
-        this._floorFindApply();\n\
-        this._floorFindsAdd = () => { draw(); if (seats) titles(); };\n\
-        seats = await index;\n\
-        draw();\n\
-        titles();\n\
-      } catch (e) {\n\
-        this.floorFindsError = 'Could not read the finds: ' + (e?.message || e);\n\
-      } finally { this.floorFindsLoading = false; }\n\
+    destroy() { watch?.disconnect(); },\n\
+    async loadFloorFinds(force, auto) {\n\
+      list ||= {\n\
+        paths: ['lists/finds.json'], has: () => finds, draw: () => this._floorFindsDraw(),\n\
+        take: (files) => { for (const [path, text] of files) {\n\
+          if (text == null) throw new Error('main holds no ' + path);\n\
+          const { items } = JSON.parse(text);\n\
+          finds = (Array.isArray(items) ? items : []).filter(it => it && it.id && String(it.text || '').trim())\n\
+            .map(it => ({ it, at: Date.parse(it.created_at || '') || 0 })).sort((a, b) => b.at - a.at);\n\
+          this._floorFindsDraw();\n\
+          this._floorFindApply();\n\
+        } },\n\
+        titles: async (token) => { if (await this._askedTitles(this.floorFinds.map(f => f.asked), list.seats, token)) this._floorFindsDraw(); },\n\
+      };\n\
+      return this._listRead('Finds', list, force, auto);\n\
     },\n\
-    floorFindsAdd() { this.floorFindsMore += this.FLOOR_FINDS; this._floorFindsAdd?.(); },\n\
+ \n\
 \n\
-\n\
+    _floorFindsDraw() {\n\
+      if (!finds) return;\n\
+      const keep = this._floorFind || this.floorFindAt;\n\
+      this._listHold('find', this.findTip?.list === 'finds' ? this.findTip.id : '', (last) => {\n\
+        this.floorFindsShown = Math.max(this.floorFindsShown, this.FLOOR_FINDS, last && last !== keep ? finds.findIndex(x => String(x.it.id) === last) + 1 : 0);\n\
+        this.floorFindsTotal = finds.length;\n\
+        const top = finds.slice(0, this.floorFindsShown);\n\
+        if (keep && !top.some(x => String(x.it.id) === keep)) top.push(...finds.filter(x => String(x.it.id) === keep));\n\
+        this.floorFinds = this._floorRenew(this.floorFinds, this.floorFindRows(top, list.seats));\n\
+      });\n\
+      this._floorFindsMark();\n\
+    },\n\
+    floorFindsAdd() {\n\
+      this.floorFindsShown += this.FLOOR_FINDS;\n\
+      this._floorFindsDraw();\n\
+      if (list.seats) list.titles(this._savedToken());\n\
+    },\n\
+ \n\
+ \n\
+    floorFindWatch(el) { if (watch) watch.observe(el); else { seen.add(el.dataset.fabFind); queueMicrotask(() => this._floorFindsMark()); } },\n\
+    _floorFindsMark() { this._findHitStates(this.floorFinds.filter(f => seen.has(f.id)).flatMap(f => f.hits)); },\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
-    floorFindRows(items, seats = {}, keep = '') {\n\
+\n\
+    floorFindRows(shown, seats) {\n\
       const L = window.Lists, esc = window.esc;\n\
-      const sorted = (Array.isArray(items) ? items : [])\n\
-        .filter(it => it && it.id && String(it.text || '').trim())\n\
-        .map(it => ({ it, at: Date.parse(it.created_at || '') || 0 }))\n\
-        .sort((a, b) => b.at - a.at);\n\
-      this.floorFindsTotal = sorted.length;\n\
-      const top = sorted.slice(0, this.FLOOR_FINDS + this.floorFindsMore);\n\
- \n\
- \n\
-      if (keep && !top.some(x => String(x.it.id) === keep)) top.push(...sorted.filter(x => String(x.it.id) === keep));\n\
-      return top\n\
+      return shown\n\
         .map(({ it, at }) => {\n\
           const cue = String(it.cue || '').trim() || String(it.text).trim();\n\
           const { rows, more } = L.hitRows(it);\n\
@@ -31917,12 +31945,12 @@ function registerFloorFinds() {\n\
       });\n\
     },\n\
     template: `\n\
-          <div x-show=\"floorFindsError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorFindsError\"></div>\n\
+          <div x-show=\"floorFindsError &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorFindsError\"></div>\n\
           <div x-show=\"!floorFindsError &amp;&amp; floorFindsLoading &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the finds…</div>\n\
           <div x-show=\"!floorFindsError &amp;&amp; !floorFindsLoading &amp;&amp; floorFindsAt &amp;&amp; !floorFinds.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No find is logged.</div>\n\
           <ul x-show=\"floorFinds.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Finds\">\n\
             <template x-for=\"f in floorFinds.slice(0, floorReach.finds)\" :key=\"f.id\">\n\
-              <li class=\"flex flex-col gap-0.5 min-w-0 py-1.5 border-b border-base-300\" :data-fab-find=\"f.id\"\n\
+              <li class=\"flex flex-col gap-0.5 min-w-0 py-1.5 border-b border-base-300\" :data-fab-find=\"f.id\" x-init=\"floorFindWatch($el)\"\n\
                   :class=\"(findTip &amp;&amp; findTip.id === f.id ? 'bg-primary/5' : '') + (floorFindAt === f.id ? ' ring-1 ring-inset ring-primary rounded' : '')\">\n\
                 <div class=\"flex items-baseline gap-2 min-w-0 px-1\">\n\
                   <span class=\"shrink-0 w-8 font-mono text-xs tabular-nums text-base-content/40\" x-text=\"f.n ? 'F' + f.n : ''\" data-fab-find-n></span>\n\
@@ -31966,7 +31994,8 @@ function registerFloorFinds() {\n\
             <span x-text=\"'Showing ' + floorFinds.length + ' of ' + floorFindsTotal\"></span>\n\
             <button type=\"button\" class=\"btn btn-ghost btn-xs\" data-fab-finds-more @click=\"floorFindsAdd()\">Show more</button>\n\
           </div>`,\n\
-  }));\n\
+    };\n\
+  });\n\
 }\n\
 if (window.Alpine && window.Alpine.data) registerFloorFinds();\n\
 else document.addEventListener('alpine:init', registerFloorFinds);\n\
@@ -32098,6 +32127,8 @@ function registerFloorMatters() {\n\
   };\n\
   Alpine.data('floorMattersTab', () => ({\n\
     mattersSections: [], mattersError: '', mattersLoading: false, mattersAt: 0, mattersLive: false,\n\
+\n\
+    mattersAsOf: 0, mattersKnownAt: 0,\n\
     mattersTip: null, mattersOpenId: '', mattersMarks: {},\n\
  \n\
     mattersUnread: [], mattersHoldsUnread: [],\n\
@@ -32175,29 +32206,49 @@ function registerFloorMatters() {\n\
       const token = this._savedToken();\n\
       if (!token) { this.mattersError = 'Save a GitHub token to read the matters: they are in a private repository.'; return; }\n\
       this.mattersLoading = true; this.mattersError = '';\n\
-      try {\n\
-        if (!window.MatterDocket) await this._selfLoad('kits/matter-docket.js', () => !!window.MatterDocket);\n\
-        const D = window.MatterDocket;\n\
-        const { matters, rows, pairs, versions } = await D.read({ token, fresh: !!force });\n\
+      if (this.mattersItems.length) this.mattersAsOf = this.mattersKnownAt;\n\
+\n\
+ \n\
+ \n\
+      let docket = null, rels = null, holds = null, turn = 0;\n\
+      const at = {}, first = !this.mattersItems.length, from = Date.now();\n\
+      const asOf = (k, t) => { at[k] = t; const ts = Object.values(at).filter(Boolean); this.mattersAsOf = ts.length ? Math.min(...ts) : 0; if (t) this.mattersKnownAt = this.mattersAsOf; };\n\
+      const draw = async () => {\n\
+        const D = window.MatterDocket, mine = ++turn, { matters, rows, pairs, versions } = docket, held = rels && new Map(rels.map(r => [r.id, r]));\n\
         this.mattersUnread = matters.unread || [];\n\
+        this.mattersHoldsUnread = rels?.unread || [];\n\
  \n\
         if (this.mattersOpenId) this.mattersOpenId = window.Matters?.canon?.(this.mattersOpenId) || this.mattersOpenId;\n\
-        if (!this.mattersLive || force) { this.mattersSections = D.build(matters, rows, null, pairs, versions); this.mattersLive = false; }\n\
+        if (held) await D.count(held);\n\
+        if (mine !== turn || !held && this.mattersLive) return;\n\
+\n\
+        const was = this.mattersItems;\n\
+        this.mattersSections = D.build(matters, rows, held, pairs, versions).map(s => ({ ...s, groups: s.groups.map(g => ({ ...g, items: this._floorRenew(was, g.items) })) }));\n\
+        this.mattersLive = !!held;\n\
+      };\n\
+      const readHolds = () => holds ||= (async () => {\n\
+        try {\n\
+          if (!window.DocReleases) await this._selfLoad('kits/doc-releases.js', () => !!window.DocReleases);\n\
+          if (!window.WordCounts) await this._selfLoad('kits/word-counts.js', () => !!window.WordCounts);\n\
+          rels = await window.DocReleases.list({ token, fresh: !!force, kept: first ? (r, t) => { rels = r; asOf('holds', t); draw(); } : null });\n\
+        } catch (e) { return e; }\n\
+      })();\n\
+      try {\n\
+        if (!window.MatterDocket) await this._selfLoad('kits/matter-docket.js', () => !!window.MatterDocket);\n\
+        docket = await window.MatterDocket.read({ token, fresh: !!force, kept: first ? (d, t) => { docket = d; asOf('docket', t); draw(); readHolds(); } : null });\n\
+        asOf('docket', 0);\n\
+        if (!holds || rels) await draw();\n\
         this.mattersAt = Date.now();\n\
         this.mattersLoading = false;\n\
-\n\
-        if (!window.DocReleases) await this._selfLoad('kits/doc-releases.js', () => !!window.DocReleases);\n\
-        if (!window.WordCounts) await this._selfLoad('kits/word-counts.js', () => !!window.WordCounts);\n\
-        const rels = await window.DocReleases.list({ token, fresh: !!force });\n\
-        this.mattersHoldsUnread = rels.unread || [];\n\
-        const held = new Map(rels.map(r => [r.id, r]));\n\
-        await D.count(held);\n\
- \n\
-        const was = this.mattersItems, live = D.build(matters, rows, held, pairs, versions);\n\
-        this.mattersSections = live.map(s => ({ ...s, groups: s.groups.map(g => ({ ...g, items: this._floorRenew(was, g.items) })) }));\n\
-        this.mattersLive = true;\n\
+        const failed = await readHolds();\n\
+        if (failed) throw failed;\n\
+        asOf('holds', 0);\n\
+        await draw();\n\
+        this.mattersAsOf = 0; this.mattersKnownAt = from;\n\
       } catch (e) {\n\
-        this.mattersError = 'Could not read the matters: ' + (e?.message || e);\n\
+        const why = window.KeptFiles?.why(e) || e?.message || e;\n\
+        this.mattersError = this.mattersItems.length ? 'Could not refresh the matters: ' + why : 'Could not read the matters: ' + why;\n\
+        window.__note?.(e, { where: 'alpineComponents/floor-matters.js', why: this.mattersItems.length ? 'The matters are shown as last read' : 'No matter is shown' });\n\
       } finally { this.mattersLoading = false; }\n\
     },\n\
     mattersCount(it) { return it.live || it.csv || { edits: 0, added: 0, removed: 0 }; },\n\
@@ -32361,7 +32412,8 @@ function registerFloorMatters() {\n\
             </template>\n\
             <span x-show=\"mattersItems.length &amp;&amp; !mattersLive\" class=\"loading loading-spinner loading-xs text-base-content/40\" data-fab-matters-live\n\
                   data-title-tip=\"Counts from the Words audit until the holds are read\"></span>\n\
-            <button type=\"button\" @click=\"loadMatters(true)\" class=\"ml-auto cursor-pointer text-base-content/60 hover:text-primary\" data-fab-matters-reload\n\
+            <span x-show=\"mattersAsOf\" class=\"ml-auto text-xs text-base-content/50\" data-fab-matters-asof x-text=\"mattersAsOf &amp;&amp; clockNow ? 'as of ' + _ago(mattersAsOf) : ''\"></span>\n\
+            <button type=\"button\" @click=\"loadMatters(true)\" class=\"cursor-pointer text-base-content/60 hover:text-primary\" data-fab-matters-reload\n\
                     aria-label=\"Read the matters again\" data-title-tip=\"Read the matters again\"><i class=\"ph ph-arrow-clockwise text-sm\" :class=\"mattersLoading &amp;&amp; 'animate-spin'\"></i></button>\n\
           </div>\n\
           <div x-show=\"mattersError\" class=\"shrink-0 text-sm text-base-content/60 px-1 py-2\" x-text=\"mattersError\"></div>\n\
@@ -32527,8 +32579,6 @@ else document.addEventListener('alpine:init', registerFloorMatters);\n\
  \n\
 \n\
 \n\
- \n\
- \n\
 \n\
  \n\
 \n\
@@ -32626,6 +32676,10 @@ else document.addEventListener('alpine:init', registerFloorMatters);\n\
 \n\
  \n\
  \n\
+\n\
+ \n\
+ \n\
+ \n\
  \n\
  \n\
 \n\
@@ -32635,6 +32689,7 @@ else document.addEventListener('alpine:init', registerFloorMatters);\n\
 \n\
  \n\
 \n\
+ \n\
  \n\
  \n\
  \n\
@@ -32648,57 +32703,26 @@ function registerFloorPrompts() {\n\
   Alpine.data('floorPromptsTab', () => {\n\
  \n\
 \n\
-\n\
-    const got = { prompts: null, questions: null, finds: null, seats: null, window: null };\n\
-    let feed = null;\n\
+ \n\
+    const got = { prompts: null, questions: null, finds: null, window: null };\n\
+    let list = null;\n\
     return {\n\
- \n\
- \n\
- \n\
- \n\
+\n\
     floorPrompts: [], floorPromptsTotal: 0, floorPromptsLoading: false, floorPromptsError: '', floorPromptsAt: 0, floorPromptsAsOf: 0, floorPromptsShown: 0,\n\
     floorPromptsWindow: null, promptsTip: null,\n\
     init() {\n\
       this.floorPartHandle('prompts', { refresh: (auto) => this.loadFloorPrompts(true, auto), busy: () => this.floorPromptsLoading, rows: () => this.floorPrompts,\n\
-        note: () => this.floorPrompts.length ? [this.floorPromptsAsOf && this.clockNow && 'as of ' + this._ago(this.floorPromptsAsOf), this.floorPromptsError].filter(Boolean).join('. ') : '' });\n\
+        note: () => this._listNote('Prompts') });\n\
       if (this.floorShown === 'prompts') this.loadFloorPrompts();\n\
       this.$watch('floorShown', (v) => { if (v === 'prompts') this.loadFloorPrompts(); else this.promptsTipShut(); });\n\
     },\n\
- \n\
-\n\
- \n\
- \n\
     async loadFloorPrompts(force, auto) {\n\
-      if (this.floorPromptsLoading) return;\n\
-      if (!force && this.floorPromptsAt && Date.now() - this.floorPromptsAt < 60000) return;\n\
-      const token = this._savedToken();\n\
-      if (!token) { this.floorPromptsError = 'Save a GitHub token to read the prompts: they are in a private repository.'; return; }\n\
-      this.floorPromptsLoading = true; this.floorPromptsError = '';\n\
-      if (feed && !(auto && Date.now() - feed.at < 2 * this.RECENT_EVERY)) this.floorPromptsAsOf = feed.at;\n\
-      try {\n\
-        await Promise.all([this._selfLoad('kits/lists.js', () => !!window.Lists), this._selfLoad('kits/kept-files.js', () => !!window.KeptFiles)]);\n\
-        const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-        got.seats ||= this._seatsKnown();\n\
-        feed ||= window.KeptFiles.feed(PROMPT_LISTS, (files, how) => this._floorPromptsTake(files, how), { job: 'Floor: prompts' });\n\
-        const lists = feed.read(reg, { cause: auto ? 'timer' : force ? 'tap' : 'arrival' });\n\
-\n\
-        const seats = this._findSeats(reg).then(v => { got.seats = v; this._floorPromptsDraw(); })\n\
-          .catch(e => window.__note?.(e, { where: 'alpineComponents/floor-prompts.js', why: 'The prompts show no session emoji or name' }));\n\
-        await lists;\n\
-        this.floorPromptsAsOf = 0;\n\
-        this.floorPromptsAt = Date.now();\n\
-        await seats;\n\
-      } catch (e) {\n\
-        const missed = (e?.failed || PROMPT_LISTS).map(promptList), stale = missed.some(k => got[k]);\n\
-        const which = missed.length < PROMPT_LISTS.length ? ' the ' + missed.join(' and ') : stale ? '' : ' the prompts';\n\
-        this.floorPromptsAsOf = stale ? feed.at : 0;\n\
-        this.floorPromptsError = 'Could not ' + (stale ? 'refresh' : 'read') + which + ': ' + (e?.why || e?.message || e);\n\
-        this._floorPromptsDraw();\n\
-      } finally { this.floorPromptsLoading = false; }\n\
+      list ||= { paths: PROMPT_LISTS, take: (files, how) => this._floorPromptsTake(files, how), draw: () => this._floorPromptsDraw(), has: (p) => got[promptList(p)] };\n\
+      return this._listRead('Prompts', list, force, auto);\n\
     },\n\
  \n\
  \n\
-    async _floorPromptsTake(files, { at, kept }) {\n\
+    async _floorPromptsTake(files, { kept }) {\n\
       const next = {};\n\
       for (const [path, text] of files) {\n\
         if (text == null && path === PROMPT_LISTS[0]) throw new Error('main holds no ' + path);\n\
@@ -32707,26 +32731,22 @@ function registerFloorPrompts() {\n\
           .map(p => ({ p, id: p.session + '@' + p.created_at, at: Date.parse(p.created_at) || 0 }))\n\
           .sort((x, y) => y.at - x.at || (x.id < y.id ? 1 : -1));\n\
         if (key === 'prompts') next.window = l.window || null;\n\
-        if (kept) { this.floorPromptsAsOf = at; Object.assign(got, next); this._floorPromptsDraw(); }\n\
+        if (kept) { Object.assign(got, next); this._floorPromptsDraw(); }\n\
         if (files.size > 1) await this._painted();\n\
       }\n\
       if (!kept) { Object.assign(got, next); this._floorPromptsDraw(); }\n\
     },\n\
- \n\
-\n\
     _floorPromptsDraw() {\n\
       if (!got.prompts) return;\n\
-      const box = this.$root.closest('[data-fab-floor-list]'), rows = [...this.$root.querySelectorAll('[data-fab-prompt]')], tip = this.promptsTip;\n\
-      const hold = !box ? null : tip ? rows.find(r => tip.key.endsWith(':' + r.dataset.fabPrompt))\n\
-        : box.scrollTop > 0 ? rows.find(r => r.getBoundingClientRect().bottom > box.getBoundingClientRect().top) : null;\n\
-      const top = hold?.getBoundingClientRect().top, last = hold && this.floorPrompts.at(-1)?.id;\n\
-      this.floorPromptsShown = Math.max(this.floorPromptsShown, this.FLOOR_FINDS, last ? got.prompts.findIndex(x => x.id === last) + 1 : 0);\n\
-      this.floorPromptsTotal = got.prompts.length;\n\
-      this.floorPromptsWindow = got.window;\n\
-      this.floorPrompts = this._floorRenew(this.floorPrompts, this.floorPromptRows());\n\
-      const r = tip && this.floorPrompts.find(x => tip.key === tip.kind + ':' + x.id);\n\
-      if (r) Object.assign(tip, this.promptsTipRows(tip.kind, r));\n\
-      if (hold) this.$nextTick(() => { const by = hold.getBoundingClientRect().top - top; if (by) box.scrollTop += by; });\n\
+      const tip = this.promptsTip;\n\
+      this._listHold('prompt', tip ? tip.key.slice(tip.kind.length + 1) : '', (last) => {\n\
+        this.floorPromptsShown = Math.max(this.floorPromptsShown, this.FLOOR_FINDS, last ? got.prompts.findIndex(x => x.id === last) + 1 : 0);\n\
+        this.floorPromptsTotal = got.prompts.length;\n\
+        this.floorPromptsWindow = got.window;\n\
+        this.floorPrompts = this._floorRenew(this.floorPrompts, this.floorPromptRows());\n\
+        const r = tip && this.floorPrompts.find(x => tip.key === tip.kind + ':' + x.id);\n\
+        if (r) Object.assign(tip, this.promptsTipRows(tip.kind, r));\n\
+      });\n\
     },\n\
     floorPromptsMore() { this.floorPromptsShown += this.FLOOR_FINDS; this._floorPromptsDraw(); },\n\
  \n\
@@ -32735,7 +32755,7 @@ function registerFloorPrompts() {\n\
 \n\
     floorPromptRows() {\n\
       const SITE = 'https://mehrlander.github.io/web-tools/';\n\
-      const { prompts, questions, finds, seats } = got, part = prompts.slice(0, this.floorPromptsShown);\n\
+      const { prompts, questions, finds } = got, { seats } = list, part = prompts.slice(0, this.floorPromptsShown);\n\
       const idsOf = (p) => (Array.isArray(p.questions) ? p.questions : []).map(String);\n\
       const want = new Set(part.flatMap(({ p }) => idsOf(p)));\n\
       const qById = questions && new Map(questions.filter(q => q && q.id && want.has(String(q.id))).map(q => [String(q.id), q]));\n\
@@ -32877,6 +32897,9 @@ else document.addEventListener('alpine:init', registerFloorPrompts);\n\
 \n\
  \n\
  \n\
+ \n\
+ \n\
+\n\
 \n\
 \n\
 \n\
@@ -32885,73 +32908,71 @@ else document.addEventListener('alpine:init', registerFloorPrompts);\n\
 \n\
  \n\
 \n\
-\n\
-\n\
-\n\
  \n\
  \n\
+ \n\
+\n\
 function registerFloorQuestions() {\n\
-  Alpine.data('floorQuestionsTab', () => ({\n\
+  Alpine.data('floorQuestionsTab', () => {\n\
 \n\
-    floorQuestions: [], floorQuestionsLoading: false, floorQuestionsError: '', floorQuestionsAt: 0,\n\
  \n\
-    floorQuestionsTotal: 0, floorQuestionsMore: 0,\n\
+    let groups = null, list = null;\n\
+    return {\n\
+\n\
+    floorQuestions: [], floorQuestionsTotal: 0, floorQuestionsShown: 0,\n\
+    floorQuestionsLoading: false, floorQuestionsError: '', floorQuestionsAt: 0, floorQuestionsAsOf: 0,\n\
     init() {\n\
-      this.floorPartHandle('questions', { refresh: () => this.loadFloorQuestions(true), busy: () => this.floorQuestionsLoading, rows: () => this.floorQuestions });\n\
+      this.floorPartHandle('questions', { refresh: (auto) => this.loadFloorQuestions(true, auto), busy: () => this.floorQuestionsLoading, rows: () => this.floorQuestions,\n\
+        note: () => this._listNote('Questions') });\n\
       if (this.floorShown === 'questions') this.loadFloorQuestions();\n\
       this.$watch('floorShown', (v) => { if (v === 'questions') this.loadFloorQuestions(); });\n\
     },\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-    async loadFloorQuestions(force) {\n\
-      if (this.floorQuestionsLoading) return;\n\
-      if (!force && this.floorQuestionsAt && Date.now() - this.floorQuestionsAt < 60000) return;\n\
-      const token = this._savedToken();\n\
-      if (!token) { this.floorQuestionsError = 'Save a GitHub token to read the questions: they are in a private repository.'; return; }\n\
-      this.floorQuestionsLoading = true; this.floorQuestionsError = '';\n\
-      try {\n\
-        if (!window.Lists) await this._selfLoad('kits/lists.js', () => !!window.Lists);\n\
-        const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-\n\
-\n\
-        const index = this._findSeats(reg).catch(() => ({}));\n\
-        const { items } = await window.Lists.read(reg, 'lists/questions.json');\n\
-        let seats = this._seatsKnown();\n\
-        const draw = () => { this.floorQuestions = this._floorRenew(this.floorQuestions, this.floorQuestionRows(items, seats)); };\n\
-        const titles = () => this._askedTitles(this.floorQuestions.flatMap(q => q.asks.map(a => a.asked)), seats, token)\n\
-          .then(found => { if (found && this.floorQuestionsAt === at) draw(); });\n\
-        const at = this.floorQuestionsAt = Date.now();\n\
-        draw();\n\
-        this._floorQuestionsAdd = () => { draw(); if (seats) titles(); };\n\
-        seats = await index;\n\
-        draw();\n\
-        titles();\n\
-      } catch (e) {\n\
-        this.floorQuestionsError = 'Could not read the questions: ' + (e?.message || e);\n\
-      } finally { this.floorQuestionsLoading = false; }\n\
+    async loadFloorQuestions(force, auto) {\n\
+      list ||= {\n\
+        paths: ['lists/questions.json'], has: () => groups, draw: () => this._floorQuestionsDraw(),\n\
+        take: (files) => { for (const [path, text] of files) {\n\
+          if (text == null) throw new Error('main holds no ' + path);\n\
+          groups = this.floorQuestionGroups(JSON.parse(text).items);\n\
+          this._floorQuestionsDraw();\n\
+        } },\n\
+        titles: async (token) => { if (await this._askedTitles(this.floorQuestions.flatMap(q => q.asks.map(a => a.asked)), list.seats, token)) this._floorQuestionsDraw(); },\n\
+      };\n\
+      return this._listRead('Questions', list, force, auto);\n\
     },\n\
-    floorQuestionsAdd() { this.floorQuestionsMore += this.FLOOR_FINDS; this._floorQuestionsAdd?.(); },\n\
-\n\
+    _floorQuestionsDraw() {\n\
+      if (!groups) return;\n\
+      this._listHold('question', this.findTip?.list === 'questions' ? this.findTip.id : '', (last) => {\n\
+        this.floorQuestionsShown = Math.max(this.floorQuestionsShown, this.FLOOR_FINDS, last ? groups.findIndex(g => g.key === last) + 1 : 0);\n\
+        this.floorQuestionsTotal = groups.length;\n\
+        this.floorQuestions = this._floorRenew(this.floorQuestions, this.floorQuestionRows(groups.slice(0, this.floorQuestionsShown), list.seats));\n\
+      });\n\
+    },\n\
+    floorQuestionsAdd() {\n\
+      this.floorQuestionsShown += this.FLOOR_FINDS;\n\
+      this._floorQuestionsDraw();\n\
+      if (list.seats) list.titles(this._savedToken());\n\
+    },\n\
 \n\
 \n\
  \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-    floorQuestionRows(items, seats = {}) {\n\
-      const SITE = 'https://mehrlander.github.io/web-tools/';\n\
-      const groups = new Map();\n\
+    floorQuestionGroups(items) {\n\
+      const by = new Map();\n\
       (Array.isArray(items) ? items : []).filter(it => it && it.id && String(it.text || '').trim()).forEach(it => {\n\
         const key = String(it.repeat || it.id);\n\
-        (groups.get(key) || groups.set(key, []).get(key)).push({ it, at: Date.parse(it.created_at || '') || 0 });\n\
+        (by.get(key) || by.set(key, []).get(key)).push({ it, at: Date.parse(it.created_at || '') || 0 });\n\
       });\n\
+      return [...by.entries()].map(([key, asks]) => ({ key, asks: asks.sort((x, y) => y.at - x.at) })).sort((x, y) => y.asks[0].at - x.asks[0].at);\n\
+    },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+    floorQuestionRows(shown, seats) {\n\
+      const SITE = 'https://mehrlander.github.io/web-tools/';\n\
       const askOf = ({ it, at }) => {\n\
         const turn = (Array.isArray(it.hits) ? it.hits : []).find(h => h && h.kind === 'page' && String(h.url || '').startsWith(SITE + 'pages/turn.html'));\n\
         return { id: String(it.id), at, text: String(it.text).trim(), cue: String(it.cue || it.text).trim(),\n\
@@ -32959,28 +32980,23 @@ function registerFloorQuestions() {\n\
                  page: turn ? turn.url.slice(SITE.length) : (it.session ? 'pages/session.html#id=' + encodeURIComponent(String(it.session)) : ''),\n\
                  asked: this._askedMark(window.Lists.askedIn(it), seats) };\n\
       };\n\
-      this.floorQuestionsTotal = groups.size;\n\
-      return [...groups.entries()]\n\
-        .map(([key, asks]) => ({ key, asks: asks.sort((x, y) => y.at - x.at) }))\n\
-        .sort((x, y) => y.asks[0].at - x.asks[0].at)\n\
-        .slice(0, this.FLOOR_FINDS + this.floorQuestionsMore)\n\
-        .map(({ key, asks: all }) => {\n\
-          const asks = all.map(askOf), lead = asks[0], by = new Map();\n\
-          asks.forEach(q => {\n\
-            const k = q.asked ? q.asked.short : '';\n\
-            if (!by.has(k)) by.set(k, { kind: k || 'unknown', asked: q.asked, asks: [] });\n\
-            by.get(k).asks.push(q);\n\
-          });\n\
-          const marks = [...by.values()].map(m => ({\n\
-            kind: m.kind, count: m.asks.length, asks: m.asks, href: m.asked ? m.asked.href : '',\n\
-            emoji: m.asked ? m.asked.emoji : '', pending: !!m.asked && m.asked.pending, icon: m.asked ? m.asked.icon : 'ph-question',\n\
-            word: (m.asked ? m.asked.tip : 'Asked in an unnamed session') + (m.asks.length > 1 ? ', ' + m.asks.length + ' times' : '') }));\n\
-          return { id: key, cuePlain: lead.cue, text: lead.text, age: lead.age, when: lead.when, page: lead.page,\n\
-                   times: asks.length, marks, asks };\n\
+      return shown.map(({ key, asks: all }) => {\n\
+        const asks = all.map(askOf), lead = asks[0], by = new Map();\n\
+        asks.forEach(q => {\n\
+          const k = q.asked ? q.asked.short : '';\n\
+          if (!by.has(k)) by.set(k, { kind: k || 'unknown', asked: q.asked, asks: [] });\n\
+          by.get(k).asks.push(q);\n\
         });\n\
+        const marks = [...by.values()].map(m => ({\n\
+          kind: m.kind, count: m.asks.length, asks: m.asks, href: m.asked ? m.asked.href : '',\n\
+          emoji: m.asked ? m.asked.emoji : '', pending: !!m.asked && m.asked.pending, icon: m.asked ? m.asked.icon : 'ph-question',\n\
+          word: (m.asked ? m.asked.tip : 'Asked in an unnamed session') + (m.asks.length > 1 ? ', ' + m.asks.length + ' times' : '') }));\n\
+        return { id: key, cuePlain: lead.cue, text: lead.text, age: lead.age, when: lead.when, page: lead.page,\n\
+                 times: asks.length, marks, asks };\n\
+      });\n\
     },\n\
     template: `\n\
-          <div x-show=\"floorQuestionsError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorQuestionsError\"></div>\n\
+          <div x-show=\"floorQuestionsError &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorQuestionsError\"></div>\n\
           <div x-show=\"!floorQuestionsError &amp;&amp; floorQuestionsLoading &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the questions…</div>\n\
           <div x-show=\"!floorQuestionsError &amp;&amp; !floorQuestionsLoading &amp;&amp; floorQuestionsAt &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No question is logged.</div>\n\
           <ul x-show=\"floorQuestions.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Questions\">\n\
@@ -33011,7 +33027,8 @@ function registerFloorQuestions() {\n\
             <span x-text=\"'Showing ' + floorQuestions.length + ' of ' + floorQuestionsTotal\"></span>\n\
             <button type=\"button\" class=\"btn btn-ghost btn-xs\" data-fab-questions-more @click=\"floorQuestionsAdd()\">Show more</button>\n\
           </div>`,\n\
-  }));\n\
+    };\n\
+  });\n\
 }\n\
 if (window.Alpine && window.Alpine.data) registerFloorQuestions();\n\
 else document.addEventListener('alpine:init', registerFloorQuestions);\n\
@@ -35280,6 +35297,8 @@ document.addEventListener('alpine:init', function () {\n\
   document.addEventListener('alpine:init', () => Alpine.data('inquiries', () => ({\n\
     description: 'Inquiries view: the inquiry records in inquiries/, seeds, drafts and open by default (closed and dropped excluded via the Status pill filter badge, any facet grouped or filtered in place), each by latest action, most recent first, each row giving its program, the sessions that addressed it, date of latest action, title, questions by state and open calls, beside the selected record rendered in full.',\n\
     rows: [], loading: true, err: '', ref: 'main', sel: '',\n\
+    asOf: 0,\n\
+    _at: 0, _rev: '',\n\
     status: STATUS_DEFAULT, program: '', subject: '',\n\
     by: ['status'],\n\
     shut: shutRead(),\n\
@@ -35309,7 +35328,10 @@ document.addEventListener('alpine:init', function () {\n\
         <span x-show=\"ref !== 'main'\" class=\"badge badge-ghost badge-sm flex-none self-start font-mono\" x-text=\"'@' + ref\"></span>\n\
 \n\
 \n\
-        <div x-show=\"rows.length\" class=\"contents\" x-html=\"groupRowHtml\"></div>\n\
+        <div x-show=\"rows.length\" class=\"flex min-w-0 items-center gap-2\">\n\
+          <div class=\"min-w-0 flex-1\" x-html=\"groupRowHtml\"></div>\n\
+          <span x-show=\"asOf\" class=\"flex-none text-xs text-base-content/50\" data-inquiries-asof x-text=\"asOf ? 'as of ' + window.GH.ago(asOf) : ''\"></span>\n\
+        </div>\n\
         <p x-show=\"err\" class=\"flex-none text-base text-error font-mono\" x-text=\"err\"></p>\n\
         <div x-show=\"loading && !rows.length\" class=\"flex flex-none items-center gap-2 py-3 text-base text-base-content/70\">\n\
           <span class=\"loading loading-spinner loading-sm\"></span> Reading the records</div>\n\
@@ -35411,6 +35433,7 @@ document.addEventListener('alpine:init', function () {\n\
       if (force) window.__inquiryBriefClearCache?.();\n\
       const R = window.InquiryRecords, authed = this.hasToken(), hubRef = useRef(), reg = this.registry();\n\
       this.loading = true; this.err = ''; this.ref = 'main';\n\
+      if (this.rows.length) this.asOf = this._at;\n\
       try {\n\
         const hubGh = new window.GH({ token: authed ? window.TOKEN : '', repo: HUB, ref: hubRef });\n\
         asJob('standing sessions', force ? 'tap' : 'arrival', () => this.loadStanding(hubGh, authed, hubRef));\n\
@@ -35421,19 +35444,41 @@ document.addEventListener('alpine:init', function () {\n\
         }\n\
         const gh = new window.GH({ token: window.TOKEN, repo: reg, ref: 'main' });\n\
         if (!window.UserCalls) await window.gh.load('kits/user-calls.js').catch(() => {});\n\
-        const { dir, records, unread = [] } = await R.readAll(gh, { fresh: force });\n\
-        const rows = [];\n\
-        for (const { name, text } of records) {\n\
-          const row = R.parse(name, text, dir);\n\
-          if (row) { TEXT.set(row.id, text); rows.push(row); }\n\
-        }\n\
-        this.rows = rows;\n\
-        if (unread.length) this.err = unread.length + (unread.length === 1 ? ' record' : ' records') + ' could not be read: '\n\
-          + unread.slice(0, 3).map((u) => u.name).join(', ') + (unread.length > 3 ? ' and ' + (unread.length - 3) + ' more' : '');\n\
+        const from = Date.now();\n\
+\n\
+        this.take(await R.readAll(gh, { fresh: force, kept: this.rows.length ? null : (got, at) => { this.asOf = this._at = at; this.take(got); } }));\n\
+        this.asOf = 0; this._at = from;\n\
         asJob('calls', force ? 'tap' : 'arrival', () => this.loadCalls(force));\n\
       } catch (e) {\n\
-        this.err = 'Inquiry records unavailable: ' + (e?.message || e);\n\
-      } finally { this.loading = false; this.redraw(); }\n\
+        const why = window.KeptFiles?.why(e) || e?.message || String(e);\n\
+        this.err = this.rows.length ? 'Could not refresh: ' + why : 'Inquiry records unavailable: ' + why;\n\
+        window.__note?.(e, { where: 'alpineComponents/inquiries.js', why: this.rows.length ? 'The inquiry records are shown as last read' : 'No inquiry record is shown' });\n\
+      } finally { this.loading = false; if (!this.rows.length) this.redraw(); }\n\
+    },\n\
+ \n\
+ \n\
+    take({ dir, records, unread = [], rev }) {\n\
+      const R = window.InquiryRecords, rows = [], moved = [];\n\
+      this.err = !unread.length ? '' : unread.length + (unread.length === 1 ? ' record' : ' records') + ' could not be read: '\n\
+        + unread.slice(0, 3).map((u) => u.name).join(', ') + (unread.length > 3 ? ' and ' + (unread.length - 3) + ' more' : '');\n\
+      if (rev && rev === this._rev) return;\n\
+      this._rev = rev;\n\
+      const had = new Map(Alpine.raw(this.rows).map((r) => [r.file, r]));\n\
+      for (const { name, text } of records) {\n\
+        const was = had.get(dir + '/' + name);\n\
+        if (was && TEXT.get(was.id) === text) { rows.push(was); continue; }\n\
+        const row = R.parse(name, text, dir);\n\
+        if (!row) continue;\n\
+        TEXT.set(row.id, text); READ.delete(row.id); rows.push(row);\n\
+        if (was) moved.push(row.id);\n\
+      }\n\
+      this.rows = rows;\n\
+      this.markWaiting();\n\
+      this.redraw();\n\
+      for (const id of moved) {\n\
+        const slot = this.el('card')?.querySelector('[data-calls-for=\"' + id + '\"]')?.nextElementSibling;\n\
+        if (slot) Alpine.$data(slot).take?.(TEXT.get(id));\n\
+      }\n\
     },\n\
 \n\
 \n\
@@ -37068,6 +37113,22 @@ document.addEventListener('alpine:init', function () {\n\
       this.loadCalls();\n\
       this.loadRelated();\n\
       this.loadBacklinks();\n\
+    },\n\
+ \n\
+ \n\
+\n\
+    take(text) {\n\
+      this.opts.text = text;\n\
+      if (!this.rec || text === this.text) return;\n\
+      const rec = window.InquiryRecords.read(text, { programs: this.programs.map((p) => p.label) });\n\
+      if (!rec.id) return;\n\
+      this.rec = rec; this.text = text;\n\
+      const box = this.$root.querySelector('[data-part=record-reader]');\n\
+      if (!box?.querySelector('textarea, .cm-editor')) {\n\
+        this.recordHtml = ''; box?.replaceChildren();\n\
+        if (this.pane === 'record') this.renderRecord();\n\
+      }\n\
+      this.loadPrs(); this.loadCalls(); this.loadRelated();\n\
     },\n\
     async loadPrograms() {\n\
       const authed = hasToken();\n\
@@ -62825,6 +62886,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
   const register = () => Alpine.data('matterBrief', (opts = {}) => ({\n\
     description: 'Matter view: one documentation matter from matters/, its edits by document with words removed, added and net, what landing needs with the approve control, where it came from, and its history.',\n\
     SITE, opts, id: String(opts.id || '').replace(/\\.json$/, ''), err: '', loading: false,\n\
+    asOf: 0,\n\
     m: null, all: [], rels: new Map(), unread: new Map(), held: [], needs: [], code: [], extra: [], history: [],\n\
     links: [], quotes: [], quotesRead: false,\n\
  \n\
@@ -62915,6 +62977,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
                     :data-title-tip=\"p.tip\" x-text=\"p.label\" data-part=\"pair\" data-at=\"matter-category\"></span>\n\
             </template>\n\
             <span class=\"grow\"></span>\n\
+            <span x-show=\"asOf\" class=\"text-xs text-base-content/50\" x-text=\"asOf ? 'as of ' + window.GH.ago(asOf) : ''\" data-part=\"asof\"></span>\n\
             <span class=\"font-mono text-xs tabular-nums\" x-text=\"shortDate(m.updated)\" :data-title-tip=\"'Updated ' + m.updated\"></span>\n\
             <a x-show=\"opts.appLink\" :href=\"appHref\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open this matter in the app\"\n\
                data-title-tip=\"Open this matter in the app\" data-part=\"app-link\"><i class=\"ph ph-app-window text-lg\"></i></a>\n\
@@ -63077,18 +63140,33 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       if (this.id) await this.open();\n\
     },\n\
 \n\
+\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
     async open(fresh = false) {\n\
       window.Matters.readPairs?.({ token: token() }).then((read) => { this.pairRead = read; if (this.m) this.pairs = window.Matters.pairsOf(this.m, read); });\n\
-      this.err = ''; this.loading = true; this.m = null; this.quotes = []; this.quotesRead = false;\n\
+      this.err = ''; this.loading = true; this.m = null; this.quotes = []; this.quotesRead = false; this.asOf = 0;\n\
+      let was = null;\n\
       const full = Promise.all([window.Matters.list({ token: token(), fresh }), window.DocReleases.list({ token: token(), fresh })]);\n\
       full.catch(() => {});\n\
       try {\n\
-        if (!fresh && window.Matters.one && window.DocReleases.some) {\n\
+        if (!fresh && window.Matters.kept && window.DocReleases.kept) {\n\
+          const [all, rels] = await Promise.all([window.Matters.kept({ token: token() }), window.DocReleases.kept({ token: token() })])\n\
+            .catch((e) => { window.__note?.(e, { where: 'alpineComponents/matter-brief.js', why: 'The kept copy is not drawn' }); return []; });\n\
+          const id = window.Matters.canon?.(this.id) ?? this.id, m = rels && all?.[0].find((x) => x.id === id);\n\
+          if (m) {\n\
+            this.id = id; was = all[0].rev + rels[0].rev;\n\
+            this.all = all[0]; this.rels = new Map(rels[0].map((r) => [r.id, r]));\n\
+            opts.onMeta?.(m);\n\
+            this.build(m);\n\
+            this.m = m; this.asOf = Math.min(all[1], rels[1]);\n\
+            this.loading = false;\n\
+          }\n\
+        }\n\
+        if (!fresh && !was && window.Matters.one && window.DocReleases.some) {\n\
           const m0 = await window.Matters.one(this.id, { token: token() }).catch(() => null);\n\
           if (m0) {\n\
             this.id = m0.id;\n\
@@ -63109,14 +63187,19 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         if (bad) throw new Error('The matter ' + this.id + ' could not be read: ' + bad.error);\n\
         if (!m) throw new Error('No matter ' + this.id + ' in ' + STORE + ' matters/.');\n\
         if (!this.m) opts.onMeta?.(m);\n\
-        this.all = all; this.rels = new Map(rels.map((r) => [r.id, r]));\n\
-        this.unread = new Map((rels.unread || []).map((u) => [u.id, u.error]));\n\
-        this.build(m);\n\
-        this.m = m;\n\
+        if (was === null || was !== all.rev + rels.rev) {\n\
+          this.all = all; this.rels = new Map(rels.map((r) => [r.id, r]));\n\
+          this.unread = new Map((rels.unread || []).map((u) => [u.id, u.error]));\n\
+          this.build(m);\n\
+          this.m = m;\n\
+        }\n\
+        this.asOf = 0;\n\
         this.checkCode();\n\
         this.readQuotes();\n\
       } catch (e) {\n\
-        if (!this.m) this.err = (e?.message || String(e)) + (token() ? '' : ' Save a GitHub token: the matters are in a private repository.');\n\
+        window.__note?.(e, { where: 'alpineComponents/matter-brief.js', why: this.m ? 'The matter is not known to be current' : 'No matter is shown' });\n\
+        if (this.asOf) this.err = 'Could not refresh: ' + (window.KeptFiles?.why(e) || e?.message || e);\n\
+        else if (!this.m) this.err = (e?.message || String(e)) + (token() ? '' : ' Save a GitHub token: the matters are in a private repository.');\n\
       } finally { this.loading = false; }\n\
     },\n\
 \n\
@@ -95715,6 +95798,16 @@ window.__trafficViewRegistered = true;\n\
     out.lines = rows.length;\n\
     return out;\n\
   }\n\
+ \n\
+ \n\
+\n\
+ \n\
+  async function sameWording(where, token, c) {\n\
+    const now = JSON.parse((await new window.GH({ token, repo: where.repo, ref: where.ref || 'main' }).get(where.path, window.GH.FRESH)).text);\n\
+    const doc = c.proposition ? now.documents?.[c.proposition.document - 1] : now;\n\
+    const wording = (r) => JSON.stringify([(r?.edits || []).map((e) => [e.item, e.from, e.to]), r?.content || '']);\n\
+    if (wording(doc) !== wording(c) || (c.proposition && doc.draft !== c.proposition.draft)) throw new Error('its wording has changed since this page read it. Read the held documents again');\n\
+  }\n\
   async function releaseCall(c, { token = window.TOKEN, from = 'the Docs list', decisions = null, notes = null, note = '', comment = null } = {}) {\n\
     if (c?.kind !== 'documentation') throw new Error('not a documentation call');\n\
     if ((!c.open && !(c.undecided && c.undecided.length)) || c.closed) throw new Error('the call is already answered');\n\
@@ -95757,7 +95850,8 @@ window.__trafficViewRegistered = true;\n\
       const kept = dec.map((_, i) => String(notes?.[i] || '').trim() || prior.get(i + 1)?.note || '');\n\
       return { base, raw, at, dec, notes: kept, amend };\n\
     };\n\
-    const doc = docFrom(isRel ? await priorVerdicts(where, token, c) : new Map());\n\
+    const [prior] = isRel ? await Promise.all([priorVerdicts(where, token, c), sameWording(where, token, c)]) : [new Map()];\n\
+    const doc = docFrom(prior);\n\
     return answerDoc({ call, where, doc, note, token, comment: comment ?? !!pr, from,\n\
                        ...(isRel ? { docFor: (text) => docFrom(priorFrom(text, c)) } : {}) });\n\
   }\n\
@@ -95794,6 +95888,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
   async function postAnswer({ repo, ref, path, entry, entries, pr, comment, token, remake = null }) {\n\
     if (!window.GH.toBase64 && window.gh?.load) await window.gh.load('gh-store.js');\n\
+    if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
     const tk = token || window.TOKEN;\n\
     const g = new window.GH({ token: tk, repo, ref });\n\
     let lines = entries || [entry];\n\
@@ -95809,6 +95904,9 @@ window.__trafficViewRegistered = true;\n\
       let cur = { text: '', sha: null };\n\
       try { const f = await g.get(path, window.GH.FRESH); cur = { text: f.text, sha: f.sha }; }\n\
       catch (e) { if (e?.status !== 404) throw e; }\n\
+ \n\
+      const mine = window.LastWrite?.ours(repo, path, cur.sha, ref);\n\
+      if (mine?.text != null) cur = mine;\n\
       if (remake && !entries) {\n\
         const again = remake(cur.text);\n\
         again.by = again.by || by; again.comment = again.comment || entry.comment;\n\
@@ -95818,7 +95916,11 @@ window.__trafficViewRegistered = true;\n\
       const put = { message: 'answer: ' + path.split('/').pop() + ' = ' + (entries ? lines.length + (lines.length === 1 ? ' line' : ' lines') : entry.answer),\n\
                     content: window.GH.toBase64(text), branch: ref };\n\
       if (cur.sha) put.sha = cur.sha;\n\
-      try { await g.req('contents/' + path, { method: 'PUT', body: JSON.stringify(put) }); return entries || entry; }\n\
+      try {\n\
+        const res = await g.req('contents/' + path, { method: 'PUT', body: JSON.stringify(put) });\n\
+        if (res?.content?.sha) window.LastWrite?.wrote(repo, path, { was: cur.sha, sha: res.content.sha, text }, ref);\n\
+        return entries || entry;\n\
+      }\n\
       catch (e) { if ((e?.status !== 409 && e?.status !== 422) || tries >= 3) throw e; }\n\
     }\n\
   }\n\
@@ -105719,7 +105821,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                              @click=\"if (window.__app) { $event.preventDefault(); openSessionCalls(r.c); }\" x-text=\"'Filed by session ' + r.c.session\"></a>\n\
                         </div>\n\
                         <ol class=\"flex flex-col gap-5\" data-waiting-edits>\n\
-                          <template x-for=\"(e, i) in (r.c.edits || [])\" :key=\"r.c.id + ':' + i\">\n\
+                          <template x-for=\"(e, i) in (r.c.edits || [])\" :key=\"r.c.id + ':' + i + e.to\">\n\
                             <li class=\"flex flex-col gap-1.5\" data-waiting-edit>\n\
                               <div class=\"flex items-baseline gap-2\">\n\
                                 <span class=\"badge badge-sm tabular-nums shrink-0\" x-text=\"i + 1\"></span>\n\
@@ -105809,6 +105911,10 @@ else document.addEventListener('alpine:init', registerViewer);\n\
       callsErr: '',\n\
       callsErrTip: '',\n\
       loadingCalls: false,\n\
+ \n\
+\n\
+\n\
+      asOfs: { calls: 0, titles: 0 }, _at: 0, _rev: '', reading: null,\n\
       pending: null,\n\
       pendingErr: '',\n\
       loadingPending: false,\n\
@@ -105887,6 +105993,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
             </div>\n\
 \n\
             <div x-show=\"!docsOnly\" class=\"flex min-w-0 max-w-full\" x-html=\"groupRowHtml\"></div>\n\
+            <span x-show=\"callsAsOf && !docsOnly\" class=\"ml-auto shrink-0 text-xs text-base-content/50\" data-waiting-asof x-text=\"callsAsOf ? 'as of ' + ago(callsAsOf) : ''\"></span>\n\
 \n\
 \n\
             <span x-show=\"!!session\" x-cloak data-waiting-session-chip\n\
@@ -106086,12 +106193,7 @@ ${CARD}\n\
                          sessions: () => this.sessIdx,\n\
  \n\
  \n\
-                         onAnswer: (id, entry) => {\n\
-                           const c = this.calls.find((x) => x.id === id);\n\
-                           if (!c) return;\n\
-                           c.answers = [...(c.answers || []), entry]; c.open = false;\n\
-                           this.calls = [...this.calls]; this.syncCount();\n\
-                         } };\n\
+                         onAnswer: (id, entry) => this.answered({ id }, entry) };\n\
         this.session = window.__app?.[K.session] || '';\n\
         this._onSession = (e) => { this.session = e.detail?.session || ''; this.ensurePick(); };\n\
         document.addEventListener(K.ev + 'session', this._onSession);\n\
@@ -106164,27 +106266,30 @@ ${CARD}\n\
 \n\
       get store() { return U()?.STORE || 'mehrlander/web-tools-private'; },\n\
 \n\
-      async load(fresh = false) {\n\
+      load(fresh = false) { return this.reading = this.read(fresh); },\n\
+      async read(fresh) {\n\
         if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js');\n\
         if (PROPS && !window.DocReleases) await window.gh?.load?.('kits/doc-releases.js').catch(() => {});\n\
         if (!U()) { this.callsErr = 'The user-calls kit did not load.'; return; }\n\
         this.loadingCalls = true; this.callsErr = ''; this.callsErrTip = '';\n\
+        if (this.calls.length) this.asOfs.calls = this._at;\n\
         this.helpers().catch(() => {});\n\
         this.readBriefs();\n\
         if (!Object.keys(this.agents).length) asJob('session index', () => this.loadAgents());\n\
         asJob('notes', () => this.loadNotes());\n\
+        const from = Date.now(), kit = DOCS && !PROPS ? null : PROPS ? window.DocReleases : U();\n\
         try {\n\
-          this.calls = DOCS && !PROPS ? [] : PROPS\n\
-            ? (window.DocReleases ? await window.DocReleases.list({ fresh }) : [])\n\
-            : await U().list({ fresh });\n\
-          const unread = this.calls.unread || [], n = unread.length;\n\
-          if (n) this.callsErr = n + (n === 1 ? ' call' : ' calls') + ' could not be read: '\n\
-            + unread.slice(0, 3).map((u) => u.id).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : '');\n\
-          this.callsErrTip = unread.map((u) => u.id + ': ' + u.error).join('\\n');\n\
+\n\
+          this.take(kit ? await kit.list({ fresh, kept: this.calls.length ? null : (calls, at) => {\n\
+            this.asOfs.calls = this._at = at;\n\
+            this.take(calls); this.chooseTab(); this.contexts(); this.focusNamed();\n\
+          } }) : []);\n\
+          this.asOfs.calls = 0; this._at = from;\n\
         }\n\
         catch (e) {\n\
-          this.callsErr = 'User calls could not be read: ' + (e?.message || e);\n\
-          window.__note?.(e, { where: 'alpineComponents/waiting.js', why: 'The list of ' + (PROPS ? 'held documents' : 'user calls') + ' is empty' });\n\
+          const what = PROPS ? 'held documents' : 'user calls', why = window.KeptFiles?.why(e) || e?.message || e;\n\
+          this.callsErr = this.calls.length ? 'Could not refresh: ' + why : 'User calls could not be read: ' + why;\n\
+          window.__note?.(e, { where: 'alpineComponents/waiting.js', why: this.calls.length ? 'The ' + what + ' are shown as last read' : 'The list of ' + what + ' is empty' });\n\
         }\n\
         finally { this.loadingCalls = false; }\n\
         this.syncCount();\n\
@@ -106192,8 +106297,31 @@ ${CARD}\n\
         if (live.some((c) => c.pr || c.depends_on?.length))\n\
           asJob('pull requests', () => Promise.all(live.map((c) => Promise.all([c.pr && this.loadFacts(c), this.loadDeps(c)]))));\n\
         this.chooseTab();\n\
+        this.contexts(fresh);\n\
+        this.focusNamed();\n\
+      },\n\
+      contexts(fresh = false) {\n\
         if (!DOCS) { asJob('programs', () => this.loadCallPrograms(fresh)); asJob('inquiry titles', () => this.loadInquiryTitles(fresh)); }\n\
-        if (window.__app?.[K.call]) this.focusCall(window.__app[K.call]);\n\
+      },\n\
+      get callsAsOf() { const at = [this.asOfs.calls, this.asOfs.titles].filter(Boolean); return at.length ? Math.min(...at) : 0; },\n\
+\n\
+      focusNamed() { const id = window.__app?.[K.call]; if (id && id !== this.idOf(this.cur)) this.focusCall(id); },\n\
+ \n\
+\n\
+ \n\
+ \n\
+      take(calls) {\n\
+        const unread = calls.unread || [], n = unread.length;\n\
+        this.callsErr = !n ? '' : n + (n === 1 ? ' call' : ' calls') + ' could not be read: '\n\
+          + unread.slice(0, 3).map((u) => u.id).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : '');\n\
+        this.callsErrTip = unread.map((u) => u.id + ': ' + u.error).join('\\n');\n\
+        if (calls.rev && calls.rev === this._rev) return;\n\
+        this._rev = calls.rev;\n\
+        const raw = window.Alpine?.raw || ((x) => x), was = new Map(raw(this.calls).map((c) => [c.id, raw(c)]));\n\
+        this.calls = calls;\n\
+        const moved = this.rowsOf('docs').filter((r) => r.c && this.mounted[r.id] && was.has(r.c.id) && was.get(r.c.id) !== raw(r.c));\n\
+        for (const r of moved) this.mounted[r.id] = false;\n\
+        if (moved.length) this.$nextTick(() => this.markNear());\n\
       },\n\
 \n\
 \n\
@@ -106301,8 +106429,8 @@ ${CARD}\n\
           let resolveBatch;\n\
           const batch = new Promise((r) => { resolveBatch = r; });\n\
           for (const id of want) inquiryReads.set(id, batch);\n\
-          try {\n\
-            const { dir, records } = await R.readAll(g, { fresh });\n\
+ \n\
+          const take = ({ dir, records }, early) => {\n\
             const byId = new Map();\n\
             for (const rec of records || []) {\n\
               try {\n\
@@ -106314,11 +106442,16 @@ ${CARD}\n\
             const nextTitles = { ...this.inqTitles };\n\
             for (const id of want) {\n\
               const record = byId.get(id) || null;\n\
+              if (early && !record) continue;\n\
               nextCtx[id] = record;\n\
               nextTitles[id] = record?.title || '';\n\
             }\n\
             this.inquiryContext = nextCtx;\n\
             this.inqTitles = nextTitles;\n\
+          };\n\
+          try {\n\
+            take(await R.readAll(g, { fresh, kept: (got, at) => { this.asOfs.titles = at; take(got, true); } }));\n\
+            this.asOfs.titles = 0;\n\
             batchOk = true;\n\
           } catch {\n\
  \n\
@@ -106331,6 +106464,7 @@ ${CARD}\n\
           await Promise.all(pending);\n\
           return;\n\
         }\n\
+        let whole = true;\n\
         await Promise.all(ids.map((id) => {\n\
           if (inquiryReads.has(id)) return inquiryReads.get(id);\n\
           const read = (async () => {\n\
@@ -106339,13 +106473,16 @@ ${CARD}\n\
               const { text } = await R.get(g, id, fresh ? window.GH.FRESH : undefined);\n\
               record = R.read(text);\n\
               if (record.id !== id) record = null;\n\
-            } catch {   }\n\
+            } catch (e) {\n\
+              if (e?.status !== 404) { whole = false; if (this.inquiryContext[id]) return; }\n\
+            }\n\
             this.inquiryContext = { ...this.inquiryContext, [id]: record };\n\
             this.inqTitles = { ...this.inqTitles, [id]: record?.title || '' };\n\
           })().finally(() => inquiryReads.delete(id));\n\
           inquiryReads.set(id, read);\n\
           return read;\n\
         }));\n\
+        if (whole) this.asOfs.titles = 0;\n\
       },\n\
       async loadCallPrograms(fresh = false) {\n\
         if (programRead) return programRead;\n\
@@ -106505,10 +106642,7 @@ ${CARD}\n\
 \n\
                                                 notes: () => this.noteRows(c).map((x) => ({ ...x, who: this.whoOf(x.n.author) + ' · ' + this.ago(x.n.at) })),\n\
                                                 note: async (t) => { await this.saveNote(c, t); return this.sendErr[c.id] || ''; } } }),\n\
-                        onAnswer: (entry) => {\n\
-                          c.answers = [...(c.answers || []), entry]; c.open = false;\n\
-                          this.calls = [...this.calls]; this.syncCount();\n\
-                        } };\n\
+                        onAnswer: (entry) => this.answered(c, entry) };\n\
         const w = document.createElement('div');\n\
  \n\
  \n\
@@ -106544,10 +106678,7 @@ ${CARD}\n\
                                    || (c.session ? 'https://mehrlander.github.io/web-tools/pages/session.html#id=' + c.session : ''),\n\
                                  go: (d) => this.go(this.at + d),\n\
                                  deck: (view = '') => this.openDeck(view, c.id) },\n\
-                        onAnswer: (entry) => {\n\
-                          c.answers = [...(c.answers || []), entry]; c.open = false;\n\
-                          this.calls = [...this.calls]; this.syncCount();\n\
-                        } };\n\
+                        onAnswer: (entry) => this.answered(c, entry) };\n\
         const w = document.createElement('div');\n\
         w.className = 'min-h-0 flex-1';\n\
         w.setAttribute('x-data', 'heldDoc(window.' + key + ')');\n\
@@ -107319,6 +107450,13 @@ ${CARD}\n\
  \n\
         return o === 'Merge' ? 'ph-git-merge' : this.isAdjust(c, o) ? 'ph-pencil-simple' : '';\n\
       },\n\
+\n\
+\n\
+      answered(c, entry) {\n\
+        const x = this.calls.find((k) => k.id === c.id) || c;\n\
+        x.answers = [...(x.answers || []), entry]; x.open = false;\n\
+        this.syncCount();\n\
+      },\n\
  \n\
 \n\
       async answer(c, opt, note = '', then = '') {\n\
@@ -107328,6 +107466,11 @@ ${CARD}\n\
           if (!window.TOKEN) throw new Error('no GitHub token in this browser');\n\
           const H = await this.helpers();\n\
           if (!H) throw new Error('the call page\\'s helpers did not load');\n\
+\n\
+          if (this.asOfs.calls) {\n\
+            await this.reading;\n\
+            if (!this.calls.find((x) => x.id === c.id)?.open) throw new Error('it is no longer open');\n\
+          }\n\
           note = String(note || '').trim();\n\
           const adj = this.isAdjust(c, opt);\n\
           if (adj && !note) throw new Error('say what should change');\n\
@@ -107339,10 +107482,8 @@ ${CARD}\n\
           const pr = H.prOf(c.pr);\n\
           await H.postAnswer({ repo: c._repo, ref: c._ref || 'main', path: c._path.replace(/\\.json$/, '.answers.jsonl'),\n\
                                entry, pr, comment: pr ? body : '' });\n\
-          c.answers = [...(c.answers || []), entry];\n\
-          c.open = false;\n\
           this.noteOpen[c.id] = false; this.adjOpen[c.id] = false; this.adjText[c.id] = ''; this.notes[c.id] = '';\n\
-          this.syncCount();\n\
+          this.answered(c, entry);\n\
         } catch (e) { this.sendErr[c.id] = 'Not sent: ' + (e?.message || e); }\n\
         this.sending[c.id] = false;\n\
       },\n\
@@ -107685,12 +107826,31 @@ ${CARD}\n\
       localStorage.removeItem(KEPT);\n\
     } catch {}\n\
   };\n\
-  try { if (localStorage.getItem(KEPT) !== tailOf(readSaved().trim())) dropKept(); } catch {}\n\
- \n\
- \n\
 \n\
-  const PRIVATE = ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs'].map((n) => 'web-tools-' + n);\n\
-  const dropPrivate = () => { try { for (const n of PRIVATE) indexedDB.deleteDatabase(n); } catch {} };\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths',\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+  const OWED = 'wt:signedOut';\n\
+  const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
+  const dropPrivate = async () => {\n\
+    const first = PRIVATE.map(gone);\n\
+    try {\n\
+      localStorage.setItem(OWED, '1');\n\
+      const names = (await indexedDB.databases?.() || []).map((d) => d.name);\n\
+      await Promise.all([...first, ...names.filter((n) => /^web-tools-/.test(n)).map(gone)]);\n\
+      localStorage.removeItem(OWED);\n\
+    } catch {}\n\
+  };\n\
+  try {\n\
+    const token = readSaved().trim(), kept = localStorage.getItem(KEPT);\n\
+    if (kept !== tailOf(token)) dropKept();\n\
+    if ((kept && !token) || localStorage.getItem(OWED)) dropPrivate();\n\
+  } catch {}\n\
   const readMeta = () => {\n\
     const token = readSaved();\n\
     if (!token) return null;\n\
@@ -108548,13 +108708,13 @@ return (async () => {\n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
  \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-    const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build)\\.js$/;\n\
+    const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build|kits\\/kept-files)\\.js$/;\n\
     const frameMemo = new Map();\n\
     const frameName = (line) => {\n\
       let v = frameMemo.get(line);\n\
@@ -109900,6 +110060,7 @@ return (async () => {\n\
   }\n\
 \n\
   const PUT_TRIES = 6;\n\
+  const TOLD = 1e6;\n\
   const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
   async function putContent(gh, path, content, message, opts = {}) {\n\
     const msg = message || `update ${path}`;\n\
@@ -109911,9 +110072,10 @@ return (async () => {\n\
  \n\
  \n\
     if (opts.sha) gh._shas[path] = opts.sha;\n\
+    let was = null;\n\
     const put = () => {\n\
       const body = { message: msg, content };\n\
-      if (gh._shas[path]) body.sha = gh._shas[path];\n\
+      if (was = gh._shas[path] || null) body.sha = was;\n\
       if (gh.ref) body.branch = gh.ref;\n\
       return gh.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) });\n\
     };\n\
@@ -109921,6 +110083,7 @@ return (async () => {\n\
       try {\n\
         const res = await put();\n\
         gh._shas[path] = res.content.sha;\n\
+        window.LastWrite?.wrote(gh.repo, path, { was, sha: res.content.sha, text: opts.text }, gh.ref);\n\
         return res;\n\
       } catch (e) {\n\
 \n\
@@ -109952,7 +110115,7 @@ return (async () => {\n\
 \n\
   window.GH.prototype.save = function(path, value, message, opts = {}) {\n\
     const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);\n\
-    return putContent(this, path, utf8ToBase64(text), message, opts);\n\
+    return putContent(this, path, utf8ToBase64(text), message, { ...opts, text: text.length < TOLD ? text : null });\n\
   };\n\
 \n\
 \n\
@@ -109989,6 +110152,7 @@ return (async () => {\n\
     if (this.ref) body.branch = this.ref;\n\
     await this.req('contents/' + path, { method: 'DELETE', body: JSON.stringify(body) });\n\
     if (this._shas) delete this._shas[path];\n\
+    window.LastWrite?.wrote(this.repo, path, { was: sha }, this.ref);\n\
     return { deleted: true };\n\
   };\n\
 })();\n\
@@ -119200,6 +119364,11 @@ return (async () => {\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
  \n\
 \n\
  \n\
@@ -119240,9 +119409,9 @@ return (async () => {\n\
   const client = (repo, token) => new window.GH({ token: token ?? window.TOKEN, repo, ref: 'main' });\n\
   const memo = (key, fresh, make) => {\n\
     if (!fresh && cache.has(key)) return cache.get(key);\n\
-    const p = make();\n\
+    let p = null;\n\
+    p = (async () => { try { return await make(); } catch (e) { if (cache.get(key) === p) cache.delete(key); throw e; } })();\n\
     cache.set(key, p);\n\
-    p.catch(() => cache.delete(key));\n\
     return p;\n\
   };\n\
   const jsonl = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
@@ -119308,7 +119477,9 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-  async function fromTree(entries, { text, many = null, store = defaultStore() }) {\n\
+ \n\
+\n\
+  async function fromTree(entries, { text, many = null, store = defaultStore(), made = null }) {\n\
     const blobs = new Map((entries || []).filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]));\n\
     const names = [...blobs.keys()];\n\
     const decsOf = new Map(names.filter((n) => n.endsWith('.decisions.jsonl'))\n\
@@ -119321,24 +119492,32 @@ return (async () => {\n\
     const fetched = [], bulk = await many?.(wanted.filter((sha) => !have.has(sha)));\n\
     const read = (sha) => {\n\
       if (have.has(sha)) return have.get(sha);\n\
-      const p = Promise.resolve(bulk?.get(sha) ?? text(sha)).then((t) => { fetched.push([sha, t]); return t; });\n\
+      const p = (async () => {\n\
+        if (!text) throw new Error('not kept on this device');\n\
+        try { const t = bulk?.get(sha) ?? await text(sha); fetched.push([sha, t]); return t; } catch (e) { have.delete(sha); throw e; }\n\
+      })();\n\
       have.set(sha, p);\n\
-      p.catch(() => have.delete(sha));\n\
       return p;\n\
     };\n\
     const releases = await Promise.all(relNames.map(async (n) => {\n\
       const key = n.slice(0, -'.json'.length), [dir, file] = split(n), id = file.slice(0, -'.json'.length);\n\
+      const shas = [n, blobs.get(n), decsOf.get(key)].join();\n\
+      if (made?.has(shas)) return made.get(shas);\n\
       try {\n\
         const r = JSON.parse(await read(blobs.get(n)));\n\
         const decisions = decsOf.has(key) ? decisionsIn(await read(decsOf.get(key))) : [];\n\
-        return shape(r, id, decisions, dir + '/' + file);\n\
+        const hold = shape(r, id, decisions, dir + '/' + file);\n\
+        made?.set(shas, hold);\n\
+        return hold;\n\
       } catch (e) {\n\
-        window.__note?.(e, { where: 'kits/doc-releases.js', why: 'The held document ' + id + ' is left out' });\n\
+        if (text) window.__note?.(e, { where: 'kits/doc-releases.js', why: 'The held document ' + id + ' is left out' });\n\
         return { id, _path: dir + '/' + file, unread: e?.message || String(e) };\n\
       }\n\
     }));\n\
-    try { if (store && fetched.length) await store.putMany(fetched); } catch {}\n\
-    try { if (store) await store.keep(new Set(wanted)); } catch {}\n\
+    if (text) {\n\
+      try { if (store && fetched.length) await store.putMany(fetched); } catch {}\n\
+      try { if (store) await store.keep(new Set(wanted)); } catch {}\n\
+    }\n\
     const byId = new Map();\n\
     for (const r of releases) {\n\
       const had = byId.get(r.id);\n\
@@ -119348,24 +119527,43 @@ return (async () => {\n\
     return withUnread(all.filter((r) => !r.unread).sort(byDate), all.filter((r) => r.unread).map((r) => ({ id: r.id, error: r.unread })));\n\
   }\n\
 \n\
-  function list({ token, fresh = false } = {}) {\n\
-    return memo('releases', fresh, async () => {\n\
-      if (!window.UserCalls && window.gh?.load) await window.gh.load('kits/user-calls.js').catch(() => {});\n\
-      const g = client(STORE, token), P = await props(), at = await P?.read({ token, fresh });\n\
+ \n\
 \n\
-      const trees = await Promise.all(DIRS.map((d) => g.req('git/trees/main:' + d, window.GH.FRESH)\n\
-        .then((t) => (t?.tree || []).map((e) => ({ ...e, path: d + '/' + e.path })))\n\
-        .catch((e) => { if (e?.status === 404) return []; throw e; })));\n\
-      const text = async (sha) => new TextDecoder().decode(await g._blobBytes(sha));\n\
+ \n\
+  const made = new Map();\n\
+  async function assemble(P, at, trees, o = {}) {\n\
+    const entries = trees.flatMap((t, i) => (t.entries || []).map((e) => ({ ...e, path: DIRS[i] + '/' + e.path })));\n\
+    const old = await fromTree(entries, { ...o, made });\n\
+    const docs = (n) => { const k = n + ',' + at.revs?.get(n); return at.revs && made.get(k) || made.set(k, ofProposition(P, at, n)).get(k); };\n\
+    const all = [...(at ? [...at.props.keys()].flatMap(docs) : []), ...old.filter((r) => !at?.ids.has(r.id))].sort(byDate);\n\
+    const list = withUnread(all, [...(at?.unread || []), ...(old.unread || []).filter((u) => !at?.ids.has(u.id))]);\n\
+    return Object.defineProperty(list, 'rev', { value: [at?.rev, ...entries.map((e) => e.path + e.sha), ...(list.unread || []).map((u) => u.id)].join() });\n\
+  }\n\
+\n\
+  async function list({ token, fresh = false, kept: early } = {}) {\n\
+    if (!window.UserCalls && window.gh?.load) await window.gh.load('kits/user-calls.js').catch(() => {});\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    const g = client(STORE, token), P = await props(), K = window.KeptFiles;\n\
+    const now = memo('releases', fresh, () => K.whole(g, [...DIRS, 'propositions'], async (again) => {\n\
+\n\
+      const [at, ...trees] = await Promise.all([P?.read({ token, fresh: fresh || again }), ...DIRS.map((d) => K.tree(g, d))]);\n\
       const many = async (shas) => new Map((await Promise.all(DIRS.map((d, i) => {\n\
-        const here = new Set(trees[i].map((e) => e.sha));\n\
+        const here = new Set((trees[i].entries || []).map((e) => e.sha));\n\
         return g.folderTexts?.(d, shas.filter((sha) => here.has(sha)));\n\
       }))).flatMap((m) => [...(m || [])]));\n\
-      const old = await fromTree(trees.flat(), { text, many });\n\
-      const all = [...(at ? [...at.props.keys()].flatMap((n) => ofProposition(P, at, n)) : []), ...old.filter((r) => !at?.ids.has(r.id))].sort(byDate);\n\
+      const all = await assemble(P, at, trees, { text: (sha) => K.text(g, sha), many });\n\
+      DIRS.forEach((d, i) => K.keepTree(g, d, trees[i]));\n\
       last = new Map(all.map((r) => [r.id, r]));\n\
-      return withUnread(all, [...(at?.unread || []), ...(old.unread || []).filter((u) => !at?.ids.has(u.id))]);\n\
-    });\n\
+      return all;\n\
+    }));\n\
+    return early ? K.first(now, () => kept({ token }), early) : now;\n\
+  }\n\
+  async function kept({ token } = {}) {\n\
+    if (!window.UserCalls && window.gh?.load) await window.gh.load('kits/user-calls.js').catch(() => {});\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    const g = client(STORE, token), P = await props();\n\
+    const [was, ...trees] = await Promise.all([P?.kept({ token }), ...DIRS.map((d) => window.KeptFiles.lastTree(g, d))]);\n\
+    return was && trees.every(Boolean) ? [await assemble(P, was[0], trees), Math.min(was[1], ...trees.map((t) => t.at))] : null;\n\
   }\n\
 \n\
 \n\
@@ -119411,8 +119609,8 @@ return (async () => {\n\
   const decisionsPath = (r, p = r?._path) => String(p || '').replace(/\\.json$/, '.decisions.jsonl');\n\
 \n\
   window.DocReleases = window.DocHolds = { undecided, DECIDED,\n\
-    STORE, DIR, DIRS, list, some, canon, fromTree, href, decisionsPath, about, isHold,\n\
-    clear() { cache.clear(); last = new Map(); },\n\
+    STORE, DIR, DIRS, list, kept, some, canon, fromTree, href, decisionsPath, about, isHold,\n\
+    clear() { cache.clear(); made.clear(); last = new Map(); },\n\
   };\n\
 })();\n\
 ",
@@ -123475,7 +123673,79 @@ window.FabFinds = {\n\
 ${FIND_TIP}` }),\n\
   members() {\n\
     let seatsKnown = null;\n\
+\n\
+    let held = null;\n\
     return {\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      async _listRead(name, l, force, auto) {\n\
+        const k = (s) => 'floor' + name + s, what = name.toLowerCase(), named = (p) => p.slice('lists/'.length, -'.json'.length);\n\
+        if (this[k('Loading')]) return;\n\
+        if (!force && this[k('At')] && Date.now() - this[k('At')] < 60000) return;\n\
+        const token = this._savedToken();\n\
+        if (!token) { this[k('Error')] = 'Save a GitHub token to read the ' + what + ': they are in a private repository.'; return; }\n\
+        this[k('Loading')] = true; this[k('Error')] = '';\n\
+        if (l.feed && !(auto && Date.now() - l.feed.at < 2 * this.RECENT_EVERY)) this[k('AsOf')] = l.feed.at;\n\
+        try {\n\
+          await Promise.all([this._selfLoad('kits/lists.js', () => !!window.Lists), this._selfLoad('kits/kept-files.js', () => !!window.KeptFiles)]);\n\
+          const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
+          l.seats ||= this._seatsKnown();\n\
+          l.feed ||= window.KeptFiles.feed(l.paths, (files, how) => {\n\
+            if (how.kept && files.size) this[k('AsOf')] = how.at;\n\
+            return l.take(files, how);\n\
+          }, { job: 'Floor: ' + what });\n\
+          const lists = l.feed.read(reg, { cause: auto ? 'timer' : force ? 'tap' : 'arrival' });\n\
+\n\
+          const seats = this._findSeats(reg).then(v => { l.seats = v; l.draw(); })\n\
+            .catch(e => window.__note?.(e, { where: 'kits/fab-finds.js', why: 'The ' + what + ' show no session emoji or name' }));\n\
+          await lists;\n\
+          this[k('AsOf')] = 0;\n\
+          this[k('At')] = Date.now();\n\
+          await seats;\n\
+          if (l.seats) l.titles?.(token);\n\
+        } catch (e) {\n\
+          const missed = e?.failed || l.paths, stale = missed.some(l.has);\n\
+          const which = missed.length < l.paths.length ? ' the ' + missed.map(named).join(' and ') : stale ? '' : ' the ' + what;\n\
+          this[k('AsOf')] = stale ? l.feed.at : 0;\n\
+          this[k('Error')] = 'Could not ' + (stale ? 'refresh' : 'read') + which + ': ' + (e?.why || e?.message || e);\n\
+          l.draw();\n\
+        } finally { this[k('Loading')] = false; }\n\
+      },\n\
+ \n\
+      _listNote(name) {\n\
+        const at = this['floor' + name + 'AsOf'];\n\
+        return this['floor' + name].length ? [at && this.clockNow && 'as of ' + this._ago(at), this['floor' + name + 'Error']].filter(Boolean).join('. ') : '';\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+      _listHold(row, tipped, draw) {\n\
+        const box = this.$root.closest('[data-fab-floor-list]'), rows = [...this.$root.querySelectorAll('[data-fab-' + row + ']')];\n\
+        const id = (r) => r.dataset['fab' + row[0].toUpperCase() + row.slice(1)];\n\
+        const hold = !box ? null : tipped ? rows.find(r => id(r) === tipped)\n\
+          : box.scrollTop > 0 ? rows.find(r => r.getBoundingClientRect().bottom > box.getBoundingClientRect().top) : null;\n\
+        const top = hold?.getBoundingClientRect().top;\n\
+        draw(hold ? id(rows.at(-1)) : '');\n\
+        if (hold) this.$nextTick(() => {\n\
+          const by = hold.getBoundingClientRect().top - top;\n\
+          if (by) { box.scrollTop += by; held = { box, at: box.scrollTop }; }\n\
+        });\n\
+      },\n\
  \n\
 \n\
  \n\
@@ -123607,7 +123877,10 @@ ${FIND_TIP}` }),\n\
           if (!Object.keys(titles).length) return false;\n\
           seats.titles = { ...seats.titles, ...titles };\n\
           return true;\n\
-        } catch (e) { return false; }\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: 'kits/fab-finds.js', why: 'A session with no title of its own is named by its id' });\n\
+          return false;\n\
+        }\n\
       },\n\
 \n\
 \n\
@@ -123621,27 +123894,35 @@ ${FIND_TIP}` }),\n\
         return (name && seats[name.toLowerCase()]) || (seats.bySession || {})[key] || r.glyph;\n\
       },\n\
  \n\
+ \n\
+ \n\
+ \n\
+ \n\
 \n\
- \n\
- \n\
- \n\
       async _findHitStates(rows) {\n\
         const token = this._savedToken();\n\
         const todo = token ? rows.filter(h => (h.kind === 'pr' || h.kind === 'inquiry') && !(h.href in this.findHitState)) : [];\n\
         if (!todo.length) return;\n\
         this.findHitState = { ...this.findHitState, ...Object.fromEntries(todo.map(h => [h.href, null])) };\n\
-        await Promise.all(todo.map(async (h) => {\n\
+        const kit = this._selfLoad('kits/kept-files.js', () => !!window.KeptFiles);\n\
+        const run = () => Promise.all(todo.map(async (h) => {\n\
           let st = null;\n\
-          try { st = h.kind === 'pr' ? await this._findPrState(h.href, token) : await this._findInquiryState(h.href, token); } catch (e) {   }\n\
-\n\
+          try { st = h.kind === 'pr' ? await this._findPrState(h.href, token, kit) : await this._findInquiryState(h.href, token); }\n\
+          catch (e) { window.__note?.(e, { where: 'kits/fab-finds.js', why: 'No state is shown for ' + h.href }); }\n\
           this.findHitState = { ...this.findHitState, [h.href]: st || { label: '', tone: '' } };\n\
         }));\n\
+        await (window.__job ? window.__job('Floor: finds\\' states', { cause: 'arrival' }, run) : run());\n\
       },\n\
-      async _findPrState(url, token) {\n\
+\n\
+\n\
+      async _findPrState(url, token, kit) {\n\
         const m = String(url).match(/github\\.com\\/([^/]+\\/[^/]+)\\/pull\\/(\\d+)/);\n\
         if (!m) return null;\n\
-        const pr = await new window.GH({ token, repo: m[1] }).req('pulls/' + m[2]);\n\
-        if (pr.merged_at) return { label: 'merged', tone: 'text-base-content/60' };\n\
+        const gh = new window.GH({ token, repo: m[1] }), name = 'merged:' + m[2], merged = { label: 'merged', tone: 'text-base-content/60' };\n\
+        await kit;\n\
+        if ((await window.KeptFiles?.recall(gh, [name]))?.size) return merged;\n\
+        const pr = await gh.req('pulls/' + m[2]);\n\
+        if (pr.merged_at) { window.KeptFiles?.remember(gh, [[name, pr.merged_at]]); return merged; }\n\
         if (pr.state === 'open') return { label: pr.draft ? 'draft' : 'open', tone: 'text-amber-700' };\n\
         return { label: 'closed', tone: 'text-base-content/60' };\n\
       },\n\
@@ -123654,7 +123935,7 @@ ${FIND_TIP}` }),\n\
         const gh = new window.GH({ token, repo: at.repo, ref: at.ref });\n\
 \n\
 \n\
-        const text = (await gh.get(at.path).catch((e) => (page ? gh.get('tracker/' + at.path) : Promise.reject(e)))).text;\n\
+        const text = (await gh.get(at.path).catch((e) => (page && e?.status === 404 ? gh.get('tracker/' + at.path) : Promise.reject(e)))).text;\n\
         const head = (String(text).replace(/\\r\\n/g, '\\n').match(/^---\\n([\\s\\S]*?)\\n---/) || [])[1] || '';\n\
         const status = ((head.match(/^status:\\s*(\\S+)/m) || [])[1] || '').toLowerCase();\n\
         return status ? { label: status, tone: status === 'open' || status === 'draft' ? 'text-amber-700' : 'text-base-content/60' } : null;\n\
@@ -123688,7 +123969,10 @@ ${FIND_TIP}` }),\n\
           const t = document.querySelector('[data-fab-find-tip]');\n\
           if (!t || !window.PanelTip) return;\n\
           window.PanelTip.wire(t, { onClose: () => this.findTipShut(), except: ['[data-fab-find-tipper]'], stale: false, label: 'find panel-tip' });\n\
-          document.addEventListener('scroll', (ev) => { if (this.findTip && !t.contains(ev.target)) this.findTipShut(); }, true);\n\
+          document.addEventListener('scroll', (ev) => {\n\
+            if (held && ev.target === held.box && ev.target.scrollTop === held.at) return;\n\
+            if (this.findTip && !t.contains(ev.target)) this.findTipShut();\n\
+          }, true);\n\
           window.addEventListener('resize', () => { if (this.findTip) this.findTipShut(); });\n\
         });\n\
       },\n\
@@ -138288,45 +138572,61 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
+ \n\
+ \n\
+ \n\
 \n\
   const STORE_DB = 'web-tools-inquiry-records';\n\
   const all = new Map();\n\
-  function readAll(gh, { fresh = false, store } = {}) {\n\
-    const key = gh.repo;\n\
-    if (!fresh && all.has(key)) return all.get(key);\n\
-    const read = async () => {\n\
-      let dir = DIR, tree;\n\
-      try { tree = await gh.req('git/trees/main:' + DIR, window.GH.FRESH); }\n\
-      catch (e) { if (!missing(e)) throw e; dir = OLD_DIR; tree = await gh.req('git/trees/main:' + OLD_DIR, window.GH.FRESH); }\n\
-      const files = (tree?.tree || []).filter((e) => e.type === 'blob' && /\\.md$/.test(e.path));\n\
-      const st = store || window.UserCalls?.shaStore?.(STORE_DB) || null;\n\
+  async function readAll(gh, { fresh = false, store, kept } = {}) {\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    const K = window.KeptFiles, key = gh.repo, st = store || window.UserCalls?.shaStore?.(STORE_DB) || null;\n\
+\n\
+    const records = async (dir, entries, text) => {\n\
+      const files = (entries || []).filter((e) => e.type === 'blob' && /\\.md$/.test(e.path));\n\
       let have = new Map();\n\
       try { if (st) have = await st.getMany(files.map((f) => f.sha)); } catch {}\n\
       const fetched = [], unread = [];\n\
-      const records = await Promise.all(files.map(async (f) => {\n\
-        let text = have.get(f.sha);\n\
-        if (typeof text !== 'string') {\n\
-          try { text = new TextDecoder().decode(await gh._blobBytes(f.sha)); fetched.push([f.sha, text]); }\n\
-          catch (e) {\n\
+      const got = await Promise.all(files.map(async (f) => {\n\
+        let t = have.get(f.sha);\n\
+        if (typeof t !== 'string') {\n\
+          try {\n\
+            if (!text) throw new Error('not kept on this device');\n\
+            t = await text(f.sha); fetched.push([f.sha, t]);\n\
+          } catch (e) {\n\
             unread.push({ name: f.path, error: e?.message || String(e) });\n\
-            window.__note?.(e, { where: 'kits/inquiry-records.js', why: 'The inquiry record ' + f.path + ' is left out' });\n\
+            if (text) window.__note?.(e, { where: 'kits/inquiry-records.js', why: 'The inquiry record ' + f.path + ' is left out' });\n\
             return null;\n\
           }\n\
         }\n\
-        return { name: f.path, text };\n\
+        return { name: f.path, text: t };\n\
       }));\n\
-      try { if (st && fetched.length) await st.putMany(fetched); } catch {}\n\
-      try { if (st) await st.keep(new Set(files.map((f) => f.sha))); } catch {}\n\
-      return { dir, records: records.filter(Boolean), unread };\n\
+      if (text) {\n\
+        try { if (st && fetched.length) await st.putMany(fetched); } catch {}\n\
+        try { if (st) await st.keep(new Set(files.map((f) => f.sha))); } catch {}\n\
+      }\n\
+      return { dir, records: got.filter(Boolean), unread, rev: [...files.map((f) => f.path + f.sha), ...unread.map((u) => u.name)].join() };\n\
     };\n\
+    const read = async () => {\n\
+      let dir = DIR, tree = await K.tree(gh, dir);\n\
+      if (!tree.entries) { dir = OLD_DIR; tree = await K.tree(gh, dir); }\n\
+      if (!tree.entries) throw Object.assign(new Error('GitHub Error 404: ' + gh.repo + ' holds no ' + DIR), { status: 404 });\n\
+      const got = await records(dir, tree.entries, (sha) => K.text(gh, sha));\n\
+      if (dir === DIR) K.keepTree(gh, dir, tree);\n\
+      return got;\n\
+    };\n\
+    if (fresh || !all.has(key)) {\n\
  \n\
  \n\
 \n\
-    const p = (async () => {\n\
-      try { return await read(); } catch (e) { all.delete(key); throw e; }\n\
-    })();\n\
-    all.set(key, p);\n\
-    return p;\n\
+      let p = null;\n\
+      p = (async () => {\n\
+        try { return await K.whole(gh, [DIR], read); } catch (e) { if (all.get(key) === p) all.delete(key); throw e; }\n\
+      })();\n\
+      all.set(key, p);\n\
+    }\n\
+    const now = all.get(key);\n\
+    return kept ? K.first(now, async () => { const was = await K.lastTree(gh, DIR); return was && [await records(DIR, was.entries), was.at]; }, kept) : now;\n\
   }\n\
   const STATUS = ['seed', 'draft', 'open', 'closed', 'dropped'];\n\
 \n\
@@ -140322,6 +140622,33 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -140335,7 +140662,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
  \n\
  \n\
 \n\
@@ -140384,6 +140711,56 @@ window.FabTraffic = {\n\
       ...[...got.values()].filter((g) => g.text != null && live.has(g.sha)).map((g) => [g.sha, g.text]),\n\
       [INDEX, JSON.stringify({ who, files })]];\n\
   };\n\
+\n\
+\n\
+ \n\
+\n\
+  const named = (gh, name) => 'answer:' + gh.repo + ' ' + name;\n\
+  async function remember(gh, entries) {\n\
+    const who = ownerOf(gh);\n\
+    if (!who || window.ghAuth && who !== window.ghAuth.resolve().trim().slice(-4)) return;\n\
+    try {\n\
+      const s = await store();\n\
+      localStorage.setItem(MARK, who);\n\
+      await s.putMany(entries.map(([name, value]) => [named(gh, name), JSON.stringify({ who, value })]));\n\
+    } catch (e) { unkept(e); }\n\
+  }\n\
+  async function recall(gh, names) {\n\
+    const out = new Map(), who = ownerOf(gh);\n\
+    try {\n\
+      if (localStorage.getItem(MARK) !== who) return out;\n\
+      const texts = await (await store()).getMany(names.map((n) => named(gh, n)));\n\
+      for (const n of names) { const a = parse(texts.get(named(gh, n))); if (a.who === who) out.set(n, a.value); }\n\
+    } catch (e) { unkept(e); }\n\
+    return out;\n\
+  }\n\
+\n\
+  async function tree(gh, dir) {\n\
+    const at = Date.now();\n\
+    if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+    let listed;\n\
+    try { listed = (await gh.req('git/trees/main:' + dir, window.GH.FRESH))?.tree || []; }\n\
+    catch (e) { if (e?.status !== 404) throw e; listed = null; }\n\
+    const entries = window.LastWrite?.tree(gh.repo, dir, listed) || listed;\n\
+    return { at, entries: listed || entries?.length ? entries : null };\n\
+  }\n\
+  const keepTree = (gh, dir, { at, entries }) => remember(gh, [['tree:' + dir, { at, entries: entries && entries.map(({ path, type, sha }) => ({ path, type, sha })) }]]);\n\
+  const lastTree = async (gh, dir) => (await recall(gh, ['tree:' + dir])).get('tree:' + dir) || null;\n\
+  const text = async (gh, sha) => window.LastWrite?.text(sha) ?? new TextDecoder().decode(await gh._blobBytes(sha));\n\
+  async function whole(gh, dirs, read) {\n\
+    const saves = () => dirs.map((d) => window.LastWrite?.count(gh.repo, d) || 0).join();\n\
+    for (let again = false; ; again = true) {\n\
+      const from = saves(), got = await read(again);\n\
+      if (saves() === from) return got;\n\
+    }\n\
+  }\n\
+  async function first(now, last, kept) {\n\
+    let over = false;\n\
+    const early = (async () => {\n\
+      try { const was = await last(); if (was && !over) kept(...was); } catch (e) { window.__note?.(e, { where: WHERE, why: 'The kept copy is not drawn' }); }\n\
+    })();\n\
+    try { const got = await now; over = true; return got; } catch (e) { await early; throw e; }\n\
+  }\n\
 \n\
  \n\
   const textOf = (bytes, size) => {\n\
@@ -140499,7 +140876,7 @@ window.FabTraffic = {\n\
     };\n\
   }\n\
 \n\
-  window.KeptFiles = { DB, feed, shows: (repo, path) => drawn.has(repo + ':' + path) };\n\
+  window.KeptFiles = { DB, feed, why, remember, recall, tree, keepTree, lastTree, text, whole, first, shows: (repo, path) => drawn.has(repo + ':' + path) };\n\
 })();\n\
 ",
   "lib/kits/land.js": " \n\
@@ -140825,21 +141202,68 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
  \n\
  \n\
  \n\
  \n\
 (function () {\n\
-  const KEY = (repo, path) => repo + ':' + path;\n\
+  const LAG = 10 * 60000;\n\
+  const KEY = (repo, path, ref) => repo + '@' + (ref || 'main') + ':' + path;\n\
+ \n\
+ \n\
+  const by = new Map();\n\
+  let writes = 0;\n\
+  const lags = (own, sha) => !!own?.was?.has(sha || null) && Date.now() - own.at < LAG;\n\
 \n\
   window.LastWrite = {\n\
- \n\
-    _by: new Map(),\n\
 \n\
 \n\
  \n\
+\n\
+    wrote(repo, path, { was = null, sha = null, text = null }, ref) {\n\
+      const k = KEY(repo, path, ref), own = by.get(k), replaced = own?.was && own.sha === was ? own.was : new Set();\n\
+      replaced.add(was); replaced.delete(sha);\n\
+      by.set(k, { was: replaced, sha, text, at: Date.now(), n: ++writes });\n\
+      return this;\n\
+    },\n\
+\n\
+    count(repo, dir, ref) {\n\
+      const pre = KEY(repo, dir + '/', ref);\n\
+      return Math.max(0, ...[...by].map(([k, own]) => (k.startsWith(pre) && own.n) || 0));\n\
+    },\n\
+ \n\
+\n\
+    ours(repo, path, sha, ref) {\n\
+      const own = by.get(KEY(repo, path, ref));\n\
+      return lags(own, sha) ? { sha: own.sha, text: own.text } : null;\n\
+    },\n\
+\n\
+ \n\
+    tree(repo, dir, entries, ref) {\n\
+      const at = new Map((entries || []).map((e) => [e.path, e])), pre = KEY(repo, dir + '/', ref);\n\
+      for (const [k, own] of by) {\n\
+        const name = k.startsWith(pre) ? k.slice(pre.length) : '';\n\
+        if (!name || name.includes('/') || !lags(own, at.get(name)?.sha)) continue;\n\
+        if (own.sha) at.set(name, { path: name, type: 'blob', sha: own.sha }); else at.delete(name);\n\
+      }\n\
+      return [...at.values()];\n\
+    },\n\
+ \n\
+    text(sha) { for (const own of by.values()) if (own.sha === sha && own.text != null) return own.text; return null; },\n\
+\n\
+ \n\
+ \n\
+\n\
     note(repo, path, doc, sha, stampField = 'generatedAt') {\n\
-      this._by.set(KEY(repo, path), { doc, sha, stamp: doc?.[stampField] || '' });\n\
+      const k = KEY(repo, path);\n\
+      by.set(k, { ...by.get(k), doc, sha, stamp: doc?.[stampField] || '' });\n\
       return this;\n\
     },\n\
 \n\
@@ -140852,8 +141276,8 @@ window.FabTraffic = {\n\
 \n\
  \n\
     reconcile(repo, path, read, opts = {}) {\n\
-      const mine = this._by.get(KEY(repo, path));\n\
-      if (!mine) return read;\n\
+      const mine = by.get(KEY(repo, path));\n\
+      if (!mine?.doc) return read;\n\
       const stamp = opts.stampField || 'generatedAt';\n\
       const theirs = read?.doc?.[stamp] || '';\n\
       if (read && theirs && mine.stamp && theirs >= mine.stamp) return read;\n\
@@ -140866,7 +141290,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-    forget(repo, path) { this._by.delete(KEY(repo, path)); return this; },\n\
+    forget(repo, path, ref) { by.delete(KEY(repo, path, ref)); return this; },\n\
   };\n\
 })();\n\
 ",
@@ -143232,13 +143656,11 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
- \n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
+\n\
+\n\
 \n\
 \n\
 (() => {\n\
@@ -143531,23 +143953,28 @@ window.FabTraffic = {\n\
              icon: icon(header.icon || (b && b.icon)), capabilities: caps, builtIn: !!b };\n\
   }\n\
 \n\
+ \n\
+ \n\
+  const inFlight = new Map();\n\
+  const key = (reg, path) => (reg.repo || '') + ':' + path;\n\
+  const last = async () => {\n\
+    if (!window.LastWrite && window.gh && window.gh.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+    return window.LastWrite;\n\
+  };\n\
 \n\
  \n\
-\n\
-  const inFlight = new Map();\n\
-  const wrote = new Map();\n\
-  const key = (reg, path) => (reg.repo || '') + ':' + path;\n\
-\n\
+ \n\
   async function fetchFile(reg, path) {\n\
-    try { const r = await reg.get(path, FRESH()); return { text: r.text, sha: r.sha }; }\n\
-    catch (e) { if (e && e.status === 404) return null; throw e; }\n\
+    let got = null;\n\
+    try { const r = await reg.get(path, FRESH()); got = { text: r.text, sha: r.sha }; }\n\
+    catch (e) { if (!e || e.status !== 404) throw e; }\n\
+    const mine = (await last())?.ours(reg.repo, path, got && got.sha, reg.ref);\n\
+    return !mine ? got : !mine.sha ? null : mine.text != null ? mine : got;\n\
   }\n\
 \n\
  \n\
   async function read(reg, path) {\n\
-    let got = await fetchFile(reg, path);\n\
-    const mine = wrote.get(key(reg, path));\n\
-    if (mine && (got ? got.sha : null) === mine.was) got = { text: mine.text, sha: mine.sha };\n\
+    const got = await fetchFile(reg, path);\n\
     if (!got) return { header: {}, items: [], text: '', sha: null };\n\
     return { ...split(JSON.parse(got.text)), text: got.text, sha: got.sha };\n\
   }\n\
@@ -143569,7 +143996,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
  \n\
  \n\
@@ -143579,8 +144005,7 @@ window.FabTraffic = {\n\
     if (typeof reg.save !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
     const res = await reg.save(path, value, message, { sha: was || undefined, strict: true });\n\
     const sha = res && res.content && res.content.sha;\n\
-    if (sha) wrote.set(key(reg, path), { was, sha, text: JSON.stringify(value, null, 2) });\n\
-    else wrote.delete(key(reg, path));\n\
+    if (sha) (await last())?.wrote(reg.repo, path, { was, sha, text: JSON.stringify(value, null, 2) }, reg.ref);\n\
   }\n\
 \n\
 \n\
@@ -143696,7 +144121,7 @@ window.FabTraffic = {\n\
       const res = apply(cur, change);\n\
       await store(reg, to, null, res.value, message);\n\
       await reg.del(path, message);\n\
-      wrote.delete(key(reg, path));\n\
+      (await last())?.wrote(reg.repo, path, { was: cur.sha }, reg.ref);\n\
       return { path: to, ...res };\n\
     });\n\
   }\n\
@@ -143708,8 +144133,9 @@ window.FabTraffic = {\n\
     const cur = await read(reg, path);\n\
     if (cur.items.length) throw new Error('only an empty list can be deleted');\n\
     if (typeof reg.del !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
-    wrote.delete(key(reg, path));\n\
-    return reg.del(path, message);\n\
+    const gone = await reg.del(path, message);\n\
+    (await last())?.wrote(reg.repo, path, { was: cur.sha }, reg.ref);\n\
+    return gone;\n\
   }\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
@@ -148938,12 +149364,15 @@ window.FabTraffic = {\n\
  \n\
   const versionsOf = (rows) => new Map((rows || []).map((r) => [r.document, r.version]));\n\
 \n\
-  function read({ token, fresh = false } = {}) {\n\
-    if (cached && !fresh) return cached;\n\
-    cached = (async () => {\n\
-      if (!window.Matters) await window.gh.load('kits/matters.js');\n\
-      if (!window.Csv) await window.gh.load('kits/csv.js');\n\
-      const g = new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
+\n\
+ \n\
+  async function read({ token, fresh = false, kept } = {}) {\n\
+    if (!window.Matters) await window.gh.load('kits/matters.js');\n\
+    if (!window.Csv) await window.gh.load('kits/csv.js');\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    const g = new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' }), K = window.KeptFiles;\n\
+    let p = null;\n\
+    if (!cached || fresh) p = cached = (async () => { try {\n\
       const [matters, text, pairs, versions] = await Promise.all([\n\
         window.Matters.list({ token, fresh }),\n\
         g.get(PLACEMENT).then((f) => f?.text || '', (e) => { if (e?.status === 404) return ''; throw e; }),\n\
@@ -148951,11 +149380,16 @@ window.FabTraffic = {\n\
  \n\
         new window.GH({ token: token ?? window.TOKEN, repo: DEFAULT_REPO, ref: 'main' }).get(VERSIONS).then((f) => f?.text || '', () => ''),\n\
       ]);\n\
-      return { matters, rows: window.Csv.rows(text), pairs, versions: versionsOf(window.Csv.rows(versions)) };\n\
-    })();\n\
-    cached.catch(() => { cached = null; });\n\
-    return cached;\n\
+      const beside = { rows: window.Csv.rows(text), pairs: [...pairs], versions: [...versionsOf(window.Csv.rows(versions))] };\n\
+      K.remember(g, [['docket', beside]]);\n\
+      return docket(matters, beside);\n\
+    } catch (e) { if (cached === p) cached = null; throw e; } })();\n\
+    return kept ? K.first(cached, async () => {\n\
+      const [was, beside] = await Promise.all([window.Matters.kept?.({ token }), K.recall(g, ['docket'])]);\n\
+      return was && beside.size ? [docket(was[0], beside.get('docket')), was[1]] : null;\n\
+    }, kept) : cached;\n\
   }\n\
+  const docket = (matters, { rows, pairs, versions }) => ({ matters, rows, pairs: new Map(pairs), versions: new Map(versions) });\n\
 \n\
  \n\
   function fields(m, row = {}) {\n\
@@ -149068,10 +149502,15 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
  \n\
 \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -149228,41 +149667,66 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-  function list({ token, fresh = false } = {}) {\n\
-    if (cached && !fresh) return cached;\n\
-    cached = (async () => {\n\
-      const g = new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
-      const P = await props(), [now, tree] = await Promise.all([P?.read({ token, fresh }),\n\
-        g.req('git/trees/main:' + DIR, window.GH.FRESH).catch((e) => { if (e?.status === 404) return null; throw e; })]);\n\
-      const made = now ? [...now.props.values()].map(P.matter) : [];\n\
-      const files = (tree?.tree || []).filter((e) => e.type === 'blob' && e.path.endsWith('.json'));\n\
-      const store = window.UserCalls?.shaStore?.(DB) || null;\n\
-      let have = new Map();\n\
-      try { if (store) have = await store.getMany(files.map((f) => f.sha)); } catch {}\n\
-      const fetched = [], bulk = await g.folderTexts?.(DIR, files.map((f) => f.sha).filter((sha) => !have.has(sha)));\n\
-      const unread = [...(now?.unread || [])];\n\
-      const out = await Promise.all(files.map(async (f) => {\n\
-        const id = f.path.slice(0, -'.json'.length);\n\
-        try {\n\
-          let text = have.get(f.sha);\n\
-          if (text == null) { text = bulk?.get(f.sha) ?? new TextDecoder().decode(await g._blobBytes(f.sha)); fetched.push([f.sha, text]); }\n\
-          const m = JSON.parse(text), errs = check(m);\n\
-          if (errs.length) throw new Error(errs[0]);\n\
-          return m;\n\
-        } catch (e) {\n\
-          if (now?.ids.has(id)) return null;\n\
-          unread.push({ id, error: e?.message || String(e) });\n\
-          window.__note?.(e, { where: 'kits/matters.js', why: 'The matter ' + id + ' is left out' });\n\
-          return null;\n\
+\n\
+  async function assemble(now, entries, text, many) {\n\
+    const P = window.Propositions, made = now ? [...now.props.values()].map(P.matter) : [];\n\
+    const files = (entries || []).filter((e) => e.type === 'blob' && e.path.endsWith('.json'));\n\
+    const store = window.UserCalls?.shaStore?.(DB) || null;\n\
+    let have = new Map();\n\
+    try { if (store) have = await store.getMany(files.map((f) => f.sha)); } catch {}\n\
+    const fetched = [], bulk = await many?.(files.map((f) => f.sha).filter((sha) => !have.has(sha)));\n\
+    const unread = [...(now?.unread || [])];\n\
+    const out = await Promise.all(files.map(async (f) => {\n\
+      const id = f.path.slice(0, -'.json'.length);\n\
+      try {\n\
+        let t = have.get(f.sha);\n\
+        if (t == null) {\n\
+          if (!text) throw new Error('not kept on this device');\n\
+          t = bulk?.get(f.sha) ?? await text(f.sha); fetched.push([f.sha, t]);\n\
         }\n\
-      }));\n\
+        const m = JSON.parse(t), errs = check(m);\n\
+        if (errs.length) throw new Error(errs[0]);\n\
+        return m;\n\
+      } catch (e) {\n\
+        if (now?.ids.has(id)) return null;\n\
+        unread.push({ id, error: e?.message || String(e) });\n\
+        if (text) window.__note?.(e, { where: 'kits/matters.js', why: 'The matter ' + id + ' is left out' });\n\
+        return null;\n\
+      }\n\
+    }));\n\
+    if (text) {\n\
       try { if (store && fetched.length) await store.putMany(fetched); } catch {}\n\
       try { if (store) await store.keep(new Set(files.map((f) => f.sha))); } catch {}\n\
-      listed = [...made, ...out.filter((m) => m && !now?.ids.has(m.id))].sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));\n\
-      return unread.length ? Object.assign(listed, { unread }) : listed;\n\
-    })();\n\
-    cached.catch(() => { cached = null; });\n\
-    return cached;\n\
+    }\n\
+    const list = [...made, ...out.filter((m) => m && !now?.ids.has(m.id))].sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));\n\
+    Object.defineProperty(list, 'rev', { value: [now?.rev, ...files.map((f) => f.path + f.sha), ...unread.map((u) => u.id)].join() });\n\
+    return unread.length ? Object.assign(list, { unread }) : list;\n\
+  }\n\
+\n\
+  const client = (token) => new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
+  async function list({ token, fresh = false, kept: early } = {}) {\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    const P = await props(), K = window.KeptFiles, g = client(token);\n\
+    if (!cached || fresh) {\n\
+      let p = null;\n\
+      p = cached = (async () => {\n\
+        try {\n\
+          return (listed = await K.whole(g, [DIR, 'propositions'], async (again) => {\n\
+            const [now, tree] = await Promise.all([P?.read({ token, fresh: fresh || again }), K.tree(g, DIR)]);\n\
+            const got = await assemble(now, tree.entries, (sha) => K.text(g, sha), (shas) => g.folderTexts?.(DIR, shas));\n\
+            K.keepTree(g, DIR, tree);\n\
+            return got;\n\
+          }));\n\
+        } catch (e) { if (cached === p) cached = null; throw e; }\n\
+      })();\n\
+    }\n\
+    const now = cached;\n\
+    return early ? K.first(now, () => kept({ token }), early) : now;\n\
+  }\n\
+  async function kept({ token } = {}) {\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    const P = await props(), [was, tree] = await Promise.all([P?.kept({ token }), window.KeptFiles.lastTree(client(token), DIR)]);\n\
+    return was && tree ? [await assemble(was[0], tree.entries), Math.min(was[1], tree.at)] : null;\n\
   }\n\
 \n\
  \n\
@@ -149280,7 +149744,7 @@ window.FabTraffic = {\n\
     } catch (e) { if (e?.status === 404) return null; throw e; }\n\
   }\n\
 \n\
-  window.Matters = { STORE, DIR, SCHEMA, STATUSES, list, one, canon, check, filed, byRelease, edits, href, page, standalone, PAIRS_CSV, pairsOf, readPairs, clear() { cached = null; listed = null; pairsRead = null; } };\n\
+  window.Matters = { STORE, DIR, SCHEMA, STATUSES, list, kept, one, canon, check, filed, byRelease, edits, href, page, standalone, PAIRS_CSV, pairsOf, readPairs, clear() { cached = null; listed = null; pairsRead = null; } };\n\
 })();\n\
 ",
   "lib/kits/md-diff.js": "\n\
@@ -157461,8 +157925,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
  \n\
  \n\
 \n\
@@ -157585,7 +158047,10 @@ window.FabTraffic = {\n\
   const VOTES = ['up', 'down'];\n\
   const KINDS_OF_NOTE = ['run'];\n\
   const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
-  const last = new Map();\n\
+  const last = async () => {\n\
+    if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+    return window.LastWrite;\n\
+  };\n\
 \n\
   const parse = (text) => String(text || '').split('\\n').flatMap(l => {\n\
     if (!l.trim()) return [];\n\
@@ -157645,15 +158110,11 @@ window.FabTraffic = {\n\
   }\n\
 \n\
   async function read(gh) {\n\
-    try {\n\
-      const f = await gh.get(PATH, FRESH());\n\
-      const mine = last.get(gh.repo);\n\
-      if (mine && f.sha === mine.replaced) return { text: mine.text, sha: mine.sha };\n\
-      return { text: f.text, sha: f.sha };\n\
-    } catch (e) {\n\
-      if (e && e.status === 404) return { text: '', sha: null };\n\
-      throw e;\n\
-    }\n\
+    let got = { text: '', sha: null };\n\
+    try { const f = await gh.get(PATH, FRESH()); got = { text: f.text, sha: f.sha }; }\n\
+    catch (e) { if (!e || e.status !== 404) throw e; }\n\
+    const mine = (await last())?.ours(gh.repo, PATH, got.sha, gh.ref);\n\
+    return mine?.text != null ? mine : got;\n\
   }\n\
 \n\
 \n\
@@ -157683,7 +158144,7 @@ window.FabTraffic = {\n\
       if (gh.ref) body.branch = gh.ref;\n\
       try {\n\
         const res = await gh.req('contents/' + PATH, { method: 'PUT', body: JSON.stringify(body) });\n\
-        last.set(gh.repo, { replaced: cur.sha, sha: res.content.sha, text });\n\
+        (await last())?.wrote(gh.repo, PATH, { was: cur.sha, sha: res.content.sha, text }, gh.ref);\n\
         return publish(gh, parse(text));\n\
       } catch (e) {\n\
         if ((e.status !== 409 && e.status !== 422) || attempt >= TRIES) throw e;\n\
@@ -163123,7 +163584,13 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+ \n\
+ \n\
+ \n\
 \n\
+\n\
+\n\
+ \n\
 \n\
  \n\
  \n\
@@ -163165,6 +163632,7 @@ ${body.outerHTML}\n\
   const NOT_DOC = ['schema', 'id', 'matters', 'proposition'];\n\
   const MATTER_KEYS = ['title', 'why', 'status', 'created', 'updated', 'sessions', 'drafted', 'links', 'condition', 'spot', 'placements', 'note', 'pairs'];\n\
   let cached = null, got = null;\n\
+  let early = null;\n\
   let single = new Map();\n\
 \n\
   const isNum = (v) => Number.isInteger(v) && v >= 1;\n\
@@ -163233,7 +163701,7 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-  function fromFiles(texts) {\n\
+  function fromFiles(texts, quiet = false) {\n\
     const out = empty(), bad = new Map();\n\
     for (const [name, text] of texts) {\n\
       const m = name.match(/^(\\d+)\\.(json|decisions\\.jsonl)$/);\n\
@@ -163253,7 +163721,7 @@ ${body.outerHTML}\n\
       } catch (e) {\n\
         const id = m ? m[1] : name;\n\
         if (!bad.has(id)) bad.set(id, e?.message || String(e));\n\
-        window.__note?.(e, { where: 'kits/propositions.js', why: (m ? 'Proposition ' + id : DIR + '/' + name) + ' is left out' });\n\
+        if (!quiet) window.__note?.(e, { where: 'kits/propositions.js', why: (m ? 'Proposition ' + id : DIR + '/' + name) + ' is left out' });\n\
       }\n\
     }\n\
     for (const id of bad.keys()) out.props.delete(+id);\n\
@@ -163262,31 +163730,54 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   const client = (token) => new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
-  function read({ token, fresh = false } = {}) {\n\
-    if (cached && !fresh) return cached;\n\
-    cached = (async () => {\n\
-      const g = client(token);\n\
-      let tree;\n\
-      try { tree = await g.req('git/trees/main:' + DIR, window.GH.FRESH); }\n\
-      catch (e) { if (e?.status === 404) return (got = empty()); throw e; }\n\
-      const files = (tree?.tree || []).filter((e) => e.type === 'blob' && /^(ids\\.json|\\d+\\.(json|decisions\\.jsonl))$/.test(e.path));\n\
-      const store = window.UserCalls?.shaStore?.(DB) || null;\n\
-      let have = new Map();\n\
-      try { if (store) have = await store.getMany(files.map((f) => f.sha)); } catch {}\n\
-      const fetched = [], bulk = await g.folderTexts?.(DIR, files.map((f) => f.sha).filter((sha) => !have.has(sha)));\n\
-      const texts = await Promise.all(files.map(async (f) => {\n\
-        try {\n\
-          let text = have.get(f.sha);\n\
-          if (text == null) { text = bulk?.get(f.sha) ?? new TextDecoder().decode(await g._blobBytes(f.sha)); fetched.push([f.sha, text]); }\n\
-          return [f.path, text];\n\
-        } catch (e) { return [f.path, e]; }\n\
-      }));\n\
+\n\
+\n\
+  async function stateOf(entries, text, many) {\n\
+    const files = (entries || []).filter((e) => e.type === 'blob' && /^(ids\\.json|\\d+\\.(json|decisions\\.jsonl))$/.test(e.path));\n\
+    const store = window.UserCalls?.shaStore?.(DB) || null;\n\
+    let have = new Map();\n\
+    try { if (store) have = await store.getMany(files.map((f) => f.sha)); } catch {}\n\
+    const fetched = [], bulk = await many?.(files.map((f) => f.sha).filter((sha) => !have.has(sha)));\n\
+    const texts = await Promise.all(files.map(async (f) => {\n\
+      try {\n\
+        let t = have.get(f.sha);\n\
+        if (t == null) {\n\
+          if (!text) throw new Error('not kept on this device');\n\
+          t = bulk?.get(f.sha) ?? await text(f.sha); fetched.push([f.sha, t]);\n\
+        }\n\
+        return [f.path, t];\n\
+      } catch (e) { return [f.path, e]; }\n\
+    }));\n\
+    if (text) {\n\
       try { if (store && fetched.length) await store.putMany(fetched); } catch {}\n\
       try { if (store) await store.keep(new Set(files.map((f) => f.sha))); } catch {}\n\
-      return (got = fromFiles(texts));\n\
-    })();\n\
-    cached.catch(() => { cached = null; });\n\
+    }\n\
+    const state = fromFiles(texts, !text), of = new Map(files.map((f) => [f.path, f.sha]));\n\
+    return { ...state, rev: [...files.map((f) => f.path + f.sha), ...state.unread.map((u) => u.id)].join(),\n\
+      revs: new Map([...state.props.keys()].map((n) => [n, of.get(n + '.json') + of.get(n + '.decisions.jsonl')])) };\n\
+  }\n\
+  async function read({ token, fresh = false } = {}) {\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    if (!cached || fresh) {\n\
+      const K = window.KeptFiles, g = client(token);\n\
+      let p = null;\n\
+      p = cached = (async () => {\n\
+        try {\n\
+          return (got = await K.whole(g, [DIR], async () => {\n\
+            const tree = await K.tree(g, DIR);\n\
+            const state = await stateOf(tree.entries, (sha) => K.text(g, sha), (shas) => g.folderTexts?.(DIR, shas));\n\
+            K.keepTree(g, DIR, tree);\n\
+            return state;\n\
+          }));\n\
+        } catch (e) { if (cached === p) cached = null; throw e; }\n\
+      })();\n\
+    }\n\
     return cached;\n\
+  }\n\
+  async function kept({ token } = {}) {\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    const was = await window.KeptFiles.lastTree(client(token), DIR);\n\
+    return was && [(early = await stateOf(was.entries)), was.at];\n\
   }\n\
 \n\
 \n\
@@ -163307,7 +163798,7 @@ ${body.outerHTML}\n\
     return at;\n\
   }\n\
 \n\
-  function resolve(ref, state = got) {\n\
+  function resolve(ref, state = got || early) {\n\
     const { props, ids } = state || empty(), m = String(ref || '').match(/^([1-9]\\d*)(?:-([1-9]\\d*))?$/);\n\
     if (m) {\n\
       const p = props.get(+m[1]), document = m[2] ? +m[2] : null;\n\
@@ -163321,17 +163812,17 @@ ${body.outerHTML}\n\
   }\n\
  \n\
  \n\
-  function canonHold(ref, state = got) {\n\
+  function canonHold(ref, state = got || early) {\n\
     const all = resolve(ref, state).flatMap(({ n, document }) => (document ? [[n, document]]\n\
       : state.props.get(n).documents.map((_, i) => [n, i + 1])));\n\
     const at = all.find(([n, d]) => state.props.get(n).documents[d - 1].status === 'held') || all[0];\n\
     return at ? at.join('-') : ref;\n\
   }\n\
-  const canonMatter = (ref, state = got) => { const at = resolve(ref, state)[0]; return at ? String(at.n) : ref; };\n\
+  const canonMatter = (ref, state = got || early) => { const at = resolve(ref, state)[0]; return at ? String(at.n) : ref; };\n\
   const label = (x) => (x?.proposition ? 'Proposition ' + x.proposition.n : '');\n\
 \n\
-  window.Propositions = { STORE, DIR, SCHEMA, PAIRS, read, one, resolve, canonHold, canonMatter, holds, matter, lines, label, check, fromFiles,\n\
-    clear() { cached = null; got = null; single = new Map(); } };\n\
+  window.Propositions = { STORE, DIR, SCHEMA, PAIRS, read, kept, one, resolve, canonHold, canonMatter, holds, matter, lines, label, check, fromFiles,\n\
+    clear() { cached = null; got = null; early = null; single = new Map(); } };\n\
 })();\n\
 ",
   "lib/kits/range-notes.js": " \n\
@@ -186315,12 +186806,19 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
  \n\
 \n\
 \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -186490,7 +186988,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-  async function fromTree(entries, { text, store = defaultStore() }) {\n\
+\n\
+ \n\
+  async function fromTree(entries, { text, store = defaultStore(), made = null }) {\n\
     const blobs = new Map((entries || []).filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]));\n\
     const names = [...blobs.keys()];\n\
     const answersOf = new Map(names.filter((n) => n.endsWith('.answers.jsonl'))\n\
@@ -186505,6 +187005,7 @@ ${body.outerHTML}\n\
 \n\
  \n\
       const p = (async () => {\n\
+        if (!text) throw new Error('not kept on this device');\n\
         try { const t = await text(sha); fetched.push([sha, t]); return t; } catch (e) { have.delete(sha); throw e; }\n\
       })();\n\
       have.set(sha, p);\n\
@@ -186512,20 +187013,25 @@ ${body.outerHTML}\n\
     };\n\
     const unread = [];\n\
     const calls = await Promise.all(callNames.map(async (n) => {\n\
-      const id = n.slice(0, -'.json'.length);\n\
+      const id = n.slice(0, -'.json'.length), key = [n, blobs.get(n), answersOf.get(id)].join();\n\
+      if (made?.has(key)) return made.get(key);\n\
       try {\n\
         const c = JSON.parse(await read(blobs.get(n)));\n\
         const answers = answersOf.has(id) ? answersIn(await read(answersOf.get(id))) : [];\n\
-        return { ...c, id: c.id || id, _repo: STORE, _ref: 'main', _path: DIR + '/' + n, answers,\n\
-                 open: c.status !== 'closed' && !answers.length };\n\
+        const call = { ...c, id: c.id || id, _repo: STORE, _ref: 'main', _path: DIR + '/' + n, answers,\n\
+                       open: c.status !== 'closed' && !answers.length };\n\
+        made?.set(key, call);\n\
+        return call;\n\
       } catch (e) {\n\
         unread.push({ id, error: e?.message || String(e) });\n\
-        window.__note?.(e, { where: 'kits/user-calls.js', why: 'The user call ' + id + ' is left out' });\n\
+        if (text) window.__note?.(e, { where: 'kits/user-calls.js', why: 'The user call ' + id + ' is left out' });\n\
         return null;\n\
       }\n\
     }));\n\
-    try { if (fetched.length) await store.putMany(fetched); } catch {}\n\
-    try { await store.keep(new Set(wanted)); } catch {}\n\
+    if (text) {\n\
+      try { if (fetched.length) await store.putMany(fetched); } catch {}\n\
+      try { await store.keep(new Set(wanted)); } catch {}\n\
+    }\n\
     const list = calls.filter(Boolean).sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));\n\
     return unread.length ? Object.assign(list, { unread }) : list;\n\
   }\n\
@@ -186534,15 +187040,23 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
-  function list({ token, fresh = false } = {}) {\n\
-    return memo('calls', fresh, async () => {\n\
-      const g = client(STORE, token);\n\
-      let tree;\n\
-      try { tree = await g.req('git/trees/main:' + DIR, window.GH.FRESH); }\n\
-      catch (e) { if (e?.status === 404) return []; throw e; }\n\
-      const text = async (sha) => new TextDecoder().decode(await g._blobBytes(sha));\n\
-      return fromTree(tree?.tree, { text });\n\
-    });\n\
+  const made = new Map();\n\
+  const files = async () => {\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    return window.KeptFiles;\n\
+  };\n\
+  const listed = async (entries, o) => {\n\
+    const list = await fromTree(entries, { ...o, made });\n\
+    return Object.defineProperty(list, 'rev', { value: [...entries.map((e) => e.path + e.sha), ...(list.unread || []).map((u) => u.id)].join() });\n\
+  };\n\
+  async function list({ token, fresh = false, kept } = {}) {\n\
+    const K = await files(), g = client(STORE, token);\n\
+    const now = memo('calls', fresh, () => K.whole(g, [DIR], async () => {\n\
+      const tree = await K.tree(g, DIR), calls = await listed(tree.entries || [], { text: (sha) => K.text(g, sha) });\n\
+      K.keepTree(g, DIR, tree);\n\
+      return calls;\n\
+    }));\n\
+    return kept ? K.first(now, async () => { const was = await K.lastTree(g, DIR); return was && [await listed(was.entries || []), was.at]; }, kept) : now;\n\
   }\n\
 \n\
  \n\
@@ -186761,7 +187275,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   window.UserCalls = { invitation, addInvite, STORE, DIR, CLOSED, list, get, readAt, readCall, answersAt, closedPath, inquiryRecord, byInquiry, context, fromTree, memStore, shaStore, atLeast, pendingEdits, where, href, boardHref, dictateHref, sessionHref, fileKey,\n\
-                       clear() { cache.clear(); } };\n\
+                       clear() { cache.clear(); made.clear(); } };\n\
 })();\n\
 ",
   "lib/kits/view-declarations.js": "\n\
