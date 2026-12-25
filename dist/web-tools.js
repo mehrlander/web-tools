@@ -16244,8 +16244,14 @@ const registerFab = function() {\n\
  \n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
-        whenIdle(() => { if (!gone && this.footerOn) this.$nextTick(() => this._primeClasses()); });\n\
+        whenIdle(() => {\n\
+          if (gone || !this.footerOn) return;\n\
+          this.$nextTick(() => this._primeClasses());\n\
+          if (window.__ghFiles?.['lib/alpineComponents/fab.js']?.inlined === false) this._kitLoad('floor');\n\
+        });\n\
         on(window, 'resize', () => { this.winH = window.innerHeight || 0; if (this._padWas != null) this._footerPad(); });\n\
  \n\
 \n\
@@ -17417,6 +17423,7 @@ const registerFab = function() {\n\
         const tab = e.target.closest?.('[data-fab-bottom-tabs] [data-floor-key]')?.dataset.floorKey;\n\
         if (!tab || this.floorDrawn?.[tab]) return;\n\
         this.bottomBuilt = true;\n\
+        this._floorFiles(tab);\n\
         this._floorDraw(tab);\n\
       },\n\
  \n\
@@ -69713,6 +69720,103 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
 function registerTrafficView() {\n\
 \n\
 \n\
@@ -113265,26 +113369,6 @@ ${FIND_TIP}` }),\n\
 \n\
 \n\
 \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
  \n\
 \n\
  \n\
@@ -113292,81 +113376,6 @@ ${FIND_TIP}` }),\n\
  \n\
 \n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
 window.FabFloor = {\n\
   seats() {\n\
     const { parts: PARTS, kits: KITS, lists: LISTS, tools: TOOLS } = window.FabParts.floor, FAB_SEAT = window.FabParts.seat, BTN = window.FabParts.footBtn();\n\

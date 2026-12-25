@@ -9,8 +9,8 @@
 // The source is FLOOR_ANATOMY, declared in the file that draws the tab, so the
 // session editing a tab sees the declaration it must keep: a kit fab.js names
 // in FLOOR_KIT (lib/kits/fab-*.js), a component in FLOOR_PARTS
-// (lib/alpineComponents/floor-*.js), or fab-floor.js, which also says what an
-// entry holds. Each is a plain object literal (strings, arrays and objects
+// (lib/alpineComponents/floor-*.js), or traffic-view.js, Traffic's, which also
+// says what an entry holds. Each is a plain object literal (strings, arrays and objects
 // only), read here by slicing it from `const FLOOR_ANATOMY = ` to the line
 // `}; // FLOOR_ANATOMY end` and evaluating that slice alone. The CSV keys each
 // row by tab:part:field and keeps FLOOR_VIEWS' tab order and the declaration's
@@ -31,7 +31,7 @@ export const COLS = ['id', 'tab', 'label', 'template', 'pattern', 'departs', 'lo
 export const KINDS = ['file', 'endpoint', 'browser', 'derived'];
 
 // The floor's code: fab.js, then each file its FLOOR_PARTS and FAB_KITS tables
-// name, so a check that looks for a tab's template or loader finds it wherever
+// name and the view fab-floor.js mounts as the Traffic tab, so a check that looks for a tab's template or loader finds it wherever
 // the tab lives.
 export function floorPartFiles(src) {
   const a = src.indexOf('const FLOOR_PARTS = {');
@@ -42,7 +42,7 @@ export function floorPartFiles(src) {
 export const fabKitFiles = (src) => [...src.matchAll(/path: '(kits\/fab-[\w-]+\.js)'/g)].map(m => 'lib/' + m[1]);
 export function floorFiles(root = repoRoot) {
   const src = readFileSync(path.join(root, FAB), 'utf8');
-  return [FAB, ...floorPartFiles(src), ...fabKitFiles(src)];
+  return [FAB, ...floorPartFiles(src), ...fabKitFiles(src), 'lib/alpineComponents/traffic-view.js'];
 }
 export const floorSource = (root = repoRoot) => floorFiles(root).map(f => readFileSync(path.join(root, f), 'utf8')).join('\n');
 

@@ -433,6 +433,21 @@ test('a floor tab whose own file cannot be read says so and is asked for again o
   } finally { refuse = () => false; d.closeFloor(); await gone(); }
 });
 
+test('an idle page that read the launcher by address reads the panel\'s file ahead of a tap, and draws none of it', async (t) => {
+  const was = window.requestIdleCallback;
+  t.after(() => { window.requestIdleCallback = was; delete window.__ghFiles; });
+  window.requestIdleCallback = fn => fn();
+  for (const [inlined, wanted] of [[false, ['kits/fab-floor.js']], [true, []]]) {
+    window.__ghFiles = { 'lib/alpineComponents/fab.js': { inlined } };
+    const { host, d, gone } = await mount();
+    try {
+      if (!inlined) await until(() => d.kitIn.floor, 'the panel\'s file');
+      assert.deepEqual(kitsAsked(), wanted, inlined ? 'a pre-build holds it already' : 'that one alone');
+      assert.equal(host.querySelector('[data-fab-floor-track], [data-fab-floor-footer]'), null);
+    } finally { await gone(); }
+  }
+});
+
 // ── What a few visits need, asked for by what they do ───────────────────────
 // The report on a tap of a case above that its launcher did not live to finish comes
 // late, and is none of these.
