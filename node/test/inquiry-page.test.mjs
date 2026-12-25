@@ -211,6 +211,12 @@ test('the Inquiries view links each row and card to the page', () => {
     const el = document.createElement('div');
     el.innerHTML = html;
     assert.equal($('a[data-inquiry-page="sample-abc123"]', el)?.href, PAGE + '#id=sample-abc123', what);
+    assert.equal($('[data-subject]', el), null, what + ' of a record about nothing in particular');
+    for (const [subject, label, tip, icon] of [['view:calls', 'calls', 'About the calls view', 'ph-app-window'], ['page:pages/turn.html', 'turn', 'About pages/turn.html', 'ph-file-html']]) {
+      el.innerHTML = what === 'the row' ? c.rowHtml({ ...ROW, subject }, false) : c.briefOpts({ ...ROW, subject }).headHtml;
+      assert.deepEqual([words($('[data-subject]', el)), $('[data-subject]', el).dataset.titleTip], [label, tip], what);
+      assert.ok($('[data-subject] i.' + icon, el), what);
+    }
   }
 });
 

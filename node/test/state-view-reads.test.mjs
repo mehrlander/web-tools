@@ -99,9 +99,13 @@ test('an answer that arrives late does not reach the file opened after it', asyn
   d.tab = 'contents';
   const first = d.toggleOpen(d.rowOf('configs'));
   await until(() => d.peekBusy === 'configs', 'the read to begin');
+  const spins = () => ['configs', 'files'].filter((k) => v.card(k).querySelector('[data-part="actions"] .animate-spin'));
+  await until(() => spins().length, 'its row to turn');
+  assert.deepEqual(spins(), ['configs']);
   d.select(d.rowOf('files'));
   await until(() => d.peekText, 'the second file');
   free(); await first; await tick();
+  assert.deepEqual(spins(), []);
   assert.deepEqual([d.open, d.peekErr], ['files', '']);
   heal();
 

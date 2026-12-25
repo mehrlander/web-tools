@@ -387,6 +387,14 @@ test('each pill counts its own pane, and no query means no counts', () => {
   assert.equal(c.sessions, 1);
   assert.equal(c.branches, 0);
   assert.equal(c.chats, 1);
+  // The bar names the other panes' matches, each a tap away, and not its own.
+  const also = () => Object.fromEntries(JSON.parse(data.activityAlso).map((x) => [x.go + ' ' + x.arg, x.n])), { view } = window.__app;
+  for (const at of ['sessions', 'chats']) {
+    window.__app.view = at;
+    const { ['showQueryIn ' + at]: own, ...others } = { 'showQueryIn sessions': 1, 'showQueryIn branches': 0, 'showQueryIn writes': 0, 'showQueryIn chats': 1 };
+    assert.deepEqual(also(), others, at);
+  }
+  window.__app.view = view;
   data.activityQuery = 'laughing-planck';
   assert.equal(data.activityCounts.branches, 1);
   assert.equal(data.activityCounts.sessions, 0);

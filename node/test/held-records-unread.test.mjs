@@ -160,6 +160,21 @@ test('Documents says which of its reads failed', async () => {
   for (const what of ['the document index', "the hub's documents", 'the programs']) assert.ok(failed.sees.includes(what), what);
 });
 
+test('a refresh that fails keeps the matters drawn and says it was the refresh', async () => {
+  over(TWO, {});
+  const v = await open('<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
+  const fab = Alpine.$data(v.el.firstElementChild);
+  fab._savedToken = () => 'token';
+  fab.openFloor('matters');
+  const part = await until(() => v.el.querySelector('[data-fab-floor-part="matters"]'), 'the tab'), d = Alpine.$data(part);
+  await until(() => d.mattersAt && !d.mattersLoading, 'the matters');
+  REFUSED = { matters: LIMIT() };
+  await d.loadMatters(true); await tick(3);
+  assert.match(readerSees(part), /Could not refresh the matters: GitHub's hourly limit is used up \(403\)/);
+  assert.match(readerSees(part), /Matter the first/);
+  await v.shut();
+});
+
 test('the Matters tab names the record that did not read, and its counts are not the whole', async () => {
   const both = await matters(TWO);
   assert.deepEqual(both.heads, ['2']);
