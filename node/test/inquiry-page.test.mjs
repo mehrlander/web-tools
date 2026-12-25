@@ -132,6 +132,7 @@ test('inline escapes the text, and a sibling record links to its inquiry page', 
   assert.match(h, /<code[^>]*>a&lt;b&gt;<\/code>/);
   assert.match(h, /<strong>bold<\/strong>/);
   assert.doesNotMatch(h, /<script>/);
+  assert.equal(R.inline('a \\"boon\\" and \\*not em\\* and `\\"`'), 'a &quot;boon&quot; and *not em* and <code class="font-mono text-[0.9em] leading-none">\\&quot;</code>', 'an escaped mark stands alone, outside code');
   assert.match(R.inline('[doc](../../docs/x.md)', { blob: 'B/' }), /href="B\/\.\.\/\.\.\/docs\/x\.md"/);
 });
 
@@ -426,4 +427,17 @@ test('each written form of a pick marks its option, in the chips and in Compare'
   const b = briefOf(withPositions(QS, '- **Words standing session**, 2026-12-15: 1, answered (A). 2, B: the second.'));
   assert.deepEqual([1, 2].map((n) => b.answersFor(n)[0].picks), [['A'], ['B']]);
   assert.match(b.cellHtml(b.answersFor(1)), /bg-sky-600[^>]*>A</);
+});
+
+// A seed has no questions: its card opened on nothing until 2026-12-25, since
+// its text stands under Prior discussion, which no part of the card drew.
+test('a record with no questions opens on its text', () => {
+  const seed = R.read('---\nid: s-abc123\ntitle: S\nstatus: seed\nopened: 2026-12-24\n---\n# S\n\n## Prior discussion\n\nOwner: "An idea."\n\nA second paragraph.\n');
+  assert.equal(seed.prior, 'Owner: "An idea."\n\nA second paragraph.', 'prose as well as list items, whole');
+  const brief = src('lib/alpineComponents/inquiry-brief.js');
+  const method = (name, args = '') => new Function('return function(' + args + ') {' + new RegExp('\\n    ' + name + '\\(' + args + '\\) \\{([\\s\\S]*?)\\n    \\},').exec(brief)[1] + '}')();
+  const card = (rec) => ({ rec, part: '', q: null, wide: false, backlinks: null, callList: () => [], unplaced: () => [], solo() { return !this.rec.questions.length; }, parts: method('parts'), at: method('at') });
+  assert.equal(card(seed).at().key, 'prior', 'on a phone too');
+  assert.equal(card(R.read(RECORD)).at().key, '', 'a record with questions opens a phone on its list');
+  assert.match(brief, /data-part="prior" x-html="md\(rec\.prior\)"/);
 });

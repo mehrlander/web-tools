@@ -12657,7 +12657,7 @@
 "what a family is and what joins this figure next (measures, tests).",
 "",
 "The Overview form, the default, reads top-down: the shell over the app's",
-"views, its components, its kits and its loader, each a treemap sized by",
+"views, its components, its kits and its scaffolding, each a treemap sized by",
 "the bytes it adds to dist/app.js, with the pages beside. It is drawn on a",
 "canvas by the treemap kit (kits/treemap.js, treemap.view), the renderer",
 "the repo atlas uses: the same hover card, drill animation, breadcrumb and",
@@ -12719,6 +12719,12 @@
 ],[],[]],
 
 ["comment",[
+"The other three forms draw the whole source, so Source is",
+"the subject marked beside them; another subject is drawn",
+"in the Overview."
+],[],[]],
+
+["comment",[
 "Back and Forward walk the drill levels, which drill() pushes.",
 "The shell restamps its own address on Back, so &at= is written again",
 "once it has."
@@ -12734,6 +12740,16 @@
 ],[],[]],
 
 ["comment","The figure area's own size, which every form draws to.",[],[]],
+
+["comment",[
+"What a layer pill counts is what the form draws a mark for: files in the",
+"Force form's Files, else families. '' counts every layer."
+],[],[]],
+
+["comment",[
+"The subject drawn: the Overview's root, and the source for the forms",
+"that draw nothing else."
+],[],[]],
 
 ["comment",[
 "File edges lifted to families: from family -> to family -> the file",
@@ -12809,7 +12825,12 @@
 "canvas cannot read a CSS variable, so a probe element computes it."
 ],[],[]],
 
-["comment","The layers drawn at this level: its children and grandchildren.",[],[]],
+["comment","The share of a node's weight in each layer of its files, its own first.",[],[]],
+
+["comment",[
+"The layers drawn at this level: its children and grandchildren, and the",
+"layers a family tile is split by."
+],[],[]],
 
 ["comment","The hover card: the fields the atlas shows, read off a Code node.",[],[]],
 
@@ -12820,6 +12841,16 @@
 ],[],[]],
 
 ["comment","Two levels at a time; a group of one file is drawn as that file.",[],[]],
+
+["comment",[
+"A family is filled by the layers of its files, in their shares, so",
+"it keeps its colours when a tap opens it."
+],[],[]],
+
+["comment",[
+"Names that share their first word lose it before they are cut, since",
+"the rest is what tells them apart."
+],[],[]],
 
 ["comment","The tip anchors to the point tapped; a key press anchors to the tile.",[],[]],
 
@@ -12848,6 +12879,11 @@
 ],["docs/app-routes.csv"],[]],
 
 ["comment",[
+"A page's bundle bytes are what it reaches, not its own, so it is drawn as",
+"a ring with the files it reaches showing inside."
+],[],[]],
+
+["comment",[
 "Pairs of files that name the same data file, each with the files' paths",
 "and the data file between them."
 ],[],[]],
@@ -12857,6 +12893,11 @@
 ["comment",[
 "Repulsion stops at a few spacings, so a file with no edges is not",
 "pushed to the border by every other node in the graph."
+],[],[]],
+
+["comment",[
+"The heaviest are labelled first, and a label that would cover one",
+"already placed is left out."
 ],[],[]],
 
 ["comment",[
@@ -12986,7 +13027,8 @@
 ],[],[]],
 
 ["comment",[
-"A section head is `N. Name:` at the start of a line, the name sometimes",
+"A section head is `N. Name:` at the start of a line, sometimes behind",
+"Markdown's heading marks (`## 1. Name`), the name sometimes",
 "in bold and then sometimes without its colon. Numbers rise by one to",
 "three, which skips a numbered line inside a section, and a number from",
 "one to nine must carry its known name."
@@ -13036,6 +13078,8 @@
 "summaries in the order they were written."
 ],[],[]],
 
+["comment","A session's row carries its latest compaction's day, and opens that one.",[],[]],
+
 ["comment",[
 "The summaries in the kit's card order, for reading ahead: session by",
 "session as the list has them, each session's in the order written."
@@ -13067,6 +13111,13 @@
 ],[],[]],
 
 ["comment",[
+"A long strip of tabs starts at its latest end, so the last number, which",
+"is how many times the session was compacted, is the one in view. The",
+"open row's strip stays on its open tab. A strip that scrolls is narrowed",
+"to the tabs that fit whole, so no number shows half its digits."
+],[],[]],
+
+["comment",[
 "A row is a session and a card one of its summaries: the kit's items",
 "and sub-items."
 ],[],[]],
@@ -13079,10 +13130,12 @@
 
 ["comment",[
 "The head names the session: its title, or on a page with no titles",
-"what it was first asked, once a file that says so has been read. The",
-"kit follows it with this compaction's number in a pill, as the row's",
-"open tab shows it, where the session was compacted more than once."
+"what it was first asked, once a file that says so has been read. Before",
+"it stands when this summary was written, and the counter runs within the",
+"session."
 ],[],[]],
+
+["comment","A phone's head row has room for the day beside the title, not the hour.",[],[]],
 
 ["comment",[
 "Whether the section in view goes with the reader from one summary to",
@@ -13955,7 +14008,11 @@
 "other diagram's tab with the job they share picked."
 ],["docs/manifest-fields.csv"],[]],
 
-["comment","The Map tab that draws each diagram, and the address key its pick takes.",[],[]],
+["comment",[
+"The Map tab that draws each diagram, and the address key its pick takes.",
+"`rest` names the box that runs rows of a longer registry, which rows of it",
+"count, and the tab that lists them all."
+],[],[]],
 
 ["comment","Read once per page: a remount on the tab's return reads these.",[],[]],
 
@@ -13975,9 +14032,13 @@
 
 ["comment","The address's pick, when Back, Forward or a link changes it.",[],[]],
 
+["comment","The diagram stands without this count, so a failed read leaves it out.",[],[]],
+
 ["comment","The boxes in reading order, one card each.",[],[]],
 
 ["comment","A stage's name is too long for the head row, where a lane's letter already places it.",[],[]],
+
+["comment","The group goes on its own line, so the head row keeps the name whole.",[],[]],
 
 ["comment","The tab opened from down the other's page starts at its top.",[],[]],
 
@@ -13993,8 +14054,9 @@
 ["comment","A stage's number in the compact form names the stage in its caption.",[],[]],
 
 ["comment",[
-"Where the strip stands above the full drawing it may be scrolled",
-"away: with less than half of it showing, the card opens full screen."
+"The strip may be scrolled away above the full drawing, or below the",
+"fold on a phone: with less than half of it showing, the card opens",
+"full screen, so a tap always shows what it picked."
 ],[],[]]
 ]],
 ["lib/alpineComponents/docs-held.js",[
@@ -14313,7 +14375,8 @@
 "The name. It does not shrink, so the size bar beside it gives way first",
 "(owner, 2026-12-16: names read \"CLAUDE….\" beside a full-width bar), and",
 "is cut only when it alone is wider than the line, which then clips the",
-"marks after it rather than widening the list."
+"marks after it rather than widening the list.",
+"Its repository's mark, where the rows around it come from several."
 ],[],[]],
 
 ["comment","The flags, each one size and labelled by its tip's lead line.",[],[]],
@@ -14322,7 +14385,10 @@
 
 ["comment",[
 "The critic's last verdict. The run count and the filing date are in",
-"its tip, not on the row (calls-docs-list-2cdqyz question 4)."
+"its tip, not on the row (calls-docs-list-2cdqyz question 4).",
+"A pass is what every hold here should have, so it goes unmarked and is",
+"said in the words' tip: a check on each row read as the owner's approval. Its place is",
+"kept, so the figures before it line up down the list."
 ],[],[]],
 
 ["comment","In the Docs list, a document with a held edit: opens it in Props.",[],[]],
@@ -14340,7 +14406,8 @@
 "Hidden below the list's sm width, where the one-line row has no room",
 "for it; the empty program mark is hidden there too.",
 "Contributor marks belong to the document's line.",
-"A tap opens the sessions under the row (sessOpen)."
+"A tap opens the sessions under the row (sessOpen). One session goes",
+"unmarked, its place kept: the pane's Claude mark opens it."
 ],[],[]],
 
 ["comment",[
@@ -14358,10 +14425,9 @@
 
 ["comment",[
 "The size as a figure: main's words in a few characters, the full",
-"count and the call's words out and in in its tip (owner, 2026-12-16:",
-"\"remove the size line and put size as figure\"). Below the list's sm",
-"width a held row leaves it to its words out and in, so the name and",
-"the edits flair keep their room."
+"count in its tip (owner, 2026-12-16: \"remove the size line and put size",
+"as figure\"). A held row shows the size of its change alone, whose tip",
+"gives the document's."
 ],[],[]],
 
 ["comment",[
@@ -14672,6 +14738,11 @@
 "out (red) and in (green) where each edit sits in main's text (spots),",
 "or, until main's text is read, at the bar's end."
 ],[],[]],
+
+["comment",[
+"Whether a group's rows come from more than one repository, so that a",
+"name alone (CLAUDE.md, README) does not say which document it is."
+],["CLAUDE.md"],[]],
 
 ["comment","A row's sessions, under it; a second tap shuts them.",[],[]],
 
@@ -16016,6 +16087,8 @@
 "repo graph on 2026-11-18."
 ],[],[]],
 
+["comment","On a phone the lit tab keeps its word, which names the view.",[],[]],
+
 ["comment",[
 "The topic filter, lit, wherever it narrows what is drawn:",
 "the table's session and pair grains, which are built off",
@@ -16047,6 +16120,11 @@
 ],[],[]],
 
 ["comment",[
+"Off on Gemini's Latest and on Local: each draws its own",
+"source, with its own age and its own re-read."
+],[],[]],
+
+["comment",[
 "── The tab's own switch, a row under the tabs ──────────────",
 "A third level (the Sessions tab's Cards or Table, the Gemini",
 "tab's ordering) takes a row of its own under the tab strip,",
@@ -16060,6 +16138,18 @@
 ["comment",[
 "The Sessions tab's layout switch: Cards (tab=list) or Table",
 "(tab=table), over the same filtered rows."
+],[],[]],
+
+["comment",[
+"The Table's own controls, beside the switch that opened it:",
+"what a row is, which columns show, and the count that",
+"answers both. Queries come from the header's find bar and",
+"the filter under each column."
+],[],[]],
+
+["comment",[
+"Columns in a dropdown, not a chip row: seventeen chips",
+"would cost more viewport than the columns they turn on."
 ],[],[]],
 
 ["comment",[
@@ -16086,10 +16176,10 @@
 "standing sessions\". Two groups of rows (standingRows): the",
 "Programs, one row per program declaring a session, and the",
 "Other standing sessions, declared beside them under",
-"the key standing. Each row: the mark and name, the status its last",
-"closing state gives (and the owner's ask where a workthread or",
-"topic carries one), last activity, and the workthreads it",
-"took part in as the line under it. The disclosure holds what",
+"the key standing. Each row: the mark and name, its last closing",
+"state in that state's own words, last activity, and under them",
+"the sentence the session closed on, with how many of its",
+"workthreads wait on the owner. The disclosure holds what",
 "the retired Programs tab held: context now, compactions, PRs,",
 "the workthreads' next steps and the open topics. Everything",
 "else follows under Other, grouped by the standing session",
@@ -16098,15 +16188,11 @@
 ],[],[]],
 
 ["comment",[
-"The owner's ask, where a workthread or topic waiting",
-"on the owner says it: on the title row from sm up."
+"The sentence the session closed on, then who its threads",
+"wait on, the sessions it started and the disclosure."
 ],[],[]],
 
-["comment",[
-"The secondary line: the workthreads it took part in, or",
-"its open topics where the list names it in none; then",
-"the sessions it started and the disclosure."
-],[],[]],
+["comment","One phrase, \"3 of 4 threads\", the owner's part in the owner's hue.",[],[]],
 
 ["comment",[
 "── Launched chips ────────────────────────────────────────────",
@@ -16126,8 +16212,7 @@
 "since a filter with one option is furniture. A session lists a",
 "repo when that checkout was its working directory, which is",
 "narrower than \"worked in\" (an absolute-path Read never moves",
-"the cwd); the tooltip says so rather than the page carrying a",
-"paragraph about it.",
+"the cwd), or when one of its branches lives there.",
 "",
 "MARK AND COUNT, no name, like the state chips below: each repo",
 "is drawn by its own mark, the one the sidebar and the session",
@@ -16990,30 +17075,6 @@
 ],[],[]],
 
 ["comment",[
-"Grain, query and columns on one row: what a row IS, how to",
-"narrow to it, and what it shows. The count rides the end",
-"because it is the answer to the three controls before it."
-],[],[]],
-
-["comment",[
-"NO QUERY BOX HERE. It moved up beside the tabs on",
-"2026-09-10 and now narrows both row tabs from one place;",
-"see the note there. What stays is the per-column header",
-"filter row, which answers the other kind of question",
-"(\"failures over ten\", \"state is merged\") and which the box",
-"that used to sit here quietly cleared: it called",
-"clearFilter(true) whenever it emptied, and that argument",
-"takes the header filters with it."
-],[],[]],
-
-["comment",[
-"Columns in a dropdown, not a chip row: the house rule for a",
-"browsing surface is that filters go in the header, and a",
-"seventeen-chip row would cost more viewport than the columns",
-"it turns on."
-],[],[]],
-
-["comment",[
 "NO HEIGHT CLASS, AND A CLASS COULD NOT WORK HERE. Tabulator",
 "writes an inline height style on the element it mounts into, and",
 "inline beats a class, so a height set in markup is overwritten",
@@ -17808,6 +17869,8 @@
 "many again still changes the key."
 ],[],[]],
 
+["comment","A day's sessions, as the Cards list narrowed to them.",[],[]],
+
 ["comment",[
 "The titles export's own date USED TO BE HELD HERE, as a second age",
 "beside this one: the crawl can be minutes old while the titles it",
@@ -18473,6 +18536,11 @@
 
 ["comment","A \"+N more\" commit names one companion; its file list names the rest.",[],[]],
 
+["comment",[
+"By the last turn each summary read, not by when it was written: one",
+"batch of writes gives every row the same age."
+],[],[]],
+
 ["comment","The badge's label: how long ago Gemini last wrote session topics.",[],[]],
 
 ["comment",[
@@ -18488,8 +18556,20 @@
 ],[],[]],
 
 ["comment",[
-"What an open topic waits on the owner for, or the topic's name where",
-"the companion gives no waiting line."
+"The session's index row, for its own title and its repos; a session",
+"past the index's reach keeps Gemini's title and draws no mark."
+],[],[]],
+
+["comment",[
+"What an open topic waits on the owner for, '' where nothing does. An",
+"ask to merge or review a pull request is dropped once every pull",
+"request the summary names is merged or closed in the PR index: the",
+"summary keeps the ask as it stood when it was written."
+],[],[]],
+
+["comment",[
+"Whether the PR index holds a pull request, named as web-tools#997, as",
+"merged or closed. One it does not hold is not settled."
 ],[],[]],
 
 ["comment",[
@@ -19412,7 +19492,9 @@
 
 ["comment",[
 "The Gemini tab's Latest list is read from the companions, not",
-"from the session rows, so no row filter reaches it."
+"from the session rows, so no row filter reaches it.",
+"The Compactions and Local lists are not session rows either: Local",
+"draws pills of its own."
 ],[],[]],
 
 ["comment",[
@@ -19524,9 +19606,9 @@
 ],[],[]],
 
 ["comment",[
-"Repo chips off the scoped list, busiest first. A record names a repo",
-"when that checkout was the session's WORKING DIRECTORY, which is",
-"narrower than \"worked in\"; the chip's tooltip carries that caveat."
+"Repo chips off the scoped nodes, busiest first, each counting what",
+"pressing it leaves (nodeInRepo): a session whose working directory was",
+"that checkout, or one that left a branch there."
 ],[],[]],
 
 ["comment",[
@@ -21111,6 +21193,13 @@
 ],[],[]],
 
 ["comment",[
+"A Guardian review is Codex checking a command one of its sessions",
+"asked to run. Its record names that session, whose node holds it, so",
+"no list counts it as a session of its own. One whose session is not",
+"among the rows keeps its own node."
+],[],[]],
+
+["comment",[
 "Children group by branch NAME, newest name first, repos alphabetical",
 "inside it. A session working one name across four repos is the",
 "ordinary shape here, and date order alone interleaved those repos",
@@ -21179,12 +21268,6 @@
 ],[],[]],
 
 ["comment",[
-"The standing sessions leave these rows for the list's Programs and",
-"Other standing sessions groups (standingRows), except under",
-"`&list=`, where the address named the rows to draw."
-],[],[]],
-
-["comment",[
 "── The programs' standing sessions ──────────────────────────────────",
 "A standing session is the one whose claude.ai id a program declaration",
 "in a repo's .web-tools.json names as its `session`. That is the test",
@@ -21208,6 +21291,21 @@
 ],[],[]],
 
 ["comment",[
+"The standing sessions the open tab draws apart from its rows: Cards",
+"gives them the Programs and Other standing sessions groups",
+"(standingRows). The Table draws them as rows like any other, and so",
+"does `&list=`, where the address named the rows to draw. Every count",
+"over the rows leaves out the same ones (nodesBelowStanding)."
+],[],[]],
+
+["comment",[
+"The nodes one scope holds before the repo and state chips, which is",
+"what every count on the chips and the scope menu is taken over, so a",
+"count is the number of rows its press leaves. Memoised as sessionNodes",
+"is, one entry per scope and launched value."
+],[],[]],
+
+["comment",[
 "One row per program: its session's node in the tree (record or stub),",
 "the workthreads it took part in (standingThreads) or, where that list",
 "could not be read or names the session in none, its open topics, each",
@@ -21222,10 +21320,7 @@
 "the eight standing sessions were in none."
 ],[],[]],
 
-["comment",[
-"What the owner is asked, where something says: the first",
-"workthread or open topic waiting on the owner, with its text."
-],[],[]],
+["comment","The index's title, less its leading emoji: the row draws one mark already.",[],[]],
 
 ["comment",[
 "The index's title where it carries one (the sidebar",
@@ -21236,7 +21331,9 @@
 
 ["comment",[
 "The standing rows in their two groups, Programs and Other standing",
-"sessions, each only when it has a row."
+"sessions, each only when it has a row the query leaves. In each, the",
+"rows asking something of the owner come first, then the latest, the",
+"order of the floor's Standing tab."
 ],[],[]],
 
 ["comment",[
@@ -21250,18 +21347,26 @@
 ],[],[]],
 
 ["comment",[
-"A standing session's status from its last closing state, sorted the",
-"way the floor's Standing tab sorts it (WatchFeed.ask): waiting on the",
-"owner (an answer, or a look), ready to merge, working (the session",
-"holds the move), or idle (merged, closed, standing by, or no state).",
-"Until kits/watch-feed.js is in (standingKits), the row shows the",
-"state's mark alone rather than a guessed label."
+"A standing session's status: its last closing state in that state's own",
+"words, as the floor's Standing tab prints it. The session stopped on",
+"that state, so none of them says it is running. `owner` is whether the",
+"state asks something of the owner: an answer, a look or a merge",
+"(WatchFeed.ask). Until kits/watch-feed.js is in (standingKits), the row",
+"shows the index's state with no ask."
 ],[],[]],
 
 ["comment",[
 "WatchFeed, which the floor's Standing tab also sorts by; loaded once,",
 "on the first showing of the standing rows, where the boot did not."
 ],[],[]],
+
+["comment",[
+"Each standing session's last closing line, from its topic companion on",
+"the registry's background branch, by record id. Read with the usage",
+"extracts and set at once, so the rows take their order in one move."
+],[],[]],
+
+["comment","no companion yet: the index's state stands",[],[]],
 
 ["comment",[
 "Which standing session started a session, walking up the `spawned`",
@@ -21653,6 +21758,11 @@
 ],[],[]],
 
 ["comment",[
+"A record captured on the Lenovo names no branch, which is not the",
+"same as a branch the PR index cannot reach."
+],[],[]],
+
+["comment",[
 "The estate's own vocabulary, borrowed rather than restated: violet for",
 "merged because three vocabularies already agree on it (Claude Code's",
 "session list, GitHub, and the conventions' 🟣), green for a PR ready,",
@@ -21731,13 +21841,19 @@
 ],[],[]],
 
 ["comment",[
+"One row per repo and branch: a Lenovo record lists a repo once per",
+"working copy."
+],[],[]],
+
+["comment",[
 "One session node as a flat Table row. A record carries its own",
 "fields; see grainRows."
 ],[],[]],
 
 ["comment",[
 "The node's joined branches: the ones the trailer and name keys",
-"place under this session, which is what its card nests."
+"place under this session, which is what its card nests.",
+"A Lenovo record names no branch, so none joined is unknown there."
 ],[],[]],
 
 ["comment",[
@@ -21904,6 +22020,18 @@
 ],[],[]],
 
 ["comment",[
+"Whose session it is, drawn as the Branches view draws it. A",
+"record names its assistant when it is not Claude Code."
+],[],[]],
+
+["comment",[
+"The Guardian reviews a session's node holds (buildSessionTree), opened",
+"as a deck of their own."
+],[],[]],
+
+["comment","A state's own words, as the reply writes them: \"Ready to continue\".",[],[]],
+
+["comment",[
 "The closing state, drawn as the glyph the reply itself ended with",
 "rather than the key behind it, and filtered as a select because the",
 "vocabulary is closed. Shared by two grains."
@@ -21914,6 +22042,11 @@
 "read \"St…\" in every screenshot, its title needing 59px against the",
 "55 the cell left it. A truncated header on a one-glyph column is",
 "pure loss, since the column has no other label."
+],[],[]],
+
+["comment",[
+"The list names each state in the chips' order, glyph and words,",
+"and opens wider than its column."
 ],[],[]],
 
 ["comment",[
@@ -28881,7 +29014,7 @@
 "  x-data=\"heldDoc(window.<key>)\", the key's object holding",
 "    call       the open documentation call (kits/user-calls.js), as listed",
 "    doc        { repo, path }, a document on its default branch, without a call",
-"    strip      { pos(), go(d), deck(view) } from the host's strip, optional",
+"    strip      { pos(), go(d), deck(view), agent() } from the host's strip, optional",
 "    onAnswer   (entry) => void, once the answer is recorded"
 ],[],[]],
 
@@ -28895,6 +29028,11 @@
 "One line at any width: the place in the list and the chips'",
 "tally at the left; the swipe deck (the call's full form) and",
 "Approve, an icon until it asks to be confirmed, at the right."
+],[],[]],
+
+["comment",[
+"What Approve approves: the document as its row names it, then",
+"its address; on a phone the address is the name's tip."
 ],[],[]],
 
 ["comment",[
@@ -28912,6 +29050,8 @@
 "The call's file as an address (kits/repo-address.js): its repository,",
 "and the staging branch, which names no default ref."
 ],[],[]],
+
+["comment","The document's kind and name, as its row draws them (kits/doc-kinds.js).",[],[]],
 
 ["comment",[
 "Edits the reading could not mark, said rather than left to look",
@@ -29557,9 +29697,10 @@
 "addressing it (the `inquiries` field of each session in the topics rollup,",
 "state/session-topics.json on the registry's background branch, read signed",
 "in). A row shows them as session marks: the standing session first, as its",
-"program's emoji, then the others, last to address the record first, each",
-"a button opening a card with the session's title (from the rollup, else",
-"its short id) and when it first and last addressed the record.",
+"program's emoji, then any other standing session that addressed the record,",
+"then one ⛺ with the number of the rest, each a button opening a card with",
+"the sessions' titles (from the rollup, else the short id) and when each",
+"first and last addressed the record.",
 "",
 "Signed in, each live user call a record links is read from the registry",
 "(web-tools-private user-calls/), and so is every open call naming the",
@@ -29606,7 +29747,7 @@
 "loaded. Its title and its link are in the card its mark opens."
 ],[],[]],
 
-["comment","A row shows at most this many session marks, then +N.",[],[]],
+["comment","A row shows at most this many standing sessions' marks; the rest join its count of other sessions.",[],[]],
 
 ["comment",[
 "Status excludes finished records by default across every grouping (owner,",
@@ -29770,9 +29911,22 @@
 ],[],[]],
 
 ["comment",[
+"A row's questions, a dot each in its state's color, in one button that",
+"opens the question card. A record not read yet has its dots hollow",
+"until readStates gets to it."
+],[],[]],
+
+["comment",[
+"Reads the listed records whole, a few at a time once the list is up, and",
+"draws each row's dots again as its record is read."
+],[],[]],
+
+["comment",[
 "The connected sessions' marks: each a button that opens the session's",
 "card (rowCardHtml, kind 'session'), on the same hover, click and tap as",
-"the counts. The keeper, its program's standing session, is drawn first."
+"the counts. The keeper, its program's standing session, is drawn first.",
+"A standing session has an emoji of its own, so it has a mark of its own;",
+"the others share ⛺, so one ⛺ and their number stands for them all."
 ],[],[]],
 
 ["comment",[
@@ -29915,7 +30069,7 @@
 ["comment",[
 "A program's mark: its SVG icon, drawn in its own colour, with its name",
 "in a title-tip; a Phosphor glyph where it declares no SVG or the SVG",
-"has not arrived; a faint dashed circle for a record with no program."
+"has not arrived; an empty slot of the same size for a record with no program."
 ],[],[]],
 
 ["comment",[
@@ -29935,11 +30089,12 @@
 ["comment","A record's subject as flair: the view's or page's icon and short name.",[],[]],
 
 ["comment",[
-"Two lines: the program's mark, the record's short name, then its flair",
-"(question count, subject, the open-calls badge, the connected sessions'",
-"marks) and, at the right, when it opened and how long it has run; then",
-"its title alone. A closed or dropped record dims its mark and name, and",
-"its span ends on its `closed` date rather than today."
+"Three lines: the program's mark and the record's short name with, at the",
+"right, the date of its latest action, which the list is sorted by; its",
+"title; then its flair (its questions, its open calls, its subject, the",
+"connected sessions), whose line stands from the first draw, since the",
+"sessions arrive after the rows. A closed or dropped record dims",
+"its mark and name."
 ],[],[]],
 
 ["comment","Grouped by program, the row leaves off its program mark.",[],[]],
@@ -29950,10 +30105,9 @@
 ],[],[]],
 
 ["comment",[
-"When the record opened, as the estate's session rows write a date",
-"(9/08), and how long it has run, in GH.ago's units: to its `closed`",
-"date once it has one, else to today. Both dates are whole days, so the",
-"span is too, and one opened today reads <1d."
+"The date of the record's latest action, the one byAction sorts by, as",
+"the estate's session rows write a date (9/08). When it opened and how",
+"long it has run are on its card."
 ],[],[]],
 
 ["comment",[
@@ -30082,8 +30236,8 @@
 
 ["comment",[
 "A question's state, as a colour that carries it (html-style rule 9):",
-"open and positioned stay neutral, a decision is the owner's amber, a",
-"build under way blue, a landing green.",
+"open and positioned stay neutral, a decision is indigo, a build under way",
+"blue, a landing green. Amber is kept for what waits on the owner.",
 "The colours live in kits/inquiry-records.js (InquiryRecords.QSTATE), shared",
 "with the Inquiries list's question panel; read when used, since this file",
 "can load before the kit."
@@ -30121,7 +30275,8 @@
 
 ["comment",[
 "THE FRAME fits what holds it; each part scrolls inside it. On a phone an",
-"open row takes the whole frame."
+"open row takes the whole frame, and a record with no questions scrolls",
+"as one, head to Next."
 ],[],[]],
 
 ["comment",[
@@ -30138,7 +30293,8 @@
 
 ["comment",[
 "THE LIST: one line a question, in the record's order; the open one",
-"shows the rest. The record's other parts stand under it."
+"shows the rest. The record's other parts stand under it. A record",
+"with no questions has the parts alone, over its text."
 ],[],[]],
 
 ["comment","THE OPEN ROW",[],[]],
@@ -30370,8 +30526,13 @@
 
 ["comment",[
 "What is open: { key, qu }. A wide page always has a row open, the first",
-"question that waits on the owner, else the first not yet decided."
+"question that waits on the owner, else the first not yet decided. A",
+"record with no questions has a part open at every width."
 ],[],[]],
+
+["comment","A record with no questions: a seed, or one that only gathers positions.",[],[]],
+
+["comment","On a phone, an open row of a record with questions takes the whole frame.",[],[]],
 
 ["comment",[
 "`n` is a question's number, which can be 0.",
@@ -32416,6 +32577,8 @@
 ],[],[]]
 ]],
 ["lib/alpineComponents/local-work.js",[
+["comment","The kinds a conversation's record carries (`kind`).",[],[]],
+
 ["comment",[
 "One observation, drawn as one of two panes, named by the host: the",
 "checkouts in the gh folder (the Map's Checkouts tab) or the captured",
@@ -32435,6 +32598,11 @@
 ],[],[]],
 
 ["comment",[
+"The pills are the kinds the records carry, counted under",
+"the query, opening on the sessions the owner ran."
+],[],[]],
+
+["comment",[
 "Its re-read, declared for the view hosting this pane (Sessions' Local",
 "tab or Map's Checkouts) while it is mounted, and forgotten when it",
 "goes (kits/view-declarations.js). It lists after the host's own."
@@ -32446,6 +32614,24 @@
 "One state per checkout, most pressing first: a checkout that could not",
 "be read, working-file changes, commits not yet pushed, then commits the",
 "default branch has that the checkout lacks."
+],[],[]],
+
+["comment",[
+"── The conversations ──────────────────────────────────────────────",
+"Newest first, under the view's query, by title, assistant and id. The",
+"file lists them in the order they were captured."
+],[],[]],
+
+["comment","A kind the rows lack narrows nothing, so its pill is never the one lit.",[],[]],
+
+["comment",[
+"What sets a row apart: the session that started it, and a record",
+"that holds no transcript to read."
+],[],[]],
+
+["comment",[
+"The last capture pass, per assistant. A file written before each entry",
+"held its providers names one assistant per entry."
 ],[],[]]
 ]],
 ["lib/alpineComponents/looks.js",[
@@ -32803,6 +32989,8 @@
 "(paneFit), so list and card scroll inside themselves."
 ],[],[]],
 
+["comment","No page of its own to count: the component it sits in.",[],[]],
+
 ["comment",[
 "WHAT A TAB DRAWS OVER A SHOT, as absolutely placed boxes for a",
 "relative wrapper that is exactly the image's size. `page` draws the",
@@ -32821,6 +33009,11 @@
 "is true of it, and those overlap freely. They were one strip at",
 "first (2026-11-11), with icons on two pills out of five, and read as",
 "one list whose first two entries were oddly decorated."
+],[],[]],
+
+["comment",[
+"The components that mount one no page names, most of them the Map's",
+"own tabs, whose pages are recorded on the Map."
 ],[],[]],
 
 ["comment",[
@@ -32851,8 +33044,8 @@
 ["comment",[
 "The tabs, in the card's head row, so they hold one place while the",
 "card under them scrolls or swipes. Every tab shows the same thing:",
-"icon and word where the head has room, the icon alone where it is",
-"tight (a phone). A first version kept the word on the open tab only,",
+"icon and word where the head has room, the word alone where it is",
+"tight (a phone), the icon alone in the deck's header. A first version kept the word on the open tab only,",
 "so the strip changed width on every tap and the tabs not chosen had",
 "no name (snag label-only-on-the-selected-option)."
 ],[],[]],
@@ -36082,6 +36275,11 @@
 ],[],[]],
 
 ["comment",[
+"The one control, so the row goes with it where the app draws",
+"the search in its header (data-find-hoist hides the label)."
+],[],[]],
+
+["comment",[
 "One set at a time, picked by the tab row: critics, the",
 "review panel's seats, the readers written inside skills,",
 "and other repos' own agents. Sets differ in where an",
@@ -36119,7 +36317,7 @@
 ["comment",[
 "── Skills by week ───────────────────────────────────────────────────",
 "Per Monday week, the recorded sessions that started in it and, per",
-"skill, how many of them invoked it, folded from the cache's rows. The",
+"skill, how many of them invoked it, moved from the cache's rows. The",
 "cache keeps its newest rows by last activity, so the weeks up to the",
 "newest record it left out are partly covered; so is the week running."
 ],[],[]],
@@ -36180,10 +36378,20 @@
 ["comment","the hub's own are the roster",[],[]],
 
 ["comment",[
+"What each does and its model are in its own file's header, which",
+"the crawl does not carry. A row shows its name until they arrive."
+],[],[]],
+
+["comment",[
 "An agent's program is the program whose `watches` covers the agent's",
 "file in the hub, wherever the program is declared: its definition, or",
 "for an inline reader the skill that spawns it. Derived, not recorded,",
 "since a file is listed by one program."
+],[],[]],
+
+["comment",[
+"An agent another repository also declares: the rows are marked",
+"together when either is picked, and each card names the other."
 ],[],[]],
 
 ["comment",[
@@ -36323,6 +36531,11 @@
 ],[],[]],
 
 ["comment",[
+"Blank lines stand in for the header moved, so a copied line",
+"reference still points at the file's own line."
+],[],[]],
+
+["comment",[
 "Private skill-output bundles in web-tools-private/skill-outputs/<skill>/,",
 "newest first (capped to 10 folders), cached per skill name."
 ],[],[]],
@@ -36333,8 +36546,16 @@
 ],[],[]],
 
 ["comment",[
-"An inline reader's place in its skill's text: the paragraph its",
-"roster anchor names, tinted and scrolled to the top of the card."
+"An agent file's header repeats the facts line above it, all but when",
+"to summon the agent: those sentences of its description lead, unless the",
+"card already prints the whole description, and the header closes the text."
+],[],[]],
+
+["comment",[
+"An inline reader's place in its skill's text: the block its roster",
+"anchor names, tinted and scrolled to the top of the card. The anchor",
+"quotes the Markdown, so its marks go; a block that opens with the",
+"phrase is preferred to one that holds it."
 ],[],[]],
 
 ["comment",[
@@ -36353,8 +36574,9 @@
 
 ["comment",[
 "The cards are drawn as HTML, in the strip and in the deck, so their",
-"two in-app links are caught once, on the document: a preloaded skill",
-"opens that skill's card in the Skills tab, a program chip its program."
+"in-app links are caught once, on the document: a preloaded skill opens",
+"that skill's card in the Skills tab, a program chip its program, and an",
+"agent another repository also holds that agent's row."
 ],[],[]],
 
 ["comment",[
@@ -37249,12 +37471,12 @@
 "── Browser / Forms: the estate's forms as one set ────────────────",
 "One list over a strip of cards (html-style rule 11, the",
 "linked-swiper kit), grouped as docs/forms/README.md divides a",
-"form: respond forms, one per answer code, then object forms, one",
-"per subject, then the object types the coding marks ? that are",
-"not subjects yet. A row's book says whether the README names it",
+"form: call forms, one per answer the codes or the README name, then",
+"object forms, one per subject. A row's book says whether the README names it",
 "and its number is the coded pages that carry it; its card quotes",
 "the README's row and draws those pages' shots side by side, the",
-"look a form is recognized by. The job chips narrow the pages."
+"look a form is recognized by. A job chip leaves the forms that have a",
+"page doing that job, and counts those pages."
 ],["docs/forms/README.md"],[]],
 
 ["comment",[
@@ -37273,19 +37495,21 @@
 "file on GitHub, since the cell's relative paths mean nothing here."
 ],[],[]],
 
-["comment",[
-"Any type the coding names that is not a subject, marked ? or not",
-"(codebook.md: the form column). On pages that all do the respond",
-"job the name is a payload's, such as approval? or image-board?, so",
-"those sit apart from the object types still waiting to be subjects."
-],["data/ui-units/codebook.md"],[]],
+["comment","The coding marks a type it is unsure of with ?, on the same key.",[],[]],
 
 ["comment",[
-"The named forms, the candidates apart, and the pages the coding",
-"gives a form, under the job filter."
+"An answer the README names and codes.csv has no row for: its pages",
+"are the ones typed with its name."
 ],[],[]],
 
-["comment","The job chips: every job code, with the pages coded with it.",[],[]],
+["comment","A job leaves the forms that have a page doing it.",[],[]],
+
+["comment","The forms listed and the pages that carry them, under the job filter.",[],[]],
+
+["comment",[
+"The job chips: every job code, with the pages of these forms that do",
+"it, which is what the chip leaves."
+],[],[]],
 
 ["comment",[
 "The look first, since a form is what a reader recognizes before",
@@ -42399,7 +42623,9 @@
 "stays the source; nothing is copied here), with the path each program,",
 "Claude Code, Codex and Antigravity, keeps the field under.",
 "",
-"The rows come from kits/crosswalk.js, which decides each mark; this file only",
+"The mark beside a name is the relation of the programs' meanings, drawn where",
+"there are two to compare; the row's note under it says what differs or why a",
+"program has a gap. The rows come from kits/crosswalk.js, which decides each mark; this file only",
 "draws them. A coverage strip per program puts every field in one line",
 "(filled: the same leaf name, ringed: renamed, blank: a gap); the table gives",
 "each program a column ('=' the session/1 path itself, muted the same leaf",
@@ -42411,8 +42637,11 @@
 
 ["comment",[
 "Each program's colour, kept in every place it shows: [dot and strip fill,",
-"renamed text, strip ring]."
+"renamed text, strip ring, and the ring's top and bottom alone, which stay",
+"hollow on a phone, where a bar is thinner than a ring]."
 ],[],[]],
+
+["comment","On a phone the field column holds still while the programs scroll past it.",[],[]],
 
 ["comment","Loaded once per page: a remount on the tab's return reads these.",[],[]],
 
@@ -46014,27 +46243,28 @@
 "repo is picked, every other row also says how many of its sessions that",
 "repo shared: a darker run at the start of its bar and the count before its",
 "total, so web-tools reads 51/75 beside home, and a row that shared none",
-"fades. The list is the card's table of exact figures, and pointing at a",
+"fades. A last row, which opens no card, counts the sessions that name no",
+"repo. The list is the card's table of exact figures, and pointing at a",
 "repo in the list or in the drawing lights it in the other.",
 "",
 "A card is one drawing of the repo's company, an orbit: the repo's mark at",
 "the center and every repo it shared a session with around it. A companion",
 "sits nearer the center the larger the share of this repo's sessions it was",
 "in, against rings at 25, 50 and 75 percent; its mark and its spoke grow",
-"with the sessions the two shared; and a ring around it fills, clockwise",
-"from its top, to the share of the companion's OWN sessions that included",
-"this repo, so a repo whose whole life runs through this one (a full ring)",
-"reads apart from a big repo that only sometimes joins it. Companions run",
+"with the sessions the two shared; and past the mark stands the count of",
+"them over the companion's own, as the list writes it (1/1 for a repo whose",
+"whole life runs through this one). The nearest also says its percent, which",
+"reads the rings' scale. Companions run",
 "clockwise from twelve, nearest first, each given a slice of the turn in",
 "proportion to its size over its distance, so the field turns outward in a",
 "spiral and no two marks meet. A tap on a companion moves the list to that",
 "repo. On the All repos card the center is every session and each repo sits",
-"by the share of all sessions it was in, without rings.",
+"by the share of all sessions it was in, with its count alone.",
 "",
 "Beside the drawing (under it when the card is narrow), the repo's sessions",
 "by day: a bar per day across the span of every session, this repo's",
 "sessions over the faint bar of all sessions that day, so a run of work",
-"reads against what else was going on.",
+"reads against what else was going on. A bar opens its day's sessions.",
 "The design and the seven concepts it was chosen from:",
 "docs/prototypes/session-repos-ideas.json.",
 "",
@@ -46049,6 +46279,7 @@
 "  cfg.item()          the repo the shell's address names, '' for All repos",
 "  cfg.setItem(id, { push })  the reader picked one; the shell stamps it,",
 "                      adding a history entry only when push is set",
+"  cfg.openSessions(ids)  lists those sessions on the Sessions tab",
 "",
 "A pick by the list, a swipe or a step browses and updates the address in",
 "place; a companion tapped in the orbit follows a link and adds an entry,",
@@ -46063,6 +46294,10 @@
 "the default branch, the sessions it had alone, its sessions per day and",
 "the days they span, and the sessions it shared with each other repo."
 ],[],[]],
+
+["comment","Sessions naming no repo, by the assistant that ran them.",[],[]],
+
+["comment","One branch worked in two sessions is one branch.",[],[]],
 
 ["comment",[
 "Where each companion sits, in units of a 200-wide drawing centered on",
@@ -46093,6 +46328,12 @@
 ],[],[]],
 
 ["comment",[
+"The sessions that name no repo, by assistant, so the rows account for",
+"every session the chips count. No card stands behind it, so it is not a",
+"row the strip can pick."
+],[],[]],
+
+["comment",[
 "Each row's share with the repo picked: the darker run of its bar and",
 "the count before its total. The All row's share is the picked repo's",
 "own sessions; the picked row, and every row while All is picked, shows",
@@ -46118,19 +46359,22 @@
 ],[],[]],
 
 ["comment",[
-"Over the spokes, each in a halo of the card's ground, since a spoke",
-"to nine o'clock would otherwise run through them."
+"The rings' percentages run out along the widest gap between two marks,",
+"so no spoke or mark covers one, and clear of the nearest mark, whose",
+"own label is the widest."
 ],[],[]],
 
 ["comment",[
-"The share of the companion's own sessions, as a ring drawn from",
-"twelve o'clock: a dash as long as that share of the circle."
+"Each count sits past its mark, away from the hub: the sessions shared,",
+"of the companion's own as the list writes it. The nearest adds its",
+"percent, which reads the rings' scale."
 ],[],[]],
 
 ["comment",[
 "The repo's sessions by day, over every session's span: its bar on the",
 "faint bar of all sessions that day, both on the scale of the busiest",
-"day of all, with the repo's own busiest day named."
+"day of all, with the repo's own busiest day named. A day with sessions",
+"is a button over its bar that opens them on the Sessions tab."
 ],[],[]],
 
 ["comment",[
@@ -58133,6 +58377,12 @@
 ],[],[]],
 
 ["comment",[
+"THE ADJUSTMENT, as the call form draws it: what to",
+"change, then whether the session goes ahead or",
+"comes back with a new call first."
+],[],[]],
+
+["comment",[
 "A question for Gemini, opened from its mark like the",
 "note: empty asks whether the call still holds, and",
 "nothing is filed until Ask."
@@ -58177,6 +58427,12 @@
 "What sort of call it is, as filed: size, how firm,",
 "one-way or not, what it waits on, and the derived",
 "Easy. GitHub's live state is the header's."
+],[],[]],
+
+["comment",[
+"A brief that letters its options, \"(A) … (B) …\", lays",
+"them out one to a line, the recommended one marked",
+"as its row is."
 ],[],[]],
 
 ["comment",[
@@ -58269,6 +58525,7 @@
 ],[],[]],
 
 ["comment",[
+"call id -> its Adjust form is open, its text (never sent with Take), and what it sets off",
 "short session id -> its claude.ai session id",
 "call id -> { text, busy }: what moved since it was filed"
 ],[],[]],
@@ -58838,10 +59095,25 @@
 ["comment",[
 "The answers a call offers in the footer: Merge for a merge call (a",
 "message instead rides the note button), every option for an older",
-"decision, the recommended one first, and Take for a decision filed as",
-"Take or Adjust (user-call.py). An adjustment needs its note and what",
-"happens next, so it is written in the call's own form, where the row",
-"opens. Each takes two taps, the second on Confirm."
+"decision, the recommended one first, and Take and Adjust for a",
+"decision filed without options (user-call.py). Adjust opens its form",
+"over the row, since it needs a note and what happens next; every",
+"other answer takes two taps, the second on Confirm."
+],[],[]],
+
+["comment",[
+"Lettered options are read by the inquiry records' kit; `briefs` turns",
+"true once it is in, so what was drawn before it is drawn again."
+],[],[]],
+
+["comment",[
+"The brief as { stem, options, after, rec }: its lettered options and",
+"the letter the recommendation opens on or gives in parentheses."
+],[],[]],
+
+["comment",[
+"A brief the reader would lose words of (a Route, which the kit takes",
+"out) stands as written."
 ],[],[]],
 
 ["comment",[
@@ -68186,7 +68458,8 @@
 "  Crosswalk.RELATIONS           the relation values, in pill order",
 "  Crosswalk.mark(row, key)      how program `key` names row's field:",
 "    'same'     the program uses the session/1 path itself",
-"    'moved'    the same leaf name under a different parent",
+"    'moved'    the same leaf name under a different parent, or the same path",
+"               joined with underscores (source_items for source.items)",
 "    'renamed'  a different leaf name",
 "    'gap'      the program keeps nothing there",
 "  Crosswalk.rows(text)          the CSV's rows, each with",
@@ -68194,6 +68467,8 @@
 "    part    session, source, usage, counts or rows",
 "    cover   the keys of the programs that keep the field, joined by +",
 "    renamed true when any program's mark is 'renamed'",
+"    compared true when the relation speaks of two or more programs that",
+"            keep the field, or is native, which speaks of one",
 "  Crosswalk.coverLabel(cover)   'All three', 'Codex only', 'Claude + Codex'",
 "  Crosswalk.PARTS               the parts, in pill order",
 "",
@@ -78018,9 +78293,11 @@
 "  FACETS                       the facet values: label, icon, tone",
 "  usable(layout, rows)         whether the rows carry what the layout needs",
 "  jobs(rows, edges, decl)      the lanes model: { lanes, order, legend }",
-"  jobsHtml(model, opts)        its HTML; opts { sel, links }",
+"  jobsHtml(model, opts)        its HTML; opts { sel, links, rest }, where rest { id, total, tab, noun }",
+"                               says how many rows of a longer list the box `id` runs here, and the",
+"                               Map tab that holds the list, as a button stamped data-fig-tab",
 "  compact(model)               the lanes model as rows placed in px: { w, h, bands, rows, lines, arrows }",
-"  compactHtml(model, opts)     its HTML, one screen tall with a key; opts { sel }",
+"  compactHtml(model, opts)     its HTML, one screen tall with a key; opts { sel, rest }",
 "  flow(rows, edges, decl)      the stages model: { stages, order, legend }",
 "  flowHtml(model, opts)        its HTML; opts { sel, links }",
 "  flowCompact(model)           the stages model as tiles placed in px: { w, h, lanes, tiles, arrows }",
@@ -78047,6 +78324,15 @@
 "rounded box in some renderers."
 ],[],[]],
 
+["comment","An arrow, then where the job writes: a branch, a repository or the disk.",[],[]],
+
+["comment",[
+"A clock time the rows hold in UTC, in the reader's own time, as the",
+"Scheduled tab draws it."
+],[],[]],
+
+["comment","A job has one name wherever it is drawn: its short one where it has one.",[],[]],
+
 ["comment","The legend's sample of a link chip, which links nowhere.",[],[]],
 
 ["comment","host id -> rows drawn inside as the same call",[],[]],
@@ -78058,6 +78344,11 @@
 ["comment",[
 "Edges drawn by place (the head to its lane's boxes, a step host to",
 "what it runs, boxes stacked in one step) are not repeated as lines."
+],[],[]],
+
+["comment",[
+"The compact form's key names the engines, and the other chips name",
+"themselves, so this key holds the two marks that do not."
 ],[],[]],
 
 ["comment",[
@@ -78142,7 +78433,9 @@
 "jobs it covers in `jobs` (else its own id); a lanes row links to the",
 "first lane naming it, and a lane to the first job it names that exists.",
 "Each figure is { key, label, layout, rows }; the map is for `a`."
-],[],[]]
+],[],[]],
+
+["comment","The lanes' cards step in the order the compact form lists the jobs.",[],[]]
 ]],
 ["lib/kits/file-correspondence.js",[
 ["header",[
@@ -79468,8 +79761,9 @@
 "                                        programs by name, the record-less last",
 "  InquiryRecords.byAction(rows)      -> the rows by latest action, most recent",
 "                                        first, as order() sorts inside a status",
+"  InquiryRecords.acted(row)          -> the date byAction sorts the row by",
 "  InquiryRecords.statusRank(status)  -> a status's place in STATUS, unknown last",
-"  InquiryRecords.QSTATE              { state: { label, dot, pill } }, a question",
+"  InquiryRecords.QSTATE              { state: { label, mark, dot, pill } }, a question",
 "                                        state's colours (questionState's states)",
 "  InquiryRecords.subject(value)      -> { kind, target, label } for a `subject:`",
 "                                        value such as view:calls or",
@@ -79737,6 +80031,8 @@
 "lib/vanilla-bundle.js"
 ],[],["name-abc123.md"]],
 
+["comment","A backslash before punctuation is Markdown's escape: the mark stands alone.",[],[]],
+
 ["comment","Any other scheme (javascript:, data:) is not a link.",[],[]],
 
 ["comment",[
@@ -79753,7 +80049,8 @@
 "the inquiry page's question cards and the Inquiries list's question",
 "panel: open and positioned stay neutral, a decision is the owner's amber,",
 "a build under way blue, a landing green. `dot` is the number's circle,",
-"`pill` the state's badge."
+"`pill` the state's badge.",
+"Amber is kept for what waits on the owner, so no state is drawn in it."
 ],[],[]],
 
 ["comment","The rollup inverted: for each record, the sessions that addressed it.",[],[]],
@@ -80999,7 +81296,10 @@
 "  name(id)    { when, code, title } for the default head row; pill is a",
 "              short mark, a number say, drawn as a pill in the accent",
 "              straight after the title, for a card that is one of a",
-"              numbered few. The title truncates and the pill stays whole",
+"              numbered few. The title truncates and the pill stays whole.",
+"              count { i, n } sets the counter for a card counted among",
+"              fewer than the strip holds, such as its item's sub-items,",
+"              and then no pill repeats the number",
 "  head({ i, n, tight })   HTML for a head row of the host's own",
 "  noun        one row, singular ('note'); names the arrows and the door",
 "  empty       HTML for a card when no row is shown",
@@ -81047,6 +81347,8 @@
 "              the finger lifts. Counter, tabs and slides() are unchanged; a",
 "              deck that follows slides() gets the same by passing",
 "              card: i => slides()[i].id to swipeDeck.open().",
+"  rowSub(id)  with subs: the sub-item a tap on the row, off its tabs, opens;",
+"              the item's first without it",
 "  selSub()    the selected sub-item, read beside sel()",
 "  tab(id, sub, j, n)   { label, aria, cls } for a sub-item's tab: its text",
 "              (j + 1 by default), its name for a screen reader, and classes",
@@ -99010,7 +99312,7 @@
 ],[],["sessions/README.md"]],
 
 ["comment",[
-"Anthropic's API list prices as of 2026-11-14, USD per million tokens. A",
+"Anthropic's API list prices as of 2026-12-25, USD per million tokens. A",
 "cache write is priced off `input`: twice it for the one-hour cache, 1.25",
 "times for the five-minute one. A model missing here gets no price."
 ],[],[]],
@@ -104018,7 +104320,11 @@
 "  adapter fields: weight, isGroup, children, parent, asLeaf (see layout)",
 "  name(n), size(n)         a group header's label and right-aligned size",
 "  color(n)                 a leaf's hue (any CSS colour)",
+"  split(n)                 [{ color, share }] for a leaf made of several",
+"                           hues, shares adding to 1: bands along its",
+"                           longer side; null for one hue",
 "  label(n), sub(n)         a leaf's two lines",
+"  short(n)                 the label where the whole one does not fit",
 "  visible(n)               false dims the leaf (filters)",
 "  theme                    surface, groupFill(depth), headerInk, headerSub,",
 "                           frame, dim, selected, hoverFill, hoverRing",
@@ -104071,6 +104377,11 @@
 ["comment","New colours (a theme switch): clears the shaded tones and draws again.",[],[]],
 
 ["comment","header label, with size right-aligned when there's room",[],[]],
+
+["comment",[
+"The dots that stand for a dropped start go when the rest is cut too:",
+"the tile keeps the letters."
+],[],[]],
 
 ["comment",[
 "cushion shading: light falls from the top-left, so large tiles read as",
@@ -104520,6 +104831,11 @@
 ["comment",[
 "The context line is drawn a touch lighter than its hue, so it sits",
 "back from the marks on it and the bars behind it."
+],[],[]],
+
+["comment",[
+"A session whose every prompt ran on a model with no price draws no cost:",
+"zero dollars would say it was free."
 ],[],[]],
 
 ["comment","Combined, the cost panel is the context panel.",[],[]],
@@ -105451,6 +105767,19 @@
 "row's closing-state key and last Stop, and the branches it and its",
 "workers worked on, which match open pull requests by head branch."
 ],[],[]],
+
+["comment","A closing line as plain text: its links, code marks and emphasis off.",[],[]],
+
+["comment",[
+"The state a standing session stopped on, from two sources that move at",
+"different times: `row`, its entry in the index (state and last Stop), and",
+"`last`, its companion's closing line (lastState). The companion's holds when",
+"it names the index's state or was said after the index's last Stop.",
+"Otherwise the index has a later state than the line, so its state stands",
+"with its own lead and no line. Returns { key, lead, line, at }."
+],[],[]],
+
+["comment","The companion caps a line's length, so one that stops mid-sentence says so.",[],[]],
 
 ["comment",[
 "What a closing state asks of the owner, for ordering and tinting the",
@@ -110631,9 +110960,10 @@
 "             route names without leading is a piece inside it",
 "  loads      how many other files under lib/, pages/ and app/ name its load",
 "             path (alpineComponents/<name>.js), about (counts.mjs)",
-"  mounts     how many files there mount it: a line that carries x-data and",
-"             one of its names. A component that draws its own root is loaded",
-"             and never mounted by name, so the two differ",
+"  mounts     how many files there mount it: one of its names opens an x-data",
+"             value, or a parts table's row names it (mountTest). A component",
+"             that draws its own root is loaded and never mounted by name, so",
+"             the two differ",
 "  mounted_by those files, `;`-joined",
 "  pages      the UI units (data/ui-units/units.csv) that show it, `;`-joined:",
 "             a unit whose files name the component, or name a page that",
@@ -110678,7 +111008,7 @@
 
 ["comment","* Every name a file hands to Alpine.data(), in file order, once each.",[],[]],
 
-["comment","* First sentence capped at GLOSS_MAX.",[],[]],
+["comment","* The first sentence, whole: a row clips it on screen and its card shows all of it.",[],[]],
 
 ["comment",[
 "*",
@@ -110713,6 +111043,19 @@
 "key is returned as its own name: the host passes one value, not a bag."
 ],[],[]],
 
+["comment","A comment line of JavaScript or of a script inside a page, and an HTML comment.",[],[]],
+
+["comment",[
+"*",
+"Whether a file mounts a component, given the component's names. A mount is",
+"a name that opens an x-data value: `x-data=\"viewer()\"` in markup, or a",
+"string a script builds (`'x-data', 'sessionBrief(' + …`); or a row of a",
+"parts table (map.js MAP_PARTS, fab.js FLOOR_PARTS). The same word elsewhere",
+"is not one: in a comment, in a selector that looks the element up",
+"(`[x-data^=\"fab\"]`), or inside another component's arguments",
+"(`x-data=\"pathPicker({ base: { repo } })\"`)."
+],[],[]],
+
 ["comment","* The custom events a file listens for by name (a hyphen or a colon in it).",[],[]],
 
 ["comment",[
@@ -110737,14 +111080,6 @@
 ["comment",[
 "One scan of each source for every load path and component name; a mount",
 "regex runs only on a source that holds one of its component's names."
-],[],[]],
-
-["comment",[
-"A mount is a line that carries x-data and one of the names as a whole",
-"word: `x-data=\"viewer()\"` in a page, and equally a string a script",
-"builds (`'x-data', 'sessionBrief(' + …`), or a row of a parts table (map.js",
-"MAP_PARTS, fab.js FLOOR_PARTS), which a quote-anchored match",
-"would miss."
 ],[],[]],
 
 ["comment","Filled below, once every row's mounted_by is known.",[],[]],
@@ -130064,6 +130399,13 @@
 "sum over them. Every change in lib/ moves a sum, so while the file held them",
 "two open pull requests nearly always conflicted on lines neither had written.",
 "The view adds them up as it loads (lib/alpineComponents/code-map.js)."
+],[],[]],
+
+["comment",[
+"Until 2026-12-25 the builder also read the build's second table, what each",
+"file registers, whose short lines replaced 103 files' sizes: estate.js",
+"counted as 53 bytes. The build drops a file's comments and keeps its line",
+"breaks, two bytes each in the string, which is the least a file can weigh."
 ],[],[]]
 ]],
 ["node/test/comment-view.test.mjs",[
@@ -130234,7 +130576,13 @@
 "components-index.test.mjs — verifies the unified docs/components.csv index",
 "covers library components (lib/alpineComponents/*.js), inline shell",
 "components (app/index.html), and standalone page components (pages/*.html)."
-],["docs/components.csv"],[]]
+],["docs/components.csv"],[]],
+
+["comment",[
+"Until 2026-12-25 any line holding x-data and a component's name counted, so",
+"20 of 166 recorded mounts were comments, lookups, or the same word inside",
+"another component's arguments, and estate did not lead the Sessions view."
+],[],[]]
 ]],
 ["node/test/compression.test.mjs",[
 ["header",[
@@ -137706,8 +138054,8 @@
 "as its `session`, the test skills/hooks/session-detail-caption.py's",
 "standing() applies, or one web-tools-private declares under `standing`. The",
 "pane reads the declarations off the shell's sidebarPrograms and",
-"sidebarStanding, leaves those sessions out of the cards in both the Cards",
-"and Table layouts, draws them one row each above the cards, and groups the",
+"sidebarStanding, leaves those sessions out of the cards, draws them one row",
+"each above the cards (and as rows like any other in the Table), and groups the",
 "other cards under the standing session that started them. Driven over a",
 "stub GH; no network, no pixels."
 ],[],[]],
@@ -137722,7 +138070,7 @@
 
 ["comment","A second call inside five minutes does not read again.",[],[]],
 
-["comment","The owner's ask, from the open topic that waits on the owner.",[],[]],
+["comment","How many of its open topics wait on the owner, whatever its state.",[],[]],
 
 ["comment","Shut: the loop draws only the heads.",[],[]],
 
@@ -140553,6 +140901,8 @@
 "loadKit, so what is tested is what pages run."
 ],[],[]],
 
+["comment","A UTC clock time in the rows, as the figure draws it for this machine's zone.",[],[]],
+
 ["comment","A row that belongs to a step is indented under it.",[],[]],
 
 ["comment","No two rows overlap, and each is inside its band and the frame.",[],[]],
@@ -143159,6 +143509,11 @@
 ["comment",[
 "A list a position numbers for itself, as in matters-gz4meg on 2026-12-16 and",
 "2026-12-23, whose fifth item, \"History\", read as the answer to question 5."
+],[],[]],
+
+["comment",[
+"A seed has no questions: its card opened on nothing until 2026-12-25, since",
+"its text stands under Prior discussion, which no part of the card drew."
 ],[],[]]
 ]],
 ["node/test/inquiry-pending-hook.test.mjs",[
@@ -144843,6 +145198,15 @@
 "two repos promoting one page with different arguments are indistinguishable",
 "in the nav however correct the two entries are."
 ],[],[]]
+]],
+["node/test/map-figures.test.mjs",[
+["header",[
+"The Map's figures and row targets: a count says what its list holds, and a",
+"row opens the thing it names. Forms (map-units.js) counts pages from the",
+"coding, and Agents (map-skills.js) opens an inline reader's skill at the",
+"block docs/agents.csv quotes. Real Alpine under jsdom, through the fixture",
+"map-view.test.mjs mounts."
+],["docs/agents.csv"],[]]
 ]],
 ["node/test/map-fixture.mjs",[
 ["header",[
@@ -166979,6 +167343,12 @@
 "headlines, waiting lines, last closing state and flagged preferences."
 ],[],[]],
 
+["comment","Said after the index's last Stop: the companion's state holds.",[],[]],
+
+["comment","Said before it, and another state: the index's stands, with no line.",[],[]],
+
+["comment","The same state: the line is the session's own sentence for it.",[],[]],
+
 ["comment",[
 "The Sessions view's Gemini tab states the reading the session-start hook",
 "gives as \"Gemini is behind ...\" (skills/hooks/topic-context.py): records",
@@ -186687,11 +187057,12 @@
 ]],
 ["python/mcp-link-safe.py",[
 ["header",[
-"Report markdown links the GitHub MCP write path would defang.",
+"Report markdown links that a write from a Claude cloud session would defang.",
 "",
-"Writing markdown through the GitHub MCP (a PR body, an issue comment) wraps a",
-"long URL in backticks, so the link is stored as literal text and renders dead on",
-"GitHub and in every downstream reader. The trigger is length and only length:",
+"A PR body or an issue comment written from a cloud session, with `gh api` as",
+"well as through a GitHub connector, has its long URLs wrapped in backticks, so",
+"the link is stored as literal text and renders dead on GitHub and in every",
+"downstream reader. The trigger is length and only length:",
 "a URL of 150 characters or more is wrapped, 149 or fewer survives. The label",
 "does not count.",
 "",

@@ -5,8 +5,8 @@
 // as its `session`, the test skills/hooks/session-detail-caption.py's
 // standing() applies, or one web-tools-private declares under `standing`. The
 // pane reads the declarations off the shell's sidebarPrograms and
-// sidebarStanding, leaves those sessions out of the cards in both the Cards
-// and Table layouts, draws them one row each above the cards, and groups the
+// sidebarStanding, leaves those sessions out of the cards, draws them one row
+// each above the cards (and as rows like any other in the Table), and groups the
 // other cards under the standing session that started them. Driven over a
 // stub GH; no network, no pixels.
 
@@ -49,6 +49,7 @@ window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
+  'lib/kits/closing-state.js',
   'lib/kits/surface.js',
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/watch-feed.js',
@@ -76,7 +77,9 @@ const seed = () => {
   data.sessionRepoFilter = '';
   data.sessionStateFilter = '';
   window.__app.sessionListSpec = '';
+  window.__app.sidebarStanding = [];
   data.sessionScope = 'all';
+  data.sessionTab = 'list';
 };
 
 test('the standing test is the declared session id, as the hook reads it', () => {
@@ -85,11 +88,31 @@ test('the standing test is the declared session id, as the hook reads it', () =>
   assert.equal([...data.standingKeys].sort().join(), '01StandingAAA,01StandingBBB');
 });
 
-test('the Sessions tab leaves the standing sessions out, in Cards and in Table', () => {
+test('Cards leaves the standing sessions to their own rows, and the Table draws them', () => {
   seed();
   assert.equal(data.sessionNodes.map(n => n.id).join(), 'ordinary');
+  data.sessionTab = 'table';
   data.sessionGrain = 'session';
-  assert.equal(data.grainRows.map(r => r.id).join(), 'ordinary');
+  assert.equal(data.grainRows.map(r => r.id).join(), '01Standi,ordinary');
+});
+
+test('each pill counts the rows it would leave, in Cards and in Table', () => {
+  seedGroups();
+  for (const tab of ['list', 'table']) {
+    data.sessionTab = tab;
+    data.sessionStateFilter = '';
+    data.sessionLaunched = '';
+    assert.equal(data.sessionLaunchedCounts.all, data.sessionNodes.length);
+    assert.equal(data.sessionScopes.find(s => s.key === 'all').count, data.sessionNodes.length);
+    assert.equal(data.repoScopedSessions.length, data.sessionNodes.length);
+    for (const s of data.sessionStates) {
+      data.sessionStateFilter = s.key;
+      assert.equal(data.sessionNodes.length, s.count, tab + ' ' + s.key);
+    }
+  }
+  data.sessionStateFilter = '';
+  data.sessionTab = 'list';
+  assert.equal(data.sessionStates.some(s => s.key === 'choice'), false);
 });
 
 test('an address list still draws a standing session it names', () => {
@@ -146,7 +169,7 @@ const GROUP_ROWS = [
   record('01Standi', '2026-11-29', 'https://claude.ai/code/session_01StandingAAA', {
     state: 'choice',
     spawned: [['session_01WorkerDDD', 'Worker one', [], '2026-11-29T02:00:00Z']] }),
-  record('01Search', '2026-11-29', 'https://claude.ai/code/session_01StandingSSS', { state: 'merged', title: 'Search, live' }),
+  record('01Search', '2026-11-29', 'https://claude.ai/code/session_01StandingSSS', { state: 'merged', title: '🔍 Search, live' }),
   record('worker01', '2026-11-29', 'https://claude.ai/code/session_01WorkerDDD', {
     spawned: [['session_01GrandEEE', 'Its own worker', [], '2026-11-29T03:00:00Z']] }),
   record('grand001', '2026-11-29', 'https://claude.ai/code/session_01GrandEEE'),
@@ -176,11 +199,33 @@ test('a standing row is named by the index title, else the declared label, and c
   assert.equal(by.sessions.name, 'Sessions');
   assert.equal(by.content.name, 'Content');
   assert.equal(by.sessions.status.owner, true);
-  assert.equal(by.search.status.label, 'Idle');
-  // The owner's ask, from the open topic that waits on the owner.
+  assert.equal(by.sessions.status.label, 'Choice needed');
+  assert.equal(by.search.status.label, 'Merged');
+  assert.equal(by.sessions.onOwner, 0);
+  // How many of its open topics wait on the owner, whatever its state.
   data.sessionRows_ = GROUP_ROWS.map(r => r.id === '01Standi'
     ? { ...r, topicStatus: [{ topic: 'Wording', status: 'open', waits_on: 'owner', waiting: 'the wording' }] } : r);
-  assert.equal(data.standingRows[0].asked, 'the wording');
+  assert.equal(data.standingRows[0].onOwner, 1);
+});
+
+test('a stopped session is never called working, and its companion supplies the closing sentence', async () => {
+  seedGroups();
+  data.sessionRows_ = GROUP_ROWS.map(r => r.id === '01Standi' ? { ...r, id: 'aaaa1111', state: 'ready' } : r);
+  assert.equal(data.standingRows[0].status.label, 'Ready to continue');
+  FILES['me/registry:sessions/topics/2026/11/2026-11-29-aaaa1111.json'] = {
+    agenda: [{ state: { glyph: '🟢', name: 'Ready to merge', line: '🟢 **Ready to merge:** [`#12`](https://x.y) has passed.', at: '2026-11-29T00:59:00Z' } }] };
+  await data.loadStandingLast();
+  const s = data.standingRows[0].status;
+  assert.equal(s.label, 'Ready to merge');
+  assert.equal(s.line, '#12 has passed.');
+  assert.equal(s.owner, true);
+});
+
+test('in each group the rows asking something of the owner come first', () => {
+  seedGroups();
+  data.sessionRows_ = [...GROUP_ROWS.map(r => r.id === '01Standi' ? { ...r, state: 'pending' } : r),
+    record('01Conten', '2026-11-20', 'https://claude.ai/code/session_01StandingBBB', { state: 'needs' })];
+  assert.equal(data.standingGroups[0].rows.map(r => r.p.name).join(), 'content,sessions');
 });
 
 test('the other cards group under the standing session that started them, a worker\'s worker too, shut by default', () => {

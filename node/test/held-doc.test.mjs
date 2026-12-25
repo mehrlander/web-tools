@@ -47,3 +47,10 @@ test('a branch that carries the held text is read as the copy Approve releases',
   assert.deepEqual(marks, [{ ref: 'claude/carries', held: true }]);
   assert.equal(d.reading, 'claude/carries');
 });
+
+test('the strip names the document Approve approves, with its repository and path', async () => {
+  await open('claude/carries');
+  const name = window.document.querySelector('[data-held-doc-strip] [data-held-doc-name]');
+  assert.match(name.textContent, /CLAUDE\.md\s+home:CLAUDE\.md/);
+  assert.equal(name.getAttribute('data-title-tip'), 'me/home:CLAUDE.md');
+});
