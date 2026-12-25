@@ -65619,9 +65619,11 @@ document.addEventListener('alpine:init', () => {\n\
   Alpine.data('powershellFile', function (ctxArg) {\n\
     const W = () => window.PowerShellWorkspace, L = () => window.PowerShellLanguage;\n\
     const short = sha => String(sha || '').slice(0, 7);\n\
-    let ctx = null, editor = null, editorFailed = false, alive = true, source = null, saving = Promise.resolve();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/powershell-file.js', why });\n\
+ \n\
+ \n\
+    let ctx = null, editor = null, creating = null, alive = true, source = null, saving = Promise.resolve();\n\
     let index = null, shownKey = '', generation = 0;\n\
-    const lines = t => t === '' ? [] : t.replace(/\\r\\n?/g, '\\n').replace(/\\n$/, '').split('\\n');\n\
     return {\n\
       item: null, inline: false, outerTabs: false, ready: false, loading: true, error: '', notice: '', pane: 'code', editing: false, plain: false,\n\
       text: '', base: null, draft: false, ansi: false, saveState: '', discardAsk: false,\n\
@@ -65668,6 +65670,7 @@ document.addEventListener('alpine:init', () => {\n\
             </div></template>\n\
           </div>\n\
           <p x-show=\"error\" x-cloak class=\"text-error text-sm px-3 py-2\" x-text=\"error\"></p>\n\
+          <p x-show=\"unsaved\" x-cloak class=\"text-error text-sm px-3 py-2\" x-text=\"unsaved\" data-unsaved></p>\n\
           <p x-show=\"notice\" x-cloak class=\"text-sm px-3 py-2 bg-warning/10\" x-text=\"notice\"></p>\n\
           <div x-show=\"discardAsk\" x-cloak class=\"flex flex-wrap items-center gap-2 px-3 py-2 bg-error/10 text-sm\" data-discard>\n\
             <span class=\"grow\">Discard this browser draft and return to the GitHub version?</span>\n\
@@ -65740,7 +65743,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
       async show(item, force = false) {\n\
         const key = item ? [ctx.revision, item.path, item.blobSha].join('\\n') : '';\n\
-        if (!force && key === shownKey) { ctx.shown?.(this.loading ? 'loading' : this.error ? 'error' : this.plain ? 'plain' : 'editor'); return; }\n\
+        if (!force && key === shownKey && !this.error) { ctx.shown?.(this.loading ? 'loading' : this.error ? 'error' : this.plain ? 'plain' : 'editor'); return; }\n\
         shownKey = key;\n\
         const gen = ++generation;\n\
         if (this.editing) this.setEditing(false);\n\
@@ -65760,38 +65763,43 @@ document.addEventListener('alpine:init', () => {\n\
           this.draft = !!d && W().changed(d);\n\
           if (d && item.blobSha && d.baseBlob !== item.blobSha) this.notice = 'GitHub changed this file after the draft began, so it cannot be published as is. Copy the draft text, discard the draft and reapply the edit.';\n\
           this.saveState = this.draft ? 'Browser draft' : (this.ansi ? 'Windows-1252 · ' : '') + 'GitHub ' + short(source.revision);\n\
+          if (ctx.draftsUnread?.()) this.notice = 'This browser’s saved drafts could not be read, so the file is read-only until they are.';\n\
           if (this.ansi) this.notice = 'This file is Windows-1252, the encoding Windows PowerShell 5.1 assumes without a BOM. It is read-only here, because saving it would change its encoding to UTF-8.';\n\
           this.analyze();\n\
           this.loading = false;\n\
           await this.$nextTick();\n\
-          await this.mountEditor(item);\n\
+          await this.mountEditor(gen);\n\
           if (!alive || gen !== generation) return;\n\
           ctx.shown?.(this.plain ? 'plain' : 'editor');\n\
-          ctx.theme(item).then(() => { if (alive && gen === generation) this.analyze(); }, () => {});\n\
+          ctx.theme(item).then(() => { if (alive && gen === generation) this.analyze(); }, e => {\n\
+            if (alive && gen === generation) this.notice ||= 'Theme.xaml could not be read, so this file’s theme keys were not checked.';\n\
+            note(e, 'theme keys are not checked');\n\
+          });\n\
           if (ctx.active?.() === index) this.header();\n\
         } catch (e) {\n\
           if (alive && gen === generation) { this.error = e.message || String(e); this.loading = false; ctx.shown?.('error'); }\n\
         }\n\
       },\n\
-      async mountEditor(item) {\n\
-        if (!editor && !editorFailed) {\n\
-          const host = this.$el.querySelector('[data-editor-host]');\n\
-          try {\n\
-            const made = await window.PowerShellEditor.create(host, { value: this.text, path: item.path, readOnly: true, wrap: true,\n\
-              onChange: t => this.edit(t), onSave: () => this.persist() });\n\
-            if (!alive) { made?.destroy(); return; }\n\
-            editor = made;\n\
-          } catch { editorFailed = true; }\n\
+      async mountEditor(gen) {\n\
+        try {\n\
+          creating ||= Promise.resolve(window.PowerShellEditor.create(this.$el.querySelector('[data-editor-host]'),\n\
+            { value: this.text, path: this.item.path, readOnly: true, wrap: true, onChange: t => this.edit(t), onSave: () => this.persist() }))\n\
+            .then(made => { if (alive) editor = made; else made?.destroy(); });\n\
+          await creating;\n\
+        } catch (e) {\n\
+          creating = null;\n\
+          note(e, 'the file shows as plain text, read-only');\n\
+          if (alive && gen === generation) this.notice ||= 'The editor did not load, so this file can only be read here.';\n\
         }\n\
+        if (!alive || gen !== generation) return;\n\
         this.plain = !editor; this.ready = !!editor;\n\
-        editor?.open(item.path, this.text, item.path);\n\
+        editor?.open(this.item.path, this.text, this.item.path);\n\
         if (editor) this.$nextTick(() => editor?.refresh());\n\
       },\n\
 \n\
       refresh() { editor?.refresh(); },\n\
       short,\n\
-      get headRevision() { return short(ctx?.revision); },\n\
-      get lineCount() { return this.text ? lines(this.text).length : 0; },\n\
+      get lineCount() { return this.text ? window.textDiff?.split(this.text).length || 0 : 0; },\n\
       get panes() {\n\
         const n = this.analysis.diagnostics.length;\n\
         return [{ key: 'code', label: 'Code' },\n\
@@ -65812,16 +65820,15 @@ document.addEventListener('alpine:init', () => {\n\
         this.analysis = a;\n\
       },\n\
       buildDiff() {\n\
-        if (!this.draft || !window.textDiff?.lines) { this.diffRows = []; return; }\n\
-        const a = lines(this.base.text), b = lines(this.text);\n\
-        this.diffRows = window.textDiff.lines(a, b).map(op => ({ type: op.type, a: op.a === undefined ? '' : op.a + 1,\n\
-          b: op.b === undefined ? '' : op.b + 1, text: op.type === 'add' ? b[op.b] : a[op.a] }));\n\
+        this.diffRows = this.draft && window.textDiff ? window.textDiff.numbered(this.base.text, this.text) : [];\n\
       },\n\
 \n\
 \n\
-      get canEdit() { return this.ready && !this.ansi && !this.loading && !!this.item && this.item.comparable !== false && !this.error; },\n\
+      get canEdit() { return this.ready && !this.ansi && !this.loading && !!this.item && this.item.comparable !== false && !this.error && !ctx.draftsUnread?.(); },\n\
+ \n\
+      get unsaved() { return this.item && ctx?.unsaved?.(this.item.path) || ''; },\n\
       setEditing(on) {\n\
-        if (on && !this.canEdit) { if (this.plain) this.error = 'The editor did not load, so this file can only be read here.'; return; }\n\
+        if (on && !this.canEdit) return;\n\
         this.editing = !!on;\n\
         editor?.readOnly(!this.editing);\n\
         ctx.lockSwipe?.(this.editing);\n\
@@ -65838,28 +65845,31 @@ document.addEventListener('alpine:init', () => {\n\
           baseBlob: this.base.blob, baseText: this.base.text, text: this.text, updatedAt: new Date().toISOString() };\n\
       },\n\
       persist() {\n\
-        const copy = this.record(), gen = generation;\n\
+        const copy = this.record(), gen = generation, changed = W().changed(copy);\n\
+\n\
+        const current = () => alive && gen === generation && copy.text === this.text;\n\
         W().rememberDraft(copy);\n\
         this.saveState = 'Saving…';\n\
-        saving = saving.catch(() => {}).then(() => W().changed(copy) ? W().saveDraft(copy) : W().removeDraft(copy)).then(() => {\n\
-          W().forgetRecovery(copy);\n\
-          if (W().changed(copy)) ctx.drafts.set(copy.path, copy); else ctx.drafts.delete(copy.path);\n\
-          ctx.onDraft?.();\n\
-          if (!alive || gen !== generation || copy.text !== this.text) return;\n\
-          this.draft = W().changed(copy);\n\
-          this.saveState = this.draft ? 'Saved in this browser' : 'GitHub ' + short(this.base.revision);\n\
+\n\
+\n\
+        ctx.draft(copy);\n\
+        this.draft = changed;\n\
+        saving = saving.then(() => changed ? W().saveDraft(copy) : W().removeDraft(copy)).then(() => {\n\
+          ctx.draftSaved(copy);\n\
+          if (!current()) return;\n\
+          this.saveState = changed ? 'Saved in this browser' : 'GitHub ' + short(this.base.revision);\n\
           if (index === ctx.active?.()) this.header();\n\
-        }, e => { if (alive) { this.saveState = 'Save failed'; this.error = 'The browser draft was not saved. ' + (e.message || e); } });\n\
+        }, e => { ctx.draftSaved(copy, e); if (current()) this.saveState = 'Save failed'; });\n\
         return saving;\n\
       },\n\
       async discard() {\n\
         this.discardAsk = false;\n\
         if (this.editing) this.setEditing(false);\n\
-        const copy = { ...this.record(), text: this.base.text };\n\
+        const copy = { ...this.record(), text: this.base.text }, gen = generation;\n\
         W().rememberDraft(copy);\n\
-        try { await W().removeDraft(copy); } catch (e) { this.error = 'Could not remove the browser draft: ' + (e.message || e); return; }\n\
-        ctx.drafts.delete(copy.path);\n\
-        ctx.onDraft?.();\n\
+        try { await W().removeDraft(copy); } catch (e) { this.notice = 'Could not remove the browser draft: ' + (e.message || e); return; }\n\
+        ctx.draft(copy); ctx.draftSaved(copy);\n\
+        if (!alive || gen !== generation) return;\n\
 \n\
         this.base = { revision: source.revision, blob: source.sha, text: source.text };\n\
         this.text = source.text; this.draft = false; this.notice = '';\n\
@@ -65891,20 +65901,16 @@ document.addEventListener('alpine:init', () => {\n\
         if (this.inline && ctx.canDeck()) rows.push({ label: 'Open in the swipe deck', icon: 'ph-cards-three', onClick: () => ctx.openDeck() });\n\
         if (it.companion && ctx.has(it.companion)) rows.push({ label: 'Companion: ' + it.companion.split('/').pop(), icon: 'ph-files', onClick: () => ctx.go(it.companion) });\n\
         if (source && !this.inline) {\n\
-          rows.push({ label: 'Copy GitHub text', icon: 'ph-copy', onClick: () => this.copy(source.text, 'GitHub text copied.') });\n\
+          rows.push({ label: 'Copy GitHub text', icon: 'ph-copy', onClick: () => ctx.copyOut(source.text, 'GitHub text copied.') });\n\
         }\n\
         if (this.draft) {\n\
-          rows.push({ label: 'Copy draft text', icon: 'ph-copy', onClick: () => this.copy(this.text, 'Draft text copied.') });\n\
+          rows.push({ label: 'Copy draft text', icon: 'ph-copy', onClick: () => ctx.copyOut(this.text, 'Draft text copied.') });\n\
           rows.push({ label: 'Discard draft…', icon: 'ph-trash', onClick: () => { this.discardAsk = true; } });\n\
           rows.push({ label: 'Publish drafts…', icon: 'ph-git-pull-request', onClick: () => ctx.publish(it.path) });\n\
         }\n\
         const url = window.GithubLinks?.pathUrl?.(ctx.repo, it.path, source?.revision || ctx.ref);\n\
         if (url) rows.push({ label: 'Open on GitHub', icon: 'ph-github-logo', href: url });\n\
         return rows;\n\
-      },\n\
-      async copy(text, done) {\n\
-        try { await navigator.clipboard.writeText(text.replace(/^\\uFEFF/, '')); window.Alpine.store('toast')?.('copy', done, 'alert-info', 3000); }\n\
-        catch (e) { this.error = 'Copy failed: ' + (e?.message || e); }\n\
       },\n\
     };\n\
   });\n\
@@ -65919,7 +65925,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -65934,8 +65940,14 @@ document.addEventListener('alpine:init', function () {\n\
     const when = iso => {\n\
       if (!iso) return '';\n\
       const d = new Date(iso);\n\
-      return isNaN(d) ? iso : d.toISOString().slice(0, 10);\n\
+      return isNaN(d) || !/T/.test(iso) ? iso : d.toLocaleDateString('en-CA');\n\
     };\n\
+ \n\
+ \n\
+    const unmarked = text => text.replace(/^\\uFEFF/, '');\n\
+    const job = (what, fn) => window.__job ? window.__job('Outpost: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/powershell-outpost-view.js', why });\n\
+    const toast = (ok, text) => window.Alpine.store('toast')?.(ok ? 'check' : 'warning', text, ok ? 'alert-success' : 'alert-error', ok ? 5000 : 8000);\n\
  \n\
 \n\
  \n\
@@ -65987,13 +65999,13 @@ document.addEventListener('alpine:init', function () {\n\
         <button @click.stop=\"toggleMenu(${path})\" class=\"p-1.5 leading-none rounded-full cursor-pointer transition-opacity hover:opacity-60\" data-status\n\
                 :data-title-tip=\"statusOf(${path}).short\" :aria-label=\"statusOf(${path}).label + ', actions'\" :aria-expanded=\"menuFor === ${path}\">\n\
           <i class=\"text-xl\" :class=\"statusOf(${path}).cls\"></i></button>\n\
-        <ul x-show=\"menuFor === ${path}\" x-cloak data-status-menu\n\
+        <template x-if=\"menuFor === ${path}\"><ul data-status-menu\n\
             class=\"menu absolute ${side}-0 top-full z-30 mt-1 w-64 rounded-box bg-base-100 border border-base-300 shadow-lg p-1 text-base\">\n\
           <li class=\"menu-title\" x-text=\"statusOf(${path}).label\"></li>\n\
           <template x-for=\"a in actionsFor(${path})\" :key=\"a.key\">\n\
             <li><button @click.stop=\"runAction(${path}, a.key)\"><i class=\"ph text-lg\" :class=\"a.icon\"></i><span x-text=\"a.label\"></span></button></li>\n\
           </template>\n\
-        </ul>\n\
+        </ul></template>\n\
       </div>`;\n\
 \n\
  \n\
@@ -66040,9 +66052,7 @@ document.addEventListener('alpine:init', function () {\n\
       </div>`;\n\
     const store = () => window.Alpine.store('browser');\n\
     const shell = () => window.__app;\n\
-    const pill = 'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-base font-medium transition-colors';\n\
-    let loadGeneration = 0, textGeneration = 0, copyCount = 0;\n\
-    let textCache = null;\n\
+    let loadGeneration = 0, copyCount = 0;\n\
  \n\
 \n\
 \n\
@@ -66054,7 +66064,8 @@ document.addEventListener('alpine:init', function () {\n\
     let sourceGeneration = 0, unitGeneration = 0, inline = null, draftsLoad = Promise.resolve(), self = null;\n\
  \n\
  \n\
-    let changeDeck = null, root = null, matchIndex = null;\n\
+ \n\
+    let changeDeck = null, host = null, matchIndex = null, matching = null;\n\
  \n\
     let sd = null;\n\
  \n\
@@ -66063,7 +66074,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-    let resourceGeneration = 0, wantLine = null, following = false, onPop = null;\n\
+    let resourceGeneration = 0, wantLine = null, following = false, missedPop = false, onPop = null;\n\
  \n\
 \n\
  \n\
@@ -66080,7 +66091,7 @@ document.addEventListener('alpine:init', function () {\n\
     const DEPTH = ['', 'pl-4', 'pl-8', 'pl-12', 'pl-16'];\n\
 \n\
     return {\n\
-      description: 'The PowerShell outpost view, shown in the Overview tab of a workspace declaring a PowerShell outpost manifest: PowerShell files grouped by outpost area, narrowed by area and state pills and, where the workspace derives the table, by application pills, each row labelled and each pill with its count; a module or form opened whole by its name, as functions by how far their callers reach or controls with their wired events; their intended destinations, pending adoption and untested limits, what each file loads and is loaded by, and durable observed state. A selected file opens in two tabs: Changes, from the work set or a pasted copy to the update, as one swipeable card per changed block or as one whole-file diff, where a pasted copy turns the cards into a selective update; and File, the file in the same editor as the file deck, read-only until Edit writes a browser draft. Pasted code is matched to the file it most resembles. A file whose strict dependencies are still pending is placed and recorded with them as one set, and an explicitly confirmed observation lands with any adoption closure in one commit.',\n\
+      description: 'The PowerShell files of a project that declares an outpost: each with where it goes on the work computer, what is known about the copy there, and its changes since, read one at a time. It compares a pasted copy, edits a file into a browser draft, publishes drafts to a new branch, and records a placement only when confirmed.',\n\
 \n\
       project,\n\
       repo: '', ref: '', revision: '', observationsPath: '', manifest: null,\n\
@@ -66094,7 +66105,6 @@ document.addEventListener('alpine:init', function () {\n\
       loading: true, err: '',\n\
       filter: '',\n\
       selected: '',\n\
-      text: '', textBusy: false,\n\
       compareError: '',\n\
       compareRetry: null,\n\
       dragging: false,\n\
@@ -66102,11 +66112,12 @@ document.addEventListener('alpine:init', function () {\n\
       copyNote: null,\n\
       drafts: {},\n\
       draftList: [],\n\
+      draftsError: '',\n\
+      unsaved: {},\n\
       publishOpen: false, publishBranch: '', publishMessage: '', publishing: false, published: null, publishError: '',\n\
       lastTransfer: {},\n\
       pending: null,\n\
       recordNote: '', recording: false, recordError: '', recorded: null,\n\
-      openHistory: true,\n\
       menuFor: '',\n\
       source: '', sourceState: '', sourceError: '',\n\
       wantChanges: false,\n\
@@ -66246,6 +66257,9 @@ document.addEventListener('alpine:init', function () {\n\
               <a :href=\"published?.compareUrl\" target=\"_blank\" rel=\"noopener\" class=\"link\">Open a pull request ↗</a>\n\
             </div>\n\
           </div>\n\
+          <p x-show=\"draftsError\" x-cloak class=\"text-error text-base\" data-drafts-error\n\
+             x-text=\"'The drafts saved in this browser could not be read, so files are read-only here until they are: ' + draftsError\"></p>\n\
+          <p x-show=\"unsavedLine()\" x-cloak class=\"text-error text-base\" x-text=\"unsavedLine()\" data-unsaved-drafts></p>\n\
           <p x-show=\"err\" class=\"text-error text-base\" x-text=\"err\"></p>\n\
           <div x-show=\"loading\" class=\"flex justify-center py-16\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
 \n\
@@ -66295,6 +66309,9 @@ document.addEventListener('alpine:init', function () {\n\
                       <div class=\"text-sm text-base-content/70 break-words\" x-text=\"matchLine(f)\"></div>\n\
                     </div>\n\
                   </template>\n\
+                  <p x-show=\"match?.files.length > 6\" class=\"px-3 py-2 text-sm text-base-content/70\" x-text=\"'+' + (match?.files.length - 6) + ' more'\"></p>\n\
+                  <p x-show=\"match?.unread\" class=\"px-3 py-2 text-sm text-warning\" data-match-unread\n\
+                     x-text=\"match?.unread + (match?.unread === 1 ? ' file' : ' files') + ' could not be read, so a match in ' + (match?.unread === 1 ? 'it' : 'them') + ' would not show'\"></p>\n\
                   <div x-show=\"matchNew.length\" class=\"px-3 py-2 text-sm text-base-content/70 break-words\" data-match-new\n\
                        x-text=\"'Not found in any file: ' + matchNew.map(u => u.name).join(', ')\"></div>\n\
                   <p x-show=\"match && !match.files.length\" class=\"px-3 py-2 text-base\">No file holds code like this.</p>\n\
@@ -66420,8 +66437,8 @@ document.addEventListener('alpine:init', function () {\n\
                       <button @click=\"confirmRecord()\" :disabled=\"!!recording\" class=\"btn btn-primary btn-sm\" x-text=\"pending?.confirm\"></button>\n\
                       <button @click=\"pending = null; recordError = ''\" class=\"btn btn-ghost btn-sm\">Cancel</button>\n\
                     </div>\n\
-                    <p x-show=\"recordError\" class=\"text-sm text-error\" x-text=\"recordError\"></p>\n\
                   </div>\n\
+                  <p x-show=\"recordError\" x-cloak class=\"text-base text-error\" x-text=\"recordError\" data-record-error></p>\n\
                   <p x-show=\"recorded\" x-cloak class=\"text-base text-success\" x-text=\"recorded\"></p>\n\
 \n\
                   <div x-show=\"historyOf(item).length\" data-observations>\n\
@@ -66950,7 +66967,7 @@ ${DIFF_ROWS}\n\
         </div>`,\n\
 \n\
       init() {\n\
-        self = this; root = this.$el;\n\
+        self = this; host = this.$el;\n\
         addressItem = urlItem(); addressTab = urlTab();\n\
         onPop = () => {\n\
           const item = urlItem(), tab = urlTab();\n\
@@ -66971,7 +66988,7 @@ ${DIFF_ROWS}\n\
         window.ViewDeclarations?.forget('project', 'Read the outpost again');\n\
         sd?.destroy(); sd = null;\n\
         paneWatch?.disconnect(); paneWatch = null;\n\
-        loadGeneration++; textGeneration++; sourceGeneration++; resourceGeneration++;\n\
+        loadGeneration++; sourceGeneration++; resourceGeneration++;\n\
         if (onPop) window.removeEventListener('popstate', onPop);\n\
         if (shell()) { shell().powershellOutpostItem = ''; shell().powershellOutpostTab = ''; }\n\
       },\n\
@@ -66986,14 +67003,14 @@ ${DIFF_ROWS}\n\
  \n\
 \n\
       fitPane() {\n\
-        const column = root.querySelector('[data-part=\"detail\"]');\n\
-        let pane = root.parentElement;\n\
+        const column = host.querySelector('[data-part=\"detail\"]');\n\
+        let pane = host.parentElement;\n\
         while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;\n\
         if (!pane || !window.ResizeObserver) return;\n\
         paneWatch = new ResizeObserver(() => {\n\
           const bottom = pane.getBoundingClientRect().top + pane.clientTop + pane.clientHeight - (parseFloat(getComputedStyle(pane).paddingBottom) || 0);\n\
-          root.style.setProperty('--outpost-pane', Math.max(0, Math.floor(bottom - root.getBoundingClientRect().top - pane.scrollTop)) + 'px');\n\
-          root.style.setProperty('--outpost-column', column.clientHeight + 'px');\n\
+          host.style.setProperty('--outpost-pane', Math.max(0, Math.floor(bottom - host.getBoundingClientRect().top - pane.scrollTop)) + 'px');\n\
+          host.style.setProperty('--outpost-column', column.clientHeight + 'px');\n\
         });\n\
         paneWatch.observe(pane); paneWatch.observe(column);\n\
       },\n\
@@ -67042,7 +67059,7 @@ ${DIFF_ROWS}\n\
       get hasChanges() { return !!this.baseline && this.diffRows.some(r => r.type !== 'eq'); },\n\
 \n\
       get hasAdopted() { return !!this.earlier && !!this.source && this.earlier.text !== this.source; },\n\
-      get adoptedLines() { return this.earlier ? this.earlier.text.replace(/\\r\\n?/g, '\\n').replace(/\\n$/, '').split('\\n') : []; },\n\
+      get adoptedLines() { return this.earlier ? window.textDiff.split(this.earlier.text) : []; },\n\
       get shippedLabel() { return (this.hasAdopted ? 'shipped' : 'update') + ' (' + short(this.revision) + ')'; },\n\
       get diffCounts() {\n\
         const add = this.diffRows.filter(r => r.type === 'add').length, del = this.diffRows.filter(r => r.type === 'del').length;\n\
@@ -67212,26 +67229,10 @@ ${DIFF_ROWS}\n\
         if (a.adopted) return { ...STAGE.adopted, label: 'Adopted, every change recorded' };\n\
         return s.latest ? STATUS[s.latest.kind === 'verified' ? 'verified' : 'reported'] : STATUS.unknown;\n\
       },\n\
-\n\
- \n\
- \n\
-\n\
-      async knownText(gh, item, latest) {\n\
-        const at = async rev => { const g = Object.create(gh); g.ref = rev; return g.get(item.path, window.GH?.FRESH); };\n\
-        const row = latest && (latest.kind === 'installed' || latest.kind === 'verified') ? latest : null;\n\
-        if (row) { const f = await at(row.revision); return row.blob_sha && f.sha && f.sha !== row.blob_sha ? null : f.text; }\n\
-        if (latest) return null;\n\
-        const p = item.pendingAdoption;\n\
-        if (p?.transfer === 'new') return '';\n\
-        if (p?.transfer !== 'changed' || !p.since) return null;\n\
-        const before = await gh.req('commits?sha=' + encodeURIComponent(gh.ref) + '&path=' + encodeURIComponent(item.path)\n\
-          + '&until=' + encodeURIComponent(p.since + 'T00:00:00Z') + '&per_page=1', window.GH?.FRESH);\n\
-        return before?.[0]?.sha ? (await at(before[0].sha)).text : null;\n\
-      },\n\
  \n\
 \n\
 \n\
-      async measureAdoption(gh, generation) {\n\
+      async measureAdoption(generation) {\n\
         const U = window.PowerShellUnits;\n\
         if (!U?.compare) return;\n\
         const todo = this.items.filter(it => it.installs !== null && /\\.(ps1|psm1|psd1)$/i.test(it.path)\n\
@@ -67239,16 +67240,14 @@ ${DIFF_ROWS}\n\
         const next = async () => {\n\
           for (let it; (it = todo.shift());) {\n\
             try {\n\
-              const latest = this.stateOf(it.path).latest;\n\
-              const before = await this.knownText(gh, it, latest);\n\
+              const { earlier, isNew } = await this.earlierOf(it);\n\
               if (generation !== loadGeneration) return;\n\
-              if (before === null) continue;\n\
-              const after = (await gh.get(it.path, window.GH?.FRESH)).text;\n\
-              const review = await U.compare(before, after, { tolerant: true });\n\
-              const counts = await K().adoption(review, this.unitRows.filter(r => r.path === it.path), latest?.date || '');\n\
+              if (!earlier && !isNew) continue;\n\
+              const review = await U.compare(earlier?.text || '', await this.githubText(it), { tolerant: true });\n\
+              const counts = await K().adoption(review, this.unitRows.filter(r => r.path === it.path), this.stateOf(it.path).latest?.date || '');\n\
               if (generation !== loadGeneration) return;\n\
               this.adoption = { ...this.adoption, [it.path]: { pending: counts.pending, adopted: counts.adopted } };\n\
-            } catch (e) {   }\n\
+            } catch (e) { note(e, it.name + ' keeps its file-level state, with no count of its changes'); }\n\
           }\n\
         };\n\
         await Promise.all([next(), next(), next()]);\n\
@@ -67294,7 +67293,6 @@ ${DIFF_ROWS}\n\
       },\n\
       installWith(it) { return this.placeable(it).filter(x => x.path !== it.path); },\n\
       baseName(path) { return String(path).split('/').pop(); },\n\
-      checksOf(it) { return this.checks.filter(c => c.path === it.path); },\n\
       isRecorded(c) { return K().isRecorded(c, this.rows); },\n\
       iconOf(it) {\n\
         return { profile: 'ph-user-gear', module: 'ph-package', companion: 'ph-file-code', controller: 'ph-file-code',\n\
@@ -67326,36 +67324,43 @@ ${DIFF_ROWS}\n\
       },\n\
 \n\
 \n\
-      async reload() {\n\
+\n\
+      client(ref) {\n\
+        const gh = new window.GH({ token: window.TOKEN, repo: this.repo });\n\
+        gh.ref = ref;\n\
+        return gh;\n\
+      },\n\
+      async reload() { await job('read the files and records', () => this.readOutpost()); },\n\
+      async readOutpost() {\n\
         const s = store();\n\
         const generation = ++loadGeneration;\n\
         const previousRepo = this.repo, previousBlobs = new Map(this.items.map(it => [it.path, it.blobSha]));\n\
-        textGeneration++; textCache = null;\n\
         this.resetUnits();\n\
-        this.text = ''; this.textBusy = false; this.pending = null;\n\
+        this.pending = null;\n\
         this.repo = s.repo; this.ref = s.ref || s.defaultRef || '';\n\
         this.loading = true; this.err = '';\n\
         try {\n\
           if (!s.gh) throw new Error('No repository is open.');\n\
-          const gh = Object.create(s.gh);\n\
-          gh.repo = this.repo; gh.ref = this.ref;\n\
+          const gh = this.client(this.ref);\n\
           const manifestPath = this.project?.powershellOutpost;\n\
           if (!manifestPath) throw new Error('This workspace declares no PowerShell outpost manifest.');\n\
-          const fresh = window.GH?.FRESH || { cache: 'no-store' };\n\
-          const commits = await gh.req('commits?' + (gh.ref ? 'sha=' + encodeURIComponent(gh.ref) + '&' : '') + 'per_page=1', fresh);\n\
+\n\
+ \n\
+          const commits = await gh.req('commits?' + (gh.ref ? 'sha=' + encodeURIComponent(gh.ref) + '&' : '') + 'per_page=1', window.GH.FRESH);\n\
           const revision = commits?.[0]?.sha;\n\
           if (!revision) throw new Error('The selected revision could not be resolved.');\n\
           gh.ref = revision;\n\
           const [mf, tree] = await Promise.all([\n\
-            gh.get(manifestPath, fresh),\n\
-            gh.req('git/trees/' + revision + '?recursive=1', fresh),\n\
+            gh.get(manifestPath),\n\
+            gh.req('git/trees/' + revision + '?recursive=1'),\n\
           ]);\n\
           if (tree.truncated) throw new Error('GitHub returned an incomplete tree; the outpost inventory cannot be shown reliably.');\n\
           const manifest = K().manifest(mf.text);\n\
           const observationsPath = manifest.observations || (this.project.path + '/data/observations.csv');\n\
-          const [rows, loadsText, usesText, unitText] = await Promise.all([this.readRows(gh, observationsPath),\n\
+          const [rowsText, loadsText, usesText, unitText] = await Promise.all([this.readOptional(gh, observationsPath),\n\
             this.readOptional(gh, manifest.loads), this.readOptional(gh, manifest.applications), this.readOptional(gh, manifest.unitObservations)]);\n\
           if (generation !== loadGeneration) return;\n\
+          const rows = K().observations(rowsText);\n\
           this.manifest = manifest; this.revision = revision; this.observationsPath = observationsPath; this.rows = rows;\n\
           this.unitRows = K().unitObservations(unitText);\n\
           this.items = K().inventory({ tree: tree.tree, manifest, projectPath: this.project.path });\n\
@@ -67372,7 +67377,7 @@ ${DIFF_ROWS}\n\
           if (this.app && !this.apps.some(a => a.app === this.app)) this.app = '';\n\
           this.derived = Object.fromEntries(this.items.map(it => [it.path, K().derive(it, rows, this.unitRows)]));\n\
           this.adoption = {};\n\
-          this.measureAdoption(gh, generation);\n\
+          job('count the changes waiting', () => this.measureAdoption(generation));\n\
           if (this.selected && !this.items.some(it => it.path === this.selected)) this.select('');\n\
           if (!this.selected && shell()?.powershellOutpostItem && this.items.some(it => it.path === shell().powershellOutpostItem)) {\n\
             this.selected = shell().powershellOutpostItem; wantTab = tabKey(shell().powershellOutpostTab);\n\
@@ -67385,20 +67390,52 @@ ${DIFF_ROWS}\n\
           addressItem = urlItem(); addressTab = urlTab();\n\
           this.loadDrafts();\n\
         } catch (e) { if (generation === loadGeneration) this.err = 'Could not read the outpost: ' + (e?.message || e); }\n\
-        finally { if (generation === loadGeneration) this.loading = false; }\n\
+        finally {\n\
+          if (generation === loadGeneration) {\n\
+            this.loading = false;\n\
+            if (missedPop) { missedPop = false; this.follow(urlItem(), urlTab()); }\n\
+          }\n\
+        }\n\
       },\n\
  \n\
+ \n\
+\n\
       loadDrafts() {\n\
         const W = window.PowerShellWorkspace;\n\
         if (!W?.loadDrafts || !this.repo) return Promise.resolve();\n\
+        const scope = { repo: this.repo, project: this.project.path, ref: this.ref || 'main' };\n\
         return draftsLoad = (async () => {\n\
           try {\n\
-            const rows = (await W.loadDrafts({ repo: this.repo, project: this.project.path, ref: this.ref || 'main' })).filter(d => W.changed(d));\n\
-            draftRecords.clear(); for (const d of rows) draftRecords.set(d.path, d);\n\
-            this.drafts = Object.fromEntries(rows.map(d => [d.path, true]));\n\
-            this.draftList = rows;\n\
-          } catch { draftRecords.clear(); this.drafts = {}; this.draftList = []; }\n\
+            const rows = await W.loadDrafts(scope);\n\
+            draftRecords.clear();\n\
+            const held = Object.values(this.unsaved).map(u => u.copy).filter(c => c.repo === scope.repo && c.ref === scope.ref);\n\
+            for (const d of [...rows, ...held]) this.keepDraft(d);\n\
+            this.draftsError = '';\n\
+          } catch (e) { this.draftsError = e?.message || String(e); note(e, 'the drafts saved in this browser are not shown'); }\n\
+          this.listDrafts();\n\
         })();\n\
+      },\n\
+      keepDraft(copy) {\n\
+        if (window.PowerShellWorkspace.changed(copy)) draftRecords.set(copy.path, copy); else draftRecords.delete(copy.path);\n\
+      },\n\
+      listDrafts() {\n\
+        this.draftList = [...draftRecords.values()];\n\
+        this.drafts = Object.fromEntries(this.draftList.map(d => [d.path, true]));\n\
+      },\n\
+ \n\
+\n\
+\n\
+      draftSaved(copy, error) {\n\
+        if (!(draftRecords.get(copy.path)?.updatedAt > copy.updatedAt)) { this.keepDraft(copy); this.listDrafts(); }\n\
+        const { [copy.path]: was, ...rest } = this.unsaved;\n\
+        this.unsaved = error ? { ...rest, [copy.path]: { copy, why: error.message || String(error) } } : rest;\n\
+        if (error) note(error, copy.path.split('/').pop() + ': its draft is held on the page only');\n\
+      },\n\
+\n\
+      unsavedLine(paths = Object.keys(this.unsaved)) {\n\
+        if (!paths.length) return '';\n\
+        return 'This browser could not save the draft of ' + paths.map(p => this.baseName(p)).join(', ')\n\
+          + '. It is kept only while this page is open: copy its text before you leave. ' + this.unsaved[paths[0]].why;\n\
       },\n\
       reviewPublish() {\n\
         this.publishOpen = !this.publishOpen; this.publishError = '';\n\
@@ -67417,8 +67454,7 @@ ${DIFF_ROWS}\n\
           if (moved.length) throw new Error('GitHub changed ' + moved.map(d => d.path.split('/').pop()).join(', ')\n\
             + ' after its draft began. Open it, copy the draft text, discard the draft and reapply the edit.');\n\
           const drafts = this.draftList.map(d => ({ ...d, baseRevision: this.revision }));\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.repo }); gh.ref = this.ref || 'main';\n\
-          this.published = await W.publish({ gh, baseRevision: this.revision, branch: this.publishBranch.trim(), message: this.publishMessage.trim(), drafts });\n\
+          this.published = await W.publish({ gh: this.client(this.ref || 'main'), baseRevision: this.revision, branch: this.publishBranch.trim(), message: this.publishMessage.trim(), drafts });\n\
           this.publishOpen = false;\n\
         } catch (e) {\n\
           this.publishError = e?.commit\n\
@@ -67438,18 +67474,14 @@ ${DIFF_ROWS}\n\
         const files = shown.some(it => it.path === path) ? shown : this.items.filter(it => it.comparable);\n\
         const start = files.findIndex(it => it.path === path);\n\
         if (start < 0) return;\n\
-        try { if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js'); }\n\
-        catch (e) { this.err = 'The file deck could not load: ' + (e?.message || e); return; }\n\
-        if (!window.swipeDeck || !W?.readFile) { this.err = 'The file deck could not load.'; return; }\n\
+        if (!W?.readFile || !await this.loadDeck()) return;\n\
 \n\
         const card = inline?.cards.get('inline');\n\
         if (card?.editing) card.setEditing(false);\n\
-        let drafts = new Map();\n\
-        try { drafts = new Map((await W.loadDrafts({ repo: this.repo, project: this.project.path, ref: this.ref || 'main' })).map(d => [d.path, d])); }\n\
-        catch {   }\n\
+        await this.loadDrafts();\n\
         let handle = null, current = start;\n\
         const ctx = this.fileContext({\n\
-          revision: this.revision, drafts,\n\
+          revision: this.revision,\n\
           get handle() { return handle; },\n\
           active: () => current,\n\
           has: p => files.some(it => it.path === p),\n\
@@ -67483,22 +67515,34 @@ ${DIFF_ROWS}\n\
         this.menuFor = '';\n\
       },\n\
       openPublish() { this.loadDrafts().then(() => { if (this.draftList.length && !this.publishOpen) this.reviewPublish(); }); },\n\
+ \n\
 \n\
+      async loadDeck(quiet = false) {\n\
+        try { if (!window.swipeDeck) await window.gh?.load?.('kits/swipe-deck.js'); }\n\
+        catch (e) { note(e, 'the full-screen deck cannot open'); }\n\
+        if (!window.swipeDeck && !quiet) toast(false, 'The full-screen deck could not load. Try again.');\n\
+        return !!window.swipeDeck;\n\
+      },\n\
+\n\
+ \n\
 \n\
  \n\
       fileContext(extra) {\n\
-        const themes = new Map(), texts = new Map();\n\
+        const view = self, texts = new Map();\n\
         const themeItem = () => this.items.find(it => /(?:^|\\/)Theme\\.xaml$/i.test(it.path));\n\
         const themeFor = item => { const t = themeItem(); return t && t.path !== item.path ? t : null; };\n\
         const ctx = {\n\
           repo: this.repo, ref: this.ref || 'main', project: this.project.path, root: this.root, cards: new Map(),\n\
           read: item => this.readItem(item),\n\
+          drafts: draftRecords,\n\
+          ready: () => view.draftsError ? view.loadDrafts() : draftsLoad,\n\
+          draftsUnread: () => !!view.draftsError,\n\
+          draft: copy => { view.keepDraft(copy); view.listDrafts(); },\n\
+          draftSaved: (copy, error) => view.draftSaved(copy, error),\n\
+          unsaved: path => view.unsaved[path] ? view.unsavedLine([path]) : '',\n\
+          copyOut: (text, done) => view.copyOut(text, done),\n\
 \n\
-          theme: item => {\n\
-            const t = themeFor(item); if (!t) return Promise.resolve();\n\
-            if (!themes.has(t.blobSha)) themes.set(t.blobSha, ctx.read(t).then(f => { texts.set(t.blobSha, f.text); }));\n\
-            return themes.get(t.blobSha);\n\
-          },\n\
+          theme: async item => { const t = themeFor(item); if (t) texts.set(t.blobSha, (await ctx.read(t)).text); },\n\
           themeText: item => { const t = themeFor(item); return t ? (ctx.drafts.get(t.path)?.text ?? texts.get(t.blobSha) ?? null) : null; },\n\
         };\n\
         return Object.defineProperties(ctx, Object.getOwnPropertyDescriptors(extra));\n\
@@ -67509,14 +67553,11 @@ ${DIFF_ROWS}\n\
         const view = self;\n\
         return inline = view.fileContext({\n\
           get repo() { return view.repo; }, get ref() { return view.ref || 'main'; }, get revision() { return view.revision; },\n\
-          drafts: draftRecords,\n\
-          ready: () => draftsLoad,\n\
           selected: () => view.item,\n\
           active: () => 'inline',\n\
           has: p => view.items.some(it => it.path === p && it.comparable),\n\
           go: p => view.select(p),\n\
           publish: () => view.openPublish(),\n\
-          onDraft: () => { view.loadDrafts(); },\n\
           shown: state => { view.sourceState = state; view.revealLine(); view.openWanted(); },\n\
           copy: () => view.copyText(),\n\
           canDeck: () => !!view.item?.comparable,\n\
@@ -67527,47 +67568,39 @@ ${DIFF_ROWS}\n\
       },\n\
  \n\
  \n\
+\n\
  \n\
-      readItem(item) {\n\
-        const W = window.PowerShellWorkspace, repo = this.repo, ref = this.ref || 'main', revision = this.revision;\n\
-        const key = [repo, revision, item.path, item.blobSha].join('\\n');\n\
+\n\
+      async readItem(item, revision = this.revision, blobSha = item.blobSha) {\n\
+        const W = window.PowerShellWorkspace, key = [this.repo, item.path, blobSha || revision].join('\\n');\n\
+        if (!W?.readFile) throw new Error('The PowerShell workspace kit did not load.');\n\
         if (!reads.has(key)) {\n\
-          if (!W?.readFile) return Promise.reject(new Error('The PowerShell workspace kit did not load.'));\n\
-          const gh = new window.GH({ token: window.TOKEN, repo }); gh.ref = ref;\n\
-          const args = { gh, path: item.path, revision, blobSha: item.blobSha };\n\
+          const args = { gh: this.client(this.ref || 'main'), path: item.path, revision, blobSha };\n\
           reads.set(key, W.readFile(args).then(f => ({ ...f, encoding: 'utf-8' }), async e => {\n\
-            if (!/not UTF-8/.test(e?.message || '') || !W.readBytes) throw e;\n\
+            if (!/not UTF-8/.test(e?.message || '')) throw e;\n\
             const f = await W.readBytes(args);\n\
-            return { text: window.FileCorrespondence.windows1252(f.bytes), sha: f.sha, revision: f.revision, encoding: 'windows-1252', bytes: f.bytes };\n\
+            return { text: window.FileCorrespondence.windows1252(f.bytes), sha: f.sha, encoding: 'windows-1252' };\n\
           }).catch(e => { reads.delete(key); throw e; }));\n\
         }\n\
-        return reads.get(key);\n\
+        return { ...await reads.get(key), revision };\n\
       },\n\
+      async githubText(item) { return unmarked((await this.readItem(item)).text); },\n\
+\n\
 \n\
 \n\
  \n\
-      async readOptional(gh, path) {\n\
-        if (!path) return '';\n\
-        try { return (await gh.get(path, window.GH?.FRESH)).text; }\n\
-        catch (e) { if (e?.status === 404) return ''; throw e; }\n\
-      },\n\
-      async readRows(gh, observationsPath) {\n\
-        let text = '';\n\
-        try { text = (await gh.get(observationsPath, window.GH?.FRESH)).text; }\n\
-        catch (e) { if (e?.status !== 404) throw e; }\n\
-        return K().observations(text);\n\
-      },\n\
+      async readOptional(gh, path) { return path ? (await window.GH.found(gh.get(path)))?.text || '' : ''; },\n\
 \n\
  \n\
       select(path) {\n\
         this.resource = ''; resourceGeneration++; wantLine = null; wantTab = '';\n\
         this.resetUnits();\n\
-        textGeneration++; textCache = null;\n\
         this.selected = path; this.compareError = ''; this.compareRetry = null; this.dragging = false;\n\
-        this.pending = null; this.recorded = null; this.recordError = ''; this.recordNote = ''; this.text = ''; this.textBusy = false;\n\
+        this.pending = null; this.recorded = null; this.recordError = ''; this.recordNote = '';\n\
         this.source = ''; this.wantChanges = false; this.changeList = false; this.menuFor = '';\n\
         this.baseline = null; this.earlier = null; this.baselineNote = ''; this.diffRows = [];\n\
         this.detailTab = 'code'; this.tabPicked = false; this.changeAt = 0; this.copyNote = null;\n\
+        this.fileCard?.setPane('code');\n\
         if (shell()) { shell().powershellOutpostItem = path; shell().powershellOutpostTab = ''; if (!following) shell().syncUrl?.(); }\n\
         addressItem = urlItem(); addressTab = urlTab();\n\
         this.columnTop();\n\
@@ -67575,7 +67608,7 @@ ${DIFF_ROWS}\n\
       },\n\
 \n\
 \n\
-      columnTop() { const column = root?.querySelector('[data-part=\"detail\"]'); if (column) column.scrollTop = 0; },\n\
+      columnTop() { const column = host?.querySelector('[data-part=\"detail\"]'); if (column) column.scrollTop = 0; },\n\
 \n\
  \n\
       selectResource(key) {\n\
@@ -67613,7 +67646,7 @@ ${DIFF_ROWS}\n\
 \n\
       follow(item, tab = '') {\n\
         item = item || '';\n\
-        if (this.loading) return;\n\
+        if (this.loading) { missedPop = true; return; }\n\
         if (item === (this.selected || this.res?.path || '')) {\n\
           if (!this.selected) return;\n\
           const named = this.detailTabs.some(t => t.key === tab);\n\
@@ -67663,7 +67696,7 @@ ${DIFF_ROWS}\n\
         if (!wantLine || wantLine.path !== this.selected || this.sourceState !== 'editor') return;\n\
         const line = wantLine.line; wantLine = null;\n\
         this.$nextTick(() => {\n\
-          const el = root?.querySelector('[data-source-file] [x-data]');\n\
+          const el = host?.querySelector('[data-source-file] [x-data]');\n\
           (el && window.Alpine.$data(el))?.goLine?.(line);\n\
         });\n\
       },\n\
@@ -67671,7 +67704,8 @@ ${DIFF_ROWS}\n\
 \n\
  \n\
 \n\
-      async loadResource() {\n\
+      loadResource() { return job('read a module or form', () => this.readResource()); },\n\
+      async readResource() {\n\
         const gen = ++resourceGeneration, res = this.res, L = window.PowerShellLanguage;\n\
         this.resReach = null; this.resForms = []; this.resFunctions = {}; this.resError = ''; this.resUnread = 0; this.resMore = {};\n\
         if (!res) { this.resBusy = false; return; }\n\
@@ -67699,7 +67733,7 @@ ${DIFF_ROWS}\n\
           const worker = async () => {\n\
             while (next < files.length && gen === resourceGeneration) {\n\
               const it = files[next++];\n\
-              try { facts.set(it.path, await this.factsOf(it)); } catch { unread++; }\n\
+              try { facts.set(it.path, await this.factsOf(it)); } catch (e) { unread++; note(e, it.name + ': its calls are not counted'); }\n\
               if (gen === resourceGeneration) this.resProgress = { ...this.resProgress, done: this.resProgress.done + 1 };\n\
             }\n\
           };\n\
@@ -67722,27 +67756,24 @@ ${DIFF_ROWS}\n\
       },\n\
 \n\
 \n\
-\n\
-\n\
  \n\
+\n\
+\n\
  \n\
  \n\
 \n\
       compareClipboard() {\n\
         this.compareError = ''; this.compareRetry = null;\n\
         if (shell()?.pasteAnywhere) return shell().pasteAnywhere();\n\
-        this.compareError = 'The app paste action is unavailable. Choose a file or drop one here.';\n\
+        this.compareFailed('The app paste action is unavailable. Drop a copy here.');\n\
       },\n\
-      async comparePicked(e) {\n\
-        const file = e.target.files?.[0];\n\
-        e.target.value = '';\n\
-        if (file) await this.compareFile(file, 'file picker');\n\
-      },\n\
+\n\
+      compareFailed(e) { this.compareError = e?.message || String(e); this.detailTab = 'copy'; },\n\
       async compareDrop(e) {\n\
         if (!this.item?.comparable) return;\n\
         const files = Array.from(e.dataTransfer?.files || []);\n\
         if (files.length === 1) await this.compareFile(files[0], 'drop');\n\
-        else if (files.length > 1) this.compareError = 'Drop one copy for the selected file.';\n\
+        else if (files.length > 1) this.compareFailed('Drop one copy for the selected file.');\n\
         else {\n\
           const text = e.dataTransfer?.getData('text') || '';\n\
           if (!text || !this.item) return;\n\
@@ -67758,7 +67789,7 @@ ${DIFF_ROWS}\n\
         if (!selection || !item?.comparable || typeof text !== 'string' || !text.length) return false;\n\
         this.compareError = ''; this.compareRetry = null;\n\
         try {\n\
-          const github = await this.fetchText(selection, { quiet: true });\n\
+          const github = await this.githubText(item);\n\
           const sha256 = await K().digest(text);\n\
           if (!this.sameSelection(selection)) return true;\n\
           const exact = text === github;\n\
@@ -67770,7 +67801,7 @@ ${DIFF_ROWS}\n\
 \n\
 \n\
           if (!this.earlier) {\n\
-            const { earlier } = await this.loadEarlier(selection, item, this.stateOf(item.path).history[0] || null);\n\
+            const { earlier } = await this.loadEarlier(selection, item);\n\
             if (!this.sameSelection(selection)) return true;\n\
             this.earlier = earlier;\n\
           }\n\
@@ -67785,7 +67816,7 @@ ${DIFF_ROWS}\n\
           }\n\
           this.copyNote = note;\n\
           this.detailTab = 'copy'; this.tabPicked = true;\n\
-        } catch (e) { if (this.sameSelection(selection)) { this.compareError = e?.message || String(e); this.detailTab = 'copy'; } }\n\
+        } catch (e) { if (this.sameSelection(selection)) this.compareFailed(e); }\n\
         return true;\n\
       },\n\
  \n\
@@ -67824,7 +67855,7 @@ ${DIFF_ROWS}\n\
           if (M) foreign = M.containment(M.grams(M.tokens(text)), M.grams(M.tokens(github))) < M.WEAK;\n\
           let v = null;\n\
           try { if (window.PowerShellUnits?.versions) v = await window.PowerShellUnits.versions({ copy: text, github, earlier: this.earlier?.text ?? null }); }\n\
-          catch { v = null; }\n\
+          catch (e) { note(e, 'the copy is read by function, not by block'); }\n\
           if (v) {\n\
             const known = !!this.earlier;\n\
             fragment = v.fragment;\n\
@@ -67852,6 +67883,7 @@ ${DIFF_ROWS}\n\
             if (st.unchanged) notes.push(st.unchanged + (st.unchanged === 1 ? ' other function is' : ' other functions are') + ' the same as GitHub.');\n\
           }\n\
           for (const d of st.newProblems.slice(0, 3)) notes.push('New 5.1 problem at line ' + d.line + ': ' + d.message);\n\
+          if (st.newProblems.length > 3) notes.push('+' + (st.newProblems.length - 3) + ' more new 5.1 problems');\n\
         }\n\
         const icon = same ? 'ph-check-circle text-success' : fragment ? 'ph-puzzle-piece text-base-content/60' : 'ph-git-diff text-warning';\n\
         return { path: item.path, title, against, icon, rows, notes, exact, same, text, signed: signed === item.path, fragment, foreign };\n\
@@ -67876,12 +67908,14 @@ ${DIFF_ROWS}\n\
       async copyAsDraft() {\n\
         const W = window.PowerShellWorkspace, note = this.copyNote, it = this.item;\n\
         if (!W?.readFile || !note || !it || note.path !== it.path) return;\n\
-        if (this.drafts[it.path]) { this.compareError = 'This file already has a browser draft. Open it in the editor, or discard it there first.'; return; }\n\
+        if (this.draftsError) await this.loadDrafts();\n\
+        if (this.draftsError) return this.compareFailed('The drafts saved in this browser could not be read, so this file may have one already. Try again.');\n\
+        if (this.drafts[it.path]) return this.compareFailed('This file already has a browser draft. Open it in the editor, or discard it there first.');\n\
         try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.repo }); gh.ref = this.ref || 'main';\n\
-          const src = await W.readFile({ gh, path: it.path, revision: this.revision, blobSha: it.blobSha });\n\
+          const src = await this.readItem(it);\n\
+          if (src.encoding !== 'utf-8') throw new Error('GitHub’s file is Windows-1252, which a draft would change to UTF-8.');\n\
           const sep = (src.text.match(/\\r\\n|\\r|\\n/) || ['\\n'])[0];\n\
-          let text = note.text.replace(/^\\uFEFF/, '').replace(/\\r\\n?|\\n/g, sep);\n\
+          let text = unmarked(note.text).replace(/\\r\\n?|\\n/g, sep);\n\
           if (src.text.startsWith('\\uFEFF')) text = '\\uFEFF' + text;\n\
           const record = { repo: this.repo, project: this.project.path, ref: this.ref || 'main', path: it.path, baseRevision: this.revision,\n\
             baseBlob: src.sha, baseText: src.text, text, updatedAt: new Date().toISOString() };\n\
@@ -67890,7 +67924,7 @@ ${DIFF_ROWS}\n\
           this.copyNote = null;\n\
           await this.loadDrafts();\n\
           await this.openFileDeck(it.path);\n\
-        } catch (e) { this.compareError = 'Could not open the copy as a draft: ' + (e?.message || e); }\n\
+        } catch (e) { this.compareFailed('Could not open the copy as a draft: ' + (e?.message || e)); }\n\
       },\n\
  \n\
  \n\
@@ -67910,9 +67944,8 @@ ${DIFF_ROWS}\n\
             && !(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) && /[^\\x00-\\x7f]/.test(text);\n\
         } catch (e) {\n\
           if (!this.sameSelection(selection)) return;\n\
-          this.compareError = e?.message || String(e);\n\
+          this.compareFailed(e);\n\
           this.compareRetry = { file, source, key: selection.key };\n\
-          this.detailTab = 'copy';\n\
           return;\n\
         }\n\
         await this.takeCopy(target, text, file.name, source, { bomless });\n\
@@ -67933,36 +67966,46 @@ ${DIFF_ROWS}\n\
         this.matchError = '';\n\
         if (!M) { this.matchError = 'The matching kit did not load.'; return true; }\n\
         if (typeof text !== 'string' || !text.trim()) { this.matchError = 'Nothing came off the clipboard.'; return true; }\n\
-        if (this.matchBusy) return true;\n\
-        this.matchBusy = true; this.match = null;\n\
-        try {\n\
-          const index = await this.buildMatchIndex();\n\
-          this.match = { ...(await M.rank(text, index)), text, name, source };\n\
  \n\
-          const list = root?.querySelector('[data-part=\"list\"]');\n\
+        matching = { text, name, source };\n\
+        if (this.matchBusy) return true;\n\
+\n\
+\n\
+        this.matchBusy = true;\n\
+        try {\n\
+          let asked, found;\n\
+          do {\n\
+            asked = matching;\n\
+            const { index, unread } = await job('read every file to match a paste', () => this.buildMatchIndex());\n\
+            found = { ...(await M.rank(asked.text, index)), unread };\n\
+          } while (asked !== matching);\n\
+          this.match = { ...found, ...asked };\n\
+ \n\
+          const list = host?.querySelector('[data-part=\"list\"]');\n\
           if (this.selected && list && !list.offsetParent) this.select('');\n\
-        } catch (e) { this.matchError = 'Could not match the paste: ' + (e?.message || e); }\n\
+        } catch (e) { this.match = null; this.matchError = 'Could not match the paste: ' + (e?.message || e); }\n\
         finally { this.matchBusy = false; }\n\
         return true;\n\
       },\n\
       async buildMatchIndex() {\n\
         const M = window.PowerShellMatch, key = this.repo + '@' + this.revision;\n\
-        if (matchIndex?.key === key) return matchIndex.index;\n\
+        if (matchIndex?.key === key) return { index: matchIndex.index, unread: 0 };\n\
         const files = this.items.filter(it => /\\.(ps1|psm1)$/i.test(it.path));\n\
         const index = M.index();\n\
         this.matchProgress = { done: 0, total: files.length };\n\
-        let next = 0;\n\
+        let next = 0, unread = 0;\n\
         const worker = async () => {\n\
           while (next < files.length) {\n\
             const it = files[next++];\n\
-            try { await M.add(index, it.path, (await this.readItem(it)).text); }\n\
-            catch {   }\n\
+            try { await M.add(index, it.path, await this.githubText(it)); }\n\
+            catch (e) { unread++; note(e, it.name + ' is left out of the paste match'); }\n\
             this.matchProgress = { ...this.matchProgress, done: this.matchProgress.done + 1 };\n\
           }\n\
         };\n\
         await Promise.all(Array.from({ length: 6 }, worker));\n\
-        matchIndex = { key, index };\n\
-        return index;\n\
+ \n\
+        if (!unread) matchIndex = { key, index };\n\
+        return { index, unread };\n\
       },\n\
 \n\
       matchLine(f) {\n\
@@ -68002,43 +68045,11 @@ ${DIFF_ROWS}\n\
       captureSelection() { return this.selectionOf(this.item); },\n\
       sameSelection(selection) { return !!selection && selection.key === this.captureSelection()?.key; },\n\
 \n\
-\n\
-\n\
-      async fetchText(selection = this.captureSelection(), { quiet = false } = {}) {\n\
-        if (!selection) throw new Error('Select a file first.');\n\
-        if (textCache?.key === selection.key) { this.textEncoding = textCache.encoding || ''; return textCache.text; }\n\
-        const generation = quiet ? textGeneration : ++textGeneration;\n\
-        if (!quiet) this.textBusy = true;\n\
-        try {\n\
-          const { text, encoding } = await this.readText(selection);\n\
-          if (generation === textGeneration && this.sameSelection(selection)) {\n\
-            textCache = { key: selection.key, text, encoding };\n\
-            this.text = text; this.textEncoding = encoding;\n\
-          }\n\
-          return text;\n\
-        } finally { if (!quiet && generation === textGeneration) this.textBusy = false; }\n\
-      },\n\
-\n\
  \n\
- \n\
- \n\
-\n\
-      async readText(selection) {\n\
-        const gh = new window.GH({ token: window.TOKEN, repo: selection.repo, ref: selection.revision || selection.ref });\n\
-        const f = await gh.get(selection.path);\n\
-        if (selection.blobSha && f.sha !== selection.blobSha) throw new Error('This file changed. Reload the outpost before transferring or recording it.');\n\
-        let text = f.text, encoding = '';\n\
-        if (text.includes('\\uFFFD') && gh.bytes) {\n\
-          const raw = (await gh.bytes(selection.path)).bytes;\n\
-          try { text = new TextDecoder('utf-8', { fatal: true }).decode(raw); }\n\
-          catch { text = window.FileCorrespondence.windows1252(raw); encoding = 'windows-1252'; }\n\
-        }\n\
-        return { text, encoding };\n\
-      },\n\
-\n\
- \n\
-      async loadSource() {\n\
+      loadSource() { return this.selected ? job('open a file', () => this.readSource()) : this.readSource(); },\n\
+      async readSource() {\n\
         const selection = this.captureSelection(), item = this.item, generation = ++sourceGeneration;\n\
+        this.baselineBusy = false;\n\
         if (!selection) { this.source = ''; this.sourceState = ''; this.sourceError = ''; return; }\n\
         this.sourceState = 'loading'; this.sourceError = '';\n\
  \n\
@@ -68051,10 +68062,9 @@ ${DIFF_ROWS}\n\
           return;\n\
         }\n\
         if (generation !== sourceGeneration || !this.sameSelection(selection)) return;\n\
-        this.source = f.text;\n\
+        this.source = unmarked(f.text);\n\
         this.textEncoding = f.encoding === 'windows-1252' ? 'windows-1252' : '';\n\
-        textCache ||= { key: selection.key, text: f.text, encoding: this.textEncoding };\n\
-        this.loadBaseline(true);\n\
+        await this.loadBaseline(true);\n\
       },\n\
 \n\
  \n\
@@ -68069,16 +68079,16 @@ ${DIFF_ROWS}\n\
       async loadBaseline(openChanges = false) {\n\
         const selection = this.captureSelection(), item = this.item, generation = sourceGeneration;\n\
         if (!selection || !item) return;\n\
-        const check = this.latestCheck(item.path);\n\
-        const latest = this.stateOf(item.path).history[0] || null;\n\
-        const useCheck = check && (!latest || String(check.checkedAt) >= String(latest.date));\n\
-        const { earlier, note: earlierNote } = await this.loadEarlier(selection, item, latest);\n\
+        const { earlier, note: earlierNote } = await this.loadEarlier(selection, item);\n\
         if (generation !== sourceGeneration || !this.sameSelection(selection)) return;\n\
+ \n\
+        const check = this.latestCheck(item.path), latest = this.stateOf(item.path).latest;\n\
+        const useCheck = check && (!latest || String(check.checkedAt) >= String(latest.date));\n\
         let baseline = useCheck ? { key: 'check:' + check.id, label: 'Pasted copy', text: check.content } : earlier, note = useCheck ? '' : earlierNote;\n\
         if (baseline && !window.textDiff?.lines) note = 'The text comparison tool did not load, so Changes is unavailable.';\n\
         this.earlier = earlier;\n\
         this.baseline = baseline; this.baselineNote = note;\n\
-        this.diffRows = baseline ? this.diffOf(baseline.text, this.source) : [];\n\
+        this.diffRows = baseline ? window.textDiff?.numbered(baseline.text, this.source) || [] : [];\n\
         this.openWanted();\n\
         if ((openChanges || this.wantChanges) && this.hasChanges && (!this.tabPicked || this.wantChanges)) this.detailTab = 'changes';\n\
         this.wantChanges = false;\n\
@@ -68092,42 +68102,33 @@ ${DIFF_ROWS}\n\
 \n\
  \n\
  \n\
-      async loadEarlier(selection, item, latest) {\n\
-        if (this.earlier && this.earlier.selectionKey === selection.key) return { earlier: this.earlier, note: '' };\n\
-        const row = latest && (latest.kind === 'installed' || latest.kind === 'verified') ? latest : null;\n\
-        const generation = sourceGeneration;\n\
-        let earlier = null, note = '';\n\
-        if (row && row.blob_sha === item.blobSha) earlier = { key: 'row:' + row.blob_sha, label: this.rowLabel(row) + ' at ' + short(row.revision), text: this.source || await this.fetchText(selection, { quiet: true }) };\n\
-        else if (row) {\n\
-          this.baselineBusy = true;\n\
-          try {\n\
-            const gh = new window.GH({ token: window.TOKEN, repo: selection.repo, ref: row.revision });\n\
-            const f = await gh.get(item.path);\n\
-            if (row.blob_sha && f.sha !== row.blob_sha) throw new Error('the recorded version could not be read back');\n\
-            earlier = { key: 'row:' + row.blob_sha, label: this.rowLabel(row) + ' at ' + short(row.revision), text: f.text };\n\
-          } catch (e) { note = 'Could not read the recorded version: ' + (e?.message || e); }\n\
-          finally { if (generation === sourceGeneration) this.baselineBusy = false; }\n\
-        } else if (latest) {\n\
-          note = 'The last supplied copy differed, and its text is not kept in this browser. Compare it again to see the difference.';\n\
-        } else if (item.pendingAdoption?.transfer === 'changed' && item.pendingAdoption.since) {\n\
-          this.baselineBusy = true;\n\
-          try {\n\
-            const since = item.pendingAdoption.since;\n\
-            const gh = new window.GH({ token: window.TOKEN, repo: selection.repo, ref: selection.revision });\n\
-            const before = await gh.req('commits?sha=' + encodeURIComponent(selection.revision) + '&path=' + encodeURIComponent(item.path)\n\
-              + '&until=' + encodeURIComponent(since + 'T00:00:00Z') + '&per_page=1', window.GH?.FRESH);\n\
-            const rev = before?.[0]?.sha;\n\
-            if (!rev) note = 'No earlier version of this file is in the repository, so there is nothing to compare.';\n\
-            else {\n\
-              gh.ref = rev;\n\
-              const f = await gh.get(item.path);\n\
-              earlier = { key: 'before:' + rev, label: 'Work set (' + short(rev) + ')', text: f.text };\n\
-            }\n\
-          } catch (e) { note = 'Could not read the version before the pending change: ' + (e?.message || e); }\n\
-          finally { if (generation === sourceGeneration) this.baselineBusy = false; }\n\
+      async earlierOf(item) {\n\
+        const latest = this.stateOf(item.path).latest, p = item.pendingAdoption;\n\
+        if (latest && latest.kind !== 'differs') {\n\
+          const f = await this.readItem(item, latest.revision, latest.blob_sha);\n\
+          return { earlier: { key: 'row:' + latest.blob_sha, label: this.rowLabel(latest) + ' at ' + short(latest.revision), text: unmarked(f.text) }, note: '' };\n\
         }\n\
-        if (earlier) earlier.selectionKey = selection.key;\n\
-        return { earlier, note };\n\
+        if (latest) return { earlier: null, note: 'The last supplied copy differed, and its text is not kept in this browser. Compare it again to see the difference.' };\n\
+        if (p?.transfer === 'new') return { earlier: null, isNew: true, note: 'This file is new to the work computer, so there is no earlier version to compare.' };\n\
+        if (p?.transfer !== 'changed' || !p.since) return { earlier: null, note: '' };\n\
+        const before = await this.client(this.revision).req('commits?sha=' + encodeURIComponent(this.revision) + '&path=' + encodeURIComponent(item.path)\n\
+          + '&until=' + encodeURIComponent(p.since + 'T00:00:00Z') + '&per_page=1');\n\
+        const rev = before?.[0]?.sha;\n\
+        if (!rev) return { earlier: null, note: 'No earlier version of this file is in the repository, so there is nothing to compare.' };\n\
+        return { earlier: { key: 'before:' + rev, label: 'Work set (' + short(rev) + ')', text: unmarked((await this.readItem(item, rev, '')).text) }, note: '' };\n\
+      },\n\
+ \n\
+\n\
+      async loadEarlier(selection, item) {\n\
+        if (this.earlier?.selectionKey === selection.key) return { earlier: this.earlier, note: '' };\n\
+        const generation = sourceGeneration;\n\
+        this.baselineBusy = true;\n\
+        try {\n\
+          const { earlier, note } = await this.earlierOf(item);\n\
+          if (earlier) earlier.selectionKey = selection.key;\n\
+          return { earlier, note };\n\
+        } catch (e) { return { earlier: null, note: 'Could not read the earlier version: ' + (e?.message || e) }; }\n\
+        finally { if (generation === sourceGeneration) this.baselineBusy = false; }\n\
       },\n\
       resetUnits() {\n\
         unitGeneration++; this.unitReview = null; this.unitSelected = []; this.unitPrepared = null;\n\
@@ -68163,7 +68164,7 @@ ${DIFF_ROWS}\n\
 \n\
 \n\
       unitDiff(unit) {\n\
-        const rows = this.diffOf(unit.before, unit.after, { trimEnd: true });\n\
+        const rows = window.textDiff?.numbered(unit.before, unit.after, { trimEnd: true }) || [];\n\
         const blank = r => !r.text.trim();\n\
         let i = 0, j = rows.length;\n\
         while (i < j && blank(rows[i])) i++;\n\
@@ -68192,12 +68193,10 @@ ${DIFF_ROWS}\n\
         finally { if (generation === unitGeneration) this.unitBusy = false; }\n\
       },\n\
       async copyPreparedUnits() {\n\
-        if (!this.unitPrepared) return;\n\
-        try { await navigator.clipboard.writeText(this.unitPrepared.text.replace(/^\\uFEFF/, '')); }\n\
-        catch (e) { this.unitError = 'Copy failed: ' + e.message; }\n\
+        if (this.unitPrepared) await this.copyOut(this.unitPrepared.text, 'The update is copied. Paste it over the file on the work computer.');\n\
       },\n\
       downloadPreparedUnits() {\n\
-        if (this.unitPrepared) window.io?.save?.('\\uFEFF' + this.unitPrepared.text.replace(/^\\uFEFF/, ''), this.item.name, 'text/plain');\n\
+        if (this.unitPrepared) window.io?.save?.('\\uFEFF' + unmarked(this.unitPrepared.text), this.item.name, 'text/plain');\n\
       },\n\
       async askUnitsInstalled() {\n\
         if (!this.unitPrepared || !this.canPrepareUnits || !this.manifest.unitObservations) return;\n\
@@ -68209,27 +68208,33 @@ ${DIFF_ROWS}\n\
       },\n\
       async confirmUnitsInstalled() {\n\
         if (!this.unitConfirmation || this.recording) return;\n\
-        const row = JSON.parse(JSON.stringify(this.unitConfirmation)), generation = unitGeneration;\n\
-        this.recording = true; this.unitError = '';\n\
+        await this.record({ path: this.manifest.unitObservations, unitRecord: JSON.parse(JSON.stringify(this.unitConfirmation)) },\n\
+          () => 'Selected changes recorded. The whole file is still unverified.');\n\
+      },\n\
+\n\
+\n\
+ \n\
+      async record(args, said) {\n\
+        const path = this.selected, name = this.baseName(path);\n\
+        this.recording = true; this.recordError = '';\n\
         try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.repo }); gh.ref = this.ref;\n\
-          await K().append({ gh, path: this.manifest.unitObservations, manifestPath: this.project.powershellOutpost, unitRecord: row });\n\
-          if (generation === unitGeneration) { await this.reload(); this.recorded = 'Selected changes recorded. The whole file is still unverified.'; }\n\
-        } catch (e) { if (generation === unitGeneration) this.unitError = 'Recording was not confirmed: ' + e.message + ' Reload before trying again.'; }\n\
-        finally { this.recording = false; }\n\
+          const res = await job('record a placement', () => K().append({ gh: this.client(this.ref), manifestPath: this.project.powershellOutpost, ...args }));\n\
+          const recorded = said(res);\n\
+          toast(true, name + ': ' + recorded);\n\
+          if (this.selected === path) this.recordNote = '';\n\
+          await this.reload();\n\
+          if (this.selected === path) this.recorded = recorded;\n\
+        } catch (e) {\n\
+          const why = 'Recording was not confirmed: ' + (e?.message || e) + ' Reload the outpost before trying again.';\n\
+          toast(false, name + ': ' + why);\n\
+          if (this.selected === path) this.recordError = why;\n\
+        } finally { this.recording = false; }\n\
       },\n\
       partialSummary(path) {\n\
         const row = this.adoption[path] ? null : this.stateOf(path).partial;\n\
         return row ? 'Reported installed on ' + when(row.date) + ' from ' + short(row.revision) + ': ' + row.units.map(u => u.name).join(', ')\n\
           + (row.blob_sha !== this.itemAt(path)?.blobSha ? '. GitHub has changed since this report.' : '.')\n\
           + ' Supply the current work copy to review what remains.' : '';\n\
-      },\n\
-      diffOf(before, after, { trimEnd = false } = {}) {\n\
-        const lines = t => t === '' ? [] : t.replace(/\\r\\n?/g, '\\n').replace(/\\n$/, '').split('\\n').map(l => trimEnd ? l.replace(/[ \\t]+$/, '') : l);\n\
-        const a = lines(before), b = lines(after);\n\
-        if (!window.textDiff?.lines) return [];\n\
-        return window.textDiff.lines(a, b).map(op => ({ type: op.type, a: op.a === undefined ? '' : op.a + 1,\n\
-          b: op.b === undefined ? '' : op.b + 1, text: op.type === 'add' ? b[op.b] : a[op.a] }));\n\
       },\n\
  \n\
  \n\
@@ -68266,13 +68271,13 @@ ${DIFF_ROWS}\n\
           u.kind === 'Other' ? 'lines outside procedures' : u.kind, 'line ' + u.line, (add ? '+' + add : '') + (add && del ? ' ' : '') + (del ? '−' + del : '')]\n\
           .filter(Boolean).join(' · ');\n\
       },\n\
-      changeStrip() { return root?.querySelector('[data-change-strip]') || null; },\n\
+      changeStrip() { return host?.querySelector('[data-change-strip]') || null; },\n\
  \n\
  \n\
       wireChangeKeys() {\n\
-        const host = root?.querySelector('[data-unit-review]');\n\
-        if (!window.swipeDeck && window.gh?.load) { window.gh.load('kits/swipe-deck.js').then(() => { if (window.swipeDeck) this.wireChangeKeys(); }).catch(() => {}); return; }\n\
-        if (host && window.swipeDeck?.keys) window.swipeDeck.keys(host, d => this.goChange(this.changeAt + d), () => this.visibleUnits.length);\n\
+        const panel = host?.querySelector('[data-unit-review]');\n\
+        if (!window.swipeDeck) { this.loadDeck(true).then(ok => { if (ok) this.wireChangeKeys(); }); return; }\n\
+        if (panel) window.swipeDeck.keys(panel, d => this.goChange(this.changeAt + d), () => this.visibleUnits.length);\n\
       },\n\
 \n\
 \n\
@@ -68297,9 +68302,9 @@ ${DIFF_ROWS}\n\
 \n\
  \n\
       async openChangeDeck() {\n\
-        if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
+        if (!await this.loadDeck()) return;\n\
         const D = window.swipeDeck, units = this.visibleUnits, item = this.item;\n\
-        if (!D || !units.length || changeDeck || !item) return;\n\
+        if (!units.length || changeDeck || !item) return;\n\
         const chrome = i => ({ title: this.changeName(units[i]), subtitle: item.name + ' · ' + this.changeMeta(units[i]) });\n\
         changeDeck = D.open({\n\
           count: units.length, start: this.changeAt, icon: 'ph-git-diff', ...chrome(this.changeAt),\n\
@@ -68309,7 +68314,7 @@ ${DIFF_ROWS}\n\
             const el = document.createElement('div');\n\
             el.className = 'grow flex flex-col';\n\
             el.innerHTML = CHANGE_CARD;\n\
-            window.Alpine.addScopeToNode(el, { u: units[i], deck: true }, root);\n\
+            window.Alpine.addScopeToNode(el, { u: units[i], deck: true }, host);\n\
             slide.append(el);\n\
             window.Alpine.initTree(el);\n\
           },\n\
@@ -68322,25 +68327,21 @@ ${DIFF_ROWS}\n\
           changeDeck?.setTitle?.(c.title); changeDeck?.setSubtitle?.(c.subtitle);\n\
         });\n\
       },\n\
+\n\
+ \n\
+      async copyOut(text, done) {\n\
+        const ok = !!await window.io?.copy?.(unmarked(text));\n\
+        if (ok) window.Alpine.store('toast')?.('copy', done, 'alert-info', 6000); else toast(false, 'Copy failed. Try again.');\n\
+        return ok;\n\
+      },\n\
       async copyText() {\n\
         const selection = this.captureSelection();\n\
-        try {\n\
-          const text = await this.fetchText(selection);\n\
-          if (!this.sameSelection(selection)) return;\n\
-          await navigator.clipboard.writeText(text.replace(/^\\uFEFF/, ''));\n\
-          if (!this.sameSelection(selection)) return;\n\
+        let text;\n\
+        try { text = await this.githubText(this.item); }\n\
+        catch (e) { toast(false, selection.name + ' was not copied: ' + (e?.message || e)); return; }\n\
+        if (!this.sameSelection(selection)) return;\n\
+        if (await this.copyOut(text, 'GitHub text copied. Place it on the work computer, then Mark adopted.'))\n\
           this.lastTransfer = { ...this.lastTransfer, [selection.path]: 'copy' };\n\
-          window.Alpine.store('toast')?.('copy', 'GitHub text copied. Place it on the work computer, then Mark adopted.', 'alert-info', 6000);\n\
-        } catch (e) { if (this.sameSelection(selection)) this.err = 'Copy failed: ' + (e?.message || e); }\n\
-      },\n\
-      async downloadText() {\n\
-        const selection = this.captureSelection();\n\
-        try {\n\
-          const text = await this.fetchText(selection);\n\
-          if (!this.sameSelection(selection)) return;\n\
-          window.io?.save?.(text, selection.name, 'text/plain');\n\
-          this.lastTransfer = { ...this.lastTransfer, [selection.path]: 'download' };\n\
-        } catch (e) { if (this.sameSelection(selection)) this.err = 'Download failed: ' + (e?.message || e); }\n\
       },\n\
 \n\
  \n\
@@ -68351,9 +68352,7 @@ ${DIFF_ROWS}\n\
         try {\n\
           const parts = [];\n\
           for (const it of this.placeable(this.item)) {\n\
-            const sel = it.path === selection.path ? selection : this.selectionOf(it);\n\
-            const text = it.path === selection.path ? await this.fetchText(selection) : (await this.readText(sel)).text;\n\
-            parts.push({ selection: sel, sha256: await K().digest(text), method: this.lastTransfer[sel.path] || 'reported' });\n\
+            parts.push({ selection: this.selectionOf(it), sha256: await K().digest(await this.githubText(it)), method: this.lastTransfer[it.path] || 'reported' });\n\
           }\n\
           if (!this.sameSelection(selection)) return;\n\
           const many = parts.length > 1;\n\
@@ -68391,19 +68390,8 @@ ${DIFF_ROWS}\n\
         if (!this.pending?.row || this.recording) return;\n\
         const rows = (this.pending.rows || [this.pending.row]).map(r => ({ ...r })), observationsPath = this.observationsPath;\n\
         const row = rows.find(r => r.path === this.selected) || rows[0];\n\
-        this.recording = true; this.recordError = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.repo });\n\
-          gh.ref = this.ref;\n\
-          const res = await K().append({ gh, path: observationsPath, rows, manifestPath: this.project.powershellOutpost });\n\
-          const recorded = 'Recorded ' + this.rowLabel(row) + (rows.length > 1 ? ' for ' + rows.length + ' files' : '') + ' in ' + observationsPath.split('/').pop()\n\
-            + (res.commit ? ' (' + short(res.commit) + ')' : '') + '.';\n\
-          this.pending = null; this.recordNote = '';\n\
-          await this.reload();\n\
-          this.recorded = recorded;\n\
-          window.Alpine.store('toast')?.('check', recorded, 'alert-success', 5000);\n\
-        } catch (e) { this.recordError = 'Recording was not confirmed: ' + (e?.message || e) + ' Reload the outpost before trying again.'; }\n\
-        finally { this.recording = false; }\n\
+        await this.record({ path: observationsPath, rows }, res => 'Recorded ' + this.rowLabel(row) + (rows.length > 1 ? ' for ' + rows.length + ' files' : '')\n\
+          + ' in ' + observationsPath.split('/').pop() + (res.commit ? ' (' + short(res.commit) + ')' : '') + '.');\n\
       },\n\
     };\n\
   });\n\
@@ -175738,9 +175726,12 @@ ${body.outerHTML}\n\
     const placed = new Set();\n\
     for (const r of unitRows || []) if (!since || r.date > since)\n\
       for (const u of r.units) placed.add(u.kind + '\\u0000' + u.name + '\\u0000' + u.after_sha256);\n\
+\n\
+\n\
+    const placedAt = async (u, text) => placed.has(u.kind + '\\u0000' + u.name + '\\u0000' + await digest(text));\n\
     const changes = [];\n\
     for (const u of review?.units || []) if (!u.formatOnly)\n\
-      changes.push({ id: u.id, adopted: placed.has(u.kind + '\\u0000' + u.name + '\\u0000' + await digest(u.after)) });\n\
+      changes.push({ id: u.id, adopted: await placedAt(u, u.after) || await placedAt(u, '\\uFEFF' + u.after) });\n\
     const adopted = changes.filter(c => c.adopted).length;\n\
     return { changes, adopted, pending: changes.length - adopted };\n\
   };\n\
@@ -176358,7 +176349,7 @@ ${body.outerHTML}\n\
     return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');\n\
   };\n\
   const blobBytes = async (gh, sha) => {\n\
-    const blob = await gh.req('git/blobs/' + sha, fresh());\n\
+    const blob = await gh.req('git/blobs/' + sha);\n\
     if (blob?.encoding !== 'base64' || typeof blob.content !== 'string' || (blob.sha && blob.sha !== sha)) fail('GitHub returned an invalid source blob.');\n\
     let bytes;\n\
     try { bytes = window.GH.decodeBytes(blob.content); }\n\
@@ -176366,34 +176357,27 @@ ${body.outerHTML}\n\
     if (await gitHash(bytes) !== sha) fail('The source bytes do not match their Git blob.');\n\
     return bytes;\n\
   };\n\
-  const blobText = async (gh, sha) => {\n\
-    const bytes = await blobBytes(gh, sha);\n\
+  const textOf = bytes => {\n\
     let text;\n\
     try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }\n\
     catch { fail('This source is not UTF-8. Compare the work copy with its encoding selected before editing.'); }\n\
     return textValue(text, 'The source');\n\
   };\n\
-  const blobOf = async ({ gh, path, revision, blobSha }) => {\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const readBytes = async ({ gh, path, revision, blobSha }) => {\n\
     if (!gh?.req || !validPath(path) || !SHA.test(revision || '')) fail('Reading source requires a file and immutable revision.');\n\
-    let sha = blobSha;\n\
-    if (!sha) {\n\
-      const tree = checkTree(await gh.req('git/trees/' + revision + '?recursive=1', fresh()));\n\
-      sha = tree.tree.find(row => row.path === path && row.type === 'blob')?.sha;\n\
-    }\n\
-    if (!SHA.test(sha || '')) fail('No source blob was found at this revision.');\n\
-    return sha;\n\
+    if (blobSha) return { bytes: await blobBytes(gh, blobSha), sha: blobSha, revision };\n\
+    const { bytes, sha } = await pinned(gh, revision).bytes(path);\n\
+    if (await gitHash(bytes) !== sha) fail('The source bytes do not match their Git blob.');\n\
+    return { bytes, sha, revision };\n\
   };\n\
   const readFile = async args => {\n\
-    const sha = await blobOf(args);\n\
-    return { text: await blobText(args.gh, sha), sha, revision: args.revision };\n\
-  };\n\
- \n\
- \n\
- \n\
- \n\
-  const readBytes = async args => {\n\
-    const sha = await blobOf(args);\n\
-    return { bytes: await blobBytes(args.gh, sha), sha, revision: args.revision };\n\
+    const { bytes, sha, revision } = await readBytes(args);\n\
+    return { text: textOf(bytes), sha, revision };\n\
   };\n\
   const exportBundle = ({ repo, ref, revision, project, drafts }) => {\n\
     context({ repo, ref, project });\n\
@@ -176462,7 +176446,7 @@ ${body.outerHTML}\n\
       }\n\
       if (!item || item.sha !== draft.baseBlob) fail('The base blob changed or is unknown for ' + draft.path + '. Reload and compare before publishing.');\n\
       if (item.type !== 'blob' || !['100644', '100755'].includes(item.mode)) fail('Only regular source files can be published.');\n\
-      if (await blobText(gh, item.sha) !== draft.baseText) fail('The saved base text does not match GitHub for ' + draft.path + '. The draft is retained.');\n\
+      if (textOf(await blobBytes(gh, item.sha)) !== draft.baseText) fail('The saved base text does not match GitHub for ' + draft.path + '. The draft is retained.');\n\
       entries.push({ path: draft.path, mode: item.mode, type: 'blob', content: draft.text });\n\
     }\n\
     const built = await post(gh, 'git/trees', { base_tree: commit.tree.sha, tree: entries });\n\
@@ -198025,6 +198009,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+ \n\
 \n\
 \n\
 \n\
@@ -198259,6 +198244,16 @@ ${body.outerHTML}\n\
       : op.type === 'del' ? { t: 'del', line: a[op.a] } : { t: 'add', line: b[op.b] });\n\
   }\n\
 \n\
+ \n\
+ \n\
+\n\
+  const split = (text) => text === '' ? [] : text.replace(/\\r\\n?/g, '\\n').replace(/\\n$/, '').split('\\n');\n\
+  function numbered(before, after, { trimEnd = false } = {}) {\n\
+    const [a, b] = [before, after].map((t) => split(t).map((l) => trimEnd ? l.replace(/[ \\t]+$/, '') : l));\n\
+    const at = (i) => i === undefined ? '' : i + 1;\n\
+    return lines(a, b).map((op) => ({ type: op.type, a: at(op.a), b: at(op.b), text: op.type === 'add' ? b[op.b] : a[op.a] }));\n\
+  }\n\
+\n\
 \n\
 \n\
  \n\
@@ -198358,7 +198353,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   window.textDiff = {\n\
-    lines, words, wordParts, rows, patch, patchRows, esc, CAPS,\n\
+    lines, split, words, wordParts, rows, numbered, patch, patchRows, esc, CAPS,\n\
     get lastWarning() { return lastWarning; },\n\
   };\n\
 })();\n\

@@ -40038,6 +40038,11 @@
 ],["docs/loader.md"],[]],
 
 ["comment",[
+"`creating` is the one editor of this box while it loads, however quickly",
+"files are opened; `editor` is it once made."
+],[],[]],
+
+["comment",[
 "With the host's tab row above (outerTabs), the bar is a header",
 "row like the host's Changes strip: what the box holds, then",
 "its actions."
@@ -40069,6 +40074,15 @@
 "PowerShell outpost view on every selection, so its one editor view is reused."
 ],[],[]],
 
+["comment","A draft the browser refused to save, which the view holds until it can.",[],[]],
+
+["comment","The file on screen may be another by the time the save ends.",[],[]],
+
+["comment",[
+"The view has the edit before the browser does, so a save that fails",
+"loses nothing when the reader opens another file and comes back."
+],[],[]],
+
 ["comment","Back to the pinned GitHub source, not the draft's older base.",[],[]],
 
 ["comment","── Actions: the deck header when on screen, else this pane's own bar ─",[],[]],
@@ -40086,7 +40100,7 @@
 "file-correspondence.js, which stays browser-local), or a confirmed \"I placed",
 "this on the work computer\", which lib/kits/powershell-outpost.js appends to the",
 "workspace's observations.csv. The derivation is the kit's; this file is the",
-"surface, and its one rule is that no gesture but the confirm writes.",
+"surface. Only a confirm records an observation, and only Publish writes code.",
 "",
 "npm test opens no browser, so a change to the file pane or the editor also",
 "needs `npm run test:powershell-outpost-source` and `npm run test:powershell-file`.",
@@ -40094,6 +40108,11 @@
 "Mounts by the crumb-bar idiom (template injected in init, then initTree),",
 "reads the open project from the argument the pane passes, and reaches the",
 "shell for the comparison hand-off."
+],[],[]],
+
+["comment",[
+"What is compared, hashed and copied: a text without its byte order mark,",
+"which a paste never carries."
 ],[],[]],
 
 ["comment",[
@@ -40163,7 +40182,8 @@
 
 ["comment",[
 "The change strip's aim and frame, the full-screen deck over it, the",
-"component's root (captured in init), and the match index by revision."
+"component's element (captured in init), and the match index by revision,",
+"with the paste it is being built for."
 ],[],[]],
 
 ["comment","The Changes strip's driver (swipeDeck.strip), outside Alpine's reactive state.",[],[]],
@@ -40199,8 +40219,7 @@
 
 ["comment",[
 "'' or a state pill's key, the short label it shows",
-"the selected item's repo path",
-"the selected file's GitHub text, fetched on demand"
+"the selected item's repo path"
 ],[],[]],
 
 ["comment",[
@@ -40209,11 +40228,13 @@
 "'windows-1252' when the selected file is not UTF-8",
 "what the last supplied copy of the selected file is, for the summary card",
 "path -> true for a file with a browser draft",
-"those drafts, for publication"
+"those drafts, for publication",
+"why the browser's saved drafts could not be read",
+"path -> { copy, why }: an edit the browser would not save, held here"
 ],[],[]],
 
 ["comment",[
-"path -> 'copy' | 'download', the method a later confirm reports",
+"path -> 'copy', the method a later confirm reports",
 "{ row, line, why } awaiting the confirm"
 ],[],[]],
 
@@ -40238,7 +40259,7 @@
 "the change card in view",
 "false in the strip; the full-screen deck scopes each card with deck: true",
 "{ key, label, text }: the version the work computer was last known to hold, without any supplied copy",
-"what a pasted piece of code was matched to: { units, files, text }"
+"what a pasted piece of code was matched to: { units, files, text, unread }"
 ],[],[]],
 
 ["comment",[
@@ -40560,19 +40581,10 @@
 ],[],[]],
 
 ["comment",[
-"The text the work computer was last known to hold, by loadEarlier's",
-"rules but read through the reload's reader: the recorded version, the",
-"version before a pending update's since date, nothing for a new file,",
-"and null when no version is known."
-],[],[]],
-
-["comment",[
 "Counts each moving PowerShell file's changes the way the Changes tab",
 "splits them, so the list can say how many are still pending. Three",
 "files at a time after a reload; a newer reload ends it."
 ],[],[]],
-
-["comment","the file keeps its file-level state",[],[]],
 
 ["comment","── Dependencies, from the workspace's derived loads table ───────────",[],[]],
 
@@ -40593,7 +40605,29 @@
 "opened, or when the observations file last spoke."
 ],[],[]],
 
-["comment","Browser drafts from the file deck, keyed by repo, project and ref.",[],[]],
+["comment",[
+"── Reads ────────────────────────────────────────────────────────────",
+"The client for this view's repository, at a branch or a commit."
+],[],[]],
+
+["comment",[
+"Asked fresh for the branch's commit; everything after is read at",
+"that commit, where nothing changes."
+],[],[]],
+
+["comment",[
+"Browser drafts, keyed by repo, project and ref. A failed read keeps the",
+"last list, and files stay read-only until one succeeds, so an edit",
+"cannot be saved over a draft nobody has seen."
+],[],[]],
+
+["comment",[
+"How a save of the file component's draft ended. The list takes the copy",
+"again, unless a later edit is in it, since a read of the saved drafts may",
+"have replaced it meanwhile."
+],[],[]],
+
+["comment","The edits held only by this page, all of them or one file's.",[],[]],
 
 ["comment",[
 "A draft whose file is unchanged on GitHub since it began is carried",
@@ -40610,12 +40644,16 @@
 
 ["comment","The inline pane steps aside while the deck edits the same drafts.",[],[]],
 
-["comment","the slides still read; persist() reports a store that cannot write",[],[]],
+["comment",[
+"The deck kit, for both decks and the strip's keys: true once it is",
+"here. `quiet` is for a load nobody tapped for."
+],[],[]],
 
 ["comment",[
 "What the deck's slides and the inline pane share: the reader, the",
-"Theme.xaml keys a XAML file is checked against, and the PowerShell outpost view's",
-"own records. `extra` supplies the host's part, getters included."
+"drafts, the Theme.xaml keys a XAML file is checked against, and the",
+"PowerShell outpost view's own records. `extra` supplies the host's part,",
+"getters included."
 ],[],[]],
 
 ["comment","Theme.xaml's keys: its draft when one exists, else its pinned source.",[],[]],
@@ -40628,12 +40666,15 @@
 ["comment",[
 "UTF-8 when it decodes; otherwise the verified bytes read as",
 "Windows-1252, which is what Windows PowerShell 5.1 assumes for a file",
-"with no BOM. The file component keeps such a file read-only."
+"with no BOM. The file component keeps such a file read-only. The one",
+"reader of a source file, now or at an earlier revision, kept by blob, so",
+"a reload reads again only what changed."
 ],[],[]],
 
 ["comment",[
-"A derived table the manifest names. Absent or unnamed reads as empty:",
-"the PowerShell outpost view works without it and only loses what it adds."
+"The observations, or a derived table the manifest names. Absent or",
+"unnamed reads as empty: the view works without it and only loses what",
+"it adds."
 ],[],[]],
 
 ["comment",[
@@ -40686,13 +40727,15 @@
 
 ["comment",[
 "── Compare a work copy, in memory ───────────────────────────────────",
-"Four intakes, one flow: the clipboard through the app's Paste, a",
+"Three intakes, one flow: the clipboard through the app's Paste, a",
 "page-wide paste or drop (the app hands both here: app/index.html",
-"openCorrespondence), a chosen file, and a drop on the column. The copy",
+"openCorrespondence), and a drop on the column. The copy",
 "is compared with the GitHub text and becomes the base for Changes. It",
 "is not stored: it lasts until the page reloads, and only a confirmed",
 "\"Record the match\" or \"Record the difference\" makes it durable."
 ],[],[]],
+
+["comment","The message is drawn in Changes, so Changes opens on it.",[],[]],
 
 ["comment",[
 "What the work computer was last known to hold, so the copy reads",
@@ -40749,9 +40792,16 @@
 "stored and nothing is written."
 ],[],[]],
 
+["comment","The newest paste is the one answered, also while the index is built.",[],[]],
+
+["comment",[
+"The last result stays until the next: x-show hides a frame late, so a",
+"quick null between the two would leave the new one hidden."
+],[],[]],
+
 ["comment","Below @3xl an open file hides the list, where the result is.",[],[]],
 
-["comment","an unreadable file is left out of the index",[],[]],
+["comment","An index with a file missing is not kept, so the next paste reads it.",[],[]],
 
 ["comment","A candidate's pieces, each with how close it came.",[],[]],
 
@@ -40760,20 +40810,7 @@
 "of it, else only the pieces that went to it."
 ],[],[]],
 
-["comment","── The GitHub text, for manual placement ────────────────────────────",[],[]],
-
-["comment",[
-"quiet: the source pane's read. It neither claims the busy flag the",
-"transfer buttons read nor advances the generation that releases it,",
-"so a pane load cannot strand a copy's busy state."
-],[],[]],
-
-["comment",[
-"One captured file's GitHub text, checked against its blob, touching no",
-"view state. A replacement mark means the bytes were not UTF-8.",
-"Windows PowerShell 5.1 reads a file with no BOM as Windows-1252, and",
-"some of the corpus is saved that way, so read it as that."
-],[],[]],
+["comment","── The selection a read belongs to ──────────────────────────────────",[],[]],
 
 ["comment","── The source pane: read-only, fetched and mounted on selection ─────",[],[]],
 
@@ -40795,6 +40832,8 @@
 "behind it, gets a line saying so rather than a guessed base."
 ],[],[]],
 
+["comment","Looked up after the wait: a copy pasted meanwhile is the newer evidence.",[],[]],
+
 ["comment",[
 "The version the work computer was last known to hold, from the",
 "repository alone: the version the observations file last recorded",
@@ -40802,8 +40841,13 @@
 "pending update with no record, the file's last commit before its",
 "since date, which is what the entry says the work computer has. A",
 "supplied copy is newer evidence and becomes the baseline over this,",
-"but the copy is still read against it (describeCopy). Read once per",
-"selection."
+"but the copy is still read against it (describeCopy). A file waiting as",
+"new has no version there. `note` says why there is none to show."
+],[],[]],
+
+["comment",[
+"The same for the selected file, once per selection, with a failed read",
+"as the note."
 ],[],[]],
 
 ["comment","A file with changes opens on them, unless the reader already chose a tab.",[],[]],
@@ -40818,6 +40862,12 @@
 ],[],[]],
 
 ["comment","Unchecking a prerequisite also unchecks its callers.",[],[]],
+
+["comment",[
+"Writes a record and says how it ended: a toast that names the file,",
+"whichever is open by then, and a line beside it when it still is. The",
+"list is read again after any success."
+],[],[]],
 
 ["comment",[
 "── The tabs and the change strip ────────────────────────────────────",
@@ -40854,6 +40904,11 @@
 ["comment",[
 "The same cards, full screen: the house deck (swipeDeck.open), one",
 "change per slide, back to the strip on the change the swipe left."
+],[],[]],
+
+["comment",[
+"Source text to the clipboard, without its byte order mark; true when it",
+"got there."
 ],[],[]],
 
 ["comment","── The write, in two taps ───────────────────────────────────────────",[],[]]
@@ -91829,6 +91884,11 @@
 ],[],[]],
 
 ["comment",[
+"A record of a file's first unit made before 2026-12-26 may have hashed the",
+"file's byte order mark with it, so both readings count."
+],[],[]],
+
+["comment",[
 "A confirmation can remain open while another observer records a newer",
 "row. Keep the reviewed timestamp intact and use the observations checker's",
 "lexical ISO-date ordering; do not silently restamp it or commit a row",
@@ -92025,7 +92085,8 @@
 "The exact bytes, verified against the Git blob and not decoded, whatever",
 "the file's encoding. Windows PowerShell 5.1 reads a file with no BOM as",
 "ANSI (Windows-1252), so some of the corpus is not UTF-8, and the view reads",
-"such a file from these bytes rather than from a UTF-8 decode."
+"such a file from these bytes rather than from a UTF-8 decode. Without a",
+"blob sha, the file as it was at the revision."
 ],[],[]],
 
 ["comment",[
@@ -103892,6 +103953,7 @@
 "  const { lh, rh } = textDiff.words(oldLine, newLine);      // escaped HTML",
 "  const { lh, rh } = textDiff.wordParts(old, new);          // [{text,mark}]",
 "  const rows = textDiff.rows(ops, aLines, bLines);  // flat {t,line} rows",
+"  const rows = textDiff.numbered(before, after);    // [{type,a,b,text}] from two texts",
 "  const text = textDiff.patch(ops, aLines, bLines, opts);   // unified diff",
 "  const plines = textDiff.patchRows(text);          // [{line,t}] for display",
 "",
@@ -103998,6 +104060,12 @@
 "Full context, no folding: what a consumer wants when the whole compare IS",
 "the output (the stage's Diff lens, a copyable dump). A folding, two-column",
 "renderer works from `ops` directly instead."
+],[],[]],
+
+["comment",[
+"Two texts as numbered rows for display, { type, a, b, text }: `a` and `b`",
+"are line numbers from 1, '' on the side without the line. An empty text has",
+"no lines, and a final newline ends the last one."
 ],[],[]],
 
 ["comment",[
@@ -150862,7 +150930,7 @@
 "A reload then reads the row back from the repository, not from memory."
 ],[],[]],
 
-["comment","The contents API decodes as UTF-8 and replaces what is not, as GH.get does.",[],[]],
+["comment","Decoded as GH.get does: a byte order mark dropped, and what is not UTF-8 replaced.",[],[]],
 
 ["comment",[
 "A file's history before a date: answered only for the one file a test",
@@ -150935,8 +151003,8 @@
 ["comment","The menu's Show changes returns to it from File.",[],[]],
 
 ["comment",[
-"No evidence and nothing to guess: Code, with no note. A new file's",
-"pending box already says it is new; an assumed-synced file says nothing."
+"No evidence and nothing to guess: Code. Changes says a new file has no",
+"earlier version, and says nothing of an assumed-synced one."
 ],[],[]],
 
 ["comment","No earlier version: say so.",[],[]],
@@ -150988,6 +151056,18 @@
 ["comment","Every name is a link to the address that selects it, with the fact a click would find.",[],[]],
 
 ["comment","Back and Forward: the view follows the item the address names.",[],[]],
+
+["comment","Mark adopted reads the file; when that fails there is no confirm to hold the reason.",[],[]],
+
+["comment","Two dropped files are refused in Changes, which opens on the message.",[],[]],
+
+["comment","A record that fails after the reader opened another file.",[],[]],
+
+["comment","Drafts that cannot be read: the list stays, and nothing is typed over them.",[],[]],
+
+["comment","An editor that does not load says so, and the next file tries again.",[],[]],
+
+["comment","Theme keys: a XAML file whose Theme.xaml cannot be read says they were not checked.",[],[]],
 
 ["comment",[
 "The selected file's own tab rides the address as &itemtab=, beneath &item=.",

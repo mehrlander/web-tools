@@ -58,6 +58,7 @@ window.TOKEN = 't';
 const __drafts = new Map(); window.persistence = { collection: () => ({ async find(m) { return [...__drafts.values()].filter(m); }, async put(r) { __drafts.set(r.id, r); return r; }, async delete(id) { __drafts.delete(id); } }) };
 window.GH = class {
   static FRESH = { cache: 'no-store' };
+  static found(read, none = null) { return read.catch(e => { if (e?.status === 404) return none; throw e; }); }
   static decodeBytes(b64) { return Uint8Array.from(atob(String(b64).replace(/\\s/g, '')), c => c.charCodeAt(0)); }
   constructor(opts = {}) { this.repo = opts.repo; this.ref = opts.ref || 'main'; }
   async get(path) {
@@ -72,7 +73,7 @@ window.GH = class {
     f.calls.push({ method: opts.method || 'GET', path, ref: this.ref });
     if (opts.method && opts.method !== 'GET') throw new Error('Browser verification forbids publication');
     if (path.startsWith('commits?')) return [{ sha: f.revision }];
-    if (path.startsWith('git/blobs/')) { const sha = path.slice(10); const p = Object.keys(f.blobs).find(k => f.blobs[k] === sha); if (p) return { sha, encoding: 'base64', content: btoa(unescape(encodeURIComponent(f.files[p]))) }; }
+    if (path.startsWith('git/blobs/')) { const sha = path.slice(10), p = Object.keys(f.blobs).find(k => f.blobs[k] === sha), text = p ? f.files[p] : Object.values(f.old).find(o => o.sha === sha)?.text; if (text !== undefined) return { sha, encoding: 'base64', content: btoa(unescape(encodeURIComponent(text))) }; }
     if (path.startsWith('git/trees/')) return { truncated: false, tree: Object.keys(f.files).map(p => ({ type: 'blob', path: p, sha: f.blobs[p], size: f.files[p].length })) };
     throw Object.assign(new Error('Not found'), { status: 404 });
   }
