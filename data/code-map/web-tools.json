@@ -1638,16 +1638,16 @@
    "path": "lib/alpineComponents/map-aims.js",
    "layer": "component",
    "family": "alpineComponents/map-aims",
-   "lines": 200,
+   "lines": 170,
    "bytes": 11000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 11000,
+     "raw": 9800,
      "gz": 3100
     },
     "lib": {
-     "raw": 11000,
+     "raw": 9800,
      "gz": 3100
     }
    },
@@ -1772,15 +1772,15 @@
    "layer": "component",
    "family": "alpineComponents/map-growth",
    "lines": 640,
-   "bytes": 47000,
+   "bytes": 43000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 38000,
+     "raw": 34000,
      "gz": 10000
     },
     "lib": {
-     "raw": 38000,
+     "raw": 34000,
      "gz": 10000
     }
    },
@@ -2284,7 +2284,7 @@
    "path": "lib/alpineComponents/map-zoning.js",
    "layer": "component",
    "family": "alpineComponents/map-zoning",
-   "lines": 540,
+   "lines": 460,
    "bytes": 35000,
    "tests": 0,
    "bundle": {
@@ -12680,18 +12680,8 @@
    "kind": "loads"
   },
   {
-   "from": "lib/alpineComponents/map-model.js",
-   "to": "lib/kits/diagram.js",
-   "kind": "loads"
-  },
-  {
    "from": "lib/alpineComponents/map-overview.js",
    "to": "lib/kits/diagram.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-overview.js",
-   "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
   },
   {
@@ -12767,11 +12757,6 @@
   {
    "from": "lib/alpineComponents/map-watch.js",
    "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-zoning.js",
-   "to": "lib/kits/csv.js",
    "kind": "loads"
   },
   {

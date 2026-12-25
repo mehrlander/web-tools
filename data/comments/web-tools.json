@@ -34417,19 +34417,10 @@
 ],[],[]],
 
 ["comment",[
-"The UI model, drawn: what the Browser tab's other tabs are about and how",
-"the parts relate. Each box is a concept and each line a relationship,",
-"named by its verb, with how many sit at each end (N many, 1 one, 0..1 at",
-"most one); the dashed lines are the markers the HTML carries. A box with",
-"a tab of its own (data-go) opens it. Counts come from the loaded tables",
-"where the Map has them, and are left out where it does not.",
 "── The Model tab's two figures ─────────────────────────────────────────",
 "The taxonomy as nested boxes, then the kinds an object and a collection",
 "come in, drawn when the tab renders in the theme's classes. The",
-"Pages (route key units) and Patterns tabs hold the counts."
-],[],[]],
-
-["comment",[
+"Pages (route key units) and Patterns tabs hold the counts.",
 "The marks of the Model tab's figures that a registry row defines, keyed",
 "by mark: `key` is a body code of codes.csv (body:<code>), a dimension of",
 "dimensions.csv (dim:<name>) or a part of parts.csv (part:<name>). The",
@@ -34491,10 +34482,7 @@
 "are the figure's own: blue with a dashed edge is a collection, violet an",
 "object, grey neither. A label in mono is a part the code's `parts` cell",
 "names, which a page writes into its HTML as data-part.",
-"",
-"Brought back from web-tools#1267's second figure. Drawn here rather",
-"than with BODY_SKETCH, the Patterns tab's thumbnails, which are 88",
-"pixels wide and have no room for a word."
+"BODY_SKETCH, the Patterns tab's thumbnails, has no room for a word."
 ],[],[]],
 
 ["comment",[
@@ -34505,13 +34493,6 @@
 ["comment","A collection and an object the gloss names and no part stands for.",[],[]],
 
 ["comment","A region the gloss names; an empty name is a repeat of the one before.",[],[]],
-
-["comment",[
-"modelKit is the diagram's reactive signal that the kit is there.",
-"Set it whether this tab loads the kit or another tab already has:",
-"the diagram's first evaluation, at mount, returns before it reads",
-"anything else, so nothing but this flag draws it again."
-],[],[]],
 
 ["comment",[
 "── UI / Model: the taxonomy as nested boxes, and the kinds an",
@@ -34554,9 +34535,7 @@
 "its definition from parts.csv; a part marked ? is optional."
 ],[],[]],
 
-["comment","Opens the Pages tab filtered to the picked code.",[],[]],
-
-["comment","Set once kits/diagram.js has loaded, so the Model tree (modelTree) redraws.",[],[]]
+["comment","Opens the Pages tab filtered to the picked code.",[],[]]
 ]],
 ["lib/alpineComponents/map-overview.js",[
 ["header",[
@@ -34565,20 +34544,13 @@
 "(docs/app-routes.csv, drawn by kits/diagram.js), every Map address with its",
 "sentence (docs/map-tabs.csv), and every diagram the app draws",
 "(docs/figures.csv) with a picture of each.",
-"",
-"Mounted by the Map the first time one of these tabs is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],["docs/app-routes.csv","docs/map-tabs.csv","docs/figures.csv"],[]],
 
 ["comment","The Structure chart's views: the app's own route registry.",[],[]],
 
-["comment",[
-"The Diagrams tab (Figures until 2026-12-16): every diagram and chart the app draws, one row each",
-"(inquiry diagram-kit-o08dnw, question 3, option A)."
-],[],[]],
+["comment","The Diagrams tab: every diagram and chart the app draws, one row each.",[],[]],
 
 ["comment",[
 "A picture of each registered diagram and diagram-shots.json, which says",
@@ -34744,13 +34716,12 @@
 ["comment",[
 "── The Diagrams gallery ─────────────────────────────────────────────",
 "diagramShots is diagram-shots.json, { id: { file, w, h } | { file: '',",
-"why } }, null until read and {} where it cannot be (no token, or none",
-"taken). diagramBlobs holds each picture read so far as an object URL.",
-"The pictures are a nicety over the registry, so a failed read leaves",
-"the tile its glyph rather than failing the tab."
+"why } }, null until read or without a token. diagramBlobs holds each",
+"picture read so far as an object URL, and '' for one that did not read,",
+"which the next card to show it asks for again."
 ],[],[]],
 
-["comment","Six at a time, none of them blocking the page, as the unit shots are.",[],[]],
+["comment","A tile's picture is read as the tile comes near the screen.",[],[]],
 
 ["comment",[
 "One picture, read once: its object URL, or '' where there is none.",
@@ -34793,15 +34764,16 @@
 ],[],[]],
 
 ["comment",[
+"The diagram the address names (&diagram=), once the registry is in. The",
+"name moves to the deck's own history entry, so Back lands on the gallery."
+],[],[]],
+
+["comment",[
 "The deck reports slide 0 as it is built, before it has its own",
 "history entry, and a slide again as it is torn down. Either would",
 "stamp &diagram= on the gallery's entry, so only an open deck's",
 "reports are kept."
 ],[],[]],
-
-["comment","Opened before the list of pictures was read: draw the card again.",[],[]],
-
-["comment","The picture may still be on its way: set it when it lands.",[],[]],
 
 ["comment",[
 "After the shell has answered the same Back, which restores the",
@@ -34956,18 +34928,11 @@
 "map-projects.js: the Map's Projects, Research and Exploration tabs, and the local checkouts (map.js, MAP_PARTS), in a file of their own.",
 "The projects, research accounts and explorations each repository declares in",
 "its .web-tools.json, read through kits/work-declarations.js.",
-"",
-"Mounted by the Map the first time one of these tabs is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
+"A name this file does not define is the Map's, which mounts it (map.js,",
+"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
-["comment",[
-"Probes and Exploration share one control set; each section mounts it",
-"in its own toolbar, so the toolbar stays that section's first child."
-],[],[]],
+["comment","Probes and Exploration are one section over two kinds of account.",[],[]],
 
 ["comment",[
 "── Projects, Probes and Exploration ────────────",
@@ -35005,7 +34970,7 @@
 ["comment",[
 "One recursive tree per declaring repository, keyed repo@ref: a",
 "declaration names only its write-up, and the tree supplies the files",
-"filed beside it. null while the read is out, [] when it failed."
+"filed beside it. A tree that was not read is named in researchLeft."
 ],[],[]],
 
 ["comment",[
@@ -35043,11 +35008,6 @@
 ["comment",[
 "A probe's own page, at the version this view runs at, as textLabHref",
 "reaches its page."
-],[],[]],
-
-["comment",[
-"The body under the shared toolbar (researchControls holds the search,",
-"repository scope, count, project filter and Refresh)."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-reach.js",[
@@ -37771,18 +37731,13 @@
 "A band past CAT_KIND_MAX kinds folds its smallest into Other."
 ],[],[]],
 
-["comment","Each band's kinds, once per catalog, group-files and marks read.",[],[]],
+["comment","What an empty value means on a dimension that feeds a band.",[],[]],
 
-["comment","What an empty value means on each dimension.",[],[]],
-
-["comment","The catalog flattened to one row per file, once per read.",[],[]],
-
-["comment","The bands, once per hierarchy.",[],[]],
+["comment","What the tab draws, each worked out once per read (zoneData).",[],[]],
 
 ["comment",[
 "The grouped files outside the catalog (group-files.json, beside",
-"DOC_CATALOG), read when the subview opens; without it a band lists",
-"its catalog files only."
+"DOC_CATALOG)."
 ],[],[]],
 
 ["comment",[
@@ -37812,21 +37767,9 @@
 "desks have no band and do not show here."
 ],[],[]],
 
-["comment",[
-"A desk's face, by persona: a portrait's address as `src` when one",
-"exists, else a monogram disc in the desk's own tint. The one map a",
-"portrait replaces a monogram in."
-],[],[]],
+["comment","A desk's face, by persona: a monogram disc in the desk's own tint.",[],[]],
 
-["comment",[
-"The zones, desks and the edit vocabulary's labels, built once per",
-"read, outside Alpine's state."
-],[],[]],
-
-["comment",[
-"The gitattributes edit values' labels (docs/vocabularies.csv), so a",
-"rule and a catalog value that name one policy show one spelling."
-],["docs/vocabularies.csv"],[]],
+["comment","The zones and desks as the rows of zoning.csv and first-desks.csv give them.",[],[]],
 
 ["comment",[
 "The zoning map's shapes, in px: its width as laid out, which is the",
@@ -37842,9 +37785,10 @@
 
 ["comment","the repository's mark, where it fits",[],[]],
 
-["comment","The zoning map's lots, once per zoneView.",[],[]],
-
-["comment","The zones' rows, once per catalog, group-files and marks read.",[],[]],
+["comment",[
+"The catalog's files and those outside it, one row per file. A file",
+"outside takes its band from the rule that placed it."
+],[],[]],
 
 ["comment",[
 "Zoning: the documentation by zone, then desk, then kind (owner,",
@@ -37858,28 +37802,16 @@
 ],[],[]],
 
 ["comment",[
-"The catalog's codes, keyed by repo name then path (DOC_CATALOG). Read",
-"once per page under a token; without one, or on a failed read, it",
-"stays null and every catalog control and badge below is absent."
+"The tab's four files, read together once under a token: { catalog,",
+"extra, marks }. A count drawn without one of them would be wrong, so any",
+"that does not read is the tab's error, by name."
 ],[],[]],
 
-["comment",[
-"── Zoning: the documentation by zone, then desk, then kind ───────",
-"Reads the same catalog-view.json as the Inventory's role badges",
-"(loadDocCatalog), the files outside it (loadCatGroupFiles), and the",
-"zoning, desks and edit vocabulary (loadCatMarks)."
-],[],[]],
-
-["comment",[
-"Zoning and desks (DOC_ZONING, DOC_DESKS) from the registry, and the",
-"hub's vocabulary (PROPS_VOCAB); without the first two every file is",
-"unzoned and unstaffed. catMarksAt is the reactive stamp; the marks",
-"live in CAT_MARKS."
-],[],[]],
+["comment","The answer itself: six thousand rows are slow to walk through Alpine.",[],[]],
 
 ["comment",[
 "A file's zoning row: its repo's row with the longest prefix that",
-"matches its path, null where none does or before the read."
+"matches its path, null where none does."
 ],[],[]],
 
 ["comment",[
@@ -37933,8 +37865,6 @@
 
 ["comment","A repository's mark (kits/repo-mark.js), read once per repository.",[],[]],
 
-["comment","The bands in the catalog's order, flattened from its three groups.",[],[]],
-
 ["comment",[
 "A file's kind in a band, before the band folds its smallest into",
 "Other (CAT_KIND)."
@@ -37947,13 +37877,9 @@
 ],[],[]],
 
 ["comment",[
-"A band's kinds, largest first, each with its files; the files of",
-"every kind past CAT_KIND_MAX go to Other."
-],[],[]],
-
-["comment",[
-"The files outside the catalog, one row each, their group from the",
-"rule that placed them (hierarchy.bands[].groups[].rules)."
+"The bands in the catalog's order, each with its kinds, largest first,",
+"and each kind with its files; the files of every kind past",
+"CAT_KIND_MAX go to Other."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map.js",[
@@ -38468,6 +38394,11 @@
 "the two members the tab draws; a failure is shown and noted, and the",
 "next opening of the tab reads again, as a job.",
 "  readOnce('kitsReg', 'kits', 'Kits registry', async gh => rows)"
+],[],[]],
+
+["comment",[
+"Committed files of the hub, read at once and handed to the peek: their",
+"text, or the rows of each as a CSV."
 ],[],[]],
 
 ["comment","Forget what readOnce kept, and drop an answer still on its way.",[],[]],
