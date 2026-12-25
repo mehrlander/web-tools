@@ -1595,17 +1595,17 @@
    "path": "lib/alpineComponents/local-work.js",
    "layer": "component",
    "family": "alpineComponents/local-work",
-   "lines": 250,
+   "lines": 290,
    "bytes": 23000,
    "tests": 5,
    "bundle": {
     "app": {
      "raw": 23000,
-     "gz": 5400
+     "gz": 6100
     },
     "lib": {
      "raw": 23000,
-     "gz": 5400
+     "gz": 6100
     }
    },
    "reads": [
@@ -12554,6 +12554,11 @@
   {
    "from": "lib/alpineComponents/local-work.js",
    "to": "lib/kits/local-work.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/local-work.js",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {

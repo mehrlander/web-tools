@@ -42928,10 +42928,28 @@ document.addEventListener('alpine:init', function() {\n\
   ];\n\
  \n\
  \n\
+  const marks = v => `\n\
+    <i x-show=\"stateOf(${v}).key !== 'behind' || !behindBy(${v})\" class=\"ph text-lg flex-none\" :class=\"stateOf(${v}).icon\" :data-title-tip=\"stateOf(${v}).note\" :aria-label=\"stateOf(${v}).label\" role=\"img\"></i>\n\
+    <span x-show=\"behindBy(${v})\" class=\"flex-none inline-flex items-center text-sm tabular-nums\" data-part=\"behind\" :data-title-tip=\"behindBy(${v}) + (behindBy(${v}) === 1 ? ' commit' : ' commits') + ' behind the default branch' + (${v}.main?.state === 'diverged' ? ', and diverged from it' : '')\"><i class=\"ph ph-arrow-down\"></i><span x-text=\"behindBy(${v})\"></span></span>\n\
+    <i x-show=\"rowSync(${v})\" class=\"ph text-lg flex-none\" data-part=\"update-held\" role=\"img\" :class=\"rowSync(${v})?.state === 'failed' ? 'ph-warning text-error' : 'ph-pause text-base-content/70'\" :data-title-tip=\"rowSync(${v})?.text\" :aria-label=\"rowSync(${v})?.text\"></i>`;\n\
+  const ends = v => `\n\
+    <button type=\"button\" x-show=\"(${v}.sessions || []).length\" @click=\"openSessions(${v}, $el)\" data-checkout-sessions class=\"btn btn-xs btn-ghost gap-1 px-1.5 text-sm flex-none\"\n\
+            :aria-label=\"(${v}.sessions || []).length + ' local conversations in ' + ${v}.path\"><i class=\"ph ph-chat-circle-text\"></i><span class=\"tabular-nums\" x-text=\"(${v}.sessions || []).length\"></span></button>\n\
+    <span x-show=\"lateCheck(${v})\" class=\"ml-auto flex-none text-sm text-base-content/60\" x-text=\"lateCheck(${v})\"></span>`;\n\
+  const facts = v => `\n\
+    <p class=\"font-mono text-xs text-base-content/60 truncate\" :data-title-tip=\"${v}.path + ' · ' + (${v}.branch || 'Branch unavailable')\" x-text=\"${v}.path + ' · ' + (${v}.branch || 'Branch unavailable')\"></p>\n\
+    <div class=\"flex flex-wrap items-center gap-x-4 gap-y-0.5 text-base\">\n\
+      <span x-show=\"changes(${v})\" class=\"font-semibold\" data-part=\"changes\" x-text=\"changes(${v})\"></span>\n\
+      <template x-for=\"note in exceptions(${v})\" :key=\"note\"><span class=\"font-medium\" x-text=\"note\"></span></template>\n\
+      <a x-show=\"rowBranch(${v})?.url\" class=\"link text-sm inline-flex items-center gap-1\" :href=\"rowBranch(${v})?.url\" target=\"_blank\" rel=\"noopener noreferrer\" :data-title-tip=\"${v}.branchStatus?.title || rowBranch(${v})?.label\"><i class=\"ph ph-git-pull-request\"></i><span x-text=\"rowBranch(${v})?.label\"></span></a>\n\
+      <span x-show=\"rowBranch(${v}) && !rowBranch(${v})?.url\" class=\"text-sm text-base-content/70 inline-flex items-center gap-1\" :data-title-tip=\"${v}.branchStatus?.title || rowBranch(${v})?.label\"><i class=\"ph ph-git-branch\"></i><span x-text=\"rowBranch(${v})?.label\"></span></span>\n\
+    </div>`;\n\
+ \n\
+ \n\
  \n\
 \n\
   Alpine.data('localWork', (pane = 'checkouts') => ({\n\
-    snapshot: null, busy: false, error: '', pane: pane === 'conversations' ? 'conversations' : 'checkouts', stateFilter: '', kindFilter: 'user', expanded: {},\n\
+    snapshot: null, busy: false, error: '', pane: pane === 'conversations' ? 'conversations' : 'checkouts', stateFilter: '', kindFilter: 'user', expanded: {}, talk: null,\n\
     async init() {\n\
 \n\
  \n\
@@ -42960,7 +42978,7 @@ document.addEventListener('alpine:init', function() {\n\
                   <template x-for=\"s in states\" :key=\"s.key\">\n\
                     <button @click=\"stateFilter = (stateFilter === s.key ? '' : s.key)\" class=\"shrink-0 flex items-center gap-1.5 rounded-full px-2.5 py-1.5 max-sm:px-2 max-sm:py-0.5 text-sm font-medium transition-colors\" :data-title-tip=\"s.note\"\n\
                             :class=\"stateFilter === s.key ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
-                      <i class=\"ph\" :class=\"s.icon\"></i><span class=\"max-sm:hidden\" x-text=\"s.label\"></span><span class=\"font-mono opacity-60\" x-text=\"s.count\"></span></button>\n\
+                      <i class=\"ph\" :class=\"s.icon\"></i><span x-text=\"s.label\"></span><span class=\"font-mono opacity-60\" x-text=\"s.count\"></span></button>\n\
                   </template>\n\
                   <span class=\"ml-auto shrink-0 text-xs text-base-content/60\" x-show=\"stashes\" x-text=\"stashes + ' stashes'\" data-title-tip=\"Stashes observed across the shared Git stores\"></span>\n\
                 </div>\n\
@@ -42971,61 +42989,40 @@ document.addEventListener('alpine:init', function() {\n\
                   <section class=\"border-t border-base-200\" data-part=\"item\">\n\
                     <article class=\"py-2.5 min-w-0\">\n\
                       <div class=\"flex items-center gap-2 min-w-0\">\n\
-                        <i class=\"ph flex-none\" :class=\"stateOf(group.primary).icon\" :data-title-tip=\"stateOf(group.primary).note\" :aria-label=\"stateOf(group.primary).label\" role=\"img\"></i>\n\
+                        ${marks(\"group.primary\")}\n\
                         <a x-show=\"group.primary.repo\" class=\"link font-medium truncate\" :href=\"repoUrl(group.primary)\" x-text=\"group.name\" target=\"_blank\"></a>\n\
                         <span x-show=\"!group.primary.repo\" class=\"font-medium truncate\" x-text=\"group.name\"></span>\n\
-                        <button x-show=\"group.others.length\" @click=\"toggleGroup(group.key)\" :aria-expanded=\"isExpanded(group)\"\n\
+                        <button x-show=\"group.others.length && !filtered\" @click=\"toggleGroup(group.key)\" :aria-expanded=\"isExpanded(group)\"\n\
                                 :data-title-tip=\"group.others.length + (group.others.length === 1 ? ' secondary worktree' : ' secondary worktrees') + (groupAttention(group) ? ' (' + groupAttention(group) + ' needing attention)' : '')\"\n\
                                 class=\"btn btn-xs btn-ghost gap-1 px-1.5 font-mono text-xs\"\n\
                                 :class=\"groupAttention(group) ? 'text-warning' : 'text-base-content/70'\">\n\
                           <i class=\"ph ph-git-fork\"></i><span x-text=\"group.others.length\"></span>\n\
                         </button>\n\
-                        <span class=\"ml-auto flex-none font-mono text-xs text-base-content/60\" x-text=\"group.primary.checkedAt ? when(group.primary.checkedAt) : ''\" :data-title-tip=\"group.primary.checkedAt ? 'GitHub checked' : 'GitHub comparison has not been recorded'\"></span>\n\
+                        ${ends(\"group.primary\")}\n\
                       </div>\n\
-                      <p class=\"font-mono text-xs text-base-content/60 truncate\" :data-title-tip=\"group.primary.path + ' · ' + (group.primary.branch || 'Branch unavailable')\" x-text=\"group.primary.path + ' · ' + (group.primary.branch || 'Branch unavailable')\"></p>\n\
-                      <div class=\"mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm\">\n\
-                        <span x-text=\"window.LocalWork.preservation(group.primary)\"></span>\n\
-                        <span class=\"text-base-content/70\" x-text=\"window.LocalWork.integration(group.primary)\"></span>\n\
-                        <a x-show=\"rowBranch(group.primary)?.url\" class=\"link text-xs font-medium inline-flex items-center gap-1\" :href=\"rowBranch(group.primary)?.url\" target=\"_blank\" rel=\"noopener noreferrer\" :data-title-tip=\"group.primary.branchStatus?.title || rowBranch(group.primary)?.label\"><i class=\"ph ph-git-pull-request\"></i><span x-text=\"rowBranch(group.primary)?.label\"></span></a>\n\
-                        <span x-show=\"rowBranch(group.primary) && !rowBranch(group.primary)?.url\" class=\"text-xs text-base-content/70 inline-flex items-center gap-1\" :data-title-tip=\"group.primary.branchStatus?.title || rowBranch(group.primary)?.label\"><i class=\"ph ph-git-branch\"></i><span x-text=\"rowBranch(group.primary)?.label\"></span></span>\n\
-                        <span class=\"font-mono text-xs self-center text-base-content/70\" x-text=\"count(group.primary.changed) + ' changed · ' + count(group.primary.untracked) + ' untracked · ' + count(group.primary.ignored) + ' ignored'\"></span>\n\
-                      </div>\n\
-                      <p class=\"mt-1 text-xs\" x-show=\"rowSync(group.primary)\" :class=\"rowSync(group.primary)?.tone\" x-text=\"rowSync(group.primary)?.text\"></p>\n\
-                      <p class=\"text-sm font-medium\" x-show=\"group.primary.state !== 'ready' || group.primary.notice\" x-text=\"group.primary.notice || 'Checkout could not be read'\"></p>\n\
-                      <div class=\"mt-1 flex flex-col gap-0.5\" x-show=\"(group.primary.sessions || []).length\">\n\
-                        <template x-for=\"session in group.primary.sessions || []\" :key=\"session.id\">\n\
-                          <a class=\"link text-sm truncate\" :href=\"sessionHref(session)\" :data-title-tip=\"session.title\"><i class=\"ph ph-chat-circle-text\"></i> <span x-text=\"session.provider + ': ' + session.title\"></span></a>\n\
-                        </template>\n\
-                      </div>\n\
+                      ${facts(\"group.primary\")}\n\
                     </article>\n\
                     <div class=\"ml-4 pl-3 border-l border-base-200\" x-show=\"group.others.length && isExpanded(group)\" data-slot=\"worktrees\">\n\
                       <template x-for=\"row in group.others\" :key=\"row.id\">\n\
                         <article class=\"border-t border-base-200/70 py-2 min-w-0\">\n\
                           <div class=\"flex items-center gap-2 min-w-0\">\n\
-                            <i class=\"ph flex-none\" :class=\"stateOf(row).icon\" :data-title-tip=\"stateOf(row).note\" :aria-label=\"stateOf(row).label\" role=\"img\"></i>\n\
-                            <span class=\"font-medium text-sm truncate\" x-text=\"row.displayName || row.path\"></span>\n\
-                            <span class=\"ml-auto flex-none font-mono text-xs text-base-content/60\" x-text=\"row.checkedAt ? when(row.checkedAt) : ''\" :data-title-tip=\"row.checkedAt ? 'GitHub checked' : 'GitHub comparison has not been recorded'\"></span>\n\
+                            ${marks(\"row\")}\n\
+                            <span class=\"font-medium truncate\" x-text=\"row.displayName || row.path\"></span>\n\
+                            ${ends(\"row\")}\n\
                           </div>\n\
-                          <p class=\"font-mono text-xs text-base-content/60 truncate\" :data-title-tip=\"row.path + ' · ' + (row.branch || 'Branch unavailable')\" x-text=\"row.path + ' · ' + (row.branch || 'Branch unavailable')\"></p>\n\
-                          <div class=\"mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm\">\n\
-                            <span x-text=\"window.LocalWork.preservation(row)\"></span>\n\
-                            <span class=\"text-base-content/70\" x-text=\"window.LocalWork.integration(row)\"></span>\n\
-                            <a x-show=\"rowBranch(row)?.url\" class=\"link text-xs font-medium inline-flex items-center gap-1\" :href=\"rowBranch(row)?.url\" target=\"_blank\" rel=\"noopener noreferrer\" :data-title-tip=\"row.branchStatus?.title || rowBranch(row)?.label\"><i class=\"ph ph-git-pull-request\"></i><span x-text=\"rowBranch(row)?.label\"></span></a>\n\
-                            <span x-show=\"rowBranch(row) && !rowBranch(row)?.url\" class=\"text-xs text-base-content/70 inline-flex items-center gap-1\" :data-title-tip=\"row.branchStatus?.title || rowBranch(row)?.label\"><i class=\"ph ph-git-branch\"></i><span x-text=\"rowBranch(row)?.label\"></span></span>\n\
-                            <span class=\"font-mono text-xs self-center text-base-content/70\" x-text=\"count(row.changed) + ' changed · ' + count(row.untracked) + ' untracked · ' + count(row.ignored) + ' ignored'\"></span>\n\
-                          </div>\n\
-                          <p class=\"mt-1 text-xs\" x-show=\"rowSync(row)\" :class=\"rowSync(row)?.tone\" x-text=\"rowSync(row)?.text\"></p>\n\
-                          <p class=\"text-sm font-medium\" x-show=\"row.state !== 'ready' || row.notice\" x-text=\"row.notice || 'Checkout could not be read'\"></p>\n\
-                          <div class=\"mt-1 flex flex-col gap-0.5\" x-show=\"(row.sessions || []).length\">\n\
-                            <template x-for=\"session in row.sessions || []\" :key=\"session.id\">\n\
-                              <a class=\"link text-sm truncate\" :href=\"sessionHref(session)\" :data-title-tip=\"session.title\"><i class=\"ph ph-chat-circle-text\"></i> <span x-text=\"session.provider + ': ' + session.title\"></span></a>\n\
-                            </template>\n\
-                          </div>\n\
+                          ${facts(\"row\")}\n\
                         </article>\n\
                       </template>\n\
                     </div>\n\
                   </section>\n\
                 </template>\n\
+                </div>\n\
+                <div x-show=\"talk\" x-ref=\"talkTip\" :style=\"talk?.style\" class=\"fixed z-50 w-96 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-3 shadow-lg\" data-slot=\"checkout-sessions\">\n\
+                  <template x-for=\"session in talk?.rows || []\" :key=\"session.id\">\n\
+                    <a class=\"block rounded px-2 py-1.5 hover:bg-base-200\" :href=\"sessionHref(session)\">\n\
+                      <span class=\"block text-base\" x-text=\"sessionName(session)\"></span>\n\
+                      <span class=\"block text-sm text-base-content/60\" x-text=\"session.provider + (session.ended ? ', ended ' + when(session.ended) : '')\"></span></a>\n\
+                  </template>\n\
                 </div>\n\
               </div></template>\n\
               <template x-if=\"pane === 'conversations'\"><div>\n\
@@ -43067,7 +43064,7 @@ document.addEventListener('alpine:init', function() {\n\
       if (!window.LocalWork) await window.gh.load('kits/local-work.js');\n\
       await this.load();\n\
     },\n\
-    destroy() { window.ViewDeclarations?.forget(this._declaredOn, 'Read the latest observation'); },\n\
+    destroy() { this.closeSessions(); window.ViewDeclarations?.forget(this._declaredOn, 'Read the latest observation'); },\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get sourceUrl() { return window.RepoAddress.github.blob(this.store, 'background', 'state/local-work.json'); },\n\
     get observation() { return this.snapshot ? window.LocalWork.freshness(this.snapshot) + ': ' + this.when(this.snapshot.observedAt) : ''; },\n\
@@ -43077,8 +43074,10 @@ document.addEventListener('alpine:init', function() {\n\
     get visible() { return this.stateFilter ? this.matched.filter(r => this.stateOf(r).key === this.stateFilter) : this.matched; },\n\
     get groups() { return window.LocalWork ? window.LocalWork.groups(this.visible) : []; },\n\
     isExpanded(group) {\n\
-      return Boolean(this.stateFilter) || Boolean((this.activityQuery || '').trim()) || Boolean(this.expanded[group.key]);\n\
+      return this.filtered || Boolean(this.expanded[group.key]);\n\
     },\n\
+\n\
+    get filtered() { return Boolean(this.stateFilter) || Boolean((this.activityQuery || '').trim()); },\n\
     toggleGroup(key) {\n\
       this.expanded = { ...this.expanded, [key]: !this.expanded[key] };\n\
     },\n\
@@ -43087,6 +43086,39 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
     rowBranch(row) { return window.LocalWork ? window.LocalWork.branchStatus(row) : null; },\n\
     rowSync(row) { return window.LocalWork ? window.LocalWork.syncStatus(row) : null; },\n\
+    behindBy(row) { return Number.isInteger(row.main?.behind) ? row.main.behind : 0; },\n\
+    changes(row) {\n\
+      return [[row.changed, 'uncommitted change'], [row.untracked, 'untracked file']].filter(([n]) => n !== 0)\n\
+        .map(([n, word]) => this.count(n) + ' ' + word + (n === 1 ? '' : 's')).join(' · ');\n\
+    },\n\
+    exceptions(row) {\n\
+      const kit = window.LocalWork;\n\
+      if (!kit) return [];\n\
+      if (row.state !== 'ready' || row.notice) return [row.notice || 'Checkout could not be read'];\n\
+      return [row.publication !== 'pushed' && kit.preservation(row),\n\
+        row.integration !== 'incorporated' && !this.rowBranch(row) && kit.integration(row)].filter(Boolean);\n\
+    },\n\
+\n\
+\n\
+    lateCheck(row) {\n\
+      if (!row.checkedAt) return 'GitHub not checked';\n\
+      return Date.parse(this.snapshot?.observedAt) - Date.parse(row.checkedAt) > 3600000 ? 'GitHub checked ' + this.when(row.checkedAt) : '';\n\
+    },\n\
+\n\
+    sessionName(session) { return /^(codex|gemini) session$/i.test(session.title || '') ? 'Untitled' : session.title || 'Untitled'; },\n\
+    async openSessions(row, anchor) {\n\
+      const again = this.talk?.id === row.id;\n\
+      this.closeSessions();\n\
+      if (again) return;\n\
+      if (!window.PanelTip) await window.gh.load('kits/panel-tip.js');\n\
+      this.talk = { id: row.id, rows: row.sessions, style: 'visibility:hidden' };\n\
+      await this.$nextTick();\n\
+      const tip = this.$root.querySelector('[data-slot=\"checkout-sessions\"]');\n\
+      if (!tip || !this.talk) return;\n\
+      this.talk.style = window.PanelTip.place(anchor, tip, { maxHeight: 420 }).style;\n\
+      this._talkWire = window.PanelTip.wire(tip, { onClose: () => this.closeSessions(), except: ['[data-checkout-sessions]'], label: 'checkout-sessions' });\n\
+    },\n\
+    closeSessions() { this._talkWire?.detach(); this._talkWire = null; this.talk = null; },\n\
  \n\
 \n\
  \n\
@@ -43094,7 +43126,7 @@ document.addEventListener('alpine:init', function() {\n\
       const main = row.main?.state;\n\
       const key = row.state !== 'ready' ? 'unreadable' : (row.changed || row.untracked) ? 'changes'\n\
         : row.publication === 'local-commits' ? 'ahead' : (main === 'behind' || main === 'diverged') ? 'behind'\n\
-        : row.publication === 'pushed' ? 'current' : 'unconfirmed';\n\
+        : row.publication === 'pushed' && !['fetch-needed', 'incomplete-history'].includes(main) ? 'current' : 'unconfirmed';\n\
       return STATES.find(s => s.key === key);\n\
     },\n\
     get states() {\n\
