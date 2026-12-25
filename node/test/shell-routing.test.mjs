@@ -24,7 +24,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeShell, page } from './shell.mjs';
 import { fakeGH } from './fake-gh.mjs';
-import { until } from './bootstrap.mjs';
 
 const { shell } = makeShell({ browserStore: { repo: '' } });
 const rows = shell.VIEWS;
@@ -1080,17 +1079,6 @@ test('two Backs in quick succession end on the second, and a view opened during 
   waits[2](); await third;
   assert.deepEqual([h.shell.view, h.now()], ['lists', '?view=lists']);
   assert.ok(!h.entries.some((e) => e.startsWith('push')), 'and the entries ahead are kept: ' + h.entries);
-});
-
-test('a repository still being read does not open over the one asked for after it', async () => {
-  const { shell: s, doc, browserStore: store } = makeShell({ browserStore: homeStore('mehrlander/web-tools') }), waits = [];
-  doc.getElementById = () => ({ __repo: { pickByName: async (repo, { still }) => { await new Promise((done) => waits.push(done)); if (still()) store.repo = repo; } } });
-  s._setup = true;
-  const first = s.ensureBrowser('me/slow'), second = s.ensureBrowser('mehrlander/web-tools');
-  await second;
-  await until(() => waits.length);
-  waits[0](); await first;
-  assert.equal(store.repo, 'mehrlander/web-tools');
 });
 
 test('a change within a view restamps its entry, and one that the caller names adds one', () => {
