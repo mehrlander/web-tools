@@ -86,10 +86,13 @@ from urllib.parse import quote, urlsplit, unquote, parse_qs
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 
-LITERAL = re.compile(r"""(?<![:\w-])data-at\s*=\s*(["'])(.*?)\1""", re.S)
-BOUND = re.compile(r"""(?:(?<=\s):|x-bind:)data-at\s*=\s*(["'])(.*?)\1""", re.S)
-OPEN = re.compile(r"""(?<![:\w-])data-at-open\s*=\s*(["'])(.*?)\1""", re.S)
-IDS = re.compile(r"""(?<![:\w-])id\s*=\s*(["'])([^"'\s]+)\1""")
+# These open on their literal text and look back from there. With the lookbehind
+# first, the engine tries every character of a page, which took most of the time
+# of a showing.py run.
+LITERAL = re.compile(r"""data-at(?<![:\w-]data-at)\s*=\s*(["'])(.*?)\1""", re.S)
+BOUND = re.compile(r"""data-at(?:(?<=\s:data-at)|(?<=x-bind:data-at))\s*=\s*(["'])(.*?)\1""", re.S)
+OPEN = re.compile(r"""data-at-open(?<![:\w-]data-at-open)\s*=\s*(["'])(.*?)\1""", re.S)
+IDS = re.compile(r"""id(?<![:\w-]id)\s*=\s*(["'])([^"'\s]+)\1""")
 WALKTHROUGHS = re.compile(r"""<script\b[^>]*\bid\s*=\s*["']look-walkthroughs["'][^>]*>(.*?)</script>""", re.S | re.I)
 SCRIPTED = re.compile(r"""dataset\.at\s*=|setAttribute\(\s*["']data-at["']""")
 # Loading the kit, not mentioning it: a gh.load call, the kit's own assignment
