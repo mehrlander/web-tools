@@ -20,6 +20,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, readerSettles, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { joinViewKits } from './viewer-source.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -34,6 +35,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpineComponents/viewer.js',
 ]);
 
+await joinViewKits(window);
 const R = window.ViewRegistry;
 const doc = window.document;
 const data = Alpine.$data(doc.getElementById('v'));

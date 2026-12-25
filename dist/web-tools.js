@@ -94180,6 +94180,17 @@ const plainTip = (e, cell) => {\n\
   el.textContent = String(v);\n\
   return el;\n\
 };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+const VIEW_KITS = {\n\
+  pdf: { path: 'kits/viewer-pdf.js', ns: 'ViewerPdf' },\n\
+};\n\
+const joined = new Map();\n\
 const ViewRegistry = {\n\
 \n\
 \n\
@@ -94209,6 +94220,7 @@ const ViewRegistry = {\n\
     const auto = window.Prism?.plugins?.autoloader;\n\
     if (auto) auto.languages_path = 'https://cdn.jsdelivr.net/npm/prismjs/components/';\n\
   },\n\
+  sitePage,\n\
  \n\
   esc: (s) => window.esc(s),\n\
   markdownHtml(md, isolateCss = false) {\n\
@@ -95028,504 +95040,9 @@ const ViewRegistry = {\n\
       }\n\
     },\n\
     {\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-      id: 'pdf', label: 'PDF', icon: 'ph-file-pdf',\n\
+      id: 'pdf', label: 'PDF', icon: 'ph-file-pdf', kits: ['pdf'],\n\
       exclusive: true, binary: true,\n\
       test: (f) => ViewRegistry.isPdf(f.ext),\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-      render: () => `<div data-pdf=\"root\" class=\"h-full w-full\">\n\
-        <div data-pdf=\"stage\" class=\"h-full w-full relative bg-base-200\">\n\
-          <div data-pdf=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
-            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Reading the PDF…</span>\n\
-          </div>\n\
-        </div>\n\
-      </div>`,\n\
-      after: async (f, ctx) => {\n\
-        const root = ctx?.root?.querySelector('[data-pdf=\"root\"]');\n\
-        if (!root) return;\n\
-        const el = (k) => root.querySelector(`[data-pdf=\"${k}\"]`);\n\
-        const stage = el('stage'), msg = el('msg');\n\
-        if (!stage || !msg) return;\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-        const stale = () => !ctx.alive();\n\
-        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-\n\
-        try {\n\
-          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
-          if (stale()) return;\n\
-\n\
-\n\
- \n\
-\n\
-          if (!window.pdf) await ViewRegistry.loadLib('kits/pdf.js');\n\
-          if (stale()) return;\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-          const look = await window.pdf.firstLook(bytes);\n\
-          if (stale()) return;\n\
-\n\
-          const pages = look.pages;\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-          ctx?.report?.(`${window.Traffic.fmtBytes(size)}`);\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-          const pager = pages > 1 ? (() => {\n\
-            const wrap = document.createElement('div');\n\
-            wrap.className = 'viewer-pdf-pager pointer-events-none absolute inset-x-0 bottom-3 z-20 '\n\
-                           + 'flex justify-center opacity-0 transition-opacity duration-300';\n\
-            wrap.innerHTML = `\n\
-              <div class=\"pointer-events-auto flex items-center gap-0.5 rounded-full border border-base-300\n\
-                          bg-base-100/90 px-1 py-0.5 shadow-lg backdrop-blur\">\n\
-                <button data-pdf=\"prev\" type=\"button\" data-title-tip=\"Previous page\"\n\
-                        class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-left\"></i></button>\n\
-                <details data-pdf=\"jump\" class=\"dropdown dropdown-top dropdown-center\">\n\
-                  <summary class=\"btn btn-xs btn-ghost rounded-full px-2 font-mono tabular-nums\"\n\
-                           data-title-tip=\"Jump to a page\"><span data-pdf=\"page\">1 / 1</span></summary>\n\
-                  <ul data-pdf=\"jumplist\" class=\"dropdown-content menu mb-2 max-h-64 w-32 flex-nowrap\n\
-                      overflow-y-auto overscroll-contain rounded-box border border-base-300\n\
-                      bg-base-200 p-2 shadow-xl\"></ul>\n\
-                </details>\n\
-                <button data-pdf=\"next\" type=\"button\" data-title-tip=\"Next page\"\n\
-                        class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-right\"></i></button>\n\
-              </div>`;\n\
-            stage.append(wrap);\n\
-            return wrap;\n\
-          })() : null;\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-          const zoomPill = (() => {\n\
-            const wrap = document.createElement('div');\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-            wrap.className = 'viewer-pdf-zoom hidden absolute bottom-3 left-3 z-20';\n\
-            wrap.innerHTML = `\n\
-              <button data-pdf=\"zoomreset\" type=\"button\" data-title-tip=\"Fit to width\"\n\
-                      class=\"btn btn-xs gap-1 rounded-full border-base-300 bg-base-100/90\n\
-                             font-mono tabular-nums shadow-lg backdrop-blur\">\n\
-                <i class=\"ph ph-arrows-in-simple\"></i><span data-pdf=\"zoomlevel\">100%</span>\n\
-              </button>`;\n\
-            stage.append(wrap);\n\
-            return wrap;\n\
-          })();\n\
-\n\
-          const label = el('page'), prev = el('prev'), next = el('next');\n\
-          const jump = el('jump'), jumpList = el('jumplist');\n\
-          const zoomLevel = el('zoomlevel'), zoomReset = el('zoomreset');\n\
-\n\
- \n\
- \n\
- \n\
-          let fade = 0;\n\
-          const reveal = () => {\n\
-            if (!pager) return;\n\
-            pager.classList.remove('opacity-0');\n\
-            clearTimeout(fade);\n\
-            fade = setTimeout(() => {\n\
-              if (!jump?.open) pager.classList.add('opacity-0');\n\
-            }, 1500);\n\
-          };\n\
-\n\
-          const sync = (a) => {\n\
-            if (label) label.textContent = `${a + 1} / ${pages}`;\n\
-            if (prev) prev.disabled = a <= 0;\n\
-            if (next) next.disabled = a >= pages - 1;\n\
-            aimInspect(a);\n\
-            jumpList?.querySelectorAll('a[data-page]').forEach((row) => {\n\
-              const here = Number(row.dataset.page) === a;\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-              row.classList.toggle('menu-active', here);\n\
-              row.classList.toggle('active', here);\n\
-            });\n\
-            reveal();\n\
-          };\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-          let mount = null, at = 0;\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-          const addr = f.repo && f.name\n\
-            ? f.repo + (f.ref ? '@' + f.ref : '') + ':' + f.name\n\
-            : '';\n\
-\n\
-\n\
- \n\
-          const aimInspect = (a) => {\n\
-            if (!addr || !ctx?.links || stale()) return;\n\
-            ctx.links([{\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-              l: pages > 1 ? `Workbench p${a + 1}` : 'Workbench',\n\
-              i: 'ph-magnifying-glass-plus',\n\
-              u: sitePage('pdf-inspect.html') + '#gh=' + addr + (pages > 1 ? '&page=' + (a + 1) : ''),\n\
-            }]);\n\
-          };\n\
-\n\
-          mount = await window.pdf.flow(look, stage, {\n\
-            alive: () => !stale(),\n\
- \n\
- \n\
-\n\
-            onPage: (i) => { at = i; sync(i); },\n\
- \n\
- \n\
-\n\
-            onScroll: () => reveal(),\n\
-            onZoom: (z) => {\n\
-              if (!zoomPill) return;\n\
-              zoomPill.classList.toggle('hidden', Math.abs(z - 1) < 0.001);\n\
-              if (zoomLevel) zoomLevel.textContent = Math.round(z * 100) + '%';\n\
-            },\n\
-          });\n\
-          if (stale() || !mount) return;\n\
-          root.__pdfFlow = mount;\n\
- \n\
-\n\
-          zoomReset?.addEventListener('click', () => mount?.fit());\n\
-          sync(0);\n\
-          msg.classList.add('hidden');\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-          prev?.addEventListener('click', () => mount && mount.go(mount.active() - 1));\n\
-          next?.addEventListener('click', () => mount && mount.go(mount.active() + 1));\n\
-\n\
- \n\
-\n\
- \n\
-          if (jump && jumpList) {\n\
-            jump.addEventListener('toggle', () => {\n\
-              if (!jump.open) { reveal(); return; }\n\
-              clearTimeout(fade);\n\
-              if (!jumpList.childElementCount) {\n\
-                const frag = document.createDocumentFragment();\n\
-                for (let i = 0; i < pages; i++) {\n\
-                  const li = document.createElement('li');\n\
-                  const a = document.createElement('a');\n\
-                  a.dataset.page = String(i);\n\
-                  a.className = 'font-mono tabular-nums';\n\
-                  a.textContent = `Page ${i + 1}`;\n\
-                  a.addEventListener('click', () => {\n\
-                    jump.open = false;\n\
-                    mount?.go(i);\n\
-                  });\n\
-                  li.append(a);\n\
-                  frag.append(li);\n\
-                }\n\
-                jumpList.append(frag);\n\
-              }\n\
-              sync(mount ? mount.active() : at);\n\
- \n\
-\n\
-              jumpList.querySelector('a.active')?.scrollIntoView({ block: 'center' });\n\
-            });\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-            stage.addEventListener('pointerdown', (e) => {\n\
-              if (jump.open && !jump.contains(e.target)) jump.open = false;\n\
-            });\n\
-          }\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-          const findToggle = (() => {\n\
-            const b = document.createElement('button');\n\
-            b.type = 'button';\n\
-            b.dataset.titleTip = 'Find in document';\n\
-            b.dataset.pdf = 'findtoggle';\n\
-            b.className = 'viewer-pdf-findtoggle absolute right-3 top-3 z-20 btn btn-xs btn-circle '\n\
-                        + 'border-base-300 bg-base-100/90 shadow-lg backdrop-blur';\n\
-            b.innerHTML = '<i class=\"ph ph-magnifying-glass\"></i>';\n\
-            stage.append(b);\n\
-            return b;\n\
-          })();\n\
-          const findBar = (() => {\n\
-            const wrap = document.createElement('div');\n\
-            wrap.dataset.pdf = 'findbar';\n\
-            wrap.className = 'viewer-pdf-findbar hidden absolute right-3 top-3 z-30 '\n\
-                           + 'flex items-center gap-1 rounded-full border border-base-300 '\n\
-                           + 'bg-base-100/90 px-1.5 py-1 shadow-lg backdrop-blur';\n\
-            wrap.innerHTML = `\n\
-              <i class=\"ph ph-magnifying-glass text-base-content/50 pl-1\"></i>\n\
-              <input data-pdf=\"findinput\" type=\"text\" placeholder=\"Find\" spellcheck=\"false\"\n\
-                     class=\"input input-xs w-32 border-0 bg-transparent px-1 focus:outline-none\" />\n\
-              <span data-pdf=\"findcount\" class=\"min-w-[3.5rem] px-1 text-center font-mono text-xs\n\
-                    tabular-nums text-base-content/50\"></span>\n\
-              <button data-pdf=\"findprev\" type=\"button\" data-title-tip=\"Previous match\"\n\
-                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-up\"></i></button>\n\
-              <button data-pdf=\"findnext\" type=\"button\" data-title-tip=\"Next match\"\n\
-                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-down\"></i></button>\n\
-              <button data-pdf=\"findclose\" type=\"button\" data-title-tip=\"Close (Esc)\"\n\
-                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-x\"></i></button>`;\n\
-            stage.append(wrap);\n\
-            return wrap;\n\
-          })();\n\
-          const findInput = el('findinput'), findCount = el('findcount');\n\
-          const findPrev = el('findprev'), findNext = el('findnext'), findClose = el('findclose');\n\
-\n\
-          let findSeq = 0, findTimer = 0, capped = false;\n\
-          const showCount = () => {\n\
-            const n = mount.findCount(), all = n + (capped ? '+' : '');\n\
-            if (!findInput.value.trim()) { findCount.textContent = ''; }\n\
-            else if (!n) { findCount.textContent = 'None'; }\n\
-            else { findCount.textContent = `${mount.activeFind() + 1}/${all}`; }\n\
-            const none = !n;\n\
-            if (findPrev) findPrev.disabled = none;\n\
-            if (findNext) findNext.disabled = none;\n\
-          };\n\
- \n\
-\n\
-          const runSearch = async (q) => {\n\
-            const mine = ++findSeq;\n\
-            if (!q.trim()) { mount.findClear(); showCount(); return; }\n\
-            let res;\n\
-            try { res = await look.find(q); } catch (e) {\n\
-              if (stale() || mine !== findSeq) return;\n\
-              window.__note?.(e, { where: 'alpineComponents/viewer.js', why: 'The text of ' + f.name + ' was not read, so it cannot be searched' });\n\
-              mount.findClear(); showCount();\n\
-              findCount.textContent = 'Not read';\n\
-              return;\n\
-            }\n\
-            if (stale() || mine !== findSeq) return;\n\
-            capped = !!res.capped;\n\
-            mount.find(res.hits, 0);\n\
-            if (res.count) mount.findGo(0);\n\
-            showCount();\n\
-          };\n\
-          findInput.addEventListener('input', () => {\n\
-            clearTimeout(findTimer);\n\
-            findTimer = setTimeout(() => { if (!stale()) runSearch(findInput.value); }, 160);\n\
-          });\n\
-          const step = (d) => { if (mount.findCount()) { mount.findGo(mount.activeFind() + d); showCount(); } };\n\
-          findNext.addEventListener('click', () => step(1));\n\
-          findPrev.addEventListener('click', () => step(-1));\n\
-          findInput.addEventListener('keydown', (e) => {\n\
-            if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }\n\
-            else if (e.key === 'Escape') { e.preventDefault(); closeFind(); }\n\
-\n\
-            e.stopPropagation();\n\
-          });\n\
-          const openFind = () => {\n\
-            findBar.classList.remove('hidden');\n\
-            findToggle.classList.add('hidden');\n\
-            findInput.focus();\n\
-            findInput.select();\n\
-            if (findInput.value.trim()) runSearch(findInput.value);\n\
-          };\n\
-          const closeFind = () => {\n\
-            clearTimeout(findTimer);\n\
-            findSeq++;\n\
-            mount.findClear();\n\
-            findBar.classList.add('hidden');\n\
-            findToggle.classList.remove('hidden');\n\
-            findCount.textContent = '';\n\
-          };\n\
-          findToggle.addEventListener('click', openFind);\n\
-          findClose.addEventListener('click', closeFind);\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-          stage.tabIndex = 0;\n\
-          stage.style.outline = 'none';\n\
-          stage.addEventListener('pointerdown', (e) => {\n\
-            if (!findBar.contains(e.target) && !findToggle.contains(e.target)) {\n\
-              stage.focus({ preventScroll: true });\n\
-            }\n\
-          }, true);\n\
-          stage.addEventListener('keydown', (e) => {\n\
-            if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {\n\
-              e.preventDefault();\n\
-              openFind();\n\
-            }\n\
-          });\n\
-        } catch (e) {\n\
-          fail(e?.reader ? e.message : 'Could not read the PDF: ' + ((e && e.message) || String(e)));\n\
-        }\n\
-      }\n\
     },\n\
     {\n\
 \n\
@@ -96168,7 +95685,6 @@ const ViewRegistry = {\n\
             return esc(t.length > CELL_MAX ? t.slice(0, CELL_MAX - 1) + '…' : t);\n\
           };\n\
 \n\
-\n\
  \n\
  \n\
           const mSource = () => queries.length\n\
@@ -96416,7 +95932,6 @@ const ViewRegistry = {\n\
 \n\
           const sheetIn = (sh) => !!picked.sheets.get(sh.name)?.size;\n\
           const sheetNever = (name) => !!reception?.never?.includes(name);\n\
-\n\
 \n\
           const objectBtn = (o) => {\n\
             const on = picked.objects.has(o.id);\n\
@@ -99978,9 +99493,25 @@ const ViewRegistry = {\n\
     });\n\
   },\n\
 \n\
+\n\
+\n\
+\n\
+\n\
+  joinKit(key) {\n\
+    if (!joined.has(key)) joined.set(key, (async () => {\n\
+      const { path, ns } = VIEW_KITS[key];\n\
+      await viewerGh()?.load?.(path, { retry: true });\n\
+      const { modes = {}, ...members } = window[ns](this);\n\
+      Object.assign(this, members);\n\
+      for (const id in modes) Object.assign(this.modules.find(m => m.id === id), modes[id]);\n\
+    })().catch(e => { joined.delete(key); throw e; }));\n\
+    return joined.get(key);\n\
+  },\n\
+\n\
+ \n\
   async prepare(moduleId) {\n\
     const mod = this.modules.find(m => m.id === moduleId);\n\
-    if (mod?.assets) await Promise.all(mod.assets.map(asset => this.loadAsset(asset)));\n\
+    await Promise.all([...(mod?.assets || []).map(asset => this.loadAsset(asset)), ...(mod?.kits || []).map(key => this.joinKit(key))]);\n\
     return mod;\n\
   }\n\
 };\n\
@@ -192839,6 +192370,514 @@ ${body.outerHTML}\n\
   const queued = window.__viewDeclarationQueue;\n\
   if (Array.isArray(queued)) for (const [id, entry] of queued.splice(0)) api.declare(id, entry);\n\
 })();\n\
+",
+  "lib/kits/viewer-pdf.js": " \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+window.ViewerPdf = (ViewRegistry) => ({\n\
+  modes: {\n\
+    pdf: {\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+      render: () => `<div data-pdf=\"root\" class=\"h-full w-full\">\n\
+        <div data-pdf=\"stage\" class=\"h-full w-full relative bg-base-200\">\n\
+          <div data-pdf=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
+            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Reading the PDF…</span>\n\
+          </div>\n\
+        </div>\n\
+      </div>`,\n\
+      after: async (f, ctx) => {\n\
+        const root = ctx?.root?.querySelector('[data-pdf=\"root\"]');\n\
+        if (!root) return;\n\
+        const el = (k) => root.querySelector(`[data-pdf=\"${k}\"]`);\n\
+        const stage = el('stage'), msg = el('msg');\n\
+        if (!stage || !msg) return;\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+        const stale = () => !ctx.alive();\n\
+        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
+\n\
+        try {\n\
+          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
+\n\
+\n\
+ \n\
+\n\
+          if (!window.pdf) await ViewRegistry.loadLib('kits/pdf.js');\n\
+          if (stale()) return;\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+          const look = await window.pdf.firstLook(bytes);\n\
+          if (stale()) return;\n\
+\n\
+          const pages = look.pages;\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+          ctx?.report?.(`${window.Traffic.fmtBytes(size)}`);\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+          const pager = pages > 1 ? (() => {\n\
+            const wrap = document.createElement('div');\n\
+            wrap.className = 'viewer-pdf-pager pointer-events-none absolute inset-x-0 bottom-3 z-20 '\n\
+                           + 'flex justify-center opacity-0 transition-opacity duration-300';\n\
+            wrap.innerHTML = `\n\
+              <div class=\"pointer-events-auto flex items-center gap-0.5 rounded-full border border-base-300\n\
+                          bg-base-100/90 px-1 py-0.5 shadow-lg backdrop-blur\">\n\
+                <button data-pdf=\"prev\" type=\"button\" data-title-tip=\"Previous page\"\n\
+                        class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-left\"></i></button>\n\
+                <details data-pdf=\"jump\" class=\"dropdown dropdown-top dropdown-center\">\n\
+                  <summary class=\"btn btn-xs btn-ghost rounded-full px-2 font-mono tabular-nums\"\n\
+                           data-title-tip=\"Jump to a page\"><span data-pdf=\"page\">1 / 1</span></summary>\n\
+                  <ul data-pdf=\"jumplist\" class=\"dropdown-content menu mb-2 max-h-64 w-32 flex-nowrap\n\
+                      overflow-y-auto overscroll-contain rounded-box border border-base-300\n\
+                      bg-base-200 p-2 shadow-xl\"></ul>\n\
+                </details>\n\
+                <button data-pdf=\"next\" type=\"button\" data-title-tip=\"Next page\"\n\
+                        class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-right\"></i></button>\n\
+              </div>`;\n\
+            stage.append(wrap);\n\
+            return wrap;\n\
+          })() : null;\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+          const zoomPill = (() => {\n\
+            const wrap = document.createElement('div');\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+            wrap.className = 'viewer-pdf-zoom hidden absolute bottom-3 left-3 z-20';\n\
+            wrap.innerHTML = `\n\
+              <button data-pdf=\"zoomreset\" type=\"button\" data-title-tip=\"Fit to width\"\n\
+                      class=\"btn btn-xs gap-1 rounded-full border-base-300 bg-base-100/90\n\
+                             font-mono tabular-nums shadow-lg backdrop-blur\">\n\
+                <i class=\"ph ph-arrows-in-simple\"></i><span data-pdf=\"zoomlevel\">100%</span>\n\
+              </button>`;\n\
+            stage.append(wrap);\n\
+            return wrap;\n\
+          })();\n\
+\n\
+          const label = el('page'), prev = el('prev'), next = el('next');\n\
+          const jump = el('jump'), jumpList = el('jumplist');\n\
+          const zoomLevel = el('zoomlevel'), zoomReset = el('zoomreset');\n\
+\n\
+ \n\
+ \n\
+ \n\
+          let fade = 0;\n\
+          const reveal = () => {\n\
+            if (!pager) return;\n\
+            pager.classList.remove('opacity-0');\n\
+            clearTimeout(fade);\n\
+            fade = setTimeout(() => {\n\
+              if (!jump?.open) pager.classList.add('opacity-0');\n\
+            }, 1500);\n\
+          };\n\
+\n\
+          const sync = (a) => {\n\
+            if (label) label.textContent = `${a + 1} / ${pages}`;\n\
+            if (prev) prev.disabled = a <= 0;\n\
+            if (next) next.disabled = a >= pages - 1;\n\
+            aimInspect(a);\n\
+            jumpList?.querySelectorAll('a[data-page]').forEach((row) => {\n\
+              const here = Number(row.dataset.page) === a;\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+              row.classList.toggle('menu-active', here);\n\
+              row.classList.toggle('active', here);\n\
+            });\n\
+            reveal();\n\
+          };\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+          let mount = null, at = 0;\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+          const addr = f.repo && f.name\n\
+            ? f.repo + (f.ref ? '@' + f.ref : '') + ':' + f.name\n\
+            : '';\n\
+\n\
+\n\
+ \n\
+          const aimInspect = (a) => {\n\
+            if (!addr || !ctx?.links || stale()) return;\n\
+            ctx.links([{\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+              l: pages > 1 ? `Workbench p${a + 1}` : 'Workbench',\n\
+              i: 'ph-magnifying-glass-plus',\n\
+              u: ViewRegistry.sitePage('pdf-inspect.html') + '#gh=' + addr + (pages > 1 ? '&page=' + (a + 1) : ''),\n\
+            }]);\n\
+          };\n\
+\n\
+          mount = await window.pdf.flow(look, stage, {\n\
+            alive: () => !stale(),\n\
+ \n\
+ \n\
+\n\
+            onPage: (i) => { at = i; sync(i); },\n\
+ \n\
+ \n\
+\n\
+            onScroll: () => reveal(),\n\
+            onZoom: (z) => {\n\
+              if (!zoomPill) return;\n\
+              zoomPill.classList.toggle('hidden', Math.abs(z - 1) < 0.001);\n\
+              if (zoomLevel) zoomLevel.textContent = Math.round(z * 100) + '%';\n\
+            },\n\
+          });\n\
+          if (stale() || !mount) return;\n\
+          root.__pdfFlow = mount;\n\
+ \n\
+\n\
+          zoomReset?.addEventListener('click', () => mount?.fit());\n\
+          sync(0);\n\
+          msg.classList.add('hidden');\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+          prev?.addEventListener('click', () => mount && mount.go(mount.active() - 1));\n\
+          next?.addEventListener('click', () => mount && mount.go(mount.active() + 1));\n\
+\n\
+ \n\
+\n\
+ \n\
+          if (jump && jumpList) {\n\
+            jump.addEventListener('toggle', () => {\n\
+              if (!jump.open) { reveal(); return; }\n\
+              clearTimeout(fade);\n\
+              if (!jumpList.childElementCount) {\n\
+                const frag = document.createDocumentFragment();\n\
+                for (let i = 0; i < pages; i++) {\n\
+                  const li = document.createElement('li');\n\
+                  const a = document.createElement('a');\n\
+                  a.dataset.page = String(i);\n\
+                  a.className = 'font-mono tabular-nums';\n\
+                  a.textContent = `Page ${i + 1}`;\n\
+                  a.addEventListener('click', () => {\n\
+                    jump.open = false;\n\
+                    mount?.go(i);\n\
+                  });\n\
+                  li.append(a);\n\
+                  frag.append(li);\n\
+                }\n\
+                jumpList.append(frag);\n\
+              }\n\
+              sync(mount ? mount.active() : at);\n\
+ \n\
+\n\
+              jumpList.querySelector('a.active')?.scrollIntoView({ block: 'center' });\n\
+            });\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+            stage.addEventListener('pointerdown', (e) => {\n\
+              if (jump.open && !jump.contains(e.target)) jump.open = false;\n\
+            });\n\
+          }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+          const findToggle = (() => {\n\
+            const b = document.createElement('button');\n\
+            b.type = 'button';\n\
+            b.dataset.titleTip = 'Find in document';\n\
+            b.dataset.pdf = 'findtoggle';\n\
+            b.className = 'viewer-pdf-findtoggle absolute right-3 top-3 z-20 btn btn-xs btn-circle '\n\
+                        + 'border-base-300 bg-base-100/90 shadow-lg backdrop-blur';\n\
+            b.innerHTML = '<i class=\"ph ph-magnifying-glass\"></i>';\n\
+            stage.append(b);\n\
+            return b;\n\
+          })();\n\
+          const findBar = (() => {\n\
+            const wrap = document.createElement('div');\n\
+            wrap.dataset.pdf = 'findbar';\n\
+            wrap.className = 'viewer-pdf-findbar hidden absolute right-3 top-3 z-30 '\n\
+                           + 'flex items-center gap-1 rounded-full border border-base-300 '\n\
+                           + 'bg-base-100/90 px-1.5 py-1 shadow-lg backdrop-blur';\n\
+            wrap.innerHTML = `\n\
+              <i class=\"ph ph-magnifying-glass text-base-content/50 pl-1\"></i>\n\
+              <input data-pdf=\"findinput\" type=\"text\" placeholder=\"Find\" spellcheck=\"false\"\n\
+                     class=\"input input-xs w-32 border-0 bg-transparent px-1 focus:outline-none\" />\n\
+              <span data-pdf=\"findcount\" class=\"min-w-[3.5rem] px-1 text-center font-mono text-xs\n\
+                    tabular-nums text-base-content/50\"></span>\n\
+              <button data-pdf=\"findprev\" type=\"button\" data-title-tip=\"Previous match\"\n\
+                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-up\"></i></button>\n\
+              <button data-pdf=\"findnext\" type=\"button\" data-title-tip=\"Next match\"\n\
+                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-down\"></i></button>\n\
+              <button data-pdf=\"findclose\" type=\"button\" data-title-tip=\"Close (Esc)\"\n\
+                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-x\"></i></button>`;\n\
+            stage.append(wrap);\n\
+            return wrap;\n\
+          })();\n\
+          const findInput = el('findinput'), findCount = el('findcount');\n\
+          const findPrev = el('findprev'), findNext = el('findnext'), findClose = el('findclose');\n\
+\n\
+          let findSeq = 0, findTimer = 0, capped = false;\n\
+          const showCount = () => {\n\
+            const n = mount.findCount(), all = n + (capped ? '+' : '');\n\
+            if (!findInput.value.trim()) { findCount.textContent = ''; }\n\
+            else if (!n) { findCount.textContent = 'None'; }\n\
+            else { findCount.textContent = `${mount.activeFind() + 1}/${all}`; }\n\
+            const none = !n;\n\
+            if (findPrev) findPrev.disabled = none;\n\
+            if (findNext) findNext.disabled = none;\n\
+          };\n\
+ \n\
+\n\
+          const runSearch = async (q) => {\n\
+            const mine = ++findSeq;\n\
+            if (!q.trim()) { mount.findClear(); showCount(); return; }\n\
+            let res;\n\
+            try { res = await look.find(q); } catch (e) {\n\
+              if (stale() || mine !== findSeq) return;\n\
+              window.__note?.(e, { where: 'kits/viewer-pdf.js', why: 'The text of ' + f.name + ' was not read, so it cannot be searched' });\n\
+              mount.findClear(); showCount();\n\
+              findCount.textContent = 'Not read';\n\
+              return;\n\
+            }\n\
+            if (stale() || mine !== findSeq) return;\n\
+            capped = !!res.capped;\n\
+            mount.find(res.hits, 0);\n\
+            if (res.count) mount.findGo(0);\n\
+            showCount();\n\
+          };\n\
+          findInput.addEventListener('input', () => {\n\
+            clearTimeout(findTimer);\n\
+            findTimer = setTimeout(() => { if (!stale()) runSearch(findInput.value); }, 160);\n\
+          });\n\
+          const step = (d) => { if (mount.findCount()) { mount.findGo(mount.activeFind() + d); showCount(); } };\n\
+          findNext.addEventListener('click', () => step(1));\n\
+          findPrev.addEventListener('click', () => step(-1));\n\
+          findInput.addEventListener('keydown', (e) => {\n\
+            if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }\n\
+            else if (e.key === 'Escape') { e.preventDefault(); closeFind(); }\n\
+\n\
+            e.stopPropagation();\n\
+          });\n\
+          const openFind = () => {\n\
+            findBar.classList.remove('hidden');\n\
+            findToggle.classList.add('hidden');\n\
+            findInput.focus();\n\
+            findInput.select();\n\
+            if (findInput.value.trim()) runSearch(findInput.value);\n\
+          };\n\
+          const closeFind = () => {\n\
+            clearTimeout(findTimer);\n\
+            findSeq++;\n\
+            mount.findClear();\n\
+            findBar.classList.add('hidden');\n\
+            findToggle.classList.remove('hidden');\n\
+            findCount.textContent = '';\n\
+          };\n\
+          findToggle.addEventListener('click', openFind);\n\
+          findClose.addEventListener('click', closeFind);\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+          stage.tabIndex = 0;\n\
+          stage.style.outline = 'none';\n\
+          stage.addEventListener('pointerdown', (e) => {\n\
+            if (!findBar.contains(e.target) && !findToggle.contains(e.target)) {\n\
+              stage.focus({ preventScroll: true });\n\
+            }\n\
+          }, true);\n\
+          stage.addEventListener('keydown', (e) => {\n\
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {\n\
+              e.preventDefault();\n\
+              openFind();\n\
+            }\n\
+          });\n\
+        } catch (e) {\n\
+          fail(e?.reader ? e.message : 'Could not read the PDF: ' + ((e && e.message) || String(e)));\n\
+        }\n\
+      }\n\
+    },\n\
+  },\n\
+});\n\
 ",
   "lib/kits/watch-feed.js": "\n\
  \n\
