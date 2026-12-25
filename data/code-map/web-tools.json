@@ -854,8 +854,8 @@
    "path": "lib/alpineComponents/compactions.js",
    "layer": "component",
    "family": "alpineComponents/compactions",
-   "lines": 843,
-   "bytes": 41915,
+   "lines": 851,
+   "bytes": 42430,
    "tests": 2,
    "bundle": {
     "app": {
@@ -1143,8 +1143,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13625,
-   "bytes": 883892,
+   "lines": 13623,
+   "bytes": 883659,
    "tests": 55,
    "bundle": {
     "app": {
@@ -2712,7 +2712,7 @@
    "layer": "component",
    "family": "alpineComponents/session-repos",
    "lines": 449,
-   "bytes": 27029,
+   "bytes": 27009,
    "tests": 1,
    "bundle": {
     "app": {
