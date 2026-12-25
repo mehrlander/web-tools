@@ -62687,29 +62687,17 @@ ${DIFF_ROWS}\n\
 \n\
 \n\
  \n\
+ \n\
+ \n\
+ \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
 \n\
  \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -62774,8 +62762,8 @@ document.addEventListener('alpine:init', function() {\n\
     if (!files || d.status === 'behind' || d.status === 'diverged' || files.length >= 300) return null;\n\
     return files.flatMap(f => [f.filename, f.previous_filename].filter(Boolean));\n\
   };\n\
- \n\
 \n\
+ \n\
   const CHARTERS = new Map();\n\
   const { selRef, inlineMd, sheetMarked } = window.MapUi;\n\
  \n\
@@ -62836,8 +62824,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -62913,9 +62899,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
       chartTip: null,\n\
- \n\
-\n\
-\n\
       sfQ: '',\n\
 \n\
       template: `\n\
@@ -63133,8 +63116,6 @@ document.addEventListener('alpine:init', function() {\n\
         this.$watch('sfQ', () => this.sfRun());\n\
         this.$watch(() => [window.__app?.programBoard, window.__app?.programPick].join('\\n'), () => this.syncBoard());\n\
         if (window.__app?.programBoard || window.__app?.programPick) this.syncBoard();\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -63207,6 +63188,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  });\n\
+\n\
+ \n\
         window.ViewDeclarations?.declare?.('program', { refresh: [{\n\
           label: 'Read the program again', kind: 're-read', run: () => this.refresh() }] });\n\
       },\n\
@@ -63332,15 +63315,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
- \n\
-\n\
       searchable(p){ return !!p && p.repo === HOME && p.name === SESSION_SEARCH; },\n\
       sfOn(p){ return this.searchable(p) && String(this.sfQ || '').trim().length >= 2; },\n\
+\n\
       sfDay(day){\n\
         if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day || '') || isNaN(new Date(day))) return '';\n\
         return dayWords(day, +day.slice(0, 4) === new Date().getFullYear() ? {} : { year: 'numeric' });\n\
       },\n\
-\n\
 \n\
       peek(p, file){ return file ? (window.SourcePeek?.addr(p.repo, p.ref || 'main', file) || null) : null; },\n\
 \n\
@@ -63370,6 +63351,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (!window.LinkRoute?.follow({ preventDefault(){} }, href)) window.location.href = href;\n\
       },\n\
 \n\
+\n\
       loadPage(p){\n\
         this.loadCharter(p);\n\
         this.loadCommits(p);\n\
@@ -63380,11 +63362,9 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
  \n\
       charterMd(p, s, plain){\n\
         return inlineMd(s, h => {\n\
@@ -63507,10 +63487,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
+\n\
  \n\
 \n\
-\n\
-\n\
+ \n\
 \n\
       activityOf(p){ return this.activity[p.key] || { state: 'loading', commits: [], read: [], total: 0 }; },\n\
       loadActivity(p){\n\
@@ -63527,22 +63507,15 @@ document.addEventListener('alpine:init', function() {\n\
           return { commits: [...bySha.values()], read: paths.filter(f => !lost.has(f)), left: window.GH.leftOut(unread, 'path') };\n\
         }, { none });\n\
       },\n\
-\n\
  \n\
 \n\
       programTip(p){\n\
         return window.AuthoredTip.tip('program', { what: 'name', source: (p?.repo ? p.repo + ' ' : '') + '.web-tools.json programs' });\n\
       },\n\
 \n\
-      openTipItem(it){\n\
-        const p = this.chartTip?.body?.program;\n\
-        this.closeChartTip();\n\
-        if (p && it?.file) this.openFile(p, it.file, it.name);\n\
-      },\n\
-\n\
- \n\
  \n\
 \n\
+ \n\
       railAll(p){\n\
         const raw = x => x?.length ? (window.Alpine?.raw ? window.Alpine.raw(x) : x) : RAIL_NONE;\n\
         const A = raw(this.commitsOf(p).rows), B = raw(this.activityOf(p).commits), C = raw(this.charterOf(p).areas);\n\
@@ -63712,6 +63685,12 @@ document.addEventListener('alpine:init', function() {\n\
         tipT = setTimeout(() => this.closeChartTip(), 240);\n\
       },\n\
       closeChartTip(){ clearTimeout(tipT); this.chartTip = null; },\n\
+\n\
+      openTipItem(it){\n\
+        const p = this.chartTip?.body?.program;\n\
+        this.closeChartTip();\n\
+        if (p && it?.file) this.openFile(p, it.file, it.name);\n\
+      },\n\
 \n\
 \n\
 \n\
@@ -144023,7 +144002,6 @@ window.ProgramProgress = {\n\
  \n\
 window.ProgramRail = {\n\
   seats({ pc, wash, RAIL_STEP }) {\n\
-\n\
  \n\
  \n\
  \n\
@@ -144031,7 +144009,8 @@ window.ProgramRail = {\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
     const railHead = (icon, label, tab, count, rest = '', countTip = '') => `\n\
                     <div class=\"shrink-0 flex items-center gap-1.5 min-w-0 h-9 px-3 text-xs leading-4 text-base-content/50\" data-rail-head>\n\
                       <button type=\"button\" @click=\"setTab('${tab}')\" class=\"shrink-0 inline-flex items-center gap-1 font-medium rounded-sm transition-colors hover:text-primary\"\n\
@@ -144158,10 +144137,8 @@ window.ProgramRail = {\n\
  \n\
  \n\
 \n\
-\n\
  \n\
-\n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -144169,6 +144146,10 @@ window.ProgramRail = {\n\
 \n\
 const searchKinds = { title: ['ph-text-t', 'Title'], summary: ['ph-text-align-left', 'Summary'], ask: ['ph-chat-teardrop-text', 'Ask'],\n\
   files: ['ph-file', 'Files'], branch: ['ph-git-branch', 'Branch or repo'], said: ['ph-chats', 'Said in the conversation'], other: ['ph-hash', 'Other'] };\n\
+\n\
+ \n\
+const FINDS_PATH = 'lists/finds.json', FINDS = new Map();\n\
+\n\
 window.ProgramSearch = {\n\
   seats() {\n\
     const { mapChip: chip, mapChipOn: chipOn, mapChipOff: chipOff } = window.MapUi;\n\
@@ -144270,12 +144251,13 @@ window.ProgramSearch = {\n\
   },\n\
   members({ HUB, job }) {\n\
     const { inlineMd } = window.MapUi;\n\
- \n\
-    const FINDS_PATH = 'lists/finds.json', FINDS = new Map();\n\
 \n\
  \n\
     let searches = 0, seated = false;\n\
     return {\n\
+\n\
+\n\
+ \n\
       sf: { q: '', ran: false, busy: false, err: '', kind: 'text', find: '', older: false, reach: null,\n\
             named: [], finds: [], hits: [], shown: 30 },\n\
       sfSeats: {},\n\
@@ -144285,6 +144267,9 @@ window.ProgramSearch = {\n\
       sfClear(){ this.sfQ = ''; searches++; this.sf = this.sfBlank(); },\n\
       sfOlder(){ this.sf.older = !this.sf.older; return this.sfRun(true); },\n\
       sfOpenSearch(){ if (this.sf.q) window.__app?.goSearch?.({ q: this.sf.q, mode: 'sessions' }); },\n\
+ \n\
+ \n\
+\n\
       async sfRun(force = false){\n\
         const q = String(this.sfQ || '').trim();\n\
         if (q.length < 2) { searches++; this.sf = this.sfBlank(); return; }\n\
@@ -144747,9 +144732,8 @@ window.ProgramTalk = {\n\
     return pn;\n\
   };\n\
  \n\
+\n\
  \n\
-\n\
-\n\
 \n\
   const HOME = 'mehrlander/web-tools-private';\n\
   const STRAY_WARNED = new Set();\n\
