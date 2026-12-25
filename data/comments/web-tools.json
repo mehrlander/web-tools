@@ -35989,6 +35989,10 @@
 "registration makes daisyUI's colours resolve in any utility family here."
 ],["docs/showing-mechanisms.csv","docs/fab-signals.csv"],[]],
 
+["comment","The two versions under trial, picked by ?showLayout= or the tab's switch.",[],[]],
+
+["comment","On a phone a cell carries its column's label, since the head row is gone.",[],[]],
+
 ["comment",[
 "The Showing tab's prose frame: the argument behind the manifest, listed",
 "in the tab's About as its reference."
@@ -35996,13 +36000,15 @@
 
 ["comment",[
 "── Showing: how content moves, renders, and gets looked at ────",
-"One list over a strip of cards (html-style rule 11, the",
-"linked-swiper kit). The list runs the links that show a change",
-"(docs/showing-mechanisms.csv), then the address grammar,",
-"toss-render's delivery modes and toss routes, the surfaces that",
-"read a paste, and the file kinds a renderer recognizes. A row is",
-"one line; its card holds the rest and names the row's source."
-],["docs/showing-mechanisms.csv"],[]],
+"Three questions, one table each: which link to send, over the",
+"address forms and reader pages it uses; how a file opens; and",
+"what a paste turns into. A row opens its card in the deck, which",
+"steps through every row of the six files."
+],[],[]],
+
+["comment","Version A: the links compared in one table, each over its address forms.",[],[]],
+
+["comment","Version B: each link in the square its two marks give it, beside what the picked one opens.",[],[]],
 
 ["comment",[
 "── FAB: what the FAB says about the view in front of the reader ──",
@@ -36014,7 +36020,9 @@
 ],["docs/fab-signals.csv"],[]],
 
 ["comment",[
-"the Showing row in view, as `group:key`",
+"the question in view, a showQuestions key",
+"version B's picked link",
+"the row last opened, marked in its table",
 "the FAB tab's row in view, a signal's key",
 "each Showing file's text, for the row its tip peeks"
 ],[],[]],
@@ -36055,6 +36063,29 @@
 ],[],[]],
 
 ["comment",[
+"The links, each with the address forms that carry content its way: a",
+"link's own format names one form (#gh=, #gz=), and every form with the",
+"same `carries` goes with it. Two keys for one form share a line."
+],[],[]],
+
+["comment",[
+"Version B's squares: a link sits where its two marks put it. One that",
+"reaches merged work alone needs no token, so its square runs down both",
+"rows, and the row with neither mark, a screenshot, is for what is left."
+],[],[]],
+
+["comment",[
+"The mode a kind opens in, and its reader page where that is not the toss",
+"itself, which the row's links already name."
+],[],[]],
+
+["comment","Two keys that take the same value are one form: #url= and its alias #u=.",[],[]],
+
+["comment","On one column the picked link's detail is under the grid, so a tap goes to it.",[],[]],
+
+["comment","Every row of the six files, one card at a time, from the row tapped.",[],[]],
+
+["comment",[
 "The two marks a link carries, labelled by docs/vocabularies.csv",
 "once it has loaded and by their keys until then."
 ],["docs/vocabularies.csv"],[]],
@@ -36071,10 +36102,7 @@
 
 ["comment","An address to copy: one line that scrolls inside itself.",[],[]],
 
-["comment",[
-"One list and one strip, for either tab: Peeves' wiring (peeveMount),",
-"with the rows, the selection and the card the tab's own."
-],[],[]],
+["comment","The FAB tab's list and strip: Peeves' wiring (peeveMount).",[],[]],
 
 ["comment","Full screen there is no head row, so the card names its row.",[],[]],
 

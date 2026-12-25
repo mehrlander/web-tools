@@ -2078,17 +2078,17 @@
    "path": "lib/alpineComponents/map-showing.js",
    "layer": "component",
    "family": "alpineComponents/map-showing",
-   "lines": 400,
-   "bytes": 27000,
+   "lines": 560,
+   "bytes": 40000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 24000,
-     "gz": 7000
+     "raw": 37000,
+     "gz": 9900
     },
     "lib": {
-     "raw": 24000,
-     "gz": 7000
+     "raw": 37000,
+     "gz": 9900
     }
    },
    "reads": [

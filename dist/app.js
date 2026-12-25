@@ -52720,8 +52720,21 @@ function registerMapShowing() {\n\
   Alpine.data('mapShowing', function () {\n\
     const {\n\
       useRef, ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS, ROUTES_KINDS, SUBJECTS,\n\
-      ROUTES_PASTE, selRef, FAB_SIGNALS,\n\
+      ROUTES_PASTE, selRef, FAB_SIGNALS, mapToolbar, mapChip, mapChipOn, mapChipOff, esc,\n\
     } = window.MapUi;\n\
+ \n\
+    const askedLayout = () => { try { return new URLSearchParams(location.search).get('showLayout') === 'b' ? 'b' : 'a'; } catch { return 'a'; } };\n\
+    const TABLE = 'grid grid-cols-1 gap-x-6 gap-y-1.5 items-start px-2';\n\
+    const LINKS_GRID = TABLE + ' @4xl:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_8.5rem_8.5rem]';\n\
+    const FILES_GRID = TABLE + ' @4xl:grid-cols-[minmax(0,13rem)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]';\n\
+    const PASTE_GRID = TABLE + ' @4xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_minmax(0,1fr)]';\n\
+    const HEAD = 'hidden @4xl:grid sticky top-0 z-10 bg-base-100 py-2 border-b border-base-300 text-sm text-base-content/60';\n\
+    const ROW = 'border-b border-base-300/70 py-2.5 text-base cursor-pointer hover:bg-base-200/60';\n\
+ \n\
+    const cell = (label, inner) => `<div class=\"min-w-0\"><div class=\"@4xl:hidden text-sm text-base-content/60\">${label}</div>${inner}</div>`;\n\
+    const NAME = 'text-left font-semibold cursor-pointer hover:text-primary';\n\
+    const LINE = 'underline decoration-base-content/30 underline-offset-4';\n\
+    const FORM = 'btn btn-sm btn-soft font-mono font-normal';\n\
 \n\
  \n\
  \n\
@@ -52757,42 +52770,101 @@ function registerMapShowing() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
           <section x-show=\"mapTab==='showing'\">\n\
             <div x-show=\"routesLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"routesErr\" class=\"text-base text-error font-mono\" x-text=\"routesErr\"></div>\n\
-            <div x-show=\"showGroups.length\" data-show-root data-pattern=\"linked-swiper\" data-at=\"show-strip\"\n\
-                 x-effect=\"mapTab === 'showing' && showIds && (propsReg, $nextTick(() => showMount($el, 'show')))\">\n\
-              <div data-show-list role=\"listbox\" aria-label=\"Showing\" data-slot=\"list\" data-part=\"list\">\n\
-                <template x-for=\"g in showGroups\" :key=\"g.key\">\n\
-                  <div role=\"group\" :aria-label=\"g.label\">\n\
-                    <h3 class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-2.5 py-1 text-sm font-semibold text-base-content/70\">\n\
-                      <span class=\"min-w-0 flex-1\" x-text=\"g.label\"></span>\n\
-                      <template x-for=\"o in (g.key === 'links' ? showOpens : [])\" :key=\"o.value\">\n\
-                        <i class=\"ph w-6 shrink-0 text-center text-base\" :class=\"o.icon\" :data-title-tip=\"o.label + ': ' + o.gloss\" :aria-label=\"o.label\"></i>\n\
-                      </template>\n\
-                    </h3>\n\
-                    <template x-for=\"r in g.rows\" :key=\"r.id\">\n\
-                      <div :data-row=\"r.id\" data-part=\"item\" role=\"option\" :tabindex=\"r.id === showSel ? 0 : -1\" :aria-selected=\"String(r.id === showSel)\"\n\
-                           class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-1 hover:bg-base-200 aria-selected:bg-primary/10\">\n\
-                        <span x-show=\"r.glyph\" class=\"w-5 shrink-0 text-center\" aria-hidden=\"true\" x-text=\"r.glyph\"></span>\n\
-                        <span class=\"min-w-0 flex-1 truncate text-base\" :class=\"r.mono && 'font-mono'\" x-text=\"r.title\"></span>\n\
-                        <template x-for=\"o in (r.m ? showOpens : [])\" :key=\"o.value\">\n\
-                          <i class=\"ph-bold w-6 shrink-0 text-center\" role=\"img\"\n\
-                             :class=\"opensHas(r.m, o.value) ? 'ph-check text-success' : 'ph-minus text-base-content/40'\"\n\
-                             :aria-label=\"o.label + (opensHas(r.m, o.value) ? ', yes' : ', no')\"></i>\n\
-                        </template>\n\
-                        <span x-show=\"r.aside\" class=\"shrink-0 font-mono text-sm text-base-content/60\" x-text=\"r.aside\"></span>\n\
-                      </div>\n\
+            <template x-if=\"routes\">\n\
+              <div data-at=\"show-strip\">\n\
+                ${mapToolbar('', `<div class=\"flex items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Question\" data-slot=\"frame:selector\">\n\
+                    <template x-for=\"q in showQuestions\" :key=\"q.k\">\n\
+                      <button type=\"button\" role=\"radio\" :aria-checked=\"showQ === q.k ? 'true' : 'false'\" @click=\"showQ = q.k\"\n\
+                              class=\"${mapChip} text-base\" :class=\"showQ === q.k ? '${mapChipOn}' : '${mapChipOff}'\">\n\
+                        <i class=\"ph text-lg\" :class=\"q.icon\"></i><span x-text=\"q.n\"></span></button>\n\
                     </template>\n\
+                  </div>`,\n\
+                  `<div class=\"join\" role=\"radiogroup\" aria-label=\"Version\" data-show-switch>\n\
+                    <template x-for=\"k in ['a', 'b']\" :key=\"k\">\n\
+                      <button type=\"button\" role=\"radio\" :aria-checked=\"showLayout === k ? 'true' : 'false'\" @click=\"setShowLayout(k)\"\n\
+                              class=\"btn btn-sm join-item\" :class=\"showLayout === k && 'btn-primary'\" x-text=\"'Version ' + k.toUpperCase()\"></button>\n\
+                    </template>\n\
+                  </div>`)}\n\
+\n\
+                <div x-show=\"showQ === 'send' && showLayout === 'a'\" class=\"@container\" data-part=\"list\">\n\
+                  <div class=\"${LINKS_GRID} ${HEAD}\"><span>Link</span><span>Use it when</span><span>Shows</span><span>Can't show</span>\n\
+                    <template x-for=\"o in showOpens\" :key=\"o.value\"><span x-text=\"o.label\"></span></template></div>\n\
+                  <template x-for=\"l in showLinks\" :key=\"l.key\">\n\
+                    <div class=\"border-b border-base-300/70 py-2.5 cursor-pointer hover:bg-base-200/60\" :class=\"showAt === 'link:' + l.key && 'bg-primary/10'\" data-part=\"item\" @click=\"openShow('link:' + l.key)\">\n\
+                      <div class=\"${LINKS_GRID} text-base\">\n\
+                        <button type=\"button\" class=\"${NAME} flex gap-2\" data-part=\"title\">\n\
+                          <span class=\"w-5 shrink-0 text-center\" x-html=\"showGlyph(l)\"></span><span class=\"${LINE}\" x-text=\"l.label\"></span></button>\n\
+                        ${cell('Use it when', '<span x-text=\"l.use\"></span>')}\n\
+                        ${cell('Shows', '<span x-text=\"l.reaches\"></span>')}\n\
+                        ${cell(\"Can't show\", '<span x-text=\"l.misses\"></span>')}\n\
+                        <template x-for=\"o in showOpens\" :key=\"o.value\">\n\
+                          <span class=\"flex items-center gap-1.5\" x-show=\"l.opens\"><i class=\"ph-bold\" :class=\"opensHas(l, o.value) ? 'ph-check' : 'ph-minus text-base-content/40'\"></i>\n\
+                            <span class=\"@4xl:sr-only\" x-text=\"o.label + (opensHas(l, o.value) ? '' : ': no')\"></span></span>\n\
+                        </template>\n\
+                      </div>\n\
+                      <div x-show=\"l.modes.length\" class=\"@4xl:pl-[13rem] px-2 pt-2\" x-html=\"showFormsHtml(l)\" @click=\"showGo($event)\"></div>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+\n\
+                <div x-show=\"showQ === 'send' && showLayout === 'b'\" class=\"@container\">\n\
+                  <div class=\"grid grid-cols-1 @5xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-6 items-start\">\n\
+                    <div class=\"grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)] gap-2\" data-part=\"list\">\n\
+                      <span></span>\n\
+                      <span class=\"flex items-center gap-1.5 font-semibold text-base\"><i class=\"ph ph-git-merge text-lg\"></i>Merged to main</span>\n\
+                      <span class=\"flex items-center gap-1.5 font-semibold text-base\"><i class=\"ph ph-git-branch text-lg\"></i>Still on a branch</span>\n\
+                      <template x-for=\"c in showSquares\" :key=\"c.k\">\n\
+                        <div class=\"contents\">\n\
+                          <span x-show=\"c.row\" class=\"flex items-center justify-center gap-1.5 [writing-mode:vertical-rl] rotate-180 font-semibold text-base\"><i class=\"ph text-lg rotate-90\" :class=\"c.icon\"></i><span x-text=\"c.row\"></span></span>\n\
+                          <div class=\"flex flex-col gap-2 min-h-32\" :class=\"c.span\">\n\
+                            <template x-for=\"l in c.links\" :key=\"l.key\">\n\
+                              <button type=\"button\" @click=\"showPick(l.key)\" :aria-pressed=\"showLink === l.key ? 'true' : 'false'\" data-part=\"item\"\n\
+                                      class=\"flex-1 flex flex-col gap-1 rounded-lg border p-3 text-left text-base cursor-pointer hover:border-primary\"\n\
+                                      :class=\"showLink === l.key ? 'border-primary bg-primary/10' : 'border-base-300'\">\n\
+                                <span class=\"flex gap-2 font-semibold\"><span x-html=\"showGlyph(l)\"></span><span x-text=\"l.label\"></span></span>\n\
+                                <span x-text=\"l.use\"></span>\n\
+                              </button>\n\
+                            </template>\n\
+                          </div>\n\
+                        </div>\n\
+                      </template>\n\
+                    </div>\n\
+                    <div class=\"flex flex-col gap-4 min-w-0 rounded-lg border border-primary bg-base-100 p-4 scroll-mt-16\" x-html=\"showLinkHtml()\" @click=\"showGo($event)\" data-part=\"detail\"></div>\n\
                   </div>\n\
-                </template>\n\
+                </div>\n\
+                <div x-show=\"showQ === 'open'\" class=\"@container\" data-part=\"list\">\n\
+                  <div class=\"${FILES_GRID} ${HEAD}\"><span>File</span><span>Links that show it</span><span>Opens as</span><span>A note can point at</span></div>\n\
+                  <template x-for=\"k in routes.kinds\" :key=\"k.kind\">\n\
+                    <div class=\"${FILES_GRID} ${ROW}\" :class=\"showAt === 'kind:' + k.kind && 'bg-primary/10'\" data-part=\"item\" @click=\"openShow('kind:' + k.kind)\">\n\
+                      <button type=\"button\" class=\"${NAME}\" data-part=\"title\"><span class=\"${LINE}\" x-text=\"k.label\"></span></button>\n\
+                      ${cell('Links that show it', '<span class=\"flex flex-wrap gap-x-4 gap-y-1\"><template x-for=\"l in showBy(k)\" :key=\"l.key\"><span class=\"flex gap-1.5\"><span x-html=\"showGlyph(l)\"></span><span x-text=\"l.label\"></span></span></template></span>')}\n\
+                      <span class=\"min-w-0\" :class=\"!showOpensAs(k) && '@max-4xl:hidden'\"><span class=\"@4xl:hidden text-sm text-base-content/60 block\">Opens as</span><span x-text=\"showOpensAs(k)\"></span></span>\n\
+                      <span class=\"min-w-0\" :class=\"!k.unit && '@max-4xl:hidden'\"><span class=\"@4xl:hidden text-sm text-base-content/60 block\">A note can point at</span><span x-text=\"k.unit\"></span></span>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+                <div x-show=\"showQ === 'paste'\"><div class=\"@container\" data-part=\"list\">\n\
+                  <div class=\"${PASTE_GRID} ${HEAD}\"><span>Paste</span><span>Picks up</span><span>Turns into</span></div>\n\
+                  <template x-for=\"g in showPaste\" :key=\"g.label\">\n\
+                    <div>\n\
+                      <h3 x-show=\"g.label\" class=\"px-2 pt-4 pb-1.5 text-base font-semibold border-b border-base-300/70\" x-text=\"g.label\"></h3>\n\
+                      <template x-for=\"p in g.rows\" :key=\"p.surface\">\n\
+                        <div class=\"${PASTE_GRID} ${ROW}\" :class=\"showAt === 'paste:' + p.surface && 'bg-primary/10'\" data-part=\"item\" @click=\"openShow('paste:' + p.surface)\">\n\
+                          <button type=\"button\" class=\"${NAME}\" data-part=\"title\"><span class=\"${LINE}\" x-text=\"p.name\"></span></button>\n\
+                          ${cell('Picks up', '<span x-text=\"p.recognizes\"></span>')}\n\
+                          ${cell('Turns into', '<span x-text=\"p.becomes\"></span>')}\n\
+                        </div>\n\
+                      </template>\n\
+                    </div>\n\
+                  </template>\n\
+                </div></div>\n\
               </div>\n\
-              <div data-show-card data-part=\"detail\"></div>\n\
-            </div>\n\
+            </template>\n\
           </section>\n\
 \n\
 \n\
@@ -52806,7 +52878,7 @@ function registerMapShowing() {\n\
             </div>\n\
             <div x-show=\"routesErr\" class=\"text-base text-error font-mono\" x-text=\"routesErr\"></div>\n\
             <div x-show=\"fabGroups.length\" data-fab-root data-pattern=\"linked-swiper\" data-at=\"fab-strip\"\n\
-                 x-effect=\"mapTab === 'fab' && fabIds && (iconSvgs, $nextTick(() => showMount($el, 'fab')))\">\n\
+                 x-effect=\"mapTab === 'fab' && fabIds && (iconSvgs, $nextTick(() => showMount($el)))\">\n\
               <div data-show-list role=\"listbox\" aria-label=\"FAB signals\" data-slot=\"list\" data-part=\"list\">\n\
                 <template x-for=\"g in fabGroups\" :key=\"g.key\">\n\
                   <div role=\"group\" :aria-label=\"g.label\">\n\
@@ -52829,7 +52901,10 @@ function registerMapShowing() {\n\
 \n\
       routesLoading: false,\n\
       routesErr: '',\n\
-      showSel: null,\n\
+      showLayout: askedLayout(),\n\
+      showQ: 'send',\n\
+      showLink: 'toss',\n\
+      showAt: '',\n\
       fabSel: null,\n\
       showRaw: {},\n\
       routePeek(r){ return window.SourcePeek?.addr(r.repo, r.ref || selRef(r.repo, r.path), r.path) || null; },\n\
@@ -52896,6 +52971,122 @@ function registerMapShowing() {\n\
           g('paste', 'Paste', (r.paste || []).map(p => ({ id: 'paste:' + p.surface, title: p.surface }))),\n\
           g('kinds', 'Kinds', (r.kinds || []).map(k => ({ id: 'kind:' + k.kind, title: k.label, aside: k.view }))),\n\
         ].filter(x => x.rows.length);\n\
+      },\n\
+      showQuestions: [\n\
+        { k: 'send', n: 'Send a link', icon: 'ph-paper-plane-tilt' },\n\
+        { k: 'open', n: 'Open a file', icon: 'ph-file' },\n\
+        { k: 'paste', n: 'Paste', icon: 'ph-clipboard-text' },\n\
+      ],\n\
+      setShowLayout(k){\n\
+        this.showLayout = k;\n\
+        const u = new URL(location.href);\n\
+        u.searchParams.set('showLayout', k);\n\
+        try { history.replaceState(history.state, '', u); } catch {}\n\
+      },\n\
+\n\
+ \n\
+\n\
+      get showLinks(){\n\
+        const r = this.routes, modes = r?.modes || [];\n\
+        return (r?.showing?.mechanisms || []).map(m => {\n\
+          const own = modes.find(x => String(m.form).includes('#' + x.param + '='));\n\
+          return { ...m, modes: own ? modes.filter(x => x.carries === own.carries) : [] };\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+\n\
+      get showSquares(){\n\
+        const at = (b, t) => this.showLinks.filter(l => this.opensHas(l, 'branch') === b && this.opensHas(l, 'tokenless') === t);\n\
+        return [\n\
+          { k: 'mt', row: 'No token needed', icon: 'ph-users', span: 'row-span-2', links: at(false, true) }, { k: 'bt', links: at(true, true) },\n\
+          { k: 'bk', row: 'Needs a token', icon: 'ph-key', links: at(true, false) },\n\
+          { k: 'mk', span: 'col-start-2 col-span-2 !min-h-0 mt-2', links: at(false, false) },\n\
+        ];\n\
+      },\n\
+      get showPaste(){\n\
+        const by = new Map();\n\
+        for (const p of this.routes?.paste || []) {\n\
+          const [, head, name] = p.surface.match(/^([^:]+): (.+)$/) || [null, '', p.surface];\n\
+          const label = head || 'A place that reads a paste';\n\
+          if (!by.has(label)) by.set(label, []);\n\
+          by.get(label).push({ ...p, name: this.showCap(name) });\n\
+        }\n\
+        return [...by].map(([label, rows]) => ({ label, rows }));\n\
+      },\n\
+      showGlyph(l){ return this.ICON_WORDS[l.glyph] ? esc(this.ICON_WORDS[l.glyph]) : '<i class=\"ph ph-camera text-lg\"></i>'; },\n\
+      showBy(k){\n\
+        const keys = String(k.shown_by || '').split(';');\n\
+        return (this.routes?.showing?.mechanisms || []).filter(m => keys.includes(m.key));\n\
+      },\n\
+ \n\
+ \n\
+      showOpensAs(k){\n\
+        const path = (this.routes?.routes || []).find(x => x.key === k.route)?.path || '';\n\
+        return [k.view, path !== this.rendererPath && path.split('/').pop()].filter(Boolean).join(', in ');\n\
+      },\n\
+      showGo(e){\n\
+        const b = e.target.closest('[data-show-go]');\n\
+        if (b) { e.stopPropagation(); this.openShow(b.dataset.showGo); return; }\n\
+        const c = e.target.closest('[data-show-copy]');\n\
+        if (c) this.deckCopy(c.dataset.showCopy, 'Copied');\n\
+      },\n\
+      showFormsHtml(l){\n\
+        const go = (id, t) => `<button type=\"button\" class=\"${FORM}\" data-show-go=\"${esc(id)}\">${esc(t)}</button>`;\n\
+        const line = (label, inner) => `<div class=\"flex flex-wrap items-center gap-1.5\"><span class=\"text-sm text-base-content/60 w-24 shrink-0\">${label}</span>${inner}</div>`;\n\
+        const routes = l.modes.some(m => m.param === '<route>') ? this.routes.routes : [];\n\
+        const key = m => (m.form.startsWith('?') ? '?' : '#') + m.param + '=';\n\
+ \n\
+        const same = new Map();\n\
+        for (const m of l.modes) if (m.param !== '<route>') {\n\
+          const v = m.form.slice(key(m).length);\n\
+          same.set(v, [...(same.get(v) || []), m]);\n\
+        }\n\
+        const forms = [...same.values()].map(g => go('mode:' + g[0].param, g.map(key).join(' or ')));\n\
+        return `<div class=\"flex flex-col gap-1.5\">` + line('Address', forms.join('')\n\
+            + (routes.length && this.routes.grammar ? go('mode:<route>', '#<route>=') + go('grammar:form', this.routes.grammar.form) : ''))\n\
+          + (routes.length ? line('Reader pages', routes.map(x => go('route:' + x.key, '#' + x.key + '=')).join('')) : '') + '</div>';\n\
+      },\n\
+      showLinkHtml(){\n\
+        const l = this.showLinks.find(x => x.key === this.showLink);\n\
+        if (!l) return '';\n\
+        const f = (label, html) => html ? `<div class=\"flex flex-col gap-0.5 min-w-0 text-base\"><span class=\"text-sm text-base-content/60\">${label}</span>${html}</div>` : '';\n\
+        const kinds = (this.routes.kinds || []).filter(k => String(k.shown_by).split(';').includes(l.key));\n\
+        return `<div class=\"flex items-center gap-2 text-xl font-semibold\">${this.showGlyph(l)}<span class=\"grow\">${esc(l.label)}</span><button type=\"button\" class=\"btn btn-sm\" data-show-go=\"link:${esc(l.key)}\">Open card</button></div>`\n\
+          + f('Shows', `<span>${esc(l.reaches)}</span>`) + f(\"Can't show\", `<span>${esc(l.misses)}</span>`)\n\
+          + f('Link format', this.showCode(l.form)) + (l.modes.length ? this.showFormsHtml(l) : '')\n\
+          + f('Files it opens', kinds.length ? `<span class=\"flex flex-wrap gap-1.5\">${kinds.map(k => `<button type=\"button\" class=\"btn btn-sm btn-soft font-normal\" data-show-go=\"kind:${esc(k.kind)}\">${esc(k.label)}</button>`).join('')}</span>` : '');\n\
+      },\n\
+\n\
+      showPick(key){\n\
+        this.showLink = key;\n\
+        this.$nextTick(() => {\n\
+          const d = this.$root.querySelector('[data-at=\"show-strip\"] [data-part=\"detail\"]');\n\
+          if (d && d.getBoundingClientRect().top > innerHeight * 0.7) d.scrollIntoView({ behavior: 'smooth', block: 'start' });\n\
+        });\n\
+      },\n\
+\n\
+      async openShow(id){\n\
+        if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
+        const list = this.showRows;\n\
+        const d = window.swipeDeck.open({\n\
+          count: list.length, start: Math.max(0, list.findIndex(r => r.id === id)), title: 'Showing', icon: 'ph-paper-plane-tilt',\n\
+          innerClass: 'w-full',\n\
+          onSlide: i => {\n\
+            const id = this.showAt = list[i].id, kind = id.split(':')[0];\n\
+            this.showQ = { kind: 'open', paste: 'paste' }[kind] || 'send';\n\
+            if (kind === 'link') this.showLink = id.slice(5);\n\
+          },\n\
+          index: i => ({ title: list[i].title, group: list[i].id.split(':')[0] }),\n\
+          render: (i, el) => {\n\
+            el.innerHTML = `<h2 class=\"mb-4 text-xl font-semibold wrap-anywhere\" data-show-deck-title>${esc(list[i].title)}</h2>` + this.showCard(list[i].id);\n\
+            el.onclick = e => {\n\
+              const b = e.target.closest('[data-show-go]');\n\
+              if (b) { e.stopPropagation(); d.deck.go(list.findIndex(r => r.id === b.dataset.showGo), 'instant'); }\n\
+              else this.showGo(e);\n\
+            };\n\
+          },\n\
+        });\n\
       },\n\
       get showRows(){ return this.showGroups.flatMap(g => g.rows); },\n\
       get showIds(){ return this.showRows.map(r => r.id).join(' '); },\n\
@@ -52973,7 +53164,7 @@ function registerMapShowing() {\n\
             + (h.gloss ? '<span class=\"text-base-content/70\">: ' + esc(h.gloss) + '</span>' : '') + '</li>').join('');\n\
           return this.showArticle({ top: marks, fields: [['Shows', esc(m.reaches)], ['Use it when', esc(m.use)], ['Can\\'t show', esc(m.misses)],\n\
             ['Handles', handles ? '<ul class=\"flex list-disc flex-col gap-1 pl-5\">' + handles + '</ul>' : ''],\n\
-            ['Link format', this.showCode(m.form)], ['Full notes', esc(m.narrative)]],\n\
+            ['Link format', this.showCode(m.form)]],\n\
             links: [this.showSrc(SHOWING_MECHANISMS, m.key)] });\n\
         }\n\
         if (kind === 'grammar') {\n\
@@ -53003,12 +53194,12 @@ function registerMapShowing() {\n\
           const k = (r.kinds || []).find(y => y.kind === key);\n\
           if (!k) return '';\n\
           const by = (k.shown_by || '').split(';').filter(Boolean)\n\
-            .map(m => (r.showing?.mechanisms || []).find(x => x.key === m)?.label || m);\n\
+            .map(m => `<button type=\"button\" class=\"link link-primary\" data-show-go=\"link:${esc(m)}\">${esc((r.showing?.mechanisms || []).find(x => x.key === m)?.label || m)}</button>`);\n\
           return this.showArticle({ fields: [['Subject', esc(this.subjectLabel(k.subject))],\n\
             ['Detected by', esc(k.detect + (k.exclusive ? ', ahead of any default mode a host sets' : ''))],\n\
-            ['Opens as', esc(k.view)], ['Route', k.route ? '<code>#' + esc(k.route) + '=</code>' : ''],\n\
+            ['Opens as', esc(k.view)], ['Route', k.route ? `<button type=\"button\" class=\"link link-primary font-mono\" data-show-go=\"route:${esc(k.route)}\">#${esc(k.route)}=</button>` : ''],\n\
             ['Smallest part', esc(this.showCap(k.unit))], ['Part address', this.showCode(k.address)],\n\
-            ['Links that show it', esc(by.join(', '))], ['Note target', k.aim ? esc(k.aim_label + ': ' + k.aim_hint) : '']],\n\
+            ['Links that show it', by.join(', ')], ['Note target', k.aim ? esc(k.aim_label + ': ' + k.aim_hint) : '']],\n\
             links: [this.showSrc(ROUTES_KINDS, k.kind), k.kit && this.showSrc(k.kit, '', 'ph-puzzle-piece')] });\n\
         }\n\
         return '';\n\
@@ -53022,46 +53213,42 @@ function registerMapShowing() {\n\
           links: [this.showSrc(FAB_SIGNALS, s.key)] });\n\
       },\n\
  \n\
- \n\
-      async showMount(root, which){\n\
-        const fab = which === 'fab', selKey = fab ? 'fabSel' : 'showSel';\n\
-        const rows = () => fab ? this.fabRows : this.showRows;\n\
+      async showMount(root){\n\
+        const rows = () => this.fabRows;\n\
         if (!root || !rows().length) return;\n\
         await new Promise(requestAnimationFrame);\n\
         if (!root.getClientRects().length) return;\n\
-        if (!rows().some(r => r.id === this[selKey])) this[selKey] = rows()[0].id;\n\
+        if (!rows().some(r => r.id === this.fabSel)) this.fabSel = rows()[0].id;\n\
         this.paneFit(root, 320);\n\
         if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
         const had = SHOW_SWIPER.get(root);\n\
         if (had) { had.mount(); this.queueComponentFrames(); return; }\n\
-        const card = id => fab ? this.fabCard(id) : this.showCard(id);\n\
-        const group = id => (fab ? this.fabGroups : this.showGroups).find(g => g.rows.some(r => r.id === id));\n\
-        const drawn = el => { for (const b of el.querySelectorAll('[data-show-copy]')) b.addEventListener('click', () => this.deckCopy(b.dataset.showCopy, 'Copied')); };\n\
+        const group = id => this.fabGroups.find(g => g.rows.some(r => r.id === id));\n\
         const sw = window.linkedSwiper.attach({\n\
           root, list: root.querySelector('[data-show-list]'), detail: root.querySelector('[data-show-card]'),\n\
-          key: 'row', noun: fab ? 'signal' : 'row', dragSplitter: fab ? 'map-fab' : 'map-showing', listMax: 'max-h-[min(30dvh,13rem)]',\n\
-          ids: () => rows().map(r => r.id), sel: () => this[selKey],\n\
+          key: 'row', noun: 'signal', dragSplitter: 'map-fab', listMax: 'max-h-[min(30dvh,13rem)]',\n\
+          ids: () => rows().map(r => r.id), sel: () => this.fabSel,\n\
           name: id => ({ code: group(id)?.label || '', title: rows().find(r => r.id === id)?.title || '' }),\n\
-          body: id => card(id), drawn,\n\
+          body: id => this.fabCard(id),\n\
           onPick: (id, via) => {\n\
-            this[selKey] = id;\n\
+            this.fabSel = id;\n\
             const d = SHOW_DECK.get(root);\n\
             if (d && via !== 'deck') d.deck.go(rows().findIndex(r => r.id === id), 'instant');\n\
           },\n\
           deck: () => {\n\
             const list = rows();\n\
             SHOW_DECK.set(root, window.swipeDeck.open({\n\
-              count: list.length, start: Math.max(0, list.findIndex(r => r.id === this[selKey])),\n\
-              title: fab ? 'FAB' : 'Showing', icon: fab ? 'ph-sidebar-simple' : 'ph-paper-plane-tilt',\n\
+              count: list.length, start: Math.max(0, list.findIndex(r => r.id === this.fabSel)),\n\
+              title: 'FAB', icon: 'ph-sidebar-simple',\n\
               index: i => ({ title: list[i].title }),\n\
  \n\
-              render: (i, el) => { el.innerHTML = '<h2 class=\"mb-4 text-xl font-semibold\" data-show-deck-title>' + window.esc(list[i].title) + '</h2>' + card(list[i].id); drawn(el); },\n\
+              render: (i, el) => { el.innerHTML = '<h2 class=\"mb-4 text-xl font-semibold\" data-show-deck-title>' + window.esc(list[i].title) + '</h2>' + this.fabCard(list[i].id); },\n\
               onSlide: i => sw.pick(list[i].id), onClose: () => SHOW_DECK.delete(root),\n\
             }));\n\
           },\n\
         });\n\
         SHOW_SWIPER.set(root, sw);\n\
-        window.addEventListener('resize', () => { if (this.mapTab === (fab ? 'fab' : 'showing')) this.paneFit(root, 320); });\n\
+        window.addEventListener('resize', () => { if (this.mapTab === 'fab') this.paneFit(root, 320); });\n\
       },\n\
 \n\
 \n\
