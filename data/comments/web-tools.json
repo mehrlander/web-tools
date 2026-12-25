@@ -153154,6 +153154,8 @@
 "it at 12:17 still owes a link."
 ],[],[]],
 
+["comment","The fix at 12:17 above is the newest page commit.",[],[]],
+
 ["comment",[
 "A clone per case, so each checkout's reflog holds only its own history.",
 "`origin` stands in for the shared main another session commits to."
@@ -193483,7 +193485,10 @@
 "  on the current branch of the working directory's checkout or of a checkout one",
 "  level below it, added or changed an .html file, and neither the reply nor any reply",
 "  written after the newest such commit has one of 🥏, 🔷, 📦,",
-"  \"No render link\".",
+"  \"No render link\", or a look link, known by its address (`look=`, `steps=`,",
+"  `show=`, `tap=` or `walkthrough=` in the fragment). Until 2026-12-25 a look",
+"  link did not count, though CONVERSATION.md asks for one, and a session that",
+"  gave only those was sent back on every wake for a link already given.",
 "",
 "  Why after the newest commit, not this reply alone. A PR event or a finished",
 "  job wakes the session with an entry that is not the owner's, so the window",
@@ -193504,6 +193509,8 @@
 "WHAT PASSES. A reply this hook already sent back in the same turn",
 "(stop_hook_active), and any run where something fails."
 ],["docs/CONVERSATION.md"],[]],
+
+["docstring","Whether a reply gives a render link, a look link, or says there is none.",[],[]],
 
 ["docstring",[
 "The timestamp of the owner's last message: a user entry that is not a",
