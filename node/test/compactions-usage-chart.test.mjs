@@ -142,3 +142,11 @@ test('a tap on another compaction\'s mark opens that summary\'s card', async () 
   other.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
   assert.deepEqual(picks, [SECOND], 'the strip is asked to go to it');
 });
+
+test('a session on a model with no price draws its context and no dollars', () => {
+  const bare = { ...u, prompts: u.prompts.map((p) => ({ ...p, cost: 0, rest: 0, reload: 0, unpriced: true })) };
+  const s = C.svg(bare, 328, { ph: 48, combined: true });
+  assert.doesNotMatch(s, /\$|normal cost|data-usage-bar|data-usage-right/);
+  assert.match(s, /no price for its model/);
+  assert.match(s, /height="82"/, 'the panel keeps its height');
+});
