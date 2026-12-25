@@ -8,7 +8,6 @@ lib/alpineComponents/mention.js,1
 lib/alpineComponents/program.js,1
 lib/alpineComponents/ref-picker.js,1
 lib/alpineComponents/repos-view.js,1
-lib/alpineComponents/viewer.js,1
 lib/alpineComponents/waiting.js,2
 lib/gh-boot.js,2
 lib/kits/activity-crawl.js,7

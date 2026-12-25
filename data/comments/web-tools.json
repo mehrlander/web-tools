@@ -48363,12 +48363,27 @@
 "The extensions Code takes, and what Prism calls each language."
 ],[],[]],
 
-["comment","A cell's own value as its tip: `tooltip: true` has Tabulator write it as markup.",[],[]],
+["comment",[
+"THE MODES IN FILES OF THEIR OWN. A mode of `modules` that names `kits` is drawn",
+"by those files, and the page runs none of them until the mode is first opened:",
+"prepare() loads and joins them before the mode is drawn. Each sets window[ns] to",
+"a function of the registry that answers { modes, ...members }. `modes` holds, by",
+"id, the render() and after() of the modes it draws, and the members become the",
+"registry's own, so the kits of one mode reach each other through it. A mode's",
+"`ahead` names the library files it will ask for itself, started beside its kits",
+"so that a first opening does not wait for one after the other.",
+"node/test/viewer-kits.test.mjs holds each mode to its file."
+],[],[]],
+
+["comment",[
+"`ahead` for the three workbook modes",
+"the kits this registry has, or is loading"
+],[],[]],
 
 ["comment",[
 "Prism again would replace window.Prism, so what the page has already, from",
 "whichever address, is not loaded.",
-"each kept from its first use"
+"the JSON editor, kept from its first use"
 ],[],[]],
 
 ["comment",[
@@ -48780,434 +48795,8 @@
 ],[],[]],
 
 ["comment",[
-"A PDF is the first subject here whose readings are not all renderings,",
-"and the split is deliberate. This module is the FIRST LOOK: a page on a",
-"canvas, a pager, the file's real size. That is what someone browsing a",
-"repo wants, and usually all they want. The WORKBENCH is",
-"pages/pdf-inspect.html, and this links to it rather than trying to be",
-"it: overlays, trim boxes, the page stack and the two table readings are",
-"a tool with state of its own, and folding that into a preview pane",
-"would make a worse tool and a worse preview at once.",
-"",
-"Cheap on purpose, in two ways that both matter on a phone. It loads",
-"pdf.js and not pdf-lib, which is why kits/pdf.js splits its loader; and",
-"it renders ONE page through pdf.js directly rather than calling",
-"pdf.open(), which parses every page's text and operator list up front.",
-"A 200-page budget submittal opens on page 1 either way. Only one of",
-"them makes the reader wait for the other 199 first.",
-"",
-"`exclusive` for the same reason images are: a host's blanket",
-"defaultMode ('raw' in the app's file view) cannot tell \"raw for a",
-"text file\" from \"raw for a PDF\", and the second is a screen of mojibake",
-"that this estate served for as long as it has browsed repos holding",
-"PDFs. The mode strip still offers raw one tap away."
-],[],[]],
-
-["comment",[
-"DATA ATTRIBUTES, NOT IDS, and that is the whole repair. An id is a",
-"promise that the thing is unique on the page, and this markup is a",
-"component's body: the stage reader mounts three viewers at once, so",
-"three elements carried id=\"viewer-pdf\" and every getElementById below",
-"resolved to whichever came first in document order. Scoping the",
-"lookups to `ctx.root` is what fixes the bug; dropping the ids is what",
-"keeps the next reader from reaching for getElementById again.",
-"NO CHROME ROW OF ITS OWN. Everything this module offers goes to the",
-"VIEWER'S header through `ctx.controls`, the slot the table mode",
-"already uses, and the position readout goes to a pill that floats over",
-"the page. What is left here is the document and nothing else.",
-"",
-"The bar this replaces was a third band of chrome. Inside the stage",
-"reader a PDF sat under the deck's header (the file, its repo, the",
-"deck's own position) and then the viewer's header (the file again,",
-"its size, its buttons) and then this: a pager, a byte size, a flow",
-"switch and an \"Inspect\" link. Three rows before the page began, two",
-"of them naming the same file. The viewer's header comment already",
-"states the rule this now follows, having learned it from the table",
-"mode's filter checkbox: two rows of chrome for one file is one too",
-"many."
-],[],[]],
-
-["comment",[
-"Every await below can outlive the file it was started for: switching",
-"rows in a list is faster than fetching a document. `ctx.alive` is",
-"read after each await, so a superseded render stops instead of",
-"painting the previous file's page over the current one. It is scoped",
-"to THIS viewer (see _afterSeq); the registry-wide counter it replaces",
-"made three concurrent viewers cancel each other."
-],[],[]],
-
-["comment",[
-"Only the pdf kit now. swipe-deck came with the horizontal page",
-"deck and left with it: a continuous column is plain DOM, so a PDF",
-"no longer drags a deck kit onto every page that shows one."
-],[],[]],
-
-["comment",[
-"firstLook, not open(): open() parses every page's text content and",
-"operator list before it returns, which is what a table read needs",
-"and what showing page 1 does not. It is also the kit's one copy of",
-"the fit-and-oversample arithmetic, which this module used to keep a",
-"second version of; alpineComponents/file-review.js became the third",
-"caller and made the duplicate worth removing rather than watching."
-],[],[]],
-
-["comment",[
-"THE SIZE GOES BACK TO THE HOST'S HEADER LINE, through `ctx.report`,",
-"which is the hook a module uses to say \"I measured the real bytes\"",
-"and which `stats` prefers over anything derived from the text.",
-"",
-"It was moved OUT of that line once, when the line read",
-"\"3 pages · 175.8 KB\" directly above a pager reading \"1 / 3\": the",
-"page count was stated twice and the position was the better of the",
-"two. The size followed the pager into a bar of its own, which was",
-"the wrong half to move. With the page count gone from the chrome",
-"entirely and the position living on the floating pill, the header",
-"line can carry the size alone, which is the one fact about the",
-"document as an object that never changes while you read it."
-],[],[]],
-
-["comment",[
-"PAGES ARE VERTICAL CONTENT, and the axis is the whole point.",
-"",
-"A PDF is read inside things that are themselves paged: the stage",
-"reader swipes the staged files, and each of its slides mounts one",
-"of these viewers. Paging this document horizontally therefore put",
-"a horizontal deck inside a horizontal deck, and the inner track",
-"carries `overscroll-x-contain`, so with a thumb over the page a",
-"sideways swipe meant \"next page\" and a few pixels outside it the",
-"same gesture meant \"next document\". Measured 2026-08-25 in a",
-"mobile-emulated Chromium: on a multi-page document the gesture is",
-"captured and the outer deck never moves, so there is no swipe that",
-"leaves a document; on a single-page one the track is not a scroll",
-"container and the gesture chains straight through. One gesture,",
-"two meanings, and which one you get depends on how many pages the",
-"file happens to have.",
-"",
-"A continuous column dissolves that: pages take the vertical axis,",
-"the way any other long document is read, and horizontal is left",
-"meaning \"document\" at every level of the nest.",
-"",
-"A VERTICAL SNAP DECK WOULD NOT DO, and this is the reason it was",
-"never built rather than an argument about taste. A page is fitted",
-"to the pane's WIDTH, so on any pane wider than it is tall the page",
-"is taller than its slide and already scrolls vertically inside it.",
-"Snapping pages vertically would overload the vertical axis exactly",
-"as the horizontal one was overloaded. A continuous column has no",
-"inner scroller to collide with.",
-"",
-"A page-at-a-time flow shipped beside this one for a day, behind a",
-"header toggle, so the two could be compared on a real stage of",
-"eight budget submittals. The comparison came back one-sided and",
-"the toggle is gone with it: a mode that nobody chooses is a second",
-"shape for every test, every handle and every piece of chrome to",
-"carry. What it taught survives as the paragraph above.",
-"── the floating pager ─────────────────────────────────────────────",
-"",
-"The position is the one readout that CHANGES while you read, and",
-"chrome that changes wants to be near what it describes rather than",
-"in a band above it. So it floats over the foot of the page and",
-"fades when it has nothing to say: present the moment you move,",
-"gone a second and a half later, and the document has the pane back.",
-"",
-"It also carries the arrows and the page jump, which is why it is a",
-"pill rather than a label. Nothing else offers either: the deck's",
-"contents sheet lists the DOCUMENTS in a stage, never the pages of",
-"one, so before this a reader who wanted page 40 of a 200-page",
-"submittal could only scroll for it.",
-"",
-"Built only when there is more than one page. A one-page PDF has no",
-"position to report and no page to jump to."
-],[],[]],
-
-["comment",[
-"The zoom readout, and the way back out. Present whenever the page",
-"is not at fit-to-width and absent otherwise, which is the OPPOSITE",
-"of the pager's fade, on purpose. A position is a fact you glance",
-"at; a zoom level is a state you can get stuck in, and immersive",
-"taught this the hard way on a phone: a state with no visible exit",
-"reads as a broken page rather than as a state.",
-"",
-"Its own pill rather than a cell of the pager, because the pager is",
-"built only for a multi-page document and a one-page PDF is exactly",
-"the case where zooming is the only thing left to do."
-],[],[]],
-
-["comment",[
-"Bottom LEFT, which is the one free corner. The pager owns the",
-"centre, and bottom right is where the estate's pages float their",
-"own panel: at 560px on data-view the panel sat squarely over this",
-"button, so the escape hatch was there and untappable, which is",
-"the same failure as not having one."
-],[],[]],
-
-["comment",[
-"Visible while it is being used, and while it has just been used.",
-"The dropdown holds it open on its own: a list that vanished under",
-"the finger reaching for it would be worse than no list."
-],[],[]],
-
-["comment",[
-"BOTH class names. daisyUI 5 marks a menu row with",
-"`menu-active`; the bare `active` this estate's older menus use",
-"is inert there, so marking only that put the reader's page in",
-"the list looking exactly like every other row. `active` stays",
-"as the selector everything else keys on."
-],[],[]],
-
-["comment",[
-"THE READING MODEL IS THE KIT'S, not this module's. It used to be",
-"400 lines here: the reserved page-shaped holes, the lazy render",
-"window, the seek pinning, the zoom and its anchor. All of it moved",
-"to `pdf.flow` on 2026-08-25, unchanged, because the budget-drs",
-"submittal reader needs the same column and copying it would have",
-"been the second implementation of one answer with nothing",
-"comparing them. What stays here is the chrome the kit refuses to",
-"own: the floating pager, the page-jump list, and the workbench",
-"link, all driven from `onPage`."
-],[],[]],
-
-["comment",[
-"── the handoff to the workbench ───────────────────────────────────",
-"",
-"A ROW IN THE OPEN-ELSEWHERE DROPDOWN, through `ctx.links`, not a",
-"button of this module's own. That dropdown is already the list of",
-"places this file opens (GitHub, Raw, and `Toss render` for an",
-"HTML file), so a second control for the same idea was a whole",
-"button spent saying what one row says. The row also gets to carry",
-"a WORD, which a lone magnifier could not: \"PDF workbench p6\" says",
-"where it goes and what it will show, and the icon beside it in a",
-"list is a hint rather than the entire message.",
-"",
-"The workbench is pages/pdf-inspect.html, which takes a document",
-"APART rather than reading it: text containers, characters and",
-"vector rules drawn as layers over the page, detected columns and",
-"lattice cells, and the table read two independent ways so",
-"agreement is visible (docs/pdf-structure.md).",
-"",
-"Its main mode is PAGE-SCOPED, so the row carries the page the",
-"reader is on and is re-aimed by `sync` as they scroll. Before",
-"2026-08-25 it always landed on page 1 and the reader's position was",
-"thrown away at the door, which is the sort of loss a link cannot",
-"report: a handoff that drops what it was given looks exactly like",
-"one that was never asked for anything."
-],["docs/pdf-structure.md"],[]],
-
-["comment",[
-"?use= rides along so a branch preview keeps its ref. A change to",
-"pdf-inspect's own shell needs a toss instead, which is the",
-"documented trap and not this link's job to solve."
-],[],[]],
-
-["comment",[
-"\"Workbench\", not \"PDF workbench\": the row sits under GitHub,",
-"Raw and CDN in a list opened from a pane showing a PDF, so the",
-"\"PDF\" was context the reader already had, and at 390px in a",
-"w-40 menu it was the word that pushed the label onto a second",
-"line. The page rides along, which is the part that could not",
-"be said at all while this was a lone magnifier."
-],[],[]],
-
-["comment",[
-"The pager reads the flow's position rather than keeping one, so",
-"an arrow and a thumb cannot disagree: there is one position, and",
-"both are ways of moving it."
-],[],[]],
-
-["comment",[
-"Not only when the page changes. The pill is a \"you are scrolling\"",
-"indicator as much as a position, and a long page would otherwise",
-"let it fade mid-scroll."
-],[],[]],
-
-["comment",[
-"The pill is built once, outside the flow, so its one job is wired",
-"here: tapping the readout is what \"fit to width\" means."
-],[],[]],
-
-["comment",[
-"── wiring the floating pager ──────────────────────────────────────",
-"",
-"The arrows DRIVE the mounted flow rather than keeping a page number",
-"of their own. That is the whole reason the pager and the gesture",
-"cannot disagree: there is one position, the scroll offset of",
-"whatever is mounted, and an arrow and a thumb are two ways of",
-"moving it."
-],[],[]],
-
-["comment",[
-"The jump list is built on FIRST OPEN, not on mount. A 200-page",
-"submittal is exactly the document worth having a jump list for and",
-"exactly the one where building 200 rows nobody asked for is waste."
-],[],[]],
-
-["comment",[
-"Open ON the reader's page rather than at page 1, which is the",
-"difference between a jump list and a list you scroll twice."
-],[],[]],
-
-["comment",[
-"A <details> in imperative markup gets no `data-auto-close`",
-"handler, since that directive is Alpine's and this subtree is",
-"never parsed by it. Closing on an outside tap is the whole of",
-"what it would have done.",
-"",
-"Bound to the STAGE, not to `document`. A document-level listener",
-"would outlive this viewer, and nothing here is asked to be torn",
-"down: the stage reader releases a slide by emptying it, which",
-"takes any listener inside the subtree with it and leaves a",
-"document-level one behind holding a reference to the dead tree.",
-"Three viewers alive at once means three leaks per file read."
-],[],[]],
-
-["comment",[
-"── find: Ctrl+F for a canvas the browser's own find cannot read ───",
-"",
-"The page is rasterised, so there is no DOM text to search; the kit",
-"searches the extracted items instead (look.find) and the flow lays",
-"the highlight over the canvas (mount.find / findGo). This is the",
-"chrome for it: a magnifier that opens a small bar, the same floating",
-"idiom as the pager, and bound to the STAGE for the same reason the",
-"jump list is, so emptying the slide takes every listener with it."
-],[],[]],
-
-["comment",[
-"Each run carries a token: a slow document parsed while the reader",
-"keeps typing must not let an older query's hits land over a newer."
-],[],[]],
-
-["comment","Keep typing from reaching the stage's own key handling.",[],[]],
-
-["comment",[
-"Ctrl/Cmd+F opens it, over the browser's own find, but only while the",
-"reader is in this pane: the listener is on the stage, and a click in",
-"the reader is steered to focus the stage so the shortcut lands here",
-"rather than opening a native find that would search a canvas and",
-"find nothing. Bound to the stage, never the document, so it dies",
-"with the slide (the jump list's comment above is the full argument)."
-],[],[]],
-
-["comment",[
-"A WORKBOOK AS A PAGE. The grid below this reads a sheet as data; this",
-"reads it as a document: merges as spans, the author's column widths and",
-"row heights, and every cell painted with the font, fill, border and",
-"alignment its style names. It is the default for a workbook because",
-"most of what this estate opens are OFM's budget FORMS, where the",
-"banding and the ruled boxes are not decoration but the thing that says",
-"which cells an agency is meant to fill in.",
-"",
-"Both readings stay, because they answer different questions and the",
-"right one depends on the sheet, not on a preference. A fee-code",
-"reference with 94,000 cells wants sorting and a header filter; a",
-"two-column form wants to look like the form. The mode strip carries",
-"both and this one opens first.",
-"",
-"`exclusive` for the reason images and PDFs are: a host's blanket",
-"defaultMode ('raw' in the app's file view) cannot tell \"raw for a",
-"text file\" from \"raw for a ZIP\"."
-],[],[]],
-
-["comment",[
-"A tap here selects (mountSheetSelect), so in an immersive reader it",
-"is not a request for the screen. Scrolling down still hides the",
-"reader's bands, which is why this is not `data-sd-surface`.",
-"The same tap would open a cell's note as a title-tip on a touch",
-"screen, repeating what the band below now says; a mouse keeps it",
-"on hover."
-],[],[]],
-
-["comment",[
-"A link into this workbook lands the way a cite does: through",
-"locate, which switches sheets, resolves a covered cell to its",
-"merge, scrolls and marks. An external link is a plain anchor."
-],[],[]],
-
-["comment",[
-"Assigned rather than scrollTo(), which jsdom does not implement and",
-"which would throw inside the mount the tests drive."
-],[],[]],
-
-["comment",[
-"The selection is published beside the sheets (publishSheets), as",
-"`__sheets.selection`, and announced as `sheet-select` on the",
-"viewer's root, so a host can read it or listen for it."
-],[],[]],
-
-["comment",[
-"WHERE A CITE LANDS. Three ways in, and they compose: a sheet name,",
-"a cell address, and a phrase. A phrase with no sheet searches every",
-"sheet, which is the thing a host cannot do for itself without",
-"drawing each one; a cell address is resolved through the merges,",
-"since a covered cell is never emitted and `H11` inside a merged",
-"block has to land on the block.",
-"",
-"A DEFINED NAME is a fourth: a hyperlink's location may be one",
-"(`Rates`), and it lands on the range the name stands for. A range",
-"is selected whole, its first cell active, which is how a link to",
-"`Sheet2!A1:C9` and Follow reference (followRef) both arrive."
-],[],[]],
-
-["comment",[
-"Only where the sheet was not named: a cite that says which",
-"sheet means that sheet, even if the phrase also appears on",
-"another one."
-],[],[]],
-
-["comment",[
-"A REDRAW ONLY WHERE THE ADDRESS IS OUT OF REACH, and reach is how",
-"far this draw GOT rather than how many rows the sheet has. The",
-"two differ exactly when the cap bit, which is the only case that",
-"needs the redraw: the fee-code sheet has 11,829 rows and draws",
-"2,000, so a cite on row 5,000 compared itself against 11,829,",
-"decided it was already covered, and missed."
-],[],[]],
-
-["comment","Covered by a merge: the block's anchor is what is drawn.",[],[]],
-
-["comment",[
-"Shortest wins: a heading is a substring of the paragraph",
-"quoting it, and the heading is what was cited."
-],[],[]],
-
-["comment","A cell inside a folded row group is unfolded before landing.",[],[]],
-
-["comment",[
-"A reference a formula reads (xlsxKit.cellRefs), as a place: on its",
-"own sheet when it names one, else the sheet the formula is on."
-],[],[]],
-
-["comment",[
-"EVERY NOTE IN THE WORKBOOK, TOGETHER. Excel shows a comment on the",
-"cell it sits on, one at a time, on hover, so a sheet carrying",
-"guidance is read by wandering over it hoping to find them all. The",
-"list is the other reading, and it is only useful because the cite",
-"it hands back lands: tapping a row is a `locate` on that cell.",
-"",
-"In the mode's control slot rather than as a mode of its own: a",
-"reader wants the sheet underneath, so that landing on a cell means",
-"seeing it in place."
-],[],[]],
-
-["comment",[
-"NOTES THE READERS LEFT, as against the ones the workbook carries:",
-"range notes in the notes store (kits/range-notes.js), marked on",
-"their cells and listed in a panel of their own."
-],[],[]],
-
-["comment",[
-"THE SAME WORKBOOK AS DATA: one row per row, one column per column,",
-"sortable and filterable. It was the only workbook view until",
-"2026-09-04, and it stays because a sheet that IS a table is better read",
-"this way than as a picture of one.",
-"",
-"Not `exclusive`, because the sheet module above is: two exclusive",
-"modules testing the same extension would make resolveDefaultMode's",
-"\"take the first\" arbitrary. `claims` is how it takes the default back",
-"for the one case that is genuinely its own, a narrowed reference.",
-"",
-"Keeps the id `xlsx`, which is a host contract rather than a name: a",
-"page contributes options per module id (home's submittal page passes",
-"`xlsx: { filter }` for `?col=&find=` references), and renaming it would",
-"silently drop the narrowing on the floor."
+"The id is a host's contract: a page contributes options by it, as",
+"`xlsx: { filter }` for a `?col=&find=` address."
 ],[],[]],
 
 ["comment",[
@@ -49217,796 +48806,12 @@
 ],[],[]],
 
 ["comment",[
-"Same guard the pdf module carries, for the same reason: switching",
-"rows in a list is faster than fetching and unzipping a workbook, so a",
-"superseded render must stop rather than paint the previous file's",
-"sheets over the current one. Per viewer, not per page: see _afterSeq."
-],[],[]],
-
-["comment","kits/row-menu.js gives each sheet's grid its column and row menus.",[],[]],
-
-["comment",[
-"WHEN THE ROWS EXIST, which is not when the table is constructed.",
-"Tabulator builds asynchronously, so a host calling locate() the",
-"moment show() resolves asked a table with no rows in it and was",
-"told the cite missed. Raced against a timeout so a build that never",
-"completes cannot hang the caller instead."
-],[],[]],
-
-["comment",[
-"Formatted values: xl carries the number formats, so a date column",
-"reads as dates rather than as five-digit serials and a currency",
-"column reads as money."
-],[],[]],
-
-["comment",[
-"NOT autoColumns, which builds fields from data[0] ALONE. A",
-"sheet whose first row is a title in column A got a",
-"one-column grid and silently dropped every other column:",
-"the WaTech IT workbook drew its year header as FY2027,",
-"FY2030, FY2031 because E and F were missing from row 1, and",
-"the prioritization worksheet's instructions, all of which",
-"live in column B, did not appear at all."
-],[],[]],
-
-["comment",[
-"Without a cap, layout:'fitData' sizes a column to its",
-"longest cell: one 300-character sentence in column A made",
-"the DP Addendum 5,647px wide and pushed B through M off",
-"the right edge behind a scrollbar nobody finds."
-],[],[]],
-
-["comment",[
-"Applied to every sheet, not only the one the reference",
-"opened on: a column the sheet does not have is a no-op in",
-"Tabulator, so this narrows wherever it means something and",
-"is silent everywhere else."
-],[],[]],
-
-["comment",[
-"THE GRID'S ANSWER TO THE SAME CONTRACT, at the granularity it has.",
-"A cell is a Tabulator div this cannot address, so a cite lands on",
-"the ROW and says so by returning the row rather than the cell. A",
-"host that switched modes keeps a working cite instead of a silent",
-"one, which is the whole reason both modes publish the same thing."
-],[],[]],
-
-["comment","a table still building",[],[]],
-
-["comment",[
-"THE FIRST SHEET IS DRAWN INSIDE THIS MOUNT, not on a frame left",
-"running after it. The frame itself stays, because Tabulator sizes",
-"off its container and the container has not been laid out until it",
-"runs; what changed is that this function does not return until the",
-"draw is done. Left unawaited, a host selecting a sheet the moment",
-"show() resolved was overwritten by a frame that had not fired yet:",
-"it asked for sheet 2, got sheet 0 under sheet 2's heading, and the",
-"only thing keeping that from happening was the 100ms interval of",
-"the poll the host used instead of awaiting."
-],[],[]],
-
-["comment",[
-"WHAT THE FILE IS MADE OF, which is the half the grid cannot show. The",
-"grid draws the values; this draws the parts, each sheet's own",
-"properties, the sources the workbook reaches outside itself, and what",
-"each column holds. kits/xlsx.js has returned all of it as plain rows",
-"since 2026-08-15 and nothing rendered any of it, so until 2026-09-13",
-"the only way to see a pivot's source range, a hidden sheet, or a web",
-"query was a browser console.",
-"",
-"Tabulator draws the tables: they are wide, and what a wide table needs",
-"(sort, copy, hide a column) is what a grid's header menu gives."
-],[],[]],
-
-["comment",[
-"The same staleness guard the grid, pdf and docx modules carry:",
-"unzipping a workbook outlasts a row change in a list, and a",
-"superseded render must stop rather than paint the previous file's",
-"parts over the current one."
-],[],[]],
-
-["comment",[
-"The selection kit is an ENHANCEMENT, like the title-tip kit the grid",
-"loads: without it Links and Details still draw and only the",
-"Overview has nothing to say. Awaiting it unguarded would mean",
-"one unreachable CDN turns a readable workbook into an error pane."
-],[],[]],
-
-["comment",[
-"THE NAMES CHECK, an enhancement on the same terms: whose names",
-"this workbook holds, read before anything is picked to share. The",
-"name lists are a fetch of about 430 KB, bounded so a slow CDN",
-"costs a few seconds rather than the mode; without them the check",
-"still finds addresses, comment authors and the file's properties,",
-"and says so. `people` stays null only when the check itself did",
-"not run, which the People tab and the roster report as unknown",
-"rather than as \"none found\"."
-],[],[]],
-
-["comment",[
-"The sheets a finding sits on, for the roster's mark. A cached",
-"field belongs to its cache, which is picked on its own."
-],[],[]],
-
-["comment",[
-"THE LINKS AND THE GIST, a third enhancement on the same terms:",
-"which sheets feed which, and what each sheet holds. Without it the",
-"Overview still lists the sheets and the share still works; only",
-"the links and each sheet's shape go unsaid."
-],[],[]],
-
-["comment",[
-"WHAT IS EASY TO SEND WITHOUT LOOKING, in the one warning colour.",
-"People's names, a hidden sheet, and hidden rows or columns on a",
-"visible one are each something an extract carries that the reader",
-"may never have seen on screen. Each wears the same yellow chip,",
-"says which it is in a word or an icon, and says where in a",
-"title-tip, which a tap opens on a phone. Asked for 2026-10-23.",
-"Yellow by name rather than the theme's `warning`, which this",
-"app's theme draws as peach: the ask was for yellow, and a chip",
-"that reads as a pale tan does not stand out."
-],[],[]],
-
-["comment",[
-"Which sheet the Columns view profiles, and which of its rows holds",
-"the headings. Both are the reader's to say rather than the kit's to",
-"guess: row 1 of a form is a title band spanning A:M, so profiling",
-"against it names one column and leaves the rest blank, which is",
-"what the first real workbook opened here did. Held out so the",
-"controls rebuild the table without re-reading the workbook."
-],[],[]],
-
-["comment",[
-"EVERY TAB STAYS IN THE STRIP, including the empty ones, disabled",
-"and showing a zero. The strip is what answers \"does this workbook",
-"have pivots at all\", and a tab that hides itself when empty cannot",
-"say no; it just looks like a workbook with fewer views.",
-"`String Ids` is the one column of views.connections that belongs in",
-"a console rather than a table: it is every shared-string index the",
-"sheet touches, so one cell runs to hundreds of numbers and sets the",
-"row height for the whole table. The `Strings` count beside it is",
-"the fact a reader wanted."
-],[],[]],
-
-["comment",[
-"The caches that actually carry rows. A workbook saved to refresh on",
-"open has a definition and nothing behind it, which is a different",
-"answer from \"the pivot has no rows\", so those caches are not",
-"offered rather than offered empty."
-],[],[]],
-
-["comment",[
-"500, not the kit's own 20,000: this is a table in a pane, and a",
-"reader who needs every row wants the sheet the cache was built",
-"from, which the Pivots tab names."
-],[],[]],
-
-["comment",[
-"---- EXTRACT: sheets first, related objects by explicit choice --",
-"Each sheet carries its own kinds of reading. Pivots and caches",
-"appear under associated sheets for orientation, but selecting a",
-"sheet never silently includes an object that may hold other data."
-],[],[]],
-
-["comment",[
-"A RECEIVING REPO'S STANDING PICK. A repo's .web-tools.json may",
-"declare `receptions`: for a workbook whose sheets match, which",
-"sheets to take, which to leave, and where the extract lands. The",
-"receiver declares it and this tab runs it, so nothing about any",
-"one workbook lives in this file. Collected across the estate the",
-"way appView is, so a workbook dropped while browsing any repo",
-"still meets the reception another repo declared; the current",
-"repo's own config is read too, for a shell with no estate cache."
-],[],[]],
-
-["comment",[
-"A workbook's own defined names, without Excel's reserved ones",
-"(print areas, filter ranges), which every saved file may carry."
-],[],[]],
-
-["comment",[
-"THREE SURFACES, replacing ten peer tabs on 2026-10-23. The tabs",
-"were the file's anatomy (Parts, Unmapped, Records) beside the one",
-"thing a reader came to do, Extract, which sat last; nothing said",
-"what any of it was for. Overview is the sheets as a list over the",
-"one picked, with the share pick made where each sheet is",
-"described. Links is every connection kits/xlsx-map.js finds",
-"between the parts. Details keeps the kit's tables, one grid each.",
-"",
-"EVERY DETAIL STAYS IN THE ROW, including the empty ones, disabled.",
-"The row is what answers \"does this workbook have pivots at all\",",
-"and a pill that hides itself when empty cannot say no."
-],[],[]],
-
-["comment",[
-"Unknown when the check did not run, never \"none\": an enabled",
-"pill over an empty table would say no names, which nobody",
-"established."
-],[],[]],
-
-["comment",[
-"A cell is text, never markup: every value here came out of a file",
-"somebody else wrote. Long values are cut to a line rather than",
-"allowed to set the row height for the table: a defined name's",
-"reference or a connection string runs past any useful width, and",
-"the filter above still matches the whole value."
-],[],[]],
-
-["comment",[
-"A BLANK IS NOT AN EMPTY STRING, and the kit goes out of its way",
-"to keep them apart: a text field can hold '', and a cell nobody",
-"filled in is a different fact. Flattening both to nothing made a",
-"pivot record of eleven blanks draw as a bare line, which reads as",
-"a broken table rather than as an empty template row (measured on",
-"OFM's TECM template, whose cache is one blank record over",
-"HeadCounts&CostPerCredit!A7:K8)."
-],[],[]],
-
-["comment",[
-"The M a query runs is source code, so it is shown as source and",
-"not squeezed into a table cell."
-],[],[]],
-
-["comment","ONE GRID AT A TIME.",[],[]],
-
-["comment",[
-"A cache field may be called \"Amt. Paid\", and a dot in a field",
-"is a path to Tabulator unless this is off."
-],[],[]],
-
-["comment",[
-"The search box narrows whichever grid is showing, across every",
-"column, as the table it replaced did."
-],[],[]],
-
-["comment",[
-"One option list, whichever thing the current view picks between. A",
-"cache is named by the range it was built from, since a cache has no",
-"name of its own and the part filename says nothing a reader knows."
-],[],[]],
-
-["comment",[
-"What the file holds against what is drawn. A cut table that does",
-"not say so reads as the whole of a small cache."
-],[],[]],
-
-["comment",[
-"A sheet owns its own set of included readings. Objects are separate",
-"choices even when their pivot/source relationship points at a",
-"selected sheet: a cache can hold rows from a different sheet."
-],[],[]],
-
-["comment",[
-"The cap is a control rather than a constant because the honest",
-"answer depends on where the extract is going: a link has a length",
-"and a downloaded file does not."
-],[],[]],
-
-["comment",[
-"The reception's pick is the opening state, not a lock: every tick",
-"below still works, and what is ticked when Stage is pressed is",
-"what travels."
-],[],[]],
-
-["comment",[
-"The link this surface can hand over is a URL, and a URL has a",
-"length past which nothing carries it: chat clients truncate,",
-"address bars refuse, and the failure is silent. 30k characters is",
-"conservative against every practical limit; past it the two link",
-"actions go dark and the figure line says the number, which is the",
-"structural way to say \"too big\" without a sentence about it."
-],[],[]],
-
-["comment","{ env, json, gz, url } for the current pick",[],[]],
-
-["comment",[
-"A dropped or pasted workbook has bytes and a name and nothing",
-"else. Saying so beats minting a repo path it never had."
-],[],[]],
-
-["comment",[
-"The payload as it will travel, which is the only size worth",
-"showing: a link carries the gzipped bytes, not the JSON. The codec",
-"is kits/gz-payload.js's."
-],[],[]],
-
-["comment",[
-"Rebuild on a short debounce: a tick has to feel immediate, and",
-"serialising every value of a large sheet does not. The checklist",
-"repaints synchronously off the survey; only the figures and the",
-"three actions wait for this."
-],[],[]],
-
-["comment","Save needs no link, so a kit that did not load costs only that.",[],[]],
-
-["comment",[
-"A row count only where an item is a table: the cells reading is",
-"one object per sheet, and \"0 rows\" beside eight of them reads",
-"as an empty extract."
-],[],[]],
-
-["comment",[
-"The link's own length, and only when there is one: a page with",
-"no CompressionStream has a download and no link at all, and a",
-"figure about a link it cannot mint would be a fiction."
-],[],[]],
-
-["comment",[
-"A pick can be non-empty and still produce nothing if the model",
-"has no serializable rows for the selected object.",
-"The figure line says \"0 items\" rather than going blank, and the",
-"actions stay dark, since an envelope of nothing is not something",
-"to hand over."
-],[],[]],
-
-["comment",[
-"A SHEET THE RECEIVER NAMED `never` STOPS THE HANDOVER, and the",
-"button says which rather than going quietly grey: a disabled",
-"control with no reason is the thing a reader argues with.",
-"Save, Link and Open stay live, since those hand the extract to",
-"the reader rather than to the repo, and the rule is about what",
-"lands there."
-],[],[]],
-
-["comment",[
-"This is the same string sent through Save and compressed into the",
-"link. The item selector displays its content verbatim, so a reader",
-"can inspect one chosen reading without scrolling the whole payload."
-],[],[]],
-
-["comment",[
-"Each leaf carries its own label and row count. The number names a",
-"cut when the row cap is lower than the source count."
-],[],[]],
-
-["comment",[
-"THE ROW ANSWERS INCLUSION, NOT COMPLETENESS, and the difference",
-"was a live misreading rather than a nicety. The state used to",
-"compare selected readings against available ones, so a pick of one",
-"reading drew the half-filled box on every sheet it took: eleven",
-"rows reading \"partly\", none reading \"in\". The readings sit",
-"directly below and say which; the row says whether this sheet is",
-"in the extract at all, which is the question asked of it."
-],[],[]],
-
-["comment",[
-"The reception, stated where the pick is made: what it is, whose it",
-"is, where the extract will land, and what it leaves behind. The",
-"privacy line is not decoration: the reason a whole workbook can be",
-"dropped here is that only the extract travels.",
-"THE ROSTER: every sheet, on one of two lines, by name. The",
-"checklist below already carries this, spread over one section per",
-"sheet; on an eleven-sheet workbook that is a scroll rather than an",
-"answer, and the question (\"is Cash in this?\") deserves a glance.",
-"Names rather than counts, because a count cannot be checked",
-"against the sheet you are actually worried about."
-],[],[]],
-
-["comment",[
-"The names in breach right now, which is a live question: `never`",
-"is a standing list and the pick changes with every tick."
-],[],[]],
-
-["comment",[
-"ONE NAME IS MARKED, NOT THE LINE. Colouring the whole `in` line",
-"on a breach paints every innocent sheet in the alarm colour and",
-"buries the one that is actually wrong, which is the opposite of",
-"what the roster is for."
-],[],[]],
-
-["comment",[
-"WHOSE NAMES THE PICK CARRIES, each name once and where it sits",
-"in its title-tip, re-read on every tick. The question is whose",
-"names would travel, which a list of places answers only after a",
-"tap on each. Only findings the picked readings would put in the",
-"extract: a sheet ticked for styles alone carries no names, and",
-"the file's own properties never travel in an extract. `?` when",
-"the check did not run, so silence here always means \"checked,",
-"none\"."
-],[],[]],
-
-["comment",[
-"No sentence about what is left behind or what Send carries:",
-"the unticked sheets below say the first, and the stage says",
-"the second when it opens holding the extract alone."
-],[],[]],
-
-["comment",[
-"---- the overview: the sheets as a list over the one picked --------",
-"",
-"A LIST OVER A DETAIL, not a stack of cards. The first comparison a",
-"reader makes is between sheets (which is the table, which is the",
-"cover, which feeds which), so the sheets sit in one table whose",
-"rows share columns, capped near 40% of the pane; the one picked is",
-"described in full below it, and the share pick for a sheet is made",
-"there, beside what it holds and where its names are. No horizontal",
-"strip: this reading sits inside the reader's own swipe deck, and a",
-"second sideways gesture inside it would fight the first."
-],[],[]],
-
-["comment",[
-"What a sheet holds, in its own words: a table's headings, a",
-"form's first labels."
-],[],[]],
-
-["comment",[
-"A link touches a sheet from one side. A sheet reads what is",
-"upstream of anything on it (a pivot on Summary reads Ledger, so",
-"Summary does) and feeds what is downstream of anything on it."
-],[],[]],
-
-["comment",[
-"A query object is one M file, named for the file (`Section1.m`);",
-"the queries inside it are what a reader knows, so they name it."
-],[],[]],
-
-["comment",[
-"A ticked sheet takes the reading its destination wants: the",
-"reception's where one is declared, else the values. Until",
-"2026-10-23 a tick took every reading the sheet had, which on an",
-"800-row sheet was 1.5 MB and a link too long to mint; the other",
-"readings are a tap away in the sheet's detail."
-],[],[]],
-
-["comment","---- the detail of the one picked ----",[],[]],
-
-["comment",[
-"A sheet, or a thing on one, is a way to that sheet; anything",
-"outside the workbook is only named."
-],[],[]],
-
-["comment",[
-"The top of a sheet as the grid draws it: formatted values, the",
-"first rows only, so a reader sees what the headings sit over."
-],[],[]],
-
-["comment",[
-"Where this sheet names people, and which reading carries each:",
-"a comment's author travels only with Comments."
-],[],[]],
-
-["comment","Out of sight in Excel, and in the extract all the same.",[],[]],
-
-["comment",[
-"A pivot, its cached rows, a connection or a query: the kit's own",
-"row for it, what it is linked to, and its share toggle."
-],[],[]],
-
-["comment",[
-"Each query's own M under its name; the whole file where the",
-"links kit did not load to split it."
-],[],[]],
-
-["comment",[
-"ONE READING ACROSS EVERY TICKED SHEET. The detail picks readings",
-"for one sheet; this row picks a reading for all of them, which is",
-"the usual share (the raw values of three sheets) in one tap rather",
-"than three. A pill is on when every ticked sheet that has the",
-"reading takes it, dashed when some do; a tap turns it on for all",
-"or, when on, off for all. A sheet left with no reading leaves the",
-"pick, as it does from its own detail."
-],[],[]],
-
-["comment",[
-"Repaint in place. The list is redrawn whole, keeping its scroll:",
-"a row carries the tick, the never mark and the selection, and one",
-"rule drawing all three cannot drift from the first draw. The",
-"detail's buttons are patched, so a reader's scroll there holds."
-],[],[]],
-
-["comment",[
-"A pick in the list, a link to a sheet, or an arrow key: the",
-"detail follows and the row stays in view."
-],[],[]],
-
-["comment",[
-"The repaint patches the detail's reading buttons, which show",
-"the same pick, without moving the reader's scroll there."
-],[],[]],
-
-["comment",[
-"The sheet just ticked is the one whose readings are worth",
-"seeing next."
-],[],[]],
-
-["comment",[
-"STAGE FOR THE RECEIVER. The envelope becomes a local text item on",
-"the stage under the reception's file name, the stage is aimed at",
-"the reception's destination, and the shell switches to it. Send",
-"stays the reader's own tap, as it is for every deposit; nothing",
-"here writes to a repo. The workbook's bytes are never staged."
-],[],[]],
-
-["comment",[
-"The disabled attribute is the visible half; this is the half",
-"that holds when something else calls the handler."
-],[],[]],
-
-["comment",[
-"A page with no stage (data-view opened on its own) saves",
-"instead, and says so rather than doing nothing."
-],[],[]],
-
-["comment",[
-"Aimed before the switch, so a bench that mounts on the way in",
-"reads it at init; a bench already mounted takes it directly."
-],[],[]],
-
-["comment",[
-"THE WORKBOOK COMES OFF THE STAGE AS THE EXTRACT GOES ON. A",
-"dropped workbook is itself a staged item, and a Send carries",
-"every staged item, so leaving it there would commit the bytes",
-"the reception exists to keep back. Only a local item is",
-"removed: a workbook opened from a repo is not on the stage."
-],[],[]],
-
-["comment",[
-"A REPAINT, NOT ONLY THE FIGURES. A reception arrives with sheets",
-"already ticked, and until 2026-09-14 the first build waited for",
-"a tick that never came: the figure line read \"…\" and Stage",
-"stayed dark on a pick the reader had not touched. The repaint",
-"is what schedules the build."
-],[],[]],
-
-["comment","---- links and details ----",[],[]],
-
-["comment",[
-"Every link as a row: the same three words the Overview uses, so a",
-"line read there is a row found here."
-],[],[]],
-
-["comment",[
-"The pills scroll sideways on one line rather than wrapping, so",
-"the grid below starts at the same height whichever is picked."
-],[],[]],
-
-["comment","0 means \"no header row\": profile every row and name no heading.",[],[]],
-
-["comment",[
-"A WORD DOCUMENT AS THE PAGES IT PRINTS TO. The reading view below",
-"this recovers a .docx's structure and discards how it looked; this",
-"one draws the file as Word prints it: page size and margins, the",
-"header with the agency seal and the footer with its page number, the",
-"grey bands and blue totals rows a form uses to say which cells to",
-"fill, the fonts, the tab stops, and list numbering that continues",
-"across table cells (the IT Addendum's questions are A, B, C, D, E;",
-"the reading view says 1, 1, 1). It is the default for the reason the",
-"sheet render is a workbook's: most of what this estate opens are",
-"OFM's FORMS, and a form read for what it says is half the form.",
-"",
-"The painter is docx-preview (Apache-2.0, 75 KB, one dependency:",
-"JSZip), from a PINNED build, and the file is prepared by kits/docx.js",
-"before the painter sees it: content controls inside table rows and",
-"cells, which the painter drops, are unwrapped, and Symbol-font",
-"bullets are mapped to glyphs any font draws. The kit's header says",
-"what was measured and where the two gaps came from.",
-"",
-"`exclusive` for the reason the sheet render is: a host's blanket",
-"defaultMode cannot tell \"raw for a text file\" from \"raw for a ZIP\".",
-"The reading view stays in the strip one tap away, not exclusive, on",
-"the grid's reasoning one module up."
-],[],[]],
-
-["comment",[
-"Scoped per mount: the painter writes one stylesheet per document,",
-"keyed by this class, and a page can hold three viewers."
-],[],[]],
-
-["comment",[
-"`shell` carries the gesture-time transform and `body` the committed",
-"zoom, on two elements because a transform written on a zoomed",
-"element is measured in its zoomed pixels, and the anchor maths",
-"below is in the pane's."
-],[],[]],
-
-["comment",[
-"Each section as one tall page, the painter's default, and the",
-"pages are then cut here (paginate, below). Word's saved break",
-"markers are NOT honoured: measured across home's 30 forms they",
-"reproduce Word's own page count in 14, missing where a break",
-"fell inside a table and stale where the file was edited after",
-"its last full save, and honouring them gave one form a page",
-"2.75 pages tall. Explicit page breaks and section breaks still",
-"start a page, in this mode as in any.",
-"An HTML part the file embeds would be drawn as a frame that runs its script here."
-],[],[]],
-
-["comment",[
-"Tab stops computed from the paragraph's stops rather than",
-"approximated as a fixed width."
-],[],[]],
-
-["comment",[
-"PAGES OF PAGE HEIGHT. The painter does not flow: a section is one",
-"box that grows to its content. Cut each into pages here, at block",
-"boundaries and at table rows, each page a clone of the box with",
-"its header and footer, so a form reads as the pages it prints to",
-"and the footer counts them. Measured at the body's own width,",
-"before any scale, since the cut is in the page's pixels, and in",
-"the document, since a detached box measures as nothing."
-],[],[]],
-
-["comment",[
-"The page number and the page count, written where the kit left its",
-"sentinels for the PAGE and NUMPAGES fields: only now, with the",
-"pages made, does anyone know either number."
-],[],[]],
-
-["comment",[
-"FIT, THEN ZOOM. A page is drawn at its own width (8.5in is 816px)",
-"and a docked pane or a phone is narrower, so the render is scaled",
-"to fit rather than scrolled sideways; a pane wider than the page",
-"leaves it at size. That fit is 1 on the reader's own scale, which",
-"a pinch, a ctrl-wheel or a trackpad pinch moves between MINZ and",
-"MAXZ, the PDF column's bounds (kits/pdf.js, `flow`).",
-"",
-"SCALED BY A TRANSFORM, NOT BY CSS ZOOM. A zoom re-lays out the",
-"whole document, every page, table and run, and on a phone that is",
-"longer than a frame, so a pinch that zoomed on each move landed on",
-"the frames that survived and read as jumping between sizes. The",
-"body is laid out once at its own width and drawn through",
-"`transform: scale()`, which the compositor applies with no layout",
-"at all; `shell` is sized to the scaled extent so the pane scrolls",
-"over it, and centres it while it is narrower than the pane. The",
-"PDF column can afford zoom because its pages are canvases."
-],[],[]],
-
-["comment",[
-"The same guard kits/pdf.js puts on its own observer, and for the",
-"same reason: an observation whose width matches the last one has",
-"nothing to recompute, and `apply()` writes shell.style.width, which",
-"is inside the pane it measures. Redundant work here is not free,",
-"it is a write during the observer's delivery, which is what a",
-"browser reports as `ResizeObserver loop completed with undelivered",
-"notifications` (a reader met that as a banner on 2026-09-10).",
-"",
-"NOT AN rAF DEFERRAL, deliberately, and the difference is worth",
-"keeping straight. Deferring the write out of delivery silences the",
-"notice whether or not the underlying change converges, so where a",
-"write CAN feed back into its own measurement, as this one can when",
-"a scrollbar appears or goes, deferring would trade a visible notice",
-"for a silent frame-by-frame ping-pong. A guard skips the work",
-"instead of hiding it. mehrlander/home's deck sync takes the rAF,",
-"because that write lands on <html> and cannot resize what it reads."
-],[],[]],
-
-["comment",[
-"The browser's own pinch and double-tap zoom are switched off;",
-"single-finger pans stay native. Two fingers are taken over below."
-],[],[]],
-
-["comment",[
-"The readout and the way back out, the pdf mode's pill: shown",
-"whenever the page is off fit width, since a zoom level is a state",
-"a reader can get stuck in, and hidden at fit."
-],[],[]],
-
-["comment",[
-"Zoom about a point: `at` is the content point (in the body's own,",
-"unscaled pixels) that has to sit under the pane point `to` after",
-"the change. A wheel takes both from the pointer at that moment; a",
-"pinch fixes `at` when the second finger lands and moves `to` with",
-"the fingers, which is what makes a pinch-and-drag pan as well as",
-"zoom. Exact in both axes, since the transform is a pure scale."
-],[],[]],
-
-["comment","One frame per gesture step, whatever the event rate.",[],[]],
-
-["comment",[
-"Desktop: ctrl or cmd plus the wheel, which is also how macOS",
-"delivers a trackpad pinch. deltaMode normalized, since a mouse",
-"reports lines where a trackpad reports pixels."
-],[],[]],
-
-["comment",[
-"Touch: read from touch events and cancelled while two fingers are",
-"down, NOT from pointer events. With panning permitted, the browser",
-"may decide the two fingers are a scroll, and the moment it does it",
-"fires pointercancel and stops reporting them, so a pointer-event",
-"pinch died mid-gesture until the reader lifted and tried again.",
-"preventDefault on the two-finger touchstart and touchmove keeps",
-"the gesture ours from the first frame. Scale follows the ratio of",
-"the finger distance to its value when the second finger landed;",
-"the point under the fingers then is the point under them now."
-],[],[]],
-
-["comment",[
-"Promoted for the gesture only: a whole document as a layer is",
-"memory a reader pays while scrolling too, so it is dropped at",
-"the end."
-],[],[]],
-
-["comment",[
-"WHERE A CITE LANDS: a phrase, matched on alphanumerics against the",
-"paragraphs and cells the painter drew, shortest match first, so a",
-"heading wins over the sentence quoting it. Published on the root",
-"the way the sheet modes publish `__sheets`, so a host with a cite",
-"reads `__doc.locate` off a document and needs no third idiom."
-],[],[]],
-
-["comment",[
-"THE SAME DOCUMENT AS WHAT IT SAYS. Until 2026-09-04 this was the only",
-"Word view, and it stays because a document read for its words is",
-"better read this way: one column, the pane's own type size, no page",
-"furniture. It came up against a packet of budget submittals where 30",
-"of 70 files are .docx, .xlsx or .xlsm, and the page reading them had",
-"grown its own reader rather than gain one here.",
-"",
-"What it recovers, stated because the pane should not imply more",
-"fidelity than it has: mammoth reads a .docx for its STRUCTURE and",
-"discards the styling. Headings, lists, tables and emphasis survive.",
-"Page breaks, fonts, headers, footers, shading and list numbering",
-"formats do not; the page render above is where those are.",
-"",
-"Not `exclusive`, because the page render above is, on the grid's",
-"reasoning for the workbook pair."
-],[],[]],
-
-["comment",[
 "mammoth ships a UMD browser bundle rather than a module, so it is",
 "loaded as a script and read off window. DOMPurify rides beside it on",
 "the preview module's reasoning, which applies here in full: this puts",
 "file content into THIS document via innerHTML, on an origin whose",
 "localStorage holds a GitHub token, and the viewer now takes pasted",
 "content as well as repo files."
-],[],[]],
-
-["comment",[
-"Every rule the rendered document gets is here, and deliberately plain:",
-"this is a reading surface for somebody else's document, so styling of",
-"ours would be a claim about how it looked. Tables get rules and tabular",
-"numerals, the one place a default actively misleads, since a column of",
-"right-aligned dollars is unreadable in proportional figures."
-],[],[]],
-
-["comment",[
-"Same staleness guard the pdf and xlsx modules carry: switching rows",
-"is faster than fetching and unzipping, so a superseded render must",
-"stop rather than paint the previous file over the current one."
-],[],[]],
-
-["comment",[
-"Word embeds diagrams as EMF and WMF, Windows metafile formats no",
-"browser draws. mammoth's default hands them through as an <img>",
-"with a content type the browser rejects, which renders as a",
-"broken-image icon: worse than nothing, because it reads as a",
-"failure of this pane rather than as a format the web does not",
-"have. Drawable types inline; anything else becomes nothing."
-],[],[]],
-
-["comment",[
-"A POWERPOINT DECK AS ITS SLIDES, drawn the way the page render draws",
-"a Word file: from the file itself, in the browser, by a pinned",
-"painter. Measured on 2026-09-30 against LibreOffice on two DRS decks",
-"(13 slides, two native charts) with three candidates. This one drew",
-"both charts from their data and every slide's text and shapes where",
-"PowerPoint puts them; pptxviewjs drew the 49-bar fee chart as 6 bars",
-"and overlapped lines of text, and pptx-preview garbled both chart",
-"titles and carries a README that restricts its source.",
-"",
-"The painter is @aiden0z/pptx-renderer (Apache-2.0), its standalone",
-"browser build with JSZip and ECharts inside it, loaded by dynamic",
-"import because it ships only as a module. Three gaps were measured",
-"and none is closed yet, because none has cost a reader anything:",
-"a dashed chart series draws solid, chart axis labels draw smaller",
-"than PowerPoint's, and a Calibri the machine does not have falls to",
-"the next font in its stack. The last is why `DECK_FONTS` hands the",
-"painter Carlito, which has Calibri's widths, behind the local face.",
-"",
-"`exclusive` for the page render's reason: a host's blanket",
-"defaultMode cannot mean \"raw for a ZIP\"."
-],[],[]],
-
-["comment",[
-"The pane goes in before the painter runs, since it fits the",
-"slides to the width it measures; the loading line stays on top",
-"until they are drawn."
-],[],[]],
-
-["comment",[
-"The painter watches the pane's size for as long as it lives, so",
-"it is let go when the pane leaves the page, which is how a mode",
-"switch or a new file ends this render."
 ],[],[]],
 
 ["comment",[
@@ -50041,7 +48846,7 @@
 "that embeds the viewer boots gh (lib/entry.js), so there is no second route.",
 "Async so a missing loader rejects, and a caller's .catch still holds.",
 "A failure is kept here (window.__note) and thrown on, so a caller that can",
-"do without the file only goes on."
+"do without the file only goes on. The next ask tries again."
 ],[],[]],
 
 ["comment",[
@@ -50098,203 +48903,16 @@
 ],[],[]],
 
 ["comment",[
-"---- workbooks: what the two sheet modes share --------------------------",
-"",
-"Both read the same bytes through the same kit and offer the same tab strip",
-"and the same published sheet list. Only the drawing differs, so only the",
-"drawing lives in the modules."
-],[],[]],
-
-["comment",[
 "Bytes, from the two sources every binary module here reads: a local file",
 "was decoded by its host and arrives as a data: URI, a repo file has to be",
 "fetched because the text pipeline destroyed them on the way in. A failure",
 "a reader can act on is thrown with `reader: true` so a module prints it as",
-"written rather than behind \"Could not read the workbook\". `fileBytes` is",
-"the same function under the name a document module can read without",
-"wondering; the workbook name stays for the callers that have it."
+"written rather than behind \"Could not read the workbook\"."
 ],[],[]],
 
 ["comment",[
 "The page's own client, pointed at this file's repository. A ref nobody",
 "named is left empty, which GitHub answers from the default branch."
-],[],[]],
-
-["comment",[
-"Bytes, kit, and the sheets in WORKBOOK order rather than part-file order.",
-"The two differ the moment a tab has been dragged, and the reader means the",
-"order they see in Excel.",
-"The loading line of a workbook reading, counting up as the read goes:",
-"\"Opening the workbook… 45%\". The read stops to let the page paint",
-"(kits/xlsx.js, analyzeSliced), so the line moves rather than freezing."
-],[],[]],
-
-["comment",[
-"The chart kit draws previews over the sheet; without it a chart keeps its",
-"anchored box and the sheet still draws."
-],[],[]],
-
-["comment",[
-"The title-tip kit is an ENHANCEMENT and its failure is not the workbook's.",
-"Without it a `data-title-tip` is an inert attribute and the sheet still draws;",
-"awaiting it unguarded would mean one unreachable CDN turns a readable",
-"workbook into an error pane."
-],[],[]],
-
-["comment",[
-"What the tabs cannot show: queries, the size, and what is in the file and",
-"was not read (a damaged part, a chart sheet)."
-],[],[]],
-
-["comment",[
-"`result` whole, not only its xl: the structure views read the part walk",
-"(el, connectedPaths, conns) that xl does not carry."
-],[],[]],
-
-["comment","---- documents: what the page render needs ------------------------------",[],[]],
-
-["comment",[
-"The three things, in an order that matters: the painter's UMD build reads",
-"a JSZip GLOBAL the moment its script runs, so the two cannot ride",
-"`assets`, which loads in parallel; and the kit prefers that same global,",
-"so one copy of JSZip serves both. Pinned, not @latest: a painter that",
-"changes under a page changes what a reader sees with no commit here."
-],[],[]],
-
-["comment","---- decks: what the slides render needs --------------------------------",[],[]],
-
-["comment",[
-"Pinned for the reason DOCX_PREVIEW is. The standalone build carries its",
-"own JSZip and ECharts, so nothing rides beside it."
-],[],[]],
-
-["comment",[
-"The machine's own Calibri first, and Carlito where it has none: Carlito",
-"is metric-compatible (OFL-1.1), so a line breaks where PowerPoint breaks",
-"it. Calibri Light has no Carlito twin and takes the regular weight."
-],[],[]],
-
-["comment",[
-"Hyperlinks come out of the file as written, and the painter copies them",
-"to `href` unchecked. On an origin whose localStorage holds a GitHub",
-"token, a `javascript:` target in somebody's document is a script we would",
-"run for them, so anything but a web, mail or same-page address is",
-"dropped, and what remains opens in a new tab."
-],[],[]],
-
-["comment",[
-"Cut every page box in `body` into pages of its own height. A box that",
-"fits is left alone; one that overflows is cut at the first block whose",
-"bottom passes the content limit, and a table at that block is cut at its",
-"first overflowing row, the rows after it carried into a cloned table",
-"shell. Each new page is a shallow clone of the box with the header and",
-"footer cloned into it, so it carries the same margins and chrome. A block",
-"taller than a page on its own is left whole on a page that grows to hold",
-"it, since the boxes are min-height and never clip. Returns the page count."
-],[],[]],
-
-["comment","Bounded, since a page that never fits would otherwise cut forever.",[],[]],
-
-["comment","One cut: the page that follows `sec`, or null when `sec` fits.",[],[]],
-
-["comment",[
-"What the article may fill: the page less what sits above it, the",
-"footer's band, and the bottom margin."
-],[],[]],
-
-["comment","A first row taller than the page: nothing to cut before it.",[],[]],
-
-["comment",[
-"What this pane adds over the painter's own stylesheet: the wrapper sits",
-"on the pane's ground rather than the painter's gray, pages keep a shadow",
-"so their edges read, and a cite's landing mark, which composites over",
-"whatever the paragraph is filled with (the sheet render's reasoning)."
-],[],[]],
-
-["comment",[
-"Tailwind's preflight puts max-width:100% on every image, and the painter",
-"wraps a floating image in a zero-width positioning box, so a header",
-"logo collapsed to nothing on every page it drew. Its own width wins."
-],[],[]],
-
-["comment",[
-"One button per sheet. A sheet the workbook never claimed keeps its part",
-"name, which is the honest answer rather than a guessed label."
-],[],[]],
-
-["comment","Excel's own marker for the sheet in view: bold, with its green rule.",[],[]],
-
-["comment",[
-"The palette for PivotTable headers, subtotals and grand-total rules.",
-"Excel Tables keep their plain header rule whichever theme is chosen."
-],[],[]],
-
-["comment",[
-"`order-2`: under `tabs-bottom` daisyUI gives every tab `order: 1`,",
-"which put this box, at the default 0, in front of the sheet tabs."
-],[],[]],
-
-["comment",[
-"WHAT THE HOST CAN DO WITH THE SHEETS, published the way the pdf module",
-"publishes its flow. The tabs are this module's answer to \"which sheet\",",
-"and they are the right answer inside a pane: one row, always visible, fine",
-"at three sheets. They are the wrong one on a phone at ten, which is why",
-"home's submittal page reads a workbook one sheet per screen through a",
-"swipe deck instead.",
-"",
-"A deck cannot be built from the tabs, because a deck needs to know how many",
-"sheets there are and what each is called BEFORE it opens, and it drives",
-"which one is shown from outside. So the list and the switch are what get",
-"published, and nothing about the deck itself.",
-"",
-"Named per mount rather than globally, since a page can hold three viewers",
-"and each has its own workbook open. Published identically by both sheet",
-"modes, so a host's deck keeps working whichever one the reader is in."
-],[],[]],
-
-["comment",[
-"WHERE A CITE LANDS, and it is the sheet mode's own answer. A host can",
-"switch sheets on its own; what it cannot do is find WHICH sheet holds a",
-"phrase without drawing each one, or turn `H11` into an element, since a",
-"cell's coordinates are nowhere in its text. Returns what it found, or",
-"null, so a caller can say it missed rather than claim it landed."
-],[],[]],
-
-["comment",[
-"What the reader has selected, as mountSheetSelect's range(), or null.",
-"Only the sheet render selects, so the grid publishes null."
-],[],[]],
-
-["comment",[
-"`Sheet name!H11`, `H11`, `A1:C3`, or a bare sheet name. Returns the parts",
-"it could read; a caller supplies the rest. The sheet half is split on the",
-"LAST `!`, since a sheet may be called \"Reductions - Adds\" but never \"A1\".",
-"A range lands on its first corner and names its far one as `to`."
-],[],[]],
-
-["comment",[
-"Not a cell address, so the whole thing is a sheet name unless one was",
-"already split off, in which case it is text to find inside that sheet."
-],[],[]],
-
-["comment",[
-"A place, read against the sheets that exist. parsePlace cannot tell a sheet",
-"name from a phrase, because with no `!` in it neither can anything else:",
-"\"Externally Mobile\" is a plausible name for either. The workbook settles",
-"it, so the resolution lives here rather than in the grammar, and a string",
-"naming no sheet is read as text rather than refused."
-],[],[]],
-
-["comment",[
-"A defined name as the place it stands for, `{ sheet, cell, to }`, or null",
-"when the workbook has no such name or it names no range (`#REF!`, a",
-"constant). `local` is the index of the sheet asking, whose own name of",
-"that spelling wins. A name over several areas lands on the first."
-],[],[]],
-
-["comment",[
-"A cellRefs range as the two corners locate takes: a whole column or row",
-"reaches Excel's edge, and the selection clamps it to what is drawn."
 ],[],[]],
 
 ["comment",[
@@ -50320,726 +48938,6 @@
 ["comment",[
 "Twice, because a scroll is taken against the scroller's size at that",
 "instant and this often runs while the pane is still being laid out."
-],[],[]],
-
-["comment",[
-"WHERE CTRL+ARROW LANDS along one line of a sheet, as Excel's does: from a",
-"filled cell whose neighbour is filled, the last filled cell of that run;",
-"otherwise the next filled cell; with none, the line's end. `n` is how many",
-"positions the line has, `i` where it starts, `d` the direction (1 or -1),",
-"and `filled(k)` whether position k holds something. Returns an index."
-],[],[]],
-
-["comment",[
-"---- selection and the inspector ---------------------------------------",
-"",
-"THE SHEET AS A READ-ONLY WORKING SURFACE: a tap on a cell selects it, on a",
-"row number the row, on a column letter the column, on the corner every",
-"drawn cell; a shift-click extends from the cell that was tapped first.",
-"What is selected is read in a band under the sheet, Excel's formula bar",
-"turned into a reader: the address, the stored formula, the stored and the",
-"shown value, the number format, the merge, and any comment, instruction",
-"or choice list. Copy writes the selection as tab-separated text, which is",
-"what Excel reads a paste as.",
-"",
-"ONE LISTENER AND ATTRIBUTE TOGGLES, NO REDRAW. A sheet can be 30,000",
-"cells, and drawing it is the expensive part, so selecting must never cause",
-"it. The cells are indexed once per draw, on the first tap, from their own",
-"`data-c` and spans; a selection then touches only the cells whose state",
-"changed.",
-"",
-"`data-sel` AND `data-cur`, NOT CLASSES. The page's Tailwind runtime",
-"watches every `class` change in the document and rescans the elements it",
-"saw, and on the 5,614-cell Ledger sheet that cost about 8ms for a single",
-"toggle and most of a column selection's 70ms. A data attribute is outside",
-"its filter.",
-"",
-"`ctx()` answers which sheet is drawn: { s, xl, layout, name }, where",
-"`layout` is what drawSheet drew from. `onChange(range)` hears every change",
-"of selection, null when it clears. The return is { reset, select, range,",
-"tsv }: `reset` after a redraw, `select(td, to)` to put the selection where",
-"a cite landed (`to` the far corner of a range, as `C9`), `range()` the",
-"selection as data (below). `opts.follow(ref)` takes a reference the",
-"active cell's formula reads (xlsxKit.cellRefs) to its place; without it",
-"the menu offers no Follow reference."
-],[],[]],
-
-["comment",[
-"What the second line can say: about one cell, about a range (the",
-"figures Excel's status bar keeps), and what somebody wrote on the cell."
-],[],[]],
-
-["comment",[
-"THE FORMULA BAR, over the sheet where Excel keeps it, and always there,",
-"so a first tap does not push the sheet down under the finger. Two",
-"fixed lines: the address box and what the cell holds, then what it",
-"says about itself (shown and stored value, format, merge, notes). The",
-"second line is cut to one line unless the reader expands the bar, which",
-"is Excel's own answer to a long formula.",
-"",
-"BUILT ONCE, every slot it can show already in place, and a selection",
-"only writes text into slots and flips their `hidden`. That is a",
-"measured rule rather than tidiness: the page's Tailwind runtime",
-"recompiles whenever a class it has not seen appears in the document,",
-"and a bar rebuilt per tap cost 300ms on its first tap and a rescan on",
-"every later one. Built here, its classes arrive with the sheet. The",
-"expand and the formulas toggle are attributes for the same reason."
-],[],[]],
-
-["comment",[
-"A GRID, so the detail line the caret opens starts under the field",
-"rather than under the name box, the way a caption sits under what it",
-"describes."
-],[],[]],
-
-["comment",[
-"EXCEL'S FORMULA BAR, in its parts: the name box, the fx mark, and the",
-"field that holds what the active cell holds, a formula or a value. Both",
-"boxes are drawn empty before anything is selected, so the bar reads as",
-"a formula bar from the moment the sheet opens. No ✕ and ✓: nothing is",
-"edited here."
-],[],[]],
-
-["comment",[
-"THE ONE FIGURE THAT EARNS THE ROW, kept on it, small: a formula's",
-"result, a stored value the format rounds, or a range's size, count",
-"and sum (Excel's status-bar figures). Everything else waits behind",
-"the caret, so the bar stays one row."
-],[],[]],
-
-["comment",[
-"The formulas toggle marks the pane rather than the table, so it holds",
-"across a switch of sheet, which draws a new table into the same pane."
-],[],[]],
-
-["comment",[
-"A slot shows when it has something to say. A fact or a note writes its",
-"value into its last child, after the label."
-],[],[]],
-
-["comment",[
-"WHAT THE ACTIVE CELL'S FORMULA READS: its ranges (xlsxKit.cellRefs),",
-"for the Follow reference items, and the drawn cells of those on this",
-"sheet, which carry `data-ref` (the tint) while the cell is selected."
-],[],[]],
-
-["comment",[
-"Alpine's MutationObserver also watches the whole document, for",
-"directives arriving as attributes, and none of these cells carries one.",
-"`_x_ignoreMutationObserver` is the per-element flag its handler checks",
-"first. It is Alpine's internal, so if it is ever dropped the selection",
-"gets slower, not wrong."
-],[],[]],
-
-["comment",[
-"The rows and columns on screen, in order: a row folded under a + and a",
-"hidden column are stepped over, as Excel steps over them."
-],[],[]],
-
-["comment","The drawn cell at a position, which inside a merge is the merge's anchor.",[],[]],
-
-["comment",[
-"The rectangle selected, grown to cover any merge it cuts through, the",
-"way Excel grows a selection that starts inside a merged block."
-],[],[]],
-
-["comment",[
-"THE SELECTION AS DATA, for whatever reads it next (a \"use this row as",
-"headings\" in the workbench was the one named): a plain rectangle in",
-"sheet coordinates, rows from 1 and columns from 0 as the kit counts",
-"them, the cell that is active, and how it was made, since a whole row",
-"or column is a different statement from a range that happens to span",
-"one. A fresh object each time, so a reader can keep it."
-],[],[]],
-
-["comment",[
-"The headers the selection covers are lit, except along a whole row",
-"or column, where every header on the other axis would be: the tint",
-"already says it, and on the Ledger that doubled a column's cost."
-],[],[]],
-
-["comment",[
-"THE CELLS A FORMULA READS, tinted while it is the one cell selected,",
-"the way Excel colours a formula's references when it is edited. Only",
-"this sheet's: a range on another sheet is in the Follow reference list.",
-"A filled-down cell's own references (formulaFor), not its master's."
-],[],[]],
-
-["comment",[
-"What the bar says. The name box names the selection; the field holds",
-"the ACTIVE cell's formula or value, as Excel's does, so a range still",
-"shows the cell it was started from. Below: for one cell (a merge counts",
-"as one) its shown and stored value, format and merge, and any note on",
-"it; for a range its size, count, average and sum."
-],[],[]],
-
-["comment",[
-"Six places for a sum of small figures (shares, rates), two once it is",
-"money-sized, where the trailing digits are float noise."
-],[],[]],
-
-["comment",[
-"THE SELECTION AS TEXT EXCEL PASTES: tabs between cells, a line per row,",
-"each cell as it is SHOWN, which is what Excel itself puts on the",
-"clipboard for another program. A merge's value sits in its first cell",
-"and the cells it covers are empty, as in Excel. Rows folded under a + and",
-"hidden columns inside the selection are copied and summed, as Excel's are;",
-"a sheet past the draw cap copies as far as it was drawn.",
-"",
-"`formulas`: a cell that computes is written as its own formula instead,",
-"'=' and all, which Excel enters as a formula when it reads the paste. A",
-"filled-down cell gets its own references, not its master's",
-"(xlsxKit.formulaFor). The references are the source's: pasted somewhere",
-"else, a formula points at the same addresses, since a text paste",
-"carries no origin for Excel to shift from."
-],[],[]],
-
-["comment",[
-"THE COPY MENU, from the bar's copy button and from a right-click on the",
-"sheet: the values as shown, or the formulas where cells compute. Both",
-"paste into Excel cell for cell. The button opens it too because a touch",
-"screen has no right-click. kits/row-menu.js draws it; a page without",
-"that kit copies values from the button, as before."
-],[],[]],
-
-["comment",[
-"FOLLOW REFERENCE: each range the active cell's formula reads, as the",
-"formula writes it, a name with the range it stands for. Picking one",
-"selects that range, on its own sheet. Another workbook's are left out,",
-"since there is nowhere here to go."
-],[],[]],
-
-["comment",[
-"A host's own items about the selection (the workbook's range",
-"notes: Add note, Copy notes), after the copies."
-],[],[]],
-
-["comment",[
-"A right-click outside the selection moves it to the cell first, as",
-"Excel's does, so the menu is always about what is highlighted."
-],[],[]],
-
-["comment",[
-"What a press on `cell` selects, or with `ext` how it grows the",
-"selection already there. One reading for a tap, a click, a shift-click",
-"and each cell a drag passes over, so they cannot disagree. A drag that",
-"began on a row number or a column letter keeps selecting whole rows or",
-"columns when it moves out over the cells, as Excel's does."
-],[],[]],
-
-["comment",[
-"A PICTURE OR CHART CAN BE PICKED UP. A press on one brings it in front",
-"of the other drawings and rings it, and a mouse or pen drag moves it.",
-"The move lives only in this view: a redraw puts every drawing back at",
-"its anchor. A press on a cell puts the picked one down where it lies.",
-"These listeners capture, so a press on a drawing never selects the cell",
-"it is anchored in."
-],[],[]],
-
-["comment",[
-"A DRAG SELECTS CELLS, NOT TEXT, with a mouse. The press is taken",
-"(`preventDefault` on mousedown is what stops the browser starting a text",
-"selection), the cell under the pointer extends the range as it moves,",
-"and a pointer held past the sheet's edge scrolls it, so a range can be",
-"longer than the screen. A finger is left alone: on a touch screen a",
-"drag is how the sheet scrolls, and a tap still selects through `click`."
-],[],[]],
-
-["comment",[
-"Held inside the pane, below the column letters and right of the row",
-"numbers, so a pointer dragged past an edge still names a cell."
-],[],[]],
-
-["comment",[
-"The click that follows a press the drag already handled is skipped:",
-"repeating it would collapse a range dragged back to its first cell."
-],[],[]],
-
-["comment",[
-"THE ARROWS MOVE THE SELECTION, as in Excel: a plain arrow moves the",
-"active cell, Shift+arrow grows the range from it. A merged block is one",
-"stop, left from its far edge; a hidden row is skipped. Ctrl or Cmd with",
-"an arrow jumps to the edge of the data (sheetEdge), and with Shift grows",
-"the range there. Alt+arrow is left alone, for the browser.",
-"",
-"Claimed only while something is selected. Without a selection the",
-"arrows pass on, and in the Stage reader that is the deck paging between",
-"files; with one, `preventDefault` is how the deck learns the key was",
-"taken, since its handler skips a key already handled.",
-"",
-"TWO HOSTS LISTEN EARLIER, so the selection also says it holds the keys.",
-"A strip's arrows (swipeDeck.keys, the Files view's file strip) are",
-"heard on window in the capture phase, before this listener, and defer",
-"to an element marked `data-owns-arrows` under the pointer or holding",
-"focus; the root carries that mark while a cell is selected. A press on",
-"a cell also moves focus to the pane, since the cell's mousedown is",
-"cancelled (no text selection) and focus would otherwise stay where it",
-"was, in the Files view's tree, whose Up and Down walk its files."
-],[],[]],
-
-["comment",[
-"A position with no cell of its own (text spilled over it) is walked",
-"back toward where the jump began."
-],[],[]],
-
-["comment",[
-"The moved cell kept in view, clear of whatever is stuck over the pane:",
-"the column letters and any frozen rows above, the row numbers and any",
-"frozen columns to the left. A cell that is itself frozen is always in",
-"view along the axis it is frozen on, and arriving on it takes the pane",
-"back to that axis's start, as Excel does after a Ctrl+Up from the foot",
-"of a long sheet: the frozen rows sit over the rows that follow them."
-],[],[]],
-
-["comment",[
-"Ctrl or Cmd+C copies the selection, unless the reader has text selected",
-"or is typing, where the key is theirs. Only for the sheet on screen and",
-"in the deck on top: a deck builds its neighbours ahead, so another",
-"workbook's sheet can be mounted and selected off to the side, and a",
-"deck drilled over this one owns the keys while it is there."
-],[],[]],
-
-["comment",[
-"A whole row or column steps from its first drawn cell, the one Excel",
-"makes active when a header is clicked."
-],[],[]],
-
-["comment",[
-"Focusable without joining the tab order, and without a focus ring: the",
-"selection is what shows where the keys go."
-],[],[]],
-
-["comment",[
-"The far corner, held to what is drawn: a whole column reaches row",
-"1,048,576 and a sheet draws to its last used row."
-],[],[]],
-
-["comment",[
-"The column keys across EVERY row, in sheet order, with Row first. The",
-"union is the point: sheetRows emits a key per cell present, so a row that",
-"starts at column D contributes D even when row 1 stopped at A."
-],[],[]],
-
-["comment",[
-"---- the notes panel ----------------------------------------------------",
-"",
-"A drawer over the sheet listing every comment, instruction and choice list",
-"in the workbook. It is the answer to the thing Excel makes hard: the notes",
-"exist one hover at a time and there is no view that holds them together.",
-"",
-"The control lives in the viewer's own header (`host.controls`), the slot",
-"the table mode uses for its filter toggle, so the pane keeps the whole of",
-"its height for the sheet."
-],[],[]],
-
-["comment",[
-"THE PANEL COVERS THE SHEET TABS, not just the grid under them. Its list",
-"is the WHOLE workbook's notes (xlsxKit.workbookNotes reads every sheet),",
-"so leaving the per-sheet tab strip showing beside it says the opposite:",
-"it reads as a filter on the open tab, and tapping a tab switches a sheet",
-"the reader cannot see, which is a dead control. Mounted on the mode root",
-"rather than the stage so the strip goes under it.",
-"",
-"z-10, not z-20. The header's own menus are z-30 and must open over this;",
-"at z-20 against their old z-[1] the mode drawer swallowed them, so the",
-"control was reachable and the list it opened was not."
-],[],[]],
-
-["comment",[
-"One row per note: where it is, what kind it is, who wrote it, what it",
-"says. No counts and no summary line; the list is its own measure.",
-"The sheet name is written once per run of rows on it, so the column reads",
-"as a grouping rather than as the same string thirteen times: the fee",
-"form's whole instruction set is one sheet, and repeating its name down",
-"the list is the loudest thing on the panel."
-],[],[]],
-
-["comment",[
-"The root is `flex flex-col`, so an absolutely positioned child needs it",
-"to be a containing block; the stage was already `relative` and the root",
-"was not."
-],[],[]],
-
-["comment",[
-"A row is a cite. Closing the panel is part of landing: the point of the",
-"list is to get to the cell, and a drawer left open covers the answer."
-],[],[]],
-
-["comment",[
-"---- range notes ----------------------------------------------------------",
-"",
-"Notes a reader leaves on a range of cells, kept in the notes store",
-"(kits/notes.js) under the subject kits/range-notes.js builds, so they are",
-"app notes like any other: the Activity and Lists views read them too.",
-"Four parts: Add note and Copy notes in the selection's menu, a corner",
-"mark on each annotated cell with the notes on hover (a tap on one cell",
-"shows them in a strip under the sheet), and a panel listing every range",
-"note on the file with Copy all.",
-"",
-"Reading needs a token, since the store is a private repo; without one the",
-"menu still offers Add note and says why it cannot. A file with no repo",
-"behind it (a local file) has no subject, so it gets none of this.",
-"",
-"Notes that could not be read are said in the strip under the sheet, which",
-"is there to see without a tap: a sheet with no marks and nothing said",
-"reads as one nobody has annotated.",
-"",
-"`book` ({ xl, sheets, tabs }, optional) reaches past the sheet drawn now:",
-"each sheet tab holding notes shows their count, and a note on a sheet",
-"not drawn is checked for changed cells against that sheet's layout."
-],[],[]],
-
-["comment","The strip under the sheet: the notes on the one cell a tap selected.",[],[]],
-
-["comment","what the strip and the panel say when the notes did not read, or ''",[],[]],
-
-["comment",[
-"The mark: a violet corner, top left, apart from Excel's own marks on",
-"the right. A background image, so it neither needs the cell positioned",
-"nor takes the pseudo-elements the sheet's own marks use."
-],[],[]],
-
-["comment",[
-"A sheet's layout: the drawn one's when it is drawn, else laid out once",
-"from the workbook (without text measuring, which only moves overflow)."
-],[],[]],
-
-["comment",[
-"The shown text of a range, as rows of cells; null when its sheet",
-"cannot be laid out (gone from the file, or no workbook given)."
-],[],[]],
-
-["comment","---- the counts on the sheet tabs ----",[],[]],
-
-["comment","---- the strip a tap opens ----",[],[]],
-
-["comment","---- the panel: every range note on the file ----",[],[]],
-
-["comment",[
-"The selection menu's items: Add note always, Copy notes when some",
-"note meets the selection."
-],[],[]],
-
-["comment",[
-"---- the sheet render ---------------------------------------------------",
-"",
-"An HTML table, styled from the workbook's own style records. One CSS rule",
-"per style INDEX rather than a style attribute per cell: a workbook declares",
-"tens to a few hundred formats and uses each on many cells (the OFM DP",
-"addendum: 316 formats over 25,000 cells), so the rules are a rounding error",
-"and the cells carry a class name."
-],[],[]],
-
-["comment",[
-"Excel border weights, in the widths a browser can draw. `hair` is thinner",
-"than a device pixel and becomes one; everything else maps to its name.",
-"The cell padding the sheet stylesheet sets, named because the spill maths",
-"has to subtract it and a padding that drifted from this number would put a",
-"label three pixels into its neighbour."
-],[],[]],
-
-["comment",[
-"A colour only where the workbook wrote one this can vouch for. Anything",
-"else is dropped rather than guessed, which keeps a malformed palette from",
-"reaching a style attribute."
-],[],[]],
-
-["comment",[
-"One style record as CSS declarations. Alignment is deliberately absent",
-"where the file does not set it: the default depends on the VALUE (numbers",
-"right, text left), which is a per-cell fact and rides on a class instead.",
-"HOW WIDE A CELL'S TEXT DRAWS, in px, at the sheet's own font stack and",
-"the cell's size and weight. A canvas measures it where there is one; a",
-"page without (a test's jsdom) gets an estimate of half an em a character,",
-"close enough to tell \"6-8\" from a heading."
-],[],[]],
-
-["comment","Excel sizes in points; a browser at 96dpi draws a point as 4/3 of a pixel.",[],[]],
-
-["comment",[
-"A filled cell hides its gridlines, as in Excel; a drawn border below",
-"still wins, since each side's shorthand resets the colour."
-],[],[]],
-
-["comment",[
-"The sheet, as an element the caller places. Column letters across the top",
-"and row numbers down the side, both sticky, because without them a reader",
-"cannot say where they are and a cite that names a cell has nothing to point",
-"at."
-],[],[]],
-
-["comment",[
-"`reach` is a row an address names. A sheet capped at 2000 rows that is",
-"asked for row 3000 must draw far enough to answer rather than report a",
-"miss on a row it declined to lay out."
-],[],[]],
-
-["comment",[
-"Scoped per mount, since a page can hold three viewers and each workbook",
-"numbers its styles from zero."
-],[],[]],
-
-["comment",[
-"ROW GROUPS get Excel's margin: a strip left of the row numbers, one",
-"14px lane per outline level, holding each group's bracket and its +/-",
-"box, with the level buttons 1, 2, ... in the corner above it."
-],[],[]],
-
-["comment",[
-"A freeze is honoured only where no merge crosses it. A cell that is both",
-"sticky and spans the split lands in two places at once, and a form's",
-"title band spanning A:M over a frozen first column is exactly the shape",
-"that would."
-],[],[]],
-
-["comment","Where each frozen column starts, so a sticky cell can be told its left.",[],[]],
-
-["comment","A gridline that spilled text crosses, which Excel does not draw.",[],[]],
-
-["comment",[
-"An anchored picture is positioned inside its own cell rather than over",
-"the table, so it needs no arithmetic about the header or the gutter and",
-"it stays put when a row above it is hidden."
-],[],[]],
-
-["comment",[
-"A picked picture or chart (the press handler in the selection setup)",
-"sits over every other drawing but under the sticky gutter at 20."
-],[],[]],
-
-["comment",[
-"WHAT A CELL SAYS ABOUT ITSELF. A `list` validation gets the caret Excel",
-"draws on selection; an input message gets a corner wedge. The content",
-"is in the cell's tooltip and nothing is written onto the page.",
-"",
-"THE WEDGE IS DELIBERATELY FAINT. OFM's fee form carries an instruction",
-"on almost every input cell, 97 on one sheet, and at a confident blue",
-"they stopped being marks on a form and became the form's texture. Faint",
-"and small, the pattern they make is the useful part: it says which",
-"cells an agency is expected to fill in."
-],[],[]],
-
-["comment",[
-"A COMMENT WEARS EXCEL'S OWN MARK, the red corner, and is the one of the",
-"three that is not an invention: Excel draws exactly this and a reader",
-"who knows the file will recognise it. The other two are ours, so they",
-"stay faint; this one is allowed to be seen."
-],[],[]],
-
-["comment",[
-"EXCEL'S COMMENT BOX, drawn by the title-tip kit under this sheet's own look",
-"token. Unscoped, deliberately: the kit owns ONE panel, appended to the",
-"body and shared by every note on the page, so a rule for it cannot sit",
-"inside this table's uid scope. Only notes that asked for the look are",
-"reached, since the kit stamps `data-look` per note and clears it again.",
-"",
-"Square corners, a hairline border and Windows' info-tip yellow. None of",
-"it is a style choice: the sheet beside it is a reproduction, and a",
-"rounded panel in the page's own theme was the one thing on it that",
-"announced it was not Excel. The sheet is drawn light whatever the",
-"page's theme is, so the yellow sits on white either way."
-],[],[]],
-
-["comment",[
-"WHERE A CITE LANDED. Last in the sheet, and it has to be: a cell's own",
-"style rule and a conditional format's carry the same specificity, so",
-"source order is the only thing that decides, and a mark that loses to",
-"the fill it is meant to sit on top of is a mark nobody sees. The tint",
-"is an inset shadow rather than a background for the same reason: it",
-"composites OVER whatever the cell is filled with, under its text.",
-"WHAT IS SELECTED (mountSheetSelect), drawn the way Excel draws it: a",
-"tint over the range, a ruled box on the cell tapped first, and the row",
-"numbers and column letters it covers lit. Before the landing mark, so",
-"a cite that lands inside a selection still reads as the landing.",
-"THE FORMULAS TOGGLE (the formula bar's fx button): every cell that",
-"computes is tinted, and a typed-in value is left plain, which is the",
-"distinction Excel's Go To Special draws. A background IMAGE, so it",
-"lays over the cell's own fill without replacing it, and stays clear",
-"of the box-shadow the selection uses."
-],[],[]],
-
-["comment",[
-"WHAT THE SELECTED FORMULA READS (mountSheetSelect's precedents): a",
-"blue tint and a dashed rule, Excel's colour for a formula's first",
-"reference. An image and an outline, so it lays over both the cell's",
-"fill and the selection's shadow."
-],[],[]],
-
-["comment","One rule per style the sheet actually uses.",[],[]],
-
-["comment",[
-"And one per conditional format that actually fired, which is why these",
-"are emitted from the cells rather than from the workbook's dxf table: a",
-"rule that matched nothing contributes no rule."
-],[],[]],
-
-["comment",[
-"After the style rules, so a conditional format wins on the properties",
-"it sets and leaves the rest of the cell's own style standing."
-],[],[]],
-
-["comment",[
-"Drawings (pictures and charts) keyed by the cell that hosts them, since the",
-"row loop below writes one cell at a time and a sheet may carry several."
-],[],[]],
-
-["comment","The corner's level buttons: 1 folds every group, levels + 1 opens all.",[],[]],
-
-["comment",[
-"Each row's marks in the strip: a bracket line in its group's lane, a",
-"tick where the bracket meets the summary row, and on the summary row",
-"the +/- box."
-],[],[]],
-
-["comment",[
-"Which cells hold a formula, for the formula bar's toggle that tints",
-"them: `formulas` is per sheet row, keyed by column, present only on a",
-"computed cell."
-],[],[]],
-
-["comment","the header row the frozen rows stack under",[],[]],
-
-["comment",[
-"THE GRIDLINES THE ROW'S SPILLED TEXT CROSSES, as columns whose right",
-"border is hidden. Measured against the text, not the run the kit",
-"allows: a short label with four empty cells beside it crosses one line."
-],[],[]],
-
-["comment",[
-"A comment outranks a list, which outranks an instruction: one mark",
-"per cell, the strongest thing it carries. All three texts still go",
-"into the note."
-],[],[]],
-
-["comment",[
-"A SPILLING CELL SITS ONE LAYER UP in a frozen pane. Sticky cells are",
-"positioned, so each paints its background in DOM order over the cell",
-"before it, and a banner title in A1 of a frozen row was covered by",
-"B1's fill a few letters in (\"Av\"). One up is enough: frozen columns",
-"at 1 and 2, frozen rows at 3 and 4, so a body cell scrolling under a",
-"frozen row still passes beneath it."
-],[],[]],
-
-["comment",[
-"A sticky cell needs a background of its own or the rows beneath it",
-"show through as it scrolls past."
-],[],[]],
-
-["comment",[
-"WHAT SOMEBODY WROTE ON THE CELL, in one note: a comment, the form's",
-"input message, the choices a list allows. The stored value, where",
-"the drawn one is a rounding of it, rode here too until 2026-10-23;",
-"it is the formula bar's now (mountSheetSelect), which shows it on",
-"selection, where on every rounded number it was a tooltip saying",
-"\"Stored as\" over and over.",
-"",
-"`data-title-tip`, NOT `title`. These are facts a reader would be worse off",
-"missing, and the house style is explicit about where such a fact may",
-"live: a title reaches no touch screen, renders outside the page's",
-"theme, and cannot be captured in a screenshot, so a fact parked in",
-"one is invisible to every review that happens through pixels. This",
-"shipped as a title first and that was the defect.",
-"",
-"THE SHAPE IS EXCEL'S, because Excel already has one: a bold lead line",
-"naming what the note is about, then the note. A comment leads with",
-"its author, an input message with the field name the form gave it,",
-"which is exactly `promptTitle`. Joining them inline (\"Fee Code: Enter",
-"the four digit code.\") was this render inventing a format for",
-"something the source document already formats.",
-"The colon is the author's, not the lead line's: Excel writes \"Name:\"",
-"over a comment and the bare field name over an input message, so it",
-"is added here rather than by the kit, which serves both."
-],[],[]],
-
-["comment",[
-"Where the author took the lead line, the form's own title comes",
-"back inline rather than being dropped."
-],[],[]],
-
-["comment",[
-"`data-title-tip-look=\"excel\"` on every cell note, not only the comments:",
-"one sheet cannot show two kinds of tooltip, and the reader is inside",
-"Excel's document here whichever note they land on."
-],[],[]],
-
-["comment",[
-"SPILL, drawn rather than restructured. The cell keeps its own column",
-"and an inner span reaches past it, so the gridlines underneath and",
-"every neighbouring cell survive: a colspan over the empty run would",
-"draw the same text and quietly swallow four cells a reader can",
-"otherwise still address. `overflow:visible` on the cell is what lets",
-"the span out; the span's own width is the run it is allowed. The span",
-"takes no pointer events, so a press on the text over a neighbour",
-"selects the neighbour, as in Excel; a link inside it still takes one."
-],[],[]],
-
-["comment",[
-"A LINK IS A LINK. An external one is an anchor that opens in a new",
-"tab, on the schemes a document can honestly carry; one into this",
-"workbook is handed to the mounted sheet's `locate` by the click",
-"handler the sheet module installs on its pane, the road a cite",
-"takes. The cell keeps the workbook's own hyperlink styling (blue,",
-"underlined, from its cell style) and the anchor inherits it."
-],[],[]],
-
-["comment",[
-"Excel writes the place as `location=\"Sheet2!A1\"`. ExcelJS writes",
-"it with a leading `#`, or only as a `#Sheet2!A1` target; all three",
-"mean the same place."
-],[],[]],
-
-["comment",[
-"CENTRED TEXT SPILLS ABOUT ITS OWN CENTRE, and only when it does",
-"not fit. The kit's spill counts are what the neighbours ALLOW, not",
-"what the text needs, and a run as wide as every empty neighbour",
-"with the text centred inside it put a short value over the middle",
-"of the blanks: \"6-8\" or \"17-19\" in a grid of mostly empty cells",
-"landed across a column line, off its own cell. Excel overflows",
-"only what is wider than the column, the same distance each way."
-],[],[]],
-
-["comment",[
-"Column widths are border-box and the span sits inside the cell's",
-"padding box, so the run has to give the padding back. Without it a",
-"right-aligned label ends 3px past its own column and its last",
-"letter lands on the input box next door, which is the shape of",
-"\"Lease Numbe|r\" across three rows of the DP addendum."
-],[],[]],
-
-["comment","Without the chart kit the anchor still holds its box and says so.",[],[]],
-
-["comment",[
-"ITS OWN ADDRESS, which is the whole of what makes a cite land: a",
-"reader can be sent to `Sheet!H11` only if H11 is findable in the DOM,",
-"and a cell's coordinates exist nowhere in its text."
-],[],[]],
-
-["comment",[
-"A frozen row's number sits ABOVE the gutter that scrolls past it. The",
-"gutter's cells are sticky at z-index 20, so the 3 this once carried",
-"let every later row number slide over the frozen one, and a Ledger",
-"scrolled to row 59 showed \"59\" beside its header row."
-],[],[]],
-
-["comment",[
-"An explicit width, because `table-layout:fixed` is IGNORED on a table",
-"whose own width is auto: the browser falls back to automatic layout,",
-"every <col> is a suggestion, and one long cell takes the whole table.",
-"That is the same failure the grid has without a maxWidth, arriving by a",
-"different route."
-],[],[]],
-
-["comment",[
-"What was drawn, for the selection to read cells from without a second",
-"layout pass."
-],[],[]],
-
-["comment",[
-"FOLDING AND UNFOLDING ROW GROUPS in the drawn table, without a redraw. A",
-"row shows unless some collapsed group spans it, so a nested group keeps",
-"its own state while its parent opens and closes around it, as in Excel.",
-"The presses are stopped at the table, so a +/- or a level button never",
-"starts a row selection in the pane's handlers."
 ],[],[]],
 
 ["comment",[
@@ -51084,6 +48982,18 @@
 "The CELLS carry the mark, not the row: Tabulator's stylesheet paints",
 "the row white outside Tailwind's layers, so a utility on the row",
 "loses, while the cells are transparent. Tabulator already scrolled."
+],[],[]],
+
+["comment",[
+"One of VIEW_KITS, joined to this registry once. Always asked of the viewer's",
+"own loader, which keeps what it has run: a page can hold two viewers at two",
+"refs, and what window[ns] already holds may be the other one's. A file that",
+"did not load is asked for again the next time."
+],[],[]],
+
+["comment",[
+"A mode ready to draw: what it takes from a CDN, and the kits it is drawn by.",
+"A file asked for ahead that fails is the mode's to say, when it asks."
 ],[],[]],
 
 ["comment",[
@@ -96928,6 +94838,2116 @@
 "A key another handler already took is left alone."
 ],[],[]]
 ]],
+["lib/kits/viewer-docx.js",[
+["header",[
+"kits/viewer-docx.js: the viewer's two Word modes (window.ViewerDocx). Page draws",
+"a .docx as the pages it prints to; Document reads it for its words alone.",
+"",
+"A kit of the viewer (alpineComponents/viewer.js, VIEW_KITS, which says when it",
+"loads and what it joins). kits/docx.js prepares the file for the painter Page uses."
+],[],[]],
+
+["comment",[
+"A WORD DOCUMENT AS THE PAGES IT PRINTS TO. The reading view below",
+"this recovers a .docx's structure and discards how it looked; this",
+"one draws the file as Word prints it: page size and margins, the",
+"header with the agency seal and the footer with its page number, the",
+"grey bands and blue totals rows a form uses to say which cells to",
+"fill, the fonts, the tab stops, and list numbering that continues",
+"across table cells (the IT Addendum's questions are A, B, C, D, E;",
+"the reading view says 1, 1, 1). It is the default for the reason the",
+"sheet render is a workbook's: most of what this estate opens are",
+"OFM's FORMS, and a form read for what it says is half the form.",
+"",
+"The painter is docx-preview (Apache-2.0, 75 KB, one dependency:",
+"JSZip), from a PINNED build, and the file is prepared by kits/docx.js",
+"before the painter sees it: content controls inside table rows and",
+"cells, which the painter drops, are unwrapped, and Symbol-font",
+"bullets are mapped to glyphs any font draws. The kit's header says",
+"what was measured and where the two gaps came from."
+],[],[]],
+
+["comment",[
+"Scoped per mount: the painter writes one stylesheet per document,",
+"keyed by this class, and a page can hold three viewers."
+],[],[]],
+
+["comment",[
+"`shell` carries the gesture-time transform and `body` the committed",
+"zoom, on two elements because a transform written on a zoomed",
+"element is measured in its zoomed pixels, and the anchor maths",
+"below is in the pane's."
+],[],[]],
+
+["comment",[
+"Each section as one tall page, the painter's default, and the",
+"pages are then cut here (paginate, below). Word's saved break",
+"markers are NOT honoured: measured across home's 30 forms they",
+"reproduce Word's own page count in 14, missing where a break",
+"fell inside a table and stale where the file was edited after",
+"its last full save, and honouring them gave one form a page",
+"2.75 pages tall. Explicit page breaks and section breaks still",
+"start a page, in this mode as in any.",
+"An HTML part the file embeds would be drawn as a frame that runs its script here."
+],[],[]],
+
+["comment",[
+"Tab stops computed from the paragraph's stops rather than",
+"approximated as a fixed width."
+],[],[]],
+
+["comment",[
+"PAGES OF PAGE HEIGHT. The painter does not flow: a section is one",
+"box that grows to its content. Cut each into pages here, at block",
+"boundaries and at table rows, each page a clone of the box with",
+"its header and footer, so a form reads as the pages it prints to",
+"and the footer counts them. Measured at the body's own width,",
+"before any scale, since the cut is in the page's pixels, and in",
+"the document, since a detached box measures as nothing."
+],[],[]],
+
+["comment",[
+"The page number and the page count, written where the kit left its",
+"sentinels for the PAGE and NUMPAGES fields: only now, with the",
+"pages made, does anyone know either number."
+],[],[]],
+
+["comment",[
+"FIT, THEN ZOOM. A page is drawn at its own width (8.5in is 816px)",
+"and a docked pane or a phone is narrower, so the render is scaled",
+"to fit rather than scrolled sideways; a pane wider than the page",
+"leaves it at size. That fit is 1 on the reader's own scale, which",
+"a pinch, a ctrl-wheel or a trackpad pinch moves between MINZ and",
+"MAXZ, the PDF column's bounds (kits/pdf.js, `flow`).",
+"",
+"SCALED BY A TRANSFORM, NOT BY CSS ZOOM. A zoom re-lays out the",
+"whole document, every page, table and run, and on a phone that is",
+"longer than a frame, so a pinch that zoomed on each move landed on",
+"the frames that survived and read as jumping between sizes. The",
+"body is laid out once at its own width and drawn through",
+"`transform: scale()`, which the compositor applies with no layout",
+"at all; `shell` is sized to the scaled extent so the pane scrolls",
+"over it, and centres it while it is narrower than the pane. The",
+"PDF column can afford zoom because its pages are canvases."
+],[],[]],
+
+["comment",[
+"The same guard kits/pdf.js puts on its own observer, and for the",
+"same reason: an observation whose width matches the last one has",
+"nothing to recompute, and `apply()` writes shell.style.width, which",
+"is inside the pane it measures. Redundant work here is not free,",
+"it is a write during the observer's delivery, which is what a",
+"browser reports as `ResizeObserver loop completed with undelivered",
+"notifications`, which a page may show as an error.",
+"",
+"NOT AN rAF DEFERRAL, deliberately, and the difference is worth",
+"keeping straight. Deferring the write out of delivery silences the",
+"notice whether or not the underlying change converges, so where a",
+"write CAN feed back into its own measurement, as this one can when",
+"a scrollbar appears or goes, deferring would trade a visible notice",
+"for a silent frame-by-frame ping-pong. A guard skips the work",
+"instead of hiding it. mehrlander/home's deck sync takes the rAF,",
+"because that write lands on <html> and cannot resize what it reads."
+],[],[]],
+
+["comment",[
+"The browser's own pinch and double-tap zoom are switched off;",
+"single-finger pans stay native. Two fingers are taken over below."
+],[],[]],
+
+["comment",[
+"The readout and the way back out, the pdf mode's pill: shown",
+"whenever the page is off fit width, since a zoom level is a state",
+"a reader can get stuck in, and hidden at fit."
+],[],[]],
+
+["comment",[
+"Zoom about a point: `at` is the content point (in the body's own,",
+"unscaled pixels) that has to sit under the pane point `to` after",
+"the change. A wheel takes both from the pointer at that moment; a",
+"pinch fixes `at` when the second finger lands and moves `to` with",
+"the fingers, which is what makes a pinch-and-drag pan as well as",
+"zoom. Exact in both axes, since the transform is a pure scale."
+],[],[]],
+
+["comment","One frame per gesture step, whatever the event rate.",[],[]],
+
+["comment",[
+"Desktop: ctrl or cmd plus the wheel, which is also how macOS",
+"delivers a trackpad pinch. deltaMode normalized, since a mouse",
+"reports lines where a trackpad reports pixels."
+],[],[]],
+
+["comment",[
+"Touch: read from touch events and cancelled while two fingers are",
+"down, NOT from pointer events. With panning permitted, the browser",
+"may decide the two fingers are a scroll, and the moment it does it",
+"fires pointercancel and stops reporting them, so a pointer-event",
+"pinch died mid-gesture until the reader lifted and tried again.",
+"preventDefault on the two-finger touchstart and touchmove keeps",
+"the gesture ours from the first frame. Scale follows the ratio of",
+"the finger distance to its value when the second finger landed;",
+"the point under the fingers then is the point under them now."
+],[],[]],
+
+["comment",[
+"Promoted for the gesture only: a whole document as a layer is",
+"memory a reader pays while scrolling too, so it is dropped at",
+"the end."
+],[],[]],
+
+["comment",[
+"WHERE A CITE LANDS: a phrase, matched on alphanumerics against the",
+"paragraphs and cells the painter drew, shortest match first, so a",
+"heading wins over the sentence quoting it. Published on the root",
+"the way the sheet modes publish `__sheets`, so a host with a cite",
+"reads `__doc.locate` off a document and needs no third idiom."
+],[],[]],
+
+["comment",[
+"THE SAME DOCUMENT AS WHAT IT SAYS, for a document read for its words:",
+"one column, the pane's own type size, no page furniture.",
+"",
+"What it recovers, stated because the pane should not imply more",
+"fidelity than it has: mammoth reads a .docx for its STRUCTURE and",
+"discards the styling. Headings, lists, tables and emphasis survive.",
+"Page breaks, fonts, headers, footers, shading and list numbering",
+"formats do not; the page render above is where those are.",
+"",
+"Every rule the rendered document gets is here, and deliberately plain:",
+"this is a reading surface for somebody else's document, so styling of",
+"ours would be a claim about how it looked. Tables get rules and tabular",
+"numerals, the one place a default actively misleads, since a column of",
+"right-aligned dollars is unreadable in proportional figures."
+],[],[]],
+
+["comment",[
+"The staleness guard every mode that waits carries: switching rows",
+"is faster than fetching and unzipping, so a superseded render must",
+"stop rather than paint the previous file over the current one."
+],[],[]],
+
+["comment",[
+"Word embeds diagrams as EMF and WMF, Windows metafile formats no",
+"browser draws. mammoth's default hands them through as an <img>",
+"with a content type the browser rejects, which renders as a",
+"broken-image icon: worse than nothing, because it reads as a",
+"failure of this pane rather than as a format the web does not",
+"have. Drawable types inline; anything else becomes nothing."
+],[],[]],
+
+["comment","---- documents: what the page render needs ------------------------------",[],[]],
+
+["comment",[
+"The three things, in an order that matters: the painter's UMD build reads",
+"a JSZip GLOBAL the moment its script runs, so the two cannot ride",
+"`assets`, which loads in parallel; and the kit prefers that same global,",
+"so one copy of JSZip serves both. Pinned, not @latest: a painter that",
+"changes under a page changes what a reader sees with no commit here."
+],[],[]],
+
+["comment",[
+"Hyperlinks come out of the file as written, and the painter copies them",
+"to `href` unchecked. On an origin whose localStorage holds a GitHub",
+"token, a `javascript:` target in somebody's document is a script we would",
+"run for them, so anything but a web, mail or same-page address is",
+"dropped, and what remains opens in a new tab."
+],[],[]],
+
+["comment",[
+"Cut every page box in `body` into pages of its own height. A box that",
+"fits is left alone; one that overflows is cut at the first block whose",
+"bottom passes the content limit, and a table at that block is cut at its",
+"first overflowing row, the rows after it carried into a cloned table",
+"shell. Each new page is a shallow clone of the box with the header and",
+"footer cloned into it, so it carries the same margins and chrome. A block",
+"taller than a page on its own is left whole on a page that grows to hold",
+"it, since the boxes are min-height and never clip. Returns the page count."
+],[],[]],
+
+["comment","Bounded, since a page that never fits would otherwise cut forever.",[],[]],
+
+["comment","One cut: the page that follows `sec`, or null when `sec` fits.",[],[]],
+
+["comment",[
+"What the article may fill: the page less what sits above it, the",
+"footer's band, and the bottom margin."
+],[],[]],
+
+["comment","A first row taller than the page: nothing to cut before it.",[],[]],
+
+["comment",[
+"What this pane adds over the painter's own stylesheet: the wrapper sits",
+"on the pane's ground rather than the painter's gray, pages keep a shadow",
+"so their edges read, and a cite's landing mark, which composites over",
+"whatever the paragraph is filled with (the sheet render's reasoning)."
+],[],[]],
+
+["comment",[
+"Tailwind's preflight puts max-width:100% on every image, and the painter",
+"wraps a floating image in a zero-width positioning box, so a header",
+"logo collapsed to nothing on every page it drew. Its own width wins."
+],[],[]]
+]],
+["lib/kits/viewer-grid.js",[
+["header",[
+"kits/viewer-grid.js: the viewer's Grid mode, a workbook's sheet as data",
+"(window.ViewerGrid): one row per row, one column per column, to sort and filter.",
+"",
+"A kit of the viewer (alpineComponents/viewer.js, VIEW_KITS, which says when it",
+"loads and what it joins). kits/viewer-workbook.js opens the file."
+],[],[]],
+
+["comment",[
+"THE SAME WORKBOOK AS DATA: one row per row, one column per column,",
+"sortable and filterable, for a sheet that IS a table."
+],[],[]],
+
+["comment",[
+"Same guard the pdf module carries, for the same reason: switching",
+"rows in a list is faster than fetching and unzipping a workbook, so a",
+"superseded render must stop rather than paint the previous file's",
+"sheets over the current one. Per viewer, not per page: see _afterSeq."
+],[],[]],
+
+["comment","kits/row-menu.js gives each sheet's grid its column and row menus.",[],[]],
+
+["comment",[
+"WHEN THE ROWS EXIST, which is not when the table is constructed.",
+"Tabulator builds asynchronously, so a host calling locate() the",
+"moment show() resolves asked a table with no rows in it and was",
+"told the cite missed. Raced against a timeout so a build that never",
+"completes cannot hang the caller instead."
+],[],[]],
+
+["comment",[
+"Formatted values: xl carries the number formats, so a date column",
+"reads as dates rather than as five-digit serials and a currency",
+"column reads as money."
+],[],[]],
+
+["comment",[
+"NOT autoColumns, which builds fields from data[0] ALONE. A",
+"sheet whose first row is a title in column A got a",
+"one-column grid and silently dropped every other column:",
+"the WaTech IT workbook drew its year header as FY2027,",
+"FY2030, FY2031 because E and F were missing from row 1, and",
+"the prioritization worksheet's instructions, all of which",
+"live in column B, did not appear at all."
+],[],[]],
+
+["comment",[
+"Without a cap, layout:'fitData' sizes a column to its",
+"longest cell: one 300-character sentence in column A made",
+"the DP Addendum 5,647px wide and pushed B through M off",
+"the right edge behind a scrollbar nobody finds."
+],[],[]],
+
+["comment",[
+"Applied to every sheet, not only the one the reference",
+"opened on: a column the sheet does not have is a no-op in",
+"Tabulator, so this narrows wherever it means something and",
+"is silent everywhere else."
+],[],[]],
+
+["comment",[
+"THE GRID'S ANSWER TO THE SAME CONTRACT, at the granularity it has.",
+"A cell is a Tabulator div this cannot address, so a cite lands on",
+"the ROW and says so by returning the row rather than the cell. A",
+"host that switched modes keeps a working cite instead of a silent",
+"one, which is the whole reason both modes publish the same thing."
+],[],[]],
+
+["comment","a table still building",[],[]],
+
+["comment",[
+"THE FIRST SHEET IS DRAWN INSIDE THIS MOUNT, not on a frame left",
+"running after it. The frame itself stays, because Tabulator sizes",
+"off its container and the container has not been laid out until it",
+"runs; what changed is that this function does not return until the",
+"draw is done. Left unawaited, a host selecting a sheet the moment",
+"show() resolved was overwritten by a frame that had not fired yet:",
+"it asked for sheet 2, got sheet 0 under sheet 2's heading, and the",
+"only thing keeping that from happening was the 100ms interval of",
+"the poll the host used instead of awaiting."
+],[],[]]
+]],
+["lib/kits/viewer-pdf.js",[
+["header",[
+"kits/viewer-pdf.js: the viewer's PDF mode (window.ViewerPdf).",
+"The pages in one column, the size and the find in the header, the page number",
+"on a pill over the page, and the text layer a reader selects from.",
+"",
+"A kit of the viewer (alpineComponents/viewer.js, VIEW_KITS, which says when it",
+"loads and what it joins). kits/pdf.js reads and draws the file."
+],[],[]],
+
+["comment",[
+"A PDF is the first subject here whose readings are not all renderings,",
+"and the split is deliberate. This module is the FIRST LOOK: a page on a",
+"canvas, a pager, the file's real size. That is what someone browsing a",
+"repo wants, and usually all they want. The WORKBENCH is",
+"pages/pdf-inspect.html, and this links to it rather than trying to be",
+"it: overlays, trim boxes, the page stack and the two table readings are",
+"a tool with state of its own, and folding that into a preview pane",
+"would make a worse tool and a worse preview at once.",
+"",
+"Cheap on purpose, in two ways that both matter on a phone. It loads",
+"pdf.js and not pdf-lib, which is why kits/pdf.js splits its loader; and",
+"it renders ONE page through pdf.js directly rather than calling",
+"pdf.open(), which parses every page's text and operator list up front.",
+"A 200-page budget submittal opens on page 1 either way. Only one of",
+"them makes the reader wait for the other 199 first.",
+"",
+"DATA ATTRIBUTES, NOT IDS. The stage reader mounts three viewers at",
+"once, and an id would answer for whichever came first on the page, so",
+"each lookup below starts from `ctx.root`.",
+"",
+"NO CHROME ROW OF ITS OWN. Everything this mode offers goes to the",
+"VIEWER'S header through `ctx.controls`, the slot the table mode",
+"uses, and the position readout goes to a pill that floats over the",
+"page. What is left here is the document. Inside the stage reader the",
+"deck's header and the viewer's already stand above it."
+],[],[]],
+
+["comment",[
+"Every await below can outlive the file it was started for: switching",
+"rows in a list is faster than fetching a document. `ctx.alive` is",
+"read after each await, so a superseded render stops instead of",
+"painting the previous file's page over the current one. It is scoped",
+"to THIS viewer (see _afterSeq), so three on one page do not cancel",
+"each other."
+],[],[]],
+
+["comment",[
+"firstLook, not open(): open() parses every page's text content and",
+"operator list before it returns, which is what a table read needs",
+"and what showing page 1 does not. It also holds the",
+"fit-and-oversample arithmetic, which",
+"alpineComponents/file-review.js uses too."
+],[],[]],
+
+["comment",[
+"THE SIZE GOES BACK TO THE HOST'S HEADER LINE, through `ctx.report`,",
+"which is the hook a module uses to say \"I measured the real bytes\"",
+"and which `stats` prefers over anything derived from the text.",
+"The page count is not in it: the floating pill below says it, with",
+"the position."
+],[],[]],
+
+["comment",[
+"PAGES ARE VERTICAL CONTENT, and the axis is the whole point.",
+"",
+"A PDF is read inside things that are themselves paged: the stage",
+"reader swipes the staged files, and each of its slides mounts one",
+"of these viewers. Paging this document horizontally would put a",
+"horizontal deck inside a horizontal deck: a sideways swipe over the",
+"page would mean \"next page\", the same swipe a few pixels outside it",
+"\"next document\", and on a one-page file it would mean \"next",
+"document\" everywhere.",
+"",
+"A continuous column dissolves that: pages take the vertical axis,",
+"the way any other long document is read, and horizontal is left",
+"meaning \"document\" at every level of the nest.",
+"",
+"A VERTICAL SNAP DECK WOULD NOT DO. A page is fitted",
+"to the pane's WIDTH, so on any pane wider than it is tall the page",
+"is taller than its slide and already scrolls vertically inside it.",
+"Snapping pages vertically would overload the vertical axis the same",
+"way. A continuous column has no inner scroller to collide with.",
+"",
+"── the floating pager ─────────────────────────────────────────────",
+"",
+"The position is the one readout that CHANGES while you read, and",
+"chrome that changes wants to be near what it describes rather than",
+"in a band above it. So it floats over the foot of the page and",
+"fades when it has nothing to say: present the moment you move,",
+"gone a second and a half later, and the document has the pane back.",
+"",
+"It also carries the arrows and the page jump, which is why it is a",
+"pill rather than a label. Nothing else offers either: the deck's",
+"contents sheet lists the DOCUMENTS in a stage, never the pages of",
+"one.",
+"",
+"Built only when there is more than one page. A one-page PDF has no",
+"position to report and no page to jump to."
+],[],[]],
+
+["comment",[
+"The zoom readout, and the way back out. Present whenever the page",
+"is not at fit-to-width and absent otherwise, which is the OPPOSITE",
+"of the pager's fade, on purpose. A position is a fact you glance",
+"at; a zoom level is a state you can get stuck in, and immersive",
+"taught this the hard way on a phone: a state with no visible exit",
+"reads as a broken page rather than as a state.",
+"",
+"Its own pill rather than a cell of the pager, because the pager is",
+"built only for a multi-page document and a one-page PDF is exactly",
+"the case where zooming is the only thing left to do."
+],[],[]],
+
+["comment",[
+"Bottom LEFT, which is the one free corner. The pager owns the",
+"centre, and bottom right is where the estate's pages float their",
+"own panel: at 560px on data-view the panel sat squarely over this",
+"button, so the escape hatch was there and untappable, which is",
+"the same failure as not having one."
+],[],[]],
+
+["comment",[
+"Visible while it is being used, and while it has just been used.",
+"The dropdown holds it open on its own: a list that vanished under",
+"the finger reaching for it would be worse than no list."
+],[],[]],
+
+["comment",[
+"BOTH class names. daisyUI 5 marks a menu row with",
+"`menu-active`; the bare `active` this estate's older menus use",
+"is inert there, so marking only that put the reader's page in",
+"the list looking exactly like every other row. `active` stays",
+"as the selector everything else keys on."
+],[],[]],
+
+["comment",[
+"THE READING MODEL IS THE KIT'S (`pdf.flow`): the page-shaped holes",
+"kept for pages not drawn yet, which pages are drawn, the jump to a",
+"page, and the zoom. The budget-drs submittal reader uses the same",
+"column. What is here is the chrome the kit does not own: the",
+"floating pager, the page-jump list, and the workbench link, all",
+"driven from `onPage`."
+],[],[]],
+
+["comment",[
+"── the handoff to the workbench ───────────────────────────────────",
+"",
+"A ROW IN THE OPEN-ELSEWHERE DROPDOWN, through `ctx.links`, not a",
+"button of this module's own. That dropdown is already the list of",
+"places this file opens (GitHub, Raw, and `Toss render` for an",
+"HTML file), so a second control for the same idea was a whole",
+"button spent saying what one row says. The row also gets to carry",
+"a WORD, which a lone magnifier could not: \"PDF workbench p6\" says",
+"where it goes and what it will show, and the icon beside it in a",
+"list is a hint rather than the entire message.",
+"",
+"The workbench is pages/pdf-inspect.html, which takes a document",
+"APART rather than reading it: text containers, characters and",
+"vector rules drawn as layers over the page, detected columns and",
+"lattice cells, and the table read two independent ways so",
+"agreement is visible (docs/pdf-structure.md).",
+"",
+"Its main mode is PAGE-SCOPED, so the row carries the page the",
+"reader is on and is re-aimed by `sync` as they scroll."
+],["docs/pdf-structure.md"],[]],
+
+["comment",[
+"?use= rides along so a branch preview keeps its ref. A change to",
+"pdf-inspect's own shell needs a toss instead, which is the",
+"documented trap and not this link's job to solve."
+],[],[]],
+
+["comment",[
+"\"Workbench\", not \"PDF workbench\": the row sits under GitHub,",
+"Raw and CDN in a list opened from a pane showing a PDF, so the",
+"\"PDF\" was context the reader already had, and at 390px in a",
+"w-40 menu it was the word that pushed the label onto a second",
+"line."
+],[],[]],
+
+["comment",[
+"The pager reads the flow's position rather than keeping one, so",
+"an arrow and a thumb cannot disagree: there is one position, and",
+"both are ways of moving it."
+],[],[]],
+
+["comment",[
+"Not only when the page changes. The pill is a \"you are scrolling\"",
+"indicator as much as a position, and a long page would otherwise",
+"let it fade mid-scroll."
+],[],[]],
+
+["comment",[
+"The pill is built once, outside the flow, so its one job is wired",
+"here: tapping the readout is what \"fit to width\" means."
+],[],[]],
+
+["comment",[
+"── wiring the floating pager ──────────────────────────────────────",
+"",
+"The arrows DRIVE the mounted flow rather than keeping a page number",
+"of their own. That is the whole reason the pager and the gesture",
+"cannot disagree: there is one position, the scroll offset of",
+"whatever is mounted, and an arrow and a thumb are two ways of",
+"moving it."
+],[],[]],
+
+["comment",[
+"The jump list is built on FIRST OPEN, not on mount. A 200-page",
+"submittal is exactly the document worth having a jump list for and",
+"exactly the one where building 200 rows nobody asked for is waste."
+],[],[]],
+
+["comment",[
+"Open ON the reader's page rather than at page 1, which is the",
+"difference between a jump list and a list you scroll twice."
+],[],[]],
+
+["comment",[
+"A <details> in imperative markup gets no `data-auto-close`",
+"handler, since that directive is Alpine's and this subtree is",
+"never parsed by it. Closing on an outside tap is the whole of",
+"what it would have done.",
+"",
+"Bound to the STAGE, not to `document`. A document-level listener",
+"would outlive this viewer, and nothing here is asked to be torn",
+"down: the stage reader releases a slide by emptying it, which",
+"takes any listener inside the subtree with it and leaves a",
+"document-level one behind holding a reference to the dead tree.",
+"Three viewers alive at once means three leaks per file read."
+],[],[]],
+
+["comment",[
+"── find: Ctrl+F for a canvas the browser's own find cannot read ───",
+"",
+"The page is rasterised, so there is no DOM text to search; the kit",
+"searches the extracted items instead (look.find) and the flow lays",
+"the highlight over the canvas (mount.find / findGo). This is the",
+"chrome for it: a magnifier that opens a small bar, the same floating",
+"idiom as the pager, and bound to the STAGE for the same reason the",
+"jump list is, so emptying the slide takes every listener with it."
+],[],[]],
+
+["comment",[
+"Each run carries a token: a slow document parsed while the reader",
+"keeps typing must not let an older query's hits land over a newer."
+],[],[]],
+
+["comment","Keep typing from reaching the stage's own key handling.",[],[]],
+
+["comment",[
+"Ctrl/Cmd+F opens it, over the browser's own find, but only while the",
+"reader is in this pane: the listener is on the stage, and a click in",
+"the reader is steered to focus the stage so the shortcut lands here",
+"rather than opening a native find that would search a canvas and",
+"find nothing. Bound to the stage, never the document, so it dies",
+"with the slide (the jump list's comment above is the full argument)."
+],[],[]]
+]],
+["lib/kits/viewer-pptx.js",[
+["header",[
+"kits/viewer-pptx.js: the viewer's PowerPoint mode, a deck as its slides",
+"(window.ViewerPptx).",
+"",
+"A kit of the viewer (alpineComponents/viewer.js, VIEW_KITS, which says when it",
+"loads and what it joins)."
+],[],[]],
+
+["comment",[
+"A POWERPOINT DECK AS ITS SLIDES, drawn the way the page render draws",
+"a Word file: from the file itself, in the browser, by a pinned",
+"painter. Measured on 2026-09-30 against LibreOffice on two DRS decks",
+"(13 slides, two native charts) with three candidates. This one drew",
+"both charts from their data and every slide's text and shapes where",
+"PowerPoint puts them; pptxviewjs drew the 49-bar fee chart as 6 bars",
+"and overlapped lines of text, and pptx-preview garbled both chart",
+"titles and carries a README that restricts its source.",
+"",
+"The painter is @aiden0z/pptx-renderer (Apache-2.0), its standalone",
+"browser build with JSZip and ECharts inside it, loaded by dynamic",
+"import because it ships only as a module. Three gaps were measured",
+"and none is closed yet, because none has cost a reader anything:",
+"a dashed chart series draws solid, chart axis labels draw smaller",
+"than PowerPoint's, and a Calibri the machine does not have falls to",
+"the next font in its stack. The last is why `deckFonts` hands the",
+"painter Carlito, which has Calibri's widths, behind the local face."
+],[],[]],
+
+["comment",[
+"The pane goes in before the painter runs, since it fits the",
+"slides to the width it measures; the loading line stays on top",
+"until they are drawn."
+],[],[]],
+
+["comment",[
+"The painter watches the pane's size for as long as it lives, so",
+"it is let go when the pane leaves the page, which is how a mode",
+"switch or a new file ends this render."
+],[],[]],
+
+["comment","---- decks: what the slides render needs --------------------------------",[],[]],
+
+["comment",[
+"Pinned, not @latest: a painter that changes under a page changes what a",
+"reader sees with no commit here. The standalone build carries its",
+"own JSZip and ECharts, so nothing rides beside it."
+],[],[]],
+
+["comment",[
+"The machine's own Calibri first, and Carlito where it has none: Carlito",
+"is metric-compatible (OFL-1.1), so a line breaks where PowerPoint breaks",
+"it. Calibri Light has no Carlito twin and takes the regular weight."
+],[],[]]
+]],
+["lib/kits/viewer-sheet-draw.js",[
+["header",[
+"kits/viewer-sheet-draw.js: one worksheet drawn as an HTML table from the workbook's",
+"own styles (window.ViewerSheetDraw), for the viewer's Sheet mode",
+"(kits/viewer-sheet.js): fonts, fills, borders, merges, column widths, spilling",
+"text, PivotTable themes and folding row groups.",
+"",
+"A kit of the viewer (alpineComponents/viewer.js, VIEW_KITS, which says when it",
+"loads and what it joins). kits/xlsx.js lays the sheet out."
+],[],[]],
+
+["comment",[
+"An HTML table, styled from the workbook's own style records. One CSS rule",
+"per style INDEX rather than a style attribute per cell: a workbook declares",
+"tens to a few hundred formats and uses each on many cells (the OFM DP",
+"addendum: 316 formats over 25,000 cells), so the rules are a rounding error",
+"and the cells carry a class name."
+],[],[]],
+
+["comment",[
+"The cell padding the sheet stylesheet sets, named because the spill maths",
+"has to subtract it and a padding that drifted from this number would put a",
+"label three pixels into its neighbour."
+],[],[]],
+
+["comment",[
+"Excel border weights, in the widths a browser can draw. `hair` is thinner",
+"than a device pixel and becomes one; everything else maps to its name."
+],[],[]],
+
+["comment",[
+"A colour only where the workbook wrote one this can vouch for. Anything",
+"else is dropped rather than guessed, which keeps a malformed palette from",
+"reaching a style attribute."
+],[],[]],
+
+["comment",[
+"HOW WIDE A CELL'S TEXT DRAWS, in px, at the sheet's own font stack and",
+"the cell's size and weight. A canvas measures it where there is one; a",
+"page without (a test's jsdom) gets an estimate of half an em a character,",
+"close enough to tell \"6-8\" from a heading."
+],[],[]],
+
+["comment",[
+"One style record as CSS declarations. Alignment is deliberately absent",
+"where the file does not set it: the default depends on the VALUE (numbers",
+"right, text left), which is a per-cell fact and rides on a class instead."
+],[],[]],
+
+["comment","Excel sizes in points; a browser at 96dpi draws a point as 4/3 of a pixel.",[],[]],
+
+["comment",[
+"A filled cell hides its gridlines, as in Excel; a drawn border below",
+"still wins, since each side's shorthand resets the colour."
+],[],[]],
+
+["comment",[
+"The sheet, as an element the caller places. Column letters across the top",
+"and row numbers down the side, both sticky, because without them a reader",
+"cannot say where they are and a cite that names a cell has nothing to point",
+"at."
+],[],[]],
+
+["comment",[
+"`reach` is a row an address names. A sheet capped at 2000 rows that is",
+"asked for row 3000 must draw far enough to answer rather than report a",
+"miss on a row it declined to lay out."
+],[],[]],
+
+["comment",[
+"Scoped per mount, since a page can hold three viewers and each workbook",
+"numbers its styles from zero."
+],[],[]],
+
+["comment",[
+"ROW GROUPS get Excel's margin: a strip left of the row numbers, one",
+"14px lane per outline level, holding each group's bracket and its +/-",
+"box, with the level buttons 1, 2, ... in the corner above it."
+],[],[]],
+
+["comment",[
+"A freeze is honoured only where no merge crosses it. A cell that is both",
+"sticky and spans the split lands in two places at once, and a form's",
+"title band spanning A:M over a frozen first column is exactly the shape",
+"that would."
+],[],[]],
+
+["comment","Where each frozen column starts, so a sticky cell can be told its left.",[],[]],
+
+["comment","A gridline that spilled text crosses, which Excel does not draw.",[],[]],
+
+["comment",[
+"An anchored picture is positioned inside its own cell rather than over",
+"the table, so it needs no arithmetic about the header or the gutter and",
+"it stays put when a row above it is hidden."
+],[],[]],
+
+["comment",[
+"A picked picture or chart (the press handler in the selection setup)",
+"sits over every other drawing but under the sticky gutter at 20."
+],[],[]],
+
+["comment",[
+"WHAT A CELL SAYS ABOUT ITSELF. A `list` validation gets the caret Excel",
+"draws on selection; an input message gets a corner wedge. The content",
+"is in the cell's tooltip and nothing is written onto the page.",
+"",
+"THE WEDGE IS DELIBERATELY FAINT. OFM's fee form carries an instruction",
+"on almost every input cell, 97 on one sheet, and at a confident blue",
+"they stopped being marks on a form and became the form's texture. Faint",
+"and small, the pattern they make is the useful part: it says which",
+"cells an agency is expected to fill in."
+],[],[]],
+
+["comment",[
+"A COMMENT WEARS EXCEL'S OWN MARK, the red corner, and is the one of the",
+"three that is not an invention: Excel draws exactly this and a reader",
+"who knows the file will recognise it. The other two are ours, so they",
+"stay faint; this one is allowed to be seen."
+],[],[]],
+
+["comment",[
+"EXCEL'S COMMENT BOX, drawn by the title-tip kit under this sheet's own look",
+"token. Unscoped, deliberately: the kit owns ONE panel, appended to the",
+"body and shared by every note on the page, so a rule for it cannot sit",
+"inside this table's uid scope. Only notes that asked for the look are",
+"reached, since the kit stamps `data-look` per note and clears it again.",
+"",
+"Square corners, a hairline border and Windows' info-tip yellow. None of",
+"it is a style choice: the sheet beside it is a reproduction, and a",
+"rounded panel in the page's own theme was the one thing on it that",
+"announced it was not Excel. The sheet is drawn light whatever the",
+"page's theme is, so the yellow sits on white either way."
+],[],[]],
+
+["comment",[
+"WHERE A CITE LANDED. Last in the sheet, and it has to be: a cell's own",
+"style rule and a conditional format's carry the same specificity, so",
+"source order is the only thing that decides, and a mark that loses to",
+"the fill it is meant to sit on top of is a mark nobody sees. The tint",
+"is an inset shadow rather than a background for the same reason: it",
+"composites OVER whatever the cell is filled with, under its text.",
+"WHAT IS SELECTED (mountSheetSelect), drawn the way Excel draws it: a",
+"tint over the range, a ruled box on the cell tapped first, and the row",
+"numbers and column letters it covers lit. Before the landing mark, so",
+"a cite that lands inside a selection still reads as the landing.",
+"THE FORMULAS TOGGLE (the formula bar's fx button): every cell that",
+"computes is tinted, and a typed-in value is left plain, which is the",
+"distinction Excel's Go To Special draws. A background IMAGE, so it",
+"lays over the cell's own fill without replacing it, and stays clear",
+"of the box-shadow the selection uses."
+],[],[]],
+
+["comment",[
+"WHAT THE SELECTED FORMULA READS (mountSheetSelect's precedents): a",
+"blue tint and a dashed rule, Excel's colour for a formula's first",
+"reference. An image and an outline, so it lays over both the cell's",
+"fill and the selection's shadow."
+],[],[]],
+
+["comment","One rule per style the sheet actually uses.",[],[]],
+
+["comment",[
+"And one per conditional format that actually fired, which is why these",
+"are emitted from the cells rather than from the workbook's dxf table: a",
+"rule that matched nothing contributes no rule."
+],[],[]],
+
+["comment",[
+"After the style rules, so a conditional format wins on the properties",
+"it sets and leaves the rest of the cell's own style standing."
+],[],[]],
+
+["comment",[
+"Drawings (pictures and charts) keyed by the cell that hosts them, since the",
+"row loop below writes one cell at a time and a sheet may carry several."
+],[],[]],
+
+["comment","The corner's level buttons: 1 folds every group, levels + 1 opens all.",[],[]],
+
+["comment",[
+"Each row's marks in the strip: a bracket line in its group's lane, a",
+"tick where the bracket meets the summary row, and on the summary row",
+"the +/- box."
+],[],[]],
+
+["comment",[
+"Which cells hold a formula, for the formula bar's toggle that tints",
+"them: `formulas` is per sheet row, keyed by column, present only on a",
+"computed cell."
+],[],[]],
+
+["comment","the header row the frozen rows stack under",[],[]],
+
+["comment",[
+"THE GRIDLINES THE ROW'S SPILLED TEXT CROSSES, as columns whose right",
+"border is hidden. Measured against the text, not the run the kit",
+"allows: a short label with four empty cells beside it crosses one line."
+],[],[]],
+
+["comment",[
+"A comment outranks a list, which outranks an instruction: one mark",
+"per cell, the strongest thing it carries. All three texts still go",
+"into the note."
+],[],[]],
+
+["comment",[
+"A SPILLING CELL SITS ONE LAYER UP in a frozen pane. Sticky cells are",
+"positioned, so each paints its background in DOM order over the cell",
+"before it, and a banner title in A1 of a frozen row was covered by",
+"B1's fill a few letters in (\"Av\"). One up is enough: frozen columns",
+"at 1 and 2, frozen rows at 3 and 4, so a body cell scrolling under a",
+"frozen row still passes beneath it."
+],[],[]],
+
+["comment",[
+"A sticky cell needs a background of its own or the rows beneath it",
+"show through as it scrolls past."
+],[],[]],
+
+["comment",[
+"WHAT SOMEBODY WROTE ON THE CELL, in one note: a comment, the form's",
+"input message, the choices a list allows. The stored value, where",
+"the drawn one is a rounding of it, is the band's to say on selection",
+"(mountSheetSelect).",
+"",
+"`data-title-tip`, NOT `title`. These are facts a reader would be worse off",
+"missing, and the house style is explicit about where such a fact may",
+"live: a title reaches no touch screen, renders outside the page's",
+"theme, and cannot be captured in a screenshot, so a fact parked in",
+"one is invisible to every review that happens through pixels. This",
+"shipped as a title first and that was the defect.",
+"",
+"THE SHAPE IS EXCEL'S, because Excel already has one: a bold lead line",
+"naming what the note is about, then the note. A comment leads with",
+"its author, an input message with the field name the form gave it,",
+"which is exactly `promptTitle`. Joining them inline (\"Fee Code: Enter",
+"the four digit code.\") was this render inventing a format for",
+"something the source document already formats.",
+"The colon is the author's, not the lead line's: Excel writes \"Name:\"",
+"over a comment and the bare field name over an input message, so it",
+"is added here rather than by the kit, which serves both."
+],[],[]],
+
+["comment",[
+"Where the author took the lead line, the form's own title comes",
+"back inline rather than being dropped."
+],[],[]],
+
+["comment",[
+"`data-title-tip-look=\"excel\"` on every cell note, not only the comments:",
+"one sheet cannot show two kinds of tooltip, and the reader is inside",
+"Excel's document here whichever note they land on."
+],[],[]],
+
+["comment",[
+"SPILL, drawn rather than restructured. The cell keeps its own column",
+"and an inner span reaches past it, so the gridlines underneath and",
+"every neighbouring cell survive: a colspan over the empty run would",
+"draw the same text and quietly swallow four cells a reader can",
+"otherwise still address. `overflow:visible` on the cell is what lets",
+"the span out; the span's own width is the run it is allowed. The span",
+"takes no pointer events, so a press on the text over a neighbour",
+"selects the neighbour, as in Excel; a link inside it still takes one."
+],[],[]],
+
+["comment",[
+"A LINK IS A LINK. An external one is an anchor that opens in a new",
+"tab, on the schemes a document can honestly carry; one into this",
+"workbook is handed to the mounted sheet's `locate` by the click",
+"handler the sheet module installs on its pane, the road a cite",
+"takes. The cell keeps the workbook's own hyperlink styling (blue,",
+"underlined, from its cell style) and the anchor inherits it."
+],[],[]],
+
+["comment",[
+"Excel writes the place as `location=\"Sheet2!A1\"`. ExcelJS writes",
+"it with a leading `#`, or only as a `#Sheet2!A1` target; all three",
+"mean the same place."
+],[],[]],
+
+["comment",[
+"CENTRED TEXT SPILLS ABOUT ITS OWN CENTRE, and only when it does",
+"not fit. The kit's spill counts are what the neighbours ALLOW, not",
+"what the text needs, and a run as wide as every empty neighbour",
+"with the text centred inside it put a short value over the middle",
+"of the blanks: \"6-8\" or \"17-19\" in a grid of mostly empty cells",
+"landed across a column line, off its own cell. Excel overflows",
+"only what is wider than the column, the same distance each way."
+],[],[]],
+
+["comment",[
+"Column widths are border-box and the span sits inside the cell's",
+"padding box, so the run has to give the padding back. Without it a",
+"right-aligned label ends 3px past its own column and its last",
+"letter lands on the input box next door, which is the shape of",
+"\"Lease Numbe|r\" across three rows of the DP addendum."
+],[],[]],
+
+["comment","Without the chart kit the anchor still holds its box and says so.",[],[]],
+
+["comment",[
+"ITS OWN ADDRESS, which is the whole of what makes a cite land: a",
+"reader can be sent to `Sheet!H11` only if H11 is findable in the DOM,",
+"and a cell's coordinates exist nowhere in its text."
+],[],[]],
+
+["comment",[
+"A frozen row's number sits ABOVE the gutter that scrolls past it. The",
+"gutter's cells are sticky at z-index 20, so the 3 this once carried",
+"let every later row number slide over the frozen one, and a Ledger",
+"scrolled to row 59 showed \"59\" beside its header row."
+],[],[]],
+
+["comment",[
+"An explicit width, because `table-layout:fixed` is IGNORED on a table",
+"whose own width is auto: the browser falls back to automatic layout,",
+"every <col> is a suggestion, and one long cell takes the whole table.",
+"That is the same failure the grid has without a maxWidth, arriving by a",
+"different route."
+],[],[]],
+
+["comment",[
+"What was drawn, for the selection to read cells from without a second",
+"layout pass."
+],[],[]],
+
+["comment",[
+"FOLDING AND UNFOLDING ROW GROUPS in the drawn table, without a redraw. A",
+"row shows unless some collapsed group spans it, so a nested group keeps",
+"its own state while its parent opens and closes around it, as in Excel.",
+"The presses are stopped at the table, so a +/- or a level button never",
+"starts a row selection in the pane's handlers."
+],[],[]]
+]],
+["lib/kits/viewer-sheet-select.js",[
+["header",[
+"kits/viewer-sheet-select.js: selecting in a drawn worksheet, and the band under it",
+"that reads the selection, copies it and follows its references",
+"(window.ViewerSheetSelect), for the viewer's Sheet mode (kits/viewer-sheet.js).",
+"",
+"A kit of the viewer (alpineComponents/viewer.js, VIEW_KITS, which says when it",
+"loads and what it joins)."
+],[],[]],
+
+["comment",[
+"WHERE CTRL+ARROW LANDS along one line of a sheet, as Excel's does: from a",
+"filled cell whose neighbour is filled, the last filled cell of that run;",
+"otherwise the next filled cell; with none, the line's end. `n` is how many",
+"positions the line has, `i` where it starts, `d` the direction (1 or -1),",
+"and `filled(k)` whether position k holds something. Returns an index."
+],[],[]],
+
+["comment",[
+"---- selection and the inspector ---------------------------------------",
+"",
+"THE SHEET AS A READ-ONLY WORKING SURFACE: a tap on a cell selects it, on a",
+"row number the row, on a column letter the column, on the corner every",
+"drawn cell; a shift-click extends from the cell that was tapped first.",
+"What is selected is read in a band under the sheet, Excel's formula bar",
+"turned into a reader: the address, the stored formula, the stored and the",
+"shown value, the number format, the merge, and any comment, instruction",
+"or choice list. Copy writes the selection as tab-separated text, which is",
+"what Excel reads a paste as.",
+"",
+"ONE LISTENER AND ATTRIBUTE TOGGLES, NO REDRAW. A sheet can be 30,000",
+"cells, and drawing it is the expensive part, so selecting must never cause",
+"it. The cells are indexed once per draw, on the first tap, from their own",
+"`data-c` and spans; a selection then touches only the cells whose state",
+"changed.",
+"",
+"`data-sel` AND `data-cur`, NOT CLASSES. The page's Tailwind runtime",
+"watches every `class` change in the document and rescans the elements it",
+"saw, and on the 5,614-cell Ledger sheet that cost about 8ms for a single",
+"toggle and most of a column selection's 70ms. A data attribute is outside",
+"its filter.",
+"",
+"`ctx()` answers which sheet is drawn: { s, xl, layout, name }, where",
+"`layout` is what drawSheet drew from. `onChange(range)` hears every change",
+"of selection, null when it clears. The return is { reset, select, range,",
+"tsv }: `reset` after a redraw, `select(td, to)` to put the selection where",
+"a cite landed (`to` the far corner of a range, as `C9`), `range()` the",
+"selection as data (below). `opts.follow(ref)` takes a reference the",
+"active cell's formula reads (xlsxKit.cellRefs) to its place; without it",
+"the menu offers no Follow reference."
+],[],[]],
+
+["comment",[
+"What the second line can say: about one cell, about a range (the",
+"figures Excel's status bar keeps), and what somebody wrote on the cell."
+],[],[]],
+
+["comment",[
+"THE FORMULA BAR, over the sheet where Excel keeps it, and always there,",
+"so a first tap does not push the sheet down under the finger. Two",
+"fixed lines: the address box and what the cell holds, then what it",
+"says about itself (shown and stored value, format, merge, notes). The",
+"second line is cut to one line unless the reader expands the bar, which",
+"is Excel's own answer to a long formula.",
+"",
+"BUILT ONCE, every slot it can show already in place, and a selection",
+"only writes text into slots and flips their `hidden`. That is a",
+"measured rule rather than tidiness: the page's Tailwind runtime",
+"recompiles whenever a class it has not seen appears in the document,",
+"and a bar rebuilt per tap cost 300ms on its first tap and a rescan on",
+"every later one. Built here, its classes arrive with the sheet. The",
+"expand and the formulas toggle are attributes for the same reason."
+],[],[]],
+
+["comment",[
+"A GRID, so the detail line the caret opens starts under the field",
+"rather than under the name box, the way a caption sits under what it",
+"describes."
+],[],[]],
+
+["comment",[
+"EXCEL'S FORMULA BAR, in its parts: the name box, the fx mark, and the",
+"field that holds what the active cell holds, a formula or a value. Both",
+"boxes are drawn empty before anything is selected, so the bar reads as",
+"a formula bar from the moment the sheet opens. No ✕ and ✓: nothing is",
+"edited here."
+],[],[]],
+
+["comment",[
+"THE ONE FIGURE THAT EARNS THE ROW, kept on it, small: a formula's",
+"result, a stored value the format rounds, or a range's size, count",
+"and sum (Excel's status-bar figures). Everything else waits behind",
+"the caret, so the bar stays one row."
+],[],[]],
+
+["comment",[
+"The formulas toggle marks the pane rather than the table, so it holds",
+"across a switch of sheet, which draws a new table into the same pane."
+],[],[]],
+
+["comment",[
+"A slot shows when it has something to say. A fact or a note writes its",
+"value into its last child, after the label."
+],[],[]],
+
+["comment",[
+"WHAT THE ACTIVE CELL'S FORMULA READS: its ranges (xlsxKit.cellRefs),",
+"for the Follow reference items, and the drawn cells of those on this",
+"sheet, which carry `data-ref` (the tint) while the cell is selected."
+],[],[]],
+
+["comment",[
+"Alpine's MutationObserver also watches the whole document, for",
+"directives arriving as attributes, and none of these cells carries one.",
+"`_x_ignoreMutationObserver` is the per-element flag its handler checks",
+"first. It is Alpine's internal, so if it is ever dropped the selection",
+"gets slower, not wrong."
+],[],[]],
+
+["comment",[
+"The rows and columns on screen, in order: a row folded under a + and a",
+"hidden column are stepped over, as Excel steps over them."
+],[],[]],
+
+["comment","The drawn cell at a position, which inside a merge is the merge's anchor.",[],[]],
+
+["comment",[
+"The rectangle selected, grown to cover any merge it cuts through, the",
+"way Excel grows a selection that starts inside a merged block."
+],[],[]],
+
+["comment",[
+"THE SELECTION AS DATA, for whatever reads it next (a \"use this row as",
+"headings\" in the workbench was the one named): a plain rectangle in",
+"sheet coordinates, rows from 1 and columns from 0 as the kit counts",
+"them, the cell that is active, and how it was made, since a whole row",
+"or column is a different statement from a range that happens to span",
+"one. A fresh object each time, so a reader can keep it."
+],[],[]],
+
+["comment",[
+"The headers the selection covers are lit, except along a whole row",
+"or column, where every header on the other axis would be: the tint",
+"already says it, and on the Ledger that doubled a column's cost."
+],[],[]],
+
+["comment",[
+"THE CELLS A FORMULA READS, tinted while it is the one cell selected,",
+"the way Excel colours a formula's references when it is edited. Only",
+"this sheet's: a range on another sheet is in the Follow reference list.",
+"A filled-down cell's own references (formulaFor), not its master's."
+],[],[]],
+
+["comment",[
+"What the bar says. The name box names the selection; the field holds",
+"the ACTIVE cell's formula or value, as Excel's does, so a range still",
+"shows the cell it was started from. Below: for one cell (a merge counts",
+"as one) its shown and stored value, format and merge, and any note on",
+"it; for a range its size, count, average and sum."
+],[],[]],
+
+["comment",[
+"Six places for a sum of small figures (shares, rates), two once it is",
+"money-sized, where the trailing digits are float noise."
+],[],[]],
+
+["comment",[
+"THE SELECTION AS TEXT EXCEL PASTES: tabs between cells, a line per row,",
+"each cell as it is SHOWN, which is what Excel itself puts on the",
+"clipboard for another program. A merge's value sits in its first cell",
+"and the cells it covers are empty, as in Excel. Rows folded under a + and",
+"hidden columns inside the selection are copied and summed, as Excel's are;",
+"a sheet past the draw cap copies as far as it was drawn.",
+"",
+"`formulas`: a cell that computes is written as its own formula instead,",
+"'=' and all, which Excel enters as a formula when it reads the paste. A",
+"filled-down cell gets its own references, not its master's",
+"(xlsxKit.formulaFor). The references are the source's: pasted somewhere",
+"else, a formula points at the same addresses, since a text paste",
+"carries no origin for Excel to shift from."
+],[],[]],
+
+["comment",[
+"THE COPY MENU, from the bar's copy button and from a right-click on the",
+"sheet: the values as shown, or the formulas where cells compute. Both",
+"paste into Excel cell for cell. The button opens it too because a touch",
+"screen has no right-click. kits/row-menu.js draws it; a page without",
+"that kit copies values from the button, as before."
+],[],[]],
+
+["comment",[
+"FOLLOW REFERENCE: each range the active cell's formula reads, as the",
+"formula writes it, a name with the range it stands for. Picking one",
+"selects that range, on its own sheet. Another workbook's are left out,",
+"since there is nowhere here to go."
+],[],[]],
+
+["comment",[
+"A host's own items about the selection (the workbook's range",
+"notes: Add note, Copy notes), after the copies."
+],[],[]],
+
+["comment",[
+"A right-click outside the selection moves it to the cell first, as",
+"Excel's does, so the menu is always about what is highlighted."
+],[],[]],
+
+["comment",[
+"What a press on `cell` selects, or with `ext` how it grows the",
+"selection already there. One reading for a tap, a click, a shift-click",
+"and each cell a drag passes over, so they cannot disagree. A drag that",
+"began on a row number or a column letter keeps selecting whole rows or",
+"columns when it moves out over the cells, as Excel's does."
+],[],[]],
+
+["comment",[
+"A PICTURE OR CHART CAN BE PICKED UP. A press on one brings it in front",
+"of the other drawings and rings it, and a mouse or pen drag moves it.",
+"The move lives only in this view: a redraw puts every drawing back at",
+"its anchor. A press on a cell puts the picked one down where it lies.",
+"These listeners capture, so a press on a drawing never selects the cell",
+"it is anchored in."
+],[],[]],
+
+["comment",[
+"A DRAG SELECTS CELLS, NOT TEXT, with a mouse. The press is taken",
+"(`preventDefault` on mousedown is what stops the browser starting a text",
+"selection), the cell under the pointer extends the range as it moves,",
+"and a pointer held past the sheet's edge scrolls it, so a range can be",
+"longer than the screen. A finger is left alone: on a touch screen a",
+"drag is how the sheet scrolls, and a tap still selects through `click`."
+],[],[]],
+
+["comment",[
+"Held inside the pane, below the column letters and right of the row",
+"numbers, so a pointer dragged past an edge still names a cell."
+],[],[]],
+
+["comment",[
+"The click that follows a press the drag already handled is skipped:",
+"repeating it would collapse a range dragged back to its first cell."
+],[],[]],
+
+["comment",[
+"THE ARROWS MOVE THE SELECTION, as in Excel: a plain arrow moves the",
+"active cell, Shift+arrow grows the range from it. A merged block is one",
+"stop, left from its far edge; a hidden row is skipped. Ctrl or Cmd with",
+"an arrow jumps to the edge of the data (sheetEdge), and with Shift grows",
+"the range there. Alt+arrow is left alone, for the browser.",
+"",
+"Claimed only while something is selected. Without a selection the",
+"arrows pass on, and in the Stage reader that is the deck paging between",
+"files; with one, `preventDefault` is how the deck learns the key was",
+"taken, since its handler skips a key already handled.",
+"",
+"TWO HOSTS LISTEN EARLIER, so the selection also says it holds the keys.",
+"A strip's arrows (swipeDeck.keys, the Files view's file strip) are",
+"heard on window in the capture phase, before this listener, and defer",
+"to an element marked `data-owns-arrows` under the pointer or holding",
+"focus; the root carries that mark while a cell is selected. A press on",
+"a cell also moves focus to the pane, since the cell's mousedown is",
+"cancelled (no text selection) and focus would otherwise stay where it",
+"was, in the Files view's tree, whose Up and Down walk its files."
+],[],[]],
+
+["comment",[
+"A position with no cell of its own (text spilled over it) is walked",
+"back toward where the jump began."
+],[],[]],
+
+["comment",[
+"The moved cell kept in view, clear of whatever is stuck over the pane:",
+"the column letters and any frozen rows above, the row numbers and any",
+"frozen columns to the left. A cell that is itself frozen is always in",
+"view along the axis it is frozen on, and arriving on it takes the pane",
+"back to that axis's start, as Excel does after a Ctrl+Up from the foot",
+"of a long sheet: the frozen rows sit over the rows that follow them."
+],[],[]],
+
+["comment",[
+"Ctrl or Cmd+C copies the selection, unless the reader has text selected",
+"or is typing, where the key is theirs. Only for the sheet on screen and",
+"in the deck on top: a deck builds its neighbours ahead, so another",
+"workbook's sheet can be mounted and selected off to the side, and a",
+"deck drilled over this one owns the keys while it is there."
+],[],[]],
+
+["comment",[
+"A whole row or column steps from its first drawn cell, the one Excel",
+"makes active when a header is clicked."
+],[],[]],
+
+["comment",[
+"Focusable without joining the tab order, and without a focus ring: the",
+"selection is what shows where the keys go."
+],[],[]],
+
+["comment",[
+"The far corner, held to what is drawn: a whole column reaches row",
+"1,048,576 and a sheet draws to its last used row."
+],[],[]]
+]],
+["lib/kits/viewer-sheet.js",[
+["header",[
+"kits/viewer-sheet.js: the viewer's Sheet mode, a workbook as Excel shows it",
+"(window.ViewerSheet), with the panel of the workbook's own notes and the notes",
+"readers leave on a range (kits/range-notes.js).",
+"",
+"A kit of the viewer (alpineComponents/viewer.js, VIEW_KITS, which says when it",
+"loads and what it joins). kits/viewer-workbook.js opens the file,",
+"viewer-sheet-draw.js draws a sheet, and viewer-sheet-select.js selects in it."
+],[],[]],
+
+["comment",[
+"A WORKBOOK AS A PAGE. Grid (kits/viewer-grid.js) reads a sheet as data; this",
+"reads it as a document: merges as spans, the author's column widths and",
+"row heights, and every cell painted with the font, fill, border and",
+"alignment its style names. It is the default for a workbook because",
+"most of what this estate opens are OFM's budget FORMS, where the",
+"banding and the ruled boxes are not decoration but the thing that says",
+"which cells an agency is meant to fill in.",
+"",
+"Both readings stay, because they answer different questions and the",
+"right one depends on the sheet, not on a preference. A fee-code",
+"reference with 94,000 cells wants sorting and a header filter; a",
+"two-column form wants to look like the form. The mode strip carries",
+"both and this one opens first."
+],[],[]],
+
+["comment",[
+"A tap here selects (mountSheetSelect), so in an immersive reader it",
+"is not a request for the screen. Scrolling down still hides the",
+"reader's bands, which is why this is not `data-sd-surface`.",
+"The same tap would open a cell's note as a title-tip on a touch",
+"screen, repeating what the band below now says; a mouse keeps it",
+"on hover."
+],[],[]],
+
+["comment",[
+"A link into this workbook lands the way a cite does: through",
+"locate, which switches sheets, resolves a covered cell to its",
+"merge, scrolls and marks. An external link is a plain anchor."
+],[],[]],
+
+["comment",[
+"Assigned rather than scrollTo(), which jsdom does not implement and",
+"which would throw inside the mount the tests drive."
+],[],[]],
+
+["comment",[
+"The selection is published beside the sheets (publishSheets), as",
+"`__sheets.selection`, and announced as `sheet-select` on the",
+"viewer's root, so a host can read it or listen for it."
+],[],[]],
+
+["comment",[
+"WHERE A CITE LANDS. Three ways in, and they compose: a sheet name,",
+"a cell address, and a phrase. A phrase with no sheet searches every",
+"sheet, which is the thing a host cannot do for itself without",
+"drawing each one; a cell address is resolved through the merges,",
+"since a covered cell is never emitted and `H11` inside a merged",
+"block has to land on the block.",
+"",
+"A DEFINED NAME is a fourth: a hyperlink's location may be one",
+"(`Rates`), and it lands on the range the name stands for. A range",
+"is selected whole, its first cell active, which is how a link to",
+"`Sheet2!A1:C9` and Follow reference (followRef) both arrive."
+],[],[]],
+
+["comment",[
+"Only where the sheet was not named: a cite that says which",
+"sheet means that sheet, even if the phrase also appears on",
+"another one."
+],[],[]],
+
+["comment",[
+"A REDRAW ONLY WHERE THE ADDRESS IS OUT OF REACH, and reach is how",
+"far this draw GOT rather than how many rows the sheet has. The",
+"two differ exactly when the cap bit, which is the only case that",
+"needs the redraw: the fee-code sheet has 11,829 rows and draws",
+"2,000, so a cite on row 5,000 compared itself against 11,829,",
+"decided it was already covered, and missed."
+],[],[]],
+
+["comment","Covered by a merge: the block's anchor is what is drawn.",[],[]],
+
+["comment",[
+"Shortest wins: a heading is a substring of the paragraph",
+"quoting it, and the heading is what was cited."
+],[],[]],
+
+["comment","A cell inside a folded row group is unfolded before landing.",[],[]],
+
+["comment",[
+"A reference a formula reads (xlsxKit.cellRefs), as a place: on its",
+"own sheet when it names one, else the sheet the formula is on."
+],[],[]],
+
+["comment",[
+"EVERY NOTE IN THE WORKBOOK, TOGETHER. Excel shows a comment on the",
+"cell it sits on, one at a time, on hover, so a sheet carrying",
+"guidance is read by wandering over it hoping to find them all. The",
+"list is the other reading, and it is only useful because the cite",
+"it hands back lands: tapping a row is a `locate` on that cell.",
+"",
+"In the mode's control slot rather than as a mode of its own: a",
+"reader wants the sheet underneath, so that landing on a cell means",
+"seeing it in place."
+],[],[]],
+
+["comment",[
+"NOTES THE READERS LEFT, as against the ones the workbook carries:",
+"range notes in the notes store (kits/range-notes.js), marked on",
+"their cells and listed in a panel of their own."
+],[],[]],
+
+["comment",[
+"A defined name as the place it stands for, `{ sheet, cell, to }`, or null",
+"when the workbook has no such name or it names no range (`#REF!`, a",
+"constant). `local` is the index of the sheet asking, whose own name of",
+"that spelling wins. A name over several areas lands on the first."
+],[],[]],
+
+["comment",[
+"A cellRefs range as the two corners locate takes: a whole column or row",
+"reaches Excel's edge, and the selection clamps it to what is drawn."
+],[],[]],
+
+["comment",[
+"---- the notes panel ----------------------------------------------------",
+"",
+"A drawer over the sheet listing every comment, instruction and choice list",
+"in the workbook. It is the answer to the thing Excel makes hard: the notes",
+"exist one hover at a time and there is no view that holds them together.",
+"",
+"The control lives in the viewer's own header (`host.controls`), the slot",
+"the table mode uses for its filter toggle, so the pane keeps the whole of",
+"its height for the sheet."
+],[],[]],
+
+["comment",[
+"THE PANEL COVERS THE SHEET TABS, not just the grid under them. Its list",
+"is the WHOLE workbook's notes (xlsxKit.workbookNotes reads every sheet),",
+"so leaving the per-sheet tab strip showing beside it says the opposite:",
+"it reads as a filter on the open tab, and tapping a tab switches a sheet",
+"the reader cannot see, which is a dead control. Mounted on the mode root",
+"rather than the stage so the strip goes under it.",
+"",
+"z-10, not z-20. The header's own menus are z-30 and must open over this;",
+"at z-20 against their old z-[1] the mode drawer swallowed them, so the",
+"control was reachable and the list it opened was not."
+],[],[]],
+
+["comment",[
+"One row per note: where it is, what kind it is, who wrote it, what it",
+"says. No counts and no summary line; the list is its own measure.",
+"The sheet name is written once per run of rows on it, so the column reads",
+"as a grouping rather than as the same string thirteen times: the fee",
+"form's whole instruction set is one sheet, and repeating its name down",
+"the list is the loudest thing on the panel."
+],[],[]],
+
+["comment",[
+"The root is `flex flex-col`, so an absolutely positioned child needs it",
+"to be a containing block; the stage was already `relative` and the root",
+"was not."
+],[],[]],
+
+["comment",[
+"A row is a cite. Closing the panel is part of landing: the point of the",
+"list is to get to the cell, and a drawer left open covers the answer."
+],[],[]],
+
+["comment",[
+"---- range notes ----------------------------------------------------------",
+"",
+"Notes a reader leaves on a range of cells, kept in the notes store",
+"(kits/notes.js) under the subject kits/range-notes.js builds, so they are",
+"app notes like any other: the Activity and Lists views read them too.",
+"Four parts: Add note and Copy notes in the selection's menu, a corner",
+"mark on each annotated cell with the notes on hover (a tap on one cell",
+"shows them in a strip under the sheet), and a panel listing every range",
+"note on the file with Copy all.",
+"",
+"Reading needs a token, since the store is a private repo; without one the",
+"menu still offers Add note and says why it cannot. A file with no repo",
+"behind it (a local file) has no subject, so it gets none of this.",
+"",
+"Notes that could not be read are said in the strip under the sheet, which",
+"is there to see without a tap: a sheet with no marks and nothing said",
+"reads as one nobody has annotated.",
+"",
+"`book` ({ xl, sheets, tabs }, optional) reaches past the sheet drawn now:",
+"each sheet tab holding notes shows their count, and a note on a sheet",
+"not drawn is checked for changed cells against that sheet's layout."
+],[],[]],
+
+["comment","The strip under the sheet: the notes on the one cell a tap selected.",[],[]],
+
+["comment","what the strip and the panel say when the notes did not read, or ''",[],[]],
+
+["comment",[
+"The mark: a violet corner, top left, apart from Excel's own marks on",
+"the right. A background image, so it neither needs the cell positioned",
+"nor takes the pseudo-elements the sheet's own marks use."
+],[],[]],
+
+["comment",[
+"A sheet's layout: the drawn one's when it is drawn, else laid out once",
+"from the workbook (without text measuring, which only moves overflow)."
+],[],[]],
+
+["comment",[
+"The shown text of a range, as rows of cells; null when its sheet",
+"cannot be laid out (gone from the file, or no workbook given)."
+],[],[]],
+
+["comment","---- the counts on the sheet tabs ----",[],[]],
+
+["comment","---- the strip a tap opens ----",[],[]],
+
+["comment","---- the panel: every range note on the file ----",[],[]],
+
+["comment",[
+"The selection menu's items: Add note always, Copy notes when some",
+"note meets the selection."
+],[],[]]
+]],
+["lib/kits/viewer-structure.js",[
+["header",[
+"kits/viewer-structure.js: the viewer's Structure mode, what a workbook is made of",
+"(window.ViewerStructure). Overview picks the readings to share, Links says which",
+"sheets feed which, and Details lists the parts.",
+"",
+"A kit of the viewer (alpineComponents/viewer.js, VIEW_KITS, which says when it",
+"loads and what it joins). kits/viewer-workbook.js opens the file."
+],[],[]],
+
+["comment",[
+"WHAT THE FILE IS MADE OF, which is the half the grid cannot show. The",
+"grid draws the values; this draws the parts, each sheet's own",
+"properties, the sources the workbook reaches outside itself, and what",
+"each column holds. kits/xlsx.js returns all of it as plain rows.",
+"",
+"Tabulator draws the tables: they are wide, and what a wide table needs",
+"(sort, copy, hide a column) is what a grid's header menu gives."
+],[],[]],
+
+["comment",[
+"The same staleness guard the grid, pdf and docx modules carry:",
+"unzipping a workbook outlasts a row change in a list, and a",
+"superseded render must stop rather than paint the previous file's",
+"parts over the current one."
+],[],[]],
+
+["comment",[
+"The selection kit is an ENHANCEMENT, like the title-tip kit the grid",
+"loads: without it Links and Details still draw and only the",
+"Overview has nothing to say. Awaiting it unguarded would mean",
+"one unreachable CDN turns a readable workbook into an error pane."
+],[],[]],
+
+["comment",[
+"THE NAMES CHECK, an enhancement on the same terms: whose names",
+"this workbook holds, read before anything is picked to share. The",
+"name lists are a fetch of about 430 KB, bounded so a slow CDN",
+"costs a few seconds rather than the mode; without them the check",
+"still finds addresses, comment authors and the file's properties,",
+"and says so. `people` stays null only when the check itself did",
+"not run, which the People tab and the roster report as unknown",
+"rather than as \"none found\"."
+],[],[]],
+
+["comment",[
+"The sheets a finding sits on, for the roster's mark. A cached",
+"field belongs to its cache, which is picked on its own."
+],[],[]],
+
+["comment",[
+"THE LINKS AND THE GIST, a third enhancement on the same terms:",
+"which sheets feed which, and what each sheet holds. Without it the",
+"Overview still lists the sheets and the share still works; only",
+"the links and each sheet's shape go unsaid."
+],[],[]],
+
+["comment",[
+"WHAT IS EASY TO SEND WITHOUT LOOKING, in the one warning colour.",
+"People's names, a hidden sheet, and hidden rows or columns on a",
+"visible one are each something an extract carries that the reader",
+"may never have seen on screen. Each wears the same yellow chip,",
+"says which it is in a word or an icon, and says where in a",
+"title-tip, which a tap opens on a phone.",
+"Yellow by name rather than the theme's `warning`, which this",
+"app's theme draws as peach: the ask was for yellow, and a chip",
+"that reads as a pale tan does not stand out."
+],[],[]],
+
+["comment",[
+"Which sheet the Columns view profiles, and which of its rows holds",
+"the headings. Both are the reader's to say rather than the kit's to",
+"guess: row 1 of a form is a title band spanning A:M, so profiling",
+"against it names one column and leaves the rest blank, which is",
+"what the first real workbook opened here did. Held out so the",
+"controls rebuild the table without re-reading the workbook."
+],[],[]],
+
+["comment",[
+"EVERY TAB STAYS IN THE STRIP, including the empty ones, disabled",
+"and showing a zero. The strip is what answers \"does this workbook",
+"have pivots at all\", and a tab that hides itself when empty cannot",
+"say no; it just looks like a workbook with fewer views.",
+"`String Ids` is the one column of views.connections that belongs in",
+"a console rather than a table: it is every shared-string index the",
+"sheet touches, so one cell runs to hundreds of numbers and sets the",
+"row height for the whole table. The `Strings` count beside it is",
+"the fact a reader wanted."
+],[],[]],
+
+["comment",[
+"The caches that actually carry rows. A workbook saved to refresh on",
+"open has a definition and nothing behind it, which is a different",
+"answer from \"the pivot has no rows\", so those caches are not",
+"offered rather than offered empty."
+],[],[]],
+
+["comment",[
+"500, not the kit's own 20,000: this is a table in a pane, and a",
+"reader who needs every row wants the sheet the cache was built",
+"from, which the Pivots tab names."
+],[],[]],
+
+["comment",[
+"---- EXTRACT: sheets first, related objects by explicit choice --",
+"Each sheet carries its own kinds of reading. Pivots and caches",
+"appear under associated sheets for orientation, but selecting a",
+"sheet never silently includes an object that may hold other data."
+],[],[]],
+
+["comment",[
+"A RECEIVING REPO'S STANDING PICK. A repo's .web-tools.json may",
+"declare `receptions`: for a workbook whose sheets match, which",
+"sheets to take, which to leave, and where the extract lands. The",
+"receiver declares it and this tab runs it, so nothing about any",
+"one workbook lives in this file. Collected across the estate the",
+"way appView is, so a workbook dropped while browsing any repo",
+"still meets the reception another repo declared; the current",
+"repo's own config is read too, for a shell with no estate cache."
+],[],[]],
+
+["comment",[
+"A workbook's own defined names, without Excel's reserved ones",
+"(print areas, filter ranges), which every saved file may carry."
+],[],[]],
+
+["comment",[
+"THREE SURFACES. Overview is the sheets as a list over the",
+"one picked, with the share pick made where each sheet is",
+"described. Links is every connection kits/xlsx-map.js finds",
+"between the parts. Details keeps the kit's tables, one grid each.",
+"",
+"EVERY DETAIL STAYS IN THE ROW, including the empty ones, disabled.",
+"The row is what answers \"does this workbook have pivots at all\",",
+"and a pill that hides itself when empty cannot say no."
+],[],[]],
+
+["comment",[
+"Unknown when the check did not run, never \"none\": an enabled",
+"pill over an empty table would say no names, which nobody",
+"established."
+],[],[]],
+
+["comment",[
+"A cell is text, never markup: every value here came out of a file",
+"somebody else wrote. Long values are cut to a line rather than",
+"allowed to set the row height for the table: a defined name's",
+"reference or a connection string runs past any useful width, and",
+"the filter above still matches the whole value."
+],[],[]],
+
+["comment",[
+"A BLANK IS NOT AN EMPTY STRING, and the kit goes out of its way",
+"to keep them apart: a text field can hold '', and a cell nobody",
+"filled in is a different fact. Flattening both to nothing made a",
+"pivot record of eleven blanks draw as a bare line, which reads as",
+"a broken table rather than as an empty template row (measured on",
+"OFM's TECM template, whose cache is one blank record over",
+"HeadCounts&CostPerCredit!A7:K8)."
+],[],[]],
+
+["comment",[
+"The M a query runs is source code, so it is shown as source and",
+"not squeezed into a table cell."
+],[],[]],
+
+["comment","ONE GRID AT A TIME.",[],[]],
+
+["comment",[
+"A cache field may be called \"Amt. Paid\", and a dot in a field",
+"is a path to Tabulator unless this is off."
+],[],[]],
+
+["comment",[
+"The search box narrows whichever grid is showing, across every",
+"column, as the table it replaced did."
+],[],[]],
+
+["comment",[
+"One option list, whichever thing the current view picks between. A",
+"cache is named by the range it was built from, since a cache has no",
+"name of its own and the part filename says nothing a reader knows."
+],[],[]],
+
+["comment",[
+"What the file holds against what is drawn. A cut table that does",
+"not say so reads as the whole of a small cache."
+],[],[]],
+
+["comment",[
+"A sheet owns its own set of included readings. Objects are separate",
+"choices even when their pivot/source relationship points at a",
+"selected sheet: a cache can hold rows from a different sheet."
+],[],[]],
+
+["comment",[
+"The cap is a control rather than a constant because the honest",
+"answer depends on where the extract is going: a link has a length",
+"and a downloaded file does not."
+],[],[]],
+
+["comment",[
+"The reception's pick is the opening state, not a lock: every tick",
+"below still works, and what is ticked when Stage is pressed is",
+"what travels."
+],[],[]],
+
+["comment",[
+"The link this surface can hand over is a URL, and a URL has a",
+"length past which nothing carries it: chat clients truncate,",
+"address bars refuse, and the failure is silent. 30k characters is",
+"conservative against every practical limit; past it the two link",
+"actions go dark and the figure line says the number, which is the",
+"structural way to say \"too big\" without a sentence about it."
+],[],[]],
+
+["comment","{ env, json, gz, url } for the current pick",[],[]],
+
+["comment",[
+"A dropped or pasted workbook has bytes and a name and nothing",
+"else. Saying so beats minting a repo path it never had."
+],[],[]],
+
+["comment",[
+"The payload as it will travel, which is the only size worth",
+"showing: a link carries the gzipped bytes, not the JSON. The codec",
+"is kits/gz-payload.js's."
+],[],[]],
+
+["comment",[
+"Rebuild on a short debounce: a tick has to feel immediate, and",
+"serialising every value of a large sheet does not. The checklist",
+"repaints synchronously off the survey; only the figures and the",
+"three actions wait for this."
+],[],[]],
+
+["comment","Save needs no link, so a kit that did not load costs only that.",[],[]],
+
+["comment",[
+"A row count only where an item is a table: the cells reading is",
+"one object per sheet, and \"0 rows\" beside eight of them reads",
+"as an empty extract."
+],[],[]],
+
+["comment",[
+"The link's own length, and only when there is one: a page with",
+"no CompressionStream has a download and no link at all, and a",
+"figure about a link it cannot mint would be a fiction."
+],[],[]],
+
+["comment",[
+"A pick can be non-empty and still produce nothing if the model",
+"has no serializable rows for the selected object.",
+"The figure line says \"0 items\" rather than going blank, and the",
+"actions stay dark, since an envelope of nothing is not something",
+"to hand over."
+],[],[]],
+
+["comment",[
+"A SHEET THE RECEIVER NAMED `never` STOPS THE HANDOVER, and the",
+"button says which rather than going quietly grey: a disabled",
+"control with no reason is the thing a reader argues with.",
+"Save, Link and Open stay live, since those hand the extract to",
+"the reader rather than to the repo, and the rule is about what",
+"lands there."
+],[],[]],
+
+["comment",[
+"This is the same string sent through Save and compressed into the",
+"link. The item selector displays its content verbatim, so a reader",
+"can inspect one chosen reading without scrolling the whole payload."
+],[],[]],
+
+["comment",[
+"Each leaf carries its own label and row count. The number names a",
+"cut when the row cap is lower than the source count."
+],[],[]],
+
+["comment",[
+"THE ROW ANSWERS INCLUSION, NOT COMPLETENESS. The readings sit",
+"directly below and say which are picked; the row says whether this",
+"sheet is in the extract at all, which is the question asked of it."
+],[],[]],
+
+["comment",[
+"The reception, stated where the pick is made: what it is, whose it",
+"is, where the extract will land, and what it leaves behind. The",
+"privacy line is not decoration: the reason a whole workbook can be",
+"dropped here is that only the extract travels.",
+"THE ROSTER: every sheet, on one of two lines, by name. The",
+"checklist below already carries this, spread over one section per",
+"sheet; on an eleven-sheet workbook that is a scroll rather than an",
+"answer, and the question (\"is Cash in this?\") deserves a glance.",
+"Names rather than counts, because a count cannot be checked",
+"against the sheet you are actually worried about."
+],[],[]],
+
+["comment",[
+"The names in breach right now, which is a live question: `never`",
+"is a standing list and the pick changes with every tick."
+],[],[]],
+
+["comment",[
+"ONE NAME IS MARKED, NOT THE LINE. Colouring the whole `in` line",
+"on a breach paints every innocent sheet in the alarm colour and",
+"buries the one that is actually wrong, which is the opposite of",
+"what the roster is for."
+],[],[]],
+
+["comment",[
+"WHOSE NAMES THE PICK CARRIES, each name once and where it sits",
+"in its title-tip, re-read on every tick. The question is whose",
+"names would travel, which a list of places answers only after a",
+"tap on each. Only findings the picked readings would put in the",
+"extract: a sheet ticked for styles alone carries no names, and",
+"the file's own properties never travel in an extract. `?` when",
+"the check did not run, so silence here always means \"checked,",
+"none\"."
+],[],[]],
+
+["comment",[
+"No sentence about what is left behind or what Send carries:",
+"the unticked sheets below say the first, and the stage says",
+"the second when it opens holding the extract alone."
+],[],[]],
+
+["comment",[
+"---- the overview: the sheets as a list over the one picked --------",
+"",
+"A LIST OVER A DETAIL, not a stack of cards. The first comparison a",
+"reader makes is between sheets (which is the table, which is the",
+"cover, which feeds which), so the sheets sit in one table whose",
+"rows share columns, capped near 40% of the pane; the one picked is",
+"described in full below it, and the share pick for a sheet is made",
+"there, beside what it holds and where its names are. No horizontal",
+"strip: this reading sits inside the reader's own swipe deck, and a",
+"second sideways gesture inside it would fight the first."
+],[],[]],
+
+["comment",[
+"What a sheet holds, in its own words: a table's headings, a",
+"form's first labels."
+],[],[]],
+
+["comment",[
+"A link touches a sheet from one side. A sheet reads what is",
+"upstream of anything on it (a pivot on Summary reads Ledger, so",
+"Summary does) and feeds what is downstream of anything on it."
+],[],[]],
+
+["comment",[
+"A query object is one M file, named for the file (`Section1.m`);",
+"the queries inside it are what a reader knows, so they name it."
+],[],[]],
+
+["comment",[
+"A ticked sheet takes the reading its destination wants: the",
+"reception's where one is declared, else the values. Every reading",
+"of an 800-row sheet is 1.5 MB, too long for a link; the other",
+"readings are a tap away in the sheet's detail."
+],[],[]],
+
+["comment","---- the detail of the one picked ----",[],[]],
+
+["comment",[
+"A sheet, or a thing on one, is a way to that sheet; anything",
+"outside the workbook is only named."
+],[],[]],
+
+["comment",[
+"The top of a sheet as the grid draws it: formatted values, the",
+"first rows only, so a reader sees what the headings sit over."
+],[],[]],
+
+["comment",[
+"Where this sheet names people, and which reading carries each:",
+"a comment's author travels only with Comments."
+],[],[]],
+
+["comment","Out of sight in Excel, and in the extract all the same.",[],[]],
+
+["comment",[
+"A pivot, its cached rows, a connection or a query: the kit's own",
+"row for it, what it is linked to, and its share toggle."
+],[],[]],
+
+["comment",[
+"Each query's own M under its name; the whole file where the",
+"links kit did not load to split it."
+],[],[]],
+
+["comment",[
+"ONE READING ACROSS EVERY TICKED SHEET. The detail picks readings",
+"for one sheet; this row picks a reading for all of them, which is",
+"the usual share (the raw values of three sheets) in one tap rather",
+"than three. A pill is on when every ticked sheet that has the",
+"reading takes it, dashed when some do; a tap turns it on for all",
+"or, when on, off for all. A sheet left with no reading leaves the",
+"pick, as it does from its own detail."
+],[],[]],
+
+["comment",[
+"Repaint in place. The list is redrawn whole, keeping its scroll:",
+"a row carries the tick, the never mark and the selection, and one",
+"rule drawing all three cannot drift from the first draw. The",
+"detail's buttons are patched, so a reader's scroll there holds."
+],[],[]],
+
+["comment",[
+"A pick in the list, a link to a sheet, or an arrow key: the",
+"detail follows and the row stays in view."
+],[],[]],
+
+["comment",[
+"The repaint patches the detail's reading buttons, which show",
+"the same pick, without moving the reader's scroll there."
+],[],[]],
+
+["comment",[
+"The sheet just ticked is the one whose readings are worth",
+"seeing next."
+],[],[]],
+
+["comment",[
+"STAGE FOR THE RECEIVER. The envelope becomes a local text item on",
+"the stage under the reception's file name, the stage is aimed at",
+"the reception's destination, and the shell switches to it. Send",
+"stays the reader's own tap, as it is for every deposit; nothing",
+"here writes to a repo. The workbook's bytes are never staged."
+],[],[]],
+
+["comment",[
+"The disabled attribute is the visible half; this is the half",
+"that holds when something else calls the handler."
+],[],[]],
+
+["comment",[
+"A page with no stage (data-view opened on its own) saves",
+"instead, and says so rather than doing nothing."
+],[],[]],
+
+["comment",[
+"Aimed before the switch, so a bench that mounts on the way in",
+"reads it at init; a bench already mounted takes it directly."
+],[],[]],
+
+["comment",[
+"THE WORKBOOK COMES OFF THE STAGE AS THE EXTRACT GOES ON. A",
+"dropped workbook is itself a staged item, and a Send carries",
+"every staged item, so leaving it there would commit the bytes",
+"the reception exists to keep back. Only a local item is",
+"removed: a workbook opened from a repo is not on the stage."
+],[],[]],
+
+["comment",[
+"A REPAINT, NOT ONLY THE FIGURES: it is what schedules the first",
+"build, and a reception arrives with sheets already ticked, so no",
+"tick may come."
+],[],[]],
+
+["comment","---- links and details ----",[],[]],
+
+["comment",[
+"Every link as a row: the same three words the Overview uses, so a",
+"line read there is a row found here."
+],[],[]],
+
+["comment",[
+"The pills scroll sideways on one line rather than wrapping, so",
+"the grid below starts at the same height whichever is picked."
+],[],[]],
+
+["comment","0 means \"no header row\": profile every row and name no heading.",[],[]]
+]],
+["lib/kits/viewer-workbook.js",[
+["header",[
+"kits/viewer-workbook.js: what the viewer's three workbook modes share",
+"(window.ViewerWorkbook): opening the file, the sheet tabs with the PivotTable",
+"themes beside them, the sheet list a host drives, and reading a place in the",
+"workbook such as `Fees!H11`.",
+"",
+"A kit of the viewer (alpineComponents/viewer.js, VIEW_KITS, which says when it",
+"loads and what it joins). kits/xlsx.js reads the file. The modes are in",
+"kits/viewer-sheet.js, viewer-grid.js and viewer-structure.js."
+],[],[]],
+
+["comment",[
+"The loading line of a workbook reading, counting up as the read goes:",
+"\"Opening the workbook… 45%\". The read stops to let the page paint",
+"(kits/xlsx.js, analyzeSliced), so the line moves rather than freezing."
+],[],[]],
+
+["comment",[
+"Bytes, kit, and the sheets in WORKBOOK order rather than part-file order.",
+"The two differ the moment a tab has been dragged, and the reader means the",
+"order they see in Excel."
+],[],[]],
+
+["comment",[
+"The chart kit draws previews over the sheet; without it a chart keeps its",
+"anchored box and the sheet still draws."
+],[],[]],
+
+["comment",[
+"The title-tip kit is an ENHANCEMENT and its failure is not the workbook's.",
+"Without it a `data-title-tip` is an inert attribute and the sheet still draws;",
+"awaiting it unguarded would mean one unreachable CDN turns a readable",
+"workbook into an error pane."
+],[],[]],
+
+["comment",[
+"What the tabs cannot show: queries, the size, and what is in the file and",
+"was not read (a damaged part, a chart sheet)."
+],[],[]],
+
+["comment",[
+"`result` whole, not only its xl: the structure views read the part walk",
+"(el, connectedPaths, conns) that xl does not carry."
+],[],[]],
+
+["comment","The colours a PivotTable is drawn in, which the picker beside the tabs offers.",[],[]],
+
+["comment",[
+"One button per sheet. A sheet the workbook never claimed keeps its part",
+"name, which is the honest answer rather than a guessed label."
+],[],[]],
+
+["comment","Excel's own marker for the sheet in view: bold, with its green rule.",[],[]],
+
+["comment",[
+"The palette for PivotTable headers, subtotals and grand-total rules.",
+"Excel Tables keep their plain header rule whichever theme is chosen."
+],[],[]],
+
+["comment",[
+"`order-2`: under `tabs-bottom` daisyUI gives every tab `order: 1`,",
+"which put this box, at the default 0, in front of the sheet tabs."
+],[],[]],
+
+["comment",[
+"WHAT THE HOST CAN DO WITH THE SHEETS, published the way the pdf module",
+"publishes its flow. The tabs are this module's answer to \"which sheet\",",
+"and they are the right answer inside a pane: one row, always visible, fine",
+"at three sheets. They are the wrong one on a phone at ten, which is why",
+"home's submittal page reads a workbook one sheet per screen through a",
+"swipe deck instead.",
+"",
+"A deck cannot be built from the tabs, because a deck needs to know how many",
+"sheets there are and what each is called BEFORE it opens, and it drives",
+"which one is shown from outside. So the list and the switch are what get",
+"published, and nothing about the deck itself.",
+"",
+"Named per mount rather than globally, since a page can hold three viewers",
+"and each has its own workbook open. Published identically by both sheet",
+"modes, so a host's deck keeps working whichever one the reader is in."
+],[],[]],
+
+["comment",[
+"WHERE A CITE LANDS, and it is the sheet mode's own answer. A host can",
+"switch sheets on its own; what it cannot do is find WHICH sheet holds a",
+"phrase without drawing each one, or turn `H11` into an element, since a",
+"cell's coordinates are nowhere in its text. Returns what it found, or",
+"null, so a caller can say it missed rather than claim it landed."
+],[],[]],
+
+["comment",[
+"What the reader has selected, as mountSheetSelect's range(), or null.",
+"Only the sheet render selects, so the grid publishes null."
+],[],[]],
+
+["comment",[
+"`Sheet name!H11`, `H11`, `A1:C3`, or a bare sheet name. Returns the parts",
+"it could read; a caller supplies the rest. The sheet half is split on the",
+"LAST `!`, since a sheet may be called \"Reductions - Adds\" but never \"A1\".",
+"A range lands on its first corner and names its far one as `to`."
+],[],[]],
+
+["comment",[
+"Not a cell address, so the whole thing is a sheet name unless one was",
+"already split off, in which case it is text to find inside that sheet."
+],[],[]],
+
+["comment",[
+"A place, read against the sheets that exist. parsePlace cannot tell a sheet",
+"name from a phrase, because with no `!` in it neither can anything else:",
+"\"Externally Mobile\" is a plausible name for either. The workbook settles",
+"it, so the resolution lives here rather than in the grammar, and a string",
+"naming no sheet is read as text rather than refused."
+],[],[]],
+
+["comment",[
+"The column keys across EVERY row, in sheet order, with Row first. The",
+"union is the point: sheetRows emits a key per cell present, so a row that",
+"starts at column D contributes D even when row 1 stopped at A."
+],[],[]],
+
+["comment","A cell's own value as its tip: `tooltip: true` has Tabulator write it as markup.",[],[]]
+]],
 ["lib/kits/watch-feed.js",[
 ["header",[
 "kits/watch-feed.js — Gemini's session summaries and the standing sessions,",
@@ -114336,6 +114356,8 @@
 "Each step prints one line. NOTES_SHOT=<png> saves the frame with the menu",
 "open; the screenshot itself is the last step's frame (the composer open)."
 ],[],[]],
+
+["comment","so that mountRangeNotes, below, is there to wrap",[],[]],
 
 ["comment","1. A tap on a marked cell shows its notes under the sheet.",[],[]],
 
@@ -157994,6 +158016,32 @@
 "`npm test`, which is the suite CI runs."
 ],["docs/tools.csv"],[]]
 ]],
+["node/test/viewer-kits.test.mjs",[
+["header",[
+"The viewer keeps each kind of document in a file of its own, joined the first",
+"time one of its modes is opened (lib/alpineComponents/viewer.js, VIEW_KITS).",
+"",
+"viewer.js is the frame, the choice of a mode, and the modes a text file or an",
+"image is read in. These checks keep it one, and keep the kits reachable:",
+"  - every mode is drawn by one kit, or by viewer.js while INLINE names it.",
+"    INLINE only shrinks: a new mode gets a file, and one that leaves drops out.",
+"  - each kit draws the modes that name it, and no member is defined twice.",
+"  - a member a kit reads is the registry's own, or of a kit that every mode",
+"    drawn with it names too.",
+"  - a viewer that starts with none asks for a kit when its mode is opened, once,",
+"    and a late or failed one leaves the pane right and is asked for again.",
+"No line limit applies."
+],[],[]],
+
+["comment","the readers of the files stay out",[],[]],
+
+["comment","── A viewer that starts with none of them ───────────────────────────────────",[],[]],
+
+["comment",[
+"A page can hold two viewers at two refs (pages/toss-render.html). Each is given",
+"its own ref's kit, by its own loader, whatever the other has put on window."
+],[],[]]
+]],
 ["node/test/viewer-location.test.mjs",[
 ["header","alpineComponents/viewer.js: the `location` host option.",[],[]]
 ]],
@@ -158697,6 +158745,17 @@
 ],[],[]],
 
 ["comment","Published on the viewer's own root, as __doc is.",[],[]]
+]],
+["node/test/viewer-source.mjs",[
+["header",[
+"The viewer's files, for a test: viewer.js, and the kits that draw the modes it",
+"does not (its VIEW_KITS table, lib/kits/viewer-*.js).",
+"",
+"VIEW_KITS is that table. A page runs a kit when one of its modes is first",
+"opened. joinViewKits(window) runs them all, or the ones named, and joins them",
+"to the registry there, so a test can read a mode's render() or a member such as",
+"drawSheet without knowing which file holds it."
+],[],[]]
 ]],
 ["node/test/viewer-table-controls.test.mjs",[
 ["header",[
@@ -175978,7 +176037,7 @@
 "xlsx-picker.html — open a workbook, choose which sheets to keep, get a new one.",
 "",
 "A PAGE RATHER THAN A VIEWER MODE, decided once the engine's size was known.",
-"The Structure mode in alpineComponents/viewer.js already inventories a",
+"The Structure mode (kits/viewer-structure.js) already inventories a",
 "workbook and is the obvious neighbour, and this nearly went there. Three",
 "things moved it out. The viewer reads and this writes a file to the reader's",
 "disk, which is a different kind of surface to mix into one component. The",
