@@ -4,20 +4,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, until } from './bootstrap.mjs';
-
-class StubGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async get() { throw new Error('404'); }
-  async ls() { throw new Error('404'); }
-  async req() { return { default_branch: 'main', description: '', private: true, pushed_at: '' }; }
-}
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div><div x-data="reposView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = fakeGH({ answers: { '/user/repos': [] } }).GH;
 const went = [];
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth',
