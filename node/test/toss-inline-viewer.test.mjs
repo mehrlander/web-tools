@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { makeWindow, until, withBase64 } from './bootstrap.mjs';
+import { makeWindow, tick, until, withBase64 } from './bootstrap.mjs';
 import { lift } from './lift.mjs';
 
 const SRC = readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
@@ -15,7 +15,7 @@ function harness(item = { name: 'readme.md', spec: { repo: 'other/repo', ref: 'a
     calls.push(opts);
     root.innerHTML = '<article>File</article>';
     opts.onItem(item, item.spec?.ref || '');
-    return { state: { error: '' }, ready: new Promise(done => setTimeout(() => { order.push('file'); done(); }, 10)), destroy() { root.replaceChildren(); } };
+    return { state: { error: '' }, ready: tick().then(() => { order.push('file'); }), destroy() { root.replaceChildren(); } };
   } };
   const run = new Function('window', 'document', 'location', 'history', 'CustomEvent', 'URLSearchParams', 'dataRuntime', 'framed', 'order',
     `const frame=document.getElementById('frame'),empty=document.getElementById('empty'),dataRoot=document.getElementById('toss-data');

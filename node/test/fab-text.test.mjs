@@ -18,7 +18,8 @@
 
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until, mount, runLib } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, mount, runLib, RealGH } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body></body></html>`,
@@ -622,11 +623,14 @@ test('a collection failure is isolated from the local text read', async () => {
   assert.equal(d.textStats.words, stats.words);
 });
 
-test('a token change clears private collection state before the next account read', async () => {
+test('a token change clears private collection state before the next account read', async (t) => {
   // gh-auth.js and the account control (repo.js) run here as on a page. jsdom
   // answers a reload with one recorded problem.
   let memo = 0, collection = 0;
-  window.GH = class { static memoClear() { memo++; } get headers() { return {}; } };
+  window.GH = fakeGH({ files: {}, answers: { '': { default_branch: 'main' }, pulls: [], commits: [] } }).GH;
+  // gh-auth.js looks for the getter on the class itself.
+  Object.defineProperty(window.GH.prototype, 'headers', Object.getOwnPropertyDescriptor(RealGH.prototype, 'headers'));
+  t.mock.method(window.GH, 'memoClear', () => { memo++; });
   window.TextCollection = { clear() { collection++; } };
   runLib(window, 'lib/gh-auth.js');
   Alpine.store('browser', { branches: [], branchesLoading: false });

@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until, mount as mountIn } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
@@ -84,21 +85,23 @@ test('the Threads tab replaces Topics and lists the open records, read once per 
 
 test('the background branch\'s workthreads list, where there is one, is what the tab shows', async () => {
   const { host, d } = await mount();
-  const R = window.InquiryRecords, readAll0 = R.readAll, GH0 = window.GH, asked = [];
+  const R = window.InquiryRecords, readAll0 = R.readAll, GH0 = window.GH;
   try {
     let read = 0;
     d._savedToken = () => 'token';
     R.readAll = async () => { read++; return { dir: 'inquiries', records: RECORDS }; };
-    window.GH = class { constructor(o) { this.o = o; } async get(p) { asked.push(this.o.ref + ':' + p); return { text: JSON.stringify({ generated_at: '2026-12-16T00:00:00Z', workthreads: [
+    const list = 'mehrlander/web-tools-private@background:' + R.WORKTHREADS;
+    const gh = fakeGH({ files: { 'docs/*.csv': '', 'pages/pages.csv': '', [list]: { generated_at: '2026-12-16T00:00:00Z', workthreads: [
       { id: 'w1', title: 'Quieter thread', state: 'active', last_activity: '2026-12-14T00:00:00Z' },
       { id: 'w2', title: 'Latest thread', state: 'waiting', last_activity: '2026-12-15T00:00:00Z' },
-    ] }) }; } };
+    ] } } });
+    window.GH = gh.GH;
     d.openFloor('threads'); await tick(3);
     const page = host.querySelector('[data-fab-floor-page="threads"]');
     await until(() => page.querySelectorAll('[data-fab-thread]').length, 'the threads');
     assert.deepEqual([...page.querySelectorAll('[data-fab-thread-link]')].map(e => e.textContent), ['Latest thread', 'Quieter thread']);
     assert.match(page.querySelector('[data-fab-threads-head]').textContent, /2 workthreads/);
-    assert.deepEqual(asked.filter(a => a.startsWith('background:')), ['background:' + R.WORKTHREADS]);
+    assert.deepEqual(gh.reads.filter(r => r.includes('@background:')), [list]);
     assert.equal(read, 0, 'the inquiry records are not read');
   } finally { R.readAll = readAll0; window.GH = GH0; host.remove(); await tick(2); }
 });

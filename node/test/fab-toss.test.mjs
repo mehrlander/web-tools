@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, startAlpine, tick, until, mount, repoRoot } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { lift } from './lift.mjs';
 
 const { window, problems } = makeWindow({
@@ -469,7 +470,7 @@ test('the picker is handed a real component, not Alpine\'s scope proxy', async (
   // component registered as `repo`, as the app has one.
   Alpine.data('repo', () => ({}));
   const was = window.GH;
-  window.GH = class { async repos() { return [{ full_name: 'mehrlander/home', default_branch: 'main' }]; } async req() { return { default_branch: 'main' }; } };
+  window.GH = fakeGH({ files: {}, answers: { '/users/**': [{ full_name: 'mehrlander/home', default_branch: 'main' }], '': { default_branch: 'main' } } }).GH;
   try {
     d.open = true;
     await until(() => d._picker('repoPicker'), 'the repository picker');

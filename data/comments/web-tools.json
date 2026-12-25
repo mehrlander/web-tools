@@ -141289,6 +141289,8 @@
 "answers a reload with one recorded problem."
 ],[],[]],
 
+["comment","gh-auth.js looks for the getter on the class itself.",[],[]],
+
 ["comment",[
 "x-show hides an element and still evaluates it and all under it, so an",
 "expression that reads the scan has to be behind x-if. Every tab is opened",

@@ -119,7 +119,7 @@ test('LONG_PRESS clears the slowest measured tap, and the press cue lands as it 
   const delay = Number(cue.match(/delay-\[(\d+)ms\]/)[1]), dur = Number(cue.match(/duration-\[(\d+)ms\]/)[1]);
   assert.equal(delay + dur, d.LONG_PRESS, 'the cue\'s delay and duration sum to the threshold');
   assert.ok(delay >= 150, 'and an ordinary quick tap never shows it');
-  assert.match(disc(host).className, /select-none \[-webkit-touch-callout:none\]/, 'a held press selects no text and raises no callout');
+  assert.match(disc(host).className, /select-none \[-webkit-touch-callout:none\]/, 'a held press selects nothing and raises no callout');
   host.remove();
 });
 
