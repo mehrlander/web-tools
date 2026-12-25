@@ -16,6 +16,9 @@ const REGISTRY = 'me/registry';
 const REFUSED = Object.assign(new Error('GitHub Error 403: API rate limit exceeded (Rate Rem: 0)'), { status: 403, rateRemaining: 0 });
 const WHY = "GitHub's hourly limit is used up (403)";
 const [SESSIONS, ACTIVITY, CONFIGS] = ['sessions', 'activity', 'configs'].map((k) => 'state/' + k + '.json');
+// Longer than a frame. Alpine loses the last hide when a hide, a show and a hide
+// all fall inside one.
+const frames = () => new Promise((r) => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
 const gh = fakeGH({ files: { [SESSIONS]: REFUSED, [ACTIVITY]: REFUSED },
   answers: { '/user/repos': () => { accounts++; return []; }, 'contents/docs/assistant-branches.csv': 404, '/repos/*/*': {}, 'commits': [] } });
 let accounts = 0;   // how often the account's repositories were listed
@@ -47,9 +50,6 @@ const data = Alpine.$data(window.document.getElementById('es'));
 const shell = window.__app;
 data.authed = true;
 
-// The frame after a change, since jsdom would run a hide and a show due in one
-// frame out of order.
-const drawn = () => new Promise((r) => window.requestAnimationFrame(() => setTimeout(r)));
 // The text of the open view a reader can see: no x-show has put it away.
 const seen = (re) => {
   const out = [];
@@ -147,14 +147,14 @@ test('a failed read is tried again by the next check, though the file has not mo
 test('a failed refresh leaves the copy on screen, and says how old it is', async () => {
   holds({ [SESSIONS]: { rows: [{ id: 'kept' }] }, [ACTIVITY]: { repos: { 'me/a': {} } } });
   await load('sessions');
-  await drawn();
+  await frames();
   gh.answers['git/trees/*'] = REFUSED;
   await Promise.all(['sessions', 'activity'].map((k) => window.StateFiles.read(data.regGH(), 'state/' + k + '.json', { fresh: true }).catch(() => {})));
   assert.equal(data.sessionRows_[0]?.id, 'kept');
   assert.deepEqual(Object.keys(data.activity), ['me/a']);
   for (const [view, text] of [['sessions', 'sessions'], ['branches', 'branch']]) {
     shell.view = view;
-    await drawn();
+    await frames();
     await until(() => seen(/^\s*Could not/)[0]?.includes(text + ' cache'));
     assert.deepEqual(seen(/^\s*Could not/), [`Could not refresh the ${text} cache, shown as of just now: ${WHY}`]);
   }
@@ -182,16 +182,14 @@ test('a refused config read keeps the cards, says why and starts neither a scan 
 });
 
 test('an empty cache is not a failure', async () => {
-  // Longer than a frame, or x-show's late hide lands after the show.
-  const slowly = (doc) => async () => { await tick(4); return doc; };
+  const slowly = (doc) => async () => { await frames(); return doc; };
   holds({ [SESSIONS]: slowly({ rows: [] }), [ACTIVITY]: slowly({ repos: {} }) });
   await load('sessions');
   assert.equal(job('session cache').state, 'done');
   assert.equal(job('branch cache').state, 'done');
   for (const view of ['sessions', 'branches', 'writes']) {
     shell.view = view;
-    await until(() => seen(EMPTY).length, 'the ' + view + ' pane says its cache is empty');
-    assert.deepEqual(seen(/Could not (read|refresh) the/), [], view);
+    await until(() => seen(EMPTY).length && !seen(/Could not (read|refresh) the/).length, 'the ' + view + ' pane says its cache is empty, and not that it could not be read');
   }
 });
 

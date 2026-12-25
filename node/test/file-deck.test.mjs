@@ -57,7 +57,9 @@ window.Alpine = { initTree: (el) => {
   if (m) cards.set(el, CARD());
 }, $data: (el) => cards.get(el) };
 
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
+// The deck reads its position and says where the reader is on a frame, so a case
+// waits in frames, and a busy machine cannot get ahead of it.
+const tick = async (n = 1) => { while (n-- > 0) await new Promise(r => window.requestAnimationFrame(() => setTimeout(r))); };
 // jsdom has no layout, so the scroll the contents list makes to open on the
 // reader's own row is absent rather than inert.
 window.Element.prototype.scrollIntoView = function(){};

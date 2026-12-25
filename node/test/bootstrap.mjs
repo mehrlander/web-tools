@@ -247,6 +247,20 @@ atEnd(async () => {
     + 'reads, or, where the error is what a case is about, take it out with problems.splice(0).\n' + errors.slice(0, 5).map((e) => e.replace(/\s+/g, ' ').trim()).join('\n'));
 });
 
+// A browser runs the promises a frame's callback left before it calls the next
+// callback. jsdom calls them all in one go, so Alpine's x-show, whose hide waits on
+// a promise and whose show does not, could draw a hide over the show after it. Each
+// callback gets a task of its own here, which puts them in a browser's order.
+function framesInOrder(window) {
+  const { requestAnimationFrame: ask, cancelAnimationFrame: cancel, setTimeout: soon, clearTimeout: never } = window;
+  const waiting = new Map();
+  window.requestAnimationFrame = (fn) => {
+    const id = ask.call(window, (t) => waiting.set(id, soon.call(window, () => { waiting.delete(id); fn(t); }, 0)));
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => { cancel.call(window, id); never.call(window, waiting.get(id)); waiting.delete(id); };
+}
+
 // jsdom window prepared for the real Alpine runtime. Returns:
 //   window   — the jsdom window (runScripts: 'dangerously')
 //   setMedia(matches) — flip every matchMedia query the page has made and fire
@@ -266,6 +280,7 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
   });
   const { window } = dom;
   windows.push(new WeakRef(window));
+  framesInOrder(window);
 
   // Node ships its own global Event/CustomEvent; Alpine (imported in the Node
   // realm) mints events with them and dispatches on jsdom nodes, which throws
@@ -477,13 +492,14 @@ export const tick = async (n = 2) => {
 export async function until(read, what, ms = 8000) {
   const t0 = performance.now();
   for (;;) {
-    if (performance.now() - t0 > ms) {
-      if (what) assert.fail('timed out waiting for ' + what);
-      return read();
-    }
+    const late = performance.now() - t0 > ms;
     let v;
-    try { v = read(); } catch { v = undefined; }
+    try { v = read(); } catch (e) { if (late && !what) throw e; v = undefined; }
     if (v) return v;
+    if (late) {
+      if (what) assert.fail('timed out waiting for ' + what);
+      return v;
+    }
     await new Promise((r) => realTimeout(r, 10));
   }
 }
