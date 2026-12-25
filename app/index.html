@@ -2587,6 +2587,7 @@ function app(){ searchViewRedirect(); return {
     // The sidebarStartsOpen watcher is wired below, after the boot's own route, so
     // derive the start here.
     this.sidebarOpen = this.sidebarStartsOpen;
+    if (this.sidebarOpen) this.sidebarDrawn = true;
 
     // A paste taken on another page, which had no Stage: the FAB parked it
     // (kits/stage-handoff.js) and came here with ?view=stage. After the route, since
@@ -2744,8 +2745,8 @@ function app(){ searchViewRedirect(); return {
   // Neither without a token, so no private repository or page is named.
   sidebarRead: Promise.resolve(),
   _sidebarWatch: null,
-  // Whether the sidebar's lists, some 600 elements, are on the page: from the first
-  // time it is opened, or once the view has drawn its first rows.
+  // Whether the sidebar's lists, some 600 elements, are on the page: at once where it
+  // starts open, else from its first opening or once the view has drawn its first rows.
   sidebarDrawn: true,
   async loadEstateSidebar(){
     this._sidebarWatch?.();

@@ -459,13 +459,14 @@ test('bringing the header back keeps the sidebar start the link asked for', () =
 // Run the boot itself, with everything it calls answering at once and the
 // address opening on `view`. `watch` holds what each watcher runs, and how the
 // sidebar stood when it was set.
-async function booted(view) {
+async function booted(view, set = {}) {
   const { shell: s, win } = makeShell({ browserStore: bareStore() });
   for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(s)))
     if (typeof d.value === 'function' && name !== 'init') s[name] = async () => {};
   const watch = {}, synced = [];
   s.$watch = (what, run) => { watch[what] = { run, open: s.sidebarOpen }; };
   s.sidebarOpen = true;
+  Object.assign(s, set);
   s.goLink = () => ({});
   s.parseUrl = () => ({ view });
   s.routeFromUrl = async () => { s.view = view; };
@@ -483,6 +484,19 @@ test('boot re-derives the sidebar after routing, since the watcher is not wired 
   const { s, watch } = await booted('app');
   assert.equal(watch.sidebarStartsOpen.open, false, 'an app view opened with the sidebar standing beside it');
   assert.equal(s.sidebarOpen, false);
+});
+
+test('the sidebar\'s lists are drawn with the page where it starts open, else after the view\'s rows or as it is opened', async () => {
+  let rows;
+  const _awaitRows = () => new Promise((up) => { rows = up; });
+  assert.equal((await booted('sessions', { _awaitRows, sidebarStart: '1' })).s.sidebarDrawn, true, 'open from the start');
+  const after = await booted('sessions', { _awaitRows, sidebarStart: '0' });
+  assert.equal(after.s.sidebarDrawn, false);
+  rows(); await after.s.rowsUp;
+  assert.equal(after.s.sidebarDrawn, true, 'the rows are up');
+  const opened = await booted('sessions', { _awaitRows, sidebarStart: '0' });
+  opened.watch.sidebarOpen.run(true);
+  assert.equal(opened.s.sidebarDrawn, true, 'the reader opened it');
 });
 
 test('the sidebar re-derives when its start changes, or it outlives the header', async () => {
