@@ -35577,7 +35577,7 @@ document.addEventListener('alpine:init', function () {\n\
           return;\n\
         }\n\
         asJob('standing sessions', cause, () => this.loadStanding());\n\
-        asJob('session index', cause, () => this.loadSessions());\n\
+        asJob('session index', cause, () => this.loadSessions(force));\n\
         const gh = new window.GH({ token: window.TOKEN, repo: reg, ref: 'main' });\n\
         const from = Date.now();\n\
 \n\
@@ -35615,35 +35615,12 @@ document.addEventListener('alpine:init', function () {\n\
         if (slot) Alpine.$data(slot).take?.(TEXT.get(id));\n\
       }\n\
     },\n\
-\n\
-\n\
- \n\
-    async loadSessions() {\n\
-      const read = async (path, ref) => {\n\
-        const got = await window.GH.found(new window.GH({ token: window.TOKEN, repo: this.registry(), ref }).get(path));\n\
-        return got ? JSON.parse(got.text) : {};\n\
-      };\n\
-      const lost = (why) => (e) => { window.__note?.(e, { where: WHERE, why }); return {}; };\n\
-      const S = window.RepoSessionsCache;\n\
-      try {\n\
- \n\
-\n\
  \n\
  \n\
-        const [index, topics] = await Promise.all([read('state/sessions.json', 'main').catch(lost('Sessions have no page or title')),\n\
-          read(S?.TOPICS_PATH || 'state/session-topics.json', S?.TOPICS_REF || 'background').then((t) => t.sessions || {}).catch(lost('No row shows which sessions addressed it'))]);\n\
-        const known = {}, titles = {}, sessions = index.rows || [];\n\
-        for (const row of sessions) {\n\
-          const m = /(session_[A-Za-z0-9]+)/.exec(row.agent || '');\n\
-          if (m && row.id) known[m[1]] = row.id;\n\
-        }\n\
-        for (const x of sessions.flatMap((row) => row.spawned || [])) if (x?.[1] && known[x[0]]) titles[known[x[0]]] = String(x[1]).trim();\n\
-        for (const [k, v] of Object.entries(topics)) { const t = String(v?.title || '').replace(/\\s+/g, ' ').trim(); if (t) titles[k] = t; }\n\
-        this.known = known;\n\
-        this.titles = titles;\n\
-        this.addressed = window.InquiryRecords?.addressed(topics) || {};\n\
-        this.redraw();\n\
-      } catch (e) { lost('No session marks are drawn')(e); }\n\
+    async loadSessions(fresh = false) {\n\
+      const { known, titles, addressed } = await window.InquiryRecords.sessions(this.registry(), { fresh });\n\
+      Object.assign(this, { known, titles, addressed });\n\
+      this.redraw();\n\
     },\n\
 \n\
 \n\
@@ -36485,6 +36462,13 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -36504,13 +36488,6 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -36525,7 +36502,9 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 \n\
- \n\
+\n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -36536,12 +36515,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 (() => {\n\
-  const HUB = 'mehrlander/web-tools';\n\
   const REGISTRY = 'mehrlander/web-tools-private';\n\
-  const SITE = 'https://mehrlander.github.io/web-tools/';\n\
-  const PAGE = SITE + 'pages/inquiry.html#id=';\n\
-  const SESSION_PAGE = SITE + 'pages/session.html#id=';\n\
-  const CALL_PAGE = SITE + 'pages/user-call.html#src=' + REGISTRY + ':user-calls/';\n\
+  const WHERE = 'alpineComponents/inquiry-brief.js';\n\
   const esc = (s) => window.esc(String(s ?? ''));\n\
   const DAY = 86400000;\n\
   const WIDE = 768, MIN_FIT = 240, SHORT = 480;\n\
@@ -36560,14 +36535,6 @@ document.addEventListener('alpine:init', function () {\n\
     'file:script': 'ph-file-code', 'file:csv': 'ph-table', 'file:json': 'ph-brackets-curly',\n\
   };\n\
 \n\
-\n\
-  const STATUS = {\n\
-    seed: { icon: 'ph-grains', cls: 'text-success', label: 'Seed' },\n\
-    draft: { icon: 'ph-paper-plane-tilt', cls: 'text-info', label: 'Draft' },\n\
-    open: { icon: 'ph-circle-dashed', cls: 'text-base-content/60', label: 'Open' },\n\
-    closed: { icon: 'ph-check-circle', cls: 'text-success', label: 'Closed' },\n\
-    dropped: { icon: 'ph-x-circle', cls: 'text-base-content/40', label: 'Dropped' },\n\
-  };\n\
 \n\
 \n\
  \n\
@@ -36601,39 +36568,31 @@ document.addEventListener('alpine:init', function () {\n\
     merged: ['merge', 'merges'], pr: ['pull request opened', 'pull requests opened'], prclosed: ['pull request closed', 'pull requests closed'], closed: ['closed', 'closed'],\n\
   };\n\
 \n\
-  const keyOf = (u) => (/(session_[A-Za-z0-9]+)/.exec(String(u || '')) || [])[1] || '';\n\
-  const md = (s, o) => window.InquiryRecords.inline(s, o);\n\
 \n\
 \n\
   const token = () => { try { return window.TOKEN || window.ghAuth?.resolve?.() || ''; } catch { return window.TOKEN || ''; } };\n\
   const hasToken = () => !!token();\n\
   const shortDate = (d) => { const m = /^\\d{4}-(\\d{2})-(\\d{2})/.exec(d || ''); return m ? +m[1] + '/' + m[2] : ''; };\n\
 \n\
+  const isDone = (status) => ['closed', 'dropped'].includes(status);\n\
  \n\
 \n\
+  const qBadges = (x) => `<template x-for=\"n in qRefs(${x}.qs)\" :key=\"n\"><button type=\"button\" class=\"badge badge-sm cursor-pointer border font-mono\" :class=\"qstate(n).pill\" @click=\"pick(n)\" x-text=\"'Q' + n\"></button></template>`;\n\
  \n\
-  const SHARED_PROGRAMS = new Map();\n\
-  const SHARED_SESSIONS = new Map();\n\
-  const SHARED_BACKLINKS = new Map();\n\
-  const SHARED_PRS = new Map();\n\
-  const SHARED_RELATED = new Map();\n\
-  const EMPTY_META = { index: {}, topics: {}, addressed: {} };\n\
-  const BRIEF_STORE = new WeakMap();\n\
-  const rawSelf = (self) => (window.Alpine?.raw ? window.Alpine.raw(self) : self);\n\
-  const storeOf = (self) => {\n\
-    const key = rawSelf(self);\n\
-    let st = BRIEF_STORE.get(key);\n\
-    if (!st) { st = { index: {}, topics: {}, addressed: {}, memo: {} }; BRIEF_STORE.set(key, st); }\n\
-    return st;\n\
-  };\n\
-  if (typeof window !== 'undefined') {\n\
-    window.__inquiryBriefClearCache = () => {\n\
-      SHARED_PROGRAMS.clear(); SHARED_SESSIONS.clear(); SHARED_BACKLINKS.clear();\n\
-      SHARED_PRS.clear(); SHARED_RELATED.clear();\n\
-    };\n\
-  }\n\
+  const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).replace(/\\s+\\S*$/, '') + '…' : s);\n\
 \n\
-  document.addEventListener('alpine:init', () => Alpine.data('inquiryBrief', (opts = {}) => ({\n\
+ \n\
+\n\
+  const SHARED = new Map();\n\
+  const once = (key, read) => window.GH.once(SHARED, key, read);\n\
+  window.__inquiryBriefClearCache = () => SHARED.clear();\n\
+\n\
+  document.addEventListener('alpine:init', () => Alpine.data('inquiryBrief', (opts = {}) => {\n\
+ \n\
+\n\
+   let meta = { index: {}, titles: {}, addressed: {} }, frame = 0, seenTimer = 0;\n\
+   const off = [];\n\
+   return {\n\
     description: 'Inquiry page: one inquiry record from inquiries/, its Goal, status, program and next step, its questions each with the positions, decisions and pull requests that name it, a merged timeline of its log, positions, decisions and pull request events, the sessions that took part, and the records and files that link to it.',\n\
     opts,\n\
     rec: null, err: '', loading: true,\n\
@@ -36646,11 +36605,14 @@ document.addEventListener('alpine:init', function () {\n\
     fit: 0,\n\
     seen: '',\n\
     programs: [],\n\
+    seats: [],\n\
     metaRev: 0,\n\
     prs: {},\n\
+    prsUnread: 0,\n\
     calls: {},\n\
     related: {},\n\
     backlinks: null,\n\
+    backlinksErr: '',\n\
     backlinksAt: '',\n\
     text: '',\n\
     recordHtml: '', copied: false,\n\
@@ -36671,7 +36633,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
         <a x-show=\"rec.front.program\" class=\"inline-flex cursor-pointer items-center hover:opacity-75\" data-part=\"program-mark\"\n\
-           :href=\"'${SITE}app/?view=program&program=' + encodeURIComponent(programOf(rec.front.program)?.name || rec.front.program)\"\n\
+           :href=\"appHref({ view: 'program', program: programOf(rec.front.program)?.name || rec.front.program })\" @click=\"follow($event)\"\n\
            x-html=\"markHtml(rec.front.program, 'Program: ' + programLabel(rec.front.program) + '; its standing session keeps the record')\"></a>\n\
         <span x-show=\"rec.front.initiative\" class=\"inline-flex items-center gap-1 @max-md:hidden\"><i class=\"ph ph-target\"></i><span x-text=\"rec.front.initiative\"></span></span>\n\
         <span class=\"inline-flex items-center gap-1.5 font-mono text-xs tabular-nums\" :data-title-tip=\"'Opened ' + rec.front.opened + (rec.front.closed ? ', ' + rec.status + ' ' + rec.front.closed : '')\">\n\
@@ -36684,9 +36646,9 @@ document.addEventListener('alpine:init', function () {\n\
                   :data-flair=\"f.key\" :data-title-tip=\"f.label\" :aria-label=\"f.label\" :aria-expanded=\"pane === f.key\">\n\
             <i class=\"ph text-lg\" :class=\"f.icon\"></i><span x-show=\"f.n\" class=\"font-mono text-xs tabular-nums\" x-text=\"f.n\"></span><span x-show=\"f.fresh\" class=\"size-1.5 rounded-full bg-primary\" aria-label=\"New since your last visit\"></span></button>\n\
         </template>\n\
-        <a :href=\"'${SITE}app/?view=map&tab=connections&focus=' + encodeURIComponent('web-tools-private:inquiries/' + rec.id + '.md')\"\n\
+        <a :href=\"appHref({ view: 'map', tab: 'connections', focus: 'web-tools-private:inquiries/' + rec.id + '.md' })\" @click=\"follow($event)\"\n\
            class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary\" data-title-tip=\"Explore connections in Map\" aria-label=\"Explore connections in Map\"><i class=\"ph ph-graph text-lg\"></i></a>\n\
-        <a x-show=\"!opts.inView\" class=\"cursor-pointer hover:text-primary\" :href=\"'${SITE}app/?view=inquiries&item=' + encodeURIComponent(rec.id)\" data-title-tip=\"This record in the Inquiries view\" aria-label=\"This record in the Inquiries view\"><i class=\"ph ph-list-magnifying-glass text-lg\"></i></a>\n\
+        <a x-show=\"!opts.inView\" class=\"cursor-pointer hover:text-primary\" :href=\"appHref({ view: 'inquiries', item: rec.id })\" @click=\"follow($event)\" data-title-tip=\"This record in the Inquiries view\" aria-label=\"This record in the Inquiries view\"><i class=\"ph ph-list-magnifying-glass text-lg\"></i></a>\n\
         <button type=\"button\" class=\"cursor-pointer hover:text-primary\" @click=\"copy()\" data-part=\"copy\"\n\
                 :data-title-tip=\"copied ? 'Copied' : 'Copy the Markdown of the record'\" aria-label=\"Copy the Markdown of the record\"><i class=\"ph text-lg\" :class=\"copied ? 'ph-check text-success' : 'ph-copy'\"></i></button>\n\
         <a class=\"cursor-pointer hover:text-primary\" :href=\"githubUrl()\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"The record on GitHub\" aria-label=\"The record on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i></a>\n\
@@ -36752,9 +36714,7 @@ document.addEventListener('alpine:init', function () {\n\
             </div>\n\
             <template x-if=\"at().qu && waits(at().qu) && callsFor(at().qu.n).length\"><div class=\"flex min-w-0 items-center gap-2 @max-3xl:hidden\">\n\
               <template x-for=\"c in callsFor(at().qu.n)\" :key=\"c.id\">\n\
-                <a :href=\"'${CALL_PAGE}' + c.id + '.json'\" target=\"_blank\" rel=\"noopener\"\n\
-                   class=\"inline-flex min-w-0 max-w-96 cursor-pointer items-center gap-2 rounded-field border border-amber-500 bg-amber-300 px-3 py-1 text-base font-medium text-amber-950 hover:bg-amber-200\">\n\
-                  <i class=\"ph-fill ph-scales flex-none\"></i><span class=\"min-w-0 truncate\" x-text=\"c.label\"></span><i class=\"ph ph-arrow-square-out flex-none\"></i></a>\n\
+                <span class=\"contents\" x-html=\"callHtml(c)\"></span>\n\
               </template>\n\
             </div></template>\n\
           </div>\n\
@@ -36790,14 +36750,14 @@ document.addEventListener('alpine:init', function () {\n\
                         <div x-html=\"rich(o.text)\"></div>\n\
                         <div x-show=\"ballot(at().qu).by[o.key].length\" class=\"mt-1 flex flex-wrap items-center gap-x-2 gap-y-1\" data-part=\"recommended\">\n\
                           <span class=\"text-sm text-base-content/60\">Recommended by</span>\n\
-                          <template x-for=\"(a, k) in ballot(at().qu).by[o.key]\" :key=\"k\"><span class=\"inline-flex items-center gap-1\" :class=\"hotCls(a.chip)\"><span x-html=\"chipHtml(a.chip, 'sm')\"></span><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span></span></template>\n\
+                          <template x-for=\"(a, k) in ballot(at().qu).by[o.key]\" :key=\"k\"><span class=\"inline-flex items-center gap-1\" :class=\"hotCls(a.chip)\"><span x-html=\"chipHtml(a.chip)\"></span><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span></span></template>\n\
                         </div>\n\
                       </div>\n\
                     </div>\n\
                   </template>\n\
                   <template x-for=\"(a, k) in ballot(at().qu).none\" :key=\"'n' + k\">\n\
                     <div class=\"flex flex-wrap items-center gap-x-2 border-t border-base-200 px-3 py-2\" data-part=\"no-option\">\n\
-                      <span x-html=\"chipHtml(a.chip, 'sm')\"></span><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span><span class=\"text-base-content/80\" x-text=\"opening(a.text)\"></span></div>\n\
+                      <span x-html=\"chipHtml(a.chip)\"></span><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span><span class=\"text-base-content/80\" x-text=\"opening(a.text)\"></span></div>\n\
                   </template>\n\
                 </div>\n\
                 <div x-show=\"at().qu.after\" class=\"mt-3\" x-html=\"md(at().qu.after)\"></div>\n\
@@ -36811,7 +36771,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
                 <template x-for=\"(a, i) in answersFor(at().qu.n).filter((x) => x.under !== null)\" :key=\"at().qu.n + 's' + i\">\n\
                   <div class=\"mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-base-200 pt-2\" data-part=\"answer-shared\" :class=\"hotCls(a.chip)\">\n\
-                    <span x-html=\"chipHtml(a.chip, 'sm')\"></span>\n\
+                    <span x-html=\"chipHtml(a.chip)\"></span>\n\
                     <span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span>\n\
                     <span class=\"text-sm text-base-content/70\"><span x-text=\"'One answer to ' + qsText(a.qs)\"></span> <button type=\"button\" class=\"cursor-pointer link hover:text-primary\" @click=\"pick(a.under)\" x-text=\"'under question ' + a.under\"></button></span>\n\
                   </div>\n\
@@ -36822,7 +36782,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <template x-for=\"(a, i) in drawn(at().qu.n)\" :key=\"at().qu.n + ':' + i\">\n\
                   <section :class=\"[columns() ? 'overflow-y-auto px-4 pb-6 [scrollbar-width:thin]' : 'mt-4 border-t border-base-300 pt-2', hotCls(a.chip)]\" data-part=\"position\">\n\
                     <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\" :class=\"columns() ? 'sticky top-0 border-b border-base-200 bg-base-100 pt-3 pb-1.5' : ''\">\n\
-                      <span x-html=\"chipHtml(a.chip, 'sm')\"></span>\n\
+                      <span x-html=\"chipHtml(a.chip)\"></span>\n\
                       <span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date) + (a.time ? ' ' + a.time + 'Z' : '')\"></span>\n\
                       <span x-show=\"isNew(a)\" class=\"text-xs font-semibold text-primary\">new</span>\n\
                       <template x-for=\"k in a.picks\" :key=\"k\"><span class=\"flex size-5 items-center justify-center rounded bg-sky-600 font-mono text-xs font-semibold text-white\" x-text=\"k\"></span></template>\n\
@@ -36851,10 +36811,10 @@ document.addEventListener('alpine:init', function () {\n\
                 <template x-for=\"(p, i) in allPositions()\" :key=\"p.i\">\n\
                   <section class=\"pb-5\" :class=\"i ? 'border-t border-base-300 pt-3' : ''\" :data-position=\"p.i\">\n\
                     <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\">\n\
-                      <span x-html=\"chipHtml(p.chip, 'sm')\"></span>\n\
+                      <span x-html=\"chipHtml(p.chip)\"></span>\n\
                       <span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(p.date) + (p.time ? ' ' + p.time + 'Z' : '')\"></span>\n\
                       <span x-show=\"isNew(p)\" class=\"text-xs font-semibold text-primary\">new</span>\n\
-                      <template x-for=\"n in qRefs(p.qs)\" :key=\"n\"><button type=\"button\" class=\"badge badge-sm cursor-pointer border font-mono\" :class=\"qstate(n).pill\" @click=\"pick(n)\" x-text=\"'Q' + n\"></button></template>\n\
+                      ${qBadges('p')}\n\
                     </div>\n\
                     <div x-show=\"p.note\" class=\"mt-1 text-sm text-base-content/60\" x-html=\"inl(p.note)\"></div>\n\
                     <div class=\"mt-1\" x-html=\"md(p.body)\"></div>\n\
@@ -36869,7 +36829,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <template x-for=\"(p, i) in unplaced()\" :key=\"p.i\">\n\
                   <section class=\"pb-5\" :class=\"[i ? 'border-t border-base-300 pt-3' : '', hotCls(p.chip)]\">\n\
                     <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\">\n\
-                      <span x-html=\"chipHtml(p.chip, 'sm')\"></span>\n\
+                      <span x-html=\"chipHtml(p.chip)\"></span>\n\
                       <span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(p.date) + (p.time ? ' ' + p.time + 'Z' : '')\"></span>\n\
                       <span x-show=\"isNew(p)\" class=\"text-xs font-semibold text-primary\">new</span>\n\
                     </div>\n\
@@ -36882,20 +36842,19 @@ document.addEventListener('alpine:init', function () {\n\
             <template x-if=\"at().key === 'decisions'\">\n\
               <div class=\"flex flex-col gap-3\" data-part=\"decisions\">\n\
                 <template x-for=\"c in callList()\" :key=\"c.id\">\n\
-                  <a :href=\"'${CALL_PAGE}' + c.id + '.json'\" target=\"_blank\" rel=\"noopener\" data-part=\"call\"\n\
+                  <a :href=\"c.href\" target=\"_blank\" rel=\"noopener\" data-part=\"call\"\n\
                      class=\"flex cursor-pointer items-start gap-2 rounded px-2 py-1 no-underline! hover:bg-base-200\"\n\
                      :class=\"c.open ? 'border-l-2 border-amber-400 bg-amber-50' : 'text-base-content/60'\">\n\
                     <i class=\"mt-1.5 flex-none\" :class=\"c.open ? 'ph-fill ph-scales text-amber-500' : 'ph ph-check-circle text-base-content/40'\"></i>\n\
                     <span class=\"min-w-0 flex-1\" x-text=\"c.label\"></span>\n\
-                    <span class=\"badge badge-ghost badge-sm mt-1 flex-none\" x-text=\"c.open ? 'waiting on the owner' : (c.answer || 'closed')\"></span>\n\
+                    <span class=\"badge badge-ghost badge-sm mt-1 flex-none\" x-text=\"c.unread ? 'could not be read' : c.open ? 'waiting on the owner' : (c.answer || 'closed')\"></span>\n\
                   </a>\n\
                 </template>\n\
                 <template x-for=\"(d, i) in rec.decisions\" :key=\"i\">\n\
                   <div class=\"flex gap-2\">\n\
                     <i class=\"mt-1.5 flex-none\" :class=\"d.pending ? 'ph-fill ph-scales text-amber-600' : 'ph ph-gavel text-indigo-600'\"></i>\n\
                     <div class=\"min-w-0\"><div x-html=\"md(d.text)\"></div>\n\
-                      <span x-show=\"qRefs(d.qs).length\" class=\"inline-flex gap-1 align-middle\"><template x-for=\"n in qRefs(d.qs)\" :key=\"n\">\n\
-                        <button type=\"button\" class=\"badge badge-sm cursor-pointer border font-mono\" :class=\"qstate(n).pill\" @click=\"pick(n)\" x-text=\"'Q' + n\"></button></template></span>\n\
+                      <span x-show=\"qRefs(d.qs).length\" class=\"inline-flex gap-1 align-middle\">${qBadges('d')}</span>\n\
                     </div>\n\
                   </div>\n\
                 </template>\n\
@@ -36907,7 +36866,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <template x-for=\"(l, i) in rec.landing\" :key=\"i\">\n\
                   <div class=\"flex flex-col gap-1\">\n\
                     <div class=\"flex flex-wrap items-center gap-1.5\"><template x-for=\"p in l.prs\" :key=\"p.repo + p.n\"><span x-html=\"prHtml(p)\"></span></template>\n\
-                      <template x-for=\"n in qRefs(l.qs)\" :key=\"n\"><button type=\"button\" class=\"badge badge-sm cursor-pointer border font-mono\" :class=\"qstate(n).pill\" @click=\"pick(n)\" x-text=\"'Q' + n\"></button></template></div>\n\
+                      ${qBadges('l')}</div>\n\
                     <div class=\"text-base-content/80\" x-html=\"rich(landingNote(l))\"></div>\n\
                   </div>\n\
                 </template>\n\
@@ -36920,7 +36879,7 @@ document.addEventListener('alpine:init', function () {\n\
                   <div class=\"flex items-start gap-2\">\n\
                     <i class=\"ph mt-1.5 flex-none\" :class=\"r.id ? relStatus(r.id).icon + ' ' + relStatus(r.id).cls : 'ph-link text-base-content/40'\"></i>\n\
                     <div class=\"min-w-0\">\n\
-                      <a x-show=\"r.id\" class=\"cursor-pointer font-medium hover:text-primary\" :href=\"'${PAGE}' + r.id\" x-text=\"related[r.id]?.title || r.label\"></a>\n\
+                      <a x-show=\"r.id\" class=\"cursor-pointer font-medium hover:text-primary\" :href=\"pageHref(r.id)\" x-text=\"related[r.id]?.title || r.label\"></a>\n\
                       <span x-show=\"!r.id\" class=\"font-medium\" x-html=\"inl('[' + r.label + '](' + r.href + ')')\"></span>\n\
                       <span class=\"text-base-content/70\" x-html=\"r.note ? ' ' + inl(r.note) : ''\"></span>\n\
                     </div>\n\
@@ -36932,6 +36891,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
             <template x-if=\"at().key === 'backlinks'\">\n\
               <div data-part=\"backlinks\" data-at=\"backlinks\">\n\
+                <p x-show=\"backlinksErr\" class=\"text-sm text-error\" x-text=\"backlinksErr\"></p>\n\
                 <template x-for=\"g in backlinkTiers()\" :key=\"g.t\">\n\
                   <div class=\"mb-4\">\n\
                     <h3 class=\"mb-1 text-sm font-medium text-base-content/60\" x-text=\"g.label\"></h3>\n\
@@ -36959,9 +36919,7 @@ document.addEventListener('alpine:init', function () {\n\
           <template x-if=\"at().qu && waits(at().qu) && !short\">\n\
             <div class=\"flex flex-none flex-wrap items-center gap-2 border-t border-base-300 bg-base-100 py-2 pr-20 pl-4 @3xl:hidden\" data-part=\"footer\">\n\
               <template x-for=\"c in callsFor(at().qu.n)\" :key=\"c.id\">\n\
-                <a :href=\"'${CALL_PAGE}' + c.id + '.json'\" target=\"_blank\" rel=\"noopener\"\n\
-                   class=\"inline-flex min-w-0 max-w-96 cursor-pointer items-center gap-2 rounded-field border border-amber-500 bg-amber-300 px-3 py-1 text-base font-medium text-amber-950 hover:bg-amber-200\">\n\
-                  <i class=\"ph-fill ph-scales flex-none\"></i><span class=\"min-w-0 truncate\" x-text=\"c.label\"></span><i class=\"ph ph-arrow-square-out flex-none\"></i></a>\n\
+                <span class=\"contents\" x-html=\"callHtml(c)\"></span>\n\
               </template>\n\
               <span x-show=\"!callsFor(at().qu.n).length\" class=\"flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-base-content/70\"><span class=\"whitespace-nowrap\">No open user call<span x-show=\"keeper()?.claude\">, reply in</span></span><span x-show=\"keeper()?.claude\" class=\"contents\" x-html=\"talkHtml()\"></span></span>\n\
             </div>\n\
@@ -36974,7 +36932,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       <template x-if=\"pane !== 'questions'\">\n\
         <aside class=\"absolute top-1 right-2 z-20 flex max-h-[calc(100%-0.5rem)] flex-col rounded-box border border-base-300 bg-base-100 shadow-lg @max-3xl:left-2 @3xl:right-4\"\n\
-               :class=\"pane === 'compare' || pane === 'record' ? '@3xl:left-4' : '@3xl:w-[34rem]'\" data-part=\"panel\" @click.outside=\"if ($event.target.isConnected) setPane('questions')\" @keydown.escape.stop=\"setPane('questions')\">\n\
+               :class=\"pane === 'compare' || pane === 'record' ? '@3xl:left-4' : '@3xl:w-[34rem]'\" data-part=\"panel\" @click.outside=\"if ($event.target.isConnected) setPane('questions')\">\n\
           <div class=\"flex flex-none items-center gap-2 border-b border-base-200 py-1 pr-1 pl-4 font-semibold\">\n\
             <span class=\"flex-1\" x-text=\"flairs().find((f) => f.key === pane)?.label || ''\"></span>\n\
             <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square\" @click=\"setPane('questions')\" aria-label=\"Close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
@@ -36987,7 +36945,7 @@ document.addEventListener('alpine:init', function () {\n\
               <thead><tr>\n\
                 <th class=\"sticky top-0 left-0 z-[2] w-80 border-b border-base-300 bg-base-100\"><span class=\"sr-only\">Question</span></th>\n\
                 <template x-for=\"a in table().authors\" :key=\"a.chip.key\">\n\
-                  <th class=\"sticky top-0 z-[1] border-b border-base-300 bg-base-100 px-2 py-2 text-left font-normal\"><span class=\"flex min-w-0 items-center gap-1.5\"><span class=\"min-w-0\" x-html=\"chipHtml(a.chip, 'sm')\"></span><span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.last)\"></span></span></th>\n\
+                  <th class=\"sticky top-0 z-[1] border-b border-base-300 bg-base-100 px-2 py-2 text-left font-normal\"><span class=\"flex min-w-0 items-center gap-1.5\"><span class=\"min-w-0\" x-html=\"chipHtml(a.chip)\"></span><span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.last)\"></span></span></th>\n\
                 </template>\n\
               </tr></thead>\n\
               <tbody>\n\
@@ -37013,6 +36971,7 @@ document.addEventListener('alpine:init', function () {\n\
         </template>\n\
 \n\
             <section x-show=\"pane === 'timeline'\" data-part=\"timeline\">\n\
+              <p x-show=\"prsUnread\" class=\"pt-2 text-sm text-error\" x-text=\"prsUnread + (prsUnread === 1 ? ' pull request' : ' pull requests') + ' could not be read, so what happened to ' + (prsUnread === 1 ? 'it' : 'them') + ' is not here'\"></p>\n\
               <div x-show=\"moved().items.length || seen\" class=\"flex flex-wrap items-center gap-x-3 pt-2 text-sm text-base-content/80\" data-part=\"moved\" x-html=\"movedHtml()\"></div>\n\
               <ol class=\"relative flex flex-col\">\n\
                 <template x-for=\"(g, gi) in eventDays()\" :key=\"g.date\">\n\
@@ -37027,7 +36986,7 @@ document.addEventListener('alpine:init', function () {\n\
                           <div class=\"text-base leading-7\">\n\
                             <span x-show=\"e.time\" class=\"mr-1 font-mono text-xs tabular-nums text-base-content/60\" x-text=\"e.time + 'Z'\"></span>\n\
                             <span x-show=\"isNew(e)\" class=\"mr-1 text-xs font-semibold text-primary\">new</span>\n\
-                            <span x-show=\"e.chip\" x-html=\"e.chip ? chipHtml(e.chip, 'sm') : ''\"></span>\n\
+                            <span x-show=\"e.chip\" x-html=\"e.chip ? chipHtml(e.chip) : ''\"></span>\n\
                             <span class=\"[&_a]:link\" :class=\"e.dim ? 'text-base-content/70' : ''\" x-html=\"e.html\"></span>\n\
                           </div>\n\
                           <div x-show=\"e.next\" class=\"mt-0.5 text-base leading-7 text-base-content/70 [&_a]:link\"><span class=\"font-medium text-base-content/60\">Next</span> <span x-html=\"e.next ? inl(e.next) : ''\"></span></div>\n\
@@ -37044,7 +37003,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <div class=\"grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-3 rounded px-1 py-0.5\" :class=\"hotCls(p)\"\n\
                      :data-who=\"p.key\">\n\
                   <div class=\"flex min-w-0 flex-wrap items-center gap-x-1.5\">\n\
-                    <span class=\"min-w-0 max-w-full\" x-html=\"chipHtml(p, 'sm')\"></span>\n\
+                    <span class=\"min-w-0 max-w-full\" x-html=\"chipHtml(p)\"></span>\n\
                     <span class=\"text-xs text-base-content/60\" x-text=\"p.roles.join(' · ')\"></span>\n\
                     <span x-show=\"p.first\" class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"p.first === p.last ? shortDate(p.first) : shortDate(p.first) + '→' + shortDate(p.last)\"></span>\n\
                   </div>\n\
@@ -37064,21 +37023,19 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-    <section x-show=\"['closed', 'dropped'].includes(rec.status) ? rec.log.length : rec.next\" data-part=\"next\"\n\
+    <section x-show=\"done() ? rec.log.length : rec.next\" data-part=\"next\"\n\
              class=\"flex flex-none items-center gap-3 border-t border-l-4 py-1.5 pr-20 pl-3 @5xl:pl-5\"\n\
-             :class=\"(['closed', 'dropped'].includes(rec.status) ? 'border-base-300 bg-base-200/50' : nextTone().box) + (fills() ? ' @max-3xl:hidden' : '')\">\n\
+             :class=\"(done() ? 'border-base-300 bg-base-200/50' : nextTone()) + (fills() ? ' @max-3xl:hidden' : '')\">\n\
       <div class=\"max-h-18 min-w-0 flex-1 overflow-y-auto text-base leading-6 @3xl:max-h-12 [scrollbar-width:thin] [&_a]:link\" :data-title-tip=\"nextWhen()\">\n\
-        <span class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"['closed', 'dropped'].includes(rec.status) ? status().label + (rec.front.closed ? ' ' + rec.front.closed : '') : 'Next'\"></span>\n\
-        <template x-for=\"(a, i) in ['closed', 'dropped'].includes(rec.status) ? [] : holders()\" :key=\"i\">\n\
-          <span class=\"mr-1 inline-block align-bottom\" x-html=\"chipHtml(a, 'sm')\"></span>\n\
+        <span class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"done() ? status().label + (rec.front.closed ? ' ' + rec.front.closed : '') : 'Next'\"></span>\n\
+        <template x-for=\"(a, i) in done() ? [] : holders()\" :key=\"i\">\n\
+          <span class=\"mr-1 inline-block align-bottom\" x-html=\"chipHtml(a)\"></span>\n\
         </template>\n\
-        <span x-html=\"inl(['closed', 'dropped'].includes(rec.status) ? lastWords() : rec.next?.next)\"></span>\n\
+        <span x-html=\"inl(done() ? lastWords() : rec.next?.next)\"></span>\n\
       </div>\n\
       <div x-show=\"openCalls().length || (ownerNext() && keeper()?.claude)\" class=\"flex max-h-12 max-w-[40%] flex-none flex-wrap items-center justify-end gap-1.5 overflow-y-auto [scrollbar-width:thin]\" data-part=\"answer\">\n\
         <template x-for=\"c in openCalls()\" :key=\"c.id\">\n\
-          <a :href=\"'${CALL_PAGE}' + c.id + '.json'\" target=\"_blank\" rel=\"noopener\" data-part=\"call\"\n\
-             class=\"inline-flex max-w-full cursor-pointer items-center gap-2 rounded-field border border-amber-500 bg-amber-300 px-2.5 py-1 text-base font-medium text-amber-950 hover:bg-amber-200\">\n\
-            <i class=\"ph-fill ph-scales flex-none\"></i><span class=\"min-w-0 truncate\" x-text=\"c.label\"></span><i class=\"ph ph-arrow-square-out flex-none\"></i></a>\n\
+          <span class=\"contents\" x-html=\"callHtml(c, true)\"></span>\n\
         </template>\n\
         <span x-show=\"!openCalls().length\" class=\"contents\" x-html=\"talkHtml('Reply')\"></span>\n\
       </div>\n\
@@ -37093,7 +37050,9 @@ document.addEventListener('alpine:init', function () {\n\
       this.$el.innerHTML = this.template;\n\
       this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
  \n\
-      this.$el.addEventListener('mouseover', (e) => {\n\
+\n\
+      this.$el.addEventListener('pointerover', (e) => {\n\
+        if (e.pointerType !== 'mouse') return;\n\
         const w = e.target instanceof Element ? e.target.closest('[data-who]') : null;\n\
         const k = w?.dataset.who || '';\n\
         if (k !== this.hot) this.hot = k;\n\
@@ -37104,6 +37063,10 @@ document.addEventListener('alpine:init', function () {\n\
         if (!(e.target instanceof Element) || e.target.closest('a,button')) return;\n\
         const w = e.target.closest('[data-who]');\n\
         if (w) this.hot = this.hot === w.dataset.who ? '' : w.dataset.who;\n\
+      });\n\
+ \n\
+      this.$el.addEventListener('keydown', (e) => {\n\
+        if (e.key === 'Escape' && this.pane !== 'questions') { e.stopPropagation(); this.setPane('questions'); }\n\
       });\n\
  \n\
 \n\
@@ -37124,42 +37087,44 @@ document.addEventListener('alpine:init', function () {\n\
         this.roomy = this.wide && w - LIST >= BESIDE;\n\
         if (w && !this.wide && this.pane === 'compare') this.pane = 'questions';\n\
       };\n\
-      this._measure = () => { cancelAnimationFrame(this._raf); this._raf = requestAnimationFrame(measure); };\n\
-      this._ro = new ResizeObserver(this._measure);\n\
-      this._ro.observe(root); this._ro.observe(document.body);\n\
-      addEventListener('resize', this._measure);\n\
+      const again = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };\n\
+      const on = (name, fn) => { addEventListener(name, fn); off.push(() => removeEventListener(name, fn)); };\n\
  \n\
-      this._mo = new MutationObserver(this._measure);\n\
-      this._mo.observe(document.body, { attributes: true, attributeFilter: ['style'] });\n\
+      const sized = new ResizeObserver(again), styled = new MutationObserver(again);\n\
+      sized.observe(root); sized.observe(document.body);\n\
+      styled.observe(document.body, { attributes: true, attributeFilter: ['style'] });\n\
+      off.push(() => { sized.disconnect(); styled.disconnect(); cancelAnimationFrame(frame); clearTimeout(seenTimer); });\n\
+      on('resize', again);\n\
       this.$watch('rec', () => this.$nextTick(measure));\n\
-      this._pop = () => { if (!this.wide && (this.q !== null || this.part)) this.shut(); };\n\
-      this._keys = (e) => {\n\
-        if (this.opts.inView || e.altKey || e.ctrlKey || e.metaKey || !this.rec || !this.at().key) return;\n\
+      on('popstate', () => { if (!this.wide && (this.q !== null || this.part)) this.shut(); });\n\
+      on('keydown', (e) => {\n\
+        if (this.opts.inView || e.altKey || e.ctrlKey || e.metaKey || !this.rec) return;\n\
         if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')) return;\n\
-        if (e.key === 'ArrowRight') this.step(1); else if (e.key === 'ArrowLeft') this.step(-1);\n\
+        if (e.key === 'Escape' && this.pane !== 'questions') this.setPane('questions');\n\
+        else if (!this.at().key) return;\n\
+        else if (e.key === 'ArrowRight') this.step(1); else if (e.key === 'ArrowLeft') this.step(-1);\n\
         else if (e.key === 'Escape' && !this.wide) this.back();\n\
-      };\n\
-      addEventListener('popstate', this._pop);\n\
-      addEventListener('keydown', this._keys);\n\
+      });\n\
+ \n\
+      on('web-tools:token-changed', () => { if (!this.rec && !this.loading) this.start(); });\n\
       this.start();\n\
     },\n\
-    destroy() {\n\
-      this._ro?.disconnect(); this._mo?.disconnect(); clearTimeout(this._look);\n\
-      removeEventListener('resize', this._measure); removeEventListener('popstate', this._pop); removeEventListener('keydown', this._keys);\n\
-    },\n\
+    destroy() { for (const undo of off.splice(0)) undo(); },\n\
 \n\
  \n\
     gh(repo = this.repo, ref = this.ref) { return new window.GH({ token: token(), repo, ref }); },\n\
-    async start() {\n\
+    start() { return window.__job('Inquiry record', { cause: 'arrival' }, () => this.read()); },\n\
+    async read() {\n\
+      this.loading = true; this.err = '';\n\
       try {\n\
         if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
         if (!window.TitleTip) await window.gh.load('kits/title-tip.js');\n\
       } catch (e) { this.err = 'Could not load the page: ' + (e?.message || e); this.loading = false; return; }\n\
-      await this.loadPrograms();\n\
+      const R = window.InquiryRecords;\n\
+      this.file = this.opts.path || (R.DIR + '/' + this.opts.id + '.md');\n\
       try {\n\
-        const R = window.InquiryRecords;\n\
+        const programs = this.loadPrograms();\n\
         let text = this.opts.text;\n\
-        this.file = this.opts.path || (R.DIR + '/' + this.opts.id + '.md');\n\
         if (text == null) {\n\
           if (!hasToken() && this.repo === REGISTRY) {\n\
             throw new Error('Sign in with a GitHub token to read inquiry records from ' + REGISTRY + '.');\n\
@@ -37167,26 +37132,21 @@ document.addEventListener('alpine:init', function () {\n\
           if (this.opts.path) text = (await this.gh().get(this.file)).text;\n\
           else ({ path: this.file, text } = await R.get(this.gh(), this.opts.id));\n\
         }\n\
-        this.rec = R.read(text, { programs: this.programs.map((p) => p.label) });\n\
-        if (!this.rec.id) throw new Error('This file is not an inquiry record: it has no id in its front matter.');\n\
+        await programs;\n\
+        const rec = R.read(text, { programs: this.programs.map((p) => p.label) });\n\
+        if (!rec.id) throw new Error('This file is not an inquiry record: it has no id in its front matter.');\n\
         this.text = text;\n\
-        if (!this.opts.path) this.file = this.file.replace(/[^/]+\\.md$/, this.rec.id + '.md');\n\
-        this.$dispatch?.('inquiry-meta', { title: this.rec.title, id: this.rec.id });\n\
-        this.opts.onMeta?.({ title: this.rec.title, id: this.rec.id, status: this.rec.status });\n\
+        if (!this.opts.path) this.file = this.file.replace(/[^/]+\\.md$/, rec.id + '.md');\n\
+        this.rec = rec;\n\
+        this.opts.onMeta?.({ title: rec.title, id: rec.id, status: rec.status });\n\
       } catch (e) {\n\
-        this.err = /404|Not Found/.test(String(e?.message || e)) ? 'No inquiry record at ' + this.repo + ':' + this.file + '.' : (e?.message || String(e));\n\
-        this.loading = false;\n\
+        this.err = e?.status === 404 || /404|Not Found/.test(String(e?.message || e)) ? 'No inquiry record at ' + this.repo + ':' + this.file + '.' : (e?.message || String(e));\n\
         return;\n\
-      }\n\
-      this.loading = false;\n\
+      } finally { this.loading = false; }\n\
       this.look();\n\
       if (this.pane === 'record') this.renderRecord();\n\
  \n\
-      this.loadSessions();\n\
-      this.loadPrs();\n\
-      this.loadCalls();\n\
-      this.loadRelated();\n\
-      this.loadBacklinks();\n\
+      await Promise.all([this.loadSessions(), this.loadPrs(), this.loadCalls(), this.loadRelated(), this.loadBacklinks()]);\n\
     },\n\
  \n\
  \n\
@@ -37204,113 +37164,46 @@ document.addEventListener('alpine:init', function () {\n\
       }\n\
       this.loadPrs(); this.loadCalls(); this.loadRelated();\n\
     },\n\
+ \n\
+\n\
     async loadPrograms() {\n\
-      const authed = hasToken();\n\
-      const cacheKey = `${REGISTRY}@main:${authed ? '1' : '0'}`;\n\
-      let pending = SHARED_PROGRAMS.get(cacheKey);\n\
-      if (!pending) {\n\
-        pending = (async () => {\n\
-          const readCfg = async (repo, r) => {\n\
-            try { return JSON.parse((await this.gh(repo, r).get('.web-tools.json')).text)?.programs || []; } catch { return []; }\n\
-          };\n\
-          const privProgs = authed ? await readCfg(REGISTRY, 'main') : [];\n\
-          const seen = new Map();\n\
-          for (const [repo, r, list] of [[REGISTRY, 'main', privProgs]]) {\n\
-            for (const p of list) {\n\
-              if (p?.name && !seen.has(p.name)) seen.set(p.name, { name: p.name, label: p.label || p.name, session: keyOf(p.session), icon: p.icon || '', repo, ref: r });\n\
-            }\n\
-          }\n\
-          return [...seen.values()];\n\
-        })().catch(() => []);\n\
-        SHARED_PROGRAMS.set(cacheKey, pending);\n\
-      }\n\
-      try { this.programs = await pending; } catch { this.programs = []; }\n\
-    },\n\
-    meta() {\n\
-      void this.metaRev;\n\
-      return BRIEF_STORE.get(rawSelf(this)) || EMPTY_META;\n\
+      if (!hasToken()) return;\n\
+      try {\n\
+        if (!window.Programs) await window.gh.load('alpineComponents/program.js');\n\
+        const from = await once('programs', async () => {\n\
+          const got = await window.GH.found(this.gh(REGISTRY, 'main').get('.web-tools.json'));\n\
+          return [{ repo: REGISTRY, ref: 'main', config: got ? JSON.parse(got.text) : {} }];\n\
+        });\n\
+        this.programs = window.Programs.rows(from);\n\
+        this.seats = [...this.programs, ...window.Programs.standing(from)];\n\
+      } catch (e) { window.__note?.(e, { where: WHERE, why: 'Programs have no mark, and standing sessions no name' }); }\n\
     },\n\
     async loadSessions() {\n\
       if (!hasToken()) return;\n\
-      const cacheKey = `${REGISTRY}:sessions:1`;\n\
-      let pending = SHARED_SESSIONS.get(cacheKey);\n\
-      if (!pending) {\n\
-        pending = (async () => {\n\
-          let index = {}, topics = {}, addressed = {};\n\
-          try {\n\
-            const rows = JSON.parse((await this.gh(REGISTRY, 'main').get('state/sessions.json')).text)?.rows || [];\n\
-            for (const r of rows) {\n\
-              const full = keyOf(r.agent);\n\
-              const v = { short: r.id || '', full, day: r.day || '', started: r.started || '', ended: r.ended || '', ask: r.ask || '' };\n\
-              if (full) index[full] = v;\n\
-              if (r.id) index[r.id] = v;\n\
-            }\n\
-          } catch {   }\n\
-          try {\n\
-            const S = window.RepoSessionsCache;\n\
-            const t = await this.gh(REGISTRY, S?.TOPICS_REF || 'background').get(S?.TOPICS_PATH || 'state/session-topics.json');\n\
-            const all = JSON.parse(t.text)?.sessions || {};\n\
-            topics = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v?.title || '']));\n\
-            addressed = window.InquiryRecords?.addressed ? window.InquiryRecords.addressed(all) : {};\n\
-          } catch {   }\n\
-          return { index, topics, addressed };\n\
-        })();\n\
-        SHARED_SESSIONS.set(cacheKey, pending);\n\
-      }\n\
-      try {\n\
-        const res = await pending;\n\
-        const st = storeOf(this);\n\
-        st.index = res.index;\n\
-        st.topics = res.topics;\n\
-        st.addressed = res.addressed;\n\
-        st.memo = {};\n\
-        this.metaRev++;\n\
-      } catch { SHARED_SESSIONS.delete(cacheKey); }\n\
+      meta = await window.InquiryRecords.sessions(REGISTRY);\n\
+      this.metaRev++;\n\
     },\n\
     async loadPrs() {\n\
-      if (!this.rec.prs.length) return;\n\
-      const patch = {};\n\
-      await Promise.all(this.rec.prs.map(async (p) => {\n\
-        const key = p.repo + '#' + p.n;\n\
-        if (SHARED_PRS.has(key)) { const cached = SHARED_PRS.get(key); if (cached) patch[key] = cached; return; }\n\
-        try {\n\
-          const g = new window.GH({ token: token(), repo: p.repo, ref: 'main' });\n\
-          const r = await g.req('pulls/' + p.n);\n\
-          const j = r && typeof r.json === 'function' ? await r.json() : r;\n\
-          if (!j || !j.number) return;\n\
-          const state = j.merged_at ? 'merged' : j.state === 'closed' ? 'closed' : j.draft ? 'draft' : 'open';\n\
-          const entry = { state, title: j.title || '', at: { opened: j.created_at || '', merged: j.merged_at || '', closed: j.closed_at || '' } };\n\
-          SHARED_PRS.set(key, entry);\n\
-          patch[key] = entry;\n\
-        } catch {   }\n\
-      }));\n\
-      if (Object.keys(patch).length) this.prs = { ...this.prs, ...patch };\n\
+      const prs = this.rec.prs;\n\
+      if (!prs.length) return;\n\
+      if (!window.Pulls) await window.gh.load('kits/pulls.js');\n\
+      const key = (p) => p.repo + '#' + p.n;\n\
+      const { got, unread } = await window.GH.readEach(prs, async (p) => [key(p), await window.Pulls.state(p.repo, p.n, token())], { where: WHERE, what: 'pull request', id: key });\n\
+      this.prs = { ...this.prs, ...Object.fromEntries(got) };\n\
+      this.prsUnread = unread.length;\n\
     },\n\
     async loadCalls() {\n\
       if (!hasToken() || !this.rec.calls.length) return;\n\
+      if (!window.UserCalls) await window.gh.load('kits/user-calls.js');\n\
       const g = this.gh(REGISTRY, 'main');\n\
-      const patch = {};\n\
-      const missing = [];\n\
-      for (const id of this.rec.calls) {\n\
-        const shared = this.opts.shared?.callOf?.(id);\n\
-        if (shared) {\n\
-          patch[id] = { id, kind: shared.kind || '', open: !!shared.open, label: shared.name || shared.question || id,\n\
-            answer: shared.closed?.answer || (shared.answers?.length ? 'answered' : ''), qs: this.callQs(shared) };\n\
-        } else missing.push(id);\n\
-      }\n\
-      await Promise.all(missing.map(async (id) => {\n\
-        try {\n\
-          if (!window.UserCalls) await window.gh.load('kits/user-calls.js');\n\
-          const c = await window.UserCalls.readCall(g, 'user-calls/' + id + '.json');\n\
-          patch[id] = { id, kind: c.kind || '', open: c.open, label: c.name || c.question || id,\n\
-            answer: c.closed?.answer || (c.answers.length ? 'answered' : ''), qs: this.callQs(c) };\n\
-        } catch (e) {\n\
-          if (e?.status === 404) return;\n\
-          patch[id] = { id, kind: '', open: false, label: id, answer: 'could not be read', qs: [] };\n\
-          window.__note?.(e, { where: 'alpineComponents/inquiry-brief.js', why: 'The user call ' + id + ' is shown without its question' });\n\
-        }\n\
-      }));\n\
-      if (Object.keys(patch).length) this.calls = { ...this.calls, ...patch };\n\
+      const { got, unread } = await window.GH.readEach(this.rec.calls, async (id) => {\n\
+        const c = this.opts.shared?.callOf?.(id) || await window.GH.found(window.UserCalls.readCall(g, 'user-calls/' + id + '.json'));\n\
+\n\
+        return c && [id, { id, open: !!c.open, unread: false, href: window.UserCalls.href(c), label: c.name || c.question || id,\n\
+          answer: c.closed?.answer || (c.answers?.length ? 'answered' : ''), qs: this.callQs(c) }];\n\
+      }, { where: WHERE, what: 'user call' });\n\
+      const lost = unread.map(({ id }) => [id, { id, open: false, unread: true, href: window.UserCalls.href({ _repo: REGISTRY, _path: 'user-calls/' + id + '.json' }), label: id, answer: '', qs: [] }]);\n\
+      this.calls = { ...this.calls, ...Object.fromEntries([...got, ...lost]) };\n\
     },\n\
 \n\
  \n\
@@ -37318,56 +37211,33 @@ document.addEventListener('alpine:init', function () {\n\
       const m = /^(?:[^#]*\\/)?([\\w-]+)#([\\d,\\s]+)$/.exec(String(c?.inquiry_record || ''));\n\
       return m && m[1] === this.rec.id ? (m[2].match(/\\d+/g) || []).map(Number) : [];\n\
     },\n\
+ \n\
+ \n\
     async loadRelated() {\n\
       const ids = this.rec.related.map((r) => r.id).filter(Boolean);\n\
       if (!ids.length || (!hasToken() && this.repo === REGISTRY)) return;\n\
       const R = window.InquiryRecords;\n\
-      const patch = {};\n\
-      const missing = [];\n\
-      for (const id of ids) {\n\
-        const ck = REGISTRY + ':' + id;\n\
-        if (SHARED_RELATED.has(ck)) { patch[id] = SHARED_RELATED.get(ck); continue; }\n\
-        const text = this.opts.shared?.textOf?.(id);\n\
-        if (typeof text === 'string') {\n\
-          const k = R.front(text) || {};\n\
-          const entry = { title: k.title || id, status: k.status || '' };\n\
-          SHARED_RELATED.set(ck, entry);\n\
-          patch[id] = entry;\n\
-        } else missing.push(id);\n\
-      }\n\
-      await Promise.all(missing.map(async (id) => {\n\
-        try {\n\
-          const k = R.front((await R.get(this.gh(REGISTRY, 'main'), id)).text) || {};\n\
-          const entry = { title: k.title || id, status: k.status || '' };\n\
-          SHARED_RELATED.set(REGISTRY + ':' + id, entry);\n\
-          patch[id] = entry;\n\
-        } catch {   }\n\
-      }));\n\
-      if (Object.keys(patch).length) this.related = { ...this.related, ...patch };\n\
+      const { got } = await window.GH.readEach(ids, async (id) => [id, await once('related ' + id, async () => {\n\
+        const text = this.opts.shared?.textOf?.(id) ?? (await R.get(this.gh(REGISTRY, 'main'), id)).text;\n\
+        const k = R.front(text) || {};\n\
+        return { title: k.title || id, status: k.status || '' };\n\
+      })], { where: WHERE, what: 'related record' });\n\
+      this.related = { ...this.related, ...Object.fromEntries(got) };\n\
     },\n\
  \n\
 \n\
     async loadBacklinks() {\n\
-      if (!hasToken() || !this.rec?.id) return;\n\
-      const cacheKey = `${REGISTRY}:backlinks:1`;\n\
-      let pending = SHARED_BACKLINKS.get(cacheKey);\n\
-      if (!pending) {\n\
-        pending = (async () => {\n\
-          const j = JSON.parse((await this.gh(REGISTRY, 'main').get(BACKLINKS)).text);\n\
-          return {\n\
-            at: 'Built from ' + Object.entries(j.refs || {}).map(([r, c]) => r + '@' + c).join(', '),\n\
-            targets: j.targets || {},\n\
-          };\n\
-        })();\n\
-        SHARED_BACKLINKS.set(cacheKey, pending);\n\
-      }\n\
+      if (!hasToken()) return;\n\
       try {\n\
-        const data = await pending;\n\
+        const data = await once('backlinks', async () => {\n\
+          const got = await window.GH.found(this.gh(REGISTRY, 'main').get(BACKLINKS)), j = got ? JSON.parse(got.text) : {};\n\
+          return { at: 'Built from ' + Object.entries(j.refs || {}).map(([r, c]) => r + '@' + c).join(', '), targets: j.targets || {} };\n\
+        });\n\
         this.backlinksAt = data.at;\n\
         this.backlinks = data.targets[this.rec.id] || [];\n\
-      } catch {\n\
-        SHARED_BACKLINKS.delete(cacheKey);\n\
-        this.backlinks = [];\n\
+      } catch (e) {\n\
+        this.backlinksErr = 'What links to this record could not be read: ' + window.GH.why(e);\n\
+        window.__note?.(e, { where: WHERE, why: 'What links to the record is not shown' });\n\
       }\n\
     },\n\
     backlinkTiers() {\n\
@@ -37397,23 +37267,25 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
     async copy() {\n\
       if (!this.text) return;\n\
-      try {\n\
-        if (window.io?.copy) await window.io.copy(this.text);\n\
-        else await navigator.clipboard.writeText(this.text);\n\
-        this.copied = true;\n\
-        setTimeout(() => { this.copied = false; }, 1500);\n\
-      } catch {   }\n\
+      if (!window.io) await window.gh.load('kits/io.js');\n\
+      this.copied = !!await window.io.copy(this.text);\n\
+      setTimeout(() => { this.copied = false; }, 1500);\n\
     },\n\
 \n\
  \n\
-    status() { return STATUS[this.rec?.status] || { icon: 'ph-circle', cls: 'text-base-content/50', label: this.rec?.status || 'No status' }; },\n\
+    status() { return window.InquiryRecords.markOf(this.rec?.status); },\n\
+    done() { return isDone(this.rec.status); },\n\
+\n\
+    appHref(query) { return window.RepoAddress.app(query); },\n\
+    follow(e) { return window.LinkRoute?.follow(e); },\n\
+    pageHref(id = '') { return window.RepoAddress.page('inquiry.html', '#id=' + id); },\n\
     programLabel(name) { return this.programs.find((p) => p.name === name)?.label || name; },\n\
     blobBase() { return window.RepoAddress.github.blob(this.repo, this.ref, this.file.replace(/[^/]*$/, '')).replace(/\\/?$/, '/'); },\n\
     githubUrl() { return window.RepoAddress.github.blob(this.repo, this.ref, this.file); },\n\
     prUrl(p) { return window.RepoAddress.github.pull(p.repo, p.n); },\n\
-    inl(s) { return md(s, { page: PAGE, blob: this.blobBase() }); },\n\
+    inl(s) { return window.InquiryRecords.inline(s, { page: this.pageHref(), blob: this.blobBase() }); },\n\
  \n\
-    md(s) { return window.InquiryRecords.markdown(s, { page: PAGE, blob: this.blobBase() }); },\n\
+    md(s) { return window.InquiryRecords.markdown(s, { page: this.pageHref(), blob: this.blobBase() }); },\n\
 \n\
     rich(s) { return /\\n/.test(s || '') ? this.md(s) : this.inl(s); },\n\
     age() {\n\
@@ -37430,9 +37302,7 @@ document.addEventListener('alpine:init', function () {\n\
     lastWords() { const l = this.rec.log.at(-1); return l ? l.text + (l.next ? ' ' + l.next : '') : ''; },\n\
  \n\
     nextTone() {\n\
-      const first = this.holders()[0];\n\
-      return first?.kind === 'owner' ? { box: 'border-amber-400 bg-amber-50', icon: 'text-amber-500' }\n\
-        : { box: 'border-primary bg-base-200/70', icon: 'text-primary' };\n\
+      return this.holders()[0]?.kind === 'owner' ? 'border-amber-400 bg-amber-50' : 'border-primary bg-base-200/70';\n\
     },\n\
  \n\
  \n\
@@ -37444,56 +37314,37 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
     sessionChip(ref, fallback = '') {\n\
-      const { index, topics } = this.meta();\n\
+      void this.metaRev;\n\
+      const { index, titles } = meta;\n\
       const full = /^session_/.test(ref) ? ref : index[ref]?.full || '';\n\
       const row = index[ref] || (full && index[full]) || null;\n\
       const short = row?.short || (/^[0-9a-f]{8}$/.test(ref) ? ref : '');\n\
-      const prog = full && this.programs.find((p) => p.session === full);\n\
-      const topic = short ? topics[short] : '';\n\
-      const label = prog ? prog.label + ' standing' : (topic ? (topic.length > 34 ? topic.slice(0, 33).replace(/\\s+\\S*$/, '') + '…' : topic) : fallback || short || ref.replace(/^session_/, '').slice(0, 8));\n\
+      const prog = full && this.seats.find((p) => p.session === full);\n\
+      const topic = short ? titles[short] : '';\n\
+      const label = prog ? prog.label + ' standing' : (topic ? clip(topic, 34) : fallback || short || ref.replace(/^session_/, '').slice(0, 8));\n\
       return { key: full || short || ref, label, full: prog ? prog.label + ' standing session' : topic || label,\n\
-               href: short ? SESSION_PAGE + encodeURIComponent(short) : full ? 'https://claude.ai/code/' + full : '',\n\
+               href: short ? window.RepoAddress.page('session.html', '#id=' + encodeURIComponent(short)) : full ? 'https://claude.ai/code/' + full : '',\n\
                claude: full ? 'https://claude.ai/code/' + full : '', kind: 'session', standing: !!prog || / standing$/.test(fallback), mono: !prog && !topic && !fallback };\n\
     },\n\
- \n\
- \n\
-    learned() {\n\
-      const rec = this.rec;\n\
-      const memo = storeOf(this).memo;\n\
-      if (memo.learned && memo.learnedRec === rec) return memo.learned;\n\
-      const out = {};\n\
-      for (const p of rec?.positions || []) {\n\
-        const m = /^([A-Z][A-Za-z]+) standing session/.exec(p.who);\n\
-        if (m && p.by.length && !out[m[1].toLowerCase()]) out[m[1].toLowerCase()] = p.by[0];\n\
-      }\n\
-      memo.learnedRec = rec; memo.learned = out;\n\
-      return out;\n\
-    },\n\
     programChip(label) {\n\
-      const p = this.programs.find((x) => x.label.toLowerCase() === String(label).toLowerCase() || x.name === String(label).toLowerCase());\n\
-      const known = !p?.session && this.learned()[String(label).toLowerCase()];\n\
-      if (known) return { ...this.sessionChip(known, label + ' standing'), standing: true, mono: false };\n\
+      const k = String(label).toLowerCase(), p = this.seats.find((x) => x.label.toLowerCase() === k || x.name === k);\n\
       if (p?.session) return { ...this.sessionChip(p.session), label: p.label + ' standing', full: p.label + ' standing session', standing: true, mono: false };\n\
-      return { key: 'program:' + String(label).toLowerCase(), label: label + ' standing', full: label + ' standing session', href: '', kind: 'session', standing: true };\n\
+      return { key: 'program:' + k, label: label + ' standing', full: label + ' standing session', href: '', kind: 'session', standing: true };\n\
     },\n\
     programOf(v) {\n\
       const k = String(v || '').toLowerCase();\n\
       return this.programs.find((p) => p.name === k || p.label.toLowerCase() === k) || null;\n\
     },\n\
 \n\
-\n\
- \n\
  \n\
  \n\
     markHtml(v, tip) {\n\
       const p = this.programOf(v);\n\
       const host = this.opts.mark?.(p?.name || v, tip);\n\
       if (host) return host;\n\
-      const svg = p?.icon && /\\.svg$/.test(p.icon);\n\
-      const src = !svg ? '' : window.Programs?.iconSrc ? window.Programs.iconSrc({ repo: p.repo || HUB, ref: p.ref || 'main', iconFile: p.icon })\n\
-        : (p.repo || HUB) === HUB ? SITE + p.icon : '';\n\
+      const src = p ? window.Programs?.iconSrc(p) : '';\n\
       const glyph = src ? `<img src=\"${esc(src)}\" alt=\"\" class=\"block size-5\">`\n\
-        : `<i class=\"ph ${esc(svg ? 'ph-folders' : p?.icon || 'ph-folders')} text-lg text-base-content/60\"></i>`;\n\
+        : `<i class=\"ph ${esc(p?.icon || 'ph-folders')} text-lg text-base-content/60\"></i>`;\n\
       return `<span class=\"relative inline-flex size-5 flex-none items-center justify-center\" data-title-tip=\"${esc(tip)}\" aria-label=\"${esc(tip)}\">${glyph}</span>`;\n\
     },\n\
  \n\
@@ -37515,14 +37366,13 @@ document.addEventListener('alpine:init', function () {\n\
         return { key: 'worker', label: a.label, full: a.label, kind: 'worker', href: '' };\n\
       }).filter(Boolean);\n\
     },\n\
-    chipHtml(c, size = 'sm') {\n\
+    chipHtml(c) {\n\
       if (!c) return '';\n\
       const icon = c.kind === 'owner' ? 'ph-user' : c.kind === 'worker' ? 'ph-hammer' : c.standing ? 'ph-armchair' : c.kind === 'other' ? 'ph-chat-circle' : 'ph-terminal-window';\n\
       const tone = c.kind === 'owner' ? 'border-amber-300 bg-amber-100 text-amber-900'\n\
         : c.kind === 'worker' || c.kind === 'other' ? 'border-base-300 bg-base-200/60 text-base-content/80'\n\
         : 'border-sky-200 bg-sky-50 text-sky-900';\n\
-      const big = size === 'md' ? 'px-2.5 py-0.5 text-base font-medium' : 'px-2 py-px text-sm';\n\
-      const cls = `inline-flex max-w-full items-center gap-1 rounded-full border align-middle ${tone} ${big}`;\n\
+      const cls = `inline-flex max-w-full items-center gap-1 rounded-full border align-middle ${tone} px-2 py-px text-sm`;\n\
       const inner = `<i class=\"ph ${icon} flex-none\"></i><span class=\"truncate${c.mono ? ' font-mono' : ''}\">${esc(c.label)}</span>`;\n\
       const attrs = `data-who=\"${esc(c.key)}\" data-title-tip=\"${esc(c.full || c.label)}\"`;\n\
       return c.href\n\
@@ -37535,11 +37385,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
     people() {\n\
-      const rec = this.rec, progs = this.programs;\n\
-      const { addressed } = this.meta();\n\
+      const rec = this.rec;\n\
+      void this.metaRev;\n\
       if (!rec) return [];\n\
-      const memo = storeOf(this).memo;\n\
-      if (memo.people && memo.peopleRec === rec && memo.peopleRev === this.metaRev && memo.peopleProgs === progs) return memo.people;\n\
       const by = new Map();\n\
       const add = (chip, role, date) => {\n\
         if (!chip || chip.kind !== 'session') return;\n\
@@ -37551,7 +37399,7 @@ document.addEventListener('alpine:init', function () {\n\
         by.set(chip.key, p);\n\
       };\n\
       if (rec.front.program) add(this.programChip(this.programLabel(rec.front.program)), 'keeper', rec.front.opened);\n\
-      for (const a of addressed[rec.id] || []) {\n\
+      for (const a of meta.addressed[rec.id] || []) {\n\
         add(this.sessionChip(a.short), a.how === 'named' ? 'named it' : 'addressed', a.first.slice(0, 10));\n\
         if (a.last) add(this.sessionChip(a.short), '', a.last.slice(0, 10));\n\
       }\n\
@@ -37564,9 +37412,7 @@ document.addEventListener('alpine:init', function () {\n\
         }\n\
       }\n\
       for (const s of rec.sessions) if (![...by.values()].some((p) => p.key === this.sessionChip(s).key)) add(this.sessionChip(s), 'linked', '');\n\
-      const list = [...by.values()].sort((a, b) => b.keeper - a.keeper || (a.first || '9').localeCompare(b.first || '9') || b.n - a.n);\n\
-      memo.people = list; memo.peopleRec = rec; memo.peopleRev = this.metaRev; memo.peopleProgs = progs;\n\
-      return list;\n\
+      return [...by.values()].sort((a, b) => b.keeper - a.keeper || (a.first || '9').localeCompare(b.first || '9') || b.n - a.n);\n\
     },\n\
  \n\
     spanStyle(p) {\n\
@@ -37581,28 +37427,19 @@ document.addEventListener('alpine:init', function () {\n\
     merged(p) { const s = this.prs[p.repo + '#' + p.n]?.state; return s ? s === 'merged' : undefined; },\n\
     qstate(n) { const Q = QSTATE(); return Q[window.InquiryRecords.questionState(this.rec, n, (p) => this.merged(p))] || Q.open; },\n\
     answersFor(n) {\n\
-      const rec = this.rec, progs = this.programs;\n\
-      void this.metaRev;\n\
+      const rec = this.rec;\n\
       if (!rec) return [];\n\
-      const memo = storeOf(this).memo;\n\
-      if (!memo.answersByQ || memo.ansRec !== rec || memo.ansRev !== this.metaRev || memo.ansProgs !== progs) {\n\
-        memo.answersByQ = new Map();\n\
-        memo.ansRec = rec; memo.ansRev = this.metaRev; memo.ansProgs = progs;\n\
-      }\n\
-      if (memo.answersByQ.has(n)) return memo.answersByQ.get(n);\n\
       const keys = rec.questions.find((x) => x.n === n)?.options.map((o) => o.key) || [];\n\
  \n\
 \n\
       const known = rec.questions.map((q) => q.n);\n\
-      const out = rec.positions.flatMap((p, i) => p.parts.filter((a) => a.qs.includes(n)).map((a) => {\n\
+      return rec.positions.flatMap((p, i) => p.parts.filter((a) => a.qs.includes(n)).map((a) => {\n\
         const qs = a.qs.filter((x) => known.includes(x)).sort((x, y) => x - y);\n\
         return { i, chip: this.whoChip(p), date: p.date, time: p.time, note: p.note, qs, text: a.text, under: qs[0] === n ? null : qs[0],\n\
  \n\
  \n\
           picks: qs.length === 1 && keys.length ? window.InquiryRecords.picks(a.text, keys) : [] };\n\
       })).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.i - a.i);\n\
-      memo.answersByQ.set(n, out);\n\
-      return out;\n\
     },\n\
     drawn(n) { return this.answersFor(n).filter((a) => a.under === null); },\n\
  \n\
@@ -37617,10 +37454,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
     table() {\n\
-      const rec = this.rec, progs = this.programs, rev = this.metaRev;\n\
+      const rec = this.rec;\n\
       if (!rec) return { authors: [], rows: [] };\n\
-      const memo = storeOf(this).memo;\n\
-      if (memo.table && memo.tabRec === rec && memo.tabRev === rev && memo.tabProgs === progs) return memo.table;\n\
       const by = new Map();\n\
       const rows = rec.questions.map((qu) => {\n\
         const cells = {};\n\
@@ -37636,9 +37471,7 @@ document.addEventListener('alpine:init', function () {\n\
         const v = Object.values(votes);\n\
         return { qu, cells, verdict: v.length < 2 ? '' : new Set(v).size === 1 ? 'same' : 'differ' };\n\
       });\n\
-      memo.table = { authors: [...by.values()].sort((a, b) => a.first.localeCompare(b.first)), rows };\n\
-      memo.tabRec = rec; memo.tabRev = rev; memo.tabProgs = progs;\n\
-      return memo.table;\n\
+      return { authors: [...by.values()].sort((a, b) => a.first.localeCompare(b.first)), rows };\n\
     },\n\
 \n\
 \n\
@@ -37666,11 +37499,16 @@ document.addEventListener('alpine:init', function () {\n\
     opening(text) {\n\
       const t = window.InquiryRecords.plain(text).replace(/\\*/g, '').split('\\n')[0];\n\
       const s = (/^.*?[.:;](?=\\s|$)/.exec(t) || [t])[0].replace(/[:;.]$/, '');\n\
-      return s.length > 110 ? s.slice(0, 109).replace(/\\s+\\S*$/, '') + '…' : s;\n\
+      return clip(s, 110);\n\
     },\n\
 \n\
-    ownerNext() { return !['closed', 'dropped'].includes(this.rec.status) && this.rec.next?.actors[0]?.kind === 'owner'; },\n\
-    openCalls() { return this.callList().filter((c) => c.open); },\n\
+    ownerNext() { return !this.done() && this.rec.next?.actors[0]?.kind === 'owner'; },\n\
+ \n\
+    openCalls() { return this.callList().filter((c) => c.open || c.unread); },\n\
+    callHtml(c, foot = false) {\n\
+      return `<a href=\"${esc(c.href)}\" target=\"_blank\" rel=\"noopener\"${foot ? ' data-part=\"call\"' : ''} class=\"inline-flex min-w-0 ${foot ? 'max-w-full px-2.5' : 'max-w-96 px-3'} cursor-pointer items-center gap-2 rounded-field border border-amber-500 bg-amber-300 py-1 text-base font-medium text-amber-950 no-underline! hover:bg-amber-200\">`\n\
+        + `<i class=\"ph-fill ph-scales flex-none\"></i><span class=\"min-w-0 truncate\">${esc(c.unread ? c.label + ' could not be read' : c.label)}</span><i class=\"ph ph-arrow-square-out flex-none\"></i></a>`;\n\
+    },\n\
 \n\
  \n\
  \n\
@@ -37684,7 +37522,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
     waits(qu) {\n\
-      if (['closed', 'dropped'].includes(this.rec.status)) return false;\n\
+      if (this.done()) return false;\n\
       if (this.openCalls().some((c) => c.qs.includes(qu.n))) return true;\n\
       if (this.ownerNext() && window.InquiryRecords.questionRefs(this.rec.next.next).includes(qu.n)) return true;\n\
       const st = window.InquiryRecords.questionState(this.rec, qu.n, (p) => this.merged(p));\n\
@@ -37701,7 +37539,8 @@ document.addEventListener('alpine:init', function () {\n\
       const was = read()[this.rec.id], now = Date.now();\n\
       const same = was && now - Date.parse(was.at) < VISIT;\n\
       this.seen = (same ? was.prev : was?.at) || '';\n\
-      this._look = setTimeout(() => {\n\
+      clearTimeout(seenTimer);\n\
+      seenTimer = setTimeout(() => {\n\
         const r = this.$root?.getBoundingClientRect();\n\
         if (!r?.width || r.right <= 0 || r.left >= innerWidth) return;\n\
         try { localStorage.setItem(SEEN, JSON.stringify({ ...read(), [this.rec.id]: { at: new Date(now).toISOString(), prev: this.seen } })); } catch {   }\n\
@@ -37736,26 +37575,24 @@ document.addEventListener('alpine:init', function () {\n\
       const live = this.prs[p.repo + '#' + p.n], st = PR[live?.state || 'unknown'];\n\
       const name = p.repo.split('/')[1] + '#' + p.n;\n\
       const tip = (live?.title ? live.title + ', ' : '') + (st.label || 'state not read');\n\
-      const leaf = SITE + 'pages/branch.html#gh=' + p.repo + '&pr=' + p.n;\n\
+      const leaf = window.RepoAddress.page('branch.html', '#gh=' + p.repo + '&pr=' + p.n);\n\
       return `<span class=\"inline-flex items-center gap-1 rounded-full border border-base-300 px-2 py-px text-sm\" data-pr=\"${esc(p.repo + '#' + p.n)}\">`\n\
         + `<a href=\"${esc(this.prUrl(p))}\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary\" data-title-tip=\"${esc(tip)}\">`\n\
         + `<i class=\"ph ${st.icon} ${st.cls}\"></i><span class=\"font-mono\">${esc(name)}</span>${st.label ? `<span class=\"text-xs ${st.cls}\">${st.label}</span>` : ''}</a>`\n\
         + `<a href=\"${esc(leaf)}\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer text-base-content/50 hover:text-primary\" data-title-tip=\"The branch page\" aria-label=\"The branch page\"><i class=\"ph ph-leaf\"></i></a></span>`;\n\
     },\n\
     callList() { return this.rec.calls.map((id) => this.calls[id]).filter(Boolean).sort((a, b) => b.open - a.open); },\n\
-    relStatus(id) { return STATUS[this.related[id]?.status] || { icon: 'ph-seal-question', cls: 'text-base-content/40' }; },\n\
+    relStatus(id) { return this.related[id] ? window.InquiryRecords.markOf(this.related[id].status) : { icon: 'ph-seal-question', cls: 'text-base-content/40' }; },\n\
 \n\
 \n\
     events() {\n\
-      const rec = this.rec, progs = this.programs, prs = this.prs;\n\
-      const { index } = this.meta();\n\
+      const rec = this.rec, prs = this.prs;\n\
+      void this.metaRev;\n\
       if (!rec) return [];\n\
-      const memo = storeOf(this).memo;\n\
-      if (memo.events && memo.evRec === rec && memo.evRev === this.metaRev && memo.evProgs === progs && memo.evPrs === prs) return memo.events;\n\
       const out = [];\n\
       if (rec.front.opened) out.push({ date: rec.front.opened, time: '', kind: 'opened', html: 'Opened', dim: true, ord: 0 });\n\
 \n\
-      const live = !['closed', 'dropped'].includes(rec.status) ? rec.next?.at : -1;\n\
+      const live = isDone(rec.status) ? -1 : rec.next?.at;\n\
       rec.log.forEach((l, i) => out.push({ date: l.date, time: l.time, kind: 'log', html: this.rich(l.text), next: l.same || i === live ? '' : l.next, ord: 3 + i / 1000 }));\n\
       for (const p of rec.positions) {\n\
         const qs = p.qs.length ? this.qsText(p.qs) : '';\n\
@@ -37766,12 +37603,12 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
       for (const p of this.people()) {\n\
-        const row = index[p.key];\n\
+        const row = meta.index[p.key];\n\
         const at = String(row?.started || '');\n\
         if (!row || !at || at.slice(0, 10) < rec.front.opened) continue;\n\
         const ask = this.askOf(row.ask);\n\
         out.push({ date: at.slice(0, 10), time: at.slice(11, 16), kind: 'session', chip: p, dim: true,\n\
-                   html: 'started' + (ask ? ': <span class=\"text-base-content/70\">' + esc(ask.length > 140 ? ask.slice(0, 139).replace(/\\s+\\S*$/, '') + '…' : ask) + '</span>' : ''), ord: 0.5 });\n\
+                   html: 'started' + (ask ? ': <span class=\"text-base-content/70\">' + esc(clip(ask, 140)) + '</span>' : ''), ord: 0.5 });\n\
       }\n\
       for (const d of rec.decisions) out.push({ date: d.date, time: d.time, kind: 'decision', html: this.rich(this.undated(d.text)), ord: 2.5 });\n\
       for (const p of rec.prs) {\n\
@@ -37784,10 +37621,8 @@ document.addEventListener('alpine:init', function () {\n\
         if (livePr.at.merged) out.push({ date: day(livePr.at.merged), time: hm(livePr.at.merged), kind: 'merged', html: name + ' merged', ord: 1 });\n\
         else if (livePr.at.closed) out.push({ date: day(livePr.at.closed), time: hm(livePr.at.closed), kind: 'prclosed', html: name + ' closed unmerged', ord: 1 });\n\
       }\n\
-      if (rec.front.closed && ['closed', 'dropped'].includes(rec.status)) out.push({ date: rec.front.closed, time: '', kind: 'closed', html: STATUS[rec.status].label, ord: 9 });\n\
-      const sorted = out.filter((e) => e.date).sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || '') || b.ord - a.ord);\n\
-      memo.events = sorted; memo.evRec = rec; memo.evRev = this.metaRev; memo.evProgs = progs; memo.evPrs = prs;\n\
-      return sorted;\n\
+      if (rec.front.closed && isDone(rec.status)) out.push({ date: rec.front.closed, time: '', kind: 'closed', html: this.status().label, ord: 9 });\n\
+      return out.filter((e) => e.date).sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || '') || b.ord - a.ord);\n\
     },\n\
  \n\
  \n\
@@ -37805,11 +37640,8 @@ document.addEventListener('alpine:init', function () {\n\
       return parts.length < n && rest.length < 60 ? '' : rest;\n\
     },\n\
     eventDays() {\n\
-      const ev = this.events();\n\
-      const memo = storeOf(this).memo;\n\
-      if (memo.eventDays && memo.edEv === ev) return memo.eventDays;\n\
       const days = [];\n\
-      for (const e of ev) {\n\
+      for (const e of this.events()) {\n\
         if (days.at(-1)?.date !== e.date) {\n\
           const d = new Date(e.date + 'T12:00:00Z');\n\
           days.push({ date: e.date, label: isNaN(d) ? e.date : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }), events: [] });\n\
@@ -37823,12 +37655,10 @@ document.addEventListener('alpine:init', function () {\n\
         const timed = d.events.filter((e) => e.time), loose = d.events.filter((e) => !e.time);\n\
         if (timed.length && loose.length) d.events = [...timed, { kind: 'day', date: d.date }, ...loose];\n\
       }\n\
-      memo.eventDays = days; memo.edEv = ev;\n\
       return days;\n\
     },\n\
 \n\
  \n\
-\n\
  \n\
     flairs() {\n\
       return [\n\
@@ -37865,7 +37695,7 @@ document.addEventListener('alpine:init', function () {\n\
         { key: 'decisions', label: 'Decisions', icon: 'ph-gavel', n: r.decisions.length + calls, on: r.decisions.length + calls },\n\
         { key: 'landing', label: 'Landing', icon: 'ph-git-merge', n: r.landing.length, on: r.landing.length },\n\
         { key: 'related', label: 'Related', icon: 'ph-seal-question', n: r.related.length, on: r.related.length },\n\
-        { key: 'backlinks', label: 'Linked from', icon: 'ph-link', n: this.backlinks?.length || 0, on: this.backlinks?.length },\n\
+        { key: 'backlinks', label: 'Linked from', icon: 'ph-link', n: this.backlinks?.length || 0, on: this.backlinks?.length || this.backlinksErr },\n\
       ].filter((p) => p.on);\n\
     },\n\
 \n\
@@ -37889,8 +37719,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
     fills() { return !!this.at().key && !this.solo(); },\n\
     rows() { return [...this.rec.questions.map((x) => ({ key: 'q' + x.n, n: x.n })), ...this.parts().map((p) => ({ key: p.key }))]; },\n\
-    place() { const r = this.rows(), i = r.findIndex((x) => x.key === this.at().key); return { i, n: r.length }; },\n\
-    step(d) { const r = this.rows(), to = r[this.place().i + d]; if (to) this.open(to); },\n\
+    step(d) { const r = this.rows(), to = r[r.findIndex((x) => x.key === this.at().key) + d]; if (to) this.open(to); },\n\
 \n\
  \n\
  \n\
@@ -37919,7 +37748,8 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
     qRefs(qs) { return qs.filter((n) => this.rec.questions.some((x) => x.n === n)); },\n\
     allPositions() { return this.rec.positions.map((p, i) => ({ ...p, i, chip: this.whoChip(p) })).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.i - a.i); },\n\
-  })));\n\
+   };\n\
+  }));\n\
 })();\n\
 ",
   "lib/alpineComponents/lenovo-map.js": "\n\
@@ -93022,7 +92852,7 @@ window.__trafficViewRegistered = true;\n\
       const text = (await new window.GH({ token: window.TOKEN, repo: v.repo, ref: v.ref }).get(v.path, { quiet: true })).text;\n\
       if (v.kind === 'text') { v.html = '<pre>' + window.esc(text) + '</pre>'; return; }\n\
       if (!window.GuideRender) await window.gh.load('kits/guide-render.js');\n\
-      await window.GuideRender.needMarked();\n\
+      await window.GuideRender?.needMarked();\n\
 \n\
 \n\
       v.html = window.markdownHtml(text.replace(/^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n/, ''));\n\
@@ -143019,6 +142849,11 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
  \n\
 \n\
 \n\
@@ -143039,6 +142874,33 @@ window.FabTraffic = {\n\
   const DIR = 'inquiries';\n\
   const OLD_DIR = 'tracker/inquiries';\n\
   const missing = (e) => /404|Not Found/.test(String(e?.message || e));\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  const SESSIONS = new Map();\n\
+  const sessions = (repo, { fresh = false } = {}) => window.GH.once(SESSIONS, repo, async () => {\n\
+    const at = (ref) => new window.GH({ token: window.TOKEN || window.ghAuth?.resolve?.(), repo, ref });\n\
+    if (!window.RepoSessionsCache) await window.gh.load('kits/repo-sessions-cache.js');\n\
+    const S = window.RepoSessionsCache;\n\
+    const { got, unread } = await window.GH.readEach([\n\
+      ['state/sessions.json', async () => { const f = await window.GH.found(at('main').get('state/sessions.json')); return { rows: f ? JSON.parse(f.text).rows || [] : [] }; }],\n\
+      [S.TOPICS_PATH, async () => ({ topics: (await window.GH.found(S.readSlimTopics(at(S.TOPICS_REF))))?.doc?.sessions || {} })],\n\
+    ], ([, read]) => read(), { where: 'kits/inquiry-records.js', what: 'names of sessions in', id: ([path]) => path });\n\
+    const { rows = [], topics = {} } = Object.assign({}, ...got), known = {}, index = {}, titles = {};\n\
+    for (const r of rows) {\n\
+      const full = (/(session_[A-Za-z0-9]+)/.exec(r.agent || '') || [])[1] || '';\n\
+      const v = { short: r.id || '', full, started: r.started || '', ask: r.ask || '' };\n\
+      if (full) index[full] = v;\n\
+      if (r.id) index[r.id] = v;\n\
+      if (full && r.id) known[full] = r.id;\n\
+    }\n\
+    for (const x of rows.flatMap((r) => r.spawned || [])) if (x?.[1] && known[x[0]]) titles[known[x[0]]] = String(x[1]).trim();\n\
+    for (const [k, v] of Object.entries(topics)) { const t = String(v?.title || '').replace(/\\s+/g, ' ').trim(); if (t) titles[k] = t; }\n\
+    return { known, index, titles, addressed: addressed(topics), unread };\n\
+  }, { fresh });\n\
 \n\
  \n\
  \n\
@@ -143829,7 +143691,7 @@ window.FabTraffic = {\n\
     }).sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
   }\n\
   window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, OLD_DIR, list, get, readAll, STATUS, markOf, QSTATE, front, sections, parse, order, byAction, acted, statusRank, subject, siblingId, callIds,\n\
-    read, addressed, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
+    read, addressed, sessions, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
 })();\n\
 ",
   "lib/kits/io.js": " \n\
@@ -171517,6 +171379,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
  \n\
 \n\
 \n\
@@ -171621,10 +171485,14 @@ ${body.outerHTML}\n\
     async (gh) => { const all = await gh.req('commits/' + sha + '/pulls') || []; return { merged: all.map(shape).filter(Boolean), open: all.some((p) => !p.merged_at) }; },\n\
     (got) => got.merged.length || !got.open)).merged;\n\
   const one = (repo, number, token) => answer(repo, 'pull #' + number, token, async (gh) => shape(await gh.req('pulls/' + number)), Boolean);\n\
+  const state = (repo, number, token) => answer(repo, 'state of #' + number, token, async (gh) => {\n\
+    const p = await gh.req('pulls/' + number);\n\
+    return { state: window.GH.prState(p), title: p.title || '', at: { opened: p.created_at || '', merged: p.merged_at || '', closed: p.closed_at || '' } };\n\
+  }, (got) => got.state === 'merged');\n\
   const commitFiles = (repo, sha, token) => answer(repo, 'files ' + sha, token,\n\
     async (gh) => ((await gh.req('commits/' + sha))?.files || []).filter((f) => f.status !== 'removed').map((f) => f.filename), () => true);\n\
 \n\
-  window.Pulls = { id, files: filesOf, ofCommit, one, commitFiles };\n\
+  window.Pulls = { id, files: filesOf, ofCommit, one, state, commitFiles };\n\
 })();\n\
 ",
   "lib/kits/range-notes.js": " \n\

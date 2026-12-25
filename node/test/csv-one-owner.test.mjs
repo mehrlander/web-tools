@@ -27,6 +27,7 @@ const files = execFileSync('git', ['ls-files', '-z', 'lib', 'node', 'pages', 'ap
 test('only csv.js carries a quote-aware CSV loop', () => {
   const offenders = files.filter((f) => QUOTE_LOOP.test(readFileSync(join(repoRoot, f), 'utf8')));
   assert.deepEqual(offenders, [], 'these parse CSV by hand; read lib/kits/csv.js (window.Csv, or node/build/kit-shim.mjs in Node)');
+  // own way: it reads this checkout's own files, whole
   assert.deepEqual(files.filter((f) => !/^node\//.test(f) && !STILL.includes(f) && DOUBLED.test(readFileSync(join(repoRoot, f), 'utf8'))), [], 'a CSV loop under another name');
 });
 

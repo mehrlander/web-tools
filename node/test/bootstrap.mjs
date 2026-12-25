@@ -86,7 +86,7 @@ export const withBase64 = (fake) => {
 // and the real code reads it. A note goes to `w.__note`.
 const READS = ['found', 'why', 'readEach', 'leftOut', 'atLeast', 'once', 'prState'];
 export function withReads(w) {
-  w.__job ??= (name, opts, fn) => fn();   // gh-boot.js gives every page one
+  w.__job ??= (name, opts, fn = opts) => fn();   // gh-boot.js gives every page one
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
   // gh-store.js's append, over whatever reads and writes the test's client has.
   const page = Object.create(w, { GH: { value: class {}, configurable: true } });
