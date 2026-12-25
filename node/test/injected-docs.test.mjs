@@ -1,9 +1,11 @@
-// The two documents the portable plugin loads into every session: the
+// The three documents under docs/ that the portable plugin loads into every session: the
 // invoke-default hook instructs the session to invoke /portable:default, which reads them. A word in
-// either is a cost paid at every session start, which is the argument PR #509
+// any is a cost paid at every session start, which is the argument PR #509
 // made when it cut the injected documents to their declarations, and PR #634
 // extended when it retired the injection hook and CONVENTIONS.md. What remains
-// always-loaded is CLAUDE.md (ceilinged in claude-md.test.mjs) and these two.
+// always-loaded is CLAUDE.md (ceilinged in claude-md.test.mjs) and these three.
+// WORKING-MANDATE.md joined on 2026-12-24, until then a section of the default
+// skill's SKILL.md.
 //
 // The mechanism changed on 2026-09-12 and the cost did not. web-tools
 // @-imported both until then; nothing imports them now and the plugin delivers
@@ -33,6 +35,17 @@ const LIMIT = 1800;
 // 216 words when set (2026-09-12), four rules and a scope line; the ceiling
 // leaves room to explain a rule without room to grow a second document.
 const WRITING_LIMIT = 600;
+
+// 354 words when set (2026-12-24).
+const MANDATE_LIMIT = 450;
+
+test('docs/WORKING-MANDATE.md stays under its ceiling', () => {
+  const n = words(read('docs/WORKING-MANDATE.md'));
+  assert.ok(n < MANDATE_LIMIT,
+    `docs/WORKING-MANDATE.md is ${n} words, over its ${MANDATE_LIMIT}-word ` +
+    'ceiling. It loads at every session start beside CONVERSATION.md. Trim it. ' +
+    'Raising the limit requires user approval.');
+});
 
 test('docs/QUALIFIED-WRITING.md stays under its ceiling', () => {
   const n = words(read('docs/QUALIFIED-WRITING.md'));
