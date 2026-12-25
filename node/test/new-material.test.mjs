@@ -27,6 +27,19 @@ test('the browser store adds reviews and keeps earlier ones', async () => {
   } finally { delete globalThis.localStorage; }
 });
 
+test('two reviews written together are both kept, even where the second read is the file before the first write', async () => {
+  let file = { reviewed: { 'x 0': 't' } };
+  const lagging = file, saves = [];
+  const wait = () => new Promise((r) => setTimeout(r, 5));
+  const s = N.reviews({ gh: {
+    get: async () => { await wait(); return { text: JSON.stringify(lagging) }; },
+    save: async (p, v) => { await wait(); saves.push(Object.keys(v.reviewed)); file = JSON.parse(JSON.stringify(v)); },
+  } });
+  await Promise.all([s.add(['x 1']), s.add(['y 2'])]);
+  assert.deepEqual(saves, [['x 0', 'x 1'], ['x 0', 'x 1', 'y 2']]);
+  assert.deepEqual(Object.keys(file.reviewed), ['x 0', 'x 1', 'y 2']);
+});
+
 test('the per-unit registry and its candidate script are retired', () => {
   for (const f of ['data/new-material.csv', 'node/new-material.mjs'])
     assert.throws(() => readFileSync(path.join(repoRoot, f)), /ENOENT/, `${f} is gone`);

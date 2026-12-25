@@ -4209,17 +4209,17 @@
    "path": "lib/kits/fab-new.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 1031,
-   "bytes": 67112,
+   "lines": 1034,
+   "bytes": 67346,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 61972,
-     "gz": 17532
+     "raw": 62209,
+     "gz": 17609
     },
     "lib": {
-     "raw": 61972,
-     "gz": 17532
+     "raw": 62209,
+     "gz": 17609
     }
    },
    "reads": [
@@ -5349,17 +5349,17 @@
    "path": "lib/kits/new-material.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 73,
-   "bytes": 2938,
+   "lines": 77,
+   "bytes": 3232,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 3048,
-     "gz": 1366
+     "raw": 3346,
+     "gz": 1508
     },
     "lib": {
-     "raw": 3048,
-     "gz": 1366
+     "raw": 3346,
+     "gz": 1508
     }
    }
   },
