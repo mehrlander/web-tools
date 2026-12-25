@@ -11,16 +11,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+
 import createDOMPurify from 'dompurify';
-import { repoRoot, withTraffic, makeWindow } from './bootstrap.mjs';
+import { loadKit, makeWindow, runLib } from './bootstrap.mjs';
 
-const stub = withTraffic({});
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/session-render.js'), 'utf8'))(
-  stub, { createElement: () => ({ style: {}, append() {}, setAttribute() {} }) });
-const { turns, groups, blocks, outline, find, compactions, summaryRuns, compactionLabel, clockOf } = stub.sessionRender;
+const { turns, groups, blocks, outline, find, compactions, summaryRuns, compactionLabel, clockOf } = loadKit('session-render.js').sessionRender;
 
+// The size as this machine's own language writes it, 15,092 in English.
+const LABEL = `Context compaction · ${(15092).toLocaleString()} chars`;
 const at = (m, s = 0) => `2026-10-06T06:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}Z`;
 
 const SUMMARY = 'This session is being continued from a previous conversation that ran out of context.\n\n'
@@ -72,6 +70,8 @@ test('at a shared instant the summary sorts after the ask and before the work it
   const t = turns(same);
   const i = t.findIndex(x => x.role === 'compaction');
   assert.equal(t[i + 1].src?.name, 'Read', 'the call at the same second follows the summary');
+  const asked = turns({ ...REC, injected: [{ at: at(20), kind: 'compaction', chars: 3, body: 'abc' }] });
+  assert.equal(shape(asked).endsWith('user,compaction,assistant'), true, 'and an ask at the same second leads it');
 });
 
 test('the compaction stays in the exchange it interrupted and splits the work around it', () => {
@@ -107,7 +107,7 @@ test('a card holding only a compaction and work is titled by its work, not the b
     calls: [{ at: at(6), name: 'Bash', ok: true, arg: 'ls' }],
     injected: [{ at: at(5), kind: 'compaction', chars: 3, body: SUMMARY }] };
   const row = outline(resumed)[0];
-  assert.doesNotMatch(row.title, /being continued/);
+  assert.equal(row.title, 'Ran Bash');
 });
 
 test('find does not search a compaction summary', () => {
@@ -116,7 +116,7 @@ test('find does not search a compaction summary', () => {
 });
 
 test('the label names the compaction and its size', () => {
-  assert.equal(compactionLabel(compactions(REC)[0]), 'Context compaction · 15,092 chars');
+  assert.equal(compactionLabel(compactions(REC)[0]), LABEL);
 });
 
 test('a summary keeps every line, marks bold and code, and reads nothing as HTML', () => {
@@ -148,18 +148,14 @@ window.marked = globalThis.marked = {
   parser: (toks) => mdHtml(toks.map(t => t.raw).join('\n\n')),
   parse: mdHtml,
 };
-for (const f of ['lib/kits/proof.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js',
-                 'lib/kits/session-render.js', 'lib/kits/session-export.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
-}
-
+runLib(window, 'lib/kits/proof.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js', 'lib/kits/session-render.js', 'lib/kits/session-export.js');
 test('the deck draws a closed fold where the compaction fell, and builds its body on open', async () => {
   const host = window.document.createElement('div');
   await window.sessionRender.card(window.sessionRender.groups(window.sessionRender.turns(REC))[0], host);
   const fold = host.querySelector('details[data-compaction]');
   assert.ok(fold, 'a fold');
   assert.equal(fold.open, false, 'closed at rest');
-  assert.match(fold.querySelector('summary').textContent, /Context compaction · 15,092 chars/);
+  assert.ok(fold.querySelector('summary').textContent.includes(LABEL));
   assert.equal(fold.querySelector('[data-compaction-body]'), null, 'nothing built before it is opened');
   const order = [...host.children].map(n => n.matches('details[data-compaction]') ? 'C' : n.tagName === 'DETAILS' ? 'W' : 'T');
   assert.deepEqual(order.slice(0, 4), ['T', 'W', 'C', 'W'], 'ask, work, the compaction, work');
@@ -169,6 +165,11 @@ test('the deck draws a closed fold where the compaction fell, and builds its bod
   assert.ok(body.className.includes('whitespace-pre-wrap'), 'line breaks are kept by the box');
   assert.equal(body.textContent, SUMMARY.replace('**one**', 'one').replace('`pages/session.html`', 'pages/session.html'));
   assert.equal(body.querySelector('.font-semibold').textContent, 'one');
+  fold.open = false;
+  fold.dispatchEvent(new window.Event('toggle'));
+  fold.open = true;
+  fold.dispatchEvent(new window.Event('toggle'));
+  assert.equal(fold.querySelectorAll('[data-compaction-body]').length, 1, 'opened again, it is not built twice');
 });
 
 test('the outline row of that exchange carries one quiet line, and its panel holds the summary', async () => {
@@ -179,7 +180,7 @@ test('the outline row of that exchange carries one quiet line, and its panel hol
   const line = rows[0].querySelector('[data-compaction]');
   assert.ok(line, 'the first row marks it');
   assert.equal(rows[1].querySelector('[data-compaction]'), null, 'the second does not');
-  assert.equal(line.textContent, 'Context compaction · 15,092 chars');
+  assert.equal(line.textContent, LABEL);
   const kids = [...rows[0].children];
   assert.ok(kids.indexOf(line) < kids.indexOf(rows[0].querySelector('.ph-sparkle')),
     'it sits above the reply it came before');

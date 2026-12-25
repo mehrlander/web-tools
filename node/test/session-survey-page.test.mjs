@@ -12,7 +12,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, deckGeometry, until, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { deckGeometry, makeWindow, repoRoot, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const PAGE = readFileSync(path.join(repoRoot, 'pages/session-survey.html'), 'utf8');
 const script = [...PAGE.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
@@ -48,7 +49,7 @@ const SURVEY = {
   ],
   notes: [],
 };
-const INITS = 'key,name,gloss\nalpha,First aim,"The first, with a comma."\nbeta,Second aim,The second.\n';
+const INITS = 'key,name,gloss\nbeta,Zeroth aim,The second.\nalpha,First aim,"The first, with a comma."\n';
 
 const { window, problems } = makeWindow({
   html: '<!doctype html><html>' + body + '</html>',
@@ -60,31 +61,14 @@ window.cancelAnimationFrame = global.cancelAnimationFrame = (id) => clearTimeout
 window.Element.prototype.getClientRects = function () { return this.isConnected ? [{}] : []; };
 window.Element.prototype.scrollIntoView = function () {};
 
-const READS = [], WRITES = [];
-window.GH = class {
-  static FRESH = { cache: 'no-store' };
-  constructor({ repo = '', ref = '' } = {}) { this.repo = repo; this.ref = ref; }
-  async get(file) {
-    READS.push(`${this.repo}@${this.ref}:${file}`);
-    if (this.repo === 'me/store' && file.endsWith('survey.json')) return { text: JSON.stringify(SURVEY) };
-    if (this.repo === 'mehrlander/web-tools' && file === 'docs/aims-initiatives.csv') return { text: INITS };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async save(...a) { WRITES.push(a); }
-  async req(p, o) { if (o?.method && o.method !== 'GET') WRITES.push([p, o]); return {}; }
-};
-window.TOKEN = 'tkn';
+const gh = fakeGH({ files: { [SRC]: SURVEY, 'mehrlander/web-tools:docs/aims-initiatives.csv': INITS } });
+window.GH = gh.GH;window.TOKEN = 'tkn';
 window.__depsReady = Promise.resolve();
 const exported = new window.Function(script + '\nreturn { surveyModel, surveyPage };')();
 window.surveyPage = exported.surveyPage;
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-Alpine.data('surveyPage', exported.surveyPage);
-for (const f of ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/swipe-deck.js', 'lib/kits/drag-splitter.js', 'lib/kits/linked-swiper.js'])
-  new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
-Alpine.start();
+window.document.addEventListener('alpine:init', () => window.Alpine.data('surveyPage', exported.surveyPage));
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/drag-splitter.js', 'lib/kits/linked-swiper.js']);
 
 const doc = window.document;
 const page = () => Alpine.$data(doc.body);
@@ -121,7 +105,7 @@ await until(() => rowIds().length === 8, 'the list to be drawn');
 
 test('mounts with no startup warnings or errors, and reads the file at its ref', () => {
   assert.deepEqual(problems, []);
-  assert.ok(READS.includes('me/store@a-branch:surveys/sessions/2026-01-02/survey.json'), READS.join('\n'));
+  assert.ok(gh.reads.includes(SRC), gh.reads.join('\n'));
 });
 
 test('the model: workstreams are the parts the connections join; the rest go by session', () => {
@@ -147,10 +131,10 @@ test('the list: next steps first, then the items by workstream, with their chips
 
 test('the grouping control reorders the list and records itself in the address', async () => {
   click(pill('Initiative'));
-  await until(() => heads()[1]?.startsWith('First aim'), 'the initiative groups');
-  // The CSV's order, then the items with none.
-  assert.deepEqual(heads().map(h => h.replace(/ \d+$/, '')), ['Next steps', 'First aim', 'Second aim', 'No initiative']);
-  assert.deepEqual(rowIds().slice(2), ['I3', 'I5', 'I1', 'I2', 'I4', 'I6']);
+  await until(() => heads()[1]?.startsWith('Zeroth aim'), 'the initiative groups');
+  // The CSV's order, which is not the names', then the items with none.
+  assert.deepEqual(heads().map(h => h.replace(/ \d+$/, '')), ['Next steps', 'Zeroth aim', 'First aim', 'No initiative']);
+  assert.deepEqual(rowIds().slice(2), ['I1', 'I3', 'I5', 'I2', 'I4', 'I6']);
   assert.equal(hashOf().get('by'), 'initiative');
   assert.equal(hashOf().get('src'), SRC);
   click(pill('Area'));
@@ -195,5 +179,17 @@ test('the grading control toggles on the card and saves nothing', async () => {
   click(btn('stale'));
   assert.equal(btn('stale').getAttribute('aria-pressed'), 'false');
   await tick(3);
-  assert.deepEqual(WRITES, []);
+  assert.deepEqual(gh.writes, []);
+});
+
+test('a survey GitHub refuses is said to be unread, in place of a list with nothing in it', async () => {
+  gh.files[SRC] = 403;
+  try {
+    page().s = null;
+    await page().init();
+    await tick(3);
+    const said = doc.querySelector('[role="alert"]');
+    assert.equal(said.style.display, '');
+    assert.match(said.textContent, /survey\.json could not be read \(403\)/);
+  } finally { gh.files[SRC] = SURVEY; }
 });

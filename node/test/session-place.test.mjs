@@ -8,9 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const at = (m) => '2026-10-01T10:' + String(m).padStart(2, '0') + ':00Z';
@@ -28,26 +26,17 @@ window.readAloud = {};
 window.TitleTip = {};
 window.ClosingState = {};
 window.chatRender = { ready: async () => {}, message: (t) => { const d = window.document.createElement('div'); d.textContent = t.md; return d; } };
-for (const file of ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
-                    'lib/kits/session-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js', 'lib/kits/turn-views.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, file), 'utf8'))(window);
-}
 window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
-window.Element.prototype.scrollIntoView = function () {};
-window.Element.prototype.scrollTo = function () {};
+fakeLayout(window);
 const places = [];
 // The ask of the second turn, a few seconds early, as a caption hook stamps it.
 // Each place is copied into this realm, since deepEqual compares prototypes.
 window.__t = { record, repo: 'me/private', framed: true, at: '2026-10-01T10:09:58Z', onPlace: (p) => places.push({ ...p }) };
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-window.Alpine = Alpine;
-captureAlpineErrors(Alpine);
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8') + readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
+  'lib/kits/session-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js', 'lib/kits/turn-views.js', 'lib/alpine-bundle.js',
+  'lib/kits/session-record.js', 'lib/alpineComponents/session-brief.js']);
 const el = window.document.getElementById('t');
 const d = Alpine.$data(el);
-const until = async (ok) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 20)); return ok(); };
 await until(() => d.tSel !== '');
 await tick(4);
 
