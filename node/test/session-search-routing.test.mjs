@@ -105,7 +105,7 @@ test('restoring the Sessions route re-reads the addressed record and query', asy
 // Run the page's actual component factory: every identity form uses this same
 // resolver, including token-free payloads whose identity must not be rewritten.
 const pageSource = readFileSync(path.join(repoRoot, 'pages/session.html'), 'utf8');
-const pageScript = pageSource.match(/<script>\s*(\/\/ The store,[\s\S]*?)<\/script>/)?.[1];
+const pageScript = [...pageSource.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(x => x.includes("Alpine.data('sessionPage'"));
 assert.ok(pageScript, 'standalone session component script');
 function standalone(href) {
   let factory;

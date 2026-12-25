@@ -1,11 +1,9 @@
 // The shared reader turns an indexed session hit into literal source excerpts.
 // Exercise the real matching kit with Alpine; only the unrelated deck painter
 // is a stand-in here. Pixel and real deck checks live in session-find-browser.
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, mount, startAlpine, tick } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const at = n => '2026-10-01T10:' + String(n).padStart(2, '0') + ':00Z';
@@ -17,63 +15,64 @@ const record = {
   replies: [{ at: at(2), text: 'Launch requires <img src=x onerror=alert(1)> approval.' },
     { at: at(6), text: 'The budget is unchanged.' }],
 };
-const { window, problems } = makeWindow({ html: '<html><body><div id="reader" x-data="sessionBrief(window.opts)"></div></body></html>' });
-window.history.replaceState(null, '', '/pages/session.html?use=feature%2Ffind&refs=me%2Frepo%40draft#gz=synthetic-payload&find=launch');
+const { window, problems } = makeWindow({ html: '<html><body></body></html>' });
 window.claudeMark = { svg: () => '<svg></svg>' };
 window.gh = { load: async () => {} };
-window.GH = fakeGH().GH;
 window.chatRender = {};
 window.readAloud = {};
 window.TitleTip = {};
-// repo-address.js is booted by every page; the component's GitHub links are
-// built by window.RepoAddress.github.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/session-render.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
-}
 const opens = [];
-window.sessionRender.open = async (_r, options) => { opens.push(options); return {}; };
 let outlines = 0;
 window.sessionExport = { index: () => { outlines++; return { el: window.document.createElement('div') }; } };
 window.swipeDeck = { top: () => null };
-window.Element.prototype.scrollIntoView = function () {};
-const changed = [];
-const matches = [];
-window.opts = { record, find: 'launch budget', framed: true, repo: 'me/private',
-  path: 'sessions/2026/10/2026-10-01-ab12cd34.json', onFind: value => changed.push(value),
-  onMatches: value => matches.push(JSON.parse(JSON.stringify(value))) };
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-window.Alpine = Alpine;
-captureAlpineErrors(Alpine);
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8') + readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
-Alpine.start();
-await tick(6);
-const el = window.document.getElementById('reader');
-const data = () => Alpine.$data(el);
+fakeLayout(window);
+await startAlpine(window, ['lib/kits/closing-state.js', 'lib/kits/session-render.js', 'lib/kits/session-record.js', 'lib/alpineComponents/session-brief.js']);
+window.sessionRender.open = async (_r, options) => { opens.push(options); return {}; };
+const ADDRESS = '/pages/session.html?use=feature%2Ffind&refs=me%2Frepo%40draft#gz=synthetic-payload&find=launch';
+beforeEach(() => {
+  window.history.replaceState(null, '', ADDRESS);
+  window.GH = fakeGH().GH;
+  delete window.__lib;
+  opens.length = 0;
+});
 
-test('a supplied search finds source passages without changing the host address at mount', async () => {
+// The reader over that record, taken off the page when the case ends, and what
+// it told its host: each query, and each count of matches.
+async function reader(t, options = {}) {
+  const changed = [], matches = [];
+  const { el: box, data: d, done } = await mount(window, 'sessionBrief', { props: { record, find: 'launch budget', framed: true, repo: 'me/private',
+    path: 'sessions/2026/10/2026-10-01-ab12cd34.json', onFind: value => changed.push(value),
+    onMatches: value => matches.push(JSON.parse(JSON.stringify(value))), ...options } });
+  t.after(done);
+  await tick(6);
+  return { box, d, changed, matches };
+}
+const compactReader = (t, options) => reader(t, { compact: true, repo: undefined, path: undefined, facts: { summary: 'Unrelated overview', topics: ['Unrelated topic'] }, ...options });
+
+test('a supplied search finds source passages without changing the host address at mount', async (t) => {
+  const { box: el, d, changed, matches } = await reader(t);
   assert.deepEqual(problems, []);
-  assert.equal(data().findResult.hits.length, 2);
-  assert.equal(data().findResult.total, 4);
+  assert.equal(d.findResult.hits.length, 2);
+  assert.equal(d.findResult.total, 4);
   assert.deepEqual(matches, [{ exchanges: 2, passages: 4, occurrences: 4,
     matchedTerms: ['launch', 'budget'], allTerms: true }]);
   assert.equal(outlines, 0, 'active search must not construct a hidden outline');
-  assert.equal(data().findResult.allTerms, true);
+  assert.equal(d.findResult.allTerms, true);
   assert.deepEqual(changed, []);
   // The full view filters its Turns tab (session-head.test.mjs); the passages
   // are the compact reader's, where literal markup stays text.
-  assert.equal(data().pane, 'turns');
+  assert.equal(d.pane, 'turns');
   assert.equal(el.querySelector('[data-session-find]'), null, 'no list of passages outside the compact reader');
-  const { box } = await compactReader();
+  const { box } = await compactReader(t);
   assert.equal(box.querySelectorAll('[data-session-match]').length, 2);
   assert.match(box.textContent, /Matches: launch/);
   assert.match(box.textContent, /Matches: budget/);
   assert.equal(box.querySelector('[data-session-find] img'), null, 'captured markup stays text');
   assert.match(box.querySelector('[data-session-find]').textContent, /<img src=x/);
-  Alpine.destroyTree(box); box.remove();
 });
 
-test('a match opens its actual deck card and next/previous wrap within matches', async () => {
-  const { box, d } = await compactReader();
+test('a match opens its actual deck card and next/previous wrap within matches', async (t) => {
+  const { box, d } = await compactReader(t);
   const expected = d.findResult.hits[1].card;
   const buttons = box.querySelectorAll('[data-session-match] button[aria-label^="Read exchange"]');
   buttons[1].click();
@@ -84,11 +83,10 @@ test('a match opens its actual deck card and next/previous wrap within matches',
   assert.equal(d.findAt, 0);
   d.stepFind(-1);
   assert.equal(d.findAt, 1);
-  Alpine.destroyTree(box); box.remove();
 });
 
-test('search updates and clear notify only actual query changes, and no outline is built outside the compact reader', async () => {
-  const d = data();
+test('search updates and clear notify only actual query changes, and no outline is built outside the compact reader', async (t) => {
+  const { box: el, d, changed, matches } = await reader(t);
   d.findText = 'missing'; d.runFind();
   await tick(2);
   assert.equal(d.findResult.hits.length, 0);
@@ -107,10 +105,8 @@ test('search updates and clear notify only actual query changes, and no outline 
   ]);
 });
 
-test('exchange links retain the mounted subject, exact card, query and preview version', async () => {
-  const d = data();
-  d.findText = 'launch'; d.runFind();
-  await tick(2);
+test('exchange links retain the mounted subject, exact card, query and preview version', async (t) => {
+  const { d } = await reader(t, { find: 'launch' });
   const card = d.findResult.hits[0].card;
   let url = new URL(d.exchangeUrl(card));
   let hash = new URLSearchParams(url.hash.slice(1));
@@ -136,8 +132,8 @@ test('exchange links retain the mounted subject, exact card, query and preview v
   assert.equal(d.exchangeUrl(-1), '');
 });
 
-test('copy reports actual clipboard success or failure, and literal highlights cannot become markup', async () => {
-  const d = data();
+test('copy reports actual clipboard success or failure, and literal highlights cannot become markup', async (t) => {
+  const { d } = await reader(t);
   let copied = '';
   Object.defineProperty(window.navigator, 'clipboard', { configurable: true,
     value: { writeText: async text => { copied = text; } } });
@@ -155,21 +151,10 @@ test('copy reports actual clipboard success or failure, and literal highlights c
   assert.deepEqual(problems, []);
 });
 
-async function compactReader(options = {}) {
-  window.compactOpts = { record, find: 'launch budget', compact: true, framed: true,
-    facts: { summary: 'Unrelated overview', topics: ['Unrelated topic'] }, ...options };
-  const box = window.document.createElement('div');
-  box.setAttribute('x-data', 'sessionBrief(window.compactOpts)');
-  window.document.body.append(box);
-  Alpine.initTree(box);
-  await tick(6);
-  return { box, d: Alpine.$data(box) };
-}
-
-test('compact reader mounts only discussion context and opens the selected full exchange', async () => {
+test('compact reader mounts only discussion context and opens the selected full exchange', async (t) => {
   const before = outlines;
   let pagesRead = 0;
-  const { box, d } = await compactReader({ pages: () => { pagesRead++; return []; } });
+  const { box, d } = await compactReader(t, { pages: () => { pagesRead++; return []; } });
   assert.equal(box.querySelector('[role="tablist"]'), null);
   assert.equal(box.querySelector('section'), null, 'the unrelated overview never mounts');
   assert.doesNotMatch(box.textContent, /Unrelated overview|Unrelated topic|stored record on GitHub/);
@@ -188,14 +173,13 @@ test('compact reader mounts only discussion context and opens the selected full 
   assert.equal(outlines, before, 'pane changes cannot build an invisible outline');
   d.clearFind(); await tick(3);
   assert.equal(outlines, before + 1);
-  Alpine.destroyTree(box); box.remove();
   assert.deepEqual(problems, []);
 });
 
-test('compact metadata-only results keep honest context and full-session access', async () => {
+test('compact metadata-only results keep honest context and full-session access', async (t) => {
   const note = 'Matched session title <img src=x>';
   const reports = [];
-  const { box, d } = await compactReader({ find: 'not-in-discussion', matchNote: note,
+  const { box, d } = await compactReader(t, { find: 'not-in-discussion', matchNote: note,
     onMatches: value => reports.push(JSON.parse(JSON.stringify(value))) });
   assert.equal(box.querySelector('[role="status"]').textContent.trim(), note);
   assert.equal(box.querySelector('[role="status"] img'), null);
@@ -205,58 +189,55 @@ test('compact metadata-only results keep honest context and full-session access'
   assert.equal(opens.at(-1).start, 0);
   d.matchNote = ''; await tick(2);
   assert.match(box.querySelector('[role="status"]').textContent, /No matching discussion/);
-  Alpine.destroyTree(box); box.remove();
 });
 
-test('the compact reader steps to a match with its own buttons', async () => {
-  const { box, d } = await compactReader();
+test('the compact reader steps to a match with its own buttons', async (t) => {
+  const { box, d } = await compactReader(t);
   let went = 0;
   Object.assign(box.querySelectorAll('[data-session-match]')[1], { scrollIntoView: () => { went++; } });
   box.querySelector('[aria-label="Next matching exchange"]').click(); await tick();
   assert.deepEqual([d.findAt, went], [1, 1]);
-  Alpine.destroyTree(box); box.remove();
 });
 
-test('a fixed compact query leaves search ownership with the host', async () => {
-  const { box, d } = await compactReader({ fixedFind: true });
+test('a fixed compact query leaves search ownership with the host', async (t) => {
+  const { box, d } = await compactReader(t, { fixedFind: true });
   assert.equal(box.querySelector('[role="search"]'), null);
   assert.equal(d.findQuery, 'launch budget');
   assert.equal(box.querySelectorAll('[data-session-match]').length, 2);
   assert.match(box.textContent, /Open session/);
-  assert.equal(el.querySelectorAll('[role="search"]').length, 1, 'the ordinary session keeps its find input');
-  Alpine.destroyTree(box); box.remove();
+  const { box: ordinary } = await reader(t);
+  assert.equal(ordinary.querySelectorAll('[role="search"]').length, 1, 'the ordinary session keeps its find input');
 });
 
-test('the embedding host receives the source deck handle it must release', async () => {
+test('the embedding host receives the source deck handle it must release', async (t) => {
   const received = [];
-  const { box, d } = await compactReader({ onOpen: handle => received.push(handle) });
+  const { box, d } = await compactReader(t, { onOpen: handle => received.push(handle) });
   await d.openMatchedSession();
   assert.equal(received.length, 1);
   assert.equal(typeof received[0], 'object');
-  Alpine.destroyTree(box); box.remove();
 });
 
-test('compact mode avoids unrelated warming and work reads even when standalone', async () => {
+test('compact mode avoids unrelated warming and work reads even when standalone', async (t) => {
   const reads = [];
   window.GH = class { async get(path) { reads.push(path); throw new Error('unexpected read'); }
     async req(path) { reads.push(path); return {}; } };
-  const { box, d } = await compactReader({ framed: false,
+  const { box, d } = await compactReader(t, { framed: false,
     warm: [{ path: 'sessions/unused-neighbour.json' }], pane: 'raw', onMatches: () => { throw new Error('host failed'); } });
   assert.equal(d.pane, 'outline');
   assert.equal(d.err, '');
   assert.equal(d.findResult.total, 4);
   assert.deepEqual(reads, []);
-  Alpine.destroyTree(box); box.remove();
   assert.deepEqual(problems, []);
 });
 
-test('exact badges wait for the record read and report its captured discussion', async () => {
+test('exact badges wait for the record read and report its captured discussion', async (t) => {
   const reports = [];
   let finish;
   window.GH = class { get() { return new Promise(resolve => { finish = resolve; }); } };
-  const { box, d } = await compactReader({ record: null, path: 'sessions/delayed-record.json',
+  const { box, d } = await compactReader(t, { record: null, path: 'sessions/delayed-record.json',
     fixedFind: true, onMatches: value => reports.push(JSON.parse(JSON.stringify(value))) });
   assert.equal(d.loading, true);
+  d.runFind(false, true);
   assert.deepEqual(reports, [], 'a pending read is not an exact zero');
   finish({ text: JSON.stringify(record) });
   await tick(6);
@@ -264,7 +245,6 @@ test('exact badges wait for the record read and report its captured discussion',
   assert.deepEqual(reports, [{ exchanges: 2, passages: 4, occurrences: 4,
     matchedTerms: ['launch', 'budget'], allTerms: true }]);
   assert.equal(d.outlineBuilt, false);
-  Alpine.destroyTree(box); box.remove();
   assert.deepEqual(problems, []);
 });
 

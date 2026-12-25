@@ -65,7 +65,7 @@
    "family": "app/index",
    "lines": 8604,
    "bytes": 499732,
-   "tests": 122,
+   "tests": 120,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -329,7 +329,7 @@
    "family": "pages:loader",
    "lines": 1431,
    "bytes": 60392,
-   "tests": 122,
+   "tests": 120,
    "boot": "loader"
   },
   {
@@ -852,7 +852,7 @@
    "family": "alpineComponents/compactions",
    "lines": 861,
    "bytes": 43355,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 33534,
@@ -1554,7 +1554,7 @@
    "family": "alpineComponents/lists-view",
    "lines": 3455,
    "bytes": 231574,
-   "tests": 18,
+   "tests": 17,
    "bundle": {
     "app": {
      "raw": 176997,
@@ -2829,7 +2829,7 @@
    "family": "alpineComponents/tools",
    "lines": 432,
    "bytes": 28256,
-   "tests": 119,
+   "tests": 118,
    "bundle": {
     "app": {
      "raw": 23642,
@@ -3052,7 +3052,7 @@
    "family": "loader",
    "lines": 512,
    "bytes": 27547,
-   "tests": 12,
+   "tests": 10,
    "bundle": {
     "app": {
      "raw": 16744,
@@ -3252,7 +3252,7 @@
    "family": "kits/branch-*",
    "lines": 629,
    "bytes": 34223,
-   "tests": 38,
+   "tests": 39,
    "bundle": {
     "app": {
      "raw": 15456,
@@ -3378,7 +3378,7 @@
    "family": "kits/chat-*",
    "lines": 1021,
    "bytes": 56425,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 30353,
@@ -3632,7 +3632,7 @@
    "family": "shared:both",
    "lines": 84,
    "bytes": 3706,
-   "tests": 90,
+   "tests": 89,
    "bundle": {
     "app": {
      "raw": 2287,
@@ -5471,7 +5471,7 @@
    "family": "shared:both",
    "lines": 329,
    "bytes": 18754,
-   "tests": 19,
+   "tests": 18,
    "bundle": {
     "app": {
      "raw": 7337,
@@ -5890,7 +5890,7 @@
    "family": "kits/repo-*",
    "lines": 286,
    "bytes": 15984,
-   "tests": 91,
+   "tests": 80,
    "bundle": {
     "app": {
      "raw": 6784,
@@ -5983,7 +5983,7 @@
    "family": "kits/repo-*",
    "lines": 2322,
    "bytes": 131598,
-   "tests": 40,
+   "tests": 41,
    "bundle": {
     "app": {
      "raw": 56773,
@@ -6439,7 +6439,7 @@
    "family": "shared:none",
    "lines": 201,
    "bytes": 9491,
-   "tests": 49,
+   "tests": 50,
    "bundle": {
     "lib": {
      "raw": 5823,
@@ -6453,7 +6453,7 @@
    "family": "shared:both",
    "lines": 2129,
    "bytes": 121912,
-   "tests": 76,
+   "tests": 77,
    "bundle": {
     "app": {
      "raw": 52647,
@@ -8070,7 +8070,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 268,
+   "tests": 269,
    "invocation": "imported"
   },
   {

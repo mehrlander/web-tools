@@ -100,7 +100,7 @@ printf '%s\\n' commit-msg >> "$root/hook.log"
     git(root, 'commit', '--no-verify', '-m', 'base');
     const base = git(root, 'rev-parse', 'HEAD');
 
-    const setup = run(process.execPath, [SETUP, '--root', root], root);
+    const setup = run(process.execPath, [SETUP, '--git-only', '--root', root], root);
     assert.equal(setup.status, 0, `${setup.stdout}${setup.stderr}`);
 
     git(root, 'switch', '-c', 'left');

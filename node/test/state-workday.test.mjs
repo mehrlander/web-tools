@@ -13,32 +13,24 @@
 //
 // No network, no pixels.
 
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, startAlpine, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; }
-  ago() { return 'a while ago'; }
-  async ls() { return []; }
-  async repos() { return []; }
-  async history() { return []; }
-  async get() { throw new Error('404'); }
-  async req() { throw new Error('404'); }
-}
-const { window } = makeWindow({
+const hourAgo = new Date(Date.now() - 3600e3).toISOString();
+const gh = fakeGH({ files: { 'state/activity.json': { repos: { 'me/a': { recentCommits: [{ sha: 'a1', date: hourAgo }] } } } }, answers: { commits: [] } });const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="stateView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', 'lib/kits/crawl-runs.js', 'lib/kits/repo-activity-cache.js',
   'lib/alpineComponents/state-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('sv'));
+after(() => data.destroy());
 
 // The component reads `this.now`, so a test can move the clock rather than
 // waiting for one. Restored after each case that moves it.
@@ -132,22 +124,22 @@ test('a day too narrow to hold its letter is left unlabelled', () => {
   restore();
 });
 
-test('the calendar is drawn in channels a mark never uses', () => {
+test('the calendar is drawn in channels a mark never uses', async () => {
   // WHY THIS IS A TEST AND NOT A PREFERENCE. A vertical line inside the rail is
   // what a tick IS, so a midnight rule or an hour graduation reads as more
   // events; two attempts at one were rejected on exactly that. The workday is a
   // FILL behind the marks, the days are CAPSULES in a lane below, the clock is
   // TEXT below that, and none of the three is a line inside the rail.
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const rail = src.slice(src.indexOf('const TICKS ='), src.indexOf('const PROGRESS ='));
-  const work = rail.slice(rail.indexOf('workSpans(s)'), rail.indexOf('</template>', rail.indexOf('workSpans(s)')));
-  assert.match(work, /absolute inset-y-0/, 'the workday is a full-height fill');
-  // own way: read beside the class it goes with
-  assert.match(work, /width:' \+ \(w\.b - w\.a\) \+ '%'/, 'as wide as the hours it covers');
-  assert.doesNotMatch(work, /w-px|h-px/, 'never a rule, which is what a tick looks like');
+  await until(() => !data.loading && data.pulse.activity, 'the rails');
+  const box = await until(() => window.document.querySelector('#state-activity [data-rail-cursor]')?.parentElement, 'the week rail');
+  const parts = [...box.children], work = parts.filter(p => p.classList.contains('inset-y-0'));
+  const tick = parts.findIndex(p => p.classList.contains(data.tone({ stream: 'commits' }).tick));
+  assert.deepEqual(work.map(w => w.getAttribute('style')), Array.from(data.workSpans(168), w => `left:${w.a}%;width:${w.b - w.a}%`),
+    'the workday is a full-height fill as wide as the hours it covers');
+  // own way: the case is about the shape drawn, and a rule is a width class
+  assert.ok(work.every(w => !/\bw-px\b|\bh-px\b/.test(w.className)), 'never a rule, which is what a tick looks like');
   // It has to be behind the marks, which in a box of absolutes is DOM order.
-  assert.ok(rail.indexOf('workSpans(s)') < rail.indexOf('pulse[${r}.key]?.[s]?.ticks'),
-    'the band is emitted before the ticks, so it paints behind them');
+  assert.ok(tick > parts.indexOf(work.at(-1)), 'the bands are drawn before the ticks, so they paint behind them');
 });
 
 test('the tooltip states both assumptions out loud', () => {
@@ -157,5 +149,4 @@ test('the tooltip states both assumptions out loud', () => {
   const t = data.pulseTitle({ key: 'probe', stream: 'commits' }, 24);
   assert.match(t, /8a to 5p/, 'the chosen hours');
   assert.match(t, /your timezone rather than the one the work ran in/, 'and whose clock');
-  data.destroy();
 });
