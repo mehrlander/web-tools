@@ -92,14 +92,20 @@ const RECIPES = {
   // The app frames pages/repo-atlas.html, and a selector does not reach into
   // a frame, so the page itself is opened.
   'atlas-treemap': { page: 'pages/repo-atlas.html', query: 'repo=mehrlander/web-tools', wait: 12000 },
+  // The app frames pages/inspection.html to show the file.
+  'bakeoff-process': { page: 'pages/inspection.html', query: 'src=mehrlander/web-tools:pages/demos/inspection-bakeoff.json&how=1' },
   'viewer-tabular-histogram': { why: 'It is drawn inside the file viewer after a reader opens a delimited file, switches to Columns and picks a numeric column; no address holds those steps.' },
   // A phone-width window: a compact form is as wide as its tiles, not its pane.
   'program-figure-compact': { query: 'view=map&tab=lenovo', width: 400 },
-  'program-figure-stages-compact': { query: 'view=map&tab=session-processing', width: 400 },
+  'program-figure-stages-compact': { query: 'view=map&tab=session-processing&lane=record', width: 400 },
+  'session-series': { query: 'view=map&tab=session-processing', width: 400 },
+  // The strip draws the parts beside the shown one too, and the shot takes the
+  // first match: only the addressed part keeps the mark.
+  'session-series-part': { act: `(() => { const e = [...document.querySelectorAll('[data-diagram="session-series-part"]')]; for (const x of e) if (x.dataset.seriesCard !== 'threads-3') delete x.dataset.diagram; return !!e.length; })()` },
   // The estate's repositories come from the config cache, a live read.
   'map-reach-compact': { width: 400, live: true },
   'program-figure-lanes': { query: 'view=map&tab=lenovo' },
-  'program-figure-stages': { query: 'view=map&tab=session-processing' },
+  'program-figure-stages': { query: 'view=map&tab=session-processing&lane=record' },
   // A skill's process is in the card of a picked skill.
   'map-skill-process': { query: 'view=map&tab=skills&skill=facets', wait: 11000 },
   // Four diagrams draw from files the app reads through the live GitHub API.

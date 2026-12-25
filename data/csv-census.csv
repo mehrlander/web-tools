@@ -41,7 +41,7 @@ docs/docs.csv,160,7,43000,"[""path"",""subject"",""status"",""reach"",""words"",
 docs/document-kinds.csv,7,4,750,"[""kind"",""zone"",""title"",""gloss""]"
 docs/document-types.csv,30,10,3800,"[""type"",""kind"",""zone"",""title"",""gloss"",""unit"",""properties"",""held_in"",""contract"",""check""]"
 docs/fab-signals.csv,13,10,3200,"[""key"",""facet"",""part"",""label"",""icon"",""tone"",""when"",""gloss"",""note"",""status""]"
-docs/figures.csv,71,11,24000,"[""id"",""file"",""function"",""view"",""gloss"",""source"",""layout"",""interactive"",""drawn"",""name"",""phone""]"
+docs/figures.csv,74,11,26000,"[""id"",""file"",""function"",""view"",""gloss"",""source"",""layout"",""interactive"",""drawn"",""name"",""phone""]"
 docs/floor-anatomy.csv,170,13,69000,"[""id"",""tab"",""label"",""template"",""pattern"",""departs"",""loaders"",""part"",""field"",""kind"",""from"",""key"",""note""]"
 docs/formats.csv,61,10,14000,"[""id"",""contract"",""schema"",""validated"",""id_key"",""producer"",""envelope"",""route"",""opens"",""gloss""]"
 docs/glossary/senses.csv,39,7,5100,"[""term"",""sense"",""domain"",""gloss"",""home"",""status"",""replaced_by""]"
