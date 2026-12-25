@@ -20,7 +20,6 @@ app-routes.test.mjs
 app-view-address.test.mjs
   github 1, source 1
 app-view-inherit.test.mjs
-  lift 2, load 2, source 3
 assistant-mark.test.mjs
   load 1, source 2
 bake-injection.test.mjs
@@ -32,21 +31,19 @@ board-kit.test.mjs
   load 1
 bound-boolean-attrs.test.mjs
 branch-brief-address.test.mjs
-  alpine 1, github 1, wait 4
+  wait 2
 branch-brief-cards.test.mjs
-  alpine 1, github 1, load 2, wait 2
 branch-brief-groups.test.mjs
-  alpine 1, github 1, load 2, source 7, style 5, wait 16
+  style 5
 branch-brief-hosted.test.mjs
   alpine 4, github 2, load 2, style 5, wait 18
 branch-brief-notes.test.mjs
-  alpine 2, github 1, load 2, wait 3
 branch-brief-subject.test.mjs
-  alpine 1, github 1, load 3, wait 11
+  wait 4
 branch-brief.test.mjs
   github 14, load 1, wait 1
 branch-status.test.mjs
-  github 7, load 2
+  github 7
 branch-strip-markup.test.mjs
   source 20
 branches-dated-sessions.test.mjs
@@ -73,13 +70,13 @@ cdn-ref-newest.test.mjs
 chat-archive.test.mjs
   load 1
 chat-render-dense.test.mjs
-  load 2, style 9
+  style 9
 chat-render-exchanges.test.mjs
   load 1
 chat-render-raw-turns.test.mjs
   load 2
 chat-render-wide-table.test.mjs
-  load 2, style 2
+  style 2
 checkout-setup.test.mjs
   repo 1, temp 1
 cite-links.test.mjs
@@ -140,7 +137,7 @@ dead-opacity.test.mjs
 deck-entry-parity.test.mjs
   load 1
 deck-find.test.mjs
-  layout 3, wait 2
+  layout 3
 deck-host.test.mjs
   source 3
 default-bundle.test.mjs
@@ -531,27 +528,26 @@ matter-shared-release.test.mjs
 matters-store.test.mjs
   python 1, repo 1, source 2, temp 3
 md-diff.test.mjs
-  layout 1, load 1, style 4, wait 1
+  layout 1, style 4
 md-doc.test.mjs
   load 2, style 4
 md-edit.test.mjs
-  github 2, load 1
 md-history.test.mjs
-  github 1, load 1
+  github 1
 md-redline.test.mjs
-  load 1, style 7
+  style 7
 md-surface.test.mjs
-  layout 2, load 6, repo 1, temp 1
+  layout 2
 md-track.test.mjs
   load 1
 md-tracked-items.test.mjs
-  layout 2, load 1, style 2
+  layout 2, style 2
 md-tracked-matrix.test.mjs
-  layout 2, load 1
+  layout 2
 md-unwrap.test.mjs
   load 1
 md-variants.test.mjs
-  load 1, style 1, wait 1
+  style 1
 mention.test.mjs
   github 1, wait 1
 merge-gate.test.mjs
@@ -744,23 +740,20 @@ sessions-refresh-and-graphql.test.mjs
 sheet-modal.test.mjs
   load 1, style 2
 shell-app-view-identity.test.mjs
-  github 1, source 6
 shell-app-view-mark.test.mjs
-  load 1, source 8
+  source 1
 shell-branch-addresses.test.mjs
-  github 1, load 1, source 2
+  github 1
 shell-errands.test.mjs
   source 2
 shell-freshness.test.mjs
   github 1
 shell-full-app.test.mjs
-  github 1, source 3
 shell-hidden.test.mjs
-  github 1
 shell-intake.test.mjs
-  github 1, source 2
+  github 1
 shell-leave.test.mjs
-  load 1, source 4
+  source 2
 shell-panes.test.mjs
   load 2
 shell-powershell-intake.test.mjs

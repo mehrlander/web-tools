@@ -126415,6 +126415,8 @@
 "?dock=recent (npm run shot) is the check on layout."
 ],[],[]],
 
+["comment","kits/fab-ring.js draws a row for each entry of a component's `menu`.",[],[]],
+
 ["comment",[
 "The Front dock retired on 2026-12-17 for the Sessions view's Gemini tab",
 "(the owner: \"we can retire the dock version\"). Its address opens that tab",
@@ -126422,6 +126424,8 @@
 ],[],[]],
 
 ["comment","A DataTransfer as a drop hands it over: types, and data readable by type.",[],[]],
+
+["comment","The window of a docked frame, with a strip of tabs in each place named.",[],[]],
 
 ["comment","jsdom lays nothing out, so every element answers with one box.",[],[]]
 ]],
@@ -126532,7 +126536,9 @@
 "query, stop= changed the frame's src at every step and reloaded the framed",
 "page; dropped from the fragment when the view rewrote it, a reload lost the",
 "walkthrough's place."
-],[],[]]
+],[],[]],
+
+["comment","The method keeps its own copy of the list, since it also runs detached.",[],[]]
 ]],
 ["node/test/app-new-count.test.mjs",[
 ["header",[
@@ -126578,12 +126584,6 @@
 ],[],[]],
 
 ["comment",[
-"The VIEWS keys, read out of the shell. Deliberately strict about the block",
-"boundary: a parse that came back short would let a missing route pass as",
-"\"not in VIEWS\", so the count is asserted before anything is compared."
-],[],[]],
-
-["comment",[
 "── A key any row stamps must be a key every stamp clears ──────────────────",
 "",
 "deepLinkParams() deletes VIEW_KEYS unconditionally and then lets ONE row",
@@ -126596,24 +126596,14 @@
 "those addresses armed the Sessions pane with a record and a tab nobody",
 "asked for.",
 "",
-"Read out of the source rather than executed, following this file's own",
-"method: the shell is a 3,000-line inline literal with no export."
-],[],[]],
-
-["comment",[
-"EVERY way a key gets cleared, not just the list. deepLinkParams clears in",
-"two ways and both are load-bearing: the VIEW_KEYS loop, and a set-or-delete",
-"pair for the two keys that belong to no view (`repo` and `shell` are",
-"repo- and reading-scoped, so they are written outside the table and their",
-"else-branch is their clear). A test that knew only the list would demand",
-"`repo` be added to it, which would be wrong: VIEW_KEYS is deleted before the",
-"stamp, and `repo` is decided after."
+"A stamp writes a key only when the view holds a value for it, so the keys come",
+"from the stamps' own text. That they are cleared is seen by running it, at a",
+"view that stamps nothing, on an address that already holds each one."
 ],[],[]],
 
 ["comment",[
 "The map and docs rows stamp their keys out of a table, which the read above",
-"cannot see: eleven of them were never cleared, so a form or a peeve picked on",
-"the Map stayed in every later address (found 2026-12-24)."
+"cannot see. The shell holds one entry of mapCtx for each."
 ],[],[]],
 
 ["comment",[
@@ -126635,14 +126625,11 @@
 "move whenever anything moved."
 ],[],[]],
 
-["comment",[
-"The nav stops, read out of the shell: each entry's `views` array is the set",
-"of ?view= keys that one header button owns."
-],[],[]],
+["comment","The nav stops: each header button with the ?view= keys it owns.",[],[]],
 
 ["comment",[
 "`stop` is the level the router flattens away, so it is the one field that",
-"could quietly stop being true: six sub-tabs are addressed as their own",
+"could quietly stop being true: several sub-tabs are addressed as their own",
 "?view= key, and nothing but this check ties them back to the button they",
 "actually live under. Repo- and shell-group routes are not in estateNav (they",
 "are reached from the sidebar), so they declare their own stop and are only",
@@ -126650,224 +126637,25 @@
 ],[],[]],
 
 ["comment",[
-"The sidebar's estate test, read out of the shell: an estate-group route that",
+"The sidebar's estate test: an estate-group route that",
 "fails it shows the loaded repo's navigation instead of Programs and Repos,",
 "as Calls and Docs did until 2026-12-11. Shell-group views may pass it too."
 ],[],[]],
 
 ["comment",[
-"The flattening itself, asserted as a figure rather than left as folklore.",
-"It moves only when a sub-tab is promoted, demoted, or re-encoded, and each of",
-"those is a decision someone should have to restate here."
+"A sub-tab is addressed in one of two ways: as a ?view= key of its own under a",
+"nav stop, or as &tab= on its parent, which is what a row's `tabs` lists."
 ],[],[]],
 
 ["comment",[
-"6 to 7 on 2026-08-23: State stopped being a nav stop of its own and became",
-"Activity's last pill, which is the promotion this figure exists to make",
-"somebody restate. Back to 6 the same day: the Guides pill was retired, so",
-"its key is gone rather than re-encoded. 6 to 5 on 2026-08-27, when the",
-"Stage's Saved pill went and `surfaces` became an alias rather than a key",
-"of its own: an alias is not a sub-tab, since nothing addresses it.",
-"",
-"5 to 6 on 2026-09-08, and only one of that day's two changes moved it.",
-"Activity gained Writes, which reads the commit stream for who wrote it",
-"rather than what changed: that is the +1. Routes left Activity for a tab",
-"of the Map view the same day and KEPT its key, so one flattened key moved",
-"from the Activity stop to the Map stop and the total did not notice. This",
-"figure counts how many sub-tabs wear a top-level key, not where they hang,",
-"so a relocation is invisible to it by design; a promotion or a retirement",
-"is what moves it.",
-"",
-"6 to 7 on 2026-10-06: Tending left the header for the Activity stop, whose",
-"rows open it, and kept its own ?view= key.",
-"",
-"7 to 8 on 2026-10-15: Activity gained Traffic (?view=traffic), State's",
-"sibling in the set-apart pill group, which reads what the open page has",
-"fetched and why, rather than anything the estate keeps.",
-"",
-"8 to 6 on 2026-10-24: ?view=jots and ?view=routes went with every other",
-"retired address, since nothing outside the estate's own repos used them.",
-"",
-"6 to 7 on 2026-11-10: Activity gained Compactions (?view=compactions), the",
-"session store's compaction summaries, a list of records beside Chats.",
-"",
-"7 to 8 on 2026-11-11: Activity gained Local work (?view=local).",
-"",
-"8 to 9 on 2026-11-13: Activity gained Usage (?view=usage, Token usage at",
-"?view=token-usage since 2026-12-14), where token",
-"spending goes across the sessions. Its five readings are pills inside the",
-"pane with no address, so they add nothing to `params` below.",
-"",
-"9 to 10 on 2026-11-18: a program's page left the Map's Programs tab for a",
-"view of its own (?view=program), which keeps the Map stop lit, since the",
-"Map holds the list every program compares on.",
-"",
-"10 to 11 on 2026-11-30: Activity gained Docs (?view=docs), the",
-"documentation edits held for sign-off, a list of records after Compactions.",
-"",
-"11 to 10 on 2026-11-30: Activity's Docs tab moved into the Calls view",
-"(once Waiting) as its default tab, addressed as &tab= there.",
-"",
-"10 to 11 on 2026-12-01: Activity gained Walkthroughs (?view=looks), the",
-"walkthroughs stored once and opened by a short id, a list of records",
-"after Compactions.",
-"",
-"Walkthroughs became Rendered (?view=rendered) on 2026-12-04, keeping its",
-"place and the count.",
-"",
-"11 to 12 on 2026-12-02: Inquiries (?view=inquiries) left the nav for a",
-"pill of Activity after Walkthroughs, on the owner's words of 2026-12-01",
-"17:37Z, and kept its key: a demotion from stop to sub-tab.",
-"",
-"12 to 13 on 2026-12-04: Activity gained Tasks (?view=tasks), every",
-"tracker task the estate declares, beside Inquiries.",
-"",
-"13 to 11 on 2026-12-09 (owner): Compactions (?view=compactions) became a",
-"tab of Sessions and Local work (?view=local) split into a Sessions tab and",
-"the Map's Checkouts tab; both old addresses redirect (parseUrl).",
-"",
-"11 to 10 on 2026-12-15 (owner): Traffic (?view=traffic) left Activity for",
-"the floor panel's Traffic page; the old address opens State with the",
-"floor up on Traffic (parseUrl, floorSpecOf).",
-"",
-"10 to 11 on 2026-12-16: Activity gained Research (?view=research), the",
-"estate's research declarations beside a probe's record, after Inquiries.",
-"",
-"11 to 10 on 2026-12-24: State (?view=state) left Activity for a tab of This",
-"browser (inquiry activity-scope-51a6xp, question 1), keeping its key; This",
-"browser is no header button, so it no longer counts here.",
-"",
-"10 to 9 with the retirement of tracker tasks: Tasks (?view=tasks) left",
-"Activity with the tasks it listed.",
-"",
-"9 to 11 on 2026-12-24 (owner): Calls (?view=calls) left the header for a",
-"tab of Activity, keeping its key, and Props (?view=props), the held edits",
-"by proposition, left the Context view's list for one beside it."
+"Open each address in the shell and read back the one it then shows. A name",
+"the shell does not know falls to the view's landing tab, which only",
+"the one its row lands on may be. Sessions and Stage hand any name on to their pane."
 ],[],[]],
 
 ["comment",[
-"13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on",
-"2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views",
-"tab, which is the Routes pane arriving from Activity. 16 to 17 on",
-"2026-09-14: the project view gained an Installation pill, shown only for a",
-"workspace whose manifest entry declares an installation manifest. 17 to 18",
-"on 2026-09-16: the Stage took `&tab=errands`, which is the first value here",
-"that opens a PANEL rather than switching a tab. It reuses this key rather",
-"than minting one because the courier needs an address to land on from our",
-"own origin, and a second sub-address grammar for one destination would be",
-"the more expensive answer.",
-"18 to 19: the Map gained its Data inventory tab. 19 to 20 on 2026-10-02:",
-"it gained an Outposts tab, for estate material held where no commit reaches.",
-"20 to 21 on 2026-10-04: it gained a Patterns tab, the UI units coded",
-"against their codebook. 21 to 22 on 2026-10-05: UI gained Dimensions, the",
-"dimensions those units are coded on, and Patterns became its Gallery.",
-"22 to 25 on 2026-10-06, with no address added: the Map's row named 16 of",
-"the 19 tabs docs/map-tabs.csv declares, and now names Context, Growth and",
-"Policy too, which had been addressable all along. 25 to 27 on 2026-10-06:",
-"the project view's Overview became the README alone, and the landing page",
-"and the PowerShell outpost view it used to show took tabs of their own,",
-"App and Outpost. 27 to 28 on 2026-10-07: the Map's Reach tab gained",
-"Routes, the diagram it lands on. 28 to 29 on 2026-10-09: Harness gained",
-"Lifetimes, the layers a web session runs on and what each event keeps.",
-"29 to 30 on 2026-10-11: Distribution took `distribution`, and `set` passed",
-"to the Harness tab listing what can set state in the estate.",
-"30 to 37 on 2026-10-12, with one address added: the Map gained Overview,",
-"its front door, and its row had again fallen behind the addresses",
-"docs/map-tabs.csv declares, naming 22 of 28. The test below now holds the",
-"row to the shell's list, so this figure moves only with an address.",
-"37 to 39 on 2026-10-13: This browser took two tabs, Token (the saved",
-"token, and where a failed read lands) and Stored here (what the origin",
-"keeps in localStorage and IndexedDB, as a list and its detail).",
-"39 to 40 on 2026-10-15: This browser took Page, what the page a courier",
-"bookmark opened the window from keeps in its own storage.",
-"40 to 43 on 2026-10-19: the Map gained Watch, with Triggers, Public and",
-"Names, read from the private registry. 43 to 44 on 2026-10-20: the Map",
-"took `events`, the view of what runs on an event that Automation's",
-"trigger row opens; Scheduled moved under the same row and kept its key.",
-"44 to 45 on 2026-10-22: Harness took Programs, the declared programs.",
-"45 to 46 on 2026-10-23: Overview took Icons, the estate's icon families.",
-"46 to 47 on 2026-10-27: Browser took FAB, the FAB's signals, which had",
-"been a legend on Showing.",
-"47 to 48 on 2026-10-29: Data took Attributes, what .gitattributes gives",
-"each file.",
-"48 to 50 on 2026-11-02: Browser now opens on Model, every concept it",
-"presents and how they relate, then its two concepts by name. The Gallery",
-"became Units under a key of its own, and a new Patterns tab took the",
-"Gallery's old key, so two addresses were added and none retired.",
-"50 to 51 on 2026-11-07: Data took Relations, the declared joins between",
-"registries.",
-"51 to 50 on 2026-11-08: Harness retired Surfacing, a rendering of",
-"CONVERSATION.md with no registry behind it; the Programs tab's surfacing",
-"row and the Context and Docs tabs reach the document.",
-"50 to 51 on 2026-11-08: Browser took Forms, the estate's forms with the",
-"pages that carry each.",
-"51 to 52 on 2026-11-09: Docs took Comments, the comment blocks and",
-"docstrings in code.",
-"52 to 53 on 2026-11-11: Browser took Components, the Alpine component",
-"files, beside Kits.",
-"53 to 58 on 2026-11-18: the Program view took its five tabs, Areas,",
-"Measures, Changes, Tasks and Notes, which its page had held inside the",
-"Map's Programs tab with no address of their own.",
-"58 to 59 on 2026-11-27: Docs took Glossary, the estate's terms of art.",
-"59 to 60 on 2026-12-01: Harness took Tools, each assistant harness's",
-"tools and observed limits.",
-"60 to 61 on 2026-12-02: Docs took Categories, the documentation",
-"catalog's dimensions as facets.",
-"61 to 62 on 2026-12-04: Walkthroughs (?view=looks) became the Rendered",
-"view's Walkthroughs tab, beside its default By page.",
-"62 to 63 on 2026-12-06: the Docs view took Held and Documents, and the",
-"Map gave up its Docs Inventory (?tab=docs), now Documents.",
-"63 to 61 on 2026-12-06: the Docs view's Held and Documents became one",
-"list, Held a filter in its toolbar.",
-"61 to 62 on 2026-12-08: the Map's Browser took Figures (docs/figures.csv).",
-"62 to 63 on 2026-12-08: the Map's Overview took Structure.",
-"63 to 64 on 2026-12-09: the Map's Reach took Checkouts, the checkouts",
-"half of Activity's Local work pane (?view=local now lands there).",
-"64 to 73 on 2026-12-13, with one address added: the Branches view took",
-"its Table (&tab=table), and the Sessions row now names the eight tabs it",
-"had addressed all along.",
-"73 to 74 on 2026-12-13: the Docs view took Default, the portable",
-"default skill as one bundle.",
-"74 to 75 on 2026-12-14: Map › Browser › Code, the browser code as",
-"families (inquiry code-map in web-tools-private).",
-"75 to 77 on 2026-12-14: the Docs view, renamed Context, took Sources",
-"(docs/context-sources.csv) and Invocations (the registry's",
-"lists/invocations.json).",
-"77 to 78 on 2026-12-14: the Map's Overview took Repos, every estate",
-"repository beside a radial map of one's folders.",
-"78 to 79 on 2026-12-15: Map › Harness › Records, the session-record",
-"crosswalk from web-tools-private.",
-"79 to 80 on 2026-12-15: Map › Browser › Anatomy, each floor panel tab's",
-"parts, fields and bindings (inquiry ui-anatomy-25hs9f).",
-"80 to 81 on 2026-12-16: Map › Reach › Estate, the Repos grid, which left",
-"the header (?view=repos opens it; inquiry estate-split-qo2am1).",
-"81 to 84: Graph, Links and Coverage in Map.",
-"84 to 85 on 2026-12-16: Map › Harness › Lenovo, the Background",
-"program's Gemini jobs figure and where the laptop's material is kept.",
-"85 to 86 on 2026-12-16: Sessions › Topics, every session's topics by area",
-"and month with their threads (inquiry topics-view-b7jhda).",
-"86 to 87 on 2026-12-17: Sessions › Gemini, Gemini's session-topic",
-"summaries in one place, ordered by &order= (the owner, 2026-12-17: \"I",
-"think we can call it Gemini for now\").",
-"87 to 85 on 2026-12-17: Sessions › Areas and Sessions › Topics became",
-"the Gemini tab's By area and By topic orderings (the owner: \"Ok yes can",
-"remove them now\"); their old addresses redirect there.",
-"85 to 84 on 2026-12-18: Sessions › Programs became the Sessions list's",
-"Programs group; ?view=sessions&tab=programs opens the list.",
-"84 to 83 on 2026-12-22: Map › Overview › Repos folded into the Repos",
-"grid (Estate › Repos, ?tab=estate), which ?tab=repos now opens.",
-"83 to 82 on 2026-12-22: Map › Estate › Programs now redirects to the",
-"comparison in the Program view, which opens without a program name.",
-"82 to 83 on 2026-12-23: Map › Harness › Session processing, the",
-"Background program's second diagram (the owner).",
-"83 to 84 on 2026-12-24: the Docs view gained Types.",
-"84 to 83: the Project view's Board tab retired with tracker tasks."
-],["docs/map-tabs.csv","docs/CONVERSATION.md","docs/figures.csv","docs/context-sources.csv"],[]],
-
-["comment",[
-"The Map's row is a copy of the shell's address list, and it is a copy that",
-"drifted twice: 16 of 19 by 2026-10-06, 22 of 28 by 2026-10-12. A copy kept",
-"only by hand is kept by nobody, so it is held to the list it copies."
+"The Map's row is a copy of the shell's address list, held here to the list it",
+"copies."
 ],[],[]],
 
 ["comment",[
@@ -126876,6 +126664,8 @@
 ],[],[]],
 
 ["comment","'two' has nothing but the wide file, so it borrows and says so.",[],[]],
+
+["comment","One route that names the shell among its own files.",[],[]],
 
 ["comment",[
 "The tiers, and the reason they beat a flat sort by date. 'one' is dated by",
@@ -127348,15 +127138,10 @@
 "now: a view's own selection wins, then an explicit one of the app's, then the",
 "view's own default; an explicit main is a selection like any other.",
 "",
-"The method lives in the page's inline Alpine component, so it is lifted out",
-"by brace matching and run as a plain function, the same tactic as the toss",
-"tests."
+"The method is run detached from the shell, as a plain function."
 ],[],[]],
 
-["comment",[
-"selectionEntries is a plain function at module scope in the page; the method",
-"calls it, so it is lifted beside it."
-],[],[]],
+["comment","The address the app frames the hub view at, in a window holding these globals.",[],[]],
 
 ["comment",[
 "── inside a toss, where the params shim is live ─────────────────────────────",
@@ -128087,6 +127872,11 @@
 ],[],[]],
 
 ["comment",[
+"The view, once it has read what it opens with. An address naming the files or",
+"a file spends the compare as well."
+],[],[]],
+
+["comment",[
 "AN ADDRESS OUTRANKS A COLLAPSE. Since 2026-09-05 the list lifts pages and",
 "docs into their own group and starts the rest closed, and this named a file",
 "in a closed one: `deckFiles` reads only open groups, so the check that used",
@@ -128126,22 +127916,8 @@
 ],[],[]],
 
 ["comment",[
-"The kit the view reads (window.BranchBrief), loaded the way the page's",
-"gh.load chain arranges it."
-],[],[]],
-
-["comment",[
-"Mirror startAlpine, plus the collapse plugin the cards' x-collapse needs",
-"(branch.html gets it from alpine-bundle's CDN pair), the way",
-"pages.test.mjs does it.",
-"",
 "repo.js is the collision: registering it is what makes `repo` a data",
 "provider. file-review.js is the card the branch view mounts."
-],[],[]],
-
-["comment",[
-"Two panels: reviewable files lead in the top pane, and other changed",
-"files follow in the bottom pane."
 ],[],[]],
 
 ["comment",[
@@ -128152,10 +127928,9 @@
 ],[],[]],
 
 ["comment",[
-"The trap this file exists for: `this.repo` inside an x-data expression can",
-"resolve to the `repo` DATA PROVIDER, and every contents call then addresses",
-"a function. The fetch is now deliberate rather than automatic, so provoke",
-"it the way a reader would, by asking for the diff."
+"`this.repo` inside an x-data expression can resolve to the `repo` DATA",
+"PROVIDER, and every contents call then addresses a function. Paging on",
+"mounts one more card, which reads both sides of its diff."
 ],[],[]]
 ]],
 ["node/test/branch-brief-groups.test.mjs",[
@@ -128167,6 +127942,8 @@
 "pane always had. Mirrors branch-brief-cards' harness; no network, no",
 "pixels."
 ],[],[]],
+
+["comment","Read the branch again, past what the page keeps of the registry.",[],[]],
 
 ["comment",[
 "The tests below read the registry's grouping and a mounted slide card without",
@@ -128239,13 +128016,6 @@
 ["comment",[
 "NO EXPANDER. A slide has nothing to collapse into, so no card in the swiper",
 "carries the caret row, and the header is the only row of chrome."
-],[],[]],
-
-["comment",[
-"── The swiper ──────────────────────────────────────────────────────────────",
-"",
-"WAIT FOR THE STATE, NOT FOR A NUMBER: growing the strip is a chain of",
-"flushes, so a fixed tick count reads a half-populated strip."
 ],[],[]],
 
 ["comment","NOT strip.children: x-for leaves its <template> as the insertion anchor.",[],[]],
@@ -128370,11 +128140,9 @@
 "later, which is why this gate covers both pages rather than one."
 ],[],[]],
 
-["comment",[
-"Both pages show their address bar only while nothing is named. The",
-"page's own iframe test now decides whether a named branch opens in the",
-"takeover, and is still not handed to the brief."
-],[],[]],
+["comment","Run the page's own component in an iframe, down to what it mounts.",[],[]],
+
+["comment","The address bar shows only while nothing is named.",[],[]],
 
 ["comment",[
 "`roomy` IS NOT A TAILWIND BREAKPOINT. It is declared per page, so a host that",
@@ -128732,9 +128500,9 @@
 ["comment",[
 "stage.js is declared by one route, so it is narrow: a branch touching it is",
 "ON Stage. repo-activity-cache.js is declared by three (WIDE in kits/route-activity.js),",
-"so it is wide: a branch touching",
-"only that is NEAR them. Both cases in one changeset, plus a page that renders",
-"itself and a lib change with no rebuilt bundle."
+"so it is wide: a branch touching only that is NEAR them. Both cases in one",
+"changeset, plus a page that renders itself and a lib change with no rebuilt",
+"bundle. app-routes.test.mjs holds the real manifest."
 ],[],[]],
 
 ["comment",[
@@ -128794,7 +128562,9 @@
 "notes store, and a note added there addressed to the branch. What breaks",
 "without it: another branch's notes shown here, a PR's notes missing, or the",
 "section drawn for a reader who cannot reach the registry."
-],[],[]]
+],[],[]],
+
+["comment","Another session's note, written after the page read the file.",[],[]]
 ]],
 ["node/test/branch-brief-subject.test.mjs",[
 ["header",[
@@ -128822,10 +128592,8 @@
 ],[],[]],
 
 ["comment",[
-"The options travel through a global rather than an object literal in the",
-"x-data attribute, the way the app's branch deck passes them: the test needs",
-"a reference to the very object the component closed over, since `onSubject`",
-"is the half under test here."
+"Held as a reference, since a case gives the object the component closed over",
+"an `onSubject`."
 ],[],[]],
 
 ["comment",[
@@ -128833,6 +128601,8 @@
 "this window. Anything the fixture has no file for resolves rather than",
 "throwing, which is what the pre-build's inlined cache does for a page."
 ],[],[]],
+
+["comment","What the page around the view was showing, before the view claims the subject.",[],[]],
 
 ["comment",[
 "fab.js: x-show=\"!subjectLocal && subjectBase\". Both halves of the pair",
@@ -128983,8 +128753,6 @@
 "path/same bytes, moved blob, branch deletion, churn vs missing), and the",
 "active/landed/stranded classification with its calibrated thresholds."
 ],[],[]],
-
-["comment","The address kit gh-boot loads before any chain: dropFileUrl builds through it.",[],[]],
 
 ["comment",[
 "── fileStats: what a compare's own file list says about itself ─────────────",
@@ -129577,8 +129345,6 @@
 "text\", which is different from a link that 404s."
 ],[],[]],
 
-["comment","And the machine entry cannot clobber a hand entry already placed.",[],[]],
-
 ["comment","The second and third share a date, so title breaks the tie.",[],[]],
 
 ["comment","2026-08-08T00:00Z to 2026-08-09T23:00Z is 1.96 days, which is 1, not 2.",[],[]],
@@ -129587,10 +129353,7 @@
 
 ["comment","One export is not a cadence. Reporting 0 would read as \"exported daily\".",[],[]],
 
-["comment",[
-"The July export was requested 2026-07-06 and its newest chat is the same",
-"day here, but the two are independent: the row reads the frontier."
-],[],[]],
+["comment","Exported a week after its newest chat.",[],[]],
 
 ["comment","At 34 days Claude is inside its observed 35-day gap: due says nothing yet.",[],[]],
 
@@ -131763,8 +131526,8 @@
 ],[],[]],
 
 ["comment",[
-"The deck button's own class attribute, found by the handler that makes it the",
-"deck button. Anchoring on the handler rather than on the class string is the",
+"The deck button's own markup, found by the handler that makes it the deck",
+"button. Anchoring on the handler rather than on a class or a glyph is the",
 "point: a test that grepped for the string could only ever confirm itself."
 ],[],[]],
 
@@ -147283,7 +147046,7 @@
 "browser against a stubbed GitHub.",
 "",
 "md-doc's half is pinned too: the Edit row appears only where the host opted",
-"in with the file as read, at a branch, with a token to write with."
+"in with the file as read, at a branch."
 ],[],[]],
 
 ["comment","kits/md-doc.js sanitizes through DOMPurify, and shows text without it.",[],[]],
@@ -147292,9 +147055,15 @@
 
 ["comment","── The save, against a fake GitHub ─────────────────────────────────────────",[],[]],
 
+["comment","docs/x.md on a GitHub that can branch and open a pull request.",[],["docs/x.md"]],
+
+["comment","Another writer lands between the first read and the write.",[],[]],
+
 ["comment","The index names candidates holding both words; only a real link counts.",[],[]],
 
-["comment","── Files it will not edit, and what an edit sets off ───────────────────────",[],[]]
+["comment","── Files it will not edit, and what an edit sets off ───────────────────────",[],[]],
+
+["comment","The repository's own table reads the same way.",[],[]]
 ]],
 ["node/test/md-history.test.mjs",[
 ["header",[
@@ -147511,6 +147280,11 @@
 "its cards should show."
 ],[],[]],
 
+["comment",[
+"Sanitizing each render, as the page's kits do, would triple the walk's time;",
+"md-tracked-items.test.mjs draws its cards with them."
+],[],[]],
+
 ["comment","A layer's text with some parts left out.",[],[]],
 
 ["comment",[
@@ -147518,6 +147292,8 @@
 "fewer paragraphs only: a closed break is a seam in `inline` and `new`, an",
 "opened one a seam in `old`, and no reading marks a break it shows."
 ],[],[]],
+
+["comment","The cards of `text` against `base`, and what is wrong with them.",[],[]],
 
 ["comment","The edit, and what one undo gives back: the text from before its last step.",[],[]],
 
@@ -157312,29 +157088,7 @@
 
 ["comment","What the boot crawl does: the manifests are fixed and committed elsewhere.",[],[]],
 
-["comment",[
-"Source-level, because the chain runs inside init() against a browser this",
-"harness does not build. The claim is the ORDER (rebuild, then re-read) and",
-"the condition (only on a commit), which is what the save path has always",
-"done and the boot path did not.",
-"The chain moved from init() into the auth watcher on 2026-09-02 (one boot",
-"path instead of two); it now starts from the sidebar promise the watcher",
-"picked, so that is the anchor."
-],[],[]],
-
-["comment",[
-"As a job since 2026-10-15 (gh-boot.js, the job ledger), so the Traffic",
-"pane can name the calls it makes; the crawl inside is unchanged.",
-"Held while the tab is hidden since 2026-12-15 (afterShown, web-tools#2131's",
-"follow-up): a background tab runs the crawl when it is first shown."
-],[],[]],
-
-["comment",[
-"The boot chain is only as true as this return value. Every exit says",
-"something: a skip and an error must not read as a commit.",
-"refreshConfigCache is the single-flight wrapper since 2026-09-02 and",
-"_crawlConfigs the body; the early exits sit in both, the commit in the body."
-],[],[]]
+["comment","The shell's own init(), with the parts of the page this harness lacks left out.",[],[]]
 ]],
 ["node/test/shell-app-view-mark.test.mjs",[
 ["header",[
@@ -157379,26 +157133,9 @@
 
 ["comment","And it goes when the view does, rather than captioning the next screen.",[],[]],
 
-["comment",[
-"The real grammar, not a stand-in: `labelFrom` hangs off the branch",
-"RepoAddress.parse picks, so a stub deciding that would be deciding the",
-"thing under test."
-],[],[]],
-
 ["comment","The reader switched while the canvas was decoding.",[],[]],
 
-["comment","Both are view==='app', so stamp()'s reset never fires between them.",[],[]],
-
-["comment",[
-"Source-level: init() runs against a browser this harness does not build.",
-"The claim is WHERE it is wired. Hanging it off the app-view iframe would",
-"register one listener per load and leak them for the page's lifetime."
-],[],[]],
-
-["comment",[
-"The title is announced on its own, ahead of the icon: gating the cheap",
-"fact on the expensive one would leave the tab unnamed for the fetch."
-],[],[]]
+["comment","Both are view==='app', so stamp()'s reset never fires between them.",[],[]]
 ]],
 ["node/test/shell-branch-addresses.test.mjs",[
 ["header",[
@@ -157428,12 +157165,6 @@
 ],[],[]],
 
 ["comment","The cache says what main declares, which is what the estate rows read.",[],[]],
-
-["comment",[
-"A GH stub for the crawl: the registry's config cache, per-repo manifests at",
-"a ref, the account enumeration, and the registry save. Every construction",
-"and every save is recorded."
-],[],[]],
 
 ["comment",[
 "The crawl commits on the changed LIST rather than the boolean, so the run",
@@ -157539,6 +157270,8 @@
 
 ["comment","Not a restore: nothing moves.",[],[]],
 
+["comment","The page's header, sidebar, main and the two frames, without what they hold.",[],[]],
+
 ["comment",[
 "Question 3: a slug takes a ref the way an address does, and a pinned",
 "address of a slugged page is written back in the slug form."
@@ -157587,10 +157320,8 @@
 ],[],[]],
 
 ["comment",[
-"Serves the two reads the hide path makes (the config cache, and the",
-"registry's own manifest) and records every save.",
-"`fail.read` makes the manifest read throw; `fail.text` serves that text in",
-"place of the manifest."
+"The hide path reads two files, the config cache and the registry's own",
+"manifest, and saves the second."
 ],[],[]],
 
 ["comment","The cache still says nothing is hidden: the crawl has not run.",[],[]],
@@ -157764,12 +157495,7 @@
 "built into the fab, and a contributed copy would show twice."
 ],[],[]],
 
-["comment",[
-"The header carried one for a day and it came out (2026-08-19), leaving the",
-"menu row as the phone's only intake. Asserted because the failure mode is",
-"silent in both directions: a re-added button nobody decided on, or the",
-"handle the fab reaches for quietly renamed."
-],[],[]],
+["comment","The header carried a button for a day and it came out (2026-08-19).",[],[]],
 
 ["comment","---- the parked paste arriving ----",[],[]],
 
@@ -157812,17 +157538,8 @@
 ]],
 ["node/test/shell-leave.test.mjs",[
 ["header",[
-"The app shell's way out of a frame, and the sidebar mark that no longer",
-"opens a menu. Both were held by the visit log's wiring test until the visit",
-"log (kits/visit-log.js) retired on 2026-12-15 with the fab's Visited floor",
-"page; these two checks are about the shell, so they stay."
-],[],[]],
-
-["comment",[
-"The app's mark led the trail and opened a menu (Dashboard, Home on main,",
-"Visited) until 2026-12-12. The mark is now the app switcher, which sits",
-"before the trail in the sidebar's top bar at every width; Home on main",
-"is the fab floor header's house button, and the Visited list is retired."
+"The app shell's way out of a frame, and the mark that leads its sidebar and",
+"its header: the app switcher."
 ],[],[]],
 
 ["comment","At the app level the trail names the app and goes to the dashboard.",[],[]],

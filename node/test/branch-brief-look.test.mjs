@@ -11,9 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, mount, repoRoot, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const HUB = 'mehrlander/web-tools';
@@ -21,9 +19,15 @@ const TIP = '0123456789abcdef0123456789abcdef01234567';
 
 // stage.js is declared by one route, so it is narrow: a branch touching it is
 // ON Stage. repo-activity-cache.js is declared by three (WIDE in kits/route-activity.js),
-// so it is wide: a branch touching
-// only that is NEAR them. Both cases in one changeset, plus a page that renders
-// itself and a lib change with no rebuilt bundle.
+// so it is wide: a branch touching only that is NEAR them. Both cases in one
+// changeset, plus a page that renders itself and a lib change with no rebuilt
+// bundle. app-routes.test.mjs holds the real manifest.
+const ROUTES = `key,address,label,stop,group,what,files,note,tabs,reads,lands
+stage,?view=stage,Stage,Stage,estate,.,lib/alpineComponents/stage.js,,,,
+branches,?view=branches,Branches,Activity,estate,.,lib/kits/repo-activity-cache.js,,,,
+writes,?view=writes,Writes,Activity,estate,.,lib/kits/repo-activity-cache.js,,,,
+lists,?view=lists,Lists,Lists,estate,.,lib/kits/repo-activity-cache.js,,,,
+`;
 const compare = {
   status: 'ahead', ahead_by: 1, behind_by: 0,
   commits: [{ sha: TIP, commit: { author: { date: '2026-08-22T00:00:00Z' }, message: 'work' } }],
@@ -42,9 +46,11 @@ const compare = {
 // no pull request lands on Files, which asks for the compare on arrival, so the
 // wait this row has to survive only exists behind a guide. An empty body keeps
 // the markdown renderer out of jsdom.
-const csv = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 const gh = fakeGH({
-  files: Object.fromEntries(['docs/app-routes.csv', 'docs/vocabularies.csv'].map((p) => [p, csv(p)])),
+  files: {
+    'docs/app-routes.csv': ROUTES,
+    'docs/vocabularies.csv': 'registry,property,value,label,gloss,icon\napp-routes,group,estate,Estate,.,\n',
+  },
   answers: {
     'compare/**': (r) => !/rebuilt/.test(r.path) ? compare : { ...compare, files: [...compare.files,
       { filename: 'dist/app.js', status: 'modified', additions: 200, deletions: 180, patch: '@@ -1 +1 @@' }] },
@@ -67,20 +73,20 @@ const page = async (branch, opts = {}) => {
 };
 const LENT = { facts: { ahead: 2, behind: 0 }, sha: TIP };
 
-const { data } = await page('claude/x');
+const { data, el: lookEl } = await page('claude/x');
 await until(() => data.routeManifest, 'the routes');
 const j = (x) => JSON.parse(JSON.stringify(x));
 
 test('the manifest is read at the BRANCH ref, so a branch that adds a route shows it', () => {
-  assert.ok(data.routeManifest, 'the hub repo gets a manifest');
-  assert.ok(data.routeManifest.routes.length > 15);
+  assert.deepEqual(j(data.routeManifest.routes.map(r => r.key)), ['stage', 'branches', 'writes', 'lists']);
+  assert.deepEqual(gh.reads.filter(r => r.endsWith(':docs/app-routes.csv')), [HUB + '@claude/x:docs/app-routes.csv']);
 });
 
 test('a narrow file puts the branch ON its route; a wide one only NEAR', () => {
   const chips = j(data.routeChips);
   assert.deepEqual(chips.on.map(c => c.key), ['stage']);
   // repo-activity-cache.js carries three routes, so it dates none of them and opens none.
-  assert.ok(chips.nearCount >= 3, 'the wide file brushes every route it is declared by');
+  assert.equal(chips.nearCount, 3, 'the wide file brushes every route it is declared by');
   assert.equal(chips.nearTitle.includes('Stage'), false, 'a route is on one side only');
   assert.ok(chips.nearTitle.includes('lib/kits/repo-activity-cache.js'),
             'the count names the file that caused it');
@@ -94,8 +100,11 @@ test('a narrow file puts the branch ON its route; a wide one only NEAR', () => {
 test('the shared routes collapse to one slot that opens nothing', () => {
   const chips = j(data.routeChips);
   assert.equal('near' in chips, false, 'no per-route rows for the shared set');
-  assert.equal(typeof chips.nearCount, 'number');
   assert.ok(chips.nearTitle.includes('cannot be said to change'));
+  const slots = [...lookEl.querySelectorAll('*')].filter(e => !e.children.length && e.textContent === '+3 shared');
+  assert.equal(slots.length, 1);
+  assert.equal(slots[0].style.display, '');
+  assert.equal(slots[0].closest('a, button'), null);
 });
 
 // The whole point. The Open list's chips walk the page you are already on to

@@ -6,10 +6,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { loadKit, makeWindow } from './bootstrap.mjs';
 import { marked } from 'marked';
 import * as Diff from 'diff';
 import createDOMPurify from 'dompurify';
@@ -22,9 +20,7 @@ window.marked = marked;
 window.GH = { decode: (s) => Buffer.from(String(s), 'base64').toString('utf8') };
 window.Diff = Diff;
 global.DOMParser = window.DOMParser;
-for (const kit of ['guide-render.js', 'swipe-deck.js', 'md-diff.js', 'text-collection.js', 'md-history.js']) {
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
-}
+for (const kit of ['guide-render', 'swipe-deck', 'md-diff', 'text-collection', 'md-history']) loadKit(kit, { window });
 const K = window.mdHistory;
 const sha = value => createHash('sha256').update(value, 'utf8').digest('hex');
 

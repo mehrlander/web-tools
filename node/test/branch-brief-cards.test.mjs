@@ -14,9 +14,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REPO = 'acme/widgets';
 
@@ -29,67 +28,43 @@ const compare = {
   files: [
     { filename: 'lib/a.js', status: 'modified', additions: 3, deletions: 1, patch: '@@ -1 +1 @@' },
     { filename: 'docs/b.md', status: 'added', additions: 9, deletions: 0, patch: '@@ -0,0 +1 @@' },
+    ...['b', 'c', 'd'].map(n => ({ filename: `lib/${n}.js`, status: 'modified', additions: 1, deletions: 0, patch: '@@ -1 +1 @@' })),
   ],
 };
 
-const { window, problems } = makeWindow({
-  html: `<!doctype html><html><body><div id="m"
-           x-data="branchBrief({ repo: '${REPO}', branch: 'feat/x', base: 'main' })"></div></body></html>`,
+const { window, problems } = makeWindow();
+const gh = fakeGH({
+  files: Object.fromEntries(compare.files.map(f => [f.filename, 'x'])),
+  answers: { 'compare/**': compare, pulls: [], commits: [] },
 });
-
-// The kit the view reads (window.BranchBrief), loaded the way the page's
-// gh.load chain arranges it.
-for (const f of ['lib/kits/repo-address.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(window);
-}
-
-const fetched = [];
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
-  async compare() { return compare; }
-  async req() { return []; }
-  async get(p) { fetched.push(this.repo + '@' + this.ref + ':' + p); return { text: 'x' }; }
-}
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
 
-// Mirror startAlpine, plus the collapse plugin the cards' x-collapse needs
-// (branch.html gets it from alpine-bundle's CDN pair), the way
-// pages.test.mjs does it.
-//
 // repo.js is the collision: registering it is what makes `repo` a data
 // provider. file-review.js is the card the branch view mounts.
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-const { default: collapse } = await import('@alpinejs/collapse/dist/module.esm.js');
-window.Alpine = Alpine;
-Alpine.plugin(collapse);
-for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/repo.js',
-                 'lib/alpineComponents/file-review.js', 'lib/alpineComponents/branch-brief.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
-await tick(6);
+await startAlpine(window, ['lib/kits/branch-status.js', 'lib/kits/branch-brief.js', 'lib/alpine-bundle.js',
+  'lib/alpineComponents/repo.js', 'lib/alpineComponents/file-review.js', 'lib/alpineComponents/branch-brief.js'], { plugins: ['collapse'] });
+const { data } = await mount(window, 'branchBrief', { props: { repo: REPO, branch: 'feat/x', base: 'main' } });
 
+const pathOf = (read) => read.slice(read.indexOf(':') + 1);
 const cards = () => [...window.document.querySelectorAll('[x-data^="fileReview"]')];
+await until(() => cards().length > 1 && gh.reads.some(r => pathOf(r) === 'docs/b.md'), 'the first slides and their reads');
 
-test('the branch renders a card per drawn row, from both panels', () => {
-  // Two panels: reviewable files lead in the top pane, and other changed
-  // files follow in the bottom pane.
-  assert.deepEqual(cards().map(el => Alpine.$data(el).path),
+test('the slide in view and its neighbour have cards: the reviewable file, then the first of the others', () => {
+  assert.deepEqual(cards().map(el => window.Alpine.$data(el).path),
     ['docs/b.md', 'lib/a.js']);
 });
 
 test('each card gets the repo as a string, not the repo data provider', () => {
   for (const el of cards()) {
-    const d = Alpine.$data(el);
+    const d = window.Alpine.$data(el);
     assert.equal(typeof d.repo, 'string', 'card repo is a string');
     assert.equal(d.repo, REPO);
   }
 });
 
 test('the ref pair reaches the cards too', () => {
-  const d = Alpine.$data(cards()[0]);
+  const d = window.Alpine.$data(cards()[0]);
   assert.equal(d.ref, 'feat/x');
   assert.equal(d.baseName, 'main');
 });
@@ -99,25 +74,24 @@ test('only the slides near the swiper fetch, whatever the branch holds', () => {
   // bytes, code both sides of its diff. What bounds the cost is the lazy mount,
   // the slide in view and its neighbours, so a long branch reads three files at
   // load rather than all of them. The Files list, where it shows, reads nothing.
-  const cardReads = fetched.filter(f => !f.endsWith(':data/design/content.csv'));
-  const d = Alpine.$data(window.document.getElementById('m'));
-  const near = new Set(d.swipeFiles.slice(0, 2).map(f => f.path));
+  const cardReads = gh.reads.map(pathOf).filter(f => f !== 'data/design/content.csv');
+  assert.equal(data.swipeFiles.length, 5);
+  const near = new Set(data.swipeFiles.slice(0, 2).map(f => f.path));
   assert.ok(cardReads.length > 0, 'the slide in view reads its file');
-  assert.ok(cardReads.every(f => near.has(f.slice(f.lastIndexOf(':') + 1))),
+  assert.ok(cardReads.every(f => near.has(f)),
     'and nothing past its neighbour was read: ' + JSON.stringify(cardReads));
-  assert.ok(fetched.some(f => f.endsWith(':data/design/content.csv')),
+  assert.ok(gh.reads.map(pathOf).includes('data/design/content.csv'),
     'and the pane still makes its one registry probe');
 });
 
 test('a card addresses the real repo when it does fetch', async () => {
-  // The trap this file exists for: `this.repo` inside an x-data expression can
-  // resolve to the `repo` DATA PROVIDER, and every contents call then addresses
-  // a function. The fetch is now deliberate rather than automatic, so provoke
-  // it the way a reader would, by asking for the diff.
-  Alpine.$data(cards()[0]).setTab('diff');
-  await tick(4);
-  assert.ok(fetched.length, 'choosing Diff fetches both sides');
-  for (const spec of fetched) assert.ok(spec.startsWith(REPO + '@'), spec);
+  // `this.repo` inside an x-data expression can resolve to the `repo` DATA
+  // PROVIDER, and every contents call then addresses a function. Paging on
+  // mounts one more card, which reads both sides of its diff.
+  gh.reads.length = 0;
+  data.go(1);
+  await until(() => gh.reads.length > 1, 'both sides of the third file');
+  assert.deepEqual([...new Set(gh.reads)].sort(), [REPO + '@feat/x:lib/b.js', REPO + '@main:lib/b.js']);
 });
 
 test('mounting the branch view is quiet', () => {
