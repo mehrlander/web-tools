@@ -8,7 +8,7 @@ import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 const { window, notes, refused, open } = await mapPage();
 const { document } = window;
 window.CSS ??= { escape: (s) => String(s).replace(/[^\w-]/g, (c) => '\\' + c) };
-if (!window.Programs) runLib(window, 'lib/alpineComponents/program.js');
+if (!window.Programs) runLib(window, 'lib/kits/programs.js');
 window.marked = (await import('marked')).marked;
 window.DOMPurify = (await import('dompurify')).default(window);
 runLib(window, 'lib/kits/doc-kinds.js', 'lib/kits/md-doc.js');
