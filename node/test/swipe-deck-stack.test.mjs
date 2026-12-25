@@ -20,33 +20,17 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, runLib, tick, until } from './bootstrap.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))();
-const sd = window.swipeDeck;
+const { window } = makeWindow();
+fakeLayout(window, { width: 400 });
+const { swipeDeck: sd } = runLib(window, 'lib/kits/swipe-deck.js');
 
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
-
-// A TRACK THAT CAN ACTUALLY BE DRIVEN, which this file needed all along.
-// jsdom has no layout and no Element.prototype.scrollTo, so `go()` threw inside
-// jsdom's event dispatch on every arrow key. The throw was invisible: node
-// printed it as a diagnostic and still counted the file green, and the one
-// assertion that depended on it ("the branch deck did not step") passed for the
-// wrong reason, since nothing had stepped at all. It surfaced on CI 2026-08-23,
-// where the same uncaught error landed inside the run's accounting and failed
-// it, on a tree whose only change was elsewhere. Six lines of geometry make the
-// track real, the same shape file-deck.test.mjs already uses.
-Object.defineProperty(window.Element.prototype, 'clientWidth', { value: 400, configurable: true });
-window.Element.prototype.scrollTo = function ({ left }) {
-  Object.defineProperty(this, 'scrollLeft', { value: left, configurable: true, writable: true });
-  this.dispatchEvent(new window.Event('scroll'));
-};
+// The deck draws and reports on an animation frame; one asked for after it runs after it.
+const frame = () => new Promise((r) => window.requestAnimationFrame(r));
 const deck = (title, count = 3, extra = {}) =>
   sd.open({ count, title, render: (i, el) => { el.textContent = title + ' ' + i; }, ...extra });
-const key = (k) => window.dispatchEvent(Object.assign(new window.KeyboardEvent('keydown', { key: k })));
+const key = (k) => window.dispatchEvent(new window.KeyboardEvent('keydown', { key: k }));
 const pop = () => window.dispatchEvent(new window.Event('popstate'));
 // The kit's stable hook, not its Tailwind frame: the overlay's inset classes
 // became variables when the takeover moved into the app's view pane, and this
@@ -56,54 +40,51 @@ const overlays = () => window.document.body.querySelectorAll('.sd-overlay').leng
 // Array prototype and deepEqual fails on identity alone (the estate suites hit
 // the same wall). Compare the titles as one string.
 const titles = () => sd.stack.map(d => d.title).join(',');
+// Leaving through the page's history, which answers later.
+const left = (n) => until(() => sd.stack.length === n, n + ' decks to be left open');
 
 test('opening pushes onto the stack; the last one opened is the top', async () => {
   const outer = deck('branches');
-  await tick();
   assert.equal(sd.stack.length, 1);
   assert.equal(sd.top(), outer);
   assert.equal(outer.onTop, true);
 
   const inner = deck('files', 4);
-  await tick();
   assert.equal(sd.stack.length, 2);
   assert.equal(sd.top(), inner);
   assert.equal(outer.onTop, false, 'the parent is still open, it is just not the one being read');
   assert.equal(overlays(), 2, 'both are in the DOM; the child simply covers the parent');
+  inner.drop(); outer.drop();
 });
 
-test('one Back pops one deck, and the parent is still there underneath', async () => {
+test('one Back pops one deck, and the parent is still there underneath', () => {
+  deck('branches'); deck('files', 4);
   pop();
-  await tick();
   assert.equal(sd.stack.length, 1, 'the child left');
   assert.equal(sd.top().title, 'branches', 'and the parent is what the reader is back on');
   assert.equal(overlays(), 1);
 
   pop();
-  await tick();
   assert.equal(sd.stack.length, 0, 'a second Back leaves the last one too');
   assert.equal(overlays(), 0);
 });
 
 test('only the top deck answers a key', async () => {
   const outer = deck('branches', 5);
-  await tick();
   const inner = deck('files', 5);
-  await tick();
   const outerAt = outer.deck.active();
 
   key('ArrowRight');
-  await tick(3);
+  await frame();
   assert.equal(inner.deck.active(), 1, 'the file deck, being on top, took the key');
   assert.equal(outer.deck.active(), outerAt,
     'the branch deck did not step under a key meant for the file deck');
 
   key('Escape');
-  await tick(3);
+  await left(1);
   assert.equal(sd.stack.length, 1, 'Escape dismissed the child only');
   assert.equal(sd.top(), outer);
-  outer.close();
-  await tick(3);
+  outer.drop();
 });
 
 // Leaving a level takes the levels above it. Nothing in the app closes a
@@ -112,13 +93,12 @@ test('only the top deck answers a key', async () => {
 // enough that the answer belongs in the kit rather than in each caller's care.
 test('leaving a deck leaves everything stacked on it', async () => {
   const a = deck('a'), b = deck('b'), c = deck('c');
-  await tick();
   assert.equal(sd.stack.length, 3);
   b.close();                      // the middle one, by its own handle
-  await tick(5);
+  await left(1);
   assert.equal(titles(), 'a', 'b and the c above it both went');
   assert.equal(sd.top(), a);
-  a.close(); await tick(5);
+  a.close(); await left(0);
   assert.equal(sd.stack.length, 0);
 });
 
@@ -126,26 +106,22 @@ test('leaving a deck leaves everything stacked on it', async () => {
 
 test('drill: the dismiss button becomes a back chevron, since it returns', async () => {
   const parent = deck('claude/some-branch');
-  await tick();
   const child = sd.drill(parent, { count: 2, title: 'app.js', render: () => {} });
-  await tick();
 
   const btn = child.el.querySelector('button[aria-label="Back"]');
   assert.ok(btn, 'a drilled deck says Back, not Close');
   assert.ok(btn.querySelector('.ph-caret-left'), 'and shows the chevron');
   assert.ok(!parent.el.querySelector('button[aria-label="Back"]'),
     'the root still closes, because that is what it does');
-  child.close(); await tick(3); parent.close(); await tick(3);
+  child.drop(); parent.drop();
 });
 
 test('drill: the parent is the head of the child’s breadcrumb', async () => {
   const parent = deck('claude/some-branch');
-  await tick();
   const child = sd.drill(parent, { count: 2, title: 'app.js', subtitle: 'lib/', render: () => {} });
-  await tick();
   assert.equal(child.el.querySelector('h1 + p').textContent, 'claude/some-branch · lib/',
     'the crumb says where you are on both levels, and offers to change neither');
-  child.close(); await tick(3); parent.close(); await tick(3);
+  child.drop(); parent.drop();
 });
 
 // ── eviction ─────────────────────────────────────────────────────────────────
@@ -159,53 +135,42 @@ test('drill: the parent is the head of the child’s breadcrumb', async () => {
 // same eleven steps, so it was never a download; it just got slower the longer
 // you read.
 
-// jsdom has no layout and no scrollTo, and the deck computes in units of the
-// track's width. Six lines make the track real enough to page.
-const drivable = (core, width = 400) => {
-  const t = core.track;
-  Object.defineProperty(t, 'clientWidth', { value: width, configurable: true });
-  let left = 0;
-  Object.defineProperty(t, 'scrollLeft', { configurable: true, get: () => left, set: v => { left = v; } });
-  t.scrollTo = ({ left: v }) => { left = v; t.dispatchEvent(new window.Event('scroll')); };
-  return core;
-};
-
 test('a cold late-result address builds only its own neighbourhood', async () => {
   const built = [];
-  const c = drivable(sd.core(67, i => built.push(i), { start: 66 }));
+  const c = sd.core(67, i => built.push(i), { start: 66 });
   c.go(66, 'instant');
-  await tick(3);
+  await frame();
   assert.deepEqual(built.slice().sort((a, b) => a - b), [65, 66]);
   assert.equal(c.builtCount, 2, 'the first two unrelated records must not be fetched');
 });
 
 test('a slide the reader has left is emptied, and rebuilt on return', async () => {
   const built = [], freed = [];
-  const c = drivable(sd.core(8, (i, el) => { built.push(i); el.textContent = 'slide ' + i; },
-                             { keep: 1, release: (i) => freed.push(i) }));
-  await tick(3);
+  const c = sd.core(8, (i, el) => { built.push(i); el.textContent = 'slide ' + i; },
+                    { keep: 1, release: (i) => freed.push(i) });
+  await frame();
   assert.equal(c.builtCount, 2, 'open builds the first slide and its neighbour');
 
   c.go(4);
-  await tick(3);
+  await frame();
   assert.deepEqual(freed.slice().sort(), [0, 1], 'the slides two behind are let go');
   assert.equal(c.builtCount, 3, 'and what is held is the reader’s slide and its neighbours');
   assert.equal(c.track.children[0].textContent, '', 'the far slide is empty DOM, not a live tree');
 
   const seen = built.length;
   c.go(0);
-  await tick(3);
+  await frame();
   assert.ok(built.slice(seen).includes(0), 'coming back renders it again');
   assert.equal(c.track.children[0].textContent, 'slide 0');
 });
 
 test('one slide of hysteresis, so a step back does not rebuild', async () => {
   const built = [];
-  const c = drivable(sd.core(8, (i) => built.push(i), { keep: 2 }));
-  await tick(3);
-  c.go(2); await tick(3);
+  const c = sd.core(8, (i) => built.push(i), { keep: 2 });
+  await frame();
+  c.go(2); await frame();
   const seen = built.length;
-  c.go(1); await tick(3);
+  c.go(1); await frame();
   assert.equal(built.length, seen, 'slide 1 was still held, so nothing was rendered twice');
 });
 
@@ -213,23 +178,21 @@ test('closing lets every slide go, not just the far ones', async () => {
   const freed = [];
   const d = sd.open({ count: 4, title: 'x', render: (i, el) => { el.textContent = String(i); },
                       release: (i) => freed.push(i) });
-  await tick(3);
+  await frame();
   assert.equal(d.deck.builtCount, 2);
-  d.close();
-  await tick(5);
+  d.drop();
   assert.deepEqual(freed.slice().sort(), [0, 1],
     'a deck that leaves takes its live slides with it, which is where a mount’s references are handed back');
 });
 
 test('the header is writable, which is how a deck follows its own slides', async () => {
   const d = deck('one');
-  await tick();
   d.setTitle('two');
   d.setSubtitle('a · b');
   assert.equal(d.title, 'two');
   assert.equal(d.el.querySelector('h1').textContent, 'two');
   assert.equal(d.el.querySelector('h1 + p').textContent, 'a · b');
-  d.close(); await tick(3);
+  d.drop();
 });
 
 const fire = (el) => el.dispatchEvent(new window.Event('click', { bubbles: true }));
@@ -240,14 +203,13 @@ const fire = (el) => el.dispatchEvent(new window.Event('click', { bubbles: true 
 // invention; making it the kit's means every deck has it.
 test('a click on the ground beside the panel dismisses, a click inside does not', async () => {
   const d = deck('one');
-  await tick(3);
 
   fire(d.el.querySelector('h1'));
-  await tick(3);
+  await tick();
   assert.ok(d.el.isConnected, 'a click on the header is a click in the deck, not out of it');
 
   fire(d.el);
-  await tick(5);
+  await left(0);
   assert.ok(!d.el.isConnected, 'a click on the overlay itself leaves');
 });
 
@@ -256,14 +218,11 @@ test('a click on the ground beside the panel dismisses, a click inside does not'
 // apart: the event's target is the element it was dispatched on.
 test('only the topmost deck answers a click on the ground', async () => {
   const under = deck('under');
-  await tick(3);
   const over = sd.drill(under, { count: 2, title: 'over', render: (i, el) => { el.textContent = String(i); } });
-  await tick(3);
 
   fire(under.el);
-  await tick(5);
+  await tick();
   assert.ok(under.el.isConnected, 'the deck beneath does not leave while another is on top');
 
-  over.close(); await tick(3);
-  under.close(); await tick(3);
+  over.drop(); under.drop();
 });

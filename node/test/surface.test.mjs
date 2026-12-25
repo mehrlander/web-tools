@@ -36,6 +36,7 @@ const V1 = {
     { kind: 'github_blob', title: 'by url', url: 'https://github.com/me/proj/blob/v2/lib/b.js' },
   ],
 };
+const AS_WRITTEN = JSON.stringify(V1); // before any case reads it
 
 test('a v1 document reads as v2, and says it was v1', () => {
   const s = S.read(V1);
@@ -62,9 +63,8 @@ test('kind splits into type and target.source', () => {
 });
 
 test('reading a v1 file does not rewrite it', () => {
-  const before = JSON.stringify(V1);
   S.read(V1);
-  assert.equal(JSON.stringify(V1), before, 'normalization is for display, in memory only');
+  assert.equal(JSON.stringify(V1), AS_WRITTEN, 'normalization is for display, in memory only');
 });
 
 test('a v2 document passes through', () => {

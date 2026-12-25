@@ -17,16 +17,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { deckGeometry, makeWindow, runLib, until } from './bootstrap.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))();
-const sd = window.swipeDeck;
-window.Element.prototype.scrollTo = function(){};
-window.Element.prototype.scrollIntoView = function(){};
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
+const { window } = makeWindow();
+const { swipeDeck: sd } = runLib(deckGeometry(window), 'lib/kits/swipe-deck.js');
 const span = (text) => { const s = window.document.createElement('span'); s.textContent = text; return s; };
 
 // A deck whose slides hand their setChrome out, so the test can call it.
@@ -35,7 +29,7 @@ const deck = async () => {
   const h = sd.open({ count: 3, title: 'Caller title', subtitle: 'caller sub',
                       render: (i, slide, ctx) => { sets[i] = ctx.setChrome; } });
   // Slides are built on the first animation frame.
-  for (let n = 0; n < 20 && !(sets[0] && sets[1]); n++) await tick();
+  await until(() => sets[0] && sets[1], 'the first two slides');
   const head = h.el.querySelector('.sd-header');
   const title = head.querySelector('h1');
   return { h, sets, head, title, sub: title.nextElementSibling };
@@ -86,5 +80,12 @@ test('each slide\'s chrome shows only while that slide is active', async () => {
   assert.ok(!head.contains(field));
   sets[0]({ sub: span('first slide') });
   assert.equal(sub.textContent, 'first slide');
+  h.deck.go(1);
+  await until(() => head.contains(field));
+  assert.equal(sub.textContent, 'second slide', 'a swipe brings the next slide\'s own');
+  assert.ok(head.contains(field));
+  h.deck.go(2);
+  await until(() => !head.contains(field));
+  assert.equal(sub.textContent, 'caller sub', 'and a slide with none has the caller\'s');
   h.drop();
 });

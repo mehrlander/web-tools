@@ -81,6 +81,7 @@ test('module, assembly, and dot-source references retain expressions without res
     "using module './Utilities.psm1'",
     "Add-Type -AssemblyName 'PresentationFramework'",
     "Add-Type -TypeDefinition 'class Fake {}'",
+    "Add-Type 'class AlsoFake {}'",
     '# Import-Module Not-Real',
     '$example = "Import-Module Also-Not-Real"',
   ].join('\n');
@@ -125,6 +126,7 @@ test('ternary and null-coalescing observations skip the Where-Object alias, scop
     '$value = if ($ready) { 1 } else { 2 }',
     '$path = C:\\Temp\\out.txt; $script:total ??= 0',
     '$size = ($file.Length -gt 0) ? "$($file.Length) bytes" : \'empty\'',
+    'Write-Host Ready ? $script:name',
   ].join('\r\n');
   assert.deepEqual(inspect(source).diagnostics.map(d => [d.rule, d.line]), [
     ['ps51-ternary', 1], ['ps51-null-coalescing', 5], ['ps51-null-coalescing', 6], ['ps51-null-coalescing-assignment', 11], ['ps51-ternary', 12],

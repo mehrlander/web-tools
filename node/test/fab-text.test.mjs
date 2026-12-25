@@ -236,7 +236,7 @@ test('the app gate reads words per run, which is the signal that separates', asy
   // document-like page in the estate at 2% and an app at 9%, inverting the
   // separation, so it must not be what the gate reads. A document with no
   // buttons at all has a chrome share of zero and is still a document.
-  assert.equal(prose.chromeShare, 0);
+  assert.equal(prose.chrome, 0);
   assert.ok(prose.perRun >= 6,
     'a zero chrome share must not be readable as evidence either way');
 });
@@ -351,9 +351,8 @@ test('named paths include code spans; bare paths do not', async () => {
   // Joined, not deep-compared: fab.js runs inside the jsdom realm, so the
   // arrays it returns have jsdom's Array prototype and assert/strict's
   // deepEqual compares prototypes before contents.
-  assert.equal([...r.named].join('|'),
-    'docs/loader.md|docs/text-tools.md|lib/kits/annotate.js',
-    'every path named anywhere is a candidate, sorted and deduplicated');
+  assert.equal(d._unregistered(r.body, [], new Map()).map(o => o.path).join('|'),
+    'docs/text-tools.md|lib/kits/annotate.js', 'what the prose names is looked up, sorted, a code span included');
 });
 
 // The registry stubs, as the CSV text each registry really holds, so the reader
