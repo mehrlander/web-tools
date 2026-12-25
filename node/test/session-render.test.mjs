@@ -302,6 +302,25 @@ test('a Bash arg is fenced as bash so it reads as a command', () => {
   assert.match(call.md, /```bash\nls sessions\/\n```/);
 });
 
+test('a body holding a fence of its own stays one block', () => {
+  const md = '# Notes\n\n````md\ninner\n````\n\n```js\n1\n```';
+  const [turn] = turns({ schema: 4, calls: [{ at: at(1), name: 'Read', ok: true, body: md }] }).filter(t => t.role === 'tool');
+  assert.equal(turn.parts.body, '`````\n' + md + '\n`````');
+});
+
+test('one of a thing is counted in the singular, and a list cut short says so', () => {
+  assert.match(describe({ schema: 4, exchanges: 1, calls_total: 1, agents_total: 1 }).subtitle, /1 ask  ·  1 call  ·  1 agent$/);
+  const tools = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['Tool' + i, 12 - i]));
+  assert.match(turns({ schema: 4, tools }).at(-1).md, /`Tool9` — 3\n\n\*2 more not shown\.\*/);
+});
+
+test('in a session of several days, the first row of each day names it', () => {
+  const asks = ['2026-08-07T17:00:00Z', '2026-08-07T17:30:00Z', '2026-08-09T17:30:00Z'];
+  const days = (list) => outline({ schema: 4, prompts: list.map(t => ({ at: t, text: 'ask' })) }).map(r => r.day);
+  assert.deepEqual(days(asks), ['Aug 7', '', 'Aug 9']);
+  assert.deepEqual(days(asks.slice(0, 2)), ['', ''], 'one day needs no name');
+});
+
 test('describe carries the facts the deck header needs', () => {
   const d = describe(REC);
   assert.match(d.title, /Do we capture session content/);
@@ -732,7 +751,7 @@ test('find uses term matching, not phrase order or regular expressions', () => {
   assert.equal(find(r, 'merge guide').hits[0].allTerms, true);
   assert.equal(find(r, 'a.*b').total, 1);
   assert.equal(find(findRecord([say('axxxb', 0)]), 'a.*b').total, 0);
-  assert.equal(find(r, '"merge guide"').total, 0, 'quotes are literal, not an undocumented phrase mode');
+  assert.equal(find(r, '"merge guide"').hits[0].allTerms, true, 'quotes are no phrase mode');
 });
 
 test('find path normalization agrees with SessionIndex with and without that kit loaded', () => {
@@ -740,7 +759,7 @@ test('find path normalization agrees with SessionIndex with and without that kit
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-index.js'), 'utf8'))(w);
   const r = findRecord([say('Read lib/kits/estate-search.js and .claude/uploads/ROW_V.', 0)]);
   const shard = w.SessionIndex.buildShard({ sample: w.SessionIndex.tokens(w.SessionIndex.docText(r)) });
-  for (const query of ['.claude/uploads/', 'SEARCH.JS', '/lib/kits/ row_v', '.js', '..', 'lib /']) {
+  for (const query of ['.claude/uploads/', 'SEARCH.JS', '/lib/kits/ row_v', '.js', '..', 'lib /', '(ROW_V),', '#estate-search']) {
     const fallback = find(r, query);
     window.SessionIndex = w.SessionIndex;
     let loaded;
@@ -752,7 +771,7 @@ test('find path normalization agrees with SessionIndex with and without that kit
 });
 
 test('empty and normalized-empty AND queries return an explicit empty result', () => {
-  for (const query of ['', ' \n\t ', null, undefined, '///', 'merge /']) {
+  for (const query of ['', ' \n\t ', null, undefined, '///', '( # )']) {
     assert.deepEqual(find(REC, query), { terms: [], hits: [], total: 0, occurrenceTotal: 0, matchedTerms: [], allTerms: false });
   }
   const none = find(REC, 'not-captured');
@@ -819,6 +838,9 @@ test('find and the session index agree on which prompts answer a search', () => 
   const w = {};
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-index.js'), 'utf8'))(w);
   assert.deepEqual([...window.sessionRender.FIND_TECHNICAL], [...w.SessionIndex.TECHNICAL]);
+  const cache = readFileSync(path.join(repoRoot, 'lib/kits/repo-sessions-cache.js'), 'utf8');
+  const third = /\[('guardian_review',[^\]]*)\]\.includes\(p\?\.origin/.exec(cache)[1].match(/\w+/g);
+  assert.deepEqual(third, [...window.sessionRender.FIND_TECHNICAL]);
   for (const origin of [undefined, 'peer', 'task_notification', 'task-notification', 'system', 'developer', 'harness', 'subagent', 'guardian_review'])
     for (const as of [origin, { kind: origin }]) {
       const r = findRecord([say('A zebra brief.', 0, origin ? { origin: as } : {})], [say('Done.', 1)]);
@@ -989,7 +1011,7 @@ test('source marking shares find eligibility, normalization and empty-query hand
     files: { 'needle.md': { read: 1 } },
   });
   for (const [query, start, count] of [['NEEDLE', 0, 2], ['/.claude/uploads/', 0, 1],
-    ['needle', 1, 0], ['needle', 2, 0], ['', 0, 0], ['needle /', 0, 0]]) {
+    ['needle', 1, 0], ['needle', 2, 0], ['', 0, 0], ['needle /', 0, 2], ['/', 0, 0]]) {
     const { dom, host, built } = await renderFindDeck(r, query, start);
     try {
       assert.equal(host.querySelectorAll('[data-session-prose-match]').length, count, `${query}, card ${start}`);

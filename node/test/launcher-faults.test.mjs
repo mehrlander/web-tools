@@ -103,7 +103,8 @@ test('a kit that does not load is noted by its name, and asked for again', async
   let asked = 0;
   window.gh = { load: async (p, o) => { asked++; assert.equal(o.retry, true); throw new Error('dropped'); } };
   await assert.rejects(d._need('kits/none.js', 'None'), /kits\/none\.js did not load/);
-  assert.deepEqual(notes, ['kits/none.js did not load']);
+  // Its own notes only: the crash report of the trail taken above is filed late, and can land here.
+  assert.deepEqual(notes.filter(n => n.includes('none.js')), ['kits/none.js did not load']);
   await assert.rejects(d._need('kits/none.js', 'None'));
   assert.equal(asked, 4);
 });

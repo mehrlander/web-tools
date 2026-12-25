@@ -592,3 +592,12 @@ test('a row with no transcript says so rather than inventing a line', () => {
   const r = row(12, 2, [0, 60]);                  // beats, no turns, no ask
   assert.match(data.railTurnNote(r, data.railTurns(r)[0]).note, /^No text for this turn/);
 });
+
+test('a clock names a turn only within one day', () => {
+  scope('week');
+  // The same minute a day apart: the clock cannot say which of the two it is.
+  const r = { ...spoken([0, 30, 1470], [['u', 'Second question', 30]], 'Opening ask'), started: at(48), ended: at(20) };
+  const turns = data.railTurns(r);
+  assert.equal(data.railTurnNote(r, turns[0]).note, 'Opening ask');
+  assert.match(data.railTurnNote(r, turns[2]).note, /^No text for this turn/);
+});

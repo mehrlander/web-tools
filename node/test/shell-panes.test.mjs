@@ -66,43 +66,22 @@ test('a repo view is not a carousel stop', () => {
   }
 });
 
-// The same drift one level down, and it fails more quietly still. A pill is a
-// button that calls goSub('key'); goSub is a chain of `if (key === …)` arms,
-// each naming a method on the shell. Miss the arm and the pill is DEAD: it
-// renders, the `tab` getter recognizes the key, the pane is written, and the
-// tap does nothing whatever. State shipped that way on 2026-08-23 when it
-// moved from a nav stop of its own into Activity's pill row, because every
-// list naming the set was updated except the one that acts on it.
-const pillKeys = () => new Set(
-  [...estateSrc.matchAll(/goSub\('([a-z][a-z-]*)'\)/g)].map(m => m[1]));
+// The same drift one level down, and it fails more quietly still. A tab in
+// Activity's row names the shell method that opens its pane (PANES, estate.js).
+// A name the shell does not have is a dead tab: it renders and its tap does
+// nothing.
+const PANES = new Function(estateSrc.match(/const TALL = .*;/)[0] + estateSrc.match(/const PANES = \[\n[\s\S]*?\n    \];/)[0] + 'return PANES;')();
 
-// The estate component as Alpine would make it, beside this window.
-const estate = (win) => {
-  let make;
-  const document = { addEventListener: (type, fn) => { if (type === 'alpine:init') fn(); } };
-  new Function('window', 'document', 'Alpine', estateSrc)(win, document, { data: (name, fn) => { if (name === 'estate') make = fn; } });
-  return make();
-};
-
-test('every pill tap calls a method the shell defines', () => {
-  const { shell, win } = makeShell(), tap = estate(win);
-  assert.ok(pillKeys().size >= 10, 'the pills are found');
-  for (const key of pillKeys()) {
-    let called = '';
-    win.__app = new Proxy(shell, { get: (s, method) => { called = method; assert.equal(typeof s[method], 'function', `goSub('${key}') calls shell.${method}(), which the shell does not define`); return () => {}; } });
-    tap.goSub(key);
-    assert.ok(called, `goSub('${key}') has no arm: the pill renders and does nothing`);
-  }
-});
-
-test('every pill tap lands on its own pane, not merely on a method that exists', () => {
-  for (const key of pillKeys()) {
-    const { shell, win } = makeShell();
+test('every Activity tab opens its own pane', () => {
+  assert.ok(PANES.length > 6);
+  assert.equal(new Set(PANES.map((p) => p.key)).size, PANES.length);
+  for (const { key, go, args = [] } of PANES) {
+    const { shell } = makeShell();
     shell.view = 'repos';
     shell.syncUrl = () => {}; shell.checkCache = () => {}; shell.hasToken = () => false;
-    win.__app = shell;
-    estate(win).goSub(key);
-    assert.equal(shell.view, key, `goSub('${key}') did not open the ${key} pane`);
+    assert.equal(typeof shell[go], 'function', `${key} calls shell.${go}(), which the shell does not define`);
+    shell[go](...args);
+    assert.equal(shell.view, key, `shell.${go}() did not open the ${key} pane`);
   }
 });
 

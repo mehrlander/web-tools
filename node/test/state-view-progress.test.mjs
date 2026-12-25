@@ -101,6 +101,12 @@ test('each row reads its own slot, and one crawl running lights one row', () => 
   // The configs row is untouched by either.
   assert.equal(data.progLabel(row('configs')), '');
   assert.equal(data.progPct(row('configs')), 0);
+  // Nor by the Activity crawl, which File names is read by and has no slot of its own in.
+  put('activity', { verb: 'Scanning branches', unit: 'repos', done: 1, total: 2, active: [] });
+  shell.activityRefreshing = true;
+  assert.equal(data.progLabel(row('files')), '');
+  assert.deepEqual(Array.from(data.rows.filter((r) => data.busy(r)), (r) => r.key), ['activity', 'files']);
+  shell.activityRefreshing = false;
 });
 
 test('an unpooled fan-out counts without naming: the line ends after the count', () => {
@@ -120,8 +126,8 @@ test('the wire tail reads the newest GitHub call, verbatim past the host', () =>
     { url: 'https://api.github.com/repos/me/home/commits?sha=main', method: 'GET', status: 200 },
     // A font arriving mid-crawl is a true row and a misleading one: this row is
     // about the crawl, so only the API counts.
-    { url: 'https://cdn.jsdelivr.net/npm/phosphor.woff2', method: 'GET', status: 200 },
     { url: 'https://api.github.com/repos/me/home/git/trees/main?recursive=1', method: 'GET', status: 200 },
+    { url: 'https://cdn.jsdelivr.net/npm/phosphor.woff2', method: 'GET', status: 200 },
   ];
   window.__trafficTotals = { calls: 41 };
   data.wireAt = 1;                       // the traffic event's tick

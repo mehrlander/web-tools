@@ -50,12 +50,13 @@ test('a kit that keeps io.js ready fetches it as it loads, and copies through it
   // Fetched when the kit loads, never inside the click: a write has to run in
   // the gesture that asked for it, and an await before it can spend the user
   // activation Safari counts. The other kits that call io.copy (brief,
-  // fab-peek, fab-take) load it on the way to their first copy.
-  for (const name of ['chat-render.js', 'vanilla-demo.js', 'md-doc.js', 'row-menu.js', 'json-explorer.js']) {
+  // fab-peek, fab-take) load it on the way to their first copy, and md-edit.js
+  // is loaded by md-doc.js, which has fetched it.
+  for (const name of ['chat-render.js', 'vanilla-demo.js', 'md-doc.js', 'row-menu.js', 'json-explorer.js', 'md-edit.js']) {
     const { window } = makeWindow(), loads = [], copied = [];
     window.gh = { load: async (p) => { loads.push(p); } };
     runLib(window, `${KITS}/${name}`);
-    assert.ok(loads.includes('kits/io.js'), name + ' fetches io.js at load time');
+    assert.ok(name === 'md-edit.js' || loads.includes('kits/io.js'), name + ' fetches io.js at load time');
     window.io = { copy: async (text) => { copied.push(text); return true; } };
     const copyText = new Function('window', lift(readFileSync(join(repoRoot, KITS, name), 'utf8'), 'copyText') + 'return copyText;')(window);
     copyText('held text');

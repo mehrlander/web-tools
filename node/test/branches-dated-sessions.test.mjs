@@ -154,7 +154,7 @@ test('a failure AFTER the order worked is raised, not retried away', async () =>
   const gh = new GH({ repo: 'me/home' });
   let n = 0;
   gh.graphql = async (query, vars) => {
-    if (++n === 1) return { repository: { refs: PAGES[1] } };   // one page, succeeds
+    if (++n !== 2) return { repository: { refs: PAGES[1] } };   // one page, succeeds, as a retry would
     throw new Error('502 upstream');
   };
   await gh.branchesDatedSessions();                              // primes the flag

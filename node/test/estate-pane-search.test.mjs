@@ -65,7 +65,7 @@ const Alpine = await startAlpine(window, [
 const data = Alpine.$data(window.document.getElementById('es'));
 // The Chats pane is its own component (chats-view.js), mounted inside the
 // estate on the first visit; the query stays the estate's, so tests write it on `data`.
-data.chatsSeen = true;
+data.openedPanes.chats = true;
 const chats = await until(() => Alpine.$data(window.document.querySelector('[x-data^="chatsView"]')), 'the Chats pane mounts');
 
 const DAY = 864e5;
@@ -394,6 +394,23 @@ test('each pill counts its own pane, and no query means no counts', () => {
   data.activityQuery = 'laughing-planck';
   assert.equal(data.activityCounts.branches, 1);
   assert.equal(data.activityCounts.sessions, 0);
+});
+
+test('Show all leaves nothing hidden that the pill counts', () => {
+  seedSessions();
+  const view = window.__app.view;
+  window.__app.view = 'sessions';
+  data.sessionLaunched = 'only';
+  data.sessionRepoFilter = 'nowhere';
+  data.activityQuery = 'allotment';
+  assert.equal(data.sessionNodes.length, 0);
+  data.showQueryIn('sessions');
+  assert.equal(data.sessionNodes.length, data.activityCounts.sessions);
+  const hidden = data.sessionNodes[0].row.repos[0].name;
+  window.__app.estateHidden = ['me/' + hidden]; window.__app.estateHiddenReady = true;
+  try {
+    assert.equal(data.activityCounts.sessions, 0, 'a session of a hidden repo is one no tap can show');
+  } finally { window.__app.estateHiddenReady = false; window.__app.view = view; data.activityQuery = ''; }
 });
 
 test('the long lists draw a page at a time, and a new question starts at the top', async () => {

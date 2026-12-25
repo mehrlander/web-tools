@@ -362,6 +362,7 @@ test('every kind joins to the mechanisms and routes beside it', () => {
 test('the kinds table and the viewer classifier agree', () => {
   const fromTable = Object.fromEntries(
     manifest.kinds.filter(k => k.view).map(k => [k.kind, k.view]));
+  assert.deepEqual(['csv', 'tsv'].map(ext => ViewRegistry.KIND({ ext })), ['delimited', 'delimited']);
   assert.deepEqual({ ...ViewRegistry.KIND_VIEW }, fromTable,
     'docs/routes-kinds.csv and ViewRegistry.KIND_VIEW have drifted; the CSV is the owner');
 

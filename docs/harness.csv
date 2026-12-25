@@ -269,7 +269,7 @@ node/render/scenarios/fab-prompts-page.mjs,,node/render/scenarios,39,driver,,no,
 node/render/scenarios/fab-questions-page.mjs,,node/render/scenarios,40,driver,,no,no,no
 node/render/scenarios/fab-radial.mjs,,node/render/scenarios,140,driver,,no,no,no
 node/render/scenarios/fab-recent.mjs,,node/render/scenarios,79,driver,,no,no,no
-node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,52,driver,,no,no,no
+node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/fab-ring-grow.mjs,,node/render/scenarios,91,driver,,no,no,no
 node/render/scenarios/fab-ring-home.mjs,,node/render/scenarios,47,driver,,no,no,no
 node/render/scenarios/fab-search-page.mjs,,node/render/scenarios,61,driver,,no,no,no

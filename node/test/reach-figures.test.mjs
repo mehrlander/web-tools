@@ -44,6 +44,7 @@ test('the field lights the matched files and hands back points for hit testing',
   assert.equal(f.points.length, 2);
   assert.equal((f.svg.match(/var\(--color-accent\)/g) || []).length, 1);
   assert.equal(F.nearest(f.points, f.points[1].x + 2, f.points[1].y, 5).f.p, 'b.md');
+  assert.equal(F.nearest(f.points, f.points[0].x, f.points[0].y, 1000).f.p, 'a.md', 'the nearer of two in range');
   assert.equal(F.nearest(f.points, -50, -50, 5), null);
 });
 

@@ -20,6 +20,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, appendFileSync, ex
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/idle-prod.py');
 const GUARD = path.join(repoRoot, 'skills/hooks/send-later-guard.sh');
@@ -192,6 +193,19 @@ spec.loader.exec_module(hook)
 print(json.dumps(hook.decide("A", "A", 55, 0, "NEW", float(sys.argv[2]))))
 `, HOOK, String(NOW)], { encoding: 'utf8', env: { ...process.env, OWNER_TZ: 'Nowhere/Atlantis' } }));
   assert.equal(utc[1], FIRST(55, 'NEW', '20:15Z', '21:10Z'));
+});
+
+// The hook's wording is the rows of idle-prod-strings.csv beside it. A key the
+// code looks up and the file lacks fails here by name, and a row no code looks
+// up is wording no session can receive.
+test('every key the hook looks up is a row of idle-prod-strings.csv with text, and every row is looked up', () => {
+  const [keys, rows] = py('skills/hooks/idle-prod.py', `
+import re
+source = open(m.__file__, encoding="utf-8").read()
+[sorted(set(re.findall(r'wording\\("(\\w+)"\\)', source))), m.TEXT]
+`);
+  for (const key of keys) assert.ok(rows[key], `idle-prod-strings.csv has text under ${key}`);
+  assert.deepEqual(Object.keys(rows).sort(), keys, 'every row is one the hook looks up');
 });
 
 test('the moving rule: a pending idle prod whose trigger is known and whose time is still ahead', () => {

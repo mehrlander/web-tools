@@ -4650,6 +4650,7 @@ function app(){ searchViewRedirect(); return {
           try { localStorage.setItem(this._sessionsCheckKey, String(Date.now())); } catch {}
           if (complete) this._setMarks(this._sessionsMarkKey, { listing: fingerprint });
         },
+        onFailure: ({ phase, error, path }) => window.__note?.(error, { where: 'the sessions crawl', why: (path || 'Its ' + phase) + ' waits for the next pass' }),
         runs: window.CrawlRuns,
         maxFetch: this.SESSIONS_MAX_FETCH, pool: this.SESSIONS_FETCH_POOL,
       });
@@ -9485,8 +9486,8 @@ function app(){ searchViewRedirect(); return {
         const S = window.RepoSessionsCache;
         const path = S?.CACHE_PATH || 'state/sessions.json';
         const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
-        const cache = JSON.parse((await reg.get(path)).text);
-        if (esData && typeof esData.takeSessions === 'function') esData.takeSessions(cache);
+        const file = await reg.get(path), cache = JSON.parse(file.text);
+        esData?.landCache?.('sessions', cache, file.sha);
         row = (cache.rows || []).find(match);
       } catch (e) {
         console.warn('resolving session:', e?.message || e);
@@ -9499,12 +9500,12 @@ function app(){ searchViewRedirect(); return {
   openSessionRow(row){
     const p = new URLSearchParams(location.search);
     p.set('view', 'sessions');
-    // `item` names the open session, but not on the Repos tab (sessionOf).
-    if (this.sessionTab === 'repos') p.set('session', row.id);
+    // `item` names the open session, but not on the tabs that have their own (sessionOf).
+    if (SESSION_TAB_ITEM.includes(this.sessionTab)) p.set('session', row.id);
     else { p.set('item', row.id); p.delete('session'); }
     history.replaceState(null, '', location.pathname + '?' + p.toString());
     this.goSessions();
-    document.dispatchEvent(new CustomEvent('web-tools:open-session-detail', { detail: { id: row.id } }));
+    document.dispatchEvent(new CustomEvent('web-tools:open-session', { detail: { id: row.id, day: row.day } }));
     return true;
   },
 

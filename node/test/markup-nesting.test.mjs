@@ -37,8 +37,8 @@ function faults(markup, whole) {
   return whole ? [...found, ...open.map((t) => [t.index, `<${t.name}> is never closed`])] : found;
 }
 
-// Each template string of a script, an expression left as blanks so that every
-// offset is the file's.
+// Each template string of a script and each run of strings joined with +, an
+// expression left as blanks so that every offset is the file's.
 function strings(src) {
   const out = [], opts = { ecmaVersion: 'latest', allowReturnOutsideFunction: true };
   let ast;
@@ -46,10 +46,15 @@ function strings(src) {
   (function walk(n) {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) return n.forEach(walk);
-    if (n.type === 'TemplateLiteral') {
+    const terms = (t) => (t.type === 'BinaryExpression' && t.operator === '+' ? [...terms(t.left), ...terms(t.right)] : [t]);
+    const quoted = (t) => t.type === 'Literal' && typeof t.value === 'string';
+    const parts = terms(n).flatMap((t) => (t.type === 'TemplateLiteral' ? t.quasis.map((q) => [q.start, q.end]) : quoted(t) ? [[t.start + 1, t.end - 1]] : []));
+    if (parts.length && !quoted(n)) {
       let text = '';
-      for (const q of n.quasis) text = text.padEnd(q.start - n.start) + src.slice(q.start, q.end);
-      out.push([n.start, text]);
+      for (const [from, to] of parts) text = text.padEnd(from - n.start) + src.slice(from, to);
+      // A <script> tag is written split in two here, or its end tag as <\/script>.
+      out.push([n.start, text.replaceAll('<\\/', ' </').replace(/(<\/?)scr(\s+)ipt/g, '$1script$2')]);
+      return terms(n).forEach((t) => walk(t.type === 'TemplateLiteral' ? t.expressions : t));
     }
     for (const k in n) if (k !== 'type' && k !== 'start' && k !== 'end') walk(n[k]);
   })(ast);
@@ -88,8 +93,7 @@ function page(f) {
     tag.toLowerCase() === 'script' && /<\w/.test(code) && (!/\btype=/.test(attrs) || /type="?(module|text\/javascript)/.test(attrs)));
   return [...said(src, 0, outside(src), f, true), ...scripts.flatMap((m) => {
     const base = m.index + m[0].indexOf('>') + 1;
-    // A string that holds a whole document writes its own end tag as <\/script>.
-    return strings(m[3]).flatMap(([at, text]) => said(src, base + at, outside(text.replaceAll('<\\/', ' </')), f));
+    return strings(m[3]).flatMap(([at, text]) => said(src, base + at, outside(text), f));
   })];
 }
 

@@ -64,6 +64,7 @@ test('a note says its cells changed only when they did', () => {
   const n = { anchor: R.quote([['Fee', '12']]) };
   assert.equal(R.changed(n, [['Fee', '12']]), false);
   assert.equal(R.changed(n, [['Fee', '13']]), true);
+  assert.equal(R.changed(n, [['']]), true, 'cells cleared since are changed');
   assert.equal(R.changed({}, [['x']]), false);
 });
 

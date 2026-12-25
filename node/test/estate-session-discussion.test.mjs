@@ -12,7 +12,7 @@ const row = (id, age, title, extra = {}) => ({ id, title, day: iso(age).slice(0,
   branches: [], state: 'ready', beats: [0], ...extra });
 const ids = rows => rows.map(r => r.id);
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
-const result = (ids, extra = {}) => ({ hits: ids.map(id => ({ id })), indexed: true, missing: [], ...extra });
+const result = (ids, extra = {}) => ({ hits: ids.map(id => ({ id })), indexed: true, missing: [], note: '', ...extra });
 
 function estate(search = async () => result(['aaaa1111', 'cccc3333', 'dddd4444'])) {
   const { window } = makeWindow();
@@ -157,9 +157,9 @@ test('late results cannot restore an old query, disabled mode or old credential'
 });
 
 test('missing shards and failures leave metadata available with a concise incomplete status', async () => {
-  const { data, window } = estate(async () => result(['aaaa1111'], { missing: ['2026/09'] }));
+  const { data, window } = estate(async () => result(['aaaa1111'], { missing: ['2026/09'], note: '1 month is not indexed.' }));
   await data.refreshSessionDiscussion();
-  assert.equal(data.discussionError, '1 unindexed month.');
+  assert.equal(data.discussionError, '1 month is not indexed.');
   assert.equal(data.sessionDeckRows.length, 3);
   window.EstateSearch.sessions = async () => { throw new Error('Unavailable'); };
   await data.refreshSessionDiscussion(true);
@@ -186,11 +186,11 @@ test('freshness confirmation refreshes discussion only when the session cache ch
     return { text: JSON.stringify({ rows }), sha: servedSha };
   } });
   await data.refreshSessionDiscussion();
-  await data.confirmCache({ key: 'sessions', sha: 's1' });
+  await data.refreshCache('sessions', null, 's1');
   assert.equal(reads.length, 0);
   assert.equal(resets, 0);
   assert.equal(searches, 1);
-  await data.confirmCache({ key: 'sessions', sha: 's2' });
+  await data.refreshCache('sessions', null, 's2');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(reads[0].opts, window.GH.FRESH);
   assert.equal(data.cacheSha_.sessions, 's2');
@@ -198,12 +198,12 @@ test('freshness confirmation refreshes discussion only when the session cache ch
   assert.equal(searches, 2);
   assert.deepEqual(data.discussionHits, ['cccc3333']);
   const retainedRows = data.sessionRows_;
-  await data.reloadSessions({ rows }, 's2');
+  await data.refreshCache('sessions', { rows }, 's2');
   assert.equal(data.sessionRows_, retainedRows);
   assert.equal(resets, 1, 'an unchanged handed document keeps the shared index');
-  await data.confirmCache({ key: 'sessions', sha: 's3' });
+  await data.refreshCache('sessions', null, 's3');
   assert.equal(resets, 1, 'a lagging read that still yields the shown copy does not discard its index');
-  await data.reloadSessions({ rows }, 's4');
+  await data.refreshCache('sessions', { rows }, 's4');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(resets, 2, 'a changed handed document refreshes discussion too');
   assert.equal(searches, 3);
