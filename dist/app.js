@@ -49013,7 +49013,7 @@ else document.addEventListener('alpine:init', registerMapPolicy);\n\
 function registerMapProjects() {\n\
   Alpine.data('mapProjects', function () {\n\
     const {\n\
-      tally, mapToolbar, repoStrip,\n\
+      tally, mapToolbar, repoStrip, MAP_PANE,\n\
     } = window.MapUi;\n\
 \n\
     return {\n\
@@ -49048,8 +49048,6 @@ function registerMapProjects() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
           <section x-show=\"mapTab==='projects'\">\n\
             ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\">\n\
                 <i class=\"ph ph-magnifying-glass\"></i><input type=\"search\" data-find-input x-model=\"workQ\" data-find-noun=\"project\" :data-find-count=\"workProjectCount\" placeholder=\"Projects by name, path or repo\" class=\"grow min-w-0\">\n\
@@ -49061,13 +49059,8 @@ function registerMapProjects() {\n\
             <p x-show=\"workError\" x-text=\"workError\" class=\"text-error text-sm mb-3\" role=\"status\"></p>\n\
             <p x-show=\"!hasToken()\" class=\"text-sm text-base-content/60 mb-4\">Showing Web Tools. Sign in to include your other repositories.</p>\n\
             <div class=\"flex flex-col\" data-pattern=\"list\" data-part=\"list\" data-map-workspaces>\n\
-              <div class=\"hidden @2xl:grid @2xl:grid-cols-[minmax(0,1fr)_10.5rem_5rem] gap-x-6 px-2 pb-2 border-b border-base-300 text-sm text-base-content/50\">\n\
-                <span>Workspace</span>\n\
-                <span class=\"grid grid-cols-3 text-center\"><span>App</span><span>Inbox</span><span>Outpost</span></span>\n\
-                <span class=\"text-right\">Research</span>\n\
-              </div>\n\
               <template x-for=\"row in workRows\" :key=\"row.key\">\n\
-                <div class=\"grid grid-cols-1 gap-1.5 px-2 py-2.5 border-b border-base-200 @2xl:grid-cols-[minmax(0,1fr)_10.5rem_5rem] @2xl:gap-x-6 @2xl:items-center\"\n\
+                <div class=\"grid grid-cols-1 gap-x-6 gap-y-1 px-2 py-2 border-b border-base-200 @2xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] @2xl:items-baseline\"\n\
                      :class=\"row.kind === 'repo' ? 'bg-base-200/40' : ''\"\n\
                      data-part=\"item\" :data-map-workspace=\"row.kind\">\n\
 \n\
@@ -49083,28 +49076,20 @@ function registerMapProjects() {\n\
                       <a :href=\"row.kind === 'repo' ? workAppUrl(row, 'landing') : workAppUrl(row, 'project')\"\n\
                          class=\"hover:text-primary\" :class=\"row.kind === 'repo' ? 'font-mono font-semibold' : 'font-medium'\"\n\
                          x-text=\"row.label\"></a>\n\
-                      <p x-show=\"row.path && row.path !== row.label\" class=\"text-sm font-mono text-base-content/40 break-all\" x-text=\"row.path\"></p>\n\
+                      <p x-show=\"row.path && row.path.toLowerCase() !== row.label.toLowerCase()\" class=\"text-sm font-mono text-base-content/40 break-all\" x-text=\"row.path\"></p>\n\
                     </div>\n\
                   </div>\n\
-\n\
-\n\
-\n\
-                  <div class=\"flex-wrap gap-x-4 gap-y-1 pl-7 text-sm @2xl:grid @2xl:grid-cols-3 @2xl:gap-0 @2xl:pl-0 @2xl:text-center\"\n\
-                       :class=\"workParts(row).some(p => p.on) ? 'flex' : 'hidden'\" data-part=\"meta\">\n\
+                  <div x-show=\"workParts(row).length\" class=\"flex flex-wrap gap-x-5 gap-y-1 @2xl:pl-0\" :class=\"row.kind === 'project' ? 'pl-14' : 'pl-7'\" data-part=\"meta\">\n\
                     <template x-for=\"part in workParts(row)\" :key=\"part.k\">\n\
-                      <span :class=\"part.on ? '' : 'hidden @2xl:inline'\">\n\
-                        <a x-show=\"part.on && part.href\" :href=\"part.href\" class=\"inline-flex items-center gap-1 text-base-content/60 hover:text-primary\">\n\
-                          <i class=\"ph text-lg\" :class=\"part.icon\"></i><span class=\"@2xl:hidden\" x-text=\"part.n\"></span></a>\n\
-                        <span x-show=\"part.on && !part.href\" class=\"inline-flex items-center gap-1 text-base-content/60\">\n\
-                          <i class=\"ph text-lg\" :class=\"part.icon\"></i><span class=\"@2xl:hidden\" x-text=\"part.n\"></span></span>\n\
-                        <span x-show=\"!part.on\" class=\"text-base-content/30\">–</span>\n\
+                      <span class=\"contents\">\n\
+                        <a x-show=\"part.href\" :href=\"part.href\" :target=\"part.out ? '_blank' : null\" :rel=\"part.out ? 'noopener' : null\" class=\"inline-flex items-center gap-1.5 text-base-content/70 hover:text-primary\" :data-map-part=\"part.k\">\n\
+                          <i class=\"ph text-lg\" :class=\"part.icon\"></i><span x-text=\"part.n\"></span></a>\n\
+                        <button x-show=\"part.kind\" type=\"button\" @click=\"showProjectResearch(row, part.kind)\" class=\"inline-flex items-center gap-1.5 text-base-content/70 cursor-pointer hover:text-primary\" :data-map-part=\"part.k\">\n\
+                          <i class=\"ph text-lg\" :class=\"part.icon\"></i><span class=\"tabular-nums\" x-text=\"part.n\"></span></button>\n\
+                        <span x-show=\"!part.href && !part.kind\" class=\"inline-flex items-center gap-1.5 text-base-content/70\" :data-map-part=\"part.k\">\n\
+                          <i class=\"ph text-lg\" :class=\"part.icon\"></i><span class=\"tabular-nums\" x-text=\"part.n\"></span></span>\n\
                       </span>\n\
                     </template>\n\
-                  </div>\n\
-                  <div class=\"pl-7 text-sm @2xl:block @2xl:pl-0 @2xl:text-right @2xl:text-base\" :class=\"row.research ? '' : 'hidden'\" data-part=\"links\">\n\
-                    <button x-show=\"row.research\" type=\"button\" @click=\"showProjectResearch(row)\"\n\
-                            class=\"text-base-content/70 hover:text-primary\"><span class=\"tabular-nums\" x-text=\"row.research\"></span><span class=\"@2xl:hidden\"> research</span></button>\n\
-                    <span x-show=\"!row.research\" class=\"hidden @2xl:inline text-base-content/30\">–</span>\n\
                   </div>\n\
                 </div>\n\
               </template>\n\
@@ -49116,7 +49101,7 @@ function registerMapProjects() {\n\
             ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\"><i class=\"ph ph-magnifying-glass\"></i><input type=\"search\" data-find-input x-model=\"researchQ\" data-find-noun=\"research account\" :data-find-count=\"researchRows.length\" placeholder=\"Research by title, path, repo or lifecycle\" class=\"grow min-w-0\"></label>\n\
           <span x-show=\"mapTab !== 'exploration'\" class=\"contents\">${tally('probe', 'researchRows.length')}</span>\n\
           <span x-show=\"mapTab === 'exploration'\" class=\"contents\">${tally('exploration', 'researchRows.length')}</span>\n\
-          <button x-show=\"researchProject\" type=\"button\" class=\"btn btn-sm btn-ghost max-w-full\" @click=\"researchProject = ''\" x-text=\"'Clear project: ' + (researchProject === '.' ? 'repository root' : researchProject)\"></button>\n\
+          <button x-show=\"researchProject\" type=\"button\" class=\"btn btn-sm btn-ghost max-w-full\" @click=\"researchProject = ''\" x-text=\"'Clear project: ' + researchProject\"></button>\n\
           <button type=\"button\" class=\"btn btn-sm btn-ghost\" @click=\"tapJob('declarations', () => readWork(true))\" :disabled=\"workLoading\">Refresh</button>`,\n\
               repoStrip('researchRepoItems', 'researchRepo', \"researchRepo = r.key; researchProject = ''\"))}\n\
             <p x-show=\"workLoading\" class=\"text-base-content/60\">Loading research…</p>\n\
@@ -49169,28 +49154,23 @@ function registerMapProjects() {\n\
  \n\
       researchTrees: {}, researchLeft: null,\n\
       validResearchEntry(r){ return window.WorkDeclarations.validResearch(r); },\n\
-      get workProjectGroups(){\n\
-        const q = this.workQ.trim().toLowerCase(), accounts = this.researchAccounts;\n\
-        return this.shownWorkSources.map(s => ({ repo: s.repo, ref: s.ref,\n\
-          projects: this.workProjects(s).filter(p => (p.label + ' ' + p.path + ' ' + p.repo).toLowerCase().includes(q))\n\
-            .map(p => ({ ...p, researchCount: accounts.filter(r => r.repo === p.repo && r.project?.path === p.path).length }))\n\
-        })).filter(g => !q || g.projects.length || g.repo.toLowerCase().includes(q));\n\
-      },\n\
-\n\
-\n\
 \n\
  \n\
+\n\
  \n\
       get workRows(){\n\
         const q = this.workQ.trim().toLowerCase(), accounts = this.researchAccounts;\n\
+        const counts = rows => ({ probes: rows.filter(r => r.kind !== 'exploration').length,\n\
+          explorations: rows.filter(r => r.kind === 'exploration').length });\n\
         return this.shownWorkSources.flatMap(s => {\n\
-          const c = s.config, short = s.repo.split('/').pop();\n\
-          const root = { kind: 'repo', key: s.repo, repo: s.repo, ref: s.ref, path: '', label: short,\n\
-            icon: typeof c.icon === 'string' ? c.icon : '', landing: false, outpost: false,\n\
-            inbox: typeof c.inbox === 'string' && !!c.inbox,\n\
-            research: accounts.filter(r => r.repo === s.repo && !r.project).length };\n\
-          const kids = this.workProjects(s).map(p => ({ ...p, kind: 'project', key: s.repo + ':' + p.path,\n\
-            research: accounts.filter(r => r.repo === p.repo && r.project?.path === p.path).length }));\n\
+          const c = s.config, own = accounts.filter(r => r.repo === s.repo), projects = this.workProjects(s);\n\
+          const folder = (dir, base = '') => typeof dir === 'string' && dir ? base + dir.replace(/^\\/+|\\/+$/g, '') : '';\n\
+          const raw = Object.fromEntries((Array.isArray(c.projects) ? c.projects : []).filter(p => p?.path).map(p => [p.path, p]));\n\
+          const root = { kind: 'repo', key: s.repo, repo: s.repo, ref: s.ref, path: '', label: s.repo.split('/').pop(),\n\
+            icon: typeof c.icon === 'string' ? c.icon : '', landing: !!c.landing, outpost: false,\n\
+            inbox: folder(c.inbox), projects: projects.length, ...counts(own) };\n\
+          const kids = projects.map(p => ({ ...p, kind: 'project', key: s.repo + ':' + p.path,\n\
+            inbox: folder(raw[p.path]?.inbox), ...counts(own.filter(r => r.project?.path === p.path)) }));\n\
           const hit = r => !q || (r.label + ' ' + r.path + ' ' + r.repo).toLowerCase().includes(q);\n\
           const shown = kids.filter(hit);\n\
           return hit(root) || shown.length ? [root, ...(hit(root) && !shown.length ? kids : shown)] : [];\n\
@@ -49199,14 +49179,19 @@ function registerMapProjects() {\n\
  \n\
       get workProjectCount(){ return this.workRows.filter(r => r.kind === 'project').length; },\n\
  \n\
- \n\
+\n\
       workParts(row){\n\
-        const at = tab => row.kind === 'project' ? this.workAppUrl(row, 'project', tab) : '';\n\
+        const at = tab => this.workAppUrl(row, row.kind === 'project' ? 'project' : 'landing', tab);\n\
+        const some = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');\n\
         return [\n\
-          { k: 'app', n: 'App', icon: 'ph-app-window', on: row.landing, href: at('app') },\n\
-          { k: 'inbox', n: 'Inbox', icon: 'ph-tray', on: row.inbox, href: '' },\n\
-          { k: 'outpost', n: 'Outpost', icon: 'ph-terminal-window', on: row.outpost, href: at('outpost') },\n\
-        ];\n\
+          row.projects && { k: 'projects', n: some(row.projects, 'project'), icon: 'ph-folder-simple' },\n\
+          row.landing && { k: 'app', n: 'App', icon: 'ph-app-window', href: at('app') },\n\
+          row.inbox && { k: 'inbox', n: 'Inbox', icon: 'ph-tray', out: true,\n\
+            href: window.RepoAddress.github.tree(row.repo, row.ref || 'main', row.inbox) },\n\
+          row.outpost && { k: 'outpost', n: 'PowerShell outpost', icon: 'ph-terminal-window', href: at('outpost') },\n\
+          row.probes && { k: 'probes', n: some(row.probes, 'probe'), icon: 'ph-magnifying-glass', kind: 'probe' },\n\
+          row.explorations && { k: 'explorations', n: some(row.explorations, 'exploration'), icon: 'ph-compass', kind: 'exploration' },\n\
+        ].filter(Boolean);\n\
       },\n\
       workIconSrc(row){\n\
         return row.kind === 'project' ? (window.__app?.projectIconSrc?.(row.repo, row) || '') : '';\n\
@@ -49226,18 +49211,17 @@ function registerMapProjects() {\n\
       get researchRows(){\n\
         const q = this.researchQ.trim().toLowerCase();\n\
         return this.researchAccounts.filter(r => this.researchOnTab(r) && (!this.researchRepo || r.repo === this.researchRepo) &&\n\
-          (!this.researchProject || this.researchIn(r, this.researchProject)) &&\n\
+          (!this.researchProject || r.project?.path === this.researchProject) &&\n\
           (r.label + ' ' + r.path + ' ' + r.repo + ' ' + (r.lifecycle || '')).toLowerCase().includes(q));\n\
       },\n\
  \n\
-\n\
- \n\
       researchOnTab(r){ return this.mapTab === 'exploration' ? r.kind === 'exploration' : r.kind !== 'exploration'; },\n\
-      researchIn(r, project){ return project === '.' ? !r.project : r.project?.path === project; },\n\
-      showProjectResearch(p){\n\
-        this.researchRepo = p.repo; this.researchProject = p.path || '.'; this.researchQ = '';\n\
-        const hasProbe = this.researchAccounts.some(r => r.repo === p.repo && this.researchIn(r, this.researchProject) && r.kind !== 'exploration');\n\
-        this.setTab(hasProbe ? 'research' : 'exploration');\n\
+ \n\
+\n\
+      showProjectResearch(p, kind = 'probe'){\n\
+        this.researchRepo = p.repo; this.researchProject = p.path; this.researchQ = '';\n\
+        this.setTab(kind === 'exploration' ? 'exploration' : 'research');\n\
+        this.$nextTick(() => { const pane = this.$el.closest(MAP_PANE); if (pane) pane.scrollTop = 0; });\n\
       },\n\
       async loadResearchTrees(force = false){\n\
         if (!window.ResearchParts) await window.gh.load('kits/research-parts.js');\n\

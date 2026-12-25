@@ -1013,7 +1013,7 @@ test('the two controls that hand a custom scheme to the system are anchors', asy
   const link = doc.createElement('a');
   root.querySelector('[data-fab-wrap]').append(link);
   assert.equal(sendTouch(link).defaultPrevented, false, 'the guard spares a link');
-  assert.notEqual(bridge.style.display, 'none', 'the bridge test shows on the Probe view');
+  await until(() => bridge.style.display !== 'none', 'the bridge test to show on the Probe view');
   d.bottom = 'console';
   await hidden(bridge, 'the bridge test, which shows only there');
 });
