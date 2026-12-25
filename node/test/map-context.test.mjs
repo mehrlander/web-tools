@@ -42,17 +42,17 @@ test('Context opens under Harness and derives question membership from the publi
   assert.ok(ask.rows.every(r => r.topicList.includes('askuserquestion')));
   assert.equal(state.ctxQuestion, null, 'with no question picked the table holds every source');
   assert.equal(state.ctxGroupedSources.length, rows.length);
-  state.openCtxTopic('askuserquestion');
+  state.openCtxDeliveryTopic('askuserquestion');
   assert.equal(state.ctxQuestion.topic, 'askuserquestion');
   assert.equal(state.ctxGroupedSources.length, ask.rows.length);
   state.ctxTopic = '';
 
   // The tally joins by key, and "not measured" never reads as zero.
   const wt = state.ctxReg.rows.find(r => r.tally === 'startup:web-tools/CLAUDE.md');
-  assert.equal(state.ctxTally(wt), '', 'no cache, no tally text');
+  assert.equal(state.ctxUsage(wt).sessions, null, 'no cache, no count');
   state.docStartup = { 'web-tools/CLAUDE.md': { path: 'web-tools/CLAUDE.md', sessions: 12, receipt: 0, reconstructed: 12, last: '2026-09-27T00:00:00Z' },
                        'stray/CLAUDE.md': { path: 'stray/CLAUDE.md', sessions: 3, receipt: 0, reconstructed: 3, last: '2026-09-20T00:00:00Z' } };
-  assert.equal(state.ctxTally(wt), '12 sessions');
+  assert.equal(state.ctxUsageLabel(state.ctxUsage(wt)), '12 sessions');
   const measured = state.ctxMeasuredStartup;
   assert.equal(measured[0].row.id, 'wt-claude', 'a tallied file joins its registry row');
   assert.equal(measured.find(m => m.path === 'stray/CLAUDE.md').row, null, 'an unclaimed file is flagged, not dropped');
@@ -86,7 +86,7 @@ test('The source table uses every registry source, including later additions and
     r.item = 'Updated skill title'; r.gloss = 'A changed registry description';
     state.ctxPrivate = [state.ctxRow({ id: 'private-preferences', item: 'Private preferences', circle: 'account',
       arrives: 'instructions', when: 'start', reach: 'every', evidence: 'none', topics: 'writing-rules',
-      defined_in: 'Account settings', status: 'current', gloss: 'Private registry fixture' }, 'test/private', true)];
+      defined_in: 'Account settings', status: 'current', gloss: 'Private registry fixture' }, 'test/private')];
     const skill = state.ctxSpectraMechanisms.find(m => m.id === r.id);
     assert.equal(skill.title, r.item); assert.equal(skill.gloss, r.gloss);
     const legacy = state.ctxSpectraMechanisms.find(m => m.id === 'private-preferences');
@@ -360,7 +360,7 @@ test('Context ignores retired lens addresses, restores source/topic links and jo
     state.skillUses = null;
     assert.equal(state.ctxMeasurement(source), 'Measurements not loaded');
     state.skillUses = { default: { sessions: 7 } };
-    assert.equal(state.ctxMeasurement(source), 'invoked in 7 sessions');
+    assert.equal(state.ctxUsageLabel(state.ctxUsage(source)), '7 sessions');
     let opened;
     state.openCtxDeck = row => { opened = row.id; };
     await tick(2);
