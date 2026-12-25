@@ -1370,19 +1370,7 @@ document.addEventListener('alpine:init', function () {\n\
   const SITE = 'https://mehrlander.github.io/web-tools/';\n\
   const REPO = 'mehrlander/web-tools';\n\
   const PATH = 'docs/apps.csv';\n\
-  let rowsOnce = null;\n\
-\n\
-\n\
-\n\
-  const parse = (text) => {\n\
-    const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
-    if (!lines.length) return [];\n\
-    const head = lines[0].split(',').map(h => h.trim());\n\
-    return lines.slice(1).map(l => {\n\
-      const f = l.split(',');\n\
-      return Object.fromEntries(head.map((h, i) => [h, (f[i] || '').trim()]));\n\
-    });\n\
-  };\n\
+  const reads = new Map();\n\
 \n\
  \n\
   const libRef = () => {\n\
@@ -1399,17 +1387,20 @@ document.addEventListener('alpine:init', function () {\n\
   };\n\
 \n\
  \n\
+ \n\
 \n\
-\n\
-  const readApps = () => rowsOnce ||= (async () => {\n\
-    const rows = parse(await readText(PATH)).filter(r => r.app && r.address);\n\
+ \n\
+  const load = async () => {\n\
+    if (!window.Csv) await window.gh.load('kits/csv.js');\n\
+    const rows = window.Csv.rows(await readText(PATH)).filter(r => r.app && r.address);\n\
     await Promise.all(rows.map(async r => {\n\
       if (!r.mark || /^(https?:|data:)/.test(r.mark)) { r.src = r.mark; return; }\n\
       try { r.src = 'data:image/svg+xml,' + encodeURIComponent(await readText(r.mark)); }\n\
       catch (e) { r.src = SITE + r.mark; }\n\
     }));\n\
     return rows;\n\
-  })();\n\
+  };\n\
+  const readApps = () => window.GH.once(reads, PATH, () => window.__job ? window.__job('The app switcher\\'s list', load) : load());\n\
 \n\
  \n\
 \n\
@@ -1429,7 +1420,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       template: `\n\
         <div class=\"relative shrink-0\" @click.outside=\"open = false\" @keydown.escape.window=\"open = false\">\n\
-          <button type=\"button\" @click=\"toggle()\" data-app-switch\n\
+          <button type=\"button\" @click=\"toggle()\" @pointerenter=\"read()\" data-app-switch\n\
                   class=\"flex h-11 items-center rounded transition-opacity hover:opacity-80 active:opacity-60\"\n\
                   :aria-expanded=\"open ? 'true' : 'false'\" aria-haspopup=\"menu\"\n\
                   :aria-label=\"(selfRow.name || 'This app') + ': switch app'\" data-title-tip=\"Switch app\">\n\
@@ -1447,7 +1438,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <i x-show=\"a.app === self\" class=\"ph ph-check shrink-0 text-lg\"></i>\n\
               </button>\n\
             </template>\n\
-            <div x-show=\"error\" class=\"px-3 py-2 text-sm text-base-content/60\" x-text=\"error\"></div>\n\
+            <div :class=\"error ? '' : 'hidden'\" class=\"px-3 py-2 text-sm text-base-content/60\" x-text=\"error\"></div>\n\
           </div>\n\
         </div>`,\n\
 \n\
@@ -1471,7 +1462,14 @@ document.addEventListener('alpine:init', function () {\n\
         return a.src || '';\n\
       },\n\
 \n\
-      toggle() { this.open = !this.open; },\n\
+      toggle() { this.open = !this.open; if (this.open) this.read(); },\n\
+\n\
+\n\
+      async read() {\n\
+        if (this.rows.length) return;\n\
+        try { this.rows = await readApps(); this.error = ''; }\n\
+        catch (e) { this.error = 'The app list did not load: ' + window.GH.why(e); }\n\
+      },\n\
       go(a) {\n\
         this.open = false;\n\
         if (a.app === this.self) { if (typeof cfg.home === 'function') cfg.home(); return; }\n\
@@ -1492,8 +1490,7 @@ document.addEventListener('alpine:init', function () {\n\
         this.$root.__appSwitch = this;\n\
         this.$el.innerHTML = this.template;\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
-        readApps().then(rows => { this.rows = rows; },\n\
-                        e => { this.error = 'The app list did not load: ' + (e?.message || e); });\n\
+        if (!cfg.mark) this.read();\n\
       },\n\
     };\n\
   });\n\
@@ -4899,9 +4896,9 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
 \n\
+ \n\
  \n\
 \n\
  \n\
@@ -4969,6 +4966,9 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
   const USAGE = new Map();\n\
   const USAGE_READING = new Set();\n\
+\n\
+ \n\
+  const USAGE_FAILED = new Set();\n\
   const USAGE_ROOT = 'sessions/usage';\n\
  \n\
  \n\
@@ -5131,15 +5131,19 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
   const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
+  const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/compactions.js', why });\n\
   document.addEventListener('alpine:init', () => Alpine.data('compactions', (cfg = null) => ({\n\
     description: 'Compactions: the sessions whose context was compacted, newest first, one opened beside or under the list: a tab per compaction, the session\\'s context chart, and the open summary with every section open, the plain-language ones first and the technical ones last.',\n\
     cfg,\n\
 \n\
     loading: true, error: '', rows: [], sel: '',\n\
-    _swiper: null,\n\
+ \n\
+ \n\
+    gh: null, _swiper: null, _deck: null, _cards: null, _charts: null, _chartObs: null, _groups: null, _groupsOf: null,\n\
+    _keys: null, _onScroll: null, _sec: 0, _secFrame: 0,\n\
     get standalone() { return !this.cfg; },\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-    get token() { return window.TOKEN || window.ghAuth?.resolve() || ''; },\n\
+    get token() { return [window.TOKEN, window.ghAuth?.resolve()].find((t) => t && !t.includes('🎟')) || ''; },\n\
 \n\
     template: `\n\
       <template x-if=\"standalone\">\n\
@@ -5211,11 +5215,13 @@ document.addEventListener('alpine:init', () => {\n\
       if (!window.dragSplitter) await gh.load('kits/drag-splitter.js');\n\
       if (!window.linkedSwiper) await gh.load('kits/linked-swiper.js');\n\
       if (!window.Traffic) await gh.load('kits/traffic.js');\n\
+      if (!window.DatedStore) await gh.load('kits/dated-store.js');\n\
     },\n\
 \n\
     async start() {\n\
       try {\n\
         await this.deps();\n\
+        if (!this.token) { this.error = 'Compactions reads the private registry: add a token on Repos.'; return; }\n\
         this.gh = new GH({ token: this.token, repo: this.store, ref: 'main' });\n\
         [this.rows] = await Promise.all([this.list(), this.listUsage()]);\n\
         if (!this.rows.length) { this.error = 'No compaction summaries in ' + this.store + ' ' + ROOT; return; }\n\
@@ -5224,6 +5230,7 @@ document.addEventListener('alpine:init', () => {\n\
         this.$nextTick(() => this.mount());\n\
       } catch (e) {\n\
         this.error = ROOT + ': ' + (e?.message || e);\n\
+        note(e, 'no compaction is listed');\n\
       } finally {\n\
         this.loading = false;\n\
       }\n\
@@ -5294,32 +5301,20 @@ document.addEventListener('alpine:init', () => {\n\
       return this.cfg ? '?view=sessions&tab=compactions&item=' + encodeURIComponent(id) : '#at=' + encodeURIComponent(id);\n\
     },\n\
 \n\
-\n\
     async list() {\n\
-      const dirs = (xs) => xs.filter(x => x.type === 'dir' && /^\\d+$/.test(x.name)).map(x => x.path);\n\
-      const years = dirs(await this.gh.ls(ROOT));\n\
-      const months = (await Promise.all(years.map(y => this.gh.ls(y)))).flatMap(dirs);\n\
-      const files = (await Promise.all(months.map(m => this.gh.ls(m)))).flat();\n\
       const rows = [];\n\
-      for (const f of files) {\n\
-        if (f.type !== 'file' || !f.name.endsWith('.json')) continue;\n\
-        const id = f.name.slice(0, -5), n = parseName(id);\n\
-        if (n) rows.push({ id, path: f.path, size: f.size || 0, ...n });\n\
+      for (const { name: id, path, size } of await window.DatedStore.files(this.gh, ROOT)) {\n\
+        const n = parseName(id);\n\
+        if (n) rows.push({ id, path, size, ...n });\n\
       }\n\
       return rows.sort((a, b) => b.at - a.at || b.id.localeCompare(a.id));\n\
     },\n\
 \n\
  \n\
 \n\
-\n\
     async listUsage() {\n\
-      try {\n\
-        const dirs = (xs) => xs.filter(x => x.type === 'dir' && /^\\d+$/.test(x.name)).map(x => x.path);\n\
-        const years = dirs(await this.gh.ls(USAGE_ROOT));\n\
-        const months = (await Promise.all(years.map(y => this.gh.ls(y)))).flatMap(dirs);\n\
-        const files = (await Promise.all(months.map(m => this.gh.ls(m)))).flat();\n\
-        HAS = new Set(files.filter(f => f.type === 'file' && f.name.endsWith('.json')).map(f => f.name.slice(0, -5)));\n\
-      } catch { HAS = null; }\n\
+      try { HAS = new Set((await window.DatedStore.files(this.gh, USAGE_ROOT)).map((f) => f.name)); }\n\
+      catch (e) { HAS = null; note(e, 'each card finds out for itself whether its session has a chart'); }\n\
     },\n\
 \n\
 \n\
@@ -5378,6 +5373,7 @@ document.addEventListener('alpine:init', () => {\n\
           const sec = this.carries(this.sel, id, via) ? this._sec || 0 : 0;\n\
           this.sel = id;\n\
           this._sec = sec;\n\
+          this.forget(id);\n\
           this.position(id, sec);\n\
           this.address();\n\
           this.read(id);\n\
@@ -5472,7 +5468,13 @@ document.addEventListener('alpine:init', () => {\n\
       if (this._swiper) { this._swiper.pick(recordName(id), 'api', id); return; }\n\
       this.sel = id;\n\
       this.address();\n\
+      this.forget(id);\n\
       this.read(id);\n\
+    },\n\
+\n\
+    forget(id) {\n\
+      if (DOCS.get(id)?.error) DOCS.delete(id);\n\
+      USAGE_FAILED.delete(recordName(id));\n\
     },\n\
 \n\
 \n\
@@ -5514,30 +5516,29 @@ document.addEventListener('alpine:init', () => {\n\
       const r = this.byId(id);\n\
       if (!r || DOCS.has(id) || READING.has(id)) return;\n\
       READING.set(id, (async () => {\n\
-        try { DOCS.set(id, parseDoc((await this.gh.get(r.path)).text)); }\n\
-        catch (e) { DOCS.set(id, { error: e?.message || String(e) }); }\n\
+        try { DOCS.set(id, parseDoc((await asJob('Compactions: a summary', id === this.sel ? 'tap' : 'read-ahead', () => this.gh.get(r.path))).text)); }\n\
+        catch (e) { DOCS.set(id, { error: e?.message || String(e) }); note(e, 'the summary ' + id + ' is not shown'); }\n\
         READING.delete(id);\n\
         this.repaint(recordName(id));\n\
       })());\n\
     },\n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
     readUsage(r) {\n\
       const name = recordName(r.id);\n\
-      if (USAGE.has(name) || USAGE_READING.has(name)) return;\n\
+      if (USAGE.has(name) || USAGE_READING.has(name) || USAGE_FAILED.has(name)) return;\n\
       USAGE_READING.add(name);\n\
       (async () => {\n\
-        let u = null;\n\
         try {\n\
           if (!window.SessionUsage) await gh.load('kits/session-usage.js');\n\
           if (!window.UsageChart) await gh.load('kits/usage-chart.js');\n\
-          const raw = JSON.parse((await this.gh.get(usagePath(r))).text);\n\
-          if (raw.opening_ask) ASKS.set(name, String(raw.opening_ask));\n\
-          u = window.SessionUsage.fromExtract(raw);\n\
-          if (!u.prompts.length) u = null;\n\
-        } catch { u = null; }\n\
-        USAGE.set(name, u);\n\
+          const file = await asJob('Compactions: a cost chart', recordName(this.sel) === name ? 'tap' : 'read-ahead', () => window.GH.found(this.gh.get(usagePath(r))));\n\
+          const raw = file && JSON.parse(file.text), u = raw && window.SessionUsage.fromExtract(raw);\n\
+          if (raw?.opening_ask) ASKS.set(name, String(raw.opening_ask));\n\
+          USAGE.set(name, u?.prompts.length ? u : null);\n\
+        } catch (e) { USAGE_FAILED.add(name); note(e, 'the cost chart of ' + name + ' is not drawn'); }\n\
         USAGE_READING.delete(name);\n\
         for (const host of this._charts || []) if (host._rec === name) this.drawChart(host, true);\n\
         this.repaint(name);\n\
@@ -5582,7 +5583,7 @@ document.addEventListener('alpine:init', () => {\n\
         return;\n\
       }\n\
       const u = USAGE.get(host._rec), C = window.UsageChart;\n\
-      if (!u || !C) { if (host.firstChild) host.replaceChildren(); return; }\n\
+      if (!u || !C) { host.textContent = USAGE_FAILED.has(host._rec) ? 'The cost chart could not be read.' : ''; return; }\n\
       const w = Math.floor(host.parentElement?.clientWidth || 0);\n\
       if (!w) return;\n\
       if (!force && w === host._w && host.firstChild) return;\n\
@@ -5668,6 +5669,11 @@ document.addEventListener('alpine:init', () => {\n\
         const warn = document.createElement('div');\n\
         warn.className = 'alert alert-warning';\n\
         warn.textContent = r.path + ': ' + d.error;\n\
+        const again = document.createElement('button');\n\
+        again.className = 'btn btn-ghost btn-sm text-base';\n\
+        again.textContent = 'Read again';\n\
+        again.onclick = () => { this.forget(id); this.read(id); };\n\
+        warn.append(again);\n\
         rest.replaceChildren(warn);\n\
       } else {\n\
         rest.replaceChildren(...this.summaryEls(d));\n\
@@ -5755,77 +5761,20 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
  \n\
- \n\
- \n\
 \n\
- \n\
 \n\
-    const TEMPLATE = { icon: '', estate: false, group: '', note: '', order: 0,\n\
-                       landing: '', pins: [],\n\
-                       stage: { files: [], targets: [] } };\n\
-    const DOCS_URL = 'https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md';\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
  \n\
 \n\
     const FIELDS_CSV = 'docs/manifest-fields.csv';\n\
     const HUB = 'mehrlander/web-tools';\n\
+    const RC = () => window.RepoConfig;\n\
+    const job = (what, fn) => window.__job ? window.__job('Config: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/config.js', why });\n\
+    const textLines = (v) => String(v) ? String(v).split('\\n') : null;\n\
  \n\
-\n\
-    const clean = (o) => {\n\
-      const c = JSON.parse(JSON.stringify(o || {}));\n\
-      for (const k of ['icon', 'mark', 'tone', 'weight', 'group', 'note', 'landing', 'scope']) {\n\
-        if (!c[k] || !String(c[k]).trim()) delete c[k]; else c[k] = String(c[k]).trim();\n\
-      }\n\
-      if (c.estate !== true) delete c.estate;\n\
-      if (!c.order) delete c.order; else c.order = Number(c.order);\n\
-      if (Array.isArray(c.pins) && !c.pins.length) delete c.pins;\n\
  \n\
-\n\
-      if (Array.isArray(c.projects)) {\n\
-        c.projects = c.projects.map((e) => {\n\
-          if (typeof e === 'string') return e.trim().replace(/\\/+$/, '');\n\
-          if (!e || typeof e !== 'object' || !String(e.path || '').trim()) return null;\n\
-          const p = { ...e, path: String(e.path).trim().replace(/\\/+$/, '') };\n\
-          for (const k of ['label', 'landing']) {\n\
-            if (typeof p[k] !== 'string' || !p[k].trim()) delete p[k]; else p[k] = p[k].trim();\n\
-          }\n\
-          return p;\n\
-        }).filter(Boolean);\n\
-        if (!c.projects.length) delete c.projects;\n\
-      }\n\
- \n\
-      if (Array.isArray(c.pages)) {\n\
-        c.pages = c.pages.map((e) => {\n\
-          if (typeof e === 'string') return e.trim();\n\
-          if (!e || typeof e !== 'object' || !String(e.path || '').trim()) return null;\n\
-          const p = { ...e, path: String(e.path).trim() };\n\
-          for (const k of ['title', 'note', 'icon', 'thumb', 'project', 'viewLabel']) {\n\
-            if (typeof p[k] === 'string' && !p[k].trim()) delete p[k];\n\
-            else if (typeof p[k] === 'string') p[k] = p[k].trim();\n\
-          }\n\
-          if (p.appView !== true) delete p.appView;\n\
-          return p;\n\
-        }).filter(Boolean);\n\
-        if (!c.pages.length) delete c.pages;\n\
-      }\n\
-      if (c.stage && typeof c.stage === 'object') {\n\
-        for (const k of ['files', 'targets']) {\n\
-          if (!Array.isArray(c.stage[k])) continue;\n\
-          c.stage[k] = c.stage[k].map(x => String(x).trim()).filter(Boolean);\n\
-          if (!c.stage[k].length) delete c.stage[k];\n\
-        }\n\
-        const noFiles = !Array.isArray(c.stage.files) || !c.stage.files.length;\n\
-        const noTargets = !Array.isArray(c.stage.targets) || !c.stage.targets.length;\n\
-        if (noFiles && noTargets) delete c.stage;\n\
-      }\n\
-      return c;\n\
-    };\n\
+    let onSaved = null, tipWire = null, tipBox = null, marks = 0;\n\
 \n\
 \n\
  \n\
@@ -5844,12 +5793,12 @@ document.addEventListener('alpine:init', () => {\n\
             <i class=\"ph ph-file-code text-lg text-base-content/40 shrink-0\"></i>\n\
             <span class=\"font-mono text-base text-base-content/70 truncate\"\n\
                   :data-title-tip=\"repo + '/.web-tools.json'\" x-text=\"repo + '/.web-tools.json'\"></span>\n\
-            <span x-show=\"!connected && !loading\" class=\"badge badge-ghost badge-sm shrink-0\">new</span>\n\
+            <span x-show=\"!connected && !loading && !readErr\" data-config-new class=\"badge badge-ghost badge-sm shrink-0\">new</span>\n\
             <div class=\"grow\"></div>\n\
             <a x-show=\"connected\" :href=\"blobUrl\" target=\"_blank\" rel=\"noopener\"\n\
                class=\"text-base-content/40 hover:text-base-content/70 transition-colors shrink-0\"\n\
-               :data-title-tip=\"(configName || '.web-tools.json') + ' on GitHub'\"><i class=\"ph ph-github-logo text-base leading-none\"></i></a>\n\
-            <a :href=\"'${DOCS_URL}'\" target=\"_blank\" rel=\"noopener\"\n\
+               data-title-tip=\".web-tools.json on GitHub\"><i class=\"ph ph-github-logo text-base leading-none\"></i></a>\n\
+            <a href=\"${window.RepoAddress.github.blob(HUB, 'main', 'docs/manifest.md')}\" target=\"_blank\" rel=\"noopener\"\n\
                class=\"text-base-content/40 hover:text-primary transition-colors shrink-0\"\n\
                data-title-tip=\"Config format &amp; fields\"><i class=\"ph ph-info text-base leading-none\"></i></a>\n\
           </div>\n\
@@ -5871,7 +5820,14 @@ document.addEventListener('alpine:init', () => {\n\
             <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
           </div>\n\
 \n\
-          <div x-show=\"!loading\" class=\"flex flex-col @3xl:flex-row @3xl:gap-8 @3xl:items-start\">\n\
+\n\
+\n\
+          <div :class=\"!loading && (readErr || broken) ? 'flex' : 'hidden'\" data-config-problem class=\"items-center gap-2 flex-wrap text-base text-error\">\n\
+            <i class=\"ph ph-warning shrink-0\"></i><span class=\"min-w-0 break-words\" x-text=\"readErr || broken\"></span>\n\
+            <button :class=\"readErr ? '' : 'hidden'\" @click=\"load()\" class=\"btn btn-ghost btn-sm text-base\">Read again</button>\n\
+          </div>\n\
+\n\
+          <div x-show=\"!loading && !readErr\" class=\"flex flex-col @3xl:flex-row @3xl:gap-8 @3xl:items-start\">\n\
 \n\
 \n\
 \n\
@@ -5885,7 +5841,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-            <div class=\"@container flex-col gap-5 @3xl:flex @3xl:flex-[3] @3xl:min-w-0\"\n\
+            <div x-show=\"!broken\" class=\"@container flex-col gap-5 @3xl:flex @3xl:flex-[3] @3xl:min-w-0\"\n\
                  :class=\"tab==='settings' ? 'flex' : 'hidden'\">\n\
 \n\
               <section class=\"flex flex-col gap-2\">\n\
@@ -6022,7 +5978,7 @@ document.addEventListener('alpine:init', () => {\n\
                   <span class=\"text-sm text-base-content/40\"\n\
                         x-text=\"pageRows.length ? pageRows.length + ' declared' : 'none'\"></span>\n\
                 </div>\n\
-                <template x-for=\"(row, i) in pageRows\" :key=\"i + ':' + row.path\">\n\
+                <template x-for=\"(row, i) in pageRows\" :key=\"i\">\n\
                   <div class=\"rounded-lg border border-base-300 p-2.5 flex flex-col gap-2\">\n\
                     <div class=\"flex items-center gap-2\">\n\
                       <i class=\"ph shrink-0 text-base-content/40\"\n\
@@ -6129,7 +6085,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-          <details x-show=\"!loading\" @toggle=\"loadFields()\"\n\
+          <details x-show=\"!loading\" @toggle=\"$el.open && loadFields()\"\n\
                    class=\"border border-base-300 rounded-lg bg-base-100/60\">\n\
             <summary class=\"cursor-pointer px-3 py-2 text-base text-base-content/60 hover:text-base-content flex items-baseline gap-2\">\n\
               <i class=\"ph ph-list-magnifying-glass\"></i>\n\
@@ -6140,7 +6096,7 @@ document.addEventListener('alpine:init', () => {\n\
             </summary>\n\
             <div class=\"px-3 pb-3\">\n\
               <div x-show=\"fieldsLoading\" class=\"py-3 text-sm text-base-content/40\">loading…</div>\n\
-              <div x-show=\"fields && !fields.length\" class=\"py-3 text-sm text-base-content/40\">\n\
+              <div x-show=\"fieldsFailed\" class=\"py-3 text-sm text-base-content/40\">\n\
                 The reference could not be read from the hub. The editor is unaffected.\n\
               </div>\n\
               <template x-if=\"fields && fields.length\">\n\
@@ -6182,7 +6138,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-          <div x-show=\"!loading\"\n\
+          <div x-show=\"!loading && !readErr\"\n\
                class=\"flex items-center gap-2 sticky bottom-0 -mx-1 px-1 py-3\n\
                       bg-base-100 border-t border-base-200\">\n\
             <button @click=\"save()\" :disabled=\"!!err || saving || !authed || !dirty\"\n\
@@ -6212,13 +6168,15 @@ document.addEventListener('alpine:init', () => {\n\
       async openTip(key, el){\n\
         if (this.tip?.key === key) { this.tip = null; return; }\n\
         this.tip = { key, x: -9999, y: -9999, w: 340, mh: 400 };\n\
-        await window.gh?.load?.('kits/panel-tip.js');\n\
+        try { if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js'); }\n\
+        catch (e) { note(e, 'what a field sets is not shown'); this.tip = null; return; }\n\
         await this.loadFields();\n\
         const box = this.$refs.fieldTip;\n\
         if (!window.PanelTip || !box) return;\n\
-        if (!this._tipWired) {\n\
-          this._tipWired = true;\n\
-          window.PanelTip.wire(box, { onClose: () => { this.tip = null; }, except: ['[data-field-tip]'], stale: 'geometry' });\n\
+        if (tipBox !== box) {\n\
+          tipWire?.detach();\n\
+          tipBox = box;\n\
+          tipWire = window.PanelTip.wire(box, { onClose: () => { this.tip = null; }, except: ['[data-field-tip]'], stale: 'geometry' });\n\
         }\n\
         await this.$nextTick();\n\
         const p = window.PanelTip.place(el, box, { width: 340 });\n\
@@ -6229,9 +6187,8 @@ document.addEventListener('alpine:init', () => {\n\
       tab: 'settings',\n\
 \n\
  \n\
-\n\
- \n\
       fields: null,\n\
+      fieldsFailed: false,\n\
       fieldsLoading: false,\n\
       fieldQ: '',\n\
       async loadFields(){\n\
@@ -6240,8 +6197,9 @@ document.addEventListener('alpine:init', () => {\n\
         try {\n\
 \n\
           const gh = new window.GH({ token: window.TOKEN, repo: HUB });\n\
-          this.fields = window.Csv.rows(await gh.get(FIELDS_CSV).then(r => r.text));\n\
-        } catch { this.fields = []; }\n\
+          this.fields = window.Csv.rows((await job('field reference', () => gh.get(FIELDS_CSV))).text);\n\
+          this.fieldsFailed = false;\n\
+        } catch (e) { this.fieldsFailed = true; note(e, 'the field reference is not shown'); }\n\
         finally { this.fieldsLoading = false; }\n\
       },\n\
  \n\
@@ -6262,9 +6220,9 @@ document.addEventListener('alpine:init', () => {\n\
       saving: false,\n\
       repo: '',\n\
       ref: '',\n\
-      configName: null,\n\
       sha: null,\n\
       readErr: '',\n\
+      broken: '',\n\
       connected: false,\n\
       obj: {},\n\
       draft: '{}',\n\
@@ -6299,11 +6257,12 @@ document.addEventListener('alpine:init', () => {\n\
         this.$watch(() => Alpine.store('browser').repo + '@' + Alpine.store('browser').ref, () => this.load());\n\
 \n\
 \n\
-        document.addEventListener('web-tools:config-saved', (e) => {\n\
+        document.addEventListener('web-tools:config-saved', onSaved = (e) => {\n\
           if (e.detail && e.detail.repo === this.repo && e.detail.via === 'config-view') return;\n\
           if (!e.detail || e.detail.repo === this.repo) this.load();\n\
         });\n\
       },\n\
+      destroy(){ document.removeEventListener('web-tools:config-saved', onSaved); tipWire?.detach(); },\n\
 \n\
       hasToken(){ return !!window.__app?.hasToken?.(); },\n\
       get authed(){ return window.__app?._authState === 'auth'; },\n\
@@ -6315,45 +6274,36 @@ document.addEventListener('alpine:init', () => {\n\
         const R = window.RepoMark;\n\
         if (!R) return;\n\
         const s = R.spec(this.obj, this.repo), o = { cls: 'text-4xl' };\n\
-        const n = this._drawn = (this._drawn || 0) + 1;\n\
+        const n = ++marks;\n\
         this.mark = R.html(s, o);\n\
         const read = await R.load(s);\n\
-        if (this._drawn === n) this.mark = R.html(read, o);\n\
+        if (marks === n) this.mark = R.html(read, o);\n\
       },\n\
       get markTones(){ return Object.keys(window.RepoMark?.TONES || {}); },\n\
       get markWeights(){ return Object.keys(window.RepoMark?.WEIGHTS || {}); },\n\
       get blobUrl(){\n\
-        return window.RepoAddress.github.blob(this.repo, this.ref || 'main', this.configName || '.web-tools.json');\n\
+        return window.RepoAddress.github.blob(this.repo, this.ref || 'main', '.web-tools.json');\n\
       },\n\
  \n\
  \n\
-      get err(){\n\
-        let v;\n\
-        try { v = JSON.parse(this.draft); }\n\
-        catch (e) { return String(e.message || e).replace(/^JSON\\.parse:\\s*/, ''); }\n\
-        if (v === null || typeof v !== 'object' || Array.isArray(v)) return 'Top-level value must be an object';\n\
-        return '';\n\
-      },\n\
+      get err(){ return RC()?.problem(this.draft) || ''; },\n\
 \n\
  \n\
       get dirty(){\n\
         if (this.base === null) return true;\n\
+        if (this.draft === this.base) return false;\n\
         try { return JSON.stringify(JSON.parse(this.draft)) !== JSON.stringify(JSON.parse(this.base)); }\n\
         catch { return true; }\n\
       },\n\
       async discard(){ this.base = this.draft; await this.load(); },\n\
       get pinsText(){ return (this.obj.pins || []).join('\\n'); },\n\
-      set pinsText(v){ this.setList('pins', v); },\n\
- \n\
- \n\
-      setList(key, v){\n\
-        const arr = String(v).split('\\n').map(s => s.trim()).filter(Boolean);\n\
-        if (arr.length) this.obj[key] = arr; else delete this.obj[key];\n\
+      set pinsText(v){\n\
+        const list = textLines(v);\n\
+        if (list) this.obj.pins = list; else delete this.obj.pins;\n\
       },\n\
       setStageList(key, v){\n\
-        const arr = String(v).split('\\n').map(s => s.trim()).filter(Boolean);\n\
-        const stage = { ...(this.obj.stage || {}) };\n\
-        if (arr.length) stage[key] = arr; else delete stage[key];\n\
+        const list = textLines(v), stage = { ...(this.obj.stage || {}) };\n\
+        if (list) stage[key] = list; else delete stage[key];\n\
         if (Object.keys(stage).length) this.obj.stage = stage; else delete this.obj.stage;\n\
       },\n\
       get stageFilesText(){ return (this.obj.stage?.files || []).join('\\n'); },\n\
@@ -6388,11 +6338,11 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
       setPageField(i, key, value){\n\
         const list = this.obj.pages;\n\
-        if (!Array.isArray(list) || !list[i]) return;\n\
+        if (!Array.isArray(list) || list[i] == null) return;\n\
         const entry = typeof list[i] === 'string' ? { path: list[i] } : { ...list[i] };\n\
         if (value === true) entry[key] = true;\n\
         else if (value === false) delete entry[key];\n\
-        else if (typeof value === 'string' && value.trim()) entry[key] = value.trim();\n\
+        else if (key === 'path' || String(value).trim()) entry[key] = value;\n\
         else delete entry[key];\n\
         const keys = Object.keys(entry).filter(k => k !== 'path');\n\
         list[i] = keys.length ? entry : entry.path;\n\
@@ -6452,7 +6402,7 @@ document.addEventListener('alpine:init', () => {\n\
         if (i < 0) return;\n\
         const list = this.obj.projects;\n\
         const entry = typeof list[i] === 'string' ? { path: list[i] } : { ...list[i] };\n\
-        if (typeof value === 'string' && value.trim()) entry[key] = value.trim();\n\
+        if (String(value).trim()) entry[key] = value;\n\
         else delete entry[key];\n\
 \n\
 \n\
@@ -6472,18 +6422,18 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
  \n\
-      formEdited(){ this.draft = JSON.stringify(clean(this.obj), null, 2); },\n\
+      formEdited(){ this.draft = RC().print(this.obj); },\n\
       jsonEdited(){\n\
-        try {\n\
-          const v = JSON.parse(this.draft);\n\
-          if (v && typeof v === 'object' && !Array.isArray(v)) {\n\
+        if (this.err) return;\n\
+        this.fromFile();\n\
+        this.obj = JSON.parse(this.draft);\n\
+        this.broken = '';\n\
+      },\n\
  \n\
- \n\
-            this._suppressForm = true;\n\
-            this.obj = v;\n\
-            this.$nextTick(() => { this._suppressForm = false; });\n\
-          }\n\
-        } catch {}\n\
+\n\
+      fromFile(){\n\
+        this._suppressForm = true;\n\
+        this.$nextTick(() => { this._suppressForm = false; });\n\
       },\n\
 \n\
       async load(){\n\
@@ -6492,7 +6442,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
 \n\
-        if (this._key && !this.loading && this.connected && this.dirty) {\n\
+        if (this._key && !this.loading && this.connected && !this.readErr && this.dirty) {\n\
           this._held[this._key] = { draft: this.draft, sha: this.sha };\n\
           if (this._key !== key) Alpine.store('toast')?.('floppy-disk', 'Unsaved edits to ' + this.repo + ' are kept until you return', 'alert-info', 5000);\n\
         }\n\
@@ -6501,32 +6451,24 @@ document.addEventListener('alpine:init', () => {\n\
         this.ref = s.ref || s.defaultRef || 'main';\n\
         if (!s.repo) { this.loading = false; return; }\n\
         this.loading = true;\n\
-        const g = new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo: s.repo, ref: this.ref });\n\
+ \n\
+ \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-        let cfg = null, name = null, sha = null, readErr = '';\n\
+        let r = { config: null, sha: null, broken: '' }, readErr = '';\n\
         try {\n\
-          const r = await g.get('.web-tools.json', window.GH.FRESH);\n\
-          sha = r.sha || null;\n\
-          const p = JSON.parse(r.text);\n\
-          if (p && typeof p === 'object' && !Array.isArray(p)) { cfg = p; name = '.web-tools.json'; }\n\
-          else readErr = '.web-tools.json is not a JSON object';\n\
-        } catch (e) {\n\
-          if (e?.status !== 404) readErr = 'could not read .web-tools.json (' + (e?.message || e) + ')';\n\
-        }\n\
+          if (!RC()) await window.gh.load('kits/repo-config.js');\n\
+          r = await job('settings file', () => RC().read(new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo: s.repo, ref: this.ref })));\n\
+        } catch (e) { readErr = 'could not read .web-tools.json (' + (e?.message || e) + ')'; note(e, 'the settings of ' + s.repo + ' are not shown'); }\n\
         if (this._key !== key) return;\n\
-        this.sha = sha; this.readErr = readErr;\n\
-        this.configName = name;\n\
-        this.connected = !!cfg;\n\
-        this.obj = JSON.parse(JSON.stringify(cfg || TEMPLATE));\n\
-        this.draft = JSON.stringify(clean(this.obj), null, 2);\n\
-        this.base = cfg ? this.draft : null;\n\
+        this.fromFile();\n\
+        this.sha = r.sha; this.readErr = readErr; this.broken = r.broken;\n\
+        this.connected = !!r.config || !!r.broken;\n\
+        this.obj = JSON.parse(JSON.stringify(r.config || RC()?.TEMPLATE || {}));\n\
+        this.draft = r.broken ? r.text : RC()?.print(this.obj) || '{}';\n\
+        this.base = this.connected ? this.draft : null;\n\
         const held = this._held[key];\n\
-        if (held && cfg) { delete this._held[key]; this.draft = held.draft; this.sha = held.sha; this.jsonEdited(); }\n\
-        this.tab = 'settings';\n\
+        if (held && this.connected) { delete this._held[key]; this.draft = held.draft; this.sha = held.sha; this.jsonEdited(); }\n\
+        this.tab = this.broken ? 'json' : 'settings';\n\
         this.loading = false;\n\
       },\n\
 \n\
@@ -6539,29 +6481,26 @@ document.addEventListener('alpine:init', () => {\n\
           if (toast) toast('warning', 'Not saved: ' + this.readErr + '. Reload, then save again.', 'alert-error', 6000);\n\
           return;\n\
         }\n\
+\n\
+ \n\
+        const { _key: key, repo, draft } = this, config = JSON.parse(draft);\n\
         this.saving = true;\n\
         try {\n\
-          const obj = JSON.parse(this.draft);\n\
-          const g = new window.GH({ token: window.TOKEN || '', repo: this.repo, ref: this.ref });\n\
-\n\
-          if (typeof g.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');\n\
-          const res = await g.save('.web-tools.json', obj, 'Update .web-tools.json via Web Tools',\n\
-                                   { sha: this.sha || undefined, strict: true });\n\
-          this.sha = res?.content?.sha || null;\n\
-          if (toast) toast('check-circle', 'Config saved', 'alert-success', 4000);\n\
-          this.configName = '.web-tools.json';\n\
-          this.connected = true;\n\
-          this.obj = JSON.parse(JSON.stringify(obj));\n\
-          this.base = this.draft = JSON.stringify(clean(this.obj), null, 2);\n\
+          const sha = await RC().save(new window.GH({ token: window.TOKEN || '', repo, ref: this.ref }), config, this.sha);\n\
+          if (toast) toast('check-circle', 'Config saved' + (this._key === key ? '' : ' for ' + repo), 'alert-success', 4000);\n\
+          if (this._key === key) {\n\
+            this.sha = sha;\n\
+            this.connected = true;\n\
+            this.base = RC().print(config);\n\
+            if (this.draft === draft) { this.obj = config; this.draft = this.base; }\n\
+          } else if (this._held[key]?.draft === draft) delete this._held[key];\n\
+          else if (this._held[key]) this._held[key].sha = sha;\n\
 \n\
 \n\
  \n\
-          document.dispatchEvent(new CustomEvent('web-tools:config-saved', { detail: { repo: this.repo, via: 'config-view' } }));\n\
+          document.dispatchEvent(new CustomEvent('web-tools:config-saved', { detail: { repo, via: 'config-view' } }));\n\
         } catch (e) {\n\
-          const conflict = e?.status === 409 || e?.status === 422;\n\
-          if (toast) toast('warning', conflict\n\
-            ? 'Not saved: .web-tools.json changed on GitHub after it was loaded. Discard these edits to see that change.'\n\
-            : 'Save failed: ' + (e?.message || e), 'alert-error', 8000);\n\
+          if (toast) toast('warning', RC().saveFailed(e, 'Discard these edits to see that change.'), 'alert-error', 8000);\n\
         } finally {\n\
           this.saving = false;\n\
         }\n\
@@ -7536,6 +7475,13 @@ document.addEventListener('alpine:init', () => {\n\
     window.__debugConsoleRegistered = true;\n\
 \n\
     Alpine.data('debugConsole', function () {\n\
+      const GRID = 'https://unpkg.com/tabulator-tables@6.3.0/dist/';\n\
+\n\
+\n\
+      const drawn = new Map(), cap = window.consoleKit?.cap || 1000;\n\
+      let seq = 0, off = null, listener = null;\n\
+      const drop = (id) => { try { drawn.get(id)?.destroy?.(); } catch (e) {} drawn.delete(id); };\n\
+      const dropAll = () => { for (const id of [...drawn.keys()]) drop(id); };\n\
       return {\n\
         description: 'Rich console renderer: text rows with expandable JSON-tree (objects) and Tabulator (console.table) views, fed by kits/console.js with a raw __consoleLogs fallback',\n\
 \n\
@@ -7552,8 +7498,9 @@ document.addEventListener('alpine:init', () => {\n\
                 <option value=\"table\">table</option>\n\
               </select>\n\
               <input x-model=\"search\" placeholder=\"filter…\" class=\"input input-xs input-bordered flex-1 font-mono text-[10px] h-6 min-h-0 px-1.5\">\n\
-              <button @click=\"copyAll()\" class=\"btn btn-ghost btn-xs btn-square\" :data-title-tip=\"copied ? 'Copied' : 'Copy all'\" aria-label=\"Copy\">\n\
-                <i class=\"ph\" :class=\"copied ? 'ph-check text-success' : 'ph-copy'\"></i>\n\
+              <button @click=\"copyAll()\" class=\"btn btn-ghost btn-xs btn-square\" aria-label=\"Copy\"\n\
+                      :data-title-tip=\"{ yes: 'Copied', no: 'Nothing was copied: this page could not write to the clipboard' }[copied] || 'Copy all'\">\n\
+                <i class=\"ph\" :class=\"{ yes: 'ph-check text-success', no: 'ph-warning text-error' }[copied] || 'ph-copy'\"></i>\n\
               </button>\n\
               <button @click=\"clear()\" class=\"btn btn-ghost btn-xs btn-square\" data-title-tip=\"Clear\" aria-label=\"Clear\">\n\
                 <i class=\"ph ph-trash\"></i>\n\
@@ -7573,7 +7520,7 @@ document.addEventListener('alpine:init', () => {\n\
                      :class=\"rowClass(e)\">\n\
                   <div class=\"flex gap-1.5 items-baseline px-1.5 py-0.5\"\n\
                        :class=\"canExpand(e) ? 'cursor-pointer hover:bg-base-content/10' : ''\"\n\
-                       @click=\"canExpand(e) && toggle(e)\">\n\
+                       @click=\"canExpand(e) && toggle(e, $el.nextElementSibling)\">\n\
                     <span class=\"text-base-content/30 shrink-0 text-[10px]\" x-text=\"fmtTime(e.time)\"></span>\n\
                     <span class=\"shrink-0 w-8 text-[10px] uppercase font-bold\"\n\
                           :class=\"e.level === 'error' ? 'text-error' : e.level === 'warn' ? 'text-warning' : 'text-base-content/40'\"\n\
@@ -7582,7 +7529,9 @@ document.addEventListener('alpine:init', () => {\n\
                        :class=\"e._open ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
                     <span class=\"break-all whitespace-pre-wrap flex-1\" x-text=\"preview(e)\"></span>\n\
                   </div>\n\
-                  <div x-show=\"e._open\" :id=\"bodyId(e)\" class=\"px-1.5 pb-1.5 pt-0.5\"></div>\n\
+\n\
+\n\
+                  <div x-show=\"e._open\" data-body x-init=\"e._open && draw(e, $el)\" class=\"px-1.5 pb-1.5 pt-0.5\"></div>\n\
                 </div>\n\
               </template>\n\
             </div>\n\
@@ -7591,38 +7540,32 @@ document.addEventListener('alpine:init', () => {\n\
         entries: [],\n\
         filterLevel: '',\n\
         search: '',\n\
-        copied: false,\n\
+        copied: '',\n\
         truncated: 0,\n\
 \n\
         init() {\n\
           this.$el.innerHTML = this.template;\n\
-          this._seq = 0;\n\
-          this._editors = new Map();\n\
-          this._cap = (window.consoleKit && window.consoleKit.cap) || 1000;\n\
           this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
 \n\
           if (window.consoleKit) {\n\
             this.truncated = window.consoleKit.truncated;\n\
-            this._off = console.subscribe(e => this._onEntry(e));\n\
+            off = console.subscribe(e => this.take(e));\n\
           } else {\n\
-            (window.__consoleLogs || []).forEach(e => this._onEntry(e));\n\
-            this._listener = e => this._onEntry(e.detail);\n\
-            window.addEventListener('consolelog', this._listener);\n\
+            (window.__consoleLogs || []).forEach(e => this.take(e));\n\
+            window.addEventListener('consolelog', listener = e => this.take(e.detail));\n\
           }\n\
         },\n\
 \n\
         destroy() {\n\
-          if (this._off) this._off();\n\
-          if (this._listener) window.removeEventListener('consolelog', this._listener);\n\
-          this._editors.forEach(ed => { try { ed.destroy && ed.destroy(); } catch (e) {} });\n\
-          this._editors.clear();\n\
+          off?.();\n\
+          if (listener) window.removeEventListener('consolelog', listener);\n\
+          dropAll();\n\
         },\n\
 \n\
-        _onEntry(e) {\n\
-          if (e && e.clear) { this.entries = []; this.truncated = 0; this._editors.clear(); return; }\n\
-          const item = { ...e, _id: ++this._seq, _open: false };\n\
-          this.entries.push(item);\n\
-          if (this.entries.length > this._cap) { this.entries.shift(); this.truncated++; }\n\
+        take(e) {\n\
+          if (e && e.clear) { this.entries = []; this.truncated = 0; dropAll(); return; }\n\
+          this.entries.push({ ...e, _id: ++seq, _open: false });\n\
+          if (this.entries.length > cap) { drop(this.entries.shift()._id); this.truncated++; }\n\
           this._maybeScroll();\n\
         },\n\
 \n\
@@ -7633,8 +7576,6 @@ document.addEventListener('alpine:init', () => {\n\
             (!lvl || e.level === lvl) &&\n\
             (!q || (e.msg || '').toLowerCase().includes(q)));\n\
         },\n\
-\n\
-        get errorCount() { return this.entries.filter(e => e.level === 'error').length; },\n\
 \n\
         entryKind(e) {\n\
           if (e.kind === 'table') return 'table';\n\
@@ -7663,89 +7604,76 @@ document.addEventListener('alpine:init', () => {\n\
           return e.msg || '';\n\
         },\n\
 \n\
-        bodyId(e) { return '__dbgc-body-' + e._id; },\n\
         fmtTime(ts) { return new Date(ts).toTimeString().slice(0, 8); },\n\
 \n\
-        toggle(e) {\n\
+        toggle(e, host) {\n\
           e._open = !e._open;\n\
-          if (e._open && !this._editors.has(e._id)) {\n\
-            this.$nextTick(() => this._mount(e));\n\
-          }\n\
+          if (e._open) this.draw(e, host);\n\
         },\n\
 \n\
-        async _mount(e) {\n\
-          const host = document.getElementById(this.bodyId(e));\n\
-          if (!host || this._editors.has(e._id)) return;\n\
-          const kind = this.entryKind(e);\n\
-          try {\n\
-            if (kind === 'object') await this._mountTree(host, e);\n\
-            else if (kind === 'table') await this._mountTable(host, e);\n\
-          } catch (err) {\n\
-            host.innerHTML = '<span class=\"text-[10px] text-error\">render failed: ' +\n\
-              ((err && err.message) || String(err)) + '</span>';\n\
+        async draw(e, host) {\n\
+          if (host.firstChild) return;\n\
+          drop(e._id);\n\
+          try { await (this.entryKind(e) === 'object' ? this.drawTree(host, e) : this.drawTable(host, e)); }\n\
+          catch (err) {\n\
+            const said = document.createElement('span');\n\
+            said.className = 'text-[10px] text-error';\n\
+            said.textContent = 'render failed: ' + ((err && err.message) || String(err));\n\
+            host.replaceChildren(said);\n\
           }\n\
         },\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-        async _mountTree(host, e) {\n\
+        async drawTree(host, e) {\n\
           if (!window.JsonExplorer) await window.gh.load('kits/json-explorer.js');\n\
-          host.innerHTML = '';\n\
+          if (host.firstChild) return;\n\
           const target = document.createElement('div');\n\
           target.className = 'max-h-80 overflow-auto';\n\
           host.append(target);\n\
-          const explorer = window.JsonExplorer.mount(target, {\n\
+          drawn.set(e._id, window.JsonExplorer.mount(target, {\n\
             data: e.args[0], name: 'console.json', fill: false,\n\
             views: ['tree', 'raw'], filter: false,\n\
-          });\n\
-          this._editors.set(e._id, explorer);\n\
+          }));\n\
         },\n\
 \n\
-        async _mountTable(host, e) {\n\
+        async drawTable(host, e) {\n\
           const cssId = '__dbgc-tabulator-css';\n\
           if (!document.getElementById(cssId)) {\n\
             const l = document.createElement('link');\n\
             l.id = cssId; l.rel = 'stylesheet';\n\
-            l.href = 'https://cdn.jsdelivr.net/npm/tabulator-tables@6/dist/css/tabulator_simple.min.css';\n\
+            l.href = GRID + 'css/tabulator_simple.min.css';\n\
             document.head.appendChild(l);\n\
           }\n\
-          const mod = await import('https://cdn.jsdelivr.net/npm/tabulator-tables@6/+esm');\n\
-          const Tabulator = mod.TabulatorFull || mod.Tabulator || mod.default;\n\
-          if (!e.args) throw new Error('what was logged could not be copied');\n\
-          const [data, columns] = e.args;\n\
-\n\
-          const rows = Array.isArray(data)\n\
-            ? data\n\
-            : Object.entries(data || {}).map(([k, v]) =>\n\
-                (v !== null && typeof v === 'object') ? { '(index)': k, ...v } : { '(index)': k, value: v });\n\
-\n\
-          let cols = [];\n\
-          if (rows.length) {\n\
-            const keys = columns || [...new Set(rows.flatMap(r => Object.keys(r)))];\n\
-            cols = keys.map(k => ({ title: k, field: k }));\n\
-          }\n\
-\n\
-          host.innerHTML = '';\n\
+          const Tabulator = window.Tabulator || (await import(GRID + 'js/tabulator_esm.min.js')).TabulatorFull;\n\
+          if (host.firstChild) return;\n\
+          const { rows, keys } = this.tableRows(e);\n\
+          const cols = keys.map(k => ({ title: window.esc(k), field: k }));\n\
           const target = document.createElement('div');\n\
           target.className = 'text-xs';\n\
           host.append(target);\n\
-          this._editors.set(e._id, new Tabulator(target, { data: rows, columns: cols, layout: 'fitDataFill', maxHeight: '300px' }));\n\
+          drawn.set(e._id, new Tabulator(target, { data: rows, columns: cols, nestedFieldSeparator: false, layout: 'fitDataFill', maxHeight: '300px' }));\n\
+        },\n\
+\n\
+ \n\
+        tableRows(e) {\n\
+          if (!e.args) throw new Error('what was logged could not be copied');\n\
+          const [data, columns] = e.args;\n\
+          const rows = Object.entries(data || {}).map(([k, v]) =>\n\
+            (v !== null && typeof v === 'object') ? { '(index)': k, ...v } : { '(index)': k, value: v });\n\
+          return { rows, keys: columns ? ['(index)', ...columns] : [...new Set(rows.flatMap(r => Object.keys(r)))] };\n\
         },\n\
 \n\
         clear() {\n\
           if (window.consoleKit) console.clear();\n\
-          else { this.entries = []; this.truncated = 0; this._editors.clear(); }\n\
+          else this.take({ clear: true });\n\
         },\n\
 \n\
         async copyAll() {\n\
           const text = this.filtered.map(e => '[' + this.fmtTime(e.time) + '] ' + e.level.toUpperCase() + ': ' + (e.msg || '')).join('\\n');\n\
-          try {\n\
-            await navigator.clipboard.writeText(text);\n\
-            this.copied = true;\n\
-            setTimeout(() => { this.copied = false; }, 1500);\n\
-          } catch (err) {}\n\
+          const ok = await window.copy.text(text);\n\
+          this.copied = ok ? 'yes' : 'no';\n\
+          setTimeout(() => { this.copied = ''; }, ok ? 1500 : 4000);\n\
         },\n\
 \n\
         _maybeScroll() {\n\
@@ -8046,14 +7974,14 @@ document.addEventListener('alpine:init', function () {\n\
   });\n\
 });\n\
 ",
-  "lib/alpineComponents/default-bundle.js": "\n\
+  "lib/alpineComponents/default-bundle.js": " \n\
  \n\
  \n\
 \n\
  \n\
 \n\
 \n\
- \n\
+\n\
 \n\
 (function () {\n\
   const HUB = 'mehrlander/web-tools';\n\
@@ -8095,8 +8023,10 @@ document.addEventListener('alpine:init', function () {\n\
     copyOf: (path) => COPIES.find((p) => p.copyOf === path) || null,\n\
   };\n\
 \n\
-  document.addEventListener('alpine:init', () => Alpine.data('defaultBundle', () => ({\n\
-    description: 'Docs view, Default tab: the portable default skill as one bundle, each part with its role, its source of truth and the hooks that deliver it, the selected part rendered beside the list.',\n\
+  document.addEventListener('alpine:init', () => Alpine.data('defaultBundle', () => {\n\
+  let root = null;\n\
+  return {\n\
+    description: 'Context view, Default tab: the portable default skill as one bundle, each part with its role, its source of truth and the hooks that deliver it, the selected part rendered beside the list.',\n\
     B: window.DefaultBundle,\n\
     sel: '',\n\
     held: {},\n\
@@ -8164,18 +8094,20 @@ document.addEventListener('alpine:init', function () {\n\
             <a :href=\"blob(sel)\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer text-lg text-base-content/50 hover:text-primary\"\n\
                aria-label=\"Open on GitHub\" data-title-tip=\"Open on GitHub\"><i class=\"ph ph-github-logo\"></i></a>\n\
           </div>\n\
-          <div x-ref=\"reader\" class=\"min-w-0\" data-default-reader></div>\n\
+          <div class=\"min-w-0\" data-default-reader></div>\n\
         </div>\n\
       </div>`,\n\
     init() {\n\
       const box = document.createElement('div');\n\
       box.innerHTML = this.template;\n\
-      this.$el.replaceChildren(box.firstElementChild);\n\
+      root = this.$el;\n\
+      root.replaceChildren(box.firstElementChild);\n\
       this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el.firstElementChild); });\n\
       const want = window.__app?.docsDefaultItem || '';\n\
       this.$nextTick(() => this.pick(want || this.B.PARTS[0].path, true));\n\
  \n\
-      this.$watch(() => window.__app?.docsDefaultItem, (v) => { if (v && v !== this.sel) this.pick(v, true); });\n\
+ \n\
+      this.$watch(() => window.__app?.docsDefaultItem, (v) => { const to = v || this.B.PARTS[0].path; if (to !== this.sel) this.pick(to, true); });\n\
       this.readHeld();\n\
     },\n\
     async readHeld() {\n\
@@ -8209,15 +8141,16 @@ document.addEventListener('alpine:init', function () {\n\
       this.sel = path;\n\
       if (!quiet && window.__app) { window.__app.docsDefaultItem = path === this.B.PARTS[0].path ? '' : path; window.__app.syncUrl?.(); }\n\
       if (window.matchMedia?.('(max-width: 1023px)').matches) return quiet ? null : this.openDeck(path);\n\
-      const box = this.$refs.reader || this.$el.querySelector('[data-default-reader]');\n\
+      const box = root.querySelector('[data-default-reader]');\n\
       if (!box) return;\n\
-      this.$el.querySelector('[data-held-edits-slot]')?.replaceChildren();\n\
+      root.querySelector('[data-held-edits-slot]')?.replaceChildren();\n\
       return this.fill(box, path, () => this.sel === path);\n\
     },\n\
     async fill(box, path, live = () => true) {\n\
       box.innerHTML = '<span class=\"loading loading-dots loading-sm opacity-30\"></span>';\n\
       try {\n\
-        const out = await window.SourcePeek.read(HUB + '@' + this.ref + ':' + path);\n\
+        const read = () => window.SourcePeek.read(HUB + '@' + this.ref + ':' + path);\n\
+        const out = await (window.__job ? window.__job('Default bundle: ' + path.split('/').pop(), read) : read());\n\
         if (out.err) throw new Error(out.err);\n\
         if (!live() || !box.isConnected) return;\n\
         const view = document.createElement('div');\n\
@@ -8234,7 +8167,8 @@ document.addEventListener('alpine:init', function () {\n\
         box.replaceChildren(p);\n\
       }\n\
     },\n\
-  })));\n\
+  };\n\
+  }));\n\
 })();\n\
 ",
   "lib/alpineComponents/diagram-map.js": " \n\
@@ -10441,17 +10375,11 @@ ${ROWS('h')}\n\
  \n\
  \n\
  \n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
  \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -10462,7 +10390,8 @@ document.addEventListener('alpine:init', function () {\n\
     const axis = o.axis === 'row' ? 'row' : 'col';\n\
     const from = o.from === 'end' ? 'end' : 'start';\n\
     const pct = o.unit === '%';\n\
-    const fn = v => (typeof v === 'function' ? v : () => v);\n\
+    const stop = (v, el, px) => (typeof v === 'function' ? v(el, px) : v);\n\
+    let frame = null, off = () => {};\n\
 \n\
     return {\n\
       size: null,\n\
@@ -10474,72 +10403,67 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
         const ready = window.dragSplitter ? Promise.resolve()\n\
           : (window.gh?.load ? window.gh.load('kits/drag-splitter.js') : Promise.resolve());\n\
-        ready.then(() => this._mount(el)).catch(() => {});\n\
+        ready.then(() => this._mount(el)).catch(e => window.__note?.(e, {\n\
+          where: 'alpineComponents/drag-splitter.js', why: 'there is no line to drag, and the layout keeps its own size' }));\n\
       },\n\
 \n\
       _mount(el) {\n\
-        if (this.split || !window.dragSplitter) return;\n\
-        const on = () => fn(o.on)(el) || el.parentElement;\n\
-        const rect = () => (o.bounds ? o.bounds(el) : on().getBoundingClientRect());\n\
-        const span = () => { const r = rect(); return (axis === 'row' ? r.height : r.width) || 0; };\n\
+        if (this.split || !window.dragSplitter || !el.isConnected) return;\n\
+        frame = el.parentElement;\n\
+        const extent = t => { const r = t?.getBoundingClientRect(); return (r && (axis === 'row' ? r.height : r.width)) || 0; };\n\
+        const span = () => extent(frame);\n\
         const toPct = v => (pct ? v : (span() ? v / span() * 100 : 0));\n\
         const fromPct = p => (pct ? p : p * span() / 100);\n\
-        const target = () => fn(o.target)(el) || (from === 'start' ? el.previousElementSibling : el.nextElementSibling);\n\
+\n\
         const measured = () => {\n\
-          const t = target(), r = t && t.getBoundingClientRect();\n\
-          const v = r ? (axis === 'row' ? r.height : r.width) : 0;\n\
+          const v = extent(from === 'start' ? el.previousElementSibling : el.nextElementSibling);\n\
           return pct ? (span() ? v / span() * 100 : 0) : v;\n\
         };\n\
-        const minPct = () => (o.min == null ? 5 : toPct(Number(fn(o.min)(el, span()))));\n\
-        const maxPct = () => (o.max == null ? 95 : toPct(Number(fn(o.max)(el, span()))));\n\
-        const clamp = v => Math.round(Math.max(fromPct(minPct()), Math.min(fromPct(maxPct()), v)));\n\
+        const minPct = () => (o.min == null ? 5 : toPct(Number(stop(o.min, el, span()))));\n\
+        const maxPct = () => (o.max == null ? 95 : toPct(Number(stop(o.max, el, span()))));\n\
 \n\
-        this._apply = (v, quiet) => {\n\
-          v = clamp(v);\n\
-          this.size = v;\n\
-          if (o.sets) on().style.setProperty(o.sets, v + (pct ? '%' : 'px'));\n\
-          if (!quiet) o.onChange?.(v);\n\
-          return v;\n\
+ \n\
+        const apply = (v) => {\n\
+          if (!span()) return;\n\
+          this.size = Math.round(Math.max(fromPct(minPct()), Math.min(fromPct(maxPct()), v)));\n\
+          if (o.sets) frame.style.setProperty(o.sets, this.size + (pct ? '%' : 'px'));\n\
         };\n\
-        this._save = v => { if (o.store) try { localStorage.setItem(o.store, String(v)); } catch {} };\n\
-        this._on = on;\n\
 \n\
         let kept = NaN;\n\
         if (o.store) try { kept = Number(localStorage.getItem(o.store)); } catch {}\n\
-        if (kept > 0) this._apply(kept, true);\n\
+        if (kept > 0) { this.size = kept; apply(kept); }\n\
 \n\
         this.split = window.dragSplitter.attach(el, {\n\
           axis, from, label: o.label, min: minPct, max: maxPct,\n\
-          bounds: rect,\n\
+          bounds: () => frame.getBoundingClientRect(),\n\
           value: () => toPct(this.size != null ? this.size : measured()),\n\
-          onChange: p => { this._apply(fromPct(p)); this.split?.refresh(); },\n\
-          onCommit: p => { const v = this._apply(fromPct(p)); this._save(v); o.onCommit?.(v); },\n\
+          onChange: p => { apply(fromPct(p)); this.split?.refresh(); },\n\
+          onCommit: p => {\n\
+            apply(fromPct(p));\n\
+            if (o.store) try { localStorage.setItem(o.store, String(this.size)); } catch {}\n\
+          },\n\
         });\n\
-        this._reset = () => this.reset();\n\
-        el.addEventListener('dblclick', this._reset);\n\
+        const reset = () => this.reset();\n\
+        el.addEventListener('dblclick', reset);\n\
  \n\
  \n\
-        if (window.ResizeObserver) {\n\
-          this._ro = new ResizeObserver(() => {\n\
-            if (this.size != null) this._apply(this.size, true);\n\
-            this.split?.refresh();\n\
-          });\n\
-          this._ro.observe(on());\n\
-        }\n\
+        const watch = window.ResizeObserver && new ResizeObserver(() => {\n\
+          if (this.size != null) apply(this.size);\n\
+          this.split?.refresh();\n\
+        });\n\
+        watch?.observe(frame);\n\
+        off = () => { watch?.disconnect(); el.removeEventListener('dblclick', reset); };\n\
       },\n\
 \n\
       reset() {\n\
         this.size = null;\n\
-        if (o.sets && this._on) this._on().style.removeProperty(o.sets);\n\
+        if (o.sets) frame?.style.removeProperty(o.sets);\n\
         if (o.store) try { localStorage.removeItem(o.store); } catch {}\n\
-        o.onReset?.();\n\
         this.split?.refresh();\n\
       },\n\
 \n\
       destroy() {\n\
-        this._ro?.disconnect();\n\
-        this._ro = null;\n\
-        if (this._reset) this.$el.removeEventListener('dblclick', this._reset);\n\
+        off();\n\
         this.split?.destroy();\n\
         this.split = null;\n\
       },\n\
@@ -28512,6 +28436,7 @@ const registerFileBrowser = function() {\n\
         for (let i = Math.max(0, this.at - 1); i <= Math.min(slides.length - 1, this.at + 1); i++) {\n\
           if (mounted.has(i)) continue;\n\
           mounted.add(i);\n\
+          slides[i].__heldSlot?.remove();\n\
           const slot = document.createElement('span');\n\
           slot.dataset.heldEditsSlot = '';\n\
           slot.dataset.slot = String(i);\n\
@@ -28542,8 +28467,6 @@ const registerFileBrowser = function() {\n\
       },\n\
  \n\
  \n\
-\n\
- \n\
       treeRow() {\n\
         const p = this.picker;\n\
         return p && this.at >= 0 ? root?.querySelector('[role=option][data-index=\"' + p.active + '\"]') : null;\n\
@@ -28561,22 +28484,26 @@ const registerFileBrowser = function() {\n\
           + (at ? ', modules: ' + JSON.stringify({ table: { at: { col: at.col, row: at.row } } }) : '')\n\
           + ' })');\n\
         el.dataset.fileViewer = path;\n\
-        slide.append(el);\n\
+        slide.replaceChildren(el);\n\
         window.Alpine.initTree(el);\n\
-        const repo = this.fbRepo, ref = this.fbRef || '';\n\
+        const repo = this.fbRepo, ref = this.fbRef || '', strip = mounted;\n\
         (async () => {\n\
           try {\n\
             const gh = new window.GH({ token: window.TOKEN, repo });\n\
             gh.ref = ref;\n\
-            const res = await gh.get(path);\n\
+            const read = () => gh.get(path);\n\
+            const res = await (window.__job ? window.__job('Files: open ' + short(path), read) : read());\n\
             if (el.isConnected) await el.__viewer?.show(path, res.text, { repo, ref });\n\
           } catch (e) {\n\
+            window.__note?.(e, { where: 'alpineComponents/file-browser.js', why: repo + ':' + path + ' is not shown' });\n\
             if (!el.isConnected) return;\n\
             el.remove();\n\
-            const note = document.createElement('p');\n\
-            note.className = 'text-base text-base-content/60 text-center py-16';\n\
-            note.textContent = 'Could not load it: ' + (e?.message || e);\n\
-            slide.append(note);\n\
+            const said = document.createElement('p');\n\
+            said.className = 'text-base text-base-content/60 text-center py-16';\n\
+            said.textContent = 'Could not load it: ' + (e?.message || e);\n\
+            slide.replaceChildren(said);\n\
+ \n\
+            if (slide.dataset.slide) strip.delete(Number(slide.dataset.slide));\n\
           }\n\
         })();\n\
       },\n\
@@ -28640,35 +28567,24 @@ else document.addEventListener('alpine:init', registerFileBrowser);\n\
  \n\
 \n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
  \n\
 \n\
  \n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
@@ -28676,6 +28592,15 @@ else document.addEventListener('alpine:init', registerFileBrowser);\n\
  \n\
 \n\
 \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
  \n\
@@ -28828,6 +28753,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
     const b64 = (bytes) => window.GH.toBase64(bytes);\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/file-review.js', why });\n\
+    const job = (what, fn) => window.__job ? window.__job('File card: ' + what, fn) : fn();\n\
 \n\
     return {\n\
       description: 'Per-file review dossier: content at a ref, CM6 diff vs a base, links',\n\
@@ -28946,10 +28873,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
               <div x-show=\"!hosted\" class=\"flex items-center gap-1\"\n\
                    :class=\"fill && 'sticky top-0 z-10 -mx-3 -mt-2 px-3 py-1.5 bg-base-200 border-b border-base-300'\">\n\
-\n\
 \n\
 \n\
 \n\
@@ -28963,14 +28888,6 @@ document.addEventListener('alpine:init', function () {\n\
                     <span class=\"min-w-0 truncate shrink\" x-text=\"namePart\"></span>\n\
                   </span>\n\
                 </button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -28994,8 +28911,6 @@ document.addEventListener('alpine:init', function () {\n\
                   <button class=\"btn btn-sm join-item\" :class=\"view==='unified' ? 'btn-active' : 'btn-ghost'\"\n\
                           @click=\"setView('unified')\"><i class=\"ph ph-rows text-base\"></i></button>\n\
                 </div>\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -29052,7 +28967,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
                 <div x-ref=\"mdControls\" class=\"order-5 flex items-center gap-2 shrink-0 empty:hidden\"></div>\n\
                 <div class=\"order-6 join shrink-0\" x-show=\"read && viewModes.length > 0\">\n\
                   <template x-for=\"m in viewModes\" :key=\"m.key\">\n\
@@ -29062,11 +28976,6 @@ document.addEventListener('alpine:init', function () {\n\
                       <i class=\"ph text-base max-sm:text-lg\" :class=\"m.icon\"></i></button>\n\
                   </template>\n\
                 </div>\n\
-\n\
-                <span x-show=\"!!pager\"\n\
-                      class=\"badge badge-sm font-mono text-xs opacity-70 shrink-0 select-none\"\n\
-                      :class=\"read ? 'order-7' : 'order-8'\"\n\
-                      x-text=\"pager\"></span>\n\
                 <div class=\"order-7 grow\" x-show=\"read && !fill\"></div>\n\
 \n\
 \n\
@@ -29098,8 +29007,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
-                <details class=\"dropdown shrink-0\" x-ref=\"ghMenu\" x-show=\"!bare\"\n\
+                <details class=\"dropdown shrink-0\" x-ref=\"ghMenu\" x-show=\"!bare\" @toggle=\"$el.open && loadLastCommit()\"\n\
                          :class=\"read ? 'order-2 dropdown-start' : 'order-11 dropdown-end'\">\n\
                   <summary class=\"btn btn-ghost btn-sm gap-0.5 px-1.5 cursor-pointer\" data-title-tip=\"This file on GitHub\">\n\
                     <i class=\"ph ph-github-logo text-lg max-sm:text-xl\"></i>\n\
@@ -29292,11 +29200,6 @@ document.addEventListener('alpine:init', function () {\n\
       hosted: !!opts.hosted,\n\
       onChrome: typeof opts.onChrome === 'function' ? opts.onChrome : null,\n\
       fill: !!opts.fill,\n\
-      _pager: opts.pager ?? '',\n\
-      get pager() {\n\
-        if (typeof this._pager === 'function') return this._pager();\n\
-        return this._pager || '';\n\
-      },\n\
       loaded: false,\n\
       loading: false,\n\
       error: '',\n\
@@ -29309,7 +29212,7 @@ document.addEventListener('alpine:init', function () {\n\
       size: null,\n\
       mediaUrl: '',\n\
       _pdfBytes: null,\n\
-      _drawing: false,\n\
+      _drawn: false,\n\
       pdfPages: 0,\n\
       pdfNote: 'Reading the PDF…',\n\
       readHtml: '',\n\
@@ -29339,6 +29242,7 @@ document.addEventListener('alpine:init', function () {\n\
       versionScope: Array.isArray(opts.versionScope) ? opts.versionScope : [],\n\
       versions: null,\n\
       versionsLoading: false,\n\
+      versionsNote: '',\n\
 \n\
  \n\
  \n\
@@ -29359,6 +29263,7 @@ document.addEventListener('alpine:init', function () {\n\
       _cm: null,\n\
       _onCompare: null,\n\
       _renderSeq: 0,\n\
+      _seq: 0,\n\
       _mdSeq: 0,\n\
 \n\
  \n\
@@ -29384,25 +29289,6 @@ document.addEventListener('alpine:init', function () {\n\
         if (this.hosted) this.$watch('chromeKey', () => this.onChrome && this.onChrome(this));\n\
         if (this.stats) this.$watch(() => [this.loaded, this.loading, this.base, this.compareOff].join('|'),\n\
                                     () => this._countChange());\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
  \n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
@@ -29492,9 +29378,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
       get quickView() {\n\
+        if (this.status === 'removed') return null;\n\
         const t = window.GuideRender?.renderTarget(this.repo, this.ref, this.path);\n\
         if (t) return t;\n\
-        if (this.status === 'removed') return null;\n\
         return { url: this.newUrl, icon: 'ph-file-code', title: 'Open ' + this.path + ' on GitHub' };\n\
       },\n\
 \n\
@@ -29535,14 +29421,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       get statusTag() { return STATUS_TAG[this.status] || '·'; },\n\
       get statusClass() { return STATUS_CLASS[this.status] || 'text-base-content/40'; },\n\
-      get sizeBarTitle() { return (this.additions || 0) + ' added, ' + (this.deletions || 0) + ' removed'; },\n\
-      get newUrl() { return window.RepoAddress.github.blob(this.repo, this.ref, this.path); },\n\
-      get baseUrl() { return window.RepoAddress.github.blob(this.repo, this.baseName, this.prevPath || this.path); },\n\
-      get rawUrl() { return 'https://raw.githubusercontent.com/' + this.repo + '/' + this.ref + '/' + this.path; },\n\
+\n\
+      get newRef() { return this.at || this.ref; },\n\
+      get newUrl() { return window.RepoAddress.github.blob(this.repo, this.newRef, this.path); },\n\
+      get baseUrl() { return window.RepoAddress.github.blob(this.repo, this.base, this.prevPath || this.path); },\n\
+      get rawUrl() {\n\
+        const { enc } = window.RepoAddress.github;\n\
+        return 'https://raw.githubusercontent.com/' + this.repo + '/' + enc(this.newRef) + '/' + enc(this.path);\n\
+      },\n\
       get lastCommitUrl() { return window.RepoAddress.github.commit(this.repo, this.lastCommit); },\n\
       get tossUrl() {\n\
         if (!/\\.html?$/i.test(this.path) || this.repo.split('/')[0] !== 'mehrlander') return '';\n\
-        return 'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=' + this.repo + '@' + this.ref + ':' + this.path;\n\
+        return 'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=' + this.repo + '@' + this.newRef + ':' + this.path;\n\
       },\n\
       get diffable() { return this.newText !== null && this.baseText !== null && this.newText !== this.baseText; },\n\
       get identical() {\n\
@@ -29573,7 +29463,7 @@ document.addEventListener('alpine:init', function () {\n\
       toggle() {\n\
         this.open = !this.open;\n\
         if (!this.open) { this._teardown(); return; }\n\
-        if (this.loaded || this.loading) { this._render(); return; }\n\
+        if (this.loaded || this.loading) { this._draw(); return; }\n\
 \n\
 \n\
 \n\
@@ -29590,96 +29480,85 @@ document.addEventListener('alpine:init', function () {\n\
       },\n\
 \n\
       async load() {\n\
-        if (this.loaded || this.loading) { if (this.loaded) this._render(); return; }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
+        if (this.loaded) return this._draw();\n\
+        if (this.loading) return;\n\
 \n\
  \n\
         if (!/^[^/\\s]+\\/[^/\\s]+$/.test(String(this.repo || ''))) {\n\
           this.error = 'No repo for this card (got: ' + String(this.repo).slice(0, 40) + ')';\n\
           return;\n\
         }\n\
+        return this._read();\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+      async _read({ baseOnly = false } = {}) {\n\
+        const seq = ++this._seq;\n\
+        this._teardown();\n\
+        this.baseText = null;\n\
+        if (!baseOnly) {\n\
+          Object.assign(this, { loaded: false, newText: null, readHtml: '', mediaUrl: '', insideText: '',\n\
+            kind: KIND(this.path), binary: false, _pdfBytes: null, _drawn: false, pdfPages: 0 });\n\
+        }\n\
         this.loading = true;\n\
         this.error = '';\n\
-\n\
-\n\
-\n\
-        if (this.kind && !TEXTUAL[this.kind]) {\n\
-          try {\n\
-            await this._loadShown();\n\
-            this.loaded = true;\n\
-            if (!this._picked || !this._tabUsable(this.tab)) this.tab = this._defaultTab();\n\
-            this._fetchLastCommit();\n\
-          } catch (e) {\n\
-            this.error = 'Load failed: ' + (e.message || e);\n\
-          }\n\
-          this.loading = false;\n\
-          return;\n\
-        }\n\
- \n\
-\n\
- \n\
-        const wantNew = this._baseMoved || this.status !== 'removed';\n\
-        const wantBase = this._baseMoved || this.status !== 'added';\n\
-        const grab = async (ref, path) => {\n\
-          try { return (await this._gh(ref).get(path)).text; }\n\
-          catch (e) { return (e.status === 404) ? null : Promise.reject(e); }\n\
-        };\n\
         try {\n\
-          const [n, b] = await Promise.all([\n\
-            wantNew ? grab(this.at || this.ref, this.path) : null,\n\
-            wantBase ? grab(this.base, this.prevPath || this.path) : null,\n\
-          ]);\n\
-          this.newText = n;\n\
-          this.baseText = b;\n\
- \n\
- \n\
+          await job(this.path, async () => {\n\
 \n\
 \n\
 \n\
- \n\
-          this.binary = [n, b].some(t => typeof t === 'string' && t.includes('\\u0000'));\n\
-          if (this.binary) {\n\
-            this.kind = 'binary';\n\
-            this.size = (n || b || '').length;\n\
-\n\
-\n\
-\n\
- \n\
-            this.newText = null;\n\
-            this.baseText = null;\n\
-          }\n\
-          if (!this.status || this._baseMoved) {\n\
-            this.status = (n !== null && b === null) ? 'added'\n\
-              : (n === null && b !== null) ? 'removed'\n\
-              : (n === b) ? 'unchanged' : 'modified';\n\
-          }\n\
-          this.loaded = true;\n\
-\n\
- \n\
- \n\
- \n\
-          if (!this._picked || !this._tabUsable(this.tab)) this.tab = this._defaultTab();\n\
-          if (this.tab === 'read') this._renderRead();\n\
+            if (this.kind && !TEXTUAL[this.kind]) return this._loadShown(seq);\n\
  \n\
 \n\
  \n\
+            const [n, b] = await Promise.all([\n\
+              baseOnly ? this.newText : this._baseMoved || this.status !== 'removed' ? this._textAt(this.newRef, [this.path]) : null,\n\
  \n\
  \n\
+              this._baseMoved || this.status !== 'added' ? this._textAt(this.base, [this.prevPath, this.path]) : null,\n\
+            ]);\n\
+            if (seq !== this._seq) return;\n\
+            if (n === null && b === null) throw new Error('GitHub has no ' + this.path + ' at either ref. The branch may be gone, or this browser may not be signed in to read it.');\n\
 \n\
 \n\
  \n\
- \n\
-          if (this.tab === 'mddiff') this._renderMdDiff();\n\
-            this._render();\n\
-          this._fetchLastCommit();\n\
+            this.binary = [n, b].some(t => typeof t === 'string' && t.includes('\\u0000'));\n\
+            if (this.binary) { this.kind = 'binary'; this.size = (n || b).length; }\n\
+            this.newText = this.binary ? null : n;\n\
+            this.baseText = this.binary ? null : b;\n\
+            if (!this.status || this._baseMoved) {\n\
+              this.status = b === null ? 'added' : n === null ? 'removed' : n === b ? 'unchanged' : 'modified';\n\
+            }\n\
+          });\n\
+          if (seq === this._seq) this.loaded = true;\n\
         } catch (e) {\n\
-          this.error = 'Load failed: ' + (e.message || e);\n\
+          if (seq === this._seq) this.error = 'Load failed: ' + (e.message || e);\n\
         }\n\
+        if (seq !== this._seq) return;\n\
         this.loading = false;\n\
+        if (this.error && !this.loaded) return;\n\
+\n\
+        if (!this._picked && !baseOnly || !this._tabUsable(this.tab)) this.tab = this._defaultTab();\n\
+        this._draw();\n\
+        if (this.hosted) this.loadLastCommit();\n\
+      },\n\
+\n\
+      async _textAt(ref, names) {\n\
+        const gh = this._gh(ref);\n\
+        for (const p of new Set(names.filter(Boolean))) {\n\
+          const f = await window.GH.found(gh.get(p));\n\
+          if (f) return f.text;\n\
+        }\n\
+        return null;\n\
+      },\n\
+ \n\
+      _draw() {\n\
+        if (this.tab === 'diff') this._render();\n\
+        if (this.tab === 'read') this._renderRead();\n\
+        if (this.tab === 'mddiff') this._renderMdDiff();\n\
       },\n\
 \n\
  \n\
@@ -29699,7 +29578,7 @@ document.addEventListener('alpine:init', function () {\n\
           this.compareOff = true;\n\
  \n\
  \n\
-          if (this.at) { this.at = ''; this._reloadBoth(); return; }\n\
+          if (this.at) { this.at = ''; this._read(); return; }\n\
           this._teardown();\n\
           if (this.tab === 'diff' || this.tab === 'mddiff' || !this._tabUsable(this.tab)) this.setTab(this._defaultTab());\n\
           return;\n\
@@ -29714,51 +29593,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
         this.patch = '';\n\
         this._baseMoved = true;\n\
-        if (stepped) { this.at = ''; this._reloadBoth(); return; }\n\
-        if (this.loaded) this._reloadBase();\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
-      async _reloadBase() {\n\
-        if (this.binary || (this.kind && !TEXTUAL[this.kind])) return;\n\
-        this.baseText = null;\n\
-        this._teardown();\n\
-        this.loading = true;\n\
-        this.error = '';\n\
-        try {\n\
+        if (stepped) { this.at = ''; this._read(); return; }\n\
  \n\
  \n\
-\n\
-\n\
-          const g = this._gh(this.base);\n\
-          const grab = async (p) => {\n\
-            try { return (await g.get(p)).text; }\n\
-            catch (e) { if (e.status === 404) return null; throw e; }\n\
-          };\n\
-          this.baseText = await grab(this.prevPath || this.path);\n\
-          if (this.baseText === null && this.prevPath) this.baseText = await grab(this.path);\n\
-          this.status = this.newText === null ? 'removed'\n\
-            : this.baseText === null ? 'added'\n\
-            : this.newText === this.baseText ? 'unchanged' : 'modified';\n\
-        } catch (e) {\n\
-          this.error = 'Load failed: ' + (e.message || e);\n\
-        }\n\
-        this.loading = false;\n\
-        if (!this._tabUsable(this.tab)) this.tab = this._defaultTab();\n\
-        if (this.tab === 'diff') this._render();\n\
-\n\
- \n\
-        if (this.tab === 'mddiff') this._renderMdDiff();\n\
+        if ((this.loaded || this.loading) && !this.binary && (!this.kind || TEXTUAL[this.kind])) this._read({ baseOnly: this.loaded });\n\
       },\n\
 \n\
 \n\
       _tabUsable(t) {\n\
         return t === 'host' ? !!this.hostPane\n\
              : t === 'patch' ? !!this.patch\n\
-             : t === 'diff' ? this.diffable\n\
-             : t === 'mddiff' ? this.diffable && this.kind === 'markdown'\n\
+             : t === 'diff' ? this.diffable && !this.compareOff\n\
+             : t === 'mddiff' ? this.diffable && !this.compareOff && this.kind === 'markdown'\n\
              : t === 'new' ? this.newText !== null\n\
              : t === 'base' ? this.baseText !== null\n\
              : t === this.shownPane;\n\
@@ -29819,12 +29665,6 @@ document.addEventListener('alpine:init', function () {\n\
         return p;\n\
       },\n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -29837,10 +29677,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
 \n\
+ \n\
+ \n\
       _defers: { read: 1, render: 1 },\n\
       _defaultTab() {\n\
         const shown = this.shownPane;\n\
@@ -30002,10 +29841,11 @@ document.addEventListener('alpine:init', function () {\n\
       async loadVersions() {\n\
         if (this.versions || this.versionsLoading || !this.versionScope.length) return;\n\
         this.versionsLoading = true;\n\
+        this.versionsNote = '';\n\
         try {\n\
-          const list = await this._gh(this.ref).req(\n\
+          const list = await job(this.path + ', versions', () => this._gh(this.ref).req(\n\
             'commits?path=' + encodeURIComponent(this.path)\n\
-            + '&sha=' + encodeURIComponent(this.ref) + '&per_page=50');\n\
+            + '&sha=' + encodeURIComponent(this.ref) + '&per_page=50'));\n\
           const own = new Set(this.versionScope);\n\
           const rows = (Array.isArray(list) ? list : []).filter(c => own.has(c.sha));\n\
           this.versions = rows.map((c, i) => ({\n\
@@ -30017,7 +29857,11 @@ document.addEventListener('alpine:init', function () {\n\
             date: c.commit?.committer?.date || '',\n\
             subject: (c.commit?.message || '').split('\\n')[0],\n\
           }));\n\
-        } catch { this.versions = []; }\n\
+        } catch (e) {\n\
+ \n\
+          this.versionsNote = 'Its versions could not be read: ' + (e.message || e);\n\
+          note(e, this.path + ': its versions are not listed');\n\
+        }\n\
         this.versionsLoading = false;\n\
       },\n\
       get versionChoices() {\n\
@@ -30054,15 +29898,8 @@ document.addEventListener('alpine:init', function () {\n\
         this.compareOff = false;\n\
         this.patch = '';\n\
         this._baseMoved = true;\n\
-        this._reloadBoth();\n\
+        this._read();\n\
         if (this.tab !== 'diff' && this.tab !== 'mddiff') this.setTab('diff');\n\
-      },\n\
-      _reloadBoth() {\n\
-        this._teardown();\n\
-        this.loaded = false;\n\
-        this.newText = null;\n\
-        this.baseText = null;\n\
-        this.load();\n\
       },\n\
 \n\
 \n\
@@ -30131,18 +29968,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
       proseCls: 'prose !max-w-none',\n\
 \n\
  \n\
@@ -30150,7 +29975,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
       get copyable() {\n\
         switch (this.tab) {\n\
@@ -30162,7 +29986,7 @@ document.addEventListener('alpine:init', function () {\n\
           case 'new': return this.newText;\n\
           case 'base': return this.baseText;\n\
           case 'patch':\n\
-          case 'diff': return this.patchDump || null;\n\
+          case 'diff': return this.patch ? this.patchDump : null;\n\
           case 'inside': return this.insideText || null;\n\
           default: return null;\n\
         }\n\
@@ -30183,16 +30007,10 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      _bytes(ref) { return this._gh(ref).bytes(this.path); },\n\
-\n\
-      async _loadShown() {\n\
-        const ref = this.status === 'removed' ? this.base : this.ref;\n\
-        const { bytes, size } = await this._bytes(ref);\n\
+      async _loadShown(seq) {\n\
+        const ref = this.status === 'removed' ? this.base : this.newRef;\n\
+        const { bytes, size } = await this._gh(ref).bytes(this.path);\n\
+        if (seq !== this._seq) return;\n\
         this.size = size ?? bytes.length;\n\
         if (this.kind === 'image') {\n\
           const mime = IMAGE_EXT[EXT(this.path)] || 'application/octet-stream';\n\
@@ -30217,8 +30035,9 @@ document.addEventListener('alpine:init', function () {\n\
             this.kind = 'binary';\n\
             return;\n\
           }\n\
-          const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));\n\
-          const inflated = new Uint8Array(await new Response(stream).arrayBuffer());\n\
+          if (!window.GzPayload) await window.gh.load('kits/gz-payload.js');\n\
+          const inflated = await window.GzPayload.gunzipBytes(bytes);\n\
+          if (seq !== this._seq) return;\n\
 \n\
 \n\
 \n\
@@ -30249,8 +30068,11 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
       async _drawPdf() {\n\
-        if (!this._pdfBytes || this.pdfPages || this._drawing) return;\n\
-        this._drawing = true;\n\
+\n\
+\n\
+ \n\
+        if (!this._pdfBytes || this._drawn) return;\n\
+        this._drawn = true;\n\
         try {\n\
  \n\
 \n\
@@ -30275,8 +30097,7 @@ document.addEventListener('alpine:init', function () {\n\
             + (look.pages > 1 ? ' · page 1 shown' : '');\n\
         } catch (e) {\n\
           this.pdfNote = 'Could not read the PDF: ' + ((e && e.message) || String(e));\n\
-        } finally {\n\
-          this._drawing = false;\n\
+          note(e, this.path + ': its first page is not drawn');\n\
         }\n\
       },\n\
 \n\
@@ -30296,13 +30117,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       async _renderRead() {\n\
         if (this.readHtml || this.newText == null) return;\n\
+        const seq = this._seq;\n\
         try {\n\
           if (!window.GuideRender) await window.gh?.load('kits/guide-render.js');\n\
           await window.GuideRender.needMarked();\n\
 \n\
  \n\
           this.proseCls = window.GuideRender.bodyClass('page');\n\
-        } catch { return; }\n\
+        } catch (e) {\n\
+          note(e, this.path + ': shown as its source, unrendered');\n\
+          if (seq === this._seq) this.readHtml = '<pre class=\"whitespace-pre-wrap text-sm\">' + window.esc(this.newText) + '</pre>';\n\
+          return;\n\
+        }\n\
 \n\
  \n\
 \n\
@@ -30324,7 +30150,8 @@ document.addEventListener('alpine:init', function () {\n\
           const fm = sp?.splitFrontmatter ? sp.splitFrontmatter(src) : null;\n\
           if (fm && fm.fields.length) { metaHtml = this._metaHtml(fm.fields); src = fm.body; }\n\
           else if (sp?.fenceFrontmatter) src = sp.fenceFrontmatter(src);\n\
-        } catch {   }\n\
+        } catch (e) { note(e, this.path + ': its frontmatter shows as prose'); }\n\
+        if (seq !== this._seq) return;\n\
         const out = window.GuideRender.render(src, {\n\
           knownRefs: [this.ref, this.base, 'main'].filter(Boolean),\n\
           preferRef: this.ref,\n\
@@ -30351,21 +30178,22 @@ document.addEventListener('alpine:init', function () {\n\
             const box = this.$refs.readBox;\n\
             if (!window.mdDoc || !box) return;\n\
             window.mdDoc.enhance(box, src, {\n\
-              addr: { repo: this.repo, ref: this.ref, path: this.path, url: this.newUrl },\n\
+              addr: { repo: this.repo, ref: this.newRef, path: this.path, url: this.newUrl },\n\
               full: this.newText,\n\
             });\n\
-          } catch {   }\n\
+          } catch (e) { note(e, this.path + ': its headings have no controls'); }\n\
         });\n\
       },\n\
 \n\
-      async _fetchLastCommit() {\n\
+ \n\
+      async loadLastCommit() {\n\
         if (this.lastCommit || this.status === 'removed') return;\n\
         try {\n\
-          const c = await this._gh(this.ref).req(\n\
+          const c = await job(this.path + ', last commit', () => this._gh(this.ref).req(\n\
             'commits?path=' + encodeURIComponent(this.path)\n\
-            + '&sha=' + encodeURIComponent(this.ref) + '&per_page=1');\n\
+            + '&sha=' + encodeURIComponent(this.ref) + '&per_page=1'));\n\
           this.lastCommit = c?.[0]?.sha || '';\n\
-        } catch {   }\n\
+        } catch (e) { note(e, this.path + ': its GitHub menu names no last commit'); }\n\
       },\n\
 \n\
 \n\
@@ -30384,9 +30212,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
         if (t !== 'mddiff' && this.$refs.mdControls) this.$refs.mdControls.replaceChildren();\n\
-        if (t === 'diff') this._render();\n\
-        if (t === 'read') this._renderRead();\n\
-        if (t === 'mddiff') this._renderMdDiff();\n\
+        this._draw();\n\
       },\n\
       setView(v) {\n\
         this.view = v;\n\
@@ -30397,11 +30223,12 @@ document.addEventListener('alpine:init', function () {\n\
       async _render() {\n\
         if (this.tab !== 'diff' || !this.diffable) return;\n\
         const host = this.$refs.cmhost;\n\
-        if (!host || !window.cm6Merge) return;\n\
+        if (!host) return;\n\
         this._teardown();\n\
         const mine = this._renderSeq = (this._renderSeq || 0) + 1;\n\
-        const language = cm6Merge.langFor(this.path);\n\
         try {\n\
+          if (!window.cm6Merge) await window.gh.load('kits/cm6-merge.js');\n\
+          const language = cm6Merge.langFor(this.path);\n\
           const h = this.view === 'unified'\n\
             ? await cm6Merge.unified(host, { original: this.baseText, doc: this.newText, language })\n\
             : await cm6Merge.split(host, { a: this.baseText, b: this.newText, language });\n\
@@ -30409,12 +30236,13 @@ document.addEventListener('alpine:init', function () {\n\
           if (mine !== this._renderSeq) { h.destroy(); return; }\n\
           this._cm = h;\n\
         } catch (e) {\n\
-\n\
  \n\
+\n\
+          note(e, this.path + ': its diff is not drawn');\n\
           if (mine === this._renderSeq && this.$refs.cmhost) {\n\
             this.$refs.cmhost.innerHTML =\n\
               '<div class=\"p-3 text-sm opacity-60 italic\">Diff view unavailable ('\n\
-              + ((e && e.message) || e) + '). '\n\
+              + window.esc((e && e.message) || e) + '). '\n\
               + (this.read ? 'The file itself is one tab away.'\n\
                            : 'Use the Patch, New, or Base tab.') + '</div>';\n\
           }\n\
@@ -30432,14 +30260,9 @@ document.addEventListener('alpine:init', function () {\n\
         try {\n\
           if (!window.mdDiff) await window.gh?.load('kits/md-diff.js');\n\
           if (!window.SourcePeek) await window.gh?.load('kits/source-peek.js');\n\
-        } catch {   }\n\
+        } catch (e) { note(e, this.path + ': its rendered comparison is not drawn'); }\n\
         if (mine !== this._mdSeq) return;\n\
-        const body = (t) => {\n\
-          try {\n\
-            const fm = window.SourcePeek?.splitFrontmatter?.(t || '');\n\
-            return fm && fm.fields.length ? fm.body : (t || '');\n\
-          } catch { return t || ''; }\n\
-        };\n\
+        const body = (t) => { const fm = window.SourcePeek?.splitFrontmatter(t); return fm?.fields.length ? fm.body : t; };\n\
         try {\n\
           if (!window.mdDiff) throw new Error('kit unavailable');\n\
 \n\
@@ -30457,11 +30280,11 @@ document.addEventListener('alpine:init', function () {\n\
           const slot = this.hosted ? null : this.$refs.mdControls;\n\
           if (slot) slot.replaceChildren();\n\
           await window.mdDiff.render(host, body(this.baseText), body(this.newText),\n\
-                                     slot ? { controls: slot } : {});\n\
+                                     { addr: { repo: this.repo, ref: this.newRef, path: this.path, base: this.base }, ...(slot && { controls: slot }) });\n\
         } catch (e) {\n\
           if (mine !== this._mdSeq) return;\n\
           host.innerHTML = '<div class=\"p-3 text-sm opacity-60 italic\">'\n\
-            + 'Rendered comparison unavailable (' + ((e && e.message) || e) + '). '\n\
+            + 'Rendered comparison unavailable (' + window.esc((e && e.message) || e) + '). '\n\
             + 'The source comparison is one tap away.</div>';\n\
         }\n\
       },\n\
@@ -32632,19 +32455,41 @@ document.addEventListener('alpine:init', function () {\n\
       [/^trafficLog:seen$/, 'Traffic findings filed lately', 'lib/kits/traffic-log.js'],\n\
       [/^trafficLog:off$/, 'Traffic log switched off', 'lib/kits/traffic-log.js'],\n\
       [/^(diffTool\\.v2|diff_url[AB])$/, 'Diff tool', 'pages/diff-tool.html'],\n\
+      [/^wt:signedOut$/, 'Private stores still to be deleted after signing out', 'lib/gh-auth.js'],\n\
+      [/^(wt:(defaultFilesAt|appViews|fullApps)|findPill:|wt_bridge_url$)/, 'App state', 'the app shell'],\n\
+      [/^wt:(fab-bottom-height|recentSeen)/, 'Launcher state', 'lib/alpineComponents/fab.js'],\n\
+      [/^web-tools-inquiry-seen$/, 'When each inquiry was last opened', 'lib/alpineComponents/inquiry-brief.js'],\n\
+      [/^inquiries:shut$/, 'Inquiries layout', 'lib/alpineComponents/inquiries.js'],\n\
+      [/^(web-tools:calls-split|wt-user-call-list-h)$/, 'Calls layout', 'lib/alpineComponents/waiting.js'],\n\
+      [/^web-tools:sessions-layout$/, 'Sessions layout', 'lib/alpineComponents/estate.js'],\n\
+      [/^web-tools:docs-held:landed$/, 'Held documents that landed', 'lib/alpineComponents/docs-held.js'],\n\
+      [/^wt:map:/, 'Map layout', 'lib/alpineComponents/map-themes.js'],\n\
+      [/^wt\\.new-material\\.reviewed$/, 'New material already seen', 'lib/kits/new-material.js'],\n\
+      [/^mdEdit:/, 'Markdown editor', 'lib/kits/md-edit.js'],\n\
+      [/^json-explorer:/, 'JSON explorer layout', 'lib/kits/json-explorer.js'],\n\
+      [/^transform-workbench/, 'Transform workbench', 'lib/alpineComponents/transform-workbench.js'],\n\
     ];\n\
     const lsOwner = (k) => {\n\
       const hit = LS_OWNERS.find(([re]) => re.test(k));\n\
       return hit ? { label: hit[1], src: hit[2] } : null;\n\
     };\n\
 \n\
- \n\
+\n\
+\n\
  \n\
     const IDB_OWNERS = {\n\
       dataShelf: { label: 'Data shelf records', src: 'popups/data-shelf.html' },\n\
       pdfInspect: { label: 'Saved views of the PDF inspector', src: 'pages/pdf-inspect.html' },\n\
       'web-tools-kept-files': { label: 'Files read from GitHub, shown until they are read again', src: 'lib/kits/kept-files.js' },\n\
-      usage: { label: 'Usage extracts the Token usage tab has read', src: 'lib/alpineComponents/token-usage.js' },\n\
+      'web-tools-usage': { label: 'Usage extracts the Token usage tab has read', src: 'lib/alpineComponents/token-usage.js' },\n\
+      'web-tools-user-calls': { label: 'User calls', src: 'lib/kits/user-calls.js' },\n\
+      'web-tools-inquiry-records': { label: 'Inquiry records', src: 'lib/kits/inquiry-records.js' },\n\
+      'web-tools-doc-releases': { label: 'Held documents', src: 'lib/kits/doc-releases.js' },\n\
+      'web-tools-propositions': { label: 'Propositions', src: 'lib/kits/propositions.js' },\n\
+      'web-tools-matters': { label: 'Matters', src: 'lib/kits/matters.js' },\n\
+      'web-tools-errand-files': { label: 'Files errands name', src: 'lib/alpineComponents/lists-view.js' },\n\
+      'web-tools-traffic-store': { label: 'Stored traffic files', src: 'lib/kits/traffic-log.js' },\n\
+      'web-tools-thumbs': { label: 'Page thumbnails', src: 'the app shell' },\n\
       'demo-persistence': { label: 'The persistence kit\\'s page', src: 'lib/kits/demos/persistence.html' },\n\
       DataJarDB: { label: 'DataJar, the older bookmarklet', legacy: true },\n\
       DataShelfDB: { label: 'DataShelf version 1', legacy: true },\n\
@@ -32656,22 +32501,21 @@ document.addEventListener('alpine:init', function () {\n\
       catch (e) { return new Date(ms).toISOString(); }\n\
     };\n\
 \n\
- \n\
 \n\
 \n\
  \n\
-    const lsShown = (key) => {\n\
-      let v = '';\n\
-      try { v = localStorage.getItem(key) ?? ''; } catch (e) {}\n\
-      if (key === 'ghToken' || window.ghAuth?.looksLikeToken?.(v.trim())) {\n\
-        return { name: key + '.txt', content: '…' + v.trim().slice(-4) };\n\
-      }\n\
+ \n\
+    const shown = (key, value) => {\n\
+      const v = String(value ?? '');\n\
+      if (key === 'ghToken' || window.ghAuth?.looksLikeToken?.(v.trim())) return { name: key + '.txt', content: '…' + v.trim().slice(-4) };\n\
       try {\n\
         const parsed = JSON.parse(v);\n\
         if (parsed !== null && typeof parsed === 'object') return { name: key + '.json', content: JSON.stringify(parsed, null, 2) };\n\
       } catch (e) {}\n\
       return { name: key + '.txt', content: v };\n\
     };\n\
+    const table = (it, rows) => ({ name: it.db + '.' + it.store + '.json', content: JSON.stringify(rows, null, 2) });\n\
+    const said = (e) => (e && e.message) || String(e);\n\
  \n\
  \n\
     const mounted = new Set();\n\
@@ -32696,7 +32540,11 @@ document.addEventListener('alpine:init', function () {\n\
     const lsSub = (r) => [r.owner && r.owner.label, r.owner && r.owner.src, r.size].filter(Boolean).join(' · ');\n\
 \n\
  \n\
-    let sd = null;\n\
+ \n\
+    let sd = null, deck = null, deckItem = '';\n\
+\n\
+ \n\
+    let asked = 0;\n\
 \n\
     return {\n\
       description: 'This browser: the GitHub token and why a read failed, a note naming the browser, what this origin stores in localStorage and IndexedDB, and, from the courier, what the page it was opened from stores',\n\
@@ -33128,7 +32976,8 @@ document.addEventListener('alpine:init', function () {\n\
         try {\n\
           const headers = { Accept: 'application/vnd.github+json' };\n\
           if (this.saved) headers.Authorization = 'Bearer ' + this.saved.trim();\n\
-          const res = await fetch('https://api.github.com/' + (this.saved ? 'user' : 'rate_limit'), { headers, cache: 'no-store' });\n\
+          const ask = () => fetch('https://api.github.com/' + (this.saved ? 'user' : 'rate_limit'), { headers, cache: 'no-store' });\n\
+          const res = await (window.__job ? window.__job('This browser: token check', { cause: 'arrival' }, ask) : ask());\n\
           const num = (h) => { const v = res.headers.get(h); return v == null || v === '' ? null : Number(v); };\n\
           c.rateRem = num('x-ratelimit-remaining');\n\
           c.rateLimit = num('x-ratelimit-limit');\n\
@@ -33274,21 +33123,23 @@ document.addEventListener('alpine:init', function () {\n\
       plural(n, noun) { return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
  \n\
  \n\
+\n\
+\n\
  \n\
       async itemContent(it) {\n\
-        if (this.source === 'page') return this.pageContent(it);\n\
-        if (it.id.startsWith('ls:')) return lsShown(it.id.slice(3));\n\
-        const rows = await this.storeRows(it);\n\
-        return { name: it.db + '.' + it.store + '.json', content: JSON.stringify(rows, null, 2) };\n\
-      },\n\
-      async storeRows(it) {\n\
-        const id = it.db + '/' + it.store;\n\
-        if (storeCache.has(id)) return storeCache.get(id);\n\
-        let rows = [];\n\
-        try { rows = entriesToRows(await window.persistence.idb.readEntries(it.db, it.store), it.keyPath === '(key)'); }\n\
-        catch (e) { rows = []; }\n\
-        storeCache.set(id, rows);\n\
-        return rows;\n\
+        const cache = storeCache, page = this.source === 'page', key = it.id.startsWith('ls:') && it.id.slice(3), id = it.db + '/' + it.store;\n\
+        try {\n\
+          if (key) return shown(key, page ? (await this.askPage({ read: 'ls', key })).value : localStorage.getItem(key));\n\
+          if (!cache.has(id)) {\n\
+            const got = page ? await this.askPage({ read: 'store', db: it.db, store: it.store })\n\
+              : { entries: await window.persistence.idb.readEntries(it.db, it.store), keyPath: it.keyPath === '(key)' ? null : it.keyPath };\n\
+            cache.set(id, entriesToRows(got.entries || [], got.keyPath == null));\n\
+          }\n\
+          return table(it, cache.get(id));\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: 'alpineComponents/here-view.js', why: it.title + ' is not shown' });\n\
+          return { name: it.title + '.txt', content: (page ? 'The page did not answer: ' : 'Not readable: ') + said(e) };\n\
+        }\n\
       },\n\
 \n\
  \n\
@@ -33367,9 +33218,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       async expand() {\n\
         const items = this.items.slice();\n\
-        if (!items.length || this._deck) return;\n\
+        if (!items.length || deck) return;\n\
         await window.gh.load('kits/swipe-deck.js');\n\
-        this._deck = window.swipeDeck.open({\n\
+        deck = window.swipeDeck.open({\n\
           count: items.length, start: this.at, icon: 'ph-hard-drives',\n\
           title: items[this.at].title, subtitle: items[this.at].meta,\n\
           index: (n) => ({ title: items[n].title, subtitle: items[n].meta }),\n\
@@ -33390,8 +33241,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
           onClose: () => {\n\
-            const id = this._deckItem;\n\
-            this._deck = null; this._deckItem = '';\n\
+            const id = deckItem;\n\
+            deck = null; deckItem = '';\n\
             const sh = window.__app;\n\
             const land = (tries = 20) => {\n\
               if (sh && sh._restoring && tries > 0) return setTimeout(() => land(tries - 1), 50);\n\
@@ -33401,18 +33252,19 @@ document.addEventListener('alpine:init', function () {\n\
             setTimeout(land, 60);\n\
           },\n\
         });\n\
-        this._deckItem = items[this.at].id;\n\
-        this._deck.deck.onSlide((n) => {\n\
+        deckItem = items[this.at].id;\n\
+        deck.deck.onSlide((n) => {\n\
           if (!items[n]) return;\n\
-          this._deckItem = items[n].id;\n\
-          this._deck?.setTitle?.(items[n].title);\n\
-          this._deck?.setSubtitle?.(items[n].meta);\n\
+          deckItem = items[n].id;\n\
+          deck?.setTitle?.(items[n].title);\n\
+          deck?.setSubtitle?.(items[n].meta);\n\
         });\n\
       },\n\
 \n\
       reload() { return this.source === 'page' ? this.loadPage() : this.loadStorage(); },\n\
 \n\
       async loadStorage() {\n\
+        const n = ++asked;\n\
         storeCache = new Map();\n\
         mounted.clear();\n\
         this.panels().forEach(p => p.replaceChildren());\n\
@@ -33428,16 +33280,17 @@ document.addEventListener('alpine:init', function () {\n\
             const bytes = (k.length + v.length) * 2;\n\
             rows.push({ key: k, bytes, size: fmtBytes(bytes), owner: lsOwner(k) });\n\
           }\n\
-        } catch (e) { this.lsErr = 'not readable: ' + ((e && e.message) || e); }\n\
+        } catch (e) { this.lsErr = 'not readable: ' + said(e); }\n\
         rows.sort((a, b) => a.key.localeCompare(b.key));\n\
         this.lsRows = rows;\n\
 \n\
-        try { const est = await navigator.storage.estimate(); this.usage = est.usage ?? null; this.quota = est.quota ?? null; }\n\
-        catch (e) { this.usage = null; this.quota = null; }\n\
-        try { this.persisted = await navigator.storage.persisted(); } catch (e) { this.persisted = null; }\n\
-\n\
         this.dbState = 'loading';\n\
         this.dbErr = '';\n\
+        const [est, persisted] = await Promise.all([navigator.storage?.estimate?.().catch(() => null), navigator.storage?.persisted?.().catch(() => null)]);\n\
+        if (n !== asked) return;\n\
+        this.usage = est?.usage ?? null; this.quota = est?.quota ?? null;\n\
+        this.persisted = persisted ?? null;\n\
+\n\
         try {\n\
           if (typeof indexedDB === 'undefined' || typeof indexedDB.databases !== 'function') {\n\
             this.dbs = []; this.dbState = 'unlisted';\n\
@@ -33450,19 +33303,22 @@ document.addEventListener('alpine:init', function () {\n\
             .sort((a, b) => a.name.localeCompare(b.name));\n\
           const out = [];\n\
           for (const d of list) {\n\
+            if (n !== asked) return;\n\
             const row = { name: d.name, stores: [], records: 0, error: '', owner: IDB_OWNERS[d.name] || null };\n\
             try {\n\
               row.stores = await idb.storesDetail(d.name);\n\
               row.records = row.stores.reduce((n, s) => n + (s.count || 0), 0);\n\
-            } catch (e) { row.error = 'not opened: ' + ((e && e.message) || e); }\n\
+            } catch (e) { row.error = 'not opened: ' + said(e); }\n\
             out.push(row);\n\
           }\n\
+          if (n !== asked) return;\n\
           this.dbs = out;\n\
           this.dbState = 'ok';\n\
         } catch (e) {\n\
+          if (n !== asked) return;\n\
           this.dbs = [];\n\
           this.dbState = 'error';\n\
-          this.dbErr = 'not readable: ' + ((e && e.message) || e);\n\
+          this.dbErr = 'not readable: ' + said(e);\n\
         }\n\
 \n\
  \n\
@@ -33480,6 +33336,7 @@ document.addEventListener('alpine:init', function () {\n\
         return JSON.parse(await link.ask(window.PageStorage.script(), request));\n\
       },\n\
       async loadPage() {\n\
+        const n = ++asked;\n\
         storeCache = new Map();\n\
         mounted.clear();\n\
         this.panels().forEach(p => p.replaceChildren());\n\
@@ -33493,16 +33350,17 @@ document.addEventListener('alpine:init', function () {\n\
         let inv;\n\
         try { inv = await this.askPage({ read: 'inventory' }); }\n\
         catch (e) {\n\
+          if (n !== asked) return;\n\
           this.dbState = 'idle';\n\
 \n\
 \n\
-          const said = String((e && e.message) || e);\n\
-          this.pageErr = /eval|Content Security/i.test(said)\n\
-            ? this.courierHost + \"'s Content Security Policy refuses code sent to the page, so its storage cannot be read from here. The browser said: \" + said\n\
-            : 'The page did not answer: ' + said;\n\
+          const why = said(e);\n\
+          this.pageErr = /eval|Content Security/i.test(why)\n\
+            ? this.courierHost + \"'s Content Security Policy refuses code sent to the page, so its storage cannot be read from here. The browser said: \" + why\n\
+            : 'The page did not answer: ' + why;\n\
           return;\n\
         }\n\
-        if (this.source !== 'page') return;\n\
+        if (n !== asked) return;\n\
         this.srcHost = inv.host || this.courierHost;\n\
         this.lsErr = inv.lsErr || '';\n\
         this.lsRows = (inv.ls || []).map(r => ({ key: r.key, bytes: r.bytes, size: fmtBytes(r.bytes), owner: null }))\n\
@@ -33512,33 +33370,6 @@ document.addEventListener('alpine:init', function () {\n\
         this.dbState = inv.dbState || 'ok';\n\
         this.dbErr = inv.dbErr || '';\n\
         this.$nextTick(() => { this.jump(); this.reveal(); });\n\
-      },\n\
-\n\
- \n\
-\n\
-      async pageContent(it) {\n\
-        try {\n\
-          if (it.id.startsWith('ls:')) {\n\
-            const key = it.id.slice(3);\n\
-            const v = String((await this.askPage({ read: 'ls', key })).value ?? '');\n\
-            if (window.ghAuth?.looksLikeToken?.(v.trim())) return { name: key + '.txt', content: '…' + v.trim().slice(-4) };\n\
-            try {\n\
-              const parsed = JSON.parse(v);\n\
-              if (parsed !== null && typeof parsed === 'object') return { name: key + '.json', content: JSON.stringify(parsed, null, 2) };\n\
-            } catch (e) {}\n\
-            return { name: key + '.txt', content: v };\n\
-          }\n\
-          const id = it.db + '/' + it.store;\n\
-          let rows = storeCache.get(id);\n\
-          if (!rows) {\n\
-            const got = await this.askPage({ read: 'store', db: it.db, store: it.store });\n\
-            rows = entriesToRows(got.entries || [], got.keyPath == null);\n\
-            storeCache.set(id, rows);\n\
-          }\n\
-          return { name: it.db + '.' + it.store + '.json', content: JSON.stringify(rows, null, 2) };\n\
-        } catch (e) {\n\
-          return { name: it.title + '.txt', content: 'The page did not answer: ' + ((e && e.message) || e) };\n\
-        }\n\
       },\n\
     };\n\
   });\n\
@@ -40050,7 +39881,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
-  Alpine.data('localWork', (pane = 'checkouts') => ({\n\
+  const FILE = 'state/local-work.json';\n\
+  Alpine.data('localWork', (pane = 'checkouts') => {\n\
+\n\
+ \n\
+  let declaredOn = '', talkWire = null, titlesOf = null, titles = null;\n\
+  return {\n\
     snapshot: null, busy: false, error: '', pane: pane === 'conversations' ? 'conversations' : 'checkouts', stateFilter: '', kindFilter: 'user', expanded: {}, talk: null,\n\
     async init() {\n\
 \n\
@@ -40160,15 +39996,14 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
 \n\
-      this._declaredOn = window.__app?.view || 'page';\n\
-      window.ViewDeclarations?.declare?.(this._declaredOn, { refresh: [{\n\
+      declaredOn = window.__app?.view || 'page';\n\
+      window.ViewDeclarations?.declare?.(declaredOn, { refresh: [{\n\
         label: 'Read the latest observation', kind: 're-read', run: () => this.load() }] });\n\
-      if (!window.LocalWork) await window.gh.load('kits/local-work.js');\n\
-      await this.load();\n\
+      await this.load('arrival');\n\
     },\n\
-    destroy() { this.closeSessions(); window.ViewDeclarations?.forget(this._declaredOn, 'Read the latest observation'); },\n\
+    destroy() { this.closeSessions(); window.ViewDeclarations?.forget(declaredOn, 'Read the latest observation'); },\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-    get sourceUrl() { return window.RepoAddress.github.blob(this.store, 'background', 'state/local-work.json'); },\n\
+    get sourceUrl() { return window.RepoAddress.github.blob(this.store, 'background', FILE); },\n\
     get observation() { return this.snapshot ? window.LocalWork.freshness(this.snapshot) + ': ' + this.when(this.snapshot.observedAt) : ''; },\n\
     get scopeNotice() { return window.LocalWork ? window.LocalWork.scopeNotice(this.snapshot) : ''; },\n\
  \n\
@@ -40218,9 +40053,9 @@ document.addEventListener('alpine:init', function() {\n\
       const tip = this.$root.querySelector('[data-slot=\"checkout-sessions\"]');\n\
       if (!tip || !this.talk) return;\n\
       this.talk.style = window.PanelTip.place(anchor, tip, { maxHeight: 420 }).style;\n\
-      this._talkWire = window.PanelTip.wire(tip, { onClose: () => this.closeSessions(), except: ['[data-checkout-sessions]'], label: 'checkout-sessions' });\n\
+      talkWire = window.PanelTip.wire(tip, { onClose: () => this.closeSessions(), except: ['[data-checkout-sessions]'], label: 'checkout-sessions' });\n\
     },\n\
-    closeSessions() { this._talkWire?.detach(); this._talkWire = null; this.talk = null; },\n\
+    closeSessions() { talkWire?.detach(); talkWire = null; this.talk = null; },\n\
  \n\
 \n\
  \n\
@@ -40260,8 +40095,8 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
     get titles() {\n\
       const list = this.snapshot?.sessions;\n\
-      if (this._titlesOf !== list) { this._titlesOf = list; this._titles = new Map((list || []).map(s => [s.id, s.title])); }\n\
-      return this._titles;\n\
+      if (titlesOf !== list) { titlesOf = list; titles = new Map((list || []).map(s => [s.id, s.title])); }\n\
+      return titles;\n\
     },\n\
  \n\
  \n\
@@ -40283,19 +40118,27 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
     when(value) { return Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'time unavailable'; },\n\
     repoUrl(row) { return /^[\\w.-]+\\/[\\w.-]+$/.test(row.repo || '') ? window.RepoAddress.github.repo(row.repo) : ''; },\n\
-    async load() {\n\
+ \n\
+ \n\
+    async load(cause = 'tap') {\n\
       if (this.busy) return;\n\
       this.busy = true; this.error = '';\n\
+      const read = async () => {\n\
+        if (!window.LocalWork) await window.gh.load('kits/local-work.js');\n\
+        return new window.GH({ token: window.TOKEN, repo: this.store, ref: 'background' }).get(FILE, window.GH.FRESH);\n\
+      };\n\
       try {\n\
-        const client = new window.GH({ token: window.TOKEN, repo: this.store, ref: 'background' });\n\
-        const value = JSON.parse((await client.get('state/local-work.json', window.GH.FRESH)).text);\n\
-        if (value.schema !== 1 || !Array.isArray(value.checkouts)) throw new Error('format');\n\
+        const value = JSON.parse((await (window.__job ? window.__job('Local work: latest observation', { cause }, read) : read())).text);\n\
+        if (value.schema !== 1 || !Array.isArray(value.checkouts)) throw new Error('its format is one this page does not know');\n\
         this.snapshot = value;\n\
-      } catch {\n\
-        this.error = this.snapshot ? 'The latest observation is unavailable. Showing the previous observation.' : 'No readable local-work observation. Connect GitHub and let the Lenovo companion publish an observation.';\n\
+      } catch (e) {\n\
+        window.__note?.(e, { where: 'alpineComponents/local-work.js', why: 'the latest observation of the Lenovo is not shown' });\n\
+        this.error = (e?.status === 404 ? 'No local-work observation. Connect GitHub and let the Lenovo companion publish one.'\n\
+          : 'The latest observation could not be read: ' + window.GH.why(e) + '.') + (this.snapshot ? ' Showing the previous observation.' : '');\n\
       } finally { this.busy = false; }\n\
     },\n\
-  }));\n\
+  };\n\
+  });\n\
 });\n\
 ",
   "lib/alpineComponents/looks.js": "\n\
@@ -59721,18 +59564,11 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
- \n\
- \n\
- \n\
+\n\
+\n\
+\n\
 \n\
 \n\
  \n\
@@ -59751,6 +59587,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 const registerPathPicker = function() {\n\
   Alpine.data('pathPicker', function(opts) {\n\
     const cfg = opts || {};\n\
+    const job = (what, fn) => window.__job ? window.__job('Paths: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/path-picker.js', why });\n\
     return {\n\
       mode: cfg.mode === 'dir' ? 'dir' : 'file',\n\
  \n\
@@ -59771,7 +59609,6 @@ const registerPathPicker = function() {\n\
       picked: '',\n\
       tree: [],\n\
       loading: false,\n\
-      truncated: false,\n\
       error: '',\n\
       query: '',\n\
 \n\
@@ -59808,7 +59645,6 @@ const registerPathPicker = function() {\n\
             </span>\n\
             <span x-show=\"!label\" class=\"min-w-0 truncate font-mono text-sm opacity-50\"\n\
                   x-text=\"placeholder\"></span>\n\
-\n\
 \n\
 \n\
             <i x-show=\"!open\" class=\"ph ph-caret-down ml-auto shrink-0 opacity-40\"></i>\n\
@@ -59888,10 +59724,11 @@ const registerPathPicker = function() {\n\
                 <span x-text=\"query ? ('Nothing here matches \\u201c' + query + '\\u201d.') : 'Empty.'\"></span>\n\
               </div>\n\
             </div>\n\
-            <div x-show=\"truncated\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm text-warning\">\n\
-              Tree truncated by GitHub; deep paths may be missing.\n\
+            <div x-show=\"scope[0]?.truncated\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm\">\n\
+              <i class=\"ph ph-warning text-warning mr-1\"></i>Tree truncated by GitHub; deep paths may be missing.\n\
             </div>\n\
-            <div x-show=\"error\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm text-error\" x-text=\"error\"></div>\n\
+            <div :class=\"error ? '' : 'hidden'\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm text-error\"><span x-text=\"error\"></span>\n\
+              <button type=\"button\" class=\"link\" @click=\"again()\">Read again</button></div>\n\
 \n\
 \n\
             <div x-show=\"query !== ''\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm opacity-50\">\n\
@@ -59920,15 +59757,18 @@ const registerPathPicker = function() {\n\
  \n\
  \n\
       async ensureTree() {\n\
-        if (this._loaded) return;\n\
-        this._loaded = true;\n\
-        let roots = [];\n\
+        if (this._loaded || this.loading) return;\n\
         const base = typeof cfg.base === 'function' ? cfg.base() : cfg.base;\n\
+        this.loading = true; this.error = '';\n\
+        let roots = [];\n\
         try {\n\
           roots = base?.repo ? [{ repo: base.repo, ref: base.ref || '' }]\n\
             : (await (typeof cfg.roots === 'function' ? cfg.roots() : cfg.roots)) || [];\n\
-        } catch (e) { this.error = 'Could not list repositories: ' + (e.message || e); }\n\
+        } catch (e) { this.error = 'Could not list repositories: ' + (e.message || e); note(e, 'no repository is offered'); }\n\
+        this.loading = false;\n\
+\n\
         if (!this.gh || !roots.length) return;\n\
+        this._loaded = true;\n\
         this.tree = roots.map(raw => {\n\
           const r = typeof raw === 'string' ? { repo: raw, ref: '' } : raw;\n\
           return {\n\
@@ -59943,6 +59783,10 @@ const registerPathPicker = function() {\n\
           const node = this.tree.find(n => n.repo === startRepo);\n\
           if (node) await this.choose(node);\n\
         }\n\
+      },\n\
+      again() {\n\
+        this._loaded = false; this.scope = []; this.floor = 0;\n\
+        return this.ensureTree();\n\
       },\n\
  \n\
 \n\
@@ -59989,13 +59833,14 @@ const registerPathPicker = function() {\n\
  \n\
           const at = node.ref || base.constructor.refFor?.(node.repo) || '';\n\
           const inst = new base.constructor({ token: base.token, repo: node.repo, ...(at ? { ref: at } : {}) });\n\
-          const res = await inst.req('git/trees/' + encodeURIComponent(at || 'HEAD') + '?recursive=1');\n\
-          if (res.truncated) this.truncated = true;\n\
+          const res = await job('files of ' + node.repo, () => inst.req('git/trees/' + encodeURIComponent(at || 'HEAD') + '?recursive=1'));\n\
+          node.truncated = !!res.truncated;\n\
           node.children = this.buildTree(res.tree || []);\n\
         } catch (e) {\n\
           node.children = [];\n\
           node.unread = true;\n\
           this.error = 'Could not read ' + node.repo + ': ' + (e.message || e);\n\
+          note(e, 'the files of ' + node.repo + ' are not listed');\n\
         }\n\
         this.loading = false;\n\
       },\n\
@@ -60097,7 +59942,6 @@ const registerPathPicker = function() {\n\
         const row = box && box.querySelector('[data-index=\"' + this.active + '\"]');\n\
         if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });\n\
       },\n\
-      path(nodes = this.scope) { return nodes.map(node => node.name).join('/'); },\n\
 \n\
  \n\
 \n\
@@ -60122,18 +59966,18 @@ const registerPathPicker = function() {\n\
       },\n\
 \n\
       async choose(node) {\n\
-        if (!node) return;\n\
+\n\
+        if (!node || this.loading) return;\n\
 \n\
 \n\
-\n\
-\n\
-        const root = this.$root;\n\
+        const root = this.$root, scope = this.scope;\n\
  \n\
  \n\
 \n\
  \n\
         if (node.kind === 'repo') this.error = '';\n\
         if (node.kind === 'repo' && (node.unread || !Array.isArray(node.children))) await this.loadRepo(node);\n\
+        if (this.scope !== scope) return;\n\
         if (node.children) {\n\
           this.scope = [...this.scope, node];\n\
  \n\
@@ -60173,6 +60017,7 @@ const registerPathPicker = function() {\n\
 \n\
       jump(depth) {\n\
         this.scope = this.scope.slice(0, Math.max(depth, this.floor));\n\
+        if (!this.scope.length) this.error = '';\n\
         this.query = '';\n\
         this.active = 0;\n\
         this.resetScroll();\n\
@@ -60216,9 +60061,11 @@ document.addEventListener('alpine:init', () => {\n\
   Alpine.data('powershellFile', function (ctxArg) {\n\
     const W = () => window.PowerShellWorkspace, L = () => window.PowerShellLanguage;\n\
     const short = sha => String(sha || '').slice(0, 7);\n\
-    let ctx = null, editor = null, editorFailed = false, alive = true, source = null, saving = Promise.resolve();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/powershell-file.js', why });\n\
+ \n\
+ \n\
+    let ctx = null, editor = null, creating = null, alive = true, source = null, saving = Promise.resolve();\n\
     let index = null, shownKey = '', generation = 0;\n\
-    const lines = t => t === '' ? [] : t.replace(/\\r\\n?/g, '\\n').replace(/\\n$/, '').split('\\n');\n\
     return {\n\
       item: null, inline: false, outerTabs: false, ready: false, loading: true, error: '', notice: '', pane: 'code', editing: false, plain: false,\n\
       text: '', base: null, draft: false, ansi: false, saveState: '', discardAsk: false,\n\
@@ -60265,6 +60112,7 @@ document.addEventListener('alpine:init', () => {\n\
             </div></template>\n\
           </div>\n\
           <p x-show=\"error\" x-cloak class=\"text-error text-sm px-3 py-2\" x-text=\"error\"></p>\n\
+          <p :class=\"unsaved ? '' : 'hidden'\" class=\"text-error text-sm px-3 py-2\" x-text=\"unsaved\" data-unsaved></p>\n\
           <p x-show=\"notice\" x-cloak class=\"text-sm px-3 py-2 bg-warning/10\" x-text=\"notice\"></p>\n\
           <div x-show=\"discardAsk\" x-cloak class=\"flex flex-wrap items-center gap-2 px-3 py-2 bg-error/10 text-sm\" data-discard>\n\
             <span class=\"grow\">Discard this browser draft and return to the GitHub version?</span>\n\
@@ -60282,6 +60130,7 @@ document.addEventListener('alpine:init', () => {\n\
             <div class=\"sticky top-0 bg-base-200 text-xs text-base-content/70 py-1.5 px-3 flex flex-wrap gap-x-4 font-sans\">\n\
               <span x-text=\"'− GitHub at ' + short(base?.revision)\"></span><span>+ browser draft</span></div>\n\
             <p x-show=\"!draft\" class=\"font-sans text-base-content/60 px-3 py-4\">No changes: this is the GitHub version.</p>\n\
+            <p x-show=\"diffRows.warning\" class=\"font-sans px-3 py-1.5 bg-warning/10\" x-text=\"diffRows.warning\"></p>\n\
             <template x-for=\"(r, i) in diffRows\" :key=\"i\">\n\
               <div class=\"flex min-w-max\" :class=\"r.type === 'add' ? 'bg-success/10' : r.type === 'del' ? 'bg-error/10' : ''\">\n\
                 <span class=\"w-10 text-right shrink-0 text-base-content/60 text-xs px-1 pt-0.5\" x-text=\"r.type === 'del' ? r.a : r.b\"></span>\n\
@@ -60337,7 +60186,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
       async show(item, force = false) {\n\
         const key = item ? [ctx.revision, item.path, item.blobSha].join('\\n') : '';\n\
-        if (!force && key === shownKey) { ctx.shown?.(this.loading ? 'loading' : this.error ? 'error' : this.plain ? 'plain' : 'editor'); return; }\n\
+        if (!force && key === shownKey && !this.error) { ctx.shown?.(this.loading ? 'loading' : this.error ? 'error' : this.plain ? 'plain' : 'editor'); return; }\n\
         shownKey = key;\n\
         const gen = ++generation;\n\
         if (this.editing) this.setEditing(false);\n\
@@ -60357,38 +60206,43 @@ document.addEventListener('alpine:init', () => {\n\
           this.draft = !!d && W().changed(d);\n\
           if (d && item.blobSha && d.baseBlob !== item.blobSha) this.notice = 'GitHub changed this file after the draft began, so it cannot be published as is. Copy the draft text, discard the draft and reapply the edit.';\n\
           this.saveState = this.draft ? 'Browser draft' : (this.ansi ? 'Windows-1252 · ' : '') + 'GitHub ' + short(source.revision);\n\
+          if (ctx.draftsUnread?.()) this.notice = 'This browser’s saved drafts could not be read, so the file is read-only until they are.';\n\
           if (this.ansi) this.notice = 'This file is Windows-1252, the encoding Windows PowerShell 5.1 assumes without a BOM. It is read-only here, because saving it would change its encoding to UTF-8.';\n\
           this.analyze();\n\
           this.loading = false;\n\
           await this.$nextTick();\n\
-          await this.mountEditor(item);\n\
+          await this.mountEditor(gen);\n\
           if (!alive || gen !== generation) return;\n\
           ctx.shown?.(this.plain ? 'plain' : 'editor');\n\
-          ctx.theme(item).then(() => { if (alive && gen === generation) this.analyze(); }, () => {});\n\
+          ctx.theme(item).then(() => { if (alive && gen === generation) this.analyze(); }, e => {\n\
+            if (alive && gen === generation) this.notice ||= 'Theme.xaml could not be read, so this file’s theme keys were not checked.';\n\
+            note(e, 'theme keys are not checked');\n\
+          });\n\
           if (ctx.active?.() === index) this.header();\n\
         } catch (e) {\n\
           if (alive && gen === generation) { this.error = e.message || String(e); this.loading = false; ctx.shown?.('error'); }\n\
         }\n\
       },\n\
-      async mountEditor(item) {\n\
-        if (!editor && !editorFailed) {\n\
-          const host = this.$el.querySelector('[data-editor-host]');\n\
-          try {\n\
-            const made = await window.PowerShellEditor.create(host, { value: this.text, path: item.path, readOnly: true, wrap: true,\n\
-              onChange: t => this.edit(t), onSave: () => this.persist() });\n\
-            if (!alive) { made?.destroy(); return; }\n\
-            editor = made;\n\
-          } catch { editorFailed = true; }\n\
+      async mountEditor(gen) {\n\
+        try {\n\
+          creating ||= Promise.resolve(window.PowerShellEditor.create(this.$el.querySelector('[data-editor-host]'),\n\
+            { value: this.text, path: this.item.path, readOnly: true, onChange: t => this.edit(t), onSave: () => this.persist() }))\n\
+            .then(made => { if (alive) editor = made; else made?.destroy(); });\n\
+          await creating;\n\
+        } catch (e) {\n\
+          creating = null;\n\
+          note(e, 'the file shows as plain text, read-only');\n\
+          if (alive && gen === generation) this.notice ||= 'The editor did not load, so this file can only be read here.';\n\
         }\n\
+        if (!alive || gen !== generation) return;\n\
         this.plain = !editor; this.ready = !!editor;\n\
-        editor?.open(item.path, this.text, item.path);\n\
+        editor?.open(this.item.path, this.text, this.item.path);\n\
         if (editor) this.$nextTick(() => editor?.refresh());\n\
       },\n\
 \n\
       refresh() { editor?.refresh(); },\n\
       short,\n\
-      get headRevision() { return short(ctx?.revision); },\n\
-      get lineCount() { return this.text ? lines(this.text).length : 0; },\n\
+      get lineCount() { return this.text ? window.textDiff?.split(this.text).length || 0 : 0; },\n\
       get panes() {\n\
         const n = this.analysis.diagnostics.length;\n\
         return [{ key: 'code', label: 'Code' },\n\
@@ -60409,16 +60263,15 @@ document.addEventListener('alpine:init', () => {\n\
         this.analysis = a;\n\
       },\n\
       buildDiff() {\n\
-        if (!this.draft || !window.textDiff?.lines) { this.diffRows = []; return; }\n\
-        const a = lines(this.base.text), b = lines(this.text);\n\
-        this.diffRows = window.textDiff.lines(a, b).map(op => ({ type: op.type, a: op.a === undefined ? '' : op.a + 1,\n\
-          b: op.b === undefined ? '' : op.b + 1, text: op.type === 'add' ? b[op.b] : a[op.a] }));\n\
+        this.diffRows = this.draft && window.textDiff ? window.textDiff.numbered(this.base.text, this.text) : [];\n\
       },\n\
 \n\
 \n\
-      get canEdit() { return this.ready && !this.ansi && !this.loading && !!this.item && this.item.comparable !== false && !this.error; },\n\
+      get canEdit() { return this.ready && !this.ansi && !this.loading && !!this.item && this.item.comparable !== false && !this.error && !ctx.draftsUnread?.(); },\n\
+ \n\
+      get unsaved() { return this.item && ctx?.unsaved?.(this.item.path) || ''; },\n\
       setEditing(on) {\n\
-        if (on && !this.canEdit) { if (this.plain) this.error = 'The editor did not load, so this file can only be read here.'; return; }\n\
+        if (on && !this.canEdit) return;\n\
         this.editing = !!on;\n\
         editor?.readOnly(!this.editing);\n\
         ctx.lockSwipe?.(this.editing);\n\
@@ -60435,28 +60288,31 @@ document.addEventListener('alpine:init', () => {\n\
           baseBlob: this.base.blob, baseText: this.base.text, text: this.text, updatedAt: new Date().toISOString() };\n\
       },\n\
       persist() {\n\
-        const copy = this.record(), gen = generation;\n\
+        const copy = this.record(), gen = generation, changed = W().changed(copy);\n\
+\n\
+        const current = () => alive && gen === generation && copy.text === this.text;\n\
         W().rememberDraft(copy);\n\
         this.saveState = 'Saving…';\n\
-        saving = saving.catch(() => {}).then(() => W().changed(copy) ? W().saveDraft(copy) : W().removeDraft(copy)).then(() => {\n\
-          W().forgetRecovery(copy);\n\
-          if (W().changed(copy)) ctx.drafts.set(copy.path, copy); else ctx.drafts.delete(copy.path);\n\
-          ctx.onDraft?.();\n\
-          if (!alive || gen !== generation || copy.text !== this.text) return;\n\
-          this.draft = W().changed(copy);\n\
-          this.saveState = this.draft ? 'Saved in this browser' : 'GitHub ' + short(this.base.revision);\n\
+\n\
+\n\
+        ctx.draft(copy);\n\
+        this.draft = changed;\n\
+        saving = saving.then(() => changed ? W().saveDraft(copy) : W().removeDraft(copy)).then(() => {\n\
+          ctx.draftSaved(copy);\n\
+          if (!current()) return;\n\
+          this.saveState = changed ? 'Saved in this browser' : 'GitHub ' + short(this.base.revision);\n\
           if (index === ctx.active?.()) this.header();\n\
-        }, e => { if (alive) { this.saveState = 'Save failed'; this.error = 'The browser draft was not saved. ' + (e.message || e); } });\n\
+        }, e => { ctx.draftSaved(copy, e); if (current()) this.saveState = 'Save failed'; });\n\
         return saving;\n\
       },\n\
       async discard() {\n\
         this.discardAsk = false;\n\
         if (this.editing) this.setEditing(false);\n\
-        const copy = { ...this.record(), text: this.base.text };\n\
+        const copy = { ...this.record(), text: this.base.text }, gen = generation;\n\
         W().rememberDraft(copy);\n\
-        try { await W().removeDraft(copy); } catch (e) { this.error = 'Could not remove the browser draft: ' + (e.message || e); return; }\n\
-        ctx.drafts.delete(copy.path);\n\
-        ctx.onDraft?.();\n\
+        try { await W().removeDraft(copy); } catch (e) { this.notice = 'Could not remove the browser draft: ' + (e.message || e); return; }\n\
+        ctx.draft(copy); ctx.draftSaved(copy);\n\
+        if (!alive || gen !== generation) return;\n\
 \n\
         this.base = { revision: source.revision, blob: source.sha, text: source.text };\n\
         this.text = source.text; this.draft = false; this.notice = '';\n\
@@ -60488,20 +60344,16 @@ document.addEventListener('alpine:init', () => {\n\
         if (this.inline && ctx.canDeck()) rows.push({ label: 'Open in the swipe deck', icon: 'ph-cards-three', onClick: () => ctx.openDeck() });\n\
         if (it.companion && ctx.has(it.companion)) rows.push({ label: 'Companion: ' + it.companion.split('/').pop(), icon: 'ph-files', onClick: () => ctx.go(it.companion) });\n\
         if (source && !this.inline) {\n\
-          rows.push({ label: 'Copy GitHub text', icon: 'ph-copy', onClick: () => this.copy(source.text, 'GitHub text copied.') });\n\
+          rows.push({ label: 'Copy GitHub text', icon: 'ph-copy', onClick: () => ctx.copyOut(source.text, 'GitHub text copied.') });\n\
         }\n\
         if (this.draft) {\n\
-          rows.push({ label: 'Copy draft text', icon: 'ph-copy', onClick: () => this.copy(this.text, 'Draft text copied.') });\n\
+          rows.push({ label: 'Copy draft text', icon: 'ph-copy', onClick: () => ctx.copyOut(this.text, 'Draft text copied.') });\n\
           rows.push({ label: 'Discard draft…', icon: 'ph-trash', onClick: () => { this.discardAsk = true; } });\n\
           rows.push({ label: 'Publish drafts…', icon: 'ph-git-pull-request', onClick: () => ctx.publish(it.path) });\n\
         }\n\
         const url = window.GithubLinks?.pathUrl?.(ctx.repo, it.path, source?.revision || ctx.ref);\n\
         if (url) rows.push({ label: 'Open on GitHub', icon: 'ph-github-logo', href: url });\n\
         return rows;\n\
-      },\n\
-      async copy(text, done) {\n\
-        try { await navigator.clipboard.writeText(text.replace(/^\\uFEFF/, '')); window.Alpine.store('toast')?.('copy', done, 'alert-info', 3000); }\n\
-        catch (e) { this.error = 'Copy failed: ' + (e?.message || e); }\n\
       },\n\
     };\n\
   });\n\
@@ -60516,7 +60368,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -60531,8 +60383,14 @@ document.addEventListener('alpine:init', function () {\n\
     const when = iso => {\n\
       if (!iso) return '';\n\
       const d = new Date(iso);\n\
-      return isNaN(d) ? iso : d.toISOString().slice(0, 10);\n\
+      return isNaN(d) || !/T/.test(iso) ? iso : d.toLocaleDateString('en-CA');\n\
     };\n\
+ \n\
+ \n\
+    const unmarked = text => text.replace(/^\\uFEFF/, '');\n\
+    const job = (what, fn) => window.__job ? window.__job('Outpost: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/powershell-outpost-view.js', why });\n\
+    const toast = (ok, text) => window.Alpine.store('toast')?.(ok ? 'check' : 'warning', text, ok ? 'alert-success' : 'alert-error', ok ? 5000 : 8000);\n\
  \n\
 \n\
  \n\
@@ -60584,17 +60442,18 @@ document.addEventListener('alpine:init', function () {\n\
         <button @click.stop=\"toggleMenu(${path})\" class=\"p-1.5 leading-none rounded-full cursor-pointer transition-opacity hover:opacity-60\" data-status\n\
                 :data-title-tip=\"statusOf(${path}).short\" :aria-label=\"statusOf(${path}).label + ', actions'\" :aria-expanded=\"menuFor === ${path}\">\n\
           <i class=\"text-xl\" :class=\"statusOf(${path}).cls\"></i></button>\n\
-        <ul x-show=\"menuFor === ${path}\" x-cloak data-status-menu\n\
+        <template x-if=\"menuFor === ${path}\"><ul data-status-menu\n\
             class=\"menu absolute ${side}-0 top-full z-30 mt-1 w-64 rounded-box bg-base-100 border border-base-300 shadow-lg p-1 text-base\">\n\
           <li class=\"menu-title\" x-text=\"statusOf(${path}).label\"></li>\n\
           <template x-for=\"a in actionsFor(${path})\" :key=\"a.key\">\n\
             <li><button @click.stop=\"runAction(${path}, a.key)\"><i class=\"ph text-lg\" :class=\"a.icon\"></i><span x-text=\"a.label\"></span></button></li>\n\
           </template>\n\
-        </ul>\n\
+        </ul></template>\n\
       </div>`;\n\
 \n\
  \n\
     const DIFF_ROWS = `\n\
+                      <p x-show=\"diffRows.warning\" class=\"font-sans text-sm px-3 py-1.5 bg-warning/10\" x-text=\"diffRows.warning\"></p>\n\
                       <template x-for=\"(r, i) in diffRows\" :key=\"i\">\n\
                         <div class=\"flex min-w-max\" role=\"row\" :class=\"r.type === 'add' ? 'bg-success/10' : r.type === 'del' ? 'bg-error/10' : ''\">\n\
                           <span class=\"w-10 text-right shrink-0 text-base-content/60 text-xs px-1 pt-0.5\" role=\"rowheader\" x-text=\"r.type === 'del' ? r.a : r.b\"></span>\n\
@@ -60637,9 +60496,7 @@ document.addEventListener('alpine:init', function () {\n\
       </div>`;\n\
     const store = () => window.Alpine.store('browser');\n\
     const shell = () => window.__app;\n\
-    const pill = 'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-base font-medium transition-colors';\n\
-    let loadGeneration = 0, textGeneration = 0, copyCount = 0;\n\
-    let textCache = null;\n\
+    let loadGeneration = 0, copyCount = 0;\n\
  \n\
 \n\
 \n\
@@ -60651,7 +60508,8 @@ document.addEventListener('alpine:init', function () {\n\
     let sourceGeneration = 0, unitGeneration = 0, inline = null, draftsLoad = Promise.resolve(), self = null;\n\
  \n\
  \n\
-    let changeDeck = null, root = null, matchIndex = null;\n\
+ \n\
+    let changeDeck = null, host = null, matchIndex = null, matching = null;\n\
  \n\
     let sd = null;\n\
  \n\
@@ -60660,7 +60518,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-    let resourceGeneration = 0, wantLine = null, following = false, onPop = null;\n\
+    let resourceGeneration = 0, wantLine = null, following = false, missedPop = false, onPop = null;\n\
  \n\
 \n\
  \n\
@@ -60677,7 +60535,7 @@ document.addEventListener('alpine:init', function () {\n\
     const DEPTH = ['', 'pl-4', 'pl-8', 'pl-12', 'pl-16'];\n\
 \n\
     return {\n\
-      description: 'The PowerShell outpost view, shown in the Overview tab of a workspace declaring a PowerShell outpost manifest: PowerShell files grouped by outpost area, narrowed by area and state pills and, where the workspace derives the table, by application pills, each row labelled and each pill with its count; a module or form opened whole by its name, as functions by how far their callers reach or controls with their wired events; their intended destinations, pending adoption and untested limits, what each file loads and is loaded by, and durable observed state. A selected file opens in two tabs: Changes, from the work set or a pasted copy to the update, as one swipeable card per changed block or as one whole-file diff, where a pasted copy turns the cards into a selective update; and File, the file in the same editor as the file deck, read-only until Edit writes a browser draft. Pasted code is matched to the file it most resembles. A file whose strict dependencies are still pending is placed and recorded with them as one set, and an explicitly confirmed observation lands with any adoption closure in one commit.',\n\
+      description: 'The PowerShell files of a project that declares an outpost: each with where it goes on the work computer, what is known about the copy there, and its changes since, read one at a time. It compares a pasted copy, edits a file into a browser draft, publishes drafts to a new branch, and records a placement only when confirmed.',\n\
 \n\
       project,\n\
       repo: '', ref: '', revision: '', observationsPath: '', manifest: null,\n\
@@ -60691,7 +60549,6 @@ document.addEventListener('alpine:init', function () {\n\
       loading: true, err: '',\n\
       filter: '',\n\
       selected: '',\n\
-      text: '', textBusy: false,\n\
       compareError: '',\n\
       compareRetry: null,\n\
       dragging: false,\n\
@@ -60699,11 +60556,12 @@ document.addEventListener('alpine:init', function () {\n\
       copyNote: null,\n\
       drafts: {},\n\
       draftList: [],\n\
+      draftsError: '',\n\
+      unsaved: {},\n\
       publishOpen: false, publishBranch: '', publishMessage: '', publishing: false, published: null, publishError: '',\n\
       lastTransfer: {},\n\
       pending: null,\n\
       recordNote: '', recording: false, recordError: '', recorded: null,\n\
-      openHistory: true,\n\
       menuFor: '',\n\
       source: '', sourceState: '', sourceError: '',\n\
       wantChanges: false,\n\
@@ -60843,6 +60701,9 @@ document.addEventListener('alpine:init', function () {\n\
               <a :href=\"published?.compareUrl\" target=\"_blank\" rel=\"noopener\" class=\"link\">Open a pull request ↗</a>\n\
             </div>\n\
           </div>\n\
+          <p x-show=\"draftsError\" x-cloak class=\"text-error text-base\" data-drafts-error\n\
+             x-text=\"'The drafts saved in this browser could not be read, so files are read-only here until they are: ' + draftsError\"></p>\n\
+          <p :class=\"unsavedLine() ? '' : 'hidden'\" class=\"text-error text-base\" x-text=\"unsavedLine()\" data-unsaved-drafts></p>\n\
           <p x-show=\"err\" class=\"text-error text-base\" x-text=\"err\"></p>\n\
           <div x-show=\"loading\" class=\"flex justify-center py-16\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
 \n\
@@ -60892,6 +60753,9 @@ document.addEventListener('alpine:init', function () {\n\
                       <div class=\"text-sm text-base-content/70 break-words\" x-text=\"matchLine(f)\"></div>\n\
                     </div>\n\
                   </template>\n\
+                  <p x-show=\"match?.files.length > 6\" class=\"px-3 py-2 text-sm text-base-content/70\" x-text=\"'+' + (match?.files.length - 6) + ' more'\"></p>\n\
+                  <p x-show=\"match?.unread\" class=\"px-3 py-2 text-sm\" data-match-unread><i class=\"ph ph-warning text-warning mr-1\"></i><span\n\
+                     x-text=\"match?.unread + (match?.unread === 1 ? ' file' : ' files') + ' could not be read, so a match in ' + (match?.unread === 1 ? 'it' : 'them') + ' would not show'\"></span></p>\n\
                   <div x-show=\"matchNew.length\" class=\"px-3 py-2 text-sm text-base-content/70 break-words\" data-match-new\n\
                        x-text=\"'Not found in any file: ' + matchNew.map(u => u.name).join(', ')\"></div>\n\
                   <p x-show=\"match && !match.files.length\" class=\"px-3 py-2 text-base\">No file holds code like this.</p>\n\
@@ -61017,8 +60881,8 @@ document.addEventListener('alpine:init', function () {\n\
                       <button @click=\"confirmRecord()\" :disabled=\"!!recording\" class=\"btn btn-primary btn-sm\" x-text=\"pending?.confirm\"></button>\n\
                       <button @click=\"pending = null; recordError = ''\" class=\"btn btn-ghost btn-sm\">Cancel</button>\n\
                     </div>\n\
-                    <p x-show=\"recordError\" class=\"text-sm text-error\" x-text=\"recordError\"></p>\n\
                   </div>\n\
+                  <p x-show=\"recordError\" x-cloak class=\"text-base text-error\" x-text=\"recordError\" data-record-error></p>\n\
                   <p x-show=\"recorded\" x-cloak class=\"text-base text-success\" x-text=\"recorded\"></p>\n\
 \n\
                   <div x-show=\"historyOf(item).length\" data-observations>\n\
@@ -61547,7 +61411,7 @@ ${DIFF_ROWS}\n\
         </div>`,\n\
 \n\
       init() {\n\
-        self = this; root = this.$el;\n\
+        self = this; host = this.$el;\n\
         addressItem = urlItem(); addressTab = urlTab();\n\
         onPop = () => {\n\
           const item = urlItem(), tab = urlTab();\n\
@@ -61568,7 +61432,7 @@ ${DIFF_ROWS}\n\
         window.ViewDeclarations?.forget('project', 'Read the outpost again');\n\
         sd?.destroy(); sd = null;\n\
         paneWatch?.disconnect(); paneWatch = null;\n\
-        loadGeneration++; textGeneration++; sourceGeneration++; resourceGeneration++;\n\
+        loadGeneration++; sourceGeneration++; resourceGeneration++;\n\
         if (onPop) window.removeEventListener('popstate', onPop);\n\
         if (shell()) { shell().powershellOutpostItem = ''; shell().powershellOutpostTab = ''; }\n\
       },\n\
@@ -61583,14 +61447,14 @@ ${DIFF_ROWS}\n\
  \n\
 \n\
       fitPane() {\n\
-        const column = root.querySelector('[data-part=\"detail\"]');\n\
-        let pane = root.parentElement;\n\
+        const column = host.querySelector('[data-part=\"detail\"]');\n\
+        let pane = host.parentElement;\n\
         while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;\n\
         if (!pane || !window.ResizeObserver) return;\n\
         paneWatch = new ResizeObserver(() => {\n\
           const bottom = pane.getBoundingClientRect().top + pane.clientTop + pane.clientHeight - (parseFloat(getComputedStyle(pane).paddingBottom) || 0);\n\
-          root.style.setProperty('--outpost-pane', Math.max(0, Math.floor(bottom - root.getBoundingClientRect().top - pane.scrollTop)) + 'px');\n\
-          root.style.setProperty('--outpost-column', column.clientHeight + 'px');\n\
+          host.style.setProperty('--outpost-pane', Math.max(0, Math.floor(bottom - host.getBoundingClientRect().top - pane.scrollTop)) + 'px');\n\
+          host.style.setProperty('--outpost-column', column.clientHeight + 'px');\n\
         });\n\
         paneWatch.observe(pane); paneWatch.observe(column);\n\
       },\n\
@@ -61639,7 +61503,7 @@ ${DIFF_ROWS}\n\
       get hasChanges() { return !!this.baseline && this.diffRows.some(r => r.type !== 'eq'); },\n\
 \n\
       get hasAdopted() { return !!this.earlier && !!this.source && this.earlier.text !== this.source; },\n\
-      get adoptedLines() { return this.earlier ? this.earlier.text.replace(/\\r\\n?/g, '\\n').replace(/\\n$/, '').split('\\n') : []; },\n\
+      get adoptedLines() { return this.earlier ? window.textDiff.split(this.earlier.text) : []; },\n\
       get shippedLabel() { return (this.hasAdopted ? 'shipped' : 'update') + ' (' + short(this.revision) + ')'; },\n\
       get diffCounts() {\n\
         const add = this.diffRows.filter(r => r.type === 'add').length, del = this.diffRows.filter(r => r.type === 'del').length;\n\
@@ -61809,26 +61673,10 @@ ${DIFF_ROWS}\n\
         if (a.adopted) return { ...STAGE.adopted, label: 'Adopted, every change recorded' };\n\
         return s.latest ? STATUS[s.latest.kind === 'verified' ? 'verified' : 'reported'] : STATUS.unknown;\n\
       },\n\
-\n\
- \n\
- \n\
-\n\
-      async knownText(gh, item, latest) {\n\
-        const at = async rev => { const g = Object.create(gh); g.ref = rev; return g.get(item.path, window.GH?.FRESH); };\n\
-        const row = latest && (latest.kind === 'installed' || latest.kind === 'verified') ? latest : null;\n\
-        if (row) { const f = await at(row.revision); return row.blob_sha && f.sha && f.sha !== row.blob_sha ? null : f.text; }\n\
-        if (latest) return null;\n\
-        const p = item.pendingAdoption;\n\
-        if (p?.transfer === 'new') return '';\n\
-        if (p?.transfer !== 'changed' || !p.since) return null;\n\
-        const before = await gh.req('commits?sha=' + encodeURIComponent(gh.ref) + '&path=' + encodeURIComponent(item.path)\n\
-          + '&until=' + encodeURIComponent(p.since + 'T00:00:00Z') + '&per_page=1', window.GH?.FRESH);\n\
-        return before?.[0]?.sha ? (await at(before[0].sha)).text : null;\n\
-      },\n\
  \n\
 \n\
 \n\
-      async measureAdoption(gh, generation) {\n\
+      async measureAdoption(generation) {\n\
         const U = window.PowerShellUnits;\n\
         if (!U?.compare) return;\n\
         const todo = this.items.filter(it => it.installs !== null && /\\.(ps1|psm1|psd1)$/i.test(it.path)\n\
@@ -61836,16 +61684,14 @@ ${DIFF_ROWS}\n\
         const next = async () => {\n\
           for (let it; (it = todo.shift());) {\n\
             try {\n\
-              const latest = this.stateOf(it.path).latest;\n\
-              const before = await this.knownText(gh, it, latest);\n\
+              const { earlier, isNew } = await this.earlierOf(it);\n\
               if (generation !== loadGeneration) return;\n\
-              if (before === null) continue;\n\
-              const after = (await gh.get(it.path, window.GH?.FRESH)).text;\n\
-              const review = await U.compare(before, after, { tolerant: true });\n\
-              const counts = await K().adoption(review, this.unitRows.filter(r => r.path === it.path), latest?.date || '');\n\
+              if (!earlier && !isNew) continue;\n\
+              const review = await U.compare(earlier?.text || '', await this.githubText(it), { tolerant: true });\n\
+              const counts = await K().adoption(review, this.unitRows.filter(r => r.path === it.path), this.stateOf(it.path).latest?.date || '');\n\
               if (generation !== loadGeneration) return;\n\
               this.adoption = { ...this.adoption, [it.path]: { pending: counts.pending, adopted: counts.adopted } };\n\
-            } catch (e) {   }\n\
+            } catch (e) { note(e, it.name + ' keeps its file-level state, with no count of its changes'); }\n\
           }\n\
         };\n\
         await Promise.all([next(), next(), next()]);\n\
@@ -61891,7 +61737,6 @@ ${DIFF_ROWS}\n\
       },\n\
       installWith(it) { return this.placeable(it).filter(x => x.path !== it.path); },\n\
       baseName(path) { return String(path).split('/').pop(); },\n\
-      checksOf(it) { return this.checks.filter(c => c.path === it.path); },\n\
       isRecorded(c) { return K().isRecorded(c, this.rows); },\n\
       iconOf(it) {\n\
         return { profile: 'ph-user-gear', module: 'ph-package', companion: 'ph-file-code', controller: 'ph-file-code',\n\
@@ -61923,36 +61768,43 @@ ${DIFF_ROWS}\n\
       },\n\
 \n\
 \n\
-      async reload() {\n\
+\n\
+      client(ref) {\n\
+        const gh = new window.GH({ token: window.TOKEN, repo: this.repo });\n\
+        gh.ref = ref;\n\
+        return gh;\n\
+      },\n\
+      async reload() { await job('read the files and records', () => this.readOutpost()); },\n\
+      async readOutpost() {\n\
         const s = store();\n\
         const generation = ++loadGeneration;\n\
         const previousRepo = this.repo, previousBlobs = new Map(this.items.map(it => [it.path, it.blobSha]));\n\
-        textGeneration++; textCache = null;\n\
         this.resetUnits();\n\
-        this.text = ''; this.textBusy = false; this.pending = null;\n\
+        this.pending = null;\n\
         this.repo = s.repo; this.ref = s.ref || s.defaultRef || '';\n\
         this.loading = true; this.err = '';\n\
         try {\n\
           if (!s.gh) throw new Error('No repository is open.');\n\
-          const gh = Object.create(s.gh);\n\
-          gh.repo = this.repo; gh.ref = this.ref;\n\
+          const gh = this.client(this.ref);\n\
           const manifestPath = this.project?.powershellOutpost;\n\
           if (!manifestPath) throw new Error('This workspace declares no PowerShell outpost manifest.');\n\
-          const fresh = window.GH?.FRESH || { cache: 'no-store' };\n\
-          const commits = await gh.req('commits?' + (gh.ref ? 'sha=' + encodeURIComponent(gh.ref) + '&' : '') + 'per_page=1', fresh);\n\
+\n\
+ \n\
+          const commits = await gh.req('commits?' + (gh.ref ? 'sha=' + encodeURIComponent(gh.ref) + '&' : '') + 'per_page=1', window.GH.FRESH);\n\
           const revision = commits?.[0]?.sha;\n\
           if (!revision) throw new Error('The selected revision could not be resolved.');\n\
           gh.ref = revision;\n\
           const [mf, tree] = await Promise.all([\n\
-            gh.get(manifestPath, fresh),\n\
-            gh.req('git/trees/' + revision + '?recursive=1', fresh),\n\
+            gh.get(manifestPath),\n\
+            gh.req('git/trees/' + revision + '?recursive=1'),\n\
           ]);\n\
           if (tree.truncated) throw new Error('GitHub returned an incomplete tree; the outpost inventory cannot be shown reliably.');\n\
           const manifest = K().manifest(mf.text);\n\
           const observationsPath = manifest.observations || (this.project.path + '/data/observations.csv');\n\
-          const [rows, loadsText, usesText, unitText] = await Promise.all([this.readRows(gh, observationsPath),\n\
+          const [rowsText, loadsText, usesText, unitText] = await Promise.all([this.readOptional(gh, observationsPath),\n\
             this.readOptional(gh, manifest.loads), this.readOptional(gh, manifest.applications), this.readOptional(gh, manifest.unitObservations)]);\n\
           if (generation !== loadGeneration) return;\n\
+          const rows = K().observations(rowsText);\n\
           this.manifest = manifest; this.revision = revision; this.observationsPath = observationsPath; this.rows = rows;\n\
           this.unitRows = K().unitObservations(unitText);\n\
           this.items = K().inventory({ tree: tree.tree, manifest, projectPath: this.project.path });\n\
@@ -61969,7 +61821,7 @@ ${DIFF_ROWS}\n\
           if (this.app && !this.apps.some(a => a.app === this.app)) this.app = '';\n\
           this.derived = Object.fromEntries(this.items.map(it => [it.path, K().derive(it, rows, this.unitRows)]));\n\
           this.adoption = {};\n\
-          this.measureAdoption(gh, generation);\n\
+          job('count the changes waiting', () => this.measureAdoption(generation));\n\
           if (this.selected && !this.items.some(it => it.path === this.selected)) this.select('');\n\
           if (!this.selected && shell()?.powershellOutpostItem && this.items.some(it => it.path === shell().powershellOutpostItem)) {\n\
             this.selected = shell().powershellOutpostItem; wantTab = tabKey(shell().powershellOutpostTab);\n\
@@ -61982,20 +61834,52 @@ ${DIFF_ROWS}\n\
           addressItem = urlItem(); addressTab = urlTab();\n\
           this.loadDrafts();\n\
         } catch (e) { if (generation === loadGeneration) this.err = 'Could not read the outpost: ' + (e?.message || e); }\n\
-        finally { if (generation === loadGeneration) this.loading = false; }\n\
+        finally {\n\
+          if (generation === loadGeneration) {\n\
+            this.loading = false;\n\
+            if (missedPop) { missedPop = false; this.follow(urlItem(), urlTab()); }\n\
+          }\n\
+        }\n\
       },\n\
  \n\
+ \n\
+\n\
       loadDrafts() {\n\
         const W = window.PowerShellWorkspace;\n\
         if (!W?.loadDrafts || !this.repo) return Promise.resolve();\n\
+        const scope = { repo: this.repo, project: this.project.path, ref: this.ref || 'main' };\n\
         return draftsLoad = (async () => {\n\
           try {\n\
-            const rows = (await W.loadDrafts({ repo: this.repo, project: this.project.path, ref: this.ref || 'main' })).filter(d => W.changed(d));\n\
-            draftRecords.clear(); for (const d of rows) draftRecords.set(d.path, d);\n\
-            this.drafts = Object.fromEntries(rows.map(d => [d.path, true]));\n\
-            this.draftList = rows;\n\
-          } catch { draftRecords.clear(); this.drafts = {}; this.draftList = []; }\n\
+            const rows = await W.loadDrafts(scope);\n\
+            draftRecords.clear();\n\
+            const held = Object.values(this.unsaved).map(u => u.copy).filter(c => c.repo === scope.repo && c.ref === scope.ref);\n\
+            for (const d of [...rows, ...held]) this.keepDraft(d);\n\
+            this.draftsError = '';\n\
+          } catch (e) { this.draftsError = e?.message || String(e); note(e, 'the drafts saved in this browser are not shown'); }\n\
+          this.listDrafts();\n\
         })();\n\
+      },\n\
+      keepDraft(copy) {\n\
+        if (window.PowerShellWorkspace.changed(copy)) draftRecords.set(copy.path, copy); else draftRecords.delete(copy.path);\n\
+      },\n\
+      listDrafts() {\n\
+        this.draftList = [...draftRecords.values()];\n\
+        this.drafts = Object.fromEntries(this.draftList.map(d => [d.path, true]));\n\
+      },\n\
+ \n\
+\n\
+\n\
+      draftSaved(copy, error) {\n\
+        if (!(draftRecords.get(copy.path)?.updatedAt > copy.updatedAt)) { this.keepDraft(copy); this.listDrafts(); }\n\
+        const { [copy.path]: was, ...rest } = this.unsaved;\n\
+        this.unsaved = error ? { ...rest, [copy.path]: { copy, why: error.message || String(error) } } : rest;\n\
+        if (error) note(error, copy.path.split('/').pop() + ': its draft is held on the page only');\n\
+      },\n\
+\n\
+      unsavedLine(paths = Object.keys(this.unsaved)) {\n\
+        if (!paths.length) return '';\n\
+        return 'This browser could not save the draft of ' + paths.map(p => this.baseName(p)).join(', ')\n\
+          + '. It is kept only while this page is open: copy its text before you leave. ' + this.unsaved[paths[0]].why;\n\
       },\n\
       reviewPublish() {\n\
         this.publishOpen = !this.publishOpen; this.publishError = '';\n\
@@ -62014,8 +61898,7 @@ ${DIFF_ROWS}\n\
           if (moved.length) throw new Error('GitHub changed ' + moved.map(d => d.path.split('/').pop()).join(', ')\n\
             + ' after its draft began. Open it, copy the draft text, discard the draft and reapply the edit.');\n\
           const drafts = this.draftList.map(d => ({ ...d, baseRevision: this.revision }));\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.repo }); gh.ref = this.ref || 'main';\n\
-          this.published = await W.publish({ gh, baseRevision: this.revision, branch: this.publishBranch.trim(), message: this.publishMessage.trim(), drafts });\n\
+          this.published = await W.publish({ gh: this.client(this.ref || 'main'), baseRevision: this.revision, branch: this.publishBranch.trim(), message: this.publishMessage.trim(), drafts });\n\
           this.publishOpen = false;\n\
         } catch (e) {\n\
           this.publishError = e?.commit\n\
@@ -62035,18 +61918,14 @@ ${DIFF_ROWS}\n\
         const files = shown.some(it => it.path === path) ? shown : this.items.filter(it => it.comparable);\n\
         const start = files.findIndex(it => it.path === path);\n\
         if (start < 0) return;\n\
-        try { if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js'); }\n\
-        catch (e) { this.err = 'The file deck could not load: ' + (e?.message || e); return; }\n\
-        if (!window.swipeDeck || !W?.readFile) { this.err = 'The file deck could not load.'; return; }\n\
+        if (!W?.readFile || !await this.loadDeck()) return;\n\
 \n\
         const card = inline?.cards.get('inline');\n\
         if (card?.editing) card.setEditing(false);\n\
-        let drafts = new Map();\n\
-        try { drafts = new Map((await W.loadDrafts({ repo: this.repo, project: this.project.path, ref: this.ref || 'main' })).map(d => [d.path, d])); }\n\
-        catch {   }\n\
+        await this.loadDrafts();\n\
         let handle = null, current = start;\n\
         const ctx = this.fileContext({\n\
-          revision: this.revision, drafts,\n\
+          revision: this.revision,\n\
           get handle() { return handle; },\n\
           active: () => current,\n\
           has: p => files.some(it => it.path === p),\n\
@@ -62080,22 +61959,34 @@ ${DIFF_ROWS}\n\
         this.menuFor = '';\n\
       },\n\
       openPublish() { this.loadDrafts().then(() => { if (this.draftList.length && !this.publishOpen) this.reviewPublish(); }); },\n\
+ \n\
 \n\
+      async loadDeck(quiet = false) {\n\
+        try { if (!window.swipeDeck) await window.gh?.load?.('kits/swipe-deck.js'); }\n\
+        catch (e) { note(e, 'the full-screen deck cannot open'); }\n\
+        if (!window.swipeDeck && !quiet) toast(false, 'The full-screen deck could not load. Try again.');\n\
+        return !!window.swipeDeck;\n\
+      },\n\
+\n\
+ \n\
 \n\
  \n\
       fileContext(extra) {\n\
-        const themes = new Map(), texts = new Map();\n\
+        const view = self, texts = new Map();\n\
         const themeItem = () => this.items.find(it => /(?:^|\\/)Theme\\.xaml$/i.test(it.path));\n\
         const themeFor = item => { const t = themeItem(); return t && t.path !== item.path ? t : null; };\n\
         const ctx = {\n\
           repo: this.repo, ref: this.ref || 'main', project: this.project.path, root: this.root, cards: new Map(),\n\
           read: item => this.readItem(item),\n\
+          drafts: draftRecords,\n\
+          ready: () => view.draftsError ? view.loadDrafts() : draftsLoad,\n\
+          draftsUnread: () => !!view.draftsError,\n\
+          draft: copy => { view.keepDraft(copy); view.listDrafts(); },\n\
+          draftSaved: (copy, error) => view.draftSaved(copy, error),\n\
+          unsaved: path => view.unsaved[path] ? view.unsavedLine([path]) : '',\n\
+          copyOut: (text, done) => view.copyOut(text, done),\n\
 \n\
-          theme: item => {\n\
-            const t = themeFor(item); if (!t) return Promise.resolve();\n\
-            if (!themes.has(t.blobSha)) themes.set(t.blobSha, ctx.read(t).then(f => { texts.set(t.blobSha, f.text); }));\n\
-            return themes.get(t.blobSha);\n\
-          },\n\
+          theme: async item => { const t = themeFor(item); if (t) texts.set(t.blobSha, (await ctx.read(t)).text); },\n\
           themeText: item => { const t = themeFor(item); return t ? (ctx.drafts.get(t.path)?.text ?? texts.get(t.blobSha) ?? null) : null; },\n\
         };\n\
         return Object.defineProperties(ctx, Object.getOwnPropertyDescriptors(extra));\n\
@@ -62106,14 +61997,11 @@ ${DIFF_ROWS}\n\
         const view = self;\n\
         return inline = view.fileContext({\n\
           get repo() { return view.repo; }, get ref() { return view.ref || 'main'; }, get revision() { return view.revision; },\n\
-          drafts: draftRecords,\n\
-          ready: () => draftsLoad,\n\
           selected: () => view.item,\n\
           active: () => 'inline',\n\
           has: p => view.items.some(it => it.path === p && it.comparable),\n\
           go: p => view.select(p),\n\
           publish: () => view.openPublish(),\n\
-          onDraft: () => { view.loadDrafts(); },\n\
           shown: state => { view.sourceState = state; view.revealLine(); view.openWanted(); },\n\
           copy: () => view.copyText(),\n\
           canDeck: () => !!view.item?.comparable,\n\
@@ -62124,47 +62012,39 @@ ${DIFF_ROWS}\n\
       },\n\
  \n\
  \n\
+\n\
  \n\
-      readItem(item) {\n\
-        const W = window.PowerShellWorkspace, repo = this.repo, ref = this.ref || 'main', revision = this.revision;\n\
-        const key = [repo, revision, item.path, item.blobSha].join('\\n');\n\
+\n\
+      async readItem(item, revision = this.revision, blobSha = item.blobSha) {\n\
+        const W = window.PowerShellWorkspace, key = [this.repo, item.path, blobSha || revision].join('\\n');\n\
+        if (!W?.readFile) throw new Error('The PowerShell workspace kit did not load.');\n\
         if (!reads.has(key)) {\n\
-          if (!W?.readFile) return Promise.reject(new Error('The PowerShell workspace kit did not load.'));\n\
-          const gh = new window.GH({ token: window.TOKEN, repo }); gh.ref = ref;\n\
-          const args = { gh, path: item.path, revision, blobSha: item.blobSha };\n\
+          const args = { gh: this.client(this.ref || 'main'), path: item.path, revision, blobSha };\n\
           reads.set(key, W.readFile(args).then(f => ({ ...f, encoding: 'utf-8' }), async e => {\n\
-            if (!/not UTF-8/.test(e?.message || '') || !W.readBytes) throw e;\n\
+            if (!/not UTF-8/.test(e?.message || '')) throw e;\n\
             const f = await W.readBytes(args);\n\
-            return { text: window.FileCorrespondence.windows1252(f.bytes), sha: f.sha, revision: f.revision, encoding: 'windows-1252', bytes: f.bytes };\n\
+            return { text: window.FileCorrespondence.windows1252(f.bytes), sha: f.sha, encoding: 'windows-1252' };\n\
           }).catch(e => { reads.delete(key); throw e; }));\n\
         }\n\
-        return reads.get(key);\n\
+        return { ...await reads.get(key), revision };\n\
       },\n\
+      async githubText(item) { return unmarked((await this.readItem(item)).text); },\n\
+\n\
 \n\
 \n\
  \n\
-      async readOptional(gh, path) {\n\
-        if (!path) return '';\n\
-        try { return (await gh.get(path, window.GH?.FRESH)).text; }\n\
-        catch (e) { if (e?.status === 404) return ''; throw e; }\n\
-      },\n\
-      async readRows(gh, observationsPath) {\n\
-        let text = '';\n\
-        try { text = (await gh.get(observationsPath, window.GH?.FRESH)).text; }\n\
-        catch (e) { if (e?.status !== 404) throw e; }\n\
-        return K().observations(text);\n\
-      },\n\
+      async readOptional(gh, path) { return path ? (await window.GH.found(gh.get(path)))?.text || '' : ''; },\n\
 \n\
  \n\
       select(path) {\n\
         this.resource = ''; resourceGeneration++; wantLine = null; wantTab = '';\n\
         this.resetUnits();\n\
-        textGeneration++; textCache = null;\n\
         this.selected = path; this.compareError = ''; this.compareRetry = null; this.dragging = false;\n\
-        this.pending = null; this.recorded = null; this.recordError = ''; this.recordNote = ''; this.text = ''; this.textBusy = false;\n\
+        this.pending = null; this.recorded = null; this.recordError = ''; this.recordNote = '';\n\
         this.source = ''; this.wantChanges = false; this.changeList = false; this.menuFor = '';\n\
         this.baseline = null; this.earlier = null; this.baselineNote = ''; this.diffRows = [];\n\
         this.detailTab = 'code'; this.tabPicked = false; this.changeAt = 0; this.copyNote = null;\n\
+        this.fileCard?.setPane('code');\n\
         if (shell()) { shell().powershellOutpostItem = path; shell().powershellOutpostTab = ''; if (!following) shell().syncUrl?.(); }\n\
         addressItem = urlItem(); addressTab = urlTab();\n\
         this.columnTop();\n\
@@ -62172,7 +62052,7 @@ ${DIFF_ROWS}\n\
       },\n\
 \n\
 \n\
-      columnTop() { const column = root?.querySelector('[data-part=\"detail\"]'); if (column) column.scrollTop = 0; },\n\
+      columnTop() { const column = host?.querySelector('[data-part=\"detail\"]'); if (column) column.scrollTop = 0; },\n\
 \n\
  \n\
       selectResource(key) {\n\
@@ -62210,7 +62090,7 @@ ${DIFF_ROWS}\n\
 \n\
       follow(item, tab = '') {\n\
         item = item || '';\n\
-        if (this.loading) return;\n\
+        if (this.loading) { missedPop = true; return; }\n\
         if (item === (this.selected || this.res?.path || '')) {\n\
           if (!this.selected) return;\n\
           const named = this.detailTabs.some(t => t.key === tab);\n\
@@ -62260,7 +62140,7 @@ ${DIFF_ROWS}\n\
         if (!wantLine || wantLine.path !== this.selected || this.sourceState !== 'editor') return;\n\
         const line = wantLine.line; wantLine = null;\n\
         this.$nextTick(() => {\n\
-          const el = root?.querySelector('[data-source-file] [x-data]');\n\
+          const el = host?.querySelector('[data-source-file] [x-data]');\n\
           (el && window.Alpine.$data(el))?.goLine?.(line);\n\
         });\n\
       },\n\
@@ -62268,7 +62148,8 @@ ${DIFF_ROWS}\n\
 \n\
  \n\
 \n\
-      async loadResource() {\n\
+      loadResource() { return job('read a module or form', () => this.readResource()); },\n\
+      async readResource() {\n\
         const gen = ++resourceGeneration, res = this.res, L = window.PowerShellLanguage;\n\
         this.resReach = null; this.resForms = []; this.resFunctions = {}; this.resError = ''; this.resUnread = 0; this.resMore = {};\n\
         if (!res) { this.resBusy = false; return; }\n\
@@ -62296,7 +62177,7 @@ ${DIFF_ROWS}\n\
           const worker = async () => {\n\
             while (next < files.length && gen === resourceGeneration) {\n\
               const it = files[next++];\n\
-              try { facts.set(it.path, await this.factsOf(it)); } catch { unread++; }\n\
+              try { facts.set(it.path, await this.factsOf(it)); } catch (e) { unread++; note(e, it.name + ': its calls are not counted'); }\n\
               if (gen === resourceGeneration) this.resProgress = { ...this.resProgress, done: this.resProgress.done + 1 };\n\
             }\n\
           };\n\
@@ -62319,27 +62200,24 @@ ${DIFF_ROWS}\n\
       },\n\
 \n\
 \n\
-\n\
-\n\
  \n\
+\n\
+\n\
  \n\
  \n\
 \n\
       compareClipboard() {\n\
         this.compareError = ''; this.compareRetry = null;\n\
         if (shell()?.pasteAnywhere) return shell().pasteAnywhere();\n\
-        this.compareError = 'The app paste action is unavailable. Choose a file or drop one here.';\n\
+        this.compareFailed('The app paste action is unavailable. Drop a copy here.');\n\
       },\n\
-      async comparePicked(e) {\n\
-        const file = e.target.files?.[0];\n\
-        e.target.value = '';\n\
-        if (file) await this.compareFile(file, 'file picker');\n\
-      },\n\
+\n\
+      compareFailed(e) { this.compareError = e?.message || String(e); this.detailTab = 'copy'; },\n\
       async compareDrop(e) {\n\
         if (!this.item?.comparable) return;\n\
         const files = Array.from(e.dataTransfer?.files || []);\n\
         if (files.length === 1) await this.compareFile(files[0], 'drop');\n\
-        else if (files.length > 1) this.compareError = 'Drop one copy for the selected file.';\n\
+        else if (files.length > 1) this.compareFailed('Drop one copy for the selected file.');\n\
         else {\n\
           const text = e.dataTransfer?.getData('text') || '';\n\
           if (!text || !this.item) return;\n\
@@ -62355,7 +62233,7 @@ ${DIFF_ROWS}\n\
         if (!selection || !item?.comparable || typeof text !== 'string' || !text.length) return false;\n\
         this.compareError = ''; this.compareRetry = null;\n\
         try {\n\
-          const github = await this.fetchText(selection, { quiet: true });\n\
+          const github = await this.githubText(item);\n\
           const sha256 = await K().digest(text);\n\
           if (!this.sameSelection(selection)) return true;\n\
           const exact = text === github;\n\
@@ -62367,7 +62245,7 @@ ${DIFF_ROWS}\n\
 \n\
 \n\
           if (!this.earlier) {\n\
-            const { earlier } = await this.loadEarlier(selection, item, this.stateOf(item.path).history[0] || null);\n\
+            const { earlier } = await this.loadEarlier(selection, item);\n\
             if (!this.sameSelection(selection)) return true;\n\
             this.earlier = earlier;\n\
           }\n\
@@ -62382,7 +62260,7 @@ ${DIFF_ROWS}\n\
           }\n\
           this.copyNote = note;\n\
           this.detailTab = 'copy'; this.tabPicked = true;\n\
-        } catch (e) { if (this.sameSelection(selection)) { this.compareError = e?.message || String(e); this.detailTab = 'copy'; } }\n\
+        } catch (e) { if (this.sameSelection(selection)) this.compareFailed(e); }\n\
         return true;\n\
       },\n\
  \n\
@@ -62421,7 +62299,7 @@ ${DIFF_ROWS}\n\
           if (M) foreign = M.containment(M.grams(M.tokens(text)), M.grams(M.tokens(github))) < M.WEAK;\n\
           let v = null;\n\
           try { if (window.PowerShellUnits?.versions) v = await window.PowerShellUnits.versions({ copy: text, github, earlier: this.earlier?.text ?? null }); }\n\
-          catch { v = null; }\n\
+          catch (e) { note(e, 'the copy is read by function, not by block'); }\n\
           if (v) {\n\
             const known = !!this.earlier;\n\
             fragment = v.fragment;\n\
@@ -62449,6 +62327,7 @@ ${DIFF_ROWS}\n\
             if (st.unchanged) notes.push(st.unchanged + (st.unchanged === 1 ? ' other function is' : ' other functions are') + ' the same as GitHub.');\n\
           }\n\
           for (const d of st.newProblems.slice(0, 3)) notes.push('New 5.1 problem at line ' + d.line + ': ' + d.message);\n\
+          if (st.newProblems.length > 3) notes.push('+' + (st.newProblems.length - 3) + ' more new 5.1 problems');\n\
         }\n\
         const icon = same ? 'ph-check-circle text-success' : fragment ? 'ph-puzzle-piece text-base-content/60' : 'ph-git-diff text-warning';\n\
         return { path: item.path, title, against, icon, rows, notes, exact, same, text, signed: signed === item.path, fragment, foreign };\n\
@@ -62473,12 +62352,14 @@ ${DIFF_ROWS}\n\
       async copyAsDraft() {\n\
         const W = window.PowerShellWorkspace, note = this.copyNote, it = this.item;\n\
         if (!W?.readFile || !note || !it || note.path !== it.path) return;\n\
-        if (this.drafts[it.path]) { this.compareError = 'This file already has a browser draft. Open it in the editor, or discard it there first.'; return; }\n\
+        if (this.draftsError) await this.loadDrafts();\n\
+        if (this.draftsError) return this.compareFailed('The drafts saved in this browser could not be read, so this file may have one already. Try again.');\n\
+        if (this.drafts[it.path]) return this.compareFailed('This file already has a browser draft. Open it in the editor, or discard it there first.');\n\
         try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.repo }); gh.ref = this.ref || 'main';\n\
-          const src = await W.readFile({ gh, path: it.path, revision: this.revision, blobSha: it.blobSha });\n\
+          const src = await this.readItem(it);\n\
+          if (src.encoding !== 'utf-8') throw new Error('GitHub’s file is Windows-1252, which a draft would change to UTF-8.');\n\
           const sep = (src.text.match(/\\r\\n|\\r|\\n/) || ['\\n'])[0];\n\
-          let text = note.text.replace(/^\\uFEFF/, '').replace(/\\r\\n?|\\n/g, sep);\n\
+          let text = unmarked(note.text).replace(/\\r\\n?|\\n/g, sep);\n\
           if (src.text.startsWith('\\uFEFF')) text = '\\uFEFF' + text;\n\
           const record = { repo: this.repo, project: this.project.path, ref: this.ref || 'main', path: it.path, baseRevision: this.revision,\n\
             baseBlob: src.sha, baseText: src.text, text, updatedAt: new Date().toISOString() };\n\
@@ -62487,7 +62368,7 @@ ${DIFF_ROWS}\n\
           this.copyNote = null;\n\
           await this.loadDrafts();\n\
           await this.openFileDeck(it.path);\n\
-        } catch (e) { this.compareError = 'Could not open the copy as a draft: ' + (e?.message || e); }\n\
+        } catch (e) { this.compareFailed('Could not open the copy as a draft: ' + (e?.message || e)); }\n\
       },\n\
  \n\
  \n\
@@ -62507,9 +62388,8 @@ ${DIFF_ROWS}\n\
             && !(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) && /[^\\x00-\\x7f]/.test(text);\n\
         } catch (e) {\n\
           if (!this.sameSelection(selection)) return;\n\
-          this.compareError = e?.message || String(e);\n\
+          this.compareFailed(e);\n\
           this.compareRetry = { file, source, key: selection.key };\n\
-          this.detailTab = 'copy';\n\
           return;\n\
         }\n\
         await this.takeCopy(target, text, file.name, source, { bomless });\n\
@@ -62530,36 +62410,46 @@ ${DIFF_ROWS}\n\
         this.matchError = '';\n\
         if (!M) { this.matchError = 'The matching kit did not load.'; return true; }\n\
         if (typeof text !== 'string' || !text.trim()) { this.matchError = 'Nothing came off the clipboard.'; return true; }\n\
-        if (this.matchBusy) return true;\n\
-        this.matchBusy = true; this.match = null;\n\
-        try {\n\
-          const index = await this.buildMatchIndex();\n\
-          this.match = { ...(await M.rank(text, index)), text, name, source };\n\
  \n\
-          const list = root?.querySelector('[data-part=\"list\"]');\n\
+        matching = { text, name, source };\n\
+        if (this.matchBusy) return true;\n\
+\n\
+\n\
+        this.matchBusy = true;\n\
+        try {\n\
+          let asked, found;\n\
+          do {\n\
+            asked = matching;\n\
+            const { index, unread } = await job('read every file to match a paste', () => this.buildMatchIndex());\n\
+            found = { ...(await M.rank(asked.text, index)), unread };\n\
+          } while (asked !== matching);\n\
+          this.match = { ...found, ...asked };\n\
+ \n\
+          const list = host?.querySelector('[data-part=\"list\"]');\n\
           if (this.selected && list && !list.offsetParent) this.select('');\n\
-        } catch (e) { this.matchError = 'Could not match the paste: ' + (e?.message || e); }\n\
+        } catch (e) { this.match = null; this.matchError = 'Could not match the paste: ' + (e?.message || e); }\n\
         finally { this.matchBusy = false; }\n\
         return true;\n\
       },\n\
       async buildMatchIndex() {\n\
         const M = window.PowerShellMatch, key = this.repo + '@' + this.revision;\n\
-        if (matchIndex?.key === key) return matchIndex.index;\n\
+        if (matchIndex?.key === key) return { index: matchIndex.index, unread: 0 };\n\
         const files = this.items.filter(it => /\\.(ps1|psm1)$/i.test(it.path));\n\
         const index = M.index();\n\
         this.matchProgress = { done: 0, total: files.length };\n\
-        let next = 0;\n\
+        let next = 0, unread = 0;\n\
         const worker = async () => {\n\
           while (next < files.length) {\n\
             const it = files[next++];\n\
-            try { await M.add(index, it.path, (await this.readItem(it)).text); }\n\
-            catch {   }\n\
+            try { await M.add(index, it.path, await this.githubText(it)); }\n\
+            catch (e) { unread++; note(e, it.name + ' is left out of the paste match'); }\n\
             this.matchProgress = { ...this.matchProgress, done: this.matchProgress.done + 1 };\n\
           }\n\
         };\n\
         await Promise.all(Array.from({ length: 6 }, worker));\n\
-        matchIndex = { key, index };\n\
-        return index;\n\
+ \n\
+        if (!unread) matchIndex = { key, index };\n\
+        return { index, unread };\n\
       },\n\
 \n\
       matchLine(f) {\n\
@@ -62599,43 +62489,11 @@ ${DIFF_ROWS}\n\
       captureSelection() { return this.selectionOf(this.item); },\n\
       sameSelection(selection) { return !!selection && selection.key === this.captureSelection()?.key; },\n\
 \n\
-\n\
-\n\
-      async fetchText(selection = this.captureSelection(), { quiet = false } = {}) {\n\
-        if (!selection) throw new Error('Select a file first.');\n\
-        if (textCache?.key === selection.key) { this.textEncoding = textCache.encoding || ''; return textCache.text; }\n\
-        const generation = quiet ? textGeneration : ++textGeneration;\n\
-        if (!quiet) this.textBusy = true;\n\
-        try {\n\
-          const { text, encoding } = await this.readText(selection);\n\
-          if (generation === textGeneration && this.sameSelection(selection)) {\n\
-            textCache = { key: selection.key, text, encoding };\n\
-            this.text = text; this.textEncoding = encoding;\n\
-          }\n\
-          return text;\n\
-        } finally { if (!quiet && generation === textGeneration) this.textBusy = false; }\n\
-      },\n\
-\n\
  \n\
- \n\
- \n\
-\n\
-      async readText(selection) {\n\
-        const gh = new window.GH({ token: window.TOKEN, repo: selection.repo, ref: selection.revision || selection.ref });\n\
-        const f = await gh.get(selection.path);\n\
-        if (selection.blobSha && f.sha !== selection.blobSha) throw new Error('This file changed. Reload the outpost before transferring or recording it.');\n\
-        let text = f.text, encoding = '';\n\
-        if (text.includes('\\uFFFD') && gh.bytes) {\n\
-          const raw = (await gh.bytes(selection.path)).bytes;\n\
-          try { text = new TextDecoder('utf-8', { fatal: true }).decode(raw); }\n\
-          catch { text = window.FileCorrespondence.windows1252(raw); encoding = 'windows-1252'; }\n\
-        }\n\
-        return { text, encoding };\n\
-      },\n\
-\n\
- \n\
-      async loadSource() {\n\
+      loadSource() { return this.selected ? job('open a file', () => this.readSource()) : this.readSource(); },\n\
+      async readSource() {\n\
         const selection = this.captureSelection(), item = this.item, generation = ++sourceGeneration;\n\
+        this.baselineBusy = false;\n\
         if (!selection) { this.source = ''; this.sourceState = ''; this.sourceError = ''; return; }\n\
         this.sourceState = 'loading'; this.sourceError = '';\n\
  \n\
@@ -62648,10 +62506,9 @@ ${DIFF_ROWS}\n\
           return;\n\
         }\n\
         if (generation !== sourceGeneration || !this.sameSelection(selection)) return;\n\
-        this.source = f.text;\n\
+        this.source = unmarked(f.text);\n\
         this.textEncoding = f.encoding === 'windows-1252' ? 'windows-1252' : '';\n\
-        textCache ||= { key: selection.key, text: f.text, encoding: this.textEncoding };\n\
-        this.loadBaseline(true);\n\
+        await this.loadBaseline(true);\n\
       },\n\
 \n\
  \n\
@@ -62666,16 +62523,16 @@ ${DIFF_ROWS}\n\
       async loadBaseline(openChanges = false) {\n\
         const selection = this.captureSelection(), item = this.item, generation = sourceGeneration;\n\
         if (!selection || !item) return;\n\
-        const check = this.latestCheck(item.path);\n\
-        const latest = this.stateOf(item.path).history[0] || null;\n\
-        const useCheck = check && (!latest || String(check.checkedAt) >= String(latest.date));\n\
-        const { earlier, note: earlierNote } = await this.loadEarlier(selection, item, latest);\n\
+        const { earlier, note: earlierNote } = await this.loadEarlier(selection, item);\n\
         if (generation !== sourceGeneration || !this.sameSelection(selection)) return;\n\
+ \n\
+        const check = this.latestCheck(item.path), latest = this.stateOf(item.path).latest;\n\
+        const useCheck = check && (!latest || String(check.checkedAt) >= String(latest.date));\n\
         let baseline = useCheck ? { key: 'check:' + check.id, label: 'Pasted copy', text: check.content } : earlier, note = useCheck ? '' : earlierNote;\n\
         if (baseline && !window.textDiff?.lines) note = 'The text comparison tool did not load, so Changes is unavailable.';\n\
         this.earlier = earlier;\n\
         this.baseline = baseline; this.baselineNote = note;\n\
-        this.diffRows = baseline ? this.diffOf(baseline.text, this.source) : [];\n\
+        this.diffRows = baseline ? window.textDiff?.numbered(baseline.text, this.source) || [] : [];\n\
         this.openWanted();\n\
         if ((openChanges || this.wantChanges) && this.hasChanges && (!this.tabPicked || this.wantChanges)) this.detailTab = 'changes';\n\
         this.wantChanges = false;\n\
@@ -62689,42 +62546,33 @@ ${DIFF_ROWS}\n\
 \n\
  \n\
  \n\
-      async loadEarlier(selection, item, latest) {\n\
-        if (this.earlier && this.earlier.selectionKey === selection.key) return { earlier: this.earlier, note: '' };\n\
-        const row = latest && (latest.kind === 'installed' || latest.kind === 'verified') ? latest : null;\n\
-        const generation = sourceGeneration;\n\
-        let earlier = null, note = '';\n\
-        if (row && row.blob_sha === item.blobSha) earlier = { key: 'row:' + row.blob_sha, label: this.rowLabel(row) + ' at ' + short(row.revision), text: this.source || await this.fetchText(selection, { quiet: true }) };\n\
-        else if (row) {\n\
-          this.baselineBusy = true;\n\
-          try {\n\
-            const gh = new window.GH({ token: window.TOKEN, repo: selection.repo, ref: row.revision });\n\
-            const f = await gh.get(item.path);\n\
-            if (row.blob_sha && f.sha !== row.blob_sha) throw new Error('the recorded version could not be read back');\n\
-            earlier = { key: 'row:' + row.blob_sha, label: this.rowLabel(row) + ' at ' + short(row.revision), text: f.text };\n\
-          } catch (e) { note = 'Could not read the recorded version: ' + (e?.message || e); }\n\
-          finally { if (generation === sourceGeneration) this.baselineBusy = false; }\n\
-        } else if (latest) {\n\
-          note = 'The last supplied copy differed, and its text is not kept in this browser. Compare it again to see the difference.';\n\
-        } else if (item.pendingAdoption?.transfer === 'changed' && item.pendingAdoption.since) {\n\
-          this.baselineBusy = true;\n\
-          try {\n\
-            const since = item.pendingAdoption.since;\n\
-            const gh = new window.GH({ token: window.TOKEN, repo: selection.repo, ref: selection.revision });\n\
-            const before = await gh.req('commits?sha=' + encodeURIComponent(selection.revision) + '&path=' + encodeURIComponent(item.path)\n\
-              + '&until=' + encodeURIComponent(since + 'T00:00:00Z') + '&per_page=1', window.GH?.FRESH);\n\
-            const rev = before?.[0]?.sha;\n\
-            if (!rev) note = 'No earlier version of this file is in the repository, so there is nothing to compare.';\n\
-            else {\n\
-              gh.ref = rev;\n\
-              const f = await gh.get(item.path);\n\
-              earlier = { key: 'before:' + rev, label: 'Work set (' + short(rev) + ')', text: f.text };\n\
-            }\n\
-          } catch (e) { note = 'Could not read the version before the pending change: ' + (e?.message || e); }\n\
-          finally { if (generation === sourceGeneration) this.baselineBusy = false; }\n\
+      async earlierOf(item) {\n\
+        const latest = this.stateOf(item.path).latest, p = item.pendingAdoption;\n\
+        if (latest && latest.kind !== 'differs') {\n\
+          const f = await this.readItem(item, latest.revision, latest.blob_sha);\n\
+          return { earlier: { key: 'row:' + latest.blob_sha, label: this.rowLabel(latest) + ' at ' + short(latest.revision), text: unmarked(f.text) }, note: '' };\n\
         }\n\
-        if (earlier) earlier.selectionKey = selection.key;\n\
-        return { earlier, note };\n\
+        if (latest) return { earlier: null, note: 'The last supplied copy differed, and its text is not kept in this browser. Compare it again to see the difference.' };\n\
+        if (p?.transfer === 'new') return { earlier: null, isNew: true, note: 'This file is new to the work computer, so there is no earlier version to compare.' };\n\
+        if (p?.transfer !== 'changed' || !p.since) return { earlier: null, note: '' };\n\
+        const before = await this.client(this.revision).req('commits?sha=' + encodeURIComponent(this.revision) + '&path=' + encodeURIComponent(item.path)\n\
+          + '&until=' + encodeURIComponent(p.since + 'T00:00:00Z') + '&per_page=1');\n\
+        const rev = before?.[0]?.sha;\n\
+        if (!rev) return { earlier: null, note: 'No earlier version of this file is in the repository, so there is nothing to compare.' };\n\
+        return { earlier: { key: 'before:' + rev, label: 'Work set (' + short(rev) + ')', text: unmarked((await this.readItem(item, rev, '')).text) }, note: '' };\n\
+      },\n\
+ \n\
+\n\
+      async loadEarlier(selection, item) {\n\
+        if (this.earlier?.selectionKey === selection.key) return { earlier: this.earlier, note: '' };\n\
+        const generation = sourceGeneration;\n\
+        this.baselineBusy = true;\n\
+        try {\n\
+          const { earlier, note } = await this.earlierOf(item);\n\
+          if (earlier) earlier.selectionKey = selection.key;\n\
+          return { earlier, note };\n\
+        } catch (e) { return { earlier: null, note: 'Could not read the earlier version: ' + (e?.message || e) }; }\n\
+        finally { if (generation === sourceGeneration) this.baselineBusy = false; }\n\
       },\n\
       resetUnits() {\n\
         unitGeneration++; this.unitReview = null; this.unitSelected = []; this.unitPrepared = null;\n\
@@ -62760,7 +62608,7 @@ ${DIFF_ROWS}\n\
 \n\
 \n\
       unitDiff(unit) {\n\
-        const rows = this.diffOf(unit.before, unit.after, { trimEnd: true });\n\
+        const rows = window.textDiff?.numbered(unit.before, unit.after, { trimEnd: true }) || [];\n\
         const blank = r => !r.text.trim();\n\
         let i = 0, j = rows.length;\n\
         while (i < j && blank(rows[i])) i++;\n\
@@ -62789,12 +62637,10 @@ ${DIFF_ROWS}\n\
         finally { if (generation === unitGeneration) this.unitBusy = false; }\n\
       },\n\
       async copyPreparedUnits() {\n\
-        if (!this.unitPrepared) return;\n\
-        try { await navigator.clipboard.writeText(this.unitPrepared.text.replace(/^\\uFEFF/, '')); }\n\
-        catch (e) { this.unitError = 'Copy failed: ' + e.message; }\n\
+        if (this.unitPrepared) await this.copyOut(this.unitPrepared.text, 'The update is copied. Paste it over the file on the work computer.');\n\
       },\n\
       downloadPreparedUnits() {\n\
-        if (this.unitPrepared) window.io?.save?.('\\uFEFF' + this.unitPrepared.text.replace(/^\\uFEFF/, ''), this.item.name, 'text/plain');\n\
+        if (this.unitPrepared) window.io?.save?.('\\uFEFF' + unmarked(this.unitPrepared.text), this.item.name, 'text/plain');\n\
       },\n\
       async askUnitsInstalled() {\n\
         if (!this.unitPrepared || !this.canPrepareUnits || !this.manifest.unitObservations) return;\n\
@@ -62806,27 +62652,33 @@ ${DIFF_ROWS}\n\
       },\n\
       async confirmUnitsInstalled() {\n\
         if (!this.unitConfirmation || this.recording) return;\n\
-        const row = JSON.parse(JSON.stringify(this.unitConfirmation)), generation = unitGeneration;\n\
-        this.recording = true; this.unitError = '';\n\
+        await this.record({ path: this.manifest.unitObservations, unitRecord: JSON.parse(JSON.stringify(this.unitConfirmation)) },\n\
+          () => 'Selected changes recorded. The whole file is still unverified.');\n\
+      },\n\
+\n\
+\n\
+ \n\
+      async record(args, said) {\n\
+        const path = this.selected, name = this.baseName(path);\n\
+        this.recording = true; this.recordError = '';\n\
         try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.repo }); gh.ref = this.ref;\n\
-          await K().append({ gh, path: this.manifest.unitObservations, manifestPath: this.project.powershellOutpost, unitRecord: row });\n\
-          if (generation === unitGeneration) { await this.reload(); this.recorded = 'Selected changes recorded. The whole file is still unverified.'; }\n\
-        } catch (e) { if (generation === unitGeneration) this.unitError = 'Recording was not confirmed: ' + e.message + ' Reload before trying again.'; }\n\
-        finally { this.recording = false; }\n\
+          const res = await job('record a placement', () => K().append({ gh: this.client(this.ref), manifestPath: this.project.powershellOutpost, ...args }));\n\
+          const recorded = said(res);\n\
+          toast(true, name + ': ' + recorded);\n\
+          if (this.selected === path) this.recordNote = '';\n\
+          await this.reload();\n\
+          if (this.selected === path) this.recorded = recorded;\n\
+        } catch (e) {\n\
+          const why = 'Recording was not confirmed: ' + (e?.message || e) + ' Reload the outpost before trying again.';\n\
+          toast(false, name + ': ' + why);\n\
+          if (this.selected === path) this.recordError = why;\n\
+        } finally { this.recording = false; }\n\
       },\n\
       partialSummary(path) {\n\
         const row = this.adoption[path] ? null : this.stateOf(path).partial;\n\
         return row ? 'Reported installed on ' + when(row.date) + ' from ' + short(row.revision) + ': ' + row.units.map(u => u.name).join(', ')\n\
           + (row.blob_sha !== this.itemAt(path)?.blobSha ? '. GitHub has changed since this report.' : '.')\n\
           + ' Supply the current work copy to review what remains.' : '';\n\
-      },\n\
-      diffOf(before, after, { trimEnd = false } = {}) {\n\
-        const lines = t => t === '' ? [] : t.replace(/\\r\\n?/g, '\\n').replace(/\\n$/, '').split('\\n').map(l => trimEnd ? l.replace(/[ \\t]+$/, '') : l);\n\
-        const a = lines(before), b = lines(after);\n\
-        if (!window.textDiff?.lines) return [];\n\
-        return window.textDiff.lines(a, b).map(op => ({ type: op.type, a: op.a === undefined ? '' : op.a + 1,\n\
-          b: op.b === undefined ? '' : op.b + 1, text: op.type === 'add' ? b[op.b] : a[op.a] }));\n\
       },\n\
  \n\
  \n\
@@ -62863,13 +62715,13 @@ ${DIFF_ROWS}\n\
           u.kind === 'Other' ? 'lines outside procedures' : u.kind, 'line ' + u.line, (add ? '+' + add : '') + (add && del ? ' ' : '') + (del ? '−' + del : '')]\n\
           .filter(Boolean).join(' · ');\n\
       },\n\
-      changeStrip() { return root?.querySelector('[data-change-strip]') || null; },\n\
+      changeStrip() { return host?.querySelector('[data-change-strip]') || null; },\n\
  \n\
  \n\
       wireChangeKeys() {\n\
-        const host = root?.querySelector('[data-unit-review]');\n\
-        if (!window.swipeDeck && window.gh?.load) { window.gh.load('kits/swipe-deck.js').then(() => { if (window.swipeDeck) this.wireChangeKeys(); }).catch(() => {}); return; }\n\
-        if (host && window.swipeDeck?.keys) window.swipeDeck.keys(host, d => this.goChange(this.changeAt + d), () => this.visibleUnits.length);\n\
+        const panel = host?.querySelector('[data-unit-review]');\n\
+        if (!window.swipeDeck) { this.loadDeck(true).then(ok => { if (ok) this.wireChangeKeys(); }); return; }\n\
+        if (panel) window.swipeDeck.keys(panel, d => this.goChange(this.changeAt + d), () => this.visibleUnits.length);\n\
       },\n\
 \n\
 \n\
@@ -62894,9 +62746,9 @@ ${DIFF_ROWS}\n\
 \n\
  \n\
       async openChangeDeck() {\n\
-        if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
+        if (!await this.loadDeck()) return;\n\
         const D = window.swipeDeck, units = this.visibleUnits, item = this.item;\n\
-        if (!D || !units.length || changeDeck || !item) return;\n\
+        if (!units.length || changeDeck || !item) return;\n\
         const chrome = i => ({ title: this.changeName(units[i]), subtitle: item.name + ' · ' + this.changeMeta(units[i]) });\n\
         changeDeck = D.open({\n\
           count: units.length, start: this.changeAt, icon: 'ph-git-diff', ...chrome(this.changeAt),\n\
@@ -62906,7 +62758,7 @@ ${DIFF_ROWS}\n\
             const el = document.createElement('div');\n\
             el.className = 'grow flex flex-col';\n\
             el.innerHTML = CHANGE_CARD;\n\
-            window.Alpine.addScopeToNode(el, { u: units[i], deck: true }, root);\n\
+            window.Alpine.addScopeToNode(el, { u: units[i], deck: true }, host);\n\
             slide.append(el);\n\
             window.Alpine.initTree(el);\n\
           },\n\
@@ -62919,25 +62771,21 @@ ${DIFF_ROWS}\n\
           changeDeck?.setTitle?.(c.title); changeDeck?.setSubtitle?.(c.subtitle);\n\
         });\n\
       },\n\
+\n\
+ \n\
+      async copyOut(text, done) {\n\
+        const ok = await window.copy.text(unmarked(text));\n\
+        if (ok) window.Alpine.store('toast')?.('copy', done, 'alert-info', 6000); else toast(false, 'Copy failed. Try again.');\n\
+        return ok;\n\
+      },\n\
       async copyText() {\n\
         const selection = this.captureSelection();\n\
-        try {\n\
-          const text = await this.fetchText(selection);\n\
-          if (!this.sameSelection(selection)) return;\n\
-          await navigator.clipboard.writeText(text.replace(/^\\uFEFF/, ''));\n\
-          if (!this.sameSelection(selection)) return;\n\
+        let text;\n\
+        try { text = await this.githubText(this.item); }\n\
+        catch (e) { toast(false, selection.name + ' was not copied: ' + (e?.message || e)); return; }\n\
+        if (!this.sameSelection(selection)) return;\n\
+        if (await this.copyOut(text, 'GitHub text copied. Place it on the work computer, then Mark adopted.'))\n\
           this.lastTransfer = { ...this.lastTransfer, [selection.path]: 'copy' };\n\
-          window.Alpine.store('toast')?.('copy', 'GitHub text copied. Place it on the work computer, then Mark adopted.', 'alert-info', 6000);\n\
-        } catch (e) { if (this.sameSelection(selection)) this.err = 'Copy failed: ' + (e?.message || e); }\n\
-      },\n\
-      async downloadText() {\n\
-        const selection = this.captureSelection();\n\
-        try {\n\
-          const text = await this.fetchText(selection);\n\
-          if (!this.sameSelection(selection)) return;\n\
-          window.io?.save?.(text, selection.name, 'text/plain');\n\
-          this.lastTransfer = { ...this.lastTransfer, [selection.path]: 'download' };\n\
-        } catch (e) { if (this.sameSelection(selection)) this.err = 'Download failed: ' + (e?.message || e); }\n\
       },\n\
 \n\
  \n\
@@ -62948,9 +62796,7 @@ ${DIFF_ROWS}\n\
         try {\n\
           const parts = [];\n\
           for (const it of this.placeable(this.item)) {\n\
-            const sel = it.path === selection.path ? selection : this.selectionOf(it);\n\
-            const text = it.path === selection.path ? await this.fetchText(selection) : (await this.readText(sel)).text;\n\
-            parts.push({ selection: sel, sha256: await K().digest(text), method: this.lastTransfer[sel.path] || 'reported' });\n\
+            parts.push({ selection: this.selectionOf(it), sha256: await K().digest(await this.githubText(it)), method: this.lastTransfer[it.path] || 'reported' });\n\
           }\n\
           if (!this.sameSelection(selection)) return;\n\
           const many = parts.length > 1;\n\
@@ -62988,19 +62834,8 @@ ${DIFF_ROWS}\n\
         if (!this.pending?.row || this.recording) return;\n\
         const rows = (this.pending.rows || [this.pending.row]).map(r => ({ ...r })), observationsPath = this.observationsPath;\n\
         const row = rows.find(r => r.path === this.selected) || rows[0];\n\
-        this.recording = true; this.recordError = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.repo });\n\
-          gh.ref = this.ref;\n\
-          const res = await K().append({ gh, path: observationsPath, rows, manifestPath: this.project.powershellOutpost });\n\
-          const recorded = 'Recorded ' + this.rowLabel(row) + (rows.length > 1 ? ' for ' + rows.length + ' files' : '') + ' in ' + observationsPath.split('/').pop()\n\
-            + (res.commit ? ' (' + short(res.commit) + ')' : '') + '.';\n\
-          this.pending = null; this.recordNote = '';\n\
-          await this.reload();\n\
-          this.recorded = recorded;\n\
-          window.Alpine.store('toast')?.('check', recorded, 'alert-success', 5000);\n\
-        } catch (e) { this.recordError = 'Recording was not confirmed: ' + (e?.message || e) + ' Reload the outpost before trying again.'; }\n\
-        finally { this.recording = false; }\n\
+        await this.record({ path: observationsPath, rows }, res => 'Recorded ' + this.rowLabel(row) + (rows.length > 1 ? ' for ' + rows.length + ' files' : '')\n\
+          + ' in ' + observationsPath.split('/').pop() + (res.commit ? ' (' + short(res.commit) + ')' : '') + '.');\n\
       },\n\
     };\n\
   });\n\
@@ -66954,6 +66789,11 @@ document.addEventListener('alpine:init', function() {\n\
     const PAGE = 150;\n\
     const STEP = 200;\n\
     let fMemo = { files: null, q: null, out: [] };\n\
+ \n\
+ \n\
+    let listing = 0, opening = 0;\n\
+    const job = (what, fn) => window.__job ? window.__job('Public browse: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/public-browse.js', why });\n\
 \n\
     return {\n\
       description: 'No-token public-repo file browser, read through one GitHub tree call and raw.githubusercontent, the rate-safe non-auth capability of the app',\n\
@@ -66977,7 +66817,7 @@ document.addEventListener('alpine:init', function() {\n\
               <i class=\"ph ph-cloud-arrow-down text-primary\"></i>Public browse\n\
             </h1>\n\
             <p class=\"text-base text-base-content/60 mt-1\">\n\
-              Public repos only. Fresh pushes may lag a few hours.\n\
+              Public repos only.\n\
             </p>\n\
           </div>\n\
 \n\
@@ -67000,7 +66840,7 @@ document.addEventListener('alpine:init', function() {\n\
           <template x-if=\"!error && files.length\">\n\
             <div>\n\
               <div class=\"flex items-center gap-3 text-base text-base-content/50 mb-2\">\n\
-                <span class=\"font-mono font-semibold text-base-content/70\" x-text=\"repo + '@' + ref\"></span>\n\
+                <span class=\"font-mono font-semibold text-base-content/70\" x-text=\"named(repo, ref)\"></span>\n\
                 <span x-text=\"files.length + (files.truncated ? '+' : '') + ' files'\" :data-title-tip=\"files.truncated ? 'GitHub sent only part of the list' : null\" data-public-count></span>\n\
                 <span x-text=\"fmtSize(totalSize)\"></span>\n\
                 <a :href=\"window.RepoAddress.github.tree(repo, ref)\" target=\"_blank\"\n\
@@ -67130,47 +66970,55 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
+ \n\
+\n\
       parse(s) {\n\
-        let t = (s || '').trim().replace(/^https?:\\/\\/github\\.com\\//, '').replace(/\\/$/, '');\n\
-        let ref = '';\n\
-        const at = t.indexOf('@');\n\
-        if (at > -1) { ref = t.slice(at + 1); t = t.slice(0, at); }\n\
-        const parts = t.split('/').filter(Boolean);\n\
-        return { repo: parts.length >= 2 ? parts[0] + '/' + parts[1] : '', ref };\n\
+        const t = (s || '').trim().replace(/^(https?:\\/\\/)?(www\\.)?github\\.com\\//, '').replace(/[?#].*$/, '');\n\
+        const m = t.match(/^([^/@]+\\/[^/@]+)(?:@(.+)|\\/(?:tree|blob)\\/(.+)|\\/.*)?$/);\n\
+        if (!m) return { repo: '', ref: '' };\n\
+        const at = m[3] || '', prefix = window.AssistantMark?.PREFIX_RE?.exec(at)?.[0] || '';\n\
+        return { repo: m[1], ref: m[2] || prefix + at.slice(prefix.length).split('/')[0] };\n\
       },\n\
+      named(repo, ref) { return repo + (ref === 'HEAD' ? '' : '@' + ref); },\n\
 \n\
       async browse() {\n\
         const parsed = this.parse(this.input), repo = parsed.repo;\n\
-        const ref = parsed.ref || window.GH.refFor(repo) || 'main';\n\
+ \n\
+        const ref = parsed.ref || window.GH.refFor(repo) || 'HEAD', n = ++listing, what = this.named(repo, ref);\n\
+        opening++;\n\
         if (!repo) { this.error = 'Enter a repo as owner/repo (optionally owner/repo@ref).'; return; }\n\
         this.loading = true; this.error = ''; this.sel = ''; this.files = []; this.totalSize = 0; this.limit = PAGE;\n\
         this.preview = { path: '', text: '', size: 0, loading: false, error: '', binary: false };\n\
         try {\n\
-          const files = await window.GH.flatTree(repo, ref);\n\
+          const files = await job('files of ' + repo, () => window.GH.flatTree(repo, ref));\n\
+          if (n !== listing) return;\n\
           this.repo = repo; this.ref = ref;\n\
           this.files = files.sort((a, b) => a.path.localeCompare(b.path));\n\
           this.totalSize = this.files.reduce((s, f) => s + (f.size || 0), 0);\n\
-          if (!files.length) this.error = 'GitHub returned no files for ' + repo + '@' + ref + '. The ref may be empty.';\n\
+          if (!files.length) this.error = 'GitHub returned no files for ' + what + '. The ref may be empty.';\n\
         } catch (e) {\n\
+          note(e, 'the files of ' + what + ' are not listed');\n\
+          if (n !== listing) return;\n\
 \n\
           if (e.status === 404) {\n\
-            this.error = 'GitHub has no public ' + repo + '@' + ref + '. Without a token it answers for public repos only, '\n\
+            this.error = 'GitHub has no public ' + what + '. Without a token it answers for public repos only, '\n\
               + 'so a private repo, a wrong name, and a missing branch all look like this. '\n\
               + 'Check the name, or sign in (shield icon) to browse private repos through the GitHub API.';\n\
           } else if (e.status === 403) {\n\
             this.error = 'GitHub refused the listing (HTTP 403), most likely the 60-an-hour anonymous limit. '\n\
-              + 'Sign in (shield icon) or try again within the hour.';\n\
+              + 'Try again within the hour, or open the repository in the Files view signed in.';\n\
           } else {\n\
-            this.error = 'Could not list ' + repo + '@' + ref + ' (' + (e.message || e) + ').';\n\
+            this.error = 'Could not list ' + what + ' (' + (e.message || e) + ').';\n\
           }\n\
         } finally {\n\
-          this.loading = false;\n\
+          if (n === listing) this.loading = false;\n\
         }\n\
       },\n\
 \n\
       rawHref(path) { return new window.GH({ repo: this.repo, ref: this.ref }).rawUrl(path); },\n\
 \n\
       async open(path) {\n\
+        const n = ++opening;\n\
         this.sel = path;\n\
         const f = this.files.find(x => x.path === path);\n\
         const size = f?.size || 0;\n\
@@ -67180,13 +67028,14 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
         this.preview = { path, text: '', size, loading: true, error: '', binary: false };\n\
         try {\n\
-          const res = await fetch(this.rawHref(path));\n\
+          const res = await job('read ' + path.split('/').pop(), () => fetch(this.rawHref(path)));\n\
           if (!res.ok) throw new Error('HTTP ' + res.status);\n\
           const text = await res.text();\n\
-          if (this.sel !== path) return;\n\
+          if (n !== opening) return;\n\
           this.preview = { path, text, size, loading: false, error: '', binary: false };\n\
         } catch (e) {\n\
-          if (this.sel !== path) return;\n\
+          note(e, path + ' is not shown');\n\
+          if (n !== opening) return;\n\
           this.preview = { path, text: '', size, loading: false, error: 'Could not fetch this file from raw.githubusercontent (' + (e.message || e) + ').', binary: false };\n\
         }\n\
       },\n\
@@ -67326,11 +67175,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
- \n\
 \n\
 \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -67470,6 +67316,14 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
     let memo = null;\n\
 \n\
+\n\
+    const job = (what, fn, cause = 'tap') => window.__job ? window.__job('Find: ' + what, { cause }, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: WHERE, why });\n\
+    const RETRY_MS = 60000;\n\
+    let deck = null, refreshed = null, typing = 0;\n\
+\n\
+    let sessRun = 0, cmtRun = 0;\n\
+\n\
     return {\n\
       description: 'Sidebar finder: #PR, @ repo-then-file navigation, h: house policies, list: lists, pasted addresses, ? for its guide, and name search in groups (lists, policies, agents, skills, inquiries, user calls, files), with an add-to-Jot fallback',\n\
 \n\
@@ -67556,14 +67410,17 @@ document.addEventListener('alpine:init', function () {\n\
       open: false,\n\
       active: 0,\n\
       act_: {},\n\
-      _actLoaded: false,\n\
+      actLeft_: '',\n\
+      _actNext: 0,\n\
       trees_: {},\n\
+      treeLeft_: {},\n\
       _treeLoading: {},\n\
       deepLoading: false,\n\
       sess_: null,\n\
       sid_: null,\n\
       cmt_: null,\n\
       idx_: null,\n\
+      idxLeft_: '',\n\
       _idxAsked: false,\n\
       pol_: null,\n\
       _polAsked: false,\n\
@@ -67581,19 +67438,20 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-        this._refreshed = (e) => {\n\
+        refreshed = (e) => {\n\
  \n\
 \n\
  \n\
           this._idxAsked = false;\n\
           const doc = e?.detail?.cache;\n\
-          if (doc?.repos) { this.act_ = doc.repos; this._actLoaded = true; this.rev_++; return; }\n\
-          this._actLoaded = false; this.ensureActivity();\n\
+          if (doc?.repos) { this.act_ = doc.repos; this.actLeft_ = ''; this._actNext = Infinity; this.rev_++; return; }\n\
+          this._actNext = 0; this.ensureActivity();\n\
         };\n\
-        document.addEventListener('web-tools:activity-refreshed', this._refreshed);\n\
+        document.addEventListener('web-tools:activity-refreshed', refreshed);\n\
       },\n\
       destroy() {\n\
-        document.removeEventListener('web-tools:activity-refreshed', this._refreshed);\n\
+        clearTimeout(typing);\n\
+        document.removeEventListener('web-tools:activity-refreshed', refreshed);\n\
       },\n\
 \n\
 \n\
@@ -67612,9 +67470,9 @@ document.addEventListener('alpine:init', function () {\n\
         const vp = this.viewPrefix(q, window.__app);\n\
         if (vp?.v.inline && vp.frag) {\n\
           if (SESSION_ID.test(vp.frag)) this.lookupSession(vp.frag);\n\
-          clearTimeout(this._sessT);\n\
+          clearTimeout(typing);\n\
           if (vp.frag.length >= 3 && window.__app?.hasToken?.()) {\n\
-            this._sessT = setTimeout(() => { if (this.viewPrefix(this.q.trim(), window.__app)?.frag === vp.frag) this.searchSessions(vp.frag); }, 350);\n\
+            typing = setTimeout(() => { if (this.viewPrefix(this.q.trim(), window.__app)?.frag === vp.frag) this.searchSessions(vp.frag); }, 350);\n\
           }\n\
         }\n\
         const walk = this.parseWalk(q);\n\
@@ -67645,13 +67503,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       async ensureActivity() {\n\
         const S = window.__app;\n\
-        if (this._actLoaded || !S?.hasToken?.()) return;\n\
-        this._actLoaded = true;\n\
+        if (this._actNext > Date.now() || !S?.hasToken?.()) return;\n\
+        this._actNext = Infinity;\n\
         try {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: S.REGISTRY_REPO, ref: 'main' });\n\
           const path = window.RepoActivityCache?.CACHE_PATH || 'state/activity.json';\n\
-          this.act_ = JSON.parse((await reg.get(path)).text).repos || {};\n\
-        } catch { this.act_ = {}; }\n\
+          this.act_ = JSON.parse((await job('pull requests', () => reg.get(path))).text).repos || {};\n\
+          this.actLeft_ = '';\n\
+        } catch (e) {\n\
+          this._actNext = Date.now() + RETRY_MS;\n\
+          this.actLeft_ = 'Pull requests could not be read: ' + window.GH.why(e);\n\
+          note(e, 'The finder answers without pull requests');\n\
+        }\n\
         this.rev_++;\n\
       },\n\
 \n\
@@ -67659,18 +67522,18 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
+\n\
       async ensureIndex() {\n\
         const S = window.__app;\n\
         if (this._idxAsked || !S?.hasToken?.() || !window.EstateSearch?.fileIndex) return;\n\
         this._idxAsked = true;\n\
         const doc = await window.EstateSearch.fileIndex({ registry: S.REGISTRY_REPO, token: window.TOKEN });\n\
         this.idx_ = doc && window.FileIndex ? doc : false;\n\
+        const why = doc ? '' : window.EstateSearch.stats().fileIndexError;\n\
+        this.idxLeft_ = why ? 'The index of file names could not be read: ' + why : '';\n\
+        if (why) this._idxAsked = false;\n\
         this.rev_++;\n\
       },\n\
-\n\
- \n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -67683,17 +67546,21 @@ document.addEventListener('alpine:init', function () {\n\
         this._listsNext = Infinity;\n\
         try {\n\
           if (!window.Lists && window.gh?.load) await window.gh.load('kits/lists.js');\n\
-          const got = await window.Lists.all((repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' }), S.REGISTRY_REPO, S.DEFAULT_REPO || hubRepo());\n\
+          const got = await job('lists', () => window.Lists.all((repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' }), S.REGISTRY_REPO, S.DEFAULT_REPO || hubRepo()));\n\
           this.lists_ = got;\n\
           this.listsLeft_ = window.GH.leftOut(got.unread);\n\
-          if (got.unread) this._listsNext = Date.now() + 60000;\n\
+          if (got.unread) this._listsNext = Date.now() + RETRY_MS;\n\
         } catch (e) {\n\
-          this._listsNext = Date.now() + 60000;\n\
+          this._listsNext = Date.now() + RETRY_MS;\n\
           this.listsLeft_ = { text: 'The lists could not be read', tip: e?.message || String(e) };\n\
-          window.__note?.(e, { where: WHERE, why: 'The finder answers without the lists' });\n\
+          note(e, 'The finder answers without the lists');\n\
         }\n\
         this.rev_++;\n\
       },\n\
+ \n\
+ \n\
+ \n\
+\n\
       async ensurePolicies() {\n\
         if (this._polAsked || !window.EstateSearch?.policies) return;\n\
         this._polAsked = true;\n\
@@ -67720,8 +67587,13 @@ document.addEventListener('alpine:init', function () {\n\
         if (!repo || this.trees_[repo] || this._treeLoading[repo]) return;\n\
         if (!window.__app?.hasToken?.()) return;\n\
         this._treeLoading[repo] = true;\n\
-        try { this.trees_[repo] = await window.EstateSearch.tree(repo, 'HEAD', window.TOKEN); }\n\
-        catch {   }\n\
+        try { this.trees_[repo] = await job('files of ' + short(repo), () => window.EstateSearch.tree(repo, 'HEAD', window.TOKEN)); delete this.treeLeft_[repo]; }\n\
+        catch (e) {\n\
+\n\
+ \n\
+          if (!this.treeLeft_[repo]) note(e, 'The finder lists no file of ' + repo);\n\
+          this.treeLeft_[repo] ||= 'The files of ' + short(repo) + ' could not be read: ' + window.GH.why(e);\n\
+        }\n\
         finally { this._treeLoading[repo] = false; this.rev_++; }\n\
       },\n\
 \n\
@@ -67774,8 +67646,6 @@ document.addEventListener('alpine:init', function () {\n\
         }\n\
       },\n\
 \n\
-      clipAround(text, q) { return window.EstateSearch?.clip?.(text, q) ?? String(text || ''); },\n\
-\n\
 \n\
  \n\
 \n\
@@ -67783,6 +67653,13 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
       leftRow(key, text, tip) { return text ? [{ key, icon: 'ph-warning', kind: 'noop', wrap: true, label: text, tip: tip || '' }] : []; },\n\
+\n\
+\n\
+      waitRow(key, label, left) {\n\
+        return left ? this.leftRow(key, left) : window.__app?.hasToken?.()\n\
+          ? [{ key, icon: 'ph-circle-notch', kind: 'noop', spin: true, dim: true, label }]\n\
+          : [{ key, icon: 'ph-key', kind: 'noop', dim: true, label: 'This needs a GitHub token' }];\n\
+      },\n\
  \n\
  \n\
  \n\
@@ -67791,11 +67668,11 @@ document.addEventListener('alpine:init', function () {\n\
         if (this.sid_?.q === q || !window.EstateSearch?.sessionsById) return;\n\
         this.sid_ = { q, hits: [] };\n\
         try {\n\
-          const hits = await window.EstateSearch.sessionsById(\n\
-            { id: q, registry: window.__app?.REGISTRY_REPO, token: window.TOKEN });\n\
+          const hits = await job('a session id', () => window.EstateSearch.sessionsById(\n\
+            { id: q, registry: window.__app?.REGISTRY_REPO, token: window.TOKEN }));\n\
           if (this.sid_?.q === q) { this.sid_ = { q, hits }; this.rev_++; }\n\
         } catch (e) {\n\
-          window.__note?.(e, { where: WHERE, why: 'The finder does not say which session ' + q + ' names' });\n\
+          note(e, 'The finder does not say which session ' + q + ' names');\n\
           if (this.sid_?.q === q) { this.sid_ = { q: '', of: q, hits: [], err: 'The list of sessions could not be read: ' + window.GH.why(e) }; this.rev_++; }\n\
         }\n\
       },\n\
@@ -67804,34 +67681,32 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
       async lookupCommit(q) {\n\
-        if (this.cmt_?.loading) return;\n\
+        const run = ++cmtRun;\n\
+        let got;\n\
         this.cmt_ = { q, hits: [], loading: true };\n\
         this.rev_++;\n\
         try {\n\
           const repos = (window.__app?.estateRepos || []).map(r => r.repo);\n\
           const { hits, unread } = await window.EstateSearch.commitSessions(\n\
             { sha: q, repos, registry: window.__app?.REGISTRY_REPO, token: window.TOKEN });\n\
-          this.cmt_ = { q, hits, left: window.GH.leftOut(unread), loading: false };\n\
-        } catch (e) { this.cmt_ = { q, hits: [], left: { text: 'The commit could not be looked up: ' + window.GH.why(e) }, loading: false }; }\n\
-        this.rev_++;\n\
+          got = { q, hits, left: window.GH.leftOut(unread), loading: false };\n\
+        } catch (e) { got = { q, hits: [], left: { text: 'The commit could not be looked up: ' + window.GH.why(e) }, loading: false }; note(e, 'The finder does not say where commit ' + q + ' is'); }\n\
+        if (run === cmtRun) { this.cmt_ = got; this.rev_++; }\n\
       },\n\
       async searchSessions(q) {\n\
-        if (this.sess_?.loading) return;\n\
+        const run = ++sessRun;\n\
+        let got;\n\
         this.sess_ = { q, hits: [], loading: true };\n\
         this.rev_++;\n\
         try {\n\
           const S = window.__app;\n\
  \n\
           if (!window.SessionIndex) await window.gh?.load?.('kits/session-index.js');\n\
-          const { hits, note, noteTip } = await window.EstateSearch.sessions(\n\
+          const r = await window.EstateSearch.sessions(\n\
             { q, registry: S.REGISTRY_REPO, token: window.TOKEN, hidden: S.estateHidden });\n\
-          this.sess_ = { q, hits, loading: false, note, noteTip };\n\
-        } catch (e) { this.sess_ = { q, hits: [], loading: false, error: window.GH.why(e) }; }\n\
-        this.rev_++;\n\
- \n\
-\n\
-        const vp = this.viewPrefix(this.q.trim(), window.__app);\n\
-        if (vp?.v.inline && vp.frag.length >= 3 && vp.frag !== q && window.__app?.hasToken?.()) this.searchSessions(vp.frag);\n\
+          got = { q, hits: r.hits, loading: false, note: r.note, noteTip: r.noteTip };\n\
+        } catch (e) { got = { q, hits: [], loading: false, error: window.GH.why(e) }; note(e, 'The finder found no session for ' + q); }\n\
+        if (run === sessRun) { this.sess_ = got; this.rev_++; }\n\
       },\n\
 \n\
       get prRows() {\n\
@@ -67968,6 +67843,19 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
         const homeFirst = (list, repoOf) =>\n\
           [...list].sort((a, b) => (repoOf(a) === openRepo ? 0 : 1) - (repoOf(b) === openRepo ? 0 : 1));\n\
+ \n\
+        const sessionRow = (h, find) => ({\n\
+          key: 's:' + h.id, icon: 'ph-chat-circle-text',\n\
+          label: h.ask ? String(h.ask).replace(/\\s+/g, ' ').slice(0, 80) : h.id,\n\
+          sub: h.day, note: h.frag, kind: 'session', id: h.id, day: h.day, find,\n\
+        });\n\
+        const idRow = (h) => ({\n\
+          key: 'sid:' + h.id, icon: 'ph-chat-circle-text', mono: true,\n\
+          label: h.id, sub: h.day || '', note: h.title || '', kind: 'session', id: h.id, day: h.day,\n\
+        });\n\
+ \n\
+        const restRow = (n, to) => ({ key: 'rest', icon: 'ph-rows', kind: 'go', dim: true,\n\
+          label: n.toLocaleString() + ' more in the floor panel', go: () => { this.$refs.box?.blur(); S.goSearch?.(to); } });\n\
         const policyRow = (p) => ({\n\
           key: 'h:' + p.id, icon: 'ph-tree-structure', mono: true,\n\
           label: 'h:' + p.id, sub: p.title, kind: 'policy', id: p.id,\n\
@@ -68062,16 +67950,14 @@ document.addEventListener('alpine:init', function () {\n\
         const vp = this.viewPrefix(q, S);\n\
         if (vp) {\n\
           const frag = vp.frag, v = vp.v, rows = [];\n\
+          let more = 0;\n\
 \n\
  \n\
 \n\
           if (v.inline && frag) {\n\
             rows.push(...this.sidLeft(frag));\n\
             if (this.sid_?.q === frag) {\n\
-              rows.push(...this.sid_.hits.map(h => ({\n\
-                key: 'sid:' + h.id, icon: 'ph-chat-circle-text', mono: true,\n\
-                label: h.id, sub: h.day || '', note: h.title || '', kind: 'session', id: h.id, day: h.day,\n\
-              })));\n\
+              rows.push(...this.sid_.hits.map(idRow));\n\
             }\n\
             const slot = this.sess_?.q === frag ? this.sess_ : null;\n\
             if (slot?.loading || (!slot && frag.length >= 3 && S.hasToken?.())) {\n\
@@ -68079,11 +67965,8 @@ document.addEventListener('alpine:init', function () {\n\
             } else if (slot?.error) {\n\
               rows.push({ key: 'vs:err', icon: 'ph-warning', kind: 'noop', label: 'Session search failed', note: slot.error });\n\
             } else if (slot) {\n\
-              rows.push(...slot.hits.slice(0, FILES_MORE).map(h => ({\n\
-                key: 's:' + h.id, icon: 'ph-chat-circle-text',\n\
-                label: h.ask ? String(h.ask).replace(/\\s+/g, ' ').slice(0, 80) : h.id,\n\
-                sub: h.day, note: h.frag, kind: 'session', id: h.id, day: h.day, find: slot.q,\n\
-              })));\n\
+              rows.push(...slot.hits.slice(0, FILES_MORE).map(h => sessionRow(h, slot.q)));\n\
+              if (slot.hits.length > FILES_MORE) { rows.push(restRow(slot.hits.length - FILES_MORE, { q: frag, group: 'sessions' })); more = slot.hits.length - FILES_MORE; }\n\
               rows.push(...this.leftRow('vs:left', slot.note, slot.noteTip));\n\
               if (!slot.hits.length && !slot.note) rows.push({ key: 'vs:none', icon: 'ph-chat-circle-text', kind: 'noop', dim: true, label: 'No session holds it' });\n\
             }\n\
@@ -68091,7 +67974,7 @@ document.addEventListener('alpine:init', function () {\n\
           rows.push({ key: 'vp:' + v.id, icon: 'ph-arrow-right', kind: 'view-seed', dim: rows.length > 0, vp: v, frag,\n\
                       label: frag ? 'Filter ' + v.title + ' for \"' + frag + '\"' : 'Open ' + v.title,\n\
                       sub: (v.sub ? v.sub + ' ' : '') + '→' });\n\
-          sec('view-' + v.id, v.title, rows, rows.filter(r => r.kind === 'session').length || rows.length);\n\
+          sec('view-' + v.id, v.title, rows, rows.filter(r => r.kind === 'session').length + more || rows.length);\n\
           return secs;\n\
         }\n\
 \n\
@@ -68108,8 +67991,7 @@ document.addEventListener('alpine:init', function () {\n\
           sec('lists', 'Lists', [...rows, ...listsLeft,\n\
             { key: 'lists-all', icon: 'ph-arrow-right', kind: 'go', dim: true,\n\
               label: 'All lists', sub: 'Lists →', go: () => S.goLists?.() }], total);\n\
-          if (!this.lists_ && !this.listsLeft_) sec('lists-wait', '', [{ key: 'lists-wait', icon: 'ph-circle-notch', spin: true,\n\
-                                                     kind: 'noop', dim: true, label: 'Reading the lists…' }]);\n\
+          if (!this.lists_ && !this.listsLeft_) sec('lists-wait', '', this.waitRow('lists-wait', 'Reading the lists…'));\n\
           return secs;\n\
         }\n\
         const kk = km && FILE_KINDS.find(k => k.prefix?.includes(km[1].toLowerCase()));\n\
@@ -68138,8 +68020,8 @@ document.addEventListener('alpine:init', function () {\n\
                             label: kk.all.label, sub: kk.all.sub,\n\
                             go: () => { kk.all.go(S); if (kk.all.seed && frag) this.seedView(frag); } }] : []),\n\
           ], hits.length);\n\
-          if (!this.idx_) sec('kind-wait', '', [{ key: 'kind-wait', icon: 'ph-circle-notch', spin: true,\n\
-                                                  kind: 'noop', dim: true, label: 'Reading the file index…' }]);\n\
+          if (!this.idx_) sec('kind-wait', '', this.waitRow('kind-wait', 'Reading the file index…',\n\
+            this.idxLeft_ || (this.idx_ === false && 'The registry holds no index of file names')));\n\
           return secs;\n\
         }\n\
 \n\
@@ -68193,11 +68075,12 @@ document.addEventListener('alpine:init', function () {\n\
           const pool = digits ? this.prAllRows : this.prRows;\n\
           const hits = pool.filter(p => String(p.number).startsWith(digits));\n\
           sec('prs', digits ? 'Pull requests' : 'Open pull requests',\n\
-              homeFirst(hits, p => p.repo).slice(0, CAP).map(prRow), hits.length);\n\
+              [...homeFirst(hits, p => p.repo).slice(0, CAP).map(prRow), ...this.leftRow('prs-left', this.actLeft_)], hits.length);\n\
         } else if (q.startsWith('@')) {\n\
  \n\
           const w = this.parseWalk(q);\n\
           const out = [];\n\
+          let found = 0;\n\
           if (w.repo == null) {\n\
 \n\
             const fl = (w.repoFrag || '').toLowerCase();\n\
@@ -68205,15 +68088,16 @@ document.addEventListener('alpine:init', function () {\n\
             sec('walk', 'Repos', repos.slice(0, CAP).map(repoWalkRow), repos.length);\n\
             return secs;\n\
           } else if (!this.trees_[w.repo]) {\n\
-            out.push({ key: 'load:' + w.repo, icon: 'ph-circle-notch', kind: 'noop', spin: true,\n\
-                       label: 'Loading ' + short(w.repo) + ' tree…' });\n\
+            out.push(...this.waitRow('load:' + w.repo, 'Loading ' + short(w.repo) + ' tree…', this.treeLeft_[w.repo]));\n\
           } else {\n\
             const { paths, truncated } = this.trees_[w.repo];\n\
             const cut = w.path.lastIndexOf('/');\n\
             const dir = cut < 0 ? '' : w.path.slice(0, cut);\n\
             const rem = (cut < 0 ? w.path : w.path.slice(cut + 1)).toLowerCase();\n\
             const base = '@' + short(w.repo) + '/' + (dir ? dir + '/' : '');\n\
-            for (const e of this.listDir(paths, dir).filter(e => e.name.toLowerCase().includes(rem)).slice(0, CAP)) {\n\
+            const here = this.listDir(paths, dir).filter(e => e.name.toLowerCase().includes(rem));\n\
+            found = here.length;\n\
+            for (const e of here.slice(0, CAP)) {\n\
               out.push(e.isDir\n\
                 ? { key: 'wd:' + w.repo + ':' + dir + '/' + e.name, icon: 'ph-folder', mono: true,\n\
                     label: e.name + '/', sub: 'open ▸', kind: 'complete', to: base + e.name + '/' }\n\
@@ -68222,15 +68106,17 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
             if (rem.length >= 2) {\n\
-              const listed = new Set(out.map(r => r.path));\n\
+              const listed = new Set(here.map(e => (dir ? dir + '/' : '') + e.name));\n\
               const frag = w.path.toLowerCase();\n\
               const fz = paths.filter(p => p.toLowerCase().includes(frag) && !listed.has(p));\n\
               out.push(...fz.slice(0, CAP).map(p => fileRow(w.repo, p, '')));\n\
+              found += fz.length;\n\
             }\n\
+            if (found > out.length) out.push(restRow(found - out.length, { q: rem, group: 'files', repo: w.repo, path: dir }));\n\
             if (truncated) out.push({ key: 'trunc', icon: 'ph-warning', kind: 'noop',\n\
                                       label: 'Tree truncated by GitHub; deep paths may be missing' });\n\
           }\n\
-          sec('walk', short(w.repo) + '/' + (w.path.lastIndexOf('/') > 0 ? w.path.slice(0, w.path.lastIndexOf('/')) : ''), out);\n\
+          sec('walk', short(w.repo) + '/' + (w.path.lastIndexOf('/') > 0 ? w.path.slice(0, w.path.lastIndexOf('/')) : ''), out, found || out.length);\n\
           return secs;\n\
         } else if ((addrRow = address())) {\n\
 \n\
@@ -68255,12 +68141,7 @@ document.addEventListener('alpine:init', function () {\n\
               { key: 'sess:head', icon: 'ph-x-circle', kind: 'clear',\n\
                 label: slot.hits.length + ' session ' + (slot.hits.length === 1 ? 'hit' : 'hits'),\n\
                 sub: 'clear' },\n\
-              ...slot.hits.map(h => ({\n\
-                key: 's:' + h.id, icon: 'ph-chat-circle-text',\n\
-                label: h.ask ? String(h.ask).replace(/\\s+/g, ' ').slice(0, 80) : h.id,\n\
-                sub: h.day, note: h.frag,\n\
-                kind: 'session', id: h.id, day: h.day, find: slot.q,\n\
-              })),\n\
+              ...slot.hits.map(h => sessionRow(h, slot.q)),\n\
               ...this.leftRow('sess:left', slot.note, slot.noteTip),\n\
             ], slot.hits.length);\n\
           }\n\
@@ -68278,11 +68159,7 @@ document.addEventListener('alpine:init', function () {\n\
           sec('session-ids', 'Sessions', this.sidLeft(q));\n\
 \n\
           if (this.sid_?.q === q) {\n\
-            sec('session-ids', 'Sessions', this.sid_.hits.map(h => ({\n\
-              key: 'sid:' + h.id, icon: 'ph-chat-circle-text', mono: true,\n\
-              label: h.id, sub: h.day || '', note: h.title || '',\n\
-              kind: 'session', id: h.id, day: h.day,\n\
-            })));\n\
+            sec('session-ids', 'Sessions', this.sid_.hits.map(idRow));\n\
             if (this.sid_.hits.length) sec('floor', '', [floorRow]);\n\
           }\n\
  \n\
@@ -68392,7 +68269,7 @@ document.addEventListener('alpine:init', function () {\n\
                    (a.repo === openRepo ? 0 : 1) - (b.repo === openRepo ? 0 : 1)\n\
                 || pre(a.path.split('/').pop()) - pre(b.path.split('/').pop()));\n\
               sec('files', Object.keys(this.trees_).length === 1 && openRepo ? 'Files in ' + short(openRepo) : 'Files',\n\
-                  ranked.slice(0, CAP).map(f => fileRow(f.repo, f.path)), files.length);\n\
+                  [...ranked.slice(0, CAP).map(f => fileRow(f.repo, f.path)), ...this.leftRow('idx-left', this.idxLeft_)], files.length);\n\
               if (S.hasToken?.() && this.treesMissing) {\n\
                 further.push({ key: 'deep', icon: this.deepLoading ? 'ph-circle-notch' : 'ph-binoculars',\n\
                                kind: this.deepLoading ? 'noop' : 'deep', spin: this.deepLoading,\n\
@@ -68402,7 +68279,7 @@ document.addEventListener('alpine:init', function () {\n\
           }\n\
 \n\
           const prs = this.prRows.filter(p => p.title.toLowerCase().includes(ql));\n\
-          sec('prs', 'Pull requests', homeFirst(prs, p => p.repo).slice(0, 3).map(prRow), prs.length);\n\
+          sec('prs', 'Pull requests', [...homeFirst(prs, p => p.repo).slice(0, 3).map(prRow), ...(ql.length >= 2 ? this.leftRow('prs-left', this.actLeft_) : [])], prs.length);\n\
 \n\
  \n\
  \n\
@@ -68489,11 +68366,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
  \n\
-\n\
-\n\
+ \n\
  \n\
       async openAddr(addr) {\n\
         if (!BROWSE_ONLY.test(addr.path || '') && await this.readAddr(addr)) return;\n\
@@ -68523,14 +68397,14 @@ document.addEventListener('alpine:init', function () {\n\
           link: { href: window.RepoAddress?.github?.blob(repo, ref || 'HEAD', path) || '',\n\
                   icon: 'ph-github-logo', title: 'Open ' + path + ' on GitHub' },\n\
           actions: [{ icon: 'ph-tree-structure', title: 'Open in the Files view',\n\
-                      onClick: () => { this._deck?.close?.(); this.browseAddr(addr); } }],\n\
+                      onClick: () => { deck?.close?.(); this.browseAddr(addr); } }],\n\
           index: () => ({ title: name, subtitle: path, icon: 'ph-file-text' }),\n\
           render: (i, slide) => this.mountFile(addr, slide),\n\
           release: (i, slide) => { slide.replaceChildren(); },\n\
           slideScroll: false, innerClass: 'h-full w-full min-w-0', immersive: true,\n\
-          onClose: () => { this._deck = null; },\n\
+          onClose: () => { deck = null; },\n\
         };\n\
-        this._deck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
+        deck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
         return true;\n\
       },\n\
 \n\
@@ -68546,17 +68420,19 @@ document.addEventListener('alpine:init', function () {\n\
         const repo = addr.repo, ref = addr.ref || '';\n\
         (async () => {\n\
           try {\n\
-            const gh = new window.GH({ token: window.TOKEN, repo });\n\
-            if (ref) gh.ref = ref;\n\
-            const res = await gh.get(addr.path);\n\
+ \n\
+ \n\
+            const gh = new window.GH({ token: window.TOKEN, repo, ref: ref || window.GH.refFor?.(repo) || 'HEAD' });\n\
+            const res = await job('open ' + addr.path.split('/').pop(), () => gh.get(addr.path));\n\
             if (el.isConnected) await el.__viewer?.show(addr.path, res.text, { repo, ref });\n\
           } catch (e) {\n\
+            note(e, repo + ':' + addr.path + ' is not shown');\n\
             if (!el.isConnected) return;\n\
             el.remove();\n\
-            const note = document.createElement('p');\n\
-            note.className = 'text-base text-base-content/60 text-center py-16';\n\
-            note.textContent = 'Could not load it: ' + (e?.message || e);\n\
-            slide.append(note);\n\
+            const said = document.createElement('p');\n\
+            said.className = 'text-base text-base-content/60 text-center py-16';\n\
+            said.textContent = 'Could not load it: ' + (e?.message || e);\n\
+            slide.append(said);\n\
           }\n\
         })();\n\
       },\n\
@@ -68571,17 +68447,15 @@ document.addEventListener('alpine:init', function () {\n\
         try {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: S.REGISTRY_REPO, ref: 'main' });\n\
           if (typeof reg.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');\n\
- \n\
-\n\
-\n\
           if (!window.Lists && window.gh?.load) await window.gh.load('kits/lists.js');\n\
-          const item = { id: 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),\n\
-                         text, created_at: new Date().toISOString() };\n\
+          const item = { id: window.Lists.newId('j'), text, created_at: new Date().toISOString() };\n\
           const clip = text.length > 40 ? text.slice(0, 40) + '…' : text;\n\
-          await window.Lists.append(reg, JOT_PATH, item, 'Jot \"' + clip + '\" via Web Tools');\n\
+          await job('add a jot', () => window.Lists.append(reg, JOT_PATH, item, 'Jot \"' + clip + '\" via Web Tools'));\n\
           toast?.('note-pencil', 'Jotted', 'alert-success', 2200);\n\
         } catch (e) {\n\
           toast?.('warning', 'Jot failed: ' + (e?.message || e), 'alert-error', 5600);\n\
+          note(e, 'A jot was not saved');\n\
+          if (!this.q) { this.q = '+' + text; this.open = true; }\n\
         }\n\
       },\n\
     };\n\
@@ -68875,12 +68749,9 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
  \n\
- \n\
- \n\
-\n\
 \n\
  \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -68898,8 +68769,9 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
 \n\
+ \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -68956,6 +68828,8 @@ document.addEventListener('alpine:init', () => {\n\
   document.addEventListener('alpine:init', function () {\n\
     Alpine.data('refSwitch', function (opts) {\n\
       const cfg = opts || {};\n\
+      const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/ref-switch.js', why });\n\
+      let reading = null;\n\
       return {\n\
         description: 'Header control for the ref the PAGE is running at (not the repo it is browsing). An always-present text box takes a pasted branch, tag or sha and goes on Enter; the same box holds the current ref as its value, goes warning-tinted off the default branch, and gains a house button back to the live page. A caret opens the branch list (typing filters it), and a lightning button jumps to the most recently committed branch, hiding itself when that is the default branch. Switches by navigating to the toss renderer with the page addressed at the ref (#gh=…@<ref>, which also pins the page\\'s lib; the renderer\\'s own query carries no ?use=, since that pin kills Safari\\'s web process on an iPhone), carrying the host page\\'s current deep link so the switch lands on the same screen. Branch list loads on hover or focus, once, and degrades to an undated list without a token',\n\
 \n\
@@ -68971,20 +68845,6 @@ document.addEventListener('alpine:init', () => {\n\
               <i class=\"ph text-lg leading-none\"\n\
                  :class=\"loading ? 'ph-circle-notch animate-spin' : 'ph-lightning'\"></i>\n\
             </button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -69073,42 +68933,8 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                 <div class=\"sm:hidden shrink-0 flex items-center justify-end h-6 min-w-[5rem]\">\n\
                   <span x-show=\"loading\" class=\"loading loading-spinner loading-xs text-base-content/30\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -69179,20 +69005,6 @@ document.addEventListener('alpine:init', () => {\n\
               <div x-show=\"!loading && loaded\"\n\
                    class=\"hidden sm:block max-h-72 overflow-y-auto border-t border-base-300 py-1\">\n\
                 <template x-for=\"b in matches\" :key=\"b.name\">\n\
-                  <div>\n\
-\n\
-\n\
-                  <template x-if=\"b.fold\">\n\
-                    <button type=\"button\" @click=\"showUnsanctioned = !showUnsanctioned\" data-unsanctioned-toggle\n\
-                            :aria-expanded=\"showUnsanctioned\"\n\
-                            data-title-tip=\"Branches carrying another copy of this document that no open review holds. Not the live text.\"\n\
-                            class=\"w-full min-h-8 flex items-center gap-2 px-3 text-left text-sm border-t border-base-300 text-base-content/60 hover:bg-base-200\">\n\
-                      <i class=\"ph text-xs\" :class=\"showUnsanctioned ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
-                      <i class=\"ph ph-warning text-warning/80\"></i>\n\
-                      <span x-text=\"'Unsanctioned copies (' + b.n + ')'\"></span>\n\
-                    </button>\n\
-                  </template>\n\
-                  <template x-if=\"!b.fold\">\n\
                   <button type=\"button\" @click=\"go(b.name)\"\n\
                           class=\"w-full min-h-9 flex items-center gap-2 px-3 text-left transition-colors hover:bg-base-200 active:bg-base-300\">\n\
 \n\
@@ -69216,14 +69028,8 @@ document.addEventListener('alpine:init', () => {\n\
                     </span>\n\
                     <span x-show=\"b.name === defaultRef\"\n\
                           class=\"shrink-0 text-sm text-base-content/30\">default</span>\n\
-                    <span x-show=\"copyOf(b) === 'holder'\" class=\"shrink-0 text-sm text-info\"\n\
-                          :data-title-tip=\"'Held for review: ' + ((docCopies && docCopies.holders[b.name]) || '')\">in review</span>\n\
-                    <span x-show=\"copyOf(b) === 'unsanctioned'\" class=\"shrink-0 text-sm text-base-content/30\"\n\
-                          data-title-tip=\"No open review holds this copy\">unsanctioned</span>\n\
                     <span class=\"shrink-0 text-sm text-base-content/30 tabular-nums\" x-text=\"b.ago\"></span>\n\
                   </button>\n\
-                  </template>\n\
-                  </div>\n\
                 </template>\n\
                 <p x-show=\"!matches.length\" class=\"px-3 py-2 text-sm text-base-content/50\">\n\
                   No branch matches. Enter still takes a tag or a sha.\n\
@@ -69253,16 +69059,6 @@ document.addEventListener('alpine:init', () => {\n\
         error: '',\n\
         note: '',\n\
         defaultRef: cfg.defaultRef || 'main',\n\
-\n\
-\n\
-        docCopies: null,\n\
-        showUnsanctioned: false,\n\
-        get docCtx() {\n\
-          const d = this.docCopies;\n\
-          return d && d.doc ? { doc: d.doc, holders: d.holders, defaultBranch: this.defaultRef } : null;\n\
-        },\n\
-        copyOf(b) { return this.docCtx && window.DocCopies ? window.DocCopies.copyOf(b, this.docCtx) : ''; },\n\
-\n\
         get repo() { return cfg.repo || (window.gh && window.gh.repo) || 'mehrlander/web-tools'; },\n\
         get path() { return cfg.path || ''; },\n\
 \n\
@@ -69294,17 +69090,9 @@ document.addEventListener('alpine:init', () => {\n\
             'Paste a branch, tag, or sha and press Enter to run ' + this.path + ' from it.';\n\
         },\n\
 \n\
-\n\
-        get newest() {\n\
-          return window.RefSwitch.newestBranch(this.rows.filter(b => this.copyOf(b) !== 'unsanctioned'), this.defaultRef);\n\
-        },\n\
+        get newest() { return window.RefSwitch.newestBranch(this.rows, this.defaultRef); },\n\
  \n\
  \n\
-\n\
- \n\
- \n\
- \n\
-\n\
 \n\
         get showNewest() {\n\
           if (!this.loaded) return true;\n\
@@ -69332,15 +69120,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
         get matches() {\n\
           const q = this.dirty ? this.typed.trim().toLowerCase() : '';\n\
-          const rows = q ? this.rows.filter(b => b.name.toLowerCase().includes(q)) : this.rows;\n\
-          const ctx = this.docCtx;\n\
-          if (!ctx || !window.DocCopies) return rows;\n\
-\n\
- \n\
-          const { sanctioned, unsanctioned, rest } = window.DocCopies.partition(rows, ctx);\n\
-          if (!unsanctioned.length) return [...sanctioned, ...rest];\n\
-          return [...sanctioned, { name: '__unsanctioned', fold: true, n: unsanctioned.length },\n\
-                  ...(this.showUnsanctioned ? unsanctioned : []), ...rest];\n\
+          return q ? this.rows.filter(b => b.name.toLowerCase().includes(q)) : this.rows;\n\
         },\n\
 \n\
         get pageQuery() {\n\
@@ -69387,15 +69167,20 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
  \n\
-        async load() {\n\
-          if (this.loaded || this.loading) return;\n\
+\n\
+        load(cause = 'tap') {\n\
+          if (this.loaded) return Promise.resolve();\n\
+          const name = 'Branches of this page';\n\
+          return reading ||= (window.__job ? window.__job(name, { cause }, () => this.read()) : this.read()).finally(() => { reading = null; });\n\
+        },\n\
+        async read() {\n\
           if (!window.GH) { this.error = 'window.GH not available on this page'; return; }\n\
           this.loading = true;\n\
           this.error = ''; this.note = '';\n\
           const token = window.ghAuth?.resolve() || '';\n\
           try {\n\
             const gh = new window.GH({ repo: this.repo, token });\n\
-            let rows = null;\n\
+            let rows = null, why = null;\n\
  \n\
  \n\
  \n\
@@ -69410,13 +69195,13 @@ document.addEventListener('alpine:init', () => {\n\
                         : !b.fileOid ? 'missing'\n\
                         : b.fileOid === r.defaultOid ? 'same' : 'differs'\n\
                 }));\n\
-              } catch (e) {   }\n\
+              } catch (e) { why = e; note(e, 'the branches are listed without what each changes'); }\n\
             }\n\
             if (!rows && typeof gh.branchesDated === 'function') {\n\
               try {\n\
                 this.note = 'No per-page comparison: showing every branch.';\n\
                 rows = (await gh.branchesDated()).map(b => ({ ...b, status: 'unknown' }));\n\
-              } catch (e) {   }\n\
+              } catch (e) { why = e; note(e, 'the branches are listed without their dates'); }\n\
             }\n\
 \n\
  \n\
@@ -69424,28 +69209,17 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
             if (!rows) {\n\
-              this.note = 'Undated list (branch dates need a token): pick by name.';\n\
               rows = (await gh.branches()).map(b => ({ name: b.name, date: '', ago: '', status: 'unknown' }));\n\
+              this.note = 'Undated list (' + (token ? 'the dates could not be read: ' + ((why && why.message) || why) : 'branch dates need a token') + ')'\n\
+                + (rows.length >= 100 ? ' of the first 100' : '') + ': pick by name.';\n\
             }\n\
             this.rows = rows;\n\
- \n\
- \n\
-            if (/\\.md$/.test(this.path)) await this.loadDocCopies(gh, token);\n\
             this.loaded = true;\n\
           } catch (e) {\n\
             this.error = 'Branches: ' + ((e && e.message) || String(e));\n\
+            note(e, 'no branch is listed');\n\
           }\n\
           this.loading = false;\n\
-        },\n\
-\n\
- \n\
-\n\
-        async loadDocCopies(gh, token) {\n\
-          try {\n\
-            if (!window.DocCopies) await window.gh?.load?.('kits/doc-copies.js');\n\
-            if (!window.DocCopies) return;\n\
-            this.docCopies = await window.DocCopies.read({ gh, repo: this.repo, path: this.path, token, rows: this.rows });\n\
-          } catch (e) {   }\n\
         },\n\
 \n\
  \n\
@@ -69476,17 +69250,9 @@ document.addEventListener('alpine:init', () => {\n\
         goTyped() { this.go(this.typed); },\n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
         async goNewest() {\n\
           await this.load();\n\
           const n = this.newest;\n\
@@ -69515,20 +69281,10 @@ document.addEventListener('alpine:init', () => {\n\
           this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
-\n\
-\n\
- \n\
- \n\
-\n\
           if (this.riding) {\n\
-            const kick = () => this.load();\n\
+            const kick = () => this.load('arrival');\n\
             if (typeof requestIdleCallback === 'function') requestIdleCallback(kick, { timeout: 4000 });\n\
             else setTimeout(kick, 1200);\n\
           }\n\
@@ -69564,13 +69320,13 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
 document.addEventListener('alpine:init', () => {\n\
   const FOLDER_DEPTH = 3;\n\
   const SIZE = 560, RING = 78, TERM_R = 3 * RING + 34;\n\
   const HUB = 'mehrlander/web-tools';\n\
   const GLOSSARY = 'docs/glossary/senses.csv';\n\
+  const job = (what, fn) => window.__job ? window.__job('Folders: ' + what, fn) : fn();\n\
+  const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/repo-folders.js', why });\n\
 \n\
 \n\
  \n\
@@ -69664,6 +69420,7 @@ document.addEventListener('alpine:init', () => {\n\
     tree: null,\n\
     treeBusy: false,\n\
     treeErr: '',\n\
+    partial: false,\n\
     hover: null,\n\
     folder: '',\n\
     ring: new URLSearchParams(location.search).get('ring') === 'terms',\n\
@@ -69708,6 +69465,7 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
     async toggleRing() {\n\
       this.ring = !this.ring;\n\
+      this.sensesErr = '';\n\
       try {\n\
         const u = new URL(location.href);\n\
         if (this.ring) u.searchParams.set('ring', 'terms'); else u.searchParams.delete('ring');\n\
@@ -69719,15 +69477,23 @@ document.addEventListener('alpine:init', () => {\n\
       if (this.senses || this.sensesErr) return;\n\
       try {\n\
         const gh = new window.GH({ token: window.TOKEN, repo: HUB });\n\
-        this.senses = window.Csv.rows((await gh.get(GLOSSARY)).text);\n\
-      } catch (e) { this.sensesErr = 'Could not read the glossary: ' + (e?.message || e); }\n\
+        this.senses = window.Csv.rows((await job('glossary', () => gh.get(GLOSSARY))).text);\n\
+      } catch (e) { note(e, 'the terms ring is empty'); this.sensesErr = 'Could not read the glossary: ' + (e?.message || e); }\n\
     },\n\
     nodeAt(e) {\n\
       const i = e.target.closest?.('[data-i]')?.dataset.i;\n\
       return i === undefined ? null : this.figure?.nodes[+i] || null;\n\
     },\n\
     hoverAt(e) { this.hover = this.nodeAt(e); },\n\
-    tapAt(e) { const n = this.nodeAt(e); if (n) this.folder = n.path; },\n\
+\n\
+ \n\
+    tapAt(e) {\n\
+      const n = this.nodeAt(e);\n\
+      if (!n) return;\n\
+      this.folder = n.path;\n\
+      const svg = e.currentTarget, at = `[data-i=\"${e.target.closest('[data-i]').dataset.i}\"]`;\n\
+      if (e.type === 'keydown') this.$nextTick(() => svg.querySelector(at)?.focus());\n\
+    },\n\
     anchor(n) { return Math.cos(n.mid) >= 0 ? 'start' : 'end'; },\n\
     labelX(n) { return n.x + (Math.cos(n.mid) >= 0 ? 6 : -6); },\n\
     radius(n) { return n.depth === 0 ? 7 : Math.max(2.5, Math.min(7, 2 + Math.sqrt(n.files) / 3)); },\n\
@@ -69741,20 +69507,29 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
     size(n) { return window.Traffic?.fmtBytes ? window.Traffic.fmtBytes(n) : ''; },\n\
 \n\
-    filesHref() { return '?repo=' + this.sel + '&view=files' + (this.folder ? '&path=' + encodeURIComponent(this.folder).replace(/%2F/g, '/') : ''); },\n\
+    filesHref() {\n\
+      const use = new URLSearchParams(location.search).get('use');\n\
+      const q = { repo: this.sel, view: 'files', ...(this.folder && { path: this.folder }), ...(use && { use }) };\n\
+      return '?' + String(new URLSearchParams(q)).replace(/%2F/g, '/');\n\
+    },\n\
 \n\
-    async pick(repo) {\n\
+    pick(repo) {\n\
       if (!repo || this.sel === repo) return;\n\
-      this.sel = repo; this.tree = null; this.entries = []; this.treeErr = ''; this.hover = null; this.folder = '';\n\
+      this.sel = repo; this.hover = null; this.folder = '';\n\
+      return this.readTree();\n\
+    },\n\
+    async readTree() {\n\
+      const repo = this.sel;\n\
+      this.tree = null; this.entries = []; this.treeErr = ''; this.partial = false;\n\
       this.treeBusy = true;\n\
       try {\n\
-        const gh = new window.GH({ token: window.TOKEN, repo });\n\
-        const res = await gh.req('git/trees/HEAD?recursive=1');\n\
+        const res = await job('files of ' + repo, () => new window.GH({ token: window.TOKEN, repo }).req('git/trees/HEAD?recursive=1'));\n\
         if (this.sel !== repo) return;\n\
         this.entries = res.tree || [];\n\
         this.tree = folderTree(this.entries);\n\
-        if (res.truncated) this.treeErr = 'GitHub truncated this tree, so the map is partial.';\n\
+        this.partial = !!res.truncated;\n\
       } catch (e) {\n\
+        note(e, 'the folders of ' + repo + ' are not drawn');\n\
         if (this.sel === repo) this.treeErr = 'Could not read the tree: ' + (e?.message || e);\n\
       } finally { if (this.sel === repo) this.treeBusy = false; }\n\
     },\n\
@@ -69777,15 +69552,17 @@ document.addEventListener('alpine:init', () => {\n\
           </div>\n\
           <span class=\"loading loading-spinner loading-sm\" x-show=\"treeBusy\"></span>\n\
           <div class=\"grow\"></div>\n\
-          <a class=\"btn btn-ghost btn-sm gap-1 shrink-0\" :href=\"filesHref()\" x-show=\"sel\" :data-title-tip=\"'Open ' + (folder || 'the root') + ' in the Files view'\">\n\
+          <a class=\"btn btn-ghost btn-sm gap-1 shrink-0\" :href=\"filesHref()\" x-show=\"sel\" @click=\"window.LinkRoute?.follow($event)\" :data-title-tip=\"'Open ' + (folder || 'the root') + ' in the Files view'\">\n\
             <i class=\"ph ph-folder-open\"></i>Files</a>\n\
           <button type=\"button\" class=\"btn btn-sm shrink-0 gap-1 font-normal\" :class=\"ring ? 'btn-accent' : 'btn-ghost'\"\n\
-                  @click=\"toggleRing()\" title=\"The hub glossary's terms, each at its home folder (?ring=terms)\" data-at=\"repo-folders-ring\">\n\
+                  @click=\"toggleRing()\" data-title-tip=\"The hub glossary's terms, each at its home folder (?ring=terms)\" data-at=\"repo-folders-ring\">\n\
             <i class=\"ph ph-circle-dashed\"></i>Terms<span class=\"opacity-60\" x-show=\"terms.length\" x-text=\"terms.length\"></span></button>\n\
         </div>\n\
         <p class=\"text-sm text-base-content/50\" x-show=\"ring && sel && sel !== '${HUB}'\">The terms ring reads the hub's glossary (${GLOSSARY}); this repository has no terms source.</p>\n\
         <p class=\"text-sm text-warning\" x-show=\"ring && sensesErr\" x-text=\"sensesErr\"></p>\n\
-        <p class=\"text-sm text-warning\" x-show=\"treeErr\" x-text=\"treeErr\"></p>\n\
+        <p class=\"text-sm\" x-show=\"partial\"><i class=\"ph ph-warning text-warning mr-1\"></i>GitHub truncated this tree, so the map is partial.</p>\n\
+        <p class=\"text-sm\" :class=\"treeErr ? '' : 'hidden'\" data-tree-err><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"treeErr\"></span>\n\
+          <button type=\"button\" class=\"btn btn-ghost btn-xs\" @click=\"readTree()\">Read again</button></p>\n\
         <template x-if=\"figure\">\n\
           <div class=\"relative\">\n\
             <svg data-diagram=\"map-repos-radial\" viewBox=\"0 0 ${SIZE} ${SIZE}\" class=\"mx-auto block aspect-square w-full max-w-[26rem] overflow-visible\" role=\"img\" :aria-label=\"'Folders of ' + sel\"\n\
@@ -69826,26 +69603,18 @@ document.addEventListener('alpine:init', () => {\n\
 });\n\
 ",
   "lib/alpineComponents/repo-menu.js": "\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
+\n\
+\n\
  \n\
+\n\
 \n\
 document.addEventListener('alpine:init', function () {\n\
   Alpine.data('repoMenu', function () {\n\
     return {\n\
-      description: 'Flat, compact menu for one repo (window.__app.menuRepo/menuKind): its actions, or its GitHub destinations',\n\
+      description: 'Flat, compact menu that draws the rows the shell gives for its menuKind: a repository\\'s actions or GitHub destinations, projects, programs, repositories, or a view\\'s own rows',\n\
 \n\
  \n\
  \n\
@@ -69855,13 +69624,6 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -69891,12 +69653,10 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
  \n\
  \n\
-\n\
  \n\
 \n\
  \n\
@@ -69992,22 +69752,9 @@ document.addEventListener('alpine:init', function () {\n\
               </div>`;\n\
     const repoDropdown = `\n\
               <div class=\"dropdown-content z-10 py-2 shadow-lg bg-base-200 rounded-box w-80 max-h-[32rem] overflow-y-auto mt-1 border border-base-300\">\n\
-\n\
-\n\
-                <template x-if=\"hasEstate()\">\n\
-                  <div>\n\
-                    <a @click=\"showEstate(); $el.closest('details').open = false\"\n\
-                       class=\"flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-base-300 transition-colors\"\n\
-                       :class=\"estate ? 'bg-primary/10 text-primary font-semibold' : ''\">\n\
-                      <i class=\"ph ph-circles-four text-base shrink-0\"></i>\n\
-                      <span class=\"text-base\">Repositories</span>\n\
-                    </a>\n\
-                    <div class=\"border-t border-base-300 my-1\"></div>\n\
-                  </div>\n\
-                </template>\n\
                 <div class=\"text-[12px] font-bold uppercase tracking-wider opacity-40 px-3 mb-1\" x-text=\"owner\"></div>\n\
                 <template x-for=\"r in repos\" :key=\"r.name\">\n\
-                  <a @click=\"pickFromHeader(r)\" class=\"flex items-start gap-2.5 px-3 py-2 cursor-pointer hover:bg-base-300 transition-colors\"\n\
+                  <a @click=\"pick(r)\" class=\"flex items-start gap-2.5 px-3 py-2 cursor-pointer hover:bg-base-300 transition-colors\"\n\
                     :class=\"r.name === name ? 'bg-primary/10' : ''\">\n\
                     <i class=\"ph text-base shrink-0 mt-0.5\" :class=\"r.private ? 'ph-lock-simple opacity-40' : 'ph-globe-simple opacity-25'\"></i>\n\
                     <div class=\"min-w-0 flex-1\">\n\
@@ -70022,33 +69769,19 @@ document.addEventListener('alpine:init', function () {\n\
                 </template>\n\
                 <div x-show=\"!repos.length\" class=\"text-sm opacity-40 px-3 py-2\">No repositories loaded.</div>\n\
               </div>`;\n\
+ \n\
+ \n\
+\n\
+ \n\
 \n\
  \n\
 \n\
 \n\
 \n\
-\n\
-    const CFG_TEMPLATE = { icon: '', estate: false, group: '', note: '', order: 0,\n\
-                           landing: '', pins: [],\n\
-                           stage: { files: [], targets: [] } };\n\
-    const CFG_DOCS_URL = 'https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md';\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
+    const RC = () => window.RepoConfig;\n\
+    const job = (what, fn) => window.__job ? window.__job('Repository: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/repo.js', why });\n\
+    let opened = 0;\n\
 \n\
  \n\
     const authBlock = `\n\
@@ -70069,6 +69802,7 @@ document.addEventListener('alpine:init', function () {\n\
                       <input type=\"password\" x-model=\"tokenInput\" placeholder=\"ghp_...\" class=\"input input-xs input-bordered flex-1 font-mono text-sm\" @keyup.enter=\"saveToken()\">\n\
                       <button @click=\"saveToken()\" :disabled=\"!tokenInput\" class=\"btn btn-xs btn-primary\">Save</button>\n\
                     </div>\n\
+                    <div data-token-note class=\"text-sm text-error\" :class=\"tokenNote ? '' : 'hidden'\" x-text=\"tokenNote\"></div>\n\
                     <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
                        target=\"_blank\" rel=\"noopener\" class=\"link link-primary text-sm flex items-center gap-1 w-fit\">\n\
                       <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
@@ -70087,7 +69821,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
           <div class=\"modal-box shadow-none border border-base-300 bg-base-100 p-0 w-[32rem] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-4rem)] flex flex-col overflow-hidden\"\n\
                :class=\"dlg.estate ? '' : 'h-[34rem]'\">\n\
-\n\
 \n\
 \n\
 \n\
@@ -70127,9 +69860,6 @@ document.addEventListener('alpine:init', function () {\n\
               </div>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
               <div x-show=\"!dlg.loading && !dlg.estate && tab==='info'\" class=\"flex-1 min-h-0 overflow-y-auto flex flex-col\">\n\
                 <div x-show=\"dlg.repoObj?.description\" class=\"mb-3 text-sm text-base-content/60 italic\" x-text=\"dlg.repoObj?.description\"></div>\n\
                 <div x-show=\"dlg.repoObj\" class=\"flex flex-wrap gap-1.5 mb-3\">\n\
@@ -70141,21 +69871,17 @@ document.addEventListener('alpine:init', function () {\n\
                 </div>\n\
                 <div class=\"mb-1\">${authBlock}</div>\n\
                 <div class=\"mt-3\">\n\
-                  <button @click=\"window.__app?.goPublicBrowse(dlg.repo)\"\n\
+                  <button @click=\"document.getElementById('repoModal')?.close(); window.__app?.goPublicBrowse(dlg.repo)\"\n\
                           class=\"btn btn-ghost btn-xs gap-1.5 border border-base-300 text-base-content/70\">\n\
                     <i class=\"ph ph-cloud-arrow-down\"></i>Browse files (no token, via jsDelivr)</button>\n\
                 </div>\n\
               </div>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
               <div x-show=\"!dlg.loading && dlg.estate\" class=\"flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 pt-1\">\n\
                 <div class=\"text-sm text-base-content/50\">\n\
                   Account-level: the GitHub token this browser reads and writes with, not any one repo.\n\
-                  Open a repo's card gear to edit that repo.\n\
+                  Choose Config in a repo's menu to edit that repo.\n\
                 </div>\n\
                 ${authBlock}\n\
               </div>\n\
@@ -70167,14 +69893,21 @@ document.addEventListener('alpine:init', function () {\n\
                 <span class=\"font-mono text-sm text-base-content/60 truncate\"\n\
                       :data-title-tip=\"dlg.repo + '/.web-tools.json'\"\n\
                       x-text=\"dlg.repo + '/.web-tools.json'\"></span>\n\
-                <span x-show=\"!dlgConnected\" class=\"badge badge-ghost badge-xs shrink-0\">new</span>\n\
+                <span x-show=\"!dlg.sha && !dlg.readErr\" data-config-new class=\"badge badge-ghost badge-xs shrink-0\">new</span>\n\
                 <div class=\"grow\"></div>\n\
-                <a href=\"${CFG_DOCS_URL}\" target=\"_blank\" rel=\"noopener\"\n\
+                <a :href=\"window.RepoAddress.github.blob('mehrlander/web-tools', 'main', 'docs/manifest.md')\" target=\"_blank\" rel=\"noopener\"\n\
                    class=\"text-base-content/40 hover:text-primary transition-colors shrink-0\"\n\
                    data-title-tip=\"Config format &amp; fields\"><i class=\"ph ph-info text-base leading-none\"></i></a>\n\
               </div>\n\
 \n\
-              <div x-show=\"!dlg.loading && tab==='settings'\" class=\"flex-1 min-h-0 overflow-y-auto flex flex-col gap-2\">\n\
+\n\
+              <div :class=\"!dlg.loading && !dlg.estate && tab!=='info' && (dlg.readErr || dlg.broken) ? 'flex' : 'hidden'\" data-config-problem\n\
+                   class=\"items-center gap-2 flex-wrap text-sm text-error mb-2\">\n\
+                <i class=\"ph ph-warning shrink-0\"></i><span class=\"min-w-0 break-words\" x-text=\"dlg.readErr || dlg.broken\"></span>\n\
+                <button :class=\"dlg.readErr ? '' : 'hidden'\" @click=\"openDialog(dlg.repo, { tab })\" class=\"btn btn-ghost btn-xs\">Read again</button>\n\
+              </div>\n\
+\n\
+              <div x-show=\"!dlg.loading && !dlg.readErr && tab==='settings'\" class=\"flex-1 min-h-0 overflow-y-auto flex flex-col gap-2\">\n\
                 <div class=\"flex items-center gap-5 flex-wrap\">\n\
                   <label class=\"flex items-center gap-2 text-sm cursor-pointer\">\n\
                     <input type=\"checkbox\" class=\"checkbox checkbox-xs\" x-model=\"dlg.obj.estate\">\n\
@@ -70245,7 +69978,7 @@ document.addEventListener('alpine:init', function () {\n\
               </div>\n\
 \n\
 \n\
-              <div x-show=\"!dlg.loading && tab==='config'\" class=\"flex-1 min-h-0 flex flex-col gap-1\">\n\
+              <div x-show=\"!dlg.loading && !dlg.readErr && tab==='config'\" class=\"flex-1 min-h-0 flex flex-col gap-1\">\n\
                 <textarea x-model=\"dlg.draft\" spellcheck=\"false\"\n\
                   class=\"textarea textarea-bordered w-full flex-1 min-h-0 resize-none font-mono text-sm leading-snug\"\n\
                   :class=\"dlgErr && 'textarea-error'\" placeholder=\"{ }\"></textarea>\n\
@@ -70264,7 +69997,7 @@ document.addEventListener('alpine:init', function () {\n\
               <button x-show=\"(tab==='settings' || tab==='config') && !auth\" @click=\"dlgTab('info')\" class=\"text-[13px] text-primary underline mr-auto\">Sign in to save</button>\n\
               <div class=\"grow\"></div>\n\
               <button onclick=\"repoModal.close()\" class=\"btn btn-ghost text-sm\">Done</button>\n\
-              <button x-show=\"tab==='settings' || tab==='config'\" @click=\"dlgSave()\" :disabled=\"!!dlgErr || dlg.saving || !auth\"\n\
+              <button x-show=\"tab==='settings' || tab==='config'\" @click=\"dlgSave()\" :disabled=\"!!dlgErr || dlg.loading || !!dlg.readErr || dlg.saving || !auth\"\n\
                       class=\"btn btn-primary text-sm gap-1.5\">\n\
                 <span x-show=\"dlg.saving\" class=\"loading loading-spinner loading-xs\"></span>\n\
                 <span x-text=\"dlg.saving ? 'Saving…' : 'Save'\"></span>\n\
@@ -70281,7 +70014,7 @@ document.addEventListener('alpine:init', function () {\n\
              no visible readout of its own. The open repo is shown at the top of\n\
              the app's sidebar, so a header copy was redundant; callers on the\n\
              page open the dialog via __repo.openDialog() (the Repos dashboard's\n\
-             account control, an estate card's gear, the Map). -->`\n\
+             account control, Config in a repository's menu). -->`\n\
       : `\n\
         <div class=\"mb-4 border-b border-base-200 pb-3\">\n\
           <div class=\"flex items-center justify-between\">\n\
@@ -70332,19 +70065,18 @@ document.addEventListener('alpine:init', function () {\n\
       auth: false,\n\
       user: '',\n\
       tokenInput: '',\n\
+      tokenNote: '',\n\
       tokenExpired: false,\n\
+      reposErr: '',\n\
       ref: '',\n\
       defaultRef: '',\n\
       refInput: '',\n\
       tab: 'info',\n\
  \n\
- \n\
+\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-      dlg: { repo: '', ref: 'main', repoObj: null, config: null, configName: null, sha: null, readErr: '',\n\
+      dlg: { repo: '', ref: 'main', repoObj: null, sha: null, readErr: '', broken: '',\n\
              gh: null, obj: {}, draft: '{}', loading: false, saving: false, estate: false },\n\
 \n\
       init() {\n\
@@ -70360,99 +70092,61 @@ document.addEventListener('alpine:init', function () {\n\
         return Alpine.store('browser').gh;\n\
       },\n\
 \n\
-\n\
-\n\
  \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      get estate() { return !!(window.__app?.estateCtx ?? window.__app?.isEstate); },\n\
-      hasEstate() { return typeof window.__app?.goRepos === 'function'; },\n\
-      showEstate() { window.__app?.goRepos?.(); },\n\
-\n\
-\n\
-\n\
-      pickFromHeader(r) {\n\
-        this.pick(r);\n\
-        if (window.__app?.isEstate) window.__app.goLanding();\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
 \n\
       async openDialog(repo, opts = {}) {\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-        const estateScope = opts.estate === true || (!repo && this.estate);\n\
-        const target = repo || this.repo;\n\
-        this.dlg.estate = estateScope;\n\
+        const target = repo || this.repo || '', dlg = this.dlg;\n\
+        const n = ++opened, gone = () => n !== opened;\n\
+        dlg.estate = opts.estate === true;\n\
         this.tab = opts.tab || 'info';\n\
-        this.dlg.repo = target || '';\n\
+        dlg.repo = target;\n\
         try { document.getElementById('repoModal')?.showModal(); } catch {}\n\
-        if (estateScope) { this.dlg.loading = false; return; }\n\
-        if (!target) return;\n\
-        this.dlg.loading = true;\n\
-\n\
-        if (target === this.repo && this.repoObj) {\n\
-          this.dlg.repoObj = this.repoObj;\n\
-          this.dlg.ref = this.defaultRef || this.repoObj.default_branch || 'main';\n\
-        } else {\n\
-          this.dlg.repoObj = null; this.dlg.ref = 'main';\n\
-          try {\n\
-            const r = await this.gh.req('/repos/' + target, { quiet: true });\n\
-            this.dlg.repoObj = r; this.dlg.ref = r.default_branch || 'main';\n\
-          } catch {}\n\
-        }\n\
-        await this.dlgLoadConfig(target, this.dlg.ref);\n\
-        this.dlg.loading = false;\n\
-      },\n\
-      async dlgLoadConfig(repo, ref) {\n\
-        const g = new window.GH({ token: this.gh?.token || '', repo, ref });\n\
-        this.dlg.gh = g;\n\
- \n\
-\n\
-\n\
-        let cfg = null, name = null, sha = null, readErr = '';\n\
+        if (dlg.estate || !target) { dlg.loading = false; return; }\n\
+        dlg.loading = true;\n\
+        dlg.readErr = dlg.broken = ''; dlg.sha = dlg.repoObj = null; dlg.ref = 'main';\n\
         try {\n\
-          const r = await g.get('.web-tools.json', window.GH.FRESH);\n\
-          sha = r.sha || null;\n\
-          const p = JSON.parse(r.text);\n\
-          if (p && typeof p === 'object' && !Array.isArray(p)) { cfg = p; name = '.web-tools.json'; }\n\
-          else readErr = '.web-tools.json is not a JSON object';\n\
+\n\
+          const about = target === this.repo && this.repoObj\n\
+            || await job('the repository in the dialog', () => this.gh.req('/repos/' + target, { quiet: true }));\n\
+          if (gone()) return;\n\
+          dlg.repoObj = about;\n\
+          dlg.ref = (target === this.repo && this.defaultRef) || about.default_branch || 'main';\n\
+          await this.dlgLoadConfig(target, dlg.ref, gone);\n\
         } catch (e) {\n\
-          if (e?.status !== 404) readErr = 'could not read .web-tools.json (' + (e?.message || e) + ')';\n\
+ \n\
+          if (gone()) return;\n\
+          dlg.readErr = 'could not read ' + target + ' (' + (e?.message || e) + ')';\n\
+          note(e, 'the dialog has no facts or settings for ' + target);\n\
         }\n\
-        this.dlg.sha = sha; this.dlg.readErr = readErr;\n\
-        this.dlg.config = cfg; this.dlg.configName = name;\n\
-        this.dlg.obj = JSON.parse(JSON.stringify(cfg || CFG_TEMPLATE));\n\
-        this.dlg.draft = JSON.stringify(this.dlgClean(this.dlg.obj), null, 2);\n\
+        if (!gone()) dlg.loading = false;\n\
       },\n\
-      get dlgConnected() { return !!this.dlg.config; },\n\
+      async dlgLoadConfig(repo, ref, gone = () => false) {\n\
+        const g = new window.GH({ token: this.gh?.token || '', repo, ref });\n\
+ \n\
+ \n\
+        let r = { config: null, sha: null, broken: '' }, readErr = '';\n\
+        try {\n\
+          if (!RC()) await window.gh.load('kits/repo-config.js');\n\
+          r = await job('settings file', () => RC().read(g));\n\
+        } catch (e) { readErr = 'could not read .web-tools.json (' + (e?.message || e) + ')'; note(e, 'the settings of ' + repo + ' are not shown'); }\n\
+        if (gone()) return;\n\
+        const obj = JSON.parse(JSON.stringify(r.config || RC()?.TEMPLATE || {}));\n\
+        Object.assign(this.dlg, { gh: g, sha: r.sha, readErr, broken: r.broken, obj, draft: r.broken ? r.text : RC()?.print(obj) || '{}' });\n\
+        if (r.broken && this.tab === 'settings') this.tab = 'config';\n\
+      },\n\
 \n\
 \n\
       get dlgErr() {\n\
-        if (this.tab !== 'config') return '';\n\
-        let v;\n\
-        try { v = JSON.parse(this.dlg.draft); }\n\
-        catch (e) { return String(e.message || e).replace(/^JSON\\.parse:\\s*/, ''); }\n\
-        if (v === null || typeof v !== 'object' || Array.isArray(v)) return 'Top-level value must be an object';\n\
-        return '';\n\
+        return this.tab === 'config' ? RC()?.problem(this.dlg.draft) || '' : '';\n\
       },\n\
  \n\
 \n\
+\n\
       dlgTab(name) {\n\
-        if (name === this.tab) return;\n\
-        if (this.tab === 'config' && name === 'settings') {\n\
-          try { const v = JSON.parse(this.dlg.draft); if (v && typeof v === 'object' && !Array.isArray(v)) this.dlg.obj = v; } catch {}\n\
-        }\n\
-        if (name === 'config') this.dlg.draft = JSON.stringify(this.dlgClean(this.dlg.obj), null, 2);\n\
+        if (this.dlg.broken && name === 'settings') name = 'config';\n\
+        if (name === this.tab || this.dlgErr) return;\n\
+        if (this.tab === 'config') { this.dlg.obj = JSON.parse(this.dlg.draft); this.dlg.broken = ''; }\n\
+        if (name === 'config' && !this.dlg.broken) this.dlg.draft = RC()?.print(this.dlg.obj) || '{}';\n\
         this.tab = name;\n\
       },\n\
       dlgFormat() { if (!this.dlgErr) this.dlg.draft = JSON.stringify(JSON.parse(this.dlg.draft), null, 2); },\n\
@@ -70460,57 +70154,33 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       get pinsText() { return (this.dlg.obj.pins || []).join('\\n'); },\n\
       set pinsText(v) {\n\
-        const arr = v.split('\\n').map(s => s.trim()).filter(Boolean);\n\
-        if (arr.length) this.dlg.obj.pins = arr; else delete this.dlg.obj.pins;\n\
+        if (v) this.dlg.obj.pins = v.split('\\n'); else delete this.dlg.obj.pins;\n\
       },\n\
  \n\
       markPreview(o) { return window.RepoMark?.html(window.RepoMark.spec({ ...o, mark: '' })) || ''; },\n\
       get markTones() { return Object.keys(window.RepoMark?.TONES || {}); },\n\
       get markWeights() { return Object.keys(window.RepoMark?.WEIGHTS || {}); },\n\
-\n\
-      dlgClean(o) {\n\
-        const c = JSON.parse(JSON.stringify(o || {}));\n\
-        for (const k of ['icon', 'mark', 'tone', 'weight', 'group', 'note', 'landing']) {\n\
-          if (!c[k] || !String(c[k]).trim()) delete c[k]; else c[k] = String(c[k]).trim();\n\
-        }\n\
-        if (c.estate !== true) delete c.estate;\n\
-        if (!c.order) delete c.order; else c.order = Number(c.order);\n\
-        if (Array.isArray(c.pins) && !c.pins.length) delete c.pins;\n\
-        if (c.stage && typeof c.stage === 'object') {\n\
-          const noFiles = !Array.isArray(c.stage.files) || !c.stage.files.length;\n\
-          const noTargets = !Array.isArray(c.stage.targets) || !c.stage.targets.length;\n\
-          if (noFiles && noTargets) delete c.stage;\n\
-        }\n\
-        return c;\n\
-      },\n\
       async dlgSave() {\n\
-        if (this.dlgErr || !this.auth) return;\n\
+        if (this.dlgErr || !this.auth || this.dlg.loading) return;\n\
         const toast = Alpine.store('toast');\n\
-        if (this.dlg.readErr) {\n\
-          if (toast) toast('warning', 'Not saved: ' + this.dlg.readErr + '. Reopen the dialog, then save again.', 'alert-error', 6000);\n\
+        const dlg = this.dlg, { repo } = dlg;\n\
+        if (dlg.readErr) {\n\
+          if (toast) toast('warning', 'Not saved: ' + dlg.readErr + '. Reopen the dialog, then save again.', 'alert-error', 6000);\n\
           return;\n\
         }\n\
-        this.dlg.saving = true;\n\
+        dlg.saving = true;\n\
         try {\n\
-          const obj = this.tab === 'config' ? JSON.parse(this.dlg.draft) : this.dlgClean(this.dlg.obj);\n\
-          const g = this.dlg.gh || new window.GH({ token: this.gh?.token || '', repo: this.dlg.repo, ref: this.dlg.ref });\n\
-\n\
-          if (typeof g.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');\n\
-          const res = await g.save('.web-tools.json', obj, 'Update .web-tools.json via Web Tools',\n\
-                                   { sha: this.dlg.sha || undefined, strict: true });\n\
-          this.dlg.sha = res?.content?.sha || null;\n\
-          if (toast) toast('check-circle', 'Config saved', 'alert-success', 4000);\n\
-          this.dlg.config = obj; this.dlg.configName = '.web-tools.json';\n\
+          const config = this.tab === 'config' ? JSON.parse(dlg.draft) : RC().clean(dlg.obj);\n\
+          const sha = await RC().save(dlg.gh, config, dlg.sha);\n\
+          if (dlg.repo === repo) { dlg.sha = sha; dlg.broken = ''; }\n\
+          if (toast) toast('check-circle', 'Config saved for ' + repo, 'alert-success', 4000);\n\
 \n\
  \n\
-          document.dispatchEvent(new CustomEvent('web-tools:config-saved', { detail: { repo: this.dlg.repo } }));\n\
+          document.dispatchEvent(new CustomEvent('web-tools:config-saved', { detail: { repo } }));\n\
         } catch (e) {\n\
-          const conflict = e?.status === 409 || e?.status === 422;\n\
-          if (toast) toast('warning', conflict\n\
-            ? 'Not saved: .web-tools.json changed on GitHub after it was loaded. Reopen the dialog to see that change, then save again.'\n\
-            : 'Save failed: ' + (e?.message || e), 'alert-error', 8000);\n\
+          if (toast) toast('warning', RC().saveFailed(e, 'Reopen the dialog to see that change, then save again.'), 'alert-error', 8000);\n\
         } finally {\n\
-          this.dlg.saving = false;\n\
+          dlg.saving = false;\n\
         }\n\
       },\n\
       get offMain() {\n\
@@ -70524,15 +70194,18 @@ document.addEventListener('alpine:init', function () {\n\
         const hasToken = !!gh.headers.Authorization;\n\
         if (hasToken) {\n\
           try {\n\
-            this.user = (await gh.req('/user', { quiet })).login;\n\
+            this.user = (await job('sign-in', () => gh.req('/user', { quiet }))).login;\n\
             this.auth = true;\n\
             this.tokenExpired = false;\n\
 \n\
             window.ghAuth?.noteAccepted?.(this.user, gh.headers.Authorization);\n\
           } catch(e) {\n\
-            this.auth = false;\n\
-            this.tokenExpired = String(e).includes('401');\n\
-            this.user = '';\n\
+ \n\
+ \n\
+            this.tokenExpired = e?.status === 401;\n\
+            this.user = !this.tokenExpired && window.ghAuth?.meta?.()?.login || '';\n\
+            this.auth = !!this.user;\n\
+            if (!this.tokenExpired) note(e, this.auth ? 'the sign-in shown is the last one GitHub accepted' : 'the sign-in could not be checked');\n\
           }\n\
         } else {\n\
           this.auth = false;\n\
@@ -70540,14 +70213,15 @@ document.addEventListener('alpine:init', function () {\n\
           this.user = '';\n\
         }\n\
 \n\
-\n\
-\n\
+        this.reposErr = '';\n\
         if (!hasToken) { this.repos = []; return; }\n\
         try {\n\
-          this.repos = await gh.repos(undefined, { quiet });\n\
+          this.repos = await job('the account\\'s repositories', () => gh.repos(undefined, { quiet }));\n\
         } catch(e) {\n\
           this.repos = [];\n\
-          if (quiet) { console.warn('repo list unavailable:', e?.message || e); return; }\n\
+          this.reposErr = 'the repository list could not be read (' + (e?.message || e) + ')';\n\
+          note(e, 'no repository is offered to pick');\n\
+          if (quiet) return;\n\
           const toast = Alpine.store('toast');\n\
           if (toast) {\n\
             if (e.status === 401) toast('warning', 'Token rejected — paste a new one', 'alert-error', 6000);\n\
@@ -70569,10 +70243,8 @@ document.addEventListener('alpine:init', function () {\n\
       async pickByName(fullName, opts = {}) {\n\
         let target = null;\n\
         try {\n\
-          target = await this.gh.req('/repos/' + fullName, { quiet: true });\n\
-        } catch (e) {\n\
-          console.warn('repo metadata unavailable, using stub:', e?.message || e);\n\
-        }\n\
+          target = await job('open ' + fullName, () => this.gh.req('/repos/' + fullName, { quiet: true }));\n\
+        } catch (e) { note(e, fullName + ' is opened without its facts, on ' + (opts.ref || 'main')); }\n\
         if (!target) {\n\
           const [login, name] = fullName.split('/');\n\
           target = { full_name: fullName, name, owner: { login },\n\
@@ -70586,6 +70258,9 @@ document.addEventListener('alpine:init', function () {\n\
       async saveToken() {\n\
         const t = this.tokenInput.trim();\n\
         if (!t) return;\n\
+        this.tokenNote = window.ghAuth.looksLikeToken(t) ? ''\n\
+          : 'Not a token shape: ' + t.length + ' characters; expected ghp_, github_pat_ or 40 hex';\n\
+        if (this.tokenNote) return;\n\
         if (!window.ghAuth.save(t)) { Alpine.store('toast')?.('warning', window.ghAuth.NOT_SAVED, 'alert-error', 6000); return; }\n\
         this.tokenInput = '';\n\
         location.reload();\n\
@@ -70652,9 +70327,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -70662,13 +70334,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
  \n\
 document.addEventListener('alpine:init', function() {\n\
 \n\
@@ -70684,18 +70349,27 @@ document.addEventListener('alpine:init', function() {\n\
     registry:  { cls: 'badge-primary' },\n\
   };\n\
 \n\
+ \n\
+  const STANDINGS = {\n\
+    open:       { label: 'Undecided', icon: 'ph-tray' },\n\
+    satellites: { label: 'Satellite', icon: 'ph-planet' },\n\
+    aside:      { label: 'Set aside', icon: 'ph-eye-closed' },\n\
+    retired:    { label: 'Retired',   icon: 'ph-archive' },\n\
+  };\n\
+\n\
   Alpine.data('reposView', function() {\n\
  \n\
 \n\
 \n\
     const est = () => Alpine.store('estate')?.scope || null;\n\
+    const job = (what, fn) => window.__job ? window.__job('Repos: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/repos-view.js', why });\n\
+    let mounted = false, counting = null;\n\
 \n\
     return {\n\
       description: 'The Repos grid, the Map\\'s Estate › Repos subview: a grouped grid of the opted-in repo cards beside the picked one\\'s folders, with Unfiled and Hidden tabs and the Add form',\n\
 \n\
       template: `\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -70728,6 +70402,7 @@ document.addEventListener('alpine:init', function() {\n\
               <datalist id=\"estate-repo-candidates\">\n\
                 <template x-for=\"c in candidates\" :key=\"c\"><option :value=\"c\"></option></template>\n\
               </datalist>\n\
+              <p data-add-unread class=\"text-sm\" :class=\"candidatesErr ? '' : 'hidden'\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"'Type the name: ' + candidatesErr\"></span></p>\n\
               <div class=\"flex gap-1.5\">\n\
 \n\
 \n\
@@ -70761,17 +70436,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div x-show=\"authed\" class=\"flex flex-wrap items-center gap-3 mb-3\">\n\
-\n\
 \n\
 \n\
 \n\
@@ -70876,20 +70541,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                       <div x-show=\"adopt(e)\" class=\"flex flex-col gap-1 mt-0.5\">\n\
                         <div class=\"flex items-center gap-1.5 flex-wrap\">\n\
                           <span x-show=\"adopt(e)?.role || adopt(e)?.verdict === 'optout'\" class=\"badge badge-sm\" :class=\"verdictCls(adopt(e))\" x-text=\"adopt(e)?.verdict\" data-part=\"meta\"></span>\n\
@@ -70919,7 +70570,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <template x-if=\"skillsOpen === e.repo\">\n\
                           <div class=\"flex flex-wrap items-center gap-1 border-l-2 border-base-300 pl-2\" data-part=\"links\">\n\
                             <template x-for=\"s in skillsOf(e)\" :key=\"s.name\">\n\
-                              <a :href=\"window.RepoAddress.github.blob(e.repo, 'main', '.claude/skills/' + s.name + '/SKILL.md')\"\n\
+                              <a :href=\"window.RepoAddress.github.blob(e.repo, 'HEAD', '.claude/skills/' + s.name + '/SKILL.md')\"\n\
                                  target=\"_blank\" rel=\"noopener\"\n\
                                  class=\"badge badge-sm font-mono hover:badge-primary transition-colors\"\n\
                                  :class=\"s.origin === 'forked' ? 'badge-warning' : 'badge-ghost'\"\n\
@@ -71078,10 +70729,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
           <template x-if=\"authed && !loading && paneTab === 'unfiled'\">\n\
             <section class=\"flex flex-col gap-1.5\" data-repos-pane=\"unfiled\">\n\
-              <p x-show=\"!unfiledRepos.length\" class=\"text-base text-base-content/50\">Every account repository is on the estate.</p>\n\
+              <p data-unfiled-unread role=\"alert\" class=\"text-base text-error\" :class=\"acctErr ? '' : 'hidden'\" x-text=\"'The list is not complete: ' + acctErr\"></p>\n\
+              <p x-show=\"!unfiledRepos.length && !acctErr\" class=\"text-base text-base-content/50\">Every account repository is on the estate.</p>\n\
               <template x-for=\"r in unfiledList\" :key=\"r.repo\">\n\
                   <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-base-300 bg-base-100 px-3 py-2\"\n\
                        :class=\"r.archived ? 'opacity-60' : ''\" :data-standing=\"unfiledState(r)\">\n\
@@ -71153,7 +70804,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-      get tab(){ return est()?.tab || ''; },\n\
       get authed(){ return !!est()?.authed; },\n\
       get loading(){ const h = est(); return h ? h.loading : true; },\n\
       get configsReadError(){ return est()?.configsReadError || ''; },\n\
@@ -71168,7 +70818,6 @@ document.addEventListener('alpine:init', function() {\n\
       pillRead(keys){ return est().pillRead(keys); },\n\
       pillText(keys){ return est().pillText(keys); },\n\
       pillTip(keys, tail){ return est().pillTip(keys, tail); },\n\
-      registry(){ return est().registry(); },\n\
       hasToken(){ return est().hasToken(); },\n\
       goSub(key){ return est().goSub(key); },\n\
 \n\
@@ -71178,16 +70827,17 @@ document.addEventListener('alpine:init', function() {\n\
         if (est()) return this.mount();\n\
 \n\
  \n\
-        this.$watch('hostReady', ok => { if (ok && !this._mounted) this.mount(); });\n\
+        this.$watch('hostReady', ok => { if (ok && !mounted) this.mount(); });\n\
       },\n\
       mount(){\n\
-        this._mounted = true;\n\
+        mounted = true;\n\
         const host = est();\n\
  \n\
         const firstCard = () => { if (!this.folderRepo) this.folderRepo = this.groupSections[0]?.items[0]?.repo || ''; };\n\
         this.$watch(() => this.groupSections.length, firstCard);\n\
         firstCard();\n\
         host.attachRepos?.(this);\n\
+        counting = Alpine.effect(() => this.countCards());\n\
  \n\
 \n\
         this.$el.innerHTML = this.template.replace('<!-- age-pill -->',\n\
@@ -71198,19 +70848,15 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
         if (!host.loading) this.afterLoad(host.confMap_);\n\
       },\n\
+      destroy(){ if (counting) Alpine.release(counting); this._scopeWire?.detach(); },\n\
 \n\
  \n\
 \n\
  \n\
 \n\
-      afterLoad(confMap){\n\
-        this._acct = null;\n\
-        if (!this.authed){\n\
-          this.unfiledRepos = [];\n\
-          this.enrichMeta();\n\
-          return Promise.resolve();\n\
-        }\n\
-        return Promise.all([this.enrichMeta(), this.loadUnfiled(confMap)]);\n\
+      async afterLoad(confMap){\n\
+        if (!this.authed) this.unfiledRepos = [];\n\
+        await job('cards and unfiled repositories', () => Promise.all([this.enrichMeta(), this.authed && this.loadUnfiled(confMap)]));\n\
       },\n\
 \n\
       skillsOpen: '',\n\
@@ -71218,7 +70864,8 @@ document.addEventListener('alpine:init', function() {\n\
       _scopeWire: null,\n\
       async toggleScope(e, btn){\n\
         if (this.scopeTip?.repo === e.repo) return void (this.scopeTip = null);\n\
-        if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
+        try { if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js'); }\n\
+        catch (err) { note(err, 'a card opens no scope'); return; }\n\
         if (!btn.isConnected) return;\n\
         const el = this.$refs.scopePanel;\n\
         this._scopeWire ||= window.PanelTip?.wire(el, { onClose: () => { this.scopeTip = null; }, except: ['[data-scope-tip]'], stale: 'geometry', label: 'repository scope' });\n\
@@ -71226,7 +70873,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
         this.$nextTick(() => requestAnimationFrame(() => window.PanelTip?.place(btn, el, { width: 384, gutter: 8, apply: true })));\n\
       },\n\
-      _acct: null,\n\
 \n\
 \n\
 \n\
@@ -71249,44 +70895,31 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       showHidden(repo){ window.__app?.toggleRepoHidden?.(repo); },\n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      accountRepos(){\n\
 \n\
-\n\
-        if (!this.authed) return Promise.resolve([]);\n\
-        if (!this._acct){\n\
-          const gh = new window.GH({ token: window.TOKEN });\n\
-          this._acct = Promise.resolve().then(() => gh.repos()).catch(() => []);\n\
+ \n\
+      acctErr: '',\n\
+      async accountRepos(){\n\
+        this.acctErr = '';\n\
+        if (!this.authed) return [];\n\
+        try { return await new window.GH({ token: window.TOKEN }).repos(); }\n\
+        catch (e) {\n\
+          this.acctErr = 'the account\\'s repositories could not be read (' + (e?.message || e) + ')';\n\
+          note(e, 'the Unfiled tab is incomplete');\n\
+          return [];\n\
         }\n\
-        return this._acct;\n\
       },\n\
 \n\
-      async enrichMeta(){\n\
-        const gh = new window.GH({ token: this.authed ? window.TOKEN : '' });\n\
-        const acct = await this.accountRepos();\n\
-        const byName = new Map(acct.map(r => [r.full_name, r]));\n\
-        for (const en of this.entries){\n\
-          const r = byName.get(en.repo);\n\
-          if (r){\n\
-            en.meta = {\n\
-              desc: r.description || '', priv: !!r.private,\n\
-              ago: (r.pushed_at && gh.ago) ? gh.ago(r.pushed_at) : '', ref: r.default_branch || 'main',\n\
-            };\n\
-          } else if (!en.meta){\n\
  \n\
-            try {\n\
-              const rr = await gh.req('/repos/' + en.repo);\n\
-              en.meta = { desc: rr.description || '', priv: !!rr.private,\n\
-                          ago: (rr.pushed_at && gh.ago) ? gh.ago(rr.pushed_at) : '', ref: rr.default_branch || 'main' };\n\
-            } catch { en.err = true; }\n\
-          }\n\
-        }\n\
+\n\
+\n\
+      async enrichMeta(){\n\
+        const byName = new Map((await this.accountRepos()).map(r => [r.full_name, r]));\n\
+        const gh = new window.GH({ token: this.authed ? window.TOKEN : '' });\n\
+        const meta = (r) => ({ desc: r.description || '', priv: !!r.private, ago: (r.pushed_at && gh.ago) ? gh.ago(r.pushed_at) : '' });\n\
+        await Promise.all(this.entries.map(async (en) => {\n\
+          if (byName.has(en.repo)) en.meta = meta(byName.get(en.repo));\n\
+          else if (!en.meta) try { en.meta = meta(await gh.req('/repos/' + en.repo)); } catch (e) { en.err = true; }\n\
+        }));\n\
       },\n\
 \n\
 \n\
@@ -71305,42 +70938,28 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
       cardActivity(repo){ return this.activity[repo] || null; },\n\
- \n\
- \n\
 \n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
  \n\
-\n\
-      get abandonedByRepo(){\n\
-        const by = new Map();\n\
-        for (const r of this.allBranchRows){\n\
-          if (this.branchState(r) !== 'closed') continue;\n\
-          by.set(r.repo, (by.get(r.repo) || 0) + 1);\n\
-        }\n\
-        return by;\n\
+      abandoned: {},\n\
+      findings: {},\n\
+      countCards(){\n\
+        const abandoned = {}, findings = {}, add = (by, repo) => { by[repo] = (by[repo] || 0) + 1; };\n\
+        for (const r of this.allBranchRows) if (this.branchState(r) === 'closed') add(abandoned, r.repo);\n\
+        for (const f of this.openFindings)\n\
+          for (const r of new Set(f.subjects.map(s => window.Findings.repoOf(s)).filter(Boolean))) add(findings, r);\n\
+        Object.assign(this, { abandoned, findings });\n\
       },\n\
-      cardAbandoned(repo){ return this.abandonedByRepo.get(repo) || 0; },\n\
-\n\
-\n\
- \n\
-      get findingsByRepo(){\n\
-        const by = new Map();\n\
-        for (const f of this.openFindings){\n\
-          const repos = new Set(f.subjects.map(s => window.Findings.repoOf(s)).filter(Boolean));\n\
-          for (const r of repos) by.set(r, (by.get(r) || 0) + 1);\n\
-        }\n\
-        return by;\n\
-      },\n\
-      cardFindings(repo){ return this.findingsByRepo.get(repo) || 0; },\n\
+      cardAbandoned(repo){ return this.abandoned[repo] || 0; },\n\
+      cardFindings(repo){ return this.findings[repo] || 0; },\n\
 \n\
       openRepoFindings(repo){ window.__app?.goTending?.({ repo }); },\n\
 \n\
+\n\
+ \n\
+ \n\
       cardChecks(repo){\n\
         const facts = this.activity[repo]?.checks;\n\
         if (!Array.isArray(facts) || !facts.length || !window.RepoChecks) return [];\n\
@@ -71402,11 +71021,6 @@ document.addEventListener('alpine:init', function() {\n\
         return groups.map(g => ({ group: g, items: by.get(g).flatMap(p => [p, ...kid(p)]) }));\n\
       },\n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
 \n\
 \n\
@@ -71418,11 +71032,13 @@ document.addEventListener('alpine:init', function() {\n\
       addGroup: '',\n\
       addRepoNote: '',\n\
       candidates: [],\n\
+      candidatesErr: '',\n\
       loadCandidates(){\n\
         const rc = document.getElementById('repo')?.__repo;\n\
 \n\
 \n\
         const have = new Set([...this.entries, ...this.hiddenEntries].map(e => e.repo));\n\
+        this.candidatesErr = rc?.reposErr || '';\n\
         this.candidates = (rc?.repos || []).map(r => r.full_name).filter(n => !have.has(n)).sort();\n\
       },\n\
 \n\
@@ -71433,41 +71049,18 @@ document.addEventListener('alpine:init', function() {\n\
         return [...new Set(this.entries.map(e => e.group).filter(Boolean))].sort();\n\
       },\n\
 \n\
- \n\
+\n\
       async repoRef(full){\n\
         const rc = document.getElementById('repo')?.__repo;\n\
         const known = (rc?.repos || []).find(r => r.full_name === full);\n\
         if (known?.default_branch) return known.default_branch;\n\
-        try { return (await new window.GH({ token: window.TOKEN }).req('/repos/' + full)).default_branch || 'main'; }\n\
-        catch { return 'main'; }\n\
+        return (await new window.GH({ token: window.TOKEN }).req('/repos/' + full)).default_branch || 'main';\n\
       },\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
-\n\
-\n\
- \n\
-      async patchRepoConfig(full, patch, message){\n\
-        const ref = await this.repoRef(full);\n\
-        const g = new window.GH({ token: window.TOKEN, repo: full, ref });\n\
-        let cfg = {}, sha;\n\
-        try {\n\
-          const r = await g.get('.web-tools.json', window.GH.FRESH);\n\
-          sha = r.sha; cfg = JSON.parse(r.text);\n\
-        } catch (e) {\n\
-          if (e?.status !== 404) throw new Error('could not read .web-tools.json, so nothing was saved (' + (e?.message || e) + ')');\n\
-        }\n\
-        if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg))\n\
-          throw new Error('.web-tools.json is not a JSON object, so nothing was saved');\n\
-        Object.assign(cfg, patch);\n\
-        if (typeof g.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');\n\
-        await g.save('.web-tools.json', cfg, message, { sha, strict: true });\n\
-        return cfg;\n\
+      patchRepoConfig(full, patch, message){\n\
+        return job('settings of ' + full, async () => window.RepoConfig.patch(\n\
+          new window.GH({ token: window.TOKEN, repo: full, ref: await this.repoRef(full) }), (cfg) => Object.assign(cfg, patch), message));\n\
       },\n\
       async addRepo(){\n\
         const full = this.addName.trim();\n\
@@ -71502,33 +71095,17 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
  \n\
 \n\
 \n\
  \n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
+\n\
+ \n\
+\n\
       unfiledRepos: [],\n\
       unfiledConf: {},\n\
       unfiledMoved: {},\n\
@@ -71582,26 +71159,17 @@ document.addEventListener('alpine:init', function() {\n\
         return 'open';\n\
       },\n\
 \n\
+\n\
+\n\
  \n\
-\n\
-\n\
-\n\
-\n\
-      get unfiledSections(){\n\
-        const buckets = { open: [], satellites: [], aside: [], retired: [] };\n\
-        for (const r of this.unfiledRepos) buckets[this.unfiledState(r)]?.push(r);\n\
-        for (const arr of Object.values(buckets)){\n\
-          arr.sort((a, b) => String(b.pushedAt).localeCompare(String(a.pushedAt)) || a.repo.localeCompare(b.repo));\n\
-        }\n\
-        const hostKey = (r) => this.satelliteOf(r);\n\
-        buckets.satellites.sort((a, b) => hostKey(a).localeCompare(hostKey(b)) || a.repo.localeCompare(b.repo));\n\
-        return [\n\
-          { key: 'open',      label: 'Unfiled',   icon: 'ph-tray',       items: buckets.open },\n\
-          { key: 'satellites', label: 'Satellites', icon: 'ph-planet',   items: buckets.satellites },\n\
-          { key: 'aside',     label: 'Set aside', icon: 'ph-eye-closed', items: buckets.aside },\n\
-          { key: 'retired',   label: 'Retired',   icon: 'ph-archive',    items: buckets.retired },\n\
-        ].filter(s => s.items.length);\n\
+      get unfiledList(){\n\
+        const order = Object.keys(STANDINGS), at = (r) => order.indexOf(this.unfiledState(r));\n\
+        return this.unfiledRepos.filter(r => at(r) >= 0).sort((a, b) => at(a) - at(b)\n\
+          || this.satelliteOf(a).localeCompare(this.satelliteOf(b))\n\
+          || (this.unfiledState(a) === 'satellites' ? 0 : String(b.pushedAt).localeCompare(String(a.pushedAt)))\n\
+          || a.repo.localeCompare(b.repo));\n\
       },\n\
+      standingOf(r){ return STANDINGS[this.unfiledState(r)]; },\n\
  \n\
       satelliteOf(r){\n\
         const c = this.satelliteClaims_[r?.repo];\n\
@@ -71614,13 +71182,6 @@ document.addEventListener('alpine:init', function() {\n\
         else this.openRepo(c.host);\n\
       },\n\
 \n\
- \n\
-      get unfiledList(){ return this.unfiledSections.flatMap(sec => sec.items); },\n\
-      standingOf(r){\n\
-        const k = this.unfiledState(r);\n\
-        return k === 'satellites' ? { label: 'Satellite', icon: 'ph-planet' }\n\
-          : ({ open: { label: 'Undecided', icon: 'ph-tray' }, aside: { label: 'Set aside', icon: 'ph-eye-closed' }, retired: { label: 'Retired', icon: 'ph-archive' } })[k];\n\
-      },\n\
       get paneTabs(){\n\
         return [\n\
           { k: 'members', n: 'Members', i: 'ph-cards', count: this.entries.length },\n\
@@ -71642,10 +71203,8 @@ document.addEventListener('alpine:init', function() {\n\
         try { window.scrollTo?.({ top: 0, behavior: 'smooth' }); } catch {}\n\
       },\n\
 \n\
- \n\
- \n\
- \n\
 \n\
+ \n\
       async setAside(r){\n\
         if (!this.hasToken() || this.unfiledBusy) return;\n\
         this.unfiledBusy = r.repo;\n\
@@ -84725,21 +84284,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -84748,6 +84292,20 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
  \n\
 \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
 \n\
 \n\
 \n\
@@ -84772,6 +84330,10 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
 \n\
 \n\
+\n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
 \n\
@@ -84785,7 +84347,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
 (() => {\n\
   const ROOT = 'sessions/usage';\n\
-  const CACHE = 'usage.extracts';\n\
+  const CACHE = 'web-tools-usage';\n\
  \n\
  \n\
 \n\
@@ -84870,7 +84432,10 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
 \n\
   const OUT = '-m-1.5 flex shrink-0 self-center rounded p-1.5 text-base leading-none text-base-content/50 hover:text-primary';\n\
-  const out = (href, tap, tip) => `<a :href=\"${href}\" @click=\"${tap}\" data-usage-out aria-label=\"${tip}\" data-title-tip=\"${tip}\" class=\"${OUT}\"><i class=\"ph ph-arrow-up-right\"></i></a>`;\n\
+  const out = (href, tip) => `<a href=\"${esc(href)}\" data-usage-out aria-label=\"${tip}\" data-title-tip=\"${tip}\" class=\"${OUT}\"><i class=\"ph ph-arrow-up-right\"></i></a>`;\n\
+\n\
+  const rowOf = (kind, id, grid, on, cells) => `<div data-usage-${kind}=\"${esc(id)}\" class=\"${grid} ${LINE} ${TAPS} ${on ? MARKED : HOVER}\"${on ? ' data-usage-marked' : ''}>${cells.filter(Boolean).join(' ')}</div>`;\n\
+  const span = (cls, text, tip) => `<span class=\"${cls}\"${tip ? ` data-title-tip=\"${esc(tip)}\"` : ''}>${esc(text)}</span>`;\n\
 \n\
 \n\
 \n\
@@ -84968,18 +84533,25 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
   }\n\
 \n\
  \n\
-  window.TokenUsage = { scatter, day: dayOf, PANES, PARTS, ENDERS, TIPS, EXTRACTS, ROOT, PLOT, HOLD };\n\
+  window.TokenUsage = { scatter, day: dayOf, PANES, EXTRACTS, PLOT, HOLD };\n\
 \n\
  \n\
 \n\
   const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
-  document.addEventListener('alpine:init', () => Alpine.data('tokenUsage', (cfg = null) => ({\n\
+  const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/token-usage.js', why });\n\
+  document.addEventListener('alpine:init', () => Alpine.data('tokenUsage', (cfg = null) => {\n\
+ \n\
+\n\
+ \n\
+  let root = null, reader = null, clock = 0, size = null, plot = null;\n\
+  let part = '', pick = '', mark = null, row = '';\n\
+  return {\n\
     description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. Five readings behind five pills: the spend split four ways and per session, model calls per prompt, idle re-loads by what ended the gap, what the next message to each session would cost now, and what each compaction cost against what it saved.',\n\
     cfg,\n\
-    loading: true, error: '', done: 0, of: 0, missed: 0,\n\
+    loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
     pane: 'spend', scope: 'all', r: null, readAt: 0,\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-    get token() { return window.TOKEN || window.ghAuth?.resolve() || ''; },\n\
+    get token() { return [window.TOKEN, window.ghAuth?.resolve()].find((t) => t && !t.includes('🎟')) || ''; },\n\
 \n\
     template: `\n\
       <div class=\"@container flex min-w-0 flex-col gap-3\" data-usage>\n\
@@ -85015,7 +84587,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         <div x-show=\"error\" class=\"alert alert-error px-3 py-2\">\n\
           <i class=\"ph ph-warning-circle\"></i><span x-text=\"error\"></span>\n\
         </div>\n\
-        <p x-show=\"missed\" class=\"text-base text-warning\" x-text=\"missed === 1 ? '1 file unread, left out' : missed + ' files unread, left out'\"></p>\n\
+        <p x-show=\"missed || old\" class=\"text-base\" data-usage-unread><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unreadNote\"></span></p>\n\
 \n\
         <div x-show=\"r\" data-pattern=\"figure\" class=\"min-w-0\">\n\
 \n\
@@ -85038,21 +84610,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
                     </span>\n\
                   </div>\n\
                 </div>\n\
-                <div class=\"flex min-w-0 flex-col border-t border-base-200\" @click=\"rowTap($event)\">\n\
-                  <template x-for=\"s in r.spend.rows\" :key=\"s.id\">\n\
-                    <div :data-usage-session=\"s.id\" class=\"${SPEND} ${LINE} ${TAPS} ${HOVER}\">\n\
-                      <span class=\"${WHEN}\" x-text=\"day(s.day)\"></span>\n\
-                      <span class=\"flex min-w-0 items-baseline gap-2\">\n\
-                        <span class=\"min-w-0 truncate text-base\" x-text=\"name(s)\"></span>\n\
-                        ${out('costHref(s)', \"openSession(s, $event, 'cost')\", \"Open the session's Cost tab\")}\n\
-                      </span>\n\
-                      <span class=\"${FACT}\" x-text=\"plural(prompts(s), 'prompt')\"></span>\n\
-                      <span class=\"${FACT}\" x-text=\"plural(reloads(s), 're-load')\"></span>\n\
-                      <span class=\"${BAR}\" :data-title-tip=\"spendTip(s)\" x-html=\"bar(s.parts, r.spend.max)\"></span>\n\
-                      <span class=\"${FIG}\" x-text=\"money(s.cost)\"></span>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
+                <div class=\"flex min-w-0 flex-col border-t border-base-200\" @click=\"rowTap($event)\" x-html=\"spendRows\"></div>\n\
                 <p x-show=\"r.spend.unpriced.length\" class=\"text-base text-base-content/60\" x-text=\"unpricedNote\"></p>\n\
               </div>\n\
             </template>\n\
@@ -85136,23 +84694,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
                   </template>\n\
                 </div>\n\
                 <p x-show=\"!continueRows.length\" class=\"text-base text-base-content/60\" x-text=\"scope === 'warm' ? 'No warm session.' : 'No session.'\"></p>\n\
-                <div class=\"flex min-w-0 flex-col border-t border-base-200\" @click=\"rowTap($event)\">\n\
-                  <template x-for=\"s in continueRows\" :key=\"s.id\">\n\
-                    <div :data-usage-session=\"s.id\" class=\"${CONT} ${LINE} ${TAPS} ${HOVER}\">\n\
-                      <span class=\"${WHEN}\" x-text=\"ago(s.continue.t)\"></span>\n\
-                      <span class=\"flex min-w-0 items-baseline gap-2\">\n\
-                        <span class=\"min-w-0 truncate text-base\" x-text=\"name(s)\"></span>\n\
-                        ${out('sessionHref(s)', 'openSession(s, $event)', 'Open the session')}\n\
-                        <span class=\"${WHEN} ml-auto shrink-0\" x-text=\"tok(s.continue.context)\"></span>\n\
-                      </span>\n\
-                      <span class=\"${BAR} @2xl:col-start-4\" x-html=\"continueBar(s)\"></span>\n\
-                      <span class=\"${FIG} @2xl:col-start-5\" :class=\"s.continue.cost == null && 'text-base-content/50'\" x-text=\"s.continue.cost == null ? 'no price' : money(s.continue.cost)\"></span>\n\
-                      <template x-if=\"warm(s)\">\n\
-                        <span class=\"col-span-full whitespace-nowrap text-right text-base tabular-nums text-base-content/70 @2xl:col-span-1 @2xl:col-start-3 @2xl:row-start-1\" data-usage-ahead x-text=\"ahead(s)\"></span>\n\
-                      </template>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
+                <div class=\"flex min-w-0 flex-col border-t border-base-200\" @click=\"rowTap($event)\" x-html=\"continueHtml\"></div>\n\
               </div>\n\
             </template>\n\
           </section>\n\
@@ -85176,23 +84718,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
                      x-effect=\"drawScatter($el, r)\"\n\
                      @pointerover=\"dotOver($event)\" @focusin=\"dotOver($event)\" @pointerleave=\"unhover()\" @click=\"dotTap($event)\"></div>\n\
                 <div class=\"flex min-w-0 flex-col border-t border-base-200\" x-ref=\"comps\"\n\
-                     @pointerover=\"rowOver($event)\" @focusin=\"rowOver($event)\" @pointerleave=\"unhover()\" @click=\"compTap($event)\">\n\
-                  <template x-for=\"c in r.compactions.rows\" :key=\"c.name\">\n\
-                    <div :data-usage-compaction=\"c.name\" class=\"${COMP} ${LINE} ${TAPS} ${HOVER}\">\n\
-                      <span class=\"${WHEN}\" x-text=\"day(c.at)\"></span>\n\
-                      <span class=\"flex min-w-0 items-baseline gap-2\">\n\
-                        <span class=\"min-w-0 truncate text-base\" x-text=\"name(c)\"></span>\n\
-                        ${out('compactionHref(c)', 'openCompaction(c, $event)', 'Open the summary')}\n\
-                      </span>\n\
-                      <span class=\"text-right text-base tabular-nums @2xl:order-2\"><span x-text=\"c.calls == null ? '' : count(c.calls)\"></span><span class=\"text-base-content/60\" x-text=\"c.calls == null ? '' : (c.calls === 1 ? ' call' : ' calls')\"></span></span>\n\
-                      <span class=\"col-span-3 grid grid-cols-[minmax(0,1fr)_5.5rem_7.5rem] items-baseline gap-x-2 text-base tabular-nums @2xl:contents\">\n\
-                        <span class=\"@2xl:order-1 @2xl:text-right\" x-text=\"tok(c.before) + ' → ' + tok(c.after)\"></span>\n\
-                        <span class=\"text-right @2xl:order-3\" :data-title-tip=\"evenTip(c)\"><span class=\"text-base-content/60\" x-text=\"c.cost == null ? '' : '≈ '\"></span><span x-text=\"c.cost == null ? 'no price' : money(c.cost)\"></span></span>\n\
-                        <span class=\"text-right @2xl:order-4\"><span class=\"font-medium\" x-text=\"c.saved == null ? '' : money(c.saved)\"></span><span class=\"text-base-content/60\" x-text=\"c.saved == null ? '' : ' saved'\"></span></span>\n\
-                      </span>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
+                     @pointerover=\"rowOver($event)\" @focusin=\"rowOver($event)\" @pointerleave=\"unhover()\" @click=\"compTap($event)\" x-html=\"compactionRows\"></div>\n\
               </div>\n\
             </template>\n\
           </section>\n\
@@ -85201,11 +84727,13 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       </div>`,\n\
 \n\
     init() {\n\
-      this.$el.innerHTML = this.template;\n\
+      root = this.$el;\n\
+      root.innerHTML = this.template;\n\
       this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
  \n\
-      this._clock = setInterval(() => {\n\
-        if (this.$el.isConnected && this.r && this.pane === 'continue' && this.cfg?.shown?.() !== false) this.refold();\n\
+\n\
+      clock = setInterval(() => {\n\
+        if (root.isConnected && this.r && this.pane === 'continue' && this.cfg?.shown?.() !== false && !root.contains(document.activeElement)) this.refold();\n\
       }, 60000);\n\
  \n\
       if (this.cfg?.shown) this.$watch(() => this.cfg.shown(), (on) => {\n\
@@ -85221,7 +84749,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -85233,9 +84761,9 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     },\n\
     destroy() {\n\
       window.ViewDeclarations?.forget('token-usage', 'Read the usage files again');\n\
-      clearInterval(this._clock);\n\
-      this._size?.disconnect();\n\
-      this._size = null;\n\
+      clearInterval(clock);\n\
+      size?.disconnect();\n\
+      size = null;\n\
     },\n\
 \n\
     async deps() {\n\
@@ -85243,16 +84771,19 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       if (!window.SessionUsage) await gh.load('kits/session-usage.js');\n\
       if (!window.UsageChart) await gh.load('kits/usage-chart.js');\n\
       if (!window.UsageReadings) await gh.load('kits/usage-readings.js');\n\
+      if (!window.DatedStore) await gh.load('kits/dated-store.js');\n\
+      if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
     },\n\
 \n\
     async start() {\n\
       try {\n\
         await this.deps();\n\
         if (!this.token) return;\n\
-        this.gh = this.gh || new GH({ token: this.token, repo: this.store, ref: 'main' });\n\
+        reader = new GH({ token: this.token, repo: this.store, ref: 'main' });\n\
         await this.read();\n\
       } catch (e) {\n\
         this.error = ROOT + ': ' + (e?.message || e);\n\
+        note(e, this.r ? 'the readings stay as they were last drawn' : 'there is nothing to draw');\n\
       } finally {\n\
         this.loading = false;\n\
       }\n\
@@ -85263,60 +84794,40 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       await asJob('Token usage: usage records', cause, () => this.start());\n\
     },\n\
 \n\
- \n\
- \n\
-    async list() {\n\
-      const dirs = (xs) => xs.filter((x) => x.type === 'dir' && /^\\d+$/.test(x.name)).map((x) => x.path);\n\
-      const years = dirs(await this.gh.ls(ROOT));\n\
-      const months = (await Promise.all(years.map((y) => this.gh.ls(y)))).flatMap(dirs);\n\
-      const files = (await Promise.all(months.map((m) => this.gh.ls(m)))).flat();\n\
-      return files.filter((f) => f.type === 'file' && f.name.endsWith('.json') && f.sha)\n\
-        .map((f) => ({ name: f.name.slice(0, -5), sha: f.sha }));\n\
-    },\n\
 \n\
- \n\
-    async kept() {\n\
-      try {\n\
-        const all = window.persistence.collection(CACHE).all();\n\
-        const rows = await Promise.race([all, new Promise((_, no) => setTimeout(() => no(new Error('slow')), 4000))]);\n\
-        return new Map(rows.filter((x) => x && x.id && x.sha && x.data).map((x) => [x.id, x]));\n\
-      } catch { return new Map(); }\n\
-    },\n\
-    keep(name, sha, data) {\n\
-      try { window.persistence.collection(CACHE).put({ id: name, sha, data }).catch(() => {}); } catch {}\n\
-    },\n\
-    drop(name) {\n\
-      try { window.persistence.collection(CACHE).delete(name).catch(() => {}); } catch {}\n\
-    },\n\
-\n\
-    async blob(sha) {\n\
-      const b = await this.gh.req('git/blobs/' + sha);\n\
-      return JSON.parse(window.GH.decode(b.content));\n\
-    },\n\
+    async blob(sha) { return window.GH.decode((await reader.req('git/blobs/' + sha)).content); },\n\
 \n\
     async read() {\n\
-      const files = await this.list();\n\
-      const stale = files.filter((f) => EXTRACTS.get(f.name)?.sha !== f.sha);\n\
-      const kept = stale.length ? await this.kept() : new Map();\n\
-      const want = [];\n\
+      const files = await window.DatedStore.files(reader, ROOT);\n\
+      const stale = files.filter((f) => EXTRACTS.get(f.name)?.sha !== f.sha), had = EXTRACTS.size;\n\
+\n\
+\n\
+      const store = window.UserCalls.shaStore(CACHE);\n\
+      let kept = new Map();\n\
+      if (stale.length) {\n\
+        try { kept = await Promise.race([store.getMany(stale.map((f) => f.sha)), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 4000))]); }\n\
+        catch (e) { note(e, 'this device keeps no usage file, so each visit reads them all again'); }\n\
+      }\n\
+      const want = [], fetched = [];\n\
       for (const f of stale) {\n\
-        const hit = kept.get(f.name);\n\
-        if (hit && hit.sha === f.sha) EXTRACTS.set(f.name, { sha: f.sha, data: hit.data });\n\
+        if (kept.has(f.sha)) EXTRACTS.set(f.name, { sha: f.sha, data: JSON.parse(kept.get(f.sha)) });\n\
         else want.push(f);\n\
       }\n\
-      this.of = want.length; this.done = 0; this.missed = 0;\n\
+      this.of = want.length; this.done = this.missed = this.old = 0;\n\
       let next = 0;\n\
       const worker = async () => {\n\
         while (next < want.length) {\n\
           const f = want[next++];\n\
           try {\n\
-            const data = await this.blob(f.sha);\n\
-            EXTRACTS.set(f.name, { sha: f.sha, data });\n\
-            this.keep(f.name, f.sha, data);\n\
+            const text = await this.blob(f.sha);\n\
+            EXTRACTS.set(f.name, { sha: f.sha, data: JSON.parse(text) });\n\
+            fetched.push([f.sha, text]);\n\
           } catch (e) {\n\
 \n\
+\n\
             if (e?.status === 401 || e?.status === 403) throw e;\n\
-            this.missed++;\n\
+            note(e, 'the usage of ' + f.name + ' is not up to date');\n\
+            if (EXTRACTS.has(f.name)) this.old++; else this.missed++;\n\
           }\n\
           this.done++;\n\
         }\n\
@@ -85324,23 +84835,27 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       await Promise.all(Array.from({ length: Math.min(READS, want.length) }, worker));\n\
  \n\
       const listed = new Set(files.map((f) => f.name));\n\
-      for (const name of [...EXTRACTS.keys()]) if (!listed.has(name)) { EXTRACTS.delete(name); this.drop(name); }\n\
-      for (const name of kept.keys()) if (!listed.has(name)) this.drop(name);\n\
+      for (const name of [...EXTRACTS.keys()]) if (!listed.has(name)) EXTRACTS.delete(name);\n\
+ \n\
+\n\
+      if (stale.length || EXTRACTS.size < had) store.putMany(fetched).then(() => store.keep(new Set(files.map((f) => f.sha))))\n\
+        .catch((e) => note(e, 'this device keeps no usage file, so each visit reads them all again'));\n\
+      try { indexedDB.deleteDatabase('usage'); } catch {}\n\
       this.readAt = Date.now();\n\
       this.refold();\n\
     },\n\
 \n\
  \n\
     refold() {\n\
-      this._part = '';\n\
-      this.markPart(this.$el, '');\n\
+      part = '';\n\
+      this.markPart(root, '');\n\
       this.r = Object.freeze(window.UsageReadings.fold([...EXTRACTS.values()].map((x) => x.data), { now: Date.now() }));\n\
     },\n\
 \n\
  \n\
     show(key) {\n\
       this.pane = key;\n\
-      this._part = this._pick = '';\n\
+      part = pick = row = '';\n\
       if (key === 'continue' && this.r && Date.now() - this.r.now > 30000) this.refold();\n\
     },\n\
 \n\
@@ -85406,6 +84921,10 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     get spendLabel() {\n\
       return this.spendParts.map((p) => p.label + ' ' + this.money(p.cost)).join(', ');\n\
     },\n\
+    get unreadNote() {\n\
+      const files = (n) => window.UsageChart.plural(n, 'file') + ' unread, ';\n\
+      return [this.missed && files(this.missed) + 'left out', this.old && files(this.old) + 'shown as last read'].filter(Boolean).join('; ');\n\
+    },\n\
     get unpricedNote() {\n\
       return 'No price: ' + this.r.spend.unpriced.map((u) => u.model + ' (' + window.UsageChart.plural(u.sessions, 'session') + ')').join(', ');\n\
     },\n\
@@ -85442,11 +84961,42 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       return Math.max(0, ...this.r.continue.rows.map((s) => Math.max(s.continue.cost || 0, s.continue.lapsed ? 0 : s.continue.cold || 0)));\n\
     },\n\
 \n\
+\n\
+    who(s, href, tip, more = '') {\n\
+      return `<span class=\"flex min-w-0 items-baseline gap-2\">${span('min-w-0 truncate text-base', this.name(s))} ${out(href, tip)} ${more}</span>`;\n\
+    },\n\
+    get spendRows() {\n\
+      const { rows, max } = this.r.spend;\n\
+      return rows.map((s) => rowOf('session', s.id, SPEND, s.id === row,\n\
+        [span(WHEN, dayOf(s.day)), this.who(s, this.costHref(s), \"Open the session's Cost tab\"),\n\
+          span(FACT, this.plural(this.prompts(s), 'prompt')), span(FACT, this.plural(this.reloads(s), 're-load')),\n\
+          `<span class=\"${BAR}\" data-title-tip=\"${esc(this.spendTip(s))}\">${this.bar(s.parts, max)}</span>`, span(FIG, this.money(s.cost))])).join('');\n\
+    },\n\
+    get continueHtml() {\n\
+      return this.continueRows.map((s) => {\n\
+        const c = s.continue, cost = c.cost == null ? 'no price' : this.money(c.cost);\n\
+        return rowOf('session', s.id, CONT, s.id === row,\n\
+          [span(WHEN, this.ago(c.t)), this.who(s, this.sessionHref(s), 'Open the session', span(WHEN + ' ml-auto shrink-0', this.tok(c.context))),\n\
+            `<span class=\"${BAR} @2xl:col-start-4\">${this.continueBar(s)}</span>`, span(FIG + ' @2xl:col-start-5' + (c.cost == null ? ' text-base-content/50' : ''), cost),\n\
+            this.warm(s) && `<span class=\"col-span-full whitespace-nowrap text-right text-base tabular-nums text-base-content/70 @2xl:col-span-1 @2xl:col-start-3 @2xl:row-start-1\" data-usage-ahead>${esc(this.ahead(s))}</span>`]);\n\
+      }).join('');\n\
+    },\n\
+    get compactionRows() {\n\
+      const dim = (t) => span('text-base-content/60', t);\n\
+      return this.r.compactions.rows.map((c) => rowOf('compaction', c.name, COMP, c.name === pick,\n\
+        [span(WHEN, dayOf(c.at)), this.who(c, this.compactionHref(c), 'Open the summary'),\n\
+          `<span class=\"text-right text-base tabular-nums @2xl:order-2\">${c.calls == null ? '' : count(c.calls) + dim(c.calls === 1 ? ' call' : ' calls')}</span>`,\n\
+          `<span class=\"col-span-3 grid grid-cols-[minmax(0,1fr)_5.5rem_7.5rem] items-baseline gap-x-2 text-base tabular-nums @2xl:contents\">`\n\
+          + span('@2xl:order-1 @2xl:text-right', this.tok(c.before) + ' → ' + this.tok(c.after))\n\
+          + ` <span class=\"text-right @2xl:order-3\" data-title-tip=\"${esc(this.evenTip(c))}\">${c.cost == null ? 'no price' : dim('≈ ') + esc(this.money(c.cost))}</span>`\n\
+          + ` <span class=\"text-right @2xl:order-4\">${c.saved == null ? '' : span('font-medium', this.money(c.saved)) + dim(' saved')}</span></span>`])).join('');\n\
+    },\n\
+\n\
  \n\
 \n\
     bar(parts, max) {\n\
       const t = this.tone;\n\
-      return PARTS.map((p) => `<span class=\"h-full ${t[p.key]}\" data-usage-part=\"${p.key}\" style=\"width:${this.width(parts[p.key], max)}%\"></span>`).join('');\n\
+      return PARTS.map((p) => `<span class=\"h-full ${t[p.key]}${part && p.key !== part ? ' opacity-25' : ''}\" data-usage-part=\"${p.key}\" style=\"width:${this.width(parts[p.key], max)}%\"></span>`).join('');\n\
     },\n\
  \n\
 \n\
@@ -85471,15 +85021,15 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     markPart(root, key) {\n\
       for (const x of root.querySelectorAll('[data-usage-part]')) x.classList.toggle('opacity-25', !!key && x.getAttribute('data-usage-part') !== key);\n\
     },\n\
-    partOver(e) { this.markPart(e.currentTarget, this.partOf(e) || this._part || ''); },\n\
-    partLeave(e) { this.markPart(e.currentTarget, this._part || ''); },\n\
+    partOver(e) { this.markPart(e.currentTarget, this.partOf(e) || part || ''); },\n\
+    partLeave(e) { this.markPart(e.currentTarget, part || ''); },\n\
     partTap(e) {\n\
       if (!(e.target instanceof Element) || e.target.closest('[data-usage-out]')) return;\n\
       const key = this.partOf(e);\n\
  \n\
       if (!key && e.target.closest('[data-usage-session]')) return;\n\
-      this._part = key && key !== this._part ? key : '';\n\
-      this.markPart(e.currentTarget, this._part);\n\
+      part = key && key !== part ? key : '';\n\
+      this.markPart(e.currentTarget, part);\n\
     },\n\
 \n\
  \n\
@@ -85493,11 +85043,14 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     },\n\
     rowTap(e) {\n\
       const t = e.target instanceof Element ? e.target : null;\n\
-      const row = t?.closest('[data-usage-session]');\n\
-      if (!row || t.closest('[data-usage-out], [data-usage-part]')) return;\n\
-      const on = !row.hasAttribute('data-usage-marked');\n\
+      const el = t?.closest('[data-usage-session]');\n\
+      if (!el) return;\n\
+      const id = el.getAttribute('data-usage-session');\n\
+      if (t.closest('[data-usage-out]')) return this.openSession([...this.r.spend.rows, ...this.r.continue.rows].find((s) => s.id === id), e, this.pane === 'spend' ? 'cost' : '');\n\
+      if (t.closest('[data-usage-part]')) return;\n\
+      row = el.hasAttribute('data-usage-marked') ? '' : id;\n\
       for (const x of e.currentTarget.querySelectorAll('[data-usage-marked]')) this.setMark(x, false);\n\
-      this.setMark(row, on);\n\
+      if (row) this.setMark(el, true);\n\
     },\n\
 \n\
  \n\
@@ -85510,10 +85063,10 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       e.preventDefault();\n\
       document.dispatchEvent(new CustomEvent('web-tools:open-session', { detail: { id: s.short, day: s.day, ...(pane ? { pane } : {}) } }));\n\
     },\n\
-    openCompaction(c, e) {\n\
+    openCompaction(name, e) {\n\
       if (e.metaKey || e.ctrlKey || e.shiftKey || !this.cfg?.openCompaction) return;\n\
       e.preventDefault();\n\
-      this.cfg.openCompaction(c.name);\n\
+      this.cfg.openCompaction(name);\n\
     },\n\
 \n\
  \n\
@@ -85522,8 +85075,8 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
     drawScatter(host, r) {\n\
       if (!r || !host) return;\n\
-      if (!this._size && window.ResizeObserver) this._size = new ResizeObserver((es) => { for (const e of es) this.paintScatter(e.target); });\n\
-      if (host !== this._scatter) { this._scatter && this._size?.unobserve(this._scatter); this._scatter = host; this._size?.observe(host); }\n\
+      if (!size && window.ResizeObserver) size = new ResizeObserver((es) => { for (const e of es) this.paintScatter(e.target); });\n\
+      if (host !== plot) { plot && size?.unobserve(plot); plot = host; size?.observe(host); }\n\
       host._w = 0;\n\
       requestAnimationFrame(() => this.paintScatter(host));\n\
     },\n\
@@ -85534,25 +85087,25 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       host._w = w;\n\
       host.innerHTML = scatter(this.r.compactions, w, { ph: w < PLOT.at ? PLOT.narrow : PLOT.wide, name: (c) => this.name(c) });\n\
  \n\
-      this._marked = null;\n\
-      this.markCompaction(this._pick || '');\n\
+      mark = null;\n\
+      this.markCompaction(pick || '');\n\
     },\n\
  \n\
 \n\
     markCompaction(name) {\n\
-      if (name === this._marked) return;\n\
-      this._marked = name;\n\
-      const host = this._scatter, list = this.$refs.comps;\n\
-      const mark = host?.querySelector('[data-usage-mark]');\n\
+      if (name === mark) return;\n\
+      mark = name;\n\
+      const host = plot, list = this.$refs.comps;\n\
+      const ring = host?.querySelector('[data-usage-mark]');\n\
       const dot = name ? [...(host?.querySelectorAll('[data-usage-dot]') || [])].find((d) => d.getAttribute('data-usage-dot') === name) : null;\n\
-      if (mark) {\n\
+      if (ring) {\n\
         const c = dot?.querySelector('circle');\n\
-        if (c) { mark.setAttribute('cx', c.getAttribute('cx')); mark.setAttribute('cy', c.getAttribute('cy')); }\n\
-        mark.setAttribute('visibility', c ? 'visible' : 'hidden');\n\
+        if (c) { ring.setAttribute('cx', c.getAttribute('cx')); ring.setAttribute('cy', c.getAttribute('cy')); }\n\
+        ring.setAttribute('visibility', c ? 'visible' : 'hidden');\n\
       }\n\
       for (const row of list?.querySelectorAll('[data-usage-marked]') || []) this.setMark(row, false);\n\
-      const row = name ? [...(list?.querySelectorAll('[data-usage-compaction]') || [])].find((x) => x.getAttribute('data-usage-compaction') === name) : null;\n\
-      if (row) this.setMark(row, true);\n\
+      const at = name ? [...(list?.querySelectorAll('[data-usage-compaction]') || [])].find((x) => x.getAttribute('data-usage-compaction') === name) : null;\n\
+      if (at) this.setMark(at, true);\n\
     },\n\
  \n\
  \n\
@@ -85562,14 +85115,14 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       const name = e.target instanceof Element ? e.target.closest('[data-usage-compaction]')?.getAttribute('data-usage-compaction') : '';\n\
       if (name) this.markCompaction(name);\n\
     },\n\
-    unhover() { this.markCompaction(this._pick || ''); },\n\
+    unhover() { this.markCompaction(pick || ''); },\n\
 \n\
  \n\
  \n\
     dotTap(e) {\n\
       const dot = this.dotOf(e);\n\
-      this._pick = dot ? dot.getAttribute('data-usage-dot') : '';\n\
-      this.markCompaction(this._pick);\n\
+      pick = dot ? dot.getAttribute('data-usage-dot') : '';\n\
+      this.markCompaction(pick);\n\
       if (dot) window.TitleTip?.open?.(dot);\n\
     },\n\
 \n\
@@ -85577,11 +85130,13 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     compTap(e) {\n\
       const t = e.target instanceof Element ? e.target : null;\n\
       const name = t?.closest('[data-usage-compaction]')?.getAttribute('data-usage-compaction');\n\
-      if (!name || t.closest('[data-usage-out]')) return;\n\
-      this._pick = name === this._pick ? '' : name;\n\
-      this.markCompaction(this._pick);\n\
+      if (!name) return;\n\
+      if (t.closest('[data-usage-out]')) return this.openCompaction(name, e);\n\
+      pick = name === pick ? '' : name;\n\
+      this.markCompaction(pick);\n\
     },\n\
-  })));\n\
+  };\n\
+  }));\n\
 })();\n\
 ",
   "lib/alpineComponents/tools.js": "document.addEventListener('alpine:init', function() {\n\
@@ -85640,8 +85195,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       { k: 'operational', n: 'Operational', i: 'ph-gauge', tip: 'How the system works: maps, dashboards, reports' },\n\
       { k: 'tool', n: 'Tool', i: 'ph-wrench', tip: 'A utility, such as the diff tool' },\n\
     ];\n\
- \n\
-\n\
     const SCHEMES = {\n\
       three: { n: 'Three', kinds: KINDS },\n\
       two: { n: 'Two', kinds: [\n\
@@ -85659,6 +85212,8 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         : ({ subject: 'domain', system: 'operational' })[r.kind] || r.kind;\n\
       return ({ subject: 'domain', system: 'operational', reference: 'operational' })[r.kind] || r.kind;\n\
     };\n\
+ \n\
+\n\
     const SYSTEM_REPOS = /^mehrlander\\/(web-tools|web-tools-private|home)$/;\n\
     const TOOL_WORDS = /\\b(diff|tool|transform|convert|compress|shorter|render|viewer|editor|picker|generator|helper|playground|clipboard)/i;\n\
     const OPS_WORDS = /\\b(map|atlas|dashboard|report|board|status|growth|session|program|monitor|audit|approve|compaction|entit|inventory|census|activity)/i;\n\
@@ -85677,8 +85232,11 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
 \n\
     const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
+    const WHERE = 'alpineComponents/tools.js';\n\
+ \n\
+    let utilities = null, catalog = null;\n\
     return {\n\
-      description: 'Content view (?view=content, the Tools view until 2026-12-14): every page the estate\\'s manifests declare, plus the hub utilities named in docs/tools.csv, grouped by repo in a list beside a live preview of the selected page, filtered by kind (domain, operational, tool; declared or inferred); an on-demand scan lists undeclared pages.',\n\
+      description: 'Content view (?view=content): every page the estate\\'s manifests declare, plus the hub utilities named in docs/tools.csv, grouped by repo in a list beside a live preview of the selected page, filtered by kind (domain, operational, tool; declared or inferred); an on-demand scan lists undeclared pages.',\n\
       KINDS,\n\
       SCHEMES,\n\
       get schemeKinds(){ return SCHEMES[this.scheme].kinds; },\n\
@@ -85702,29 +85260,30 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
             <button class=\"btn btn-xs btn-ghost border border-base-300 font-normal\" @click=\"scanUndeclared()\" :disabled=\"!!scanning\">\n\
               <i class=\"ph ph-file-dashed\"></i>\n\
               <span x-text=\"scanning ? 'Scanning ' + scanning : (scanned ? undeclaredTotal + ' undeclared' : 'Find undeclared')\"></span>\n\
+              <span data-unscanned :class=\"unscanned ? '' : 'hidden'\" :data-title-tip=\"unscanned?.tip\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unscanned?.text\"></span></span>\n\
             </button>\n\
           </div>\n\
           <div class=\"flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]\" data-part=\"kinds\" data-at=\"content-kinds\">\n\
             <span class=\"text-xs text-base-content/50 mr-1 w-8\">Kind</span>\n\
             <button class=\"btn btn-xs rounded-full font-normal\" :class=\"!kind ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                    @click=\"kind = ''\">All <span class=\"font-mono opacity-60\" x-text=\"declaredCount\"></span></button>\n\
+                    @click=\"kind = ''\">All <span class=\"font-mono opacity-60\" x-text=\"kindCount()\"></span></button>\n\
             <template x-for=\"k in schemeKinds\" :key=\"k.k\">\n\
               <button class=\"btn btn-xs rounded-full font-normal gap-1\" :class=\"kind === k.k ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                      :title=\"k.tip\" @click=\"kind = kind === k.k ? '' : k.k\" :data-kind=\"k.k\">\n\
+                      :data-title-tip=\"k.tip\" @click=\"kind = kind === k.k ? '' : k.k\" :data-kind=\"k.k\">\n\
                 <i class=\"ph\" :class=\"k.i\"></i><span x-text=\"k.n\"></span>\n\
                 <span class=\"font-mono opacity-60\" x-text=\"kindCount(k.k)\"></span>\n\
               </button>\n\
             </template>\n\
             <span class=\"mx-1 h-4 w-px shrink-0 bg-base-300\"></span>\n\
             <button class=\"btn btn-xs rounded-full font-normal gap-1 italic\" :class=\"onlyInferred ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                    title=\"Only pages that declare no kind (pages[].kind), whose kind is inferred\" @click=\"onlyInferred = !onlyInferred\" data-at=\"content-inferred\">\n\
+                    data-title-tip=\"Only pages that declare no kind (pages[].kind), whose kind is inferred\" @click=\"onlyInferred = !onlyInferred\" data-at=\"content-inferred\">\n\
               Inferred <span class=\"font-mono opacity-60 not-italic\" x-text=\"inferredCount\"></span></button>\n\
           </div>\n\
           <div class=\"flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]\" data-part=\"schemes\" data-at=\"content-schemes\">\n\
-            <span class=\"text-xs text-base-content/50 mr-1 w-8\" title=\"Which set of kinds sorts the list (?kinds=): inquiry top-level-views, question 1\">Set</span>\n\
+            <span class=\"text-xs text-base-content/50 mr-1 w-8\" data-title-tip=\"Which set of kinds sorts the list (?kinds=): inquiry top-level-views, question 1\">Set</span>\n\
             <template x-for=\"[k, sc] in Object.entries(SCHEMES)\" :key=\"k\">\n\
               <button class=\"btn btn-xs rounded-full font-normal gap-1\" :class=\"scheme === k ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                      @click=\"setScheme(k)\" :data-scheme=\"k\" :title=\"sc.kinds.map(x => x.n).join(', ')\">\n\
+                      @click=\"setScheme(k)\" :data-scheme=\"k\" :data-title-tip=\"sc.kinds.map(x => x.n).join(', ')\">\n\
                 <span x-text=\"sc.n\"></span><span class=\"opacity-60\" x-text=\"sc.kinds.length + ' kinds'\"></span></button>\n\
             </template>\n\
           </div>\n\
@@ -85742,7 +85301,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
           </div>\n\
 \n\
           <div x-show=\"loading\" class=\"flex justify-center py-12\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
-          <div x-show=\"err\" class=\"text-base text-error font-mono\" x-text=\"err\"></div>\n\
+          <div data-content-unread class=\"text-base\" :class=\"unread ? '' : 'hidden'\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unread\"></span></div>\n\
 \n\
           <div x-show=\"!loading\" class=\"flex-1 min-h-0 grid gap-3 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] @3xl:grid-rows-1 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]\">\n\
             <div class=\"min-h-0 overflow-y-auto border border-base-300 rounded-box outline-none\" tabindex=\"0\"\n\
@@ -85760,7 +85319,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
                       <i class=\"ph shrink-0\" :class=\"r.undeclared ? 'ph-file-dashed text-base-content/40' : r.icon + ' text-base-content/50'\"></i>\n\
                       <span class=\"truncate\" :class=\"r.undeclared && 'font-mono text-sm text-base-content/60'\" x-text=\"r.title\"></span>\n\
                       <span x-show=\"!r.undeclared\" class=\"ml-auto shrink-0 text-xs text-base-content/40\" :class=\"r.kindInferred && 'italic'\"\n\
-                            :title=\"r.kindInferred ? 'Inferred; the page declares no kind' : 'Declared in the manifest'\" x-text=\"kindOf(r)\"></span>\n\
+                            :data-title-tip=\"r.kindInferred ? 'Inferred; the page declares no kind' : 'Declared in the manifest'\" x-text=\"kindOf(r)\"></span>\n\
                     </button>\n\
                   </template>\n\
                 </div>\n\
@@ -85777,7 +85336,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
                       <span x-text=\"current.title\"></span>\n\
                     </span>\n\
                     <span x-show=\"!current.undeclared\" class=\"badge badge-sm badge-ghost gap-1\" :class=\"current.kindInferred && 'italic'\" data-at=\"content-kind\"\n\
-                          :title=\"current.kindInferred ? 'Inferred; the page declares no kind (pages[].kind)' : 'Declared in the manifest (pages[].kind)'\"\n\
+                          :data-title-tip=\"current.kindInferred ? 'Inferred; the page declares no kind (pages[].kind)' : 'Declared in the manifest (pages[].kind)'\"\n\
                           x-text=\"kindOf(current) + (current.kindInferred ? ', inferred' : '')\"></span>\n\
                     <a :href=\"current.sourceUrl\" target=\"_blank\" rel=\"noopener\"\n\
                        class=\"font-mono text-xs text-base-content/50 hover:text-primary truncate\"\n\
@@ -85787,8 +85346,13 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
                     <a :href=\"current.ownUrl\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-xs btn-ghost border-base-300 font-normal\"><i class=\"ph ph-arrow-square-out\"></i>Own address</a>\n\
                     <p x-show=\"current.note\" class=\"hidden @3xl:block basis-full text-sm text-base-content/70\" x-text=\"current.note\"></p>\n\
                   </div>\n\
-                  <iframe :src=\"current.previewUrl\" loading=\"lazy\" class=\"flex-1 min-h-0 w-full bg-base-100 border-0\"\n\
-                          sandbox=\"allow-scripts allow-same-origin allow-popups allow-forms\"></iframe>\n\
+\n\
+\n\
+\n\
+                  <template x-for=\"src in [current.previewUrl]\" :key=\"src\">\n\
+                    <iframe :src=\"src\" loading=\"lazy\" class=\"flex-1 min-h-0 w-full bg-base-100 border-0\"\n\
+                            sandbox=\"allow-scripts allow-same-origin allow-popups allow-forms\"></iframe>\n\
+                  </template>\n\
                 </div>\n\
               </template>\n\
             </div>\n\
@@ -85796,7 +85360,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         </div>`,\n\
 \n\
       loading: false,\n\
-      err: '',\n\
+      unread: '',\n\
       q: '',\n\
       pageRepo: '',\n\
       kind: '',\n\
@@ -85810,8 +85374,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       undeclared: {},\n\
       scanning: '',\n\
       scanned: false,\n\
-\n\
-      pageIdentity: {},\n\
+      unscanned: null,\n\
 \n\
       init(){\n\
 \n\
@@ -85830,9 +85393,10 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         this.$el.innerHTML = this.template;\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
         asJob('Content: pages', 'arrival', () => this.load());\n\
+ \n\
+        this.$watch(() => window.__app?.estateConfigs, () => this.build());\n\
       },\n\
 \n\
-      MANIFEST,\n\
  \n\
       previewUrl(repo, ref, path, query){\n\
         const shell = window.__app;\n\
@@ -85862,7 +85426,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
           icon: pg.icon || 'ph-browser',\n\
           path: t.path,\n\
           page: t.repo + ':' + t.path,\n\
-          appHref: pg.fullApp ? own : '?app=' + t.repo + (t.ref ? '@' + t.ref : '') + ':' + t.path,\n\
+          appHref: pg.fullApp ? own : '?app=' + t.repo + (t.ref ? '@' + t.ref : '') + ':' + t.path + (query ? '&on=' + encodeURIComponent(query) : ''),\n\
           ownUrl: own,\n\
           previewUrl: pg.fullApp ? own : this.previewUrl(t.repo, t.ref, t.path, query),\n\
           sourceUrl: window.RepoAddress.github.blob(t.repo, t.ref || 'main', t.path),\n\
@@ -85872,53 +85436,56 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         };\n\
       },\n\
 \n\
+ \n\
+ \n\
       async load(){\n\
         this.loading = true;\n\
-        this.err = '';\n\
-        const shell = window.__app;\n\
-        try {\n\
+        const shell = window.__app, unread = [];\n\
+        try { await shell?.appViewsReady; } catch {}\n\
+        this.build();\n\
+        this.loading = !this.rows.length;\n\
+        const gh = new window.GH({ token: window.TOKEN, repo: HUB });\n\
+        const read = async (path, what) => {\n\
+          try { return window.Csv.rows((await gh.get(path)).text); }\n\
+          catch (e) { window.__note?.(e, { where: WHERE, why: 'the ' + what + ' are missing' }); unread.push(what + ' (' + window.GH.why(e) + ')'); return null; }\n\
+        };\n\
+        [utilities, catalog] = await Promise.all([read(MANIFEST, 'hub utilities'), read('pages/pages.csv', 'titles of hub utilities')]);\n\
+        if (shell?.estateReposErr) unread.push('declared pages (' + shell.estateReposErr + ')');\n\
+        this.unread = unread.length ? 'Not read: ' + unread.join(', ') : '';\n\
+        this.build();\n\
+        this.loading = false;\n\
+      },\n\
+      build(){\n\
+        const shell = window.__app, configs = shell?.estateConfigs || {};\n\
+        const hidden = shell?.resolveHidden ? shell.resolveHidden(configs[shell.REGISTRY_REPO]) : new Set();\n\
+        const marks = Object.fromEntries((shell?.estateRepos || []).map(r => [r.repo, r]));\n\
+ \n\
 \n\
- \n\
-          const gh = new window.GH({ token: window.TOKEN, repo: HUB });\n\
-          const [manifest, pages] = await Promise.all([\n\
-            gh.get(MANIFEST),\n\
-            gh.get('pages/pages.csv').catch(() => null),\n\
-          ]);\n\
-          this.pageIdentity = pages ? Object.fromEntries(\n\
-            window.Csv.rows(pages.text).map(p => ['pages/' + p.href, { title: p.title, note: p.note }])) : {};\n\
-          if (shell) { try { await shell.appViewsReady; } catch {} }\n\
-          const configs = shell?.estateConfigs || {};\n\
-          const hidden = shell?.resolveHidden ? shell.resolveHidden(configs[shell.REGISTRY_REPO]) : new Set();\n\
-          const marks = Object.fromEntries((shell?.estateRepos || []).map(r => [r.repo, r]));\n\
- \n\
-\n\
-          const rows = [], seen = new Set();\n\
-          const add = r => { if (!seen.has(r.key)) { seen.add(r.key); rows.push(r); } };\n\
-          for (const [repo, cfg] of Object.entries(configs)) {\n\
-            if (hidden.has(repo) || !Array.isArray(cfg?.pages)) continue;\n\
-            for (const pg of cfg.pages) {\n\
-              if (!pg?.path) continue;\n\
-              const t = window.RepoAddress.parse(pg.path) || { repo, ref: '', path: pg.path };\n\
-              add(this.row(repo, cfg, marks[repo], t, pg));\n\
-            }\n\
+        const rows = [], seen = new Set();\n\
+        const add = r => { if (!seen.has(r.key)) { seen.add(r.key); rows.push(r); } };\n\
+        for (const [repo, cfg] of Object.entries(configs)) {\n\
+          if (hidden.has(repo) || !Array.isArray(cfg?.pages)) continue;\n\
+          for (const pg of cfg.pages) {\n\
+            if (!pg?.path) continue;\n\
+            const t = window.RepoAddress.parse(pg.path) || { repo, ref: '', path: pg.path };\n\
+            add(this.row(repo, cfg, marks[repo], t, pg));\n\
           }\n\
-          for (const it of window.Csv.rows(manifest.text)) {\n\
-            const t = window.RepoAddress.parse(it.path) || { repo: HUB, ref: '', path: it.path };\n\
+        }\n\
+        const titles = new Map((catalog || []).map(p => ['pages/' + p.href, p]));\n\
+        for (const it of utilities || []) {\n\
+          const t = window.RepoAddress.parse(it.path) || { repo: HUB, ref: '', path: it.path };\n\
  \n\
-            if (rows.some(r => r.page === t.repo + ':' + t.path)) continue;\n\
-            const id = t.repo === HUB ? this.pageIdentity[t.path] : null;\n\
-            add(this.row(t.repo, configs[t.repo], marks[t.repo], t,\n\
-              { title: id?.title, note: id?.note, icon: it.icon || 'ph-wrench', order: 100, kind: it.kind }, true));\n\
-          }\n\
-          this.rows = rows;\n\
-          if (!this.sel && this.flat.length) this.sel = this.flat[0].key;\n\
-        } catch (e) {\n\
-          this.err = 'Could not load the page list: ' + (e?.message || e);\n\
-        } finally { this.loading = false; }\n\
+          if (rows.some(r => r.page === t.repo + ':' + t.path)) continue;\n\
+          const id = t.repo === HUB ? titles.get(t.path) : null;\n\
+          add(this.row(t.repo, configs[t.repo], marks[t.repo], t,\n\
+            { title: id?.title, note: id?.note, icon: it.icon || 'ph-wrench', order: 100, kind: it.kind }, true));\n\
+        }\n\
+        this.rows = rows;\n\
+        if (!this.sel && this.flat.length) this.sel = this.flat[0].key;\n\
       },\n\
 \n\
       get declaredCount(){ return this.rows.length; },\n\
-      kindCount(k){ return this.rows.filter(r => this.kindOf(r) === k && (!this.pageRepo || r.repo === this.pageRepo)).length; },\n\
+      kindCount(k){ return this.rows.filter(r => (!k || this.kindOf(r) === k) && (!this.pageRepo || r.repo === this.pageRepo)).length; },\n\
       get inferredCount(){ return this.rows.filter(r => r.kindInferred && (!this.pageRepo || r.repo === this.pageRepo)).length; },\n\
  \n\
       get groups(){\n\
@@ -85966,28 +85533,37 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
           .find(e => e.dataset.key === this.sel)?.scrollIntoView?.({ block: 'nearest' }));\n\
       },\n\
 \n\
+ \n\
+ \n\
 \n\
-\n\
+ \n\
       async scanUndeclared(){\n\
         if (this.scanning) return;\n\
-        const declared = new Set(this.rows.map(r => r.page));\n\
-        for (const href of Object.keys(this.pageIdentity)) declared.add(HUB + ':' + href);\n\
-        const found = {};\n\
-        for (const g of this.groups) {\n\
-          this.scanning = g.short;\n\
+        const declared = new Set([...this.rows.map(r => r.page), ...(catalog || []).map(p => HUB + ':pages/' + p.href)]);\n\
+        const found = {}, unread = [], queue = [...this.groups];\n\
+        const scan = async ({ repo, short }) => {\n\
+          this.scanning = short;\n\
           try {\n\
-            const gh = new window.GH({ token: window.TOKEN, repo: g.repo });\n\
-            const res = await gh.req('git/trees/HEAD?recursive=1');\n\
-            if (res.truncated) continue;\n\
+            if (repo === HUB && !catalog) throw new Error('pages/pages.csv, which declares its pages, was not read');\n\
+            const res = await new window.GH({ token: window.TOKEN, repo }).req('git/trees/HEAD?recursive=1');\n\
+            if (res.truncated) throw new Error('GitHub cut its list of files short');\n\
             const list = (res.tree || [])\n\
               .filter(e => e.type === 'blob' && /\\.html?$/i.test(e.path) && !NOT_PAGES.test(e.path))\n\
               .map(e => e.path)\n\
-              .filter(path => !declared.has(g.repo + ':' + path))\n\
+              .filter(path => !declared.has(repo + ':' + path))\n\
               .sort();\n\
-            if (list.length) found[g.repo] = list;\n\
-          } catch {}\n\
-        }\n\
+            if (list.length) found[repo] = list;\n\
+          } catch (e) {\n\
+            unread.push({ id: repo, error: window.GH.why(e) });\n\
+            window.__note?.(e, { where: WHERE, why: 'the undeclared pages of ' + repo + ' are not counted' });\n\
+          }\n\
+        };\n\
+        this.unscanned = null;\n\
+        await asJob('Content: undeclared pages', 'tap', () => Promise.all(Array.from({ length: 4 }, async () => {\n\
+          for (let g; (g = queue.shift());) await scan(g);\n\
+        })));\n\
         this.undeclared = found;\n\
+        this.unscanned = window.GH.leftOut(unread, 'repo');\n\
         this.scanning = '';\n\
         this.scanned = true;\n\
       },\n\
@@ -85998,7 +85574,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
   "lib/alpineComponents/traffic-view.js": "\n\
 \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -86006,6 +85582,8 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -86015,7 +85593,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
  \n\
  \n\
-\n\
  \n\
 \n\
 \n\
@@ -86053,7 +85630,7 @@ function registerTrafficView() {\n\
     const PAGE_ALIAS = { day: 'history', stored: 'history', tab: 'live' };\n\
     const VALID_PAGES = ['now', 'history', 'live', 'routes', 'browser'];\n\
     const T = () => window.Traffic;\n\
-    const LIMIT = { jobs: 24, calls: 50, flags: 8, stored: 60, minutes: 60, nowCallers: 25, callers: 15, routes: 40 };\n\
+    const LIMIT = { jobs: 24, calls: 50, flags: 8, stored: 60, minutes: 60, nowCallers: 25, callers: 15, routes: 40, scripts: 5 };\n\
     const more = (n, lim, step) => `\n\
                 <button type=\"button\" x-show=\"${n} > ${lim}\" class=\"w-full text-left px-1.5 py-0.5 border-t border-base-200 font-mono text-[11px] text-base-content/60 hover:bg-base-200/60 cursor-pointer\"\n\
                         @click=\"${lim} += ${step}\" x-text=\"'Show ' + Math.min(${step}, ${n} - ${lim}) + ' more of ' + ${n}.toLocaleString()\"></button>`;\n\
@@ -86085,6 +85662,15 @@ function registerTrafficView() {\n\
     let jobNames = new Map();\n\
     let from = window, heard = [];\n\
     const decoded = new Map();\n\
+ \n\
+ \n\
+\n\
+    let laneAt = 0, perfAt = 0, tick = 0, readT = 0, readAt = 0, readGap = 1000, stale = false, storedReq = 0;\n\
+    let ro = null, tipWire = null, tipEl = null;\n\
+    const on = {};\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/traffic-view.js', why });\n\
+ \n\
+    const SCROLL = 'data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain';\n\
 \n\
 \n\
  \n\
@@ -86114,8 +85700,23 @@ function registerTrafficView() {\n\
                       <span x-show=\"bar(${r}, 'wire', false)\" class=\"bg-primary/50 rounded-r-[2px]\" :style=\"'width:' + bar(${r}, 'wire', false) + '%'\"></span>\n\
                     </span>\n\
                   </span>`;\n\
-    const clockTime = (t) => { try { return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch (e) { return ''; } };\n\
-    const ago = (ms) => {\n\
+ \n\
+    const storedChips = `\n\
+                    <div x-show=\"canRead() && stored?.files?.length\" class=\"flex flex-wrap content-start gap-1 min-w-0\">\n\
+                      <template x-for=\"f in storedFilesShown()\" :key=\"f.name\">\n\
+                        <button type=\"button\" class=\"btn btn-xs font-mono font-normal max-w-full cursor-pointer\" data-stored-file\n\
+                                :class=\"storedPick?.key === 'file:' + f.name ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
+                                :data-title-tip=\"f.name\" @click=\"openStoredFile(f)\">\n\
+                          <span class=\"truncate\" x-text=\"spanWhen(f.from, f.to + 60000)\"></span>\n\
+                          <span class=\"opacity-60 truncate\" x-text=\"f.browser\"></span>\n\
+                        </button>\n\
+                      </template>\n\
+                      <button type=\"button\" x-show=\"!storedAll && stored?.files?.length > 6\" class=\"btn btn-xs btn-ghost cursor-pointer\"\n\
+                              @click=\"storedAll = true\" x-text=\"'+' + ((stored?.files?.length || 0) - 6) + ' more'\"></button>\n\
+                    </div>`;\n\
+    const clockTime = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });\n\
+ \n\
+    const wait = (ms) => {\n\
       const s = Math.max(0, Math.round(ms / 1000));\n\
       if (s < 60) return s + 's';\n\
       const m = Math.round(s / 60);\n\
@@ -86129,8 +85730,9 @@ function registerTrafficView() {\n\
       rows: { jobs: [], free: [] }, tt: {}, shown: [],\n\
       files: null, fileRows: [], load: null,\n\
       range: 'day', ranges: [], bins: [], scaleMax: 0, marks: [], start: null,\n\
+      inApp: !!window.__app?.goHere,\n\
       browserName: window.BrowserKind ? window.BrowserKind.name() : 'this browser',\n\
-      tip: null, tipAt: { x: 0, y: 0, w: 0 }, tipClose: '',\n\
+      tip: null, tipAt: '',\n\
       maxCalls: 0, maxWire: 0, callMax: 0,\n\
       now: Date.now(),\n\
       selected: '',\n\
@@ -86144,7 +85746,7 @@ function registerTrafficView() {\n\
       navRows: [], routeLimit: LIMIT.routes,\n\
       jobLimit: LIMIT.jobs, callLimit: LIMIT.calls, flagLimit: LIMIT.flags,\n\
       storedLimit: LIMIT.stored, minuteLimit: LIMIT.minutes,\n\
-      nowCallerLimit: LIMIT.nowCallers, callerLimit: LIMIT.callers,\n\
+      nowCallerLimit: LIMIT.nowCallers, callerLimit: LIMIT.callers, scriptLimit: LIMIT.scripts,\n\
       page: 'now',\n\
       compact: false, narrow: false, tall: false, wide: false,\n\
       nowSub: 'counter', historySub: 'lane', liveSub: 'jobs', browserSub: 'page',\n\
@@ -86176,9 +85778,9 @@ function registerTrafficView() {\n\
 \n\
 \n\
           <template x-if=\"page === 'now'\">\n\
-            <div class=\"flex-1 min-h-0 min-w-0 grid gap-x-3 gap-y-1.5\" :class=\"mode === 'side' ? 'grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]' : (mode === 'stack' ? 'grid-rows-[auto_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]')\" data-traffic-page=\"now\">\n\
+            <div class=\"flex-1 min-h-0 min-w-0 grid gap-x-3 gap-y-1.5\" :class=\"mode === 'side' ? 'grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]'\" data-traffic-page=\"now\">\n\
               ${seg('nowSub', [['counter', 'Counter'], ['callers', 'Callers']])}\n\
-              <div x-show=\"!split || nowSub === 'counter'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain grid gap-1.5 content-start min-w-0\" data-scroll-area>\n\
+              <div x-show=\"!split || nowSub === 'counter'\" data-scroll-area class=\"${SCROLL} grid gap-1.5 content-start min-w-0\">\n\
                 <div x-show=\"budget()\" class=\"grid gap-0.5\" data-budget>\n\
                   <div class=\"flex items-baseline gap-x-2 gap-y-0.5 flex-wrap font-mono text-[11px] tabular-nums\">\n\
                     <span class=\"font-sans text-xs font-medium\" x-text=\"budget() ? budget().used.toLocaleString() + ' of ' + budget().limit.toLocaleString() : ''\"></span>\n\
@@ -86223,7 +85825,7 @@ function registerTrafficView() {\n\
                 </div>\n\
               </div>\n\
 \n\
-              <div x-show=\"!split || nowSub === 'callers'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain grid gap-1 content-start min-w-0\" data-scroll-area>\n\
+              <div x-show=\"!split || nowSub === 'callers'\" data-scroll-area class=\"${SCROLL} grid gap-1 content-start min-w-0\">\n\
                 <template x-for=\"f in hourFlags()\" :key=\"f.t + f.key\">\n\
                   <div class=\"grid grid-cols-[0.875rem_minmax(0,1fr)] gap-x-1.5 items-baseline pl-1.5 py-0.5 border-l-2 border-warning\" data-flag>\n\
                     <i class=\"ph text-warning\" :class=\"flagIcon(f.kind)\"></i>\n\
@@ -86263,7 +85865,8 @@ function registerTrafficView() {\n\
                   </template>\n\
                 </div>\n\
                 <span class=\"${FIG}\" x-text=\"rangeFig()\"></span>\n\
-                <button type=\"button\" class=\"${DIM} hover:text-base-content hover:underline truncate min-w-0\" @click=\"window.__app?.goHere()\" x-text=\"browserName\"></button>\n\
+                <button type=\"button\" x-show=\"inApp\" class=\"${DIM} hover:text-base-content hover:underline truncate min-w-0\" @click=\"window.__app.goHere()\" x-text=\"browserName\"></button>\n\
+                <span x-show=\"!inApp\" class=\"${DIM} truncate min-w-0\" x-text=\"browserName\"></span>\n\
                 <button type=\"button\" class=\"btn btn-xs gap-1 font-mono font-normal cursor-pointer\"\n\
                         :class=\"showFlags ? 'btn-active' : (flags.length ? 'btn-warning btn-outline' : 'btn-ghost')\"\n\
                         @click=\"toggleFlags()\" data-flags-toggle\n\
@@ -86282,9 +85885,8 @@ function registerTrafficView() {\n\
               </div>\n\
 \n\
               <div x-ref=\"barTip\" x-show=\"tip\" role=\"dialog\" aria-label=\"Calls in this bar\"\n\
-                   class=\"fixed z-[1000] rounded-xl border border-base-300 bg-base-100 shadow-lg px-3 py-2 text-xs leading-5\"\n\
-                   :style=\"{ left: tipAt.x + 'px', top: tipAt.y + 'px', width: tipAt.w + 'px' }\">\n\
-                <div x-html=\"tipClose\"></div>\n\
+                   class=\"fixed z-[1000] overflow-y-auto overscroll-contain rounded-xl border border-base-300 bg-base-100 shadow-lg px-3 py-2 text-xs leading-5\"\n\
+                   :style=\"tipAt\">\n\
                 <template x-if=\"tipBar()\">\n\
                   <div class=\"grid gap-1\">\n\
                     <div class=\"flex items-center gap-2 min-w-0\">\n\
@@ -86310,7 +85912,7 @@ function registerTrafficView() {\n\
                    :class=\"mode === 'side' ? ((wide && (storedPick || showFlags)) ? 'grid-cols-[minmax(0,1.2fr)_minmax(0,0.95fr)_minmax(0,1.15fr)]' : 'grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]') : (mode === 'stack' ? 'grid-rows-[minmax(0,1.15fr)_minmax(0,1fr)]' : 'grid-rows-1')\">\n\
 \n\
 \n\
-                <div x-show=\"!split || historySub === 'lane'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain grid gap-1.5 content-start min-w-0\" data-scroll-area>\n\
+                <div x-show=\"!split || historySub === 'lane'\" data-scroll-area class=\"${SCROLL} grid gap-1.5 content-start min-w-0\">\n\
                   <div class=\"grid gap-0.5 shrink-0\">\n\
                     <div class=\"grid grid-cols-[minmax(0,1fr)_auto] gap-x-1\">\n\
                       <div class=\"relative flex items-end border-b border-base-300 cursor-pointer\" :class=\"compact ? 'h-8' : 'h-12'\" data-lane @click=\"tapLane($event)\">\n\
@@ -86359,18 +85961,7 @@ function registerTrafficView() {\n\
                       <span x-show=\"canStore()\" class=\"text-base-content/60 truncate\" x-text=\"storedSummary()\"></span>\n\
                       <span x-show=\"canRead()\" class=\"ml-auto text-base-content/50 truncate\" x-text=\"storedListFig()\"></span>\n\
                     </div>\n\
-                    <div x-show=\"canRead() && stored?.files?.length\" class=\"flex flex-wrap content-start gap-1 min-w-0\">\n\
-                      <template x-for=\"f in storedFilesShown()\" :key=\"f.name\">\n\
-                        <button type=\"button\" class=\"btn btn-xs font-mono font-normal max-w-full cursor-pointer\" data-stored-file\n\
-                                :class=\"storedPick?.key === 'file:' + f.name ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                                :data-title-tip=\"f.name\" @click=\"openStoredFile(f)\">\n\
-                          <span class=\"truncate\" x-text=\"spanWhen(f.from, f.to + 60000)\"></span>\n\
-                          <span class=\"opacity-60 truncate\" x-text=\"f.browser\"></span>\n\
-                        </button>\n\
-                      </template>\n\
-                      <button type=\"button\" x-show=\"!storedAll && stored?.files?.length > 6\" class=\"btn btn-xs btn-ghost cursor-pointer\"\n\
-                              @click=\"storedAll = true\" x-text=\"'+' + ((stored?.files?.length || 0) - 6) + ' more'\"></button>\n\
-                    </div>\n\
+${storedChips}\n\
                   </div>\n\
                 </div>\n\
 \n\
@@ -86386,7 +85977,7 @@ function registerTrafficView() {\n\
                     </div>\n\
                     <span class=\"${FIG} ml-auto\" x-text=\"callersFig()\"></span>\n\
                   </div>\n\
-                  <div class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container min-h-0 overflow-y-auto overscroll-contain\" data-scroll-area>\n\
+                  <div data-scroll-area class=\"${SCROLL} @container\">\n\
                     <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 ${CALLER_GRID} px-1.5 py-0.5 ${HEAD}\">\n\
                       <span>Caller</span><span>Calls</span>\n\
                       <span class=\"text-right\" data-title-tip=\"Answered 304 Not Modified to the app's own ETag, which GitHub does not charge\">304</span>\n\
@@ -86413,9 +86004,8 @@ function registerTrafficView() {\n\
 \n\
                 <div x-show=\"split ? (historySub === 'stored' || historySub === 'flags') : (storedPick || showFlags)\"\n\
                      class=\"min-h-0 flex flex-col min-w-0\">\n\
-                  <div x-show=\"split ? (historySub === 'stored') : !!storedPick\"\n\
-                       class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container flex-1 min-h-0 overflow-y-auto overscroll-contain\"\n\
-                       data-stored-calls data-scroll-area>\n\
+                  <div x-show=\"split ? (historySub === 'stored') : !!storedPick\" data-scroll-area class=\"${SCROLL} @container flex-1\"\n\
+                       data-stored-calls>\n\
                     <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap px-1.5 py-0.5\">\n\
                       <span class=\"${HEAD}\">Stored</span>\n\
                       <span class=\"truncate min-w-0 font-medium\" x-text=\"storedPick?.label || 'pick a file'\"></span>\n\
@@ -86433,19 +86023,8 @@ function registerTrafficView() {\n\
                     </div>\n\
                     <div x-show=\"!storedPick\" class=\"px-1.5 py-1.5 grid gap-1.5\">\n\
                       <div x-show=\"split && canStore()\" class=\"font-mono text-[11px] text-base-content/70\" x-text=\"storedSummary()\"></div>\n\
-                      <div x-show=\"split && canRead() && stored?.files?.length\" class=\"flex flex-wrap content-start gap-1 min-w-0\">\n\
-                        <template x-for=\"f in storedFilesShown()\" :key=\"'sp-' + f.name\">\n\
-                          <button type=\"button\" class=\"btn btn-xs font-mono font-normal max-w-full cursor-pointer\" data-stored-file\n\
-                                  :class=\"storedPick?.key === 'file:' + f.name ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                                  :data-title-tip=\"f.name\" @click=\"openStoredFile(f)\">\n\
-                            <span class=\"truncate\" x-text=\"spanWhen(f.from, f.to + 60000)\"></span>\n\
-                            <span class=\"opacity-60 truncate\" x-text=\"f.browser\"></span>\n\
-                          </button>\n\
-                        </template>\n\
-                        <button type=\"button\" x-show=\"!storedAll && stored?.files?.length > 6\" class=\"btn btn-xs btn-ghost cursor-pointer\"\n\
-                                @click=\"storedAll = true\" x-text=\"'+' + ((stored?.files?.length || 0) - 6) + ' more'\"></button>\n\
-                      </div>\n\
-                      <div class=\"text-base-content/50\" x-text=\"stored?.files?.length ? 'Tap a stored file or a covered lane bar to inspect its calls.' : 'No stored traffic files listed yet.'\"></div>\n\
+                      <div x-show=\"split\">${storedChips}</div>\n\
+                      <div class=\"text-base-content/50\" x-text=\"stored?.files?.length ? 'Tap a stored file or a covered lane bar to inspect its calls.' : 'Stored files: ' + storedListFig()\"></div>\n\
                     </div>\n\
                     <div x-show=\"storedBusy\" class=\"px-1.5 py-2 flex items-center gap-2 text-base-content/60\"><span class=\"loading loading-spinner loading-xs\"></span>Reading the stored file</div>\n\
                     <div x-show=\"storedErr\" class=\"px-1.5 py-2 font-mono text-[11px] text-error\" x-text=\"storedErr\"></div>\n\
@@ -86460,12 +86039,12 @@ function registerTrafficView() {\n\
                         <template x-if=\"!storedView.calls.length\"><div class=\"px-1.5 py-2 text-base-content/50\">No stored calls in this span</div></template>\n\
                         <template x-for=\"c in storedView.calls.slice(0, storedLimit)\" :key=\"c.key\">\n\
                           <div class=\"${STORED_GRID} px-1.5 py-0.5 border-t border-base-200\">\n\
-                            <span class=\"hidden @xl:block ${DIM} tabular-nums\" x-text=\"clockTime(c.t)\"></span>\n\
+                            <span class=\"hidden @xl:block ${DIM} tabular-nums\" x-text=\"dayTime(c.t)\"></span>\n\
                             <span class=\"min-w-0\">\n\
                               <span class=\"block truncate\" :data-title-tip=\"c.addr\"><span x-show=\"c.method !== 'GET'\" class=\"font-mono text-[11px] text-warning mr-1\" x-text=\"c.method\"></span><span x-text=\"c.addr\"></span></span>\n\
                               <span x-show=\"c.err\" class=\"block truncate font-mono text-[11px]\" :class=\"c.status === 0 || c.status >= 400 ? 'text-error' : 'text-base-content/50'\" x-text=\"c.err || ''\"></span>\n\
                               <span class=\"@xl:hidden block truncate ${DIM}\"\n\
-                                    x-text=\"[clockTime(c.t), storedWho(c.job), storedWho(c.view), c.code, c.hidden ? 'hidden' : '', storedMany() ? c.browser : ''].filter(Boolean).join(' · ')\"></span>\n\
+                                    x-text=\"[dayTime(c.t), storedWho(c.job), storedWho(c.view), c.code, c.hidden ? 'hidden' : '', storedMany() ? c.browser : ''].filter(Boolean).join(' · ')\"></span>\n\
                             </span>\n\
                             <span class=\"hidden @xl:block truncate ${DIM}\" x-text=\"storedWho(c.job)\"></span>\n\
                             <span class=\"hidden @xl:block truncate ${DIM}\" x-text=\"storedWho(c.view) + (storedMany() ? ' · ' + c.browser : '')\"></span>\n\
@@ -86489,7 +86068,7 @@ function registerTrafficView() {\n\
                         <template x-if=\"!storedView.minutes.length\"><div class=\"px-1.5 py-2 text-base-content/50\">No minutes in this span</div></template>\n\
                         <template x-for=\"m in storedView.minutes.slice(0, minuteLimit)\" :key=\"m.key\">\n\
                           <div class=\"${MINUTE_GRID} px-1.5 py-0.5 border-t border-base-200 font-mono text-[11px] tabular-nums\">\n\
-                            <span class=\"truncate text-base-content/60\" x-text=\"minuteTime(m.t) + (storedMany() ? ' · ' + m.browser : '')\"></span>\n\
+                            <span class=\"truncate text-base-content/60\" x-text=\"dayTime(m.t) + (storedMany() ? ' · ' + m.browser : '')\"></span>\n\
                             <span class=\"text-right text-base-content/60\" x-text=\"m.tokenUsed ?? '–'\"></span>\n\
                             <span class=\"text-right text-base-content/60\" x-text=\"m.rise ?? ''\"></span>\n\
                             <span class=\"text-right text-base-content/60\" x-text=\"m.mine\"></span>\n\
@@ -86501,9 +86080,8 @@ function registerTrafficView() {\n\
                     </template>\n\
                   </div>\n\
 \n\
-                  <div x-show=\"split ? (historySub === 'flags') : (!storedPick && showFlags)\"\n\
-                       class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] flex-1 min-h-0 overflow-y-auto overscroll-contain grid gap-1 content-start\"\n\
-                       data-tripwires data-scroll-area>\n\
+                  <div x-show=\"split ? (historySub === 'flags') : (!storedPick && showFlags)\" data-scroll-area class=\"${SCROLL} flex-1 grid gap-1 content-start\"\n\
+                       data-tripwires>\n\
                     <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-center gap-x-2 px-1.5 py-0.5\">\n\
                       <span class=\"${HEAD}\">Tripwires</span>\n\
                       <span class=\"${FIG}\" x-text=\"flags.length ? flags.length + (flags.length === 1 ? ' flag' : ' flags') + ' in 24h' : 'none in 24h'\"></span>\n\
@@ -86538,7 +86116,7 @@ function registerTrafficView() {\n\
                 <span class=\"${DIM} ml-auto\" x-text=\"'since ' + clockTime(loadedAt)\"></span>\n\
               </div>\n\
               <div class=\"flex-1 min-h-0 grid gap-x-3 gap-y-1.5\" :class=\"{ split: 'grid-rows-1', stack: 'grid-rows-[minmax(0,1fr)_minmax(0,1fr)]', side: 'grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' }[mode]\" data-pattern=\"list-detail\">\n\
-                <div x-show=\"!split || liveSub === 'jobs'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container min-h-0 overflow-y-auto overscroll-contain\" data-part=\"list\" data-scroll-area>\n\
+                <div x-show=\"!split || liveSub === 'jobs'\" data-scroll-area class=\"${SCROLL} @container\" data-part=\"list\">\n\
                   <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 ${JOB_GRID} px-1.5 py-0.5 ${HEAD}\">\n\
                     <span></span><span class=\"truncate\" x-text=\"'Since ' + clockTime(loadedAt)\"></span>\n\
                     <span class=\"hidden @2xl:block\">Why</span>\n\
@@ -86642,7 +86220,7 @@ function registerTrafficView() {\n\
                   </template>\n\
                 </div>\n\
 \n\
-                <div x-show=\"!split || liveSub === 'calls'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container min-h-0 overflow-y-auto overscroll-contain\" data-part=\"detail\" data-scroll-area>\n\
+                <div x-show=\"!split || liveSub === 'calls'\" data-scroll-area class=\"${SCROLL} @container\" data-part=\"detail\">\n\
                   <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap px-1.5 py-0.5\">\n\
                     <span class=\"${HEAD}\">Calls</span>\n\
                     <span class=\"truncate min-w-0 font-medium\" x-show=\"selected\" x-text=\"selectedLabel()\"></span>\n\
@@ -86704,7 +86282,7 @@ function registerTrafficView() {\n\
                 <kbd class=\"kbd kbd-xs font-mono text-[10px]\">Alt+H</kbd>\n\
                 <button type=\"button\" x-show=\"navRows.length\" @click=\"clearRoutes()\" class=\"btn btn-xs btn-ghost ml-auto cursor-pointer\" data-routes-clear>Clear</button>\n\
               </div>\n\
-              <div class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container flex-1 min-h-0 overflow-y-auto overscroll-contain\" data-scroll-area data-routes-list>\n\
+              <div data-scroll-area class=\"${SCROLL} @container flex-1\" data-routes-list>\n\
                 <template x-if=\"!navRows.length\">\n\
                   <div class=\"px-1.5 py-2 text-base-content/50\">No routes recorded yet. Moving between views logs each stop here.</div>\n\
                 </template>\n\
@@ -86713,7 +86291,7 @@ function registerTrafficView() {\n\
                     <li class=\"border-t border-base-200 min-w-0\">\n\
                       <button type=\"button\" @click=\"openRoute(r.href)\" data-route-item\n\
                               class=\"w-full text-left flex items-baseline gap-2 px-1.5 py-1 hover:bg-base-200/60 cursor-pointer min-w-0\">\n\
-                        <span class=\"${DIM} shrink-0 tabular-nums\" x-text=\"clockTime(r.t)\"></span>\n\
+                        <span class=\"${DIM} shrink-0 tabular-nums\" x-text=\"dayTime(r.t)\"></span>\n\
                         <span class=\"font-medium truncate min-w-0\" x-text=\"r.label || r.view || 'Web Tools'\"></span>\n\
                         <span class=\"${DIM} truncate min-w-0 flex-1\" x-text=\"shortHref(r.href)\" :data-title-tip=\"r.href\"></span>\n\
                         <span x-show=\"routeCalls(r.view) > 0\" class=\"badge badge-ghost badge-xs font-mono tabular-nums shrink-0\"\n\
@@ -86738,7 +86316,7 @@ function registerTrafficView() {\n\
           <template x-if=\"page === 'browser'\">\n\
             <div class=\"flex-1 min-h-0 min-w-0 grid gap-x-3 gap-y-1.5\" :class=\"{ side: 'grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]', stack: 'grid-rows-[minmax(0,1fr)_minmax(0,1fr)]', split: 'grid-rows-[auto_minmax(0,1fr)]' }[mode]\" data-traffic-page=\"browser\">\n\
               ${seg('browserSub', [['page', 'Page'], ['frames', 'Slow frames']])}\n\
-              <div x-show=\"!split || browserSub === 'page'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain grid gap-2 content-start min-w-0\" data-scroll-area data-browser-page>\n\
+              <div x-show=\"!split || browserSub === 'page'\" data-scroll-area class=\"${SCROLL} grid gap-2 content-start min-w-0\" data-browser-page>\n\
                 <template x-if=\"!window.BrowserPerf\"><div class=\"text-base-content/60\">This page has no browser measures (kits/browser-perf.js did not load).</div></template>\n\
                 <div x-show=\"perf\" class=\"flex items-baseline gap-2 min-w-0\" data-browser-verdict>\n\
                   <span class=\"inline-block w-2 h-2 rounded-full shrink-0\" :class=\"perf?.verdict?.tone === 'warn' ? 'bg-warning' : perf?.verdict?.tone === 'ok' ? 'bg-success' : 'bg-base-300'\"></span>\n\
@@ -86764,15 +86342,16 @@ function registerTrafficView() {\n\
                 </div>\n\
                 <div x-show=\"perf?.scripts?.length\" class=\"grid gap-0.5\" data-browser-scripts>\n\
                   <span class=\"${HEAD}\" data-title-tip=\"Time each script spent in long animation frames over the last 5 minutes (Long Animation Frames, Chrome 123+)\">Busiest in slow frames</span>\n\
-                  <template x-for=\"c in (perf?.scripts || []).slice(0, 5)\" :key=\"c.who\">\n\
+                  <template x-for=\"c in (perf?.scripts || []).slice(0, scriptLimit)\" :key=\"c.who\">\n\
                     <div class=\"grid grid-cols-[minmax(0,1fr)_4rem] gap-2 items-baseline\">\n\
                       <span class=\"truncate font-mono text-xs\" :data-title-tip=\"c.who\" x-text=\"c.who\"></span>\n\
                       <span class=\"font-mono text-xs tabular-nums text-right\" x-text=\"c.ms + ' ms'\"></span>\n\
                     </div>\n\
                   </template>\n\
+                  ${more('(perf?.scripts?.length || 0)', 'scriptLimit', 20)}\n\
                 </div>\n\
               </div>\n\
-              <div x-show=\"!split || browserSub === 'frames'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container min-h-0 overflow-y-auto overscroll-contain\" data-scroll-area data-browser-frames>\n\
+              <div x-show=\"!split || browserSub === 'frames'\" data-scroll-area class=\"${SCROLL} @container\" data-browser-frames>\n\
                 <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-baseline gap-2 px-1.5 py-1\">\n\
                   <span class=\"${HEAD}\" :data-title-tip=\"perf?.framesKind === 'tasks' ? 'Long tasks over 50 ms, last 5 minutes; this browser does not report long animation frames, so no script is named' : 'Long animation frames over 50 ms, last 5 minutes. Amber for one over 500 ms in the last minute (provisional).'\" x-text=\"perf?.framesKind === 'tasks' ? 'Long tasks' : 'Slow frames'\"></span>\n\
                   <span class=\"${FIG}\" x-text=\"(perf?.frames?.length || 0) + ' · worst ' + (perf?.worstFrame || 0) + ' ms'\"></span>\n\
@@ -86797,7 +86376,7 @@ function registerTrafficView() {\n\
       init() {\n\
         this.$el.innerHTML = this.template;\n\
         try {\n\
-          this._ro = new ResizeObserver((entries) => {\n\
+          ro = new ResizeObserver((entries) => {\n\
             for (const e of entries) if (e.target !== this.$el) this.cue(e.target);\n\
             const h = this.$el.clientHeight, w = this.$el.clientWidth;\n\
             this.compact = h < 300;\n\
@@ -86806,7 +86385,7 @@ function registerTrafficView() {\n\
             this.wide = w >= 1100;\n\
             this.cues();\n\
           });\n\
-          this._ro.observe(this.$el);\n\
+          ro.observe(this.$el);\n\
         } catch (e) {}\n\
         const want = window.__trafficWantPage;\n\
         if (want) {\n\
@@ -86816,46 +86395,45 @@ function registerTrafficView() {\n\
         }\n\
         this.read();\n\
         this.readNavHistory();\n\
-        this.listStored();\n\
-        this._onTraffic = () => this.readSoon();\n\
-        this._onVisible = () => { if (!document.hidden && this._stale) { this._stale = false; this.read(); } };\n\
-        document.addEventListener('visibilitychange', this._onVisible);\n\
+        if (this.page === 'history') this.listStored();\n\
+        on.traffic = () => this.readSoon();\n\
+        on.visible = () => { if (!document.hidden && stale) { stale = false; this.read(); } };\n\
+        document.addEventListener('visibilitychange', on.visible);\n\
         heard = [window];\n\
         const src = this.src();\n\
         if (src !== window) heard.push(src);\n\
-        for (const w of heard) { try { w.addEventListener('traffic', this._onTraffic); } catch (e) {} }\n\
-        this._onFlag = () => this.readFlags();\n\
-        window.addEventListener('traffic-flag', this._onFlag);\n\
-        this._onNavHistory = () => this.readNavHistory();\n\
-        window.addEventListener('web-tools:nav-history', this._onNavHistory);\n\
-        this._onTrafficPage = (e) => {\n\
+        for (const w of heard) { try { w.addEventListener('traffic', on.traffic); } catch (e) {} }\n\
+        on.flag = () => this.readFlags();\n\
+        window.addEventListener('traffic-flag', on.flag);\n\
+        on.nav = () => this.readNavHistory();\n\
+        window.addEventListener('web-tools:nav-history', on.nav);\n\
+        on.page = (e) => {\n\
           const k = e?.detail?.page;\n\
           if (k) { window.__trafficWantPage = ''; this.setPage(k); }\n\
         };\n\
-        window.addEventListener('web-tools:traffic-page', this._onTrafficPage);\n\
-        this._tick = setInterval(() => {\n\
+        window.addEventListener('web-tools:traffic-page', on.page);\n\
+        tick = setInterval(() => {\n\
           if (document.hidden) return;\n\
           this.now = Date.now();\n\
-          if (this.now - (this._laneAt || 0) >= 60000) this.drawLanes();\n\
-          if (this.page === 'browser' && this.now - (this._perfAt || 0) >= 2000 && this.$el.getClientRects().length) this.drawBrowser();\n\
+          if (this.now - laneAt >= 60000) this.drawLanes();\n\
+          if (this.page === 'browser' && this.now - perfAt >= 2000 && this.$el.getClientRects().length) this.drawBrowser();\n\
         }, 1000);\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
-        this._onScroll = (e) => { if (e.target?.hasAttribute?.('data-scroll-area')) this.cue(e.target); };\n\
-        this.$el.addEventListener('scroll', this._onScroll, true);\n\
+        this.$el.addEventListener('scroll', (e) => { if (e.target?.hasAttribute?.('data-scroll-area')) this.cue(e.target); }, true);\n\
         for (const k of ['browserSub', 'page', 'nowSub', 'historySub', 'liveSub', 'storedPick', 'storedTab', 'callerRange', 'showFlags', 'wide', 'narrow', 'compact', 'tall']) {\n\
           this.$watch(k, () => this.cues());\n\
         }\n\
       },\n\
       destroy() {\n\
-        for (const w of heard) { try { w.removeEventListener('traffic', this._onTraffic); } catch (e) {} }\n\
-        window.removeEventListener('traffic-flag', this._onFlag);\n\
-        window.removeEventListener('web-tools:nav-history', this._onNavHistory);\n\
-        window.removeEventListener('web-tools:traffic-page', this._onTrafficPage);\n\
-        document.removeEventListener('visibilitychange', this._onVisible);\n\
-        clearTimeout(this._readT);\n\
-        clearInterval(this._tick);\n\
-        try { this._ro?.disconnect(); } catch (e) {}\n\
-        this.$el.removeEventListener('scroll', this._onScroll, true);\n\
+        for (const w of heard) { try { w.removeEventListener('traffic', on.traffic); } catch (e) {} }\n\
+        window.removeEventListener('traffic-flag', on.flag);\n\
+        window.removeEventListener('web-tools:nav-history', on.nav);\n\
+        window.removeEventListener('web-tools:traffic-page', on.page);\n\
+        document.removeEventListener('visibilitychange', on.visible);\n\
+        clearTimeout(readT);\n\
+        clearInterval(tick);\n\
+        ro?.disconnect();\n\
+        tipWire?.detach();\n\
       },\n\
       src() {\n\
         if (typeof opts.source !== 'function') return window;\n\
@@ -86864,18 +86442,17 @@ function registerTrafficView() {\n\
       },\n\
 \n\
       readSoon() {\n\
-        if (this._readT) return;\n\
-        const wait = Math.max(0, (this._readAt || 0) + (this._readGap || 1000) - Date.now());\n\
-        this._readT = setTimeout(() => {\n\
-          this._readT = null;\n\
-          if (document.hidden) { this._stale = true; return; }\n\
+        if (readT) return;\n\
+        readT = setTimeout(() => {\n\
+          readT = 0;\n\
+          if (document.hidden) { stale = true; return; }\n\
           const t0 = performance.now();\n\
           this.read();\n\
-          this.$nextTick(() => { this._readGap = Math.min(5000, Math.max(1000, 10 * (performance.now() - t0))); });\n\
-        }, wait);\n\
+          this.$nextTick(() => { readGap = Math.min(5000, Math.max(1000, 10 * (performance.now() - t0))); });\n\
+        }, Math.max(0, readAt + readGap - Date.now()));\n\
       },\n\
       read() {\n\
-        this._readAt = Date.now();\n\
+        readAt = Date.now();\n\
         const w = this.src();\n\
         from = w;\n\
         this.jobs = keepJobs(w.__jobs || [], j => j.id);\n\
@@ -86893,7 +86470,8 @@ function registerTrafficView() {\n\
         this.fileRows = keepFiles(T().fileCalls(this.files, this.loadedAt), e => e.n);\n\
         const load = T().loadRow(this.files, this.calls, this.loadedAt);\n\
         if (!this.load || !same(this.load, load)) this.load = load;\n\
-        if (!this._laneAt) this.drawLanes();\n\
+        if (!laneAt) this.drawLanes();\n\
+        if (this.page !== 'browser') this.perf = window.BrowserPerf ? window.BrowserPerf.summary(window.BrowserPerf.state, this.now) : null;\n\
         const all = [this.load, ...this.rows.jobs, ...this.views()];\n\
         this.maxCalls = all.reduce((m, r) => Math.max(m, r.calls || 0), 0);\n\
         this.maxWire = all.reduce((m, r) => Math.max(m, r.wire || 0), 0);\n\
@@ -86902,18 +86480,18 @@ function registerTrafficView() {\n\
       },\n\
       drawLanes() {\n\
         if (!T()) return;\n\
-        this._laneAt = Date.now();\n\
+        laneAt = Date.now();\n\
         this.ranges = T().RANGES;\n\
         const r = this.rangeDef(), off = new Date().getTimezoneOffset();\n\
         const all = window.TrafficLog ? window.TrafficLog.stores() : {};\n\
         const store = all[r.store] || {};\n\
         this.drawCallers(all);\n\
         this.readFlags();\n\
-        this.bins = T().lastBins(store, this._laneAt, r, off);\n\
+        this.bins = T().lastBins(store, laneAt, r, off);\n\
         const day = T().RANGES.find(x => x.key === 'day');\n\
-        this.dayCalls = T().lastBins(all[day.store] || {}, this._laneAt, day, off).reduce((n, b) => n + b.calls, 0);\n\
-        this.baseline = T().dayBaseline ? T().dayBaseline(all.hours || {}, this._laneAt, off) : null;\n\
-        this.hourCallers = T().callerRows(all.quarters || {}, this._laneAt, 'hour', off);\n\
+        this.dayCalls = T().lastBins(all[day.store] || {}, laneAt, day, off).reduce((n, b) => n + b.calls, 0);\n\
+        this.baseline = T().dayBaseline ? T().dayBaseline(all.hours || {}, laneAt, off) : null;\n\
+        this.hourCallers = T().callerRows(all.quarters || {}, laneAt, 'hour', off);\n\
         this.start = T().recordStart(store, off);\n\
         this.scaleMax = T().niceMax(this.bins.reduce((m, b) => Math.max(m, b.calls), 0));\n\
         const w = this.lane()?.clientWidth || 600;\n\
@@ -86935,7 +86513,7 @@ function registerTrafficView() {\n\
       storedFig() {\n\
         const last = this.held?.history?.[this.held.history.length - 1];\n\
         if (!last) return 'never';\n\
-        const when = (t) => { try { return new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return t; } };\n\
+        const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });\n\
         return when(last.from) + ' → ' + when(last.to) + ' · ' + last.calls.toLocaleString() + ' calls · ' + T().fmtBytes(last.bytes);\n\
       },\n\
       unstoredShort() {\n\
@@ -86948,7 +86526,7 @@ function registerTrafficView() {\n\
       storedSummary() {\n\
         const h = this.held;\n\
         const last = h?.history?.[h.history.length - 1];\n\
-        const parts = [last ? 'last ' + this.ago(Date.now() - Date.parse(last.to)) + ' ago' : 'never filed'];\n\
+        const parts = [last ? 'last ' + window.GH.ago(last.to) : 'never filed'];\n\
         if (h && h.ok) parts.push((h.unstored || 0).toLocaleString() + ' unstored');\n\
         return parts.join(' · ');\n\
       },\n\
@@ -86971,8 +86549,9 @@ function registerTrafficView() {\n\
         }\n\
       },\n\
       canRead() { return !!(window.TrafficStore?.decode && window.TrafficLog?.storedList); },\n\
+ \n\
       async listStored() {\n\
-        if (!this.canRead()) return;\n\
+        if (!this.canRead() || this.stored?.ok) return;\n\
         this.stored = await window.TrafficLog.storedList();\n\
         this.cues();\n\
       },\n\
@@ -87001,7 +86580,7 @@ function registerTrafficView() {\n\
       },\n\
       async showStored(pick, list, t0, t1) {\n\
         const S = window.TrafficStore;\n\
-        const n = (this._storedReq = (this._storedReq || 0) + 1);\n\
+        const n = ++storedReq;\n\
         this.showFlags = false;\n\
         this.storedPick = pick;\n\
         if (this.split) this.historySub = 'stored';\n\
@@ -87014,7 +86593,7 @@ function registerTrafficView() {\n\
             if (!decoded.has(f.name)) decoded.set(f.name, await window.TrafficLog.storedFile(f));\n\
             return { f, d: decoded.get(f.name) };\n\
           }));\n\
-          if (n !== this._storedReq) return;\n\
+          if (n !== storedReq) return;\n\
           const calls = [], minutes = [];\n\
           for (const { f, d } of read) {\n\
             const w = S.within(d, t0, t1);\n\
@@ -87027,13 +86606,13 @@ function registerTrafficView() {\n\
           this.storedView = { calls, minutes, browsers: kinds, files: read.length };\n\
           this.cues();\n\
         } catch (e) {\n\
-          if (n === this._storedReq) { this.storedView = null; this.storedErr = String(e?.message || e).slice(0, 200); }\n\
+          if (n === storedReq) { this.storedView = null; this.storedErr = String(e?.message || e).slice(0, 200); }\n\
         } finally {\n\
-          if (n === this._storedReq) { this.storedBusy = false; this.cues(); }\n\
+          if (n === storedReq) { this.storedBusy = false; this.cues(); }\n\
         }\n\
       },\n\
       closeStored() {\n\
-        this._storedReq = (this._storedReq || 0) + 1;\n\
+        storedReq++;\n\
         this.storedPick = null;\n\
         this.storedView = null;\n\
         this.storedErr = '';\n\
@@ -87063,7 +86642,7 @@ function registerTrafficView() {\n\
         if (!m) return w;\n\
         return m[1] === 'view' ? this.whereLabel(m[2]) : m[1] === 'frame' ? 'frame ' + m[2] : m[2];\n\
       },\n\
-      minuteTime(t) { try { return new Date(t).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } },\n\
+      dayTime(t) { return new Date(t).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }); },\n\
       callerRanges() { return T()?.CALLER_RANGES || []; },\n\
       drawCallers(all) {\n\
         if (!T()?.callerRows) return;\n\
@@ -87165,7 +86744,7 @@ function registerTrafficView() {\n\
         const fig = n.toLocaleString() + (n === 1 ? ' call' : ' calls');\n\
         if (!this.start || !this.bins.length || this.start <= this.bins[0].t0) return fig;\n\
         const day = this.range === 'day' ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' };\n\
-        try { return fig + ' since ' + new Date(this.start).toLocaleString([], day); } catch (e) { return fig; }\n\
+        return fig + ' since ' + new Date(this.start).toLocaleString([], day);\n\
       },\n\
       barH(v) { return this.scaleMax ? v / this.scaleMax * 100 : 0; },\n\
       spanLabel() {\n\
@@ -87190,28 +86769,29 @@ function registerTrafficView() {\n\
         await this.wireTip();\n\
         this.openTip(i);\n\
       },\n\
+ \n\
+\n\
+\n\
       async wireTip() {\n\
-        if (this._tipWired) return;\n\
-        this._tipWired = true;\n\
-        await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (!window.PanelTip || !this.$refs.barTip) return;\n\
-        window.PanelTip.wire(this.$refs.barTip, { onClose: () => this.closeTip(), except: ['[data-lane]'] });\n\
+        const el = this.$refs.barTip;\n\
+        if (!el || tipEl === el) return;\n\
+        try { if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js'); }\n\
+        catch (e) { note(e, 'a bar of the chart opens no list'); }\n\
+        if (!window.PanelTip) return;\n\
+        tipWire?.detach();\n\
+        tipEl = el;\n\
+        tipWire = window.PanelTip.wire(el, { onClose: () => this.closeTip(), except: ['[data-lane]'], stale: 'geometry' });\n\
       },\n\
       openTip(i) {\n\
         const lane = this.lane();\n\
         if (!lane || !this.bins[i] || !window.PanelTip) return;\n\
         const r = lane.getBoundingClientRect();\n\
         const x = r.left + (i + 0.5) / this.bins.length * r.width;\n\
-        const anchor = { left: x, right: x, top: r.top, bottom: r.bottom + 14 };\n\
-        const at = (t) => { const p = window.PanelTip.place(anchor, t, { width: 300, align: 'center', gutter: 8, gap: 6 });\n\
-          return { w: p.width, x: p.left, y: p.top }; };\n\
-        this.tipClose = window.PanelTip.closeHTML(true);\n\
+        const place = (t) => { this.tipAt = window.PanelTip.place({ left: x, right: x, top: r.top, bottom: r.bottom + 14 }, t, { width: 300, align: 'center', gutter: 8, gap: 6 }).style; };\n\
         this.tip = this.bins[i].key;\n\
-        this.tipAt = at(null);\n\
-        this.$nextTick(() => {\n\
-          const t = this.$refs.barTip;\n\
-          if (t && this.tip) this.tipAt = at(t);\n\
-        });\n\
+        place(null);\n\
+\n\
+        this.$nextTick(() => requestAnimationFrame(() => { if (this.tip && this.$refs.barTip) place(this.$refs.barTip); }));\n\
       },\n\
       closeTip() { this.tip = null; },\n\
       tipCovered() {\n\
@@ -87242,11 +86822,7 @@ function registerTrafficView() {\n\
         if (h >= 0) return s.slice(h);\n\
         return s.replace(/^\\/[^/]+\\/app\\/?/, '') || '/';\n\
       },\n\
-      routeCalls(view) {\n\
-        if (!view) return 0;\n\
-        const row = this.rows.free.find(r => r.where === view);\n\
-        return row ? row.calls : 0;\n\
-      },\n\
+      routeCalls(view) { return view ? this.calls.filter(e => e.where === view).length : 0; },\n\
       openRoute(href) {\n\
         if (!href) return;\n\
         if (window.__app?.openNavHref) window.__app.openNavHref(href);\n\
@@ -87262,7 +86838,7 @@ function registerTrafficView() {\n\
       cues() {\n\
         requestAnimationFrame(() => {\n\
           for (const el of this.$el.querySelectorAll('[data-scroll-area]')) {\n\
-            if (!el._cueWatched && this._ro) { el._cueWatched = true; this._ro.observe(el); }\n\
+            if (!el._cueWatched && ro) { el._cueWatched = true; ro.observe(el); }\n\
             this.cue(el);\n\
           }\n\
         });\n\
@@ -87277,7 +86853,7 @@ function registerTrafficView() {\n\
         if (!VALID_PAGES.includes(next) || next === this.page) return;\n\
         this.closeTip();\n\
         this.page = next;\n\
-        if (next === 'history') this.$nextTick(() => { this._laneAt = 0; this.drawLanes(); });\n\
+        if (next === 'history') this.$nextTick(() => { this.drawLanes(); this.listStored(); });\n\
         if (next === 'routes') this.readNavHistory();\n\
       },\n\
       pills() {\n\
@@ -87291,7 +86867,7 @@ function registerTrafficView() {\n\
       },\n\
  \n\
       drawBrowser() {\n\
-        this._perfAt = Date.now();\n\
+        perfAt = Date.now();\n\
         const B = window.BrowserPerf;\n\
         this.perf = B ? B.summary(B.state, Date.now()) : null;\n\
         this.heapNow = B ? B.heap() : null;\n\
@@ -87335,7 +86911,8 @@ function registerTrafficView() {\n\
       frameWho(f) { return window.BrowserPerf ? window.BrowserPerf.frameLabel(f) : ''; },\n\
       budget() {\n\
         const l = this.hourCounter?.latest;\n\
-        if (!l || !l.limit) return null;\n\
+\n\
+        if (!l || !l.limit || l.reset * 1000 <= Date.now()) return null;\n\
         const reset = l.reset * 1000, perMin = this.hourCounter.sampled ? this.hourCounter.spent / 60 : 0;\n\
         const left = Math.max(0, l.limit - l.used), toReset = Math.max(0, reset - Date.now()) / 60000;\n\
         const dryAt = perMin > 0 ? Date.now() + left / perMin * 60000 : null;\n\
@@ -87353,7 +86930,7 @@ function registerTrafficView() {\n\
       nowFig() { const b = this.budget(); return b ? b.perHour.toLocaleString() + '/h' : (this.hourCallers.reduce((n, c) => n + c.calls, 0) + ' calls'); },\n\
       nowTone() { return this.budget()?.burning || this.hourFlags().length ? 'warn' : this.budget() ? 'ok' : ''; },\n\
       historyFig() {\n\
-        const n = this.dayCalls, k = n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);\n\
+        const k = T() ? T().fmtCount(this.dayCalls) : '';\n\
         const d = this.dayDelta();\n\
         return d == null ? k : k + ' ' + (d >= 0 ? '+' : '') + d + '%';\n\
       },\n\
@@ -87362,7 +86939,7 @@ function registerTrafficView() {\n\
           ? '7-day browser log: last 24h against the mean of the ' + this.baseline.days + (this.baseline.days === 1 ? ' day' : ' days') + ' before (' + Math.round(this.baseline.mean).toLocaleString() + ' calls)'\n\
           : '7-day browser log: last 24h, callers, tripwires, and stored traffic files';\n\
         const last = this.held?.history?.[this.held.history.length - 1];\n\
-        return last ? base + ' · stored ' + this.ago(Date.now() - Date.parse(last.to)) + ' ago' : base;\n\
+        return last ? base + ' · stored ' + window.GH.ago(last.to) : base;\n\
       },\n\
       dayDelta() { return this.baseline?.mean ? Math.round((this.dayCalls / this.baseline.mean - 1) * 100) : null; },\n\
       historyTone() {\n\
@@ -87379,7 +86956,7 @@ function registerTrafficView() {\n\
       },\n\
       hourFlags() { const now = Date.now(); return this.flags.filter(f => now - f.t < 3600000); },\n\
       hourShare(c) { const n = this.hourCallers.reduce((m, x) => m + x.calls, 0); return n ? Math.round(c.calls / n * 100) : 0; },\n\
-      clockShort(t) { try { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } },\n\
+      clockShort(t) { return T().clock(t); },\n\
       stepTip(d) {\n\
         const i = this.tipIndex() + d;\n\
         if (this.bins[i]) this.tip = this.bins[i].key;\n\
@@ -87399,10 +86976,8 @@ function registerTrafficView() {\n\
         const at = (t) => new Date(t).toLocaleTimeString([], new Date(t).getMinutes()\n\
           ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' });\n\
         const day = (t) => new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });\n\
-        try {\n\
-          const end = day(b.t1 - 1) === day(b.t0) ? '' : day(b.t1) + ', ';\n\
-          return day(b.t0) + ', ' + at(b.t0) + ' to ' + end + at(b.t1);\n\
-        } catch (e) { return ''; }\n\
+        const end = day(b.t1 - 1) === day(b.t0) ? '' : day(b.t1) + ', ';\n\
+        return day(b.t0) + ', ' + at(b.t0) + ' to ' + end + at(b.t1);\n\
       },\n\
       tipFig() {\n\
         const b = this.tipBar();\n\
@@ -87432,7 +87007,7 @@ function registerTrafficView() {\n\
       armedRows() {\n\
         return Object.entries(this.armed).map(([key, a]) => ({ key, ...a })).sort((a, b) => a.at - b.at);\n\
       },\n\
-      countdown(a) { return a.at > this.now ? 'in ' + ago(a.at - this.now) : 'due'; },\n\
+      countdown(a) { return a.at > this.now ? 'in ' + wait(a.at - this.now) : 'due'; },\n\
 \n\
       cause(c) { return CAUSE[c] || { label: c || 'unstated', icon: 'ph-question' }; },\n\
       jobName(id) { return jobNames.get(id) || 'job ' + id; },\n\
@@ -87459,7 +87034,7 @@ function registerTrafficView() {\n\
         }\n\
         return T() ? T().label(s) : s;\n\
       },\n\
-      clockTime, ago, LIMIT,\n\
+      clockTime, LIMIT,\n\
       ms(v) { return T() ? T().fmtMs(v) : ''; },\n\
       T,\n\
     };\n\
@@ -87508,10 +87083,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
  \n\
- \n\
- \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -87520,6 +87092,9 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
 \n\
+\n\
+\n\
+ \n\
 \n\
 \n\
  \n\
@@ -87536,41 +87111,41 @@ window.__trafficViewRegistered = true;\n\
  \n\
 (() => {\n\
 \n\
- \n\
- \n\
-\n\
   const ghRef = typeof gh !== \"undefined\" ? gh : (window.gh || null);\n\
-  if (!window.rowMenu && ghRef?.load) ghRef.load(\"kits/row-menu.js\").catch(() => {});\n\
+  const note = (e, why) => window.__note?.(e, { where: \"alpineComponents/transform-workbench.js\", why });\n\
  \n\
- \n\
-  if (!window.TableStats && ghRef?.load) ghRef.load(\"kits/table-stats.js\").catch(() => {});\n\
 \n\
  \n\
-  const TF_VIEW_REGISTRY = {\n\
-    _loaded: new Set(),\n\
-    loadAsset(url) {\n\
-      if (this._loaded.has(url)) return Promise.resolve();\n\
-      return new Promise((resolve, reject) => {\n\
-        const isCSS = url.includes(\".css\");\n\
-        const elx = document.createElement(isCSS ? \"link\" : \"script\");\n\
-        if (isCSS) Object.assign(elx, { rel: \"stylesheet\", href: url });\n\
-        else Object.assign(elx, { src: url, async: true });\n\
-        elx.onload = () => { this._loaded.add(url); resolve(); };\n\
-        elx.onerror = () => reject(new Error(\"Load failed: \" + url));\n\
-        document.head.appendChild(elx);\n\
-      });\n\
-    },\n\
+  const KITS = { rowMenu: \"row-menu\", TableStats: \"table-stats\", ReportLayout: \"report-layout\", io: \"io\",\n\
+    GzPayload: \"gz-payload\", dragSplitter: \"drag-splitter\" };\n\
+  const kit = async (name) => {\n\
+    if (!window[name] && ghRef?.load) {\n\
+      try { await ghRef.load(\"kits/\" + KITS[name] + \".js\"); } catch (e) { note(e, \"kits/\" + KITS[name] + \".js did not load\"); }\n\
+    }\n\
+    return window[name] || null;\n\
+  };\n\
+  if (ghRef?.load) Object.keys(KITS).forEach(kit);\n\
+\n\
+  const tell = (fn, ...args) => { if (typeof fn === \"function\") try { fn(...args); } catch (e) { note(e, \"the host's own step did not run\"); } };\n\
+\n\
+\n\
+  const columnsOf = (rows) => {\n\
+    const seen = new Set();\n\
+    for (const r of rows) for (const k in r) if (!seen.has(k)) seen.add(k);\n\
+    return [...seen];\n\
+  };\n\
  \n\
-    esc: (s) => window.esc(s),\n\
-    modules: [\n\
-      {\n\
-        id: \"raw\", label: \"Raw\", icon: \"ph-text-t\",\n\
-        test: () => true,\n\
-        render: (f) => '<pre class=\"m-0 p-4 h-full overflow-auto text-xs leading-5 font-mono whitespace-pre-wrap text-base-content\">' + TF_VIEW_REGISTRY.esc(f.content) + \"</pre>\",\n\
+  const isRowsFn = (s) => /^(?:\\(\\s*rows\\s*(?:,[^)]*)?\\)|rows)\\s*=>/.test(s) || /^function\\s*[\\w$]*\\s*\\(\\s*rows\\b/.test(s);\n\
+\n\
+ \n\
+ \n\
+\n\
+  const viewerRoot = () => document.getElementById(\"tf-workbench\");\n\
+  const VIEWS = {\n\
+      raw: {\n\
+        render: () => '<pre class=\"m-0 p-4 h-full overflow-auto text-xs leading-5 font-mono whitespace-pre-wrap text-base-content\">' + window.esc(viewerRoot()?.__viewerContent) + \"</pre>\",\n\
       },\n\
-      {\n\
-        id: \"table\", label: \"Table\", icon: \"ph-table\",\n\
-        test: (f) => f.ext === \"json\" && f.content.trim().startsWith(\"[\"),\n\
+      table: {\n\
  \n\
 \n\
  \n\
@@ -87582,7 +87157,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
         _cap: 20000,\n\
         _windowed(ref) {\n\
-          const CAP = TF_VIEW_REGISTRY.modules.find(m => m.id === \"table\")._cap;\n\
+          const CAP = VIEWS.table._cap;\n\
           const note = document.getElementById(\"tf-tab-note\");\n\
           if (note) {\n\
             note.textContent = ref.length > CAP\n\
@@ -87595,11 +87170,8 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
  \n\
- \n\
- \n\
- \n\
- \n\
 \n\
+ \n\
 \n\
 \n\
 \n\
@@ -87614,32 +87186,18 @@ window.__trafficViewRegistered = true;\n\
  \n\
 \n\
         _filtersOn: true,\n\
-        update: (f) => {\n\
-          const self = TF_VIEW_REGISTRY.modules.find(m => m.id === \"table\");\n\
-          return self.present(f);\n\
-        },\n\
-        after: (f) => {\n\
-          requestAnimationFrame(() => TF_VIEW_REGISTRY.modules.find(m => m.id === \"table\").present(f));\n\
-        },\n\
-        present(f) {\n\
+        after: () => { requestAnimationFrame(() => VIEWS.table.present()); },\n\
+        present() {\n\
           const self = this;\n\
           const host = document.getElementById(\"tf-tab-target\");\n\
-          const root = document.getElementById(\"tf-workbench\");\n\
+          const root = viewerRoot();\n\
           if (!host || typeof Tabulator === \"undefined\") return false;\n\
           const grids = self._grids;\n\
           for (const [k, g] of grids) if (!host.contains(g.el)) { try { g.tbl.destroy(); } catch (e) {} grids.delete(k); }\n\
-          let ref = root?.__viewerData;\n\
-          if (!Array.isArray(ref)) {\n\
-            try { ref = JSON.parse(f.content); } catch (e) { ref = null; }\n\
-            if (!Array.isArray(ref)) {\n\
-              host.innerHTML = '<div class=\"p-4 text-error font-mono text-xs\">Invalid JSON array for the table view</div>';\n\
-              grids.clear();\n\
-              return true;\n\
-            }\n\
-          }\n\
+          const ref = root?.__viewerData || [];\n\
           const data = self._windowed(ref);\n\
           const key = root?.__viewerKey || \"scratch\";\n\
-          const cols = JSON.stringify(Object.keys(data[0] || {}));\n\
+          const cols = JSON.stringify(columnsOf(data));\n\
           const filters = self._filtersOn;\n\
           self._wire(host);\n\
           let g = grids.get(key);\n\
@@ -87690,18 +87248,21 @@ window.__trafficViewRegistered = true;\n\
  \n\
 \n\
 \n\
+\n\
  \n\
-\n\
-\n\
-\n\
-\n\
+ \n\
         _build(el, data, h, filters) {\n\
           el.classList.add(\"hidden\");\n\
-          const self = TF_VIEW_REGISTRY.modules.find(m => m.id === \"table\");\n\
+          const self = VIEWS.table;\n\
+ \n\
+          const names = columnsOf(data);\n\
+          if (names.length > Object.keys(data[0] || {}).length) data = [Object.fromEntries(names.map(n => [n, data[0][n]])), ...data.slice(1)];\n\
           const config = {\n\
             data,\n\
             autoColumns: true,\n\
-            autoColumnsDefinitions: (defs) => defs.map(d => ({ ...d, headerFilter: \"input\" })),\n\
+ \n\
+            autoColumnsDefinitions: (defs) => defs.map(d => ({ ...d, title: window.esc(d.title), headerFilter: \"input\" })),\n\
+            nestedFieldSeparator: false,\n\
             layout: \"fitData\",\n\
             height: h + \"px\",\n\
  \n\
@@ -87772,60 +87333,29 @@ window.__trafficViewRegistered = true;\n\
           }\n\
         },\n\
       },\n\
-      {\n\
- \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-        id: \"tree\", label: \"Tree\", icon: \"ph-tree-view\",\n\
-        test: (f) => f.ext === \"json\",\n\
+      tree: {\n\
         render: () => '<div class=\"tf-json-tree h-full w-full min-h-0 flex flex-col bg-base-100\"></div>',\n\
-        after: (f) => {\n\
+        after: () => {\n\
           requestAnimationFrame(async () => {\n\
-            const target = document.querySelector(\".tf-json-tree\");\n\
+            const target = document.querySelector(\".tf-json-tree\"), root = viewerRoot();\n\
             if (!target) return;\n\
-            let parsed;\n\
-            const ref = document.getElementById(\"tf-workbench\")?.__viewerData;\n\
-            if (ref != null) {\n\
- \n\
- \n\
-              parsed = ref;\n\
-            } else {\n\
-              try { parsed = JSON.parse(f.content); }\n\
+            if (!window.JsonExplorer) {\n\
+              try { await ghRef.load(\"kits/json-explorer.js\"); }\n\
               catch (e) {\n\
-                target.innerHTML = '<pre class=\"p-4 text-error font-mono text-xs\">Invalid JSON: ' + TF_VIEW_REGISTRY.esc(e.message) + \"</pre>\";\n\
+                note(e, \"the tree view is not drawn\");\n\
+                target.textContent = \"The tree could not load. Choose Raw JSON, or try again.\";\n\
                 return;\n\
               }\n\
             }\n\
-            const ghRef = typeof gh !== \"undefined\" ? gh : (window.gh || null);\n\
-            if (!window.JsonExplorer && ghRef?.load) {\n\
-              try { await ghRef.load(\"kits/json-explorer.js\"); } catch (e) {   }\n\
-            }\n\
-\n\
  \n\
- \n\
-\n\
-            if (!window.JsonExplorer || !window.Traffic || !window.esc) {\n\
-              target.innerHTML = '<pre class=\"p-4 font-mono text-xs overflow-auto h-full\">' + TF_VIEW_REGISTRY.esc(JSON.stringify(parsed, null, 2)) + \"</pre>\";\n\
-              return;\n\
-            }\n\
             target.__jsonTree = window.JsonExplorer.mount(target, {\n\
-              data: parsed, name: f.name || \"output.json\", fill: true,\n\
+              data: root.__viewerData, name: root.__viewerFile || \"output.json\", fill: true,\n\
               views: [\"tree\", \"schema\", \"table\"],\n\
             });\n\
           });\n\
         },\n\
       },\n\
-    ],\n\
-    getModes(file) { return this.modules.filter(m => m.test(file)); },\n\
-    async prepare(id) {\n\
-      const mod = this.modules.find(m => m.id === id);\n\
-      if (mod?.assets) await Promise.all(mod.assets.map(a => this.loadAsset(a)));\n\
-      return mod;\n\
-    },\n\
   };\n\
 \n\
  \n\
@@ -87844,16 +87374,11 @@ window.__trafficViewRegistered = true;\n\
  \n\
  \n\
       const { batches, tagCol, tasks, seed, seedAlias } = e.data;\n\
-\n\
-\n\
-\n\
-      const known = new Set([...Object.keys(seed || {}), ...tasks.map(t => t.name).filter(Boolean), ...(seedAlias || [])]);\n\
-      const refsOf = s => [...new Set([...s.matchAll(/\\$(\\w+)/g)].map(m => m[1]).filter(n => /^[A-Za-z_]/.test(n) || known.has(n)))];\n\
       const stack = [];\n\
       for (const b of batches) for (const r of b.rows) stack.push(tagCol ? { ...r, [tagCol]: b.name } : r);\n\
 \n\
       const refCount = {};\n\
-      for (const t of tasks) for (const n of refsOf(t.fnSrc)) refCount[n] = (refCount[n] || 0) + 1;\n\
+      for (const t of tasks) for (const n of t.deps) refCount[n] = (refCount[n] || 0) + 1;\n\
       const alias = new Set(seedAlias || []);\n\
       const pool = {};\n\
       for (const n of Object.keys(seed || {})) if (refCount[n]) pool[n] = seed[n];\n\
@@ -87865,7 +87390,7 @@ window.__trafficViewRegistered = true;\n\
       while (pending.length && moving) {\n\
         moving = false;\n\
         pending = pending.filter(t => {\n\
-          const deps = refsOf(t.fnSrc);\n\
+          const deps = t.deps;\n\
           if (!deps.every(n => n in pool)) return true;\n\
           try {\n\
             self.postMessage({ progress: { i: t.i, name: t.name || \"fn\" } });\n\
@@ -87879,6 +87404,7 @@ window.__trafficViewRegistered = true;\n\
             });\n\
             const fn = new Function(\"rows\", ...deps.map(n => \"$\" + n), \"return (\" + t.fnSrc + \")(rows)\");\n\
             const rows = fn(input, ...args);\n\
+            if (!Array.isArray(rows)) throw new Error(\"the function returned \" + (rows === null ? \"null\" : typeof rows) + \", not rows\");\n\
             self.postMessage({ result: { i: t.i, rows, err: null } });\n\
             if (t.name && refCount[t.name]) pool[t.name] = rows;\n\
           } catch (err) { self.postMessage({ result: { i: t.i, err: err.message } }); }\n\
@@ -87886,7 +87412,7 @@ window.__trafficViewRegistered = true;\n\
           return false;\n\
         });\n\
       }\n\
-      pending.forEach(t => self.postMessage({ result: { i: t.i, err: \"Unresolved $ref: \" + refsOf(t.fnSrc).filter(n => !(n in pool)).join(\", \") } }));\n\
+      pending.forEach(t => self.postMessage({ result: { i: t.i, err: \"Unresolved $ref: \" + t.deps.filter(n => !(n in pool)).join(\", \") } }));\n\
       self.postMessage({ done: true });\n\
     };\n\
   }\n\
@@ -87906,68 +87432,39 @@ window.__trafficViewRegistered = true;\n\
   const register = () => {\n\
     if (typeof Alpine === \"undefined\" || !Alpine.data) return;\n\
 \n\
+ \n\
+\n\
 \n\
  \n\
  \n\
- \n\
-\n\
-    Alpine.data(\"tfViewer\", function (opts) {\n\
-      opts = opts || {};\n\
+    Alpine.data(\"tfViewer\", function () {\n\
       return {\n\
-        template: '<div x-show=\"viewLoading\" class=\"flex justify-center py-20\">'\n\
-          + '<span class=\"loading loading-spinner loading-lg text-primary\"></span></div>'\n\
-          + '<div x-show=\"!viewLoading\" class=\"h-full\"><div class=\"h-full\" x-html=\"viewHtml\"></div></div>',\n\
-\n\
-        mode: \"\", viewLoading: false, rev: 0,\n\
-        defaultMode: opts.defaultMode || \"raw\",\n\
+        template: '<div class=\"h-full\" x-html=\"viewHtml\"></div>',\n\
+        mode: \"\", rev: 0,\n\
 \n\
         init() {\n\
           this.$root.__viewer = this;\n\
           this.$el.innerHTML = this.template;\n\
           this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
         },\n\
-        get file() { return this.$root.__viewerFile || \"\"; },\n\
-        get ext() { return this.file ? this.file.split(\".\").pop().toLowerCase() : \"\"; },\n\
-        get fileContext() { return { name: this.file, ext: this.ext, content: this.$root.__viewerContent || \"\" }; },\n\
-        get availableModes() { return TF_VIEW_REGISTRY.getModes(this.fileContext); },\n\
         get viewHtml() {\n\
           this.rev;\n\
-          if (!this.file) return \"\";\n\
-          const mod = TF_VIEW_REGISTRY.modules.find(m => m.id === this.mode) || TF_VIEW_REGISTRY.modules[0];\n\
-          return mod.render(this.fileContext);\n\
+          return VIEWS[this.mode]?.render() || \"\";\n\
         },\n\
- \n\
- \n\
 \n\
- \n\
 \n\
  \n\
 \n\
 \n\
-        async show(file, content, data, targetMode, key) {\n\
-          const root = this.$root;\n\
-          root.__viewerFile = file;\n\
-          root.__viewerContent = content ?? \"\";\n\
-          root.__viewerData = data ?? null;\n\
-          root.__viewerKey = key ?? null;\n\
-          const modes = this.availableModes;\n\
-          const target = (targetMode && modes.some(m => m.id === targetMode)) ? targetMode\n\
-            : (modes.find(m => m.id === this.defaultMode) || modes.find(m => m.id === \"raw\") || modes[0]).id;\n\
-          if (target === \"table\" && this.mode === \"table\" && Array.isArray(data)) {\n\
-            const mod = TF_VIEW_REGISTRY.modules.find(m => m.id === \"table\");\n\
-            if (mod.update && mod.update(this.fileContext)) return;\n\
-          }\n\
-          await this.switchMode(target);\n\
+        show(file, content, data, key) {\n\
+          Object.assign(this.$root, { __viewerFile: file, __viewerContent: content, __viewerData: data, __viewerKey: key });\n\
+          if (this.mode === \"table\" && VIEWS.table.present()) return;\n\
+          this.switchMode(\"table\");\n\
         },\n\
-        async switchMode(id) {\n\
-          this.viewLoading = true;\n\
-          const mod = await TF_VIEW_REGISTRY.prepare(id);\n\
+        switchMode(id) {\n\
           this.mode = id;\n\
           this.rev++;\n\
-          this.$nextTick(() => {\n\
-            if (mod.after) mod.after(this.fileContext);\n\
-            this.viewLoading = false;\n\
-          });\n\
+          this.$nextTick(() => VIEWS[id].after?.());\n\
         },\n\
       };\n\
     });\n\
@@ -87977,15 +87474,18 @@ window.__trafficViewRegistered = true;\n\
       opts = opts || {};\n\
       const storageKey = opts.storageKey || \"transform-workbench\";\n\
       let scanSeq = 0;\n\
-      const sizeOf = s => (s?.length / 1024).toFixed(1) + \"k\";\n\
-      const colFromRows = r => r.length ? Object.fromEntries(Object.keys(r[0]).map(k => [k, r.map(x => x[k] ?? null)])) : {};\n\
+      let stopRun = null;\n\
+      let bundleSeq = 0;\n\
+      let splits = [];\n\
+      const sizeOf = s => window.Traffic.fmtBytes(new Blob([s]).size);\n\
+      const colFromRows = r => Object.fromEntries(columnsOf(r).map(k => [k, r.map(x => x[k] ?? null)]));\n\
       const rowsFromCol = c => {\n\
-        const ks = Object.keys(c), len = ks[0] ? c[ks[0]].length : 0;\n\
+        const ks = Object.keys(c), len = Math.max(0, ...ks.map(k => c[k].length));\n\
         return Array.from({ length: len }, (_, i) => Object.fromEntries(ks.map(k => [k, c[k][i]])));\n\
       };\n\
 \n\
       return {\n\
-        raw: [], active: 0, editing: -1, ran: false,\n\
+        raw: [], active: 0, editing: -1, nameWas: \"\", ran: false,\n\
         bundle: \"\", bundleSz: \"\", bundleObj: {},\n\
 \n\
  \n\
@@ -88001,6 +87501,8 @@ window.__trafficViewRegistered = true;\n\
         previewOn: \"\",\n\
         previewMode: \"report\", previewData: null,\n\
         loaded: \"\",\n\
+        problem: \"\",\n\
+        saveError: \"\",\n\
 \n\
 \n\
  \n\
@@ -88011,13 +87513,12 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
         datasets: [], combine: true, tagCol: \"\", scope: \"__all\", editingDs: -1, addOpen: false,\n\
-        curV: \"csv\", split: 50, drag: false, hot: false, collapsed: false,\n\
- \n\
+        curV: \"csv\", split: 50, hot: false, collapsed: false,\n\
  \n\
  \n\
  \n\
         pvCols: [], pvIsNum: {}, pvN: {}, pvDec: {}, pvDims: [], pvColDims: [], pvMeasure: \"\", pvAgg: \"sum\", pvDrag: \"\",\n\
-        pvSrc: \"\", pvOut: null,\n\
+        pvSrc: null, pvOut: null, viewMissing: false,\n\
  \n\
  \n\
         rpHtml: \"\", rpModel: null,\n\
@@ -88028,7 +87529,7 @@ window.__trafficViewRegistered = true;\n\
  \n\
         rpOrder: \"source\",\n\
         running: false, progress: \"\", progressBase: \"\",\n\
-        bndSplit: 50, bndDrag: false,\n\
+        bndSplit: 50,\n\
  \n\
 \n\
         lowerTab: \"overview\", lowerOpen: true,\n\
@@ -88051,18 +87552,26 @@ window.__trafficViewRegistered = true;\n\
         tabs: [],\n\
 \n\
         init() {\n\
-          if (typeof ClipboardJS !== \"undefined\" && !window.TransformWorkbench._clip)\n\
-            window.TransformWorkbench._clip = new ClipboardJS(\".tf-copy-btn\");\n\
           this.recipes = (opts.recipes || []).filter(r => r && r.fnSrc);\n\
           this.tabs = [this.identityTab()];\n\
           this.active = 0;\n\
           if (opts.persist) this.restoreTabs();\n\
           this.$root.__workbench = this;\n\
+          kit(\"dragSplitter\").then(D => {\n\
+            if (!D || !this.$refs.split) return;\n\
+            const box = (el) => () => el.parentElement.parentElement.getBoundingClientRect();\n\
+            splits = [\n\
+              D.attach(this.$refs.split, { axis: \"col\", from: \"start\", bounds: box(this.$refs.split), value: () => this.split,\n\
+                onChange: p => { this.split = p; }, label: \"Editor width\" }),\n\
+              D.attach(this.$refs.lowerSplit, { axis: \"row\", from: \"start\", max: 85, bounds: box(this.$refs.lowerSplit), value: () => this.bndSplit,\n\
+                onChange: p => { this.bndSplit = p; }, label: \"Output height\" }),\n\
+            ];\n\
+          });\n\
         },\n\
+        destroy() { stopRun?.(); splits.forEach(x => x.destroy()); },\n\
 \n\
 \n\
  \n\
-\n\
 \n\
  \n\
  \n\
@@ -88122,16 +87631,17 @@ window.__trafficViewRegistered = true;\n\
           this.saveTabs();\n\
           if (this.ran) this.$nextTick(() => this.syncSurfaces());\n\
         },\n\
-        add() {\n\
+        add(fnSrc) {\n\
           let n = this.tabs.length + 1;\n\
           while (this.tabs.some(t => t.name === \"fn\" + n)) n++;\n\
-          this.tabs.push(this.blankTab(\"fn\" + n));\n\
+          this.tabs.push(this.blankTab(\"fn\" + n, fnSrc));\n\
           this.active = this.tabs.length - 1;\n\
           this.saveTabs();\n\
         },\n\
         remove(i) {\n\
           if (this.tabs.length < 2 || this.tabs[i].fixed) return;\n\
-          this.tabs.splice(i, 1);\n\
+          const [gone] = this.tabs.splice(i, 1);\n\
+          this.staleReaders(gone.name);\n\
           if (i < this.active) this.active--;\n\
           else if (this.active >= this.tabs.length) this.active = this.tabs.length - 1;\n\
           this.saveTabs();\n\
@@ -88144,10 +87654,24 @@ window.__trafficViewRegistered = true;\n\
           this.scanSoon();\n\
           if (this.ran) this.$nextTick(() => this.syncSurfaces());\n\
         },\n\
-        startEdit(i) { this.editing = i; },\n\
+\n\
+        staleReaders(...names) {\n\
+          for (const t of this.tabs) if (this.refNames(t.fnSrc, names).some(n => names.includes(n))) t.dirty = true;\n\
+        },\n\
+ \n\
+ \n\
+        edited() {\n\
+          Object.assign(this.tabs[this.active], { dirty: true, fnGz: \"\" });\n\
+          this.saveTabs();\n\
+          this.invalidateBundle();\n\
+        },\n\
+        startEdit(i) { this.editing = i; this.nameWas = this.tabs[i].name; },\n\
         finishEdit() {\n\
           if (this.editing === -1) return;\n\
+          const now = this.tabs[this.editing].name;\n\
           this.editing = -1;\n\
+          if (now === this.nameWas) return;\n\
+          this.staleReaders(this.nameWas, now);\n\
           this.saveTabs();\n\
           this.invalidateBundle();\n\
           if (this.ran) this.$nextTick(() => this.syncSurfaces());\n\
@@ -88165,7 +87689,6 @@ window.__trafficViewRegistered = true;\n\
  \n\
 \n\
 \n\
-        toggleWizard() { this.setLower(\"dims\"); },\n\
         wizSrcTab() { return this.tabs.find(t => (t.name || \"identity\") === this.wizSrc) || this.tabs[0]; },\n\
  \n\
 \n\
@@ -88301,7 +87824,7 @@ window.__trafficViewRegistered = true;\n\
           const p = this.previewData;\n\
           if (!p) return;\n\
           const rows = this.previewMode === \"report\" ? p.report : p.dim;\n\
-          this.sendToViewer(this.previewMode === \"report\" ? \"dim-assess.json\" : \"dim-preview.json\", this.previewJson(rows), \"table\", rows, \"preview\");\n\
+          this.sendToViewer(this.previewMode === \"report\" ? \"dim-assess.json\" : \"dim-preview.json\", this.previewJson(rows), rows, \"preview\");\n\
           this.previewOn = p.label;\n\
         },\n\
         wizRefsLine() {\n\
@@ -88484,9 +88007,10 @@ window.__trafficViewRegistered = true;\n\
  \n\
         saveTabs() {\n\
           if (!opts.persist) return;\n\
+          this.saveError = \"\";\n\
           try {\n\
             localStorage.setItem(storageKey, JSON.stringify({ tabs: this.tabs.map(t => ({ name: t.name, fnSrc: t.fnSrc, fixed: !!t.fixed, dim: t.dim, gen: t.gen })) }));\n\
-          } catch (e) {}\n\
+          } catch (e) { this.saveError = e.message || String(e); note(e, \"the function tabs are not kept\"); }\n\
         },\n\
         restoreTabs() {\n\
           try {\n\
@@ -88500,21 +88024,13 @@ window.__trafficViewRegistered = true;\n\
               this.tabs = s.tabs.map(t => Object.assign(this.blankTab(t.name, t.fnSrc), { fixed: !!t.fixed, dim: t.dim, gen: t.gen }));\n\
               this.active = 0;\n\
             }\n\
-          } catch (e) {}\n\
+          } catch (e) { note(e, \"the saved function tabs are not restored\"); }\n\
         },\n\
 \n\
 \n\
-        async zip(s) {\n\
-          const cs = new CompressionStream(\"gzip\"), w = cs.writable.getWriter();\n\
-          w.write(new TextEncoder().encode(s)); w.close();\n\
-          const b = await new Response(cs.readable).blob();\n\
-          return new Promise(r => Object.assign(new FileReader(), { onload: e => r(e.target.result.split(\",\")[1]) }).readAsDataURL(b));\n\
-        },\n\
-        async unzip(b) {\n\
-          const ds = new DecompressionStream(\"gzip\"), w = ds.writable.getWriter();\n\
-          w.write(window.GH.decodeBytes(b)); w.close();\n\
-          return new Response(ds.readable).text();\n\
-        },\n\
+\n\
+        async zip(s) { return window.GH.toBase64(await (await kit(\"GzPayload\")).gzip(s)); },\n\
+        async unzip(b) { return (await kit(\"GzPayload\")).decode(b); },\n\
         async ensureSrcGz() {\n\
           for (const d of this.datasets) {\n\
             if (!this.selOf(this.srcKeyOf(d.name)) || !d.rows.length || this.srcGz[d.name]) continue;\n\
@@ -88542,92 +88058,92 @@ window.__trafficViewRegistered = true;\n\
           const f = e.dataTransfer.files[0];\n\
           if (f) return this.processText((await f.text()).trim());\n\
         },\n\
+\n\
+ \n\
         async processText(t) {\n\
+          this.problem = \"\";\n\
           if (!t) return;\n\
-          try {\n\
-            if (t.startsWith(\"{\")) {\n\
-              const o = JSON.parse(t);\n\
-              const fnKeys = Object.keys(o).filter(k => (k === \"fn\" || k.startsWith(\"fn_\")) && typeof o[k] === \"string\");\n\
-\n\
-              if (fnKeys.length) {\n\
-                const meta = o.meta && typeof o.meta === \"object\" ? o.meta : null;\n\
-                const fnNames = fnKeys.map(fk => fk === \"fn\" ? \"\" : fk.slice(3));\n\
-                const newTabs = (await Promise.all(fnKeys.map(async (fk, fi) => {\n\
-                  const name = fnNames[fi];\n\
-                  const fnSrc = await this.unzip(o[fk]);\n\
-                  const tab = { ...this.blankTab(name, fnSrc), fnGz: o[fk] };\n\
-                  const dk = name ? \"data_\" + name : \"data\";\n\
-                  if (typeof o[dk] === \"string\") {\n\
-                    tab.outs.__all = { rows: rowsFromCol(JSON.parse(await this.unzip(o[dk]))), jGz: o[dk] };\n\
-                    return tab;\n\
-                  }\n\
- \n\
-\n\
-                  const pre = \"data_\" + (name || \"fn\") + \"__\";\n\
-                  const dsKeys = Object.keys(o).filter(k => k.startsWith(pre) && typeof o[k] === \"string\" && !fnNames.includes(k.slice(5)));\n\
-                  if (!dsKeys.length) return null;\n\
-                  for (const key of dsKeys) {\n\
-                    const rows = rowsFromCol(JSON.parse(await this.unzip(o[key])));\n\
-                    tab.outs[key.slice(pre.length)] = { rows, jGz: o[key] };\n\
-                  }\n\
-                  return tab;\n\
-                }))).filter(Boolean);\n\
-\n\
-                if (newTabs.length) {\n\
-                  this.tabs = newTabs;\n\
-                  this.active = 0;\n\
-\n\
- \n\
-                  this.datasets = []; this.srcGz = {};\n\
-                  if (typeof o.src === \"string\") {\n\
-                    this.datasets.push({ name: \"d1\", rows: rowsFromCol(JSON.parse(await this.unzip(o.src))) });\n\
-                    this.srcGz.d1 = o.src;\n\
-                  }\n\
-                  for (const k of Object.keys(o)) {\n\
-                    if (!k.startsWith(\"src_\") || typeof o[k] !== \"string\") continue;\n\
-                    this.datasets.push({ name: k.slice(4), rows: rowsFromCol(JSON.parse(await this.unzip(o[k]))) });\n\
-                    this.srcGz[k.slice(4)] = o[k];\n\
-                  }\n\
-                  this.bndSel = {};\n\
-                  for (const k of Object.keys(o)) if (k === \"src\" || k.startsWith(\"src_\")) this.bndSel[k] = true;\n\
-                  if (meta && meta.dims) for (const t of this.tabs) if (meta.dims[t.name]) t.dim = meta.dims[t.name];\n\
-                  this.combine = meta ? !!meta.combine : true;\n\
-                  this.tagCol = (meta && meta.tagCol) || \"\";\n\
-                  this.raw = this.stacked();\n\
-                  this.scope = this.combine ? \"__all\" : (this.datasets[0]?.name || this.scopeOptions()[0] || \"__all\");\n\
-                  Object.assign(this, { bundle: t, bundleSz: sizeOf(t), bundleObj: o, ran: true, profileData: {} });\n\
-                  this.mirrorScope();\n\
-                  if (typeof opts.onIngest === \"function\") try { opts.onIngest(this.raw); } catch (e) {}\n\
-                  this.saveTabs();\n\
-                  return this.$nextTick(() => this.syncSurfaces());\n\
-                }\n\
-              }\n\
+          if (isRowsFn(t)) return this.add(t);\n\
+          if (t.startsWith(\"{\")) {\n\
+            let o = null;\n\
+            try { o = JSON.parse(t); } catch (e) {   }\n\
+            const fnKeys = Object.keys(o || {}).filter(k => (k === \"fn\" || k.startsWith(\"fn_\")) && typeof o[k] === \"string\");\n\
+            if (fnKeys.length) {\n\
+              try { await this.loadBundle(t, o, fnKeys); }\n\
+              catch (e) { note(e, \"a pasted bundle was not opened\"); this.problem = \"This bundle could not be opened, so nothing was loaded: \" + e.message; }\n\
+              return;\n\
             }\n\
-            const cleanT = t.replace(/\\s/g, \"\");\n\
-            if (/^[A-Za-z0-9+/=]+$/.test(cleanT)) return this.load(await this.unzip(cleanT));\n\
-          } catch (e) {}\n\
+          }\n\
+\n\
+          const packed = t.replace(/\\s/g, \"\");\n\
+          if (/^H4sI[A-Za-z0-9+/=]+$/.test(packed)) {\n\
+            try { t = await this.unzip(packed); }\n\
+            catch (e) { note(e, \"pasted compressed text was not opened\"); this.problem = \"This compressed text could not be opened: \" + e.message; return; }\n\
+          }\n\
           this.load(t);\n\
+        },\n\
+ \n\
+        async loadBundle(t, o, fnKeys) {\n\
+          const meta = o.meta && typeof o.meta === \"object\" ? o.meta : null;\n\
+          const fnNames = fnKeys.map(fk => fk === \"fn\" ? \"\" : fk.slice(3));\n\
+          const rowsAt = async (k) => rowsFromCol(JSON.parse(await this.unzip(o[k])));\n\
+          const id = this.identityTab();\n\
+          const tabs = await Promise.all(fnKeys.map(async (fk, fi) => {\n\
+            const name = fnNames[fi], fnSrc = await this.unzip(o[fk]);\n\
+            const tab = { ...this.blankTab(name, fnSrc), fnGz: o[fk], fixed: name === id.name && fnSrc === id.fnSrc, dim: meta?.dims?.[name || \"fn\"] };\n\
+            const dk = name ? \"data_\" + name : \"data\";\n\
+            if (typeof o[dk] === \"string\") tab.outs.__all = { rows: await rowsAt(dk), jGz: o[dk] };\n\
+            else {\n\
+ \n\
+\n\
+              const pre = \"data_\" + (name || \"fn\") + \"__\";\n\
+              for (const k of Object.keys(o)) if (k.startsWith(pre) && typeof o[k] === \"string\" && !fnNames.includes(k.slice(5)))\n\
+                tab.outs[k.slice(pre.length)] = { rows: await rowsAt(k), jGz: o[k] };\n\
+            }\n\
+ \n\
+            tab.dirty = !Object.keys(tab.outs).length;\n\
+            return tab;\n\
+          }));\n\
+\n\
+\n\
+          const srcs = Object.keys(o).filter(k => (k === \"src\" || k.startsWith(\"src_\")) && typeof o[k] === \"string\");\n\
+          const datasets = await Promise.all(srcs.map(async k => ({ name: k === \"src\" ? \"d1\" : k.slice(4), rows: await rowsAt(k) })));\n\
+          Object.assign(this, { tabs, active: 0, datasets, srcGz: Object.fromEntries(srcs.map((k, i) => [datasets[i].name, o[k]])),\n\
+            bndSel: Object.fromEntries(srcs.map(k => [k, true])), combine: meta ? !!meta.combine : true, tagCol: meta?.tagCol || \"\",\n\
+            ran: tabs.some(x => !x.dirty), profileData: {} });\n\
+          this.raw = this.stacked();\n\
+          this.scope = this.targets()[0] || this.scopeOptions()[0] || \"__all\";\n\
+          bundleSeq++;\n\
+          Object.assign(this, { bundle: t, bundleSz: sizeOf(t), bundleObj: o });\n\
+          this.mirrorScope();\n\
+          tell(opts.onIngest, this.raw);\n\
+          this.saveTabs();\n\
+          this.$nextTick(() => this.syncSurfaces());\n\
         },\n\
         load(t) {\n\
           let d;\n\
-          try { d = JSON.parse(t); } catch (e) { d = Papa.parse(t, { header: true, skipEmptyLines: true }).data; }\n\
-          if (d && !Array.isArray(d)) d = rowsFromCol(d);\n\
+          try { d = JSON.parse(t); } catch (e) { d = null; }\n\
+          if (d === null || typeof d !== \"object\") d = Papa.parse(t, { header: true, skipEmptyLines: true }).data;\n\
+ \n\
+          else if (!Array.isArray(d)) d = Object.values(d).length && Object.values(d).every(Array.isArray) ? rowsFromCol(d) : [d];\n\
+          d = d.filter(r => r && typeof r === \"object\");\n\
+          if (!d.length) { this.problem = \"No rows in that text: a table needs a line of column names and at least one row.\"; return; }\n\
           this.loaded = \"\";\n\
  \n\
  \n\
 \n\
  \n\
 \n\
-          if (this.datasets.length) { this.addDataset(d || []); return; }\n\
-          this.ingest(d || []);\n\
+          if (this.datasets.length) { this.addDataset(d); return; }\n\
+          this.ingest(d);\n\
 \n\
           if (this.raw.length) { this.collapsed = false; this.run(); }\n\
         },\n\
+\n\
  \n\
- \n\
- \n\
-        refNames(src) {\n\
-          const known = new Set([...this.datasets.map(d => d.name), ...this.tabs.map(t => t.name).filter(Boolean)]);\n\
+\n\
+        refNames(src, more = []) {\n\
+          const known = new Set([...more, ...this.datasets.map(d => d.name), ...this.tabs.map(t => t.name).filter(Boolean)]);\n\
           return [...new Set([...String(src || \"\").matchAll(/\\$(\\w+)/g)].map(m => m[1])\n\
             .filter(n => /^[A-Za-z_]/.test(n) || known.has(n)))];\n\
         },\n\
@@ -88672,15 +88188,17 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
         stacked() {\n\
-          return this.datasets.filter(d => !d.ref).flatMap(d => (typeof Alpine !== \"undefined\" && Alpine.raw) ? Alpine.raw(d.rows) : d.rows);\n\
+          return this.datasets.filter(d => !d.ref).flatMap(d => Alpine.raw(d.rows));\n\
         },\n\
  \n\
         inputSets() { return this.datasets.filter(d => !d.ref); },\n\
 \n\
+        targets() { return this.isCombined() ? [\"__all\"] : this.inputSets().map(d => d.name); },\n\
+\n\
  \n\
 \n\
         rawFor(d) {\n\
-          const rows = (typeof Alpine !== \"undefined\" && Alpine.raw) ? Alpine.raw(d.rows) : d.rows;\n\
+          const rows = Alpine.raw(d.rows);\n\
           return this.tagCol ? rows.map(r => ({ ...r, [this.tagCol]: d.name })) : rows;\n\
         },\n\
 \n\
@@ -88738,13 +88256,14 @@ window.__trafficViewRegistered = true;\n\
           this.datasets.splice(i, 1);\n\
           this.refreshInput();\n\
         },\n\
-        startDsEdit(i) { this.editingDs = i; },\n\
+        startDsEdit(i) { this.editingDs = i; this.nameWas = this.datasets[i].name; },\n\
         finishDsEdit() {\n\
           if (this.editingDs === -1) return;\n\
           const d = this.datasets[this.editingDs];\n\
-          const keep = d.name; d.name = \"\";\n\
-          d.name = this.dsUnique(this.dsSafe(keep));\n\
+          const keep = this.dsSafe(d.name); d.name = \"\";\n\
+          d.name = this.dsUnique(keep);\n\
           this.editingDs = -1;\n\
+          if (d.name === this.nameWas) return;\n\
  \n\
           this.refreshInput();\n\
           if (this.raw.length) this.run();\n\
@@ -88754,43 +88273,48 @@ window.__trafficViewRegistered = true;\n\
  \n\
         refreshInput() {\n\
           this.raw = this.stacked();\n\
-          this.scope = this.isCombined() ? \"__all\" : (this.datasets[0]?.name || \"__all\");\n\
+          this.scope = this.targets()[0] || \"__all\";\n\
           this.tabs.forEach(tab => Object.assign(tab, this.blankTab(tab.name, tab.fnSrc), { dirty: true, fixed: tab.fixed }));\n\
           Object.assign(this, { ran: false, srcGz: {}, bundle: \"\", bundleSz: \"\", bundleObj: {}, profileData: {} });\n\
-          if (typeof opts.onIngest === \"function\") try { opts.onIngest(this.raw); } catch (e) {}\n\
-          const rows = (typeof Alpine !== \"undefined\" && Alpine.raw) ? Alpine.raw(this.raw) : this.raw;\n\
-          this.sendToViewer(\"raw_input.json\", this.previewJson(rows), \"table\", rows, \"input\");\n\
+          tell(opts.onIngest, this.raw);\n\
+          const rows = Alpine.raw(this.raw);\n\
+          this.sendToViewer(\"raw_input.json\", this.previewJson(rows), rows, \"input\");\n\
         },\n\
 \n\
+\n\
+\n\
+\n\
  \n\
-\n\
-\n\
         runWorker(payload, onResult, onProgress) {\n\
           return new Promise((resolve) => {\n\
             const workerUrl = URL.createObjectURL(new Blob([TF_WORKER_SRC], { type: \"application/javascript\" }));\n\
             const worker = new Worker(workerUrl);\n\
+            const end = (why) => { worker.terminate(); URL.revokeObjectURL(workerUrl); stopRun = null; resolve(why); };\n\
+            stopRun = () => end(\"stopped before it finished\");\n\
+            worker.onerror = (e) => end(\"the run failed: \" + (e.message || \"the worker stopped\"));\n\
             worker.onmessage = (e) => {\n\
-              if (e.data && e.data.progress) { if (onProgress) onProgress(e.data.progress); return; }\n\
-              if (e.data && e.data.result) return onResult(e.data.result);\n\
-              if (e.data && e.data.done) { worker.terminate(); URL.revokeObjectURL(workerUrl); resolve(); }\n\
+              if (e.data.progress) onProgress(e.data.progress);\n\
+              else if (e.data.result) onResult(e.data.result);\n\
+              else if (e.data.done) end(\"\");\n\
             };\n\
             worker.postMessage(payload);\n\
           });\n\
         },\n\
+        stop() { stopRun?.(); },\n\
  \n\
  \n\
  \n\
         isIdentityFn(s) { return /^rows\\s*=>\\s*rows;?$/.test(String(s || \"\").trim()); },\n\
         async run() {\n\
           if (!this.raw.length || this.running) return;\n\
-          this.running = true;\n\
+          this.running = true; this.problem = \"\";\n\
           try { await this.runInner(); }\n\
           finally { this.running = false; this.progress = \"\"; }\n\
         },\n\
         async runInner() {\n\
           const refsOf = s => this.refNames(s);\n\
  \n\
-          const targets = this.isCombined() ? [\"__all\"] : this.datasets.map(d => d.name);\n\
+          const targets = this.targets();\n\
           const needs = (t) => t.dirty || targets.some(sk => !(t.outs || {})[sk]);\n\
 \n\
           let changed = true;\n\
@@ -88810,20 +88334,16 @@ window.__trafficViewRegistered = true;\n\
  \n\
 \n\
             for (const i of idxs) Object.assign(this.tabs[i], { outs: {}, fnGz: \"\", err: null });\n\
-            let ti = 0;\n\
+            let ti = 0, why = \"\";\n\
             for (const sk of targets) {\n\
               this.progressBase = targets.length > 1 ? \"batch \" + sk + \" (\" + (++ti) + \"/\" + targets.length + \")\" : \"\";\n\
-              await this.computeScope(sk, idxs);\n\
+              if ((why = await this.computeScope(sk, idxs))) break;\n\
             }\n\
-            for (const i of idxs) this.tabs[i].dirty = false;\n\
+            for (const i of idxs) this.tabs[i].dirty = !!why;\n\
             this.progressBase = \"\";\n\
- \n\
- \n\
- \n\
             this.invalidateBundle();\n\
-            if (this.bndOpen) afterPaint(() => this.ensureBundle());\n\
           }\n\
-          this.scope = this.isCombined() ? \"__all\" : (targets[0] || \"__all\");\n\
+          this.scope = targets[0] || \"__all\";\n\
           this.mirrorScope();\n\
           this.ran = true;\n\
           this.scanSoon();\n\
@@ -88839,7 +88359,7 @@ window.__trafficViewRegistered = true;\n\
           for (const i of idxs) {\n\
             const t = this.tabs[i];\n\
             if (this.isIdentityFn(t.fnSrc)) skipped.push(i);\n\
-            else tasks.push({ i, name: t.name, fnSrc: t.fnSrc });\n\
+            else tasks.push({ i, name: t.name, fnSrc: t.fnSrc, deps: this.refNames(t.fnSrc) });\n\
           }\n\
           const inIdx = new Set(idxs);\n\
           const d = sk === \"__all\" ? null : this.datasets.find(x => x.name === sk);\n\
@@ -88847,39 +88367,47 @@ window.__trafficViewRegistered = true;\n\
             const t = this.tabs[i];\n\
             t.outs[sk] = { rows: d ? this.rawFor(d) : (this.tagCol ? this.inputSets().flatMap(x => this.rawFor(x)) : this.raw) };\n\
           }\n\
-          if (!tasks.length) return;\n\
+          if (!tasks.length) return \"\";\n\
           const base = this.progressBase || (sk === \"__all\" ? \"\" : \"batch \" + sk);\n\
           let done = 0;\n\
           this.progress = (base ? base + \": \" : \"\") + \"0/\" + tasks.length + \" fns\";\n\
           const seed = {};\n\
           this.tabs.forEach((t, i) => {\n\
             const o = !inIdx.has(i) && t.name && (t.outs || {})[sk];\n\
-            if (o && o.rows && o.rows.length) seed[t.name] = Alpine.raw(o.rows);\n\
+            if (o && o.rows) seed[t.name] = Alpine.raw(o.rows);\n\
           });\n\
 \n\
 \n\
-\n\
  \n\
-\n\
  \n\
-          const named = new Set(tasks.flatMap(t => this.refNames(t.fnSrc)));\n\
+ \n\
+          const named = new Set(tasks.flatMap(t => t.deps));\n\
           for (const x of this.datasets) if (named.has(x.name) && !(x.name in seed)) seed[x.name] = Alpine.raw(x.rows);\n\
           const seedAlias = skipped.map(i => this.tabs[i].name).filter(Boolean);\n\
           const batches = (d ? [d] : this.inputSets()).map(x => ({ name: x.name, rows: Alpine.raw(x.rows) }));\n\
-          await this.runWorker({ batches, tagCol: this.tagCol, tasks, seed, seedAlias }, (res) => {\n\
+          const why = await this.runWorker({ batches, tagCol: this.tagCol, tasks, seed, seedAlias }, (res) => {\n\
             this.tabs[res.i].outs[sk] = res.err ? { err: res.err } : { rows: res.rows };\n\
             this.progress = (base ? base + \": \" : \"\") + (++done) + \"/\" + tasks.length + \" fns\";\n\
           }, (p) => { this.progress = (base ? base + \": \" : \"\") + p.name + \" (\" + (done + 1) + \"/\" + tasks.length + \")\"; });\n\
+          if (why) for (const t of tasks) this.tabs[t.i].outs[sk] ||= { err: why };\n\
+          return why;\n\
         },\n\
-        invalidateBundle() { Object.assign(this, { bundle: \"\", bundleSz: \"\", bundleObj: {} }); },\n\
+\n\
+ \n\
+        invalidateBundle() {\n\
+          const seq = ++bundleSeq;\n\
+          Object.assign(this, { bundle: \"\", bundleSz: \"\", bundleObj: {} });\n\
+          setTimeout(() => { if (this.bndOpen && seq === bundleSeq) this.ensureBundle(); }, 300);\n\
+        },\n\
  \n\
  \n\
         async ensureBundle() {\n\
           if (this.bundle || !this.ran) return;\n\
+          const seq = bundleSeq;\n\
           await this.ensureSrcGz();\n\
  \n\
  \n\
-          const targets = this.isCombined() ? [\"__all\"] : this.datasets.map(d => d.name);\n\
+          const targets = this.targets();\n\
  \n\
  \n\
  \n\
@@ -88893,14 +88421,14 @@ window.__trafficViewRegistered = true;\n\
 \n\
  \n\
           for (const t of this.tabs) {\n\
-            const outs = t.outs || {};\n\
-            if (!targets.some(sk => outs[sk] && outs[sk].rows)) continue;\n\
-            if (!t.fnGz) t.fnGz = await this.zip(t.fnSrc);\n\
+            const src = t.fnSrc, gz = t.fnGz || await this.zip(src);\n\
+            if (t.fnSrc === src) t.fnGz = gz;\n\
             for (const sk of targets) {\n\
-              const o = outs[sk];\n\
+              const o = (t.outs || {})[sk];\n\
               if (o && o.rows && !o.jGz) o.jGz = await this.zip(JSON.stringify(colFromRows(Alpine.raw(o.rows))));\n\
             }\n\
           }\n\
+          if (seq !== bundleSeq) return this.ensureBundle();\n\
           this.rebuildBundle();\n\
         },\n\
 \n\
@@ -88917,11 +88445,12 @@ window.__trafficViewRegistered = true;\n\
             used.add(k);\n\
             plan.push({ k: k ? \"fn_\" + k : \"fn\", t, fn: true });\n\
             if (this.isCombined()) plan.push({ k: k ? \"data_\" + k : \"data\", t, sk: \"__all\" });\n\
-            else for (const d of this.datasets) plan.push({ k: \"data_\" + (k || \"fn\") + \"__\" + d.name, t, sk: d.name });\n\
+            else for (const sk of this.targets()) plan.push({ k: \"data_\" + (k || \"fn\") + \"__\" + sk, t, sk });\n\
           }\n\
           return plan;\n\
         },\n\
-        planGz(p) { return p.ds ? this.srcGz[p.ds] : p.fn ? p.t.fnGz : ((p.t.outs || {})[p.sk] || {}).jGz; },\n\
+ \n\
+        planGz(p) { return p.ds ? this.srcGz[p.ds] : p.fn ? p.t.fnGz : p.t.dirty ? \"\" : ((p.t.outs || {})[p.sk] || {}).jGz; },\n\
         rebuildBundle() {\n\
           const obj = {};\n\
           for (const p of this.bundleKeyPlan()) {\n\
@@ -88944,41 +88473,31 @@ window.__trafficViewRegistered = true;\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
         async exportPayload(k) {\n\
           if (k === \"bundle\") {\n\
             await this.ensureBundle();\n\
             return { text: this.bundle, ext: \"json\", mime: \"application/json\" };\n\
           }\n\
-          const rows = k === \"pivot\"\n\
+          const rows = k === \"pivot\" || k === \"layout\"\n\
             ? (this.pvOut?.rows || [])\n\
             : k === \"profile\"\n\
             ? (this.profileData?.rows || [])\n\
             : Alpine.raw(this.tabs[this.active]?.rows || []);\n\
-          const mode = document.getElementById(\"tf-workbench\")?.__viewer?.mode;\n\
+          const mode = viewerRoot()?.__viewer?.mode;\n\
           if (mode === \"raw\" || mode === \"tree\")\n\
             return { text: JSON.stringify(rows, null, 2), ext: \"json\", mime: \"application/json\" };\n\
-          return { text: Papa.unparse(rows), ext: \"csv\", mime: \"text/csv\" };\n\
+          return { text: Papa.unparse(rows, { columns: columnsOf(rows) }), ext: \"csv\", mime: \"text/csv\" };\n\
         },\n\
-        async writeClip(text) {\n\
-          try { await navigator.clipboard.writeText(text); }\n\
-          catch (e) { window.copy.legacy(text); }\n\
+ \n\
+        async copyOut(text, side) {\n\
+          this.problem = \"\";\n\
+          if (await window.copy.text(text)) this.flash(side); else this.problem = \"Nothing was copied: this page could not write to the clipboard.\";\n\
         },\n\
-        async copyResult() {\n\
-          await this.writeClip((await this.exportPayload(this.curV)).text);\n\
-          this.flash(\"r\");\n\
-        },\n\
-        async copyBundle() {\n\
-          await this.writeClip((await this.exportPayload(\"bundle\")).text);\n\
-          this.copB = true; setTimeout(() => this.copB = false, 1000);\n\
-        },\n\
-        async dlBundle() {\n\
-          const p = await this.exportPayload(\"bundle\");\n\
-          const u = URL.createObjectURL(new Blob([p.text], { type: p.mime }));\n\
-          Object.assign(document.createElement(\"a\"), { href: u, download: \"bundle.json\" }).click();\n\
-          setTimeout(() => URL.revokeObjectURL(u), 100);\n\
-        },\n\
+        async copyResult() { this.copyOut((await this.exportPayload(this.curV)).text, \"copR\"); },\n\
+        async copyBundle() { this.copyOut((await this.exportPayload(\"bundle\")).text, \"copB\"); },\n\
+        async dlBundle() { const p = await this.exportPayload(\"bundle\"); window.io.save(p.text, \"bundle.json\", p.mime); },\n\
 \n\
  \n\
 \n\
@@ -88990,7 +88509,6 @@ window.__trafficViewRegistered = true;\n\
           if (this.bundleObj.meta) rows.push({ k: \"meta\", sel: true, fixed: true, sz: \"meta\" });\n\
           return rows;\n\
         },\n\
-        toggleBundlePane() { this.setLower(\"bundle\"); },\n\
 \n\
  \n\
  \n\
@@ -89025,7 +88543,7 @@ window.__trafficViewRegistered = true;\n\
           const inRows = inputs.filter(d => !d.ref).reduce((n, d) => n + d.rows, 0);\n\
           return { inputs, fns, inRows, scope: this.scopeLabel(sk) };\n\
         },\n\
-        keepsLine() { return opts.persist ? \"Function tabs are kept in this browser; data is not.\" : \"Nothing here is kept in this browser.\"; },\n\
+        keepsLine() { return this.saveError ? \"This browser could not keep the function tabs: \" + this.saveError : opts.persist ? \"Function tabs are kept in this browser; data is not.\" : \"Nothing here is kept in this browser.\"; },\n\
 \n\
 \n\
         bundlePreview() {\n\
@@ -89038,13 +88556,9 @@ window.__trafficViewRegistered = true;\n\
         },\n\
 \n\
 \n\
+\n\
  \n\
- \n\
- \n\
-        sendToViewer(filename, payloadStr, targetMode = \"table\", data = null, key = null) {\n\
-          const v = document.getElementById(\"tf-workbench\");\n\
-          if (v && v.__viewer) v.__viewer.show(filename, payloadStr, data, targetMode, key);\n\
-        },\n\
+        sendToViewer(filename, payloadStr, data, key = null) { viewerRoot()?.__viewer?.show(filename, payloadStr, data, key); },\n\
 \n\
         viewKey(kind) {\n\
           return kind + \"::\" + (this.tabs[this.active]?.name || this.active) + \"::\" + this.scopeActive();\n\
@@ -89060,26 +88574,30 @@ window.__trafficViewRegistered = true;\n\
         syncSurfaces() {\n\
           this.previewOn = \"\"; this.previewData = null;\n\
  \n\
- \n\
- \n\
-          if ((this.curV === \"profile\" || this.curV === \"pivot\" || this.curV === \"layout\") && !window.TableStats) {\n\
-            const ghRef = typeof gh !== \"undefined\" ? gh : (window.gh || null);\n\
-            if (ghRef?.load) ghRef.load(\"kits/table-stats.js\").then(() => { if (window.TableStats) this.syncSurfaces(); }).catch(() => {});\n\
+\n\
+          this.viewMissing = false;\n\
+          const need = { profile: [\"TableStats\"], pivot: [\"TableStats\"], layout: [\"TableStats\", \"ReportLayout\"] }[this.curV] || [];\n\
+          if (need.some(k => !window[k])) {\n\
+            const v = this.curV;\n\
+            Promise.all(need.map(kit)).then(got => {\n\
+              if (this.curV !== v) return;\n\
+              if (got.every(Boolean)) this.syncSurfaces(); else this.viewMissing = true;\n\
+            });\n\
             return;\n\
           }\n\
           if (this.curV === \"csv\") {\n\
             const rows = Alpine.raw(this.tabs[this.active]?.rows || []);\n\
             const name = (this.tabs[this.active]?.name || (\"step_\" + (this.active + 1))) + \".json\";\n\
-            this.sendToViewer(name, this.previewJson(rows), \"table\", rows, this.viewKey(\"data\"));\n\
+            this.sendToViewer(name, this.previewJson(rows), rows, this.viewKey(\"data\"));\n\
           } else if (this.curV === \"profile\") {\n\
             const prows = this.profile(Alpine.raw(this.tabs[this.active]?.rows || []));\n\
             this.profileData = { rows: prows, cols: prows.length };\n\
-            this.sendToViewer(\"profile.json\", JSON.stringify(prows, null, 2), \"table\", prows, this.viewKey(\"profile\"));\n\
+            this.sendToViewer(\"profile.json\", JSON.stringify(prows, null, 2), prows, this.viewKey(\"profile\"));\n\
           } else if (this.curV === \"pivot\" || this.curV === \"layout\") {\n\
 \n\
  \n\
 \n\
-            if (this.pvSrc !== this.pvSig()) this.pvScan();\n\
+            if (Alpine.raw(this.pvSrc) !== Alpine.raw(this.tabs[this.active]?.rows)) this.pvScan();\n\
             this.pvDraw();\n\
           }\n\
         },\n\
@@ -89111,36 +88629,19 @@ window.__trafficViewRegistered = true;\n\
 \n\
  \n\
  \n\
-\n\
-\n\
  \n\
  \n\
 \n\
- \n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
- \n\
- \n\
-        pvSig() {\n\
-          const t = this.tabs[this.active];\n\
-          return this.active + \"|\" + (t?.name || \"\") + \"|\" + (t?.rows?.length || 0);\n\
-        },\n\
         pvScan() {\n\
           const rows = Alpine.raw(this.tabs[this.active]?.rows || []);\n\
           const P = window.TableStats.pivot;\n\
           const sc = P.scan(rows);\n\
           const cols = sc.cols;\n\
-          Object.assign(this, { pvCols: cols, pvN: sc.distinct, pvIsNum: sc.isNum, pvDec: sc.dec, pvSrc: this.pvSig() });\n\
+          Object.assign(this, { pvCols: cols, pvN: sc.distinct, pvIsNum: sc.isNum, pvDec: sc.dec, pvSrc: rows });\n\
           this.pvDims = this.pvDims.filter(c => cols.includes(c));\n\
           this.pvColDims = this.pvColDims.filter(c => cols.includes(c));\n\
           if (this.pvMeasure && !sc.isNum[this.pvMeasure]) this.pvMeasure = \"\";\n\
@@ -89208,8 +88709,7 @@ window.__trafficViewRegistered = true;\n\
           return [\n\
             \"rows => {\",\n\
             \"  const cfg = \" + cfg,\n\
-            \"  const num = v => { if (typeof v === 'number') return v; if (typeof v !== 'string' || !v.trim()) return NaN;\",\n\
-            \"    const t = v.trim(), neg = /^\\\\(.*\\\\)$/.test(t); const n = parseFloat(t.replace(/^\\\\(|\\\\)$/g, '').replace(/[$,%\\\\s]/g, '')); return neg ? -n : n }\",\n\
+            \"  const num = \" + window.TableStats.parseNum,\n\
             \"  const key = (r, d) => { const x = r[d]; return x == null || x === '' ? '(blank)' : String(x) }\",\n\
             \"  const round = v => { const f = Math.pow(10, cfg.dec); return Math.round(v * f) / f }\",\n\
             \"  const mk = () => ({ value: 0, n: 0, kids: new Map(), cells: new Map() })\",\n\
@@ -89263,7 +88763,7 @@ window.__trafficViewRegistered = true;\n\
         saveTabRecipe() {\n\
           if (typeof opts.onSaveRecipe !== \"function\") return;\n\
           const t = this.tabs[this.active]; if (!t) return;\n\
-          const cols = t.rows && t.rows.length ? Object.keys(t.rows[0]) : [];\n\
+          const cols = columnsOf(t.rows || []);\n\
           opts.onSaveRecipe({ kind: \"tab\", name: t.name || \"recipe\", fnSrc: t.fnSrc, columns: [], outputColumns: cols, effect: \"\", input: \"\" });\n\
         },\n\
         canSaveRecipe() { return typeof opts.onSaveRecipe === \"function\"; },\n\
@@ -89304,7 +88804,7 @@ window.__trafficViewRegistered = true;\n\
         rpTsv() { return this.rpModel ? window.ReportLayout.tsv(this.rpModel) : \"\"; },\n\
         pvDraw() {\n\
           const rows = Alpine.raw(this.tabs[this.active]?.rows || []);\n\
-          if (!rows.length) { this.pvOut = null; this.rpSync(); return this.sendToViewer(\"pivot.json\", \"[]\", \"table\", [], \"pivot\"); }\n\
+          if (!rows.length) { this.pvOut = null; this.rpSync(); return this.sendToViewer(\"pivot.json\", \"[]\", [], \"pivot\"); }\n\
           const res = this.pvTree(rows);\n\
           const flat = this.pvFlat(res);\n\
           this.pvOut = { rows: flat, res };\n\
@@ -89317,29 +88817,21 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
 \n\
-          this.sendToViewer(\"pivot.json\", this.previewJson(flat), \"table\", flat, \"pivot\");\n\
+          this.sendToViewer(\"pivot.json\", this.previewJson(flat), flat, \"pivot\");\n\
           this.rpSync();\n\
         },\n\
 \n\
 \n\
         clear() {\n\
-          Object.assign(this, { raw: [], datasets: [], scope: \"__all\", editingDs: -1, addOpen: false, combine: true, tagCol: \"\", ran: false, bundle: \"\", bundleSz: \"\", bundleObj: {}, bndSel: {}, srcGz: {}, wizCands: [], wizCols: [], wizColN: {}, wizScanned: 0, wizCustom: [], wizSel: \"\", wizPick: {}, previewOn: \"\", tabs: [this.identityTab()], active: 0, profileData: {}, loaded: \"\",\n\
-            pvCols: [], pvIsNum: {}, pvN: {}, pvDec: {}, pvDims: [], pvColDims: [], pvMeasure: \"\", pvAgg: \"sum\", pvSrc: \"\", pvOut: null, rpHtml: \"\", rpModel: null, rpOrder: \"source\" });\n\
+          Object.assign(this, { raw: [], datasets: [], scope: \"__all\", editingDs: -1, addOpen: false, combine: true, tagCol: \"\", ran: false, bundle: \"\", bundleSz: \"\", bundleObj: {}, bndSel: {}, srcGz: {}, wizCands: [], wizCols: [], wizColN: {}, wizScanned: 0, wizCustom: [], wizSel: \"\", wizPick: {}, previewOn: \"\", tabs: [this.identityTab()], active: 0, profileData: {}, loaded: \"\", problem: \"\",\n\
+            pvCols: [], pvIsNum: {}, pvN: {}, pvDec: {}, pvDims: [], pvColDims: [], pvMeasure: \"\", pvAgg: \"sum\", pvSrc: null, pvOut: null, rpHtml: \"\", rpModel: null, rpOrder: \"source\" });\n\
           this.saveTabs();\n\
-          if (typeof opts.onIngest === \"function\") try { opts.onIngest([]); } catch (e) {}\n\
-          if (typeof opts.onClear === \"function\") try { opts.onClear(); } catch (e) {}\n\
-          this.sendToViewer(\"blank.json\", \"[]\");\n\
+          tell(opts.onIngest, []);\n\
+          tell(opts.onClear);\n\
+          this.sendToViewer(\"blank.json\", \"[]\", []);\n\
         },\n\
-        flash(side) {\n\
-          const p = side === \"f\" ? \"copF\" : side === \"l\" ? \"copL\" : \"copR\";\n\
-          this[p] = true; setTimeout(() => this[p] = false, 1000);\n\
-        },\n\
-        async dl() {\n\
-          const p = await this.exportPayload(this.curV);\n\
-          const u = URL.createObjectURL(new Blob([p.text], { type: p.mime }));\n\
-          Object.assign(document.createElement(\"a\"), { href: u, download: \"out.\" + p.ext }).click();\n\
-          setTimeout(() => URL.revokeObjectURL(u), 100);\n\
-        },\n\
+        flash(k) { this[k] = true; setTimeout(() => this[k] = false, 1000); },\n\
+        async dl() { const p = await this.exportPayload(this.curV); window.io.save(p.text, \"out.\" + p.ext, p.mime); },\n\
       };\n\
     });\n\
   };\n\
@@ -89361,12 +88853,7 @@ window.__trafficViewRegistered = true;\n\
       .tf-root textarea { min-height: 9rem; }\n\
     }\n\
   </style>\n\
-  <div class=\"tf-root flex flex-col lg:h-full min-h-0 gap-2 select-none\" x-data=\"transformWorkbench(${dataExpr || \"\"})\"\n\
-       @mousemove.window=\"if(drag){const r=$el.getBoundingClientRect(); split=Math.min(80,Math.max(20,(($event.clientX-r.left)/r.width)*100))} if(bndDrag){const r=$refs.rightcol.getBoundingClientRect(); bndSplit=Math.min(85,Math.max(20,(($event.clientY-r.top)/r.height)*100))}\"\n\
-       @mouseup.window=\"drag=false; bndDrag=false\">\n\
-\n\
-\n\
-\n\
+  <div class=\"tf-root flex flex-col lg:h-full min-h-0 gap-2 select-none\" x-data=\"transformWorkbench(${dataExpr || \"\"})\">\n\
 \n\
 \n\
 \n\
@@ -89394,9 +88881,10 @@ window.__trafficViewRegistered = true;\n\
                   :aria-label=\"collapsed ? 'Show the transform editor' : 'Hide the transform editor'\">\n\
           <i class=\"ph-bold\" :class=\"collapsed ? 'ph-sidebar' : 'ph-sidebar-simple'\"></i>\n\
         </button>\n\
-        <button class=\"btn btn-xs btn-primary px-3\" :disabled=\"!!(!raw.length || running)\" @click=\"run()\">\n\
-          <span x-show=\"!running\"><i class=\"ph-bold ph-play\"></i></span>\n\
-          <span x-show=\"running\" class=\"loading loading-spinner loading-xs\"></span> Run\n\
+        <span x-show=\"running\" class=\"loading loading-spinner loading-xs\"></span>\n\
+\n\
+        <button class=\"btn btn-xs btn-primary px-3\" :disabled=\"!raw.length && !running\" @click=\"running ? stop() : run()\" data-run>\n\
+          <i class=\"ph-bold\" :class=\"running ? 'ph-stop' : 'ph-play'\"></i><span x-text=\"running ? 'Stop' : 'Run'\"></span>\n\
         </button>\n\
 \n\
 \n\
@@ -89407,6 +88895,10 @@ window.__trafficViewRegistered = true;\n\
         </button>\n\
       </div>\n\
     </div>\n\
+\n\
+\n\
+\n\
+    <p :class=\"problem ? '' : 'hidden'\" class=\"px-1 text-sm text-error shrink-0 break-words\" x-text=\"problem\" data-problem></p>\n\
 \n\
 \n\
 \n\
@@ -89486,7 +88978,7 @@ window.__trafficViewRegistered = true;\n\
              tabindex=\"0\">\n\
           <div x-show=\"!ran || datasets.length\" class=\"text-base-content/40 text-xs flex items-center justify-center gap-2 pointer-events-none\">\n\
             <i class=\"ph-bold text-lg\" :class=\"hot ? 'ph-file-arrow-down text-primary' : 'ph-clipboard-text'\"></i>\n\
-            <span x-text=\"hot ? 'Drop to load' : (datasets.length ? 'Paste or drop the next batch (same shape; appends as a new dataset)' : 'Paste or drop TSV, CSV, JSON, or a bundle')\"></span>\n\
+            <span x-text=\"hot ? 'Drop to load' : (datasets.length ? 'Paste or drop the next batch (same shape; appends as a new dataset)' : 'Paste or drop TSV, CSV, JSON, a bundle, or a rows => function')\"></span>\n\
           </div>\n\
           <div x-show=\"ran && !datasets.length\" class=\"flex items-center justify-center gap-2 text-warning text-xs font-bold pointer-events-none\">\n\
             <i class=\"ph-bold ph-info\"></i>\n\
@@ -89496,7 +88988,7 @@ window.__trafficViewRegistered = true;\n\
       </div>\n\
     </div>\n\
 \n\
-    <div class=\"lg:flex-1 flex flex-col lg:flex-row gap-2 lg:gap-0 min-h-0\" :class=\"(drag || bndDrag) && 'pointer-events-none'\">\n\
+    <div class=\"lg:flex-1 flex flex-col lg:flex-row gap-2 lg:gap-0 min-h-0\">\n\
 \n\
       <div x-show=\"!collapsed\" class=\"tf-editor-col flex flex-col min-h-0 gap-2 lg:pr-0\" :style=\"\\`width: \\${split}%\\`\" x-ref=\"leftcol\">\n\
       <div class=\"tf-editor-card card bg-base-100 border border-base-300 flex flex-col overflow-hidden lg:flex-1\">\n\
@@ -89544,13 +89036,13 @@ window.__trafficViewRegistered = true;\n\
             <div class=\"flex gap-1 shrink-0\">\n\
               <button class=\"btn btn-xs h-7 min-h-0 px-1.5 btn-ghost transition-colors\" @click=\"wrapF = !wrapF\" :class=\"wrapF ? 'text-primary' : 'opacity-30'\"\n\
                       :aria-label=\"wrapF ? 'Stop wrapping long lines' : 'Wrap long lines'\"><i class=\"ph-bold ph-arrow-u-down-left\"></i></button>\n\
-              <button class=\"btn btn-xs h-7 min-h-0 px-1.5 btn-ghost transition-colors tf-copy-btn\" :data-clipboard-text=\"tabs[active]?.fnSrc || ''\" @click=\"flash('f')\" aria-label=\"Copy the transform source\" :class=\"copF ? 'text-success' : 'opacity-30'\"><i class=\"ph-bold\" :class=\"copF ? 'ph-check':'ph-copy'\"></i></button>\n\
+              <button class=\"btn btn-xs h-7 min-h-0 px-1.5 btn-ghost transition-colors \" @click=\"copyOut(tabs[active]?.fnSrc || '', 'copF')\" aria-label=\"Copy the transform source\" :class=\"copF ? 'text-success' : 'opacity-30'\"><i class=\"ph-bold\" :class=\"copF ? 'ph-check':'ph-copy'\"></i></button>\n\
               <button x-show=\"canSaveRecipe() && !tabs[active]?.fixed\" class=\"btn btn-xs h-7 min-h-0 px-1.5 btn-ghost opacity-30 hover:opacity-100\" @click=\"saveTabRecipe()\" data-title-tip=\"Save this tab as a recipe\" aria-label=\"Save this tab as a recipe\"><i class=\"ph-bold ph-floppy-disk\"></i></button>\n\
             </div>\n\
           </div>\n\
           <textarea class=\"textarea textarea-bordered font-mono text-[11px] w-full flex-1 leading-tight resize-none focus:outline-none p-2 border-base-200\"\n\
                     :class=\"wrapF ? 'whitespace-pre-wrap break-all' : 'whitespace-pre overflow-auto'\"\n\
-                    x-model=\"tabs[active].fnSrc\" @input=\"tabs[active].dirty = true\"\n\
+                    x-model=\"tabs[active].fnSrc\" @input=\"edited()\"\n\
                     spellcheck=\"false\" :wrap=\"wrapF ? 'soft' : 'off'\"></textarea>\n\
           <div x-show=\"tabs[active]?.err\" class=\"text-error text-[10px] font-mono mt-1\" x-text=\"tabs[active]?.err\"></div>\n\
         </div>\n\
@@ -89558,7 +89050,9 @@ window.__trafficViewRegistered = true;\n\
 \n\
       </div>\n\
 \n\
-      <div x-show=\"!collapsed\" class=\"hidden lg:block w-1.5 hover:bg-primary/20 cursor-col-resize self-stretch transition-colors\" @mousedown=\"drag = true\"></div>\n\
+\n\
+\n\
+      <div x-show=\"!collapsed\" class=\"hidden lg:flex w-3 shrink-0 self-stretch\"><div x-ref=\"split\" class=\"w-full\"></div></div>\n\
 \n\
 \n\
 \n\
@@ -89582,20 +89076,6 @@ window.__trafficViewRegistered = true;\n\
                       x-text=\"scopeLabel(scopeActive())\"></span>\n\
               </div>\n\
               <div class=\"flex items-center gap-2 ml-auto\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -89705,7 +89185,7 @@ window.__trafficViewRegistered = true;\n\
                   <span x-text=\"pvOut?.res?.skipped?.toLocaleString()\"></span> row(s) skipped: the measure would not parse\n\
                 </span>\n\
                 <button class=\"btn btn-xs h-6 min-h-0 px-2 btn-ghost font-normal normal-case ml-auto opacity-50 hover:opacity-100\"\n\
-                        @click=\"pvDims = []; pvColDims = []; pvMeasure = ''; pvAgg = 'sum'; pvSrc = ''; syncSurfaces()\"\n\
+                        @click=\"pvDims = []; pvColDims = []; pvMeasure = ''; pvAgg = 'sum'; pvSrc = null; syncSurfaces()\"\n\
                         data-title-tip=\"Re-scan the columns and take the defaults again\">reset</button>\n\
               </div>\n\
 \n\
@@ -89713,7 +89193,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
               <div class=\"flex items-center gap-1.5 font-mono text-[10px] opacity-70 min-w-0\">\n\
                 <span class=\"truncate\" x-text=\"pvFnLine()\"></span>\n\
-                <button class=\"btn btn-xs h-5 min-h-0 px-1 btn-ghost tf-copy-btn shrink-0\" :data-clipboard-text=\"pvFnSrc()\" @click=\"flash('f')\" data-title-tip=\"Copy the pivot as a self-contained rows => rows function\" aria-label=\"Copy the pivot as a function\"><i class=\"ph-bold\" :class=\"copF ? 'ph-check' : 'ph-copy'\"></i></button>\n\
+                <button class=\"btn btn-xs h-5 min-h-0 px-1 btn-ghost shrink-0\" @click=\"copyOut(pvFnSrc(), 'copF')\" data-title-tip=\"Copy the pivot as a self-contained rows => rows function\" aria-label=\"Copy the pivot as a function\"><i class=\"ph-bold\" :class=\"copF ? 'ph-check' : 'ph-copy'\"></i></button>\n\
                 <button x-show=\"canSaveRecipe()\" class=\"btn btn-xs h-5 min-h-0 px-1.5 btn-ghost shrink-0 font-sans normal-case font-normal\" @click=\"savePivotRecipe()\" data-title-tip=\"Save this pivot as a recipe\"><i class=\"ph-bold ph-floppy-disk\"></i> Save as recipe</button>\n\
               </div>\n\
             </div>\n\
@@ -89735,19 +89215,16 @@ window.__trafficViewRegistered = true;\n\
               <button class=\"btn btn-xs btn-ghost h-6 min-h-0 px-1 ml-auto shrink-0\" @click=\"syncSurfaces()\" data-title-tip=\"Back to the tab's output\" aria-label=\"Back to the tab's output\"><i class=\"ph ph-x\"></i></button>\n\
             </div>\n\
             <div class=\"flex-1 min-h-[22rem] lg:min-h-0 border border-base-200 rounded overflow-hidden bg-base-100 relative\">\n\
-              <div x-show=\"curV === 'csv' && !tabs[active]?.rows?.length && !previewOn\" class=\"absolute inset-0 flex items-center justify-center text-base-content/30 italic text-xs z-10 bg-base-100\" x-text=\"tabs[active]?.err ? 'Error in this tab' : 'This tab not yet run'\"></div>\n\
-              <div x-show=\"curV === 'profile' && !tabs[active]?.rows?.length && !previewOn\" class=\"absolute inset-0 flex items-center justify-center text-base-content/30 italic text-xs z-10 bg-base-100\" x-text=\"tabs[active]?.err ? 'Error in this tab' : 'This tab not yet run'\"></div>\n\
-              <div x-show=\"curV === 'pivot' && !tabs[active]?.rows?.length && !previewOn\" class=\"absolute inset-0 flex items-center justify-center text-base-content/30 italic text-xs z-10 bg-base-100\" x-text=\"tabs[active]?.err ? 'Error in this tab' : 'This tab not yet run'\"></div>\n\
-              <div x-show=\"curV === 'layout' && !tabs[active]?.rows?.length && !previewOn\" class=\"absolute inset-0 flex items-center justify-center text-base-content/30 italic text-xs z-10 bg-base-100\" x-text=\"tabs[active]?.err ? 'Error in this tab' : 'This tab not yet run'\"></div>\n\
-              <div id=\"tf-workbench\" class=\"absolute inset-0 overflow-auto\" x-data=\"tfViewer({ defaultMode: 'raw' })\"></div>\n\
+              <div :class=\"!previewOn && (viewMissing || !tabs[active]?.rows?.length) ? 'flex' : 'hidden'\" class=\"absolute inset-0 items-center justify-center text-base-content/50 italic text-xs z-10 bg-base-100\"\n\
+                   x-text=\"viewMissing ? 'This view could not load. Tap it again to try once more.' : tabs[active]?.err ? 'Error in this tab' : tabs[active]?.ok ? 'This tab returned no rows' : 'This tab not yet run'\" data-view-empty></div>\n\
+              <div id=\"tf-workbench\" class=\"absolute inset-0 overflow-auto\" x-data=\"tfViewer()\"></div>\n\
 \n\
 \n\
 \n\
               <div x-show=\"curV === 'layout'\" class=\"absolute inset-0 overflow-auto bg-base-100 p-2\">\n\
-                <div x-show=\"!rpReady()\" class=\"text-xs text-base-content/60\">Needs kits/report-layout.js, which this page does not load.</div>\n\
-                <div x-show=\"rpReady()\" class=\"space-y-2\">\n\
+                <div class=\"space-y-2\">\n\
                   <div class=\"flex items-center gap-2 text-[11px]\">\n\
-                    <button class=\"btn btn-xs h-5 min-h-0 px-1.5 btn-ghost tf-copy-btn shrink-0 font-sans normal-case font-normal\" :data-clipboard-text=\"rpTsv()\" @click=\"flash('l')\" aria-label=\"Copy the report as tab-separated values\"><i class=\"ph-bold\" :class=\"copL ? 'ph-check' : 'ph-copy'\"></i> TSV</button>\n\
+                    <button class=\"btn btn-xs h-5 min-h-0 px-1.5 btn-ghost shrink-0 font-sans normal-case font-normal\" @click=\"copyOut(rpTsv(), 'copL')\" aria-label=\"Copy the report as tab-separated values\"><i class=\"ph-bold\" :class=\"copL ? 'ph-check' : 'ph-copy'\"></i> TSV</button>\n\
                     <div class=\"join border border-base-300 overflow-hidden rounded-[var(--radius-field)] shrink-0\">\n\
                       <button class=\"join-item btn btn-xs h-5 min-h-0 px-2 normal-case border-none transition-none font-sans font-normal\"\n\
                               :class=\"rpOrder === 'source' ? 'btn-neutral' : 'btn-ghost bg-base-100'\"\n\
@@ -89766,7 +89243,7 @@ window.__trafficViewRegistered = true;\n\
         </div>\n\
       </div>\n\
 \n\
-      <div x-show=\"lowerOpen\" class=\"hidden lg:block h-1.5 -my-1 hover:bg-primary/20 cursor-row-resize transition-colors shrink-0\" @mousedown=\"bndDrag = true\"></div>\n\
+      <div x-show=\"lowerOpen\" class=\"hidden lg:flex h-3 -my-1.5 shrink-0\"><div x-ref=\"lowerSplit\" class=\"w-full\"></div></div>\n\
 \n\
 \n\
 \n\
@@ -89804,11 +89281,11 @@ window.__trafficViewRegistered = true;\n\
 \n\
           <span x-show=\"lowerTab === 'bundle'\" class=\"font-mono text-[10px] opacity-50\" x-text=\"bundle ? bundleSz : (ran ? 'not built' : '')\"></span>\n\
           <div x-show=\"lowerTab === 'bundle'\" class=\"flex gap-1 ml-auto\">\n\
-            <button class=\"btn btn-xs btn-ghost px-1.5\" @click=\"copyBundle()\" :class=\"copB && 'text-success'\"\n\
+            <button class=\"btn btn-xs btn-ghost px-1.5\" :disabled=\"!ran\" @click=\"copyBundle()\" :class=\"copB && 'text-success'\"\n\
                     aria-label=\"Copy the bundle\" data-title-tip-look=\"plain\" data-title-tip=\"Copy the bundle\">\n\
               <i class=\"ph-bold\" :class=\"copB ? 'ph-check' : 'ph-copy'\"></i>\n\
             </button>\n\
-            <button class=\"btn btn-xs btn-ghost px-1.5\" @click=\"dlBundle()\"\n\
+            <button class=\"btn btn-xs btn-ghost px-1.5\" :disabled=\"!ran\" @click=\"dlBundle()\"\n\
                     aria-label=\"Download the bundle\" data-title-tip-look=\"plain\" data-title-tip=\"Download the bundle\"><i class=\"ph-bold ph-download-simple\"></i></button>\n\
           </div>\n\
         </div>\n\
@@ -89861,7 +89338,7 @@ window.__trafficViewRegistered = true;\n\
               <template x-for=\"c in wizCols\" :key=\"c\">\n\
                 <button class=\"btn btn-xs h-5 min-h-0 px-1.5 normal-case font-mono justify-start gap-1 border transition-none w-full flex-nowrap shrink-0\"\n\
                         :class=\"(wizPick[c] || 0) === 2 ? 'btn-primary border-primary' : (wizPick[c] || 0) === 1 ? 'btn-neutral border-neutral' : 'btn-ghost bg-base-100 border-base-300'\"\n\
-                        @click=\"cyclePick(c)\" data-title-tip=\"Tap: include · tap again: key\" aria-label=\"Tap: include · tap again: key\">\n\
+                        @click=\"cyclePick(c)\" data-title-tip=\"Tap: include · tap again: key\">\n\
                   <i x-show=\"(wizPick[c] || 0) === 2\" class=\"ph-bold ph-key text-[9px] shrink-0\"></i>\n\
                   <span class=\"truncate\" x-text=\"c\"></span>\n\
                   <span class=\"ml-auto opacity-40 text-[9px] shrink-0\" x-text=\"wizColN[c] < wizScanned ? wizColN[c].toLocaleString() : ''\"></span>\n\
@@ -89950,7 +89427,7 @@ window.__trafficViewRegistered = true;\n\
   </div>`;\n\
   }\n\
 \n\
-  window.TransformWorkbench = { panelHTML, version: 1, _clip: null };\n\
+  window.TransformWorkbench = { panelHTML };\n\
 })();\n\
 ",
   "lib/alpineComponents/user-call-form.js": " \n\
@@ -110368,6 +109845,24 @@ return (async () => {\n\
   window.Csv = { parseLine, line, cells, rows, list, split, join };\n\
 })();\n\
 ",
+  "lib/kits/dated-store.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+(() => {\n\
+  async function files(gh, dir) {\n\
+    const t = await gh.req('git/trees/' + encodeURIComponent(gh.ref || 'main') + ':' + dir + '?recursive=1');\n\
+    if (t.truncated) throw new Error('GitHub cut the list of ' + dir + ' short');\n\
+    return t.tree.filter((e) => e.type === 'blob' && /^\\d{4}\\/\\d{2}\\/[^/]+\\.json$/.test(e.path))\n\
+      .map((e) => ({ name: e.path.slice(8, -5), path: dir + '/' + e.path, size: e.size || 0, sha: e.sha }));\n\
+  }\n\
+  window.DatedStore = { files };\n\
+})();\n\
+",
   "lib/kits/deck-find.js": " \n\
 \n\
 \n\
@@ -114993,6 +114488,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     return {\n\
       trees: Object.keys(trees).length,\n\
       fileIndex: !!fileBox.value,\n\
+      fileIndexError: fileBox.error || '',\n\
       rows: sessionCache?.rows?.length || 0,\n\
       shards: sessionCache?.shards.size || 0,\n\
       chatMonths: chatMonthsRead.size,\n\
@@ -151892,48 +151388,6 @@ ${body.outerHTML}\n\
   let pending;\n\
   const normalized = text => text.replace(/\\r\\n?|\\n/g, '\\n');\n\
   const separator = text => text.match(/\\r\\n|\\r|\\n/)?.[0] || '\\n';\n\
-  const offset = (text, pos) => {\n\
-    const endings = /\\r\\n|\\r|\\n/g; let at = 0;\n\
-    for (let line = 0; line < pos.line; line++) { const match = endings.exec(text); if (!match) return text.length; at = match.index + match[0].length; }\n\
-    return Math.min(text.length, at + pos.ch);\n\
-  };\n\
-  const applyChange = (text, change) => text.slice(0, offset(text, change.from))\n\
-    + change.text.join(separator(text)) + text.slice(offset(text, change.to));\n\
- \n\
-\n\
-  const editText = (original, displayed) => {\n\
-    const before = normalized(original), after = normalized(displayed);\n\
-    let start = 0, endA = before.length, endB = after.length;\n\
-    while (start < endA && start < endB && before[start] === after[start]) start++;\n\
-    while (endA > start && endB > start && before[endA - 1] === after[endB - 1]) { endA--; endB--; }\n\
-    const pos = index => { const lines = before.slice(0, index).split('\\n'); return { line: lines.length - 1, ch: lines.at(-1).length }; };\n\
-    return applyChange(original, { from: pos(start), to: pos(endA), text: after.slice(start, endB).split('\\n') });\n\
-  };\n\
-\n\
- \n\
- \n\
-\n\
-  const textHistory = (initialText, limit = 200) => {\n\
-    const versions = [String(initialText)]; let index = 0;\n\
-    return {\n\
-      value: () => versions[index],\n\
-      input(displayed, inputType = '') {\n\
-        const after = normalized(displayed), undo = inputType === 'historyUndo', redo = inputType === 'historyRedo';\n\
-        if (undo || redo) {\n\
-          for (let i = index + (undo ? -1 : 1); i >= 0 && i < versions.length; i += undo ? -1 : 1) {\n\
-            if (normalized(versions[i]) === after) { index = i; return versions[index]; }\n\
-          }\n\
-          throw new Error('That undo history is no longer available for this file. The exact draft is retained.');\n\
-        }\n\
-        const next = editText(versions[index], after);\n\
-        if (next !== versions[index]) {\n\
-          versions.splice(index + 1); versions.push(next); index++;\n\
-          if (versions.length > limit + 1) { versions.shift(); index--; }\n\
-        }\n\
-        return versions[index];\n\
-      },\n\
-    };\n\
-  };\n\
  \n\
 \n\
   const exactAt = (text, at) => {\n\
@@ -151965,7 +151419,7 @@ ${body.outerHTML}\n\
     const m = {};\n\
     keys.forEach((k, i) => { if (settled[i].status === 'fulfilled') m[k] = settled[i].value; });\n\
     if (keys.some(k => !m[k]) || !m.view.EditorView || !m.powershell.powerShell) {\n\
-      throw new Error('Editor modules could not load. The plain text editor is available.');\n\
+      throw new Error('The editor’s modules could not load.');\n\
     }\n\
     return m;\n\
   })().catch(e => { pending = null; throw e; }));\n\
@@ -152011,9 +151465,8 @@ ${body.outerHTML}\n\
       { tag: t.operator, class: 'cm-operator' }, { tag: t.punctuation, class: 'cm-punctuation' }, { tag: t.invalid, class: 'cm-error' },\n\
       { tag: t.tagName, class: 'cm-tag' }, { tag: t.attributeName, class: 'cm-attribute' }, { tag: t.attributeValue, class: 'cm-string' },\n\
     ]);\n\
-    const cWrap = new Compartment(), cRead = new Compartment();\n\
-    let wrapOn = !!opts.wrap, readOn = !!opts.readOnly;\n\
-    const wrapExt = on => on ? EditorView.lineWrapping : [];\n\
+    const cRead = new Compartment();\n\
+    let readOn = !!opts.readOnly;\n\
     const readExt = on => [EditorState.readOnly.of(on), EditorView.editable.of(!on)];\n\
 \n\
 \n\
@@ -152061,10 +151514,6 @@ ${body.outerHTML}\n\
         remember(current, key);\n\
         opts.onChange?.(current.text);\n\
       }\n\
-      if (u.selectionSet || u.docChanged) {\n\
-        const head = u.state.selection.main.head, line = u.state.doc.lineAt(head);\n\
-        opts.onCursor?.({ line: line.number, column: head - line.from + 1 });\n\
-      }\n\
     });\n\
     const keys = keymap.of([\n\
       { key: 'Mod-s', run: () => { opts.onSave?.(); return true; } },\n\
@@ -152083,33 +151532,31 @@ ${body.outerHTML}\n\
       indentUnit.of('    '), EditorState.tabSize.of(4), bracketMatching(), closeBrackets(), highlightSelectionMatches(),\n\
       autocompletion({ override: [completeAnyWord], activateOnTyping: false }), search({ top: true }),\n\
       isXml(path) ? m.xml.xml() : [powershell, braceFold], syntaxHighlighting(style),\n\
-      cWrap.of(wrapExt(wrapOn)), cRead.of(readExt(readOn)),\n\
+      EditorView.lineWrapping, cRead.of(readExt(readOn)),\n\
       keys, keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap]),\n\
       theme, listener,\n\
     ];\n\
     const view = new EditorView({ parent: host, state: EditorState.create({ doc: normalized(opts.value || ''), extensions: extensions(opts.path) }) });\n\
     host.__editor = view;\n\
     view.dom.classList.add('!text-base');\n\
-    const settle = () => view.dispatch({ effects: [cWrap.reconfigure(wrapExt(wrapOn)), cRead.reconfigure(readExt(readOn))] });\n\
     return {\n\
       open(key, text, path) {\n\
         quiet = true;\n\
+\n\
+ \n\
         let record = docs.get(key);\n\
-        if (!record) {\n\
+        if (record?.text !== text) {\n\
           record = { state: EditorState.create({ doc: normalized(text), extensions: extensions(path) }), text, versions: new Map() };\n\
           docs.set(key, record);\n\
         }\n\
         current = record;\n\
         view.setState(record.state);\n\
-        if (record.text !== text) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: normalized(text) } });\n\
-        record.text = text;\n\
-        settle();\n\
+        view.dispatch({ effects: cRead.reconfigure(readExt(readOn)) });\n\
         record.state = view.state;\n\
         remember(record, view.state.doc.toString());\n\
         quiet = false;\n\
         view.requestMeasure();\n\
       },\n\
-      value: () => current?.text || '',\n\
       go(line) {\n\
         const target = view.state.doc.line(Math.max(1, Math.min(view.state.doc.lines, line || 1)));\n\
         view.dispatch({ selection: { anchor: target.from }, effects: EditorView.scrollIntoView(target.from, { y: 'center' }) });\n\
@@ -152123,14 +151570,13 @@ ${body.outerHTML}\n\
         const field = view.dom.querySelector('.cm-panel.cm-search input[name=search]');\n\
         if (field) { field.focus(); field.select(); }\n\
       },\n\
-      wrap(value) { wrapOn = !!value; view.dispatch({ effects: cWrap.reconfigure(wrapExt(wrapOn)) }); view.requestMeasure(); },\n\
       readOnly(value) { readOn = !!value; view.dispatch({ effects: cRead.reconfigure(readExt(readOn)) }); },\n\
       refresh() { view.requestMeasure(); },\n\
       focus() { view.focus(); },\n\
       destroy() { docs.clear(); view.destroy(); delete host.__editor; },\n\
     };\n\
   }\n\
-  window.PowerShellEditor = { create, editText, textHistory, displayText: normalized };\n\
+  window.PowerShellEditor = { create };\n\
 })();\n\
 ",
   "lib/kits/powershell-language.js": "\n\
@@ -152159,13 +151605,10 @@ ${body.outerHTML}\n\
       const start = i;\n\
       if (text[i] === '`') { hide(i, Math.min(i + 2, text.length)); i += 2; continue; }\n\
       if (text.startsWith('<#', i)) {\n\
-        let depth = 1; i += 2;\n\
-        while (i < text.length && depth) {\n\
-          if (text.startsWith('<#', i)) { depth++; i += 2; }\n\
-          else if (text.startsWith('#>', i)) { depth--; i += 2; }\n\
-          else i++;\n\
-        }\n\
-        if (depth) diagnostics.push({ line: lineAt(start), severity: 'warning', rule: 'unclosed-comment', message: 'Block comment has no closing #>.' });\n\
+ \n\
+        const close = text.indexOf('#>', i + 2);\n\
+        i = close < 0 ? text.length : close + 2;\n\
+        if (close < 0) diagnostics.push({ line: lineAt(start), severity: 'warning', rule: 'unclosed-comment', message: 'Block comment has no closing #>.' });\n\
         comments.push({ start, end: i, block: true }); hide(start, i); continue;\n\
       }\n\
       if (text[i] === '#') {\n\
@@ -152240,6 +151683,39 @@ ${body.outerHTML}\n\
     });\n\
   }\n\
 \n\
+ \n\
+ \n\
+  function paramAt(code, from) {\n\
+    let at = afterSpace(code, from);\n\
+    while (code[at] === '[') { const end = closeDelimiter(code, at); if (end < 0) break; at = afterSpace(code, end + 1); }\n\
+    const param = /^param\\s*\\(/i.exec(code.slice(at));\n\
+    return param ? at + param[0].lastIndexOf('(') : -1;\n\
+  }\n\
+ \n\
+\n\
+\n\
+ \n\
+  function declared(text, code, lineAt) {\n\
+    const out = [];\n\
+    for (const match of code.matchAll(/(?:^|[;{}\\r\\n])\\s*(function|filter|workflow|class|enum)\\s+((?:(?:global|script|local|private):)?[\\w-]+)/gi)) {\n\
+      const nameIndex = match.index + match[0].lastIndexOf(match[2]), kind = match[1].toLowerCase();\n\
+      const d = { name: match[2], kind, line: lineAt(nameIndex), start: match.index + match[0].indexOf(match[1]), params: [], open: -1, end: -1 };\n\
+      out.push(d);\n\
+      if (kind === 'class' || kind === 'enum') continue;\n\
+      let at = afterSpace(code, nameIndex + match[2].length);\n\
+      if (code[at] === '(') {\n\
+        d.params = parameters(text, code, at, lineAt, d.name);\n\
+        const close = closeDelimiter(code, at);\n\
+        at = close < 0 ? code.length : afterSpace(code, close + 1);\n\
+      }\n\
+      if (code[at] !== '{') continue;\n\
+      d.open = at; d.end = closeDelimiter(code, at);\n\
+      const list = d.params.length ? -1 : paramAt(code, at + 1);\n\
+      if (list >= 0) d.params = parameters(text, code, list, lineAt, d.name);\n\
+    }\n\
+    return out;\n\
+  }\n\
+\n\
 \n\
  \n\
 \n\
@@ -152258,42 +151734,12 @@ ${body.outerHTML}\n\
   function inspectPowerShell(text) {\n\
     const { code, strings, comments, diagnostics, lineAt } = lex(text);\n\
     const symbols = [], references = [], controls = [], resources = [];\n\
-    const stringAt = new Map(strings.map(s => [s.start, s]));\n\
-    const argumentAt = start => {\n\
+    const argumentAt = start => argumentIn(text, code, strings, start);\n\
+    for (const d of declared(text, code, lineAt)) symbols.push({ name: d.name, kind: d.kind, line: d.line, detail: d.params.map(p => p.name).join(', ') }, ...d.params);\n\
+ \n\
 \n\
-      const index = afterSpace(text, start), quoted = stringAt.get(index);\n\
-      if (quoted) return { name: quoted.value, literal: quoted.literal, end: quoted.end };\n\
-      const match = /^[^\\s;|(){}]+/.exec(code.slice(index));\n\
-      return match ? { name: text.slice(index, index + match[0].length), literal: !/[$`]/.test(match[0]), end: index + match[0].length } : null;\n\
-    };\n\
-    const seenParams = new Set();\n\
-    const declarations = /(?:^|[;{}\\r\\n])\\s*(function|filter|workflow|class|enum)\\s+((?:(?:global|script|local|private):)?[\\w-]+)/gi;\n\
-    for (const match of code.matchAll(declarations)) {\n\
-      const nameIndex = match.index + match[0].lastIndexOf(match[2]);\n\
-      const kind = match[1].toLowerCase(), symbol = { name: match[2], kind, line: lineAt(nameIndex), detail: '' };\n\
-      symbols.push(symbol);\n\
-      if (!['function', 'filter', 'workflow'].includes(kind)) continue;\n\
-      let cursor = afterSpace(code, nameIndex + match[2].length);\n\
-      if (code[cursor] !== '(') {\n\
-        if (code[cursor] !== '{') continue;\n\
-        cursor = afterSpace(code, cursor + 1);\n\
-        while (code[cursor] === '[') {\n\
-          const to = closeDelimiter(code, cursor); if (to < 0) break;\n\
-          cursor = afterSpace(code, to + 1);\n\
-        }\n\
-        const param = /^param\\s*\\(/i.exec(code.slice(cursor));\n\
-        if (!param) continue;\n\
-        cursor += param[0].lastIndexOf('(');\n\
-      }\n\
-      const params = parameters(text, code, cursor, lineAt, symbol.name);\n\
-      seenParams.add(cursor); symbol.detail = params.map(p => p.name).join(', '); symbols.push(...params);\n\
-    }\n\
- \n\
- \n\
-    let top = afterSpace(code, 0);\n\
-    while (code[top] === '[') { const end = closeDelimiter(code, top); if (end < 0) break; top = afterSpace(code, end + 1); }\n\
-    const topParam = /^param\\s*\\(/i.exec(code.slice(top));\n\
-    if (topParam) { const at = top + topParam[0].lastIndexOf('('); if (!seenParams.has(at)) symbols.push(...parameters(text, code, at, lineAt, 'script')); }\n\
+    const own = paramAt(code, 0);\n\
+    if (own >= 0) symbols.push(...parameters(text, code, own, lineAt, 'script'));\n\
 \n\
     for (const match of code.matchAll(/(?:^|[;{}\\r\\n])[ \\t]*\\.[ \\t]+/g)) {\n\
       const start = match.index + match[0].lastIndexOf('.') + 1, arg = argumentAt(start);\n\
@@ -152413,30 +151859,11 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
- \n\
 \n\
   function functions(text) {\n\
-    const { code, lineAt } = lex(text), out = [];\n\
-    const declarations = /(?:^|[;{}\\r\\n])\\s*(function|filter|workflow)\\s+((?:(?:global|script|local|private):)?[\\w-]+)/gi;\n\
-    for (const match of code.matchAll(declarations)) {\n\
-      const nameIndex = match.index + match[0].lastIndexOf(match[2]);\n\
-      let cursor = afterSpace(code, nameIndex + match[2].length), params = [];\n\
-      if (code[cursor] === '(') {\n\
-        params = parameters(text, code, cursor, lineAt, match[2]).map(p => p.name);\n\
-        const close = closeDelimiter(code, cursor); if (close < 0) continue;\n\
-        cursor = afterSpace(code, close + 1);\n\
-      }\n\
-      if (code[cursor] !== '{') continue;\n\
-      const end = closeDelimiter(code, cursor); if (end < 0) continue;\n\
-      if (!params.length) {\n\
-        let inner = afterSpace(code, cursor + 1);\n\
-        while (code[inner] === '[') { const to = closeDelimiter(code, inner); if (to < 0) break; inner = afterSpace(code, to + 1); }\n\
-        const param = /^param\\s*\\(/i.exec(code.slice(inner));\n\
-        if (param) params = parameters(text, code, inner + param[0].lastIndexOf('('), lineAt, match[2]).map(p => p.name);\n\
-      }\n\
-      out.push({ name: match[2], line: lineAt(nameIndex), endLine: lineAt(end), params, start: match.index + match[0].indexOf(match[1]), end: end + 1 });\n\
-    }\n\
-    return out;\n\
+    const { code, lineAt } = lex(text);\n\
+    return declared(text, code, lineAt).filter(d => d.end >= 0)\n\
+      .map(d => ({ name: d.name, line: d.line, endLine: lineAt(d.end), params: d.params.map(p => p.name), start: d.start, end: d.end + 1 }));\n\
   }\n\
 \n\
 \n\
@@ -152665,8 +152092,11 @@ ${body.outerHTML}\n\
     const units = pasted.map(u => {\n\
       let best = null;\n\
       for (const f of idx.files.values()) for (const c of f.units) {\n\
-        const score = containment(u.grams, c.grams);\n\
-        if (!best || score > best.score || (score === best.score && c.name === u.name)) best = { path: f.path, name: c.name, kind: c.kind, line: c.line, score, identical: c.norm === u.norm };\n\
+        const score = containment(u.grams, c.grams), identical = c.norm === u.norm;\n\
+\n\
+\n\
+        if (!best || score > best.score || (score === best.score && (identical > best.identical || (identical === best.identical && c.name === u.name))))\n\
+          best = { path: f.path, name: c.name, kind: c.kind, line: c.line, score, identical };\n\
       }\n\
       const verdict = !best || best.score < WEAK ? 'new' : best.identical ? 'identical' : best.score >= STRONG ? 'version' : 'similar';\n\
       if (verdict !== 'new') {\n\
@@ -152684,9 +152114,12 @@ ${body.outerHTML}\n\
         .sort((a, b) => b.share - a.share) };\n\
   };\n\
  \n\
-\n\
  \n\
-  const looksLike = text => /\\$[\\w{]|\\bfunction\\s+[\\w-]+|\\b[A-Z][a-z]+-[A-Z][A-Za-z]+\\b/.test(String(text || ''));\n\
+\n\
+\n\
+  const VERBS = 'Add|Clear|Close|Compare|Convert|ConvertFrom|ConvertTo|Copy|Disable|Enable|Enter|Exit|Export|Find|ForEach|Format|Get|Group|Import|Install|Invoke|Join|Measure|Merge|Move|New|Open|Out|Pop|Push|Read|Receive|Register|Remove|Rename|Reset|Resolve|Restart|Restore|Resume|Save|Search|Select|Send|Set|Show|Sort|Split|Start|Stop|Submit|Switch|Sync|Tee|Test|Trace|Unblock|Undo|Uninstall|Unregister|Update|Use|Wait|Watch|Where|Write';\n\
+  const CODE = new RegExp('\\\\$(?:[A-Za-z_]|\\\\{)|\\\\bfunction\\\\s+[\\\\w:-]+\\\\s*[({]|\\\\b(?:' + VERBS + ')-[A-Z][A-Za-z]+\\\\b');\n\
+  const looksLike = text => CODE.test(String(text || ''));\n\
   window.PowerShellMatch = { description: 'Which repository file pasted PowerShell belongs to: units scored by shared 4-token runs against an index of files, then grouped by file.', tokens, grams, containment, index, add, rank, looksLike, STRONG, WEAK };\n\
 })();\n\
 ",
@@ -152736,7 +152169,7 @@ ${body.outerHTML}\n\
     const correspondence = (Array.isArray(m.correspondence) ? m.correspondence : [])\n\
       .filter(c => c && typeof c.repo === 'string' && c.repo)\n\
       .map(c => ({ repo: c.repo, area: c.area || c.repo,\n\
-        installs: c.installs === null || c.installs === undefined ? (c.installs === null ? null : '') : String(c.installs) }));\n\
+        installs: c.installs === null ? null : String(c.installs ?? '') }));\n\
     const localAreas = (Array.isArray(m.local_areas) ? m.local_areas : [])\n\
       .filter(a => a && a.name)\n\
       .map(a => ({ name: a.name, status: a.status === 'local-only' ? 'local-only' : 'unresolved',\n\
@@ -153092,13 +152525,16 @@ ${body.outerHTML}\n\
     : check.whitespaceOnly ? 'whitespace' : 'none';\n\
 \n\
  \n\
+  const repoPath = path => typeof path === 'string' && !/[\\\\:#?\\x00-\\x1f]/.test(path) && !path.split('/').some(p => !p || p === '.' || p === '..');\n\
+\n\
+ \n\
 \n\
 \n\
 \n\
  \n\
   const row = ({ kind, path, revision, blobSha, sha256, match = '', method, note = '', date }) => {\n\
     if (!KINDS.includes(kind)) throw new Error('observation kind must be installed, verified or differs');\n\
-    if (!path || !/^[^\\\\:#?\\x00-\\x1f]+$/.test(path) || path.startsWith('/')) throw new Error('observation path must be repository-relative');\n\
+    if (!repoPath(path)) throw new Error('observation path must be repository-relative');\n\
     if (!/^[0-9a-f]{40}$/.test(revision || '')) throw new Error('observation needs the 40-hex revision it is about');\n\
     if (!/^[0-9a-f]{40}$/.test(blobSha || '')) throw new Error('observation needs the file\\'s 40-hex blob sha');\n\
     if (!/^[0-9a-f]{64}$/.test(sha256 || '')) throw new Error('observation needs the SHA-256 of the text observed');\n\
@@ -153131,7 +152567,7 @@ ${body.outerHTML}\n\
   const validateUnitRecord = r => {\n\
     const hex = (value, size) => new RegExp('^[0-9a-f]{' + size + '}$').test(value || '');\n\
     if (!r || !/^\\d{4}-\\d\\d-\\d\\dT/.test(r.date || '') || !Number.isFinite(Date.parse(r.date))\n\
-        || !r.path || r.path.startsWith('/') || r.path.split('/').some(p => !p || p === '.' || p === '..') || /[\\\\:#?\\x00-\\x1f]/.test(r.path)\n\
+        || !repoPath(r.path)\n\
         || !hex(r.revision, 40) || !hex(r.blob_sha, 40) || !hex(r.before_sha256, 64) || !hex(r.result_sha256, 64)\n\
         || !Array.isArray(r.units) || !r.units.length || typeof r.note !== 'string') throw new Error('Invalid selected-change observation.');\n\
     for (const u of r.units) if (!u.name || !u.kind || !['Add', 'Replace', 'Remove'].includes(u.action)\n\
@@ -153166,9 +152602,12 @@ ${body.outerHTML}\n\
     const placed = new Set();\n\
     for (const r of unitRows || []) if (!since || r.date > since)\n\
       for (const u of r.units) placed.add(u.kind + '\\u0000' + u.name + '\\u0000' + u.after_sha256);\n\
+\n\
+\n\
+    const placedAt = async (u, text) => placed.has(u.kind + '\\u0000' + u.name + '\\u0000' + await digest(text));\n\
     const changes = [];\n\
     for (const u of review?.units || []) if (!u.formatOnly)\n\
-      changes.push({ id: u.id, adopted: placed.has(u.kind + '\\u0000' + u.name + '\\u0000' + await digest(u.after)) });\n\
+      changes.push({ id: u.id, adopted: await placedAt(u, u.after) || await placedAt(u, '\\uFEFF' + u.after) });\n\
     const adopted = changes.filter(c => c.adopted).length;\n\
     return { changes, adopted, pending: changes.length - adopted };\n\
   };\n\
@@ -153264,7 +152703,7 @@ ${body.outerHTML}\n\
     }\n\
 \n\
     if (manifestPath === path) throw new Error('The PowerShell outpost manifest and observations file must be different files.');\n\
-    const refPath = 'git/ref/heads/' + branch;\n\
+    const heads = 'heads/' + branch.split('/').map(encodeURIComponent).join('/'), refPath = 'git/ref/' + heads;\n\
     const tip = await client.req(refPath, fresh);\n\
     const parent = tip?.object?.sha;\n\
     if (!parent) throw new Error('Could not read the tip of ' + branch + '.');\n\
@@ -153303,7 +152742,7 @@ ${body.outerHTML}\n\
     const current = await client.req(refPath, fresh);\n\
     if (current?.object?.sha !== parent)\n\
       throw new Error('The branch moved while recording. Reload its observations and review before recording again.');\n\
-    await client.req('git/refs/heads/' + branch, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });\n\
+    await client.req('git/refs/' + heads, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });\n\
     return { line: written, sha: tree[0].sha, commit: commit.sha, adoptionClosed: adopted !== null };\n\
   };\n\
 \n\
@@ -153319,13 +152758,14 @@ ${body.outerHTML}\n\
 \n\
 (() => {\n\
   const RUNTIME = 'https://cdn.jsdelivr.net/npm/web-tree-sitter@0.25.10/';\n\
-  const GRAMMAR = 'https://cdn.jsdelivr.net/npm/tree-sitter-powershell@0.26.4/tree-sitter-powershell.wasm';\n\
+  const GRAMMAR = 'tree-sitter-powershell@0.26.4';\n\
   let loading;\n\
-  const parser = () => loading || (loading = (async () => {\n\
+  const fetched = async () => {\n\
     const { Parser, Language } = await import(RUNTIME + 'tree-sitter.js');\n\
     await Parser.init({ locateFile: file => RUNTIME + file });\n\
-    const p = new Parser(); p.setLanguage(await Language.load(GRAMMAR)); return p;\n\
-  })().catch(e => { loading = null; throw new Error('The PowerShell parser could not load: ' + e.message); }));\n\
+    const p = new Parser(); p.setLanguage(await Language.load('https://cdn.jsdelivr.net/npm/' + GRAMMAR + '/tree-sitter-powershell.wasm')); return p;\n\
+  };\n\
+  const parser = () => loading || (loading = Promise.resolve(window.__job ? window.__job('Load the PowerShell parser', fetched) : fetched()).catch(e => { loading = null; throw new Error('The PowerShell parser could not load: ' + e.message); }));\n\
   const descendants = (node, type, topOnly = false) => {\n\
     const out = [];\n\
     const walk = n => {\n\
@@ -153336,7 +152776,7 @@ ${body.outerHTML}\n\
     walk(node); return out;\n\
   };\n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -153476,7 +152916,7 @@ ${body.outerHTML}\n\
 \n\
       const ok = edges(text);\n\
       for (const u of units) u.blocked = !!u.rough && !(ok[u.start] && ok[u.end]);\n\
-      return { parser: 'tree-sitter-powershell@0.26.4', units };\n\
+      return { parser: GRAMMAR, units };\n\
     } finally { tree?.delete(); }\n\
   };\n\
   const compare = async (before, after, options = {}) => {\n\
@@ -153519,7 +152959,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
     for (const u of units) u.requires = units.filter(v => v !== u && !v.formatOnly && v.defines.some(name => u.calls.includes(name))).map(v => v.id);\n\
-    const result = { schema: 1, parser: 'tree-sitter-powershell@0.26.4', before, after, units, unchanged,\n\
+    const result = { schema: 1, parser: GRAMMAR, before, after, units, unchanged,\n\
       unresolved: a.filter(u => u.blocked).map(u => u.syntax), warnings: b.filter(u => u.blocked).map(u => ({ name: u.name, line: u.line })) };\n\
     if (apply(result, units.map(u => u.id)) !== after) throw new Error('The review units did not cover the complete change.');\n\
     return result;\n\
@@ -153786,7 +153226,7 @@ ${body.outerHTML}\n\
     return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');\n\
   };\n\
   const blobBytes = async (gh, sha) => {\n\
-    const blob = await gh.req('git/blobs/' + sha, fresh());\n\
+    const blob = await gh.req('git/blobs/' + sha);\n\
     if (blob?.encoding !== 'base64' || typeof blob.content !== 'string' || (blob.sha && blob.sha !== sha)) fail('GitHub returned an invalid source blob.');\n\
     let bytes;\n\
     try { bytes = window.GH.decodeBytes(blob.content); }\n\
@@ -153794,34 +153234,27 @@ ${body.outerHTML}\n\
     if (await gitHash(bytes) !== sha) fail('The source bytes do not match their Git blob.');\n\
     return bytes;\n\
   };\n\
-  const blobText = async (gh, sha) => {\n\
-    const bytes = await blobBytes(gh, sha);\n\
+  const textOf = bytes => {\n\
     let text;\n\
     try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }\n\
     catch { fail('This source is not UTF-8. Compare the work copy with its encoding selected before editing.'); }\n\
     return textValue(text, 'The source');\n\
   };\n\
-  const blobOf = async ({ gh, path, revision, blobSha }) => {\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const readBytes = async ({ gh, path, revision, blobSha }) => {\n\
     if (!gh?.req || !validPath(path) || !SHA.test(revision || '')) fail('Reading source requires a file and immutable revision.');\n\
-    let sha = blobSha;\n\
-    if (!sha) {\n\
-      const tree = checkTree(await gh.req('git/trees/' + revision + '?recursive=1', fresh()));\n\
-      sha = tree.tree.find(row => row.path === path && row.type === 'blob')?.sha;\n\
-    }\n\
-    if (!SHA.test(sha || '')) fail('No source blob was found at this revision.');\n\
-    return sha;\n\
+    if (blobSha) return { bytes: await blobBytes(gh, blobSha), sha: blobSha, revision };\n\
+    const { bytes, sha } = await pinned(gh, revision).bytes(path);\n\
+    if (await gitHash(bytes) !== sha) fail('The source bytes do not match their Git blob.');\n\
+    return { bytes, sha, revision };\n\
   };\n\
   const readFile = async args => {\n\
-    const sha = await blobOf(args);\n\
-    return { text: await blobText(args.gh, sha), sha, revision: args.revision };\n\
-  };\n\
- \n\
- \n\
- \n\
- \n\
-  const readBytes = async args => {\n\
-    const sha = await blobOf(args);\n\
-    return { bytes: await blobBytes(args.gh, sha), sha, revision: args.revision };\n\
+    const { bytes, sha, revision } = await readBytes(args);\n\
+    return { text: textOf(bytes), sha, revision };\n\
   };\n\
   const exportBundle = ({ repo, ref, revision, project, drafts }) => {\n\
     context({ repo, ref, project });\n\
@@ -153876,7 +153309,7 @@ ${body.outerHTML}\n\
     const tree = checkTree(response);\n\
     if (tree.sha !== commit.tree.sha) fail('The source tree does not match the base commit.');\n\
     let exists = false;\n\
-    try { await gh.req('git/ref/heads/' + branch, fresh()); exists = true; }\n\
+    try { await gh.req('git/ref/heads/' + branch.split('/').map(encodeURIComponent).join('/'), fresh()); exists = true; }\n\
     catch (error) { if (error?.status !== 404) throw error; }\n\
     if (exists) fail('That branch already exists. Choose a new branch name.');\n\
     const entries = [];\n\
@@ -153890,7 +153323,7 @@ ${body.outerHTML}\n\
       }\n\
       if (!item || item.sha !== draft.baseBlob) fail('The base blob changed or is unknown for ' + draft.path + '. Reload and compare before publishing.');\n\
       if (item.type !== 'blob' || !['100644', '100755'].includes(item.mode)) fail('Only regular source files can be published.');\n\
-      if (await blobText(gh, item.sha) !== draft.baseText) fail('The saved base text does not match GitHub for ' + draft.path + '. The draft is retained.');\n\
+      if (textOf(await blobBytes(gh, item.sha)) !== draft.baseText) fail('The saved base text does not match GitHub for ' + draft.path + '. The draft is retained.');\n\
       entries.push({ path: draft.path, mode: item.mode, type: 'blob', content: draft.text });\n\
     }\n\
     const built = await post(gh, 'git/trees', { base_tree: commit.tree.sha, tree: entries });\n\
@@ -157642,6 +157075,95 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   window.RepoConfigCache = { CACHE_PATH, HISTORY_CAP, hashConfig, mergeRepo, buildCache, changedRepos, cacheChanged };\n\
+})();\n\
+",
+  "lib/kits/repo-config.js": " \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+(() => {\n\
+  const FILE = '.web-tools.json';\n\
+ \n\
+  const TEMPLATE = { icon: '', estate: false, group: '', note: '', order: 0, landing: '', pins: [], stage: { files: [], targets: [] } };\n\
+\n\
+  const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);\n\
+  const text = (v) => typeof v === 'string' ? v.trim() : v;\n\
+  const filled = (list) => list.map(text).filter(Boolean);\n\
+ \n\
+\n\
+  const entries = (list, fields, path) => list.map((e) => {\n\
+    if (typeof e === 'string') return path(e.trim());\n\
+    if (!isObject(e) || !String(e.path || '').trim()) return null;\n\
+    const c = { ...e, path: path(String(e.path).trim()) };\n\
+    for (const k of fields) if (text(c[k]) === '') delete c[k]; else if (k in c) c[k] = text(c[k]);\n\
+    return c;\n\
+  }).filter(Boolean);\n\
+\n\
+ \n\
+  function clean(o) {\n\
+    const c = JSON.parse(JSON.stringify(o || {}));\n\
+    for (const k of ['icon', 'mark', 'tone', 'weight', 'group', 'note', 'landing', 'scope']) {\n\
+      const v = String(c[k] || '').trim();\n\
+      if (v) c[k] = v; else delete c[k];\n\
+    }\n\
+    if (c.estate !== true) delete c.estate;\n\
+    if (!c.order) delete c.order; else c.order = Number(c.order);\n\
+    if (Array.isArray(c.pins)) c.pins = filled(c.pins);\n\
+    if (Array.isArray(c.projects)) c.projects = entries(c.projects, ['label', 'landing'], (p) => p.replace(/\\/+$/, ''));\n\
+    if (Array.isArray(c.pages)) {\n\
+      c.pages = entries(c.pages, ['title', 'note', 'icon', 'thumb', 'project', 'viewLabel'], (p) => p);\n\
+      for (const p of c.pages) if (p.appView !== true) delete p.appView;\n\
+    }\n\
+    if (isObject(c.stage)) {\n\
+      for (const k of ['files', 'targets']) {\n\
+        if (Array.isArray(c.stage[k])) c.stage[k] = filled(c.stage[k]);\n\
+        if (!c.stage[k]?.length) delete c.stage[k];\n\
+      }\n\
+      if (!Object.keys(c.stage).length) delete c.stage;\n\
+    }\n\
+    for (const k of ['pins', 'projects', 'pages']) if (Array.isArray(c[k]) && !c[k].length) delete c[k];\n\
+    return c;\n\
+  }\n\
+  const print = (o) => JSON.stringify(clean(o), null, 2);\n\
+\n\
+ \n\
+  function problem(draft) {\n\
+    try { return isObject(JSON.parse(draft)) ? '' : 'Top-level value must be an object'; }\n\
+    catch (e) { return String(e.message || e).replace(/^JSON\\.parse:\\s*/, ''); }\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+  async function read(gh) {\n\
+    const r = await window.GH.found(gh.get(FILE, window.GH.FRESH));\n\
+    if (!r) return { config: null, sha: null, text: '', broken: '' };\n\
+    const why = problem(r.text);\n\
+    return { config: why ? null : JSON.parse(r.text), sha: r.sha || null, text: r.text, broken: why && FILE + ' does not read as a config: ' + why };\n\
+  }\n\
+\n\
+\n\
+  async function save(gh, config, sha, message = 'Update .web-tools.json via Web Tools') {\n\
+    if (typeof gh.save !== 'function') await window.gh.load('gh-store.js');\n\
+    return (await gh.save(FILE, config, message, { sha: sha || undefined, strict: true }))?.content?.sha || null;\n\
+  }\n\
+  const saveFailed = (e, then) => e?.status === 409 || e?.status === 422\n\
+    ? 'Not saved: .web-tools.json changed on GitHub after it was loaded. ' + then\n\
+    : 'Save failed: ' + (e?.message || e);\n\
+\n\
+ \n\
+  async function patch(gh, change, message) {\n\
+    const r = await read(gh).catch((e) => { throw new Error('could not read .web-tools.json, so nothing was saved (' + (e?.message || e) + ')'); });\n\
+    if (r.broken) throw new Error(r.broken + ', so nothing was saved');\n\
+    const config = r.config || {};\n\
+    change(config);\n\
+    await save(gh, config, r.sha, message);\n\
+    return config;\n\
+  }\n\
+\n\
+  window.RepoConfig = { FILE, TEMPLATE, clean, print, problem, read, save, saveFailed, patch };\n\
 })();\n\
 ",
   "lib/kits/repo-mark.js": " \n\
@@ -172493,6 +172015,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+ \n\
 \n\
 \n\
 \n\
@@ -172727,6 +172250,18 @@ ${body.outerHTML}\n\
       : op.type === 'del' ? { t: 'del', line: a[op.a] } : { t: 'add', line: b[op.b] });\n\
   }\n\
 \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const split = (text) => text === '' ? [] : text.replace(/\\r\\n?/g, '\\n').replace(/\\n$/, '').split('\\n');\n\
+  function numbered(before, after, { trimEnd = false } = {}) {\n\
+    const [a, b] = [before, after].map((t) => split(t).map((l) => trimEnd ? l.replace(/[ \\t]+$/, '') : l));\n\
+    const at = (i) => i === undefined ? '' : i + 1;\n\
+    const rows = lines(a, b).map((op) => ({ type: op.type, a: at(op.a), b: at(op.b), text: op.type === 'add' ? b[op.b] : a[op.a] }));\n\
+    return Object.assign(rows, { warning: lastWarning });\n\
+  }\n\
+\n\
 \n\
 \n\
  \n\
@@ -172774,7 +172309,8 @@ ${body.outerHTML}\n\
       let end = i;\n\
       while (end < n && t[end].tag !== ' ') end++;\n\
       const run = t.slice(i, end);\n\
-      t.splice(i, run.length, ...run.filter(x => x.tag === '-'), ...run.filter(x => x.tag === '+'));\n\
+\n\
+      [...run.filter(x => x.tag === '-'), ...run.filter(x => x.tag === '+')].forEach((x, k) => { t[i + k] = x; });\n\
       i = end;\n\
     }\n\
     const keep = new Array(n).fill(false);\n\
@@ -172826,7 +172362,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   window.textDiff = {\n\
-    lines, words, wordParts, rows, patch, patchRows, esc, CAPS,\n\
+    lines, split, words, wordParts, rows, numbered, patch, patchRows, esc, CAPS,\n\
     get lastWarning() { return lastWarning; },\n\
   };\n\
 })();\n\
@@ -174903,7 +174439,7 @@ ${body.outerHTML}\n\
   };\n\
 \n\
   window.Traffic = {\n\
-    fmtBytes, fmtMs, fmtCount,\n\
+    fmtBytes, fmtMs, fmtCount, clock,\n\
     classify, label, hostOf, isWrite, repoOf, repoGroups,\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
@@ -180987,6 +180523,7 @@ const __DEFER = {
   "lib/kits/file-index.js": [["FileIndex"],[]],
   "lib/kits/doc-index.js": [["DocIndex"],[]],
   "lib/kits/write-kinds.js": [["WriteKinds"],[]],
+  "lib/kits/repo-config.js": [["RepoConfig"],[]],
   "lib/kits/call-marks.js": [["CallMarks"],[]],
   "lib/kits/repo-sessions-cache.js": [["RepoSessionsCache"],[]],
   "lib/kits/sessions-crawl.js": [["SessionsCrawl"],[]],

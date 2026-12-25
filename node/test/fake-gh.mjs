@@ -151,10 +151,11 @@ export function fakeGH({ files = {}, answers = {}, methods = {} } = {}) {
         }
       }
       if (r.method === 'GET' && r.path.startsWith('git/trees/') && r.query.recursive) {
-        // `main`, or `main:some/folder`, whose paths are the folder's own
-        const [ref, dir] = r.path.slice(10).split(':'), under = dir ? dir + '/' : '';
-        const list = Object.entries(tree({ ...r, ref })).filter(([p]) => p.startsWith(under));
-        if (list.length || !dir) return { truncated: false, tree: list.map(([p, k]) => ({ ...entry(p, files[k]), path: p.slice(under.length), type: 'blob', mode: '100644' })) };
+        // `main:docs` is the folder docs at main, its paths written from there.
+        const [ref, dir] = r.path.slice(10).split(/:(.*)/), under = dir ? dir + '/' : '';
+        const rows = Object.entries(tree({ ...r, ref })).filter(([p]) => p.startsWith(under));
+        if (dir && !rows.length) return refuse(404);
+        return { truncated: false, tree: rows.map(([p, k]) => ({ ...entry(p, files[k]), path: p.slice(under.length), type: 'blob', mode: '100644' })) };
       }
     }
     unanswered.push(`${r.method} ${r.full}`);

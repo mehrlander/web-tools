@@ -5762,7 +5762,7 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
   window.Traffic = {\n\
-    fmtBytes, fmtMs, fmtCount,\n\
+    fmtBytes, fmtMs, fmtCount, clock,\n\
     classify, label, hostOf, isWrite, repoOf, repoGroups,\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
@@ -11635,19 +11635,7 @@ document.addEventListener('alpine:init', function () {\n\
   const SITE = 'https://mehrlander.github.io/web-tools/';\n\
   const REPO = 'mehrlander/web-tools';\n\
   const PATH = 'docs/apps.csv';\n\
-  let rowsOnce = null;\n\
-\n\
-\n\
-\n\
-  const parse = (text) => {\n\
-    const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
-    if (!lines.length) return [];\n\
-    const head = lines[0].split(',').map(h => h.trim());\n\
-    return lines.slice(1).map(l => {\n\
-      const f = l.split(',');\n\
-      return Object.fromEntries(head.map((h, i) => [h, (f[i] || '').trim()]));\n\
-    });\n\
-  };\n\
+  const reads = new Map();\n\
 \n\
  \n\
   const libRef = () => {\n\
@@ -11664,17 +11652,20 @@ document.addEventListener('alpine:init', function () {\n\
   };\n\
 \n\
  \n\
+ \n\
 \n\
-\n\
-  const readApps = () => rowsOnce ||= (async () => {\n\
-    const rows = parse(await readText(PATH)).filter(r => r.app && r.address);\n\
+ \n\
+  const load = async () => {\n\
+    if (!window.Csv) await window.gh.load('kits/csv.js');\n\
+    const rows = window.Csv.rows(await readText(PATH)).filter(r => r.app && r.address);\n\
     await Promise.all(rows.map(async r => {\n\
       if (!r.mark || /^(https?:|data:)/.test(r.mark)) { r.src = r.mark; return; }\n\
       try { r.src = 'data:image/svg+xml,' + encodeURIComponent(await readText(r.mark)); }\n\
       catch (e) { r.src = SITE + r.mark; }\n\
     }));\n\
     return rows;\n\
-  })();\n\
+  };\n\
+  const readApps = () => window.GH.once(reads, PATH, () => window.__job ? window.__job('The app switcher\\'s list', load) : load());\n\
 \n\
  \n\
 \n\
@@ -11694,7 +11685,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       template: `\n\
         <div class=\"relative shrink-0\" @click.outside=\"open = false\" @keydown.escape.window=\"open = false\">\n\
-          <button type=\"button\" @click=\"toggle()\" data-app-switch\n\
+          <button type=\"button\" @click=\"toggle()\" @pointerenter=\"read()\" data-app-switch\n\
                   class=\"flex h-11 items-center rounded transition-opacity hover:opacity-80 active:opacity-60\"\n\
                   :aria-expanded=\"open ? 'true' : 'false'\" aria-haspopup=\"menu\"\n\
                   :aria-label=\"(selfRow.name || 'This app') + ': switch app'\" data-title-tip=\"Switch app\">\n\
@@ -11712,7 +11703,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <i x-show=\"a.app === self\" class=\"ph ph-check shrink-0 text-lg\"></i>\n\
               </button>\n\
             </template>\n\
-            <div x-show=\"error\" class=\"px-3 py-2 text-sm text-base-content/60\" x-text=\"error\"></div>\n\
+            <div :class=\"error ? '' : 'hidden'\" class=\"px-3 py-2 text-sm text-base-content/60\" x-text=\"error\"></div>\n\
           </div>\n\
         </div>`,\n\
 \n\
@@ -11736,7 +11727,14 @@ document.addEventListener('alpine:init', function () {\n\
         return a.src || '';\n\
       },\n\
 \n\
-      toggle() { this.open = !this.open; },\n\
+      toggle() { this.open = !this.open; if (this.open) this.read(); },\n\
+\n\
+\n\
+      async read() {\n\
+        if (this.rows.length) return;\n\
+        try { this.rows = await readApps(); this.error = ''; }\n\
+        catch (e) { this.error = 'The app list did not load: ' + window.GH.why(e); }\n\
+      },\n\
       go(a) {\n\
         this.open = false;\n\
         if (a.app === this.self) { if (typeof cfg.home === 'function') cfg.home(); return; }\n\
@@ -11757,8 +11755,7 @@ document.addEventListener('alpine:init', function () {\n\
         this.$root.__appSwitch = this;\n\
         this.$el.innerHTML = this.template;\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
-        readApps().then(rows => { this.rows = rows; },\n\
-                        e => { this.error = 'The app list did not load: ' + (e?.message || e); });\n\
+        if (!cfg.mark) this.read();\n\
       },\n\
     };\n\
   });\n\

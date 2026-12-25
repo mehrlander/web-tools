@@ -82,6 +82,38 @@ test('filtered getter memoizes identical file list and query', () => {
   assert.equal(a, b, 'repeated read returns the memoized array');
 });
 
+test('what is typed or pasted names the repository and the ref it says', () => {
+  window.AssistantMark = { PREFIX_RE: /^claude\//i };
+  for (const [typed, repo, ref] of [['a/b', 'a/b', ''], ['a/b/', 'a/b', ''], ['a/b@dev', 'a/b', 'dev'], ['a/b@claude/x', 'a/b', 'claude/x'], ['a', '', ''],
+    ['https://github.com/a/b', 'a/b', ''], ['github.com/a/b/tree/dev', 'a/b', 'dev'], ['https://github.com/a/b/blob/dev/lib/x.js?plain=1', 'a/b', 'dev'],
+    ['https://github.com/a/b/tree/claude/x', 'a/b', 'claude/x'], ['https://github.com/a/b/issues/3', 'a/b', '']]) {
+    assert.deepEqual({ ...data.parse(typed) }, { repo, ref }, typed);
+  }
+});
+
+test('the last listing and the last file asked for are the ones shown, and a branch not named is the default one', async () => {
+  const { refFor, flatTree } = window.GH, held = {}, asked = [];
+  const hold = (k) => new Promise((r) => { held[k] = r; });
+  window.GH.refFor = () => '';
+  window.GH.flatTree = async (repo, ref) => { asked.push(repo + '@' + ref); await hold(repo); return [{ path: 'README.md', size: 1 }]; };
+  window.fetch = async () => { const of = data.repo; await hold('text of ' + of); return { ok: true, text: async () => of }; };
+  data.input = 'me/one'; const one = data.browse();
+  data.input = 'me/two'; const two = data.browse();
+  held['me/two'](); await two; held['me/one'](); await one;
+  assert.deepEqual([data.repo, data.loading, asked], ['me/two', false, ['me/one@HEAD', 'me/two@HEAD']]);
+  const early = data.open('README.md');
+  data.input = 'me/one'; const again = data.browse(); held['me/one'](); await again;
+  const late = data.open('README.md');
+  held['text of me/one'](); await late; held['text of me/two'](); await early;
+  assert.equal(data.preview.text, 'me/one');
+  const noted = []; window.__note = (e, about) => noted.push(about.why);
+  window.GH.flatTree = async () => { throw Object.assign(new Error('x'), { status: 403 }); };
+  await data.browse();
+  await until(() => /Try again within the hour/.test(el.textContent), 'the reason');
+  assert.equal(noted.length, 1);
+  Object.assign(window.GH, { refFor, flatTree });
+});
+
 test('a list GitHub cut short is counted as a part of the whole', async () => {
   window.GH.flatTree = async () => Object.assign(FILES.slice(0, 2), { truncated: true });
   data.input = 'acme/huge';

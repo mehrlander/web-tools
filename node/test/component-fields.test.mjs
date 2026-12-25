@@ -14,10 +14,9 @@ const DIR = 'lib/alpineComponents';
 // The map-*.js and floor-*.js files also write fields of the Map and the
 // launcher that mount them.
 const ALLOWED = {
-  'code-map.js': 1, 'compactions.js': 11, 'config.js': 2, 'console.js': 5, 'drag-splitter.js': 5, 'estate.js': 8, 'fab.js': 40,
-  'floor-anatomy.js': 1, 'floor-finds.js': 1, 'floor-matters.js': 3, 'floor-prompts.js': 1, 'floor-threads.js': 1, 'here-view.js': 2, 'local-work.js': 4,
-  'map-components.js': 1, 'map-harness.js': 2, 'map-reach.js': 6, 'map-showing.js': 1, 'map-skills.js': 4, 'map-units.js': 2, 'quick-find.js': 3,
-  'repos-view.js': 1, 'token-usage.js': 7, 'traffic-view.js': 16,
+  'code-map.js': 1, 'estate.js': 8, 'fab.js': 40,
+  'floor-anatomy.js': 1, 'floor-finds.js': 1, 'floor-matters.js': 3, 'floor-prompts.js': 1, 'floor-threads.js': 1,
+  'map-components.js': 1, 'map-harness.js': 2, 'map-reach.js': 6, 'map-showing.js': 1, 'map-skills.js': 4, 'map-units.js': 2,
 };
 
 export function undeclared(source) {
