@@ -2218,17 +2218,17 @@
    "path": "lib/alpineComponents/map-units.js",
    "layer": "component",
    "family": "alpineComponents/map-units",
-   "lines": 1467,
-   "bytes": 108703,
+   "lines": 1477,
+   "bytes": 109178,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 89205,
-     "gz": 21419
+     "raw": 89694,
+     "gz": 21508
     },
     "lib": {
-     "raw": 89205,
-     "gz": 21419
+     "raw": 89694,
+     "gz": 21508
     }
    },
    "reads": [
