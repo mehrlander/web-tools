@@ -1120,3 +1120,28 @@ test('the address keeps its separators plain whoever writes it', () => {
   h.shell._dockStamp();
   assert.equal(h.now(), '?app=a@claude/x:b');
 });
+
+test('what is picked inside a view is in its address: opening one is an entry, moving between them is not', () => {
+  const h = overHistory(), s = h.shell;
+  s.checkCache = async () => {};
+  const walk = (...steps) => { h.entries.length = 0; steps.forEach(([name, ...given]) => s[name](...given)); return h.entries.splice(0).filter((e) => !e.endsWith('undefined')); };   // less the mark an opened row leaves on its entry
+  const push = { push: true };
+  assert.deepEqual(walk(['goBranches'], ['setDetail', 'me/a@x', push], ['setDetail', 'me/a@x'], ['setDetail', 'me/a@y'], ['setDetail', '']),
+    ['push view=branches', 'push view=branches&item=me/a@x', 'replace view=branches&item=me/a@y', 'replace view=branches']);
+  assert.deepEqual(walk(['setDeck', 'me/a@x,me/b@y'], ['setDeck', ''], ['setBranchWindow', 1 / 24], ['setBranchWindow', 1]),
+    ['push view=branches&branches=me/a@x%2Cme/b@y', 'push view=branches', 'push view=branches&window=1h', 'push view=branches']);
+  assert.deepEqual(walk(['goSessions'], ['setSessionList', 'a,b'], ['setSessionTopic', 'maps'], ['setSessionList', ''], ['setSessionTopic', '']),
+    ['push view=sessions', 'push view=sessions&list=a%2Cb', 'push view=sessions&list=a%2Cb&topic=maps', 'push view=sessions&topic=maps', 'push view=sessions']);
+  assert.deepEqual(walk(['goInquiries'], ['setInquiriesGroup', 'program'], ['setInquiriesPicks', { status: 'open' }], ['setInquiriesItem', 'q1'], ['setInquiriesPicks', {}]),
+    ['push view=inquiries', 'replace view=inquiries&group=program', 'replace view=inquiries&group=program&status=open',
+     'replace view=inquiries&group=program&status=open&item=q1', 'replace view=inquiries&group=program&item=q1']);
+  assert.deepEqual(walk(['goState'], ['setStateItem', 'pins', push], ['setStateItem', 'looks'], ['setStateItem', '']),
+    ['push view=state', 'push view=state&item=pins', 'replace view=state&item=looks', 'replace view=state']);
+  assert.deepEqual(walk(['goRendered'], ['setRendered', { item: 'view/map' }], ['setRendered', { tab: 'walkthroughs' }]),
+    ['push view=rendered', 'replace view=rendered&item=view/map', 'replace view=rendered&tab=walkthroughs']);
+  assert.deepEqual(walk(['goProgram', 'surfacing'], ['setProgramBoard', 'reach'], ['setProgramBoard']),
+    ['push view=program&program=surfacing', 'push view=program&program=surfacing&board=reach', 'push view=program&program=surfacing']);
+  // A pane off screen settling on a row leaves the address of the view that is on.
+  assert.deepEqual(walk(['goResearch'], ['setResearchItem', 'r1'], ['setInquiriesItem', 'q2'], ['setRendered', { item: 'view/lists', tab: '' }]),
+    ['push view=research', 'replace view=research&item=r1']);
+});
