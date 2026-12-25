@@ -8257,9 +8257,6 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 document.addEventListener('alpine:init', () => {\n\
   const HUB = 'mehrlander/web-tools';\n\
- \n\
-\n\
-  const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   const SOURCES = 'docs/context-sources.csv';\n\
   const INVOCATIONS = 'lists/invocations.json';\n\
   const CIRCLES = { environment: 'Environment', plugin: 'The portable plugin', repo: 'This repository', session: 'The session' };\n\
@@ -8273,9 +8270,7 @@ document.addEventListener('alpine:init', () => {\n\
     err: '',\n\
     loaded: false,\n\
 \n\
-    get ref() {\n\
-      try { return window.GH?.refFor?.(HUB) || 'main'; } catch { return 'main'; }\n\
-    },\n\
+    get ref() { return window.GH.refFor(HUB) || 'main'; },\n\
     get registry() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get sel() { return window.__app?.docsDefaultItem || ''; },\n\
     get sourceHref() {\n\
@@ -8312,7 +8307,8 @@ document.addEventListener('alpine:init', () => {\n\
       box.innerHTML = this.template;\n\
       this.$el.replaceChildren(box.firstElementChild);\n\
       this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el.firstElementChild); });\n\
-      asJob('Context: ' + (this.mode || 'list'), 'arrival', () => this.load());\n\
+ \n\
+      window.__job('Context: ' + this.mode, { cause: 'arrival' }, () => this.load());\n\
     },\n\
     async load() {\n\
       this.busy = true;\n\
@@ -8339,7 +8335,8 @@ document.addEventListener('alpine:init', () => {\n\
         }\n\
         this.loaded = true;\n\
       } catch (e) {\n\
-        this.err = 'Could not read ' + (this.mode === 'sources' ? SOURCES : INVOCATIONS) + ': ' + (e?.message || e);\n\
+        this.err = 'Could not read ' + (this.mode === 'sources' ? SOURCES : INVOCATIONS) + ': ' + window.GH.why(e);\n\
+        window.__note?.(e, { where: 'alpineComponents/context-lists.js', why: 'The list is not shown' });\n\
       } finally { this.busy = false; }\n\
     },\n\
 \n\
@@ -33135,14 +33132,6 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
 \n\
  \n\
 (() => {\n\
-  const MARKED = 'https://cdn.jsdelivr.net/combine/npm/marked/marked.min.js,npm/dompurify/dist/purify.min.js';\n\
-  let markedP = null;\n\
-  const needMarked = () => markedP ||= window.marked && window.DOMPurify ? Promise.resolve() : new Promise((res, rej) => {\n\
-    const s = document.createElement('script');\n\
-    s.src = MARKED;\n\
-    s.onload = res; s.onerror = () => { markedP = null; rej(new Error('the Markdown renderer did not load')); };\n\
-    document.head.appendChild(s);\n\
-  });\n\
   const load = (p) => window.gh?.load?.(p);\n\
   const FRONTMATTER = /^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n?/;\n\
 \n\
@@ -33267,7 +33256,8 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
         try {\n\
           if (!window.CallAnswer) await load('kits/call-answer.js');\n\
           if (!window.HeldEdits) await load('kits/held-edits.js');\n\
-          await needMarked();\n\
+          if (!window.GuideRender) await load('kits/guide-render.js');\n\
+          await window.GuideRender.needMarked();\n\
           if (!window.mdDoc) { await load('kits/src-doc.js').catch(() => {}); await load('kits/md-doc.js').catch(() => {}); }\n\
           const f = this.file;\n\
           if (!f) throw new Error('The call names no file.');\n\
@@ -33308,7 +33298,8 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
  \n\
       async renderPlain(box) {\n\
         try {\n\
-          await needMarked();\n\
+          if (!window.GuideRender) await load('kits/guide-render.js');\n\
+          await window.GuideRender.needMarked();\n\
           if (!window.mdDoc) { await load('kits/src-doc.js').catch(() => {}); await load('kits/md-doc.js').catch(() => {}); }\n\
           const got = await new window.GH({ token: window.TOKEN, repo: this.d.repo, ref: 'main' }).get(this.d.path);\n\
  \n\
@@ -33372,7 +33363,7 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
     };\n\
   });\n\
 \n\
-  window.HeldDoc = { isMarkdown };\n\
+  window.HeldDoc = {};\n\
   if (window.Alpine?.directive) register();\n\
   else document.addEventListener('alpine:init', register);\n\
 })();\n\
@@ -60602,7 +60593,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     links: [], quotes: [], quotesRead: false, quotesErr: '',\n\
  \n\
     pairs: [], pairRead: null,\n\
-    armed: false, busy: false, at: 0, sent: '', sendErr: '',\n\
+    armed: false, busy: false, at: 0, sent: '', sendErr: '', _armT: 0,\n\
     get token() { return token(); },\n\
     get totals() {\n\
       const t = { n: 0, removed: 0, added: 0, net: 0 };\n\
@@ -64902,9 +64893,10 @@ ${DIFF_ROWS}\n\
   function blocks(text, level) {\n\
     const mark = '#'.repeat(level) + ' ';\n\
     const out = [{ head: '', lines: [] }];\n\
-    let fence = false;\n\
+    let fence = '';\n\
     for (const line of String(text || '').split('\\n')) {\n\
-      if (/^\\s*(```|~~~)/.test(line)) fence = !fence;\n\
+      const edge = /^\\s*(```|~~~)/.exec(line)?.[1];\n\
+      if (edge && (!fence || edge === fence)) fence = fence ? '' : edge;\n\
       if (!fence && line.startsWith(mark)) out.push({ head: line, lines: [] });\n\
       else out[out.length - 1].lines.push(line);\n\
     }\n\
@@ -64957,6 +64949,7 @@ ${DIFF_ROWS}\n\
     </div>\n\
     <div x-show=\"err\" class=\"m-4 alert alert-warning\" role=\"status\" x-text=\"err\"></div>\n\
     <p x-show=\"loading\" class=\"p-4 text-base-content/60\">Loading…</p>\n\
+    <p x-show=\"left\" class=\"px-4 pt-2 text-sm text-warning\" role=\"status\" :data-title-tip=\"left?.tip\" x-text=\"left?.text\"></p>\n\
     <template x-if=\"doc\">\n\
       <div class=\"@container min-w-0\" data-probe-record>\n\
         <header class=\"border-b border-base-300 flex flex-col gap-2\" :class=\"inView ? 'pb-3' : 'px-4 py-4'\" data-at=\"header\">\n\
@@ -65032,9 +65025,9 @@ ${DIFF_ROWS}\n\
 \n\
   document.addEventListener('alpine:init', () => Alpine.data('probeRecord', (o = {}) => ({\n\
     description: 'Probe record: one research write-up (probe, exploration or case study) with its question, method, findings as numbered steps where the write-up has them, and the files beside it by kind.',\n\
-    src: '', addr: null, doc: null, decl: o.decl || null, files: [], err: '', loading: false, mdClass: '',\n\
+    src: '', addr: null, doc: null, decl: o.decl || null, files: [], left: null, err: '', loading: false, mdClass: '',\n\
     inView: !!o.inView, pageHref: o.pageHref || '',\n\
-    _run: 0,\n\
+    _run: 0, _onHash: null,\n\
 \n\
     init() {\n\
       this.$el.innerHTML = TEMPLATE;\n\
@@ -65047,7 +65040,6 @@ ${DIFF_ROWS}\n\
       try {\n\
         if (!window.GuideRender) await window.gh.load('kits/guide-render.js');\n\
         if (!window.ResearchParts) await window.gh.load('kits/research-parts.js');\n\
-        if (!window.TitleTip) window.gh.load('kits/title-tip.js');\n\
       } catch (e) { this.err = 'Could not load the record: ' + (e?.message || e); return; }\n\
       this.mdClass = window.GuideRender.bodyClass('page');\n\
       if (o.fromHash) {\n\
@@ -65073,7 +65065,7 @@ ${DIFF_ROWS}\n\
     async load(src) {\n\
       const run = ++this._run;\n\
       this.src = src;\n\
-      this.err = ''; this.doc = null; this.files = [];\n\
+      this.err = ''; this.doc = null; this.files = []; this.left = null; this.loading = false;\n\
       if (o.fromHash || !o.decl) this.decl = null;\n\
       if (!this.src) return;\n\
       const a = window.RepoAddress?.parse?.(this.src);\n\
@@ -65081,22 +65073,28 @@ ${DIFF_ROWS}\n\
       this.addr = { repo: a.repo, ref: a.ref || 'main', path: a.path };\n\
       const gh = new window.GH({ token: this.token(), repo: this.addr.repo, ref: this.addr.ref });\n\
       this.loading = true;\n\
+      return window.__job('Research write-up', { cause: 'arrival' }, () => this.read(run, gh));\n\
+    },\n\
+    async read(run, gh) {\n\
       try {\n\
         const [text] = await Promise.all([gh.get(this.addr.path).then(r => r.text), window.GuideRender.needMarked()]);\n\
  \n\
 \n\
-        const [cfg, list] = await Promise.all([\n\
-          this.decl ? null : gh.get('.web-tools.json').then(r => JSON.parse(r.text)).catch(() => null),\n\
-          this.dir ? gh.req('contents/' + this.dir.replace(/\\/$/, '').split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(this.addr.ref)).catch(() => []) : [],\n\
-        ]);\n\
+        const folder = this.dir.replace(/\\/$/, ''), of = new Map([\n\
+          ['.web-tools.json', () => this.decl ? null : gh.get('.web-tools.json').then(r => JSON.parse(r.text))],\n\
+          [folder, () => folder && gh.req('contents/' + folder.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(this.addr.ref))]]);\n\
+        const got = {}, { unread } = await window.GH.readEach([...of.keys()], async (k) => { got[k] = await window.GH.found(of.get(k)()); },\n\
+          { where: 'alpineComponents/probe-record.js', what: 'part' });\n\
+        const cfg = got['.web-tools.json'], list = got[folder];\n\
         if (run !== this._run) return;\n\
         if (!this.decl) this.decl = (Array.isArray(cfg?.research) ? cfg.research : []).find(r => r?.path === this.addr.path) || null;\n\
+        this.left = window.GH.leftOut(unread);\n\
         this.files = (Array.isArray(list) ? list : []).filter(e => e.type === 'file').map(e => e.path);\n\
         this.doc = parse(text);\n\
         if (!this.doc.title) this.doc.title = this.decl?.label || this.addr.path;\n\
         if (o.fromHash) document.title = this.doc.title + ' · ' + (this.decl?.kind === 'exploration' ? 'Exploration' : 'Probe');\n\
       } catch (e) {\n\
-        if (run === this._run) this.err = (e?.message || String(e)) + (this.token() ? '' : ' (no GitHub token saved on this site)');\n\
+        if (run === this._run) this.err = window.GH.why(e) + (this.token() ? '' : ' (no GitHub token saved on this site)');\n\
       } finally { if (run === this._run) this.loading = false; }\n\
     },\n\
 \n\
@@ -73860,11 +73858,7 @@ document.addEventListener('alpine:init', function() {\n\
 (() => {\n\
   const HUB = 'mehrlander/web-tools';\n\
   const esc = (s) => window.esc(String(s ?? ''));\n\
-  const useRef = () => {\n\
-    try { return window.GH?.refFor?.(HUB) || new URLSearchParams(location.search).get('use') || 'main'; }\n\
-    catch { return 'main'; }\n\
-  };\n\
-  const selRef = (repo, path) => window.GH?.refFor?.(repo, path) || 'main';\n\
+  const refOf = (repo, path) => window.GH.refFor(repo, path) || 'main';\n\
   const KINDS = [\n\
     { value: 'probe', label: 'Probes', icon: 'ph-flask' },\n\
     { value: 'exploration', label: 'Explorations', icon: 'ph-compass' },\n\
@@ -73874,7 +73868,13 @@ document.addEventListener('alpine:init', function() {\n\
   const NONE = '(none)';\n\
   const dateOf = (path) => (path.match(/(\\d{4}-\\d{2}-\\d{2})/) || [])[1] || '';\n\
 \n\
-  document.addEventListener('alpine:init', () => Alpine.data('research', () => ({\n\
+  document.addEventListener('alpine:init', () => Alpine.data('research', () => {\n\
+ \n\
+\n\
+ \n\
+ \n\
+    let host = null, strip = null, runs = 0, again = null;\n\
+    return {\n\
     description: 'Research pane: the estate\\'s research declarations (probes, explorations and case studies), newest first, each row giving its kind, label, lifecycle, date, repository and project, filtered by kind, lifecycle and repository, beside the selected entry\\'s record: its question, method, findings as steps and the files beside it.',\n\
     rows: [], loading: true, err: '', sel: '',\n\
     q: '', kind: '', life: '', repo: '',\n\
@@ -73924,7 +73924,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  });\n\
-      this._host = this.$el;\n\
+      host = this.$el;\n\
       this.$el.innerHTML = this.template;\n\
       this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
       this.start();\n\
@@ -73933,16 +73933,16 @@ document.addEventListener('alpine:init', function() {\n\
         if (!id || id === this.sel || (this.rows.length && !this.rowOf(id))) return;\n\
         if (!this.ids.includes(id)) { this.q = ''; this.kind = ''; this.life = ''; this.repo = ''; this.sel = id; this.redraw(); return; }\n\
         this.sel = id;\n\
-        this._swiper?.show(id);\n\
+        strip?.show(id);\n\
         this.reveal();\n\
       });\n\
 \n\
       this.$watch(() => window.__app?._authState, () => { window.WorkDeclarations?.dropConfigsShare(); this.load(); });\n\
-      this._configs = () => { window.WorkDeclarations?.dropConfigsShare(); this.load(true); };\n\
-      document.addEventListener('web-tools:configs-refreshed', this._configs);\n\
+      again = () => { window.WorkDeclarations?.dropConfigsShare(); this.load(true); };\n\
+      document.addEventListener('web-tools:configs-refreshed', again);\n\
     },\n\
-    destroy() { this._swiper?.destroy(); document.removeEventListener('web-tools:configs-refreshed', this._configs); },\n\
-    el(name) { return this._host?.querySelector('[x-ref=\"' + name + '\"]') || null; },\n\
+    destroy() { strip?.destroy(); document.removeEventListener('web-tools:configs-refreshed', again); },\n\
+    el(name) { return host?.querySelector('[x-ref=\"' + name + '\"]') || null; },\n\
 \n\
     hasToken() { return !!window.__app?.hasToken?.(); },\n\
     registry() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
@@ -73950,7 +73950,6 @@ document.addEventListener('alpine:init', function() {\n\
     async start() {\n\
       try {\n\
         if (!window.WorkDeclarations) await window.gh.load('kits/work-declarations.js');\n\
-        if (!window.TitleTip) await window.gh.load('kits/title-tip.js');\n\
         if (!window.swipeDeck) await window.gh.load('kits/swipe-deck.js');\n\
         if (!window.dragSplitter) await window.gh.load('kits/drag-splitter.js');\n\
         if (!window.linkedSwiper) await window.gh.load('kits/linked-swiper.js');\n\
@@ -73959,22 +73958,25 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
 \n\
  \n\
-    async load(force = false) {\n\
-      const run = this._run = (this._run || 0) + 1;\n\
+    load(force = false) {\n\
+      const run = ++runs;\n\
       this.loading = true;\n\
-      try {\n\
-        const W = window.WorkDeclarations;\n\
-        const { sources, errors } = await W.readSources({ hub: HUB, hubRef: useRef(), registry: this.registry(),\n\
-          token: window.TOKEN, authed: this.hasToken(), force, selRef });\n\
-        if (run !== this._run) return;\n\
-        const hidden = window.__app?.estateHidden || [];\n\
-        this.rows = W.research(sources.filter((s) => !hidden.includes(s.repo)))\n\
-          .map((r) => ({ ...r, id: r.repo + ':' + r.path, date: dateOf(r.path) }))\n\
-          .sort((a, b) => b.date.localeCompare(a.date) || a.label.localeCompare(b.label));\n\
-        this.err = errors.join(' ');\n\
-      } catch (e) {\n\
-        if (run === this._run) this.err = 'Research declarations unavailable: ' + (e?.message || e);\n\
-      } finally { if (run === this._run) { this.loading = false; this.redraw(); } }\n\
+      return window.__job('Research: declarations', { cause: 'arrival' }, async () => {\n\
+        try {\n\
+          const W = window.WorkDeclarations;\n\
+          const { sources, errors } = await W.readSources({ hub: HUB, hubRef: refOf(HUB), registry: this.registry(),\n\
+            token: window.TOKEN, authed: this.hasToken(), force, selRef: refOf });\n\
+          if (run !== runs) return;\n\
+          const hidden = window.__app?.estateHidden || [];\n\
+          this.rows = W.research(sources.filter((s) => !hidden.includes(s.repo)))\n\
+            .map((r) => ({ ...r, id: r.repo + ':' + r.path, date: dateOf(r.path) }))\n\
+            .sort((a, b) => b.date.localeCompare(a.date) || a.label.localeCompare(b.label));\n\
+          this.err = errors.join(' ');\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: 'alpineComponents/research.js', why: 'The research entries are not as declared now' });\n\
+          if (run === runs) this.err = 'Research declarations unavailable: ' + window.GH.why(e);\n\
+        } finally { if (run === runs) { this.loading = false; this.redraw(); } }\n\
+      });\n\
     },\n\
 \n\
 \n\
@@ -74017,8 +74019,8 @@ document.addEventListener('alpine:init', function() {\n\
         if (!this.el('list')) return;\n\
         this.el('list').innerHTML = this.shown.map((r) => this.rowHtml(r)).join('')\n\
           || '<p class=\"px-3 py-6 text-base text-base-content/60\">No research matches.</p>';\n\
-        if (!this._swiper) this.mount();\n\
-        else this._swiper.mount();\n\
+        if (!strip) this.mount();\n\
+        else strip.mount();\n\
         this.reveal();\n\
       });\n\
     },\n\
@@ -74045,7 +74047,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
     mount() {\n\
-      this._swiper = window.linkedSwiper.attach({\n\
+      strip = window.linkedSwiper.attach({\n\
         root: this.el('root'), list: this.el('list'), detail: this.el('card'), key: 'research',\n\
         ids: () => this.ids, sel: () => this.sel,\n\
         noun: 'research entry', dragSplitter: 'research-list', listMax: 'max-h-[36dvh]', slim: true,\n\
@@ -74081,13 +74083,9 @@ document.addEventListener('alpine:init', function() {\n\
     src(r) { return r.repo + (r.ref && r.ref !== 'main' ? '@' + r.ref : '') + ':' + r.path; },\n\
  \n\
  \n\
-    pageHref(r) {\n\
-      const src = this.src(r), ref = useRef(), home = 'https://mehrlander.github.io/web-tools/pages/';\n\
-      return ref && ref !== 'main'\n\
-        ? home + 'toss-render.html#gh=' + HUB + '@' + ref + ':pages/probe.html?src=' + encodeURIComponent(src)\n\
-        : home + 'probe.html#src=' + encodeURIComponent(src);\n\
-    },\n\
-  })));\n\
+    pageHref(r) { return window.RepoAddress.page('probe.html', '#src=' + encodeURIComponent(this.src(r))); },\n\
+    };\n\
+  }));\n\
 })();\n\
 ",
   "lib/alpineComponents/session-brief.js": "\n\
