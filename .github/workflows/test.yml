@@ -133,7 +133,8 @@ jobs:
 
       # doc-overlap.test.mjs skips its scoring test where numpy is missing.
       - name: Install numpy
-        run: python3 -m pip install --break-system-packages --only-binary=:all: numpy
+        run: |
+          python3 -m pip install --break-system-packages --only-binary=:all: numpy
 
       - name: Run the suite
         # The reporter is the spec one, set in the npm script rather than here so
