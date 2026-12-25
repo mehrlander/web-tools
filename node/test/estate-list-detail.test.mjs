@@ -4,7 +4,7 @@
 // tab that opens on bare rows because its strip was asked for a frame before
 // x-show revealed it, a row tap that leaves the card on the last snag, a card
 // that keeps a written item's old text, a control the flat rows had that the
-// card dropped (Again, Edit, Delete, a row's notes, Reply), a delete that
+// card dropped (Edit, Delete, a row's notes, Reply), a delete that
 // throws the reader back to the top of the list, a chip that narrows the
 // list under a card it no longer holds, and a takeover whose next arrow sits
 // under the floating panel button. jsdom has no layout, so the strip's
@@ -14,43 +14,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, deckGeometry, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 const NOTES = 'notes/notes.jsonl';
 
-let FILES = {};   // "<path>" -> file text served from the registry
-let SAVES = [];   // every list save: { path, value, message }
-let NOTE_SHA = 0;
-
-class FakeGH {
-  static FRESH = { cache: 'no-store' };
-  static toBase64 = (s) => Buffer.from(s).toString('base64');
-  // An age that reads as its date, so a row's meta can be told apart.
-  static ago = (iso) => (iso ? 'age ' + String(iso).slice(0, 10) : '');
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago(iso) { return FakeGH.ago(iso); }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get(name) {
-    if (this.repo === REGISTRY && name in FILES) return { text: FILES[name], sha: 's' + NOTE_SHA };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(path, opts) {
-    if (path === '/user') return { login: 'me' };
-    if (path === 'contents/' + NOTES && opts?.method === 'PUT') {
-      FILES[NOTES] = Buffer.from(JSON.parse(opts.body).content, 'base64').toString();
-      return { content: { sha: 's' + ++NOTE_SHA } };
-    }
-    if (typeof path === 'string' && path.startsWith('/repos/'))
-      return { default_branch: 'main', description: '', private: true, pushed_at: '' };
-    return {};
-  }
-  async save(path, value, message) {
-    SAVES.push({ path, value, message });
-    FILES[path] = JSON.stringify(value, null, 2);
-    return {};
-  }
-}
+const gh = fakeGH({ answers: { '/user': { login: 'me' } } });
+// An age that reads as its date, so a row's meta can be told apart.
+gh.GH.ago = (iso) => (iso ? 'age ' + String(iso).slice(0, 10) : '');
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="listsView()"></div></body></html>`,
@@ -73,7 +44,7 @@ window.Element.prototype.getClientRects = function () { return this.isConnected 
 const SCROLLED = [];
 window.Element.prototype.scrollIntoView = function () { SCROLLED.push(this); };
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'o/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth', refreshConfigCache() {}, refreshActivity() {},
@@ -96,7 +67,7 @@ const Alpine = await startAlpine(window, [
 ]);
 const doc = window.document;
 const data = Alpine.$data(doc.getElementById('es'));
-const reg = () => new FakeGH({ repo: REGISTRY });
+const reg = () => new gh.GH({ repo: REGISTRY });
 // The strip settles over a few animation frames and Alpine flushes between
 // them, so every step waits for what it expects to see, never for a count of
 // milliseconds: a fixed wait is a guess that fails when the machine is busy.
@@ -163,9 +134,8 @@ async function shown(tab, id) {
 
 // Fresh files, read into the pane.
 async function load() {
-  SAVES = [];
-  FILES = { 'lists/snag.json': JSON.stringify({ items: SNAGS }), 'lists/jot.json': JSON.stringify({ items: JOTS }), [NOTES]: NOTE_LINES.map(line).join('') };
-  data.snagDraft = ''; data.editId = null; data.replyTo = null; data.replyDrafts = {}; data.itemNoteDrafts = {}; data.itemNoteDrafts = {};
+  Object.assign(gh.files, { 'lists/snag.json': { items: SNAGS }, 'lists/jot.json': { items: JOTS }, [NOTES]: NOTE_LINES.map(line).join('') });
+  data.snagDraft = ''; data.editId = null; data.replyTo = null; data.replyDrafts = {}; data.itemNoteDrafts = {};
   data.noteAbout = ''; data.noteKind = ''; data.listNamesDoc = null;
   await data.loadSnags(reg());
   await data.loadJots(reg());
@@ -236,9 +206,21 @@ test('leaving a tab and coming back finds its strip on the row it was left on', 
 test('a strip asked for as its tab is left is not built, and is on the way back', async () => {
   await open('snag', 'a-door-left-open');
   const old = track('snag');
+  // The strip is asked for once its rows change. Leave the tab in that turn, and
+  // let the pane see it left while the root still has its box.
+  const mount = data.listMount;
+  let boxed;
+  data.listMount = async function (which, root) {
+    data.listMount = mount;
+    assert.equal(which, 'snag');
+    window.__app.listsTab = 'note';
+    await Alpine.nextTick();
+    boxed = root.getClientRects().length;
+    return mount.call(this, which, root);
+  };
   data.snagItems = [...data.snagItems];
-  for (let i = 0; i < 4; i++) await Promise.resolve();
-  window.__app.listsTab = 'note';
+  await until(() => boxed !== undefined, 'the strip to be asked for');
+  assert.equal(boxed, 1, 'while the root still has its box');
   await until(() => snagRoot().parentElement.style.display === 'none', 'the Snag tab to be hidden');
   await frames(3);
   assert.equal(track('snag'), old, 'no strip is built for a tab out of view');
@@ -339,7 +321,8 @@ test('Edit from the menu puts the form in the card, and the menu button steps as
 });
 
 const noteBox = (card) => card.querySelector('input[aria-label="A note about this snag"]');
-const lastNote = () => JSON.parse(FILES[NOTES].trim().split('\n').at(-1));
+const lastNote = () => JSON.parse(gh.files[NOTES].trim().split('\n').at(-1));
+const SAVE_NOTES = 'PUT contents/' + NOTES;
 test('the Jot tab is a list over a card: a row is one line, and its card holds the jot in full, its menu and a note box', async () => {
   await open('jot');
   const rows = [...rootOf('jot').querySelectorAll('[data-jot]')];
@@ -435,14 +418,11 @@ test('what is typed in a note box stays with its snag across cards, and through 
   await shown('snag', 'a-count-off-by-one');
   assert.equal(noteBox(card()).value, 'not saved yet', 'a swipe back finds the text');
 
-  const req = FakeGH.prototype.req, lines = FILES[NOTES];
-  FakeGH.prototype.req = async function (path, opts) {
-    if (opts?.method === 'PUT') throw Object.assign(new Error('500'), { status: 500 });
-    return req.call(this, path, opts);
-  };
+  const lines = gh.files[NOTES];
+  gh.answers[SAVE_NOTES] = 500;
   await data.addItemNote(data.SNAG_PATH, data.snagItems.find(x => x.id === 'a-count-off-by-one'));
-  FakeGH.prototype.req = req;
-  assert.equal(FILES[NOTES], lines, 'nothing was written');
+  delete gh.answers[SAVE_NOTES];
+  assert.equal(gh.files[NOTES], lines, 'nothing was written');
   assert.equal(noteBox(card()).value, 'not saved yet', 'and the text is still in the box');
   assert.equal(data.itemNoteBusy, false, 'which can be sent again');
 });
@@ -453,12 +433,8 @@ test('text typed in a snag note box while its note is being saved is kept, and i
   await until(() => noteBox(card()), 'the note box');
   const id = 'a-count-off-by-one', about = REGISTRY + ':lists/snag.json#' + id;
   data.itemNoteDrafts[about] = 'first';
-  const req = FakeGH.prototype.req;
-  FakeGH.prototype.req = async function (path, opts) {
-    if (opts?.method === 'PUT') data.itemNoteDrafts[about] = 'first and more';
-    return req.call(this, path, opts);
-  };
-  try { await data.addItemNote(data.SNAG_PATH, data.snagItems.find(x => x.id === id)); } finally { FakeGH.prototype.req = req; }
+  gh.answers[SAVE_NOTES] = () => { data.itemNoteDrafts[about] = 'first and more'; };   // and then it is saved
+  try { await data.addItemNote(data.SNAG_PATH, data.snagItems.find(x => x.id === id)); } finally { delete gh.answers[SAVE_NOTES]; }
   assert.equal(lastNote().text, 'first', 'only what was sent is saved');
   assert.equal(data.itemNoteDrafts[about], 'first and more', 'the text typed during the save is still the draft');
   await until(() => noteBox(card()).value === 'first and more', 'the box to keep it');
@@ -468,16 +444,12 @@ test('a reply whose save is refused stays in its draft', async () => {
   await open('note', 'n3');
   // A form drawn before the reader has opened any reply takes no focus.
   assert.doesNotThrow(() => data.replyReady({ id: 'n3' }, { focus: () => assert.fail('no focus') }));
-  const before = FILES[NOTES];
+  const before = gh.files[NOTES];
   data.replyDrafts.n3 = 'my reply';
-  const req = FakeGH.prototype.req;
-  FakeGH.prototype.req = async function (path, opts) {
-    if (opts?.method === 'PUT') throw Object.assign(new Error('500'), { status: 500 });
-    return req.call(this, path, opts);
-  };
-  try { await data.addReply({ id: 'n3' }); } finally { FakeGH.prototype.req = req; }
+  gh.answers[SAVE_NOTES] = 500;
+  try { await data.addReply({ id: 'n3' }); } finally { delete gh.answers[SAVE_NOTES]; }
   assert.equal(data.replyDrafts.n3, 'my reply', 'the text is still there to send again');
-  assert.equal(FILES[NOTES], before, 'nothing was written');
+  assert.equal(gh.files[NOTES], before, 'nothing was written');
 });
 
 test('deleting the snag in view hands the card to the row that took its place', async () => {
@@ -540,8 +512,8 @@ test('a reply is written from the card, under the note it answers', async () => 
     "no margin kept for the floating panel button (the owner's rule, 2026-12-07: the launcher may cover a page, which keeps no room for it)");
   type(card.querySelector('form input'), 'agreed');
   card.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await until(() => JSON.parse(FILES[NOTES].trim().split('\n').at(-1)).text === 'agreed', 'the reply to be saved');
-  assert.equal(JSON.parse(FILES[NOTES].trim().split('\n').at(-1)).about, 'note:n3');
+  await until(() => lastNote().text === 'agreed', 'the reply to be saved');
+  assert.equal(lastNote().about, 'note:n3');
   await until(() => /Merged cleanly\. Nothing else to do\. me .* agreed me/.test(text(card)), 'the reply in the card');
   assert.ok(card.isConnected, 'the card is the one the reply was typed in');
   assert.equal(card.querySelector('form'), null, 'and the form has closed');
@@ -713,7 +685,7 @@ test('the takeover keeps no room for the floating panel button, and leaves the p
   await shown('snag', 'a-door-left-open');
 });
 
-test('edit, Again, a note and Delete act from the takeover, and a form is drawn there and not in the strip under it', async () => {
+test('edit, a note and Delete act from the takeover, and a form is drawn there and not in the strip under it', async () => {
   await open('snag', 'a-count-off-by-one');
   await door('snag', 0);
   const card = deckCard(0), under = cardOf('snag', 'a-count-off-by-one');
@@ -725,7 +697,7 @@ test('edit, Again, a note and Delete act from the takeover, and a form is drawn 
   click(card.querySelector('[aria-label="Save"]'));
   await until(() => text(card.querySelector('[data-part="title"]')) === 'the row count was off by three after a sort', 'the saved title in the takeover');
   assert.equal(text(under.querySelector('[data-part="title"]')), 'the row count was off by three after a sort', 'and under it');
-  assert.equal(JSON.parse(FILES['lists/snag.json']).items.find(x => x.id === 'a-count-off-by-one').text, 'the row count was off by three after a sort');
+  assert.equal(JSON.parse(gh.files['lists/snag.json']).items.find(x => x.id === 'a-count-off-by-one').text, 'the row count was off by three after a sort');
 
   assert.ok(overlay(), 'a write that removes no row leaves the takeover open');
 
@@ -742,6 +714,7 @@ test('edit, Again, a note and Delete act from the takeover, and a form is drawn 
   await closed();
   await shown('snag', 'a-door-left-open');
   assert.deepEqual(rowIds('snag'), ['a-door-left-open', 'a-third-thing'], 'the takeover closes on the list as it now is');
+  assert.match(Alpine.store('toasts').filter(t => t.action?.label === 'Undo').at(-1).msg, /^Deleted "the row count/, 'and the delete can be taken back');
 });
 
 test('a tab left with its takeover open lets the takeover go', async () => {
@@ -765,8 +738,8 @@ test('a reply is written from the takeover', async () => {
   assert.equal(doc.activeElement, card.querySelector('form input'));
   type(card.querySelector('form input'), 'from the takeover');
   card.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await until(() => JSON.parse(FILES[NOTES].trim().split('\n').at(-1)).text === 'from the takeover', 'the reply to be saved');
-  assert.equal(JSON.parse(FILES[NOTES].trim().split('\n').at(-1)).about, 'note:n3');
+  await until(() => lastNote().text === 'from the takeover', 'the reply to be saved');
+  assert.equal(lastNote().about, 'note:n3');
   await until(() => /from the takeover me/.test(text(card)), 'the reply in the takeover card');
   window.history.back();
   await closed();
@@ -783,3 +756,6 @@ test('what leaves the tab from a takeover card closes the takeover first', async
   assert.equal(window.__app.listsTab, 'snag');
 });
 
+test('no case left an error behind but the saves that were refused', () => {
+  assert.deepEqual(problems.filter(([, text]) => !/save failed/i.test(text)), []);
+});

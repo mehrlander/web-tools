@@ -116128,13 +116128,9 @@
 ],[],[]],
 
 ["comment",[
-"A line from deep inside the moved body. Present in the shell means the",
-"extraction was undone or duplicated back in."
-],[],[]],
-
-["comment",[
-"The scan gate and the batched check reader moved with it, for the same",
-"reason: both have a second caller now."
+"Run the runner itself over a GitHub that answers only what is listed: a value",
+"as JSON, a number as a failing status, and 404 for the rest. `asked` is every",
+"path it asked for, in order."
 ],[],[]],
 
 ["comment",[
@@ -125716,7 +125712,9 @@
 "scaffolding and the extension."
 ],[],[]],
 
-["comment","And the pane that is not running says nothing at all.",[],[]]
+["comment","And the pane that is not running says nothing at all.",[],[]],
+
+["comment","Reactive, as the app's shell is, before the pane that reads it is drawn.",[],[]]
 ]],
 ["node/test/estate-adoption.test.mjs",[
 ["header",[
@@ -125778,11 +125776,8 @@
 
 ["comment",[
 "── the fetch layer ─────────────────────────────────────────────────────────",
-"Same bare-window load as estate-branch-sessions: gh-fetch.js wants only",
-"window.GH to hang its prototype on."
+"A PR as the list endpoint returns it, trimmed to the fields branchPulls reads."
 ],[],[]],
-
-["comment","A PR as the list endpoint returns it, trimmed to the fields branchPulls reads.",[],[]],
 
 ["comment",[
 "The real shape behind this whole fix: one long-lived branch, three merged",
@@ -125817,6 +125812,8 @@
 "Secondary, not primary: merged is violet as of 2026-08-16, matching Claude",
 "Code's session list, GitHub, and the conventions' 🟣 closing state."
 ],[],[]],
+
+["comment","The index still holds what these heads were before: one merged, one closed.",[],[]],
 
 ["comment",[
 "The scope axis still means OPEN work, which is the open PR and not the row's",
@@ -125922,15 +125919,9 @@
 ],[],[]],
 
 ["comment",[
-"── the fetch layer ─────────────────────────────────────────────────────────",
-"Loaded against a bare window stub rather than jsdom: gh-fetch.js only needs",
-"window.GH to hang its prototype on, and nothing here touches the DOM."
-],[],[]],
-
-["comment",[
-"A repo whose refs page as GraphQL returns them. `history` is the commit",
-"bodies newest-first, each one's first parent the next, which is what",
-"lineSession walks."
+"A repo whose refs page as GraphQL returns them, each page answered to the",
+"cursor the one before it gave. `history` is the commit bodies newest-first,",
+"each one's first parent the next, which is what branchSessions walks."
 ],[],[]],
 
 ["comment",[
@@ -126007,15 +125998,10 @@
 "many times the effect re-runs."
 ],[],[]],
 
-["comment","Every frontier read, so the test can count attempts rather than infer them.",[],[]],
-
-["comment","every month shard answers 403",[],[]],
-
 ["comment",[
-"A runaway loader starves the test rather than failing it: the mounted",
-"x-effect spins in the microtask queue and nothing else gets to run, so",
-"a regression would surface as a suite TIMEOUT with no message. This cap",
-"turns it back into a loud, located failure."
+"Attempts are counted at the kit, since inside its failure backoff a second one",
+"is refused without a read. A runaway loader starts with the mount and would",
+"starve the test rather than fail it, so past a limit the load never answers."
 ],[],[]],
 
 ["comment","The pane is its own component, mounted inside the estate.",[],[]],
@@ -126112,6 +126098,8 @@
 "real branch view does once its strip settles."
 ],[],[]],
 
+["comment","The history entry the deck took is handed back before it is gone.",[],[]],
+
 ["comment",[
 "Stated rather than inherited: these tests share one component, so a scope",
 "taken from the default is really asserting the previous test's leftovers."
@@ -126120,13 +126108,6 @@
 ["comment",[
 "Normalized, because the global is UNSET before anything announces and NULL",
 "after a release, and the two mean the same thing to a reader of the drawer."
-],[],[]],
-
-["comment",[
-"POLLED, NOT COUNTED IN TICKS. The deck builds its slides and each slide's",
-"Alpine tree inits after it, and a fixed tick count that passes on this file",
-"alone fails under the whole suite, where the workers are sharing a machine.",
-"Waiting on the thing itself is the only version that does not rot."
 ],[],[]],
 
 ["comment",[
@@ -126152,12 +126133,11 @@
 ],[],[]],
 
 ["comment",[
-"The chain, read from the source: this fixture hands the kit to the window",
-"directly, so nothing here would notice the deck no longer asking for it. In",
-"the app that is a silent failure rather than an error, since the pre-build",
-"inlines only what something reaches: announceDeckSubject would find no",
-"subjectChannel and return, and the drawer would quietly go back to naming",
-"app/index.html."
+"This fixture hands the kit to the window directly, so the other cases would",
+"not notice the deck no longer asking for it. In the app that is a silent",
+"failure rather than an error, since the pre-build inlines only what something",
+"reaches: announceDeckSubject would find no subjectChannel and return, and the",
+"drawer would quietly go back to naming app/index.html."
 ],[],[]]
 ]],
 ["node/test/estate-default-files.test.mjs",[
@@ -126291,8 +126271,10 @@
 "fallback is right. It still may not be handed an empty base."
 ],[],[]],
 
+["comment","And it opens what it was copied from.",[],[]],
+
 ["comment",[
-"The registry is unreachable here (FakeGH throws on get), which is the state",
+"The registry is unreachable here (the fake has no file), which is the state",
 "a viewer hits on a rate limit or a bad token. The link still has to land."
 ],[],[]],
 
@@ -126379,10 +126361,7 @@
 "                      lagging read put an older copy back."
 ],[],[]],
 
-["comment",[
-"The views call the static GH.ago (gh-fetch.js); it answers with this",
-"fake's own formatter below."
-],[],[]],
+["comment","Put a document on the registry's main, and return its sha there.",[],[]],
 
 ["comment","The reads of the three caches, without the session topics' own beside them.",[],[]],
 
@@ -126449,9 +126428,14 @@
 "Driven over a fake GH and a stubbed shell; no network, no pixels."
 ],[],[]],
 
-["comment","paths whose save throws, for the half-landed cases",[],[]],
+["comment","Paths whose save is refused, for the half-landed cases.",[],[]],
 
-["comment","the registry now holds it",[],[]],
+["comment",[
+"Put these files in the registry, in place of what a case before left there,",
+"and count what is asked from here on."
+],[],[]],
+
+["comment","The items a list file holds now.",[],[]],
 
 ["comment","── The half-landed cases, which are the reason for the order ────────────────",[],[]]
 ]],
@@ -126465,12 +126449,16 @@
 "over a fake GH and a stubbed shell; no network, no pixels."
 ],[],[]],
 
+["comment","how many clients the component has constructed",[],[]],
+
 ["comment",[
-"\"<path>\" -> parsed JSON served from the registry",
-"every save call: { repo, path, value, message }",
-"every get call: { path, opts }",
-"how many GH instances the component has constructed"
+"Put these files in the registry, in place of what a case before left there,",
+"and count what is asked from here on."
 ],[],[]],
+
+["comment","The items a list file holds now.",[],[]],
+
+["comment","Another writer adds an item to one.",[],[]],
 
 ["comment",[
 "The shelf reads every surface through the shared envelope model, which",
@@ -126489,13 +126477,6 @@
 "subject clipped"
 ],[],[]],
 
-["comment",[
-"The file is the source of truth (every write re-reads before saving), so",
-"the fixture seeds it to match the pane's local copy."
-],[],[]],
-
-["comment","delete the middle one ('c', text \"new\")",[],[]],
-
 ["comment","The pane loaded when only A existed…",[],[]],
 
 ["comment","…then something else (the sidebar finder, a second tab) wrote B.",[],[]],
@@ -126505,11 +126486,10 @@
 ["comment","Deletion goes through the same fresh read.",[],[]],
 
 ["comment",[
-"The test above passed for months against a read that was not fresh at all.",
-"A fake GH has no HTTP cache, so nothing in this file could see that the real",
-"one was answering the merge read out of the browser's 60-second cache and",
-"handing the mutation a pre-write copy. The only thing a unit test can hold is",
-"the option itself, so it holds it: every list read carries GH.FRESH."
+"The test above passed for months against a read that was not fresh at all: the",
+"browser answered the merge read out of its 60-second cache and handed the",
+"mutation a pre-write copy. What a unit test can hold is the option itself, so",
+"it holds it: every list read carries GH.FRESH."
 ],[],[]],
 
 ["comment",[
@@ -126579,7 +126559,7 @@
 
 ["comment","The caches as already read, so opening a pane does not read them again.",[],[]],
 
-["comment","Long enough for the lists to have drawn, were they going to.",[],[]],
+["comment","A pill counts a query's rows from the same caches, so once it has, a list would have drawn.",[],[]],
 
 ["comment","One pane shows at a time.",[],[]],
 
@@ -126593,17 +126573,12 @@
 "tab that opens on bare rows because its strip was asked for a frame before",
 "x-show revealed it, a row tap that leaves the card on the last snag, a card",
 "that keeps a written item's old text, a control the flat rows had that the",
-"card dropped (Again, Edit, Delete, a row's notes, Reply), a delete that",
+"card dropped (Edit, Delete, a row's notes, Reply), a delete that",
 "throws the reader back to the top of the list, a chip that narrows the",
 "list under a card it no longer holds, and a takeover whose next arrow sits",
 "under the floating panel button. jsdom has no layout, so the strip's",
 "geometry is stubbed as the swipe-deck tests stub it; the pixels are the",
 "headless scenarios' business. Every snag and note here is invented."
-],[],[]],
-
-["comment",[
-"\"<path>\" -> file text served from the registry",
-"every list save: { path, value, message }"
 ],[],[]],
 
 ["comment","An age that reads as its date, so a row's meta can be told apart.",[],[]],
@@ -126673,6 +126648,11 @@
 ],[],[]],
 
 ["comment",[
+"The strip is asked for once its rows change. Leave the tab in that turn, and",
+"let the pane see it left while the root still has its box."
+],[],[]],
+
+["comment",[
 "A row is titled by the snag's short name on one line: its id read as",
 "words, or its own name. The statement is not in the row: its card leads with it."
 ],[],[]],
@@ -126689,6 +126669,8 @@
 "otherwise reads as the snag's short name and the kit's counter. The menu's",
 "list is in the page only while it is open."
 ],[],[]],
+
+["comment","and then it is saved",[],[]],
 
 ["comment","A form drawn before the reader has opened any reply takes no focus.",[],[]],
 
@@ -126735,6 +126717,8 @@
 "empty. Driven over a fake GH and a stubbed shell; no network, no pixels."
 ],[],[]],
 
+["comment","Alpine hears a click outside only for an element that has a size.",[],[]],
+
 ["comment","Whitespace either side is not a change either.",[],[]],
 
 ["comment","the check, tapped after Enter already saved",[],[]],
@@ -126767,14 +126751,8 @@
 ],[],[]],
 
 ["comment",[
-"AWAIT A FRAME, NOT ONLY A TICK. x-show is asymmetric: hiding sets",
-"display:none straight away, while showing goes through",
-"toggleAndCascadeWithTransitions, which defers to requestAnimationFrame. So",
-"Alpine.nextTick() alone flushes the reactive queue and returns BEFORE the",
-"element is visible again, and a test written on nextTick sees every hide and",
-"misses every show. Measured here on 2026-09-15: the same assertion read",
-"display:none after nextTick and '' after one timer turn. Verified in",
-"Chromium too, where both directions land within a frame."
+"x-show hides at once and shows in an animation frame, so what is on the page",
+"is current after a frame asked for once Alpine has run its effects."
 ],[],[]],
 
 ["comment","`tab` is a getter over the shell's view",[],[]],
@@ -126807,6 +126785,8 @@
 
 ["comment","The write itself lands after the fresh read, a few turns later.",[],[]],
 
+["comment","The field mounts in the opening click's own task, before any timer runs.",[],[]],
+
 ["comment","a prior test may have left a row open",[],[]],
 
 ["comment",[
@@ -126829,10 +126809,16 @@
 "alpineComponents/lists-view.js and app/index.html: the Lists view's tabs. Every",
 "list is a tab and one is open at a time; the open one is the shell's",
 "listsTab, stamped as &tab=, and the estate draws listOpen. Driven over a",
-"fake GH and a stubbed shell for the estate's side; the shell's route row is",
-"read from its source, as app-routes.test.mjs reads it, since the shell's",
-"component is an inline literal with no export."
+"fake GH and a stubbed shell for the view's side; the shell's own row and",
+"navigations run through shell.mjs."
 ],[],[]],
+
+["comment",[
+"Put these files in the registry, in place of what a case before left there,",
+"and count what is asked from here on."
+],[],[]],
+
+["comment","The row has the button once the item has a note.",[],[]],
 
 ["comment","── The shell's side: the route row and the two navigations ────────────────",[],[]]
 ]],
@@ -126843,11 +126829,11 @@
 "note key on a jot row that addresses the next note to that jot, and what the",
 "tab's list, chips and cards read: a note that answers no other as a list",
 "item, the kinds of thing the notes are about with their counts, a card's",
-"thread, and each subject as a link. Driven over a fake GH holding",
+"thread, and each subject as a link. Driven over a fake GitHub holding",
 "notes/notes.jsonl in the registry; no network, no pixels."
 ],[],[]],
 
-["comment","jsdom has no scrolling; adopting opens the Repos form above the row.",[],[]],
+["comment","The three notes above, read into a pane with nothing typed.",[],[]],
 
 ["comment","The list and its cards. Invented notes, one of each kind of subject.",[],[]],
 
@@ -126878,12 +126864,7 @@
 ],[],[]],
 
 ["comment",[
-"The views call the static GH.ago (gh-fetch.js); it answers with this",
-"fake's own formatter below."
-],[],[]],
-
-["comment",[
-"The relative-time source behind agoOf/agoShort. Fixed \"now\" so the",
+"The relative-time source behind agoOf/agoShort, from a fixed \"now\" so the",
 "lifespan labels below are deterministic."
 ],[],[]],
 
@@ -126922,15 +126903,9 @@
 ],[],[]],
 
 ["comment",[
-"The component's own default, captured before the baseline below overrides it.",
-"Recorded rather than assumed: these tests share one `data`, so a test that",
-"inherits a default is really asserting the previous test's leftovers."
-],[],[]],
-
-["comment",[
-"Most of this file was written against Open and reads its semantics, so the",
-"baseline is stated once here instead of riding on whatever the default",
-"happens to be. Tests that need another scope set it and restore it."
+"Most of this file reads Open's semantics, so the baseline is stated once here",
+"instead of riding on the default. Tests that need another scope set it and",
+"restore it."
 ],[],[]],
 
 ["comment",[
@@ -126966,7 +126941,7 @@
 
 ["comment",[
 "The menu is GitHub DESTINATIONS. Staging sends files to this app's own Stage,",
-"so it left on 2026-08-18 for a control on the row's action line; `copyName` is",
+"so it is not here; `copyName` is",
 "the one row that stays without opening github.com, because a branch name is",
 "the ADDRESS of what every other row opens and there is no address bar here to",
 "lift it from. A new row that is neither belongs somewhere else.",
@@ -127004,7 +126979,7 @@
 
 ["comment",[
 "And the key is gone from the RUNNER too, rather than left as a branch that",
-"nothing dispatches: the row's button calls stageBranchDiff directly."
+"nothing dispatches."
 ],[],[]],
 
 ["comment",[
@@ -127075,12 +127050,8 @@
 ],[],[]],
 
 ["comment",[
-"── Drop a file here ─────────────────────────────────────────────────────",
-"The branch menu's one write-shaped destination: GitHub's new-file form",
-"opened ON the branch with the filename prefilled, so pasted content commits",
-"to the branch without riding through chat. The branch keeps its slashes raw",
-"(the form GitHub's own UI emits); the filename lands in the repo's declared",
-"inbox, else dump/, date-stamped."
+"GitHub's new-file form ON the branch, the filename prefilled in the inbox",
+"the repo declares, else dump/, so pasted content is committed there."
 ],[],[]],
 
 ["comment",[
@@ -127102,6 +127073,8 @@
 ["comment","no PR in openPRs",[],[]],
 
 ["comment","me/home/fresh, PR #7",[],[]],
+
+["comment","The list has a history entry of its own, and the deck closes once that is gone.",[],[]],
 
 ["comment",[
 "── The SESSION row's cards ──────────────────────────────────────────────",
@@ -127229,25 +127202,22 @@
 "alpineComponents/estate.js — the Activity query, one box above the pane",
 "pills, as each pane applies it.",
 "",
-"The two panes browse two venues by facet (scope, repo and closing state on",
-"one; provider, tag and hand-layer on the other) and neither had a way to",
-"type a word until 2026-09-10. Both boxes are the CHEAP pass over what is",
-"already in hand, and each has an exhaustive counterpart one hop away, so what",
-"is worth holding here is the reach and the recount:",
+"The box is the CHEAP pass over what is already in hand, and each pane has an",
+"exhaustive counterpart one hop away, so what is worth holding here is the",
+"reach and the recount:",
 "",
 "  - the query is the OUTERMOST filter, so the chip counts under it say how",
 "    many WOULD be left, which is what makes \"Day 0, Week 4\" a usable answer;",
-"  - one query narrows both row tabs, since the Table tab carried a box of",
-"    its own that matched only the visible columns;",
+"  - one query narrows both row tabs, the List and the Table;",
 "  - a stub session (named by a branch's commit trailer, carrying no record)",
 "    stays findable by that branch name rather than dropping out entirely;",
 "  - the Chats box narrows the LOADED months and does not reach for shards;",
-"  - since 2026-09-24 the box is ONE, shared by Sessions, Branches, Writes and",
+"  - the box is ONE, shared by Sessions, Branches, Writes and",
 "    Chats: it narrows inside the lit scope and never moves it, each pill",
 "    counts its pane's matches, and Branches and Writes match on their own",
 "    fields.",
 "",
-"Driven over a stub GH, like the sibling estate tests; no network, no pixels."
+"Driven over a fake GitHub, like the sibling estate tests; no network, no pixels."
 ],[],[]],
 
 ["comment",[
@@ -127283,6 +127253,8 @@
 "Both \"session search\" rows are outside Week but for today's. The chips",
 "are what tell the reader that."
 ],[],[]],
+
+["comment","What the Table is built from.",[],[]],
 
 ["comment","The removed box is not merely hidden: nothing calls it any more.",[],[]],
 
@@ -127361,13 +127333,7 @@
 "draft handling, commit message), delete (the \"Unpin\" message), the grouped",
 "render order, and the open routing (extension = file, else folder). Also",
 "pins the storage path to lists/pin.json in the registry, beside the other",
-"two lists. Driven over a fake GH and a stubbed shell; no network, no pixels."
-],[],[]],
-
-["comment",[
-"\"<path>\" -> parsed JSON served from the registry",
-"every save call: { repo, path, value, message }",
-"every shell navigation: ['ensureBrowser'|'openFile'|'openFolder', ...args]"
+"two lists. Driven over a fake GitHub and a stubbed shell; no network, no pixels."
 ],[],[]],
 
 ["comment",[
@@ -127386,11 +127352,6 @@
 ["comment",[
 "a pick clears a stale gate error",
 "commit stays with the + button"
-],[],[]],
-
-["comment",[
-"The mount is deferred, not timed: poll for it rather than sleeping a fixed",
-"50 ms, which failed once under two suites running at the same time."
 ],[],[]]
 ]],
 ["node/test/estate-read-failure.test.mjs",[
@@ -127403,7 +127364,11 @@
 "An empty cache keeps its own text and its job ends done."
 ],[],[]],
 
-["comment","the config cache's answer; null is a registry with none",[],[]],
+["comment",[
+"the config cache's answer; null is a registry with none",
+"how long a read takes, in ms",
+"how often the account's repositories were listed"
+],[],[]],
 
 ["comment",[
 "gh-boot on a stub window, for the ledger alone. It wraps the loader's",
@@ -127421,7 +127386,7 @@
 "config (estate:true, group, order), read from the registry's crawled config",
 "cache (state/configs.json); the view is one section per group (groupSections),",
 "groups and members ordered by each repo's `order`. A `-private` companion",
-"follows its parent's card in its parent's group (applyNesting). Driven over a fake GH and a stubbed shell; no network, no",
+"follows its parent's card in its parent's group (applyNesting). Driven over a fake GitHub and a stubbed shell; no network, no",
 "pixels. (The estate moved to this shape after PR #236; this suite tracks it,",
 "closing the estate-rows-tests-stale task.)"
 ],[],[]],
@@ -127431,10 +127396,6 @@
 "swap it between loads via loadWith(); asCache wraps a flat name→config map in",
 "the crawl's { repos: { name: { config } } } shape."
 ],[],[]],
-
-["comment","no surfaces / todos / activity files",[],[]],
-
-["comment","no surfaces dir",[],[]],
 
 ["comment",[
 "The shelf reads every surface through the shared envelope model, which",
@@ -127447,7 +127408,8 @@
 
 ["comment",[
 "Membership + fields as each repo's own config would carry them. me/skip opts",
-"out (estate:false); me/tools-private rides inside me/tools by naming."
+"out (estate:false); me/tools-private rides inside me/tools by naming.",
+"The keys stand in no order the page shows, so what puts them in order is the page."
 ],[],[]],
 
 ["comment","the -private companion follows its parent",[],[]],
@@ -127474,7 +127436,7 @@
 "cached as an empty tree), file-name search across repos with per-repo error",
 "reporting, the content index's search over its shards, the session grep",
 "over what a record quotes, and reset. Driven",
-"over a fake GH; no network, no pixels, no Alpine."
+"over a fake GitHub; no network, no pixels, no Alpine."
 ],[],[]],
 
 ["comment",[
@@ -127484,13 +127446,16 @@
 ],[],[]],
 
 ["comment",[
-"registry \"<path>\" -> parsed JSON",
-"archive \"<path>\" -> parsed JSON; absent -> 404",
-"every archive path actually fetched",
 "\"<repo>@<ref>\" -> blob entries, each a path or a { path, size }; absent ->",
 "the fetch throws. The two forms exist because the trees API reports a blob's",
 "size on the entry and most of these tests do not care what it is."
 ],[],[]],
+
+["comment","Put these files in the stores, in place of what stood there, and count reads anew.",[],[]],
+
+["comment","The paths read since, whichever store holds them.",[],[]],
+
+["comment","Whose token the request being answered carries.",[],[]],
 
 ["comment","'' and 'HEAD' are one key",[],[]],
 
@@ -127548,6 +127513,8 @@
 "scans the dictionary for it, which is the rule the index is exact under."
 ],[],[]],
 
+["comment","Answer the sessions cache and its two months' shards with fn(request, path).",[],[]],
+
 ["comment",[
 "The title as it was read in the sidebar, which the slug cannot reach:",
 "\"convention\" is the word the branch name truncated away."
@@ -127562,6 +127529,8 @@
 ],[],[]],
 
 ["comment","And the conversation still answers on its own, through the index.",[],[]],
+
+["comment","The client asks for a file that is not there twice, raw and then as JSON.",[],[]],
 
 ["comment","The kit runs in another realm, so its arrays are compared as plain data.",[],[]],
 
@@ -127630,7 +127599,7 @@
 "counts, with no control on the pane to bring it back, and `attached` (every",
 "checkout the container held) does not count as working there.",
 "",
-"Driven over the same fake GH as estate-session-scope; no network, no pixels."
+"Driven over a fake GitHub; no network, no pixels."
 ],[],[]],
 
 ["comment","Held fun in its container but never stood in it: not hidden.",[],[]],
@@ -127658,7 +127627,7 @@
 "already had somewhere to put it. What a scope does not normally do is carry",
 "an order or outrun the pane's own data, and both of those get a test below.",
 "",
-"Driven over the same stub GH as estate-session-tree; no network, no pixels."
+"Driven over a fake GitHub; no network, no pixels."
 ],[],[]],
 
 ["comment",[
@@ -127721,11 +127690,6 @@
 ["comment",[
 "Once only: a reader who steps to another scope is not dragged back by the",
 "next stamp of the address."
-],[],[]],
-
-["comment",[
-"The branch grain moved to the Branches view on 2026-12-13, where its rows",
-"are that view's own; a session list scopes the Sessions grains only."
 ],[],[]]
 ]],
 ["node/test/estate-session-rail.test.mjs",[
@@ -127891,8 +127855,9 @@
 ],[],[]],
 
 ["comment",[
-"Six sessions of 200 turns each, every turn a distinct minute: 1,200 turns",
-"that a mark-per-turn strip would draw as 1,200 nodes."
+"Two sessions of 60 turns each, three minutes apart: 177 minutes, over a",
+"month whose columns are 43 minutes wide, so each session takes five or six",
+"columns and not sixty."
 ],[],[]],
 
 ["comment","Every column is distinct and in order, which is what lets x-for key on it.",[],[]],
@@ -128049,7 +128014,7 @@
 "session belongs on a detail surface where it can say what it will do. What",
 "survives is the strip, and `kits/prompt-link.js` still holds the minting.",
 "",
-"Driven over the same fake GH as estate-sessions; no network, no pixels."
+"Driven over a fake GitHub; no network, no pixels."
 ],[],[]],
 
 ["comment",[
@@ -128139,6 +128104,8 @@
 "obey narrows it too, the chips show above it, and a stub (a session known",
 "only from a branch's commit trailer) is a marked row."
 ],[],[]],
+
+["comment","West of UTC, where a date read as an instant falls on the day before.",[],[]],
 
 ["comment",[
 "The address half, as app/index.html implements it: the shell holds the",
@@ -128258,11 +128225,7 @@
 "against columns those rows have no fields for."
 ],[],[]],
 
-["comment",[
-"The other end, and the one nothing else would notice. Deleting this",
-"attribute leaves every assertion above passing and the pane empty on",
-"arrival, because syncTableData would then have no caller."
-],[],[]],
+["comment","Without this syncTableData has no caller, and the pane is empty on arrival.",[],[]],
 
 ["comment","── The mobile pass: what a phone reads, and what it costs ─────────────────",[],[]],
 
@@ -128620,17 +128583,6 @@
 ],[],[]],
 
 ["comment",[
-"The views call the static GH.ago (gh-fetch.js); it answers with this",
-"fake's own formatter below."
-],[],[]],
-
-["comment",[
-"The real formatter's shape (gh-fetch.js proto.ago), not a constant, because",
-"the row's lifespan is built out of it: a stub returning one string cannot",
-"tell a start apart from a tip, which is the whole rule under test."
-],[],[]],
-
-["comment",[
 "The deck's own dismissal, handed back so a test can fire it: the card",
 "suppresses its outside-click while a deck is up and un-suppresses here."
 ],[],[]],
@@ -128866,18 +128818,13 @@
 "on a fine pointer is preceded by a mouseenter, so the hover SCHEDULES an",
 "open, the click opens, and the stale timer then fires into the toggle and",
 "shuts it. Measured headless before the fix: tap 1 left the card closed and",
-"tap 2 opened it; after it, taps alternate from the first.",
-"",
-"The timer itself is not used here. The component's clearTimeout and this",
-"file's setTimeout are different realms under jsdom, so a real timer would",
-"test the harness rather than the guard. What runs instead is exactly the",
-"body hoverSessionCard schedules, which is the environment-independent lock",
-"of the two; the browser run covers the clearTimeout that is the other."
+"tap 2 opened it; after it, taps alternate from the first. The click also",
+"clears the timer, so the timer here is one it does not hold."
 ],[],[]],
 
 ["comment","the click lands first",[],[]],
 
-["comment","the stale hover",[],[]],
+["comment","the stale hover fires",[],[]],
 
 ["comment","Same class, different row: still a different card.",[],[]],
 
@@ -129164,10 +129111,7 @@
 "Reproduced by releasing them in reverse, which is what a cold page does."
 ],[],[]],
 
-["comment",[
-"mount one: the ask, waiting on ready()",
-"the record lands, mount two starts"
-],[],[]],
+["comment","mount one: the ask, waiting on ready()",[],[]],
 
 ["comment","the LATER one finishes first",[],[]],
 
@@ -129182,6 +129126,8 @@
 ],[],[]],
 
 ["comment","no _records entry for this id",[],[]],
+
+["comment","By the machine's own locale, which may be a 24-hour one.",[],[]],
 
 ["comment","seven hours behind UTC all year",[],[]],
 
@@ -129261,14 +129207,8 @@
 "an edit of the title and the entry, a delete with its undo, notes",
 "addressed to a snag under its new address and the docs/SNAGS.md one older",
 "notes carry, what a snag's card reads, and the entry rendered without",
-"letting markup through. Driven over a fake GH; no network, no pixels."
+"letting markup through. Driven over a fake GitHub; no network, no pixels."
 ],[],["docs/SNAGS.md"]],
-
-["comment",[
-"\"<path>\" -> file text served from the registry",
-"every save: { path, value, message }",
-"the next save throws"
-],[],[]],
 
 ["comment","the entry is searched too",[],[]],
 
@@ -129301,7 +129241,7 @@
 "stub GH; no network, no pixels."
 ],[],[]],
 
-["comment","Registry files the stub serves, by `repo:path`.",[],[]],
+["comment","The registry's files, by path.",[],[]],
 
 ["comment","A program whose session has no record yet still gets its row.",[],[]],
 

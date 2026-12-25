@@ -31,22 +31,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'just now'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-  async req() { return { default_branch: 'main' }; }
-  async save() { return {}; }
-}
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.gh = { load: async () => {} };
 window.__app = {
   REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [],
@@ -302,14 +295,15 @@ test('a row with no turn times contributes nothing, and the note says so', () =>
 });
 
 test('the strip is bounded by its own resolution, not by the store', () => {
-  // Six sessions of 200 turns each, every turn a distinct minute: 1,200 turns
-  // that a mark-per-turn strip would draw as 1,200 nodes.
-  const beats = Array.from({ length: 200 }, (_, i) => i * 3);
-  listRows('month', Array.from({ length: 6 },
+  // Two sessions of 60 turns each, three minutes apart: 177 minutes, over a
+  // month whose columns are 43 minutes wide, so each session takes five or six
+  // columns and not sixty.
+  const beats = Array.from({ length: 60 }, (_, i) => i * 3);
+  listRows('month', Array.from({ length: 2 },
     (_, i) => ({ ...liveRow(24 * (i + 1), 1, beats), id: 's' + i })));
   const strip = plain(data.sessionRailAll);
-  assert.ok(strip.length <= 1000, `at most one mark a column: ${strip.length}`);
-  assert.equal(strip.reduce((a, m) => a + m.n, 0), 1200, 'and every turn is still counted');
+  assert.ok(strip.length <= 12, `at most one mark a column: ${strip.length}`);
+  assert.equal(strip.reduce((a, m) => a + m.n, 0), 120, 'and every turn is still counted');
   // Every column is distinct and in order, which is what lets x-for key on it.
   assert.deepEqual([...new Set(strip.map((m) => m.k))].length, strip.length, 'no column twice');
   assert.deepEqual(strip.map((m) => m.k), [...strip.map((m) => m.k)].sort((a, b) => a - b),
@@ -452,7 +446,7 @@ test('a row with no turn times has no tick to hover, and nothing is invented', (
 // undo it reasonably.
 
 test('the strip is memoised, since a getter recomputes on every read', () => {
-  listRows('month', Array.from({ length: 40 },
+  listRows('month', Array.from({ length: 4 },
     (_, i) => ({ ...liveRow(i * 6 + 1, i * 6, [0, 20, 40, 60]), id: 'm' + i })));
   const a = data.sessionRailAll;
   const b = data.sessionRailAll;

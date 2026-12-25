@@ -852,7 +852,7 @@
    "family": "alpineComponents/compactions",
    "lines": 861,
    "bytes": 43355,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 33534,
@@ -3052,7 +3052,7 @@
    "family": "loader",
    "lines": 512,
    "bytes": 27547,
-   "tests": 15,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 16744,
@@ -3596,7 +3596,7 @@
    "family": "shared:app",
    "lines": 89,
    "bytes": 4281,
-   "tests": 11,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 1471,
@@ -3678,7 +3678,7 @@
    "family": "shared:app",
    "lines": 18,
    "bytes": 932,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 584,
@@ -5926,7 +5926,7 @@
    "family": "kits/repo-*",
    "lines": 120,
    "bytes": 6639,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 2453,
@@ -7044,7 +7044,7 @@
    "family": "loader",
    "lines": 271,
    "bytes": 12643,
-   "tests": 130,
+   "tests": 132,
    "bundle": {
     "app": {
      "raw": 7580,
@@ -8070,7 +8070,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 269,
+   "tests": 268,
    "invocation": "imported"
   },
   {
