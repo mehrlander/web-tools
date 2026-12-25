@@ -199,7 +199,7 @@ test('the arrows walk every PR the branch has had, newest first', async () => {
   // A refused lookup is not a branch without a pull request.
   window.GH = fakeGH({ answers: { pulls: 502 } }).GH;
   await d.loadBranchPrs();
-  assert.match(d.noPrSaid, /^The pull requests of claude\/thing could not be read: GitHub Error 502/);
+  assert.match(d.noPrSaid, /^The pull requests of claude\/thing could not be read: GitHub had a fault of its own \(502\)/);
 
   window.GH = class {
     constructor(o) { this.repo = o.repo; }

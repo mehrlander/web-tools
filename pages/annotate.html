@@ -15,7 +15,7 @@
   (annotate/1), or saves as one jot in the estate registry.
 
   Address a document with ?doc=<spec> (fragment #doc= works too):
-    a plain path        this repo, e.g. ?doc=docs/CONVENTIONS.md (the default)
+    a plain path        this repo, e.g. ?doc=docs/CONVERSATION.md (the default)
     owner/repo[@ref]:path   any repo the viewer's token reaches
 
   ?use=<ref> pins the lib chain to a branch/tag/sha for previewing edits.
@@ -62,7 +62,7 @@
     document.head.appendChild(s);
   });
 
-  const DEFAULT_DOC = 'docs/CONVENTIONS.md';
+  const DEFAULT_DOC = 'docs/CONVERSATION.md';
 
   // owner/repo[@ref]:path (lib/kits/repo-address.js), or a plain path in this repo.
   const parseSpec = (s) => window.RepoAddress.parse(s) || { repo: '', ref: '', path: s || '' };

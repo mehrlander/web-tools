@@ -338,8 +338,9 @@ test('a row\'s states are read once it is on screen, and one that does not read 
     window.GH.prototype.get = async () => { throw Object.assign(new Error('GitHub Error 500'), { status: 500 }); };
     see(v.rows().find(r => r.dataset.fabFind === 'f-ask'));
     await until(() => g.marks.includes('pulls/824'), 'its pull requests');
-    await until(() => notes.length, 'the note');
+    const said = () => notes.find(n => n.startsWith('No state is shown'));
+    await until(said, 'the note');
     window.GH.prototype.get = get;
-    assert.match(notes[0], /^No state is shown for .*finds-log-0td19o\.md$/);
+    assert.match(said(), /^No state is shown for .*finds-log-0td19o\.md$/);
   } finally { delete window.IntersectionObserver; window.__note = note; v.host.remove(); }
 });
