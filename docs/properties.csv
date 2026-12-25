@@ -1,12 +1,12 @@
 registry,property,mode,deriver,required,form,exclusive,values,references,column_primitive,gloss
-csv-census,rows,computed,python/csv-census.py,value,column,yes,,,value,number of CSV records after the header record
+csv-census,rows,computed,python/csv-census.py,value,column,yes,,,value,"number of CSV records after the header record, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 csv-census,columns,computed,python/csv-census.py,value,column,yes,,,value,number of fields in the first CSV record
-csv-census,bytes,computed,python/csv-census.py,value,column,yes,,,value,physical byte length of the indexed CSV blob
+csv-census,bytes,computed,python/csv-census.py,value,column,yes,,,value,"physical byte length of the indexed CSV blob, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 csv-census,headers,computed,python/csv-census.py,value,column,yes,,,value,JSON array of parsed header strings preserving blanks and duplicates
 docs,subject,recorded,,none,column,yes,,,value,"what the document is about, one line"
 docs,status,recorded,,none,column,yes,living;measured,,label,whether the document is kept true or derived from measurement
 docs,reach,computed,node/build/docs-reach.mjs,value,column,yes,injected;project;skill;app;orphan,,label,"who can get to the document: injected at session start, reachable from project instructions, a skill, the app, or nothing"
-docs,words,computed,node/build/docs-reach.mjs,value,column,yes,,,value,"the document's size, and its share of the folder"
+docs,words,computed,node/build/docs-reach.mjs,value,column,yes,,,value,"the document's size and its share of the folder, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 docs,maintenance,recorded,,counted,column,yes,,,value,who keeps the document true; a bare row is counted by the registry rather than hidden
 docs,formerly,recorded,,none,column,yes,,,locator,"prior paths of the same document, semicolon-separated; a read of one is a read of this row, so a rename keeps its readership"
 tests-authored,kind,recorded,,value,column,yes,behavior;gate,,label,whether the test checks code behavior or that a committed file still matches its source or a rule
@@ -18,9 +18,9 @@ tests,runner,computed,node/build/tests-index.mjs,value,column,yes,,,locator,"sui
 tests,boot_smoke,computed,node/build/tests-index.mjs,counted,column,no,,,label,"which tests only check a component mounts, as indices into test_names; the property is per assertion, so a file-level count is the length rather than the record. Blank on the same browser-driven checks, for the same reason"
 harness,role,recorded,,counted,column,yes,,,value,what the file is for; blanks are counted rather than hidden
 harness,layer,computed,node/build/tools-index.mjs,value,column,yes,python;python/annotate;python/swarm;node;node/build;node/render;node/render/scenarios;node/render/boot;node/testing;.githooks;.claude;.claude/hooks;skills/hooks;.github/workflows,,label,"which folder the file sits in. The domain is closed and owned by harness.csv's own layers glossary block, the same arrangement as manifest-fields.consumer; docs/code-layers.md is the prose behind it"
-harness,lines,computed,node/build/tools-index.mjs,value,column,yes,,,value,file length
+harness,lines,computed,node/build/tools-index.mjs,value,column,yes,,,value,"file length, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 harness,invocation,computed,node/build/tools-index.mjs,value,column,yes,,,value,"the route execution arrives on: pulled (npm:<script>, argv, imported, driver) or event-fired (env:build, git:<name>, session:SessionStart, hook:<event>, ci:<events>), with 'none found' the warning state"
-harness,callers,computed,node/build/tools-index.mjs,none,list,yes,,,locator,"what runs the file: a harness file that imports it, runs it by path, runs its npm script or finds it through plugin_script; node/test/ when the suite imports it; a tracked .md that gives the command to run it"
+harness,callers,computed,node/build/tools-index.mjs,none,list,yes,,,locator,"what runs the file: a harness file that imports it, runs it by path, runs its npm script or finds it through plugin_script; node/test/ when the suite imports it; a tracked .md that gives the command to run it. A file more than 40 others run lists their top folders instead"
 harness,emits,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,writes a file: a generator rather than a reader
 harness,named,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,its path or basename appears in tracked prose
 harness,tested,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,a file under node/test/ exercises it
@@ -34,11 +34,11 @@ commit-rules,description,recorded,,value,column,yes,,,value,"what the outputs ar
 components,names,computed,node/build/components-index.mjs,value,column,yes,,,value,"every name the component registers with Alpine.data or defines for x-data, in file order; blank is the warning state for a file in lib/alpineComponents/ that registers nothing"
 components,source,computed,node/build/components-index.mjs,value,column,yes,library;shell;page,,label,"where the component is defined: library (lib/alpineComponents/*.js), shell (inline in app/index.html), or page (inline in pages/*.html)"
 components,gloss,computed,node/build/components-index.mjs,counted,column,yes,,,value,"the first sentence of the component's own description property, or of its leading comment where it has none. Read rather than authored; blank where neither opens with a sentence"
-components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,file length
+components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,"file length, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 components,routes,computed,node/build/components-index.mjs,value,column,yes,,,value,how many rows of docs/app-routes.csv name the file among their files
 components,views,computed,node/build/components-index.mjs,none,column,yes,,,value,"the keys of the docs/app-routes.csv rows that name the file, in that file's order; ?view=<key> opens each"
 components,leads,computed,node/build/components-index.mjs,none,column,yes,,,value,"the app views it draws whole: the keys of the docs/app-routes.csv rows where, of the components the row names, no other mounts this one"
-components,loads,computed,node/build/components-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/ and app/ name its load path"
+components,loads,computed,node/build/components-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/ and app/ name its load path, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 components,mounts,computed,node/build/components-index.mjs,value,column,yes,,,value,"how many other files there carry a line with x-data and one of its names; zero with zero loads is the warning state"
 components,mounted_by,computed,node/build/components-index.mjs,none,column,yes,,,value,the files that mount it by name in x-data
 components,pages,computed,node/build/components-index.mjs,none,column,yes,,,value,"the UI units that show it: a unit whose files name the component, or name a page that mounts it. A mount inside another component is not carried through to that component's units"
@@ -55,7 +55,7 @@ components,seen_label,computed,node/build/components-index.mjs,none,column,yes,,
 components,tested,computed,node/build/components-index.mjs,value,column,yes,yes;no,,label,a file under node/test/ names it
 kits,namespace,computed,node/build/kits-index.mjs,value,column,yes,,,value,"the public handle: the last window.<name> assignment in the file, which the shelf's shape rule makes the namespace. Blank is the warning state: a kit nothing can reach by name"
 kits,gloss,computed,node/build/kits-index.mjs,counted,column,yes,,,value,"the first sentence of the kit's own header comment, its filename prefix stripped. The header is the kit's authoritative doc, so this is read rather than authored; blank where the file opens with code, and blanks are counted rather than hidden"
-kits,lines,computed,node/build/kits-index.mjs,value,column,yes,,,value,file length
+kits,lines,computed,node/build/kits-index.mjs,value,column,yes,,,value,"file length, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 kits,boot,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,gh-boot.js loads it on every chain-boot page: a fact about what a page pays to start
 kits,demo,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,lib/kits/demos/<name>.html exists
 kits,users,computed,node/build/kits-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/ and app/ name the kit by its load path; zero is the warning state"
