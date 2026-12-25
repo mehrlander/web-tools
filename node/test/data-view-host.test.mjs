@@ -41,9 +41,8 @@ test('an address that names no branch is read at the repository\'s own default o
   gh.requests.length = 0;
   await mount({ src: 'other/repo:old/notes.md' });
   assert.match(root.textContent, /Notes/);
-  const read = gh.requests.map(r => r.full).find(u => /old\/notes\.md/.test(u));
-  assert.ok(read);
-  assert.doesNotMatch(read, /[?&]ref=/);
+  const reads = gh.requests.filter(r => r.path === 'contents/old/notes.md');
+  assert.deepEqual(reads.map(r => r.query.ref), [undefined], 'GitHub picks the branch where the request names none');
 });
 
 test('an envelope retains notes, item selection, and local identity for inline items', async () => {
