@@ -2261,17 +2261,17 @@
    "path": "lib/alpineComponents/map-watch.js",
    "layer": "component",
    "family": "alpineComponents/map-watch",
-   "lines": 328,
-   "bytes": 22745,
+   "lines": 455,
+   "bytes": 32560,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 21467,
-     "gz": 5304
+     "raw": 30612,
+     "gz": 7687
     },
     "lib": {
-     "raw": 21467,
-     "gz": 5304
+     "raw": 30612,
+     "gz": 7687
     }
    },
    "reads": [
@@ -2308,16 +2308,16 @@
    "layer": "component",
    "family": "alpineComponents/map",
    "lines": 1420,
-   "bytes": 86662,
+   "bytes": 86661,
    "tests": 32,
    "bundle": {
     "app": {
-     "raw": 55032,
-     "gz": 15155
+     "raw": 55031,
+     "gz": 15154
     },
     "lib": {
-     "raw": 55032,
-     "gz": 15155
+     "raw": 55031,
+     "gz": 15154
     }
    },
    "reads": [
@@ -12786,6 +12786,21 @@
   {
    "from": "lib/alpineComponents/map-views.js",
    "to": "lib/kits/route-join.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-watch.js",
+   "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-watch.js",
+   "to": "lib/kits/linked-swiper.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-watch.js",
+   "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
   },
   {

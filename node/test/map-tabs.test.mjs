@@ -94,7 +94,7 @@ const GROUPS = [
   ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['session-processing', 'Session processing'], ['set', 'Set'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['diagrams', 'Diagrams'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB'], ['anatomy', 'Anatomy']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
-  ['Watch', [['watch', 'Triggers'], ['public', 'Public'], ['names', 'Names']]],
+  ['Watch', [['watch', 'Ways in'], ['public', 'Public'], ['names', 'Names']]],
 ];
 
 test('an address drawn inside a subview is routable and names a host on the strip', () => {
