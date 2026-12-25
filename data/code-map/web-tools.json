@@ -1067,16 +1067,16 @@
    "layer": "component",
    "family": "alpineComponents/diagram-map",
    "lines": 320,
-   "bytes": 20000,
+   "bytes": 23000,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 17000,
-     "gz": 5400
+     "raw": 19000,
+     "gz": 6100
     },
     "lib": {
-     "raw": 17000,
-     "gz": 5400
+     "raw": 19000,
+     "gz": 6100
     }
    },
    "reads": [

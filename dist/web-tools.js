@@ -8863,6 +8863,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
+\n\
  \n\
 \n\
 \n\
@@ -8891,7 +8892,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   let FOLLOWED = '';\n\
 \n\
-  const shape = d => ({ key: d.key, label: d.label || d.key, icon: icon(d.icon), caption: d.caption || '', nodes: d.nodes, edges: d.edges, series: d.series || '',\n\
+  const shape = d => ({ key: d.key, label: d.label || d.key, icon: icon(d.icon), caption: d.caption || '', nodes: d.nodes, edges: d.edges, series: Array.isArray(d.series) ? d.series.filter(x => x?.file) : d.series ? [{ label: d.label || d.key, file: d.series }] : [],\n\
     layout: LAYOUTS.includes(d.layout) ? d.layout : '', decl: d.layout === 'lanes' ? d.lanes : d.layout === 'stages' ? d.stages : null,\n\
     bands: typeof d.bands?.by === 'string' && Array.isArray(d.bands.rows) ? d.bands : null });\n\
   async function read() {\n\
@@ -8907,13 +8908,17 @@ document.addEventListener('alpine:init', () => {\n\
         if (!s.layout) throw new Error('its `layout` is not one of ' + LAYOUTS.join(', '));\n\
         const [nodeRows, edgeRows] = await Promise.all([s.nodes, s.edges].map(rowsOf));\n\
 \n\
-        let drawn = null, seriesErr = '';\n\
-        if (s.series) try {\n\
-          if (!window.DiagramSeries) await window.gh.load('kits/diagram-series.js');\n\
-          drawn = JSON.parse((await gh.get(s.series)).text);\n\
-          if (!window.DiagramSeries.usable(drawn)) throw new Error('it is not in the shape kits/diagram-series.js draws');\n\
-        } catch (e) { drawn = null; seriesErr = s.series + ' did not load: ' + (e?.message || e); }\n\
-        return { ...s, nodeRows, edgeRows, drawn, seriesErr };\n\
+        const drawns = [], errs = [];\n\
+        if (s.series.length && !window.DiagramSeries) await window.gh.load('kits/diagram-series.js').catch(() => {});\n\
+        await Promise.all(s.series.map(async (x, i) => {\n\
+          try {\n\
+            const got = JSON.parse((await gh.get(x.file)).text);\n\
+            if (!window.DiagramSeries.usable(got)) throw new Error('it is not in the shape kits/diagram-series.js draws');\n\
+            drawns[i] = { label: x.label || got.overview.title, s: got };\n\
+          } catch (e) { errs.push(x.file + ' did not load: ' + (e?.message || e)); }\n\
+        }));\n\
+        const all = drawns.filter(Boolean), drawn = all[0]?.s || null, seriesErr = errs.join('; ');\n\
+        return { ...s, nodeRows, edgeRows, all, drawn, seriesErr };\n\
       } catch (e) { return { ...s, err: s.label + ' did not load: ' + (e?.message || e) }; }\n\
     }));\n\
     return { diagrams, labels: Object.fromEntries((manifest.programs || []).map(p => [p.name, p.label || p.name])) };\n\
@@ -8921,7 +8926,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   Alpine.data('diagramMap', (key, { heading = false } = {}) => {\n\
  \n\
-    let strip = null, deck = null, series = null, refit = null;\n\
+    let strip = null, deck = null, series = null, refit = null, seriesEl = null, shownAt = 0;\n\
     const at = TABS[key] || {};\n\
     return {\n\
  \n\
@@ -8963,7 +8968,8 @@ document.addEventListener('alpine:init', () => {\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
         this.load();\n\
 \n\
-        this.$watch(() => this.asked, id => { if (this.land(id)) return; const to = id || this.items[0]?.id; if (to && to !== this.pick) this.show(to); });\n\
+ \n\
+        this.$watch(() => this.asked, () => { const id = this.asked; if (this.land(id)) return; const to = id || this.items[0]?.id; if (to && to !== this.pick) this.show(to); });\n\
       },\n\
       destroy() { strip?.destroy?.(); strip = null; this.dropSeries(); },\n\
 \n\
@@ -9039,9 +9045,10 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
       land(id) {\n\
         if (!this.ready || !this.d.drawn) return false;\n\
-        if (window.DiagramSeries.find(this.d.drawn, id)) {\n\
+        const at = this.d.all.findIndex(x => window.DiagramSeries.find(x.s, id));\n\
+        if (at >= 0) {\n\
           if (this.lanes) { strip?.destroy?.(); strip = null; this.lanes = false; }\n\
-          series?.show(id);\n\
+          if (series && at !== shownAt) this.among(at, id); else series?.show(id);\n\
           return true;\n\
         }\n\
         if (id && this.items.some(x => x.id === id)) { this.dropSeries(); this.lanes = true; }\n\
@@ -9054,17 +9061,29 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
         const size = () => {\n\
           el.style.marginBottom = el.clientWidth >= 900 ? '' : '3.5rem';\n\
-          this.paneFit?.(el, 560);\n\
+ \n\
+          this.paneFit?.(el, el.clientWidth < 900 && (this.d.all[shownAt]?.s.decks.length || 0) > 5 ? 780 : 560);\n\
         };\n\
-        size();\n\
-        series = window.DiagramSeries.attach(el, this.d.drawn, {\n\
-          sel: this.asked, onPick: id => this.picked(id),\n\
-          action: { icon: 'ph-code', title: 'Every job, with its scripts', onClick: () => this.toggleLanes() },\n\
-        });\n\
-        refit = size;\n\
+        seriesEl = el; refit = size;\n\
+        this.among(Math.max(0, this.d.all.findIndex(x => window.DiagramSeries.find(x.s, this.asked))), this.asked);\n\
         window.addEventListener('resize', refit);\n\
 \n\
         requestAnimationFrame(() => requestAnimationFrame(() => refit === size && size()));\n\
+      },\n\
+\n\
+      among(i, sel) {\n\
+        const all = this.d.all;\n\
+        series?.destroy(); shownAt = i; refit?.();\n\
+        series = window.DiagramSeries.attach(seriesEl, all[i].s, {\n\
+          sel, onPick: id => this.picked(id),\n\
+          ...(i ? {} : { action: { icon: 'ph-code', title: 'Every job, with its scripts', onClick: () => this.toggleLanes() } }),\n\
+ \n\
+          ...(all.length > 1 ? { among: { labels: all.map(x => x.label), on: i, onPick: (to, zone) => {\n\
+            const deck = all[to].s.decks[0], id = (zone && deck.cards.find(c => c.zone === zone) || deck.cards[0]).id;\n\
+            this.among(to, id); this.picked(id);\n\
+            seriesEl.querySelector('[role=\"radio\"][aria-checked=\"true\"]')?.focus({ preventScroll: true });\n\
+          } } } : {}),\n\
+        });\n\
       },\n\
       dropSeries() {\n\
         if (refit) window.removeEventListener('resize', refit);\n\
@@ -126358,21 +126377,25 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
-\n\
- \n\
-\n\
- \n\
 \n\
  \n\
 \n\
 \n\
  \n\
+\n\
+ \n\
+\n\
  \n\
 \n\
 \n\
  \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
  \n\
 (() => {\n\
   const WHOLE = 900;\n\
@@ -126404,11 +126427,12 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-  const waitHtml = w => `<span class=\"whitespace-nowrap inline-flex items-center gap-1 rounded-full px-2 text-sm leading-6 ${w.slow ? 'bg-amber-100 text-amber-800 border border-amber-600' : 'bg-slate-100'}\"><i class=\"ph ${/^ph-[a-z0-9-]+$/.test(w.icon || '') ? w.icon : w.slow ? 'ph-hourglass-medium' : 'ph-clock'}\" aria-hidden=\"true\"></i>${esc(w.label)}</span>`;\n\
+  const waitHtml = (w, small) => `<span ${w.back ? 'data-series-back ' : ''}class=\"whitespace-nowrap inline-flex items-center gap-1 rounded-full ${small ? 'px-1.5 @[90rem]:px-2 text-xs @[90rem]:text-sm leading-5 @[90rem]:leading-6' : 'px-2 text-sm leading-6'} ${w.slow ? 'bg-amber-100 text-amber-800 border border-amber-600' : w.back ? 'bg-teal-50 text-teal-700 border border-teal-600' : 'bg-slate-100'}\"><i class=\"${small && !w.back ? 'hidden @[90rem]:inline-block ' : ''}ph ${/^ph-[a-z0-9-]+$/.test(w.icon || '') ? w.icon : w.slow ? 'ph-hourglass-medium' : 'ph-clock'}\" aria-hidden=\"true\"></i>${esc(w.label)}</span>`;\n\
   const acrossHtml = s => { const n = s.overview.rows.length, at = i => (i + .5) / n * 100; return s.overview.rows.map((r, i) => `<button type=\"button\" role=\"option\" aria-selected=\"false\" data-series-deck=\"${esc(r.deck)}\"\n\
-      class=\"relative text-left bg-white rounded-xl border-2 border-base-300 hover:border-primary/50 hover:bg-base-200 aria-selected:border-primary aria-selected:bg-primary/10 cursor-pointer px-3 py-2 flex flex-col justify-between gap-1.5 text-slate-700\">\n\
-      <span class=\"flex gap-2.5 items-start\">${badge(i + 1, 'size-6 text-sm')}<span class=\"font-semibold tracking-tight text-base @[120rem]:text-lg leading-6\">${esc(r.title)}</span></span>\n\
-      <span class=\"flex flex-wrap @[90rem]:flex-nowrap items-center justify-between gap-x-3 gap-y-1\">${r.flow ? `<svg viewBox=\"0 0 ${+r.flow.w} ${+r.flow.h}\" class=\"block min-w-0 w-full max-w-56 h-auto overflow-visible\" role=\"img\" aria-label=\"${esc(r.title)}\">${r.flow.svg}</svg>` : ''}${r.waits?.length ? `<span class=\"shrink-0 flex flex-wrap gap-1\">${r.waits.map(waitHtml).join('')}</span>` : ''}</span>\n\
+      class=\"relative text-left bg-white rounded-xl border-2 border-base-300 hover:border-primary/50 hover:bg-base-200 aria-selected:border-primary aria-selected:bg-primary/10 cursor-pointer ${n > 5 ? 'px-2 @[90rem]:px-3' : 'px-3'} py-2 min-w-0 flex flex-col justify-between gap-1.5 text-slate-700\">\n\
+      <span class=\"flex ${n > 5 ? 'gap-1.5 @[90rem]:gap-2.5' : 'gap-2.5'} items-start\">${badge(i + 1, 'size-6 text-sm')}<span class=\"font-semibold tracking-tight ${n > 5 ? 'text-sm @[90rem]:text-base' : 'text-base'} @[120rem]:text-lg leading-6\">${esc(r.title)}</span></span>\n\
+      ${n > 5 && r.flow?.out ? `<span class=\"@[90rem]:hidden text-sm font-semibold text-primary leading-tight\">${esc(r.flow.out)}</span>` : ''}\n\
+      <span class=\"flex flex-wrap ${n > 5 ? '' : '@[90rem]:flex-nowrap'} items-center justify-between gap-x-3 gap-y-1\">${r.flow ? `<svg viewBox=\"0 0 ${+r.flow.w} ${+r.flow.h}\" class=\"block ${n > 5 ? (r.flow.out ? 'hidden @[90rem]:block ' : '') + 'shrink-0 h-6 w-auto max-w-full' : 'min-w-0 w-full max-w-56 h-auto'} overflow-visible\" role=\"img\" aria-label=\"${esc(r.title)}\">${r.flow.svg}</svg>` : ''}${r.waits?.length ? `<span class=\"shrink-0 ${n > 5 ? 'basis-full ' : ''}flex flex-wrap gap-1\">${r.waits.map(w => waitHtml(w, n > 5)).join('')}</span>` : ''}</span>\n\
       ${follows(s, i + 1) ? '<i class=\"ph-bold ph-arrow-right absolute top-1/2 -right-[1.5rem] -translate-y-1/2 text-lg text-slate-500\" aria-hidden=\"true\"></i>' : ''}\n\
     </button>`).join('') + s.overview.rows.map((r, i) => strays(s, i) ? `<span data-series-from data-series-stray class=\"pointer-events-none absolute top-2.5 h-3 border-2 border-b-0 border-primary rounded-t-lg\" style=\"left:${at(feeder(s, i))}%;right:${100 - at(i)}%\"><i class=\"ph-fill ph-caret-down absolute -right-2 top-0.5 text-sm text-primary\" aria-hidden=\"true\"></i><span class=\"absolute right-8 -top-3 bg-base-100 px-2\">${stepLabel(feeder(s, i) + 1)}</span></span>` : '').join(''); };\n\
 \n\
@@ -126444,14 +126468,15 @@ return (async () => {\n\
 \n\
  \n\
 \n\
+  const notesHtml = c => c.notes?.length ? `<dl data-series-notes class=\"mx-auto w-full max-w-md @min-[900px]:mx-0 @min-[900px]:w-[min(30rem,30cqw)] @min-[900px]:max-w-none pt-4 @min-[900px]:pt-1 flex flex-col gap-3 text-slate-700 text-base @min-[900px]:text-lg\">${c.notes.map(n => `<div><dt class=\"font-semibold\">${esc(n.head)}</dt><dd class=\"leading-snug text-slate-600\">${esc(n.text)}</dd></div>`).join('')}</dl>` : '';\n\
   const stageHtml = (s, deck, i) => {\n\
     const c = deck.cards[i], next = i === deck.cards.length - 1 && nextOf(s, deck);\n\
     const side = (k, cls) => { const x = deck.cards[k]; return x ? `<button type=\"button\" data-series-go=\"${k}\" aria-label=\"${esc(x.title)}\" style=\"--side:min(100%,calc(var(--part) * .8),calc((60cqh - 3rem) * ${358 / x.h}))\"\n\
         class=\"hidden @min-[900px]:flex w-(--side) ${cls} flex-col gap-2.5 text-left text-slate-700 opacity-50 hover:opacity-100 focus-visible:opacity-100 cursor-pointer transition-opacity\">\n\
         <span class=\"flex items-start gap-2\">${partMark(x, 'size-7')}<span class=\"font-semibold text-lg leading-7\">${esc(x.title)}</span></span>${draw(x, x.title)}</button>` : ''; };\n\
     const after = next ? `<button type=\"button\" data-series-next=\"${esc(next.key)}\" class=\"btn btn-outline hidden @min-[900px]:flex h-auto min-h-14 py-3 justify-self-start gap-3 text-left text-lg font-normal\"><span>Next: ${esc(next.title)}</span><i class=\"ph ph-arrow-right shrink-0\" aria-hidden=\"true\"></i></button>` : side(i + 1, 'justify-self-start');\n\
-    return `<div style=\"--part:max(24rem,min(1250px,54cqw,calc((100cqh - ${c.fault ? 6.5 : 3.5}rem) * ${358 / c.h})))\" class=\"@min-[900px]:grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-[3cqw] items-start\">\n\
-      ${side(i - 1, 'justify-self-end') || '<span class=\"hidden @min-[900px]:block\"></span>'}${cardHtml(s, deck, i, { next: true, stage: true })}${after || ''}</div>`;\n\
+    return `<div style=\"--part:max(24rem,min(1250px,${c.notes?.length ? 34 : 54}cqw,calc((100cqh - ${c.fault ? 6.5 : 3.5}rem) * ${358 / c.h})))\" class=\"@min-[900px]:grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-[3cqw] items-start\">\n\
+      ${side(i - 1, 'justify-self-end') || '<span class=\"hidden @min-[900px]:block\"></span>'}${c.notes?.length ? `<div class=\"@min-[900px]:flex gap-[3cqw]\">${cardHtml(s, deck, i, { next: true, stage: true })}${notesHtml(c)}</div>` : cardHtml(s, deck, i, { next: true, stage: true })}${after || ''}</div>`;\n\
   };\n\
 \n\
  \n\
@@ -126479,7 +126504,12 @@ return (async () => {\n\
 \n\
   const PARTS = 22;\n\
   const columns = (cards, W, H, { lo = .86, hi = 1.6, gap = 28, head = () => 0, over = () => 0, zone = () => '' } = {}) => {\n\
-    const n = cards.length, tall = (col, w) => col.reduce((y, i, k) => y + (k ? PARTS : 0) + head(i, !k) + over(i, w) + cards[i].h * w / 358, 0);\n\
+    const n = cards.length, even = Math.floor(Math.min((W - gap * (n - 1)) / n, 358 * hi)), apart = n > 1 && cards.every((c, i) => !i || zone(i) !== zone(i - 1));\n\
+    const tall = (col, w) => col.reduce((y, i, k) => y + (k ? PARTS : 0) + head(i, !k) + over(i, w) + cards[i].h * w / 358, 0);\n\
+    if (apart && even >= 358 * lo) {\n\
+      const cols = cards.map((c, i) => [i]), hs = cols.map(c => tall(c, even));\n\
+      return { cols, ws: cols.map(() => even), hs, high: Math.max(...hs) };\n\
+    }\n\
     let best = null, least = null;\n\
     for (let m = 0; m < 1 << (n - 1); m++) {\n\
       const cols = [[0]];\n\
@@ -126545,10 +126575,11 @@ return (async () => {\n\
 \n\
   const attach = (root, s, o = {}) => {\n\
     let cur = find(s, o.sel) || { deck: s.decks[0], i: 0 }, shown = null, whole = null;\n\
-    root.innerHTML = `<div data-diagram=\"session-series\" class=\"h-full min-w-0 min-h-0 flex flex-col gap-2\"><div class=\"flex items-center gap-1.5 min-w-0\">\n\
-        <h3 class=\"min-w-0 truncate font-semibold text-base tracking-tight leading-tight\">${esc(s.overview.title)}</h3>\n\
+    root.innerHTML = `<div data-diagram=\"session-series\" class=\"h-full min-w-0 min-h-0 flex flex-col gap-2\"><div class=\"flex items-center gap-1.5 min-w-0 ${o.among ? 'max-sm:flex-wrap' : ''}\">\n\
+        ${o.among ? `<div role=\"radiogroup\" aria-label=\"Process\" class=\"shrink-0 max-sm:w-full flex rounded-lg bg-base-200 p-0.5 mr-2 max-sm:mr-0\">${o.among.labels.map((l, i) => `<button type=\"button\" role=\"radio\" data-series-among=\"${i}\" aria-checked=\"${i === o.among.on}\" class=\"max-sm:grow rounded-md px-3 h-8 text-sm font-medium cursor-pointer text-base-content/70 hover:text-base-content aria-checked:bg-white aria-checked:text-primary aria-checked:shadow-sm\">${esc(l)}</button>`).join('')}</div>` : ''}\n\
+        <h3 class=\"min-w-0 ${o.among ? 'max-sm:text-sm max-sm:basis-1/2 max-sm:grow' : ''} truncate font-semibold text-base tracking-tight leading-tight\">${esc(s.overview.title)}</h3>\n\
         <span class=\"shrink-0 text-xs text-base-content/60 whitespace-nowrap\">as of ${esc(day(s.read))}</span>\n\
-        <span class=\"grow\"></span><button type=\"button\" data-swipe-cards data-series-full hidden class=\"btn btn-ghost btn-sm px-1.5 font-normal text-base-content/70\" aria-label=\"Open full screen\"><i class=\"ph ph-arrows-out text-lg\" aria-hidden=\"true\"></i>Full screen</button>\n\
+        <span class=\"grow ${o.among ? 'max-sm:hidden' : ''}\"></span><button type=\"button\" data-swipe-cards data-series-full hidden class=\"btn btn-ghost btn-sm px-1.5 font-normal text-base-content/70\" aria-label=\"Open full screen\"><i class=\"ph ph-arrows-out text-lg\" aria-hidden=\"true\"></i>Full screen</button>\n\
         ${o.action ? `<button type=\"button\" data-series-action class=\"btn btn-ghost btn-sm px-0.5 @3xl:px-1.5 font-normal text-base-content/70\" aria-label=\"${esc(o.action.title)}\" data-title-tip=\"${esc(o.action.title)}\"><i class=\"ph ${esc(o.action.icon)} text-lg\" aria-hidden=\"true\"></i><span class=\"hidden @3xl:inline\">${esc(o.action.title)}</span></button>` : ''}\n\
       </div>\n\
       <div role=\"listbox\" aria-label=\"${esc(s.overview.title)}\" data-series-list></div>\n\
@@ -126614,6 +126645,8 @@ return (async () => {\n\
       const hit = q => e.target.closest?.(q);\n\
       if (hit('[data-series-action]')) return void o.action.onClick();\n\
       if (hit('[data-series-full]')) return void full();\n\
+      const other = hit('[data-series-among]')?.dataset.seriesAmong;\n\
+      if (other) return void (+other !== o.among.on && o.among.onPick(+other, cur.i > 0 ? cur.deck.cards[cur.i].zone : ''));\n\
       const row = hit('[data-series-deck]')?.dataset.seriesDeck, part = hit('[data-series-part]')?.dataset.seriesPart;\n\
       const card = flow.contains(e.target) && !hit('a') && hit('[data-series-card]')?.dataset.seriesCard;\n\
       if (card) return void zoom(card);\n\
@@ -126635,7 +126668,7 @@ return (async () => {\n\
     const fullBtn = root.querySelector('[data-series-full]');\n\
     const form = w => {\n\
       whole = w;\n\
-      list.className = 'relative shrink-0 grid ' + (w ? 'grid-flow-col auto-cols-fr gap-7 pt-6' : 'grid-cols-1 @3xl:grid-cols-2 @3xl:gap-1.5');\n\
+      list.className = 'relative shrink-0 grid ' + (w ? 'grid-flow-col auto-cols-fr pt-6 ' + (s.overview.rows.length > 5 ? 'gap-2 @[90rem]:gap-5' : 'gap-7') : 'grid-cols-1 @3xl:grid-cols-2 @3xl:gap-1.5');\n\
       list.innerHTML = listHtml(s, w);\n\
       panel.hidden = w; flow.hidden = !w; fullBtn.hidden = !w; drawn = '';\n\
       mark();\n\
@@ -126656,14 +126689,14 @@ return (async () => {\n\
     const chips = () => {\n\
       const el = document.createElement('div');\n\
       el.className = 'flex flex-wrap gap-1.5 text-sm text-slate-600';\n\
-      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + [...(deck.chips || []), 'as of ' + day(s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
+      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + [`step ${s.decks.indexOf(deck) + 1} of ${s.decks.length}`, ...(deck.chips || []), 'as of ' + day(s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
       return el;\n\
     };\n\
     const show = (d, i, replace) => {\n\
       deck = d;\n\
       const mine = live = {};\n\
       const own = handle = window.swipeDeck.open({\n\
-        count: d.cards.length, start: i, title: `Step ${s.decks.indexOf(d) + 1} of ${s.decks.length}`, part: 'part', icon: 'ph-list-numbers', subheader: chips(), replace,\n\
+        count: d.cards.length, start: i, title: s.overview.title, part: 'part', icon: 'ph-list-numbers', subheader: chips(), replace,\n\
         innerClass: 'mx-auto', slideClass: '[container-type:size]',\n\
         index: k => ({ title: (d.cards[k].n ? d.cards[k].n + '. ' : '') + d.cards[k].title }),\n\
         render: (k, el) => {\n\

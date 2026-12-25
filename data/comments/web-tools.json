@@ -14112,7 +14112,8 @@
 "the other diagram's rows.",
 "",
 "A diagram may name a `series`, a JSON file of drawn diagrams",
-"(kits/diagram-series.js). Its tab then opens on the series: its steps, over a",
+"(kits/diagram-series.js), or a list of them, [{ label, file }], which a picker",
+"beside the title names and whose first is the diagram's own. Its tab then opens on the series: its steps, over a",
 "panel of the selected step's diagram, whose part is held in the sub-address.",
 "A control beside the title opens the form below, as an address that names one",
 "of its boxes does.",
@@ -14154,7 +14155,10 @@
 "false."
 ],[],[]],
 
-["comment","The address's pick, when Back, Forward or a link changes it.",[],[]],
+["comment",[
+"The address's pick, when Back, Forward or a link changes it. Read again",
+"here: a second pick made before this runs has already moved it on."
+],[],[]],
 
 ["comment","The diagram stands without this count, so a failed read leaves it out.",[],[]],
 
@@ -14173,7 +14177,13 @@
 "On a phone the panel ends above the launcher."
 ],[],[]],
 
+["comment","A long list of steps on a phone leaves the panel under it a full card's room.",[],[]],
+
 ["comment","Again once the loading mark, which stood under it, has gone.",[],[]],
+
+["comment","Draws one of the diagram's series. The lanes hold the first one's jobs.",[],[]],
+
+["comment","A part goes on to the part under the same heading.",[],[]],
 
 ["comment","The group goes on its own line, so the head row keeps the name whole.",[],[]],
 
@@ -69830,7 +69840,9 @@
 "                               takeover; opts { onSlide(id), onClose() }",
 "",
 "attach() opts: sel, the id to start on; onPick(cardId), told of each move",
-"the reader makes; action { icon, title, onClick }, a control beside the title.",
+"the reader makes; action { icon, title, onClick }, a control beside the title;",
+"among { labels, on, onPick(i, zone) }, a picker of the series this one is one",
+"of, told the heading of the part shown.",
 "",
 "Under WHOLE pixels the list stands over a strip of parts",
 "(kits/linked-swiper.js), and a swipe past a step's last part goes on to the",
@@ -69846,7 +69858,9 @@
 "overview: { title, rows }, decks: [{ key, title, chips, cards }] }. A card's",
 "`zone` names the heading it stands under, and `zones` keeps their order. A",
 "row's `from` names the step whose output it reads. Each `svg` is the inside",
-"of a drawing 358 wide. Every word and count drawn comes from that file, with",
+"of a drawing 358 wide. A card's `notes` [{ head, text }] are the sentences",
+"behind its labels, which the takeover shows beside the drawing. Where every",
+"step has one part to a heading, the headings keep the same places. Every word and count drawn comes from that file, with",
 "the date it was read beside the title."
 ],[],[]],
 
@@ -145219,7 +145233,9 @@
 "the one before it, and a part whose title is its heading's own."
 ],[],[]],
 
-["comment","The set is read once per page, so this component starts from its own copy.",[],[]]
+["comment","The set is read once per page, so this component starts from its own copy.",[],[]],
+
+["comment","Series of a facts file: one part to a heading, sentences behind each part.",[],[]]
 ]],
 ["node/test/lib-parses.test.mjs",[
 ["header",[
