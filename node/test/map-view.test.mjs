@@ -1848,6 +1848,42 @@ test('a scheduled task reads in local time, with a Lenovo job\'s last run', () =
   }
 });
 
+// A local hour has two UTC readings across a clock change. The editor read the
+// hour off the next firing and wrote it back on a day in the first week of the
+// month, so a row opened and saved in a changing month moved by an hour.
+test('a schedule keeps its UTC hour when the clocks change', () => {
+  // The component runs in the window, whose Date is its own.
+  const tz = process.env.TZ, RealDate = window.Date;
+  process.env.TZ = 'America/Los_Angeles';
+  try {
+    for (const [now, crons] of [
+      ['2027-03-16T18:00:00Z', ['0 14 * * 1', '0 14 * * *', '0 14 20 * *']],   // after the spring change
+      ['2027-03-14T09:30:00Z', ['0 14 * * 1', '0 14 * * *', '0 9 * * 0']],     // half an hour before it
+      ['2027-11-10T18:00:00Z', ['0 14 * * 1', '0 14 * * *', '0 14 20 * *']],   // after the autumn change
+    ]) {
+      const at = RealDate.parse(now);
+      window.Date = class extends RealDate {
+        constructor(...a) { super(...(a.length ? a : [at])); }
+        static now() { return at; }
+      };
+      for (const cron of crons) {
+        data.schedEditOpen({ id: 'x', status: 'on', schedule: cron });
+        assert.notEqual(data.schedEdit.freq, 'cron');
+        assert.equal(data.schedEditCron(), cron, 'opened at ' + now);
+      }
+      // A new pick is read on the next date it names.
+      data.schedEditOpen({ id: 'x', status: 'on', schedule: '0 14 * * 1' });
+      Object.assign(data.schedEdit, { dow: 3, hour: 9 });
+      const n = data.schedNext(data.schedCron(data.schedEditCron()));
+      assert.deepEqual([n.getDay(), n.getHours()], [3, 9], 'picked at ' + now);
+    }
+  } finally {
+    window.Date = RealDate;
+    data.schedEdit = null;
+    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  }
+});
+
 // The Scheduled tab's editor opens a schedule in the pickers it fits, writes
 // the cron the pickers name, and saves by rewriting one row's two cells in the
 // registry file as read, guarded by its sha; a row that moved is refused.
@@ -1869,8 +1905,7 @@ test('a schedule edit rewrites one registry row, guarded by the sha it read', as
     const t = window.Csv.rows(file)[0];
     const expectedOpen = data.schedNext(data.schedCron('0 14 * * 1'));
     const localPickerForUtc = (dow, hour) => {
-      const now = new Date(), u = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1, hour, 0));
-      u.setUTCDate(1 + ((dow - u.getUTCDay() + 7) % 7));
+      const u = data.schedNext(data.schedCron('0 ' + hour + ' * * ' + dow));
       return { dow: u.getDay(), hour: u.getHours() };
     };
     data.schedEditOpen(t);
