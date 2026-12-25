@@ -6782,29 +6782,24 @@ document.addEventListener('alpine:init', () => {\n\
   const path = 'state/connected-web/explore.json';\n\
   const number = n => n.toLocaleString('en-US');\n\
   const { mapChip, mapChipOn, mapChipOff, mapPillStrip } = window.MapUi;\n\
-  const point = (i, count) => {\n\
+  const LENSES = ['program','items','subject','type','project','repo','role'];\n\
+  const DONE = ['closed','dropped'];\n\
+ \n\
+  const COLUMNS = ['Markdown','Scripts','Inquiries','Tables','Notes','Registry rows','Pull requests','Web links','HTML','Sessions'];\n\
+ \n\
 \n\
-    if (count >= 6) {\n\
-      const lanes = [[50,12],[81,20],[84,50],[81,80],[50,88],[19,80],[16,50],[19,20]];\n\
-      return lanes[Math.round(i*8/count)];\n\
-    }\n\
-    const angle = 2 * Math.PI * i / count - Math.PI / 2;\n\
-    return [50 + Math.cos(angle) * 34, 50 + Math.sin(angle) * 36];\n\
-  };\n\
+  const shade = share => share ? 'background:color-mix(in oklab,var(--color-primary) '+Math.round(8+Math.sqrt(share)*47)+'%,transparent)' : '';\n\
+\n\
  \n\
- \n\
-  function diagram(items, chords, local) {\n\
-    const pts = items.map((_, i) => point(i, items.length));\n\
-    const paths = chords.map(({from, to, count}) => {\n\
-      const [x,y] = pts[from], [u,v] = local ? [50,50] : pts[to];\n\
-      const d = local ? 'L' + u + ' ' + v : from === to\n\
-        ? 'c -12 -12 12 -12 0 0' : 'Q50 50 ' + u + ' ' + v;\n\
-      return '<path d=\"M' + x + ' ' + y + d + '\" stroke=\"' + items[from].color +\n\
-        '\" opacity=\".46\" stroke-width=\"' + (.23 + Math.log2(count+1)*.13) + '\"><title>' +\n\
-        number(count) + ' references</title></path>';\n\
-    });\n\
-    return '<svg aria-hidden=\"true\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" fill=\"none\" class=\"absolute inset-0 size-full\">' +\n\
-      '<ellipse cx=\"50\" cy=\"50\" rx=\"34\" ry=\"36\" stroke=\"currentColor\" stroke-opacity=\".15\" stroke-dasharray=\"1 1\" stroke-width=\".23\"/>' + paths.join('') + '</svg>';\n\
+  function called(nodes) {\n\
+    const plain = n => n.kind === 'session' ? 'Session '+n.key.slice(-6) :\n\
+      /:programs\\/[\\w-]+\\/README\\.md$/.test(n.key) ? n.name+' charter' : n.name;\n\
+    const seen = {};\n\
+    for (const n of nodes) seen[plain(n)] = (seen[plain(n)] || 0) + 1;\n\
+    return n => {\n\
+      const folder = seen[plain(n)] > 1 && n.key.match(/([^/:]+)\\/[^/]+$/)?.[1];\n\
+      return folder ? folder+'/'+plain(n) : plain(n);\n\
+    };\n\
   }\n\
 \n\
  \n\
@@ -6863,7 +6858,9 @@ document.addEventListener('alpine:init', () => {\n\
     <p x-show=\"!signed\" class=\"py-5 text-base-content/70\">Sign in to explore connections in the private index.</p>\n\
     <div x-show=\"busy\" class=\"py-8 text-center\" role=\"status\"><span class=\"loading loading-spinner loading-sm\"></span> Reading connections…</div>\n\
     <div x-show=\"error\" class=\"py-4\" role=\"alert\">\n\
-      <span x-text=\"error\"></span> <button type=\"button\" class=\"btn btn-sm\" @click=\"load()\">Retry</button>\n\
+      <span x-text=\"error\"></span>\n\
+      <button type=\"button\" x-show=\"denied\" class=\"btn btn-sm btn-primary\" @click=\"window.__app.goHere()\">Change the token</button>\n\
+      <button type=\"button\" class=\"btn btn-sm\" @click=\"load()\">Retry</button>\n\
     </div>\n\
     <template x-if=\"ready\">\n\
       <div class=\"min-w-0 py-1\" data-connections :class=\"mode==='coverage' && 'grid gap-x-8 gap-y-4 grid-cols-1 @4xl:grid-cols-[minmax(20rem,2fr)_minmax(0,3fr)]'\">\n\
@@ -6873,10 +6870,10 @@ document.addEventListener('alpine:init', () => {\n\
         <div class=\"min-w-0\">\n\
         <div x-show=\"mode==='connections' && !selected\" class=\"flex flex-wrap items-center gap-2 mb-2\">\n\
           <label class=\"flex gap-2 items-center text-sm\">\n\
-            <span>Group by</span>\n\
-            <select class=\"select select-sm select-bordered w-32\" aria-label=\"Group by\" :value=\"lens\" @change=\"changeLens($event.target.value)\">\n\
-              <option value=\"role\">Role</option><option value=\"subject\">Subject</option>\n\
-              <option value=\"type\">Type</option><option value=\"project\">Project</option><option value=\"repo\">Repository</option>\n\
+            <span>View by</span>\n\
+            <select class=\"select select-sm select-bordered w-32\" aria-label=\"View by\" :value=\"lens\" @change=\"changeLens($event.target.value)\">\n\
+              <option value=\"program\">Program</option><option value=\"items\">Most linked</option><option value=\"subject\">Subject</option>\n\
+              <option value=\"type\">Type</option><option value=\"project\">Project</option><option value=\"repo\">Repository</option><option value=\"role\">Role</option>\n\
             </select>\n\
           </label>\n\
           <select aria-label=\"Choose a subject\" class=\"select select-sm select-bordered min-w-0 flex-1 max-w-sm\" @change=\"lens==='subject' ? compare($event.target.value) : chooseSubject($event.target.value)\">\n\
@@ -6884,8 +6881,7 @@ document.addEventListener('alpine:init', () => {\n\
             <template x-if=\"term\"><option value=\"match\" selected x-text=\"term\"></option></template>\n\
             <template x-for=\"t in subjects\" :key=\"t.key\"><option :value=\"t.key\" :selected=\"subjectKey===t.key\" x-text=\"t.name\"></option></template>\n\
           </select>\n\
-          <button type=\"button\" class=\"btn btn-sm btn-soft btn-primary\" x-show=\"lens!=='subject'\" @click=\"compare(subjectKey)\"><i aria-hidden=\"true\" class=\"ph ph-intersect\"></i>Shared items</button>\n\
-          <select x-show=\"lens!=='subject' && options.length>8 && !scopeName\" aria-label=\"Choose a group\" class=\"select select-sm select-bordered min-w-0 max-w-full w-48\" @change=\"chooseGroup($event.target.value)\">\n\
+          <select x-show=\"grouped && options.length>10 && !scopeName\" aria-label=\"Choose a group\" class=\"select select-sm select-bordered min-w-0 max-w-full w-48\" @change=\"chooseGroup($event.target.value)\">\n\
             <option value=\"\" :selected=\"!groupName\">All groups</option>\n\
             <template x-for=\"o in options\" :key=\"o.name\"><option :value=\"o.name\" :selected=\"groupName===o.name\" x-text=\"o.name+' ('+number(o.count)+')'\"></option></template>\n\
           </select>\n\
@@ -6901,7 +6897,7 @@ document.addEventListener('alpine:init', () => {\n\
             <span class=\"text-base-content/70\" x-text=\"scopeDetail\"></span>\n\
             <label class=\"inline-flex items-center gap-2 cursor-pointer\"><input type=\"checkbox\" class=\"checkbox checkbox-xs\" :checked=\"expanded\" @change=\"navigate({nearby:expanded?'':'1',bucket:''})\">Include one step away</label>\n\
           </div>\n\
-          <div x-show=\"mode==='connections'\" class=\"flex items-center gap-1 mt-2 overflow-x-auto pb-1\">\n\
+          <div x-show=\"mode==='connections' && grouped\" class=\"flex items-center gap-1 mt-2 overflow-x-auto pb-1\">\n\
             <template x-for=\"o in options\" :key=\"o.name\">\n\
               <button type=\"button\" @click=\"chooseGroup(o.name)\" :aria-pressed=\"groupName===o.name\"\n\
                 class=\"btn btn-xs shrink-0\" :class=\"groupName===o.name ? 'btn-primary' : 'btn-soft'\">\n\
@@ -6919,7 +6915,7 @@ document.addEventListener('alpine:init', () => {\n\
           <select class=\"select select-sm select-bordered w-auto max-w-[45%]\" x-show=\"mode==='links'\" x-model=\"filter\" aria-label=\"Filter references\">\n\
             <template x-for=\"f in filters\" :key=\"f[0]\"><option :value=\"f[0]\" x-text=\"f[1]\"></option></template>\n\
           </select>\n\
-          <button type=\"button\" class=\"btn btn-sm btn-ghost shrink-0\" x-show=\"mode!=='coverage' && ((groupName && !selected && !showOverlaps) || query || filter || record)\" @click=\"resetAll()\"><i class=\"ph ph-arrow-counter-clockwise\"></i>All</button>\n\
+          <button type=\"button\" class=\"btn btn-sm btn-ghost shrink-0\" x-show=\"mode!=='coverage' && ((groupName && !selected && !showOverlaps && !showWall) || query || filter || record)\" @click=\"resetAll()\"><i class=\"ph ph-arrow-counter-clockwise\"></i>All</button>\n\
           <div x-show=\"mode==='coverage'\" class=\"flex flex-wrap gap-1.5 max-sm:order-first max-sm:w-full\" data-slot=\"toolbar:filter\">\n\
             <template x-for=\"f in covFilters\" :key=\"f.k\">\n\
               <button type=\"button\" :data-cov-filter=\"f.k || 'missing'\" class=\"${mapChip}\" :class=\"filter===f.k ? '${mapChipOn}' : '${mapChipOff}'\" :aria-pressed=\"String(filter===f.k)\" @click=\"filter=f.k\">\n\
@@ -6935,15 +6931,14 @@ document.addEventListener('alpine:init', () => {\n\
         </div>\n\
         <p class=\"text-warning mb-3\" x-show=\"mode==='coverage' && skipped\" x-text=\"skipped\"></p>\n\
         <p x-show=\"absent\" class=\"text-warning mb-3\">The requested item is absent from the current index.</p>\n\
-        <div x-show=\"selected && mode !== 'coverage'\" class=\"mb-3 flex gap-2 items-start min-w-0\">\n\
+        <div x-show=\"selected && mode === 'links'\" class=\"mb-3 flex gap-2 items-start min-w-0\">\n\
           <div class=\"grow min-w-0\">\n\
-            <h2 data-picked class=\"font-semibold text-lg leading-tight break-words\" x-text=\"selected?.name\"></h2>\n\
+            <h2 class=\"font-semibold text-lg leading-tight break-words\" x-text=\"selected?.name\"></h2>\n\
             <p class=\"text-xs text-base-content/60 break-all\" x-text=\"selected?.key\"></p>\n\
-            <p class=\"text-sm mt-1\" x-text=\"selected ? selected.type+' · '+selected.role : ''\"></p>\n\
+            <p class=\"text-sm mt-1\" x-text=\"selected?.type\"></p>\n\
             <template x-for=\"t in memberships\" :key=\"t.key\"><button type=\"button\" class=\"btn btn-xs mt-1 mr-1\" @click=\"chooseSubject(t.key)\" x-text=\"t.name\"></button></template>\n\
           </div>\n\
-          <button type=\"button\" class=\"btn btn-sm btn-ghost\" @click=\"navigate({focus:''})\" x-text=\"mode==='links' ? 'All links' : 'Overview'\"></button>\n\
-          <a x-show=\"address\" :href=\"address\" class=\"btn btn-sm btn-outline shrink-0\">Open <i class=\"ph ph-arrow-up-right\"></i></a>\n\
+          <a x-show=\"address\" :href=\"address\" class=\"btn btn-sm btn-outline shrink-0\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-up-right\"></i></a>\n\
         </div>\n\
         <template x-if=\"showOverlaps\">\n\
           <section data-at=\"subject-overlap\" class=\"grid gap-4 min-w-0 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]\">\n\
@@ -6980,7 +6975,7 @@ document.addEventListener('alpine:init', () => {\n\
             <div class=\"min-w-0 scroll-mt-4\" :class=\"secondSubject && 'order-first @4xl:order-last'\" data-overlap-results>\n\
               <div x-show=\"firstSubject\" class=\"pb-2 mb-2 border-b border-base-300\">\n\
                 <button type=\"button\" class=\"btn btn-xs btn-ghost mb-1\" @click=\"compare(secondSubject ? subjectKey : '')\">\n\
-                  <i class=\"ph ph-arrow-left\"></i><span x-text=\"secondSubject ? 'Related subjects' : 'All subjects'\"></span>\n\
+                  <i aria-hidden=\"true\" class=\"ph ph-arrow-left\"></i><span x-text=\"secondSubject ? 'Related subjects' : 'All subjects'\"></span>\n\
                 </button>\n\
                 <h3 class=\"text-lg font-semibold leading-tight break-words\" x-text=\"pairTitle\"></h3>\n\
                 <div class=\"flex flex-wrap gap-2 mt-2\">\n\
@@ -7005,7 +7000,7 @@ document.addEventListener('alpine:init', () => {\n\
                         <span class=\"block rounded-full bg-primary/60 h-1 mt-1.5\" :style=\"{width:r.percent+'%'}\"></span>\n\
                       </span>\n\
                       <strong class=\"text-primary tabular-nums\" x-text=\"r.count\"></strong>\n\
-                      <i class=\"ph ph-caret-right text-base-content/60\"></i>\n\
+                      <i aria-hidden=\"true\" class=\"ph ph-caret-right text-base-content/60\"></i>\n\
                     </button>\n\
                   </template>\n\
                   <template x-if=\"r.node\">\n\
@@ -7028,48 +7023,153 @@ document.addEventListener('alpine:init', () => {\n\
             </div>\n\
           </section>\n\
         </template>\n\
-        <template x-if=\"mode==='connections' && !showOverlaps\">\n\
-          <div class=\"grid gap-4 min-w-0 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]\" data-at=\"connection-graph\">\n\
-            <div class=\"min-w-0\">\n\
-              <div class=\"relative rounded-xl border border-base-300 bg-base-200/30 w-full overflow-hidden h-[clamp(360px,52vh,590px)]\" data-pattern=\"figure\" data-diagram=\"map-connections\">\n\
-                <div x-html=\"svg\"></div>\n\
-                <template x-for=\"p in dots\" :key=\"p.id\">\n\
-                  <button type=\"button\" @click=\"choose(p)\" :aria-label=\"p.name\" :title=\"p.name\" :aria-pressed=\"p.key ? null : String(groupName === p.name)\"\n\
-                     class=\"absolute flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 hover:bg-base-200 focus-visible:outline-2 bg-base-100/90 shadow-sm\"\n\
-                     :style=\"p.style\" :class=\"groupName === p.name && 'ring-2 ring-[var(--color-primary)]'\">\n\
-                    <span class=\"rounded-full\" :style=\"'background:'+p.color+';width:'+p.size+'px;height:'+p.size+'px'\"></span>\n\
-                    <span class=\"text-xs @lg:text-sm leading-tight font-semibold line-clamp-2 break-words w-full\" x-text=\"p.short\"></span>\n\
-                    <span class=\"block max-w-full truncate text-xs tabular-nums text-base-content/70\" x-text=\"p.caption\"></span>\n\
+        <template x-if=\"mode==='connections' && selected\">\n\
+          <section class=\"grid gap-x-6 gap-y-4 min-w-0 items-start @5xl:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)_minmax(0,1fr)]\" data-at=\"connection-item\">\n\
+            <div class=\"min-w-0 @5xl:order-2 rounded-xl border-2 border-base-300 bg-base-200/40 p-3\">\n\
+              <button type=\"button\" class=\"btn btn-xs btn-ghost -ml-1 mb-1\" @click=\"navigate({focus:''})\"><i aria-hidden=\"true\" class=\"ph ph-arrow-left\"></i>Back</button>\n\
+              <h2 data-picked class=\"font-semibold text-lg leading-tight break-words\"><i class=\"ph mr-1.5 align-[-0.1em] text-base-content/60\" :class=\"icon(selected.type)\" :aria-label=\"selected.type\" :data-title-tip=\"selected.type\"></i><span x-text=\"selected.name\"></span></h2>\n\
+              <p class=\"text-xs text-base-content/60 break-all mt-1\" x-text=\"selected.key\"></p>\n\
+              <div class=\"flex flex-wrap gap-1 mt-2\" x-show=\"program || memberships.length\">\n\
+                <button type=\"button\" x-show=\"program\" class=\"btn btn-xs\" @click=\"navigate({focus:'',groupby:'',bucket:program?.name,subjectkey:'',matchwords:'',nearby:''})\"><img x-show=\"program?.img\" :src=\"program?.img\" alt=\"\" class=\"size-3.5\"><span x-text=\"program?.label\"></span></button>\n\
+                <template x-for=\"t in memberships\" :key=\"t.key\"><button type=\"button\" class=\"btn btn-xs h-auto py-1\" @click=\"chooseSubject(t.key)\"><i aria-hidden=\"true\" class=\"ph\" :class=\"icon('Threads')\"></i><span x-text=\"t.name\"></span></button></template>\n\
+              </div>\n\
+              <div class=\"flex flex-wrap gap-2 mt-3\">\n\
+                <a x-show=\"address\" :href=\"address\" class=\"btn btn-sm btn-primary\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-square-out\"></i></a>\n\
+                <button type=\"button\" @click=\"openLinks()\" class=\"btn btn-sm\" x-text=\"'All '+number(selected.count)+' references'\"></button>\n\
+              </div>\n\
+              <p class=\"flex flex-wrap items-center gap-x-3 text-sm mt-3 pt-3 border-t border-base-300\"><strong class=\"font-semibold\" x-text=\"number(selected.linked)+(selected.linked===1 ? ' linked item' : ' linked items')\"></strong>\n\
+                <span x-show=\"bothWays\" class=\"inline-flex items-center gap-1\"><i aria-hidden=\"true\" class=\"ph ph-arrows-left-right\"></i><span x-text=\"number(bothWays)+' both ways'\"></span></span></p>\n\
+              <div class=\"flex flex-wrap gap-1 mt-2\">\n\
+                <template x-for=\"t in itemTypes\" :key=\"t.name\">\n\
+                  <button type=\"button\" class=\"btn btn-xs\" :class=\"itemType===t.name ? 'btn-primary' : 'btn-soft'\" :aria-pressed=\"String(itemType===t.name)\" @click=\"itemType = itemType===t.name ? '' : t.name; refresh()\">\n\
+                    <i aria-hidden=\"true\" class=\"ph\" :class=\"icon(t.name)\"></i><span x-text=\"t.name\"></span><span class=\"tabular-nums\" x-text=\"number(t.count)\"></span></button>\n\
+                </template>\n\
+              </div>\n\
+            </div>\n\
+            <template x-for=\"side in sides\" :key=\"side.id\">\n\
+              <div class=\"min-w-0\" :class=\"side.id==='in' ? '@5xl:order-1' : '@5xl:order-3'\" :data-side=\"side.id\">\n\
+                <h3 class=\"flex items-center gap-2 pb-2 border-b border-base-300 font-semibold text-sm\">\n\
+                  <i aria-hidden=\"true\" class=\"ph\" :class=\"side.id==='in' ? 'ph-sign-in' : 'ph-sign-out'\"></i><span class=\"grow\" x-text=\"side.label\"></span><span class=\"tabular-nums\" x-text=\"number(side.total)\"></span></h3>\n\
+                <p x-show=\"!side.total\" class=\"py-3 text-base-content/60\">None</p>\n\
+                <template x-for=\"r in side.rows\" :key=\"r.node.id\">\n\
+                  <button type=\"button\" data-neighbor @click=\"pick(r.node.key)\" @mouseenter=\"lit={[r.node.key]:true}\" @mouseleave=\"lit={}\" class=\"w-full flex gap-2 items-start py-2 px-1 text-left border-b border-base-200 hover:bg-base-200 cursor-pointer\" :class=\"lit[r.node.key] && 'bg-primary/15'\">\n\
+                    <i aria-hidden=\"true\" class=\"ph text-base mt-0.5 shrink-0 text-base-content/60\" :class=\"icon(r.node.type)\"></i>\n\
+                    <span class=\"min-w-0 grow\">\n\
+                      <span class=\"block text-sm font-medium leading-snug break-words\" x-text=\"r.title\"></span>\n\
+                      <span class=\"block text-sm text-base-content/75 break-words line-clamp-2\" x-show=\"r.why\" x-text=\"r.why\"></span>\n\
+                      <span class=\"block text-xs text-base-content/60 truncate\" x-text=\"r.node.key\"></span>\n\
+                    </span>\n\
+                    <i x-show=\"r.both\" class=\"ph ph-arrows-left-right mt-0.5 shrink-0 text-base-content/60\" aria-label=\"Links both ways\" data-title-tip=\"Links both ways\"></i>\n\
+                    <img x-show=\"r.program?.img\" :src=\"r.program?.img\" :alt=\"r.program?.label\" :data-title-tip=\"r.program?.label\" class=\"size-4 mt-0.5 shrink-0\">\n\
                   </button>\n\
                 </template>\n\
-                <div class=\"absolute text-center rounded-full bg-base-100 border border-base-300 flex flex-col items-center justify-center shadow-sm left-[36%] w-[28%] top-[38%] h-[24%]\">\n\
-                  <strong class=\"px-1 text-center leading-tight line-clamp-3 break-words\" :class=\"scopeName && !selected ? 'text-xs @lg:text-sm' : 'text-lg @lg:text-2xl tabular-nums'\" x-text=\"hub\"></strong>\n\
-                  <span class=\"text-xs text-base-content/65\" x-text=\"unit\"></span>\n\
+                <button type=\"button\" x-show=\"side.rows.length < side.total\" class=\"btn btn-sm btn-ghost mt-1\" @click=\"more = {...more,[side.id]:true}; refresh()\"><i aria-hidden=\"true\" class=\"ph ph-caret-down\"></i><span x-text=\"'All '+number(side.total)\"></span></button>\n\
+              </div>\n\
+            </template>\n\
+          </section>\n\
+        </template>\n\
+        <template x-if=\"mode==='connections' && !selected && !showOverlaps\">\n\
+          <div class=\"grid gap-x-8 gap-y-5 min-w-0 items-start\" :class=\"(showWall || grouped) && '@4xl:grid-cols-[minmax(22rem,33rem)_minmax(0,1fr)]'\" data-at=\"connection-groups\">\n\
+            <div class=\"min-w-0\" x-show=\"showWall || grouped\" data-pattern=\"figure\" data-diagram=\"map-connections\">\n\
+              <table class=\"w-full table-fixed text-sm border-separate border-spacing-0.5\">\n\
+                <colgroup><col class=\"w-[7.25rem] @lg:w-40\"><col class=\"w-9 @lg:w-16\"><template x-for=\"c in grid.cols\" :key=\"c.key\"><col></template></colgroup>\n\
+                <thead><tr><td colspan=\"2\"></td><th :colspan=\"grid.cols.length\" scope=\"colgroup\" class=\"font-normal text-xs @lg:text-sm text-base-content/70 text-center pb-0.5\" x-text=\"grid.of\"></th></tr>\n\
+                <tr class=\"align-bottom text-left\">\n\
+                  <th scope=\"col\" class=\"font-semibold pb-1\" x-text=\"grid.what\"></th>\n\
+                  <th scope=\"col\" class=\"font-normal text-right pr-1 pb-1 text-base-content/70\"><span class=\"flex justify-end whitespace-nowrap text-xs @lg:text-sm\" x-text=\"grid.unit\"></span></th>\n\
+                  <template x-for=\"c in grid.cols\" :key=\"c.key\"><th scope=\"col\" class=\"font-normal pb-1\" :aria-label=\"c.label\" :data-title-tip=\"c.label\">\n\
+                    <img x-show=\"c.img\" :src=\"c.img\" alt=\"\" class=\"size-4 mx-auto\">\n\
+                    <i aria-hidden=\"true\" x-show=\"!c.img && c.icon\" class=\"ph text-base block text-center\" :class=\"c.icon\"></i>\n\
+                    <span x-show=\"!c.img && !c.icon\" class=\"block mx-auto text-xs max-h-28 overflow-hidden [writing-mode:vertical-rl] rotate-180\" x-text=\"c.label\"></span></th></template>\n\
+                </tr></thead>\n\
+                <tbody><template x-for=\"r in grid.rows\" :key=\"r.key\"><tr>\n\
+                  <th scope=\"row\" class=\"font-normal text-left p-0\">\n\
+                    <button type=\"button\" :data-group=\"r.key\" :aria-pressed=\"String(r.on)\" @click=\"chooseGroup(r.key)\" class=\"flex items-center gap-1.5 w-full min-h-8 text-left rounded px-1 cursor-pointer hover:text-primary\" :class=\"r.on && 'bg-primary/10 text-primary font-semibold'\">\n\
+                      <img x-show=\"r.img\" :src=\"r.img\" alt=\"\" class=\"size-4 shrink-0\"><i aria-hidden=\"true\" x-show=\"!r.img && r.icon\" class=\"ph shrink-0\" :class=\"r.icon\"></i>\n\
+                      <span class=\"truncate\" x-text=\"r.label\"></span></button>\n\
+                    <span x-show=\"r.holds.length\" class=\"flex gap-1 px-1 text-base-content/55\"><template x-for=\"t in r.holds\" :key=\"t\"><i class=\"ph\" :class=\"icon(t)\" :data-title-tip=\"t\" :aria-label=\"t\"></i></template></span></th>\n\
+                  <td class=\"text-right tabular-nums pr-1 text-base-content/70\" x-text=\"number(r.count)\"></td>\n\
+                  <template x-for=\"c in r.cells\" :key=\"c.key\"><td class=\"p-0 h-8\">\n\
+                    <button type=\"button\" :disabled=\"!c.count\" :data-cell=\"c.pair\" :aria-pressed=\"String(c.on)\" :aria-label=\"c.say\" @click=\"chooseGroup(grid.pairs ? c.pair : r.key)\" :style=\"c.style\"\n\
+                      class=\"w-full h-8 rounded text-xs @lg:text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-[var(--color-primary)]\" :class=\"[c.on && 'ring-2 ring-[var(--color-primary)]', !c.count && 'bg-base-200/40']\" x-text=\"c.count ? c.short : ''\"></button></td></template>\n\
+                </tr></template></tbody>\n\
+              </table>\n\
+              <p class=\"mt-2 text-sm text-base-content/70\" x-show=\"grid.foot\" x-text=\"grid.foot\"></p>\n\
+            </div>\n\
+            <template x-if=\"showWall\">\n\
+              <div class=\"min-w-0 scroll-mt-4\" data-results>\n\
+                <div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 min-h-8\">\n\
+                  <template x-for=\"p in wall.picked\" :key=\"p.name\"><span class=\"flex items-center gap-1.5 font-semibold text-base\"><img x-show=\"p.img\" :src=\"p.img\" alt=\"\" class=\"size-4\"><span x-text=\"p.label\"></span></span></template>\n\
+                  <strong class=\"text-sm\" x-text=\"heading\"></strong>\n\
+                  <button type=\"button\" x-show=\"groupName\" class=\"btn btn-xs btn-ghost\" @click=\"chooseGroup('')\"><i aria-hidden=\"true\" class=\"ph ph-x\"></i>All programs</button>\n\
+                  <a x-show=\"wall.page\" :href=\"wall.page\" class=\"btn btn-xs\">Program page <i aria-hidden=\"true\" class=\"ph ph-arrow-right\"></i></a>\n\
+                  <label class=\"ml-auto inline-flex items-center gap-2 text-sm cursor-pointer\"><input type=\"checkbox\" class=\"toggle toggle-xs\" :checked=\"closed\" @change=\"closed=$event.target.checked; refresh()\">Closed too</label>\n\
                 </div>\n\
+                <div class=\"min-w-0 gap-6\" :class=\"groupName ? '' : '@7xl:columns-3 @5xl:columns-2'\" @mouseleave=\"lit={}\">\n\
+                  <template x-for=\"b in wall.blocks\" :key=\"b.name\">\n\
+                    <section class=\"mb-4 break-inside-avoid-column\" :data-block=\"b.name\">\n\
+                      <h3 class=\"flex items-center gap-1.5 border-b border-base-300 pb-1 text-sm\">\n\
+                        <img x-show=\"b.img\" :src=\"b.img\" alt=\"\" class=\"size-4\"><button type=\"button\" x-show=\"!groupName\" class=\"font-semibold cursor-pointer hover:text-primary\" @click=\"chooseGroup(b.name)\" x-text=\"b.label\"></button>\n\
+                        <span x-show=\"groupName\" class=\"font-semibold\">Inquiries</span>\n\
+                        <span class=\"tabular-nums text-base-content/60\" x-text=\"b.rows.length\"></span>\n\
+                        <button type=\"button\" x-show=\"b.charter\" @click=\"pick(b.charter?.key)\" class=\"btn btn-xs btn-ghost\"><i aria-hidden=\"true\" class=\"ph\" :class=\"icon('Programs')\"></i>Charter</button>\n\
+                        <span class=\"ml-auto pr-1 text-xs text-base-content/70\">Related in</span>\n\
+                      </h3>\n\
+                      <template x-for=\"r in b.rows\" :key=\"r.key\">\n\
+                        <a :href=\"r.href\" :data-inquiry=\"r.key\" @click=\"if (r.known) { $event.preventDefault(); pick(r.key); }\" @mouseenter=\"lit=r.lit\"\n\
+                          class=\"flex items-center gap-2 py-1 px-1 rounded text-sm leading-snug hover:bg-base-200\" :class=\"lit[r.key] && 'bg-primary/15'\">\n\
+                          <span class=\"grow min-w-0 break-words\" :class=\"r.done && 'text-base-content/60'\" x-text=\"r.title\"></span>\n\
+                          <span x-show=\"r.status!=='open'\" class=\"text-xs text-base-content/60\" x-text=\"r.status\"></span>\n\
+                          <span class=\"flex shrink-0 gap-0.5\"><template x-for=\"m in r.marks\" :key=\"m.name\"><img :src=\"m.img\" :alt=\"m.label\" :data-title-tip=\"m.label\" class=\"size-4\"></template></span>\n\
+                        </a>\n\
+                      </template>\n\
+                    </section>\n\
+                  </template>\n\
+                </div>\n\
+                <section x-show=\"wall.pairs.length\" class=\"min-w-0\" data-pairs>\n\
+                  <h3 x-show=\"wall.blocks.length\" class=\"border-b border-base-300 pb-1 text-sm font-semibold\">Related in other programs <span class=\"tabular-nums font-normal text-base-content/60\" x-text=\"wall.pairs.length\"></span></h3>\n\
+                  <template x-for=\"p in wall.pairs\" :key=\"p.id\">\n\
+                    <div class=\"grid gap-x-6 gap-y-1 @2xl:grid-cols-2 py-2 border-b border-base-200\" data-pair>\n\
+                      <template x-for=\"e in p.ends\" :key=\"e.key\">\n\
+                        <button type=\"button\" @click=\"pick(e.key)\" class=\"min-w-0 text-left flex gap-2 items-start cursor-pointer hover:text-primary\">\n\
+                          <img x-show=\"e.img\" :src=\"e.img\" :alt=\"e.label\" class=\"size-4 mt-0.5 shrink-0\">\n\
+                          <span class=\"min-w-0\"><span class=\"block text-sm font-medium leading-snug break-words\" x-text=\"e.title\"></span>\n\
+                          <span x-show=\"e.why\" class=\"flex gap-1.5 items-start text-sm text-base-content/75\"><i aria-hidden=\"true\" class=\"ph ph-arrow-bend-down-right mt-0.5 shrink-0\"></i><img x-show=\"e.to.img\" :src=\"e.to.img\" :alt=\"'On the '+e.to.label+' inquiry'\" :data-title-tip=\"'On the '+e.to.label+' inquiry'\" class=\"size-4 mt-0.5 shrink-0\"><span class=\"min-w-0 break-words\" x-text=\"'“'+e.why+'”'\"></span></span></span></button>\n\
+                      </template>\n\
+                    </div>\n\
+                  </template>\n\
+                </section>\n\
               </div>\n\
-              <p class=\"mt-2 text-sm text-base-content/65\" x-text=\"legend\"></p>\n\
-            </div>\n\
-            <div class=\"min-w-0\" :class=\"query.trim() && 'order-first @4xl:order-last'\" data-results>\n\
-              <div class=\"flex items-center gap-2 pb-2 border-b border-base-300\">\n\
-                <strong class=\"grow text-sm\" x-text=\"heading\"></strong>\n\
-                <button x-show=\"selected\" type=\"button\" @click=\"openLinks()\" class=\"btn btn-xs btn-ghost text-primary\">View links <i class=\"ph ph-arrow-right\"></i></button>\n\
+            </template>\n\
+            <template x-if=\"!showWall\">\n\
+              <div class=\"@container min-w-0\" data-results>\n\
+                <div class=\"flex gap-1 overflow-x-auto pb-2\" x-show=\"lens==='items' && !scopeName\" role=\"group\" aria-label=\"Type of item\">\n\
+                  <template x-for=\"o in options\" :key=\"o.name\"><button type=\"button\" class=\"btn btn-xs shrink-0\" :class=\"groupName===o.name ? 'btn-primary' : 'btn-soft'\" :aria-pressed=\"String(groupName===o.name)\" @click=\"chooseGroup(o.name)\">\n\
+                    <i aria-hidden=\"true\" class=\"ph\" :class=\"icon(o.name)\"></i><span x-text=\"o.name\"></span><span class=\"tabular-nums\" x-text=\"number(o.count)\"></span></button></template>\n\
+                </div>\n\
+                <div class=\"border-b border-base-300 pb-1 grid items-end gap-2 grid-cols-[minmax(0,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_4rem_repeat(11,3.9rem)] @6xl:gap-0.5\">\n\
+                  <strong class=\"text-sm\" x-text=\"heading\"></strong>\n\
+                  <span class=\"text-right text-sm pr-1 leading-tight\">Linked with</span>\n\
+                  <template x-for=\"c in columns\" :key=\"c\"><span class=\"hidden @6xl:block text-center text-xs leading-tight text-base-content/70\"><i aria-hidden=\"true\" class=\"ph text-base block\" :class=\"c==='Other' ? 'ph-dots-three' : icon(c)\"></i><span x-text=\"c\"></span></span></template>\n\
+                </div>\n\
+                <p x-show=\"!neighbors.length\" class=\"py-4 text-base-content/60\">No matching items.</p>\n\
+                <template x-for=\"r in neighbors\" :key=\"r.node.id\">\n\
+                  <div data-neighbor class=\"border-b border-base-200 py-1.5 grid items-center gap-x-2 gap-y-1 grid-cols-[minmax(0,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_4rem_repeat(11,3.9rem)] @6xl:gap-0.5\">\n\
+                    <button type=\"button\" @click=\"pick(r.node.key)\" class=\"min-w-0 flex gap-2 items-start text-left cursor-pointer hover:text-primary\">\n\
+                      <i aria-hidden=\"true\" class=\"ph text-base mt-0.5 shrink-0 text-base-content/60\" :class=\"icon(r.node.type)\" :data-title-tip=\"r.node.type\"></i>\n\
+                      <span class=\"min-w-0\"><span class=\"block font-medium text-sm leading-snug break-words line-clamp-2\" x-text=\"r.title\"></span>\n\
+                      <span class=\"block text-xs text-base-content/60 truncate\" x-text=\"r.node.key\"></span>\n\
+                      <span class=\"block text-xs truncate\" x-show=\"r.reason\" x-text=\"r.reason\"></span></span></button>\n\
+                    <span class=\"text-right text-sm font-semibold tabular-nums pr-1\" x-text=\"number(r.node.linked)\"></span>\n\
+                    <div class=\"flex flex-wrap gap-1 col-span-2 pl-6 @6xl:contents\">\n\
+                      <template x-for=\"c in r.cells\" :key=\"c.type\"><button type=\"button\" :disabled=\"!c.count\" @click=\"pick(r.node.key,c.type)\" :style=\"c.style\" :aria-label=\"c.count+' '+c.type\"\n\
+                        class=\"@6xl:h-8 px-1.5 rounded text-xs @6xl:text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-[var(--color-primary)] items-center justify-center gap-1\" :class=\"c.count ? 'inline-flex' : 'hidden @6xl:block bg-base-200/40'\">\n\
+                        <i aria-hidden=\"true\" class=\"ph @6xl:hidden\" :class=\"c.type==='Other' ? 'ph-dots-three' : icon(c.type)\"></i><span x-text=\"c.count || ''\"></span></button></template>\n\
+                    </div>\n\
+                  </div>\n\
+                </template>\n\
               </div>\n\
-              <p x-show=\"!neighbors.length\" class=\"py-4 text-base-content/60\">No matching items.</p>\n\
-              <template x-for=\"r in neighbors\" :key=\"r.node.id\">\n\
-                <button type=\"button\" @click=\"pick(r.node.key)\" class=\"w-full flex gap-2 items-start py-2.5 text-left border-b border-base-200 hover:bg-base-200\" data-neighbor>\n\
-                  <span class=\"size-2.5 mt-1.5 rounded-full shrink-0\" :style=\"'background:'+(r.color || r.node.color)\"></span>\n\
-                  <span class=\"min-w-0 grow\">\n\
-                    <span class=\"block font-medium text-sm leading-snug break-words line-clamp-2\" x-text=\"r.node.name\"></span>\n\
-                    <span class=\"block text-xs text-base-content/60 truncate\" x-text=\"r.node.key\" :title=\"r.node.key\"></span>\n\
-                    <span class=\"block text-xs mt-1 font-medium\" x-text=\"r.node.type+' · '+r.node.role\"></span>\n\
-                    <span class=\"block text-xs mt-1 break-words line-clamp-2\" x-show=\"r.reason\" x-text=\"r.reason\"></span>\n\
-                    <span class=\"block text-xs text-base-content/80 mt-1\" x-show=\"r.first\" x-text=\"direction(r)\"></span>\n\
-                    <span class=\"block text-sm mt-1 break-words\" x-show=\"r.first?.why\" x-text=\"whyWords(r.first?.why)\"></span>\n\
-                  </span>\n\
-                  <span class=\"font-mono text-xs text-base-content/60\" x-text=\"number(r.node.count)\" x-show=\"!r.first\"></span>\n\
-                </button>\n\
-              </template>\n\
-            </div>\n\
+            </template>\n\
           </div>\n\
         </template>\n\
         <template x-if=\"mode!=='connections'\">\n\
@@ -7184,15 +7284,18 @@ document.addEventListener('alpine:init', () => {\n\
     return head === 'Markdown' ? field : capital(words(head))+': '+words(rest.join(' ')); };\n\
   const STATES = { missing:'Unresolved', moved:'Moved', elsewhere:'Found in another repo' };\n\
   Alpine.data('connectionsMap', () => {\n\
-    let index, layout, scope, scopeId, lastScope, lastLens, partition;\n\
+    let index, layout, scope, scopeId, lastScope, lastLens, partition, records = null, left = null;\n\
+    const scroller = el => { while (el && el.scrollHeight <= el.clientHeight+1 || el && getComputedStyle(el).overflowY === 'visible') el = el.parentElement; return el || document.scrollingElement; };\n\
     return {\n\
       signed: !!window.__app?.hasToken?.(), ready:false, busy:false, error:'',\n\
       query:'', filter:'', record:'', records:[], targets:[], openTarget:null, covFilters:[], stateWords:STATES, fieldWords, whyWords,\n\
  \n\
       sources(t){ const by=new Map(); for (const e of t.refs) { const k=[e.a.key,e.field,e.why].join('|'); by.has(k) ? by.get(k).n++ : by.set(k,{...e,n:1}); } return [...by.values()]; },\n\
       subjects:[], options:[], memberships:[], scopeName:'', scopeDetail:'', summary:'', threadUrl:'', selected:null, address:'', absent:false,\n\
-      page:0, pages:0, svg:'', dots:[], neighbors:[], rows:[], heading:'', hub:'', unit:'', legend:'',\n\
-      refs:[], skipped:'', number,\n\
+      page:0, pages:0, neighbors:[], rows:[], heading:'', denied:false, columns:[...COLUMNS,'Other'],\n\
+      grid:{what:'',of:'',unit:'',cols:[],rows:[],pairs:false,foot:''}, wall:{picked:[],blocks:[],pairs:[],page:''},\n\
+      closed:false, lit:{}, program:null, sides:[], bothWays:0, itemTypes:[], itemType:'', more:{},\n\
+      stats:[], refs:[], skipped:'', number,\n\
       covData:null, covPick:'',\n\
       get mode() { return window.__app.mapTab; },\n\
       get focusKey() { return window.__app.mapCtx.focus || ''; },\n\
@@ -7245,7 +7348,7 @@ document.addEventListener('alpine:init', () => {\n\
       },\n\
       showResults() {\n\
         this.$nextTick(() => {\n\
-          const panel = this.$el.querySelector('[data-overlap-results]');\n\
+          const panel = this.$root.querySelector('[data-overlap-results]');\n\
           if (panel && (panel.getBoundingClientRect().top > window.innerHeight*.6 || panel.getBoundingClientRect().top < 0))\n\
             panel.scrollIntoView({block:'center'});\n\
         });\n\
@@ -7291,24 +7394,37 @@ document.addEventListener('alpine:init', () => {\n\
         });\n\
       },\n\
       get ctx() { return window.__app.mapCtx; },\n\
-      get lens() { return ['role','subject','type','project','repo'].includes(this.ctx.groupby) ? this.ctx.groupby : 'role'; },\n\
+      get lens() { return LENSES.includes(this.ctx.groupby) ? this.ctx.groupby : 'program'; },\n\
+\n\
+      get grouped() { return ['type','project','repo','role'].includes(this.lens); },\n\
+ \n\
+\n\
+      get showWall() { return this.mode === 'connections' && this.lens === 'program' && !this.selected && !this.scopeName && !this.query.trim() && this.hasRecords; },\n\
+      hasRecords:false,\n\
+      icon(type) { return window.ConnectionIndex.icon(type); },\n\
+      get declared() { return (window.__app.sidebarPrograms || []).map(p => p.name+(window.__app.programIconSrc(p) ? '+' : '')).join(); },\n\
+      programOf(name) {\n\
+        const p = (window.__app.sidebarPrograms || []).find(x => x.name === name);\n\
+        return {name, label:p?.label || name || 'No program', img:p ? window.__app.programIconSrc(p) : '', icon:'ph-flag-banner'};\n\
+      },\n\
       get groupName() { return this.ctx.bucket || ''; },\n\
       get term() { return this.ctx.matchwords || ''; },\n\
       get subjectKey() { return this.ctx.subjectkey || ''; },\n\
       get expanded() { return this.ctx.nearby === '1'; },\n\
       get hint() {\n\
         if (this.mode !== 'connections') return 'Search references, paths and reasons';\n\
-        if (this.selected) return 'Filter neighbors';\n\
+        if (this.selected) return 'Filter linked items';\n\
         if (this.lens === 'subject') return 'Search subjects or shared items';\n\
         return 'Find a record or file';\n\
       },\n\
-      get context() { return JSON.stringify([this.mode,this.lens,this.focusKey,this.subjectKey,this.term,this.expanded,this.groupName]); },\n\
+      get place() { return JSON.stringify([this.mode,this.lens,this.subjectKey,this.term,this.expanded,this.groupName]); },\n\
+      get context() { return this.place+this.focusKey; },\n\
       navigate(params) {\n\
         this.query = this.filter = this.record = '';\n\
         window.__app.setMapCtx(params, {push:true});\n\
       },\n\
       changeLens(value) {\n\
-        this.navigate({groupby:value==='role'?'':value,bucket:'',focus:'',\n\
+        this.navigate({groupby:value==='program'?'':value,bucket:'',focus:'',\n\
           ...(value === 'subject' ? {subjectkey:'',matchwords:'',nearby:''} : {})});\n\
       },\n\
       chooseSubject(key, term='') {\n\
@@ -7316,7 +7432,14 @@ document.addEventListener('alpine:init', () => {\n\
         this.navigate({subjectkey:key,matchwords:term,focus:'',nearby:'',bucket:'',\n\
           groupby:this.lens==='subject' ? '' : this.ctx.groupby});\n\
       },\n\
-      chooseGroup(name) { this.navigate({bucket:name===this.groupName ? '' : name}); },\n\
+      chooseGroup(name) {\n\
+        const root = this.$root;\n\
+        this.navigate({bucket:name===this.groupName ? '' : name});\n\
+        this.$nextTick(() => {\n\
+          const panel = root.querySelector('[data-results]');\n\
+          if (this.groupName && panel && panel.getBoundingClientRect().top > window.innerHeight*.6) panel.scrollIntoView({block:'start'});\n\
+        });\n\
+      },\n\
       mapTerm() {\n\
         const term = this.query.trim();\n\
         if (term) this.chooseSubject('',term);\n\
@@ -7327,18 +7450,30 @@ document.addEventListener('alpine:init', () => {\n\
       init() {\n\
         this.$el.innerHTML = tpl;\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
-        this.$watch('context', () => { this.filter = this.query = this.record = ''; this.refresh(); });\n\
+        this.$watch('context', () => {\n\
+          this.filter = this.query = this.record = ''; this.lit = {}; this.refresh();\n\
+          if (!this.focusKey) this.goBack();\n\
+        });\n\
+        this.$watch('declared', () => this.refresh());\n\
         for (const k of ['query','filter']) this.$watch(k, () => this.refresh());\n\
         if (this.signed) this.load();\n\
       },\n\
-      async load() {\n\
-        this.busy = true; this.error = '';\n\
+ \n\
+      goBack() {\n\
+        const was = left; left = null;\n\
+        if (was?.place !== this.place) return;\n\
+        this.query = was.query;\n\
+        this.$nextTick(() => { this.refresh(was.page); this.$nextTick(() => { scroller(this.$el).scrollTop = was.top; }); });\n\
+      },\n\
+      load() { return window.__job ? window.__job('Map: connections index', { cause: 'arrival' }, () => this.readIndex()) : this.readIndex(); },\n\
+      async readIndex() {\n\
+        this.busy = true; this.error = ''; this.denied = false;\n\
         let step = 'read';\n\
         try {\n\
           if (!window.ConnectionIndex) await window.gh.load('kits/connection-index.js');\n\
           const repo = window.__app.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
           const gh = new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-          const text = await gh.rawText(path);\n\
+          const [text] = await Promise.all([gh.rawText(path), this.loadRecords(gh)]);\n\
           step = 'parse';\n\
           index = window.ConnectionIndex.read(JSON.parse(text));\n\
           step = 'draw';\n\
@@ -7351,36 +7486,44 @@ document.addEventListener('alpine:init', () => {\n\
           this.ready = true; this.refresh();\n\
         } catch (e) {\n\
           console.error(e);\n\
-          const why = [401,403,404].includes(e?.status) ? 'GitHub refused the saved token ('+e.status+'). Check its access to web-tools-private.' : e?.message || String(e);\n\
-          this.error = { read:'The connections index could not be read. ', parse:'The connections index was read, and it could not be understood. ', draw:'The connections index was read, and the view could not draw it. ' }[step] + why;\n\
+          this.denied = [401,403,404].includes(e?.status);\n\
+          this.error = this.denied ? 'This token cannot read web-tools-private.' : { read:'The connections index could not be read. ', parse:'The connections index was read, and it could not be understood. ', draw:'The connections index was read, and the view could not draw it. ' }[step] + (e?.message || String(e));\n\
         }\n\
         finally { this.busy = false; }\n\
       },\n\
-      choose(p) {\n\
-        if (p.key) return this.pick(p.key);\n\
-        this.chooseGroup(p.name);\n\
+ \n\
+ \n\
+      async loadRecords(gh) {\n\
+        try {\n\
+          if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
+          if (!window.UserCalls) await window.gh.load('kits/user-calls.js').catch(() => {});\n\
+          const R = window.InquiryRecords, {dir, records:files} = await R.readAll(gh);\n\
+          const rows = R.byAction(files.map(f => R.parse(f.name,f.text,dir)).filter(Boolean));\n\
+          records = new Map(rows.map(r => ['web-tools-private:'+r.file,{...r,title:r.title.replace(/^\"(.*)\"$/,'$1')}]));\n\
+          this.hasRecords = true;\n\
+        } catch (e) { window.__note?.(e, {where:'alpineComponents/connections-map.js', why:'Connections opens without programs'}); }\n\
       },\n\
-      pick(key) {\n\
+      pick(key, type='') {\n\
  \n\
  \n\
-        const picked = this.$root.querySelector('[data-picked]');\n\
-        this.query = this.filter = '';\n\
+        if (!this.focusKey) left = {place:this.place,query:this.query,page:this.page,top:scroller(this.$root).scrollTop};\n\
+        this.query = this.filter = ''; this.itemType = type; this.more = {};\n\
+        const root = this.$root;\n\
         if (this.mode !== 'connections') {\n\
           window.__app.goMapTab('connections');\n\
           window.__app.setMapCtx({focus:key});\n\
         } else window.__app.setMapCtx({focus:key}, {push:true});\n\
-        this.$nextTick(() => picked?.scrollIntoView({block:'center'}));\n\
+        this.$nextTick(() => {\n\
+          const name = root.querySelector('[data-picked]'), top = name?.getBoundingClientRect().top;\n\
+          if (top < 0 || top > window.innerHeight*.6) name.scrollIntoView({block:'center'});\n\
+        });\n\
       },\n\
       resetAll() {\n\
         this.query = this.filter = '';\n\
         this.navigate({focus:'',bucket:'',subjectkey:'',matchwords:'',nearby:''});\n\
       },\n\
       openLinks() { window.__app.goMapTab('links'); },\n\
-      turn(step) { this.refresh(this.page+step); if (this.showOverlaps) return this.showResults(); this.$el.scrollIntoView({block:'nearest'}); },\n\
-      direction(r) {\n\
-        if (!r.first) return '';\n\
-        return [r.incoming && number(r.incoming)+' in',r.outgoing && number(r.outgoing)+' out',r.first.field.replace('## ', '')].filter(Boolean).join(' · ');\n\
-      },\n\
+      turn(step) { this.refresh(this.page+step); if (this.showOverlaps) return this.showResults(); this.$root.scrollIntoView({block:'nearest'}); },\n\
       ends(r) {\n\
         if (this.unlinked) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
         const both = [{side:this.focused ? 'Linked from' : 'From',node:r.a},{side:this.focused ? 'Links to' : 'To',node:r.b,missing:r.resolution==='missing'}];\n\
@@ -7403,6 +7546,7 @@ document.addEventListener('alpine:init', () => {\n\
         this.memberships = (index.membership.get(focus) || []).map(({name,key}) => ({name,key}));\n\
         this.absent = !!this.focusKey && !focus && this.mode !== 'coverage';\n\
         this.selected = focus || null;\n\
+        this.program = focus && records?.get(focus.key)?.program ? this.programOf(records.get(focus.key).program) : null;\n\
         this.address = focus ? window.ConnectionIndex.url(focus.key,focus.kind) : '';\n\
         if (this.showOverlaps) return this.refreshOverlaps(q,page);\n\
         const take = (list,size,label) => {\n\
@@ -7459,59 +7603,115 @@ document.addEventListener('alpine:init', () => {\n\
           take(list,25,list.length===1 ? 'link' : 'links');\n\
           return;\n\
         }\n\
-        let dots, chords;\n\
-        if (focus) {\n\
-          const neighbors = index.neighbors(focus).filter(r => r.node.text.includes(q));\n\
-          const part = take(neighbors,8,'neighbors');\n\
-          dots = part.map(r => ({...r.node, count:r.incoming+r.outgoing}));\n\
-          chords = dots.map((n,from) => ({from,count:n.count}));\n\
-          this.hub = number(neighbors.length); this.unit = 'neighbors';\n\
-          this.legend = 'Each dot is a neighbor. Counts include links in both directions. Select a neighbor to follow its connections.';\n\
-        } else {\n\
-          if (lastScope !== scope || lastLens !== this.lens) {\n\
-            partition = index.partition(scope.items,this.lens);\n\
-            lastScope = scope; lastLens = this.lens;\n\
-            this.options = partition.groups.filter(g => g.count).map(({name,count}) => ({name,count,color:partition.colors.get(name)}));\n\
-          }\n\
-          const {groups,buckets,covered,colors,pairs} = partition;\n\
-          const picked = this.groupName;\n\
-          const start = Math.max(0,Math.floor(groups.findIndex(g => g.name===picked)/8)*8);\n\
-          dots = groups.slice(start,start+8).map(({name,count}) => ({name,count,color:colors.get(name)}));\n\
-          const at = new Map(dots.map((d,i) => [d.name,i]));\n\
-          chords = pairs.filter(c => at.has(c.from) && at.has(c.to) && (!picked || c.from===picked || c.to===picked))\n\
-            .map(c => ({from:at.get(c.from),to:at.get(c.to),count:c.count}));\n\
-          const choices = picked ? (buckets.get(picked) || []) : covered;\n\
-          const items = choices.filter(n => n.text.includes(q));\n\
-          const descriptions = {\n\
-            role:'Roles are estimates based on item type. Select a role to see what belongs there.',\n\
-            type:'Types come from the index. Registry rows share one type.',\n\
-            project:'Projects come from paths under projects/. Only items in a project folder appear.',\n\
-            repo:'Only addresses that identify one of the indexed repositories appear.',\n\
-          };\n\
-          const current = groups.find(g => g.name===picked);\n\
-          const note = current?.description || descriptions[this.lens];\n\
-          const range = groups.length>8 ? ' Showing groups '+(start+1)+' to '+(start+dots.length)+' of '+groups.length+'. Use the group menu for more.' : '';\n\
-          const caption = (this.lens==='project'||this.lens==='repo') ? ' '+number(covered.length)+' of '+number(scope.items.length)+' items have a matching address.' : '';\n\
-          this.legend = note + caption + range + ' Thicker lines mean more references between the groups shown.';\n\
-          const part = take(items,8,picked || 'items by reference count');\n\
-          this.neighbors = part.map(node => ({node,reason:scope.members.get(node),color:colors.get(node[this.lens])}));\n\
-          this.hub = number(items.length); this.unit = q ? 'matches' : 'items';\n\
-          if (scope.active) {\n\
-            dots = this.neighbors.map(({node,color}) => ({...node,color,label:node[this.lens]}));\n\
-            chords = dots.map((n,from) => ({from,count:1}));\n\
-            this.hub = this.scopeName;\n\
-            this.unit = number(items.length)+' items';\n\
-            this.legend = 'Spokes show membership on this page. Select an item to see its actual links. ' + note + caption;\n\
-          }\n\
+        if (focus) return this.refreshItem(focus,q);\n\
+        if (this.showWall) return this.refreshWall();\n\
+        const by = this.grouped ? this.lens : 'type';\n\
+        if (lastScope !== scope || lastLens !== by) {\n\
+          partition = index.partition(scope.items,by);\n\
+          lastScope = scope; lastLens = by;\n\
+          this.options = partition.groups.filter(g => g.count).map(({name,count}) => ({name,count,color:partition.colors.get(name)}));\n\
         }\n\
-        this.svg = diagram(dots,chords,!!focus || scope.active);\n\
-        this.dots = dots.map((d,i) => {\n\
-          const [x,y] = point(i,dots.length);\n\
-          return { ...d, id:i, short:d.kind === 'inquiry' ? d.key.split('/').pop().replace(/-[a-z0-9]{6}\\.md$/, '').replaceAll('-', ' ') :\n\
-              d.kind === 'session' ? 'Session ' + d.key.slice(-6) : d.name,\n\
-            caption:d.label || number(d.count), size:Math.round(8+Math.log2(1+d.count)*1.3),\n\
-            style:'left:'+x+'%;top:'+y+'%;width:28%;max-width:155px;transform:translate(-50%,-50%)' };\n\
+        const group = this.lens==='program' ? '' : this.groupName;\n\
+        if (this.grouped) this.refreshGrid(group);\n\
+        const pool = group ? partition.buckets.get(group) || [] : this.grouped ? partition.covered : scope.items;\n\
+        const list = pool.filter(n => n.text.includes(q)).sort((a,b) => b.linked-a.linked || a.key.localeCompare(b.key));\n\
+        const part = take(list,this.grouped ? 12 : 20,group ? 'in '+group : 'items with a link');\n\
+        const name = called(part);\n\
+        this.neighbors = part.map(node => {\n\
+          const rest = node.linked - COLUMNS.reduce((n,t) => n+(node.kinds[t] || 0),0);\n\
+          return {node,title:name(node),reason:scope.members.get(node) || '',\n\
+            cells:this.columns.map(type => { const count = type==='Other' ? rest : node.kinds[type] || 0;\n\
+              return {type,count,style:shade(count/node.linked)}; })};\n\
         });\n\
+      },\n\
+ \n\
+\n\
+      refreshItem(focus, q) {\n\
+        const near = index.neighbors(focus);\n\
+        const types = {};\n\
+        for (const r of near) types[r.node.type] = (types[r.node.type] || 0) + 1;\n\
+        this.bothWays = near.filter(r => r.incoming && r.outgoing).length;\n\
+        this.itemTypes = Object.entries(types).map(([name,count]) => ({name,count})).sort((a,b) => b.count-a.count);\n\
+ \n\
+        const other = this.itemType === 'Other';\n\
+        const kept = near.filter(r => r.node.text.includes(q) && (!this.itemType || (other ? !COLUMNS.includes(r.node.type) : r.node.type===this.itemType)));\n\
+        this.pages = this.page = 0;\n\
+        const side = (id,label,rows) => {\n\
+          const shown = this.more[id] ? rows : rows.slice(0,12), name = called(shown.map(r => r.node));\n\
+          return {id,label,total:rows.length,rows:shown.map(r => {\n\
+\n\
+            const link = index.edges.find(e => e.resolution!=='missing' && e.why && (id==='in' ? e.a===r.node && e.b===focus : e.a===focus && e.b===r.node));\n\
+            const program = records?.get(r.node.key)?.program;\n\
+            return {node:r.node,title:name(r.node),both:r.incoming && r.outgoing,program:program ? this.programOf(program) : null,why:!link ? '' : id==='in' ? '“'+this.plain(link.why)+'”' : this.plain(link.why)};\n\
+          })};\n\
+        };\n\
+        this.sides = [side('in','Links here',kept.filter(r => r.incoming)),side('out','It links to',kept.filter(r => r.outgoing))];\n\
+      },\n\
+      plain(text) { return window.InquiryRecords?.plain ? window.InquiryRecords.plain(text) : text; },\n\
+\n\
+      refreshGrid(picked) {\n\
+        const {groups,buckets,pairs,covered} = partition, size = 10;\n\
+        const start = Math.max(0,Math.floor(groups.findIndex(g => g.name===picked)/size)*size);\n\
+        const shown = groups.filter(g => g.count).slice(start,start+size);\n\
+        const count = new Map(pairs.map(p => [[p.from,p.to].sort().join('+'),p.count]));\n\
+        const most = Math.max(1,...shown.flatMap(a => shown.map(b => count.get([a.name,b.name].sort().join('+')) || 0)));\n\
+        const mark = name => this.lens==='type' ? this.icon(name) : '';\n\
+        const short = n => n<1000 ? String(n) : (n/1000).toFixed(n<9950 ? 1 : 0)+'k';\n\
+        const holds = g => {\n\
+          const t = {};\n\
+          for (const n of buckets.get(g.name) || []) t[n.type] = (t[n.type] || 0) + 1;\n\
+          return Object.keys(t).sort((a,b) => t[b]-t[a]).slice(0,5);\n\
+        };\n\
+        this.grid = {what:{type:'Type',project:'Project',repo:'Repository',role:'Role'}[this.lens],of:'References between them',unit:'Items',pairs:false,\n\
+          foot:[groups.length>size && (start+1)+' to '+(start+shown.length)+' of '+groups.length+' groups',\n\
+            covered.length<scope.items.length && number(covered.length)+' of '+number(scope.items.length)+' linked items are in one'].filter(Boolean).join(' · '),\n\
+          cols:shown.map(g => ({key:g.name,label:g.name,icon:mark(g.name),img:''})),\n\
+          rows:shown.map(g => ({key:g.name,label:g.name,icon:mark(g.name),img:'',count:g.count,on:g.name===picked,holds:this.lens==='role' ? holds(g) : [],\n\
+            cells:shown.map(o => { const n = count.get([g.name,o.name].sort().join('+')) || 0;\n\
+              return {key:o.name,pair:'',count:n,short:short(n),on:false,style:shade(n/most),say:number(n)+' references between '+g.name+' and '+o.name}; })}))};\n\
+      },\n\
+\n\
+ \n\
+      refreshWall() {\n\
+        const live = r => this.closed || !DONE.includes(r.status);\n\
+        const shown = new Map([...records].filter(([,r]) => live(r)));\n\
+        const pairs = index.related(shown).map(p => ({...p,of:[records.get(p.a.key).program,records.get(p.b.key).program]}));\n\
+        const declared = (window.__app.sidebarPrograms || []).map(p => p.name), named = [...new Set([...shown.values()].map(r => r.program))];\n\
+        const names = [...declared,...named.filter(n => n && !declared.includes(n)).sort()];\n\
+        const about = new Map([...names,''].map(n => [n,this.programOf(n)]));\n\
+        const count = new Map(), key = (a,b) => [a,b].sort().join('+');\n\
+        for (const p of pairs) count.set(key(...p.of),(count.get(key(...p.of)) || 0)+1);\n\
+        const most = Math.max(1,...count.values());\n\
+        const [one,two] = this.groupName.split('+'), rowsOf = name => [...shown].filter(([,r]) => r.program===name);\n\
+        this.grid = {what:'Program',of:'Related pairs between them',unit:'Inquiries',pairs:true,foot:'',cols:names.map(n => ({key:n,...about.get(n)})),\n\
+          rows:names.map(n => ({key:n,...about.get(n),count:rowsOf(n).length,on:n===this.groupName,holds:[],\n\
+            cells:names.map(o => { const c = count.get(key(n,o)) || 0;\n\
+              return {key:o,pair:key(n,o),count:c,short:String(c),on:key(n,o)===this.groupName,style:shade(c/most),\n\
+                say:c+' related pairs'+(n===o ? ' within '+about.get(n).label : ' between '+about.get(n).label+' and '+about.get(o).label)}; })}))};\n\
+        const near = new Map();\n\
+        for (const p of pairs) for (const [x,y] of [[p.a,p.b],[p.b,p.a]]) {\n\
+          if (!near.has(x.key)) near.set(x.key,[]);\n\
+          near.get(x.key).push(y.key);\n\
+        }\n\
+        const block = name => ({...about.get(name),charter:index.byKey.get('web-tools-private:programs/'+name+'/README.md') || null,\n\
+          rows:rowsOf(name).map(([k,r]) => {\n\
+            const met = near.get(k) || [], others = new Set(met.map(x => records.get(x).program));\n\
+            return {key:k,title:r.title,status:r.status,done:DONE.includes(r.status),known:index.byKey.has(k),href:window.ConnectionIndex.url(k,'inquiry'),\n\
+              lit:Object.fromEntries(met.map(x => [x,true])),marks:names.filter(n => others.has(n) && about.get(n).img).map(n => about.get(n))};\n\
+          })});\n\
+        const own = two === undefined ? pairs.filter(p => one && p.of[0]!==p.of[1] && p.of.includes(one)) : pairs.filter(p => key(...p.of)===this.groupName);\n\
+        this.wall = {picked:[one,two].filter((n,i,all) => n && all.indexOf(n)===i).map(n => this.programOf(n)),\n\
+          page:one && two===undefined ? '?view=program&program='+encodeURIComponent(one) : '',\n\
+          blocks:two !== undefined ? [] : one ? [block(one)] : [...names,''].map(block).filter(b => b.rows.length),\n\
+          pairs:own.map(p => {\n\
+\n\
+ \n\
+            const ends = p.of[0]===one ? [p.a,p.b] : [p.b,p.a];\n\
+            return {id:p.id,ends:ends.map((n,i) => ({key:n.key,title:records.get(n.key).title,why:this.plain(p.why[n.key] || ''),to:this.programOf(records.get(ends[1-i].key).program),...this.programOf(records.get(n.key).program),name:undefined}))};\n\
+          })};\n\
+        this.pages = this.page = 0;\n\
+        const loose = rowsOf('').length;\n\
+        this.heading = two !== undefined ? own.length+' related pairs' : one ? '' : number(shown.size)+' inquiries'+(loose ? ', '+loose+' without a program' : '')+' · '+pairs.length+' related pairs';\n\
       },\n\
     };\n\
   });\n\
@@ -49104,9 +49304,6 @@ function registerMapReach() {\n\
  \n\
  \n\
  \n\
- \n\
- \n\
-\n\
     const KIND = {\n\
       skill:  { icon: 'ph-lightning',  label: 'Skill' },\n\
       doc:    { icon: 'ph-book-open',  label: 'Document' },\n\
@@ -49114,6 +49311,25 @@ function registerMapReach() {\n\
       script: { icon: 'ph-file-code',  label: 'Script' },\n\
       agent:  { icon: 'ph-robot',      label: 'Agent' },\n\
     };\n\
+\n\
+ \n\
+\n\
+    const ROUTE_CARD = `<button type=\"button\" :data-reach-route=\"rt.use\" @click=\"pickReach(rt.use)\" :aria-pressed=\"reachUse === rt.use ? 'true' : 'false'\" data-part=\"route\"\n\
+        class=\"relative flex flex-row flex-wrap items-baseline justify-between @3xl:flex-col @3xl:flex-nowrap @3xl:items-stretch gap-x-3 @3xl:gap-y-1 min-w-0 w-full rounded-box border-2 bg-base-100 px-3 py-1.5 @3xl:py-2 text-left text-base cursor-pointer hover:border-primary\"\n\
+        :class=\"reachUse === rt.use ? 'border-primary bg-primary/10' : 'border-base-300'\">\n\
+        <span class=\"font-semibold\" x-text=\"rt.label\"></span>\n\
+        <span class=\"flex flex-wrap gap-x-3 @3xl:gap-y-0.5\" :class=\"rt.takers && 'order-last w-full @3xl:order-none'\"><template x-for=\"k in rt.kinds\" :key=\"k.kind\">\n\
+          <span class=\"inline-flex items-center gap-1.5 whitespace-nowrap\"><i class=\"ph text-lg text-base-content/60\" :class=\"k.icon\"></i><span x-text=\"k.text\"></span></span></template></span>\n\
+        <span :class=\"!rt.takers && 'hidden @3xl:block text-base-content/60'\" x-text=\"rt.takers ? 'Enabled in ' + rt.takers + ' repositories' : 'Takers not recorded'\"></span>\n\
+      </button>`;\n\
+    const REPO_BOX = `<button type=\"button\" :data-reach-repo=\"r.repo\" data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
+        @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\"\n\
+        class=\"flex items-center gap-2 min-w-0 w-full text-left text-base cursor-pointer hover:text-primary @3xl:hover:text-inherit @3xl:rounded-box @3xl:border @3xl:border-base-300 @3xl:bg-base-100 @3xl:px-3 @3xl:py-1.5 @3xl:hover:border-primary\">\n\
+        <span x-show=\"repoMark(r.repo)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current text-base-content/70 [mask:var(--mark)_center/contain_no-repeat]\" :style=\"markStyle(repoMark(r.repo))\" aria-hidden=\"true\"></span>\n\
+        <i x-show=\"!repoMark(r.repo)\" class=\"ph text-lg text-base-content/70\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
+        <span class=\"truncate font-medium\" x-text=\"r.name\"></span>\n\
+        <i x-show=\"r.vis === 'private'\" class=\"ph ph-lock-simple text-base-content/50\" aria-label=\"Private\" data-title-tip=\"Private\"></i>\n\
+      </button>`;\n\
     const ACCOUNT_OBSERVED = 'environment/account-skills.csv';\n\
 \n\
 \n\
@@ -49160,84 +49376,41 @@ function registerMapReach() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-          <section x-show=\"mapTab==='reach'\" x-effect=\"mapTab === 'reach' && $nextTick(() => reachMeasure())\">\n\
-            ${mapToolbar(`<span class=\"flex items-center gap-1.5\"><span class=\"inline-block w-4 h-3 rounded border-2 border-base-content/40\"></span>public</span>\n\
-              <span class=\"flex items-center gap-1.5\"><span class=\"inline-block w-4 h-3 rounded border-2 border-dashed border-base-content/40\"></span>private</span>\n\
-              <span class=\"flex items-center gap-1.5\"><span class=\"inline-block w-4 h-3 rounded border-2 border-dotted border-base-content/30\"></span>unknown</span>`)}\n\
-\n\
+          <section x-show=\"mapTab==='reach'\" x-effect=\"mapTab === 'reach' && reachUse && reachRepos && $nextTick(() => reachMeasure())\">\n\
+            ${mapToolbar('')}\n\
             <div x-show=\"reachLoading && !reachRepos\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
+            <div x-show=\"reachRepos\" class=\"@container\" data-at=\"diagram-map-reach-routes\">\n\
 \n\
-\n\
-\n\
-            <div x-show=\"reachRepos\" class=\"min-w-0 mb-6 overflow-x-auto\" data-pattern=\"figure\" data-at=\"diagram-map-reach-compact\"\n\
-                 x-html=\"reachCompactHtml\" @click=\"reachCompactClick($event)\"></div>\n\
-            <div x-ref=\"reach\" x-show=\"reachRepos\" data-pattern=\"figure\" data-reach data-diagram=\"map-reach-routes\"\n\
-                 x-init=\"window.ResizeObserver && new ResizeObserver(() => reachMeasure()).observe($el)\"\n\
-                 class=\"relative grid grid-cols-1 gap-y-5 @3xl:gap-y-0 @3xl:items-center @3xl:grid-cols-[minmax(9rem,auto)_minmax(7rem,1fr)_minmax(13rem,auto)_minmax(3rem,0.7fr)_minmax(12rem,auto)]\">\n\
-\n\
-\n\
-\n\
-              <svg class=\"absolute inset-0 w-full h-full overflow-visible pointer-events-none\" aria-hidden=\"true\"\n\
-                   x-html=\"reachSvg\" @click=\"$event.target.dataset?.route && reachEdgeClick($event.target.dataset.route)\"\n\
-                   @mouseover=\"reachHot = $event.target.dataset?.route || ''\" @mouseout=\"reachHot = ''\"></svg>\n\
-\n\
-              <div class=\"relative @3xl:col-start-1 justify-self-start\" data-reach-node=\"hub\">\n\
-                <template x-for=\"r in reachRepos?.filter(r => r.hub) || []\" :key=\"r.repo\">\n\
-                  <button type=\"button\" class=\"flex items-center gap-2 px-3 py-2 rounded-box bg-base-100 border-2 hover:border-primary\"\n\
-                          data-reach-hub data-reach-tip :class=\"reachVisClass(r)\" :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
-                          @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
-                    <i class=\"ph text-xl text-primary\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
-                    <span class=\"text-lg font-semibold\" x-text=\"r.name\"></span>\n\
-                    <i x-show=\"r.vis === 'private'\" class=\"ph ph-lock-simple text-base-content/40\"></i>\n\
-                  </button>\n\
-                </template>\n\
-              </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-2 flex flex-row flex-wrap gap-2 @3xl:flex-col @3xl:items-center @3xl:gap-3 @3xl:py-4\">\n\
-                <template x-for=\"rt in reachRoutes\" :key=\"rt.use\">\n\
-                  <button type=\"button\" :data-reach-route=\"rt.use\" data-reach-tip :aria-expanded=\"reachTipIs('route', rt.use)\"\n\
-                          @click=\"toggleReachTip('route', rt.use, $el)\"\n\
-                          @mouseenter=\"reachHot = rt.use; hoverReachTip('route', rt.use, $el)\" @mouseleave=\"reachHot = ''; leaveReachTip()\"\n\
-                          class=\"flex items-baseline gap-2 px-2.5 py-1 rounded-full border bg-base-100 transition-colors\"\n\
-                          :class=\"reachHot === rt.use ? 'border-primary text-primary' : 'border-base-300 text-base-content/70 hover:border-primary hover:text-primary'\">\n\
-                    <span class=\"font-mono text-sm\" x-text=\"rt.use\"></span>\n\
-                    <span class=\"text-base font-semibold tabular-nums\" x-text=\"rt.n\"></span>\n\
-                  </button>\n\
-                </template>\n\
-              </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-3 rounded-box border border-base-300 bg-base-200/40 p-3 flex flex-col gap-2\" data-reach-set>\n\
-                <template x-for=\"r in reachRepos?.filter(r => !r.hub) || []\" :key=\"r.repo\">\n\
-                  <button type=\"button\" class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left hover:border-primary\"\n\
-                          :data-reach-repo=\"r.repo\" data-reach-tip :class=\"reachVisClass(r)\" :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
-                          @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
-                    <span x-show=\"repoMark(r.repo)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
-                          :class=\"r.read ? 'text-base-content/70' : 'text-base-content/30'\" :style=\"markStyle(repoMark(r.repo))\" aria-hidden=\"true\"></span>\n\
-                    <i x-show=\"!repoMark(r.repo)\" class=\"ph text-lg\" :class=\"(r.icon || 'ph-git-branch') + (r.read ? ' text-base-content/70' : ' text-base-content/30')\"></i>\n\
-                    <span class=\"text-base\" :class=\"r.read ? 'font-medium' : 'text-base-content/50'\" x-text=\"r.name\"></span>\n\
-                    <i x-show=\"r.vis === 'private'\" class=\"ph ph-lock-simple text-base-content/40\"></i>\n\
-                  </button>\n\
-                </template>\n\
-                <span x-show=\"reachRepos && !reachRepos.some(r => !r.hub)\" class=\"text-sm text-base-content/40 px-1\">0</span>\n\
-              </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-5 flex flex-col gap-2\">\n\
-                <template x-for=\"o in reachOutposts\" :key=\"o.id\">\n\
-                  <button type=\"button\" :data-reach-outpost=\"o.id\" data-reach-tip :aria-expanded=\"reachTipIs('outpost', o.id)\"\n\
-                          @click=\"toggleReachTip('outpost', o.id, $el)\" @mouseenter=\"hoverReachTip('outpost', o.id, $el)\" @mouseleave=\"leaveReachTip()\"\n\
-                          class=\"flex items-center gap-2 px-3 py-1.5 rounded-box border border-dashed border-base-content/25 text-left hover:border-primary hover:text-primary\">\n\
-                    <span x-show=\"outpostMark(o)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current text-base-content/50 [mask:var(--mark)_center/contain_no-repeat]\"\n\
-                          :style=\"markStyle(outpostMark(o))\" aria-hidden=\"true\"></span>\n\
-                    <i x-show=\"!outpostMark(o)\" class=\"ph ph-flag-pennant text-lg text-base-content/50\"></i>\n\
-                    <span class=\"text-base\" x-text=\"o.title\"></span>\n\
-                    <span class=\"font-mono text-sm text-base-content/40 @3xl:hidden\" x-text=\"o.from.split('/')[1]\"></span>\n\
-                  </button>\n\
-                </template>\n\
+              <div class=\"grid grid-cols-1 @7xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 items-start\">\n\
+                <div x-ref=\"reach\" data-pattern=\"figure\" data-reach data-diagram=\"map-reach-routes\"\n\
+                     x-init=\"window.ResizeObserver && new ResizeObserver(() => reachMeasure()).observe($el)\"\n\
+                     class=\"relative grid grid-cols-1 gap-3 @3xl:gap-0 @3xl:items-center @3xl:grid-cols-[auto_minmax(2rem,1fr)_minmax(14rem,19rem)_minmax(3rem,2fr)_minmax(12rem,17rem)]\">\n\
+                  <svg class=\"absolute inset-0 w-full h-full overflow-visible pointer-events-none\" aria-hidden=\"true\" x-html=\"reachSvg\"></svg>\n\
+                  <div class=\"relative @3xl:col-start-1 justify-self-start\">\n\
+                    <template x-for=\"r in reachRepos?.filter(r => r.hub) || []\" :key=\"r.repo\">\n\
+                      <button type=\"button\" class=\"flex items-center gap-2 px-3 py-1 @3xl:py-2 rounded-box bg-base-100 border-2 border-base-content/40 cursor-pointer hover:border-primary\"\n\
+                              data-reach-hub data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
+                              @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
+                        <i class=\"ph text-xl text-primary\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
+                        <span class=\"text-lg font-semibold\" x-text=\"r.name\"></span>\n\
+                      </button>\n\
+                    </template>\n\
+                  </div>\n\
+                  <div class=\"relative @3xl:col-start-3 flex flex-col gap-1.5 @3xl:gap-3\" data-part=\"list\">\n\
+                    <template x-for=\"rt in reachRoutes\" :key=\"rt.use\">${ROUTE_CARD}</template>\n\
+                  </div>\n\
+                  <div class=\"relative @3xl:col-start-5 flex flex-col gap-2 @3xl:gap-4\">\n\
+                    <template x-for=\"g in reachTakes\" :key=\"g.k\">\n\
+                      <div class=\"grid grid-cols-2 gap-x-3 gap-y-0.5 @3xl:grid-cols-1 @3xl:gap-y-1.5\">\n\
+                        <h3 class=\"col-span-full text-base font-semibold\" x-text=\"g.label + ' · ' + g.rows.length\"></h3>\n\
+                        <template x-for=\"r in g.rows\" :key=\"r.repo\">${REPO_BOX}</template>\n\
+                      </div>\n\
+                    </template>\n\
+                  </div>\n\
+                </div>\n\
+                <div class=\"min-w-0 rounded-box border border-primary p-4 scroll-mt-16\" data-part=\"detail\" x-html=\"reachFilesHtml\" @click=\"reachFilesTap($event)\"></div>\n\
               </div>\n\
             </div>\n\
 \n\
@@ -49252,7 +49425,6 @@ function registerMapReach() {\n\
                  @mouseenter=\"clearTimeout(_reachTipT)\" @mouseleave=\"leaveReachTip()\"\n\
                  class=\"fixed z-[60] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 max-h-[min(70vh,32rem)] overflow-y-auto\"\n\
                  :style=\"reachTip ? 'left:' + reachTip.x + 'px;top:' + reachTip.y + 'px;width:' + reachTip.w + 'px' + (reachTip.maxH ? ';max-height:' + reachTip.maxH + 'px' : '') : ''\">\n\
-              <div x-html=\"reachTipClose\"></div>\n\
               <template x-if=\"reachTipBody\">\n\
                 <div class=\"flex flex-col gap-3\">\n\
 \n\
@@ -49292,55 +49464,10 @@ function registerMapReach() {\n\
                     </div>\n\
                   </template>\n\
 \n\
-\n\
-\n\
-                  <template x-if=\"reachTipBody.kind === 'route'\">\n\
-                    <div class=\"flex flex-col gap-2.5 max-h-72 overflow-y-auto -mx-1 px-1\">\n\
-                      <template x-for=\"g in reachTipBody.groups\" :key=\"g.kind\">\n\
-                        <div class=\"flex flex-col gap-1\">\n\
-                          <div class=\"flex items-center gap-1.5 font-mono text-xs text-base-content/50\">\n\
-                            <i class=\"ph\" :class=\"g.icon\"></i><span x-text=\"g.kind\"></span><span x-text=\"g.rows.length\"></span>\n\
-                          </div>\n\
-                          <div class=\"flex flex-wrap gap-1\">\n\
-                            <template x-for=\"it in g.rows\" :key=\"it.path\">\n\
-                              <button type=\"button\" class=\"px-2 py-0.5 rounded-md bg-base-200/70 hover:bg-primary/10 hover:text-primary\"\n\
-                                      @click=\"openReachRow(it)\" x-text=\"it.title || it.path\"></button>\n\
-                            </template>\n\
-                          </div>\n\
-                        </div>\n\
-                      </template>\n\
-                    </div>\n\
-                  </template>\n\
-\n\
-\n\
-\n\
-\n\
-                  <template x-if=\"reachTipBody.kind === 'outpost'\">\n\
-                    <div class=\"flex flex-col gap-2.5\">\n\
-                      <p class=\"text-base text-base-content/80\" x-text=\"reachTipBody.where\"></p>\n\
-                      <div class=\"grid grid-cols-2 gap-1.5\">\n\
-                        <template x-for=\"b in [['declared', 'ph-file-text', reachTipBody.declared], ['observed', 'ph-eye', reachTipBody.observed]]\" :key=\"b[0]\">\n\
-                          <div class=\"rounded-lg border border-base-300 px-2.5 py-1.5 min-w-0\">\n\
-                            <div class=\"flex items-center gap-1 font-mono text-xs text-base-content/50\"><i class=\"ph\" :class=\"b[1]\"></i><span x-text=\"b[0]\"></span></div>\n\
-                            <div class=\"text-sm break-words\" :class=\"b[2].loc && 'font-mono text-xs mt-0.5'\" x-text=\"b[2].text\"></div>\n\
-                          </div>\n\
-                        </template>\n\
-                        <div class=\"col-span-2 flex justify-center text-base-content/30 -my-1\"><i class=\"ph ph-arrows-in-line-vertical\"></i></div>\n\
-                        <div class=\"col-span-2 rounded-lg border border-base-300 bg-base-200/40 px-2.5 py-1.5\">\n\
-                          <div class=\"flex items-center gap-1 font-mono text-xs text-base-content/50\"><i class=\"ph ph-check-circle\"></i><span>check</span>\n\
-                            <span class=\"ml-auto font-sans\" x-text=\"reachTipBody.cadence\"></span></div>\n\
-                          <div class=\"font-mono text-xs mt-0.5 break-words\" x-text=\"reachTipBody.check\"></div>\n\
-                        </div>\n\
-                        <div x-show=\"reachTipBody.record\" class=\"col-span-2 flex items-start gap-1.5 px-1 text-sm text-base-content/60\">\n\
-                          <i class=\"ph ph-notebook mt-0.5\"></i><span class=\"font-mono text-xs break-words\" x-text=\"reachTipBody.record\"></span>\n\
-                        </div>\n\
-                      </div>\n\
-                    </div>\n\
-                  </template>\n\
                 </div>\n\
               </template>\n\
             </div>\n\
-            <div x-show=\"reachErr\" class=\"mt-4 text-base text-error font-mono\" x-text=\"reachErr\"></div>\n\
+            <div x-show=\"reachErr || setErr || outpostsErr\" class=\"mt-4 text-base text-error font-mono\" x-text=\"[reachErr, setErr, outpostsErr].filter(Boolean).join(' ')\"></div>\n\
           </section>\n\
 \n\
           <section x-show=\"mapTab==='distribution'\">\n\
@@ -49523,9 +49650,9 @@ function registerMapReach() {\n\
       setUse: '',\n\
       setKind: '',\n\
       reachRepos: null, reachLoading: false, reachErr: '',\n\
-      reachPaths: [], reachHot: '',\n\
-      reachPick: null,\n\
-      reachTip: null, reachTipClose: '', _reachTipT: null, _reachTipWired: false,\n\
+      reachPaths: [],\n\
+      reachUse: 'plugin',\n\
+      reachTip: null, _reachTipT: null, _reachTipWired: false,\n\
       setHit(it){\n\
         if (this.setUse && it.use !== this.setUse) return false;\n\
         if (this.setKind && it.kind !== this.setKind) return false;\n\
@@ -49566,22 +49693,60 @@ function registerMapReach() {\n\
       },\n\
 \n\
  \n\
+\n\
  \n\
- \n\
+\n\
       get reachRoutes(){\n\
-        const n = {};\n\
-        for (const it of this.manifest?.items || []) if (it.use) n[it.use] = (n[it.use] || 0) + 1;\n\
-        return Object.entries(n).map(([use, c]) => ({ use, n: c })).sort((a, b) => b.n - a.n || a.use.localeCompare(b.use));\n\
+        const by = {};\n\
+        for (const it of this.manifest?.items || []) if (it.use) (by[it.use] ||= []).push(it);\n\
+        const took = (this.reachRepos || []).filter(r => this.reachTook(r)).length;\n\
+        return Object.entries(by).map(([use, rows]) => ({ use, n: rows.length,\n\
+          label: this.setRouteDefs.find(d => d.key === use)?.label || use,\n\
+          takers: use === 'plugin' ? took : 0,\n\
+          kinds: this.reachKinds(rows).map(g => ({ ...g, text: g.rows.length + ' ' + (g.rows.length === 1 ? g.kind : g.kind === 'directory' ? 'directories' : g.kind + 's') })),\n\
+        })).sort((a, b) => b.n - a.n || a.use.localeCompare(b.use));\n\
+      },\n\
+      reachKinds(rows){\n\
+        const by = {};\n\
+        for (const it of rows) (by[it.kind] ||= { kind: this.kindLabel(it).toLowerCase(), icon: this.kindIcon(it), rows: [] }).rows.push(it);\n\
+        return Object.values(by).sort((a, b) => b.rows.length - a.rows.length);\n\
+      },\n\
+      reachTook(r){ return !r.hub && !!(r.align?.plugins || []).length; },\n\
+      get reachTakes(){\n\
+        const set = (this.reachRepos || []).filter(r => !r.hub);\n\
+        return [\n\
+          { k: 'yes', label: 'Plugin enabled', rows: set.filter(r => this.reachTook(r)) },\n\
+          { k: 'no', label: 'Plugin not enabled', rows: set.filter(r => r.align && !this.reachTook(r)) },\n\
+          { k: 'none', label: 'No record', rows: set.filter(r => !r.align) },\n\
+        ].filter(g => g.rows.length);\n\
+      },\n\
+\n\
+\n\
+      pickReach(use){\n\
+        this.reachUse = use;\n\
+        this.$nextTick(() => {\n\
+          const d = [...this.$root.querySelectorAll('[data-at=\"diagram-map-reach-routes\"] [data-part=\"detail\"]')].find(e => e.offsetWidth);\n\
+          if (d && d.getBoundingClientRect().top > innerHeight * 0.8) d.scrollIntoView({ behavior: 'smooth', block: 'start' });\n\
+        });\n\
+      },\n\
+      get reachFilesHtml(){\n\
+        const rt = this.reachRoutes.find(x => x.use === this.reachUse), def = this.setRouteDefs.find(d => d.key === this.reachUse);\n\
+        if (!rt) return '';\n\
+        return `<div class=\"flex flex-col gap-4 text-base\"><div class=\"flex items-start gap-3\"><div class=\"grow min-w-0\"><h3 class=\"text-xl font-semibold\">${esc(rt.label)}</h3><p>${esc(def?.gloss || '')}</p></div>`\n\
+          + `<button type=\"button\" class=\"btn btn-sm shrink-0\" data-reach-dist>Open in Distribution</button></div>`\n\
+          + rt.kinds.map(g => `<div class=\"flex flex-col gap-1.5\"><div class=\"flex items-center gap-1.5 font-semibold\"><i class=\"ph text-lg ${g.icon}\" aria-hidden=\"true\"></i>${esc(g.text)}</div>`\n\
+            + `<div class=\"flex flex-wrap gap-1.5\">${g.rows.map(it => `<button type=\"button\" class=\"btn btn-sm btn-soft font-normal text-base h-auto py-0.5\" data-reach-file=\"${esc(it.path)}\">${esc(it.title || it.path)}</button>`).join('')}</div></div>`).join('') + '</div>';\n\
+      },\n\
+      reachFilesTap(e){\n\
+        if (e.target.closest('[data-reach-dist]')) return this.openRoute(this.reachUse);\n\
+        const f = e.target.closest('[data-reach-file]');\n\
+        const it = f && (this.manifest?.items || []).find(x => x.use === this.reachUse && x.path === f.dataset.reachFile);\n\
+        if (it) this.openReachRow(it);\n\
       },\n\
  \n\
       get reachOutposts(){\n\
         return (this.outpostsReg?.outposts || []).map(o => ({\n\
           id: o.id, title: o.title, from: String(o.declared || '').split(':')[0], declared: o.declared }));\n\
-      },\n\
-      reachVisClass(r){\n\
-        return r.vis === 'public' ? 'border-base-content/40'\n\
-          : r.vis === 'private' ? 'border-dashed border-base-content/40'\n\
-          : 'border-dotted border-base-content/25';\n\
       },\n\
       openRoute(use){\n\
         this.setUse = use;\n\
@@ -49596,16 +49761,17 @@ function registerMapReach() {\n\
 \n\
       async loadReach(){\n\
         if (!this.manifest) this.loadManifest();\n\
-        if (this.reachRepos || this.reachLoading) return;\n\
+\n\
+        if ((this.reachRepos && !this.reachErr) || this.reachLoading) return;\n\
         this.reachLoading = true;\n\
-        this.reachErr = '';\n\
+        const lost = [];\n\
         const token = window.TOKEN, hubRepo = this.hub();\n\
         const configs = new Map(), aligns = new Map();\n\
         try {\n\
           try {\n\
             const hub = new window.GH({ token, repo: hubRepo, ref: useRef() });\n\
             configs.set(hubRepo, JSON.parse((await hub.get('.web-tools.json')).text));\n\
-          } catch (e) { configs.set(hubRepo, null); this.reachErr = 'Hub declaration unavailable: ' + (e?.message || e); }\n\
+          } catch (e) { configs.set(hubRepo, null); lost.push('Hub declaration unavailable: ' + (e?.message || e)); }\n\
           if (this.hasToken()) {\n\
             try {\n\
               const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
@@ -49616,21 +49782,19 @@ function registerMapReach() {\n\
                   configs.set(repo, entry.config);\n\
                   if (entry.align) aligns.set(repo, entry.align);\n\
                 }\n\
-            } catch (e) { this.reachErr = 'Estate declarations unavailable: ' + (e?.message || e); }\n\
+            } catch (e) { lost.push('Estate declarations unavailable: ' + (e?.message || e)); }\n\
           }\n\
           const repos = [...configs].map(([repo, c]) => ({\n\
             repo, name: repo.split('/')[1], hub: repo === hubRepo, read: !!c,\n\
             icon: /^ph-/.test(c?.icon || '') ? c.icon : '', order: c?.order ?? 999, vis: 'unknown',\n\
             conf: c || null, align: aligns.get(repo) || null, pushed: '' }));\n\
- \n\
-\n\
           await this.loadOutposts();\n\
-          for (let i = 0; this.outpostsLoading && i < 100; i++) await new Promise(r => setTimeout(r, 50));\n\
           for (const o of this.reachOutposts)\n\
             if (o.from && !repos.some(r => r.repo === o.from))\n\
               repos.push({ repo: o.from, name: o.from.split('/')[1], hub: false, read: false,\n\
                            icon: '', order: 1000, vis: 'unknown', conf: null, align: null, pushed: '' });\n\
           this.reachRepos = repos.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));\n\
+          this.reachErr = lost.join(' ');\n\
 \n\
           this.reachVisibility().catch(() => {});\n\
         } catch (e) {\n\
@@ -49645,10 +49809,10 @@ function registerMapReach() {\n\
       reachTipIs(kind, key){ return !!(this.reachTip && this.reachTip.kind === kind && this.reachTip.key === key); },\n\
       async wireReachTip(){\n\
         if (this._reachTipWired) return;\n\
-        this._reachTipWired = true;\n\
         await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (!window.PanelTip || !this.$refs.reachTip) return;\n\
-        window.PanelTip.wire(this.$refs.reachTip, { onClose: () => this.closeReachTip(), except: ['[data-reach-tip]', 'svg path[data-route]', '.sd-overlay'], stale: false });\n\
+        if (this._reachTipWired || !window.PanelTip || !this.$refs.reachTip) return;\n\
+        this._reachTipWired = true;\n\
+        window.PanelTip.wire(this.$refs.reachTip, { onClose: () => this.closeReachTip(), except: ['[data-reach-tip]', '.sd-overlay'], stale: false });\n\
         const gone = () => { if (this.reachTip && !this.reachTip.pinned) this.closeReachTip(); };\n\
         window.addEventListener('scroll', gone, { passive: true });\n\
         window.addEventListener('resize', () => this.reachTip && this.closeReachTip());\n\
@@ -49659,7 +49823,6 @@ function registerMapReach() {\n\
       showReachTip(kind, key, el, pinned, under = false){\n\
         const r = el.getBoundingClientRect();\n\
         const w = Math.min(innerWidth >= 768 ? 440 : 360, innerWidth - 16);\n\
-        this.reachTipClose = window.PanelTip ? window.PanelTip.closeHTML(pinned) : '';\n\
         this.reachTip = { kind, key, pinned, w, x: Math.max(8, Math.min(r.left, innerWidth - w - 8)), y: r.bottom + 6,\n\
                           maxH: under ? Math.max(160, innerHeight - 8 - (r.bottom + 6)) : 0 };\n\
         this.$nextTick(() => {\n\
@@ -49688,160 +49851,11 @@ function registerMapReach() {\n\
       },\n\
       closeReachTip(){ clearTimeout(this._reachTipT); this.reachTip = null; },\n\
  \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-      get reachCompact(){\n\
-        const repos = this.reachRepos;\n\
-        if (!repos) return null;\n\
-        const T = { tile: 36, gap: 8, col: 18, pad: 4, icon: 28, lane: 6, pill: 28, pillW: 126, rail: 10 };\n\
-        const hub = repos.find(r => r.hub), set = repos.filter(r => !r.hub), routes = this.reachRoutes, outs = this.reachOutposts;\n\
-        const step = T.tile + T.gap, top = T.icon + T.pad;\n\
-        const cols = Math.max(1, Math.ceil(set.length / 6)), rows = Math.max(1, Math.ceil(set.length / cols), outs.length, Math.ceil(routes.length * (T.pill + T.gap) / step));\n\
-        const laneH = top + rows * step - T.gap + T.pad;\n\
-        const xRoute = T.tile + T.col, xSet = xRoute + T.pillW + T.col, setW = T.pad * 2 + cols * step - T.gap;\n\
-        const xOut = xSet + setW + T.col, outW = T.pad * 2 + T.tile, w = xOut + outW;\n\
-        const tiles = [], byKey = new Map();\n\
-        const put = (t) => { tiles.push(t); byKey.set(t.kind + ':' + t.key, t); return t; };\n\
-        const pills = routes.map((rt, i) => ({ ...rt, x: xRoute, y: top + i * (T.pill + T.gap), w: T.pillW, h: T.pill }));\n\
-        const mid = pills.length ? (pills[0].y + pills[pills.length - 1].y + T.pill) / 2 : top + T.tile / 2;\n\
-        if (hub) put({ kind: 'repo', key: hub.repo, row: hub, x: 0, y: Math.round(mid - T.tile / 2), size: T.tile, hub: true });\n\
-        set.forEach((r, i) => put({ kind: 'repo', key: r.repo, row: r, col: i % cols, last: i % cols === cols - 1,\n\
-          x: xSet + T.pad + (i % cols) * step, y: top + Math.floor(i / cols) * step, size: T.tile }));\n\
-        outs.forEach((o, i) => put({ kind: 'outpost', key: o.id, row: o, x: xOut + T.pad, y: top + i * step, size: T.tile }));\n\
-        const lanes = [\n\
-          { key: 'set', label: 'Repositories', icon: 'ph-git-branch', n: set.length, x: xSet, y: 0, w: setW, h: laneH },\n\
-          { key: 'outposts', label: 'Outposts', icon: 'ph-flag-pennant', n: outs.length, x: xOut, y: 0, w: outW, h: laneH },\n\
-        ];\n\
-        const edges = [], H = byKey.get('repo:' + hub?.repo), chan = xSet + setW + T.col / 2;\n\
-        for (const p of pills) {\n\
-          const cy = p.y + p.h / 2, sw = +(1 + Math.sqrt(p.n) * 0.3).toFixed(2);\n\
-          if (H) edges.push({ kind: 'route', route: p.use, w: sw, d: `M${H.x + H.size} ${H.y + H.size / 2}C${p.x - 4} ${H.y + H.size / 2} ${H.x + H.size + 4} ${cy} ${p.x} ${cy}` });\n\
-          edges.push({ kind: 'route', route: p.use, w: sw, d: `M${p.x + p.w} ${cy}H${xSet}` });\n\
-        }\n\
-\n\
-\n\
- \n\
-        for (const o of outs) {\n\
-          const to = byKey.get('outpost:' + o.id), from = byKey.get('repo:' + o.from);\n\
-          if (!to || !from) continue;\n\
-          const ty = to.y + to.size / 2, fx = from.x + from.size / 2, fb = from.y + from.size;\n\
-          const d = from.hub ? `M${fx} ${fb}V${laneH + T.rail / 2}H${chan}V${ty}H${to.x}`\n\
-            : from.last && from.y === to.y ? `M${from.x + from.size} ${ty}H${to.x}`\n\
-            : from.last ? `M${from.x + from.size} ${from.y + from.size / 2}H${chan}V${ty}H${to.x}`\n\
-            : `M${fx} ${fb}V${fb + T.gap / 2}H${chan}V${ty}H${to.x}`;\n\
-          edges.push({ kind: 'outpost', from: o.from, to: o.id, w: 1.5, d });\n\
-        }\n\
-        return { w, h: laneH + (outs.some(o => o.from === hub?.repo) ? T.rail : 0), T, tiles, pills, lanes, edges, byKey };\n\
-      },\n\
-      get reachCompactHtml(){\n\
-        const c = this.reachCompact;\n\
-        if (!c) return '';\n\
-        const pick = this.reachPick, is = (kind, key) => !!pick && pick.kind === kind && pick.key === key;\n\
-        const ic = (name, cls) => `<i class=\"ph ${name} ${cls}\" aria-hidden=\"true\"></i>`;\n\
-        const mark = (src, cls) => `<span class=\"inline-block size-5 shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat] ${cls}\" style=\"--mark:url(&quot;${esc(src)}&quot;)\" aria-hidden=\"true\"></span>`;\n\
-        const takes = r => !r.hub && !!(r.align?.plugins || []).length;\n\
-        const face = t => {\n\
-          if (t.kind === 'outpost') { const m = this.outpostMark(t.row); return m ? mark(m, 'text-base-content/60') : ic('ph-flag-pennant', 'text-xl text-base-content/60'); }\n\
-          const r = t.row, m = r.hub ? '' : this.repoMark(r.repo), tone = r.hub ? 'text-primary' : r.read ? 'text-base-content/70' : 'text-base-content/30';\n\
-          return (m ? mark(m, tone) : ic(r.icon || 'ph-git-branch', 'text-xl ' + tone))\n\
-            + (takes(r) ? `<span class=\"absolute -top-1.5 -right-1.5 inline-flex rounded-full bg-base-100\" data-part=\"plugin\">${ic('ph-plug', 'text-sm text-primary')}</span>` : '');\n\
-        };\n\
-        const name = t => t.kind === 'outpost' ? t.row.title : t.row.name;\n\
-        const edge = t => t.kind === 'outpost' ? 'border border-dashed border-base-content/25' : 'border-2 ' + this.reachVisClass(t.row);\n\
-        const tile = t => `<button type=\"button\" data-node=\"${esc(t.kind + ':' + t.key)}\" data-part=\"tile\" data-reach-tip aria-pressed=\"${is(t.kind, t.key)}\" aria-label=\"${esc(name(t))}\" data-title-tip=\"${esc(name(t))}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg ${edge(t)} bg-base-100 cursor-pointer transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${t.x}px;top:${t.y}px;width:${t.size}px;height:${t.size}px\">${face(t)}</button>`;\n\
-        const pill = p => `<button type=\"button\" data-route-pick=\"${esc(p.use)}\" data-part=\"route\" data-reach-tip aria-pressed=\"${is('route', p.use)}\"`\n\
-          + ` class=\"absolute inline-flex items-baseline justify-between gap-2 px-2.5 rounded-full border border-base-300 bg-base-100 text-base-content/70 cursor-pointer transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:border-primary aria-pressed:text-primary aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;line-height:${p.h - 2}px\"><span class=\"font-mono text-sm whitespace-nowrap\">${esc(p.use)}</span><span class=\"text-base font-semibold tabular-nums\">${p.n}</span></button>`;\n\
-        const laneHtml = l => `<div class=\"absolute rounded-box bg-base-200/70\" data-part=\"lane\" data-lane=\"${l.key}\" style=\"left:${l.x}px;top:${l.y}px;width:${l.w}px;height:${l.h}px\"></div>`\n\
-          + `<button type=\"button\" data-lane-pick=\"${l.key}\" aria-pressed=\"${is('lane', l.key)}\" data-title-tip=\"${esc(l.label)}\" aria-label=\"${esc(l.label)}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:bg-primary/15 aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${l.x + c.T.pad}px;top:0;width:${c.T.tile}px;height:${c.T.icon}px\">${ic(l.icon, 'text-xl ' + (l.n ? 'text-primary' : 'text-base-content/40'))}</button>`;\n\
-        const hot = e => e.kind === 'route' ? is('route', e.route) : is('outpost', e.to) || is('repo', e.from);\n\
-        const path = e => `<path d=\"${e.d}\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"${e.w}\"`\n\
-          + (e.kind === 'route' ? ` data-route=\"${esc(e.route)}\"` : ` data-from=\"${esc(e.from)}\" data-to=\"${esc(e.to)}\" stroke-dasharray=\"2 4\"`)\n\
-          + ` data-kind=\"${e.kind}\" class=\"${hot(e) ? 'text-primary' : e.kind === 'route' ? 'text-base-content/25' : 'text-base-content/50'}\"/>`;\n\
-        const two = (icon, first, second) => icon + `<span class=\"min-w-0 flex flex-col\"><span class=\"font-semibold [overflow-wrap:anywhere]\">${esc(first)}</span>`\n\
-          + (second ? `<span class=\"[overflow-wrap:anywhere]\">${esc(second)}</span>` : '') + '</span>';\n\
-        const box = html => `<span class=\"shrink-0 inline-flex items-center h-6\">${html}</span>`;\n\
-        const t = pick && c.byKey.get(pick.kind + ':' + pick.key), rt = pick?.kind === 'route' && c.pills.find(p => p.use === pick.key);\n\
-        const ln = pick?.kind === 'lane' && c.lanes.find(l => l.key === pick.key);\n\
-        const def = rt && this.setRouteDefs.find(d => d.key === rt.use);\n\
-        const short = repo => String(repo || '').split('/')[1] || repo;\n\
-        const repoLine = r => [r.hub ? 'the hub' : '', r.vis, r.read ? '' : 'not read', takes(r) ? 'enables ' + r.align.plugins.join(', ') : ''].filter(Boolean).join(' · ');\n\
-        const caption = rt ? two(box(ic('ph-arrow-right', 'text-xl text-primary')), (def?.label || rt.use) + ' · ' + rt.n, def?.gloss || '')\n\
-          : ln ? two(box(ic(ln.icon, 'text-xl text-primary')), ln.label + ' · ' + ln.n, ln.key === 'set' ? 'A plug marks one that enables a hub plugin.' : 'A line runs from the repository that declares each.')\n\
-          : t && t.kind === 'outpost' ? two(box(face(t)), t.row.title, 'Outpost · declared in ' + short(t.row.from))\n\
-          : t ? two(box(face({ ...t, row: { ...t.row, align: null } })), t.row.name, repoLine(t.row))\n\
-          : ic('ph-hand-tap', 'shrink-0 text-xl text-primary') + '<span>Tap a tile or a route</span>';\n\
-        return `<div class=\"flex flex-col gap-1 min-w-0\" data-diagram=\"map-reach-compact\">`\n\
-          + `<div class=\"relative shrink-0\" style=\"width:${c.w}px;height:${c.h}px\">` + c.lanes.map(laneHtml).join('')\n\
-          + `<svg class=\"absolute inset-0 pointer-events-none\" width=\"${c.w}\" height=\"${c.h}\" viewBox=\"0 0 ${c.w} ${c.h}\" aria-hidden=\"true\">` + c.edges.map(path).join('') + '</svg>'\n\
-          + c.pills.map(pill).join('') + c.tiles.map(tile).join('') + '</div>'\n\
-          + `<div class=\"flex items-start gap-1.5 min-h-12 min-w-0 text-base leading-6\" data-part=\"compact-caption\" aria-live=\"polite\">${caption}</div></div>`;\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
-      reachCompactClick(e){\n\
-        const tile = e.target.closest?.('[data-node]'), route = e.target.closest?.('[data-route-pick]'), lane = e.target.closest?.('[data-lane-pick]');\n\
-        if (!tile && !route && !lane) return;\n\
-        const i = tile ? tile.getAttribute('data-node').indexOf(':') : 0;\n\
-        const next = tile ? { kind: tile.getAttribute('data-node').slice(0, i), key: tile.getAttribute('data-node').slice(i + 1) }\n\
-          : route ? { kind: 'route', key: route.getAttribute('data-route-pick') } : { kind: 'lane', key: lane.getAttribute('data-lane-pick') };\n\
-        const same = this.reachPick && this.reachPick.kind === next.kind && this.reachPick.key === next.key;\n\
-        this.reachPick = same ? null : next;\n\
-        this.closeReachTip();\n\
-        if (same || next.kind === 'lane') return;\n\
-        const root = e.currentTarget;\n\
-        this.$nextTick(() => { const at = root.querySelector('[data-part=\"compact-caption\"]'); if (at) this.toggleReachTip(next.kind, next.key, at, true); });\n\
-      },\n\
-      reachEdgeClick(use){\n\
-        const el = this.$refs.reach?.querySelector('[data-reach-route=\"' + String(use).replace(/[^\\w-]/g, '') + '\"]');\n\
-        if (el) this.toggleReachTip('route', use, el);\n\
-      },\n\
-\n\
- \n\
- \n\
       get reachTipBody(){\n\
         const t = this.reachTip;\n\
         if (!t) return null;\n\
         const items = this.manifest?.items || [];\n\
         const n = (k, x) => x + ' ' + k + (x === 1 ? '' : 's');\n\
-\n\
-        const loc = (v) => { const m = String(v || '').match(/^[\\w.-]+\\/([\\w.-]+):(.+)$/);\n\
-          return m ? { loc: true, text: m[1] + ' · ' + m[2].replace(/\\//g, '/\\u200b') } : { loc: false, text: v || '' }; };\n\
-        if (t.kind === 'route') {\n\
-          const rows = items.filter(it => it.use === t.key);\n\
-          const def = this.setRouteDefs.find(d => d.key === t.key);\n\
-          const groups = Object.values(rows.reduce((a, it) => {\n\
-            const k = this.kindLabel(it);\n\
-            (a[k] ||= { kind: k.toLowerCase(), icon: this.kindIcon(it), rows: [] }).rows.push(it);\n\
-            return a;\n\
-          }, {})).sort((a, b) => b.rows.length - a.rows.length);\n\
-          return { kind: 'route', icon: 'ph-arrow-right', title: def?.label || t.key, badge: t.key, groups,\n\
-                   links: [{ label: 'Open in Distribution', icon: 'ph-package', text: 'Distribution', go: () => this.openRoute(t.key) }] };\n\
-        }\n\
-        if (t.kind === 'outpost') {\n\
-          const o = (this.outpostsReg?.outposts || []).find(x => x.id === t.key) || {};\n\
-          return { kind: 'outpost', icon: 'ph-flag-pennant', title: o.title || t.key, badge: '',\n\
-                   where: o.gloss || '', declared: loc(o.declared), observed: loc(o.observed),\n\
-                   check: loc(o.check).text, cadence: o.cadence || '', record: loc(o.record).text,\n\
-                   links: [{ label: 'Open in Outposts', icon: 'ph-flag-pennant', text: 'Outposts', go: () => this.setTab('outposts') }] };\n\
-        }\n\
         const r = (this.reachRepos || []).find(x => x.repo === t.key) || {};\n\
         const c = r.conf || {}, a = r.align;\n\
         const projects = (c.projects || []).length;\n\
@@ -49886,8 +49900,6 @@ function registerMapReach() {\n\
           if (r) { n.vis = r.private ? 'private' : 'public'; n.pushed = r.pushed_at || ''; }\n\
         }));\n\
       },\n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -49896,61 +49908,23 @@ function registerMapReach() {\n\
         if (!root || this.mapTab !== 'reach' || !root.offsetWidth) return;\n\
         const b = root.getBoundingClientRect();\n\
         const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect();\n\
-          return { l: r.left - b.left, r: r.right - b.left, t: r.top - b.top, bt: r.bottom - b.top,\n\
-                   cx: (r.left + r.right) / 2 - b.left, cy: (r.top + r.bottom) / 2 - b.top }; };\n\
-        const hub = box(root.querySelector('[data-reach-hub]'));\n\
-        const set = box(root.querySelector('[data-reach-set]'));\n\
-        if (!hub || !set) { this.reachPaths = []; return; }\n\
-        const side = set.l > hub.r + 8;\n\
-        const curve = (x1, y1, x2, y2) => side\n\
-          ? 'M' + x1 + ' ' + y1 + ' C' + (x1 + x2) / 2 + ' ' + y1 + ' ' + (x1 + x2) / 2 + ' ' + y2 + ' ' + x2 + ' ' + y2\n\
-          : 'M' + x1 + ' ' + y1 + ' C' + x1 + ' ' + (y1 + y2) / 2 + ' ' + x2 + ' ' + (y1 + y2) / 2 + ' ' + x2 + ' ' + y2;\n\
-        const paths = [];\n\
+          return { l: r.left - b.left, r: r.right - b.left, cy: (r.top + r.bottom) / 2 - b.top }; };\n\
+        const hub = box(root.querySelector('[data-reach-hub]')), paths = [];\n\
+        const curve = (a, z) => { const m = (a.r + z.l) / 2; return `M${a.r} ${a.cy}C${m} ${a.cy} ${m} ${z.cy} ${z.l} ${z.cy}`; };\n\
         for (const rt of this.reachRoutes) {\n\
           const lab = box(root.querySelector('[data-reach-route=\"' + rt.use + '\"]'));\n\
-          if (!lab) continue;\n\
+          if (!hub || !lab || lab.l < hub.r) continue;\n\
           const w = 1.5 + Math.sqrt(rt.n) * 0.6;\n\
-          const ty = Math.min(Math.max(lab.cy, set.t + 16), set.bt - 16);\n\
-          paths.push(side\n\
-            ? { key: 'a:' + rt.use, kind: 'route', route: rt.use, w, d: curve(hub.r, hub.cy, lab.l, lab.cy) }\n\
-            : { key: 'a:' + rt.use, kind: 'route', route: rt.use, w, d: curve(hub.cx, hub.bt, lab.cx, lab.t) });\n\
-\n\
- \n\
-\n\
- \n\
-          const takers = side && rt.use === 'plugin'\n\
-            ? (this.reachRepos || []).filter(r => !r.hub && r.align && (r.align.plugins || []).length) : [];\n\
-          const graded = side && rt.use === 'plugin' && (this.reachRepos || []).some(r => !r.hub && r.align);\n\
-          if (graded) {\n\
-            for (const r of takers) {\n\
-              const to = box(root.querySelector('[data-reach-repo=\"' + r.repo + '\"]'));\n\
-              if (to) paths.push({ key: 'b:plugin:' + r.repo, kind: 'route', route: rt.use, w: Math.max(2, w * 0.6),\n\
-                                   d: curve(lab.r, lab.cy, to.l, to.cy) });\n\
-            }\n\
-          } else paths.push(side\n\
-            ? { key: 'b:' + rt.use, kind: 'route', route: rt.use, w, d: curve(lab.r, lab.cy, set.l, ty) }\n\
-            : { key: 'b:' + rt.use, kind: 'route', route: rt.use, w, d: curve(lab.cx, lab.bt, lab.cx, set.t) });\n\
-        }\n\
-        if (side) for (const o of this.reachOutposts) {\n\
-          const from = box(root.querySelector('[data-reach-repo=\"' + o.from + '\"]'))\n\
-                    || (o.from === this.hub() ? hub : null);\n\
-          const to = box(root.querySelector('[data-reach-outpost=\"' + o.id + '\"]'));\n\
-          if (!from || !to) continue;\n\
-\n\
-\n\
-          const low = Math.max(set.bt, to.cy) + 28;\n\
-          paths.push({ key: 'o:' + o.id, kind: 'outpost', w: 1.5, d: o.from === this.hub()\n\
-            ? 'M' + hub.cx + ' ' + hub.bt + ' C' + hub.cx + ' ' + low + ' ' + (to.l - 90) + ' ' + low + ' ' + to.l + ' ' + to.cy\n\
-            : curve(from.r, from.cy, to.l, to.cy) });\n\
+          paths.push({ route: rt.use, w, d: curve(hub, lab) });\n\
+          if (rt.takers) for (const r of this.reachRepos.filter(x => this.reachTook(x))) {\n\
+            const to = box(root.querySelector('[data-reach-repo=\"' + r.repo + '\"]'));\n\
+            if (to) paths.push({ route: rt.use, w: Math.max(2, w * 0.6), d: curve(lab, to) });\n\
+          }\n\
         }\n\
         this.reachPaths = paths;\n\
       },\n\
       get reachSvg(){\n\
-        return this.reachPaths.map(p => '<path d=\"' + p.d + '\" fill=\"none\" stroke-linecap=\"round\" stroke-width=\"' + p.w + '\"'\n\
-          + (p.kind === 'route'\n\
-            ? ' data-route=\"' + String(p.route).replace(/[^\\w-]/g, '') + '\" class=\"cursor-pointer [pointer-events:visibleStroke] '\n\
-              + (this.reachHot === p.route ? 'stroke-current text-primary' : 'stroke-current text-base-content/20') + '\"'\n\
-            : ' stroke-dasharray=\"2 5\" class=\"stroke-current text-base-content/25\"') + '></path>').join('');\n\
+        return this.reachPaths.map(p => `<path d=\"${p.d}\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"${p.w}\" class=\"${p.route === this.reachUse ? 'text-primary' : 'text-base-content/25'}\"/>`).join('');\n\
       },\n\
       kindIcon(it){ return (KIND[it.kind] || KIND.doc).icon; },\n\
       kindLabel(it){ return (KIND[it.kind] || KIND.doc).label; },\n\
@@ -49989,9 +49963,7 @@ function registerMapReach() {\n\
           return this.setTab('skills');\n\
         }\n\
         if (owner.tab === 'agents') {\n\
-          this.agentSet = (this.agentsReg || []).find(a => a.path === it.path)?.team || 'critic';\n\
-          this.agentQ = String(it.path || '').split('/').pop().replace(/\\.md$/, '');\n\
-          return this.setTab('agents');\n\
+          return window.__app?.goMapItem?.('agents', String(it.path || '').split('/').pop().replace(/\\.md$/, ''));\n\
         }\n\
         if (owner.tab === 'docs') return window.__app?.goMapItem?.('docs', it.kind === 'doc' ? it.path : '');\n\
  \n\
@@ -50041,17 +50013,17 @@ function registerMapReach() {\n\
       outpostOwner(o){\n\
         const repo = String(o.declared || '').split(':')[0];\n\
         const p = this.outpostProject(o);\n\
-        if (p) return { name: p.label, img: window.__app?.projectIconSrc?.(repo, p) || '', mark: '',\n\
+        if (p) return { name: p.label, img: window.__app?.projectIconSrc?.(repo, p) || '',\n\
           outpost: !!p.powershellOutpost,\n\
           href: this.workAppUrl({ repo, path: p.path }, 'project', p.powershellOutpost ? 'outpost' : ''),\n\
           tip: 'The ' + p.label + ' project' + (p.powershellOutpost ? ', at its Outpost tab' : '') };\n\
         if (!repo || repo === window.__app?.DEFAULT_REPO) return null;\n\
         const name = repo.split('/').pop();\n\
-        return { name, img: this.repoMark(repo), mark: '', href: this.workAppUrl({ repo }, 'landing'),\n\
+        return { name, img: this.repoMark(repo), href: this.workAppUrl({ repo }, 'landing'),\n\
           tip: 'The ' + name + ' repository' };\n\
       },\n\
       outpostsReg: null,\n\
-      outpostsLoading: false,\n\
+      outpostsLoading: false, _outpostsRead: null,\n\
       outpostsErr: '',\n\
       accountObs: null,\n\
       outpostRead: {},\n\
@@ -50082,9 +50054,9 @@ function registerMapReach() {\n\
         this.setUse = same ? '' : use; this.setKind = same ? '' : kind;\n\
       },\n\
  \n\
- \n\
-      async loadOutposts(){\n\
-        if (this.outpostsReg || this.outpostsLoading) return;\n\
+      loadOutposts(){ return this._outpostsRead ||= this.readOutposts().finally(() => { this._outpostsRead = null; }); },\n\
+      async readOutposts(){\n\
+        if (this.outpostsReg) return;\n\
         this.outpostsLoading = true;\n\
         this.outpostsErr = '';\n\
         try {\n\
@@ -51416,7 +51388,7 @@ if (window.Alpine?.data) registerMapRelations();\n\
 else document.addEventListener('alpine:init', registerMapRelations);\n\
 (window.__mapParts = window.__mapParts || {}).relations = true;\n\
 ",
-  "lib/alpineComponents/map-set.js": " \n\
+  "lib/alpineComponents/map-set.js": "\n\
 \n\
  \n\
 \n\
@@ -51428,8 +51400,7 @@ else document.addEventListener('alpine:init', registerMapRelations);\n\
 function registerMapSet() {\n\
   Alpine.data('mapSet', function () {\n\
     const {\n\
-      useRef, esc, PROPS_VOCAB, mapToolbar, MAP_PANE, MACHINES_CSV, mapQuestionGrid, mapQuestionRow,\n\
-      mapQuestionOn, mapQuestionOff,\n\
+      useRef, PROPS_VOCAB, mapToolbar, MACHINES_CSV,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -51438,12 +51409,14 @@ function registerMapSet() {\n\
     const INTENTS_CSV = 'docs/intents.csv';\n\
     const DIRECT_TO_MAIN = 'docs/direct-to-main.csv';\n\
     const CREDENTIALS_CSV = 'docs/credentials.csv';\n\
+    const CAVEAT = key => `<p x-show=\"writersCaveat(${key})\" class=\"flex items-start gap-1.5 text-base font-medium\"><i class=\"ph ph-warning-circle mt-1 shrink-0\"></i><span x-text=\"writersCaveat(${key})\"></span></p>`;\n\
 \n\
+    const MACHINE_LINKS = `<span class=\"ml-auto flex gap-3 text-sm font-normal\"><template x-for=\"t in writersMachineTabs(g.machine)\" :key=\"t.tab\"><a :href=\"'?view=map&tab=' + t.tab\" :data-set-tab=\"t.tab\" @click.prevent=\"goAddr('?view=map&tab=' + t.tab)\" class=\"link link-primary\" x-text=\"t.name\"></a></template></span>`;\n\
+    const ROWS = 'grid grid-cols-1 @3xl:grid-cols-[4rem_4.5rem_4rem_minmax(0,1fr)_7rem_9.5rem_4rem]';\n\
  \n\
-\n\
     const writersCard = `\n\
               <template x-if=\"writersPicked\">\n\
-                <div class=\"rounded-box border border-base-300 p-4 flex flex-col gap-3\">\n\
+                <div class=\"rounded-box border border-primary p-4 flex flex-col gap-3 scroll-mt-28\" data-part=\"detail\">\n\
                   <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
                     <h3 class=\"text-lg font-semibold\" x-text=\"writersPicked.name\"></h3>\n\
                     <span class=\"badge badge-sm badge-ghost\" x-text=\"writersVocab('kind', writersPicked.kind, 'label')\"\n\
@@ -51452,22 +51425,22 @@ function registerMapSet() {\n\
                        class=\"sm:ml-auto font-mono text-xs text-base-content/50 hover:text-primary break-all\" x-text=\"writersPicked.defined_in\"></a>\n\
                   </div>\n\
                   <p class=\"text-base\" x-text=\"writersPicked.gloss\"></p>\n\
-                  <dl class=\"grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm\">\n\
+                  <dl class=\"grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-base\">\n\
                     <template x-for=\"f in writersFacts(writersPicked)\" :key=\"f.k\">\n\
                       <div class=\"contents\">\n\
-                        <dt class=\"text-base-content/50\" x-text=\"f.k\"></dt>\n\
+                        <dt class=\"text-base-content/60\" x-text=\"f.k\"></dt>\n\
                         <dd :class=\"f.warn && 'text-warning'\">\n\
                           <span x-text=\"f.text\"></span>\n\
                           <template x-for=\"(o, i) in f.writers || []\" :key=\"o.writer\">\n\
-                            <span><button type=\"button\" class=\"link link-hover\" @click=\"writersTap(o.writer)\" x-text=\"o.name\"></button><span x-text=\"i < f.writers.length - 1 ? ', ' : ''\"></span></span>\n\
+                            <span><button type=\"button\" class=\"link link-primary cursor-pointer\" @click=\"writersPick = o.writer\" x-text=\"o.name\"></button><span x-text=\"i < f.writers.length - 1 ? ', ' : ''\"></span></span>\n\
                           </template>\n\
                           <span x-show=\"f.after\" class=\"text-base-content/60\" x-text=\"f.after\"></span>\n\
                         </dd>\n\
                       </div>\n\
                     </template>\n\
                   </dl>\n\
-                  <div x-show=\"writersMainPaths(writersPicked).length\" class=\"text-sm\">\n\
-                    <div class=\"text-base-content/50 mb-1\">Sets on main directly <a x-blob=\"peek(DIRECT_TO_MAIN)\" class=\"font-mono text-xs hover:text-primary\" x-text=\"'(' + DIRECT_TO_MAIN + ')'\"></a></div>\n\
+                  <div x-show=\"writersMainPaths(writersPicked).length\" class=\"text-base\">\n\
+                    <div class=\"text-base-content/60 mb-1\">Changes on main directly <a x-blob=\"peek(DIRECT_TO_MAIN)\" class=\"font-mono text-xs hover:text-primary\" x-text=\"'(' + DIRECT_TO_MAIN + ')'\"></a></div>\n\
                     <template x-for=\"d in writersMainPaths(writersPicked)\" :key=\"d.process\">\n\
                       <div class=\"flex items-baseline gap-2 flex-wrap min-w-0\">\n\
                         <span class=\"font-medium\" x-text=\"d.process\"></span>\n\
@@ -51498,14 +51471,8 @@ function registerMapSet() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-          <section x-show=\"mapTab==='set'\" x-effect=\"writersIntent; mapTab === 'set' && writersReg && propsReg && $nextTick(() => writersMeasure())\">\n\
-            ${mapToolbar(`<span class=\"flex items-center gap-1.5\"><svg width=\"24\" height=\"6\" aria-hidden=\"true\" class=\"text-base-content/40\"><path d=\"M2 3H22\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>starts it, or receives what it sets</span>\n\
-              <span class=\"flex items-center gap-1.5\"><svg width=\"24\" height=\"6\" aria-hidden=\"true\" class=\"text-base-content/40\"><path d=\"M2 3H22\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-dasharray=\"2 4\"/></svg>one writer starts another</span>\n\
-              <span class=\"flex items-center gap-1.5\"><svg width=\"24\" height=\"6\" aria-hidden=\"true\" class=\"text-base-content/40\"><path d=\"M2 3H22\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-dasharray=\"7 4\"/></svg>found by polling</span>`)}\n\
-\n\
+          <section x-show=\"mapTab==='set'\">\n\
+            ${mapToolbar('')}\n\
             <div x-show=\"writersLoading && !writersReg\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
@@ -51515,110 +51482,64 @@ function registerMapSet() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"writersReg\" class=\"min-w-0 mb-6 flex flex-col gap-3\" data-pattern=\"figure\" data-at=\"diagram-map-set-machines\"\n\
-                 @click=\"writersCompactClick($event)\">\n\
-              <div class=\"min-w-0 overflow-x-auto\" x-html=\"writersCompactHtml\"></div>\n\
-              <div x-show=\"writersFrom === 'compact'\">${writersCard}</div>\n\
-            </div>\n\
-            <div x-ref=\"writersFit\" class=\"min-w-0\" data-pattern=\"figure\" :class=\"writersStacked && 'flex flex-col'\"\n\
-                 :style=\"writersStacked && writersFitH ? 'height:' + writersFitH + 'px' : ''\">\n\
-            <div x-ref=\"writersBody\" class=\"min-w-0\" data-at=\"diagram-map-set-writers\" :class=\"writersStacked && 'flex-1 min-h-0 overflow-y-auto overscroll-contain pb-4'\">\n\
-            <div x-ref=\"writers\" x-show=\"writersReg\" data-part=\"list\" data-diagram=\"map-set-writers\" @click.capture=\"writersFrom = ''\"\n\
-                 x-init=\"window.ResizeObserver && new ResizeObserver(() => writersMeasure()).observe($el)\"\n\
-                 class=\"relative grid grid-cols-1 gap-y-6 @3xl:gap-y-0 @3xl:grid-cols-[minmax(8rem,auto)_minmax(4rem,1fr)_minmax(17rem,auto)_minmax(4rem,1fr)_minmax(10rem,auto)]\">\n\
-\n\
-              <svg class=\"absolute inset-0 w-full h-full overflow-visible pointer-events-none\" aria-hidden=\"true\" x-html=\"writersSvg\"></svg>\n\
-\n\
-              <div class=\"relative @3xl:col-start-1 @3xl:self-center flex flex-col gap-2\">\n\
-                <h3 class=\"text-sm font-semibold text-base-content/50\">What starts it</h3>\n\
-                <div class=\"flex flex-row flex-wrap gap-2 @3xl:flex-col\">\n\
-                  <template x-for=\"s in WRITERS_STARTS\" :key=\"s\">\n\
-                    <div class=\"contents\">\n\
-                    <button type=\"button\" :data-set-start=\"s\" @click=\"writersTap('start:' + s)\"\n\
-                            @mouseenter=\"writersHot = 'start:' + s\" @mouseleave=\"writersHot = ''\"\n\
-                            :aria-pressed=\"writersPick === 'start:' + s\" :data-title-tip=\"writersVocab('starts', s, 'gloss')\"\n\
-                            class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left transition-colors\"\n\
-                            :class=\"[writersLit('start:' + s) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim('start:' + s) && 'opacity-40']\">\n\
-                      <i class=\"ph text-lg text-base-content/60\" :class=\"WRITERS_ICON[s]\"></i>\n\
-                      <span class=\"text-base\" x-text=\"writersVocab('starts', s, 'label')\"></span>\n\
-                    </button>\n\
-                    <p x-show=\"writersCaveat('start:' + s)\" class=\"flex items-start gap-1.5 px-3 text-sm text-primary w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat('start:' + s)\"></span></p>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
-              </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-3 flex flex-col gap-3\">\n\
-                <h3 class=\"text-sm font-semibold text-base-content/50\">What sets, by the machine it runs on</h3>\n\
-                <template x-for=\"g in writersByMachine\" :key=\"g.machine || 'browser'\">\n\
-                  <div class=\"rounded-box border border-base-300 bg-base-200/40 p-2 flex flex-col gap-1.5\" data-part=\"item\">\n\
-                    <div class=\"flex items-center gap-1.5 px-1 text-sm text-base-content/60\" :data-title-tip=\"writersVocab('machine', g.machine, 'gloss')\">\n\
-                      <i class=\"ph\" :class=\"g.icon\"></i><span x-text=\"writersVocab('machine', g.machine, 'label')\"></span>\n\
-                    </div>\n\
-                    <template x-for=\"r in g.writers\" :key=\"r.writer\">\n\
-                      <div class=\"contents\">\n\
-                      <button type=\"button\" :data-writer=\"r.writer\" @click=\"writersTap(r.writer)\"\n\
-                              @mouseenter=\"writersHot = r.writer\" @mouseleave=\"writersHot = ''\" :aria-pressed=\"writersPick === r.writer\"\n\
-                              class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left transition-colors\"\n\
-                              :class=\"[writersPick === r.writer ? 'border-primary bg-primary/10' : writersLit(r.writer) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim(r.writer) && 'opacity-40']\">\n\
-                        <i class=\"ph text-base text-base-content/50\" :class=\"WRITERS_ICON[r.kind]\"\n\
-                           :data-title-tip=\"writersVocab('kind', r.kind, 'label')\"></i>\n\
-                        <span class=\"text-base\" x-text=\"r.name\"></span>\n\
-                        <span x-show=\"r.model\" class=\"badge badge-sm badge-ghost ml-auto\" x-text=\"writersVocab('model', r.model, 'label')\"></span>\n\
-                      </button>\n\
-                      <p x-show=\"writersCaveat(r.writer)\" class=\"flex items-start gap-1.5 px-3 text-sm text-primary w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat(r.writer)\"></span></p>\n\
-                      </div>\n\
-                    </template>\n\
-                  </div>\n\
+            <div x-show=\"writersReg\" class=\"@container/set\"><div class=\"grid grid-cols-1 @5xl/set:grid-cols-[minmax(0,1fr)_minmax(22rem,30rem)] gap-x-8 gap-y-4 items-start\">\n\
+            <label class=\"@5xl/set:hidden flex items-center gap-2\" x-show=\"writersIntents.length\">\n\
+              <i class=\"ph ph-question text-xl text-primary\" aria-hidden=\"true\"></i>\n\
+              <select class=\"select w-full min-w-0 flex-1 text-base truncate pr-9\" aria-label=\"How do I\" @change=\"writersWant($event.target.value)\">\n\
+                <option value=\"\" :selected=\"!writersIntent\">How do I…</option>\n\
+                <template x-for=\"i in writersIntents\" :key=\"i.intent\"><option :value=\"i.intent\" :selected=\"writersIntent === i.intent\" x-text=\"writersAsk(i)\"></option></template>\n\
+              </select>\n\
+            </label>\n\
+            <div class=\"min-w-0\" data-at=\"set-writers\">\n\
+            <div class=\"@container min-w-0\" data-part=\"list\">\n\
+              <div class=\"hidden @3xl:grid ${ROWS} sticky top-0 z-10 bg-base-100 border-b border-base-300 py-1.5 items-end text-base\">\n\
+                <span class=\"col-span-3 px-1 text-sm text-base-content/60\">What starts it</span><span class=\"px-2 text-sm text-base-content/60\">What changes a repository, by the machine it runs on</span><span class=\"col-span-3 px-1 text-sm text-base-content/60\">Where its changes go</span>\n\
+                <template x-for=\"k in WRITERS_ENDS\" :key=\"k\">\n\
+                  <button type=\"button\" @click=\"writersTap(k)\" :aria-pressed=\"writersPick === k ? 'true' : 'false'\" :data-title-tip=\"writersEnd(k).gloss\"\n\
+                          class=\"flex flex-col items-center gap-0.5 rounded-lg px-1 py-1 cursor-pointer hover:text-primary\" :class=\"[writersLit(k) && 'bg-primary/10 text-primary', k === 'dest:local' && 'col-start-5']\">\n\
+                    <i class=\"ph text-xl\" :class=\"writersEnd(k).icon\"></i><span x-text=\"writersEnd(k).label\"></span></button>\n\
                 </template>\n\
               </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-5 @3xl:self-center flex flex-col gap-2\">\n\
-                <h3 class=\"text-sm font-semibold text-base-content/50\">Where it sets</h3>\n\
-                <div class=\"flex flex-row flex-wrap items-center gap-2 @3xl:flex-col @3xl:items-stretch\">\n\
-                  <template x-for=\"d in WRITERS_DESTS\" :key=\"d\">\n\
-                    <div class=\"contents\">\n\
-                      <button type=\"button\" :data-set-dest=\"d\" @click=\"writersTap('dest:' + d)\"\n\
-                              @mouseenter=\"writersHot = 'dest:' + d\" @mouseleave=\"writersHot = ''\"\n\
-                              :aria-pressed=\"writersPick === 'dest:' + d\" :data-title-tip=\"writersVocab('sets_on', d, 'gloss')\"\n\
-                              class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left transition-colors\"\n\
-                              :class=\"[writersLit('dest:' + d) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim('dest:' + d) && 'opacity-40']\">\n\
-                        <i class=\"ph text-lg text-base-content/60\" :class=\"WRITERS_ICON[d]\"></i>\n\
-                        <span class=\"text-base\" :class=\"d === 'main' && 'font-mono'\" x-text=\"writersVocab('sets_on', d, 'label')\"></span>\n\
-                      </button>\n\
-                      <span x-show=\"d === 'branch'\" class=\"flex items-center gap-1 px-2 text-xs text-base-content/50\">\n\
-                        <i class=\"ph ph-arrow-down\"></i>merged by a pull request</span>\n\
-                      <p x-show=\"writersCaveat('dest:' + d)\" class=\"flex items-start gap-1.5 px-3 text-sm text-primary w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat('dest:' + d)\"></span></p>\n\
+              <template x-for=\"g in writersByMachine\" :key=\"g.machine || 'browser'\">\n\
+                <div :class=\"!g.writers.some(r => writersLit(r.writer)) && writersIntent && '@max-3xl:hidden'\">\n\
+                  <h3 class=\"flex items-center gap-2 px-1 pt-4 pb-1 text-base font-semibold border-b border-base-300/70\"><i class=\"ph text-xl text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"writersVocab('machine', g.machine, 'label')\"></span>${MACHINE_LINKS}</h3>\n\
+                  <template x-for=\"r in g.writers\" :key=\"r.writer\">\n\
+                    <div class=\"${ROWS} items-center border-b border-base-300/70 py-2 @3xl:py-1.5 px-1 @3xl:px-0 text-base cursor-pointer hover:bg-base-200/60\" data-part=\"item\" :data-writer-row=\"r.writer\"\n\
+                         @click=\"writersTap(r.writer)\" :class=\"[writersPick === r.writer ? 'bg-primary/10' : '', writersDim(r.writer) && 'opacity-35 @max-3xl:hidden']\">\n\
+                      <template x-for=\"k in WRITERS_ENDS.slice(0, 3)\" :key=\"k\"><span class=\"hidden @3xl:flex justify-center\">\n\
+                        <i x-show=\"writersHas(r, k)\" class=\"ph text-xl\" :class=\"[writersEnd(k).icon, writersOn(r, k) ? 'text-primary' : writersIntent ? 'text-base-content/30' : 'text-base-content/70']\" :aria-label=\"writersEnd(k).label\"></i></span></template>\n\
+                      <div class=\"min-w-0 @3xl:px-2\">\n\
+                        <button type=\"button\" class=\"flex items-center gap-2 text-left font-medium cursor-pointer\" :aria-pressed=\"writersPick === r.writer ? 'true' : 'false'\" data-part=\"title\">\n\
+                          <i class=\"ph text-lg text-base-content/60\" :class=\"WRITERS_ICON[r.kind]\" :data-title-tip=\"writersVocab('kind', r.kind, 'label')\"></i>\n\
+                          <span :class=\"writersPick && writersPick !== r.writer && !writersPick.includes(':') && writersLit(r.writer) && 'text-primary'\" x-text=\"r.name\"></span><span x-show=\"r.model\" class=\"badge badge-ghost\" x-text=\"writersVocab('model', r.model, 'label')\"></span></button>\n\
+                        <div x-show=\"r.started_by_writer.length\" class=\"hidden @3xl:block pl-6.5\" :class=\"writersIntent && writersLit(r.writer) && r.started_by_writer.some(id => writersLit(id)) ? 'text-primary' : 'text-base-content/60'\" x-text=\"writersAfter(r)\"></div>\n\
+                        <div class=\"@3xl:hidden flex flex-wrap items-center gap-x-1.5 pl-6.5 text-base-content/70\">\n\
+                          <span x-text=\"[...r.starts.map(x => writersVocab('starts', x, 'label')), ...r.started_by_writer.map(x => writersName(x))].join(', ')\"></span>\n\
+                          <i class=\"ph ph-arrow-right text-primary\" aria-hidden=\"true\"></i>\n\
+                          <span x-text=\"r.sets_on.map(x => writersEnd('dest:' + x).label).join(', ')\"></span></div>\n\
+                        ${CAVEAT('r.writer')}\n\
+                        <template x-for=\"k in WRITERS_ENDS\" :key=\"k\"><div x-show=\"writersIntent && writersOn(r, k)\">${CAVEAT('k')}</div></template>\n\
+                      </div>\n\
+                      <template x-for=\"k in WRITERS_ENDS.slice(3)\" :key=\"k\"><span class=\"hidden @3xl:flex justify-center\">\n\
+                        <i x-show=\"writersHas(r, k)\" class=\"ph text-xl\" :class=\"[writersEnd(k).icon, writersOn(r, k) ? 'text-primary' : writersIntent ? 'text-base-content/30' : 'text-base-content/70']\" :aria-label=\"writersEnd(k).label\"></i></span></template>\n\
+                      <template x-if=\"writersPick === r.writer\"><div class=\"@5xl/set:hidden col-span-full pt-2 cursor-auto\" @click.stop>${writersCard}</div></template>\n\
                     </div>\n\
                   </template>\n\
                 </div>\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-            <div x-show=\"writersReg\" class=\"mt-6\">\n\
-              <p x-show=\"!writersPicked\" class=\"text-sm text-base-content/50\">Pick one to see what starts it, what it starts, and where it sets.</p>\n\
-              <div x-show=\"writersFrom !== 'compact'\">${writersCard}</div>\n\
+              </template>\n\
             </div>\n\
             </div>\n\
-            <div x-show=\"writersReg && writersIntents.length\" class=\"min-w-0\" data-at=\"set-intents\"\n\
-                 :class=\"writersStacked ? 'shrink-0 max-h-[40%] overflow-y-auto overscroll-contain border-t border-base-300 pt-1' : 'mt-8'\">\n\
-              <div class=\"${mapQuestionGrid}\">\n\
+            <div class=\"hidden @5xl/set:flex flex-col gap-6 min-w-0 sticky top-28 max-h-[calc(100dvh-10rem)] overflow-y-auto\" data-set-side>\n\
+              <div x-show=\"writersIntents.length\" class=\"flex flex-col gap-0.5\" data-at=\"set-intents\">\n\
+                <h3 class=\"px-3 pb-1 text-base font-semibold\">How do I…</h3>\n\
                 <template x-for=\"i in writersIntents\" :key=\"i.intent\">\n\
                   <button type=\"button\" @click=\"writersWant(i.intent)\" :data-intent=\"i.intent\" :aria-pressed=\"writersIntent === i.intent\"\n\
-                          class=\"${mapQuestionRow}\" :class=\"writersIntent === i.intent ? '${mapQuestionOn}' : '${mapQuestionOff}'\" x-text=\"i.label\"></button>\n\
+                          class=\"rounded-lg px-3 py-1.5 text-left text-base cursor-pointer\" :class=\"writersIntent === i.intent ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-base-200'\" x-text=\"writersAsk(i)\"></button>\n\
                 </template>\n\
               </div>\n\
+              ${writersCard}\n\
             </div>\n\
-            </div>\n\
+            </div></div>\n\
           </section>\n\
       `,\n\
 \n\
@@ -51634,22 +51555,19 @@ function registerMapSet() {\n\
       writersReg: null,\n\
       writersLoading: false,\n\
       writersErr: '',\n\
-      writersHot: '',\n\
       writersPick: '',\n\
-      writersPaths: [],\n\
       writersIntents: [],\n\
+\n\
+      writersAsk(i){ return i.label.replace(/^How do I /, ''); },\n\
 \n\
 \n\
       writersIntent: (q => q.get('view') === 'map' && q.get('tab') === 'set' && q.get('setintent') || '')(new URLSearchParams(location.search)),\n\
-      writersStacked: false,\n\
-      writersFitH: 0,\n\
+      WRITERS_ENDS: ['start:you', 'start:event', 'start:time', 'dest:local', 'dest:branch', 'dest:main'],\n\
       DIRECT_TO_MAIN,\n\
       writersMain: [],\n\
  \n\
       writersMachines: [],\n\
       writersCredentials: [],\n\
-      WRITERS_STARTS: ['you', 'event', 'time'],\n\
-      WRITERS_DESTS: ['local', 'branch', 'main'],\n\
       WRITERS_ICON: {\n\
         you: 'ph-user', event: 'ph-lightning', time: 'ph-clock',\n\
         local: 'ph-hard-drives', branch: 'ph-git-branch', main: 'ph-git-commit',\n\
@@ -51661,9 +51579,10 @@ function registerMapSet() {\n\
         this.writersErr = '';\n\
         try {\n\
           const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
+\n\
+          const lost = [], maybe = p => gh.get(p).catch(e => { if (e?.status !== 404) { lost.push(p); window.__note?.(e, { where: 'Map: Writers', why: p }); } return null; });\n\
           const [f, dtm, wants, ven, cred] = await Promise.all([gh.get(WRITERS_CSV), gh.get(DIRECT_TO_MAIN),\n\
-                                                                gh.get(INTENTS_CSV).catch(() => null), gh.get(MACHINES_CSV).catch(() => null),\n\
-                                                                gh.get(CREDENTIALS_CSV).catch(() => null)]);\n\
+                                                                maybe(INTENTS_CSV), maybe(MACHINES_CSV), maybe(CREDENTIALS_CSV)]);\n\
           const rows = window.Csv.rows(f.text).map(r => ({\n\
             ...r,\n\
             starts: window.Csv.list(r.starts),\n\
@@ -51687,7 +51606,10 @@ function registerMapSet() {\n\
 \n\
           this.writersIntents = wants ? window.Csv.rows(wants.text).map(r => ({ ...r, steps: window.Csv.list(r.path) })) : [];\n\
           if (wants) window.SourcePeek?.seed(this.peek(INTENTS_CSV), wants.text);\n\
+\n\
+          if (innerWidth >= 1280 && !this.writersIntent && !this.writersPick) this.writersPick = rows[0].writer || '';\n\
           this.writersReg = rows;\n\
+          if (lost.length) this.writersErr = 'Could not be read: ' + lost.join(', ');\n\
         } catch (e) {\n\
           this.writersErr = 'Writers load failed: ' + (e?.message || e);\n\
         } finally { this.writersLoading = false; }\n\
@@ -51712,183 +51634,61 @@ function registerMapSet() {\n\
                 { machine: '', icon: 'ph-browser', writers: rows.filter(r => !r.machine) }]\n\
           .filter(g => g.writers.length);\n\
       },\n\
+      writersMachineTabs(key){\n\
+        const m = this.writersMachines.find(v => v.machine === key);\n\
+        return [this.tabLedes?.[key] && { tab: key, name: 'Its own tab' }, m?.runners?.length && { tab: 'scheduled', name: 'Scheduled tasks' }].filter(Boolean);\n\
+      },\n\
       get writersPicked(){ return (this.writersReg || []).find(r => r.writer === this.writersPick) || null; },\n\
-      writersTap(key){ this.writersIntent = ''; this.writersPick = this.writersPick === key ? '' : key; },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      writersFrom: '',\n\
-      writersLane: null,\n\
-      get writersCompact(){\n\
-        const rows = this.writersReg;\n\
-        if (!rows) return null;\n\
-        const T = { tile: 36, gap: 18, pad: 4, icon: 28, top: 10, foot: 6, lane: 6 };\n\
-        const page = rows.some(r => !r.machine);\n\
-        const lanes = [...this.writersMachines.map(v => ({ key: v.machine, label: v.label || v.machine, icon: v.icon || 'ph-desktop', note: v.gloss || '', runners: window.Csv.list(v.runners || '') })),\n\
-          ...(page ? [{ key: '', label: this.writersVocab('machine', '', 'label'), icon: 'ph-browser', note: this.writersVocab('machine', '', 'gloss') }] : [])];\n\
-        const startsOf = id => rows.filter(o => o.started_by_writer.includes(id)).map(o => o.writer);\n\
-        const at = new Map();\n\
-        lanes.forEach((l, li) => {\n\
-          const mine = rows.filter(r => (r.machine || '') === l.key), taken = new Set();\n\
-          const place = (r, c) => { taken.add(c); at.set(r.writer, { li, col: c }); };\n\
-          const free = () => { let c = 0; while (taken.has(c)) c++; return c; };\n\
- \n\
- \n\
-          const rest = [];\n\
-          for (const r of mine) {\n\
-            const c = [...r.started_by_writer, ...startsOf(r.writer)].map(id => at.get(id)).find(p => p && p.li !== li)?.col;\n\
-            if (c != null && !taken.has(c)) place(r, c); else rest.push(r);\n\
-          }\n\
- \n\
-          const leads = r => startsOf(r.writer).some(id => mine.some(m => m.writer === id));\n\
-          for (const r of [...rest.filter(leads), ...rest.filter(r => !leads(r))]) place(r, free());\n\
-          l.n = mine.length;\n\
-        });\n\
-        const cols = Math.max(1, ...[...at.values()].map(p => p.col + 1));\n\
-        const x0 = T.pad + T.icon + T.pad, w = x0 + cols * T.tile + (cols - 1) * T.gap + T.pad, laneH = T.top + T.tile + T.foot;\n\
-        lanes.forEach((l, i) => Object.assign(l, { x: 0, y: i * (laneH + T.lane), w, h: laneH }));\n\
-        const tiles = rows.map(r => { const p = at.get(r.writer), l = lanes[p.li];\n\
-          return { id: r.writer, row: r, li: p.li, col: p.col, x: x0 + p.col * (T.tile + T.gap), y: l.y + T.top, size: T.tile }; });\n\
-        const byId = new Map(tiles.map(t => [t.id, t]));\n\
-        const arrows = [];\n\
-        for (const b of tiles) for (const id of b.row.started_by_writer) {\n\
-          const a = byId.get(id);\n\
-          if (!a) continue;\n\
-          const A = { cx: a.x + T.tile / 2, cy: a.y + T.tile / 2, r: a.x + T.tile, b: a.y + T.tile }, B = { cx: b.x + T.tile / 2, cy: b.y + T.tile / 2, r: b.x + T.tile, b: b.y + T.tile };\n\
-          const s = Math.sign(b.col - a.col), bl = lanes[b.li];\n\
-          let d;\n\
-          if (a.li === b.li) d = Math.abs(b.col - a.col) === 1\n\
-            ? `M${s > 0 ? A.r + 1 : a.x - 1} ${A.cy}H${s > 0 ? b.x - 3 : B.r + 3}`\n\
-            : `M${A.cx + s * 8} ${a.y - 1}V${bl.y + 3}H${B.cx - s * 8}V${b.y - 3}`;\n\
-          else if (a.li < b.li) d = a.col === b.col ? `M${A.cx} ${A.b + 1}V${b.y - 3}` : `M${A.cx} ${A.b + 1}V${bl.y - 3}H${B.cx}V${b.y - 3}`;\n\
-          else d = a.col === b.col ? `M${A.cx} ${a.y - 1}V${B.b + 3}` : `M${A.cx} ${a.y - 1}V${bl.y + bl.h + 3}H${B.cx}V${B.b + 3}`;\n\
-          arrows.push({ from: a.id, to: b.id, style: b.row.polls ? 'poll' : 'starts', d });\n\
-        }\n\
-        return { w, h: lanes.length * (laneH + T.lane) - T.lane, lanes, tiles, arrows, T };\n\
-      },\n\
-      get writersCompactHtml(){\n\
-        const c = this.writersCompact;\n\
-        if (!c) return '';\n\
-        const lane = this.writersLane, sel = lane == null && this.writersFrom === 'compact' ? this.writersPick : '';\n\
-        const ic = (name, cls, fill) => `<i class=\"${fill ? 'ph-fill' : 'ph'} ${name} ${cls}\" aria-hidden=\"true\"></i>`;\n\
-        const v = (p, x) => this.writersVocab(p, x, 'label');\n\
- \n\
-        const MARKS = { you: ['-top-1.5 -right-1.5', 'text-base-content/70', false], event: ['-top-1.5 -left-1.5', 'text-warning', true], time: ['-bottom-1.5 -right-1.5', 'text-info', true] };\n\
-        const face = (k, cls) => ic(this.WRITERS_ICON[k] || 'ph-circle', cls);\n\
-        const marks = r => r.starts.filter(k => MARKS[k]).map(k => `<span class=\"absolute ${MARKS[k][0]} inline-flex rounded-full bg-base-100\" data-part=\"start\" data-start=\"${k}\">`\n\
-          + ic(this.WRITERS_ICON[k] || 'ph-circle', 'text-sm ' + MARKS[k][1], MARKS[k][2]) + '</span>').join('');\n\
-        const glyphs = r => face(r.kind, 'text-xl text-base-content/80') + marks(r);\n\
-        const tile = t => `<button type=\"button\" data-node=\"${esc(t.id)}\" data-part=\"tile\" aria-pressed=\"${sel === t.id}\" aria-label=\"${esc(t.row.name)}\" data-title-tip=\"${esc(t.row.name)}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg border border-base-300 bg-base-100 cursor-pointer transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${t.x}px;top:${t.y}px;width:${t.size}px;height:${t.size}px\">${glyphs(t.row)}</button>`;\n\
-        const laneHtml = l => `<div class=\"absolute rounded-box bg-base-200/70\" data-part=\"lane\" data-lane=\"${esc(l.key)}\" style=\"left:${l.x}px;top:${l.y}px;width:${l.w}px;height:${l.h}px\"></div>`\n\
-          + `<button type=\"button\" data-lane-pick=\"${esc(l.key)}\" aria-pressed=\"${lane === l.key}\" data-title-tip=\"${esc(l.label)}\" aria-label=\"${esc(l.label)}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:bg-primary/15 aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${l.x + c.T.pad}px;top:${l.y + c.T.top}px;width:${c.T.icon}px;height:${c.T.tile}px\">${ic(l.icon, 'text-xl ' + (l.n ? 'text-primary' : 'text-base-content/40'))}</button>`;\n\
-        const arrow = a => { const on = sel && (a.from === sel || a.to === sel);\n\
-          return `<path d=\"${a.d}\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"${on ? 2 : 1.5}\" stroke-linejoin=\"round\" stroke-linecap=\"round\" stroke-dasharray=\"${a.style === 'poll' ? '7 4' : '2 4'}\"`\n\
-            + ` class=\"${on ? 'text-primary' : 'text-base-content/60'}\" marker-end=\"url(#set-machines-arrow)\"/>`; };\n\
-        const two = (icon, first, second, more = '') => icon + `<span class=\"min-w-0 flex flex-col\"><span class=\"font-semibold [overflow-wrap:anywhere]\">${esc(first)}</span>`\n\
-          + (second ? `<span class=\"[overflow-wrap:anywhere]\">${esc(second)}</span>` : '') + more + '</span>';\n\
-        const keyPick = String(lane || '').startsWith('key:') ? lane.slice(4).split(':') : null;\n\
-        const r = sel && c.tiles.find(t => t.id === sel)?.row, ln = lane != null && !keyPick && c.lanes.find(l => l.key === lane);\n\
-        const by = r && [...r.starts.map(s => v('starts', s)), ...r.started_by_writer.map(id => this.writersName(id))].join(', ');\n\
-\n\
- \n\
- \n\
-\n\
-        const tabs = ln ? [...(this.tabLedes?.[ln.key] ? [[ln.key, 'Its own tab']] : []), ...(ln.runners?.length ? [['scheduled', 'Scheduled tasks']] : [])] : [];\n\
-        const links = tabs.map(([tab, text]) => `<a href=\"?view=map&tab=${esc(tab)}\" data-set-tab=\"${esc(tab)}\" class=\"link link-primary\">${esc(text)}</a>`).join(' · ');\n\
- \n\
-        const keyIcon = (p, k) => p === 'kind' ? face(k, 'text-xl text-base-content/80') : ic(this.WRITERS_ICON[k] || 'ph-circle', 'text-base ' + MARKS[k][1], MARKS[k][2]);\n\
-        const chip = (p, k) => `<button type=\"button\" data-lane-pick=\"key:${p}:${k}\" aria-pressed=\"${lane === 'key:' + p + ':' + k}\" aria-label=\"${esc(v(p, k))}\" data-title-tip=\"${esc(v(p, k))}\"`\n\
-          + ` class=\"inline-flex items-center justify-center h-8 w-8 rounded-lg cursor-pointer transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:bg-primary/15 aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\">${keyIcon(p, k)}</button>`;\n\
-        const key = `<div class=\"flex items-center gap-1 text-sm text-base-content/60\" data-part=\"key\" style=\"width:${c.w}px\"><span class=\"mr-1\">Key</span>`\n\
-          + ['agent', 'process', 'person'].map(k => chip('kind', k)).join('') + '<span class=\"mx-1 h-5 border-l border-base-300\"></span>' + this.WRITERS_STARTS.map(k => chip('starts', k)).join('') + '</div>';\n\
-        const caption = keyPick ? two(`<span class=\"shrink-0 inline-flex items-center h-6\">${keyIcon(...keyPick)}</span>`, (keyPick[0] === 'kind' ? 'A tile\\'s icon: ' : 'A mark at a tile\\'s corner: started by ') + v(...keyPick), this.writersVocab(...keyPick, 'gloss'))\n\
-          : ln ? two(ic(ln.icon, 'shrink-0 text-xl text-primary'), ln.label + (ln.n ? '' : ': no writer runs here'), ln.note, links ? `<span>${links}</span>` : '')\n\
-          : r ? two(`<span class=\"shrink-0 inline-flex items-center h-6\">${face(r.kind, 'text-xl text-base-content/80')}</span>`, r.name,\n\
-              (by ? 'Started by ' + by + (r.polls ? ', found by polling' : '') + ' · ' : '') + 'sets on ' + r.sets_on.map(w => v('sets_on', w)).map(x => x.charAt(0).toLowerCase() + x.slice(1)).join(', '))\n\
-          : ic('ph-hand-tap', 'shrink-0 text-xl text-primary') + '<span>Tap a tile for the writer, or a lane\\'s icon for the machine</span>';\n\
-        return `<div class=\"flex flex-col gap-1 min-w-0\" data-diagram=\"map-set-machines\">` + key\n\
-          + `<div class=\"relative shrink-0\" style=\"width:${c.w}px;height:${c.h}px\">` + c.lanes.map(laneHtml).join('')\n\
-          + `<svg class=\"absolute inset-0 pointer-events-none\" width=\"${c.w}\" height=\"${c.h}\" viewBox=\"0 0 ${c.w} ${c.h}\" aria-hidden=\"true\">`\n\
-          + '<defs><marker id=\"set-machines-arrow\" viewBox=\"0 0 6 6\" refX=\"3\" refY=\"3\" markerUnits=\"userSpaceOnUse\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0 0L6 3L0 6z\" fill=\"context-stroke\"/></marker></defs>'\n\
-          + c.arrows.map(arrow).join('') + '</svg>' + c.tiles.map(tile).join('') + '</div>'\n\
-          + `<div class=\"flex items-start gap-1.5 min-h-12 min-w-0 text-base leading-6\" data-part=\"compact-caption\" aria-live=\"polite\">${caption}</div></div>`;\n\
-      },\n\
-      writersCompactClick(e){\n\
-        const tab = e.target.closest?.('[data-set-tab]');\n\
-        if (tab) { e.preventDefault(); this.goAddr('?view=map&tab=' + tab.getAttribute('data-set-tab')); return; }\n\
-        const lane = e.target.closest?.('[data-lane-pick]'), tile = e.target.closest?.('[data-node]');\n\
-        if (lane) { const k = lane.getAttribute('data-lane-pick'); this.writersLane = this.writersLane === k ? null : k; return; }\n\
-        if (!tile) return;\n\
-        this.writersLane = null;\n\
-        const id = tile.getAttribute('data-node'), same = this.writersFrom === 'compact' && this.writersPick === id;\n\
+      writersTap(key){\n\
         this.writersIntent = '';\n\
-        this.writersPick = same ? '' : id;\n\
-        this.writersFrom = same ? '' : 'compact';\n\
+        this.writersPick = this.writersPick === key ? '' : key;\n\
+\n\
+        this.$nextTick(() => this.$root.querySelector('[data-set-side] [data-part=\"detail\"]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));\n\
       },\n\
+ \n\
+      writersEnd(key){\n\
+        const [side, v] = key.split(':'), p = side === 'start' ? 'starts' : 'sets_on';\n\
+        const label = this.writersVocab(p, v, 'label').replace(/^An? /, '');\n\
+        return { icon: this.WRITERS_ICON[v], gloss: this.writersVocab(p, v, 'gloss'), label: v === 'main' ? label : label.charAt(0).toUpperCase() + label.slice(1) };\n\
+      },\n\
+      writersHas(r, key){ const [side, v] = key.split(':'); return (side === 'start' ? r.starts : r.sets_on).includes(v); },\n\
+ \n\
+      writersOn(r, key){\n\
+        const w = this.writersWanted;\n\
+        if (w) { const i = w.steps.indexOf(r.writer); return i >= 0 && (w.steps[i - 1] === key || w.steps[i + 1] === key); }\n\
+        return this.writersHas(r, key) && (this.writersPick === r.writer || this.writersPick === key);\n\
+      },\n\
+      writersAfter(r){ return 'Started by ' + r.started_by_writer.map(id => this.writersName(id)).join(', ') + (r.polls ? ', found by polling' : ''); },\n\
  \n\
  \n\
 \n\
       writersWant(id){\n\
         this.writersPick = '';\n\
         this.writersIntent = this.writersIntent === id ? '' : id;\n\
-        if (this.writersStacked && this.writersIntent) this.$nextTick(() => this.writersShowPath());\n\
       },\n\
 \n\
  \n\
       syncSetAddress(){\n\
         if (this.mapTab === 'set') window.__app?.setMapCtx?.({ setintent: this.writersIntent });\n\
       },\n\
-\n\
-      writersFit(){\n\
-        const fit = this.$refs?.writersFit, pane = fit?.closest(MAP_PANE);\n\
-        if (!fit || !pane || !this.writersStacked) { this.writersFitH = 0; return; }\n\
-        const layout = fit.closest('[data-map-layout]');\n\
-        const stack = parseFloat(layout && getComputedStyle(layout).getPropertyValue('--map-stack-h')) || 0;\n\
-        this.writersFitH = Math.max(320, Math.floor(pane.clientHeight - stack - 8));\n\
-      },\n\
- \n\
- \n\
-      writersShowPath(){\n\
-        const fit = this.$refs.writersFit, body = this.$refs.writersBody, w = this.writersWanted;\n\
-        if (!fit || !body || !w) return;\n\
-        fit.scrollIntoView({ block: 'start', behavior: 'smooth' });\n\
-        const first = w.steps.map(k => body.querySelector('[data-writer=\"' + k + '\"]')).find(Boolean);\n\
-        if (first) body.scrollTo({ top: body.scrollTop + first.getBoundingClientRect().top - body.getBoundingClientRect().top - 64, behavior: 'smooth' });\n\
-      },\n\
       get writersWanted(){ return this.writersIntents.find(r => r.intent === this.writersIntent) || null; },\n\
-      writersDim(key){ return !!this.writersWanted && !this.writersHot && !this.writersLit(key); },\n\
+      writersDim(key){ return (!!this.writersWanted || this.writersPick.includes(':')) && !this.writersLit(key); },\n\
 \n\
 \n\
       writersCaveat(key){ const w = this.writersWanted; return w && w.caveat_at === key ? w.caveat : ''; },\n\
  \n\
  \n\
-\n\
+ \n\
       writersLit(key){\n\
-        const want = !this.writersHot && this.writersWanted;\n\
+        const want = this.writersWanted;\n\
         if (want) return want.steps.includes(key);\n\
-        const hot = this.writersHot || this.writersPick;\n\
+        const hot = this.writersPick;\n\
         if (!hot) return false;\n\
         if (hot === key) return true;\n\
-        const ends = (p) => [p.writer, p.end, p.from];\n\
-        return this.writersPaths.some(p => ends(p).includes(hot) && ends(p).includes(key));\n\
+        return (this.writersReg || []).some(r => {\n\
+          const near = [...r.starts.map(s => 'start:' + s), ...r.started_by_writer, ...r.sets_on.map(d => 'dest:' + d)];\n\
+          return (r.writer === hot && near.includes(key)) || (r.writer === key && near.includes(hot));\n\
+        });\n\
       },\n\
       writersName(id){ return (this.writersReg || []).find(r => r.writer === id)?.name || id; },\n\
 \n\
@@ -51905,7 +51705,7 @@ function registerMapSet() {\n\
         if (by.length) facts.push({ k: r.starts.length ? 'Also started by' : 'Started by', text: '', writers: by,\n\
                                     after: r.polls ? '(found by polling)' : '' });\n\
         if (starts.length) facts.push({ k: 'Starts', text: '', writers: starts });\n\
-        facts.push({ k: 'Sets on', text: r.sets_on.map(w => v('sets_on', w)).join(', ') });\n\
+        facts.push({ k: 'Changes go to', text: r.sets_on.map(w => v('sets_on', w)).join(', ') });\n\
         facts.push({ k: 'How', text: r.mode.map(m => v('mode', m)).join(', ') });\n\
  \n\
 \n\
@@ -51925,62 +51725,6 @@ function registerMapSet() {\n\
         const a = window.RepoAddress.parse(r.defined_in);\n\
         return a?.ref ? window.RepoAddress.github.blob(a.repo, a.ref, a.path)\n\
           : window.RepoAddress.github.blob(this.hub(), 'main', r.defined_in);\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
-      writersMeasure(){\n\
-        const root = this.$refs?.writers;\n\
-        if (!root || this.mapTab !== 'set' || !root.offsetWidth || !this.writersReg) return;\n\
-        const b = root.getBoundingClientRect();\n\
-        const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect();\n\
-          return { l: r.left - b.left, r: r.right - b.left, cy: (r.top + r.bottom) / 2 - b.top }; };\n\
-        const q = (attr, v) => box(root.querySelector('[' + attr + '=\"' + v + '\"]'));\n\
-        const aWriter = box(root.querySelector('[data-writer]'));\n\
-        const aStart = box(root.querySelector('[data-set-start]'));\n\
-        this.writersStacked = !!(aWriter && aStart && aWriter.l < aStart.r + 8);\n\
-        this.writersFit();\n\
-        if (!aWriter || !aStart || this.writersStacked) { this.writersPaths = []; return; }\n\
-        const curve = (x1, y1, x2, y2) => 'M' + x1 + ' ' + y1 + ' C' + (x1 + x2) / 2 + ' ' + y1 + ' '\n\
-          + (x1 + x2) / 2 + ' ' + y2 + ' ' + x2 + ' ' + y2;\n\
-        const paths = [];\n\
-        for (const r of this.writersReg) {\n\
-          const at = q('data-writer', r.writer);\n\
-          if (!at) continue;\n\
-          for (const s of r.starts) {\n\
-            const from = q('data-set-start', s);\n\
-            if (from) paths.push({ writer: r.writer, end: 'start:' + s, style: 'solid', d: curve(from.r, from.cy, at.l, at.cy) });\n\
-          }\n\
-          for (const id of r.started_by_writer) {\n\
-            const from = q('data-writer', id);\n\
-            if (!from) continue;\n\
-            const x = Math.min(from.l, at.l) - Math.min(14 + Math.abs(at.cy - from.cy) * 0.12, aWriter.l - aStart.r - 12);\n\
-            paths.push({ writer: r.writer, from: id, style: r.polls ? 'poll' : 'starts',\n\
-                         d: 'M' + from.l + ' ' + from.cy + ' C' + x + ' ' + from.cy + ' ' + x + ' ' + at.cy + ' ' + at.l + ' ' + at.cy });\n\
-          }\n\
-          for (const w of r.sets_on) {\n\
-            const to = q('data-set-dest', w);\n\
-            if (to) paths.push({ writer: r.writer, end: 'dest:' + w, style: 'solid', d: curve(at.r, at.cy, to.l, to.cy) });\n\
-          }\n\
-        }\n\
-        this.writersPaths = paths;\n\
-      },\n\
-      get writersSvg(){\n\
-        const hot = this.writersHot || this.writersPick;\n\
-        const want = !this.writersHot && this.writersWanted;\n\
-\n\
-        const pairs = want && new Set(want.steps.slice(1).map((step, i) => want.steps[i] + '>' + step));\n\
-        const lit = pairs\n\
-          ? (p) => pairs.has(p.from ? p.from + '>' + p.writer : p.end.startsWith('start:') ? p.end + '>' + p.writer : p.writer + '>' + p.end)\n\
-          : (p) => !!hot && [p.writer, p.end, p.from].includes(hot);\n\
-        const dim = !!(pairs || hot);\n\
-        return [...this.writersPaths].sort((a, b) => lit(a) - lit(b)).map(p => {\n\
-          const on = lit(p);\n\
-          const dash = p.style === 'poll' ? ' stroke-dasharray=\"7 4\"' : p.style === 'starts' ? ' stroke-dasharray=\"2 4\"' : '';\n\
-          return '<path d=\"' + p.d + '\" fill=\"none\" stroke-linecap=\"round\" stroke-width=\"' + (on ? 2.5 : 1.5) + '\"' + dash\n\
-            + ' class=\"stroke-current ' + (on ? 'text-primary' : dim ? 'text-base-content/10' : 'text-base-content/25') + '\"></path>';\n\
-        }).join('');\n\
       },\n\
     };\n\
   });\n\
@@ -52003,8 +51747,19 @@ function registerMapShowing() {\n\
   Alpine.data('mapShowing', function () {\n\
     const {\n\
       useRef, ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS, ROUTES_KINDS, SUBJECTS,\n\
-      ROUTES_PASTE, selRef, FAB_SIGNALS,\n\
+      ROUTES_PASTE, selRef, FAB_SIGNALS, mapToolbar, mapChip, mapChipOn, mapChipOff, esc,\n\
     } = window.MapUi;\n\
+    const TABLE = 'grid grid-cols-1 gap-x-6 gap-y-1.5 items-start px-2';\n\
+    const LINKS_GRID = TABLE + ' @4xl:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_8.5rem_8.5rem]';\n\
+    const FILES_GRID = TABLE + ' @4xl:grid-cols-[minmax(0,13rem)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]';\n\
+    const PASTE_GRID = TABLE + ' @4xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_minmax(0,1fr)]';\n\
+    const HEAD = 'hidden @4xl:grid sticky top-0 z-10 bg-base-100 py-2 border-b border-base-300 text-sm text-base-content/60';\n\
+    const ROW = 'border-b border-base-300/70 py-2.5 text-base cursor-pointer hover:bg-base-200/60';\n\
+ \n\
+    const cell = (label, inner) => `<div class=\"min-w-0\"><div class=\"@4xl:hidden text-sm text-base-content/60\">${label}</div>${inner}</div>`;\n\
+    const NAME = 'text-left font-semibold cursor-pointer hover:text-primary';\n\
+    const LINE = 'underline decoration-base-content/30 underline-offset-4';\n\
+    const FORM = 'btn btn-sm btn-soft font-mono font-normal';\n\
 \n\
  \n\
  \n\
@@ -52040,42 +51795,69 @@ function registerMapShowing() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
           <section x-show=\"mapTab==='showing'\">\n\
             <div x-show=\"routesLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"routesErr\" class=\"text-base text-error font-mono\" x-text=\"routesErr\"></div>\n\
-            <div x-show=\"showGroups.length\" data-show-root data-pattern=\"linked-swiper\" data-at=\"show-strip\"\n\
-                 x-effect=\"mapTab === 'showing' && showIds && (propsReg, $nextTick(() => showMount($el, 'show')))\">\n\
-              <div data-show-list role=\"listbox\" aria-label=\"Showing\" data-slot=\"list\" data-part=\"list\">\n\
-                <template x-for=\"g in showGroups\" :key=\"g.key\">\n\
-                  <div role=\"group\" :aria-label=\"g.label\">\n\
-                    <h3 class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-2.5 py-1 text-sm font-semibold text-base-content/70\">\n\
-                      <span class=\"min-w-0 flex-1\" x-text=\"g.label\"></span>\n\
-                      <template x-for=\"o in (g.key === 'links' ? showOpens : [])\" :key=\"o.value\">\n\
-                        <i class=\"ph w-6 shrink-0 text-center text-base\" :class=\"o.icon\" :data-title-tip=\"o.label + ': ' + o.gloss\" :aria-label=\"o.label\"></i>\n\
-                      </template>\n\
-                    </h3>\n\
-                    <template x-for=\"r in g.rows\" :key=\"r.id\">\n\
-                      <div :data-row=\"r.id\" data-part=\"item\" role=\"option\" :tabindex=\"r.id === showSel ? 0 : -1\" :aria-selected=\"String(r.id === showSel)\"\n\
-                           class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-1 hover:bg-base-200 aria-selected:bg-primary/10\">\n\
-                        <span x-show=\"r.glyph\" class=\"w-5 shrink-0 text-center\" aria-hidden=\"true\" x-text=\"r.glyph\"></span>\n\
-                        <span class=\"min-w-0 flex-1 truncate text-base\" :class=\"r.mono && 'font-mono'\" x-text=\"r.title\"></span>\n\
-                        <template x-for=\"o in (r.m ? showOpens : [])\" :key=\"o.value\">\n\
-                          <i class=\"ph-bold w-6 shrink-0 text-center\" role=\"img\"\n\
-                             :class=\"opensHas(r.m, o.value) ? 'ph-check text-success' : 'ph-minus text-base-content/40'\"\n\
-                             :aria-label=\"o.label + (opensHas(r.m, o.value) ? ', yes' : ', no')\"></i>\n\
-                        </template>\n\
-                        <span x-show=\"r.aside\" class=\"shrink-0 font-mono text-sm text-base-content/60\" x-text=\"r.aside\"></span>\n\
-                      </div>\n\
+            <template x-if=\"routes\">\n\
+              <div data-at=\"show-strip\">\n\
+                ${mapToolbar('', `<div class=\"flex items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Question\" data-slot=\"frame:selector\">\n\
+                    <template x-for=\"q in showQuestions\" :key=\"q.k\">\n\
+                      <button type=\"button\" role=\"radio\" :aria-checked=\"showQ === q.k ? 'true' : 'false'\" @click=\"showQ = q.k\"\n\
+                              class=\"${mapChip} text-base\" :class=\"showQ === q.k ? '${mapChipOn}' : '${mapChipOff}'\">\n\
+                        <i class=\"ph text-lg\" :class=\"q.icon\"></i><span x-text=\"q.n\"></span></button>\n\
                     </template>\n\
-                  </div>\n\
-                </template>\n\
+                  </div>`)}\n\
+\n\
+                <div x-show=\"showQ === 'send'\" class=\"@container\" data-part=\"list\">\n\
+                  <div class=\"${LINKS_GRID} ${HEAD}\"><span>Link</span><span>Use it when</span><span>Shows</span><span>Can't show</span>\n\
+                    <template x-for=\"o in showOpens\" :key=\"o.value\"><span x-text=\"o.label\"></span></template></div>\n\
+                  <template x-for=\"l in showLinks\" :key=\"l.key\">\n\
+                    <div class=\"border-b border-base-300/70 py-2.5 cursor-pointer hover:bg-base-200/60\" :class=\"showAt === 'link:' + l.key && 'bg-primary/10'\" data-part=\"item\" @click=\"openShow('link:' + l.key)\">\n\
+                      <div class=\"${LINKS_GRID} text-base\">\n\
+                        <button type=\"button\" class=\"${NAME} flex gap-2\" data-part=\"title\">\n\
+                          <span class=\"w-5 shrink-0 text-center\" x-html=\"showGlyph(l)\"></span><span class=\"${LINE}\" x-text=\"l.label\"></span></button>\n\
+                        ${cell('Use it when', '<span x-text=\"l.use\"></span>')}\n\
+                        ${cell('Shows', '<span x-text=\"l.reaches\"></span>')}\n\
+                        ${cell(\"Can't show\", '<span x-text=\"l.misses\"></span>')}\n\
+                        <template x-for=\"o in showOpens\" :key=\"o.value\">\n\
+                          <span class=\"flex items-center gap-1.5\" x-show=\"l.opens\"><i class=\"ph-bold\" :class=\"opensHas(l, o.value) ? 'ph-check' : 'ph-minus text-base-content/40'\"></i>\n\
+                            <span class=\"@4xl:sr-only\" x-text=\"o.label + (opensHas(l, o.value) ? '' : ': no')\"></span></span>\n\
+                        </template>\n\
+                      </div>\n\
+                      <div x-show=\"l.modes.length\" class=\"@4xl:pl-[13rem] px-2 pt-2\" x-html=\"showFormsHtml(l)\" @click=\"showGo($event)\"></div>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+                <div x-show=\"showQ === 'open'\" class=\"@container\" data-part=\"list\">\n\
+                  <div class=\"${FILES_GRID} ${HEAD}\"><span>File</span><span>Links that show it</span><span>Opens as</span><span>A note can point at</span></div>\n\
+                  <template x-for=\"k in routes.kinds\" :key=\"k.kind\">\n\
+                    <div class=\"${FILES_GRID} ${ROW}\" :class=\"showAt === 'kind:' + k.kind && 'bg-primary/10'\" data-part=\"item\" @click=\"openShow('kind:' + k.kind)\">\n\
+                      <button type=\"button\" class=\"${NAME}\" data-part=\"title\"><span class=\"${LINE}\" x-text=\"k.label\"></span></button>\n\
+                      ${cell('Links that show it', '<span class=\"flex flex-wrap gap-x-4 gap-y-1\"><template x-for=\"l in showBy(k)\" :key=\"l.key\"><span class=\"flex gap-1.5\"><span x-html=\"showGlyph(l)\"></span><span x-text=\"l.label\"></span></span></template></span>')}\n\
+                      <span class=\"min-w-0\" :class=\"!showOpensAs(k) && '@max-4xl:hidden'\"><span class=\"@4xl:hidden text-sm text-base-content/60 block\">Opens as</span><span x-text=\"showOpensAs(k)\"></span></span>\n\
+                      <span class=\"min-w-0\" :class=\"!k.unit && '@max-4xl:hidden'\"><span class=\"@4xl:hidden text-sm text-base-content/60 block\">A note can point at</span><span x-text=\"k.unit\"></span></span>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+                <div x-show=\"showQ === 'paste'\"><div class=\"@container\" data-part=\"list\">\n\
+                  <div class=\"${PASTE_GRID} ${HEAD}\"><span>Paste</span><span>Picks up</span><span>Turns into</span></div>\n\
+                  <template x-for=\"g in showPaste\" :key=\"g.label\">\n\
+                    <div>\n\
+                      <h3 x-show=\"g.label\" class=\"px-2 pt-4 pb-1.5 text-base font-semibold border-b border-base-300/70\" x-text=\"g.label\"></h3>\n\
+                      <template x-for=\"p in g.rows\" :key=\"p.surface\">\n\
+                        <div class=\"${PASTE_GRID} ${ROW}\" :class=\"showAt === 'paste:' + p.surface && 'bg-primary/10'\" data-part=\"item\" @click=\"openShow('paste:' + p.surface)\">\n\
+                          <button type=\"button\" class=\"${NAME}\" data-part=\"title\"><span class=\"${LINE}\" x-text=\"p.name\"></span></button>\n\
+                          ${cell('Picks up', '<span x-text=\"p.recognizes\"></span>')}\n\
+                          ${cell('Turns into', '<span x-text=\"p.becomes\"></span>')}\n\
+                        </div>\n\
+                      </template>\n\
+                    </div>\n\
+                  </template>\n\
+                </div></div>\n\
               </div>\n\
-              <div data-show-card data-part=\"detail\"></div>\n\
-            </div>\n\
+            </template>\n\
           </section>\n\
 \n\
 \n\
@@ -52089,7 +51871,7 @@ function registerMapShowing() {\n\
             </div>\n\
             <div x-show=\"routesErr\" class=\"text-base text-error font-mono\" x-text=\"routesErr\"></div>\n\
             <div x-show=\"fabGroups.length\" data-fab-root data-pattern=\"linked-swiper\" data-at=\"fab-strip\"\n\
-                 x-effect=\"mapTab === 'fab' && fabIds && (iconSvgs, $nextTick(() => showMount($el, 'fab')))\">\n\
+                 x-effect=\"mapTab === 'fab' && fabIds && (iconSvgs, $nextTick(() => showMount($el)))\">\n\
               <div data-show-list role=\"listbox\" aria-label=\"FAB signals\" data-slot=\"list\" data-part=\"list\">\n\
                 <template x-for=\"g in fabGroups\" :key=\"g.key\">\n\
                   <div role=\"group\" :aria-label=\"g.label\">\n\
@@ -52113,7 +51895,8 @@ function registerMapShowing() {\n\
 \n\
       routesLoading: false,\n\
       routesErr: '',\n\
-      showSel: null,\n\
+      showQ: 'send',\n\
+      showAt: '',\n\
       fabSel: null,\n\
       showRaw: {},\n\
       routePeek(r){ return window.SourcePeek?.addr(r.repo, r.ref || selRef(r.repo, r.path), r.path) || null; },\n\
@@ -52180,6 +51963,86 @@ function registerMapShowing() {\n\
           g('paste', 'Paste', (r.paste || []).map(p => ({ id: 'paste:' + p.surface, title: p.surface }))),\n\
           g('kinds', 'Kinds', (r.kinds || []).map(k => ({ id: 'kind:' + k.kind, title: k.label, aside: k.view }))),\n\
         ].filter(x => x.rows.length);\n\
+      },\n\
+      showQuestions: [\n\
+        { k: 'send', n: 'Send a link', icon: 'ph-paper-plane-tilt' },\n\
+        { k: 'open', n: 'Open a file', icon: 'ph-file' },\n\
+        { k: 'paste', n: 'Paste', icon: 'ph-clipboard-text' },\n\
+      ],\n\
+\n\
+ \n\
+\n\
+      get showLinks(){\n\
+        const r = this.routes, modes = r?.modes || [];\n\
+        return (r?.showing?.mechanisms || []).map(m => {\n\
+          const own = modes.find(x => String(m.form).includes('#' + x.param + '='));\n\
+          return { ...m, modes: own ? modes.filter(x => x.carries === own.carries) : [] };\n\
+        });\n\
+      },\n\
+      get showPaste(){\n\
+        const by = new Map();\n\
+        for (const p of this.routes?.paste || []) {\n\
+          const [, head, name] = p.surface.match(/^([^:]+): (.+)$/) || [null, '', p.surface];\n\
+          const label = head || 'A place that reads a paste';\n\
+          if (!by.has(label)) by.set(label, []);\n\
+          by.get(label).push({ ...p, name: this.showCap(name) });\n\
+        }\n\
+        return [...by].map(([label, rows]) => ({ label, rows }));\n\
+      },\n\
+      showGlyph(l){ return this.ICON_WORDS[l.glyph] ? esc(this.ICON_WORDS[l.glyph]) : '<i class=\"ph ph-camera text-lg\"></i>'; },\n\
+      showBy(k){\n\
+        const keys = String(k.shown_by || '').split(';');\n\
+        return (this.routes?.showing?.mechanisms || []).filter(m => keys.includes(m.key));\n\
+      },\n\
+ \n\
+ \n\
+      showOpensAs(k){\n\
+        const path = (this.routes?.routes || []).find(x => x.key === k.route)?.path || '';\n\
+        return [k.view, path !== this.rendererPath && path.split('/').pop()].filter(Boolean).join(', in ');\n\
+      },\n\
+      showGo(e){\n\
+        const b = e.target.closest('[data-show-go]');\n\
+        if (b) { e.stopPropagation(); this.openShow(b.dataset.showGo); return; }\n\
+        const c = e.target.closest('[data-show-copy]');\n\
+        if (c) this.deckCopy(c.dataset.showCopy, 'Copied');\n\
+      },\n\
+      showFormsHtml(l){\n\
+        const go = (id, t) => `<button type=\"button\" class=\"${FORM}\" data-show-go=\"${esc(id)}\">${esc(t)}</button>`;\n\
+        const line = (label, inner) => `<div class=\"flex flex-wrap items-center gap-1.5\"><span class=\"text-sm text-base-content/60 w-24 shrink-0\">${label}</span>${inner}</div>`;\n\
+        const routes = l.modes.some(m => m.param === '<route>') ? this.routes.routes : [];\n\
+        const key = m => (m.form.startsWith('?') ? '?' : '#') + m.param + '=';\n\
+ \n\
+        const same = new Map();\n\
+        for (const m of l.modes) if (m.param !== '<route>') {\n\
+          const v = m.form.slice(key(m).length);\n\
+          same.set(v, [...(same.get(v) || []), m]);\n\
+        }\n\
+        const forms = [...same.values()].map(g => go('mode:' + g[0].param, g.map(key).join(' or ')));\n\
+        return `<div class=\"flex flex-col gap-1.5\">` + line('Address', forms.join('')\n\
+            + (routes.length && this.routes.grammar ? go('mode:<route>', '#<route>=') + go('grammar:form', this.routes.grammar.form) : ''))\n\
+          + (routes.length ? line('Reader pages', routes.map(x => go('route:' + x.key, '#' + x.key + '=')).join('')) : '') + '</div>';\n\
+      },\n\
+\n\
+      async openShow(id){\n\
+        if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
+        const list = this.showRows;\n\
+        const d = window.swipeDeck.open({\n\
+          count: list.length, start: Math.max(0, list.findIndex(r => r.id === id)), title: 'Showing', icon: 'ph-paper-plane-tilt',\n\
+          innerClass: 'w-full',\n\
+          onSlide: i => {\n\
+            const id = this.showAt = list[i].id, kind = id.split(':')[0];\n\
+            this.showQ = { kind: 'open', paste: 'paste' }[kind] || 'send';\n\
+          },\n\
+          index: i => ({ title: list[i].title, group: list[i].id.split(':')[0] }),\n\
+          render: (i, el) => {\n\
+            el.innerHTML = `<h2 class=\"mb-4 text-xl font-semibold wrap-anywhere\" data-show-deck-title>${esc(list[i].title)}</h2>` + this.showCard(list[i].id);\n\
+            el.onclick = e => {\n\
+              const b = e.target.closest('[data-show-go]');\n\
+              if (b) { e.stopPropagation(); d.deck.go(list.findIndex(r => r.id === b.dataset.showGo), 'instant'); }\n\
+              else this.showGo(e);\n\
+            };\n\
+          },\n\
+        });\n\
       },\n\
       get showRows(){ return this.showGroups.flatMap(g => g.rows); },\n\
       get showIds(){ return this.showRows.map(r => r.id).join(' '); },\n\
@@ -52271,7 +52134,7 @@ function registerMapShowing() {\n\
             + (h.gloss ? '<span class=\"text-base-content/70\">: ' + esc(h.gloss) + '</span>' : '') + '</li>').join('');\n\
           return this.showArticle({ top: marks, fields: [['Shows', esc(m.reaches)], ['Use it when', esc(m.use)], ['Can\\'t show', esc(m.misses)],\n\
             ['Handles', handles ? '<ul class=\"flex list-disc flex-col gap-1 pl-5\">' + handles + '</ul>' : ''],\n\
-            ['Link format', this.showCode(m.form)], ['Full notes', esc(m.narrative)]],\n\
+            ['Link format', this.showCode(m.form)]],\n\
             links: [this.showSrc(SHOWING_MECHANISMS, m.key)] });\n\
         }\n\
         if (kind === 'grammar') {\n\
@@ -52301,12 +52164,12 @@ function registerMapShowing() {\n\
           const k = (r.kinds || []).find(y => y.kind === key);\n\
           if (!k) return '';\n\
           const by = (k.shown_by || '').split(';').filter(Boolean)\n\
-            .map(m => (r.showing?.mechanisms || []).find(x => x.key === m)?.label || m);\n\
+            .map(m => `<button type=\"button\" class=\"link link-primary\" data-show-go=\"link:${esc(m)}\">${esc((r.showing?.mechanisms || []).find(x => x.key === m)?.label || m)}</button>`);\n\
           return this.showArticle({ fields: [['Subject', esc(this.subjectLabel(k.subject))],\n\
             ['Detected by', esc(k.detect + (k.exclusive ? ', ahead of any default mode a host sets' : ''))],\n\
-            ['Opens as', esc(k.view)], ['Route', k.route ? '<code>#' + esc(k.route) + '=</code>' : ''],\n\
+            ['Opens as', esc(k.view)], ['Route', k.route ? `<button type=\"button\" class=\"link link-primary font-mono\" data-show-go=\"route:${esc(k.route)}\">#${esc(k.route)}=</button>` : ''],\n\
             ['Smallest part', esc(this.showCap(k.unit))], ['Part address', this.showCode(k.address)],\n\
-            ['Links that show it', esc(by.join(', '))], ['Note target', k.aim ? esc(k.aim_label + ': ' + k.aim_hint) : '']],\n\
+            ['Links that show it', by.join(', ')], ['Note target', k.aim ? esc(k.aim_label + ': ' + k.aim_hint) : '']],\n\
             links: [this.showSrc(ROUTES_KINDS, k.kind), k.kit && this.showSrc(k.kit, '', 'ph-puzzle-piece')] });\n\
         }\n\
         return '';\n\
@@ -52322,46 +52185,42 @@ function registerMapShowing() {\n\
           links: [this.showSrc(FAB_SIGNALS, s.key)] });\n\
       },\n\
  \n\
- \n\
-      async showMount(root, which){\n\
-        const fab = which === 'fab', selKey = fab ? 'fabSel' : 'showSel';\n\
-        const rows = () => fab ? this.fabRows : this.showRows;\n\
+      async showMount(root){\n\
+        const rows = () => this.fabRows;\n\
         if (!root || !rows().length) return;\n\
         await new Promise(requestAnimationFrame);\n\
         if (!root.getClientRects().length) return;\n\
-        if (!rows().some(r => r.id === this[selKey])) this[selKey] = rows()[0].id;\n\
+        if (!rows().some(r => r.id === this.fabSel)) this.fabSel = rows()[0].id;\n\
         this.paneFit(root, 320);\n\
         if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
         const had = SHOW_SWIPER.get(root);\n\
-        if (had) { had.mount(); this.queueComponentFrames(); return; }\n\
-        const card = id => fab ? this.fabCard(id) : this.showCard(id);\n\
-        const group = id => (fab ? this.fabGroups : this.showGroups).find(g => g.rows.some(r => r.id === id));\n\
-        const drawn = el => { for (const b of el.querySelectorAll('[data-show-copy]')) b.addEventListener('click', () => this.deckCopy(b.dataset.showCopy, 'Copied')); };\n\
+        if (had) { had.mount(); return; }\n\
+        const group = id => this.fabGroups.find(g => g.rows.some(r => r.id === id));\n\
         const sw = window.linkedSwiper.attach({\n\
           root, list: root.querySelector('[data-show-list]'), detail: root.querySelector('[data-show-card]'),\n\
-          key: 'row', noun: fab ? 'signal' : 'row', dragSplitter: fab ? 'map-fab' : 'map-showing', listMax: fab ? 'max-h-[45dvh]' : 'max-h-[min(30dvh,13rem)]',\n\
-          ids: () => rows().map(r => r.id), sel: () => this[selKey],\n\
+          key: 'row', noun: 'signal', dragSplitter: 'map-fab', listMax: 'max-h-[45dvh]',\n\
+          ids: () => rows().map(r => r.id), sel: () => this.fabSel,\n\
           name: id => ({ code: group(id)?.label || '', title: rows().find(r => r.id === id)?.title || '' }),\n\
-          body: id => card(id), drawn,\n\
+          body: id => this.fabCard(id),\n\
           onPick: (id, via) => {\n\
-            this[selKey] = id;\n\
+            this.fabSel = id;\n\
             const d = SHOW_DECK.get(root);\n\
             if (d && via !== 'deck') d.deck.go(rows().findIndex(r => r.id === id), 'instant');\n\
           },\n\
           deck: () => {\n\
             const list = rows();\n\
             SHOW_DECK.set(root, window.swipeDeck.open({\n\
-              count: list.length, start: Math.max(0, list.findIndex(r => r.id === this[selKey])),\n\
-              title: fab ? 'FAB' : 'Showing', icon: fab ? 'ph-sidebar-simple' : 'ph-paper-plane-tilt',\n\
+              count: list.length, start: Math.max(0, list.findIndex(r => r.id === this.fabSel)),\n\
+              title: 'FAB', icon: 'ph-sidebar-simple',\n\
               index: i => ({ title: list[i].title }),\n\
  \n\
-              render: (i, el) => { el.innerHTML = '<h2 class=\"mb-4 text-xl font-semibold\" data-show-deck-title>' + window.esc(list[i].title) + '</h2>' + card(list[i].id); drawn(el); },\n\
-              onSlide: i => sw.pick(list[i].id), onClose: () => SHOW_DECK.delete(root),\n\
+              render: (i, el) => { el.innerHTML = '<h2 class=\"mb-4 text-xl font-semibold\" data-show-deck-title>' + window.esc(list[i].title) + '</h2>' + this.fabCard(list[i].id); },\n\
+              onSlide: i => sw.pick(list[i].id, 'deck'), onClose: () => SHOW_DECK.delete(root),\n\
             }));\n\
           },\n\
         });\n\
         SHOW_SWIPER.set(root, sw);\n\
-        window.addEventListener('resize', () => { if (this.mapTab === (fab ? 'fab' : 'showing')) this.paneFit(root, 320); });\n\
+        window.addEventListener('resize', () => { if (this.mapTab === 'fab') this.paneFit(root, 320); });\n\
       },\n\
 \n\
 \n\
@@ -55982,6 +55841,7 @@ else document.addEventListener('alpine:init', registerMapTools);\n\
   "lib/alpineComponents/map-types.js": "\n\
 \n\
 \n\
+ \n\
 \n\
  \n\
  \n\
@@ -55990,104 +55850,154 @@ else document.addEventListener('alpine:init', registerMapTools);\n\
 \n\
 function registerMapTypes() {\n\
   Alpine.data('mapTypes', function () {\n\
-    const { useRef, mapToolbar } = window.MapUi;\n\
+    const { useRef, mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff } = window.MapUi;\n\
 \n\
     const KINDS = 'docs/document-kinds.csv', TYPES = 'docs/document-types.csv', VOCAB = 'docs/vocabularies.csv';\n\
 \n\
  \n\
  \n\
     const PLACED = 'data/documents/tree.json';\n\
+ \n\
+\n\
+    const RULES = 'data/documents/paths.csv';\n\
     const ZONE = {\n\
-      garden: { icon: 'ph-plant', box: 'border-emerald-500/30 bg-emerald-500/5', text: 'text-emerald-700' },\n\
-      managed: { icon: 'ph-waves', box: 'border-sky-500/30 bg-sky-500/5', text: 'text-sky-700' },\n\
-      unmanaged: { icon: 'ph-leaf', box: 'border-lime-600/30 bg-lime-500/5', text: 'text-lime-700' },\n\
-      scaffold: { icon: 'ph-hammer', box: 'border-amber-500/30 bg-amber-500/5', text: 'text-amber-700' },\n\
-      beside: { icon: 'ph-books', box: 'border-base-300 bg-base-200/30', text: 'text-base-content/60' },\n\
+      garden: { icon: 'ph-plant', bar: 'bg-emerald-500/5', text: 'text-emerald-700' },\n\
+      managed: { icon: 'ph-waves', bar: 'bg-sky-500/5', text: 'text-sky-700' },\n\
+      unmanaged: { icon: 'ph-leaf', bar: 'bg-lime-500/5', text: 'text-lime-700' },\n\
+      scaffold: { icon: 'ph-hammer', bar: 'bg-amber-500/5', text: 'text-amber-700' },\n\
+      beside: { icon: 'ph-books', bar: 'bg-base-200/30', text: 'text-base-content/60' },\n\
     };\n\
     const MARKS = { generated: 'ph-gear-six', archived: 'ph-archive' };\n\
     const PAGE = 60;\n\
+ \n\
+    const ON = 'bg-primary/15 text-primary';\n\
+ \n\
+    const GRID = 'grid gap-x-0.5 grid-cols-[minmax(0,1fr)_repeat(var(--repos),2rem)_2.5rem] lg:grid-cols-[10rem_minmax(0,1fr)_repeat(var(--repos),3.75rem)_3rem_2.25rem]';\n\
 \n\
     return {\n\
-      init() { this.partOpened('types', this); },\n\
+      init() {\n\
+        this.partOpened('types', this);\n\
+        window.addEventListener('popstate', () => { if (this.dtDeep) this.dtShut(); });\n\
+      },\n\
 \n\
       tabReads() { return Promise.all([this.loadDocTypes(), this.loadPlaced()]); },\n\
       tokenReads() { return this.loadPlaced(); },\n\
 \n\
       tabSources({ add }) {\n\
         add(TYPES, 'Types'); add(KINDS, 'Kinds'); add(VOCAB, 'Zones');\n\
-        add(this.registry() + ':' + PLACED, 'Documents');\n\
+        if (this.hasToken()) { add(PLACED, 'Documents', 'Requires a token', this.registry()); add(RULES, 'Path rules', 'Requires a token', this.registry()); }\n\
       },\n\
 \n\
       template: `\n\
-          <section x-show=\"mapTab==='types'\">\n\
+          <section x-show=\"mapTab==='types'\" x-effect=\"mapTab === 'types' && docTypes && [placed, dtDeep] && $nextTick(() => dtFit())\">\n\
             ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\" x-show=\"placed\">\n\
                     <i class=\"ph ph-magnifying-glass opacity-40\"></i>\n\
-                    <input type=\"search\" class=\"grow\" placeholder=\"Documents by path or summary\" data-find-input x-model.debounce.150ms=\"dtQ\" @input=\"dtMore = 0\" data-find-noun=\"document\" :data-find-count=\"dtFound\">\n\
+                    <input type=\"search\" class=\"grow\" placeholder=\"Documents by path or summary\" data-find-input x-model.debounce.150ms=\"dtQ\" @input=\"dtMore = 0; dtOnly = ''; dtRepo = ''\" data-find-noun=\"document\" :data-find-count=\"dtFound\">\n\
                   </label>`)}\n\
             <p x-show=\"dtErr\" class=\"text-base text-error font-mono\" x-text=\"dtErr\"></p>\n\
-            <div x-show=\"docTypes\" class=\"grid gap-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-start\">\n\
-              <div class=\"flex flex-col gap-3 min-w-0\" data-at=\"document-tree\">\n\
+            <div x-show=\"docTypes\" x-ref=\"dtPanes\" class=\"max-lg:!h-auto grid gap-4 lg:grid-rows-1 lg:overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]\">\n\
+\n\
+\n\
+\n\
+\n\
+              <div :style=\"{ '--repos': dtRepoNames.length || 1 }\" class=\"min-w-0 lg:overflow-y-auto lg:pr-3\" :class=\"(dtDeep || dtQ.trim()) && 'max-lg:hidden'\" data-at=\"document-grid\">\n\
+                <div class=\"${GRID} sticky top-0 z-10 border-b border-base-300 bg-base-100 pb-1 text-xs text-base-content/60\">\n\
+                  <span></span><span class=\"max-lg:hidden\"></span>\n\
+                  <template x-for=\"r in dtRepoNames\" :key=\"r\">\n\
+                    <span class=\"flex flex-col items-center gap-0.5 text-center leading-tight\" :class=\"dtRepo === r && 'text-primary'\" :aria-label=\"r\" :data-title-tip=\"r\">\n\
+                      <span class=\"text-lg leading-none\" x-html=\"dtMark(r)\"></span><span class=\"max-lg:hidden\" x-text=\"r\"></span></span>\n\
+                  </template>\n\
+                  <span class=\"text-right\">all</span>\n\
+                  <span class=\"text-right max-lg:hidden\" data-title-tip=\"Archived\"><i class=\"ph ph-archive text-lg leading-none\" aria-label=\"Archived\"></i></span>\n\
+                </div>\n\
                 <template x-for=\"z in dtTree\" :key=\"z.key\">\n\
-                  <section class=\"rounded-lg border p-2\" :class=\"z.box\" :data-doc-zone=\"z.key\">\n\
-                    <button type=\"button\" @click=\"dtPick('zone', z.key)\" :disabled=\"!z.gloss\" class=\"flex items-center gap-2 px-1 text-left text-base font-semibold w-full\"\n\
-                            :class=\"[z.text, z.gloss && 'cursor-pointer hover:text-primary', dtSel === 'zone:' + z.key && 'underline']\">\n\
-                      <i class=\"ph\" :class=\"z.icon\" aria-hidden=\"true\"></i><span x-text=\"z.title\"></span>\n\
-                    </button>\n\
+                  <section class=\"pb-3\" :data-doc-zone=\"z.key\">\n\
+                    <div class=\"flex items-baseline gap-3 pt-3 pb-1\">\n\
+                      <button type=\"button\" @click=\"dtPick('zone', z.key)\" :disabled=\"!z.gloss\" class=\"flex shrink-0 items-center gap-2 rounded px-1 text-left text-base font-semibold\"\n\
+                              :class=\"[z.text, z.gloss && 'cursor-pointer hover:text-primary', dtAt === 'zone:' + z.key && '${ON}']\">\n\
+                        <i class=\"ph\" :class=\"z.icon\" aria-hidden=\"true\"></i><span x-text=\"z.title\"></span></button>\n\
+                      <span class=\"min-w-0 truncate text-sm text-base-content/60 max-lg:hidden\" x-text=\"z.gloss\"></span>\n\
+                    </div>\n\
                     <template x-for=\"k in z.kinds\" :key=\"z.key + k.kind\">\n\
-                      <div class=\"mt-1 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-2 items-start\" :data-doc-kind=\"k.kind\">\n\
-                        <button type=\"button\" x-show=\"k.kind\" @click=\"dtPick('kind', k.kind)\" class=\"px-1 py-0.5 text-left text-sm font-medium cursor-pointer hover:text-primary\"\n\
-                                :class=\"dtSel === 'kind:' + k.kind && 'text-primary'\" x-text=\"k.title\"></button>\n\
-                        <div class=\"flex flex-col min-w-0\" :class=\"!k.kind && 'col-span-2'\">\n\
-                          <template x-for=\"t in k.types\" :key=\"t.type\">\n\
-                            <button type=\"button\" @click=\"dtPick('type', t.type)\" :data-doc-type=\"t.type\" :data-at=\"'doc-type-' + t.type\" :aria-pressed=\"dtSel === 'type:' + t.type\"\n\
-                                    class=\"flex items-center gap-2 px-2 py-0.5 rounded text-left text-base cursor-pointer hover:text-primary min-w-0\"\n\
-                                    :class=\"[dtSel === 'type:' + t.type && 'bg-base-100 text-primary', dtQ && !dtHits(t.type).length && 'opacity-40']\">\n\
-                              <span class=\"truncate\" x-text=\"t.title\"></span>\n\
-                              <i x-show=\"t.properties.length\" class=\"ph ph-list-checks text-sm text-base-content/50\" aria-label=\"States its properties\"></i>\n\
-                              <span x-show=\"placed\" class=\"ml-auto shrink-0 tabular-nums text-sm\" x-text=\"dtCount(t.type).toLocaleString()\"></span>\n\
-                            </button>\n\
-                          </template>\n\
+                      <div :data-doc-kind=\"k.kind\">\n\
+                        <div x-show=\"k.kind\" class=\"flex items-baseline gap-3 rounded\" :class=\"z.bar\">\n\
+                          <button type=\"button\" @click=\"dtPick('kind', k.kind)\" class=\"shrink-0 rounded px-1 py-0.5 text-left text-sm font-medium cursor-pointer hover:text-primary\"\n\
+                                  :class=\"dtAt === 'kind:' + k.kind ? '${ON}' : z.text\" x-text=\"k.title\"></button>\n\
+                          <span class=\"min-w-0 truncate text-sm text-base-content/60 max-lg:hidden\" x-text=\"k.gloss\"></span>\n\
                         </div>\n\
+                        <template x-for=\"t in k.types\" :key=\"t.type\">\n\
+                          <div class=\"${GRID} items-center rounded border-b border-base-200\" :class=\"[dtAt && dtTypesOf(dtAt).includes(t.type) && 'bg-base-200', dtQ.trim() && !dtLive(t.type) && !dtOld(t.type) && 'opacity-40']\">\n\
+                            <button type=\"button\" @click=\"dtPick('type', t.type)\" :data-doc-type=\"t.type\" :aria-pressed=\"String(dtAt === 'type:' + t.type)\"\n\
+                                    class=\"min-w-0 px-1 py-1 text-left text-base leading-5 font-medium cursor-pointer hover:text-primary\" :class=\"dtAt === 'type:' + t.type && 'text-primary'\"><span x-text=\"t.title\"></span>\n\
+                              <span x-show=\"dtOld(t.type)\" class=\"whitespace-nowrap text-sm font-normal tabular-nums text-base-content/50 lg:hidden\"><i class=\"ph ph-archive\" aria-label=\"archived\"></i><span x-text=\"dtOld(t.type)\"></span></span></button>\n\
+                            <span class=\"min-w-0 py-1 text-sm leading-5 text-base-content/70 max-lg:hidden\" x-text=\"t.gloss\"></span>\n\
+                            <template x-for=\"r in dtRepoNames\" :key=\"r\">\n\
+                              <button type=\"button\" @click=\"dtPick('type', t.type, r)\" :disabled=\"!dtLive(t.type, r)\" :aria-label=\"t.title + ' in ' + r + ': ' + dtLive(t.type, r)\"\n\
+                                      class=\"min-h-7 self-stretch text-center text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-primary\"\n\
+                                      :class=\"[dtShade(dtLive(t.type, r)), dtAt === 'type:' + t.type && dtRepo === r && 'ring-2 ring-primary']\" x-text=\"dtLive(t.type, r) || ''\"></button>\n\
+                            </template>\n\
+                            <span class=\"text-right text-sm font-medium tabular-nums\"><span x-text=\"placed ? dtCount(t.type) : ''\"></span><i x-show=\"placed && dtCount(t.type) === ''\" class=\"ph ph-minus text-sm text-base-content/50\" aria-label=\"not counted\" data-title-tip-lead=\"Not counted\" data-title-tip=\"No path rule sorts documents into this type yet\"></i></span>\n\
+                            <span class=\"text-right text-sm tabular-nums text-base-content/50 max-lg:hidden\" x-text=\"dtOld(t.type) || ''\"></span>\n\
+                          </div>\n\
+                        </template>\n\
                       </div>\n\
                     </template>\n\
                   </section>\n\
                 </template>\n\
               </div>\n\
 \n\
-              <div x-ref=\"dtDetail\" x-show=\"dtShown\" class=\"min-w-0 flex flex-col gap-3 scroll-mt-28 lg:sticky lg:top-28 lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto lg:pr-2\" data-at=\"document-type\">\n\
+              <div x-ref=\"dtDetail\" x-show=\"dtShown\" class=\"min-w-0 flex flex-col gap-3 lg:overflow-y-auto lg:pr-2\" :class=\"!dtDeep && !dtQ.trim() && 'max-lg:hidden'\" data-at=\"document-type\">\n\
                 <header class=\"flex flex-col gap-1\">\n\
-                  <div class=\"flex flex-wrap items-baseline gap-x-2\">\n\
+                  <div class=\"flex flex-wrap items-center gap-x-2\">\n\
+                    <button type=\"button\" class=\"btn btn-sm btn-ghost btn-square lg:hidden\" x-show=\"dtDeep\" @click=\"dtBack()\" aria-label=\"Back to the types\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
                     <h2 class=\"text-xl font-semibold\" x-text=\"dtShown?.title\"></h2>\n\
                     <span class=\"text-sm text-base-content/50\" x-text=\"dtShown?.place\"></span>\n\
+                    <span x-show=\"placed\" class=\"ml-auto flex items-center gap-3 text-sm tabular-nums text-base-content/60\">\n\
+                      <span data-title-tip=\"Documents\"><i class=\"ph ph-file-text\"></i> <span x-text=\"dtSum.live.toLocaleString()\"></span></span>\n\
+                      <span x-show=\"dtSum.old\" data-title-tip=\"Archived documents\"><i class=\"ph ph-archive\"></i> <span x-text=\"dtSum.old.toLocaleString()\"></span></span>\n\
+                      <span x-show=\"dtSum.files !== dtSum.live + dtSum.old\" data-title-tip=\"Files in them, which the full reader pages through\"><i class=\"ph ph-files\"></i> <span x-text=\"dtSum.files.toLocaleString()\"></span></span>\n\
+                    </span>\n\
                   </div>\n\
-                  <p class=\"text-base\" x-text=\"dtShown?.gloss\"></p>\n\
+                  <p x-show=\"dtShown?.gloss\" class=\"text-base\" x-text=\"dtShown?.gloss\"></p>\n\
                 </header>\n\
                 <dl x-show=\"dtShown?.near\" class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-base\">\n\
                   <dt><i class=\"ph ph-target text-success\" aria-label=\"Example\"></i></dt><dd x-text=\"dtShown?.near?.example\"></dd>\n\
-                  <dt><i class=\"ph ph-not-equals text-error\" aria-label=\"Near miss\"></i></dt><dd x-text=\"dtShown?.near?.near_miss\"></dd>\n\
+                  <dt><i class=\"ph ph-not-equals text-error\" aria-label=\"Near miss\"></i></dt>\n\
+                  <dd><span x-text=\"dtMiss?.text\"></span> <button type=\"button\" x-show=\"dtMiss?.at\" @click=\"dtPick(...dtMiss.at)\" class=\"cursor-pointer whitespace-nowrap font-medium hover:text-primary\"><i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i> <span x-text=\"dtMiss?.title\"></span></button></dd>\n\
                 </dl>\n\
-                <div x-show=\"dtShown?.type\" class=\"flex flex-wrap items-center gap-2 text-sm\">\n\
+                <div x-show=\"dtShown?.type && (dtShown.properties?.length || dtShown.contract || dtShown.check)\" class=\"flex flex-wrap items-center gap-2 text-sm\">\n\
+                  <i x-show=\"dtShown?.properties?.length\" class=\"ph ph-textbox text-base-content/50\" aria-label=\"Properties it states\" data-title-tip=\"Properties it states\"></i>\n\
                   <template x-for=\"p in dtShown?.properties || []\" :key=\"p\"><span class=\"badge badge-outline\" x-text=\"p\"></span></template>\n\
-                  <span x-show=\"dtShown?.asks && !dtShown?.properties?.length\" class=\"badge badge-ghost\">no properties stated</span>\n\
                   <a x-show=\"dtShown?.contract\" :href=\"dtBlob(hub(), dtShown?.contract)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-scroll\"></i> <span x-text=\"dtShown?.contract\"></span></a>\n\
                   <a x-show=\"dtShown?.check\" :href=\"dtBlob(hub(), dtShown?.check)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-seal-check\"></i> <span x-text=\"dtShown?.check\"></span></a>\n\
                 </div>\n\
-                <div x-show=\"dtRepos.length\" class=\"flex flex-wrap gap-x-4 gap-y-1 text-sm text-base-content/60\">\n\
-                  <template x-for=\"r in dtRepos\" :key=\"r[0]\"><span><span x-text=\"r[0]\"></span> <span class=\"tabular-nums\" x-text=\"r[1].toLocaleString()\"></span></span></template>\n\
+                <div x-show=\"dtRepos.length\" class=\"shrink-0 ${mapPillStrip} items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Repository\">\n\
+                  <button type=\"button\" role=\"radio\" :aria-checked=\"String(!dtRepo)\" @click=\"dtRepo = ''; dtMore = 0\" class=\"${mapChip}\" :class=\"dtRepo ? '${mapChipOff}' : '${mapChipOn}'\">All <span class=\"opacity-60 tabular-nums\" x-text=\"dtRepos.reduce((n, r) => n + r[1], 0).toLocaleString()\"></span></button>\n\
+                  <template x-for=\"r in dtRepos\" :key=\"r[0]\">\n\
+                    <button type=\"button\" role=\"radio\" :aria-checked=\"String(dtRepo === r[0])\" @click=\"dtRepo = dtRepo === r[0] ? '' : r[0]; dtMore = 0\" class=\"${mapChip}\" :class=\"dtRepo === r[0] ? '${mapChipOn}' : '${mapChipOff}'\">\n\
+                      <span x-html=\"dtMark(r[0])\" class=\"inline-flex\"></span> <span x-text=\"r[0]\"></span> <span class=\"opacity-60 tabular-nums\" x-text=\"r[1].toLocaleString()\"></span></button>\n\
+                  </template>\n\
                 </div>\n\
                 <div class=\"flex flex-col\" data-pattern=\"list\" data-part=\"list\" data-at=\"type-documents\">\n\
-                  <template x-for=\"d in dtDocs.slice(0, dtLimit)\" :key=\"d.id\">\n\
-                    <div data-part=\"item\" class=\"py-1.5 min-w-0\">\n\
-                      <button type=\"button\" @click=\"dtOpen(d.parts[0])\" class=\"flex items-center gap-2 max-w-full min-w-0 text-left text-sm text-base-content/60 cursor-pointer hover:text-primary\" data-part=\"meta\">\n\
-                        <span class=\"truncate\" x-text=\"d.repo + '/' + d.path\"></span>\n\
-                        <span x-show=\"d.parts.length > 1\" class=\"shrink-0 tabular-nums\"><i class=\"ph ph-files\"></i> <span x-text=\"d.parts.length\"></span></span>\n\
-                        <span x-show=\"d.mark\" class=\"shrink-0\"><i class=\"ph\" :class=\"dtMarks[d.mark]\"></i> <span x-text=\"d.mark\"></span></span>\n\
-                        <span x-show=\"d.note\" class=\"shrink-0\" x-text=\"d.note\"></span>\n\
-                      </button>\n\
-                      <template x-for=\"p in d.said\" :key=\"p.path\">\n\
-                        <button type=\"button\" @click=\"dtOpen(p)\" class=\"block w-full text-left text-base cursor-pointer hover:text-primary\" data-part=\"title\"><span x-show=\"p.path !== d.path\" class=\"block pt-1 text-sm text-base-content/60 truncate\" x-text=\"p.path.split('/').slice(-2).join('/')\"></span><b x-show=\"p.headline\" x-text=\"p.headline + '. '\"></b><span x-text=\"p.item\"></span></button>\n\
+                  <template x-for=\"g in dtPage\" :key=\"g.type\">\n\
+                    <section>\n\
+                      <button type=\"button\" x-show=\"dtGroups.length > 1\" @click=\"dtPick('type', g.type)\" data-part=\"group\"\n\
+                              class=\"sticky top-0 z-10 flex w-full cursor-pointer items-center gap-2 bg-base-200 px-2 py-1 text-left text-sm font-semibold text-base-content/70 hover:text-primary\">\n\
+                        <span x-text=\"g.title\"></span><span class=\"tabular-nums font-normal\" x-text=\"g.n.toLocaleString()\"></span></button>\n\
+                      <template x-for=\"d in g.docs\" :key=\"d.id\">\n\
+                        <div data-part=\"item\" class=\"py-1.5 min-w-0\">\n\
+                          <button type=\"button\" @click=\"dtOpen(d.parts[0])\" class=\"flex items-center gap-2 max-w-full min-w-0 text-left text-sm text-base-content/60 cursor-pointer hover:text-primary\" data-part=\"meta\">\n\
+                            <span class=\"flex min-w-0\" :class=\"!d.said.length && 'text-base text-base-content'\"><span class=\"min-w-0 truncate\" x-text=\"(dtRepo ? '' : d.repo + '/') + d.path.slice(0, d.path.lastIndexOf('/') + 1)\"></span><span class=\"max-w-full shrink-0 truncate\" x-text=\"d.path.slice(d.path.lastIndexOf('/') + 1)\"></span></span>\n\
+                            <span x-show=\"d.parts.length > 1\" class=\"shrink-0 tabular-nums\"><i class=\"ph ph-files\"></i> <span x-text=\"d.parts.length\"></span></span>\n\
+                            <i x-show=\"d.mark\" class=\"ph shrink-0\" :class=\"dtMarks[d.mark]\" :aria-label=\"d.mark\" :data-title-tip=\"d.mark\"></i>\n\
+                            <span x-show=\"d.note\" class=\"shrink-0\" x-text=\"d.note\"></span>\n\
+                          </button>\n\
+                          <template x-for=\"p in d.said\" :key=\"p.path\">\n\
+                            <button type=\"button\" @click=\"dtOpen(p)\" class=\"block w-full text-left text-base cursor-pointer hover:text-primary\" data-part=\"title\"><span x-show=\"p.path !== d.path\" class=\"block pt-1 text-sm text-base-content/60 truncate\" x-text=\"p.path.split('/').slice(-2).join('/')\"></span><b x-show=\"p.headline\" x-text=\"p.headline + '. '\"></b><span x-text=\"p.item\"></span></button>\n\
+                          </template>\n\
+                        </div>\n\
                       </template>\n\
-                    </div>\n\
+                    </section>\n\
                   </template>\n\
                   <button type=\"button\" x-show=\"dtDocs.length > dtLimit\" @click=\"dtMore++\" class=\"btn btn-sm btn-ghost self-start\" x-text=\"'Show ' + Math.min(${PAGE}, dtDocs.length - dtLimit) + ' more of ' + dtDocs.length.toLocaleString()\"></button>\n\
                 </div>\n\
@@ -56101,8 +56011,16 @@ function registerMapTypes() {\n\
       dtQ: '',\n\
       dtMore: 0,\n\
       dtSel: 'kind:policy',\n\
+ \n\
+      dtOnly: '',\n\
+      dtRepo: '',\n\
+ \n\
+\n\
+      dtDeep: false, _dtTop: 0,\n\
       dtMarks: MARKS,\n\
       placed: null,\n\
+      dtRuled: null,\n\
+      dtRepoMarks: {},\n\
       _dtTried: false,\n\
 \n\
       async loadDocTypes(){\n\
@@ -56120,7 +56038,9 @@ function registerMapTypes() {\n\
         this._dtTried = true;\n\
         try {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const d = JSON.parse((await reg.get(PLACED)).text);\n\
+          const [d, rules] = await Promise.all([reg.get(PLACED).then(r => JSON.parse(r.text)), reg.get(RULES).then(r => window.Csv.rows(r.text), () => null)]);\n\
+          this.dtRuled = rules && new Set(rules.map(r => r.type));\n\
+          if (!window.RepoMark) await window.gh?.load?.('kits/repo-mark.js').catch(() => {});\n\
           for (const [type, b] of Object.entries(d.types))\n\
             b.docs = b.docs.map(([r, files]) => {\n\
               const repo = d.repos[r], parts = files.map(([path, mark, note, headline, item]) => ({ repo, path, mark, note, headline, item })), [head] = parts;\n\
@@ -56128,7 +56048,11 @@ function registerMapTypes() {\n\
                 text: parts.flatMap(p => [repo + '/' + p.path, p.headline, p.item]).join(' ').toLowerCase() };\n\
             });\n\
           this.placed = d;\n\
-        } catch { this.placed = null; }\n\
+        } catch (e) {\n\
+          this.placed = null; this._dtTried = false;\n\
+          this.dtErr = 'Documents did not load (' + this.registry() + '): ' + (e?.message || e);\n\
+          window.__note?.(e, { where: 'Map: Types', why: PLACED });\n\
+        }\n\
       },\n\
 \n\
 \n\
@@ -56148,49 +56072,115 @@ function registerMapTypes() {\n\
       get dtShown(){\n\
         const d = this.docTypes;\n\
         if (!d) return null;\n\
-        const [level, id] = this.dtSel.split(':');\n\
+        if (!this.dtAt) return { title: this.dtQ.trim(), place: '', gloss: '' };\n\
+        const [level, id] = this.dtAt.split(':');\n\
         const zone = k => d.zones.find(z => z.value === k)?.label || '', near = this.placed?.near?.[id];\n\
         if (level === 'zone') { const z = d.zones.find(x => x.value === id); return z && { title: z.label, place: '', gloss: z.gloss, near }; }\n\
         if (level === 'kind') { const k = d.kinds.find(x => x.kind === id); return k && { title: k.title, place: zone(k.zone), gloss: k.gloss, near }; }\n\
         const t = d.types.find(x => x.type === id), k = d.kinds.find(x => x.kind === t?.kind);\n\
-        if (!t) return id === 'unsorted' ? { type: id, title: 'Unsorted', place: '', gloss: '', asks: false } : null;\n\
-        return { ...t, asks: true, place: [zone(k?.zone || t.zone), k?.title].filter(Boolean).join(' · ') };\n\
+        if (!t) return id === 'unsorted' ? { type: id, title: 'Unsorted', place: '', gloss: '' } : null;\n\
+        return { ...t, place: [zone(k?.zone || t.zone), k?.title].filter(Boolean).join(' · ') };\n\
       },\n\
-      get dtPicked(){\n\
-        const [level, id] = this.dtSel.split(':'), d = this.docTypes;\n\
+\n\
+\n\
+      get dtMiss(){\n\
+        const said = this.dtShown?.near?.near_miss, d = this.docTypes;\n\
+        if (!said) return null;\n\
+        const m = said.match(/^(.*?)\\s*\\(([^()]+)\\)$/), name = m?.[2].toLowerCase();\n\
+        const k = name && d.kinds.find(x => x.title.toLowerCase() === name), z = name && d.zones.find(x => x.label.toLowerCase() === name);\n\
+        return k ? { text: m[1], title: k.title, at: ['kind', k.kind] } : z ? { text: m[1], title: z.label, at: ['zone', z.value] } : { text: said };\n\
+      },\n\
+ \n\
+\n\
+      get dtAt(){ return this.dtQ.trim() ? this.dtOnly : this.dtSel; },\n\
+      dtTypesOf(at){\n\
+        const [level, id] = at.split(':'), d = this.docTypes;\n\
         if (!d) return [];\n\
         if (level === 'type') return [id];\n\
         const kinds = level === 'kind' ? [id] : d.kinds.filter(k => k.zone === id).map(k => k.kind);\n\
         return d.types.filter(t => t.kind ? kinds.includes(t.kind) : level === 'zone' && t.zone === id).map(t => t.type);\n\
       },\n\
+\n\
+      get dtPicked(){\n\
+        return this.dtAt ? this.dtTypesOf(this.dtAt) : this.dtTree.flatMap(z => z.kinds.flatMap(k => k.types.map(t => t.type)));\n\
+      },\n\
       dtHits(type){\n\
         const docs = this.placed?.types[type]?.docs || [], words = this.dtQ.trim().toLowerCase().split(/\\s+/).filter(Boolean);\n\
         return words.length ? docs.filter(d => words.every(w => d.text.includes(w))) : docs;\n\
       },\n\
-      dtCount(type){ return this.dtQ.trim() ? this.dtHits(type).length : this.placed?.types[type]?.n || 0; },\n\
+ \n\
+      get dtTally(){\n\
+        const out = {};\n\
+        for (const type of Object.keys(this.placed?.types || {})) {\n\
+          const at = out[type] = { live: 0, old: 0, repo: {} };\n\
+          for (const d of this.dtHits(type)) if (d.mark === 'archived') at.old++; else { at.live++; at.repo[d.repo] = (at.repo[d.repo] || 0) + 1; }\n\
+        }\n\
+        return out;\n\
+      },\n\
+      dtLive(type, repo){ const t = this.dtTally[type]; return (repo ? t?.repo[repo] : t?.live) || 0; },\n\
+      dtOld(type){ return this.dtTally[type]?.old || 0; },\n\
+      dtCount(type){ return !this.placed?.types[type] && this.dtRuled && !this.dtRuled.has(type) ? '' : this.dtLive(type).toLocaleString(); },\n\
+      dtShade(n){ return !n ? '' : n < 10 ? 'bg-primary/5' : n < 50 ? 'bg-primary/15' : n < 200 ? 'bg-primary/30' : 'bg-primary/50'; },\n\
       get dtFound(){ return this.placed ? Object.keys(this.placed.types).reduce((n, t) => n + this.dtHits(t).length, 0) : 0; },\n\
+      get dtRepoNames(){ return this.placed?.repos || []; },\n\
+      dtMark(name){\n\
+        const R = window.RepoMark, repo = this.hub().split('/')[0] + '/' + name;\n\
+        if (!R) return '';\n\
+        if (!(repo in this.dtRepoMarks)) {\n\
+          this.dtRepoMarks[repo] = null;\n\
+          R.of(repo).then(sp => { this.dtRepoMarks = { ...this.dtRepoMarks, [repo]: sp || R.spec(null, repo) }; }, () => {});\n\
+        }\n\
+        return R.html(this.dtRepoMarks[repo] || R.spec(null, repo), { cls: 'text-[1em] leading-none', pending: 'glyph' });\n\
+      },\n\
 \n\
-      get dtDocs(){ return this.dtPicked.flatMap(t => this.dtHits(t)).sort((a, b) => !!b.said.length - !!a.said.length || !!a.mark - !!b.mark); },\n\
+\n\
+      get dtGroups(){\n\
+        const title = t => this.docTypes?.types.find(x => x.type === t)?.title || 'Unsorted', old = d => d.mark === 'archived';\n\
+        return this.dtPicked.map(type => {\n\
+          const docs = this.dtHits(type).filter(d => !this.dtRepo || d.repo === this.dtRepo)\n\
+            .sort((a, b) => old(a) - old(b) || !!b.said.length - !!a.said.length || !!a.mark - !!b.mark);\n\
+          return { type, title: title(type), docs, n: docs.length };\n\
+        }).filter(g => g.n);\n\
+      },\n\
+      get dtDocs(){ return this.dtGroups.flatMap(g => g.docs); },\n\
+      get dtSum(){ const all = this.dtDocs, old = all.filter(d => d.mark === 'archived').length; return { live: all.length - old, old, files: all.reduce((n, d) => n + d.parts.length, 0) }; },\n\
       get dtLimit(){ return PAGE * (this.dtMore + 1); },\n\
+      get dtPage(){\n\
+        let left = this.dtLimit;\n\
+        return this.dtGroups.map(g => { const docs = g.docs.slice(0, Math.max(0, left)); left -= docs.length; return { ...g, docs }; }).filter(g => g.docs.length);\n\
+      },\n\
       get dtRepos(){\n\
         const n = {};\n\
-        for (const t of this.dtPicked) for (const [r, c] of Object.entries(this.placed?.types[t]?.repos || {})) n[r] = (n[r] || 0) + c;\n\
-        return this.dtQ.trim() ? [] : Object.entries(n).sort((a, b) => b[1] - a[1]);\n\
+        for (const t of this.dtPicked) for (const d of this.dtHits(t)) n[d.repo] = (n[d.repo] || 0) + 1;\n\
+        return this.dtRepoNames.filter(r => n[r]).map(r => [r, n[r]]);\n\
       },\n\
-      dtPick(level, id){\n\
-        this.dtSel = level + ':' + id; this.dtMore = 0;\n\
+      dtPick(level, id, repo = ''){\n\
+        const at = level + ':' + id, find = !!this.dtQ.trim();\n\
+        if (find) this.dtOnly = this.dtOnly === at && this.dtRepo === repo ? '' : at; else this.dtSel = at;\n\
+        this.dtRepo = repo; this.dtMore = 0;\n\
+        const pane = this.$root.closest('[data-pane], [data-map-pane]');\n\
+        if (!this.dtDeep) this._dtTop = pane?.scrollTop || 0;\n\
+        const wide = matchMedia('(min-width: 64rem)').matches;\n\
  \n\
- \n\
-        this.$nextTick(() => {\n\
-          const el = this.$refs.dtDetail;\n\
-          if (matchMedia('(min-width: 64rem)').matches) el?.scrollTo(0, 0); else el?.scrollIntoView({ block: 'start' });\n\
-        });\n\
+        if (!wide && !this.dtDeep) try { history.pushState({ dtDeep: 1 }, '', location.href); } catch {}\n\
+        this.dtDeep = !wide;\n\
+        this.$nextTick(() => { const el = wide ? this.$refs.dtDetail : pane; if (el) el.scrollTop = 0; });\n\
       },\n\
 \n\
+      dtBack(){ if (history.state?.dtDeep) history.back(); else this.dtShut(); },\n\
+      dtShut(){\n\
+        this.dtDeep = false; this.dtOnly = '';\n\
+        const pane = this.$root.closest('[data-pane], [data-map-pane]');\n\
+        this.$nextTick(() => { if (pane) pane.scrollTop = this._dtTop; });\n\
+      },\n\
+ \n\
+ \n\
+      dtFit(){ if (this.$refs.dtPanes) this.fitOnResize(this.$refs.dtPanes, 420); },\n\
+\n\
       dtOpen(part){\n\
-        const owner = this.hub().split('/')[0], parts = this.dtDocs.slice(0, this.dtLimit).flatMap(d => d.parts);\n\
+        const owner = this.hub().split('/')[0], parts = this.dtDocs.flatMap(d => d.parts);\n\
         return this.openFileDeck(parts.map(f => ({ path: owner + '/' + f.repo + '@main:' + f.path, local: f.repo + '/' + f.path })), parts.indexOf(part), {\n\
-          icon: 'ph-file-text', key: 'types:' + this.dtSel, context: this.dtShown?.title || '', label: f => ({ title: f.local }) });\n\
+          icon: 'ph-file-text', key: ['types', this.dtAt, this.dtRepo, this.dtQ].join(':'), context: this.dtShown?.title || '', label: f => ({ title: f.local }) });\n\
       },\n\
       dtBlob(repo, path){ return path ? window.RepoAddress.github.blob(repo, 'main', path) : ''; },\n\
     };\n\
@@ -57947,7 +57937,6 @@ else document.addEventListener('alpine:init', registerMapViews);\n\
 ",
   "lib/alpineComponents/map-watch.js": "\n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -57957,7 +57946,7 @@ else document.addEventListener('alpine:init', registerMapViews);\n\
 function registerMapWatch() {\n\
   Alpine.data('mapWatch', function () {\n\
     const {\n\
-      useRef, esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV,\n\
+      useRef, esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -57967,20 +57956,14 @@ function registerMapWatch() {\n\
     const WATCH_TRIGGERS = 'data/design/triggers.csv';\n\
     const WATCH_SCAN = 'state/watch.json';\n\
     const WATCH_BUILDER = 'sessions/tools/watch_scan.py';\n\
-\n\
+ \n\
+    const WATCH_GRID = 'grid grid-cols-1 gap-y-2 @4xl:grid-cols-[minmax(0,2fr)_1rem_minmax(0,0.9fr)_1rem_minmax(0,1.2fr)_minmax(0,0.9fr)_1.5rem] gap-x-4 items-start';\n\
     const NAMES_SWIPER = new WeakMap();\n\
 \n\
     return {\n\
       init() { this.partOpened('watch', this); },\n\
 \n\
-      tabReads(tab) {\n\
-        const P = [];\n\
-        switch (tab) {\n\
-          case 'watch': case 'public': case 'names':\n\
-            P.push(this.loadWatch()); break;\n\
-        }\n\
-        return Promise.all(P);\n\
-      },\n\
+      tabReads() { return this.loadWatch(); },\n\
 \n\
       tabSources({ add }) {\n\
         switch (this.mapTab) {\n\
@@ -57996,48 +57979,48 @@ function registerMapWatch() {\n\
       template: `\n\
 \n\
           <section x-show=\"mapTab==='watch'\">\n\
-            ${mapToolbar(`<span x-show=\"watchTriggers\">${tally('path', '(watchTriggers || []).length')}</span>`)}\n\
+            ${mapToolbar('', { show: \"watchTriggers\", html: `<div class=\"flex items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Response\" data-slot=\"frame:selector\">\n\
+                    <template x-for=\"d in watchDecisions\" :key=\"d.key\">\n\
+                      <button type=\"button\" role=\"radio\" :aria-checked=\"watchDecision === d.key ? 'true' : 'false'\" @click=\"watchDecision = d.key\"\n\
+                              class=\"${mapChip}\" :class=\"watchDecision === d.key ? '${mapChipOn}' : '${mapChipOff}'\">\n\
+                        <i x-show=\"d.icon\" class=\"ph\" :class=\"d.icon\"></i><span x-text=\"d.label\"></span><span class=\"font-mono opacity-60 tabular-nums\" x-text=\"d.n\"></span></button>\n\
+                    </template>\n\
+                  </div>` })}\n\
             <div x-show=\"watchLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <p x-show=\"watchErr\" class=\"text-base text-error font-mono\" x-text=\"watchErr\"></p>\n\
-            <div x-show=\"watchTriggers\" class=\"columns-1 xl:columns-2 gap-10\" data-part=\"list\">\n\
-              <template x-for=\"g in watchGroups\" :key=\"g.machine || 'any'\">\n\
-                <div class=\"break-inside-avoid mb-6\">\n\
-                  <div class=\"flex items-baseline gap-2 px-2 pb-1 mb-1.5 border-b border-base-300/70\">\n\
-                    <h3 class=\"text-base font-semibold flex items-center gap-1.5\" :data-title-tip=\"g.gloss\"><i class=\"ph\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span></h3>\n\
-                    <span class=\"font-mono text-xs text-base-content/40\" x-text=\"g.rows.length\"></span>\n\
-                  </div>\n\
-                  <template x-for=\"r in g.rows\" :key=\"r.id\">\n\
-                    <div data-part=\"item\">\n\
-                      <button type=\"button\" @click=\"watchOpen = watchOpen === r.id ? '' : r.id\" :aria-expanded=\"watchOpen === r.id\"\n\
-                              class=\"w-full flex items-center gap-2 px-2 py-1 rounded text-left hover:bg-base-200/60\"\n\
-                              :class=\"watchOpen === r.id ? 'bg-base-200/60' : ''\">\n\
-                        <i class=\"ph ph-caret-right text-base-content/40 transition-transform\" :class=\"watchOpen === r.id && 'rotate-90'\"></i>\n\
-                        <span class=\"text-base\" data-part=\"title\" x-text=\"r.path\"></span>\n\
-                        <span x-show=\"r.response\" class=\"badge badge-sm badge-soft shrink-0 ml-auto\" :class=\"WATCH_RESPONSE_TONE[r.response] || ''\" x-text=\"r.response\" data-part=\"meta\"></span>\n\
-                      </button>\n\
-                      <div x-show=\"watchOpen === r.id\" class=\"pl-8 pr-2 pt-1 pb-3\">\n\
-                        <div class=\"grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm\">\n\
-                          <template x-for=\"fl in WATCH_FIELDS\" :key=\"fl[0]\">\n\
-                            <div class=\"contents\" x-show=\"r[fl[0]]\">\n\
-                              <span class=\"text-base-content/50\" x-text=\"fl[1]\"></span>\n\
-                              <span class=\"max-sm:mb-1\" x-text=\"r[fl[0]]\"></span>\n\
-                            </div>\n\
-                          </template>\n\
-                          <span x-show=\"watchSources(r).length\" class=\"text-base-content/50\">Sources</span>\n\
-                          <span x-show=\"watchSources(r).length\" class=\"flex flex-col gap-0.5\">\n\
-                            <template x-for=\"a in watchSources(r)\" :key=\"a\">\n\
-                              <a x-blob=\"a\" class=\"font-mono text-xs hover:text-primary wrap-anywhere\" x-text=\"a.replace('mehrlander/', '')\"></a>\n\
-                            </template>\n\
-                          </span>\n\
-                        </div>\n\
-                      </div>\n\
-                    </div>\n\
-                  </template>\n\
+\n\
+            <template x-if=\"watchTriggers\">\n\
+              <div class=\"@container\" data-part=\"list\">\n\
+                <div class=\"${WATCH_GRID} hidden @4xl:grid sticky top-0 z-10 bg-base-100 px-2 py-2 border-b border-base-300 text-sm text-base-content/60\">\n\
+                  <span>Who can start it</span><span></span><span>Way in</span><span></span><span>Worst case</span><span>Response</span>\n\
                 </div>\n\
-              </template>\n\
-            </div>\n\
+                <template x-for=\"g in watchGroups\" :key=\"g.machine || 'any'\">\n\
+                  <div class=\"mb-6\">\n\
+                    <h3 class=\"px-2 pt-3 pb-1.5 text-base font-semibold flex items-center gap-1.5\" :data-title-tip=\"g.gloss\"><i class=\"ph text-lg\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span></h3>\n\
+                    <template x-for=\"r in g.rows\" :key=\"r.id\">\n\
+                      <button type=\"button\" @click=\"openWatch(r.id, undefined, watchShow)\" data-part=\"item\" :data-watch-row=\"r.id\"\n\
+                              class=\"${WATCH_GRID} w-full px-2 py-2.5 border-t border-base-300/70 text-left text-base cursor-pointer hover:bg-base-200/60\">\n\
+                        <span class=\"order-3 @4xl:order-none flex flex-col gap-1 min-w-0\">\n\
+                          <span class=\"flex gap-2\"><i class=\"ph ph-user mt-1 shrink-0 text-base-content/50\"></i><span x-text=\"r.direct\"></span></span>\n\
+                          <span x-show=\"r.indirect\" class=\"flex gap-2 text-base-content/70\"><i class=\"ph ph-quotes mt-1 shrink-0 text-base-content/50\" data-title-tip=\"Text that reaches it\"></i><span x-text=\"r.indirect\"></span></span>\n\
+                        </span>\n\
+                        <i class=\"ph ph-arrow-right mt-1 hidden @4xl:block text-base-content/40\"></i>\n\
+                        <span class=\"order-1 @4xl:order-none font-semibold\" data-part=\"title\" x-text=\"r.path\"></span>\n\
+                        <i class=\"ph ph-arrow-right mt-1 hidden @4xl:block text-base-content/40\"></i>\n\
+                        <span class=\"order-2 @4xl:order-none flex gap-2\"><i class=\"ph ph-warning mt-1 shrink-0 text-base-content/60\"></i><span x-text=\"r.worst\"></span></span>\n\
+                        <span class=\"order-4 @4xl:order-none flex flex-col items-start gap-1\" data-part=\"meta\">\n\
+                          <span x-html=\"watchBadge(r)\"></span>\n\
+                          <span x-show=\"r.response_note\" class=\"text-base-content/70\" x-text=\"r.response_note\"></span>\n\
+                        </span>\n\
+                        <i class=\"ph ph-cards-three mt-1 hidden @4xl:block text-lg text-base-content/40\"></i>\n\
+                      </button>\n\
+                    </template>\n\
+                  </div>\n\
+                </template>\n\
+              </div>\n\
+            </template>\n\
           </section>\n\
 \n\
           <section x-show=\"mapTab==='public'\" data-at=\"public-files\">\n\
@@ -58147,7 +58130,7 @@ function registerMapWatch() {\n\
       `,\n\
 \n\
  \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -58165,14 +58148,16 @@ function registerMapWatch() {\n\
       namesQ: '',\n\
       namesRepo: '',\n\
       namesSel: '',\n\
-      WATCH_FIELDS: [\n\
-        ['starts', 'Starts it'], ['direct', 'Who can start it'], ['indirect', 'What else reaches it'],\n\
-        ['runs', 'What runs'], ['as', 'Runs as'], ['limits', 'What limits it'], ['worst', 'Worst case'],\n\
-        ['response_note', 'Response'], ['checked', 'Checked'],\n\
+      watchDecision: 'all',\n\
+ \n\
+ \n\
+\n\
+      WATCH_RESPONSE: [\n\
+        { key: '', label: 'undecided', icon: 'ph-circle-dashed', tone: 'badge-outline border-dashed border-base-content' },\n\
+        { key: 'to narrow', label: 'to narrow', icon: 'ph-wrench', tone: 'badge-warning' },\n\
+        { key: 'narrowed', label: 'narrowed', icon: 'ph-check', tone: 'badge-success' },\n\
+        { key: 'accepted', label: 'accepted', icon: 'ph-hand-palm', tone: 'badge-outline border-base-300' },\n\
       ],\n\
- \n\
- \n\
-      WATCH_RESPONSE_TONE: { accepted: '', 'to narrow': 'badge-warning', narrowed: 'badge-success' },\n\
       WATCH_MARK_ICON: { repo: 'ph-git-fork', 'session-link': 'ph-terminal-window', 'session-record': 'ph-file-text',\n\
         'chat-link': 'ph-chat-circle', email: 'ph-at', 'machine-path': 'ph-desktop' },\n\
       async loadWatch(){\n\
@@ -58186,7 +58171,7 @@ function registerMapWatch() {\n\
         try {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
           const hub = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [rows, scan, ven] = await Promise.all([reg.get(WATCH_TRIGGERS), reg.get(WATCH_SCAN), hub.get(MACHINES_CSV).catch(() => null)]);\n\
+          const [rows, scan, ven] = await Promise.all([reg.get(WATCH_TRIGGERS), reg.get(WATCH_SCAN), hub.get(MACHINES_CSV).catch(e => { window.__note?.(e, { where: 'Map: Ways in', why: MACHINES_CSV }); return null; })]);\n\
           this.watchMachines = ven ? window.Csv.rows(ven.text) : [];\n\
           this.watchTriggers = window.Csv.rows(rows.text);\n\
           this.watchScan = JSON.parse(scan.text);\n\
@@ -58202,10 +58187,73 @@ function registerMapWatch() {\n\
         const keys = new Set(known.map(v => v.machine));\n\
         const stray = [...new Set(rows.map(r => r.machine).filter(m => m && !keys.has(m)))];\n\
         return [...known.map(v => ({ machine: v.machine, label: v.label || v.machine, icon: v.icon, gloss: v.gloss })),\n\
-                ...stray.map(m => ({ machine: m, label: m, icon: 'ph-question', gloss: 'Not a docs/machines.csv key.' })),\n\
+                ...stray.map(m => ({ machine: m, label: m, icon: 'ph-question', gloss: known.length ? 'Not a docs/machines.csv key.' : '' })),\n\
                 { machine: '', label: 'Any machine', icon: 'ph-devices', gloss: 'A path that runs wherever its program runs.' }]\n\
-          .map(g => ({ ...g, rows: rows.filter(r => (r.machine || '') === g.machine) }))\n\
+          .map(g => ({ ...g, rows: rows.filter(r => (r.machine || '') === g.machine\n\
+            && (this.watchDecision === 'all' || (r.response || '') === this.watchDecision)) }))\n\
           .filter(g => g.rows.length);\n\
+      },\n\
+\n\
+\n\
+      get watchByDecision(){\n\
+        const rows = this.watchTriggers || [], known = new Set(this.WATCH_RESPONSE.map(d => d.key));\n\
+        const stray = [...new Set(rows.map(r => r.response || ''))].filter(k => !known.has(k));\n\
+        return [...this.WATCH_RESPONSE, ...stray.map(k => ({ key: k, label: k, icon: 'ph-question', tone: 'badge-outline' }))]\n\
+          .map(d => ({ ...d, rows: rows.filter(r => (r.response || '') === d.key) })).filter(d => d.rows.length);\n\
+      },\n\
+      get watchDecisions(){\n\
+        return [{ key: 'all', label: 'All', icon: '', n: (this.watchTriggers || []).length },\n\
+          ...this.watchByDecision.map(d => ({ ...d, n: d.rows.length }))];\n\
+      },\n\
+      watchMachine(r){\n\
+        return this.watchMachines.find(m => m.machine === r.machine)\n\
+          || (r.machine ? { label: r.machine, icon: 'ph-question' } : { label: 'Any machine', icon: 'ph-devices' });\n\
+      },\n\
+      watchBadge(r){\n\
+        const d = this.watchByDecision.find(x => x.key === (r.response || '')) || {};\n\
+        return `<span class=\"badge ${d.tone || ''} gap-1 whitespace-nowrap\"><i class=\"ph ${d.icon || ''}\"></i>${esc(d.label || '')}</span>`;\n\
+      },\n\
+\n\
+\n\
+      watchCard(r){\n\
+        const m = this.watchMachine(r);\n\
+        const field = (label, v) => v ? `<div class=\"flex flex-col gap-0.5 min-w-0\"><span class=\"text-sm text-base-content/60\">${label}</span><span>${esc(v)}</span></div>` : '';\n\
+        const stop = (icon, label, body) => `<div class=\"flex flex-col gap-3 min-w-0 rounded-lg border border-base-300 p-4\">\n\
+            <div class=\"flex items-center gap-2 font-semibold\"><i class=\"ph ${icon} text-xl text-base-content/60\"></i>${esc(label)}</div>${body}</div>`;\n\
+        const arrow = '<i class=\"ph ph-arrow-right justify-self-center self-center text-2xl text-base-content/40 rotate-90 @3xl:rotate-0\"></i>';\n\
+        const sources = this.watchSources(r).map(a => {\n\
+          const url = window.SourcePeek?.blobUrl?.(window.RepoAddress?.parse(a));\n\
+          return `<a ${url ? `href=\"${esc(url)}\" data-peek=\"${esc(a)}\" target=\"_blank\" rel=\"noopener\"` : ''} class=\"link link-primary wrap-anywhere\">${esc(a.replace('mehrlander/', ''))}</a>`;\n\
+        }).join('');\n\
+        return `<div class=\"@container text-base\"><div class=\"flex flex-col gap-5\">\n\
+            <div class=\"flex flex-col gap-1\"><span class=\"flex items-center gap-1.5 text-sm text-base-content/60\"><i class=\"ph ph-warning text-lg text-error\"></i>Worst case</span><span class=\"text-xl leading-8 font-semibold\">${esc(r.worst)}</span></div>\n\
+            <div class=\"grid grid-cols-1 @3xl:grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)_2rem_minmax(0,1fr)] gap-2\">\n\
+              ${stop('ph-user', 'Who can start it', `<span>${esc(r.direct)}</span>` + (r.indirect ? `<div class=\"flex gap-2 border-t border-dashed border-base-300 pt-3\">\n\
+                <i class=\"ph ph-quotes mt-1 shrink-0 text-base-content/60\"></i>${field('Text that reaches it', r.indirect)}</div>` : ''))}\n\
+              ${arrow}${stop('ph-shield', 'What limits it', `<span>${esc(r.limits)}</span>`)}\n\
+              ${arrow}${stop(m.icon, m.label, field('Runs', r.runs) + field('As', r.as))}\n\
+            </div>\n\
+            <div class=\"grid grid-cols-1 @3xl:grid-cols-2 gap-x-8 gap-y-4\">\n\
+              <div class=\"flex flex-col items-start gap-1.5\"><span class=\"text-sm text-base-content/60\">Response</span>${this.watchBadge(r)}${r.response_note ? `<span>${esc(r.response_note)}</span>` : ''}</div>\n\
+              ${field('Starts when', r.starts)}\n\
+              ${field('Checked', r.checked)}\n\
+              ${sources ? `<div class=\"flex flex-col gap-0.5 min-w-0\"><span class=\"text-sm text-base-content/60\">Sources</span>${sources}</div>` : ''}\n\
+            </div></div></div>`;\n\
+      },\n\
+\n\
+      async openWatch(id, rows = this.watchGroups.flatMap(g => g.rows), onSlide){\n\
+        if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
+        window.swipeDeck.open({\n\
+          count: rows.length, start: Math.max(0, rows.findIndex(r => r.id === id)), title: 'Ways in', icon: 'ph-door-open',\n\
+          innerClass: 'w-full',\n\
+          index: i => ({ title: rows[i].path, group: this.watchMachine(rows[i]).label }),\n\
+          render: (i, el) => { el.innerHTML = `<h2 class=\"text-xl font-semibold mb-4\">${esc(rows[i].path)}</h2>` + this.watchCard(rows[i]); },\n\
+          onSlide,\n\
+        });\n\
+      },\n\
+ \n\
+      watchShow(i){\n\
+        document.querySelectorAll('[data-watch-row]')[i]?.scrollIntoView({ block: 'center' });\n\
       },\n\
       watchSources(r){ return String(r.sources || '').split(';').map(x => x.trim()).filter(Boolean); },\n\
       watchLine(repo, ref, path, n){ return window.RepoAddress.github.blob(repo, ref, path, n); },\n\
@@ -58891,7 +58939,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
 \n\
         { k: 'session-processing', n: 'Session processing', i: 'ph-path' },\n\
-        { k: 'set', n: 'Set', i: 'ph-flow-arrow' },\n\
+        { k: 'set', n: 'Writers', i: 'ph-flow-arrow' },\n\
         { k: 'tests', n: 'Tests', i: 'ph-flask' },\n\
         { k: 'distribution', n: 'Distribution', i: 'ph-package' },\n\
         { k: 'agents', n: 'Agents', i: 'ph-robot' },\n\
@@ -58935,7 +58983,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
 \n\
       watch: [\n\
-        { k: 'watch', n: 'Triggers', i: 'ph-lightning' },\n\
+        { k: 'watch', n: 'Ways in', i: 'ph-door-open' },\n\
         { k: 'public', n: 'Public', i: 'ph-globe-simple' },\n\
         { k: 'names', n: 'Emails', i: 'ph-at' },\n\
       ],\n\
@@ -112198,6 +112246,16 @@ return (async () => {\n\
     note:'Notes', find:'Finds', thread:'Threads', session:'Sessions', task:'Tasks', program:'Programs',\n\
     branch:'Branches', folder:'Folders', page:'Pages', artifact:'Artifacts',\n\
   }));\n\
+\n\
+  const typeIcons = {\n\
+    Markdown:'ph-file-text', Tables:'ph-table', JSON:'ph-brackets-curly', HTML:'ph-browser', Scripts:'ph-file-code',\n\
+    Images:'ph-image', 'Other files':'ph-file', 'Outside files':'ph-file-dashed', 'User calls':'ph-scales',\n\
+    'GitHub links':'ph-github-logo', 'App views':'ph-app-window', Repositories:'ph-package', Policies:'ph-gavel',\n\
+    'Pull requests':'ph-git-pull-request', 'Registry rows':'ph-rows', Inquiries:'ph-seal-question', 'Web links':'ph-globe',\n\
+    Chats:'ph-chats', Notes:'ph-note', Finds:'ph-binoculars', Threads:'ph-needle', Sessions:'ph-chat-circle-text',\n\
+    Tasks:'ph-check-square', Programs:'ph-flag-banner', Branches:'ph-git-branch', Folders:'ph-folder', Pages:'ph-browsers',\n\
+    Artifacts:'ph-cube',\n\
+  };\n\
   const normalize = s => s.toLowerCase().replace(/[-_/.\\s]+/g,' ').trim();\n\
   function describe(n, refs) {\n\
     const type = n.kind.startsWith('row:') ? 'registry' : n.kind.includes('/') ? 'file:other-repo' : n.kind;\n\
@@ -112319,6 +112377,21 @@ return (async () => {\n\
     }\n\
     return {threads, membership, scope, partition, overlap:overlaps(threads, membership)};\n\
   }\n\
+ \n\
+ \n\
+ \n\
+\n\
+  function related(edges, records) {\n\
+    const pairs = new Map();\n\
+    for (const e of edges) {\n\
+      if (e.field !== 'inquiry ## Related' || e.resolution === 'missing' || e.a === e.b) continue;\n\
+      if (!records.has(e.a.key) || !records.has(e.b.key)) continue;\n\
+      const [a, b] = e.a.id < e.b.id ? [e.a, e.b] : [e.b, e.a], id = a.id + ':' + b.id;\n\
+      if (!pairs.has(id)) pairs.set(id, {id, a, b, why:{}});\n\
+      if (e.why) pairs.get(id).why[e.a.key] ||= e.why;\n\
+    }\n\
+    return [...pairs.values()];\n\
+  }\n\
   function url(key, kind) {\n\
     const site = 'https://mehrlander.github.io/web-tools/';\n\
     const enc = encodeURIComponent;\n\
@@ -112359,11 +112432,25 @@ return (async () => {\n\
  \n\
 \n\
     for (const [readme, file] of data.folders || []) nodes[file].folder = nodes[readme];\n\
+ \n\
+\n\
+    const met = new Map();\n\
+    for (const {a,b,resolution} of edges) {\n\
+      if (resolution === 'missing' || a === b) continue;\n\
+      for (const [n, other] of [[a,b],[b,a]]) {\n\
+        if (!met.has(n)) met.set(n, new Set());\n\
+        met.get(n).add(other);\n\
+      }\n\
+    }\n\
+    for (const n of nodes) {\n\
+      n.linked = met.get(n)?.size || 0; n.kinds = {};\n\
+      for (const o of met.get(n) || []) n.kinds[o.type] = (n.kinds[o.type] || 0) + 1;\n\
+    }\n\
     const ranked = nodes.filter(n => n.count).sort((a,b) => b.count - a.count || a.key.localeCompare(b.key));\n\
     function neighbors(n) {\n\
       const seen = new Map();\n\
       for (const e of edges) {\n\
-        if (e.resolution === 'missing' || e.a !== n && e.b !== n) continue;\n\
+        if (e.resolution === 'missing' || e.a === e.b || e.a !== n && e.b !== n) continue;\n\
         const other = e.a === n ? e.b : e.a;\n\
         if (!seen.has(other)) seen.set(other, { node: other, incoming: 0, outgoing: 0, first: e });\n\
         const row = seen.get(other);\n\
@@ -112373,10 +112460,10 @@ return (async () => {\n\
         first: { a: n.folder, b: n, tier: 4, field: 'folder README', resolution: 'direct', why: '' } });\n\
       return [...seen.values()].sort((a,b) => a.first.tier - b.first.tier || b.incoming + b.outgoing - a.incoming - a.outgoing);\n\
     }\n\
-    return { ...atlas({ranked,edges}, data), byKey, nodes, edges, ranked, missing, neighbors,\n\
+    return { ...atlas({ranked,edges}, data), byKey, nodes, edges, ranked, missing, neighbors, related: records => related(edges, records),\n\
       isolated: data.isolated.map(id => nodes[id]), refs: data.refs || {}, dates: data.dates || {}, skipped: data.skipped || [] };\n\
   }\n\
-  window.ConnectionIndex = { read, url };\n\
+  window.ConnectionIndex = { read, url, icon: type => typeIcons[type] || 'ph-map-pin' };\n\
 })();\n\
 ",
   "lib/kits/console.js": "\n\
@@ -143894,11 +143981,12 @@ window.FabTraffic = {\n\
  \n\
  \n\
     if (!controls.trim() && !f.html && !actions.trim()) return '';\n\
-    return `\n\
+\n\
+    return `${!controls.trim() && !actions.trim() ? '' : `\n\
     <div class=\"flex items-start gap-2 mb-3 max-sm:mb-2 min-w-0\" data-slot=\"frame:toolbar\">\n\
       <div class=\"flex flex-wrap items-center gap-x-3 gap-y-2 grow min-w-0 min-h-8 text-sm text-base-content/60\">${controls}</div>\n\
       ${actions.trim() ? '<div class=\"flex items-center gap-1 shrink-0\" data-slot=\"frame:actions\">' + actions + '</div>' : ''}\n\
-    </div>${f.html ? '<div' + (f.show ? ' x-show=\"' + f.show + '\"' : '') + ' class=\"' + mapPillStrip + ' items-center gap-2 mb-3 text-sm\" data-slot=\"frame:filters\">' + f.html + '</div>' : ''}`;\n\
+    </div>`}${f.html ? '<div' + (f.show ? ' x-show=\"' + f.show + '\"' : '') + ' class=\"' + mapPillStrip + ' items-center gap-2 mb-3 text-sm\" data-slot=\"frame:filters\">' + f.html + '</div>' : ''}`;\n\
   };\n\
 \n\
  \n\
@@ -144030,7 +144118,7 @@ window.FabTraffic = {\n\
   };\n\
   const MACHINES_CSV = 'docs/machines.csv';\n\
  \n\
-\n\
+ \n\
   const mapQuestionGrid = 'grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 gap-x-4 gap-y-1';\n\
   const mapQuestionRow = 'text-left text-base px-3 py-2 border-b border-base-300 hover:bg-base-200';\n\
   const mapQuestionOn = 'bg-primary/10 text-primary border-primary', mapQuestionOff = 'text-base-content/80';\n\
