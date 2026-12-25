@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { floorPartFiles } from '../build/floor-anatomy.mjs';
-import { makeWindow, readerSees, readerSettles, repoRoot, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, readerSees, readerSettles, repoRoot, startAlpine, tick, until, STATE_FILES } from './bootstrap.mjs';
 
 const T0 = '2026-12-10T00:00:00Z';
 const hold = (id, file) => JSON.stringify({ schema: 'doc-hold/1', id, status: 'held', created: T0, file: 'acme/widget:' + file,
@@ -48,7 +48,7 @@ const FAB = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'ut
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
   'lib/kits/swipe-deck.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js',
   'lib/kits/repo-address.js', 'lib/kits/matter-docket.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/word-counts.js',
-  'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js', 'lib/alpineComponents/fab.js', ...floorPartFiles(FAB)]);
+  'lib/kits/user-calls.js', ...STATE_FILES, 'lib/kits/call-answer.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js', 'lib/alpineComponents/fab.js', ...floorPartFiles(FAB)]);
 Alpine.data('heldDoc', () => ({}));
 const KITS = ['user-calls', 'propositions', 'matters', 'doc-releases'].map((k) => readFileSync(path.join(repoRoot, 'lib/kits/' + k + '.js'), 'utf8'));
 // The kits new over these files, as on a reload: each keeps what it has read.

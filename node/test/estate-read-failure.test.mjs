@@ -9,23 +9,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, until, repoRoot } from './bootstrap.mjs';
-import { blobSha, fakeGH } from './fake-gh.mjs';
+import { makeWindow, startAlpine, tick, until, repoRoot, STATE_FILES, forgetFiles } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 const REFUSED = Object.assign(new Error('GitHub Error 403: API rate limit exceeded (Rate Rem: 0)'), { status: 403, rateRemaining: 0 });
 const WHY = "GitHub's hourly limit is used up (403)";
-let answer = () => { throw REFUSED; };
-let configs = null;   // the config cache's answer; null is a registry with none
-let scans = 0;      // how often the account's repositories were listed
-// An answer from GitHub takes longer than a frame. Alpine loses the last hide when
-// a hide, a show and a hide all fall inside one.
+const [SESSIONS, ACTIVITY, CONFIGS] = ['sessions', 'activity', 'configs'].map((k) => 'state/' + k + '.json');
+// Longer than a frame. Alpine loses the last hide when a hide, a show and a hide
+// all fall inside one.
 const frames = () => new Promise((r) => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
-const read = (name) => async () => { await frames(); return name === 'configs' ? configs?.() ?? 404 : answer(name); };
-const gh = fakeGH({
-  files: Object.fromEntries(['sessions', 'activity', 'configs'].map((n) => [`${REGISTRY}:state/${n}.json`, read(n)])),
-  answers: { '/user/repos': () => { scans++; return []; }, commits: [] },
-});
+const gh = fakeGH({ files: { [SESSIONS]: REFUSED, [ACTIVITY]: REFUSED },
+  answers: { '/user/repos': () => { accounts++; return []; }, 'contents/docs/assistant-branches.csv': 404, '/repos/*/*': {}, 'commits': [] } });
+let accounts = 0;   // how often the account's repositories were listed
+// What the registry holds, a value a file (fake-gh.mjs), and the page's copies dropped.
+const holds = (files) => { Object.assign(gh.files, files); forgetFiles(window); };
 
 // gh-boot on a stub window, for the ledger alone. It wraps the loader's
 // prototype, so the stub is a class instance and not a bare object.
@@ -45,7 +43,7 @@ window.__app = { REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: 
                  refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {}, goSessions() {}, goBranches() {} };
 window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 const Alpine = await startAlpine(window, [
-  'lib/alpine-bundle.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js', 'lib/kits/write-kinds.js',
+  'lib/alpine-bundle.js', ...STATE_FILES, 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js', 'lib/kits/write-kinds.js',
   'lib/kits/surface.js', 'lib/kits/dated-store.js', 'lib/alpineComponents/compactions.js', 'lib/alpineComponents/estate.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
@@ -85,7 +83,7 @@ test('a refused read says so on each pane, and its job ends failed', async () =>
   }
 });
 
-test('the standing rows do not say a session has no record when none could be read', async () => {
+test('the standing rows do not say a session has no record when none could be read, or none is read yet', async () => {
   shell.sidebarPrograms = [{ name: 'p', label: 'P', icon: 'ph-cube', repo: 'me/tools', session: 'session_01Standing' }];
   shell.view = 'sessions';
   const block = await until(() => window.document.querySelector('[data-standing-sessions]'));
@@ -94,6 +92,11 @@ test('the standing rows do not say a session has no record when none could be re
   assert.equal(block.style.display, 'none');
   data.sessionsReadError = '';
   await until(() => block.style.display !== 'none', 'they show once the sessions are read');
+  const says = () => [...block.querySelectorAll('span')].find((x) => /^No record of this session yet$/.test(x.textContent)).style.display !== 'none';
+  assert.equal(says(), true);
+  data.sessionsLoading = true;
+  await until(() => !says(), 'nor while they are still being read');
+  data.sessionsLoading = false;
   shell.sidebarPrograms = [];
 });
 
@@ -122,72 +125,72 @@ test('the Compactions tab says its listing could not be read', async () => {
 });
 
 test('a missing file and a private one the token cannot see are one answer, and it says both', async () => {
-  answer = () => { throw Object.assign(new Error('GitHub Error 404: Not Found'), { status: 404 }); };
-  await load('sessions');
-  assert.equal(data.sessionsReadError, 'GitHub has no such file, or this token cannot see it (404)');
-  assert.equal(job('session cache').state, 'failed');
+  for (const others of [{}, { 'state/calls.json': {} }]) {
+    holds({ [SESSIONS]: 404, [ACTIVITY]: 404, ...others });
+    await load('sessions');
+    assert.equal(data.sessionsReadError, 'GitHub has no such file, or this token cannot see it (404)');
+    assert.equal(job('session cache').state, 'failed');
+  }
 });
 
-test('a failed read is tried again by the next check, though the sha has not moved', async () => {
-  const docs = { sessions: { rows: [], generatedAt: '' }, activity: { repos: {}, generatedAt: '' } };
-  answer = (name) => docs[name];
+test('a failed read is tried again by the next check, though the file has not moved', async () => {
+  holds({ [SESSIONS]: { rows: [] }, [ACTIVITY]: { repos: { 'me/a': {} } } });
   await load('sessions');
-  assert.equal(data.cacheSha_.activity, blobSha(docs.activity));
-  answer = () => { throw REFUSED; };
-  await data.readCache('activity');
-  assert.ok(data.activityReadError);
-  answer = (name) => docs[name];
-  await data.refreshCache('activity', null, blobSha(docs.activity));
-  assert.equal(data.activityReadError, '');
+  gh.answers['git/trees/*'] = REFUSED;
+  await window.StateFiles.read(data.regGH(), 'state/activity.json', { fresh: true }).catch(() => {});
+  assert.equal(data.activityReadError, WHY);
+  delete gh.answers['git/trees/*'];
+  await window.StateFiles.read(data.regGH(), 'state/activity.json', { fresh: true });
+  assert.equal(data.activityReadError, '', 'whoever asked');
 });
 
-test('a failed read leaves the copy on screen', async () => {
-  answer = (name) => name === 'sessions' ? { rows: [{ id: 'kept' }] } : { repos: { 'me/a': {} } };
+test('a failed refresh leaves the copy on screen, and says how old it is', async () => {
+  holds({ [SESSIONS]: { rows: [{ id: 'kept' }] }, [ACTIVITY]: { repos: { 'me/a': {} } } });
   await load('sessions');
-  answer = () => { throw REFUSED; };
-  await load('sessions');
+  await frames();
+  gh.answers['git/trees/*'] = REFUSED;
+  await Promise.all(['sessions', 'activity'].map((k) => window.StateFiles.read(data.regGH(), 'state/' + k + '.json', { fresh: true }).catch(() => {})));
   assert.equal(data.sessionRows_[0]?.id, 'kept');
   assert.deepEqual(Object.keys(data.activity), ['me/a']);
-  assert.ok(data.sessionsReadError && data.activityReadError);
+  for (const [view, text] of [['sessions', 'sessions'], ['branches', 'branch']]) {
+    shell.view = view;
+    await frames();
+    await until(() => seen(/^\s*Could not/)[0]?.includes(text + ' cache'));
+    assert.deepEqual(seen(/^\s*Could not/), [`Could not refresh the ${text} cache, shown as of just now: ${WHY}`]);
+  }
+  delete gh.answers['git/trees/*'];
 });
 
 test('a refused config read keeps the cards, says why and starts neither a scan nor a crawl', async () => {
   let crawls = 0;
-  scans = 0;
   shell.refreshConfigCache = () => { crawls++; };
   try {
-    configs = () => ({ repos: { 'me/a': { config: { estate: true } } } });
+    holds({ [CONFIGS]: { repos: { 'me/a': { config: { estate: true } } } } });
     await data.load();
     assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a']);
-    configs = () => { throw REFUSED; };
-    const said = await data.refreshCache('configs', null, 'c2').then(() => data.configsReadError);
-    assert.equal(said, WHY);
+    holds({ [CONFIGS]: REFUSED });
+    accounts = 0;
+    assert.equal((await data.load()).error, WHY, 'and the job that ran it ends failed');
     assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a']);
     data.confMap_ = null;
-    assert.equal((await data.load()).error, WHY, 'and the job that ran it ends failed');
-    assert.deepEqual([scans, crawls], [0, 0]);
-    configs = null;
+    assert.equal((await data.load()).error, WHY);
+    assert.deepEqual([accounts, crawls], [0, 0]);
+    holds({ [CONFIGS]: 404 });
     await data.load();
-    assert.deepEqual([scans, crawls], [1, 1], 'a registry with no cache is the cold start they are for');
-  } finally { shell.refreshConfigCache = () => {}; configs = null; }
+    assert.deepEqual([accounts, crawls], [1, 1], 'a registry with no cache is the cold start they are for');
+  } finally { shell.refreshConfigCache = () => {}; }
 });
 
 test('an empty cache is not a failure', async () => {
-  answer = (name) => name === 'sessions' ? { rows: [] } : { repos: {} };
+  const slowly = (doc) => async () => { await frames(); return doc; };
+  holds({ [SESSIONS]: slowly({ rows: [] }), [ACTIVITY]: slowly({ repos: {} }) });
   await load('sessions');
   assert.equal(job('session cache').state, 'done');
   assert.equal(job('branch cache').state, 'done');
   for (const view of ['sessions', 'branches', 'writes']) {
     shell.view = view;
-    await until(() => seen(EMPTY).length && !seen(/Could not read the/).length, 'the ' + view + ' pane says its cache is empty, and not that it could not be read');
+    await until(() => seen(EMPTY).length && !seen(/Could not (read|refresh) the/).length, 'the ' + view + ' pane says its cache is empty, and not that it could not be read');
   }
-});
-
-test('a cache a crawl hands over clears the failure', async () => {
-  data.sessionsReadError = data.activityReadError = 'x';
-  data.landCache('sessions', { rows: [] }, 's2');
-  data.landCache('activity', { repos: {} }, 's2');
-  assert.equal(data.sessionsReadError + data.activityReadError, '');
 });
 
 test('findings that could not be read keep the ones shown, and are read on the next arrival', async () => {
