@@ -6434,77 +6434,20 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
  \n\
- \n\
- \n\
 \n\
- \n\
 \n\
-    const TEMPLATE = { icon: '', estate: false, group: '', note: '', order: 0,\n\
-                       landing: '', pins: [],\n\
-                       stage: { files: [], targets: [] } };\n\
-    const DOCS_URL = 'https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md';\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
  \n\
 \n\
     const FIELDS_CSV = 'docs/manifest-fields.csv';\n\
     const HUB = 'mehrlander/web-tools';\n\
+    const RC = () => window.RepoConfig;\n\
+    const job = (what, fn) => window.__job ? window.__job('Config: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/config.js', why });\n\
+    const textLines = (v) => String(v) ? String(v).split('\\n') : null;\n\
  \n\
-\n\
-    const clean = (o) => {\n\
-      const c = JSON.parse(JSON.stringify(o || {}));\n\
-      for (const k of ['icon', 'mark', 'tone', 'weight', 'group', 'note', 'landing', 'scope']) {\n\
-        if (!c[k] || !String(c[k]).trim()) delete c[k]; else c[k] = String(c[k]).trim();\n\
-      }\n\
-      if (c.estate !== true) delete c.estate;\n\
-      if (!c.order) delete c.order; else c.order = Number(c.order);\n\
-      if (Array.isArray(c.pins) && !c.pins.length) delete c.pins;\n\
  \n\
-\n\
-      if (Array.isArray(c.projects)) {\n\
-        c.projects = c.projects.map((e) => {\n\
-          if (typeof e === 'string') return e.trim().replace(/\\/+$/, '');\n\
-          if (!e || typeof e !== 'object' || !String(e.path || '').trim()) return null;\n\
-          const p = { ...e, path: String(e.path).trim().replace(/\\/+$/, '') };\n\
-          for (const k of ['label', 'landing']) {\n\
-            if (typeof p[k] !== 'string' || !p[k].trim()) delete p[k]; else p[k] = p[k].trim();\n\
-          }\n\
-          return p;\n\
-        }).filter(Boolean);\n\
-        if (!c.projects.length) delete c.projects;\n\
-      }\n\
- \n\
-      if (Array.isArray(c.pages)) {\n\
-        c.pages = c.pages.map((e) => {\n\
-          if (typeof e === 'string') return e.trim();\n\
-          if (!e || typeof e !== 'object' || !String(e.path || '').trim()) return null;\n\
-          const p = { ...e, path: String(e.path).trim() };\n\
-          for (const k of ['title', 'note', 'icon', 'thumb', 'project', 'viewLabel']) {\n\
-            if (typeof p[k] === 'string' && !p[k].trim()) delete p[k];\n\
-            else if (typeof p[k] === 'string') p[k] = p[k].trim();\n\
-          }\n\
-          if (p.appView !== true) delete p.appView;\n\
-          return p;\n\
-        }).filter(Boolean);\n\
-        if (!c.pages.length) delete c.pages;\n\
-      }\n\
-      if (c.stage && typeof c.stage === 'object') {\n\
-        for (const k of ['files', 'targets']) {\n\
-          if (!Array.isArray(c.stage[k])) continue;\n\
-          c.stage[k] = c.stage[k].map(x => String(x).trim()).filter(Boolean);\n\
-          if (!c.stage[k].length) delete c.stage[k];\n\
-        }\n\
-        const noFiles = !Array.isArray(c.stage.files) || !c.stage.files.length;\n\
-        const noTargets = !Array.isArray(c.stage.targets) || !c.stage.targets.length;\n\
-        if (noFiles && noTargets) delete c.stage;\n\
-      }\n\
-      return c;\n\
-    };\n\
+    let onSaved = null, tipWire = null, tipBox = null, marks = 0;\n\
 \n\
 \n\
  \n\
@@ -6523,12 +6466,12 @@ document.addEventListener('alpine:init', () => {\n\
             <i class=\"ph ph-file-code text-lg text-base-content/40 shrink-0\"></i>\n\
             <span class=\"font-mono text-base text-base-content/70 truncate\"\n\
                   :data-title-tip=\"repo + '/.web-tools.json'\" x-text=\"repo + '/.web-tools.json'\"></span>\n\
-            <span x-show=\"!connected && !loading\" class=\"badge badge-ghost badge-sm shrink-0\">new</span>\n\
+            <span x-show=\"!connected && !loading && !readErr\" data-config-new class=\"badge badge-ghost badge-sm shrink-0\">new</span>\n\
             <div class=\"grow\"></div>\n\
             <a x-show=\"connected\" :href=\"blobUrl\" target=\"_blank\" rel=\"noopener\"\n\
                class=\"text-base-content/40 hover:text-base-content/70 transition-colors shrink-0\"\n\
-               :data-title-tip=\"(configName || '.web-tools.json') + ' on GitHub'\"><i class=\"ph ph-github-logo text-base leading-none\"></i></a>\n\
-            <a :href=\"'${DOCS_URL}'\" target=\"_blank\" rel=\"noopener\"\n\
+               data-title-tip=\".web-tools.json on GitHub\"><i class=\"ph ph-github-logo text-base leading-none\"></i></a>\n\
+            <a href=\"${window.RepoAddress.github.blob(HUB, 'main', 'docs/manifest.md')}\" target=\"_blank\" rel=\"noopener\"\n\
                class=\"text-base-content/40 hover:text-primary transition-colors shrink-0\"\n\
                data-title-tip=\"Config format &amp; fields\"><i class=\"ph ph-info text-base leading-none\"></i></a>\n\
           </div>\n\
@@ -6550,7 +6493,14 @@ document.addEventListener('alpine:init', () => {\n\
             <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
           </div>\n\
 \n\
-          <div x-show=\"!loading\" class=\"flex flex-col @3xl:flex-row @3xl:gap-8 @3xl:items-start\">\n\
+\n\
+\n\
+          <div :class=\"!loading && (readErr || broken) ? 'flex' : 'hidden'\" data-config-problem class=\"items-center gap-2 flex-wrap text-base text-error\">\n\
+            <i class=\"ph ph-warning shrink-0\"></i><span class=\"min-w-0 break-words\" x-text=\"readErr || broken\"></span>\n\
+            <button :class=\"readErr ? '' : 'hidden'\" @click=\"load()\" class=\"btn btn-ghost btn-sm text-base\">Read again</button>\n\
+          </div>\n\
+\n\
+          <div x-show=\"!loading && !readErr\" class=\"flex flex-col @3xl:flex-row @3xl:gap-8 @3xl:items-start\">\n\
 \n\
 \n\
 \n\
@@ -6564,7 +6514,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-            <div class=\"@container flex-col gap-5 @3xl:flex @3xl:flex-[3] @3xl:min-w-0\"\n\
+            <div x-show=\"!broken\" class=\"@container flex-col gap-5 @3xl:flex @3xl:flex-[3] @3xl:min-w-0\"\n\
                  :class=\"tab==='settings' ? 'flex' : 'hidden'\">\n\
 \n\
               <section class=\"flex flex-col gap-2\">\n\
@@ -6701,7 +6651,7 @@ document.addEventListener('alpine:init', () => {\n\
                   <span class=\"text-sm text-base-content/40\"\n\
                         x-text=\"pageRows.length ? pageRows.length + ' declared' : 'none'\"></span>\n\
                 </div>\n\
-                <template x-for=\"(row, i) in pageRows\" :key=\"i + ':' + row.path\">\n\
+                <template x-for=\"(row, i) in pageRows\" :key=\"i\">\n\
                   <div class=\"rounded-lg border border-base-300 p-2.5 flex flex-col gap-2\">\n\
                     <div class=\"flex items-center gap-2\">\n\
                       <i class=\"ph shrink-0 text-base-content/40\"\n\
@@ -6808,7 +6758,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-          <details x-show=\"!loading\" @toggle=\"loadFields()\"\n\
+          <details x-show=\"!loading\" @toggle=\"$el.open && loadFields()\"\n\
                    class=\"border border-base-300 rounded-lg bg-base-100/60\">\n\
             <summary class=\"cursor-pointer px-3 py-2 text-base text-base-content/60 hover:text-base-content flex items-baseline gap-2\">\n\
               <i class=\"ph ph-list-magnifying-glass\"></i>\n\
@@ -6819,7 +6769,7 @@ document.addEventListener('alpine:init', () => {\n\
             </summary>\n\
             <div class=\"px-3 pb-3\">\n\
               <div x-show=\"fieldsLoading\" class=\"py-3 text-sm text-base-content/40\">loading…</div>\n\
-              <div x-show=\"fields && !fields.length\" class=\"py-3 text-sm text-base-content/40\">\n\
+              <div x-show=\"fieldsFailed\" class=\"py-3 text-sm text-base-content/40\">\n\
                 The reference could not be read from the hub. The editor is unaffected.\n\
               </div>\n\
               <template x-if=\"fields && fields.length\">\n\
@@ -6861,7 +6811,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-          <div x-show=\"!loading\"\n\
+          <div x-show=\"!loading && !readErr\"\n\
                class=\"flex items-center gap-2 sticky bottom-0 -mx-1 px-1 py-3\n\
                       bg-base-100 border-t border-base-200\">\n\
             <button @click=\"save()\" :disabled=\"!!err || saving || !authed || !dirty\"\n\
@@ -6891,13 +6841,15 @@ document.addEventListener('alpine:init', () => {\n\
       async openTip(key, el){\n\
         if (this.tip?.key === key) { this.tip = null; return; }\n\
         this.tip = { key, x: -9999, y: -9999, w: 340, mh: 400 };\n\
-        await window.gh?.load?.('kits/panel-tip.js');\n\
+        try { if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js'); }\n\
+        catch (e) { note(e, 'what a field sets is not shown'); this.tip = null; return; }\n\
         await this.loadFields();\n\
         const box = this.$refs.fieldTip;\n\
         if (!window.PanelTip || !box) return;\n\
-        if (!this._tipWired) {\n\
-          this._tipWired = true;\n\
-          window.PanelTip.wire(box, { onClose: () => { this.tip = null; }, except: ['[data-field-tip]'], stale: 'geometry' });\n\
+        if (tipBox !== box) {\n\
+          tipWire?.detach();\n\
+          tipBox = box;\n\
+          tipWire = window.PanelTip.wire(box, { onClose: () => { this.tip = null; }, except: ['[data-field-tip]'], stale: 'geometry' });\n\
         }\n\
         await this.$nextTick();\n\
         const p = window.PanelTip.place(el, box, { width: 340 });\n\
@@ -6908,9 +6860,8 @@ document.addEventListener('alpine:init', () => {\n\
       tab: 'settings',\n\
 \n\
  \n\
-\n\
- \n\
       fields: null,\n\
+      fieldsFailed: false,\n\
       fieldsLoading: false,\n\
       fieldQ: '',\n\
       async loadFields(){\n\
@@ -6919,8 +6870,9 @@ document.addEventListener('alpine:init', () => {\n\
         try {\n\
 \n\
           const gh = new window.GH({ token: window.TOKEN, repo: HUB });\n\
-          this.fields = window.Csv.rows(await gh.get(FIELDS_CSV).then(r => r.text));\n\
-        } catch { this.fields = []; }\n\
+          this.fields = window.Csv.rows((await job('field reference', () => gh.get(FIELDS_CSV))).text);\n\
+          this.fieldsFailed = false;\n\
+        } catch (e) { this.fieldsFailed = true; note(e, 'the field reference is not shown'); }\n\
         finally { this.fieldsLoading = false; }\n\
       },\n\
  \n\
@@ -6941,9 +6893,9 @@ document.addEventListener('alpine:init', () => {\n\
       saving: false,\n\
       repo: '',\n\
       ref: '',\n\
-      configName: null,\n\
       sha: null,\n\
       readErr: '',\n\
+      broken: '',\n\
       connected: false,\n\
       obj: {},\n\
       draft: '{}',\n\
@@ -6978,11 +6930,12 @@ document.addEventListener('alpine:init', () => {\n\
         this.$watch(() => Alpine.store('browser').repo + '@' + Alpine.store('browser').ref, () => this.load());\n\
 \n\
 \n\
-        document.addEventListener('web-tools:config-saved', (e) => {\n\
+        document.addEventListener('web-tools:config-saved', onSaved = (e) => {\n\
           if (e.detail && e.detail.repo === this.repo && e.detail.via === 'config-view') return;\n\
           if (!e.detail || e.detail.repo === this.repo) this.load();\n\
         });\n\
       },\n\
+      destroy(){ document.removeEventListener('web-tools:config-saved', onSaved); tipWire?.detach(); },\n\
 \n\
       hasToken(){ return !!window.__app?.hasToken?.(); },\n\
       get authed(){ return window.__app?._authState === 'auth'; },\n\
@@ -6994,45 +6947,36 @@ document.addEventListener('alpine:init', () => {\n\
         const R = window.RepoMark;\n\
         if (!R) return;\n\
         const s = R.spec(this.obj, this.repo), o = { cls: 'text-4xl' };\n\
-        const n = this._drawn = (this._drawn || 0) + 1;\n\
+        const n = ++marks;\n\
         this.mark = R.html(s, o);\n\
         const read = await R.load(s);\n\
-        if (this._drawn === n) this.mark = R.html(read, o);\n\
+        if (marks === n) this.mark = R.html(read, o);\n\
       },\n\
       get markTones(){ return Object.keys(window.RepoMark?.TONES || {}); },\n\
       get markWeights(){ return Object.keys(window.RepoMark?.WEIGHTS || {}); },\n\
       get blobUrl(){\n\
-        return window.RepoAddress.github.blob(this.repo, this.ref || 'main', this.configName || '.web-tools.json');\n\
+        return window.RepoAddress.github.blob(this.repo, this.ref || 'main', '.web-tools.json');\n\
       },\n\
  \n\
  \n\
-      get err(){\n\
-        let v;\n\
-        try { v = JSON.parse(this.draft); }\n\
-        catch (e) { return String(e.message || e).replace(/^JSON\\.parse:\\s*/, ''); }\n\
-        if (v === null || typeof v !== 'object' || Array.isArray(v)) return 'Top-level value must be an object';\n\
-        return '';\n\
-      },\n\
+      get err(){ return RC()?.problem(this.draft) || ''; },\n\
 \n\
  \n\
       get dirty(){\n\
         if (this.base === null) return true;\n\
+        if (this.draft === this.base) return false;\n\
         try { return JSON.stringify(JSON.parse(this.draft)) !== JSON.stringify(JSON.parse(this.base)); }\n\
         catch { return true; }\n\
       },\n\
       async discard(){ this.base = this.draft; await this.load(); },\n\
       get pinsText(){ return (this.obj.pins || []).join('\\n'); },\n\
-      set pinsText(v){ this.setList('pins', v); },\n\
- \n\
- \n\
-      setList(key, v){\n\
-        const arr = String(v).split('\\n').map(s => s.trim()).filter(Boolean);\n\
-        if (arr.length) this.obj[key] = arr; else delete this.obj[key];\n\
+      set pinsText(v){\n\
+        const list = textLines(v);\n\
+        if (list) this.obj.pins = list; else delete this.obj.pins;\n\
       },\n\
       setStageList(key, v){\n\
-        const arr = String(v).split('\\n').map(s => s.trim()).filter(Boolean);\n\
-        const stage = { ...(this.obj.stage || {}) };\n\
-        if (arr.length) stage[key] = arr; else delete stage[key];\n\
+        const list = textLines(v), stage = { ...(this.obj.stage || {}) };\n\
+        if (list) stage[key] = list; else delete stage[key];\n\
         if (Object.keys(stage).length) this.obj.stage = stage; else delete this.obj.stage;\n\
       },\n\
       get stageFilesText(){ return (this.obj.stage?.files || []).join('\\n'); },\n\
@@ -7067,11 +7011,11 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
       setPageField(i, key, value){\n\
         const list = this.obj.pages;\n\
-        if (!Array.isArray(list) || !list[i]) return;\n\
+        if (!Array.isArray(list) || list[i] == null) return;\n\
         const entry = typeof list[i] === 'string' ? { path: list[i] } : { ...list[i] };\n\
         if (value === true) entry[key] = true;\n\
         else if (value === false) delete entry[key];\n\
-        else if (typeof value === 'string' && value.trim()) entry[key] = value.trim();\n\
+        else if (key === 'path' || String(value).trim()) entry[key] = value;\n\
         else delete entry[key];\n\
         const keys = Object.keys(entry).filter(k => k !== 'path');\n\
         list[i] = keys.length ? entry : entry.path;\n\
@@ -7131,7 +7075,7 @@ document.addEventListener('alpine:init', () => {\n\
         if (i < 0) return;\n\
         const list = this.obj.projects;\n\
         const entry = typeof list[i] === 'string' ? { path: list[i] } : { ...list[i] };\n\
-        if (typeof value === 'string' && value.trim()) entry[key] = value.trim();\n\
+        if (String(value).trim()) entry[key] = value;\n\
         else delete entry[key];\n\
 \n\
 \n\
@@ -7151,18 +7095,18 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
  \n\
-      formEdited(){ this.draft = JSON.stringify(clean(this.obj), null, 2); },\n\
+      formEdited(){ this.draft = RC().print(this.obj); },\n\
       jsonEdited(){\n\
-        try {\n\
-          const v = JSON.parse(this.draft);\n\
-          if (v && typeof v === 'object' && !Array.isArray(v)) {\n\
+        if (this.err) return;\n\
+        this.fromFile();\n\
+        this.obj = JSON.parse(this.draft);\n\
+        this.broken = '';\n\
+      },\n\
  \n\
- \n\
-            this._suppressForm = true;\n\
-            this.obj = v;\n\
-            this.$nextTick(() => { this._suppressForm = false; });\n\
-          }\n\
-        } catch {}\n\
+\n\
+      fromFile(){\n\
+        this._suppressForm = true;\n\
+        this.$nextTick(() => { this._suppressForm = false; });\n\
       },\n\
 \n\
       async load(){\n\
@@ -7171,7 +7115,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
 \n\
-        if (this._key && !this.loading && this.connected && this.dirty) {\n\
+        if (this._key && !this.loading && this.connected && !this.readErr && this.dirty) {\n\
           this._held[this._key] = { draft: this.draft, sha: this.sha };\n\
           if (this._key !== key) Alpine.store('toast')?.('floppy-disk', 'Unsaved edits to ' + this.repo + ' are kept until you return', 'alert-info', 5000);\n\
         }\n\
@@ -7180,32 +7124,24 @@ document.addEventListener('alpine:init', () => {\n\
         this.ref = s.ref || s.defaultRef || 'main';\n\
         if (!s.repo) { this.loading = false; return; }\n\
         this.loading = true;\n\
-        const g = new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo: s.repo, ref: this.ref });\n\
+ \n\
+ \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-        let cfg = null, name = null, sha = null, readErr = '';\n\
+        let r = { config: null, sha: null, broken: '' }, readErr = '';\n\
         try {\n\
-          const r = await g.get('.web-tools.json', window.GH.FRESH);\n\
-          sha = r.sha || null;\n\
-          const p = JSON.parse(r.text);\n\
-          if (p && typeof p === 'object' && !Array.isArray(p)) { cfg = p; name = '.web-tools.json'; }\n\
-          else readErr = '.web-tools.json is not a JSON object';\n\
-        } catch (e) {\n\
-          if (e?.status !== 404) readErr = 'could not read .web-tools.json (' + (e?.message || e) + ')';\n\
-        }\n\
+          if (!RC()) await window.gh.load('kits/repo-config.js');\n\
+          r = await job('settings file', () => RC().read(new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo: s.repo, ref: this.ref })));\n\
+        } catch (e) { readErr = 'could not read .web-tools.json (' + (e?.message || e) + ')'; note(e, 'the settings of ' + s.repo + ' are not shown'); }\n\
         if (this._key !== key) return;\n\
-        this.sha = sha; this.readErr = readErr;\n\
-        this.configName = name;\n\
-        this.connected = !!cfg;\n\
-        this.obj = JSON.parse(JSON.stringify(cfg || TEMPLATE));\n\
-        this.draft = JSON.stringify(clean(this.obj), null, 2);\n\
-        this.base = cfg ? this.draft : null;\n\
+        this.fromFile();\n\
+        this.sha = r.sha; this.readErr = readErr; this.broken = r.broken;\n\
+        this.connected = !!r.config || !!r.broken;\n\
+        this.obj = JSON.parse(JSON.stringify(r.config || RC()?.TEMPLATE || {}));\n\
+        this.draft = r.broken ? r.text : RC()?.print(this.obj) || '{}';\n\
+        this.base = this.connected ? this.draft : null;\n\
         const held = this._held[key];\n\
-        if (held && cfg) { delete this._held[key]; this.draft = held.draft; this.sha = held.sha; this.jsonEdited(); }\n\
-        this.tab = 'settings';\n\
+        if (held && this.connected) { delete this._held[key]; this.draft = held.draft; this.sha = held.sha; this.jsonEdited(); }\n\
+        this.tab = this.broken ? 'json' : 'settings';\n\
         this.loading = false;\n\
       },\n\
 \n\
@@ -7218,29 +7154,26 @@ document.addEventListener('alpine:init', () => {\n\
           if (toast) toast('warning', 'Not saved: ' + this.readErr + '. Reload, then save again.', 'alert-error', 6000);\n\
           return;\n\
         }\n\
+\n\
+ \n\
+        const { _key: key, repo, draft } = this, config = JSON.parse(draft);\n\
         this.saving = true;\n\
         try {\n\
-          const obj = JSON.parse(this.draft);\n\
-          const g = new window.GH({ token: window.TOKEN || '', repo: this.repo, ref: this.ref });\n\
-\n\
-          if (typeof g.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');\n\
-          const res = await g.save('.web-tools.json', obj, 'Update .web-tools.json via Web Tools',\n\
-                                   { sha: this.sha || undefined, strict: true });\n\
-          this.sha = res?.content?.sha || null;\n\
-          if (toast) toast('check-circle', 'Config saved', 'alert-success', 4000);\n\
-          this.configName = '.web-tools.json';\n\
-          this.connected = true;\n\
-          this.obj = JSON.parse(JSON.stringify(obj));\n\
-          this.base = this.draft = JSON.stringify(clean(this.obj), null, 2);\n\
+          const sha = await RC().save(new window.GH({ token: window.TOKEN || '', repo, ref: this.ref }), config, this.sha);\n\
+          if (toast) toast('check-circle', 'Config saved' + (this._key === key ? '' : ' for ' + repo), 'alert-success', 4000);\n\
+          if (this._key === key) {\n\
+            this.sha = sha;\n\
+            this.connected = true;\n\
+            this.base = RC().print(config);\n\
+            if (this.draft === draft) { this.obj = config; this.draft = this.base; }\n\
+          } else if (this._held[key]?.draft === draft) delete this._held[key];\n\
+          else if (this._held[key]) this._held[key].sha = sha;\n\
 \n\
 \n\
  \n\
-          document.dispatchEvent(new CustomEvent('web-tools:config-saved', { detail: { repo: this.repo, via: 'config-view' } }));\n\
+          document.dispatchEvent(new CustomEvent('web-tools:config-saved', { detail: { repo, via: 'config-view' } }));\n\
         } catch (e) {\n\
-          const conflict = e?.status === 409 || e?.status === 422;\n\
-          if (toast) toast('warning', conflict\n\
-            ? 'Not saved: .web-tools.json changed on GitHub after it was loaded. Discard these edits to see that change.'\n\
-            : 'Save failed: ' + (e?.message || e), 'alert-error', 8000);\n\
+          if (toast) toast('warning', RC().saveFailed(e, 'Discard these edits to see that change.'), 'alert-error', 8000);\n\
         } finally {\n\
           this.saving = false;\n\
         }\n\
@@ -72772,13 +72705,13 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
 document.addEventListener('alpine:init', () => {\n\
   const FOLDER_DEPTH = 3;\n\
   const SIZE = 560, RING = 78, TERM_R = 3 * RING + 34;\n\
   const HUB = 'mehrlander/web-tools';\n\
   const GLOSSARY = 'docs/glossary/senses.csv';\n\
+  const job = (what, fn) => window.__job ? window.__job('Folders: ' + what, fn) : fn();\n\
+  const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/repo-folders.js', why });\n\
 \n\
 \n\
  \n\
@@ -72872,6 +72805,7 @@ document.addEventListener('alpine:init', () => {\n\
     tree: null,\n\
     treeBusy: false,\n\
     treeErr: '',\n\
+    partial: false,\n\
     hover: null,\n\
     folder: '',\n\
     ring: new URLSearchParams(location.search).get('ring') === 'terms',\n\
@@ -72916,6 +72850,7 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
     async toggleRing() {\n\
       this.ring = !this.ring;\n\
+      this.sensesErr = '';\n\
       try {\n\
         const u = new URL(location.href);\n\
         if (this.ring) u.searchParams.set('ring', 'terms'); else u.searchParams.delete('ring');\n\
@@ -72927,15 +72862,23 @@ document.addEventListener('alpine:init', () => {\n\
       if (this.senses || this.sensesErr) return;\n\
       try {\n\
         const gh = new window.GH({ token: window.TOKEN, repo: HUB });\n\
-        this.senses = window.Csv.rows((await gh.get(GLOSSARY)).text);\n\
-      } catch (e) { this.sensesErr = 'Could not read the glossary: ' + (e?.message || e); }\n\
+        this.senses = window.Csv.rows((await job('glossary', () => gh.get(GLOSSARY))).text);\n\
+      } catch (e) { note(e, 'the terms ring is empty'); this.sensesErr = 'Could not read the glossary: ' + (e?.message || e); }\n\
     },\n\
     nodeAt(e) {\n\
       const i = e.target.closest?.('[data-i]')?.dataset.i;\n\
       return i === undefined ? null : this.figure?.nodes[+i] || null;\n\
     },\n\
     hoverAt(e) { this.hover = this.nodeAt(e); },\n\
-    tapAt(e) { const n = this.nodeAt(e); if (n) this.folder = n.path; },\n\
+\n\
+ \n\
+    tapAt(e) {\n\
+      const n = this.nodeAt(e);\n\
+      if (!n) return;\n\
+      this.folder = n.path;\n\
+      const svg = e.currentTarget, at = `[data-i=\"${e.target.closest('[data-i]').dataset.i}\"]`;\n\
+      if (e.type === 'keydown') this.$nextTick(() => svg.querySelector(at)?.focus());\n\
+    },\n\
     anchor(n) { return Math.cos(n.mid) >= 0 ? 'start' : 'end'; },\n\
     labelX(n) { return n.x + (Math.cos(n.mid) >= 0 ? 6 : -6); },\n\
     radius(n) { return n.depth === 0 ? 7 : Math.max(2.5, Math.min(7, 2 + Math.sqrt(n.files) / 3)); },\n\
@@ -72949,20 +72892,29 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
     size(n) { return window.Traffic?.fmtBytes ? window.Traffic.fmtBytes(n) : ''; },\n\
 \n\
-    filesHref() { return '?repo=' + this.sel + '&view=files' + (this.folder ? '&path=' + encodeURIComponent(this.folder).replace(/%2F/g, '/') : ''); },\n\
+    filesHref() {\n\
+      const use = new URLSearchParams(location.search).get('use');\n\
+      const q = { repo: this.sel, view: 'files', ...(this.folder && { path: this.folder }), ...(use && { use }) };\n\
+      return '?' + String(new URLSearchParams(q)).replace(/%2F/g, '/');\n\
+    },\n\
 \n\
-    async pick(repo) {\n\
+    pick(repo) {\n\
       if (!repo || this.sel === repo) return;\n\
-      this.sel = repo; this.tree = null; this.entries = []; this.treeErr = ''; this.hover = null; this.folder = '';\n\
+      this.sel = repo; this.hover = null; this.folder = '';\n\
+      return this.readTree();\n\
+    },\n\
+    async readTree() {\n\
+      const repo = this.sel;\n\
+      this.tree = null; this.entries = []; this.treeErr = ''; this.partial = false;\n\
       this.treeBusy = true;\n\
       try {\n\
-        const gh = new window.GH({ token: window.TOKEN, repo });\n\
-        const res = await gh.req('git/trees/HEAD?recursive=1');\n\
+        const res = await job('files of ' + repo, () => new window.GH({ token: window.TOKEN, repo }).req('git/trees/HEAD?recursive=1'));\n\
         if (this.sel !== repo) return;\n\
         this.entries = res.tree || [];\n\
         this.tree = folderTree(this.entries);\n\
-        if (res.truncated) this.treeErr = 'GitHub truncated this tree, so the map is partial.';\n\
+        this.partial = !!res.truncated;\n\
       } catch (e) {\n\
+        note(e, 'the folders of ' + repo + ' are not drawn');\n\
         if (this.sel === repo) this.treeErr = 'Could not read the tree: ' + (e?.message || e);\n\
       } finally { if (this.sel === repo) this.treeBusy = false; }\n\
     },\n\
@@ -72985,15 +72937,17 @@ document.addEventListener('alpine:init', () => {\n\
           </div>\n\
           <span class=\"loading loading-spinner loading-sm\" x-show=\"treeBusy\"></span>\n\
           <div class=\"grow\"></div>\n\
-          <a class=\"btn btn-ghost btn-sm gap-1 shrink-0\" :href=\"filesHref()\" x-show=\"sel\" :data-title-tip=\"'Open ' + (folder || 'the root') + ' in the Files view'\">\n\
+          <a class=\"btn btn-ghost btn-sm gap-1 shrink-0\" :href=\"filesHref()\" x-show=\"sel\" @click=\"window.LinkRoute?.follow($event)\" :data-title-tip=\"'Open ' + (folder || 'the root') + ' in the Files view'\">\n\
             <i class=\"ph ph-folder-open\"></i>Files</a>\n\
           <button type=\"button\" class=\"btn btn-sm shrink-0 gap-1 font-normal\" :class=\"ring ? 'btn-accent' : 'btn-ghost'\"\n\
-                  @click=\"toggleRing()\" title=\"The hub glossary's terms, each at its home folder (?ring=terms)\" data-at=\"repo-folders-ring\">\n\
+                  @click=\"toggleRing()\" data-title-tip=\"The hub glossary's terms, each at its home folder (?ring=terms)\" data-at=\"repo-folders-ring\">\n\
             <i class=\"ph ph-circle-dashed\"></i>Terms<span class=\"opacity-60\" x-show=\"terms.length\" x-text=\"terms.length\"></span></button>\n\
         </div>\n\
         <p class=\"text-sm text-base-content/50\" x-show=\"ring && sel && sel !== '${HUB}'\">The terms ring reads the hub's glossary (${GLOSSARY}); this repository has no terms source.</p>\n\
         <p class=\"text-sm text-warning\" x-show=\"ring && sensesErr\" x-text=\"sensesErr\"></p>\n\
-        <p class=\"text-sm text-warning\" x-show=\"treeErr\" x-text=\"treeErr\"></p>\n\
+        <p class=\"text-sm text-warning\" x-show=\"partial\">GitHub truncated this tree, so the map is partial.</p>\n\
+        <p class=\"text-sm text-warning\" :class=\"treeErr ? '' : 'hidden'\" data-tree-err><span x-text=\"treeErr\"></span>\n\
+          <button type=\"button\" class=\"btn btn-ghost btn-xs\" @click=\"readTree()\">Read again</button></p>\n\
         <template x-if=\"figure\">\n\
           <div class=\"relative\">\n\
             <svg data-diagram=\"map-repos-radial\" viewBox=\"0 0 ${SIZE} ${SIZE}\" class=\"mx-auto block aspect-square w-full max-w-[26rem] overflow-visible\" role=\"img\" :aria-label=\"'Folders of ' + sel\"\n\
@@ -73034,26 +72988,18 @@ document.addEventListener('alpine:init', () => {\n\
 });\n\
 ",
   "lib/alpineComponents/repo-menu.js": "\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
+\n\
+\n\
  \n\
+\n\
 \n\
 document.addEventListener('alpine:init', function () {\n\
   Alpine.data('repoMenu', function () {\n\
     return {\n\
-      description: 'Flat, compact menu for one repo (window.__app.menuRepo/menuKind): its actions, or its GitHub destinations',\n\
+      description: 'Flat, compact menu that draws the rows the shell gives for its menuKind: a repository\\'s actions or GitHub destinations, projects, programs, repositories, or a view\\'s own rows',\n\
 \n\
  \n\
  \n\
@@ -73063,13 +73009,6 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -73099,12 +73038,10 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
  \n\
  \n\
-\n\
  \n\
 \n\
  \n\
@@ -73200,22 +73137,9 @@ document.addEventListener('alpine:init', function () {\n\
               </div>`;\n\
     const repoDropdown = `\n\
               <div class=\"dropdown-content z-10 py-2 shadow-lg bg-base-200 rounded-box w-80 max-h-[32rem] overflow-y-auto mt-1 border border-base-300\">\n\
-\n\
-\n\
-                <template x-if=\"hasEstate()\">\n\
-                  <div>\n\
-                    <a @click=\"showEstate(); $el.closest('details').open = false\"\n\
-                       class=\"flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-base-300 transition-colors\"\n\
-                       :class=\"estate ? 'bg-primary/10 text-primary font-semibold' : ''\">\n\
-                      <i class=\"ph ph-circles-four text-base shrink-0\"></i>\n\
-                      <span class=\"text-base\">Repositories</span>\n\
-                    </a>\n\
-                    <div class=\"border-t border-base-300 my-1\"></div>\n\
-                  </div>\n\
-                </template>\n\
                 <div class=\"text-[12px] font-bold uppercase tracking-wider opacity-40 px-3 mb-1\" x-text=\"owner\"></div>\n\
                 <template x-for=\"r in repos\" :key=\"r.name\">\n\
-                  <a @click=\"pickFromHeader(r)\" class=\"flex items-start gap-2.5 px-3 py-2 cursor-pointer hover:bg-base-300 transition-colors\"\n\
+                  <a @click=\"pick(r)\" class=\"flex items-start gap-2.5 px-3 py-2 cursor-pointer hover:bg-base-300 transition-colors\"\n\
                     :class=\"r.name === name ? 'bg-primary/10' : ''\">\n\
                     <i class=\"ph text-base shrink-0 mt-0.5\" :class=\"r.private ? 'ph-lock-simple opacity-40' : 'ph-globe-simple opacity-25'\"></i>\n\
                     <div class=\"min-w-0 flex-1\">\n\
@@ -73230,33 +73154,19 @@ document.addEventListener('alpine:init', function () {\n\
                 </template>\n\
                 <div x-show=\"!repos.length\" class=\"text-sm opacity-40 px-3 py-2\">No repositories loaded.</div>\n\
               </div>`;\n\
+ \n\
+ \n\
+\n\
+ \n\
 \n\
  \n\
 \n\
 \n\
 \n\
-\n\
-    const CFG_TEMPLATE = { icon: '', estate: false, group: '', note: '', order: 0,\n\
-                           landing: '', pins: [],\n\
-                           stage: { files: [], targets: [] } };\n\
-    const CFG_DOCS_URL = 'https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md';\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
+    const RC = () => window.RepoConfig;\n\
+    const job = (what, fn) => window.__job ? window.__job('Repository: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/repo.js', why });\n\
+    let opened = 0;\n\
 \n\
  \n\
     const authBlock = `\n\
@@ -73277,6 +73187,7 @@ document.addEventListener('alpine:init', function () {\n\
                       <input type=\"password\" x-model=\"tokenInput\" placeholder=\"ghp_...\" class=\"input input-xs input-bordered flex-1 font-mono text-sm\" @keyup.enter=\"saveToken()\">\n\
                       <button @click=\"saveToken()\" :disabled=\"!tokenInput\" class=\"btn btn-xs btn-primary\">Save</button>\n\
                     </div>\n\
+                    <div data-token-note class=\"text-sm text-error\" :class=\"tokenNote ? '' : 'hidden'\" x-text=\"tokenNote\"></div>\n\
                     <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
                        target=\"_blank\" rel=\"noopener\" class=\"link link-primary text-sm flex items-center gap-1 w-fit\">\n\
                       <i class=\"ph ph-arrow-square-out\"></i>Get a token</a>\n\
@@ -73295,7 +73206,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
           <div class=\"modal-box shadow-none border border-base-300 bg-base-100 p-0 w-[32rem] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-4rem)] flex flex-col overflow-hidden\"\n\
                :class=\"dlg.estate ? '' : 'h-[34rem]'\">\n\
-\n\
 \n\
 \n\
 \n\
@@ -73335,9 +73245,6 @@ document.addEventListener('alpine:init', function () {\n\
               </div>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
               <div x-show=\"!dlg.loading && !dlg.estate && tab==='info'\" class=\"flex-1 min-h-0 overflow-y-auto flex flex-col\">\n\
                 <div x-show=\"dlg.repoObj?.description\" class=\"mb-3 text-sm text-base-content/60 italic\" x-text=\"dlg.repoObj?.description\"></div>\n\
                 <div x-show=\"dlg.repoObj\" class=\"flex flex-wrap gap-1.5 mb-3\">\n\
@@ -73349,21 +73256,17 @@ document.addEventListener('alpine:init', function () {\n\
                 </div>\n\
                 <div class=\"mb-1\">${authBlock}</div>\n\
                 <div class=\"mt-3\">\n\
-                  <button @click=\"window.__app?.goPublicBrowse(dlg.repo)\"\n\
+                  <button @click=\"document.getElementById('repoModal')?.close(); window.__app?.goPublicBrowse(dlg.repo)\"\n\
                           class=\"btn btn-ghost btn-xs gap-1.5 border border-base-300 text-base-content/70\">\n\
                     <i class=\"ph ph-cloud-arrow-down\"></i>Browse files (no token, via jsDelivr)</button>\n\
                 </div>\n\
               </div>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
               <div x-show=\"!dlg.loading && dlg.estate\" class=\"flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 pt-1\">\n\
                 <div class=\"text-sm text-base-content/50\">\n\
                   Account-level: the GitHub token this browser reads and writes with, not any one repo.\n\
-                  Open a repo's card gear to edit that repo.\n\
+                  Choose Config in a repo's menu to edit that repo.\n\
                 </div>\n\
                 ${authBlock}\n\
               </div>\n\
@@ -73375,14 +73278,21 @@ document.addEventListener('alpine:init', function () {\n\
                 <span class=\"font-mono text-sm text-base-content/60 truncate\"\n\
                       :data-title-tip=\"dlg.repo + '/.web-tools.json'\"\n\
                       x-text=\"dlg.repo + '/.web-tools.json'\"></span>\n\
-                <span x-show=\"!dlgConnected\" class=\"badge badge-ghost badge-xs shrink-0\">new</span>\n\
+                <span x-show=\"!dlg.sha && !dlg.readErr\" data-config-new class=\"badge badge-ghost badge-xs shrink-0\">new</span>\n\
                 <div class=\"grow\"></div>\n\
-                <a href=\"${CFG_DOCS_URL}\" target=\"_blank\" rel=\"noopener\"\n\
+                <a href=\"${window.RepoAddress.github.blob('mehrlander/web-tools', 'main', 'docs/manifest.md')}\" target=\"_blank\" rel=\"noopener\"\n\
                    class=\"text-base-content/40 hover:text-primary transition-colors shrink-0\"\n\
                    data-title-tip=\"Config format &amp; fields\"><i class=\"ph ph-info text-base leading-none\"></i></a>\n\
               </div>\n\
 \n\
-              <div x-show=\"!dlg.loading && tab==='settings'\" class=\"flex-1 min-h-0 overflow-y-auto flex flex-col gap-2\">\n\
+\n\
+              <div :class=\"!dlg.loading && !dlg.estate && tab!=='info' && (dlg.readErr || dlg.broken) ? 'flex' : 'hidden'\" data-config-problem\n\
+                   class=\"items-center gap-2 flex-wrap text-sm text-error mb-2\">\n\
+                <i class=\"ph ph-warning shrink-0\"></i><span class=\"min-w-0 break-words\" x-text=\"dlg.readErr || dlg.broken\"></span>\n\
+                <button :class=\"dlg.readErr ? '' : 'hidden'\" @click=\"openDialog(dlg.repo, { tab })\" class=\"btn btn-ghost btn-xs\">Read again</button>\n\
+              </div>\n\
+\n\
+              <div x-show=\"!dlg.loading && !dlg.readErr && tab==='settings'\" class=\"flex-1 min-h-0 overflow-y-auto flex flex-col gap-2\">\n\
                 <div class=\"flex items-center gap-5 flex-wrap\">\n\
                   <label class=\"flex items-center gap-2 text-sm cursor-pointer\">\n\
                     <input type=\"checkbox\" class=\"checkbox checkbox-xs\" x-model=\"dlg.obj.estate\">\n\
@@ -73453,7 +73363,7 @@ document.addEventListener('alpine:init', function () {\n\
               </div>\n\
 \n\
 \n\
-              <div x-show=\"!dlg.loading && tab==='config'\" class=\"flex-1 min-h-0 flex flex-col gap-1\">\n\
+              <div x-show=\"!dlg.loading && !dlg.readErr && tab==='config'\" class=\"flex-1 min-h-0 flex flex-col gap-1\">\n\
                 <textarea x-model=\"dlg.draft\" spellcheck=\"false\"\n\
                   class=\"textarea textarea-bordered w-full flex-1 min-h-0 resize-none font-mono text-sm leading-snug\"\n\
                   :class=\"dlgErr && 'textarea-error'\" placeholder=\"{ }\"></textarea>\n\
@@ -73472,7 +73382,7 @@ document.addEventListener('alpine:init', function () {\n\
               <button x-show=\"(tab==='settings' || tab==='config') && !auth\" @click=\"dlgTab('info')\" class=\"text-[13px] text-primary underline mr-auto\">Sign in to save</button>\n\
               <div class=\"grow\"></div>\n\
               <button onclick=\"repoModal.close()\" class=\"btn btn-ghost text-sm\">Done</button>\n\
-              <button x-show=\"tab==='settings' || tab==='config'\" @click=\"dlgSave()\" :disabled=\"!!dlgErr || dlg.saving || !auth\"\n\
+              <button x-show=\"tab==='settings' || tab==='config'\" @click=\"dlgSave()\" :disabled=\"!!dlgErr || dlg.loading || !!dlg.readErr || dlg.saving || !auth\"\n\
                       class=\"btn btn-primary text-sm gap-1.5\">\n\
                 <span x-show=\"dlg.saving\" class=\"loading loading-spinner loading-xs\"></span>\n\
                 <span x-text=\"dlg.saving ? 'Saving…' : 'Save'\"></span>\n\
@@ -73489,7 +73399,7 @@ document.addEventListener('alpine:init', function () {\n\
              no visible readout of its own. The open repo is shown at the top of\n\
              the app's sidebar, so a header copy was redundant; callers on the\n\
              page open the dialog via __repo.openDialog() (the Repos dashboard's\n\
-             account control, an estate card's gear, the Map). -->`\n\
+             account control, Config in a repository's menu). -->`\n\
       : `\n\
         <div class=\"mb-4 border-b border-base-200 pb-3\">\n\
           <div class=\"flex items-center justify-between\">\n\
@@ -73540,19 +73450,18 @@ document.addEventListener('alpine:init', function () {\n\
       auth: false,\n\
       user: '',\n\
       tokenInput: '',\n\
+      tokenNote: '',\n\
       tokenExpired: false,\n\
+      reposErr: '',\n\
       ref: '',\n\
       defaultRef: '',\n\
       refInput: '',\n\
       tab: 'info',\n\
  \n\
- \n\
+\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-      dlg: { repo: '', ref: 'main', repoObj: null, config: null, configName: null, sha: null, readErr: '',\n\
+      dlg: { repo: '', ref: 'main', repoObj: null, sha: null, readErr: '', broken: '',\n\
              gh: null, obj: {}, draft: '{}', loading: false, saving: false, estate: false },\n\
 \n\
       init() {\n\
@@ -73568,99 +73477,61 @@ document.addEventListener('alpine:init', function () {\n\
         return Alpine.store('browser').gh;\n\
       },\n\
 \n\
-\n\
-\n\
  \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      get estate() { return !!(window.__app?.estateCtx ?? window.__app?.isEstate); },\n\
-      hasEstate() { return typeof window.__app?.goRepos === 'function'; },\n\
-      showEstate() { window.__app?.goRepos?.(); },\n\
-\n\
-\n\
-\n\
-      pickFromHeader(r) {\n\
-        this.pick(r);\n\
-        if (window.__app?.isEstate) window.__app.goLanding();\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
 \n\
       async openDialog(repo, opts = {}) {\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-        const estateScope = opts.estate === true || (!repo && this.estate);\n\
-        const target = repo || this.repo;\n\
-        this.dlg.estate = estateScope;\n\
+        const target = repo || this.repo || '', dlg = this.dlg;\n\
+        const n = ++opened, gone = () => n !== opened;\n\
+        dlg.estate = opts.estate === true;\n\
         this.tab = opts.tab || 'info';\n\
-        this.dlg.repo = target || '';\n\
+        dlg.repo = target;\n\
         try { document.getElementById('repoModal')?.showModal(); } catch {}\n\
-        if (estateScope) { this.dlg.loading = false; return; }\n\
-        if (!target) return;\n\
-        this.dlg.loading = true;\n\
-\n\
-        if (target === this.repo && this.repoObj) {\n\
-          this.dlg.repoObj = this.repoObj;\n\
-          this.dlg.ref = this.defaultRef || this.repoObj.default_branch || 'main';\n\
-        } else {\n\
-          this.dlg.repoObj = null; this.dlg.ref = 'main';\n\
-          try {\n\
-            const r = await this.gh.req('/repos/' + target, { quiet: true });\n\
-            this.dlg.repoObj = r; this.dlg.ref = r.default_branch || 'main';\n\
-          } catch {}\n\
-        }\n\
-        await this.dlgLoadConfig(target, this.dlg.ref);\n\
-        this.dlg.loading = false;\n\
-      },\n\
-      async dlgLoadConfig(repo, ref) {\n\
-        const g = new window.GH({ token: this.gh?.token || '', repo, ref });\n\
-        this.dlg.gh = g;\n\
- \n\
-\n\
-\n\
-        let cfg = null, name = null, sha = null, readErr = '';\n\
+        if (dlg.estate || !target) { dlg.loading = false; return; }\n\
+        dlg.loading = true;\n\
+        dlg.readErr = dlg.broken = ''; dlg.sha = dlg.repoObj = null; dlg.ref = 'main';\n\
         try {\n\
-          const r = await g.get('.web-tools.json', window.GH.FRESH);\n\
-          sha = r.sha || null;\n\
-          const p = JSON.parse(r.text);\n\
-          if (p && typeof p === 'object' && !Array.isArray(p)) { cfg = p; name = '.web-tools.json'; }\n\
-          else readErr = '.web-tools.json is not a JSON object';\n\
+\n\
+          const about = target === this.repo && this.repoObj\n\
+            || await job('the repository in the dialog', () => this.gh.req('/repos/' + target, { quiet: true }));\n\
+          if (gone()) return;\n\
+          dlg.repoObj = about;\n\
+          dlg.ref = (target === this.repo && this.defaultRef) || about.default_branch || 'main';\n\
+          await this.dlgLoadConfig(target, dlg.ref, gone);\n\
         } catch (e) {\n\
-          if (e?.status !== 404) readErr = 'could not read .web-tools.json (' + (e?.message || e) + ')';\n\
+ \n\
+          if (gone()) return;\n\
+          dlg.readErr = 'could not read ' + target + ' (' + (e?.message || e) + ')';\n\
+          note(e, 'the dialog has no facts or settings for ' + target);\n\
         }\n\
-        this.dlg.sha = sha; this.dlg.readErr = readErr;\n\
-        this.dlg.config = cfg; this.dlg.configName = name;\n\
-        this.dlg.obj = JSON.parse(JSON.stringify(cfg || CFG_TEMPLATE));\n\
-        this.dlg.draft = JSON.stringify(this.dlgClean(this.dlg.obj), null, 2);\n\
+        if (!gone()) dlg.loading = false;\n\
       },\n\
-      get dlgConnected() { return !!this.dlg.config; },\n\
+      async dlgLoadConfig(repo, ref, gone = () => false) {\n\
+        const g = new window.GH({ token: this.gh?.token || '', repo, ref });\n\
+ \n\
+ \n\
+        let r = { config: null, sha: null, broken: '' }, readErr = '';\n\
+        try {\n\
+          if (!RC()) await window.gh.load('kits/repo-config.js');\n\
+          r = await job('settings file', () => RC().read(g));\n\
+        } catch (e) { readErr = 'could not read .web-tools.json (' + (e?.message || e) + ')'; note(e, 'the settings of ' + repo + ' are not shown'); }\n\
+        if (gone()) return;\n\
+        const obj = JSON.parse(JSON.stringify(r.config || RC()?.TEMPLATE || {}));\n\
+        Object.assign(this.dlg, { gh: g, sha: r.sha, readErr, broken: r.broken, obj, draft: r.broken ? r.text : RC()?.print(obj) || '{}' });\n\
+        if (r.broken && this.tab === 'settings') this.tab = 'config';\n\
+      },\n\
 \n\
 \n\
       get dlgErr() {\n\
-        if (this.tab !== 'config') return '';\n\
-        let v;\n\
-        try { v = JSON.parse(this.dlg.draft); }\n\
-        catch (e) { return String(e.message || e).replace(/^JSON\\.parse:\\s*/, ''); }\n\
-        if (v === null || typeof v !== 'object' || Array.isArray(v)) return 'Top-level value must be an object';\n\
-        return '';\n\
+        return this.tab === 'config' ? RC()?.problem(this.dlg.draft) || '' : '';\n\
       },\n\
  \n\
 \n\
+\n\
       dlgTab(name) {\n\
-        if (name === this.tab) return;\n\
-        if (this.tab === 'config' && name === 'settings') {\n\
-          try { const v = JSON.parse(this.dlg.draft); if (v && typeof v === 'object' && !Array.isArray(v)) this.dlg.obj = v; } catch {}\n\
-        }\n\
-        if (name === 'config') this.dlg.draft = JSON.stringify(this.dlgClean(this.dlg.obj), null, 2);\n\
+        if (this.dlg.broken && name === 'settings') name = 'config';\n\
+        if (name === this.tab || this.dlgErr) return;\n\
+        if (this.tab === 'config') { this.dlg.obj = JSON.parse(this.dlg.draft); this.dlg.broken = ''; }\n\
+        if (name === 'config' && !this.dlg.broken) this.dlg.draft = RC()?.print(this.dlg.obj) || '{}';\n\
         this.tab = name;\n\
       },\n\
       dlgFormat() { if (!this.dlgErr) this.dlg.draft = JSON.stringify(JSON.parse(this.dlg.draft), null, 2); },\n\
@@ -73668,57 +73539,33 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       get pinsText() { return (this.dlg.obj.pins || []).join('\\n'); },\n\
       set pinsText(v) {\n\
-        const arr = v.split('\\n').map(s => s.trim()).filter(Boolean);\n\
-        if (arr.length) this.dlg.obj.pins = arr; else delete this.dlg.obj.pins;\n\
+        if (v) this.dlg.obj.pins = v.split('\\n'); else delete this.dlg.obj.pins;\n\
       },\n\
  \n\
       markPreview(o) { return window.RepoMark?.html(window.RepoMark.spec({ ...o, mark: '' })) || ''; },\n\
       get markTones() { return Object.keys(window.RepoMark?.TONES || {}); },\n\
       get markWeights() { return Object.keys(window.RepoMark?.WEIGHTS || {}); },\n\
-\n\
-      dlgClean(o) {\n\
-        const c = JSON.parse(JSON.stringify(o || {}));\n\
-        for (const k of ['icon', 'mark', 'tone', 'weight', 'group', 'note', 'landing']) {\n\
-          if (!c[k] || !String(c[k]).trim()) delete c[k]; else c[k] = String(c[k]).trim();\n\
-        }\n\
-        if (c.estate !== true) delete c.estate;\n\
-        if (!c.order) delete c.order; else c.order = Number(c.order);\n\
-        if (Array.isArray(c.pins) && !c.pins.length) delete c.pins;\n\
-        if (c.stage && typeof c.stage === 'object') {\n\
-          const noFiles = !Array.isArray(c.stage.files) || !c.stage.files.length;\n\
-          const noTargets = !Array.isArray(c.stage.targets) || !c.stage.targets.length;\n\
-          if (noFiles && noTargets) delete c.stage;\n\
-        }\n\
-        return c;\n\
-      },\n\
       async dlgSave() {\n\
-        if (this.dlgErr || !this.auth) return;\n\
+        if (this.dlgErr || !this.auth || this.dlg.loading) return;\n\
         const toast = Alpine.store('toast');\n\
-        if (this.dlg.readErr) {\n\
-          if (toast) toast('warning', 'Not saved: ' + this.dlg.readErr + '. Reopen the dialog, then save again.', 'alert-error', 6000);\n\
+        const dlg = this.dlg, { repo } = dlg;\n\
+        if (dlg.readErr) {\n\
+          if (toast) toast('warning', 'Not saved: ' + dlg.readErr + '. Reopen the dialog, then save again.', 'alert-error', 6000);\n\
           return;\n\
         }\n\
-        this.dlg.saving = true;\n\
+        dlg.saving = true;\n\
         try {\n\
-          const obj = this.tab === 'config' ? JSON.parse(this.dlg.draft) : this.dlgClean(this.dlg.obj);\n\
-          const g = this.dlg.gh || new window.GH({ token: this.gh?.token || '', repo: this.dlg.repo, ref: this.dlg.ref });\n\
-\n\
-          if (typeof g.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');\n\
-          const res = await g.save('.web-tools.json', obj, 'Update .web-tools.json via Web Tools',\n\
-                                   { sha: this.dlg.sha || undefined, strict: true });\n\
-          this.dlg.sha = res?.content?.sha || null;\n\
-          if (toast) toast('check-circle', 'Config saved', 'alert-success', 4000);\n\
-          this.dlg.config = obj; this.dlg.configName = '.web-tools.json';\n\
+          const config = this.tab === 'config' ? JSON.parse(dlg.draft) : RC().clean(dlg.obj);\n\
+          const sha = await RC().save(dlg.gh, config, dlg.sha);\n\
+          if (dlg.repo === repo) { dlg.sha = sha; dlg.broken = ''; }\n\
+          if (toast) toast('check-circle', 'Config saved for ' + repo, 'alert-success', 4000);\n\
 \n\
  \n\
-          document.dispatchEvent(new CustomEvent('web-tools:config-saved', { detail: { repo: this.dlg.repo } }));\n\
+          document.dispatchEvent(new CustomEvent('web-tools:config-saved', { detail: { repo } }));\n\
         } catch (e) {\n\
-          const conflict = e?.status === 409 || e?.status === 422;\n\
-          if (toast) toast('warning', conflict\n\
-            ? 'Not saved: .web-tools.json changed on GitHub after it was loaded. Reopen the dialog to see that change, then save again.'\n\
-            : 'Save failed: ' + (e?.message || e), 'alert-error', 8000);\n\
+          if (toast) toast('warning', RC().saveFailed(e, 'Reopen the dialog to see that change, then save again.'), 'alert-error', 8000);\n\
         } finally {\n\
-          this.dlg.saving = false;\n\
+          dlg.saving = false;\n\
         }\n\
       },\n\
       get offMain() {\n\
@@ -73732,15 +73579,18 @@ document.addEventListener('alpine:init', function () {\n\
         const hasToken = !!gh.headers.Authorization;\n\
         if (hasToken) {\n\
           try {\n\
-            this.user = (await gh.req('/user', { quiet })).login;\n\
+            this.user = (await job('sign-in', () => gh.req('/user', { quiet }))).login;\n\
             this.auth = true;\n\
             this.tokenExpired = false;\n\
 \n\
             window.ghAuth?.noteAccepted?.(this.user, gh.headers.Authorization);\n\
           } catch(e) {\n\
-            this.auth = false;\n\
-            this.tokenExpired = String(e).includes('401');\n\
-            this.user = '';\n\
+ \n\
+ \n\
+            this.tokenExpired = e?.status === 401;\n\
+            this.user = !this.tokenExpired && window.ghAuth?.meta?.()?.login || '';\n\
+            this.auth = !!this.user;\n\
+            if (!this.tokenExpired) note(e, this.auth ? 'the sign-in shown is the last one GitHub accepted' : 'the sign-in could not be checked');\n\
           }\n\
         } else {\n\
           this.auth = false;\n\
@@ -73748,14 +73598,15 @@ document.addEventListener('alpine:init', function () {\n\
           this.user = '';\n\
         }\n\
 \n\
-\n\
-\n\
+        this.reposErr = '';\n\
         if (!hasToken) { this.repos = []; return; }\n\
         try {\n\
-          this.repos = await gh.repos(undefined, { quiet });\n\
+          this.repos = await job('the account\\'s repositories', () => gh.repos(undefined, { quiet }));\n\
         } catch(e) {\n\
           this.repos = [];\n\
-          if (quiet) { console.warn('repo list unavailable:', e?.message || e); return; }\n\
+          this.reposErr = 'the repository list could not be read (' + (e?.message || e) + ')';\n\
+          note(e, 'no repository is offered to pick');\n\
+          if (quiet) return;\n\
           const toast = Alpine.store('toast');\n\
           if (toast) {\n\
             if (e.status === 401) toast('warning', 'Token rejected — paste a new one', 'alert-error', 6000);\n\
@@ -73777,10 +73628,8 @@ document.addEventListener('alpine:init', function () {\n\
       async pickByName(fullName, opts = {}) {\n\
         let target = null;\n\
         try {\n\
-          target = await this.gh.req('/repos/' + fullName, { quiet: true });\n\
-        } catch (e) {\n\
-          console.warn('repo metadata unavailable, using stub:', e?.message || e);\n\
-        }\n\
+          target = await job('open ' + fullName, () => this.gh.req('/repos/' + fullName, { quiet: true }));\n\
+        } catch (e) { note(e, fullName + ' is opened without its facts, on ' + (opts.ref || 'main')); }\n\
         if (!target) {\n\
           const [login, name] = fullName.split('/');\n\
           target = { full_name: fullName, name, owner: { login },\n\
@@ -73793,6 +73642,9 @@ document.addEventListener('alpine:init', function () {\n\
       async saveToken() {\n\
         const t = this.tokenInput.trim();\n\
         if (!t) return;\n\
+        this.tokenNote = window.ghAuth.looksLikeToken(t) ? ''\n\
+          : 'Not a token shape: ' + t.length + ' characters; expected ghp_, github_pat_ or 40 hex';\n\
+        if (this.tokenNote) return;\n\
         window.ghAuth.save(t);\n\
         this.tokenInput = '';\n\
         location.reload();\n\
@@ -73859,9 +73711,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -73869,13 +73718,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
  \n\
 document.addEventListener('alpine:init', function() {\n\
 \n\
@@ -73891,18 +73733,27 @@ document.addEventListener('alpine:init', function() {\n\
     registry:  { cls: 'badge-primary' },\n\
   };\n\
 \n\
+ \n\
+  const STANDINGS = {\n\
+    open:       { label: 'Undecided', icon: 'ph-tray' },\n\
+    satellites: { label: 'Satellite', icon: 'ph-planet' },\n\
+    aside:      { label: 'Set aside', icon: 'ph-eye-closed' },\n\
+    retired:    { label: 'Retired',   icon: 'ph-archive' },\n\
+  };\n\
+\n\
   Alpine.data('reposView', function() {\n\
  \n\
 \n\
 \n\
     const est = () => Alpine.store('estate')?.scope || null;\n\
+    const job = (what, fn) => window.__job ? window.__job('Repos: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/repos-view.js', why });\n\
+    let mounted = false, counting = null;\n\
 \n\
     return {\n\
       description: 'The Repos grid, the Map\\'s Estate › Repos subview: a grouped grid of the opted-in repo cards beside the picked one\\'s folders, with Unfiled and Hidden tabs and the Add form',\n\
 \n\
       template: `\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -73935,6 +73786,7 @@ document.addEventListener('alpine:init', function() {\n\
               <datalist id=\"estate-repo-candidates\">\n\
                 <template x-for=\"c in candidates\" :key=\"c\"><option :value=\"c\"></option></template>\n\
               </datalist>\n\
+              <p data-add-unread class=\"text-sm text-warning\" :class=\"candidatesErr ? '' : 'hidden'\" x-text=\"'Type the name: ' + candidatesErr\"></p>\n\
               <div class=\"flex gap-1.5\">\n\
 \n\
 \n\
@@ -73968,17 +73820,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div x-show=\"authed\" class=\"flex flex-wrap items-center gap-3 mb-3\">\n\
-\n\
 \n\
 \n\
 \n\
@@ -74083,20 +73925,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                       <div x-show=\"adopt(e)\" class=\"flex flex-col gap-1 mt-0.5\">\n\
                         <div class=\"flex items-center gap-1.5 flex-wrap\">\n\
                           <span x-show=\"adopt(e)?.role || adopt(e)?.verdict === 'optout'\" class=\"badge badge-sm\" :class=\"verdictCls(adopt(e))\" x-text=\"adopt(e)?.verdict\" data-part=\"meta\"></span>\n\
@@ -74126,7 +73954,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <template x-if=\"skillsOpen === e.repo\">\n\
                           <div class=\"flex flex-wrap items-center gap-1 border-l-2 border-base-300 pl-2\" data-part=\"links\">\n\
                             <template x-for=\"s in skillsOf(e)\" :key=\"s.name\">\n\
-                              <a :href=\"window.RepoAddress.github.blob(e.repo, 'main', '.claude/skills/' + s.name + '/SKILL.md')\"\n\
+                              <a :href=\"window.RepoAddress.github.blob(e.repo, 'HEAD', '.claude/skills/' + s.name + '/SKILL.md')\"\n\
                                  target=\"_blank\" rel=\"noopener\"\n\
                                  class=\"badge badge-sm font-mono hover:badge-primary transition-colors\"\n\
                                  :class=\"s.origin === 'forked' ? 'badge-warning' : 'badge-ghost'\"\n\
@@ -74285,10 +74113,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
           <template x-if=\"authed && !loading && paneTab === 'unfiled'\">\n\
             <section class=\"flex flex-col gap-1.5\" data-repos-pane=\"unfiled\">\n\
-              <p x-show=\"!unfiledRepos.length\" class=\"text-base text-base-content/50\">Every account repository is on the estate.</p>\n\
+              <p data-unfiled-unread role=\"alert\" class=\"text-base text-error\" :class=\"acctErr ? '' : 'hidden'\" x-text=\"'The list is not complete: ' + acctErr\"></p>\n\
+              <p x-show=\"!unfiledRepos.length && !acctErr\" class=\"text-base text-base-content/50\">Every account repository is on the estate.</p>\n\
               <template x-for=\"r in unfiledList\" :key=\"r.repo\">\n\
                   <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-base-300 bg-base-100 px-3 py-2\"\n\
                        :class=\"r.archived ? 'opacity-60' : ''\" :data-standing=\"unfiledState(r)\">\n\
@@ -74360,7 +74188,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-      get tab(){ return est()?.tab || ''; },\n\
       get authed(){ return !!est()?.authed; },\n\
       get loading(){ const h = est(); return h ? h.loading : true; },\n\
       get configsReadError(){ return est()?.configsReadError || ''; },\n\
@@ -74375,7 +74202,6 @@ document.addEventListener('alpine:init', function() {\n\
       pillRead(keys){ return est().pillRead(keys); },\n\
       pillText(keys){ return est().pillText(keys); },\n\
       pillTip(keys, tail){ return est().pillTip(keys, tail); },\n\
-      registry(){ return est().registry(); },\n\
       hasToken(){ return est().hasToken(); },\n\
       goSub(key){ return est().goSub(key); },\n\
 \n\
@@ -74385,16 +74211,17 @@ document.addEventListener('alpine:init', function() {\n\
         if (est()) return this.mount();\n\
 \n\
  \n\
-        this.$watch('hostReady', ok => { if (ok && !this._mounted) this.mount(); });\n\
+        this.$watch('hostReady', ok => { if (ok && !mounted) this.mount(); });\n\
       },\n\
       mount(){\n\
-        this._mounted = true;\n\
+        mounted = true;\n\
         const host = est();\n\
  \n\
         const firstCard = () => { if (!this.folderRepo) this.folderRepo = this.groupSections[0]?.items[0]?.repo || ''; };\n\
         this.$watch(() => this.groupSections.length, firstCard);\n\
         firstCard();\n\
         host.attachRepos?.(this);\n\
+        counting = Alpine.effect(() => this.countCards());\n\
  \n\
 \n\
         this.$el.innerHTML = this.template.replace('<!-- age-pill -->',\n\
@@ -74405,19 +74232,15 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
         if (!host.loading) this.afterLoad(host.confMap_);\n\
       },\n\
+      destroy(){ if (counting) Alpine.release(counting); this._scopeWire?.detach(); },\n\
 \n\
  \n\
 \n\
  \n\
 \n\
-      afterLoad(confMap){\n\
-        this._acct = null;\n\
-        if (!this.authed){\n\
-          this.unfiledRepos = [];\n\
-          this.enrichMeta();\n\
-          return Promise.resolve();\n\
-        }\n\
-        return Promise.all([this.enrichMeta(), this.loadUnfiled(confMap)]);\n\
+      async afterLoad(confMap){\n\
+        if (!this.authed) this.unfiledRepos = [];\n\
+        await job('cards and unfiled repositories', () => Promise.all([this.enrichMeta(), this.authed && this.loadUnfiled(confMap)]));\n\
       },\n\
 \n\
       skillsOpen: '',\n\
@@ -74425,7 +74248,8 @@ document.addEventListener('alpine:init', function() {\n\
       _scopeWire: null,\n\
       async toggleScope(e, btn){\n\
         if (this.scopeTip?.repo === e.repo) return void (this.scopeTip = null);\n\
-        if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
+        try { if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js'); }\n\
+        catch (err) { note(err, 'a card opens no scope'); return; }\n\
         if (!btn.isConnected) return;\n\
         const el = this.$refs.scopePanel;\n\
         this._scopeWire ||= window.PanelTip?.wire(el, { onClose: () => { this.scopeTip = null; }, except: ['[data-scope-tip]'], stale: 'geometry', label: 'repository scope' });\n\
@@ -74433,7 +74257,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
         this.$nextTick(() => requestAnimationFrame(() => window.PanelTip?.place(btn, el, { width: 384, gutter: 8, apply: true })));\n\
       },\n\
-      _acct: null,\n\
 \n\
 \n\
 \n\
@@ -74456,44 +74279,31 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       showHidden(repo){ window.__app?.toggleRepoHidden?.(repo); },\n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      accountRepos(){\n\
 \n\
-\n\
-        if (!this.authed) return Promise.resolve([]);\n\
-        if (!this._acct){\n\
-          const gh = new window.GH({ token: window.TOKEN });\n\
-          this._acct = Promise.resolve().then(() => gh.repos()).catch(() => []);\n\
+ \n\
+      acctErr: '',\n\
+      async accountRepos(){\n\
+        this.acctErr = '';\n\
+        if (!this.authed) return [];\n\
+        try { return await new window.GH({ token: window.TOKEN }).repos(); }\n\
+        catch (e) {\n\
+          this.acctErr = 'the account\\'s repositories could not be read (' + (e?.message || e) + ')';\n\
+          note(e, 'the Unfiled tab is incomplete');\n\
+          return [];\n\
         }\n\
-        return this._acct;\n\
       },\n\
 \n\
-      async enrichMeta(){\n\
-        const gh = new window.GH({ token: this.authed ? window.TOKEN : '' });\n\
-        const acct = await this.accountRepos();\n\
-        const byName = new Map(acct.map(r => [r.full_name, r]));\n\
-        for (const en of this.entries){\n\
-          const r = byName.get(en.repo);\n\
-          if (r){\n\
-            en.meta = {\n\
-              desc: r.description || '', priv: !!r.private,\n\
-              ago: (r.pushed_at && gh.ago) ? gh.ago(r.pushed_at) : '', ref: r.default_branch || 'main',\n\
-            };\n\
-          } else if (!en.meta){\n\
  \n\
-            try {\n\
-              const rr = await gh.req('/repos/' + en.repo);\n\
-              en.meta = { desc: rr.description || '', priv: !!rr.private,\n\
-                          ago: (rr.pushed_at && gh.ago) ? gh.ago(rr.pushed_at) : '', ref: rr.default_branch || 'main' };\n\
-            } catch { en.err = true; }\n\
-          }\n\
-        }\n\
+\n\
+\n\
+      async enrichMeta(){\n\
+        const byName = new Map((await this.accountRepos()).map(r => [r.full_name, r]));\n\
+        const gh = new window.GH({ token: this.authed ? window.TOKEN : '' });\n\
+        const meta = (r) => ({ desc: r.description || '', priv: !!r.private, ago: (r.pushed_at && gh.ago) ? gh.ago(r.pushed_at) : '' });\n\
+        await Promise.all(this.entries.map(async (en) => {\n\
+          if (byName.has(en.repo)) en.meta = meta(byName.get(en.repo));\n\
+          else if (!en.meta) try { en.meta = meta(await gh.req('/repos/' + en.repo)); } catch (e) { en.err = true; }\n\
+        }));\n\
       },\n\
 \n\
 \n\
@@ -74512,42 +74322,28 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
       cardActivity(repo){ return this.activity[repo] || null; },\n\
- \n\
- \n\
 \n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
  \n\
-\n\
-      get abandonedByRepo(){\n\
-        const by = new Map();\n\
-        for (const r of this.allBranchRows){\n\
-          if (this.branchState(r) !== 'closed') continue;\n\
-          by.set(r.repo, (by.get(r.repo) || 0) + 1);\n\
-        }\n\
-        return by;\n\
+      abandoned: {},\n\
+      findings: {},\n\
+      countCards(){\n\
+        const abandoned = {}, findings = {}, add = (by, repo) => { by[repo] = (by[repo] || 0) + 1; };\n\
+        for (const r of this.allBranchRows) if (this.branchState(r) === 'closed') add(abandoned, r.repo);\n\
+        for (const f of this.openFindings)\n\
+          for (const r of new Set(f.subjects.map(s => window.Findings.repoOf(s)).filter(Boolean))) add(findings, r);\n\
+        Object.assign(this, { abandoned, findings });\n\
       },\n\
-      cardAbandoned(repo){ return this.abandonedByRepo.get(repo) || 0; },\n\
-\n\
-\n\
- \n\
-      get findingsByRepo(){\n\
-        const by = new Map();\n\
-        for (const f of this.openFindings){\n\
-          const repos = new Set(f.subjects.map(s => window.Findings.repoOf(s)).filter(Boolean));\n\
-          for (const r of repos) by.set(r, (by.get(r) || 0) + 1);\n\
-        }\n\
-        return by;\n\
-      },\n\
-      cardFindings(repo){ return this.findingsByRepo.get(repo) || 0; },\n\
+      cardAbandoned(repo){ return this.abandoned[repo] || 0; },\n\
+      cardFindings(repo){ return this.findings[repo] || 0; },\n\
 \n\
       openRepoFindings(repo){ window.__app?.goTending?.({ repo }); },\n\
 \n\
+\n\
+ \n\
+ \n\
       cardChecks(repo){\n\
         const facts = this.activity[repo]?.checks;\n\
         if (!Array.isArray(facts) || !facts.length || !window.RepoChecks) return [];\n\
@@ -74609,11 +74405,6 @@ document.addEventListener('alpine:init', function() {\n\
         return groups.map(g => ({ group: g, items: by.get(g).flatMap(p => [p, ...kid(p)]) }));\n\
       },\n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
 \n\
 \n\
@@ -74625,11 +74416,13 @@ document.addEventListener('alpine:init', function() {\n\
       addGroup: '',\n\
       addRepoNote: '',\n\
       candidates: [],\n\
+      candidatesErr: '',\n\
       loadCandidates(){\n\
         const rc = document.getElementById('repo')?.__repo;\n\
 \n\
 \n\
         const have = new Set([...this.entries, ...this.hiddenEntries].map(e => e.repo));\n\
+        this.candidatesErr = rc?.reposErr || '';\n\
         this.candidates = (rc?.repos || []).map(r => r.full_name).filter(n => !have.has(n)).sort();\n\
       },\n\
 \n\
@@ -74640,41 +74433,18 @@ document.addEventListener('alpine:init', function() {\n\
         return [...new Set(this.entries.map(e => e.group).filter(Boolean))].sort();\n\
       },\n\
 \n\
- \n\
+\n\
       async repoRef(full){\n\
         const rc = document.getElementById('repo')?.__repo;\n\
         const known = (rc?.repos || []).find(r => r.full_name === full);\n\
         if (known?.default_branch) return known.default_branch;\n\
-        try { return (await new window.GH({ token: window.TOKEN }).req('/repos/' + full)).default_branch || 'main'; }\n\
-        catch { return 'main'; }\n\
+        return (await new window.GH({ token: window.TOKEN }).req('/repos/' + full)).default_branch || 'main';\n\
       },\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
-\n\
-\n\
- \n\
-      async patchRepoConfig(full, patch, message){\n\
-        const ref = await this.repoRef(full);\n\
-        const g = new window.GH({ token: window.TOKEN, repo: full, ref });\n\
-        let cfg = {}, sha;\n\
-        try {\n\
-          const r = await g.get('.web-tools.json', window.GH.FRESH);\n\
-          sha = r.sha; cfg = JSON.parse(r.text);\n\
-        } catch (e) {\n\
-          if (e?.status !== 404) throw new Error('could not read .web-tools.json, so nothing was saved (' + (e?.message || e) + ')');\n\
-        }\n\
-        if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg))\n\
-          throw new Error('.web-tools.json is not a JSON object, so nothing was saved');\n\
-        Object.assign(cfg, patch);\n\
-        if (typeof g.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');\n\
-        await g.save('.web-tools.json', cfg, message, { sha, strict: true });\n\
-        return cfg;\n\
+      patchRepoConfig(full, patch, message){\n\
+        return job('settings of ' + full, async () => window.RepoConfig.patch(\n\
+          new window.GH({ token: window.TOKEN, repo: full, ref: await this.repoRef(full) }), (cfg) => Object.assign(cfg, patch), message));\n\
       },\n\
       async addRepo(){\n\
         const full = this.addName.trim();\n\
@@ -74709,33 +74479,17 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
  \n\
 \n\
 \n\
  \n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
+\n\
+ \n\
+\n\
       unfiledRepos: [],\n\
       unfiledConf: {},\n\
       unfiledMoved: {},\n\
@@ -74789,26 +74543,17 @@ document.addEventListener('alpine:init', function() {\n\
         return 'open';\n\
       },\n\
 \n\
+\n\
+\n\
  \n\
-\n\
-\n\
-\n\
-\n\
-      get unfiledSections(){\n\
-        const buckets = { open: [], satellites: [], aside: [], retired: [] };\n\
-        for (const r of this.unfiledRepos) buckets[this.unfiledState(r)]?.push(r);\n\
-        for (const arr of Object.values(buckets)){\n\
-          arr.sort((a, b) => String(b.pushedAt).localeCompare(String(a.pushedAt)) || a.repo.localeCompare(b.repo));\n\
-        }\n\
-        const hostKey = (r) => this.satelliteOf(r);\n\
-        buckets.satellites.sort((a, b) => hostKey(a).localeCompare(hostKey(b)) || a.repo.localeCompare(b.repo));\n\
-        return [\n\
-          { key: 'open',      label: 'Unfiled',   icon: 'ph-tray',       items: buckets.open },\n\
-          { key: 'satellites', label: 'Satellites', icon: 'ph-planet',   items: buckets.satellites },\n\
-          { key: 'aside',     label: 'Set aside', icon: 'ph-eye-closed', items: buckets.aside },\n\
-          { key: 'retired',   label: 'Retired',   icon: 'ph-archive',    items: buckets.retired },\n\
-        ].filter(s => s.items.length);\n\
+      get unfiledList(){\n\
+        const order = Object.keys(STANDINGS), at = (r) => order.indexOf(this.unfiledState(r));\n\
+        return this.unfiledRepos.filter(r => at(r) >= 0).sort((a, b) => at(a) - at(b)\n\
+          || this.satelliteOf(a).localeCompare(this.satelliteOf(b))\n\
+          || (this.unfiledState(a) === 'satellites' ? 0 : String(b.pushedAt).localeCompare(String(a.pushedAt)))\n\
+          || a.repo.localeCompare(b.repo));\n\
       },\n\
+      standingOf(r){ return STANDINGS[this.unfiledState(r)]; },\n\
  \n\
       satelliteOf(r){\n\
         const c = this.satelliteClaims_[r?.repo];\n\
@@ -74821,13 +74566,6 @@ document.addEventListener('alpine:init', function() {\n\
         else this.openRepo(c.host);\n\
       },\n\
 \n\
- \n\
-      get unfiledList(){ return this.unfiledSections.flatMap(sec => sec.items); },\n\
-      standingOf(r){\n\
-        const k = this.unfiledState(r);\n\
-        return k === 'satellites' ? { label: 'Satellite', icon: 'ph-planet' }\n\
-          : ({ open: { label: 'Undecided', icon: 'ph-tray' }, aside: { label: 'Set aside', icon: 'ph-eye-closed' }, retired: { label: 'Retired', icon: 'ph-archive' } })[k];\n\
-      },\n\
       get paneTabs(){\n\
         return [\n\
           { k: 'members', n: 'Members', i: 'ph-cards', count: this.entries.length },\n\
@@ -74849,10 +74587,8 @@ document.addEventListener('alpine:init', function() {\n\
         try { window.scrollTo?.({ top: 0, behavior: 'smooth' }); } catch {}\n\
       },\n\
 \n\
- \n\
- \n\
- \n\
 \n\
+ \n\
       async setAside(r){\n\
         if (!this.hasToken() || this.unfiledBusy) return;\n\
         this.unfiledBusy = r.repo;\n\
@@ -175806,6 +175542,95 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   window.RepoConfigCache = { CACHE_PATH, HISTORY_CAP, hashConfig, mergeRepo, buildCache, changedRepos, cacheChanged };\n\
+})();\n\
+",
+  "lib/kits/repo-config.js": " \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+(() => {\n\
+  const FILE = '.web-tools.json';\n\
+ \n\
+  const TEMPLATE = { icon: '', estate: false, group: '', note: '', order: 0, landing: '', pins: [], stage: { files: [], targets: [] } };\n\
+\n\
+  const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);\n\
+  const text = (v) => typeof v === 'string' ? v.trim() : v;\n\
+  const filled = (list) => list.map(text).filter(Boolean);\n\
+ \n\
+\n\
+  const entries = (list, fields, path) => list.map((e) => {\n\
+    if (typeof e === 'string') return path(e.trim());\n\
+    if (!isObject(e) || !String(e.path || '').trim()) return null;\n\
+    const c = { ...e, path: path(String(e.path).trim()) };\n\
+    for (const k of fields) if (text(c[k]) === '') delete c[k]; else if (k in c) c[k] = text(c[k]);\n\
+    return c;\n\
+  }).filter(Boolean);\n\
+\n\
+ \n\
+  function clean(o) {\n\
+    const c = JSON.parse(JSON.stringify(o || {}));\n\
+    for (const k of ['icon', 'mark', 'tone', 'weight', 'group', 'note', 'landing', 'scope']) {\n\
+      const v = String(c[k] || '').trim();\n\
+      if (v) c[k] = v; else delete c[k];\n\
+    }\n\
+    if (c.estate !== true) delete c.estate;\n\
+    if (!c.order) delete c.order; else c.order = Number(c.order);\n\
+    if (Array.isArray(c.pins)) c.pins = filled(c.pins);\n\
+    if (Array.isArray(c.projects)) c.projects = entries(c.projects, ['label', 'landing'], (p) => p.replace(/\\/+$/, ''));\n\
+    if (Array.isArray(c.pages)) {\n\
+      c.pages = entries(c.pages, ['title', 'note', 'icon', 'thumb', 'project', 'viewLabel'], (p) => p);\n\
+      for (const p of c.pages) if (p.appView !== true) delete p.appView;\n\
+    }\n\
+    if (isObject(c.stage)) {\n\
+      for (const k of ['files', 'targets']) {\n\
+        if (Array.isArray(c.stage[k])) c.stage[k] = filled(c.stage[k]);\n\
+        if (!c.stage[k]?.length) delete c.stage[k];\n\
+      }\n\
+      if (!Object.keys(c.stage).length) delete c.stage;\n\
+    }\n\
+    for (const k of ['pins', 'projects', 'pages']) if (Array.isArray(c[k]) && !c[k].length) delete c[k];\n\
+    return c;\n\
+  }\n\
+  const print = (o) => JSON.stringify(clean(o), null, 2);\n\
+\n\
+ \n\
+  function problem(draft) {\n\
+    try { return isObject(JSON.parse(draft)) ? '' : 'Top-level value must be an object'; }\n\
+    catch (e) { return String(e.message || e).replace(/^JSON\\.parse:\\s*/, ''); }\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+  async function read(gh) {\n\
+    const r = await window.GH.found(gh.get(FILE, window.GH.FRESH));\n\
+    if (!r) return { config: null, sha: null, text: '', broken: '' };\n\
+    const why = problem(r.text);\n\
+    return { config: why ? null : JSON.parse(r.text), sha: r.sha || null, text: r.text, broken: why && FILE + ' does not read as a config: ' + why };\n\
+  }\n\
+\n\
+\n\
+  async function save(gh, config, sha, message = 'Update .web-tools.json via Web Tools') {\n\
+    if (typeof gh.save !== 'function') await window.gh.load('gh-store.js');\n\
+    return (await gh.save(FILE, config, message, { sha: sha || undefined, strict: true }))?.content?.sha || null;\n\
+  }\n\
+  const saveFailed = (e, then) => e?.status === 409 || e?.status === 422\n\
+    ? 'Not saved: .web-tools.json changed on GitHub after it was loaded. ' + then\n\
+    : 'Save failed: ' + (e?.message || e);\n\
+\n\
+ \n\
+  async function patch(gh, change, message) {\n\
+    const r = await read(gh).catch((e) => { throw new Error('could not read .web-tools.json, so nothing was saved (' + (e?.message || e) + ')'); });\n\
+    if (r.broken) throw new Error(r.broken + ', so nothing was saved');\n\
+    const config = r.config || {};\n\
+    change(config);\n\
+    await save(gh, config, r.sha, message);\n\
+    return config;\n\
+  }\n\
+\n\
+  window.RepoConfig = { FILE, TEMPLATE, clean, print, problem, read, save, saveFailed, patch };\n\
 })();\n\
 ",
   "lib/kits/repo-mark.js": " \n\
