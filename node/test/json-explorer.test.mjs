@@ -248,6 +248,7 @@ test('JsonExplorer keeps one filter input across renders, so typing is not inter
   const { container, explorer } = mount(t, { data: sampleSession });
   const input = container.querySelector('input[type="search"]');
   explorer.updateSearch('csv');
+  assert.equal(input.value, 'csv', 'the input on the page is the one the explorer writes');
   assert.equal(container.querySelector('input[type="search"]'), input,
     'the input survives a render; it was rebuilt on every keystroke and lost focus');
   explorer.setView('schema');

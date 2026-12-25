@@ -62,6 +62,8 @@ test('a replaceState that brings look keys starts them, and a named stop is hono
 
 test('Back and Forward between addresses that differ in the query start the walkthrough they land on', async () => {
   const { w, reads } = await realm();
+  // jsdom fires hashchange here as well, and a browser does not where the query differs.
+  w.addEventListener('hashchange', (e) => e.stopImmediatePropagation(), true);
   w.history.pushState(null, '', DROPPED);
   await wait(40);
   w.Look.stop();

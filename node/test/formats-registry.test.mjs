@@ -63,6 +63,7 @@ test('a schema lives under docs/envelopes/schemas/, and validated is yes only wh
       continue;
     }
     assert.ok(r.schema.startsWith('docs/envelopes/schemas/'), `${r.id}: schema ${r.schema} is outside docs/envelopes/schemas/`);
+    assert.equal(path.basename(r.schema), r.id.replace('/', '-v') + '.schema.json', `${r.id}: the schema is another format's`);
     // A comment that mentions the schema is not a test that reads it.
     const named = texts.some(t => t.split('\n').some(l => l.includes(path.basename(r.schema)) && !/^\s*(\/\/|\*)/.test(l)));
     assert.equal(r.validated, named ? 'yes' : 'no',

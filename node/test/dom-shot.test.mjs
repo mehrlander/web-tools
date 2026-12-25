@@ -66,7 +66,7 @@ test('full-page capture downscales a long phone page and reports likely omission
   assert.deepEqual([r.cssWidth, r.cssHeight], [390, 12000]);
   assert.ok(r.width * r.height <= 4_801_000, 'the output is reduced to stay under the iOS canvas cap');
   assert.ok(r.warnings.some(w => /cross-origin image/.test(w)));
-  assert.ok(r.warnings.some(w => /canvas/.test(w)));
+  assert.ok(r.warnings.includes('1 canvas may be unreadable'));
   assert.ok(r.warnings.some(w => /downscaled/.test(w)));
   assert.equal(o.filter(window.document.querySelector('[data-dom-shot-ignore]')), false);
 });

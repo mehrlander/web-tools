@@ -125,6 +125,7 @@ test('pointercancel ends the drag as cleanly as pointerup, and clears the docume
     'a cancelled drag that leaves the cursor locked reads as a frozen page');
   movePointer(window, 100);
   assert.equal(w.pct, 30, 'and stops tracking');
+  assert.deepEqual(w.seen.commit, [30], 'and commits where it stood');
 });
 
 test('the arrows move the seam, and the direction follows which end is measured', () => {
