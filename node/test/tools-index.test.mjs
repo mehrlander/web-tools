@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deriveTools, carryMovedRoles } from '../build/tools-index.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { scratchRepo } from './scratch-git.mjs';
 
 test('the environment setup script, and nothing else, routes as env:build', () => {
   const derived = deriveTools(repoRoot);
@@ -43,26 +44,44 @@ test('a role is not guessed when either side of a move is ambiguous', () => {
     ['b/run.sh', { role: '' }],
     ['old/blank.sh', { role: '' }],
     ['new/blank.sh', { role: '' }],
+    ['old/a/go.sh', { role: 'one' }],
+    ['old/b/go.sh', { role: 'another' }],
+    ['new/go.sh', { role: '' }],
   ]);
   const carried = carryMovedRoles(byPath,
-    ['a/run.sh', 'b/run.sh', 'new/blank.sh'], ['old/run.sh', 'old/blank.sh']);
+    ['a/run.sh', 'b/run.sh', 'new/blank.sh', 'new/go.sh'], ['old/run.sh', 'old/blank.sh', 'old/a/go.sh', 'old/b/go.sh']);
   assert.deepEqual(carried, []);
   assert.equal(byPath.get('a/run.sh').role, '');
   assert.equal(byPath.get('b/run.sh').role, '');
+  assert.equal(byPath.get('new/go.sh').role, '');
 });
 
-test('callers are what runs a file, never a mention of it', async () => {
-  const { deriveTools } = await import('../build/tools-index.mjs');
-  const rows = deriveTools(repoRoot);
-  const callers = p => rows.get(p).callers.split(';').filter(Boolean);
-  assert.deepEqual(callers('skills/hooks/commit-consent.py'), ['.githooks/commit-msg'], 'found through the hooks\' plugin_script');
-  assert.ok(callers('node/build/build-app.mjs').includes('node/build/commit-rules.mjs'), 'npm run build:app in a commit rule');
-  assert.ok(callers('node/build/commit-rules.mjs').includes('.githooks/pre-commit'), 'the commit hook runs the rule runner');
-  assert.ok(callers('node/checkout-setup.mjs').includes('.claude/hooks/session-start.sh'), 'npm run setup in a session script');
-  assert.ok(callers('python/scheduled-tasks.py').includes('.github/workflows/scheduled-tasks.yml'), 'python3 <path> in a workflow');
-  assert.ok(callers('node/render/cdn.mjs').includes('node/test/'), 'an import from the suite');
-  assert.ok(callers('python/mcp-link-safe.py').some(c => c.endsWith('.md')), 'a document that gives the command');
-  assert.ok(callers('python/look-link.py').includes('python/showing.py'), 'a module loaded by path through importlib');
-  assert.deepEqual(callers('node/check-branch-status.mjs'), [], 'named in a comment and in prose, run by nothing');
-  assert.equal(rows.get('node/check-branch-status.mjs').invocation, 'argv', 'a comment naming a command-line tool does not make it imported');
+test('callers are what runs a file, never a mention of it', () => {
+  const { dir } = scratchRepo({ files: {
+    'package.json': { scripts: { 'build:app': 'node node/build/build-app.mjs', setup: 'node node/setup.mjs' } },
+    'docs/commit-rules.csv': 'rule,command\napp,npm run build:app\n',
+    'docs/links.md': 'Check it with `python3 python/links.py x`. node/argv.mjs reads a branch.\n',
+    '.githooks/commit-msg': 'plugin_script hooks/consent.py "$1"\n',
+    '.githooks/pre-commit': '# node node/argv.mjs would do it too\nnode node/build/commit-rules.mjs\n',
+    '.claude/hooks/session-start.sh': 'npm run setup\n',
+    '.github/workflows/tasks.yml': 'on:\n  push:\njobs:\n  t:\n    steps:\n      - run: python3 python/tasks.py\n',
+    'skills/hooks/consent.py': '', 'python/tasks.py': '', 'python/links.py': '', 'python/look-link.py': '',
+    'python/showing.py': "importlib.util.spec_from_file_location('look', HERE + 'look-link.py')\n",
+    'node/build/build-app.mjs': '', 'node/build/commit-rules.mjs': '', 'node/setup.mjs': '', 'node/render/cdn.mjs': 'export const a = 1;\n',
+    'node/argv.mjs': '#!/usr/bin/env node\n// node node/argv.mjs <branch>\nconsole.log(process.argv[2]);\n',
+    'node/test/a.test.mjs': "// import '../argv.mjs' would run it\nimport { a } from '../render/cdn.mjs';\n",
+  } });
+  const rows = deriveTools(dir);
+  const callers = Object.fromEntries([...rows].map(([p, d]) => [p, d.callers]).filter(([, c]) => c));
+  assert.deepEqual(callers, {
+    'skills/hooks/consent.py': '.githooks/commit-msg',            // the hooks' plugin_script
+    'node/build/build-app.mjs': 'node/build/commit-rules.mjs',    // npm run in a commit rule
+    'node/build/commit-rules.mjs': '.githooks/pre-commit',        // the commit hook runs the rule runner
+    'node/setup.mjs': '.claude/hooks/session-start.sh',           // npm run in a session script
+    'python/tasks.py': '.github/workflows/tasks.yml',             // python3 <path> in a workflow
+    'node/render/cdn.mjs': 'node/test/',                          // an import from the suite
+    'python/links.py': 'docs/links.md',                           // a document that gives the command
+    'python/look-link.py': 'python/showing.py',                   // a module loaded by path through importlib
+  });
+  assert.equal(rows.get('node/argv.mjs').invocation, 'argv', 'a comment naming a command-line tool does not make it imported');
 });
