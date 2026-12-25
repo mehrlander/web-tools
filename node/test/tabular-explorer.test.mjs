@@ -359,3 +359,98 @@ test('PivotFields supports exclusion sets, numeric ranges, badges, and filtering
   assert.equal(pane.querySelector('[data-pivot-filter="program"]').textContent.trim(), '2/3');
   explorer.destroy();
 });
+
+test('the Columns view is narrowed by name and by type, ordered, and a value tapped in it filters the table', (t) => {
+  const rows = [{ fund: 'GF', amount: '10', note: '' }, { fund: 'GF', amount: '20', note: '' }, { fund: 'ERS', amount: '30', note: 'late' }]
+    .map((r) => ({ ...r, ...Object.fromEntries(Array.from({ length: 20 }, (_, i) => ['blank' + i, ''])) }));
+  const { container, explorer } = mounted(t, rows);
+  explorer.setView('columns');
+  const names = () => [...container.querySelectorAll('tbody tr')].map((r) => r.children[1].textContent);
+  const press = (label) => [...container.querySelectorAll('button')].find((b) => b.firstElementChild?.textContent === label).click();
+  assert.equal(names().length, 23);
+  const find = (v) => { const box = container.querySelector('input[type=search]'); box.value = v; box.dispatchEvent(new window.Event('input')); };
+  find('zzz');
+  assert.match(container.textContent, /No columns match this filter/);
+  find('');
+  press('Numeric');
+  assert.deepEqual(names(), ['amount']);
+  assert.match(container.textContent, /Distribution \(10 bins\)/, 'the one listed is read out');
+  press('All');
+  press('Distinct');
+  assert.deepEqual(names().slice(0, 2), ['amount', 'fund']);
+  find('FUN');
+  assert.deepEqual(names(), ['fund']);
+  container.querySelector('[data-title-tip=\'Filter Data view by fund = "GF"\']').click();
+  assert.equal(container.querySelector('.tab-active').textContent.trim().slice(0, 4), 'Data');
+  assert.deepEqual([...explorer.table.set], ['fund', 'GF']);
+});
+
+test('the Pivot tab groups by two columns, spreads a third across, and copies what it shows', async (t) => {
+  const { container, explorer } = mounted(t, [
+    { fund: 'GF', year: '2025', kind: 'x', amount: '10' }, { fund: 'GF', year: '2026', kind: 'y', amount: '30' }, { fund: 'ERS', year: '2025', kind: 'x', amount: '5' }]);
+  explorer.setView('pivot');
+  const choose = (label, value) => {
+    const s = [...container.querySelectorAll('select')].find((x) => x.previousElementSibling?.textContent === label);
+    s.value = value; s.dispatchEvent(new window.Event('change'));
+  };
+  const table = () => [...container.querySelectorAll('table')].at(-1);
+  const line = (r) => [...r.children].map((c) => c.textContent);
+  choose('Rows:', 'fund'); choose('then:', 'kind'); choose('Across:', 'year'); choose('Measure:', 'amount');
+  choose('Aggregate:', 'max');
+  assert.deepEqual(line(table().querySelector('thead tr')), ['fund', 'kind', 'Rows', '2025', '2026', 'MAX of amount (total)']);
+  assert.deepEqual([...table().querySelectorAll('tbody tr')].map(line).sort(), [['ERS', 'x', '1', '5', '', '5'], ['GF', 'x', '1', '10', '', '10'], ['GF', 'y', '1', '', '30', '30']]);
+  assert.deepEqual(line(table().querySelector('tfoot tr')), ['Grand Total', '3 groups', '3', '10', '30', '30']);
+  const copied = [], prior = window.copy;
+  t.after(() => { window.copy = prior; });
+  window.copy = { text: async (s) => { copied.push(s); return copied.length < 2; } };
+  const copy = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Copy');
+  copy.click();
+  await until(() => copy.textContent === 'Copied', 'the copy');
+  assert.match(copied[0], /^fund\tkind\t.*\n[^]*GF\ty\t1\t\t30\t30/);
+  copy.click();
+  await until(() => copy.textContent === 'Copy failed', 'the refusal');
+  choose('Measure:', '');
+  assert.deepEqual(line(table().querySelector('tfoot tr')).slice(0, 2), ['Grand Total', '3 groups']);
+  assert.equal(table().querySelector('thead tr').lastElementChild.textContent, 'Rows (total)');
+});
+
+test('a number is filtered by bounds and a text by all or none, and the card closes on Escape or a tap outside', (t) => {
+  const { container, explorer } = mounted(t, [{ k: 'a', v: 1 }, { k: 'b', v: 5 }, { k: 'c', v: 9 }]);
+  explorer.place('k', 'rows'); explorer.place('v', 'filters');
+  const card = () => [...window.document.querySelectorAll('[data-pivot-filter-card]')].at(-1);
+  const shown = () => [...container.querySelectorAll('[data-pane=pivot] tbody tr')].map((r) => r.firstElementChild.textContent).join('');
+  const button = (label) => [...card().querySelectorAll('button')].find((b) => b.textContent === label);
+  container.querySelector('[data-pivot-filter=v]').click();
+  const lo = card().querySelector('[data-pivot-range=lo]');
+  lo.value = '4'; lo.dispatchEvent(new window.Event('input'));
+  assert.equal(shown(), 'bc');
+  window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.ok(card().classList.contains('hidden'));
+  container.querySelector('[data-pivot-filter=v]').click();
+  button('Clear bounds').click();
+  assert.equal(shown(), 'abc');
+  window.document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  assert.ok(card().classList.contains('hidden'));
+  container.querySelector('[data-pivot-filter=k]').click();
+  button('None').click();
+  assert.equal(shown(), '');
+  button('All').click();
+  assert.equal(shown(), 'abc');
+});
+
+test('Options hides the empty columns and shows them again, and the row count opens the rows as cards', (t) => {
+  const { container, explorer } = mounted(t, [{ a: 1, b: '' }, { a: 2, b: '' }]);
+  const hidden = new Set(), decks = [];
+  explorer.table.getColumn = (name) => ({ hide: () => hidden.add(name), show: () => hidden.delete(name) });
+  const item = () => [...container.querySelectorAll('ul.menu a')].find((x) => /empty columns/.test(x.textContent));
+  item().click();
+  assert.deepEqual([...hidden], ['b']);
+  assert.match(item().textContent, /Show empty columns/);
+  item().click();
+  assert.equal(hidden.size, 0);
+  const prior = window.recordDeck;
+  t.after(() => { window.recordDeck = prior; });
+  window.recordDeck = { fromGrid: (g, o) => decks.push(o.title) };
+  container.querySelector('[aria-label="Browse 2 rows as cards"]').click();
+  assert.deepEqual(decks, ['x.json']);
+});
