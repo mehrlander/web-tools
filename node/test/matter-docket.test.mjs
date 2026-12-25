@@ -72,7 +72,7 @@ test('a store of many files is read as one folder, and a file at a time where th
     async _blobBytes(sha) { asked.push('blob ' + sha); return new TextEncoder().encode(files.find((f) => f.sha === sha).text); }
     async graphql(q, v) {
       asked.push('folder ' + v.at);
-      if (refuse) throw new Error('409');
+      if (refuse) throw Object.assign(new Error('409'), { status: 409 });
       return { repository: { object: { entries: files.map((f, i) => ({ name: f.path, oid: f.sha, object: { text: f.text, isTruncated: i === 3 } })) } } };
     }
   };

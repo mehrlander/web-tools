@@ -8,7 +8,7 @@
 import { indexedDB as fakeIDB } from 'fake-indexeddb';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, startAlpine, tick, repoRoot, until } from './bootstrap.mjs';
 
@@ -96,6 +96,35 @@ test('another site\'s keys never take a web-tools owner label, and same-named st
     await data.loadPage();
     await settle();
   }
+});
+
+test('a tab opened while the other is still being read keeps its own list, and a store that cannot be read says why', async () => {
+  let go; const held = new Promise((r) => { go = r; }), noted = [];
+  const idb = { databases: async () => { await held; return [{ name: 'mine' }]; }, storesDetail: async () => [{ name: 's', count: 1, keyPath: 'id' }],
+    readEntries: async () => { throw new Error('blocked'); } };
+  window.persistence = { idb }; window.__note = (e, about) => noted.push(about.why);
+  const here = data.loadStorage();
+  await data.loadPage();
+  go(); await here;
+  assert.deepEqual([data.source, ...plain(data.dbs.map((d) => d.name))], ['page', 'shop'], 'the late answer changes nothing');
+  await data.loadStorage();
+  const it = data.items.find((x) => x.id === 'idb:mine/s');
+  assert.deepEqual(plain(await data.itemContent(it)), { name: 'mine · s.txt', content: 'Not readable: blocked' });
+  assert.deepEqual(noted, ['mine · s is not shown']);
+  idb.readEntries = async () => [{ key: 1, value: { id: 1 } }];
+  assert.match((await data.itemContent(it)).content, /"id": 1/, 'and it is asked again');
+  delete window.persistence;
+  await data.loadPage(); await settle();
+});
+
+test('every database web-tools names has its line in the list of owners', () => {
+  const lib = path.join(repoRoot, 'lib'), files = readdirSync(lib, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => path.join(lib, f));
+  const text = (f) => readFileSync(f, 'utf8'), all = [...files, path.join(repoRoot, 'app/index.html')].map(text).join('\n');
+  const named = new Set([...all.matchAll(/(?:DB\w*|CACHE)\s*=\s*'(web-tools-[a-z-]+)'|(?:shaStore|open)\('(web-tools-[a-z-]+)'/g)].map((m) => m[1] || m[2]));
+  assert.ok(named.size > 5, [...named].join());
+  const owned = text(path.join(lib, 'alpineComponents/here-view.js')).split('const IDB_OWNERS')[1].split('};')[0];
+  // own way: a table of names, held against the code that opens the databases
+  assert.deepEqual([...named].filter((n) => !owned.includes("'" + n + "'")), []);
 });
 
 test('with no page on the line the tab says how to get one, and lists nothing', async () => {

@@ -44,7 +44,7 @@ function cacheOf(built) {
     .flatMap(n => n.declarations || []).find(d => d.id.name === '__CACHE').init;
   return vm.runInNewContext('(' + built.slice(at.start, at.end) + ')');
 }
-const emit = (cache) => buildKit.emit({ ghApiSrc: 'export default class GH {}\n', cache, repo: 'o/r', defaultRef: 'main', bare: true });
+const emit = (cache) => buildKit.emit({ ghApiSrc: 'export default class GH {}\n// Auto-bootstrap when loaded\n', cache, repo: 'o/r', defaultRef: 'main', bare: true });
 
 // ── The bundles ─────────────────────────────────────────────────────────────
 

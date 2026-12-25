@@ -84,7 +84,7 @@ export const withBase64 = (fake) => {
 // What the page's GH makes of a failed read (gh-api.js, "Found, absent or
 // unread"), given to any GH put on window `w`: a fake says what GitHub answers,
 // and the real code reads it. A note goes to `w.__note`.
-const READS = ['found', 'why', 'readEach', 'leftOut', 'atLeast', 'once', 'prState'];
+const READS = ['path', 'job', 'failure', 'found', 'why', 'readEach', 'leftOut', 'atLeast', 'prState', 'once'];
 export function withReads(w) {
   w.__job ??= (name, opts, fn = opts) => fn();   // gh-boot.js gives every page one
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);

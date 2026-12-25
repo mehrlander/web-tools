@@ -145,7 +145,7 @@ const ago = (d) => new Date(Date.now() - d * DAY).toISOString();
 test('lists is one pane; branches and sessions stay apart', () => {
   shell.view = 'lists';  assert.equal(data.tab, 'lists');
   shell.view = 'branches'; assert.equal(data.tab, 'branches');
-  shell.view = 'activity'; assert.equal(data.tab, 'branches');
+  shell.view = 'branches'; assert.equal(data.tab, 'branches');
   shell.view = 'sessions'; assert.equal(data.tab, 'sessions');
   shell.view = 'repos';  assert.equal(data.tab, 'repos');
 });

@@ -1659,6 +1659,9 @@ test('a real deposit preserves empty repository, text and binary files beside no
       throw new Error('Unexpected transfer request: ' + requestPath);
     }
   }
+  const { RealGH } = await import('./bootstrap.mjs');
+  Object.assign(TransferGH, { path: RealGH.path, found: RealGH.found });
+  Object.assign(TransferGH.prototype, { bytes: RealGH.prototype.bytes, readRef() { return this.ref; } });
   new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-transfer.js'), 'utf8'))({ GH: TransferGH });
   try {
     store.gh = new TransferGH({ token: 't', repo: 'me/open' });

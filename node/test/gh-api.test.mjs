@@ -62,10 +62,52 @@ test('stops fetching once n paths are found', async () => {
   assert.ok(calls.details.length <= 6, `expected one batch of detail calls, saw ${calls.details.length}`);
 });
 
-test('a failed detail fetch is skipped, not fatal', async () => {
+test('a failed detail fetch is skipped, and noted', async () => {
   const { gh } = makeGh([['a'], ['b'], ['c']], { fail: [1] });
-  const out = await gh.recentFiles(3);
+  const [out, notes] = await noting(() => gh.recentFiles(3));
   assert.deepEqual(out.map(f => f.path), ['a', 'c']);
+  assert.deepEqual(notes, [['detail 1 failed', 'gh-api.js', 'The commit s1 is left out']]);
+});
+
+test('a file name with # or ? or a space is asked for whole, and a plain one as it stands', async () => {
+  const asked = [];
+  await withFetch(async (url) => { asked.push(String(url)); return ok({ content: 'aGk=', sha: 's', size: 2 }); }, async () => {
+    const gh = new GH({ repo: 'o/r', ref: 'claude/x' });
+    await gh.get('notes/C# tips?.md');
+    await gh.rawText('notes/C# tips?.md');
+    await gh.get('docs/a.b-c_d.md');
+    asked.push(gh.rawUrl('notes/C# tips?.md'), gh.rawUrl('docs/a.md'));
+  });
+  const at = 'notes/C%23%20tips%3F.md', base = 'https://api.github.com/repos/o/r/contents/';
+  assert.deepEqual(asked.filter((u) => !u.includes('media=raw')), [base + at + '?ref=claude%2Fx', base + 'docs/a.b-c_d.md?ref=claude%2Fx',
+    'https://raw.githubusercontent.com/o/r/claude/x/' + at, 'https://raw.githubusercontent.com/o/r/claude/x/docs/a.md']);
+  assert.ok(asked.includes(base + at + '?ref=claude%2Fx&media=raw'));
+});
+
+test('a file GitHub gives no bytes for is refused, and an empty one costs one read', async () => {
+  const gh = new GH({ repo: 'o/r' });
+  let asked = 0, file = { content: '', sha: 's', size: 200_000_000 };
+  await withFetch(async (url) => { asked++; return ok(/blobs/.test(url) ? { content: '', encoding: 'none' } : file); }, async () => {
+    await assert.rejects(() => gh.get('huge.bin'), /too large to read through the API \(\d+ bytes\)/);
+    file = { content: '', sha: 'e', size: 0 }; asked = 0;
+    assert.equal((await gh.get('empty.txt')).text, '');
+    assert.equal(asked, 1);
+  });
+});
+
+test('a refusal carries which field GitHub refused', async () => {
+  const no = { ok: false, status: 422, headers: { get: () => null }, json: async () => ({ message: 'Validation Failed', errors: [{ field: 'base', code: 'invalid' }] }) };
+  await withFetch(async () => no, () => assert.rejects(() => new GH({ repo: 'o/r' }).req('pulls', { method: 'POST' }),
+    (e) => e.detail === 'Validation Failed: base invalid' && e.message.includes(e.detail)));
+});
+
+test('a tree GitHub cut short says so on the list', async () => {
+  const tree = [{ type: 'blob', path: 'a', size: 1 }, { type: 'tree', path: 'd' }];
+  for (const truncated of [true, false]) {
+    const files = await withFetch(async () => ok({ tree, truncated }), () => GH.flatTree('o/r', 'main'));
+    assert.deepEqual([...files], [{ path: 'a', size: 1 }]);
+    assert.equal(files.truncated, truncated);
+  }
 });
 
 test('returns fewer than n when commits run out', async () => {
@@ -480,7 +522,7 @@ test('a read pinned to a commit sha keeps no ETag; a status, PR, or branch-compa
   GH.memoClear();
 });
 
-test('writes invalidate only the written repo memo and written URL validator while keeping other ETags intact', async () => {
+test('a write forgets the written repository\'s reads, and the next read of the file asks GitHub with its ETag', async () => {
   GH.memoClear();
   const calls = [];
   await withFetch(async (url, init = {}) => {
@@ -495,13 +537,33 @@ test('writes invalidate only the written repo memo and written URL validator whi
     assert.equal(GH._etags.size, 2);
 
     await a.req('contents/one.json?ref=main', { method: 'PUT', body: '{}' });
-    assert.equal([...GH._etags.keys()].some((k) => k.includes('/repos/o/r2/')), true, 'other repo ETag survives write');
-    assert.equal([...GH._etags.keys()].some((k) => k.includes('/repos/o/r1/contents/one.json')), false, 'written path ETag dropped');
     assert.equal([...GH._memo.keys()].some((k) => k.includes('/repos/o/r2/')), true, 'other repo memo survives write');
     assert.equal([...GH._memo.keys()].some((k) => k.includes('/repos/o/r1/')), false, 'written repo memo invalidated');
 
     await b.req('contents/two.json?ref=main', GH.FRESH);
     assert.equal(calls.at(-1).inm, '"e-2"', 'preserved ETag is sent as If-None-Match on subsequent fresh read');
+    // Without an ETag the browser answers this one from its own cache, old text and all.
+    await a.req('contents/one.json?ref=main');
+    assert.equal(calls.at(-1).inm, '"e-1"', 'and on the first plain read of the file just written');
+  });
+  GH.memoClear();
+});
+
+test('a read made while a write is on its way is not kept past the write', async () => {
+  GH.memoClear();
+  let text = 'old', land;
+  await withFetch(async (_url, init = {}) => {
+    if (init.method !== 'PUT') return ok({ text });
+    await new Promise((r) => { land = r; });
+    text = 'new';
+    return ok({});
+  }, async () => {
+    const gh = new GH({ repo: 'o/r' });
+    const put = gh.req('contents/a.md', { method: 'PUT', body: '{}' });
+    assert.equal((await gh.req('contents/a.md')).text, 'old');
+    land();
+    await put;
+    assert.equal((await gh.req('contents/a.md')).text, 'new');
   });
   GH.memoClear();
 });

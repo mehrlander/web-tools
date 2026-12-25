@@ -1009,3 +1009,114 @@ test('a key a view writes itself stays on its own address and leaves with the vi
   const left = from('view=code&form=radial&family=kits');
   assert.deepEqual([left.get('form'), left.get('family')], [null, null]);
 });
+
+// ── Back and Forward: an address is the whole state ─────────────────────────
+// A shell over a history of its own, `at` the address each restore reads.
+function overHistory(first) {
+  const h = makeShell({ search: '', browserStore: homeStore('mehrlander/web-tools') });
+  const go = (qs) => { h.location.search = qs; h.location.hash = ''; return h.shell.restoreFromUrl(); };
+  const entries = [];
+  const move = (kind) => (s, t, u) => { entries.push(kind + ' ' + String(u).split('?')[1]); h.location.search = '?' + (String(u).split('?')[1] || ''); };
+  h.history.pushState = move('push'); h.history.replaceState = move('replace');
+  h.shell.ensureBrowser = async () => {};
+  h.shell.hasToken = () => false;
+  return { ...h, go, entries, now: () => h.location.search };
+}
+// A value for each key that takes only certain ones; the rest take any text.
+const VALUES = { window: '7', grain: 'edge', order: 'recent', group: 'inquiry', tab: '', view: '', file: '', project: 'projects/a', program: 'sessions',
+  session: 'aaaa1111', app: '', on: '', repo: '', ref: '', at: '2026-12-01T00:00:00Z', itemtab: 'turns', floor: '' };
+const TABS = { sessions: ['', 'table', 'repos', 'compactions', 'gemini'], map: ['set', 'skills', 'harness'], docs: ['', 'policy', 'default'], program: ['', 'areas'], lists: ['jot'], here: ['usage'], branches: ['table'] };
+
+test('Back to a view\'s bare address undoes every key the address before it carried', async () => {
+  const kept = [];
+  for (const row of rows) {
+    if (['app', 'public'].includes(row.key)) continue;
+    const bare = '?view=' + (row.addr || row.key) + (row.key === 'project' ? '&project=projects/a' : row.key === 'program' ? '&program=sessions' : '');
+    const plain = overHistory();
+    await plain.go(bare);
+    for (const tab of TABS[row.key] || ['']) {
+      const h = overHistory(), p = new URLSearchParams(bare);
+      for (const k of shell.VIEW_KEYS) if (VALUES[k] !== '' && !p.has(k)) p.set(k, VALUES[k] || 'x');
+      if (tab) p.set('tab', tab);
+      await h.go('?' + p);
+      await h.go(bare);
+      // Calls and Props always have an item in view, and stamp it.
+      const now = ['calls', 'props'].includes(row.key) ? h.now().replace('&item=x', '') : h.now();
+      if (now !== plain.now()) kept.push(row.key + (tab && ' on ' + tab) + ': ' + now);
+    }
+  }
+  assert.deepEqual(kept, [], 'read the key in the row\'s open()');
+});
+
+test('an address inside the app narrows Sessions and opens a program\'s board as a cold load does', async () => {
+  const h = overHistory();
+  for (const at of ['?view=sessions&list=aaaa1111&topic=x&tab=table', '?view=program&program=surfacing&pick=abc', '?view=program&program=surfacing&board=b1']) {
+    await h.go(at);
+    assert.equal(h.now(), at);
+  }
+});
+
+test('a filter leaves the address with the view it filters', async () => {
+  const h = overHistory();
+  await h.go('?view=docs&in=mehrlander/home&watch=x&author=claude');
+  h.shell.goLists();
+  assert.equal(h.now(), '?view=lists');
+  await h.go('?view=pages&q=draft&filter=all');
+  assert.equal(h.now(), '?q=draft&filter=all&view=pages');
+  h.shell.goLists();
+  assert.equal(h.now(), '?view=lists');
+});
+
+test('two Backs in quick succession end on the second, and a view opened during the wait stays', async () => {
+  const h = overHistory(), waits = [];
+  h.shell.ensureBrowser = () => new Promise((done) => waits.push(done));
+  const first = h.go('?view=config'), second = h.go('?view=code');
+  waits[1](); await second;
+  waits[0](); await first;
+  assert.deepEqual([h.shell.view, h.now(), h.shell._restoring], ['code', '?view=code', false]);
+  const third = h.go('?view=config');
+  h.shell.goLists();
+  waits[2](); await third;
+  assert.deepEqual([h.shell.view, h.now()], ['lists', '?view=lists']);
+  assert.ok(!h.entries.some((e) => e.startsWith('push')), 'and the entries ahead are kept: ' + h.entries);
+});
+
+test('a change within a view restamps its entry, and one that the caller names adds one', () => {
+  const h = overHistory();
+  h.shell.view = 'map'; h.shell.mapTab = 'set';
+  h.shell.setMapCtx({ setintent: 'a' });
+  h.shell.setMapCtx({ setintent: 'b' }, { push: true });
+  assert.deepEqual(h.entries.map((e) => e.split(' ')[0]), ['replace', 'push']);
+});
+
+test('a pasted session link opens the session from a view with no estate, one entry on', async () => {
+  const h = overHistory();
+  h.shell.view = 'map';
+  assert.equal(h.shell.openSessionRow({ id: '2bf8fcae', day: '2026-12-01' }), true);
+  assert.deepEqual(h.entries, ['push view=sessions&item=2bf8fcae']);
+});
+
+test('the Visited list names an open file by its name', () => {
+  const h = overHistory();
+  h.shell.goFiles('docs', 'docs/loader.md');
+  assert.match(h.shell.navLabel(), /· loader\.md$/);
+});
+
+test('a Tending link shows its finding whatever repository a card had left as the filter', async () => {
+  const h = overHistory();
+  h.shell.goTending({ repo: 'me/a' });
+  await h.go('?view=tending&item=f1');
+  assert.deepEqual([h.shell.tendingRepo, h.shell.tendingItem], ['', 'f1']);
+});
+
+test('each stop a swipe walks to lights its own entry', () => {
+  const h = overHistory();
+  for (const stop of h.shell.swipeStops) { stop.go(); assert.ok(h.shell.navActive(stop), stop.label); }
+});
+
+test('the address keeps its separators plain whoever writes it', () => {
+  const h = overHistory();
+  h.location.search = '?app=a%40claude%2Fx%3Ab';
+  h.shell._dockStamp();
+  assert.equal(h.now(), '?app=a@claude/x:b');
+});

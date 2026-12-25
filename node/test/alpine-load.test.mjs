@@ -26,6 +26,20 @@ test('alpine-bundle loads pinned addresses, collapse first, in order without wai
   assert.equal(inserted({}).length, 0, 'a page that has Alpine gets no second copy');
 });
 
+test('a page drawn by Alpine says so when Alpine does not load, and any other page is left as it is', () => {
+  for (const [html, says] of [['<div x-data></div>', 1], ['<p>plain</p>', 0]]) {
+    const { window } = new JSDOM(html, { runScripts: 'outside-only' }), failed = [], notes = [];
+    Object.assign(window, { ghAuth: { bootFailed: (e) => failed.push(e.message) }, __note: (e, { why }) => notes.push(why) });
+    window.eval(bundle);
+    const [collapse, alpine] = window.document.scripts;
+    collapse.onerror();
+    assert.deepEqual([failed.length, notes.length], [0, 1], 'the page works without its folding sections');
+    alpine.onerror();
+    assert.deepEqual(failed, says ? [alpine.src + ' did not load'] : []);
+    assert.equal(notes.length, 2);
+  }
+});
+
 test('the app shell preloads exactly the addresses the bundle inserts', () => {
   const urls = inserted().map(s => s.src);
   assert.ok(urls.length);

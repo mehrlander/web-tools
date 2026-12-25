@@ -60,10 +60,10 @@ test('an address without ?app= is read as before', () => {
   assert.equal(u.on, '');
 });
 
-test('the shell\'s look keys are the kit\'s, and stop=', () => {
+test('the shell\'s look keys are the kit\'s, say= and stop=', () => {
   const { shell: app } = shellAt('');
   const { Look } = runLib(makeWindow().window, 'lib/kits/look.js');
-  assert.deepEqual([...app.LOOK_FRAGMENT_KEYS].sort(), [...Look.KEYS, 'stop'].sort());
+  assert.deepEqual([...app.LOOK_FRAGMENT_KEYS].sort(), [...Look.KEYS, 'say', 'stop'].sort());
 });
 
 test('a walkthrough\'s keys never reach the view as its query', () => {

@@ -153,6 +153,34 @@ test('a handler that declines leaves the takeover to answer', async () => {
   assert.equal(takeover(h.window), true);
 });
 
+test('a 403 with a token saved leaves the page, and its text, as it was', async () => {
+  const h = harness();
+  h.window.ghAuth.save('ghp_abcdefghijklmnop1234');
+  h.window.document.body.innerHTML = '<textarea>unsaved</textarea>';
+  h.failWith({ status: 403, detail: 'API rate limit exceeded', rateRemaining: 0 });
+  await assert.rejects(new h.window.GH().req('contents/a.csv'), /403/);
+  assert.equal(takeover(h.window), false);
+  assert.equal(h.window.document.querySelector('textarea').value, 'unsaved');
+  h.failWith({ status: 401, detail: 'Bad credentials' });
+  await assert.rejects(new h.window.GH().req('contents/a.csv'));
+  assert.equal(takeover(h.window), true, 'a refused token still asks for another');
+});
+
+test('a token the browser will not store is not reported as saved', () => {
+  const h = harness();
+  h.window.ghAuth.save('ghp_abcdefghijklmnop1234');
+  Object.defineProperty(h.window, 'localStorage', { value: { getItem: () => 'ghp_abcdefghijklmnop1234', setItem() { throw new Error('QuotaExceededError'); }, removeItem() {} } });
+  assert.equal(h.window.ghAuth.save('ghp_zyxwvutsrqponmlk9876'), '');
+  assert.equal(h.window.TOKEN, 'ghp_abcdefghijklmnop1234', 'and the page goes on with the one it had');
+  assert.equal(h.reloads(), 0);
+  h.window.ghAuth.prompt('Bad credentials');
+  const f = h.window.document.getElementById('__ghAuthForm');
+  f.querySelector('[name=t]').value = 'ghp_zyxwvutsrqponmlk9876';
+  f.onsubmit({ preventDefault() {} });
+  assert.equal(f.querySelector('[data-slot=says]').textContent, h.window.ghAuth.NOT_SAVED);
+  assert.equal(h.reloads(), 0);
+});
+
 test('with no handler the takeover answers, as before', async () => {
   const h = harness();
   h.failWith({ status: 401, detail: 'Bad credentials' });
@@ -224,11 +252,13 @@ test('a boot failure before the page has a body does not use up the screen for t
   const reject = message => h.window.dispatchEvent(
     Object.assign(new h.window.Event('unhandledrejection'), { reason: new Error(message) }));
   const body = doc.body;
+  body.setAttribute('x-cloak', '');
   body.remove();
   reject('too early');
   doc.documentElement.append(body);
   reject('kit <x> did not load');
   assert.match(body.textContent, /Boot failed\s+kit <x> did not load/);
+  assert.equal(body.hasAttribute('x-cloak'), false, 'a page hidden until Alpine starts is shown');
   reject('a later one');
   assert.doesNotMatch(body.textContent, /a later one/, 'the first failure shown stays');
 });

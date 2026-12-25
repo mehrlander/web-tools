@@ -122,11 +122,11 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
   fail = true;
   await data.load();
   assert.equal(data.snapshot.checkouts.length, 1);
-  assert.match(data.error, /previous observation/);
+  assert.match(data.error, /could not be read: offline\. Showing the previous observation/, 'the reason, and what is on the page instead');
   fail = false; schema2 = true; data.error = '';
   await data.load();
   assert.equal(data.snapshot.checkouts.length, 1, 'an unknown schema version is rejected, not adopted');
-  assert.match(data.error, /previous observation/);
+  assert.match(data.error, /format is one this page does not know\. Showing the previous observation/);
   browser.close();
 });
 

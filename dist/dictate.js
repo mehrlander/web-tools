@@ -3,36 +3,36 @@
 // cache). Third-party libs stay on their CDN tags. Rebuild: node node/build/build.mjs pages/dictate.html
 
 if (typeof window !== 'undefined' && !window.__consoleLogs) {
+  // What was logged, as one line of text: an Error by its message and stack,
+  // which JSON would print as {}. kits/console.js uses the same one.
+  const text = window.__logText = (args) => args.map((a) => {
+    if (a instanceof Error || (a && typeof a.stack === 'string' && 'message' in a)) {
+      const says = `${a.name || 'Error'}: ${a.message}`;
+      return !a.stack || a.stack.includes(says) ? a.stack || says : says + '\n' + a.stack;
+    }
+    try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }
+    catch (e) { return String(a); }
+  }).join(' ');
+  const keep = (level, msg, uncaught) => {
+    const entry = { level, msg, time: Date.now(), ...(uncaught && { uncaught }) }, all = window.__consoleLogs;
+    all.push(entry);
+    if (all.length > 1000) all.shift();
+    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
+  };
   window.__consoleLogs = [];
   ['log', 'warn', 'error', 'info'].forEach(level => {
     const orig = console[level];
-    console[level] = (...args) => {
-      const entry = {
-        level,
-        msg: args.map(a => {
-          try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }
-          catch (e) { return String(a); }
-        }).join(' '),
-        time: Date.now()
-      };
-      window.__consoleLogs.push(entry);
-      window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
-      orig.apply(console, args);
-    };
+    console[level] = (...args) => { keep(level, text(args)); orig.apply(console, args); };
   });
   window.addEventListener('error', e => {
     const msg = e.message || String(e);
-    const entry = { level: /^ResizeObserver loop /.test(msg) ? 'warn' : 'error', msg, time: Date.now() };
-    window.__consoleLogs.push(entry);
-    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
+    keep(/^ResizeObserver loop /.test(msg) ? 'warn' : 'error', msg, true);
   });
   // A rejected dynamic import() (e.g. cm6's module load) surfaces here, not via
   // 'error'. Capturing it means __consoleLogs carries the cause next time.
   window.addEventListener('unhandledrejection', e => {
     const r = e.reason;
-    const entry = { level: 'error', msg: 'Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r)), time: Date.now() };
-    window.__consoleLogs.push(entry);
-    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
+    keep('error', 'Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r)), true);
   });
 }
 
@@ -360,13 +360,15 @@ class GH {
     // The contract is the one GH.FRESH already states: a caller that must see
     // the file as it is NOW passes no-store, which bypasses the timed memo
     // (while still sharing a concurrent in-flight FRESH read for the exact
-    // same request identity), and a write invalidates the written repository's
-    // memo and that URL's validator without wiping other repos' ETags or scopes.
+    // same request identity), and a write forgets the written repository's reads,
+    // as it goes out and again as it ends, since a read made meanwhile may hold
+    // the old text. The ETags stay: the next read then asks GitHub with one,
+    // and a request that names an ETag is not answered from the browser's cache.
     const fresh = opts.cache === 'no-store';
     const headerIdentity = memoHeaderIdentity(this.headers, opts.headers);
     const memoKey = `${authScope(headerIdentity.authorization)} ${headerIdentity.signature} ${url}`;
     const freshKey = `${method} ${memoKey}`;
-    if (!idempotent) GH._invalidateOnWrite(url);
+    if (!idempotent) GH._forgetRepo(url);
     else if (fresh) {
       GH._memo.delete(memoKey);
       const live = GH._freshLive.get(freshKey);
@@ -388,6 +390,7 @@ class GH {
         for (const [k, v] of GH._memo) if (now - v.t >= GH.MEMO_MS) GH._memo.delete(k);
       }
     }
+    if (!idempotent) return text.finally(() => GH._forgetRepo(url)).then(GH._parse);
     return text.then(GH._parse);
   }
   static _freshUntil = 0;
@@ -410,8 +413,11 @@ class GH {
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
       && !/\/(status|statuses|check-runs|check-suites|pulls)\b/.test(path);
   }
+  // Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), and
+  // as it is where it keeps none.
+  static job(name, opts, fn = opts) { return typeof window !== 'undefined' && window.__job ? window.__job(name, opts, fn) : fn(); }
   static _parse(t) { return t === '' ? undefined : JSON.parse(t); }
-  static _invalidateOnWrite(url) {
+  static _forgetRepo(url) {
     const match = /\/repos\/([^/]+\/[^/]+)\//.exec(String(url || ''));
     if (match) {
       const marker = `/repos/${match[1]}/`;
@@ -420,11 +426,6 @@ class GH {
     } else {
       GH._memo.clear();
       GH._freshLive.clear();
-    }
-    const pathOnly = String(url || '').split('?')[0];
-    const exact = ` ${url}`, bare = ` ${pathOnly}`, withQuery = ` ${pathOnly}?`;
-    for (const k of GH._etags.keys()) {
-      if (k.endsWith(exact) || k.endsWith(bare) || k.includes(withQuery)) GH._etags.delete(k);
     }
   }
   // Export/import conditional-request validators (ETag + response text) for
@@ -491,27 +492,7 @@ class GH {
     }
 
     if (!res.ok) {
-      const limit = res.headers.get('x-ratelimit-remaining');
-      // Carry GitHub's own message: the status alone cannot separate a commit
-      // race ("is at ... but expected ...") from a real permission or rate
-      // problem, and the rate figure shown here has been read as the cause of
-      // failures it had nothing to do with.
-      let detail = '';
-      try { detail = (await res.json())?.message || ''; } catch {}
-      // The message is the difference between two 404s that read alike in a
-      // log: "No common ancestor" (a real answer about two histories) and "Not
-      // Found" (a ref, or a permission, that is not there). The traffic ledger
-      // never touches a body, deliberately, so this is the one place that can
-      // hand it over. Measured 2026-08-17: a run came back with 86 of 183 calls
-      // at 404 and nothing recorded could say which kind they were.
-      try { window.__noteApiError?.(url, res.status, detail); } catch {}
-      const err = new Error(`GitHub Error ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`);
-      err.status = res.status;
-      // The parts as fields too, for a reader that explains the failure
-      // (gh-auth's onFail record) rather than printing the message.
-      err.detail = detail;
-      err.rateRemaining = limit == null ? null : Number(limit);
-      throw err;
+      throw await GH.failure(res, url);
     }
     // Still not JSON after a network read: say so, rather than let JSON.parse
     // report a character position, or hand a raw .json file back as metadata.
@@ -530,6 +511,23 @@ class GH {
       }
     }
     return bodyText;
+  }
+
+  // The error a refused answer becomes: its status, GitHub's own words and the
+  // calls left, as fields and in the message. The status alone cannot tell a
+  // commit race from a missing permission, or two 404s apart ("No common
+  // ancestor", "Not Found"). The traffic ledger reads no body, so it is told.
+  static async failure(res, url, name = 'GitHub Error') {
+    const limit = res.headers?.get?.('x-ratelimit-remaining');
+    let detail = '';
+    try {
+      // "Validation Failed" alone says nothing: which field, or why, is in `errors`.
+      const { message, errors } = await res.json();
+      detail = [message, ...(errors || []).map((x) => x.message || [x.field, x.code].join(' '))].filter(Boolean).join(': ');
+    } catch {}
+    try { window.__noteApiError?.(url, res.status, detail); } catch {}
+    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
+      { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });
   }
 
   // One fetch, retried once on a dropped connection when the call is a read.
@@ -567,17 +565,6 @@ class GH {
     return /^application\/vnd\.github\.(v3\.)?(raw|html)\b/i.test(type) ? type : '';
   }
 
-  // `opts` rides through to fetch, and the one that matters is `cache`.
-  // GitHub answers an API read with `Cache-Control: private, max-age=60`, so a
-  // repeat GET of the same URL inside that minute is served by the browser's
-  // HTTP cache without touching the network. That is fine for a view and wrong
-  // for anything computing a write: `gh.get(path, GH.FRESH)` is how a caller
-  // says it needs the sha and the bytes as they are NOW, not as they were when
-  // the pane opened. See GH.FRESH below for what it cost to learn that.
-  // The bytes, undecoded. `get` is this plus UTF-8, and that decode is lossy
-  // by construction for anything that is not text: a PNG or a gzip comes back
-  // as replacement characters, which is why a caller that means to SHOW one
-  // (an image, the text inside an archive) has to start here instead.
   get ref() { return this._ref; }
   set ref(v) { this._ref = v; this._pinned = true; this._pathsOnly = false; }
 
@@ -598,10 +585,18 @@ class GH {
     catch (e) { return ''; }
   }
 
+  // A file's path as part of an address, each part encoded: a # or ? in a name
+  // would end the address there.
+  static path(p) { return String(p ?? '').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/'); }
+
+  // The bytes, undecoded. `get` is this plus UTF-8, which loses anything that is
+  // not text, so a caller that shows an image or opens an archive starts here.
+  // `opts` goes on to fetch: GH.FRESH reads the file as it is now.
   async bytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     opts = rest;
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
+    const ref = at || this.readRef(path);
+    const data = await this.req(`contents/${GH.path(path)}${ref ? '?ref=' + encodeURIComponent(ref) : ''}`, opts);
     if (Array.isArray(data)) throw new Error('Path is a directory');
     // The contents API empties "content" for files over 1 MB. Fall back to the
     // git blobs API by sha (base64, served up to 100 MB) and keep the metadata
@@ -615,9 +610,15 @@ class GH {
     // re-checks them every five minutes (app/index.html, "Freshness"). Dropped,
     // the blob read revalidates and an unchanged file costs a 304.
     const { cache, ...blobOpts } = opts;
-    const bytes = data.content
-      ? GH.decodeBytes(data.content)
-      : await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);
+    let bytes = GH.decodeBytes(data.content);
+    if (!bytes.length && data.size !== 0) {
+      const size = data.size + ' bytes';
+      if (!data.sha) throw new Error(`File too large for the Contents API (${size}), and no blob sha to read it by`);
+      bytes = await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);
+      // Past about 100 MB GitHub gives no bytes. Handed on, they would read, and
+      // be written, as an empty file.
+      if (!bytes.length && data.size) throw new Error(`File too large to read through the API (${size})`);
+    }
     return {
       bytes,
       sha: data.sha,
@@ -680,7 +681,11 @@ class GH {
     const path = `git/blobs/${sha}`;
     const res = await this._send(`https://api.github.com/repos/${this.repo}/${path}?media=raw`, path, 'GET',
       { ...opts, headers: { ...this.headers, Accept: 'application/vnd.github.raw+json' } }, true);
-    if (!res.ok || typeof res.arrayBuffer !== 'function') return GH.decodeBytes((await this.req(path, opts)).content);
+    if (!res.ok || typeof res.arrayBuffer !== 'function') {
+      const blob = await this.req(path, opts);
+      if (blob.content && blob.encoding && blob.encoding !== 'base64') throw new Error(`Blob came back as ${blob.encoding}, not base64`);
+      return GH.decodeBytes(blob.content);
+    }
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (/^application\/json\b/i.test(String(res.headers?.get?.('content-type') || ''))) {
       try {
@@ -704,7 +709,7 @@ class GH {
   // falls back to get(), so a failure reads exactly as it always has.
   async rawText(path, opts = {}) {
     const { ref: at, ...rest } = opts;
-    const url = `https://api.github.com/repos/${this.repo}/contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
+    const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
     let res = null;
     try {
       res = await this._send(url, `contents/${path}`, 'GET',
@@ -773,7 +778,7 @@ class GH {
       try { return await read(x); }
       catch (e) {
         unread[i] = { id: id(x), error: GH.why(e) };
-        if (where) window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
+        if (where && typeof window !== 'undefined') window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
         return null;
       }
     }));
@@ -821,7 +826,8 @@ class GH {
   // total) instead of one per commit, while the request count stays close to
   // the old serial walk — firing all details at once would spend the
   // unauthenticated rate limit on commits whose files repeat.
-  async recentFiles(n = 8) {
+  // `keep(path)` leaves a file out, before `n` is counted.
+  async recentFiles(n = 8, keep = () => true) {
     // The repo is read once: a shared client can be pointed elsewhere while the
     // details are in flight, and they then went to the wrong repo as 422s.
     const at = `/repos/${this.repo}/`;
@@ -829,16 +835,10 @@ class GH {
     const seen = new Map();
     const BATCH = 6;
     for (let i = 0; i < commits.length && seen.size < n; i += BATCH) {
-      const batch = commits.slice(i, i + BATCH);
-      const details = await Promise.all(
-        batch.map(c => this.req(`${at}commits/${c.sha}`).catch(() => null))
-      );
-      for (let j = 0; j < batch.length && seen.size < n; j++) {
-        for (const f of (details[j]?.files || [])) {
-          if (seen.has(f.filename)) continue;
-          seen.set(f.filename, { path: f.filename, date: batch[j].commit.author.date, sha: batch[j].sha });
-          if (seen.size >= n) break;
-        }
+      const { got } = await GH.readEach(commits.slice(i, i + BATCH), async (c) => ({ c, files: (await this.req(`${at}commits/${c.sha}`)).files || [] }),
+        { where: 'gh-api.js', what: 'commit', id: (c) => c.sha.slice(0, 7) });
+      for (const { c, files } of got) for (const f of files) {
+        if (seen.size < n && !seen.has(f.filename) && keep(f.filename)) seen.set(f.filename, { path: f.filename, date: c.commit.author.date, sha: c.sha });
       }
     }
     return [...seen.values()];
@@ -849,7 +849,8 @@ class GH {
   // (git trees, recursive), so a browse costs one of the 60 anonymous requests
   // an hour rather than one per folder; rawUrl is raw.githubusercontent's
   // address for a file's bytes, which is not rate-limited. A private repo 404s
-  // on both, and a tree too large for one response comes back truncated.
+  // on both. A tree too large for one response is cut short, and the list then
+  // carries `truncated`.
   static async flatTree(repo, ref) {
     ref = ref || GH.refFor(repo) || 'main';
     const res = await fetch('https://api.github.com/repos/' + repo + '/git/trees/' + encodeURIComponent(ref) + '?recursive=1');
@@ -859,11 +860,11 @@ class GH {
       throw err;
     }
     const j = await res.json();
-    return (j.tree || []).filter(f => f.type === 'blob').map(f => ({ path: f.path, size: f.size || 0 }));
+    return Object.assign((j.tree || []).filter(f => f.type === 'blob').map(f => ({ path: f.path, size: f.size || 0 })), { truncated: !!j.truncated });
   }
   flatTree(ref) { return GH.flatTree(this.repo, ref || this.readRef()); }
   rawUrl(path, ref) {
-    return 'https://raw.githubusercontent.com/' + this.repo + '/' + (ref || this.readRef(path)) + '/' + String(path).replace(/^\//, '');
+    return 'https://raw.githubusercontent.com/' + this.repo + '/' + GH.path(ref || this.readRef(path)) + '/' + GH.path(path);
   }
 
   // BASE64, ONE WAY IN AND ONE WAY OUT. The contents API reads and writes the
@@ -975,9 +976,8 @@ const BOOT = [\n\
   // The kit used to install its own document listeners on load, which is a\n\
   // kit deciding where it lives; the manifest owns that call now.\n\
   { path: 'kits/source-peek.js', init: () => window.SourcePeek?.install?.() },\n\
-  // The read over the traffic ledger this file collects: the fab's readout\n\
-  // strip is on every tab, so this cannot be a lazy load that arrives after\n\
-  // the number was wanted. Pure functions, no side effects on load.\n\
+  // The read over the traffic ledger this file collects. Some twenty files call\n\
+  // its fmtBytes as they draw. Pure functions, no side effects on load.\n\
   { path: 'kits/traffic.js' },\n\
   // The Claude logomark, the estate's standard \"this goes to a session\" mark.\n\
   // Standing equipment because its consumers are: the FAB's branch list draws\n\
@@ -1080,9 +1080,10 @@ function pageLoads(doc) {\n\
 // a long value (a #gz= payload) is cut to its head and length. Nothing here\n\
 // reads a token. kits/probe.js formats the chain for the Probe tab.\n\
 const PAGE_CHAIN = { key: 'wt-page-chain', max: 20 };\n\
+// A text without the GitHub tokens in it, for every record this file keeps.\n\
+const redact = (s) => s.replace(/\\b(?:gh[a-z]_|github_pat_)\\w+/g, '(token)');\n\
 function pageChain(win) {\n\
   const SECRET = /^(token|access_token|gh_?token|auth|authorization|password|secret|key|api_?key|pat|sig|signature|code)$/i;\n\
-  const TOKENISH = /\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g;\n\
   const cut = (v) => (v.length > 60 ? v.slice(0, 40) + '\\u2026(' + v.length + ')' : v);\n\
   const tidy = (s) => s.split('&').map((kv) => {\n\
     const i = kv.indexOf('=');\n\
@@ -1097,7 +1098,7 @@ function pageChain(win) {\n\
     const base = u.origin === here.origin ? u.pathname : u.origin + u.pathname;\n\
     const q = u.search ? '?' + tidy(u.search.slice(1)) : '';\n\
     const h = u.hash ? '#' + tidy(u.hash.slice(1)) : '';\n\
-    return (base + q + h).replace(TOKENISH, '\\u2039token\\u203a');\n\
+    return redact(base + q + h);\n\
   }\n\
   const store = () => { try { return win.sessionStorage || null; } catch (e) { return null; } };\n\
   function read() {\n\
@@ -1177,7 +1178,11 @@ function lookOnDemand(gh, win) {\n\
       done = true;\n\
       win.removeEventListener('hashchange', bring);\n\
       win.removeEventListener('popstate', soon);\n\
-      for (const step of LOOK_BOOT) { try { await gh.load(step.path); } catch (e) { /* the marker only */ } }\n\
+      for (const step of LOOK_BOOT) await gh.load(step.path, { retry: true }).catch(e => {\n\
+        done = false;   // the next look link asks for it again\n\
+        window.__note?.(e, { where: 'gh-boot.js', why: 'A look link is shown without ' + step.path });\n\
+      });\n\
+      if (!done) { win.addEventListener('hashchange', bring); win.addEventListener('popstate', soon); }\n\
     } catch (e) { console.warn('gh-boot: look-on-demand failed:', e); }\n\
   };\n\
   // After the call returns, so a page that rewrites its address twice in one\n\
@@ -1215,7 +1220,7 @@ function prebuiltCss(gh, win) {\n\
     let sheet = el, vocabUrl = vocab;\n\
     const ref = (win.__refs || {})['mehrlander/web-tools'];\n\
     const file = el.tagName === 'LINK' && ((el.getAttribute('href') || '').match(/(?:^|\\/)dist\\/([\\w-]+\\.css)$/) || [])[1];\n\
-    if (ref && file) {\n\
+    if (ref && file && !/\\.\\.|%/.test(ref)) {\n\
       const raw = `https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/`;\n\
       try {\n\
         const r = await fetch(raw + file, { cache: 'no-store' });\n\
@@ -1395,9 +1400,8 @@ return (async () => {\n\
   // `__job_<id>`. V8 (Chrome, Edge) appends every awaiting async caller to\n\
   // Error.stack, so a fetch made anywhere down fn's await chain finds that name\n\
   // in its own stack, and two jobs running at once each claim their own calls.\n\
-  // traffic.js records a refusal of stack sniffing, and it still stands: that\n\
-  // was reading the CALLERS' names, which gh-api runs as anonymous Function\n\
-  // bodies. The one name read here is a frame this block names itself.\n\
+  // The frame is named here because a file's name (`caller`, below) cannot tell\n\
+  // two jobs of one file apart.\n\
   //\n\
   // Where it does not reach, a call stays unattributed rather than guessed: a\n\
   // `.then` chain or a timer inside a job breaks the await chain, and Safari\n\
@@ -1520,8 +1524,7 @@ return (async () => {\n\
       let s = String((e && e.message) || e || 'no reason given');\n\
       if (/JSON/.test(s)) s = s.replace(/(?:\\.\\.\\.)?\"[\\s\\S]*\"(?:\\.\\.\\.)?/, 'the file');\n\
       if (window.TOKEN && String(window.TOKEN).length > 7) s = s.split(String(window.TOKEN)).join('(token)');\n\
-      return s.replace(/\\b(?:gh[a-z]_|github_pat_)\\w+/g, '(token)')\n\
-        .replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
+      return redact(s).replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
         .replace(/(https?:\\/\\/[^\\s?#]+)[?#][^\\s)]*/g, '$1')\n\
         .replace(/\\s+/g, ' ').trim().slice(0, 200);\n\
     };\n\
@@ -1578,8 +1581,24 @@ return (async () => {\n\
     // As Traffic.isFailed has it (kits/traffic.js, which this file loads): a 404\n\
     // is usually the page looking for a file a repository does not keep.\n\
     const isFailed = (row) => !!row.error || (row.status >= 400 && row.status !== 404);\n\
-    let rate = null;      // x-ratelimit-remaining of core, newest wins\n\
-    let rateAt = 0;\n\
+    // A call as it goes out: its row, its place in the tab's sequence (`n`, a key\n\
+    // that survives trimming), and what it sends.\n\
+    const file = (row) => {\n\
+      const T = window.__traffic, totals = window.__trafficTotals;\n\
+      T.push(row);\n\
+      if (T.length > CAP) { T.splice(0, T.length - CAP); totals.trimmed++; }\n\
+      row.n = ++totals.calls;\n\
+      if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
+      if (typeof row.sent === 'number') totals.sent += row.sent;\n\
+    };\n\
+    // One that has its answer already, from a frame or from before this file.\n\
+    const addRow = (row) => {\n\
+      const totals = window.__trafficTotals;\n\
+      file(row);\n\
+      if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
+      if (isFailed(row)) totals.errors++;\n\
+      totals.ms += row.ms || 0;\n\
+    };\n\
 \n\
     // The one hook into the ledger from above: gh-api reads an error body it\n\
     // already had to parse, and names the row it belongs to. Newest match wins,\n\
@@ -1607,7 +1626,7 @@ return (async () => {\n\
     // Each frame line is parsed once.\n\
     const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build|kits\\/kept-files)\\.js$/;\n\
     const frameMemo = new Map();\n\
-    const frameName = (line) => {\n\
+    const fileOfLine = (line) => {\n\
       let v = frameMemo.get(line);\n\
       if (v !== undefined) return v;\n\
       v = '';\n\
@@ -1627,7 +1646,7 @@ return (async () => {\n\
     };\n\
     const callerOf = (stack) => {\n\
       const lines = String(stack || '').split('\\n');\n\
-      for (let i = 0; i < lines.length; i++) { const v = frameName(lines[i]); if (v) return v; }\n\
+      for (let i = 0; i < lines.length; i++) { const v = fileOfLine(lines[i]); if (v) return v; }\n\
       return '';\n\
     };\n\
     window.__trafficCallerOf = callerOf;\n\
@@ -1697,17 +1716,9 @@ return (async () => {\n\
           entry.op = (name ? name[1] : 'anonymous') + '#' + h.toString(36);\n\
         }\n\
       } catch (e) {}\n\
-      const job = owner && owner.job;\n\
+      const job = owner && owner.job, totals = window.__trafficTotals;\n\
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n\
-      const T = window.__traffic;\n\
-      T.push(entry);\n\
-      if (T.length > CAP) { T.splice(0, T.length - CAP); window.__trafficTotals.trimmed++; }\n\
-      const totals = window.__trafficTotals;\n\
-      totals.calls++;\n\
-      // The call's place in the tab's sequence: a key that survives trimming.\n\
-      entry.n = totals.calls;\n\
-      if (entry.method !== 'GET' && entry.method !== 'HEAD') totals.writes++;\n\
-      if (typeof entry.sent === 'number') totals.sent = (totals.sent || 0) + entry.sent;\n\
+      file(entry);\n\
       if (job) {\n\
         job.calls++;\n\
         if (entry.hidden) job.hiddenCalls++;\n\
@@ -1755,7 +1766,7 @@ return (async () => {\n\
           if (resName) entry.rateResource = resName;\n\
           // GitHub keeps one counter per resource (core, graphql, search), each\n\
           // with its own limit and reset. Each goes to window.__trafficRates by\n\
-          // name; the single globals the readers quote follow core alone, or a\n\
+          // name; the two globals a reader quotes follow core alone, or a\n\
           // graphql reply would make the figure jump between two counters.\n\
           if (entry.rate !== undefined) {\n\
             const k = resName || 'core';\n\
@@ -1763,16 +1774,12 @@ return (async () => {\n\
             rates[k] = { remaining: entry.rate, used: entry.rateUsed ?? null,\n\
                          reset: reset != null && reset !== '' ? Number(reset) * 1000 : null, at: Date.now() };\n\
             if (k === 'core') {\n\
-              rate = entry.rate; rateAt = rates[k].at;\n\
-              if (entry.rateUsed !== undefined) window.__trafficRateUsed = entry.rateUsed;\n\
-              window.__trafficRateResource = k;\n\
+              window.__trafficRate = entry.rate;\n\
               if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n\
             }\n\
           }\n\
           if (isFailed(r)) { totals.errors++; if (job) job.errors++; }\n\
         } catch (e) {}\n\
-        window.__trafficRate = rate;\n\
-        window.__trafficRateAt = rateAt;\n\
         settle();\n\
         return r;\n\
       }, e => {\n\
@@ -1790,17 +1797,7 @@ return (async () => {\n\
     window.__adoptTraffic = (e, from) => {\n\
       if (!e) return;\n\
       const frame = String(from || 'frame');\n\
-      const row = { ...e, job: null, jobBy: null, where: 'frame ' + frame, frame };\n\
-      const T = window.__traffic, totals = window.__trafficTotals;\n\
-      T.push(row);\n\
-      if (T.length > CAP) { T.splice(0, T.length - CAP); totals.trimmed++; }\n\
-      totals.calls++;\n\
-      row.n = totals.calls;\n\
-      if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
-      if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n\
-      if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
-      if (isFailed(row)) totals.errors++;\n\
-      totals.ms += row.ms || 0;\n\
+      addRow({ ...e, job: null, jobBy: null, where: 'frame ' + frame, frame });\n\
       fireTraffic();\n\
     };\n\
 \n\
@@ -1808,14 +1805,7 @@ return (async () => {\n\
     // a ?use= branch to its commit before it imports the bundle), filed as\n\
     // its first rows with the caller the page gave them.\n\
     for (const e of (window.__preTraffic || []).splice(0)) {\n\
-      const row = { via: null, wire: null, rate: null, hidden: false, job: null, jobBy: null, where: '', sent: null, op: null, ...e };\n\
-      const T = window.__traffic, totals = window.__trafficTotals;\n\
-      T.push(row);\n\
-      totals.calls++;\n\
-      row.n = totals.calls;\n\
-      if (isFailed(row)) totals.errors++;\n\
-      if (row.wire == null && !row.error) totals.unknown++;\n\
-      totals.ms += row.ms || 0;\n\
+      addRow({ via: null, wire: null, rate: null, hidden: false, job: null, jobBy: null, where: '', sent: null, op: null, ...e });\n\
     }\n\
 \n\
     // The default Resource Timing buffer is 250 entries and drops silently once\n\
@@ -1824,10 +1814,6 @@ return (async () => {\n\
     try { performance.setResourceTimingBufferSize(600); } catch (e) {}\n\
   }\n\
 \n\
-  // Default favicon: give every library page the web-tools project mark (the\n\
-  // slot-split hex nut) UNLESS the page already declares its own icon — so a\n\
-  // page's bespoke favicon (e.g. toss-render's 🥏) always wins, and pages that\n\
-  // set none inherit the brand instead of a blank tab. Inlined as a data URI so\n\
   // ── Register daisyUI's colours with Tailwind ──────────────────────────────\n\
   // WITHOUT THIS, A THEME COLOUR CARRYING AN OPACITY MODIFIER GENERATES NOTHING\n\
   // UNDER A VARIANT. `bg-primary/10` paints and `hover:bg-primary/10` does not;\n\
@@ -1872,6 +1858,10 @@ return (async () => {\n\
     }\n\
   } catch (e) { /* a page with no Tailwind loses nothing by this failing */ }\n\
 \n\
+  // Default favicon: give every library page the web-tools project mark (the\n\
+  // slot-split hex nut) UNLESS the page already declares its own icon — so a\n\
+  // page's bespoke favicon (e.g. toss-render's 🥏) always wins, and pages that\n\
+  // set none inherit the brand instead of a blank tab. Inlined as a data URI so\n\
   // it needs no network and works offline; lib/favicon.svg is the canonical twin.\n\
   // Best-effort: a favicon is cosmetic and must never break the boot chain.\n\
   try {\n\
@@ -1904,9 +1894,7 @@ return (async () => {\n\
     // Attribution rides on the scoped `gh` each loaded script is handed:\n\
     // gh-api.js's load() proxy stamps opts.by = the loading script's path, so\n\
     // a script that pulls children via its own `gh` records who pulled them.\n\
-    // No stack inspection — WebKit runs gh.load'd files as anonymous\n\
-    // `new Function` bodies with no sourceURL in Error().stack, so a stack\n\
-    // sniff can never name the caller there. Absent an explicit by, it's direct.\n\
+    // Absent an explicit by, it's direct.\n\
     const requester = opts?.by || '(direct)';\n\
     let cached = loadCache.get(path);\n\
     // A load that failed answers every later ask with the same failure, unless\n\
@@ -2036,10 +2024,6 @@ return (async () => {\n\
 \n\
   // The FAB is standing equipment: every page that boots this chain gets one\n\
   // unless it mounts its own or opts out with data-no-fab on <html>/<body>.\n\
-  // It used to appear only under ?use=, which left ~19 of the repo's pages\n\
-  // with no way to reach the drawer (branch scan, Inspect, take-away) on a\n\
-  // normal visit, and made \"open the FAB\" advice quietly conditional.\n\
-  //\n\
   // A page with no Alpine gets it pulled in, which is a real cost paid for a\n\
   // real capability; data-no-fab is the way out for a page that must stay\n\
   // framework-free. (The bundle demos are not that case: their shells are\n\
@@ -2053,13 +2037,10 @@ return (async () => {\n\
       let alpineStarted = false;\n\
       document.addEventListener('alpine:initialized', () => { alpineStarted = true; });\n\
 \n\
-      // The fab and its path picker are loaded INSIDE the mount step below,\n\
-      // after the page's own chain has gone quiet, not here ahead of the BOOT\n\
-      // manifest. Until 2026-09-02 they were awaited first, which put a 430 KB\n\
-      // contents-API read in front of every chain-boot page's own code\n\
-      // (measured: 16 API calls before diff-tool's first line ran). Both files\n\
-      // register on load when Alpine is already running, so arriving after\n\
-      // the page's Alpine started is no longer a dead x-data.\n\
+      // The fab and its path picker are loaded in the mount step below, after\n\
+      // the page's own chain has gone quiet, so they stand in front of none of\n\
+      // it. Both register on load when Alpine is already running.\n\
+      const loaded = (path, why) => gh.load(path).then(() => true, e => { window.__note?.(e, { where: 'gh-boot.js', why }); return false; });\n\
       (async () => {\n\
         const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
         if (document.readyState === 'loading')\n\
@@ -2086,11 +2067,11 @@ return (async () => {\n\
         if (document.querySelector('[x-data^=\"fab\"]')) return;\n\
         // Now the fab itself, and the picker its drawer mounts. The registry\n\
         // dedupes these against a page that pulled either in its own chain.\n\
-        try { await gh.load(FAB_BOOT.fab); } catch (e) { return; }\n\
-        try { await gh.load(FAB_BOOT.picker); } catch (e) {}\n\
+        if (!await loaded(FAB_BOOT.fab, 'This page has no floor button')) return;\n\
+        await loaded(FAB_BOOT.picker, 'The floor panel has no path picker');\n\
         // Pages without Alpine get it via alpine-bundle (deduped, and it\n\
         // no-ops the load if Alpine is already present).\n\
-        if (!window.Alpine) { try { await gh.load(FAB_BOOT.alpine); } catch (e) {} }\n\
+        if (!window.Alpine) await loaded(FAB_BOOT.alpine, 'This page has no floor button');\n\
         for (let t = 0; t < 10000 && !alpineStarted; t += 100) await sleep(100);\n\
         if (!window.Alpine || document.querySelector('[x-data^=\"fab\"]')) return;\n\
         const mount = document.createElement('div');\n\
@@ -2099,7 +2080,7 @@ return (async () => {\n\
         if (alpineStarted) window.Alpine.initTree(mount);\n\
       })();\n\
     }\n\
-  } catch (e) { console.warn('gh-boot: use-mode extras failed:', e); }\n\
+  } catch (e) { console.warn('gh-boot: FAB mount failed:', e); }\n\
 \n\
   // The declared sequence, from the BOOT manifest at the top of this file.\n\
   // Use the scoped `gh` handed to this script (not window.gh) so each child\n\
@@ -2153,11 +2134,12 @@ return (async () => {\n\
 // happened, this.token won't contain 🎟 and the patched getter is a\n\
 // no-op; if it didn't, the localStorage fallback fires.\n\
 //\n\
-// Also patches GH.prototype.req so that a 401/403 from the GitHub API\n\
-// automatically takes over the page with a token-entry form. This is\n\
-// what makes a stale token recoverable on mobile — without it, pages\n\
-// just die mid-load with no UI to paste a new token. The prompt is\n\
-// idempotent: a cascade of failed requests won't thrash the DOM.\n\
+// Also patches GH.prototype.req so that a refused token (401), or a 403 where\n\
+// none was sent, takes over the page with a token-entry form, which is how a\n\
+// stale token is replaced on a phone. A 403 with a token is about that one\n\
+// request (the hourly limit, a write the token may not make), so the page stays\n\
+// and the caller hears the error. The form is drawn once, however many reads\n\
+// failed.\n\
 //\n\
 // Also installs a window 'unhandledrejection' handler that renders a\n\
 // generic \"Boot failed\" UI when a page's boot chain rejects. Gated by\n\
@@ -2229,13 +2211,13 @@ return (async () => {\n\
   };\n\
   // Signing out also deletes every other store of private text and images, each\n\
   // a database named web-tools- (UserCalls.shaStore's, the app's thumbnails),\n\
-  // and the two below that are not. A new token leaves them: they are read again\n\
+  // and the three below that are not. A new token leaves them: they are read again\n\
   // by the names it can see. The names here go at once, and are all there is\n\
   // where a browser does not list its databases. The page is often reloaded\n\
   // before the list answers, so OWED says until the end that the next load is to\n\
   // do it again.\n\
-  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths',\n\
-    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
   const dropPrivate = async () => {\n\
@@ -2267,12 +2249,14 @@ return (async () => {\n\
     } catch {}\n\
   };\n\
 \n\
+  // The token as saved, or '' where this browser would not store it, and then\n\
+  // nothing else has changed.\n\
   const writeSaved = (value) => {\n\
     const token = String(value || '').trim();\n\
     try {\n\
       if (token) localStorage.setItem('ghToken', token);\n\
       else localStorage.removeItem('ghToken');\n\
-    } catch {}\n\
+    } catch (e) { if (token) { window.__note?.(e, { where: 'gh-auth.js', why: 'The token is not saved' }); return ''; } }\n\
     writeMeta(token ? { tail: tailOf(token), savedAt: Date.now() } : null);\n\
     announceToken(token);\n\
     return token;\n\
@@ -2289,6 +2273,15 @@ return (async () => {\n\
     }\n\
   });\n\
 \n\
+  // Escaped here and not through window.esc: these two screens are what a page\n\
+  // shows when the boot chain has broken, and vanilla-bundle.js, which has it, is\n\
+  // a link of that chain. Both land in a text node, so < and & are enough.\n\
+  // Exempted by name in node/test/one-escape-helper.test.mjs.\n\
+  const plain = (s) => String(s || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
+\n\
+  // A page hidden until Alpine starts is shown, since these come in its place.\n\
+  const takeOver = (html) => { document.body.removeAttribute('x-cloak'); document.body.innerHTML = html; };\n\
+\n\
   let promptShown = false;\n\
   let failHandler = null;\n\
   let handedOff = false;\n\
@@ -2301,20 +2294,14 @@ return (async () => {\n\
       catch (e) { console.warn('ghAuth.onFail handler threw; falling back to the takeover:', e); }\n\
       if (taken) { handedOff = true; return; }\n\
     }\n\
+    if (info && info.status !== 401 && info.hadToken) return;\n\
     if (promptShown || typeof document === 'undefined' || !document.body) return;\n\
     promptShown = true;\n\
-    // Escaped inline, NOT through window.esc, and that is deliberate. These two\n\
-    // screens are what a page shows when the boot chain has broken, and\n\
-    // vanilla-bundle.js (which carries window.esc) is a link in that chain. A\n\
-    // failure screen that reads a helper out of the thing that may have failed\n\
-    // is a failure screen that fails. Both interpolations below land in a text\n\
-    // node, so < and & are the whole obligation here.\n\
-    // Exempted by name in node/test/one-escape-helper.test.mjs.\n\
-    const safe = String(msg || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
-    document.body.innerHTML = `\n\
+    const safe = plain(msg);\n\
+    takeOver(`\n\
       <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
         <h2 class=\"font-semibold text-lg mb-2\">GitHub token needed</h2>\n\
-        <p class=\"text-sm opacity-70 mb-4 break-words\">${safe}</p>\n\
+        <p class=\"text-sm opacity-70 mb-4 break-words\" data-slot=\"says\">${safe}</p>\n\
         <div class=\"flex flex-wrap gap-2 mb-2\">\n\
           <input name=\"t\" type=\"password\" placeholder=\"GitHub token\"\n\
             class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\"\n\
@@ -2328,13 +2315,13 @@ return (async () => {\n\
           <button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>\n\
         </div>\n\
       </form>\n\
-    `;\n\
+    `);\n\
     const f = document.getElementById('__ghAuthForm');\n\
     f.onsubmit = (e) => {\n\
       e.preventDefault();\n\
       const clear = e.submitter?.name === 'clear';\n\
       const t = clear ? '' : f.querySelector('[name=t]').value.trim();\n\
-      writeSaved(t);\n\
+      if (!writeSaved(t) && t) { f.querySelector('[data-slot=says]').textContent = NOT_SAVED; return; }\n\
       location.reload();\n\
     };\n\
   };\n\
@@ -2365,21 +2352,19 @@ return (async () => {\n\
     }\n\
   };\n\
 \n\
+  const NOT_SAVED = 'This browser would not store the token. Private browsing or full storage can be the cause.';\n\
   let bootFailedShown = false;\n\
   let bootDoneCalled  = false;\n\
   const showBootFailed = (reason) => {\n\
     if (bootFailedShown || typeof document === 'undefined' || !document.body) return;\n\
     bootFailedShown = true;\n\
-    const msg = reason && reason.message ? reason.message : String(reason || '');\n\
-    // Inline for the same reason as showPrompt above: this is the screen the\n\
-    // boot chain's own failure paints.\n\
-    const safe = msg.replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
-    document.body.innerHTML = `\n\
+    const safe = plain(reason?.message || reason);\n\
+    takeOver(`\n\
       <div class=\"mx-auto p-4 font-mono text-sm\">\n\
         <h2 class=\"font-semibold text-lg text-error mb-2\">Boot failed</h2>\n\
         <pre class=\"opacity-70 whitespace-pre-wrap break-words\">${safe}</pre>\n\
       </div>\n\
-    `;\n\
+    `);\n\
   };\n\
 \n\
   window.addEventListener('unhandledrejection', (ev) => {\n\
@@ -2404,10 +2389,12 @@ return (async () => {\n\
 \n\
   window.ghAuth = {\n\
     resolve()   { return readSaved(); },\n\
-    save(t)     { return writeSaved(t); },\n\
+    save(t)     { return writeSaved(t); },   // '' where it was not stored\n\
+    NOT_SAVED,\n\
     clear()     { return writeSaved(''); },\n\
     prompt(msg) { showPrompt(msg); },\n\
     bootDone()  { bootDoneCalled = true; },\n\
+    bootFailed: showBootFailed,\n\
     // GitHub's own prefixes, plus the 40-hex classic token. A string that does\n\
     // not match, saved anyway, fails later as a 401 on some unrelated read.\n\
     looksLikeToken(t) {\n\
@@ -2505,14 +2492,17 @@ return (async () => {\n\
 \n\
   const PUT_TRIES = 6;\n\
   const TOLD = 1e6;   // the longest text kits/last-write.js is given to hold\n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
+  const FRESH = () => window.GH.FRESH;\n\
   async function putContent(gh, path, content, message, opts = {}) {\n\
     const msg = message || `update ${path}`;\n\
     // The text a view drew may be the device's kept copy, so an edit of a file\n\
     // this page draws from one is saved only under the sha a fresh read gave\n\
     // (kits/kept-files.js gives none), and never over a newer version.\n\
     if (!opts.strict && window.KeptFiles?.shows(gh.repo, path)) throw new Error('Not saved: ' + path + ' is drawn here from a kept copy. Read it with GH.FRESH and save with { sha, strict: true }.');\n\
-    gh._shas ||= {};\n\
+    // Kept by path for one repository and ref: a client pointed elsewhere starts again.\n\
+    const at = gh.repo + '@' + (gh.ref || '');\n\
+    if (gh._shasAt && gh._shasAt !== at) gh._shas = {};\n\
+    gh._shasAt = at; gh._shas ||= {};\n\
     // An explicit sha wins over anything cached: the caller passing one is\n\
     // telling this function the answer a read would only guess at.\n\
     // A strict caller passing none read that there is no such file.\n\
@@ -2522,7 +2512,7 @@ return (async () => {\n\
       const body = { message: msg, content };\n\
       if (was = gh._shas[path] || null) body.sha = was;\n\
       if (gh.ref) body.branch = gh.ref;\n\
-      return gh.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) });\n\
+      return gh.req('contents/' + window.GH.path(path), { method: 'PUT', body: JSON.stringify(body) });\n\
     };\n\
     const saved = (res) => {\n\
       gh._shas[path] = res.content.sha;\n\
@@ -2613,7 +2603,7 @@ return (async () => {\n\
   window.GH.prototype.del = async function(path, message, opts = {}) {\n\
     let sha = opts.sha || null;\n\
     if (!sha) try {\n\
-      const meta = await this.req('contents/' + path + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
+      const meta = await this.req('contents/' + window.GH.path(path) + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
       sha = Array.isArray(meta) ? null : meta.sha;\n\
     } catch (e) {\n\
       if (e?.status === 404) return { deleted: false, reason: 'absent' };\n\
@@ -2625,7 +2615,7 @@ return (async () => {\n\
     // another (a mismatch nothing called into until 2026-09-29).\n\
     const body = { message: message || 'delete ' + path, sha };\n\
     if (this.ref) body.branch = this.ref;\n\
-    await this.req('contents/' + path, { method: 'DELETE', body: JSON.stringify(body) });\n\
+    await this.req('contents/' + window.GH.path(path), { method: 'DELETE', body: JSON.stringify(body) });\n\
     if (this._shas) delete this._shas[path];\n\
     window.LastWrite?.wrote(this.repo, path, { was: sha }, this.ref);\n\
     return { deleted: true };\n\
@@ -13274,57 +13264,22 @@ return (async () => {\n\
   // Cross-repo file copy on top of the GH client. Loaded on demand (the\n\
   // navigator lazy-loads it on first send), not by the boot chain.\n\
   //\n\
-  // The payload stays base64 end to end — no decode/encode round trip — so\n\
-  // binaries copy as faithfully as text.\n\
+  // The payload travels as base64 and is never read as text, so an image or a\n\
+  // zip copies whole.\n\
   //\n\
   // Two routes, and the difference is the destination's history. copyTo writes\n\
   // through the Contents API, one request and one commit per file, so an\n\
   // eight-file deposit reads as eight commits. commitFiles writes through the\n\
   // Git Data API (blobs → tree → commit → ref) and lands the whole set as one.\n\
   //\n\
-  // Consumed by the .web-tools.json manifest convention: a repo's\n\
-  // stage.targets (\"owner/repo:dir\" strings) name where its staged files\n\
-  // usually go, and the app UI feeds those through copyTo.\n\
+  // The Stage lands a deposit with commitFiles.\n\
 \n\
-  const proto = window.GH.prototype;\n\
-  const encodePath = (value) => String(value).split('/').map(encodeURIComponent).join('/');\n\
+  const proto = window.GH.prototype, { GH } = window, encodePath = GH.path;\n\
 \n\
-  // Contents GET that keeps the payload base64. Files over the Contents API's\n\
-  // ~1 MB cap come back as metadata with an EMPTY content string, which is the\n\
-  // one answer this must never pass on: an empty string is valid base64 for\n\
-  // zero bytes, so handing it to a write lands an empty file at the\n\
-  // destination and reports success.\n\
-  //\n\
-  // THE SECOND READ IS THE FIX, not a guard. The write side of this file has\n\
-  // always gone through the Git Data API, whose blob ceiling is about 100 MB,\n\
-  // so a deposit could write a file it could not read and the cap was an\n\
-  // asymmetry rather than a limit of the transfer. The Contents response\n\
-  // carries the blob's `sha` even when it withholds the bytes, so the fallback\n\
-  // costs one request and only on the files that would otherwise have failed.\n\
-  // A read under the cap is untouched and still one call.\n\
-  //\n\
-  // Above roughly 100 MB the blob endpoint answers with `encoding: \"none\"` and\n\
-  // no content, which is a real limit rather than a representation choice, so\n\
-  // it throws and names the size. A caller sending one of those wants git, not\n\
-  // an API.\n\
+  // A file as base64, at this client's own ref, which is the branch a write goes to.\n\
   proto.getRaw = async function(path, opts = {}) {\n\
-    const q = this.ref ? `?ref=${encodeURIComponent(this.ref)}` : '';\n\
-    const data = await this.req(`contents/${encodePath(path)}${q}`, opts);\n\
-    if (Array.isArray(data)) throw new Error('Path is a directory');\n\
-    const content = (data.content || '').replace(/\\s/g, '');\n\
-    if (content || !data.size) return { content, sha: data.sha, size: data.size };\n\
-    if (!data.sha) {\n\
-      throw new Error(`File too large for the Contents API (${window.Traffic.fmtBytes(data.size)}), and no blob sha to read it by`);\n\
-    }\n\
-    const blob = await this.req(`git/blobs/${data.sha}`);\n\
-    const big = (blob && blob.content || '').replace(/\\s/g, '');\n\
-    if (!big) {\n\
-      throw new Error(`File too large to read through the API (${window.Traffic.fmtBytes(data.size)})`);\n\
-    }\n\
-    if (blob.encoding && blob.encoding !== 'base64') {\n\
-      throw new Error(`Blob came back as ${blob.encoding}, not base64`);\n\
-    }\n\
-    return { content: big, sha: data.sha, size: data.size };\n\
+    const f = await this.bytes(path, { ...opts, ref: this.ref });\n\
+    return { content: GH.toBase64(f.bytes), sha: f.sha, size: f.size };\n\
   };\n\
 \n\
   // Contents PUT of base64 content, with the same stale-SHA recovery as\n\
@@ -13349,7 +13304,7 @@ return (async () => {\n\
       let sha;\n\
       try {\n\
         if (branch) this.ref = branch;\n\
-        sha = (await this.getRaw(path, GH_FRESH())).sha;\n\
+        sha = (await this.getRaw(path, GH.FRESH)).sha;\n\
       } finally {\n\
         this._ref = prevRef; this._pinned = prevPinned; this._pathsOnly = prevPaths;\n\
       }\n\
@@ -13455,13 +13410,10 @@ return (async () => {\n\
       opts.onProgress?.(i + 1, files.length, f.path, 'ok');\n\
     }\n\
 \n\
-    // Try reading branch tip\n\
-    let tip = null;\n\
-    try {\n\
-      tip = await this.req('git/ref/heads/' + branchPath, GH_FRESH());\n\
-    } catch (e) {\n\
-      if (!opts.createBranchIfAbsent) throw e;\n\
-    }\n\
+    // The branch's tip, past the browser's cache, which would hand back the sha a\n\
+    // retry below has just been refused for.\n\
+    const readTip = () => this.req('git/ref/heads/' + branchPath, GH.FRESH);\n\
+    let tip = opts.createBranchIfAbsent ? await GH.found(readTip()) : await readTip();\n\
 \n\
     // The ref move is not forced, so a branch that took a commit while the blobs\n\
     // were uploading rejects it rather than losing that commit. Rebuilding on\n\
@@ -13492,7 +13444,7 @@ return (async () => {\n\
       }\n\
 \n\
       const head = await this.req('git/commits/' + parent);\n\
-      const baseTree = opts.baseTree || (head && head.tree && head.tree.sha);\n\
+      const baseTree = head?.tree?.sha;\n\
       if (!baseTree) throw new Error(`commit ${parent} carries no tree`);\n\
 \n\
       // Idempotency: if head tree already equals expectedTree, nothing to commit\n\
@@ -13515,7 +13467,7 @@ return (async () => {\n\
         body: JSON.stringify({\n\
           message: opts.message || `Add ${files.length} file${files.length === 1 ? '' : 's'}`,\n\
           tree: built.sha,\n\
-          parents: opts.parents || [parent],\n\
+          parents: [parent],\n\
         }),\n\
       });\n\
 \n\
@@ -13534,16 +13486,10 @@ return (async () => {\n\
         // 422 is \"update is not a fast forward\": the branch moved. Anything\n\
         // else, and a fourth attempt, is real.\n\
         if (e.status !== 422 || attempt >= TRIES || opts.requireBaseCommit) throw e;\n\
-        tip = await this.req('git/ref/heads/' + branchPath, GH_FRESH());\n\
+        tip = await readTip();\n\
       }\n\
     }\n\
   };\n\
-\n\
-  // The tip read must bypass the HTTP cache, for the reason gh-store.js records\n\
-  // at length: GitHub caches an API read for 60 seconds in the browser, so a\n\
-  // recovery read answered from cache hands back the very sha that was just\n\
-  // rejected and the retry is inert.\n\
-  const GH_FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
 \n\
   // ── Branch and pull-request creation ──────────────────────────────────────\n\
   // The Contents API can write to a ref that exists but cannot make one, and\n\
@@ -13577,8 +13523,8 @@ return (async () => {\n\
       });\n\
       return { branch, sha, created: true };\n\
     } catch (e) {\n\
-      // 422 is \"reference already exists\". Anything else is real.\n\
-      if (e.status !== 422) throw e;\n\
+      // A refused name answers 422 too.\n\
+      if (e.status !== 422 || !/already exists/i.test(e.message)) throw e;\n\
       return { branch, sha, created: false };\n\
     }\n\
   };\n\
@@ -13594,17 +13540,13 @@ return (async () => {\n\
         body: JSON.stringify({ title, head, base: target, body: body || '', draft }),\n\
       });\n\
     } catch (e) {\n\
-      if (e.status === 422) {\n\
-        // A pull request already exists; try to lookup existing PR\n\
-        try {\n\
-          const owner = (this.repo || '').split('/')[0];\n\
-          const query = owner ? `pulls?head=${encodeURIComponent(owner + ':' + head)}&state=all` : 'pulls?state=all';\n\
-          const list = await this.req(query);\n\
-          if (Array.isArray(list)) {\n\
-            const found = list.find(p => p.head && p.head.ref === head) || list[0];\n\
-            if (found) return { ...found, created: false, alreadyExists: true };\n\
-          }\n\
-        } catch {}\n\
+      // The branch has an open one: that is the answer. Every other 422, a base\n\
+      // that is not there, say, is the failure it is.\n\
+      if (e.status === 422 && /already exists/i.test(e.message)) {\n\
+        const open = await this.req(`pulls?state=open&head=${encodeURIComponent(this.repo.split('/')[0] + ':' + head)}`, GH.FRESH)\n\
+          .catch(x => window.__note?.(x, { where: 'gh-transfer.js', why: 'The open pull request of ' + head + ' is not named' }));\n\
+        const found = open?.find(p => p.head?.ref === head);\n\
+        if (found) return { ...found, created: false, alreadyExists: true };\n\
       }\n\
       throw e;\n\
     }\n\
@@ -13654,14 +13596,13 @@ return (async () => {\n\
             branches: [], branchesLoading: false, branchesLoaded: false,\n\
             // The one ref mutator: every ref switcher (the Files-view picker,\n\
             // repo.js's dropdown on other pages) routes through here so the gh\n\
-            // instance, persistence, and the toast stay in step.\n\
+            // instance and the toast stay in step.\n\
             setRef(ref) {\n\
                 if (!ref || ref === this.ref) return\n\
                 this.ref = ref\n\
                 if (this.gh) this.gh.ref = ref\n\
                 const toast = Alpine.store('toast')\n\
                 if (toast) toast('git-branch', 'ref: ' + ref, 'alert-info', 2000)\n\
-                if (this.save) this.save({ repo: this.repo, ref, path: this.path || '', file: this.activeFile?.path || '' })\n\
             },\n\
             async ensureBranches() {\n\
                 if (this.branchesLoaded || this.branchesLoading || !this.gh) return\n\
@@ -13731,9 +13672,10 @@ return (async () => {\n\
         }\n\
 \n\
         // window.copy is vanilla-bundle.js's, which gh-boot loads first.\n\
-        Alpine.magic('clip', (el) => (text) => {\n\
-            window.copy(text)\n\
-            toast('clipboard', 'Copied', 'alert-success')\n\
+        Alpine.magic('clip', (el) => async (text) => {\n\
+            const ok = await window.copy.text(text)\n\
+            if (ok) toast('clipboard', 'Copied', 'alert-success')\n\
+            else toast('warning', 'The browser refused the copy', 'alert-warning')\n\
         })\n\
 \n\
         // $paste tries the modern clipboard API first — on iOS Safari this\n\
@@ -13769,7 +13711,7 @@ return (async () => {\n\
         })\n\
     }\n\
 \n\
-    // Small Alpine directives. Five tiers: class shortcuts (x-tip, x-lines,\n\
+    // Small Alpine directives. Five tiers: class shortcuts (x-lines,\n\
     // x-btn, x-toolbar), reactive renderers (x-save-indicator, x-metric),\n\
     // behavior wrappers (x-action), address binding (x-blob), and registration\n\
     // (x-define — custom element from a <template>). The class-shortcut tier mirrors the\n\
@@ -13785,15 +13727,6 @@ return (async () => {\n\
             'primary','secondary','accent','info','success','warning','error',\n\
             'ghost','outline','soft','wide','block','circle','square'\n\
         ])\n\
-\n\
-        // x-tip is GONE, with html.tip in vanilla-bundle.js, and for the same\n\
-        // reason: it decorated an element into a daisyUI tooltip with a rich\n\
-        // body, which is a CARD delivered the one way the house rule forbids.\n\
-        // Hover only, so no touch screen and no screenshot ever saw it, and it\n\
-        // carried no way out. Nothing but its own demo used it. A card is built\n\
-        // by the caller against kits/panel-tip.js, which owns the ✕ and the three\n\
-        // ways out; see html-style/references/mechanics.md, \"Title-tips and panel-tips\".\n\
-        // Removed 2026-09-06.\n\
 \n\
         // x-lines.<gap-N>  — flex column container; default gap-0.\n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
@@ -14009,6 +13942,13 @@ return (async () => {\n\
             const s = document.createElement('script')\n\
             s.src = src\n\
             s.async = false\n\
+            s.onerror = () => {\n\
+                const e = new Error(src + ' did not load')\n\
+                window.__note?.(e, { where: 'alpine-bundle.js', why: src === ALPINE[1] ? 'Nothing on the page works' : 'A section that opens and closes does so at once' })\n\
+                // A page drawn by Alpine hides itself until it starts. One that\n\
+                // is not has only lost the floor button.\n\
+                if (src === ALPINE[1] && document.querySelector('[x-data]')) window.ghAuth?.bootFailed?.(e)\n\
+            }\n\
             document.head.appendChild(s)\n\
         }\n\
     }\n\
@@ -14375,7 +14315,7 @@ window.html = markup => {\n\
 // and html.btn(...) yield the same kind of thing. `mods` is an array of short\n\
 // tokens (e.g. ['xs','bottom']); recognized tokens map to classes, the rest are\n\
 // ignored — pass [] for defaults. For Alpine-flavored decorators that wire\n\
-// behavior instead of returning fragments, see x-tip/x-lines/x-btn/x-toolbar in\n\
+// behavior instead of returning fragments, see x-lines/x-btn/x-toolbar in\n\
 // alpine-bundle.js.\n\
 const sz  = mods => ['xs', 'sm', 'md', 'lg', 'xl'].find(s => mods.includes(s))\n\
 const pos = mods => ['top', 'bottom', 'left', 'right'].find(p => mods.includes(p)) || 'bottom'\n\
@@ -14399,14 +14339,6 @@ window.html.btn = (mods, label) => {\n\
     .filter(Boolean).join(' ')\n\
   return window.html(`<button class=\"${classes}\">${label}</button>`)\n\
 }\n\
-\n\
-// html.tip is GONE, and deliberately: it minted a daisyUI tooltip with a rich\n\
-// body, which is a CARD delivered the one way the house rule forbids. It opened\n\
-// on hover only, so it reached no touch screen and no screenshot, and it carried\n\
-// no way out. Nothing but its own demo ever called it. A card here is built by\n\
-// the caller against kits/panel-tip.js, which owns the ✕ and the three ways out;\n\
-// see html-style/references/mechanics.md, \"Title-tips and panel-tips\". Removed\n\
-// 2026-09-06.\n\
 \n\
 // Stacked column of single-line items.\n\
 window.html.lines = (mods, arr) => {\n\
@@ -14494,26 +14426,10 @@ const copyLegacy = (text) => {\n\
   return ok\n\
 }\n\
 \n\
-// Stringify value, attempt write via clipboard API with focus-retry fallback,\n\
-// then log and return so the value lands in the debugConsole. Falls back to\n\
-// the textarea write when the API is unavailable or denied.\n\
+// copy(value), for the console: writes it, logs it once and gives back the text.\n\
 window.copy = (v) => {\n\
   const text = typeof v === 'string' ? v : JSON.stringify(v, null, 2)\n\
-  const fallback = () => copyLegacy(text)\n\
-  if (navigator.clipboard?.writeText) {\n\
-    navigator.clipboard.writeText(text)\n\
-      .then(() => { console.log(text); return text })\n\
-      .catch(e => {\n\
-        if (e.name === 'NotAllowedError') {\n\
-          window.addEventListener('focus', () => {\n\
-            navigator.clipboard.writeText(text).catch(() => {})\n\
-          }, { once: true })\n\
-        }\n\
-        fallback()\n\
-      })\n\
-  } else {\n\
-    fallback()\n\
-  }\n\
+  window.copy.text(text)\n\
   console.log(text)\n\
   return text\n\
 }\n\
@@ -14562,14 +14478,14 @@ window.copy.text = (text) => {\n\
   const sessionIn = text => (String(text || '').match(SESSION_RE) || [''])[0];\n\
   window.GH.sessionIn = sessionIn;\n\
 \n\
-  // The session a branch's OWN commits name, from the history nodes the two\n\
-  // walks below fetch. Not the first trailer in that history: `history` is git\n\
-  // log order, every ancestor newest first across both parents of each merge,\n\
-  // so a branch cut from main after a merge, or one that merged main in,\n\
-  // reaches other sessions' commits within a few nodes. The commits made on a\n\
-  // branch, its merges of main included, sit on its first-parent line, so the\n\
-  // walk follows first parents and never enters a merged side. It cannot see\n\
-  // where that line meets main's, which is the limit stated on branchSessions.\n\
+  // The session a branch's own commits name, from the last few commits a walk\n\
+  // below fetched. A quarter of branch tips are merges GitHub wrote, which carry\n\
+  // no trailer, so the tip alone is not enough. `history` lists every ancestor\n\
+  // across both parents of a merge, main's own sessions among them, so the walk\n\
+  // follows first parents and never enters a merged side. Good enough to link an\n\
+  // icon: it cannot see where the branch left main, so where the branch's own\n\
+  // commits name none it can still reach a squash merge on main.\n\
+  // skills/in-flight/in-flight.py is the exact one.\n\
   const lineSession = target => {\n\
     const nodes = (target && target.history && target.history.nodes) || [];\n\
     const byOid = new Map(nodes.filter(c => c && c.oid).map(c => [c.oid, c]));\n\
@@ -14595,36 +14511,13 @@ window.copy.text = (text) => {\n\
   // stays the live-confirm task's business.\n\
   const SLOTS = Array.from({ length: 20 }, (_, i) => i);\n\
   const QUERIES = {\n\
-    // ORDERED, and that is the difference between the freshest 500 and an\n\
-    // arbitrary 500. GitHub's refs connection defaults to ALPHABETICAL, so a\n\
-    // repo past `max` kept whichever branch names sorted first and every caller\n\
-    // then sorted THAT sample by date, which reads as a recency window and is\n\
-    // not one. Branch names here are `claude/<slug>-<hash>`, so alphabetical is\n\
-    // arbitrary with respect to age.\n\
-    //\n\
-    // WHAT IT WAS ACTUALLY CUTTING WAS LIVE WORK, which is the measurement that\n\
-    // settles this and was not the one expected. 2026-09-09, against the two\n\
-    // repos past the cap:\n\
-    //\n\
-    //   home        644 branches, 98 active in the last 14 days. The\n\
-    //               alphabetical-first 500 holds exactly 75 of them, and the\n\
-    //               crawl reported active=75.\n\
-    //   web-tools   579 branches, 122 active. The alphabetical-first 500 holds\n\
-    //               101; the crawl reported 99, the gap being a few hours of\n\
-    //               drift between the crawl and the reading.\n\
-    //\n\
-    // A date-ordered walk would hold every active branch by construction, so\n\
-    // the exact agreement on home is what proves the order rather than merely\n\
-    // suggesting it. Roughly a quarter of each repo's CURRENT work was missing\n\
-    // from the pane, not just its old branches.\n\
-    //\n\
-    // TAG_COMMIT_DATE despite the name: RefOrderField has exactly two values,\n\
-    // and this one orders any ref by its target commit's date. `orderedRefs`\n\
-    // below retries without it if the server refuses, since this sandbox cannot\n\
-    // exercise GraphQL and an untested query must not be able to break a crawl.\n\
-    branchesDated: `query BranchesDated($owner:String!, $name:String!, $per:Int!, $cursor:String, $order:RefOrder) {\n\
+    // Every walk of branches is newest first, so a cap cuts the oldest. GitHub's\n\
+    // own order is by name, and 500 of home's 644 branches by name left out 23 of\n\
+    // the 98 active in two weeks (2026-09-09). TAG_COMMIT_DATE orders any ref by\n\
+    // its commit's date, despite its name.\n\
+    branchesDated: `query BranchesDated($owner:String!, $name:String!, $per:Int!, $cursor:String) {\n\
           repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:{field:TAG_COMMIT_DATE, direction:DESC}) {\n\
               pageInfo { hasNextPage endCursor }\n\
               nodes { name target { ... on Commit { oid committedDate messageHeadline } } }\n\
             }\n\
@@ -14640,30 +14533,14 @@ window.copy.text = (text) => {\n\
             }\n\
           }\n\
         }`,\n\
-    // branchesDated and branchSessions in ONE round trip. They walk the same\n\
-    // refs connection with the same page size, and the crawl always wants both,\n\
-    // so asking twice paid for the same pagination twice: measured 2026-08-17\n\
-    // off the activity crawl's call log, 79 GraphQL posts costing 75s of request\n\
-    // time across 22 repos, three per repo where two of them were this pair.\n\
-    // The node budget is the reason this is safe: refs(first:100) with\n\
-    // history(first:8) and each node's first parent is 1,700 nodes, well inside\n\
-    // GitHub's limit, and the extra fields ride a response the query was\n\
-    // already paying for. The parent is what lineSession walks.\n\
-    branchesDatedSessions: `query BranchesDatedSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String, $order:RefOrder) {\n\
+    // 1,700 nodes a page of 100, well inside GitHub's limit. The parent is what\n\
+    // lineSession walks.\n\
+    branchesDatedSessions: `query BranchesDatedSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String) {\n\
           repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:{field:TAG_COMMIT_DATE, direction:DESC}) {\n\
               pageInfo { hasNextPage endCursor }\n\
               nodes { name target { ... on Commit {\n\
                 oid committedDate messageHeadline\n\
-                history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n\
-            }\n\
-          }\n\
-        }`,\n\
-    branchSessions: `query BranchSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String) {\n\
-          repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor) {\n\
-              pageInfo { hasNextPage endCursor }\n\
-              nodes { name target { ... on Commit {\n\
                 history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n\
             }\n\
           }\n\
@@ -14744,20 +14621,28 @@ window.copy.text = (text) => {\n\
       const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: ref + ':' + dir });\n\
       for (const e of data?.repository?.object?.entries || [])\n\
         if (want.has(e.oid) && typeof e.object?.text === 'string' && !e.object.isTruncated) texts.set(e.oid, e.object.text);\n\
-    } catch (e) { folderRefused = true; }\n\
+    } catch (e) {\n\
+      // A dropped connection says nothing about GraphQL: the next folder asks again.\n\
+      folderRefused = !!e?.status;\n\
+      window.__note?.(e, { where: 'gh-fetch.js', why: 'The files of ' + dir + ' are read one at a time' });\n\
+    }\n\
     return texts;\n\
   };\n\
 \n\
   proto.repos = async function(user = 'anthropics', opts = {}) {\n\
-    const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`;\n\
-    return this.req(`${endpoint}?sort=updated&per_page=100`, opts);\n\
+    const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`, out = [];\n\
+    for (let page = 1; ; page++) {\n\
+      const rows = await this.req(`${endpoint}?sort=updated&per_page=100${page > 1 ? '&page=' + page : ''}`, opts) || [];\n\
+      out.push(...rows);\n\
+      if (rows.length < 100) return out;\n\
+    }\n\
   };\n\
 \n\
   // `opts` rides through to fetch for the same reason get()'s does: a listing\n\
   // read to recover a blob sha must not be answered from the browser's cache.\n\
   proto.ls = async function(path = '', opts = {}) {\n\
     const { ref: at, ...rest } = opts;\n\
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path ? path.replace(/\\/?$/, '/') : ''))}`, rest);\n\
+    const data = await this.req(`contents/${window.GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path ? path.replace(/\\/?$/, '/') : ''))}`, rest);\n\
     if (!Array.isArray(data)) throw new Error('Path is not a directory');\n\
     return data.sort((a, b) => {\n\
       if (a.type === b.type) return a.name.localeCompare(b.name);\n\
@@ -14798,7 +14683,7 @@ window.copy.text = (text) => {\n\
   // opts.expected is a predicate over one GraphQL error. Errors it accepts are\n\
   // dropped from the console note; anything left is still reported. Omit it and\n\
   // every field error is unexpected, which is the right default for a query\n\
-  // whose normal answer carries none.\n\
+  // whose normal answer carries none. An array in opts.errors is given them all.\n\
   proto.graphql = async function(query, variables = {}, opts = {}) {\n\
     try {\n\
       // One retry on a DROPPED CONNECTION, the same allowance GH.req makes for\n\
@@ -14824,11 +14709,7 @@ window.copy.text = (text) => {\n\
           throw err;\n\
         }\n\
       }\n\
-      if (!res.ok) {\n\
-        const err = new Error(`GitHub GraphQL Error ${res.status}`);\n\
-        err.status = res.status;\n\
-        throw err;\n\
-      }\n\
+      if (!res.ok) throw await window.GH.failure(res, 'https://api.github.com/graphql', 'GitHub GraphQL Error');\n\
       const json = await res.json();\n\
       // GraphQL's partial-response model: errors ride BESIDE data, and for\n\
       // Commit.file(path:) they routinely do. Measured live 2026-08-02 (the\n\
@@ -14841,40 +14722,15 @@ window.copy.text = (text) => {\n\
       // Only the errors the caller did NOT expect are worth a line. A console\n\
       // that warns about normal behaviour trains its reader to skip it, and\n\
       // the rejections below are the thing this log exists to make visible.\n\
+      opts.errors?.push(...(json.errors || []));\n\
       if (json.errors && json.data != null) {\n\
         const unexpected = opts.expected ? json.errors.filter(e => !opts.expected(e)) : json.errors;\n\
         if (unexpected.length) {\n\
           try { console.warn(`gh-fetch: GraphQL ${opOf(query)} returned partial data (${unexpected.length} unexpected field error(s); first: ${unexpected[0]?.message})`); } catch {}\n\
         }\n\
-        try {\n\
-          if (typeof window !== 'undefined') {\n\
-            window.__lastGraphQLCall = {\n\
-              query,\n\
-              variables,\n\
-              operation: opOf(query),\n\
-              at: new Date().toISOString(),\n\
-              status: res.status,\n\
-              data: json.data,\n\
-              errors: json.errors || null,\n\
-            };\n\
-          }\n\
-        } catch {}\n\
         return json.data;\n\
       }\n\
       if (json.errors) throw new Error(json.errors.map(e => e.message).join('; '));\n\
-      try {\n\
-        if (typeof window !== 'undefined') {\n\
-          window.__lastGraphQLCall = {\n\
-            query,\n\
-            variables,\n\
-            operation: opOf(query),\n\
-            at: new Date().toISOString(),\n\
-            status: res.status,\n\
-            data: json.data,\n\
-            errors: null,\n\
-          };\n\
-        }\n\
-      } catch {}\n\
       return json.data;\n\
     } catch (e) {\n\
       // Every caller degrades on purpose (a rejected query costs a feature,\n\
@@ -14885,212 +14741,69 @@ window.copy.text = (text) => {\n\
       // and the message GitHub sent. The rethrow keeps the degrade paths\n\
       // exactly as they were.\n\
       try { console.warn(`gh-fetch: GraphQL ${opOf(query)} rejected: ${e?.message || e}`); } catch {}\n\
-      try {\n\
-        if (typeof window !== 'undefined') {\n\
-          window.__lastGraphQLCall = {\n\
-            query,\n\
-            variables,\n\
-            operation: opOf(query),\n\
-            at: new Date().toISOString(),\n\
-            status: e?.status || 0,\n\
-            error: e?.message || String(e),\n\
-          };\n\
-        }\n\
-      } catch {}\n\
       throw e;\n\
     }\n\
   };\n\
 \n\
-  // Branches with tip-commit dates, sorted newest-first. REST's branches\n\
-  // endpoint carries no commit date, so this goes through GraphQL. Sorting is\n\
-  // client-side: RefOrderField has only ALPHABETICAL and TAG_COMMIT_DATE, and\n\
-  // the latter only orders refs/tags/ — there's no server-side commit-date sort\n\
-  // for refs/heads/. committedDate is ISO-8601, so a string sort is chronological.\n\
-  // Each row also carries the tip sha and subject line (additive; the same one\n\
-  // call already fetches the commit), which the branches view keys on.\n\
-  // Server pages are alphabetical, so ONE page of a many-branch repo is the\n\
-  // alphabetical first `per`, not the newest — hence pagination up to `max`\n\
-  // refs (per page-size steps), so \"sorted newest-first\" stays honest.\n\
-  // ── One refs page, newest-first where the server allows it ───────────────\n\
+  // ── Branches ──────────────────────────────────────────────────────────────\n\
   //\n\
-  // The order is what makes a capped walk a RECENCY window rather than an\n\
-  // alphabetical sample (see the branchesDated query). It is also the one thing\n\
-  // in this file that cannot be exercised from the Claude Code web sandbox,\n\
-  // whose proxy serves a pinned set of GraphQL operations, so it is written to\n\
-  // degrade rather than to be trusted: a server that refuses `orderBy` gets one\n\
-  // retry without it, and the caller is told which walk it got.\n\
-  //\n\
-  // The probe result is remembered on the CONSTRUCTOR rather than the instance,\n\
-  // since the crawl builds one GH per repo and the schema is a property of the\n\
-  // host, not of the repo. So a refusal costs one extra call per page load, not\n\
-  // one per repo. `undefined` is untried, an object is the order to send, and\n\
-  // `null` is a server that refused.\n\
-  const REF_ORDER = { field: 'TAG_COMMIT_DATE', direction: 'DESC' };\n\
-  proto.orderedRefs = async function(query, vars) {\n\
-    const GHc = this.constructor;\n\
-    if (GHc._refOrder === null) {\n\
-      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n\
+  // One walk of a repository's branches, newest first, in pages of `per` up to\n\
+  // `max`. Gives { nodes, repo, errors, capped }: `repo` the last page's\n\
+  // repository, `errors` what GraphQL sent beside the data, and `capped` whether\n\
+  // there are more branches than `max`.\n\
+  const walkRefs = async (gh, query, vars, { per, max, expected }) => {\n\
+    const [owner, name] = (gh.repo || '').split('/');\n\
+    const nodes = [], errors = [];\n\
+    let repo, cursor = null, more = true;\n\
+    while (more && nodes.length < max) {\n\
+      const data = await gh.graphql(query, { owner, name, ...vars, per: Math.min(per, max - nodes.length), cursor }, { expected, errors });\n\
+      repo = data?.repository;\n\
+      if (!repo) throw Object.assign(new Error(errors[0]?.message || 'GitHub sent no repository ' + gh.repo), { status: 404 });\n\
+      nodes.push(...(repo.refs?.nodes || []));\n\
+      more = !!repo.refs?.pageInfo?.hasNextPage;\n\
+      cursor = repo.refs?.pageInfo?.endCursor;\n\
     }\n\
-    try {\n\
-      const data = await this.graphql(query, { ...vars, order: REF_ORDER });\n\
-      GHc._refOrder = REF_ORDER;\n\
-      return { data, ordered: true };\n\
-    } catch (e) {\n\
-      // A refusal AFTER a success is a real failure, not a schema mismatch, so\n\
-      // it is raised rather than swallowed: retrying would hide an outage.\n\
-      if (GHc._refOrder) throw e;\n\
-      GHc._refOrder = null;\n\
-      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n\
-    }\n\
+    return { nodes, repo, errors, capped: more };\n\
   };\n\
+  // A branch as every list has it: its last commit's date, age, sha and subject.\n\
+  const branchRow = ({ name, target }) => ({ name, date: target?.committedDate || '', ago: window.GH.ago(target?.committedDate),\n\
+    sha: target?.oid || '', subject: target?.messageHeadline || '' });\n\
+  // The dates are ISO 8601, so their text sorts by time.\n\
+  const newestFirst = (rows) => rows.sort((a, b) => b.date.localeCompare(a.date));\n\
 \n\
+  // REST's branch list carries no date, so this one needs a token.\n\
   proto.branchesDated = async function(per = 100, max = 500) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    let cursor = null;\n\
-    while (out.length < max) {\n\
-      const { data } = await this.orderedRefs(\n\
-        QUERIES.branchesDated,\n\
-        { owner, name, per: Math.min(per, max - out.length), cursor }\n\
-      );\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      out.push(...(refs.nodes || []));\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    return out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '' };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
+    return newestFirst((await walkRefs(this, QUERIES.branchesDated, {}, { per, max })).nodes.map(branchRow));\n\
   };\n\
 \n\
-  // Both halves of what the activity crawl asks of a repo's branches: the dated\n\
-  // list AND the authoring session per branch, from one walk of one connection.\n\
-  //\n\
-  // The two callers that want only one half keep their own method: the fab reads\n\
-  // branchesDated for a list it renders without sessions, and branchSessions\n\
-  // stands alone because a caller that swallows its failure must be able to lose\n\
-  // it without losing the branch list. This is for the caller that wants both,\n\
-  // which is every crawl of every estate repo.\n\
-  //\n\
-  // Returns { branches, sessions }: branches exactly as branchesDated shapes\n\
-  // them, sessions keyed by branch name, so a caller swaps two awaits for one\n\
-  // and changes nothing downstream.\n\
+  // The dated list, and the session each branch's own commits name, by branch.\n\
+  // `capped` says whether `max` cut it. The State view shows the last answer for\n\
+  // each repository, from window.__graphQLByRepo.\n\
   proto.branchesDatedSessions = async function(per = 100, max = 500, depth = 8) {\n\
-    const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    const sessions = {};\n\
-    let cursor = null, ordered = false, lastData = null, more = false;\n\
-    while (out.length < max) {\n\
-      const page = await this.orderedRefs(\n\
-        QUERIES.branchesDatedSessions,\n\
-        { owner, name, per: Math.min(per, max - out.length), depth, cursor }\n\
-      );\n\
-      const data = page.data;\n\
-      lastData = data;\n\
-      ordered = page.ordered;\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      for (const n of (refs.nodes || [])) {\n\
-        out.push(n);\n\
-        const s = lineSession(n.target);\n\
-        if (s) sessions[n.name] = s;\n\
-      }\n\
-      more = !!refs.pageInfo?.hasNextPage;\n\
-      if (!more) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    const branches = out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '' };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
-    // `ordered` says whether the cap above cut by DATE or by NAME, and\n\
-    // `capped` whether it cut at all. Together they are the difference between\n\
-    // \"the 500 newest branches\" and \"500 of the branches\", which every reading\n\
-    // downstream has been treating as the same sentence.\n\
-    const res = { branches, sessions, ordered, capped: more };\n\
-    try {\n\
-      if (typeof window !== 'undefined') {\n\
-        const duration = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);\n\
-        window.__graphQLByRepo = window.__graphQLByRepo || {};\n\
-        const lastErrors = (window.__lastGraphQLCall?.operation === 'BranchesDatedSessions') ? window.__lastGraphQLCall.errors : null;\n\
-        const rawPayload = lastErrors && lastData ? { ...lastData, _errors: lastErrors } : lastData;\n\
-        const snapshot = {\n\
-          repo: this.repo || (owner + '/' + name),\n\
-          at: new Date().toISOString(),\n\
-          duration,\n\
-          query: QUERIES.branchesDatedSessions,\n\
-          variables: { owner, name, per: Math.min(per, max), depth, order: ordered ? REF_ORDER : null },\n\
-          raw: rawPayload,\n\
-          errors: lastErrors || null,\n\
-          branches,\n\
-          sessions,\n\
-          ordered,\n\
-          capped: res.capped,\n\
-        };\n\
-        window.__graphQLByRepo[snapshot.repo] = snapshot;\n\
-        window.__lastActivityGraphQL = snapshot;\n\
-      }\n\
-    } catch {}\n\
-    return res;\n\
+    const query = QUERIES.branchesDatedSessions, t0 = Date.now();\n\
+    const { nodes, repo, errors, capped } = await walkRefs(this, query, { depth }, { per, max });\n\
+    const branches = newestFirst(nodes.map(branchRow));\n\
+    const sessions = Object.fromEntries(nodes.map(n => [n.name, lineSession(n.target)]).filter(([, s]) => s));\n\
+    const [owner, name] = this.repo.split('/');\n\
+    (window.__graphQLByRepo ||= {})[this.repo] = {\n\
+      repo: this.repo, at: new Date().toISOString(), duration: Date.now() - t0, query, variables: { owner, name, per: Math.min(per, max), depth },\n\
+      raw: { repository: repo, ...(errors.length && { _errors: errors }) }, branches, sessions, capped,\n\
+    };\n\
+    return { branches, sessions, capped };\n\
   };\n\
 \n\
-  // branchesDated plus, per branch tip, the blob id of ONE path — and the\n\
-  // default branch's copy to compare against — so a caller can mark where a\n\
-  // file differs from the default branch without a per-branch compare call.\n\
-  // Newest tip first, so the `max` cap drops the oldest branches: in the\n\
-  // default alphabetical order, 500 of web-tools' 1,717 heads stopped at\n\
-  // claude/e... on 2026-12-08 and no claude/f... branch was ever read.\n\
-  // Commit.file(path:) resolves the tree entry at that commit; a null there\n\
-  // means the path doesn't exist on that branch. Same pagination honesty as\n\
-  // branchesDated. Returns { defaultBranch, defaultOid, branches }, branches\n\
-  // sorted newest-first, each { name, date, ago, sha, subject, fileOid }.\n\
+  // The dated list with the blob id of one path at each branch (null where the\n\
+  // branch has no such file), and the default branch's own to compare with, so a\n\
+  // caller can mark where a file differs without a compare per branch.\n\
   proto.branchesForPath = async function(path, per = 100, max = 500) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    let defaultBranch = '', defaultOid = null, cursor = null;\n\
-    while (out.length < max) {\n\
-      const data = await this.graphql(\n\
-        QUERIES.branchesForPath,\n\
-        { owner, name, path, per: Math.min(per, max - out.length), cursor },\n\
-        // A branch without the path is the answer, not a fault: see EXPECTED.\n\
-        { expected: EXPECTED.missingFile }\n\
-      );\n\
-      const repo = (data && data.repository) || {};\n\
-      const dbr = repo.defaultBranchRef;\n\
-      if (dbr) {\n\
-        defaultBranch = dbr.name || '';\n\
-        defaultOid = (dbr.target && dbr.target.file && dbr.target.file.oid) || null;\n\
-      }\n\
-      const refs = repo.refs || {};\n\
-      out.push(...(refs.nodes || []));\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    const branches = out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '',\n\
-                 fileOid: (t.file && t.file.oid) || null };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
-    return { defaultBranch, defaultOid, branches };\n\
+    const { nodes, repo } = await walkRefs(this, QUERIES.branchesForPath, { path }, { per, max, expected: EXPECTED.missingFile });\n\
+    return { defaultBranch: repo.defaultBranchRef?.name || '', defaultOid: repo.defaultBranchRef?.target?.file?.oid || null,\n\
+      branches: newestFirst(nodes.map(n => ({ ...branchRow(n), fileOid: n.target?.file?.oid || null }))) };\n\
   };\n\
 \n\
-  proto.tags = async function(per = 100) {\n\
-    return this.req(`tags?per_page=${per}`);\n\
-  };\n\
-\n\
-  proto.commit = async function(sha) {\n\
-    return this.req(`commits/${sha}`);\n\
-  };\n\
+  // For pages kept outside this repository: nothing here calls either.\n\
+  proto.tags = async function(per = 100) { return this.req(`tags?per_page=${per}`); };\n\
+  proto.commit = async function(sha) { return this.req(`commits/${sha}`); };\n\
 \n\
   proto.compare = async function(base, head) {\n\
     return this.req(`compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);\n\
@@ -15217,63 +14930,6 @@ window.copy.text = (text) => {\n\
     const data = await this.req('pulls?state=all&sort=updated&direction=desc&per_page=1');\n\
     const p = (data || [])[0];\n\
     return { updatedAt: p?.updated_at || '', number: p?.number || 0 };\n\
-  };\n\
-\n\
-  // The authoring session per branch, as { [branchName]: sessionUrl }.\n\
-  //\n\
-  // This exists because the PR body is the wrong source. A PR body only carries\n\
-  // the footer while the PR is OPEN, and open PRs are a rounding error against a\n\
-  // branch estate: 2 of 404 branches in mehrlander/home, 3 of 291 in web-tools.\n\
-  // The commit trailer is attached to the work instead, so it survives merge and\n\
-  // close. Measured over branches active in the last 30 days it resolves 121 of\n\
-  // 126 (home) and 107 of 110 (web-tools); the misses are honest, since a\n\
-  // human-authored commit has no session at all.\n\
-  //\n\
-  // Why a history walk rather than the tip alone: a quarter of branch tips are\n\
-  // merge commits (\"Merge main into...\", \"Merge pull request #N\"), which GitHub\n\
-  // generates and which carry no trailer. Tip-only resolves 88 of 124 branches;\n\
-  // walking a few commits back resolves 119.\n\
-  //\n\
-  // The walk follows first parents (lineSession), and that is a correction.\n\
-  // It used to take the first trailer anywhere in `history`, which follows all\n\
-  // parents, and on 2026-10-07 that named a session that never committed on\n\
-  // the branch for 105 of web-tools' 423 walk-attributed branches.\n\
-  // gemini/repo-view-presentation was the visible one: three trailerless\n\
-  // commits of its own, then main's #902 merge, whose merged side carried\n\
-  // session_013LbCHB's trailer, so a session idle for nearly eight hours rose\n\
-  // to the top of the Activity Sessions list. Measured on the same 423,\n\
-  // against the first trailer on each branch's own first-parent line: the\n\
-  // first-parent walk corrects 72 of the 105 and turns no right answer wrong.\n\
-  // It still names a wrong session 27 times, every one a squash merge or\n\
-  // direct push on main's line that the walk reached past the fork point,\n\
-  // which it cannot see. It reads blank 11 times where the branch's own\n\
-  // trailer sits beyond the eight nodes fetched; the old walk had 2 of those\n\
-  // right. Good enough to link an icon; `skills/in-flight/in-flight.py` is\n\
-  // the precise instrument when the attribution has to be right.\n\
-  //\n\
-  // Deliberately a separate call rather than extra fields on branchesDated:\n\
-  // callers treat this as optional and swallow its failure, so a GraphQL shape\n\
-  // that some server rejects costs the session links and nothing else. Folding\n\
-  // it into branchesDated would take the whole branch list down with it.\n\
-  proto.branchSessions = async function(per = 100, max = 500, depth = 8) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = {};\n\
-    let cursor = null, seen = 0;\n\
-    while (seen < max) {\n\
-      const data = await this.graphql(\n\
-        QUERIES.branchSessions,\n\
-        { owner, name, per: Math.min(per, max - seen), depth, cursor }\n\
-      );\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      for (const n of (refs.nodes || [])) {\n\
-        seen++;\n\
-        const s = lineSession(n.target);\n\
-        if (s) out[n.name] = s;\n\
-      }\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    return out;\n\
   };\n\
 \n\
   proto.history = async function(path, limit = 20) {\n\
@@ -17885,7 +17541,7 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
   window.Traffic = {\n\
-    fmtBytes, fmtMs, fmtCount,\n\
+    fmtBytes, fmtMs, fmtCount, clock,\n\
     classify, label, hostOf, isWrite, repoOf, repoGroups,\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
@@ -18495,7 +18151,8 @@ window.copy.text = (text) => {\n\
   if (window.consoleKit) return; // idempotent — gh.load re-executes files\n\
 \n\
   const CAP = 1000;\n\
-  const history = [];\n\
+  // What gh-api.js caught before this kit loaded comes first.\n\
+  const history = [...(window.__consoleLogs || [])];\n\
   const subs = new Set();\n\
   let truncated = 0;\n\
 \n\
@@ -18507,20 +18164,14 @@ window.copy.text = (text) => {\n\
     }\n\
   };\n\
 \n\
-  const stringify = args => args.map(a => {\n\
-    try { return (a !== null && typeof a === 'object') ? JSON.stringify(a) : String(a); }\n\
-    catch (e) { return String(a); }\n\
-  }).join(' ');\n\
-\n\
   const emit = entry => { for (const fn of [...subs]) { try { fn(entry); } catch (e) {} } };\n\
 \n\
-  const record = (level, args, extra) => {\n\
-    const entry = { level, args: snapshot(args), msg: stringify(args), time: Date.now(), ...extra };\n\
+  const add = entry => {\n\
     history.push(entry);\n\
     if (history.length > CAP) { history.shift(); truncated++; }\n\
     emit(entry);\n\
-    return entry;\n\
   };\n\
+  const record = (level, args, extra) => add({ level, args: snapshot(args), msg: window.__logText(args), time: Date.now(), ...extra });\n\
 \n\
   // Wrap whatever console.<level> currently is (gh-api's hook if present,\n\
   // else native). Record the structured entry, then delegate downstream so\n\
@@ -18537,18 +18188,9 @@ window.copy.text = (text) => {\n\
     return downstreamTable.apply(console, args);\n\
   };\n\
 \n\
-  // Uncaught errors / rejections don't pass through console.error, so retain\n\
-  // them here directly (gh-api keeps its own copy in __consoleLogs).\n\
-  // A ResizeObserver loop message is the browser's notice, with no stack and\n\
-  // no failure: kept, but as a warning.\n\
-  window.addEventListener('error', e => {\n\
-    const m = e.message || String(e);\n\
-    record(/^ResizeObserver loop /.test(m) ? 'warn' : 'error', [m], { uncaught: true });\n\
-  });\n\
-  window.addEventListener('unhandledrejection', e => {\n\
-    const r = e.reason;\n\
-    record('error', ['Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r))], { uncaught: true });\n\
-  });\n\
+  // An uncaught error or rejection passes no console method. gh-api.js hears it\n\
+  // and says so here.\n\
+  window.addEventListener('consolelog', e => { if (e.detail.uncaught) add(e.detail); });\n\
 \n\
   const origClear = console.clear ? console.clear.bind(console) : null;\n\
   console.clear = () => {\n\
@@ -22217,36 +21859,36 @@ window.copy.text = (text) => {\n\
 })();\n\
 ",
   "lib/gh-api.js": "if (typeof window !== 'undefined' && !window.__consoleLogs) {\n\
+  // What was logged, as one line of text: an Error by its message and stack,\n\
+  // which JSON would print as {}. kits/console.js uses the same one.\n\
+  const text = window.__logText = (args) => args.map((a) => {\n\
+    if (a instanceof Error || (a && typeof a.stack === 'string' && 'message' in a)) {\n\
+      const says = `${a.name || 'Error'}: ${a.message}`;\n\
+      return !a.stack || a.stack.includes(says) ? a.stack || says : says + '\\n' + a.stack;\n\
+    }\n\
+    try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }\n\
+    catch (e) { return String(a); }\n\
+  }).join(' ');\n\
+  const keep = (level, msg, uncaught) => {\n\
+    const entry = { level, msg, time: Date.now(), ...(uncaught && { uncaught }) }, all = window.__consoleLogs;\n\
+    all.push(entry);\n\
+    if (all.length > 1000) all.shift();\n\
+    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));\n\
+  };\n\
   window.__consoleLogs = [];\n\
   ['log', 'warn', 'error', 'info'].forEach(level => {\n\
     const orig = console[level];\n\
-    console[level] = (...args) => {\n\
-      const entry = {\n\
-        level,\n\
-        msg: args.map(a => {\n\
-          try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }\n\
-          catch (e) { return String(a); }\n\
-        }).join(' '),\n\
-        time: Date.now()\n\
-      };\n\
-      window.__consoleLogs.push(entry);\n\
-      window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));\n\
-      orig.apply(console, args);\n\
-    };\n\
+    console[level] = (...args) => { keep(level, text(args)); orig.apply(console, args); };\n\
   });\n\
   window.addEventListener('error', e => {\n\
     const msg = e.message || String(e);\n\
-    const entry = { level: /^ResizeObserver loop /.test(msg) ? 'warn' : 'error', msg, time: Date.now() };\n\
-    window.__consoleLogs.push(entry);\n\
-    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));\n\
+    keep(/^ResizeObserver loop /.test(msg) ? 'warn' : 'error', msg, true);\n\
   });\n\
   // A rejected dynamic import() (e.g. cm6's module load) surfaces here, not via\n\
   // 'error'. Capturing it means __consoleLogs carries the cause next time.\n\
   window.addEventListener('unhandledrejection', e => {\n\
     const r = e.reason;\n\
-    const entry = { level: 'error', msg: 'Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r)), time: Date.now() };\n\
-    window.__consoleLogs.push(entry);\n\
-    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));\n\
+    keep('error', 'Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r)), true);\n\
   });\n\
 }\n\
 \n\
@@ -22574,13 +22216,15 @@ export default class GH {\n\
     // The contract is the one GH.FRESH already states: a caller that must see\n\
     // the file as it is NOW passes no-store, which bypasses the timed memo\n\
     // (while still sharing a concurrent in-flight FRESH read for the exact\n\
-    // same request identity), and a write invalidates the written repository's\n\
-    // memo and that URL's validator without wiping other repos' ETags or scopes.\n\
+    // same request identity), and a write forgets the written repository's reads,\n\
+    // as it goes out and again as it ends, since a read made meanwhile may hold\n\
+    // the old text. The ETags stay: the next read then asks GitHub with one,\n\
+    // and a request that names an ETag is not answered from the browser's cache.\n\
     const fresh = opts.cache === 'no-store';\n\
     const headerIdentity = memoHeaderIdentity(this.headers, opts.headers);\n\
     const memoKey = `${authScope(headerIdentity.authorization)} ${headerIdentity.signature} ${url}`;\n\
     const freshKey = `${method} ${memoKey}`;\n\
-    if (!idempotent) GH._invalidateOnWrite(url);\n\
+    if (!idempotent) GH._forgetRepo(url);\n\
     else if (fresh) {\n\
       GH._memo.delete(memoKey);\n\
       const live = GH._freshLive.get(freshKey);\n\
@@ -22602,6 +22246,7 @@ export default class GH {\n\
         for (const [k, v] of GH._memo) if (now - v.t >= GH.MEMO_MS) GH._memo.delete(k);\n\
       }\n\
     }\n\
+    if (!idempotent) return text.finally(() => GH._forgetRepo(url)).then(GH._parse);\n\
     return text.then(GH._parse);\n\
   }\n\
   static _freshUntil = 0;\n\
@@ -22624,8 +22269,11 @@ export default class GH {\n\
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)\n\
       && !/\\/(status|statuses|check-runs|check-suites|pulls)\\b/.test(path);\n\
   }\n\
+  // Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), and\n\
+  // as it is where it keeps none.\n\
+  static job(name, opts, fn = opts) { return typeof window !== 'undefined' && window.__job ? window.__job(name, opts, fn) : fn(); }\n\
   static _parse(t) { return t === '' ? undefined : JSON.parse(t); }\n\
-  static _invalidateOnWrite(url) {\n\
+  static _forgetRepo(url) {\n\
     const match = /\\/repos\\/([^/]+\\/[^/]+)\\//.exec(String(url || ''));\n\
     if (match) {\n\
       const marker = `/repos/${match[1]}/`;\n\
@@ -22634,11 +22282,6 @@ export default class GH {\n\
     } else {\n\
       GH._memo.clear();\n\
       GH._freshLive.clear();\n\
-    }\n\
-    const pathOnly = String(url || '').split('?')[0];\n\
-    const exact = ` ${url}`, bare = ` ${pathOnly}`, withQuery = ` ${pathOnly}?`;\n\
-    for (const k of GH._etags.keys()) {\n\
-      if (k.endsWith(exact) || k.endsWith(bare) || k.includes(withQuery)) GH._etags.delete(k);\n\
     }\n\
   }\n\
   // Export/import conditional-request validators (ETag + response text) for\n\
@@ -22705,27 +22348,7 @@ export default class GH {\n\
     }\n\
 \n\
     if (!res.ok) {\n\
-      const limit = res.headers.get('x-ratelimit-remaining');\n\
-      // Carry GitHub's own message: the status alone cannot separate a commit\n\
-      // race (\"is at ... but expected ...\") from a real permission or rate\n\
-      // problem, and the rate figure shown here has been read as the cause of\n\
-      // failures it had nothing to do with.\n\
-      let detail = '';\n\
-      try { detail = (await res.json())?.message || ''; } catch {}\n\
-      // The message is the difference between two 404s that read alike in a\n\
-      // log: \"No common ancestor\" (a real answer about two histories) and \"Not\n\
-      // Found\" (a ref, or a permission, that is not there). The traffic ledger\n\
-      // never touches a body, deliberately, so this is the one place that can\n\
-      // hand it over. Measured 2026-08-17: a run came back with 86 of 183 calls\n\
-      // at 404 and nothing recorded could say which kind they were.\n\
-      try { window.__noteApiError?.(url, res.status, detail); } catch {}\n\
-      const err = new Error(`GitHub Error ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`);\n\
-      err.status = res.status;\n\
-      // The parts as fields too, for a reader that explains the failure\n\
-      // (gh-auth's onFail record) rather than printing the message.\n\
-      err.detail = detail;\n\
-      err.rateRemaining = limit == null ? null : Number(limit);\n\
-      throw err;\n\
+      throw await GH.failure(res, url);\n\
     }\n\
     // Still not JSON after a network read: say so, rather than let JSON.parse\n\
     // report a character position, or hand a raw .json file back as metadata.\n\
@@ -22744,6 +22367,23 @@ export default class GH {\n\
       }\n\
     }\n\
     return bodyText;\n\
+  }\n\
+\n\
+  // The error a refused answer becomes: its status, GitHub's own words and the\n\
+  // calls left, as fields and in the message. The status alone cannot tell a\n\
+  // commit race from a missing permission, or two 404s apart (\"No common\n\
+  // ancestor\", \"Not Found\"). The traffic ledger reads no body, so it is told.\n\
+  static async failure(res, url, name = 'GitHub Error') {\n\
+    const limit = res.headers?.get?.('x-ratelimit-remaining');\n\
+    let detail = '';\n\
+    try {\n\
+      // \"Validation Failed\" alone says nothing: which field, or why, is in `errors`.\n\
+      const { message, errors } = await res.json();\n\
+      detail = [message, ...(errors || []).map((x) => x.message || [x.field, x.code].join(' '))].filter(Boolean).join(': ');\n\
+    } catch {}\n\
+    try { window.__noteApiError?.(url, res.status, detail); } catch {}\n\
+    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),\n\
+      { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });\n\
   }\n\
 \n\
   // One fetch, retried once on a dropped connection when the call is a read.\n\
@@ -22781,17 +22421,6 @@ export default class GH {\n\
     return /^application\\/vnd\\.github\\.(v3\\.)?(raw|html)\\b/i.test(type) ? type : '';\n\
   }\n\
 \n\
-  // `opts` rides through to fetch, and the one that matters is `cache`.\n\
-  // GitHub answers an API read with `Cache-Control: private, max-age=60`, so a\n\
-  // repeat GET of the same URL inside that minute is served by the browser's\n\
-  // HTTP cache without touching the network. That is fine for a view and wrong\n\
-  // for anything computing a write: `gh.get(path, GH.FRESH)` is how a caller\n\
-  // says it needs the sha and the bytes as they are NOW, not as they were when\n\
-  // the pane opened. See GH.FRESH below for what it cost to learn that.\n\
-  // The bytes, undecoded. `get` is this plus UTF-8, and that decode is lossy\n\
-  // by construction for anything that is not text: a PNG or a gzip comes back\n\
-  // as replacement characters, which is why a caller that means to SHOW one\n\
-  // (an image, the text inside an archive) has to start here instead.\n\
   get ref() { return this._ref; }\n\
   set ref(v) { this._ref = v; this._pinned = true; this._pathsOnly = false; }\n\
 \n\
@@ -22812,10 +22441,18 @@ export default class GH {\n\
     catch (e) { return ''; }\n\
   }\n\
 \n\
+  // A file's path as part of an address, each part encoded: a # or ? in a name\n\
+  // would end the address there.\n\
+  static path(p) { return String(p ?? '').replace(/^\\/+/, '').split('/').map(encodeURIComponent).join('/'); }\n\
+\n\
+  // The bytes, undecoded. `get` is this plus UTF-8, which loses anything that is\n\
+  // not text, so a caller that shows an image or opens an archive starts here.\n\
+  // `opts` goes on to fetch: GH.FRESH reads the file as it is now.\n\
   async bytes(path, opts = {}) {\n\
     const { ref: at, ...rest } = opts;\n\
     opts = rest;\n\
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);\n\
+    const ref = at || this.readRef(path);\n\
+    const data = await this.req(`contents/${GH.path(path)}${ref ? '?ref=' + encodeURIComponent(ref) : ''}`, opts);\n\
     if (Array.isArray(data)) throw new Error('Path is a directory');\n\
     // The contents API empties \"content\" for files over 1 MB. Fall back to the\n\
     // git blobs API by sha (base64, served up to 100 MB) and keep the metadata\n\
@@ -22829,9 +22466,15 @@ export default class GH {\n\
     // re-checks them every five minutes (app/index.html, \"Freshness\"). Dropped,\n\
     // the blob read revalidates and an unchanged file costs a 304.\n\
     const { cache, ...blobOpts } = opts;\n\
-    const bytes = data.content\n\
-      ? GH.decodeBytes(data.content)\n\
-      : await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);\n\
+    let bytes = GH.decodeBytes(data.content);\n\
+    if (!bytes.length && data.size !== 0) {\n\
+      const size = data.size + ' bytes';\n\
+      if (!data.sha) throw new Error(`File too large for the Contents API (${size}), and no blob sha to read it by`);\n\
+      bytes = await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);\n\
+      // Past about 100 MB GitHub gives no bytes. Handed on, they would read, and\n\
+      // be written, as an empty file.\n\
+      if (!bytes.length && data.size) throw new Error(`File too large to read through the API (${size})`);\n\
+    }\n\
     return {\n\
       bytes,\n\
       sha: data.sha,\n\
@@ -22894,7 +22537,11 @@ export default class GH {\n\
     const path = `git/blobs/${sha}`;\n\
     const res = await this._send(`https://api.github.com/repos/${this.repo}/${path}?media=raw`, path, 'GET',\n\
       { ...opts, headers: { ...this.headers, Accept: 'application/vnd.github.raw+json' } }, true);\n\
-    if (!res.ok || typeof res.arrayBuffer !== 'function') return GH.decodeBytes((await this.req(path, opts)).content);\n\
+    if (!res.ok || typeof res.arrayBuffer !== 'function') {\n\
+      const blob = await this.req(path, opts);\n\
+      if (blob.content && blob.encoding && blob.encoding !== 'base64') throw new Error(`Blob came back as ${blob.encoding}, not base64`);\n\
+      return GH.decodeBytes(blob.content);\n\
+    }\n\
     const bytes = new Uint8Array(await res.arrayBuffer());\n\
     if (/^application\\/json\\b/i.test(String(res.headers?.get?.('content-type') || ''))) {\n\
       try {\n\
@@ -22918,7 +22565,7 @@ export default class GH {\n\
   // falls back to get(), so a failure reads exactly as it always has.\n\
   async rawText(path, opts = {}) {\n\
     const { ref: at, ...rest } = opts;\n\
-    const url = `https://api.github.com/repos/${this.repo}/contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;\n\
+    const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;\n\
     let res = null;\n\
     try {\n\
       res = await this._send(url, `contents/${path}`, 'GET',\n\
@@ -22987,7 +22634,7 @@ export default class GH {\n\
       try { return await read(x); }\n\
       catch (e) {\n\
         unread[i] = { id: id(x), error: GH.why(e) };\n\
-        if (where) window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });\n\
+        if (where && typeof window !== 'undefined') window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });\n\
         return null;\n\
       }\n\
     }));\n\
@@ -23035,7 +22682,8 @@ export default class GH {\n\
   // total) instead of one per commit, while the request count stays close to\n\
   // the old serial walk — firing all details at once would spend the\n\
   // unauthenticated rate limit on commits whose files repeat.\n\
-  async recentFiles(n = 8) {\n\
+  // `keep(path)` leaves a file out, before `n` is counted.\n\
+  async recentFiles(n = 8, keep = () => true) {\n\
     // The repo is read once: a shared client can be pointed elsewhere while the\n\
     // details are in flight, and they then went to the wrong repo as 422s.\n\
     const at = `/repos/${this.repo}/`;\n\
@@ -23043,16 +22691,10 @@ export default class GH {\n\
     const seen = new Map();\n\
     const BATCH = 6;\n\
     for (let i = 0; i < commits.length && seen.size < n; i += BATCH) {\n\
-      const batch = commits.slice(i, i + BATCH);\n\
-      const details = await Promise.all(\n\
-        batch.map(c => this.req(`${at}commits/${c.sha}`).catch(() => null))\n\
-      );\n\
-      for (let j = 0; j < batch.length && seen.size < n; j++) {\n\
-        for (const f of (details[j]?.files || [])) {\n\
-          if (seen.has(f.filename)) continue;\n\
-          seen.set(f.filename, { path: f.filename, date: batch[j].commit.author.date, sha: batch[j].sha });\n\
-          if (seen.size >= n) break;\n\
-        }\n\
+      const { got } = await GH.readEach(commits.slice(i, i + BATCH), async (c) => ({ c, files: (await this.req(`${at}commits/${c.sha}`)).files || [] }),\n\
+        { where: 'gh-api.js', what: 'commit', id: (c) => c.sha.slice(0, 7) });\n\
+      for (const { c, files } of got) for (const f of files) {\n\
+        if (seen.size < n && !seen.has(f.filename) && keep(f.filename)) seen.set(f.filename, { path: f.filename, date: c.commit.author.date, sha: c.sha });\n\
       }\n\
     }\n\
     return [...seen.values()];\n\
@@ -23063,7 +22705,8 @@ export default class GH {\n\
   // (git trees, recursive), so a browse costs one of the 60 anonymous requests\n\
   // an hour rather than one per folder; rawUrl is raw.githubusercontent's\n\
   // address for a file's bytes, which is not rate-limited. A private repo 404s\n\
-  // on both, and a tree too large for one response comes back truncated.\n\
+  // on both. A tree too large for one response is cut short, and the list then\n\
+  // carries `truncated`.\n\
   static async flatTree(repo, ref) {\n\
     ref = ref || GH.refFor(repo) || 'main';\n\
     const res = await fetch('https://api.github.com/repos/' + repo + '/git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
@@ -23073,11 +22716,11 @@ export default class GH {\n\
       throw err;\n\
     }\n\
     const j = await res.json();\n\
-    return (j.tree || []).filter(f => f.type === 'blob').map(f => ({ path: f.path, size: f.size || 0 }));\n\
+    return Object.assign((j.tree || []).filter(f => f.type === 'blob').map(f => ({ path: f.path, size: f.size || 0 })), { truncated: !!j.truncated });\n\
   }\n\
   flatTree(ref) { return GH.flatTree(this.repo, ref || this.readRef()); }\n\
   rawUrl(path, ref) {\n\
-    return 'https://raw.githubusercontent.com/' + this.repo + '/' + (ref || this.readRef(path)) + '/' + String(path).replace(/^\\//, '');\n\
+    return 'https://raw.githubusercontent.com/' + this.repo + '/' + GH.path(ref || this.readRef(path)) + '/' + GH.path(path);\n\
   }\n\
 \n\
   // BASE64, ONE WAY IN AND ONE WAY OUT. The contents API reads and writes the\n\
@@ -30306,6 +29949,7 @@ if (boot) {\n\
     return {\n\
       trees: Object.keys(trees).length,\n\
       fileIndex: !!fileBox.value,\n\
+      fileIndexError: fileBox.error || '',\n\
       rows: sessionCache?.rows?.length || 0,\n\
       shards: sessionCache?.shards.size || 0,\n\
       chatMonths: chatMonthsRead.size,\n\

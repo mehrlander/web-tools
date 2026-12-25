@@ -7,7 +7,7 @@
 // trailer, with the PR body kept as a fallback.
 //
 // Two layers, tested separately:
-//   gh-fetch.js  branchSessions() walks each branch's recent commits and returns
+//   gh-fetch.js  branchesDatedSessions() walks each branch's recent commits and returns
 //                name -> session URL, in one GraphQL call for the whole repo.
 //   estate.js    openBranches attaches it to the row, branch trailer first.
 
@@ -36,7 +36,7 @@ const SESS = (id) => `https://claude.ai/code/session_${id}`;
 
 // A repo whose refs page as GraphQL returns them. `history` is the commit
 // bodies newest-first, each one's first parent the next, which is what
-// branchSessions walks.
+// lineSession walks.
 function fakeGH(pages) {
   const gh = Object.create(GH.prototype);
   gh.repo = 'acme/widget';
@@ -69,12 +69,12 @@ test('sessionIn keeps the digits of a real session id, not just its leading lett
 
 test('a branch trailer with a digit-bearing id resolves whole', async () => {
   const gh = fakeGH([[['feature', [`work\n\nClaude-Session: ${SESS('01AbC9xY')}`]]]]);
-  assert.deepEqual(await gh.branchSessions(), { feature: SESS('01AbC9xY') });
+  assert.deepEqual((await gh.branchesDatedSessions()).sessions, { feature: SESS('01AbC9xY') });
 });
 
 test('a branch resolves to the session in its own commit trailer', async () => {
   const gh = fakeGH([[['feature', [`work\n\nClaude-Session: ${SESS('AAA')}`]]]]);
-  assert.deepEqual(await gh.branchSessions(), { feature: SESS('AAA') });
+  assert.deepEqual((await gh.branchesDatedSessions()).sessions, { feature: SESS('AAA') });
 });
 
 test('a merge-commit tip does not hide the session below it', async () => {
@@ -85,7 +85,7 @@ test('a merge-commit tip does not hide the session below it', async () => {
     'Merge pull request #287 from acme/feature',
     `real work\n\nClaude-Session: ${SESS('BBB')}`,
   ]]]]);
-  assert.deepEqual(await gh.branchSessions(), { feature: SESS('BBB') });
+  assert.deepEqual((await gh.branchesDatedSessions()).sessions, { feature: SESS('BBB') });
 });
 
 test('the newest session wins when a branch spans several', async () => {
@@ -93,12 +93,12 @@ test('the newest session wins when a branch spans several', async () => {
     `later\n\nClaude-Session: ${SESS('NEW')}`,
     `earlier\n\nClaude-Session: ${SESS('OLD')}`,
   ]]]]);
-  assert.deepEqual(await gh.branchSessions(), { feature: SESS('NEW') });
+  assert.deepEqual((await gh.branchesDatedSessions()).sessions, { feature: SESS('NEW') });
 });
 
 test('a branch with no trailer anywhere is absent, not empty-stringed', async () => {
   const gh = fakeGH([[['human-branch', ['hand-written commit', 'another one']]]]);
-  assert.deepEqual(await gh.branchSessions(), {});
+  assert.deepEqual((await gh.branchesDatedSessions()).sessions, {});
 });
 
 test('pagination covers every page of refs', async () => {
@@ -106,7 +106,7 @@ test('pagination covers every page of refs', async () => {
     [['a', [`x\n\nClaude-Session: ${SESS('A')}`]]],
     [['b', [`y\n\nClaude-Session: ${SESS('B')}`]]],
   ]);
-  assert.deepEqual(await gh.branchSessions(), { a: SESS('A'), b: SESS('B') });
+  assert.deepEqual((await gh.branchesDatedSessions()).sessions, { a: SESS('A'), b: SESS('B') });
 });
 
 test('pulls() still lifts the session from the PR body', async () => {
@@ -205,7 +205,7 @@ test('no session anywhere leaves the row falsy, so the icon stays hidden', () =>
 });
 
 // ── the exact path: sessions off the compare the crawl already runs ─────────
-// branchSessions() walks ancestors and can drift into the default branch. The
+// The walk over a branch's ancestors and can drift into the default branch. The
 // crawl's compare returns exactly the commits the branch has and the default
 // does not, so sessions read there are exact. Measured, collecting ALL sessions
 // from an ancestor walk scores 55% precision at depth 8 and 19% at depth 40;

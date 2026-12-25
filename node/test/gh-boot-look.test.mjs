@@ -17,7 +17,8 @@ import { repoRoot } from '../repo-root.mjs';
 import { lift } from './lift.mjs';
 
 const SRC = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-const lookOnDemand = new Function(lift(SRC, 'LOOK_BOOT', 'lookOnDemand') + 'return lookOnDemand;')();
+const notes = [];
+const lookOnDemand = new Function('window', lift(SRC, 'LOOK_BOOT', 'lookOnDemand') + 'return lookOnDemand;')({ __note: (e, { why }) => notes.push(why) });
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -77,8 +78,15 @@ test('nor when the page fragment carries two look keys, which split on & would s
   }
 });
 
-test('Look still arrives when Land cannot be loaded', async () => {
-  const { loaded } = run('#show=x', ['kits/land.js']);
+test('Look still arrives when Land cannot be loaded, the failure is noted, and the next look link tries again', async () => {
+  const failing = ['kits/land.js'];
+  const { loaded, go } = run('#show=x', failing);
   await tick(); await tick();
   assert.deepEqual(loaded, ['kits/land.js', 'kits/look.js']);
+  assert.deepEqual(notes, ['A look link is shown without kits/land.js']);
+  failing.pop();
+  await go('#show=y');
+  assert.deepEqual(loaded.slice(2), ['kits/land.js', 'kits/look.js']);
+  await go('#show=z');
+  assert.equal(loaded.length, 4, 'and once it is there, no more');
 });
