@@ -6498,6 +6498,9 @@
   .shrink-3 {
     flex-shrink: 3;
   }
+  .shrink-\[3\] {
+    flex-shrink: 3;
+  }
   .shrink-\[4\] {
     flex-shrink: 4;
   }
@@ -6521,6 +6524,9 @@
   }
   .basis-2\/5 {
     flex-basis: calc(2 / 5 * 100%);
+  }
+  .basis-24 {
+    flex-basis: calc(var(--spacing) * 24);
   }
   .basis-40 {
     flex-basis: calc(var(--spacing) * 40);
@@ -13873,6 +13879,9 @@
     }
     .lg\:hidden {
       display: none;
+    }
+    .lg\:inline {
+      display: inline;
     }
     .lg\:inline-flex {
       display: inline-flex;
