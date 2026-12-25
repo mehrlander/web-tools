@@ -5834,6 +5834,8 @@
 
 ["comment","A page's button whose page no longer listens: the page's default.",[],[]],
 
+["comment","the browser empties it at the first wait",[],[]],
+
 ["comment",[
 "On the Stage view the bench takes it; anywhere else, on the launcher",
 "or not, the floor panel's Stage page opens on it (stageFloor). One",
@@ -6127,6 +6129,7 @@
 ],[],[]],
 
 ["comment",[
+"the browser empties it at the first wait",
 "AN ADDRESS IS A DESTINATION, NOT CONTENT. Tried before the intake, and",
 "only ever declined into it: pasteRoute answers false for everything it",
 "does not recognise, so the staging path below is unchanged for every",
@@ -10650,6 +10653,8 @@
 "call yet; the stager reads the key at mount or on the spot,",
 "opens, and clears it."
 ],[],[]],
+
+["comment","The same for a pasted errand result: the errand it answers.",[],[]],
 
 ["comment",[
 "WHAT A PASTE ALSO CARRIED, and could not take: the named,",
@@ -46928,21 +46933,15 @@
 "paste opens for a reader with no token and no access to any repo, which",
 "node/test/stage-gz-review.mjs holds with api.github.com blocked outright.",
 "",
-"Takes from: upload (drop-zone), a repo (the path-picker grab row here, or",
-"the + on Files rows while visiting a repo), #stage= links, and manifest",
-"stage.files seeds. Puts to: clipboard (the concatenated bundle), a repo",
-"(send), with bundle download as the clipboard's fallback. Reading is inline;",
-"it does not route through any repo's Files view.",
+"docs/stage.md says what goes in, how it is read and how it leaves.",
 "",
 "A staged item is one of two kinds. A REF ({repo, ref, path}) points at a",
 "file that already lives in a repo; the bundle fetches it and the transfer",
 "copies it. A LOCAL item ({local:true, name, bytes|text}) is a file dropped",
-"straight into the stage, its bytes held in memory. Both ride the one stage",
-"array and both flow through the one \"Copy to repo\" deposit: refs via",
-"gh.copyTo, local bytes via gh.saveBytes/save. Only a local BINARY is left",
-"out of the link: bytes gain nothing from gzip and inflate through base64,",
-"so they have to be sent to a repo instead. The manifest seed (stage.files)",
-"is refs either way, since it addresses files rather than carrying them.",
+"straight into the stage, its bytes held in memory. A send reads both kinds",
+"and writes them in one commit. Only a local BINARY is left out of the link:",
+"bytes gain nothing from gzip and inflate through base64, so they have to be",
+"sent to a repo instead.",
 "",
 "Grammar, both directions (StageLink.parseLink / StageLink.mint):",
 "",
@@ -46969,7 +46968,7 @@
 "(the branch page's add-file plus) to open the stage already aimed. This is",
 "the seed of a richer \"surface\" schema: the same {refs, commentary, mode}",
 "shape a manifest's stage block or a future surface file would carry."
-],[],[]],
+],["docs/stage.md"],[]],
 
 ["comment",[
 "The comparison's review-prompts panel: a fixed set of general review asks,",
@@ -47001,6 +47000,10 @@
 "rather than at load: this component registers during the bundle's boot,",
 "before a page's own gh.load chain has run."
 ],[],[]],
+
+["comment","owner/repo[@ref], and with the path the item's whole address.",[],[]],
+
+["comment","A change package's file name, from its branch: claude/fix-x -> fix-x.",[],[]],
 
 ["comment",[
 "Commentary encoding: a base64url'd JSON list of {label, ask}. UTF-8-safe",
@@ -47040,6 +47043,8 @@
 "since \"too big\" without a size is not actionable."
 ],[],[]],
 
+["comment","A payload that does not open throws, so an empty Stage is never the answer.",[],[]],
+
 ["comment",[
 "Split a hash/fragment into its '&'-joined key=value params. Paths in the",
 "stage spec URL-encode '&' (encodeURIComponent), so a literal '&' in the",
@@ -47056,6 +47061,8 @@
 "returns the whole object: { items, prompts }. parse() below is the refs-only",
 "projection for callers (the shell seed) that don't want commentary."
 ],[],[]],
+
+["comment","An address with no ':' left was encoded whole by what carried it.",[],[]],
 
 ["comment",[
 "A group is one address whose path half is a ','-joined list, so the",
@@ -47105,9 +47112,8 @@
 "deliberate consequence of the shared rule: an empty '#stage=' counts as a",
 "miss, so a truncated link that kept the fragment key but lost its value",
 "falls back to a populated ?stage= instead of silently staging nothing.",
-"The fragment itself still goes to parseLink raw, not through",
-"UrlParams.get: paths encode '&' as %26, which URLSearchParams would decode",
-"into a live delimiter."
+"Either way parseLink takes it raw, not through UrlParams.get: paths encode",
+"'&' as %26, which URLSearchParams would decode into a live delimiter."
 ],[],[]],
 
 ["comment",[
@@ -47164,10 +47170,8 @@
 ],[],[]],
 
 ["comment",[
-"Monotonic id source for local items, and module-scope because there are",
-"now two creators (the bench's own drop-zone and a host's app-wide drop).",
-"Per-mount counters would mint the same id twice, and `local:<id>` is the",
-"key the stage dedupes and reads by."
+"One id source for every local item, since `local:<id>` is the key the stage",
+"dedupes and reads by."
 ],[],[]],
 
 ["comment",[
@@ -47185,6 +47189,8 @@
 "GIT CHANGE HANDOFF ENVELOPE: an unauthenticated change package carrying",
 "metadata and a thin Git bundle. Recognized by schema git-change/1 and bundle payload."
 ],[],[]],
+
+["comment","The cheap test first: a large JSON file is not parsed to learn it is no package.",[],[]],
 
 ["comment",[
 "THE SNIFF ITSELF, split from the name so a base64 decode can ask what its",
@@ -47280,12 +47286,20 @@
 "One copy out of a spreadsheet puts three things on the clipboard at once",
 "(the cells as tab-separated text, the same cells as an HTML table, and a",
 "picture of the range), and the platform hands all three to the paste",
-"event.",
+"event. Several files are several files: only a text flavor is left out for",
+"a file of its own type.",
 "",
 "Only `text/*` and `application/json` can be read as strings; everything",
-"else arrives through `files`, which is why the two are gathered",
-"separately and then deduped by type."
+"else arrives through `files`."
 ],[],[]],
+
+["comment",[
+"WHAT A DROP OR A PASTE CARRIES, taken out of its event at once: the browser",
+"empties a DataTransfer when the handler first waits for anything, so a",
+"handler that has to wait captures first and hands this on in its place."
+],[],[]],
+
+["comment","a drag carrying no text flavor",[],[]],
 
 ["comment",[
 "What a flavor should be called once staged. A file keeps its own name",
@@ -47319,7 +47333,11 @@
 "EVERY INTAKE APPENDS, and where an item lands is irrelevant: the reader",
 "picks its other side by NAME (compareWith) rather than by position. An",
 "intake that took a position instead would be fusing a paste with a",
-"selection, which is the one thing an intake must not decide."
+"selection, which is the one thing an intake must not decide.",
+"",
+"Two local files never share a name, since the name is where each lands: a",
+"taken one is numbered, and the same text under the same name is the file",
+"already staged."
 ],[],[]],
 
 ["comment",[
@@ -47372,17 +47390,14 @@
 ],[],[]],
 
 ["comment",[
-"THE ONE FOLD. Every intake ends here: the bench's drop-zone, a paste",
+"THE ONE FOLD. Every intake ends here: a drop on the bench, a paste",
 "flavor, a host's app-wide drop. Returns the items it added, so a caller",
 "can open the reader on a single arrival and stay quiet about a batch."
 ],[],[]],
 
 ["comment",[
-"Dispatch on BYTES, not on a name. It used to read `d.file || d.name`,",
-"which was true of every caller at the time and stopped being safe the",
-"moment a text flavor wanted to arrive under a name of its own",
-"(text/html as .html rather than sniffed): that paste took the binary",
-"branch and made an item with a name, no bytes, and nothing to show."
+"Dispatch on BYTES, not on a name: a text flavor has a name of its own too",
+"(text/html arrives as .html rather than sniffed)."
 ],[],[]],
 
 ["comment",[
@@ -47395,6 +47410,8 @@
 "A SIGNED ERRAND RESULT names its errand, so it is staged as that",
 "errand's file and the errand panel is told, wherever it was pasted."
 ],[],[]],
+
+["comment","On the store, as `focus` below is: the Stage may not be mounted yet.",[],[]],
 
 ["comment",[
 "Text that reads entirely as stage refs, one per line, stages those",
@@ -47421,21 +47438,18 @@
 "caller learns what landed and can act on it."
 ],[],[]],
 
-["comment","a drag carrying no text flavor",[],[]],
-
 ["comment",[
-"One flavor staged. A file goes through takeFile so its bytes are read;",
-"a text flavor goes through take, which is what keeps ref lines staging as",
-"refs rather than as a text file. A named flavor passes its name, which is",
-"how text/html arrives as .html instead of being sniffed."
+"One flavor staged, under the name its pill has. A file goes through takeFile",
+"so its bytes are read; a text flavor goes through take, which stages ref",
+"lines as refs. Plain text has only a sniffed name, unless this module made it."
 ],[],[]],
 
 ["comment",[
 "EVERY FLAVOR A PASTE CARRIED, named, THE TAKEN ONE INCLUDED. Dropping it",
 "would make the bar an ADD list, and choosing between two readings of one",
 "copy is the commoner want. The bench derives each chip's state from the",
-"stage itself, which is what keeps a chip honest when the item is removed",
-"from the list below it."
+"stage itself, by the name, so no two share one, and one an earlier file",
+"holds is given only to that file pasted again."
 ],[],[]],
 
 ["comment",[
@@ -47455,12 +47469,6 @@
 "The field keeps text/plain natively, so nothing here is staged and every",
 "flavor shows unticked. Listing the one the field took is not a lie: it",
 "says what the copy held, which is the bar's other job."
-],[],[]],
-
-["comment",[
-"The primary is what the handler took before it could see the others (a",
-"file if there was one, else the plain text), so a paste that used to",
-"work is unchanged and the rest is a choice."
 ],[],[]],
 
 ["comment",[
@@ -47493,6 +47501,11 @@
 ],[],[]],
 
 ["comment",[
+"Taken: the files if there are any, as a drop's are, else the plain text.",
+"The rest is a choice on the bar."
+],[],[]],
+
+["comment",[
 "── WHAT THE TRANSFORM WORKBENCH COULD DO WITH A STAGED ITEM ──────────────",
 "",
 "Returns 'bundle', 'rows', 'fn', 'workbook', or '' for nothing. The recognition rides",
@@ -47512,7 +47525,10 @@
 "A WORKBOOK is the fourth, and the only one held as bytes. It opens in the",
 "reader as the Sheet view, which shows the workbook as Excel draws it; the",
 "workbench is the other half, where its sheets become rows to profile,",
-"pivot and transform. Each sheet arrives as its own batch (openTransform)."
+"pivot and transform. Each sheet arrives as its own batch (openTransform).",
+"",
+"Kept by item, since the rows ask at every draw and the answer can take a",
+"parse; a rename or new text asks again."
 ],[],[]],
 
 ["comment",[
@@ -47646,8 +47662,9 @@
 ],[],[]],
 
 ["comment",[
-"For the reader's screen only: half the indentation fits a phone. A copy, a",
-"download, a comparison and a prompt take the file's own text."
+"For code on the reader's screen only: half the indentation fits a phone. In",
+"a document the spaces carry meaning, and a copy, a download, a comparison",
+"and a prompt take the file's own text."
 ],[],[]],
 
 ["comment",[
@@ -47666,6 +47683,11 @@
 "The local rows' image peeks, bytes to object URL (see localPeek). Apart",
 "from `thumbs` because closing the paste bar revokes those, and a staged",
 "image stays on its row after the bar is gone."
+],[],[]],
+
+["comment",[
+"The change package last parsed, and Search's last answer: both are asked",
+"for again at every draw. Out here, so that keeping them draws nothing."
 ],[],[]],
 
 ["comment",[
@@ -47690,9 +47712,8 @@
 "window: a docked reader can narrow the view without changing",
 "the viewport. Below 42rem the old single-column flow remains;",
 "above it the shared drag-splitter handle gets a real track between",
-"the two panes. The fluid default reproduces the former 22rem,",
-"26rem and 30rem aside at the three documented thresholds, while",
-"--stage-aside-width records a reader's own allocation."
+"the two panes, and --stage-aside-width records a reader's own",
+"allocation."
 ],[],[]],
 
 ["comment","Browse-to-add, the click path for the whole-page drop.",[],[]],
@@ -47890,9 +47911,7 @@
 "without the wrap.",
 "Attach and Paste put material DIRECTLY into this list;",
 "everything under Add is a finder over repo files that",
-"happens to end in the same place. They sat in the Add",
-"header on that resemblance, which put the two controls",
-"that need no search behind the heading for searching."
+"happens to end in the same place."
 ],[],[]],
 
 ["comment",[
@@ -48048,8 +48067,7 @@
 ],[],[]],
 
 ["comment",[
-"The one line the removed drop box is replaced by: where",
-"the items will appear, saying what puts them there. A",
+"Where the items will appear, saying what puts them there. A",
 "tap pastes, as the clipboard button above does, since",
 "an empty box reads as the place to put something."
 ],[],[]],
@@ -48345,6 +48363,8 @@
 "header toggles; the list scrolls inside its box"
 ],[],[]],
 
+["comment","the repositories whose commits did not read: { text, tip }",[],[]],
+
 ["comment",[
 "── Add: three panes ───────────────────────────────────────────────",
 "Browse (addScope), Recent (pillSel), Search (addQ). Each pane owns its",
@@ -48358,9 +48378,9 @@
 "direction: descending into a repo loads its tree, and the deep search",
 "loads whatever is still missing. Sharing the cache is what makes the",
 "escalation get cheaper the more you have browsed.",
-"{repo: {paths:[…], truncated:bool}}",
-"{repo: why its last read failed}; cleared by a read that works",
-"repo whose tree is in flight (descent)",
+"{repo@ref: {paths:[…], truncated:bool}}",
+"{repo@ref: why its last read failed}; cleared by a read that works",
+"{repo@ref: the read in flight}",
 "the escalation is in flight (all remaining repos)",
 "staged-item indexes for the compare shown NOW",
 "One resolved compare per BUILT slide of the COMPARISON deck, keyed by",
@@ -48368,6 +48388,13 @@
 "is its own, so this is what keeps them from racing over the fields",
 "above. Emptied with the deck; a released slide drops its entry with it."
 ],[],[]],
+
+["comment",[
+"the two items last compared, by key, for the link",
+"openCompare is between its tap and its deck"
+],[],[]],
+
+["comment","the set the reader's deck was built for",[],[]],
 
 ["comment","[{t:'ctx'|'add'|'del', line}] | null",[],[]],
 
@@ -48384,8 +48411,7 @@
 ["comment",[
 "destination after any inbox resolution, for the label",
 "repo -> box|null, one manifest read per repo per session",
-"Errands: what the courier can fetch from a page no session reaches.",
-"Lazily loaded, because an unopened panel should cost no request."
+"Errands: what a session needs this browser for."
 ],[],[]],
 
 ["comment","every open errand, normalized by kits/errands.js, plus card state",[],[]],
@@ -48393,7 +48419,6 @@
 ["comment",[
 "the card a ?errand= link opened",
 "the errand tab picked by hand; a new focus clears it",
-"what the last deposit did, read by an errand's send-and-close",
 "The courier intake: this window opened as a popup by the courier",
 "bookmarklet, receiving a page's material by postMessage. Plain data",
 "only; the opener window is never held in reactive state.",
@@ -48421,8 +48446,9 @@
 
 ["comment",[
 "was the engine live when the keyboard opened?",
-"The concatenated block and its content cache (keyed by itemKey, so a",
-"remove/re-add never refetches). Rebuilt whenever the stage changes."
+"The staged repository files' text by itemKey, so a remove and re-add",
+"reads nothing again, and the reason for each that did not read. The",
+"concatenated block is made from them when it is asked for."
 ],[],[]],
 
 ["comment",[
@@ -48474,8 +48500,8 @@
 ],[],[]],
 
 ["comment",[
-"Keep the concatenated block in step with the stage. Newly-added",
-"items fetch once (cache); removed items just drop out of the join."
+"Each staged file is read as it arrives, so that Copy has its text in",
+"the tap itself: Safari refuses a clipboard write after a read."
 ],[],[]],
 
 ["comment",[
@@ -48553,11 +48579,29 @@
 "would never be set by the time it read it."
 ],[],[]],
 
+["comment","named as a package and not one: the card shows dashes",[],[]],
+
+["comment","from here on, whatever stops it is the package's fault",[],[]],
+
+["comment","another package is staged by now",[],[]],
+
+["comment",[
+"ONE COPY for every control here: io.copy, a toast that says what it did,",
+"and `flag`, the field a button draws its check from."
+],[],[]],
+
 ["comment","The base is read where the commit lands, whatever repo is on screen.",[],[]],
 
 ["comment",[
 "A deleted path has a null sha, and a file that only moved has a",
 "sha and no bytes: its blob is in the repo already."
+],[],[]],
+
+["comment","createPull asks for the default branch when there is none",[],[]],
+
+["comment",[
+"The commit has landed by now, so a refused pull request is said",
+"beside it and not as a failed apply."
 ],[],[]],
 
 ["comment",[
@@ -48574,6 +48618,8 @@
 "file here is to see it. A batch does not, because a modal over a set",
 "nobody has seen listed is the wrong first look at it."
 ],[],[]],
+
+["comment","before any await empties it",[],[]],
 
 ["comment","let the same file re-trigger a change next time",[],[]],
 
@@ -48597,9 +48643,9 @@
 
 ["comment",[
 "The destination repo's declared inbox, read from ITS manifest (the",
-"receiver owns the landing spot). Cached per repo for the session, and",
-"failure-tolerant: no manifest, no inbox, no problem, the deposit lands",
-"at the root as it always did."
+"receiver owns the landing spot). Cached per repo for the session. No",
+"manifest is no inbox, and the deposit lands at the root; a manifest",
+"that did not read stops the send, which says so."
 ],[],[]],
 
 ["comment",[
@@ -48672,7 +48718,7 @@
 
 ["comment","404: that folder does not exist yet",[],[]],
 
-["comment","One closed since the listing is gone; one that would not load is said.",[],[]],
+["comment","One closed since the listing is a 404, and gone; one that would not load is said.",[],[]],
 
 ["comment",[
 "A read opened by its own link is previewed on arrival: nothing is",
@@ -48701,7 +48747,10 @@
 
 ["comment","A step-form errand's page, on the bundle this Stage runs (?use=).",[],[]],
 
-["comment","the script is the form page itself",[],[]],
+["comment",[
+"Whether a person runs this errand's script from its card. One that files",
+"its own result, or runs as a job, runs elsewhere, and the card says where."
+],[],[]],
 
 ["comment",[
 "The copy puts the errand's id in, so a signed envelope names it; the",
@@ -48714,8 +48763,8 @@
 ],[],[]],
 
 ["comment",[
-"The staged text an errand is graded against: the items a signed result",
-"tagged for it when there are any, else every untagged text item."
+"What an errand is graded on and sent: the items a signed result tagged",
+"for it when there are any, else every local item no errand has claimed."
 ],[],[]],
 
 ["comment",[
@@ -48759,14 +48808,10 @@
 ["comment",[
 "A query, not $refs: the x-ref sits on the picker's own x-data root,",
 "which registers it in the picker's scope, so this.$refs.destPicker is",
-"undefined here and the label was never set (measured 2026-09-23)."
+"undefined here."
 ],[],[]],
 
-["comment",[
-"Size only. The count was here too, and it was the third copy on screen",
-"(the Staged label and the group row both carry it), so at narrow widths",
-"the truncation ate the one fact that appears nowhere else."
-],[],[]],
+["comment","Size only: the count is on the Staged label and on each group's row.",[],[]],
 
 ["comment",[
 "A staged item's GitHub home. An unspecified ref becomes HEAD in the URL",
@@ -48785,13 +48830,6 @@
 ],[],[]],
 
 ["comment","The label a bundle block carries; local items have no ref to name.",[],[]],
-
-["comment",[
-"A file or a block of text arrived from the drop-zone. The decision is",
-"the shared intake's (window.StageIntake.take): a file whose bytes read",
-"as text becomes a local TEXT item, text that reads entirely as stage",
-"refs stages those refs, anything else is prose."
-],[],[]],
 
 ["comment",[
 "OPEN ON WHAT JUST ARRIVED. A host that takes a drop from outside the",
@@ -48830,14 +48868,6 @@
 "from here the two are indistinguishable. So it says what happened",
 "rather than guessing why. A read that throws still lands in the catch,",
 "which is a real failure and keeps the error colour."
-],[],[]],
-
-["comment",[
-"── THE TRANSFORM DOOR ────────────────────────────────────────────────",
-"",
-"The workbench boots on every load, since the pre-build globs",
-"lib/alpineComponents, so nothing here has to fetch it. What it lacked",
-"was a way in from the app. This is that door."
 ],[],[]],
 
 ["comment",[
@@ -48884,9 +48914,7 @@
 
 ["comment",[
 "LOOKED FOR UNTIL IT APPEARS, not after one tick. The deck builds",
-"its slide on a later frame than open() returns, so a single",
-"$nextTick found nothing and closed a workbench that was about to",
-"mount (measured 2026-10-23: present at 100 ms, absent at the tick).",
+"its slide on a later frame than open() returns.",
 "Bounded at about two seconds, after which not mounting is real."
 ],[],[]],
 
@@ -48925,12 +48953,8 @@
 ],[],[]],
 
 ["comment",[
-"THE WORKBENCH ITSELF, named here so the app's pre-build reaches it.",
-"dist/app.js holds only the lib files the app names, and until this",
-"line nothing named this one, so every door into the workbench from",
-"the Stage closed on \"not loaded\" (found 2026-10-23, when",
-"node/render/scenarios/stage-transform-chip.mjs reported open: false).",
-"The load is a no-op when the bundle carries it."
+"Named here so the app's pre-build reaches it: dist/app.js holds only",
+"the lib files the app names. A no-op when the bundle carries it."
 ],[],[]],
 
 ["comment",[
@@ -48987,17 +49011,10 @@
 
 ["comment",[
 "WHAT A CONVERSION LANDS AS: a file on the stage AND a pill on the bar,",
-"and no jump to the reader. Opening it was the first shape and it was",
-"wrong twice over: it takes the screen away from the bar you were working",
-"in, and it answers a question (\"what does this look like\") that was not",
-"the one asked (\"give me this version\").",
-"",
-"The pill is the answer instead. The bar stops meaning \"what the",
-"clipboard held\" and starts meaning \"what this paste has produced\", which",
-"is the more useful reading and the one that makes a conversion",
-"composable: the markdown that just landed has its own Copy and its own",
-"Base64, so a second step costs a tap rather than a trip through the",
-"staged list.",
+"and no jump to the reader, which would take the screen away from the bar",
+"you are working in. The bar says what this paste has produced, so a",
+"conversion can be converted again: the markdown that just landed has its",
+"own Copy and its own Base64.",
 "",
 "Written to the store rather than through the setter, since the setter is",
 "the reader's own assignment and this is an append to what the paste",
@@ -49012,11 +49029,7 @@
 "conversion is what it should now be showing."
 ],[],[]],
 
-["comment",[
-"io.copy rather than navigator.clipboard: it owns the focus wait, the",
-"insecure-context fallback and the legacy DOM path, and this shell",
-"preloads it at boot for the paste button anyway."
-],[],[]],
+["comment","the name it was staged under",[],[]],
 
 ["comment",[
 "── THE MARKDOWN CONVERSION, which the host has to load for ────────────",
@@ -49189,7 +49202,10 @@
 "between writing a sentence and writing three words."
 ],[],[]],
 
-["comment","a note takes no note of its own",[],[]],
+["comment",[
+"a note takes no note of its own",
+"the one open on another row"
+],[],[]],
 
 ["comment",[
 "Commit is idempotent and safe to call twice, like commitRename. An",
@@ -49449,9 +49465,7 @@
 ["comment",[
 "Manifest seeding: entries are bare paths (\"lib/foo.js\", this repo at",
 "its default branch) or qualified refs (\"owner/repo[@ref]:path\"). Only",
-"an empty stage is seeded: a working set the user built wins. The",
-"destination field is left empty on purpose (empty dir = root); targets",
-"stay as datalist suggestions."
+"an empty stage is seeded: a working set the user built wins."
 ],[],[]],
 
 ["comment",[
@@ -49471,6 +49485,8 @@
 "the paste it offers. A bound note moves to the new item, renamed with",
 "it, as commitRename carries one."
 ],[],[]],
+
+["comment","the original it replaces gives the name up",[],[]],
 
 ["comment",[
 "── The reader: a swipe-deck takeover ─────────────────────────────",
@@ -49845,11 +49861,9 @@
 ],[],[]],
 
 ["comment",[
-"NO DOOR TO THE SIDEBAR. The header held one until 2026-10-21, as",
-"kits/file-deck.js did until 2026-09-07, and it went for the same",
-"reason: the reader still announces (_rSay), so the sidebar is aimed",
-"at the file in front of you whenever the floating button opens it,",
-"and the door was a second way to the same place.",
+"No door to the sidebar: the reader announces what it shows (_rSay), so",
+"the floating button opens it aimed at the file in front of you.",
+"",
 "── THE VIEWER'S OWN CHROME, carried by THIS header ────────────────",
 "",
 "The viewer is mounted with `identify: false`, so it draws no header",
@@ -49865,20 +49879,15 @@
 ],[],[]],
 
 ["comment",[
-"THE READING IS NAMED, NOT ONLY DRAWN. Until 2026-10-23 this was an",
-"icon button showing the current mode's glyph, which on a workbook",
-"is the Excel logo: it read as \"this is an Excel file\", and a",
-"reader looking for the Grid or the Structure reading did not find",
-"them behind it. The label says which reading is on screen and the",
-"caret says there are others."
+"THE READING IS NAMED, NOT ONLY DRAWN: a workbook's mode glyph is the",
+"Excel logo, which reads as \"this is an Excel file\" and not as a",
+"choice. The caret says there are others."
 ],[],[]],
 
 ["comment",[
 "SHARE, ONE TAP. A workbook is shared from the Structure reading's",
-"Overview, which sat behind the reading menu under a name that says",
-"nothing about sharing; the first reader to look for it did not",
-"find it. Offered while another reading is on screen, since on the",
-"Overview it would point at itself."
+"Overview, which the reading menu does not say. Offered while another",
+"reading is on screen, since on the Overview it would point at itself."
 ],[],[]],
 
 ["comment",[
@@ -49949,19 +49958,13 @@
 "AFTER the viewer has the file, not before. Its modes, its links and",
 "its byte size are all answers it can only give once it has fetched,",
 "and this deck's header is where all three are now shown, so the",
-"header has to be built again at exactly this moment. A poll was the",
-"first attempt and it was the wrong shape: `show` already resolves",
-"here, which is the event that was being polled for."
+"header has to be built again at exactly this moment."
 ],[],[]],
 
 ["comment",[
-"THE SIZE ARRIVES LATER THAN THE FILE, and still does. `show()`",
-"now waits for the mode module's `after()` to settle, so most of",
-"what a module produces is there by the line above; the image",
-"module's is not, because it reports the pixel size from an",
-"`img.onload` that its own promise does not await. That is the one",
-"fact the viewer alone knows, and a subtitle built without it says",
-"only the repo.",
+"AN IMAGE'S SIZE ARRIVES LATER THAN THE FILE: the image module reports",
+"it from an `img.onload` that `show()` does not await, and it is the",
+"one fact the viewer alone knows.",
 "",
 "A narrow effect rather than another sync: it reads `meta` and",
 "nothing else, so it re-runs when that lands and never because",
@@ -50000,7 +50003,7 @@
 "shared fields did to three concurrent builders."
 ],[],[]],
 
-["comment","backed out while loading",[],[]],
+["comment","Backed out while loading, or drawn again since: the later drawing stands.",[],[]],
 
 ["comment",[
 "Stored BEFORE the sync, since the sync publishes from this map and",
@@ -50152,7 +50155,7 @@
 
 ["comment",[
 "409 is GitHub's answer for a repo with no commits. Any other failure",
-"is kept out of the cache, so opening the repo again reads it again."
+"is kept apart from an empty tree and asked again next time."
 ],[],[]],
 
 ["comment",[
@@ -50190,6 +50193,11 @@
 ],[],[]],
 
 ["comment",[
+"Every match, best first, worked out once a letter however often the",
+"template asks."
+],[],[]],
+
+["comment",[
 "The reads that failed behind the pane showing: Browse's own repo, or any",
 "repo Search has to go without."
 ],[],[]],
@@ -50218,24 +50226,25 @@
 ],[],[]],
 
 ["comment",[
-"A diff intent rides the link when this stage HAS been diffed,",
-"which with no Diff tab to be showing is the honest signal.",
-"The reading rides out as it rode in: what you were comparing",
-"against, and how you were reading it. Without these the recipient",
-"got the right refs pointed at the wrong pair."
+"The pair last compared rides at the head of the set, since a diff link",
+"opens on the first file against the next; `cmp` names the second where",
+"it has an address. A local file set against one of several repository",
+"files cannot be put next to it, so that link carries no comparison."
+],[],[]],
+
+["comment",[
+"Every staged repository file whose text is not held yet, read. A forced",
+"read goes past the browser's HTTP cache (GH.FRESH), so the declared",
+"re-read returns what GitHub holds now. What did not read is asked for",
+"again at the next copy."
 ],[],[]],
 
 ["comment",[
 "The staged files spliced into one block, each under a `// === key ===`",
-"header. Refs fetch (cached per item, so only new refs hit the network);",
-"local text is inlined; a local binary shows a note, not bytes."
+"header, as they are now. A local binary shows a note, not bytes."
 ],[],[]],
 
-["comment",[
-"A forced build reads past the browser's HTTP cache (GH.FRESH), so",
-"the declared re-read returns what GitHub holds now. A failure is",
-"not cached: a comparison reads this cache as the file's text."
-],[],[]],
+["comment","The block out, by either door, saying which files it lacks.",[],[]],
 
 ["comment",[
 "\"owner/repo\", \"owner/repo:dir\", or \"owner/repo@ref:dir\". No dir = root,",
@@ -50365,9 +50374,6 @@
 ["comment",[
 "Two-tap confirm: first tap arms for 3s, second deposits. Cross-repo",
 "write with the viewer's token, so the extra gesture stays deliberate.",
-"Refs copy grouped by source repo@ref via gh.copyTo; local files write",
-"their held bytes via gh.saveBytes/save. Both land in dest.dir (root when",
-"empty) under their basenames, on the destination's default branch.",
 "One commit needs one message, where the Contents API took one per file.",
 "The subject says what landed and where; the body names each path, since",
 "that list is the thing the per-file messages used to carry and the only",
@@ -50399,25 +50405,15 @@
 ],[],[]],
 
 ["comment",[
-"commitFiles is gh-transfer's, whatever is staged; the base64 encoder",
-"it takes is gh-store's and is only needed for a pasted file, since a",
-"ref arrives base64 from getRaw. Both live on the GH the deposit",
-"writes through, the class as much as the instance."
+"Items to a resolved destination, in one commit: { ok, failures }, or null",
+"when nothing was written. ONE COMMIT FOR THE WHOLE DEPOSIT, which is why",
+"every source is read before anything is written: a set that landed file",
+"by file would leave half of itself behind when one read failed late."
 ],[],[]],
 
 ["comment",[
-"ONE COMMIT FOR THE WHOLE DEPOSIT, which is why the reads all happen",
-"before any write. Sending eight files used to make eight commits at",
-"the destination (one Contents PUT each, plus one more per local",
-"file through save/saveBytes), so a deposit read as a burst in the",
-"history rather than as the one thing it was. Everything is gathered",
-"as base64 first, refs by reading the source and locals from the",
-"bytes already in hand, then landed by gh.commitFiles."
-],[],[]],
-
-["comment",[
-"A source that cannot be read is reported and left out, the",
-"same tolerance copyTo had. The WRITE is what became atomic."
+"A dropped file goes as the bytes it came in: its text has lost",
+"any byte-order mark, which Windows PowerShell needs."
 ],[],[]]
 ]],
 ["lib/alpineComponents/state-view.js",[
@@ -160622,6 +160618,15 @@
 "deepest scrollable descendant and prove it actually moves."
 ],[],[]]
 ]],
+["node/test/stage-set.test.mjs",[
+["header",[
+"The Stage's working set on the shared fake GitHub: what arrives and under",
+"what name, the deposit, an errand sent from its card, the block copied out,",
+"the link, and what each says when a read fails. stage.test.mjs holds the rest."
+],[],[]],
+
+["comment","A DataTransfer is empty once its event has ended, which is the first await.",[],[]]
+]],
 ["node/test/stage-split-drag.mjs",[
 ["header",[
 "Stage's two-pane desktop layout uses the house splitter and collapses back to",
@@ -161273,6 +161278,8 @@
 ["comment","The address stays readable: a person can see what it points at.",[],[]],
 
 ["comment","What init() does with a link, without needing a real location.",[],[]],
+
+["comment","The second file against the last, and the reader closed again.",[],[]],
 
 ["comment","The shape the branch page's add-file plus mints: repo@branch:dir.",[],[]],
 

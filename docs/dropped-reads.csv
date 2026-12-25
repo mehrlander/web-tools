@@ -40,7 +40,6 @@ lib/alpineComponents/ref-picker.js,1
 lib/alpineComponents/ref-switch.js,3
 lib/alpineComponents/repo.js,2
 lib/alpineComponents/repos-view.js,3
-lib/alpineComponents/stage.js,3
 lib/alpineComponents/state-view.js,5
 lib/alpineComponents/tools.js,2
 lib/alpineComponents/user-call-form.js,7

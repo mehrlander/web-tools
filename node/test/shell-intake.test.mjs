@@ -27,7 +27,7 @@ function wired({ view = 'repos', added = [{ name: 'one.md' }] } = {}) {
   win.dispatchEvent = (e) => { (win.announced ||= []).push(e.detail?.active); return true; };
   const { shell, history, location, toasts } = makeShell({ browserStore: { repo: '' }, win });
   const calls = [];
-  win.StageIntake = {
+  win.StageIntake = { capture: (dt) => dt,
     takePaste: async (cd, opts) => { calls.push({ kind: 'takePaste', cd, opts }); return { added, offers: [] }; },
     takeDrop: async (dt) => { calls.push({ kind: 'takeDrop', dt }); return added; },
     focus: (it) => { calls.push({ kind: 'focus', it }); },
@@ -532,7 +532,7 @@ function withClipboard(result, { view = 'map' } = {}) {
     if (result instanceof Error) throw result;
     return result.length ? [{ kind: 'text', type: 'text/plain', text: 'ordinary text' }] : [];
   } };
-  win.StageIntake = {
+  win.StageIntake = { capture: (dt) => dt,
     takeFlavors: async (flavors) => { takes.push(flavors); return { added: result, offers: [] }; },
     focus: (it) => focused.push(it),
   };
@@ -694,7 +694,7 @@ function withParked(flavors, { added = [{ name: 'one.md' }], view = 'landing' } 
   const focused = [];
   const calls = [];
   win.StageHandoff = { drain: () => flavors };
-  win.StageIntake = {
+  win.StageIntake = { capture: (dt) => dt,
     takeFlavors: async (fl) => { calls.push(fl); return { added, offers: [] }; },
     focus: (it) => focused.push(it),
   };

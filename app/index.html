@@ -8679,6 +8679,7 @@ function app(){ searchViewRedirect(); return {
       }
       how = 'go';
     }
+    const drop = window.StageIntake.capture(dt);   // the browser empties it at the first wait
     const route = how === 'stage' ? null : this.droppedRoute(dt);
     if (route) { await this.openLinkRoute(route); return; }
     if (how !== 'stage') {
@@ -8688,7 +8689,7 @@ function app(){ searchViewRedirect(); return {
       if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'drop', 'auto', intake)) return;
       if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(dt, intake), { source: 'drop', intake })) return;
     }
-    const added = await window.StageIntake.takeDrop(dt);
+    const added = await window.StageIntake.takeDrop(drop);
     if (!added.length) return;
     // On the Stage view the bench takes it; anywhere else, on the launcher
     // or not, the floor panel's Stage page opens on it (stageFloor). One
@@ -9152,6 +9153,7 @@ function app(){ searchViewRedirect(); return {
       }
       e.preventDefault();
       const intake = this.captureCorrespondence();
+      const paste = window.StageIntake.capture(cd);   // the browser empties it at the first wait
       // AN ADDRESS IS A DESTINATION, NOT CONTENT. Tried before the intake, and
       // only ever declined into it: pasteRoute answers false for everything it
       // does not recognise, so the staging path below is unchanged for every
@@ -9166,7 +9168,7 @@ function app(){ searchViewRedirect(); return {
       const hasFileItems = Array.from(cd.items || []).some(item => item.kind === 'file');
       if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'paste', 'auto', intake)) return;
       if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(cd, intake), { intake })) return;
-      const { added } = await window.StageIntake.takePaste(cd);
+      const { added } = await window.StageIntake.takePaste(paste);
       if (!added.length || onStage) return;
       // Off the Stage the paste is also a navigation, the way a drop is: it
       // went somewhere, and the somewhere is worth being shown. One item opens

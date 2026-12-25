@@ -14,7 +14,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sourceAndRemote, githubOver } from './scratch-git.mjs';
-import { makeWindow, startAlpine, tick, deckGeometry, withBase64, GH_BASE64, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, deckGeometry, withBase64, GH_BASE64, repoRoot } from './bootstrap.mjs';
 
 const calls = [];
 const noRepo = async () => { throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); };
@@ -30,7 +30,7 @@ class FakeGH {
   async get(path) {
     // One repo that always 404s, so a failing read has a fixture: the reader
     // has to open on it rather than refuse, or its position counter lies.
-    if (this.repo === 'me/missing') throw Object.assign(new Error('404'), { status: 404 });
+    if (this.repo === 'me/missing' || path === '.web-tools.json') throw Object.assign(new Error('404'), { status: 404 });
     return { text: 'CONTENT ' + this.repo + ':' + path, sha: 'x' };
   }
   async recentFiles() {
@@ -163,7 +163,9 @@ const realSrcGh = data.srcGh;
 // so its bare `navigator` is window.navigator, not Node's globalThis.navigator
 // — stub it there so copyDiff/copyPrompt are exercisable without a real clipboard.
 const clipWrites = [];
-window.navigator.clipboard = { writeText: async (t) => { clipWrites.push(t); } };
+const io = { copy: async (t) => { clipWrites.push(t); return true; }, save: (data, name, type) => { saved.push({ data, name, type }); } };
+const saved = [];
+window.io = io;
 
 test('mounts with no startup warnings or errors', () => {
   assert.deepEqual(problems, []);
@@ -1353,9 +1355,7 @@ test('the same paste twice is quiet, because the chips just show as ticked', asy
   await paste(cd);
   assert.equal(data.offers.every(o => data.flavorStaged(o)), true,
     'the bar says both are on the stage rather than going blank, which read as "nothing here"');
-  assert.equal(data.localItems.length, 3,
-    'the primary is re-staged, which every repeated paste has always done: the old bar filter '
-    + 'kept only the BAR quiet, never the stage');
+  assert.equal(data.localItems.length, 2, 'and the text already staged is not staged a second time');
 });
 
 // ---- the paste fold is the intake's, so it works with no bench mounted ----
@@ -1681,8 +1681,7 @@ test('a real deposit preserves empty repository, text and binary files beside no
     assert.equal(requests.filter(r => r.path === 'git/commits').length, 1, 'the five files share one commit');
     assert.equal(requests.filter(r => r.method === 'PATCH').length, 1, 'the destination branch advances once');
     assert.ok(requests.filter(r => r.method === 'POST' || r.method === 'PATCH').every(r => r.repo === 'me/dest'));
-    assert.deepEqual(plain_(data.lastSend), { ok: 5, total: 6, failures: 1, sha: 'c0ffee1' });
-    assert.match(data.sendStatus, /^5\/6 copied to me\/dest:pkg in c0ffee1$/);
+    assert.equal(data.sendStatus, '5/6 copied to me/dest:pkg in c0ffee1; not read: pkg/gone.txt');
   } finally {
     store.gh = previousGh;
     data.sendArmed = false;
@@ -1983,11 +1982,11 @@ test('a repo whose tree could not be read says so, and is read again', async () 
     githubReq = failing(0, 'Load failed');
     await data.enter('me/open', '', '');
     assert.equal(data.addEmpty, '', 'not "This folder is empty."');
-    assert.equal(data.addErr, 'Could not read me/open: Load failed');
+    assert.equal(data.addErr, 'Could not read me/open: GitHub did not answer');
     data.addTab = 'search'; data.addQ = 'alpha';
     await data.loadAllTrees();
     assert.equal(data.addEmpty, '', 'not "No matching files."');
-    assert.equal(data.addErr, 'Could not read me/open: Load failed\nCould not read me/fav: Load failed');
+    assert.equal(data.addErr, 'Could not read me/open: GitHub did not answer\nCould not read me/fav: GitHub did not answer');
 
     githubReq = async () => ({ tree: [{ type: 'blob', path: 'lib/alpha.js' }] });
     await data.loadAllTrees();
@@ -2069,7 +2068,7 @@ test('a file that failed to load is not compared as if its error were its text',
     { local: true, id: 612, name: 'b.md', isText: true, text: 'b' },
   ];
   await data.ensureBundle();
-  assert.match(data.bundleText, /^\/\/ === me\/missing:a\.md ===\n\/\/ Could not read me\/missing:a\.md: 404\n/);
+  assert.match(data.bundleText, /^\/\/ === me\/missing:a\.md ===\n\/\/ Could not read me\/missing:a\.md: GitHub has no such file/);
   data.diffA = 0; data.diffB = 1;
   await data.runDiff();
   assert.equal(data.diffRows, null);
@@ -3253,16 +3252,20 @@ test('copyLink carries the reading back out', async () => {
                  { repo: 'me/a', ref: 'main', path: 'mid.md' },
                  { repo: 'me/a', ref: 'main', path: 'last.md' }];
   await tick(2);
-  data.compareKey = data.itemKey(data.items[2]);
   data.cmpView = 'patch';
-  data.diffRows = [{ t: 'ctx', line: 'x' }];
   clipWrites.length = 0;
   await data.copyLink();
+  assert.doesNotMatch(clipWrites.at(-1), /mode=/, 'nothing has been compared yet');
+  // The second file against the last, and the reader closed again.
+  await data.readerAt(1, 'diff');
+  data.compareWith(data.itemKey(data.items[2]));
+  await until(() => data._cmpDiffs[1]?.rows, 'the comparison');
+  data._cmpDrop(); data._rDrop();
+  await data.copyLink();
   const url = clipWrites.at(-1);
-  assert.match(url, /&mode=diff/);
+  assert.match(url, /#stage=me\/a@main:mid\.md,last\.md,first\.md&mode=diff/, 'the pair leads, since a diff link opens on the first file');
   assert.match(url, /&cmp=me\/a@main:last\.md/);
   assert.match(url, /&view=patch/);
-  data.compareKey = ''; data.diffRows = null;
 });
 
 test('diffPrompts shows link-carried bespoke asks first, then the fixed set', () => {
@@ -3847,7 +3850,7 @@ test('a failed read of the errands is reported, and a missing folder is not', as
     assert.equal(await load(when('errands/results', 404)), 'a,b');
     assert.equal(data.errandsErr, '');
     assert.equal(await load(when('errands/requests/b.json', 0)), '');
-    assert.equal(data.errandsErr, 'Could not read b.json: Load failed');
+    assert.equal(data.errandsErr, 'Could not read b.json: GitHub did not answer');
   } finally {
     data.srcGh = realSrcGh; data.errands = []; data.errandsErr = '';
     delete window.__app;
@@ -3882,12 +3885,11 @@ test('Copy script puts the errand id in, and the committed bytes stay generic', 
   const e = { ...window.Errands.normalize({ id: 'ps', note: 'n', dest: 'me/dest:d', run: PS_RUN }),
               scriptText: '# @file ps/list.ps1\n$x = 1', copied: false };
   let copied = '';
-  const clip = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard');
-  Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async (t) => { copied = t; } }, configurable: true });
+  window.io = { copy: async (t) => { copied = t; return true; } };
   await data.copyErrandScript(e);
+  window.io = io;
   assert.equal(copied, "# @file ps/list.ps1\n$ErrandId = 'ps'\n$x = 1");
   assert.equal(e.scriptText, '# @file ps/list.ps1\n$x = 1');
-  if (clip) Object.defineProperty(window.navigator, 'clipboard', clip); else delete window.navigator.clipboard;
 });
 
 test('nothing runs on load: a read waits for Run, then its grade decides the button', async () => {
@@ -4277,9 +4279,7 @@ test('stager two-step arm and manual CLI instructions generation', () => {
   assert.equal(data.gitChangeApplyArmed, false);
 
   let copiedText = '';
-  window.navigator.clipboard = {
-    writeText: async (t) => { copiedText = t; return Promise.resolve(); }
-  };
+  window.io = { copy: async (t) => { copiedText = t; return true; } };
   data.copyGitChangeInstructions();
   assert.match(copiedText, /git fetch test-change\.git-bundle refs\/heads\/codex\/test-change:codex\/test-change/);
 });
@@ -4289,9 +4289,7 @@ test('copyGitChangeStageLink mints link when within budget', async () => {
   const { json } = makeTestGitChange();
   store.stage = [window.StageIntake.textItem('change.git-change.json', json)];
   let copiedText = '';
-  window.navigator.clipboard = {
-    writeText: async (t) => { copiedText = t; return Promise.resolve(); }
-  };
+  window.io = { copy: async (t) => { copiedText = t; return true; } };
   await data.copyGitChangeStageLink();
   assert.match(copiedText, /#gz=/);
   assert.equal(data.gitChangeLinkCopied, true);
@@ -4312,7 +4310,7 @@ test('executeGitChangeApply commits changes to target branch and opens draft PR'
   assert.equal(commitCall.opts.requireBaseCommit, baseSha);
   assert.equal(commitCall.opts.expectedTree, expectedTree);
   assert.equal(commitCall.opts.refuseDefaultBranch, true);
-  assert.match(commitCall.message, /Co-Authored-By: Codex <codex@openai\.com>/);
+  assert.doesNotMatch(commitCall.message, /Codex/, 'the package\'s own message, crediting nobody it does not name');
 
   const prCall = calls.find(c => c.kind === 'createPull');
   assert.ok(prCall, 'calls createPull');

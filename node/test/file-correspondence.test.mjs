@@ -51,7 +51,7 @@ function harness(storage = new Map()) {
     },
   }) };
   let localId = 0;
-  win.StageIntake = {
+  win.StageIntake = { capture: (dt) => dt,
     textItem: (name, text) => ({ local: true, id: ++localId, name, text, isText: true }),
     keyOf: it => it.local ? 'local:' + it.id : it.repo + '@' + it.ref + ':' + it.path,
     takePaste: async () => ({ added: [] }),

@@ -13814,6 +13814,8 @@ return (async () => {\n\
             // call yet; the stager reads the key at mount or on the spot,\n\
             // opens, and clears it.\n\
             stageFocus: '',\n\
+            // The same for a pasted errand result: the errand it answers.\n\
+            stageErrand: '',\n\
             // WHAT A PASTE ALSO CARRIED, and could not take: the named,\n\
             // deduped flavors the Stage draws as its offer bar. On the store\n\
             // rather than on the bench for the reason above, one step further\n\

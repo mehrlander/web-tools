@@ -956,6 +956,8 @@ const __CACHE = {
  \n\
             stageFocus: '',\n\
  \n\
+            stageErrand: '',\n\
+ \n\
  \n\
 \n\
  \n\
@@ -80527,19 +80529,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
-\n\
-\n\
 \n\
 \n\
  \n\
  \n\
- \n\
- \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -80610,7 +80606,12 @@ window.StageLink = (() => {\n\
     return window.RepoAddress.parse(s);\n\
   };\n\
 \n\
-  const fmtItem = (it) => it.repo + (it.ref ? '@' + it.ref : '') + ':' + it.path;\n\
+\n\
+  const fmtRepo = (it) => it.repo + (it.ref ? '@' + it.ref : '');\n\
+  const fmtItem = (it) => fmtRepo(it) + ':' + it.path;\n\
+\n\
+ \n\
+  const changeSlug = (branch) => (String(branch || '').replace(/^[^/]+\\//, '') || 'change').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
 \n\
 \n\
 \n\
@@ -80675,25 +80676,19 @@ window.StageLink = (() => {\n\
     }\n\
     return payload;\n\
   };\n\
+\n\
   const decodeLocals = async (payload) => {\n\
     if (!payload) return [];\n\
-    try {\n\
-      const parsed = await (await gzKit()).decodeJson(payload);\n\
-      if (Array.isArray(parsed)) {\n\
-        return parsed\n\
-          .filter(x => x && typeof x.text === 'string')\n\
-          .map(x => ({ name: String(x.name || 'pasted.txt'), text: x.text }));\n\
-      }\n\
-      if (parsed && typeof parsed === 'object') {\n\
-        if (parsed.schema === 'git-change/1' || parsed.$schema === 'git-change/1') {\n\
-          const branch = parsed.proposed_branch || parsed.branch || '';\n\
-          const slug = branch.replace(/^[^/]+\\//, '').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
-          const name = (slug || 'change') + '.git-change.json';\n\
-          return [{ name, text: JSON.stringify(parsed, null, 2) }];\n\
-        }\n\
-      }\n\
-      return [];\n\
-    } catch { return []; }\n\
+    const parsed = await (await gzKit()).decodeJson(payload);\n\
+    if (Array.isArray(parsed)) {\n\
+      return parsed\n\
+        .filter(x => x && typeof x.text === 'string')\n\
+        .map(x => ({ name: String(x.name || 'pasted.txt'), text: x.text }));\n\
+    }\n\
+    if (parsed && (parsed.schema === 'git-change/1' || parsed.$schema === 'git-change/1')) {\n\
+      return [{ name: changeSlug(parsed.proposed_branch || parsed.branch) + '.git-change.json', text: JSON.stringify(parsed, null, 2) }];\n\
+    }\n\
+    return [];\n\
   };\n\
 \n\
 \n\
@@ -80720,7 +80715,9 @@ window.StageLink = (() => {\n\
     const p = fragParams(hash);\n\
     const items = [];\n\
     if (p.stage != null) {\n\
-      for (const group of p.stage.split(';')) {\n\
+ \n\
+      const spec = !p.stage.includes(':') && /%3A/i.test(p.stage) ? decodeURIComponent(p.stage) : p.stage;\n\
+      for (const group of spec.split(';')) {\n\
 \n\
 \n\
         const g = parseItem(group);\n\
@@ -80781,25 +80778,13 @@ window.StageLink = (() => {\n\
  \n\
 \n\
  \n\
-\n\
-\n\
  \n\
+\n\
   const read = (loc) => {\n\
     const l = loc || (typeof location !== 'undefined' ? location : {});\n\
     if (!window.UrlParams) throw new Error('stage.js requires window.UrlParams (load url-params.js first)');\n\
     if (window.UrlParams.source('stage', l) === 'search') {\n\
-      let q;\n\
-      try { q = new URLSearchParams(String(l.search || '').replace(/^\\?/, '')); }\n\
-      catch { return parseLink(String(l.hash || '')); }\n\
-      let synth = 'stage=' + q.get('stage');\n\
-      const pr = q.get('prompts'); if (pr) synth += '&prompts=' + pr;\n\
-      const md = q.get('mode'); if (md) synth += '&mode=' + md;\n\
-      const cm = q.get('cmp'); if (cm) synth += '&cmp=' + encodeURIComponent(cm)\n\
-        .replace(/%2F/gi, '/').replace(/%40/gi, '@').replace(/%3A/gi, ':');\n\
-      const vw = q.get('view'); if (vw) synth += '&view=' + vw;\n\
-      const de = q.get('dest'); if (de) synth += '&dest=' + de;\n\
-      const gz = q.get('gz'); if (gz) synth += '&gz=' + gz;\n\
-      return parseLink('#' + synth);\n\
+      return parseLink(String(l.search || '').replace(/^\\?/, '#'));\n\
     }\n\
     const out = parseLink(String(l.hash || ''));\n\
 \n\
@@ -80807,7 +80792,7 @@ window.StageLink = (() => {\n\
     if (!out.dest) {\n\
       try {\n\
         const de = new URLSearchParams(String(l.search || '').replace(/^\\?/, '')).get('dest');\n\
-        if (de) out.dest = decodeURIComponent(de);\n\
+        if (de) out.dest = de;\n\
       } catch { }\n\
     }\n\
     return out;\n\
@@ -80830,7 +80815,7 @@ window.StageLink = (() => {\n\
     const o = Array.isArray(opts) ? { prompts: opts } : (opts || {});\n\
     const groups = new Map();\n\
     for (const it of items) {\n\
-      const k = it.repo + (it.ref ? '@' + it.ref : '');\n\
+      const k = fmtRepo(it);\n\
       if (!groups.has(k)) groups.set(k, []);\n\
       groups.get(k).push(encodeURIComponent(it.path).replace(/%2F/gi, '/'));\n\
     }\n\
@@ -80863,7 +80848,7 @@ window.StageLink = (() => {\n\
     return mint(refs, base, { ...o, gz });\n\
   };\n\
 \n\
-  return { parse, parseLink, read, mint, mintWithLocals, parseItem, fmtItem,\n\
+  return { parse, parseLink, read, mint, mintWithLocals, parseItem, fmtItem, fmtRepo, changeSlug,\n\
            encodePrompts, decodePrompts, encodeLocals, decodeLocals, GZ_MAX, VIEWS, MODES };\n\
 })();\n\
 \n\
@@ -80880,9 +80865,7 @@ window.StageLink = (() => {\n\
  \n\
 window.StageIntake = (() => {\n\
 \n\
-\n\
-\n\
-\n\
+ \n\
   let seq = 0;\n\
 \n\
  \n\
@@ -80900,8 +80883,9 @@ window.StageIntake = (() => {\n\
 \n\
   const isGitChange = (text) => {\n\
     if (typeof text !== 'string') return false;\n\
+ \n\
     const s = text.trim();\n\
-    if (!s.startsWith('{') || !s.endsWith('}')) return false;\n\
+    if (!s.startsWith('{') || !s.endsWith('}') || !s.includes('git-change/1')) return false;\n\
     try {\n\
       const o = JSON.parse(s);\n\
       return Boolean(o && (o.schema === 'git-change/1' || o.$schema === 'git-change/1') &&\n\
@@ -80915,9 +80899,7 @@ window.StageIntake = (() => {\n\
     if (isGitChange(text)) {\n\
       try {\n\
         const o = JSON.parse(text);\n\
-        const branch = o.proposed_branch || o.branch || '';\n\
-        const slug = branch.replace(/^[^/]+\\//, '').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
-        return (slug || 'change') + '.git-change.json';\n\
+        return window.StageLink.changeSlug(o.proposed_branch || o.branch) + '.git-change.json';\n\
       } catch {}\n\
     }\n\
     return new Date().toISOString().slice(0, 10) + '-paste.' + extForText(text);\n\
@@ -81057,7 +81039,7 @@ window.StageIntake = (() => {\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -81066,7 +81048,6 @@ window.StageIntake = (() => {\n\
     const out = [], seen = new Set();\n\
     for (const f of (cd.files || [])) {\n\
       const type = f.type || 'application/octet-stream';\n\
-      if (seen.has(type)) continue;\n\
       seen.add(type);\n\
       out.push({ kind: 'file', type, file: f, size: f.size });\n\
     }\n\
@@ -81080,6 +81061,16 @@ window.StageIntake = (() => {\n\
       out.push({ kind: 'text', type: t, text, size: text.length });\n\
     }\n\
     return out;\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+  const capture = (dt) => {\n\
+    if (!dt || dt.flavors) return dt;\n\
+    let text = '';\n\
+    try { text = dt.getData?.('text') || ''; } catch {   }\n\
+    return { files: Array.from(dt.files || []), text, flavors: flavorsOf(dt) };\n\
   };\n\
 \n\
  \n\
@@ -81112,8 +81103,7 @@ window.StageIntake = (() => {\n\
  \n\
   const textFromBytes = (name, bytes) => {\n\
     if (!bytes || !bytes.length) return bytes ? '' : null;\n\
-    const ext = String(name || '').split('.').pop().toLowerCase();\n\
-    if (window.ViewRegistry?.mimeFor?.(ext)) return null;\n\
+    if (window.ViewRegistry?.mimeFor?.(extOf(name))) return null;\n\
     try {\n\
       const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);\n\
       return text.includes('\\u0000') ? null : text;\n\
@@ -81128,9 +81118,29 @@ window.StageIntake = (() => {\n\
 \n\
 \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+  const nameOf = (it) => it.path || it.name;\n\
+  const freeName = (name, taken) => {\n\
+    if (!taken.has(name)) return name;\n\
+    const [, stem, ext] = /^(.*?)((?:\\.git-change|\\.note)?\\.[^./]+)?$/s.exec(name);\n\
+    let n = 2;\n\
+    while (taken.has(stem + '-' + n + (ext || ''))) n++;\n\
+    return stem + '-' + n + (ext || '');\n\
+  };\n\
+  const localNames = () => new Set(staged().filter(it => it.local).map(nameOf));\n\
   const put = (fresh) => {\n\
-    if (fresh.length) Alpine.store('browser').stage = [...staged(), ...fresh];\n\
-    return fresh;\n\
+    const taken = localNames(), added = [], out = [];\n\
+    for (const it of fresh) {\n\
+      const twin = it.local && it.isText && [...staged(), ...added].find(x => x.local && x.text === it.text && nameOf(x) === nameOf(it));\n\
+      if (twin) { out.push(twin); continue; }\n\
+      if (it.local) { it.name = it.path = freeName(nameOf(it), taken); taken.add(it.name); }\n\
+      added.push(it); out.push(it);\n\
+    }\n\
+    if (added.length) Alpine.store('browser').stage = [...staged(), ...added];\n\
+    return out;\n\
   };\n\
 \n\
 \n\
@@ -81200,14 +81210,11 @@ window.StageIntake = (() => {\n\
     return (m ? s.slice(m[0].length) : s).trim();\n\
   };\n\
 \n\
-\n\
+ \n\
  \n\
  \n\
   const take = (d) => {\n\
     if (!d) return [];\n\
- \n\
- \n\
- \n\
  \n\
  \n\
     if (d.file || d.bytes || d.buf) {\n\
@@ -81227,17 +81234,17 @@ window.StageIntake = (() => {\n\
       const env = window.Errands?.envelope(d.text);\n\
       if (env) {\n\
         const f = window.Errands.envelopeFile(env);\n\
-        const added = put([{ ...textItem(f.name, f.text), errand: env.errand }]);\n\
-        window.dispatchEvent(new CustomEvent('errand-result', { detail: env }));\n\
-        return added;\n\
+ \n\
+        Alpine.store('browser').stageErrand = env.errand;\n\
+        return put([{ ...textItem(f.name, f.text), errand: env.errand }]);\n\
       }\n\
  \n\
  \n\
       const lines = String(d.text).split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);\n\
       const refs = lines.map(l => window.StageLink.parseItem(l)).filter(Boolean);\n\
       if (lines.length && refs.length === lines.length) {\n\
-        const seen = new Set(staged().map(keyOf));\n\
-        return put(refs.filter(r => !seen.has(window.StageLink.fmtItem(r))));\n\
+        const seen = new Set(staged().map(keyOf)), key = window.StageLink.fmtItem;\n\
+        return put(refs.filter(r => !seen.has(key(r)) && seen.add(key(r))));\n\
       }\n\
 \n\
 \n\
@@ -81246,7 +81253,7 @@ window.StageIntake = (() => {\n\
 \n\
  \n\
       return put([{ ...textItem(d.name || nameForText(d.text), String(d.text)),\n\
-                    sniffed: !d.name }]);\n\
+                    sniffed: d.sniffed ?? !d.name }]);\n\
     }\n\
     return [];\n\
   };\n\
@@ -81268,36 +81275,37 @@ window.StageIntake = (() => {\n\
  \n\
  \n\
   const takeDrop = async (dt) => {\n\
-    if (!dt) return [];\n\
-    if (dt.files && dt.files.length) {\n\
-      const out = [];\n\
-      for (const f of dt.files) out.push(...await takeFile(f));\n\
-      return out;\n\
-    }\n\
-    let text = '';\n\
-    try { text = dt.getData('text') || ''; } catch {   }\n\
-    return text ? take({ text, size: text.length }) : [];\n\
+    const { files = [], text = '' } = capture(dt) || {};\n\
+    const out = [];\n\
+    for (const f of files) out.push(...await takeFile(f));\n\
+    return files.length || !text ? out : take({ text, size: text.length });\n\
   };\n\
 \n\
- \n\
- \n\
- \n\
+\n\
+\n\
 \n\
   const takeFlavor = async (fl) => {\n\
     if (!fl) return [];\n\
     const name = fl.name || nameForFlavor(fl);\n\
     if (fl.kind === 'file') return takeFile(fl.file, name);\n\
-    return take({ text: fl.text, size: fl.size,\n\
-                  name: fl.type === 'text/plain' ? '' : name });\n\
+    return take({ text: fl.text, size: fl.size, name, sniffed: fl.type === 'text/plain' && !fl.label });\n\
   };\n\
 \n\
  \n\
  \n\
 \n\
- \n\
- \n\
-  const offerable = (flavors) =>\n\
-    (flavors || []).map(fl => ({ ...fl, name: nameForFlavor(fl) }));\n\
+\n\
+\n\
+  const offerable = (flavors) => {\n\
+    const taken = localNames(), here = staged().filter(it => it.local);\n\
+    return (flavors || []).map(fl => {\n\
+      const own = nameForFlavor(fl);\n\
+      const again = fl.text != null && here.some(it => it.text === fl.text && nameOf(it) === own);\n\
+      const name = again ? own : freeName(own, taken);\n\
+      taken.add(name);\n\
+      return { ...fl, name };\n\
+    });\n\
+  };\n\
 \n\
  \n\
 \n\
@@ -81310,25 +81318,14 @@ window.StageIntake = (() => {\n\
 \n\
 \n\
   const takePaste = async (cd, opts = {}) => {\n\
-    const flavors = flavorsOf(cd);\n\
-    if (!flavors.length) return { added: [], offers: [] };\n\
-    if (opts.editable) {\n\
+    const { flavors = [] } = capture(cd) || {};\n\
+    if (!opts.editable || !flavors.length) return takeFlavors(flavors, opts);\n\
 \n\
 \n\
  \n\
-      const offers = offerable(flavors);\n\
-      if (opts.offer !== false) Alpine.store('browser').stageOffers = offers;\n\
-      return { added: [], offers, native: true };\n\
-    }\n\
-\n\
- \n\
- \n\
-    const primary = flavors.find(f => f.kind === 'file') ||\n\
-                    flavors.find(f => f.type === 'text/plain') || flavors[0];\n\
-    const added = await takeFlavor(primary);\n\
     const offers = offerable(flavors);\n\
     if (opts.offer !== false) Alpine.store('browser').stageOffers = offers;\n\
-    return { added, offers };\n\
+    return { added: [], offers, native: true };\n\
   };\n\
 \n\
  \n\
@@ -81366,10 +81363,12 @@ window.StageIntake = (() => {\n\
             file: new File([fl.blob], 'clipboard', { type: fl.type }) }\n\
         : fl);\n\
     if (!flavors.length) return { added: [], offers: [] };\n\
-    const primary = flavors.find(f => f.kind === 'file') ||\n\
-                    flavors.find(f => f.type === 'text/plain') || flavors[0];\n\
-    const added = await takeFlavor({ ...primary, name: nameForFlavor(primary) });\n\
-    const offers = offerable(flavors);\n\
+ \n\
+ \n\
+    const offers = offerable(flavors), files = offers.filter(f => f.kind === 'file');\n\
+    const taken = files.length ? files : [offers.find(f => f.type === 'text/plain') || offers[0]];\n\
+    const added = [];\n\
+    for (const fl of taken) added.push(...await takeFlavor(fl));\n\
     if (opts.offer !== false) Alpine.store('browser').stageOffers = offers;\n\
     return { added, offers };\n\
   };\n\
@@ -81394,11 +81393,23 @@ window.StageIntake = (() => {\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+ \n\
+  const kinds = new WeakMap();\n\
   const transformKindOf = (it) => {\n\
-    if (it && it.local && !it.isText && it.bytes && window.ViewRegistry?.isWorkbook?.(\n\
-      String(it.name || '').split('.').pop().toLowerCase())) return 'workbook';\n\
-    if (!it || !it.local || !it.isText || typeof it.text !== 'string') return '';\n\
-    const ext = String(it.name || '').split('.').pop().toLowerCase();\n\
+    if (!it || !it.local) return '';\n\
+    const key = Alpine.raw?.(it) || it, had = kinds.get(key);\n\
+    if (had && had.name === it.name && had.text === it.text) return had.kind;\n\
+    const kind = kindOf(it);\n\
+    kinds.set(key, { name: it.name, text: it.text, kind });\n\
+    return kind;\n\
+  };\n\
+  const KIND_WORDS = { bundle: 'a saved bundle', rows: 'rows', fn: 'a transform', workbook: 'a workbook' };\n\
+  const kindOf = (it) => {\n\
+    const ext = extOf(it.name);\n\
+    if (!it.isText && it.bytes && window.ViewRegistry?.isWorkbook?.(ext)) return 'workbook';\n\
+    if (!it.isText || typeof it.text !== 'string') return '';\n\
     if (ext === 'js') return isRowsFn(it.text.trimStart().slice(0, 400)) ? 'fn' : '';\n\
     if (ext === 'csv' || ext === 'tsv') return 'rows';\n\
     if (ext !== 'json') return '';\n\
@@ -81565,8 +81576,8 @@ window.StageIntake = (() => {\n\
 \n\
   return { take, takeFile, takeDrop, takePaste, takeClipboard, takeFlavors, takeFlavor, offerable, focus,\n\
            keyOf, textItem, noteNameFor, noteDoc, noteBody, isNote,\n\
-           flavorsOf, nameForFlavor, nameForText, isDelimited,\n\
-           delimiterOf, isRowsFn, isJson, isPowerShell, isGitChange, transformKindOf, textFromBytes,\n\
+           capture, put, flavorsOf, nameForFlavor, nameForText, isDelimited,\n\
+           delimiterOf, isRowsFn, isJson, isPowerShell, isGitChange, transformKindOf, KIND_WORDS, textFromBytes, extOf,\n\
            derivedName, opensRaw, mdOf, isMarkup, extForText,\n\
            b64OfText, b64OfBytes, looksBase64, base64Info, sniffBytes };\n\
 })();\n\
@@ -81589,12 +81600,16 @@ const COURIER_BOOT = (() => {\n\
 document.addEventListener('alpine:init', function() {\n\
   Alpine.data('stager', function() {\n\
  \n\
-\n\
-    const fmt = t => t.replace(/ {4}/g, '  ');\n\
+ \n\
+ \n\
+    const onScreen = (name, text) => window.ViewRegistry.KIND({ name, ext: extOf(name), content: text }) === 'code'\n\
+      ? text.replace(/ {4}/g, '  ') : text;\n\
+    const asJob = (name, cause, fn) => window.__job ? window.__job('Stage: ' + name, { cause }, fn) : fn();\n\
     const joinDir = (dir, name) => dir ? dir.replace(/\\/+$/, '') + '/' + name : name;\n\
 \n\
 \n\
-    const { take, takeFile, takeDrop, keyOf, textItem, nameForFlavor } = window.StageIntake;\n\
+    const { take, takeFile, takeDrop, keyOf, textItem, nameForFlavor, extOf, KIND_WORDS } = window.StageIntake;\n\
+    const { fmtRepo, changeSlug } = window.StageLink;\n\
 \n\
 \n\
  \n\
@@ -81607,6 +81622,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
     const peekUrls = new Map();\n\
+\n\
+\n\
+    let parsed = { text: '', env: null };\n\
+    let found = { q: '', trees: null, hits: [] };\n\
 \n\
     return {\n\
       description: 'The staged fileset as a main-area view: dropped local files and cross-repo refs in one stage, with view/remove per item and one send/save/mint deposit',\n\
@@ -81628,7 +81647,6 @@ document.addEventListener('alpine:init', function() {\n\
              @dragover.prevent\n\
              @dragleave.prevent=\"_dragDepth = Math.max(0, _dragDepth - 1)\"\n\
              @drop.prevent=\"onPageDrop($event)\">\n\
-\n\
 \n\
 \n\
 \n\
@@ -81723,6 +81741,10 @@ document.addEventListener('alpine:init', function() {\n\
                       <span x-show=\"gitChangeVerified === 'mismatch'\" class=\"badge badge-error badge-sm gap-1 font-mono\" data-at=\"git-change-mismatch\"\n\
                             :data-title-tip=\"gitChangeVerificationError || 'Checksum mismatch: payload does not match declared SHA-256'\">\n\
                         <i class=\"ph ph-warning-circle\"></i>sha256 mismatch\n\
+                      </span>\n\
+                      <span x-show=\"gitChangeVerified === 'unchecked'\" class=\"badge badge-warning badge-sm gap-1 font-mono\" data-at=\"git-change-unchecked\"\n\
+                            :data-title-tip=\"gitChangeVerificationError\">\n\
+                        <i class=\"ph ph-question\"></i>sha256 not checked\n\
                       </span>\n\
                       <span x-show=\"gitChangeVerified === 'verifying'\" class=\"badge badge-ghost badge-sm gap-1 font-mono\">\n\
                         <i class=\"ph ph-circle-notch animate-spin\"></i>verifying…\n\
@@ -81975,7 +81997,7 @@ document.addEventListener('alpine:init', function() {\n\
                           <i class=\"ph ph-tray-arrow-down shrink-0\"></i><span class=\"truncate\" x-text=\"e.dest\"></span></span>\n\
                       </div>\n\
 \n\
-                      <pre x-show=\"e.run &amp;&amp; e.scriptText &amp;&amp; !['workflow-run', 'device-link', 'step-form', 'lenovo-daemon'].includes(e.run.method)\" class=\"font-mono text-sm bg-base-200 rounded p-2 max-h-96 overflow-auto whitespace-pre\" data-part=\"body\"\n\
+                      <pre x-show=\"errandByHand(e) &amp;&amp; e.scriptText\" class=\"font-mono text-sm bg-base-200 rounded p-2 max-h-96 overflow-auto whitespace-pre\" data-part=\"body\"\n\
                            x-text=\"e.scriptText\"></pre>\n\
                       <div x-show=\"e.scriptErr\" class=\"text-sm text-error font-mono\" x-text=\"e.scriptErr\"></div>\n\
                       <div x-show=\"errandGrade(e)\" class=\"flex items-center gap-1.5 text-base\" data-part=\"meta\"\n\
@@ -81987,7 +82009,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <button x-show=\"errandIsRead(e)\" type=\"button\" @click=\"runErrand(e)\" :disabled=\"!!e.busy\"\n\
                                 class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
                           <i class=\"ph ph-play\"></i><span x-text=\"e.outcome ? 'Run again' : 'Run'\"></span></button>\n\
-                        <button x-show=\"e.run &amp;&amp; !['courier-bookmark', 'workflow-run', 'device-link', 'step-form', 'lenovo-daemon'].includes(e.run.method)\" type=\"button\" @click=\"copyErrandScript(e)\"\n\
+                        <button x-show=\"errandByHand(e) &amp;&amp; e.run.method !== 'courier-bookmark'\" type=\"button\" @click=\"copyErrandScript(e)\"\n\
                                 :disabled=\"!e.scriptText\"\n\
                                 class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
                           <i class=\"ph\" :class=\"e.copied ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"e.run?.method === 'computer-use' ? 'Copy prompt' : 'Copy script'\"></span></button>\n\
@@ -82000,10 +82022,8 @@ document.addEventListener('alpine:init', function() {\n\
                         <a x-show=\"e.run?.method === 'step-form'\" :href=\"errandFormUrl(e)\" target=\"_blank\" rel=\"noopener\"\n\
                            class=\"btn btn-xs btn-primary gap-1 font-normal\">\n\
                           <i class=\"ph ph-list-checks\"></i>Open the form</a>\n\
-                        <span x-show=\"e.run?.method === 'workflow-run'\" class=\"inline-flex items-center gap-1.5 text-sm opacity-70\">\n\
-                          <i class=\"ph ph-robot\"></i>Runs on a GitHub runner; nothing to do here.</span>\n\
-                        <span x-show=\"e.run?.method === 'lenovo-daemon'\" class=\"inline-flex items-center gap-1.5 text-sm opacity-70\">\n\
-                          <i class=\"ph ph-laptop\"></i>Runs on the Gemini Lenovo daemon. Nothing to do here. Decline to cancel.</span>\n\
+                        <span x-show=\"errandElsewhere(e)\" class=\"inline-flex items-center gap-1.5 text-sm opacity-70\">\n\
+                          <i class=\"ph\" :class=\"errandElsewhere(e)?.[0]\"></i><span x-text=\"errandElsewhere(e)?.[1]\"></span></span>\n\
                         <button x-show=\"!errandIsRead(e)\" type=\"button\" @click=\"aim(e.dest)\"\n\
                                 class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
                           <i class=\"ph ph-crosshair-simple\"></i>Aim here</button>\n\
@@ -82083,8 +82103,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
                   <button @click=\"$refs.fileInput.click()\" class=\"btn btn-square btn-ghost btn-sm hover:text-primary\"\n\
                           data-title-tip=\"Attach a local file (or drop one anywhere on this view)\">\n\
                     <i class=\"ph ph-paperclip text-xl\"></i>\n\
@@ -82117,7 +82135,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </button>\n\
                   <div class=\"w-px self-stretch bg-base-300 mx-0.5\"></div>\n\
                   <button @click=\"copyLink()\" :disabled=\"!items.length\" class=\"btn btn-square btn-ghost btn-sm hover:text-primary\"\n\
-                          data-title-tip=\"Copy the persistent stage link: a #stage= URL that reopens these refs (and the current tab) anywhere (local files excluded)\">\n\
+                          data-title-tip=\"Copy a link that reopens these files. Pasted text travels in the link; images and other binaries do not.\">\n\
                     <i class=\"ph text-xl\" :class=\"linkCopied ? 'ph-check' : 'ph-link'\"></i>\n\
                   </button>\n\
                   <button @click=\"clearAll()\" :disabled=\"!items.length\" class=\"btn btn-square btn-ghost btn-sm hover:text-error\" data-title-tip=\"Clear the stage\">\n\
@@ -82278,7 +82296,6 @@ document.addEventListener('alpine:init', function() {\n\
                   </div>\n\
                   <div x-show=\"dictErr\" class=\"text-base text-error\" x-text=\"dictErr\"></div>\n\
                 </div>\n\
-\n\
 \n\
 \n\
 \n\
@@ -82636,6 +82653,11 @@ document.addEventListener('alpine:init', function() {\n\
                   <span x-show=\"addTruncated\" class=\"text-base-content/40\" data-title-tip=\"This repo's tree is too large to list in full\">partial</span>\n\
                 </div>\n\
 \n\
+                <div x-show=\"recentOpen && addTab === 'recent' && rootRepos.length > recentRepos.length\" class=\"text-sm text-base-content/50\"\n\
+                     x-text=\"'From ' + recentRepos.length + ' of ' + rootRepos.length + ' repositories'\"></div>\n\
+                <div x-show=\"recentOpen && addTab === 'search' && searchHits().length > 100\" class=\"text-sm text-base-content/50\"\n\
+                     x-text=\"'100 of ' + searchHits().length\"></div>\n\
+\n\
 \n\
 \n\
 \n\
@@ -82783,6 +82805,7 @@ document.addEventListener('alpine:init', function() {\n\
       recent: [],\n\
       recentOpen: true,\n\
       recentLoading: false,\n\
+      recentErr: null,\n\
       _recentLoaded: false,\n\
 \n\
  \n\
@@ -82798,7 +82821,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       trees: {},\n\
       treeErrs: {},\n\
-      treeBusy: '',\n\
+      _treeReads: {},\n\
       deepBusy: false,\n\
       diffA: 0, diffB: 0,\n\
  \n\
@@ -82806,6 +82829,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
       _cmpDiffs: {},\n\
+      _cmpPair: null,\n\
+      _cmpOpening: false,\n\
+      _cmpReplacing: false,\n\
+      _rSigOpen: null,\n\
+      _rReplacing: false,\n\
+      _rWatching: false,\n\
       diffRows: null,\n\
       diffStat: '',\n\
       diffBusy: false,\n\
@@ -82823,14 +82852,12 @@ document.addEventListener('alpine:init', function() {\n\
       resolvedDest: null,\n\
       _inboxCache: {},\n\
 \n\
-\n\
       errandsOpen: false,\n\
       errands: [],\n\
       errandsLoading: false,\n\
       errandsErr: '',\n\
       errandFocus: ERRAND_BOOT,\n\
       errandTab: '',\n\
-      lastSend: null,\n\
  \n\
 \n\
  \n\
@@ -82862,12 +82889,13 @@ document.addEventListener('alpine:init', function() {\n\
       _dictHost: null,\n\
       _dictStyled: false,\n\
       _dictResume: false,\n\
- \n\
 \n\
-      bundleText: '',\n\
+\n\
+ \n\
+      _cache: {},\n\
+      _unread: {},\n\
       bundleBusy: false,\n\
       bundleCopied: false,\n\
-      _cache: {},\n\
  \n\
  \n\
  \n\
@@ -82926,15 +82954,17 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
         this.focusFromStore();\n\
+        this.errandFromStore();\n\
         this.$watch(() => Alpine.store('browser').stageFocus, () => this.focusFromStore());\n\
         this.$watch(() => Alpine.store('browser').stageCompare, () => this.focusFromStore());\n\
+        this.$watch(() => Alpine.store('browser').stageErrand, () => this.errandFromStore());\n\
         this.$watch(() => window.__app?.view, view => { if (view === 'stage') this.focusFromStore(); });\n\
 \n\
  \n\
         this.$watch(() => Alpine.store('browser').config, cfg => this.seedStage(cfg));\n\
         this.seedStage(Alpine.store('browser').config);\n\
- \n\
- \n\
+\n\
+\n\
         this.$watch(() => this.items.map(it => this.itemKey(it)).join('|'), () => this.ensureBundle());\n\
         this.ensureBundle();\n\
 \n\
@@ -82997,17 +83027,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           if (lk.gz) {\n\
             window.StageLink.decodeLocals(lk.gz).then(locals => {\n\
-              if (!locals.length) return;\n\
-              const s = Alpine.store('browser');\n\
               const have = new Set(this.localItems.map(it => it.name));\n\
-              const fresh = locals.filter(l => !have.has(l.name)).map(l => textItem(l.name, l.text));\n\
-              if (fresh.length) s.stage = [...this.items, ...fresh];\n\
-            }).catch(() => {});\n\
+              window.StageIntake.put(locals.filter(l => !have.has(l.name)).map(l => textItem(l.name, l.text)));\n\
+            }).catch(e => this.linkUnread(e));\n\
           }\n\
           if (lk.take) this.takeFromLink(lk);\n\
-        } catch {}\n\
+        } catch (e) { this.linkUnread(e); }\n\
         this.courierIntake();\n\
-        window.addEventListener('errand-result', (ev) => this.errandResult(ev.detail));\n\
 \n\
 \n\
 \n\
@@ -83048,6 +83074,11 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       },\n\
 \n\
+      linkUnread(e) {\n\
+        window.__note?.(e, { where: 'alpineComponents/stage.js', why: 'What this link carries is not on the Stage' });\n\
+        Alpine.store('toast')?.('warning', 'The text in this link could not be read: ' + (e?.message || e), 'alert-error', 8000);\n\
+      },\n\
+\n\
  \n\
       gitChangeVerified: 'idle',\n\
       gitChangeVerificationError: '',\n\
@@ -83062,19 +83093,20 @@ document.addEventListener('alpine:init', function() {\n\
       gitChangeInstructionsCopied: false,\n\
       gitChangeLinkCopied: false,\n\
       gitChangeLinkError: '',\n\
+      _lastGitChangeDest: '',\n\
 \n\
       get gitChangeItem() {\n\
-        return this.items.find(it => it.isGitChange || (it.local && it.isText && window.StageIntake?.isGitChange?.(it.text))) || null;\n\
+        return this.items.find(it => it.isGitChange) || null;\n\
       },\n\
 \n\
       get gitChangeEnv() {\n\
-        const it = this.gitChangeItem;\n\
-        if (!it || !it.text) return null;\n\
-        try {\n\
-          return JSON.parse(it.text);\n\
-        } catch {\n\
-          return null;\n\
+        const text = this.gitChangeItem?.text || '';\n\
+        if (text !== parsed.text) {\n\
+          let env = null;\n\
+          try { env = JSON.parse(text); } catch {   }\n\
+          parsed = { text, env };\n\
         }\n\
+        return parsed.env;\n\
       },\n\
 \n\
       armGitChangeApply() {\n\
@@ -83095,62 +83127,44 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
         this.gitChangeVerified = 'verifying';\n\
         this.gitChangeVerificationError = '';\n\
+        let state = 'unchecked', why = '';\n\
         try {\n\
           if (!window.GitChange && window.gh?.load) await window.gh.load('kits/git-change.js');\n\
-          if (!window.GitChange) throw new Error('GitChange kit unavailable');\n\
+          if (!window.GitChange) throw new Error('kits/git-change.js did not load');\n\
+          state = 'mismatch';\n\
           const res = await window.GitChange.verifyEnvelope(env);\n\
-          if (res.valid) {\n\
-            this.gitChangeVerified = 'verified';\n\
-          } else {\n\
-            this.gitChangeVerified = 'mismatch';\n\
-            this.gitChangeVerificationError = res.error || 'Checksum mismatch';\n\
-          }\n\
-        } catch (e) {\n\
-          this.gitChangeVerified = 'mismatch';\n\
-          this.gitChangeVerificationError = e.message || String(e);\n\
-        }\n\
+          if (res.valid) state = 'verified'; else why = res.error || 'Checksum mismatch';\n\
+        } catch (e) { why = (state === 'unchecked' ? 'Not checked: ' : '') + (e.message || e); }\n\
+        if (env !== this.gitChangeEnv) return;\n\
+        this.gitChangeVerified = state;\n\
+        this.gitChangeVerificationError = why;\n\
       },\n\
 \n\
-      copyGitChangeText(text, toastMsg) {\n\
-        if (!text) return;\n\
-        const toast = Alpine.store('toast');\n\
-        if (navigator.clipboard?.writeText) {\n\
-          navigator.clipboard.writeText(text)\n\
-            .then(() => toast?.('copy', toastMsg || 'Copied to clipboard', 'alert-success', 2000))\n\
-            .catch(() => toast?.('warning', 'Clipboard write failed', 'alert-error', 3000));\n\
+ \n\
+ \n\
+      async copied(text, said, flag, icon = 'copy') {\n\
+        if (!text) return false;\n\
+        const ok = !!await window.io?.copy?.(text);\n\
+        if (ok && flag) {\n\
+          this[flag] = true;\n\
+          setTimeout(() => { this[flag] = false; }, 1500);\n\
         }\n\
+        if (!ok || said) Alpine.store('toast')?.(ok ? icon : 'warning', ok ? said : 'Copy failed', ok ? 'alert-success' : 'alert-error', ok ? 2500 : 5000);\n\
+        return ok;\n\
       },\n\
+\n\
+      copyGitChangeText(text, toastMsg) { return this.copied(text, toastMsg); },\n\
 \n\
       downloadGitChangeEnvelope() {\n\
         const it = this.gitChangeItem;\n\
-        if (!it || !it.text) return;\n\
-        const blob = new Blob([it.text], { type: 'application/json' });\n\
-        const url = URL.createObjectURL(blob);\n\
-        const a = document.createElement('a');\n\
-        a.href = url;\n\
-        a.download = it.name || 'change.git-change.json';\n\
-        document.body.appendChild(a);\n\
-        a.click();\n\
-        document.body.removeChild(a);\n\
-        URL.revokeObjectURL(url);\n\
+        if (it?.text) window.io.save(it.text, it.name || 'change.git-change.json', 'application/json');\n\
       },\n\
 \n\
       downloadGitBundle() {\n\
         const env = this.gitChangeEnv;\n\
-        if (!env || !env.payload?.data) return;\n\
+        if (!env?.payload?.data) return;\n\
         try {\n\
-          const bytes = window.GH.decodeBytes(env.payload.data);\n\
-          const blob = new Blob([bytes], { type: 'application/octet-stream' });\n\
-          const url = URL.createObjectURL(blob);\n\
-          const a = document.createElement('a');\n\
-          a.href = url;\n\
-          const branch = env.proposed_branch || 'change';\n\
-          const slug = (branch.replace(/^[^/]+\\//, '') || 'change').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
-          a.download = slug + '.git-bundle';\n\
-          document.body.appendChild(a);\n\
-          a.click();\n\
-          document.body.removeChild(a);\n\
-          URL.revokeObjectURL(url);\n\
+          window.io.save(window.GH.decodeBytes(env.payload.data), changeSlug(env.proposed_branch) + '.git-bundle');\n\
         } catch (e) {\n\
           Alpine.store('toast')?.('warning', 'Bundle download failed: ' + e.message, 'alert-error', 4000);\n\
         }\n\
@@ -83160,20 +83174,13 @@ document.addEventListener('alpine:init', function() {\n\
         const env = this.gitChangeEnv;\n\
         if (!env) return;\n\
         const branch = env.proposed_branch || 'feature-branch';\n\
-        const slug = (branch.replace(/^[^/]+\\//, '') || 'change').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
-        const bundleFile = slug + '.git-bundle';\n\
-        const text =\n\
+        const bundleFile = changeSlug(branch) + '.git-bundle';\n\
+        return this.copied(\n\
 `# Apply Git Change via CLI:\n\
 # 1. Download ${bundleFile}\n\
 # 2. In your local repository clone:\n\
 git fetch ${bundleFile} refs/heads/${branch}:${branch}\n\
-git checkout ${branch}`;\n\
-        if (navigator.clipboard?.writeText) {\n\
-          navigator.clipboard.writeText(text).then(() => {\n\
-            this.gitChangeInstructionsCopied = true;\n\
-            setTimeout(() => { this.gitChangeInstructionsCopied = false; }, 2500);\n\
-          });\n\
-        }\n\
+git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       },\n\
 \n\
       async copyGitChangeStageLink() {\n\
@@ -83181,15 +83188,7 @@ git checkout ${branch}`;\n\
         if (!it) return;\n\
         this.gitChangeLinkError = '';\n\
         try {\n\
-          const base = (typeof location !== 'undefined' && location.origin && location.pathname)\n\
-            ? (location.origin + location.pathname)\n\
-            : '';\n\
-          const url = await window.StageLink.mintWithLocals([it], base);\n\
-          if (navigator.clipboard?.writeText) {\n\
-            await navigator.clipboard.writeText(url);\n\
-            this.gitChangeLinkCopied = true;\n\
-            setTimeout(() => { this.gitChangeLinkCopied = false; }, 2500);\n\
-          }\n\
+          await this.copied(await window.StageLink.mintWithLocals([it], location.origin + location.pathname), '', 'gitChangeLinkCopied');\n\
         } catch (e) {\n\
           this.gitChangeLinkError = e.message || 'Link too large for URL fragment';\n\
           Alpine.store('toast')?.('warning', this.gitChangeLinkError, 'alert-warning', 4000);\n\
@@ -83249,11 +83248,7 @@ git checkout ${branch}`;\n\
             });\n\
           }\n\
 \n\
-          let commitMessage = (env.commit && env.commit.message) || env.commit?.subject || 'Apply git change';\n\
-          const trailer = 'Co-Authored-By: Codex <codex@openai.com>';\n\
-          if (!commitMessage.includes(trailer)) {\n\
-            commitMessage = commitMessage.trimEnd() + '\\n\\n' + trailer + '\\n';\n\
-          }\n\
+          const commitMessage = env.commit?.message || env.commit?.subject || 'Apply git change';\n\
 \n\
           this.gitChangeApplyStatus = this.sendStatus = 'Committing to ' + repo + '@' + branch + '...';\n\
           const commitResult = await targetGh.commitFiles(filesToCommit, {\n\
@@ -83272,13 +83267,13 @@ git checkout ${branch}`;\n\
 \n\
           this.gitChangeCommitResult = commitResult;\n\
 \n\
+          const done = commitResult.alreadyApplied\n\
+            ? 'Branch ' + branch + ' already has tree ' + env.expected_tree.slice(0, 8)\n\
+            : 'Committed ' + commitResult.sha.slice(0, 8) + ' to ' + branch;\n\
+          this.gitChangeApplyStatus = this.sendStatus = done;\n\
           if (commitResult.alreadyApplied) {\n\
-            const msg = 'Branch ' + branch + ' already has tree ' + env.expected_tree.slice(0, 8);\n\
-            this.gitChangeApplyStatus = this.sendStatus = msg;\n\
             Alpine.store('toast')?.('info', 'Branch ' + branch + ' is already up-to-date', 'alert-info', 4000);\n\
           } else {\n\
-            const msg = 'Committed ' + commitResult.sha.slice(0, 8) + ' to ' + branch;\n\
-            this.gitChangeApplyStatus = this.sendStatus = msg;\n\
             Alpine.store('toast')?.('success', 'Applied commit ' + commitResult.sha.slice(0, 8) + ' to ' + branch, 'alert-success', 4000);\n\
           }\n\
 \n\
@@ -83287,21 +83282,21 @@ git checkout ${branch}`;\n\
             const prOpts = {\n\
               title: env.draft_pr?.title || env.commit?.subject || ('Changes for ' + branch),\n\
               body: env.draft_pr?.body || ('Automated git change handoff applied via Web Tools Stage.\\n\\n' + commitMessage),\n\
-              base: env.draft_pr?.base || 'main',\n\
+              base: env.draft_pr?.base,\n\
               head: branch,\n\
               draft: true,\n\
             };\n\
-            const pr = await targetGh.createPull(prOpts);\n\
-            this.gitChangePrCreated = pr;\n\
-            if (pr.alreadyExists) {\n\
-              const prMsg = ' (PR #' + pr.number + ' already exists)';\n\
-              this.gitChangeApplyStatus += prMsg;\n\
-              this.sendStatus += prMsg;\n\
+ \n\
+\n\
+            const pr = await targetGh.createPull(prOpts).catch(e => ({ failed: e?.message || String(e) }));\n\
+            if (pr.failed) {\n\
+              this.gitChangeApplyStatus = this.sendStatus = done;\n\
+              this.gitChangeApplyError = 'The draft pull request could not be opened: ' + pr.failed;\n\
+              Alpine.store('toast')?.('warning', done + ', but the draft pull request could not be opened: ' + pr.failed, 'alert-warning', 8000);\n\
             } else {\n\
-              const prMsg = ' (PR #' + pr.number + ' created)';\n\
-              this.gitChangeApplyStatus += prMsg;\n\
-              this.sendStatus += prMsg;\n\
-              Alpine.store('toast')?.('git-pull-request', 'Opened draft PR #' + pr.number, 'alert-success', 5000);\n\
+              this.gitChangePrCreated = pr;\n\
+              this.gitChangeApplyStatus = this.sendStatus = done + ' (PR #' + pr.number + (pr.alreadyExists ? ' already exists)' : ' created)');\n\
+              if (!pr.alreadyExists) Alpine.store('toast')?.('git-pull-request', 'Opened draft PR #' + pr.number, 'alert-success', 5000);\n\
             }\n\
           }\n\
 \n\
@@ -83332,10 +83327,11 @@ git checkout ${branch}`;\n\
  \n\
       async onPageDrop(e) {\n\
         this._dragDepth = 0;\n\
-        const files = Array.from(e.dataTransfer?.files || []);\n\
-        if (files.length === 1 && await window.__app?.takeCorrespondenceFile?.(files[0])) return;\n\
-        if (!files.length && await window.__app?.takeCorrespondence?.(e.dataTransfer?.getData('text') || '', { source: 'drop' })) return;\n\
-        const added = await takeDrop(e.dataTransfer);\n\
+        const drop = window.StageIntake.capture(e.dataTransfer);\n\
+        if (!drop) return;\n\
+        if (drop.files.length === 1 && await window.__app?.takeCorrespondenceFile?.(drop.files[0])) return;\n\
+        if (!drop.files.length && await window.__app?.takeCorrespondence?.(drop.text, { source: 'drop' })) return;\n\
+        const added = await takeDrop(drop);\n\
         if (added.length === 1) this.view(added[0]);\n\
       },\n\
       async ingestFile(file, as) { return takeFile(file, as); },\n\
@@ -83373,7 +83369,7 @@ git checkout ${branch}`;\n\
       get groups() {\n\
         const map = new Map();\n\
         for (const it of this.refItems) {\n\
-          const key = it.repo + (it.ref ? '@' + it.ref : '');\n\
+          const key = fmtRepo(it);\n\
           if (!map.has(key)) map.set(key, { key, repo: it.repo, ref: it.ref || '', items: [] });\n\
           map.get(key).items.push(it);\n\
         }\n\
@@ -83399,17 +83395,12 @@ git checkout ${branch}`;\n\
  \n\
  \n\
 \n\
- \n\
+\n\
       async receiverInbox(repo) {\n\
         if (!window.RepoAddress) return null;\n\
         if (this._inboxCache[repo] !== undefined) return this._inboxCache[repo];\n\
-        let box = null;\n\
-        try {\n\
-          const cfg = JSON.parse((await this.srcGh(repo, '').get('.web-tools.json')).text);\n\
-          box = window.RepoAddress.box(cfg, 'inbox', repo);\n\
-        } catch { box = null; }\n\
-        this._inboxCache[repo] = box;\n\
-        return box;\n\
+        const got = await window.GH.found(this.srcGh(repo, '').get('.web-tools.json'));\n\
+        return this._inboxCache[repo] = got ? window.RepoAddress.box(JSON.parse(got.text), 'inbox', repo) : null;\n\
       },\n\
 \n\
 \n\
@@ -83431,7 +83422,7 @@ git checkout ${branch}`;\n\
         const seen = new Set();\n\
         const push = (label, kind, box) => {\n\
           if (!box || !box.repo) return;\n\
-          const spec = box.repo + (box.ref ? '@' + box.ref : '') + ':' + (box.dir || '');\n\
+          const spec = fmtRepo(box) + ':' + (box.dir || '');\n\
           if (seen.has(spec)) return;\n\
           seen.add(spec);\n\
           out.push({ label, kind, spec, dir: box.dir || '(root)' });\n\
@@ -83557,7 +83548,7 @@ git checkout ${branch}`;\n\
       },\n\
 \n\
       courierStage(fresh) {\n\
-        Alpine.store('browser').stage = [...(Alpine.store('browser').stage || []), ...fresh];\n\
+        window.StageIntake.put(fresh);\n\
       },\n\
 \n\
       courierRan(d) {\n\
@@ -83599,18 +83590,22 @@ git checkout ${branch}`;\n\
             catch (e) { if (e?.status === 404) return []; throw e; }\n\
           };\n\
           const out = [];\n\
-          for (const name of E.pending(await ls(E.DIR.req), await ls(E.DIR.res))) {\n\
-            let text, raw;\n\
-            try { text = (await reg.get(E.DIR.req + '/' + name)).text; }\n\
-            catch (e) {\n\
-\n\
-              if (e?.status !== 404) this.errandsErr = 'Could not read ' + name + ': ' + (e?.message || e);\n\
-              continue;\n\
+          await asJob('open errands', 'arrival', async () => {\n\
+            const [asked, answered] = await Promise.all([ls(E.DIR.req), ls(E.DIR.res)]);\n\
+ \n\
+            const { got, unread } = await window.GH.readEach(E.pending(asked, answered),\n\
+              async name => {\n\
+                const f = await window.GH.found(reg.get(E.DIR.req + '/' + name));\n\
+                return f && { name, text: f.text };\n\
+              }, { where: 'alpineComponents/stage.js', what: 'errand' });\n\
+            this.errandsErr = unread.map(u => 'Could not read ' + u.id + ': ' + u.error).join('\\n');\n\
+            for (const { name, text } of got) {\n\
+              let raw;\n\
+              try { raw = JSON.parse(text); } catch { continue; }\n\
+              const e = E.normalize(raw, { repo, res: E.DIR.res, name });\n\
+              if (e && E.validate(e).ok && !out.some(x => x.id === e.id)) out.push(e);\n\
             }\n\
-            try { raw = JSON.parse(text); } catch { continue; }\n\
-            const e = E.normalize(raw, { repo, res: E.DIR.res, name });\n\
-            if (e && E.validate(e).ok && !out.some(x => x.id === e.id)) out.push(e);\n\
-          }\n\
+          });\n\
           const focus = this.errandFocus;\n\
           out.sort((x, y) => (y.id === focus) - (x.id === focus));\n\
           this.errands = out.map(e => ({ ...e, outcome: null, grade: null, message: '', busy: false, armed: false,\n\
@@ -83628,7 +83623,8 @@ git checkout ${branch}`;\n\
           this.errandsErr = String(e?.message || e);\n\
         } finally { this.errandsLoading = false; }\n\
         if (!this.pointer) {\n\
-          try { this.pointer = (await this.srcGh(COURIER_REPO, 'main').get(COURIER_POINTER)).text.trim(); } catch {}\n\
+          try { this.pointer = (await this.srcGh(COURIER_REPO, 'main').get(COURIER_POINTER)).text.trim(); }\n\
+          catch (e) { window.__note?.(e, { where: 'alpineComponents/stage.js', why: 'The courier bookmarklet is not offered' }); }\n\
         }\n\
       },\n\
 \n\
@@ -83683,8 +83679,22 @@ git checkout ${branch}`;\n\
         try { use = new URLSearchParams(location.search).get('use') || ''; } catch {}\n\
         return window.Errands?.formUrl(e, { use }) || '';\n\
       },\n\
+\n\
+ \n\
+      errandByHand(e) {\n\
+        return !!e?.run && !['self-filed', 'job-log'].includes(window.Errands?.METHODS[e.run.method]?.outputReturn);\n\
+      },\n\
+      errandElsewhere(e) {\n\
+        const own = ' Nothing to do here. Decline to cancel.';\n\
+        return { 'workflow-run': ['ph-robot', 'Runs on a GitHub runner; nothing to do here.'],\n\
+                 'lenovo-daemon': ['ph-laptop', 'Runs on the Gemini Lenovo daemon.' + own],\n\
+                 'codex-errand': ['ph-laptop', 'Codex takes it when told to do its errands.' + own],\n\
+                 'claude-errand': ['ph-laptop', 'A Claude session takes it when told to look for errands.' + own],\n\
+                 'agent-ticket': ['ph-robot', 'An assistant takes it and opens a draft pull request.' + own],\n\
+        }[e?.run?.method] || null;\n\
+      },\n\
       async loadErrandScript(e) {\n\
-        if (e.run?.method === 'step-form') return;\n\
+        if (!this.errandByHand(e)) return;\n\
         const at = window.Errands?.parseScript(e.run?.script);\n\
         if (!at) return;\n\
         try { e.scriptText = (await this.srcGh(at.repo, at.ref).get(at.path)).text; }\n\
@@ -83694,39 +83704,40 @@ git checkout ${branch}`;\n\
  \n\
       async copyErrandScript(e) {\n\
         if (!e.scriptText) return;\n\
-        const text = window.Errands.withErrandId(e.scriptText, e.run.method, e.id);\n\
-        try { await navigator.clipboard.writeText(text); } catch { return Alpine.store('toast')?.('warning', 'Copy failed', 'alert-error', 4000); }\n\
+        if (!await this.copied(window.Errands.withErrandId(e.scriptText, e.run.method, e.id))) return;\n\
         e.copied = true;\n\
         setTimeout(() => { e.copied = false; }, 1500);\n\
       },\n\
 \n\
  \n\
-      async errandResult(env) {\n\
-        this.errandFocus = env.errand;\n\
+      async errandFromStore() {\n\
+        const store = Alpine.store('browser'), id = store.stageErrand;\n\
+        if (!id) return;\n\
+        store.stageErrand = '';\n\
+        this.errandFocus = id;\n\
         this.errandTab = '';\n\
         if (!this.errandsOpen) await this.toggleErrands();\n\
         else if (!this.errands.length && !this.errandsLoading) await this.loadErrands();\n\
-        if (!this.errands.some(x => x.id === env.errand)) {\n\
-          Alpine.store('toast')?.('warning', 'No open errand ' + env.errand + ' for this result', 'alert-warning', 5000);\n\
+        if (!this.errandsLoading && !this.errands.some(x => x.id === id)) {\n\
+          Alpine.store('toast')?.('warning', 'No open errand ' + id + ' for this result', 'alert-warning', 5000);\n\
         }\n\
       },\n\
 \n\
  \n\
-\n\
-      errandFiles(e) {\n\
-        const text = this.localItems.filter(it => it.isText);\n\
-        const mine = text.filter(it => it.errand && it.errand === e?.id);\n\
-        return (mine.length ? mine : text.filter(it => !it.errand)).map(it => ({ name: it.name, text: it.text }));\n\
+ \n\
+      errandItems(e) {\n\
+        const mine = this.localItems.filter(it => it.errand && it.errand === e?.id);\n\
+        return mine.length ? mine : this.localItems.filter(it => !it.errand);\n\
       },\n\
       errandGrade(e) {\n\
         const E = window.Errands;\n\
         if (!E || !e) return null;\n\
         if (this.errandIsRead(e)) return e.outcome ? E.verdict(e, e.outcome) : null;\n\
-        return E.verdict(e, { files: this.errandFiles(e) });\n\
+        return E.verdict(e, { files: this.errandItems(e).map(it => ({ name: it.name, text: it.text || '' })) });\n\
       },\n\
       errandOkLabel(e) {\n\
         if (this.errandIsRead(e)) return 'OK, send it back';\n\
-        const k = this.localItems.length;\n\
+        const k = this.errandItems(e).length;\n\
         return e.armed ? 'Tap again: send ' + k + ' to ' + e.dest : 'Send and close';\n\
       },\n\
 \n\
@@ -83751,14 +83762,12 @@ git checkout ${branch}`;\n\
           return;\n\
         }\n\
         e.armed = false;\n\
+        const dest = this.parseDest(e.dest);\n\
+        if (!dest) return Alpine.store('toast')('warning', 'This errand names no repository to send to: ' + (e.dest || '(none)'), 'alert-error', 5000);\n\
         e.busy = true;\n\
-        try {\n\
-          this.aim(e.dest);\n\
-          this.sendArmed = true;\n\
-          await this.send();\n\
-        } finally { e.busy = false; }\n\
-        const s = this.lastSend;\n\
-        if (s && s.ok > 0 && !s.failures) await this.closeErrand(e, true);\n\
+        let sent = null;\n\
+        try { sent = await this.deposit(this.errandItems(e), dest); } finally { e.busy = false; }\n\
+        if (sent?.ok > 0 && !sent.failures.length) await this.closeErrand(e, true);\n\
       },\n\
 \n\
 \n\
@@ -83807,15 +83816,7 @@ git checkout ${branch}`;\n\
 \n\
  \n\
       async copyPointer() {\n\
-        const toast = Alpine.store('toast');\n\
-        try {\n\
-          await navigator.clipboard.writeText(this.pointer);\n\
-          this.pointerCopied = true;\n\
-          setTimeout(() => { this.pointerCopied = false; }, 1500);\n\
-          toast('link', 'Courier bookmarklet copied: paste it as a new bookmark\\'s URL', 'alert-success', 3500);\n\
-        } catch (e) {\n\
-          toast('warning', 'Could not copy: ' + (e?.message || e), 'alert-error', 5000);\n\
-        }\n\
+        await this.copied(this.pointer, 'Courier bookmarklet copied: paste it as a new bookmark\\'s URL', 'pointerCopied', 'link');\n\
       },\n\
 \n\
  \n\
@@ -83829,15 +83830,13 @@ git checkout ${branch}`;\n\
         this.destSpec = spec;\n\
  \n\
  \n\
-\n\
+ \n\
         const p = this.$root.querySelector('[x-ref=\"destPicker\"]')?.__pathPicker;\n\
         if (p) p.label = spec;\n\
       },\n\
-\n\
  \n\
-\n\
       get bundleStat() {\n\
-        if (!this.bundleText) return '';\n\
+        if (!this.items.length) return '';\n\
         return window.Traffic.fmtBytes(new Blob([this.bundleText]).size);\n\
       },\n\
 \n\
@@ -83877,9 +83876,8 @@ git checkout ${branch}`;\n\
         }\n\
         if (!it.bytes || !this.isBitmap(it)) return null;\n\
         if (!peekUrls.has(it.bytes)) {\n\
-          const ext = String(name).split('.').pop().toLowerCase();\n\
           peekUrls.set(it.bytes, URL.createObjectURL(new Blob([it.bytes],\n\
-            { type: window.ViewRegistry?.mimeFor?.(ext) || it.type || 'image/png' })));\n\
+            { type: window.ViewRegistry?.mimeFor?.(extOf(name)) || it.type || 'image/png' })));\n\
         }\n\
         P.seed(name, peekUrls.get(it.bytes), 'image');\n\
         return name;\n\
@@ -83888,10 +83886,6 @@ git checkout ${branch}`;\n\
       bundleHeader(it) {\n\
         return it.local ? '(local) ' + it.name : this.itemKey(it);\n\
       },\n\
-\n\
-\n\
-\n\
- \n\
 \n\
       onDropped(d) { return take(d); },\n\
 \n\
@@ -83962,10 +83956,6 @@ git checkout ${branch}`;\n\
       },\n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
       tfBusy: false,\n\
       _tfDeck: null,\n\
 \n\
@@ -83973,12 +83963,11 @@ git checkout ${branch}`;\n\
 \n\
  \n\
       get transformables() {\n\
-        const K = { bundle: 'a saved bundle', rows: 'rows', fn: 'a transform', workbook: 'a workbook' };\n\
         return this.localItems\n\
           .map(it => ({ item: it, kind: window.StageIntake.transformKindOf(it) }))\n\
           .filter(t => t.kind)\n\
-          .map(t => ({ ...t, key: this.itemKey(t.item), label: K[t.kind],\n\
-                       title: 'Open ' + t.item.name + ' in the transform workbench (' + K[t.kind] + ')' }));\n\
+          .map(t => ({ ...t, key: this.itemKey(t.item), label: KIND_WORDS[t.kind],\n\
+                       title: 'Open ' + t.item.name + ' in the transform workbench (' + KIND_WORDS[t.kind] + ')' }));\n\
       },\n\
 \n\
  \n\
@@ -84010,7 +83999,7 @@ git checkout ${branch}`;\n\
             count: 1,\n\
             icon: 'ph-function',\n\
             title: it.name,\n\
-            subtitle: { bundle: 'a saved bundle', rows: 'rows', fn: 'a transform', workbook: 'a workbook' }[kind] || '',\n\
+            subtitle: KIND_WORDS[kind] || '',\n\
 \n\
  \n\
  \n\
@@ -84036,9 +84025,7 @@ git checkout ${branch}`;\n\
           };\n\
           this._tfDeck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
 \n\
- \n\
- \n\
- \n\
+\n\
  \n\
           let wb = null;\n\
           for (let f = 0; f < 120 && !wb; f++) {\n\
@@ -84098,11 +84085,7 @@ git checkout ${branch}`;\n\
 \n\
 \n\
       async loadTransformDeps() {\n\
-\n\
  \n\
-\n\
-\n\
-\n\
 \n\
         if (!window.TransformWorkbench && window.gh?.load) await window.gh.load('alpineComponents/transform-workbench.js');\n\
         if (!window.TransformWorkbench) throw new Error('the workbench is not loaded');\n\
@@ -84186,13 +84169,6 @@ git checkout ${branch}`;\n\
       },\n\
 \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
  \n\
  \n\
@@ -84215,22 +84191,15 @@ git checkout ${branch}`;\n\
 \n\
         if (focus) IN.focus(it);\n\
         if (!pill) return it;\n\
-        const store = Alpine.store('browser');\n\
-        if ((store.stageOffers || []).some(o => o.name === name)) return it;\n\
+        const store = Alpine.store('browser'), at = { name: it.name, label: tag };\n\
+        if ((store.stageOffers || []).some(o => o.name === it.name)) return it;\n\
         store.stageOffers = [...(store.stageOffers || []), b64\n\
-          ? { kind: 'file', type: b64.mime, size: b64.bytes.length, name, label: tag }\n\
-          : { kind: 'text', type: 'text/plain', text, size: text.length, name, label: tag }];\n\
+          ? { kind: 'file', type: b64.mime, size: b64.bytes.length, file: new File([b64.bytes], it.name, { type: b64.mime }), ...at }\n\
+          : { kind: 'text', type: 'text/plain', text, size: text.length, ...at }];\n\
         return it;\n\
       },\n\
 \n\
- \n\
- \n\
-\n\
-      async copyFlavor(fl) {\n\
-        const ok = await window.io?.copy?.(fl.text);\n\
-        Alpine.store('toast')(ok ? 'success' : 'warning',\n\
-          ok ? 'Copied ' + fl.name : 'Copy failed', ok ? 'alert-success' : 'alert-error', 2500);\n\
-      },\n\
+      copyFlavor(fl) { return this.copied(fl.text, 'Copied ' + fl.name, '', 'success'); },\n\
 \n\
 \n\
 \n\
@@ -84320,12 +84289,9 @@ git checkout ${branch}`;\n\
  \n\
       flavorThumb(fl) {\n\
         if (!fl || !this.isBitmap(fl)) return '';\n\
-        const src = fl.file || this.localItems.find(it => (it.path || it.name) === fl.name)?.bytes;\n\
-        if (!src) return '';\n\
-        if (!thumbs.has(src)) {\n\
-          thumbs.set(src, URL.createObjectURL(src instanceof Blob ? src : new Blob([src], { type: fl.type })));\n\
-        }\n\
-        return thumbs.get(src);\n\
+        if (!fl.file) return '';\n\
+        if (!thumbs.has(fl.file)) thumbs.set(fl.file, URL.createObjectURL(fl.file));\n\
+        return thumbs.get(fl.file);\n\
       },\n\
 \n\
  \n\
@@ -84354,8 +84320,7 @@ git checkout ${branch}`;\n\
 \n\
       flavorLabel(fl) {\n\
         if (fl.label) return fl.label;\n\
-        const ext = String(fl.name || '').split('.').pop().toLowerCase();\n\
-        return ext || fl.type.split('/').pop();\n\
+        return extOf(fl.name) || fl.type.split('/').pop();\n\
       },\n\
 \n\
 \n\
@@ -84387,12 +84352,11 @@ git checkout ${branch}`;\n\
 \n\
  \n\
       dataUri(it) {\n\
-        const ext = String(it.name || '').split('.').pop().toLowerCase();\n\
  \n\
 \n\
 \n\
 \n\
-        const mime = window.ViewRegistry?.mimeFor?.(ext);\n\
+        const mime = window.ViewRegistry?.mimeFor?.(extOf(it.name));\n\
         if (!mime || !it.bytes) return '';\n\
         return 'data:' + mime + ';base64,' + window.GH.toBase64(it.bytes);\n\
       },\n\
@@ -84455,6 +84419,7 @@ git checkout ${branch}`;\n\
  \n\
       startNote(it) {\n\
         if (!it || it.noteFor) return;\n\
+        if (this.noteDraft.trim()) this.commitNote();\n\
         this.noteId = this.itemKey(it);\n\
         this.noteDraft = window.StageIntake.noteBody(this.noteOf(it)?.text || '');\n\
         this.$nextTick(() => this.$refs.noteInput?.focus());\n\
@@ -84478,8 +84443,7 @@ git checkout ${branch}`;\n\
         if (have) { have.text = text; have.size = text.length; return; }\n\
         const s = Alpine.store('browser');\n\
         s.stage = [...this.items,\n\
-                   { ...window.StageIntake.textItem(window.StageIntake.noteNameFor(it), text),\n\
-                     noteFor: key }];\n\
+                   { ...textItem(window.StageIntake.noteNameFor(it), text), noteFor: key }];\n\
       },\n\
 \n\
 \n\
@@ -84868,8 +84832,6 @@ git checkout ${branch}`;\n\
 \n\
 \n\
 \n\
-\n\
- \n\
       seedStage(cfg) {\n\
         const s = Alpine.store('browser');\n\
         const files = cfg?.stage?.files;\n\
@@ -84895,8 +84857,7 @@ git checkout ${branch}`;\n\
       },\n\
 \n\
       isBitmap(it) {\n\
-        const ext = String(it.name || '').split('.').pop().toLowerCase();\n\
-        return /^image\\/(png|jpeg|gif|webp|bmp|avif)$/.test(window.ViewRegistry?.mimeFor?.(ext) || '');\n\
+        return /^image\\/(png|jpeg|gif|webp|bmp|avif)$/.test(window.ViewRegistry?.mimeFor?.(extOf(it.name)) || '');\n\
       },\n\
  \n\
  \n\
@@ -84914,6 +84875,7 @@ git checkout ${branch}`;\n\
           const name = /-redacted$/.test(stem) ? stem + '.png' : IN.derivedName(it.name, 'redacted', 'png');\n\
           const [fresh] = IN.take({ bytes, name, size: bytes.length, type: 'image/png' });\n\
           if (!fresh) throw new Error('the edited image could not be staged');\n\
+          fresh.name = fresh.path = name;\n\
           const note = this.noteOf(it);\n\
           if (note) {\n\
             note.noteFor = this.itemKey(fresh);\n\
@@ -85054,7 +85016,7 @@ git checkout ${branch}`;\n\
           out.push({\n\
             key: this.itemKey(it),\n\
             label: this.itemName(n),\n\
-            note: it.local ? 'local' : it.repo + (it.ref ? '@' + it.ref : ''),\n\
+            note: it.local ? 'local' : fmtRepo(it),\n\
           });\n\
         });\n\
         return out;\n\
@@ -85171,7 +85133,8 @@ git checkout ${branch}`;\n\
 \n\
         this._rPublishDiff(n);\n\
         h.setTitle(this.readerPairLabel(n));\n\
-        h.setSubtitle(this.diffStat || 'comparing');\n\
+        const d = this._cmpDiffs[n];\n\
+        h.setSubtitle(d?.error ? 'not compared' : d?.stat || 'comparing');\n\
  \n\
 \n\
 \n\
@@ -85342,7 +85305,7 @@ git checkout ${branch}`;\n\
       _rWhere(i) {\n\
         const it = this.items[i];\n\
         if (!it) return '';\n\
-        return it.local ? 'local' : it.repo + (it.ref ? '@' + it.ref : '');\n\
+        return it.local ? 'local' : fmtRepo(it);\n\
       },\n\
       _rSyncChrome(n) {\n\
         const h = this._rDeck;\n\
@@ -85463,7 +85426,7 @@ git checkout ${branch}`;\n\
         if (kind) out.push({\n\
           icon: 'ph-function',\n\
           title: 'Open in the transform workbench ('\n\
-                 + { bundle: 'a saved bundle', rows: 'rows', fn: 'a transform', workbook: 'a workbook' }[kind] + ')',\n\
+                 + KIND_WORDS[kind] + ')',\n\
           onClick: () => this.openTransform(it),\n\
         });\n\
 \n\
@@ -85479,11 +85442,9 @@ git checkout ${branch}`;\n\
           onClick: () => this.stageMd(it, { pill: false, focus: true }).catch(e =>\n\
             Alpine.store('toast')('warning', 'Markdown: ' + (e?.message || e), 'alert-error', 5000)),\n\
         });\n\
- \n\
 \n\
- \n\
- \n\
- \n\
+\n\
+\n\
  \n\
 \n\
  \n\
@@ -85503,13 +85464,8 @@ git checkout ${branch}`;\n\
 \n\
 \n\
  \n\
-\n\
- \n\
-\n\
           const modes = v.availableModes || [];\n\
 \n\
- \n\
- \n\
 \n\
  \n\
           if (modes.some(m => m.id === 'xlsx-structure') && v.mode !== 'xlsx-structure') {\n\
@@ -85604,11 +85560,7 @@ git checkout ${branch}`;\n\
         }\n\
         return out;\n\
       },\n\
-      async _rCopy(n, text) {\n\
-        const ok = await window.io?.copy?.(text);\n\
-        Alpine.store('toast')(ok ? 'success' : 'warning',\n\
-          ok ? 'Copied ' + this._rShortName(n) : 'Copy failed', ok ? 'alert-success' : 'alert-error', 2500);\n\
-      },\n\
+      _rCopy(n, text) { return this.copied(text, 'Copied ' + this._rShortName(n), '', 'success'); },\n\
 \n\
  \n\
 \n\
@@ -85657,19 +85609,13 @@ git checkout ${branch}`;\n\
  \n\
 \n\
 \n\
-\n\
-\n\
         const show = async (content, origin) => {\n\
           mark('');\n\
           await el.__viewer?.show(name, content, origin || null);\n\
           if (this._rDeck && this._rDeck.deck.active() === i) this._rSyncChrome(i);\n\
- \n\
- \n\
- \n\
 \n\
  \n\
  \n\
-\n\
 \n\
  \n\
  \n\
@@ -85687,7 +85633,7 @@ git checkout ${branch}`;\n\
         };\n\
         const note = (msg) => { mark(msg); el.remove(); slide.append(this._rNote(msg, name)); };\n\
         if (it.local) {\n\
-          if (it.isText) { el.__copyText = it.text || ''; return show(fmt(el.__copyText), { local: true }); }\n\
+          if (it.isText) { el.__copyText = it.text || ''; return show(onScreen(name, el.__copyText), { local: true }); }\n\
  \n\
 \n\
 \n\
@@ -85700,9 +85646,9 @@ git checkout ${branch}`;\n\
           return note('Binary (' + this.fmtSize(it.size) + '). Staged for copy, not preview.');\n\
         }\n\
         try {\n\
-          const res = await this.srcGh(it.repo, it.ref).get(it.path);\n\
-          el.__copyText = res.text;\n\
-          show(fmt(res.text), { repo: it.repo, ref: it.ref });\n\
+          const { text } = await asJob('read a file', 'tap', () => this.srcGh(it.repo, it.ref).get(it.path));\n\
+          el.__copyText = text;\n\
+          await show(onScreen(name, text), { repo: it.repo, ref: it.ref });\n\
         } catch (e) {\n\
           note('Could not load it: ' + (e.message || e));\n\
         }\n\
@@ -85731,11 +85677,10 @@ git checkout ${branch}`;\n\
           return;\n\
         }\n\
         if (!el.isConnected) return;\n\
-        const ext = String(it.name).split('.').pop().toLowerCase();\n\
         const toast = Alpine.store('toast');\n\
         const active = () => this._rDeck && this._rDeck.deck.active() === i;\n\
         window.Redact.mount(el, {\n\
-          blob: new Blob([it.bytes], { type: window.ViewRegistry?.mimeFor?.(ext) || it.type || '' }),\n\
+          blob: new Blob([it.bytes], { type: window.ViewRegistry?.mimeFor?.(extOf(it.name)) || it.type || '' }),\n\
           name: it.name,\n\
           toast: (text, bad) => toast(bad ? 'warning' : 'success', text, bad ? 'alert-error' : 'alert-success', bad ? 5000 : 3000),\n\
           onChange: () => { if (active()) this._rSyncChrome(i); },\n\
@@ -85761,14 +85706,12 @@ git checkout ${branch}`;\n\
         const [a, b] = pr;\n\
 \n\
  \n\
-        let d = null;\n\
-        try {\n\
-          d = await this._rDiff(a, b);\n\
-        } catch (e) {\n\
-          Alpine.store('toast')('warning', 'Diff failed: ' + (e.message || e), 'alert-error', 5000);\n\
-        }\n\
-        if (!this._cmpDeck) return;\n\
-        this._cmpDiffs[i] = d;\n\
+        const mine = slide.__cmp = {};\n\
+        let d = null, error = '';\n\
+        try { d = await this._rDiff(a, b); } catch (e) { error = e?.message || String(e); }\n\
+\n\
+        if (!this._cmpDeck || slide.__cmp !== mine) return;\n\
+        this._cmpDiffs[i] = d || { error };\n\
  \n\
  \n\
 \n\
@@ -85827,8 +85770,8 @@ git checkout ${branch}`;\n\
  \n\
  \n\
 \n\
-          copy.addEventListener('click', () => {\n\
-            this.copyDiff();\n\
+          copy.addEventListener('click', async () => {\n\
+            if (!await this.copyDiff()) return;\n\
             copy.firstChild.className = 'ph ph-check';\n\
             setTimeout(() => { copy.firstChild.className = 'ph ph-copy'; }, 1200);\n\
           });\n\
@@ -85912,6 +85855,8 @@ git checkout ${branch}`;\n\
           }\n\
         }\n\
 \n\
+        if (error) box.append(this._rNote('Could not compare them: ' + error, ''));\n\
+\n\
 \n\
  \n\
         if (d && d.warn) box.append(H('div',\n\
@@ -85957,8 +85902,8 @@ git checkout ${branch}`;\n\
                  ...(p.bespoke ? [H('i', { class: 'ph ph-sparkle text-primary/70 shrink-0', 'data-title-tip': 'Tailored to this edit, carried on the link' })] : []),\n\
                  H('span', { class: 'font-semibold truncate' }, p.label)),\n\
                mark);\n\
-            btn.addEventListener('click', () => {\n\
-              this.copyPrompt(p.ask, idx);\n\
+            btn.addEventListener('click', async () => {\n\
+              if (!await this.copyPrompt(p.ask, idx)) return;\n\
               mark.className = 'ph ph-check text-success shrink-0';\n\
               setTimeout(() => { mark.className = 'ph ph-copy opacity-40 shrink-0'; }, 1200);\n\
             });\n\
@@ -86033,18 +85978,17 @@ git checkout ${branch}`;\n\
  \n\
  \n\
 \n\
+      get rootRepos() { return [...new Set(this.pickerRoots().map(r => r.repo))]; },\n\
+      get recentRepos() { return this.rootRepos.slice(0, 4); },\n\
       async loadRecent(force) {\n\
         if (this.recentLoading || (this._recentLoaded && !force)) return;\n\
         this._recentLoaded = true;\n\
         this.recentLoading = true;\n\
-        const repos = [...new Set(this.pickerRoots().map(r => r.repo))].slice(0, 4);\n\
-        const lists = await Promise.all(repos.map(async repo => {\n\
-          try {\n\
-            const files = await this.srcGh(repo, 'HEAD').recentFiles(12);\n\
-            return files.map(f => ({ repo, ref: '', path: f.path, date: f.date }));\n\
-          } catch { return []; }\n\
-        }));\n\
-        this.recent = lists.flat()\n\
+        const { got, unread } = await asJob('recent files', force ? 'tap' : 'arrival', () => window.GH.readEach(this.recentRepos,\n\
+          async repo => (await this.srcGh(repo, 'HEAD').recentFiles(12)).map(f => ({ repo, ref: '', path: f.path, date: f.date })),\n\
+          { where: 'alpineComponents/stage.js', what: 'commit list of' }));\n\
+        this.recentErr = window.GH.leftOut(unread);\n\
+        this.recent = got.flat()\n\
           .sort((a, b) => (b.date || '').localeCompare(a.date || ''))\n\
           .slice(0, 48);\n\
         this.recentLoading = false;\n\
@@ -86094,38 +86038,36 @@ git checkout ${branch}`;\n\
 \n\
 \n\
 \n\
-      addUnread() {\n\
-        return [...new Set(this.addRoots().map(r => r.repo))].filter(r => !this.trees[r]);\n\
-      },\n\
+      addUnread() { return this.rootRepos.filter(r => !this.trees[r]); },\n\
       get addBusy() {\n\
-        if (this.addTab === 'browse') return !!this.treeBusy;\n\
+        const at = this.addTab === 'browse' && this.addScope && fmtRepo(this.addScope);\n\
+        if (this.addTab === 'browse') return !!at && !this.trees[at] && !this.treeErrs[at];\n\
         if (this.addTab === 'recent') return this.recentLoading && !this.recent.length;\n\
         return this.deepBusy;\n\
       },\n\
       get addTruncated() {\n\
         const sc = this.addScope;\n\
-        return !!(sc && this.trees[sc.repo] && this.trees[sc.repo].truncated);\n\
+        return !!(sc && this.trees[fmtRepo(sc)]?.truncated);\n\
       },\n\
 \n\
  \n\
-      async loadTree(repo) {\n\
-        if (this.trees[repo]) return this.trees[repo];\n\
-        this.treeBusy = repo;\n\
-        const { [repo]: _, ...errs } = this.treeErrs;\n\
-        this.treeErrs = errs;\n\
-        try {\n\
+      loadTree(repo, ref = '') {\n\
+        const at = fmtRepo({ repo, ref });\n\
+        if (this.trees[at]) return this.trees[at];\n\
+        return this._treeReads[at] ||= asJob('list ' + at, 'tap', async () => {\n\
+          const { [at]: _, ...errs } = this.treeErrs;\n\
+          this.treeErrs = errs;\n\
+          try {\n\
 \n\
- \n\
-          const res = await this.srcGh(repo, 'HEAD').req('git/trees/HEAD?recursive=1')\n\
-            .catch(e => { if (e?.status === 409) return {}; throw e; });\n\
-          const t = { paths: (res.tree || []).filter(e => e.type === 'blob').map(e => e.path),\n\
-                      truncated: !!res.truncated };\n\
-          this.trees = { ...this.trees, [repo]: t };\n\
-          return t;\n\
-        } catch (e) {\n\
-          this.treeErrs = { ...this.treeErrs, [repo]: String(e?.message || e) };\n\
-          return null;\n\
-        } finally { this.treeBusy = ''; }\n\
+\n\
+            const res = await this.srcGh(repo, 'HEAD').req('git/trees/' + encodeURIComponent(ref || 'HEAD') + '?recursive=1')\n\
+              .catch(e => { if (e?.status === 409) return {}; throw e; });\n\
+            this.trees = { ...this.trees, [at]: { paths: (res.tree || []).filter(e => e.type === 'blob').map(e => e.path),\n\
+                                                  truncated: !!res.truncated } };\n\
+          } catch (e) {\n\
+            this.treeErrs = { ...this.treeErrs, [at]: window.GH.why(e) };\n\
+          } finally { delete this._treeReads[at]; }\n\
+        });\n\
       },\n\
 \n\
 \n\
@@ -86142,7 +86084,7 @@ git checkout ${branch}`;\n\
 \n\
       async enter(repo, ref, dir) {\n\
         this.addScope = { repo, ref: ref || '', dir: dir || '' };\n\
-        await this.loadTree(repo);\n\
+        await this.loadTree(repo, ref);\n\
       },\n\
 \n\
       addCrumbs() {\n\
@@ -86167,7 +86109,7 @@ git checkout ${branch}`;\n\
  \n\
 \n\
       dirEntries(repo, ref, dir) {\n\
-        const t = this.trees[repo];\n\
+        const t = this.trees[fmtRepo({ repo, ref })];\n\
         if (!t) return [];\n\
         const base = dir ? dir + '/' : '';\n\
         const dirs = new Set(), files = [];\n\
@@ -86199,9 +86141,9 @@ git checkout ${branch}`;\n\
         if (this.addTab === 'browse') {\n\
           const sc = this.addScope;\n\
           if (!sc) return this.addRoots().map(r => ({\n\
-            kind: 'repo', key: 'r:' + r.repo, repo: r.repo, ref: r.ref || '',\n\
-            label: this.shortRepo(r.repo), sub: r.repo, title: r.repo }));\n\
-          return this.trees[sc.repo] ? this.dirEntries(sc.repo, sc.ref, sc.dir) : [];\n\
+            kind: 'repo', key: 'r:' + fmtRepo(r), repo: r.repo, ref: r.ref || '',\n\
+            label: this.shortRepo(r.repo), sub: fmtRepo(r), title: fmtRepo(r) }));\n\
+          return this.dirEntries(sc.repo, sc.ref, sc.dir);\n\
         }\n\
 \n\
         if (this.addTab === 'recent') {\n\
@@ -86214,27 +86156,30 @@ git checkout ${branch}`;\n\
  \n\
  \n\
  \n\
-        const q = this.addQuery;\n\
+        return this.searchHits().slice(0, 100).map(h => this.fileRow(h.repo, '', h.path, ''));\n\
+      },\n\
+\n\
+\n\
+      searchHits() {\n\
+        const q = this.addQuery, trees = this.trees;\n\
         if (q.length < 2) return [];\n\
-        const hits = [];\n\
-        for (const repo of [...new Set(this.addRoots().map(r => r.repo))]) {\n\
-          for (const path of (this.trees[repo]?.paths || [])) {\n\
-            if (path.toLowerCase().includes(q)) hits.push({ repo, path });\n\
-            if (hits.length >= 300) break;\n\
+        if (found.q !== q || found.trees !== trees) {\n\
+          const hits = [];\n\
+          for (const repo of this.rootRepos) {\n\
+            for (const path of (trees[repo]?.paths || [])) {\n\
+              if (path.toLowerCase().includes(q)) hits.push({ repo, path, rank: this.addRank(this.baseName(path), q) });\n\
+            }\n\
           }\n\
+          found = { q, trees, hits: hits.sort((x, y) => x.rank - y.rank || x.path.localeCompare(y.path)) };\n\
         }\n\
-        return hits\n\
-          .sort((x, y) => this.addRank(this.baseName(x.path), q) - this.addRank(this.baseName(y.path), q)\n\
-                       || x.path.localeCompare(y.path))\n\
-          .slice(0, 100)\n\
-          .map(h => this.fileRow(h.repo, '', h.path, ''));\n\
+        return found.hits;\n\
       },\n\
 \n\
 \n\
       get addErr() {\n\
-        const repos = this.addTab === 'browse' ? [this.addScope?.repo]\n\
-          : this.addTab === 'search' ? this.addRoots().map(r => r.repo) : [];\n\
-        return [...new Set(repos)].filter(r => this.treeErrs[r])\n\
+        if (this.addTab === 'recent') return this.recentErr?.text || '';\n\
+        const repos = this.addTab === 'search' ? this.rootRepos : this.addScope ? [fmtRepo(this.addScope)] : [];\n\
+        return repos.filter(r => this.treeErrs[r])\n\
           .map(r => 'Could not read ' + r + ': ' + this.treeErrs[r]).join('\\n');\n\
       },\n\
       get addEmpty() {\n\
@@ -86315,82 +86260,74 @@ git checkout ${branch}`;\n\
             ? 'Nothing to link: a local binary can\\'t ride a link, send it to a repo instead'\n\
             : 'Nothing to link: the stage is empty', 'alert-error', 5000);\n\
         }\n\
+\n\
+ \n\
+\n\
+\n\
+        const pair = (this._cmpPair || []).map(k => carried.find(it => this.itemKey(it) === k)).filter(Boolean);\n\
+        const together = pair.length === 2\n\
+          && (!pair[0].local === !pair[1].local || carried.filter(it => !it.local).length === 1);\n\
+        const set = together ? [...pair, ...carried.filter(it => !pair.includes(it))] : carried;\n\
         let url;\n\
         try {\n\
-          url = await window.StageLink.mintWithLocals(carried, location.origin + location.pathname,\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-            { prompts: this.linkPrompts, mode: this.diffRows ? 'diff' : '',\n\
-              cmp: this.compareKey, view: this.cmpView });\n\
+          url = await window.StageLink.mintWithLocals(set, location.origin + location.pathname,\n\
+            { prompts: this.linkPrompts, mode: together ? 'diff' : '', cmp: together ? this._cmpPair[1] : '', view: this.cmpView });\n\
         } catch (e) {\n\
-          return toast('warning', 'Link too long: ' + (e?.message || e)\n\
-            + '. Send them to a repo and link the refs instead.', 'alert-error', 6000);\n\
+          return toast('warning', e?.overflow\n\
+            ? 'Link too long: ' + e.message + '. Send them to a repo and link the refs instead.'\n\
+            : 'Could not make the link: ' + (e?.message || e), 'alert-error', 6000);\n\
         }\n\
-        navigator.clipboard.writeText(url);\n\
-        this.linkCopied = true;\n\
-        setTimeout(() => { this.linkCopied = false; }, 1500);\n\
         const note = binaries.length\n\
           ? ' (' + binaries.length + ' local binar' + (binaries.length === 1 ? 'y' : 'ies') + ' excluded)'\n\
           : '';\n\
-        toast('link', 'Stage link copied' + note, 'alert-success', 2500);\n\
+        await this.copied(url, 'Stage link copied' + note, 'linkCopied', 'link');\n\
       },\n\
 \n\
 \n\
- \n\
- \n\
-      async ensureBundle(force) {\n\
-        if (!this.items.length) { this.bundleText = ''; return; }\n\
-        this.bundleBusy = true;\n\
-        const parts = await Promise.all(this.items.map(async it => {\n\
-          const k = this.itemKey(it);\n\
-          let content;\n\
-          if (it.local) {\n\
-            content = it.isText ? (it.text || '') : '// (binary, ' + this.fmtSize(it.size) + ', staged for copy)';\n\
-          } else {\n\
-            content = force ? null : this._cache[k];\n\
-            if (content == null) {\n\
 \n\
- \n\
- \n\
-              try { content = this._cache[k] = (await this.srcGh(it.repo, it.ref).get(it.path, force ? window.GH.FRESH : {})).text; }\n\
-              catch (e) { content = '// Could not read ' + k + ': ' + (e.message || e); }\n\
-            }\n\
-          }\n\
-          return '// === ' + this.bundleHeader(it) + ' ===\\n' + content;\n\
-        }));\n\
-        this.bundleText = parts.join('\\n\\n');\n\
+\n\
+\n\
+      async ensureBundle(force) {\n\
+        const want = this.refItems.filter(it => force || this._cache[this.itemKey(it)] == null);\n\
+        if (!want.length) return;\n\
+        this.bundleBusy = true;\n\
+        const { got, unread } = await asJob('read the staged files', force ? 'tap' : 'arrival', () => window.GH.readEach(want,\n\
+          async it => [this.itemKey(it), (await this.srcGh(it.repo, it.ref).get(it.path, force ? window.GH.FRESH : {})).text],\n\
+          { where: 'alpineComponents/stage.js', what: 'staged file', id: it => this.itemKey(it) }));\n\
+        this._cache = { ...this._cache, ...Object.fromEntries(got) };\n\
+        this._unread = Object.fromEntries(unread.map(u => [u.id, u.error]));\n\
         this.bundleBusy = false;\n\
       },\n\
-      async rebuild() {\n\
-        this._cache = {};\n\
-        await this.ensureBundle(true);\n\
+\n\
+ \n\
+      get bundleText() {\n\
+        return this.items.map(it => {\n\
+          const k = this.itemKey(it);\n\
+          return '// === ' + this.bundleHeader(it) + ' ===\\n' + (it.local\n\
+            ? it.isText ? it.text || '' : '// (binary, ' + this.fmtSize(it.size) + ', staged for copy)'\n\
+            : this._cache[k] ?? '// Could not read ' + k + ': ' + (this._unread[k] || 'still reading'));\n\
+        }).join('\\n\\n');\n\
       },\n\
-      async copyBundle() {\n\
+      get unreadItems() { return this.refItems.filter(it => this._cache[this.itemKey(it)] == null); },\n\
+      rebuild() { return this.ensureBundle(true); },\n\
+ \n\
+      async bundleOut(out) {\n\
         if (!this.items.length) return;\n\
-        if (this.bundleBusy || !this.bundleText) await this.ensureBundle();\n\
-        try {\n\
-          await navigator.clipboard.writeText(this.bundleText);\n\
-          this.bundleCopied = true;\n\
-          setTimeout(() => { this.bundleCopied = false; }, 1500);\n\
-          Alpine.store('toast')('copy', 'Copied ' + this.items.length + ' file' + (this.items.length === 1 ? '' : 's') + ' as text', 'alert-success', 2500);\n\
-        } catch (e) {\n\
-          Alpine.store('toast')('warning', 'Copy failed: ' + (e.message || e), 'alert-error', 5000);\n\
-        }\n\
+        if (this.unreadItems.length) await this.ensureBundle();\n\
+        const left = window.GH.leftOut(this.unreadItems.map(it => ({ id: this.itemKey(it), error: this._unread[this.itemKey(it)] })), 'file');\n\
+        const n = this.items.length - this.unreadItems.length;\n\
+        const done = await out(n + ' file' + (n === 1 ? '' : 's'));\n\
+        if (done && left) Alpine.store('toast')('warning', left.text, 'alert-error', 6000);\n\
       },\n\
-      async download() {\n\
-        if (!this.items.length) return;\n\
-        if (this.bundleBusy || !this.bundleText) await this.ensureBundle();\n\
-        const blob = new Blob([this.bundleText], { type: 'text/plain' });\n\
-        const url = URL.createObjectURL(blob);\n\
-        const a = document.createElement('a');\n\
-        a.href = url;\n\
-        a.download = 'stage-bundle.txt';\n\
-        a.click();\n\
-        setTimeout(() => URL.revokeObjectURL(url), 1000);\n\
-        Alpine.store('toast')('download-simple', 'Downloaded stage-bundle.txt', 'alert-success', 2500);\n\
+      copyBundle() {\n\
+        return this.bundleOut(n => this.copied(this.bundleText, 'Copied ' + n + ' as text', 'bundleCopied'));\n\
+      },\n\
+      download() {\n\
+        return this.bundleOut(n => {\n\
+          window.io.save(this.bundleText, 'stage-bundle.txt', 'text/plain');\n\
+          Alpine.store('toast')('download-simple', 'Downloaded ' + n + ' as stage-bundle.txt', 'alert-success', 2500);\n\
+          return true;\n\
+        });\n\
       },\n\
 \n\
  \n\
@@ -86423,9 +86360,7 @@ git checkout ${branch}`;\n\
           if (!it.isText) throw new Error(it.name + ' is binary');\n\
           return it.text || '';\n\
         }\n\
-        const k = this.itemKey(it);\n\
-        if (this._cache[k] != null) return this._cache[k];\n\
-        return (await this.srcGh(it.repo, it.ref).get(it.path)).text;\n\
+        return this._cache[this.itemKey(it)] ?? (await asJob('read a file to compare', 'tap', () => this.srcGh(it.repo, it.ref).get(it.path))).text;\n\
       },\n\
  \n\
 \n\
@@ -86495,7 +86430,8 @@ git checkout ${branch}`;\n\
         this.diffA = pr[0];\n\
         this.diffB = pr[1];\n\
         const d = this._cmpDiffs[n];\n\
-        if (!d) { this.invalidateDiff(); return; }\n\
+        if (!d || d.error) { this.invalidateDiff(); return; }\n\
+        this._cmpPair = pr.map(i => this.itemKey(this.items[i]));\n\
         this.diffRows = d.rows;\n\
         this.diffStat = d.stat;\n\
         this._diffTextA = d.textA;\n\
@@ -86534,8 +86470,7 @@ git checkout ${branch}`;\n\
       _diffHandoffFor(ai, bi) {\n\
         const a = this.items[ai], b = this.items[bi];\n\
         if (!a || !b || a.local || b.local) return '';\n\
-        const spec = (it) => it.repo + (it.ref ? '@' + it.ref : '') + ':' + it.path;\n\
-        const q = new URLSearchParams({ a: spec(a), b: spec(b) });\n\
+        const q = new URLSearchParams({ a: this.itemKey(a), b: this.itemKey(b) });\n\
         return new URL('../pages/diff-tool.html?' + q, location.href).href;\n\
       },\n\
       get diffHandoff() { return this._diffHandoffFor(this.diffA, this.diffB); },\n\
@@ -86576,16 +86511,8 @@ git checkout ${branch}`;\n\
 \n\
  \n\
       async copyDiff() {\n\
-        if (!this.diffRows) return;\n\
-        const text = this.cmpView === 'patch' ? this.diffPatch : this.diffDump;\n\
-        if (!text) return;\n\
-        try {\n\
-          await navigator.clipboard.writeText(text);\n\
-          this.diffCopied = true;\n\
-          setTimeout(() => { this.diffCopied = false; }, 1500);\n\
-        } catch (e) {\n\
-          Alpine.store('toast')('warning', 'Copy failed: ' + (e.message || e), 'alert-error', 5000);\n\
-        }\n\
+        if (!this.diffRows) return false;\n\
+        return this.copied(this.cmpView === 'patch' ? this.diffPatch : this.diffDump, '', 'diffCopied');\n\
       },\n\
 \n\
  \n\
@@ -86602,7 +86529,7 @@ git checkout ${branch}`;\n\
 \n\
 \n\
       async copyPrompt(ask, idx) {\n\
-        if (!this.diffRows) return;\n\
+        if (!this.diffRows) return false;\n\
         const a = this.diffLabel(this.items[this.diffA]);\n\
         const b = this.diffLabel(this.items[this.diffB]);\n\
         const text = [\n\
@@ -86619,20 +86546,14 @@ git checkout ${branch}`;\n\
           '',\n\
           'REVIEW REQUEST: ' + ask,\n\
         ].join('\\n');\n\
-        try {\n\
-          await navigator.clipboard.writeText(text);\n\
-          this.promptCopiedIdx = idx;\n\
-          setTimeout(() => { if (this.promptCopiedIdx === idx) this.promptCopiedIdx = -1; }, 1500);\n\
-        } catch (e) {\n\
-          Alpine.store('toast')('warning', 'Copy failed: ' + (e.message || e), 'alert-error', 5000);\n\
-        }\n\
+        if (!await this.copied(text)) return false;\n\
+        this.promptCopiedIdx = idx;\n\
+        setTimeout(() => { if (this.promptCopiedIdx === idx) this.promptCopiedIdx = -1; }, 1500);\n\
+        return true;\n\
       },\n\
 \n\
 \n\
  \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -86678,7 +86599,12 @@ git checkout ${branch}`;\n\
  \n\
 \n\
         if (!dest.dir) {\n\
-          const box = await this.receiverInbox(dest.repo);\n\
+          let box;\n\
+          try { box = await asJob('the destination\\'s inbox', 'tap', () => this.receiverInbox(dest.repo)); }\n\
+          catch (e) {\n\
+            return toast('warning', 'Nothing was sent: ' + dest.repo + ' names its inbox in .web-tools.json, which could not be read ('\n\
+              + window.GH.why(e) + '). Try again, or name a folder.', 'alert-error', 8000);\n\
+          }\n\
           if (box) dest = { ...dest, dir: box.dir, ref: box.ref || dest.ref };\n\
         }\n\
         this.resolvedDest = dest;\n\
@@ -86695,79 +86621,56 @@ git checkout ${branch}`;\n\
           return;\n\
         }\n\
         this.sendArmed = false;\n\
+        await this.deposit(this.items, dest);\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+      async deposit(items, dest) {\n\
+        if (this.sending || !items.length) return null;\n\
+        const toast = Alpine.store('toast');\n\
+        const to = items.map(it => joinDir(dest.dir, it.local ? it.name : it.path));\n\
+        const twice = to.find((p, i) => to.indexOf(p) !== i);\n\
+        if (twice) {\n\
+          toast('warning', 'Nothing was sent: two staged files would land on ' + twice + '. Rename one, or send them to different folders.', 'alert-error', 8000);\n\
+          return null;\n\
+        }\n\
         this.sending = true;\n\
         this.sendStatus = '';\n\
-        this.lastSend = null;\n\
         try {\n\
-          const gh = Alpine.store('browser').gh;\n\
-          const destGh = this.srcGh(dest.repo, dest.ref);\n\
-\n\
+          return await asJob('send', 'tap', async () => {\n\
+            const destGh = this.srcGh(dest.repo, dest.ref);\n\
+            if (!destGh.commitFiles) await window.gh?.load('gh-transfer.js');\n\
+            if (!destGh.commitFiles) throw new Error('gh-transfer.js did not load');\n\
+            const files = [], failures = [];\n\
+            for (const [i, it] of items.entries()) {\n\
  \n\
 \n\
-\n\
-          if (!destGh.commitFiles) await window.gh?.load('gh-transfer.js');\n\
-          if (!destGh.commitFiles) throw new Error('gh-transfer.js unavailable');\n\
-          if (this.localItems.length && !destGh.constructor.toBase64) await window.gh?.load('gh-store.js');\n\
-          const toBase64 = destGh.constructor.toBase64;\n\
-          if (this.localItems.length && !toBase64) throw new Error('gh-store.js unavailable');\n\
-          const total = this.items.length;\n\
-          let done = 0;\n\
-          const failures = [];\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-          const files = [];\n\
-          for (const g of this.groups) {\n\
-            const src = this.srcGh(g.repo, g.ref);\n\
-            for (const it of g.items) {\n\
-              const to = joinDir(dest.dir, it.path);\n\
               try {\n\
-                const raw = await src.getRaw(it.path);\n\
-                files.push({ path: to, content: raw.content });\n\
-              } catch (e) {\n\
-\n\
- \n\
-                failures.push({ path: to, status: 'error', error: e.message || String(e) });\n\
-              }\n\
-              done++;\n\
-              this.sendStatus = 'reading ' + Math.min(done, total) + '/' + total + '…';\n\
+                files.push({ path: to[i], content: it.local ? window.GH.toBase64(it.bytes || it.text)\n\
+                  : (await this.srcGh(it.repo, it.ref).getRaw(it.path)).content });\n\
+              } catch (e) { failures.push({ path: to[i], error: window.GH.why(e) }); }\n\
+              this.sendStatus = 'reading ' + (i + 1) + '/' + items.length + '…';\n\
             }\n\
-          }\n\
-          for (const it of this.localItems) {\n\
-            const to = joinDir(dest.dir, it.name);\n\
-            try {\n\
-              files.push({ path: to, content: toBase64(it.isText ? it.text : it.bytes) });\n\
-            } catch (e) {\n\
-              failures.push({ path: to, status: 'error', error: e.message || String(e) });\n\
+            let sha = '';\n\
+            if (files.length) {\n\
+              this.sendStatus = 'committing ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…';\n\
+              sha = ((await destGh.commitFiles(files, { message: this.depositMessage(files, dest) })).sha || '').slice(0, 7);\n\
             }\n\
-            done++;\n\
-            this.sendStatus = 'reading ' + Math.min(done, total) + '/' + total + '…';\n\
-          }\n\
-          let sha = '';\n\
-          if (files.length) {\n\
-            this.sendStatus = 'committing ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…';\n\
-            const res = await destGh.commitFiles(files, { message: this.depositMessage(files, dest) });\n\
-            sha = (res.sha || '').slice(0, 7);\n\
-          }\n\
-          const ok = files.length;\n\
-          this.lastSend = { ok, total, failures: failures.length, sha };\n\
-          this.sendStatus = ok + '/' + total + ' copied to ' + dest.repo\n\
-                          + (dest.dir ? ':' + dest.dir : '') + (sha ? ' in ' + sha : '');\n\
-          if (failures.length) {\n\
-            console.warn('copy failures:', failures);\n\
-            toast('warning', failures.length + ' file' + (failures.length === 1 ? '' : 's') + ' failed — see console', 'alert-error', 6000);\n\
-          } else {\n\
-            toast('paper-plane-tilt', 'Copied ' + ok + ' file' + (ok === 1 ? '' : 's') + ' to ' + dest.repo, 'alert-success', 4000);\n\
-          }\n\
+            const ok = files.length;\n\
+            this.sendStatus = ok + '/' + items.length + ' copied to ' + dest.repo + (dest.dir ? ':' + dest.dir : '') + (sha ? ' in ' + sha : '')\n\
+              + (failures.length ? '; not read: ' + failures.map(f => f.path).join(', ') : '');\n\
+            if (failures.length) toast('warning', failures.map(f => f.path + ' was not sent: ' + f.error).join('\\n'), 'alert-error', 8000);\n\
+            else toast('paper-plane-tilt', 'Copied ' + ok + ' file' + (ok === 1 ? '' : 's') + ' to ' + dest.repo, 'alert-success', 4000);\n\
+            return { ok, failures };\n\
+          });\n\
         } catch (e) {\n\
           this.sendStatus = '';\n\
           toast('warning', 'Copy failed: ' + (e.message || e), 'alert-error', 6000);\n\
-        }\n\
-        this.sending = false;\n\
+          return null;\n\
+        } finally { this.sending = false; }\n\
       },\n\
 \n\
     };\n\

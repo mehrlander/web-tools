@@ -1113,7 +1113,7 @@
    "family": "alpineComponents/drag-splitter",
    "lines": 130,
    "bytes": 6000,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 4000,
@@ -2764,11 +2764,7 @@
      "gz": 48000
     }
    },
-   "emits": [
-    "errand-result"
-   ],
    "hears": [
-    "errand-result",
     "path-pick"
    ]
   },
@@ -3980,7 +3976,7 @@
    "family": "shared:both",
    "lines": 270,
    "bytes": 15000,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 11000,
@@ -3998,7 +3994,7 @@
    "family": "shared:both",
    "lines": 570,
    "bytes": 32000,
-   "tests": 11,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 25000,
@@ -4635,7 +4631,7 @@
    "family": "alpineComponents/stage",
    "lines": 640,
    "bytes": 24000,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -4689,7 +4685,7 @@
    "family": "shared:both",
    "lines": 53,
    "bytes": 2800,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 1600,
@@ -6397,7 +6393,7 @@
    "family": "shared:both",
    "lines": 140,
    "bytes": 6900,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 2500,
@@ -6537,7 +6533,7 @@
    "family": "kits/text-*",
    "lines": 350,
    "bytes": 17000,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 10000,
@@ -6681,7 +6677,7 @@
    "family": "shared:pages",
    "lines": 150,
    "bytes": 7200,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 2500,
@@ -13687,11 +13683,6 @@
    "from": "lib/alpineComponents/stage.js",
    "to": "lib/alpineComponents/viewer.js",
    "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/stage.js",
-   "to": "lib/gh-store.js",
-   "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/stage.js",

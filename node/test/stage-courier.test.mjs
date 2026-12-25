@@ -52,6 +52,7 @@ class FakeGH {
   }
 }
 
+window.GH = FakeGH;
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/url-params.js',
