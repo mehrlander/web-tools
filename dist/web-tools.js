@@ -968,14 +968,13 @@ const __CACHE = {
             branches: [], branchesLoading: false, branchesLoaded: false,\n\
 \n\
 \n\
-\n\
+ \n\
             setRef(ref) {\n\
                 if (!ref || ref === this.ref) return\n\
                 this.ref = ref\n\
                 if (this.gh) this.gh.ref = ref\n\
                 const toast = Alpine.store('toast')\n\
                 if (toast) toast('git-branch', 'ref: ' + ref, 'alert-info', 2000)\n\
-                if (this.save) this.save({ repo: this.repo, ref, path: this.path || '', file: this.activeFile?.path || '' })\n\
             },\n\
             async ensureBranches() {\n\
                 if (this.branchesLoaded || this.branchesLoading || !this.gh) return\n\
@@ -1083,7 +1082,7 @@ const __CACHE = {
         })\n\
     }\n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -1099,15 +1098,6 @@ const __CACHE = {
             'primary','secondary','accent','info','success','warning','error',\n\
             'ghost','outline','soft','wide','block','circle','square'\n\
         ])\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
 \n\
 \n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
@@ -1323,6 +1313,13 @@ const __CACHE = {
             const s = document.createElement('script')\n\
             s.src = src\n\
             s.async = false\n\
+            s.onerror = () => {\n\
+                const e = new Error(src + ' did not load')\n\
+                window.__note?.(e, { where: 'alpine-bundle.js', why: src === ALPINE[1] ? 'Nothing on the page works' : 'A section that opens and closes does so at once' })\n\
+ \n\
+ \n\
+                if (src === ALPINE[1] && document.querySelector('[x-data]')) window.ghAuth?.bootFailed?.(e)\n\
+            }\n\
             document.head.appendChild(s)\n\
         }\n\
     }\n\
@@ -34124,7 +34121,7 @@ document.addEventListener('alpine:init', function () {\n\
           this.tokenMsg = 'Not a token shape: ' + t.length + ' characters; expected ghp_, github_pat_ or 40 hex';\n\
           return;\n\
         }\n\
-        window.ghAuth.save(t);\n\
+        if (!window.ghAuth.save(t)) { this.tokenMsg = window.ghAuth.NOT_SAVED; return; }\n\
         try { sessionStorage.setItem(SAVED_KEY, t.slice(-4)); } catch (e) {}\n\
         this.tokenDraft = '';\n\
         location.reload();\n\
@@ -73907,7 +73904,7 @@ document.addEventListener('alpine:init', function () {\n\
       async saveToken() {\n\
         const t = this.tokenInput.trim();\n\
         if (!t) return;\n\
-        window.ghAuth.save(t);\n\
+        if (!window.ghAuth.save(t)) { Alpine.store('toast')?.('warning', window.ghAuth.NOT_SAVED, 'alert-error', 6000); return; }\n\
         this.tokenInput = '';\n\
         location.reload();\n\
       },\n\
@@ -106165,6 +106162,7 @@ ${CARD}\n\
 \n\
  \n\
  \n\
+ \n\
 \n\
 \n\
  \n\
@@ -106174,10 +106172,10 @@ ${CARD}\n\
  \n\
 \n\
   const stripLoader = (ghApiSrc) => {\n\
-    let src = ghApiSrc;\n\
-    const cut = src.indexOf(LOADER_CUT);\n\
-    if (cut > 0) src = src.slice(0, cut).replace(/\\s+$/, '') + '\\n';\n\
-    return src.replace(/export\\s+default\\s+class\\s+GH/, 'class GH');\n\
+    if (!/export\\s+default\\s+class\\s+GH/.test(ghApiSrc)) return ghApiSrc;\n\
+    const cut = ghApiSrc.indexOf(LOADER_CUT);\n\
+    if (cut < 0) throw new Error('gh-api.js has no line \"' + LOADER_CUT + '\", where its own start-up begins');\n\
+    return ghApiSrc.slice(0, cut).trimEnd().replace(/export\\s+default\\s+class\\s+GH/, 'class GH') + '\\n';\n\
   };\n\
 \n\
 \n\
@@ -106399,21 +106397,10 @@ export default GH;\n\
     const scripts = [...loaded, ...(typeof window !== 'undefined' && window.__frameScripts || []), ...fab.map(path => ({ path }))];\n\
 \n\
     const ghApiSrc = (await gh.get('lib/gh-api.js')).text;\n\
-    const cache = {};\n\
-    let bare = false;\n\
-    for (const s of scripts) {\n\
-      const p = s.path;\n\
-      if (!p || p === 'gh-api.js' || /^https?:/i.test(p)) continue;\n\
-      if (s.status && s.status !== 'ok') continue;\n\
-      const key = 'lib/' + p;\n\
-      if (cache[key]) continue;\n\
-      try {\n\
-        const got = await gh.get(key, { run: true });\n\
-        cache[key] = got.text;\n\
-        if (got.bare) bare = true;\n\
-      } catch (e) {   }\n\
-    }\n\
-    return { ghApiSrc, cache, bare };\n\
+ \n\
+    const keys = [...new Set(scripts.filter(s => s.path && s.path !== 'gh-api.js' && !/^https?:/i.test(s.path) && (!s.status || s.status === 'ok')).map(s => 'lib/' + s.path))];\n\
+    const { got, unread } = await gh.constructor.readEach(keys, async key => [key, await gh.get(key, { run: true })], { where: 'build.js', what: 'file' });\n\
+    return { ghApiSrc, cache: Object.fromEntries(got.map(([key, f]) => [key, f.text])), bare: got.some(([, f]) => f.bare), missed: unread.map(u => u.id) };\n\
   };\n\
 \n\
   window.buildKit = { emit, bake, bakeable, collectCache, stripLoader };\n\
@@ -106477,13 +106464,21 @@ const ref = new URL(import.meta.url).searchParams.get('ref')\n\
  \n\
 const apiRef = sel[repo + ':lib/gh-api.js'] || sel[repo + ':lib/'] || ref;\n\
 window.__ghBlobBoot = { repo, ref };\n\
-if (apiRef === 'main') {\n\
-  await import('./gh-api.js');\n\
-} else {\n\
-  const res = await fetch(`https://raw.githubusercontent.com/${repo}/${apiRef}/lib/gh-api.js`, { cache: 'no-store' });\n\
-  if (!res.ok) throw new Error(`entry.js: gh-api.js@${apiRef} answered HTTP ${res.status}`);\n\
-  const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' }));\n\
-  try { await import(url); } finally { URL.revokeObjectURL(url); }\n\
+try {\n\
+  if (apiRef === 'main') {\n\
+    await import('./gh-api.js');\n\
+  } else {\n\
+    const res = await fetch(`https://raw.githubusercontent.com/${repo}/${apiRef}/lib/gh-api.js`, { cache: 'no-store' });\n\
+    if (!res.ok) throw new Error(`entry.js: gh-api.js@${apiRef} answered HTTP ${res.status}`);\n\
+    const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' }));\n\
+    try { await import(url); } finally { URL.revokeObjectURL(url); }\n\
+  }\n\
+} catch (e) {\n\
+\n\
+\n\
+  const body = !window.ghAuth && window.document?.body;\n\
+  if (body) { body.removeAttribute('x-cloak'); body.replaceChildren('Web Tools did not load. ' + (e?.message || e)); }\n\
+  throw e;\n\
 }\n\
 ",
   "lib/gh-auth.js": " \n\
@@ -106507,9 +106502,10 @@ if (apiRef === 'main') {\n\
  \n\
 \n\
 \n\
+\n\
  \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -106583,12 +106579,12 @@ if (apiRef === 'main') {\n\
   };\n\
 \n\
  \n\
+\n\
  \n\
  \n\
  \n\
  \n\
- \n\
-  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths',\n\
+  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
     ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
@@ -106621,12 +106617,14 @@ if (apiRef === 'main') {\n\
     } catch {}\n\
   };\n\
 \n\
+ \n\
+ \n\
   const writeSaved = (value) => {\n\
     const token = String(value || '').trim();\n\
     try {\n\
       if (token) localStorage.setItem('ghToken', token);\n\
       else localStorage.removeItem('ghToken');\n\
-    } catch {}\n\
+    } catch (e) { if (token) { window.__note?.(e, { where: 'gh-auth.js', why: 'The token is not saved' }); return ''; } }\n\
     writeMeta(token ? { tail: tailOf(token), savedAt: Date.now() } : null);\n\
     announceToken(token);\n\
     return token;\n\
@@ -106643,6 +106641,15 @@ if (apiRef === 'main') {\n\
     }\n\
   });\n\
 \n\
+ \n\
+\n\
+\n\
+ \n\
+  const plain = (s) => String(s || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
+\n\
+\n\
+  const takeOver = (html) => { document.body.removeAttribute('x-cloak'); document.body.innerHTML = html; };\n\
+\n\
   let promptShown = false;\n\
   let failHandler = null;\n\
   let handedOff = false;\n\
@@ -106655,20 +106662,14 @@ if (apiRef === 'main') {\n\
       catch (e) { console.warn('ghAuth.onFail handler threw; falling back to the takeover:', e); }\n\
       if (taken) { handedOff = true; return; }\n\
     }\n\
+    if (info && info.status !== 401 && info.hadToken) return;\n\
     if (promptShown || typeof document === 'undefined' || !document.body) return;\n\
     promptShown = true;\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-    const safe = String(msg || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
-    document.body.innerHTML = `\n\
+    const safe = plain(msg);\n\
+    takeOver(`\n\
       <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
         <h2 class=\"font-semibold text-lg mb-2\">GitHub token needed</h2>\n\
-        <p class=\"text-sm opacity-70 mb-4 break-words\">${safe}</p>\n\
+        <p class=\"text-sm opacity-70 mb-4 break-words\" data-slot=\"says\">${safe}</p>\n\
         <div class=\"flex flex-wrap gap-2 mb-2\">\n\
           <input name=\"t\" type=\"password\" placeholder=\"GitHub token\"\n\
             class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\"\n\
@@ -106682,13 +106683,13 @@ if (apiRef === 'main') {\n\
           <button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>\n\
         </div>\n\
       </form>\n\
-    `;\n\
+    `);\n\
     const f = document.getElementById('__ghAuthForm');\n\
     f.onsubmit = (e) => {\n\
       e.preventDefault();\n\
       const clear = e.submitter?.name === 'clear';\n\
       const t = clear ? '' : f.querySelector('[name=t]').value.trim();\n\
-      writeSaved(t);\n\
+      if (!writeSaved(t) && t) { f.querySelector('[data-slot=says]').textContent = NOT_SAVED; return; }\n\
       location.reload();\n\
     };\n\
   };\n\
@@ -106719,21 +106720,19 @@ if (apiRef === 'main') {\n\
     }\n\
   };\n\
 \n\
+  const NOT_SAVED = 'This browser would not store the token. Private browsing or full storage can be the cause.';\n\
   let bootFailedShown = false;\n\
   let bootDoneCalled  = false;\n\
   const showBootFailed = (reason) => {\n\
     if (bootFailedShown || typeof document === 'undefined' || !document.body) return;\n\
     bootFailedShown = true;\n\
-    const msg = reason && reason.message ? reason.message : String(reason || '');\n\
-\n\
- \n\
-    const safe = msg.replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
-    document.body.innerHTML = `\n\
+    const safe = plain(reason?.message || reason);\n\
+    takeOver(`\n\
       <div class=\"mx-auto p-4 font-mono text-sm\">\n\
         <h2 class=\"font-semibold text-lg text-error mb-2\">Boot failed</h2>\n\
         <pre class=\"opacity-70 whitespace-pre-wrap break-words\">${safe}</pre>\n\
       </div>\n\
-    `;\n\
+    `);\n\
   };\n\
 \n\
   window.addEventListener('unhandledrejection', (ev) => {\n\
@@ -106759,9 +106758,11 @@ if (apiRef === 'main') {\n\
   window.ghAuth = {\n\
     resolve()   { return readSaved(); },\n\
     save(t)     { return writeSaved(t); },\n\
+    NOT_SAVED,\n\
     clear()     { return writeSaved(''); },\n\
     prompt(msg) { showPrompt(msg); },\n\
     bootDone()  { bootDoneCalled = true; },\n\
+    bootFailed: showBootFailed,\n\
 \n\
 \n\
     looksLikeToken(t) {\n\
@@ -106842,9 +106843,8 @@ const BOOT = [\n\
 \n\
  \n\
   { path: 'kits/source-peek.js', init: () => window.SourcePeek?.install?.() },\n\
-\n\
-\n\
  \n\
+\n\
   { path: 'kits/traffic.js' },\n\
 \n\
 \n\
@@ -106947,9 +106947,10 @@ function pageLoads(doc) {\n\
 \n\
  \n\
 const PAGE_CHAIN = { key: 'wt-page-chain', max: 20 };\n\
+ \n\
+const redact = (s) => s.replace(/\\b(?:gh[a-z]_|github_pat_)\\w+/g, '(token)');\n\
 function pageChain(win) {\n\
   const SECRET = /^(token|access_token|gh_?token|auth|authorization|password|secret|key|api_?key|pat|sig|signature|code)$/i;\n\
-  const TOKENISH = /\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g;\n\
   const cut = (v) => (v.length > 60 ? v.slice(0, 40) + '\\u2026(' + v.length + ')' : v);\n\
   const tidy = (s) => s.split('&').map((kv) => {\n\
     const i = kv.indexOf('=');\n\
@@ -106964,7 +106965,7 @@ function pageChain(win) {\n\
     const base = u.origin === here.origin ? u.pathname : u.origin + u.pathname;\n\
     const q = u.search ? '?' + tidy(u.search.slice(1)) : '';\n\
     const h = u.hash ? '#' + tidy(u.hash.slice(1)) : '';\n\
-    return (base + q + h).replace(TOKENISH, '\\u2039token\\u203a');\n\
+    return redact(base + q + h);\n\
   }\n\
   const store = () => { try { return win.sessionStorage || null; } catch (e) { return null; } };\n\
   function read() {\n\
@@ -107044,7 +107045,11 @@ function lookOnDemand(gh, win) {\n\
       done = true;\n\
       win.removeEventListener('hashchange', bring);\n\
       win.removeEventListener('popstate', soon);\n\
-      for (const step of LOOK_BOOT) { try { await gh.load(step.path); } catch (e) {   } }\n\
+      for (const step of LOOK_BOOT) await gh.load(step.path, { retry: true }).catch(e => {\n\
+        done = false;\n\
+        window.__note?.(e, { where: 'gh-boot.js', why: 'A look link is shown without ' + step.path });\n\
+      });\n\
+      if (!done) { win.addEventListener('hashchange', bring); win.addEventListener('popstate', soon); }\n\
     } catch (e) { console.warn('gh-boot: look-on-demand failed:', e); }\n\
   };\n\
  \n\
@@ -107263,7 +107268,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -107387,8 +107391,7 @@ return (async () => {\n\
       let s = String((e && e.message) || e || 'no reason given');\n\
       if (/JSON/.test(s)) s = s.replace(/(?:\\.\\.\\.)?\"[\\s\\S]*\"(?:\\.\\.\\.)?/, 'the file');\n\
       if (window.TOKEN && String(window.TOKEN).length > 7) s = s.split(String(window.TOKEN)).join('(token)');\n\
-      return s.replace(/\\b(?:gh[a-z]_|github_pat_)\\w+/g, '(token)')\n\
-        .replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
+      return redact(s).replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
         .replace(/(https?:\\/\\/[^\\s?#]+)[?#][^\\s)]*/g, '$1')\n\
         .replace(/\\s+/g, ' ').trim().slice(0, 200);\n\
     };\n\
@@ -107442,8 +107445,25 @@ return (async () => {\n\
  \n\
     window.__trafficTotals = { calls: 0, wire: 0, unknown: 0, errors: 0, ms: 0, trimmed: 0, writes: 0, sent: 0 };\n\
     const CAP = 400;\n\
-    let rate = null;\n\
-    let rateAt = 0;\n\
+    const isFailed = (row) => !!row.error || row.status >= 400;\n\
+ \n\
+\n\
+    const file = (row) => {\n\
+      const T = window.__traffic, totals = window.__trafficTotals;\n\
+      T.push(row);\n\
+      if (T.length > CAP) { T.splice(0, T.length - CAP); totals.trimmed++; }\n\
+      row.n = ++totals.calls;\n\
+      if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
+      if (typeof row.sent === 'number') totals.sent += row.sent;\n\
+    };\n\
+ \n\
+    const addRow = (row) => {\n\
+      const totals = window.__trafficTotals;\n\
+      file(row);\n\
+      if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
+      if (isFailed(row)) totals.errors++;\n\
+      totals.ms += row.ms || 0;\n\
+    };\n\
 \n\
  \n\
 \n\
@@ -107471,7 +107491,7 @@ return (async () => {\n\
 \n\
     const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build|kits\\/kept-files)\\.js$/;\n\
     const frameMemo = new Map();\n\
-    const frameName = (line) => {\n\
+    const fileOfLine = (line) => {\n\
       let v = frameMemo.get(line);\n\
       if (v !== undefined) return v;\n\
       v = '';\n\
@@ -107491,7 +107511,7 @@ return (async () => {\n\
     };\n\
     const callerOf = (stack) => {\n\
       const lines = String(stack || '').split('\\n');\n\
-      for (let i = 0; i < lines.length; i++) { const v = frameName(lines[i]); if (v) return v; }\n\
+      for (let i = 0; i < lines.length; i++) { const v = fileOfLine(lines[i]); if (v) return v; }\n\
       return '';\n\
     };\n\
     window.__trafficCallerOf = callerOf;\n\
@@ -107561,17 +107581,9 @@ return (async () => {\n\
           entry.op = (name ? name[1] : 'anonymous') + '#' + h.toString(36);\n\
         }\n\
       } catch (e) {}\n\
-      const job = owner && owner.job;\n\
+      const job = owner && owner.job, totals = window.__trafficTotals;\n\
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n\
-      const T = window.__traffic;\n\
-      T.push(entry);\n\
-      if (T.length > CAP) { T.splice(0, T.length - CAP); window.__trafficTotals.trimmed++; }\n\
-      const totals = window.__trafficTotals;\n\
-      totals.calls++;\n\
-\n\
-      entry.n = totals.calls;\n\
-      if (entry.method !== 'GET' && entry.method !== 'HEAD') totals.writes++;\n\
-      if (typeof entry.sent === 'number') totals.sent = (totals.sent || 0) + entry.sent;\n\
+      file(entry);\n\
       if (job) {\n\
         job.calls++;\n\
         if (entry.hidden) job.hiddenCalls++;\n\
@@ -107619,7 +107631,7 @@ return (async () => {\n\
           if (resName) entry.rateResource = resName;\n\
 \n\
  \n\
-\n\
+ \n\
  \n\
           if (entry.rate !== undefined) {\n\
             const k = resName || 'core';\n\
@@ -107627,16 +107639,12 @@ return (async () => {\n\
             rates[k] = { remaining: entry.rate, used: entry.rateUsed ?? null,\n\
                          reset: reset != null && reset !== '' ? Number(reset) * 1000 : null, at: Date.now() };\n\
             if (k === 'core') {\n\
-              rate = entry.rate; rateAt = rates[k].at;\n\
-              if (entry.rateUsed !== undefined) window.__trafficRateUsed = entry.rateUsed;\n\
-              window.__trafficRateResource = k;\n\
+              window.__trafficRate = entry.rate;\n\
               if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n\
             }\n\
           }\n\
-          if (r.status >= 400) { totals.errors++; if (job) job.errors++; }\n\
+          if (isFailed(r)) { totals.errors++; if (job) job.errors++; }\n\
         } catch (e) {}\n\
-        window.__trafficRate = rate;\n\
-        window.__trafficRateAt = rateAt;\n\
         settle();\n\
         return r;\n\
       }, e => {\n\
@@ -107654,17 +107662,7 @@ return (async () => {\n\
     window.__adoptTraffic = (e, from) => {\n\
       if (!e) return;\n\
       const frame = String(from || 'frame');\n\
-      const row = { ...e, job: null, jobBy: null, where: 'frame ' + frame, frame };\n\
-      const T = window.__traffic, totals = window.__trafficTotals;\n\
-      T.push(row);\n\
-      if (T.length > CAP) { T.splice(0, T.length - CAP); totals.trimmed++; }\n\
-      totals.calls++;\n\
-      row.n = totals.calls;\n\
-      if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
-      if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n\
-      if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
-      totals.ms += row.ms || 0;\n\
+      addRow({ ...e, job: null, jobBy: null, where: 'frame ' + frame, frame });\n\
       fireTraffic();\n\
     };\n\
 \n\
@@ -107672,14 +107670,7 @@ return (async () => {\n\
  \n\
  \n\
     for (const e of (window.__preTraffic || []).splice(0)) {\n\
-      const row = { via: null, wire: null, rate: null, hidden: false, job: null, jobBy: null, where: '', sent: null, op: null, ...e };\n\
-      const T = window.__traffic, totals = window.__trafficTotals;\n\
-      T.push(row);\n\
-      totals.calls++;\n\
-      row.n = totals.calls;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
-      if (row.wire == null && !row.error) totals.unknown++;\n\
-      totals.ms += row.ms || 0;\n\
+      addRow({ via: null, wire: null, rate: null, hidden: false, job: null, jobBy: null, where: '', sent: null, op: null, ...e });\n\
     }\n\
 \n\
 \n\
@@ -107688,10 +107679,6 @@ return (async () => {\n\
     try { performance.setResourceTimingBufferSize(600); } catch (e) {}\n\
   }\n\
 \n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -107736,6 +107723,10 @@ return (async () => {\n\
     }\n\
   } catch (e) {   }\n\
 \n\
+\n\
+\n\
+ \n\
+ \n\
  \n\
 \n\
   try {\n\
@@ -107769,8 +107760,6 @@ return (async () => {\n\
  \n\
  \n\
  \n\
- \n\
-\n\
     const requester = opts?.by || '(direct)';\n\
     let cached = loadCache.get(path);\n\
 \n\
@@ -107902,10 +107891,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -107917,13 +107902,10 @@ return (async () => {\n\
       let alpineStarted = false;\n\
       document.addEventListener('alpine:initialized', () => { alpineStarted = true; });\n\
 \n\
- \n\
- \n\
 \n\
- \n\
- \n\
 \n\
- \n\
+\n\
+      const loaded = (path, why) => gh.load(path).then(() => true, e => { window.__note?.(e, { where: 'gh-boot.js', why }); return false; });\n\
       (async () => {\n\
         const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
         if (document.readyState === 'loading')\n\
@@ -107950,11 +107932,11 @@ return (async () => {\n\
         if (document.querySelector('[x-data^=\"fab\"]')) return;\n\
 \n\
  \n\
-        try { await gh.load(FAB_BOOT.fab); } catch (e) { return; }\n\
-        try { await gh.load(FAB_BOOT.picker); } catch (e) {}\n\
+        if (!await loaded(FAB_BOOT.fab, 'This page has no floor button')) return;\n\
+        await loaded(FAB_BOOT.picker, 'The floor panel has no path picker');\n\
 \n\
 \n\
-        if (!window.Alpine) { try { await gh.load(FAB_BOOT.alpine); } catch (e) {} }\n\
+        if (!window.Alpine) await loaded(FAB_BOOT.alpine, 'This page has no floor button');\n\
         for (let t = 0; t < 10000 && !alpineStarted; t += 100) await sleep(100);\n\
         if (!window.Alpine || document.querySelector('[x-data^=\"fab\"]')) return;\n\
         const mount = document.createElement('div');\n\
@@ -107963,7 +107945,7 @@ return (async () => {\n\
         if (alpineStarted) window.Alpine.initTree(mount);\n\
       })();\n\
     }\n\
-  } catch (e) { console.warn('gh-boot: use-mode extras failed:', e); }\n\
+  } catch (e) { console.warn('gh-boot: FAB mount failed:', e); }\n\
 \n\
 \n\
 \n\
@@ -108665,7 +108647,7 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-  const GH = window.GH, proto = GH.prototype, encodePath = GH.path;\n\
+  const proto = window.GH.prototype, { GH } = window, encodePath = GH.path;\n\
 \n\
 \n\
   proto.getRaw = async function(path, opts = {}) {\n\
@@ -128448,13 +128430,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   const bakeHtml = async (gh, html, opts = {}) => {\n\
     await ensureBuildKit();\n\
     if (!window.buildKit.bakeable(html)) return { html, codeFiles: 0, chainless: true };\n\
-    const { ghApiSrc, cache, bare } = await window.buildKit.collectCache(gh, { scripts: opts.scripts });\n\
+    const { ghApiSrc, cache, bare, missed } = await window.buildKit.collectCache(gh, { scripts: opts.scripts });\n\
     const buildJs = window.buildKit.emit({\n\
       ghApiSrc, cache, bare, data: opts.data || null,\n\
       repo: gh.repo || 'mehrlander/web-tools',\n\
       defaultRef: gh.ref || window.__bundleRef || 'main',\n\
     });\n\
-    return { html: window.buildKit.bake(html, buildJs), codeFiles: Object.keys(cache).length, chainless: false };\n\
+    return { html: window.buildKit.bake(html, buildJs), codeFiles: Object.keys(cache).length, missed, chainless: false };\n\
   };\n\
 \n\
  \n\
@@ -128546,7 +128528,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       return {\n\
         html: baked.html, path, base: path.split('/').pop(),\n\
         codeFiles: baked.codeFiles, chainless: !!baked.chainless,\n\
-        reads: Object.keys(data), dropped, bytes: baked.html.length,\n\
+        reads: Object.keys(data), dropped, missed: baked.missed, bytes: baked.html.length,\n\
         cdnRefs: cdnRefs(baked.html),\n\
  \n\
 \n\
@@ -138509,6 +138491,7 @@ window.FabTake = {\n\
       _renderNotes(r) {\n\
         const some = (n, one, many = one + 's') => n ? [n + ' ' + (n === 1 ? one : many)] : [];\n\
         return [...some(r.dropped?.length, 'read could not be included', 'reads could not be included'),\n\
+          ...some(r.missed?.length, 'file could not be read, so the copy fetches it', 'files could not be read, so the copy fetches them'),\n\
           ...some(r.cdnRefs, 'file is still fetched from the site', 'files are still fetched from the site'),\n\
           ...some(r.relRefs, 'script address is relative, so it renders only beside this repository', 'script addresses are relative, so it renders only beside this repository')].join('; ');\n\
       },\n\
@@ -139627,7 +139610,7 @@ window.FabToken = {\n\
             + 'GitHub token (ghp_, github_pat_, or 40 hex characters)';\n\
           return;\n\
         }\n\
-        window.ghAuth.save(t);\n\
+        if (!window.ghAuth.save(t)) { this.tokenMsg = window.ghAuth.NOT_SAVED; return; }\n\
         this.tokenDraft = '';\n\
         this.tokenCard = false;\n\
         location.reload();\n\

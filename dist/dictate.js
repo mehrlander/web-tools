@@ -13461,7 +13461,7 @@ return (async () => {\n\
   //\n\
   // The Stage lands a deposit with commitFiles.\n\
 \n\
-  const GH = window.GH, proto = GH.prototype, encodePath = GH.path;\n\
+  const proto = window.GH.prototype, { GH } = window, encodePath = GH.path;\n\
 \n\
   // A file as base64, at this client's own ref, which is the branch a write goes to.\n\
   proto.getRaw = async function(path, opts = {}) {\n\
