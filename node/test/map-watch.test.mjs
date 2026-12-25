@@ -4,7 +4,7 @@
 // keeps a group of its own under its text, and a blank one reads as any machine.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { until } from './bootstrap.mjs';
+import { readerSees, until } from './bootstrap.mjs';
 import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
 const { window, problems, gh, open } = await mapPage();
@@ -69,4 +69,24 @@ test('a set of Public counts the files it lists, and a search cuts the list alon
   assert.deepEqual(plain(pub.part.watchFiles.map(f => f.path)), ['a/new.md']);
   assert.equal(pub.part.watchModes.at(-1).n, 3);
   pub.done();
+});
+
+test('each tab\'s list is drawn at its first opening, and a file\'s lines when it is unfolded', async () => {
+  const hit = (text) => ({ n: 1, hits: [[7, text]] });
+  const m = await open('watch', { host: '', token: true, files: { ...committed('docs/machines.csv'), [REGISTRY + ':data/design/triggers.csv']: triggers,
+    [REGISTRY + ':state/watch.json']: { marks: [{ key: 'email', label: 'Emails' }], sources: {}, names: { home: [{ domain: 'example.com', text: 'me@example.com', path: 'a.md', line: 7 }] },
+      public: { repo: HUB, files: [{ path: 'a/new.md', folder: 'a', date: '2026-01-01', marks: { email: hit('me@example.com') } }] } } } });
+  const of = (tab) => [...m.el.querySelectorAll('section')].find(x => x.getAttribute('x-show') === `mapTab==='${tab}'`), items = (tab) => of(tab).querySelectorAll('[data-part="item"]');
+  await until(() => items('watch').length === 7, 'the ways in');
+  assert.deepEqual([items('public').length, items('names').length], [0, 0]);
+  await m.frame.setTab('public');
+  const file = await until(() => items('public')[0], 'the file');
+  assert.equal(items('names').length, 0);
+  assert.equal(file.querySelector('[data-part="body"]'), null);
+  file.querySelector('button').click();
+  assert.match(readerSees(await until(() => file.querySelector('[data-part="body"]'), 'its lines')), /Emails[\s\S]*L7[\s\S]*me@example\.com/);
+  await m.frame.setTab('names');
+  assert.match(readerSees(await until(() => items('names')[0], 'the domain')), /example\.com[\s\S]*1 address/);
+  assert.match(await until(() => /me@example\.com/.test(m.sees()) && m.sees(), 'its card'), /a\.md/);
+  m.done();
 });

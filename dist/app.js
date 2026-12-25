@@ -56110,7 +56110,7 @@ else document.addEventListener('alpine:init', registerMapViews);\n\
 function registerMapWatch() {\n\
   Alpine.data('mapWatch', function () {\n\
     const {\n\
-      esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff,\n\
+      esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff, memo,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -56123,10 +56123,14 @@ function registerMapWatch() {\n\
  \n\
     const WATCH_GRID = 'grid grid-cols-1 gap-y-2 @4xl:grid-cols-[minmax(0,2fr)_1rem_minmax(0,0.9fr)_1rem_minmax(0,1.2fr)_minmax(0,0.9fr)_1.5rem] gap-x-4 items-start';\n\
 \n\
+    const modesOf = memo(), filesOf = memo(), foldersOf = memo(), domainsOf = memo();\n\
+\n\
     return {\n\
       init() { this.partOpened('watch', this); },\n\
 \n\
-      tabReads() { return this.loadWatch(); },\n\
+\n\
+      watchSeen: {},\n\
+      tabReads() { this.watchSeen[this.mapTab] = true; return this.loadWatch(); },\n\
 \n\
       tabSources({ add }) {\n\
         switch (this.mapTab) {\n\
@@ -56205,7 +56209,7 @@ function registerMapWatch() {\n\
             </div>\n\
             <p x-show=\"watchErr\" class=\"text-base text-error font-mono\" x-text=\"watchErr\"></p>\n\
             <div x-show=\"watchScan && watchMode === 'images'\" class=\"grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3\" data-pattern=\"list\" data-part=\"list\">\n\
-              <template x-for=\"f in watchMode === 'images' ? watchFiles : []\" :key=\"f.path\">\n\
+              <template x-for=\"f in watchSeen.public && watchMode === 'images' ? watchFiles : []\" :key=\"f.path\">\n\
                 <a x-blob=\"watchScan.public.repo + '@' + watchRef + ':' + f.path\" class=\"flex flex-col gap-1 min-w-0 group\" data-part=\"item\">\n\
                   <img :src=\"watchRaw(f)\" loading=\"lazy\" alt=\"\" class=\"h-28 w-full object-contain bg-base-200/60 rounded border border-base-300 group-hover:border-primary\">\n\
                   <span class=\"text-xs truncate\" data-part=\"title\" x-text=\"f.path\"></span>\n\
@@ -56214,7 +56218,7 @@ function registerMapWatch() {\n\
               </template>\n\
             </div>\n\
             <div x-show=\"watchScan && watchMode !== 'images'\" class=\"flex flex-col gap-4\" data-pattern=\"list\" data-part=\"list\">\n\
-              <template x-for=\"g in watchMode === 'images' ? [] : watchFolders\" :key=\"watchMode + g.folder\">\n\
+              <template x-for=\"g in watchSeen.public && watchMode !== 'images' ? watchFolders : []\" :key=\"watchMode + g.folder\">\n\
                 <div>\n\
                   <div class=\"flex items-baseline gap-2 px-2 pb-1 mb-1.5 border-b border-base-300/70\" data-part=\"group\">\n\
                     <h3 class=\"text-base font-semibold font-mono min-w-0\">\n\
@@ -56239,7 +56243,7 @@ function registerMapWatch() {\n\
                         </span>\n\
                         <span class=\"font-mono text-xs text-base-content/60 text-right\" data-part=\"meta\" x-text=\"String(f.date || '').slice(0, 10)\"></span>\n\
                       </button>\n\
-                      <div x-show=\"watchOpen === f.path\" data-part=\"body\" class=\"pl-2 sm:pl-8 pr-2 pt-1 pb-3 flex flex-col gap-2\">\n\
+                      <template x-if=\"watchOpen === f.path\"><div data-part=\"body\" class=\"pl-2 sm:pl-8 pr-2 pt-1 pb-3 flex flex-col gap-2\">\n\
                         <template x-for=\"(m, k) in (f.marks || {})\" :key=\"k\">\n\
                           <div class=\"grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-sm\">\n\
                             <span class=\"col-span-2 flex items-center gap-1.5 text-base-content/50\"><i class=\"ph\" :class=\"WATCH_MARK_ICON[k]\"></i><span x-text=\"watchMarkLabel(k) + (m.n > m.hits.length ? ' · first ' + m.hits.length + ' of ' + m.n : '')\"></span></span>\n\
@@ -56252,7 +56256,7 @@ function registerMapWatch() {\n\
                             </template>\n\
                           </div>\n\
                         </template>\n\
-                      </div>\n\
+                      </div></template>\n\
                     </div>\n\
                   </template>\n\
                 </div>\n\
@@ -56274,9 +56278,9 @@ function registerMapWatch() {\n\
             </div>\n\
             <p x-show=\"watchErr\" class=\"text-base text-error font-mono\" x-text=\"watchErr\"></p>\n\
             <div x-show=\"watchScan && namesDomains.length\" data-names-root data-pattern=\"linked-swiper\" data-at=\"email-strip\"\n\
-                 x-effect=\"mapTab === 'names' && namesIds && $nextTick(() => namesMount($el))\">\n\
+                 x-effect=\"mapTab === 'names' && watchSeen.names && namesIds && $nextTick(() => namesMount($el))\">\n\
               <div role=\"listbox\" aria-label=\"Domains\" data-slot=\"list\" data-part=\"list\">\n\
-                <template x-for=\"d in namesDomains\" :key=\"d.domain\">\n\
+                <template x-for=\"d in watchSeen.names ? namesDomains : []\" :key=\"d.domain\">\n\
                   <div :data-row=\"d.domain\" data-part=\"item\" role=\"option\" :tabindex=\"d.domain === namesSel ? 0 : -1\" :aria-selected=\"String(d.domain === namesSel)\"\n\
                        class=\"cursor-pointer border-b border-base-200 px-2.5 py-1 hover:bg-base-200 aria-selected:bg-primary/10\">\n\
                     <div class=\"flex items-baseline gap-2\"><span class=\"text-base min-w-0 grow wrap-anywhere\" data-part=\"title\" x-text=\"d.domain\"></span>\n\
@@ -56334,7 +56338,7 @@ function registerMapWatch() {\n\
             this.hubRows(MACHINES_CSV).catch(e => { this.noteOf(e, 'Machines show by their keys'); return [[]]; })]);\n\
           this.watchMachines = machines[0];\n\
           this.watchTriggers = window.Csv.rows(rows.text);\n\
-          return JSON.parse(scan.text);\n\
+          return Object.freeze(JSON.parse(scan.text));\n\
         });\n\
       },\n\
  \n\
@@ -56431,7 +56435,8 @@ function registerMapWatch() {\n\
       },\n\
  \n\
 \n\
-      get watchModes(){\n\
+      get watchModes(){ return modesOf([this.watchScan], () => this.watchSets()); },\n\
+      watchSets(){\n\
         const files = this.watchPublic, since = new Date(Date.now() - 30 * 864e5).toISOString();\n\
         const modes = [\n\
           { key: 'marked', label: 'Marked', icon: 'ph-flag', hit: f => !!f.marks },\n\
@@ -56445,12 +56450,14 @@ function registerMapWatch() {\n\
         const shown = modes.filter(m => m.n || m.mark || m.key === 'marked');\n\
         return shown.map((m, i) => ({ ...m, apart: !m.mark && !!shown[i - 1]?.mark }));\n\
       },\n\
-      get watchFiles(){\n\
+      get watchFiles(){ return filesOf([this.watchScan, this.watchMode, this.watchQ], () => this.watchFound()); },\n\
+      watchFound(){\n\
         const words = window.hasWords(this.watchQ), hit = this.watchModes.find(m => m.key === this.watchMode)?.hit || (() => false);\n\
         return this.watchPublic.filter(f => hit(f) && words(f.path, Object.values(f.marks || {}).flatMap(m => m.hits.map(h => h[1]))))\n\
           .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || a.path.localeCompare(b.path));\n\
       },\n\
-      get watchFolders(){\n\
+      get watchFolders(){ return foldersOf([this.watchFiles], () => this.watchByFolder()); },\n\
+      watchByFolder(){\n\
         const by = new Map();\n\
         for (const f of this.watchFiles) {\n\
           const k = f.folder || '(root)';\n\
@@ -56470,7 +56477,8 @@ function registerMapWatch() {\n\
         return [{ key: '', label: 'All', n: size(repos.flatMap(r => this.namesRows(r))) },\n\
           ...repos.map(k => ({ key: k, label: k, n: size(this.namesRows(k)) }))];\n\
       },\n\
-      get namesDomains(){\n\
+      get namesDomains(){ return domainsOf([this.watchScan, this.namesRepo, this.namesQ], () => this.namesByDomain()); },\n\
+      namesByDomain(){\n\
         const hit = window.hasWords(this.namesQ), by = new Map();\n\
         for (const repo of Object.keys(this.watchScan?.names || {})) {\n\
           if (this.namesRepo && repo !== this.namesRepo) continue;\n\
