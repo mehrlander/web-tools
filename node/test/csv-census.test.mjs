@@ -154,19 +154,6 @@ print(json.dumps({'failure': failure, 'returncodes': [child.returncode for child
   assert.deepEqual(readFileSync(path.join(root, output)), before);
 });
 
-test('the committed hub census is the repeatable tracked-CSV population', () => {
-  const r = run(repoRoot, '--check');
-  assert.equal(r.status, 0, r.stderr || r.error?.message);
-  const inventory = rows(repoRoot);
-  const tracked = git(repoRoot, 'ls-files', '-z', '--', '*.csv').split('\0').filter(Boolean).sort();
-  assert.deepEqual(inventory.map(r => r.path).sort(), tracked);
-  const own = inventory.find(r => r.path === output);
-  assert.ok(own, 'the census accounts for itself');
-  const near = (stored, n, what) => assert.ok(Math.abs(stored - n) * 4 <= n, `${what}: the census says ${stored}, and it is ${n}`);
-  near(Number(own.rows), tracked.length, 'its rows');
-  near(Number(own.bytes), readFileSync(path.join(repoRoot, output)).length, 'its bytes');
-});
-
 test('a repository can declare an empty census, and check catches stale measurements and population', t => {
   const { root } = fixture(t);
   generate(root);
@@ -373,7 +360,7 @@ test('the full refresh hook repairs and stages a census in a clean checkout', t 
   const env = { ...process.env };
   const pathKey = Object.keys(env).find(k => k.toLowerCase() === 'path') || 'PATH';
   env[pathKey] = bin + path.delimiter + env[pathKey];
-  const r = spawnSync('bash', ['.githooks/pre-commit', '--all'], { cwd: root, env, encoding: 'utf8' });
+  const r = spawnSync('bash', ['.githooks/pre-commit', '--all', '--main'], { cwd: root, env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.error?.message);
   assert.equal(run(root, '--check').status, 0, r.stderr);
   assert.equal(git(root, 'show', ':' + output), readFileSync(path.join(root, output), 'utf8'));

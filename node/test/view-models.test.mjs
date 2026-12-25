@@ -9,7 +9,7 @@
 //   2. Every route is declared or listed in UNDECLARED with a reason.
 //   3. A declared file source is matched against the code the view reaches,
 //      with the view's own declaration left out of that code. A whole path
-//      must be a read site of the code map (data/code-map/web-tools.json,
+//      must be a read site of the code map (node/build/code-map.mjs,
 //      files[].reads), or a string in the code, or have its file name in the
 //      code. A path with a {placeholder} or a folder is matched on the fixed
 //      text before the placeholder. Where that text is under three characters
@@ -80,7 +80,8 @@ const UNDECLARED = {
   map: 'its tabs each show rows of their own; the Map view is outside the first build',
 };
 
-const MAP = JSON.parse(read('data/code-map/web-tools.json'));
+// The map of this tree: the committed one is written on main only.
+const MAP = JSON.parse(spawnSync(process.execPath, ['node/build/code-map.mjs', '--print'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout);
 const byPath = new Map(MAP.files.map(f => [f.path, f]));
 const out = new Map();
 for (const e of MAP.edges) if (e.kind === 'loads' || e.kind === 'mounts') { if (!out.has(e.from)) out.set(e.from, []); out.get(e.from).push(e.to); }

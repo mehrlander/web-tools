@@ -60,11 +60,7 @@ export const joinList = Csv.join;
 export const splitList = Csv.split;
 
 export function writeCsv(rows, cols) {
-  const cell = (v) => {
-    const s = Array.isArray(v) ? joinList(v) : (v ?? '');
-    return /[",\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : String(s);
-  };
-  return [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n') + '\n';
+  return [cols, ...rows.map(r => cols.map(c => Array.isArray(r[c]) ? joinList(r[c]) : r[c]))].map(Csv.line).join('\n') + '\n';
 }
 
 // The column order registries-reach writes the file back in. It is a SCHEMA,

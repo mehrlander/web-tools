@@ -45,7 +45,7 @@ const scan = f => {
       if (o?.type === 'ObjectExpression' && o.end - o.start > 1500) for (const p of o.properties) defs.add(p.key?.name ?? p.key?.value);
     }
     if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'ThisExpression') { reads.add(n.property.name); own.add(n.property.name); }
-    if (n.type === 'AssignmentExpression' && n.left.object?.type === 'ThisExpression') sets.add(n.left.property.name);
+    if (n.type === 'AssignmentExpression' && !n.left.computed && n.left.object?.type === 'ThisExpression') sets.add(n.left.property.name);
     if (n.type === 'TemplateLiteral') for (const i of markupNames(src.slice(n.start, n.end))) reads.add(i);
   });
   return { f, defs, reads, own, sets };
@@ -80,4 +80,48 @@ test('every constant the shared builders read by name is exposed on the Map', ()
   // README is part of a file name in a link, not a constant.
   const upper = [...new Set(FILES.flatMap(x => [...x.reads].filter(n => /^[A-Z][A-Z0-9_]+$/.test(n) && n !== 'README').map(n => [n, x])).map(([n, x]) => x.defs.has(n) || mapDefs.has(n) ? '' : `${path.basename(x.f)}: ${n}`))].filter(Boolean);
   assert.deepEqual(upper, []);
+});
+
+// ── The one way each thing is done ─────────────────────────────────────────
+// The Map gives a tab one read, one list beside its cards and one panel (map.js,
+// "What the Map gives a tab"). A tab with its own of any of them has its own
+// bugs: a spinner left on, a listener left behind, a panel that outlives its tab.
+//
+// LATER lists what is still to move, with what it still does its own way. A
+// file leaves the list as it is converted; none is added.
+const LATER = {
+  'map-reach.js': ['panel', 'resize', 'client', 'busy'], 'map-set.js': ['client', 'busy'], 'map-showing.js': ['cards', 'resize', 'client', 'busy'],
+  'map-types.js': ['client'], 'map-watch.js': ['cards', 'resize', 'client', 'busy'], 'map-deck.js': ['panel', 'client', 'undeclared'],
+  // A definition that opens over a panel, and the loads that answer a Refresh
+  // or a sign-out while they run.
+  'map-components.js': ['panel'], 'map-registries.js': ['busy'], 'map-tests.js': ['busy'],
+};
+const WAYS = {
+  cards: [/linkedSwiper\.attach\(/, 'strip()'], panel: [/PanelTip\??\.wire\(/, 'TIPS and tipShow()'], resize: [/addEventListener\('resize'/, 'fitOnResize()'],
+  client: [/repo: this\.hub\(\), ref: useRef\(\)/, 'hubGh(), hubTexts() or hubRows()'], busy: [/this\.\w+Loading = true/, 'readOnce() or readPick()'],
+};
+test('a tab reads, lists and opens panels through the Map\'s own pieces', () => {
+  const own = {}, wrong = [];
+  for (const x of FILES.filter(x => x.f !== FRAME)) for (const [way, [re, instead]] of Object.entries(WAYS)) {
+    const f = path.basename(x.f);
+    if (!re.test(read(x.f))) continue;
+    (own[f] ||= []).push(way);
+    if (!LATER[f]?.includes(way)) wrong.push(`${f} has its own ${way}; use ${instead}`);
+  }
+  assert.deepEqual(wrong, []);
+  const done = Object.entries(LATER).flatMap(([f, ways]) => ways.filter(w => WAYS[w] && !own[f]?.includes(w)).map(w => f + ': ' + w));
+  assert.deepEqual(done, [], 'these are converted; take them out of LATER');
+});
+
+test('every member a file writes, and every one the Map\'s reads write for it, is declared', () => {
+  // A member written and not declared lands on the app's shell, which another
+  // tab, or another Map, then reads.
+  const wrong = [];
+  for (const x of FILES) {
+    const has = n => x.defs.has(n) || mapDefs.has(n), f = path.basename(x.f);
+    if (!LATER[f]?.includes('undeclared')) wrong.push(...[...x.sets].filter(n => !has(n)).map(n => f + ': ' + n));
+    for (const [, into, stem] of read(x.f).replace(/^\s*\/\/.*$/gm, '').matchAll(/\bread(?:Once|Pick)\('(\w+)', '(\w+)'/g))
+      wrong.push(...[into, stem + 'Loading', stem + 'Err'].filter(n => !has(n)).map(n => f + ': ' + n));
+  }
+  assert.deepEqual(wrong, []);
 });
