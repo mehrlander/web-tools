@@ -299,6 +299,19 @@ test('a sign-out made by a page without gh-auth.js deletes them as the next page
   await stores(await page(), names).empty();
 });
 
+test('a page reloaded before the browser lists its databases leaves the rest to the next one, once', async () => {
+  const names = ['web-tools-' + randomUUID()], win = await page();
+  await stores(win, names).fill();
+  setIdb({ open: (...a) => realIdb.open(...a), deleteDatabase: (n) => realIdb.deleteDatabase(n), databases: () => new Promise(() => {}) });
+  win.ghAuth.clear(); await soon();
+  assert.equal(await stores(win, names).held(), '1');
+  setIdb(realIdb);
+  await stores(await page(), names).empty();
+  await until(() => !storage.has('wt:signedOut'), 'nothing left to do');
+  await stores(win, names).fill();
+  assert.equal(await stores(await page(), names).held(), '1');
+});
+
 test('where the browser does not list its databases, signing out deletes each one lib/ and the app name', async () => {
   const kits = readdirSync(path.join(repoRoot, 'lib'), { recursive: true }).filter((f) => /\.js$/.test(f)).map(read).filter((t) => t.includes('shaStore'));
   const named = [...new Set(kits.flatMap((t) => [...t.matchAll(/(?:shaStore\?\.\(|(?:DB|STORE) = |cache: )'((?:web-tools|wt)-[a-z-]+)'/g)].map((m) => m[1])))].filter((n) => n !== DB);

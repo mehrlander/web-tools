@@ -3032,17 +3032,17 @@
    "path": "lib/gh-auth.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 294,
-   "bytes": 13532,
+   "lines": 299,
+   "bytes": 13880,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 7725,
-     "gz": 2838
+     "raw": 8013,
+     "gz": 2945
     },
     "lib": {
-     "raw": 7725,
-     "gz": 2838
+     "raw": 8013,
+     "gz": 2945
     }
    }
   },
