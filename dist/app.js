@@ -65964,7 +65964,7 @@ ${DIFF_ROWS}\n\
         if (!c?.sha || !c.date || Date.parse(c.date) < since) continue;\n\
         const row = bySha.get(c.sha);\n\
         if (row) { for (const f of c.paths || []) if (!row.paths.includes(f)) row.paths.push(f); row.url ||= c.url || ''; continue; }\n\
-        bySha.set(c.sha, { sha: c.sha, short: c.short || c.sha.slice(0, 7), date: c.date, subject: c.subject || '', url: c.url || '', paths: [...(c.paths || [])] });\n\
+        bySha.set(c.sha, { sha: c.sha, short: c.short || c.sha.slice(0, 7), date: c.date, subject: c.subject || '', url: c.url || '', repo: c.repo || '', paths: [...(c.paths || [])] });\n\
       }\n\
       const days = [], rows = [...bySha.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));\n\
       for (const r of rows) {\n\
@@ -65991,7 +65991,7 @@ ${DIFF_ROWS}\n\
           for (const rec of records || []) {\n\
             const r = R.parse(rec.name, rec.text, dir);\n\
             if (r?.program && ['open', 'draft'].includes(r.status))\n\
-              (byProgram[r.program] ||= []).push({ id: r.id, title: r.title, status: r.status, repo, ref: 'main', path: r.file });\n\
+              (byProgram[r.program] ||= []).push({ id: r.id, title: r.title, status: r.status, latest: r.latest, closed: r.closed, opened: r.opened, repo, ref: 'main', path: r.file });\n\
           }\n\
           return { byProgram };\n\
         }\n\
@@ -65999,7 +65999,7 @@ ${DIFF_ROWS}\n\
         const names = entries.filter(e => e.type === 'file' && /\\.md$/.test(e.name)).map(e => e.name);\n\
         for (const r of await Promise.all(names.map(async n => R.parse(n, (await gh.get(dir + '/' + n)).text, dir))))\n\
           if (r?.program && ['open', 'draft'].includes(r.status))\n\
-            (byProgram[r.program] ||= []).push({ id: r.id, title: r.title, status: r.status, repo, ref: 'main', path: r.file });\n\
+            (byProgram[r.program] ||= []).push({ id: r.id, title: r.title, status: r.status, latest: r.latest, closed: r.closed, opened: r.opened, repo, ref: 'main', path: r.file });\n\
         return { byProgram };\n\
       } catch { return null; }\n\
     },\n\
@@ -66178,14 +66178,14 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
-  const PROGRAM_COMMITS = 15, PROGRAM_PUBLIC_PATHS = 8, PROGRAM_RECENT_DAYS = 14;\n\
+  const PROGRAM_PUBLIC_PATHS = 8;\n\
 \n\
 \n\
  \n\
   const PROGRAM_HEAT_WEEKS = 4, PROGRAM_HEAT_PAGES = 4;\n\
  \n\
  \n\
-  const RAIL_STEP = 60, RAIL_NONE = Object.freeze([]);\n\
+  const CHANGES_FIRST = 30, RAIL_STEP = 60, RAIL_NONE = Object.freeze([]);\n\
  \n\
 \n\
   const SESSION_SEARCH = 'sessions', SESSION_PAGE = '../pages/session.html#id=';\n\
@@ -66412,6 +66412,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
                             <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Marked category\">\n\
+                              <span x-show=\"measureWeek(m)\" class=\"text-sm text-base-content/60 mr-1\" data-measure-week x-text=\"'Week of ' + weekLabel(measureWeek(m)?.week || '')\"></span>\n\
                               <template x-for=\"c in measureCats(m)\" :key=\"c.key\">\n\
                                 <button type=\"button\" role=\"radio\" :aria-checked=\"String(measureMarkOf(m) === c.key)\"\n\
                                         @click=\"measureMark[m] = c.key\" :data-title-tip=\"c.tip || null\"\n\
@@ -66420,13 +66421,13 @@ document.addEventListener('alpine:init', function() {\n\
                               </template>\n\
                             </div>\n\
                             <div class=\"overflow-x-auto\" x-init=\"requestAnimationFrame(() => requestAnimationFrame(() => $el.scrollLeft = $el.scrollWidth))\">\n\
-                              <div class=\"flex items-stretch gap-1 sm:gap-1.5\">\n\
-                                <div class=\"shrink-0 flex flex-col items-end gap-1 pr-1 text-xs text-base-content/75\" aria-hidden=\"true\">\n\
+                              <div class=\"w-max min-w-full flex items-stretch gap-1 sm:gap-1.5\">\n\
+                                <div class=\"shrink-0 sticky left-0 z-[1] bg-base-100 flex flex-col items-end gap-1 pr-1 text-xs text-base-content/75\" aria-hidden=\"true\">\n\
                                   <span>&nbsp;</span><span class=\"h-36\"></span><span class=\"leading-4\">&nbsp;<br>week</span>\n\
                                   <span x-text=\"(measureView(m)?.unit || '').split(' ').pop()\"></span>\n\
                                 </div>\n\
                                 <template x-for=\"w in measureWeeks(m)\" :key=\"w.week\">\n\
-                                  <div class=\"flex-1 min-w-5 flex flex-col items-center gap-1\">\n\
+                                  <div class=\"flex-1 min-w-8 flex flex-col items-center gap-1\">\n\
                                     <span class=\"text-xs tabular-nums text-primary\" x-text=\"w.share\"></span>\n\
                                     <button type=\"button\" data-chart-tip\n\
                                             @click=\"toggleChartTip('m:' + m + ':' + w.week, $el, measureTip(m, w))\"\n\
@@ -66438,7 +66439,7 @@ document.addEventListener('alpine:init', function() {\n\
                                         <span class=\"block w-full shrink-0\" :class=\"s.cls\" :style=\"'height:' + s.pct + '%'\"></span>\n\
                                       </template>\n\
                                     </button>\n\
-                                    <span class=\"text-xs text-base-content/75 tabular-nums text-center leading-4\"><span class=\"block\" x-text=\"w.parts.mon || ' '\"></span><span class=\"block\" x-text=\"w.parts.day\"></span></span>\n\
+                                    <span class=\"text-xs text-base-content/75 tabular-nums text-center leading-4\"><span class=\"block\" x-text=\"w.parts.mon || ' '\"></span><span class=\"block\" :class=\"measureWeek(m)?.week === w.week ? 'rounded bg-primary/10 text-primary font-semibold px-1' : ''\" x-text=\"w.parts.day\"></span></span>\n\
                                     <span class=\"text-xs text-base-content/75 tabular-nums\" x-text=\"w.n.toLocaleString()\"></span>\n\
                                   </div>\n\
                                 </template>\n\
@@ -67090,7 +67091,7 @@ document.addEventListener('alpine:init', function() {\n\
                                   <p class=\"text-sm leading-5 break-words\" x-text=\"c.subject\"></p>\n\
                                   <div class=\"flex items-center gap-2 min-w-0 text-xs leading-4 text-base-content/50\">\n\
                                     <a :href=\"c.url\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 font-mono hover:text-primary\" x-text=\"c.short\"></a>\n\
-                                    <a x-blob=\"peek(p, c.paths[0])\" class=\"min-w-0 truncate font-mono hover:text-primary\" :data-title-tip=\"c.paths[0]\"\n\
+                                    <a :href=\"commitHref(p, c, c.paths[0])\" :data-peek=\"commitPeek(p, c, c.paths[0])\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 truncate font-mono hover:text-primary\" :data-title-tip=\"c.paths[0]\"\n\
                                        data-rail-file x-text=\"pathName(c.paths[0])\"></a>\n\
                                     <span x-show=\"c.paths.length > 1\" class=\"shrink-0 tabular-nums\" x-text=\"'+' + (c.paths.length - 1)\"></span>\n\
                                   </div>\n\
@@ -67111,7 +67112,7 @@ document.addEventListener('alpine:init', function() {\n\
                       <ul class=\"flex flex-col gap-1\">\n\
                         <template x-for=\"t in taskRows(p)\" :key=\"t.id\">\n\
                           <li class=\"flex items-start gap-2 min-w-0\" data-rail-task :data-status=\"t.status\">\n\
-                            <i class=\"ph shrink-0 text-sm leading-5\" :class=\"taskMark(t).cls\" :data-title-tip=\"taskMark(t).label\"></i>\n\
+                            <i x-show=\"t.status !== 'open'\" class=\"ph shrink-0 text-sm leading-5\" :class=\"taskMark(t).cls\" :data-title-tip=\"taskMark(t).label\"></i>\n\
                             <a x-blob=\"peek(t.repo ? { repo: t.repo, ref: t.ref } : p, t.path)\" class=\"min-w-0 text-sm leading-5 break-words hover:text-primary\" x-text=\"t.title\"></a>\n\
                           </li>\n\
                         </template>\n\
@@ -67132,7 +67133,6 @@ document.addEventListener('alpine:init', function() {\n\
                               <span x-show=\"sectionOf(p, n)\" x-text=\"'§ ' + sectionOf(p, n)\"></span>\n\
                               <span x-text=\"n.author\"></span><span class=\"tabular-nums\" x-text=\"n.day\"></span>\n\
                               <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"n.count + (n.count === 1 ? ' reply' : ' replies')\"></span>\n\
-                              <span x-show=\"!n.count\" class=\"text-warning\">no reply</span>\n\
                             </div>\n\
                           </li>\n\
                         </template>\n\
@@ -67176,6 +67176,7 @@ document.addEventListener('alpine:init', function() {\n\
       areaCols: 1,\n\
       fileHover: '',\n\
       railOn: false,\n\
+      changesLimit: CHANGES_FIRST,\n\
       railLimit: RAIL_STEP,\n\
       hoverArea: '',\n\
       hoverCommit: null,\n\
@@ -67207,15 +67208,15 @@ document.addEventListener('alpine:init', function() {\n\
               <i class=\"ph ph-gauge\"></i><span>Every program</span></button>\n\
           </div>\n\
           <template x-if=\"!name && hasToken()\">\n\
-            <section class=\"@container min-h-0 overflow-y-auto px-4 sm:px-6 pb-6\" data-program-comparison>\n\
+            <section class=\"@container min-h-0 overflow-y-auto px-4 sm:px-6 pb-6\" data-at=\"program-comparison\" data-program-comparison>\n\
               <header class=\"flex items-center gap-3 py-3\">\n\
                 <h1 class=\"text-xl font-bold\">Programs</h1>\n\
                 <span class=\"text-base-content/60 tabular-nums\" x-text=\"rows.length\"></span>\n\
                 <button type=\"button\" @click=\"refresh(null)\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm ml-auto\"><i class=\"ph ph-arrows-clockwise\"></i>Refresh</button>\n\
               </header>\n\
               <p x-show=\"!rows.length && !loading && !error\" class=\"text-base-content/60\">No programs available.</p>\n\
-              <div class=\"hidden @3xl:grid grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)] items-center text-center text-sm font-medium text-base-content/60 pb-2\">\n\
-                <span class=\"text-left\">Scope</span><span>Paths</span><span>Measures</span><span>Reviewers</span><span>Inquiries</span>\n\
+              <div class=\"sticky top-0 z-[1] bg-base-100 grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)] items-center text-center text-sm font-medium text-base-content/60 py-2\" data-compare-head>\n\
+                <span class=\"hidden @3xl:block\"></span><span>Paths</span><span>Measures</span><span>Reviewers</span><span>Inquiries</span>\n\
               </div>\n\
               <template x-for=\"p in rows\" :key=\"p.key\">\n\
                 <article class=\"grid grid-cols-4 @3xl:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)] gap-y-2 py-3 items-center border-t border-base-200\" :data-compare-program=\"p.name\">\n\
@@ -67225,7 +67226,7 @@ document.addEventListener('alpine:init', function() {\n\
                       <i x-show=\"!iconSrc(p)\" class=\"ph text-2xl\" :class=\"p.icon\"></i>\n\
                     </button>\n\
                     <div class=\"min-w-0\">\n\
-                      <button type=\"button\" class=\"font-semibold hover:text-primary\" @click=\"openComparison(p)\" x-text=\"p.label\"></button>\n\
+                      <button type=\"button\" class=\"font-semibold hover:text-primary\" @click=\"openComparison(p)\"><span x-text=\"p.label\"></span><i class=\"ph ph-arrow-right ml-1 text-sm text-base-content/50\"></i></button>\n\
                       <span x-show=\"p.proposed\" class=\"badge badge-sm badge-ghost\">proposed</span>\n\
                       <p class=\"text-sm text-base-content/70 break-words\" x-text=\"p.scope\"></p>\n\
                     </div>\n\
@@ -67236,22 +67237,28 @@ document.addEventListener('alpine:init', function() {\n\
                             :disabled=\"!metric.count\" :aria-label=\"p.label + ' · ' + metric.label + ' · ' + (metric.count ?? 'unavailable')\"\n\
                             :aria-expanded=\"metric.key === 'inquiries' ? null : String(comparisonIs(p, metric.key))\"\n\
                             :data-compare-metric=\"metric.key\" @click=\"compareMetric(p, metric.key)\">\n\
-                      <span class=\"text-xs @3xl:hidden\" x-text=\"metric.label\"></span>\n\
                       <span class=\"flex items-center gap-1\"><span x-text=\"metric.count ?? '·'\"></span>\n\
-                        <i x-show=\"metric.count\" class=\"ph text-xs\" :class=\"metric.key === 'inquiries' ? 'ph-arrow-up-right' : comparisonIs(p, metric.key) ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
+                        <i x-show=\"metric.count\" class=\"ph text-xs\" :class=\"metric.key === 'inquiries' ? 'ph-arrow-right' : comparisonIs(p, metric.key) ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
                       </span>\n\
                     </button>\n\
                   </template>\n\
                   <template x-if=\"comparisonKey === p.key\">\n\
                     <div class=\"col-span-full flex flex-wrap items-center gap-x-4 gap-y-1.5 bg-base-200/50 rounded-lg p-3 text-sm\" data-compare-detail>\n\
-                      <template x-for=\"file in (comparisonPart === 'watches' ? p.watches : [])\" :key=\"file.repo + ':' + file.path\">\n\
-                        <a class=\"min-w-0 break-all hover:text-primary\" x-blob=\"peek(file.repo === p.repo ? p : { repo: file.repo }, file.path)\" x-text=\"file.repo.split('/').pop() + '/' + file.path\"></a>\n\
+                      <template x-for=\"g in (comparisonPart === 'watches' ? watchGroups(p) : [])\" :key=\"g.key\">\n\
+                        <div class=\"w-full grid @3xl:grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-0.5\" data-compare-folder :data-folder=\"g.key\">\n\
+                          <span class=\"font-mono text-base-content/60 break-all\" x-text=\"g.label\"></span>\n\
+                          <div class=\"flex flex-wrap gap-x-4 gap-y-0.5 min-w-0\">\n\
+                            <template x-for=\"f in g.files\" :key=\"f.path\">\n\
+                              <a class=\"min-w-0 break-all hover:text-primary\" :href=\"commitHref(p, f, f.path)\" :data-peek=\"commitPeek(p, f, f.path)\" target=\"_blank\" rel=\"noopener\" x-text=\"f.name\"></a>\n\
+                            </template>\n\
+                          </div>\n\
+                        </div>\n\
                       </template>\n\
                       <template x-for=\"m in (comparisonPart === 'measures' ? p.measures : [])\" :key=\"m\">\n\
-                        <button type=\"button\" class=\"text-primary hover:underline\" @click=\"openComparison(p, 'measures')\" x-text=\"measureName(m)\"></button>\n\
+                        <button type=\"button\" class=\"text-primary hover:underline\" @click=\"openComparison(p, 'measures')\" x-text=\"measureTitle(p, m)\"></button>\n\
                       </template>\n\
                       <template x-for=\"r in (comparisonPart === 'reviewers' ? p.reviewers : [])\" :key=\"r\">\n\
-                        <button type=\"button\" class=\"text-primary hover:underline\" @click=\"openView('?view=map&tab=agents')\" x-text=\"r.split(':').pop()\"></button>\n\
+                        <button type=\"button\" class=\"text-primary hover:underline\" @click=\"openAgent(r)\" x-text=\"r.split(':').pop()\"></button>\n\
                       </template>\n\
                     </div>\n\
                   </template>\n\
@@ -67406,42 +67413,58 @@ ${sessionSearchResults}\n\
                 <template x-if=\"tabOf(p) === 'measures'\">\n\
                   <div role=\"tabpanel\" class=\"min-w-0 pb-8\" data-pattern=\"figure\" data-program-measures>${measures}</div>\n\
                 </template>\n\
-                <section x-show=\"tabOf(p) === 'changes'\" role=\"tabpanel\" class=\"flex flex-col gap-2 min-w-0 pb-8\" data-program-commits>\n\
+                <section x-show=\"tabOf(p) === 'changes'\" role=\"tabpanel\" class=\"flex flex-col gap-2 min-w-0 pb-8\" data-at=\"program-changes\" data-program-commits>\n\
                   <span x-show=\"commitsOf(p).read < p.watches.length\" class=\"text-xs tabular-nums text-base-content/40\"\n\
                         data-title-tip=\"Signed in, every watched path is read\"\n\
                         x-text=\"'From ' + commitsOf(p).read + ' of ' + p.watches.length + ' paths'\"></span>\n\
                   <p x-show=\"!p.watches.length\" class=\"text-base text-base-content/50\">Watches no paths yet.</p>\n\
-                  <p x-show=\"p.watches.length && commitsOf(p).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
+                  <p x-show=\"railState(p) === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
                   <p x-show=\"commitsOf(p).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"commitsOf(p).err\"></p>\n\
-                  <p x-show=\"commitsOf(p).state === 'ok' && !commitsOf(p).rows.length\" class=\"text-base text-base-content/50\">None found.</p>\n\
-                  <ul class=\"flex flex-col gap-3\" data-pattern=\"list\" data-part=\"list\">\n\
-                    <template x-for=\"c in commitsOf(p).rows\" :key=\"c.sha\">\n\
-                      <li class=\"min-w-0\" data-part=\"item\" data-program-commit :data-sha=\"c.sha\">\n\
-                        <p class=\"text-base break-words\" data-part=\"title\" x-text=\"c.subject\"></p>\n\
-                        <div class=\"flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-base-content/50\">\n\
-                          <a :href=\"c.url\" target=\"_blank\" rel=\"noopener\" class=\"font-mono hover:text-primary\" data-part=\"meta\" x-text=\"c.short\"></a>\n\
-                          <span class=\"tabular-nums\" data-part=\"meta\" x-text=\"c.day\"></span>\n\
-                          <template x-for=\"f in c.paths.slice(0, 2)\" :key=\"f\">\n\
-                            <a x-blob=\"peek(p, f)\" class=\"font-mono break-all hover:text-primary\" x-text=\"f\"></a>\n\
+                  <p x-show=\"railState(p) === 'ok' && p.watches.length && !changesShown(p).days.length\" class=\"text-base text-base-content/50\">None found.</p>\n\
+\n\
+\n\
+                  <div data-pattern=\"list\" data-part=\"list\">\n\
+                    <template x-for=\"d in changesShown(p).days\" :key=\"d.day\">\n\
+                      <section class=\"pb-3\" data-program-day :data-day=\"d.day\">\n\
+                        <h3 class=\"sticky top-0 z-[1] flex items-center gap-2 py-1 bg-base-100 text-sm text-base-content/60\">\n\
+                          <span x-text=\"dayLabel(d.day)\"></span><span class=\"tabular-nums text-base-content/40\" x-text=\"d.commits.length\"></span></h3>\n\
+                        <ul class=\"flex flex-col gap-2\">\n\
+                          <template x-for=\"c in d.commits\" :key=\"c.sha\">\n\
+                            <li class=\"min-w-0\" data-part=\"item\" data-program-commit :data-sha=\"c.sha\">\n\
+                              <p class=\"text-base break-words\" data-part=\"title\" x-text=\"c.subject\"></p>\n\
+                              <div class=\"flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-base-content/60\">\n\
+                                <a :href=\"c.url\" target=\"_blank\" rel=\"noopener\" class=\"font-mono hover:text-primary\" data-part=\"meta\" x-text=\"c.short\"></a>\n\
+                                <template x-for=\"m in c.marks\" :key=\"m.key\">\n\
+                                  <span class=\"inline-flex items-center gap-1\" data-commit-mark :data-area=\"m.key\"><i class=\"text-sm\" :class=\"duotone(m.icon)\"></i><span x-text=\"m.label\"></span></span>\n\
+                                </template>\n\
+                                <template x-for=\"f in c.paths.slice(0, 2)\" :key=\"f\">\n\
+                                  <a :href=\"commitHref(p, c, f)\" :data-peek=\"commitPeek(p, c, f)\" target=\"_blank\" rel=\"noopener\" class=\"font-mono break-all hover:text-primary\" data-program-file x-text=\"f\"></a>\n\
+                                </template>\n\
+                                <span x-show=\"c.paths.length > 2\" class=\"tabular-nums\" x-text=\"'+' + (c.paths.length - 2)\"></span>\n\
+                              </div>\n\
+                            </li>\n\
                           </template>\n\
-                          <span x-show=\"c.paths.length > 2\" class=\"tabular-nums\" x-text=\"'+' + (c.paths.length - 2)\"></span>\n\
-                        </div>\n\
-                      </li>\n\
+                        </ul>\n\
+                      </section>\n\
                     </template>\n\
-                  </ul>\n\
+                  </div>\n\
+                  <button type=\"button\" x-show=\"changesShown(p).more\" @click=\"changesLimit += ${RAIL_STEP}\" data-program-more\n\
+                          class=\"self-start text-sm tabular-nums text-base-content/60 hover:text-primary\" x-text=\"'+' + changesShown(p).more + ' older'\"></button>\n\
                 </section>\n\
-                <section x-show=\"tabOf(p) === 'tasks'\" role=\"tabpanel\" class=\"flex flex-col gap-2 min-w-0 pb-8\" data-program-tasks>\n\
+                <section x-show=\"tabOf(p) === 'tasks'\" role=\"tabpanel\" class=\"flex flex-col gap-2 min-w-0 pb-8\" data-at=\"program-inquiries\" data-program-tasks>\n\
+                  <p x-show=\"tasksOf(p) === null\" class=\"text-base text-base-content/40\">Loading…</p>\n\
                   <p x-show=\"tasksOf(p) === 0\" class=\"text-base text-base-content/50\">None open.</p>\n\
                   <ul class=\"flex flex-col gap-1.5\" data-pattern=\"list\" data-part=\"list\">\n\
                     <template x-for=\"t in taskRows(p)\" :key=\"t.id\">\n\
                       <li class=\"flex items-start gap-2 min-w-0\" data-part=\"item\" data-program-task :data-status=\"t.status\">\n\
-                        <i class=\"ph text-sm mt-1.5 shrink-0\" :class=\"taskMark(t).cls\" :data-title-tip=\"taskMark(t).label\" data-part=\"meta\"></i>\n\
-                        <a x-blob=\"peek(t.repo ? { repo: t.repo, ref: t.ref } : p, t.path)\" class=\"text-base break-words hover:text-primary\" data-part=\"title\" x-text=\"t.title\"></a>\n\
+                        <span class=\"shrink-0 w-12 pt-1 text-xs tabular-nums text-base-content/50\" data-part=\"meta\" data-task-day x-text=\"taskDay(t)\"></span>\n\
+                        <i x-show=\"t.status !== 'open'\" class=\"ph text-sm mt-1.5 shrink-0\" :class=\"taskMark(t).cls\" :data-title-tip=\"taskMark(t).label\" data-part=\"meta\"></i>\n\
+                        <a x-blob=\"peek(t.repo ? { repo: t.repo, ref: t.ref } : p, t.path)\" class=\"min-w-0 text-base break-words hover:text-primary\" data-part=\"title\" x-text=\"t.title\"></a>\n\
                       </li>\n\
                     </template>\n\
                   </ul>\n\
-                  <a :href=\"inquiriesUrl()\" class=\"self-start inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\" data-program-inquiries-link>\n\
-                    <i class=\"ph ph-compass\"></i><span>All inquiries</span></a>\n\
+                  <a :href=\"inquiriesUrl(p)\" class=\"self-start inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\" data-program-inquiries-link>\n\
+                    <span x-text=\"'All ' + p.label + ' inquiries'\"></span><i class=\"ph ph-arrow-right\"></i></a>\n\
                 </section>\n\
 \n\
 \n\
@@ -67506,7 +67529,7 @@ ${sessionSearchResults}\n\
                     <template x-if=\"talkSub === 'talk'\">\n\
                       <div class=\"flex items-center gap-2 ml-auto\">\n\
                         <button type=\"button\" @click=\"invite(p)\" class=\"btn btn-sm btn-ghost cursor-pointer\" data-talk-invite\n\
-                                :disabled=\"notesOf(p).state !== 'ok'\"><i class=\"ph text-base\" :class=\"copied === 'invite' ? 'ph-check' : 'ph-envelope-open'\"></i>Invite</button>\n\
+                                :disabled=\"notesOf(p).state !== 'ok'\"><i class=\"ph text-base\" :class=\"copied === 'invite' ? 'ph-check' : 'ph-copy'\"></i>Copy invite</button>\n\
                         <button type=\"button\" @click=\"openCompose('new')\" class=\"btn btn-sm btn-primary cursor-pointer\" data-talk-new><i class=\"ph ph-plus text-base\"></i>New topic</button>\n\
                       </div>\n\
                     </template>\n\
@@ -67522,7 +67545,6 @@ ${sessionSearchResults}\n\
                           <i class=\"ph text-lg\" :class=\"voiceOf(t.author)\"></i>\n\
                           <span class=\"font-mono\" data-part=\"meta\" x-text=\"t.author\"></span><span class=\"tabular-nums\" data-part=\"meta\" x-text=\"t.day\"></span>\n\
                           <span x-show=\"sectionOf(p, t)\" class=\"badge badge-sm badge-ghost\" data-talk-section x-text=\"'§ ' + sectionOf(p, t)\"></span>\n\
-                          <span x-show=\"!t.count\" class=\"badge badge-sm badge-warning ml-auto\" data-talk-noreply>no reply</span>\n\
                         </div>\n\
                         <p class=\"px-3 mt-1 text-base whitespace-pre-line break-words\" data-part=\"body\" x-text=\"t.text\"></p>\n\
                         <ul x-show=\"t.count\" class=\"mt-2 mx-3 flex flex-col gap-2\" data-part=\"body\">\n\
@@ -67541,7 +67563,7 @@ ${sessionSearchResults}\n\
                           <button type=\"button\" @click=\"openCompose(t.id)\" class=\"flex items-center gap-1 cursor-pointer hover:text-primary\" data-talk-reply-open>\n\
                             <i class=\"ph ph-arrow-bend-up-left\"></i>Reply</button>\n\
                           <button type=\"button\" @click=\"makeTask(p, t)\" class=\"flex items-center gap-1 cursor-pointer hover:text-primary ml-auto\" data-talk-task>\n\
-                            <i class=\"ph\" :class=\"copied === 'task:' + t.id ? 'ph-check' : 'ph-compass'\"></i>Open an inquiry</button>\n\
+                            <i class=\"ph\" :class=\"copied === 'task:' + t.id ? 'ph-check' : 'ph-copy'\"></i>Copy inquiry prompt</button>\n\
                         </div>\n\
                       </article>\n\
                     </template>\n\
@@ -67553,7 +67575,10 @@ ${sessionSearchResults}\n\
                         <span class=\"text-xs tabular-nums text-base-content/50 pt-1\" x-text=\"n.day.slice(5)\"></span>\n\
                         <div class=\"min-w-0\">\n\
                           <div class=\"flex items-center gap-1 text-xs text-base-content/50\"><i class=\"ph\" :class=\"voiceOf(n.author)\"></i><span class=\"font-mono\" x-text=\"n.author\"></span>\n\
-                            <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"'· ' + n.count + (n.count === 1 ? ' reply' : ' replies')\"></span></div>\n\
+                            <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"'· ' + n.count + (n.count === 1 ? ' reply' : ' replies')\"></span>\n\
+                            <button type=\"button\" @click=\"opened[n.id] = !opened[n.id]\" :aria-expanded=\"String(!!opened[n.id])\" aria-label=\"Whole note\"\n\
+                                    class=\"ml-auto size-6 grid place-items-center rounded-md text-sm hover:text-primary hover:bg-base-200\" data-talk-run-open>\n\
+                              <i class=\"ph\" :class=\"opened[n.id] ? 'ph-caret-up' : 'ph-caret-down'\"></i></button></div>\n\
                           <p class=\"text-base whitespace-pre-line break-words cursor-pointer\" :class=\"opened[n.id] ? '' : 'line-clamp-2'\" @click=\"opened[n.id] = !opened[n.id]\" x-text=\"n.text\"></p>\n\
                         </div>\n\
                       </li>\n\
@@ -67807,7 +67832,7 @@ ${sessionSearchResults}\n\
           p.charter && { k: 'areas', n: 'Plots', i: 'ph-squares-four' },\n\
           p.measures.length && { k: 'measures', n: 'Measures', i: 'ph-chart-bar' },\n\
           { k: 'changes', n: 'Changes', i: 'ph-git-commit' },\n\
-          this.tasksOf(p) !== null && { k: 'tasks', n: 'Inquiries', i: 'ph-compass' },\n\
+          this.tasksTab(p) && { k: 'tasks', n: 'Inquiries', i: 'ph-compass' },\n\
           this.hasToken() && p.charter && { k: 'talk', n: 'Talk', i: 'ph-chats-circle' },\n\
           this.hasToken() && p.repo === window.Programs.HOME && { k: 'progress', n: 'Progress', i: 'ph-calendar-check' },\n\
         ].filter(Boolean);\n\
@@ -67820,17 +67845,17 @@ ${sessionSearchResults}\n\
 \n\
       setTab(k){ if (this.sfQ) this.sfClear(); window.__app?.goProgramTab?.(k); },\n\
 \n\
-\n\
+ \n\
  \n\
       tabCount(p, k){\n\
         if (k === 'tasks') return this.tasksOf(p) || 0;\n\
-        if (k === 'changes') return p.watches.length && this.commitsOf(p).state === 'ok' ? this.recent(p) : 0;\n\
+        if (k === 'changes') return this.railState(p) === 'ok' ? this.railAll(p).count : 0;\n\
         if (k === 'talk') return this.hasToken() && p.charter && this.notesOf(p).state === 'ok' ? this.notesOf(p).rows.length : 0;\n\
         return 0;\n\
       },\n\
 \n\
       tabCountTip(p, k){\n\
-        return k === 'changes' ? 'Commits in the last ' + PROGRAM_RECENT_DAYS + ' days, among the latest read from ' + this.plural(this.commitsOf(p).read, 'watched path') : null;\n\
+        return k === 'changes' ? this.railTip(p) : null;\n\
       },\n\
 \n\
 \n\
@@ -67847,6 +67872,24 @@ ${sessionSearchResults}\n\
           { key: 'reviewers', label: 'Reviewers', count: p.reviewers.length },\n\
           { key: 'inquiries', label: 'Inquiries', count: this.tasksOf(p) },\n\
         ];\n\
+      },\n\
+\n\
+ \n\
+      watchGroups(p){\n\
+        const by = new Map(), many = new Set(p.watches.map(w => w.repo)).size > 1;\n\
+        for (const w of p.watches) {\n\
+          const cut = w.path.replace(/\\/+$/, '').indexOf('/') + 1, dir = w.path.slice(0, cut), key = w.repo + ':' + dir;\n\
+          if (!by.has(key)) by.set(key, { key, label: (many ? w.repo.split('/').pop() + '/' : '') + dir || '/', files: [] });\n\
+          by.get(key).files.push({ repo: w.repo, path: w.path, name: w.path.slice(cut) });\n\
+        }\n\
+        for (const g of by.values()) g.files.sort((a, b) => a.name.localeCompare(b.name));\n\
+        return [...by.values()].sort((a, b) => a.key.localeCompare(b.key));\n\
+      },\n\
+ \n\
+      openAgent(r){\n\
+        const agent = String(r).split(':').pop();\n\
+        if (window.__app?.goMapItem) return window.__app.goMapItem('agents', agent);\n\
+        this.openView('?view=map&tab=agents&agent=' + encodeURIComponent(agent));\n\
       },\n\
       comparisonIs(p, part){ return this.comparisonKey === p.key && this.comparisonPart === part; },\n\
       compareMetric(p, part){\n\
@@ -67966,6 +68009,14 @@ ${sessionSearchResults}\n\
 \n\
 \n\
       peek(p, file){ return file ? (window.SourcePeek?.addr(p.repo, p.ref || 'main', file) || null) : null; },\n\
+\n\
+ \n\
+      commitRepo(p, c){ return !c.repo || c.repo === p.repo ? p : { repo: c.repo }; },\n\
+      commitPeek(p, c, file){ return !file || file.endsWith('/') ? null : this.peek(this.commitRepo(p, c), file); },\n\
+      commitHref(p, c, file){\n\
+        const at = this.commitRepo(p, c);\n\
+        return !file ? '' : file.endsWith('/') ? this.treeHref(at, file) : this.peekHref(at, file);\n\
+      },\n\
       peekHref(p, file){ return window.RepoAddress?.github.blob(p.repo, p.ref || 'main', file) || ''; },\n\
 \n\
  \n\
@@ -68222,16 +68273,22 @@ ${sessionSearchResults}\n\
         const b = this.inquiriesOf(p);\n\
         return b ? (b.byProgram?.[p.name]?.length || 0) : null;\n\
       },\n\
+ \n\
+ \n\
+      tasksTab(p){ return this.tasksOf(p) !== null || (this.hasToken() && !(this.registry() in this.boards)); },\n\
       taskRows(p){\n\
-        const order = { open: 0, draft: 1 };\n\
-        return [...(this.inquiriesOf(p)?.byProgram?.[p.name] || [])].sort((x, y) => order[x.status] - order[y.status]);\n\
+        const order = { open: 0, draft: 1 }, rows = this.inquiriesOf(p)?.byProgram?.[p.name] || [];\n\
+\n\
+        return (window.InquiryRecords?.byAction?.(rows) || [...rows]).sort((x, y) => order[x.status] - order[y.status]);\n\
       },\n\
+      taskDay(t){ const d = t.latest?.date || t.opened || ''; return d ? this.sfDay(d) : ''; },\n\
       taskMark(t){\n\
         return t.status === 'open' ? { cls: 'ph-circle-half text-primary', label: 'Open' }\n\
           : { cls: 'ph-circle text-base-content/30', label: 'Draft' };\n\
       },\n\
  \n\
-      inquiriesUrl(){ return '?view=inquiries'; },\n\
+\n\
+      inquiriesUrl(p){ return '?view=inquiries&program=' + encodeURIComponent(p.name); },\n\
 \n\
 \n\
 \n\
@@ -68241,12 +68298,6 @@ ${sessionSearchResults}\n\
 \n\
  \n\
       commitsOf(p){ return this.commits[p.key] || { state: 'loading', rows: [], read: p.watches.length }; },\n\
- \n\
- \n\
-      recent(p){\n\
-        const since = Date.now() - PROGRAM_RECENT_DAYS * 864e5, c = this.commitsOf(p);\n\
-        return (c.all || c.rows).filter(x => Date.parse(x.date) >= since).length;\n\
-      },\n\
       async loadCommits(p, force = false, job){\n\
         const authed = this.hasToken(), prior = this.commits[p.key];\n\
         if (!p.watches.length) return;\n\
@@ -68277,7 +68328,7 @@ ${sessionSearchResults}\n\
           for (const [f, list] of got.rows) for (const c of list) {\n\
             const row = bySha.get(c.sha);\n\
             if (row) { row.paths.push(f); continue; }\n\
-            bySha.set(c.sha, { sha: c.sha, short: c.sha.slice(0, 7), date: c.date, day: c.date.slice(0, 10), paths: [f],\n\
+            bySha.set(c.sha, { sha: c.sha, short: c.sha.slice(0, 7), date: c.date, day: c.date.slice(0, 10), paths: [f], repo,\n\
               subject: c.subject, url: c.url || window.RepoAddress.github.commit(repo, c.sha) });\n\
           }\n\
         }));\n\
@@ -68285,7 +68336,7 @@ ${sessionSearchResults}\n\
         const all = [...bySha.values()].sort((a, b) => b.date.localeCompare(a.date));\n\
         this.commits[p.key] = failed === paths.length\n\
           ? { state: 'error', authed, rows: [], read: paths.length, err }\n\
-          : { state: 'ok', authed, rows: all.slice(0, PROGRAM_COMMITS), all, read: paths.length };\n\
+          : { state: 'ok', authed, rows: all, read: paths.length };\n\
       },\n\
 \n\
  \n\
@@ -68334,7 +68385,7 @@ ${sessionSearchResults}\n\
         for (const [f, list] of got.rows) for (const x of list) {\n\
           const row = bySha.get(x.sha);\n\
           if (row) { if (!row.paths.includes(f)) row.paths.push(f); continue; }\n\
-          bySha.set(x.sha, { sha: x.sha, short: x.sha.slice(0, 7), paths: [f], date: x.date, subject: x.subject });\n\
+          bySha.set(x.sha, { sha: x.sha, short: x.sha.slice(0, 7), paths: [f], repo: p.repo, date: x.date, subject: x.subject });\n\
         }\n\
         if (this.activity[p.key]?.authed !== authed) return;\n\
         this.activity[p.key] = failed === paths.length\n\
@@ -68693,20 +68744,27 @@ ${sessionSearchResults}\n\
  \n\
  \n\
 \n\
-      railOf(p){\n\
+      railAll(p){\n\
         const raw = x => x?.length ? (window.Alpine?.raw ? window.Alpine.raw(x) : x) : RAIL_NONE;\n\
-        const c = this.commitsOf(p), A = raw(c.all || c.rows), B = raw(this.activityOf(p).commits), C = raw(this.charterOf(p).areas);\n\
+        const A = raw(this.commitsOf(p).rows), B = raw(this.activityOf(p).commits), C = raw(this.charterOf(p).areas);\n\
         const today = new Date().toDateString();\n\
         if (!(railMemo && railMemo.key === p.key && railMemo.A === A && railMemo.B === B && railMemo.C === C && railMemo.today === today)) {\n\
           const since = window.Programs.heatStart(Date.now(), PROGRAM_HEAT_WEEKS).getTime();\n\
           const marks = new Map(C.map(a => [a.key, { key: a.key, label: a.label, icon: this.areaIconOf(p, a), a }]));\n\
-          const all = window.Programs.commitDays([A, B], C, since);\n\
-          for (const d of all.days) for (const x of d.commits) {\n\
-            x.marks = x.areas.map(k => marks.get(k));\n\
-            x.url ||= window.RepoAddress?.github.commit(p.repo, x.sha) || '';\n\
-          }\n\
-          railMemo = { key: p.key, A, B, C, today, all, by: new Map() };\n\
+          const read = from => {\n\
+            const got = window.Programs.commitDays([A, B], C, from);\n\
+            for (const d of got.days) for (const x of d.commits) {\n\
+              x.marks = x.areas.map(k => marks.get(k));\n\
+              x.url ||= window.RepoAddress?.github.commit(p.repo, x.sha) || '';\n\
+            }\n\
+            return got;\n\
+          };\n\
+          railMemo = { key: p.key, A, B, C, today, all: read(since), ever: read(0), by: new Map() };\n\
         }\n\
+        return railMemo.all;\n\
+      },\n\
+      railOf(p){\n\
+        this.railAll(p);\n\
         const pick = this.pickedArea(p);\n\
         if (!pick) return railMemo.all;\n\
         if (!railMemo.by.has(pick.key)) {\n\
@@ -68717,10 +68775,18 @@ ${sessionSearchResults}\n\
       },\n\
 \n\
  \n\
-      railShown(p){\n\
-        const r = this.railOf(p), days = [];\n\
+      railShown(p){ return this.daysShown(this.railOf(p), this.railLimit); },\n\
+ \n\
+\n\
+      changesShown(p){\n\
+        const recent = this.railAll(p);\n\
+        const got = this.daysShown(recent, this.changesLimit);\n\
+        return got.more ? got : this.daysShown(railMemo.ever, Math.max(this.changesLimit, recent.count));\n\
+      },\n\
+      daysShown(r, limit){\n\
+        const days = [];\n\
         let n = 0;\n\
-        for (const d of r.days) { if (n >= this.railLimit) break; days.push(d); n += d.commits.length; }\n\
+        for (const d of r.days) { if (n >= limit) break; days.push(d); n += d.commits.length; }\n\
         return { days, more: r.count - n };\n\
       },\n\
 \n\
@@ -69235,10 +69301,16 @@ ${sessionSearchResults}\n\
       },\n\
 \n\
  \n\
+\n\
+\n\
+      measureWeek(m){\n\
+        const back = [...(this.measureView(m)?.weeks || [])].reverse();\n\
+        return back.find(w => w.n && !w.partial) || back.find(w => w.n) || null;\n\
+      },\n\
       measureCats(m){\n\
         const v = this.measureView(m);\n\
         if (!v?.cats?.length) return [];\n\
-        const weeks = v.weeks, end = [...weeks].reverse().find(w => w.n) || weeks[weeks.length - 1];\n\
+        const weeks = v.weeks, end = this.measureWeek(m) || weeks[weeks.length - 1];\n\
         const list = v.kind === 'rate' ? v.cats : v.cats.filter(c => weeks.some(w => w.counts[c.key]));\n\
         return list.map(c => ({\n\
           ...c, last: end?.n ? Math.round(100 * (end.counts[c.key] || 0) / end.n) + '%' : '',\n\
@@ -136356,7 +136428,14 @@ window.FabTraffic = {\n\
     const m = String(text ?? '').replace(/\\r\\n/g, '\\n').match(/^---\\n([\\s\\S]*?)\\n---\\n/);\n\
     if (!m) return null;\n\
     return Object.fromEntries(m[1].split('\\n').filter((l) => l.includes(':'))\n\
-      .map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));\n\
+      .map((l) => [l.slice(0, l.indexOf(':')).trim(), scalar(l.slice(l.indexOf(':') + 1).trim())]));\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  function scalar(v) {\n\
+    if (/^\"(?:[^\"\\\\]|\\\\.)*\"$/.test(v)) { try { return JSON.parse(v); } catch { return v.slice(1, -1); } }\n\
+    return /^'(?:[^']|'')*'$/.test(v) ? v.slice(1, -1).replace(/''/g, \"'\") : v;\n\
   }\n\
 \n\
   function sections(text) {\n\

@@ -439,7 +439,9 @@ test('the comparison exposes scope, watched paths, measures, reviewers and inqui
     assert.match(row.textContent, /replies and render links/);
     const tap = async key => { row.querySelector('[data-compare-metric="' + key + '"]').click(); await frame(); };
     await tap('watches');
-    assert.deepEqual([...row.querySelectorAll('[x-blob]')].map(a => a.textContent.split('/').pop()), ['CONVERSATION.md', 'showing.py']);
+    assert.deepEqual([...row.querySelectorAll('[data-compare-folder]')].map(f => f.dataset.folder.split(':').pop() + ' ' + [...f.querySelectorAll('a')].map(a => a.textContent)),
+      ['docs/ CONVERSATION.md', 'python/ showing.py'], 'each folder named once, its paths beside it');
+    assert.equal(row.querySelector('[data-compare-folder] a').getAttribute('href'), 'https://github.com/' + hub + '/blob/codex/program-preview/docs/CONVERSATION.md');
     await tap('reviewers');
     assert.match(row.querySelector('[data-compare-detail]').textContent, /owner-proxy/);
     await tap('measures');
@@ -959,12 +961,19 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
     'a commit only the tiles read still links its commit');
   assert.equal(file.textContent, 'envelopes/README.md', 'the file before the folder, named as a tile names it');
   assert.equal(file.dataset.titleTip, 'docs/envelopes/README.md');
-  assert.equal(file.getAttribute('x-blob'), 'peek(p, c.paths[0])', 'which peeks that file');
+  assert.equal(file.getAttribute('href'), 'https://github.com/' + hub + '/blob/codex/program-preview/docs/envelopes/README.md', 'which opens that file');
+  // A watched path is often another repository's: its file opens there, and a
+  // folder opens as a folder, which no preview can draw.
+  const far = { repo: 'mehrlander/web-tools' };
+  assert.equal(data.commitHref(p, far, 'docs/kits.csv'), 'https://github.com/mehrlander/web-tools/blob/main/docs/kits.csv');
+  assert.equal(data.commitHref(p, far, 'docs/forms/'), 'https://github.com/mehrlander/web-tools/tree/main/docs/forms');
+  assert.equal(data.commitPeek(p, far, 'docs/forms/'), null);
+  assert.equal(data.commitsOf(p).rows[0].repo, hub, 'a commit row keeps the repository it was read from');
   assert.match(a1.textContent, /\+1/, 'and how many more it touched');
 
   // The open and draft inquiries, open first, and the talk threads on the charter, as their tabs list them.
   assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['open Draft the page', 'draft A']);
-  assert.ok(rail.querySelector('[data-rail-task] i').classList.contains('ph-circle-half'), 'a status icon');
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-task] i')].map(i => i.style.display), ['none', ''], 'a mark on the draft alone');
   assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads, not the run notes');
   assert.ok(rail.querySelector('[data-rail-thread] p').classList.contains('line-clamp-2'));
   assert.deepEqual(unexpected(), []);
@@ -1082,20 +1091,22 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
     return [b.dataset.programTab, n && n.style.display !== 'none' ? n.textContent.trim() : null];
   }));
   assert.equal(badges.tasks, '2', 'the open inquiries');
-  assert.equal(badges.changes, data.recent(p) ? String(data.recent(p)) : null, 'the commits of the last fortnight, none drawn at nought');
+  assert.equal(badges.changes, String(data.railAll(p).count), 'the commits the side panel counts');
   assert.equal(badges.talk, '2', 'the talk threads');
   assert.equal(badges.areas, null, 'a tab with no count has no badge');
   assert.equal(badges.measures, null);
-  assert.match(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, /^Commits in the last 14 days, among the latest read from 2 watched paths$/,
-    'the one count whose window its tab does not say');
+  assert.equal(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, data.railTip(p),
+    'the one count whose window its tab does not say, as the side panel says it');
 
   page.querySelector('[data-program-tab="changes"]').click(); await frame();
   assert.equal(window.__app.programTab, 'changes', 'the tab is the shell\'s, so the address carries it');
   assert.ok(shown('[data-program-commits]'));
   assert.equal(shown('[data-program-areas]'), false);
   const shas = [...page.querySelectorAll('[data-program-commit]')].map(li => li.dataset.sha);
-  assert.deepEqual(shas, ['c3c3c3c3c3', 'c2c2c2c2c2', 'c1c1c1c1c1'], 'joined by sha, newest first');
-  const top = page.querySelector('[data-program-commit]');
+  assert.deepEqual(shas, [...data.changesShown(p).days.flatMap(d => d.commits).map(c => c.sha)], 'joined by sha, newest first');
+  assert.deepEqual(shas.filter(s => s.startsWith('c')), ['c3c3c3c3c3', 'c2c2c2c2c2', 'c1c1c1c1c1'], 'the older ones the read found, past the badge\'s four weeks');
+  assert.deepEqual([...page.querySelectorAll('[data-program-day]')].map(d => d.dataset.day), [...data.changesShown(p).days.map(d => d.day)], 'a day a heading');
+  const top = page.querySelector('[data-program-commit][data-sha="c3c3c3c3c3"]');
   assert.match(top.textContent, /Both files at once/);
   assert.doesNotMatch(top.textContent, /Body/, 'the subject line only');
   assert.equal(top.querySelector('a').getAttribute('href'), 'https://github.com/' + hub + '/commit/c3c3c3c3c3');
@@ -1110,10 +1121,10 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.ok(shown('[data-program-tasks]'));
   assert.equal(shown('[data-program-commits]'), false);
   const tasks = [...page.querySelectorAll('[data-program-task]')];
-  assert.deepEqual(tasks.map(t => t.textContent.trim()), ['Draft the page', 'A'], 'titles, open first');
+  assert.deepEqual(tasks.map(t => t.querySelector('a').textContent), ['Draft the page', 'A'], 'titles, open first');
   assert.deepEqual(tasks.map(t => t.dataset.status), ['open', 'draft']);
   assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/e.md'], ['mehrlander/web-tools-private', 'inquiries/a.md']]);
-  assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'), '?view=inquiries');
+  assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'), '?view=inquiries&program=surfacing');
 
   page.querySelector('[data-program-tab="talk"]').click(); await frame();
   assert.ok(shown('[data-program-talk]'));
@@ -1126,8 +1137,6 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.ok(threads[0].querySelectorAll('[data-talk-reply] i')[0].classList.contains('ph-user-circle'), 'the owner is marked');
   assert.ok(threads[1].querySelector('i').classList.contains('ph-robot'), 'and a session');
   assert.equal(threads[1].querySelector('[data-talk-section]').textContent, '§ Measures', 'a section by its charter heading');
-  assert.equal(threads[1].querySelector('[data-talk-noreply]').style.display, '', 'an unanswered thread is marked');
-  assert.equal(threads[0].querySelector('[data-talk-noreply]').style.display, 'none');
   page.querySelector('[data-talk-sub="log"]').click(); await frame();
   assert.deepEqual([...page.querySelectorAll('[data-talk-run]')].map(r => r.querySelector('p').textContent),
     ['Run of 2026-11-07: nothing moved.', 'The report showed two commits.'], 'run notes, by kind or by opening, under Log');
@@ -1283,7 +1292,6 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   await data.post(p); await frame();
   const reply = store.text.trim().split('\n').map(l => JSON.parse(l)).find(n => n.text === 'A first answer.');
   assert.equal(reply.about, 'note:' + mine.id);
-  assert.equal(page.querySelector('[data-talk-thread] [data-talk-noreply]').style.display, 'none', 'answered now');
 
   const prompt = data.invitePrompt(p);
   assert.match(prompt, /Surfacing program/);
