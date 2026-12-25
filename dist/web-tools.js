@@ -48857,7 +48857,8 @@ function registerMapIcons() {\n\
           window.SourcePeek?.seed(this.peek(ICON_FAMILIES), raw);\n\
           this.iconsReg = rows;\n\
           [...new Set(rows.map(f => f.doc).filter(d => d?.includes('#')))].forEach(d => this.loadIconDoc(gh, d));\n\
-          gh.get('docs/outposts.csv').then(j => { this.iconOutposts = window.Csv.rows(j.text); }).catch(() => {});\n\
+          gh.get('docs/outposts.csv').then(j => { this.iconOutposts = window.Csv.rows(j.text); })\n\
+            .catch(e => window.__note?.(e, { where: 'map-icons.js', why: 'The outposts\\' titles are left out' }));\n\
           const svg = path => gh.get(path).then(j => { this.iconSvgs = { ...this.iconSvgs,\n\
             [path]: { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text), mask: /currentColor/.test(j.text),\n\
                       desc: (j.text.match(/<desc>([^<]*)<\\/desc>/) || [])[1] || '' } }; })\n\
@@ -53024,7 +53025,7 @@ function registerMapReach() {\n\
             const files = await new window.GH({ token: window.TOKEN, repo: m[1], ref: 'main' }).req('contents/' + m[2] + '?ref=main');\n\
             const days = files.map(f => f.name.match(/^\\d{4}-\\d{2}-\\d{2}/)?.[0]).filter(Boolean).sort();\n\
             this.outpostRead = { ...this.outpostRead, [o.id]: days.at(-1) || '' };\n\
-          } catch (e) {   }\n\
+          } catch (e) { window.__note?.(e, { where: 'map-reach.js', why: 'The last reading of ' + o.id + ' is left out' }); }\n\
         }\n\
       },\n\
 \n\

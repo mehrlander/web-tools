@@ -35759,8 +35759,6 @@
 
 ["comment","The last reading of an outpost whose record is a folder of dated files.",[],[]],
 
-["comment","unread: the row says nothing about a date",[],[]],
-
 ["comment","The account's skills, needing attention first, each with its declared note.",[],[]]
 ]],
 ["lib/alpineComponents/map-registries.js",[
