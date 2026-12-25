@@ -64,7 +64,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 8635,
-   "bytes": 501351,
+   "bytes": 501357,
    "tests": 127,
    "reads": [
     "docs/README.md",
@@ -661,7 +661,7 @@
    "family": "pages:loader",
    "lines": 2206,
    "bytes": 123015,
-   "tests": 63,
+   "tests": 64,
    "boot": "loader",
    "routes": [
     "app"
@@ -1175,30 +1175,25 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 4953,
-   "bytes": 302130,
-   "tests": 75,
+   "lines": 2773,
+   "bytes": 162479,
+   "tests": 73,
    "bundle": {
     "app": {
-     "raw": 175663,
-     "gz": 42396
+     "raw": 102774,
+     "gz": 27080
     },
     "lib": {
-     "raw": 175663,
-     "gz": 42396
+     "raw": 102774,
+     "gz": 27080
     }
    },
-   "emits": [
-    "web-tools:link-drag"
-   ],
    "hears": [
     "look:slot",
     "look:start",
     "mark-pad",
     "notes:changed",
     "toss-subject",
-    "toss-subject-mark",
-    "toss-subject-route",
     "web-tools:hard-refresh",
     "web-tools:link-drag",
     "web-tools:open-drawer",
@@ -1567,7 +1562,9 @@
     "lists/to-do.json"
    ],
    "hears": [
-    "path-pick"
+    "notes:changed",
+    "path-pick",
+    "web-tools:configs-refreshed"
    ]
   },
   {
@@ -2362,7 +2359,7 @@
    "family": "alpineComponents/path-picker",
    "lines": 517,
    "bytes": 28065,
-   "tests": 50,
+   "tests": 49,
    "bundle": {
     "app": {
      "raw": 19206,
@@ -2453,7 +2450,9 @@
     }
    },
    "hears": [
-    "sidebar-plot"
+    "notes:changed",
+    "sidebar-plot",
+    "web-tools:configs-refreshed"
    ]
   },
   {
@@ -2836,17 +2835,17 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1466,
-   "bytes": 100318,
+   "lines": 1563,
+   "bytes": 105959,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 100202,
-     "gz": 21230
+     "raw": 100646,
+     "gz": 21264
     },
     "lib": {
-     "raw": 100202,
-     "gz": 21230
+     "raw": 100646,
+     "gz": 21264
     }
    },
    "hears": [
@@ -2941,6 +2940,9 @@
    ],
    "emits": [
     "web-tools:open-session"
+   ],
+   "hears": [
+    "notes:changed"
    ]
   },
   {
@@ -2977,7 +2979,7 @@
    "family": "loader",
    "lines": 77,
    "bytes": 4014,
-   "tests": 19,
+   "tests": 20,
    "bundle": {
     "lib": {
      "raw": 1737,
@@ -3015,17 +3017,17 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1194,
-   "bytes": 64199,
+   "lines": 1192,
+   "bytes": 64025,
    "tests": 31,
    "bundle": {
     "app": {
-     "raw": 35438,
-     "gz": 10157
+     "raw": 35312,
+     "gz": 10122
     },
     "lib": {
-     "raw": 35438,
-     "gz": 10157
+     "raw": 35312,
+     "gz": 10122
     }
    }
   },
@@ -4235,7 +4237,7 @@
    "family": "alpineComponents/fab",
    "lines": 53,
    "bytes": 2834,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 1602,
@@ -4269,17 +4271,17 @@
    "path": "lib/kits/fab-dock.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 193,
-   "bytes": 9592,
+   "lines": 270,
+   "bytes": 14295,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 7479,
-     "gz": 2184
+     "raw": 10314,
+     "gz": 2879
     },
     "lib": {
-     "raw": 7479,
-     "gz": 2184
+     "raw": 10314,
+     "gz": 2879
     }
    }
   },
@@ -4287,17 +4289,17 @@
    "path": "lib/kits/fab-drawer.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 398,
-   "bytes": 26343,
+   "lines": 483,
+   "bytes": 31062,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 15834,
-     "gz": 4429
+     "raw": 19495,
+     "gz": 5449
     },
     "lib": {
-     "raw": 15834,
-     "gz": 4429
+     "raw": 19495,
+     "gz": 5449
     }
    }
   },
@@ -4305,17 +4307,17 @@
    "path": "lib/kits/fab-drop.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 439,
-   "bytes": 27361,
+   "lines": 699,
+   "bytes": 42761,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 16969,
-     "gz": 5119
+     "raw": 26109,
+     "gz": 7291
     },
     "lib": {
-     "raw": 16969,
-     "gz": 5119
+     "raw": 26109,
+     "gz": 7291
     }
    }
   },
@@ -4323,22 +4325,40 @@
    "path": "lib/kits/fab-finds.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 416,
-   "bytes": 29138,
-   "tests": 2,
+   "lines": 480,
+   "bytes": 33277,
+   "tests": 3,
    "bundle": {
     "app": {
-     "raw": 22538,
-     "gz": 6373
+     "raw": 25047,
+     "gz": 7086
     },
     "lib": {
-     "raw": 22538,
-     "gz": 6373
+     "raw": 25047,
+     "gz": 7086
     }
    },
    "reads": [
     "state/sessions.json"
    ]
+  },
+  {
+   "path": "lib/kits/fab-floor.js",
+   "layer": "kit",
+   "family": "alpineComponents/fab",
+   "lines": 711,
+   "bytes": 46595,
+   "tests": 2,
+   "bundle": {
+    "app": {
+     "raw": 34578,
+     "gz": 8719
+    },
+    "lib": {
+     "raw": 34578,
+     "gz": 8719
+    }
+   }
   },
   {
    "path": "lib/kits/fab-guide.js",
@@ -4409,17 +4429,17 @@
    "path": "lib/kits/fab-new.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 787,
-   "bytes": 57003,
+   "lines": 826,
+   "bytes": 59958,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 41025,
-     "gz": 10817
+     "raw": 43097,
+     "gz": 11358
     },
     "lib": {
-     "raw": 41025,
-     "gz": 10817
+     "raw": 43097,
+     "gz": 11358
     }
    },
    "reads": [
@@ -4429,20 +4449,38 @@
    ]
   },
   {
+   "path": "lib/kits/fab-newer.js",
+   "layer": "kit",
+   "family": "alpineComponents/fab",
+   "lines": 179,
+   "bytes": 11336,
+   "tests": 0,
+   "bundle": {
+    "app": {
+     "raw": 6893,
+     "gz": 2212
+    },
+    "lib": {
+     "raw": 6893,
+     "gz": 2212
+    }
+   }
+  },
+  {
    "path": "lib/kits/fab-notes.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 476,
-   "bytes": 26035,
+   "lines": 477,
+   "bytes": 26264,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 18809,
-     "gz": 4871
+     "raw": 18950,
+     "gz": 4912
     },
     "lib": {
-     "raw": 18809,
-     "gz": 4871
+     "raw": 18950,
+     "gz": 4912
     }
    }
   },
@@ -4522,17 +4560,17 @@
    "path": "lib/kits/fab-refs.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 1402,
-   "bytes": 86399,
+   "lines": 1423,
+   "bytes": 87750,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 59566,
-     "gz": 12331
+     "raw": 60361,
+     "gz": 12557
     },
     "lib": {
-     "raw": 59566,
-     "gz": 12331
+     "raw": 60361,
+     "gz": 12557
     }
    }
   },
@@ -4540,17 +4578,17 @@
    "path": "lib/kits/fab-ring.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 666,
-   "bytes": 38105,
+   "lines": 672,
+   "bytes": 38398,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 22661,
-     "gz": 6482
+     "raw": 22834,
+     "gz": 6522
     },
     "lib": {
-     "raw": 22661,
-     "gz": 6482
+     "raw": 22834,
+     "gz": 6522
     }
    }
   },
@@ -4665,6 +4703,24 @@
     "lib": {
      "raw": 22304,
      "gz": 4649
+    }
+   }
+  },
+  {
+   "path": "lib/kits/fab-tuck.js",
+   "layer": "kit",
+   "family": "alpineComponents/fab",
+   "lines": 131,
+   "bytes": 8117,
+   "tests": 0,
+   "bundle": {
+    "app": {
+     "raw": 4689,
+     "gz": 1633
+    },
+    "lib": {
+     "raw": 4689,
+     "gz": 1633
     }
    }
   },
@@ -5189,17 +5245,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 3013,
-   "bytes": 162243,
+   "lines": 3016,
+   "bytes": 162488,
    "tests": 22,
    "bundle": {
     "app": {
-     "raw": 109156,
-     "gz": 30231
+     "raw": 109174,
+     "gz": 30239
     },
     "lib": {
-     "raw": 109156,
-     "gz": 30231
+     "raw": 109174,
+     "gz": 30239
     }
    },
    "reads": [
@@ -8074,8 +8130,8 @@
    "path": "node/build/components-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 438,
-   "bytes": 22908,
+   "lines": 439,
+   "bytes": 23029,
    "tests": 2,
    "invocation": "npm:components-index"
   },
@@ -8147,7 +8203,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 102,
-   "bytes": 5204,
+   "bytes": 5309,
    "tests": 6,
    "invocation": "npm:floor-anatomy"
   },
@@ -8632,8 +8688,8 @@
    "path": "node/render/git-reads.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 127,
-   "bytes": 7892,
+   "lines": 128,
+   "bytes": 8013,
    "tests": 1,
    "invocation": "imported"
   },
@@ -10151,10 +10207,12 @@
     "lib/kits/fab-drawer.js",
     "lib/kits/fab-drop.js",
     "lib/kits/fab-finds.js",
+    "lib/kits/fab-floor.js",
     "lib/kits/fab-guide.js",
     "lib/kits/fab-inspect.js",
     "lib/kits/fab-links.js",
     "lib/kits/fab-new.js",
+    "lib/kits/fab-newer.js",
     "lib/kits/fab-notes.js",
     "lib/kits/fab-pad.js",
     "lib/kits/fab-page.js",
@@ -10168,6 +10226,7 @@
     "lib/kits/fab-text.js",
     "lib/kits/fab-token.js",
     "lib/kits/fab-traffic.js",
+    "lib/kits/fab-tuck.js",
     "lib/kits/headlines.js",
     "lib/kits/new-material.js",
     "lib/kits/session-marks.js"
@@ -12848,16 +12907,6 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
-   "to": "lib/alpineComponents/console.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/alpineComponents/console.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
    "to": "lib/alpineComponents/floor-finds.js",
    "kind": "loads"
   },
@@ -12915,26 +12964,6 @@
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/alpineComponents/floor-threads.js",
    "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/alpineComponents/traffic-view.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/alpineComponents/traffic-view.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/browser-perf.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/console.js",
-   "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/fab.js",
@@ -12968,6 +12997,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/fab-floor.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/fab-guide.js",
    "kind": "loads"
   },
@@ -12984,6 +13018,11 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/fab-new.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/fab-newer.js",
    "kind": "loads"
   },
   {
@@ -13053,6 +13092,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/fab-tuck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/guide-render.js",
    "kind": "loads"
   },
@@ -13064,11 +13108,6 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/land.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/link-route.js",
    "kind": "loads"
   },
   {
@@ -13088,22 +13127,7 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/title-tip.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/traffic-log.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/traffic.js",
    "kind": "loads"
   },
   {
@@ -14833,11 +14857,6 @@
   },
   {
    "from": "lib/gh-boot.js",
-   "to": "lib/alpineComponents/path-picker.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/gh-boot.js",
    "to": "lib/gh-api.js",
    "kind": "loads"
   },
@@ -15294,6 +15313,51 @@
   {
    "from": "lib/kits/fab-finds.js",
    "to": "lib/kits/watch-feed.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/fab-floor.js",
+   "to": "lib/alpineComponents/console.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/fab-floor.js",
+   "to": "lib/alpineComponents/console.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/kits/fab-floor.js",
+   "to": "lib/alpineComponents/traffic-view.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/fab-floor.js",
+   "to": "lib/alpineComponents/traffic-view.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/kits/fab-floor.js",
+   "to": "lib/kits/browser-perf.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/fab-floor.js",
+   "to": "lib/kits/console.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/fab-floor.js",
+   "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/fab-floor.js",
+   "to": "lib/kits/traffic-log.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/fab-floor.js",
+   "to": "lib/kits/traffic.js",
    "kind": "loads"
   },
   {
@@ -18985,7 +19049,17 @@
   },
   {
    "from": "app/index.html",
+   "to": "lib/alpineComponents/lists-view.js",
+   "event": "web-tools:configs-refreshed"
+  },
+  {
+   "from": "app/index.html",
    "to": "lib/alpineComponents/map.js",
+   "event": "web-tools:configs-refreshed"
+  },
+  {
+   "from": "app/index.html",
+   "to": "lib/alpineComponents/program.js",
    "event": "web-tools:configs-refreshed"
   },
   {

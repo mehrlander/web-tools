@@ -7768,7 +7768,7 @@ function app(){ searchViewRedirect(); return {
     this._floorPending = true;
     try {
       if (!await waitFor(() => typeof this._fabData()?.floorAddress === 'function', 15000)) return;
-      this._fabData().floorAddress(spec);
+      await this._fabData().floorAddress(spec);
     } finally { this._floorPending = false; }
     if (spec.at || spec.find) {
       this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.matter ? { matter: spec.matter } : {}), ...(spec.search ? { search: spec.search } : {}) };
