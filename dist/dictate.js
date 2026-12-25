@@ -5693,13 +5693,14 @@ return (async () => {\n\
     document.addEventListener('pointerdown', onDown, true);\n\
 \n\
     // The key closes the tip and is spent on it, so what lies under the tip and\n\
-    // hears Escape too can leave a key with `defaultPrevented` alone.\n\
+    // hears Escape too can leave a key with `defaultPrevented` alone. Heard in\n\
+    // the capture phase, before anything under the tip.\n\
     const onKey = (ev) => {\n\
       if (ev.key !== 'Escape') return;\n\
       if (shown(el)) ev.preventDefault();\n\
       tell('key:esc', el, { name }); onClose();\n\
     };\n\
-    document.addEventListener('keydown', onKey);\n\
+    document.addEventListener('keydown', onKey, true);\n\
 \n\
     // THE POINTER IS DEMONSTRABLY SOMEWHERE ELSE. A pointer that has left the\n\
     // trigger is over something, so the question can be asked positively rather\n\
@@ -5758,7 +5759,7 @@ return (async () => {\n\
       detach() {\n\
         clear();\n\
         document.removeEventListener('pointerdown', onDown, true);\n\
-        document.removeEventListener('keydown', onKey);\n\
+        document.removeEventListener('keydown', onKey, true);\n\
         document.removeEventListener('pointerover', onOver, true);\n\
         document.removeEventListener('scroll', onScroll, true);\n\
         window.removeEventListener('resize', onGone);\n\
@@ -25218,7 +25219,7 @@ if (boot) {\n\
         // Markdown alone: the index holds code and data too, and only a\n\
         // Markdown file links a heading this way.\n\
         const res = await window.EstateSearch.contents({ q: base + ' ' + renamed.slug, repos: [addr.repo], registry, token: token(), kinds: ['md'] });\n\
-        if (!res.indexed || res.missing.length) throw new Error('not indexed');\n\
+        if (!res.indexed || res.missing.length || res.unread.length) throw new Error('not indexed');\n\
         const hits = res.hits.map(h => h.path).filter(p => p !== addr.path).slice(0, 8);\n\
         const re = new RegExp(escRe(base) + '#' + escRe(renamed.slug) + '(?![\\\\w-])');\n\
         const from = [];\n\
@@ -29071,6 +29072,9 @@ if (boot) {\n\
   // silent miss is not.\n\
   const EDGE = /^[_.\\-/]+|[_.\\-/]+$/g;\n\
   const normalize = (term) => String(term || '').toLowerCase().replace(EDGE, '');\n\
+  // A query's terms. It parts wherever a run would, so '#1234', '(gzip)' and a\n\
+  // pasted address find what they name.\n\
+  const queryTerms = (q) => [...new Set(String(q || '').toLowerCase().split(/[^\\p{L}\\p{M}\\p{N}_.\\-/]+/u).map(normalize).filter(Boolean))];\n\
 \n\
   /**\n\
    * Every term in a piece of text, as a Set. Compounds are kept whole AND\n\
@@ -29322,10 +29326,8 @@ if (boot) {\n\
    * in the header).\n\
    */\n\
   function search(shards, query) {\n\
-    const words = String(query || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-    if (!words.length) return new Set();\n\
     let acc = null;\n\
-    for (const w of words) {\n\
+    for (const w of queryTerms(query)) {\n\
       const hits = hitsFor(shards, w);\n\
       if (!hits.size) return new Set();\n\
       acc = acc === null ? hits : new Set([...acc].filter(id => hits.has(id)));\n\
@@ -29504,7 +29506,7 @@ if (boot) {\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, windowsOf,\n\
+    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -29881,10 +29883,8 @@ if (boot) {\n\
   /**\n\
    * The files of one repo matching a query, from its shards: every word\n\
    * present, AND across words (session-index.js's rule, phrase order lost).\n\
-   * Quote marks are dropped rather than matched: no term holds one, so a\n\
-   * quoted word (the Map hands over `\"ph-flask\"`) would otherwise find nothing.\n\
    */\n\
-  const search = (shards, q) => [...window.SessionIndex.search(shards, String(q || '').replace(/[\"'‘’“”]/g, ' '))].sort();\n\
+  const search = (shards, q) => [...window.SessionIndex.search(shards, q)].sort();\n\
 \n\
   window.ContentIndex = {\n\
     MANIFEST, SHARD_DIR, RULES, READ, BUCKET_DOCS, BUCKET_POSTINGS, FETCH_CAP, SIZE_CAP, DATA_CAP,\n\
@@ -29939,15 +29939,14 @@ if (boot) {\n\
 //   policies(...)      the house policies' names and titles, from the hub's\n\
 //                      docs/house-policies.md headings, for the finder's\n\
 //                      Policies section.\n\
-//   sessions(...)      a client-side grep of the captured session records\n\
 //   sessionsById(...)  a session by short id, Codex thread id or claude.ai link\n\
-//   commitSessions(...) the session that made a commit, by sha across repos\n\
+//   commitSessions(...) the session that made a commit, by sha across repos:\n\
+//                      { hits, unread }\n\
+//   sessions(...)      a client-side grep of the captured session records\n\
 //                      (web-tools-private sessions/, via state/sessions.json):\n\
 //                      what was SAID across every stored prompt and reply,\n\
-//                      answered from kits/session-index.js rather than by\n\
-//                      opening the records: 1.0 MB of monthly shards against\n\
-//                      156 MB of store, 89 ms to load and 2 to 9 ms a query.\n\
-//                      Unioned with what the ROW says (searchSegs: the two\n\
+//                      answered from kits/session-index.js's monthly shards\n\
+//                      rather than by opening the records. Unioned with what the ROW says (searchSegs: the two\n\
 //                      names, the opening ask, attachments, repos, files),\n\
 //                      because those are two halves of one question and the\n\
 //                      rows are already in hand. A hit says which side\n\
@@ -29968,9 +29967,15 @@ if (boot) {\n\
 //                      --catalog is the cheap semantic pass, full text the\n\
 //                      exhaustive one).\n\
 //\n\
+// WHAT DID NOT READ. A search that could not read all it asks says so: `unread`\n\
+// is [{ id, error }], as GH.readEach gives it, and `note` the line a caller\n\
+// shows beside the hits, with `noteTip` for its reasons. \"Nothing matched\" is\n\
+// true only where `note` is ''.\n\
+//\n\
 // Attaches to window.EstateSearch, loaded via gh.load('kits/estate-search.js').\n\
 (() => {\n\
-  const TREE_RETRY_MS = 30_000;   // a failed tree fetch may retry after this\n\
+  const WHERE = 'kits/estate-search.js';\n\
+  const TREE_RETRY_MS = 30_000;   // a failed read may be tried again after this\n\
   const trees = {};               // \"repo@ref\" -> { paths, sizes, truncated }\n\
   const treeFailedAt = {};        // \"repo@ref\" -> epoch ms of the last failure\n\
   const treeInFlight = {};        // \"repo@ref\" -> Promise\n\
@@ -29981,12 +29986,9 @@ if (boot) {\n\
   let sessionCache = null;\n\
   // The registry's file-name index (state/files.json, lib/kits/file-index.js),\n\
   // read once per page and kept: the crawl rewrites it at most once per push to\n\
-  // a default branch, so a second read in one visit would almost never differ.\n\
-  // `false` marks an index that could not be read, so a keystroke loop does not\n\
-  // re-request it; reset() clears either.\n\
+  // a default branch.\n\
   const FILES_PATH = 'state/files.json';\n\
-  let fileIdx = null;\n\
-  let fileIdxInFlight = null;\n\
+  let fileBox = {};               // { registry, token } and what keep() holds\n\
   // Months the chats lane has folded. The ROWS live in chat-archive's own memo\n\
   // (immutable shards, never re-fetched once read), so this is a count for the\n\
   // State view rather than a second copy of anything.\n\
@@ -29995,13 +29997,8 @@ if (boot) {\n\
   // Successful session shards stay in the active cache. Failed months remain\n\
   // retryable on the next query, and overlapping readers share their promises.\n\
   const SHARD_POOL = 4;\n\
-  // When this cache was last emptied, page load counting as the first empty.\n\
-  // It is the only age these caches have: nothing here is built, only fetched\n\
-  // and kept, so there is no build timestamp to report. The State view renders\n\
-  // it as \"cleared 30m ago, 11 trees\", which is the honest answer to the\n\
-  // question the Search view's own control kept being asked (\"are these\n\
-  // results cached?\").\n\
-  let clearedAt = Date.now();\n\
+  // When these caches were last emptied, which the State view says.\n\
+  let clearedAt = 0;   // never\n\
 \n\
   // ~one line of context around the first case-insensitive hit.\n\
   // `lead` is how much comes before the hit; a narrow row wants it short, or\n\
@@ -30014,16 +30011,40 @@ if (boot) {\n\
     return (from > 0 ? '…' : '') + s.slice(from, from + 120) + (from + 120 < s.length ? '…' : '');\n\
   }\n\
 \n\
-  // The blob paths of a repo at a ref ('' or 'HEAD' both mean the default\n\
-  // branch, resolved server-side), plus `sizes`, the same entries' byte counts\n\
-  // keyed by path. Throws on failure so a caller can say so; the failure is\n\
-  // remembered only long enough to stop a keystroke loop from hammering a dead\n\
-  // endpoint.\n\
   // A registry file's text in one read whatever its size (GH.rawText), else\n\
   // through get(): the index shards and state files read here are mostly over\n\
   // the contents API's 1 MB body cap, which get() pays for with a second read.\n\
   const textOf = async (gh, path) => gh.rawText ? gh.rawText(path) : (await gh.get(path)).text;\n\
 \n\
+  // Runs an exported search in a job of its own, which Traffic names.\n\
+  const inJob = (what, fn) => (o) => window.__job ? window.__job('Search: ' + what, () => fn(o)) : fn(o);\n\
+\n\
+  // ONE FILE KEPT in `box`, its read shared while it runs. A failure answers\n\
+  // null, with its reason in `box.error`, and is kept for TREE_RETRY_MS, so a\n\
+  // burst of keystrokes asks once. So is a file that is not there, with no error.\n\
+  async function keep(box, why, read) {\n\
+    if (box.value !== undefined) return box.value;\n\
+    if (box.failedAt && Date.now() - box.failedAt < TREE_RETRY_MS) return null;\n\
+    return box.flight ||= (async () => {\n\
+      box.error = '';\n\
+      try {\n\
+        const got = await window.GH.found(read());\n\
+        if (got == null) box.failedAt = Date.now(); else box.value = got;\n\
+        return got;\n\
+      } catch (e) {\n\
+        box.failedAt = Date.now(); box.error = window.GH.why(e);\n\
+        window.__note?.(e, { where: WHERE, why });\n\
+        return null;\n\
+      } finally { box.flight = null; }\n\
+    })();\n\
+  }\n\
+  const jsonOf = async (gh, path) => JSON.parse(await textOf(gh, path));\n\
+\n\
+  // The blob paths of a repo at a ref ('' or 'HEAD' both mean the default\n\
+  // branch, resolved server-side), plus `sizes`, the same entries' byte counts\n\
+  // keyed by path. Throws on failure so a caller can say so; the failure is\n\
+  // remembered only long enough to stop a keystroke loop from hammering a dead\n\
+  // endpoint.\n\
   async function tree(repo, ref, token) {\n\
     const key = repo + '@' + (ref || 'HEAD');\n\
     if (trees[key]) return trees[key];\n\
@@ -30076,7 +30097,7 @@ if (boot) {\n\
           if (!inScope(p)) continue;\n\
           if (p.toLowerCase().includes(ql)) hits.push({ repo, ref: ref || '', path: p, size: t.sizes[p] });\n\
         }\n\
-      } catch (e) { errors.push(repo + (ref ? '@' + ref : '') + ': ' + (e?.message || e)); }\n\
+      } catch (e) { errors.push(repo + (ref ? '@' + ref : '') + ': ' + window.GH.why(e)); }\n\
     }));\n\
     hits.sort((a, b) => a.repo.localeCompare(b.repo) || a.path.localeCompare(b.path));\n\
     return { hits: hits.slice(0, cap), total: hits.length, truncated, errors };\n\
@@ -30122,37 +30143,12 @@ if (boot) {\n\
     };\n\
   }\n\
 \n\
-  // WHAT A SESSION IS CALLED used to be folded in here, as `nameSegs`. It is\n\
-  // gone because RepoSessionsCache.searchSegs carries the same two names in\n\
-  // the same two spellings and eleven more fields besides, and one definition\n\
-  // of \"what a row says\" beats two that can drift. The argument it carried is\n\
-  // worth keeping: search.py holds --name apart from --grep because a name is\n\
-  // ASSIGNED and not said, so a hit on one must be distinguishable from a hit\n\
-  // on the other. The labelled segments do that here, and the sessions lane\n\
-  // below says which side answered on every hit.\n\
-\n\
-  // Session search, over the index rather than the store.\n\
-  //\n\
-  // IT USED TO OPEN EVERY RECORD. The registry holds 372 of them and 156 MB,\n\
-  // six at a time, and the first search of a session paid for all of it. What\n\
-  // that grep read was the prose, 22 MB of the 156, and kits/session-index.js\n\
-  // turns those into 1.0 MB of monthly shards over the wire. Measured: 89 ms\n\
-  // to load every shard and 2 to 9 ms a query, against tens of seconds and the\n\
-  // whole store.\n\
-  //\n\
-  // TWO SOURCES, UNIONED, because they answer different halves and always did.\n\
-  // The INDEX answers what was SAID, across every prompt and reply. The ROW\n\
-  // answers what the session IS: its exported title, its derived name, its\n\
-  // opening ask, its attachments, the repos and files it worked\n\
-  // (RepoSessionsCache.searchSegs). Folding them keeps the old promise that\n\
-  // either spelling finds the session, and it costs nothing, since the rows\n\
-  // are already read for the shard months anyway.\n\
-  //\n\
-  // WHAT A HIT CANNOT CARRY ANY MORE is a quoted fragment of the conversation.\n\
-  // The index holds terms, not text, so a match on what was said has nothing\n\
-  // to quote; the row's own ask stands in and the note line says which side\n\
-  // answered. Reading the sentence means opening the session, which fetches\n\
-  // that one record rather than all of them.\n\
+  // Session search, over two sources. The INDEX answers what was said, across\n\
+  // every prompt and reply (kits/session-index.js); the ROW answers what the\n\
+  // session is: its names, its opening ask, its attachments, the repos and files\n\
+  // it worked (RepoSessionsCache.searchSegs). Each hit says which side answered.\n\
+  // The index holds terms and not text, so a match on what was said has nothing\n\
+  // to quote.\n\
   // Capped summaries still leave a path and source blob in the cache. Those\n\
   // identities can place an indexed hit without guessing its assistant, thread\n\
   // kind, activity time, or work. Conflicting identities are not projected.\n\
@@ -30174,18 +30170,14 @@ if (boot) {\n\
   // after their records leave main (kits/sessions-crawl.js, keptIds), and the\n\
   // cache lists main's records alone, so an archived hit is placed from the\n\
   // archive's file tree (SessionRecord.archived, one read per page), asked only\n\
-  // when a hit needs it. A tree that cannot be read places nothing, and is\n\
-  // asked again after a moment.\n\
+  // when a hit needs it.\n\
   async function archivedRows(cache, registry) {\n\
-    if (cache.archived) return cache.archived;\n\
-    if (cache.archivedFailedAt && Date.now() - cache.archivedFailedAt < TREE_RETRY_MS) return new Map();\n\
-    try {\n\
+    return await keep(cache.archived, 'Search leaves out archived sessions', async () => {\n\
       if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
       const R = window.SessionRecord;\n\
       const held = registry === R.STORE ? await R.archived() : new Map();\n\
-      cache.archived = overflowRows(Object.fromEntries([...held].map(([path, place]) => [path, place.sha])));\n\
-      return cache.archived;\n\
-    } catch { cache.archivedFailedAt = Date.now(); return new Map(); }\n\
+      return overflowRows(Object.fromEntries([...held].map(([path, place]) => [path, place.sha])));\n\
+    }) || new Map();\n\
   }\n\
 \n\
   // The registry's session cache, with its rows read. Shared by sessions()\n\
@@ -30193,8 +30185,8 @@ if (boot) {\n\
   async function sessionRows(registry, token) {\n\
     let cache = sessionCaches.get(registry);\n\
     if (!cache || cache.token !== token) {\n\
-      cache = { token, rows: null, overflow: new Map(), rowsFlight: null, shards: new Map(), flights: new Map(),\n\
-                topics: undefined, topicsFlight: null, topicsFailedAt: 0, joined: null };\n\
+      cache = { token, rows: null, overflow: new Map(), rowsFlight: null, shards: new Map(), flights: new Map(), failed: new Map(),\n\
+                topics: {}, reach: {}, archived: {}, joined: null };\n\
       sessionCaches.set(registry, cache);\n\
     }\n\
     sessionCache = cache;\n\
@@ -30205,7 +30197,7 @@ if (boot) {\n\
       // literal stays as the fallback for a boot where the kit has not loaded.\n\
       const path = window.RepoSessionsCache?.CACHE_PATH || 'state/sessions.json';\n\
       if (!cache.rowsFlight) cache.rowsFlight = (async () => {\n\
-        const doc = JSON.parse(await textOf(reg, path));\n\
+        const doc = await jsonOf(reg, path);\n\
         cache.overflow = overflowRows(doc.capped);\n\
         return cache.rows = Array.isArray(doc.rows) ? doc.rows : [];\n\
       })().finally(() => { cache.rowsFlight = null; });\n\
@@ -30243,43 +30235,34 @@ if (boot) {\n\
   // sessionsById. A commit without one (an older Codex commit or a hand\n\
   // commit) still answers with its repo, subject and author, so the reader\n\
   // learns where it is and why no session is named. One read per repo, in\n\
-  // parallel; a repo that lacks the sha answers 404 and is skipped.\n\
+  // parallel; `unread` names each that did not answer.\n\
   async function commitSessions({ sha, repos = [], registry, token } = {}) {\n\
     const want = String(sha || '').trim().toLowerCase();\n\
-    if (!/^[0-9a-f]{7,40}$/.test(want)) return [];\n\
-    const found = (await Promise.all(repos.map(async (repo) => {\n\
-      try {\n\
-        const c = await new window.GH({ token, repo }).req('commits/' + want);\n\
-        if (!c?.sha) return null;\n\
-        const msg = String(c.commit?.message || '');\n\
-        // Claude names its session by link; Codex by its thread id\n\
-        // (CODEX_THREAD_ID, AGENTS.md), which sessionsById also resolves.\n\
-        const link = msg.match(/^Claude-Session:\\s*(\\S+)/m)?.[1]\n\
-          || msg.match(/^Codex-Session:\\s*(\\S+)/m)?.[1] || '';\n\
-        const coauthor = msg.match(/^Co-Authored-By:\\s*([^<\\n]+)/mi)?.[1]?.trim() || '';\n\
-        return { repo, sha: c.sha, subject: msg.split('\\n')[0], date: c.commit?.author?.date || '',\n\
-                 author: coauthor || c.commit?.author?.name || '', link };\n\
-      } catch { return null; }\n\
-    }))).filter(Boolean);\n\
-    for (const f of found) {\n\
-      f.session = f.link ? (await sessionsById({ id: f.link, registry, token }))[0] || null : null;\n\
-    }\n\
-    return found;\n\
+    if (!/^[0-9a-f]{7,40}$/.test(want)) return { hits: [], unread: [] };\n\
+    const { got: hits, unread } = await window.GH.readEach(repos, async (repo) => {\n\
+      let c;\n\
+      try { c = await new window.GH({ token, repo }).req('commits/' + want, { quiet: true }); }\n\
+      // 422 for a sha the repo does not hold, 409 for a repo with no commit.\n\
+      catch (e) { if ([404, 409, 422].includes(e?.status)) return null; throw e; }\n\
+      if (!c?.sha) return null;\n\
+      const msg = String(c.commit?.message || '');\n\
+      // Claude names its session by link; Codex by its thread id\n\
+      // (CODEX_THREAD_ID, AGENTS.md), which sessionsById also resolves.\n\
+      const link = msg.match(/^Claude-Session:\\s*(\\S+)/m)?.[1]\n\
+        || msg.match(/^Codex-Session:\\s*(\\S+)/m)?.[1] || '';\n\
+      const coauthor = msg.match(/^Co-Authored-By:\\s*([^<\\n]+)/mi)?.[1]?.trim() || '';\n\
+      return { repo, sha: c.sha, subject: msg.split('\\n')[0], date: c.commit?.author?.date || '',\n\
+               author: coauthor || c.commit?.author?.name || '', link };\n\
+    }, { where: WHERE, what: 'commits of' });\n\
+    const named = await window.GH.readEach(hits.filter((h) => h.link), async (h) => {\n\
+      h.session = (await sessionsById({ id: h.link, registry, token }))[0] || null;\n\
+    }, { where: WHERE, what: 'session of', id: () => 'the list of sessions' });\n\
+    for (const h of hits) h.sessionUnread = !!h.link && h.session === undefined;\n\
+    return { hits, unread: [...unread, ...named.unread] };\n\
   }\n\
 \n\
-  // The reach summary, read once per registry and credential. Null when the\n\
-  // crawl has not written one or the read fails; a failure is remembered as\n\
-  // briefly as a tree's, so a burst of queries reads it once.\n\
-  async function sessionReach(cache, reg) {\n\
-    if (cache.reach !== undefined) return cache.reach;\n\
-    if (cache.reachFailedAt && Date.now() - cache.reachFailedAt < TREE_RETRY_MS) return null;\n\
-    if (!cache.reachFlight) cache.reachFlight = (async () => {\n\
-      try { cache.reach = JSON.parse(await textOf(reg, window.SessionIndex.REACH.PATH)); }\n\
-      catch { cache.reachFailedAt = Date.now(); return null; }\n\
-      return cache.reach;\n\
-    })().finally(() => { cache.reachFlight = null; });\n\
-    return cache.reachFlight;\n\
-  }\n\
+  // The reach summary, or null where the crawl has not written one.\n\
+  const sessionReach = (cache, reg) => keep(cache.reach, 'Search reads the months its sessions began in', () => jsonOf(reg, window.SessionIndex.REACH.PATH));\n\
 \n\
   async function sessions({ q, registry, token, onProgress, includeIds = [], summaries = true, older = false, recent = 0, hidden = [] } = {}) {\n\
     const { cache, reg } = await sessionRows(registry, token);\n\
@@ -30295,7 +30278,8 @@ if (boot) {\n\
     // 565 of the 616 indexed sessions outside the cache have one.\n\
     // `summaries: false` declines the rollup join. Indexed hits outside the\n\
     // summaries still carry an identity-only row for the Activity pane.\n\
-    const rows = summaries ? await joinedRows(cache, registry, token) : cache.rows;\n\
+    // Asked for together: neither needs the other's answer.\n\
+    const [rows, reach] = await Promise.all([summaries ? joinedRows(cache, registry, token) : cache.rows, X ? sessionReach(cache, reg) : null]);\n\
     // THE MONTHS THERE ARE, from the reach summary (SessionIndex.REACH) when\n\
     // the crawl has written one. A shard holds the talk of its month\n\
     // (kits/session-index.js, \"Filing by the month a turn was said\"), so the\n\
@@ -30303,7 +30287,6 @@ if (boot) {\n\
     // when every session talking in it began earlier. Without the summary,\n\
     // the months the rows began in stand in, as they did before the shards\n\
     // were filed by turn.\n\
-    const reach = X ? await sessionReach(cache, reg) : null;\n\
     const startMonths = X\n\
       ? [...new Set([...rows, ...cache.overflow.values()].map(r => X.monthOf(r)).filter(Boolean))].sort().reverse()\n\
       : [];\n\
@@ -30327,9 +30310,13 @@ if (boot) {\n\
         if (!flight) {\n\
           flight = (async () => {\n\
             try {\n\
-              const shard = JSON.parse(await textOf(reg, X.shardPath(m)));\n\
+              cache.failed.delete(m);\n\
+              const shard = await window.GH.found(jsonOf(reg, X.shardPath(m)));\n\
               if (shard && typeof shard === 'object') cache.shards.set(m, shard);\n\
-            } catch { /* missing this time; a later query can retry */ }\n\
+            } catch (e) {   // asked for again by the next query\n\
+              cache.failed.set(m, window.GH.why(e));\n\
+              window.__note?.(e, { where: WHERE, why: 'Search leaves out what was said in ' + m });\n\
+            }\n\
           })().finally(() => { if (cache.flights.get(m) === flight) cache.flights.delete(m); });\n\
           cache.flights.set(m, flight);\n\
         }\n\
@@ -30346,7 +30333,7 @@ if (boot) {\n\
     const outside = [...said].filter(id => !have.has(id));\n\
     const archive = outside.some(id => !cache.overflow.has(id)) ? await archivedRows(cache, registry) : new Map();\n\
     let light = outside.map(id => cache.overflow.get(id) || archive.get(id)).filter(Boolean).map(row => ({ ...row }));\n\
-    if (summaries && window.RepoSessionsCache?.withTopics) light = window.RepoSessionsCache.withTopics(light, cache.topics);\n\
+    if (summaries && window.RepoSessionsCache?.withTopics) light = window.RepoSessionsCache.withTopics(light, cache.topics.value);\n\
     const candidates = rows.concat(light);\n\
     const searched = new Set(rows.map(row => row.id));\n\
     const indexedIds = new Set(shards.flatMap(shard => shard.docs || []));\n\
@@ -30389,7 +30376,7 @@ if (boot) {\n\
         id: row.id, day: row.day || '', ask: row.ask || '',\n\
         ...(row.light ? { light: true, path: row.path, sha: row.sha } : {}),\n\
         title: window.RepoSessionsCache?.labelOf?.(row) || '',\n\
-        frag: seg ? clip(seg, firstTerm(q)) : 'said in the conversation',\n\
+        frag: seg ? clip(seg, firstTerm(q)) : onDiscussion ? 'said in the conversation' : onRow ? 'Session details match' : 'Activity details match',\n\
         onRow: !!onRow, onDiscussion, onActivity,\n\
         matchNote: onRow ? (seg ? clip(seg, firstTerm(q)) : 'Session details match') : onActivity ? 'Activity details match' : '',\n\
         where,\n\
@@ -30403,14 +30390,21 @@ if (boot) {\n\
     const short = (n) => String(n).split('/').pop(), names = new Set((await hidden || []).map(short));\n\
     const veiled = window.RepoSessionsCache?.unhide?.(names) || names;\n\
     if (veiled.size) hits.splice(0, hits.length, ...hits.filter(h => !h.repos.some(n => veiled.has(short(n)))));\n\
-    // `indexed` says whether the deep half ran at all. A registry whose crawl\n\
-    // has not written a shard yet answers on rows alone, and a consumer that\n\
-    // reported that as a complete result would be claiming a search it did not\n\
-    // perform.\n\
+    // `missing` are the months with no shard in hand, and `unread` what GitHub\n\
+    // did not give: the ones of those that are there, and the two files beside\n\
+    // the shards. `indexed` is how many shards answered.\n\
+    const unread = [...missing.filter(m => cache.failed.has(m)).map(id => ({ id, error: cache.failed.get(id) })),\n\
+      ...[['the session summaries', summaries && cache.topics.error], ['the list of months', cache.reach.error], ['the list of archived sessions', cache.archived.error]]\n\
+        .filter(([, error]) => error).map(([id, error]) => ({ id, error }))];\n\
+    const absent = missing.filter(m => !cache.failed.has(m));\n\
+    const note = [window.GH.leftOut(unread)?.text, !X ? 'The conversation index did not load: session details only' : absent.length\n\
+      ? shards.length ? absent.length + ' month' + (absent.length === 1 ? ' is' : 's are') + ' not indexed' : !unread.length && 'No conversation index yet: session details only' : '']\n\
+      .filter(Boolean).join('. ');\n\
     // `searched` and `from` are the reach, for a consumer to state: how many\n\
     // sessions the query ran over, and the oldest month whose conversations\n\
     // it read. `fromAll` is the oldest month `older` would reach.\n\
-    return { hits, lightRows: light, total: hits.length, indexed: shards.length, months: months.length, missing,\n\
+    return { hits, lightRows: light, total: hits.length, indexed: shards.length, months: months.length, missing, unread,\n\
+             note: note && note + '.', noteTip: window.GH.leftOut(unread)?.tip || '',\n\
              searched: searched.size, from: months[months.length - 1] || '',\n\
              fromAll: everyMonth[everyMonth.length - 1] || '', older: !!older,\n\
              // What was loaded and what the rest would cost, from the summary:\n\
@@ -30427,23 +30421,11 @@ if (boot) {\n\
     repo: 'branch', branch: 'branch', attached: 'branch',\n\
   };\n\
 \n\
-  // The follow-up's rollup, read once per registry and credential. A registry\n\
-  // with none, or a read that fails, answers null and the rows stand as the\n\
-  // cache drew them; the failure is remembered only briefly, like a tree's.\n\
-  async function sessionTopics(cache, registry, token) {\n\
-    if (cache.topics !== undefined) return cache.topics;\n\
-    if (cache.topicsFailedAt && Date.now() - cache.topicsFailedAt < TREE_RETRY_MS) return null;\n\
-    if (!cache.topicsFlight) cache.topicsFlight = (async () => {\n\
-      const S = window.RepoSessionsCache;\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: registry, ref: S?.TOPICS_REF || 'background' });\n\
-        cache.topics = JSON.parse(await textOf(gh, S?.TOPICS_PATH || 'state/session-topics.json'));\n\
-        cache.joined = null;\n\
-      } catch { cache.topicsFailedAt = Date.now(); return null; }\n\
-      return cache.topics;\n\
-    })().finally(() => { cache.topicsFlight = null; });\n\
-    return cache.topicsFlight;\n\
-  }\n\
+  // The follow-up's rollup. Without it the rows stand as the cache drew them.\n\
+  const sessionTopics = (cache, registry, token) => keep(cache.topics, 'Search leaves out the session summaries', async () => {\n\
+    const S = window.RepoSessionsCache;\n\
+    return S && (await S.readSlimTopics(new window.GH({ token, repo: registry, ref: S.TOPICS_REF }))).doc;\n\
+  });\n\
   async function joinedRows(cache, registry, token) {\n\
     const doc = await sessionTopics(cache, registry, token);\n\
     const join = window.RepoSessionsCache?.withTopics;\n\
@@ -30476,8 +30458,8 @@ if (boot) {\n\
   // A MISSING SHARD IS NOT AN ERROR. Most months have exactly one of the two\n\
   // layers, and chat-archive's loadMonth throws only when BOTH are absent,\n\
   // which for a month the frontier named means the archive is inconsistent\n\
-  // rather than that the search failed. Those months are counted and reported\n\
-  // beside the hits, never thrown, so one bad month does not empty the answer.\n\
+  // rather than that the search failed. `missing` lists those months, and with\n\
+  // them the ones that did not read, which `unread` names with the reason.\n\
   async function chats({ q, repo, token, ref, months = 0, onProgress } = {}) {\n\
     const A = window.chatArchive;\n\
     if (!A) throw new Error('The chat archive kit has not loaded (kits/chat-archive.js).');\n\
@@ -30485,7 +30467,7 @@ if (boot) {\n\
     const all = A.monthsDesc(frontier);\n\
     const take = months > 0 ? all.slice(0, months) : all;\n\
     const rowsByMonth = {};\n\
-    const missing = [];\n\
+    const missing = [], unread = [];\n\
     let done = 0, next = 0;\n\
     const tick = () => { try { onProgress?.({ done: ++done, total: take.length }); } catch {} };\n\
     const worker = async () => {\n\
@@ -30494,7 +30476,13 @@ if (boot) {\n\
         try {\n\
           rowsByMonth[m] = await A.loadMonth({ repo, token, ref, month: m });\n\
           chatMonthsRead.add(repo + ':' + m);\n\
-        } catch { missing.push(m); }\n\
+        } catch (e) {\n\
+          missing.push(m);\n\
+          if (!e?.noShard) {\n\
+            unread.push({ id: m, error: window.GH.why(e) });\n\
+            window.__note?.(e, { where: WHERE, why: 'Search leaves out the chats of ' + m });\n\
+          }\n\
+        }\n\
         tick();\n\
       }\n\
     };\n\
@@ -30519,7 +30507,9 @@ if (boot) {\n\
     // newest-first across months, so this is only a tiebreak for rows whose\n\
     // dates disagree with their shard.\n\
     hits.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));\n\
-    return { hits, total: hits.length, months: take.length, of: all.length, missing };\n\
+    const absent = missing.filter(m => !unread.some(u => u.id === m)).sort().reverse(), left = window.GH.leftOut(unread);\n\
+    return { hits, total: hits.length, months: take.length, of: all.length, missing, unread, noteTip: left?.tip || '',\n\
+             note: [left && left.text + '.', absent.length && 'No catalog shard for ' + absent.join(', ') + '; those months were not searched.'].filter(Boolean).join(' ') };\n\
   }\n\
 \n\
   // One segment holding every term. The per-row test is chat-archive's\n\
@@ -30539,28 +30529,17 @@ if (boot) {\n\
     return String(q || '').trim().split(/\\s+/)[0] || '';\n\
   }\n\
 \n\
-  // Forget everything fetched, so the next search reads fresh. The Search\n\
-  // view's refresh control; a finder consumer clears its own copies too.\n\
   // The index document, or null when the registry has none yet (a crawl has\n\
   // not written it) or it cannot be read. Never throws: the callers fall back\n\
-  // to the live tree reads above, which is what they did before it existed.\n\
+  // to the live tree reads above.\n\
   async function fileIndex({ registry, token }) {\n\
-    if (fileIdx) return fileIdx;\n\
-    if (fileIdx === false) return null;\n\
-    if (fileIdxInFlight) return fileIdxInFlight;\n\
-    fileIdxInFlight = (async () => {\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: registry, ref: 'main' });\n\
-        fileIdx = JSON.parse(await textOf(gh, FILES_PATH));\n\
-        return fileIdx;\n\
-      } catch { fileIdx = false; return null; }\n\
-      finally { fileIdxInFlight = null; }\n\
-    })();\n\
-    return fileIdxInFlight;\n\
+    if (fileBox.registry && (fileBox.registry !== registry || fileBox.token !== token)) fileBox = {};\n\
+    Object.assign(fileBox, { registry, token });\n\
+    return keep(fileBox, 'File names are read from each repository', () => jsonOf(new window.GH({ token, repo: registry, ref: 'main' }), FILES_PATH));\n\
   }\n\
   // A crawl that just wrote the index hands it here, so this page sees what it\n\
   // committed without reading it back.\n\
-  function setFileIndex(doc) { if (doc?.repos) fileIdx = doc; }\n\
+  function setFileIndex(doc) { if (doc?.repos) fileBox = { value: doc }; }\n\
 \n\
   // File-name search over the index: every indexed repo, default branches, in\n\
   // one pass with no network after the first read. `repos` narrows it (the\n\
@@ -30614,7 +30593,7 @@ if (boot) {\n\
     const scope = String(under || '').replace(/^\\/+|\\/+$/g, '');\n\
     const inScope = (p) => !scope || p === scope || p.startsWith(scope + '/');\n\
     const order = new Map(repos.map((r, i) => [r, i]));\n\
-    const hits = [], missing = [];\n\
+    const hits = [], missing = [], unread = [];\n\
     let pending = 0;\n\
     await Promise.all(repos.map(async (repo) => {\n\
       const e = man?.repos?.[repo];\n\
@@ -30626,13 +30605,16 @@ if (boot) {\n\
           const kind = CI.kindOf ? CI.kindOf(p) : '';\n\
           if (inScope(p) && (!kinds?.length || kinds.includes(kind))) hits.push({ repo, ref: '', path: p, kind });\n\
         }\n\
-      } catch { missing.push(repo); }\n\
+      } catch (e) {\n\
+        unread.push({ id: repo, error: window.GH.why(e) });\n\
+        window.__note?.(e, { where: WHERE, why: 'Search leaves out the words of ' + repo });\n\
+      }\n\
     }));\n\
     hits.sort((a, b) => order.get(a.repo) - order.get(b.repo) || a.path.localeCompare(b.path));\n\
     missing.sort((a, b) => order.get(a) - order.get(b));\n\
-    // `indexed` says whether a manifest exists at all, so a caller can tell\n\
-    // \"nothing matched\" from \"nothing has been built yet\".\n\
-    return { hits, total: hits.length, indexed: !!man, missing, pending, at: man?.generatedAt || '', coverage: man?.coverage || null };\n\
+    // `indexed` says whether a manifest exists at all, `missing` the repos it\n\
+    // does not hold, and `unread` those whose shards did not read.\n\
+    return { hits, total: hits.length, indexed: !!man, missing, unread, pending, at: man?.generatedAt || '', coverage: man?.coverage || null };\n\
   }\n\
   // ── Files: the Names and Contents lanes as one call ─────────────────────\n\
   // The floor panel's Search page (fab.js) asks the same\n\
@@ -30660,16 +30642,19 @@ if (boot) {\n\
       const res = await ES.contents({ q, repos: list, registry, token, under, kinds });\n\
       const SKIP = window.ContentIndex.SKIP || {};\n\
       const unbuilt = res.missing.filter(r => !SKIP[r]);\n\
+      const left = window.GH.leftOut(res.unread, 'index');\n\
       const note = !res.indexed ? 'No contents index yet. The hourly crawl builds it.'\n\
+        : left ? left.text + '.'\n\
         : unbuilt.length ? 'Not indexed yet: ' + unbuilt.map(short).join(', ') + '.'\n\
         : res.pending ? 'Index still filling: ' + res.pending.toLocaleString() + ' files to read.'\n\
         : repo && SKIP[repo] ? short(repo) + ' is left out of the contents index.' : '';\n\
-      return { ...res, truncated: false, errors: [], note };\n\
+      return { ...res, truncated: false, errors: [], note, noteTip: left?.tip || '' };\n\
     }\n\
     const estateWide = !repo && !ref && !under;\n\
     const res = (estateWide && await ES.indexNames({ q, registry, token, repos: list, cap }))\n\
       || await ES.names({ q, repos: (list || []).map(r => ({ repo: r, ref })), token, cap, under });\n\
-    return { ...res, note: res.errors.length ? 'Some trees could not be read: ' + res.errors.join('; ') : '' };\n\
+    return { ...res, note: [res.errors.length && 'Some trees could not be read: ' + res.errors.join('; '),\n\
+                            res.truncated && 'GitHub truncated a tree; deep paths may be missing.'].filter(Boolean).join(' ') };\n\
   }\n\
 \n\
   // One hit's quoted line: the file at its default branch, clipped around the\n\
@@ -30684,10 +30669,9 @@ if (boot) {\n\
   // One read per page, for the finder's Policies section. Only the headings\n\
   // are parsed, `### Title · \\`h:name\\`` under a `## Group`, which is the same\n\
   // heading grammar node/build/policy-skills.mjs and the Map's Policy tab\n\
-  // read; the body stays theirs. Null when the file cannot be read, and the\n\
-  // failure is not kept, so a later call asks again.\n\
+  // read; the body stays theirs. Null when the file cannot be read.\n\
   const POLICIES_PATH = 'docs/house-policies.md';\n\
-  let policyList = null, policiesInFlight = null;\n\
+  let policyBox = {};\n\
   function policyHeadings(text) {\n\
     const out = [];\n\
     let group = '';\n\
@@ -30700,33 +30684,20 @@ if (boot) {\n\
     }\n\
     return out;\n\
   }\n\
-  async function policies({ hub, ref = 'main', token } = {}) {\n\
-    if (policyList) return policyList;\n\
-    if (policiesInFlight) return policiesInFlight;\n\
-    policiesInFlight = (async () => {\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: hub, ref });\n\
-        policyList = policyHeadings((await gh.get(POLICIES_PATH)).text);\n\
-        return policyList;\n\
-      } catch { return null; }\n\
-      finally { policiesInFlight = null; }\n\
-    })();\n\
-    return policiesInFlight;\n\
-  }\n\
+  const policies = ({ hub, ref = 'main', token } = {}) => keep(policyBox, 'The finder names no house policies',\n\
+    async () => policyHeadings((await new window.GH({ token, repo: hub, ref }).get(POLICIES_PATH)).text));\n\
 \n\
+  // Forget everything fetched, so the next search reads fresh.\n\
   function reset() {\n\
-    fileIdx = null;\n\
-    policyList = null;\n\
+    fileBox = {};\n\
+    policyBox = {};\n\
     contentCaches.clear();\n\
     for (const k of Object.keys(trees)) delete trees[k];\n\
     for (const k of Object.keys(treeFailedAt)) delete treeFailedAt[k];\n\
     sessionCache = null;\n\
     sessionCaches.clear();\n\
-    // The chat shards are immutable once committed, so chat-archive keeps them\n\
-    // and only its failure backoff is worth clearing: a retry must not be told\n\
-    // to wait, and re-fetching a shard that read fine would be a reload of\n\
-    // everything already on screen for nothing. The count is this lane's own,\n\
-    // so it resets with the rest.\n\
+    // The chat shards never change once committed: chat-archive keeps them, and\n\
+    // forgets its failures.\n\
     chatMonthsRead.clear();\n\
     window.chatArchive?.forget?.();\n\
     clearedAt = Date.now();\n\
@@ -30735,7 +30706,7 @@ if (boot) {\n\
   function stats() {\n\
     return {\n\
       trees: Object.keys(trees).length,\n\
-      fileIndex: !!fileIdx,\n\
+      fileIndex: !!fileBox.value,\n\
       rows: sessionCache?.rows?.length || 0,\n\
       shards: sessionCache?.shards.size || 0,\n\
       chatMonths: chatMonthsRead.size,\n\
@@ -30744,7 +30715,8 @@ if (boot) {\n\
     };\n\
   }\n\
 \n\
-  window.EstateSearch = { clip, tree, names, level, sessions, sessionsById, commitSessions, chats, contents, files, snippet, reset, stats, TREE_RETRY_MS, fileIndex, setFileIndex, indexNames, FILES_PATH, policies, policyHeadings, POLICIES_PATH };\n\
+  window.EstateSearch = { clip, tree, names: inJob('file names', names), level, sessions: inJob('sessions', sessions), sessionsById,\n\
+    commitSessions: inJob('a commit', commitSessions), chats: inJob('chats', chats), contents: inJob('words in files', contents), files, snippet, reset, stats, TREE_RETRY_MS, fileIndex, setFileIndex, indexNames, FILES_PATH, policies, policyHeadings, POLICIES_PATH };\n\
 })();\n\
 ",
   "lib/kits/session-record.js": "// A session record, whole however it is stored. Most records under sessions/\n\
@@ -30784,10 +30756,14 @@ if (boot) {\n\
 // rule is web-tools-private's sessions/tools/search.py, request_text: a prompt\n\
 // that opens with the wrapper, in an Antigravity record, and nothing else.\n\
 //\n\
+// READING ONE. `read(repo, path)` is the record whole, by whichever of the\n\
+// above it needs, with its packed evidence decoded (kits/session-evidence.js).\n\
+//\n\
 // Attaches to window.SessionRecord, loaded via gh.load('kits/session-record.js').\n\
 (() => {\n\
   const FORMAT = 'sharded/1';\n\
   const POOL = 4;   // shards read at once\n\
+  const TTL_MS = 60000;   // how long a read is kept\n\
   const SHARD_PATH = /^sessions\\/shards\\//;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
@@ -30910,19 +30886,24 @@ if (boot) {\n\
   }\n\
 \n\
   const clientOf = (repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
+  const asJob = (what, fn) => window.__job ? window.__job('Session: ' + what, fn) : fn();\n\
 \n\
-  // GitHub answers 404 for a private repository the token does not cover, so\n\
-  // that status is about access here, never about the session.\n\
-  function archiveError(lead, e) {\n\
-    const denied = [401, 403, 404].includes(e?.status) && e?.rateRemaining !== 0;\n\
-    const said = e?.status ? 'GitHub answered ' + e.status + (e.detail ? ', ' + e.detail : '') : e?.message || String(e);\n\
-    const err = new Error(lead + ' ' + said + '.'\n\
-      + (denied ? ' The GitHub token saved in this browser may not cover that repository.' : ''));\n\
-    err.archive = true;\n\
-    err.status = e?.status;\n\
-    err.cause = e;\n\
-    return err;\n\
+  // Thrown whole, with no status of its own: a 404 here is about the archive,\n\
+  // never about the session.\n\
+  const archiveError = (lead, e) => new Error(lead + ' ' + window.GH.why(e), { cause: e });\n\
+\n\
+  // Every file on a repository's main. Past its limit GitHub cuts the list\n\
+  // short and says so, and a list cut short cannot say a record is not there.\n\
+  async function filesOf(repo) {\n\
+    const tree = await asJob('files of ' + repo, () => clientOf(repo).req('git/trees/main?recursive=1'));\n\
+    if (tree?.truncated) throw new Error('GitHub cut the list of files in ' + repo + ' short, so whether it holds a session is not known');\n\
+    return tree?.tree || [];\n\
   }\n\
+  // The records' paths on main, kept a minute for the slides of a deck that\n\
+  // each ask by id.\n\
+  const LISTS = new Map();\n\
+  const listing = (repo = STORE) => window.GH.once(LISTS, repo, async () => (await filesOf(repo))\n\
+    .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path), { ttl: TTL_MS });\n\
 \n\
   // The archive's records by identity path. One read per page: the tree is\n\
   // about 0.9 MB of JSON. Its compactions/ and evidence/ files do not match.\n\
@@ -30931,9 +30912,8 @@ if (boot) {\n\
   function archived() {\n\
     if (held) return held;\n\
     const read = (async () => {\n\
-      const tree = await clientOf(ARCHIVE).req('git/trees/main?recursive=1');\n\
       const map = new Map();\n\
-      for (const n of tree?.tree || []) {\n\
+      for (const n of await filesOf(ARCHIVE)) {\n\
         const m = n.type === 'blob' && HELD.exec(n.path);\n\
         if (!m) continue;\n\
         // Frozen, so a reactive host reading a record's `_archive` gets this\n\
@@ -30950,21 +30930,20 @@ if (boot) {\n\
 \n\
   // Where a session's record is: { repo, path, source, archived } and, for an\n\
   // archived one, the blob's { sha, size, gzip }; null when neither place has\n\
-  // it. `paths` is the caller's own listing of main, where it keeps one;\n\
-  // `archive: false` asks about main alone.\n\
-  async function locate(idOrPath, { repo = STORE, paths = null, archive = true } = {}) {\n\
+  // it. `archive: false` asks about main alone. An archived answer is kept, so\n\
+  // `read` reads its path from the archive.\n\
+  async function locate(idOrPath, { repo = STORE, archive = true } = {}) {\n\
     const name = nameOf(idOrPath);\n\
     if (!name.short) return null;\n\
-    const main = paths ? await paths()\n\
-      : ((await clientOf(repo).req('git/trees/main?recursive=1'))?.tree || [])\n\
-        .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path);\n\
-    const hit = match(main, name);\n\
+    const hit = match(await listing(repo), name);\n\
     if (hit.path) return { repo, path: hit.path, source: hit.path, archived: false };\n\
     if (hit.many || !archive || repo !== STORE || !/^[0-9a-f]{6,}$/i.test(name.short)) return null;\n\
     let map;\n\
     try { map = await archived(); }\n\
     catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
-    return map.get(match([...map.keys()], name).path) || null;\n\
+    const place = map.get(match([...map.keys()], name).path) || null;\n\
+    if (place) ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place });\n\
+    return place;\n\
   }\n\
 \n\
   // An archived record, whole. Read by blob id, so a large file is one raw\n\
@@ -30980,19 +30959,71 @@ if (boot) {\n\
       bytes = await window.GzPayload.gunzipBytes(bytes);\n\
     }\n\
     const rec = await assemble(JSON.parse(new TextDecoder().decode(bytes)), fromClient(g));\n\
-    const mark = (k, value) => Object.defineProperty(rec, k, { value });\n\
-    mark('_archive', place);\n\
-    if (!place.gzip) mark('_blob', place.sha);\n\
-    if (place.size) mark('_size', place.size);\n\
+    mark(rec, '_archive', place);\n\
+    if (!place.gzip) mark(rec, '_blob', place.sha);\n\
+    if (place.size) mark(rec, '_size', place.size);\n\
     return rec;\n\
+  }\n\
+\n\
+  // The one reader. `evidence: false` leaves packed evidence packed, for a\n\
+  // caller that wants the record's own fields. A record main no longer holds is\n\
+  // read from the archive where `locate` has found it there, and with\n\
+  // `archive: true` it is looked for.\n\
+  //\n\
+  // Kept a minute, since a live session's record is rewritten at every Stop,\n\
+  // and let go when another is read after that: one can run to 57 MB. Marked\n\
+  // __v_skip, which Alpine's reactivity leaves alone: nothing writes into a\n\
+  // record, and a proxy for each object read out of the largest was hundreds of\n\
+  // thousands of them.\n\
+  const RECORDS = new Map(), ARCHIVED = new Map();\n\
+  const keyOf = (repo, path) => JSON.stringify([repo, path]);\n\
+  const mark = (rec, k, value) => { if (rec && typeof rec === 'object' && !Object.hasOwn(rec, k) && Object.isExtensible(rec)) Object.defineProperty(rec, k, { value }); return rec; };\n\
+  const kept = (repo, path) => { const a = ARCHIVED.get(keyOf(repo, path)); return a && Date.now() - a.at < TTL_MS ? a.place : null; };\n\
+\n\
+  async function readStored(repo, path, archive) {\n\
+    const place = kept(repo, path), g = clientOf(repo);\n\
+    if (place) return readArchived(place);\n\
+    let file;\n\
+    try { file = await g.get(path); }\n\
+    catch (e) {\n\
+      const at = archive && e?.status === 404 ? await locate(path, { repo }) : null;\n\
+      if (!at) throw e;\n\
+      return readStored(repo, at.path, false);\n\
+    }\n\
+    const head = JSON.parse(file.text), rec = await assemble(head, fromClient(g));\n\
+    // What its topics file compares itself with: the stored blob, which for a\n\
+    // sharded record is the head's, and the whole record's size.\n\
+    if (file.sha) mark(rec, '_blob', file.sha);\n\
+    const size = isSharded(head) ? head.record_bytes || file.size : file.size;\n\
+    return size ? mark(rec, '_size', size) : rec;\n\
+  }\n\
+  async function whole(rec, repo = STORE) {\n\
+    if (rec && Object.hasOwn(rec, 'evidence_encoding')) {\n\
+      if (!window.SessionEvidence) await window.gh.load('kits/session-evidence.js');\n\
+      // An archived record's chunks sit beside it, under the same blob ids.\n\
+      rec = await window.SessionEvidence.decode(rec, !rec.evidence_encoding?.chunks ? {}\n\
+        : { load_chunk: window.SessionEvidence.chunkLoader(clientOf(rec._archive ? rec._archive.repo : repo)) });\n\
+    }\n\
+    return mark(ownerText(rec), '__v_skip', true);\n\
+  }\n\
+  async function read(repo, path, { evidence = true, archive = false } = {}) {\n\
+    const key = keyOf(repo, path);\n\
+    for (const [k, v] of RECORDS) if (Date.now() >= v.until) RECORDS.delete(k);\n\
+    const rec = await window.GH.once(RECORDS, key, () => asJob('record ' + nameOf(path).short,\n\
+      async () => mark(await readStored(repo, path, archive), '__v_skip', true)), { ttl: TTL_MS });\n\
+    try { return evidence ? await whole(rec, repo) : rec; }\n\
+    catch (e) { RECORDS.delete(key); throw e; }\n\
   }\n\
 \n\
   // What a page says while it reads one.\n\
   const archiveLine = (place) => 'Reading from the archive'\n\
     + (place?.size ? ', ' + window.Traffic.fmtBytes(place.size) : '');\n\
+  // The same for a path `locate` found in the archive, or '' for one on main.\n\
+  const archiveLineAt = (repo, path) => { const place = kept(repo, path); return place ? archiveLine(place) : ''; };\n\
 \n\
   window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, isShardPath, applyOps, assemble, fromClient,\n\
-                           requestText, ownerText, locate, archived, readArchived, archiveLine };\n\
+                           requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
+                           whole, read };\n\
 })();\n\
 ",
   "lib/kits/gz-payload.js": "// The `#gz=` payload, in one place: text gzipped, then base64url, so a page,\n\
@@ -31046,6 +31077,207 @@ if (boot) {\n\
   const decodeJson = async (s) => JSON.parse(await decode(s));\n\
 \n\
   window.GzPayload = { encode, decode, encodeJson, decodeJson, gzip, gunzip, gunzipBytes, toB64url, fromB64url };\n\
+})();\n\
+",
+  "lib/kits/session-evidence.js": "// Lossless local-session evidence, inflated only when a full record is opened.\n\
+// Conversation prose and summary metadata remain readable without this step.\n\
+(() => {\n\
+  const FORMAT = 'local-evidence-gzip/1';\n\
+  const FIELDS = new Set(['source_items', 'source_revisions', 'calls', 'usage_ledger',\n\
+    'thinking', 'responses', 'events', 'tool_results', 'turns', 'source_metadata', 'source_catalog']);\n\
+  const KEYS = new Set(['format', 'fields', 'original_bytes', 'compressed_bytes', 'sha256']);\n\
+  const CHUNK_FORMAT = 'local-evidence-chunk/1';\n\
+  const CHUNK_BYTES = 16 * 1024 * 1024;\n\
+  const HEX = /^[a-f0-9]{64}$/;\n\
+  const CHUNK_PATH = /^sessions\\/evidence\\/([a-f0-9]{64})\\.json$/;\n\
+  const PENDING = new WeakMap();\n\
+\n\
+  function exactKeys(value, keys) {\n\
+    return value && typeof value === 'object' && !Array.isArray(value)\n\
+      && Object.keys(value).length === keys.size && Object.keys(value).every(key => keys.has(key));\n\
+  }\n\
+\n\
+  function base64(value, label) {\n\
+    if (typeof value !== 'string' || value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value))\n\
+      throw new Error(label + ' metadata is invalid.');\n\
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';\n\
+    if (value.endsWith('==') && (alphabet.indexOf(value.at(-3)) & 15)\n\
+        || value.endsWith('=') && !value.endsWith('==') && (alphabet.indexOf(value.at(-2)) & 3))\n\
+      throw new Error(label + ' base64 is not canonical.');\n\
+    return window.GzPayload.fromB64url(value);\n\
+  }\n\
+\n\
+  async function hash(bytes, algorithm = 'SHA-256') {\n\
+    const subtle = globalThis.crypto?.subtle || window.crypto?.subtle;\n\
+    if (!subtle) throw new Error('Session evidence verification is unavailable.');\n\
+    const digest = new Uint8Array(await subtle.digest(algorithm, bytes));\n\
+    return Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');\n\
+  }\n\
+\n\
+  function rawBytes(value) {\n\
+    if (typeof value === 'string') return new TextEncoder().encode(value);\n\
+    if (value instanceof ArrayBuffer) return new Uint8Array(value);\n\
+    if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);\n\
+    throw new Error('Session evidence chunk did not return raw bytes or text.');\n\
+  }\n\
+\n\
+  // Check object keys before JSON.parse can discard duplicates, including keys\n\
+  // that use different JSON escape spellings. Values remain native JSON data.\n\
+  function parseUnique(text) {\n\
+    let at = 0;\n\
+    const white = () => { while (/\\s/.test(text[at] || '') && at < text.length) at++; };\n\
+    function string(key = false) {\n\
+      const start = at++;\n\
+      let end = text.indexOf('\"', at);\n\
+      while (end >= 0) {\n\
+        let slash = end - 1;\n\
+        while (slash >= start && text[slash] === '\\\\') slash--;\n\
+        if ((end - 1 - slash) % 2 === 0) {\n\
+          at = end + 1;\n\
+          return key ? JSON.parse(text.slice(start, at)) : undefined;\n\
+        }\n\
+        end = text.indexOf('\"', end + 1);\n\
+      }\n\
+      throw new Error('Session evidence JSON contains an unfinished string.');\n\
+    }\n\
+    function value() {\n\
+      white();\n\
+      if (text[at] === '{') {\n\
+        at++; white();\n\
+        const keys = new Set();\n\
+        if (text[at] === '}') { at++; return; }\n\
+        while (at < text.length) {\n\
+          white();\n\
+          if (text[at] !== '\"') throw new Error('Session evidence JSON object key is invalid.');\n\
+          const key = string(true);\n\
+          if (keys.has(key)) throw new Error('Session evidence JSON contains a duplicate key.');\n\
+          keys.add(key); white();\n\
+          if (text[at++] !== ':') throw new Error('Session evidence JSON object is invalid.');\n\
+          value(); white();\n\
+          if (text[at] === '}') { at++; return; }\n\
+          if (text[at++] !== ',') throw new Error('Session evidence JSON object is invalid.');\n\
+        }\n\
+      } else if (text[at] === '[') {\n\
+        at++; white();\n\
+        if (text[at] === ']') { at++; return; }\n\
+        while (at < text.length) {\n\
+          value(); white();\n\
+          if (text[at] === ']') { at++; return; }\n\
+          if (text[at++] !== ',') throw new Error('Session evidence JSON array is invalid.');\n\
+        }\n\
+      } else if (text[at] === '\"') string();\n\
+      else {\n\
+        const start = at;\n\
+        while (at < text.length && !/[\\s,\\]}]/.test(text[at])) at++;\n\
+        if (at === start) throw new Error('Session evidence JSON value is invalid.');\n\
+      }\n\
+    }\n\
+    value(); white();\n\
+    if (at !== text.length) throw new Error('Session evidence JSON has trailing content.');\n\
+    return JSON.parse(text);\n\
+  }\n\
+\n\
+  function chunkLoader(client) {\n\
+    return async descriptor => {\n\
+      if (typeof descriptor?.blob !== 'string' || !/^[a-f0-9]{40}$/.test(descriptor.blob))\n\
+        throw new Error('Session evidence chunk blob identity is invalid.');\n\
+      const blob = await client.req('git/blobs/' + descriptor.blob);\n\
+      if (!blob || typeof blob.content !== 'string' || blob.sha && blob.sha !== descriptor.blob)\n\
+        throw new Error('Session evidence chunk blob identity does not match.');\n\
+      return window.GH.decodeBytes(blob.content);\n\
+    };\n\
+  }\n\
+\n\
+  async function chunkBytes(descriptor, load_chunk) {\n\
+    const path = CHUNK_PATH.exec(descriptor.path);\n\
+    const raw = rawBytes(await load_chunk(descriptor));\n\
+    if (await hash(raw) !== path[1]) throw new Error('Session evidence chunk path checksum does not match.');\n\
+    const header = new TextEncoder().encode('blob ' + raw.byteLength + '\\0');\n\
+    const gitBytes = new Uint8Array(header.byteLength + raw.byteLength);\n\
+    gitBytes.set(header); gitBytes.set(raw, header.byteLength);\n\
+    if (await hash(gitBytes, 'SHA-1') !== descriptor.blob)\n\
+      throw new Error('Session evidence chunk Git blob identity does not match.');\n\
+    const sidecar = parseUnique(new TextDecoder('utf-8', { fatal: true }).decode(raw));\n\
+    if (!exactKeys(sidecar, new Set(['format', 'sha256', 'bytes', 'payload']))\n\
+        || sidecar.format !== CHUNK_FORMAT || sidecar.sha256 !== descriptor.sha256 || sidecar.bytes !== descriptor.bytes)\n\
+      throw new Error('Session evidence chunk metadata does not match.');\n\
+    const bytes = base64(sidecar.payload, 'Session evidence chunk');\n\
+    if (bytes.byteLength !== descriptor.bytes || await hash(bytes) !== descriptor.sha256)\n\
+      throw new Error('Session evidence chunk content checksum or size does not match.');\n\
+    return bytes;\n\
+  }\n\
+\n\
+  async function decode(record, options = {}) {\n\
+    if (!record || !Object.hasOwn(record, 'evidence_encoding')) return record;\n\
+    if (PENDING.has(record)) return PENDING.get(record);\n\
+    const promise = unpack(record, options);\n\
+    PENDING.set(record, promise);\n\
+    promise.catch(() => { if (PENDING.get(record) === promise) PENDING.delete(record); });\n\
+    return promise;\n\
+  }\n\
+\n\
+  async function unpack(record, { load_chunk } = {}) {\n\
+    const encoding = record.evidence_encoding;\n\
+    if (!encoding || encoding.format !== FORMAT) throw new Error('Unsupported session evidence encoding.');\n\
+    const inline = Object.hasOwn(encoding, 'payload'), chunked = Object.hasOwn(encoding, 'chunks');\n\
+    if (inline === chunked || !exactKeys(encoding, new Set([...KEYS, inline ? 'payload' : 'chunks'])))\n\
+      throw new Error('Session evidence metadata is invalid.');\n\
+    const fields = encoding.fields;\n\
+    if (!Array.isArray(fields) || !fields.length || new Set(fields).size !== fields.length\n\
+        || fields.some(field => !FIELDS.has(field) || Object.hasOwn(record, field)))\n\
+      throw new Error('Session evidence fields do not match the record.');\n\
+    if (!Number.isSafeInteger(encoding.original_bytes) || encoding.original_bytes < 1\n\
+        || !Number.isSafeInteger(encoding.compressed_bytes) || encoding.compressed_bytes < 1\n\
+        || !HEX.test(encoding.sha256 || ''))\n\
+      throw new Error('Session evidence metadata is invalid.');\n\
+    if (!window.GzPayload) {\n\
+      if (!window.gh?.load) throw new Error('Session evidence decompression is unavailable.');\n\
+      await window.gh.load('kits/gz-payload.js');\n\
+    }\n\
+    let compressed;\n\
+    if (inline) compressed = base64(encoding.payload, 'Session evidence');\n\
+    else {\n\
+      if (!Array.isArray(encoding.chunks) || !encoding.chunks.length)\n\
+        throw new Error('Session evidence chunk list is invalid.');\n\
+      let size = 0;\n\
+      for (const descriptor of encoding.chunks) {\n\
+        if (!exactKeys(descriptor, new Set(['path', 'sha256', 'bytes', 'blob']))\n\
+            || typeof descriptor.path !== 'string' || !CHUNK_PATH.test(descriptor.path)\n\
+            || typeof descriptor.sha256 !== 'string' || !HEX.test(descriptor.sha256)\n\
+            || typeof descriptor.blob !== 'string' || !/^[a-f0-9]{40}$/.test(descriptor.blob)\n\
+            || !Number.isSafeInteger(descriptor.bytes) || descriptor.bytes < 0 || descriptor.bytes > CHUNK_BYTES)\n\
+          throw new Error('Session evidence chunk descriptor is invalid.');\n\
+        size += descriptor.bytes;\n\
+      }\n\
+      if (!Number.isSafeInteger(size) || size !== encoding.compressed_bytes)\n\
+        throw new Error('Session evidence compressed size does not match.');\n\
+      if (typeof load_chunk !== 'function') throw new Error('Session evidence chunk loader is unavailable.');\n\
+      const parts = [];\n\
+      for (const descriptor of encoding.chunks) parts.push(await chunkBytes(descriptor, load_chunk));\n\
+      // A Blob preserves order and repeated parts without another full-sized\n\
+      // JavaScript concatenation buffer before the gzip stream is inflated.\n\
+      compressed = new Blob(parts);\n\
+    }\n\
+    if ((compressed.byteLength ?? compressed.size) !== encoding.compressed_bytes)\n\
+      throw new Error('Session evidence compressed size does not match.');\n\
+    const bytes = await window.GzPayload.gunzipBytes(compressed, { maxBytes: encoding.original_bytes });\n\
+    if (bytes.byteLength !== encoding.original_bytes)\n\
+      throw new Error('Session evidence original size does not match.');\n\
+    const actual = await hash(bytes);\n\
+    if (actual !== encoding.sha256) throw new Error('Session evidence checksum does not match.');\n\
+    const data = parseUnique(new TextDecoder('utf-8', { fatal: true }).decode(bytes));\n\
+    if (!data || Array.isArray(data) || typeof data !== 'object'\n\
+        || Object.keys(data).length !== fields.length\n\
+        || fields.some(field => !Object.hasOwn(data, field)))\n\
+      throw new Error('Session evidence payload fields do not match.');\n\
+    const descriptors = Object.getOwnPropertyDescriptors(record);\n\
+    delete descriptors.evidence_encoding;\n\
+    const full = Object.defineProperties({}, descriptors);\n\
+    for (const field of fields) full[field] = data[field];\n\
+    return full;\n\
+  }\n\
+\n\
+  window.SessionEvidence = { FORMAT, decode, chunkLoader };\n\
 })();\n\
 ",
 };

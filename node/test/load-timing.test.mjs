@@ -73,6 +73,8 @@ test('a view drawn while or after the tab was hidden since its ask reads as hidd
   r.at(6000); w.__loadAsk('chats');
   r.at(6200);
   assert.equal(w.__loadReady('chats').hidden, false, 'hidden before the ask does not taint it');
+  w.__loadAsk('branches'); r.hide(6300); r.show(6400);
+  assert.equal(w.__loadReady('branches').hidden, true, 'a second hiding counts too');
   assert.equal(w.__loadTiming.hidden, 200, 'the first hiding is kept for the paints');
 });
 

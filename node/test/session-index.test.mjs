@@ -94,6 +94,10 @@ test('a query is normalized the way a run is, or it cannot match at all', () => 
   assert.equal(X.normalize('/lib/kits/'), 'lib/kits');
   assert.equal(X.normalize('ROW_V'), 'row_v');
   assert.equal(X.normalize('...'), '');
+  const shard = X.buildShard({ one: X.tokens('Fixed web-tools#1234 with (gzip), see https://claude.ai/code/x and .claude/uploads') });
+  for (const q of ['#1234', 'gzip,', '(gzip)', 'https://claude.ai/code/x', '.claude/uploads', '"gzip"', 'gzip #'])
+    assert.deepEqual([...X.search([shard], q)], ['one'], q);
+  assert.equal(X.search([shard], ' # ( ').size, 0, 'no word at all finds nothing');
 });
 
 test('a shard is byte-deterministic, whatever order it was built in', () => {

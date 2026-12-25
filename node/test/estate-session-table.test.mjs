@@ -187,6 +187,8 @@ test('the pair grain fans a session out per repo-branch, and keeps a pair whose 
 
 test('the count names its unit, because a pair count read as a session count is wrong', () => {
   data.sessionGrain = 'session';
+  assert.equal(data.tableCount, '', 'under the cards no row is counted');
+  data.sessionTab = data.branchTab = 'table';
   assert.equal(data.tableCount, '2 sessions');
   data.sessionGrain = 'edge';
   assert.equal(data.tableCount, '3 pairs');
@@ -202,6 +204,7 @@ test('the count names its unit, because a pair count read as a session count is 
   data.tabulator = null;
   data.tableShown = 0;
   data.sessionGrain = 'session';
+  data.sessionTab = 'list'; data.branchTab = 'cards';
 });
 
 test('reading the column set does not seed the store, because the getter runs during render', () => {
@@ -765,4 +768,16 @@ test('a Gemini summary drops an ask to merge once its pull requests are settled 
   assert.equal(data.geminiOwnerWait(s(['web-tools#1'], 'a choice of name')), 'Dock: a choice of name', 'another ask stands');
   assert.equal(data.geminiOwnerWait(s(['web-tools#1'], '')), 'Waits on you');
   data.activity = ACTIVITY;
+});
+
+test('a table library that loads on the second try takes its error away', async () => {
+  let fail = true;
+  window.ViewRegistry = { loadAsset: async () => { if (fail) throw new Error('offline'); window.Tabulator = class {}; } };
+  try {
+    assert.equal(await data.ensureTabulator(), false);
+    assert.equal(data.tabulatorErr, 'offline');
+    fail = false;
+    assert.equal(await data.ensureTabulator(), true);
+    assert.equal(data.tabulatorErr, '');
+  } finally { delete window.Tabulator; delete window.ViewRegistry; }
 });

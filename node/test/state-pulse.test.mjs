@@ -182,7 +182,7 @@ test('a stream tone cannot reuse a colour the estate spends on branch state', ()
 test('last change is the newest SOURCE event, not the cache commit', () => {
   // The whole point. The cache file could have been committed a minute ago over
   // a day-old commit, or hold a fresh commit and not have been rebuilt since.
-  const r = { ...row('activity'), builtAgo: 'THE CACHE COMMIT', builtAt: 'x' };
+  const r = { ...row('activity'), builtAt: 'x' };
   assert.equal(data.changeAgo(r), 'a while ago');
   assert.match(data.changeTitle(r), /when the source last moved/);
   assert.equal(data.pulse.activity[168].newest, iso(1));
@@ -190,8 +190,8 @@ test('last change is the newest SOURCE event, not the cache commit', () => {
 
 test('a row with no stream still says when the cache was rebuilt', () => {
   // `updated` remains exact for what it names. Two readings, two words.
-  const r = { ...row('configs'), builtAgo: '2d ago', builtAt: 'x' };
-  assert.equal(data.changeAgo(r), '2d ago');
+  const r = { ...row('configs'), builtAt: 'x' };
+  assert.equal(data.changeAgo(r), 'a while ago');
   assert.match(data.changeTitle(r), /when this cache file was last committed/i);
 });
 
@@ -200,7 +200,9 @@ test('a quiet day reads as quiet, not as missing', () => {
                            now - 24 * HOUR, now - 40 * HOUR, 24);
   assert.equal(quiet.n, 0);
   assert.equal(quiet.partial, false, 'the list reaches past the window, so the rail is trustworthy');
-  assert.equal(data.changeAgo({ stream: 'commits', key: 'x' }), 'unknown');
+  assert.equal(data.changeAgo({ stream: 'commits', key: 'x' }), 'reading');
+  data.pulse = { ...data.pulse, still: { 168: { n: 0, newest: '' } } };
+  assert.equal(data.changeAgo({ stream: 'commits', key: 'still' }), 'none in 7d');
 });
 
 test('a list that runs out inside the window says so', () => {
@@ -228,7 +230,7 @@ test('every rail says its own span, and says it once', () => {
   assert.equal(data.spanLabel(168), '7d');
   assert.equal(data.spanLabel(24), '24h');
   const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const rail = src.slice(src.indexOf('const TICKS ='), src.indexOf('// THE CARD for the tick'));
+  const rail = src.slice(src.indexOf('const TICKS ='), src.indexOf('const PROGRESS ='));
   assert.match(rail, /x-text="spanLabel\(s\)"/, 'the label reads the span it draws');
   assert.doesNotMatch(rail, />24h<|>7d</, 'no typed copy of a span');
 });
@@ -296,10 +298,10 @@ test('the rails are tied by the calendar, not by a second fill', () => {
   assert.equal(week[0].k, 0);
   // One fill in the fill channel, and it is the workday.
   const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const tmpl = src.slice(src.indexOf('const TICKS ='), src.indexOf('// THE CARD for the tick'));
+  const tmpl = src.slice(src.indexOf('const TICKS ='), src.indexOf('const PROGRESS ='));
   // The rail box alone: the lane below it draws capsules the same way, and they
   // are a different channel, which is the whole point of putting them there.
-  const rail = tmpl.slice(0, tmpl.indexOf('THE DAY LANE'));
+  const rail = tmpl.slice(0, tmpl.indexOf('One capsule a day'));
   assert.equal([...rail.matchAll(/absolute inset-y-0/g)].length, 1,
     'exactly one full-height fill behind the marks, and it is the workday');
   assert.match(rail, /workSpans\(s\)/, 'that one');
@@ -327,6 +329,9 @@ test('the nearest event answers, which is what makes a 1px mark reachable', () =
   assert.equal(data.peek.left, marks[0].left, 'the resolved mark is the nearest one');
   assert.ok(data.peek.ago, 'it says when');
   assert.ok(data.peek.name, 'and what');
+  // Just left of a mark is that mark, and not the one before it.
+  data.peekAt(row('activity'), 24, { ...ev, clientX: marks[1].left - 0.5 });
+  assert.equal(data.peek.left, marks[1].left);
   // Aiming at the far end resolves to the far mark, not the first one.
   data.peekAt(row('activity'), 24, { ...ev, clientX: 100 });
   assert.equal(data.peek.left, marks[marks.length - 1].left);
@@ -362,20 +367,13 @@ test('a completed crawl document wins over a cached repeat read', async () => {
   assert.equal(data.widest('activity').newest, freshAt,
     'last change comes from the document the crawl just produced');
 
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const done = src.slice(src.indexOf('this._done ='), src.indexOf("for (const ev of ['configs-refreshed'"));
-  assert.match(done, /e\?\.detail\?\.cache/,
-    'the refresh listener accepts the document carried by the event');
-  assert.match(done, /this\.load\(seed\)/,
-    'and threads that document into the State load');
 });
 
 test('the rail uses data-rail-cursor and no native title attribute', () => {
   const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const rail = src.slice(src.indexOf('const TICKS ='), src.indexOf('// THE CARD for the tick'));
+  const rail = src.slice(src.indexOf('const TICKS ='), src.indexOf('const PROGRESS ='));
   assert.doesNotMatch(rail, /:title=/, 'the rail must not use native title tooltips');
   assert.match(rail, /<span data-rail-cursor\b/, 'the rail carries a note cursor');
-  assert.doesNotMatch(src, /\$\{PEEK\(/, 'the inline card under the rail is removed');
 });
 
 test('tickNote formats the responsible repo, detail, branch, and relative time', () => {

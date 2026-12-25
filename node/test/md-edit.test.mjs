@@ -197,7 +197,7 @@ test('links from other files to a renamed anchor come from the content index, co
   window.SessionIndex = {}; window.ContentIndex = {};
   window.EstateSearch = { async contents(a) {
     asked.push(a);
-    return { indexed: true, missing: [], hits: ['docs/x.md', 'docs/y.md', 'docs/z.md'].map(path => ({ repo: 'o/r', path })) };
+    return { indexed: true, unread: [], missing: [], hits: ['docs/x.md', 'docs/y.md', 'docs/z.md'].map(path => ({ repo: 'o/r', path })) };
   } };
   window.GH = fakeGH({ files: { 'docs/y.md': 'See [it](x.md#second).', 'docs/z.md': 'x.md and second, but no link to x.md#second-hand.' } }).GH;
   const s = sec('Second');
@@ -211,7 +211,7 @@ test('links from other files to a renamed anchor come from the content index, co
   assert.equal(row.level, 'warn');
   assert.equal(row.text, 'Linked from docs/y.md', 'the file itself and a longer anchor are not links to #second');
 
-  window.EstateSearch.contents = async () => ({ indexed: true, missing: ['o/r'], hits: [] });
+  window.EstateSearch.contents = async () => ({ indexed: true, unread: [], missing: ['o/r'], hits: [] });
   assert.equal((await run()).text, 'Could not search other files for #second', 'a repo the index lacks says so');
   delete window.EstateSearch; delete window.ContentIndex; delete window.SessionIndex;
 });

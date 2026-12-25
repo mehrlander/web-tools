@@ -133,7 +133,7 @@ with tempfile.TemporaryDirectory() as temporary:
         assert os.path.isdir(repo), 'files must never be probed as Git checkouts'
         assert command[3:] == ['show', 'origin/main:.web-tools.json']
         calls.append(repo)
-        notes = 'main-store' if mode == 'preferred' and repo == str(preferred) else None
+        notes = 'main-store/' if mode == 'preferred' and repo == str(preferred) else None
         if mode == 'fallback' and repo == str(hidden):
             notes = 'main-only-store'
         return subprocess.CompletedProcess(command, 0, json.dumps({'notes': notes}), '')

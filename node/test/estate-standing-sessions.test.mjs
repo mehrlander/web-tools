@@ -19,7 +19,7 @@ class StubGH {
   ago() { return 'recently'; }
   async get(path) {
     const f = FILES[this.repo + ':' + path];
-    if (f === undefined) throw new Error('404');
+    if (f === undefined) throw Object.assign(new Error('404'), { status: 404 });
     return { text: JSON.stringify(f) };
   }
   async ls() { throw new Error('404'); }
@@ -146,7 +146,7 @@ test('a standing row carries the context now and the last compaction, from the u
       { at: '2026-12-02T08:52:13.100Z', context_before: 225000 },
       { at: '2026-12-03T00:44:35.739Z', context_before: 220522 },
     ] };
-  await data.loadStandingUsage();
+  await data.loadStanding();
   const [s, c] = data.standingRows;
   const u = data.standingUse(s);
   assert.equal(u.context, 212751);
@@ -158,7 +158,7 @@ test('a standing row carries the context now and the last compaction, from the u
   assert.equal(data.standingUse(c), null);
   // A second call inside five minutes does not read again.
   delete FILES['me/registry:sessions/usage/2026/11/2026-11-29-01Standi.json'];
-  await data.loadStandingUsage();
+  await data.loadStanding();
   assert.equal(data.standingUse(s).count, 2);
 });
 
@@ -214,7 +214,7 @@ test('a stopped session is never called working, and its companion supplies the 
   assert.equal(data.standingRows[0].status.label, 'Ready to continue');
   FILES['me/registry:sessions/topics/2026/11/2026-11-29-aaaa1111.json'] = {
     agenda: [{ state: { glyph: '🟢', name: 'Ready to merge', line: '🟢 **Ready to merge:** [`#12`](https://x.y) has passed.', at: '2026-11-29T00:59:00Z' } }] };
-  await data.loadStandingLast();
+  await data.loadStanding();
   const s = data.standingRows[0].status;
   assert.equal(s.label, 'Ready to merge');
   assert.equal(s.line, '#12 has passed.');
@@ -258,4 +258,27 @@ test('with no standing session declared, and under an address list, the cards st
   data.sessionScope = 'list';
   assert.equal(data.sessionGroups, null);
   assert.equal(data.sessionListItems.map(n => n.id).join(), 'ordinary,worker01');
+});
+
+test('a read that fails keeps what the rows had, and is asked for again after a minute', async () => {
+  seed();
+  const get = window.GH.prototype.get, now = window.Date.now;
+  data.standingThreads = [{ id: 'wt1', title: 'kept', sessions: [], state: 'open' }];
+  let reads = 0, broken = true;
+  window.InquiryRecords ||= { WORKTHREADS: 'state/workthreads.json', workthreads: (d) => d.workthreads };
+  window.GH.prototype.get = async function(p) { reads++; if (broken) throw Object.assign(new Error('GitHub Error 403'), { status: 403 }); return get.call(this, p); };
+  try {
+    window.Date.now = () => now() + 6 * 60000;
+    assert.match((await data.loadStanding()).error, /reads failed/);
+    assert.equal(data.standingUse(data.standingRows[0])?.count, 2, 'the usage read before');
+    assert.equal(data.standingThreads[0].title, 'kept');
+    const n = reads;
+    await data.loadStanding();
+    assert.equal(reads, n, 'not at once');
+    broken = false;
+    window.Date.now = () => now() + 7 * 60000 + 1000;
+    await data.loadStanding();
+    assert.ok(reads > n);
+    assert.equal(data.standingThreads, null, 'a registry with no workthreads file puts the rows on topics');
+  } finally { window.GH.prototype.get = get; window.Date.now = now; }
 });

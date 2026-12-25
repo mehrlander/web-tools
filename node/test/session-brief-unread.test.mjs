@@ -4,7 +4,7 @@
 // silence, a session shows no branch, no call or no answer where it has one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeLayout, makeWindow, mount, readerSettles, runLib, startAlpine, until } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, mount, readerSettles, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const STORE = 'me/private', AT = '2026-10-15T10:00:00Z', RECORD = 'sessions/2026/10/2026-10-15-c0ffee01.json';
@@ -45,14 +45,14 @@ Object.assign(window, { GH: gh.GH, TOKEN: 't', gh: { load: async () => {} }, cla
 const COMPONENT = 'lib/alpineComponents/session-brief.js';
 await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/assistant-mark.js', 'lib/kits/session-render.js',
   'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js', 'lib/kits/guide-render.js', 'lib/kits/user-calls.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js', 'lib/alpine-bundle.js',
-  'lib/alpineComponents/file-review.js']);
+  'lib/alpineComponents/file-review.js', 'lib/alpineComponents/user-call-form.js', 'lib/kits/last-write.js']);
 window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 
 // The page over that GitHub, opened new as on a reload, and what it shows.
 async function page(refused, o = {}) {
   refuse(refused); gh.requests.length = 0; notes.length = 0;
   window.BranchBrief.forget();
-  runLib(window, COMPONENT);
+  runLib(window, 'lib/kits/session-record.js', COMPONENT);
   window.document.body.replaceChildren();
   const { el, data: d } = await mount(window, 'sessionBrief', { props: { id: 'c0ffee01', repo: STORE, path: RECORD, record, pane: 'overview', ...o } });
   await until(() => !d.loading && (d.err || ((o.lent || d.work.loaded) && !d.callsLoading)), 'the page to finish reading');
@@ -70,7 +70,6 @@ test('a session whose reads all answer has nothing to say of them', async () => 
 for (const [what, at, said] of [
   ['its branch\'s comparison', 'compare/**', /could not be read: x\b/i],
   ['its branch\'s pull requests', 'pulls', /could not be read: widget pull requests/i],
-  ['the last commit of a page', 'commits', /could not be read: notes\.md date/i],
   ['one of its calls', TWO, /could not be read: c0ffee01-two\.json/i],
   ['the store of calls', CALLS, /could not be read: calls in private/i],
   ['the answers it was given', ANSWERS, /answers already given could not be read.*403/i],
@@ -98,6 +97,14 @@ test('an answers file with a line cut short is not taken for no answer', async (
   try { assert.match((await page()).sees, /answers already given could not be read/i); } finally { FILES[ANSWERS] = was; }
 });
 
+test('a file whose last commit did not read is listed all the same', async () => {
+  const { d, el } = await page('commits');
+  assert.equal(d.workLeft, null, 'no date is asked for before the tab is opened');
+  d.show('views');
+  await until(() => el.querySelector('[data-view]'), 'the list');
+  assert.match(d.workLeft.text, /could not be read: notes\.md date/i);
+});
+
 test('a document that did not read says so on its card, and is read again', async () => {
   const { d, el } = await page(NOTES);
   const card = () => el.querySelector('[data-md]')?.textContent || '';
@@ -105,7 +112,7 @@ test('a document that did not read says so on its card, and is read again', asyn
   await until(card, 'the card');
   await until(() => /could not/i.test(card()), 'the reason');
   refuse();
-  await d.fillMarkdown();
+  await d.fillView(d.work.views[0]);
   await until(() => /The notes\./.test(card()), 'the document');
 });
 
@@ -126,4 +133,86 @@ test('a refused record is said as refused, without a walk of the store', async (
   const { d } = await page(STORE + ':' + RECORD, { record: null });
   assert.match(d.err, /403/);
   assert.equal(gh.requests.some((r) => r.query.recursive), false);
+});
+
+// lib/gh-auth.js puts its token form in place of the page at a refusal, unless
+// the read is quiet.
+test('a refused part never takes the page, and a refused record does', async () => {
+  const asked = [], { req } = gh.GH.prototype;
+  gh.GH.prototype.req = function (p, o) { asked.push([p, !!o?.quiet]); return req.call(this, p, o); };
+  try {
+    const { d } = await page(undefined, { record: null });
+    d.show('views');
+    await until(() => /The notes/.test(d.work.views[0]?.html), 'the document');
+    d.show('files');
+    await until(() => d.diffsState === 'read', 'the changes');
+    const loud = asked.filter(([, quiet]) => !quiet).map(([p]) => p.split('?')[0]);
+    assert.deepEqual(loud, ['contents/' + RECORD]);
+    assert.ok(asked.length > 8);
+  } finally { gh.GH.prototype.req = req; }
+});
+
+test('each part is read in a job that names it', async () => {
+  const jobs = [];
+  window.__job = (name, opts, fn) => { jobs.push(name); return (fn || opts)(); };
+  try {
+    await page();
+    for (const what of ['open', 'topics', 'branches', 'action message', 'user calls']) assert.ok(jobs.includes('Session: ' + what), what);
+  } finally { delete window.__job; }
+});
+
+test('the calls of a repository the session attached or pushed from are read too', async () => {
+  gh.files['me/gadget:user-calls/c0ffee01-three.json'] = call('three');
+  FILES['me/gadget:user-calls/c0ffee01-three.json'] = call('three');
+  try {
+    const { d } = await page(undefined, { record: { ...record, pushed: [{ name: 'gadget', branch: 'claude/y' }] } });
+    assert.deepEqual(Array.from(d.calls, (c) => c.slug).sort(), ['one', 'three', 'two']);
+  } finally { delete FILES['me/gadget:user-calls/c0ffee01-three.json']; }
+});
+
+test('a thread closing on content to take is an ask; one the session will do is not', async () => {
+  const was = ANSWERED.pulls;
+  ANSWERED.pulls = [{ ...was[0], body: '## Open threads\n\n1. ⌨️ **Paste this**: into the sheet\n2. 🟢 **Merge**: next\n3. 👁️\u200d🗨️ **Look**: at the page\n' }];
+  try { assert.deepEqual(Array.from((await page()).d.work.asks, (a) => a.title), ['Paste this', 'Look']); } finally { ANSWERED.pulls = was; }
+});
+
+test('an answer sent again after a failed save names the comment it already posted', async () => {
+  FILES[NOW].asks[0].links = [{ kind: 'pr', ref: 'me/widget#7' }];
+  delete FILES[ANSWERS];
+  const { d, el } = await page();
+  let posts = 0, saves = 0;
+  Object.assign(gh.answers, { '/user': { login: 'me' },
+    'POST issues/7/comments': () => ({ html_url: 'https://github.com/me/widget/pull/7#issuecomment-' + ++posts }),
+    'PUT contents/**': () => { if (!saves++) return 500; delete gh.answers['PUT contents/**']; return 409; } });
+  const ask = d.now.asks[0];
+  d.startAnswer(ask, 'Yes');
+  await d.sendAnswer(ask);
+  assert.match(d.answering.err, /Not sent/);
+  // Escape puts the note away and leaves whatever holds the page alone.
+  await tick(2);
+  const key = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  let past = false;
+  window.document.addEventListener('keydown', () => { past = true; }, { once: true });
+  const field = el.querySelector('input[placeholder^="Add a note"]'), form = d.answering;
+  field.dispatchEvent(key);
+  assert.deepEqual([d.answering, past], [null, false]);
+  d.answering = form;
+  await d.sendAnswer(ask);
+  assert.equal(d.answering, null);
+  assert.equal(posts, 1);
+  assert.match(gh.files[ANSWERS] || JSON.stringify(gh.writes), /issuecomment-1/);
+  delete FILES[NOW].asks[0].links;
+  FILES[ANSWERS] = '{"ask":"q1","answer":"Yes"}\n';
+});
+
+test('a view that is gone hears nothing more', async () => {
+  const heard = [], add = window.addEventListener;
+  window.addEventListener = function (type, fn, o) { if (o?.signal) heard.push([type, o.signal]); return add.call(this, type, fn, o); };
+  try {
+    const { d, el } = await page();
+    await d.wireFactTip();
+    window.Alpine.destroyTree(el);
+    assert.deepEqual([...new Set(heard.map(([type]) => type))].sort(), ['keydown', 'resize']);
+    assert.ok(heard.every(([, signal]) => signal.aborted));
+  } finally { window.addEventListener = add; }
 });
