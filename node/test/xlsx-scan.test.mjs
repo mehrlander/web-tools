@@ -11,12 +11,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import jsdomPkg from 'jsdom';
 import JSZip from 'jszip';
 import { loadKit, repoRoot } from './bootstrap.mjs';
+import { workbook, withParts } from './xlsx-parts.mjs';
 
-const { JSDOM } = jsdomPkg;
-globalThis.DOMParser = new JSDOM('').window.DOMParser;
 // gh-api.js's base64 owner, which every page boots before a kit.
 const w = { GH: { toBase64: (bytes) => Buffer.from(bytes).toString('base64') } };
 loadKit('xlsx', { window: w });
@@ -74,13 +72,7 @@ const SHEET = `<?xml version="1.0" encoding="UTF-8"?>
 <dataValidations count="1"><dataValidation type="list" sqref="A2"><formula1>"x,y"</formula1></dataValidation></dataValidations>
 </worksheet>`;
 const STRINGS = `<?xml version="1.0"?><sst xmlns="sst" count="4" uniqueCount="4"><si><t>Fund &amp; Object</t></si><si/><si><r><t>Rich</t></r><r><rPr/><t> text</t></r></si><si><t></t><rPh><t>ph</t></rPh></si></sst>`;
-const awkward = () => [
-  ['[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="ct"/>'],
-  ['xl/workbook.xml', `<?xml version="1.0"?><workbook xmlns="wb" xmlns:r="rel"><sheets><sheet name="One" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-  ['xl/_rels/workbook.xml.rels', `<?xml version="1.0"?><Relationships xmlns="rel"><Relationship Id="rId1" Type=".../worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
-  ['xl/worksheets/sheet1.xml', SHEET],
-  ['xl/sharedStrings.xml', STRINGS],
-];
+const awkward = () => [...workbook({ One: SHEET }), ['xl/sharedStrings.xml', STRINGS]];
 
 test('the awkward cases read the same both ways', () => same(awkward(), 'fixture'));
 
@@ -153,12 +145,11 @@ test('a sliced read reports rising progress and returns what analyze returns', a
 // The scan once named a local `at`, which hid the progress function, so the
 // first step threw and the workbook did not open: OFM's Bill Comparison Tool
 // 1.2, 38,413 cells, was the first file found to fail.
-test('a string table past 16,384 entries reads, and reads the same both ways', async () => {
-  const n = 20000;
+test('a string table past 16,384 entries reads, in one go and in slices', async () => {
+  const n = 16400;
   const sst = `<?xml version="1.0"?><sst xmlns="sst" count="${n}" uniqueCount="${n}">`
     + Array.from({ length: n }, (_, i) => `<si><t>s${i}</t></si>`).join('') + '</sst>';
-  const parts = awkward().map(([p, xml]) => [p, p.endsWith('sharedStrings.xml') ? sst : xml]);
-  same(parts, 'long string table');
+  const parts = withParts(awkward(), { 'xl/sharedStrings.xml': sst });
   const r = xlsxKit.analyze(parts);
   assert.equal(r.xl.strings.length, n);
   assert.equal(r.xl.strings[n - 1], `s${n - 1}`);

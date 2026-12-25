@@ -3073,7 +3073,7 @@
    "family": "loader",
    "lines": 750,
    "bytes": 38000,
-   "tests": 18,
+   "tests": 16,
    "bundle": {
     "app": {
      "raw": 21000,
@@ -4722,7 +4722,7 @@
    "family": "shared:both",
    "lines": 840,
    "bytes": 52000,
-   "tests": 9,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 39000,
@@ -7161,7 +7161,7 @@
    "family": "scripts:.github/workflows",
    "lines": 89,
    "bytes": 3700,
-   "tests": 4,
+   "tests": 3,
    "invocation": "ci:schedule+workflow_dispatch"
   },
   {
@@ -7629,7 +7629,7 @@
    "family": "scripts:node",
    "lines": 140,
    "bytes": 7400,
-   "tests": 2,
+   "tests": 1,
    "invocation": "argv"
   },
   {
@@ -7638,7 +7638,7 @@
    "family": "scripts:node",
    "lines": 420,
    "bytes": 16000,
-   "tests": 3,
+   "tests": 2,
    "invocation": "npm:setup"
   },
   {
@@ -8493,7 +8493,7 @@
    "family": "scripts:python",
    "lines": 250,
    "bytes": 10000,
-   "tests": 3,
+   "tests": 2,
    "invocation": "argv"
   },
   {
@@ -8574,7 +8574,7 @@
    "family": "scripts:python",
    "lines": 590,
    "bytes": 28000,
-   "tests": 3,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8763,7 +8763,7 @@
    "family": "scripts:skills/hooks",
    "lines": 320,
    "bytes": 14000,
-   "tests": 4,
+   "tests": 3,
    "invocation": "imported"
   },
   {
