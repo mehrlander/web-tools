@@ -117,7 +117,7 @@ const Alpine = await startAlpine(window, ['lib/alpine-bundle.js']);
 // remount, and every read count below is about what ONE cold visit costs. So
 // each case gets a fresh evaluation, which is a fresh closure, and re-registers
 // `sessionBrief` over the previous one.
-const SRC = readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8');
+const SRC = readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8') + readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8');
 
 const mount = async (opts) => {
   new window.Function(SRC)();
@@ -180,6 +180,26 @@ test('no session on the branch says so, and says why one might be missing', asyn
   assert.match(d.err, /published when the session it describes stops/,
     'a branch whose session is still running is the common miss, not a typo');
   assert.equal(d.record, null);
+});
+
+test('the latest start of the day wins wherever its file stands, and any checkout counts', async () => {
+  const day = 'sessions/2026/08/2026-08-29-';
+  Object.assign(RECORDS, {
+    [day + '00000001.json']: { short: '00000001', started: '2026-08-29T20:00:00Z', repos: [{ name: 'web-tools', branch: 'claude/elsewhere' }, { name: 'home', branch: 'claude/two' }] },
+    [day + '99999999.json']: { short: '99999999', started: '2026-08-29T08:00:00Z', repos: [{ name: 'web-tools', branch: 'claude/two' }] },
+  });
+  try { assert.equal((await mount({ branch: 'claude/two' })).record.short, '00000001'); }
+  finally { delete RECORDS[day + '00000001.json']; delete RECORDS[day + '99999999.json']; }
+});
+
+test('a walk that reaches its cap names the number it read', async () => {
+  const extra = Array.from({ length: 30 }, (_, i) => 'sessions/2026/09/2026-09-01-' + String(i).padStart(8, '0') + '.json');
+  for (const p of extra) RECORDS[p] = { short: p.slice(-13, -5), repos: [] };
+  try {
+    const d = await mount({ branch: 'claude/never-existed' });
+    assert.match(d.err, /in the 25 most recent records/);
+    assert.equal(reads.length, 25);
+  } finally { for (const p of extra) delete RECORDS[p]; }
 });
 
 test('an explicit path still wins, so #gh= is untouched by any of this', async () => {

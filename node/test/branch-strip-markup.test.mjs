@@ -15,7 +15,7 @@ const sessionBriefSrc = readFileSync(path.join(repoRoot, 'lib/alpineComponents/s
 
 test('estate.js branchRowBody renders frisbee dropdown button and omits staging button', () => {
   // Extract branchRowBody definition
-  const startMatch = estateSrc.match(/const branchRowBody = \(opts = \{\}\) => `([\s\S]*?)`;\s*return {/);
+  const startMatch = estateSrc.match(/const branchRowBody = \(panel = false\) => `([\s\S]*?)`;\s*return {/);
   assert.ok(startMatch, 'branchRowBody function found in estate.js');
   const body = startMatch[1];
 

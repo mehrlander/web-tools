@@ -152,6 +152,7 @@ test('the sequence: unknown, compared, recorded, reloaded, GitHub moves, verifie
     exact: true, lineEndingsOnly: false, source: 'paste', checkedAt: '2026-09-14T09:00:00Z' };
   assert.equal(K.isRecorded(check, []), false, 'a comparison alone claims nothing durable');
   assert.equal(K.isRecorded(check, [rowOf({})]), false, 'nor does a row at the same revision for other bytes');
+  assert.equal(K.isRecorded(check, [rowOf({ revision: sha40('b'), sha256: sha64('c') })]), false, 'nor one for the same bytes at another revision');
   // 3. The placement is recorded, explicitly, as its own row.
   const installed = rowOf({});
   let rows = [installed];

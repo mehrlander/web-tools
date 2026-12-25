@@ -12,8 +12,10 @@ import path from 'node:path';
 import { makeWindow, startAlpine, tick, until, repoRoot } from './bootstrap.mjs';
 
 const REGISTRY = 'me/registry';
-const REFUSED = Object.assign(new Error('GitHub Error 403: API rate limit exceeded (Rate Rem: 0)'), { status: 403 });
+const REFUSED = Object.assign(new Error('GitHub Error 403: API rate limit exceeded (Rate Rem: 0)'), { status: 403, rateRemaining: 0 });
+const WHY = "GitHub's hourly limit is used up (403)";
 let answer = () => { throw REFUSED; };
+let configs = null;   // the config cache's answer; null is a registry with none
 let wait = 0;
 class FakeGH {
   static ago() { return 'just now'; }
@@ -27,6 +29,7 @@ class FakeGH {
   async get(name) {
     if (wait) await new Promise((r) => setTimeout(r, wait));
     if (this.repo === REGISTRY && /^state\/(sessions|activity)\.json$/.test(name)) return answer(name);
+    if (this.repo === REGISTRY && name === 'state/configs.json' && configs) return configs();
     throw Object.assign(new Error('404'), { status: 404 });
   }
 }
@@ -79,12 +82,12 @@ test('a refused read says so on each pane, and its job ends failed', async () =>
   await load('sessions');
   assert.equal(job('session cache').state, 'failed');
   assert.equal(job('branch cache').state, 'failed');
-  assert.match(job('session cache').result.error, /API rate limit exceeded/);
+  assert.equal(job('session cache').result.error, WHY);
   for (const [view, text] of [['sessions', 'sessions'], ['branches', 'branch'], ['writes', 'branch']]) {
     shell.view = view;
     await tick(4);
     await until(() => seen(/^\s*Could not read the/)[0]?.includes(text + ' cache'));
-    assert.deepEqual(seen(/^\s*Could not read the/), [`Could not read the ${text} cache: ${REFUSED.message}`], view);
+    assert.deepEqual(seen(/^\s*Could not read the/), [`Could not read the ${text} cache: ${WHY}`], view);
     assert.deepEqual(seen(EMPTY), [], view + ' does not call the cache empty');
   }
 });
@@ -104,7 +107,7 @@ test('the standing rows do not say a session has no record when none could be re
 test('a missing file and a private one the token cannot see are one answer, and it says both', async () => {
   answer = () => { throw Object.assign(new Error('GitHub Error 404: Not Found'), { status: 404 }); };
   await load('sessions');
-  assert.equal(data.sessionsReadError, 'the file is missing, or this token cannot see it (404)');
+  assert.equal(data.sessionsReadError, 'GitHub has no such file, or this token cannot see it (404)');
   assert.equal(job('session cache').state, 'failed');
 });
 
@@ -114,14 +117,47 @@ test('a failed read is tried again by the next check, though the sha has not mov
   await load('sessions');
   assert.equal(data.cacheSha_.activity, 's1');
   answer = () => { throw REFUSED; };
-  await data.loadActivity(data.regGH());
+  await data.readCache('activity');
   assert.ok(data.activityReadError);
   answer = (name) => ({ text: JSON.stringify(docs[name]), sha: 's1' });
-  await data.confirmCache({ key: 'activity', sha: 's1' });
+  await data.refreshCache('activity', null, 's1');
   assert.equal(data.activityReadError, '');
 });
 
+test('a failed read leaves the copy on screen', async () => {
+  answer = (name) => ({ text: JSON.stringify(name.includes('sessions') ? { rows: [{ id: 'kept' }] } : { repos: { 'me/a': {} } }), sha: 's2' });
+  await load('sessions');
+  answer = () => { throw REFUSED; };
+  await load('sessions');
+  assert.equal(data.sessionRows_[0]?.id, 'kept');
+  assert.deepEqual(Object.keys(data.activity), ['me/a']);
+  assert.ok(data.sessionsReadError && data.activityReadError);
+});
+
+test('a refused config read keeps the cards, says why and starts neither a scan nor a crawl', async () => {
+  let crawls = 0, scans = 0;
+  const { repos } = FakeGH.prototype;
+  FakeGH.prototype.repos = async () => { scans++; return []; };
+  shell.refreshConfigCache = () => { crawls++; };
+  try {
+    configs = () => ({ text: JSON.stringify({ repos: { 'me/a': { config: { estate: true } } } }), sha: 'c1' });
+    await data.load();
+    assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a']);
+    configs = () => { throw REFUSED; };
+    const said = await data.refreshCache('configs', null, 'c2').then(() => data.configsReadError);
+    assert.equal(said, WHY);
+    assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a']);
+    data.confMap_ = null;
+    assert.equal((await data.load()).error, WHY, 'and the job that ran it ends failed');
+    assert.deepEqual([scans, crawls], [0, 0]);
+    configs = null;
+    await data.load();
+    assert.deepEqual([scans, crawls], [1, 1], 'a registry with no cache is the cold start they are for');
+  } finally { FakeGH.prototype.repos = repos; shell.refreshConfigCache = () => {}; configs = null; }
+});
+
 test('an empty cache is not a failure', async () => {
+  answer = (name) => ({ text: name.includes('sessions') ? '{"rows":[]}' : '{"repos":{}}', sha: 's1' });
   wait = 40;   // longer than a frame, or x-show's late hide lands after the show
   await load('sessions');
   assert.equal(job('session cache').state, 'done');
@@ -135,7 +171,18 @@ test('an empty cache is not a failure', async () => {
 
 test('a cache a crawl hands over clears the failure', async () => {
   data.sessionsReadError = data.activityReadError = 'x';
-  data.takeSessions({ rows: [] }, 's2');
-  data.takeActivity({ repos: {} }, 's2');
+  data.landCache('sessions', { rows: [] }, 's2');
+  data.landCache('activity', { repos: {} }, 's2');
   assert.equal(data.sessionsReadError + data.activityReadError, '');
+});
+
+test('findings that could not be read keep the ones shown, and are read on the next arrival', async () => {
+  let fail = false;
+  window.Notes = { load: async () => { if (fail) throw REFUSED; return [{ id: 'n1' }]; } };
+  await data.loadNotes(data.regGH());
+  fail = true;
+  data._loaded.notes = true;
+  assert.equal((await data.loadNotes(data.regGH())).error, WHY);
+  assert.equal(data.noteItems[0].id, 'n1');
+  assert.equal(data._loaded.notes, false);
 });

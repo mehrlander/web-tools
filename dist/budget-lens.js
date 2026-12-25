@@ -10934,13 +10934,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     document.addEventListener('pointerdown', onDown, true);\n\
 \n\
 \n\
- \n\
+\n\
+\n\
     const onKey = (ev) => {\n\
       if (ev.key !== 'Escape') return;\n\
       if (shown(el)) ev.preventDefault();\n\
       tell('key:esc', el, { name }); onClose();\n\
     };\n\
-    document.addEventListener('keydown', onKey);\n\
+    document.addEventListener('keydown', onKey, true);\n\
 \n\
 \n\
  \n\
@@ -10999,7 +11000,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       detach() {\n\
         clear();\n\
         document.removeEventListener('pointerdown', onDown, true);\n\
-        document.removeEventListener('keydown', onKey);\n\
+        document.removeEventListener('keydown', onKey, true);\n\
         document.removeEventListener('pointerover', onOver, true);\n\
         document.removeEventListener('scroll', onScroll, true);\n\
         window.removeEventListener('resize', onGone);\n\

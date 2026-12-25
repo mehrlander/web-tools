@@ -144,6 +144,7 @@ test('each file and each manifest is read once, at the page\'s selection', async
   for (const f of ['.web-tools.json', 'icon.svg']) files['me/once:' + f] = files['me/a:' + f];
   const [a1, a2] = await Promise.all([M.of('me/once'), M.of('me/once')]);
   await M.load(M.spec({ mark: 'icon.svg' }, 'me/once'));
+  await M.manifest('me/once');
   await tick();
   assert.equal(a1, a2);
   assert.deepEqual([a1.glyph, a1.tone, !!a1.svg.ink], ['ph-house', 'orange', true], 'the manifest, its mark read');

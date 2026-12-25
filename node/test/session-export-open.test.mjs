@@ -994,6 +994,38 @@ test('entering the panel keeps it, which is why the grace exists', async () => {
   panel.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
   await wait(320);
   assert.ok(peekOf(1), 'the pointer is in the panel, so it stays');
+
+  // A click inside the dwell opens the panel, and the dwell's own timer, which
+  // would shut it again, is dropped.
+  trig(2).dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+  trig(2).click();
+  await wait(220);
+  assert.ok(peekOf(2), 'still open once the dwell is over');
+});
+
+test('Escape closes the panel and is taken, so a deck under the list stays', () => {
+  buildWith(STATEFUL);
+  layOut();
+  const press = () => {
+    const e = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    trig(1).dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  trig(1).click();
+  assert.equal(press(), true);
+  assert.equal(peekOf(1), null);
+  assert.equal(press(), false, 'with no panel open the key is the host\'s');
+});
+
+test('a line that cannot be drawn says so in its panel', async () => {
+  buildWith(STATEFUL);
+  layOut();
+  const { card } = window.sessionRender;
+  window.sessionRender.card = async () => { throw new Error('marked did not load'); };
+  trig(1).click();
+  await drawn();
+  window.sessionRender.card = card;
+  assert.match(peekOf(1).textContent, /This line did not open: marked did not load/);
 });
 
 test('a coarse pointer never hover-opens, because a tap synthesises one', async () => {
@@ -1260,10 +1292,8 @@ test('with an agenda the list is sections, each under a sticky header', () => {
   assert.match(heads[0].textContent, /turn 1/, 'turns are numbered from 1, as the page numbers them');
   assert.match(heads[0].textContent, /🟡/, 'the state the stretch ended on rides at the end');
   assert.match(heads[0].className, /\bsticky\b/);
-  assert.match(heads[0].getAttribute('style'), /var\(--chrome-h,0px\) \+ var\(--rail-h,0px\)/);
+  assert.match(heads[0].getAttribute('style'), /top:var\(--chrome-h,0px\)/);
   assert.ok(secs[0].querySelector('[class*="border-b"]'), 'the cards sit inside their section');
-  assert.equal(view.jumpTo(1), true);
-  assert.equal(view.jumpTo(7), false, 'a stretch that is not there is a dead tap, and says so');
 });
 
 test('a return to an earlier topic is marked, and a minor aside is quieter', () => {
@@ -1271,7 +1301,7 @@ test('a return to an earlier topic is marked, and a minor aside is quieter', () 
   const view = build({ agenda: back });
   const heads = [...view.el.querySelectorAll('[data-topic-head]')];
   assert.match(heads[1].textContent, /↩/);
-  assert.match(heads[1].getAttribute('title'), /comes back to this topic/);
+  assert.match(heads[1].getAttribute('data-title-tip'), /comes back to this topic/);
   assert.match(heads[1].className, /text-base-content\/50/);
   assert.doesNotMatch(heads[0].textContent, /↩/);
 });
@@ -1279,7 +1309,6 @@ test('a return to an earlier topic is marked, and a minor aside is quieter', () 
 test('without an agenda nothing changes: no sections, no headers', () => {
   const view = build();
   assert.equal(view.el.querySelectorAll('section, [data-topic-head]').length, 0);
-  assert.equal(view.jumpTo(0), false);
 });
 
 // ── Gemini's turn notes ────────────────────────────────────────────────────

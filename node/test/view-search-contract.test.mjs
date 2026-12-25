@@ -40,7 +40,8 @@ const ALLOWED = {
 };
 
 // Where each unit is drawn. `at` is a string that opens the unit's region (the
-// element is read through its matching close tag); `box` is a box outside the
+// element is read through its matching close tag), or `mount` the component that
+// draws the whole of it; `box` is a box outside the
 // region that the view's Ctrl+F reaches, such as Activity's one query box above
 // its pane pills.
 const ACTIVITY_BOX = ['lib/alpineComponents/estate.js', 'x-model.debounce.150ms="activityQuery" data-find-input'];
@@ -50,10 +51,10 @@ const REGION = {
   'view/sessions/list': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'list' && sessionNodes.length && !sessionStrip"`, box: ACTIVITY_BOX },
   'view/branches': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && openBranches.length && branchTab !== 'table' && !branchStrip"`, box: ACTIVITY_BOX },
   'view/writes': { file: 'lib/alpineComponents/estate.js', at: `<div class="flex-1 min-w-0" data-pane="writes"`, box: ACTIVITY_BOX },
-  'view/chats': { file: 'lib/alpineComponents/estate.js', at: `<div class="flex-1 min-w-0" :class="tab==='chats'`, box: ACTIVITY_BOX },
+  'view/chats': { file: 'lib/alpineComponents/estate.js', mount: `x-data="chatsView()"`, box: ACTIVITY_BOX },
   'view/sessions/local': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'local'"`, box: ACTIVITY_BOX },
   'view/pages': { file: 'app/index.html', at: `<div x-show="view==='pages'"` },
-  'view/props': { file: 'lib/alpineComponents/estate.js', at: `<div class="flex-1 min-h-0 min-w-0 flex flex-col" :class="tab==='props'` },
+  'view/props': { file: 'lib/alpineComponents/estate.js', mount: `x-data="waiting({ mode: 'props' })"` },
   'view/docs': { file: 'app/index.html', at: `<div x-show="!docsTab"` },
   'map/registries': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
   'map/data': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
@@ -98,7 +99,8 @@ function drawn(unit) {
   const r = regionOf(unit);
   assert.ok(r, `${unit}: no region in REGION here; name where the unit is drawn`);
   const src = read(r.file);
-  let text = element(src, r.at, unit);
+  if (r.mount) assert.ok(src.includes(r.mount), `${unit}: no ${r.mount} mounted`);
+  let text = r.mount || element(src, r.at, unit);
   const seen = new Set();
   for (let depth = 0; depth < 3; depth++) {
     let more = '';

@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const at = n => '2026-10-01T10:' + String(n).padStart(2, '0') + ':00Z';
 const record = {
@@ -43,6 +44,7 @@ const { window, problems } = makeWindow({ html: `<html><body>
 </body></html>` });
 window.claudeMark = { svg: () => '<svg></svg>' };
 window.gh = { load: async () => {} };
+window.GH = fakeGH().GH;
 window.chatRender = {};
 window.readAloud = {};
 window.TitleTip = {};
@@ -76,7 +78,7 @@ const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 window.Alpine = Alpine;
 captureAlpineErrors(Alpine);
 new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
+new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8') + readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
 Alpine.start();
 await tick(8);
 const el = (id) => window.document.getElementById(id);
@@ -96,7 +98,7 @@ test('with no host the view draws its head: the title over the facts, the magnif
   assert.equal(title.nextElementSibling, facts, 'the facts line under the title');
   // No id and no running ref (owner, 2026-11-17): the reader knows which
   // session is open, and the ref is about the page, not the session.
-  assert.deepEqual([...facts.children].map((n) => n.getAttribute('data-fact')), ['day', 'calls', 'repos']);
+  assert.deepEqual([...facts.children].map((n) => n.getAttribute('data-fact')), ['day', 'calls', 'repos', 'gemini']);
   assert.match(facts.className, /\bflex-wrap\b/);
   assert.match(facts.className, /\boverflow-hidden\b/, 'one row high, so a fact that does not fit drops out whole');
   assert.ok(head.querySelector('[data-at="find"]'), 'the magnifier');

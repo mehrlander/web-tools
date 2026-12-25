@@ -181,5 +181,5 @@ test('the pre-build carries that one import and no other', () => {
 
 test('popups/idb-nav.html, the page that edits, asks for the editor', () => {
   const page = readFileSync(path.join(repoRoot, 'popups/idb-nav.html'), 'utf8');
-  assert.match(page, /viewer\(\{[^}]*edit: true/);
+  assert.match(page, /x-data="viewer\(\{[^}]*edit: true/);
 });

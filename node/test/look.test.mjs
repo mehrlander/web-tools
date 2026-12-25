@@ -491,8 +491,8 @@ test('an address splits at the first ! only when a page comes before it', () => 
   assert.deepEqual(read('pages/branch.html!files'), { at: 'files', say: '', tap: false, page: 'pages/branch.html' });
   assert.deepEqual(read('app/?view=map&tab=showing!text:Toss, data route'),
     { at: 'text:Toss, data route', say: '', tap: false, page: 'app/?view=map&tab=showing' });
-  assert.equal(read('text:Wow! that').page, undefined, 'a text: anchor keeps its !');
-  assert.equal(read('css:a[title="x!"]').page, undefined, 'and so does a css: anchor');
+  assert.equal(read('text:Really?! that').page, undefined, 'a text: anchor keeps its !');
+  assert.equal(read('css:a[href="x/!"]').page, undefined, 'and so does a css: anchor');
   assert.equal(read('plain!name').page, undefined, 'a bare word is not a page');
 });
 
