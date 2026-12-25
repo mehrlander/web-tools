@@ -96,6 +96,9 @@ if (typeof window !== 'undefined' && !window.__refFor) {
 
  
  
+ 
+ 
+const notLoaded = (path, why) => Object.assign(new Error(`Failed to load script ${path}: ${why}`), { loading: path });
 const sourceName = (p) => String(p || '').replace(/[\s?#][\s\S]*$/, '');
 
  
@@ -223,7 +226,7 @@ class GH {
           ? `${path}?t=${Date.now()}`
           : path;
         const res = await fetch(url);
-        if (!res.ok) throw new Error(`Failed to load script: ${res.status} (${url})`);
+        if (!res.ok) throw notLoaded(path, res.status);
         text = await res.text();
       } else {
         const full = this.loadBase + path;
@@ -231,7 +234,7 @@ class GH {
         try {
           file = await this.get(full, { run: true });
         } catch (e) {
-          throw new Error(`Failed to load script ${full}: ${e.message}`);
+          throw notLoaded(full, e.message);
         }
         text = file.text;
       }
@@ -81827,12 +81830,7 @@ ${CARD}\n\
 \n\
 \n\
 \n\
- \n\
- \n\
 \n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -81964,9 +81962,6 @@ ${CARD}\n\
  \n\
   const plain = (s) => String(s || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
 \n\
-\n\
-  const takeOver = (html) => { document.body.removeAttribute('x-cloak'); document.body.innerHTML = html; };\n\
-\n\
   let promptShown = false;\n\
   let failHandler = null;\n\
   let handedOff = false;\n\
@@ -81983,7 +81978,8 @@ ${CARD}\n\
     if (promptShown || typeof document === 'undefined' || !document.body) return;\n\
     promptShown = true;\n\
     const safe = plain(msg);\n\
-    takeOver(`\n\
+    document.body.removeAttribute('x-cloak');\n\
+    document.body.innerHTML = `\n\
       <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
         <h2 class=\"font-semibold text-lg mb-2\">GitHub token needed</h2>\n\
         <p class=\"text-sm opacity-70 mb-4 break-words\" data-slot=\"says\">${safe}</p>\n\
@@ -82000,7 +81996,7 @@ ${CARD}\n\
           <button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>\n\
         </div>\n\
       </form>\n\
-    `);\n\
+    `;\n\
     const f = document.getElementById('__ghAuthForm');\n\
     f.onsubmit = (e) => {\n\
       e.preventDefault();\n\
@@ -82038,27 +82034,38 @@ ${CARD}\n\
   };\n\
 \n\
   const NOT_SAVED = 'This browser would not store the token. Private browsing or full storage can be the cause.';\n\
-  let bootFailedShown = false;\n\
-  let bootDoneCalled  = false;\n\
-  const showBootFailed = (reason) => {\n\
-    if (bootFailedShown || typeof document === 'undefined' || !document.body) return;\n\
-    bootFailedShown = true;\n\
-    const safe = plain(reason?.message || reason);\n\
-    takeOver(`\n\
-      <div class=\"mx-auto p-4 font-mono text-sm\">\n\
-        <h2 class=\"font-semibold text-lg text-error mb-2\">Boot failed</h2>\n\
-        <pre class=\"opacity-70 whitespace-pre-wrap break-words\">${safe}</pre>\n\
-      </div>\n\
-    `);\n\
-  };\n\
+ \n\
 \n\
-  window.addEventListener('unhandledrejection', (ev) => {\n\
-    if (bootDoneCalled) return;\n\
-    if (promptShown)    return;\n\
-    if (handedOff)      return;\n\
-    if (typeof document !== 'undefined' && document.readyState !== 'loading') return;\n\
-    showBootFailed(ev.reason);\n\
-  });\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  let started = false, notice = null;\n\
+  window.document?.addEventListener('alpine:initialized', () => { started = true; });\n\
+  const bootFailed = (reason) => {\n\
+    if (notice || promptShown || handedOff) return;\n\
+    if (!document.body) { document.addEventListener('DOMContentLoaded', () => bootFailed(reason), { once: true }); return; }\n\
+    if (document.querySelector('body > [role=alert]')) return;\n\
+    notice = document.createElement('div');\n\
+    notice.setAttribute('role', 'alert');\n\
+    notice.dataset.slot = 'boot-failed';\n\
+    notice.className = 'fixed top-2 inset-x-2 z-[130] mx-auto max-w-xl rounded-box border border-error bg-base-100 text-base-content shadow-lg p-4 text-base';\n\
+    notice.innerHTML = `\n\
+      <h2 class=\"font-semibold text-error\">${started ? 'Part of this page did not load' : 'This page did not start'}</h2>\n\
+      <p class=\"my-2 break-words\" data-slot=\"says\">${plain(reason?.message || reason)}</p>\n\
+      <button class=\"btn btn-sm\" name=\"reload\">Reload</button>\n\
+      <button class=\"btn btn-sm btn-ghost\" name=\"close\">Close</button>`;\n\
+    notice.onclick = (e) => {\n\
+      if (e.target.name === 'reload') location.reload();\n\
+      if (e.target.name === 'close') { notice.remove(); notice = null; }\n\
+    };\n\
+    document.documentElement.insertBefore(notice, document.body);\n\
+  };\n\
+  const uncaught = (reason) => { if (reason && (!started || reason.loading)) bootFailed(reason); };\n\
+  window.addEventListener('error', (ev) => uncaught(ev.error));\n\
+  window.addEventListener('unhandledrejection', (ev) => uncaught(ev.reason));\n\
 \n\
  \n\
 \n\
@@ -82078,8 +82085,8 @@ ${CARD}\n\
     NOT_SAVED,\n\
     clear()     { return writeSaved(''); },\n\
     prompt(msg) { showPrompt(msg); },\n\
-    bootDone()  { bootDoneCalled = true; },\n\
-    bootFailed: showBootFailed,\n\
+    bootDone()  { started = true; },\n\
+    bootFailed,\n\
 \n\
 \n\
     looksLikeToken(t) {\n\

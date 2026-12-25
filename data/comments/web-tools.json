@@ -41790,7 +41790,9 @@
 
 ["comment",[
 "The name a loaded file runs under, for its sourceURL comment: the path",
-"without a query, and nothing that could end the comment's line."
+"without a query, and nothing that could end the comment's line.",
+"`loading` marks a library file that did not arrive, which gh-auth.js says on",
+"the page when nothing catches it."
 ],[],[]],
 
 ["comment",[
@@ -42265,14 +42267,9 @@
 "and the caller hears the error. The form is drawn once, however many reads",
 "failed.",
 "",
-"Also installs a window 'unhandledrejection' handler that renders a",
-"generic \"Boot failed\" UI when a page's boot chain rejects. Gated by",
-"document.readyState === 'loading' so it only fires for failures that",
-"happen before the module top-level await settles; late rejections",
-"from click handlers etc. don't replace a running page. Pages whose",
-"boot doesn't fit that model (e.g. classic-script IIFEs that finish",
-"after DCL) can call ghAuth.bootDone() at the end of their chain to",
-"explicitly suppress the handler from that point on.",
+"Also says on the page that it did not start, or that a library file did not",
+"load, where nothing caught the error (\"A page that did not start\", below).",
+"ghAuth.bootDone() says that a page without Alpine has started.",
 "",
 "Also exposes a small window.ghAuth helper for pages that want to",
 "manage the saved token explicitly (e.g. a paste-and-reload form, or",
@@ -42325,13 +42322,13 @@
 ],[],[]],
 
 ["comment",[
-"Escaped here and not through window.esc: these two screens are what a page",
+"Escaped here and not through window.esc: the form and the notice are what a page",
 "shows when the boot chain has broken, and vanilla-bundle.js, which has it, is",
 "a link of that chain. Both land in a text node, so < and & are enough.",
 "Exempted by name in node/test/one-escape-helper.test.mjs."
 ],[],[]],
 
-["comment","A page hidden until Alpine starts is shown, since these come in its place.",[],[]],
+["comment","a page hidden until Alpine starts",[],[]],
 
 ["comment",[
 "opts.quiet suppresses the prompt takeover for that one request: callers",
@@ -42344,9 +42341,17 @@
 ],[],[]],
 
 ["comment",[
-"401/403 prompt already took over",
-"or a page's onFail handler took it"
+"── A page that did not start ──",
+"The boot chain is a module script. Chromium reports the error that ends it",
+"as an 'error' event, and a promise nothing awaits as an 'unhandledrejection',",
+"so both are heard. An uncaught error is said on the page until Alpine starts.",
+"A library file that did not load is said at any time, since part of the page",
+"is then missing. document.readyState cannot tell the two apart: it leaves",
+"'loading' before a module script runs. The notice stands above the page and",
+"replaces nothing."
 ],[],[]],
+
+["comment","the page said so itself",[],[]],
 
 ["comment",[
 "A token changed in another same-origin tab is the same account boundary.",
@@ -134013,7 +134018,9 @@
 "handler, or a handler that declines, keeps the takeover."
 ],[],[]],
 
-["comment","A script in the head can fail before the parser reaches <body>.",[],[]]
+["comment","── A page that did not start ───────────────────────────────────────────────",[],[]],
+
+["comment","as it is once a module script awaits anything",[],[]]
 ]],
 ["node/test/gh-blob-inflight.test.mjs",[
 ["header",[
