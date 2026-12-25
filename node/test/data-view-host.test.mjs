@@ -14,7 +14,7 @@ window.ViewRegistry.loadAsset = async () => {};
 const root = window.document.getElementById('surface');
 let mounted;
 let answer = '# Addressed\n';
-const gh = fakeGH({ files: { 'other/repo@content-branch:docs/readme.md': () => answer } });
+const gh = fakeGH({ files: { 'other/repo@content-branch:docs/readme.md': () => answer, 'other/repo:old/notes.md': '# Notes\n' } });
 window.GH = gh.GH;
 const loader = new gh.GH({ token: 'tok' });
 async function mount(opts) {
@@ -35,6 +35,14 @@ test('an addressed file mounts the real viewer directly and preserves its conten
   assert.equal(viewer.fileContext.ref, 'content-branch');
   assert.equal(seen[0].ref, 'content-branch');
   assert.match(root.textContent, /Addressed/);
+});
+
+test('an address that names no branch is read at the repository\'s own default one', async () => {
+  gh.requests.length = 0;
+  await mount({ src: 'other/repo:old/notes.md' });
+  assert.match(root.textContent, /Notes/);
+  const reads = gh.requests.filter(r => r.path === 'contents/old/notes.md');
+  assert.deepEqual(reads.map(r => r.query.ref), [undefined], 'GitHub picks the branch where the request names none');
 });
 
 test('an envelope retains notes, item selection, and local identity for inline items', async () => {
