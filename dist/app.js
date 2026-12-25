@@ -34775,7 +34775,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -34824,8 +34823,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
   const NON_STANDING_ICON = 'ph-terminal-window';\n\
   const sessionEmoji = (key) => { try { return window.Lists?.sessionEmoji?.(key) || ''; } catch { return ''; } };\n\
- \n\
-  const MAX_MARKS = 6;\n\
+\n\
+  const MAX_MARKS = 4;\n\
   const STATUS_MARK = {\n\
     seed: { icon: 'ph-grains', cls: 'text-success', label: 'Seed' },\n\
     draft: { icon: 'ph-paper-plane-tilt', cls: 'text-info', label: 'Draft' },\n\
@@ -34846,7 +34845,7 @@ document.addEventListener('alpine:init', function () {\n\
   const shutKeep = (shut) => { try { localStorage.setItem(SHUT_KEY, JSON.stringify(shut)); } catch {} };\n\
 \n\
   document.addEventListener('alpine:init', () => Alpine.data('inquiries', () => ({\n\
-    description: 'Inquiries view: the inquiry records in inquiries/, seeds, drafts and open by default (closed and dropped excluded via the Status pill filter badge, any facet grouped or filtered in place), each by latest action, most recent first, each row giving its program, the sessions that addressed it, date of latest action, title, questions by state and open calls, beside the selected record rendered in full.',\n\
+    description: 'Inquiries view: the inquiry records in inquiries/, seeds, drafts and open by default (closed and dropped excluded via the Status pill filter badge, any facet grouped or filtered in place), each by latest action, most recent first, each row giving its program, the sessions that addressed it, question count, opening date and span, and title, beside the selected record rendered in full.',\n\
     rows: [], loading: true, err: '', ref: 'main', sel: '',\n\
     status: STATUS_DEFAULT, program: '', subject: '',\n\
     by: ['status'],\n\
@@ -35187,64 +35186,20 @@ document.addEventListener('alpine:init', function () {\n\
         + `<i class=\"${warn ? 'ph-fill' : 'ph'} ${icon} text-base${warn ? '' : ' opacity-70'}\" aria-hidden=\"true\"></i>${n}</button>`;\n\
     },\n\
 \n\
-\n\
-\n\
-    questionDots(r) {\n\
-      const R = window.InquiryRecords, rec = READ.get(r.id)?.text === TEXT.get(r.id) ? READ.get(r.id)?.rec : null;\n\
-      const states = rec ? rec.questions.map((q) => R.questionState(rec, q.n)) : Array(r.questions || 0).fill('');\n\
-      if (!states.length) return '';\n\
-      const n = {};\n\
-      for (const s of states) if (s) n[s] = (n[s] || 0) + 1;\n\
-      const label = states.length + (states.length === 1 ? ' question' : ' questions')\n\
-        + (rec ? ': ' + Object.keys(R.QSTATE).filter((s) => n[s]).map((s) => n[s] + ' ' + R.QSTATE[s].label).join(', ') : '');\n\
-      return `<button type=\"button\" data-row-card=\"questions\" aria-label=\"${esc(label)}\" class=\"flex h-6 flex-none cursor-pointer items-center gap-1 rounded px-1 -ml-1 hover:bg-base-200\">`\n\
-        + states.map((s) => `<span class=\"size-2.5 flex-none rounded-full border-[1.5px] ${(R.QSTATE[s] || R.QSTATE.open).mark}\"></span>`).join('') + `</button>`;\n\
-    },\n\
-\n\
- \n\
-    readStates() {\n\
-      if (this._reading) return;\n\
-      this._reading = true;\n\
-      const step = () => {\n\
-        const until = performance.now() + 12;\n\
-        let left = null;\n\
-        if (this._host?.isConnected) for (const id of this.ids) {\n\
-          const r = this.rowOf(id);\n\
-          if (!r?.questions || !TEXT.has(id) || READ.get(id)?.text === TEXT.get(id)) continue;\n\
-          if (performance.now() > until) { left = id; break; }\n\
-          this.recOf(r);\n\
-          const el = this.el('list')?.querySelector('[data-inq=\"' + CSS.escape(id) + '\"] [data-row-card=\"questions\"]');\n\
-          if (el) el.outerHTML = this.questionDots(r);\n\
-        }\n\
-        if (left) setTimeout(step, 30); else this._reading = false;\n\
-      };\n\
-      setTimeout(step, 30);\n\
-    },\n\
-\n\
  \n\
 \n\
-\n\
-\n\
-    othersOf(list) {\n\
-      const own = list.filter((x) => x.role).slice(0, MAX_MARKS);\n\
-      return { own, others: list.filter((x) => !own.includes(x)) };\n\
-    },\n\
     sessionMarks(r) {\n\
       const list = this.sessionsOf(r);\n\
       if (!list.length) return '';\n\
-      const { own: shown, others } = this.othersOf(list);\n\
-      const tent = others.find((x) => !x.role)?.emoji;\n\
-      const said = others.length + (shown.length ? ' other' : '') + (others.length === 1 ? ' session' : ' sessions') + ' addressed the record';\n\
+      const shown = list.slice(0, MAX_MARKS), more = list.length - shown.length;\n\
       return `<span class=\"flex flex-none items-center gap-0.5\" data-part=\"sessions\">` + shown.map((x) => {\n\
         const label = (x.keeper ? 'Keeps the record: ' : 'Addressed the record: ') + x.title;\n\
         const glyph = x.emoji ? `<span class=\"text-[13px] leading-none\">${esc(x.emoji)}</span>`\n\
           : `<i class=\"ph ${x.icon} text-[17px] text-base-content/60\" aria-hidden=\"true\"></i>`;\n\
         return `<button type=\"button\" data-row-card=\"session\" data-who=\"${esc(x.key)}\" aria-label=\"${esc(label)}\"`\n\
           + ` class=\"inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded hover:bg-base-200${x.keeper ? '' : ' opacity-80'}\">${glyph}</button>`;\n\
-      }).join('') + (others.length ? `<button type=\"button\" data-row-card=\"sessions\" aria-label=\"${esc(said)}\"`\n\
-          + ` class=\"inline-flex h-6 flex-none cursor-pointer items-center gap-0.5 rounded px-1 font-mono text-sm tabular-nums text-base-content/60 hover:bg-base-200 hover:text-primary\">`\n\
-          + (tent ? `<span class=\"text-[13px] leading-none opacity-80\" aria-hidden=\"true\">${esc(tent)}</span>` : `<i class=\"ph ${NON_STANDING_ICON} text-base opacity-70\" aria-hidden=\"true\"></i>`)\n\
-          + `${others.length}</button>` : '') + `</span>`;\n\
+      }).join('') + (more ? `<button type=\"button\" data-row-card=\"sessions\" aria-label=\"${esc(list.length + ' sessions')}\"`\n\
+          + ` class=\"flex-none cursor-pointer font-mono text-xs tabular-nums text-base-content/60 hover:text-primary\">+${more}</button>` : '') + `</span>`;\n\
     },\n\
 \n\
 \n\
@@ -35278,8 +35233,8 @@ document.addEventListener('alpine:init', function () {\n\
         + `<i class=\"ph ${icon} self-center text-base text-base-content/50\" aria-hidden=\"true\"></i><span class=\"font-mono font-semibold tabular-nums\">${n}</span>`\n\
         + `<span class=\"whitespace-nowrap text-sm text-base-content/70\">${unit}</span></div>`;\n\
       if (kind === 'session' || kind === 'sessions') {\n\
-        const all = this.sessionsOf(r), list = kind === 'session' ? all.filter((x) => x.key === who) : this.othersOf(all).others;\n\
-        return headOf('ph-users-three', list.length, kind === 'session' ? (list[0]?.keeper ? 'keeps the record' : 'addressed the record') : list.length === 1 ? 'session' : 'sessions')\n\
+        const all = this.sessionsOf(r), list = kind === 'session' ? all.filter((x) => x.key === who) : all;\n\
+        return headOf('ph-users-three', list.length, kind === 'session' ? (list[0]?.keeper ? 'keeps the record' : 'addressed the record') : 'sessions')\n\
           + `<ul class=\"flex flex-col py-1\">` + list.map((x) => this.sessionLine(x)).join('') + `</ul>`;\n\
       }\n\
       if (kind === 'questions') {\n\
@@ -35711,7 +35666,6 @@ document.addEventListener('alpine:init', function () {\n\
         const curIds = this.ids;\n\
         const idsKey = curIds.join('\\0');\n\
         this.el('list').innerHTML = this.listHtml();\n\
-        this.readStates();\n\
         if (!this._swiper) this.mount();\n\
         else if (this._lastIdsKey === idsKey && typeof this._swiper.paint === 'function') this._swiper.paint();\n\
         else this._swiper.mount();\n\
@@ -35729,13 +35683,13 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
 \n\
  \n\
- \n\
+\n\
     programMark(name, size = 'size-5', say = '') {\n\
       const p = this.progs[name], src = p ? window.Programs?.iconSrc(p) : '';\n\
-      if (!name) return `<span class=\"${size} flex-none\"></span>`;\n\
-      const tip = say || p?.label || name;\n\
+      const tip = say || (name ? p?.label || name : 'No program');\n\
       const glyph = src ? `<img src=\"${esc(src)}\" alt=\"\" class=\"block ${size}\">`\n\
-        : `<i class=\"ph ${p?.icon || 'ph-folders'} text-lg text-base-content/50\"></i>`;\n\
+        : name ? `<i class=\"ph ${p?.icon || 'ph-folders'} text-lg text-base-content/50\"></i>`\n\
+        : `<i class=\"ph ph-circle-dashed text-lg text-base-content/25\"></i>`;\n\
       return `<span class=\"relative inline-flex ${size} flex-none items-center justify-center\" data-title-tip=\"${esc(tip)}\" aria-label=\"${esc(tip)}\">${glyph}</span>`;\n\
     },\n\
  \n\
@@ -35769,20 +35723,19 @@ document.addEventListener('alpine:init', function () {\n\
       }\n\
       return esc(v);\n\
     },\n\
-    subjectIcon(sj) { return sj?.kind === 'view' ? 'ph-app-window' : sj?.kind === 'page' ? 'ph-file-html' : ''; },\n\
+    subjectIcon(sj) { return sj?.kind === 'view' ? 'ph-app-window' : sj?.kind === 'page' ? 'ph-file-html' : 'ph-circle-dashed'; },\n\
 \n\
     subjectFlair(r) {\n\
       const sj = window.InquiryRecords?.subject(r.subject);\n\
       if (!sj) return '';\n\
       const tip = (sj.kind === 'view' ? 'About the ' + sj.target + ' view' : 'About ' + sj.target);\n\
-      return `<span class=\"flex min-w-0 items-center gap-0.5 truncate text-sm text-base-content/60\" data-subject=\"${esc(r.subject)}\" data-title-tip=\"${esc(tip)}\">`\n\
+      return `<span class=\"flex min-w-0 max-w-[30%] flex-none items-center gap-0.5 truncate text-sm text-base-content/60\" data-subject=\"${esc(r.subject)}\" data-title-tip=\"${esc(tip)}\">`\n\
         + `<i class=\"ph ${this.subjectIcon(sj)}\" aria-hidden=\"true\"></i><span class=\"truncate\">${esc(sj.label)}</span></span>`;\n\
     },\n\
+\n\
+\n\
  \n\
-\n\
  \n\
-\n\
-\n\
 \n\
     rowHtml(r, nested = false) {\n\
       const done = r.status === 'closed' || r.status === 'dropped';\n\
@@ -35790,33 +35743,39 @@ document.addEventListener('alpine:init', function () {\n\
       const byProg = this.by.includes('program');\n\
       const mark = byProg ? '' : `<span class=\"flex flex-none${done ? ' opacity-40 grayscale' : ''}\">${this.programMark(r.program, 'size-5')}</span>`;\n\
       const who = this.sessionMarks(r);\n\
+      const qs = r.questions ? this.flairHtml('questions', 'ph-question', r.questions, r.questions + (r.questions === 1 ? ' question' : ' questions')) : '';\n\
       const said = this.callsSaid(r);\n\
       const calls = said ? this.flairHtml('calls', 'ph-scales', said.count, said.tip, true) : '';\n\
-      const inset = byProg ? '' : 'pl-[1.875rem] ';\n\
-      const flair = this.questionDots(r) + calls + (this.by.includes('subject') ? '' : this.subjectFlair(r)) + who;\n\
       return `<div data-inq=\"${esc(r.id)}\" tabindex=\"-1\" data-part=\"item\"`\n\
-        + ` class=\"cursor-pointer border-b border-base-200 ${nested ? 'pl-7 pr-3' : 'px-3'} py-1.5 hover:bg-base-200/60 aria-selected:bg-primary/10 [content-visibility:auto] [contain-intrinsic-size:auto_6rem]\">`\n\
+        + ` class=\"cursor-pointer border-b border-base-200 ${nested ? 'pl-7 pr-3' : 'px-3'} py-1.5 hover:bg-base-200/60 aria-selected:bg-primary/10 [content-visibility:auto] [contain-intrinsic-size:auto_4.5rem]\">`\n\
         + `<div class=\"flex items-center gap-2.5\">${mark}`\n\
-        + `<span class=\"min-w-0 flex-1 truncate text-base font-medium${done ? ' text-base-content/50' : ''}\" data-part=\"title\">${esc(r.name)}</span>`\n\
-        + `${this.actedHtml(r)}${this.pageLink(r)}</div>`\n\
-        + `<div class=\"mt-0.5 line-clamp-2 ${inset}text-sm leading-snug text-base-content/60\" data-part=\"summary\">${esc(r.title)}</div>`\n\
-        + `<div class=\"mt-0.5 flex min-h-6 min-w-0 items-center gap-2.5 ${inset}\" data-part=\"flair\">${flair}</div></div>`;\n\
+        + `<span class=\"min-w-0 truncate text-base font-medium${done ? ' text-base-content/50' : ''}\" data-part=\"title\">${esc(r.name)}</span>`\n\
+        + qs + (this.by.includes('subject') ? '' : this.subjectFlair(r)) + calls + who\n\
+        + `<span class=\"flex-1\"></span>${this.spanHtml(r)}${this.pageLink(r)}</div>`\n\
+        + `<div class=\"mt-0.5 line-clamp-2 ${byProg ? '' : 'pl-[1.875rem] '}text-sm leading-snug text-base-content/60\" data-part=\"summary\">${esc(r.title)}</div></div>`;\n\
     },\n\
 \n\
 \n\
     pageHref(r) { return 'https://mehrlander.github.io/web-tools/pages/inquiry.html#id=' + encodeURIComponent(r.id); },\n\
     pageLink(r, label = false) {\n\
-      const tip = 'Inquiry page';\n\
+      const tip = 'Open the inquiry page: next step, questions by state, timeline and sessions';\n\
       return `<a href=\"${esc(this.pageHref(r))}\" target=\"_blank\" rel=\"noopener\" data-inquiry-page=\"${esc(r.id)}\"`\n\
         + ` class=\"inline-flex flex-none cursor-pointer items-center gap-1 hover:text-primary${label ? '' : ' text-base-content/50'}\"`\n\
-        + `${label ? '' : ` data-title-tip=\"${esc(tip)}\" aria-label=\"${esc(tip)}\"`}><i class=\"ph ph-compass text-base\" aria-hidden=\"true\"></i>${label ? 'Inquiry page' : ''}</a>`;\n\
+        + ` data-title-tip=\"${esc(tip)}\" aria-label=\"${esc(tip)}\"><i class=\"ph ph-compass text-base\" aria-hidden=\"true\"></i>${label ? 'Inquiry page' : ''}</a>`;\n\
     },\n\
+ \n\
+ \n\
 \n\
 \n\
-\n\
-    actedHtml(r) {\n\
-      const on = window.InquiryRecords.acted(r), d = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(on);\n\
-      return d ? `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\" data-title-tip=\"${esc('Latest action ' + d[0])}\">${+d[2]}/${d[3]}</span>` : '';\n\
+    spanHtml(r) {\n\
+      const d = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(r.opened || '');\n\
+      if (!d) return '';\n\
+      const end = /^\\d{4}-\\d{2}-\\d{2}$/.test(r.closed || '') ? r.closed : new Date().toISOString().slice(0, 10);\n\
+      const ms = Date.parse(end) - Date.parse(r.opened);\n\
+      const dur = ms >= 86400000 ? (window.GH?.ago?.(Date.now() - ms) || '').replace(' ago', '') : '<1d';\n\
+      const tip = 'Opened ' + r.opened + (r.closed ? ', ' + r.status + ' ' + r.closed : '');\n\
+      return `<span class=\"flex flex-none items-center gap-1.5 font-mono text-xs tabular-nums\" data-title-tip=\"${esc(tip)}\">`\n\
+        + `<span class=\"text-base-content/40\">${+d[2]}/${d[3]}</span><span class=\"text-base-content/60\">${esc(dur)}</span></span>`;\n\
     },\n\
 \n\
 \n\
@@ -35892,7 +35851,7 @@ document.addEventListener('alpine:init', function () {\n\
       return {\n\
         id: r.id, text: TEXT.get(r.id), repo: this.registry(), ref: 'main', path: r.file, inView: true,\n\
         shared: { textOf: (id) => TEXT.get(id), callOf: (id) => CALLS.get(id) },\n\
-        headHtml: [this.callBadge(r, true), this.subjectFlair(r), this.pageLink(r, true)].filter(Boolean).join(''),\n\
+        headHtml: [this.callBadge(r, true), this.subjectFlair(r).replace('max-w-[30%] ', ''), this.pageLink(r, true)].filter(Boolean).join(''),\n\
         reader: (box, text) => this.readRecord(box, r, text),\n\
         mark: (name, tip) => (this.progs[name] ? this.programMark(name, 'size-5', tip) : ''),\n\
       };\n\
@@ -35997,7 +35956,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
-  const LIST = 320, BESIDE = 704;\n\
+  const LIST = 416, BESIDE = 704;\n\
 \n\
  \n\
   const SEEN = 'web-tools-inquiry-seen', VISIT = 1800000;\n\
@@ -36019,7 +35978,7 @@ document.addEventListener('alpine:init', function () {\n\
   };\n\
 \n\
 \n\
- \n\
+\n\
  \n\
  \n\
 \n\
@@ -36036,7 +35995,7 @@ document.addEventListener('alpine:init', function () {\n\
     opened: { icon: 'ph-seal-question', cls: 'text-base-content/60' },\n\
     log: { icon: 'ph-note-pencil', cls: 'text-base-content/60' },\n\
     position: { icon: 'ph-chat-centered-text', cls: 'text-sky-700' },\n\
-    decision: { icon: 'ph-gavel', cls: 'text-indigo-600' },\n\
+    decision: { icon: 'ph-gavel', cls: 'text-amber-600' },\n\
     pr: { icon: 'ph-git-pull-request', cls: 'text-emerald-600' },\n\
     merged: { icon: 'ph-git-merge', cls: 'text-violet-600' },\n\
     prclosed: { icon: 'ph-git-pull-request', cls: 'text-rose-600' },\n\
@@ -36111,9 +36070,8 @@ document.addEventListener('alpine:init', function () {\n\
   <template x-if=\"rec\">\n\
 \n\
 \n\
-\n\
-  <div class=\"flex min-h-0 flex-col overflow-hidden\" :class=\"solo() ? '@max-3xl:overflow-y-auto' : ''\" :style=\"fit ? 'height:' + fit + 'px' : ''\" data-part=\"frame\">\n\
-    <header class=\"flex-none border-b border-base-300 bg-base-100 px-4 pt-3 pb-2 @5xl:px-6\" :class=\"fills() ? '@max-3xl:hidden' : ''\" data-part=\"head\">\n\
+  <div class=\"flex min-h-0 flex-col overflow-hidden\" :style=\"fit ? 'height:' + fit + 'px' : ''\" data-part=\"frame\">\n\
+    <header class=\"flex-none border-b border-base-300 bg-base-100 px-4 pt-3 pb-2 @5xl:px-6\" :class=\"at().key ? '@max-3xl:hidden' : ''\" data-part=\"head\">\n\
       <div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70 @max-md:gap-x-2\">\n\
         <span class=\"inline-flex items-center gap-1 font-medium\" :class=\"status().cls\"><i class=\"ph text-base\" :class=\"status().icon\"></i><span x-text=\"status().label\"></span>\n\
           <span x-show=\"rec.front.closed\" class=\"font-normal\" x-text=\"rec.front.closed\"></span></span>\n\
@@ -36146,18 +36104,16 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-    <div class=\"relative flex min-h-0 grow flex-col\" :class=\"solo() ? '@max-3xl:shrink-0' : ''\">\n\
-    <div class=\"flex min-h-0 grow flex-col overflow-y-auto @3xl:overflow-hidden\" :class=\"fills() ? '@max-3xl:overflow-hidden' : solo() ? '@max-3xl:shrink-0 @max-3xl:overflow-visible' : ''\">\n\
+    <div class=\"relative flex min-h-0 grow flex-col\">\n\
+    <div class=\"flex min-h-0 grow flex-col overflow-y-auto @3xl:overflow-hidden\" :class=\"at().key ? '@max-3xl:overflow-hidden' : ''\">\n\
 \n\
-      <div class=\"grid min-h-0 grow grid-cols-[minmax(0,1fr)]\"\n\
-           :class=\"solo() ? '@max-3xl:shrink-0 @3xl:grid-rows-[auto_minmax(0,1fr)]'\n\
-             : '@3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl:grid-rows-[minmax(0,1fr)] @5xl:grid-cols-[20rem_minmax(0,1fr)]' + (fills() ? ' @max-3xl:grid-rows-[minmax(0,1fr)]' : ' @max-3xl:shrink-0')\">\n\
-\n\
+      <div class=\"grid min-h-0 grow grid-cols-[minmax(0,1fr)] @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl:grid-rows-[minmax(0,1fr)] @5xl:grid-cols-[26rem_minmax(0,1fr)]\"\n\
+           :class=\"at().key ? '@max-3xl:grid-rows-[minmax(0,1fr)]' : ''\">\n\
 \n\
 \n\
 \n\
-        <main class=\"flex min-h-0 min-w-0 flex-col px-2.5 @5xl:px-4\" data-part=\"questions\"\n\
-              :class=\"solo() ? 'border-b border-base-200' : 'pt-1.5 @3xl:border-r @3xl:border-base-300' + (fills() ? ' @max-3xl:hidden' : '')\">\n\
+        <main class=\"flex min-h-0 min-w-0 flex-col px-2.5 pt-1.5 @3xl:border-r @3xl:border-base-300 @5xl:px-4\" data-part=\"questions\"\n\
+              :class=\"at().key ? '@max-3xl:hidden' : ''\">\n\
           <div class=\"min-h-0 @3xl:overflow-y-auto [scrollbar-width:thin]\" data-part=\"lines\">\n\
             <template x-for=\"qu in rec.questions\" :key=\"qu.n\">\n\
               <button type=\"button\" :id=\"'q' + qu.n\" :data-row=\"'q' + qu.n\" data-part=\"question\" @click=\"pick(qu.n)\" :aria-current=\"at().key === 'q' + qu.n\"\n\
@@ -36170,7 +36126,7 @@ document.addEventListener('alpine:init', function () {\n\
               </button>\n\
             </template>\n\
           </div>\n\
-          <div class=\"flex flex-none flex-wrap gap-1 py-1.5\" :class=\"solo() ? '' : 'mt-1 border-t border-base-200'\" data-part=\"parts\">\n\
+          <div class=\"mt-1 flex flex-none flex-wrap gap-1 border-t border-base-200 py-1.5\" data-part=\"parts\">\n\
             <template x-for=\"p in parts()\" :key=\"p.key\">\n\
               <button type=\"button\" :data-row=\"p.key\" @click=\"open({ key: p.key })\" :aria-current=\"at().key === p.key\"\n\
                       class=\"inline-flex h-7 cursor-pointer items-center gap-1 rounded-field px-2 text-sm hover:bg-base-200 @max-3xl:h-11\"\n\
@@ -36184,7 +36140,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
         <article class=\"flex min-h-0 min-w-0 flex-col\" :class=\"at().key ? '' : '@max-3xl:hidden'\" data-part=\"detail\" data-at=\"inquiry-question\">\n\
 \n\
-          <div x-show=\"!solo()\" class=\"flex flex-none items-center gap-1 border-b border-base-200 px-2 py-1.5 @3xl:hidden\" data-part=\"numbers\">\n\
+          <div class=\"flex flex-none items-center gap-1 border-b border-base-200 px-2 py-1.5 @3xl:hidden\" data-part=\"numbers\">\n\
             <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square flex-none\" @click=\"back()\" aria-label=\"Back to the questions\"><i class=\"ph ph-arrow-left text-xl\"></i></button>\n\
             <div class=\"flex min-w-0 flex-1 gap-1.5 overflow-x-auto p-1 [scrollbar-width:none]\">\n\
               <template x-for=\"x in rec.questions\" :key=\"x.n\">\n\
@@ -36193,7 +36149,7 @@ document.addEventListener('alpine:init', function () {\n\
               </template>\n\
             </div>\n\
           </div>\n\
-          <div x-show=\"!solo()\" class=\"flex flex-none items-start gap-2 border-b border-base-200 px-4 py-2.5 @5xl:px-6\">\n\
+          <div class=\"flex flex-none items-start gap-2 border-b border-base-200 px-4 py-2.5 @5xl:px-6\">\n\
             <template x-if=\"at().qu\"><span class=\"flex size-8 flex-none @max-3xl:hidden items-center justify-center rounded-full border-2 font-mono text-sm font-semibold tabular-nums\" :class=\"qstate(at().qu.n).dot\" x-text=\"at().qu.n\"></span></template>\n\
             <div class=\"flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 pt-0.5\">\n\
               <h2 class=\"text-lg font-semibold leading-snug\" x-html=\"at().qu ? plainTitle(at().qu) : (parts().find((p) => p.key === at().key)?.label || '')\"></h2>\n\
@@ -36223,8 +36179,8 @@ document.addEventListener('alpine:init', function () {\n\
                 <div class=\"flex flex-col\">\n\
                 <div :class=\"waits(at().qu) ? 'order-last' : ''\">\n\
                 <template x-for=\"(d, i) in rec.decisions.filter((d) => d.qs.includes(at().qu.n)).sort((a, b) => a.pending - b.pending)\" :key=\"'d' + i\">\n\
-                  <div class=\"mt-3 flex gap-2 rounded px-3 py-2\" :class=\"d.pending ? 'bg-amber-50' : 'bg-indigo-50'\">\n\
-                    <i class=\"mt-1.5 flex-none\" :class=\"d.pending ? 'ph-fill ph-scales text-amber-600' : 'ph ph-gavel text-indigo-600'\"></i><div class=\"min-w-0\"><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(d.date)\"></span> <span x-html=\"rich(undated(d.text))\"></span></div>\n\
+                  <div class=\"mt-3 flex gap-2 rounded bg-amber-50 px-3 py-2\">\n\
+                    <i class=\"mt-1.5 flex-none text-amber-600\" :class=\"d.pending ? 'ph-fill ph-scales' : 'ph ph-gavel'\"></i><div class=\"min-w-0\"><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(d.date)\"></span> <span x-html=\"rich(undated(d.text))\"></span></div>\n\
                   </div>\n\
                 </template>\n\
                 </div>\n\
@@ -36293,8 +36249,6 @@ document.addEventListener('alpine:init', function () {\n\
               </div>\n\
             </template>\n\
 \n\
-            <template x-if=\"at().key === 'prior'\"><div data-part=\"prior\" x-html=\"md(rec.prior)\"></div></template>\n\
-\n\
             <template x-if=\"at().key === 'positions'\">\n\
               <div>\n\
                 <template x-for=\"(p, i) in allPositions()\" :key=\"p.i\">\n\
@@ -36341,7 +36295,7 @@ document.addEventListener('alpine:init', function () {\n\
                 </template>\n\
                 <template x-for=\"(d, i) in rec.decisions\" :key=\"i\">\n\
                   <div class=\"flex gap-2\">\n\
-                    <i class=\"mt-1.5 flex-none\" :class=\"d.pending ? 'ph-fill ph-scales text-amber-600' : 'ph ph-gavel text-indigo-600'\"></i>\n\
+                    <i class=\"mt-1.5 flex-none text-amber-600\" :class=\"d.pending ? 'ph-fill ph-scales' : 'ph ph-gavel'\"></i>\n\
                     <div class=\"min-w-0\"><div x-html=\"md(d.text)\"></div>\n\
                       <span x-show=\"qRefs(d.qs).length\" class=\"inline-flex gap-1 align-middle\"><template x-for=\"n in qRefs(d.qs)\" :key=\"n\">\n\
                         <button type=\"button\" class=\"badge badge-sm cursor-pointer border font-mono\" :class=\"qstate(n).pill\" @click=\"pick(n)\" x-text=\"'Q' + n\"></button></template></span>\n\
@@ -36515,7 +36469,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
     <section x-show=\"['closed', 'dropped'].includes(rec.status) ? rec.log.length : rec.next\" data-part=\"next\"\n\
              class=\"flex flex-none items-center gap-3 border-t border-l-4 py-1.5 pr-20 pl-3 @5xl:pl-5\"\n\
-             :class=\"(['closed', 'dropped'].includes(rec.status) ? 'border-base-300 bg-base-200/50' : nextTone().box) + (fills() ? ' @max-3xl:hidden' : '')\">\n\
+             :class=\"(['closed', 'dropped'].includes(rec.status) ? 'border-base-300 bg-base-200/50' : nextTone().box) + (at().key ? ' @max-3xl:hidden' : '')\">\n\
       <div class=\"max-h-18 min-w-0 flex-1 overflow-y-auto text-base leading-6 @3xl:max-h-12 [scrollbar-width:thin] [&_a]:link\" :data-title-tip=\"nextWhen()\">\n\
         <span class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"['closed', 'dropped'].includes(rec.status) ? status().label + (rec.front.closed ? ' ' + rec.front.closed : '') : 'Next'\"></span>\n\
         <template x-for=\"(a, i) in ['closed', 'dropped'].includes(rec.status) ? [] : holders()\" :key=\"i\">\n\
@@ -37292,7 +37246,6 @@ document.addEventListener('alpine:init', function () {\n\
       const r = this.rec, calls = this.callList().length;\n\
       return [\n\
         { key: 'goal', label: 'Goal', icon: 'ph-target', n: '', on: r.goal || r.intro || r.standing },\n\
-        { key: 'prior', label: 'Prior discussion', icon: 'ph-quotes', n: '', on: r.prior },\n\
         { key: 'positions', label: 'Positions', icon: 'ph-chat-centered-text', n: r.positions.length, on: r.positions.length },\n\
         { key: 'whole', label: 'General', icon: 'ph-chats', n: this.unplaced().length, on: this.unplaced().length },\n\
         { key: 'decisions', label: 'Decisions', icon: 'ph-gavel', n: r.decisions.length + calls, on: r.decisions.length + calls },\n\
@@ -37302,25 +37255,16 @@ document.addEventListener('alpine:init', function () {\n\
       ].filter((p) => p.on);\n\
     },\n\
 \n\
- \n\
- \n\
+\n\
     at() {\n\
       if (this.part) return { key: this.part, qu: null };\n\
       const qs = this.rec?.questions || [], hit = qs.find((x) => x.n === this.q);\n\
       if (hit) return { key: 'q' + hit.n, qu: hit };\n\
-      if (this.solo()) {\n\
-        const has = this.parts().map((p) => p.key);\n\
-        return { key: ['positions', 'prior', 'goal'].find((k) => has.includes(k)) || has[0] || '', qu: null };\n\
-      }\n\
       if (!this.wide) return { key: '', qu: null };\n\
       const settled = (x) => ['decided', 'landed'].includes(window.InquiryRecords.questionState(this.rec, x.n, (p) => this.merged(p)));\n\
       const qu = qs.find((x) => this.waits(x)) || qs.find((x) => !settled(x)) || qs[0];\n\
-      return qu ? { key: 'q' + qu.n, qu } : { key: '', qu: null };\n\
+      return qu ? { key: 'q' + qu.n, qu } : { key: this.rec?.positions.length ? 'positions' : 'goal', qu: null };\n\
     },\n\
-\n\
-    solo() { return !!this.rec && !this.rec.questions.length; },\n\
-\n\
-    fills() { return !!this.at().key && !this.solo(); },\n\
     rows() { return [...this.rec.questions.map((x) => ({ key: 'q' + x.n, n: x.n })), ...this.parts().map((p) => ({ key: p.key }))]; },\n\
     place() { const r = this.rows(), i = r.findIndex((x) => x.key === this.at().key); return { i, n: r.length }; },\n\
     step(d) { const r = this.rows(), to = r[this.place().i + d]; if (to) this.open(to); },\n\
@@ -37328,7 +37272,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
     open({ n = null, key = '' }) {\n\
-      const first = !this.wide && !this.solo() && this.q === null && !this.part;\n\
+      const first = !this.wide && this.q === null && !this.part;\n\
       if (first && !this.opts.inView && /^https?:$/.test(location.protocol)) history.pushState({ ...(history.state || {}), inquiryRow: true }, '', location.href);\n\
       this.q = n; this.part = n !== null ? '' : key; this.pane = 'questions';\n\
       this.opts.onState?.({ q: String(n ?? ''), pane: '' });\n\
@@ -97229,7 +97173,7 @@ window.__trafficViewRegistered = true;\n\
     });\n\
   };\n\
 \n\
-  window.UserCallForm = { linkOf, prFacts, postAnswer, prOf, fillPeek, openBranchDeck, branchUrl, answerDoc, releaseCall };\n\
+  window.UserCallForm = { THEN, linkOf, prFacts, postAnswer, prOf, fillPeek, openBranchDeck, branchUrl, answerDoc, releaseCall };\n\
   if (window.Alpine?.directive) register();\n\
   else document.addEventListener('alpine:init', register);\n\
 })();\n\
@@ -104056,6 +104000,32 @@ else document.addEventListener('alpine:init', registerViewer);\n\
 \n\
 \n\
 \n\
+                          <template x-if=\"r.kind === 'call' && r.c.open && adjOpen[r.c.id]\">\n\
+                            <div class=\"flex flex-col gap-2\" data-waiting-adjust>\n\
+                              <textarea x-model=\"adjText[r.c.id]\" rows=\"2\" :disabled=\"!!sending[r.c.id]\"\n\
+                                        x-init=\"$nextTick(() => $el.focus({ preventScroll: true }))\"\n\
+                                        class=\"textarea textarea-bordered w-full text-base leading-snug\"\n\
+                                        placeholder=\"What should change?\" aria-label=\"What should change?\"></textarea>\n\
+                              <div class=\"flex flex-wrap items-center gap-2\">\n\
+                                <div role=\"radiogroup\" aria-label=\"Then\" class=\"flex flex-wrap gap-1.5\">\n\
+                                  <template x-for=\"t in (ucf?.THEN || [])\" :key=\"t.k\">\n\
+                                    <button type=\"button\" role=\"radio\" :aria-checked=\"String(thenOf(r.c) === t.k)\" :data-then=\"t.k\" @click=\"adjThen[r.c.id] = t.k\"\n\
+                                            class=\"btn btn-sm btn-ghost gap-1.5 border\" :class=\"thenOf(r.c) === t.k ? 'border-primary/50 bg-primary/10 text-primary' : 'border-base-300'\">\n\
+                                      <i class=\"ph\" :class=\"t.icon\"></i><span x-text=\"t.label\"></span></button>\n\
+                                  </template>\n\
+                                </div>\n\
+                                <button type=\"button\" class=\"btn btn-sm btn-primary shrink-0 gap-1.5\" data-waiting-adjust-send\n\
+                                        :disabled=\"!(adjText[r.c.id] || '').trim() || !!sending[r.c.id]\"\n\
+                                        @click=\"answer(r.c, 'Adjust', adjText[r.c.id], thenOf(r.c))\">\n\
+                                  <span x-show=\"sending[r.c.id] === 'Adjust'\" class=\"loading loading-spinner loading-xs\"></span>\n\
+                                  <i x-show=\"sending[r.c.id] !== 'Adjust'\" class=\"ph ph-paper-plane-tilt\"></i><span>Send</span></button>\n\
+                              </div>\n\
+                              <p class=\"text-sm leading-snug text-base-content/70\" x-text=\"(ucf?.THEN || []).find((t) => t.k === thenOf(r.c))?.hint || ''\"></p>\n\
+                            </div>\n\
+                          </template>\n\
+\n\
+\n\
+\n\
                           <template x-if=\"r.kind === 'call' && r.c.open && askOpen[r.c.id]\">\n\
                             <div class=\"flex flex-col gap-2\" data-waiting-ask>\n\
                               <textarea x-model=\"questions[r.c.id]\" rows=\"2\" :disabled=\"geminiBusy(r.c)\"\n\
@@ -104087,13 +104057,13 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                             <div class=\"flex flex-wrap items-center gap-2\" data-waiting-answer-row>\n\
                               <template x-for=\"o in answersOf(r.c)\" :key=\"o\">\n\
                                 <button type=\"button\" data-waiting-answer-btn :data-option=\"o\" :disabled=\"!!sending[r.c.id]\" @click=\"tapAnswer(r.c, o)\"\n\
-                                        class=\"btn btn-sm gap-1.5 shrink-0\" :class=\"answerClass(r.c, o)\" :data-title-tip=\"answerTip(r.c, o)\">\n\
+                                        class=\"btn btn-sm gap-1.5 max-w-full\" :class=\"answerClass(r.c, o)\" :aria-expanded=\"isAdjust(r.c, o) ? String(!!adjOpen[r.c.id]) : null\" :data-title-tip=\"answerTip(r.c, o)\">\n\
                                   <span x-show=\"sending[r.c.id] === o\" class=\"loading loading-spinner loading-xs\"></span>\n\
                                   <i x-show=\"sending[r.c.id] !== o && !!answerIcon(r.c, o)\" class=\"ph\" :class=\"answerIcon(r.c, o)\"></i>\n\
-                                  <span x-text=\"isArmed(r.c, o) ? 'Confirm' : o\"></span>\n\
+                                  <span class=\"truncate max-w-80\" x-text=\"answerLabel(r.c, o)\"></span>\n\
                                 </button>\n\
                               </template>\n\
-                              <template x-if=\"r.c.kind !== 'merge' || r.c.consultation\">\n\
+                              <template x-if=\"(r.c.kind !== 'merge' || r.c.consultation) && !adjOpen[r.c.id]\">\n\
                                 <div class=\"flex min-w-0 grow basis-40 items-center gap-1\" :class=\"answersOf(r.c).length > 1 && 'max-sm:hidden'\" data-waiting-note-inline>\n\
                                   <input type=\"text\" x-model=\"notes[r.c.id]\" class=\"input input-sm input-bordered min-w-0 grow\"\n\
                                          :placeholder=\"r.c.consultation ? 'Add a comment' : 'A note, with your answer or on its own'\">\n\
@@ -104105,7 +104075,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                                 </div>\n\
                               </template>\n\
                               <button type=\"button\" data-waiting-note @click=\"noteOpen[r.c.id] = !noteOpen[r.c.id]\"\n\
-                                      x-show=\"r.c.kind === 'merge' || answersOf(r.c).length > 1\"\n\
+                                      x-show=\"r.c.kind === 'merge' || (answersOf(r.c).length > 1 && !adjOpen[r.c.id])\"\n\
                                       class=\"btn btn-sm btn-ghost btn-square\" :class=\"[noteOpen[r.c.id] && 'btn-active', r.c.kind !== 'merge' && 'sm:hidden']\"\n\
                                       :aria-label=\"r.c.kind === 'merge' ? 'Message instead' : 'Add a note'\"\n\
                                       :data-title-tip=\"r.c.kind === 'merge' ? 'A message instead of merging, or a note on the call' : 'A note with your answer, or on its own'\">\n\
@@ -104167,7 +104137,23 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                               <i class=\"ph\" :class=\"t.icon\"></i><span x-text=\"t.label\"></span></span>\n\
                           </template>\n\
                         </div>\n\
-                        <p x-show=\"r.c.brief\" class=\"text-base text-base-content/80\" x-text=\"r.c.brief\"></p>\n\
+\n\
+\n\
+\n\
+                        <template x-for=\"b in [briefOf(r.c)]\" :key=\"r.c.id\">\n\
+                          <div x-show=\"r.c.brief\" class=\"flex flex-col gap-2 text-base text-base-content/80\" data-waiting-brief>\n\
+                            <p x-show=\"b.stem\" x-text=\"b.stem\"></p>\n\
+                            <ul x-show=\"b.options.length\" class=\"flex flex-col gap-1.5\" data-waiting-options>\n\
+                              <template x-for=\"o in b.options\" :key=\"o.key\">\n\
+                                <li class=\"flex gap-2\" :class=\"o.key === b.rec && 'text-base-content'\" :data-option=\"o.key\">\n\
+                                  <span class=\"w-5 shrink-0 font-medium\" x-text=\"o.key\"></span>\n\
+                                  <span class=\"min-w-0\"><span x-text=\"o.text\"></span><i x-show=\"o.key === b.rec\" class=\"ph ph-lightbulb ml-1.5 align-[-0.1em] text-amber-600\"\n\
+                                     role=\"img\" aria-label=\"Recommended\" data-title-tip=\"Recommended\"></i></span></li>\n\
+                              </template>\n\
+                            </ul>\n\
+                            <p x-show=\"b.after\" x-text=\"b.after\"></p>\n\
+                          </div>\n\
+                        </template>\n\
                         <div x-show=\"r.c.recommend\" class=\"text-base\" data-waiting-recommend>\n\
                           <span class=\"font-medium\">Recommended:</span>\n\
                           <span x-text=\"r.c.recommend\"></span><span x-show=\"r.c.why\" class=\"text-base-content/60\" x-text=\"', since ' + r.c.why\"></span>\n\
@@ -104247,7 +104233,8 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                         <ul x-show=\"r.c.kind !== 'documentation' && matsOf(r.c).length\" class=\"flex flex-col gap-1.5 text-base\" data-waiting-materials>\n\
                           <template x-for=\"(m, i) in matsOf(r.c)\" :key=\"r.c.id + ':m' + i\">\n\
                             <li><a :href=\"m.href\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-start gap-2 hover:text-primary\">\n\
-                              <i class=\"ph mt-1 shrink-0 text-base-content/50\" :class=\"m.icon\"></i><span x-text=\"m.label\"></span></a></li>\n\
+                              <i class=\"ph mt-1 shrink-0 text-base-content/50\" :class=\"m.icon\"></i><span x-text=\"m.label\"></span></a>\n\
+                              <p x-show=\"!!m.note\" class=\"pl-6 text-base-content/60\" data-waiting-material-note x-text=\"m.note\"></p></li>\n\
                           </template>\n\
                         </ul>\n\
 \n\
@@ -104416,6 +104403,8 @@ else document.addEventListener('alpine:init', registerViewer);\n\
  \n\
 \n\
       facts: {}, sending: {}, sendErr: {}, armed: '', _armT: 0, noteOpen: {}, notes: {}, ucf: null,\n\
+      briefs: false,\n\
+      adjOpen: {}, adjText: {}, adjThen: {},\n\
       agents: {},\n\
       since: {},\n\
 \n\
@@ -104723,6 +104712,7 @@ ${CARD}\n\
         if (!U()) { this.callsErr = 'The user-calls kit did not load.'; return; }\n\
         this.loadingCalls = true; this.callsErr = ''; this.callsErrTip = '';\n\
         this.helpers().catch(() => {});\n\
+        this.readBriefs();\n\
         if (!Object.keys(this.agents).length) asJob('session index', () => this.loadAgents());\n\
         asJob('notes', () => this.loadNotes());\n\
         try {\n\
@@ -105616,7 +105606,7 @@ ${CARD}\n\
 \n\
         const caution = 'border-0 bg-warning/30 text-warning-content';\n\
         if (c.confidence === 'lean') out.push({ key: 'conf', icon: 'ph-scales', label: 'Lean', tone: caution,\n\
-          tip: 'Another option has a real case' + (c.why ? ': ' + c.why : '.') });\n\
+          tip: 'Another option has a real case.' });\n\
         if (c.reversible === false) out.push({ key: 'oneway', icon: 'ph-lock-simple', label: 'One-way', tone: caution,\n\
           tip: 'The answer cannot be cheaply undone.' });\n\
 \n\
@@ -105802,21 +105792,48 @@ ${CARD}\n\
       },\n\
  \n\
  \n\
+\n\
  \n\
-\n\
-\n\
+ \n\
 \n\
       answersOf(c) {\n\
         if (!c?.open || c.purpose === 'consultation' || c.kind === 'documentation') return [];\n\
         if (c.kind === 'merge') return this.prDone(c) ? [] : ['Merge'];\n\
         const os = this.optsOf(c), rec = c.recommend;\n\
-        if (!os.length) return rec ? ['Take'] : [];\n\
+        if (!os.length) return rec ? ['Take', 'Adjust'] : [];\n\
         return os.includes(rec) ? [rec, ...os.filter((o) => o !== rec)] : os;\n\
+      },\n\
+      isAdjust(c, o) { return o === 'Adjust' && !this.optsOf(c).length; },\n\
+      thenOf(c) { return this.adjThen[c.id] || 'go'; },\n\
+      answerLabel(c, o) {\n\
+        const take = o === 'Take' && !this.optsOf(c).length;\n\
+        return this.isArmed(c, o) ? 'Confirm' + (take ? ': ' + c.recommend : '') : take ? 'Take: ' + c.recommend : o;\n\
+      },\n\
+ \n\
+\n\
+      async readBriefs() {\n\
+        try { if (!window.InquiryRecords) await window.gh?.load?.('kits/inquiry-records.js'); } catch {}\n\
+        this.briefs = !!window.InquiryRecords;\n\
+      },\n\
+\n\
+\n\
+      briefOf(c) {\n\
+ \n\
+\n\
+        const q = this.briefs && window.InquiryRecords?.questionParts?.(c?.brief || '');\n\
+        const p = q && q.options.length && !q.route ? q : { stem: c?.brief || '', options: [], after: '' };\n\
+        const m = /^([A-J])(?=[,:.;]|$)|\\(([A-J])\\)/.exec(c?.recommend || ''), key = m && (m[1] || m[2]);\n\
+        return { ...p, rec: p.options.some((o) => o.key === key) ? key : '' };\n\
       },\n\
       armKey(c, o) { return c.id + '\\n' + o; },\n\
       isArmed(c, o) { return this.armed === this.armKey(c, o); },\n\
       tapAnswer(c, o) {\n\
         if (this.sending[c.id]) return;\n\
+        if (this.isAdjust(c, o)) {\n\
+          this.adjOpen[c.id] = !this.adjOpen[c.id]; this.noteOpen[c.id] = false; this.armed = '';\n\
+          this.helpers().catch(() => {});\n\
+          return;\n\
+        }\n\
         const k = this.armKey(c, o);\n\
         if (this.armed !== k) {\n\
           this.armed = k; clearTimeout(this._armT);\n\
@@ -105828,22 +105845,22 @@ ${CARD}\n\
       },\n\
       answerClass(c, o) {\n\
         if (this.isArmed(c, o)) return 'btn-success';\n\
-        return o === 'Merge' || o === 'Take' || o === c.recommend ? 'btn-primary' : 'btn-ghost border-base-300';\n\
+        return o === 'Merge' || (o === 'Take' && !this.adjOpen[c.id]) || o === c.recommend ? 'btn-primary' : 'btn-ghost border-base-300';\n\
       },\n\
       boardOf(c) { return window.UserCalls?.boardHref?.(c) || ''; },\n\
       answerTip(c, o) {\n\
         return o === 'Take' ? 'Take the recommendation: ' + (c.recommend || '')\n\
-          : o === 'Merge' ? 'Merge the pull request' : o === c.recommend ? 'The recommended answer' : '';\n\
+          : this.isAdjust(c, o) ? 'Say what should change' : o === 'Merge' ? 'Merge the pull request' : o === c.recommend ? 'The recommended answer' : '';\n\
       },\n\
       answerIcon(c, o) {\n\
         if (this.isArmed(c, o)) return 'ph-check-circle';\n\
  \n\
  \n\
-        return o === 'Merge' ? 'ph-git-merge' : '';\n\
+        return o === 'Merge' ? 'ph-git-merge' : this.isAdjust(c, o) ? 'ph-pencil-simple' : '';\n\
       },\n\
  \n\
 \n\
-      async answer(c, opt, note = '') {\n\
+      async answer(c, opt, note = '', then = '') {\n\
         if (!opt || c.purpose === 'consultation' || this.sending[c.id]) return;\n\
         this.sending[c.id] = opt; this.sendErr[c.id] = '';\n\
         try {\n\
@@ -105851,15 +105868,19 @@ ${CARD}\n\
           const H = await this.helpers();\n\
           if (!H) throw new Error('the call page\\'s helpers did not load');\n\
           note = String(note || '').trim();\n\
-          const entry = { answer: opt, note, at: new Date().toISOString() };\n\
+          const adj = this.isAdjust(c, opt);\n\
+          if (adj && !note) throw new Error('say what should change');\n\
+          const entry = { answer: opt, ...(adj ? { then } : {}), note, at: new Date().toISOString() };\n\
           const body = '**User call: ' + c.question + '**\\n\\nAnswer: **' + opt + '**'\n\
+            + (adj ? then === 'go' ? ', then **go**: make the change and carry on' : ', then **come back**: draft the change and file a new call before acting'\n\
+              : opt === 'Take' ? ', the recommendation: ' + c.recommend : '')\n\
             + (note ? '\\n\\n> ' + note : '') + '\\n\\n_' + (c.id || '') + ', sent from the Waiting view._';\n\
           const pr = H.prOf(c.pr);\n\
           await H.postAnswer({ repo: c._repo, ref: c._ref || 'main', path: c._path.replace(/\\.json$/, '.answers.jsonl'),\n\
                                entry, pr, comment: pr ? body : '' });\n\
           c.answers = [...(c.answers || []), entry];\n\
           c.open = false;\n\
-          this.noteOpen[c.id] = false; this.notes[c.id] = '';\n\
+          this.noteOpen[c.id] = false; this.adjOpen[c.id] = false; this.adjText[c.id] = ''; this.notes[c.id] = '';\n\
           this.syncCount();\n\
         } catch (e) { this.sendErr[c.id] = 'Not sent: ' + (e?.message || e); }\n\
         this.sending[c.id] = false;\n\
@@ -105978,7 +105999,7 @@ ${CARD}\n\
 \n\
  \n\
  \n\
-      prsLine(c) { const s = this.since[c?.id]; return s && s.known && (s.open || s.shut) ? (s.open === s.known ? s.known + ' open' : s.open + '/' + s.known + ' open') : ''; },\n\
+      prsLine(c) { const s = this.since[c?.id]; return s && s.known && (s.open || s.shut) ? (s.open === s.known ? '' : s.open + ' of ') + s.known + (s.known === 1 ? ' PR open' : ' PRs open') : ''; },\n\
       prsTip(c) {\n\
         const s = this.since[c?.id];\n\
         return !s ? '' : 'Of the PRs this call names, ' + s.open + ' of ' + s.known + ' open' + (s.shut ? '; ' + s.shut + ' closed or merged since it was filed' : '');\n\
@@ -105993,7 +106014,7 @@ ${CARD}\n\
         return (c?.materials || [])\n\
           .filter((l) => !(c.kind === 'merge' && l.kind === 'pr' && l.ref === c.pr))\n\
           .filter((l) => !shown.some((p) => p.kind === l.kind && p.ref === l.ref))\n\
-          .map((l) => this.linkOf(l));\n\
+          .map((l) => ({ ...this.linkOf(l), note: l.note || '' }));\n\
       },\n\
       linkOf(l) {\n\
         if (this.ucf) return this.ucf.linkOf(l);\n\
@@ -106043,7 +106064,8 @@ ${CARD}\n\
  \n\
 \n\
       rowLine(c) {\n\
-        const rec = c.kind !== 'merge' && c.recommend ? c.recommend : '';\n\
+        const b = this.briefOf(c), said = b.options.find((o) => o.key === b.rec)?.text;\n\
+        const rec = c.kind !== 'merge' && c.recommend ? c.recommend + (said ? ': ' + said : '') : '';\n\
         const done = this.settled(c) ? (this.facts[c.id].state === 'merged' ? 'Merged on GitHub' : 'Closed on GitHub') : '';\n\
         const weighed = this.votesOf(c).map((x) => this.whoOf(x.author) + ' ' + this.VOTE[x.vote][1] + ' ' + this.ago(x.at));\n\
         return [c.open ? rec : 'Answered: ' + this.lastAnswer(c), done, ...weighed].filter(Boolean).join(' · ');\n\
@@ -136291,7 +136313,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -136917,7 +136938,7 @@ window.FabTraffic = {\n\
     return {\n\
       front: k, id: k.id || '', title: k.title || k.id || '', status: k.status || '', goal, intro,\n\
       questions, positions, decisions, landing, related, log, next,\n\
-      prior: (s['Prior discussion'] || '').trim(),\n\
+      prior: blocks(s['Prior discussion']).map((ls) => ls.map((l, i) => (i ? l.trim() : head(l))).join(' ').trim()),\n\
       standing: standing ? { heading: standing, body: s[standing].trim() } : null,\n\
       sessions: sessionRefs(t), prs: prRefs(t), calls: callIds(t),\n\
     };\n\
@@ -136950,9 +136971,6 @@ window.FabTraffic = {\n\
     const page = o.page || '', blob = o.blob || '';\n\
     const codes = [];\n\
     let h = escHtml(md).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return '\\u0000' + (codes.length - 1) + '\\u0000'; });\n\
-\n\
-    const marks = [];\n\
-    h = h.replace(/\\\\(&(?:quot|#39|amp|lt|gt);|[!-\\/:-@[-`{-~])/g, (_, c) => { marks.push(c); return '\\u0002' + (marks.length - 1) + '\\u0002'; });\n\
     h = h.replace(/\\[([^\\]]+)\\]\\(([^)\\s]+)\\)/g, (_, label, href) => {\n\
       const raw = href.replace(/&amp;/g, '&');\n\
       const sib = /^(?:\\.\\/)?([\\w-]+-[0-9a-z]{6})\\.md(#.*)?$/.exec(raw);\n\
@@ -136964,7 +136982,7 @@ window.FabTraffic = {\n\
     });\n\
     h = h.replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>').replace(/(^|[\\s(])\\*([^*\\s][^*]*?)\\*(?=[\\s).,;:]|$)/g, '$1<em>$2</em>')\n\
       .replace(/(^|[\\s(])_([^_\\s][^_]*?)_(?=[\\s).,;:]|$)/g, '$1<em>$2</em>');\n\
-    return h.replace(/\\u0002(\\d+)\\u0002/g, (_, i) => marks[+i]).replace(/\\u0000(\\d+)\\u0000/g, (_, i) => `<code class=\"font-mono text-[0.9em] leading-none\">${codes[+i]}</code>`);\n\
+    return h.replace(/\\u0000(\\d+)\\u0000/g, (_, i) => `<code class=\"font-mono text-[0.9em] leading-none\">${codes[+i]}</code>`);\n\
   }\n\
 \n\
  \n\
@@ -137040,13 +137058,12 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
   const QSTATE = {\n\
-    open: { label: 'open', mark: 'border-base-content/40', dot: 'border-base-content/30 text-base-content/60', pill: 'badge-ghost' },\n\
-    positioned: { label: 'positioned', mark: 'border-base-content/40 bg-base-content/40', dot: 'border-base-content/50 bg-base-200 text-base-content', pill: 'badge-ghost' },\n\
-    decided: { label: 'decided', mark: 'border-indigo-500 bg-indigo-500', dot: 'border-indigo-500 bg-indigo-100 text-indigo-800', pill: 'bg-indigo-100 text-indigo-800 border-indigo-300' },\n\
-    building: { label: 'building', mark: 'border-sky-400 bg-sky-400', dot: 'border-sky-500 bg-sky-100 text-sky-800', pill: 'bg-sky-100 text-sky-800 border-sky-300' },\n\
-    landed: { label: 'landed', mark: 'border-emerald-600 bg-emerald-600', dot: 'border-emerald-600 bg-emerald-600 text-white', pill: 'bg-emerald-100 text-emerald-800 border-emerald-300' },\n\
+    open: { label: 'open', dot: 'border-base-content/30 text-base-content/60', pill: 'badge-ghost' },\n\
+    positioned: { label: 'positioned', dot: 'border-base-content/50 bg-base-200 text-base-content', pill: 'badge-ghost' },\n\
+    decided: { label: 'decided', dot: 'border-amber-500 bg-amber-100 text-amber-800', pill: 'bg-amber-100 text-amber-800 border-amber-300' },\n\
+    building: { label: 'building', dot: 'border-sky-500 bg-sky-100 text-sky-800', pill: 'bg-sky-100 text-sky-800 border-sky-300' },\n\
+    landed: { label: 'landed', dot: 'border-emerald-600 bg-emerald-600 text-white', pill: 'bg-emerald-100 text-emerald-800 border-emerald-300' },\n\
   };\n\
 \n\
 \n\
@@ -137107,7 +137124,7 @@ window.FabTraffic = {\n\
       };\n\
     }).sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
   }\n\
-  window.InquiryRecords = { DIR, WORKTHREADS, workthreads, OLD_DIR, list, get, readAll, STATUS, QSTATE, front, sections, parse, order, byAction, acted, statusRank, subject, siblingId, callIds,\n\
+  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, OLD_DIR, list, get, readAll, STATUS, QSTATE, front, sections, parse, order, byAction, statusRank, subject, siblingId, callIds,\n\
     read, addressed, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
 })();\n\
 ",
