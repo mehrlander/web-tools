@@ -301,10 +301,13 @@ class Estate:
             if not isinstance(d, dict): continue
             src = f'web-tools-private:{path}'
             self.labels[src] = clip(d.get('name') or d.get('question') or d.get('id') or path, 160)
+            rid = ''
             for ir in str(d.get('inquiry_record') or '').replace(';', ',').split(','):
                 ir = ir.strip()
                 if not ir: continue
-                rid, _, frag = ir.partition('#')
+                # "id#3,4,5" names three clauses of one inquiry.
+                if rid and ir.isdigit(): frag = ir
+                else: rid, _, frag = ir.partition('#')
                 self.edge('user-call inquiry_record', src, 'user-call', self.inquiry(rid.replace('.md', '').split('/')[-1]),
                           'clause' if frag else 'none', frag)
             mats = d.get('materials') or []

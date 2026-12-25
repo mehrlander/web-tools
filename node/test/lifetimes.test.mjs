@@ -24,7 +24,7 @@ import { mountMap } from './map-fixture.mjs';
 const DATA_PATH = 'docs/environment/lifetimes.json';
 const data = JSON.parse(readFileSync(path.join(ROOT, DATA_PATH), 'utf8'));
 
-const STATES = ['kept', 'partial', 'lost', 'new', 'used', 'untouched'];
+const STATES = ['kept', 'partial', 'lost', 'new', 'used', 'untouched', 'unknown'];
 const layerIds = data.layers.map(l => l.id);
 const eventIds = data.events.map(e => e.id);
 
@@ -91,7 +91,7 @@ test('each event has exactly one effect per layer, each a known state', () => {
 test('lifetime spans and ticks are well formed', () => {
   for (const l of data.layers) {
     for (const s of l.span) {
-      assert.ok(['solid', 'dashed', 'fade'].includes(s.style), `${l.id}: span style ${s.style}`);
+      assert.ok(['solid', 'dashed'].includes(s.style), `${l.id}: span style ${s.style}`);
       assert.ok(s.to === 'lasting' || s.to > s.from, `${l.id}: span ends before it starts`);
     }
     for (const t of l.ticks) checkCited(`${l.id} tick ${t.label}`, t);

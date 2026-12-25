@@ -119,3 +119,11 @@ test('a signal\'s tile fits: a label of two words and a meaning of five', () => 
     assert.ok(words(r.gloss) <= 5, `${r.key}: gloss "${r.gloss}" runs past five words`);
   }
 });
+
+test('the FAB tab lists the glyphs in the order the FAB tests for them', () => {
+  const show = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'map-showing.js'), 'utf8');
+  const keys = show.match(/FAB_GLYPHS: \[([^\]]+)\]/)[1].match(/[\w-]+/g);
+  const at = markup.indexOf('<i class="text-2xl');
+  const drawn = [...markup.slice(at, markup.indexOf('</i>', at)).matchAll(/'ph (ph-[a-z-]+)'/g)].map(m => m[1]);
+  assert.deepEqual(keys.map(k => rows.find(r => r.key === k)?.icon), drawn);
+});

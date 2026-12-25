@@ -15,7 +15,12 @@
 // mutation. Anything else is answered 409 locally and never leaves the sandbox:
 // not 403, which the app reads as a bad token and answers with its token view.
 
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { proxyDispatcher } from './live-budget.mjs';
+import { gitReader } from './git-reads.mjs';
 import { reclassify, noteRate } from './api-tally.mjs';
 
 const DROP = new Set(['authorization', 'host', 'cookie', 'origin', 'referer', 'content-length']);
@@ -32,13 +37,40 @@ export function isLiveRead(method, url, body) {
 // live-budget.mjs budgetGuard: once it trips, reads are answered 404 here and
 // never leave, as a refused read is, so the run finishes on what it has.
 // Each call moves its request in the API tally from live-anon, where
-// resolveCdn counted it, to live-proxy or blocked (api-tally.mjs).
+// resolveCdn counted it, to local, live-proxy or blocked (api-tally.mjs).
+// A file, folder or tree that a checkout here holds comes from git, at the
+// commit GitHub has, and spends nothing (git-reads.mjs).
+const fromGit = gitReader();
+
+// What GitHub answered last time, kept on disk under its ETag. The next read
+// sends the ETag, and a 304 spends nothing, so a second run of the same page
+// costs only what changed. Bodies come from the owner's private repositories:
+// the folder is outside every checkout.
+const KEPT = path.join(os.homedir(), '.cache', 'web-tools-live-reads');
+const keptAt = (url, accept) => path.join(KEPT, createHash('sha1').update(accept + ' ' + url).digest('hex'));
+function recall(file) {
+  try {
+    const buf = readFileSync(file), cut = buf.indexOf(10);
+    return { ...JSON.parse(buf.subarray(0, cut)), body: buf.subarray(cut + 1) };
+  } catch { return null; }
+}
+function keep(file, headers, body) {
+  try {
+    mkdirSync(KEPT, { recursive: true, mode: 0o700 });
+    const part = file + '.' + process.pid;
+    writeFileSync(part, Buffer.concat([Buffer.from(JSON.stringify({ headers }) + '\n'), body]));
+    renameSync(part, file);
+  } catch { /* a full disk costs the next run a read */ }
+}
 export async function liveFetch(method, url, headers, body, guard = null) {
   if (!isLiveRead(method, url, body)) {
     reclassify(url, 'blocked');
     return { status: 409, headers: { 'content-type': 'application/json' },
              body: JSON.stringify({ message: 'Refused by live-proxy.mjs: reads only' }) };
   }
+  const accept = Object.entries(headers || {}).find(([k]) => k.toLowerCase() === 'accept')?.[1] || '';
+  const held = method === 'GET' ? await fromGit(url, accept) : null;
+  if (held) { reclassify(url, 'local'); return held; }
   if (guard?.tripped) {
     reclassify(url, 'blocked');
     return { status: 404, budget: true, headers: { 'content-type': 'application/json' },
@@ -46,10 +78,14 @@ export async function liveFetch(method, url, headers, body, guard = null) {
   }
   const h = {};
   for (const [k, v] of Object.entries(headers || {})) if (!DROP.has(k.toLowerCase())) h[k] = v;
+  const file = method === 'GET' && !Object.keys(h).some(k => /^if-/i.test(k)) ? keptAt(url, accept) : null;
+  const last = file && recall(file);
+  if (last) h['if-none-match'] = last.headers.etag;
   const res = await fetch(url, { method, headers: h, body: method === 'POST' ? body : undefined, dispatcher: proxyDispatcher() });
-  reclassify(url, 'live-proxy');
+  reclassify(url, last && res.status === 304 ? 'local' : 'live-proxy');
   noteRate(res.headers);
   guard?.note(res.headers);
+  if (last && res.status === 304) return { status: 200, headers: last.headers, body: last.body };
   // The proxy's credential covers only the session's repositories, so a read
   // of another repository or of /user/repos comes back 401 or 403. Passed on,
   // that sends the app to its token view, which a drift check would report as
@@ -61,5 +97,7 @@ export async function liveFetch(method, url, headers, body, guard = null) {
   }
   const out = {};
   res.headers.forEach((v, k) => { if (!/^(content-encoding|content-length|transfer-encoding)$/i.test(k)) out[k] = v; });
-  return { status: res.status, headers: out, body: Buffer.from(await res.arrayBuffer()) };
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (file && res.status === 200 && out.etag) keep(file, out, bytes);
+  return { status: res.status, headers: out, body: bytes };
 }

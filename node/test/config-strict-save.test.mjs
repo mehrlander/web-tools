@@ -147,3 +147,28 @@ test('the repo dialog refuses to save after a failed read', async () => {
   assert.equal(SAVES.length, 0);
   assert.ok(TOASTS.some(t => /could not read \.web-tools\.json/.test(t.msg)));
 });
+
+test('the Config view knows an edit from the file, and keeps it across another repository', async () => {
+  reset();
+  const c = configView();
+  await c.load();
+  assert.equal(c.dirty, false, 'nothing to save on arrival');
+  c.draft = '{"estate":true,"order":4}'; c.jsonEdited();
+  assert.equal(c.dirty, true);
+  stores.browser.repo = 'me/other';
+  FILE = { text: '{"icon":"ph-x"}', sha: 'sha-other' };
+  await c.load();
+  assert.equal(c.dirty, false, 'the other repository opens clean');
+  assert.match(TOASTS.at(-1).msg, /me\/home/, 'and the kept edits are named');
+  stores.browser.repo = 'me/home';
+  FILE = { text: '{"estate":false}', sha: 'sha-newer' };
+  await c.load();
+  assert.equal(JSON.parse(c.draft).order, 4, 'the draft is back');
+  await c.save();
+  assert.equal(SAVES[0].opts.sha, 'sha-read', 'saved strictly against the file it was written over');
+  c.draft = '{"order":9}';
+  FILE = { text: '{"estate":true}', sha: 'sha-3' };
+  await c.discard();
+  assert.equal(c.dirty, false);
+  assert.equal(JSON.parse(c.draft).estate, true);
+});

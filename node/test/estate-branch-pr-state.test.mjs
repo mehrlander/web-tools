@@ -161,6 +161,7 @@ const { window } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = StubGH;
+window.esc = (v) => String(v ?? '');
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth' };
 
@@ -360,7 +361,7 @@ test('the badge opens the pane already narrowed to what it counted', () => {
   const went = [];
   window.__app.goBranches = () => went.push('branches');
   window.__app.goActivity = window.__app.goBranches;
-  repos.openAbandoned('acme/widget');
+  repos.openRepoBranches('acme/widget', 'abandoned');
   assert.equal(data.branchScope, 'abandoned');
   assert.equal(data.openRepoFilter, 'acme/widget');
   assert.deepEqual(went, ['branches']);
@@ -388,4 +389,43 @@ test('the row menu reaches a merged PR, and still offers a new one', () => {
   const keys = data.branchMenuItems.map(i => i.key);
   assert.ok(keys.includes('prFiles'), 'a merged PR has files worth reading');
   assert.ok(keys.includes('newPr'), 'a branch with no OPEN PR can still open one');
+});
+
+// The Branches Table's cells. A blank or a zero there stated what nobody had
+// measured: a branch whose first commit is unknown read "same day", and a
+// merged branch the crawl had not compared read as one that changed nothing.
+test('the Table leaves what the crawl has not read unread, and prints the pull request in words', () => {
+  seed({
+    branches: [{ name: 'claude/done', group: 'active', date: '2026-08-15T09:00:00Z', subject: 'Merge main into claude/done' },
+               { name: 'claude/none', group: 'active', date: '2026-08-14T09:00:00Z', subject: 'try a thing', aheadBy: 0,
+                 firstDate: '2026-08-14T08:00:00Z', stats: { n: 1, additions: 0, deletions: 3 } }],
+    branchPRs: [{ head: 'claude/done', number: 425, title: 'What it shipped', state: 'merged', draft: false, count: 1 }],
+  });
+  window.__app.view = 'branches';
+  assert.equal(data.tableGrain, 'branch');
+  const [done, none] = data.grainRows;
+  for (const k of ['days', 'adds', 'dels', 'files', 'ahead']) assert.equal(done[k], null, k + ' was never read');
+  assert.deepEqual([none.days, none.adds, none.dels, none.files, none.ahead], [0, 0, 3, 1, 0], 'and a measured zero stays one');
+  assert.deepEqual([done.prState, none.prState], ['merged', 'no PR']);
+  assert.deepEqual([done.subject, none.subject], ['What it shipped', 'try a thing'], 'the title, as the card has it');
+
+  const cell = (field, r) => data.tableColumns.find(c => c.field === field)
+    .formatter({ getValue: () => r[field], getRow: () => ({ getData: () => r }) });
+  for (const f of ['first', 'days', 'adds', 'dels', 'files']) assert.match(cell(f, done), />\?</, f + ' prints a question mark');
+  // A row's tap skips a cell that carries a title-tip, so these carry none.
+  for (const f of ['first', 'adds', 'pr']) assert.doesNotMatch(cell(f, done), /data-title-tip/, f + ' opens its row');
+  assert.match(cell('adds', none), /\+0/);
+  assert.match(cell('pr', done), /#425[\s\S]*merged/);
+  const pr = data.tableColumns.find(c => c.field === 'pr');
+  assert.ok(pr.headerFilterFunc('merg', 425, done) && pr.headerFilterFunc('#42', 425, done));
+  assert.ok(!pr.headerFilterFunc('draft', 425, done));
+});
+
+test('a scope that waits on another store holds its count back until the store lands', () => {
+  seed({ branches: [{ name: 'claude/x', group: 'landed' }] });
+  const count = (k) => data.branchScopes.find(s => s.key === k).count;
+  data.sessionRows_ = []; data.noteItems = []; data.notesRead = false;
+  assert.deepEqual([count('unrecorded'), count('found')], [null, null], 'not "every branch" and "none"');
+  data.sessionRows_ = [{ id: 'aaaa1111', repos: [] }]; data.notesRead = true;
+  assert.deepEqual([count('unrecorded'), count('found')], [1, 0]);
 });
