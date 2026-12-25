@@ -115140,6 +115140,40 @@
 
 ["comment","A message sent from a frame's callback is answered once that frame is drawn.",[],[]]
 ]],
+["node/render/git-reads.mjs",[
+["header",[
+"GitHub file reads answered from a local checkout, so a render of the published",
+"site spends almost none of the hourly API allowance the owner's jobs, browser",
+"and sessions share. walkthrough-run.mjs and live-proxy.mjs ask here first and",
+"go to GitHub for whatever this returns null for.",
+"",
+"  gitRead(url, accept)  ->  { status, headers, body } or null",
+"",
+"It answers, for a repository checked out here or beside this one, what a",
+"commit holds: a file or folder (contents), a tree (git/trees, recursive or",
+"not), a blob (git/blobs) and a branch's commit id (commits/<ref> asked for as",
+"a bare sha). Pull requests, checks, commit details, comparisons, rendered HTML",
+"and every other repository are GitHub's to answer.",
+"",
+"THE ANSWER IS GITHUB'S, NOT THIS TREE'S. The checkout's files are never read.",
+"Each branch is fetched from GitHub once a run, which costs no API call, and",
+"the bytes come out of git by commit, so an uncommitted edit does not show.",
+"The one difference is a push made during the run.",
+"",
+"A file over 1 MB comes back with no content and encoding \"none\" when it is",
+"asked for as JSON, as GitHub sends it; a page that forgets that fails here too."
+],[],[]],
+
+["comment","* A git object as { sha, type, bytes }, or null when the checkout does not have it.",[],[]],
+
+["comment","* One run's reader. `own` is the checkout this file belongs to; `fetchRefs: false` takes its branches as they are.",[],[]],
+
+["comment","The commit a ref names on GitHub now, or null when git cannot say.",[],[]],
+
+["comment","A branch this shallow checkout has never held comes at its tip alone.",[],[]],
+
+["comment","A tree may also be named by its own id, and that needs no commit.",[],[]]
+]],
 ["node/render/hops.mjs",[
 ["header",[
 "Hop count: how many document loads a handed-out address costs before it",
@@ -115300,8 +115334,19 @@
 "live-budget.mjs budgetGuard: once it trips, reads are answered 404 here and",
 "never leave, as a refused read is, so the run finishes on what it has.",
 "Each call moves its request in the API tally from live-anon, where",
-"resolveCdn counted it, to live-proxy or blocked (api-tally.mjs)."
+"resolveCdn counted it, to local, live-proxy or blocked (api-tally.mjs).",
+"A file, folder or tree that a checkout here holds comes from git, at the",
+"commit GitHub has, and spends nothing (git-reads.mjs)."
 ],[],[]],
+
+["comment",[
+"What GitHub answered last time, kept on disk under its ETag. The next read",
+"sends the ETag, and a 304 spends nothing, so a second run of the same page",
+"costs only what changed. Bodies come from the owner's private repositories:",
+"the folder is outside every checkout."
+],[],[]],
+
+["comment","a full disk costs the next run a read",[],[]],
 
 ["comment",[
 "The proxy's credential covers only the session's repositories, so a read",
@@ -124448,15 +124493,16 @@
 "PRIVATE READS WITHOUT A TOKEN IN THE BROWSER. The page gets a placeholder",
 "ghToken, which GitHub never sees: every api.github.com GET is answered here,",
 "with the page's Accept header, so the real credential stays outside the",
-"browser. In a cloud session live-proxy.mjs makes the read through the agent",
-"proxy; anywhere else `gh api` does, at a process per read. The Props view",
-"drew in 11 s the first way and 19 s the second (2026-12-25, 600 reads). A",
-"request that is not a GET is aborted, whatever its host. That includes",
+"browser. What a checkout here holds is answered from git at the commit GitHub",
+"has (git-reads.mjs), and spends nothing. For the rest, in a cloud session",
+"live-proxy.mjs makes the read through the agent proxy; anywhere else `gh api`",
+"does, at a process per read. A request that is not a GET is aborted, whatever its host. That includes",
 "GraphQL, so a page that prefers it is seen on its REST path. The per-file",
 "`token` GitHub puts in a private file's download_url is taken out. Reads are",
 "answered only while the site's own page is open. A walkthrough that opens the",
-"app makes about 500 reads, so live-budget.mjs is asked once, at the start, and",
-"below its floor the run does not begin. It is not asked again, since a refused",
+"app still asks GitHub for about 200 answers git does not hold, so",
+"live-budget.mjs is asked once, at the start, and below its floor the run does",
+"not begin. It is not asked again, since a refused",
 "read would fail a good stop. The last line says what was spent.",
 "",
 "/user AND /user/repos ALWAYS ANSWER. A cloud session's proxy refuses",
@@ -124489,7 +124535,10 @@
 "how long its text may not change, when reads are still in flight"
 ],[],[]],
 
-["comment","an answer this large is read again rather than held",[],[]],
+["comment",[
+"GitHub refuses a user past 100 requests at once, and tests may run side by side",
+"an answer this large is read again rather than held"
+],[],[]],
 
 ["comment","* What names the run's folder: the stored id, or `link` for one that carries its steps.",[],[]],
 
@@ -142674,6 +142723,17 @@
 
 ["comment","Advance upstream main to v2 and fetch only origin/* so local refs/heads/main stays stale at v1.",[],[]]
 ]],
+["node/test/git-reads.test.mjs",[
+["header",[
+"The git-first reader (node/render/git-reads.mjs) must give a page what GitHub",
+"would: the committed file and not the working copy, a 404 only where the",
+"commit has no such path, and nothing at all for what git does not hold, so",
+"the caller goes on to GitHub. A wrong answer here would pass a walkthrough",
+"its reader cannot follow."
+],[],[]],
+
+["comment","Pushed after the clone, so only a fetch can know it.",[],[]]
+]],
 ["node/test/gitattributes.test.mjs",[
 ["header",[
 ".gitattributes as a declaring file: the attributes it gives each tracked",
@@ -144473,6 +144533,13 @@
 ["comment",[
 "The owner's other tokens share this credential's count and have a lower",
 "limit, so the default floor is set from the limit, not at a fixed 1,000."
+],[],[]]
+]],
+["node/test/live-reads-kept.test.mjs",[
+["header",[
+"A live read a render repeats must cost nothing the second time: live-proxy.mjs",
+"sends the ETag it kept, and GitHub does not count a 304. The page must still",
+"get the whole answer, and never one kept for another address or form."
 ],[],[]]
 ]],
 ["node/test/load-timing.test.mjs",[
