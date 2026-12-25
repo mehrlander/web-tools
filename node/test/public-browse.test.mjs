@@ -3,7 +3,7 @@
 // rows at once while keeping full file counts, filtering, and expansion intact.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const TOTAL = 400;
 const FILES = Array.from({ length: TOTAL }, (_, i) => ({
@@ -80,4 +80,11 @@ test('filtered getter memoizes identical file list and query', () => {
   const a = data.filtered;
   const b = data.filtered;
   assert.equal(a, b, 'repeated read returns the memoized array');
+});
+
+test('a list GitHub cut short is counted as a part of the whole', async () => {
+  window.GH.flatTree = async () => Object.assign(FILES.slice(0, 2), { truncated: true });
+  data.input = 'acme/huge';
+  await data.browse();
+  await until(() => el.querySelector('[data-public-count]')?.textContent === '2+ files', '2+ files');
 });

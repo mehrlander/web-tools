@@ -26,8 +26,9 @@ export function shellScript(src = page) {
 // so a plain per-call stub suffices. `search` feeds the location the block
 // sees; `win` is the window object, returned so tests can set TOKEN or GH on
 // it AFTER construction (the block's first line overwrites win.TOKEN with the
-// placeholder, so pre-seeding a token would be lost).
-export function makeShell({ browserStore, search = '', win = {} } = {}) {
+// placeholder, so pre-seeding a token would be lost). `dom` is a real document
+// for a test of what the shell draws itself (renderDoc).
+export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
   const store = browserStore ?? { repo: '' };
   // Listeners and dispatches are RECORDED rather than dropped, because a
   // handler the shell only ever registers is exactly the class of code a stub
@@ -38,7 +39,7 @@ export function makeShell({ browserStore, search = '', win = {} } = {}) {
   const on = (bag) => (type, fn) => { (bag[type] ||= []).push(fn); };
   const doc = { addEventListener: on(listeners.document), getElementById: () => null,
                 dispatchEvent: (e) => { events.push(e); return true; }, hidden: false,
-                title: '', ...linkDom() };
+                title: '', ...linkDom(), ...(dom && { createElement: (tag) => dom.createElement(tag) }) };
   if (!win.addEventListener) win.addEventListener = on(listeners.window);
   // Window announcements (a link drag in flight, for the FAB), recorded.
   const winEvents = [];
@@ -101,14 +102,8 @@ function linkDom() {
     const meta = /^meta\[name="([^"]+)"\]$/.exec(sel);
     return !!meta && el.tag === 'meta' && el.name === meta[1];
   };
-  // ANY OTHER TAG STILL THROWS, which is not an oversight: before this stub
-  // existed `document.createElement` was undefined, and the shell has a code
-  // path that depends on it failing. loadMarked() appends a <script> to the
-  // head and waits on its onload; under a harness that hands back an inert
-  // object and never fires either handler, that promise hangs forever and
-  // takes the board render's `finally` with it. Throwing keeps the old
-  // semantics ("this harness has no DOM") everywhere the new one is not
-  // deliberately wanted.
+  // Any other tag throws: an inert object would leave a script's onload waiting
+  // for ever.
   const make = (tag) => {
     assert.equal(tag, 'link', 'the harness DOM holds <link> elements and nothing else');
     return {

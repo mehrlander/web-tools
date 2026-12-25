@@ -1,9 +1,9 @@
 # What each test file still does its own way; may only fall. See node/testing/habits.mjs.
 action-icons.test.mjs
 activity-crawl.test.mjs
-  github 1, load 4, source 5
+  github 1, load 3, source 4
 activity-watermark-gate.test.mjs
-  github 1, load 3, source 16
+  github 1, load 2
 alpine-load.test.mjs
   source 1
 anchors.test.mjs
@@ -62,7 +62,6 @@ call-answers-unread.test.mjs
   load 1
 call-buster.test.mjs
 calls-context.test.mjs
-  github 2, wait 1
 cdn-esm-mirror.test.mjs
 cdn-raw-ref.test.mjs
   repo 1, temp 1
@@ -317,7 +316,7 @@ fab-radial.test.mjs
 fab-search-page.test.mjs
   github 3, wait 1
 fab-select.test.mjs
-  alpine 2, github 1, layout 1, style 1, wait 7
+  alpine 2, github 1, layout 1, style 1, wait 5
 fab-signals.test.mjs
   style 1, wait 1
 fab-stage-page.test.mjs
@@ -606,7 +605,7 @@ progress-digest.test.mjs
 prompt-link.test.mjs
 proposition-caption.test.mjs
 propositions.test.mjs
-  github 1, load 2, python 3, source 1, temp 1
+  load 2, python 3, source 1, temp 1
 public-browse.test.mjs
   github 1, wait 4
 python-ls-files-z.test.mjs

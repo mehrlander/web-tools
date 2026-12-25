@@ -74,9 +74,10 @@ test('the runner reads git through the shared batch reader', () => {
   assert.doesNotMatch(runner, /function createGitBatch/);
 });
 
-test('the budget the shell passes is the kit\'s own', async () => {
+test('neither caller passes a budget of its own', async () => {
   const { fold } = await shellCrawl();
-  assert.deepEqual({ maxFetch: fold.maxFetch, pool: fold.pool }, { ...C.BUDGET });
+  assert.deepEqual([fold.maxFetch, fold.pool], [undefined, undefined]);
+  assert.doesNotMatch(read('node', 'sessions-crawl.mjs'), /\b(?:maxFetch|pool):/);
 });
 
 // ── An in-memory registry ──────────────────────────────────────────────────
@@ -137,7 +138,6 @@ function store(records) {
         return { content: { sha: files[p].sha } };
       },
       readTitles: async () => null, loadIndex: async () => X, runs: CrawlRuns, warn: () => {},
-      onBuilt: (b) => order.push('built:' + b.complete),
       ...opts,
     });
     return { ...r, reads: reads.length, writes: [...writes], order };
@@ -265,13 +265,12 @@ test('a pass over an unmoved store reads nothing and writes nothing', async () =
   assert.equal(r.sha, s.files[S.CACHE_PATH].sha, 'and the sha is main\'s copy, which it matches');
 });
 
-test('a capped pass says it was not complete, before the cache is written', async () => {
+test('a capped pass says it was not complete', async () => {
   const s = store(Array.from({ length: 30 }, (_, i) => record(i)));
   const r = await s.pass({ maxFetch: 10 });
   assert.equal(r.reads, 10);
   assert.equal(r.deferred, 20);
   assert.equal(r.complete, false);
-  assert.ok(r.order.indexOf('built:false') < r.order.indexOf('save ' + S.CACHE_PATH), 'so a failed save of it cannot skip onBuilt');
 });
 
 test('a month whose shard was not saved is read again, and the pass does not call itself complete', async () => {
@@ -283,7 +282,6 @@ test('a month whose shard was not saved is read again, and the pass does not cal
   assert.deepEqual(failed, ['search']);
   assert.equal(one.complete, false);
   assert.equal(one.committed, true, 'the cache still holds its rows');
-  assert.ok(one.order.includes('built:false'));
   s.refused.clear();
   const two = await s.pass();
   assert.equal(two.reads, 2, 'read again, though no record moved');

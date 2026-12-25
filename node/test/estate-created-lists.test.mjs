@@ -7,7 +7,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, readerSettles, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, readerSettles, startAlpine, tapUndo, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
@@ -81,11 +81,11 @@ test('loadCreatedLists reads titled files only, sorted, and the open tab picks t
   seed();
   await data.loadCreatedLists(reg());
   assert.deepEqual(plain(data.createdLists.map(l => l.path)), ['lists/aphorisms.json', 'lists/useful-words.json']);
-  assert.equal(data.createdPick, 'lists/aphorisms.json');
+  assert.equal(data.createdList.path, 'lists/aphorisms.json');
   assert.equal(data.createdList.icon, 'quotes');
   assert.equal(data.createdErr, '');
   window.__app.listsTab = 'useful-words';
-  assert.equal(data.createdPick, 'lists/useful-words.json');
+  assert.equal(data.createdList.path, 'lists/useful-words.json');
   window.__app.listsTab = 'to-do';
   assert.equal(data.createdList, null, 'a built-in tab puts no created list on screen');
   FILES[at('lists/blank.json')] = { title: '  ', items: [] };
@@ -137,15 +137,15 @@ test('an edit rewrites text and note, a cleared note goes, and an unchanged edit
   await data.loadCreatedLists(reg());
   data.goList(data.listKey(data.createdLists[1].path));
   const list = data.createdList, it = list.items[0];
-  data.startCreatedEdit(it);
-  await data.commitCreatedEdit(list, it);
+  data.startEdit(list, it);
+  await data.commitEdit(it);
   assert.equal(SAVES.length, 0, 'opening and closing an edit leaves no commit');
 
   landed(list.path);
-  data.startCreatedEdit(it);
+  data.startEdit(list, it);
   data.editDraft = 'appurtenance (n.)';
   data.editNote = '';
-  await data.commitCreatedEdit(list, it);
+  await data.commitEdit(it);
   const row = saved('lists/useful-words.json').items[0];
   assert.equal(row.text, 'appurtenance (n.)');
   assert.ok(!('note' in row));
@@ -158,9 +158,9 @@ test('a delete offers an undo that puts the item back', async () => {
   await data.loadCreatedLists(reg());
   const list = data.createdList;
   landed('lists/aphorisms.json');
-  await data.deleteFromCreated(list, list.items[0]);
+  await data.deleteItem(list, list.items[0]);
   assert.deepEqual(saved('lists/aphorisms.json').items.map(i => i.id), ['elsewhere']);
-  await data.takeUndo();
+  await tapUndo(Alpine, SAVES);
   assert.deepEqual(saved('lists/aphorisms.json').items.map(i => i.id), ['l2', 'elsewhere']);
 });
 
@@ -208,15 +208,15 @@ test('kinds turn on with their chips, an edit tags an item, and a cleared kind g
   assert.deepEqual(plain(data.createdKinds(list)), ['draft', 'open-question']);
 
   const it = list.items[0];
-  data.startCreatedEdit(it);
+  data.startEdit(list, it);
   data.editKind = 'draft';
-  await data.commitCreatedEdit(list, it);
+  await data.commitEdit(it);
   assert.equal(saved('lists/aphorisms.json').items[0].kind, 'draft');
 
-  data.startCreatedEdit(list.items[0]);
+  data.startEdit(list, list.items[0]);
   assert.equal(data.editKind, 'draft', 'the edit opens on the item\u2019s kind');
   data.editKind = '';
-  await data.commitCreatedEdit(list, list.items[0]);
+  await data.commitEdit(list.items[0]);
   assert.ok(!('kind' in saved('lists/aphorisms.json').items[0]), 'a cleared kind removes the key');
 
   data.toggleCreatedSettings();
@@ -242,7 +242,7 @@ test('a rename moves the file to the new title\u2019s name, and a taken name is 
   assert.equal(file.kept, 'by hand', 'the header rides along');
   assert.deepEqual(plain(file.items.map(i => i.id)), ['l2']);
   assert.equal(data.createdList.path, 'lists/sayings.json');
-  assert.equal(data.createdPick, 'lists/sayings.json');
+  assert.equal(data.createdList.path, 'lists/sayings.json');
   assert.equal(window.__app.listsTab, 'sayings', 'the open tab follows the file');
   assert.match(SAVES.findLast(w => w.method === 'PUT').message, /^Rename the list "Aphorisms" to "Sayings"/);
   assert.deepEqual(plain(data.createdLists.map(l => l.title)), ['Sayings', 'Useful words and phrases']);
@@ -272,7 +272,7 @@ test('creating a list writes a titled empty file and puts it on screen; a taken 
   data.createdNewIcon = 'shopping-cart';
   await data.createList();
   assert.deepEqual(saved('lists/groceries.json'), { title: 'Groceries', icon: 'shopping-cart', items: [] });
-  assert.equal(data.createdPick, 'lists/groceries.json');
+  assert.equal(data.createdList.path, 'lists/groceries.json');
   assert.equal(window.__app.listsTab, 'groceries', 'the new list opens as its own tab');
   assert.equal(data.createdNew, false);
 
@@ -304,9 +304,9 @@ test('starting another edit commits an open created-list edit first', async () =
   await data.loadCreatedLists(reg());
   await data.loadJots(reg());
   const list = data.createdList, it = list.items[0];
-  data.startCreatedEdit(it);
+  data.startEdit(list, it);
   data.editDraft = 'Testing beats guessing, usually.';
-  data.startJotEdit(data.jotItems[0]);
+  data.startEdit(data.JOT_PATH, data.jotItems[0]);
   await until(() => saved('lists/aphorisms.json').items[0].text === 'Testing beats guessing, usually.', 'the open edit to be saved');
   assert.equal(data.editId, 'j1');
   data.cancelEdit();

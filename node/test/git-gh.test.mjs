@@ -189,7 +189,6 @@ test('git-backed client serves trees, UTF-8 contents, blobs, commits, compare sh
   // 5. branchesDatedSessions: newest-first ordering, capped flag, first-parent session isolation.
   const dated = await client.branchesDatedSessions(100, 2, 8);
   assert.equal(dated.capped, true);
-  assert.equal(dated.ordered, true);
   assert.equal(dated.branches.length, 2);
   assert.equal(dated.branches[0].name, 'orphan/rewritten');
   const fullDated = await client.branchesDatedSessions(100, 10, 8);

@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, withBase64 } from './bootstrap.mjs';
+import { repoRoot, withBase64, withReads } from './bootstrap.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8');
 const b64ToBytes = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
@@ -43,7 +43,7 @@ function makeGH({ failPuts = 0, lsRows = [{ name: 'todo.json', sha: 'cursha' }] 
     return lsRows;
   };
   // save() encodes through gh-api.js's GH.toBase64, which a real GH carries.
-  const window = { GH: withBase64(GH) };
+  const window = withReads({ GH: withBase64(GH) });
   // Record backoff with fixed jitter, then resume asynchronously without waiting.
   const timer = (callback, delay) => {
     delays.push(delay);
@@ -212,6 +212,22 @@ test('a successful write leaves the new sha on the instance for the next one', a
   assert.equal(puts[1].body.sha, 'newsha', 'the second write carries the first write\'s sha');
 });
 
+test('the remembered sha is one repository\'s and one ref\'s', async () => {
+  const { gh, puts } = makeGH();
+  for (const [repo, ref] of [['me/a', 'main'], ['me/b', 'main'], ['me/b', 'x'], ['me/b', 'x']]) {
+    Object.assign(gh, { repo, ref });
+    await gh.save('README.md', 'x');
+  }
+  assert.deepEqual(puts.map((p) => p.body.sha), [undefined, undefined, undefined, 'newsha']);
+});
+
+test('a file whose name an address would cut short is saved and deleted under its whole name', async () => {
+  const { gh, puts, reads } = makeGH();
+  await gh.save('a dir/b#1?.md', 'x');
+  await gh.del('a dir/b#1?.md');
+  assert.deepEqual([...puts, ...reads].map((r) => r.path), Array(3).fill('contents/a%20dir/b%231%3F.md'));
+});
+
 // What a save or a delete replaced and left, told to kits/last-write.js, so a
 // read that lags behind it can be known for one.
 test('every save and delete says which sha it replaced', async () => {
@@ -228,4 +244,17 @@ test('every save and delete says which sha it replaced', async () => {
     ['me/registry', 'a.bin', { was: null, sha: 'newsha', text: undefined }, 'main'],
     ['me/registry', 'lists/todo.json', { was: 'cursha' }, 'main'],
   ]);
+});
+
+test('a save whose answer never came is saved where the file holds it, and failed where it does not', async () => {
+  const { gh, puts } = makeGH();
+  let held = null;
+  gh.req = async function (p, opts) { puts.push(JSON.parse(opts.body)); throw Object.assign(new Error('Network error'), { status: 0 }); };
+  gh.bytes = async () => { if (!held) throw Object.assign(new Error('gone'), { status: 0 }); return { bytes: new TextEncoder().encode(held), sha: 'landed' }; };
+  await assert.rejects(gh.save('a.json', 'mine'), /Network error/, 'nothing can say it landed');
+  held = 'theirs';
+  await assert.rejects(gh.save('a.json', 'mine'), /Network error/);
+  held = 'mine';
+  assert.equal((await gh.save('a.json', 'mine')).content.sha, 'landed');
+  assert.equal(puts.length, 3, 'never sent twice');
 });

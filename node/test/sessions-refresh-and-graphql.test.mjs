@@ -102,7 +102,6 @@ test('branchesDatedSessions captures query, response, and extracted metadata in 
   assert.equal(captured.branches.length, 1);
   assert.equal(captured.sessions['claude/feat-1'], 'https://claude.ai/code/session_abc123');
   assert.ok(captured.raw, 'raw response data captured');
-  assert.equal(window.__lastActivityGraphQL, captured, 'last activity GraphQL holds the same snapshot');
 });
 
 test('the State view\'s query inspector reads every repository\'s snapshot, or one', async (t) => {

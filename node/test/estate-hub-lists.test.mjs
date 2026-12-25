@@ -79,9 +79,9 @@ test('a proposed list says so, and an edit to it is written to the hub', async (
   assert.match(data.listUrl(list.path, data.listRepo(list)), /me\/tools/);
 
   const it = list.items[0];
-  data.startCreatedEdit(it);
+  data.startEdit(list, it);
   data.editDraft = 'Qualified writing (rule)';
-  await data.commitCreatedEdit(list, it);
+  await data.commitEdit(it);
   assert.deepEqual(written(), [[HUB, 'lists/house-policies.json']]);
   const file = gh.writes[0].value;
   assert.equal(file.edit, 'propose', 'the header survives the write');

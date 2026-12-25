@@ -84,10 +84,16 @@ export const withBase64 = (fake) => {
 // What the page's GH makes of a failed read (gh-api.js, "Found, absent or
 // unread"), given to any GH put on window `w`: a fake says what GitHub answers,
 // and the real code reads it. A note goes to `w.__note`.
-const READS = ['found', 'why', 'readEach', 'leftOut', 'atLeast', 'prState', 'once'];
+const READS = ['path', 'job', 'failure', 'found', 'why', 'readEach', 'leftOut', 'atLeast', 'prState', 'once'];
 export function withReads(w) {
+  w.__job ??= (name, opts, fn = opts) => fn();   // gh-boot.js gives every page one
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
-  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } return gh; };
+  // gh-store.js's append, over whatever reads and writes the test's client has.
+  const page = Object.create(w, { GH: { value: class {}, configurable: true } });
+  new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
+  const { append } = page.GH.prototype;
+  delete page.GH;
+  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) gh.prototype.append ??= append; return gh; };
   let gh = give(w.GH);
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;
@@ -444,6 +450,14 @@ export async function until(read, what, ms = 8000) {
     if (v) return v;
     await new Promise((r) => realTimeout(r, 10));
   }
+}
+
+// Taps the newest toast that offers an undo, and waits for the save it makes:
+// `saves` is the test's own list of them.
+export async function tapUndo(Alpine, saves) {
+  const n = saves.length;
+  [...Alpine.store('toasts')].filter((t) => t.action?.label === 'Undo').at(-1).action.run();
+  await until(() => saves.length > n, 'the undo to be saved');
 }
 
 // What a reader can see of a mounted element, for a test that asks whether two
