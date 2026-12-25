@@ -146,7 +146,8 @@ test('a settled load is not re-attempted either', async () => {
 });
 
 test('a refused month is a failure to retry, never an empty month', async () => {
-  data.chatFrontier = { ...FRONTIER, providers: { Claude: { ...FRONTIER.providers.Claude, months: ['2026-06', '2026-07'] } } };
+  FRONTIER.providers.Claude.months = ['2026-06', '2026-07'];
+  data.chatFrontier = JSON.parse(JSON.stringify(FRONTIER));
   REFUSE = true;
   await data.loadMoreChats();
   assert.match(data.chatsErr, /403/, 'the status reaches the reader');
@@ -155,4 +156,13 @@ test('a refused month is a failure to retry, never an empty month', async () => 
   await data.retryChats();
   assert.equal(data.chatsErr, '');
   assert.deepEqual([...data.chatLoadedMonths], ['2026-07', '2026-06'], 'Retry asks for the month that failed');
+});
+
+test('reading again sees an export that landed since: the frontier and its months', async () => {
+  JULY.push({ url: 'https://claude.ai/chat/bbb', date: '2026-07-20', title: 'Two', tags: [], summary: 's' });
+  FRONTIER.providers.Claude.months = ['2026-07', '2026-08'];
+  await data.retryChats();
+  assert.deepEqual([...data.chatLoadedMonths], ['2026-08'], 'opened at the month the export added');
+  await data.loadMoreChats();
+  assert.equal(data.chatRows.length, 2, 'and an older month as the export left it');
 });

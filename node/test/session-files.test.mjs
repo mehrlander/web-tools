@@ -50,7 +50,7 @@ window.Alpine = Alpine;
 captureAlpineErrors(Alpine);
 Alpine.data('fileReview', (o) => ({ init() { reviews.push(o); } }));
 new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
+new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8') + readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
 Alpine.start();
 const el = window.document.getElementById('f');
 const d = Alpine.$data(el);

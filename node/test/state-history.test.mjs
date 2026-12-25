@@ -209,6 +209,12 @@ test('nothing changed and nothing to count do not print alike', async () => {
   await show('entities');                      // reopen on the empty pair
   await data.diffAt(row('entities'), 0);
   assert.equal(data.histDiff[0].line, 'no repos to count');
+
+  VERSIONS.s = VERSIONS.t = { repos: { a: repo('1') } };
+  HISTORY['state/entities.json'] = [{ sha: 's', date: '2026-08-05T00:00:00Z' }, { sha: 't', date: '2026-08-01T00:00:00Z' }];
+  await show('entities');
+  await data.diffAt(row('entities'), 0);
+  assert.equal(data.histDiff[0].line, 'no repo changed');
 });
 
 test('a failed read fails its own interval, never the panel', async () => {
