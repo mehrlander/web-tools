@@ -75010,7 +75010,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
       costSvg(u, W, ph = 48) {\n\
-        return window.UsageChart.svg(u, W, { ph, costPh: 0 });\n\
+        return window.UsageChart.svg(u, W, { ph });\n\
       },\n\
 \n\
 \n\
@@ -110995,15 +110995,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
  \n\
@@ -111020,68 +111011,48 @@ return (async () => {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
 \n\
-\n\
-\n\
- \n\
 \n\
 (() => {\n\
-  const RE = /^[ \\t>]*\\[?(🟢|❇️?|🟡|🪧|⚖️?|🆚|🛵|👁\\uFE0F?\\u200D🗨\\uFE0F?|⌨\\uFE0F?|✍️?|✴️?|🟠|⚪️?|🟣|🔴|🔵|⚫)\\]?(?:\\([^)\\s]*\\))?[ \\t]*\\*\\*/gm;\n\
 \n\
-  const MARK = {\n\
-    '🟢': 'ready', '❇️': 'assess', '❇': 'assess', '🟡': 'pending',\n\
-    '🪧': 'direction', '⚖️': 'choice', '⚖': 'choice', '🆚': 'choice',\n\
-    '🛵': 'needs', '✴️': 'needs', '✴': 'needs', '🟠': 'attention',\n\
-    '👁️‍🗨️': 'look', '👁‍🗨️': 'look', '👁️‍🗨': 'look', '👁‍🗨': 'look',\n\
-    '⌨️': 'take', '⌨': 'take',\n\
-    '✍️': 'signoff', '✍': 'signoff',\n\
-    '⚪️': 'standby', '⚪': 'standby', '🟣': 'merged', '🔴': 'closed',\n\
-    '🔵': 'short', '⚫': 'clean',\n\
+ \n\
+ \n\
+ \n\
+  const STATES = {\n\
+    ready:     { glyph: '🟢', gloss: 'Ready to continue: work was named and available on \"go\"' },\n\
+    assess:    { glyph: '❇️', gloss: 'Ready to assess: a question was named, ready to investigate' },\n\
+    pending:   { glyph: '🟡', gloss: 'Pending: something was waiting on another action or an answer' },\n\
+    direction: { glyph: '🪧', gloss: 'Direction needed: next steps appeared to diverge, and the session offered to take direction or assess' },\n\
+    choice:    { glyph: '⚖️', also: ['🆚'], gloss: 'Choice needed: a call was put to the reader, after an assessment, with a recommendation' },\n\
+    needs:     { glyph: '🛵', also: ['✴️'], gloss: 'Needs you: something only you can supply blocked the next step' },\n\
+    look:      { glyph: '👁️‍🗨️', also: ['👁️‍🗨', '👁‍🗨️'], gloss: 'Have a look: something was shown for your judgment' },\n\
+    take:      { glyph: '⌨️', gloss: 'Take this: content was given for your use' },\n\
+    signoff:   { glyph: '✍️', gloss: 'Sign-off needed: documentation wording waited on your approval' },\n\
+    attention: { glyph: '🟠', gloss: 'Attention: a concrete problem to address before going further' },\n\
+    standby:   { glyph: '⚪', also: ['⚪️'], gloss: 'Standing by: no work had been requested or implied yet' },\n\
+    merged:    { glyph: '🟣', gloss: 'Merged: the branch this session was working merged' },\n\
+    closed:    { glyph: '🔴', gloss: 'Closed: the branch this session was working closed unmerged' },\n\
+    short:     { glyph: '🔵', gloss: 'Short answer: answered, with no work proposed' },\n\
+    clean:     { glyph: '⚫', gloss: 'Clean exit: the session\\'s work was complete, with every workstream merged or closed' },\n\
   };\n\
+  const each = (fn) => Object.fromEntries(Object.entries(STATES).map(([k, s]) => [k, fn(s)]));\n\
+  const GLYPH = each(s => s.glyph), GLOSS = each(s => s.gloss);\n\
+  const MARK = {};\n\
+  for (const [k, s] of Object.entries(STATES))\n\
+    for (const g of [s.glyph, ...(s.also || [])]) { MARK[g] = k; MARK[g.replaceAll('\\uFE0F', '')] = k; }\n\
 \n\
-  const GLYPH = {\n\
-    ready: '🟢', assess: '❇️', pending: '🟡', direction: '🪧', choice: '⚖️',\n\
-    needs: '🛵', look: '👁️‍🗨️', take: '⌨️', signoff: '✍️', attention: '🟠', standby: '⚪', merged: '🟣', closed: '🔴',\n\
-    short: '🔵', clean: '⚫',\n\
-  };\n\
+  const anyMark = Object.keys(MARK).sort((a, b) => b.length - a.length).join('|');\n\
+  const RE = new RegExp('^[ \\\\t>]*\\\\[?(' + anyMark + ')\\\\]?(?:\\\\([^)\\\\s]*\\\\))?[ \\\\t]*\\\\*\\\\*', 'gm');\n\
 \n\
-  const GLOSS = {\n\
-    ready:     'Ready to continue: work was named and available on \"go\"',\n\
-    assess:    'Ready to assess: a question was named, ready to investigate',\n\
-    pending:   'Pending: something was waiting on another action or an answer',\n\
-    direction: 'Direction needed: next steps appeared to diverge, and the session offered to take direction or assess',\n\
-    choice:    'Choice needed: a call was put to the reader, after an assessment, with a recommendation',\n\
-    needs:     'Needs you: something only you can supply blocked the next step',\n\
-    look:      'Have a look: something was shown for your judgment',\n\
-    take:      'Take this: content was given for your use',\n\
-    signoff:   'Sign-off needed: documentation wording waited on your approval',\n\
-    attention: 'Attention: a concrete problem to address before going further',\n\
-    standby:   'Standing by: no work had been requested or implied yet',\n\
-    merged:    'Merged: the branch this session was working merged',\n\
-    closed:    'Closed: the branch this session was working closed unmerged',\n\
-    short:     'Short answer: answered, with no work proposed',\n\
-    clean:     'Clean exit: the session\\'s work was complete, with every workstream merged or closed',\n\
-  };\n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
 \n\
  \n\
  \n\
- \n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
+\n\
 \n\
  \n\
  \n\
@@ -113745,9 +113716,6 @@ return (async () => {\n\
 })();\n\
 ",
   "lib/kits/diagram.js": " \n\
- \n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -114034,8 +114002,9 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
+\n\
+ \n\
  \n\
  \n\
 \n\
@@ -114225,7 +114194,7 @@ return (async () => {\n\
   const chain = (nodes, opts = {}) => {\n\
     const o = { width: 600, min: 96, gap: 18, rowGap: 18, pad: 2, sel: '', then: '', ...opts };\n\
 \n\
-    const arrow = (d, tip) => edge(d, { tip: o.then }, tip);\n\
+    const arrow = (d, end) => edge(d, { tip: o.then }, end);\n\
     const n = nodes.length, inner = o.width - 2 * o.pad;\n\
     if (!n) return { svg: '', w: o.width, h: 0, per: 0 };\n\
     const fit = Math.max(1, Math.floor((inner + o.gap) / (o.min + o.gap)));\n\
@@ -135664,17 +135633,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -135686,33 +135644,11 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
 \n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -135722,9 +135658,9 @@ window.FabTraffic = {\n\
 (() => {\n\
 \n\
 \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
  \n\
 \n\
@@ -135735,21 +135671,11 @@ window.FabTraffic = {\n\
   const DWELL = 4000;\n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
+\n\
+ \n\
 \n\
   const MARK = ['bg-warning/30'];\n\
   const MARK_REST = ['bg-warning/10'];\n\
@@ -135759,7 +135685,18 @@ window.FabTraffic = {\n\
  \n\
   const FADE = ['transition-colors', 'duration-1000', 'ease-out'];\n\
 \n\
-  const timers = new WeakMap();\n\
+ \n\
+ \n\
+ \n\
+  const marks = new Map();\n\
+  function unmark(el) {\n\
+    const m = marks.get(el);\n\
+    if (!m) return;\n\
+    clearTimeout(m.timer);\n\
+    marks.delete(el);\n\
+    el.classList.remove(...m.on);\n\
+    el.classList.add(...m.had);\n\
+  }\n\
 \n\
  \n\
 \n\
@@ -135808,11 +135745,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
   function clear(root) {\n\
-    const sel = [...MARK, ...MARK_REST].map(c => '.' + c.replace('/', '\\\\/')).join(',');\n\
-    for (const el of (root || document).querySelectorAll(sel)) {\n\
-      clearTimeout(timers.get(el));\n\
-      el.classList.remove(...MARK, ...MARK_REST);\n\
-    }\n\
+    for (const el of [...marks.keys()]) if (!root || root.contains(el)) unmark(el);\n\
     if (landed && (!root || root.contains(landed.el))) landed = null;\n\
   }\n\
 \n\
@@ -135887,14 +135820,9 @@ window.FabTraffic = {\n\
           };\n\
           let asked = target();\n\
           box.scrollTo({ top: asked, behavior });\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
+\n\
 \n\
 \n\
 \n\
@@ -135916,35 +135844,23 @@ window.FabTraffic = {\n\
     if (o.tint === false) return true;\n\
 \n\
 \n\
-\n\
  \n\
+    unmark(el);\n\
     const on = o.current === false ? MARK_REST : MARK;\n\
-    clearTimeout(timers.get(el));\n\
-    el.classList.remove(...MARK, ...MARK_REST);\n\
+    const had = [...MARK, ...MARK_REST].filter(c => el.classList.contains(c));\n\
+    el.classList.remove(...had);\n\
     el.classList.add(...FADE, ...on);\n\
-    timers.set(el, setTimeout(() => el.classList.remove(...on), o.dwell ?? DWELL));\n\
+    marks.set(el, { on, had, timer: setTimeout(() => unmark(el), o.dwell ?? DWELL) });\n\
     return true;\n\
   }\n\
 \n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
 \n\
-\n\
-\n\
-\n\
+ \n\
   const OVERLAY = 'position:absolute;pointer-events:none;border-radius:2px;mix-blend-mode:multiply;';\n\
-\n\
- \n\
- \n\
- \n\
-\n\
   const tint = (pct) => `color-mix(in oklab, var(--color-warning) ${pct}%, transparent)`;\n\
   const FLOW = { current: 30, rest: 10 };\n\
   const PAGE = { current: 45, rest: 25 };\n\
@@ -179921,8 +179837,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -179935,9 +179849,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
 \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -179979,11 +179892,10 @@ ${body.outerHTML}\n\
  \n\
 \n\
     const free = rows.length > 0 && rows.every(r => r.unpriced && !r.cost);\n\
-    const cost = !free && (one || o.costPh !== 0);\n\
-    const L = 46, R = one && cost ? 38 : 6, FS = 12;\n\
- \n\
-    const t1 = one ? 18 : 22, h1 = ph, t2 = one ? t1 : t1 + h1 + 44, h2 = one ? h1 : cost ? (o.costPh || ph) : 0;\n\
-    const foot = cost ? t2 + h2 : t1 + h1, xrow = one ? 16 : 24, H = foot + xrow;\n\
+    const cost = one && !free;\n\
+    const L = 46, R = cost ? 38 : 6, FS = 12;\n\
+    const t1 = one ? 18 : 22, h1 = ph;\n\
+    const foot = t1 + h1, xrow = one ? 16 : 24, H = foot + xrow;\n\
     const pw = W - L - R, band = pw / n;\n\
     const X = (k) => L + band * (k + 0.5);\n\
     const f = (v) => Math.round(v * 10) / 10;\n\
@@ -180007,9 +179919,9 @@ ${body.outerHTML}\n\
     const ctxMax = Math.max(1, ...rows.map(r => r.context || 0), ...u.compactions.map(c => c.before || 0));\n\
     const t1s = one ? halves(ctxMax) : ticks(ctxMax, h1), y1max = t1s[t1s.length - 1];\n\
     const costMax = Math.max(0.01, ...rows.map(r => r.cost));\n\
-    const t2s = !cost ? [] : one ? halves(costMax) : ticks(costMax, h2), y2max = t2s[t2s.length - 1], step2 = t2s[1] - t2s[0];\n\
+    const t2s = cost ? halves(costMax) : [], y2max = t2s[t2s.length - 1], step2 = t2s[1] - t2s[0];\n\
     const Y1 = (v) => t1 + h1 - (v / y1max) * h1;\n\
-    const Y2 = (v) => t2 + h2 - (v / y2max) * h2;\n\
+    const Y2 = (v) => foot - (v / y2max) * h1;\n\
     const ink = 'fill=\"currentColor\"';\n\
     const S = [];\n\
     S.push(`<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${W}\" height=\"${H}\" viewBox=\"0 0 ${W} ${H}\" class=\"block select-none\" font-size=\"${FS}\" role=\"img\" aria-label=\"${cost ? 'Context and cost of each prompt' : 'Context after each prompt'}\">`);\n\
@@ -180037,29 +179949,12 @@ ${body.outerHTML}\n\
         lx += 16 + label.length * 6 + 10;\n\
       }\n\
     }\n\
-\n\
+ \n\
     if (!one) S.push(`<text x=\"0\" y=\"${t1 - 10}\" ${ink} fill-opacity=\".75\" font-weight=\"600\">Context after each prompt</text>`);\n\
-    if (o.link && !one) S.push(`<a href=\"${attr(o.link.href)}\" data-usage-link><text x=\"${W - R}\" y=\"${t1 - 10}\" text-anchor=\"end\" class=\"fill-primary underline-offset-2 hover:underline\">${attr(o.link.label)}</text></a>`);\n\
-    if (cost && !one) {\n\
-      S.push(`<text x=\"0\" y=\"${t2 - 12}\" ${ink} fill-opacity=\".75\" font-weight=\"600\">Cost of each prompt</text>`);\n\
-      const leg = [['idle re-load', hue.b], ['normal cost', hue.a]];\n\
-      let lx = W - R;\n\
-      for (const [label, c] of leg) {\n\
-        const tw = label.length * 6.4;\n\
-        lx -= tw;\n\
-        S.push(`<text x=\"${f(lx)}\" y=\"${t2 - 12}\" ${ink} fill-opacity=\".7\">${label}</text>`);\n\
-        lx -= 14;\n\
-        S.push(`<rect x=\"${f(lx)}\" y=\"${t2 - 21}\" width=\"10\" height=\"10\" rx=\"2\" fill=\"${c}\"/>`);\n\
-        lx -= 12;\n\
-      }\n\
-    }\n\
 \n\
     for (const v of t1s) S.push(`<line x1=\"${L}\" x2=\"${W - R}\" y1=\"${f(Y1(v))}\" y2=\"${f(Y1(v))}\" stroke=\"currentColor\" stroke-opacity=\".12\"/>`\n\
       + `<text x=\"${L - 6}\" y=\"${f(Y1(v) + 4)}\" text-anchor=\"end\" ${one ? `fill=\"${hue.a}\"` : `${ink} fill-opacity=\".55\"`}>${tok(v)}</text>`);\n\
-    for (const v of t2s) S.push(one\n\
-      ? `<text data-usage-right x=\"${W - R + 6}\" y=\"${f(Y2(v) + 4)}\" ${ink} fill-opacity=\".55\">${usd(v, step2)}</text>`\n\
-      : `<line x1=\"${L}\" x2=\"${W - R}\" y1=\"${f(Y2(v))}\" y2=\"${f(Y2(v))}\" stroke=\"currentColor\" stroke-opacity=\".12\"/>`\n\
-        + `<text x=\"${L - 6}\" y=\"${f(Y2(v) + 4)}\" text-anchor=\"end\" ${ink} fill-opacity=\".55\">${usd(v, step2)}</text>`);\n\
+    for (const v of t2s) S.push(`<text data-usage-right x=\"${W - R + 6}\" y=\"${f(Y2(v) + 4)}\" ${ink} fill-opacity=\".55\">${usd(v, step2)}</text>`);\n\
 \n\
  \n\
 \n\
@@ -180069,15 +179964,15 @@ ${body.outerHTML}\n\
       const pw2 = Math.max(band, 8);\n\
       S.push(`<rect data-usage-pick x=\"${f(X(pk) - pw2 / 2)}\" y=\"${t1}\" width=\"${f(pw2)}\" height=\"${h1}\" fill=\"${hue.a}\" fill-opacity=\".16\" pointer-events=\"none\"/>`);\n\
     }\n\
-\n\
+ \n\
     S.push(`<rect data-cost-band x=\"0\" y=\"${t1}\" width=\"${f(Math.max(band, 2))}\" height=\"${foot - t1}\" fill=\"currentColor\" fill-opacity=\".08\" visibility=\"hidden\" pointer-events=\"none\"/>`);\n\
  \n\
     if (cost) {\n\
       const bw = band >= 4 ? band - Math.max(1, band * 0.25) : band * 0.85;\n\
       rows.forEach((r, k) => {\n\
-        const x = f(X(k) - bw / 2), base = t2 + h2;\n\
-        const hr = (r.rest / y2max) * h2, hl = (r.reload / y2max) * h2;\n\
-        if (hr > 0) S.push(`<rect data-usage-bar x=\"${x}\" y=\"${f(base - hr)}\" width=\"${f(bw)}\" height=\"${f(hr)}\" ${one ? `${ink} fill-opacity=\".3\"` : `fill=\"${hue.a}\"`}/>`);\n\
+        const x = f(X(k) - bw / 2), base = foot;\n\
+        const hr = (r.rest / y2max) * h1, hl = (r.reload / y2max) * h1;\n\
+        if (hr > 0) S.push(`<rect data-usage-bar x=\"${x}\" y=\"${f(base - hr)}\" width=\"${f(bw)}\" height=\"${f(hr)}\" ${ink} fill-opacity=\".3\"/>`);\n\
         if (hl > 0) {\n\
           const gap = hl > 3 && bw > 3 ? 1 : 0;\n\
           S.push(`<rect x=\"${x}\" y=\"${f(base - hr - hl)}\" width=\"${f(bw)}\" height=\"${f(Math.max(0, hl - gap))}\" fill=\"${hue.b}\"/>`);\n\
@@ -180129,8 +180024,7 @@ ${body.outerHTML}\n\
                      + (r.unpriced ? ' (partly unpriced)' : ''),\n\
                    r.compaction ? 'compacted' : ''].filter(Boolean).join(' · ');\n\
       const a = `data-k=\"${k}\" data-title-tip=\"${tip}\" data-title-tip-lead=\"Prompt ${r.n}\" fill=\"transparent\" class=\"cursor-pointer outline-none\"`;\n\
-      S.push(`<rect ${a} x=\"${f(L + band * k)}\" y=\"${t1}\" width=\"${f(band)}\" height=\"${h1}\"/>`\n\
-        + (cost && !one ? `<rect ${a} x=\"${f(L + band * k)}\" y=\"${t2}\" width=\"${f(band)}\" height=\"${h2}\"/>` : ''));\n\
+      S.push(`<rect ${a} x=\"${f(L + band * k)}\" y=\"${t1}\" width=\"${f(band)}\" height=\"${h1}\"/>`);\n\
     });\n\
 \n\
  \n\
@@ -180153,7 +180047,7 @@ ${body.outerHTML}\n\
     return S.join('');\n\
   }\n\
 \n\
-\n\
+ \n\
   function mark(host, u, k) {\n\
     const svg = host?.querySelector('svg');\n\
     if (!svg) return;\n\
@@ -184452,7 +184346,6 @@ const __DEFER = {
   "lib/kits/file-index.js": [["FileIndex"],[]],
   "lib/kits/doc-index.js": [["DocIndex"],[]],
   "lib/kits/write-kinds.js": [["WriteKinds"],[]],
-  "lib/kits/closing-state.js": [["ClosingState"],[]],
   "lib/kits/call-marks.js": [["CallMarks"],[]],
   "lib/kits/repo-sessions-cache.js": [["RepoSessionsCache"],[]],
   "lib/kits/sessions-crawl.js": [["SessionsCrawl"],[]],

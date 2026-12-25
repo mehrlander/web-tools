@@ -9775,9 +9775,6 @@
   .fill-none {
     fill: none;
   }
-  .fill-primary {
-    fill: var(--color-primary);
-  }
   .fill-teal-100 {
     fill: var(--color-teal-100);
   }
