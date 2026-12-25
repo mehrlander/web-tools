@@ -13556,6 +13556,8 @@
 
 ["comment","A user call names an inquiry's clause by its number alone.",[],[]],
 
+["comment","A target's references, one line for each source that says the same thing, with how many times.",[],[]],
+
 ["comment",[
 "A segment narrows the list below to its files, or to the references its",
 "repository leaves unresolved; the same segment again lets it go."
@@ -37829,6 +37831,11 @@
 ["comment",[
 "A domain's files the scan stopped partway through (watch_scan.py, CAP),",
 "with the total where the scan kept one: more addresses may be there."
+],[],[]],
+
+["comment",[
+"One domain: the files the scan left unfinished, then each address with",
+"the files and lines that hold it."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-zoning.js",[

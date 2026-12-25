@@ -12840,6 +12840,21 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/map-watch.js",
+   "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-watch.js",
+   "to": "lib/kits/linked-swiper.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-watch.js",
+   "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/map-zoning.js",
    "to": "lib/kits/csv.js",
    "kind": "loads"

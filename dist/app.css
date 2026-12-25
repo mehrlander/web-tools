@@ -6853,9 +6853,6 @@
   .grid-cols-\[1rem_minmax\(0\,1fr\)_5\.5rem\] {
     grid-template-columns: 1rem minmax(0,1fr) 5.5rem;
   }
-  .grid-cols-\[1rem_minmax\(0\,1fr\)_auto\] {
-    grid-template-columns: 1rem minmax(0,1fr) auto;
-  }
   .grid-cols-\[2\.75rem_1fr_2\.75rem\] {
     grid-template-columns: 2.75rem 1fr 2.75rem;
   }
@@ -11178,12 +11175,6 @@
     text-decoration-color: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
       text-decoration-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
-    }
-  }
-  .decoration-error\/40 {
-    text-decoration-color: var(--color-error);
-    @supports (color: color-mix(in lab, red, red)) {
-      text-decoration-color: color-mix(in oklab, var(--color-error) 40%, transparent);
     }
   }
   .decoration-dotted {

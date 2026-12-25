@@ -7195,13 +7195,13 @@ document.addEventListener('alpine:init', () => {\n\
           </div>\n\
         </div>\n\
         <div class=\"flex flex-wrap gap-2 items-center mb-3 min-w-0\" data-slot=\"frame:toolbar\">\n\
-          <button type=\"button\" class=\"btn btn-sm btn-ghost shrink-0\" x-show=\"mode!=='coverage' && ((groupName && !selected && !showOverlaps) || query || filter || record)\" @click=\"resetAll()\"><i class=\"ph ph-arrow-counter-clockwise\"></i>All</button>\n\
           <input type=\"search\" data-find-input class=\"input input-sm text-base input-bordered min-w-0 flex-1 max-w-xl\" aria-label=\"Search connections\"\n\
                  :placeholder=\"hint\" x-model=\"query\" @keydown.escape=\"query=''\">\n\
           <button type=\"button\" x-show=\"mode==='connections' && !selected && query.trim()\" class=\"btn btn-sm btn-primary\" @click=\"mapTerm()\" data-title-tip=\"Group all matching names and addresses. Separate alternatives with |.\">Map matches</button>\n\
           <select class=\"select select-sm select-bordered w-auto max-w-[45%]\" x-show=\"mode==='links'\" x-model=\"filter\" aria-label=\"Filter references\">\n\
             <template x-for=\"f in filters\" :key=\"f[0]\"><option :value=\"f[0]\" x-text=\"f[1]\"></option></template>\n\
           </select>\n\
+          <button type=\"button\" class=\"btn btn-sm btn-ghost shrink-0\" x-show=\"mode!=='coverage' && ((groupName && !selected && !showOverlaps) || query || filter || record)\" @click=\"resetAll()\"><i class=\"ph ph-arrow-counter-clockwise\"></i>All</button>\n\
           <div x-show=\"mode==='coverage'\" class=\"flex flex-wrap gap-1.5 max-sm:order-first max-sm:w-full\" data-slot=\"toolbar:filter\">\n\
             <template x-for=\"f in covFilters\" :key=\"f.k\">\n\
               <button type=\"button\" :data-cov-filter=\"f.k || 'missing'\" class=\"${mapChip}\" :class=\"filter===f.k ? '${mapChipOn}' : '${mapChipOff}'\" :aria-pressed=\"String(filter===f.k)\" @click=\"filter=f.k\">\n\
@@ -7367,15 +7367,15 @@ document.addEventListener('alpine:init', () => {\n\
                         <span class=\"break-all text-xs text-base-content/60 block\" x-text=\"t.node.key\"></span></span>\n\
                       <span class=\"shrink-0 tabular-nums text-base-content/70\" x-text=\"number(t.refs.length)+(t.refs.length===1 ? ' reference' : ' references')\"></span>\n\
                     </div>\n\
-                    <template x-for=\"e in (openTarget===t.node.id ? t.refs : t.refs.slice(0,3))\" :key=\"e.i\">\n\
+                    <template x-for=\"e in (openTarget===t.node.id ? sources(t) : sources(t).slice(0,3))\" :key=\"e.i\">\n\
                       <button type=\"button\" data-end=\"Source\" class=\"w-full mt-1.5 pl-3 border-l-2 border-base-300 flex items-start gap-2 text-left cursor-pointer hover:text-primary\" @click=\"pick(e.a.key)\">\n\
-                        <span class=\"min-w-0 grow break-words\"><span x-text=\"e.a.name\"></span>\n\
+                        <span class=\"min-w-0 grow break-words\"><span x-text=\"e.a.name\"></span> <span class=\"text-base-content/60 tabular-nums\" x-show=\"e.n>1\" x-text=\"'×'+number(e.n)\"></span>\n\
                           <span class=\"block text-xs text-base-content/60 break-words\" x-text=\"fieldWords(e.field)+(e.why ? ' · '+whyWords(e.why) : '')\"></span></span>\n\
                         <i class=\"ph ph-graph text-base mt-0.5 shrink-0\" aria-hidden=\"true\"></i><span class=\"sr-only\">Show in Graph</span>\n\
                       </button>\n\
                     </template>\n\
-                    <button type=\"button\" class=\"btn btn-xs btn-ghost mt-1\" x-show=\"t.refs.length>3\" @click=\"openTarget=openTarget===t.node.id ? null : t.node.id\"\n\
-                            x-text=\"openTarget===t.node.id ? 'Show 3' : 'Show all '+t.refs.length\"></button>\n\
+                    <button type=\"button\" class=\"btn btn-xs btn-ghost mt-1\" x-show=\"sources(t).length>3\" @click=\"openTarget=openTarget===t.node.id ? null : t.node.id\"\n\
+                            x-text=\"openTarget===t.node.id ? 'Show 3' : 'Show all '+sources(t).length\"></button>\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
@@ -7397,7 +7397,7 @@ document.addEventListener('alpine:init', () => {\n\
                     </template>\n\
                     <div x-show=\"!unlinked\" class=\"min-w-0 break-words\">\n\
                       <span x-text=\"fieldWords(r.field)\"></span> <span class=\"badge badge-sm\" x-show=\"stateWords[r.resolution]\" :class=\"r.resolution==='missing' && 'badge-warning'\" x-text=\"stateWords[r.resolution]\"></span>\n\
-                      <div class=\"text-base-content/75 mt-1\" x-show=\"r.why\" x-text=\"r.why\"></div>\n\
+                      <div class=\"text-base-content/75 mt-1\" x-show=\"r.why\" x-text=\"whyWords(r.why)\"></div>\n\
                     </div>\n\
                   </div>\n\
                 </template>\n\
@@ -7445,7 +7445,7 @@ document.addEventListener('alpine:init', () => {\n\
     const used = KINDS.filter(([k]) => rows.some(r => r.kinds[k])), on = at => pick===at ? ' ring-2 ring-[var(--color-primary)]' : '';\n\
     const seg = (r,part,n,tone,name) => n ? '<button type=\"button\" data-cov=\"'+esc(r.repo+'|'+part)+'\" aria-pressed=\"'+(pick===r.repo+'|'+part)+'\" aria-label=\"'+esc(r.repo+', '+name+', '+number(n))+'\" class=\"h-full min-w-[3px] rounded-[1px] cursor-pointer hover:opacity-75 '+tone+on(r.repo+'|'+part)+`\" style=\"flex:${n} 1 0\"></button>` : '';\n\
     const key = (tone,name,n) => '<span class=\"inline-flex items-center gap-1.5\"><span class=\"inline-block size-2.5 rounded-sm '+tone+'\"></span>'+name+' <span class=\"tabular-nums text-base-content/60\">'+number(n)+'</span></span>';\n\
-    const gaps = r => r.missing ? '<button type=\"button\" data-cov=\"'+esc(r.repo+'|missing')+'\" aria-pressed=\"'+(pick===r.repo+'|missing')+'\" class=\"ml-auto rounded px-1 whitespace-nowrap tabular-nums text-error underline decoration-error/40 underline-offset-2 cursor-pointer hover:bg-error/10'+on(r.repo+'|missing')+'\">'+number(r.missing)+' unresolved</button>' : '';\n\
+    const gaps = r => r.missing ? '<button type=\"button\" data-cov=\"'+esc(r.repo+'|missing')+'\" aria-pressed=\"'+(pick===r.repo+'|missing')+'\" class=\"ml-auto rounded px-1 whitespace-nowrap tabular-nums text-error underline underline-offset-2 cursor-pointer hover:bg-error/10'+on(r.repo+'|missing')+'\">'+number(r.missing)+' unresolved</button>' : '';\n\
     const when = repo => { const at = refs.find(x => x.repo===repo); return at ? '<a class=\"link link-hover text-base-content/60 whitespace-nowrap\" href=\"'+esc(at.url)+'\" aria-label=\"'+esc(repo+' as indexed at '+at.sha)+'\">'+esc(at.date)+'</a>' : ''; };\n\
     return '<div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 mb-3 text-sm\" data-part=\"legend\">'+key('bg-primary/70','Linked files',sum(r => r.linked))+'<span class=\"text-base-content/60\">Unlinked:</span>'+used.map(k => key(k[2],k[1],sum(r => r.kinds[k[0]]))).join('')+'</div>' +\n\
       '<div class=\"flex flex-col gap-3\" role=\"group\" aria-label=\"Linked and unlinked files, and unresolved references, by repository\">'+rows.map(r =>\n\
@@ -7469,7 +7469,10 @@ document.addEventListener('alpine:init', () => {\n\
     let index, layout, scope, scopeId, lastScope, lastLens, partition;\n\
     return {\n\
       signed: !!window.__app?.hasToken?.(), ready:false, busy:false, error:'',\n\
-      query:'', filter:'', record:'', records:[], targets:[], openTarget:null, covFilters:[], stateWords:STATES, fieldWords, whyWords, subjects:[], options:[], memberships:[], scopeName:'', scopeDetail:'', summary:'', threadUrl:'', selected:null, address:'', absent:false,\n\
+      query:'', filter:'', record:'', records:[], targets:[], openTarget:null, covFilters:[], stateWords:STATES, fieldWords, whyWords,\n\
+ \n\
+      sources(t){ const by=new Map(); for (const e of t.refs) { const k=[e.a.key,e.field,e.why].join('|'); by.has(k) ? by.get(k).n++ : by.set(k,{...e,n:1}); } return [...by.values()]; },\n\
+      subjects:[], options:[], memberships:[], scopeName:'', scopeDetail:'', summary:'', threadUrl:'', selected:null, address:'', absent:false,\n\
       page:0, pages:0, svg:'', dots:[], neighbors:[], rows:[], heading:'', hub:'', unit:'', legend:'',\n\
       refs:[], skipped:'', number,\n\
       covData:null, covPick:'',\n\
@@ -47837,7 +47840,7 @@ function registerMapIcons() {\n\
                         <template x-for=\"u in s.users\" :key=\"u.m.key\">\n\
                           <button type=\"button\" data-icon-tip-trigger aria-haspopup=\"dialog\" aria-controls=\"map-icon-tip\" :aria-expanded=\"iconTip?.m.key === u.m.key ? 'true' : 'false'\"\n\
                                   @mouseenter=\"hoverIconTip(u.m, u.f, $el)\" @mouseleave=\"leaveIconTip()\" @focus=\"hoverIconTip(u.m, u.f, $el, true)\" @click=\"toggleIconTip(u.m, u.f, $el)\"\n\
-                                  class=\"text-left cursor-pointer hover:text-primary break-words\"><span x-text=\"u.m.name\"></span> <span class=\"text-sm text-base-content/60\" x-text=\"u.f.label\"></span></button>\n\
+                                  class=\"text-left cursor-pointer hover:text-primary break-words rounded\" :class=\"iconTip?.m.key === u.m.key && 'bg-primary/10 ring-1 ring-primary/40'\"><span x-text=\"u.m.name\"></span> <span class=\"text-sm text-base-content/60\" x-text=\"u.f.label\"></span></button>\n\
                         </template></span>\n\
                     </div>\n\
                   </template>\n\
@@ -48612,7 +48615,7 @@ function registerMapKits() {\n\
         const byId = id => this.kitRows.find(k => k.path === id);\n\
         KIT_SWIPER.set(root, window.linkedSwiper.attach({\n\
           root, list: root.querySelector('[data-kits-list]'), detail: root.querySelector('[data-kits-card]'),\n\
-          key: 'row', noun: 'kit', dragSplitter: 'map-kits', listMax: 'max-h-[min(30dvh,14rem)]',\n\
+          key: 'row', noun: 'kit', dragSplitter: 'map-kits', listMax: 'max-h-[min(26dvh,11rem)]',\n\
           ids: () => this.kitRows.map(k => k.path), sel: () => this.kitSel,\n\
           name: id => ({ title: byId(id)?.name || '' }), body: id => byId(id) ? this.kitCard(byId(id)) : '',\n\
           drawn: el => { for (const b of el.querySelectorAll('[data-kit-source]')) b.onclick = () => this.openKitDeck(byId(b.dataset.kitSource)); },\n\
@@ -57953,8 +57956,8 @@ function registerMapTools() {\n\
                     <input type=\"search\" class=\"grow min-w-0\" :placeholder=\"htoolKind === 'limits' ? 'Limits by name or text' : 'Tools by name or text'\"\n\
                            data-find-input x-model=\"htoolQ\" :data-find-noun=\"htoolKind === 'limits' ? 'limit' : 'tool'\" :data-find-count=\"htoolShown\">\n\
                   </label>\n\
-                  <span x-show=\"htoolKind === 'tools' && htoolShown !== htoolTotal\" class=\"contents\">${tally('tool', 'htoolShown', 'htoolTotal')}</span>\n\
-                  <span x-show=\"htoolKind === 'limits' && htoolShown !== htoolTotal\" class=\"contents\">${tally('limit', 'htoolShown', 'htoolTotal')}</span>\n\
+                  <span x-show=\"htoolKind === 'tools'\" class=\"contents\">${tally('tool', 'htoolShown', 'htoolTotal')}</span>\n\
+                  <span x-show=\"htoolKind === 'limits'\" class=\"contents\">${tally('limit', 'htoolShown', 'htoolTotal')}</span>\n\
                   <div class=\"${mapPillStrip} items-center gap-2 basis-full\" data-slot=\"frame:filters\"><div class=\"flex items-center gap-1.5 shrink-0\" role=\"radiogroup\" aria-label=\"Kind\">\n\
                     <template x-for=\"k in htoolKinds\" :key=\"k.k\">\n\
                       <button type=\"button\" role=\"radio\" :aria-checked=\"String(htoolKind === k.k)\" @click=\"htoolKind = k.k; htoolFamily = ''\" :data-htool-kind=\"k.k\"\n\
@@ -60160,7 +60163,7 @@ function registerMapViews() {\n\
               <div data-views-list role=\"listbox\" aria-label=\"Views\" data-slot=\"list\" data-part=\"list\">\n\
               <template x-for=\"s in viewStops\" :key=\"s.stop\">\n\
                 <div role=\"group\" :aria-label=\"s.stop\">\n\
-                  <div x-show=\"!s.solo\" class=\"flex items-baseline gap-2 px-2.5 pt-3 pb-1 border-b border-base-300 sticky top-0 z-10 bg-base-100\" data-part=\"group\">\n\
+                  <div x-show=\"!s.solo\" class=\"flex items-baseline gap-2 px-2.5 mt-2 border-b border-base-300 sticky top-0 z-10 bg-base-100\" data-part=\"group\">\n\
                     <span class=\"text-base font-semibold\" x-text=\"s.stop\"></span>\n\
                     <span class=\"text-sm text-base-content/60 tabular-nums\" data-part=\"meta\" x-text=\"plural(s.rows.length, 'view')\"></span>\n\
                   </div>\n\
@@ -60400,7 +60403,7 @@ else document.addEventListener('alpine:init', registerMapViews);\n\
 function registerMapWatch() {\n\
   Alpine.data('mapWatch', function () {\n\
     const {\n\
-      useRef, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV,\n\
+      useRef, esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -60410,6 +60413,8 @@ function registerMapWatch() {\n\
     const WATCH_TRIGGERS = 'data/design/triggers.csv';\n\
     const WATCH_SCAN = 'state/watch.json';\n\
     const WATCH_BUILDER = 'sessions/tools/watch_scan.py';\n\
+\n\
+    const NAMES_SWIPER = new WeakMap();\n\
 \n\
     return {\n\
       init() { this.partOpened('watch', this); },\n\
@@ -60563,47 +60568,25 @@ function registerMapWatch() {\n\
                   </label>\n\
                   <span x-show=\"watchScan\" class=\"contents\">${tally('email', 'namesCount')}</span>\n\
                   <span x-show=\"watchScan\" class=\"text-sm rounded-full px-2 whitespace-nowrap\" :class=\"watchAge > 7 ? 'bg-warning/20' : 'text-base-content/60'\" x-text=\"watchScanned\"></span>`,\n\
-              repoStrip('namesRepos', 'namesRepo', \"namesRepo = r.key; namesOpen = ''\"))}\n\
+              repoStrip('namesRepos', 'namesRepo', \"namesRepo = r.key\"))}\n\
             <div x-show=\"watchLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <p x-show=\"watchErr\" class=\"text-base text-error font-mono\" x-text=\"watchErr\"></p>\n\
-            <div x-show=\"watchScan\" class=\"columns-1 lg:columns-2 gap-10\" data-pattern=\"list\" data-part=\"list\">\n\
-              <template x-for=\"d in namesDomains\" :key=\"d.domain\">\n\
-                <div class=\"break-inside-avoid\" data-part=\"item\">\n\
-                  <button type=\"button\" @click=\"namesOpen = namesOpen === d.domain ? '' : d.domain\" :aria-expanded=\"String(namesOpen === d.domain)\"\n\
-                          class=\"w-full grid grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-x-2 px-2 py-1 rounded text-left cursor-pointer hover:bg-base-200/60\"\n\
-                          :class=\"namesOpen === d.domain ? 'bg-base-200/60' : ''\">\n\
-                    <i class=\"ph ph-caret-right self-center text-base-content/40 transition-transform\" :class=\"namesOpen === d.domain && 'rotate-90'\" aria-hidden=\"true\"></i>\n\
-                    <span class=\"text-base wrap-anywhere\" data-part=\"title\" x-text=\"d.domain\"></span>\n\
-                    <span class=\"text-sm tabular-nums text-base-content/70\" data-part=\"meta\" x-text=\"plural(d.addrs.length, 'address', 'addresses')\"></span>\n\
-                    <span class=\"col-start-2 col-span-2 flex flex-wrap gap-x-3 text-sm text-base-content/60\" data-part=\"meta\">\n\
-                      <template x-for=\"r in d.repos\" :key=\"r\"><span class=\"inline-flex items-center gap-1\" :class=\"namesPublic(r) && 'font-medium text-warning-content bg-warning/30 rounded px-1'\"><i x-show=\"namesPublic(r)\" class=\"ph ph-globe\" role=\"img\" aria-label=\"Public\"></i><span x-text=\"r\"></span></span></template></span>\n\
-                  </button>\n\
-                  <div x-show=\"namesOpen === d.domain\" data-part=\"body\" class=\"pl-8 pr-2 pt-1 pb-3 flex flex-col gap-3\">\n\
-                    <template x-for=\"c in (namesOpen === d.domain ? namesCut(d) : [])\" :key=\"c.repo + ':' + c.path\">\n\
-                      <p class=\"flex flex-wrap items-baseline gap-x-2 text-sm\"><span class=\"bg-warning/20 rounded px-1 whitespace-nowrap\" x-text=\"'Only the first ' + c.kept + (c.total ? ' of ' + c.total : '') + ' matches scanned'\"></span><span class=\"wrap-anywhere text-base-content/70\" x-text=\"c.repo + ':' + c.path\"></span></p>\n\
-                    </template>\n\
-                    <template x-for=\"a in (namesOpen === d.domain ? d.addrs : [])\" :key=\"a.text\">\n\
-                      <div class=\"min-w-0\">\n\
-                        <div class=\"flex items-baseline gap-2 text-base\"><span class=\"wrap-anywhere font-medium\" x-text=\"a.text\"></span><span class=\"text-sm tabular-nums text-base-content/60 whitespace-nowrap\" x-text=\"plural(a.hits.length, 'place')\"></span></div>\n\
-                        <template x-for=\"p in namesPlaces(a)\" :key=\"p.repo + ':' + p.path\">\n\
-                          <div class=\"flex flex-wrap items-baseline gap-x-2 text-sm text-base-content/70\">\n\
-                            <i x-show=\"namesPublic(p.repo)\" class=\"ph ph-globe self-center text-warning\" role=\"img\" aria-label=\"Public\"></i>\n\
-                            <span class=\"wrap-anywhere\" x-text=\"p.repo + ':' + p.path\"></span>\n\
-                            <template x-for=\"(n, i) in p.lines\" :key=\"i\">\n\
-                              <a :href=\"watchLine('mehrlander/' + p.repo, namesRef(p.repo), p.path, n)\" :data-peek=\"'mehrlander/' + p.repo + '@' + namesRef(p.repo) + ':' + p.path\"\n\
-                                 target=\"_blank\" rel=\"noopener\" class=\"font-mono text-xs text-primary hover:underline\" x-text=\"'L' + n\"></a>\n\
-                            </template>\n\
-                          </div>\n\
-                        </template>\n\
-                        <button type=\"button\" x-show=\"namesFiles(a).length > 6\" class=\"btn btn-xs btn-ghost mt-1\" @click=\"namesAll = namesAll === a.text ? '' : a.text\"\n\
-                                x-text=\"namesAll === a.text ? 'Show 6 files' : 'Show all ' + namesFiles(a).length + ' files'\"></button>\n\
-                      </div>\n\
-                    </template>\n\
+            <div x-show=\"watchScan && namesDomains.length\" data-names-root data-pattern=\"linked-swiper\"\n\
+                 x-effect=\"mapTab === 'names' && namesIds && $nextTick(() => namesMount($el))\">\n\
+              <div data-names-list role=\"listbox\" aria-label=\"Domains\" data-slot=\"list\" data-part=\"list\">\n\
+                <template x-for=\"d in namesDomains\" :key=\"d.domain\">\n\
+                  <div :data-row=\"d.domain\" data-part=\"item\" role=\"option\" :tabindex=\"d.domain === namesSel ? 0 : -1\" :aria-selected=\"String(d.domain === namesSel)\"\n\
+                       class=\"cursor-pointer border-b border-base-200 px-2.5 py-1 hover:bg-base-200 aria-selected:bg-primary/10\">\n\
+                    <div class=\"flex items-baseline gap-2\"><span class=\"text-base min-w-0 grow wrap-anywhere\" data-part=\"title\" x-text=\"d.domain\"></span>\n\
+                      <span class=\"shrink-0 text-sm tabular-nums text-base-content/70\" data-part=\"meta\" x-text=\"plural(d.addrs.length, 'address', 'addresses')\"></span></div>\n\
+                    <div class=\"flex flex-wrap gap-x-3 text-sm text-base-content/60\" data-part=\"meta\">\n\
+                      <template x-for=\"r in d.repos\" :key=\"r\"><span class=\"inline-flex items-center gap-1\" :class=\"namesPublic(r) && 'font-medium text-warning-content bg-warning/30 rounded px-1'\"><i x-show=\"namesPublic(r)\" class=\"ph ph-globe\" aria-hidden=\"true\"></i><span x-text=\"namesPublic(r) ? r + ', public' : r\"></span></span></template></div>\n\
                   </div>\n\
-                </div>\n\
-              </template>\n\
+                </template>\n\
+              </div>\n\
+              <div data-names-card data-part=\"detail\"></div>\n\
             </div>\n\
             <p x-show=\"watchScan && !namesDomains.length\" class=\"text-base text-base-content/50 py-4\">No address matches.</p>\n\
           </section>\n\
@@ -60627,8 +60610,7 @@ function registerMapWatch() {\n\
       watchMode: 'marked',\n\
       namesQ: '',\n\
       namesRepo: '',\n\
-      namesOpen: '',\n\
-      namesAll: '',\n\
+      namesSel: '',\n\
       WATCH_FIELDS: [\n\
         ['starts', 'Starts it'], ['direct', 'Who can start it'], ['indirect', 'What else reaches it'],\n\
         ['runs', 'What runs'], ['as', 'Runs as'], ['limits', 'What limits it'], ['worst', 'Worst case'],\n\
@@ -60761,7 +60743,36 @@ function registerMapWatch() {\n\
         return [...files.values()].map(({ repo, path }) => ({ repo, path, kept: this.namesRows(repo).filter(r => r.path === path).length, total: this.watchScan?.names_total?.[repo]?.[path] || 0 }))\n\
           .filter(f => f.total ? f.total > f.kept : f.kept >= 25);\n\
       },\n\
-      namesPlaces(a){ const files = this.namesFiles(a); return this.namesAll === a.text ? files : files.slice(0, 6); },\n\
+      get namesIds(){ return this.namesDomains.map(d => d.domain + ':' + d.addrs.length).join(' '); },\n\
+\n\
+\n\
+      namesCard(d){\n\
+        const place = p => '<div class=\"flex flex-wrap items-baseline gap-x-2 text-sm text-base-content/70\">'\n\
+          + (this.namesPublic(p.repo) ? '<i class=\"ph ph-globe self-center text-warning\" role=\"img\" aria-label=\"Public\"></i>' : '') + '<span class=\"wrap-anywhere\">' + esc(p.repo + ':' + p.path) + '</span>'\n\
+          + p.lines.map(n => '<a href=\"' + esc(this.watchLine('mehrlander/' + p.repo, this.namesRef(p.repo), p.path, n)) + '\" data-peek=\"' + esc('mehrlander/' + p.repo + '@' + this.namesRef(p.repo) + ':' + p.path)\n\
+            + '\" target=\"_blank\" rel=\"noopener\" class=\"font-mono text-xs text-primary hover:underline\">L' + n + '</a>').join('') + '</div>';\n\
+        return '<article class=\"flex flex-col gap-4 text-base\" data-names-domain=\"' + esc(d.domain) + '\">'\n\
+          + this.namesCut(d).map(c => '<p class=\"flex flex-wrap items-baseline gap-x-2 text-sm\"><span class=\"bg-warning/20 rounded px-1\">Only the first ' + c.kept + (c.total ? ' of ' + c.total : '') + ' matches scanned</span><span class=\"wrap-anywhere text-base-content/70\">' + esc(c.repo + ':' + c.path) + '</span></p>').join('')\n\
+          + d.addrs.map(a => '<div class=\"min-w-0\"><div class=\"flex flex-wrap items-baseline gap-x-2\"><span class=\"wrap-anywhere font-medium\">' + esc(a.text) + '</span><span class=\"text-sm tabular-nums text-base-content/60\">' + this.plural(a.hits.length, 'place') + '</span></div>' + this.namesFiles(a).map(place).join('') + '</div>').join('') + '</article>';\n\
+      },\n\
+      async namesMount(root){\n\
+        const list = () => this.namesDomains, byId = id => list().find(d => d.domain === id);\n\
+        if (!root || !list().length) return;\n\
+        await new Promise(requestAnimationFrame);\n\
+        if (!root.getClientRects().length) return;\n\
+        if (!byId(this.namesSel)) this.namesSel = list()[0].domain;\n\
+        this.paneFit(root, 320);\n\
+        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await window.gh.load(k);\n\
+        const had = NAMES_SWIPER.get(root);\n\
+        if (had) return void had.mount();\n\
+        NAMES_SWIPER.set(root, window.linkedSwiper.attach({\n\
+          root, list: root.querySelector('[data-names-list]'), detail: root.querySelector('[data-names-card]'),\n\
+          key: 'row', noun: 'domain', dragSplitter: 'map-names', listMax: 'max-h-[min(38dvh,18rem)]',\n\
+          ids: () => list().map(d => d.domain), sel: () => this.namesSel, name: id => ({ title: id }),\n\
+          body: id => byId(id) ? this.namesCard(byId(id)) : '', onPick: id => { this.namesSel = id; },\n\
+        }));\n\
+        window.addEventListener('resize', () => { if (this.mapTab === 'names') this.paneFit(root, 320); });\n\
+      },\n\
       namesRef(repo){ return String(this.watchScan?.sources?.[repo] || 'main').slice(0, 12); },\n\
     };\n\
   });\n\
