@@ -20,6 +20,7 @@ import { createRequire } from 'node:module';
 import { repoRoot } from '../repo-root.mjs';
 import { FAB_KITS, FLOOR_PARTS, FRAME, KIT_FILES, PART_FILES } from './fab-source.mjs';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const acorn = createRequire(import.meta.url)('acorn');
 // Traffic is a component of its own already (traffic-view.js), which fab.js
@@ -81,7 +82,7 @@ function facts(file, find) {
   });
   return { file, src, defs, sets, reads, twice };
 }
-const property = (o, k) => o.properties.find(p => nameOf(p) === k);
+const property = (o, k) => o.properties.find(p => p.key && nameOf(p) === k);
 const kitFacts = Object.fromEntries(Object.entries(FAB_KITS).map(([key, kit]) => [key, facts('lib/' + kit.path, (ast) => {
   let out = null;
   walk(ast, n => {
@@ -96,8 +97,8 @@ const core = facts(FRAME, (ast) => { let out = null; walk(ast, n => { if (n.type
 const needsOf = (key, out = new Set([key])) => { for (const k of FAB_KITS[key].needs || []) if (!out.has(k)) { out.add(k); needsOf(k, out); } return out; };
 const stubs = new Map(Object.entries(FAB_KITS).flatMap(([key, k]) => [...(k.doors || []), ...(k.rests || [])].map(n => [n, key])));
 
+const kitOf = new Function('return ' + /const FLOOR_KIT = (\{[^}]*\});/.exec(frame)[1])();
 test('every floor panel tab and tool is drawn by a file of its own, or by fab.js while INLINE names it', () => {
-  const kitOf = new Function('return ' + /const FLOOR_KIT = (\{[^}]*\});/.exec(frame)[1])();
   const keys = [...keysOf('FLOOR_VIEWS'), ...keysOf('FLOOR_TOOLS'), ...keysOf('FLOOR_LISTS').filter(k => k !== 'prompts')];
   assert.ok(keys.length > 12, 'FLOOR_VIEWS, FLOOR_TOOLS or FLOOR_LISTS parsed short: ' + keys.join(' '));
   const drawn = (k) => [FAB_KITS[kitOf[k]] && 'lib/' + FAB_KITS[kitOf[k]].path, FLOOR_PARTS[k] && 'lib/' + FLOOR_PARTS[k].file].filter(Boolean);
@@ -171,8 +172,8 @@ test('a name the launcher\'s code reads is one it defines or sets', () => {
 for (const f of PART_FILES) test(`${path.basename(f)}: the launcher members it reads come with the kit it needs`, () => {
   const key = Object.keys(FLOOR_PARTS).find(k => 'lib/' + FLOOR_PARTS[k].file === f), reach = needsOf(FLOOR_PARTS[key].needs);
   const owner = new Map(); for (const [k, kf] of Object.entries(kitFacts)) for (const n of kf.defs.keys()) owner.set(n, k);
-  const src = read(f), ids = new Set(src.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n').match(/[A-Za-z_$][\w$]*/g));
-  assert.deepEqual([...ids].filter(n => n.length > 4 && owner.has(n) && !reach.has(owner.get(n)) && !stubs.has(n) && new RegExp(`(this\\.|["'(!\\s])${n.replace(/\$/g, '\\$')}\\(`).test(src)).map(n => `${n}, of ${owner.get(n)}`), []);
+  const part = facts(f, (ast) => { let out = null; walk(ast, n => { if (n.type === 'ObjectExpression' && property(n, 'template')) out ??= n; }); return out; });
+  assert.deepEqual([...part.reads].filter(([n, { soft }]) => !soft && !part.defs.has(n) && !core.defs.has(n) && owner.has(n) && !reach.has(owner.get(n)) && !stubs.has(n)).map(([n]) => `${n}, of ${owner.get(n)}`), []);
 });
 
 // ── A launcher that starts with none of them ────────────────────────────────
@@ -240,20 +241,29 @@ test('a note asked for on a phone never opens the sidebar on the way to the form
     d._narrow = () => true;
     window.dispatchEvent(new window.CustomEvent('web-tools:open-drawer', { detail: { tab: 'about', note: true } }));
     assert.equal(d.open, false, 'closed before the notes\' file is in');
-    await until(() => d.bottom === 'notes');
+    await until(() => d.bottom === 'notes', 'the Notes tab');
     assert.equal(d.open, false); assert.equal(d.opened, false, 'and never built');
   } finally { await gone(); }
 });
 
-test('each floor panel tab a kit draws is drawn when it is opened', async () => {
+test('each floor panel tab a kit draws is drawn when it is opened', async (t) => {
+  // The tabs beside an open one are drawn too, and Matters asks the client what it left out.
+  const was = window.GH;
+  t.after(() => { window.GH = was; });
+  window.GH = fakeGH().GH;
   const { host, d, gone } = await mount();
   try {
-    for (const [tab, mark] of [['branches', '[data-fab-floor-older]'], ['new', '[data-fab-pages-list]'], ['search', '[x-ref="floorSearchInput"]'], ['stage', '[data-fab-stage-bar], [data-fab-stage-away]']]) {
+    const marks = { branches: '[data-fab-floor-older]', new: '[data-fab-pages-list]', search: '[x-ref="floorSearchInput"]', stage: '[data-fab-stage-bar], [data-fab-stage-away]',
+      notes: '[data-fab-note-form]', probe: '[data-fab-bridge]' };
+    assert.deepEqual(Object.keys(marks).sort(), Object.keys(kitOf).sort(), 'the tabs FLOOR_KIT names');
+    for (const [tab, mark] of Object.entries(marks)) {
       d.openFloor(tab);
-      await until(() => host.querySelector(`[data-fab-floor-page="${tab}"]`)?.querySelector(mark), tab + '\'s markup');
+      const page = host.querySelector(`[data-fab-floor-page="${tab}"]`) || host;
+      await until(() => page.querySelector(mark), tab + '\'s markup');
+      // Its page says it is loading, or could not, by the kit that draws it.
+      const kit = FAB_KITS[kitOf[tab]], html = Object.values(window[kit.ns].seats?.() || {}).join('');
+      assert.ok(mark.split(', ').some(m => html.includes(m.slice(1, -1))), `FLOOR_KIT gives ${tab} ${kit.path}, which draws none of it`);
     }
-    d.openNotes();
-    await until(() => host.querySelector('[data-fab-note-form]'), 'the note form');
   } finally { d.closeFloor(); await gone(); }
 });
 
@@ -351,7 +361,8 @@ test('a passage taken before the notes\' file is in puts the focus in the footho
     const range = doc.createRange(); range.selectNodeContents(doc.getElementById('passage'));
     d.tap({ range, doc });
     assert.equal(doc.activeElement, host.querySelector('[x-ref="noteProxy"]'), 'iOS raises the keyboard only for a focus made there');
-  } finally { doc.getElementById('passage').remove(); await until(() => d.bottom === 'notes'); d.closeFloor(); await gone(); }
+    await until(() => d.bottom === 'notes', 'the note on the passage');
+  } finally { doc.getElementById('passage').remove(); d.closeFloor(); await gone(); }
 });
 
 test('a tap whose file could not be read says so', async () => {
