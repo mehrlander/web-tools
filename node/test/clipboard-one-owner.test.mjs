@@ -19,51 +19,47 @@
 // falls back through window.copy.legacy like everything else.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { getEventListeners } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, makeWindow, runLib } from './bootstrap.mjs';
+import { lift } from './lift.mjs';
+import { excusesHold, linesMatching, sources } from './one-home.mjs';
 
 const KITS = 'lib/kits';
+const { Event } = globalThis; // Node's own, which makeWindow() replaces with jsdom's
 
-const ALLOWED = new Set([
-  // The owner.
-  'lib/vanilla-bundle.js',
+const HOME = 'lib/vanilla-bundle.js';
+const ALLOWED = new Map([
+  [HOME, 'the owner'],
   // annotate.js's exception is earned: the card mounts into ARBITRARY
   // documents, including a page running inside a toss frame, so its fallback
   // selects into `S.doc` rather than the top-level `document`, and marks its
   // textarea so its own observer ignores it.
-  'lib/kits/annotate.js',
-  // A drop page that loads no library.
-  'pages/drop/live-docs-concept.html',
+  ['lib/kits/annotate.js', 'mounts into documents of others'],
 ]);
 
 test('only vanilla-bundle.js (and the annotator) implement the legacy clipboard write', () => {
-  const files = execFileSync('git', ['ls-files', 'lib', 'pages', 'app', 'popups'], { cwd: repoRoot, encoding: 'utf8' })
-    .split('\n').filter((f) => /\.(js|html)$/.test(f) && !f.startsWith('pages/scratch/') && !ALLOWED.has(f));
-  const offenders = files.filter((f) => /execCommand\(\s*['"]copy['"]\s*\)/.test(readFileSync(join(repoRoot, f), 'utf8')));
-  assert.deepEqual(offenders, [],
+  const offenders = linesMatching((line) => /execCommand\(\s*['"]copy['"]\s*\)/.test(line));
+  assert.deepEqual(offenders(sources(ALLOWED)), [],
     'these re-implement the legacy copy; delegate to window.copy.legacy (or io.copy) instead');
+  excusesHold(ALLOWED, HOME, offenders, 'writes the clipboard itself');
 });
 
-test('every kit that copies delegates to io.copy and fetches it at load time', () => {
+test('a kit that keeps io.js ready fetches it as it loads, and copies through it inside the click', () => {
   // Fetched when the kit loads, never inside the click: a write has to run in
   // the gesture that asked for it, and an await before it can spend the user
-  // activation Safari counts.
-  // session-export.js was here and is not: it stopped copying on 2026-09-06,
-  // so the delegate and the load-time fetch went with the button. A kit that
-  // does not copy is not exempt from this rule, it is outside it.
-  const consumers = ['chat-render.js', 'vanilla-demo.js', 'md-doc.js', 'row-menu.js', 'json-explorer.js'];
-  for (const name of consumers) {
-    const src = readFileSync(join(KITS, name), 'utf8');
-    assert.match(src, /window\.io\.copy\(text\)/, name + ' delegates the write');
-    assert.match(src, /ghRef\.load\('kits\/io\.js'\)/, name + ' fetches io.js at load time');
-    assert.doesNotMatch(src, /ghRef\.load\('kits\/io\.js'\)[\s\S]{0,80}await/,
-      name + ' does not await io.js inside a handler');
-    assert.doesNotMatch(src, /await\s+ghRef\.load\('kits\/io\.js'\)/, name + ' never awaits the io.js fetch');
-    assert.ok(src.indexOf("ghRef.load('kits/io.js')") < src.indexOf('const copyText'),
-      name + ' fetches io.js before copyText is defined, not inside it');
+  // activation Safari counts. The other kits that call io.copy (brief,
+  // fab-peek, fab-take) load it on the way to their first copy.
+  for (const name of ['chat-render.js', 'vanilla-demo.js', 'md-doc.js', 'row-menu.js', 'json-explorer.js']) {
+    const { window } = makeWindow(), loads = [], copied = [];
+    window.gh = { load: async (p) => { loads.push(p); } };
+    runLib(window, `${KITS}/${name}`);
+    assert.ok(loads.includes('kits/io.js'), name + ' fetches io.js at load time');
+    window.io = { copy: async (text) => { copied.push(text); return true; } };
+    const copyText = new Function('window', lift(readFileSync(join(repoRoot, KITS, name), 'utf8'), 'copyText') + 'return copyText;')(window);
+    copyText('held text');
+    assert.deepEqual(copied, ['held text'], name + ' delegates the write, before anything is awaited');
   }
 });
 
@@ -71,7 +67,7 @@ test('a kit that does not copy carries no clipboard machinery', () => {
   // The list above is a membership claim in one direction only. This is the
   // other: session-export draws the session outline and has no copy control, so
   // an io.js fetch sitting in it would be a load nothing spends.
-  const src = readFileSync(join(KITS, 'session-export.js'), 'utf8');
+  const src = readFileSync(join(repoRoot, KITS, 'session-export.js'), 'utf8');
   assert.doesNotMatch(src, /window\.io\.copy/, 'no clipboard delegate');
   assert.doesNotMatch(src, /kits\/io\.js/, 'and nothing fetches io.js for it');
 });

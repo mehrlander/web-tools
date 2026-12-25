@@ -2,8 +2,8 @@
 //
 // The kit finds blocks in the browser and python/comment-blocks.py finds them
 // for data/comments/web-tools.json, so the Comments tab's search and its card
-// read the same file two ways. The first test holds them to the same blocks,
-// file by file: the same kinds and words, in the same order.
+// read the same file two ways. One test holds them to the same blocks, file by
+// file: the same kinds and words, in the same order.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { makeWindow, loadKit, repoRoot } from './bootstrap.mjs';
+import { py } from './python.mjs';
 
 const { window } = makeWindow();
 window.eval(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'));
@@ -66,20 +67,17 @@ with tempfile.TemporaryDirectory(prefix='comment-paths-') as d:
   assert.equal(result.status, 0, result.stderr || result.error?.message);
 });
 
-test('the kit finds the blocks the payload holds, in every file it covers', () => {
-  // The payload of this tree: the committed one is written on main only.
-  const [, args] = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).scripts['comment-blocks'].match(/^python3 (.*) --emit \S+$/);
-  const built = spawnSync('python3', args.split(' '), { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 });
-  assert.equal(built.status, 0, built.stderr);
-  const payload = JSON.parse(built.stdout);
+test('the kit finds the blocks python/comment-blocks.py finds, in every file it covers', () => {
+  const files = py('python/comment-blocks.py', 'm.build(".", [])');
+  assert.ok(files.length > 1000, `only ${files.length} files were read`);
   const off = [];
   const astray = [];
-  for (const [file, rows] of payload.files) {
+  for (const [file, rows] of files) {
     const src = readFileSync(path.join(repoRoot, file), 'utf8'), lines = src.split('\n');
     const got = CV.blocks(src, file.split('.').pop());
     const want = rows.map((r) => r[0] + ':' + WORDS([].concat(r[1]).join('\n'))).join('\n');
     if (got.map((b) => b.kind + ':' + WORDS(b.text)).join('\n') !== want) off.push(file);
-    // The payload holds no line numbers, so the kit's own are held to the source.
+    // The payload's rows hold no line numbers, so the kit's own are held to the source.
     for (const b of got) if (!lines.slice(b.line - 1, b.end).join('\n').includes(WORDS(b.text).split(' ')[0])) astray.push(file + ':' + b.line);
   }
   assert.deepEqual(off, [], 'files where the kit and python/comment-blocks.py disagree');

@@ -41426,12 +41426,9 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
  \n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -77527,9 +77524,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
       adopt(e){ return this.adoptRows[e.repo] || null; },\n\
 \n\
  \n\
@@ -183082,8 +183076,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
- \n\
 \n\
   function withTitles(rows, titles) {\n\
     if (!titles) return rows;\n\
@@ -192689,7 +192681,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
 \n\
 \n\
   const serialize = (so) => JSON.stringify(so, null, 1) + '\\n';\n\
@@ -199724,9 +199715,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
+ \n\
 \n\
- \n\
- \n\
 \n\
 \n\
  \n\

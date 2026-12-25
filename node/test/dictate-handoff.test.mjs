@@ -1,12 +1,7 @@
-// The composer-to-page handoff, and the text the annotator assembles for it.
-//
-// Two things matter and neither is that a string moved. First, take() is
-// ONE-SHOT and expires: a draft abandoned mid-navigation must not seed the
-// dictation page days later in the middle of a different thought, and a reload
-// must not seed it a second time on top of whatever has been said since.
-// Second, the address LEADS the assembled text, because a prompt aimed at a
-// coding session is read from the top and where-to-look is the part nobody
-// would type by hand.
+// The composer-to-page handoff. take() is ONE-SHOT and expires: a draft
+// abandoned mid-navigation must not seed the dictation page days later in the
+// middle of a different thought, and a reload must not seed it a second time on
+// top of whatever has been said since.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

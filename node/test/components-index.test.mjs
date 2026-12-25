@@ -1,7 +1,6 @@
-// components-index.test.mjs — verifies the unified component index, as
-// node/build/components-index.mjs derives it for docs/components.csv, covers
-// library components (lib/alpineComponents/*.js), inline shell components
-// (app/index.html), and standalone page components (pages/*.html).
+// components-index.test.mjs: the generator of docs/components.csv
+// (node/build/components-index.mjs) covers library components (lib/alpineComponents/*.js), inline shell
+// components (app/index.html), and standalone page components (pages/*.html).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +8,8 @@ import { repoRoot } from '../repo-root.mjs';
 import { splitList } from '../build/registries-load.mjs';
 import { deriveComponents, mountTest } from '../build/components-index.mjs';
 
+// The rows as the generator makes them now; the committed docs/components.csv
+// is written on main only.
 const rows = deriveComponents(repoRoot).map(r => ({
   ...r,
   names: splitList(r.names).filter(Boolean),
@@ -72,7 +73,7 @@ test('a mount is a name that opens an x-data value, in code', () => {
   assert.equal(mountTest([])('<div x-data="estate()">'), false);
 });
 
-test('the registry holds no mount a file only mentions', () => {
+test('the index holds no mount a file only mentions', () => {
   const mountedBy = f => splitList(byPath.get('lib/alpineComponents/' + f).mounted_by).filter(Boolean);
   assert.deepEqual(mountedBy('estate.js'), ['app/index.html']);
   assert.ok(byPath.get('lib/alpineComponents/estate.js').leads.includes('sessions'), 'estate draws the Sessions view');

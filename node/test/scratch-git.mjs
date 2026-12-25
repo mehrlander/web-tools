@@ -13,7 +13,9 @@
 //
 // GIT_ENV is the environment for a script under test that runs git itself. It
 // holds a name to commit under and leaves out the machine's git settings and any
-// repository a hook has put in the environment.
+// repository a hook has put in the environment. It also turns off the
+// maintenance git starts in the background after a commit, whose lock file can
+// go while a repository is being copied, which fails the copy.
 //
 // sourceAndRemote() and githubOver() answer GitHub's Git Data API from a real
 // repository, for the change packages Stage applies. fake-gh.mjs is the fake for
@@ -27,6 +29,7 @@ import path from 'node:path';
 export const GIT_ENV = {
   ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))),
   GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0',
+  GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'maintenance.auto', GIT_CONFIG_VALUE_0: 'false',
   GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.com',
 };
 const run = (dir, args, opts = {}) =>

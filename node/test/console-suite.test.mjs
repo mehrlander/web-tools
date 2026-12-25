@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, repoRoot, until } from './bootstrap.mjs';
 import { assemble } from '../build/console-suite.mjs';
 
 const PAGE = `<!doctype html><html><head></head><body>
@@ -85,6 +85,8 @@ test('q: results dedupe in document order; visible=false passes everything in js
   const w = boot();
   const tds = w.q('tbody tr >> td');                        // 2 tds per row, shared parents walked once
   assert.equal(tds.length, 6);
+  assert.equal(w.q('td >> up=table').length, 1, 'one table, met six times');
+  assert.deepEqual([...w.q('td, th >> up=thead, tr')].length, 4);
   assert.deepEqual(texts(w.q('td >> visible=false')).length, 6);
   assert.equal(w.q('td >> visible').length, 0);             // layout is inert under jsdom
 });
@@ -360,14 +362,12 @@ test('watch: re-acquires the set after DOM churn, via inferred selector', async 
   assert.ok(w.glom.watch.selector.includes('tr'));
 
   w.q('tbody tr')[0].remove();                       // a rerender eats a row
-  await new Promise(r => setTimeout(r, 40));
-  assert.equal(w.glom.get().length, 2);              // healed to what the selector finds
+  await until(() => w.glom.get().length === 2, 'the set healed to what the selector finds');
 
   const tbody = w.document.querySelector('tbody');
   tbody.append(w.document.createElement('tr'));      // note: no .row class
   tbody.lastChild.className = 'row new';
-  await new Promise(r => setTimeout(r, 40));
-  assert.equal(w.glom.get().length, 3);              // new member picked up
+  await until(() => w.glom.get().length === 3, 'the new member picked up');
 
   w.glom.watch.stop();
   const late = w.document.createElement('tr');
@@ -383,8 +383,7 @@ test('watch: explicit selector needs no working set', async () => {
   w.glom.watch({ selector: '#cards div', settle: 5 });
   const extra = w.document.createElement('div');
   w.document.getElementById('cards').append(extra);
-  await new Promise(r => setTimeout(r, 40));
-  assert.equal(w.glom.get().length, 5);
+  await until(() => w.glom.get().length === 5, 'the new card picked up');
   w.glom.watch.stop();
 });
 
@@ -392,6 +391,7 @@ test('watch: explicit selector needs no working set', async () => {
 
 test('columns: rows become records, boilerplate drops, links add @href', () => {
   const w = boot();
+  for (const tr of w.document.querySelectorAll('tbody tr')) tr.append(Object.assign(w.document.createElement('td'), { textContent: 'View details' }));
   w.glom(w.q('tbody tr'));
   const out = w.glom.columns();
   assert.equal(out.length, 3);
@@ -401,6 +401,7 @@ test('columns: rows become records, boilerplate drops, links add @href', () => {
   assert.match(flat[0], /HB 1001/);
   assert.match(flat[0], /\/hb1/);
   assert.match(flat[1], /Passed/);
+  assert.doesNotMatch(flat[0], /View details/, 'what every row says is dropped');
 });
 
 test('columns: single member keeps everything (nothing varies)', () => {
@@ -638,9 +639,9 @@ test('semantics: JSON-LD, microdata, and social metas come back typed', () => {
       <script type="application/ld+json">{"@type": "Legislation", "name": "HB 1001"}</scr` + `ipt>
     </head><body>
       <div itemscope itemtype="https://schema.org/Person">
+        <div itemprop="knows" itemscope><span itemprop="name">Grace</span></div>
         <span itemprop="name">Ada</span>
         <a itemprop="url" href="/ada">profile</a>
-        <div itemprop="knows" itemscope><span itemprop="name">Grace</span></div>
       </div>
     </body></html>`);
   const s = w.glom.semantics();

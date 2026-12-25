@@ -38,6 +38,7 @@ test('every lib file keeps each token on its line, and no comment', () => {
   assert.ok(files.length > 200, 'lib/ was read');
   for (const f of files) {
     const src = source(f), out = bundleText(path.join(lib, f));
+    assert.equal(out.split('\n').length, readFileSync(path.join(lib, f), 'utf8').split('\n').length, f + ' has as many lines as the file in the repository');
     const a = tokens(src), b = tokens(out);
     const at = a.findIndex((t, i) => t !== b[i]);
     assert.ok(at < 0 && a.length === b.length, `${f}: the token on line ${a[at < 0 ? b.length : at]} changed to ${b[at]}`);
@@ -85,8 +86,11 @@ test('a template that lost its markup comments shows the same page', () => {
   for (const f of files) {
     const src = source(f);
     if (!src.includes('<!--')) continue;
-    gone += markupComments(src, parseLib(src)).length;
     const a = literals(src), b = literals(bundleText(path.join(lib, f)));
+    const left = (list) => list.join('\n').split('<!--').length;
+    const cut = left(a) - left(b);
+    assert.equal(cut, markupComments(src, parseLib(src)).length, f + ': every markup comment that can go is cut');
+    gone += cut;
     assert.equal(a.length, b.length, f);
     for (const [i, html] of a.entries()) if (html !== b[i]) {
       const was = shown(doc, html), is = shown(doc, b[i]), at = was.findIndex((x, k) => x !== is[k]);
