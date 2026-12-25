@@ -13848,7 +13848,7 @@ return (async () => {\n\
     vocabUrl = vocabUrl || link.getAttribute('data-app-css');\n\
     const missing = window.__appCssMissing = [];\n\
     const seen = new Set(), unknown = new Set();\n\
-    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [document.documentElement], timer = 0, done = false;\n\
+    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [[document.documentElement, true]], walk = null, timer = 0, done = false;\n\
     const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));\n\
     const schedule = () => { if (!timer && !done) timer = idle(drain); };\n\
     const note = (el) => {\n\
@@ -13891,13 +13891,21 @@ return (async () => {\n\
       };\n\
       return window.__job ? window.__job('stylesheet class check', { cause: 'arrival' }, run) : run();\n\
     };\n\
-    async function drain() {\n\
+    async function drain(deadline) {\n\
       timer = 0;\n\
-      const batch = queue; queue = [];\n\
-      for (const root of batch) {\n\
-        if (root.nodeType !== 1) continue;\n\
-        note(root);\n\
-        for (const el of root.querySelectorAll('[class]')) note(el);\n\
+      built ||= selectorClasses(link.sheet);\n\
+      // In the time the browser has to spare, and the rest at its next: on a page\n\
+      // still being drawn a whole pass would hold up what the reader is waiting for.\n\
+      const until = deadline?.timeRemaining ? performance.now() + Math.max(deadline.timeRemaining(), 4) : Infinity;\n\
+      for (let n = 0; walk || queue.length; n++) {\n\
+        if (!(n % 40) && performance.now() > until) return schedule();\n\
+        if (!walk) {\n\
+          const [root, inside] = queue.shift();\n\
+          if (root.nodeType !== 1) continue;\n\
+          note(root);\n\
+          if (inside && root.firstElementChild) walk = document.createTreeWalker(root, 1);\n\
+        } else if (walk.nextNode()) note(walk.currentNode);\n\
+        else walk = null;\n\
       }\n\
       if (!unknown.size || done) return;\n\
       if (!vocab) {\n\
@@ -13930,13 +13938,12 @@ return (async () => {\n\
     }\n\
     const observer = new MutationObserver((records) => {\n\
       for (const r of records) {\n\
-        if (r.type === 'attributes') queue.push(r.target);\n\
-        else for (const n of r.addedNodes) queue.push(n);\n\
+        if (r.type === 'attributes') queue.push([r.target, false]);\n\
+        else for (const n of r.addedNodes) queue.push([n, true]);\n\
       }\n\
       schedule();\n\
     });\n\
     const begin = () => {\n\
-      built = selectorClasses(link.sheet);\n\
       observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });\n\
       schedule();\n\
     };\n\

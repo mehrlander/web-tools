@@ -155,6 +155,7 @@
   // drawn from what this device kept of them (window.StateFiles).
   await gh.load('kits/kept-files.js');
   await gh.load('kits/state-files.js');
+  readAhead();
   // Config-aggregate builders for the private cache (state/configs.json).
   await gh.load('kits/repo-config-cache.js');
   // The pure scan math + shared fetch orchestrators behind the branches view
@@ -202,6 +203,7 @@
   // What waits on the owner: user calls, and the Text collection's proposed
   // edits by file, behind the Waiting view and the Docs tab's markers.
   await gh.load('kits/user-calls.js');
+  await breath();
   // What a dropped link refers to, for the floor panel's reception card
   // (window.LinkReferent; dropReferent below).
   await gh.load('kits/link-referent.js');
@@ -260,6 +262,7 @@
   // (window.WorkDeclarations): the Map's loaders call them synchronously from
   // their helpers, and the Research pane reads the same declarations.
   await gh.load('kits/work-declarations.js');
+  await breath();
 </script>
 <style>[x-cloak]{display:none!important}
 .no-scrollbar::-webkit-scrollbar{display:none}
@@ -674,6 +677,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
     <!-- Steps aside while the finder's results show: they take this list's
          height rather than floating over it (lib/alpineComponents/quick-find.js,
          the `finder` store). -->
+    <template x-if="sidebarDrawn">
     <div class="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-3" x-show="!$store.finder?.open">
       <!-- In the estate: Programs, the Repos index, then the promoted pages. The
            sections that come from repositories need a token. -->
@@ -1024,6 +1028,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </div>
 
     </div>
+    </template>
   </aside>
 
   <!-- Main area: the view on screen. On a touch device a horizontal swipe steps along
@@ -2121,8 +2126,23 @@ async function renderDoc(text, { repo, ref, path }){
   return box.innerHTML;
 }
 
-// The views that draw rows of their own from this device (kits/kept-files.js).
-const KEEPS_ROWS = ['inquiries', 'props', 'calls'];
+// The crawl files the addressed view draws from, asked for while the library is
+// still loading, so that what this device keeps of them (kits/state-files.js) is at
+// hand as the page is built. Whoever reads them next is given the same read.
+const REGISTRY = 'mehrlander/web-tools-private';
+const DRAWS_FROM = { branches: ['activity'], writes: ['activity'], sessions: ['sessions', 'activity'] };
+function readAhead(){
+  const token = window.GH.token(), view = new URLSearchParams(location.search).get('view');
+  if (!token) return;
+  const reg = new window.GH({ token, repo: REGISTRY, ref: 'main' });
+  window.GH.job('Read what the view draws from', 'boot', () => window.GH.readEach(['configs', ...DRAWS_FROM[view] || []],
+    (key) => window.StateFiles.read(reg, 'state/' + key + '.json'), { where: 'app/index.html', what: 'cache' }));
+}
+// A moment in which what has arrived is handled.
+const breath = () => new Promise(r => setTimeout(r));
+
+// The views whose rows a reader waits for (rowsUp).
+const ROW_VIEWS = ['inquiries', 'props', 'calls', 'research', 'sessions', 'branches', 'writes'];
 
 // A config -> what it declares, by Programs' name for it (declaredIn).
 const DECLARED = new WeakMap();
@@ -2232,7 +2252,7 @@ function app(){ searchViewRedirect(); return {
   // The one private string this public page names. The repos inside it are
   // never enumerated here: membership is each repo's own `estate: true`, read
   // through the config cache below.
-  REGISTRY_REPO: 'mehrlander/web-tools-private',
+  REGISTRY_REPO: REGISTRY,
   // The chat archive, named for the same reason the registry is: Activity's
   // Chats pane needs one specific corpus and no repo's `estate: true` can
   // supply it. It is not discovered because it is not pluggable.
@@ -2382,10 +2402,18 @@ function app(){ searchViewRedirect(); return {
   // that the count is there before the page is opened. newFabReady is read first, so
   // the count follows the FAB's state.
   newFabReady: false,
+  // Settled once the open view has drawn its first rows, or is one with none, or has
+  // taken five seconds. What the reader did not come for waits for it, since this
+  // device may hold the files of both and would work out both at once.
+  rowsUp: Promise.resolve(),
+  _awaitRows(view){
+    let seen = 0;   // twice, so that a frame has drawn them
+    return waitFor(() => !ROW_VIEWS.includes(this._bootRouted ? this.view : view)
+      || (document.querySelector('main [data-part="item"]')?.checkVisibility?.() && ++seen > 1), 5000);
+  },
   async loadNew(){
     if (!await waitFor(() => typeof this._fabData()?.loadPages === 'function', 15000)) return;
-    // Behind the view's own rows, since this device may hold the files of both.
-    await this.sidebarRead;
+    await this.rowsUp;
     this.newFabReady = true;
     await this._fabData().loadPages();
   },
@@ -2513,6 +2541,9 @@ function app(){ searchViewRedirect(); return {
     const handed = this.goLink();
     const url = this.parseUrl();
     this._bootRouting = true;
+    this.rowsUp = this._awaitRows(url?.view);
+    this.sidebarDrawn = false;
+    this.rowsUp.then(() => { this.sidebarDrawn = true; });
     // An app link routes after the estate crawl that resolves its slug. Until then the
     // app view has the screen, empty, and the frame a remembered full app hides stays
     // hidden (fullAppPending). A view this browser has resolved before is seated at
@@ -2556,6 +2587,7 @@ function app(){ searchViewRedirect(); return {
     // The sidebarStartsOpen watcher is wired below, after the boot's own route, so
     // derive the start here.
     this.sidebarOpen = this.sidebarStartsOpen;
+    if (this.sidebarOpen) this.sidebarDrawn = true;
 
     // A paste taken on another page, which had no Stage: the FAB parked it
     // (kits/stage-handoff.js) and came here with ?view=stage. After the route, since
@@ -2574,7 +2606,7 @@ function app(){ searchViewRedirect(); return {
     if (window.gh?.load) window.gh.load('kits/io.js').catch(() => {});
     this.syncDeckFrame();
     this.__installDeckPane();
-    this.$watch('sidebarOpen', () => this.syncDeckFrame());
+    this.$watch('sidebarOpen', (open) => { if (open) this.sidebarDrawn = true; this.syncDeckFrame(); });
     this.$watch('showSidebar', () => this.syncDeckFrame());
     // The sidebar follows how it should START: an app view or a hidden header puts it
     // away, and leaving brings it back. Before syncDeckFrame, which reads sidebarOpen.
@@ -2713,30 +2745,22 @@ function app(){ searchViewRedirect(); return {
   // Neither without a token, so no private repository or page is named.
   sidebarRead: Promise.resolve(),
   _sidebarWatch: null,
+  // Whether the sidebar's lists, some 600 elements, are on the page: at once where it
+  // starts open, else from its first opening or once the view has drawn its first rows.
+  sidebarDrawn: true,
   async loadEstateSidebar(){
     this._sidebarWatch?.();
     if (!this.hasToken()) { this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {}; this.estateReposErr = ''; return; }
     const reg = this.registry();
-    let last, built, seen = 0;
-    // A view whose own rows this device also keeps shows them first: they owe
-    // nothing to the sidebar, and working both out at once holds the rows back.
-    // Seen twice, so a frame has drawn them.
-    const rows = () => document.querySelector('main [data-part="item"]')?.checkVisibility?.() && ++seen > 1;
-    const build = async (cache, { kept }) => {
-      last = cache;
-      if (kept) await waitFor(() => !KEEPS_ROWS.includes(this.view) || rows(), 3000);
-      if (last === cache) this.buildSidebar(cache);
-    };
-    const settled = () => built;
     await new Promise((drawn) => {
-      this._sidebarWatch = window.StateFiles.watch(reg, this.cachePath('configs'), (cache, how) => (built = build(cache, how)).then(drawn), ({ at, why, status }) => {
+      this._sidebarWatch = window.StateFiles.watch(reg, this.cachePath('configs'), (cache) => { this.buildSidebar(cache); drawn(); }, ({ at, why, status }) => {
         // No cache yet (404) is an estate nothing has crawled.
         const none = status === 404 && !at;
         if (none) this.buildSidebar(null);
         this.estateReposErr = !why || none ? '' : (at ? 'Could not refresh the repositories, shown as of ' + window.GH.ago(at) : 'Could not read the repositories') + ': ' + why;
       });
       // The watch says why it failed.
-      this.sidebarRead = window.StateFiles.read(reg, this.cachePath('configs')).then(settled, settled).then(drawn, drawn);
+      this.sidebarRead = window.StateFiles.read(reg, this.cachePath('configs')).then(drawn, drawn);
     });
   },
   // estateRepos: every repository with estate:true, with its icon, group and order.
@@ -6113,11 +6137,11 @@ function app(){ searchViewRedirect(); return {
     // Measured: a hidden header is 0. The CSS maps --deck-head into --deck-top at lg
     // and up alone.
     this.$nextTick(() => {
-      const head = document.querySelector('header');
-      root.style.setProperty('--deck-head', ((head && head.offsetHeight) || 0) + 'px');
-      // Measured too: a sidebar that is closed, or below lg, is 0.
-      const aside = document.querySelector('aside');
-      root.style.setProperty('--deck-side', ((aside && aside.offsetWidth) || 0) + 'px');
+      // A sidebar that is closed, or below lg, is 0. Both are measured before either
+      // is written, and only one that differs is: a property of the root restyles
+      // every element on the page.
+      const sizes = [['--deck-head', document.querySelector('header')?.offsetHeight], ['--deck-side', document.querySelector('aside')?.offsetWidth]];
+      for (const [name, px] of sizes) if (root.style.getPropertyValue(name) !== (px || 0) + 'px') root.style.setProperty(name, (px || 0) + 'px');
     });
   },
 

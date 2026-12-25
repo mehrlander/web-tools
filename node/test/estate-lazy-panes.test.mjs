@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until, deckGeometry } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, until, deckGeometry } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow({ html: '<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>' });
@@ -113,4 +113,29 @@ test('a chip above the Sessions Table replaces its rows and does not build it ag
   data.sessionGrain = 'edge';
   await until(() => built, 'the other grain');
   assert.equal(built, 1, 'another grain has other columns');
+});
+
+test('Branches and Writes draw a screenful, then the rest of their first page, and only then offer more', async () => {
+  const many = (make) => Array.from({ length: 100 }, (_, i) => make(i));
+  const rows = { branches: '[x-ref="branchCards"] [data-part="item"]', writes: '[data-pane="writes"] [data-part="item"]' };
+  const { el, data: list, done } = await mount(window, 'estate()');
+  const count = (view) => el.querySelectorAll(rows[view]).length;
+  const more = (view) => [...el.querySelectorAll('button')].some((b) => b.style.display !== 'none' && b.textContent.trim() === 'Show 40 more · 60 of 100' && b.parentElement.querySelector('[data-part="item"]') === el.querySelector(rows[view]));
+  try {
+    await until(() => list.authed, 'the estate to load');
+    list._loaded = { activity: true, sessions: true, notes: true };
+    list.activity = { 'me/tools': { defaultBranch: 'main',
+      scan: { branches: many((i) => ({ name: 'claude/b' + i, date: at(2), subject: 'work ' + i, group: 'active', sha: 'a' + i, aheadBy: 1 })) },
+      recentCommits: many((i) => ({ sha: String(i).padStart(40, 'c'), msg: 'budget: write ' + i, date: at(2) })) } };
+    for (const view of ['branches', 'writes']) {
+      const seen = new Set(), watch = new window.MutationObserver(() => { seen.add(count(view)); });
+      watch.observe(el, { childList: true, subtree: true });
+      shell.view = view;
+      await until(() => count(view) === 60 && more(view), 'the first page of ' + view);
+      watch.disconnect();
+      const steps = [...seen].filter(Boolean);
+      assert.equal(steps[0], 12, view + ' opens on a screenful: ' + steps);
+      assert.ok(steps.length > 2, 'the rest follows it: ' + steps);
+    }
+  } finally { done(); shell.view = 'repos'; }
 });
