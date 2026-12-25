@@ -19,7 +19,7 @@ import { JSDOM } from 'jsdom';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 import { repoRoot as root } from '../repo-root.mjs';
-import { withMarkdown } from './bootstrap.mjs';
+import { deckGeometry, loadKit, makeWindow, runLib } from './bootstrap.mjs';
 
 const SRC = readFileSync(path.join(root, 'pages/skill-lab.html'), 'utf8');
 const start = SRC.indexOf("document.addEventListener('alpine:init'");
@@ -37,8 +37,11 @@ globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window);
 const spoken = [];
 globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
 globalThis.speechSynthesis = { speak(u) { spoken.push(u.text); }, cancel() {}, getVoices: () => [] };
-const kit = (win, name) => new Function('window', readFileSync(path.join(root, 'lib/kits', name), 'utf8'))(win);
-const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const realDeck = () => {
+  const window = deckGeometry(makeWindow().window);
+  runLib(window, 'lib/kits/swipe-deck.js');
+  return window.swipeDeck;
+};
 
 // A piece as the exemplars README describes one, its values escaped the way
 // the real front matter escapes them, opening on a caption as an opinion does.
@@ -153,15 +156,9 @@ function harness(search = '') {
   const loads = [];
   const gh = { load: async name => { loads.push(name); } };
   // DOMPurify because guide-render's render() refuses to run without one.
-  const window = { esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]), marked, DOMPurify: createDOMPurify(dom.window) };
-  withMarkdown(window);
+  const window = { marked, DOMPurify: createDOMPurify(dom.window) };
   window.self = window; window.top = window; window.TOKEN = '';
-  kit(window, 'guide-render.js');
-  kit(window, 'standoff.js');
-  kit(window, 'repo-address.js');
-  kit(window, 'linked-swiper.js');
-  kit(window, 'read-aloud.js');
-  kit(window, 'md-diff.js');
+  for (const kit of ['guide-render', 'standoff', 'linked-swiper', 'read-aloud', 'md-diff']) loadKit(kit, { window });
   const doc = new Proxy(dom.window.document, {
     get(t, k) {
       if (k === 'addEventListener') return (_name, fn) => fn();
@@ -278,7 +275,7 @@ test('a standoff that no longer pins the piece marks nothing, and says so', asyn
   const changed = new Uint8Array(Buffer.from(edited, 'utf8'));
   assert.deepEqual(model.exemplarFocus(so, edited, await model.sha256(changed), changed.length), { spans: [], captions: [], stale: true });
   const short = { ...so, target: { ...so.target, sha256: '' } };
-  assert.equal(model.exemplarFocus(short, PIECE + 'x', '', bytes.length + 1).stale, true, 'the byte count checks where no digest can');
+  assert.equal(model.exemplarFocus(short, PIECE, '', bytes.length + 1).stale, true, 'the byte count checks where no digest can');
   const gap = JSON.parse(JSON.stringify(so));
   gap.units.splice(5, 1);
   assert.equal(model.exemplarFocus(gap, PIECE, await model.sha256(bytes), bytes.length).stale, true,
@@ -423,7 +420,7 @@ test('a passage swipes between its readings as md-diff\'s container does: contex
     assert.equal(h.model.exemplarClick({ target: sec.querySelector('[data-focus-reading="text"]') }), true);
     assert.deepEqual(d.went.at(-1), [1, ''], 'a tap on a stop goes there through the track');
     assert.ok(sec.hasAttribute('data-on'), 'and selects the passage');
-    assert.match(SRC, /overscroll-x-contain|swipeDeck\.core\(2/, 'the track is core\'s, whose sideways scroll stays its own inside a deck');
+    assert.ok(realDeck().core(2, () => {}, d.o).track.classList.contains('overscroll-x-contain'), 'the track is core\'s, whose sideways scroll stays its own inside a deck');
   } finally {
     delete globalThis.requestAnimationFrame;
     dom.window.document.body.replaceChildren();
@@ -555,9 +552,9 @@ test('the deck header names the piece in view, and a swipe changes it', async ()
   assert.deepEqual(header.slice(2), [['title', 'Fixture'], ['sub', 'Writer · 1999 · opinion']]);
   // The setters are swipe-deck's own: a renamed one would leave the header
   // generic again, silently.
-  const kitSrc = readFileSync(path.join(root, 'lib/kits/swipe-deck.js'), 'utf8');
-  assert.match(kitSrc, /setTitle: t =>/);
-  assert.match(kitSrc, /setSubtitle: t =>/);
+  const real = realDeck().open({ ...opened[0], render: () => {} });
+  for (const setter of ['setTitle', 'setSubtitle']) assert.equal(typeof real[setter], 'function');
+  real.close();
 });
 
 test('reading aloud speaks Text only: no front matter, no caption, no citation, and tidies what a cut leaves', async () => {
@@ -649,7 +646,15 @@ test('the pad steps through the passages, or the citations once chosen, on every
   h.model.pad = null;
   h.model.exemplarSel = '';
   assert.deepEqual(h.model.padItems(), [], 'no marks without a piece');
-  assert.match(SRC, /\$watch\('padSig', \(\) => this\.pad\?\.refresh\(\)\)/, 'the pad follows every change of piece or kind');
+  const watched = {}, sig = h.model.padSig;
+  let refreshed = 0;
+  h.window.GH = class {};
+  Object.assign(h.model, { $watch: (key, fn) => { watched[key] = fn; }, mountDetail() {}, pad: { refresh: () => { refreshed++; } } });
+  await h.model.init();
+  h.model.exemplarSel = 'fixture';
+  assert.notEqual(h.model.padSig, sig);
+  watched.padSig();
+  assert.equal(refreshed, 1, 'the pad follows every change of piece or kind');
 });
 
 test('the header comment names the page, the pieces, their faces and the address', () => {
