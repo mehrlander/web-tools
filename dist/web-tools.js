@@ -29048,6 +29048,15 @@ const registerFileBrowser = function() {\n\
 \n\
       init() {\n\
         root = this.$el;\n\
+ \n\
+ \n\
+        window.ViewDeclarations?.declare?.('files', { model: {}\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ });\n\
         window.mountTemplate(this, this.template, () => {\n\
           this.picker = root.querySelector('[x-data^=\"pathPicker\"]')?.__pathPicker || null;\n\
 \n\
@@ -66255,6 +66264,531 @@ document.addEventListener('alpine:init', function() {\n\
   });\n\
 });\n\
 ",
+  "lib/alpineComponents/project-view.js": "\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+document.addEventListener('alpine:init', () => {\n\
+  const WHERE = 'alpineComponents/project-view.js';\n\
+  const TEMPLATE = `\n\
+      <div class=\"shrink-0 px-4 sm:px-6 pt-3\">\n\
+\n\
+\n\
+\n\
+      <div class=\"flex flex-wrap items-center gap-x-3 gap-y-2\">\n\
+\n\
+\n\
+\n\
+      <div class=\"flex items-center gap-2.5 min-w-[7rem] shrink\">\n\
+        <button @click=\"toggleRepoMenu($store.browser.repo, $event.currentTarget, 'projects', { align: 'left' })\"\n\
+                class=\"relative shrink-0 size-9 rounded-xl flex items-center justify-center transition-colors\"\n\
+                :class=\"projectIconSrc($store.browser.repo, project) ? 'bg-base-200 hover:bg-base-300' : 'bg-primary/10 text-primary hover:bg-primary/20'\"\n\
+                :aria-expanded=\"!!repoMenuAt && menuKind === 'projects'\" aria-haspopup=\"menu\"\n\
+                :data-title-tip=\"'Projects in ' + $store.browser.repo\" :aria-label=\"'Projects in ' + $store.browser.repo\" data-project-switch>\n\
+          <img x-show=\"projectIconSrc($store.browser.repo, project)\" :src=\"projectIconSrc($store.browser.repo, project)\" alt=\"\" class=\"block size-5\">\n\
+          <i x-show=\"!projectIconSrc($store.browser.repo, project)\" class=\"ph-duotone text-xl\" :class=\"projectGlyph(project)\"></i>\n\
+          <i class=\"ph-bold ph-caret-down absolute -bottom-0.5 -right-0.5 text-[10px] leading-none rounded-full bg-base-100 p-0.5 text-base-content/60\"></i></button>\n\
+        <h1 class=\"text-xl font-bold tracking-tight truncate\" x-text=\"project.label\"></h1>\n\
+        <template x-if=\"project.landing\">\n\
+          <button @click=\"openProjectApp('')\" :aria-pressed=\"projectPane==='app'\" data-project-app\n\
+                  :data-title-tip=\"'Open ' + project.label + '\\\\'s app' + (projectLandingFull ? ' outside Web Tools' : '')\" :aria-label=\"'Open ' + project.label + '\\\\'s app'\"\n\
+                  class=\"shrink-0 rounded p-0.5 transition-colors\"\n\
+                  :class=\"projectPane==='app' ? 'bg-primary/10 ring-1 ring-[var(--color-primary)]/30' : 'hover:bg-base-200'\">\n\
+            <i class=\"ph text-base text-primary\" :class=\"projectLandingFull ? 'ph-arrow-square-out' : 'ph-app-window'\"></i></button>\n\
+        </template>\n\
+        <button @click=\"goLanding()\" class=\"hidden sm:block min-w-0 truncate font-mono text-xs text-base-content/40 hover:text-primary transition-colors\"\n\
+                :data-title-tip=\"$store.browser.repo\" x-text=\"$store.browser.repo\"></button>\n\
+      </div>\n\
+\n\
+\n\
+\n\
+\n\
+      <div class=\"shrink-0 inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\">\n\
+        <button role=\"tab\" @click=\"goProjectTab('overview')\" :aria-selected=\"projectPane==='overview'\"\n\
+                class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                :class=\"projectPane==='overview' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+          <i class=\"ph ph-house text-base hidden sm:inline\"></i>Overview</button>\n\
+        <button role=\"tab\" x-show=\"project.powershellOutpost\" @click=\"goProjectTab('outpost')\" :aria-selected=\"projectPane==='outpost'\"\n\
+                class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                :class=\"projectPane==='outpost' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+          <span x-show=\"hubMarkSrc('docs/favicons/map/outposts.svg')\" class=\"hidden sm:inline-block size-4 shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
+                :style=\"markStyle(hubMarkSrc('docs/favicons/map/outposts.svg'))\" aria-hidden=\"true\"></span>\n\
+          <i x-show=\"!hubMarkSrc('docs/favicons/map/outposts.svg')\" class=\"ph ph-desktop text-base hidden sm:inline\"></i>Outpost</button>\n\
+        <button role=\"tab\" @click=\"goProjectTab('pages')\" :disabled=\"!projectPages.length\" :aria-selected=\"projectTab==='pages'\"\n\
+                class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                :class=\"projectTab==='pages' ? 'bg-base-100 text-primary shadow-sm' : projectPages.length ? 'text-base-content/60 hover:text-base-content' : 'text-base-content/25 cursor-default'\">\n\
+          <i class=\"ph ph-squares-four text-base hidden sm:inline\"></i>Pages\n\
+          <span x-show=\"projectPages.length\" class=\"font-mono text-xs opacity-60\" x-text=\"projectPages.length\"></span></button>\n\
+        <button role=\"tab\" @click=\"goProjectTab(projectTab==='docs' ? 'docs' : 'files')\" :aria-selected=\"projectTab==='files' || projectTab==='docs'\"\n\
+                class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                :class=\"projectTab==='files' || projectTab==='docs' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+          <i class=\"ph ph-folder-simple text-base hidden sm:inline\"></i>Files</button>\n\
+      </div>\n\
+      </div>\n\
+\n\
+\n\
+\n\
+\n\
+      <div x-show=\"projectTab==='files' || projectTab==='docs'\" class=\"mt-3 flex items-center gap-1\" role=\"group\" aria-label=\"All files or docs\" data-files-mode data-slot=\"frame:subtabs\">\n\
+        <button @click=\"goProjectTab('files')\" :aria-pressed=\"projectTab==='files'\"\n\
+                class=\"btn btn-xs gap-1\" :class=\"projectTab==='files' ? 'btn-neutral' : 'btn-ghost'\">\n\
+          <i class=\"ph ph-folder-simple text-sm\"></i>All files</button>\n\
+        <button @click=\"goProjectTab('docs')\" :aria-pressed=\"projectTab==='docs'\"\n\
+                class=\"btn btn-xs gap-1\" :class=\"projectTab==='docs' ? 'btn-neutral' : 'btn-ghost'\">\n\
+          <i class=\"ph ph-files text-sm\"></i>Docs<span x-show=\"projectDocsCount\" class=\"opacity-60 tabular-nums\" x-text=\"projectDocsCount\"></span></button>\n\
+        <label x-show=\"projectTab==='docs'\" class=\"ml-auto input input-xs input-bordered flex items-center gap-1 w-44 max-w-[45%]\" data-slot=\"frame:search\">\n\
+          <i class=\"ph ph-magnifying-glass opacity-50\"></i>\n\
+\n\
+\n\
+          <input type=\"search\" x-model.debounce=\"projectDocsQ\" placeholder=\"Docs by path\" data-find-input data-find-noun=\"doc\" :data-find-count=\"projectDocsGroups.reduce((n, g) => n + g.files.length, 0)\" class=\"grow min-w-0\"></label>\n\
+      </div>\n\
+      </div>\n\
+\n\
+\n\
+\n\
+      <template x-if=\"projectPane==='app' && !fullAppExit\">\n\
+        <iframe :src=\"projectLandingUrl\" data-pattern=\"host\" class=\"grow w-full border-0 bg-base-100 mt-2\"\n\
+                sandbox=\"allow-scripts allow-same-origin allow-popups allow-downloads\"></iframe>\n\
+      </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      <template x-if=\"projectTab==='files'\">\n\
+        <div class=\"grow min-h-0 flex flex-col px-6 pb-6 mt-4\">\n\
+          <template x-for=\"p in [project]\" :key=\"p.path + '@' + $store.browser.repo + '@' + $store.browser.ref\">\n\
+            <div class=\"grow min-h-0\" data-pattern=\"linked-swiper\" x-data=\"fileBrowser({ repo: $store.browser.repo, ref: $store.browser.ref || '', dir: p.path })\"></div>\n\
+          </template>\n\
+        </div>\n\
+      </template>\n\
+\n\
+      <div x-show=\"projectPane!=='files' && projectPane!=='app'\"\n\
+           class=\"grow min-h-0 overflow-y-auto px-6 pb-8 mt-4\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+        <div x-show=\"projectPane==='overview'\">\n\
+          <div x-show=\"texts.project.loading\" class=\"flex justify-center py-16\">\n\
+            <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
+          </div>\n\
+          <article x-show=\"texts.project.html\" data-pattern=\"document\"\n\
+                   class=\"prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
+                   @click=\"followDocLink($event)\"\n\
+                   x-html=\"texts.project.html\"></article>\n\
+          <p x-show=\"texts.project.error\" class=\"text-error text-base py-8\" x-text=\"texts.project.error\"></p>\n\
+          <p x-show=\"texts.project.key && !texts.project.loading && !texts.project.html\" class=\"text-base-content/40 italic text-base py-8\">\n\
+            No README in this workspace on this ref. Open its files.\n\
+          </p>\n\
+        </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+        <div x-show=\"projectTab==='pages'\" x-effect=\"loadProjectPageThumbs()\">\n\
+\n\
+\n\
+\n\
+          <p x-show=\"!projectPages.length\" class=\"text-base-content/40 italic text-base py-8\">\n\
+            No pages in this workspace yet. A page the repo's .web-tools.json lists under this folder, or with this folder as its project, appears here.\n\
+          </p>\n\
+          <div class=\"grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3\" data-pattern=\"card-grid\" data-part=\"list\">\n\
+            <template x-for=\"pg in projectPages\" :key=\"pg.key\">\n\
+              <div class=\"card bg-base-100 border border-base-300 shadow-sm overflow-hidden\" data-part=\"item\">\n\
+                <template x-if=\"pg.route === null\">\n\
+                  <a :href=\"pg.live\" class=\"block relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden\" data-part=\"body\">\n\
+                    <iframe :src=\"pg.live\" loading=\"lazy\"\n\
+                            sandbox=\"allow-scripts allow-same-origin\"\n\
+                            class=\"w-full h-full bg-base-100 pointer-events-none\"></iframe>\n\
+                  </a>\n\
+                </template>\n\
+                <template x-if=\"pg.route !== null\">\n\
+                  <a :href=\"projectAppHref(pg.route)\" @click=\"followProjectRoute($event, pg.route)\" data-project-route\n\
+                     class=\"block relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden\" data-part=\"body\">\n\
+                    <img x-show=\"projectPageThumbs[pg.thumb]\" :src=\"projectPageThumbs[pg.thumb]\" alt=\"\"\n\
+                         class=\"w-full h-full object-cover object-top\">\n\
+                    <div x-show=\"!projectPageThumbs[pg.thumb]\" class=\"w-full h-full flex items-center justify-center\">\n\
+                      <img x-show=\"projectIconSrc($store.browser.repo, project)\" :src=\"projectIconSrc($store.browser.repo, project)\" alt=\"\" class=\"block size-16 opacity-80\">\n\
+                      <i x-show=\"!projectIconSrc($store.browser.repo, project)\" class=\"ph ph-app-window text-5xl text-base-content/30\"></i>\n\
+                    </div>\n\
+                  </a>\n\
+                </template>\n\
+                <div class=\"card-body p-3 gap-1\">\n\
+                  <div class=\"flex items-baseline justify-between gap-2\">\n\
+                    <a :href=\"pg.route === null ? pg.live : projectAppHref(pg.route)\"\n\
+                       @click=\"pg.route !== null && followProjectRoute($event, pg.route)\"\n\
+                       class=\"font-semibold text-base hover:text-primary transition-colors truncate\"\n\
+                       x-text=\"pg.label\" data-part=\"title\"></a>\n\
+                    <a :href=\"pg.code\" target=\"_blank\" rel=\"noopener\"\n\
+                       class=\"text-base-content/30 hover:text-base-content/60 shrink-0\" data-title-tip=\"Source on GitHub\" data-part=\"links\">\n\
+                      <i class=\"ph ph-github-logo\"></i></a>\n\
+                  </div>\n\
+                  <p class=\"text-base text-base-content/50\" x-text=\"pg.note\" data-part=\"summary\"></p>\n\
+                </div>\n\
+              </div>\n\
+            </template>\n\
+          </div>\n\
+        </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+        <div x-show=\"projectTab==='docs'\" class=\"@container\">\n\
+          <div x-show=\"projectDocsLoading\" class=\"flex justify-center py-16\">\n\
+            <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
+          </div>\n\
+          <template x-if=\"!projectDocsLoading && projectDocs\">\n\
+            <div class=\"grid gap-6 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]\" data-pattern=\"list-detail\">\n\
+              <div class=\"min-w-0 flex-col\" :class=\"projectDocSel ? 'hidden @3xl:flex' : 'flex'\" data-part=\"list\">\n\
+                <template x-for=\"r in projectDocsRows\" :key=\"r.key\">\n\
+                  <button @click=\"r.kind === 'dir' ? toggleProjectDocsDir(r.dir, r.open) : openProjectDoc(r.rel)\"\n\
+                          class=\"flex items-center gap-2 py-1 pr-2 rounded-lg text-left transition-colors min-w-0\"\n\
+                          :style=\"'padding-left:' + (0.5 + r.depth * 1.1) + 'rem'\"\n\
+                          :class=\"r.kind === 'dir' ? 'text-base font-mono text-base-content/60 hover:bg-base-200'\n\
+                            : projectDocSel === r.rel ? 'text-base bg-primary/10 text-primary' : 'text-base text-base-content/80 hover:bg-base-200'\"\n\
+                          :aria-expanded=\"r.kind === 'dir' ? r.open : null\" :aria-current=\"r.kind === 'file' && projectDocSel === r.rel ? 'true' : null\"\n\
+                          :data-part=\"r.kind === 'dir' ? 'group' : 'item'\">\n\
+                    <template x-if=\"r.kind === 'dir'\">\n\
+                      <span class=\"flex items-center gap-2 min-w-0\">\n\
+                        <i class=\"ph text-xs\" :class=\"r.open ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
+                        <i class=\"ph\" :class=\"r.open ? 'ph-folder-open' : 'ph-folder'\"></i>\n\
+                        <span class=\"truncate\" x-text=\"r.name\"></span>\n\
+                        <span class=\"badge badge-ghost badge-sm\" x-text=\"r.n\" data-part=\"meta\"></span>\n\
+                      </span>\n\
+                    </template>\n\
+                    <template x-if=\"r.kind === 'file'\">\n\
+                      <span class=\"flex items-center gap-2 min-w-0\">\n\
+                        <i class=\"ph ph-file-text text-base-content/40\"></i>\n\
+                        <span class=\"truncate\" x-text=\"r.name\" data-part=\"title\"></span>\n\
+                      </span>\n\
+                    </template>\n\
+                  </button>\n\
+                </template>\n\
+                <p x-show=\"!projectDocsRows.length\" class=\"text-base-content/40 italic text-base py-8\">\n\
+                  No markdown files<span x-show=\"projectDocsQ\"> match “<span x-text=\"projectDocsQ\"></span>”</span>.\n\
+                </p>\n\
+                <p x-show=\"projectDocsSourced\" class=\"mt-3 text-sm text-base-content/40\"\n\
+                   x-text=\"projectDocsSourced + ' more inside source packages, not listed'\"></p>\n\
+                <p x-show=\"projectDocsCut\" class=\"mt-3 text-sm text-error\">GitHub sent only part of this repository's file list.</p>\n\
+              </div>\n\
+              <div class=\"min-w-0\" :class=\"projectDocSel ? 'block' : 'hidden @3xl:block'\" data-part=\"detail\">\n\
+                <div x-show=\"projectDocSel\" class=\"flex items-center gap-1 mb-3 min-w-0\">\n\
+                  <button @click=\"closeProjectDoc()\" class=\"btn btn-ghost btn-sm btn-square @3xl:hidden\" aria-label=\"Back to the tree\">\n\
+                    <i class=\"ph ph-arrow-left text-base\"></i></button>\n\
+                  <span class=\"min-w-0 truncate font-mono text-sm text-base-content/50\" x-text=\"projectDocSel\"></span>\n\
+                  <button @click=\"openFile(projectPath + '/' + projectDocSel)\" class=\"ml-auto shrink-0 btn btn-ghost btn-sm btn-square\"\n\
+                          data-title-tip=\"Open in the viewer\" aria-label=\"Open in the viewer\"><i class=\"ph ph-arrow-right text-base\"></i></button>\n\
+                </div>\n\
+                <div x-show=\"projectDocSel && texts.doc.loading\" class=\"flex justify-center py-16\">\n\
+                  <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
+                </div>\n\
+                <article x-show=\"projectDocSel && !texts.doc.loading\" data-pattern=\"document\"\n\
+                         class=\"prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
+                         @click=\"followDocLink($event)\" x-html=\"texts.doc.html\"></article>\n\
+                <p x-show=\"projectDocSel && texts.doc.error\" class=\"text-error text-base\" x-text=\"texts.doc.error\"></p>\n\
+                <p x-show=\"projectDocSel && texts.doc.key && !texts.doc.loading && !texts.doc.html\" class=\"text-base-content/40 italic text-base\">No such document on this ref.</p>\n\
+                <article x-show=\"!projectDocSel && texts.map.html\"\n\
+                         class=\"prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
+                         @click=\"followDocLink($event)\" x-html=\"texts.map.html\"></article>\n\
+                <p x-show=\"!projectDocSel && !texts.map.html\" class=\"text-base-content/40 italic text-base py-8\">\n\
+                  Pick a document to read it here.\n\
+                </p>\n\
+              </div>\n\
+            </div>\n\
+          </template>\n\
+          <p x-show=\"!projectDocsLoading && !projectDocs\" class=\"text-base-content/40 italic text-base py-8\">\n\
+            Could not list this workspace's files on this ref<span x-text=\"projectDocsErr && ': ' + projectDocsErr\"></span>.\n\
+          </p>\n\
+        </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+        <div x-show=\"projectPane==='outpost'\">\n\
+          <template x-for=\"p in (projectPane==='outpost' ? [project] : [])\" :key=\"p.path + '@' + $store.browser.ref\">\n\
+            <div x-data=\"powershellOutpostView(p)\"></div>\n\
+          </template>\n\
+        </div>\n\
+\n\
+      </div>`;\n\
+\n\
+  Alpine.data('projectView', () => ({\n\
+    description: \"One project of a repository: its mark with the project switcher, its name, and tabs for its README, its app, its PowerShell outpost, its pages, and its files with its documents as a tree\",\n\
+    template: TEMPLATE,\n\
+    ...window.RepoDoc.reader('project', 'doc', 'map'),\n\
+    loadProjectReadme(){ if (this.projectPath) return this.readText('project', window.RepoDoc.READMES.map(n => this.projectPath + '/' + n), this.project?.label); },\n\
+    loadProjectDoc(){ if (this.projectPath && this.projectDocSel) return this.readText('doc', [this.projectPath + '/' + this.projectDocSel]); },\n\
+    projectPageThumbs: {},\n\
+    projectDocs: null,\n\
+    projectDocsLoading: false,\n\
+    projectDocsErr: '',\n\
+    projectDocsCut: false,\n\
+    projectDocsQ: '',\n\
+    projectDocsSourced: 0,\n\
+    _projectDocsKey: '',\n\
+    projectDocsOpen: {},\n\
+\n\
+ \n\
+ \n\
+    openProjectApp(route){\n\
+      this.projectAppRoute = String(route || '').replace(/^\\?/, '');\n\
+      this.goProjectTab('app');\n\
+    },\n\
+ \n\
+ \n\
+    followProjectRoute(ev, route){\n\
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;\n\
+      ev.preventDefault();\n\
+      this.openProjectApp(route);\n\
+    },\n\
+\n\
+\n\
+ \n\
+    projectAppHref(route){\n\
+      const p = this.deepLinkParams(new URLSearchParams());\n\
+      p.set('tab', 'app');\n\
+      if (route) p.set('item', route); else p.delete('item');\n\
+      return location.pathname + '?' + p.toString();\n\
+    },\n\
+ \n\
+ \n\
+\n\
+    refreshProjectPane(){\n\
+      if (this.projectTab === 'docs') { this.loadProjectDocs(); this.loadProjectDoc(); }\n\
+      else if (this.projectPane === 'overview') this.loadProjectReadme();\n\
+    },\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+    get projectPages(){\n\
+      const p = this.project;\n\
+      const s = Alpine.store('browser');\n\
+      if (!p || !Array.isArray(s.config?.pages)) return [];\n\
+      const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';\n\
+      const out = [];\n\
+      for (const e of s.config.pages){\n\
+        if (!e || !e.path) continue;\n\
+        const t = window.RepoAddress.from(e.path, s.repo, declRef);\n\
+        const claimed = e.project === p.path;\n\
+        const inFolder = t.repo === s.repo && t.path.startsWith(p.path + '/');\n\
+        if (!claimed && !inFolder) continue;\n\
+        const q = typeof e.query === 'string' ? e.query.replace(/^\\?/, '') : '';\n\
+        const land = p.landing ? window.RepoAddress.from(p.landing, s.repo, declRef) : null;\n\
+        const app = !!land && t.repo === land.repo && t.path === land.path;\n\
+        if (app && !q) continue;\n\
+        const url = window.RepoAddress.toss(t, q);\n\
+        const blobRef = t.ref || (t.repo === s.repo ? (s.defaultRef || 'main') : 'main');\n\
+        out.push({\n\
+          key: t.repo + ':' + t.path + (q ? '?' + q : ''),\n\
+          label: e.title || t.path.split('/').pop(),\n\
+          note: e.note || '',\n\
+          live: url,\n\
+          code: window.RepoAddress.github.blob(t.repo, blobRef, t.path),\n\
+          route: app ? q : null,\n\
+          thumb: app ? window.PageThumbs.pathOf(t.repo, t.path, q) : '',\n\
+        });\n\
+      }\n\
+      return out;\n\
+    },\n\
+ \n\
+ \n\
+\n\
+    loadProjectPageThumbs(){\n\
+      if (this.projectTab !== 'pages') return;\n\
+      const want = this.projectPages.filter(pg => pg.thumb && !(pg.thumb in this.projectPageThumbs));\n\
+      if (!want.length || !this.hasToken() || !window.GH) return;\n\
+      for (const pg of want) {\n\
+        this.projectPageThumbs[pg.thumb] = '';\n\
+        window.GH.job('Page screenshots', 'arrival', () => window.PageThumbs.src(pg.thumb)).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; })\n\
+          .catch(e => window.__note?.(e, { where: WHERE, why: 'A page card has no screenshot' }));\n\
+      }\n\
+    },\n\
+\n\
+\n\
+    async loadProjectDocs(){\n\
+      const s = Alpine.store('browser');\n\
+      if (!this.projectPath || !s.repo || !s.gh) return;\n\
+      const key = s.repo + '@' + s.ref + ':' + this.projectPath;\n\
+      if (key === this._projectDocsKey) return;\n\
+      this._projectDocsKey = key;\n\
+      this.projectDocsLoading = true; this.projectDocs = null; this.texts.map = {};\n\
+      const prefix = this.projectPath + '/';\n\
+      let all = null, cut = false, err = '';\n\
+      try {\n\
+        const t = await window.GH.job('Project: list its documents', 'arrival', () => s.gh.req('git/trees/' + encodeURIComponent(s.ref || 'HEAD') + '?recursive=1'));\n\
+        cut = !!t.truncated;\n\
+        all = (t.tree || [])\n\
+          .filter(n => n.type === 'blob' && n.path.startsWith(prefix) && /\\.(md|markdown)$/i.test(n.path))\n\
+          .map(n => n.path.slice(prefix.length));\n\
+      } catch (e) {\n\
+        err = window.GH.why(e);\n\
+        window.__note?.(e, { where: WHERE, why: 'The documents of ' + this.projectPath + ' are not listed' });\n\
+      }\n\
+ \n\
+      if (key !== this._projectDocsKey) return;\n\
+      if (err) this._projectDocsKey = '';\n\
+ \n\
+ \n\
+ \n\
+      const rels = all?.filter(r => !this.isSourcePackageDoc(r));\n\
+      this.projectDocs = rels ? this.groupProjectDocs(rels) : null;\n\
+      this.projectDocsSourced = rels ? all.length - rels.length : 0;\n\
+      this.projectDocsErr = err; this.projectDocsCut = cut;\n\
+      this.projectDocsLoading = false;\n\
+\n\
+ \n\
+      const map = ['docs/README.md', 'DOCS.md'].find(n => rels?.includes(n));\n\
+      if (map) await this.readText('map', [prefix + map]);\n\
+    },\n\
+\n\
+ \n\
+\n\
+    isSourcePackageDoc(rel){\n\
+      return /^data\\/source\\//.test(rel) || /(^|\\/)source-docs\\//.test(rel);\n\
+    },\n\
+\n\
+\n\
+ \n\
+\n\
+    groupProjectDocs(rels){\n\
+      const groups = new Map();\n\
+      for (const rel of rels){\n\
+        const i = rel.lastIndexOf('/');\n\
+        const dir = i === -1 ? '' : rel.slice(0, i);\n\
+        if (!groups.has(dir)) groups.set(dir, []);\n\
+        groups.get(dir).push({ name: i === -1 ? rel : rel.slice(i + 1), rel });\n\
+      }\n\
+      const readmeFirst = (a, b) =>\n\
+        (b.name.toLowerCase() === 'readme.md') - (a.name.toLowerCase() === 'readme.md')\n\
+        || a.name.localeCompare(b.name);\n\
+      return [...groups.entries()]\n\
+        .sort((a, b) => a[0].localeCompare(b[0]))\n\
+        .map(([dir, files]) => ({ dir, files: files.sort(readmeFirst) }));\n\
+    },\n\
+    get projectDocsGroups(){\n\
+      const q = this.projectDocsQ.trim().toLowerCase();\n\
+      const groups = this.projectDocs || [];\n\
+      if (!q) return groups;\n\
+      return groups\n\
+        .map(g => ({ ...g, files: g.files.filter(f => f.rel.toLowerCase().includes(q)) }))\n\
+        .filter(g => g.files.length);\n\
+    },\n\
+    get projectDocsCount(){\n\
+      return (this.projectDocs || []).reduce((n, g) => n + g.files.length, 0);\n\
+    },\n\
+ \n\
+ \n\
+\n\
+ \n\
+    get projectDocsRows(){\n\
+      const all = !!this.projectDocsQ.trim();\n\
+      const root = { dirs: new Map(), files: [] };\n\
+      for (const g of this.projectDocsGroups){\n\
+        let node = root, at = '';\n\
+        for (const seg of (g.dir ? g.dir.split('/') : [])){\n\
+          at = at ? at + '/' + seg : seg;\n\
+          if (!node.dirs.has(seg)) node.dirs.set(seg, { name: seg, dir: at, dirs: new Map(), files: [] });\n\
+          node = node.dirs.get(seg);\n\
+        }\n\
+        node.files.push(...g.files);\n\
+      }\n\
+      const count = n => (n.n = n.files.length + [...n.dirs.values()].reduce((t, d) => t + count(d), 0));\n\
+      count(root);\n\
+      const rows = [];\n\
+      const walk = (node, depth) => {\n\
+        for (const f of node.files) rows.push({ key: 'f:' + f.rel, kind: 'file', depth, name: f.name, rel: f.rel });\n\
+        for (const d of [...node.dirs.values()].sort((x, y) => x.name.localeCompare(y.name))){\n\
+          const open = all || (this.projectDocsOpen[d.dir] ?? depth === 0);\n\
+          rows.push({ key: 'd:' + d.dir, kind: 'dir', depth, name: d.name, dir: d.dir, n: d.n, open });\n\
+          if (open) walk(d, depth + 1);\n\
+        }\n\
+      };\n\
+      walk(root, 0);\n\
+      return rows;\n\
+    },\n\
+    toggleProjectDocsDir(dir, open){ this.projectDocsOpen = { ...this.projectDocsOpen, [dir]: !open }; },\n\
+ \n\
+    openProjectDoc(rel){\n\
+      if (!this.projectPath || !rel) return;\n\
+      this.projectDocSel = rel;\n\
+      this.syncUrl();\n\
+      this.loadProjectDoc();\n\
+    },\n\
+    closeProjectDoc(){ this.projectDocSel = ''; this.syncUrl(); },\n\
+\n\
+    init(){\n\
+      window.mountTemplate(this);\n\
+ \n\
+ \n\
+      const at = () => { const s = Alpine.store('browser'); return this.view === 'project' && [s.repo, s.ref, this.projectPath, this.projectTab, this.projectPane, this.projectTurn].join('\\n'); };\n\
+      const read = (on) => { if (on) this.refreshProjectPane(); };\n\
+      this.$watch(at, read);\n\
+      read(at());\n\
+      this.$watch('projectPath', () => { this.projectDocsQ = ''; this.projectDocsOpen = {}; });\n\
+ \n\
+ \n\
+      window.ViewDeclarations?.declare?.('project', { model: {}\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
+    },\n\
+  }));\n\
+});\n\
+",
   "lib/alpineComponents/public-browse.js": "\n\
  \n\
  \n\
@@ -69296,6 +69830,227 @@ document.addEventListener('alpine:init', () => {\n\
           </ul>\n\
         </div>\n\
       </section>`,\n\
+  }));\n\
+});\n\
+",
+  "lib/alpineComponents/repo-front.js": " \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+document.addEventListener('alpine:init', () => {\n\
+ \n\
+  const phIcon = name => name.startsWith('ph-') ? name : 'ph-' + name;\n\
+  const TEMPLATE = `\n\
+      <div class=\"shrink-0 px-6 pt-6\">\n\
+\n\
+        <div class=\"flex items-center gap-2.5 min-w-0\">\n\
+          <button @click=\"toggleRepoMenu($store.browser.repo, $event.currentTarget, 'repos', { align: 'left' })\"\n\
+                  class=\"relative shrink-0 size-9 rounded-xl flex items-center justify-center transition-colors bg-primary/10 text-primary hover:bg-primary/20\"\n\
+                  :aria-expanded=\"!!repoMenuAt && menuKind === 'repos'\" aria-haspopup=\"menu\"\n\
+                  :data-title-tip=\"'Switch repository'\" :aria-label=\"'Switch repository'\" data-repo-switch data-at=\"repo-menu-open\">\n\
+            <i class=\"ph-duotone text-xl\" :class=\"repoGlyph($store.browser.repo)\"></i>\n\
+            <i class=\"ph-bold ph-caret-down absolute -bottom-0.5 -right-0.5 text-[10px] leading-none rounded-full bg-base-100 p-0.5 text-base-content/60\"></i>\n\
+          </button>\n\
+          <h1 class=\"text-xl font-bold tracking-tight font-mono truncate\" x-text=\"$store.browser.repo\"></h1>\n\
+          <template x-if=\"repoLanding\">\n\
+            <button @click=\"openRepoApp('')\" :aria-pressed=\"landingPane==='app'\" data-repo-app\n\
+                    :data-title-tip=\"'Open ' + ($store.browser.repo.split('/')[1] || $store.browser.repo) + '\\\\'s app'\"\n\
+                    :aria-label=\"'Open ' + ($store.browser.repo.split('/')[1] || $store.browser.repo) + '\\\\'s app'\"\n\
+                    class=\"shrink-0 rounded p-0.5 transition-colors\"\n\
+                    :class=\"landingPane==='app' ? 'bg-primary/10 ring-1 ring-[var(--color-primary)]/30' : 'hover:bg-base-200'\">\n\
+              <i class=\"ph ph-app-window text-base text-primary\"></i>\n\
+            </button>\n\
+          </template>\n\
+          <a :href=\"githubUrlFor($store.browser.repo)\" target=\"_blank\" rel=\"noopener\"\n\
+             class=\"text-base-content/40 hover:text-base-content shrink-0 transition-colors\"\n\
+             :data-title-tip=\"$store.browser.repo + ' on GitHub'\">\n\
+            <i class=\"ph ph-github-logo text-base\"></i>\n\
+          </a>\n\
+        </div>\n\
+\n\
+        <p x-show=\"$store.browser.repoObj?.description\" class=\"text-sm text-base-content/60 mt-1 truncate\" x-text=\"$store.browser.repoObj?.description\"></p>\n\
+        <div x-show=\"$store.browser.repoObj\" class=\"flex flex-wrap items-center gap-1.5 mt-2\">\n\
+          <span class=\"badge badge-ghost badge-sm gap-1\">\n\
+            <i class=\"ph\" :class=\"$store.browser.repoObj?.private ? 'ph-lock' : 'ph-globe'\"></i>\n\
+            <span x-text=\"$store.browser.repoObj?.private ? 'private' : 'public'\"></span>\n\
+          </span>\n\
+          <span class=\"badge badge-ghost badge-sm gap-1\">\n\
+            <i class=\"ph ph-star\"></i><span x-text=\"$store.browser.repoObj?.stargazers_count ?? 0\"></span>\n\
+          </span>\n\
+          <span class=\"badge badge-ghost badge-sm gap-1\">\n\
+            <i class=\"ph ph-git-fork\"></i><span x-text=\"$store.browser.repoObj?.forks_count ?? 0\"></span>\n\
+          </span>\n\
+          <span class=\"badge badge-ghost badge-sm gap-1\">\n\
+            <i class=\"ph ph-git-branch\"></i><span x-text=\"$store.browser.repoObj?.default_branch || $store.browser.defaultRef || ''\"></span>\n\
+          </span>\n\
+          <span x-show=\"repoPushed\" class=\"badge badge-ghost badge-sm gap-1\">\n\
+            <i class=\"ph ph-clock\"></i><span x-text=\"'pushed ' + repoPushed\"></span>\n\
+          </span>\n\
+\n\
+\n\
+          <button x-show=\"satelliteParent($store.browser.repo)\" @click=\"openSatelliteParent()\" data-satellite-parent\n\
+                  class=\"badge badge-sm badge-outline badge-primary gap-1 cursor-pointer\"\n\
+                  :data-title-tip=\"'Satellite of ' + satelliteParentLabel($store.browser.repo) + (satelliteParent($store.browser.repo)?.by === 'listed' ? ', listed in its manifest' : ', by name')\">\n\
+            <i class=\"ph ph-planet\"></i><span x-text=\"'satellite of ' + satelliteParentLabel($store.browser.repo)\"></span>\n\
+            <i class=\"ph ph-arrow-right\"></i>\n\
+          </button>\n\
+        </div>\n\
+\n\
+\n\
+        <div class=\"mt-2 inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\">\n\
+          <button role=\"tab\" @click=\"goLandingTab('overview')\" :aria-selected=\"landingPane==='overview'\"\n\
+                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                  :class=\"landingPane==='overview' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+            <i class=\"ph ph-house text-base hidden sm:inline\"></i>Overview</button>\n\
+          <button role=\"tab\" x-show=\"repoLanding\" @click=\"goLandingTab('app')\" :aria-selected=\"landingPane==='app'\"\n\
+                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                  :class=\"landingPane==='app' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+            <i class=\"ph ph-app-window text-base hidden sm:inline\"></i>App</button>\n\
+          <button role=\"tab\" x-show=\"repoPagesCount > 0 || isDefaultRepo\" @click=\"goLandingTab('pages')\" :aria-selected=\"landingPane==='pages'\"\n\
+                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                  :class=\"landingPane==='pages' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+            <i class=\"ph ph-squares-four text-base hidden sm:inline\"></i>Pages\n\
+            <span x-show=\"repoPagesCount\" class=\"font-mono text-xs opacity-60\" x-text=\"repoPagesCount\"></span></button>\n\
+          <button role=\"tab\" @click=\"goLandingTab('files')\" :aria-selected=\"landingPane==='files'\"\n\
+                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                  :class=\"landingPane==='files' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+            <i class=\"ph ph-folder-simple text-base hidden sm:inline\"></i>Files</button>\n\
+          <button role=\"tab\" @click=\"goLandingTab('atlas')\" :aria-selected=\"landingPane==='atlas'\"\n\
+                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                  :class=\"landingPane==='atlas' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+            <i class=\"ph ph-map-trifold text-base hidden sm:inline\"></i>Atlas</button>\n\
+        </div>\n\
+      </div>\n\
+\n\
+\n\
+      <template x-if=\"landingPane==='app'\">\n\
+        <iframe :src=\"repoLandingUrl\" data-pattern=\"host\" class=\"grow w-full border-0 bg-base-100 mt-4\"\n\
+                sandbox=\"allow-scripts allow-same-origin allow-popups allow-downloads\"></iframe>\n\
+      </template>\n\
+\n\
+\n\
+      <template x-if=\"landingPane==='atlas'\">\n\
+        <iframe :src=\"atlasUrl\" data-pattern=\"figure\" class=\"grow w-full border-0 bg-base-100 mt-4\"\n\
+                sandbox=\"allow-scripts allow-same-origin allow-popups allow-downloads\"></iframe>\n\
+      </template>\n\
+\n\
+\n\
+      <template x-if=\"landingPane==='files'\">\n\
+        <div class=\"grow min-h-0 flex flex-col px-6 pb-6 mt-4\">\n\
+          <template x-for=\"r in [$store.browser.repo]\" :key=\"r + '@' + $store.browser.ref\">\n\
+            <div class=\"grow min-h-0\" data-pattern=\"linked-swiper\" x-data=\"fileBrowser({ repo: r, ref: $store.browser.ref || '', dir: '' })\"></div>\n\
+          </template>\n\
+        </div>\n\
+      </template>\n\
+\n\
+\n\
+      <div x-show=\"!['files', 'app', 'atlas'].includes(landingPane)\"\n\
+           class=\"grow min-h-0 overflow-y-auto px-6 pb-8 mt-4\">\n\
+\n\
+\n\
+        <div x-show=\"landingPane==='overview'\">\n\
+          <div x-show=\"texts.repo.loading\" class=\"flex justify-center py-16\">\n\
+            <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
+          </div>\n\
+          <article x-show=\"texts.repo.html\" data-pattern=\"document\" class=\"prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content\"\n\
+                   @click=\"followDocLink($event)\"\n\
+                   x-html=\"texts.repo.html\"></article>\n\
+          <p x-show=\"texts.repo.error\" class=\"text-error text-base py-8\" x-text=\"texts.repo.error\"></p>\n\
+          <p x-show=\"texts.repo.key && !texts.repo.loading && !texts.repo.html\" class=\"text-base-content/40 italic text-base py-8\">\n\
+            No README found on this ref. Use the tabs above to browse files, or open the atlas.\n\
+          </p>\n\
+        </div>\n\
+\n\
+\n\
+        <div x-show=\"landingPane==='pages'\" x-effect=\"if (landingPane==='pages') cardsSeen = true\">\n\
+          <template x-if=\"cardsSeen\">\n\
+          <div x-data=\"gallery({ framed: false })\"></div>\n\
+          </template>\n\
+        </div>\n\
+\n\
+      </div>`;\n\
+\n\
+  Alpine.data('repoFront', () => ({\n\
+    description: \"A repository's front page: its mark with the repository switcher, its name and badges, and tabs for its README, its app, its pages, its files and its atlas\",\n\
+    template: TEMPLATE,\n\
+    ...window.RepoDoc.reader('repo'),\n\
+    cardsSeen: false,\n\
+    loadRepoReadme(){ return this.readText('repo', window.RepoDoc.READMES, (Alpine.store('browser').repo || '').split('/')[1]); },\n\
+\n\
+    get isDefaultRepo(){\n\
+      const s = Alpine.store('browser');\n\
+      return s.repo === this.DEFAULT_REPO;\n\
+    },\n\
+    repoGlyph(repo){\n\
+      const s = Alpine.store('browser');\n\
+      const r = repo || s.repo;\n\
+      const item = (this.estateRepos || []).find(x => x.repo === r);\n\
+      if (item?.icon) return phIcon(item.icon);\n\
+      const cfg = s.config || this.estateConfigs?.[r];\n\
+      const icon = cfg?.icon;\n\
+      if (icon) return phIcon(icon);\n\
+      if (this.satelliteParent(r)) return 'ph-planet';\n\
+      return 'ph-folder-simple';\n\
+    },\n\
+    get repoLandingUrl(){\n\
+      const path = this.repoLanding;\n\
+      if (!path) return '';\n\
+      const s = Alpine.store('browser');\n\
+      const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';\n\
+      return window.RepoAddress.toss(window.RepoAddress.from(path, s.repo, declRef), this.landingAppRoute);\n\
+    },\n\
+    get repoPagesCount(){\n\
+      const s = Alpine.store('browser');\n\
+      if (this.isDefaultRepo) return '';\n\
+      const cfg = s.config || this.estateConfigs?.[s.repo];\n\
+      return Array.isArray(cfg?.pages) ? cfg.pages.length : 0;\n\
+    },\n\
+    get repoPushed(){\n\
+      const s = Alpine.store('browser');\n\
+      const p = s.repoObj?.pushed_at;\n\
+      return s.gh ? window.GH.ago(p) : '';\n\
+    },\n\
+    openRepoApp(route){\n\
+      this.landingAppRoute = String(route || '').replace(/^\\?/, '');\n\
+      this.goLandingTab('app');\n\
+    },\n\
+\n\
+    init(){\n\
+      window.mountTemplate(this);\n\
+\n\
+\n\
+      const at = () => { const s = Alpine.store('browser'); return this.view === 'landing' && this.landingPane === 'overview' ? s.repo + '@' + s.ref : ''; };\n\
+      const read = (on) => { if (on) this.loadRepoReadme(); };\n\
+      this.$watch(at, read);\n\
+      read(at());\n\
+ \n\
+ \n\
+      window.ViewDeclarations?.declare?.('landing', { model: {}\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
+    },\n\
   }));\n\
 });\n\
 ",
@@ -163516,6 +164271,98 @@ window.ProgramTalk = {\n\
   window.RepoConfig = { FILE, TEMPLATE, clean, print, problem, read, save, saveFailed, patch };\n\
 })();\n\
 ",
+  "lib/kits/repo-doc.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+(() => {\n\
+  const WHERE = 'kits/repo-doc.js';\n\
+\n\
+  const READMES = ['README.md', 'readme.md', 'README.markdown', 'Readme.md'];\n\
+  const isFile = p => /\\.[^./]+$/.test(p.split('/').pop());\n\
+\n\
+ \n\
+\n\
+ \n\
+  async function renderDoc(text, { repo, ref, path }){\n\
+    try {\n\
+      await window.GuideRender.needMarked();\n\
+      for (const kit of window.mdDoc ? [] : ['kits/src-doc.js', 'kits/md-doc.js']) await window.gh.load(kit, { retry: true });\n\
+    } catch (e) { window.__note?.(e, { where: WHERE, why: 'A document is shown as plain text' }); }\n\
+    if (!window.mdDoc || !window.markdownHtml.ready()) return window.markdownHtml(text);\n\
+    const box = document.createElement('template');\n\
+    box.innerHTML = window.mdDoc.html(text, { proseClass: '' });\n\
+    for (const a of box.content.querySelectorAll('a[href]:not([href^=\"#\"])')) {\n\
+      const to = window.mdDoc.repoPath(path, a.getAttribute('href'));\n\
+      if (!to) continue;\n\
+      a.setAttribute('href', window.RepoAddress.github[isFile(to.path) ? 'blob' : 'tree'](repo, ref, to.path) + to.hash);\n\
+      a.dataset.repoPath = to.path;\n\
+    }\n\
+    return box.innerHTML;\n\
+  }\n\
+\n\
+  const reader = (...slots) => ({\n\
+    texts: Object.fromEntries(slots.map((slot) => [slot, {}])),\n\
+ \n\
+\n\
+\n\
+\n\
+    async readText(slot, paths, title){\n\
+      const s = Alpine.store('browser'), { repo, ref, gh } = s, key = repo + '@' + ref + ':' + paths[0];\n\
+      if (!repo || !gh || this.texts[slot].key === key) return;\n\
+      this.texts[slot] = { key, loading: true, html: '', error: '' };\n\
+      let html = '', error = '';\n\
+      try {\n\
+        await window.GH.job('Read ' + paths[0].split('/').pop(), 'arrival', async () => {\n\
+          for (const path of paths) {\n\
+            const file = await window.GH.found(gh.get(path));\n\
+            if (file) { html = this.dropRepeatedTitle(await renderDoc(file.text, { repo, ref, path }), title); return; }\n\
+          }\n\
+        });\n\
+      } catch (e) {\n\
+        error = paths[0].split('/').pop() + ' did not read: ' + window.GH.why(e);\n\
+        window.__note?.(e, { where: WHERE, why: paths[0] + ' of ' + repo + ' is not shown' });\n\
+      }\n\
+      if (this.texts[slot].key === key) this.texts[slot] = { key: error ? '' : key, loading: false, html, error };\n\
+    },\n\
+\n\
+\n\
+\n\
+ \n\
+    followDocLink(e){\n\
+      const a = e.target.closest('a'), href = a?.getAttribute('href') || '';\n\
+      if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n\
+      if (href.startsWith('#')) {\n\
+        let slug = href.slice(1);\n\
+        try { slug = decodeURIComponent(slug); } catch {   }\n\
+        const at = [...e.currentTarget.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(h => window.mdDoc?._slugify(h.textContent) === slug.toLowerCase());\n\
+        if (at) { e.preventDefault(); at.scrollIntoView({ block: 'start' }); }\n\
+        return;\n\
+      }\n\
+      const path = a.dataset.repoPath;\n\
+      if (!path) return;\n\
+      e.preventDefault();\n\
+      if (isFile(path)) this.openFile(path); else this.openFolder(path);\n\
+    },\n\
+\n\
+\n\
+    dropRepeatedTitle(html, label){\n\
+      const m = /^\\s*<h1[^>]*>([\\s\\S]*?)<\\/h1>\\s*/i.exec(html || '');\n\
+      const text = t => String(t || '').replace(/<[^>]+>/g, '').trim().toLowerCase();\n\
+      return m && label && text(m[1]) === text(label) ? html.slice(m[0].length) : html;\n\
+    },\n\
+  });\n\
+\n\
+  window.RepoDoc = { READMES, isFile, reader };\n\
+})();\n\
+",
   "lib/kits/repo-mark.js": " \n\
  \n\
 \n\
@@ -204530,11 +205377,13 @@ const __DEFER = {
   "lib/alpineComponents/powershell-outpost-view.js": [[],["powershellOutpostView"]],
   "lib/alpineComponents/probe-record.js": [["ProbeRecord"],["probeRecord"]],
   "lib/alpineComponents/program.js": [[],["program"]],
+  "lib/alpineComponents/project-view.js": [[],["projectView"]],
   "lib/alpineComponents/public-browse.js": [[],["publicBrowse"]],
   "lib/alpineComponents/records-map.js": [[],["recordsMap"]],
   "lib/alpineComponents/ref-picker.js": [[],["refPicker"]],
   "lib/alpineComponents/ref-switch.js": [["RefSwitch"],["refSwitch"]],
   "lib/alpineComponents/repo-folders.js": [[],["repoFolders"]],
+  "lib/alpineComponents/repo-front.js": [[],["repoFront"]],
   "lib/alpineComponents/repo-menu.js": [[],["repoMenu"]],
   "lib/alpineComponents/repo.js": [[],["repo"]],
   "lib/alpineComponents/repos-view.js": [[],["reposView"]],
@@ -204668,12 +205517,14 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/powershell-outpost-view.js");
   await window.gh.load("alpineComponents/probe-record.js");
   await window.gh.load("alpineComponents/program.js");
+  await window.gh.load("alpineComponents/project-view.js");
   await window.gh.load("alpineComponents/public-browse.js");
   await window.gh.load("alpineComponents/quick-find.js");
   await window.gh.load("alpineComponents/records-map.js");
   await window.gh.load("alpineComponents/ref-picker.js");
   await window.gh.load("alpineComponents/ref-switch.js");
   await window.gh.load("alpineComponents/repo-folders.js");
+  await window.gh.load("alpineComponents/repo-front.js");
   await window.gh.load("alpineComponents/repo-menu.js");
   await window.gh.load("alpineComponents/repo.js");
   await window.gh.load("alpineComponents/repos-view.js");

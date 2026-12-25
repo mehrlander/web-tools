@@ -11,6 +11,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, runLib, withMarkdown, withReads, withTraffic } from './bootstrap.mjs';
 
+// The views with a file of their own that the shell mounts in its scope.
+export const SHELL_VIEWS = ['alpineComponents/repo-front.js', 'alpineComponents/project-view.js'];
+
 export const page = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
 
 // The one plain <script> block (the module boot loads lib and is not wanted
@@ -83,15 +86,27 @@ export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
   new Function('window', 'document', 'Alpine', 'location', 'history', '__exports',
     shellScript(page) + '\n;__exports.app = app;__exports.readAhead = readAhead;')(
     win, doc, alpine, loc, hist, exports);
-  // The page cards, as the shell mounts them (lib/alpineComponents/gallery.js).
-  new Function('window', 'document', 'Alpine', 'location', 'history', readFileSync(path.join(repoRoot, 'lib/alpineComponents/gallery.js'), 'utf8'))(
-    win, { ...doc, addEventListener: (_, start) => start() }, { ...alpine, data: (name, make) => { exports[name] = make; } }, loc, hist);
+  // The files the page keeps beside this one, run as it runs them.
+  const views = {}, run = (file) => new Function('window', 'document', 'Alpine', 'location', 'history', readFileSync(path.join(repoRoot, 'lib', file), 'utf8'))(
+    win, { ...doc, addEventListener: (_, start) => start() }, { ...alpine, data: (name, make) => { views[name] = make; } }, loc, hist);
+  ['kits/repo-doc.js', 'alpineComponents/gallery.js', ...SHELL_VIEWS].forEach(run);
   // `fire` is the point of the recording: hand a test the same call the browser
   // would make, so a visibility change or a bfcache restore is something the
   // suite can stage rather than something only a phone can produce.
   const fire = (target, type, ev = {}) =>
     (listeners[target][type] || []).forEach(fn => fn({ type, ...ev }));
-  return { shell: exports.app(), gallery: exports.gallery(), readAhead: exports.readAhead, browserStore: store, winEvents,
+  // A project and a repository's front page are components the shell mounts in its own
+  // scope. Their members are laid on the shell here, so a test asks one object; what each
+  // one starts by itself is shell-views.test.mjs's.
+  const shell = exports.app(), texts = {};
+  for (const name of ['repoFront', 'projectView']) {
+    const { template, description, init, texts: own, ...members } = Object.getOwnPropertyDescriptors(views[name]());
+    Object.assign(texts, own.value);
+    for (const k of Object.keys(members)) assert.ok(!(k in shell) || k in win.RepoDoc.reader(), `${k} is the shell's and ${name}'s`);
+    Object.defineProperties(shell, members);
+  }
+  shell.texts = texts;
+  return { shell, gallery: views.gallery(), readAhead: exports.readAhead, browserStore: store, winEvents,
            win, toasts, history: hist, location: loc, doc, events, listeners, fire };
 }
 

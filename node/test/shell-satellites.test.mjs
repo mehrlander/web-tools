@@ -176,7 +176,7 @@ test('repo sizes come from the account list the privacy pass already reads', asy
 test('both switchers, the masthead and the repo sidebar draw satellites', async () => {
   const at = shellAt('me/ledger-reports'), opened = [];
   at.browserStore.repoObj = {};
-  Object.assign(at.shell, { view: 'landing', crumbMenu: true, openPinned: (r) => opened.push(r),
+  Object.assign(at.shell, { view: 'landing', _bootRouted: true, crumbMenu: true, openPinned: (r) => opened.push(r),
     openProject: (repo, p) => opened.push([repo, p.path]), syncUrl: () => {} });
   const side = await drawPart(SIDEBAR, at);
 

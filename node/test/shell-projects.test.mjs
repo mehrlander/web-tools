@@ -131,9 +131,8 @@ test('openProject switches the repo, then opens the project view', async () => {
   const calls = [];
   shell.ensureBrowser = async (repo) => { calls.push(['ensure', repo]); browserStore.repo = repo; };
   shell.syncUrl = () => {};
-  shell.loadProjectReadme = async () => { calls.push('readme'); };
   await shell.openProject('mehrlander/home', { path: 'projects/budget-drs' });
-  assert.deepEqual(calls, [['ensure', 'mehrlander/home'], 'readme']);
+  assert.deepEqual(calls, [['ensure', 'mehrlander/home']]);
   assert.equal(shell.view, 'project');
   assert.equal(shell.projectPath, 'projects/budget-drs');
 });
@@ -143,18 +142,18 @@ test('openProject does not navigate when the repo switch failed', async () => {
   const calls = [];
   shell.ensureBrowser = async () => { calls.push('ensure'); /* pickByName failed; repo unchanged */ };
   shell.syncUrl = () => {};
-  shell.loadProjectReadme = async () => { calls.push('readme'); };
   await shell.openProject('mehrlander/home', { path: 'projects/budget-drs' });
   assert.deepEqual(calls, ['ensure'], 'a failed switch must not open a project in the wrong repo');
   assert.notEqual(shell.view, 'project');
 });
 
-test('goProject sets the view, normalizes the path, and reads the README', () => {
+test('goProject sets the view and normalizes the path, and the pane reads the README', () => {
   const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home' } });
   const reads = [];
   shell.syncUrl = () => {};
   shell.loadProjectReadme = async () => { reads.push(shell.projectPath); };
   shell.goProject('projects/budget-wa/');
+  shell.refreshProjectPane();
   assert.equal(shell.view, 'project');
   assert.equal(shell.projectPath, 'projects/budget-wa', 'a trailing slash is trimmed');
   assert.deepEqual(reads, ['projects/budget-wa']);
@@ -373,9 +372,11 @@ test('a landing is the App tab, rendered through toss-render at the browsed ref,
   shell.loadProjectReadme = async () => reads.push('readme');
   shell.loadProjectDocs = async () => reads.push('docs');
   shell.goProject('projects/a');
+  shell.refreshProjectPane();
   assert.equal(shell.projectTab, 'overview');
   assert.deepEqual(reads, ['readme'], 'the Overview is the README even where a landing is declared');
   shell.goProjectTab('app');
+  shell.refreshProjectPane();
   assert.deepEqual(reads, ['readme'], 'the App tab reads nothing itself: its frame loads the page');
   assert.equal(shell.projectLandingUrl, '../pages/toss-render.html#gh=mehrlander/home:projects/a/app.html');
   // Off the default branch the landing follows the browsed ref, like
@@ -386,8 +387,10 @@ test('a landing is the App tab, rendered through toss-render at the browsed ref,
   // The tabs load only what they render: Docs fetches its listing, Pages
   // fetches nothing (a pure derivation off the manifest already in hand).
   shell.goProjectTab('docs');
+  shell.refreshProjectPane();
   assert.deepEqual(reads, ['readme', 'docs']);
   shell.goProjectTab('pages');
+  shell.refreshProjectPane();
   assert.deepEqual(reads, ['readme', 'docs']);
   // App exists only where a landing is declared; asked of another workspace it draws the Overview.
   shell.goProject('projects/plain', 'app');
@@ -917,6 +920,7 @@ test('a cold link to Outpost or App is drawn once the manifest declares it', () 
   const reads = [];
   shell.loadProjectReadme = async () => reads.push('readme');
   shell.goProject('projects/wps', 'outpost', 'projects/wps/app/Profile.ps1');
+  shell.refreshProjectPane();
   assert.equal(shell.projectTab, 'outpost', 'the request is kept');
   assert.equal(shell.projectPane, 'overview', 'nothing declares the outpost yet');
   assert.deepEqual(reads, ['readme'], 'the Overview standing in has its README');
@@ -946,11 +950,14 @@ test('the Overview reads the README in every workspace, and the Outpost tab read
   const reads = [];
   shell.loadProjectReadme = async () => reads.push('readme');
   shell.goProject('projects/wps');
+  shell.refreshProjectPane();
   assert.equal(shell.projectTab, 'overview');
   assert.deepEqual(reads, ['readme'], 'a declared outpost no longer takes the Overview');
   shell.goProjectTab('outpost');
+  shell.refreshProjectPane();
   assert.deepEqual(reads, ['readme'], 'the outpost view reads its own manifest');
   shell.goProject('projects/plain');
+  shell.refreshProjectPane();
   assert.deepEqual(reads, ['readme', 'readme']);
 });
 

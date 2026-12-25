@@ -1041,397 +1041,18 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </div>
     </div>
 
-    <!-- The open repo's front page, shaped as the project view is: the mark with the
-         repo switcher, the name, the badges, and a strip of Overview (the README), App,
-         Pages, Files and Atlas. -->
-    <div x-show="view==='landing'" class="h-full flex flex-col">
-      <div class="flex flex-col h-full min-h-0">
-        <div class="shrink-0 px-6 pt-6">
-          <!-- Masthead -->
-          <div class="flex items-center gap-2.5 min-w-0">
-            <button @click="toggleRepoMenu($store.browser.repo, $event.currentTarget, 'repos', { align: 'left' })"
-                    class="relative shrink-0 size-9 rounded-xl flex items-center justify-center transition-colors bg-primary/10 text-primary hover:bg-primary/20"
-                    :aria-expanded="!!repoMenuAt && menuKind === 'repos'" aria-haspopup="menu"
-                    :data-title-tip="'Switch repository'" :aria-label="'Switch repository'" data-repo-switch data-at="repo-menu-open">
-              <i class="ph-duotone text-xl" :class="repoGlyph($store.browser.repo)"></i>
-              <i class="ph-bold ph-caret-down absolute -bottom-0.5 -right-0.5 text-[10px] leading-none rounded-full bg-base-100 p-0.5 text-base-content/60"></i>
-            </button>
-            <h1 class="text-xl font-bold tracking-tight font-mono truncate" x-text="$store.browser.repo"></h1>
-            <template x-if="repoLanding">
-              <button @click="openRepoApp('')" :aria-pressed="landingPane==='app'" data-repo-app
-                      :data-title-tip="'Open ' + ($store.browser.repo.split('/')[1] || $store.browser.repo) + '\'s app'"
-                      :aria-label="'Open ' + ($store.browser.repo.split('/')[1] || $store.browser.repo) + '\'s app'"
-                      class="shrink-0 rounded p-0.5 transition-colors"
-                      :class="landingPane==='app' ? 'bg-primary/10 ring-1 ring-[var(--color-primary)]/30' : 'hover:bg-base-200'">
-                <i class="ph ph-app-window text-base text-primary"></i>
-              </button>
-            </template>
-            <a :href="githubUrlFor($store.browser.repo)" target="_blank" rel="noopener"
-               class="text-base-content/40 hover:text-base-content shrink-0 transition-colors"
-               :data-title-tip="$store.browser.repo + ' on GitHub'">
-              <i class="ph ph-github-logo text-base"></i>
-            </a>
-          </div>
-
-          <p x-show="$store.browser.repoObj?.description" class="text-sm text-base-content/60 mt-1 truncate" x-text="$store.browser.repoObj?.description"></p>
-          <div x-show="$store.browser.repoObj" class="flex flex-wrap items-center gap-1.5 mt-2">
-            <span class="badge badge-ghost badge-sm gap-1">
-              <i class="ph" :class="$store.browser.repoObj?.private ? 'ph-lock' : 'ph-globe'"></i>
-              <span x-text="$store.browser.repoObj?.private ? 'private' : 'public'"></span>
-            </span>
-            <span class="badge badge-ghost badge-sm gap-1">
-              <i class="ph ph-star"></i><span x-text="$store.browser.repoObj?.stargazers_count ?? 0"></span>
-            </span>
-            <span class="badge badge-ghost badge-sm gap-1">
-              <i class="ph ph-git-fork"></i><span x-text="$store.browser.repoObj?.forks_count ?? 0"></span>
-            </span>
-            <span class="badge badge-ghost badge-sm gap-1">
-              <i class="ph ph-git-branch"></i><span x-text="$store.browser.repoObj?.default_branch || $store.browser.defaultRef || ''"></span>
-            </span>
-            <span x-show="repoPushed" class="badge badge-ghost badge-sm gap-1">
-              <i class="ph ph-clock"></i><span x-text="'pushed ' + repoPushed"></span>
-            </span>
-            <!-- A satellite usually has no manifest, so its page cannot say
-                 whose it is; this badge does, and opens the parent. -->
-            <button x-show="satelliteParent($store.browser.repo)" @click="openSatelliteParent()" data-satellite-parent
-                    class="badge badge-sm badge-outline badge-primary gap-1 cursor-pointer"
-                    :data-title-tip="'Satellite of ' + satelliteParentLabel($store.browser.repo) + (satelliteParent($store.browser.repo)?.by === 'listed' ? ', listed in its manifest' : ', by name')">
-              <i class="ph ph-planet"></i><span x-text="'satellite of ' + satelliteParentLabel($store.browser.repo)"></span>
-              <i class="ph ph-arrow-right"></i>
-            </button>
-          </div>
-
-          <!-- Tabstrip -->
-          <div class="mt-2 inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5" role="tablist" data-slot="frame:tabs">
-            <button role="tab" @click="goLandingTab('overview')" :aria-selected="landingPane==='overview'"
-                    class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
-                    :class="landingPane==='overview' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-              <i class="ph ph-house text-base hidden sm:inline"></i>Overview</button>
-            <button role="tab" x-show="repoLanding" @click="goLandingTab('app')" :aria-selected="landingPane==='app'"
-                    class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
-                    :class="landingPane==='app' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-              <i class="ph ph-app-window text-base hidden sm:inline"></i>App</button>
-            <button role="tab" x-show="repoPagesCount > 0 || isDefaultRepo" @click="goLandingTab('pages')" :aria-selected="landingPane==='pages'"
-                    class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
-                    :class="landingPane==='pages' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-              <i class="ph ph-squares-four text-base hidden sm:inline"></i>Pages
-              <span x-show="repoPagesCount" class="font-mono text-xs opacity-60" x-text="repoPagesCount"></span></button>
-            <button role="tab" @click="goLandingTab('files')" :aria-selected="landingPane==='files'"
-                    class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
-                    :class="landingPane==='files' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-              <i class="ph ph-folder-simple text-base hidden sm:inline"></i>Files</button>
-            <button role="tab" @click="goLandingTab('atlas')" :aria-selected="landingPane==='atlas'"
-                    class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
-                    :class="landingPane==='atlas' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-              <i class="ph ph-map-trifold text-base hidden sm:inline"></i>Atlas</button>
-          </div>
-        </div>
-
-        <!-- App: live toss-render iframe -->
-        <template x-if="landingPane==='app'">
-          <iframe :src="repoLandingUrl" data-pattern="host" class="grow w-full border-0 bg-base-100 mt-4"
-                  sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe>
-        </template>
-
-        <!-- Atlas: the same frame ?view=atlas fills the window with -->
-        <template x-if="landingPane==='atlas'">
-          <iframe :src="atlasUrl" data-pattern="figure" class="grow w-full border-0 bg-base-100 mt-4"
-                  sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe>
-        </template>
-
-        <!-- Files: fileBrowser component -->
-        <template x-if="landingPane==='files'">
-          <div class="grow min-h-0 flex flex-col px-6 pb-6 mt-4">
-            <template x-for="r in [$store.browser.repo]" :key="r + '@' + $store.browser.ref">
-              <div class="grow min-h-0" data-pattern="linked-swiper" x-data="fileBrowser({ repo: r, ref: $store.browser.ref || '', dir: '' })"></div>
-            </template>
-          </div>
-        </template>
-
-        <!-- Content Panes (Overview, Pages) -->
-        <div x-show="!['files', 'app', 'atlas'].includes(landingPane)"
-             class="grow min-h-0 overflow-y-auto px-6 pb-8 mt-4">
-
-          <!-- Overview: README reader -->
-          <div x-show="landingPane==='overview'">
-            <div x-show="texts.repo.loading" class="flex justify-center py-16">
-              <span class="loading loading-dots loading-md opacity-30"></span>
-            </div>
-            <article x-show="texts.repo.html" data-pattern="document" class="prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
-                     @click="followDocLink($event)"
-                     x-html="texts.repo.html"></article>
-            <p x-show="texts.repo.error" class="text-error text-base py-8" x-text="texts.repo.error"></p>
-            <p x-show="texts.repo.key && !texts.repo.loading && !texts.repo.html" class="text-base-content/40 italic text-base py-8">
-              No README found on this ref. Use the tabs above to browse files, or open the atlas.
-            </p>
-          </div>
-
-          <!-- Pages: gallery component -->
-          <div x-show="landingPane==='pages'" x-effect="if (_bootRouted && view==='landing' && landingPane==='pages') landingPagesSeen = true">
-            <template x-if="landingPagesSeen">
-            <div x-data="gallery({ framed: false })"></div>
-            </template>
-          </div>
-
-        </div>
-      </div>
+    <!-- The open repo's front page (lib/alpineComponents/repo-front.js). -->
+    <div x-show="view==='landing'" x-effect="if (_bootRouted && view==='landing') landingSeen = true" class="h-full flex flex-col">
+      <template x-if="landingSeen">
+        <div x-data="repoFront()" class="flex flex-col h-full min-h-0"></div>
+      </template>
     </div>
 
-    <!-- Project: a workspace's front page, shaped as the repo's is. Overview is its
-         README, App its declared landing page; Pages and Docs are derived
-         (projectPages, loadProjectDocs). -->
+    <!-- A project of the open repo (lib/alpineComponents/project-view.js). -->
     <div x-show="view==='project'" data-find-hoist class="h-full flex flex-col [&_label:has(>input[data-find-input])]:hidden">
-        <template x-if="project">
-          <div class="flex flex-col h-full min-h-0">
-            <div class="shrink-0 px-4 sm:px-6 pt-3">
-            <!-- The masthead and the tab row share one line where they fit, and
-                 the tabs wrap under the masthead where they do not: on a phone
-                 the saved row is a fifth of what a landing page gets to draw in. -->
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <!-- One line: the project's mark, which opens the switcher among the repo's
-                 projects, its name, the App button where it declares a landing, and the
-                 repo. -->
-            <div class="flex items-center gap-2.5 min-w-[7rem] shrink">
-              <button @click="toggleRepoMenu($store.browser.repo, $event.currentTarget, 'projects', { align: 'left' })"
-                      class="relative shrink-0 size-9 rounded-xl flex items-center justify-center transition-colors"
-                      :class="projectIconSrc($store.browser.repo, project) ? 'bg-base-200 hover:bg-base-300' : 'bg-primary/10 text-primary hover:bg-primary/20'"
-                      :aria-expanded="!!repoMenuAt && menuKind === 'projects'" aria-haspopup="menu"
-                      :data-title-tip="'Projects in ' + $store.browser.repo" :aria-label="'Projects in ' + $store.browser.repo" data-project-switch>
-                <img x-show="projectIconSrc($store.browser.repo, project)" :src="projectIconSrc($store.browser.repo, project)" alt="" class="block size-5">
-                <i x-show="!projectIconSrc($store.browser.repo, project)" class="ph-duotone text-xl" :class="projectGlyph(project)"></i>
-                <i class="ph-bold ph-caret-down absolute -bottom-0.5 -right-0.5 text-[10px] leading-none rounded-full bg-base-100 p-0.5 text-base-content/60"></i></button>
-              <h1 class="text-xl font-bold tracking-tight truncate" x-text="project.label"></h1>
-              <template x-if="project.landing">
-                <button @click="openProjectApp('')" :aria-pressed="projectPane==='app'" data-project-app
-                        :data-title-tip="'Open ' + project.label + '\'s app' + (projectLandingFull ? ' outside Web Tools' : '')" :aria-label="'Open ' + project.label + '\'s app'"
-                        class="shrink-0 rounded p-0.5 transition-colors"
-                        :class="projectPane==='app' ? 'bg-primary/10 ring-1 ring-[var(--color-primary)]/30' : 'hover:bg-base-200'">
-                  <i class="ph text-base text-primary" :class="projectLandingFull ? 'ph-arrow-square-out' : 'ph-app-window'"></i></button>
-              </template>
-              <button @click="goLanding()" class="hidden sm:block min-w-0 truncate font-mono text-xs text-base-content/40 hover:text-primary transition-colors"
-                      :data-title-tip="$store.browser.repo" x-text="$store.browser.repo"></button>
-            </div>
-
-            <!-- The tabs. Below sm a tab is its label alone, so that five fit a phone.
-                 Pages is disabled where the catalog has none for the project. Docs is a
-                 mode of Files, not a tab. -->
-            <div class="shrink-0 inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5" role="tablist" data-slot="frame:tabs">
-              <button role="tab" @click="goProjectTab('overview')" :aria-selected="projectPane==='overview'"
-                      class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
-                      :class="projectPane==='overview' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-                <i class="ph ph-house text-base hidden sm:inline"></i>Overview</button>
-              <button role="tab" x-show="project.powershellOutpost" @click="goProjectTab('outpost')" :aria-selected="projectPane==='outpost'"
-                      class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
-                      :class="projectPane==='outpost' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-                <span x-show="hubMarkSrc('docs/favicons/map/outposts.svg')" class="hidden sm:inline-block size-4 shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]"
-                      :style="markStyle(hubMarkSrc('docs/favicons/map/outposts.svg'))" aria-hidden="true"></span>
-                <i x-show="!hubMarkSrc('docs/favicons/map/outposts.svg')" class="ph ph-desktop text-base hidden sm:inline"></i>Outpost</button>
-              <button role="tab" @click="goProjectTab('pages')" :disabled="!projectPages.length" :aria-selected="projectTab==='pages'"
-                      class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
-                      :class="projectTab==='pages' ? 'bg-base-100 text-primary shadow-sm' : projectPages.length ? 'text-base-content/60 hover:text-base-content' : 'text-base-content/25 cursor-default'">
-                <i class="ph ph-squares-four text-base hidden sm:inline"></i>Pages
-                <span x-show="projectPages.length" class="font-mono text-xs opacity-60" x-text="projectPages.length"></span></button>
-              <button role="tab" @click="goProjectTab(projectTab==='docs' ? 'docs' : 'files')" :aria-selected="projectTab==='files' || projectTab==='docs'"
-                      class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
-                      :class="projectTab==='files' || projectTab==='docs' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-                <i class="ph ph-folder-simple text-base hidden sm:inline"></i>Files</button>
-            </div>
-            </div>
-
-            <!-- Files has two modes: the folder-at-a-time browser, and Docs,
-                 the workspace's markdown as one tree (&tab=docs). The Map's
-                 compact count chip, as the PowerShell outpost view's filters. -->
-            <div x-show="projectTab==='files' || projectTab==='docs'" class="mt-3 flex items-center gap-1" role="group" aria-label="All files or docs" data-files-mode data-slot="frame:subtabs">
-              <button @click="goProjectTab('files')" :aria-pressed="projectTab==='files'"
-                      class="btn btn-xs gap-1" :class="projectTab==='files' ? 'btn-neutral' : 'btn-ghost'">
-                <i class="ph ph-folder-simple text-sm"></i>All files</button>
-              <button @click="goProjectTab('docs')" :aria-pressed="projectTab==='docs'"
-                      class="btn btn-xs gap-1" :class="projectTab==='docs' ? 'btn-neutral' : 'btn-ghost'">
-                <i class="ph ph-files text-sm"></i>Docs<span x-show="projectDocsCount" class="opacity-60 tabular-nums" x-text="projectDocsCount"></span></button>
-              <label x-show="projectTab==='docs'" class="ml-auto input input-xs input-bordered flex items-center gap-1 w-44 max-w-[45%]" data-slot="frame:search">
-                <i class="ph ph-magnifying-glass opacity-50"></i>
-                <!-- data-find-input: Docs' own filter, so a bare keystroke narrows
-                     the tree instead of opening the sidebar finder. -->
-                <input type="search" x-model.debounce="projectDocsQ" placeholder="Docs by path" data-find-input data-find-noun="doc" :data-find-count="projectDocsGroups.reduce((n, g) => n + g.files.length, 0)" class="grow min-w-0"></label>
-            </div>
-            </div>
-
-            <!-- App: the project's landing page, opened from the App button, or at a
-                 route (a page query, stamped as &item=) from a route card in Pages. -->
-            <template x-if="projectPane==='app' && !fullAppExit">
-              <iframe :src="projectLandingUrl" data-pattern="host" class="grow w-full border-0 bg-base-100 mt-2"
-                      sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe>
-            </template>
-
-            <!-- Files: the project folder's tree beside the file it opens
-                 (alpineComponents/file-browser.js), based at the project so the
-                 crumbs never climb out of it. Remounted per project, repo and
-                 ref. -->
-            <template x-if="projectTab==='files'">
-              <div class="grow min-h-0 flex flex-col px-6 pb-6 mt-4">
-                <template x-for="p in [project]" :key="p.path + '@' + $store.browser.repo + '@' + $store.browser.ref">
-                  <div class="grow min-h-0" data-pattern="linked-swiper" x-data="fileBrowser({ repo: $store.browser.repo, ref: $store.browser.ref || '', dir: p.path })"></div>
-                </template>
-              </div>
-            </template>
-
-            <div x-show="projectPane!=='files' && projectPane!=='app'"
-                 class="grow min-h-0 overflow-y-auto px-6 pb-8 mt-4">
-
-              <!-- THE OVERVIEW IS THE README, in every workspace, the promise a
-                   repo's Overview makes one level up. A landing is the App (the
-                   icon beside the name) and a PowerShell outpost its own tab;
-                   until 2026-10-06 either one took this slot instead. -->
-              <div x-show="projectPane==='overview'">
-                <div x-show="texts.project.loading" class="flex justify-center py-16">
-                  <span class="loading loading-dots loading-md opacity-30"></span>
-                </div>
-                <article x-show="texts.project.html" data-pattern="document"
-                         class="prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
-                         @click="followDocLink($event)"
-                         x-html="texts.project.html"></article>
-                <p x-show="texts.project.error" class="text-error text-base py-8" x-text="texts.project.error"></p>
-                <p x-show="texts.project.key && !texts.project.loading && !texts.project.html" class="text-base-content/40 italic text-base py-8">
-                  No README in this workspace on this ref. Open its files.
-                </p>
-              </div>
-
-              <!-- Pages: the project's slice of the repo's catalog, as lean cards. A
-                   ROUTE card, the landing page with a query, is a door into the app:
-                   its face is the cached shot of that route or the project's icon, and
-                   it opens the App tab at the route (openProjectApp) through a real
-                   link, so it still opens in a new tab. -->
-              <div x-show="projectTab==='pages'" x-effect="loadProjectPageThumbs()">
-                <!-- data-pattern and data-part declare this a Card grid and name
-                     its parts (data/ui-units/codebook.md, "Declaring a pattern
-                     in markup"); nothing at runtime reads them. -->
-                <p x-show="!projectPages.length" class="text-base-content/40 italic text-base py-8">
-                  No pages in this workspace yet. A page the repo's .web-tools.json lists under this folder, or with this folder as its project, appears here.
-                </p>
-                <div class="grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3" data-pattern="card-grid" data-part="list">
-                  <template x-for="pg in projectPages" :key="pg.key">
-                    <div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden" data-part="item">
-                      <template x-if="pg.route === null">
-                        <a :href="pg.live" class="block relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden" data-part="body">
-                          <iframe :src="pg.live" loading="lazy"
-                                  sandbox="allow-scripts allow-same-origin"
-                                  class="w-full h-full bg-base-100 pointer-events-none"></iframe>
-                        </a>
-                      </template>
-                      <template x-if="pg.route !== null">
-                        <a :href="projectAppHref(pg.route)" @click="followProjectRoute($event, pg.route)" data-project-route
-                           class="block relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden" data-part="body">
-                          <img x-show="projectPageThumbs[pg.thumb]" :src="projectPageThumbs[pg.thumb]" alt=""
-                               class="w-full h-full object-cover object-top">
-                          <div x-show="!projectPageThumbs[pg.thumb]" class="w-full h-full flex items-center justify-center">
-                            <img x-show="projectIconSrc($store.browser.repo, project)" :src="projectIconSrc($store.browser.repo, project)" alt="" class="block size-16 opacity-80">
-                            <i x-show="!projectIconSrc($store.browser.repo, project)" class="ph ph-app-window text-5xl text-base-content/30"></i>
-                          </div>
-                        </a>
-                      </template>
-                      <div class="card-body p-3 gap-1">
-                        <div class="flex items-baseline justify-between gap-2">
-                          <a :href="pg.route === null ? pg.live : projectAppHref(pg.route)"
-                             @click="pg.route !== null && followProjectRoute($event, pg.route)"
-                             class="font-semibold text-base hover:text-primary transition-colors truncate"
-                             x-text="pg.label" data-part="title"></a>
-                          <a :href="pg.code" target="_blank" rel="noopener"
-                             class="text-base-content/30 hover:text-base-content/60 shrink-0" data-title-tip="Source on GitHub" data-part="links">
-                            <i class="ph ph-github-logo"></i></a>
-                        </div>
-                        <p class="text-base text-base-content/50" x-text="pg.note" data-part="summary"></p>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-              </div>
-
-              <!-- Files › Docs: every markdown file in the project, from one recursive
-                   tree read, as a folder tree. A document reads beside the tree and
-                   rides as &item=; before one is picked, the reader shows
-                   docs/README.md where the project keeps one. Source packages are
-                   counted, not listed. -->
-              <div x-show="projectTab==='docs'" class="@container">
-                <div x-show="projectDocsLoading" class="flex justify-center py-16">
-                  <span class="loading loading-dots loading-md opacity-30"></span>
-                </div>
-                <template x-if="!projectDocsLoading && projectDocs">
-                  <div class="grid gap-6 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]" data-pattern="list-detail">
-                    <div class="min-w-0 flex-col" :class="projectDocSel ? 'hidden @3xl:flex' : 'flex'" data-part="list">
-                      <template x-for="r in projectDocsRows" :key="r.key">
-                        <button @click="r.kind === 'dir' ? toggleProjectDocsDir(r.dir, r.open) : openProjectDoc(r.rel)"
-                                class="flex items-center gap-2 py-1 pr-2 rounded-lg text-left transition-colors min-w-0"
-                                :style="'padding-left:' + (0.5 + r.depth * 1.1) + 'rem'"
-                                :class="r.kind === 'dir' ? 'text-base font-mono text-base-content/60 hover:bg-base-200'
-                                  : projectDocSel === r.rel ? 'text-base bg-primary/10 text-primary' : 'text-base text-base-content/80 hover:bg-base-200'"
-                                :aria-expanded="r.kind === 'dir' ? r.open : null" :aria-current="r.kind === 'file' && projectDocSel === r.rel ? 'true' : null"
-                                :data-part="r.kind === 'dir' ? 'group' : 'item'">
-                          <template x-if="r.kind === 'dir'">
-                            <span class="flex items-center gap-2 min-w-0">
-                              <i class="ph text-xs" :class="r.open ? 'ph-caret-down' : 'ph-caret-right'"></i>
-                              <i class="ph" :class="r.open ? 'ph-folder-open' : 'ph-folder'"></i>
-                              <span class="truncate" x-text="r.name"></span>
-                              <span class="badge badge-ghost badge-sm" x-text="r.n" data-part="meta"></span>
-                            </span>
-                          </template>
-                          <template x-if="r.kind === 'file'">
-                            <span class="flex items-center gap-2 min-w-0">
-                              <i class="ph ph-file-text text-base-content/40"></i>
-                              <span class="truncate" x-text="r.name" data-part="title"></span>
-                            </span>
-                          </template>
-                        </button>
-                      </template>
-                      <p x-show="!projectDocsRows.length" class="text-base-content/40 italic text-base py-8">
-                        No markdown files<span x-show="projectDocsQ"> match “<span x-text="projectDocsQ"></span>”</span>.
-                      </p>
-                      <p x-show="projectDocsSourced" class="mt-3 text-sm text-base-content/40"
-                         x-text="projectDocsSourced + ' more inside source packages, not listed'"></p>
-                      <p x-show="projectDocsCut" class="mt-3 text-sm text-error">GitHub sent only part of this repository's file list.</p>
-                    </div>
-                    <div class="min-w-0" :class="projectDocSel ? 'block' : 'hidden @3xl:block'" data-part="detail">
-                      <div x-show="projectDocSel" class="flex items-center gap-1 mb-3 min-w-0">
-                        <button @click="closeProjectDoc()" class="btn btn-ghost btn-sm btn-square @3xl:hidden" aria-label="Back to the tree">
-                          <i class="ph ph-arrow-left text-base"></i></button>
-                        <span class="min-w-0 truncate font-mono text-sm text-base-content/50" x-text="projectDocSel"></span>
-                        <button @click="openFile(projectPath + '/' + projectDocSel)" class="ml-auto shrink-0 btn btn-ghost btn-sm btn-square"
-                                data-title-tip="Open in the viewer" aria-label="Open in the viewer"><i class="ph ph-arrow-right text-base"></i></button>
-                      </div>
-                      <div x-show="projectDocSel && texts.doc.loading" class="flex justify-center py-16">
-                        <span class="loading loading-dots loading-md opacity-30"></span>
-                      </div>
-                      <article x-show="projectDocSel && !texts.doc.loading" data-pattern="document"
-                               class="prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
-                               @click="followDocLink($event)" x-html="texts.doc.html"></article>
-                      <p x-show="projectDocSel && texts.doc.error" class="text-error text-base" x-text="texts.doc.error"></p>
-                      <p x-show="projectDocSel && texts.doc.key && !texts.doc.loading && !texts.doc.html" class="text-base-content/40 italic text-base">No such document on this ref.</p>
-                      <article x-show="!projectDocSel && texts.map.html"
-                               class="prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
-                               @click="followDocLink($event)" x-html="texts.map.html"></article>
-                      <p x-show="!projectDocSel && !texts.map.html" class="text-base-content/40 italic text-base py-8">
-                        Pick a document to read it here.
-                      </p>
-                    </div>
-                  </div>
-                </template>
-                <p x-show="!projectDocsLoading && !projectDocs" class="text-base-content/40 italic text-base py-8">
-                  Could not list this workspace's files on this ref<span x-text="projectDocsErr && ': ' + projectDocsErr"></span>.
-                </p>
-              </div>
-
-              <!-- Outpost: the PowerShell outpost view
-                   (lib/alpineComponents/powershell-outpost-view.js). Keyed by a one-row
-                   x-for, so another project or ref mounts it again: it reads its
-                   manifest once, at init. -->
-              <div x-show="projectPane==='outpost'">
-                <template x-for="p in (projectPane==='outpost' ? [project] : [])" :key="p.path + '@' + $store.browser.ref">
-                  <div x-data="powershellOutpostView(p)"></div>
-                </template>
-              </div>
-
-            </div>
-          </div>
-        </template>
+      <template x-if="project">
+        <div x-data="projectView()" class="flex flex-col h-full min-h-0"></div>
+      </template>
     </div>
 
     <!-- Atlas: the treemap for the selected repo, embedded. Available for every
@@ -1847,33 +1468,6 @@ const namesFullApp = ({ app, appRepo, appPath }) => {
 };
 // A field the reader types in, whose keys and paste are its own.
 const isEditable = el => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '') || !!el.isContentEditable);
-// A Phosphor icon by its class, whether a manifest wrote the ph- or not.
-const phIcon = name => name.startsWith('ph-') ? name : 'ph-' + name;
-
-// ── Documents the shell draws itself: a README, a project's documents ───────
-// The names a README goes by, in the order they are asked for.
-const READMES = ['README.md', 'readme.md', 'README.markdown', 'Readme.md'];
-const isFilePath = p => /\.[^./]+$/.test(p.split('/').pop());
-// One document as the markup its <article> holds, or as plain text where a script
-// did not load. A relative link gets the address of the file it names on GitHub,
-// with `data-repo-path` for a click to open it here (followDocLink): written for
-// GitHub, it would otherwise resolve against this page.
-async function renderDoc(text, { repo, ref, path }){
-  try {
-    await window.GuideRender.needMarked();
-    for (const kit of window.mdDoc ? [] : ['kits/src-doc.js', 'kits/md-doc.js']) await window.gh.load(kit, { retry: true });
-  } catch (e) { window.__note?.(e, { where: 'app/index.html', why: 'A document is shown as plain text' }); }
-  if (!window.mdDoc || !window.markdownHtml.ready()) return window.markdownHtml(text);
-  const box = document.createElement('template');
-  box.innerHTML = window.mdDoc.html(text, { proseClass: '' });
-  for (const a of box.content.querySelectorAll('a[href]:not([href^="#"])')) {
-    const to = window.mdDoc.repoPath(path, a.getAttribute('href'));
-    if (!to) continue;
-    a.setAttribute('href', window.RepoAddress.github[isFilePath(to.path) ? 'blob' : 'tree'](repo, ref, to.path) + to.hash);
-    a.dataset.repoPath = to.path;
-  }
-  return box.innerHTML;
-}
 
 // The crawl files the addressed view draws from, asked for while the library is
 // still loading, so that what this device keeps of them (kits/state-files.js) is at
@@ -1960,7 +1554,7 @@ function app(){ searchViewRedirect(); return {
   sidebarOpen: false,
   atlasSeen: false,       // mount the atlas iframe lazily, on first visit
   pagesSeen: false,       // mount the Pages view's gallery lazily, on first visit
-  landingPagesSeen: false, // and the one in a repository's Pages tab
+  landingSeen: false,     // and the open repository's front page
   estateSeen: false,      // mount the estate component lazily, on first visit
   configSeen: false,      // mount the config-view component lazily, on first visit
   mapSeen: false,         // mount the map component lazily, on first visit
@@ -2207,15 +1801,7 @@ function app(){ searchViewRedirect(); return {
     // landing or file view alike, when that per-repo sidebar is in view.
     this.$watch(() => Alpine.store('browser').repo + '@' + Alpine.store('browser').ref, () => {
       if (this._bootRouted) this.syncRepoSidebar();
-      // An open project is repo@ref-scoped like the rest: switching the ref
-      // under it re-reads whatever its open tab renders from where you now are.
-      if (this.view === 'project') this.refreshProjectPane();
     });
-
-    // The README is read when its pane is the one on screen, once the address has
-    // settled, and again on coming back to one that did not read.
-    this.$watch(() => { const s = Alpine.store('browser'); return this._bootRouted && this.view === 'landing' && this.landingPane === 'overview' ? s.repo + '@' + s.ref : ''; },
-      (at) => { if (at) this.loadRepoReadme(); });
 
     // Estate membership needs a token to resolve, since it is read from the
     // cache in the private registry. Auth resolves after boot, so load then,
@@ -3235,7 +2821,7 @@ function app(){ searchViewRedirect(); return {
   // light.
   get openFilePath(){ return this.view === 'files' ? this.filesFile || '' : ''; },
   get pins(){ return Alpine.store('browser').config?.pins || []; },
-  pinIsFile: isFilePath,
+  pinIsFile(p){ return window.RepoDoc.isFile(p); },
   async openPin(p){
     if (this.pinIsFile(p)) return this.openFile(p);
     await this.openFolder(p.replace(/\/+$/, ''));
@@ -3382,78 +2968,15 @@ function app(){ searchViewRedirect(); return {
     }
     return out;
   },
-  // The project view: a project's name, its folder and its README. The state is the
-  // shell's, not a nested component's, since the selection changes it.
-  // The documents drawn here, each { key, loading, html, error }: the README of the
-  // repository and of the project, the document open in Docs, and the map that stands
-  // there before one is.
-  texts: { repo: {}, project: {}, doc: {}, map: {} },
-  // Read the first of `paths` that is there into texts[slot], at the open repo and
-  // ref. An answer for something no longer shown is dropped, and a read that failed
-  // is asked again the next time. `title` is the name the page already shows, which
-  // a document's own first heading need not repeat.
-  async readText(slot, paths, title){
-    const s = Alpine.store('browser'), { repo, ref, gh } = s, key = repo + '@' + ref + ':' + paths[0];
-    if (!repo || !gh || this.texts[slot].key === key) return;
-    this.texts[slot] = { key, loading: true, html: '', error: '' };
-    let html = '', error = '';
-    try {
-      await window.GH.job('Read ' + paths[0].split('/').pop(), 'arrival', async () => {
-        for (const path of paths) {
-          const file = await window.GH.found(gh.get(path));
-          if (file) { html = this.dropRepeatedTitle(await renderDoc(file.text, { repo, ref, path }), title); return; }
-        }
-      });
-    } catch (e) {
-      error = paths[0].split('/').pop() + ' did not read: ' + window.GH.why(e);
-      window.__note?.(e, { where: 'app/index.html', why: paths[0] + ' of ' + repo + ' is not shown' });
-    }
-    if (this.texts[slot].key === key) this.texts[slot] = { key: error ? '' : key, loading: false, html, error };
-  },
-  // A click in one of them. A heading of the same document scrolls to it: its slug
-  // is matched here rather than written as an id, which an element of this shell may
-  // have. A file or folder of the repository opens here, and a click with a modifier
-  // is the browser's.
-  followDocLink(e){
-    const a = e.target.closest('a'), href = a?.getAttribute('href') || '';
-    if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (href.startsWith('#')) {
-      let slug = href.slice(1);
-      try { slug = decodeURIComponent(slug); } catch { /* a bare percent sign: as written */ }
-      const at = [...e.currentTarget.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(h => window.mdDoc?._slugify(h.textContent) === slug.toLowerCase());
-      if (at) { e.preventDefault(); at.scrollIntoView({ block: 'start' }); }
-      return;
-    }
-    const path = a.dataset.repoPath;
-    if (!path) return;
-    e.preventDefault();
-    if (isFilePath(path)) this.openFile(path); else this.openFolder(path);
-  },
-  // A README that opens with the project's own name as its title says it
-  // twice, once in the masthead just above, so that first heading goes.
-  dropRepeatedTitle(html, label){
-    const m = /^\s*<h1[^>]*>([\s\S]*?)<\/h1>\s*/i.exec(html || '');
-    const text = t => String(t || '').replace(/<[^>]+>/g, '').trim().toLowerCase();
-    return m && label && text(m[1]) === text(label) ? html.slice(m[0].length) : html;
-  },
-  loadRepoReadme(){ return this.readText('repo', READMES, (Alpine.store('browser').repo || '').split('/')[1]); },
-  loadProjectReadme(){ if (this.projectPath) return this.readText('project', READMES.map(n => this.projectPath + '/' + n), this.project?.label); },
-  loadProjectDoc(){ if (this.projectPath && this.projectDocSel) return this.readText('doc', [this.projectPath + '/' + this.projectDocSel]); },
 
+  // The project view (alpineComponents/project-view.js): what the address says of it is
+  // kept here, not in the component.
   projectPath: '',
+  projectTurn: 0,           // one more for each opening of a project or a tab, a repeated one too
   projectTab: 'overview',   // 'overview' | 'app' | 'outpost' | 'pages' | 'files' | 'docs' (Files' Docs mode)
   powershellOutpostItem: '', // the PowerShell outpost view's selected file (repo path), stamped as &item=
   powershellOutpostTab: '',  // that file's tab, where a link or a click names one, stamped as &itemtab=
   projectAppRoute: '',      // the App tab's page query, a route into the app (?view=…), stamped as &item=
-  projectPageThumbs: {},    // a route card's cached shot by thumb path, as a data URL ('' when the cache has none)
-  projectDocs: null,        // grouped listing; null = not loaded (or the tree read failed)
-  projectDocsLoading: false,
-  projectDocsErr: '',
-  projectDocsCut: false,    // GitHub sent only part of the repository's list
-  projectDocsQ: '',
-  projectDocsSourced: 0,    // markdown inside source packages, counted rather than listed
-  _projectDocsKey: '',
-  projectDocsOpen: {},      // folder -> open, where the reader has toggled it; the first level starts open
   projectDocSel: '',        // the document open in Docs' reader, relative to the project
   // The open project as a row: the declared entry where there is one, so its
   // label and landing carry, else a minimal one derived from the path
@@ -3479,7 +3002,7 @@ function app(){ searchViewRedirect(); return {
     const p = String(path || '').replace(/\/+$/, '');
     if (!p) return;
     if (p !== this.projectPath) {
-      this.projectDocsQ = ''; this.powershellOutpostItem = ''; this.powershellOutpostTab = ''; this.projectDocSel = ''; this.projectDocsOpen = {};
+      this.powershellOutpostItem = ''; this.powershellOutpostTab = ''; this.projectDocSel = '';
       this.projectAppRoute = '';
     }
     this.projectPath = p;
@@ -3497,43 +3020,13 @@ function app(){ searchViewRedirect(); return {
     }
     if (this.projectTab === 'app') this.projectAppRoute = typeof item === 'string' ? item.replace(/^\?/, '') : '';
     this.view = 'project';
+    this.projectTurn++;
     this.syncUrl();
-    this.refreshProjectPane();
   },
   goProjectTab(tab){
     this.projectTab = tab;
+    this.projectTurn++;
     this.syncUrl();
-    this.refreshProjectPane();
-  },
-  // The App tab at a route into the app ('' for its front), which is where
-  // the App button goes and where a route card in Pages goes. The frame's
-  // address carries the route, so changing it reloads the app there.
-  openProjectApp(route){
-    this.projectAppRoute = String(route || '').replace(/^\?/, '');
-    this.goProjectTab('app');
-  },
-  // A route card's click: a plain one opens the route in place, and one with a
-  // modifier (a new tab or window) is left to the link it is.
-  followProjectRoute(ev, route){
-    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-    ev.preventDefault();
-    this.openProjectApp(route);
-  },
-  // The same place as an address, so a route card is a real link: open in a
-  // new tab, copied, or followed cold. Built from the shell's own deep link
-  // for the screen in view, with the tab and item swapped.
-  projectAppHref(route){
-    const p = this.deepLinkParams(new URLSearchParams());
-    p.set('tab', 'app');
-    if (route) p.set('item', route); else p.delete('item');
-    return location.pathname + '?' + p.toString();
-  },
-  // Load what the open tab draws and nothing else. Pages needs no read here: its cards'
-  // shots are its pane's own (loadProjectPageThumbs), since a cold link opens it before
-  // the manifest arrives.
-  refreshProjectPane(){
-    if (this.projectTab === 'docs') { this.loadProjectDocs(); this.loadProjectDoc(); }
-    else if (this.projectPane === 'overview') this.loadProjectReadme();
   },
   // A project's icon as a data URL, through which an SVG's scripts never run, at the
   // ref its project list came from. '' is the stock glyph (projectGlyph): none
@@ -3586,168 +3079,6 @@ function app(){ searchViewRedirect(); return {
     if (!t) return '';
     return window.RepoAddress.toss(t, this.projectAppRoute);
   },
-  // The project's pages: the entries of the repository's catalog under its folder, or
-  // that name it with a `project` key.
-  // Where an entry's page is the project's own landing, the card is a ROUTE into the
-  // app (`route` is its query), and the landing with no query is left out, since the
-  // App tab is that. A route card shows its cached shot (loadProjectPageThumbs) or the
-  // project's icon and never a live preview: a private landing is inlined file by file
-  // at each mount, 46 files and 9.7 MB for budget-drs.
-  get projectPages(){
-    const p = this.project;
-    const s = Alpine.store('browser');
-    if (!p || !Array.isArray(s.config?.pages)) return [];
-    const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';
-    const out = [];
-    for (const e of s.config.pages){
-      if (!e || !e.path) continue;
-      const t = window.RepoAddress.from(e.path, s.repo, declRef);
-      const claimed = e.project === p.path;
-      const inFolder = t.repo === s.repo && t.path.startsWith(p.path + '/');
-      if (!claimed && !inFolder) continue;
-      const q = typeof e.query === 'string' ? e.query.replace(/^\?/, '') : '';
-      const land = p.landing ? window.RepoAddress.from(p.landing, s.repo, declRef) : null;
-      const app = !!land && t.repo === land.repo && t.path === land.path;
-      if (app && !q) continue;
-      const url = window.RepoAddress.toss(t, q);
-      const blobRef = t.ref || (t.repo === s.repo ? (s.defaultRef || 'main') : 'main');
-      out.push({
-        key: t.repo + ':' + t.path + (q ? '?' + q : ''),
-        label: e.title || t.path.split('/').pop(),
-        note: e.note || '',
-        live: url,
-        code: window.RepoAddress.github.blob(t.repo, blobRef, t.path),
-        route: app ? q : null,
-        thumb: app ? window.PageThumbs.pathOf(t.repo, t.path, q) : '',
-      });
-    }
-    return out;
-  },
-  // The route cards' cached shots (kits/page-thumbs.js). An x-effect on the pane calls this,
-  // again when the manifest arrives after a cold link; the key is set before the read,
-  // which stops it repeating.
-  loadProjectPageThumbs(){
-    if (this.projectTab !== 'pages') return;
-    const want = this.projectPages.filter(pg => pg.thumb && !(pg.thumb in this.projectPageThumbs));
-    if (!want.length || !this.hasToken() || !window.GH) return;
-    for (const pg of want) {
-      this.projectPageThumbs[pg.thumb] = '';
-      window.GH.job('Page screenshots', 'arrival', () => window.PageThumbs.src(pg.thumb)).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; })
-        .catch(e => window.__note?.(e, { where: 'app/index.html', why: 'A page card has no screenshot' }));
-    }
-  },
-  // Docs: every markdown file in the project, from one recursive tree read per
-  // repo@ref:project. null is a failed read, which [] is not.
-  async loadProjectDocs(){
-    const s = Alpine.store('browser');
-    if (!this.projectPath || !s.repo || !s.gh) return;
-    const key = s.repo + '@' + s.ref + ':' + this.projectPath;
-    if (key === this._projectDocsKey) return;
-    this._projectDocsKey = key;
-    this.projectDocsLoading = true; this.projectDocs = null; this.texts.map = {};
-    const prefix = this.projectPath + '/';
-    let all = null, cut = false, err = '';
-    try {
-      const t = await window.GH.job('Project: list its documents', 'arrival', () => s.gh.req('git/trees/' + encodeURIComponent(s.ref || 'HEAD') + '?recursive=1'));
-      cut = !!t.truncated;
-      all = (t.tree || [])
-        .filter(n => n.type === 'blob' && n.path.startsWith(prefix) && /\.(md|markdown)$/i.test(n.path))
-        .map(n => n.path.slice(prefix.length));
-    } catch (e) {
-      err = window.GH.why(e);
-      window.__note?.(e, { where: 'app/index.html', why: 'The documents of ' + this.projectPath + ' are not listed' });
-    }
-    // An answer for a project the reader has since left is dropped.
-    if (key !== this._projectDocsKey) return;
-    if (err) this._projectDocsKey = '';   // asked again on the next visit
-    // Source packages are pulled material with a README each, not the workspace's
-    // documentation (budget-drs: 1,605 of them against 300 documents), so they are
-    // counted under the list and not in it.
-    const rels = all?.filter(r => !this.isSourcePackageDoc(r));
-    this.projectDocs = rels ? this.groupProjectDocs(rels) : null;
-    this.projectDocsSourced = rels ? all.length - rels.length : 0;
-    this.projectDocsErr = err; this.projectDocsCut = cut;
-    this.projectDocsLoading = false;
-    // The map a workspace keeps of its own documents stands beside the list:
-    // docs/README.md, or DOCS.md, its older name.
-    const map = ['docs/README.md', 'DOCS.md'].find(n => rels?.includes(n));
-    if (map) await this.readText('map', [prefix + map]);
-  },
-  // A markdown file inside a source package: a dated pull under data/source/
-  // or a supplied document set under source-docs/. Pure, so the rule is
-  // testable beside groupProjectDocs.
-  isSourcePackageDoc(rel){
-    return /^data\/source\//.test(rel) || /(^|\/)source-docs\//.test(rel);
-  },
-  // Group project-relative markdown paths for the Docs tab: the workspace's
-  // own root files first, then one group per folder in path order, each
-  // folder's full relative path as its header so depth reads without a tree
-  // control, READMEs leading their folder. Pure, so the shape is testable.
-  groupProjectDocs(rels){
-    const groups = new Map();
-    for (const rel of rels){
-      const i = rel.lastIndexOf('/');
-      const dir = i === -1 ? '' : rel.slice(0, i);
-      if (!groups.has(dir)) groups.set(dir, []);
-      groups.get(dir).push({ name: i === -1 ? rel : rel.slice(i + 1), rel });
-    }
-    const readmeFirst = (a, b) =>
-      (b.name.toLowerCase() === 'readme.md') - (a.name.toLowerCase() === 'readme.md')
-      || a.name.localeCompare(b.name);
-    return [...groups.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))   // '' sorts first: root leads
-      .map(([dir, files]) => ({ dir, files: files.sort(readmeFirst) }));
-  },
-  get projectDocsGroups(){
-    const q = this.projectDocsQ.trim().toLowerCase();
-    const groups = this.projectDocs || [];
-    if (!q) return groups;
-    return groups
-      .map(g => ({ ...g, files: g.files.filter(f => f.rel.toLowerCase().includes(q)) }))
-      .filter(g => g.files.length);
-  },
-  get projectDocsCount(){
-    return (this.projectDocs || []).reduce((n, g) => n + g.files.length, 0);
-  },
-  // Files › Docs as a tree: the grouped listing nested by folder, each folder
-  // counting everything below it. The first level starts open and a toggled
-  // folder keeps the reader's choice; a filter opens every folder, since a
-  // match hidden under a closed one would read as no match.
-  get projectDocsRows(){
-    const all = !!this.projectDocsQ.trim();
-    const root = { dirs: new Map(), files: [] };
-    for (const g of this.projectDocsGroups){
-      let node = root, at = '';
-      for (const seg of (g.dir ? g.dir.split('/') : [])){
-        at = at ? at + '/' + seg : seg;
-        if (!node.dirs.has(seg)) node.dirs.set(seg, { name: seg, dir: at, dirs: new Map(), files: [] });
-        node = node.dirs.get(seg);
-      }
-      node.files.push(...g.files);
-    }
-    const count = n => (n.n = n.files.length + [...n.dirs.values()].reduce((t, d) => t + count(d), 0));
-    count(root);
-    const rows = [];
-    const walk = (node, depth) => {
-      for (const f of node.files) rows.push({ key: 'f:' + f.rel, kind: 'file', depth, name: f.name, rel: f.rel });
-      for (const d of [...node.dirs.values()].sort((x, y) => x.name.localeCompare(y.name))){
-        const open = all || (this.projectDocsOpen[d.dir] ?? depth === 0);
-        rows.push({ key: 'd:' + d.dir, kind: 'dir', depth, name: d.name, dir: d.dir, n: d.n, open });
-        if (open) walk(d, depth + 1);
-      }
-    };
-    walk(root, 0);
-    return rows;
-  },
-  toggleProjectDocsDir(dir, open){ this.projectDocsOpen = { ...this.projectDocsOpen, [dir]: !open }; },
-  // A doc opens in the reader beside the tree, and its path rides as &item=.
-  openProjectDoc(rel){
-    if (!this.projectPath || !rel) return;
-    this.projectDocSel = rel;
-    this.syncUrl();
-    this.loadProjectDoc();
-  },
-  closeProjectDoc(){ this.projectDocSel = ''; this.syncUrl(); },
   // The project's folder on GitHub (lib/kits/github-links.js does the encoding, so
   // a branch with slashes in its name survives). The ref follows what a tap on
   // the row itself would browse: the browsed ref for the open repo, the
@@ -3763,22 +3094,6 @@ function app(){ searchViewRedirect(); return {
   // The open repository's front page: its masthead, and the tabs below it.
   landingTab: 'overview',   // 'overview' | 'app' | 'pages' | 'files'
   landingAppRoute: '',      // page query for app if any
-
-  get isDefaultRepo(){
-    const s = Alpine.store('browser');
-    return s.repo === this.DEFAULT_REPO;
-  },
-  repoGlyph(repo){
-    const s = Alpine.store('browser');
-    const r = repo || s.repo;
-    const item = (this.estateRepos || []).find(x => x.repo === r);
-    if (item?.icon) return phIcon(item.icon);
-    const cfg = s.config || this.estateConfigs?.[r];
-    const icon = cfg?.icon;
-    if (icon) return phIcon(icon);
-    if (this.satelliteParent(r)) return 'ph-planet';
-    return 'ph-folder-simple';
-  },
   get repoLanding(){
     const s = Alpine.store('browser');
     const cfg = s.config || this.estateConfigs?.[s.repo];
@@ -3795,24 +3110,6 @@ function app(){ searchViewRedirect(); return {
     }
     return '';
   },
-  get repoLandingUrl(){
-    const path = this.repoLanding;
-    if (!path) return '';
-    const s = Alpine.store('browser');
-    const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';
-    return window.RepoAddress.toss(window.RepoAddress.from(path, s.repo, declRef), this.landingAppRoute);
-  },
-  get repoPagesCount(){
-    const s = Alpine.store('browser');
-    if (this.isDefaultRepo) return '';
-    const cfg = s.config || this.estateConfigs?.[s.repo];
-    return Array.isArray(cfg?.pages) ? cfg.pages.length : 0;
-  },
-  get repoPushed(){
-    const s = Alpine.store('browser');
-    const p = s.repoObj?.pushed_at;
-    return s.gh ? window.GH.ago(p) : '';
-  },
   get landingPane(){
     const t = this.landingTab;
     if (t === 'app' && !this.repoLanding) return 'overview';
@@ -3827,10 +3124,6 @@ function app(){ searchViewRedirect(); return {
   goLandingTab(tab){
     this.landingTab = tab;
     this.syncUrl();
-  },
-  openRepoApp(route){
-    this.landingAppRoute = String(route || '').replace(/^\?/, '');
-    this.goLandingTab('app');
   },
   // A satellite row is a head row too, since its label is a repo name, which
   // is all `head` means; `child` indents it under its parent's row.
@@ -6407,83 +5700,6 @@ function app(){ searchViewRedirect(); return {
         last: () => Math.min(...keys.map(k => this.cacheCheck[k]?.at || 0)),
       }] });
     }
-    // THE DATA MODELS of the views this file draws inline (kits/view-declarations.js):
-    // what one row is and what the rows are built from, for the About tab's Data
-    // section and docs/view-models.csv. node/test/view-models.test.mjs holds them
-    // to the code. A view with a file of its own declares its model there.
-    window.ViewDeclarations?.declare?.('landing', { model: /* view-model */ {
-      default: 'overview',
-      tabs: [
-        { tab: 'pages',
-          shape: 'collection', row: 'One page in a repository\'s page catalog.',
-          key: 'the page address (href): the page path for the hub; the target repository, ref, path and query for any other repository',
-          sources: [
-            { source: 'mehrlander/web-tools:pages/pages.csv', kind: 'file', role: 'base', note: 'when the repository in view is the hub; fetched from the deployed site as ../pages/pages.csv, not through the GitHub API' },
-            { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries, when the repository in view is not the hub' },
-            { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path: the thumb column for the hub, else built from target repository, path and query', note: 'gives the blob sha of each cached screenshot; read only with a token' },
-            { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes' },
-            { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card when it has no cached screenshot and is not a project landing; repositories other than the hub' },
-          ],
-        },
-        { tab: 'files',
-          shape: 'collection', row: 'One folder or file in the folder shown.',
-          key: 'the path inside the repository',
-          sources: [
-            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref, from its root' },
-          ],
-        },
-      ],
-    } /* /view-model */ });
-    window.ViewDeclarations?.declare?.('files', { model: /* view-model */ {
-      shape: 'collection', row: 'One folder or file in the folder shown.',
-      key: 'the path inside the repository',
-      sources: [
-        { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref' },
-      ],
-    } /* /view-model */ });
-    window.ViewDeclarations?.declare?.('project', { model: /* view-model */ {
-      default: 'overview',
-      tabs: [
-        { tab: 'outpost',
-          shape: 'mixed', row: 'One PowerShell outpost file; below the files, one local area the work computer holds with no repository counterpart.',
-          key: 'the path inside the repository; for a local area, its name',
-          sources: [
-            { source: 'GET /repos/{owner}/{repo}/git/trees/{commit}?recursive=1', kind: 'endpoint', role: 'base', note: 'files under the project folder that the outpost manifest places' },
-            { source: '{repo}:{powershellOutpost manifest}', kind: 'file', role: 'joined', on: 'the path inside the project', note: 'assigns each file its area and install destination and names pending adoptions; a file it does not place is not a row' },
-            { source: '{repo}:{project}/data/observations.csv', kind: 'file', role: 'joined', on: 'path', note: 'the state shown on the row; the manifest\'s observations field may name another path' },
-            { source: '{repo}:{unitObservations file}', kind: 'file', role: 'joined', on: 'path', note: 'recorded changes, used in the row\'s state; read only when the manifest names it' },
-            { source: '{repo}:{applications file}', kind: 'file', role: 'joined', on: 'path, inside the project', note: 'which applications each file serves; decides which rows an App chip keeps; read only when the manifest names it' },
-            { source: '{repo}:{path}', kind: 'file', role: 'joined', on: 'the path inside the repository', note: 'the file\'s current text and its last known adopted text, compared to count pending changes in the row\'s state' },
-            { source: 'GET /repos/{owner}/{repo}/commits?sha={ref}&path={path}&until={since}&per_page=1', kind: 'endpoint', role: 'joined', on: 'the path inside the repository', note: 'finds the version before a pending update, for the same count' },
-            { source: 'indexedDB:wpsWorkspace/drafts', kind: 'browser', role: 'joined', on: 'the path inside the repository', note: 'the browser draft mark' },
-          ],
-        },
-        { tab: 'pages',
-          shape: 'collection', row: 'One page in the project repository\'s page catalog.',
-          key: 'the target repository, path and query',
-          sources: [
-            { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries that lie under the project folder or name the project; the project\'s own landing with no query is left out' },
-            { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path built from target repository, path and query', note: 'gives the blob sha of the cached screenshot of a card that opens a route into the project\'s landing; other cards draw the live page; read only with a token' },
-            { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes, for a card that opens a route into the project\'s landing' },
-            { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card, for every card that is not a route into the project\'s landing' },
-          ],
-        },
-        { tab: 'files',
-          shape: 'collection', row: 'One folder or file in the folder shown.',
-          key: 'the path inside the repository',
-          sources: [
-            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'the repository at the selected ref; the list starts at, and stays within, the project folder' },
-          ],
-        },
-        { tab: 'docs',
-          shape: 'collection', row: 'One markdown file in the project folder.',
-          key: 'the path inside the project',
-          sources: [
-            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1', kind: 'endpoint', role: 'base', note: 'markdown files under the project folder, without those in source packages' },
-          ],
-        },
-      ],
-    } /* /view-model */ });
     // The key itself is the kit's own listener (kits/view-declarations.js),
     // which leaves it alone under a deck or an open dialog, as here.
   },
