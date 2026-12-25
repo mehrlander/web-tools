@@ -21731,19 +21731,18 @@ ${panel ? '' : `\n\
  \n\
  \n\
 \n\
-      authoredTip(kind, o){ return window.AuthoredTip ? window.AuthoredTip.tip(kind, o) : { lead: '', icon: '', text: '' }; },\n\
  \n\
  \n\
       topicTip(sessionId, name){\n\
         const e = this.sessionTopicsDoc?.sessions?.[sessionId];\n\
-        const t = this.authoredTip('topic', { author: 'the Gemini daemon', what: 'name',\n\
+        const t = window.AuthoredTip.tip('topic', { author: 'the Gemini daemon', what: 'name',\n\
           source: (e?.path || 'sessions/topics/') + ' on background', at: e?.analyzed_at, verb: 'summarized' });\n\
         return { ...t, text: (name ? name + ' · ' : '') + t.text };\n\
       },\n\
 \n\
  \n\
       areaTip(){\n\
-        const t = this.authoredTip('topic-area', { what: 'area', source: 'sessions/tools/topic-areas.csv' });\n\
+        const t = window.AuthoredTip.tip('topic-area', { what: 'area', source: 'sessions/tools/topic-areas.csv' });\n\
         return { ...t, text: t.text + ' · assigned to each topic by the Gemini daemon' };\n\
       },\n\
       openSessionTopicCard(row, topicOrItem, ev){\n\
@@ -39345,20 +39344,19 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
-      authoredTip(kind, o){ return window.AuthoredTip ? window.AuthoredTip.tip(kind, o) : { lead: '', icon: '', text: '' }; },\n\
       listTip(l){\n\
         const c = l.first !== undefined && this.createdLists.find(x => this.listKey(x.path) === l.key);\n\
-        return c ? this.authoredTip('list', { what: 'title', source: (c.repo ? c.repo + ' ' : '') + c.path })\n\
+        return c ? window.AuthoredTip.tip('list', { what: 'title', source: (c.repo ? c.repo + ' ' : '') + c.path })\n\
                  : { lead: '', icon: '', text: '' };\n\
       },\n\
 \n\
  \n\
       pinGroupTip(g){\n\
         if (!g.written) return { lead: 'Repo name', icon: 'ph ph-git-fork', text: 'The repo’s short name; these pins name no group' };\n\
-        return this.authoredTip('pin-group', { what: 'group', source: PIN_PATH + ' group' });\n\
+        return window.AuthoredTip.tip('pin-group', { what: 'group', source: PIN_PATH + ' group' });\n\
       },\n\
       jotKindTip(){\n\
-        const t = this.authoredTip('jot', { what: 'kind', source: JOT_PATH + ' kind' });\n\
+        const t = window.AuthoredTip.tip('jot', { what: 'kind', source: JOT_PATH + ' kind' });\n\
         return { ...t, lead: 'Jot kind' };\n\
       },\n\
 \n\
@@ -65578,15 +65576,14 @@ ${sessionSearchResults}\n\
 \n\
  \n\
 \n\
-      authoredTip(kind, o){ return window.AuthoredTip ? window.AuthoredTip.tip(kind, o) : { lead: '', icon: '', text: '' }; },\n\
       programTip(p){\n\
-        return this.authoredTip('program', { what: 'name', source: (p?.repo ? p.repo + ' ' : '') + '.web-tools.json programs' });\n\
+        return window.AuthoredTip.tip('program', { what: 'name', source: (p?.repo ? p.repo + ' ' : '') + '.web-tools.json programs' });\n\
       },\n\
 \n\
 \n\
  \n\
       areaTip(p, a){\n\
-        const t = this.authoredTip('program-area', { what: 'name', source: p?.charter || ((p?.repo ? p.repo + ' ' : '') + '.web-tools.json programs[].areas') });\n\
+        const t = window.AuthoredTip.tip('program-area', { what: 'name', source: p?.charter || ((p?.repo ? p.repo + ' ' : '') + '.web-tools.json programs[].areas') });\n\
         return { ...t, text: (a?.label || '') + ' · ' + t.text };\n\
       },\n\
 \n\
@@ -70696,7 +70693,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
       repoGroupTip(){\n\
-        return window.AuthoredTip ? window.AuthoredTip.tip('repo-group', { what: 'group', source: 'the registry .web-tools.json, per-repo group' }) : { lead: '', icon: '', text: '' };\n\
+        return window.AuthoredTip.tip('repo-group', { what: 'group', source: 'the registry .web-tools.json, per-repo group' });\n\
       },\n\
       get groupSections(){\n\
         const visible = this.entries.filter(e => !e.nested);\n\

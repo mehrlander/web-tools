@@ -65,6 +65,7 @@ const HELPERS = [
   { call: 'window.RepoAddress.branch(repo, branch, pr)', home: 'lib/kits/repo-address.js', shape: /pages\/branch\.html#gh=['"`$]/, seen: ["  const branchUrl = (b) => 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=' + b.slug"],
     others: { 'lib/kits/look.js': 'the Lenovo\'s phone pages load it with no RepoAddress', 'lib/kits/recent-renders.js': 'node/walkthrough-check.mjs runs it alone',
       'lib/kits/fab-links.js': 'a path the floor panel opens in the app', 'lib/alpineComponents/floor-matters.js': 'as fab-links.js' } },
+  { call: 'window.AuthoredTip.tip(kind, o)', home: 'lib/kits/authored-tip.js', shape: /window\.AuthoredTip \?/, seen: ["authoredTip(kind, o){ return window.AuthoredTip ? window.AuthoredTip.tip(kind, o) : { lead: '' }; },"] },
   { call: '...window.RepoMark.estateMarks()', home: 'lib/kits/repo-mark.js', shape: /\bsatelliteParentOf\(repo\) ?\{/, seen: ['      satelliteParentOf(repo){'] },
   { call: "window.plural(n, 'file')", home: VANILLA, shape: /=== 1 \? (?:''|"") : ['"]e?s['"]|([\w$.\])]+) \+ (?:' ' \+ )?\(\1 === 1 \? /,
     seen: ["const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');", "x-text=\"rows.length + (rows.length === 1 ? ' row' : ' rows')\"", '`${n} file${n === 1 ? \'\' : \'s\'}`'],

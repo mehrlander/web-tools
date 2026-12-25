@@ -328,6 +328,7 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
   }
 
   withReads(withMarkdown(withTraffic(window)));
+  runLib(window, 'lib/kits/repo-mark.js', 'lib/kits/authored-tip.js');   // loaded ahead of every view
   return { dom, window, setMedia, problems };
 }
 
