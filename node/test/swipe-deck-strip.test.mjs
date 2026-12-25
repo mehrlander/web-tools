@@ -7,13 +7,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { fakeClock, makeWindow, runLib } from './bootstrap.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))();
-const sd = window.swipeDeck;
+const { window } = makeWindow();
+const { swipeDeck: sd } = runLib(window, 'lib/kits/swipe-deck.js');
 const doc = window.document;
 const frame = () => new Promise((r) => window.requestAnimationFrame(() => setTimeout(r, 0)));
 
@@ -95,12 +92,15 @@ test('go(0) is a hold like any other: the cards passed on the way back do not re
   assert.deepEqual(arrived, [0]);
 });
 
-test('a hold that never lands lets go after 900ms', async () => {
+test('a hold that never lands lets go after 900ms', async (t) => {
+  const time = fakeClock(t, window);
   const s = laidOut(5, { smooth: true }), arrived = [];
   const d = sd.strip({ el: () => s, onArrive: (i) => arrived.push(i) });
   d.go(4);
   s.scrollLeft = W + GAP;   // interrupted: the reader's thumb caught it on card 1
-  await new Promise((r) => setTimeout(r, 950));
+  await time.advance(890);
+  assert.equal(d.at, 4, 'still held');
+  await time.advance(20);
   assert.equal(d.at, 1, 'the strip is where the reader left it');
   assert.equal(arrived.length, 1);
 });
@@ -114,16 +114,17 @@ test('scrolled() reads once a frame, however many scroll events arrive', async (
   assert.deepEqual(slid, [1]);
 });
 
-test('a strip with no width reads nothing, and jump() waits for one', async () => {
+test('a strip with no width reads nothing, and jump() waits for one', async (t) => {
+  const time = fakeClock(t, window);
   const s = laidOut(5, { width: 0 }), slid = [];
   const d = sd.strip({ el: () => s, onSlide: (i) => slid.push(i) });
   d.read();
   assert.deepEqual(slid, [], 'a hidden strip has every card at 0 and no card in view');
   d.jump(3);
-  await frame();
+  await time.advance(120);
   assert.equal(s.calls.length, 0, 'no width, no move');
   s.box = W;
-  await new Promise((r) => setTimeout(r, 120));
+  await time.advance(120);
   assert.equal(s.scrollLeft, 3 * (W + GAP), 'the move lands once the strip has a width');
   assert.equal(s.calls.at(-1).behavior, 'instant');
 });

@@ -10,31 +10,18 @@
 // which it is looking at.
 //
 // The fix is `__deckPane.when`, a media query string or a predicate, read on
-// every sync rather than once. The second half, that the kit RE-ASKS when the
-// answer can have changed, needs a real viewport resize and so lives in
-// node/test/deck-dock-reflow.mjs, which is browser-driven and deliberately
-// named without `.test.` so the suite stays browser-free. What is asserted here
-// is the decision itself, which is pure logic and needs no layout.
+// every sync rather than once. What is asserted here is the decision, and that a
+// predicate is asked again when the window resizes. No case crosses a media
+// query's breakpoint. node/test/deck-dock-reflow.mjs measures the docked layout
+// in a browser.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { JSDOM } from 'jsdom';
-import { repoRoot } from './bootstrap.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8');
+// A window each, since the hooks a case installs stay on it.
+const mount = () => runLib(makeWindow().window, 'lib/kits/swipe-deck.js');
 
-function mount() {
-  const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', {
-    pretendToBeVisual: true, runScripts: 'outside-only', url: 'https://example.com/',
-  });
-  dom.window.eval(src);
-  return dom.window;
-}
-
-// jsdom's matchMedia always reports `matches: false`, which is useless as a
-// default and exactly right as a stub: the test says what it should answer.
 function stubMatchMedia(window, matches) {
   window.matchMedia = () => ({ matches, addEventListener() {}, removeEventListener() {} });
 }

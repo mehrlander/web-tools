@@ -59,7 +59,6 @@ beforeEach(async () => {
 // A DataTransfer is empty once its event has ended, which is the first await.
 const transfer = ({ files = [], texts = {} }) => {
   const dt = { files, types: [...(files.length ? ['Files'] : []), ...Object.keys(texts)], getData: (t) => texts[t === 'text' ? 'text/plain' : t] || '' };
-  // own way: the browser empties it in a later task, whether or not the handler is done
   setTimeout(() => { dt.files = []; dt.types = []; dt.getData = () => ''; }, 0);
   return dt;
 };
@@ -233,7 +232,7 @@ test('changing the view while a neighbour loads draws that comparison once', asy
   data.setCmpView('unified');
   free();
   await until(() => data._cmpDiffs[1]?.rows && data._cmpDiffs[0]?.rows, 'both comparisons');
-  await tick(3);
+  await tick();
   const bars = [...data._cmpDeck.el.querySelectorAll('[data-title-tip="Compare against another staged file"]')];
   assert.equal(bars.length, 2, 'one bar on each of the two slides built');
 });

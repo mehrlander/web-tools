@@ -153183,6 +153183,8 @@
 "it at 12:17 still owes a link."
 ],[],[]],
 
+["comment","The fix at 12:17 above is the newest page commit.",[],[]],
+
 ["comment",[
 "A clone per case, so each checkout's reflog holds only its own history.",
 "`origin` stands in for the shared main another session commits to."
@@ -154876,9 +154878,11 @@
 "",
 "GIT_ENV is the environment for a script under test that runs git itself. It",
 "holds a name to commit under and leaves out the machine's git settings and any",
-"repository a hook has put in the environment. It also turns off the",
-"maintenance git starts in the background after a commit, whose lock file can",
-"go while a repository is being copied, which fails the copy.",
+"repository a hook has put in the environment. The settings",
+"in scratch.gitconfig turn off the maintenance git starts in the background",
+"after a commit or a push, whose lock file can go while a repository is being",
+"copied, which fails the copy. They are in a file because a push does not hand",
+"settings from the environment on to the repository that receives it.",
 "",
 "sourceAndRemote() and githubOver() answer GitHub's Git Data API from a real",
 "repository, for the change packages Stage applies. fake-gh.mjs is the fake for",
@@ -158053,6 +158057,32 @@
 "record and the gate that decides to write it share one derivation."
 ],[],[]]
 ]],
+["node/test/shell-draw.mjs",[
+["header",[
+"Draw one part of app/index.html, its sidebar or one of its panes, over the",
+"real app() that makeShell() hands back, so a test can press the page's own",
+"controls. The components mounted inside the part are left empty and undrawn:",
+"what each one was mounted with is in `args`.",
+"",
+"  const { shell, browserStore } = makeShell({ browserStore: { repo: 'me/home' } });",
+"  const { $, $$, press, args } = await drawPart('aside', { shell, browserStore });",
+"  await press('[data-project-switch]');",
+"",
+"State set after drawing goes through `app` and `store`, the reactive shell and",
+"browser store, or the page keeps its old reading."
+],[],[]],
+
+["comment","Every element under `root`, inside its templates as well.",[],[]],
+
+["comment","The page once it has settled: x-show brings an element back on a frame.",[],[]],
+
+["comment",[
+"The shell is put in scope rather than given as x-data, which would run its",
+"init(), the boot of the whole page."
+],[],[]],
+
+["comment","What a reader can press: the controls no x-show or `hidden` puts away.",[],[]]
+]],
 ["node/test/shell-errands.test.mjs",[
 ["header",[
 "The shell answers nothing on load. A read a session files is an errand, and",
@@ -158542,6 +158572,11 @@
 "harness (see its header for the tactic and its provenance)."
 ],[],[]],
 
+["comment",[
+"A shell on me/home, whose manifest is `config`, with a second repo of the",
+"estate beside it. `set` puts it on the view the case draws."
+],[],[]],
+
 ["comment","A `ph-` icon is kept as given: the rows draw it as that glyph.",[],[]],
 
 ["comment","stray slashes trimmed",[],[]],
@@ -158549,9 +158584,7 @@
 ["comment",[
 "The workspace's own tray, and the reason it is DECLARED rather than derived:",
 "an inbox is a write target and a wrong guess files a deposit into a plausible folder",
-"nothing drains. repoProjects guards on the kit's absence, which is why every",
-"other test here reads inbox: null; this one loads the real parser the way the",
-"page does, as an IIFE assigning window.RepoAddress."
+"nothing drains. The parser is the page's own, window.RepoAddress."
 ],[],[]],
 
 ["comment","pickByName failed; repo unchanged",[],[]],
@@ -158591,26 +158624,7 @@
 
 ["comment","Leaving the view drops both keys rather than stranding them on the next URL.",[],[]],
 
-["comment",[
-"The leading glyph came back as each project's OWN icon: it had gone because",
-"every row took the same defaulted glyph, which distinguished nothing."
-],[],[]],
-
-["comment",[
-"Inside a repo the projects are a section of their own, reading the same",
-"normalizer the estate list reads, and selecting one lights that row."
-],[],[]],
-
-["comment",[
-"The pane is bound to shell state, which is what makes a selection repaint",
-"it; a nested component would have to reach through window.__app."
-],[],[]],
-
-["comment",[
-"Two lists now, not three: the estate sidebar's nested rows and the repo",
-"sidebar's Projects section. One treatment; a change to one that skips the",
-"other is the drift this catches."
-],[],[]],
+["comment","Two repos declare projects/a, and each keeps its row.",[],[]],
 
 ["comment",[
 "The estate card dropped its pins and projects bands on 2026-07-31: two",
@@ -158618,13 +158632,7 @@
 "(branches, stranded, open PRs), and a card answers \"does this repo need",
 "me?\", which a list that reads the same every day cannot help answer. Both",
 "are one sidebar tap away. Asserted as an absence so a later change has to",
-"be deliberate about putting them back.",
-"repos-view.js draws the card; estate.js builds its entry (entryFor)."
-],[],[]],
-
-["comment",[
-"And the entry stops carrying what nothing reads, so the dead fields cannot",
-"quietly come back ahead of the markup."
+"be deliberate about putting them back."
 ],[],[]],
 
 ["comment",[
@@ -158698,17 +158706,15 @@
 "no project falls through to the landing instead of opening an empty pane."
 ],[],[]],
 
-["comment",[
-"The estate's nested rows were smaller and dimmer than the repo sidebar's",
-"for a while; the guideline made that argument unnecessary. Both now carry",
-"the same row metrics, and this is what catches one drifting from the other.",
-"The repo sidebar's Originals section (repoOriginals) takes the same row",
-"and rule on purpose. Programs has a compact row for its inline plot buttons."
-],[],[]],
+["comment","The App button opens the landing at its front, unless the app takes the window.",[],[]],
+
+["comment","The docs tree, and the reader beside it.",[],[]],
+
+["comment","No outpost and no landing: neither control. No pages: the tab stays, disabled.",[],[]],
 
 ["comment",[
-"The negative margin is gone with the size difference that needed it: at",
-"equal row heights there is no slack to close and the pull would crowd."
+"The estate's nested rows and the repo sidebar's section are written twice",
+"in the page. Both hang off one rule and carry the same row, colours apart."
 ],[],[]],
 
 ["comment",[
@@ -158778,6 +158784,10 @@
 
 ["comment","── The sidebar's Programs, and the program mark's switcher ─────────────────",[],[]],
 
+["comment","own way: the case is about a client that must never be called",[],[]],
+
+["comment","The row is compact, with full-size text and the other sidebar actions' target width.",[],[]],
+
 ["comment",[
 "The sidebar and Program view both read window.Programs",
 "(lib/alpineComponents/program.js). Every program is declared in web-tools-private",
@@ -158830,15 +158840,13 @@
 
 ["comment","URL with tab=app and item",[],[]],
 
-["comment","1. Repo mark button triggers switcher menu",[],[]],
+["comment","1. The repo mark opens the switcher.",[],[]],
 
-["comment","2. Tab buttons wired to goLandingTab",[],[]],
+["comment","2. Each tab opens its pane.",[],[]],
 
-["comment","3. Toss-render iframe in app pane",[],[]],
+["comment","3. The file browser is on the browsed ref.",[],[]],
 
-["comment","4. File browser in files pane",[],[]],
-
-["comment","5. Prose has !max-w-none (reading column house style)",[],[]],
+["comment","4. The README has !max-w-none (reading column house style).",[],[]],
 
 ["comment",[
 "── The estate's repos when the config cache cannot be read ──────────────────",
@@ -158852,6 +158860,8 @@
 ["comment","so two shells hold the same clock",[],[]],
 
 ["comment","the follow-on jobs (privacy, the rail) are not under test",[],[]],
+
+["comment","In a repo, the trail's first crumb opens that menu with no repos in it.",[],[]],
 
 ["comment",[
 "The app views the last good read stored are what a slug link opens before the",
@@ -158930,8 +158940,8 @@
 ],[],[]],
 
 ["comment",[
-"What the app would open for a parsed address: routeFromUrl's resolution,",
-"modelled rather than run, since running it would need the whole DOM."
+"What the app opens for a parsed address: the real dispatch, with each row's",
+"open() and the file reader noting that they were called."
 ],[],[]],
 
 ["comment",[
@@ -158996,9 +159006,14 @@
 ],[],[]],
 
 ["comment",[
-"Source-level: init() runs against a browser this harness does not build.",
-"The claim is the ORDER. routeFromUrl settles the view before the $watch",
-"below exists, so the boot's own change is the one nothing observes."
+"Run the boot itself, with everything it calls answering at once and the",
+"address opening on `view`. `watch` holds what each watcher runs, and how the",
+"sidebar stood when it was set."
+],[],[]],
+
+["comment",[
+"routeFromUrl settles the view before the watcher on sidebarStartsOpen",
+"exists, so the boot's own change is the one nothing observes."
 ],[],[]],
 
 ["comment",[
@@ -159161,7 +159176,7 @@
 
 ["comment","Calls and Props filter their list to a session's items by &session=.",[],[]],
 
-["comment","The pattern reads the conditional stamp, so the guard sees the Repos-tab case.",[],[]]
+["comment","Every record, filter and tab the shell can hold, held at once.",[],[]]
 ]],
 ["node/test/shell-satellites.test.mjs",[
 ["header",[
@@ -159179,7 +159194,18 @@
 "globals, no network, no pixels."
 ],[],[]],
 
-["comment","Every repo the config cache names, member or not.",[],[]]
+["comment","Every repo the config cache names, member or not.",[],[]],
+
+["comment",[
+"The crumb switcher and the masthead's menu: the same rows, a satellite",
+"indented under its member on the rule, with the project it serves."
+],[],[]],
+
+["comment","own way: the rule beside a row is what marks it as another's",[],[]],
+
+["comment","The sidebar's section lists the member in view.",[],[]],
+
+["comment","The masthead links to the parent.",[],[]]
 ]],
 ["node/test/shell.mjs",[
 ["header",[
@@ -160487,6 +160513,11 @@
 ["comment",[
 "A message as the browser delivers it. jsdom's MessageEvent will not take a",
 "plain object as its source, so the source is set on the event afterwards."
+],[],[]],
+
+["comment",[
+"What a page sends, from a bench that holds nothing yet. It is over once the",
+"bench has done all it will do with it, a script read included."
 ],[],[]]
 ]],
 ["node/test/stage-gz-review.mjs",[
@@ -160625,9 +160656,7 @@
 "the link, and what each says when a read fails. stage.test.mjs holds the rest."
 ],[],[]],
 
-["comment","A DataTransfer is empty once its event has ended, which is the first await.",[],[]],
-
-["comment","own way: the browser empties it in a later task, whether or not the handler is done",[],[]]
+["comment","A DataTransfer is empty once its event has ended, which is the first await.",[],[]]
 ]],
 ["node/test/stage-split-drag.mjs",[
 ["header",[
@@ -160790,9 +160819,7 @@
 ["comment",[
 "The deck builds a slide from its scroll handler, on a real animation frame,",
 "and the slide then resolves its content asynchronously. `tick` only turns the",
-"microtask queue, so it lands before the frame and sees an empty slide. Wall",
-"clock rather than requestAnimationFrame: awaiting a frame hangs rather than",
-"fails when jsdom's frame clock is not running. Same idiom as file-deck's."
+"microtask queue, so it lands before the frame and sees an empty slide."
 ],[],[]],
 
 ["comment","The reader is a position in the stage, so the row it opens from is staged.",[],[]],
@@ -160945,6 +160972,8 @@
 "and the bytes behind it. The card itself (its look, its dwell, where it lands)",
 "is the kit's and is tested there."
 ],[],[]],
+
+["comment","What seedPeeks hands the card: the [key, text, kind] of each.",[],[]],
 
 ["comment","A decoded flavor carries no File; its picture is the staged item's bytes.",[],[]],
 
@@ -161219,6 +161248,8 @@
 "staged address. Nothing types a ref anywhere."
 ],[],[]],
 
+["comment","Every field the stage draws, the closed panels' included.",[],[]],
+
 ["comment",[
 "What the ref boxes were for, said the way the stage already says it: the",
 "same path twice at two refs are two different addresses, so both stage."
@@ -161252,6 +161283,8 @@
 "Copy gives the text back exactly as it was carried."
 ],[],[]],
 
+["comment","A link opens its reader once: closed, it stays shut when the set grows.",[],[]],
+
 ["comment",[
 "Flush the emptied stage first: the opener watches the item COUNT, and a",
 "test before this one can leave one item staged, so emptying and staging",
@@ -161279,7 +161312,7 @@
 
 ["comment","The address stays readable: a person can see what it points at.",[],[]],
 
-["comment","What init() does with a link, without needing a real location.",[],[]],
+["comment","The stage as a link opens it: a second one on the page, read from the address.",[],[]],
 
 ["comment","The second file against the last, and the reader closed again.",[],[]],
 
@@ -161437,6 +161470,11 @@
 ],[],[]],
 
 ["comment","the second call finds nothing open",[],[]],
+
+["comment",[
+"One package for each branch and draft setting, built once, with GitHub",
+"answering from the repository it was cut from."
+],[],[]],
 
 ["comment","Enough files that Git packs the changed folder as a delta of the base's.",[],[]],
 
@@ -163347,17 +163385,13 @@
 "which it is looking at.",
 "",
 "The fix is `__deckPane.when`, a media query string or a predicate, read on",
-"every sync rather than once. The second half, that the kit RE-ASKS when the",
-"answer can have changed, needs a real viewport resize and so lives in",
-"node/test/deck-dock-reflow.mjs, which is browser-driven and deliberately",
-"named without `.test.` so the suite stays browser-free. What is asserted here",
-"is the decision itself, which is pure logic and needs no layout."
+"every sync rather than once. What is asserted here is the decision, and that a",
+"predicate is asked again when the window resizes. No case crosses a media",
+"query's breakpoint. node/test/deck-dock-reflow.mjs measures the docked layout",
+"in a browser."
 ],[],[]],
 
-["comment",[
-"jsdom's matchMedia always reports `matches: false`, which is useless as a",
-"default and exactly right as a stub: the test says what it should answer."
-],[],[]],
+["comment","A window each, since the hooks a case installs stay on it.",[],[]],
 
 ["comment",[
 "The width hook's `when` (2026-10-30). A host can dock a deck it does not",
@@ -163379,12 +163413,7 @@
 "or bytes that are a promise, is awaited on the tap rather than at open."
 ],[],[]],
 
-["comment","jsdom has no object URLs and does not navigate, so both are recorded.",[],[]],
-
-["comment",[
-"The kit holds each object URL for a minute; closing the window clears that",
-"timer so the run does not wait it out."
-],[],[]]
+["comment","jsdom has no object URLs and does not navigate, so both are recorded.",[],[]]
 ]],
 ["node/test/swipe-deck-immersive-taps.test.mjs",[
 ["header",[
@@ -163428,10 +163457,7 @@
 "unwinds to exactly the right depth."
 ],[],[]],
 
-["comment",[
-"jsdom has no layout, so the two scroll calls the deck makes are absent rather",
-"than inert. Stubbing them is stubbing the platform, not the kit."
-],[],[]],
+["comment","A Back press. Closing from the page goes through history, so its popstate comes later.",[],[]],
 
 ["comment","The mark: a button when there is a list behind it, a plaque when there is not.",[],[]],
 
@@ -163447,17 +163473,9 @@
 "left armed to eat it."
 ],[],[]],
 
-["comment","dismiss() asks history; jsdom needs the nudge",[],[]],
-
 ["comment",[
 "The parent is holding a list. Dismissing the CHILD must not spend the",
 "parent's extra entry, and dismissing the parent must spend it."
-],[],[]],
-
-["comment",[
-"A drilled deck retraces its way in on the way out, so the node outlives the",
-"cleanup by the length of that animation. Waiting it out is waiting for the",
-"DOM to agree with the stack, not for the kit to make up its mind."
 ],[],[]],
 
 ["comment",[
@@ -163466,12 +163484,6 @@
 "Two halves of the same question: what a deck offers when its slides have no",
 "names. The list is still worth opening, because reaching slide 11 is ten",
 "swipes or one tap, and the footer can still say where the boundaries are."
-],[],[]],
-
-["comment",[
-"The jump itself is the track's scroll, which jsdom has no layout to do, so",
-"what a case here can hold is that the row is wired and takes the list down",
-"with it. swipe-deck-stack drives the track where geometry is stubbed."
 ],[],[]],
 
 ["comment",[
@@ -163491,9 +163503,7 @@
 "innermost host wins, and a strip under a deck is out of reach.",
 "",
 "jsdom has no pointer, so `:hover` never matches here and every case arms the",
-"strip by focus, which is the other half of the same condition. It has no",
-"layout either: the geometry below is the stack test's, plus a box for every",
-"element so a host reads as on screen."
+"strip by focus, which is the other half of the same condition."
 ],[],[]],
 
 ["comment",[
@@ -163564,17 +163574,7 @@
 "the guard: only the top of the stack answers."
 ],[],[]],
 
-["comment",[
-"A TRACK THAT CAN ACTUALLY BE DRIVEN, which this file needed all along.",
-"jsdom has no layout and no Element.prototype.scrollTo, so `go()` threw inside",
-"jsdom's event dispatch on every arrow key. The throw was invisible: node",
-"printed it as a diagnostic and still counted the file green, and the one",
-"assertion that depended on it (\"the branch deck did not step\") passed for the",
-"wrong reason, since nothing had stepped at all. It surfaced on CI 2026-08-23,",
-"where the same uncaught error landed inside the run's accounting and failed",
-"it, on a tree whose only change was elsewhere. Six lines of geometry make the",
-"track real, the same shape file-deck.test.mjs already uses."
-],[],[]],
+["comment","The deck draws and reports on an animation frame; one asked for after it runs after it.",[],[]],
 
 ["comment",[
 "The kit's stable hook, not its Tailwind frame: the overlay's inset classes",
@@ -163587,6 +163587,8 @@
 "Array prototype and deepEqual fails on identity alone (the estate suites hit",
 "the same wall). Compare the titles as one string."
 ],[],[]],
+
+["comment","Leaving through the page's history, which answers later.",[],[]],
 
 ["comment",[
 "Leaving a level takes the levels above it. Nothing in the app closes a",
@@ -163608,11 +163610,6 @@
 "climbing 7,100 → 25,160 nodes, monotonically. Zero network requests over the",
 "same eleven steps, so it was never a download; it just got slower the longer",
 "you read."
-],[],[]],
-
-["comment",[
-"jsdom has no layout and no scrollTo, and the deck computes in units of the",
-"track's width. Six lines make the track real enough to page."
 ],[],[]],
 
 ["comment",[
@@ -163649,6 +163646,8 @@
 ],[],[]],
 
 ["comment","A track with no width cannot scroll anywhere.",[],[]],
+
+["comment","The deck draws and reports on an animation frame; one asked for after it runs after it.",[],[]],
 
 ["comment","display:none: the width goes to 0 and the engine resets scrollLeft.",[],[]],
 
@@ -163790,19 +163789,6 @@
 "only that the three declarations that make it fit are still present. The",
 "widths themselves were verified in a real browser through",
 "node/render/screenshot.mjs."
-],[],[]],
-
-["comment",[
-"Evaluated with the jsdom window as its GLOBAL scope, not injected as",
-"parameters. swipe-deck.js reaches bare globals (`requestAnimationFrame`,",
-"`addEventListener`, `history`), which a `new Function(...)` wrapper leaves",
-"undefined however many of them get passed in by name."
-],[],[]],
-
-["comment",[
-"A real `url` is required, not decoration: open() pushes a history entry so",
-"the phone back button dismisses the takeover, and jsdom's pushState throws",
-"on the default about:blank document."
 ],[],[]],
 
 ["comment",[
@@ -166798,9 +166784,10 @@
 ["node/test/view-declarations.test.mjs",[
 ["header",[
 "The view declarations registry (lib/kits/view-declarations.js) and the app's",
-"table (lib/kits/app-views.js), which took over quick-find's VIEW_PREFIXES.",
-"Run in a bare vm with a stand-in window and document: no browser."
+"table (lib/kits/app-views.js), which took over quick-find's VIEW_PREFIXES."
 ],[],[]],
+
+["comment","Files of lib/ in a window of their own.",[],[]],
 
 ["comment",[
 "One component's data object, off the page: its element is never attached, so",
@@ -166938,7 +166925,7 @@
 "a model for each, and names the reads of both."
 ],[],[]],
 
-["comment","The kit in a bare vm, as node/test/view-declarations.test.mjs boots it.",[],[]],
+["comment","The kit in a window of its own, on the page at `pathname`.",[],[]],
 
 ["comment",[
 "lib/gh-auth.js opens the Token page on a 401 or 403 unless the read was made",
@@ -166946,7 +166933,15 @@
 "so that read is an optional one and has to say so."
 ],[],[]],
 
-["comment","Two fetches no source above describes.",[],[]]
+["comment","Two fetches no source above describes.",[],[]],
+
+["comment","the tab's expressions run in Node",[],[]],
+
+["comment","The launcher around the pane, less everything but whether it is open.",[],[]],
+
+["comment","The shell's view changes, and the bundle holds no model for this one.",[],[]],
+
+["comment","Alpine runs timers of its own, so a run cannot tell these.",[],[]]
 ]],
 ["node/test/view-search-contract.test.mjs",[
 ["header",[
@@ -166988,6 +166983,8 @@
 "A region mounts components (x-data=\"name(...)\") and draws methods",
 "(x-html=\"name()\"); what they draw is part of the region."
 ],[],[]],
+
+["comment","A method runs to the closing brace at its own indent.",[],[]],
 
 ["comment",[
 "Any pattern in the region, not only the outermost: the Map's Tables tab draws",
@@ -167215,6 +167212,12 @@
 ],[],[]],
 
 ["comment",[
+"Draw one mode over a Tabulator that builds at once, and return the filter it",
+"was given, what was written into its header boxes and the rows it scrolled to.",
+"The table mode draws by itself or through kits/tabular-explorer.js."
+],[],[]],
+
+["comment",[
 "── and the input, which the initial filter does not fill ────────────────────",
 "",
 "initialHeaderFilter filters the DATA and leaves the header box empty, so a",
@@ -167407,8 +167410,6 @@
 "open, 'quick' returns without awaiting anything."
 ],[],[]],
 
-["comment","Far past the $nextTick the mount used to be fired and forgotten on.",[],[]],
-
 ["comment",[
 "No tick, no poll, no frame: the read happens on the line after the await,",
 "which is the thing home's sheetsOf() had to loop for."
@@ -167467,11 +167468,7 @@
 "that still opens its first sheet on a frame."
 ],[],[]],
 
-["comment",[
-"No tick between switchMode and the pick, and a wait longer than jsdom's",
-"~16ms frame afterwards: tick(6) is shorter than a frame, so a mount that",
-"still opened sheet 0 on a frame would pass the test above unnoticed."
-],[],[]],
+["comment","No wait between switchMode and the pick, and a frame afterwards.",[],[]],
 
 ["comment",[
 "── selection and the inspector band ─────────────────────────────────────────",
@@ -167522,7 +167519,9 @@
 "panel said \"No range notes yet\", and its button counted 0."
 ],[],[]],
 
-["comment","A note filed from another view reads the store again, and the failure goes.",[],[]]
+["comment","A note filed from another view reads the store again, and the failure goes.",[],[]],
+
+["comment","Last, so it reads what every case above printed.",[],[]]
 ]],
 ["node/test/viewer-pdf.mjs",[
 ["header",[
@@ -167820,8 +167819,8 @@
 ],[],[]],
 
 ["comment",[
-"Read off the component factory rather than a mount: show() is async and",
-"its first awaits load CDN assets that never resolve under jsdom."
+"A workbook of two sheets mounted in one of the two modes, over a kit and a",
+"Tabulator that hold one cell a sheet."
 ],[],[]],
 
 ["comment",[
@@ -193515,7 +193514,10 @@
 "  on the current branch of the working directory's checkout or of a checkout one",
 "  level below it, added or changed an .html file, and neither the reply nor any reply",
 "  written after the newest such commit has one of 🥏, 🔷, 📦,",
-"  \"No render link\".",
+"  \"No render link\", or a look link, known by its address (`look=`, `steps=`,",
+"  `show=`, `tap=` or `walkthrough=` in the fragment). Until 2026-12-25 a look",
+"  link did not count, though CONVERSATION.md asks for one, and a session that",
+"  gave only those was sent back on every wake for a link already given.",
 "",
 "  Why after the newest commit, not this reply alone. A PR event or a finished",
 "  job wakes the session with an entry that is not the owner's, so the window",
@@ -193536,6 +193538,8 @@
 "WHAT PASSES. A reply this hook already sent back in the same turn",
 "(stop_hook_active), and any run where something fails."
 ],["docs/CONVERSATION.md"],[]],
+
+["docstring","Whether a reply gives a render link, a look link, or says there is none.",[],[]],
 
 ["docstring",[
 "The timestamp of the owner's last message: a user entry that is not a",
