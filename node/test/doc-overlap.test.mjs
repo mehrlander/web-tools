@@ -131,7 +131,7 @@ test('the gold set carries its labels in their domains, and the text each is abo
 
 // The generator itself, run on two small documents with a stand-in model that
 // counts words, so the vectors it returns have different lengths. It does its
-// arithmetic in numpy, which the suite does not install.
+// arithmetic in numpy, which test.yml installs.
 const numpy = spawnSync('python3', ['-c', 'import numpy']).status === 0;
 
 test('the generator scores passages by their wording, whatever their length', { skip: !numpy && 'numpy not installed' }, () => {
