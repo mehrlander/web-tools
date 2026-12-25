@@ -10607,6 +10607,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
+\n\
   const ITEMS = {\n\
     branches: {\n\
       key: 'detail', set: 'branches', layout: 'branchTab', cards: 'branchCards', here: () => true,\n\
@@ -10623,7 +10624,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
     },\n\
     sessions: {\n\
-      key: 'session', set: '', layout: 'sessionTab', cards: 'sessionCards', here: (v) => v.sessionLayoutTab,\n\
+      key: 'session', set: '', layout: 'sessionTab', cards: 'sessionCards', here: (v) => v.sessionLayoutTab, keeps: true,\n\
       id: (r) => r.id,\n\
       bare: (id) => ({ id }),\n\
       known: (r) => !!r.repos,\n\
@@ -13003,7 +13004,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
         if (strip) this.stampItem(kind, { push: !replace && !wasOpen && !old });\n\
-        this.mountDeck(kind, replace || !!old);\n\
+        this.mountDeck(kind, !!old || (replace && !!o.keeps));\n\
       },\n\
  \n\
  \n\
