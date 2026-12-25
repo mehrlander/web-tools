@@ -124,8 +124,9 @@ test('the series kit draws marks only, and the last card of a deck names the nex
   for (const svg of ['<script>1</script>', '<g onload="x()"/>', '<image href="x"/>', '<foreignObject/>', undefined]) assert.equal(bad(svg), false, String(svg));
   assert.equal(D.usable({}), false);
   assert.deepEqual([D.find(SERIES, 'threads').i, D.find(SERIES, 'record-see').i, D.find(SERIES, 'topics')], [0, 1, null]);
-  assert.match(D.cardHtml(SERIES, SERIES.decks[0], 1), /data-series-next="threads"/);
-  assert.doesNotMatch(D.cardHtml(SERIES, SERIES.decks[0], 0), /data-series-next|data-series-fault/);
+  assert.match(D.cardHtml(SERIES, SERIES.decks[0], 1, { next: true }), /data-series-next="threads"/);
+  assert.doesNotMatch(D.cardHtml(SERIES, SERIES.decks[0], 1), /data-series-next/, 'in the panel a swipe goes on, so no button does');
+  assert.doesNotMatch(D.cardHtml(SERIES, SERIES.decks[0], 0, { next: true }), /data-series-next|data-series-fault/);
   assert.match(D.cardHtml(SERIES, SERIES.decks[1], 0), /data-series-fault/);
   const [deck] = SERIES.decks.slice(1), faultAfterDrawing = below => {
     const html = D.cardHtml(SERIES, { ...deck, cards: [{ ...deck.cards[0], fault: { ...deck.cards[0].fault, below } }] }, 0);
@@ -135,7 +136,7 @@ test('the series kit draws marks only, and the last card of a deck names the nex
   assert.equal(faultAfterDrawing(true), true);
 });
 
-test('a tab whose diagram names a series opens on its overview; a row opens its deck, and an address naming a lane opens the lanes', async () => {
+test('a tab whose diagram names a series opens on its steps over the first one\'s parts; the takeover is opened from the panel, and an address naming a lane opens the lanes', async () => {
   // The set is read once per page, so this component starts from its own copy.
   const w = makeWindow({ html: '<!doctype html><html><body></body></html>' }).window;
   const runIn = f => new w.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
@@ -146,31 +147,40 @@ test('a tab whose diagram names a series opens on its overview; a row opens its 
   w.__app = A.reactive({ hasToken: () => true, mapCtx: { lane: '' }, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem() {} });
   const files = { ...FILES, 'series.json': JSON.stringify(SERIES), '.web-tools.json': JSON.stringify({ diagrams: [DIAGRAMS[0], { ...DIAGRAMS[1], series: 'series.json' }] }) };
   w.GH = class { async get(f) { return { text: files[f] }; } };
-  w.gh = { load: async f => { if (/program\.js|figure-lanes\.js|diagram-series\.js/.test(f)) runIn('lib/' + f); } };
+  w.gh = { load: async f => { if (/program\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runIn('lib/' + f); } };
   const host = w.document.createElement('div');
   host.innerHTML = TABS['Session processing'];
   w.document.body.appendChild(host);
   A.initTree(host);
   for (let i = 0; i < 12; i++) await tick(3);
   const ids = () => [...host.querySelectorAll('[data-diagram]')].map(n => n.dataset.diagram);
-  assert.deepEqual(ids(), ['session-series'], 'the overview alone');
+  const on = q => host.querySelector(q + '[aria-selected="true"]')?.dataset, row = () => on('[data-series-deck]')?.seriesDeck, part = () => on('[data-series-part]')?.seriesPart;
+  const settle = async () => { await tick(3); await new Promise(r => setTimeout(r, 90)); await tick(3); };
+  assert.deepEqual([row(), part()], ['record', 'record-1'], 'the first step is selected before any tap');
+  assert.equal(w.__app.mapCtx.lane, '', 'which the address does not claim as a pick');
+  assert.equal(host.querySelectorAll('[data-series-part]').length, 2, 'a tab per part');
   host.querySelector('[data-series-deck="threads"]').click();
   await tick(3);
-  assert.equal(opened.length, 1);
-  assert.equal(w.__app.mapCtx.lane, 'threads-1', 'the address holds the card');
-  const slide = w.document.createElement('div');
-  opened[0].close();
-  await tick(3);
-  assert.equal(w.__app.mapCtx.lane, '', 'and lets it go when the deck closes');
+  assert.equal(opened.length, 0, 'a row opens no takeover');
+  assert.deepEqual([row(), part(), w.__app.mapCtx.lane], ['threads', 'threads-1', 'threads-1']);
+  assert.equal(host.querySelectorAll('[data-series-deck]').length, 2, 'the list stays');
   w.__app.mapCtx = { lane: 'record-1' };
   await tick(3);
-  assert.equal(opened[1].o.count, 2, 'an address naming a card opens its deck');
-  opened[1].o.render(1, slide);
+  assert.deepEqual([row(), part()], ['record', 'record-1'], 'an address naming a part selects it');
+  host.querySelector('[data-series-part="record-see"]').click();
+  await tick(3);
+  assert.equal(w.__app.mapCtx.lane, 'record-see');
+  host.querySelector('[data-swipe-cards]').click();
+  assert.deepEqual([opened[0].o.count, opened[0].o.start, opened[0].o.title], [2, 1, 'Step 1 of 2'], 'the takeover opens at the part shown');
+  const slide = w.document.createElement('div');
+  opened[0].o.render(1, slide);
   slide.querySelector('[data-series-next]').click();
   await tick(3);
-  assert.equal(opened[2].o.replace, true, 'the next diagram takes the deck\'s place');
-  assert.equal(w.__app.mapCtx.lane, 'threads-1', 'and the replaced deck clears nothing');
-  opened[2].close();
+  assert.equal(opened[1].o.replace, true, 'the next step takes the deck\'s place');
+  assert.equal(part(), 'threads-1', 'and the panel follows it');
+  opened[1].close();
+  await settle();
+  assert.deepEqual([part(), w.__app.mapCtx.lane], ['threads-1', 'threads-1'], 'closing leaves the last part selected');
   w.__app.mapCtx = { lane: 'topics' };
   for (let i = 0; i < 4; i++) await tick(3);
   assert.deepEqual(ids().slice(-2), ['program-figure-stages-compact', 'program-figure-stages'], 'an address naming a lane opens the lanes');

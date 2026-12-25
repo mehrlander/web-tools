@@ -95,6 +95,9 @@ const RECIPES = {
   'program-figure-compact': { query: 'view=map&tab=lenovo', width: 400 },
   'program-figure-stages-compact': { query: 'view=map&tab=session-processing&lane=record', width: 400 },
   'session-series': { query: 'view=map&tab=session-processing', width: 400 },
+  // The strip draws the parts beside the shown one too, and the shot takes the
+  // first match: only the addressed part keeps the mark.
+  'session-series-part': { act: `(() => { const e = [...document.querySelectorAll('[data-diagram="session-series-part"]')]; for (const x of e) if (x.dataset.seriesCard !== 'threads-3') delete x.dataset.diagram; return !!e.length; })()` },
   // The estate's repositories come from the config cache, a live read.
   'map-reach-compact': { width: 400, live: true },
   'program-figure-lanes': { query: 'view=map&tab=lenovo' },

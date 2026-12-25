@@ -1066,8 +1066,8 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 303,
-   "bytes": 19410,
+   "lines": 316,
+   "bytes": 19853,
    "tests": 2,
    "bundle": {
     "app": {
@@ -3728,17 +3728,17 @@
    "path": "lib/kits/diagram-series.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 99,
-   "bytes": 6620,
+   "lines": 197,
+   "bytes": 14815,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 5294,
-     "gz": 2194
+     "raw": 12624,
+     "gz": 4390
     },
     "lib": {
-     "raw": 5294,
-     "gz": 2194
+     "raw": 12624,
+     "gz": 4390
     }
    }
   },
@@ -7337,8 +7337,8 @@
    "path": "node/build/diagram-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 188,
-   "bytes": 12384,
+   "lines": 191,
+   "bytes": 12761,
    "tests": 1,
    "invocation": "npm:diagram-shots"
   },
