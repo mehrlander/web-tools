@@ -151958,6 +151958,8 @@
 
 ["comment","One, not two: CI checks out at depth 1, where HEAD has no parent to list.",[],[]],
 
+["comment","Not a merge, whose files git names differently in each of its formats.",[],[]],
+
 ["comment",[
 "The sha media type, which the app's ?use= boot and the shell-pin probe use to",
 "resolve a branch name. Answered as JSON, the whole document became the ref."
