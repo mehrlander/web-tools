@@ -56,6 +56,7 @@ test('a collapsed deletion takes the platform range when there is one, else one 
   assert.equal(T.edit('abc', at(0), { type: 'backward' }), null, 'nothing before the start');
   assert.equal(T.edit('abc', at(3), { type: 'forward' }), null, 'nothing after the end');
   assert.deepEqual(T.edit('a😀b', at(3), { type: 'backward' }), { text: 'ab', caret: 1 }, 'an emoji goes whole');
+  assert.deepEqual(T.edit('😀b', at(2), { type: 'backward' }), { text: 'b', caret: 0 }, 'at the start too');
 });
 
 test('Enter makes a paragraph, or the next list item', () => {

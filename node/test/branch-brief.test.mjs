@@ -8,18 +8,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot, withReads } from './bootstrap.mjs';
+import { runLib, withReads } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 
 // The kit reads window.BranchStatus for compareFields, so both load into one
 // stub window, exactly as the page's gh.load chain arranges them.
-const win = withReads({ GH: {} });
-for (const f of ['lib/kits/branch-status.js', 'lib/kits/branch-brief.js']) {
-  new Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(win);
-}
+const win = runLib(withReads({ GH: {} }), 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js');
 const BB = win.BranchBrief;
 const brief = (gh, at) => { BB.forget(); return BB.readBrief(gh, at); };
 const refusing = (status) => Object.assign(new Error('GitHub Error ' + status), { status });
@@ -190,11 +185,14 @@ test('a host lends what it knows, and only until the compare answers', () => {
                               facts: { ...facts, sessionsExact: true } });
   assert.equal(exact.sessionsExact, true);
 
-  // Read, and the lent numbers are gone rather than merged: compare() is 2/1.
-  const read = BB.assemble({ repo: 'acme/w', branch: 'f', base: 'main', compare: compare(), facts });
+  // Read, and the lent facts are gone rather than merged: this compare is 2/1,
+  // and its commits name no session.
+  const unnamed = compare({ commits: [commit('aaa1111', 'first', '2026-07-20T00:00:00Z')] });
+  const read = BB.assemble({ repo: 'acme/w', branch: 'f', base: 'main', compare: unnamed, facts });
   assert.equal(read.ahead, 2);
   assert.equal(read.behind, 1);
   assert.equal(read.pending, false);
+  assert.deepEqual(read.sessions, []);
 });
 
 test('a lent ahead of zero is landed, not a missing fact', () => {
@@ -485,14 +483,13 @@ test('readBrief: a failure is not the answer for a minute', async () => {
 test('forget: one branch, or all of them', async () => {
   BB.forget();
   const { n, gh } = counting();
-  const at = { repo: 'acme/w', branch: 'f', base: 'main' };
-  await BB.readBrief(gh, at);
+  const at = { repo: 'acme/w', branch: 'f', base: 'main' }, other = { ...at, branch: 'g' };
+  const both = async () => { await BB.readBrief(gh, at); await BB.readBrief(gh, other); return n; };
+  assert.deepEqual(await both(), { compare: 2, req: 2 });
   BB.forget('acme/w', 'f', 'main');
-  await BB.readBrief(gh, at);
-  assert.equal(n.compare, 2);
+  assert.deepEqual(await both(), { compare: 3, req: 3 }, 'both reads of the one branch, and none of the other');
   BB.forget();
-  await BB.readBrief(gh, at);
-  assert.equal(n.compare, 3);
+  assert.deepEqual(await both(), { compare: 5, req: 5 });
 });
 
 // ── PR fallback for merged and pruned branches ──────────────────────────────
