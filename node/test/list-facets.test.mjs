@@ -106,6 +106,7 @@ test('a pill drop groups by a dropped label and ungroups a level dropped away, a
   const offs = [...row.querySelectorAll('[data-group-off]')];
   assert.deepEqual(offs.map((b) => [b.dataset.pillDrag, b.dataset.pillFrom, b.dataset.pillScope]),
     [['program', 'add', 'demo'], ['lead', 'add', 'demo']], 'an off pill drags');
+  // own way: jsdom selects no text, so the class is all there is to read
   assert.ok(offs[0].classList.contains('select-none'), 'and lifts on a long press rather than selecting its text');
   assert.equal(offs[0].querySelector('.ph-plus'), null, 'without a plus');
   assert.ok(on.querySelector('.ph-x'), 'an on pill keeps its x');

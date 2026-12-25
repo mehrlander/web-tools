@@ -145199,7 +145199,9 @@
 ["comment",[
 "A grouping markup drawn over three facets, grouped by status, with program",
 "filtered on."
-],[],[]]
+],[],[]],
+
+["comment","own way: jsdom selects no text, so the class is all there is to read",[],[]]
 ]],
 ["node/test/list-filter.test.mjs",[
 ["header",[
@@ -148432,6 +148434,8 @@
 
 ["comment","Outside the mount block, which the next case runs, no code names a FAB file.",[],[]],
 
+["comment","own way: the claim is that nothing else names it, and one run shows only the path it took",[],[]],
+
 ["comment","The mount block, with its waits cut to nothing and its loads recorded.",[],[]],
 
 ["comment","The mount block on a clock the test moves, so its waits are the real ones.",[],[]],
@@ -151147,6 +151151,8 @@
 "2026-09-10, a document written into a blank window loads no external",
 "subresource at all, so a written window can never be on the house stack."
 ],[],[]],
+
+["comment","own way: this is the loader's gh.get, which reads one file, not a GitHub client",[],[]],
 
 ["comment","the probe's own listener",[],[]],
 

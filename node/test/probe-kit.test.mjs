@@ -282,6 +282,7 @@ test('the kit stays the model: no second stylesheet, no second DOM', async () =>
   // subresource at all, so a written window can never be on the house stack.
   const w = boot(), popup = makeWindow().window, asked = [], opened = [];
   const blank = popup.document.documentElement.outerHTML;
+  // own way: this is the loader's gh.get, which reads one file, not a GitHub client
   w.gh = { get: async (p) => { asked.push(p); return { text: 'THE PAGE' }; } };
   w.URL.createObjectURL = (blob) => 'blob:' + blob.size;
   w.open = (url) => { opened.push(url); return popup; };

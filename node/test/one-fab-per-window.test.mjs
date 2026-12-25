@@ -51,6 +51,7 @@ test('a framed page does not, stamped by a renderer or not', () => {
 test('gh-boot loads the FAB only behind that answer', () => {
   // Outside the mount block, which the next case runs, no code names a FAB file.
   const rest = BOOT.replace(MOUNT, '').replace(/^\s*\/\/.*$/gm, '').replace(lift(BOOT, 'FAB_BOOT').trim(), '');
+  // own way: the claim is that nothing else names it, and one run shows only the path it took
   assert.doesNotMatch(rest, /FAB_BOOT|components\/fab\.js/i);
 });
 

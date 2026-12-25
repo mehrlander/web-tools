@@ -16,7 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { lookPage, equip, runKit, KIT, card, said, loaded, wait } from './look-realm.mjs';
 
 const realm = (body = '<main><iframe id="view"></iframe></main>') => lookPage(body, { at: 'https://localhost/app/?app=budget-drs' });
