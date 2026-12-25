@@ -10,17 +10,18 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, runLib, until } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 let factory = null;
 window.Alpine = { data: (name, f) => { if (name === 'compactions') factory = f; } };
 window.esc = (s) => String(s);
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/linked-swiper.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/compactions.js'), 'utf8'))();
-window.document.dispatchEvent(new window.Event('alpine:init'));
+runLib(window, 'lib/kits/linked-swiper.js');
+// The component keeps what it read at the top of its file, so each case loads it anew.
+test.beforeEach(() => {
+  runLib(window, 'lib/alpineComponents/compactions.js');
+  window.document.dispatchEvent(new window.Event('alpine:init'));
+});
 // Results come from the jsdom realm; copied out so deepEqual compares values.
 const own = (x) => JSON.parse(JSON.stringify(x));
 const parseDoc = (x) => own(window.Compactions.parseDoc(x));
@@ -48,7 +49,8 @@ test('a file is read as JSON: every key but text is a fact, text is the summary'
     assert.equal(d.nine, true);
     assert.deepEqual(d.sections.map((s) => s.n), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
     assert.equal(d.sections[0].text, '   - point 1');
-    assert.equal(d.lead, '', 'the harness lead and closing instruction are left out');
+    assert.equal(d.lead, '', 'the harness lead is left out');
+    assert.equal(d.sections[8].text, '   - point 9', 'and its closing instruction');
   }
 });
 
@@ -77,6 +79,7 @@ test('the listing keeps .json files and names each by its file name without the 
       { type: 'file', name: '2026-11-03-b2cdc8ac-20261105T032503Z.json', path: 'sessions/compactions/2026/11/2026-11-03-b2cdc8ac-20261105T032503Z.json', size: 900 },
       { type: 'file', name: '2026-11-03-c0517ab1-20261103T133000Z.json', path: 'sessions/compactions/2026/11/2026-11-03-c0517ab1-20261103T133000Z.json', size: 500 },
       { type: 'file', name: '2026-11-03-c0517ab1-20261103T120000Z.md', path: 'sessions/compactions/2026/11/2026-11-03-c0517ab1-20261103T120000Z.md', size: 5 },
+      { type: 'file', name: '2026-11-03-c0517ab1-20261103T120000Z.yaml', path: 'sessions/compactions/2026/11/2026-11-03-c0517ab1-20261103T120000Z.yaml', size: 5 },
       { type: 'file', name: 'README.json', path: 'sessions/compactions/2026/11/README.json', size: 5 },
     ],
   };
@@ -91,7 +94,7 @@ test('the listing keeps .json files and names each by its file name without the 
 
 test("the Cost tab's compaction name is a listed id", async () => {
   const U = {};
-  new window.Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-usage.js'), 'utf8'))(U);
+  runLib(U, 'lib/kits/session-usage.js');
   const name = U.SessionUsage.compactionName({ day: '2026-11-03', short: 'c0517ab1' }, '2026-11-03T13:30:00.000Z');
   const c = factory(null);
   c.gh = { ls: async (p) => p === 'sessions/compactions' ? [{ type: 'dir', name: '2026', path: 'y' }]
@@ -115,8 +118,7 @@ async function listed(get) {
   c.rows = await c.list();
   return c;
 }
-// The component on the kit, as its template mounts it. Nothing is read, so
-// the summaries' cache stays as the card tests below expect it.
+// The component on the kit, as its template mounts it. Nothing is read.
 function mounted(c) {
   c.read = () => {};
   const root = window.document.createElement('div');
@@ -168,13 +170,12 @@ test("a tap on a row outside its tabs opens the session's latest summary, a tap 
   assert.equal(count(), '1/1');
 });
 
-test('a card is the chart\'s room and the summary, every section open under a heading that sticks, and nothing scrolls sideways', async () => {
+test('a card is the chart\'s room and the summary, every section open under a heading that sticks, and no line asks to scroll sideways', async () => {
   const c = await listed(async (p) => {
     if (p.startsWith('sessions/usage/')) throw new Error('404');
     return { text: JSON.stringify({ ...FILE, text: FILE.text.replace('   - point 3', '   ```\n   const a = 1;\n   ```\n   | a | b |') }) };
   });
   await c.listUsage();
-  window.Compactions.USAGE.delete(B);
   const id = B + '-20261107T130000Z';
   c.sel = id;
   const slide = window.document.createElement('div');
@@ -186,7 +187,7 @@ test('a card is the chart\'s room and the summary, every section open under a he
   const box = el.firstElementChild;
   assert.deepEqual([...box.children].map((x) => Object.keys(x.dataset)[0]), ['cmpChart', 'cmpRest'], 'the chart first, then the summary');
   assert.ok(slide.classList.contains('overflow-x-hidden'), "the card's scroller moves up and down only");
-  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 5));
+  await until(() => el.querySelector('[data-sec]'), 'the summary');
   const secs = [...el.querySelectorAll('[data-sec]')];
   assert.deepEqual(secs.map((x) => x.dataset.sec), ['1', '6', '8', '7', '9', '2', '3', '4', '5'], 'the plain-language five, then the technical four');
   assert.equal(el.querySelector('details, [data-sec-nav], [data-sec-go]'), null, 'no fold and no chip: every section is open');
@@ -199,13 +200,11 @@ test('a card is the chart\'s room and the summary, every section open under a he
   assert.ok(el.querySelector('[data-sec="3"] pre'), 'a technical section is drawn without being opened');
   assert.equal(el.querySelector('[role="tab"], [data-cmp-top]'), null, 'no tab row on the card');
   assert.doesNotMatch(el.textContent, /Make the page/, "the session's opening ask is not drawn on the card");
-  assert.doesNotMatch(el.innerHTML, /overflow-x-auto|whitespace-nowrap|whitespace-pre(?!-wrap)/, 'code and table lines wrap');
+  assert.doesNotMatch(el.innerHTML, /overflow-(x-)?(auto|scroll)|whitespace-nowrap|whitespace-pre(?!-wrap)/, 'code and table lines wrap');
 });
 
 test('the usage listing says which cards keep room for a chart, before any file is read', async () => {
   const c = await listed(async () => { throw new Error('404'); });
-  const USAGE = window.Compactions.USAGE;
-  USAGE.delete(B); USAGE.delete(C1);
   const usage = {
     'sessions/usage': [{ type: 'dir', name: '2026', path: 'sessions/usage/2026' }],
     'sessions/usage/2026': [{ type: 'dir', name: '11', path: 'sessions/usage/2026/11' }],

@@ -91,6 +91,9 @@ test('every hook the plugin registers has a row', () => {
   for (const s of [...scripts].filter(s => !unrowed.has(s))) assert.ok(claimed.has(s), s + ' enters sessions but has no row in docs/context-sources.csv');
 });
 
+// Topics no public row names, because the rows that do are in the private half.
+const privateOnly = new Set();
+
 test('every topic a row names is declared, and every declared topic is used', () => {
   const used = new Set();
   for (const r of [...rows, ...privRows])
@@ -99,9 +102,8 @@ test('every topic a row names is declared, and every declared topic is used', ()
       used.add(k);
     }
   for (const k of topicKeys) {
-    // A topic spoken to only by private rows is legitimate; without the
-    // private half this direction cannot be decided.
-    if (!privText && !rows.some(r => String(r.topics).includes(k))) continue;
+    // Without the private half, a topic only its rows name has to be known here.
+    if (!privText && privateOnly.has(k)) continue;
     assert.ok(used.has(k), 'topic "' + k + '" is declared and no row speaks to it');
   }
 });
