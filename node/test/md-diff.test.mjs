@@ -568,7 +568,7 @@ test('one draws a single change as its container, three stops, and installs noth
   window.document.addEventListener = function (type, ...rest) { added.push(type); return real.call(this, type, ...rest); };
   let box;
   try {
-    box = await mdDiff.one('The lanes answer to different authorities.', 'The two lanes answer to different authorities.', { size: 'drawer' });
+    box = await mdDiff.one('The lanes answer to different authorities.', 'The two lanes answer to different authorities.');
   } finally { window.document.addEventListener = real; }
   assert.ok(box.classList.contains('md-diff-change'));
   assert.deepEqual([...box.querySelectorAll('[data-mode], button')].map((b) => b.textContent.trim()).filter((t) => /^(old|inline|new)$/.test(t)),
@@ -577,6 +577,91 @@ test('one draws a single change as its container, three stops, and installs noth
   assert.deepEqual(added, [], 'no keydown or pointerdown on the document, unlike render()');
   window.document.body.append(box);
   await until(() => box.querySelector('.guide-body'), 'the deck draws its slides');
-  assert.match(box.querySelector('.guide-body').className, /guide-body-sm/, 'the size reaches slides drawn after the call returned');
   box.remove();
+});
+
+// What a click on a change's own menu puts on the clipboard. Without a row
+// menu on the page the button copies the diff itself.
+async function copiedDiff(box, answer = true) {
+  const held = [window.rowMenu, window.gh, window.io];
+  let got = '';
+  window.rowMenu = undefined; window.gh = undefined;
+  window.io = { copy: async (t) => { got = t; return answer; } };
+  try {
+    box.querySelector('.md-diff-more').click();
+    await until(() => got, 'the change is copied');
+  } finally { [window.rowMenu, window.gh, window.io] = held; }
+  return got;
+}
+
+test('a group copies with its own lines, spaced as the file has them', async () => {
+  const host = mountHost();
+  await mdDiff.render(host, '# Doc\n\nAlpha one two three. Beta four five six.\n\nTail.\n',
+    '# Doc\n\nAlpha one two three.\n\nBeta four five six.\n\nTail.\n', { group: true });
+  assert.match(await copiedDiff(host.querySelector('.md-diff-change')),
+    /^@@ -3 \+3,3 @@ # Doc\n-Alpha one two three\. Beta four five six\.\n\+Alpha one two three\.\n\+\n\+Beta four five six\.$/m);
+  await mdDiff.render(host, 'a,b\n1,2\n', 'a,b\n1,2\n7,8\n9,10\n', { group: true, rows: true });
+  assert.match(await copiedDiff(host.querySelector('.md-diff-change')), /\n\+7,8\n\+9,10\n```/, 'rows of a CSV have no blank line between them');
+  host.remove();
+});
+
+test('two comparisons on a page each copy their own file, and one drawn alone leaves them be', async () => {
+  const one = mountHost(), two = mountHost();
+  await mdDiff.render(one, '# One\n\nOld words here.\n', '# One\n\nNew words here.\n', { addr: { path: 'first.md' }, size: 'drawer' });
+  await mdDiff.render(two, '# Two\n\nOld other words.\n', '# Two\n\nNew other words.\n', { addr: { path: 'second.md' } });
+  await mdDiff.inline('a', 'b');
+  const got = await copiedDiff(one.querySelector('.md-diff-change'));
+  assert.match(got, /^first\.md\n/);
+  assert.match(got, /@@ # One$/m);
+  one.querySelector('[data-layout="side"]').click();
+  assert.equal(one.querySelectorAll('.md-diff-change .guide-body').length, one.querySelectorAll('.md-diff-change .guide-body-sm').length,
+    'the layout toggle redraws it at its own size');
+  one.remove(); two.remove();
+});
+
+test('a host drawn again listens once', async () => {
+  const host = mountHost();
+  for (let k = 0; k < 3; k++) await mdDiff.render(host, 'One.\n\nOld text here.\n', 'One.\n\nNew text here.\n');
+  await mdDiff.render(host, 'One.\n', 'One.\n');
+  host.getBoundingClientRect = () => ({ width: 100, left: 0, right: 100 });
+  const e = new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+  window.document.body.dispatchEvent(e);
+  assert.equal(e.defaultPrevented, false, 'no earlier drawing takes the arrow keys of a document with no change');
+  host.remove();
+});
+
+test('a refused copy says so, in the menu and by the heading', async () => {
+  const host = mountHost();
+  await mdDiff.render(host, '# Doc\n\nOld text here.\n', '# Doc\n\nNew text here.\n');
+  const box = host.querySelector('.md-diff-change');
+  await copiedDiff(box, false);
+  assert.ok(await until(() => box.querySelector('.md-diff-more i.ph-warning'), 'the button shows the refusal'));
+  const held = [window.rowMenu, window.io];
+  let items;
+  window.rowMenu = { open: (o) => { items = o.items; } };
+  window.io = { copy: async () => false };
+  try {
+    box.querySelector('.md-diff-more').click();
+    await until(() => items, 'the menu opens');
+    assert.equal(await items[0].run(), 'Copy failed');
+    host.querySelector('h1 .md-head-copy').click();
+    await until(() => host.querySelector('h1 .md-head-copy i.ph-warning'), 'the heading shows the refusal');
+  } finally { [window.rowMenu, window.io] = held; host.remove(); }
+});
+
+test('jsdiff that did not load is named, and asked for again', async () => {
+  const held = window.Diff, asked = [];
+  const append = window.document.head.append;
+  window.Diff = undefined;
+  window.document.head.append = (sc) => { asked.push(sc); };
+  try {
+    const first = mdDiff.inline('a', 'b');
+    asked[0].onerror();
+    await assert.rejects(first, /jsdiff did not load/);
+    const second = mdDiff.needDiff();
+    assert.equal(asked.length, 2);
+    window.Diff = held;
+    asked[1].onload();
+    assert.equal(await second, held);
+  } finally { window.Diff = held; window.document.head.append = append; }
 });

@@ -6745,7 +6745,11 @@ return (async () => {\n\
 //   mdDoc.html(src, o?)              -> a prose HTML STRING, tables contained\n\
 //   mdDoc.render(host, src, o?)      -> mounts into host; returns { box, sections }\n\
 //   mdDoc.enhance(box, src, o?)      -> the same over markup another renderer made;\n\
-//                                       `src` must be the source that produced it\n\
+//                                       `src` must be the source that produced it.\n\
+//                                       `o.full` (or `o.edit.full`) is the file that\n\
+//                                       source was cut from: lines are counted in it\n\
+//   mdDoc.withoutFront(src)          -> the source without its leading frontmatter\n\
+//   mdDoc.copyText(text)             -> true when the clipboard took it\n\
 //   mdDoc.contain(el, {wrap})        -> el, nothing left that can widen a column\n\
 //                                       (`wrap` makes a fence wrap rather than\n\
 //                                       scroll; see the note above contain)\n\
@@ -6770,8 +6774,7 @@ return (async () => {\n\
 // again, and the address is the half the reader cannot reconstruct.\n\
 //\n\
 // THE VERBS ARE GLYPHS BY THE HEADING: copy always, edit where the host opted\n\
-// in, note where the annotator is loaded. They were one ⋮ menu until\n\
-// 2026-10-25; \"The section controls\" below says why that changed.\n\
+// in, note where the annotator is loaded.\n\
 //\n\
 // SECTIONS NEST, the way Wikipedia's do: a section runs from its heading to the\n\
 // next heading of EQUAL OR HIGHER rank, so copying a `##` section brings its\n\
@@ -6780,10 +6783,9 @@ return (async () => {\n\
 // the document under that title, not the paragraphs before the next subheading.\n\
 //\n\
 // Requires `window.marked` and `window.DOMPurify` to be loaded already (the\n\
-// same lazy load every other markdown surface here does), and reads\n\
-// `window.io.copy` when it is present\n\
-// for the iOS clipboard path. No Alpine, no gh, no DOM opinions of its own: it\n\
-// takes the host it is handed.\n\
+// same lazy load every other markdown surface here does). No Alpine. It loads\n\
+// kits/io.js, kits/src-doc.js and the editor through the page's `gh`, and\n\
+// linkInRepo reads the file's repository; the rest works without either.\n\
 //\n\
 // kits/chat-render.js carries its own copy of the table wrap, and keeps it: it\n\
 // is a standalone script a page can drop in from jsDelivr with nothing else,\n\
@@ -6870,7 +6872,8 @@ return (async () => {\n\
         } catch (e) { /* no autoloader is still a working core */ }\n\
         done(window.Prism);\n\
       };\n\
-      sc.onerror = () => done(null);   // offline is unhighlighted, never broken\n\
+      // Unhighlighted, never broken, and asked again by the next document.\n\
+      sc.onerror = () => { prismAsked = null; sc.remove(); done(null); };\n\
       document.head.append(sc);\n\
     });\n\
     return prismAsked;\n\
@@ -6930,14 +6933,9 @@ return (async () => {\n\
     // read than either alone.\n\
     //\n\
     // TAKING THE CLASS OFF is what takes a block out of Prism's reach, and it\n\
-    // has to come off rather than be renamed. Prism's selector is four\n\
-    // alternatives, not one: `code[class*=\"language-\"]` AND\n\
-    // `code[class*=\"lang-\"]`, plus the same two through an ancestor. A first\n\
-    // attempt rewrote `language-sh` to `md-marked-lang-sh`, which still matched\n\
-    // the second alternative, so Prism claimed the block, found no grammar for\n\
-    // it, stamped `language-none` on it, and assigned innerHTML anyway: the\n\
-    // marks died exactly as before and the class said the fix had run. The\n\
-    // language moves to a data attribute, which no selector of Prism's reads.\n\
+    // has to come off rather than be renamed: Prism's selector also matches\n\
+    // `lang-`, and an ancestor with either. The language moves to a data\n\
+    // attribute, which no selector of Prism's reads.\n\
     //\n\
     // The label above has already been read off the class by this point, and\n\
     // `data-md-fence` on the pre is what stops a later pass relabelling, so\n\
@@ -6985,10 +6983,6 @@ return (async () => {\n\
   // are both right somewhere. A guide body on a page is read down and a long\n\
   // command scrolling in place keeps the prose measure honest; a fence inside a\n\
   // comparison has to be legible at a glance, which means visible in full.\n\
-  // The containment choice a caller makes, pulled out so html(), render() and\n\
-  // enhance() forward it rather than each naming it again.\n\
-  const CONTAIN_OPTS = (o) => ({ wrap: o.wrap });\n\
-\n\
   function contain(root, o = {}) {\n\
     if (!root) return root;\n\
     for (const t of root.querySelectorAll('table')) {\n\
@@ -7160,20 +7154,21 @@ return (async () => {\n\
   // data route at the same ref and carries a kits/source-peek.js card, which\n\
   // names the file and so replaces linkRepoFiles' title-tip. Inside a toss\n\
   // the frame cannot navigate the top window, so the toss re-routes itself.\n\
-  // Best effort: no GH client, no tree or no relative link, no change.\n\
+  // No GH client or no relative link: no change.\n\
   const TOSS = 'https://mehrlander.github.io/web-tools/pages/toss-render.html';\n\
   async function linkInRepo(root, { repo, ref, path } = {}) {\n\
     if (!root || !repo || !ref || !path || !window.GH) return 0;\n\
     const relative = [...root.querySelectorAll('a[href]')]\n\
       .some((a) => !/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(a.getAttribute('href')));\n\
     if (!relative) return 0;\n\
-    let paths, folders;\n\
-    try {\n\
-      const gh = new window.GH({ token: window.TOKEN, repo, ref });\n\
-      const res = await gh.req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
-      paths = new Set((res.tree || []).map((t) => t.path));\n\
-      folders = new Set((res.tree || []).filter((t) => t.type === 'tree').map((t) => t.path));\n\
-    } catch { return 0; }\n\
+    const read = () => new window.GH({ token: window.TOKEN, repo, ref }).req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
+    const kept = (e) => window.__note?.(e, { where: 'kits/md-doc.js', why: 'Links to files the list of ' + repo + ' did not show stay as written' });\n\
+    let tree;\n\
+    try { tree = await (window.__job ? window.__job('Document: find its links', { cause: 'arrival' }, read) : read()); }\n\
+    catch (e) { kept(e); return 0; }\n\
+    if (tree.truncated) kept(new Error('GitHub cut the list of files short'));\n\
+    const paths = new Set(tree.tree.map((t) => t.path));\n\
+    const folders = new Set(tree.tree.filter((t) => t.type === 'tree').map((t) => t.path));\n\
     if (!root.isConnected) return 0;\n\
     const at = (p) => repo + '@' + ref + ':' + p;\n\
     linkRepoFiles(root, {\n\
@@ -7194,11 +7189,13 @@ return (async () => {\n\
   }\n\
 \n\
   // ── Cut ───────────────────────────────────────────────────────────────────\n\
-  // GitHub's own slug rule, near enough to link with: lowercased, punctuation\n\
-  // dropped, spaces hyphenated. Used for the blob URL's fragment, so a copied\n\
-  // reference opens on the section rather than at the top of a long file.\n\
+  // GitHub's heading anchor: lowercase, punctuation dropped, a hyphen for each\n\
+  // space. It is the id a rendered heading takes, so a `#heading` link written\n\
+  // for GitHub lands here too.\n\
   const slugify = (s) => String(s || '').trim().toLowerCase()\n\
-    .replace(/[^\\w\\- ]+/g, '').replace(/\\s+/g, '-');\n\
+    .replace(/[^\\p{L}\\p{N}\\s_-]/gu, '').replace(/\\s/g, '-');\n\
+  // A heading's words as rendered, which is what GitHub takes the anchor from.\n\
+  const plain = (toks) => toks.map((t) => (t.type === 'html' ? '' : t.tokens ? plain(t.tokens) : t.text || '')).join('');\n\
 \n\
   // The headings, found in the SOURCE rather than in the rendered HTML, and\n\
   // found through the parser rather than by a line regex. `# ` inside a fenced\n\
@@ -7226,7 +7223,7 @@ return (async () => {\n\
       const start = i >= 0 ? i : at;\n\
       if (i >= 0) at = i + raw.length;\n\
       else at = at + raw.length;\n\
-      if (t.type === 'heading') out.push({ depth: t.depth, title: String(t.text || '').trim(), start });\n\
+      if (t.type === 'heading') out.push({ depth: t.depth, title: String(t.text || '').trim(), slug: slugify(plain(t.tokens || [t])), start });\n\
     }\n\
     return out;\n\
   }\n\
@@ -7250,6 +7247,14 @@ return (async () => {\n\
     const heads = headings(src);\n\
     if (!heads.length) return [];\n\
     const lineAt = lineIndex(src);\n\
+    // A repeated title counts up, as GitHub numbers them: a, a-1, a-2.\n\
+    const used = new Map();\n\
+    const once = (slug) => {\n\
+      let out = slug;\n\
+      while (used.has(out)) { used.set(slug, used.get(slug) + 1); out = slug + '-' + used.get(slug); }\n\
+      used.set(out, 0);\n\
+      return out;\n\
+    };\n\
     return heads.map((h, k) => {\n\
       // To the next heading of equal or higher rank: the section INCLUDES its\n\
       // subsections. A `##` copied without its `###`s is a fragment of an\n\
@@ -7264,7 +7269,7 @@ return (async () => {\n\
         index: k,\n\
         depth: h.depth,\n\
         title: h.title,\n\
-        slug: slugify(h.title),\n\
+        slug: once(h.slug),\n\
         raw,\n\
         start: h.start,\n\
         end: h.start + raw.length,\n\
@@ -7311,10 +7316,8 @@ return (async () => {\n\
   // has said \"I have a container\" should get what goes in it.\n\
   //\n\
   // YAML FRONTMATTER IS SHOWN AS WHAT IT IS, a code block of the YAML, since\n\
-  // marked has no notion of it: the opening `---` rendered as a rule and the\n\
-  // closing one turned the fields above it into a setext heading, so a skill\n\
-  // opened on a line and its name and description in large bold (reported\n\
-  // from the Dictate page, 2026-09-30). Only a leading `---` block whose first\n\
+  // marked has no notion of it: it reads the opening `---` as a rule and the\n\
+  // closing one as the underline of a heading. Only a leading `---` block whose first\n\
   // line is a `key:` qualifies, so a document that opens with a real rule is\n\
   // left alone. The YAML is carried verbatim, which keeps the rendered text a\n\
   // subsequence of the source for any caller that maps one onto the other\n\
@@ -7322,6 +7325,7 @@ return (async () => {\n\
   // style, and wraps: a skill's description is one long line, and a code\n\
   // block's own scroll hid all but its first words.\n\
   const FRONTMATTER = /^---[ \\t]*\\r?\\n([A-Za-z0-9_.-]+:[\\s\\S]*?)\\r?\\n---[ \\t]*(?:\\r?\\n|$)/;\n\
+  const withoutFront = (source) => String(source ?? '').replace(FRONTMATTER, '');\n\
   // A line for a line, so a section's line numbers stay the file's.\n\
   const fenced = (source) => String(source ?? '').replace(FRONTMATTER, (_, yaml) => '```\\n' + yaml + '\\n```\\n');\n\
   const markYaml = (box, src) => {\n\
@@ -7340,18 +7344,11 @@ return (async () => {\n\
     const bare = o.proseClass === '' || o.proseClass === null;\n\
     const box = el('div', { class: bare ? null : (o.proseClass || PROSE), html: out });\n\
     markYaml(box, source);\n\
-    contain(box, CONTAIN_OPTS(o));\n\
+    contain(box, o);\n\
     return bare ? box.innerHTML : box.outerHTML;\n\
   }\n\
 \n\
-  // THE CLIPBOARD WRITE IS kits/io.js's, and this two-line delegate is all any\n\
-  // kit keeps of it. Four of them carried the same textarea-fallback block,\n\
-  // pasted and lightly reworded, and the block is not boilerplate: it is the\n\
-  // iOS recipe io.js documents at length (focusable, not readonly, read the\n\
-  // value rather than trusting execCommand's return). Four copies of that is\n\
-  // four places for it to be subtly wrong, and three of them already differed\n\
-  // from each other in whether they returned anything.\n\
-  //\n\
+  // The clipboard write is kits/io.js's, which holds the iOS recipe.\n\
   // It is FETCHED at load time rather than at click time. A clipboard write\n\
   // has to run inside the user gesture that asked for it, and an await before\n\
   // the write can spend the activation Safari is counting; loading the kit\n\
@@ -7367,8 +7364,11 @@ return (async () => {\n\
   // below says so rather than silently doing nothing.\n\
   if (!window.srcDoc && ghRef) ghRef.load('kits/src-doc.js').catch(() => {});\n\
   const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
+    try {\n\
+      if (window.io?.copy) return await window.io.copy(text);\n\
+      await navigator.clipboard.writeText(text);\n\
+      return true;\n\
+    } catch { return false; }\n\
   };\n\
 \n\
   // ── Locate ────────────────────────────────────────────────────────────────\n\
@@ -7390,13 +7390,6 @@ return (async () => {\n\
   // `aimLabel` and `aimHint` rather than from strings of its own, so the aim\n\
   // says what it is about instead of saying \"Section\" on a page that has four\n\
   // other structures in it.\n\
-  //\n\
-  // `aimIcon` IS PART OF THAT VOCABULARY, and it was not until 2026-09-06. The\n\
-  // label travelled and the glyph did not: both surfaces that draw this aim\n\
-  // hardcoded `ph-text-align-left`, so the next kind to declare would have\n\
-  // inherited markdown's icon along with its own name, and the row a reader saw\n\
-  // said \"alignment\" about a document. A kind that names its aim now names its\n\
-  // mark too.\n\
   //\n\
   // ph-file-md, NOT ph-markdown-logo, and the difference is what the aim is\n\
   // ABOUT. The logo is the format, and kits/annotate.js already spends it on\n\
@@ -7480,14 +7473,8 @@ return (async () => {\n\
   }\n\
 \n\
   // ── The section controls ──────────────────────────────────────────────────\n\
-  // ICONS BY THE HEADING, NOT A MENU. Until 2026-10-25 a ⋮ opened Copy section,\n\
-  // Copy for revision and Note this section, each with a line describing it, on\n\
-  // the argument that a heading has room for one mark. Read on a phone, the\n\
-  // mark was invisible at a quarter opacity, the menu was a block of chrome to\n\
-  // read through, and the verb a reader comes for (edit) was a row nobody found.\n\
-  // So the verbs are glyphs a reader can see: copy the section's source with its\n\
-  // address, and edit it in place. Copy for revision went with the menu, since\n\
-  // copying and pasting the answer into the editor is the same loop.\n\
+  // The verbs are glyphs a reader can see: copy the section's source with its\n\
+  // address, and edit it in place.\n\
   //\n\
   // EDIT shows where the host has said the render IS the file as stored\n\
   // (`o.edit.full`, the whole file it read) at an address that can take a\n\
@@ -7556,10 +7543,8 @@ return (async () => {\n\
       .catch((e) => console.warn('md-doc: the section editor did not load', e));\n\
   }\n\
 \n\
-  // Quiet but findable, and close together. At 60% in a 32 px box (40 px to a\n\
-  // finger) the pair read as louder than the heading beside them and set apart\n\
-  // from each other (owner's review, 2026-10-25), so they sit at 40% in a 28 px\n\
-  // box (32 px to a finger) and come up on hover or focus.\n\
+  // Quieter than the heading beside them and close together (owner's review,\n\
+  // 2026-10-25): 40% in a 28 px box, 32 px to a finger, up on hover or focus.\n\
   const TOOL = 'md-sec-tool inline-flex items-center justify-center size-7 pointer-coarse:size-8 '\n\
              + 'rounded-field text-base-content/40 hover:text-base-content/80 hover:bg-base-200 '\n\
              + 'focus-visible:text-base-content cursor-pointer transition-colors';\n\
@@ -7607,20 +7592,18 @@ return (async () => {\n\
       pen.dataset.mdPinned = '';\n\
     }\n\
     tool('copy', 'ph-copy', 'Copy this section', async (b) => {\n\
-      const text = payload(sec, addr);\n\
-      const ok = await copyText(text);\n\
+      const ok = await copyText(payload(sec, addr));\n\
       flash(b, ok ? 'ph-check' : 'ph-warning', ok ? 'text-success' : 'text-warning');\n\
-      if (ok && typeof o.onCopy === 'function') o.onCopy(text, sec);\n\
     });\n\
     if (window.Annotate && window.Annotate.noteSection) {\n\
       tool('note', 'ph-note-pencil', 'Note this section', (b) => {\n\
-        // Turn it on first where it is off. noteSection returns false without\n\
-        // a mounted card, so the control would have flashed a warning and done\n\
-        // nothing; enable() is idempotent when the card is already up and aimed\n\
-        // at this document. The heading's OWN document, not window.document,\n\
-        // since a render inside a frame has to be annotated where it lives.\n\
+        // noteSection needs a card the reader can see, so the kit is turned on\n\
+        // where it is off, and moved onto the page where the launcher has it\n\
+        // parked in a hidden holder. The heading's OWN document, not\n\
+        // window.document, since a render inside a frame has to be annotated\n\
+        // where it lives.\n\
         try {\n\
-          if (!window.Annotate.enabled) window.Annotate.enable({ doc: headEl.ownerDocument });\n\
+          if (!window.Annotate.enabled || window.Annotate.parked) window.Annotate.enable({ doc: headEl.ownerDocument });\n\
           if (!window.Annotate.noteSection(headEl)) flash(b, 'ph-warning', 'text-warning');\n\
         } catch { flash(b, 'ph-warning', 'text-warning'); }\n\
       });\n\
@@ -7645,10 +7628,12 @@ return (async () => {\n\
   function enhance(box, source, o = {}) {\n\
     if (!box) return { box: null, sections: [] };\n\
     const src = String(source ?? '');\n\
-    contain(box, CONTAIN_OPTS(o));\n\
+    contain(box, o);\n\
+    const full = String(o.full ?? o.edit?.full ?? src);\n\
+    const above = full.endsWith(src) ? full.slice(0, full.length - src.length).split('\\n').length - 1 : 0;\n\
     let sections = [];\n\
     if (o.sections !== false) {\n\
-      sections = split(src);\n\
+      sections = split(src).map((x) => ({ ...x, startLine: x.startLine + above, endLine: x.endLine + above }));\n\
       // Pairing by ORDER, over the box's DIRECT children. Both lists are \"the\n\
       // headings at the document's own level\", taken from the same parse, so\n\
       // they line up one to one. A mismatched length means something rewrote\n\
@@ -7661,13 +7646,11 @@ return (async () => {\n\
         if (heads[i].hasAttribute('data-md-section')) continue;   // already enhanced\n\
         heads[i].setAttribute('data-md-section', String(i));\n\
         heads[i].id = heads[i].id || sec.slug;\n\
-        if (o.copy !== false) heads[i].append(sectionControl(sec, heads[i], o));\n\
+        heads[i].append(sectionControl(sec, heads[i], o));\n\
       }\n\
     }\n\
-    // Declared even with no sections and even with the controls off: the\n\
-    // address is worth answering for on a document that happens to have no\n\
-    // headings, and a host that suppressed the controls has not said it wants\n\
-    // the source forgotten.\n\
+    // Declared even with no sections: the address is worth answering for on a\n\
+    // document that happens to have no headings.\n\
     declare(box, { addr: o.addr || {}, sections, source: src });\n\
     return { box, sections };\n\
   }\n\
@@ -7688,9 +7671,7 @@ return (async () => {\n\
     // stylistic: enhance() ends by declaring, declaring announces, and a\n\
     // listener's honest question is \"does this document hold a render now\".\n\
     // Announcing about a box still detached answers no, so the Section chip\n\
-    // stayed hidden on a page that had just rendered a document. The other\n\
-    // caller of enhance() (the Files pane) was always in this order, which is\n\
-    // why only render() had the bug.\n\
+    // stayed hidden on a page that had just rendered a document.\n\
     host.append(box);\n\
     const { sections } = enhance(box, src, o);\n\
     return { box, sections };\n\
@@ -7775,7 +7756,7 @@ return (async () => {\n\
   }\n\
 \n\
   window.mdDoc = {\n\
-    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef,\n\
+    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef, copyText, withoutFront,\n\
                    linkRepoFiles, linkInRepo, repoPath, chain, children, stats, headOf, _slugify: slugify };\n\
 })();\n\
 ",
@@ -10094,13 +10075,14 @@ return (async () => {\n\
 //   mdDiff.runs(oldText, newText)        -> [{ type: 'equal'|'change', … }]\n\
 //   mdDiff.mark(root, runs)              -> root, with <ins>/<del> laid over it\n\
 //   mdDiff.render(host, old, new, opts)  -> { count, goto, next, prev }\n\
-//   mdDiff.inline(old, new, { size })    -> one change's inline reading, an element\n\
-//   mdDiff.one(old, new, { size })       -> one change's container, its three stops and\n\
+//   mdDiff.inline(old, new)              -> one change's inline reading, an element\n\
+//   mdDiff.one(old, new)                 -> one change's container, its three stops and\n\
 //                                           swipe, with no listeners on the page; its\n\
 //                                           handle (step, select) is el.__mdDiff\n\
 //   mdDiff.redline(host, old, new, opts) -> the whole document with its changes marked in\n\
 //                                           place and no containers (see \"The redline\")\n\
-//     opts.menu(entry, i) -> rowMenu items, opened from a change's index\n\
+//     opts.size       'drawer' for the small guide body\n\
+//     opts.addr       { repo, ref, base, path }, written on what is copied\n\
 //     opts.note(entry, i) -> string | Element | null, said under the change\n\
 //                            while its container is selected (or hovered)\n\
 //     opts.actions(entry, i) -> [{ label, icon?, title?, run(entry, i, button) }], a\n\
@@ -10117,12 +10099,11 @@ return (async () => {\n\
 //   opts.controls   an element to mount the controls in, for a host with a\n\
 //                   header of its own. Without it the kit draws a sticky strip,\n\
 //                   and `--md-diff-top` says how far down the host's top is.\n\
-//   opts.layout     which layout the document opens on, 'swipe' or 'side'.\n\
 //   opts.strip      false suppresses the kit's strip entirely.\n\
 //\n\
 // The returned handle carries `controls` (the same element, to move later),\n\
-// `setLayout`, and `next`/`prev`/`goto`, which is what a host wires its own\n\
-// jump button to.\n\
+// `setLayout`, `onMove(cb)` (called with { at, count } on every move of the\n\
+// selection), and `next`/`prev`/`goto`, for a host's own jump button.\n\
 //\n\
 // ── Two layouts, and the document picks ─────────────────────────────────────\n\
 //\n\
@@ -10193,15 +10174,23 @@ return (async () => {\n\
   let diffAsked = null;\n\
   function needDiff() {\n\
     if (window.Diff) return Promise.resolve(window.Diff);\n\
-    if (diffAsked) return diffAsked;\n\
-    diffAsked = new Promise((done) => {\n\
+    return diffAsked ||= new Promise((done, fail) => {\n\
       const sc = document.createElement('script');\n\
       sc.src = DIFF_JS;\n\
       sc.onload = () => done(window.Diff);\n\
-      sc.onerror = () => done(null);\n\
+      // The next caller asks again.\n\
+      sc.onerror = () => { diffAsked = null; sc.remove(); fail(new Error('jsdiff did not load (' + DIFF_JS + ')')); };\n\
       document.head.append(sc);\n\
     });\n\
-    return diffAsked;\n\
+  }\n\
+\n\
+  // What a drawing needs; `deck` for one with containers. A script that does\n\
+  // not load rejects with its name.\n\
+  async function need(deck) {\n\
+    const load = (n, have) => (have || !window.gh ? null : window.gh.load(n));\n\
+    await Promise.all([needDiff(), load('kits/guide-render.js', window.GuideRender),\n\
+      load('kits/md-doc.js', window.mdDoc), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
+    await window.GuideRender.needMarked?.();\n\
   }\n\
 \n\
   // ── Segmentation ──────────────────────────────────────────────────────────\n\
@@ -10407,23 +10396,10 @@ return (async () => {\n\
     return events.map(({ kind, old, new: nw, oi, ni, at }) => ({ kind, old, new: nw, oi, ni, at }));\n\
   }\n\
 \n\
-  // HOW A REMOVED RUN MEETS AN ADDED ONE, which is the whole of the alignment\n\
-  // and the thing worth getting right. diffArrays hands back a removed run and\n\
-  // an added run side by side; how those pair decides what each container\n\
-  // holds. Two wrong answers were tried first, and each was visible in the\n\
-  // demo page's own shot:\n\
-  //\n\
-  //   fuse the whole run into one change   The reader loses the count, and the\n\
-  //     inline view's word diff then spans block boundaries, so a deletion\n\
-  //     belonging to a paragraph lands inside the code fence above it.\n\
-  //   pair by position when the counts match   A paragraph taken out shifts\n\
-  //     everything below it by one, so a paragraph pairs with a code fence and\n\
-  //     the container compares two unrelated things.\n\
-  //\n\
-  // What is actually being asked is which old block BECAME which new one, and\n\
-  // position cannot answer it. So the blocks are paired on how much text they\n\
-  // share, best match first, and anything left over is an addition or a\n\
-  // removal in its own right. See `pairUp`.\n\
+  // diffArrays hands back a removed run and an added run side by side. Which\n\
+  // old block became which new one is `pairUp`'s answer, from the words they\n\
+  // share: paired by position, one paragraph taken out sets every block below\n\
+  // it against the wrong one.\n\
   // Each entry also says WHERE it is, for a host that acts on one (a reject):\n\
   // `oldRange` and `newRange` are { start, end, until } in each text, `until`\n\
   // running to the next block so a block taken out takes its blank line with\n\
@@ -10679,8 +10655,7 @@ return (async () => {\n\
   // drawing a container of its own reads as this one does rather than as a\n\
   // copy that drifts: the pill the index and the stops sit in, and the mix\n\
   // every outline and lit stop takes its colour from. container() below\n\
-  // says why each is as it is. pages/text-lab.html draws its focus passages\n\
-  // with them.\n\
+  // says why each is as it is. pages/skill-lab.html draws with them.\n\
   const PILL = 'absolute -top-2 z-10 flex items-center rounded-full border '\n\
              + 'border-base-300 bg-base-100/90 backdrop-blur text-[10px] '\n\
              + 'leading-none select-none';\n\
@@ -10820,33 +10795,27 @@ return (async () => {\n\
     return n;\n\
   };\n\
 \n\
+  // `ctx` is one render()'s own: { size, note, actions, sign, heads, doc }.\n\
+  // Containers, menus and the layout toggle read it long after the call\n\
+  // returned, so two comparisons on a page each keep their texts and address.\n\
+  // `size` is the guide body's, one for the whole drawing.\n\
+  //\n\
   // `contain: false` is the inline view's, because the language label contain()\n\
   // inserts would shift every offset after the first fence. The caller contains\n\
-  // it after marking instead.\n\
-  //\n\
-  // `size` is the guide body's, set once by render() rather than threaded\n\
-  // through every call: a host in a drawer wants the small body for the whole\n\
-  // diff, never for one view of one change.\n\
-  let bodySize = null;\n\
-  let menuFor = null;          // render()'s opts.menu, read by each container's index\n\
-  let noteFor = null;          // render()'s opts.note, read by each container\n\
-  let actionsFor = null;       // render()'s opts.actions, read by each container\n\
-  let signFor = null;          // render()'s opts.sign, read by each container\n\
-  // `front` draws a frontmatter block (blocks(), above) as fields rather\n\
-  // than as Markdown.\n\
-  function renderMd(md, o = {}) {\n\
+  // it after marking instead. `front` draws a frontmatter block (blocks(),\n\
+  // above) as fields rather than as Markdown.\n\
+  function renderMd(md, ctx, o = {}) {\n\
     // bodyClass rather than the literal: it installs the stylesheet, and\n\
     // `guide-body` styles nothing until it has.\n\
-    const box = el('div', window.GuideRender.bodyClass(o.size || bodySize) + ' min-w-0');\n\
+    const box = el('div', window.GuideRender.bodyClass(ctx.size) + ' min-w-0');\n\
     if (o.front) return fieldsInto(box, md);\n\
     box.innerHTML = window.GuideRender.render(String(md || ''), {}).html;\n\
-    // A box rendered with `contain: false` is about to be marked, and the\n\
-    // marker diffs its text, so the heading tools wait until it has (dress()).\n\
-    if (o.contain !== false) {\n\
-      if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(box, { wrap: true });\n\
-      dress(box, o.which);\n\
-    }\n\
-    return box;\n\
+    return o.contain === false ? box : finish(box, ctx, o.which);\n\
+  }\n\
+  // After any marking, whose offsets these two would shift.\n\
+  function finish(box, ctx, which) {\n\
+    window.mdDoc?.contain?.(box, { wrap: true });\n\
+    return dress(box, ctx, which);\n\
   }\n\
 \n\
   // ── Headings, told apart from bold leads ──────────────────────────────────\n\
@@ -10861,26 +10830,22 @@ return (async () => {\n\
   // section's source. No pencil: a diff shows two versions, and neither is\n\
   // the file a reader would be editing.\n\
   //\n\
-  // The section is found by rank and title in the version the box shows,\n\
-  // `headsFor`, which render() sets once per document. A heading whose words\n\
+  // The section is found by rank and title in the version the box shows\n\
+  // (`ctx.heads`). A heading whose words\n\
   // changed carries its marks in its text and matches neither version, so it\n\
   // keeps its tag and loses the copy rather than copying the wrong section.\n\
-  let headsFor = null;         // { new: [...], old: [...], addr }, from mdDoc.split\n\
   const RANK_SIZE = { 1: '!text-[1.35em]', 2: '!text-[1.2em]', 3: '!text-[1.08em]', 4: '!text-[1em]', 5: '!text-[1em]', 6: '!text-[1em]' };\n\
   const RANK_WORD = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];\n\
   const loose = (s) => String(s || '').toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, '');\n\
-  function sectionFor(depth, title, which) {\n\
-    if (!headsFor) return null;\n\
-    const want = loose(title);\n\
-    return (headsFor[which === 'old' ? 'old' : 'new'] || []).find((s) => s.depth === depth && loose(s.title) === want) || null;\n\
-  }\n\
-  function dress(box, which = 'new') {\n\
+  function dress(box, ctx, which = 'new') {\n\
+    const heads = (ctx.heads && ctx.heads[which]) || [];\n\
     for (const h of box.querySelectorAll('h1,h2,h3,h4,h5,h6')) {\n\
       if (h.hasAttribute('data-md-rank')) continue;\n\
       const depth = Number(h.tagName[1]);\n\
       h.dataset.mdRank = String(depth);\n\
       h.classList.add(RANK_SIZE[depth]);\n\
-      const sec = sectionFor(depth, h.textContent, which);\n\
+      const title = loose(h.textContent);\n\
+      const sec = heads.find((x) => x.depth === depth && loose(x.title) === title);\n\
       // data-annotate-ui keeps the tools out of the text a note anchors on,\n\
       // the same stamp md-doc's controls carry.\n\
       const tools = el('span', 'md-head-tools not-prose inline-flex items-center gap-0.5 ml-1.5 align-middle font-normal');\n\
@@ -10891,23 +10856,16 @@ return (async () => {\n\
       tag.dataset.titleTip = tip;\n\
       tag.setAttribute('aria-label', tip);\n\
       tools.append(tag);\n\
-      if (sec && window.mdDoc && window.mdDoc.payload) {\n\
+      if (sec) {\n\
         const b = el('button', 'md-head-copy inline-flex items-center justify-center size-6 pointer-coarse:size-7 rounded-field '\n\
                              + 'text-base-content/35 hover:text-base-content/80 hover:bg-base-200 cursor-pointer transition-colors');\n\
         b.type = 'button';\n\
         b.dataset.titleTip = 'Copy this section (' + (which === 'old' ? 'before' : 'after') + ')';\n\
         b.setAttribute('aria-label', b.dataset.titleTip);\n\
         b.innerHTML = '<i class=\"ph ph-copy text-sm\"></i>';\n\
-        b.addEventListener('click', async (e) => {\n\
+        b.addEventListener('click', (e) => {\n\
           e.preventDefault(); e.stopPropagation();\n\
-          const text = window.mdDoc.payload(sec, headsFor.addr || {});\n\
-          const glyph = b.firstElementChild;\n\
-          try {\n\
-            if (window.io && window.io.copy) await window.io.copy(text);\n\
-            else await navigator.clipboard.writeText(text);\n\
-            glyph.className = 'ph ph-check text-sm text-success';\n\
-          } catch { glyph.className = 'ph ph-warning text-sm text-warning'; }\n\
-          setTimeout(() => { glyph.className = 'ph ph-copy text-sm'; }, 1400);\n\
+          copyText(window.mdDoc.payload(sec, ctx.doc.addr), b.firstElementChild);\n\
         });\n\
         tools.append(b);\n\
       }\n\
@@ -10927,12 +10885,11 @@ return (async () => {\n\
   // slot), and the last line says what an answer looks like, so a reply comes\n\
   // back in the same shape and can be read against this one.\n\
   //\n\
-  // `docFor` is render()'s: both texts and the address, set once per document,\n\
-  // null for a lone change (one(), inline()), which then copies without lines.\n\
-  let docFor = null;\n\
+  // `ctx.doc` holds both texts and the address. A lone change (one(),\n\
+  // inline()) has none, and copies without lines.\n\
   const lineOf = (text, off) => String(text || '').slice(0, off).split('\\n').length;\n\
-  function hunkHead(chg) {\n\
-    const d = docFor || {};\n\
+  function hunkHead(chg, ctx) {\n\
+    const d = ctx.doc || {};\n\
     const span = (side) => {\n\
       const body = chg[side] || '', r = chg[side + 'Range'];\n\
       const n = body ? body.split('\\n').length : 0;\n\
@@ -10942,18 +10899,15 @@ return (async () => {\n\
       return { at: after ? lineOf(d[side], d[side].slice(0, after).trimEnd().length) : 0, n: 0 };\n\
     };\n\
     const o = span('old'), w = span('new');\n\
-    const near = docFor ? headingAt(w.n ? w.at : o.at, w.n ? 'new' : 'old') : '';\n\
+    // The nearest heading above, in git's function-context slot.\n\
+    const [line, which] = w.n ? [w.at, 'new'] : [o.at, 'old'];\n\
+    const sec = ((ctx.heads && ctx.heads[which]) || []).findLast((x) => x.startLine && x.startLine <= line);\n\
+    const near = sec ? '#'.repeat(sec.depth) + ' ' + sec.title : '';\n\
     const num = (x) => x.n === 1 ? String(x.at) : x.at + ',' + x.n;\n\
     return '@@ -' + num(o) + ' +' + num(w) + ' @@' + (near ? ' ' + near : '');\n\
   }\n\
-  function headingAt(line, which) {\n\
-    const secs = (headsFor && headsFor[which]) || [];\n\
-    let best = null;\n\
-    for (const sec of secs) if (sec.startLine && sec.startLine <= line) best = sec;\n\
-    return best ? '#'.repeat(best.depth) + ' ' + best.title : '';\n\
-  }\n\
-  function envelope(chg, i, total) {\n\
-    const a = (docFor && docFor.addr) || {};\n\
+  function envelope(chg, i, total, ctx) {\n\
+    const a = (ctx.doc && ctx.doc.addr) || {};\n\
     const path = a.path || 'document.md';\n\
     const where = a.repo ? a.repo + (a.ref ? '@' + a.ref : '') + ':' + path : path;\n\
     const of = total > 1 ? `, change ${i + 1} of ${total}` : '';\n\
@@ -10965,7 +10919,7 @@ return (async () => {\n\
       '```diff',\n\
       `--- a/${path}${a.base ? '\\t' + a.base : ''}`,\n\
       `+++ b/${path}${a.ref ? '\\t' + a.ref : ''}`,\n\
-      hunkHead(chg),\n\
+      hunkHead(chg, ctx),\n\
       ...lines(chg.old || '', '-'),\n\
       ...lines(chg.new || '', '+'),\n\
       '```',\n\
@@ -10973,26 +10927,25 @@ return (async () => {\n\
       'To propose another version, send this block back with its + lines rewritten.',\n\
     ].join('\\n');\n\
   }\n\
-  async function copyText(text, glyph, idle) {\n\
-    try {\n\
-      if (window.io && window.io.copy) await window.io.copy(text);\n\
-      else await navigator.clipboard.writeText(text);\n\
-      if (glyph) glyph.className = 'ph ph-check text-success';\n\
-    } catch { if (glyph) glyph.className = 'ph ph-warning text-warning'; }\n\
-    if (glyph) setTimeout(() => { glyph.className = idle; }, 1400);\n\
+  // True when the clipboard took it, which `glyph` shows for a moment.\n\
+  async function copyText(text, glyph) {\n\
+    const ok = await window.mdDoc.copyText(text);\n\
+    if (glyph) {\n\
+      const idle = glyph.dataset.idle ||= glyph.className;\n\
+      glyph.className = 'ph text-sm ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
+      setTimeout(() => { glyph.className = idle; }, 1400);\n\
+    }\n\
+    return ok;\n\
   }\n\
 \n\
   // A wholly new block is not marked: every word would be, and a paragraph\n\
   // washed green is harder to read than the paragraph. Its container says it\n\
   // is new instead (`NEW_EDGE`, below).\n\
-  // A change may carry its own `size` (one(), below): its slides render when\n\
-  // the deck reaches them, after the call that set bodySize has returned.\n\
-  const inlineView = (chg) => {\n\
-    const box = renderMd(chg.new, { contain: false, size: chg.size, front: isFront(chg, 'new') });\n\
+  const inlineView = (chg, ctx) => {\n\
+    const box = renderMd(chg.new, ctx, { contain: false, front: isFront(chg, 'new') });\n\
     if (chg.kind !== 'added') try { mark(box, runs(textOf(chg.old, isFront(chg, 'old')), box.textContent)); }\n\
     catch { /* a shape the walker cannot mark still reads as the new text */ }\n\
-    if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(box, { wrap: true });\n\
-    return dress(box, 'new');\n\
+    return finish(box, ctx);\n\
   };\n\
 \n\
   // The plain text a reader sees, for diffing the document rather than the\n\
@@ -11061,8 +11014,8 @@ return (async () => {\n\
   // A block that was taken out has no new text to lay marks over, so it is\n\
   // shown as itself over a red wash. Strikethrough over a whole paragraph is\n\
   // the obvious alternative and is much harder to read than the paragraph.\n\
-  const goneView = (c) => {\n\
-    const box = renderMd(c.old, { size: c.size, front: isFront(c, 'old'), which: 'old' });\n\
+  const goneView = (c, ctx) => {\n\
+    const box = renderMd(c.old, ctx, { front: isFront(c, 'old'), which: 'old' });\n\
     box.classList.add('bg-error/20', 'rounded-[3px]');\n\
     return box;\n\
   };\n\
@@ -11087,8 +11040,8 @@ return (async () => {\n\
   const VIEWS = {\n\
     inline: inlineView,\n\
     gone: goneView,\n\
-    new: (c) => renderMd(c.new, { size: c.size, front: isFront(c, 'new') }),\n\
-    old: (c) => renderMd(c.old, { size: c.size, front: isFront(c, 'old'), which: 'old' }),\n\
+    new: (c, ctx) => renderMd(c.new, ctx, { front: isFront(c, 'new') }),\n\
+    old: (c, ctx) => renderMd(c.old, ctx, { front: isFront(c, 'old'), which: 'old' }),\n\
   };\n\
 \n\
   // WHAT A CHANGE LOOKS LIKE IN THE DOCUMENT, and the answer is: like the\n\
@@ -11098,13 +11051,9 @@ return (async () => {\n\
   // keeps the left edge and the rhythm of the paragraphs around it, and carries\n\
   // a faint tint that says where it begins and ends.\n\
   //\n\
-  // THREE READINGS ON ONE AXIS, which is what removed the controls. The first\n\
-  // version asked two questions (difference on or off, then which of that\n\
-  // pair), which needed two controls and a mode the reader had to hold. Old,\n\
-  // inline and new is one axis with three stops, so a swipe is the whole\n\
-  // interface and the stops are a label that happens to be tappable.\n\
-  // Two-column side by side went with it: at a phone's width it stacked into\n\
-  // old-above-new, which is what swiping to `old` and back already gives.\n\
+  // THREE READINGS ON ONE AXIS: old, inline and new are three stops, so a swipe\n\
+  // is the whole interface and the stops are a label that happens to be\n\
+  // tappable.\n\
   //\n\
   // The reader lands on inline, the middle stop, so a swipe either way reaches\n\
   // a whole version of the block.\n\
@@ -11120,7 +11069,7 @@ return (async () => {\n\
   // So the current block stays marked until another is chosen, rather than\n\
   // flashing and going out, which left the strip's arrows saying nothing about\n\
   // where they had put you.\n\
-  function container(chg, i, total) {\n\
+  function container(chg, i, total, ctx) {\n\
     const box = el('section', 'md-diff-change relative grid grid-cols-[minmax(0,1fr)] '\n\
                             + 'rounded-[4px] px-2 -mx-2 py-1 transition-colors duration-200');\n\
     box.dataset.mdDiffChange = String(i);\n\
@@ -11130,13 +11079,8 @@ return (async () => {\n\
     const front = frontDrawn(chg);\n\
     if (front) box.classList.add('mt-2');\n\
 \n\
-    // A WHOLLY NEW BLOCK HAS ONE READING, as a wholly removed one does. It used\n\
-    // to offer `inline` and `new`, and with no old text those are the same\n\
-    // words twice: the marked reading is the paragraph washed green, the other\n\
-    // is the paragraph. A reader met three such blocks and asked what the\n\
-    // second stop was for, which is the question a control earns when it\n\
-    // changes nothing. So `added` collapses to the marked reading and says what\n\
-    // it is, the way `removed` already did.\n\
+    // A wholly new block has one reading, as a wholly removed one does: with\n\
+    // no old text, `inline` and `new` are the same words.\n\
     const modes = chg.kind === 'added' ? ['inline']\n\
                 : chg.kind === 'removed' ? ['gone']\n\
                 : ['old', 'inline', 'new'];\n\
@@ -11253,14 +11197,18 @@ return (async () => {\n\
     more.innerHTML = '<i class=\"ph ph-dots-three\"></i>';\n\
     more.addEventListener('click', async (ev) => {\n\
       ev.stopPropagation();\n\
+      const copy = (text) => copyText(text).then((ok) => (ok ? 'Copied' : 'Copy failed'));\n\
+      const diff = envelope(chg, i, total, ctx);\n\
       const items = [\n\
-        { icon: 'ph-git-diff', label: 'Copy change as diff', run: () => { copyText(envelope(chg, i, total)); return 'Copied'; } },\n\
-        ...(chg.new ? [{ icon: 'ph-copy', label: 'Copy new text', run: () => { copyText(chg.new); return 'Copied'; } }] : []),\n\
+        { icon: 'ph-git-diff', label: 'Copy change as diff', run: () => copy(diff) },\n\
+        ...(chg.new ? [{ icon: 'ph-copy', label: 'Copy new text', run: () => copy(chg.new) }] : []),\n\
       ];\n\
-      if (!window.rowMenu && window.gh) await window.gh.load('kits/row-menu.js').catch(() => {});\n\
+      if (!window.rowMenu && window.gh) {\n\
+        await window.gh.load('kits/row-menu.js').catch((e) => window.__note?.(e, { where: 'A change\\'s menu', why: 'the diff is copied without it' }));\n\
+      }\n\
       const r = more.getBoundingClientRect();\n\
       if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, items });\n\
-      else copyText(envelope(chg, i, total));\n\
+      else copyText(diff, more.firstElementChild);\n\
     });\n\
     box.append(more);\n\
 \n\
@@ -11272,9 +11220,9 @@ return (async () => {\n\
     // the container is selected, and on hover where there is a pointer, so a\n\
     // document with twenty changes reads as twenty paragraphs until one is\n\
     // picked. `group/chg` scopes the hover to this container.\n\
-    const said = noteFor ? noteFor(chg, i) : null;\n\
-    const acts = actionsFor ? (actionsFor(chg, i) || []) : [];\n\
-    const signed = signFor ? signFor(chg, i) : null;\n\
+    const said = ctx.note ? ctx.note(chg, i) : null;\n\
+    const acts = (ctx.actions && ctx.actions(chg, i)) || [];\n\
+    const signed = ctx.sign ? ctx.sign(chg, i) : null;\n\
     let note = null, bar = null, sign = null;\n\
     if (said || acts.length || signed) box.classList.add('group/chg');\n\
     if (said) {\n\
@@ -11345,22 +11293,9 @@ return (async () => {\n\
     let live = false;\n\
     const mine = () => live && box.dispatchEvent(\n\
       new CustomEvent('md-diff:here', { bubbles: true, detail: { at: i } }));\n\
-    // AND IT OPENS WHAT A HOST OFFERS FOR THE CHANGE (`opts.menu`, a function of\n\
-    // the entry and its index returning rowMenu items), since the number is the\n\
-    // change's own handle: a reject belongs to the change, not to the document.\n\
-    idx.onclick = (ev) => {\n\
-      live = true; mine();\n\
-      const items = menuFor ? menuFor(chg, i) : null;\n\
-      if (items && items.length && window.rowMenu) {\n\
-        ev.stopPropagation();\n\
-        const r = idx.getBoundingClientRect();\n\
-        window.rowMenu.open({ x: r.left, y: r.bottom + 4, items });\n\
-      }\n\
-    };\n\
-    // TAPPING THE BLOCK CLAIMS IT. Selection used to need a stop, the badge or\n\
-    // a swipe, so a reader who tapped the text of a change to look at it was\n\
-    // told, by the strip and by the badge, that they were somewhere else.\n\
-    // Reading a block is the plainest way of saying which one you are on.\n\
+    idx.onclick = () => { live = true; mine(); };\n\
+    // Tapping the block claims it: reading a block is the plainest way of\n\
+    // saying which one you are on.\n\
     box.addEventListener('pointerdown', () => { live = true; mine(); });\n\
     // SELECTION IS YELLOW, and the badge is where it is loud. A highlighter is\n\
     // what a reader already reads as \"this is the one I am on\", and yellow is\n\
@@ -11397,7 +11332,7 @@ return (async () => {\n\
       // would set a changed block in from the prose around it, and a scroller\n\
       // inside the document is a second place to drag.\n\
       deck = window.swipeDeck.core(modes.length, (n, slide) => {\n\
-        slide.append(VIEWS[modes[n]](chg));\n\
+        slide.append(VIEWS[modes[n]](chg, ctx));\n\
       }, { slideScroll: false, innerClass: 'w-full', slideClass: '',\n\
            // One stop per flick. Three readings on one axis puts the marked one\n\
            // in the middle, which is where a reader is usually going, and\n\
@@ -11409,28 +11344,11 @@ return (async () => {\n\
            behavior: quick() ? 'instant' : 'smooth' });\n\
       host.append(deck.track);\n\
 \n\
-      // ONE HEIGHT FOR ALL THREE READINGS, and it is the whole fix for the\n\
-      // gesture. The box used to follow the reading on screen: `fit(a)` from\n\
-      // inside the scroll handler, a fresh `scrollHeight` every animation\n\
-      // frame, and a 200ms height transition that therefore began at the\n\
-      // midpoint of every flick. On iOS that scroller then crossed the middle\n\
-      // stop and landed on the far side, or came to rest BETWEEN two stops,\n\
-      // which `scroll-snap-type: mandatory` is supposed to forbid.\n\
-      //\n\
-      // pages/probe-snap.html measured it by hand on the device, five tracks\n\
-      // differing in one thing each. Deferring the write until the scroll went\n\
-      // quiet did not fix it. Writing it once before the drag did not fix it.\n\
-      // Removing swipe-deck's overshoot guard did not fix it. Giving every\n\
-      // slide the same height fixed it, and was the only lane that snapped.\n\
-      // So a scroller here is sized once and never resized, and the guard is\n\
-      // gone from the kit.\n\
-      //\n\
-      // The cost is honest and small: a one-line `old` sits in a box built for\n\
-      // a three-line `inline`, so short readings carry whitespace below them.\n\
-      // That is the price of a gesture that lands where it is aimed, and the\n\
-      // readings of one paragraph are usually within a line or two of each\n\
-      // other anyway. `added` and `removed` have one reading, so they pay\n\
-      // nothing.\n\
+      // One height for all three readings. On iOS a scroller resized while a\n\
+      // flick runs crosses the middle stop, or rests between two of them,\n\
+      // which mandatory snap should forbid (measured on the device with\n\
+      // pages/probe-snap.html). So the box is sized once to the tallest\n\
+      // reading, and a short one carries whitespace below it.\n\
       //\n\
       // Every slide is built up front rather than lazily. Three is not a\n\
       // number worth deferring, and a max across slides the deck has not built\n\
@@ -11520,12 +11438,9 @@ return (async () => {\n\
       for (const [which, md] of cols) {\n\
         const col = el('div', 'min-w-0 rounded-[3px] px-1.5 py-1 ring-1 '\n\
                             + (which === 'old' ? RING.old : RING.new));\n\
-        const body = renderMd(md, { contain: false, size: chg.size, front: isFront(chg, which) });\n\
-        // Marked before contain(), for the reason the inline view is: the\n\
-        // language label contain() inserts is text the walker would count.\n\
+        const body = renderMd(md, ctx, { contain: false, front: isFront(chg, which) });\n\
         if (pair) { try { mark(body, pair, which); } catch { /* unmarked still reads */ } }\n\
-        if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(body, { wrap: true });\n\
-        dress(body, which);\n\
+        finish(body, ctx, which);\n\
         // Right-aligned, because the index badge floats at the block's top\n\
         // LEFT and a left-aligned label on the first column sits underneath it.\n\
         col.append(el('div', 'text-[10px] leading-none opacity-40 pb-1 text-right', which), body);\n\
@@ -11572,27 +11487,21 @@ return (async () => {\n\
 \n\
 \n\
   async function render(host, oldMd, newMd, opts = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.swipeDeck) await load('kits/swipe-deck.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-\n\
-    bodySize = opts.size || null;\n\
-    menuFor = typeof opts.menu === 'function' ? opts.menu : null;\n\
-    noteFor = typeof opts.note === 'function' ? opts.note : null;\n\
-    actionsFor = typeof opts.actions === 'function' ? opts.actions : null;\n\
-    signFor = typeof opts.sign === 'function' ? opts.sign : null;\n\
-    headsFor = window.mdDoc && window.mdDoc.split && !opts.rows\n\
-      ? { new: window.mdDoc.split(String(newMd || '')), old: window.mdDoc.split(String(oldMd || '')), addr: opts.addr || {} }\n\
-      : null;\n\
+    await need(true);\n\
+    const doc = { old: String(oldMd || ''), new: String(newMd || ''), addr: opts.addr || {} };\n\
+    const { split: cut } = window.mdDoc || {};\n\
+    const ctx = { size: opts.size, note: opts.note, actions: opts.actions, sign: opts.sign, doc,\n\
+                  heads: cut && !opts.rows ? { new: cut(doc.new), old: cut(doc.old) } : null };\n\
+    // A host drawn again drops the listeners of the drawing before it.\n\
+    host.__mdDiffOff?.abort();\n\
+    host.__mdDiffOff = new window.AbortController();\n\
+    const { signal } = host.__mdDiffOff;\n\
     // `group` draws each group (groups(), above) as one container rather than\n\
     // each changed block: a new section is one change, not one per paragraph.\n\
     const split = opts.rows ? { rows: true } : {};\n\
-    const seq = opts.group ? groups(oldMd, newMd, split).map((s) => (Array.isArray(s) ? merged(s) : s)) : align(oldMd, newMd, split);\n\
+    const seq = opts.group ? groups(doc.old, doc.new, split).map((s) => (Array.isArray(s) ? merged(s, doc.old, doc.new) : s))\n\
+      : align(doc.old, doc.new, split);\n\
     const changed = seq.filter((s) => s.kind !== 'same');\n\
-    docFor = { old: String(oldMd || ''), new: String(newMd || ''), addr: opts.addr || {} };\n\
     // Where each change sits when one side is empty: the end of the block\n\
     // before it in each text, which is the line a hunk header names.\n\
     { let o = 0, w = 0;\n\
@@ -11606,13 +11515,7 @@ return (async () => {\n\
     // the first and last child's margins, so the gap here is the ONLY thing\n\
     // setting the document's rhythm. Anything larger and the changes read as\n\
     // cards with air around them rather than as paragraphs.\n\
-    // `md-diff-doc` is the one stable name on the rendered document, and it is\n\
-    // there so chrome OUTSIDE this kit can find the document it belongs to.\n\
-    // The handle's `next`/`prev` only reach a host holding the handle, and a\n\
-    // page that draws its jump button in a deck header two components away\n\
-    // does not: pages/approve.html renders the comparison inside a\n\
-    // file-review card inside a deck slide. A class plus an event is the\n\
-    // shortest path that does not thread a handle through both.\n\
+    // `md-diff-doc` names the rendered document for chrome outside this kit.\n\
     // `px-1` IS THE ROOM THE CONTAINERS BLEED INTO. A changed block carries\n\
     // `-mx-2 px-2`, which puts its tinted edge OUTSIDE the text so the block is\n\
     // delineated without being indented. With a host at zero that edge lands\n\
@@ -11642,20 +11545,10 @@ return (async () => {\n\
     // `viewModes`: the controls exist in one place and are placed in another,\n\
     // rather than being built twice and drifting.\n\
     const controls = el('div', 'flex items-center gap-2 text-[11px] leading-none select-none');\n\
-    // The readout is what a host WITHOUT its own chrome needs, and a duplicate\n\
-    // for a host that draws the position itself. `readout: false` drops it and\n\
-    // `onMove` feeds whatever the host draws instead.\n\
-    // IT NEVER CHANGES WIDTH, because it sits in a floating pill and the pill\n\
-    // is anchored on its right edge: anything that resizes the readout slides\n\
-    // the whole control under the reader's thumb. Measured 2026-09-18 at 1200:\n\
-    // 191px saying \"10 changes\", 162 at \"1 / 10\", 168 at \"10 / 10\", so it\n\
-    // shifted twice, once on the first tap and again crossing into two digits.\n\
-    //\n\
-    // One shape for both states is what fixes the first shift: `– / 10` before\n\
-    // a change is claimed says the same thing \"10 changes\" said, in the form it\n\
-    // will take once the reader moves. `tabular-nums` and a `ch` floor fix the\n\
-    // second, since with equal-width digits the widest string this document can\n\
-    // show is exactly twice its digit count plus ' / '.\n\
+    // The readout never changes width, since the pill it sits in is anchored on\n\
+    // its right edge and a wider readout slides the controls under the reader's\n\
+    // thumb: one shape before and after a change is claimed, equal-width\n\
+    // digits, and a floor of the widest string this document can show.\n\
     const where = el('span', 'opacity-40 tabular-nums text-right shrink-0');\n\
     // THE LAYOUT IS THE DOCUMENT'S, not each change's. Comparing and reading\n\
     // are two ways of going through a document, and a reader doing one is\n\
@@ -11670,16 +11563,9 @@ return (async () => {\n\
       lay.append(b);\n\
       return b;\n\
     });\n\
-    // THE STEP BELONGS WITH THE COUNT. It sat in pages/approve.html's deck\n\
-    // header, which is where a reader looks for controls about the FILE: its\n\
-    // github links, which reading to show. Stepping change to change is about\n\
-    // the COMPARISON, which is what this strip is, and the readout beside it\n\
-    // already says which change of how many. Putting them together also gave\n\
-    // the header back its title, which at 390px had been squeezed to 38px by\n\
-    // ten buttons.\n\
-    //\n\
-    // It wraps where a container's three stops clamp, since this is the walk\n\
-    // through the whole set and the tenth of ten should return to the first.\n\
+    // The step sits with the count: both are about the comparison. It wraps\n\
+    // where a container's three stops clamp, since this is the walk through the\n\
+    // whole set and the tenth of ten returns to the first.\n\
     const step = el('button', 'btn btn-ghost btn-xs btn-circle shrink-0 -ml-1');\n\
     step.innerHTML = '<i class=\"ph ph-arrow-down text-sm\"></i>';\n\
     step.dataset.titleTip = 'Next change';\n\
@@ -11687,7 +11573,7 @@ return (async () => {\n\
     step.addEventListener('click', () => goto(ci + 1));\n\
     if (changed.length) controls.append(step);\n\
     if (changed.length) where.style.minWidth = (String(changed.length).length * 2 + 3) + 'ch';\n\
-    if (opts.readout !== false) controls.append(where);\n\
+    controls.append(where);\n\
     // SHOW ME ALL OF THEM. The document reads as prose by design: an unchanged\n\
     // paragraph is plain and a changed one carries a thin ring, which is right\n\
     // for reading and wrong for the first ten seconds, when the question is\n\
@@ -11696,24 +11582,22 @@ return (async () => {\n\
     // again. A toggle rather than a mode: it is a way of looking, not a state\n\
     // the document is in.\n\
     //\n\
-    // THE SAME WASH THE CLAIM WEARS, not a fainter one. Half strength was the\n\
-    // first try and it was barely there: the point is to answer \"where are the\n\
-    // changes\" across a screen, and a tint you have to look for does not. The\n\
-    // claim stays legible because the wash was never its loudest channel: the\n\
-    // numbered badge is nearly solid yellow while the wash sits at 8%, so with\n\
-    // every block lit the badge is still the only one of them that is.\n\
+    // The same wash the claim wears: a fainter one does not answer \"where are\n\
+    // the changes\" across a screen, and the claimed block still has the only\n\
+    // solid badge.\n\
     let lit = false;\n\
     const spot = el('button', 'btn btn-ghost btn-xs btn-circle shrink-0');\n\
     spot.innerHTML = '<i class=\"ph ph-highlighter text-sm\"></i>';\n\
     spot.dataset.titleTip = 'Highlight every change';\n\
     spot.setAttribute('aria-label', 'Highlight every change');\n\
     spot.setAttribute('aria-pressed', 'false');\n\
-    const relight = () => {\n\
-      for (const b of boxes) b.el.classList.toggle(SEL, lit || boxes.indexOf(b) === ci);\n\
+    const paintSelection = () => boxes.forEach((b, n) => b.el.classList.toggle(SEL, lit || n === ci));\n\
+    spot.addEventListener('click', () => {\n\
+      lit = !lit;\n\
+      paintSelection();\n\
       spot.classList.toggle('btn-active', lit);\n\
       spot.setAttribute('aria-pressed', String(lit));\n\
-    };\n\
-    spot.addEventListener('click', () => { lit = !lit; relight(); });\n\
+    });\n\
     if (changed.length) controls.append(spot);\n\
     controls.append(lay);\n\
 \n\
@@ -11721,30 +11605,18 @@ return (async () => {\n\
     // of selection and once at mount, so a host has a value to render before\n\
     // anything has been tapped.\n\
     const movers = [];\n\
-    const onMove = (cb) => { movers.push(cb); cb(position()); return () => {}; };\n\
+    const onMove = (cb) => { movers.push(cb); cb(position()); };\n\
 \n\
     // Where they go. `opts.controls` is a host saying \"I have a header, put\n\
     // them in it\"; without one the kit keeps its own sticky strip, which is\n\
     // what a host with no chrome of its own (the review card) needs.\n\
-    //\n\
-    // `--md-diff-top` is the strip's one host contract: how far down the\n\
-    // host's top is. A page with a sticky header would otherwise have the\n\
-    // strip slide underneath it and disappear.\n\
     if (changed.length && opts.controls) {\n\
       opts.controls.append(controls);\n\
     } else if (changed.length && opts.strip !== false) {\n\
-      // IT FLOATS, rather than taking a row across the top. A full-width bar\n\
-      // was right when this kit drew the only chrome a card had; it is wrong\n\
-      // beside a deck header that already carries the file's controls, where\n\
-      // it reads as a second header and pushes the document down by its own\n\
-      // height. Reported 2026-09-18.\n\
-      //\n\
-      // `sticky` and not `absolute`, because the reader wants the layout\n\
-      // toggle wherever they have scrolled to, and a `-mb-` equal to its own\n\
-      // height takes back the grid row it would otherwise occupy, so the\n\
-      // document begins where it would have begun with no strip at all. The\n\
-      // backdrop is what keeps the line behind it readable, since the prose\n\
-      // now runs underneath.\n\
+      // It floats rather than taking a row across the top, where it reads as a\n\
+      // second header under a host's own. `sticky` keeps the layout toggle in\n\
+      // reach wherever the reader has scrolled to, and a `-mb-` equal to its\n\
+      // own height gives back the grid row it would occupy.\n\
       //\n\
       // `--md-diff-top` is the strip's one host contract: how far down the\n\
       // host's top is. A page with a sticky header would otherwise have the\n\
@@ -11767,13 +11639,13 @@ return (async () => {\n\
       band.append(node);\n\
     };\n\
     for (const s of seq) {\n\
-      if (s.kind === 'same') { put(renderMd(s.new, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
-      const c = container(s, boxes.length, changed.length);\n\
+      if (s.kind === 'same') { put(renderMd(s.new, ctx, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
+      const c = container(s, boxes.length, changed.length, ctx);\n\
       boxes.push(c);\n\
       put(c.el, frontDrawn(s));\n\
     }\n\
 \n\
-    let layout = opts.layout === 'side' ? 'side' : 'swipe';\n\
+    let layout;\n\
     const setLayout = (k) => {\n\
       layout = k;\n\
       layBtns.forEach((b) => {\n\
@@ -11810,9 +11682,9 @@ return (async () => {\n\
     // say in which pages load it. The arbitrary value resolves everywhere.\n\
     const SEL = 'bg-[color-mix(in_oklab,var(--color-warning)_8%,transparent)]';\n\
     let ci = -1;\n\
-    const mark = () => {\n\
+    const showSelection = () => {\n\
+      paintSelection();\n\
       boxes.forEach((b, n) => {\n\
-        b.el.classList.toggle(SEL, lit || n === ci);\n\
         // The same fact as an attribute, because the wash and the yellow badge\n\
         // are the only OTHER places it is said and both are paint. A host\n\
         // styling the current block, and a check asserting which one it is,\n\
@@ -11826,29 +11698,14 @@ return (async () => {\n\
     };\n\
     host.addEventListener('md-diff:here', (e) => {\n\
       const at = e.detail && e.detail.at;\n\
-      if (typeof at === 'number' && at !== ci) { ci = at; mark(); }\n\
-    });\n\
+      if (typeof at === 'number' && at !== ci) { ci = at; showSelection(); }\n\
+    }, { signal });\n\
     const goto = (i) => {\n\
       if (!boxes.length) return;\n\
       ci = (i + boxes.length) % boxes.length;\n\
-      mark();\n\
+      showSelection();\n\
       boxes[ci].el.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\
     };\n\
-    // THE SAME JUMP, FOR CHROME THAT CANNOT HOLD THE HANDLE. `next` and `prev`\n\
-    // are for a host that called render() and kept what it returned. A page\n\
-    // whose jump button lives in a deck header, with a component boundary in\n\
-    // between, has the element and not the handle, so it dispatches here:\n\
-    //\n\
-    //     doc.dispatchEvent(new CustomEvent('md-diff:jump', { detail: { d: 1 } }))\n\
-    //\n\
-    // Wrapping rather than clamping, because this is the jump the reader uses\n\
-    // to walk the whole set and the tenth of ten should return to the first\n\
-    // rather than stop dead. That is the opposite of a container's stops,\n\
-    // which clamp; the two are different journeys.\n\
-    host.addEventListener('md-diff:jump', (e) => {\n\
-      const d = (e.detail && e.detail.d) || 1;\n\
-      goto(ci + (d < 0 ? -1 : 1));\n\
-    });\n\
     // CLICKING AWAY IS LETTING GO. Selection is a reader's claim on one block;\n\
     // a claim nothing can release accumulates, and the strip keeps naming a\n\
     // block the reader left some paragraphs ago. Listening on the document is\n\
@@ -11858,45 +11715,21 @@ return (async () => {\n\
     const away = (e) => {\n\
       if (!host.isConnected) { document.removeEventListener('pointerdown', away, true); return; }\n\
       if (ci < 0) return;\n\
-      // INSIDE THE DOCUMENT, OUTSIDE A CHANGE. Scoping it to `host` is what\n\
-      // makes the rule safe to state: anything the host draws around the\n\
-      // document is its own business, including the jump button it wires to\n\
-      // `next`.\n\
-      //\n\
-      // Clearing on any tap anywhere was the first version and it broke the\n\
-      // jump outright. The tap's pointerdown cleared the selection, and the\n\
-      // click that followed it computed `next` from nothing, so every press of\n\
-      // the arrow went to change 1 and the second press appeared to do\n\
-      // nothing at all.\n\
-      //\n\
-      // It survived its own test because that test called `element.click()`,\n\
-      // which dispatches a click and no pointer events, so it never met the\n\
-      // listener it was meant to exercise. A probe driving this has to tap\n\
-      // the way a reader does (`page.click`), not the way a script finds\n\
-      // convenient.\n\
+      // Only a tap inside the document and outside a change lets go. A host's\n\
+      // jump button is outside it: letting go there would clear the selection\n\
+      // `next` is about to step from. A check has to tap (`page.click`), since\n\
+      // `element.click()` sends no pointer event.\n\
       if (!host.contains(e.target)) return;\n\
       if (e.target.closest('.md-diff-change') || controls.contains(e.target)) return;\n\
       ci = -1;\n\
-      mark();\n\
+      showSelection();\n\
     };\n\
-    document.addEventListener('pointerdown', away, true);\n\
+    document.addEventListener('pointerdown', away, { capture: true, signal });\n\
 \n\
-    // THE ARROW KEYS, DELIBERATELY. They already appeared to work, and only by\n\
-    // accident: with focus inside a snap track, the browser's own horizontal\n\
-    // scroll nudges it and `snap-mandatory` settles on the next slide. That is\n\
-    // a whole reading changed by a side effect of where focus happens to be,\n\
-    // it moves by a scroll increment rather than by a stop, and it stops\n\
-    // working the moment focus leaves.\n\
-    //\n\
-    // Keyed to the CLAIM instead, which is the thing the reader can see: the\n\
-    // yellow badge says which block the keys will move. Left and right walk\n\
-    // that block's stops.\n\
-    //\n\
-    // ON SCREEN IS THE GATE FOR UP AND DOWN, not the claim. The claim was the\n\
-    // gate for both until 2026-09-18, and it meant a reader who had clicked the\n\
-    // document and pressed Down got a scroll: the keys only started working\n\
-    // once they had tapped a block, which is the move the keys were supposed to\n\
-    // save them. Down with nothing claimed now lands on the first change.\n\
+    // THE ARROW KEYS. Left and right walk the claimed block's stops: the yellow\n\
+    // badge says which block the keys will move. Up and down walk the changes\n\
+    // whenever the document is on screen, and Down with nothing claimed lands\n\
+    // on the first one.\n\
     //\n\
     // A deck mounts three of these at once, so \"is this the one\" has to be\n\
     // answered by geometry rather than by the claim: every slide is in the tree\n\
@@ -11942,10 +11775,10 @@ return (async () => {\n\
       e.stopPropagation();\n\
       boxes[ci].step(d);\n\
     };\n\
-    document.addEventListener('keydown', keys, true);\n\
+    document.addEventListener('keydown', keys, { capture: true, signal });\n\
 \n\
-    setLayout(layout);\n\
-    mark();\n\
+    setLayout('swipe');\n\
+    showSelection();\n\
 \n\
     return { count: changed.length, goto, next: () => goto(ci + 1), prev: () => goto(ci - 1),\n\
              controls, onMove, get position() { return position(); },\n\
@@ -11957,19 +11790,10 @@ return (async () => {\n\
   // container's `both` stop draws them. For a host listing changes without a\n\
   // document around them (the app's Waiting view), so a reader sees what each\n\
   // one does before opening anything. Loads what render() loads.\n\
-  async function inline(oldMd, newMd, o = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-    const before = bodySize, heads = headsFor, doc = docFor;\n\
-    docFor = null;\n\
-    bodySize = o.size || null;\n\
+  async function inline(oldMd, newMd) {\n\
+    await need();\n\
     // No document here, so no section to copy: a heading keeps only its tag.\n\
-    headsFor = null;\n\
-    try { return inlineView({ old: String(oldMd || ''), new: String(newMd || '') }); }\n\
-    finally { bodySize = before; headsFor = heads; docFor = doc; }\n\
+    return inlineView({ old: String(oldMd || ''), new: String(newMd || '') }, {});\n\
   }\n\
 \n\
   // ONE CHANGE AS ITS OWN CONTAINER, outside any document: the old, inline\n\
@@ -11980,30 +11804,15 @@ return (async () => {\n\
   // must leave the page's keys alone. The returned element is the\n\
   // `.md-diff-change` section, built in the swipe layout, its index pill\n\
   // hidden for the host to name it.\n\
-  async function one(oldMd, newMd, o = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.swipeDeck) await load('kits/swipe-deck.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-    const held = [menuFor, noteFor, actionsFor, signFor, docFor];\n\
-    docFor = null;\n\
-    // A lone change has no document to copy a section from, and its slides\n\
-    // render later, so a stale document's sections would copy the wrong text.\n\
-    // Losing the copy button is the safe failure.\n\
-    headsFor = null;\n\
-    menuFor = noteFor = actionsFor = signFor = null;\n\
-    try {\n\
-      const c = container({ kind: 'changed', old: String(oldMd || ''), new: String(newMd || ''),\n\
-                            size: o.size || null }, 0, 1);\n\
-      c.build('swipe');\n\
-      c.el.querySelector('.md-diff-idx')?.classList.add('hidden');\n\
-      // The container's handle rides on its element (`__mdDiff`), so a host\n\
-      // can step or settle the readings without reading the track itself.\n\
-      c.el.__mdDiff = c;\n\
-      return c.el;\n\
-    } finally { [menuFor, noteFor, actionsFor, signFor, docFor] = held; }\n\
+  async function one(oldMd, newMd) {\n\
+    await need(true);\n\
+    const c = container({ kind: 'changed', old: String(oldMd || ''), new: String(newMd || '') }, 0, 1, {});\n\
+    c.build('swipe');\n\
+    c.el.querySelector('.md-diff-idx').classList.add('hidden');\n\
+    // The container's handle rides on its element (`__mdDiff`), so a host\n\
+    // can step or settle the readings without reading the track itself.\n\
+    c.el.__mdDiff = c;\n\
+    return c.el;\n\
   }\n\
 \n\
   // ── The redline: the whole document, its changes marked in place ─────────\n\
@@ -12090,14 +11899,8 @@ return (async () => {\n\
   };\n\
 \n\
   async function redline(host, oldMd, newMd, opts = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    let html = typeof opts.html === 'function' ? opts.html : null;\n\
-    if (!html) {\n\
-      const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-      if (!window.GuideRender) await load('kits/guide-render.js');\n\
-      if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-      html = (md) => window.GuideRender.render(md, {}).html;\n\
-    }\n\
+    const html = opts.html || ((md) => window.GuideRender.render(md, {}).html);\n\
+    await (opts.html ? needDiff() : need());\n\
     const doc = host.ownerDocument || document;\n\
     const view = doc.defaultView || window;\n\
     // Each block is rendered alone, with its document's link definitions\n\
@@ -12284,7 +12087,7 @@ return (async () => {\n\
     // host's rule for a first child's top margin.\n\
     const first = host.firstElementChild;\n\
     if (first && first.dataset.mdRedline && first.tagName === 'DIV') first.classList.add('[&>:first-child]:mt-0!');\n\
-    if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(host);\n\
+    window.mdDoc?.contain?.(host);\n\
 \n\
     // The host's side padding, as the distances a block's box is moved out.\n\
     // A marked list item sits further in, so its reach is measured, and a\n\
@@ -12459,19 +12262,25 @@ return (async () => {\n\
     for (let x = out.length - 1; x >= 0; x--) if (Array.isArray(out[x])) out.splice(x, 1, ...groupsOf(out[x]));\n\
     return out;\n\
   };\n\
-  // One entry standing for a group, for a container: its old and new text are\n\
-  // the group's blocks in order, and `entries` are the group's own, which\n\
+  // One entry standing for a group, for a container: a group is one stretch of\n\
+  // each text, so its old and new text and their ranges run from the first\n\
+  // block's start to the last one's end. `entries` are the group's own, which\n\
   // revert() takes as one run.\n\
-  const merged = (g) => {\n\
+  const merged = (g, a, b) => {\n\
     if (g.length === 1) return g[0];\n\
     const olds = g.filter((e) => e.oldRange).sort((x, y) => x.oldRange.start - y.oldRange.start);\n\
     const news = g.filter((e) => e.newRange);\n\
+    const stretch = (side, list, whole) => {\n\
+      if (!list.length) return { [side]: '' };\n\
+      const { start } = list[0][side + 'Range'], last = list[list.length - 1][side + 'Range'];\n\
+      return { [side]: whole.slice(start, last.end).replace(/\\s+$/, ''), [side + 'Range']: { ...last, start } };\n\
+    };\n\
     // Frontmatter when every block of that side is, which draws the group\n\
     // as its fields; a group across the closing fence reads as Markdown.\n\
     const front = { old: !!olds.length && olds.every((e) => isFront(e, 'old')),\n\
                     new: !!news.length && news.every((e) => isFront(e, 'new')) };\n\
     return { kind: !olds.length ? 'added' : !news.length ? 'removed' : 'changed',\n\
-             old: olds.map((e) => e.old).join('\\n\\n'), new: news.map((e) => e.new).join('\\n\\n'), entries: g,\n\
+             ...stretch('old', olds, a), ...stretch('new', news, b), entries: g,\n\
              ...(front.old || front.new ? { front } : {}) };\n\
   };\n\
 \n\
@@ -24515,9 +24324,6 @@ if (boot) {\n\
   // nothing but hex would read as one too, which costs it the pencil only.\n\
   const SHA_REF = /^[0-9a-f]{7,40}$/i;\n\
   const editableRef = (ref) => !!ref && !SHA_REF.test(ref);\n\
-  const slugify = (s) => (window.mdDoc && window.mdDoc._slugify)\n\
-    ? window.mdDoc._slugify(s)\n\
-    : String(s || '').trim().toLowerCase().replace(/[^\\w\\- ]+/g, '').replace(/\\s+/g, '-');\n\
   const token = () => {\n\
     try { return (window.ghAuth && window.ghAuth.resolve && window.ghAuth.resolve()) || ''; }\n\
     catch { return ''; }\n\
@@ -24620,8 +24426,9 @@ if (boot) {\n\
         out.push({ id: 'level', level: 'warn', at: [0],\n\
                    text: 'Heading level ' + '#'.repeat(was.depth) + ' becomes ' + '#'.repeat(now.depth) });\n\
       }\n\
-      const from = slugify(was.title), to = slugify(now.title);\n\
-      if (from !== to) {\n\
+      const slugOf = (t) => window.mdDoc.split(t)[0]?.slug || '';\n\
+      const from = sec.slug, to = slugOf(next);\n\
+      if (slugOf(before) !== to) {\n\
         out.push({ id: 'anchor', level: 'warn', slug: from, at: [0],\n\
                    text: 'Anchor #' + from + ' becomes #' + to });\n\
         const n = o.body ? countAnchor(o.body, from) : 0;\n\
@@ -24745,11 +24552,6 @@ if (boot) {\n\
   const icon = (name, cls = '') => el('i', { class: 'ph ' + name + ' ' + cls });\n\
   const spin = () => el('span', { class: 'loading loading-spinner loading-xs' });\n\
 \n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
-\n\
   // The section's rendered nodes: its heading and everything after it up to\n\
   // the next heading of the same or higher rank, so a subsection travels with\n\
   // its parent the way split() counts it.\n\
@@ -24803,7 +24605,6 @@ if (boot) {\n\
     const body = String((box.__srcDoc && box.__srcDoc.source) ?? '');\n\
     const full = String((edit && edit.full) ?? body);\n\
     const at = offsetOf(full, body);\n\
-    const fileLine = (at > 0 ? full.slice(0, at).split('\\n').length - 1 : 0) + sec.startLine;\n\
 \n\
     // No header: the text box opens on the section's own heading line, which\n\
     // says which section this is, and the sheet names where a save goes.\n\
@@ -24846,7 +24647,7 @@ if (boot) {\n\
       if (gen) { letGo(); refuse('Generated file. ' + gen.why); return; }\n\
       const write = () => {\n\
         content.replaceChildren(spin());\n\
-        mount({ sec, addr, full, at, body, fileLine, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
+        mount({ sec, addr, full, at, body, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
       };\n\
       // A draft written over an older text of this section is not laid over the\n\
       // new one: it is kept beside it until the reader lets it go.\n\
@@ -24856,7 +24657,7 @@ if (boot) {\n\
         const kept = drafts.get(aside);\n\
         if (!kept) return write();\n\
         letGo();\n\
-        const copy = button('Copy it', async () => { copy.textContent = await copyText(kept.raw) ? 'Copied' : 'Not copied'; });\n\
+        const copy = button('Copy it', async () => { copy.textContent = await window.mdDoc.copyText(kept.raw) ? 'Copied' : 'Not copied'; });\n\
         say('ph-clock-counter-clockwise', 'A draft of an earlier version of this section is kept', copy,\n\
           button('Discard it', () => { drafts.drop(aside); write(); }), button('Edit the current text', write, 'btn-primary'));\n\
       };\n\
@@ -25054,7 +24855,7 @@ if (boot) {\n\
     const bodyAfter = (text) => place(s.body, 0, sec, text);\n\
     const api = {\n\
       name: V === BASIC ? 'basic' : name,\n\
-      sec, addr, title: sec.title, depth: sec.depth, fileLine: s.fileLine,\n\
+      sec, addr, title: sec.title, depth: sec.depth, fileLine: sec.startLine,\n\
       original: sec.raw, initial, restored, panel, content,\n\
       // A phone, by its pointer or its width: where an editor should take the\n\
       // whole screen and keep its controls above the keyboard.\n\
@@ -25066,7 +24867,7 @@ if (boot) {\n\
           else drafts.put(key, { raw: text, base: sec.raw, at: Date.now() });\n\
         }, 400);\n\
       },\n\
-      check: (text) => checks(sec, text, { body: bodyAfter(text), line: s.fileLine }),\n\
+      check: (text) => checks(sec, text, { body: bodyAfter(text), line: sec.startLine }),\n\
       // The network checks, settled: resolves to the rows they end on.\n\
       checkAsync: (text) => Promise.all(asyncJobs(s, text, bodyAfter(text), api.check(text)).map(j => j.done)),\n\
       changed: (text) => changedLines(sec.raw, text),\n\
@@ -25118,7 +24919,7 @@ if (boot) {\n\
     if (document.querySelector('dialog[data-md-edit-sheet]')) return;\n\
     const next = handle.text();\n\
     const newBody = place(s.body, 0, sec, next);\n\
-    const found = checks(sec, next, { body: newBody, line: s.fileLine });\n\
+    const found = checks(sec, next, { body: newBody, line: sec.startLine });\n\
     const same = found.some(c => c.id === 'same');\n\
     const delta = changedLines(sec.raw, next);\n\
 \n\
@@ -25174,7 +24975,7 @@ if (boot) {\n\
     dlg.addEventListener('close', () => dlg.remove());\n\
     back.addEventListener('click', () => dlg.close());\n\
     copy.addEventListener('click', async () => {\n\
-      const ok = await copyText(reviewText(sec, next, addr));\n\
+      const ok = await window.mdDoc.copyText(reviewText(sec, next, addr));\n\
       copy.firstElementChild.className = 'ph ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
     });\n\
 \n\
@@ -25208,7 +25009,7 @@ if (boot) {\n\
       dlg.close();\n\
       handle.unmount();\n\
       drafts.drop(s.key);\n\
-      await landed(s, next, res);\n\
+      await landed(s, res);\n\
     });\n\
   }\n\
 \n\
@@ -25273,7 +25074,10 @@ if (boot) {\n\
     const { addr } = s;\n\
     const url = hub() ? hub().blob(addr.repo, addr.ref, addr.path) : '#';\n\
     const copyMine = el('button', { type: 'button', class: 'btn btn-sm' }, icon('ph-copy'), el('span', { text: 'Copy my section' }));\n\
-    copyMine.addEventListener('click', async () => { await copyText(next); copyMine.firstElementChild.className = 'ph ph-check text-success'; });\n\
+    copyMine.addEventListener('click', async () => {\n\
+      const ok = await window.mdDoc.copyText(next);\n\
+      copyMine.firstElementChild.className = 'ph ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
+    });\n\
     return el('div', { class: 'rounded-box border border-warning/40 bg-warning/10 p-2' },\n\
       el('div', { class: 'flex items-start gap-2' }, icon('ph-git-diff', 'text-warning mt-0.5'),\n\
         el('span', { text: out.conflict === 'busy'\n\
@@ -25339,19 +25143,18 @@ if (boot) {\n\
 \n\
   // ── After the save ────────────────────────────────────────────────────────\n\
 \n\
-  async function landed(s, next, out) {\n\
+  async function landed(s, out) {\n\
     const { sec, addr, at, edit, rerender, close } = s;\n\
     close();\n\
     if (edit && !out.branch) edit.full = out.text;\n\
-    const FM = /^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n/;\n\
-    const newBody = at > 0 ? out.text.replace(FM, '') : out.text;\n\
+    const newBody = at > 0 ? window.mdDoc.withoutFront(out.text) : out.text;\n\
     let shown = false;\n\
     if (edit && typeof edit.onSaved === 'function' && !out.branch) {\n\
       try { shown = !!(await edit.onSaved(out.text, { sha: out.res.content.sha, commit: out.res.commit })); }\n\
       catch { shown = false; }\n\
     }\n\
     if (!shown && !out.branch && typeof rerender === 'function') rerender(newBody);\n\
-    const slug = slugify(heading(next)?.title || sec.title);\n\
+    const slug = (window.mdDoc.split(newBody)[sec.index] || sec).slug;\n\
     setTimeout(() => {\n\
       const h = document.getElementById(slug);\n\
       if (h) h.scrollIntoView({ block: 'start' });\n\

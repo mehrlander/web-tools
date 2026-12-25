@@ -31276,6 +31276,7 @@ document.addEventListener('alpine:init', function () {\n\
             if (!window.mdDoc || !box) return;\n\
             window.mdDoc.enhance(box, src, {\n\
               addr: { repo: this.repo, ref: this.ref, path: this.path, url: this.newUrl },\n\
+              full: this.newText,\n\
             });\n\
           } catch {   }\n\
         });\n\
@@ -97011,7 +97012,7 @@ const ViewRegistry = {\n\
   _assets: new Map(),\n\
   loadAsset(url) {\n\
     const here = url === PRISM[1] ? window.Prism?.plugins?.autoloader\n\
-      : url === TABULATOR[1] ? window.Tabulator : url === MARKDOWN[0] ? window.marked?.parse && window.DOMPurify?.sanitize : null;\n\
+      : url === TABULATOR[1] ? window.Tabulator : url === MARKDOWN[0] ? window.markdownHtml?.ready() : null;\n\
     if (here) return Promise.resolve();\n\
     if (!this._assets.has(url)) this._assets.set(url, new Promise((resolve, reject) => {\n\
       const isCSS = url.includes('.css');\n\
@@ -97357,7 +97358,7 @@ const ViewRegistry = {\n\
               return true;\n\
             },\n\
           } : null;\n\
-          window.mdDoc.enhance(el, ViewRegistry.stripFrontmatter(f.content), { addr, edit });\n\
+          window.mdDoc.enhance(el, ViewRegistry.stripFrontmatter(f.content), { addr, edit, full: f.content });\n\
           held(el);\n\
           repoLinks(el);\n\
           track(el);\n\
@@ -100536,9 +100537,10 @@ const ViewRegistry = {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
   stripFrontmatter(text) {\n\
-    return String(text ?? '').replace(/^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n/, '');\n\
+    return String(text ?? '').replace(/^---[ \\t]*\\r?\\n(?=[\\w.-]+:)[\\s\\S]*?\\r?\\n---[ \\t]*(?:\\r?\\n|$)/, '');\n\
   },\n\
 \n\
 \n\
@@ -147572,17 +147574,11 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
 \n\
  \n\
-\n\
-\n\
  \n\
-\n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -147590,16 +147586,22 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
  \n\
 \n\
  \n\
  \n\
 \n\
- \n\
 \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -147671,15 +147673,23 @@ window.FabTraffic = {\n\
   let diffAsked = null;\n\
   function needDiff() {\n\
     if (window.Diff) return Promise.resolve(window.Diff);\n\
-    if (diffAsked) return diffAsked;\n\
-    diffAsked = new Promise((done) => {\n\
+    return diffAsked ||= new Promise((done, fail) => {\n\
       const sc = document.createElement('script');\n\
       sc.src = DIFF_JS;\n\
       sc.onload = () => done(window.Diff);\n\
-      sc.onerror = () => done(null);\n\
+\n\
+      sc.onerror = () => { diffAsked = null; sc.remove(); fail(new Error('jsdiff did not load (' + DIFF_JS + ')')); };\n\
       document.head.append(sc);\n\
     });\n\
-    return diffAsked;\n\
+  }\n\
+\n\
+ \n\
+\n\
+  async function need(deck) {\n\
+    const load = (n, have) => (have || !window.gh ? null : window.gh.load(n));\n\
+    await Promise.all([needDiff(), load('kits/guide-render.js', window.GuideRender),\n\
+      load('kits/md-doc.js', window.mdDoc), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
+    await window.GuideRender.needMarked?.();\n\
   }\n\
 \n\
 \n\
@@ -147885,23 +147895,10 @@ window.FabTraffic = {\n\
     return events.map(({ kind, old, new: nw, oi, ni, at }) => ({ kind, old, new: nw, oi, ni, at }));\n\
   }\n\
 \n\
- \n\
 \n\
 \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
 \n\
  \n\
  \n\
@@ -148158,7 +148155,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
- \n\
   const PILL = 'absolute -top-2 z-10 flex items-center rounded-full border '\n\
              + 'border-base-300 bg-base-100/90 backdrop-blur text-[10px] '\n\
              + 'leading-none select-none';\n\
@@ -148298,33 +148294,27 @@ window.FabTraffic = {\n\
     return n;\n\
   };\n\
 \n\
- \n\
- \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-  let bodySize = null;\n\
-  let menuFor = null;\n\
-  let noteFor = null;\n\
-  let actionsFor = null;\n\
-  let signFor = null;\n\
  \n\
 \n\
-  function renderMd(md, o = {}) {\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  function renderMd(md, ctx, o = {}) {\n\
 \n\
 \n\
-    const box = el('div', window.GuideRender.bodyClass(o.size || bodySize) + ' min-w-0');\n\
+    const box = el('div', window.GuideRender.bodyClass(ctx.size) + ' min-w-0');\n\
     if (o.front) return fieldsInto(box, md);\n\
     box.innerHTML = window.GuideRender.render(String(md || ''), {}).html;\n\
+    return o.contain === false ? box : finish(box, ctx, o.which);\n\
+  }\n\
 \n\
- \n\
-    if (o.contain !== false) {\n\
-      if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(box, { wrap: true });\n\
-      dress(box, o.which);\n\
-    }\n\
-    return box;\n\
+  function finish(box, ctx, which) {\n\
+    window.mdDoc?.contain?.(box, { wrap: true });\n\
+    return dress(box, ctx, which);\n\
   }\n\
 \n\
  \n\
@@ -148339,26 +148329,22 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
 \n\
 \n\
-  let headsFor = null;\n\
+\n\
   const RANK_SIZE = { 1: '!text-[1.35em]', 2: '!text-[1.2em]', 3: '!text-[1.08em]', 4: '!text-[1em]', 5: '!text-[1em]', 6: '!text-[1em]' };\n\
   const RANK_WORD = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];\n\
   const loose = (s) => String(s || '').toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, '');\n\
-  function sectionFor(depth, title, which) {\n\
-    if (!headsFor) return null;\n\
-    const want = loose(title);\n\
-    return (headsFor[which === 'old' ? 'old' : 'new'] || []).find((s) => s.depth === depth && loose(s.title) === want) || null;\n\
-  }\n\
-  function dress(box, which = 'new') {\n\
+  function dress(box, ctx, which = 'new') {\n\
+    const heads = (ctx.heads && ctx.heads[which]) || [];\n\
     for (const h of box.querySelectorAll('h1,h2,h3,h4,h5,h6')) {\n\
       if (h.hasAttribute('data-md-rank')) continue;\n\
       const depth = Number(h.tagName[1]);\n\
       h.dataset.mdRank = String(depth);\n\
       h.classList.add(RANK_SIZE[depth]);\n\
-      const sec = sectionFor(depth, h.textContent, which);\n\
+      const title = loose(h.textContent);\n\
+      const sec = heads.find((x) => x.depth === depth && loose(x.title) === title);\n\
 \n\
  \n\
       const tools = el('span', 'md-head-tools not-prose inline-flex items-center gap-0.5 ml-1.5 align-middle font-normal');\n\
@@ -148369,23 +148355,16 @@ window.FabTraffic = {\n\
       tag.dataset.titleTip = tip;\n\
       tag.setAttribute('aria-label', tip);\n\
       tools.append(tag);\n\
-      if (sec && window.mdDoc && window.mdDoc.payload) {\n\
+      if (sec) {\n\
         const b = el('button', 'md-head-copy inline-flex items-center justify-center size-6 pointer-coarse:size-7 rounded-field '\n\
                              + 'text-base-content/35 hover:text-base-content/80 hover:bg-base-200 cursor-pointer transition-colors');\n\
         b.type = 'button';\n\
         b.dataset.titleTip = 'Copy this section (' + (which === 'old' ? 'before' : 'after') + ')';\n\
         b.setAttribute('aria-label', b.dataset.titleTip);\n\
         b.innerHTML = '<i class=\"ph ph-copy text-sm\"></i>';\n\
-        b.addEventListener('click', async (e) => {\n\
+        b.addEventListener('click', (e) => {\n\
           e.preventDefault(); e.stopPropagation();\n\
-          const text = window.mdDoc.payload(sec, headsFor.addr || {});\n\
-          const glyph = b.firstElementChild;\n\
-          try {\n\
-            if (window.io && window.io.copy) await window.io.copy(text);\n\
-            else await navigator.clipboard.writeText(text);\n\
-            glyph.className = 'ph ph-check text-sm text-success';\n\
-          } catch { glyph.className = 'ph ph-warning text-sm text-warning'; }\n\
-          setTimeout(() => { glyph.className = 'ph ph-copy text-sm'; }, 1400);\n\
+          copyText(window.mdDoc.payload(sec, ctx.doc.addr), b.firstElementChild);\n\
         });\n\
         tools.append(b);\n\
       }\n\
@@ -148405,12 +148384,11 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-  let docFor = null;\n\
+\n\
+\n\
   const lineOf = (text, off) => String(text || '').slice(0, off).split('\\n').length;\n\
-  function hunkHead(chg) {\n\
-    const d = docFor || {};\n\
+  function hunkHead(chg, ctx) {\n\
+    const d = ctx.doc || {};\n\
     const span = (side) => {\n\
       const body = chg[side] || '', r = chg[side + 'Range'];\n\
       const n = body ? body.split('\\n').length : 0;\n\
@@ -148420,18 +148398,15 @@ window.FabTraffic = {\n\
       return { at: after ? lineOf(d[side], d[side].slice(0, after).trimEnd().length) : 0, n: 0 };\n\
     };\n\
     const o = span('old'), w = span('new');\n\
-    const near = docFor ? headingAt(w.n ? w.at : o.at, w.n ? 'new' : 'old') : '';\n\
+\n\
+    const [line, which] = w.n ? [w.at, 'new'] : [o.at, 'old'];\n\
+    const sec = ((ctx.heads && ctx.heads[which]) || []).findLast((x) => x.startLine && x.startLine <= line);\n\
+    const near = sec ? '#'.repeat(sec.depth) + ' ' + sec.title : '';\n\
     const num = (x) => x.n === 1 ? String(x.at) : x.at + ',' + x.n;\n\
     return '@@ -' + num(o) + ' +' + num(w) + ' @@' + (near ? ' ' + near : '');\n\
   }\n\
-  function headingAt(line, which) {\n\
-    const secs = (headsFor && headsFor[which]) || [];\n\
-    let best = null;\n\
-    for (const sec of secs) if (sec.startLine && sec.startLine <= line) best = sec;\n\
-    return best ? '#'.repeat(best.depth) + ' ' + best.title : '';\n\
-  }\n\
-  function envelope(chg, i, total) {\n\
-    const a = (docFor && docFor.addr) || {};\n\
+  function envelope(chg, i, total, ctx) {\n\
+    const a = (ctx.doc && ctx.doc.addr) || {};\n\
     const path = a.path || 'document.md';\n\
     const where = a.repo ? a.repo + (a.ref ? '@' + a.ref : '') + ':' + path : path;\n\
     const of = total > 1 ? `, change ${i + 1} of ${total}` : '';\n\
@@ -148443,7 +148418,7 @@ window.FabTraffic = {\n\
       '```diff',\n\
       `--- a/${path}${a.base ? '\\t' + a.base : ''}`,\n\
       `+++ b/${path}${a.ref ? '\\t' + a.ref : ''}`,\n\
-      hunkHead(chg),\n\
+      hunkHead(chg, ctx),\n\
       ...lines(chg.old || '', '-'),\n\
       ...lines(chg.new || '', '+'),\n\
       '```',\n\
@@ -148451,26 +148426,25 @@ window.FabTraffic = {\n\
       'To propose another version, send this block back with its + lines rewritten.',\n\
     ].join('\\n');\n\
   }\n\
-  async function copyText(text, glyph, idle) {\n\
-    try {\n\
-      if (window.io && window.io.copy) await window.io.copy(text);\n\
-      else await navigator.clipboard.writeText(text);\n\
-      if (glyph) glyph.className = 'ph ph-check text-success';\n\
-    } catch { if (glyph) glyph.className = 'ph ph-warning text-warning'; }\n\
-    if (glyph) setTimeout(() => { glyph.className = idle; }, 1400);\n\
+ \n\
+  async function copyText(text, glyph) {\n\
+    const ok = await window.mdDoc.copyText(text);\n\
+    if (glyph) {\n\
+      const idle = glyph.dataset.idle ||= glyph.className;\n\
+      glyph.className = 'ph text-sm ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
+      setTimeout(() => { glyph.className = idle; }, 1400);\n\
+    }\n\
+    return ok;\n\
   }\n\
 \n\
 \n\
 \n\
  \n\
-\n\
-\n\
-  const inlineView = (chg) => {\n\
-    const box = renderMd(chg.new, { contain: false, size: chg.size, front: isFront(chg, 'new') });\n\
+  const inlineView = (chg, ctx) => {\n\
+    const box = renderMd(chg.new, ctx, { contain: false, front: isFront(chg, 'new') });\n\
     if (chg.kind !== 'added') try { mark(box, runs(textOf(chg.old, isFront(chg, 'old')), box.textContent)); }\n\
     catch {   }\n\
-    if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(box, { wrap: true });\n\
-    return dress(box, 'new');\n\
+    return finish(box, ctx);\n\
   };\n\
 \n\
 \n\
@@ -148539,8 +148513,8 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
-  const goneView = (c) => {\n\
-    const box = renderMd(c.old, { size: c.size, front: isFront(c, 'old'), which: 'old' });\n\
+  const goneView = (c, ctx) => {\n\
+    const box = renderMd(c.old, ctx, { front: isFront(c, 'old'), which: 'old' });\n\
     box.classList.add('bg-error/20', 'rounded-[3px]');\n\
     return box;\n\
   };\n\
@@ -148565,8 +148539,8 @@ window.FabTraffic = {\n\
   const VIEWS = {\n\
     inline: inlineView,\n\
     gone: goneView,\n\
-    new: (c) => renderMd(c.new, { size: c.size, front: isFront(c, 'new') }),\n\
-    old: (c) => renderMd(c.old, { size: c.size, front: isFront(c, 'old'), which: 'old' }),\n\
+    new: (c, ctx) => renderMd(c.new, ctx, { front: isFront(c, 'new') }),\n\
+    old: (c, ctx) => renderMd(c.old, ctx, { front: isFront(c, 'old'), which: 'old' }),\n\
   };\n\
 \n\
  \n\
@@ -148576,12 +148550,8 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
  \n\
 \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -148598,7 +148568,7 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
-  function container(chg, i, total) {\n\
+  function container(chg, i, total, ctx) {\n\
     const box = el('section', 'md-diff-change relative grid grid-cols-[minmax(0,1fr)] '\n\
                             + 'rounded-[4px] px-2 -mx-2 py-1 transition-colors duration-200');\n\
     box.dataset.mdDiffChange = String(i);\n\
@@ -148608,13 +148578,8 @@ window.FabTraffic = {\n\
     const front = frontDrawn(chg);\n\
     if (front) box.classList.add('mt-2');\n\
 \n\
- \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
     const modes = chg.kind === 'added' ? ['inline']\n\
                 : chg.kind === 'removed' ? ['gone']\n\
                 : ['old', 'inline', 'new'];\n\
@@ -148731,14 +148696,18 @@ window.FabTraffic = {\n\
     more.innerHTML = '<i class=\"ph ph-dots-three\"></i>';\n\
     more.addEventListener('click', async (ev) => {\n\
       ev.stopPropagation();\n\
+      const copy = (text) => copyText(text).then((ok) => (ok ? 'Copied' : 'Copy failed'));\n\
+      const diff = envelope(chg, i, total, ctx);\n\
       const items = [\n\
-        { icon: 'ph-git-diff', label: 'Copy change as diff', run: () => { copyText(envelope(chg, i, total)); return 'Copied'; } },\n\
-        ...(chg.new ? [{ icon: 'ph-copy', label: 'Copy new text', run: () => { copyText(chg.new); return 'Copied'; } }] : []),\n\
+        { icon: 'ph-git-diff', label: 'Copy change as diff', run: () => copy(diff) },\n\
+        ...(chg.new ? [{ icon: 'ph-copy', label: 'Copy new text', run: () => copy(chg.new) }] : []),\n\
       ];\n\
-      if (!window.rowMenu && window.gh) await window.gh.load('kits/row-menu.js').catch(() => {});\n\
+      if (!window.rowMenu && window.gh) {\n\
+        await window.gh.load('kits/row-menu.js').catch((e) => window.__note?.(e, { where: 'A change\\'s menu', why: 'the diff is copied without it' }));\n\
+      }\n\
       const r = more.getBoundingClientRect();\n\
       if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, items });\n\
-      else copyText(envelope(chg, i, total));\n\
+      else copyText(diff, more.firstElementChild);\n\
     });\n\
     box.append(more);\n\
 \n\
@@ -148750,9 +148719,9 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-    const said = noteFor ? noteFor(chg, i) : null;\n\
-    const acts = actionsFor ? (actionsFor(chg, i) || []) : [];\n\
-    const signed = signFor ? signFor(chg, i) : null;\n\
+    const said = ctx.note ? ctx.note(chg, i) : null;\n\
+    const acts = (ctx.actions && ctx.actions(chg, i)) || [];\n\
+    const signed = ctx.sign ? ctx.sign(chg, i) : null;\n\
     let note = null, bar = null, sign = null;\n\
     if (said || acts.length || signed) box.classList.add('group/chg');\n\
     if (said) {\n\
@@ -148823,20 +148792,7 @@ window.FabTraffic = {\n\
     let live = false;\n\
     const mine = () => live && box.dispatchEvent(\n\
       new CustomEvent('md-diff:here', { bubbles: true, detail: { at: i } }));\n\
- \n\
-\n\
-\n\
-    idx.onclick = (ev) => {\n\
-      live = true; mine();\n\
-      const items = menuFor ? menuFor(chg, i) : null;\n\
-      if (items && items.length && window.rowMenu) {\n\
-        ev.stopPropagation();\n\
-        const r = idx.getBoundingClientRect();\n\
-        window.rowMenu.open({ x: r.left, y: r.bottom + 4, items });\n\
-      }\n\
-    };\n\
- \n\
-\n\
+    idx.onclick = () => { live = true; mine(); };\n\
 \n\
 \n\
     box.addEventListener('pointerdown', () => { live = true; mine(); });\n\
@@ -148875,7 +148831,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
       deck = window.swipeDeck.core(modes.length, (n, slide) => {\n\
-        slide.append(VIEWS[modes[n]](chg));\n\
+        slide.append(VIEWS[modes[n]](chg, ctx));\n\
       }, { slideScroll: false, innerClass: 'w-full', slideClass: '',\n\
 \n\
  \n\
@@ -148890,25 +148846,8 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
  \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
  \n\
 \n\
@@ -148998,12 +148937,9 @@ window.FabTraffic = {\n\
       for (const [which, md] of cols) {\n\
         const col = el('div', 'min-w-0 rounded-[3px] px-1.5 py-1 ring-1 '\n\
                             + (which === 'old' ? RING.old : RING.new));\n\
-        const body = renderMd(md, { contain: false, size: chg.size, front: isFront(chg, which) });\n\
- \n\
- \n\
+        const body = renderMd(md, ctx, { contain: false, front: isFront(chg, which) });\n\
         if (pair) { try { mark(body, pair, which); } catch {   } }\n\
-        if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(body, { wrap: true });\n\
-        dress(body, which);\n\
+        finish(body, ctx, which);\n\
  \n\
  \n\
         col.append(el('div', 'text-[10px] leading-none opacity-40 pb-1 text-right', which), body);\n\
@@ -149050,27 +148986,21 @@ window.FabTraffic = {\n\
 \n\
 \n\
   async function render(host, oldMd, newMd, opts = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.swipeDeck) await load('kits/swipe-deck.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
+    await need(true);\n\
+    const doc = { old: String(oldMd || ''), new: String(newMd || ''), addr: opts.addr || {} };\n\
+    const { split: cut } = window.mdDoc || {};\n\
+    const ctx = { size: opts.size, note: opts.note, actions: opts.actions, sign: opts.sign, doc,\n\
+                  heads: cut && !opts.rows ? { new: cut(doc.new), old: cut(doc.old) } : null };\n\
 \n\
-    bodySize = opts.size || null;\n\
-    menuFor = typeof opts.menu === 'function' ? opts.menu : null;\n\
-    noteFor = typeof opts.note === 'function' ? opts.note : null;\n\
-    actionsFor = typeof opts.actions === 'function' ? opts.actions : null;\n\
-    signFor = typeof opts.sign === 'function' ? opts.sign : null;\n\
-    headsFor = window.mdDoc && window.mdDoc.split && !opts.rows\n\
-      ? { new: window.mdDoc.split(String(newMd || '')), old: window.mdDoc.split(String(oldMd || '')), addr: opts.addr || {} }\n\
-      : null;\n\
+    host.__mdDiffOff?.abort();\n\
+    host.__mdDiffOff = new window.AbortController();\n\
+    const { signal } = host.__mdDiffOff;\n\
  \n\
 \n\
     const split = opts.rows ? { rows: true } : {};\n\
-    const seq = opts.group ? groups(oldMd, newMd, split).map((s) => (Array.isArray(s) ? merged(s) : s)) : align(oldMd, newMd, split);\n\
+    const seq = opts.group ? groups(doc.old, doc.new, split).map((s) => (Array.isArray(s) ? merged(s, doc.old, doc.new) : s))\n\
+      : align(doc.old, doc.new, split);\n\
     const changed = seq.filter((s) => s.kind !== 'same');\n\
-    docFor = { old: String(oldMd || ''), new: String(newMd || ''), addr: opts.addr || {} };\n\
 \n\
  \n\
     { let o = 0, w = 0;\n\
@@ -149083,12 +149013,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -149120,20 +149044,10 @@ window.FabTraffic = {\n\
 \n\
  \n\
     const controls = el('div', 'flex items-center gap-2 text-[11px] leading-none select-none');\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
+ \n\
     const where = el('span', 'opacity-40 tabular-nums text-right shrink-0');\n\
  \n\
  \n\
@@ -149150,14 +149064,7 @@ window.FabTraffic = {\n\
     });\n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
-\n\
     const step = el('button', 'btn btn-ghost btn-xs btn-circle shrink-0 -ml-1');\n\
     step.innerHTML = '<i class=\"ph ph-arrow-down text-sm\"></i>';\n\
     step.dataset.titleTip = 'Next change';\n\
@@ -149165,7 +149072,7 @@ window.FabTraffic = {\n\
     step.addEventListener('click', () => goto(ci + 1));\n\
     if (changed.length) controls.append(step);\n\
     if (changed.length) where.style.minWidth = (String(changed.length).length * 2 + 3) + 'ch';\n\
-    if (opts.readout !== false) controls.append(where);\n\
+    controls.append(where);\n\
 \n\
  \n\
  \n\
@@ -149174,9 +149081,6 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -149186,12 +149090,13 @@ window.FabTraffic = {\n\
     spot.dataset.titleTip = 'Highlight every change';\n\
     spot.setAttribute('aria-label', 'Highlight every change');\n\
     spot.setAttribute('aria-pressed', 'false');\n\
-    const relight = () => {\n\
-      for (const b of boxes) b.el.classList.toggle(SEL, lit || boxes.indexOf(b) === ci);\n\
+    const paintSelection = () => boxes.forEach((b, n) => b.el.classList.toggle(SEL, lit || n === ci));\n\
+    spot.addEventListener('click', () => {\n\
+      lit = !lit;\n\
+      paintSelection();\n\
       spot.classList.toggle('btn-active', lit);\n\
       spot.setAttribute('aria-pressed', String(lit));\n\
-    };\n\
-    spot.addEventListener('click', () => { lit = !lit; relight(); });\n\
+    });\n\
     if (changed.length) controls.append(spot);\n\
     controls.append(lay);\n\
 \n\
@@ -149199,30 +149104,18 @@ window.FabTraffic = {\n\
  \n\
 \n\
     const movers = [];\n\
-    const onMove = (cb) => { movers.push(cb); cb(position()); return () => {}; };\n\
+    const onMove = (cb) => { movers.push(cb); cb(position()); };\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
-\n\
 \n\
     if (changed.length && opts.controls) {\n\
       opts.controls.append(controls);\n\
     } else if (changed.length && opts.strip !== false) {\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -149245,13 +149138,13 @@ window.FabTraffic = {\n\
       band.append(node);\n\
     };\n\
     for (const s of seq) {\n\
-      if (s.kind === 'same') { put(renderMd(s.new, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
-      const c = container(s, boxes.length, changed.length);\n\
+      if (s.kind === 'same') { put(renderMd(s.new, ctx, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
+      const c = container(s, boxes.length, changed.length, ctx);\n\
       boxes.push(c);\n\
       put(c.el, frontDrawn(s));\n\
     }\n\
 \n\
-    let layout = opts.layout === 'side' ? 'side' : 'swipe';\n\
+    let layout;\n\
     const setLayout = (k) => {\n\
       layout = k;\n\
       layBtns.forEach((b) => {\n\
@@ -149288,9 +149181,9 @@ window.FabTraffic = {\n\
  \n\
     const SEL = 'bg-[color-mix(in_oklab,var(--color-warning)_8%,transparent)]';\n\
     let ci = -1;\n\
-    const mark = () => {\n\
+    const showSelection = () => {\n\
+      paintSelection();\n\
       boxes.forEach((b, n) => {\n\
-        b.el.classList.toggle(SEL, lit || n === ci);\n\
 \n\
  \n\
 \n\
@@ -149304,29 +149197,14 @@ window.FabTraffic = {\n\
     };\n\
     host.addEventListener('md-diff:here', (e) => {\n\
       const at = e.detail && e.detail.at;\n\
-      if (typeof at === 'number' && at !== ci) { ci = at; mark(); }\n\
-    });\n\
+      if (typeof at === 'number' && at !== ci) { ci = at; showSelection(); }\n\
+    }, { signal });\n\
     const goto = (i) => {\n\
       if (!boxes.length) return;\n\
       ci = (i + boxes.length) % boxes.length;\n\
-      mark();\n\
+      showSelection();\n\
       boxes[ci].el.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\
     };\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-    host.addEventListener('md-diff:jump', (e) => {\n\
-      const d = (e.detail && e.detail.d) || 1;\n\
-      goto(ci + (d < 0 ? -1 : 1));\n\
-    });\n\
 \n\
  \n\
 \n\
@@ -149340,37 +149218,13 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
       if (!host.contains(e.target)) return;\n\
       if (e.target.closest('.md-diff-change') || controls.contains(e.target)) return;\n\
       ci = -1;\n\
-      mark();\n\
+      showSelection();\n\
     };\n\
-    document.addEventListener('pointerdown', away, true);\n\
+    document.addEventListener('pointerdown', away, { capture: true, signal });\n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
  \n\
  \n\
 \n\
@@ -149420,10 +149274,10 @@ window.FabTraffic = {\n\
       e.stopPropagation();\n\
       boxes[ci].step(d);\n\
     };\n\
-    document.addEventListener('keydown', keys, true);\n\
+    document.addEventListener('keydown', keys, { capture: true, signal });\n\
 \n\
-    setLayout(layout);\n\
-    mark();\n\
+    setLayout('swipe');\n\
+    showSelection();\n\
 \n\
     return { count: changed.length, goto, next: () => goto(ci + 1), prev: () => goto(ci - 1),\n\
              controls, onMove, get position() { return position(); },\n\
@@ -149435,19 +149289,10 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
-  async function inline(oldMd, newMd, o = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-    const before = bodySize, heads = headsFor, doc = docFor;\n\
-    docFor = null;\n\
-    bodySize = o.size || null;\n\
+  async function inline(oldMd, newMd) {\n\
+    await need();\n\
 \n\
-    headsFor = null;\n\
-    try { return inlineView({ old: String(oldMd || ''), new: String(newMd || '') }); }\n\
-    finally { bodySize = before; headsFor = heads; docFor = doc; }\n\
+    return inlineView({ old: String(oldMd || ''), new: String(newMd || '') }, {});\n\
   }\n\
 \n\
 \n\
@@ -149458,30 +149303,15 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
-  async function one(oldMd, newMd, o = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.swipeDeck) await load('kits/swipe-deck.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-    const held = [menuFor, noteFor, actionsFor, signFor, docFor];\n\
-    docFor = null;\n\
- \n\
- \n\
-\n\
-    headsFor = null;\n\
-    menuFor = noteFor = actionsFor = signFor = null;\n\
-    try {\n\
-      const c = container({ kind: 'changed', old: String(oldMd || ''), new: String(newMd || ''),\n\
-                            size: o.size || null }, 0, 1);\n\
-      c.build('swipe');\n\
-      c.el.querySelector('.md-diff-idx')?.classList.add('hidden');\n\
+  async function one(oldMd, newMd) {\n\
+    await need(true);\n\
+    const c = container({ kind: 'changed', old: String(oldMd || ''), new: String(newMd || '') }, 0, 1, {});\n\
+    c.build('swipe');\n\
+    c.el.querySelector('.md-diff-idx').classList.add('hidden');\n\
 \n\
  \n\
-      c.el.__mdDiff = c;\n\
-      return c.el;\n\
-    } finally { [menuFor, noteFor, actionsFor, signFor, docFor] = held; }\n\
+    c.el.__mdDiff = c;\n\
+    return c.el;\n\
   }\n\
 \n\
 \n\
@@ -149568,14 +149398,8 @@ window.FabTraffic = {\n\
   };\n\
 \n\
   async function redline(host, oldMd, newMd, opts = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    let html = typeof opts.html === 'function' ? opts.html : null;\n\
-    if (!html) {\n\
-      const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-      if (!window.GuideRender) await load('kits/guide-render.js');\n\
-      if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-      html = (md) => window.GuideRender.render(md, {}).html;\n\
-    }\n\
+    const html = opts.html || ((md) => window.GuideRender.render(md, {}).html);\n\
+    await (opts.html ? needDiff() : need());\n\
     const doc = host.ownerDocument || document;\n\
     const view = doc.defaultView || window;\n\
  \n\
@@ -149762,7 +149586,7 @@ window.FabTraffic = {\n\
 \n\
     const first = host.firstElementChild;\n\
     if (first && first.dataset.mdRedline && first.tagName === 'DIV') first.classList.add('[&>:first-child]:mt-0!');\n\
-    if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(host);\n\
+    window.mdDoc?.contain?.(host);\n\
 \n\
 \n\
  \n\
@@ -149940,16 +149764,22 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-  const merged = (g) => {\n\
+ \n\
+  const merged = (g, a, b) => {\n\
     if (g.length === 1) return g[0];\n\
     const olds = g.filter((e) => e.oldRange).sort((x, y) => x.oldRange.start - y.oldRange.start);\n\
     const news = g.filter((e) => e.newRange);\n\
+    const stretch = (side, list, whole) => {\n\
+      if (!list.length) return { [side]: '' };\n\
+      const { start } = list[0][side + 'Range'], last = list[list.length - 1][side + 'Range'];\n\
+      return { [side]: whole.slice(start, last.end).replace(/\\s+$/, ''), [side + 'Range']: { ...last, start } };\n\
+    };\n\
 \n\
 \n\
     const front = { old: !!olds.length && olds.every((e) => isFront(e, 'old')),\n\
                     new: !!news.length && news.every((e) => isFront(e, 'new')) };\n\
     return { kind: !olds.length ? 'added' : !news.length ? 'removed' : 'changed',\n\
-             old: olds.map((e) => e.old).join('\\n\\n'), new: news.map((e) => e.new).join('\\n\\n'), entries: g,\n\
+             ...stretch('old', olds, a), ...stretch('new', news, b), entries: g,\n\
              ...(front.old || front.new ? { front } : {}) };\n\
   };\n\
 \n\
@@ -150000,7 +149830,11 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
+ \n\
 \n\
+\n\
+\n\
+ \n\
 \n\
 \n\
  \n\
@@ -150026,7 +149860,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
  \n\
 \n\
@@ -150036,7 +149869,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -150125,7 +149957,8 @@ window.FabTraffic = {\n\
         } catch (e) {   }\n\
         done(window.Prism);\n\
       };\n\
-      sc.onerror = () => done(null);\n\
+ \n\
+      sc.onerror = () => { prismAsked = null; sc.remove(); done(null); };\n\
       document.head.append(sc);\n\
     });\n\
     return prismAsked;\n\
@@ -150186,12 +150019,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -150240,10 +150068,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-\n\
- \n\
-  const CONTAIN_OPTS = (o) => ({ wrap: o.wrap });\n\
-\n\
   function contain(root, o = {}) {\n\
     if (!root) return root;\n\
     for (const t of root.querySelectorAll('table')) {\n\
@@ -150422,13 +150246,14 @@ window.FabTraffic = {\n\
     const relative = [...root.querySelectorAll('a[href]')]\n\
       .some((a) => !/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(a.getAttribute('href')));\n\
     if (!relative) return 0;\n\
-    let paths, folders;\n\
-    try {\n\
-      const gh = new window.GH({ token: window.TOKEN, repo, ref });\n\
-      const res = await gh.req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
-      paths = new Set((res.tree || []).map((t) => t.path));\n\
-      folders = new Set((res.tree || []).filter((t) => t.type === 'tree').map((t) => t.path));\n\
-    } catch { return 0; }\n\
+    const read = () => new window.GH({ token: window.TOKEN, repo, ref }).req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
+    const kept = (e) => window.__note?.(e, { where: 'kits/md-doc.js', why: 'Links to files the list of ' + repo + ' did not show stay as written' });\n\
+    let tree;\n\
+    try { tree = await (window.__job ? window.__job('Document: find its links', { cause: 'arrival' }, read) : read()); }\n\
+    catch (e) { kept(e); return 0; }\n\
+    if (tree.truncated) kept(new Error('GitHub cut the list of files short'));\n\
+    const paths = new Set(tree.tree.map((t) => t.path));\n\
+    const folders = new Set(tree.tree.filter((t) => t.type === 'tree').map((t) => t.path));\n\
     if (!root.isConnected) return 0;\n\
     const at = (p) => repo + '@' + ref + ':' + p;\n\
     linkRepoFiles(root, {\n\
@@ -150450,10 +150275,12 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
+ \n\
   const slugify = (s) => String(s || '').trim().toLowerCase()\n\
-    .replace(/[^\\w\\- ]+/g, '').replace(/\\s+/g, '-');\n\
+    .replace(/[^\\p{L}\\p{N}\\s_-]/gu, '').replace(/\\s/g, '-');\n\
+\n\
+  const plain = (toks) => toks.map((t) => (t.type === 'html' ? '' : t.tokens ? plain(t.tokens) : t.text || '')).join('');\n\
 \n\
  \n\
  \n\
@@ -150481,7 +150308,7 @@ window.FabTraffic = {\n\
       const start = i >= 0 ? i : at;\n\
       if (i >= 0) at = i + raw.length;\n\
       else at = at + raw.length;\n\
-      if (t.type === 'heading') out.push({ depth: t.depth, title: String(t.text || '').trim(), start });\n\
+      if (t.type === 'heading') out.push({ depth: t.depth, title: String(t.text || '').trim(), slug: slugify(plain(t.tokens || [t])), start });\n\
     }\n\
     return out;\n\
   }\n\
@@ -150505,6 +150332,14 @@ window.FabTraffic = {\n\
     const heads = headings(src);\n\
     if (!heads.length) return [];\n\
     const lineAt = lineIndex(src);\n\
+ \n\
+    const used = new Map();\n\
+    const once = (slug) => {\n\
+      let out = slug;\n\
+      while (used.has(out)) { used.set(slug, used.get(slug) + 1); out = slug + '-' + used.get(slug); }\n\
+      used.set(out, 0);\n\
+      return out;\n\
+    };\n\
     return heads.map((h, k) => {\n\
  \n\
  \n\
@@ -150519,7 +150354,7 @@ window.FabTraffic = {\n\
         index: k,\n\
         depth: h.depth,\n\
         title: h.title,\n\
-        slug: slugify(h.title),\n\
+        slug: once(h.slug),\n\
         raw,\n\
         start: h.start,\n\
         end: h.start + raw.length,\n\
@@ -150569,14 +150404,13 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
-\n\
 \n\
  \n\
  \n\
 \n\
  \n\
   const FRONTMATTER = /^---[ \\t]*\\r?\\n([A-Za-z0-9_.-]+:[\\s\\S]*?)\\r?\\n---[ \\t]*(?:\\r?\\n|$)/;\n\
+  const withoutFront = (source) => String(source ?? '').replace(FRONTMATTER, '');\n\
  \n\
   const fenced = (source) => String(source ?? '').replace(FRONTMATTER, (_, yaml) => '```\\n' + yaml + '\\n```\\n');\n\
   const markYaml = (box, src) => {\n\
@@ -150595,18 +150429,11 @@ window.FabTraffic = {\n\
     const bare = o.proseClass === '' || o.proseClass === null;\n\
     const box = el('div', { class: bare ? null : (o.proseClass || PROSE), html: out });\n\
     markYaml(box, source);\n\
-    contain(box, CONTAIN_OPTS(o));\n\
+    contain(box, o);\n\
     return bare ? box.innerHTML : box.outerHTML;\n\
   }\n\
 \n\
-\n\
-\n\
  \n\
- \n\
-\n\
- \n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -150622,8 +150449,11 @@ window.FabTraffic = {\n\
  \n\
   if (!window.srcDoc && ghRef) ghRef.load('kits/src-doc.js').catch(() => {});\n\
   const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
+    try {\n\
+      if (window.io?.copy) return await window.io.copy(text);\n\
+      await navigator.clipboard.writeText(text);\n\
+      return true;\n\
+    } catch { return false; }\n\
   };\n\
 \n\
 \n\
@@ -150645,13 +150475,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -150737,12 +150560,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -150812,8 +150629,6 @@ window.FabTraffic = {\n\
   }\n\
 \n\
 \n\
- \n\
- \n\
 \n\
   const TOOL = 'md-sec-tool inline-flex items-center justify-center size-7 pointer-coarse:size-8 '\n\
              + 'rounded-field text-base-content/40 hover:text-base-content/80 hover:bg-base-200 '\n\
@@ -150862,20 +150677,18 @@ window.FabTraffic = {\n\
       pen.dataset.mdPinned = '';\n\
     }\n\
     tool('copy', 'ph-copy', 'Copy this section', async (b) => {\n\
-      const text = payload(sec, addr);\n\
-      const ok = await copyText(text);\n\
+      const ok = await copyText(payload(sec, addr));\n\
       flash(b, ok ? 'ph-check' : 'ph-warning', ok ? 'text-success' : 'text-warning');\n\
-      if (ok && typeof o.onCopy === 'function') o.onCopy(text, sec);\n\
     });\n\
     if (window.Annotate && window.Annotate.noteSection) {\n\
       tool('note', 'ph-note-pencil', 'Note this section', (b) => {\n\
 \n\
+ \n\
 \n\
 \n\
- \n\
- \n\
+\n\
         try {\n\
-          if (!window.Annotate.enabled) window.Annotate.enable({ doc: headEl.ownerDocument });\n\
+          if (!window.Annotate.enabled || window.Annotate.parked) window.Annotate.enable({ doc: headEl.ownerDocument });\n\
           if (!window.Annotate.noteSection(headEl)) flash(b, 'ph-warning', 'text-warning');\n\
         } catch { flash(b, 'ph-warning', 'text-warning'); }\n\
       });\n\
@@ -150900,10 +150713,12 @@ window.FabTraffic = {\n\
   function enhance(box, source, o = {}) {\n\
     if (!box) return { box: null, sections: [] };\n\
     const src = String(source ?? '');\n\
-    contain(box, CONTAIN_OPTS(o));\n\
+    contain(box, o);\n\
+    const full = String(o.full ?? o.edit?.full ?? src);\n\
+    const above = full.endsWith(src) ? full.slice(0, full.length - src.length).split('\\n').length - 1 : 0;\n\
     let sections = [];\n\
     if (o.sections !== false) {\n\
-      sections = split(src);\n\
+      sections = split(src).map((x) => ({ ...x, startLine: x.startLine + above, endLine: x.endLine + above }));\n\
 \n\
 \n\
  \n\
@@ -150916,13 +150731,11 @@ window.FabTraffic = {\n\
         if (heads[i].hasAttribute('data-md-section')) continue;\n\
         heads[i].setAttribute('data-md-section', String(i));\n\
         heads[i].id = heads[i].id || sec.slug;\n\
-        if (o.copy !== false) heads[i].append(sectionControl(sec, heads[i], o));\n\
+        heads[i].append(sectionControl(sec, heads[i], o));\n\
       }\n\
     }\n\
  \n\
 \n\
-\n\
- \n\
     declare(box, { addr: o.addr || {}, sections, source: src });\n\
     return { box, sections };\n\
   }\n\
@@ -150941,8 +150754,6 @@ window.FabTraffic = {\n\
     markYaml(box, source);\n\
  \n\
  \n\
- \n\
-\n\
  \n\
 \n\
  \n\
@@ -151030,7 +150841,7 @@ window.FabTraffic = {\n\
   }\n\
 \n\
   window.mdDoc = {\n\
-    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef,\n\
+    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef, copyText, withoutFront,\n\
                    linkRepoFiles, linkInRepo, repoPath, chain, children, stats, headOf, _slugify: slugify };\n\
 })();\n\
 ",
@@ -152255,9 +152066,6 @@ window.FabTraffic = {\n\
  \n\
   const SHA_REF = /^[0-9a-f]{7,40}$/i;\n\
   const editableRef = (ref) => !!ref && !SHA_REF.test(ref);\n\
-  const slugify = (s) => (window.mdDoc && window.mdDoc._slugify)\n\
-    ? window.mdDoc._slugify(s)\n\
-    : String(s || '').trim().toLowerCase().replace(/[^\\w\\- ]+/g, '').replace(/\\s+/g, '-');\n\
   const token = () => {\n\
     try { return (window.ghAuth && window.ghAuth.resolve && window.ghAuth.resolve()) || ''; }\n\
     catch { return ''; }\n\
@@ -152360,8 +152168,9 @@ window.FabTraffic = {\n\
         out.push({ id: 'level', level: 'warn', at: [0],\n\
                    text: 'Heading level ' + '#'.repeat(was.depth) + ' becomes ' + '#'.repeat(now.depth) });\n\
       }\n\
-      const from = slugify(was.title), to = slugify(now.title);\n\
-      if (from !== to) {\n\
+      const slugOf = (t) => window.mdDoc.split(t)[0]?.slug || '';\n\
+      const from = sec.slug, to = slugOf(next);\n\
+      if (slugOf(before) !== to) {\n\
         out.push({ id: 'anchor', level: 'warn', slug: from, at: [0],\n\
                    text: 'Anchor #' + from + ' becomes #' + to });\n\
         const n = o.body ? countAnchor(o.body, from) : 0;\n\
@@ -152485,11 +152294,6 @@ window.FabTraffic = {\n\
   const icon = (name, cls = '') => el('i', { class: 'ph ' + name + ' ' + cls });\n\
   const spin = () => el('span', { class: 'loading loading-spinner loading-xs' });\n\
 \n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
-\n\
 \n\
  \n\
  \n\
@@ -152543,7 +152347,6 @@ window.FabTraffic = {\n\
     const body = String((box.__srcDoc && box.__srcDoc.source) ?? '');\n\
     const full = String((edit && edit.full) ?? body);\n\
     const at = offsetOf(full, body);\n\
-    const fileLine = (at > 0 ? full.slice(0, at).split('\\n').length - 1 : 0) + sec.startLine;\n\
 \n\
 \n\
  \n\
@@ -152586,7 +152389,7 @@ window.FabTraffic = {\n\
       if (gen) { letGo(); refuse('Generated file. ' + gen.why); return; }\n\
       const write = () => {\n\
         content.replaceChildren(spin());\n\
-        mount({ sec, addr, full, at, body, fileLine, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
+        mount({ sec, addr, full, at, body, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
       };\n\
 \n\
  \n\
@@ -152596,7 +152399,7 @@ window.FabTraffic = {\n\
         const kept = drafts.get(aside);\n\
         if (!kept) return write();\n\
         letGo();\n\
-        const copy = button('Copy it', async () => { copy.textContent = await copyText(kept.raw) ? 'Copied' : 'Not copied'; });\n\
+        const copy = button('Copy it', async () => { copy.textContent = await window.mdDoc.copyText(kept.raw) ? 'Copied' : 'Not copied'; });\n\
         say('ph-clock-counter-clockwise', 'A draft of an earlier version of this section is kept', copy,\n\
           button('Discard it', () => { drafts.drop(aside); write(); }), button('Edit the current text', write, 'btn-primary'));\n\
       };\n\
@@ -152794,7 +152597,7 @@ window.FabTraffic = {\n\
     const bodyAfter = (text) => place(s.body, 0, sec, text);\n\
     const api = {\n\
       name: V === BASIC ? 'basic' : name,\n\
-      sec, addr, title: sec.title, depth: sec.depth, fileLine: s.fileLine,\n\
+      sec, addr, title: sec.title, depth: sec.depth, fileLine: sec.startLine,\n\
       original: sec.raw, initial, restored, panel, content,\n\
  \n\
  \n\
@@ -152806,7 +152609,7 @@ window.FabTraffic = {\n\
           else drafts.put(key, { raw: text, base: sec.raw, at: Date.now() });\n\
         }, 400);\n\
       },\n\
-      check: (text) => checks(sec, text, { body: bodyAfter(text), line: s.fileLine }),\n\
+      check: (text) => checks(sec, text, { body: bodyAfter(text), line: sec.startLine }),\n\
 \n\
       checkAsync: (text) => Promise.all(asyncJobs(s, text, bodyAfter(text), api.check(text)).map(j => j.done)),\n\
       changed: (text) => changedLines(sec.raw, text),\n\
@@ -152858,7 +152661,7 @@ window.FabTraffic = {\n\
     if (document.querySelector('dialog[data-md-edit-sheet]')) return;\n\
     const next = handle.text();\n\
     const newBody = place(s.body, 0, sec, next);\n\
-    const found = checks(sec, next, { body: newBody, line: s.fileLine });\n\
+    const found = checks(sec, next, { body: newBody, line: sec.startLine });\n\
     const same = found.some(c => c.id === 'same');\n\
     const delta = changedLines(sec.raw, next);\n\
 \n\
@@ -152914,7 +152717,7 @@ window.FabTraffic = {\n\
     dlg.addEventListener('close', () => dlg.remove());\n\
     back.addEventListener('click', () => dlg.close());\n\
     copy.addEventListener('click', async () => {\n\
-      const ok = await copyText(reviewText(sec, next, addr));\n\
+      const ok = await window.mdDoc.copyText(reviewText(sec, next, addr));\n\
       copy.firstElementChild.className = 'ph ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
     });\n\
 \n\
@@ -152948,7 +152751,7 @@ window.FabTraffic = {\n\
       dlg.close();\n\
       handle.unmount();\n\
       drafts.drop(s.key);\n\
-      await landed(s, next, res);\n\
+      await landed(s, res);\n\
     });\n\
   }\n\
 \n\
@@ -153013,7 +152816,10 @@ window.FabTraffic = {\n\
     const { addr } = s;\n\
     const url = hub() ? hub().blob(addr.repo, addr.ref, addr.path) : '#';\n\
     const copyMine = el('button', { type: 'button', class: 'btn btn-sm' }, icon('ph-copy'), el('span', { text: 'Copy my section' }));\n\
-    copyMine.addEventListener('click', async () => { await copyText(next); copyMine.firstElementChild.className = 'ph ph-check text-success'; });\n\
+    copyMine.addEventListener('click', async () => {\n\
+      const ok = await window.mdDoc.copyText(next);\n\
+      copyMine.firstElementChild.className = 'ph ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
+    });\n\
     return el('div', { class: 'rounded-box border border-warning/40 bg-warning/10 p-2' },\n\
       el('div', { class: 'flex items-start gap-2' }, icon('ph-git-diff', 'text-warning mt-0.5'),\n\
         el('span', { text: out.conflict === 'busy'\n\
@@ -153079,19 +152885,18 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-  async function landed(s, next, out) {\n\
+  async function landed(s, out) {\n\
     const { sec, addr, at, edit, rerender, close } = s;\n\
     close();\n\
     if (edit && !out.branch) edit.full = out.text;\n\
-    const FM = /^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n/;\n\
-    const newBody = at > 0 ? out.text.replace(FM, '') : out.text;\n\
+    const newBody = at > 0 ? window.mdDoc.withoutFront(out.text) : out.text;\n\
     let shown = false;\n\
     if (edit && typeof edit.onSaved === 'function' && !out.branch) {\n\
       try { shown = !!(await edit.onSaved(out.text, { sha: out.res.content.sha, commit: out.res.commit })); }\n\
       catch { shown = false; }\n\
     }\n\
     if (!shown && !out.branch && typeof rerender === 'function') rerender(newBody);\n\
-    const slug = slugify(heading(next)?.title || sec.title);\n\
+    const slug = (window.mdDoc.split(newBody)[sec.index] || sec).slug;\n\
     setTimeout(() => {\n\
       const h = document.getElementById(slug);\n\
       if (h) h.scrollIntoView({ block: 'start' });\n\
