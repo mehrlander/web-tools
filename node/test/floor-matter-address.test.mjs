@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { floorPartFiles } from '../build/floor-anatomy.mjs';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, withReads } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 
 test('the shell reads, keeps and moves &floor.matter= beside ?floor=matters', async () => {
@@ -50,7 +50,7 @@ test('the shell reads, keeps and moves &floor.matter= beside ?floor=matters', as
 });
 
 test('Matters.page names the app address, standalone the page; one and some read only what one matter needs', async () => {
-  const win = { TOKEN: 't' };
+  const win = withReads({ TOKEN: 't' });
   const reads = [];
   const FILES = {
     'matters/m1.json': { schema: 'matter/1', id: 'm1', title: 'One', why: 'Why', status: 'open', created: '2026-12-01', updated: '2026-12-02', sessions: ['aaaa1111'], releases: [{ id: 'aaaa1111-a' }] },

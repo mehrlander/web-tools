@@ -102,5 +102,6 @@ docs/floor-anatomy.csv               edit=regenerated linguist-generated
 docs/view-models.csv                 edit=regenerated linguist-generated
 data/comments/web-tools.json         edit=regenerated linguist-generated
 data/code-map/web-tools.json         edit=regenerated linguist-generated
+docs/dropped-reads.csv               edit=regenerated linguist-generated
 plugins/h/skills/**                   edit=regenerated linguist-generated
 data/skill-flows/**                  edit=regenerated linguist-generated

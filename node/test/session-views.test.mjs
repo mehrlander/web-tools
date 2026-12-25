@@ -25,6 +25,7 @@ window.chatRender = { ready: async () => {} };
 window.readAloud = {};
 window.TitleTip = {};
 window.marked = { parse: (t) => '<p>' + t + '</p>' };
+window.DOMPurify = { sanitize: (h) => h };
 for (const file of ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/session-render.js',
                     'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js']) {
   new window.Function('window', readFileSync(path.join(repoRoot, file), 'utf8'))(window);

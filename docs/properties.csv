@@ -362,6 +362,7 @@ peeves,sessions,recorded,,value,column,yes,,,value,"roughly how many recorded se
 peeves,status,recorded,,value,column,yes,active;guidance,,label,active peeves appear in one list; guidance is contextual; merged rows inherit their target status
 peeves,merged_into,recorded,,counted,column,yes,,peeves,locator,"the retained peeve ID that receives examples, references and evidence from this row; a merged row stays available by its original ID"
 css-baseline,declarations,computed,python/css-blocks.py,value,column,yes,,,value,the most unexempt hand-written declarations the file may carry; --write lowers it to the measurement and never raises it
+dropped-reads,dropped,computed,node/build/dropped-reads.mjs,value,column,yes,,,value,"the most catches that drop a failed read the file may hold; the commit hook lowers it to the count, and it is never raised"
 icon-families,group,recorded,,value,column,yes,drawn;phosphor;emoji,,label,"how the family's icons are made: an SVG drawn for the estate, a Phosphor glyph named by its class, or an emoji"
 icon-families,label,recorded,,value,column,yes,,,value,the family name a reader sees
 icon-families,source,recorded,,value,column,yes,,,locator,"the file or folder that declares the family's members: a CSV, a folder of SVG files, one SVG, the .web-tools.json that declares them, or the code holding a literal table"
