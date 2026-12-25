@@ -124960,7 +124960,9 @@
 ["header",[
 "Alpine's load: pinned, parallel, ordered, and preloaded by the app shell at",
 "the same addresses (a preload at another address is a second download)."
-],[],[]]
+],[],[]],
+
+["comment","The scripts the bundle inserts, in a page that has Alpine or not.",[],[]]
 ]],
 ["node/test/alpine-teardown.mjs",[
 ["header",[
@@ -131273,7 +131275,12 @@
 "parse a registry with the same code."
 ],[],[]],
 
-["comment","The shape of the copies: a character loop that toggles on a double quote.",[],[]]
+["comment","Counts a line's fields and reads none.",[],[]],
+
+["comment",[
+"The shape of the copies: a character loop that toggles on a double quote,",
+"under the usual names or on the line that compares with one."
+],[],[]]
 ]],
 ["node/test/data-payload.test.mjs",[
 ["header",[
@@ -140054,9 +140061,9 @@
 "reader, one row per tint, glyph and badge. The Map's FAB tab renders every",
 "row, and docs/fab.md points there rather than restating it.",
 "",
-"A live row is held to the FAB's own markup in lib/alpineComponents/fab.js,",
-"in both directions: its glyph, its colour and its corner must be what the",
-"markup draws, and every glyph the markup draws must have a live row, so a",
+"A live row is held to the FAB in both directions: put in the row's state, the",
+"mounted launcher must draw its glyph, colour and corner, and every glyph the",
+"markup in lib/alpineComponents/fab.js draws must have a live row, so a",
 "signal cannot be added to the FAB, or built from a proposal, without the",
 "table saying what it means. A proposed row is held only to its shape: a",
 "Phosphor class that exists, or a drawn SVG that does."
@@ -140067,10 +140074,9 @@
 "which kits/fab-ring.js draws."
 ],[],[]],
 
-["comment",[
-"The badge's own element: the nearest opening tag before its icon that",
-"places something in a corner."
-],[],[]],
+["comment","The launcher, put in the state each live row's `when` describes.",[],[]],
+
+["comment","A fresh launcher per state, since the off-branch reading comes from the address.",[],[]],
 
 ["comment",[
 "Drawn in the tone, or in a mix taken from it (the off-branch glyph is the",
@@ -162670,6 +162676,8 @@
 "the outer runner's internal child protocol."
 ],[],[]],
 
+["comment","Whether the row holds module lookups, which it must where Node has the hooks.",[],[]],
+
 ["comment","The intentional output input above is not a worker observation.",[],[]]
 ]],
 ["node/test/test-publishing.test.mjs",[
@@ -163497,6 +163505,8 @@
 "Lift the function by its declaration, up to the closing brace at its own",
 "indentation. A reformat past this reads back nothing and fails here loudly."
 ],[],[]],
+
+["comment","The page's <base> is the deployed page, so a resolved href would leave the blob.",[],[]],
 
 ["comment","1. No token saved",[],[]],
 
@@ -164804,8 +164814,10 @@
 ],[],[]],
 
 ["comment",[
-"The loader line: a template literal naming the ref. lib/entry.js names the",
-"repo by variable too; the pre-build pages spell it out."
+"The loader line: a template literal naming the ref, by whatever variable.",
+"lib/entry.js names the repo by variable too; the pre-build pages spell it",
+"out. A pinned commit's bytes never change, so `sha ? {} :` may leave them",
+"to the HTTP cache."
 ],[],[]]
 ]],
 ["node/test/user-call-answered.test.mjs",[
@@ -166709,7 +166721,9 @@
 ["header",[
 "alpineComponents/viewer.js: the `textInfo` host option. A text file's header",
 "shows a button for the FAB's Text tab in place of the lines and size."
-],[],[]]
+],[],[]],
+
+["comment","Which of the two the header shows: the button, or the lines and size.",[],[]]
 ]],
 ["node/test/viewer-xlsx.mjs",[
 ["header",[
