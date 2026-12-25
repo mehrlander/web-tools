@@ -5545,7 +5545,7 @@ return (async () => {\n\
   // The tag is `<door>:<verdict>` and is stable, because a probe reads it:\n\
   // wire:on, press:in, press:except, press:close, key:esc,\n\
   // over:off, over:near, over:arm, over:close,\n\
-  // scroll:off, scroll:inside, scroll:close, gone:off, gone:close.\n\
+  // scroll:off, scroll:inside, scroll:elsewhere, scroll:close, gone:off, gone:close.\n\
   // A panel that is not on screen reports nothing.\n\
   // lib/kits/probe.js is the listener this was cut for; anything may be.\n\
   const tell = (tag, el, detail) => {\n\
@@ -5621,6 +5621,8 @@ return (async () => {\n\
   // row on every scroll. So closing does not rest on the leave: it rests on two\n\
   // facts checked against the world, the pointer being demonstrably elsewhere\n\
   // and the geometry the panel-tip was placed against no longer holding.\n\
+  // The element each panel-tip was last placed against, which `place` records.\n\
+  const placedAt = new WeakMap();\n\
   function wire(el, { onClose, except = [], stale = true, label = '' } = {}) {\n\
     if (!el || typeof onClose !== 'function') return { detach() {} };\n\
     // `label` is for the probe alone and never renders. A page wiring three\n\
@@ -5687,11 +5689,14 @@ return (async () => {\n\
     // `fixed` and the content is not, so afterwards the panel-tip sits beside\n\
     // whatever scrolled into its place, which is worse than stale. Scrolling\n\
     // INSIDE the panel-tip is excluded, since that is a reader reaching the rest of\n\
-    // a long one. Resize and blur are the same fact arriving by other doors.\n\
+    // a long one, and so is a box that does not hold the anchor, which it cannot\n\
+    // move: the header's find bar folding up says it scrolled. Resize and blur are the same fact arriving by other doors.\n\
     const onScroll = (ev) => {\n\
       if (!mode()) return tell('scroll:off', el, { name });\n\
       if (!shown(el)) return;\n\
       if (el.contains(ev.target)) return tell('scroll:inside', el, { name });\n\
+      const at = placedAt.get(el);\n\
+      if (at?.isConnected && !ev.target.contains(at)) return tell('scroll:elsewhere', el, { name });\n\
       tell('scroll:close', el, { name });\n\
       clear(); onClose();\n\
     };\n\
@@ -5780,6 +5785,7 @@ return (async () => {\n\
     const de = document.documentElement;\n\
     const vw = (de && de.clientWidth) || window.innerWidth, vh = screenBottom(anchor);\n\
     const a = rectOf(anchor);\n\
+    if (tip) placedAt.set(tip, anchor?.nodeType ? anchor : null);\n\
     const aRight = a.right != null ? a.right : a.left + (a.width || 0);\n\
     const span = vw - 2 * gutter;\n\
     const width = Math.max(0, Math.min(opts.width != null ? opts.width : ((tip && tip.offsetWidth) || span), span));\n\

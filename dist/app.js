@@ -49551,7 +49551,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const vh = document.documentElement.clientHeight;\n\
         const place = el => { this[name + 'Position'] = window.PanelTip?.place(anchor, el, { width: t.width, maxHeight: Math.min(vh - 24, t.cap(vh)),\n\
           align: t.align?.(state), gutter: 12, edge: 12, gap: 6 }).style || ''; };\n\
-        place(null);\n\
+\n\
+        place(panel);\n\
         this[name] = { ...state, pinned };\n\
         t.opened?.(this, this[name]);\n\
         this.$nextTick(() => {\n\
@@ -137858,6 +137859,8 @@ window.PageStorage = {\n\
  \n\
 \n\
 \n\
+\n\
+  const placedAt = new WeakMap();\n\
   function wire(el, { onClose, except = [], stale = true, label = '' } = {}) {\n\
     if (!el || typeof onClose !== 'function') return { detach() {} };\n\
  \n\
@@ -137924,11 +137927,14 @@ window.PageStorage = {\n\
 \n\
  \n\
  \n\
- \n\
+\n\
+\n\
     const onScroll = (ev) => {\n\
       if (!mode()) return tell('scroll:off', el, { name });\n\
       if (!shown(el)) return;\n\
       if (el.contains(ev.target)) return tell('scroll:inside', el, { name });\n\
+      const at = placedAt.get(el);\n\
+      if (at?.isConnected && !ev.target.contains(at)) return tell('scroll:elsewhere', el, { name });\n\
       tell('scroll:close', el, { name });\n\
       clear(); onClose();\n\
     };\n\
@@ -138017,6 +138023,7 @@ window.PageStorage = {\n\
     const de = document.documentElement;\n\
     const vw = (de && de.clientWidth) || window.innerWidth, vh = screenBottom(anchor);\n\
     const a = rectOf(anchor);\n\
+    if (tip) placedAt.set(tip, anchor?.nodeType ? anchor : null);\n\
     const aRight = a.right != null ? a.right : a.left + (a.width || 0);\n\
     const span = vw - 2 * gutter;\n\
     const width = Math.max(0, Math.min(opts.width != null ? opts.width : ((tip && tip.offsetWidth) || span), span));\n\
@@ -180587,6 +180594,7 @@ const __DEFER = {
   "lib/alpineComponents/user-call-form.js": [["UserCallForm"],["userCallForm"]],
   "lib/alpineComponents/viewer.js": [["ViewRegistry"],["viewer"]],
   "lib/alpineComponents/waiting.js": [[],["waiting"]],
+  "lib/kits/search-groups.js": [["SearchGroups"],[]],
   "lib/kits/crawl-runs.js": [["CrawlRuns"],[]],
   "lib/kits/traffic-store.js": [["TrafficStore"],[]],
   "lib/kits/load-timing.js": [["LoadTiming"],[]],
@@ -180619,7 +180627,6 @@ const __DEFER = {
   "lib/kits/powershell-units.js": [["PowerShellUnits"],[]],
   "lib/kits/powershell-match.js": [["PowerShellMatch"],[]],
   "lib/kits/powershell-editor.js": [["PowerShellEditor"],[]],
-  "lib/kits/search-groups.js": [["SearchGroups"],[]],
   "lib/kits/portable-align.js": [["PortableAlign"],[]],
   "lib/kits/repo-checks.js": [["RepoChecks"],[]],
   "lib/kits/github-links.js": [["GithubLinks"],[]],
