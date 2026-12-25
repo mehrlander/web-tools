@@ -28,7 +28,6 @@ blank-icons.test.mjs
 blobless-store-writes.test.mjs
   python 1, repo 2, temp 2
 board-kit.test.mjs
-  load 1
 bound-boolean-attrs.test.mjs
 branch-brief-address.test.mjs
   wait 2
@@ -221,7 +220,7 @@ estate-open-row.test.mjs
 estate-pane-search.test.mjs
 estate-pins.test.mjs
 estate-read-failure.test.mjs
-  load 1, wait 3
+  load 1, wait 2
 estate-rows.test.mjs
 estate-screen-words.test.mjs
   source 1, wait 1
@@ -318,7 +317,7 @@ figure-lanes.test.mjs
 file-correspondence.test.mjs
   github 1, load 1, temp 1
 file-deck.test.mjs
-  layout 2, load 1, style 1, wait 37
+  layout 2, load 1, style 1, wait 36
 file-index.test.mjs
   github 1
 file-review-card.test.mjs
@@ -378,7 +377,7 @@ guide-render.test.mjs
 harness-features.test.mjs
   load 1
 headlines.test.mjs
-  alpine 1, github 1, load 2, style 1, wait 5
+  alpine 1, github 1, load 2, style 1, wait 4
 held-doc.test.mjs
   alpine 1, github 1, wait 2
 held-edits-span.test.mjs

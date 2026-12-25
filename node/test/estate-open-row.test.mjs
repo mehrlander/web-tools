@@ -11,7 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeLayout, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow({
@@ -49,6 +49,7 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const slides = [];
+Alpine.data('sessionBrief', () => ({}));
 Alpine.data('branchBrief', (opts) => ({
   init() { this.$el.textContent = opts.branch; slides.push(opts.branch); },
 }));
@@ -376,6 +377,66 @@ test('Escape closes the strip on screen, after whatever is open over it', () => 
     esc();
     assert.deepEqual(closed, ['sessions']);
   } finally { data.closeStrip = real; data.sessionStrip = false; data.timeMenu = false; data.branchTip = null; shell.view = view; }
+});
+
+
+// ── The strip, which an open from the list shows where its kit loads ─────────
+const strip = (at) => doc.querySelector('[data-at="' + at + '-strip"]');
+const up = (at) => strip(at).style.display !== 'none';
+const lit = (at) => [...strip(at).querySelectorAll('[role=option][aria-selected=true]')].map((r) => r.dataset.brow || r.dataset.srow);
+// What the address is told, the link a copy leaves, and the kit, for these two alone.
+async function withStrip(run) {
+  runLib(window, 'lib/kits/drag-splitter.js', 'lib/kits/linked-swiper.js');
+  window.CSS = globalThis.CSS = { escape: (x) => String(x).replace(/["\\]/g, '\\$&') };
+  const told = [], copied = [], had = { setDetail: shell.setDetail, setSession: shell.setSession }, copy = window.copy;
+  shell.setDetail = (spec) => told.push(spec); shell.setSession = (id) => told.push(id);
+  window.copy = { text: async (t) => { copied.push(t); return true; } };
+  try { await run({ told, copied }); }
+  finally { Object.assign(shell, had); window.copy = copy; delete window.linkedSwiper; }
+}
+
+test('a branch opens in a strip beside the others, a pick there moves the address, and its full view comes back to it', async () => {
+  seed(); shell.view = 'branches';
+  await withStrip(async ({ told, copied }) => {
+    await until(() => branchRows().length === 2, 'the list');
+    [...branchRows().find((r) => named(r, 'feat/a')).querySelectorAll('button')].find((b) => (b.getAttribute('@click') || '').startsWith('openBranchDetail(row')).click();
+    await until(() => up('branch') && lit('branch').join() === 'me/tools@feat/a', 'the strip on the branch');
+    assert.match(strip('branch').textContent, /2 branches/);
+    assert.equal(told.at(-1), 'me/tools@feat/a');
+    strip('branch').querySelector('[data-brow="me/tools@feat/b"]').click();
+    await until(() => told.at(-1) === 'me/tools@feat/b', 'the address');
+    assert.deepEqual(lit('branch'), ['me/tools@feat/b']);
+    strip('branch').querySelector('[data-swipe-cards]').click();
+    await until(() => data._deck, 'the full view');
+    data.onDeckSlide(0);
+    await until(() => lit('branch').join() === 'me/tools@feat/a', 'the strip under it to follow');
+    doc.querySelector('[data-title-tip="Copy a link that opens this branch here"]').click();
+    await until(() => copied.length, 'the link');
+    assert.match(copied[0], /item=me(\/|%2F)tools(@|%40)feat(\/|%2F)a/);
+    data._deck.close();
+    await until(() => !data._deck && lit('branch').join() === 'me/tools@feat/a', 'the strip where the full view was left');
+    doc.querySelector('[data-at="branch-strip-close"]').click();
+    await until(() => !up('branch') && told.at(-1) === '', 'the list again');
+    assert.equal(branchRows().length, 2);
+  });
+});
+
+test('a session opens in a strip the same way, and its link names it', async () => {
+  const leave = await openSessions();
+  data.sessionRows_ = [window.RepoSessionsCache.summarize(rec(), 'sha1'),
+    window.RepoSessionsCache.summarize(rec({ session_id: 'c1111111-x', short: 'c1111111', agent_session: '', day: '2026-08-04', repos: [{ name: 'tools', branch: 'main', lines: 0 }] }), 'sha2')];
+  await until(() => data.sessionNodes.length === 2, 'both');
+  await withStrip(async ({ told, copied }) => {
+    data.openSessionDetail(data.sessionNodes.find((n) => n.id === 'b8fae678').row);
+    await until(() => up('session') && lit('session').join() === 'b8fae678', 'the strip on the session');
+    strip('session').querySelector('[data-srow="c1111111"]').click();
+    await until(() => told.at(-1) === 'c1111111', 'the address');
+    await data.copySessionDeckLink();
+    assert.match(copied[0], /view=sessions&item=c1111111/);
+    doc.querySelector('[data-at="session-strip-close"]').click();
+    await until(() => !up('session') && told.at(-1) === '', 'the list again');
+  });
+  await leave();
 });
 
 test('nothing reported a console error along the way', () => {
