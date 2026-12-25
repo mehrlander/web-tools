@@ -306,9 +306,8 @@ test('each set states its own rule, and the tab carries no paragraph doing it in
     'the explanatory paragraph is replaced by the control it was describing');
   assert.ok(!src.includes("peek('archive/skills/README.md')"),
     'the archive is rows on the tab, not a link to a README');
-  const part = src.slice(src.indexOf("Alpine.data('mapSkills'")), tab = part.slice(part.indexOf("<section x-show=\"mapTab==='skills'\""), part.indexOf('</section>'));
-  assert.ok(tab.includes('data-harness-list'));
-  assert.deepEqual([...tab.matchAll(/<p\b(?![^>]*x-show=)[^>]*>/g)].map(m => m[0]), [], 'a paragraph on it says only what is missing');
+  const list = window.document.querySelector('[data-harness-list][aria-label="Skills"]'), tab = list.closest('section');
+  assert.deepEqual([...tab.querySelectorAll('p:not([x-show])')].map(p => p.outerHTML), [], 'a paragraph on it says only what is missing');
 });
 
 // ── The manifests behind both ────────────────────────────────────────────────
