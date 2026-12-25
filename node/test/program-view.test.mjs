@@ -262,7 +262,7 @@ test('Programs reads every named declaration in web-tools-private alone, as the 
   assert.equal(p.charter, 'programs/surfacing/README.md');
   assert.equal(p.path, 'programs/surfacing');
   assert.equal(p.icon, 'ph-megaphone');
-  assert.equal(p.root.tracker, 'tracker/board.md');
+  assert.ok(!('root' in p), 'a leftover tracker key reaches no program');
   assert.equal(window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', icon: 'programs/x/icon.svg', path: '../up' }] } }])[0].charter, '',
     'a path that climbs names no charter');
   assert.equal(window.Programs.measureName(p.measures[0]), 'closings.json');
