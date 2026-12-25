@@ -1046,9 +1046,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </div>
     </div>
 
-    <!-- App view: a page promoted to an estate-level entry (appView flag),
-         rendered live through toss-render's #gh= address mode, the same way a
-         custom landing embeds. Full-bleed, beside Repos / Stage. -->
+    <!-- App view: a page a repository promotes (appView), or any page an ?app=
+         address names, drawn through toss-render. -->
     <div x-show="view==='app'" class="relative h-full">
       <!-- What is coming, until the page it names has drawn something. -->
       <div x-show="appView && !fullAppExit && !appFrameUp" class="absolute inset-0 flex flex-col items-center justify-center gap-4" role="status">
@@ -1066,8 +1065,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </template>
     </div>
 
-    <!-- Public browse: the no-token jsDelivr file browser (estate-level, beside
-         Repos / Stage). Lazy-mounted on first visit. -->
+    <!-- Public browse: a public repository's files, for a reader with no token. -->
     <div x-show="view==='public'" data-find-hoist class="h-full overflow-y-auto [&_label:has(>input[data-find-input])]:hidden">
       <div class="mx-auto px-6 py-8 !max-w-none">
         <template x-if="publicSeen">
@@ -1631,14 +1629,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </template>
     </div>
 
-    <!-- The Tending view: findings from tending passes, kept as notes in the
-         registry's notes store (lib/kits/findings.js), each linked to the
-         branches, pull requests, tasks, snags and sessions it concerns. Its own
-         component and lazy mount, like Tools and Calls. -->
-    <!-- The Code view: the code map (lib/alpineComponents/code-map.js) of the
-         source files, scripts and hooks, in Bands, Radial and Force forms,
-         from data/code-map/web-tools.json. The Map's Browser › Code tab opens
-         here. Its own component and lazy mount, like Tending. -->
+    <!-- The Code view: the source files, scripts and hooks
+         (lib/alpineComponents/code-map.js). -->
     <div x-show="view==='code'" data-pane="code" class="h-full overflow-y-auto">
       <div class="mx-auto px-4 lg:px-6 pt-2 pb-8 lg:pt-4 !max-w-none">
         <template x-if="codeSeen">
@@ -1646,6 +1638,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
       </div>
     </div>
+    <!-- The Tending view: the findings tending passes left (lib/kits/findings.js). -->
     <div x-show="view==='tending'" data-pane="tending" class="h-full overflow-y-auto">
       <div class="mx-auto px-4 lg:px-6 pt-4 pb-8 lg:pt-6 !max-w-none">
         <template x-if="tendingSeen">
@@ -3760,7 +3753,7 @@ function app(){ searchViewRedirect(); return {
     const key = repo + '@' + ref + ':' + f;
     if (!PROJECT_ICONS_ASKED.has(key)) {
       PROJECT_ICONS_ASKED.add(key);
-      queueMicrotask(() => this.loadProjectIcon(key, repo, ref, f));
+      queueMicrotask(() => this.loadSvg(this.projectIcons, key, repo, ref, f));
     }
     return this.projectIcons[key] || '';
   },
@@ -3775,14 +3768,7 @@ function app(){ searchViewRedirect(); return {
     if (!path) return '';
     if (!HUB_MARKS_ASKED.has(path)) {
       HUB_MARKS_ASKED.add(path);
-      queueMicrotask(async () => {
-        if (!window.GH) return;
-        try {
-          const ref = window.GH.refFor?.(this.DEFAULT_REPO) || 'main';
-          const j = await new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo: this.DEFAULT_REPO, ref }).get(path);
-          this.hubMarks[path] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text);
-        } catch {}
-      });
+      queueMicrotask(() => this.loadSvg(this.hubMarks, path, this.DEFAULT_REPO, window.GH?.refFor?.(this.DEFAULT_REPO) || 'main', path));
     }
     return this.hubMarks[path] || '';
   },
@@ -3814,15 +3800,16 @@ function app(){ searchViewRedirect(); return {
     }
     return M.html(key in this.repoMarks ? { ...s, svg: this.repoMarks[key] } : s, o);
   },
-  async loadProjectIcon(key, repo, ref, f){
+  // One SVG file as a data URL in into[key]. Without it the caller draws a glyph,
+  // which is also what a repository with no such file (404) shows.
+  async loadSvg(into, key, repo, ref, path){
     const s = Alpine.store('browser');
-    const gh = repo === s.repo && s.gh ? s.gh
-      : window.GH ? new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo, ...(ref ? { ref } : {}) }) : null;
-    if (!gh) return;
     try {
-      const j = await gh.get(f);
-      this.projectIcons[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text);
-    } catch {}
+      const gh = s.gh && repo === s.repo && ref === (s.ref || '') ? s.gh
+        : new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo, ...(ref ? { ref } : {}) });
+      const file = await this.asJob('Icons and marks', 'arrival', () => gh.get(path));
+      into[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(file.text);
+    } catch (e) { if (e?.status !== 404) window.__note?.(e, { where: 'app/index.html', why: 'The mark ' + path + ' of ' + repo + ' is drawn as a glyph' }); }
   },
   // The project's landing page through toss-render, at the browsed ref, or at its own
   // where the landing is in another repository (`owner/repo[@ref]:path`).
@@ -4447,8 +4434,7 @@ function app(){ searchViewRedirect(); return {
     const s = Alpine.store('browser');
     return window.GithubLinks?.repoUrl(repo, repo === s.repo ? s.ref : '', s.defaultRef) || '';
   },
-  // Pinned to the default branch, like the custom landing: the Files-view ref
-  // picker does not re-point rendered surfaces.
+  // At the default branch: the Files view's ref picker does not move it.
   get atlasUrl(){
     const s = Alpine.store('browser');
     const use = new URLSearchParams(location.search).get('use');
@@ -6538,11 +6524,14 @@ function app(){ searchViewRedirect(); return {
   // is loaded, else the file itself from the hub's main.
   async dropRoutes(){
     if (this.routeManifest?.routes) return this.routeManifest.routes;
-    if (!this._dropRoutes) this._dropRoutes = (async () => {
-      if (!window.Csv) await window.gh.load('kits/csv.js');
+    if (!this._dropRoutes) this._dropRoutes = this.asJob('Names of the views', 'tap', async () => {
       const gh = new window.GH({ token: window.TOKEN || '', repo: this.ROUTES_REPO, ref: 'main' });
       return window.Csv.rows((await gh.get('docs/app-routes.csv')).text);
-    })().catch(() => (this._dropRoutes = null, []));
+    }).catch(e => {
+      window.__note?.(e, { where: 'app/index.html', why: 'A dropped link is not described by its view' });
+      this._dropRoutes = null;
+      return [];
+    });
     return this._dropRoutes;
   },
   // The icon the app draws for a ?view= key: the finder's row for it, else
@@ -6943,17 +6932,20 @@ function app(){ searchViewRedirect(); return {
       if (!window.FormatId) await window.gh.load('kits/format-id.js');
       const use = new URLSearchParams(location.search).get('use') || 'main';
       const read = (repo, ref, path) => new window.GH({ token: window.TOKEN, repo, ref }).get(path).then(f => f.text);
-      const [text, registry] = await Promise.all([
+      const [text, registry] = await this.asJob('The page for a document', 'tap', () => Promise.all([
         read(addr.repo, addr.ref || 'main', addr.path),
         read(this.DEFAULT_REPO, use, 'docs/formats.csv'),
-      ]);
+      ]));
       const hit = window.FormatId.pick(JSON.parse(text), window.Csv.rows(registry));
       const t = hit && window.FormatId.target(hit.row, window.RepoAddress.fmt(addr));
       if (!t) return false;
       const url = new URL('../' + t, location.href);
       if (use !== 'main') url.searchParams.set('use', use);
       return await this.openLinkRoute(this.linkRoute(url.href, 'paste'));
-    } catch (e) { return false; }
+    } catch (e) {
+      window.__note?.(e, { where: 'app/index.html', why: addr.path + ' opens as a file' });
+      return false;
+    }
   },
   async openAddress(addr){
     await this.appViewsReady;

@@ -1153,3 +1153,12 @@ test('the program mark opens every program in the shared menu, the open one mark
   assert.equal(shell.programName, 'testing');
   assert.equal(shell.programTab, 'changes', 'the switcher keeps the tab in view');
 });
+
+test('a mark that did not read is noted, and one the hub does not keep is not', async () => {
+  const { shell, notes, win } = readerOf({ 'mehrlander/web-tools:docs/favicons/repos/a.svg': 403, 'mehrlander/web-tools:docs/favicons/repos/c.svg': '<svg/>' });
+  const jobs = [];
+  win.__job = (name, o, run) => { jobs.push(name); return run(); };
+  for (const name of ['a', 'b', 'c']) shell.repoMarkSrc('mehrlander/' + name);
+  await until(() => jobs.length === 3 && shell.hubMarks['docs/favicons/repos/c.svg'] && notes.length);
+  assert.deepEqual([jobs, notes.length, shell.repoMarkSrc('mehrlander/a')], [Array(3).fill('Icons and marks'), 1, '']);
+});

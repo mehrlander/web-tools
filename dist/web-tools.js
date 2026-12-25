@@ -207772,14 +207772,6 @@ window.html.btn = (mods, label) => {\n\
   return window.html(`<button class=\"${classes}\">${label}</button>`)\n\
 }\n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
 \n\
 window.html.lines = (mods, arr) => {\n\
   const cls = ['flex flex-col', gap(mods), txt(mods)].filter(Boolean).join(' ')\n\

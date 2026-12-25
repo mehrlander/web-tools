@@ -14470,7 +14470,7 @@ window.html = markup => {\n\
 // and html.btn(...) yield the same kind of thing. `mods` is an array of short\n\
 // tokens (e.g. ['xs','bottom']); recognized tokens map to classes, the rest are\n\
 // ignored — pass [] for defaults. For Alpine-flavored decorators that wire\n\
-// behavior instead of returning fragments, see x-tip/x-lines/x-btn/x-toolbar in\n\
+// behavior instead of returning fragments, see x-lines/x-btn/x-toolbar in\n\
 // alpine-bundle.js.\n\
 const sz  = mods => ['xs', 'sm', 'md', 'lg', 'xl'].find(s => mods.includes(s))\n\
 const pos = mods => ['top', 'bottom', 'left', 'right'].find(p => mods.includes(p)) || 'bottom'\n\
@@ -14494,14 +14494,6 @@ window.html.btn = (mods, label) => {\n\
     .filter(Boolean).join(' ')\n\
   return window.html(`<button class=\"${classes}\">${label}</button>`)\n\
 }\n\
-\n\
-// html.tip is GONE, and deliberately: it minted a daisyUI tooltip with a rich\n\
-// body, which is a CARD delivered the one way the house rule forbids. It opened\n\
-// on hover only, so it reached no touch screen and no screenshot, and it carried\n\
-// no way out. Nothing but its own demo ever called it. A card here is built by\n\
-// the caller against kits/panel-tip.js, which owns the ✕ and the three ways out;\n\
-// see html-style/references/mechanics.md, \"Title-tips and panel-tips\". Removed\n\
-// 2026-09-06.\n\
 \n\
 // Stacked column of single-line items.\n\
 window.html.lines = (mods, arr) => {\n\
