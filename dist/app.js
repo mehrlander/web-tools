@@ -8655,7 +8655,8 @@ document.addEventListener('alpine:init', () => {\n\
   ];\n\
 \n\
  \n\
-  const PAGE = 200, FIRST = 12;\n\
+  const PAGE = 200, FIRST = 20;\n\
+  const NONE = Object.freeze({});\n\
   const HUB = 'mehrlander/web-tools';\n\
   const FLAGS = {\n\
     depends: { icon: 'ph-link-break', tone: 'text-warning', label: 'Links ahead of main' },\n\
@@ -8778,7 +8779,7 @@ document.addEventListener('alpine:init', () => {\n\
     if (Object.is(a, b)) return true;\n\
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || deep < 0) return false;\n\
     if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i], deep - 1));\n\
-    if (Object.getPrototypeOf(a) !== Object.prototype || Object.getPrototypeOf(b) !== Object.prototype) return false;\n\
+    if ([a, b].some((x) => Object.prototype.toString.call(x) !== '[object Object]')) return false;\n\
     const k = Object.keys(a);\n\
     return k.length === Object.keys(b).length && k.every((x) => x in b && same(a[x], b[x], deep - 1));\n\
   };\n\
@@ -9527,7 +9528,7 @@ ${ROWS('h')}\n\
     growRows() {\n\
       requestAnimationFrame(() => setTimeout(() => {\n\
         if (this.limit >= PAGE) return;\n\
-        this.limit = Math.min(PAGE, this.limit + FIRST);\n\
+        this.limit = Math.min(PAGE, this.limit * 2);\n\
         this.growRows();\n\
       }));\n\
     },\n\
@@ -9790,7 +9791,7 @@ ${ROWS('h')}\n\
       flush();\n\
       try { localStorage.setItem(LANDED_KEY, JSON.stringify(next)); } catch {}\n\
     },\n\
-    get sessionIndex() { return this.cfg.sessions?.() || {}; },\n\
+    get sessionIndex() { return this.cfg.sessions?.() || NONE; },\n\
     sessionOf(short) { return this.sessionIndex[short] || {}; },\n\
     readPrograms(fresh) {\n\
       return this.reading('the programs', async () => {\n\

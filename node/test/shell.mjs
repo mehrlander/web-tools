@@ -75,14 +75,14 @@ export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
   // reads of whatever client the test gives it (kits/state-files.js).
   runLib(win, ...['last-write', 'user-calls', 'kept-files', 'state-files'].map((k) => 'lib/kits/' + k + '.js'));
   new Function('window', 'document', 'Alpine', 'location', 'history', '__exports',
-    shellScript(page) + '\n;__exports.app = app;__exports.gallery = gallery;')(
+    shellScript(page) + '\n;__exports.app = app;__exports.gallery = gallery;__exports.readAhead = readAhead;')(
     win, doc, alpine, loc, hist, exports);
   // `fire` is the point of the recording: hand a test the same call the browser
   // would make, so a visibility change or a bfcache restore is something the
   // suite can stage rather than something only a phone can produce.
   const fire = (target, type, ev = {}) =>
     (listeners[target][type] || []).forEach(fn => fn({ type, ...ev }));
-  return { shell: exports.app(), gallery: exports.gallery(), browserStore: store, winEvents,
+  return { shell: exports.app(), gallery: exports.gallery(), readAhead: exports.readAhead, browserStore: store, winEvents,
            win, toasts, history: hist, location: loc, doc, events, listeners, fire };
 }
 
