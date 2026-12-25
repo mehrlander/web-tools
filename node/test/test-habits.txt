@@ -42,13 +42,13 @@ branch-brief-cards.test.mjs
 branch-brief-groups.test.mjs
   alpine 1, github 1, load 2, source 7, style 5, wait 16
 branch-brief-hosted.test.mjs
-  alpine 4, github 2, load 2, style 5, wait 18
+  alpine 1, github 2, style 5
 branch-brief-notes.test.mjs
   alpine 2, github 1, load 2, wait 3
 branch-brief-subject.test.mjs
   alpine 1, github 1, load 3, wait 11
 branch-brief.test.mjs
-  github 14, load 1, wait 1
+  github 14, wait 1
 branch-status.test.mjs
   github 7, load 2
 branch-strip-markup.test.mjs
@@ -68,7 +68,7 @@ bundle-selection.test.mjs
 call-answer.test.mjs
   load 2
 call-answers-unread.test.mjs
-  github 2, load 1
+  load 1
 call-buster.test.mjs
   python 2
 calls-context.test.mjs
@@ -82,13 +82,12 @@ cdn-ref-newest.test.mjs
 chat-archive.test.mjs
   load 1
 chat-render-dense.test.mjs
-  load 2, style 9
+  style 9
 chat-render-exchanges.test.mjs
   load 1
 chat-render-raw-turns.test.mjs
-  load 2
 chat-render-wide-table.test.mjs
-  load 2, style 2
+  style 2
 checkout-setup.test.mjs
   repo 1, temp 1
 cite-links.test.mjs
@@ -429,7 +428,7 @@ held-doc.test.mjs
 held-edits-span.test.mjs
   load 1
 held-records-unread.test.mjs
-  alpine 1, github 1, wait 2
+  alpine 1, github 1, wait 1
 here-page.test.mjs
   load 1, wait 1
 here-stored-size.test.mjs
@@ -480,7 +479,6 @@ list-facets.test.mjs
 list-filter.test.mjs
   layout 1
 lists-kit.test.mjs
-  load 1, python 1
 live-reads-kept.test.mjs
   temp 1
 load-timing.test.mjs
@@ -536,12 +534,12 @@ mark-pad.test.mjs
 markdown-sanitize.test.mjs
   load 2
 matter-brief.test.mjs
-  alpine 1, wait 2
+  alpine 1, wait 1
 matter-docket.test.mjs
   github 2
 matter-shared-release.test.mjs
 matters-store.test.mjs
-  python 1, repo 1, source 2, temp 3
+  source 2
 md-diff.test.mjs
   layout 1, load 1, style 4, wait 1
 md-doc.test.mjs
@@ -632,13 +630,13 @@ progress-digest.test.mjs
 prompt-link.test.mjs
 proposition-caption.test.mjs
 propositions.test.mjs
-  github 1, load 2, python 3, repo 1, source 1, temp 3
+  github 1, load 2, python 3, source 1, temp 1
 public-browse.test.mjs
   github 1, wait 4
 python-ls-files-z.test.mjs
   python 1, repo 1, temp 1
 quick-find.test.mjs
-  github 4, wait 2
+  github 4
 range-notes-kit.test.mjs
   load 1
 reach-figures.test.mjs
