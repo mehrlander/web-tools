@@ -44,7 +44,7 @@ branch-brief.test.mjs
 branch-status.test.mjs
   github 7
 branch-strip-markup.test.mjs
-  source 20
+  source 8
 branches-dated-sessions.test.mjs
   load 1
 browser-kind.test.mjs
@@ -223,11 +223,10 @@ estate-read-failure.test.mjs
   load 1, wait 2
 estate-rows.test.mjs
 estate-screen-words.test.mjs
-  source 1, wait 1
+  wait 1
 estate-search.test.mjs
   github 1
 estate-session-discussion.test.mjs
-  load 1
 estate-session-hidden.test.mjs
 estate-session-list.test.mjs
 estate-session-rail.test.mjs
@@ -669,7 +668,7 @@ session-lump-card.test.mjs
 session-marks.test.mjs
   source 1
 session-overflow-search.test.mjs
-  load 2
+  load 1
 session-place.test.mjs
   wait 3
 session-record-hook.test.mjs
@@ -683,7 +682,6 @@ session-render.test.mjs
 session-repos.test.mjs
   load 1
 session-search-routing.test.mjs
-  load 1
 session-survey-page.test.mjs
   layout 2, wait 1
 session-turns.test.mjs
