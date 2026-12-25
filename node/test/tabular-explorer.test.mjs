@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, repoRoot, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))();
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/table-stats.js'), 'utf8'))();
+new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/tabular-explorer.js'), 'utf8'))();
 
 const { DataProfile, TabularExplorer } = window;
@@ -20,25 +21,22 @@ test('declared columns survive empty datasets and retain source labels', () => {
   assert.deepEqual(Array.from(profile.columns, c => c.title), [' a ', '', ' a ']);
 });
 
-test('explorer uses explicit labels safely in grid, Columns, Pivot, filters and CSV download', t => {
-  const priorTable = window.Tabulator, priorPapa = window.Papa;
-  const priorUrl = window.URL.createObjectURL, priorRevoke = window.URL.revokeObjectURL;
+test('explorer uses explicit labels safely in grid, Columns, Pivot, filters and CSV download', async t => {
+  const priorTable = window.Tabulator, priorIo = window.io;
   t.after(() => {
-    window.Tabulator = priorTable; window.Papa = priorPapa;
-    window.URL.createObjectURL = priorUrl; window.URL.revokeObjectURL = priorRevoke;
+    window.Tabulator = priorTable; window.io = priorIo;
   });
-  let grid, exported;
+  let grid;
+  const saved = [];
   window.Tabulator = class { constructor(_target, opts) { grid = opts; } redraw() {} destroy() {} };
-  window.Papa = { unparse: data => { exported = data; return 'csv'; } };
-  window.URL.createObjectURL = () => 'blob:test';
-  window.URL.revokeObjectURL = () => {};
+  window.io = { save: (text, name) => saved.push([name, text]) };
   const container = window.document.createElement('div');
   const columns = [
     { field: 'a.b', title: '<b>Group</b>' },
     { field: 'col2', title: '' }, { field: 'amount', title: '<b>Group</b>' },
   ];
   const explorer = TabularExplorer.mount(container, {
-    columns, rows: [{ 'a.b': 'A', col2: 'keep', amount: '12' }],
+    columns, rows: [{ 'a.b': 'A', col2: 'keep, this', amount: '12' }], name: 'data.v2.tsv',
     opts: { filter: { col: 'a.b', find: 'A' } },
   });
   assert.equal(grid.columns.length, 3);
@@ -53,9 +51,72 @@ test('explorer uses explicit labels safely in grid, Columns, Pivot, filters and 
   assert.ok(Array.from(container.querySelectorAll('option')).some(o => o.value === 'amount' && o.textContent === '<b>Group</b>'));
   assert.ok(container.textContent.includes('SUM of <b>Group</b>'));
   container.querySelector('i.ph-download-simple').closest('a').click();
-  assert.deepEqual(Array.from(exported.fields), ['<b>Group</b>', '', '<b>Group</b>']);
-  assert.deepEqual(Array.from(exported.data[0]), ['A', 'keep', '12']);
+  await until(() => saved.length);
+  assert.deepEqual(saved, [['data.v2.csv', '<b>Group</b>,,<b>Group</b>\nA,"keep, this",12']]);
   explorer.destroy();
+});
+
+// A stand-in grid that keeps the settings it was given.
+const mounted = (t, rows) => {
+  const prior = window.Tabulator;
+  let grid;
+  window.Tabulator = class { constructor(_target, opts) { grid = opts; } clearFilter() {} setHeaderFilterValue(...a) { this.set = a; } getColumn() {} redraw() {} destroy() {} };
+  t.after(() => { window.Tabulator = prior; });
+  const container = window.document.createElement('div');
+  window.document.body.append(container);
+  const explorer = TabularExplorer.mount(container, { rows, name: 'x.json' });
+  t.after(() => explorer.destroy());
+  return { grid, container, explorer };
+};
+
+test('every key of every JSON record is a column, its name shown as text', (t) => {
+  const { grid } = mounted(t, [{ a: 1 }, { a: 2, 'b.c': 3, '<img src=x>': 4 }]);
+  assert.deepEqual(Array.from(grid.columns, c => [c.field, c.title]), [['a', 'a'], ['b.c', 'b.c'], ['<img src=x>', '&lt;img src=x&gt;']]);
+  assert.equal(grid.nestedFieldSeparator, false);
+  assert.equal(grid.autoColumns, undefined, 'Tabulator would read the first record alone');
+});
+
+test('no new grid leaves its columns to autoColumns', () => {
+  const dirs = ['lib', 'lib/kits', 'lib/alpineComponents'], found = [];
+  for (const dir of dirs) for (const f of readdirSync(path.join(repoRoot, dir)).filter(f => f.endsWith('.js')))
+    if (/autoColumns: *(true|'full')/.test(readFileSync(path.join(repoRoot, dir, f), 'utf8'))) found.push(f);
+  const known = ['transform-workbench.js', 'viewer.js'];
+  assert.deepEqual(found.filter(f => !known.includes(f)), [], 'columns come from the profile, their titles escaped');
+});
+
+test('a tapped value filters to the rows equal to it, and a typed one to those holding it', (t) => {
+  const { grid, explorer } = mounted(t, [{ k: 'Port' }, { k: 'Portals' }]);
+  const { headerFilterFunc: match } = grid.columns[0];
+  assert.deepEqual(['Port', ' Port ', 'Portals', null].map(v => match('port', v)), [true, true, true, false]);
+  explorer.filterByColumnValue('k', 'Port');
+  assert.deepEqual(Array.from(explorer.table.set), ['k', 'Port']);
+  assert.deepEqual(['Port', ' Port ', 'Portals', null].map(v => match('Port', v)), [true, true, false, false]);
+  assert.equal(match('Por', 'Portals'), true, 'typing again matches in part');
+});
+
+test('a small measure keeps its decimals in the pivot, and its bar', (t) => {
+  const { container, explorer } = mounted(t, [{ k: 'a', v: '0.004' }, { k: 'b', v: '0.002' }]);
+  explorer.place('k', 'rows');
+  explorer.place('v', 'value');
+  const table = container.querySelector('[data-pane=pivot] table');
+  assert.match(table.textContent, /0\.004/);
+  assert.match(table.querySelector('tfoot').textContent, /0\.006/);
+  assert.deepEqual([...table.querySelectorAll('tbody .bg-primary\\/15')].map(b => b.style.width), ['100%', '50%']);
+});
+
+test('the pivot filter reaches every value of a field, and says how many it does not list', (t) => {
+  const rows = Array.from({ length: 2100 }, (_, i) => ({ id: 'v' + i, n: 1 }));
+  const { container, explorer } = mounted(t, rows);
+  explorer.place('id', 'rows');
+  container.querySelector('[data-pivot-filter=id]').click();
+  const card = window.document.querySelector('[data-pivot-filter-card]');
+  assert.match(card.textContent, /2,100 values/);
+  assert.match(card.textContent, /1,600 rarer values not listed/);
+  card.querySelector('[data-pivot-only=v7]').click();
+  assert.equal(explorer.state().pivot.excluded.id.length, 2099);
+  assert.equal(container.querySelectorAll('[data-pane=pivot] tbody tr').length, 1);
+  explorer.setView('columns');
+  assert.match(container.textContent, /2,000\+/, 'the profile stopped counting there');
 });
 
 test('DataProfile.parseNum parses numbers, currencies, and accounting negatives', () => {

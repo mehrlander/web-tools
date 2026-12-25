@@ -18566,7 +18566,6 @@ ${panel ? '' : `\n\
           await this.readRecord(row);\n\
           this.sessionDetail = this._records[row.id];\n\
           if (!window.sessionRender){\n\
-            await gh.load('kits/proof.js');\n\
             await gh.load('kits/swipe-deck.js');\n\
             await gh.load('kits/chat-render.js');\n\
             await gh.load('kits/session-render.js');\n\
@@ -75574,7 +75573,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (window.sessionRender && window.sessionExport && window.readAloud\n\
             && window.TitleTip && window.ClosingState) return;\n\
         if (!window.gh?.load) return;\n\
-        for (const k of ['kits/proof.js', 'kits/swipe-deck.js', 'kits/chat-render.js',\n\
+        for (const k of ['kits/swipe-deck.js', 'kits/chat-render.js',\n\
                          'kits/session-render.js', 'kits/session-export.js', 'kits/read-aloud.js',\n\
                          'kits/title-tip.js', 'kits/closing-state.js']) {\n\
           await window.gh.load(k);\n\
@@ -109420,15 +109419,13 @@ return (async () => {\n\
   window.CallMarks = { KINDS: Object.keys(PATHS), LABEL, GLOSS, svg };\n\
 })();\n\
 ",
-  "lib/kits/chat-archive.js": "\n\
+  "lib/kits/chat-archive.js": " \n\
 \n\
 \n\
  \n\
  \n\
  \n\
- \n\
- \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -109436,13 +109433,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -109759,7 +109749,7 @@ return (async () => {\n\
   };\n\
 })();\n\
 ",
-  "lib/kits/chat-render.js": " \n\
+  "lib/kits/chat-render.js": "\n\
  \n\
 \n\
  \n\
@@ -109768,13 +109758,11 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
  \n\
 \n\
+\n\
  \n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -109784,13 +109772,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
  \n\
 \n\
@@ -109818,10 +109799,8 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
 \n\
- \n\
 \n\
  \n\
 \n\
@@ -109853,17 +109832,8 @@ return (async () => {\n\
     return n;\n\
   };\n\
  \n\
- \n\
-\n\
-\n\
   const esc = s => window.esc(s);\n\
-\n\
-\n\
  \n\
- \n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -109937,9 +109907,6 @@ return (async () => {\n\
 \n\
  \n\
   const proseClass = 'prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content';\n\
- \n\
-\n\
- \n\
 \n\
   const DENSE_PX = 13;\n\
 \n\
@@ -109969,14 +109936,6 @@ return (async () => {\n\
  \n\
 \n\
  \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -110108,16 +110067,30 @@ return (async () => {\n\
     catch { return null; }\n\
   };\n\
 \n\
+ \n\
+ \n\
+  let frames = null;\n\
+  const sized = frame => {\n\
+    if (!frames) {\n\
+      frames = new WeakMap();\n\
+      addEventListener('message', e => {\n\
+        const f = frames.get(e.source);\n\
+        if (f && typeof e.data?.__h === 'number') f.style.height = Math.min(720, Math.max(40, e.data.__h + 2)) + 'px';\n\
+      });\n\
+    }\n\
+    frames.set(frame.contentWindow, frame);\n\
+  };\n\
+\n\
   const blockViews = [\n\
     {\n\
       id: 'render', label: 'Render', icon: 'ph-eye',\n\
       test: b => ['html', 'svg', 'xml'].includes(b.lang),\n\
-      build(host, getCode, o) {\n\
+      async build(host, getCode, o) {\n\
+        if (!window.proof && ghRef) await ghRef.load('kits/proof.js');\n\
+        const proof = window.proof;\n\
+        if (!proof) throw new Error('kits/proof.js not available');\n\
         const frame = h('iframe', { class: 'w-full block bg-base-100 rounded-box border border-base-300', sandbox: 'allow-scripts', style: 'height:48px' });\n\
-        addEventListener('message', e => {\n\
-          if (e.source === frame.contentWindow && e.data && typeof e.data.__h === 'number')\n\
-            frame.style.height = Math.min(720, Math.max(40, e.data.__h + 2)) + 'px';\n\
-        });\n\
+        frame.addEventListener('load', () => sized(frame));\n\
         const build = () => {\n\
           const c = getCode();\n\
           if (isFullDoc(c)) {\n\
@@ -110143,8 +110116,11 @@ return (async () => {\n\
         host.append(target);\n\
         const rows = jsonRows(getCode());\n\
         if (!rows) { target.replaceWith(h('div', { class: 'text-xs opacity-60 p-2' }, 'Not a JSON array of objects.')); return; }\n\
+ \n\
+\n\
+        const keys = [...new Set(rows.flatMap(r => Object.keys(r || {})))];\n\
         new Tabulator(target, {\n\
-          data: rows, autoColumns: true, layout: 'fitDataFill',\n\
+          data: rows, columns: keys.map(k => ({ field: k, title: esc(k) })), nestedFieldSeparator: false, layout: 'fitDataFill',\n\
           height: Math.min(420, 40 + rows.length * 32) + 'px',\n\
         });\n\
       },\n\
@@ -110216,7 +110192,11 @@ return (async () => {\n\
         });\n\
         codeHost.replaceChildren(host);\n\
         editBtn.remove();\n\
-      } catch (e) { tx.textContent = 'Edit'; console.warn('[chat-render] editor unavailable:', e.message); }\n\
+      } catch (e) {\n\
+        tx.textContent = 'No editor';\n\
+        editBtn.setAttribute('data-title-tip', 'The editor did not load: ' + (e?.message || e) + '. Tap to try again.');\n\
+        window.__note?.(e, { where: 'kits/chat-render.js', why: 'A block cannot be edited' });\n\
+      }\n\
     });\n\
 \n\
  \n\
@@ -110249,7 +110229,12 @@ return (async () => {\n\
         const pane = h('div', { class: 'p-2 bg-base-200/40 space-y-1' + (fill ? ' grow min-h-0 overflow-auto' : '') });\n\
         panes[id] = pane;\n\
         body.append(pane);\n\
-        await v.build(pane, getCode, o);\n\
+        try { await v.build(pane, getCode, o); }\n\
+        catch (e) {\n\
+          builtVersion[id] = -1;\n\
+          pane.replaceChildren(h('div', { class: 'text-xs text-error p-2' }, v.label + ' did not load: ' + (e?.message || e)));\n\
+          window.__note?.(e, { where: 'kits/chat-render.js', why: 'A block has no ' + v.label + ' view' });\n\
+        }\n\
       }\n\
       for (const [pid, el] of Object.entries(panes)) el.style.display = pid === id ? '' : 'none';\n\
     };\n\
@@ -110425,22 +110410,19 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
+\n\
+\n\
+\n\
 \n\
  \n\
 \n\
 \n\
- \n\
 \n\
-\n\
-\n\
-  const CLAY = '#d97757';\n\
   const ROLES = {\n\
     user:      { label: 'You',       icon: 'ph-user',       edge: 'border-primary/50',\n\
-                 tint: 'var(--color-primary, currentColor)', band: 'bg-primary/10' },\n\
+                 tint: 'var(--color-primary, currentColor)' },\n\
     assistant: { label: 'Assistant', icon: 'ph-sparkle',    edge: 'border-base-content/20',\n\
-                 tint: CLAY },\n\
+                 tint: window.claudeMark?.CLAY },\n\
     system:    { label: 'System',    icon: 'ph-gear',       edge: 'border-warning/40' },\n\
     tool:      { label: 'Tool',      icon: 'ph-wrench',     edge: 'border-info/40' },\n\
     meta:      { label: 'Note',      icon: 'ph-note',       edge: 'border-base-300' },\n\
@@ -110455,7 +110437,7 @@ return (async () => {\n\
     if (/^(assistant|ai|claude|chatgpt|gpt|gemini|kimi|model|bot)/.test(s)) return 'assistant';\n\
     if (/^system/.test(s)) return 'system';\n\
     if (/^tool/.test(s)) return 'tool';\n\
-    return s in ROLES ? s : 'meta';\n\
+    return 'meta';\n\
   };\n\
 \n\
  \n\
@@ -110468,28 +110450,18 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
- \n\
 \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
  \n\
- \n\
-\n\
-\n\
-\n\
  \n\
   const denseHead = (m, meta, role) => {\n\
     const showWord = m.label || (role !== 'user' && role !== 'assistant');\n\
@@ -110502,7 +110474,6 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
     const lead = h('span', { class: 'inline-flex items-baseline gap-1 mr-1.5 align-baseline',\n\
                              style: 'text-indent:0' }, icon);\n\
     if (showWord) lead.append(h('span',\n\
@@ -110518,7 +110489,6 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
 \n\
  \n\
@@ -110603,10 +110573,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
     const userFill = dense && role === 'user';\n\
     if (userFill) {\n\
       bodyHost.style.marginLeft = USER_FILL_X + 'px';\n\
@@ -110620,11 +110586,7 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -110641,23 +110603,6 @@ return (async () => {\n\
       bodyHost.style.paddingLeft = LEAD_INDENT;\n\
       leadAt.style.textIndent = '-' + LEAD_INDENT;\n\
     }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -110695,20 +110640,9 @@ return (async () => {\n\
 \n\
     if (o.tap) {\n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
       el.classList.add('cursor-pointer', 'rounded', 'transition-colors',\n\
                        'hover:bg-base-200');\n\
       el.addEventListener('click', (ev) => {\n\
@@ -110718,83 +110652,6 @@ return (async () => {\n\
       });\n\
     }\n\
     return el;\n\
-  }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-  function scrollList(msgs, o = {}) {\n\
-    const wrap = h('div', {});\n\
-    const list = h('div', { class: 'space-y-4' });\n\
-    wrap.append(list);\n\
-\n\
-    const chunk = o.chunk === undefined ? 12 : o.chunk;\n\
-    let next = 0;\n\
-    const renderBatch = n => {\n\
-      const end = n ? Math.min(next + n, msgs.length) : msgs.length;\n\
-      for (; next < end; next++) list.append(message({ anchor: `msg-${next + 1}`, ...msgs[next] }, o));\n\
-    };\n\
-    renderBatch(chunk || msgs.length);\n\
-\n\
-    if (next < msgs.length) {\n\
-      const moreBar = h('div', { class: 'pt-1' });\n\
-      const btn = h('button', { class: 'btn btn-sm btn-block btn-ghost bg-base-100 border border-base-300 font-mono text-[11px] gap-2' },\n\
-        h('i', { class: 'ph ph-caret-double-down text-[14px]' }), h('span', {}, `Show ${msgs.length - next} more turns`));\n\
-      btn.addEventListener('click', () => {\n\
-        btn.replaceChildren(h('span', { class: 'loading loading-spinner loading-xs' }), h('span', {}, 'Rendering…'));\n\
-        const step = () => {\n\
-          renderBatch(chunk);\n\
-          if (next < msgs.length) requestAnimationFrame(step);\n\
-          else moreBar.remove();\n\
-        };\n\
-        requestAnimationFrame(step);\n\
-      });\n\
-      moreBar.append(btn);\n\
-      wrap.append(moreBar);\n\
-    }\n\
-    return wrap;\n\
-  }\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-  const isHandheld = () => {\n\
-    try { return matchMedia('(max-width: 640px)').matches || matchMedia('(pointer: coarse)').matches; }\n\
-    catch { return false; }\n\
-  };\n\
-  function transcript(messages, o = {}) {\n\
-    const msgs = typeof messages === 'string' ? parse(messages) : (messages || []);\n\
-    const wrap = h('div', {});\n\
-    const seg = h('div', { class: 'join' });\n\
-    const label = h('p', { class: 'font-mono text-[9.5px] tracking-widest uppercase opacity-40' },\n\
-      `Full transcript · ${msgs.length} message${msgs.length === 1 ? '' : 's'}`);\n\
-    const bar = h('div', { class: 'flex items-center justify-between gap-2 mb-2' }, label, seg);\n\
-    const body = h('div', {});\n\
-\n\
-    const built = {};\n\
-    let mode = (o.mode === 'cards' || o.mode === 'scroll') ? o.mode : (isHandheld() ? 'cards' : 'scroll');\n\
-    const render = () => {\n\
-      if (!built[mode]) built[mode] = mode === 'cards' ? deck(msgs, o) : scrollList(msgs, o);\n\
-      body.replaceChildren(built[mode]);\n\
-      for (const b of seg.children)\n\
-        b.className = 'btn btn-xs join-item font-mono text-[10px]' +\n\
-          (b.dataset.mode === mode ? ' btn-neutral' : ' btn-ghost bg-base-100 border border-base-300');\n\
-    };\n\
-    for (const [k, v, icon] of [['cards', 'Cards', 'ph-cards-three'], ['scroll', 'Scroll', 'ph-list']]) {\n\
-      const b = h('button', { 'data-mode': k, html: `<i class=\"ph ${icon} text-[12px]\"></i> ${v}` });\n\
-      b.addEventListener('click', () => { mode = k; render(); });\n\
-      seg.append(b);\n\
-    }\n\
-    wrap.append(bar, body);\n\
-    render();\n\
-    return wrap;\n\
   }\n\
 \n\
 \n\
@@ -110840,46 +110697,12 @@ return (async () => {\n\
     }, header, body);\n\
   }\n\
 \n\
-\n\
  \n\
 \n\
   const sd = () => {\n\
     if (!window.swipeDeck) throw new Error('chat-render: load swipe-deck.js first');\n\
     return window.swipeDeck;\n\
   };\n\
-  function deckCore(msgs, o = {}) {\n\
-    const groups = exchanges(msgs);\n\
-    return sd().core(groups.length,\n\
-      (i, slide) => groups[i].forEach(m => slide.append(turnCard({ ...m, _o: o }))),\n\
-      { innerClass: 'mx-auto space-y-5' });\n\
-  }\n\
-\n\
- \n\
- \n\
-  function deck(messages, o = {}) {\n\
-    const msgs = typeof messages === 'string' ? parse(messages) : (messages || []);\n\
-    const core = deckCore(msgs, o);\n\
-    const wrap = h('div', { class: o.fill ? 'flex flex-col h-full min-h-0' : '' });\n\
-    const holder = h('div', { class: o.fill ? 'grow min-h-0' : '', style: o.fill ? '' : `height:${o.height || 'min(72vh, 640px)'}` }, core.track);\n\
-    wrap.append(holder);\n\
-    if (core.count > 1) {\n\
-      const navBtn = (icon, onClick) => {\n\
-        const b = h('button', { class: 'btn btn-sm btn-circle btn-ghost border border-base-300' }, h('i', { class: `ph ${icon} text-[15px]` }));\n\
-        b.addEventListener('click', onClick);\n\
-        return b;\n\
-      };\n\
-      const prevB = navBtn('ph-caret-left', () => core.go(core.active() - 1));\n\
-      const nextB = navBtn('ph-caret-right', () => core.go(core.active() + 1));\n\
-      const counter = h('span', { class: 'font-mono text-[11px] opacity-60 tabular-nums min-w-16 text-center' }, `1 / ${core.count}`);\n\
-      wrap.append(h('div', { class: 'flex items-center justify-center gap-3 pt-2.5' + (o.fill ? ' pb-1 shrink-0' : '') }, prevB, counter, nextB));\n\
-      core.onSlide(a => {\n\
-        counter.textContent = `${a + 1} / ${core.count}`;\n\
-        prevB.disabled = a <= 0; nextB.disabled = a >= core.count - 1;\n\
-      });\n\
-    }\n\
-    return wrap;\n\
-  }\n\
-\n\
 \n\
 \n\
 \n\
@@ -110939,13 +110762,15 @@ return (async () => {\n\
   }\n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
 \n\
  \n\
-  const MARKER = /^(?:#{1,6}\\s+(?:\\*\\*)?|\\*\\*|-{3,}\\s*)\\s*(user|human|you|me|assistant|ai|claude|chatgpt|gpt|gemini|kimi|model|bot|system|tool)\\b[^\\n]*$/i;\n\
+ \n\
+\n\
+  const NAME = String.raw`\\s*(user|human|you|me|assistant|ai|claude|chatgpt|gpt|gemini|kimi|model|bot|system|tool)(?:\\s+said)?\\s*(?:\\([^)]*\\)\\s*)?`;\n\
+  const MARKER = new RegExp(String.raw`^(?:#{1,6}\\s+(?:\\*\\*)?|-{3,})${NAME}:?\\s*(?:\\*\\*)?:?\\s*-*\\s*$`, 'i');\n\
+  const LEAD_IN = new RegExp(String.raw`^\\*\\*${NAME}(?:\\*\\*\\s*$|(?::\\s*\\*\\*|\\*\\*\\s*:)(.*)$)`, 'i');\n\
   function parse(md) {\n\
     const lines = String(md ?? '').split('\\n');\n\
     const out = [];\n\
@@ -110955,8 +110780,8 @@ return (async () => {\n\
     for (const line of lines) {\n\
       const f = line.match(/^\\s*(```+|~~~+)/);\n\
       if (f) fence = fence && f[1][0] === fence[0] && f[1].length >= fence.length ? null : (fence || f[1]);\n\
-      const m = !fence && line.match(MARKER);\n\
-      if (m) { push(); cur = { role: normRole(m[1]), md: '' }; continue; }\n\
+      const m = !fence && (line.match(MARKER) || line.match(LEAD_IN));\n\
+      if (m) { push(); cur = { role: normRole(m[1]), md: m[2] ? m[2].trim() + '\\n' : '' }; continue; }\n\
       if (!cur) cur = { role: 'meta', md: '' };\n\
       cur.md += line + '\\n';\n\
     }\n\
@@ -110964,7 +110789,7 @@ return (async () => {\n\
     return out;\n\
   }\n\
 \n\
-  window.chatRender = { ready, parse, exchanges, markdown, block, message, transcript, deck, openTranscript, blockViews, moreChip, ROLES };\n\
+  window.chatRender = { ready, parse, exchanges, markdown, block, message, openTranscript, moreChip, ROLES };\n\
 })();\n\
 ",
   "lib/kits/claude-mark.js": "\n\
@@ -174181,7 +174006,7 @@ ${body.outerHTML}\n\
   window.DataProfile = DataProfile;\n\
 })();\n\
 ",
-  "lib/kits/tabular-explorer.js": " \n\
+  "lib/kits/tabular-explorer.js": "\n\
  \n\
 \n\
 \n\
@@ -174230,8 +174055,6 @@ ${body.outerHTML}\n\
     return el;\n\
   };\n\
 \n\
- \n\
-\n\
   const esc = (s) => window.esc(s);\n\
 \n\
  \n\
@@ -174251,6 +174074,8 @@ ${body.outerHTML}\n\
   };\n\
 \n\
   const fmtPct = (p) => `${Math.round(p * 100)}%`;\n\
+ \n\
+  const fmtDistinct = (col, less = 0) => (col.distinctCount - less).toLocaleString() + (col.distinctCapped ? '+' : '');\n\
 \n\
 \n\
 \n\
@@ -174473,9 +174298,7 @@ ${body.outerHTML}\n\
       navGroup.setAttribute('data-pill-scope', tabScope);\n\
       navGroup.classList.add('data-[pill-armed]:outline-2', 'data-[pill-armed]:outline-dashed', 'data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)]', 'data-[pill-over]:outline-solid', 'data-[pill-over]:outline-[var(--color-primary)]');\n\
 \n\
-\n\
       function setView(view) {\n\
-        if (view === 'profile') view = 'columns';\n\
         activeView = view;\n\
 \n\
         tabData.classList.toggle('tab-active', view === 'data');\n\
@@ -174523,23 +174346,25 @@ ${body.outerHTML}\n\
       let tabulatorInstance = null;\n\
       let headerFiltersVisible = true;\n\
       const emptyColNames = profile.columns.filter(c => c.type === 'empty').map(c => c.name);\n\
+ \n\
+ \n\
+      const tapped = new Map();\n\
+      const headerMatch = (field) => (want, v) => {\n\
+        const has = String(v ?? '');\n\
+        return tapped.get(field) === want ? has.trim() === want : has.toLowerCase().includes(String(want).toLowerCase());\n\
+      };\n\
 \n\
       if (typeof Tabulator !== 'undefined') {\n\
         try {\n\
           const config = {\n\
             data: rows,\n\
-            ...(columns ? {\n\
-              columns: columns.map(c => ({\n\
-                ...c, title: esc(c.title ?? c.field),\n\
-                headerFilter: 'input', headerFilterPlaceholder: 'Filter...',\n\
-              })),\n\
-              nestedFieldSeparator: false,\n\
-            } : {\n\
-              autoColumns: true,\n\
-              autoColumnsDefinitions: (defs) => defs.map(d => ({\n\
-                ...d, headerFilter: 'input', headerFilterPlaceholder: 'Filter...',\n\
-              })),\n\
-            }),\n\
+\n\
+\n\
+            columns: (columns || profile.columns.map(c => ({ field: c.name, title: c.title }))).map(c => ({\n\
+              ...c, title: esc(c.title ?? c.field),\n\
+              headerFilter: 'input', headerFilterPlaceholder: 'Filter...', headerFilterFunc: headerMatch(c.field),\n\
+            })),\n\
+            nestedFieldSeparator: false,\n\
             ...(opts.filter?.col && opts.filter?.find ? {\n\
               initialHeaderFilter: [{ field: String(opts.filter.col), value: String(opts.filter.find) }],\n\
             } : {}),\n\
@@ -174598,6 +174423,8 @@ ${body.outerHTML}\n\
  \n\
         if (!headerFiltersVisible) setHeaderFilters(true);\n\
         tabulatorInstance.clearFilter(true);\n\
+        tapped.clear();\n\
+        tapped.set(colName, value);\n\
         tabulatorInstance.setHeaderFilterValue(colName, value);\n\
       }\n\
 \n\
@@ -174700,20 +174527,12 @@ ${body.outerHTML}\n\
         const itemDownload = h('li', {},\n\
           h('a', {\n\
             class: 'flex items-center gap-2',\n\
-            onClick: (e) => {\n\
+            onClick: async () => {\n\
               menuDetails.removeAttribute('open');\n\
-              const fields = profile.columns.map(c => c.title);\n\
-              const values = rows.map(r => profile.columns.map(c => r[c.name] ?? ''));\n\
-              const csv = typeof Papa !== 'undefined'\n\
-                ? Papa.unparse({ fields, data: values })\n\
-                : [fields, ...values].map(row => row.map(v => `\"${String(v).replace(/\"/g, '\"\"')}\"`).join(',')).join('\\n');\n\
-              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });\n\
-              const url = URL.createObjectURL(blob);\n\
-              const a = document.createElement('a');\n\
-              a.href = url;\n\
-              a.download = name;\n\
-              a.click();\n\
-              URL.revokeObjectURL(url);\n\
+              if (!window.Csv) await ghRef?.load('kits/csv.js');\n\
+              if (!window.io) await ghRef?.load('kits/io.js');\n\
+              const lines = [profile.columns.map(c => c.title), ...rows.map(r => profile.columns.map(c => r[c.name]))];\n\
+              window.io.save(lines.map(window.Csv.line).join('\\n'), name.replace(/\\.[^./]*$/, '') + '.csv', 'text/csv;charset=utf-8');\n\
             },\n\
           },\n\
             h('i', { class: 'ph ph-download-simple' }),\n\
@@ -174819,12 +174638,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
-\n\
 \n\
 \n\
  \n\
-\n\
         const listPane = h('div', { class: 'max-md:shrink-0 max-md:max-h-[45%] md:flex-1 min-h-0 overflow-y-auto bg-base-100 border-b md:border-b-0 md:border-r border-base-300' });\n\
  \n\
         const detailPane = h('div', { class: 'max-md:flex-1 w-full md:w-80 lg:w-96 md:shrink-0 min-h-0 overflow-y-auto bg-base-200/40 p-3.5' });\n\
@@ -174927,7 +174743,7 @@ ${body.outerHTML}\n\
                   col.nulls > 0 ? h('span', { class: 'text-warning/80', text: `(${col.nulls})` }) : null\n\
                 )\n\
               ),\n\
-              h('td', { class: 'text-right font-mono text-xs text-base-content/70', text: col.distinctCount.toLocaleString() }),\n\
+              h('td', { class: 'text-right font-mono text-xs text-base-content/70', text: fmtDistinct(col) }),\n\
               h('td', { class: 'align-middle' }, summaryNode)\n\
             );\n\
             tbody.append(tr);\n\
@@ -175026,7 +174842,7 @@ ${body.outerHTML}\n\
  \n\
           if (col.topValues && col.topValues.length && col.type !== 'empty') {\n\
             const freqTitle = h('div', { class: 'flex items-center justify-between text-[11px] font-mono text-base-content/70 mt-1' },\n\
-              h('span', { text: `Values (${col.distinctCount.toLocaleString()} distinct):` }),\n\
+              h('span', { text: `Values (${fmtDistinct(col)} distinct):` }),\n\
               h('span', { class: 'text-[10px] opacity-60', text: 'Tap to filter' })\n\
             );\n\
             panel.append(freqTitle);\n\
@@ -175062,9 +174878,6 @@ ${body.outerHTML}\n\
 \n\
         updateSplitView();\n\
       }\n\
-\n\
-\n\
-      const renderProfileView = renderColumnsView;\n\
 \n\
 \n\
 \n\
@@ -175168,7 +174981,8 @@ ${body.outerHTML}\n\
         const head = counting ? 'Rows' : `${cfg.agg.toUpperCase()} of ${columnTitle(cfg.measure)}`;\n\
         const leaves = flat.filter(r => r.level === cfg.rows.length);\n\
         const total = flat[0];\n\
-        const maxAbs = Math.max(1, ...leaves.map(r => Math.abs(r[valueCol] || 0)));\n\
+        const maxAbs = Math.max(...leaves.map(r => Math.abs(r[valueCol] || 0))) || 1;\n\
+        const fig = (n) => n === '' ? '' : fmtNum(n, Math.max(2, cfg.dec || 0));\n\
 \n\
         const table = h('table', { class: 'table table-xs table-pin-rows w-full border border-base-300' });\n\
         table.append(h('thead', {},\n\
@@ -175188,10 +175002,10 @@ ${body.outerHTML}\n\
           tbody.append(h('tr', { class: 'hover:bg-base-200/50 transition-colors' },\n\
             ...cfg.rows.map((d, i) => h('td', { class: i ? 'text-base-content/70' : 'font-medium', text: r[d] })),\n\
             counting ? null : h('td', { class: 'text-right font-mono text-base-content/60', text: r.rows.toLocaleString() }),\n\
-            ...keys.map(k => h('td', { class: 'text-right font-mono tabular-nums', text: r[k] === '' ? '' : fmtNum(r[k]) })),\n\
+            ...keys.map(k => h('td', { class: 'text-right font-mono tabular-nums', text: fig(r[k]) })),\n\
             h('td', { class: 'text-right font-mono tabular-nums relative p-0 overflow-hidden' },\n\
               h('div', { class: 'absolute inset-y-0 right-0 bg-primary/15 rounded-l', style: `width: ${pct}%` }),\n\
-              h('span', { class: `relative px-3 py-1.5 block font-semibold ${v < 0 ? 'text-warning' : 'text-base-content'}`, text: fmtNum(v) })\n\
+              h('span', { class: `relative px-3 py-1.5 block font-semibold ${v < 0 ? 'text-warning' : 'text-base-content'}`, text: fig(v) })\n\
             )\n\
           ));\n\
         }\n\
@@ -175201,8 +175015,8 @@ ${body.outerHTML}\n\
             h('td', { text: 'Grand Total' }),\n\
             ...cfg.rows.slice(1).map((_, i) => h('td', { class: 'font-normal text-base-content/60', text: i === 0 ? note : '' })),\n\
             counting ? null : h('td', { class: 'text-right font-mono', text: total.rows.toLocaleString() }),\n\
-            ...keys.map(k => h('td', { class: 'text-right font-mono', text: total[k] === '' ? '' : fmtNum(total[k]) })),\n\
-            h('td', { class: 'text-right font-mono text-primary px-3 py-1.5', text: fmtNum(total[valueCol]) })\n\
+            ...keys.map(k => h('td', { class: 'text-right font-mono', text: fig(total[k]) })),\n\
+            h('td', { class: 'text-right font-mono text-primary px-3 py-1.5', text: fig(total[valueCol]) })\n\
           )\n\
         ));\n\
         return { node: table, flat, cfg, skipped: res.skipped, note };\n\
@@ -175302,7 +175116,7 @@ ${body.outerHTML}\n\
             h('span', { class: 'flex-1 min-w-0 truncate font-bold', 'data-title-tip': col.title, text: col.title }),\n\
             h('span', { class: `badge badge-xs shrink-0 uppercase text-[10px] ${col.color}`, text: col.type })),\n\
           h('div', { class: 'flex justify-between gap-2 text-base-content/70' },\n\
-            h('span', { text: `${fmtPct(col.fillRate)} · ${col.distinctCount.toLocaleString()} distinct` }),\n\
+            h('span', { text: `${fmtPct(col.fillRate)} · ${fmtDistinct(col)} distinct` }),\n\
             col.nulls ? h('span', { class: 'text-warning', text: `${col.nulls.toLocaleString()} null` }) : null));\n\
         if (col.type === 'numeric' && col.numStats) {\n\
           const st = col.numStats;\n\
@@ -175319,7 +175133,7 @@ ${body.outerHTML}\n\
             onClick: () => filterByColumnValue(col.name, tv.value),\n\
           }, h('span', { class: 'flex-1 min-w-0 truncate', text: tv.value }),\n\
              h('span', { class: 'shrink-0 tabular-nums text-base-content/60', text: tv.count.toLocaleString() })))));\n\
-          if (col.distinctCount > top.length) card.append(h('span', { class: 'text-base-content/50', text: `+${(col.distinctCount - top.length).toLocaleString()} more` }));\n\
+          if (col.distinctCount > top.length) card.append(h('span', { class: 'text-base-content/50', text: `+${fmtDistinct(col, top.length)} more` }));\n\
         }\n\
         return card;\n\
       }\n\
@@ -175334,11 +175148,17 @@ ${body.outerHTML}\n\
         if (filterCard) filterCard.classList.add('hidden');\n\
         filterCardField = null;\n\
       };\n\
+\n\
+      const counts = new Map();\n\
       const valueCountsOf = (f) => {\n\
-        const m = new Map();\n\
-        for (const r of rows) { const v = String(r[f] ?? ''); m.set(v, (m.get(v) || 0) + 1); }\n\
-        return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], undefined, { numeric: true })).slice(0, 500);\n\
+        if (!counts.has(f)) {\n\
+          const m = new Map();\n\
+          for (const r of rows) { const v = String(r[f] ?? ''); m.set(v, (m.get(v) || 0) + 1); }\n\
+          counts.set(f, [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], undefined, { numeric: true })));\n\
+        }\n\
+        return counts.get(f);\n\
       };\n\
+      const VALUES_DRAWN = 500;\n\
       const allValsOf = (f) => valueCountsOf(f).map(([v]) => v);\n\
       const isValKept = (f, v) => {\n\
         if (pv.pick?.[f] != null) return v === pv.pick[f];\n\
@@ -175361,7 +175181,7 @@ ${body.outerHTML}\n\
         const g = pv.ranges?.[field] || {};\n\
         const head = h('div', { class: 'flex items-center justify-between gap-2 px-3 pb-1.5 font-medium text-xs border-b border-base-200' },\n\
           h('span', { class: 'font-mono font-semibold truncate', text: columnTitle(field) }),\n\
-          h('span', { class: 'text-base-content/50 whitespace-nowrap', text: numeric ? 'number' : `${vals.length} values` }));\n\
+          h('span', { class: 'text-base-content/50 whitespace-nowrap', text: numeric ? 'number' : `${vals.length.toLocaleString()} values` }));\n\
         const parts = [head];\n\
         if (numeric) {\n\
           const mkBound = (k, ph) => h('input', {\n\
@@ -175391,7 +175211,7 @@ ${body.outerHTML}\n\
               onClick: () => { setPivot(PivotFields.setExcluded(pv, field, allVals)); renderFilterCardBody(field); },\n\
             }, 'None')));\n\
           const ul = h('ul', { class: 'min-h-0 flex-1 overflow-y-auto border-t border-base-200 py-0.5 max-h-56' });\n\
-          for (const [v, n] of vals) {\n\
+          for (const [v, n] of vals.slice(0, VALUES_DRAWN)) {\n\
             const kept = isValKept(field, v);\n\
             const cb = h('input', {\n\
               type: 'checkbox', class: 'checkbox checkbox-xs flex-none', 'data-pivot-check': v,\n\
@@ -175408,7 +175228,7 @@ ${body.outerHTML}\n\
             });\n\
             const onlyBtn = h('button', {\n\
               type: 'button', 'data-pivot-only': v,\n\
-              class: 'hidden flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary hover:bg-primary/10 group-hover:inline-flex focus:inline-flex',\n\
+              class: 'flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary opacity-0 hover:bg-primary/10 focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-60',\n\
               onClick: (e) => {\n\
                 e.preventDefault();\n\
                 setPivot(PivotFields.setExcluded(pv, field, allVals.filter((x) => x !== v)));\n\
@@ -175424,6 +175244,7 @@ ${body.outerHTML}\n\
               onlyBtn,\n\
               h('span', { class: 'flex-none font-mono text-[11px] tabular-nums text-base-content/60', text: String(n) })));\n\
           }\n\
+          if (vals.length > VALUES_DRAWN) ul.append(h('li', { class: 'px-2.5 py-1 text-xs text-base-content/60', text: `${(vals.length - VALUES_DRAWN).toLocaleString()} rarer values not listed` }));\n\
           parts.push(ul);\n\
         }\n\
         filterCard.replaceChildren(...parts);\n\
@@ -175456,8 +175277,8 @@ ${body.outerHTML}\n\
           onChange: (e) => onChange(e.target.value),\n\
         }, ...options.map(([k, l]) => h('option', { value: k, selected: k === value, text: l })));\n\
         const pill = (f, zone) => {\n\
-          const badge = PivotFields.filterBadge(pv, f, allValsOf(f));\n\
           const active = PivotFields.isFiltered(pv, f);\n\
+          const badge = active ? PivotFields.filterBadge(pv, f, allValsOf(f)) : '';\n\
           const filterBtn = h('button', {\n\
             type: 'button', 'data-pivot-filter': f,\n\
             class: `inline-flex cursor-pointer items-center gap-0.5 self-stretch border-l border-base-content/15 px-1.5 text-[11px] leading-none hover:bg-base-300/60 ${active ? 'bg-warning/30 font-semibold text-base-content' : 'text-base-content/55'}`,\n\

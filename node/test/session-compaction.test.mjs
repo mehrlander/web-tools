@@ -148,7 +148,7 @@ window.marked = globalThis.marked = {
   parser: (toks) => mdHtml(toks.map(t => t.raw).join('\n\n')),
   parse: mdHtml,
 };
-for (const f of ['lib/kits/proof.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js',
+for (const f of ['lib/kits/swipe-deck.js', 'lib/kits/chat-render.js',
                  'lib/kits/session-render.js', 'lib/kits/session-export.js']) {
   new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
 }

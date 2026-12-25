@@ -30,7 +30,7 @@ import { repoRoot, makeWindow } from './bootstrap.mjs';
 // markdown through it, and because session-brief's `ready()` now loads it
 // before this view is built. A file that left it out would test the fallback
 // and call it the behaviour.
-const KITS = ['lib/kits/proof.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js',
+const KITS = ['lib/kits/claude-mark.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js',
               'lib/kits/closing-state.js',
               'lib/kits/session-render.js', 'lib/kits/session-export.js',
               'lib/kits/read-aloud.js'];
