@@ -143,7 +143,8 @@ test('compactHtml: names, what starts each job, a key, the pick and its arrow ma
 
 test('a box that runs part of a longer list says how many, and opens the list', () => {
   const m = L.jobs(JOBS, EDGES, LANES), rest = { id: 'rows', total: 23, tab: 'scheduled', noun: 'scheduled jobs' };
-  for (const html of [L.compactHtml(m, { rest }), L.jobsHtml(m, { rest })]) assert.match(html, /<button[^>]*data-fig-tab="scheduled"[\s\S]*?<span>1 of 23<\/span>/);
+  assert.match(L.compactHtml(m, { rest }), /<button[^>]*data-fig-tab="scheduled"[\s\S]*?<span>All 23<\/span>/);
+  assert.match(L.jobsHtml(m, { rest }), /<button[^>]*data-fig-tab="scheduled"[\s\S]*?<span>1 of 23 scheduled jobs<\/span>/);
   for (const html of [L.compactHtml(m), L.jobsHtml(m)]) assert.doesNotMatch(html, /data-fig-tab/, 'without the total there is no count');
 });
 

@@ -6099,6 +6099,9 @@
   .w-\[5\.5rem\] {
     width: 5.5rem;
   }
+  .w-\[5\.875rem\] {
+    width: 5.875rem;
+  }
   .w-\[6px\] {
     width: 6px;
   }
@@ -6197,9 +6200,6 @@
   }
   .max-w-15 {
     max-width: calc(var(--spacing) * 15);
-  }
-  .max-w-24 {
-    max-width: calc(var(--spacing) * 24);
   }
   .max-w-28 {
     max-width: calc(var(--spacing) * 28);
@@ -14052,6 +14052,9 @@
     }
     .\@max-4xl\:max-h-\[40dvh\] {
       max-height: 40dvh;
+    }
+    .\@max-4xl\:scroll-mb-\[42dvh\] {
+      scroll-margin-bottom: 42dvh;
     }
     .\@max-4xl\:overflow-y-auto {
       overflow-y: auto;
