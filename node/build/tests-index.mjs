@@ -125,7 +125,7 @@ export const NOT_A_TEST = new Set([
   'scratch-git.mjs',
   'shell-draw.mjs',
   'shell.mjs',
-  'stage-source.mjs',
+  'program-source.mjs', 'stage-source.mjs',
   'viewer-source.mjs',
   'xlsx-parts.mjs',
 ]);

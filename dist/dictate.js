@@ -14103,6 +14103,16 @@ window.viewParts = (own, where, table, shared) => {\n\
   }\n\
   own.partSeats = {}\n\
   own.partErr = {}\n\
+  // Once a place, and out of the effect that asks for it: an x-init in the markup\n\
+  // reads the component, and x-html would take each name it read for its own and\n\
+  // draw the whole part again when one changed.\n\
+  own.drawPart = (el, html) => {\n\
+    if (html && !el.firstChild) queueMicrotask(() => {\n\
+      if (el.firstChild || !el.isConnected) return\n\
+      window.Alpine.mutateDom(() => { el.innerHTML = html })\n\
+      for (const child of [...el.children]) window.Alpine.initTree(child)\n\
+    })\n\
+  }\n\
   own.openPart = (key) => {\n\
     if (!asks.has(key)) asks.set(key, open(key).catch((e) => {\n\
       asks.delete(key)\n\
@@ -14120,7 +14130,7 @@ window.viewParts = (own, where, table, shared) => {\n\
   return own\n\
 }\n\
 \n\
-window.partSeat = (table, seat, key = '', again = '') => `<div class=\"contents\" x-html=\"partSeats.${seat} || ''\"></div>${key && `\n\
+window.partSeat = (table, seat, key = '', again = '') => `<div class=\"contents\" x-effect=\"drawPart($el, partSeats.${seat})\"></div>${key && `\n\
                 <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-part-error>\n\
                   <span x-text=\"partErr.${key} &amp;&amp; '${table[key].what} did not load: ' + partErr.${key}\"></span>\n\
                   <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`\n\

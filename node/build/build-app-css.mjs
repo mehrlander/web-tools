@@ -32,7 +32,7 @@
 // Deterministic, held to its sources by the commit hook (docs/commit-rules.csv,
 // rule app-css) and by node/test/derived-artifacts.test.mjs.
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -87,14 +87,16 @@ const DERIVED = [
       ...[RL_REST, RL_HERE].flatMap((set) => Object.values(set).flatMap((f) => f(h)))])];
   }],
   // lib/alpineComponents/program.js: the program's colour as ${pc} and its
-  // washes as ${wash(n)} inside class strings. The file's tokens are read
-  // again with both written out as the code defines them, and those holding
-  // the colour kept.
+  // washes as ${wash(n)} inside the class strings of its parts
+  // (lib/kits/program-*.js). Their tokens are read again with both written out
+  // as the code defines them, and those holding the colour kept.
   ['lib/alpineComponents/program.js', (src) => {
     const m = src.match(/  const pc = ('[^']*');\n  const wash = (n => [^\n]*);\n/);
     if (!m) throw new Error('build-app-css: pc and wash not found in lib/alpineComponents/program.js');
     const { pc, wash } = vm.runInNewContext(`const pc = ${m[1]}; const wash = ${m[2]}; ({ pc, wash })`);
-    const text = src.replace(/\$\{pc\}/g, pc).replace(/\$\{wash\((\d+)\)\}/g, (x, n) => wash(Number(n)));
+    const kits = path.join(repoRoot, 'lib/kits');
+    const parts = readdirSync(kits).filter((n) => /^program-.*\.js$/.test(n)).map((n) => readFileSync(path.join(kits, n), 'utf8')).join('\n');
+    const text = parts.replace(/\$\{pc\}/g, pc).replace(/\$\{wash\((\d+)\)\}/g, (x, n) => wash(Number(n)));
     return [...tokens(text)].filter((t) => /^[\w:@\[\]-]+-\[[^\]]*var\(--program\)[^\]]*\](\/\d+)?$/.test(t));
   }],
   // lib/kits/md-diff.js inline view: each reading's pill and ring, from
