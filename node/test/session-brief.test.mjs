@@ -843,8 +843,9 @@ test('a Markdown view born with an empty html is read, once', async () => {
   // Views are created with html '', and a fill that waited for html to be
   // undefined read none of them: every document in the strip rendered blank.
   const d = lent();
-  const was = window.marked;
+  const was = window.marked, wasPurify = window.DOMPurify;
   window.marked = { parse: (t) => '<p>' + t.length + '</p>' };
+  window.DOMPurify = { sanitize: (h) => h };   // what it strips is markdown-sanitize.test.mjs's
   try {
     const views = [{ kind: 'md', slug: STORE, branch: 'main', path: PATH, html: '' },
                    { kind: 'html', slug: STORE, branch: 'main', path: 'x.html', html: '' }];
@@ -854,7 +855,7 @@ test('a Markdown view born with an empty html is read, once', async () => {
     assert.equal(views[1].html, '', 'a page is left to its frame');
     await d.fillMarkdown(views);
     assert.equal(gets().length, before + 1, 'and a second ask reads nothing again');
-  } finally { window.marked = was; }
+  } finally { window.marked = was; window.DOMPurify = wasPurify; }
 });
 
 test('one container: the views are a tab and the calls are the Calls tab\'s alone', () => {

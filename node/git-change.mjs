@@ -163,17 +163,14 @@ Options:
   const commitMessage = git(['log', '-1', '--format=%B', headSha]);
 
   // 6. Changed files manifest
-  const diffOutput = git(['diff', '--name-status', `${baseSha}..${headSha}`]);
+  const diffOutput = git(['diff', '--name-status', '-z', `${baseSha}..${headSha}`]);
   const changedFiles = [];
-  if (diffOutput) {
-    for (const line of diffOutput.split('\n')) {
-      const parts = line.trim().split(/\t+/);
-      if (parts.length >= 2) {
-        const status = parts[0];
-        const filePath = parts[parts.length - 1]; // handles renames R100 old new
-        changedFiles.push({ path: filePath, status });
-      }
-    }
+  // With -z: status, path, and for a rename or copy a second path, the new one.
+  const fields = diffOutput.split('\0');
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const status = fields[i];
+    if (/^[RC]/.test(status)) i++;
+    changedFiles.push({ path: fields[i + 1], status });
   }
 
   // 7. Create thin Git bundle

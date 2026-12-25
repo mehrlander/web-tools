@@ -169,12 +169,12 @@ def pages_changed(cwd, since, session=None):
     pages, newest = [], 0
     for repo in checkouts(cwd):
         out = subprocess.run(['git', '-C', str(repo), 'log', '--first-parent', '--no-merges', '--diff-filter=d',
-                              f'--since={since}', '--name-only', '--format=%x1e%ct%x1f%H%x1f%B%x1f', 'HEAD'],
+                              f'--since={since}', '--name-only', '-z', '--format=%x1e%ct%x1f%H%x1f%B%x1f', 'HEAD'],
                              capture_output=True, text=True, timeout=10).stdout
         here = None
         for entry in out.split('\x1e')[1:]:
             at, sha, message, names = entry.split('\x1f')
-            changed = [n for n in names.splitlines() if n.endswith('.html')]
+            changed = [n for n in names.replace('\0\n', '\0', 1).split('\0') if n.endswith('.html')]
             if not changed:
                 continue
             named = TRAILER.findall(message)

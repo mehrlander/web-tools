@@ -35,6 +35,8 @@
 //   note in parentheses follows the fields: how many, and how to allow them.
 //   A picture or a row the page lacks may be one of them, not a page fault.
 //   Reading the fields by name skips the note.
+// - A run whose live floor was lowered (LIVE_FLOOR, live-budget.mjs) says so
+//   in a second note: the floor, the usual one, and the reason given.
 // - A parent that captures a child render's stdout passes it through
 //   forwardTally(), which reprints the child's lines, so they still reach
 //   the session's tool result.
@@ -48,7 +50,7 @@ export const KINDS = ['local', 'live-proxy', 'live-anon', 'blocked'];
 
 const zero = () => Object.fromEntries(KINDS.map(k => [k, 0]));
 const state = { counts: zero(), refused: 0, renders: 0, routed: false, ended: false, armed: false, printed: 0,
-                rate: null, anonRate: null, passed: new Map() };
+                rate: null, anonRate: null, floor: null, passed: new Map() };
 
 // url -> how many requests to it were counted live-anon and not yet answered.
 const take = (url) => { const n = state.passed.get(url) || 0; if (!n) return false;
@@ -90,6 +92,9 @@ const reading = (headers) => {
 /** Keep a live-proxy answer's rate-limit reading (plain object or Headers). */
 export function noteRate(headers) { const r = reading(headers); if (r) state.rate = r; }
 
+/** Keep a lowered live floor, {floor, usual, reason}, for every line of this run. */
+export function noteFloor(f) { state.floor = f; }
+
 /**
  * Watch a Playwright page for the answers to requests counted live-anon, and
  * keep their rate-limit reading. Fulfilled answers are skipped: their URL is
@@ -107,12 +112,15 @@ export function watchPage(page) {
 const fmtRate = (r) => r ? `${r.resource}:${r.remaining}/${r.limit}` : '-';
 
 const note = (n) => !n ? '' : ` (${n} request${n === 1 ? '' : 's'} with no local answer got a 404 here, so the page may lack data. ` +
-  'SHOT_LIVE_API=proxy allows live reads within the budget guard, in npm run shot; SHOT_LIVE_API=1 allows them with no guard)';
+  'SHOT_LIVE_API=proxy allows live reads within the budget guard, in npm run shot)';
+
+// No `=` in the reason: readers take every key=value on the line as a field.
+const floorNote = (f) => !f ? '' : ` (live floor lowered to ${f.floor} from ${f.usual}, reason: ${String(f.reason).replace(/[\s=()]+/g, ' ').trim()})`;
 
 /** The line for a tally. Exported for the test and for the session builder's fixtures. */
-export function formatLine({ renders = 0, counts = {}, rate = null, anonRate = null, refused = 0 }) {
+export function formatLine({ renders = 0, counts = {}, rate = null, anonRate = null, refused = 0, floor = null }) {
   return PREFIX + [`renders=${renders}`, ...KINDS.map(k => `${k}=${counts[k] || 0}`),
-    `rate=${fmtRate(rate)}`, `anon-rate=${fmtRate(anonRate)}`].join(' ') + note(refused);
+    `rate=${fmtRate(rate)}`, `anon-rate=${fmtRate(anonRate)}`].join(' ') + note(refused) + floorNote(floor);
 }
 
 const RATE = /^([\w-]+):(\d+)\/(\d+)$/;

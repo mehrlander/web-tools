@@ -49,6 +49,16 @@ test('a link to Comments or to Growth keeps what it names, though the part mount
   g.close();
 });
 
+test('Comments reads a payload that lists a comment\'s lines, and an older one that puts the line number first', async () => {
+  const c = await mount("{ host: 'docs' }", { docsTab: 'comments' });
+  const of = rows => { const d = c.part('comments').cmtIndex({ files: [['lib/x.js', rows]] }, 'o/r', 'main'); return JSON.parse(JSON.stringify({ blocks: d.blocks, docs: [...d.docs.keys()] })); };
+  const now = of([['header', ['Read docs/x.md', 'first'], ['docs/x.md'], []], ['comment', 'then this', [], []]]);
+  assert.deepEqual(now.blocks.map(b => [b.kind, b.text, b.refs]), [['header', 'Read docs/x.md\nfirst', ['docs/x.md']], ['comment', 'then this', []]]);
+  assert.deepEqual(now.docs, ['docs/x.md']);
+  assert.deepEqual(of([[1, 'header', 'Read docs/x.md\nfirst', ['docs/x.md'], []], [40, 'comment', 'then this', [], []]]), now);
+  c.close();
+});
+
 test('a pick in Tests shows a phone the list\'s head, its filter rows, clear of the pinned tabs', async () => {
   const m = await mount('', { mapTab: 'tests' });
   const nav = m.el.querySelector('[data-map-sticky="nav"]'), filters = m.el.querySelector('[data-test-filters]');
@@ -64,6 +74,22 @@ test('a pick in Tests shows a phone the list\'s head, its filter rows, clear of 
   assert.equal(await pick(100), 852, 'rows the tabs cover come out below them');
   nav.style.position = '';
   assert.equal(await pick(100), 900, 'nothing is pinned on a desktop');
+  m.close();
+});
+
+test('a jump in Tests scrolls the pane alone, and stops clear of the pinned tabs', async () => {
+  const m = await mount('', { mapTab: 'tests' });
+  const runs = m.el.querySelector('[data-test-execution]');
+  const nav = m.el.querySelector('[data-map-sticky="nav"]');
+  runs.getBoundingClientRect = () => ({ top: 5000 });
+  m.pane.getBoundingClientRect = () => ({ top: 60 });
+  nav.getBoundingClientRect = () => ({ bottom: 140 });
+  const jump = () => { m.pane.scrollTop = 30; m.part('tests').jumpTests('testRuns'); return m.pane.scrollTop; };
+  nav.style.position = 'sticky';
+  assert.equal(jump(), 30 + 5000 - 140 - 12);
+  nav.style.position = '';
+  assert.equal(jump(), 30 + 5000 - 60 - 12, 'nothing is pinned on a desktop');
+  assert.ok(window.document.activeElement === runs.querySelector('h3'), 'focus goes with it');
   m.close();
 });
 

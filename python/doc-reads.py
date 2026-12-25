@@ -137,16 +137,19 @@ class Repo:
         # Newest first, as python/doc-growth.py reads it: a rename is met
         # before the commits that used the old path, so `alias` maps every
         # earlier path to the file's current one.
-        for line in git(clone, 'log', '--format=', '--name-status', '-M', branch).split('\n'):
-            parts = line.split('\t')
-            if len(parts) == 3 and parts[0].startswith('R'):
-                old, new = parts[1], parts[2]
+        fields = iter(git(clone, 'log', '--format=', '--name-status', '-z', '-M', branch).split('\0'))
+        for how in fields:
+            if not how:
+                continue
+            old = new = next(fields)
+            if how.startswith('R'):
+                new = next(fields)
                 if new.endswith('.md'):
                     self.alias[old] = self.alias.get(new, new)
                     self.ever.update((old, new))
-            elif len(parts) == 2 and parts[1].endswith('.md'):
-                self.ever.add(parts[1])
-        self.ever.update(p for p in git(clone, 'ls-tree', '-r', '--name-only', branch).split('\n')
+            elif new.endswith('.md'):
+                self.ever.add(new)
+        self.ever.update(p for p in git(clone, 'ls-tree', '-r', '-z', '--name-only', branch).split('\0')
                          if p.endswith('.md'))
         self.copies = {}
         vendored = shown(clone, branch, 'node/build/vendor-docs.mjs') or ''
@@ -392,7 +395,7 @@ def shard_reader(store, ref):
 
 
 def records(store, ref):
-    paths = [p for p in git(store, 'ls-tree', '-r', '--name-only', ref, 'sessions').split('\n')
+    paths = [p for p in git(store, 'ls-tree', '-r', '-z', '--name-only', ref, 'sessions').split('\0')
              if RECORD.match(p)]
     proc = subprocess.Popen([*GIT_PREFIX, '-C', store, 'cat-file', '--batch'],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, **_SUBPROCESS_KW)
@@ -424,7 +427,7 @@ OUTPUT, LEDGER = 'state/doc-reads.json', 'state/measure-sessions/doc-reads.json'
 def kept_at(store, ref):
     """The sessions and totals kept at `ref`. A store that has no
     measure-sessions file yet has its last output as the one total."""
-    has = git(store, 'ls-tree', '--name-only', ref, '--', OUTPUT, LEDGER).split('\n')
+    has = git(store, 'ls-tree', '-z', '--name-only', ref, '--', OUTPUT, LEDGER).split('\0')
     if LEDGER in has:
         return json.loads(git(store, 'show', f'{ref}:{LEDGER}'))
     return {'sessions': {}, 'totals': [json.loads(git(store, 'show', f'{ref}:{OUTPUT}'))] if OUTPUT in has else []}

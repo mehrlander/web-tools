@@ -25,6 +25,11 @@ const RECORDS = [
   rec('quiet-dddddd', 'open', '', '- 2026-12-10: Waiting.'),
 ];
 
+// A registry whose background branch holds no workthreads list.
+class NoList {
+  constructor(o) { Object.assign(this, o); }
+  async get() { throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); }
+}
 const mount = async () => {
   const host = window.document.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
@@ -52,7 +57,7 @@ test('the Threads tab replaces Topics and lists the open records, read once per 
   try {
     const reads = [];
     d._savedToken = () => 'token';
-    window.GH = window.GH || function GH(o) { Object.assign(this, o); };
+    window.GH = NoList;
     d._age = (t) => 'age:' + t.slice(0, 10);
     R.readAll = async (gh, opt) => { reads.push(!!opt?.fresh); return { dir: 'inquiries', records: RECORDS }; };
     const labels = window.FabParts.floorViews.map(v => v.label);
@@ -79,6 +84,23 @@ test('the Threads tab replaces Topics and lists the open records, read once per 
     d.closeFloor(); await tick(2); d.openFloor('threads'); await tick(3); await new Promise(r => setTimeout(r, 10));
     assert.equal(reads.length, 3, 'the panel opened again reads again');
   } finally { R.readAll = readAll0; host.remove(); await tick(2); }
+});
+
+test('a workthreads read that fails is said, not replaced by the inquiry records', async () => {
+  const { host, d } = await mount();
+  const R = window.InquiryRecords, readAll0 = R.readAll, GH0 = window.GH;
+  try {
+    let read = 0;
+    d._savedToken = () => 'token';
+    R.readAll = async () => { read++; return { dir: 'inquiries', records: RECORDS }; };
+    window.GH = class { async get() { throw Object.assign(new Error('GitHub Error 403'), { status: 403 }); } };
+    d.openFloor('threads');
+    await tick(3); await new Promise(r => setTimeout(r, 30));
+    const page = host.querySelector('[data-fab-floor-page="threads"]');
+    assert.match(page.textContent, /Could not read the threads: GitHub Error 403/);
+    assert.equal(page.querySelectorAll('[data-fab-thread]').length, 0);
+    assert.equal(read, 0, 'the inquiry records are for a branch with no list');
+  } finally { R.readAll = readAll0; window.GH = GH0; host.remove(); await tick(2); }
 });
 
 test('without a token the Threads tab says why and reads nothing', async () => {
