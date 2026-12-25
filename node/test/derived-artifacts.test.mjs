@@ -107,8 +107,8 @@ test('docs/examples/allotment-ledger.xlsx matches its generator', () => {
 test('the files written on main only can be written from this tree, in full, and the same twice', (t) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'main-only-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const run = (cmd, args, cwd = dir, env = process.env) => {
-    const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const run = (cmd, args, cwd = dir) => {
+    const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 });
     assert.equal(r.status, 0, `${cmd} ${args.join(' ')}: ${r.stderr || r.stdout || r.error?.message}`);
     return r;
   };
@@ -146,7 +146,8 @@ test('the files written on main only can be written from this tree, in full, and
   // With the files current, the registries' own checks hold in full.
   const env = { ...process.env, MAIN_ONLY_FILES: 'current' };
   delete env.NODE_TEST_CONTEXT;
-  run(process.execPath, ['node/test/properties-registry.test.mjs'], dir, env);
+  const r = spawnSync(process.execPath, ['node/test/properties-registry.test.mjs'], { cwd: dir, env, encoding: 'utf8' });
+  assert.equal(r.status, 0, 'written from this tree, a registry breaks a rule of properties-registry.test.mjs:\n' + r.stdout.slice(r.stdout.search(/^not ok/m)));
 });
 
 

@@ -88,7 +88,7 @@ jobs:
             fi
             git -c user.name='github-actions[bot]' \
                 -c user.email='github-actions[bot]@users.noreply.github.com' \
-                pull --rebase origin main || { git rebase --abort; break; }
+                pull --rebase origin main || { git rebase --abort || true; break; }
           done
           echo "::notice title=Refresh derived files::main moved during the pass; the newer push's run repairs it."
           echo "pushed=superseded" >> "$GITHUB_OUTPUT"
