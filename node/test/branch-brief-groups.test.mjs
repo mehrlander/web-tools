@@ -353,7 +353,7 @@ test('with no page and no doc the swiper still holds every file', async () => {
   try {
     assert.equal(data.reviewableFiles.length, 0);
     assert.equal(data.swipeFiles.length, data.listFiles.length);
-    assert.ok(data.deckFiles.length > 0, 'and the deck still has something to page');
+    assert.ok(data.swipeFiles.length > 0, 'and the deck still has something to page');
   } finally { data.brief = { ...data.brief, files: keep }; await tick(); }
 });
 
@@ -611,49 +611,28 @@ test('every standalone host of this component declares the roomy variant', () =>
   }
 });
 
-// ── What the file deck pages through ────────────────────────────────────────
-//
-// The reviewable files, then every file in an open list group. The group
-// toggles ARE the deck's filter, and that is the whole reason there is no
-// second control: a collapsed registry group is a reader saying the machine's
-// output is not what they came for, and quietly paging them through it anyway
-// would make the toggle a lie about one surface and not the other.
-//
-// WHICH TAB IS UP IS NOT PART OF IT, and the case that settles it is a branch
-// with a guide and nothing reviewable: gating on the visible pane emptied the
-// deck whenever the guide was up, and the deck button keys x-show on
-// deckFiles.length, so that took the page's one accented control off the
-// screen.
-test('the deck holds the reviewable files plus every open group, on either tab', async () => {
+// The deck pages the swiper's own files, whichever part of the page is up: the
+// button counts what the deck then holds.
+test('the deck holds every file the swiper does, the generated ones included', async () => {
   gh.files[REGISTRY] = CSV;
   await reload();
-
-  await withGuide(async () => {
-    assert.deepEqual(j(data.deckFiles.map(f => f.path)), ['docs/b.md', 'lib/a.js'],
-      'the Guide tab narrows nothing: a guide is not a file set');
-
-    data.setPane('files');
-    await tick();
-    assert.deepEqual(j(data.deckFiles.map(f => f.path)), ['docs/b.md', 'lib/a.js'],
-      'and the Files tab holds the same set');
-    data.toggleGroup('mechanical');
-    await tick();
-    assert.deepEqual(j(data.deckFiles.map(f => f.path)),
-      ['docs/b.md', 'lib/a.js', 'dist/web-tools.js'],
-      'opening a group is what widens it');
-    data.groupState = {};
-    await tick();
-  });
+  const kept = window.fileDeck, keptCh = window.subjectChannel, opened = [];
+  window.fileDeck = { open: (o) => { opened.push(o); } };
+  window.subjectChannel = window.subjectChannel || {};
+  try {
+    await withGuide(async () => {
+      await data.openFileDeck(0);
+      assert.deepEqual(j(opened[0].files.map(f => f.path)), ['docs/b.md', 'lib/a.js', 'dist/web-tools.js']);
+      assert.ok(window.document.querySelector('[data-title-tip="Read 3 files one at a time"]'));
+    });
+  } finally { window.fileDeck = kept; window.subjectChannel = keptCh; }
 });
 
-// The masthead's deck leaves the generated files out, and the swiper shows
-// them, so a deck opened from the swiper pages the swiper's own files.
 test('the deck opened at a generated file opens that file', async () => {
   const kept = window.fileDeck, keptCh = window.subjectChannel, opened = [];
   window.fileDeck = { open: (o) => { opened.push(o); } };
   window.subjectChannel = window.subjectChannel || {};
   try {
-    assert.ok(!data.deckFiles.some(f => f.path === 'dist/web-tools.js'));
     await data.openFileDeckAt('dist/web-tools.js');
     assert.equal(opened.length, 1);
     assert.equal(opened[0].files[opened[0].start].path, 'dist/web-tools.js');
@@ -662,25 +641,20 @@ test('the deck opened at a generated file opens that file', async () => {
   } finally { window.fileDeck = kept; window.subjectChannel = keptCh; }
 });
 
-test('with nothing reviewable and every group shut there is nothing to read', async () => {
-  // The old shape of this case: shut everything and the deck is empty and its
-  // control is gone. It needs a branch with no reviewable section now, since
-  // that section cannot be shut, which is the whole reason the deck is never
-  // empty on the branches that have one.
-  const keep = data.brief.files;
-  data.brief = { ...data.brief, files: keep.filter(f => !/\.md$/.test(f.path)) };
-  await tick();
+test('a branch that changed only generated files still has a deck, and one that changed none has not', async () => {
+  const keep = data.brief.files, kept = window.fileDeck, opened = [];
+  window.fileDeck = { open: (o) => opened.push(o) };
   try {
-    data.toggleGroup('hybrid-authored');    // mechanical is already collapsed
+    data.brief = { ...data.brief, files: keep.filter(f => f.path === 'dist/web-tools.js') };
     await tick();
-    assert.equal(data.deckFiles.length, 0);
-    const opened = [];
-    window.fileDeck = { open: (o) => opened.push(o) };
     await data.openFileDeck(0);
-    assert.equal(opened.length, 0, 'and asking for it does nothing');
+    assert.deepEqual(j(opened[0].files.map(f => f.path)), ['dist/web-tools.js']);
+    data.brief = { ...data.brief, files: [] };
+    await tick();
+    await data.openFileDeck(0);
+    assert.equal(opened.length, 1, 'asking for an empty one does nothing');
   } finally {
-    delete window.fileDeck;
-    data.groupState = {};
+    window.fileDeck = kept;
     data.brief = { ...data.brief, files: keep };
     await tick();
   }
@@ -717,7 +691,6 @@ const wideCompare = {
 };
 
 test('past the cap the list draws its budget and offers the rest', async () => {
-  data.groupState = {};
   const narrow = compare.files;
   compare.files = wideCompare.files;
   window.BranchBrief.forget();
@@ -736,9 +709,8 @@ test('past the cap the list draws its budget and offers the rest', async () => {
     assert.equal(data.groupOpen(mech), false);
     assert.equal(mech.total, 5);
 
-    // Not a filter. The deck holds every file in an open group whether or not
-    // the cap drew its row; only the group toggles narrow what it pages.
-    assert.equal(data.deckFiles.length, 30);
+    // Not a filter: the deck holds every file, drawn or not.
+    assert.equal(data.swipeFiles.length, 35);
 
     data.showAllFiles = true;
     await tick();

@@ -124,7 +124,18 @@ test('normalizeQuery folds, collapses, and trims', () => {
 
 test('the limit caps a runaway query rather than returning everything', () => {
   const items = Array.from({ length: 50 }, (_, i) => item('a a a', 0, 700 - i, 20, { page: 1 }));
-  assert.equal(pdf.find.search(items, 'a', { limit: 10 }).count, 10);
+  const r = pdf.find.search(items, 'a', { limit: 10 });
+  assert.deepEqual([r.count, r.capped], [10, true]);
+  assert.equal(pdf.find.search(items, 'a').capped, undefined, 'all 150 fit under the usual limit');
+});
+
+test('letters outside the basic plane do not push the marks after them along', () => {
+  const at = (chars, x) => ({ str: chars.join(''), page: 1, x1: x, x2: x + chars.length * 10, base: 700, y1: 700, y2: 708, w: chars.length * 10, h: 8,
+    glyphs: chars.map((char, i) => ({ char, x1: x + i * 10, x2: x + i * 10 + 10 })) });
+  const one = pdf.find.search([at(['\u{1D400}', '\u{1D401}', ' ', 'a', 'b', 'c'], 0)], 'abc').hits[0].rects[0];
+  assert.deepEqual([one.x, one.w], [30, 30]);
+  const two = pdf.find.search([at(Array(4).fill('\u{1D400}'), 0), at(['w', 'o', 'r', 'd'], 100)], 'word');
+  assert.deepEqual([two.count, two.hits[0].rects[0].x], [1, 100]);
 });
 
 test('search returns plain structure the way the pure layers do', () => {

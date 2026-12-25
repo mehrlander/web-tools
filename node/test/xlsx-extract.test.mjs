@@ -174,7 +174,7 @@ const rowsOf = (item) => JSON.parse(item.content);
 
 test('kit surface', () => {
   assert.deepEqual(Object.keys(XlsxExtract).sort(),
-    ['KIND', 'KINDS', 'SELECTED_KIND', 'catalog', 'extract', 'extractSelected', 'profileRows',
+    ['KIND', 'KINDS', 'SELECTED_KIND', 'catalog', 'extract', 'extractSelected',
      'receptionTarget', 'receptions', 'sheetTables', 'survey']);
   assert.equal(XlsxExtract.KIND, 'workbook-extract/1');
   assert.equal(XlsxExtract.SELECTED_KIND, 'workbook-extract/2');

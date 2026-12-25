@@ -305,3 +305,18 @@ test('the rules belong to the section aim, not to the annotator', () => {
   assert.equal(ruleMarks().length, 0, 'and nothing survives the mode');
 });
 
+test('Note this section brings a card parked in a hidden holder onto the page', () => {
+  // The launcher turns the kit on in a hidden holder to anchor a note on a
+  // selection, and the card stays there.
+  const hold = doc.body.appendChild(doc.createElement('div'));
+  hold.className = 'hidden';
+  A.enable({ host: hold });
+  assert.ok(A.parked);
+  const host = render();
+  headingNamed(host, 'First').querySelector('[data-md-act="note"]').click();
+  assert.equal(A.parked, false);
+  assert.equal(hold.childElementCount, 0, 'the composer is not left where nobody sees it');
+  assert.ok(A.enabled);
+  A.disable();
+  host.remove(); hold.remove();
+});

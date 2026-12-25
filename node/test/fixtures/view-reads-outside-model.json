@@ -67,6 +67,7 @@
  ],
  "lib/alpineComponents/looks.js": [
   "mehrlander/web-tools-private:state/session-menu.json",
+  "mehrlander/web-tools-private:state/session-titles.json",
   "mehrlander/web-tools-private:state/sessions.json"
  ],
  "lib/alpineComponents/program.js": [

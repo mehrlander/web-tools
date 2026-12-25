@@ -131,15 +131,14 @@ test('a white stroke that pdf.js hands over as a typed array keeps its colour an
   const page = {
     getTextContent: async () => ({ items: [], styles: {} }),
     getOperatorList: async () => ({
-      fnArray: [1, 2],
-      argsArray: [new window.Uint8ClampedArray([255, 255, 255]), [[3, 4], [0, 100, 300, 100]]],
+      fnArray: [1, 2, 5],
+      argsArray: [new window.Uint8ClampedArray([255, 255, 255]), [[3, 4], [0, 100, 300, 100]], null],
     }),
   };
   window.pdfjsLib = {
     GlobalWorkerOptions: { workerSrc: 'present' },
-    OPS: { setStrokeRGBColor: 1, constructPath: 2, moveTo: 3, lineTo: 4 },
-    getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => page,
-      getOutline: async () => [], getMetadata: async () => ({}) }) }),
+    OPS: { setStrokeRGBColor: 1, constructPath: 2, moveTo: 3, lineTo: 4, stroke: 5 },
+    getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => page }) }),
   };
   window.eval(KIT);
   const { paths } = await window.pdf.open(new window.Uint8Array(1));
@@ -868,4 +867,87 @@ test('lookAt.destroy clears cached text and destroys the backing pdf.js document
   assert.equal(destroyed, 1);
   await look.items(1);
   assert.equal(textReads, 2, 'textCache is cleared by destroy()');
+});
+
+// ---- open, over a stand-in pdf.js ------------------------------------------
+
+const NAMES = ['save', 'restore', 'transform', 'setLineWidth', 'setStrokeRGBColor', 'setFillRGBColor', 'constructPath',
+  'moveTo', 'lineTo', 'rectangle', 'closePath', 'stroke', 'fill', 'endPath', 'clip', 'paintFormXObjectBegin', 'paintFormXObjectEnd'];
+const OPS = Object.fromEntries(NAMES.map((n, i) => [n, i + 1]));
+// A page is its operators, [name, args] each, and its words, [text, x, y].
+const opened = async (...pages) => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  window.HTMLCanvasElement.prototype.getContext = () => ({ font: '', measureText: (s) => ({ width: s.length * 6 }) });
+  window.pdfjsLib = { GlobalWorkerOptions: { workerSrc: 'present' }, OPS,
+    getDocument: () => ({ promise: Promise.resolve({ numPages: pages.length, getPage: async (n) => ({
+      getTextContent: async () => ({ styles: {}, items: (pages[n - 1].words || []).map(([str, x, y]) => ({ str, transform: [10, 0, 0, 10, x, y], width: str.length * 6, height: 8 })) }),
+      getOperatorList: async () => ({ fnArray: (pages[n - 1].ops || []).map(([op]) => OPS[op]), argsArray: (pages[n - 1].ops || []).map(([, args]) => args) }),
+    }) }) }) };
+  window.eval(KIT);
+  return window.pdf.open(new window.Uint8Array(1));
+};
+const line = (x1, y1, x2, y2) => ['constructPath', [[OPS.moveTo, OPS.lineTo], [x1, y1, x2, y2]]];
+const rect = (x, y, w, h) => ['constructPath', [[OPS.rectangle], [x, y, w, h]]];
+const boxed = (x, y, w, h) => [['constructPath', [[OPS.rectangle], [x, y, w, h]]], ['stroke']];
+
+test('a page of a long document reads as it would alone', async () => {
+  // The same rules on both pages, words a point further right on the second,
+  // and baselines that sit between the first page's.
+  const words = (d) => Array.from({ length: 30 }, (_, i) => ['w' + i, 100 + d + (i % 10) * 1.2 * (i + 1), 700 - i * 12 - d]);
+  const pages = [0, 1].map(d => ({ ops: [...boxed(60 + d * 40, 60, 100, 100), ['constructPath', [[OPS.moveTo, OPS.lineTo], [60, 40, 500, 40]]], ['stroke']], words: words(d) }));
+  const all = await opened(...pages);
+  for (const [i, page] of pages.entries()) {
+    const alone = await opened(page);
+    const at = (d, n) => plain({ h: d.linesOn(n).h.map(l => [l.y, l.x1, l.x2]), v: d.linesOn(n).v.map(l => [l.x, l.y1, l.y2]),
+      words: d.page(n).map(w => [w.str, w.x1, w.base]), rows: d.rows(n).map(r => r.str), grids: d.grids(n).map(g => g.cells.map(c => [c.x1, c.y1, c.x2, c.y2])) });
+    assert.deepEqual(at(all, i + 1), at(alone, 1), `page ${i + 1}`);
+    assert.equal(all.page(i + 1)[0].x1, 100 + i, 'a word sits where the file puts it');
+  }
+  assert.deepEqual(plain(all.rows().map(r => r.str)), plain([...all.rows(1), ...all.rows(2)].map(r => r.str)));
+  assert.equal(all.grids().length, all.grids(1).length + all.grids(2).length);
+});
+
+test('recurring does not chain body lines into the furniture', () => {
+  const items = [];
+  for (let p = 1; p <= 6; p++) {
+    items.push(item('Header', 72, 760, 40, { page: p }));
+    for (let i = 0; i < 50; i++) items.push(item(`p${p} line ${i}`, 72, 700 - i * 12 - p * 2, 60, { page: p }));
+  }
+  const head = pdf.stream.recurring(items).find(r => r.samples.includes('Header'));
+  assert.deepEqual([head.count, head.y2 - head.y1], [6, 8]);
+  assert.ok(pdf.stream.recurring(items).every(r => r.items.length <= 6), 'no group swallows the page');
+});
+
+test('restore takes back every transform since the save, and the colours with them', async () => {
+  const d = await opened({ ops: [
+    ['save'], ['transform', [1, 0, 0, 1, 0, 500]], ['transform', [1, 0, 0, 1, 0, 100]], ['setStrokeRGBColor', [255, 255, 255]], ['restore'],
+    line(0, 10, 100, 10), ['stroke'],
+    ['paintFormXObjectBegin', [[1, 0, 0, 1, 0, 50]]], line(0, 10, 100, 10), ['stroke'], ['paintFormXObjectEnd'],
+    line(0, 30, 100, 30), ['stroke'],
+  ] });
+  assert.deepEqual(plain(d.paths.h.map(l => [l.y, l.color])), [[10, '#000000'], [60, '#000000'], [30, '#000000']]);
+});
+
+test('a path is a rule only when it is painted, in the colour that paints it', async () => {
+  const d = await opened({ ops: [
+    rect(0, 0, 100, 100), ['clip'], ['endPath'],
+    ['setFillRGBColor', [255, 255, 255]], rect(0, 200, 100, 0.5), ['fill'],
+    ['constructPath', [[OPS.moveTo, OPS.lineTo, OPS.lineTo, OPS.lineTo, OPS.closePath], [10, 300, 110, 300, 110, 400, 10, 400]]], ['stroke'],
+  ] });
+  assert.deepEqual(plain(d.paths.h.map(l => [l.y, l.color])), [[200.25, '#ffffff'], [300, '#000000'], [400, '#000000']]);
+  assert.deepEqual(plain(d.paths.v.map(l => l.x)), [10, 110], 'the closing side is drawn');
+});
+
+test('a library that did not load is named, and asked for again', async () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><head></head><body></body></html>' });
+  window.eval(KIT);
+  const added = [];
+  window.document.head.appendChild = (el) => { added.push(el); return el; };
+  for (let k = 1; k <= 2; k++) {
+    const load = window.pdf.loadPdfjs();
+    await Promise.resolve();
+    added.at(-1).onerror(new window.Event('error'));
+    await assert.rejects(load, /pdf\.min\.js did not load/);
+    assert.equal(added.length, k);
+  }
 });

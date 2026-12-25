@@ -3,6 +3,7 @@
 // against every page here that boots through lib/entry.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
@@ -119,4 +120,30 @@ test('every path it reads from a page here is a file under lib/', () => {
     for (const f of found) assert.ok(existsSync(path.join(repoRoot, 'lib', f)), `${p} loads ${f}`);
   }
   assert.ok(pages > 20, `${pages} pages read`);
+});
+
+// pages/branch.html read its ?src= through window.DataPayload, a kit it never
+// loads, so the address was asked for as a path in web-tools.
+test('a page that names a kit loads it, or boots with it', () => {
+  const at = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
+  const kitOf = new Map(), literals = (t) => [...t.matchAll(/['"`](?:lib\/)?(kits\/[\w-]+\.js)['"`]/g)].map((m) => m[1]);
+  for (const f of readdirSync(path.join(repoRoot, 'lib/kits'))) if (f.endsWith('.js'))
+    for (const [, name] of at('lib/kits/' + f).matchAll(/^ *window\.([A-Za-z]\w+) *= *[^=]/gm)) if (!kitOf.has(name)) kitOf.set(name, 'kits/' + f);
+  const booted = literals(boot), prebuilt = literals(/const booted = \[[^\]]*\]/.exec(at('node/build/build-lib.mjs'))[0]);
+  const reads = {                            // only where something else has loaded it
+    'app/index.html': ['swipeDeck'],         // an open deck's
+    'pages/dictate.html': ['TextCollection'],   // md-variants.js's index()
+    'pages/guides/code-layers.html': null,   // names every kit, as data
+  };
+  const pages = execFileSync('git', ['ls-files', 'app/*.html', 'pages/*.html'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n');
+  const lost = [];
+  for (const page of pages) {
+    const t = at(page);
+    if (reads[page] === null || !/gh\.load\(|lib\/entry\.js/.test(t)) continue;
+    const have = new Set([...booted, ...literals(t), ...(/dist\/[\w-]+\.js/.test(t) ? prebuilt : [])]);
+    for (const name of new Set([...t.matchAll(/window\.([A-Za-z]\w+)/g)].map((m) => m[1])))
+      if (kitOf.has(name) && !have.has(kitOf.get(name)) && !(reads[page] || []).includes(name) && !new RegExp('window\\.' + name + ' *= *[^=]').test(t)) lost.push(page + ': ' + name);
+  }
+  assert.ok(prebuilt.length > 3 && kitOf.size > 80, 'the lists were read');
+  assert.deepEqual(lost, []);
 });

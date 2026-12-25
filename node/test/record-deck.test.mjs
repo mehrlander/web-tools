@@ -227,3 +227,19 @@ test('the entry affordance is one glyph and one wording, estate-wide', () => {
   assert.doesNotMatch(b.className, /btn-soft/);
   assert.match(b.querySelector('i').className, /ph-cards-three/);
 });
+
+test('copying goes through io.js, and says whether it worked', async () => {
+  const copied = [];
+  let works = true;
+  window.copy = { text: async (t) => { if (works) copied.push(t); return works; } };
+  const handle = await shown(recordDeck.open({ rows: [{ v: 'x', n: 2 }], title: 'One' }));
+  const btn = handle.el.querySelector('[aria-label="Copy this record as JSON"]');
+  btn.click();
+  await until(() => btn.querySelector('.ph-check'), 'the copy to be confirmed');
+  assert.deepEqual(copied.map(t => JSON.parse(t)), [{ v: 'x', n: 2 }]);
+  works = false;
+  handle.el.querySelector('dd').click();
+  await until(() => /not copied/.test(handle.el.textContent), 'the refusal to be said');
+  delete window.copy;
+  await shut(handle);
+});

@@ -164,6 +164,7 @@ window.xlsxKit = {
     s2: { name: 'Beta', index: 1, cellCount: 1 },
     s3: { name: 'Gamma', index: 2, cellCount: 1 },
   } } }),
+  sheetsInOrder: (xl) => Object.entries(xl.sheets).map(([key, s]) => ({ key, s })),
   sheetRows: (s) => [{ sheet: s.name }],
   // Enough shape for drawSheet to build a one-cell table; the kit's own tests
   // hold the layout itself.
@@ -174,7 +175,7 @@ window.xlsxKit = {
     maxCol: 0, freeze: null, truncated: null, empty: false,
   }),
   cellStyle: () => null,
-  colLetter: () => 'A',
+  colLetter: () => 'A', colIndex: () => 0,
 };
 
 // gh-api.js's byte decoder, as Node answers it; the viewer reads a data URI's
@@ -243,7 +244,7 @@ test('the grid has its first sheet drawn when switchMode resolves, and a frame c
 
 test('a tap selects and the band reads the cell; rows, columns and ranges read as ranges', () => {
   const kit = window.xlsxKit;
-  const was = { sheetLayout: kit.sheetLayout, colLetter: kit.colLetter, formulaText: kit.formulaText, formulaFor: kit.formulaFor, cellFormat: kit.cellFormat };
+  const was = { sheetLayout: kit.sheetLayout, colLetter: kit.colLetter, colIndex: kit.colIndex, formulaText: kit.formulaText, formulaFor: kit.formulaFor, cellFormat: kit.cellFormat };
   const cell = (col, text, o = {}) => ({ col, text, numeric: false, style: null, raw: null,
     colSpan: 1, rowSpan: 1, spillLeft: 0, spillRight: 0, ...o });
   const layout = {
@@ -262,7 +263,7 @@ test('a tap selects and the band reads the cell; rows, columns and ranges read a
   Object.assign(kit, {
     formulaFor: (s, row, col) => typeof row?.formulas?.[col] === 'string' ? '=' + row.formulas[col] : '',
     sheetLayout: () => layout,
-    colLetter: (n) => String.fromCharCode(65 + n),
+    colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65,
     formulaText: (s, row, col) => typeof row?.formulas?.[col] === 'string' ? '=' + row.formulas[col] : '',
     cellFormat: () => null,
   });
@@ -371,7 +372,7 @@ test('an arrow into a merged block lands on that block, not on another beside it
   const sheet = { merges: [{ r1: 1, c1: 0, r2: 2, c2: 0 }, { r1: 1, c1: 2, r2: 2, c2: 2 }],
     rows: [{ row: 1, cells: { 0: 'Left', 1: 'x', 2: 'Right' } }, { row: 2, cells: { 1: 'y' } }] };
   Object.assign(kit, {
-    colLetter: (n) => String.fromCharCode(65 + n), formulaText: () => '', formulaFor: () => '', cellFormat: () => null,
+    colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65, formulaText: () => '', formulaFor: () => '', cellFormat: () => null,
     sheetLayout: () => ({ cols: [0, 1, 2].map(index => ({ index, width: 64 })), maxCol: 2, freeze: null, truncated: null, empty: false,
       rows: [{ row: 1, height: 20, cells: [cell(0, 'Left', 2), cell(1, 'x'), cell(2, 'Right', 2)] }, { row: 2, height: 20, cells: [cell(1, 'y')] }] }),
   });
@@ -389,6 +390,39 @@ test('an arrow into a merged block lands on that block, not on another beside it
     };
     assert.equal(from('B2', 'ArrowRight'), 'C1:C2');
     assert.equal(from('B2', 'ArrowLeft'), 'A1:A2');
+  } finally { root.remove(); window.xlsxKit = was; }
+});
+
+test('the arrows step over folded rows and hidden columns, and onto them once shown', () => {
+  const kit = window.xlsxKit, was = { ...kit };
+  const cell = (col, text) => ({ col, text, rowSpan: 1, colSpan: 1, numeric: false, style: null, raw: null, spillLeft: 0, spillRight: 0 });
+  const nums = [1, 2, 3, 4], cols = [0, 1, 2], text = (r, c) => 'abc'[c] + r;
+  const sheet = { merges: [], rows: nums.map(row => ({ row, cells: Object.fromEntries(cols.map(c => [c, text(row, c)])) })) };
+  Object.assign(kit, {
+    colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65, formulaText: () => '', formulaFor: () => '', cellFormat: () => null,
+    sheetLayout: () => ({ cols: [64, 0, 64].map((width, index) => ({ index, width })), maxCol: 2, freeze: null, truncated: null, empty: false,
+      outline: { levels: 1, summaryBelow: true, groups: [{ level: 1, r1: 2, r2: 3, summary: 4, collapsed: true }] },
+      rows: nums.map(row => ({ row, height: 20, hidden: row === 2 || row === 3, cells: cols.map(c => cell(c, text(row, c))) })) }),
+  });
+  const root = doc.createElement('div'), pane = doc.createElement('div');
+  try {
+    root.append(pane); doc.body.append(root);
+    root.getBoundingClientRect = () => ({ width: 300, height: 200, left: 0, right: 300, top: 0, bottom: 200 });
+    const drawn = R.drawSheet(sheet, {}, 'k');
+    pane.append(drawn);
+    const sel = R.mountSheetSelect(root, pane, () => ({ s: sheet, xl: {}, layout: drawn.__layout, name: 'Data' }));
+    const from = (a, key, o = {}) => {
+      sel.select(pane.querySelector(`td[data-c="${a}"]`));
+      doc.body.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
+      return sel.range().address;
+    };
+    assert.equal(from('A1', 'ArrowDown'), 'A4');
+    assert.equal(from('A4', 'ArrowUp'), 'A1');
+    assert.equal(from('A1', 'ArrowRight'), 'C1');
+    assert.equal(from('C1', 'ArrowLeft', { ctrlKey: true }), 'A1');
+    assert.equal(from('A4', 'ArrowDown'), 'A4', 'the last row is a wall');
+    pane.querySelector('.xl-ol-btn').click();
+    assert.equal(from('A1', 'ArrowDown'), 'A2', 'the group unfolded');
   } finally { root.remove(); window.xlsxKit = was; }
 });
 
@@ -438,19 +472,22 @@ test('drawSheet draws an external link as an anchor and an internal one for loca
 test('Prism is told where its languages are as it arrives, and a pane draws without its autoloader', async () => {
   const code = R.modules.find(m => m.id === 'code'), add = doc.head.appendChild;
   const was = window.Prism;
+  const root = doc.createElement('div');
+  root.innerHTML = '<code></code>';
+  const box = root.firstElementChild;
   let coloured = 0;
   try {
     doc.head.appendChild = (el) => {
-      window.Prism = { plugins: { autoloader: { languages_path: 'read off the script' } }, highlightAll: () => coloured++ };
+      window.Prism = { plugins: { autoloader: { languages_path: 'read off the script' } }, highlightElement: (el) => { assert.equal(el, box); coloured++; } };
       el.onload();
       return el;
     };
     await realLoadAsset.call(R, 'https://cdn.example/prism.min.js,prism-autoloader.min.js');
     assert.equal(window.Prism.plugins.autoloader.languages_path, 'https://cdn.jsdelivr.net/npm/prismjs/components/');
     // A core another script loaded, with no autoloader.
-    window.Prism = { plugins: {}, highlightAll: () => coloured++ };
-    code.after({ name: 'a.js', ext: 'js', content: 'let a;' }, { alive: () => false, root: doc.body });
-    assert.equal(coloured, 1);
+    window.Prism = { plugins: {}, highlightElement: (el) => { assert.equal(el, box); coloured++; } };
+    code.after({ name: 'a.js', ext: 'js', content: 'let a;' }, { alive: () => false, root });
+    assert.equal(coloured, 1, 'its own box, and nothing else on the page');
   } finally { doc.head.appendChild = add; window.Prism = was; }
 });
 

@@ -261,7 +261,7 @@ test('the shell routes a paste through fromPaste rather than its own matcher', a
   const { shell, win, fire } = makeShell();
   win.RepoAddress = { ...win.RepoAddress, fromPaste: (text) => text === 'only fromPaste reads this' ? addr : null };
   const opened = [], staged = [];
-  win.StageIntake = { takePaste: async (cd) => { staged.push(cd); return { added: [], offers: [] }; } };
+  win.StageIntake = { capture: (dt) => dt, takePaste: async (cd) => { staged.push(cd); return { added: [], offers: [] }; } };
   shell.openLinkRoute = async (r) => r?.kind === 'address' && !!opened.push(r.addr);
   shell.takeCorrespondence = async () => false;
   const clip = (text, items = [{ kind: 'string' }]) => ({ items, files: [], types: ['text/plain'], getData: () => text });

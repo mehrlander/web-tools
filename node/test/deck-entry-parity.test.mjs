@@ -53,7 +53,7 @@ const DOORS = [
   // floor off this door; `size` is how that stays a declaration by one surface
   // instead of a change to the shared class, which is what it was for a day.
   { what: 'Branch detail', file: 'lib/alpineComponents/branch-brief.js',
-    anchor: 'openFileDeck(0)', noun: 'file', count: "plural(deckFiles.length, 'file')",
+    anchor: 'openFileDeck(0)', noun: 'file', count: "plural(swipeFiles.length, 'file')",
     size: 'tight' },
   // Tight, so its three buttons fit beside the tabs, as the branch detail's do.
   { what: 'Session brief', file: 'lib/alpineComponents/session-brief.js',

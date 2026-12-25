@@ -36,7 +36,7 @@ export default async function (page) {
     const state = await page.evaluate(async () => {
       const d = window.Alpine.$data(document.querySelector('[x-data]'));
       await d.build();
-      return { error: d.error, stack: d.__stack, hasResult: !!d.result, rows: d.rows.length, ms: d.elapsed };
+      return { error: d.error, notes: window.__notes, hasResult: !!d.result, rows: d.rows.length, ms: d.elapsed };
     });
     console.log('  build:', JSON.stringify(state));
     if (!state.hasResult) throw new Error('the rebuild produced nothing: ' + (state.error || 'no error reported'));

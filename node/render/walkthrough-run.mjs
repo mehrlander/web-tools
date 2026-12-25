@@ -165,7 +165,7 @@ export function pageError(look) {
 
 // The kit's own lines for a link it could not read (lib/kits/look.js, `miss`),
 // drawn on an ordinary message card.
-export const UNREAD = /^This (?:link carries no steps|link\u2019s steps could not be read|page declares no walkthrough named|walkthrough could not be (?:loaded|opened))/;
+export const UNREAD = /^This (?:link carries no steps|link\u2019s steps could not be read|page declares no walkthrough named|page\u2019s walkthroughs could not be read|walkthrough could not be (?:loaded|opened))/;
 
 /**
  * One stop's verdict, from what was read off the page. `seen` holds:
