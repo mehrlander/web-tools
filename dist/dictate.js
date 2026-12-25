@@ -30707,6 +30707,7 @@ if (boot) {\n\
     return {\n\
       trees: Object.keys(trees).length,\n\
       fileIndex: !!fileBox.value,\n\
+      fileIndexError: fileBox.error || '',\n\
       rows: sessionCache?.rows?.length || 0,\n\
       shards: sessionCache?.shards.size || 0,\n\
       chatMonths: chatMonthsRead.size,\n\

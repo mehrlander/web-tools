@@ -298,9 +298,72 @@ test('jotThis saves nothing when the pile cannot be read, rather than a pile of 
   FILES['lists/jot.json'] = { items: [{ id: 'j1', text: 'earlier', created_at: '2026-01-01T00:00:00Z' }] };
   const real = FakeGH.prototype.get;
   FakeGH.prototype.get = async () => { throw Object.assign(new Error('Load failed'), { status: 0 }); };
-  try { await data.jotThis('lost in transit'); }
-  finally { FakeGH.prototype.get = real; }
+  data.q = '';
+  try {
+    await data.jotThis('lost in transit');
+    assert.equal(data.q, '+lost in transit', 'the idea is back in the box');
+    data.q = 'typed since'; await data.jotThis('a second one');
+    assert.equal(data.q, 'typed since', 'over nothing typed since');
+  } finally { FakeGH.prototype.get = real; }
   assert.equal(SAVES.length, 0);
+});
+
+test('with every read failing no lane goes on spinning: each says what it could not read', async () => {
+  const { get, req, rawText } = FakeGH.prototype, noted = [];
+  const down = async () => { throw Object.assign(new Error('GitHub Error 502'), { status: 502 }); };
+  window.EstateSearch.reset();
+  Object.assign(data, { trees_: {}, treeLeft_: {}, act_: {}, _actNext: 0, idx_: null, _idxAsked: false, lists_: null, listsLeft_: null, _listsNext: 0 });
+  Object.assign(FakeGH.prototype, { get: down, req: down, rawText: down });
+  window.__note = (e, about) => noted.push(about.why);
+  const says = (q) => { data.q = q; data.rev_++; return data.sections.flatMap((s) => s.rows).map((r) => (r.spin ? 'SPIN ' : '') + r.label).join('\n'); };
+  try {
+    assert.match(says('@tools/'), /SPIN Loading/, 'before the read there is nothing else to say');
+    await Promise.all([data.ensureActivity(), data.ensureIndex(), data.ensureLists(), data.ensureTree('me/tools')]);
+    await data.ensureTree('me/tools');
+    for (const [q, said] of [['@tools/', /files of tools could not be read/], ['skill:', /index of file names could not be read/],
+      ['list:', /could not be read/i], ['#12', /Pull requests could not be read/], ['header', /Pull requests could not be read/]]) {
+      assert.match(says(q), said, q); assert.doesNotMatch(says(q), /SPIN/, q);
+    }
+    assert.equal(noted.filter((w) => /no file of me\/tools/.test(w)).length, 1, 'a second key is not a second failure');
+    shell.hasToken = () => false;
+    data.trees_ = {}; data.treeLeft_ = {}; data.idxLeft_ = ''; data.listsLeft_ = null; data.idx_ = null; data.rev_++;
+    for (const q of ['@tools/', 'skill:', 'list:']) { assert.match(says(q), /needs a GitHub token/, q); assert.doesNotMatch(says(q), /SPIN/, q); }
+  } finally {
+    Object.assign(FakeGH.prototype, { get, req }); if (rawText) FakeGH.prototype.rawText = rawText; else delete FakeGH.prototype.rawText;
+    shell.hasToken = () => true; delete window.__note;
+    window.EstateSearch.reset();
+    Object.assign(data, { _actNext: 0, _idxAsked: false, _listsNext: 0 });
+    await Promise.all([data.ensureActivity(), data.ensureLists(), data.ensureTree('me/tools')]);
+    data.rev_++;
+  }
+});
+
+test('the last words asked for are the ones answered, however late an earlier search ends', async () => {
+  const { sessions } = window.EstateSearch, go = {};
+  window.EstateSearch.sessions = ({ q }) => new Promise((r) => { go[q] = () => r({ hits: Array.from({ length: 40 }, (_, i) => ({ id: q + i, day: '2026-08-02', ask: q })) }); });
+  try {
+    const first = data.searchSessions('one'), second = data.searchSessions('two');
+    await until(() => go.one && go.two, 'both searches');
+    go.two(); await second; go.one(); await first;
+    assert.equal(data.sess_.q, 'two');
+    data.q = 'session:two';
+    const sec = data.sections.find((s) => s.id.startsWith('view-'));
+    assert.equal(sec.total, 40, 'the heading counts every session');
+    const n = shell._searched.length;
+    data.act(sec.rows.find((r) => r.label === '10 more in the floor panel'));
+    assert.deepEqual(j(shell._searched.splice(n)), [{ q: 'two', group: 'sessions' }]);
+  } finally { window.EstateSearch.sessions = sessions; data.sess_ = null; }
+});
+
+test('a folder of many files says how many, with a row to the rest', () => {
+  const was = data.trees_;
+  data.trees_ = { 'me/tools': { paths: Array.from({ length: 50 }, (_, i) => 'lib/f' + String(i).padStart(2, '0') + '.js') } };
+  data.q = '@tools/lib/';
+  const [sec] = data.sections, n = shell._searched.length;
+  assert.deepEqual([sec.total, sec.rows.length], [50, 9]);
+  data.act(sec.rows.at(-1));
+  assert.deepEqual(j(shell._searched.splice(n)), [{ q: '', group: 'files', repo: 'me/tools', path: 'lib' }]);
+  data.trees_ = was;
 });
 
 test('the content and session gates appear on plain queries of three characters or more', () => {
@@ -644,6 +707,15 @@ test('a file opens in the reader deck over the current view; the deck offers the
   await new Promise(r => setTimeout(r, 0));
   assert.equal(handle.closed, 1);
   assert.deepEqual(j(browsed), [['browse', 'me/tools', null], ['open', 'docs/notes.md']]);
+  // An address that names no ref is read where GitHub's own default branch is.
+  const { get } = FakeGH.prototype, asked = [];
+  window.Alpine.data('viewer', () => ({}));
+  // own way: the one read of this case, stopped so that only its ref is seen
+  FakeGH.prototype.get = async function (p) { asked.push(this.ref + ':' + p); throw new Error('stop'); };
+  opened[0].render(0, window.document.body.appendChild(window.document.createElement('div')));
+  await until(() => asked.length, 'the read');
+  FakeGH.prototype.get = get;
+  assert.deepEqual(asked, ['HEAD:docs/notes.md']);
   // A file the reader has no mode for goes straight to the Files view.
   browsed.length = 0;
   await data.openAddr({ repo: 'me/tools', ref: 'dev', path: 'fonts/Inter.woff2' });

@@ -275,6 +275,7 @@ test('a failed repo\'s message goes when another repo is entered, and the failed
 test('a list that could not be read is asked for again, a cut-short tree is said of its own repo, and a second press enters once', async () => {
   let up = false, go;
   globalThis.ROOTS_LATER = async () => { if (!up) throw new Error('offline'); return ['me/big', 'me/small']; };
+  // own way: the suite's stand-in, its answer held back so a repository can be pressed twice
   class SlowGH extends CountingGH {
     async req(...a) { const r = await super.req(...a); if (this.repo === 'me/big') await new Promise((ok) => { go = ok; }); return { ...r, truncated: this.repo === 'me/big' }; }
   }

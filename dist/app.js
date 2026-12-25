@@ -68566,11 +68566,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
- \n\
 \n\
 \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -68710,6 +68707,14 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
     let memo = null;\n\
 \n\
+\n\
+    const job = (what, fn, cause = 'tap') => window.__job ? window.__job('Find: ' + what, { cause }, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: WHERE, why });\n\
+    const RETRY_MS = 60000;\n\
+    let deck = null, refreshed = null, typing = 0;\n\
+\n\
+    let sessRun = 0, cmtRun = 0;\n\
+\n\
     return {\n\
       description: 'Sidebar finder: #PR, @ repo-then-file navigation, h: house policies, list: lists, pasted addresses, ? for its guide, and name search in groups (lists, policies, agents, skills, inquiries, user calls, files), with an add-to-Jot fallback',\n\
 \n\
@@ -68796,14 +68801,17 @@ document.addEventListener('alpine:init', function () {\n\
       open: false,\n\
       active: 0,\n\
       act_: {},\n\
-      _actLoaded: false,\n\
+      actLeft_: '',\n\
+      _actNext: 0,\n\
       trees_: {},\n\
+      treeLeft_: {},\n\
       _treeLoading: {},\n\
       deepLoading: false,\n\
       sess_: null,\n\
       sid_: null,\n\
       cmt_: null,\n\
       idx_: null,\n\
+      idxLeft_: '',\n\
       _idxAsked: false,\n\
       pol_: null,\n\
       _polAsked: false,\n\
@@ -68821,19 +68829,20 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-        this._refreshed = (e) => {\n\
+        refreshed = (e) => {\n\
  \n\
 \n\
  \n\
           this._idxAsked = false;\n\
           const doc = e?.detail?.cache;\n\
-          if (doc?.repos) { this.act_ = doc.repos; this._actLoaded = true; this.rev_++; return; }\n\
-          this._actLoaded = false; this.ensureActivity();\n\
+          if (doc?.repos) { this.act_ = doc.repos; this.actLeft_ = ''; this._actNext = Infinity; this.rev_++; return; }\n\
+          this._actNext = 0; this.ensureActivity();\n\
         };\n\
-        document.addEventListener('web-tools:activity-refreshed', this._refreshed);\n\
+        document.addEventListener('web-tools:activity-refreshed', refreshed);\n\
       },\n\
       destroy() {\n\
-        document.removeEventListener('web-tools:activity-refreshed', this._refreshed);\n\
+        clearTimeout(typing);\n\
+        document.removeEventListener('web-tools:activity-refreshed', refreshed);\n\
       },\n\
 \n\
 \n\
@@ -68852,9 +68861,9 @@ document.addEventListener('alpine:init', function () {\n\
         const vp = this.viewPrefix(q, window.__app);\n\
         if (vp?.v.inline && vp.frag) {\n\
           if (SESSION_ID.test(vp.frag)) this.lookupSession(vp.frag);\n\
-          clearTimeout(this._sessT);\n\
+          clearTimeout(typing);\n\
           if (vp.frag.length >= 3 && window.__app?.hasToken?.()) {\n\
-            this._sessT = setTimeout(() => { if (this.viewPrefix(this.q.trim(), window.__app)?.frag === vp.frag) this.searchSessions(vp.frag); }, 350);\n\
+            typing = setTimeout(() => { if (this.viewPrefix(this.q.trim(), window.__app)?.frag === vp.frag) this.searchSessions(vp.frag); }, 350);\n\
           }\n\
         }\n\
         const walk = this.parseWalk(q);\n\
@@ -68885,13 +68894,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       async ensureActivity() {\n\
         const S = window.__app;\n\
-        if (this._actLoaded || !S?.hasToken?.()) return;\n\
-        this._actLoaded = true;\n\
+        if (this._actNext > Date.now() || !S?.hasToken?.()) return;\n\
+        this._actNext = Infinity;\n\
         try {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: S.REGISTRY_REPO, ref: 'main' });\n\
           const path = window.RepoActivityCache?.CACHE_PATH || 'state/activity.json';\n\
-          this.act_ = JSON.parse((await reg.get(path)).text).repos || {};\n\
-        } catch { this.act_ = {}; }\n\
+          this.act_ = JSON.parse((await job('pull requests', () => reg.get(path))).text).repos || {};\n\
+          this.actLeft_ = '';\n\
+        } catch (e) {\n\
+          this._actNext = Date.now() + RETRY_MS;\n\
+          this.actLeft_ = 'Pull requests could not be read: ' + window.GH.why(e);\n\
+          note(e, 'The finder answers without pull requests');\n\
+        }\n\
         this.rev_++;\n\
       },\n\
 \n\
@@ -68899,18 +68913,18 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
+\n\
       async ensureIndex() {\n\
         const S = window.__app;\n\
         if (this._idxAsked || !S?.hasToken?.() || !window.EstateSearch?.fileIndex) return;\n\
         this._idxAsked = true;\n\
         const doc = await window.EstateSearch.fileIndex({ registry: S.REGISTRY_REPO, token: window.TOKEN });\n\
         this.idx_ = doc && window.FileIndex ? doc : false;\n\
+        const why = doc ? '' : window.EstateSearch.stats().fileIndexError;\n\
+        this.idxLeft_ = why ? 'The index of file names could not be read: ' + why : '';\n\
+        if (why) this._idxAsked = false;\n\
         this.rev_++;\n\
       },\n\
-\n\
- \n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -68923,17 +68937,21 @@ document.addEventListener('alpine:init', function () {\n\
         this._listsNext = Infinity;\n\
         try {\n\
           if (!window.Lists && window.gh?.load) await window.gh.load('kits/lists.js');\n\
-          const got = await window.Lists.all((repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' }), S.REGISTRY_REPO, S.DEFAULT_REPO || hubRepo());\n\
+          const got = await job('lists', () => window.Lists.all((repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' }), S.REGISTRY_REPO, S.DEFAULT_REPO || hubRepo()));\n\
           this.lists_ = got;\n\
           this.listsLeft_ = window.GH.leftOut(got.unread);\n\
-          if (got.unread) this._listsNext = Date.now() + 60000;\n\
+          if (got.unread) this._listsNext = Date.now() + RETRY_MS;\n\
         } catch (e) {\n\
-          this._listsNext = Date.now() + 60000;\n\
+          this._listsNext = Date.now() + RETRY_MS;\n\
           this.listsLeft_ = { text: 'The lists could not be read', tip: e?.message || String(e) };\n\
-          window.__note?.(e, { where: WHERE, why: 'The finder answers without the lists' });\n\
+          note(e, 'The finder answers without the lists');\n\
         }\n\
         this.rev_++;\n\
       },\n\
+ \n\
+ \n\
+ \n\
+\n\
       async ensurePolicies() {\n\
         if (this._polAsked || !window.EstateSearch?.policies) return;\n\
         this._polAsked = true;\n\
@@ -68960,8 +68978,13 @@ document.addEventListener('alpine:init', function () {\n\
         if (!repo || this.trees_[repo] || this._treeLoading[repo]) return;\n\
         if (!window.__app?.hasToken?.()) return;\n\
         this._treeLoading[repo] = true;\n\
-        try { this.trees_[repo] = await window.EstateSearch.tree(repo, 'HEAD', window.TOKEN); }\n\
-        catch {   }\n\
+        try { this.trees_[repo] = await job('files of ' + short(repo), () => window.EstateSearch.tree(repo, 'HEAD', window.TOKEN)); delete this.treeLeft_[repo]; }\n\
+        catch (e) {\n\
+\n\
+ \n\
+          if (!this.treeLeft_[repo]) note(e, 'The finder lists no file of ' + repo);\n\
+          this.treeLeft_[repo] ||= 'The files of ' + short(repo) + ' could not be read: ' + window.GH.why(e);\n\
+        }\n\
         finally { this._treeLoading[repo] = false; this.rev_++; }\n\
       },\n\
 \n\
@@ -69014,8 +69037,6 @@ document.addEventListener('alpine:init', function () {\n\
         }\n\
       },\n\
 \n\
-      clipAround(text, q) { return window.EstateSearch?.clip?.(text, q) ?? String(text || ''); },\n\
-\n\
 \n\
  \n\
 \n\
@@ -69023,6 +69044,13 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
       leftRow(key, text, tip) { return text ? [{ key, icon: 'ph-warning', kind: 'noop', wrap: true, label: text, tip: tip || '' }] : []; },\n\
+\n\
+\n\
+      waitRow(key, label, left) {\n\
+        return left ? this.leftRow(key, left) : window.__app?.hasToken?.()\n\
+          ? [{ key, icon: 'ph-circle-notch', kind: 'noop', spin: true, dim: true, label }]\n\
+          : [{ key, icon: 'ph-key', kind: 'noop', dim: true, label: 'This needs a GitHub token' }];\n\
+      },\n\
  \n\
  \n\
  \n\
@@ -69031,11 +69059,11 @@ document.addEventListener('alpine:init', function () {\n\
         if (this.sid_?.q === q || !window.EstateSearch?.sessionsById) return;\n\
         this.sid_ = { q, hits: [] };\n\
         try {\n\
-          const hits = await window.EstateSearch.sessionsById(\n\
-            { id: q, registry: window.__app?.REGISTRY_REPO, token: window.TOKEN });\n\
+          const hits = await job('a session id', () => window.EstateSearch.sessionsById(\n\
+            { id: q, registry: window.__app?.REGISTRY_REPO, token: window.TOKEN }));\n\
           if (this.sid_?.q === q) { this.sid_ = { q, hits }; this.rev_++; }\n\
         } catch (e) {\n\
-          window.__note?.(e, { where: WHERE, why: 'The finder does not say which session ' + q + ' names' });\n\
+          note(e, 'The finder does not say which session ' + q + ' names');\n\
           if (this.sid_?.q === q) { this.sid_ = { q: '', of: q, hits: [], err: 'The list of sessions could not be read: ' + window.GH.why(e) }; this.rev_++; }\n\
         }\n\
       },\n\
@@ -69044,34 +69072,32 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
       async lookupCommit(q) {\n\
-        if (this.cmt_?.loading) return;\n\
+        const run = ++cmtRun;\n\
+        let got;\n\
         this.cmt_ = { q, hits: [], loading: true };\n\
         this.rev_++;\n\
         try {\n\
           const repos = (window.__app?.estateRepos || []).map(r => r.repo);\n\
           const { hits, unread } = await window.EstateSearch.commitSessions(\n\
             { sha: q, repos, registry: window.__app?.REGISTRY_REPO, token: window.TOKEN });\n\
-          this.cmt_ = { q, hits, left: window.GH.leftOut(unread), loading: false };\n\
-        } catch (e) { this.cmt_ = { q, hits: [], left: { text: 'The commit could not be looked up: ' + window.GH.why(e) }, loading: false }; }\n\
-        this.rev_++;\n\
+          got = { q, hits, left: window.GH.leftOut(unread), loading: false };\n\
+        } catch (e) { got = { q, hits: [], left: { text: 'The commit could not be looked up: ' + window.GH.why(e) }, loading: false }; note(e, 'The finder does not say where commit ' + q + ' is'); }\n\
+        if (run === cmtRun) { this.cmt_ = got; this.rev_++; }\n\
       },\n\
       async searchSessions(q) {\n\
-        if (this.sess_?.loading) return;\n\
+        const run = ++sessRun;\n\
+        let got;\n\
         this.sess_ = { q, hits: [], loading: true };\n\
         this.rev_++;\n\
         try {\n\
           const S = window.__app;\n\
  \n\
           if (!window.SessionIndex) await window.gh?.load?.('kits/session-index.js');\n\
-          const { hits, note, noteTip } = await window.EstateSearch.sessions(\n\
+          const r = await window.EstateSearch.sessions(\n\
             { q, registry: S.REGISTRY_REPO, token: window.TOKEN, hidden: S.estateHidden });\n\
-          this.sess_ = { q, hits, loading: false, note, noteTip };\n\
-        } catch (e) { this.sess_ = { q, hits: [], loading: false, error: window.GH.why(e) }; }\n\
-        this.rev_++;\n\
- \n\
-\n\
-        const vp = this.viewPrefix(this.q.trim(), window.__app);\n\
-        if (vp?.v.inline && vp.frag.length >= 3 && vp.frag !== q && window.__app?.hasToken?.()) this.searchSessions(vp.frag);\n\
+          got = { q, hits: r.hits, loading: false, note: r.note, noteTip: r.noteTip };\n\
+        } catch (e) { got = { q, hits: [], loading: false, error: window.GH.why(e) }; note(e, 'The finder found no session for ' + q); }\n\
+        if (run === sessRun) { this.sess_ = got; this.rev_++; }\n\
       },\n\
 \n\
       get prRows() {\n\
@@ -69208,6 +69234,19 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
         const homeFirst = (list, repoOf) =>\n\
           [...list].sort((a, b) => (repoOf(a) === openRepo ? 0 : 1) - (repoOf(b) === openRepo ? 0 : 1));\n\
+ \n\
+        const sessionRow = (h, find) => ({\n\
+          key: 's:' + h.id, icon: 'ph-chat-circle-text',\n\
+          label: h.ask ? String(h.ask).replace(/\\s+/g, ' ').slice(0, 80) : h.id,\n\
+          sub: h.day, note: h.frag, kind: 'session', id: h.id, day: h.day, find,\n\
+        });\n\
+        const idRow = (h) => ({\n\
+          key: 'sid:' + h.id, icon: 'ph-chat-circle-text', mono: true,\n\
+          label: h.id, sub: h.day || '', note: h.title || '', kind: 'session', id: h.id, day: h.day,\n\
+        });\n\
+ \n\
+        const restRow = (n, to) => ({ key: 'rest', icon: 'ph-rows', kind: 'go', dim: true,\n\
+          label: n.toLocaleString() + ' more in the floor panel', go: () => { this.$refs.box?.blur(); S.goSearch?.(to); } });\n\
         const policyRow = (p) => ({\n\
           key: 'h:' + p.id, icon: 'ph-tree-structure', mono: true,\n\
           label: 'h:' + p.id, sub: p.title, kind: 'policy', id: p.id,\n\
@@ -69302,16 +69341,14 @@ document.addEventListener('alpine:init', function () {\n\
         const vp = this.viewPrefix(q, S);\n\
         if (vp) {\n\
           const frag = vp.frag, v = vp.v, rows = [];\n\
+          let more = 0;\n\
 \n\
  \n\
 \n\
           if (v.inline && frag) {\n\
             rows.push(...this.sidLeft(frag));\n\
             if (this.sid_?.q === frag) {\n\
-              rows.push(...this.sid_.hits.map(h => ({\n\
-                key: 'sid:' + h.id, icon: 'ph-chat-circle-text', mono: true,\n\
-                label: h.id, sub: h.day || '', note: h.title || '', kind: 'session', id: h.id, day: h.day,\n\
-              })));\n\
+              rows.push(...this.sid_.hits.map(idRow));\n\
             }\n\
             const slot = this.sess_?.q === frag ? this.sess_ : null;\n\
             if (slot?.loading || (!slot && frag.length >= 3 && S.hasToken?.())) {\n\
@@ -69319,11 +69356,8 @@ document.addEventListener('alpine:init', function () {\n\
             } else if (slot?.error) {\n\
               rows.push({ key: 'vs:err', icon: 'ph-warning', kind: 'noop', label: 'Session search failed', note: slot.error });\n\
             } else if (slot) {\n\
-              rows.push(...slot.hits.slice(0, FILES_MORE).map(h => ({\n\
-                key: 's:' + h.id, icon: 'ph-chat-circle-text',\n\
-                label: h.ask ? String(h.ask).replace(/\\s+/g, ' ').slice(0, 80) : h.id,\n\
-                sub: h.day, note: h.frag, kind: 'session', id: h.id, day: h.day, find: slot.q,\n\
-              })));\n\
+              rows.push(...slot.hits.slice(0, FILES_MORE).map(h => sessionRow(h, slot.q)));\n\
+              if (slot.hits.length > FILES_MORE) { rows.push(restRow(slot.hits.length - FILES_MORE, { q: frag, group: 'sessions' })); more = slot.hits.length - FILES_MORE; }\n\
               rows.push(...this.leftRow('vs:left', slot.note, slot.noteTip));\n\
               if (!slot.hits.length && !slot.note) rows.push({ key: 'vs:none', icon: 'ph-chat-circle-text', kind: 'noop', dim: true, label: 'No session holds it' });\n\
             }\n\
@@ -69331,7 +69365,7 @@ document.addEventListener('alpine:init', function () {\n\
           rows.push({ key: 'vp:' + v.id, icon: 'ph-arrow-right', kind: 'view-seed', dim: rows.length > 0, vp: v, frag,\n\
                       label: frag ? (v.seeds ? 'Search for \"' + frag + '\"' : 'Filter ' + v.title + ' for \"' + frag + '\"') : 'Open ' + v.title,\n\
                       sub: (v.sub ? v.sub + ' ' : '') + '→' });\n\
-          sec('view-' + v.id, v.title, rows, rows.filter(r => r.kind === 'session').length || rows.length);\n\
+          sec('view-' + v.id, v.title, rows, rows.filter(r => r.kind === 'session').length + more || rows.length);\n\
           return secs;\n\
         }\n\
 \n\
@@ -69348,8 +69382,7 @@ document.addEventListener('alpine:init', function () {\n\
           sec('lists', 'Lists', [...rows, ...listsLeft,\n\
             { key: 'lists-all', icon: 'ph-arrow-right', kind: 'go', dim: true,\n\
               label: 'All lists', sub: 'Lists →', go: () => S.goLists?.() }], total);\n\
-          if (!this.lists_ && !this.listsLeft_) sec('lists-wait', '', [{ key: 'lists-wait', icon: 'ph-circle-notch', spin: true,\n\
-                                                     kind: 'noop', dim: true, label: 'Reading the lists…' }]);\n\
+          if (!this.lists_ && !this.listsLeft_) sec('lists-wait', '', this.waitRow('lists-wait', 'Reading the lists…'));\n\
           return secs;\n\
         }\n\
         const kk = km && FILE_KINDS.find(k => k.prefix?.includes(km[1].toLowerCase()));\n\
@@ -69378,8 +69411,8 @@ document.addEventListener('alpine:init', function () {\n\
                             label: kk.all.label, sub: kk.all.sub,\n\
                             go: () => { kk.all.go(S); if (kk.all.seed && frag) this.seedView(frag); } }] : []),\n\
           ], hits.length);\n\
-          if (!this.idx_) sec('kind-wait', '', [{ key: 'kind-wait', icon: 'ph-circle-notch', spin: true,\n\
-                                                  kind: 'noop', dim: true, label: 'Reading the file index…' }]);\n\
+          if (!this.idx_) sec('kind-wait', '', this.waitRow('kind-wait', 'Reading the file index…',\n\
+            this.idxLeft_ || (this.idx_ === false && 'The registry holds no index of file names')));\n\
           return secs;\n\
         }\n\
 \n\
@@ -69433,11 +69466,12 @@ document.addEventListener('alpine:init', function () {\n\
           const pool = digits ? this.prAllRows : this.prRows;\n\
           const hits = pool.filter(p => String(p.number).startsWith(digits));\n\
           sec('prs', digits ? 'Pull requests' : 'Open pull requests',\n\
-              homeFirst(hits, p => p.repo).slice(0, CAP).map(prRow), hits.length);\n\
+              [...homeFirst(hits, p => p.repo).slice(0, CAP).map(prRow), ...this.leftRow('prs-left', this.actLeft_)], hits.length);\n\
         } else if (q.startsWith('@')) {\n\
  \n\
           const w = this.parseWalk(q);\n\
           const out = [];\n\
+          let found = 0;\n\
           if (w.repo == null) {\n\
 \n\
             const fl = (w.repoFrag || '').toLowerCase();\n\
@@ -69445,15 +69479,16 @@ document.addEventListener('alpine:init', function () {\n\
             sec('walk', 'Repos', repos.slice(0, CAP).map(repoWalkRow), repos.length);\n\
             return secs;\n\
           } else if (!this.trees_[w.repo]) {\n\
-            out.push({ key: 'load:' + w.repo, icon: 'ph-circle-notch', kind: 'noop', spin: true,\n\
-                       label: 'Loading ' + short(w.repo) + ' tree…' });\n\
+            out.push(...this.waitRow('load:' + w.repo, 'Loading ' + short(w.repo) + ' tree…', this.treeLeft_[w.repo]));\n\
           } else {\n\
             const { paths, truncated } = this.trees_[w.repo];\n\
             const cut = w.path.lastIndexOf('/');\n\
             const dir = cut < 0 ? '' : w.path.slice(0, cut);\n\
             const rem = (cut < 0 ? w.path : w.path.slice(cut + 1)).toLowerCase();\n\
             const base = '@' + short(w.repo) + '/' + (dir ? dir + '/' : '');\n\
-            for (const e of this.listDir(paths, dir).filter(e => e.name.toLowerCase().includes(rem)).slice(0, CAP)) {\n\
+            const here = this.listDir(paths, dir).filter(e => e.name.toLowerCase().includes(rem));\n\
+            found = here.length;\n\
+            for (const e of here.slice(0, CAP)) {\n\
               out.push(e.isDir\n\
                 ? { key: 'wd:' + w.repo + ':' + dir + '/' + e.name, icon: 'ph-folder', mono: true,\n\
                     label: e.name + '/', sub: 'open ▸', kind: 'complete', to: base + e.name + '/' }\n\
@@ -69462,15 +69497,17 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
             if (rem.length >= 2) {\n\
-              const listed = new Set(out.map(r => r.path));\n\
+              const listed = new Set(here.map(e => (dir ? dir + '/' : '') + e.name));\n\
               const frag = w.path.toLowerCase();\n\
               const fz = paths.filter(p => p.toLowerCase().includes(frag) && !listed.has(p));\n\
               out.push(...fz.slice(0, CAP).map(p => fileRow(w.repo, p, '')));\n\
+              found += fz.length;\n\
             }\n\
+            if (found > out.length) out.push(restRow(found - out.length, { q: rem, group: 'files', repo: w.repo, path: dir }));\n\
             if (truncated) out.push({ key: 'trunc', icon: 'ph-warning', kind: 'noop',\n\
                                       label: 'Tree truncated by GitHub; deep paths may be missing' });\n\
           }\n\
-          sec('walk', short(w.repo) + '/' + (w.path.lastIndexOf('/') > 0 ? w.path.slice(0, w.path.lastIndexOf('/')) : ''), out);\n\
+          sec('walk', short(w.repo) + '/' + (w.path.lastIndexOf('/') > 0 ? w.path.slice(0, w.path.lastIndexOf('/')) : ''), out, found || out.length);\n\
           return secs;\n\
         } else if ((addrRow = address())) {\n\
 \n\
@@ -69495,12 +69532,7 @@ document.addEventListener('alpine:init', function () {\n\
               { key: 'sess:head', icon: 'ph-x-circle', kind: 'clear',\n\
                 label: slot.hits.length + ' session ' + (slot.hits.length === 1 ? 'hit' : 'hits'),\n\
                 sub: 'clear' },\n\
-              ...slot.hits.map(h => ({\n\
-                key: 's:' + h.id, icon: 'ph-chat-circle-text',\n\
-                label: h.ask ? String(h.ask).replace(/\\s+/g, ' ').slice(0, 80) : h.id,\n\
-                sub: h.day, note: h.frag,\n\
-                kind: 'session', id: h.id, day: h.day, find: slot.q,\n\
-              })),\n\
+              ...slot.hits.map(h => sessionRow(h, slot.q)),\n\
               ...this.leftRow('sess:left', slot.note, slot.noteTip),\n\
             ], slot.hits.length);\n\
           }\n\
@@ -69518,11 +69550,7 @@ document.addEventListener('alpine:init', function () {\n\
           sec('session-ids', 'Sessions', this.sidLeft(q));\n\
 \n\
           if (this.sid_?.q === q) {\n\
-            sec('session-ids', 'Sessions', this.sid_.hits.map(h => ({\n\
-              key: 'sid:' + h.id, icon: 'ph-chat-circle-text', mono: true,\n\
-              label: h.id, sub: h.day || '', note: h.title || '',\n\
-              kind: 'session', id: h.id, day: h.day,\n\
-            })));\n\
+            sec('session-ids', 'Sessions', this.sid_.hits.map(idRow));\n\
             if (this.sid_.hits.length) sec('floor', '', [floorRow]);\n\
           }\n\
  \n\
@@ -69632,7 +69660,7 @@ document.addEventListener('alpine:init', function () {\n\
                    (a.repo === openRepo ? 0 : 1) - (b.repo === openRepo ? 0 : 1)\n\
                 || pre(a.path.split('/').pop()) - pre(b.path.split('/').pop()));\n\
               sec('files', Object.keys(this.trees_).length === 1 && openRepo ? 'Files in ' + short(openRepo) : 'Files',\n\
-                  ranked.slice(0, CAP).map(f => fileRow(f.repo, f.path)), files.length);\n\
+                  [...ranked.slice(0, CAP).map(f => fileRow(f.repo, f.path)), ...this.leftRow('idx-left', this.idxLeft_)], files.length);\n\
               if (S.hasToken?.() && this.treesMissing) {\n\
                 further.push({ key: 'deep', icon: this.deepLoading ? 'ph-circle-notch' : 'ph-binoculars',\n\
                                kind: this.deepLoading ? 'noop' : 'deep', spin: this.deepLoading,\n\
@@ -69642,7 +69670,7 @@ document.addEventListener('alpine:init', function () {\n\
           }\n\
 \n\
           const prs = this.prRows.filter(p => p.title.toLowerCase().includes(ql));\n\
-          sec('prs', 'Pull requests', homeFirst(prs, p => p.repo).slice(0, 3).map(prRow), prs.length);\n\
+          sec('prs', 'Pull requests', [...homeFirst(prs, p => p.repo).slice(0, 3).map(prRow), ...(ql.length >= 2 ? this.leftRow('prs-left', this.actLeft_) : [])], prs.length);\n\
 \n\
  \n\
  \n\
@@ -69729,11 +69757,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
  \n\
-\n\
-\n\
+ \n\
  \n\
       async openAddr(addr) {\n\
         if (!BROWSE_ONLY.test(addr.path || '') && await this.readAddr(addr)) return;\n\
@@ -69763,14 +69788,14 @@ document.addEventListener('alpine:init', function () {\n\
           link: { href: window.RepoAddress?.github?.blob(repo, ref || 'HEAD', path) || '',\n\
                   icon: 'ph-github-logo', title: 'Open ' + path + ' on GitHub' },\n\
           actions: [{ icon: 'ph-tree-structure', title: 'Open in the Files view',\n\
-                      onClick: () => { this._deck?.close?.(); this.browseAddr(addr); } }],\n\
+                      onClick: () => { deck?.close?.(); this.browseAddr(addr); } }],\n\
           index: () => ({ title: name, subtitle: path, icon: 'ph-file-text' }),\n\
           render: (i, slide) => this.mountFile(addr, slide),\n\
           release: (i, slide) => { slide.replaceChildren(); },\n\
           slideScroll: false, innerClass: 'h-full w-full min-w-0', immersive: true,\n\
-          onClose: () => { this._deck = null; },\n\
+          onClose: () => { deck = null; },\n\
         };\n\
-        this._deck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
+        deck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
         return true;\n\
       },\n\
 \n\
@@ -69786,17 +69811,19 @@ document.addEventListener('alpine:init', function () {\n\
         const repo = addr.repo, ref = addr.ref || '';\n\
         (async () => {\n\
           try {\n\
-            const gh = new window.GH({ token: window.TOKEN, repo });\n\
-            if (ref) gh.ref = ref;\n\
-            const res = await gh.get(addr.path);\n\
+ \n\
+ \n\
+            const gh = new window.GH({ token: window.TOKEN, repo, ref: ref || window.GH.refFor?.(repo) || 'HEAD' });\n\
+            const res = await job('open ' + addr.path.split('/').pop(), () => gh.get(addr.path));\n\
             if (el.isConnected) await el.__viewer?.show(addr.path, res.text, { repo, ref });\n\
           } catch (e) {\n\
+            note(e, repo + ':' + addr.path + ' is not shown');\n\
             if (!el.isConnected) return;\n\
             el.remove();\n\
-            const note = document.createElement('p');\n\
-            note.className = 'text-base text-base-content/60 text-center py-16';\n\
-            note.textContent = 'Could not load it: ' + (e?.message || e);\n\
-            slide.append(note);\n\
+            const said = document.createElement('p');\n\
+            said.className = 'text-base text-base-content/60 text-center py-16';\n\
+            said.textContent = 'Could not load it: ' + (e?.message || e);\n\
+            slide.append(said);\n\
           }\n\
         })();\n\
       },\n\
@@ -69811,17 +69838,15 @@ document.addEventListener('alpine:init', function () {\n\
         try {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: S.REGISTRY_REPO, ref: 'main' });\n\
           if (typeof reg.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');\n\
- \n\
-\n\
-\n\
           if (!window.Lists && window.gh?.load) await window.gh.load('kits/lists.js');\n\
-          const item = { id: 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),\n\
-                         text, created_at: new Date().toISOString() };\n\
+          const item = { id: window.Lists.newId('j'), text, created_at: new Date().toISOString() };\n\
           const clip = text.length > 40 ? text.slice(0, 40) + '…' : text;\n\
-          await window.Lists.append(reg, JOT_PATH, item, 'Jot \"' + clip + '\" via Web Tools');\n\
+          await job('add a jot', () => window.Lists.append(reg, JOT_PATH, item, 'Jot \"' + clip + '\" via Web Tools'));\n\
           toast?.('note-pencil', 'Jotted', 'alert-success', 2200);\n\
         } catch (e) {\n\
           toast?.('warning', 'Jot failed: ' + (e?.message || e), 'alert-error', 5600);\n\
+          note(e, 'A jot was not saved');\n\
+          if (!this.q) { this.q = '+' + text; this.open = true; }\n\
         }\n\
       },\n\
     };\n\
@@ -117384,6 +117409,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     return {\n\
       trees: Object.keys(trees).length,\n\
       fileIndex: !!fileBox.value,\n\
+      fileIndexError: fileBox.error || '',\n\
       rows: sessionCache?.rows?.length || 0,\n\
       shards: sessionCache?.shards.size || 0,\n\
       chatMonths: chatMonthsRead.size,\n\
