@@ -123,8 +123,8 @@ test('pasteRoute navigates to session detail on Claude session URL paste', async
   assert.equal(shell.view, 'sessions', 'should switch view to sessions');
   assert.ok(stamped.some(u => /item=8656253f/.test(u)), 'should stamp session ID in address bar');
 
-  const sessEvent = events.find(e => e.type === 'web-tools:open-session-detail');
-  assert.ok(sessEvent, 'should dispatch web-tools:open-session-detail');
+  const sessEvent = events.find(e => e.type === 'web-tools:open-session');
+  assert.ok(sessEvent, 'should dispatch web-tools:open-session');
   assert.equal(sessEvent.detail.id, '8656253f');
 });
 
@@ -200,7 +200,7 @@ test('pasteRoute opens session detail for a rundown copy line', async () => {
   assert.equal(handled, true);
   assert.equal(shell.view, 'sessions');
   assert.ok(stamped.some(u => /item=8fbc1397/.test(u)), 'should stamp the session in the address bar');
-  const ev = events.find(e => e.type === 'web-tools:open-session-detail');
+  const ev = events.find(e => e.type === 'web-tools:open-session');
   assert.equal(ev?.detail?.id, '8fbc1397');
 });
 
@@ -223,5 +223,5 @@ test('pasteRoute explains a rundown id with no record, and lets a bare unknown i
 
   // Known, it opens.
   assert.equal(await shell.pasteRoute(fakeClipboard('56f0064f')), true);
-  assert.equal(events.filter(e => e.type === 'web-tools:open-session-detail').at(-1)?.detail?.id, '56f0064f');
+  assert.equal(events.filter(e => e.type === 'web-tools:open-session').at(-1)?.detail?.id, '56f0064f');
 });

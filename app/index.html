@@ -9509,12 +9509,12 @@ function app(){ searchViewRedirect(); return {
   openSessionRow(row){
     const p = new URLSearchParams(location.search);
     p.set('view', 'sessions');
-    // `item` names the open session, but not on the Repos tab (sessionOf).
-    if (this.sessionTab === 'repos') p.set('session', row.id);
+    // `item` names the open session, but not on the tabs that have their own (sessionOf).
+    if (SESSION_TAB_ITEM.includes(this.sessionTab)) p.set('session', row.id);
     else { p.set('item', row.id); p.delete('session'); }
     history.replaceState(null, '', location.pathname + '?' + p.toString());
     this.goSessions();
-    document.dispatchEvent(new CustomEvent('web-tools:open-session-detail', { detail: { id: row.id } }));
+    document.dispatchEvent(new CustomEvent('web-tools:open-session', { detail: { id: row.id, day: row.day } }));
     return true;
   },
 

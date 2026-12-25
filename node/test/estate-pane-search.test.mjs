@@ -65,7 +65,7 @@ const Alpine = await startAlpine(window, [
 const data = Alpine.$data(window.document.getElementById('es'));
 // The Chats pane is its own component (chats-view.js), mounted inside the
 // estate on the first visit; the query stays the estate's, so tests write it on `data`.
-data.chatsSeen = true;
+data.openedPanes.chats = true;
 const chats = await until(() => Alpine.$data(window.document.querySelector('[x-data^="chatsView"]')), 'the Chats pane mounts');
 
 const DAY = 864e5;

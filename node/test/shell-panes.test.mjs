@@ -66,45 +66,22 @@ test('a repo view is not a carousel stop', () => {
   }
 });
 
-// The same drift one level down, and it fails more quietly still. A pill is a
-// button that calls goSub('key'); goSub is a chain of `if (key === …)` arms,
-// each naming a method on the shell. Miss the arm and the pill is DEAD: it
-// renders, the `tab` getter recognizes the key, the pane is written, and the
-// tap does nothing whatever. State shipped that way on 2026-08-23 when it
-// moved from a nav stop of its own into Activity's pill row, because every
-// list naming the set was updated except the one that acts on it.
-const pillKeys = () => new Set(
-  [...estateSrc.matchAll(/goSub\('([a-z][a-z-]*)'\)/g)].map(m => m[1]));
+// The same drift one level down, and it fails more quietly still. A tab in
+// Activity's row names the shell method that opens its pane (PANES, estate.js).
+// A name the shell does not have is a dead tab: it renders and its tap does
+// nothing.
+const PANES = new Function(estateSrc.match(/const TALL = .*;/)[0] + estateSrc.match(/const PANES = \[\n[\s\S]*?\n    \];/)[0] + 'return PANES;')();
 
-// The arms, read out of goSub's own body so a `goSub('x')` written elsewhere
-// in the component cannot pass for one.
-const goSubArms = () => {
-  const m = estateSrc.match(/goSub\(key\)\{[\s\S]*?\n      \},/);
-  assert.ok(m, "goSub's body was not found");
-  return new Map([...m[0].matchAll(/key === '([a-z][a-z-]*)'\) s\.(\w+)\(/g)]
-    .map(a => [a[1], a[2]]));
-};
-
-test('every pill tap has an arm in goSub naming a method the shell defines', () => {
-  const { shell } = makeShell();
-  const arms = goSubArms();
-  for (const key of pillKeys()) {
-    const method = arms.get(key);
-    assert.ok(method, `goSub('${key}') has no arm: the pill renders and does nothing`);
-    assert.equal(typeof shell[method], 'function',
-      `goSub('${key}') calls shell.${method}(), which the shell does not define`);
-  }
-});
-
-test('every pill tap lands on its own pane, not merely on a method that exists', () => {
-  const body = estateSrc.match(/goSub\(key\)\{[\s\S]*?\n      \},/)[0];
-  for (const key of pillKeys()) {
-    const { shell, win } = makeShell();
+test('every Activity tab opens its own pane', () => {
+  assert.ok(PANES.length > 6);
+  assert.equal(new Set(PANES.map((p) => p.key)).size, PANES.length);
+  for (const { key, go, args = [] } of PANES) {
+    const { shell } = makeShell();
     shell.view = 'repos';
     shell.syncUrl = () => {}; shell.checkCache = () => {}; shell.hasToken = () => false;
-    win.__app = shell;
-    new Function('window', 'return function ' + body.replace(/,\s*$/, ''))(win)(key);
-    assert.equal(shell.view, key, `goSub('${key}') did not open the ${key} pane`);
+    assert.equal(typeof shell[go], 'function', `${key} calls shell.${go}(), which the shell does not define`);
+    shell[go](...args);
+    assert.equal(shell.view, key, `shell.${go}() did not open the ${key} pane`);
   }
 });
 

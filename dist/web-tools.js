@@ -11735,6 +11735,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
     const estatePill = 'shrink-0 flex items-center gap-1.5 rounded-full px-2.5 py-1.5 max-sm:px-2 max-sm:py-0.5 text-sm font-medium';\n\
+ \n\
+    const chipLit = (on) => `${on} ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'`;\n\
 \n\
  \n\
  \n\
@@ -11754,7 +11756,41 @@ document.addEventListener('alpine:init', function() {\n\
         </span>\n\
       </div>`;\n\
  \n\
-    const ACTIVITY_TABS = ['inquiries', 'props', 'calls', 'research', 'branches', 'sessions', 'writes', 'chats', 'rendered', 'token-usage'];\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+    const TALL = 'class=\"flex-1 min-h-0 flex flex-col\"';\n\
+    const PANES = [\n\
+      { key: 'inquiries', label: 'Inquiries', icon: 'ph-seal-question', go: 'goInquiries', fill: true, seen: 'window.__app?.inquiriesSeen', mount: `x-data=\"inquiries()\" ${TALL}` },\n\
+      { key: 'props', label: 'Props', icon: 'ph-target', go: 'goProps', n: 'window.__app?.propsCount', fill: true, seen: 'window.__app?.propsSeen', mount: `x-data=\"waiting({ mode: 'props' })\" class=\"flex-1 min-h-0\"` },\n\
+      { key: 'calls', label: 'Calls', icon: 'ph-tray', go: 'goWaiting', args: [undefined, undefined, ''], n: 'window.__app?.waitingCount', fill: true, seen: 'window.__app?.waitingSeen', mount: 'x-data=\"waiting()\" class=\"flex-1 min-h-0\"' },\n\
+      { key: 'research', label: 'Research', icon: 'ph-flask', go: 'goResearch', fill: true, seen: 'window.__app?.researchSeen', mount: `x-data=\"research()\" ${TALL}` },\n\
+      { key: 'sessions', label: 'Sessions', icon: 'ph-terminal-window', go: 'goSessions', noun: 'session', hint: 'Sessions by ask, branch or file', needs: ['activity', 'sessions', 'notes'] },\n\
+      { key: 'branches', label: 'Branches', icon: 'ph-git-branch', go: 'goBranches', noun: 'branch|branches', hint: 'Branches by name, commit or PR', needs: ['activity', 'sessions', 'notes'] },\n\
+      { key: 'writes', label: 'Writes', icon: 'ph-pen-nib', go: 'goWrites', noun: 'commit', hint: 'Commits by message, repo or SHA', needs: ['activity'] },\n\
+      { key: 'chats', label: 'Chats', icon: 'ph-chats', go: 'goChats', noun: 'chat', hint: 'Chats by title, summary or tag', seen: 'openedPanes.chats', mount: 'x-data=\"chatsView()\"' },\n\
+      { key: 'rendered', label: 'Rendered', icon: 'ph-browsers', go: 'goRendered', seen: 'window.__app?.renderedSeen', mount: `x-data=\"looks()\" ${TALL}` },\n\
+ \n\
+      { key: 'token-usage', label: 'Token usage', icon: 'ph-gauge', go: 'goTokenUsage', apart: true, needs: ['sessions'], seen: 'window.__app?.tokenUsageSeen', mount: 'x-data=\"tokenUsage(tokenUsageCfg)\"' },\n\
+    ];\n\
+    const paneOf = (key) => PANES.find(p => p.key === key);\n\
+    const paneTab = (p) => `\n\
+              <button role=\"tab\" @click=\"goSub('${p.key}')\" :aria-selected=\"tab === '${p.key}'\" aria-label=\"${p.label}\"\n\
+                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
+                      :class=\"tab === '${p.key}' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+                <i class=\"ph ${p.icon} text-lg\"></i><span>${p.label}</span>${p.n\n\
+                  ? `<span x-show=\"${p.n}\" class=\"font-mono text-sm opacity-60 tabular-nums\" x-text=\"${p.n}\"></span>` : p.noun\n\
+                  ? `<span x-show=\"activityCounts\" class=\"font-mono text-sm opacity-60\" x-text=\"activityCounts?.${p.key}\"></span>` : ''}</button>`;\n\
+    const paneMount = (p) => `\n\
+          <div class=\"${p.mount.includes('min-h-0') ? 'flex-1 min-h-0 min-w-0 flex flex-col' : 'flex-1 min-w-0'}\" :class=\"tab==='${p.key}' ? '' : 'hidden'\">\n\
+            <template x-if=\"${p.seen}\"><div ${p.mount}></div></template>\n\
+          </div>`;\n\
  \n\
  \n\
     const SESSION_TABS = ['list', 'table', 'repos', 'counts', 'gemini', 'compactions', 'local'];\n\
@@ -11772,6 +11808,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
     const IN_JOB = Symbol('in a job');\n\
     const WHERE = 'alpineComponents/estate.js';\n\
+    const SITE = 'https://mehrlander.github.io/web-tools/';\n\
 \n\
 \n\
     const panelTip = async () => {\n\
@@ -11885,6 +11922,29 @@ document.addEventListener('alpine:init', function() {\n\
                       <i class=\"ph ph-plant text-base mt-0.5 shrink-0 text-primary\"></i>\n\
                       <span x-text=\"f.title\"></span></button>\n\
                   </template>`;\n\
+\n\
+\n\
+ \n\
+    const columnMenu = `\n\
+                <div class=\"dropdown dropdown-end ml-auto\">\n\
+                  <button tabindex=\"0\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\" aria-label=\"Columns\">\n\
+                    <i class=\"ph ph-columns\"></i><span x-text=\"tableCols.length\"></span></button>\n\
+                  <ul tabindex=\"0\" class=\"dropdown-content z-30 menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 w-56 max-h-80 flex-nowrap overflow-y-auto\">\n\
+                    <template x-for=\"c in tableColumns\" :key=\"c.field\">\n\
+                      <li><button @click=\"toggleCol(c.field)\" class=\"flex items-center gap-2 text-base\">\n\
+                        <i class=\"ph shrink-0\" :class=\"tableCols.includes(c.field) ? 'ph-check-square text-primary' : 'ph-square text-base-content/30'\"></i>\n\
+                        <span x-text=\"c.title\"></span></button></li>\n\
+                    </template>\n\
+                  </ul>\n\
+                </div>\n\
+                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"tableCount\"></span>`;\n\
+    const tableError = `\n\
+              <div x-show=\"tabulatorErr\"\n\
+                   class=\"rounded-xl border border-warning/40 bg-warning/10 p-3 mb-2 text-base\">\n\
+                <i class=\"ph ph-warning-circle text-warning\"></i>\n\
+                <span>The table library did not load.</span>\n\
+                <span class=\"font-mono text-sm text-base-content/60\" x-text=\"tabulatorErr\"></span>\n\
+              </div>`;\n\
 \n\
 \n\
     const moreButton = (shown, total, act, when = '') => `\n\
@@ -12413,88 +12473,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
             <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('inquiries')\" :aria-selected=\"tab === 'inquiries'\" aria-label=\"Inquiries\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'inquiries' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-seal-question text-lg\"></i><span>Inquiries</span></button>\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('props')\" :aria-selected=\"tab === 'props'\" aria-label=\"Props\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'props' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-target text-lg\"></i><span>Props</span><span x-show=\"propsN\" class=\"font-mono text-sm opacity-60 tabular-nums\" x-text=\"propsN\"></span></button>\n\
-              <button role=\"tab\" @click=\"goSub('calls')\" :aria-selected=\"tab === 'calls'\" aria-label=\"Calls\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'calls' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-tray text-lg\"></i><span>Calls</span><span x-show=\"callsN\" class=\"font-mono text-sm opacity-60 tabular-nums\" x-text=\"callsN\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('research')\" :aria-selected=\"tab === 'research'\" aria-label=\"Research\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'research' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-flask text-lg\"></i><span>Research</span></button>\n\
-              <button role=\"tab\" @click=\"goSub('sessions')\" :aria-selected=\"tab === 'sessions'\" aria-label=\"Sessions\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'sessions' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-terminal-window text-lg\"></i><span>Sessions</span><span x-show=\"activityCounts\" class=\"font-mono text-sm opacity-60\"\n\
-                      x-text=\"activityCounts?.sessions\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('branches')\" :aria-selected=\"tab === 'branches'\" aria-label=\"Branches\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'branches' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-git-branch text-lg\"></i><span>Branches</span><span x-show=\"activityCounts\" class=\"font-mono text-sm opacity-60\"\n\
-                      x-text=\"activityCounts?.branches\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('writes')\" :aria-selected=\"tab === 'writes'\" aria-label=\"Writes\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'writes' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-pen-nib text-lg\"></i><span>Writes</span><span x-show=\"activityCounts\" class=\"font-mono text-sm opacity-60\"\n\
-                      x-text=\"activityCounts?.writes\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('chats')\" :aria-selected=\"tab === 'chats'\" aria-label=\"Chats\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'chats' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-chats text-lg\"></i><span>Chats</span><span x-show=\"activityCounts\" class=\"font-mono text-sm opacity-60\"\n\
-                      x-text=\"activityCounts?.chats\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('rendered')\" :aria-selected=\"tab === 'rendered'\" aria-label=\"Rendered\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'rendered' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-browsers text-lg\"></i><span>Rendered</span></button>\n\
+              ${PANES.filter(p => !p.apart).map(paneTab).join('')}\n\
             </div>\n\
 \n\
 \n\
@@ -12528,7 +12507,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
 \n\
-              <label class=\"input input-sm px-2 flex items-center gap-1.5 grow basis-0 min-w-0 max-w-md\" :data-slot=\"tab !== 'rendered' && !['inquiries', 'props', 'calls', 'research'].includes(tab) && tab !== 'token-usage' && 'frame:search'\">\n\
+              <label class=\"input input-sm px-2 flex items-center gap-1.5 grow basis-0 min-w-0 max-w-md\" :data-slot=\"!!activityNoun && 'frame:search'\">\n\
                 <i class=\"ph ph-magnifying-glass text-base-content/40\"></i>\n\
                 <input type=\"search\" x-model.debounce.150ms=\"activityQuery\" data-find-input\n\
                        :placeholder=\"activityPlaceholder\"\n\
@@ -12543,16 +12522,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
               <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\" data-at=\"activity-apart\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <button role=\"tab\" @click=\"goSub('token-usage')\" :aria-selected=\"tab === 'token-usage'\" aria-label=\"Token usage\"\n\
-                        class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                        :class=\"tab === 'token-usage' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                  <i class=\"ph ph-gauge text-lg\"></i><span>Token usage</span></button>\n\
+                ${PANES.filter(p => p.apart).map(paneTab).join('')}\n\
               </div>\n\
             </div>\n\
           </div>\n\
@@ -12699,18 +12669,7 @@ ${panel ? '' : `\n\
                 </div>\n\
 \n\
 \n\
-                <div class=\"dropdown dropdown-end ml-auto\">\n\
-                  <button tabindex=\"0\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\" aria-label=\"Columns\">\n\
-                    <i class=\"ph ph-columns\"></i><span x-text=\"tableCols.length\"></span></button>\n\
-                  <ul tabindex=\"0\" class=\"dropdown-content z-30 menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 w-56 max-h-80 flex-nowrap overflow-y-auto\">\n\
-                    <template x-for=\"c in tableColumns\" :key=\"c.field\">\n\
-                      <li><button @click=\"toggleCol(c.field)\" class=\"flex items-center gap-2 text-base\">\n\
-                        <i class=\"ph shrink-0\" :class=\"tableCols.includes(c.field) ? 'ph-check-square text-primary' : 'ph-square text-base-content/30'\"></i>\n\
-                        <span x-text=\"c.title\"></span></button></li>\n\
-                    </template>\n\
-                  </ul>\n\
-                </div>\n\
-                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"tableCount\"></span>\n\
+                ${columnMenu}\n\
               </div>\n\
 \n\
 \n\
@@ -12894,20 +12853,20 @@ ${panel ? '' : `\n\
               <button @click=\"sessionLaunched = ''\"\n\
                       data-title-tip=\"Every session, whoever started it\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"!sessionLaunched ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"!sessionLaunched\")}\">\n\
                 All<span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.all\"></span></button>\n\
               <button @click=\"sessionLaunched = (sessionLaunched === 'only' ? '' : 'only')\" data-launched=\"only\"\n\
                       data-title-tip=\"Only the sessions another Claude session launched\" data-title-tip-lead=\"Launched\"\n\
                       aria-label=\"Launched by another session\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"sessionLaunched === 'only' ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"sessionLaunched === 'only'\")}\">\n\
                 <i class=\"ph ph-robot text-[17px] leading-none\" aria-hidden=\"true\"></i>\n\
                 <span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.launched\"></span></button>\n\
               <button @click=\"sessionLaunched = (sessionLaunched === 'hide' ? '' : 'hide')\" data-launched=\"hide\"\n\
                       data-title-tip=\"Leave out the sessions another Claude session launched\" data-title-tip-lead=\"Not launched\"\n\
                       aria-label=\"Not launched by another session\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"sessionLaunched === 'hide' ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"sessionLaunched === 'hide'\")}\">\n\
                 <i class=\"ph ph-user text-[17px] leading-none\" aria-hidden=\"true\"></i>\n\
                 <span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.rest\"></span></button>\n\
             </div>\n\
@@ -12940,14 +12899,14 @@ ${panel ? '' : `\n\
                  class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
               <button @click=\"sessionRepoFilter = ''\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"!activeSessionRepo ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"!activeSessionRepo\")}\">\n\
                 All<span class=\"font-mono opacity-60\" x-text=\"scopedNodes().length\"></span></button>\n\
               <template x-for=\"r in sessionRepos\" :key=\"r.repo\">\n\
                 <button @click=\"sessionRepoFilter = (activeSessionRepo === r.repo ? '' : r.repo)\"\n\
                         :data-title-tip=\"r.count + ' of these sessions worked in it or left a branch there'\" :data-title-tip-lead=\"r.repo\"\n\
                         :aria-label=\"r.repo + ', ' + r.count\" :data-repo=\"r.repo\"\n\
                         class=\"${estatePill} transition-colors\"\n\
-                        :class=\"activeSessionRepo === r.repo ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                        :class=\"${chipLit(\"activeSessionRepo === r.repo\")}\">\n\
                   <span class=\"inline-flex leading-none\" x-html=\"repoMarkHtml(r.repo, { cls: 'text-[17px]' })\"></span>\n\
                   <span class=\"font-mono opacity-60\" x-text=\"r.count\"></span></button>\n\
               </template>\n\
@@ -12970,13 +12929,13 @@ ${panel ? '' : `\n\
               <button @click=\"sessionStateFilter = ''\"\n\
                       data-title-tip=\"Every session in this scope, whatever it closed in, including those that closed in no state at all\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"!activeSessionState ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"!activeSessionState\")}\">\n\
                 All<span class=\"font-mono opacity-60\" x-text=\"repoScopedNodes.length\"></span></button>\n\
               <template x-for=\"s in sessionStates\" :key=\"s.key\">\n\
                 <button @click=\"sessionStateFilter = (activeSessionState === s.key ? '' : s.key)\"\n\
                         :data-title-tip=\"s.note\"\n\
                         class=\"${estatePill} transition-colors\"\n\
-                        :class=\"activeSessionState === s.key ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                        :class=\"${chipLit(\"activeSessionState === s.key\")}\">\n\
                   <span class=\"text-[13px] leading-none\" x-text=\"s.mark\"></span>\n\
                   <span class=\"hidden xl:inline\" x-text=\"stateWords(s.key)\"></span>\n\
                   <span class=\"font-mono opacity-60\" x-text=\"s.count\"></span></button>\n\
@@ -14040,12 +13999,7 @@ ${panel ? '' : `\n\
                  x-effect=\"tab === 'sessions' && sessionTab === 'table' && authed && sessionGrain\n\
                            && $nextTick(() => mountTable())\">\n\
 \n\
-              <div x-show=\"tabulatorErr\"\n\
-                   class=\"rounded-xl border border-warning/40 bg-warning/10 p-3 mb-2 text-base\">\n\
-                <i class=\"ph ph-warning-circle text-warning\"></i>\n\
-                <span>The table library did not load.</span>\n\
-                <span class=\"font-mono text-sm text-base-content/60\" x-text=\"tabulatorErr\"></span>\n\
-              </div>\n\
+              ${tableError}\n\
 \n\
 \n\
 \n\
@@ -14486,7 +14440,7 @@ ${panel ? '' : `\n\
                     <template x-for=\"s in g.scopes\" :key=\"s.key\">\n\
                       <button @click=\"branchScope = s.key\" :data-title-tip=\"s.note\"\n\
                               class=\"${estatePill} transition-colors\"\n\
-                              :class=\"branchScope === s.key ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                              :class=\"${chipLit(\"branchScope === s.key\")}\">\n\
                         <i class=\"ph text-base\" :class=\"s.icon\"></i>\n\
                         <span x-text=\"s.label\"></span>\n\
                         <span class=\"font-mono opacity-60\" x-text=\"s.count ?? '…'\"></span></button>\n\
@@ -14545,12 +14499,12 @@ ${panel ? '' : `\n\
               <span class=\"shrink-0 text-sm text-base-content/50 sm:w-16\">assistant</span>\n\
               <button @click=\"openAssistantFilter = ''\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"!activeAssistantFilter ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"!activeAssistantFilter\")}\">\n\
                 All</button>\n\
               <template x-for=\"a in openAssistants\" :key=\"a.key\">\n\
                 <button @click=\"openAssistantFilter = (activeAssistantFilter === a.key ? '' : a.key)\" :data-title-tip=\"a.label\"\n\
                         class=\"${estatePill} transition-colors\"\n\
-                        :class=\"activeAssistantFilter === a.key ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                        :class=\"${chipLit(\"activeAssistantFilter === a.key\")}\">\n\
                   <span class=\"flex shrink-0\" x-html=\"window.assistantMark?.svg(a.key, { cls: 'w-3.5 h-3.5 shrink-0', showHuman: true })\"></span>\n\
                   <span x-text=\"a.label\"></span>\n\
                   <span class=\"font-mono opacity-60\" x-text=\"a.count\"></span></button>\n\
@@ -14561,12 +14515,12 @@ ${panel ? '' : `\n\
               <span class=\"shrink-0 text-sm text-base-content/50 sm:w-16\">repo</span>\n\
               <button @click=\"openRepoFilter = ''\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"!activeRepoFilter ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"!activeRepoFilter\")}\">\n\
                 All</button>\n\
               <template x-for=\"r in openRepos\" :key=\"r.repo\">\n\
                 <button @click=\"openRepoFilter = (activeRepoFilter === r.repo ? '' : r.repo)\" :data-title-tip=\"r.repo\"\n\
                         class=\"${estatePill} transition-colors\"\n\
-                        :class=\"activeRepoFilter === r.repo ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                        :class=\"${chipLit(\"activeRepoFilter === r.repo\")}\">\n\
                   <span class=\"font-mono\" x-text=\"r.short\"></span>\n\
                   <span class=\"font-mono opacity-60\" x-text=\"r.count\"></span></button>\n\
               </template>\n\
@@ -14669,26 +14623,9 @@ ${panel ? '' : `\n\
             <div x-show=\"authed && branchTab === 'table' && !branchStrip\" class=\"flex flex-col min-w-0\" data-at=\"branch-table\"\n\
                  x-effect=\"tab === 'branches' && branchTab === 'table' && authed && $nextTick(() => mountTable())\">\n\
               <div class=\"flex items-center gap-2 mb-2\">\n\
-                <div class=\"grow\"></div>\n\
-                <div class=\"dropdown dropdown-end\">\n\
-                  <button tabindex=\"0\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\">\n\
-                    <i class=\"ph ph-columns\"></i><span x-text=\"tableCols.length\"></span></button>\n\
-                  <ul tabindex=\"0\" class=\"dropdown-content z-30 menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 w-56 max-h-80 flex-nowrap overflow-y-auto\">\n\
-                    <template x-for=\"c in tableColumns\" :key=\"c.field\">\n\
-                      <li><button @click=\"toggleCol(c.field)\" class=\"flex items-center gap-2 text-base\">\n\
-                        <i class=\"ph shrink-0\" :class=\"tableCols.includes(c.field) ? 'ph-check-square text-primary' : 'ph-square text-base-content/30'\"></i>\n\
-                        <span x-text=\"c.title\"></span></button></li>\n\
-                    </template>\n\
-                  </ul>\n\
-                </div>\n\
-                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"tableCount\"></span>\n\
+                ${columnMenu}\n\
               </div>\n\
-              <div x-show=\"tabulatorErr\"\n\
-                   class=\"rounded-xl border border-warning/40 bg-warning/10 p-3 mb-2 text-base\">\n\
-                <i class=\"ph ph-warning-circle text-warning\"></i>\n\
-                <span>The table library did not load.</span>\n\
-                <span class=\"font-mono text-sm text-base-content/60\" x-text=\"tabulatorErr\"></span>\n\
-              </div>\n\
+              ${tableError}\n\
 \n\
 \n\
               <div x-ref=\"branchTableHost\" x-effect=\"syncTableData('branches')\" class=\"min-w-0\"></div>\n\
@@ -14697,78 +14634,7 @@ ${panel ? '' : `\n\
           </template>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-h-0 min-w-0 flex flex-col\" :class=\"tab==='rendered' ? '' : 'hidden'\">\n\
-            <template x-if=\"renderedSeen\">\n\
-              <div x-data=\"looks()\" class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
-            </template>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-h-0 min-w-0 flex flex-col\" :class=\"tab==='inquiries' ? '' : 'hidden'\">\n\
-            <template x-if=\"inquiriesSeen\">\n\
-              <div x-data=\"inquiries()\" class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
-            </template>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-h-0 min-w-0 flex flex-col\" :class=\"tab==='props' ? '' : 'hidden'\">\n\
-            <template x-if=\"propsSeen\">\n\
-              <div x-data=\"waiting({ mode: 'props' })\" class=\"flex-1 min-h-0\"></div>\n\
-            </template>\n\
-          </div>\n\
-          <div class=\"flex-1 min-h-0 min-w-0 flex flex-col\" :class=\"tab==='calls' ? '' : 'hidden'\">\n\
-            <template x-if=\"callsSeen\">\n\
-              <div x-data=\"waiting()\" class=\"flex-1 min-h-0\"></div>\n\
-            </template>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-h-0 min-w-0 flex flex-col\" :class=\"tab==='research' ? '' : 'hidden'\">\n\
-            <template x-if=\"researchSeen\">\n\
-              <div x-data=\"research()\" class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
-            </template>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-w-0\" :class=\"tab==='token-usage' ? '' : 'hidden'\">\n\
-            <template x-if=\"tokenUsageSeen\">\n\
-              <div x-data=\"tokenUsage(tokenUsageCfg)\"></div>\n\
-            </template>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-w-0\" :class=\"tab==='chats' ? '' : 'hidden'\"\n\
-               x-effect=\"tab === 'chats' && (chatsSeen = true)\">\n\
-            <template x-if=\"chatsSeen\">\n\
-              <div x-data=\"chatsView()\"></div>\n\
-            </template>\n\
-          </div>\n\
+          ${PANES.filter(p => p.mount).map(paneMount).join('')}\n\
 \n\
 \n\
 \n\
@@ -15734,9 +15600,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
       get activityPlaceholder(){\n\
-        return { sessions: 'Sessions by ask, branch or file', branches: 'Branches by name, commit or PR',\n\
-                 writes: 'Commits by message, repo or SHA', chats: 'Chats by title, summary or tag' }[this.tab]\n\
-          || 'Search activity';\n\
+        return paneOf(this.tab)?.hint || 'Search activity';\n\
       },\n\
 \n\
  \n\
@@ -15744,14 +15608,13 @@ ${panel ? '' : `\n\
  \n\
  \n\
       get activityNoun(){\n\
-        return { sessions: 'session', branches: 'branch|branches', writes: 'commit', chats: 'chat' }[this.tab] || '';\n\
+        return paneOf(this.tab)?.noun || '';\n\
       },\n\
       get activityAlso(){\n\
         const c = this.activityCounts;\n\
         if (!c) return '[]';\n\
-        const panes = [['sessions', 'session'], ['branches', 'branch|branches'], ['writes', 'commit'], ['chats', 'chat']];\n\
-        return JSON.stringify(panes.filter(([k]) => k !== this.tab)\n\
-          .map(([k, noun]) => ({ n: c[k], noun, go: 'showQueryIn', arg: k })));\n\
+        return JSON.stringify(PANES.filter(p => p.noun && p.key !== this.tab)\n\
+          .map(({ key, noun }) => ({ n: c[key], noun, go: 'showQueryIn', arg: key })));\n\
       },\n\
       get activityCounts(){\n\
         if (!this.activityQuery.trim()) return null;\n\
@@ -16047,16 +15910,6 @@ ${panel ? '' : `\n\
           this._openCard = { find: String(find || '').trim(), ...(SESSION_PANES.includes(pane) ? { pane } : {}), ...(at ? { at } : {}) };\n\
           this.openSessionDetail(row, undefined, { replace: moved });\n\
         });\n\
- \n\
- \n\
-        document.addEventListener('web-tools:open-session-detail', (e) => {\n\
-          const { id } = e.detail || {};\n\
-          if (!id) return;\n\
-          window.__app?.goSessions?.();\n\
-          const inList = this.sessionDeckRows.find(r => r.id === id);\n\
-          const row = inList || this.allSessionRows.find(r => r.id === id) || { id };\n\
-          this.openSessionDetail(row);\n\
-        });\n\
         document.addEventListener('web-tools:restore-session', (e) => this.restoreSession(e.detail || {}));\n\
  \n\
 \n\
@@ -16100,7 +15953,7 @@ ${panel ? '' : `\n\
 \n\
       stageSeen: false,\n\
 \n\
-      openedPanes: { sessions: false, branches: false, writes: false },\n\
+      openedPanes: { sessions: false, branches: false, writes: false, chats: false },\n\
 \n\
 \n\
 \n\
@@ -16200,33 +16053,14 @@ ${panel ? '' : `\n\
         if (v === 'stage') return 'stage';\n\
         if (v === 'lists') return 'lists';\n\
         if (v === 'activity') return 'branches';\n\
-        return ACTIVITY_TABS.includes(v) ? v : 'repos';\n\
+        return paneOf(v) ? v : 'repos';\n\
       },\n\
  \n\
-      get paneFill(){ return ['inquiries', 'props', 'calls', 'research'].includes(this.tab) || this.sessionsFill; },\n\
-      get callsSeen(){ return !!window.__app?.waitingSeen; },\n\
-      get propsSeen(){ return !!window.__app?.propsSeen; },\n\
-      get callsN(){ return window.__app?.waitingCount || 0; },\n\
-      get propsN(){ return window.__app?.propsCount || 0; },\n\
-      get isActivityTab(){ return ACTIVITY_TABS.includes(this.tab); },\n\
+      get paneFill(){ return !!paneOf(this.tab)?.fill || this.sessionsFill; },\n\
+      get isActivityTab(){ return !!paneOf(this.tab); },\n\
       get compactionsSeen(){ return !!window.__app?.compactionsSeen; },\n\
-      get tokenUsageSeen(){ return !!window.__app?.tokenUsageSeen; },\n\
-      get renderedSeen(){ return !!window.__app?.renderedSeen; },\n\
-      get inquiriesSeen(){ return !!window.__app?.inquiriesSeen; },\n\
-      get researchSeen(){ return !!window.__app?.researchSeen; },\n\
       get listsSeen(){ return !!window.__app?.listsSeen; },\n\
       get stagedCount(){ return (Alpine.store('browser')?.stage || []).length; },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -16241,21 +16075,8 @@ ${panel ? '' : `\n\
         if (pane !== this.tab) this.goSub(pane);\n\
       },\n\
       goSub(key){\n\
-        const s = window.__app;\n\
-        if (!s) return;\n\
-        if (key === 'branches') s.goBranches();\n\
-        else if (key === 'activity') s.goActivity();\n\
-        else if (key === 'sessions') s.goSessions();\n\
-        else if (key === 'writes') s.goWrites();\n\
-        else if (key === 'chats') s.goChats();\n\
-        else if (key === 'token-usage') s.goTokenUsage();\n\
-        else if (key === 'rendered') s.goRendered();\n\
-        else if (key === 'research') s.goResearch();\n\
-        else if (key === 'inquiries') s.goInquiries();\n\
-        else if (key === 'props') s.goProps();\n\
-        else if (key === 'calls') s.goWaiting(undefined, undefined, '');\n\
-        else if (key === 'lists') s.goLists();\n\
-        else if (key === 'stage') s.goStage();\n\
+        const s = window.__app, p = paneOf(key);\n\
+        if (s && p) s[p.go](...(p.args || []));\n\
       },\n\
 \n\
       registry(){ return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
@@ -16348,16 +16169,10 @@ ${panel ? '' : `\n\
  \n\
  \n\
       _loaded: { activity: false, sessions: false, notes: false },\n\
+\n\
       paneNeeds(tab){\n\
-        return {\n\
-          activity: tab === 'repos' || tab === 'branches' || tab === 'activity' || tab === 'sessions' || tab === 'writes',\n\
-\n\
-\n\
-          sessions: tab === 'branches' || tab === 'activity' || tab === 'sessions' || tab === 'token-usage',\n\
- \n\
- \n\
-          notes: tab === 'repos' || tab === 'branches' || tab === 'activity' || tab === 'sessions',\n\
-        };\n\
+        const needs = tab === 'repos' ? ['activity', 'notes'] : paneOf(tab)?.needs || [];\n\
+        return { activity: needs.includes('activity'), sessions: needs.includes('sessions'), notes: needs.includes('notes') };\n\
       },\n\
       loadFor(tab = this.tab){\n\
         if (!this.authed) return;\n\
@@ -16696,7 +16511,7 @@ ${panel ? '' : `\n\
 \n\
       geminiHref(s){\n\
         const rel = window.WatchFeed?.turnPage(s.short, s.headlines[0]?.turn) || '';\n\
-        return rel ? 'https://mehrlander.github.io/web-tools/' + rel : '';\n\
+        return rel ? SITE + rel : '';\n\
       },\n\
       geminiGo(ev, s){\n\
         if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button) return;\n\
@@ -17048,7 +16863,7 @@ ${panel ? '' : `\n\
         const full = repo.includes('/') ? repo : 'mehrlander/' + repo;\n\
         return window.RepoAddress?.github.pull(full, n) || '';\n\
       },\n\
-      topicInquiryHref(id){ return 'https://mehrlander.github.io/web-tools/pages/inquiry.html#id=' + encodeURIComponent(id); },\n\
+      topicInquiryHref(id){ return SITE + 'pages/inquiry.html#id=' + encodeURIComponent(id); },\n\
       refreshSessions(){ window.__app?.refreshSessions?.(); },\n\
 \n\
 \n\
@@ -17073,7 +16888,7 @@ ${panel ? '' : `\n\
 \n\
  \n\
       branchPageFor(repo, branch){\n\
-        return 'https://mehrlander.github.io/web-tools/pages/branch.html'\n\
+        return SITE + 'pages/branch.html'\n\
              + '#gh=' + repo + '@' + branch;\n\
       },\n\
 \n\
@@ -17111,7 +16926,7 @@ ${panel ? '' : `\n\
         const rel = slash < 0 ? path : path.slice(slash + 1);\n\
         const { repo, branch } = this.rowCheckout(row, name);\n\
         if (!repo) return '';\n\
-        return 'https://mehrlander.github.io/web-tools/pages/toss-render.html'\n\
+        return SITE + 'pages/toss-render.html'\n\
              + '#gh=' + repo + (branch && branch !== 'main' ? '@' + branch : '') + ':' + rel;\n\
       },\n\
 \n\
@@ -17211,7 +17026,6 @@ ${panel ? '' : `\n\
 \n\
 \n\
  \n\
-      chatsSeen: false,\n\
       chatsAttached: false,\n\
       attachChats(pane){ chatsPane = pane; this.chatsAttached = true; },\n\
       attachRepos(pane){ reposPane = pane; },\n\
@@ -19217,7 +19031,7 @@ ${panel ? '' : `\n\
 \n\
  \n\
       sessionPageUrl(row){\n\
-        return 'https://mehrlander.github.io/web-tools/pages/session.html#id=' + (row?.id || '');\n\
+        return SITE + 'pages/session.html#id=' + (row?.id || '');\n\
       },\n\
  \n\
  \n\
@@ -20969,7 +20783,7 @@ ${panel ? '' : `\n\
         return window.RepoSessionsCache?.statusMark?.({ status: 'open', waits_on: t.waitsOn }) || null;\n\
       },\n\
       threadHref(t){\n\
-        return !t.href ? '' : t.href.startsWith('pages/') ? 'https://mehrlander.github.io/web-tools/' + t.href : t.href;\n\
+        return !t.href ? '' : t.href.startsWith('pages/') ? SITE + t.href : t.href;\n\
       },\n\
 \n\
  \n\

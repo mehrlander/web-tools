@@ -6321,7 +6321,7 @@
 
 ["comment","Stamp the session into the address, switch to Sessions, open its deck.",[],[]],
 
-["comment","`item` names the open session, but not on the Repos tab (sessionOf).",[],[]],
+["comment","`item` names the open session, but not on the tabs that have their own (sessionOf).",[],[]],
 
 ["comment",[
 "A pasted string as a branch address, its repo placed: { repo, name } or",
@@ -15381,7 +15381,7 @@
 ["comment",[
 "The estate's caches and the views drawn from them: Sessions, Branches",
 "and Writes, whose markup is in this file, beside the panes that are",
-"components of their own and are mounted here (ACTIVITY_TABS, less those",
+"components of their own and are mounted here (PANES, less those",
 "three, and Lists and Stage). `tab` reads the shell's view, so a ?view=",
 "link opens the pane it names. The Map's Repos subview draws from the",
 "same scope (repos-view.js). With no token there is the public default",
@@ -15391,13 +15391,28 @@
 "takes less of a small screen."
 ],["docs/manifest.md"],[]],
 
+["comment","A chip of a filter row: lit while `on`, muted otherwise.",[],[]],
+
 ["comment",[
 "One topic of one session on the Topics tab's lists, where `i` is an",
 "item of RepoSessionsCache.topicItems: its kind, its name (opening the",
 "session at it), its day, and its area and pull requests as labels."
 ],[],[]],
 
-["comment","Activity's panes, each its own shell view key.",[],[]],
+["comment",[
+"Activity's panes, in the order of their tabs, each its own shell view key.",
+"go, args  the shell method its tab calls, which stamps the address",
+"n         a count its tab always carries",
+"noun      a row of it, where the Activity query narrows the pane",
+"hint      the query box's words while it is open",
+"needs     the caches it draws from (loadFor)",
+"fill      it fills the view and scrolls inside itself",
+"mount     the component that draws it, kept from its first visit (seen);",
+"          the panes without one are drawn in this file",
+"apart     a reading taken across the work rather than a list of it"
+],[],[]],
+
+["comment","It names its rows from the sessions index.",[],[]],
 
 ["comment",[
 "The Sessions view's tab keys. list and table are the Sessions tab's two",
@@ -15493,6 +15508,11 @@
 ["comment",[
 "What a tending pass found about a row, a line per open finding, each",
 "opening it in the Tending view."
+],[],[]],
+
+["comment",[
+"The two tables' column menu and row count, and their word where the",
+"library fails."
 ],[],[]],
 
 ["comment","The next page of a long list: how many are drawn, how many there are.",[],[]],
@@ -15944,69 +15964,6 @@
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
-"Inquiries: the inquiry records in inquiries/",
-"(lib/alpineComponents/inquiries.js). First, and Activity's",
-"door, since 2026-12-02 (owner): the standing questions are",
-"where the work is steered from. It has its own filter box,",
-"so the query does not narrow it."
-],[],[]],
-
-["comment",[
-"Props, the propositions' held edits, and Calls, the open user",
-"calls, beside Inquiries since 2026-12-24 (owner): the three",
-"are what waits on a decision. Props was the Context view's",
-"held list and Calls a stop of its own in the header."
-],[],[]],
-
-["comment",[
-"Research: the estate's research declarations, a list beside",
-"the open entry's record (lib/alpineComponents/research.js),",
-"modeled on Inquiries. It has its own filter box, so the",
-"query does not narrow it."
-],[],[]],
-
-["comment",[
-"Branches, a pill again since 2026-08-23. It was demoted to",
-"a TAB of Sessions on 2026-08-19 on the reading that the pane",
-"already nests each session's branches, so the flat list was",
-"one tap deeper and nothing was lost. What that missed is",
-"that the two panes",
-"answer different questions and only one of them is about",
-"sessions: the branch scopes (In flight, Stranded, Landed,",
-"Abandoned) are a cleanup pass over the estate's branches,",
-"and a tab inside a session list is the wrong place to run",
-"it. ?view=branches is its own address."
-],[],[]],
-
-["comment",[
-"Writes reads the same commit stream Branches and",
-"Sessions do, and asks the one question neither can, which is",
-"how much of what lands here is development at all. Beside",
-"them rather than after State, because it is a reading of the",
-"estate's motion and State is a reading of the caches."
-],[],[]],
-
-["comment",[
-"Chats, the one pane that is not derived from the",
-"repos at all. Branches and Sessions are two readings of git;",
-"Chats is a separate VENUE, the conversation half of the work,",
-"with no key joining a chat to a branch or a session and no",
-"pretence of one. It earns the pill on the same test the other",
-"three pass, that it reports where work actually happens, and",
-"it is the only one that can say so about thinking done",
-"outside a checkout. Its staleness is on the pane rather than",
-"hidden, because unlike the others it advances by hand."
-],[],[]],
-
-["comment",[
-"Rendered: each page or app view with the merged changes",
-"that reached it and the walkthroughs that open on it, the",
-"stored walkthroughs a tab inside",
-"(lib/alpineComponents/looks.js). The query does not",
-"narrow it."
-],[],[]],
-
-["comment",[
 "── The Activity query ──────────────────────────────────────",
 "ONE BOX FOR EVERY PANE, in this row rather than inside any one",
 "pane. Sessions and Chats each carried a box of their own until",
@@ -16047,15 +16004,6 @@
 "The set-apart group: readings taken across the work rather",
 "than lists of it, which the query does not reach. State sat",
 "here until 2026-12-24 and is now a tab of This browser."
-],[],[]],
-
-["comment",[
-"Token usage: where token spending goes across the sessions,",
-"read from the session store's usage extracts",
-"(lib/alpineComponents/token-usage.js). It is set apart",
-"because the panes before are lists of the work, and this is",
-"a reading taken across them, which the query does not",
-"reach."
 ],[],[]],
 
 ["comment",[
@@ -17345,54 +17293,8 @@
 ],[],[]],
 
 ["comment",[
-"── Rendered (Activity sub-tab) ───────────────────────────────",
-"Each page or app view with the merged changes that reached it,",
-"a list over a strip, and the stored walkthroughs as a second tab",
-"(lib/alpineComponents/looks.js). Mounted on the first visit and",
-"kept, as Compactions is, and fills the height, since list and",
-"strip each scroll inside themselves."
-],[],[]],
-
-["comment",[
-"── Inquiries (Activity sub-tab) ──────────────────────────────",
-"The inquiry records in inquiries/, a list beside or over",
-"the open record (lib/alpineComponents/inquiries.js). Mounted on",
-"the first visit and kept, as Compactions is; the pane fills the",
-"height, since the list and the record each scroll inside",
-"themselves."
-],[],[]],
-
-["comment",[
-"── Props and Calls (Activity sub-tabs) ───────────────────────",
-"The propositions' held edits, and the open user calls: two",
-"mounts of one component (lib/alpineComponents/waiting.js), a",
-"list beside or over its cards, each scrolling inside itself.",
-"Mounted on the first visit and kept, as Inquiries is."
-],[],[]],
-
-["comment",[
-"── Research (Activity sub-tab) ───────────────────────────────",
-"The estate's research declarations, a list beside or over the",
-"open entry's record (lib/alpineComponents/research.js). Mounted",
-"on the first visit and kept, as Inquiries is, and filling the",
-"height for the same reason."
-],[],[]],
-
-["comment",[
-"── Token usage (Activity sub-tab) ─────────────────────────────",
-"Where token spending goes across the sessions: five readings",
-"of the session store's usage extracts",
-"(lib/alpineComponents/token-usage.js). Mounted on the first visit and",
-"kept, as Compactions is, so returning does not read the store",
-"again unless it has been a while; tokenUsageCfg (init) hands it the",
-"session titles this component already holds."
-],[],[]],
-
-["comment",[
-"── Chats view (Activity sub-tab) ─────────────────────────────",
-"Its own component since 2026-12-14 (lib/alpineComponents/",
-"chats-view.js), which says what the pane reads and why. It is",
-"mounted on the first visit and kept, as the Lists view is."
+"The panes that are components of their own, each mounted on its",
+"first visit and kept, so returning reads nothing again."
 ],[],[]],
 
 ["comment",[
@@ -18074,11 +17976,6 @@
 ],[],[]],
 
 ["comment",[
-"Open the session detail takeover deck (sessionBrief). Mirrored from",
-"open-branch-detail, and consumed beside the &session= deep link."
-],[],[]],
-
-["comment",[
 "A routed address naming a branch or a deck (Back, a dropped link):",
 "lift the once-per-load guards so the open reads the new address.",
 "Back to the list closes the strip; Back or Forward to a branch the",
@@ -18162,17 +18059,6 @@
 ["comment","The panes that fill the view and scroll inside themselves.",[],[]],
 
 ["comment",[
-"Pill taps (Activity's): route through the",
-"shell so the header nav, the URL stamp, and history stay on the one",
-"navigation path a header tab tap uses.",
-"",
-"A key with no arm here is a DEAD PILL, and it fails silently: the",
-"button renders, `tab` recognizes the key, the pane is written, and the",
-"tap does nothing at all. That is what happened to State on 2026-08-23,",
-"when it moved from a nav stop of its own into this row and every list",
-"that names the set was updated except this one. Adding a pill means",
-"adding its arm, and the shell's `go*` is the only thing that stamps",
-"the URL.",
 "Open a pane with every match of the query in view. The pill counts",
 "(activityCounts) are at every scope and under no chip, so a pane",
 "reached from a count, the find pill's Also row or an empty pane's",
@@ -18235,15 +18121,7 @@
 "draws, on arrival: together they are 7 MB."
 ],[],[]],
 
-["comment",[
-"Token usage names its rows from the sessions index; the Compactions tab",
-"of Sessions does too, which Sessions already loads."
-],[],[]],
-
-["comment",[
-"The notes store, for the findings Repos, Branches and Sessions",
-"show beside their subjects."
-],[],[]],
+["comment","The Repos cards on the Map draw from the activity cache and the notes.",[],[]],
 
 ["comment",[
 "── Hidden: on the estate, off the dashboard ──────────────────────────",
@@ -157829,18 +157707,10 @@
 ],[],[]],
 
 ["comment",[
-"The same drift one level down, and it fails more quietly still. A pill is a",
-"button that calls goSub('key'); goSub is a chain of `if (key === …)` arms,",
-"each naming a method on the shell. Miss the arm and the pill is DEAD: it",
-"renders, the `tab` getter recognizes the key, the pane is written, and the",
-"tap does nothing whatever. State shipped that way on 2026-08-23 when it",
-"moved from a nav stop of its own into Activity's pill row, because every",
-"list naming the set was updated except the one that acts on it."
-],[],[]],
-
-["comment",[
-"The arms, read out of goSub's own body so a `goSub('x')` written elsewhere",
-"in the component cannot pass for one."
+"The same drift one level down, and it fails more quietly still. A tab in",
+"Activity's row names the shell method that opens its pane (PANES, estate.js).",
+"A name the shell does not have is a dead tab: it renders and its tap does",
+"nothing."
 ],[],[]],
 
 ["comment",[
@@ -166315,7 +166185,8 @@
 
 ["comment",[
 "Where each unit is drawn. `at` is a string that opens the unit's region (the",
-"element is read through its matching close tag); `box` is a box outside the",
+"element is read through its matching close tag), or `mount` the component that",
+"draws the whole of it; `box` is a box outside the",
 "region that the view's Ctrl+F reaches, such as Activity's one query box above",
 "its pane pills."
 ],[],[]],

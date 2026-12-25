@@ -89,7 +89,6 @@
     "web-tools:nav-history",
     "web-tools:open-branch-detail",
     "web-tools:open-session",
-    "web-tools:open-session-detail",
     "web-tools:props-call",
     "web-tools:props-matter",
     "web-tools:props-session",
@@ -1174,7 +1173,6 @@
     "web-tools:hidden-changed",
     "web-tools:open-branch-detail",
     "web-tools:open-session",
-    "web-tools:open-session-detail",
     "web-tools:repo-menu-open",
     "web-tools:restore-branches",
     "web-tools:restore-session",
@@ -17813,11 +17811,6 @@
    "from": "app/index.html",
    "to": "lib/alpineComponents/estate.js",
    "event": "web-tools:open-session"
-  },
-  {
-   "from": "app/index.html",
-   "to": "lib/alpineComponents/estate.js",
-   "event": "web-tools:open-session-detail"
   },
   {
    "from": "app/index.html",
