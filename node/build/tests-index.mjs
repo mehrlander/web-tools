@@ -112,6 +112,7 @@ export const NOT_A_TEST = new Set([
   'fake-gh.mjs',
   'lift.mjs',
   'lists-github.mjs',
+  'look-realm.mjs',
   'map-fixture.mjs',
   'map-source.mjs',
   'one-home.mjs',

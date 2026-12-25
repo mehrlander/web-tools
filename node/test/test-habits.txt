@@ -466,21 +466,17 @@ json-tree-view.test.mjs
 kept-files.test.mjs
   load 2, wait 1
 land-parity.test.mjs
-  load 1, source 6
+  source 1
 land.test.mjs
-  load 1, wait 1
 last-write.test.mjs
   load 1
 lenovo-map-kit.test.mjs
-  alpine 2, github 2, layout 1, load 3, wait 13
+  alpine 2, github 2, layout 1, wait 12
 link-referent.test.mjs
-  load 1
 link-route.test.mjs
-  load 2
 linked-swiper.test.mjs
-  layout 3, load 4, style 3, wait 29
+  layout 1, style 3, wait 28
 list-facets.test.mjs
-  load 1
 list-filter.test.mjs
   layout 1
 lists-kit.test.mjs
@@ -494,25 +490,19 @@ local-merge-refresh.test.mjs
 local-work.test.mjs
   github 6, load 1, wait 7
 look-covered-target.test.mjs
-  layout 3, load 1, wait 1
 look-dock-floor.test.mjs
   alpine 1, layout 2, load 1, wait 1
 look-framed.test.mjs
-  layout 3, load 4, wait 1
 look-link.test.mjs
-  layout 1, load 1, temp 2
+  temp 2
 look-navigate.test.mjs
-  layout 2, load 2, wait 1
 look-report.test.mjs
-  layout 3, load 1, wait 1
 look-source.test.mjs
-  layout 2, load 2, python 2, wait 1
 look-store.test.mjs
-  layout 2, load 6, python 5, wait 1
+  python 1
 look.test.mjs
-  github 1, layout 22, load 2, source 2, wait 1
+  github 1, layout 20
 machine-paths.test.mjs
-  repo 2, temp 2
 machines.test.mjs
   github 1
 map-configs-share.test.mjs
@@ -550,7 +540,6 @@ matter-brief.test.mjs
 matter-docket.test.mjs
   github 2
 matter-shared-release.test.mjs
-  github 1, load 2, repo 1, temp 1
 matters-store.test.mjs
   python 1, repo 1, source 2, temp 3
 md-diff.test.mjs
@@ -578,7 +567,6 @@ md-variants.test.mjs
 mention.test.mjs
   github 1, wait 1
 merge-gate.test.mjs
-  repo 2, temp 1
 new-material.test.mjs
   load 1, wait 1
 notes-kit.test.mjs
@@ -590,11 +578,11 @@ now-file.test.mjs
 one-escape-helper.test.mjs
   load 1
 one-fab-per-window.test.mjs
-  load 3, wait 1
+  load 2, wait 1
 ops.test.mjs
-  load 1, source 1
+  load 1
 outposts.test.mjs
-  python 1, temp 4
+  python 1, temp 1
 page-chain.test.mjs
   load 3
 page-design-loop.test.mjs
@@ -608,9 +596,9 @@ page-targets.test.mjs
 passage-reading-check.test.mjs
   temp 3
 paste-session-branch.test.mjs
-  github 3
+  github 1
 path-picker.test.mjs
-  alpine 10, github 3, wait 1
+  alpine 1, github 3, wait 1
 pivot.test.mjs
   load 2
 plugin-setup-hooks.test.mjs
@@ -620,31 +608,27 @@ portable-align.test.mjs
 powershell-language.test.mjs
   load 1
 powershell-outpost-view.test.mjs
-  alpine 1, github 1, layout 2, load 7, style 1, wait 7
+  alpine 1, github 1, layout 2, style 1, wait 2
 powershell-outpost.test.mjs
-  github 1, load 2
+  github 1
 powershell-workspace.test.mjs
-  github 1, load 3
+  github 1
 pr-cache.test.mjs
-  temp 3
 pr-conflict-hint.test.mjs
-  temp 1
 pr-wait.test.mjs
   temp 2
 probe-kit.test.mjs
-  load 2, source 11
+  load 2, source 6
 probes.test.mjs
   temp 1
 program-files.test.mjs
   repo 1, temp 3
 program-report.test.mjs
-  repo 4, temp 4
 program-session-search.test.mjs
-  alpine 1, github 1, load 1, wait 6
+  alpine 1, github 1, wait 6
 program-view.test.mjs
   alpine 1, github 2, load 1, style 17, wait 18
 progress-digest.test.mjs
-  temp 3
 prompt-link.test.mjs
 proposition-caption.test.mjs
 propositions.test.mjs

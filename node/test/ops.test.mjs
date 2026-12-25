@@ -18,15 +18,23 @@ const OPS = path.join(root, 'lib', 'ops');
 const files = readdirSync(OPS).filter(f => f.endsWith('.js'));
 
 // Evaluate an op the way Run-Op does: the file is text, eval yields the value.
-function load(name, { status = 200, body = {} } = {}) {
+// Its network answers by address: `routes` maps part of an address to { status,
+// body, authStatus }, the last being the status for a request carrying a token.
+// One bare { status, body } answers every address.
+function load(name, routes = {}) {
+  if ('body' in routes || 'status' in routes) routes = { '': routes };
   const src = readFileSync(path.join(OPS, name), 'utf8');
   const sent = [];
   const ctx = vm.createContext({
-    Date, JSON, Math, RegExp, Error, Array, String, Object, isFinite, sent,
+    Date, JSON, Math, RegExp, Error, Array, String, Object, isFinite, sent, atob,
     XMLHttpRequest: function () {
-      this.open = (method, url, async) => sent.push({ method, url, async });
-      this.setRequestHeader = (k, v) => sent.push([k, v]);
-      this.send = () => { this.status = status; this.responseText = JSON.stringify(body); };
+      this.open = (method, url, async) => { this.url = url; sent.push({ method, url, async }); };
+      this.setRequestHeader = (k, v) => { this.auth ||= k === 'Authorization'; sent.push([k, v]); };
+      this.send = () => {
+        const hit = Object.entries(routes).find(([k]) => this.url.includes(k))?.[1];
+        this.status = hit ? (this.auth && hit.authStatus) || hit.status || 200 : 404;
+        this.responseText = JSON.stringify(hit?.body ?? {});
+      };
     },
   });
   const value = vm.runInContext(src, ctx);
@@ -380,25 +388,7 @@ const kit = { GH };
 new Function('window', readFileSync(path.join(root, 'lib/kits/session-index.js'), 'utf8'))(kit);
 const X = kit.SessionIndex;
 
-function loadRoutes(routes) {
-  const src = readFileSync(path.join(OPS, 'session-menu.js'), 'utf8');
-  const sent = [];
-  const ctx = vm.createContext({
-    Date, JSON, Math, RegExp, Error, Array, String, Object, isFinite, sent, atob,
-    XMLHttpRequest: function () {
-      this.open = (method, url, async) => { this.url = url; sent.push({ method, url, async }); };
-      this.setRequestHeader = (k, v) => { (this.h = this.h || {})[k] = v; sent.push([k, v]); };
-      this.send = () => {
-        const hit = Object.entries(routes).find(([k]) => this.url.includes(k));
-        // `authStatus` answers a request carrying a token, `status` any other.
-        this.status = hit ? (this.h && this.h.Authorization && hit[1].authStatus) || hit[1].status || 200 : 404;
-        this.responseText = JSON.stringify(hit ? hit[1].body : {});
-      };
-    },
-  });
-  const value = vm.runInContext(src, ctx);
-  return { fn: (input) => JSON.parse(JSON.stringify(value(input))), sent };
-}
+const loadRoutes = (routes) => load('session-menu.js', routes);
 
 // Sessions that write like sessions: sentences drawn from one shared English
 // vocabulary, so their words overlap and only their order tells them apart,

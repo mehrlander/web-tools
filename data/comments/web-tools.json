@@ -145067,9 +145067,9 @@
 "orange the theme does not carry. Nothing reported either, because each one",
 "looked right on its own surface.",
 "",
-"Read off the source, the way the other registry gates read theirs: pdf.js",
-"needs a browser to evaluate, and the pattern is narrow enough that a match is",
-"the real literal and not prose about one."
+"The column runs here over a document of blank pages, and the marks and the",
+"scroll it makes are read off the page. jsdom drops a colour it cannot parse,",
+"so each mark's style is kept as the text the kit wrote."
 ],[],[]],
 
 ["comment",[
@@ -145117,6 +145117,8 @@
 "realm's, and a `?.` in shipped code would quietly skip a real scroll on any",
 "browser that ever lacked it."
 ],[],[]],
+
+["comment","Dwells and frames run on a clock the case moves.",[],[]],
 
 ["comment",[
 "A mark that stays turns into a claim about the document rather than an",
@@ -145179,6 +145181,8 @@
 ],[],[]],
 
 ["comment","the layout moved after the first scroll",[],[]],
+
+["comment","and once more after that frame",[],[]],
 
 ["comment",[
 "THE ROUTE outlives the tint. A route naming a record stays in the address",
@@ -145411,6 +145415,8 @@
 "thresholds are read through the width option."
 ],[],[]],
 
+["comment","Frames and timers run on a clock the case moves, 20 ms to a tick.",[],[]],
+
 ["comment",[
 "Data attributes, not ids: a page here mounts several, and jsdom's `#id`",
 "lookup finds only the document's first element with a given id."
@@ -145478,7 +145484,14 @@
 "most two levels in the facet's rank with the record-less last, a third",
 "level replaces the inner one, and the address form round-trips with the",
 "default left out and flat written as none."
-],[],[]]
+],[],[]],
+
+["comment",[
+"A grouping markup drawn over three facets, grouped by status, with program",
+"filtered on."
+],[],[]],
+
+["comment","own way: jsdom selects no text, so the class is all there is to read",[],[]]
 ]],
 ["node/test/list-filter.test.mjs",[
 ["header",[
@@ -145663,19 +145676,13 @@
 "the watch's timer. Geometry beyond one offset is a browser's to show."
 ],[],[]],
 
-["comment",[
-"jsdom has no layout: an element shows unless it or an ancestor carries",
-"`hidden`, as in look.test.mjs. Each frame is its own realm, with its own",
-"Element prototype, so the same stand-ins go on every frame's."
-],[],[]],
-
 ["comment","Fill a frame's document and give its realm the stand-ins.",[],[]],
 
 ["comment","── a miss is looked for again when the page changes ───────────────────────",[],[]],
 
 ["comment",[
-"The watch's timed check (WATCH_EVERY, 300 ms) is stretched to a minute in",
-"this realm, so only a cue from the observer can find the anchor in time."
+"Holds back the watch's timed check (WATCH_EVERY, 300 ms), so only a cue can",
+"find the anchor. Returns the checks it held."
 ],[],[]],
 
 ["comment","── a stop on another app view is routed in place ──────────────────────────",[],[]],
@@ -145710,8 +145717,18 @@
 ],[],[]],
 
 ["comment",[
+"Many command lines in one Python process: each is [arguments, stdin], and the",
+"answer is each one's { status, stdout, stderr }."
+],[],[]],
+
+["comment",[
 "A page that declares no names passes any bare string as unchecked, so a",
 "selector without css: went out and landed nowhere."
+],[],[]],
+
+["comment",[
+"An anchor the app has only through a component it mounts: a data-at in the",
+"Estate view's file and not in the app's page, whatever it is called today."
 ],[],[]],
 
 ["comment","The fixture lives outside the site, so name it the way make was given it.",[],[]],
@@ -145756,13 +145773,9 @@
 ["comment","Node's own, before makeWindow points the global at jsdom's.",[],[]],
 
 ["comment",[
-"The registry as look-store.test.mjs stubs it: every read is counted, so a",
-"second start of a stored walkthrough shows as a second read."
-],[],[]],
-
-["comment",[
 "The app's address as the observed drop left it: a query naming a file, and",
-"a page that starts with no look keys at all."
+"a page that starts with no look keys at all. Every read of the registry is",
+"counted, so a second start of a stored walkthrough shows as a second read."
 ],[],[]],
 
 ["comment",[
@@ -145783,7 +145796,28 @@
 "steps, with only the page's own keys and the stop changed (2026-11-27)."
 ],[],[]],
 
+["comment","Nor while a finished walkthrough's keys stand beside its own.",[],[]],
+
 ["comment","gh-boot.js, lifted out as gh-boot-look.test.mjs lifts it.",[],[]]
+]],
+["node/test/look-realm.mjs",[
+["header",[
+"The page a walkthrough runs on, for the tests of lib/kits/look.js.",
+"",
+"  const w = lookPage('<p data-at=\"a\">A</p>', { hash: 'show=a' });",
+"  await loaded(w);",
+"  await wait(30);                    30 ms of the clock below, not of real time",
+"  assert.equal(said(w), …);",
+"",
+"Each case gets a clock of its own, which wait() moves: timers, frames and",
+"Date in every page made here. A page is stopped and closed after its case,",
+"since the kit holds one run per page and re-places its marks every frame.",
+"",
+"equip(window) gives a window what jsdom lacks. A frame is a realm of its",
+"own, so a test equips each frame it fills. `gh` is the page's GH class,",
+"`before` runs on the window ahead of the kit, and `kit` is false for a page",
+"that loads it itself, with runKit()."
+],[],[]]
 ]],
 ["node/test/look-report.test.mjs",[
 ["header",[
@@ -145827,9 +145861,10 @@
 "local one is resolved to its short through the sessions cache rows, else",
 "linked on claude.ai.",
 "",
-"The registry is stubbed as in look-store.test.mjs, with req() added for",
-"the directory listing that finds the session's topics companion."
-],[],[]]
+"The registry is a fake GitHub holding the files each case names."
+],[],[]],
+
+["comment","And save hands on what its command line and this checkout say.",[],[]]
 ]],
 ["node/test/look-store.test.mjs",[
 ["header",[
@@ -145837,19 +145872,14 @@
 "lib/kits/look.js, `save` in python/look-link.py, and the Rendered view's Walkthroughs tab",
 "(lib/alpineComponents/looks.js).",
 "",
-"The registry is stubbed: the kit reads through window.GH with the reader's",
-"token, so a GH whose get() answers from a table stands in for the contents",
-"API. Pinned: an id starts the stored walkthrough exactly as steps= would,",
+"The registry is a fake GitHub, read through the page's own client. Pinned: an id starts the stored walkthrough exactly as steps= would,",
 "intro included; a failure is one line in the dock saying why; a walkthrough",
 "that came from an id travels to its next page as the id and the stop, and",
 "whole once its steps have changed on the way; `save --dry-run` prints the",
 "short link and the long one and writes nothing; and the list's rows."
 ],[],[]],
 
-["comment",[
-"A GH stand-in: get(path) answers from `files`, a missing path a 404, and",
-"every read is recorded with the client's repo, ref and token."
-],[],[]],
+["comment","A page on `body`, and every read it made, with the client's repo, ref and token.",[],[]],
 
 ["comment","The dock's source line reads the registry afterwards; the record is read once.",[],[]],
 
@@ -145858,7 +145888,9 @@
 ["comment",[
 "A tapped link stamps the stops before it with this page; the record does",
 "not say that, so the id would lose it."
-],[],[]]
+],[],[]],
+
+["comment","The Walkthroughs list's component, without a page to draw on.",[],[]]
 ]],
 ["node/test/look.test.mjs",[
 ["header",[
@@ -145876,22 +145908,9 @@
 ],[],[]],
 
 ["comment",[
-"One realm per test, since the kit holds a single run per page. jsdom has no",
-"layout, so getClientRects answers empty for everything; here an element",
-"shows unless it or an ancestor carries `hidden`, which is the only hiding",
-"these fixtures use. jsdom also has no Web Animations and no scrolling, and",
-"the kit calls both unguarded, as a browser would answer them.",
-"A running marker re-places itself every frame, and jsdom's frames keep the",
-"process alive, so every realm is stopped and closed after its test."
+"Pseudo-elements read as \"no icon font\", which is what a bare page gets, so",
+"the kit adds Phosphor's stylesheets. jsdom has none and says so on each read."
 ],[],[]],
-
-["comment",[
-"Nor pseudo-elements, which the kit reads to tell whether the page already",
-"draws Phosphor. Answered as \"no icon font\", which is what a bare page",
-"gets, so the kit adds Phosphor's stylesheets."
-],[],[]],
-
-["comment","The steps ride as base64url through gh-api.js's GH, which every page boots.",[],[]],
 
 ["comment",[
 "The message arrives from a URL. Set as HTML, `say=<img onerror=…>` would",
@@ -146068,7 +146087,8 @@
 ["comment",[
 "A zero-height layer that clipped sideways drew nothing on an iPhone: the",
 "tint and the step's number were gone and only the fixed dock showed. With",
-"no clip, the page's width is kept by clamping each mark to it instead."
+"no clip, the page's width is kept by clamping each mark to it instead.",
+"The hand is 30 px wide and its label brings it to 90."
 ],[],[]],
 
 ["comment",[
@@ -146186,7 +146206,7 @@
 "because the gate reads the staged diff, not the working tree."
 ],[],[]],
 
-["comment","* Stage `files` ({ path: body }) in a fresh repository and run the gate on them.",[],[]]
+["comment","* Stage `files` ({ path: body }) in a fresh repository and run the gate on them, as the hook does and over the tree.",[],[]]
 ]],
 ["node/test/machines.test.mjs",[
 ["header",[
@@ -146264,6 +146284,11 @@
 "project falls back to the stock kanban glyph, which works and says nothing",
 "about whose project it is, so a project without an icon is the gap. A `ph-`",
 "glyph is accepted; a file must exist in the repo that declares it."
+],[],[]],
+
+["comment",[
+"The rule on a manifest that breaks it, since a machine with no sibling",
+"checkout has no project to read."
 ],[],[]],
 
 ["comment","the previous test owns unknown keys",[],[]],
@@ -147500,23 +147525,23 @@
 "Two matters on one held release (inquiry matters-gz4meg). Each matter's",
 "Approve decides its own edits, and doc-hold.py apply reads only a release's",
 "last decision line, so every line must carry each verdict an earlier line",
-"gave. Fixtures only: a fake GH holding the document, the release and its",
-"decision log in memory, and a throwaway git store for doc-hold.py apply.",
+"gave. Fixtures only: a fake GitHub holding the document, the release and its",
+"decision log, and a throwaway git store for doc-hold.py apply.",
 "",
 "  kits/doc-releases.js         `undecided`: the edits the last line leaves open",
 "  alpineComponents/user-call-form.js  releaseCall: accepts a release with",
 "                               undecided edits, reads the log just before",
 "                               writing, and carries earlier verdicts",
+"  alpineComponents/matter-brief.js    approve: one releaseCall per held document",
 "  skills/documentation/doc-hold.py    apply --matter after both approvals"
 ],[],[]],
 
 ["comment","Edits 1 and 2 are matter A's, edit 3 matter B's.",[],[]],
 
-["comment","The store as GitHub would hold it: the release and its log, written by PUT.",[],[]],
-
 ["comment",[
-"A race: before the next PUT to the log lands, `race` (if set) runs once,",
-"standing for another tab's write, and that PUT is refused with 409."
+"The store as GitHub holds it: the release and its log, a save under a stale",
+"sha refused with 409. A race: just before the next save, `race` (if set) runs",
+"once, standing for another tab's write, so that save arrives stale."
 ],[],[]],
 
 ["comment","The kits run in the jsdom window's realm: copy before a deep comparison.",[],[]],
@@ -147527,8 +147552,8 @@
 ],[],[]],
 
 ["comment",[
-"A matter's Approve, as the matter page sends it: its undecided edits",
-"confirmed, every other edit left open for releaseCall to carry."
+"The matter page's Approve, confirmed, on the documents a matter holds: each",
+"a release and the edits of it that are the matter's. Answers the last line."
 ],[],[]],
 
 ["comment","B's write is refused because A's approval landed first.",[],[]],
@@ -148439,9 +148464,7 @@
 "structural compare (deepStrictEqual rejects the proxy prototype otherwise)."
 ],[],[]],
 
-["comment","both folders, alnum",[],[]],
-
-["comment","From repo root of me/dest (scope set by the previous test), go into src…",[],[]],
+["comment","From the root of me/dest go into src…",[],[]],
 
 ["comment","…then pick the file.",[],[]],
 
@@ -148465,7 +148488,9 @@
 ["comment",[
 "* `files`: [{filename, status, sha?}]; `messages`: the PR's commit messages;",
 "`releases`: doc-release records in the store."
-],[],[]]
+],[],[]],
+
+["comment","The gate's whole PATH, so with no fake gh in it the case has none at all.",[],[]]
 ]],
 ["node/test/merge-method-guard.test.mjs",[
 ["header",[
@@ -148587,6 +148612,8 @@
 "how a session's checkout of the store usually sits."
 ],[],[]],
 
+["comment","The note every case below reads, so each also runs alone.",[],[]],
+
 ["comment",[
 "The snag notes-store-search-from-the-skill-folder: findings.py run from",
 "skills/tend, with the store checked out beside web-tools."
@@ -148704,6 +148731,12 @@
 "the FAB is not this file's subject beyond their answer staying yes."
 ],[],[]],
 
+["comment","The mount block, a statement of the boot function with no name of its own.",[],[]],
+
+["comment","Outside the mount block, which the next case runs, no code names a FAB file.",[],[]],
+
+["comment","own way: the claim is that nothing else names it, and one run shows only the path it took",[],[]],
+
 ["comment","The mount block, with its waits cut to nothing and its loads recorded.",[],[]],
 
 ["comment","The mount block on a clock the test moves, so its waits are the real ones.",[],[]],
@@ -148788,7 +148821,12 @@
 "the GitHub API."
 ],[],[]],
 
-["comment","Evaluate an op the way Run-Op does: the file is text, eval yields the value.",[],[]],
+["comment",[
+"Evaluate an op the way Run-Op does: the file is text, eval yields the value.",
+"Its network answers by address: `routes` maps part of an address to { status,",
+"body, authStatus }, the last being the status for a request carrying a token.",
+"One bare { status, body } answers every address."
+],[],[]],
 
 ["comment",[
 "A result crosses back out of the vm realm as JSON, which is the contract",
@@ -148973,8 +149011,6 @@
 "are where a drift between the two copies fails."
 ],[],[]],
 
-["comment","`authStatus` answers a request carrying a token, `status` any other.",[],[]],
-
 ["comment",[
 "Sessions that write like sessions: sentences drawn from one shared English",
 "vocabulary, so their words overlap and only their order tells them apart,",
@@ -149043,15 +149079,13 @@
 ],[],[]],
 
 ["comment",[
-"Claude Code's sync writes this before downloading anything (see the",
-"script's WHEN IT READS): no skills yet, one claim per download in flight."
+"The hook on a clock of its own: each sleep moves it on, so a wait costs no",
+"time. `finish` ({ at, text }) writes the manifest that many seconds in."
 ],[],[]],
 
-["comment","Replaced by rename, as the sync does, so the check never reads half a file.",[],[]],
-
 ["comment",[
-"The eight silent starts of 2026-10-05: the check ran before the sync had",
-"written any manifest."
+"Claude Code's sync writes this before downloading anything (see the",
+"script's WHEN IT READS): no skills yet, one claim per download in flight."
 ],[],[]],
 
 ["comment",[
@@ -149212,7 +149246,9 @@
 
 ["comment","A fresh load of the page, same failure: dropped.",[],[]],
 
-["comment","A different failure still gets through.",[],[]]
+["comment","A different failure still gets through.",[],[]],
+
+["comment","The whole send, with every browser object missing and the write refused.",[],[]]
 ]],
 ["node/test/page-storage.test.mjs",[
 ["header",[
@@ -149386,6 +149422,8 @@
 "to the respective detail takeover deck instead of staging as content."
 ],[],[]],
 
+["comment","A GitHub client that holds the sessions cache and nothing else.",[],[]],
+
 ["comment","1. Full owner/repo@branch",[],[]],
 
 ["comment","2. Short repo@branch expanded from estate repos",[],[]],
@@ -149413,10 +149451,9 @@
 
 ["comment",[
 "A rundown hands a session over as a copy line ending in its record's short",
-"id, or as the session page's link. Both open the detail deck by row id."
+"id, or as the session page's link. Both open the detail deck by row id.",
+"The short-id shapes themselves are tabled in link-route.test.mjs."
 ],[],[]],
-
-["comment","The short-id shapes themselves are tabled in link-route.test.mjs.",[],[]],
 
 ["comment","The bracketed form is the estate's own, so a miss is reported, not staged.",[],[]],
 
@@ -149439,6 +149476,8 @@
 "name carries its own '/', folders with children, files without."
 ],[],[]],
 
+["comment","The repo as GitHub lists it, in path order.",[],[]],
+
 ["comment","---- lazy roots: the tree loads on entry, not at first open ---------------",[],[]],
 
 ["comment",[
@@ -149449,6 +149488,8 @@
 "into the Node realm, so its expression evaluator closes over globalThis, while",
 "the component files run in the jsdom window realm."
 ],[],[]],
+
+["comment","A picker with these options, added to the page: its element and its data.",[],[]],
 
 ["comment","Re-entering is free: the children are cached on the node.",[],[]],
 
@@ -150628,6 +150669,11 @@
 ],[],[]],
 
 ["comment",[
+"Ahead of the amounts, a numeric id with an amount-like name and a numeric",
+"column with neither; ahead of fund, a column of more values."
+],[],[]],
+
+["comment",[
 "doc_id is unique per row, so it is no use as a dimension either; fund is",
 "the coarsest real one and is what a first look should land on."
 ],[],[]],
@@ -150635,8 +150681,6 @@
 ["comment","The claim the indented column rests on, at every level.",[],[]],
 
 ["comment","0.1 + 0.2 is 0.30000000000000004 before the round.",[],[]],
-
-["comment","one total + three funds + every fund/object pair that has rows",[],[]],
 
 ["comment",[
 "What the Layout view needs on the page: the kit, and the ambient bundle that",
@@ -150705,6 +150749,8 @@
 "moves the pin the way a real update would, so the one printed line is tested",
 "against the file it reads."
 ],[],[]],
+
+["comment","A home with a plugin pin, and a PATH that holds only what the script runs.",[],[]],
 
 ["comment",[
 "A plugin installed on the claude.ai account syncs in with no web-tools",
@@ -150954,13 +151000,11 @@
 "Alpine in jsdom, against a stub repository. The derivation is held by",
 "powershell-outpost.test.mjs; what this holds is the surface's one rule and its",
 "wiring: the corpus renders grouped with the local areas beside it, a",
-"selected file becomes the shell's correspondence target, a comparison goes",
-"through the shell's flow and comes back as a browser check, and NOTHING",
+"selected file becomes the shell's correspondence target, a supplied copy",
+"becomes a browser check, and NOTHING",
 "writes to the ledger until the confirm is tapped with the row on screen.",
 "A reload then reads the row back from the repository, not from memory."
 ],[],[]],
-
-["comment","gh-api.js's decoder, as Node answers it: the contents API's base64 as bytes.",[],[]],
 
 ["comment","The contents API decodes as UTF-8 and replaces what is not, as GH.get does.",[],[]],
 
@@ -150970,19 +151014,8 @@
 ],[],[]],
 
 ["comment",[
-"Decoding is the real kit's, since a stub over TextDecoder tests the runtime:",
-"this sandbox's Node reads windows-1252 as ISO-8859-1."
-],[],[]],
-
-["comment",[
 "As the app does for the PowerShell outpost view (app/index.html openCorrespondence): the",
 "copy goes to the view, which compares it in memory and stores nothing."
-],[],[]],
-
-["comment",[
-"The pane links the explanation document and the ledger through the shared",
-"link builder, so the harness carries the real one rather than a guess at",
-"the URL shape it produces, and the address module it builds through."
 ],[],[]],
 
 ["comment",[
@@ -150994,6 +151027,13 @@
 "x-show hides on the next animation frame (Alpine's hide cascade), which",
 "jsdom's pretendToBeVisual clock ticks at 60 Hz, so a visibility assertion",
 "waits a frame rather than a microtask."
+],[],[]],
+
+["comment","jsdom has no CodeMirror: an editor kit that records what the pane asks of it.",[],[]],
+
+["comment",[
+"One tree-sitter parser, loaded by the first case that needs it, and the kits",
+"that take one with it filled in."
 ],[],[]],
 
 ["comment",[
@@ -151190,6 +151230,8 @@
 "All GitHub requests are observed stubs; this suite never reaches a repository."
 ],[],[]],
 
+["comment","A client the kit makes for itself is the recorded one, so its own write shows in `writes`.",[],[]],
+
 ["comment","Old component's local queue has not called saveDraft yet.",[],[]],
 
 ["comment","A previous component queued removal after undo to base.",[],[]],
@@ -151200,7 +151242,9 @@
 ["header",[
 "skills/hooks/pr_cache.py: shared PR lookup cache across doc-route.py and",
 "pr-conflict-hint.py, plus TTL expiration and corrupt-file tolerance."
-],[],[]]
+],[],[]],
+
+["comment","Lines run beside the cache, in a temporary folder of their own.",[],[]]
 ]],
 ["node/test/pr-conflict-hint.test.mjs",[
 ["header",[
@@ -151211,7 +151255,9 @@
 "folder so each test keeps its own marks."
 ],[],[]],
 
-["comment","The stub prints the answer for the endpoint's PR list or PR read, and logs each call.",[],[]]
+["comment","The stub prints the answer for the endpoint's PR list or PR read, and logs each call.",[],[]],
+
+["comment","An open PR, since \"no open PR\" is also remembered by pr_cache.py.",[],[]]
 ]],
 ["node/test/pr-wait.test.mjs",[
 ["header",[
@@ -151401,14 +151447,13 @@
 ["comment",[
 "The window is a page and owns its view. This is what stops the kit growing",
 "a private copy of a stylesheet and a renderer, which is where the dark",
-"theme and the double scrollbar came from."
-],[],[]],
-
-["comment",[
+"theme and the double scrollbar came from.",
 "It opens the page by NAVIGATION, never by writing a document: measured",
 "2026-09-10, a document written into a blank window loads no external",
 "subresource at all, so a written window can never be on the house stack."
 ],[],[]],
+
+["comment","own way: this is the loader's gh.get, which reads one file, not a GitHub client",[],[]],
 
 ["comment","the probe's own listener",[],[]],
 
@@ -151423,6 +151468,12 @@
 ["comment","A scroll inside the panel is not a reason to close it, and says so.",[],[]],
 
 ["comment","Escape closes it, and says so.",[],[]],
+
+["comment",[
+"A press inside, a pointer back on the trigger, a pointer that stays away,",
+"the page scrolling and a resize; then the same scroll and resize over a",
+"panel wired to ignore them."
+],[],[]],
 
 ["comment",[
 "The trace carries them as card:<door>:<verdict>, which is the shape a",
@@ -151497,6 +151548,10 @@
 "the window, without blobs, before the count."
 ],[],[]],
 
+["comment","The registry tables every reporting repository holds.",[],[]],
+
+["comment","Git may fetch from a folder and from nowhere else, so an origin on github.com fails at once.",[],[]],
+
 ["comment","One commit touching two files under a folder entry raises its row by one.",[],[]],
 
 ["comment","A clone cut at its newest commit is deepened to the window, blobless.",[],[]],
@@ -151518,11 +151573,6 @@
 "The declaration's `repo` points its unqualified entries at the tools",
 "repository; an owner/repo:path entry names its own; the charter stays in",
 "the declaring repository. Each repository is read from its own checkout."
-],[],[]],
-
-["comment",[
-"The origins name github.com, which the script's fetch may not reach; it",
-"must fail at once rather than ask for a password."
 ],[],[]]
 ]],
 ["node/test/program-session-search.test.mjs",[
@@ -151551,7 +151601,9 @@
 "visible, and jsdom's pretendToBeVisual runs frames on a 60 Hz wall clock, so",
 "tick counts alone race it: an answer that lands inside one frame still shows",
 "the tab body. settle() waits for the frame Alpine queued, then its promise."
-],[],[]]
+],[],[]],
+
+["comment","The second search answers first, and the first one's answer lands on it.",[],[]]
 ]],
 ["node/test/program-view.test.mjs",[
 ["header",[
