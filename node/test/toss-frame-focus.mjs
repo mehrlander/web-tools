@@ -18,6 +18,7 @@
 // jumped the reader's scroll on every render would be a worse bug than the one
 // this fixes.
 //
+// toss-load-focus.test.mjs holds the shell side of this under npm test.
 // Exits nonzero on any failure. Not part of `npm test` (needs a browser).
 
 import http from 'node:http';
@@ -128,6 +129,72 @@ try {
      !document.getElementById('frame').classList.contains('hidden')));
   ok('and the field keeps the caret', held === 'survivor', held);
   await p3.close();
+
+  console.log('nor is a control the reader reached while the page loaded:');
+  // The frame takes the focus at the reveal; the reader then goes to a button
+  // or a field of the shell before the subject finishes loading. An image that
+  // is answered late holds the load event back.
+  for (const tag of ['button', 'input']) {
+    const p4 = await browser.newPage({ viewport: { width: 1100, height: 800 } });
+    await route(p4);
+    let release;
+    const held = new Promise(r => { release = r; });
+    await p4.route('**/late.png', async r => { await held; await r.fulfill({ status: 200, contentType: 'image/png', body: '' }); });
+    const slow = b64url(gzipSync(Buffer.from(SUBJECT + `<img src="${origin}/late.png">`)));
+    await p4.goto(`${origin}/pages/toss-render.html#gz=${slow}`, { waitUntil: 'commit' });
+    await p4.waitForFunction(() => document.activeElement?.id === 'frame', null, { timeout: 20000 });
+    await p4.evaluate((t) => {
+      window.__loaded = false;
+      document.getElementById('frame').addEventListener('load', () => { window.__loaded = true; });
+      const el = document.createElement(t);
+      el.id = 'reached';
+      el.style.cssText = 'position:fixed;z-index:99;top:0;right:0';
+      document.body.append(el);
+      el.focus();
+    }, tag);
+    const early = await p4.evaluate(() => window.__loaded);
+    release();
+    await p4.waitForFunction(() => window.__loaded, null, { timeout: 20000 });
+    await p4.waitForTimeout(200);
+    const at = await p4.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+    ok(`the ${tag} keeps the focus`, !early && at === 'reached', early ? 'loaded too early to tell' : at);
+    await p4.close();
+  }
+
+  console.log('nor a field of the payload page the reader is already typing in:');
+  const p5 = await browser.newPage({ viewport: { width: 1100, height: 800 } });
+  await route(p5);
+  let release5;
+  const held5 = new Promise(r => { release5 = r; });
+  await p5.route('**/late.png', async r => { await held5; await r.fulfill({ status: 200, contentType: 'image/png', body: '' }); });
+  const field = b64url(gzipSync(Buffer.from(SUBJECT + `<input id="own"><img src="${origin}/late.png">`)));
+  await p5.goto(`${origin}/pages/toss-render.html#gz=${field}`, { waitUntil: 'commit' });
+  const f5 = await subjectFrame(p5);
+  await f5.click('#own');
+  await p5.keyboard.type('h');
+  release5();
+  await f5.waitForFunction(() => document.readyState === 'complete');
+  await p5.waitForTimeout(300);
+  await p5.keyboard.type('i');
+  ok('the field gets every letter', (await f5.evaluate(() => document.getElementById('own').value)) === 'hi',
+     await f5.evaluate(() => document.getElementById('own').value));
+  await p5.close();
+
+  console.log('an address page (#gh=) has the keyboard too, in the field it chose:');
+  const p6 = await browser.newPage({ viewport: { width: 1100, height: 800 } });
+  await route(p6);
+  await p6.route(/contents\/pages\/keyed\.html/, r => r.fulfill({ status: 200,
+    contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' },
+    body: SUBJECT + '<input id="own"><script>document.getElementById("own").focus()<\/script>' }));
+  await p6.goto(`${origin}/pages/toss-render.html#gh=mehrlander/web-tools@main:pages/keyed.html`, { waitUntil: 'domcontentloaded' });
+  const f6 = await subjectFrame(p6);
+  await p6.waitForTimeout(400);
+  await p6.keyboard.type('hi', { delay: 25 });
+  ok('its own keydowns arrive', JSON.stringify(await f6.evaluate(() => window.__keys)) === '["h","i"]',
+     JSON.stringify(await f6.evaluate(() => window.__keys)));
+  ok('and land in the field its script focused', (await f6.evaluate(() => document.getElementById('own').value)) === 'hi',
+     await f6.evaluate(() => document.activeElement.tagName));
+  await p6.close();
 } catch (e) {
   console.log(`  FAIL  probe threw — ${e.message}`);
   failures.push('probe');

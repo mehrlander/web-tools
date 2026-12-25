@@ -664,9 +664,9 @@
    "path": "pages/toss-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2174,
-   "bytes": 120879,
-   "tests": 58,
+   "lines": 2196,
+   "bytes": 122008,
+   "tests": 59,
    "boot": "loader",
    "routes": [
     "app"
