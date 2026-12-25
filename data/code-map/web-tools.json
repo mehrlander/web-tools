@@ -664,8 +664,8 @@
    "path": "pages/toss-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2196,
-   "bytes": 122176,
+   "lines": 2205,
+   "bytes": 122874,
    "tests": 59,
    "boot": "loader",
    "routes": [
@@ -1184,17 +1184,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 5040,
-   "bytes": 307230,
+   "lines": 5046,
+   "bytes": 307681,
    "tests": 63,
    "bundle": {
     "app": {
-     "raw": 309585,
-     "gz": 95974
+     "raw": 310042,
+     "gz": 96117
     },
     "lib": {
-     "raw": 309585,
-     "gz": 95974
+     "raw": 310042,
+     "gz": 96117
     }
    },
    "emits": [
