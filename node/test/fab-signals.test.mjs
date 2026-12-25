@@ -47,7 +47,7 @@ const WHEN = {
   'glyph-frisbee': { use: 'claude/x' }, 'glyph-pad-aim': { padAim: true }, 'badge-no-token': { hasToken: false },
   'badge-newer': { newer: { branch: 'claude/x', ahead: 2, sha: 'c', target: 'claude/x@c' } }, 'badge-walkthrough': { pageWalks: ['w'] },
 };
-const REST = { linkDrop: false, selOffer: null, padAim: false, hasToken: true, newer: null, pageWalks: [] };
+const REST = { open: false, linkDrop: false, selOffer: null, padAim: false, hasToken: true, newer: null, pageWalks: [] };
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, ['lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', FRAME]);
 let root;
@@ -80,9 +80,9 @@ test('a live glyph or badge is drawn where its row says', async () => {
 });
 
 test('a live tint is a colour the FAB wears', async () => {
-  for (const r of live.filter(r => r.part === 'tint')) {
-    await put(WHEN[r.key]);
-    assert.match(disc().className, new RegExp(`(^| )bg-\\[color-mix\\(in_oklab,var\\(--color-${r.tone}\\)`), `${r.key}: the FAB is tinted ${r.tone} at rest`);
+  for (const r of live.filter(r => r.part === 'tint')) for (const open of [false, true]) {
+    await put({ ...WHEN[r.key], open });
+    assert.match(disc().className, new RegExp(`(^| )bg-\\[color-mix\\(in_oklab,var\\(--color-${r.tone}\\)`), `${r.key}: the FAB is tinted ${r.tone}, open ${open}`);
     assert.match(disc().className, new RegExp(`(^| )border-${r.tone}/`), `${r.key}: and so is its edge`);
   }
 });

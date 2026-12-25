@@ -219,6 +219,10 @@ test('a call off its folder branch, or on two branches, carries no flag or branc
   const row = (id) => data.rows.find((r) => r.id === id);
   assert.equal(row('c2').off, true, 'off its folder branch, kept for the folder head');
   assert.equal(row('c4').off, true);
+  const c2 = CALLS.find((c) => c.id === 'c2');
+  c2.new = true;
+  assert.equal(row('c2').off, false, 'a new document stays on the branch that adds it');
+  delete c2.new;
   for (const r of data.rows) assert.deepEqual(Array.from(r.flags), [], r.id + ' has no flag');
   assert.equal(el.querySelector('[data-docs-flag]'), null, 'none drawn');
   for (const a of el.querySelectorAll('[data-part="title"]')) assert.equal(a.textContent.trim(), a.querySelector('[data-docs-name]').textContent.trim(), 'the name alone, no branch beside it');

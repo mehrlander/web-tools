@@ -6,12 +6,16 @@
 // the share of the hub's sessions it was in, and the nearest and largest
 // leads from twelve o'clock. A repo's sessions per day are counted over the
 // span of every session's days.
+//
+// The tab itself is mounted twice at the end, since it is torn down when another
+// tab is picked: what it keeps is its own, and a store that could not be read is
+// not one still being drawn.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, repoRoot, startAlpine, until } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 window.Alpine = { data: () => {} };
@@ -80,4 +84,35 @@ test('a branch worked in two sessions is one branch, and the sessions naming no 
   assert.equal(m.all.branches, 1);
   assert.deepEqual(own(m.none), { codex: 2, gemini: 1 });
   assert.equal(m.all.sessions + 3, 5, 'the repos and the rest account for every row');
+});
+
+test('a checkout on no branch is no branch', () => {
+  assert.equal(model([row('a', '2026-12-01', [['home', 'HEAD'], ['web-tools', 'master']])]).all.branches, 0);
+});
+
+test('the tab draws again on a second visit, and says nothing is being drawn once the read is over', async () => {
+  const { window: w } = makeWindow({ html: '<!doctype html><body x-data="{}"><div id="host"></div></body>' });
+  w.gh = { load: async () => {} };
+  const A = await startAlpine(w, ['lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/session-repos.js']);
+  let rows = ROWS, state = 'read';
+  w.cfg = { rows: () => rows, key: () => rows.length, state: () => state, mark: () => '', openSessions() {} };
+  const host = w.document.getElementById('host');
+  const visit = async () => {
+    host.innerHTML = '<div x-data="sessionRepos(window.cfg)"></div>';
+    const el = host.firstElementChild;
+    const d = await until(() => A.$data(el)?.loading === false && A.$data(el), 'the tab');
+    return { el, d };
+  };
+  for (const n of [1, 2]) {
+    const { el, d } = await visit();
+    await until(() => el.querySelectorAll('[data-repo]').length === 4, 'the list, visit ' + n);
+    assert.ok(Object.hasOwn(A.closestDataStack(el)[0], '_swiper') && d._swiper, 'the strip is the tab\'s own');
+    host.replaceChildren();
+    await A.nextTick();
+  }
+  rows = []; state = 'failed';
+  const { el } = await visit();
+  await until(() => el.querySelector('p'), 'the tab drawn');
+  assert.equal(el.querySelector('.loading').parentElement.style.display, 'none', 'the view above says the read failed');
+  assert.equal(el.querySelector('p').style.display, 'none', 'and no claim is made of the store');
 });

@@ -113,3 +113,18 @@ test('?showhidden= shows hidden repos without touching the stored list', () => {
   }
   assert.deepEqual(ids(data.scopedSessions), ['aaaaaaaa', 'cccccccc'], 'without the parameter it is hidden again');
 });
+
+test('hiding a repo reaches the Counts tab and the strip of turns above the list', () => {
+  const shell = window.__app, was = shell.estateHidden, rows = data.sessionRows_;
+  data.sessionRows_ = rows.map((r) => ({ ...r, started: new Date(Date.now() - 3600e3).toISOString(), beats: [0] }));
+  data.sessionScope = 'all';
+  const count = () => data.countsBranchesPerSession.reduce((n, r) => n + r.n, 0), turns = () => data.sessionRailAll.reduce((n, m) => n + m.n, 0);
+  try {
+    shell.estateHidden = [];
+    const [c, t] = [count(), turns()];
+    shell.estateHidden = ['mehrlander/fun'];
+    assert.equal(count(), data.shownSessionRows.length);
+    assert.ok(count() < c);
+    assert.ok(turns() < t);
+  } finally { shell.estateHidden = was; data.sessionRows_ = rows; }
+});

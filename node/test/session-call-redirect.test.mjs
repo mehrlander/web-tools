@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 
-const STORE = 'me/private';
+const STORE = 'me/private', APP = 'https://mehrlander.github.io/web-tools/app/';
 const record = {
   schema: 4, short: 'c0ffee01', day: '2026-11-09', started: '2026-11-09T10:00:00Z', ended: '2026-11-09T12:00:00Z',
   repos: [], exchanges: 1, prompts: [{ at: '2026-11-09T10:00:00Z', text: 'ask' }], replies: [{ at: '2026-11-09T11:00:00Z', text: 'reply' }], calls: [],
@@ -57,7 +57,7 @@ window.Alpine = Alpine;
 for (const k of ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js']) {
   new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
 }
-for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/session-brief.js']) {
+for (const p of ['lib/alpine-bundle.js', 'lib/kits/session-record.js', 'lib/alpineComponents/session-brief.js']) {
   new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
 }
 Alpine.start();
@@ -80,27 +80,28 @@ test('an address naming a call goes to the Calls view on its tab, at the call, h
   const d = mountAt('id=c0ffee01&user-call=size');
   assert.ok(await until(() => went().length > 0), 'the page leaves');
   assert.equal(d().calls.length, 2);
-  assert.deepEqual(went(), ['../app/?view=calls&tab=decision&item=c0ffee01-size&session=c0ffee01']);
+  assert.deepEqual(went(), [APP + '?view=calls&tab=decision&item=c0ffee01-size&session=c0ffee01']);
 });
 
 test('the name may be the whole id or the older `call` key', async () => {
   const d = mountAt('id=c0ffee01&call=c0ffee01-readme');
   assert.ok(await until(() => !!d()._leftFor));
-  assert.deepEqual([d()._leftFor], ['../app/?view=calls&tab=other&item=c0ffee01-readme&session=c0ffee01']);
+  assert.deepEqual([d()._leftFor], [APP + '?view=calls&tab=other&item=c0ffee01-readme&session=c0ffee01']);
 });
 
 test('a call the store no longer holds still goes to the view, which picks its tab', async () => {
   const d = mountAt('id=c0ffee01&user-call=gone');
   assert.ok(await until(() => !!d()._leftFor));
-  assert.deepEqual([d()._leftFor], ['../app/?view=calls&item=c0ffee01-gone&session=c0ffee01']);
+  assert.deepEqual([d()._leftFor], [APP + '?view=calls&item=c0ffee01-gone&session=c0ffee01']);
 });
 
 test('a lent slide, as the app mounts one, and an address naming no call stay', async () => {
   const lent = mountAt('id=c0ffee01&user-call=size', { lent: true, framed: true });
+  await until(() => lent().calls.length === 2);   // while the address still names the call
   const plain = mountAt('id=c0ffee01');
   await until(() => lent().calls.length === 2 && plain().calls.length === 2);
   await tick(10);
-  assert.deepEqual([lent()._leftFor, plain()._leftFor], [undefined, undefined]);
+  assert.deepEqual([lent()._leftFor, plain()._leftFor], ['', '']);
 });
 
 // jsdom says, once a redirect, that it does not navigate; nothing else is said.

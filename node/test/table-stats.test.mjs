@@ -57,6 +57,7 @@ test("the explorer's Pivot reads the shared engine: an Across column and a skipp
   const foot = [...container.querySelectorAll('tfoot td')].map(td => td.textContent);
   assert.equal(foot.at(-1), '14.25', 'the grand total is not the sum of the parseable amounts');
   assert.ok(asked, 'the figures are TableStats.pivot\'s');
+  assert.deepEqual(TabularExplorer.PivotFields.keep({ ranges: { amount: { hi: 6 } } }, rows), [rows[1], rows[3]], 'a range reads "$5.25" and "(1.00)" as numbers');
   assert.match(container.textContent, /1 row skipped: no number in amount/, 'the "n/a" row vanished without a word');
   exp.destroy();
 });

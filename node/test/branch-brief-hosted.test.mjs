@@ -681,12 +681,15 @@ test('a deck that does not open says so', async () => {
 
 test('a pane named in the address is scrolled to, the files as well as the guide', async () => {
   for (const pane of ['files', 'guide']) {
+    // own way: the case is which element is scrolled to
     const gone = [], was = window.Element.prototype.scrollIntoView;
+    // own way: the case is which element is scrolled to
     window.Element.prototype.scrollIntoView = function () { gone.push(this); };
     try {
       window.BranchBrief.forget();
       await mount('feat/a', { pane });
       await until(() => gone.length, pane + ' to be scrolled to');
+    // own way: put back
     } finally { window.Element.prototype.scrollIntoView = was; }
   }
 });

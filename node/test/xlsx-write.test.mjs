@@ -299,6 +299,9 @@ test('the indices that move when a sheet goes are all back in range', async () =
   for (const m of wbXml.matchAll(/localSheetId="(\d+)"/g)) {
     assert.ok(Number(m[1]) < sheets, `localSheetId ${m[1]} with ${sheets} sheets`);
   }
+  z.file('xl/workbook.xml', wbXml.replace('name="ReportTotal"', `$& localSheetId="${sheets}"`));
+  const { problems } = await W.verify(await z.generateAsync({ type: 'uint8array' }));
+  assert.deepEqual(problems.map(p => p.kind), ['index'], 'one past the last sheet is out of range');
 });
 
 test('the grafts land: VBA with its signature, customXml, and the pivot', async () => {

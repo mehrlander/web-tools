@@ -690,11 +690,11 @@ test('every card drawn is let go once, by a remount and by the end of the swiper
     let drawn = 0;
     const gone = [];
     const s = mountList(w, ['a', 'b', 'c'], { extra: { keepDrawn, drawn: () => { drawn++; }, release: (i, el) => { gone.push(el.textContent); } } });
-    await tick(3);
-    s.handle.mount();
-    await tick(3);
-    s.handle.mount();
-    await tick(3);
+    for (let k = 0; k < 2; k++) {
+      await time.advance(60);
+      s.handle.mount();
+    }
+    await time.advance(60);
     s.handle.destroy();
     assert.ok(drawn >= 2);
     assert.equal(gone.length, drawn, `keepDrawn ${keepDrawn}: ${drawn} drawn`);

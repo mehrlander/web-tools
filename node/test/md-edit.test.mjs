@@ -198,7 +198,7 @@ test('links from other files to a renamed anchor come from the content index, co
   window.SessionIndex = {}; window.ContentIndex = {};
   window.EstateSearch = { async contents(a) {
     asked.push(a);
-    return { indexed: true, missing: [], hits: ['docs/x.md', 'docs/y.md', 'docs/z.md'].map(path => ({ repo: 'o/r', path })) };
+    return { indexed: true, unread: [], missing: [], hits: ['docs/x.md', 'docs/y.md', 'docs/z.md'].map(path => ({ repo: 'o/r', path })) };
   } };
   window.GH = fakeGH({ files: { 'docs/y.md': 'See [it](x.md#second).', 'docs/z.md': 'x.md and second, but no link to x.md#second-hand.' } }).GH;
   const s = sec('Second');
@@ -212,7 +212,7 @@ test('links from other files to a renamed anchor come from the content index, co
   assert.equal(row.level, 'warn');
   assert.equal(row.text, 'Linked from docs/y.md', 'the file itself and a longer anchor are not links to #second');
 
-  window.EstateSearch.contents = async () => ({ indexed: true, missing: ['o/r'], hits: [] });
+  window.EstateSearch.contents = async () => ({ indexed: true, unread: [], missing: ['o/r'], hits: [] });
   assert.equal((await run()).text, 'Could not search other files for #second', 'a repo the index lacks says so');
   delete window.EstateSearch; delete window.ContentIndex; delete window.SessionIndex;
 });
@@ -385,7 +385,7 @@ test('a link past the end of a cut-short file list is not called broken', async 
 test('every candidate for a renamed heading is read, and one that does not read is counted', async () => {
   window.SessionIndex = {}; window.ContentIndex = {};
   const hits = Array.from({ length: 9 }, (_, i) => `docs/n${i}.md`);
-  window.EstateSearch = { contents: async () => ({ indexed: true, missing: [], hits: hits.map(path => ({ path })) }) };
+  window.EstateSearch = { contents: async () => ({ indexed: true, missing: [], unread: [], hits: hits.map(path => ({ path })) }) };
   const files = Object.fromEntries(hits.map((p, i) => [p, i === 8 ? 'See [it](x.md#second).' : 'nothing']));
   const next = '## Final\n\nClosing words.';
   const row = async () => (await jobsFor(next)).find(r => r.id === 'anchor-elsewhere');
@@ -405,6 +405,7 @@ test('every candidate for a renamed heading is read, and one that does not read 
 globalThis.localStorage = window.localStorage;
 window.HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
 window.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')); };
+// own way: jsdom has none, and nothing here reads where a page scrolled
 window.Element.prototype.scrollIntoView ??= () => {};
 
 const opened = (t, { full = FULL, body = BODY, gh, title = 'Second' } = {}) => {

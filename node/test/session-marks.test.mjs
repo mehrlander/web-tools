@@ -83,5 +83,5 @@ test('the takeover and the Activity row both draw through the kit', () => {
     assert.equal(box.querySelectorAll('details ul > li').length, 3, 'a menu of every session');
     assert.match(box.textContent, /Newest <work>/, 'named from the host\'s rows');
   }
-  assert.ok(read('lib/gh-boot.js').includes("{ path: 'kits/session-marks.js' }"));
+  assert.match(read('lib/gh-boot.js'), /^\s*\{ path: 'kits\/session-marks\.js' \}/m);
 });

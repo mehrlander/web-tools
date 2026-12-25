@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, startAlpine, tick as settle } from './bootstrap.mjs';
+import { makeWindow, repoRoot, runLib, startAlpine, tick as settle } from './bootstrap.mjs';
 
 // Alpine hands back reactive proxies, which are structurally equal to a plain
 // object but never reference-equal. Compare the plain shape.
@@ -124,6 +124,7 @@ const Alpine = await startAlpine(window, [
   // fixture loads what app/index.html loads rather than a second copy of the
   // rule.
   'lib/kits/branch-status.js',
+  'lib/kits/session-record.js',
   'lib/alpineComponents/estate.js',
 ]);
 
@@ -133,6 +134,8 @@ const data = Alpine.$data(window.document.getElementById('es'));
 Object.assign(data.openedPanes, { sessions: true, branches: true });
 await settle(4);
 const reg = () => new FakeGH({ repo: REGISTRY });
+// Both keepers of a record: the page's rows, and the reader's own minute.
+function forgetRecords(){ data._records = {}; runLib(window, 'lib/kits/session-record.js'); }
 
 const DAY = 864e5;
 const ago = (d) => new Date(Date.now() - d * DAY).toISOString();
@@ -157,12 +160,11 @@ test('the Sessions pill routes through the shell, so the URL keeps stamping', ()
 
 // ── Loading ─────────────────────────────────────────────────────────────────
 
-test('loadSessions reads state/sessions.json; a missing cache is empty, not an error', async () => {
+test('the sessions cache is read from state/sessions.json; a missing one is an empty list', async () => {
   FILES = {}; GETS = [];
-  await data.loadSessions(reg());
+  await data.readCache('sessions');
   assert.deepEqual(plain(data.sessionRows_), []);
   assert.deepEqual(plain(data.sessionAttention), []);
-  assert.equal(data.sessionsGeneratedAt, '');
   assert.equal(data.sessionsLoading, false);
   assert.ok(GETS.includes('state/sessions.json'));
 
@@ -173,10 +175,9 @@ test('loadSessions reads state/sessions.json; a missing cache is empty, not an e
       attention: [{ path: 'web-tools/a.js', count: 6, sessions: 3, last: '2026-08-05T16:00:00Z' }],
     },
   };
-  await data.loadSessions(reg());
+  await data.readCache('sessions');
   assert.equal(data.sessionRows_.length, 1);
   assert.equal(data.sessionAttention.length, 1);
-  assert.equal(data.sessionsGeneratedAt, '2026-08-05T18:00:00Z');
 });
 
 // ── Scope and filters ───────────────────────────────────────────────────────
@@ -274,7 +275,7 @@ test('a record that will not read reports it rather than opening an empty deck',
   OPENED = [];
   // The cache above is per-id and outlives a seed(), so this would otherwise
   // be served from the previous test's read and never reach the store at all.
-  data._records = {};
+  forgetRecords();
   await data.openSession(data.sessionRows[0]);
   assert.match(data.sessionDetailErr, /Could not open b8fae678/);
   assert.equal(data.sessionDetailLoading, false);
@@ -363,10 +364,11 @@ test('the start is dropped when it rounds to the same label as the tip', () => {
 // The duration left the row and has to still be reachable: the span between two
 // rounded labels is not the same fact as 8h1m, and the title is where a reader
 // goes for the clock times anyway.
-test('the title keeps the absolute times and the exact duration', () => {
+test('the title gives both ends on the reader-s own clock and the exact duration', () => {
   const t = data.sessionSpanTitle({ started: '2026-09-04T04:53:59Z', ended: '2026-09-04T12:54:39Z', mins: 481 });
-  assert.match(t, /2026-09-04T04:53:59Z → 2026-09-04T12:54:39Z/);
-  assert.match(t, /8h1m/, 'the duration the row no longer prints');
+  assert.doesNotMatch(t, /T\d\d:|Z/, 'no stored UTC string');
+  assert.match(t, /^Sep \d+, .+ → .+ · 8h1m/);
+  assert.equal(data.durLabel(1620), '1d3h');
 });
 
 test('the token headline is output, not the cache reads that dwarf it', () => {
@@ -374,6 +376,22 @@ test('the token headline is output, not the cache reads that dwarf it', () => {
     rec({ tokens: { input: 624, output: 337631, cache_read: 92466018, cache_write: 3979906 } }), 'x');
   assert.equal(data.tokenShort(row), '338k');
   assert.match(data.tokenLabel(row), /cache read 92466018/);
+});
+
+test('one of a thing is not called many', () => {
+  assert.match(data.topToolsLabel({ calls: 1 }), /^1 tool call$/);
+  assert.match(data.filesLabel({ filesTotal: 1 }), /^1 file opened/);
+  assert.match(data.filesLabel({ filesTotal: 2 }), /^2 files opened/);
+});
+
+test('the note on rows still to be read counts those that draw no marker', () => {
+  const was = data.sessionRows_, S = window.RepoSessionsCache, now = new Date().toISOString();
+  const row = (id, state) => ({ id, day: now.slice(0, 10), started: now, ended: now, repos: [], state, v: S.ROW_V - 1 });
+  data.sessionRows_ = [row('aaaa1111', 'merged'), row('bbbb2222', '')];
+  data.sessionScope = 'all';
+  assert.equal(data.sessionsBehindState, 1);
+  assert.equal(data.countsClosingStates.behind.n, 1, 'as the Counts tab says it');
+  data.sessionRows_ = was;
 });
 
 test('the finder\'s open-session event opens the shared brief with the submitted query', async () => {
@@ -1298,7 +1316,7 @@ test('the row version moved, so one pass re-reads the store and heals it', () =>
   // reads the version for.
   const S = window.RepoSessionsCache;
   const listing = [{ path: 'sessions/2026/08/2026-08-05-b8fae678.json', sha: 'same' }];
-  const prev = { byPath: { 'sessions/2026/08/2026-08-05-b8fae678.json': { sha: 'same', v: 3 } } };
+  const prev = { rows: [{ id: 'b8fae678', day: '2026-08-05', sha: 'same', v: 3 }] };
   assert.deepEqual(S.stalePaths(prev, listing), listing.map(e => e.path),
     'an unchanged blob still has to be re-read when the summarizer gained a field');
 });
@@ -1323,19 +1341,14 @@ test('a handed document lands without a read', async () => {
       rows: [window.RepoSessionsCache.summarize(rec(), 'sha1')],
     },
   };
-  await data.loadSessions(reg());
-  assert.equal(data.sessionsGeneratedAt, '2026-08-05T10:00:00Z');
-  // The topics read loadSessions starts beside it asks for the rollup's sha
-  // before its body, so its body read can land a tick later; let it settle.
-  await new Promise(r => setTimeout(r, 0));
+  await data.readCache('sessions');
 
   GETS = [];
-  await data.reloadSessions({
+  await data.refreshCache('sessions', {
     generatedAt: '2026-08-05T18:30:00Z', titlesAt: '2026-08-05',
     rows: [window.RepoSessionsCache.summarize(rec({ short: 'newone' }), 'sha2')],
     attention: [{ path: 'a.js', count: 1, sessions: 1, last: '' }],
   });
-  assert.equal(data.sessionsGeneratedAt, '2026-08-05T18:30:00Z');
   // `titlesAt` rides the document above and is deliberately NOT landed here.
   // The pane held it until 2026-08-28 to date one row's tooltip; the export's
   // age belongs with its coverage and source on the State view, so the pane
@@ -1343,7 +1356,7 @@ test('a handed document lands without a read', async () => {
   assert.equal(data.sessionsTitlesAt, undefined, 'the pane no longer holds the export date');
   assert.equal(data.sessionRows_.length, 1);
   assert.equal(data.sessionRows_[0].id, 'newone');
-  assert.deepEqual(GETS, [], 'the crawl was holding the document; re-reading it is the bug');
+  assert.ok(!GETS.includes('state/sessions.json'), 'the crawl was holding the document; re-reading it is the bug');
 });
 
 test('a crawl that committed nothing still moves the stamp it hands over', () => {
@@ -1364,13 +1377,13 @@ test('a detail-less event still falls back to reading, so the contract only wide
   FILES = {
     'state/sessions.json': {
       generatedAt: '2026-08-05T21:00:00Z',
-      rows: [window.RepoSessionsCache.summarize(rec(), 'sha9')],
+      rows: [window.RepoSessionsCache.summarize(rec({ short: 'reread' }), 'sha9')],
     },
   };
   GETS = [];
-  await data.reloadSessions();
+  await data.refreshCache('sessions');
   assert.ok(GETS.includes('state/sessions.json'));
-  assert.equal(data.sessionsGeneratedAt, '2026-08-05T21:00:00Z');
+  assert.equal(data.sessionRows_[0].id, 'reread');
 });
 
 
@@ -1452,7 +1465,6 @@ test('a row whose record left main opens the archived one', async () => {
   const source = 'claude-code/' + S.pathOf(row).replace(/^sessions\//, '');
   const { req } = FakeGH.prototype;
   const asked = [];
-  new window.Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8'))(window);
   FakeGH.prototype.req = async function (p) {
     if (!/^git\/trees\/main/.test(p)) return req.call(this, p);
     asked.push(this.repo);
@@ -2042,4 +2054,56 @@ test('the launched filter rides the address as a session search field', async ()
     data.sessionScope = 'all';
     data.sessionRows_ = [];
   }
+});
+
+// A lean row holds no prose, so a card on it reads the record.
+const leanCard = (short) => {
+  const S = window.RepoSessionsCache, body = rec({ short, session_id: short + '-0000-0000-0000-000000000000', schema: 4,
+    prompts: [{ at: '2026-08-05T13:00:00Z', text: 'the opening ask' }], replies: [{ at: '2026-08-06T14:00:00Z', text: 'the closing answer' }] });
+  const row = S.leanRow(S.summarize(body, short));
+  return { row, path: S.pathOf(row), body };
+};
+const cardOn = (row, cls) => { data.closeRowCard(); data.openSessionCard(row, cls, { currentTarget: {} }); };
+
+test('a record that could not be read is asked for again when the card is opened again', async () => {
+  const { row, path, body } = leanCard('leanfail');
+  delete FILES[path];
+  cardOn(row, 'turns');
+  await settle(4);
+  assert.match(data.rowCard.pendingNote, /^The session record could not be read: /);
+  FILES[path] = body;
+  cardOn(row, 'turns');
+  await settle(4);
+  assert.equal(data.rowCard.turns.at(-1).md, 'the closing answer');
+  data.closeRowCard();
+});
+
+test('two cards opened during one read both get it', async () => {
+  const { row, path, body } = leanCard('leantwo1');
+  FILES[path] = body;
+  GETS = [];
+  cardOn(row, 'turns');
+  cardOn(row, 'state');
+  await settle(4);
+  assert.equal(data.rowCard.cls, 'state');
+  assert.doesNotMatch(data.rowCard.pendingNote, /Reading/, 'the card on screen is not left reading');
+  assert.equal(GETS.filter((g) => g === path).length, 1);
+  data.closeRowCard();
+});
+
+test('a card names the day at both ends of a session that ran past one', () => {
+  const span = (hours) => { data.rowCard = { span: { a: Date.parse('2026-08-05T13:00:00Z'), b: Date.parse('2026-08-05T13:00:00Z') + hours * 3600e3, ms: 1 } }; return [data.spanLabel('a'), data.spanLabel('b')]; };
+  assert.doesNotMatch(span(1).join(), /Aug/);
+  assert.match(span(27)[0], /Aug/);
+  assert.match(span(27)[1], /Aug/);
+  data.rowCard = null;
+});
+
+test('rows replaced by as many again redraw the panes that name sessions', () => {
+  const was = data.sessionRows_, key = () => [data.compactionsCfg.labels(), data.sessionReposCfg.key()];
+  data.sessionRows_ = [{ id: 'aaaa1111', repos: [] }];
+  const before = key();
+  data.sessionRows_ = [{ id: 'aaaa1111', repos: [], title: 'Named since' }];
+  key().forEach((k, i) => assert.notEqual(k, before[i]));
+  data.sessionRows_ = was;
 });

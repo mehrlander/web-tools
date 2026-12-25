@@ -22,6 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 
@@ -767,12 +768,12 @@ test('a file list that did not read, or was cut short, is noted and leaves links
   box.innerHTML = '<a href="other.md">other</a>';
   window.__note = (e) => notes.push(e.message);
   window.__job = (name, o, run) => run();
-  let answer = async () => { throw new Error('GitHub answered 502'); };
-  window.GH = class { req() { return answer(); } };
+  const answers = { 'git/trees/*': new Error('GitHub answered 502') };
+  window.GH = fakeGH({ answers }).GH;
   const at = { repo: 'o/r', ref: 'main', path: 'docs/a.md' };
   try {
     assert.equal(await mdDoc.linkInRepo(box, at), 0);
-    answer = async () => ({ truncated: true, tree: [{ path: 'README.md', type: 'blob' }] });
+    answers['git/trees/*'] = { truncated: true, tree: [{ path: 'README.md', type: 'blob' }] };
     assert.equal(await mdDoc.linkInRepo(box, at), 0);
     assert.deepEqual(notes, ['GitHub answered 502', 'GitHub cut the list of files short']);
     assert.equal(box.firstChild.getAttribute('href'), 'other.md');

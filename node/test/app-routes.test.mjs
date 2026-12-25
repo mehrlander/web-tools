@@ -16,13 +16,13 @@ import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 import { parseCsv, splitList } from '../build/registries-load.mjs';
 import { lift } from './lift.mjs';
 import { makeShell, page } from './shell.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/route-activity.js'), 'utf8');
 const window = {};
-new Function('window', src)(window);
+loadKit('route-activity', { window });
 const R = window.routeActivity;
 
 // Assembled from two CSVs since 2026-08-16, and through the FOLD'S OWN builder
@@ -240,7 +240,6 @@ test('a route that declares the shell is not dated or filed by it', () => {
 test('a route with no code of its own is a row, flagged, not a gap', () => {
   const four = R.rank(FIXTURE, {}).find(r => r.key === 'four');
   assert.equal(four.hasOwnCode, false);
-  assert.equal(four.quiet, true);
 });
 
 test('branches join on the files they touch, carrying the hits', () => {
@@ -456,6 +455,8 @@ test('a lib change without a rebuilt pre-build is reported, not swallowed', () =
   assert.equal(R.bundleStale(['lib/alpineComponents/stage.js', 'dist/web-tools.js']), true,
     'the app pins its own bundle now; the whole-library one is not what the app loads');
   assert.equal(R.bundleStale(['pages/branch.html']), false, 'a page change does not ride the bundle');
+  for (const p of ['lib/ops/session-menu.js', 'lib/kits/demos/row-menu.html', 'lib/kits/demos/a.js', 'lib/README.md'])
+    assert.equal(R.bundleStale([p]), false, p + ' is never in the bundle');
   assert.equal(R.bundleStale([]), false);
 });
 

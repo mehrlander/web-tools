@@ -303,6 +303,7 @@ test('summary: total/connected/unconnected add up', () => {
   assert.equal(s.total, Object.keys(result.el).length);
   assert.equal(s.unconnected, xlsxKit.views.unconnected(result).length);
   assert.equal(s.connected, result.connectedPaths.size);
+  assert.ok(s.connected > 0 && s.connectedPct === s.connected / s.total * 100, 'a percentage');
 });
 
 // ---- Power Query --------------------------------------------------------
