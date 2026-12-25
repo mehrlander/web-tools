@@ -10961,7 +10961,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <div x-show=\"isActivityTab\"\n\
+          <div x-show=\"isActivityTab\" x-ref=\"panes\"\n\
                class=\"flex flex-col\" :class=\"paneFill && 'flex-1 min-h-0'\">\n\
 \n\
 \n\
@@ -23881,7 +23881,7 @@ document.addEventListener('alpine:init', function () {\n\
       [/^web-tools-inquiry-seen$/, 'When each inquiry was last opened', 'lib/alpineComponents/inquiry-brief.js'],\n\
       [/^inquiries:shut$/, 'Inquiries layout', 'lib/alpineComponents/inquiries.js'],\n\
       [/^(web-tools:calls-split|wt-user-call-list-h)$/, 'Calls layout', 'lib/alpineComponents/waiting.js'],\n\
-      [/^web-tools:sessions-layout$/, 'Sessions layout', 'lib/alpineComponents/estate.js'],\n\
+      [/^web-tools:sessions-layout$/, 'Sessions layout', 'lib/kits/estate-sessions.js'],\n\
       [/^web-tools:docs-held:landed$/, 'Held documents that landed', 'lib/alpineComponents/docs-held.js'],\n\
       [/^wt:map:/, 'Map layout', 'lib/alpineComponents/map-themes.js'],\n\
       [/^wt\\.new-material\\.reviewed$/, 'New material already seen', 'lib/kits/new-material.js'],\n\
@@ -99583,7 +99583,7 @@ window.EstateDecks = {\n\
         try {\n\
           for (const k of ['kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
         } catch (e) { console.warn('session strip:', e?.message || e); }\n\
-        if (!window.linkedSwiper) return false;\n\
+        if (!window.linkedSwiper || !await this.openPart('sessions')) return false;\n\
         if (!this.sessionDeck || this.sessionDeck.rows !== rows) return true;\n\
         this.sessionStripAccent = Object.fromEntries(this.sessionNodes.filter(n => n.row).map(n => [n.row.id, this.sessionAccent(n)]));\n\
         this.sessionStripRows = rows;\n\
@@ -99837,7 +99837,8 @@ window.EstateDecks = {\n\
         try {\n\
           for (const k of ['kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
         } catch (e) { console.warn('branch strip:', e?.message || e); }\n\
-        if (!window.linkedSwiper) return false;\n\
+\n\
+        if (!window.linkedSwiper || !await this.openPart('branches')) return false;\n\
         if (!this.detail || this.detail.rows !== rows) return true;\n\
         this.branchStripRows = rows;\n\
         this.branchStrip = true;\n\
@@ -149013,7 +149014,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -180274,6 +180275,8 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
  \n\
  \n\
 \n\
+\n\
+ \n\
 \n\
  \n\
 \n\

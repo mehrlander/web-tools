@@ -4,7 +4,7 @@
      changes. The comments here are for whoever edits the code beside them. -->
 <!-- GITHUB JUMP-OVERS. Every view keeps a one-tap route to GitHub's presentation of
      what it is showing: a link for a file or a folder, a menu for a repo
-     (lib/kits/github-links.js) or a branch (estate.js, branchMenuItems). A new view
+     (lib/kits/github-links.js) or a branch (kits/estate-branch-row.js, branchMenuItems). A new view
      adds its own, from the shared list where it can.
      The github-logo icon stands for four things, so two rules tell them apart. A link
      to the manifest behind a whole view is labelled and sits at the header's far edge,
@@ -4350,7 +4350,7 @@ function app(){ searchViewRedirect(); return {
   // a finger. The .wt-menu-row rule in <style> sizes the rows: keep the two in step.
   get MENU_ROW(){ return this.finePointer ? 26 : 32; },
   // Where an anchored menu goes: viewport coordinates for a fixed panel, 2 px from its
-  // trigger and inside the viewport. The sidebar's menus and estate.js's branch menu
+  // trigger and inside the viewport. The sidebar's menus and the estate's branch menu
   // use it.
   // By default below the trigger, flipped above near the bottom, with the edge that
   // `align` names on the trigger's own. With side:'right' beside it, top-aligned, so

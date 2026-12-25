@@ -71,7 +71,7 @@ window.GH = fakeGH({ answers: { '/user/repos': [], commits: [] } }).GH;
 const asked = [], said = [], noted = [];
 const here = async (p) => { runLib(window, 'lib/' + p); };
 let load = here;
-window.gh = { load: (p, o) => { asked.push([p, o]); return /^kits\/(estate-(?!search)|swipe-deck|subject-channel)/.test(p) ? load(p) : Promise.resolve(); } };
+window.gh = { load: (p, o) => { asked.push([p, o]); return /^kits\/(estate-(?!search)|swipe-deck|subject-channel|linked-swiper|drag-splitter)/.test(p) ? load(p) : Promise.resolve(); } };
 window.__note = (e, at) => noted.push([at.where, at.why]);
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [], hasToken: () => true, _authState: 'auth', view: 'inquiries', finePointer: true, HOVER_OPEN_MS: 5, HOVER_CLOSE_MS: 5,
   refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {}, loadRouteJoin: async () => {}, anchorMenu: (ev) => { const el = ev?.nodeType === 1 ? ev : ev?.currentTarget; return el ? { x: 1, y: 1, el } : null; },
@@ -165,6 +165,18 @@ test('of two branches opened while the deck is on its way, one deck opens, on th
   // own way: that no deck opens
   await tick(4);
   assert.equal(c.d._deck, null);
+});
+
+test('a branch an address names opens beside its list, though the list and the strip come after it', async (t) => {
+  const h = held(), b = await bench(t, 'branches', h.only(/estate-(branches|decks)/));
+  b.d.openBranchDetail({ repo: 'me/tools', name: 'claude/two' });
+  await until(() => partsAsked().includes('decks') && partsAsked().includes('branches'), 'both to be asked for');
+  h.arrive();
+  await until(() => b.d._strip, 'the strip');
+  assert.equal(b.d._deck, null, 'and not the full view');
+  await until(() => b.d.$refs.bStripCard.querySelector('[x-data^="branchBrief"]'), 'the branch in it');
+  b.d.closeDetail();
+  assert.equal(b.d.branchStrip, false);
 });
 
 test('a pane whose file did not load says why where the pane would be, and Try again draws it', async (t) => {

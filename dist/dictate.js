@@ -14078,6 +14078,8 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 // whether the part is open, once its markup is drawn. seats() is that markup by\n\
 // name, and the component's template has the places:\n\
 //   <div class=\"contents\" x-html=\"partSeats.reader || ''\"></div>\n\
+// and an x-ref of its own: a component asked for its $refs before it has one is given\n\
+// none from then on, and a part's come with the part.\n\
 // In the table:\n\
 //   needs  the parts whose members this one uses, opened with it\n\
 //   doors  its methods another file calls first: the call opens the part, then runs\n\
