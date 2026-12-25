@@ -457,6 +457,14 @@ floor-anatomy,note,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,va
 floor-anatomy,tab,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the floor tab's key in FLOOR_VIEWS, which openFloor takes"
 floor-anatomy,part,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook part that shows the field (data/ui-units/parts.csv names)
 floor-anatomy,field,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,one value the reader sees in the part
+tooltips,file,computed,python/build-tooltips.py,value,column,yes,,,locator,the file the tooltip is written in
+tooltips,line,computed,python/build-tooltips.py,value,column,yes,,,value,"the line its attribute, assignment or call starts on"
+tooltips,mechanism,computed,python/build-tooltips.py,value,column,yes,,,label,"how the tooltip reaches the reader: title-tip, title-tip-lead, title, data-tip, tip-prop (an object property a view hands to a tip) or panel-tip"
+tooltips,form,computed,python/build-tooltips.py,value,column,yes,literal;template;expression,,label,"whether the tooltip's words are fixed, fixed around runtime values, or computed"
+tooltips,text,computed,python/build-tooltips.py,counted,column,yes,,,value,"the fixed words, with each runtime value of a template shown as {…}; blank for an expression"
+tooltips,expression,computed,python/build-tooltips.py,counted,column,yes,,,value,the code that computes a template or an expression; blank for a literal
+tooltips,words,computed,python/build-tooltips.py,counted,column,yes,,,value,the number of words in a literal; blank otherwise
+tooltips,source,computed,python/build-tooltips.py,counted,column,yes,,,locator,"the data cell a tooltip's words come from, as path#column; blank while no data cell is listed"
 doc-versions,date,recorded,,value,column,yes,,,value,the UTC day doc-hold.py apply or the commit hook wrote the version
 doc-versions,propositions,recorded,,counted,list,yes,,,value,"the ids of the doc holds whose wording the version landed, semicolon-separated, 44-2 being the second document of proposition 44; blank on a first version and on one the commit hook added"
 view-models,view,computed,node/build/view-models.mjs,value,column,yes,,,label,"the route's key in docs/app-routes.csv, with /tab where the view's row differs by tab; floor/ and the tab's key for a tab of the FAB's floor panel, with /list where the tab draws more than one kind of row"

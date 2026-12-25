@@ -159591,7 +159591,7 @@ ${body.outerHTML}\n\
   const GENERATED = new RegExp('^(?:' + [\n\
     'dist/', 'console/suite\\\\.js$', 'plugins/h/skills/',\n\
     'pages/(?:README\\\\.md|index\\\\.html|pages\\\\.csv)$',\n\
-    'docs/(?:tests|tests-authored|harness|kits|components|floor-anatomy|view-models|registries|themes|docs|doc-versions|dropped-reads)\\\\.csv$',\n\
+    'docs/(?:tests|tests-authored|harness|kits|components|floor-anatomy|view-models|tooltips|registries|themes|docs|doc-versions|dropped-reads)\\\\.csv$',\n\
     'docs/(?:README|house-policies)\\\\.md$', 'docs/glossary/stats\\\\.csv$',\n\
     'skills/default/', 'skills/hooks/doc-versions\\\\.csv$', 'skills/peeves/peeves\\\\.(?:md|csv)$',\n\
     'data/comments/', 'data/code-map/', 'data/skill-flows/', 'data/csv-census\\\\.csv$',\n\
