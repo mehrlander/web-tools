@@ -136,6 +136,59 @@ test('the series kit draws marks only, and the last card of a deck names the nex
   assert.equal(faultAfterDrawing(true), true);
 });
 
+// The same series as a wide pane reads it: headings, a step fed by another than
+// the one before it, and a part whose title is its heading's own.
+const WIDE = { ...SERIES, zones: [{ key: 'made', icon: 'ph-gear-six', title: 'How it is made' }, { key: 'see', icon: 'ph-device-mobile', title: 'You see it in' }],
+  overview: { title: 'From talk to thread', rows: [...SERIES.overview.rows.map((r, i) => i ? { ...r, from: 'record' } : r), { deck: 'lists', title: 'Lists', h: 48, svg: mark, from: 'record', wait: { label: 'by hand', slow: true }, flow: { w: 226, h: 25, svg: mark } }] },
+  decks: [{ ...SERIES.decks[0], cards: [{ ...SERIES.decks[0].cards[1], zone: 'see' }, { ...SERIES.decks[0].cards[0], zone: 'made' }] }, SERIES.decks[1], { key: 'lists', title: 'Lists', cards: [{ id: 'lists-1', n: 1, title: 'Four counts', zone: 'made', h: 50, svg: mark }] }] };
+
+test('a step fed by another than the one before it names that step, stacked and across', () => {
+  run('lib/kits/diagram-series.js');
+  const D = window.DiagramSeries;
+  assert.equal(D.usable(WIDE), true);
+  assert.equal(D.usable({ ...WIDE, overview: { ...WIDE.overview, rows: WIDE.overview.rows.map(r => r.flow ? { ...r, flow: { ...r.flow, svg: '<image href="x"/>' } } : r) } }), false, 'a flow holds marks only too');
+  const across = D.listHtml(WIDE, true);
+  assert.equal(across.match(/data-series-from/g).length, 1, 'an arrow is enough for the step after its feeder');
+  assert.match(across.slice(across.indexOf('data-series-from')), /from step 1/);
+  assert.match(D.listHtml(WIDE).split('data-series-deck').at(-1), /from step 1/);
+});
+
+test('the wide form\'s columns fit the pane at the largest size, keep the parts in order, and give a pane too short the least to scroll', () => {
+  run('lib/kits/diagram-series.js');
+  const C = window.DiagramSeries.columns, parts = [486, 488, 152, 348, 88, 106].map(h => ({ h }));
+  for (const [W, H] of [[2324, 900], [1584, 540], [1024, 470], [700, 500]]) {
+    const a = C(parts, W, H);
+    assert.equal([...a.cols].flat().join(), '0,1,2,3,4,5');
+    assert.ok(a.ws.reduce((x, w) => x + w, 0) + 28 * (a.cols.length - 1) <= W, W + ' wide');
+    assert.ok(a.ws.every(w => w >= 358 * .86 - 1), 'no drawing under .86 of its size');
+  }
+  assert.ok(C(parts, 2324, 900).high <= 901);
+  assert.ok(Math.min(...C(parts, 2324, 900).ws) > 358 * 1.2, 'room is used to enlarge the drawings');
+});
+
+test('on a wide pane every part of the selected step stands under its heading, with no part tabs, and a click on a step redraws it', async () => {
+  const w = makeWindow({ html: '<!doctype html><html><body><div id="x"></div></body></html>' }).window;
+  const runIn = f => new w.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
+  runIn('lib/vanilla-bundle.js'); runIn('lib/kits/linked-swiper.js'); runIn('lib/kits/diagram-series.js');
+  Object.defineProperty(w.HTMLElement.prototype, 'clientWidth', { get: () => 1600 });
+  Object.defineProperty(w.HTMLElement.prototype, 'clientHeight', { get: () => 700 });
+  w.HTMLElement.prototype.scrollIntoView = () => {};
+  const root = w.document.getElementById('x'), picks = [], opened = [];
+  w.swipeDeck = { open: o => { opened.push(o); return { close() {}, drop() {} }; } };
+  const kit = w.DiagramSeries.attach(root, WIDE, { onPick: id => picks.push(id) }), flow = root.querySelector('[data-series-whole]');
+  const cards = () => [...flow.querySelectorAll('[data-series-card]')].map(x => x.dataset.seriesCard), heads = () => [...flow.querySelectorAll('h3')].map(x => x.textContent);
+  assert.deepEqual([cards(), heads()], [['record-1', 'record-see'], ['How it is made', 'You see it in']], 'in the headings\' order, not the file\'s');
+  assert.doesNotMatch(flow.textContent, /You see it in.*You see it in/s, 'a title that repeats its heading is left out');
+  assert.ok(root.querySelector('[data-series-panel]').hidden, 'the panel with part tabs is away');
+  root.querySelector('[data-series-deck="lists"]').click();
+  assert.deepEqual([cards(), picks], [['lists-1'], ['lists-1']]);
+  kit.show('record-1');
+  assert.ok(flow.querySelector('[data-series-card="record-1"]').classList.contains('outline-2'), 'a part an address names is outlined');
+  root.querySelector('[data-series-full]').click();
+  assert.equal(opened[0].start, 1, 'full screen opens at that part');
+  kit.destroy();
+});
+
 test('a tab whose diagram names a series opens on its steps over the first one\'s parts; the takeover is opened from the panel, and an address naming a lane opens the lanes', async () => {
   // The set is read once per page, so this component starts from its own copy.
   const w = makeWindow({ html: '<!doctype html><html><body></body></html>' }).window;
