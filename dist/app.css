@@ -13535,6 +13535,9 @@
     .max-sm\:grow {
       flex-grow: 1;
     }
+    .max-sm\:basis-1\/2 {
+      flex-basis: calc(1 / 2 * 100%);
+    }
     .max-sm\:basis-full {
       flex-basis: 100%;
     }
@@ -13630,6 +13633,10 @@
     .max-sm\:text-lg {
       font-size: var(--text-lg);
       line-height: var(--tw-leading, var(--text-lg--line-height));
+    }
+    .max-sm\:text-sm {
+      font-size: var(--text-sm);
+      line-height: var(--tw-leading, var(--text-sm--line-height));
     }
     .max-sm\:text-xl {
       font-size: var(--text-xl);

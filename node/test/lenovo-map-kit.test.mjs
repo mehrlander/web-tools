@@ -232,7 +232,7 @@ test('a tab whose diagram names a series opens on its steps over the first one\'
   await tick(3);
   assert.equal(w.__app.mapCtx.lane, 'record-see');
   host.querySelector('[data-swipe-cards]').click();
-  assert.deepEqual([opened[0].o.count, opened[0].o.start, opened[0].o.title], [2, 1, 'Step 1 of 2'], 'the takeover opens at the part shown');
+  assert.deepEqual([opened[0].o.count, opened[0].o.start, opened[0].o.title], [2, 1, 'From talk to thread'], 'the takeover opens at the part shown');
   const slide = w.document.createElement('div');
   opened[0].o.render(1, slide);
   slide.querySelector('[data-series-next]').click();
