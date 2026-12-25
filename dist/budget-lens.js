@@ -2342,6 +2342,8 @@ window.copy.legacy = copyLegacy
     window.TOKEN = token;
     window.GH.memoClear?.();
     window.TextCollection?.clear?.();
+    dropKept();
+    if (!token) dropPrivate();
     window.dispatchEvent(new CustomEvent('web-tools:token-changed'));
   };
  
@@ -2349,6 +2351,23 @@ window.copy.legacy = copyLegacy
 
   const META_KEY = 'wt:tokenMeta';
   const tailOf = (t) => String(t || '').slice(-4);
+ 
+ 
+ 
+  const KEPT = 'wt:kept';
+  const dropKept = () => {
+    try {
+      if (localStorage.getItem(KEPT) == null) return;
+      indexedDB.deleteDatabase('web-tools-kept-files');
+      localStorage.removeItem(KEPT);
+    } catch {}
+  };
+  try { if (localStorage.getItem(KEPT) !== tailOf(readSaved().trim())) dropKept(); } catch {}
+ 
+ 
+
+  const PRIVATE = ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs'].map((n) => 'web-tools-' + n);
+  const dropPrivate = () => { try { for (const n of PRIVATE) indexedDB.deleteDatabase(n); } catch {} };
   const readMeta = () => {
     const token = readSaved();
     if (!token) return null;

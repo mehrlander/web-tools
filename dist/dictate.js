@@ -2119,6 +2119,8 @@ return (async () => {
     window.TOKEN = token;
     window.GH.memoClear?.();
     window.TextCollection?.clear?.();
+    dropKept();
+    if (!token) dropPrivate();
     window.dispatchEvent(new CustomEvent('web-tools:token-changed'));
   };
   // The record is keyed to the token by its tail, so a token that arrived some
@@ -2126,6 +2128,23 @@ return (async () => {
   // rather than inheriting the previous token's dates.
   const META_KEY = 'wt:tokenMeta';
   const tailOf = (t) => String(t || '').slice(-4);
+  // The files kits/kept-files.js keeps on this device go with the token that
+  // read them, which wt:kept names by its tail: when a token is saved or removed
+  // here or in another tab, and at the first load after another page did it.
+  const KEPT = 'wt:kept';
+  const dropKept = () => {
+    try {
+      if (localStorage.getItem(KEPT) == null) return;
+      indexedDB.deleteDatabase('web-tools-kept-files');
+      localStorage.removeItem(KEPT);
+    } catch {}
+  };
+  try { if (localStorage.getItem(KEPT) !== tailOf(readSaved().trim())) dropKept(); } catch {}
+  // Signing out also deletes the private texts and images the older stores
+  // keep by git sha (UserCalls.shaStore's databases, the app's thumbnails). A
+  // new token leaves them: they are read again by the names it can see.
+  const PRIVATE = ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs'].map((n) => 'web-tools-' + n);
+  const dropPrivate = () => { try { for (const n of PRIVATE) indexedDB.deleteDatabase(n); } catch {} };
   const readMeta = () => {
     const token = readSaved();
     if (!token) return null;
@@ -2374,6 +2393,10 @@ return (async () => {
   const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };
   async function putContent(gh, path, content, message, opts = {}) {
     const msg = message || \`update \${path}\`;
+    // The text a view drew may be the device's kept copy, so an edit of a file
+    // this page draws from one is saved only under the sha a fresh read gave
+    // (kits/kept-files.js gives none), and never over a newer version.
+    if (!opts.strict && window.KeptFiles?.shows(gh.repo, path)) throw new Error('Not saved: ' + path + ' is drawn here from a kept copy. Read it with GH.FRESH and save with { sha, strict: true }.');
     gh._shas ||= {};
     // An explicit sha wins over anything cached: the caller passing one is
     // telling this function the answer a read would only guess at.
@@ -2894,6 +2917,45 @@ return (async () => {
     return unread.length ? Object.assign(lists, { unread }) : lists;
   }
 
+  // Every list the Lists view draws, for a search over them, each with its
+  // \`repo\`: the built-in ones, then the created ones of the registry and the
+  // hub in title order. \`gh(repo)\` makes a client. One that does not read is
+  // left out and named in \`unread\`, as discover does; a folder that does not
+  // read is there without a \`path\`.
+  async function all(gh, reg, hub) {
+    const unread = [];
+    const missed = (e, repo, path) => {
+      unread.push({ repo, path, error: e?.message || String(e) });
+      window.__note?.(e, { where: 'kits/lists.js', why: (path || 'The lists in ' + repo) + (path ? ' is' : ' are') + ' left out of the search' });
+    };
+    const [own, made] = await Promise.all([
+      Promise.all(BUILT_IN.map(async (b) => {
+        try { const { header, items } = await read(gh(reg), b.path); return { ...describe(b.path, header), items, repo: reg }; }
+        catch (e) { missed(e, reg, b.path); return null; }
+      })),
+      Promise.all([...new Set([reg, hub])].map(async (repo) => {
+        try {
+          const got = await discover(gh(repo));
+          unread.push(...(got.unread || []).map(u => ({ ...u, repo })));
+          return got.map(({ text, header, ...l }) => ({ ...l, repo }));
+        } catch (e) { missed(e, repo); return []; }
+      })),
+    ]);
+    const lists = [...own.filter(Boolean), ...made.flat().sort((a, b) => a.title.localeCompare(b.title))];
+    return unread.length ? Object.assign(lists, { unread }) : lists;
+  }
+  // What to say of all()'s \`unread\`: { text, tip }, or null for none.
+  function leftOut(unread) {
+    if (!unread?.length) return null;
+    const short = (u) => u.path ? u.path.split('/').pop() : u.repo.split('/').pop();
+    const files = unread.filter(u => u.path), n = files.length;
+    return {
+      text: [...unread.filter(u => !u.path).map(u => 'The lists in ' + short(u) + ' could not be read'),
+             ...(n ? [n + (n === 1 ? ' list' : ' lists') + ' could not be read: ' + files.slice(0, 3).map(short).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : '')] : [])].join(' · '),
+      tip: unread.map(u => short(u) + ': ' + u.error).join('\\n'),
+    };
+  }
+
   // A list's file is named from its title, here and on every rename (move).
   async function create(reg, { title, icon: ic, capabilities = [] } = {}, message) {
     title = String(title || '').trim();
@@ -2938,7 +3000,7 @@ return (async () => {
   }
 
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,
-                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, create, move, remove };
+                   newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, all, leftOut, create, move, remove };
 })();
 `,
   "lib/kits/dictate.js": `// kits/dictate.js — voice input as a plain text buffer: start the engine, speak,
@@ -20071,7 +20133,12 @@ window.copy.legacy = copyLegacy
   // ── drawing ─────────────────────────────────────────────────────────────
 
   const css = (el, s) => { el.style.cssText += s; return el; };
-  const box = (el, o) => { for (const k in o) el.style[k] = Math.round(o[k]) + 'px'; };
+  const box = (el, o) => {
+    for (const k in o) {
+      const v = Math.round(o[k]) + 'px';
+      if (el.style[k] !== v) el.style[k] = v;
+    }
+  };
   const node = (tag, look, style) => {
     const el = document.createElement(tag);
     if (look) el.setAttribute('data-look', look);
@@ -22125,20 +22192,38 @@ window.copy.legacy = copyLegacy
       const again = find(r.steps[r.i].at);
       if (again) { r.el = again; r.clips = clipsOf(again); }
     }
+    // READ phase: gather every geometry and hit-test read before mutating
+    // styles on the overlay nodes, avoiding forced synchronous layouts.
     const L = r.layer.getBoundingClientRect();
     const b = shown(r.el) && seen_(r.el, r.clips);
+    const now = Date.now();
+    if (!b) r.cover = '';
+    else if (now - (r.coverAt || 0) >= COVER_EVERY) { r.coverAt = now; r.cover = coverOf(r, b); }
+    const over = r.cover === 'over';
+    const vw = b ? (document.documentElement.clientWidth || innerWidth) : 0;
+    const pointerShown = !!b && r.pointer.style.display !== 'none';
+    const hw = pointerShown ? r.pointer.hand.offsetWidth : 0;
+    const pw = pointerShown ? r.pointer.offsetWidth : 0;
+    // Under the dock counts as out of sight: the reader sees the dock there.
+    const floor = dockTop();
+    // A done step's target may be gone, as a Save button is once tapped; that
+    // is the step working, so its number stays rather than becoming a way back.
+    const away = !r.el || r.done || over ? '' : !b ? whither(r.el, r.clips, floor) : b.top >= floor ? 'down' : '';
+    const coverText = coverSay(r, r.cover, now - (r.settle || 0));
+
+    // WRITE phase: mutate DOM properties only when their values actually changed.
     // A target scrolled out of its pane, or off the screen, takes its mark
     // with it; the dock stays, and offers the way back.
-    for (const el of [r.halo, r.pointer, r.num]) el.style.visibility = b || !r.el ? '' : 'hidden';
-    if (!b) r.cover = '';
-    else if (Date.now() - (r.coverAt || 0) >= COVER_EVERY) { r.coverAt = Date.now(); r.cover = coverOf(r, b); }
-    const over = r.cover === 'over';
-    if (r.halo.style.zIndex !== (over ? '2' : '')) {
-      r.halo.style.zIndex = r.num.style.zIndex = over ? '2' : '';
+    const baseVis = b || !r.el ? '' : 'hidden';
+    for (const el of [r.halo, r.pointer, r.num]) {
+      const want = (over && el === r.pointer) ? 'hidden' : baseVis;
+      if (el.style.visibility !== want) el.style.visibility = want;
+    }
+    const wantZ = over ? '2' : '';
+    if (r.halo.style.zIndex !== wantZ) {
+      r.halo.style.zIndex = r.num.style.zIndex = wantZ;
       log(\`step \${r.i + 1}: \${over ? 'the target is drawn over the dock, so its mark is lifted above it' : 'the mark is back under the dock'}\`);
     }
-    if (over) r.pointer.style.visibility = 'hidden';
-    const coverText = coverSay(r, r.cover, Date.now() - (r.settle || 0));
     if (r.coverLine && coverText !== r.coverSaid) {
       r.coverSaid = coverText;
       r.coverLine.textContent = coverText;
@@ -22148,23 +22233,20 @@ window.copy.legacy = copyLegacy
     if (b) {
       // Clamped to the page's width, since nothing clips the layer: a mark
       // past the right edge would widen the page and scroll it sideways.
-      const vw = document.documentElement.clientWidth || innerWidth;
       const left = b.left - PAD, right = Math.min(b.right + PAD, vw);
       box(r.halo, { left: left - L.left, top: b.top - L.top - PAD, width: right - left, height: b.height + 2 * PAD });
       // The hand points where it always did; its label sits to its right, or
       // to its left when the right edge would cut it off.
-      const at = b.left + Math.min(b.width / 2, 120), hw = r.pointer.hand.offsetWidth, pw = r.pointer.offsetWidth;
-      const flip = at - hw / 2 + pw > vw;
-      r.pointer.style.flexDirection = flip ? 'row-reverse' : 'row';
-      const x = flip ? at + hw / 2 - pw : at - hw / 2;
-      box(r.pointer, { left: Math.max(0, Math.min(x, vw - pw)) - L.left, top: b.bottom - L.top + 2 });
+      if (pointerShown) {
+        const at = b.left + Math.min(b.width / 2, 120);
+        const flip = at - hw / 2 + pw > vw;
+        const dir = flip ? 'row-reverse' : 'row';
+        if (r.pointer.style.flexDirection !== dir) r.pointer.style.flexDirection = dir;
+        const x = flip ? at + hw / 2 - pw : at - hw / 2;
+        box(r.pointer, { left: Math.max(0, Math.min(x, vw - pw)) - L.left, top: b.bottom - L.top + 2 });
+      }
       box(r.num, { left: Math.min(Math.max(2, b.left - PAD - 11), vw - 24) - L.left, top: b.top - PAD - 11 - L.top });
     }
-    // Under the dock counts as out of sight: the reader sees the dock there.
-    const floor = dockTop();
-    // A done step's target may be gone, as a Save button is once tapped; that
-    // is the step working, so its number stays rather than becoming a way back.
-    const away = !r.el || r.done || over ? '' : !b ? whither(r.el, r.clips, floor) : b.top >= floor ? 'down' : '';
     if (away !== r.away) { r.away = away; paintMark(r); }
     // A PAGE STILL LOADING MOVES THE TARGET AFTER THE SCROLL. On the app's Map
     // the contents above the Showing entry arrived after the walkthrough had centred
@@ -22172,7 +22254,7 @@ window.copy.legacy = copyLegacy
     // arrow for a number (2026-10-16). So for a few seconds after a step
     // lands, past the scroll's own animation, a target pushed out of view is
     // brought back, until the reader scrolls or touches anything.
-    const since = Date.now() - (r.settle || 0);
+    const since = now - (r.settle || 0);
     if (away && r.el && !r.touched && since > SETTLE_FROM && since < SETTLE_FOR && !r.rebring) {
       r.rebring = setTimeout(() => {
         r.rebring = 0;
@@ -28690,6 +28772,18 @@ if (boot) {
     return out;
   }
 
+  // Prompts the harness wrote, which no session said. session-render's find
+  // skips the same ones (FIND_TECHNICAL), so a session listed here has a
+  // passage to show there.
+  const TECHNICAL = new Set(['guardian_review', 'subagent', 'system', 'developer', 'harness']);
+
+  // The opening ask, unless a kept prompt has the same text. The two agree on
+  // every record that keeps its prompts, so filing both counts the words twice.
+  const askBeyond = (r, prompts) => {
+    const ask = r.opening_ask || '';
+    return prompts.some(p => p?.text === ask) ? '' : ask;
+  };
+
   // Search indexes conversation prose. Technical child inputs can quote a
   // parent's entire history; keep those inputs in the record without treating
   // the copied history as another conversation that said the same thing.
@@ -28697,9 +28791,9 @@ if (boot) {
     const r = record || {};
     const child = /^local-conversation\\/\\d+$/.test(r.format || '')
       && ['guardian_review', 'subagent'].includes(r.kind);
-    const technical = new Set(['guardian_review', 'subagent', 'system', 'developer', 'harness']);
-    return [child ? '' : r.opening_ask || '',
-            ...(r.prompts || []).filter(p => !child && !technical.has(p?.origin?.kind || p?.origin)).map(p => p && p.text),
+    const prompts = child ? [] : (r.prompts || []).filter(p => !TECHNICAL.has(p?.origin?.kind || p?.origin));
+    return [child ? '' : askBeyond(r, prompts),
+            ...prompts.map(p => p && p.text),
             ...(r.replies || []).map(p => p && p.text)]
       .filter(Boolean).join('\\n');
   }
@@ -28742,8 +28836,7 @@ if (boot) {
     const r = record || {};
     const child = /^local-conversation\\/\\d+$/.test(r.format || '')
       && ['guardian_review', 'subagent'].includes(r.kind);
-    const technical = new Set(['guardian_review', 'subagent', 'system', 'developer', 'harness']);
-    const prompts = child ? [] : (r.prompts || []).filter(p => p && !technical.has(p?.origin?.kind || p?.origin));
+    const prompts = child ? [] : (r.prompts || []).filter(p => p && !TECHNICAL.has(p?.origin?.kind || p?.origin));
     const first = prompts.map(monthAt).find(Boolean) || (r.replies || []).map(monthAt).find(Boolean) || fallback;
     const out = {};
     const add = (month, text, kind) => {
@@ -28752,7 +28845,7 @@ if (boot) {
       e.parts.push(text); e.words += wordsIn(text);
       if (kind) e[kind]++;
     };
-    if (!child) add(first, r.opening_ask || '', '');
+    if (!child) add(first, askBeyond(r, prompts), '');
     for (const p of prompts) add(monthAt(p) || first, p.text, 'prompts');
     for (const p of r.replies || []) if (p) add(monthAt(p) || first, p.text, 'replies');
     for (const e of Object.values(out)) { e.text = e.parts.join('\\n'); delete e.parts; }
@@ -29096,7 +29189,7 @@ if (boot) {
 
   window.SessionIndex = {
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,
-    tokens, docText, monthOf, shardPath, normalize, windowsOf,
+    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, windowsOf,
     monthAt, turnsByMonth, fileByMonth,
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,
     REACH, reachMonth, buildReach, reachChanged,
@@ -29873,7 +29966,7 @@ if (boot) {
     return cache.reachFlight;
   }
 
-  async function sessions({ q, registry, token, onProgress, includeIds = [], summaries = true, older = false, recent = 0 } = {}) {
+  async function sessions({ q, registry, token, onProgress, includeIds = [], summaries = true, older = false, recent = 0, hidden = [] } = {}) {
     const { cache, reg } = await sessionRows(registry, token);
     const X = window.SessionIndex;
     // THE ROWS A QUERY RUNS OVER. The cache keeps the newest ROW_CAP sessions,
@@ -29989,6 +30082,12 @@ if (boot) {
       });
     }
     hits.sort((a, b) => (b.day || '').localeCompare(a.day || ''));
+    // \`hidden\`: the repositories the registry hides (\`hidden\` in its
+    // .web-tools.json), or a promise of them. A session that worked in one is
+    // left out, as the Sessions pane leaves it out, \`?showhidden=\` heeded.
+    const short = (n) => String(n).split('/').pop(), names = new Set((await hidden || []).map(short));
+    const veiled = window.RepoSessionsCache?.unhide?.(names) || names;
+    if (veiled.size) hits.splice(0, hits.length, ...hits.filter(h => !h.repos.some(n => veiled.has(short(n)))));
     // \`indexed\` says whether the deep half ran at all. A registry whose crawl
     // has not written a shard yet answers on rows alone, and a consumer that
     // reported that as a complete result would be claiming a search it did not

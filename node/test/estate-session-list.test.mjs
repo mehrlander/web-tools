@@ -124,7 +124,7 @@ test('a listed session the search or a chip leaves off screen is counted, not lo
 test('the count line shows how many listed sessions a chip hides', async () => {
   // The suite's shell is a plain object, so no template follows it. A reactive
   // one is what lets the line under the chips redraw.
-  const shell = Alpine.reactive({ ...window.__app, sessionListSpec: 'aaa11111,bbb22222' });
+  const shell = Alpine.reactive({ ...window.__app, view: 'sessions', sessionListSpec: 'aaa11111,bbb22222' });
   window.__app = shell;
   const host = window.document.createElement('div');
   host.setAttribute('x-data', 'estate()');

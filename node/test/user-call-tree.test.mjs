@@ -24,7 +24,9 @@ const TREE = { goal: { text: 'Ship the widget' }, decisions: [
   ] },
 ] };
 const CALL = { id: OWN, session: 'c0ffee03', kind: 'decision', status: 'open', question: 'Ship it this week?',
-  brief: 'The widget is ready.', recommend: 'Ship it', tree: STORE + '@main:trees/widget.json', materials: [] };
+  brief: 'The widget is ready.', recommend: 'Ship it', tree: STORE + '@main:trees/widget.json',
+  glossary: STORE + '@main:glossary.json', materials: [] };
+const GLOSSARY = { entities: [{ id: 'widget', terms: ['widget'], asks: 'What is it?', aside: 'The part being shipped.', home: 'here' }] };
 const OTHER = { id: 'c0ffee03-other', session: 'c0ffee03', kind: 'decision', status: 'closed', question: 'Paint it blue?' };
 const MOVED = { id: 'c0ffee03-moved', session: 'c0ffee03', kind: 'decision', status: 'closed', question: 'Paint it grey?' };
 const reads = [];
@@ -36,6 +38,7 @@ class FakeGH {
     if (p === 'user-calls/' + OWN + '.json') return { text: JSON.stringify(CALL) };
     if (p === 'user-calls/c0ffee03-other.json') return { text: JSON.stringify(OTHER) };
     if (p === 'user-calls/closed/c0ffee03-moved.json') return { text: JSON.stringify(MOVED) };
+    if (p === 'glossary.json') return { text: JSON.stringify(GLOSSARY) };
     if (p === 'trees/widget.json') return { text: JSON.stringify(TREE) };
     throw Object.assign(new Error('404'), { status: 404 });
   }
@@ -79,6 +82,10 @@ test('mounting is quiet, and the tree draws', () => {
   assert.deepEqual(problems, []);
   assert.equal(data().chainErr, '');
   assert.ok(box.querySelector('[data-tree]'));
+});
+
+test("the call's glossary terms are marked where the tree names them", () => {
+  assert.equal(box.querySelector('[data-entity="widget"]')?.textContent, 'widget');
 });
 
 test("this call's own decision is drawn by this call's state, not the tree's", () => {

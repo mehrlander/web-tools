@@ -62,6 +62,10 @@ Alpine.data('branchBrief', (opts) => ({
 const doc = window.document;
 const data = Alpine.$data(doc.getElementById('es'));
 const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
+// A pane mounts on its first visit. The shell here is a plain object, so setting
+// its view wakes no watcher; the list panes are opened by hand.
+Object.assign(data.openedPanes, { sessions: true, branches: true });
+await tick(4);
 const until = async (ok, what) => {
   for (let n = 0; n < 200 && !ok(); n++) await tick(1);
   assert.ok(ok(), what);
