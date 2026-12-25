@@ -144969,11 +144969,19 @@
 
 ["comment","A first visit, stored and left.",[],[]],
 
+["comment","What is stored, once `ok` holds of it. The kit keeps a file after it is drawn.",[],[]],
+
 ["comment","── What is drawn, and what is asked ────────────────────────────────────────",[],[]],
+
+["comment","the copy it replaced",[],[]],
+
+["comment","though this page holds it open",[],[]],
 
 ["comment","What is in each of these databases, as 1 or 0, after putting a private text in it.",[],[]],
 
 ["comment","by a page without gh-auth.js",[],[]],
+
+["comment","dropped as the next page loads",[],[]],
 
 ["comment","A tree that lags names the older sha again. Its text is gone, so the newer entry stands.",[],[]]
 ]],
@@ -147644,8 +147652,6 @@
 
 ["comment","A filed matter: framed before any wording is held, so it names no release.",[],[]],
 
-["comment","matters.py's errors() on each object, one Python run.",[],[]],
-
 ["comment",[
 "The live store, where this workspace has the registry checked out beside",
 "this repo and current; skipped elsewhere (CI has no private checkout). A",
@@ -147653,7 +147659,14 @@
 "the move, in doc-hold.py's order."
 ],[],[]],
 
-["comment","A throwaway store and document repo, as doc-release-script.test.mjs builds them.",[],[]],
+["comment",[
+"A throwaway store, `files` in it, beside the document repository `docs`, both",
+"with an origin. `run` is the script in that repository."
+],[],[]],
+
+["comment","A reviewed draft of `file` as `text`, a reason on each edit.",[],[]],
+
+["comment","A file as the store's main holds it.",[],[]],
 
 ["comment",[
 "The store repairs of 2026-12-18 (Words program's matter docket): a hold",
@@ -147664,11 +147677,12 @@
 ],[],[]],
 
 ["comment",[
-"The replacing hold names no matter: its one edit overlaps the old",
-"edit 2 and so inherits the matter."
+"The replacing hold names no matter: its second edit overlaps the old",
+"edit 2 and so inherits the matter, and its first, which overlaps",
+"neither, goes under it too."
 ],[],[]],
 
-["comment","matters counts the live hold's edit and shows the closed hold's apart.",[],[]],
+["comment","matters counts the live hold's edits and shows the closed hold's apart.",[],[]],
 
 ["comment","matter assign puts a held hold under a second, new matter.",[],[]],
 
