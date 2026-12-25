@@ -56,8 +56,8 @@ export default async function (page, ctx) {
     for (const [k, v] of Object.entries(extra)) p.set(k, v);
     history.replaceState({}, '', location.pathname + '?' + p.toString());
 
-    es._detailFromUrl = false;
-    es.openDetailFromUrl();
+    es._fromUrl.branches = false;
+    es.openItemFromUrl('branches');
     await wait(2600);
 
     const stack = window.swipeDeck.stack;
@@ -70,7 +70,7 @@ export default async function (page, ctx) {
       header: top?.el.querySelector('h1')?.textContent?.trim() || '',
       crumb: top?.el.querySelector('h1 + p')?.textContent?.trim() || '',
       pane: bb ? window.Alpine.$data(bb).pane : '',
-      link: (es.detailLink().split('?')[1] || ''),
+      link: (es.itemLink('branches').split('?')[1] || ''),
     };
   }, which);
 
