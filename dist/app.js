@@ -142590,9 +142590,22 @@ window.FabTraffic = {\n\
  \n\
  \n\
   const located = () => /^https?:$/.test(location.protocol);\n\
-  function siteRoot() {\n\
-    const seg = location.pathname.split('/')[1];\n\
-    return location.hostname.endsWith('.github.io') && seg ? `/${seg}/` : '/';\n\
+  function siteRoot(at = location) {\n\
+    const seg = at.pathname.split('/')[1];\n\
+    return at.hostname.endsWith('.github.io') && seg ? `/${seg}/` : '/';\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+  function siteAt() {\n\
+    try {\n\
+      for (let w = window; ; w = w.parent) {\n\
+        if (/^https?:$/.test(w.location.protocol)) return w.location;\n\
+        if (w.parent === w) break;\n\
+      }\n\
+    } catch {   }\n\
+    return location;\n\
   }\n\
   const resolvePage = (page) =>\n\
     new URL(/^([a-z][a-z0-9+.-]*:|[/?#])/i.test(page) ? page : siteRoot() + page, location.href);\n\
@@ -143618,7 +143631,8 @@ window.FabTraffic = {\n\
   const REGISTRY = () => (window.__app && window.__app.REGISTRY_REPO) || 'mehrlander/web-tools-private';\n\
   async function registryToken() {\n\
     if (!window.GH) {\n\
-      const m = await import(location.origin + siteRoot() + 'lib/gh-api.js');\n\
+      const at = siteAt();\n\
+      const m = await import(at.origin + siteRoot(at) + 'lib/gh-api.js');\n\
       if (!window.GH) window.GH = m.default;\n\
     }\n\
     const loader = window.gh && typeof window.gh.load === 'function' ? window.gh\n\

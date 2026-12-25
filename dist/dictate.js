@@ -19952,9 +19952,22 @@ window.copy.legacy = copyLegacy\n\
   // from a blob: URL, cannot tell where it is, so there every page counts as\n\
   // here and the walkthrough runs as it did before addresses.\n\
   const located = () => /^https?:$/.test(location.protocol);\n\
-  function siteRoot() {\n\
-    const seg = location.pathname.split('/')[1];\n\
-    return location.hostname.endsWith('.github.io') && seg ? `/${seg}/` : '/';\n\
+  function siteRoot(at = location) {\n\
+    const seg = at.pathname.split('/')[1];\n\
+    return at.hostname.endsWith('.github.io') && seg ? `/${seg}/` : '/';\n\
+  }\n\
+  // The nearest address with a site in it: this document's, or for a page the\n\
+  // toss renderer framed from a blob:, whose own host is empty, a window's above\n\
+  // it. Without that, a framed page looked for gh-api.js at the site's origin,\n\
+  // and every stored walkthrough on it \"could not be loaded\" (2026-12-25).\n\
+  function siteAt() {\n\
+    try {\n\
+      for (let w = window; ; w = w.parent) {\n\
+        if (/^https?:$/.test(w.location.protocol)) return w.location;\n\
+        if (w.parent === w) break;\n\
+      }\n\
+    } catch { /* a parent on another origin */ }\n\
+    return location;\n\
   }\n\
   const resolvePage = (page) =>\n\
     new URL(/^([a-z][a-z0-9+.-]*:|[/?#])/i.test(page) ? page : siteRoot() + page, location.href);\n\
@@ -20980,7 +20993,8 @@ window.copy.legacy = copyLegacy\n\
   const REGISTRY = () => (window.__app && window.__app.REGISTRY_REPO) || 'mehrlander/web-tools-private';\n\
   async function registryToken() {\n\
     if (!window.GH) {\n\
-      const m = await import(location.origin + siteRoot() + 'lib/gh-api.js');\n\
+      const at = siteAt();\n\
+      const m = await import(at.origin + siteRoot(at) + 'lib/gh-api.js');\n\
       if (!window.GH) window.GH = m.default;\n\
     }\n\
     const loader = window.gh && typeof window.gh.load === 'function' ? window.gh\n\

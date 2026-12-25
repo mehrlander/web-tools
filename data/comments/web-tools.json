@@ -82226,6 +82226,15 @@
 ],[],[]],
 
 ["comment",[
+"The nearest address with a site in it: this document's, or for a page the",
+"toss renderer framed from a blob:, whose own host is empty, a window's above",
+"it. Without that, a framed page looked for gh-api.js at the site's origin,",
+"and every stored walkthrough on it \"could not be loaded\" (2026-12-25)."
+],[],[]],
+
+["comment","a parent on another origin",[],[]],
+
+["comment",[
 "Whether a URL is the page an address names: the same path, and every",
 "query and fragment value the address names agrees. Keys it does not name,",
 "such as a ?use= pin or the walkthrough's own, are the URL's business.",
