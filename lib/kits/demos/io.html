@@ -106,7 +106,7 @@ console.log('clipboard contains:', JSON.stringify(text));`
       </h1>
       <p class="mt-3 text-[0.95rem] leading-relaxed opacity-70">
         <code class="font-mono text-[0.85em] bg-base-200 text-base-content/80 border border-base-300 rounded px-1">window.io</code>
-        wraps file pick/save, blob preview, and clipboard, with the awkward parts
+        saves files and reads and writes the clipboard, with the awkward parts
         (devtools focus, iOS gesture chains, Firefox clipboard gates) handled.
         These need a real gesture, so they use the
         <span class="font-mono text-[0.8em]">Console · host</span> kind, where the Run
