@@ -77,7 +77,7 @@ node/git-change.mjs,,node,305,argv,,yes,no,yes
 node/git-gh.mjs,,node,645,imported,node/activity-crawl.mjs;node/test/,no,no,yes
 node/gold-set.mjs,,node,199,npm:gold-set,,yes,yes,no
 node/powershell-units.mjs,Emit PowerShell statement inventories or before/after review units without executing the input,node,50,argv,,yes,no,no
-node/pr-wait.mjs,,node,165,npm:pr-wait,node/test/,no,no,yes
+node/pr-wait.mjs,"wait for a pull request's checks on four quiet minutes, then one API call a minute; --merge merges on green",node,165,npm:pr-wait,node/test/,no,no,yes
 node/private-root.mjs,,node,25,imported,node/test/,no,no,yes
 node/reception-link.mjs,,node,63,npm:reception-link,,no,yes,yes
 node/render/api-tally.mjs,,node/render,190,imported,node/build/component-shots.mjs;node/build/diagram-shots.mjs;node/build/pages-shots.mjs;node/build/repo-pages-shots.mjs;node/build/ui-recipes.mjs;node/build/verify-build.mjs;node/render/boot-timing.mjs;node/render/boot/capture.mjs;node/render/hops.mjs;node/render/live-budget.mjs;node/render/live-proxy.mjs;node/render/net-harness.mjs;node/render/net-wait-sweep.mjs;node/render/page-measures.mjs;node/render/route-audit.mjs;node/render/screenshot.mjs;node/test/,no,no,yes
