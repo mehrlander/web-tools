@@ -125,7 +125,10 @@ test('parse skips a line it cannot read rather than losing the file', () => {
 });
 
 test('a page locator is the file without its ref, from a blob URL or a toss link', () => {
-  assert.equal(N.fromUrl('https://github.com/o/r/blob/main/docs/A%20B.md#x'), 'o/r:docs/A B.md');
+  assert.equal(N.fromUrl('https://github.com/o/r/blob/main/docs/A%20B.md#x'), 'o/r:docs/A%20B.md');
+  assert.equal(N.subject(note(N.fromUrl('https://github.com/o/r/blob/main/docs/A%20B.md'), 't').about).path, 'docs/A B.md', 'which a note takes, and a link opens');
+  assert.equal(N.fromUrl('https://github.com/o/r/blob/claude/abc-1/docs/APP.md'), 'o/r:docs/APP.md', 'a branch of two segments');
+  assert.equal(N.fromUrl('https://github.com/o/r/blob/main/docs/100%.md'), 'o/r:docs/100%.md');
   assert.equal(N.fromUrl('https://x.github.io/web-tools/pages/toss-render.html#gh=o/r@feat/y:pages/p.html'), 'o/r:pages/p.html');
   assert.equal(N.fromUrl('https://example.com/page'), '');
   assert.equal(N.listItem('o/r', 'lists/jots.json', 'j1'), 'o/r:lists/jots.json#j1');

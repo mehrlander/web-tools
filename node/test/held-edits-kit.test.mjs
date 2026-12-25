@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeWindow } from './bootstrap.mjs';
+import { makeWindow, until, withReads } from './bootstrap.mjs';
 
 const DOC = 'One.\n\nTwo.\n\nThree.\n';
 const call = (id, edits, branch = 'claude/docs/docs') => ({ id, open: true, kind: 'documentation', question: 'Q ' + id,
@@ -21,13 +21,14 @@ const CALLS = [call('c1-a', [{ from: 'One.', to: 'First.' }, { from: 'Three.', t
 
 const { window } = makeWindow();
 window.GH = function () {};
+withReads(window);
 window.TOKEN = 'tkn';
 window.esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 window.gh = { load: async () => {} };
 window.marked = { parse: (s) => String(s).split('\n\n').map((p) => '<p>' + p + '</p>').join('') };
 window.UserCalls = { fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
 // Held edits come from the doc-release store alone; the user-call store holds none.
-const RELEASES = { list: async () => CALLS, href: (c) => '#' + c.id };
+const RELEASES = { list: async () => CALLS, href: (c) => '#' + c.id, isHold: (c) => c?._source === 'doc-release' || /^doc-/.test(c?.schema || '') };
 window.DocReleases = RELEASES;
 window.CallAnswer = { summary: (d) => d.join(',') };
 window.mdDiff = {
@@ -50,6 +51,49 @@ test('every open call on the file draws, under a head line, by default', async (
   assert.equal(r.count, 3);
   assert.ok(box.querySelector('[data-held-edits-head]'), 'the head line counts them');
   box.remove();
+});
+
+test('an edit whose text is not on the page is counted and said, before a tap and after', async () => {
+  const box = render(), was = RELEASES.list;
+  RELEASES.list = async () => [call('c2', [{ from: 'One.', to: 'First.' }, { from: 'Not here.', to: 'x' }]), call('c3', [{ from: 'Nor here.', to: 'y' }])];
+  const says = () => [...box.querySelectorAll('[data-held-call]')].map((x) => x.dataset.heldCall + ' ' + x.querySelector('[data-held-count]').textContent + ' '
+    + (x.querySelector('[data-held-missed]')?.getAttribute('aria-label') || ''));
+  const want = ['c2 2 1 edit is not shown: the text to change was not found on this page', 'c3 1 1 edit is not shown: the text to change was not found on this page'];
+  try {
+    await H.mark(box, DOC, { file });
+    assert.deepEqual(says(), want);
+    box.querySelector('[data-act="confirmed"]').click();
+    assert.deepEqual(says(), want);
+  } finally { RELEASES.list = was; H.forget({ id: 'c2' }); box.remove(); }
+});
+
+test('held records that could not be read are said, not taken for none', async () => {
+  const box = render(), was = RELEASES.list, noted = [];
+  window.__note = (e, o) => noted.push(o.why);
+  try {
+    RELEASES.list = async () => { throw Object.assign(new Error('403'), { status: 403 }); };
+    await H.mark(box, DOC, { file });
+    assert.match(box.querySelector('[data-held-unread]').textContent, /Held edits could not be read/);
+    assert.equal(noted.length, 1);
+    RELEASES.list = async () => Object.assign([], { unread: [{ id: '44-2', error: 'the answer was cut short' }] });
+    await H.mark(box, DOC, { file });
+    assert.match(box.querySelector('[data-held-unread]').textContent, /1 held record could not be read: 44-2/);
+    RELEASES.list = async () => [];
+    await H.mark(box, DOC, { file });
+    assert.equal(box.querySelector('[data-held-edits-head]'), null, 'and nothing is said when there is nothing');
+  } finally { RELEASES.list = was; delete window.__note; box.remove(); }
+});
+
+test('the reader\'s switch reaches the readings on the page and holds on to none that left it', async () => {
+  const box = render(), gone = render();
+  await H.mark(box, DOC, { file });
+  await H.mark(gone, DOC, { file });
+  gone.remove();
+  try {
+    H.setOn(false);
+    await until(() => !box.querySelector('[data-held-edit]'), 'the edits to go');
+    assert.ok(gone.querySelector('[data-held-edit]'));
+  } finally { H.setOn(true); await until(() => box.querySelector('[data-held-edit]'), 'the edits again'); box.remove(); }
 });
 
 test('`call` draws that call\'s edits alone, and `head: false` leaves the head line to the host', async () => {
@@ -123,7 +167,7 @@ test('branch-free doc-release/1 records mark on main and pass opts.record direct
   };
   window.DocReleases = {
     list: async () => [],
-    href: (c) => '?view=docs&item=' + c.id,
+    href: (c) => '?view=docs&item=' + c.id, isHold: RELEASES.isHold,
   };
   const box = render();
   try {

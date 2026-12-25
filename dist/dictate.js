@@ -27685,7 +27685,7 @@ if (boot) {\n\
     const cut = a ? a.path.indexOf('#') : -1;\n\
     const path = a ? (cut < 0 ? a.path : a.path.slice(0, cut)) : '';\n\
     if (!path) return none;\n\
-    const at = { repo: a.repo, ref: a.ref, path, fragment: cut < 0 ? '' : a.path.slice(cut + 1) };\n\
+    const at = { repo: a.repo, ref: a.ref, path: path.replace(/%20/g, ' '), fragment: cut < 0 ? '' : a.path.slice(cut + 1) };\n\
     let m = /^sessions\\/\\d{4}\\/\\d{2}\\/([\\w-]+)\\.json$/.exec(path);\n\
     if (m) return { kind: 'session', ...at, name: m[1], short: m[1].split('-').pop() };\n\
     m = /^user-calls\\/(?:closed\\/)?([\\w.-]+)\\.json$/.exec(path);\n\
@@ -27801,11 +27801,20 @@ if (boot) {\n\
   const listItem = (repo, path, id) => `${repo}:${path}#${id}`;\n\
 \n\
   // A page's locator, from a GitHub blob URL or anything RepoAddress reads (a\n\
-  // toss link, a bare address). The ref is dropped: a note is about the file.\n\
+  // toss link, a bare address). The ref is dropped: a note is about the file. In\n\
+  // a blob URL a branch with an assistant's prefix takes two segments and any\n\
+  // other ref one, as in kits/link-route.js. A space in the path stays %20,\n\
+  // since a locator holds none; subject() gives it back.\n\
+  const PREFIX = /^(?:claude|codex|gemini|grok|cursor)\\/$/;\n\
   function fromUrl(url) {\n\
     const s = String(url || '');\n\
-    const blob = s.match(/^https:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/blob\\/[^/]+\\/([^?#]+)/);\n\
-    if (blob) return blob[1] + ':' + decodeURIComponent(blob[2]);\n\
+    const blob = s.match(/^https:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/blob\\/([^?#]+)/);\n\
+    if (blob) {\n\
+      const segs = blob[2].split('/'), path = segs.slice(segs.length > 2 && PREFIX.test(segs[0] + '/') ? 2 : 1).join('/');\n\
+      let plain = path;\n\
+      try { plain = decodeURIComponent(path); } catch { /* a bare percent sign is part of the name */ }\n\
+      return path && blob[1] + ':' + plain.replace(/\\s/g, encodeURIComponent);\n\
+    }\n\
     const a = window.RepoAddress && window.RepoAddress.fromPaste(s);\n\
     return a ? a.repo + ':' + a.path : '';\n\
   }\n\
@@ -27820,13 +27829,15 @@ if (boot) {\n\
 \n\
   // Every read and write is announced, so each view on the page holding this\n\
   // store's notes (Lists, Activity, Tending) shows the same ones.\n\
-  const publish = (gh, notes) => {\n\
+  const publish = (gh, text) => {\n\
+    const notes = parse(text), lost = String(text || '').split('\\n').filter(l => l.trim()).length - notes.length;\n\
+    if (lost) window.__note?.(new Error(lost + (lost === 1 ? ' line is' : ' lines are') + ' not JSON'), { where: 'kits/notes.js', why: 'Not every line of ' + PATH + ' is shown as a note' });\n\
     const E = window.CustomEvent;\n\
     if (E && window.dispatchEvent) window.dispatchEvent(new E('notes:changed', { detail: { repo: gh.repo, notes } }));\n\
     return notes;\n\
   };\n\
 \n\
-  async function load(gh) { return publish(gh, parse((await read(gh)).text)); }\n\
+  async function load(gh) { return publish(gh, (await read(gh)).text); }\n\
 \n\
   // Append one note, or several as one commit; returns every note on main after\n\
   // the write. Several go together because each write carries the whole file\n\
@@ -27839,7 +27850,7 @@ if (boot) {\n\
     const message = list.length === 1 ? `note: ${list[0].about}\\n\\n${list[0].text.slice(0, 200)}`\n\
       : `notes: ${list.length}\\n\\n` + list.map(n => `${n.about}: ${n.text.split('\\n')[0].slice(0, 80)}`).join('\\n');\n\
     const text = await gh.append(PATH, (was) => (was && !was.endsWith('\\n') ? was + '\\n' : was) + list.map(n => JSON.stringify(n) + '\\n').join(''), message);\n\
-    return publish(gh, parse(text));\n\
+    return publish(gh, text);\n\
   }\n\
 \n\
   // The signed-in login, asked once per page.\n\

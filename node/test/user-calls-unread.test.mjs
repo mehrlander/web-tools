@@ -25,8 +25,8 @@ window.GH = class {
   async get() { throw notFound(); }
   async req(p) {
     if (p !== 'git/trees/main:user-calls') throw notFound();
-    if (!Object.keys(FILES).length) throw notFound();
-    return { tree: Object.keys(FILES).map((f) => ({ path: f, type: 'blob', sha: f + '#' + opened })) };
+    if (!FILES) throw notFound();
+    return { tree: [{ path: 'closed', type: 'tree', sha: 'c' }, ...Object.keys(FILES).map((f) => ({ path: f, type: 'blob', sha: f + '#' + opened }))] };
   }
   async _blobBytes(sha) {
     const f = sha.split('#')[0];
@@ -72,6 +72,13 @@ test('calls that read are listed and counted, and an empty store says none are o
   assert.equal(none.count, 0);
   assert.match(none.sees, /None open|No user call is open/);
   assert.deepEqual(none.said, []);
+});
+
+test('a store this token cannot see is not one with no call open', async () => {
+  const gone = await shown(null);
+  assert.equal(gone.count, '?');
+  assert.match(gone.sees, /this token cannot see it/);
+  assert.doesNotMatch(gone.sees, /None open|No user call is open/);
 });
 
 for (const [why, files, refused] of [

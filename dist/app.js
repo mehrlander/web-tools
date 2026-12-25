@@ -135087,16 +135087,12 @@ window.FabTraffic = {\n\
   "lib/kits/held-edits.js": " \n\
  \n\
 \n\
-\n\
  \n\
 \n\
  \n\
 \n\
+ \n\
 \n\
-\n\
- \n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -135105,11 +135101,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
  \n\
 \n\
@@ -135138,6 +135129,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
+ \n\
  \n\
 (() => {\n\
   if (window.HeldEdits) return;\n\
@@ -135156,9 +135148,8 @@ window.FabTraffic = {\n\
   const on = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };\n\
   const setOn = (v) => {\n\
     try { v ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, 'off'); } catch {   }\n\
-    for (const box of boxes) if (box.isConnected && box.__held) mark(box, box.__held.md, box.__held.opts);\n\
+    for (const box of document.querySelectorAll('[data-held-reading]')) if (box.__held) mark(box, box.__held.md, box.__held.opts);\n\
   };\n\
-  const boxes = new Set();\n\
 \n\
  \n\
   function state(c) {\n\
@@ -135324,7 +135315,8 @@ window.FabTraffic = {\n\
     return host?.__heldSlot || host?.querySelector('[data-held-edits-slot]') || null;\n\
   };\n\
   const headOf = (box) => slotOf(box)?.querySelector('[data-held-edits-head]') || box.querySelector('[data-held-edits-head]');\n\
-  function paintHead(box, rows) {\n\
+\n\
+  function paintHead(box, rows, lost = null) {\n\
     const slot = slotOf(box);\n\
     let head = headOf(box);\n\
     if (!head) {\n\
@@ -135338,10 +135330,10 @@ window.FabTraffic = {\n\
     const icon = (act, ph, tip, cls = '') => '<button type=\"button\" data-act=\"' + act + '\" aria-label=\"' + esc(tip) + '\" data-title-tip=\"' + esc(tip) + '\"'\n\
       + ' class=\"cursor-pointer text-base text-base-content/50 hover:text-primary ' + cls + '\"><i class=\"ph ' + ph + '\"></i></button>';\n\
     head.innerHTML = rows.map((r, k) => {\n\
-      const s = state(r.call), n = r.drawn;\n\
+      const s = state(r.call), n = r.call.edits.length, away = showing ? n - r.drawn : 0;\n\
       const tally = (d) => s.decisions.filter((x) => x === d).length;\n\
       const done = [['confirmed', 'ph-check', 'text-success'], ['discarded', 'ph-x', 'text-error']].filter(([d]) => showing && tally(d));\n\
-      const where = branchOf(r.call), isRel = r.call?._source === 'doc-release' || /^doc-(release|hold)\\/1$/.test(r.call?.schema);\n\
+      const where = branchOf(r.call), isRel = !!window.DocReleases?.isHold?.(r.call);\n\
       const prop = r.call?.proposition;\n\
       const isHold = isRel && (!!prop || /^doc-holds\\//.test(r.call?._path || ''));\n\
       const link = window.DocReleases?.href?.(r.call) || '';\n\
@@ -135349,18 +135341,21 @@ window.FabTraffic = {\n\
  \n\
 \n\
       const open = isHold ? 'Show this hold in Documents' : isRel ? 'Show this release in Documents' : 'Open the call';\n\
-      const tag = showing && n ? 'button type=\"button\" data-act=\"first\"' : 'span';\n\
+      const go = showing && r.drawn, tag = go ? 'button type=\"button\" data-act=\"first\"' : 'span';\n\
+      const missed = away + (away === 1 ? ' edit is' : ' edits are') + ' not shown: the text to change was not found on this page';\n\
       return '<span class=\"inline-flex items-center gap-1.5' + (k ? ' border-l border-orange-500/30 pl-1.5' : '') + '\" data-held-call=\"' + esc(r.call.id) + '\">'\n\
-        + '<' + tag + ' data-held-count aria-label=\"' + esc(count) + '\" data-title-tip=\"' + esc(count + (showing && n ? '; go to the first' : ''))\n\
-        + '\" class=\"inline-flex items-center gap-1 font-medium tabular-nums text-orange-700' + (showing && n ? ' cursor-pointer hover:opacity-75' : '') + '\">'\n\
+        + '<' + tag + ' data-held-count aria-label=\"' + esc(count) + '\" data-title-tip=\"' + esc(count + (go ? '; go to the first' : ''))\n\
+        + '\" class=\"inline-flex items-center gap-1 font-medium tabular-nums text-orange-700' + (go ? ' cursor-pointer hover:opacity-75' : '') + '\">'\n\
         + '<i class=\"ph-bold ph-scales text-base\"></i>' + n + '</' + tag.split(' ')[0] + '>'\n\
+        + (away ? '<span class=\"inline-flex items-center gap-0.5 tabular-nums text-base-content/60\" role=\"img\" aria-label=\"' + missed + '\" data-title-tip=\"' + missed + '\" data-held-missed><i class=\"ph-bold ph-magnifying-glass-minus\"></i>' + away + '</span>' : '')\n\
         + done.map(([d, ph, tone]) => '<span class=\"inline-flex items-center gap-0.5 tabular-nums ' + tone + '\" aria-label=\"' + tally(d) + ' ' + d + '\"'\n\
           + ' data-title-tip=\"' + tally(d) + ' ' + d + '\" data-held-tally=\"' + d + '\"><i class=\"ph-bold ' + ph + '\"></i>' + tally(d) + '</span>').join('')\n\
         + '<a class=\"cursor-pointer text-base text-base-content/50 hover:text-primary\" target=\"_blank\" rel=\"noopener\" href=\"' + esc(link) + '\"'\n\
         + ' aria-label=\"' + open + '\" data-title-tip=\"' + open + '\"><i class=\"ph ' + (isRel ? 'ph-files' : 'ph-arrow-square-out') + '\"></i></a>'\n\
         + (showing ? icon('record', 'ph-floppy-disk', 'Record these decisions beside the ' + (isHold ? 'hold' : isRel ? 'release' : 'call')) : '')\n\
         + '</span>';\n\
-    }).join('') + icon('toggle', showing ? 'ph-eye' : 'ph-eye-slash', showing ? 'Hide the held edits' : 'Show the held edits');\n\
+    }).join('') + (lost ? '<span class=\"inline-flex items-center gap-1 text-warning\" data-held-unread data-title-tip=\"' + esc(lost.tip) + '\"><i class=\"ph-bold ph-warning\"></i>' + esc(lost.text) + '</span>' : '')\n\
+      + (!rows.length ? '' : icon('toggle', showing ? 'ph-eye' : 'ph-eye-slash', showing ? 'Hide the held edits' : 'Show the held edits'));\n\
     head.onclick = (ev) => {\n\
       const b = ev.target.closest('[data-act]');\n\
       if (!b) return;\n\
@@ -135396,7 +135391,7 @@ window.FabTraffic = {\n\
   function forget(c) { try { localStorage.removeItem(draftKey(c)); } catch {   } }\n\
 \n\
 \n\
-\n\
+ \n\
 \n\
   const KINDS = { correct: ['ph-flag', 'text-orange-600', 'Correct'], clarify: ['ph-wrench', 'text-sky-700', 'Clarify'] };\n\
   function reasons(e) {\n\
@@ -135427,7 +135422,7 @@ window.FabTraffic = {\n\
     sec.append(p);\n\
   }\n\
 \n\
-  async function open(D, box, el, e, c, i, rows) {\n\
+  async function open(D, box, el, e, c, i, repaint) {\n\
     const holder = document.createElement('div');\n\
     holder.dataset.heldEditBox = c.id + ':' + i;\n\
     holder.className = 'relative my-3 pt-2 not-prose';\n\
@@ -135457,7 +135452,7 @@ window.FabTraffic = {\n\
       s.decisions[i] = s.decisions[i] === b.dataset.act ? 'open' : b.dataset.act;\n\
       save(c, s);\n\
       paintChip(chip, c, i, s);\n\
-      if (box.__held?.opts?.head !== false) paintHead(box, rows);\n\
+      repaint();\n\
       box.__held?.opts?.onChange?.(c);\n\
     });\n\
     paintChip(chip, c, i, state(c));\n\
@@ -135469,22 +135464,26 @@ window.FabTraffic = {\n\
     const gen = (box.__heldGen || 0) + 1;\n\
     box.__heldGen = gen;\n\
     box.__held = { md, opts };\n\
-    boxes.add(box);\n\
+    box.dataset.heldReading = '';\n\
     unmark(box);\n\
     const token = tokenOf(opts.token);\n\
     const f = opts.file || {};\n\
     if (!token || !f.repo || !f.path || typeof window.GH !== 'function' || !window.marked) return { count: 0 };\n\
+    const headed = opts.head !== false;\n\
+    let calls, lost = null;\n\
     try {\n\
       if (!window.UserCalls) await load('kits/user-calls.js');\n\
-      if (!window.DocReleases) await load('kits/doc-releases.js').catch(() => {});\n\
+      if (!window.DocReleases) await load('kits/doc-releases.js');\n\
       if (!window.mdDiff) await load('kits/md-diff.js');\n\
       if (!window.CallAnswer) await load('kits/call-answer.js');\n\
-    } catch { return { count: 0 }; }\n\
-    const U = window.UserCalls, R = window.DocReleases, D = window.mdDiff;\n\
-    if (!U || !D) return { count: 0 };\n\
-    let calls;\n\
-    if (opts.record) calls = [opts.record];\n\
-    else try { calls = R ? await R.list({ token }) : []; } catch { return { count: 0 }; }\n\
+      calls = opts.record ? [opts.record] : await window.DocReleases.list({ token });\n\
+      lost = window.GH.leftOut?.(calls.unread, 'held record') || null;\n\
+    } catch (e) {\n\
+      window.__note?.(e, { where: 'kits/held-edits.js', why: 'Whether edits to this document are held is not shown' });\n\
+      if (box.__heldGen === gen && box.isConnected && headed) paintHead(box, [], { text: 'Held edits could not be read', tip: window.GH.why?.(e) || String(e) });\n\
+      return { count: 0 };\n\
+    }\n\
+    const U = window.UserCalls, D = window.mdDiff;\n\
     const key = f.repo + ':' + f.path;\n\
  \n\
     { const stale = slotOf(box)?.querySelector('[data-held-edits-head]'); if (stale && stale.__box !== box) stale.remove(); }\n\
@@ -135496,12 +135495,13 @@ window.FabTraffic = {\n\
       && U.fileKey(c.file) === key\n\
       && (opts.held ? branchOf(c) === f.ref : (!branchOf(c) || branchOf(c) !== f.ref))\n\
       && Array.isArray(c.edits) && c.edits.length);\n\
-    if (box.__heldGen !== gen || !box.isConnected || !mine.length) return { count: 0 };\n\
+    if (box.__heldGen !== gen || !box.isConnected) return { count: 0 };\n\
     const rows = mine.map((call) => ({ call, drawn: 0, token }));\n\
-    const headed = opts.head !== false;\n\
+    const repaint = () => { if (headed && (rows.length || lost)) paintHead(box, rows, lost); };\n\
+    if (!mine.length) { repaint(); return { count: 0 }; }\n\
  \n\
 \n\
-    if (!on() && !opts.always) { if (headed) paintHead(box, rows.map((r) => ({ ...r, drawn: r.call.edits.length }))); return { count: 0, off: true }; }\n\
+    if (!on() && !opts.always) { repaint(); return { count: 0, off: true }; }\n\
  \n\
 \n\
 \n\
@@ -135521,13 +135521,12 @@ window.FabTraffic = {\n\
     }\n\
     let count = 0;\n\
     for (const { r, i, hit } of hits.sort((a, b) => a.deep - b.deep)) {\n\
-      await open(D, box, hit.el, hit, r.call, i, rows);\n\
+      await open(D, box, hit.el, hit, r.call, i, repaint);\n\
       if (box.__heldGen !== gen) return { count };\n\
       r.drawn++;\n\
       count++;\n\
     }\n\
-    const shown = rows.filter((r) => r.drawn);\n\
-    if (shown.length && headed) paintHead(box, shown);\n\
+    repaint();\n\
     return { count };\n\
   }\n\
 \n\
@@ -154969,7 +154968,7 @@ window.FabTraffic = {\n\
     const cut = a ? a.path.indexOf('#') : -1;\n\
     const path = a ? (cut < 0 ? a.path : a.path.slice(0, cut)) : '';\n\
     if (!path) return none;\n\
-    const at = { repo: a.repo, ref: a.ref, path, fragment: cut < 0 ? '' : a.path.slice(cut + 1) };\n\
+    const at = { repo: a.repo, ref: a.ref, path: path.replace(/%20/g, ' '), fragment: cut < 0 ? '' : a.path.slice(cut + 1) };\n\
     let m = /^sessions\\/\\d{4}\\/\\d{2}\\/([\\w-]+)\\.json$/.exec(path);\n\
     if (m) return { kind: 'session', ...at, name: m[1], short: m[1].split('-').pop() };\n\
     m = /^user-calls\\/(?:closed\\/)?([\\w.-]+)\\.json$/.exec(path);\n\
@@ -155085,11 +155084,20 @@ window.FabTraffic = {\n\
   const listItem = (repo, path, id) => `${repo}:${path}#${id}`;\n\
 \n\
  \n\
+ \n\
+ \n\
 \n\
+ \n\
+  const PREFIX = /^(?:claude|codex|gemini|grok|cursor)\\/$/;\n\
   function fromUrl(url) {\n\
     const s = String(url || '');\n\
-    const blob = s.match(/^https:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/blob\\/[^/]+\\/([^?#]+)/);\n\
-    if (blob) return blob[1] + ':' + decodeURIComponent(blob[2]);\n\
+    const blob = s.match(/^https:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/blob\\/([^?#]+)/);\n\
+    if (blob) {\n\
+      const segs = blob[2].split('/'), path = segs.slice(segs.length > 2 && PREFIX.test(segs[0] + '/') ? 2 : 1).join('/');\n\
+      let plain = path;\n\
+      try { plain = decodeURIComponent(path); } catch {   }\n\
+      return path && blob[1] + ':' + plain.replace(/\\s/g, encodeURIComponent);\n\
+    }\n\
     const a = window.RepoAddress && window.RepoAddress.fromPaste(s);\n\
     return a ? a.repo + ':' + a.path : '';\n\
   }\n\
@@ -155104,13 +155112,15 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-  const publish = (gh, notes) => {\n\
+  const publish = (gh, text) => {\n\
+    const notes = parse(text), lost = String(text || '').split('\\n').filter(l => l.trim()).length - notes.length;\n\
+    if (lost) window.__note?.(new Error(lost + (lost === 1 ? ' line is' : ' lines are') + ' not JSON'), { where: 'kits/notes.js', why: 'Not every line of ' + PATH + ' is shown as a note' });\n\
     const E = window.CustomEvent;\n\
     if (E && window.dispatchEvent) window.dispatchEvent(new E('notes:changed', { detail: { repo: gh.repo, notes } }));\n\
     return notes;\n\
   };\n\
 \n\
-  async function load(gh) { return publish(gh, parse((await read(gh)).text)); }\n\
+  async function load(gh) { return publish(gh, (await read(gh)).text); }\n\
 \n\
 \n\
  \n\
@@ -155123,7 +155133,7 @@ window.FabTraffic = {\n\
     const message = list.length === 1 ? `note: ${list[0].about}\\n\\n${list[0].text.slice(0, 200)}`\n\
       : `notes: ${list.length}\\n\\n` + list.map(n => `${n.about}: ${n.text.split('\\n')[0].slice(0, 80)}`).join('\\n');\n\
     const text = await gh.append(PATH, (was) => (was && !was.endsWith('\\n') ? was + '\\n' : was) + list.map(n => JSON.stringify(n) + '\\n').join(''), message);\n\
-    return publish(gh, parse(text));\n\
+    return publish(gh, text);\n\
   }\n\
 \n\
  \n\
@@ -183764,6 +183774,7 @@ ${body.outerHTML}\n\
 ",
   "lib/kits/user-calls.js": " \n\
 \n\
+\n\
  \n\
 \n\
 \n\
@@ -183883,9 +183894,9 @@ ${body.outerHTML}\n\
   const answersIn = (text) => String(text || '').split('\\n').filter((l) => l.trim())\n\
     .map((l) => { try { return JSON.parse(l); } catch { throw new Error('the answers file is not JSON'); } });\n\
  \n\
-\n\
- \n\
   const MOOT = new Set(['gone', 'file']);\n\
+ \n\
+\n\
   const fileKey = (f) => { const s = String(f || ''), i = s.indexOf(':'); return i < 0 ? s : s.slice(0, i).replace(/@.*$/, '') + s.slice(i); };\n\
 \n\
  \n\
@@ -184022,7 +184033,10 @@ ${body.outerHTML}\n\
   async function list({ token, fresh = false, kept } = {}) {\n\
     const K = await files(), g = client(STORE, token);\n\
     const now = memo('calls', fresh, () => K.whole(g, [DIR], async () => {\n\
-      const tree = await K.tree(g, DIR), calls = await listed(tree.entries || [], { text: (sha) => K.text(g, sha) });\n\
+      const tree = await K.tree(g, DIR);\n\
+ \n\
+      if (!tree.entries) throw Object.assign(new Error('no ' + DIR + '/ in ' + STORE + ', or this token cannot see it'), { status: 404 });\n\
+      const calls = await listed(tree.entries, { text: (sha) => K.text(g, sha) });\n\
       K.keepTree(g, DIR, tree);\n\
       return calls;\n\
     }));\n\
@@ -184078,7 +184092,7 @@ ${body.outerHTML}\n\
       const { unread } = await window.GH.readEach([...named], async (k) => {\n\
         const i = k.indexOf(':'), repo = k.slice(0, i), path = k.slice(i + 1);\n\
  \n\
-        const text = (await window.GH.found(client(repo, token).get(path)))?.text ?? null;\n\
+        const text = (await window.GH.found(client(repo, token).get(path, fresh ? window.GH.FRESH : undefined)))?.text ?? null;\n\
         const file = { repo, path };\n\
         const mine = (v) => (v?.proposals || []).filter((p) => p.repo === repo && p.path === path);\n\
 \n\
