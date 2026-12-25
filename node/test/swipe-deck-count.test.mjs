@@ -26,6 +26,12 @@ test('a deck of several shows its count at every width', () => {
   d.drop();
 });
 
+test('a deck that names its parts says what the count counts', () => {
+  const d = window.swipeDeck.open({ count: 6, title: 'Diagram 1 of 4', part: 'part', render: () => {} });
+  assert.equal(count().textContent, 'part 1 of 6');
+  d.drop();
+});
+
 test('a deck of one shows no count', () => {
   const d = open(1);
   assert.ok(count().classList.contains('hidden'));

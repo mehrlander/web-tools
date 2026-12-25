@@ -117,8 +117,8 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
   assert.equal(host.querySelectorAll('article').length, 1);
   assert.equal(data.stateOf(data.visible[0]).key, 'changes', 'working-file changes set the row\'s state');
   assert.ok(host.querySelector('[role=img][aria-label=Changes]'), 'the row draws its state glyph');
-  assert.match(host.textContent, /Committed content pushed/);
-  assert.match(host.textContent, /1 changed · 0 untracked/);
+  assert.equal(host.querySelector('[data-part=changes]').textContent, '1 uncommitted change', 'only the counts that are not zero are said');
+  assert.doesNotMatch(host.textContent, /Committed content/, 'a checkout that is as it should be is not described');
   fail = true;
   await data.load();
   assert.equal(data.snapshot.checkouts.length, 1);
@@ -186,7 +186,7 @@ test('groups collapse secondary worktrees by default, and expand on toggle or fi
   const worktreesContainer = host.querySelector('[data-slot="worktrees"]');
   assert.ok(worktreesContainer);
   assert.equal(worktreesContainer.style.display, 'none', 'secondary worktrees start collapsed');
-  assert.match(host.textContent, /Automatic update held: folder has local changes/);
+  assert.ok(host.querySelector('[data-part=update-held][aria-label="Automatic update held: folder has local changes"]'), 'a held update is a mark that names its reason');
   assert.ok(host.querySelector('a[href="https://github.com/fixture/alpha/pull/42"]'), 'valid PR URL renders as link');
   assert.equal(host.querySelector('a[href^="javascript:"]'), null, 'invalid PR URL is rejected');
 
@@ -204,6 +204,7 @@ test('groups collapse secondary worktrees by default, and expand on toggle or fi
   data.stateFilter = 'changes';
   await tick(2);
   assert.equal(data.groups[0].primary.path, 'alpha/worktrees/feat');
+  assert.equal(host.querySelector('button[aria-expanded]').style.display, 'none', 'a filter holds groups open, so the fold button is gone');
   data.stateFilter = '';
   data.activityQuery = 'alpha';
   await tick(2);
@@ -256,5 +257,34 @@ test('the conversations open on the ones the owner ran, newest first, under the 
   data.activityQuery = 'older'; data.kindFilter = 'user';
   await tick(2);
   assert.deepEqual(Array.from(data.shownTalks, s => s.id), ['aa11bb22']);
+  browser.close();
+});
+
+test('a checkout says how far behind it is, what is unconfirmed and which conversations ran in it', async () => {
+  const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork()"></div>'});
+  const row = (id, more) => ({ id, path: id + '/main', scope: 'repositories', branch: 'main', repo: 'fixture/' + id, publication: 'pushed',
+    integration: 'incorporated', changed: 0, untracked: 0, ignored: 0, state: 'ready', checkedAt: '2026-12-08T11:50:00Z', main: { branch: 'main', state: 'current', ahead: 0, behind: 0 }, ...more });
+  browser.GH = class { async get() { return { text: JSON.stringify({ schema: 1, observedAt: '2026-12-08T12:00:00Z', coverage: { complete: true, sessions: [] }, stores: [], sessions: [], checkouts: [
+    row('late', { main: { branch: 'main', state: 'behind', ahead: 0, behind: 492 } }),
+    row('partial', { integration: 'unknown', main: { branch: 'main', state: 'incomplete-history', ahead: null, behind: null }, checkedAt: '2026-12-06T12:00:00Z' }),
+    row('talked', { sessions: [{ id: 'abcdef12', provider: 'codex', title: 'Codex session', ended: '2026-12-01T12:00:00Z' }, { id: 'abcdef13', provider: 'codex', title: 'Studio', ended: '' }] }),
+  ] }) }; } };
+  browser.__app = { REGISTRY_REPO: 'fixture/private' };
+  const Alpine = await startAlpine(browser, ['lib/kits/repo-address.js', 'lib/kits/panel-tip.js', 'lib/kits/local-work.js', 'lib/alpineComponents/local-work.js']);
+  await tick(5);
+  const host = browser.document.getElementById('local'), data = Alpine.$data(host);
+  const [late, partial, talked] = data.groups.map(g => g.primary);
+  assert.equal(host.querySelector('[data-part=behind]').textContent, '492');
+  assert.equal(data.stateOf(partial).key, 'unconfirmed', 'incomplete history is not called current');
+  assert.deepEqual(Array.from(data.exceptions(partial)), ['Default-branch incorporation not established']);
+  assert.deepEqual([data.lateCheck(late), /^GitHub checked /.test(data.lateCheck(partial))], ['', true]);
+  assert.deepEqual(Array.from(data.exceptions(talked)), []);
+  const button = [...host.querySelectorAll('[data-checkout-sessions]')].find(b => b.style.display !== 'none');
+  button.click();
+  await tick(5);
+  assert.deepEqual([...host.querySelectorAll('[data-slot="checkout-sessions"] a')].map(a => a.firstElementChild.textContent), ['Untitled', 'Studio']);
+  button.click();
+  await tick(2);
+  assert.equal(data.talk, null, 'a second press closes it');
   browser.close();
 });

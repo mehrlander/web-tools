@@ -13,32 +13,45 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
-const bake = readFileSync(path.join(repoRoot, 'skills/bake-page/scripts/bake.js'), 'utf8');
+const BAKE = path.join(repoRoot, 'skills/bake-page/scripts/bake.js');
+const bake = readFileSync(BAKE, 'utf8');
 
-test('every injection into the page uses a function replacer', () => {
-  // Both the CSS and JS injections, marker and fallback paths: four call sites.
-  // Capture only what follows the comma; the replacer's own `()` would end an
-  // unbalanced-paren match early.
-  const sites = [...bake.matchAll(/\.replace\((?:'<!--(?:CSS|JS)-->'|'<\/(?:head|body)>')\s*,\s*(.{0,10})/g)];
-  assert.equal(sites.length, 4, `expected 4 injection sites, found ${sites.length}`);
-  for (const [, replacer] of sites)
-    assert.match(replacer, /^\(\)\s*=>/, `injection passes a string, not a function: ${replacer}`);
+// Every pattern String.replace reads in a replacement string, in the shape of
+// Alpine's minified magic registration.
+const PAYLOAD = 'Object.defineProperty(t,`$${n}`,{});' + "const s = ['$&', '$`', \"$'\", '$1'];";
+
+// The baked form of a page that pulls Alpine and Tabulator, each a stand-in
+// file holding PAYLOAD.
+function baked(html) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bake-'));
+  try {
+    for (const f of ['alpinejs/dist/cdn.min.js', 'tabulator-tables/dist/js/tabulator.min.js', 'tabulator-tables/dist/css/tabulator_simple.min.css']) {
+      const to = path.join(dir, 'node_modules', f);
+      mkdirSync(path.dirname(to), { recursive: true });
+      writeFileSync(to, PAYLOAD);
+    }
+    writeFileSync(path.join(dir, 'in.html'), html);
+    execFileSync(process.execPath, [BAKE, 'in.html', 'out.html'], { cwd: dir });
+    return readFileSync(path.join(dir, 'out.html'), 'utf8');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+const CDN = '<script src="https://cdn.jsdelivr.net/combine/npm/tabulator-tables@6"></script>\n';
+const STYLES = `<style>\n${PAYLOAD}\n</style>\n`, SCRIPTS = `<script>\n${PAYLOAD}\n</script>\n`.repeat(2);
+
+test('styles and scripts carrying $-patterns go in verbatim at their markers', () => {
+  assert.equal(baked(`<html><head>${CDN}<!--CSS--></head><body x-data><!--JS--></body></html>`),
+    `<html><head>${STYLES}</head><body x-data>${SCRIPTS}</body></html>`);
 });
 
-test("a replacement carrying $-patterns survives injection", () => {
-  // The exact shape from Alpine's minified magic registration, plus the other
-  // patterns String.replace would eat.
-  const payload = 'Object.defineProperty(t,`$${n}`,{});' + "const s = ['$&', '$`', \"$'\", '$1'];";
-  const asString = '<!--JS-->'.replace('<!--JS-->', payload);
-  const asFunction = '<!--JS-->'.replace('<!--JS-->', () => payload);
-
-  assert.equal(asFunction, payload, 'a function replacer is verbatim');
-  assert.notEqual(asString, payload, 'a string replacer is not, which is the whole point');
-  assert.match(asString, /`\$\{n\}`/, 'the $$ collapses and the magic loses its $');
+test('and before the closing head and body tags where a page has no markers', () => {
+  assert.equal(baked(`<html><head>${CDN}</head><body x-data></body></html>`),
+    `<html><head>${STYLES}</head><body x-data>${SCRIPTS}</body></html>`);
 });
 
 test('an icon keeps an attribute that carries $-patterns', () => {
