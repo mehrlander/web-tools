@@ -63,6 +63,7 @@ const REGION = {
   'view/docs': { file: 'app/index.html', at: `<div x-show="!docsTab"` },
   'map/registries': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
   'map/data': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
+  'map/exploration': { file: MAP, at: `<section x-show="mapTab==='research' || mapTab==='exploration'"` },
   'view/sessions/table': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'table' && !sessionStrip"` },
   ...Object.fromEntries(['compactions', 'repos', 'programs', 'gemini', 'counts']
     .map(t => [`view/sessions/${t}`, { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === '${t}'"` }])),

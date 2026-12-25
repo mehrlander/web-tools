@@ -97,12 +97,12 @@ test('a failed read is not shared', async () => {
   failConfigs = true;
   await data.loadEstateColumns(true);
   assert.equal(reads.length, 4);
-  assert.match(data.estateColumnsErr, /Estate declarations unavailable/);
+  assert.match(data.estateColumnsErr.join(' '), /Estate declarations unavailable/);
   failConfigs = false;
   data.refreshEstateColumns();
   await settled();
   assert.equal(reads.length, 5, 'the next loader reads again rather than reusing the failure');
-  assert.equal(data.estateColumnsErr, '');
+  assert.equal(data.estateColumnsErr.length, 0);
   assert.equal(data.estateColumns[0]?.rows.length, 1);
 });
 
