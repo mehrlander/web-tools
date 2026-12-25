@@ -7437,7 +7437,7 @@ document.addEventListener('alpine:init', () => {\n\
                   <td class=\"text-right tabular-nums pr-1 text-base-content/70\" x-text=\"number(r.count)\"></td>\n\
                   <template x-for=\"c in r.cells\" :key=\"c.key\"><td class=\"p-0 h-8\">\n\
                     <button type=\"button\" :disabled=\"!c.count\" :data-cell=\"c.pair\" :aria-pressed=\"String(c.on)\" :aria-label=\"c.say\" @click=\"chooseGroup(grid.pairs ? c.pair : r.key)\" :style=\"c.style\"\n\
-                      class=\"w-full h-8 rounded text-xs @lg:text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-primary\" :class=\"[c.on && 'ring-2 ring-primary', !c.count && 'bg-base-200/40']\" x-text=\"c.count ? c.short : ''\"></button></td></template>\n\
+                      class=\"w-full h-8 rounded text-xs @lg:text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-[var(--color-primary)]\" :class=\"[c.on && 'ring-2 ring-[var(--color-primary)]', !c.count && 'bg-base-200/40']\" x-text=\"c.count ? c.short : ''\"></button></td></template>\n\
                 </tr></template></tbody>\n\
               </table>\n\
               <p class=\"mt-2 text-sm text-base-content/70\" x-show=\"grid.foot\" x-text=\"grid.foot\"></p>\n\
@@ -7509,7 +7509,7 @@ document.addEventListener('alpine:init', () => {\n\
                     <span class=\"text-right text-sm font-semibold tabular-nums pr-1\" x-text=\"number(r.node.linked)\"></span>\n\
                     <div class=\"flex flex-wrap gap-1 col-span-2 pl-6 @6xl:contents\">\n\
                       <template x-for=\"c in r.cells\" :key=\"c.type\"><button type=\"button\" :disabled=\"!c.count\" @click=\"pick(r.node.key,c.type)\" :style=\"c.style\" :aria-label=\"c.count+' '+c.type\"\n\
-                        class=\"@6xl:h-8 px-1.5 rounded text-xs @6xl:text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-primary items-center justify-center gap-1\" :class=\"c.count ? 'inline-flex' : 'hidden @6xl:block bg-base-200/40'\">\n\
+                        class=\"@6xl:h-8 px-1.5 rounded text-xs @6xl:text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-[var(--color-primary)] items-center justify-center gap-1\" :class=\"c.count ? 'inline-flex' : 'hidden @6xl:block bg-base-200/40'\">\n\
                         <i aria-hidden=\"true\" class=\"ph @6xl:hidden\" :class=\"c.type==='Other' ? 'ph-dots-three' : icon(c.type)\"></i><span x-text=\"c.count || ''\"></span></button></template>\n\
                     </div>\n\
                   </div>\n\
