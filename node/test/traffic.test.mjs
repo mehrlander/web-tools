@@ -275,11 +275,11 @@ test('storageRows counts UTF-16 bytes for keys and values, biggest first', () =>
 // gh-boot is network-bound as a whole, so this runs it against a window stub
 // with every load stubbed out, then drives the wrappers it installed.
 
-async function bootWithStub({ fetchImpl, getImpl, extra } = {}) {
+async function bootWithStub({ fetchImpl, getImpl, loadImpl, document, extra } = {}) {
   const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
   const events = [];
   class FakeGH {
-    async load() {}
+    async load(p) { return loadImpl?.(p); }
     async get(p) { return getImpl ? getImpl(p) : { text: 'x', sha: 'deadbeef', size: 1 }; }
     async read() {}
   }
@@ -295,7 +295,7 @@ async function bootWithStub({ fetchImpl, getImpl, extra } = {}) {
   // gh-boot is run by the loader as new Function('gh', src)(scopedGh), so the
   // scoped loader arrives as a bare identifier, not through window.
   const fn = new Function('gh', 'window', 'CustomEvent', 'performance', 'setTimeout', 'clearTimeout', 'document', 'console', boot);
-  await fn(win.gh, win, CustomEvent, performance, setTimeout, clearTimeout, undefined, console);
+  await fn(win.gh, win, CustomEvent, performance, setTimeout, clearTimeout, document, console);
   return { win, events, proto: Object.getPrototypeOf(win.gh) };
 }
 
@@ -492,6 +492,17 @@ test('two jobs in flight at once each claim their own calls, and a bare call goe
   assert.deepEqual(one.result, { committed: true }, 'only the primitives stay: the document is not held');
 });
 
+test('a call made beside the only job running is not credited to it, since the stack would have said so', async () => {
+  const { win } = await bootWithStub();
+  let finish;
+  const job = win.__job('Check branches', { cause: 'timer' }, () => new Promise(r => { finish = r; }));
+  await win.fetch('https://api.github.com/repos/o/r/bare');
+  finish();
+  await job;
+  assert.deepEqual([win.__traffic[0].job, win.__traffic[0].jobBy], [null, null]);
+  assert.equal(win.__jobs[0].calls, 0);
+});
+
 test('a job that throws, or reports an error, ends failed and still rejects or resolves as it did', async () => {
   const { win } = await bootWithStub();
   await assert.rejects(() => win.__job('Refresh branches', { cause: 'tap' }, async () => { throw new Error('offline'); }), /offline/);
@@ -599,6 +610,32 @@ test('a job counts the bytes its hidden calls brought', async () => {
   await win.__job('Poll', { cause: 'timer' }, async () => { await win.fetch('https://api.github.com/x'); });
   assert.equal(win.__jobs[0].wire, 64);
   assert.equal(win.__jobs[0].hiddenWire, 0, 'the stub page has no document, so nothing went out hidden');
+});
+
+test('a call that goes out while the tab is hidden is marked, and its job counts it', async () => {
+  const document = { hidden: true, addEventListener() {}, documentElement: { hasAttribute: () => true } };
+  const { win } = await bootWithStub({ document, fetchImpl: async () => ({ status: 200, headers: { get: h => (h === 'content-length' ? '64' : null) } }) });
+  await win.__job('Poll', { cause: 'timer' }, async () => {
+    await win.fetch('https://api.github.com/x');
+    document.hidden = false;
+    await win.fetch('https://api.github.com/y');
+  });
+  assert.deepEqual(win.__traffic.map(e => e.hidden), [true, false]);
+  assert.deepEqual([win.__jobs[0].hidden, win.__jobs[0].hiddenCalls, win.__jobs[0].hiddenWire, win.__jobs[0].wire], [true, 1, 64, 128]);
+});
+
+// The drawer's Scripts list redraws on 'loadedscripts' (kits/fab-inspect.js).
+test('each load is announced as it starts and as it ends, and the loader\'s own two files are not fetched again', async () => {
+  const fetched = [], seen = [];
+  const { win, proto } = await bootWithStub({ loadImpl: (p) => { fetched.push(p); }, extra: {
+    dispatchEvent(e) { if (e.type === 'loadedscripts') seen.push(this.__loadedScripts.map(s => `${s.path} ${s.status}`).pop()); } } });
+  seen.length = 0;
+  await proto.load.call(win.gh, 'kits/a.js');
+  assert.deepEqual(seen, ['kits/a.js pending', 'kits/a.js ok']);
+  await proto.load.call(win.gh, 'gh-boot.js');
+  await proto.load.call(win.gh, 'gh-api.js');
+  assert.deepEqual(fetched, ['kits/a.js'], 'running gh-boot.js twice would wrap everything twice');
+  assert.equal(win.__loadedScripts.length, 3, 'one row each');
 });
 
 test('a 404 is counted as not found, apart from calls that failed', () => {

@@ -3027,7 +3027,7 @@
    "family": "loader",
    "lines": 841,
    "bytes": 41874,
-   "tests": 48
+   "tests": 49
   },
   {
    "path": "lib/gh-auth.js",
@@ -3160,7 +3160,7 @@
    "family": "kits/app-*",
    "lines": 222,
    "bytes": 10944,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 7086,
@@ -4168,7 +4168,7 @@
    "family": "alpineComponents/fab",
    "lines": 699,
    "bytes": 39238,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 31846,
@@ -5491,7 +5491,7 @@
    "family": "shared:both",
    "lines": 823,
    "bytes": 41190,
-   "tests": 24,
+   "tests": 25,
    "bundle": {
     "app": {
      "raw": 24407,
@@ -5671,7 +5671,7 @@
    "family": "shared:both",
    "lines": 992,
    "bytes": 50591,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 26833,
@@ -6301,7 +6301,7 @@
    "family": "shared:both",
    "lines": 755,
    "bytes": 40676,
-   "tests": 9,
+   "tests": 10,
    "bundle": {
     "app": {
      "raw": 50,

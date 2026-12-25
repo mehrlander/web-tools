@@ -560,3 +560,25 @@ test('GH.freshFor makes the reads inside its window fresh, and only those', asyn
   });
   assert.deepEqual(caches, ['', 'no-store', 'reload'], 'fresh inside the window, the caller\'s own option kept, and the memo after it');
 });
+
+test('a failed read is not remembered: asking again within the minute asks GitHub again', async () => {
+  const gh = new GH({ repo: 'o/r' });
+  let up = false;
+  await withFetch(async () => up ? ok({ v: 1 }) : { ok: false, status: 502, headers: { get: () => null }, text: async () => '{}', json: async () => ({}) }, async () => {
+    await assert.rejects(() => gh.req('contents/state.json'), /502/);
+    up = true;
+    assert.deepEqual(await gh.req('contents/state.json'), { v: 1 });
+  });
+});
+
+test('a caller\'s own If-None-Match goes out alone, whatever its case', async () => {
+  const gh = new GH({ repo: 'o/r' });
+  const seen = [];
+  await withFetch(async (_url, init) => {
+    seen.push(Object.entries(init.headers).filter(([k]) => k.toLowerCase() === 'if-none-match'));
+    return { ok: true, status: 200, headers: { get: k => (k.toLowerCase() === 'etag' ? '"kept"' : null) }, text: async () => '{}' };
+  }, async () => {
+    for (let i = 0; i < 2; i++) await gh.req('pulls?state=open', { cache: 'no-store', headers: { 'if-none-match': '"mine"' } });
+  });
+  assert.deepEqual(seen, [[['if-none-match', '"mine"']], [['if-none-match', '"mine"']]], 'the kept validator is not added beside it');
+});
