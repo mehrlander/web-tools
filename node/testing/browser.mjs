@@ -10,7 +10,13 @@
 // `.test.`, which is what keeps `npm test` free of browsers; the shared helpers
 // tests-index.mjs already names are left out. A new check is therefore run
 // without being listed anywhere. The two checks that live beside their tools
-// are in ELSEWHERE. A script that is not a check here says so in its own header:
+// are in ELSEWHERE. A screenshot script (node/render/scenarios/) that throws when
+// what it looks at is wrong is a check too, once its header says how to open its
+// page, in the words `npm run shot` takes, after any variable it reads:
+//
+//   // test:browser: pages/data-view.html --width 390
+//
+// A script that is not a check here says so in its own header:
 //
 //   // test:browser: skip, <why>
 //
@@ -41,15 +47,23 @@ const ELSEWHERE = [
   { path: 'node/build/verify-build.mjs', args: ['pages/shorter.html'] },
 ];
 
+const SHOTS = 'node/render/scenarios/';
+
 /** Every browser check, with what its own header says about running it. */
 export function browserChecks(root = repoRoot) {
   const own = readdirSync(path.join(root, 'node/test'))
     .filter((n) => n.endsWith('.mjs') && !n.endsWith('.test.mjs') && !NOT_A_TEST.has(n))
     .sort().map((n) => ({ path: `node/test/${n}`, args: [] }));
-  return [...own, ...ELSEWHERE].map((c) => {
-    const why = /^\/\/ test:browser: skip, (.+)$/m.exec(readFileSync(path.join(root, c.path), 'utf8'))?.[1];
-    return { ...c, skip: why || '' };
-  });
+  const says = (file) => /^\/\/ test:browser: (.+)$/m.exec(readFileSync(path.join(root, file), 'utf8'))?.[1] || '';
+  const skip = (words) => /^skip, (.+)/.exec(words)?.[1] || '';
+  const shots = readdirSync(path.join(root, SHOTS)).filter((n) => n.endsWith('.mjs')).sort()
+    .map((n) => ({ path: SHOTS + n, words: says(SHOTS + n) })).filter((c) => c.words)
+    .map(({ path: file, words }) => {
+      const all = words.split(' '), at = all.findIndex((w) => !/^[A-Z_]+=/.test(w));
+      return { path: file, tool: 'node/render/screenshot.mjs', args: [...all.slice(at), '--script', file],
+        env: Object.fromEntries(all.slice(0, at).map((w) => w.split(/=(.*)/s).slice(0, 2))), skip: skip(words) };
+    });
+  return [...[...own, ...ELSEWHERE].map((c) => ({ ...c, skip: skip(says(c.path)) })), ...shots];
 }
 
 /** The line that says what went wrong: a failed check first, else the error. */
@@ -107,8 +121,10 @@ function runCheck(check, { env, seconds, logs }) {
   return new Promise((done) => {
     const started = Date.now();
     let output = '', late = false;
-    const child = spawn(process.execPath, [check.path, ...check.args],
-      { cwd: repoRoot, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const log = path.join(logs, `${path.basename(check.path, '.mjs')}.log`);
+    const args = check.tool ? [check.tool, ...check.args, '--out', log.replace(/log$/, 'png')] : [check.path, ...check.args];
+    const child = spawn(process.execPath, args,
+      { cwd: repoRoot, env: { ...env, ...check.env }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     running.add(child);
     child.stdout.on('data', (d) => { output += d; });
     child.stderr.on('data', (d) => { output += d; });
@@ -116,7 +132,6 @@ function runCheck(check, { env, seconds, logs }) {
     child.on('error', (e) => { output += `\n${e}`; });
     child.on('close', (code) => {
       clearTimeout(timer); running.delete(child); stop(child);
-      const log = path.join(logs, `${path.basename(check.path, '.mjs')}.log`);
       writeFileSync(log, output);
       const secs = (Date.now() - started) / 1000;
       if (late) done({ check, status: 'fail', secs, note: `stopped at ${seconds} s; ${firstFailure(output)}` });

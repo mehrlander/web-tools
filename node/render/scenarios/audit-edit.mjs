@@ -17,6 +17,8 @@
 //
 // `stop=menu` photographs the offer instead of the result: the candidates the
 // page found, before anything has been decided.
+//
+// test:browser: pages/audit-render.html --width 430
 
 export default async function (page) {
   const stop = new URL(page.url()).searchParams.get('stop');

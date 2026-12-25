@@ -11,6 +11,8 @@
 // annotation stays whole through it: the units still tile, the count matches
 // the units that disappeared, and each merge is its own patch entry, so undo
 // walks back through the sequence rather than off it.
+//
+// test:browser: pages/audit-render.html --width 430 --touch
 
 export default async function (page) {
   await page.waitForSelector('[x-ref="doc"] span');

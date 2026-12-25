@@ -39088,7 +39088,8 @@ function registerMapPeeves() {\n\
       peevesAreasTap(e){\n\
         const id = e.target.closest?.('[data-node]')?.getAttribute('data-node');\n\
         if (!id) return;\n\
-        if (!this.peeveRows.some(p => p.id === id)) this.peeveQ = '';\n\
+\n\
+        if (!this.peeveRows.some(p => p.id === id)) { this.addressed({ peeve: id }); return this.syncPeeveAddress(); }\n\
         this.$nextTick(() => this.$root.querySelector('[data-peeve-list] [data-row=\"' + CSS.escape(id) + '\"]')?.click());\n\
       },\n\
     };\n\
@@ -43303,8 +43304,13 @@ function registerMapSkills() {\n\
           lines: [!this.skillUses ? '' : u ? 'Invoked in ' + u.sessions + ' of the latest ' + this.docReadsSessions + ' sessions, last ' + (u.last || '').slice(0, 10)\n\
             : this.skillBand(s)?.k === 'carried' ? 'Read with the default skill' : 'Not invoked in the latest ' + this.docReadsSessions + ' sessions', s.summary || ''].filter(Boolean),\n\
           run: () => { this.skillLens = 'cards';\n\
-            this.$nextTick(() => { const row = this.$root.querySelector('[data-harness-root=\"skills\"] [data-row=\"' + CSS.escape(s.key) + '\"]');\n\
-              row?.click(); row?.closest('[data-harness-root]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } });\n\
+\n\
+            if (!this.skillItems.some(it => it.id === s.key)) {\n\
+              this.skillGroup = ''; this.skillSel = s.key; this._itemShown = 'skills|' + s.key;\n\
+              window.__app?.setMapCtx?.({ skill: this.skillItems.find(it => it.id === s.key)?.ctx || '', step: '' });\n\
+            }\n\
+            this.$nextTick(() => { const root = this.$root.querySelector('[data-harness-root=\"skills\"]');\n\
+              root.querySelector('[data-row=\"' + CSS.escape(s.key) + '\"]')?.click(); root.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } });\n\
       },\n\
       get skillItems(){\n\
         return itemsOf([this.skillRowsAll, this.skillSet, this.skillGroup, this.skillQ, this.skillUses, this.docReadsSessions, this.skillExtras, this.propsReg], () => this.skillItemsNow());\n\
@@ -71911,7 +71917,7 @@ ${storedChips}\n\
         window.mountTemplate(this);\n\
         try {\n\
           ro = new ResizeObserver((entries) => {\n\
-            for (const e of entries) if (e.target !== this.$el) this.cue(e.target);\n\
+            for (const e of entries) if (e.target !== this.$el) this.cue(e.target.closest('[data-scroll-area]'));\n\
             const h = this.$el.clientHeight, w = this.$el.clientWidth;\n\
             this.compact = h < 300;\n\
             this.tall = h >= 480;\n\
@@ -72371,7 +72377,8 @@ ${storedChips}\n\
       cues() {\n\
         requestAnimationFrame(() => {\n\
           for (const el of this.$el.querySelectorAll('[data-scroll-area]')) {\n\
-            if (!el._cueWatched && ro) { el._cueWatched = true; ro.observe(el); }\n\
+\n\
+            if (ro) for (const part of [el, ...el.children]) if (!part._cueWatched) { part._cueWatched = true; ro.observe(part); }\n\
             this.cue(el);\n\
           }\n\
         });\n\
@@ -116157,7 +116164,7 @@ window.FabTraffic = {\n\
     const bandHtml = b => `<div class=\"absolute rounded-box bg-base-200/70\" data-part=\"lane\" data-lane=\"${esc(b.key)}\" style=\"left:0;top:${b.y}px;width:${c.w}px;height:${b.h}px\"></div>`\n\
       + (b.head ? '' : `<div class=\"absolute flex items-center gap-1.5 text-sm\" style=\"left:${T.side - 9}px;top:${b.y}px;height:${T.row}px\">${icon(b.icon, 'text-xl text-primary')}<span class=\"font-semibold\">${esc(b.label)}</span></div>`);\n\
     const engines = Object.keys(FACETS.call).filter(k => c.rows.some(r => r.call === k));\n\
-    const key = `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-base-content/70 pt-1\" style=\"max-width:${c.w}px\" data-part=\"compact-key\">`\n\
+    const key = `<div class=\"flex flex-wrap items-center gap-x-3 text-xs text-base-content/70 pt-0.5\" style=\"max-width:${c.w}px\" data-part=\"compact-key\">`\n\
       + engines.map(k => `<span class=\"inline-flex items-center gap-1\">${face(k)}<span>${esc(FACETS.call[k].label)}</span></span>`).join('')\n\
       + (c.rows.some(t => t.n) ? '<span class=\"inline-flex items-center gap-1\"><span class=\"inline-flex size-4 items-center justify-center rounded-full bg-neutral text-neutral-content font-bold\" aria-hidden=\"true\">1</span><span>run order</span></span>' : '')\n\
       + (c.arrows.length ? '<span class=\"inline-flex items-center gap-1\"><i class=\"ph ph-dots-three text-lg\" aria-hidden=\"true\"></i><i class=\"ph ph-caret-right -ml-2.5\" aria-hidden=\"true\"></i><span>data only, starts nothing</span></span>' : '') + '</div>';\n\

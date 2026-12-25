@@ -13,6 +13,8 @@
 // Stage view card, so the shot shows the view above the panel.
 //
 // The script throws where the page does not open on the dropped file.
+//
+// test:browser: app/index.html --width 390 --height 844 --touch
 
 export default async function (page) {
   await page.waitForSelector('[x-data*="fab()"]', { state: 'attached', timeout: 20000 });

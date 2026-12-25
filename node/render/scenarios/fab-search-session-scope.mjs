@@ -13,6 +13,8 @@
 //   npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-search-session-scope.mjs
 //
 // The script throws where the scoped list is not the scope's sessions.
+//
+// test:browser: app/index.html --width 1280 --height 800
 
 export default async function (page) {
   const q = process.env.SEARCH_Q || 'floor';

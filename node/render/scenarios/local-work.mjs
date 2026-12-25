@@ -11,6 +11,8 @@
 //
 // The registry is private, so a fake token opens the gate and GH.get answers
 // state/local-work.json from `git show origin/background:` in the checkout.
+//
+// test:browser: app/index.html --query view=map&tab=checkouts --width 390 --height 844
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import assert from 'node:assert/strict';

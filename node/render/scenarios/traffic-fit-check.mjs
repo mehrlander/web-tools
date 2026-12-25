@@ -10,8 +10,11 @@
 //
 // FIT_HEIGHTS lists the floor page heights to try (default 200,360,600);
 // FIT_SHOTS, a folder, saves a screenshot of each page at each height there.
-// Prints one `fit:` line of JSON per height and page, then `fit-summary:`.
+// Prints one `fit:` line of JSON per height and page, then `fit-summary:`, and
+// throws where one does not fit.
 // Not a node test: it needs the browser (node/README.md).
+//
+// test:browser: app/index.html --width 1280 --height 900
 
 import probe from './traffic-load-probe.mjs';
 
@@ -80,4 +83,5 @@ export default async (page) => {
   }
   const bad = results.filter(r => !r.floorFits || !r.areasScroll || !r.cued);
   console.log('fit-summary: ' + JSON.stringify({ checked: results.length, failing: bad.map(r => r.width + '/' + r.target + '/' + r.page) }));
+  if (bad.length) throw new Error('a list or its fade does not fit the panel: ' + bad.map(r => r.target + ' px, ' + r.page).join('; '));
 };
