@@ -20,7 +20,6 @@ app-routes.test.mjs
 app-view-address.test.mjs
   github 1, source 1
 app-view-inherit.test.mjs
-  lift 2, load 2, source 3
 assistant-mark.test.mjs
   load 1, source 2
 bake-injection.test.mjs
@@ -32,21 +31,19 @@ board-kit.test.mjs
   load 1
 bound-boolean-attrs.test.mjs
 branch-brief-address.test.mjs
-  alpine 1, github 1, wait 4
+  wait 2
 branch-brief-cards.test.mjs
-  alpine 1, github 1, load 2, wait 2
 branch-brief-groups.test.mjs
-  alpine 1, github 1, load 2, source 7, style 5, wait 16
+  style 5
 branch-brief-hosted.test.mjs
-  alpine 4, github 2, load 2, style 5, wait 18
+  alpine 1, github 2, style 5
 branch-brief-notes.test.mjs
-  alpine 2, github 1, load 2, wait 3
 branch-brief-subject.test.mjs
-  alpine 1, github 1, load 3, wait 11
+  wait 4
 branch-brief.test.mjs
-  github 14, load 1, wait 1
+  github 14, wait 1
 branch-status.test.mjs
-  github 7, load 2
+  github 7
 branch-strip-markup.test.mjs
   source 20
 branches-dated-sessions.test.mjs
@@ -62,7 +59,7 @@ bundle-selection.test.mjs
 call-answer.test.mjs
   load 2
 call-answers-unread.test.mjs
-  github 2, load 1
+  load 1
 call-buster.test.mjs
 calls-context.test.mjs
   github 2, wait 1
@@ -73,13 +70,12 @@ cdn-ref-newest.test.mjs
 chat-archive.test.mjs
   load 1
 chat-render-dense.test.mjs
-  load 2, style 9
+  style 9
 chat-render-exchanges.test.mjs
   load 1
 chat-render-raw-turns.test.mjs
-  load 2
 chat-render-wide-table.test.mjs
-  load 2, style 2
+  style 2
 checkout-setup.test.mjs
   repo 1, temp 1
 cite-links.test.mjs
@@ -140,7 +136,7 @@ dead-opacity.test.mjs
 deck-entry-parity.test.mjs
   load 1
 deck-find.test.mjs
-  layout 3, wait 2
+  layout 3
 deck-host.test.mjs
   source 3
 default-bundle.test.mjs
@@ -277,7 +273,7 @@ estate-unfiled.test.mjs
 fab-bindings.test.mjs
   load 2
 fab-bottom.test.mjs
-  alpine 1, style 6, wait 31
+  alpine 1, style 6, wait 25
 fab-capture.test.mjs
   alpine 2
 fab-clock-idle.test.mjs
@@ -287,11 +283,11 @@ fab-components.test.mjs
 fab-finds-page.test.mjs
   alpine 1, wait 15
 fab-floor-body.test.mjs
-  alpine 1, wait 5
+  wait 5
 fab-floor-branches.test.mjs
-  alpine 1, github 7, wait 8
+  github 7, wait 6
 fab-floor-dock.test.mjs
-  alpine 1, style 1, wait 10
+  style 1, wait 9
 fab-floor-lists.test.mjs
   alpine 1, layout 2, style 1, wait 14
 fab-guide.test.mjs
@@ -301,27 +297,26 @@ fab-inline-surface.test.mjs
 fab-kits.test.mjs
   alpine 2, load 3, wait 6
 fab-layers.test.mjs
-  alpine 1, wait 3
+  wait 2
 fab-link-drop.test.mjs
-  alpine 11, style 8, wait 17
+  style 8, wait 5
 fab-look-loops.test.mjs
-  alpine 2, wait 2
 fab-menu.test.mjs
-  alpine 7, github 1, load 5, source 10, style 3, wait 24
+  alpine 1, github 1, source 4, style 3, wait 13
 fab-newer.test.mjs
-  alpine 1, github 1, wait 2
+  github 1, wait 2
 fab-pad.test.mjs
-  alpine 1, style 1, wait 9
+  style 1, wait 5
 fab-page-pill.test.mjs
-  alpine 1, wait 6
+  wait 5
 fab-pages-review.test.mjs
-  alpine 1, github 1, load 3, wait 4
+  github 1, load 3, wait 3
 fab-prompts-page.test.mjs
   alpine 1, wait 12
 fab-questions-page.test.mjs
   alpine 1, style 1, wait 11
 fab-radial.test.mjs
-  alpine 2, source 3, style 5, wait 2
+  alpine 1, style 5, wait 1
 fab-search-page.test.mjs
   alpine 1, github 3, wait 2
 fab-select.test.mjs
@@ -333,15 +328,15 @@ fab-stage-page.test.mjs
 fab-subject-actions.test.mjs
   alpine 3, wait 1
 fab-text.test.mjs
-  alpine 6, github 1, source 16, wait 3
+  alpine 4, github 1, wait 1
 fab-threads-page.test.mjs
-  alpine 1, github 1, wait 12
+  github 1, wait 12
 fab-top-mode.test.mjs
   alpine 1, wait 1
 fab-toss.test.mjs
-  alpine 1, github 1, source 5, wait 2
+  github 1, wait 2
 fab-tuck.test.mjs
-  alpine 1, style 3, wait 6
+  style 3, wait 2
 failed-read-writes.test.mjs
   load 1
 failure-notes.test.mjs
@@ -364,11 +359,11 @@ finds.test.mjs
 floor-matter-address.test.mjs
   alpine 1, github 2, load 1, wait 5
 floor-new-destinations.test.mjs
-  alpine 1, github 1, load 4, style 2, wait 4
+  github 1, load 4, style 2, wait 3
 floor-parts.test.mjs
   alpine 1, github 4, wait 15
 floor-session.test.mjs
-  alpine 1, github 1, load 1, wait 4
+  github 1, load 1, wait 2
 generated-merge.test.mjs
   python 2, source 1, temp 1
 gh-ago.test.mjs
@@ -417,7 +412,7 @@ held-doc.test.mjs
 held-edits-span.test.mjs
   load 1
 held-records-unread.test.mjs
-  alpine 1, github 1, wait 2
+  alpine 1, github 1, wait 1
 here-page.test.mjs
   load 1, wait 1
 here-stored-size.test.mjs
@@ -468,7 +463,6 @@ list-facets.test.mjs
 list-filter.test.mjs
   layout 1
 lists-kit.test.mjs
-  load 1, python 1
 live-reads-kept.test.mjs
   temp 1
 load-timing.test.mjs
@@ -516,7 +510,7 @@ map-test-observations.test.mjs
 map-view-use-ref.test.mjs
   github 1
 map-view.test.mjs
-  alpine 8, github 3, load 3, source 5, wait 5
+  alpine 8, github 3, load 3, source 4, wait 5
 map-watch.test.mjs
   alpine 1, github 1, load 1
 mark-pad.test.mjs
@@ -524,34 +518,33 @@ mark-pad.test.mjs
 markdown-sanitize.test.mjs
   load 2
 matter-brief.test.mjs
-  alpine 1, wait 2
+  alpine 1, wait 1
 matter-docket.test.mjs
   github 2
 matter-shared-release.test.mjs
 matters-store.test.mjs
-  python 1, repo 1, source 2, temp 3
+  source 2
 md-diff.test.mjs
-  layout 1, load 1, style 4, wait 1
+  layout 1, style 4
 md-doc.test.mjs
   load 2, style 4
 md-edit.test.mjs
-  github 2, load 1
 md-history.test.mjs
-  github 1, load 1
+  github 1
 md-redline.test.mjs
-  load 1, style 7
+  style 7
 md-surface.test.mjs
-  layout 2, load 6, repo 1, temp 1
+  layout 2
 md-track.test.mjs
   load 1
 md-tracked-items.test.mjs
-  layout 2, load 1, style 2
+  layout 2, style 2
 md-tracked-matrix.test.mjs
-  layout 2, load 1
+  layout 2
 md-unwrap.test.mjs
   load 1
 md-variants.test.mjs
-  load 1, style 1, wait 1
+  style 1
 mention.test.mjs
   github 1, wait 1
 merge-gate.test.mjs
@@ -620,13 +613,13 @@ progress-digest.test.mjs
 prompt-link.test.mjs
 proposition-caption.test.mjs
 propositions.test.mjs
-  github 1, load 2, python 3, repo 1, source 1, temp 3
+  github 1, load 2, python 3, source 1, temp 1
 public-browse.test.mjs
   github 1, wait 4
 python-ls-files-z.test.mjs
   python 1, repo 1, temp 1
 quick-find.test.mjs
-  github 4, wait 2
+  github 4
 range-notes-kit.test.mjs
   load 1
 reach-figures.test.mjs
@@ -744,23 +737,20 @@ sessions-refresh-and-graphql.test.mjs
 sheet-modal.test.mjs
   load 1, style 2
 shell-app-view-identity.test.mjs
-  github 1, source 6
 shell-app-view-mark.test.mjs
-  load 1, source 8
+  source 1
 shell-branch-addresses.test.mjs
-  github 1, load 1, source 2
+  github 1
 shell-errands.test.mjs
   source 2
 shell-freshness.test.mjs
   github 1
 shell-full-app.test.mjs
-  github 1, source 3
 shell-hidden.test.mjs
-  github 1
 shell-intake.test.mjs
-  github 1, source 2
+  github 1
 shell-leave.test.mjs
-  load 1, source 4
+  source 2
 shell-panes.test.mjs
   load 2
 shell-powershell-intake.test.mjs
@@ -880,27 +870,21 @@ tools-view.test.mjs
 topic-context.test.mjs
   repo 2
 toss-address-guard.test.mjs
-  lift 1
 toss-blob-url.test.mjs
-  lift 1
 toss-fragment.test.mjs
   load 4, source 4
 toss-inline-deps.test.mjs
-  lift 1
 toss-inline-viewer.test.mjs
   layout 2, load 1, wait 2
 toss-lib-ref.test.mjs
-  lift 1
 toss-load-focus.test.mjs
   load 1
 toss-look.test.mjs
-  source 2
 toss-ref-channels.test.mjs
-  lift 1
 toss-top-launcher.test.mjs
   load 2
 toss-top-mode.test.mjs
-  lift 1, load 1, source 3, wait 1
+  load 1, wait 1
 traffic-callers.test.mjs
   github 1, load 3
 traffic.test.mjs

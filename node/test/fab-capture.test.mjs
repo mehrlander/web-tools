@@ -6,7 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
@@ -44,7 +44,8 @@ test('captureData serializes the collected state with honest fidelity', () => {
   const c = fab.captureData();
   assert.equal(c.capture, 'fab/1');
   assert.equal(c.mode, 'top-level', 'outside a toss the mode says so');
-  assert.ok(c.at && c.address !== undefined);
+  assert.ok(c.at);
+  assert.equal(c.address, window.location.href);
 
   // The console buffer rides whole, including lines from before the mount:
   // this is what lets a capture answer whether a GraphQL query rejected.
@@ -84,6 +85,8 @@ test('Peek opens with three verbs on the picked element: Note, Copy page and PNG
   assert.equal([...open.items].some(i => i.key === 'region'), false, 'no Region take in the Open group');
   const calls = [];
   window.Peek = { enabled: false, enable: (o) => calls.push(o), disable: () => {}, wrap: (el) => '<!doctype html><p>' + el.tagName + '</p>' };
+  fab.open = true;
+  fab._narrow = () => false;   // a phone's floor panel closes the drawer itself
   await fab.openPeek();
   assert.equal(calls.length, 1, 'Peek was armed once');
   assert.equal(calls[0].doc, window.document, 'aimed at this document outside a toss');
@@ -168,7 +171,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
   fab.open = true;
   try {
     const handle = await fab.openTakeDeck();
-    await tick(2);
+    await until(() => handle.slide.querySelector('pre'), 'the HTML');
     assert.equal(handle.options.count, fab.takeDeckItems.length);
     assert.ok(handle.options.count >= 8, 'the deck includes copy, open, image, and save outputs');
     assert.deepEqual(['Copy', 'Open', 'Image', 'Save'].map(group =>
@@ -180,9 +183,8 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     assert.equal(handle.options.slideScroll, false, 'the raw content owns its vertical scroll');
     assert.match(handle.slide.querySelector('pre').textContent, /<!doctype html>/,
       'a small HTML closure loads as the first slide without another tap');
-    assert.doesNotMatch(handle.slide.textContent, /Load HTML/);
-    assert.doesNotMatch(handle.slide.textContent, /Made when chosen|Copies to the clipboard/,
-      'the slide is no longer an explanatory card');
+    assert.equal(handle.slide.textContent, handle.slide.querySelector('pre').textContent,
+      'and nothing else is on the slide');
     assert.equal(header.title, 'HTML', 'the header starts on the active output');
     assert.match(header.subtitle, /^1K HTML \u00b7 /);
     assert.equal(header.icon, 'ph-code');
@@ -203,7 +205,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     handle.options.render(captureAt, captureSlide);
     assert.match(captureSlide.querySelector('pre').textContent, /"capture": "fab\/1"/,
       'Capture is its concrete JSON with no presentation wrapper');
-    assert.doesNotMatch(captureSlide.textContent, /Available now/);
+    assert.equal(captureSlide.textContent, captureSlide.querySelector('pre').textContent);
 
     const stageAt = fab.takeDeckItems.findIndex(a => a.key === 'stage');
     handle.setActive(stageAt);
@@ -223,7 +225,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     handle.options.render(briefAt, briefSlide);
     assert.match(briefSlide.textContent, /Load LLM brief/);
     briefSlide.querySelector('button').click();
-    await tick(2);
+    await until(() => briefSlide.querySelector('pre'), 'the brief');
     assert.equal(briefSlide.querySelector('pre').textContent, '# raw LLM brief');
     assert.equal(header.actions[0].title, 'Copy LLM brief');
 
@@ -234,7 +236,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     handle.options.render(archiveAt, archiveSlide);
     assert.match(archiveSlide.textContent, /Load Zip contents/);
     archiveSlide.querySelector('button').click();
-    await tick(2);
+    await until(() => archiveSlide.querySelector('pre'), 'the zip contents');
     assert.match(archiveSlide.querySelector('pre').textContent, /example-export\.zip/);
     assert.match(archiveSlide.textContent, /pages\/example\.html/);
     assert.match(header.actions[0].title, /^Download example-export\.zip$/);
@@ -246,7 +248,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     handle.options.render(imageAt, imageSlide);
     assert.match(imageSlide.textContent, /Render visible view/);
     imageSlide.querySelector('button').click();
-    await tick(2);
+    await until(() => imageSlide.querySelector('img'), 'the image');
     assert.equal(imageSlide.querySelector('img').src, 'blob:take-image',
       'the rendered image replaces its Load button in this slide');
     assert.equal(header.actions[0].title, 'Download PNG');
@@ -334,10 +336,13 @@ test('the takes preview view and page DOM screenshots in the house deck, and Pee
   const png = [...calls[0].verbs].find(v => v.label === 'PNG');
   assert.ok(png, 'Peek carries the PNG verb');
   window.Peek.enabled = true;
-  await png.run(window.document.body);
+  const shown = previews.length, run = png.run(window.document.body);
+  await until(() => previews.length > shown, 'the preview');
+  await tick(1);
+  assert.equal(peekDisabled, true, 'Peek is put away as the preview opens, so the image is what the reader sees');
+  await run;
   assert.equal(captures.at(-1).o.mode, 'element', 'the picker captures the chosen element');
   assert.equal(previews.at(-1).options.title, 'Selected region');
-  assert.equal(peekDisabled, true, 'the picker gets out of the way before the takeover is shown');
 });
 
 test('Peek\'s Note quotes the element\'s text into the page note composer (fab-ring-notes-onlgdp questions 3 to 5)', async () => {

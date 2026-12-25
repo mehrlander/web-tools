@@ -93,6 +93,20 @@ test('fakeClock runs a page timer at its time and not before, with until still o
   await until(() => true);
 });
 
+test('fakeClock runs a page frame too, and leaves the frames after it running', async (t) => {
+  const ran = [], frame = (name) => window.requestAnimationFrame(() => ran.push(name));
+  await t.test('faked', async (inner) => {
+    const time = fakeClock(inner, window);
+    frame('under');
+    window.cancelAnimationFrame(frame('cancelled'));
+    await time.advance(20);
+    assert.deepEqual(ran, ['under']);
+    frame('left waiting');
+  });
+  frame('after');
+  await until(() => ran.includes('after'), 'a frame after the fake clock');
+});
+
 test('fakeLayout calls an element drawn only while it and what holds it are shown', () => {
   const { shown } = fakeLayout(window, { width: 400 });
   const box = window.document.createElement('section');

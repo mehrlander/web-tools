@@ -7,22 +7,17 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, mount } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
-const Alpine = await startAlpine(window, [
+await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/traffic.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 async function mountFab(path = 'pages/branch.html') {
-  const host = doc.createElement('div');
-  host.innerHTML = `<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="${path}"></div>`;
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+  const { el: host, data: d } = await mount(window, `<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="${path}"></div>`);
   for (const k of ['loadPages', 'loadStanding', 'loadRecent', 'loadFloorFinds', 'loadFloorBranches']) d[k] = async () => {};
   return { d, host };
 }
@@ -133,8 +128,8 @@ test('the page\'s page carries no traffic line: the floor\'s own Traffic pill ho
     d.openFloor('branches'); await tick(3);
     const page = host.querySelector('[data-fab-floor-page="branches"]');
     assert.ok(page);
-    assert.equal(page.querySelector('[data-fab-floor-traffic]'), null, 'no one-line readout on the page\'s page');
+    assert.doesNotMatch(page.textContent, /\b\d[\d.,]*\s*(calls?|requests?|[kM]?B)\b/i, 'no one-line readout on the page\'s page');
     assert.ok(host.querySelector('[data-fab-bottom-tabs] [data-fab-bottom-traffic]'), 'the Traffic pill is on the same strip');
-    assert.equal(d.openTrafficTab, undefined, 'and nothing on the page sends the reader to the sidebar for it');
+    assert.equal(page.querySelector('[data-fab-bottom-traffic]'), null, 'and no second way to it on the page');
   } finally { host.remove(); }
 });

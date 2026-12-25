@@ -26,7 +26,9 @@ import { repoRoot } from '../repo-root.mjs';
 
 // The names of the cases that failed, and whether the file passed.
 function runTest(root, test) {
-  const env = { ...process.env };
+  // Python knows its compiled copy of a file by size and second, so one kept from
+  // a break would outlive a quick repair of the same length.
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
   delete env.NODE_TEST_CONTEXT;   // so a test of this file can call it
   const r = spawnSync(process.execPath, ['--require', path.join(repoRoot, 'node/test/runtime-command.cjs'), '--test', '--test-reporter=tap', test],
     { cwd: root, env, encoding: 'utf8', timeout: 300000, maxBuffer: 1 << 28, windowsHide: true });

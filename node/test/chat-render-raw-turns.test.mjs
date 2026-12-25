@@ -12,26 +12,16 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot, makeWindow, until } from './bootstrap.mjs';
+import { runLib, makeWindow, until } from './bootstrap.mjs';
 
 const { window } = makeWindow();
-// chat-render dereferences `marked` bare, so the stub goes on the global the
-// module body actually reaches. It records what it was handed: these tests
+// The stub records what it was handed: these tests
 // assert which turns reach markdown, not what marked does with them.
 const marked = { lexer: () => [], parser: () => '', parse: () => '' };
-globalThis.marked = window.marked = marked;
-// openTranscript dereferences addEventListener/removeEventListener/history bare
-// too (it locks background scroll and pushes a history entry so the phone back
-// button dismisses it). Point them at the jsdom realm.
-for (const k of ['addEventListener', 'removeEventListener', 'history', 'location'])
-  globalThis[k] = typeof window[k] === 'function' ? window[k].bind(window) : window[k];
+window.marked = marked;
 // The deck and the takeover moved to swipe-deck.js, which chat-render now
 // delegates to; openTranscript throws without it, on purpose.
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))(window, window.document);
-globalThis.swipeDeck = window.swipeDeck;
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/chat-render.js'), 'utf8'))(window, window.document);
+runLib(window, 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js');
 const cr = window.chatRender;
 
 const PASTE = ['// COA', 'let', ...Array.from({ length: 400 }, (_, i) => `    Step${i} = Table.SelectRows(Source, each [n] = ${i}),`)].join('\n');
