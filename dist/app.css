@@ -14080,6 +14080,9 @@
     }
   }
   @media (width >= 80rem) {
+    .xl\:inline {
+      display: inline;
+    }
     .xl\:max-h-\[34rem\] {
       max-height: 34rem;
     }
