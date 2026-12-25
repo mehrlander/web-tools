@@ -517,7 +517,11 @@ class GH {
   static async failure(res, url, name = 'GitHub Error') {
     const limit = res.headers?.get?.('x-ratelimit-remaining');
     let detail = '';
-    try { detail = (await res.json())?.message || ''; } catch {}
+    try {
+ 
+      const { message, errors } = await res.json();
+      detail = [message, ...(errors || []).map((x) => x.message || [x.field, x.code].join(' '))].filter(Boolean).join(': ');
+    } catch {}
     try { window.__noteApiError?.(url, res.status, detail); } catch {}
     return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
       { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });
@@ -588,7 +592,8 @@ class GH {
   async bytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     opts = rest;
-    const data = await this.req(`contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
+    const ref = at || this.readRef(path);
+    const data = await this.req(`contents/${GH.path(path)}${ref ? '?ref=' + encodeURIComponent(ref) : ''}`, opts);
     if (Array.isArray(data)) throw new Error('Path is a directory');
 
  
@@ -602,9 +607,15 @@ class GH {
 
  
     const { cache, ...blobOpts } = opts;
-    const bytes = data.content
-      ? GH.decodeBytes(data.content)
-      : await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);
+    let bytes = GH.decodeBytes(data.content);
+    if (!bytes.length && data.size !== 0) {
+      const size = (data.size / 1048576).toFixed(1) + ' MB';
+      if (!data.sha) throw new Error(`File too large for the Contents API (${size}), and no blob sha to read it by`);
+      bytes = await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);
+ 
+
+      if (!bytes.length && data.size) throw new Error(`File too large to read through the API (${size})`);
+    }
     return {
       bytes,
       sha: data.sha,
@@ -667,7 +678,11 @@ class GH {
     const path = `git/blobs/${sha}`;
     const res = await this._send(`https://api.github.com/repos/${this.repo}/${path}?media=raw`, path, 'GET',
       { ...opts, headers: { ...this.headers, Accept: 'application/vnd.github.raw+json' } }, true);
-    if (!res.ok || typeof res.arrayBuffer !== 'function') return GH.decodeBytes((await this.req(path, opts)).content);
+    if (!res.ok || typeof res.arrayBuffer !== 'function') {
+      const blob = await this.req(path, opts);
+      if (blob.content && blob.encoding && blob.encoding !== 'base64') throw new Error(`Blob came back as ${blob.encoding}, not base64`);
+      return GH.decodeBytes(blob.content);
+    }
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (/^application\/json\b/i.test(String(res.headers?.get?.('content-type') || ''))) {
       try {
@@ -2980,6 +2995,10 @@ window.copy.legacy = copyLegacy\n\
     return { defaultBranch: repo.defaultBranchRef?.name || '', defaultOid: repo.defaultBranchRef?.target?.file?.oid || null,\n\
       branches: newestFirst(nodes.map(n => ({ ...branchRow(n), fileOid: n.target?.file?.oid || null }))) };\n\
   };\n\
+\n\
+ \n\
+  proto.tags = async function(per = 100) { return this.req(`tags?per_page=${per}`); };\n\
+  proto.commit = async function(sha) { return this.req(`commits/${sha}`); };\n\
 \n\
   proto.compare = async function(base, head) {\n\
     return this.req(`compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);\n\

@@ -84,6 +84,23 @@ test('a file name with # or ? or a space is asked for whole, and a plain one as 
   assert.ok(asked.includes(base + at + '?ref=claude%2Fx&media=raw'));
 });
 
+test('a file GitHub gives no bytes for is refused, and an empty one costs one read', async () => {
+  const gh = new GH({ repo: 'o/r' });
+  let asked = 0, file = { content: '', sha: 's', size: 200_000_000 };
+  await withFetch(async (url) => { asked++; return ok(/blobs/.test(url) ? { content: '', encoding: 'none' } : file); }, async () => {
+    await assert.rejects(() => gh.get('huge.bin'), /too large to read through the API \(190\.7 MB\)/);
+    file = { content: '', sha: 'e', size: 0 }; asked = 0;
+    assert.equal((await gh.get('empty.txt')).text, '');
+    assert.equal(asked, 1);
+  });
+});
+
+test('a refusal carries which field GitHub refused', async () => {
+  const no = { ok: false, status: 422, headers: { get: () => null }, json: async () => ({ message: 'Validation Failed', errors: [{ field: 'base', code: 'invalid' }] }) };
+  await withFetch(async () => no, () => assert.rejects(() => new GH({ repo: 'o/r' }).req('pulls', { method: 'POST' }),
+    (e) => e.detail === 'Validation Failed: base invalid' && e.message.includes(e.detail)));
+});
+
 test('a tree GitHub cut short says so on the list', async () => {
   const tree = [{ type: 'blob', path: 'a', size: 1 }, { type: 'tree', path: 'd' }];
   for (const truncated of [true, false]) {

@@ -527,7 +527,11 @@ class GH {
   static async failure(res, url, name = 'GitHub Error') {
     const limit = res.headers?.get?.('x-ratelimit-remaining');
     let detail = '';
-    try { detail = (await res.json())?.message || ''; } catch {}
+    try {
+ 
+      const { message, errors } = await res.json();
+      detail = [message, ...(errors || []).map((x) => x.message || [x.field, x.code].join(' '))].filter(Boolean).join(': ');
+    } catch {}
     try { window.__noteApiError?.(url, res.status, detail); } catch {}
     return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
       { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });
@@ -598,7 +602,8 @@ class GH {
   async bytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     opts = rest;
-    const data = await this.req(`contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
+    const ref = at || this.readRef(path);
+    const data = await this.req(`contents/${GH.path(path)}${ref ? '?ref=' + encodeURIComponent(ref) : ''}`, opts);
     if (Array.isArray(data)) throw new Error('Path is a directory');
 
  
@@ -612,9 +617,15 @@ class GH {
 
  
     const { cache, ...blobOpts } = opts;
-    const bytes = data.content
-      ? GH.decodeBytes(data.content)
-      : await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);
+    let bytes = GH.decodeBytes(data.content);
+    if (!bytes.length && data.size !== 0) {
+      const size = (data.size / 1048576).toFixed(1) + ' MB';
+      if (!data.sha) throw new Error(`File too large for the Contents API (${size}), and no blob sha to read it by`);
+      bytes = await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);
+ 
+
+      if (!bytes.length && data.size) throw new Error(`File too large to read through the API (${size})`);
+    }
     return {
       bytes,
       sha: data.sha,
@@ -677,7 +688,11 @@ class GH {
     const path = `git/blobs/${sha}`;
     const res = await this._send(`https://api.github.com/repos/${this.repo}/${path}?media=raw`, path, 'GET',
       { ...opts, headers: { ...this.headers, Accept: 'application/vnd.github.raw+json' } }, true);
-    if (!res.ok || typeof res.arrayBuffer !== 'function') return GH.decodeBytes((await this.req(path, opts)).content);
+    if (!res.ok || typeof res.arrayBuffer !== 'function') {
+      const blob = await this.req(path, opts);
+      if (blob.content && blob.encoding && blob.encoding !== 'base64') throw new Error(`Blob came back as ${blob.encoding}, not base64`);
+      return GH.decodeBytes(blob.content);
+    }
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (/^application\/json\b/i.test(String(res.headers?.get?.('content-type') || ''))) {
       try {
@@ -108297,6 +108312,10 @@ return (async () => {\n\
       branches: newestFirst(nodes.map(n => ({ ...branchRow(n), fileOid: n.target?.file?.oid || null }))) };\n\
   };\n\
 \n\
+ \n\
+  proto.tags = async function(per = 100) { return this.req(`tags?per_page=${per}`); };\n\
+  proto.commit = async function(sha) { return this.req(`commits/${sha}`); };\n\
+\n\
   proto.compare = async function(base, head) {\n\
     return this.req(`compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);\n\
   };\n\
@@ -108636,57 +108655,22 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-  const proto = window.GH.prototype;\n\
-  const encodePath = (value) => String(value).split('/').map(encodeURIComponent).join('/');\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
  \n\
 \n\
 \n\
  \n\
  \n\
  \n\
+\n\
+\n\
+ \n\
+\n\
+  const GH = window.GH, proto = GH.prototype, encodePath = GH.path;\n\
+\n\
 \n\
   proto.getRaw = async function(path, opts = {}) {\n\
-    const q = this.ref ? `?ref=${encodeURIComponent(this.ref)}` : '';\n\
-    const data = await this.req(`contents/${encodePath(path)}${q}`, opts);\n\
-    if (Array.isArray(data)) throw new Error('Path is a directory');\n\
-    const content = (data.content || '').replace(/\\s/g, '');\n\
-    if (content || !data.size) return { content, sha: data.sha, size: data.size };\n\
-    if (!data.sha) {\n\
-      throw new Error(`File too large for the Contents API (${window.Traffic.fmtBytes(data.size)}), and no blob sha to read it by`);\n\
-    }\n\
-    const blob = await this.req(`git/blobs/${data.sha}`);\n\
-    const big = (blob && blob.content || '').replace(/\\s/g, '');\n\
-    if (!big) {\n\
-      throw new Error(`File too large to read through the API (${window.Traffic.fmtBytes(data.size)})`);\n\
-    }\n\
-    if (blob.encoding && blob.encoding !== 'base64') {\n\
-      throw new Error(`Blob came back as ${blob.encoding}, not base64`);\n\
-    }\n\
-    return { content: big, sha: data.sha, size: data.size };\n\
+    const f = await this.bytes(path, { ...opts, ref: this.ref });\n\
+    return { content: GH.toBase64(f.bytes), sha: f.sha, size: f.size };\n\
   };\n\
 \n\
 \n\
@@ -108711,7 +108695,7 @@ return (async () => {\n\
       let sha;\n\
       try {\n\
         if (branch) this.ref = branch;\n\
-        sha = (await this.getRaw(path, GH_FRESH())).sha;\n\
+        sha = (await this.getRaw(path, GH.FRESH)).sha;\n\
       } finally {\n\
         this._ref = prevRef; this._pinned = prevPinned; this._pathsOnly = prevPaths;\n\
       }\n\
@@ -108817,13 +108801,10 @@ return (async () => {\n\
       opts.onProgress?.(i + 1, files.length, f.path, 'ok');\n\
     }\n\
 \n\
+\n\
  \n\
-    let tip = null;\n\
-    try {\n\
-      tip = await this.req('git/ref/heads/' + branchPath, GH_FRESH());\n\
-    } catch (e) {\n\
-      if (!opts.createBranchIfAbsent) throw e;\n\
-    }\n\
+    const readTip = () => this.req('git/ref/heads/' + branchPath, GH.FRESH);\n\
+    let tip = opts.createBranchIfAbsent ? await GH.found(readTip()) : await readTip();\n\
 \n\
 \n\
  \n\
@@ -108854,7 +108835,7 @@ return (async () => {\n\
       }\n\
 \n\
       const head = await this.req('git/commits/' + parent);\n\
-      const baseTree = opts.baseTree || (head && head.tree && head.tree.sha);\n\
+      const baseTree = head?.tree?.sha;\n\
       if (!baseTree) throw new Error(`commit ${parent} carries no tree`);\n\
 \n\
  \n\
@@ -108877,7 +108858,7 @@ return (async () => {\n\
         body: JSON.stringify({\n\
           message: opts.message || `Add ${files.length} file${files.length === 1 ? '' : 's'}`,\n\
           tree: built.sha,\n\
-          parents: opts.parents || [parent],\n\
+          parents: [parent],\n\
         }),\n\
       });\n\
 \n\
@@ -108896,16 +108877,10 @@ return (async () => {\n\
  \n\
 \n\
         if (e.status !== 422 || attempt >= TRIES || opts.requireBaseCommit) throw e;\n\
-        tip = await this.req('git/ref/heads/' + branchPath, GH_FRESH());\n\
+        tip = await readTip();\n\
       }\n\
     }\n\
   };\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-  const GH_FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
 \n\
  \n\
 \n\
@@ -108939,8 +108914,8 @@ return (async () => {\n\
       });\n\
       return { branch, sha, created: true };\n\
     } catch (e) {\n\
-\n\
-      if (e.status !== 422) throw e;\n\
+ \n\
+      if (e.status !== 422 || !/already exists/i.test(e.message)) throw e;\n\
       return { branch, sha, created: false };\n\
     }\n\
   };\n\
@@ -108956,17 +108931,13 @@ return (async () => {\n\
         body: JSON.stringify({ title, head, base: target, body: body || '', draft }),\n\
       });\n\
     } catch (e) {\n\
-      if (e.status === 422) {\n\
 \n\
-        try {\n\
-          const owner = (this.repo || '').split('/')[0];\n\
-          const query = owner ? `pulls?head=${encodeURIComponent(owner + ':' + head)}&state=all` : 'pulls?state=all';\n\
-          const list = await this.req(query);\n\
-          if (Array.isArray(list)) {\n\
-            const found = list.find(p => p.head && p.head.ref === head) || list[0];\n\
-            if (found) return { ...found, created: false, alreadyExists: true };\n\
-          }\n\
-        } catch {}\n\
+\n\
+      if (e.status === 422 && /already exists/i.test(e.message)) {\n\
+        const open = await this.req(`pulls?state=open&head=${encodeURIComponent(this.repo.split('/')[0] + ':' + head)}`, GH.FRESH)\n\
+          .catch(x => window.__note?.(x, { where: 'gh-transfer.js', why: 'The open pull request of ' + head + ' is not named' }));\n\
+        const found = open?.find(p => p.head?.ref === head);\n\
+        if (found) return { ...found, created: false, alreadyExists: true };\n\
       }\n\
       throw e;\n\
     }\n\
