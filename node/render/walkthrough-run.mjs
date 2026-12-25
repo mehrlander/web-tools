@@ -297,7 +297,7 @@ function readCard() {
     go: !!dock.querySelector('[data-go-page]'),
     // The last is how a kit older than 2026-12-10 says it.
     missing: lost || /^Not on this page/.test(text('[data-say]')) || [...dock.querySelectorAll('button[data-go]')].some(b => /^Go to step/.test(b.getAttribute('aria-label') || '')),
-    hidden: /^Hidden on this page|, but it is hidden\.$/.test(text('[data-say]')),
+    hidden: /^Hidden on this page|, but it is hidden[.;]/.test(text('[data-say]')),
     searching: lost && !failed,
     marked: !!halo && halo.style.display !== 'none' && halo.style.visibility !== 'hidden' && !dock.querySelector('[data-mark]')?.dataset.away,
     away: dock.querySelector('[data-mark]')?.dataset.away || '',
