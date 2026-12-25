@@ -38,7 +38,8 @@ test('a page with no boot block gives nothing', () => {
 test('the boot requests them once gh-auth.js has loaded, and never waits on them', () => {
   const at = boot.indexOf("if (step.path === 'gh-auth.js')"), block = boot.slice(at, at + 500);
   assert.match(block, /pageLoads\(document\)/);
-  assert.match(block, /gh\.get\(gh\.loadBase \+ p\)\.catch\(\(\) => \{\}\)/);
+  // `run`, or a pre-build whose files carry no comments would leave each to the network.
+  assert.match(block, /gh\.get\(gh\.loadBase \+ p, \{ run: true \}\)\.catch\(\(\) => \{\}\)/);
 });
 
 test('every path it reads from a page here is a file under lib/', () => {
