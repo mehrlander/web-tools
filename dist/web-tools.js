@@ -108462,8 +108462,7 @@ ${CARD}\n\
 \n\
 \n\
       answered(c, entry) {\n\
-        const x = this.calls.find((k) => k.id === c.id);\n\
-        if (!x) return;\n\
+        const x = this.calls.find((k) => k.id === c.id) || c;\n\
         x.answers = [...(x.answers || []), entry]; x.open = false;\n\
         this.syncCount();\n\
       },\n\
