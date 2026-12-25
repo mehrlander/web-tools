@@ -143,7 +143,7 @@ for (const [file, name, id, method] of [
   ['stage.js', 'stager', 'stage', 'rebuild'],
   ['local-work.js', 'localWork', 'page', 'load'],
 ]) test(file + ' declares its re-read on mount' + (name === 'stager' ? '' : ' and forgets it on unmount'), async () => {
-  const { c, calls, D } = component(file, name, ['sync-status', 'map-ui']);
+  const { c, calls, D } = component(file, name, ['sync-status', 'map-ui', 'stage-link', 'stage-intake']);
   await c.init();
   const [r, ...more] = D.get(id).refresh;
   assert.deepEqual([r.kind, more.length], ['re-read', 0]);

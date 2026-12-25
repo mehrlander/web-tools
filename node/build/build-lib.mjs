@@ -67,7 +67,7 @@ const components = allJs.filter(p => p.startsWith('alpineComponents/'));
 // registers is asked for (registrations.mjs, lib/build.js `defer`), and the
 // Map's and the floor panel's parts are left to their host, which loads each on
 // first show.
-const booted = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js'];
+const booted = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/stage-link.js', 'kits/stage-intake.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js'];
 const bootKits = manifest(cache['lib/gh-boot.js']);
 const reads = new Map([...bootKits, ...booted].map(rel => [rel, registers(cache['lib/' + rel])]));
 const extraBoot = booted.filter(p => !reads.get(p).part);
