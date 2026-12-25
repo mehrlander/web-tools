@@ -8,8 +8,8 @@ import { repoRoot } from '../repo-root.mjs';
 import { splitList } from '../build/registries-load.mjs';
 import { deriveComponents, mountTest } from '../build/components-index.mjs';
 
-// The rows as the generator makes them now; derived-artifacts.test.mjs holds
-// the committed docs/components.csv to the same.
+// The rows as the generator makes them now; the committed docs/components.csv
+// is written on main only.
 const rows = deriveComponents(repoRoot).map(r => ({
   ...r,
   names: splitList(r.names).filter(Boolean),

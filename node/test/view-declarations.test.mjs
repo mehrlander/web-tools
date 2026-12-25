@@ -16,17 +16,18 @@ const boot = (...files) => runLib(makeWindow().window, ...files);
 
 // One component's data object, off the page: its element is never attached, so
 // no template is drawn, and every method but init and destroy only records its
-// name. What is left is what the component declares, and what it calls on a re-read.
-function component(file, name, kits = []) {
+// name, unless `real` names it. What is left is what the component declares, and
+// what it calls on a re-read.
+function component(file, name, kits = [], { real = [], opts } = {}) {
   const { window } = makeWindow();
   const factories = {}, calls = [];
   window.Alpine = global.Alpine = { data: (n, f) => { factories[n] = f; }, $data: () => null, store: () => ({}) };
   window.gh = { load: async () => {} };
   for (const f of ['kits/view-declarations.js', ...kits.map(k => 'kits/' + k + '.js'), 'alpineComponents/' + file]) window.eval(src('lib/' + f));
   window.document.dispatchEvent(new window.Event('alpine:init'));
-  const c = factories[name](), own = Object.getOwnPropertyDescriptors(c);
+  const c = factories[name](opts), own = Object.getOwnPropertyDescriptors(c);
   for (const [k, d] of Object.entries(own))
-    if (typeof d.value === 'function' && !['init', 'destroy'].includes(k)) c[k] = (...a) => { calls.push(k); return a[0]; };
+    if (typeof d.value === 'function' && !['init', 'destroy', ...real].includes(k)) c[k] = (...a) => { calls.push(k); return a[0]; };
   c.$el = c.$root = window.document.createElement('div');
   c.$nextTick = c.$watch = () => {};
   return { c, own, calls, window, D: window.ViewDeclarations };
@@ -192,22 +193,26 @@ test('the app\'s own key handling leaves Ctrl or Cmd+R to the kit', () => {
   }
 });
 
-test('the Map declares a re-read that remounts it with fresh reads', async (t) => {
-  const { c, D, window } = component('map.js', 'map', ['map-ui', 'map-deck', 'map-patterns']);
-  const { shell, win } = makeShell();
+test('the Map declares a re-read that remounts it with fresh reads, and an open Context section one of its own', async () => {
+  const map = opts => component('map.js', 'map', ['map-ui', 'map-deck', 'map-patterns'], { real: ['declareReread', 'reread'], opts });
+  const { c, D, window } = map();
   const steps = [];
-  let seen = true;
-  Object.defineProperty(shell, 'mapSeen', { get: () => seen, set: v => { seen = v; steps.push(v); } });
-  const frame = global.requestAnimationFrame;
-  t.after(() => { global.requestAnimationFrame = frame; });
-  global.requestAnimationFrame = f => { steps.push('frame'); return frame(f); };
-  win.GH = { freshFor: ms => steps.push(ms > 0 && 'fresh') };
-  window.__app = shell;
+  window.GH = { freshFor: ms => steps.push(ms > 0 && 'fresh') };
+  Object.assign(window.Alpine, { destroyTree: el => steps.push(el === c.$root && 'down'), initTree: el => steps.push(el === c.$root && 'up') });
+  window.__app = {};
   c.init();
   D.current = () => 'map';
   assert.equal(D.defaultRefresh().label, 'Re-read this tab');
   await D.defaultRefresh().run();
-  assert.deepEqual(steps, ['fresh', false, 'frame', true]);
+  assert.deepEqual(steps, ['fresh', 'down', 'up']);
+
+  const { c: section, D: views, window: page } = map({ host: 'docs' });
+  page.__app = { docsTab: 'growth' };
+  section.init();
+  assert.deepEqual([...views.get('docs').refresh.map(r => r.label)], ['Re-read this section']);
+  page.__app.docsTab = '';
+  section.declareReread();
+  assert.equal(views.get('docs').refresh.length, 0, 'the document list declares its own');
 });
 
 test('no code file calls the app a shell on window', () => {

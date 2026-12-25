@@ -510,7 +510,7 @@ map-test-observations.test.mjs
 map-view-use-ref.test.mjs
   github 1
 map-view.test.mjs
-  alpine 8, github 3, load 3, source 5, wait 5
+  alpine 8, github 3, load 3, source 4, wait 5
 map-watch.test.mjs
   alpine 1, github 1, load 1
 mark-pad.test.mjs

@@ -9,6 +9,7 @@
 // #map component (null where the page has none), `asked` records every GH read,
 // and setting `docReads` serves state/doc-reads.json from then on.
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { tick, repoRoot } from './bootstrap.mjs';
@@ -65,6 +66,11 @@ export async function mountMap(window, Alpine) {
       if (existsSync(path.join(repoRoot, p))) return { text: read(p) };
       throw Object.assign(new Error('404'), { status: 404 });
     }
+    // The tree a document's links are checked against.
+    async req(p) {
+      if (p.startsWith('git/trees/')) return { tree: execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' }).split('\0').filter(Boolean).map(path => ({ path, type: 'blob' })) };
+      throw Object.assign(new Error('404'), { status: 404 });
+    }
   };
   // No window.__app in the test, so hasToken() is falsy and the token-gated
   // adoption probe never runs; only the public set half loads.
@@ -79,7 +85,8 @@ export async function mountMap(window, Alpine) {
   // Standing equipment after repo-address, as in gh-boot: setOwner reads its
   // placement rule (LinkRoute.place).
   new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8'))();
-  new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/work-declarations.js'), 'utf8'))();
+  for (const kit of ['work-declarations', 'doc-kinds', 'source-peek', 'guide-render', 'md-doc'])
+    new window.Function(readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))();
   loadMap(window);
   Alpine.start();
   await tick(3);
