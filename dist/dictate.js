@@ -2380,7 +2380,7 @@ return (async () => {\n\
   // 'loading' before a module script runs. The notice stands above the page and\n\
   // replaces nothing.\n\
   let started = false, notice = null;\n\
-  document.addEventListener('alpine:initialized', () => { started = true; });\n\
+  window.document?.addEventListener('alpine:initialized', () => { started = true; });\n\
   const bootFailed = (reason) => {\n\
     if (notice || promptShown || handedOff) return;\n\
     if (!document.body) { document.addEventListener('DOMContentLoaded', () => bootFailed(reason), { once: true }); return; }\n\

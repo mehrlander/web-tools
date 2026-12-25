@@ -2808,7 +2808,7 @@ window.copy.text = (text) => {\n\
  \n\
  \n\
   let started = false, notice = null;\n\
-  document.addEventListener('alpine:initialized', () => { started = true; });\n\
+  window.document?.addEventListener('alpine:initialized', () => { started = true; });\n\
   const bootFailed = (reason) => {\n\
     if (notice || promptShown || handedOff) return;\n\
     if (!document.body) { document.addEventListener('DOMContentLoaded', () => bootFailed(reason), { once: true }); return; }\n\
