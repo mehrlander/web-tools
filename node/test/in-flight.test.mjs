@@ -160,7 +160,7 @@ test('every branch is classified exactly once', () => {
 
 // ── claim reconciliation ────────────────────────────────────────────────────
 
-test('the origin/HEAD symref counts as landed, not as an unrelated branch', () => {
+test('the origin/HEAD symref is not a branch, so nothing counts it', () => {
   const d = mkdtempSync(path.join(tmpdir(), 'inflight-symref-'));
   try {
     git(d, 'init', '-q', '-b', 'main');
@@ -178,7 +178,8 @@ test('the origin/HEAD symref counts as landed, not as an unrelated branch', () =
     git(d, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
     const r = run(d);
     assert.equal(r.counts.unrelated, 1, 'only orphan-b is on an unrelated history line');
-    assert.equal(r.counts.landed, 2, 'merged-b and the symref are both fully merged');
+    assert.equal(r.counts.landed, 1, 'only merged-b is fully merged');
+    assert.equal(r.total_branches, 2, 'main is the base and origin/HEAD only points at it');
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 

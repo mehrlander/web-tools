@@ -536,7 +536,7 @@ def push(repo, path, body, message, attempts=5):
             if attempt:
                 git(work, "fetch", "-q", "--depth=1", "--filter=blob:none", "origin", "main")
             tip = git(work, "rev-parse", "origin/main").stdout.strip()
-            if git(work, "ls-tree", "--name-only", tip, "--", path).stdout.strip():
+            if git(work, "ls-tree", "-z", "--name-only", tip, "--", path).stdout.strip():
                 if git(work, "show", f"{tip}:{path}").stdout == body:
                     return
                 raise RuntimeError(f"{path} already exists with different content; refusing to replace it")
