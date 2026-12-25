@@ -1143,17 +1143,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13674,
-   "bytes": 885552,
+   "lines": 13503,
+   "bytes": 872998,
    "tests": 55,
    "bundle": {
     "app": {
-     "raw": 888030,
-     "gz": 253047
+     "raw": 875299,
+     "gz": 249535
     },
     "lib": {
-     "raw": 888030,
-     "gz": 253047
+     "raw": 875299,
+     "gz": 249535
     }
    },
    "reads": [
@@ -2690,17 +2690,17 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4155,
-   "bytes": 255295,
+   "lines": 4154,
+   "bytes": 255209,
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 261455,
-     "gz": 74786
+     "raw": 261368,
+     "gz": 74758
     },
     "lib": {
-     "raw": 261455,
-     "gz": 74786
+     "raw": 261368,
+     "gz": 74758
     }
    },
    "reads": [
@@ -6101,17 +6101,17 @@
    "path": "lib/kits/session-export.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 1630,
-   "bytes": 95048,
+   "lines": 1598,
+   "bytes": 92839,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 96820,
-     "gz": 33282
+     "raw": 94577,
+     "gz": 32617
     },
     "lib": {
-     "raw": 96820,
-     "gz": 33282
+     "raw": 94577,
+     "gz": 32617
     }
    }
   },
@@ -6177,17 +6177,17 @@
    "path": "lib/kits/session-render.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 1800,
-   "bytes": 95902,
+   "lines": 1788,
+   "bytes": 95092,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 97951,
-     "gz": 32581
+     "raw": 97129,
+     "gz": 32266
     },
     "lib": {
-     "raw": 97951,
-     "gz": 32581
+     "raw": 97129,
+     "gz": 32266
     }
    }
   },
