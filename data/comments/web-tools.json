@@ -103693,6 +103693,8 @@
 "(which touches gh + __loadedScripts) is browser-only and simply isn't called here."
 ],[],[]],
 
+["comment","`window` holds what the kit reads of others, such as { RepoAddress }.",[],[]],
+
 ["comment","The kit is an IIFE; `window` resolves to this parameter inside it.",[],[]]
 ]],
 ["node/build/kits-index.mjs",[
