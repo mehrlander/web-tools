@@ -4419,7 +4419,19 @@ window.copy.legacy = copyLegacy\n\
     return out;\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, describe, firstUri, branch, place, mapSearch };\n\
+ \n\
+ \n\
+ \n\
+  function follow(e, href = e.currentTarget?.href) {\n\
+    const a = window.__app;\n\
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !a?.openLinkRoute) return;\n\
+    const r = a.linkRoute(href, 'drop');\n\
+    if (r?.kind !== 'app' || !r.here) return;\n\
+    e.preventDefault();\n\
+    return a.openLinkRoute(r);\n\
+  }\n\
+\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch };\n\
 })();\n\
 ",
   "lib/kits/source-peek.js": " \n\
@@ -9653,6 +9665,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
+ \n\
+\n\
 \n\
 \n\
 \n\
@@ -9795,13 +9809,15 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
     const pill = name.pill != null && name.pill !== '';\n\
-    return `<h2 class=\"m-0 min-w-0 flex-1 text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : 'truncate'}\" data-title-tip=\"${esc(full)}\">`\n\
+    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : 'truncate'}\" data-title-tip=\"${esc(full)}\">`\n\
       + lead\n\
       + (pill\n\
         ? `<span class=\"min-w-0 truncate\">${esc(name.title)}</span>`\n\
           + `<span data-ls-pill class=\"badge badge-primary badge-sm flex-none px-1.5 font-mono font-medium tabular-nums\">${esc(name.pill)}</span>`\n\
         : esc(name.title))\n\
-      + `</h2>`\n\
+      + `</h2>`;\n\
+    return (o.after ? `<div class=\"flex min-w-0 flex-1 items-center gap-2\">${h2}${o.after}</div>` : h2)\n\
+      + (o.beside || '')\n\
       + (n > 1 ? `<div class=\"flex flex-none items-center\">${arrow(-1, 'ph-caret-left', `Previous ${noun}`)}`\n\
         + `<span class=\"px-1 font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\">${(name.count ? name.count.i : i) + 1}/${name.count ? name.count.n : n}</span>`\n\
         + `${arrow(1, 'ph-caret-right', `Next ${noun}`)}</div>` : '')\n\
@@ -10912,6 +10928,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
+ \n\
 \n\
 \n\
 \n\
@@ -10977,9 +10994,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const clear = () => { clearTimeout(fade); fade = null; };\n\
     const near = (t) => el.contains(t)\n\
       || (t.closest && except.some((sel) => t.closest(sel)));\n\
+    const mode = () => (typeof stale === 'function' ? stale() : stale);\n\
     const onOver = (ev) => {\n\
-      if (stale !== true) {\n\
-        if (!saidOff) { saidOff = true; tell('over:off', el, { name, stale: String(stale) }); }\n\
+      if (mode() !== true) {\n\
+        if (!saidOff) { saidOff = true; tell('over:off', el, { name, stale: String(mode()) }); }\n\
         return;\n\
       }\n\
       if (!shown(el)) return;\n\
@@ -10997,7 +11015,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
     const onScroll = (ev) => {\n\
-      if (!stale) return tell('scroll:off', el, { name });\n\
+      if (!mode()) return tell('scroll:off', el, { name });\n\
       if (!shown(el)) return;\n\
       if (el.contains(ev.target)) return tell('scroll:inside', el, { name });\n\
       tell('scroll:close', el, { name });\n\
@@ -11005,7 +11023,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     };\n\
     document.addEventListener('scroll', onScroll, true);\n\
     const onGone = (ev) => {\n\
-      if (!stale) return tell('gone:off', el, { name, via: ev && ev.type });\n\
+      if (!mode()) return tell('gone:off', el, { name, via: ev && ev.type });\n\
       if (!shown(el)) return;\n\
       tell('gone:close', el, { name, via: ev && ev.type });\n\
       clear(); onClose();\n\

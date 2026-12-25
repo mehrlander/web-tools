@@ -114,6 +114,7 @@ export const NOT_A_TEST = new Set([
   'lists-github.mjs',
   'look-realm.mjs',
   'map-fixture.mjs',
+  'map-page.mjs',
   'map-source.mjs',
   'one-home.mjs',
   'python.mjs',

@@ -114,7 +114,7 @@ test('a result that was not read says so and is never drawn as a pass', async ()
   mains = [record('lenovo/a', 'success', 'passed', { checked: '' })]; await unread('good', /^Result not read: its record is incomplete/);
   mains = [record('lenovo/a', 'pending', 'running')]; await unread('good', /^pending: running/);
   copies = '{}'; await unread('copies', /^Result not read: its record is incomplete/);
-  copies = missing; await unread('copies', /^Result not read: Not Found/);
+  copies = missing; await unread('copies', /^Result not read: GitHub has no such file/);
 });
 
 test("a job's info button opens its full account in the tab's panel-tip", async () => {

@@ -113,13 +113,13 @@ test('guide-render renders nothing without DOMPurify', () => {
   finally { window.DOMPurify = keep; }
 });
 
-// The Map's sheet draws through md-doc, and by itself where that did not load.
-test('map-ui sanitizes a document it draws without md-doc', async () => {
+// The Map's sheet draws through md-doc, and shows the source where that did not load.
+test('map-ui shows a document as its source without md-doc', async () => {
   run('lib/kits/map-ui.js');
   const { mdDoc } = window, host = window.document.createElement('div');
   delete window.mdDoc;
   try {
-    assert.equal(await window.MapUi.renderDoc(host, 'docs/a.md', HOSTILE), 'rendered');
+    assert.equal(await window.MapUi.renderDoc(host, 'docs/a.md', HOSTILE), 'source');
     assertInert(host.innerHTML, 'map-ui');
   } finally { window.mdDoc = mdDoc; }
 });

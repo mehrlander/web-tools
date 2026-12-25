@@ -7600,16 +7600,6 @@ function app(){ searchViewRedirect(); return {
     this.estateSeen = true;
     this.ensureFresh();
   },
-  // The Map's declared re-read (map.js init): the Map mounted again on the
-  // tab and address it shows, its reads fresh for the next few seconds, since
-  // its tab loaders keep what they hold and take no force flag.
-  async remountMap(){
-    if (!this.mapSeen) return;
-    window.GH?.freshFor?.(8000);
-    this.mapSeen = false;
-    await new Promise(r => requestAnimationFrame(() => r()));
-    this.mapSeen = true;
-  },
   // One house policy, by its h: name: the address a `h:name` citation links
   // (?view=map&tab=policy&h=name), reached from inside the app by the finder's
   // Policies rows.

@@ -834,7 +834,7 @@
    "family": "alpineComponents/code-map",
    "lines": 870,
    "bytes": 64000,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 58000,
@@ -1635,16 +1635,16 @@
    "path": "lib/alpineComponents/map-aims.js",
    "layer": "component",
    "family": "alpineComponents/map-aims",
-   "lines": 200,
+   "lines": 170,
    "bytes": 11000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 11000,
+     "raw": 9800,
      "gz": 3100
     },
     "lib": {
-     "raw": 11000,
+     "raw": 9800,
      "gz": 3100
     }
    },
@@ -1678,7 +1678,7 @@
    "layer": "component",
    "family": "alpineComponents/map-comments",
    "lines": 320,
-   "bytes": 23000,
+   "bytes": 19000,
    "tests": 0,
    "bundle": {
     "app": {
@@ -1691,8 +1691,7 @@
     }
    },
    "reads": [
-    "data/comments/web-tools.json",
-    "state/configs.json"
+    "data/comments/web-tools.json"
    ]
   },
   {
@@ -1701,7 +1700,7 @@
    "family": "alpineComponents/map-components",
    "lines": 850,
    "bytes": 65000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 53000,
@@ -1722,7 +1721,7 @@
    "path": "lib/alpineComponents/map-context.js",
    "layer": "component",
    "family": "alpineComponents/map-context",
-   "lines": 800,
+   "lines": 710,
    "bytes": 55000,
    "tests": 0,
    "bundle": {
@@ -1769,22 +1768,21 @@
    "path": "lib/alpineComponents/map-growth.js",
    "layer": "component",
    "family": "alpineComponents/map-growth",
-   "lines": 740,
-   "bytes": 47000,
+   "lines": 640,
+   "bytes": 43000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 38000,
+     "raw": 34000,
      "gz": 10000
     },
     "lib": {
-     "raw": 38000,
+     "raw": 34000,
      "gz": 10000
     }
    },
    "reads": [
-    "data/doc-growth/web-tools.json",
-    "state/configs.json"
+    "data/doc-growth/web-tools.json"
    ]
   },
   {
@@ -1817,7 +1815,7 @@
    "layer": "component",
    "family": "alpineComponents/map-icons",
    "lines": 560,
-   "bytes": 44000,
+   "bytes": 40000,
    "tests": 1,
    "bundle": {
     "app": {
@@ -1839,17 +1837,17 @@
    "path": "lib/alpineComponents/map-kits.js",
    "layer": "component",
    "family": "alpineComponents/map-kits",
-   "lines": 240,
-   "bytes": 18000,
+   "lines": 200,
+   "bytes": 15000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 16000,
-     "gz": 5200
+     "raw": 14000,
+     "gz": 4500
     },
     "lib": {
-     "raw": 16000,
-     "gz": 5200
+     "raw": 14000,
+     "gz": 4500
     }
    }
   },
@@ -1919,17 +1917,17 @@
    "path": "lib/alpineComponents/map-peeves.js",
    "layer": "component",
    "family": "alpineComponents/map-peeves",
-   "lines": 280,
+   "lines": 250,
    "bytes": 17000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 17000,
-     "gz": 5400
+     "raw": 15000,
+     "gz": 4800
     },
     "lib": {
-     "raw": 17000,
-     "gz": 5400
+     "raw": 15000,
+     "gz": 4800
     }
    },
    "reads": [
@@ -1941,8 +1939,8 @@
    "path": "lib/alpineComponents/map-policy.js",
    "layer": "component",
    "family": "alpineComponents/map-policy",
-   "lines": 360,
-   "bytes": 23000,
+   "lines": 310,
+   "bytes": 20000,
    "tests": 0,
    "bundle": {
     "app": {
@@ -1963,7 +1961,7 @@
    "path": "lib/alpineComponents/map-projects.js",
    "layer": "component",
    "family": "alpineComponents/map-projects",
-   "lines": 310,
+   "lines": 280,
    "bytes": 22000,
    "tests": 0,
    "bundle": {
@@ -1988,7 +1986,7 @@
    "family": "alpineComponents/map-reach",
    "lines": 1000,
    "bytes": 75000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 65000,
@@ -2012,7 +2010,7 @@
    "family": "alpineComponents/map-registries",
    "lines": 1100,
    "bytes": 77000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 68000,
@@ -2036,8 +2034,8 @@
    "path": "lib/alpineComponents/map-relations.js",
    "layer": "component",
    "family": "alpineComponents/map-relations",
-   "lines": 220,
-   "bytes": 17000,
+   "lines": 190,
+   "bytes": 15000,
    "tests": 0,
    "bundle": {
     "app": {
@@ -2056,7 +2054,7 @@
    "family": "alpineComponents/map-set",
    "lines": 570,
    "bytes": 44000,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 38000,
@@ -2081,7 +2079,7 @@
    "family": "alpineComponents/map-showing",
    "lines": 400,
    "bytes": 27000,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 24000,
@@ -2118,8 +2116,7 @@
     "data/skill-flows/index.json",
     "docs/upstream-skills.csv",
     "skills/default/SKILL.md",
-    "skills/review-panel/SKILL.md",
-    "state/configs.json"
+    "skills/review-panel/SKILL.md"
    ]
   },
   {
@@ -2128,7 +2125,7 @@
    "family": "alpineComponents/map-tests",
    "lines": 1400,
    "bytes": 100000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 91000,
@@ -2144,15 +2141,14 @@
     "data/tests/latest.json",
     "data/tests/reach.json",
     "docs/environment/testing.md",
-    "docs/tests-authored.csv",
-    "state/configs.json"
+    "docs/tests-authored.csv"
    ]
   },
   {
    "path": "lib/alpineComponents/map-themes.js",
    "layer": "component",
    "family": "alpineComponents/map-themes",
-   "lines": 730,
+   "lines": 650,
    "bytes": 51000,
    "tests": 1,
    "bundle": {
@@ -2199,7 +2195,7 @@
    "family": "alpineComponents/map-types",
    "lines": 220,
    "bytes": 16000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 15000,
@@ -2222,7 +2218,7 @@
    "layer": "component",
    "family": "alpineComponents/map-units",
    "lines": 1600,
-   "bytes": 120000,
+   "bytes": 110000,
    "tests": 1,
    "bundle": {
     "app": {
@@ -2242,17 +2238,17 @@
    "path": "lib/alpineComponents/map-views.js",
    "layer": "component",
    "family": "alpineComponents/map-views",
-   "lines": 360,
-   "bytes": 24000,
+   "lines": 280,
+   "bytes": 19000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 16000,
-     "gz": 4600
+     "raw": 14000,
+     "gz": 4200
     },
     "lib": {
-     "raw": 16000,
-     "gz": 4600
+     "raw": 14000,
+     "gz": 4200
     }
    },
    "reads": [
@@ -2265,7 +2261,7 @@
    "family": "alpineComponents/map-watch",
    "lines": 380,
    "bytes": 29000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 28000,
@@ -2285,7 +2281,7 @@
    "path": "lib/alpineComponents/map-zoning.js",
    "layer": "component",
    "family": "alpineComponents/map-zoning",
-   "lines": 540,
+   "lines": 460,
    "bytes": 35000,
    "tests": 0,
    "bundle": {
@@ -2314,12 +2310,12 @@
    "tests": 32,
    "bundle": {
     "app": {
-     "raw": 58000,
-     "gz": 15000
+     "raw": 66000,
+     "gz": 18000
     },
     "lib": {
-     "raw": 58000,
-     "gz": 15000
+     "raw": 66000,
+     "gz": 18000
     }
    },
    "reads": [
@@ -2536,7 +2532,7 @@
    "family": "alpineComponents/records-map",
    "lines": 240,
    "bytes": 16000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 16000,
@@ -3589,17 +3585,17 @@
    "path": "lib/kits/content-registry.js",
    "layer": "kit",
    "family": "kits/content-*",
-   "lines": 110,
-   "bytes": 5400,
+   "lines": 89,
+   "bytes": 4400,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 2700,
-     "gz": 1000
+     "raw": 2000,
+     "gz": 800
     },
     "lib": {
-     "raw": 2700,
-     "gz": 1000
+     "raw": 2000,
+     "gz": 800
     }
    },
    "reads": [
@@ -3630,7 +3626,7 @@
    "family": "alpineComponents/records-map",
    "lines": 65,
    "bytes": 3500,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 2100,
@@ -3652,11 +3648,11 @@
    "bundle": {
     "app": {
      "raw": 1700,
-     "gz": 610
+     "gz": 680
     },
     "lib": {
      "raw": 1700,
-     "gz": 610
+     "gz": 680
     }
    }
   },
@@ -3886,7 +3882,7 @@
    "family": "kits/doc-*",
    "lines": 96,
    "bytes": 5400,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 3300,
@@ -4877,7 +4873,7 @@
    "family": "kits/link-*",
    "lines": 630,
    "bytes": 37000,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 24000,
@@ -5033,7 +5029,7 @@
    "family": "kits/map-*",
    "lines": 930,
    "bytes": 52000,
-   "tests": 0,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 43000,
@@ -7182,7 +7178,7 @@
    "family": "scripts:.github/workflows",
    "lines": 280,
    "bytes": 14000,
-   "tests": 7,
+   "tests": 8,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
   {
@@ -8253,7 +8249,7 @@
    "family": "scripts:python/annotate",
    "lines": 82,
    "bytes": 3700,
-   "tests": 8,
+   "tests": 9,
    "invocation": "argv"
   },
   {
@@ -8604,7 +8600,7 @@
    "family": "scripts:python",
    "lines": 590,
    "bytes": 28000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "imported"
   },
   {
@@ -12650,42 +12646,7 @@
    "kind": "loads"
   },
   {
-   "from": "lib/alpineComponents/map-comments.js",
-   "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-comments.js",
-   "to": "lib/kits/linked-swiper.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-comments.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
    "from": "lib/alpineComponents/map-components.js",
-   "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-components.js",
-   "to": "lib/kits/linked-swiper.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-components.js",
-   "to": "lib/kits/panel-tip.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-components.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-context.js",
    "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
@@ -12695,78 +12656,8 @@
    "kind": "loads"
   },
   {
-   "from": "lib/alpineComponents/map-growth.js",
-   "to": "lib/kits/panel-tip.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-harness.js",
-   "to": "lib/kits/panel-tip.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-icons.js",
-   "to": "lib/kits/panel-tip.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-kits.js",
-   "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-kits.js",
-   "to": "lib/kits/linked-swiper.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-kits.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-model.js",
-   "to": "lib/kits/diagram.js",
-   "kind": "loads"
-  },
-  {
    "from": "lib/alpineComponents/map-overview.js",
    "to": "lib/kits/diagram.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-overview.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-peeves.js",
-   "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-peeves.js",
-   "to": "lib/kits/linked-swiper.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-peeves.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-policy.js",
-   "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-policy.js",
-   "to": "lib/kits/linked-swiper.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-policy.js",
-   "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
   },
   {
@@ -12787,16 +12678,6 @@
   {
    "from": "lib/alpineComponents/map-registries.js",
    "to": "lib/kits/land.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-registries.js",
-   "to": "lib/kits/panel-tip.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-relations.js",
-   "to": "lib/kits/diagram.js",
    "kind": "loads"
   },
   {
@@ -12826,72 +12707,7 @@
   },
   {
    "from": "lib/alpineComponents/map-skills.js",
-   "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-skills.js",
-   "to": "lib/kits/linked-swiper.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-skills.js",
    "to": "lib/kits/skill-outputs.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-skills.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-tests.js",
-   "to": "lib/kits/panel-tip.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-themes.js",
-   "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-themes.js",
-   "to": "lib/kits/linked-swiper.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-themes.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-tools.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-units.js",
-   "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-units.js",
-   "to": "lib/kits/linked-swiper.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-units.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-views.js",
-   "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-views.js",
-   "to": "lib/kits/linked-swiper.js",
    "kind": "loads"
   },
   {
@@ -12905,11 +12721,6 @@
    "kind": "loads"
   },
   {
-   "from": "lib/alpineComponents/map-views.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
    "from": "lib/alpineComponents/map-watch.js",
    "to": "lib/kits/drag-splitter.js",
    "kind": "loads"
@@ -12922,11 +12733,6 @@
   {
    "from": "lib/alpineComponents/map-watch.js",
    "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-zoning.js",
-   "to": "lib/kits/csv.js",
    "kind": "loads"
   },
   {
@@ -13281,7 +13087,22 @@
   },
   {
    "from": "lib/alpineComponents/map.js",
+   "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/kits/linked-swiper.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
    "to": "lib/kits/panel-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
   },
   {
@@ -13422,11 +13243,6 @@
   {
    "from": "lib/alpineComponents/records-map.js",
    "to": "lib/kits/crosswalk.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/records-map.js",
-   "to": "lib/kits/csv.js",
    "kind": "loads"
   },
   {
@@ -14767,6 +14583,11 @@
   {
    "from": "lib/kits/map-deck.js",
    "to": "lib/kits/user-calls.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/map-ui.js",
+   "to": "lib/kits/guide-render.js",
    "kind": "loads"
   },
   {
