@@ -7708,7 +7708,7 @@ document.addEventListener('alpine:init', () => {\n\
               <input x-model=\"search\" placeholder=\"filter…\" class=\"input input-xs input-bordered flex-1 font-mono text-[10px] h-6 min-h-0 px-1.5\">\n\
               <button @click=\"copyAll()\" class=\"btn btn-ghost btn-xs btn-square\" aria-label=\"Copy\"\n\
                       :data-title-tip=\"{ yes: 'Copied', no: 'Nothing was copied: this page could not write to the clipboard' }[copied] || 'Copy all'\">\n\
-                <i class=\"ph\" :class=\"{ yes: 'ph-check text-success', no: 'ph-x text-error' }[copied] || 'ph-copy'\"></i>\n\
+                <i class=\"ph\" :class=\"{ yes: 'ph-check text-success', no: 'ph-warning text-error' }[copied] || 'ph-copy'\"></i>\n\
               </button>\n\
               <button @click=\"clear()\" class=\"btn btn-ghost btn-xs btn-square\" data-title-tip=\"Clear\" aria-label=\"Clear\">\n\
                 <i class=\"ph ph-trash\"></i>\n\
@@ -7856,16 +7856,17 @@ document.addEventListener('alpine:init', () => {\n\
           const Tabulator = window.Tabulator || (await import(GRID + 'js/tabulator_esm.min.js')).TabulatorFull;\n\
           if (host.firstChild) return;\n\
           const { rows, keys } = this.tableRows(e);\n\
-          const cols = keys.map(k => ({ title: k, field: k }));\n\
+          const cols = keys.map(k => ({ title: window.esc(k), field: k }));\n\
           const target = document.createElement('div');\n\
           target.className = 'text-xs';\n\
           host.append(target);\n\
-          drawn.set(e._id, new Tabulator(target, { data: rows, columns: cols, layout: 'fitDataFill', maxHeight: '300px' }));\n\
+          drawn.set(e._id, new Tabulator(target, { data: rows, columns: cols, nestedFieldSeparator: false, layout: 'fitDataFill', maxHeight: '300px' }));\n\
         },\n\
 \n\
  \n\
         tableRows(e) {\n\
-          const { data, columns } = e.table || { data: e.args[0] };\n\
+          if (!e.args) throw new Error('what was logged could not be copied');\n\
+          const [data, columns] = e.args;\n\
           const rows = Object.entries(data || {}).map(([k, v]) =>\n\
             (v !== null && typeof v === 'object') ? { '(index)': k, ...v } : { '(index)': k, value: v });\n\
           return { rows, keys: columns ? ['(index)', ...columns] : [...new Set(rows.flatMap(r => Object.keys(r)))] };\n\
@@ -87199,7 +87200,7 @@ function registerTrafficView() {\n\
     const on = {};\n\
     const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/traffic-view.js', why });\n\
  \n\
-    const SCROLL = 'data-scroll-area class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain';\n\
+    const SCROLL = 'data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain';\n\
 \n\
 \n\
  \n\
@@ -87309,7 +87310,7 @@ function registerTrafficView() {\n\
           <template x-if=\"page === 'now'\">\n\
             <div class=\"flex-1 min-h-0 min-w-0 grid gap-x-3 gap-y-1.5\" :class=\"mode === 'side' ? 'grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]'\" data-traffic-page=\"now\">\n\
               ${seg('nowSub', [['counter', 'Counter'], ['callers', 'Callers']])}\n\
-              <div x-show=\"!split || nowSub === 'counter'\" ${SCROLL} grid gap-1.5 content-start min-w-0\">\n\
+              <div x-show=\"!split || nowSub === 'counter'\" data-scroll-area class=\"${SCROLL} grid gap-1.5 content-start min-w-0\">\n\
                 <div x-show=\"budget()\" class=\"grid gap-0.5\" data-budget>\n\
                   <div class=\"flex items-baseline gap-x-2 gap-y-0.5 flex-wrap font-mono text-[11px] tabular-nums\">\n\
                     <span class=\"font-sans text-xs font-medium\" x-text=\"budget() ? budget().used.toLocaleString() + ' of ' + budget().limit.toLocaleString() : ''\"></span>\n\
@@ -87354,7 +87355,7 @@ function registerTrafficView() {\n\
                 </div>\n\
               </div>\n\
 \n\
-              <div x-show=\"!split || nowSub === 'callers'\" ${SCROLL} grid gap-1 content-start min-w-0\">\n\
+              <div x-show=\"!split || nowSub === 'callers'\" data-scroll-area class=\"${SCROLL} grid gap-1 content-start min-w-0\">\n\
                 <template x-for=\"f in hourFlags()\" :key=\"f.t + f.key\">\n\
                   <div class=\"grid grid-cols-[0.875rem_minmax(0,1fr)] gap-x-1.5 items-baseline pl-1.5 py-0.5 border-l-2 border-warning\" data-flag>\n\
                     <i class=\"ph text-warning\" :class=\"flagIcon(f.kind)\"></i>\n\
@@ -87441,7 +87442,7 @@ function registerTrafficView() {\n\
                    :class=\"mode === 'side' ? ((wide && (storedPick || showFlags)) ? 'grid-cols-[minmax(0,1.2fr)_minmax(0,0.95fr)_minmax(0,1.15fr)]' : 'grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]') : (mode === 'stack' ? 'grid-rows-[minmax(0,1.15fr)_minmax(0,1fr)]' : 'grid-rows-1')\">\n\
 \n\
 \n\
-                <div x-show=\"!split || historySub === 'lane'\" ${SCROLL} grid gap-1.5 content-start min-w-0\">\n\
+                <div x-show=\"!split || historySub === 'lane'\" data-scroll-area class=\"${SCROLL} grid gap-1.5 content-start min-w-0\">\n\
                   <div class=\"grid gap-0.5 shrink-0\">\n\
                     <div class=\"grid grid-cols-[minmax(0,1fr)_auto] gap-x-1\">\n\
                       <div class=\"relative flex items-end border-b border-base-300 cursor-pointer\" :class=\"compact ? 'h-8' : 'h-12'\" data-lane @click=\"tapLane($event)\">\n\
@@ -87506,7 +87507,7 @@ ${storedChips}\n\
                     </div>\n\
                     <span class=\"${FIG} ml-auto\" x-text=\"callersFig()\"></span>\n\
                   </div>\n\
-                  <div ${SCROLL} @container\">\n\
+                  <div data-scroll-area class=\"${SCROLL} @container\">\n\
                     <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 ${CALLER_GRID} px-1.5 py-0.5 ${HEAD}\">\n\
                       <span>Caller</span><span>Calls</span>\n\
                       <span class=\"text-right\" data-title-tip=\"Answered 304 Not Modified to the app's own ETag, which GitHub does not charge\">304</span>\n\
@@ -87533,7 +87534,7 @@ ${storedChips}\n\
 \n\
                 <div x-show=\"split ? (historySub === 'stored' || historySub === 'flags') : (storedPick || showFlags)\"\n\
                      class=\"min-h-0 flex flex-col min-w-0\">\n\
-                  <div x-show=\"split ? (historySub === 'stored') : !!storedPick\" ${SCROLL} @container flex-1\"\n\
+                  <div x-show=\"split ? (historySub === 'stored') : !!storedPick\" data-scroll-area class=\"${SCROLL} @container flex-1\"\n\
                        data-stored-calls>\n\
                     <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap px-1.5 py-0.5\">\n\
                       <span class=\"${HEAD}\">Stored</span>\n\
@@ -87609,7 +87610,7 @@ ${storedChips}\n\
                     </template>\n\
                   </div>\n\
 \n\
-                  <div x-show=\"split ? (historySub === 'flags') : (!storedPick && showFlags)\" ${SCROLL} flex-1 grid gap-1 content-start\"\n\
+                  <div x-show=\"split ? (historySub === 'flags') : (!storedPick && showFlags)\" data-scroll-area class=\"${SCROLL} flex-1 grid gap-1 content-start\"\n\
                        data-tripwires>\n\
                     <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-center gap-x-2 px-1.5 py-0.5\">\n\
                       <span class=\"${HEAD}\">Tripwires</span>\n\
@@ -87645,7 +87646,7 @@ ${storedChips}\n\
                 <span class=\"${DIM} ml-auto\" x-text=\"'since ' + clockTime(loadedAt)\"></span>\n\
               </div>\n\
               <div class=\"flex-1 min-h-0 grid gap-x-3 gap-y-1.5\" :class=\"{ split: 'grid-rows-1', stack: 'grid-rows-[minmax(0,1fr)_minmax(0,1fr)]', side: 'grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' }[mode]\" data-pattern=\"list-detail\">\n\
-                <div x-show=\"!split || liveSub === 'jobs'\" ${SCROLL} @container\" data-part=\"list\">\n\
+                <div x-show=\"!split || liveSub === 'jobs'\" data-scroll-area class=\"${SCROLL} @container\" data-part=\"list\">\n\
                   <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 ${JOB_GRID} px-1.5 py-0.5 ${HEAD}\">\n\
                     <span></span><span class=\"truncate\" x-text=\"'Since ' + clockTime(loadedAt)\"></span>\n\
                     <span class=\"hidden @2xl:block\">Why</span>\n\
@@ -87749,7 +87750,7 @@ ${storedChips}\n\
                   </template>\n\
                 </div>\n\
 \n\
-                <div x-show=\"!split || liveSub === 'calls'\" ${SCROLL} @container\" data-part=\"detail\">\n\
+                <div x-show=\"!split || liveSub === 'calls'\" data-scroll-area class=\"${SCROLL} @container\" data-part=\"detail\">\n\
                   <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap px-1.5 py-0.5\">\n\
                     <span class=\"${HEAD}\">Calls</span>\n\
                     <span class=\"truncate min-w-0 font-medium\" x-show=\"selected\" x-text=\"selectedLabel()\"></span>\n\
@@ -87811,7 +87812,7 @@ ${storedChips}\n\
                 <kbd class=\"kbd kbd-xs font-mono text-[10px]\">Alt+H</kbd>\n\
                 <button type=\"button\" x-show=\"navRows.length\" @click=\"clearRoutes()\" class=\"btn btn-xs btn-ghost ml-auto cursor-pointer\" data-routes-clear>Clear</button>\n\
               </div>\n\
-              <div ${SCROLL} @container flex-1\" data-routes-list>\n\
+              <div data-scroll-area class=\"${SCROLL} @container flex-1\" data-routes-list>\n\
                 <template x-if=\"!navRows.length\">\n\
                   <div class=\"px-1.5 py-2 text-base-content/50\">No routes recorded yet. Moving between views logs each stop here.</div>\n\
                 </template>\n\
@@ -87845,7 +87846,7 @@ ${storedChips}\n\
           <template x-if=\"page === 'browser'\">\n\
             <div class=\"flex-1 min-h-0 min-w-0 grid gap-x-3 gap-y-1.5\" :class=\"{ side: 'grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]', stack: 'grid-rows-[minmax(0,1fr)_minmax(0,1fr)]', split: 'grid-rows-[auto_minmax(0,1fr)]' }[mode]\" data-traffic-page=\"browser\">\n\
               ${seg('browserSub', [['page', 'Page'], ['frames', 'Slow frames']])}\n\
-              <div x-show=\"!split || browserSub === 'page'\" ${SCROLL} grid gap-2 content-start min-w-0\" data-browser-page>\n\
+              <div x-show=\"!split || browserSub === 'page'\" data-scroll-area class=\"${SCROLL} grid gap-2 content-start min-w-0\" data-browser-page>\n\
                 <template x-if=\"!window.BrowserPerf\"><div class=\"text-base-content/60\">This page has no browser measures (kits/browser-perf.js did not load).</div></template>\n\
                 <div x-show=\"perf\" class=\"flex items-baseline gap-2 min-w-0\" data-browser-verdict>\n\
                   <span class=\"inline-block w-2 h-2 rounded-full shrink-0\" :class=\"perf?.verdict?.tone === 'warn' ? 'bg-warning' : perf?.verdict?.tone === 'ok' ? 'bg-success' : 'bg-base-300'\"></span>\n\
@@ -87880,7 +87881,7 @@ ${storedChips}\n\
                   ${more('(perf?.scripts?.length || 0)', 'scriptLimit', 20)}\n\
                 </div>\n\
               </div>\n\
-              <div x-show=\"!split || browserSub === 'frames'\" ${SCROLL} @container\" data-browser-frames>\n\
+              <div x-show=\"!split || browserSub === 'frames'\" data-scroll-area class=\"${SCROLL} @container\" data-browser-frames>\n\
                 <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-baseline gap-2 px-1.5 py-1\">\n\
                   <span class=\"${HEAD}\" :data-title-tip=\"perf?.framesKind === 'tasks' ? 'Long tasks over 50 ms, last 5 minutes; this browser does not report long animation frames, so no script is named' : 'Long animation frames over 50 ms, last 5 minutes. Amber for one over 500 ms in the last minute (provisional).'\" x-text=\"perf?.framesKind === 'tasks' ? 'Long tasks' : 'Slow frames'\"></span>\n\
                   <span class=\"${FIG}\" x-text=\"(perf?.frames?.length || 0) + ' · worst ' + (perf?.worstFrame || 0) + ' ms'\"></span>\n\
@@ -88790,7 +88791,9 @@ window.__trafficViewRegistered = true;\n\
           const config = {\n\
             data,\n\
             autoColumns: true,\n\
-            autoColumnsDefinitions: (defs) => defs.map(d => ({ ...d, headerFilter: \"input\" })),\n\
+ \n\
+            autoColumnsDefinitions: (defs) => defs.map(d => ({ ...d, title: window.esc(d.title), headerFilter: \"input\" })),\n\
+            nestedFieldSeparator: false,\n\
             layout: \"fitData\",\n\
             height: h + \"px\",\n\
  \n\

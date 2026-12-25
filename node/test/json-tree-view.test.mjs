@@ -163,9 +163,35 @@ test("the console's object row draws the native tree", async () => {
   assert.equal(gone, 1, 'what was drawn is let go of');
 });
 
+// Tabulator draws a column's title as HTML, so a key is escaped into it.
+const KEY = '<img src=x onerror="window.ran = 1"> R&D';
+const drawnTitle = (title) => { const th = window.document.createElement('div'); th.innerHTML = title; return [th.children.length, th.textContent]; };
+
+test('a key in a logged table, or in the workbench\'s, heads its column as text', async () => {
+  const grids = [];
+  window.Tabulator = globalThis.Tabulator = class { constructor(el, config) { grids.push(config); } on() {} destroy() {} redraw() {} };
+  const c = Alpine.$data(window.document.getElementById('con'));
+  c.clear();
+  c.take({ level: 'table', kind: 'table', time: 0, msg: 't', args: [[{ [KEY]: 1, 'a.b': 2 }]] });
+  const row = await until(() => window.document.querySelector('#con [data-body]'), 'the row');
+  row.previousElementSibling.click();
+  const logged = await until(() => grids[0], 'the logged table');
+  assert.deepEqual(drawnTitle(logged.columns[1].title), [0, KEY]);
+  assert.equal(logged.columns[1].field, KEY);
+
+  const { data, done } = await mount(window, '<div id="tf-workbench" x-data="tfViewer()"></div>');
+  data.show('out.json', '', [{ [KEY]: 1, 'a.b': 2 }], 'k'); data.switchMode('table');
+  const shown = await until(() => grids[1], 'the workbench\'s table');
+  const [col] = shown.autoColumnsDefinitions([{ field: KEY, title: KEY, sorter: 'number' }]);
+  assert.deepEqual(drawnTitle(col.title), [0, KEY]);
+  assert.deepEqual([col.field, col.sorter], [KEY, 'number']);
+  for (const g of [logged, shown]) assert.equal(g.nestedFieldSeparator, false, 'a dot in a key is part of its name');
+  done();
+});
+
 test('a table of plain values has a row for each, headed by its index', () => {
   const c = Alpine.$data(window.document.getElementById('con'));
-  const of = (data, columns) => JSON.parse(JSON.stringify(c.tableRows({ table: { data, columns } })));
+  const of = (data, columns) => JSON.parse(JSON.stringify(c.tableRows({ args: [data, columns] })));
   assert.deepEqual(of(['red', 'blue']), { rows: [{ '(index)': '0', value: 'red' }, { '(index)': '1', value: 'blue' }], keys: ['(index)', 'value'] });
   assert.deepEqual(of([{ a: 1, b: 2 }], ['b']).keys, ['(index)', 'b']);
   assert.deepEqual(of({ x: 3 }).rows, [{ '(index)': 'x', value: 3 }]);
