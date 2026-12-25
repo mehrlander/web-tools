@@ -518,11 +518,10 @@ test('standalone: the document is left alone, and the lock is roomy-only', () =>
 test('with no changed files the swiper says so', async () => {
   const keep = data.brief.files;
   data.brief = { ...data.brief, files: [] };
-  await tick(4);
   try {
     const placeholder = window.document.querySelector('[data-swipe-placeholder]');
-    assert.notEqual(placeholder.style.display, 'none', 'placeholder is visible');
-    assert.match(placeholder.textContent, /no files changed/);
+    await until(() => placeholder.style.display !== 'none' && /no files changed/.test(placeholder.textContent),
+      'the swiper to say that no files changed');
   } finally { data.brief = { ...data.brief, files: keep }; await tick(4); }
 });
 
