@@ -7,7 +7,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
@@ -21,7 +21,7 @@ const ARCHIVE = 'me/chats';
 // size on the entry and most of these tests do not care what it is.
 let TREES = {};
 let TREE_CALLS = [];
-const gh = fakeGH({ answers: { 'git/trees/*': (r) => {
+const gh = fakeGH({ answers: { 'git/trees/*?recursive=1': (r) => {
   const key = r.repo + '@' + r.path.slice(10);
   TREE_CALLS.push(key);
   return TREES[key] ? { tree: TREES[key].map(e => ({ type: 'blob', ...(typeof e === 'string' ? { path: e } : e) })), truncated: false } : 404;
@@ -31,6 +31,7 @@ const FILES = gh.files;
 const serve = (files) => {
   for (const k of Object.keys(FILES)) delete FILES[k];
   Object.assign(FILES, files);
+  forgetFiles(window);
   gh.reads.length = 0;
 };
 // The paths read since, whichever store holds them.
@@ -49,7 +50,7 @@ await startAlpine(window, [
   'lib/kits/session-index.js',
   'lib/kits/file-index.js',
   'lib/kits/content-index.js',
-  'lib/kits/estate-search.js',
+  ...STATE_FILES, 'lib/kits/estate-search.js',
 ]);
 const ES = window.EstateSearch;
 
@@ -341,11 +342,10 @@ test('sessions: changing registry or credential cannot reuse another identity\'s
 test('sessions: reset detaches rows and shards still loading in the previous cache', async () => {
   ES.reset();
   const oldRows = deferred(), oldShard = deferred(), oldShardStarted = deferred();
-  let generation = 0, rowCalls = 0;
+  let generation = 0;
   onSessions(async (r, name) => {
     const old = generation === 0;
     if (name === 'state/sessions.json') {
-      rowCalls++;
       if (old) await oldRows.promise;
       return ({ rows: old
         ? [{ id: 'aaaa1111', day: '2026-08-02' }]
@@ -368,7 +368,7 @@ test('sessions: reset detaches rows and shards still loading in the previous cac
     assert.deepEqual([...again.hits.map(h => h.id)], ['cccc3333', 'bbbb2222']);
     assert.equal(ES.stats().rows, 2);
     assert.equal(ES.stats().shards, 1);
-    assert.equal(rowCalls, 2, 'the stale completion neither replaces nor invalidates the fresh cache');
+    assert.equal(reads().filter(p => p === 'state/sessions.json').length, 2, 'the stale completion neither replaces nor invalidates the fresh cache');
   } finally { oldRows.resolve(); oldShard.resolve(); serve({}); }
 });
 

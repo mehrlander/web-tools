@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, mount, runLib, tick, until } from './bootstrap.mjs';
+import { joinViewKits } from './viewer-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -18,6 +19,7 @@ window.gh = new gh.GH({ token: 't', repo: 'me/page', ref: 'main' });
 let loadLib = async () => {};
 window.gh.load = (path) => loadLib(path);
 await startAlpine(window, ['lib/alpine-bundle.js', 'lib/alpineComponents/viewer.js']);
+await joinViewKits(window);
 const R = window.ViewRegistry, realLoadAsset = R.loadAsset;
 R.loadAsset = async () => {};
 const pane = (v) => v.el.querySelector('[data-view-body]');

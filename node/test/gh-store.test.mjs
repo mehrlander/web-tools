@@ -235,7 +235,7 @@ test('every save and delete says which sha it replaced', async () => {
   window.LastWrite = { wrote: (...a) => told.push(a) };
   Object.assign(gh, { repo: 'me/registry', ref: 'main' });
   await gh.save('lists/todo.json', 'one');
-  await gh.save('lists/todo.json', 'x'.repeat(1e6 + 1));
+  await gh.save('lists/todo.json', 'x'.repeat(4e6));
   await gh.saveBytes('a.bin', new Uint8Array([1]));
   await gh.del('lists/todo.json');
   assert.deepEqual(told, [

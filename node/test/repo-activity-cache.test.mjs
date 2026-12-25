@@ -6,7 +6,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadKit } from './bootstrap.mjs';
+import { loadKit, runLib, withReads, STATE_FILES } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const A = loadKit('repo-activity-cache').RepoActivityCache;
 
@@ -359,14 +360,15 @@ const fakeReg = (files, calls = []) => ({
   async commitFiles(list, opts){ calls.push({ list, opts }); },
 });
 
-test('readRepo reads one repo’s shard, and the whole file only while the shard is missing', async () => {
-  const calls = [];
-  const reg = fakeReg({ 'state/activity/o__a.json': JSON.stringify({ repo: 'o/a', hash: 'h' }),
-                        'state/activity.json': JSON.stringify({ repos: { 'o/b': { hash: 'w' } } }) }, calls);
-  assert.deepEqual(await A.readRepo(reg, 'o/a'), { hash: 'h' });
-  assert.deepEqual(calls, ['state/activity/o__a.json'], 'the whole file is not read');
-  assert.deepEqual(await A.readRepo(reg, 'o/b'), { hash: 'w' });
-  assert.equal(await A.readRepo(reg, 'o/c'), null);
+test('readRepo reads one repo’s shard, and the page\'s copy of the whole file only while the shard is missing', async () => {
+  const gh = fakeGH({ files: { 'state/activity/o__a.json': { repo: 'o/a', hash: 'h' }, 'state/activity.json': { repos: { 'o/b': { hash: 'w' } } } } });
+  const { readRepo } = runLib(withReads({ GH: gh.GH }), ...STATE_FILES, 'lib/kits/repo-activity-cache.js').RepoActivityCache;
+  const reg = new gh.GH({ repo: 'me/registry', token: 't' }), read = () => gh.reads.splice(0).map(p => p.split(':')[1]);
+  assert.deepEqual(await readRepo(reg, 'o/a'), { hash: 'h' });
+  assert.deepEqual(read(), ['state/activity/o__a.json'], 'the whole file is not read');
+  assert.deepEqual(await readRepo(reg, 'o/b'), { hash: 'w' });
+  assert.equal(await readRepo(reg, 'o/c'), null);
+  assert.equal(read().filter(p => p === 'state/activity.json').length, 1, 'once for both');
 });
 
 test('saveShards lands every write and deletion as one commit, and nothing when level', async () => {

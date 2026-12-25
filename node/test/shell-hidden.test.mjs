@@ -111,7 +111,7 @@ test('the override survives a reload the config crawl has not caught up with', a
   assert.equal(shell.isRepoHidden('me/fun'), true, 'a just-hidden repo does not bounce back');
   // Once the crawl agrees, the override retires itself.
   cache.repos[REGISTRY].config.hidden = ['me/fun'];
-  await shell.loadEstateSidebar();
+  await shell.confirmCache('configs', { fresh: true });
   assert.equal(shell._hiddenOverride, null);
   assert.equal(shell.isRepoHidden('me/fun'), true);
 });

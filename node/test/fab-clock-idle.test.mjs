@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { repoRoot, makeWindow, startAlpine, tick, until, STATE_FILES } from './bootstrap.mjs';
 
 const win = {};
 for (const k of ['repo-address', 'doc-kinds', 'recent-renders'])
@@ -43,7 +43,7 @@ test('a clock tick rebuilds no New list row and changes nothing in the list', as
   }
   FakeGH.FRESH = { cache: 'no-store' };
   window.GH = FakeGH;
-  const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
+  const Alpine = await startAlpine(window, [...STATE_FILES, 'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
     'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   window.GH = FakeGH;
   window.RecentRenders = counted;
@@ -81,6 +81,6 @@ test('a clock tick rebuilds no New list row and changes nothing in the list', as
   // rows are today's.
   const today = d.pageBands.find(b => b.key === 'today').rows.length;
   assert.ok(today > 0, 'some rows are today\'s');
-  clock += 86400000; d.clockTick(); await tick(2);
-  assert.equal(d.pageBands.find(b => b.key === 'yesterday')?.rows.length, today, 'a day later, today\'s rows are yesterday\'s');
+  clock += 86400000; d.clockTick();
+  await until(() => d.pageBands.find(b => b.key === 'yesterday')?.rows.length === today, 'today\'s rows to be yesterday\'s, a day later');
 });

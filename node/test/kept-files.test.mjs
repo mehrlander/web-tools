@@ -22,7 +22,7 @@ const soon = (ms = 25) => new Promise((r) => setTimeout(r, ms));
 const shaOf = (t) => createHash('sha1').update('blob ' + Buffer.byteLength(t) + '\0').update(t).digest('hex');
 
 // ── A GitHub, and this browser's storage ────────────────────────────────────
-let git, calls, storage, broken;
+let git, calls, storage, tab, broken;
 const treeOf = (dir) => JSON.stringify({ tree: Object.entries(git).filter(([p]) => p.startsWith(dir + '/')).map(([p, t]) => ({ path: p.slice(dir.length + 1), type: 'blob', sha: shaOf(t), size: Buffer.byteLength(t) })) });
 const etagOf = (body) => '"' + shaOf(body) + '"';
 const json = (body, status = 200, head = {}) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...head } });
@@ -47,9 +47,9 @@ const failing = (status, head = {}) => () => { if (!status) throw new TypeError(
 const realIdb = indexedDB, real = setTimeout;
 const setIdb = (value) => Object.defineProperty(globalThis, 'indexedDB', { value, writable: true, configurable: true, enumerable: true });
 beforeEach(async () => {
-  git = { [A]: 'a one', [B]: 'b one', [C]: 'c one' }; calls = []; storage = new Map([['ghToken', 'ghp_first_aaaa']]); broken = null;
+  git = { [A]: 'a one', [B]: 'b one', [C]: 'c one' }; calls = []; storage = new Map([['ghToken', 'ghp_first_aaaa']]); tab = new Map(); broken = null;
   setIdb(realIdb);
-  globalThis.localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => { storage.set(k, String(v)); }, removeItem: (k) => { storage.delete(k); } };
+  [globalThis.localStorage, globalThis.sessionStorage] = [storage, tab].map((m) => ({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } }));
   await new Promise((r) => { const q = indexedDB.deleteDatabase(DB); q.onsuccess = q.onerror = r; });
 });
 
@@ -64,7 +64,7 @@ async function page() {
   globalThis.setTimeout = quick;
   await new Function('gh', 'window', 'document', 'console', read('gh-boot.js'))(win.gh, win, undefined, console);
   globalThis.fetch = win.fetch;
-  for (const f of ['gh-auth.js', 'gh-store.js', 'kits/user-calls.js', 'kits/kept-files.js']) new Function('window', read(f))(win);
+  for (const f of ['gh-auth.js', 'gh-store.js', 'kits/last-write.js', 'kits/user-calls.js', 'kits/kept-files.js']) new Function('window', read(f))(win);
   win.__notes.length = 0;
   return win;
 }
@@ -426,6 +426,54 @@ test('what is kept has a bound: the files longest unread go first', async () => 
   }
   const all = await drops('1' + big);
   assert.deepEqual(['1', '2', '3'].map((n) => all.has(shaOf(n + big))), [false, true, true]);
+});
+
+// ── What this page saved ────────────────────────────────────────────────────
+// A page that has visited, and saves A while GitHub goes on naming the old one.
+const saving = async () => {
+  await visited();
+  const win = await page(), v = view(win);
+  await v.read();
+  const save = (text) => { win.LastWrite.wrote(REPO, A, { was: shaOf(git[A]), sha: shaOf(text), text }, 'main'); return text; };
+  calls = []; v.drew.length = 0;
+  return { win, v, save };
+};
+test('a save is drawn by the next read, though GitHub still names the version it replaced', async () => {
+  const { v, save } = await saving(), mine = save('a mine');
+  await v.read();
+  assert.deepEqual([v.drew, v.on[A], calls], [[['read', A]], mine, ['git/trees/main:lists']], 'from the text the page holds');
+  await v.read();
+  assert.deepEqual(v.on[A], mine, 'and is not undone');
+  await keeps(mine);
+});
+test('a save made while a read is out is drawn by that read', async () => {
+  const { v, save } = await saving();
+  let mine; broken = async () => { broken = null; mine = save('a mine'); git[C] = 'c two'; };
+  const got = await v.read();
+  assert.deepEqual([v.on[A], v.on[C], got.changed.sort()], [mine, 'c two', [A, C]]);
+});
+test('a first read that lags behind a save draws the save', async () => {
+  const win = await page(), v = view(win, [A]);
+  win.LastWrite.wrote(REPO, A, { was: shaOf('a one'), sha: shaOf('a mine'), text: 'a mine' }, 'main');
+  await v.read();
+  assert.equal(v.on[A], 'a mine');
+});
+test('a page loaded again inside the lag does not bring the older copy back, and one past it believes GitHub', async (t) => {
+  const { v, save } = await saving(), mine = save('a mine');
+  await v.read(); await keeps(mine);
+  const next = view(await page());
+  await next.read();
+  assert.deepEqual(next.drew, [['kept', ...ABC]]);
+  assert.equal(next.on[A], mine);
+  const from = Date.now(); t.mock.method(Date, 'now', () => from + 11 * 60000);
+  await next.read();
+  assert.equal(next.on[A], 'a one');
+});
+test('what a tab holds of its saves goes with the token', async () => {
+  const { win, save } = await saving(); save('a mine');
+  assert.match(tab.get('wt:lastWrite'), /a\.json/);
+  win.ghAuth.clear();
+  assert.equal(tab.size, 0);
 });
 
 // ── Two readers ─────────────────────────────────────────────────────────────

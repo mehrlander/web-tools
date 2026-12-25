@@ -15,7 +15,7 @@
 
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const hourAgo = new Date(Date.now() - 3600e3).toISOString();
@@ -26,7 +26,7 @@ window.TOKEN = 'tkn';
 window.GH = gh.GH;
 window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
 const Alpine = await startAlpine(window, [
-  'lib/alpine-bundle.js', 'lib/kits/crawl-runs.js', 'lib/kits/repo-activity-cache.js',
+  ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/crawl-runs.js', 'lib/kits/repo-activity-cache.js',
   'lib/alpineComponents/state-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('sv'));

@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, mount, startAlpine, tick, until, repoRoot } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, until, repoRoot, STATE_FILES } from './bootstrap.mjs';
 import { MAP_FILES, mapScope } from './map-source.mjs';
 
 const { window, problems } = makeWindow();
-const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES]);
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', ...STATE_FILES, 'lib/kits/work-declarations.js', ...MAP_FILES]);
 window.__app = Alpine.reactive({ mapTab: 'tests', ref: 'codex/observations', _authState: 'public',
   hasToken(){ return this._authState === 'auth'; } });
 window.history.replaceState({}, '', '?view=map&tab=tests&use=codex/observations');

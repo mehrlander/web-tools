@@ -22,7 +22,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, tick, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // The account as /user/repos answers it: every repo, member or not, with the
@@ -55,7 +55,7 @@ window.__app = {
 const Alpine = await startAlpine(window, [
   'lib/kits/repo-config.js',
   'lib/vanilla-bundle.js',
-  'lib/alpine-bundle.js',
+  'lib/alpine-bundle.js', ...STATE_FILES,
   'lib/kits/surface.js',
   'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
@@ -94,6 +94,7 @@ const reload = async (map = CONFIG_MAP, account = ACCOUNT_FIXTURE) => {
   gh.files['state/configs.json'] = { repos: Object.fromEntries(Object.entries(map).map(([name, config]) => [name, { config }])) };
   for (const [name, config] of Object.entries(map)) if (config) gh.files[`${name}:${MANIFEST}`] = config;
   ACCOUNT = account;
+  forgetFiles(window);
   await data.load();
   await repos.loadUnfiled({ ...map });
 };
@@ -311,6 +312,7 @@ test('an account list that could not be read is no full estate', async () => {
 
 test('signed out there is no account to ask about', async () => {
   window.__app.hasToken = () => false;
+  forgetFiles(window);
   await data.load();
   assert.deepEqual(plain_(repos.unfiledRepos), []);
   assert.deepEqual(groups(), []);
