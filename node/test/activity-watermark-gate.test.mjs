@@ -60,7 +60,7 @@ test('a config cache that cannot be read is why the crawl stopped, not an estate
   const warn = console.warn; console.warn = () => {};
   try { h.shell.reportRefresh({ activity: await h.shell.refreshActivityCache(true) }); } finally { console.warn = warn; }
   assert.match(h.toasts.at(-1).msg, /^Activity refresh failed: .*Forbidden/);
-  assert.equal(h.notes.length, 1);
+  assert.deepEqual(h.notes, ['Not read: state/configs.json', 'The activity cache refresh stopped before it saved anything']);
 });
 
 test('an arrival crawls nothing and asks GitHub nothing', async () => {

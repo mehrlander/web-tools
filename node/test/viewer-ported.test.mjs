@@ -14,12 +14,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, runLib } from './bootstrap.mjs';
+import { joinViewKits } from './viewer-source.mjs';
 
 const { window } = makeWindow();
 let viewer;
 window.Alpine = { data: (name, make) => { viewer = make; }, store: () => ({}) };
 runLib(window, 'lib/kits/swipe-deck.js', 'lib/vanilla-bundle.js', 'lib/alpineComponents/viewer.js');
 window.document.dispatchEvent(new window.Event('alpine:init'));
+await joinViewKits(window);
 const R = window.ViewRegistry;
 
 // ── frontmatter ──────────────────────────────────────────────────────────────

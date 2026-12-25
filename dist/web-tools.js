@@ -778,6 +778,7 @@ class GH {
   }
  
   static why(e) {
+    if (e?.why) return e.why;
     const s = e?.status;
     if (e?.cut || s == null && e?.name === 'TypeError' && /network|fetch|load|connection/i.test(e.message)) return 'the answer was cut short';
     if (e?.name === 'SyntaxError') return 'the answer could not be parsed';
@@ -10310,7 +10311,12 @@ ${ROWS('h')}\n\
       return watchers[repo]?.find((p) => window.RepoAddress.watching(p.watches, repo, path))?.name || '';\n\
     },\n\
     readActivity(fresh) {\n\
-      return this.reading('pull request states', async () => { this.activity = (await this.registryJson('state/activity.json', fresh)).repos || null; });\n\
+      return this.reading('pull request states', async () => {\n\
+        if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+        const reg = new window.GH({ token: this.token, repo: this.cfg.registry(), ref: 'main' });\n\
+        const take = (doc) => { this.activity = doc?.repos || null; };\n\
+        take((await window.GH.found(window.StateFiles.read(reg, 'state/activity.json', { fresh: !!fresh, draw: take })))?.doc);\n\
+      });\n\
     },\n\
 \n\
 \n\
@@ -11490,6 +11496,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
     let branchRowsMemo = null;\n\
 \n\
+    const caches = {};\n\
+\n\
  \n\
     let findingsMemo = null;\n\
 \n\
@@ -11605,7 +11613,7 @@ document.addEventListener('alpine:init', function() {\n\
       catch (e) { window.__note?.(e, { where: WHERE, why: 'No panel opens on this view' }); }\n\
       return window.PanelTip || null;\n\
     };\n\
-\n\
+ \n\
 \n\
 \n\
     const CACHES = {\n\
@@ -11743,13 +11751,12 @@ document.addEventListener('alpine:init', function() {\n\
                 <span x-text=\"'Show ' + Math.min(LIST_PAGE, ${total} - ${shown}) + ' more · ' + ${shown} + ' of ' + ${total}\"></span></button>`;\n\
 \n\
  \n\
-\n\
-\n\
-    const readFailure = (field, what) => `\n\
-            <div x-show=\"authed && ${field}\" x-cloak role=\"alert\"\n\
+ \n\
+    const readFailure = (key, what) => `\n\
+            <div x-show=\"authed && ${key}ReadError\" x-cloak role=\"alert\"\n\
                  class=\"flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-4 mb-3\">\n\
               <i class=\"ph ph-warning-circle text-lg text-warning shrink-0 mt-0.5\"></i>\n\
-              <p class=\"text-base min-w-0 break-words\" x-text=\"'Could not read the ${what} cache: ' + ${field}\"></p>\n\
+              <p class=\"text-base min-w-0 break-words\" x-text=\"cacheFailure('${key}', '${what}')\"></p>\n\
             </div>`;\n\
 \n\
  \n\
@@ -12493,7 +12500,7 @@ ${panel ? '' : `\n\
                       @click=\"loadGemini(true)\" :disabled=\"!!gemini.loading\" aria-label=\"Read the summaries again\" data-title-tip=\"Read the summaries again\"\n\
                       class=\"btn btn-sm btn-ghost btn-square\"><i class=\"ph ph-arrow-clockwise text-lg\" :class=\"gemini.loading && 'animate-spin'\"></i></button>\n\
             </div>\n\
-            ${readFailure('sessionsReadError', 'sessions')}\n\
+            ${readFailure('sessions', 'sessions')}\n\
 \n\
 \n\
 \n\
@@ -12508,7 +12515,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
 \n\
-            <div x-show=\"authed && sessionTab === 'list' && !sessionsReadError && !sessionStrip && activeSessionScope !== 'list' && standingRows.length\"\n\
+            <div x-show=\"authed && sessionTab === 'list' && (!sessionsReadError || allSessionRows.length) && !sessionStrip && activeSessionScope !== 'list' && standingRows.length\"\n\
                  class=\"flex flex-col gap-4 mb-4\" data-standing-sessions\n\
                  x-effect=\"tab === 'sessions' && sessionTab === 'list' && authed && standingRows.length && loadStanding()\">\n\
               <template x-for=\"grp in standingGroups\" :key=\"grp.key\">\n\
@@ -12536,7 +12543,7 @@ ${panel ? '' : `\n\
                       <div class=\"pl-9.5 flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-3 gap-y-1 text-sm text-base-content/55 min-w-0\" data-part=\"meta\">\n\
                         <span x-show=\"r.status.line\" class=\"min-w-0 basis-full sm:basis-0 sm:grow\" data-standing-line\n\
                               :class=\"[r.status.owner ? 'text-base-content/80' : '', open ? '' : 'line-clamp-2 sm:line-clamp-1']\" :data-title-tip=\"r.status.line\" x-text=\"r.status.line\"></span>\n\
-                        <span x-show=\"!r.n\" class=\"min-w-0 flex-1 text-base-content/50\">No record of this session yet</span>\n\
+                        <span x-show=\"!r.n && !sessionsLoading\" class=\"min-w-0 flex-1 text-base-content/50\">No record of this session yet</span>\n\
                         <button x-show=\"r.workers\" type=\"button\" @click=\"openStandingGroup(r.p)\" data-standing-workers\n\
                                 class=\"shrink-0 inline-flex items-center gap-1 hover:text-primary\"\n\
                                 :data-title-tip=\"'Show the sessions ' + r.p.label + ' started, under Other'\">\n\
@@ -14314,7 +14321,7 @@ ${panel ? '' : `\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
 \n\
-            ${readFailure('activityReadError', 'branch')}\n\
+            ${readFailure('activity', 'branch')}\n\
             <div x-show=\"authed && !activityLoading && !activityReadError && !openBranches.length\"\n\
                  class=\"rounded-xl bg-base-200/40 p-4 text-base text-base-content/60 max-w-lg\">\n\
               <span x-text=\"'Nothing in ' + scopeMeta.label + '.'\"></span>\n\
@@ -14488,7 +14495,7 @@ ${panel ? '' : `\n\
                 <span x-show=\"writesDeepLeft\" class=\"text-sm text-error\" x-text=\"writesDeepLeft?.text\" :data-title-tip=\"writesDeepLeft?.tip || null\"></span>\n\
               </div>\n\
 \n\
-              ${readFailure('activityReadError', 'branch')}\n\
+              ${readFailure('activity', 'branch')}\n\
               <p x-show=\"!writeRows.length && !activityLoading && !activityReadError\" class=\"text-base text-base-content/60\">\n\
                 No commits cached yet. On Branches, “checked” opens the cache's State row, which has Refresh.\n\
               </p>\n\
@@ -15221,7 +15228,7 @@ ${panel ? '' : `\n\
         const self = this;\n\
         return {\n\
           rows: () => self.sessionLaunched ? self.allSessionRows.filter(r => self.passesLaunched(r)) : self.allSessionRows,\n\
-          state: () => self.sessionsLoading || !('sessions' in self.cacheSha_) ? 'reading' : self.sessionsReadError ? 'failed' : 'read',\n\
+          state: () => self.sessionsLoading ? 'reading' : self.sessionsReadError && !self.sessionRows_.length ? 'failed' : 'read',\n\
           key: () => [rowsRev(self.sessionRows_), Object.keys(self.markSvgs).length, (self.entries || []).length,\n\
                       (window.__app?.estateRepos || []).length, self.sessionLaunched].join(':'),\n\
           mark: (repo, o) => self.repoMarkHtml(repo, o),\n\
@@ -15638,13 +15645,6 @@ ${panel ? '' : `\n\
           this._loadedToken = window.TOKEN;\n\
           viewJob(undefined, 'repo configs', 'arrival', () => this.load());\n\
         });\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-        document.addEventListener('web-tools:configs-refreshed', () => viewJob(undefined, 'repo configs', 'arrival', () => this.refreshCache('configs')));\n\
  \n\
 \n\
 \n\
@@ -15655,13 +15655,6 @@ ${panel ? '' : `\n\
           reposPane?.loadUnfiled(this.confMap_);\n\
           reposPane?.enrichMeta();\n\
         });\n\
-\n\
-\n\
-\n\
-        document.addEventListener('web-tools:activity-refreshed', (e) => this.refreshCache('activity', e?.detail?.cache, e?.detail?.sha));\n\
-        document.addEventListener('web-tools:sessions-refreshed',\n\
-          (e) => { this.railNow = Date.now(); this.refreshCache('sessions', e?.detail?.cache, e?.detail?.sha); });\n\
-        document.addEventListener('web-tools:cache-confirm', (e) => { if (e?.detail?.sha) this.refreshCache(e.detail.key, null, e.detail.sha); });\n\
 \n\
  \n\
  \n\
@@ -15889,6 +15882,13 @@ ${panel ? '' : `\n\
         this.readAdoption(cache);\n\
         this.applyMembership(this.confMap_ = Object.fromEntries(\n\
           Object.entries(cache.repos || {}).map(([name, e]) => [name, e?.config || null])));\n\
+        if (this.members(this.confMap_).length) this.showCards();\n\
+      },\n\
+ \n\
+ \n\
+      showCards(){\n\
+        this.loading = false;\n\
+        reposPane?.afterLoad(this.confMap_);\n\
       },\n\
       async liveScanConfigs(){\n\
         const GH = window.GH, at = (r) => new GH({ token: window.TOKEN, repo: r.full_name, ref: r.default_branch || 'main' });\n\
@@ -15925,23 +15925,18 @@ ${panel ? '' : `\n\
         this.loadFor();\n\
         return this.loadConfigs();\n\
       },\n\
-      async loadConfigs(opts){\n\
-        const failed = await this.readCache('configs', opts);\n\
-        const none = !Object.values(this.confMap_ || {}).some(c => c?.estate === true);\n\
+      async loadConfigs(){\n\
+        const failed = await this.readCache('configs');\n\
  \n\
 \n\
-        if (none && (!failed || failed.status === 404)){\n\
+        if (!this.members(this.confMap_).length && (!failed || failed.status === 404)){\n\
           this.configsReadError = '';\n\
           try {\n\
             this.applyMembership(this.confMap_ = await this.liveScanConfigs());\n\
             window.__app?.refreshConfigCache?.(true);\n\
           } catch (e) { this.configsReadError = window.GH.why(e); }\n\
         }\n\
-        this.loading = false;\n\
-\n\
-\n\
-\n\
-        await reposPane?.afterLoad(this.confMap_);\n\
+        if (this.loading) this.showCards();\n\
         if (this.configsReadError) return { error: this.configsReadError };\n\
       },\n\
 \n\
@@ -16002,13 +15997,13 @@ ${panel ? '' : `\n\
           meta: null, err: false, child: null,\n\
         };\n\
       },\n\
+      members(confMap){ return Object.keys(confMap || {}).filter(n => confMap[n]?.estate === true); },\n\
 \n\
 \n\
  \n\
       applyMembership(confMap){\n\
         const hidden = this.hiddenSet(confMap);\n\
-        const members = Object.keys(confMap).filter(n => confMap[n]?.estate === true);\n\
-        this.entries = members.filter(n => !hidden.has(n)).map(n => this.entryFor(n, confMap[n]));\n\
+        this.entries = this.members(confMap).filter(n => !hidden.has(n)).map(n => this.entryFor(n, confMap[n]));\n\
  \n\
 \n\
         for (const e of this.entries) this.markFor(e.repo);\n\
@@ -16031,19 +16026,22 @@ ${panel ? '' : `\n\
 \n\
 \n\
  \n\
- \n\
+\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-      cacheSha_: { configs: '', activity: '', sessions: '' },\n\
-      landCache(key, doc, sha = ''){\n\
-        this._loaded[key] = true;\n\
-        this[key + 'ReadError'] = '';\n\
-        this.cacheSha_ = { ...this.cacheSha_, [key]: sha };\n\
-        this[CACHES[key].take](doc);\n\
-        this.cacheSettled(key);\n\
+      cacheAt: { configs: 0, activity: 0, sessions: 0 },\n\
+      drawCache(key){\n\
+        const { path, take, busy } = CACHES[key];\n\
+        caches[key]?.();\n\
+        caches[key] = window.StateFiles.watch(this.regGH(), path, (doc) => {\n\
+          if (busy) this[busy] = false;\n\
+          this[take](doc || {});\n\
+          this.cacheSettled(key);\n\
+        }, ({ at, why }) => {\n\
+          this[key + 'ReadError'] = why;\n\
+          this.cacheAt = { ...this.cacheAt, [key]: at };\n\
+        });\n\
       },\n\
 \n\
  \n\
@@ -16054,38 +16052,24 @@ ${panel ? '' : `\n\
         if (open) this.$nextTick(() => this[open]());\n\
       },\n\
  \n\
-\n\
-\n\
       async readCache(key, opts){\n\
         const { path, busy } = CACHES[key];\n\
         this._loaded[key] = true;\n\
         if (busy) this[busy] = true;\n\
         try {\n\
-          const r = await this.regGH().get(path, opts), read = { doc: JSON.parse(r.text), sha: r.sha || '' };\n\
- \n\
-\n\
-          const { doc, sha } = window.LastWrite?.reconcile?.(this.registry(), path, read) || read;\n\
-          this.landCache(key, doc, sha);\n\
+          if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+          this.drawCache(key);\n\
+          await window.StateFiles.read(this.regGH(), path, opts);\n\
         } catch (e) {\n\
-          this.cacheSha_ = { ...this.cacheSha_, [key]: '' };\n\
           this.cacheSettled(key);\n\
           return { error: this[key + 'ReadError'] = window.GH.why(e), status: e?.status };\n\
         } finally { if (busy) this[busy] = false; }\n\
       },\n\
 \n\
- \n\
- \n\
-      async refreshCache(key, doc, sha){\n\
-        if (!this.hasToken() || (!doc && !this._loaded[key]) || (sha && sha === this.cacheSha_[key] && this._loaded[key])) return;\n\
-        const was = this.cacheSha_[key];\n\
-        if (doc) this.landCache(key, doc, sha);\n\
-        else if (key === 'configs') await this.loadConfigs(window.GH.FRESH);\n\
-        else await this.readCache(key, window.GH.FRESH);\n\
 \n\
-        if (key === 'sessions' && (!sha || this.cacheSha_.sessions !== was)) {\n\
-          window.EstateSearch?.reset?.();\n\
-          this.refreshSessionDiscussion(true);\n\
-        }\n\
+      cacheFailure(key, what){\n\
+        const why = this[key + 'ReadError'], at = this.cacheAt[key];\n\
+        return !why ? '' : (at ? `Could not refresh the ${what} cache, shown as of ${window.GH.ago(at)}: ` : `Could not read the ${what} cache: `) + why;\n\
       },\n\
 \n\
       takeActivity(cache){\n\
@@ -16107,9 +16091,14 @@ ${panel ? '' : `\n\
 \n\
  \n\
       takeSessions(cache){\n\
-        this.sessionRows_ = this.joinSessionTopics(cache.rows || []);\n\
+        const again = this.sessionRows_.length;\n\
+\n\
+        this.sessionRows_ = this.joinSessionTopics((cache.rows || []).map(r => ({ ...r })));\n\
         this.sessionAttention = cache.attention || [];\n\
+        this.railNow = Date.now();\n\
         viewJob(undefined, 'session topics', 'arrival', () => this.loadSessionTopics());\n\
+ \n\
+        if (again) this.refreshSessionDiscussion(true);\n\
       },\n\
 \n\
 \n\
@@ -19635,8 +19624,8 @@ ${panel ? '' : `\n\
 \n\
  \n\
 \n\
-\n\
  \n\
+\n\
 \n\
  \n\
  \n\
@@ -23101,15 +23090,16 @@ ${panel ? '' : `\n\
  \n\
 \n\
 \n\
+\n\
         let hit = false;\n\
-        for (const pr of (e.openPRs || [])) if (pr.head === row.name) { Object.assign(pr, patch); hit = true; }\n\
-        for (const b of (e.scan?.branches || [])) if (b.name === row.name) { Object.assign(b, patch); hit = true; }\n\
+        const over = (list, key) => list?.map(x => x[key] === row.name ? (hit = true, { ...x, ...patch }) : x);\n\
+        const next = { ...e, openPRs: over(e.openPRs, 'head'), scan: e.scan && { ...e.scan, branches: over(e.scan.branches, 'name') } };\n\
 \n\
  \n\
  \n\
         if (hit) {\n\
           this.freshRows = { ...this.freshRows, [row.repo + '@' + row.name]: true };\n\
-          this._activityRev++;\n\
+          this.activity = { ...this.activity, [row.repo]: next };\n\
         }\n\
       },\n\
       freshRows: {},\n\
@@ -28068,7 +28058,7 @@ const registerFab = function() {\n\
             s[f('At')] = Date.now();\n\
           } catch (e) {\n\
             window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'Could not read ' + what });\n\
-            s[f('Error')] = 'Could not read ' + what + ': ' + (window.GH?.why?.(e) || e?.message || e);\n\
+            s[f('Error')] = 'Could not ' + (e?.at ? 'refresh ' + what + ', shown as of ' + window.GH.ago(e.at) : 'read ' + what) + ': ' + (window.GH?.why?.(e) || e?.message || e);\n\
           } finally { s[f('Loading')] = false; }\n\
         });\n\
       },\n\
@@ -32476,19 +32466,18 @@ function registerFloorStanding() {\n\
       if (this.bottom === 'standing') this.loadStanding();\n\
       this.$watch('bottom', (v) => { if (v === 'standing') this.loadStanding(); });\n\
     },\n\
+ \n\
 \n\
- \n\
- \n\
- \n\
+\n\
+\n\
     loadStanding(force) {\n\
       return this._readList(this, 'standing', { what: 'the session index', every: 300000, force,\n\
         unsigned: 'Save a GitHub token to read the standing sessions: the session index is in a private repository.' }, async (token) => {\n\
-        const [W] = await Promise.all([this._watchKits(), this._selfLoad('kits/closing-state.js', () => !!window.ClosingState)]);\n\
-        const est = this._estate(), left = [];\n\
-        let rows = !force && est && Array.isArray(est.sessionRows_) && est.sessionRows_.length ? est.sessionRows_ : null;\n\
-        if (!rows) rows = JSON.parse((await new window.GH({ token, repo: this.noteRegistry(), ref: 'main' }).get('state/sessions.json', force ? window.GH.FRESH : {})).text).rows || [];\n\
-        const list = W.standing(rows);\n\
-        const bg = new window.GH({ token, repo: this.noteRegistry(), ref: 'background' });\n\
+        const [W, S] = await Promise.all([this._watchKits(), this._need('kits/state-files.js', 'StateFiles'), this._selfLoad('kits/closing-state.js', () => !!window.ClosingState)]);\n\
+        const [reg, bg] = ['main', 'background'].map(ref => new window.GH({ token, repo: this.noteRegistry(), ref })), left = [], LINES = 'closing lines';\n\
+        const lines = this.standingList.length ? {} : (await window.KeptFiles.recall(bg, [LINES])).get(LINES) || {};\n\
+        const early = (doc) => { if (!this.standingList.length) this.standingList = W.standing(doc?.rows).map(p => ({ ...p, last: lines[p.id], pending: !lines[p.id] })); };\n\
+        const list = W.standing((await S.read(reg, 'state/sessions.json', { fresh: !!force, draw: early })).doc?.rows);\n\
 \n\
         const lastOf = async (some) => {\n\
           const { unread } = await window.GH.readEach(some, async (p) => {\n\
@@ -32507,6 +32496,7 @@ function registerFloorStanding() {\n\
         }\n\
         await lastOf(late);\n\
         this.standingList = list;\n\
+        window.KeptFiles.remember(bg, [[LINES, Object.fromEntries(list.filter(p => p.last).map(p => [p.id, p.last]))]]);\n\
         this.standingLeft = window.GH.leftOut(left, 'closing line');\n\
       });\n\
     },\n\
@@ -35239,12 +35229,20 @@ document.addEventListener('alpine:init', function () {\n\
           this.err = 'Sign in with a GitHub token to read inquiry records from ' + reg + '.';\n\
           return;\n\
         }\n\
-        asJob('standing sessions', cause, () => this.loadStanding());\n\
-        asJob('session index', cause, () => this.loadSessions(force));\n\
         const gh = new window.GH({ token: window.TOKEN, repo: reg, ref: 'main' });\n\
         const from = Date.now();\n\
 \n\
-        this.take(await R.readAll(gh, { fresh: force, kept: this.rows.length ? null : (got, at) => { this.asOf = this._at = at; this.take(got); } }));\n\
+        let marked = false;\n\
+        const mark = () => {\n\
+          if (marked || !this.rows.length) return;\n\
+          marked = true;\n\
+          asJob('standing sessions', cause, () => this.loadStanding());\n\
+          asJob('session index', cause, () => this.loadSessions(force));\n\
+        };\n\
+        mark();\n\
+\n\
+        this.take(await R.readAll(gh, { fresh: force, kept: this.rows.length ? null : (got, at) => { this.asOf = this._at = at; this.take(got); mark(); } }));\n\
+        mark();\n\
         this.asOf = 0; this._at = from;\n\
         asJob('calls', cause, () => this.loadCalls(force));\n\
       } catch (e) {\n\
@@ -59208,7 +59206,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
       rereadDeclarations(){\n\
-        window.WorkDeclarations?.dropConfigsShare();\n\
         this.refreshWorkDeclarations();\n\
         this.eachPart(part => part.declarationsChanged?.());\n\
       },\n\
@@ -59711,7 +59708,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         if (!this.hasToken()) return;\n\
         await this.readOnce('docReads', 'docReads', 'Sessions cache', async () => {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const cache = JSON.parse((await reg.get(window.RepoSessionsCache?.CACHE_PATH || 'state/sessions.json')).text);\n\
+          if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+          const { doc: cache } = await window.StateFiles.read(reg, 'state/sessions.json');\n\
           const by = rows => rows?.length ? Object.fromEntries(rows.map(a => [a.path, a])) : null;\n\
           this.docStartup = by(cache.startupAttention);\n\
           this.skillUses = by(cache.skillAttention);\n\
@@ -68536,8 +68534,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -68689,7 +68687,7 @@ document.addEventListener('alpine:init', function () {\n\
     const job = (what, fn, cause = 'tap') => window.GH.job('Find: ' + what, cause, fn);\n\
     const note = (e, why) => window.__note?.(e, { where: WHERE, why });\n\
     const RETRY_MS = 60000;\n\
-    let deck = null, refreshed = null, typing = 0;\n\
+    let deck = null, refreshed = null, stopActivity = null, typing = 0;\n\
 \n\
     let sessRun = 0, cmtRun = 0;\n\
 \n\
@@ -68805,20 +68803,12 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
- \n\
-        refreshed = (e) => {\n\
- \n\
-\n\
- \n\
-          this._idxAsked = false;\n\
-          const doc = e?.detail?.cache;\n\
-          if (doc?.repos) { this.act_ = doc.repos; this.actLeft_ = ''; this._actNext = Infinity; this.rev_++; return; }\n\
-          this._actNext = 0; this.ensureActivity();\n\
-        };\n\
+        refreshed = () => { this._idxAsked = false; };\n\
         document.addEventListener('web-tools:activity-refreshed', refreshed);\n\
       },\n\
       destroy() {\n\
         clearTimeout(typing);\n\
+        stopActivity?.();\n\
         document.removeEventListener('web-tools:activity-refreshed', refreshed);\n\
       },\n\
 \n\
@@ -68866,24 +68856,25 @@ document.addEventListener('alpine:init', function () {\n\
         if (r) this.act(r);\n\
       },\n\
 \n\
+ \n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
       async ensureActivity() {\n\
         const S = window.__app;\n\
         if (this._actNext > Date.now() || !S?.hasToken?.()) return;\n\
-        this._actNext = Infinity;\n\
+        this._actNext = Date.now() + RETRY_MS;\n\
         try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: S.REGISTRY_REPO, ref: 'main' });\n\
-          const path = window.RepoActivityCache?.CACHE_PATH || 'state/activity.json';\n\
-          this.act_ = JSON.parse((await job('pull requests', () => reg.get(path))).text).repos || {};\n\
-          this.actLeft_ = '';\n\
-        } catch (e) {\n\
-          this._actNext = Date.now() + RETRY_MS;\n\
-          this.actLeft_ = 'Pull requests could not be read: ' + window.GH.why(e);\n\
-          note(e, 'The finder answers without pull requests');\n\
-        }\n\
-        this.rev_++;\n\
+          if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+          const reg = new window.GH({ token: window.TOKEN, repo: S.REGISTRY_REPO, ref: 'main' }), path = 'state/activity.json';\n\
+          stopActivity?.();\n\
+          stopActivity = window.StateFiles.watch(reg, path, (doc) => { this.act_ = doc?.repos || {}; this.rev_++; }, ({ at, why }) => {\n\
+            this.actLeft_ = !why ? '' : (at ? 'Pull requests are as of ' + window.GH.ago(at) : 'Pull requests could not be read') + ': ' + why;\n\
+            this.rev_++;\n\
+          });\n\
+          await job('pull requests', () => window.StateFiles.read(reg, path));\n\
+        } catch (e) { note(e, 'The finder answers with the pull requests it last read, if any'); }\n\
       },\n\
 \n\
  \n\
@@ -73003,8 +72994,8 @@ document.addEventListener('alpine:init', function() {\n\
         this.reveal();\n\
       });\n\
 \n\
-      this.$watch(() => window.__app?._authState, () => { window.WorkDeclarations?.dropConfigsShare(); this.load(); });\n\
-      again = () => { window.WorkDeclarations?.dropConfigsShare(); this.load(true); };\n\
+      this.$watch(() => window.__app?._authState, () => this.load());\n\
+      again = () => this.load();\n\
       document.addEventListener('web-tools:configs-refreshed', again);\n\
     },\n\
     destroy() { strip?.destroy(); document.removeEventListener('web-tools:configs-refreshed', again); },\n\
@@ -73025,18 +73016,22 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
     load(force = false) {\n\
-      const run = ++runs;\n\
+      const run = ++runs, W = window.WorkDeclarations;\n\
       this.loading = true;\n\
-      return window.__job('Research: declarations', { cause: 'arrival' }, async () => {\n\
+      const take = (sources) => {\n\
+        const hidden = window.__app?.estateHidden || [];\n\
+        this.rows = W.research(sources.filter((s) => !hidden.includes(s.repo)))\n\
+          .map((r) => ({ ...r, id: r.repo + ':' + r.path, date: dateOf(r.path) }))\n\
+          .sort((a, b) => b.date.localeCompare(a.date) || a.label.localeCompare(b.label));\n\
+      };\n\
+ \n\
+      const draw = (sources) => { if (run === runs && sources.length) { take(sources); this.loading = false; this.redraw(); } };\n\
+      return window.GH.job('Research: declarations', 'arrival', async () => {\n\
         try {\n\
-          const W = window.WorkDeclarations;\n\
           const { sources, errors } = await W.readSources({ hub: HUB, hubRef: refOf(HUB), registry: this.registry(),\n\
-            token: window.TOKEN, authed: this.hasToken(), force, selRef: refOf });\n\
+            token: window.TOKEN, authed: this.hasToken(), force, selRef: refOf, draw });\n\
           if (run !== runs) return;\n\
-          const hidden = window.__app?.estateHidden || [];\n\
-          this.rows = W.research(sources.filter((s) => !hidden.includes(s.repo)))\n\
-            .map((r) => ({ ...r, id: r.repo + ':' + r.path, date: dateOf(r.path) }))\n\
-            .sort((a, b) => b.date.localeCompare(a.date) || a.label.localeCompare(b.label));\n\
+          take(sources);\n\
           this.err = errors.join(' ');\n\
         } catch (e) {\n\
           window.__note?.(e, { where: 'alpineComponents/research.js', why: 'The research entries are not as declared now' });\n\
@@ -76862,7 +76857,8 @@ document.addEventListener('alpine:init', function() {\n\
   const agentIndex = (repo) => window.GH.once(AGENTS, repo, async () => {\n\
     const map = new Map();\n\
     const { unread } = await window.GH.readEach(['state/sessions.json'], async (path) => {\n\
-      const doc = JSON.parse((await aside(repo, 'main').get(path)).text);\n\
+      if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+      const { doc } = await window.StateFiles.read(aside(repo, 'main'), path);\n\
       for (const r of doc?.rows || []) {\n\
         const key = window.RepoAddress.sessionId(r?.agent);\n\
         if (key && r.id) map.set(key, { id: r.id, day: r.day || '' });\n\
@@ -84802,7 +84798,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
  });\n\
         window.ViewDeclarations?.declare?.('state', { refresh: [{\n\
-          label: AGES, kind: 're-read', default: true, run: () => this.load({}, 'tap') }] });\n\
+          label: AGES, kind: 're-read', default: true, run: () => this.load('tap') }] });\n\
         this.load();\n\
         window.GH.job('State: route reads', 'arrival', () => this.loadRouteReads());\n\
  \n\
@@ -84817,20 +84813,16 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         signal.addEventListener('abort', () => clearInterval(tick));\n\
 \n\
 \n\
- \n\
-\n\
-        const done = (e, key) => {\n\
-          this.load(key && e.detail?.cache ? { [key]: e.detail.cache } : {}, 'crawl');\n\
+        const done = () => {\n\
+          this.load('crawl');\n\
           const r = this.rowOf(this.open);\n\
           if (r && this.tab === 'calls') this.loadCalls(r);\n\
         };\n\
-        on('configs-refreshed', (e) => done(e));\n\
-        on('activity-refreshed', (e) => done(e, 'activity'));\n\
-        on('sessions-refreshed', (e) => done(e, 'sessions'));\n\
+        for (const key of ['configs', 'activity', 'sessions']) on(key + '-refreshed', done);\n\
 \n\
 \n\
 \n\
-        on('cache-checked', (e) => { if (e.detail?.settled) this.load({}, 'crawl'); else this.now = Date.now(); });\n\
+        on('cache-checked', (e) => { if (e.detail?.settled) this.load('crawl'); else this.now = Date.now(); });\n\
 \n\
         on('auth-state', (e) => { if (e.detail === 'auth') this.load(); });\n\
  \n\
@@ -85293,9 +85285,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         if (text) return this.copy(typeof text === 'string' ? text : JSON.stringify(text, null, 2), 'graphQLCopied');\n\
       },\n\
 \n\
-\n\
  \n\
-\n\
       SPANS,\n\
       spanLabel,\n\
       tone(r) { return STREAM_TONE[r?.stream] || STREAM_TONE.commits; },\n\
@@ -85399,18 +85389,23 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         window.TitleTip?.close?.();\n\
         this.peek = null;\n\
       },\n\
-      async loadPulse(seed = {}) {\n\
+ \n\
+\n\
+      async loadPulse() {\n\
         if (!this.authed()) return;\n\
         const reg = this.registry();\n\
         await Promise.all(CACHES.filter(c => c.stream).map(async (c) => {\n\
           let err = '';\n\
-          try {\n\
-            const doc = seed[c.key] || JSON.parse((await reg.get('state/' + c.file)).text);\n\
+          const draw = (doc) => {\n\
 \n\
             if (c.key === 'sessions') this.titles = this.titlesOf(doc);\n\
             const { events, capped } = this.eventsOf(c, doc);\n\
             this._events = { ...this._events, [c.key]: events };\n\
             this.pulse = { ...this.pulse, [c.key]: this.stripSpans(events, capped) };\n\
+          };\n\
+          try {\n\
+            if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+            draw((await window.StateFiles.read(reg, 'state/' + c.file, { draw })).doc);\n\
           } catch (e) {\n\
 \n\
             err = window.GH.why(e);\n\
@@ -85663,8 +85658,8 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
  \n\
  \n\
-      load(seed = {}, cause = 'arrival') { return window.GH.job('State: ages', cause, () => this.readAges(seed)); },\n\
-      async readAges(seed) {\n\
+      load(cause = 'arrival') { return window.GH.job('State: ages', cause, () => this.readAges()); },\n\
+      async readAges() {\n\
  \n\
         const was = new Map([...this.rows, this.offline, this.scheduled].filter(Boolean).map(r => [r.key, r]));\n\
         this.rows = CACHES.map(c => ({ ...was.get(c.key), ...c }));\n\
@@ -85677,6 +85672,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         this.loading = true; this.err = '';\n\
         try {\n\
           const reg = this.registry(), built = {}, all = [...CACHES, OFFLINE, SCHEDULED];\n\
+          const strips = window.GH.job('State: source strips', 'arrival', () => this.loadPulse());\n\
           const [{ got: [listing] }, { unread }, tasks] = await Promise.all([\n\
             window.GH.readEach(['state'], (dir) => reg.ls(dir), { where: WHERE, what: 'file sizes of' }),\n\
             window.GH.readEach(all, async (c) => { built[c.key] = (await reg.history('state/' + c.file, 1))[0]?.date || ''; },\n\
@@ -85690,7 +85686,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
           this.offline = stamp(OFFLINE);\n\
           this.offline.stale = !!this.offline.builtAt && Date.now() - +new Date(this.offline.builtAt) > 30 * 86400 * 1000;\n\
           this.scheduled = { ...stamp(SCHEDULED), ...tasks };\n\
-          await window.GH.job('State: source strips', 'arrival', () => this.loadPulse(seed));\n\
+          await strips;\n\
         } catch (e) {\n\
           this.err = window.GH.why(e);\n\
         } finally { this.loading = false; }\n\
@@ -94137,17 +94133,32 @@ const PRISM_NAME = {\n\
   ...Object.fromEntries('js jsx ts py sh html md json yml yaml css rb go java cpp c sql xml'.split(' ').map(x => [x, x])),\n\
   mjs: 'js', cjs: 'js', rs: 'rust', ps1: 'powershell', psm1: 'powershell', psd1: 'powershell', bas: 'vba', cls: 'vba', frm: 'vba',\n\
 };\n\
+\n\
  \n\
-const plainTip = (e, cell) => {\n\
-  const v = cell.getValue(), el = document.createElement('div');\n\
-  if (v == null || v === '') return false;\n\
-  el.textContent = String(v);\n\
-  return el;\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+const VIEW_KITS = {\n\
+  pdf: { path: 'kits/viewer-pdf.js', ns: 'ViewerPdf' },\n\
+  docx: { path: 'kits/viewer-docx.js', ns: 'ViewerDocx' },\n\
+  pptx: { path: 'kits/viewer-pptx.js', ns: 'ViewerPptx' },\n\
+  workbook: { path: 'kits/viewer-workbook.js', ns: 'ViewerWorkbook' },\n\
+  sheet: { path: 'kits/viewer-sheet.js', ns: 'ViewerSheet' },\n\
+  sheetDraw: { path: 'kits/viewer-sheet-draw.js', ns: 'ViewerSheetDraw' },\n\
+  sheetSelect: { path: 'kits/viewer-sheet-select.js', ns: 'ViewerSheetSelect' },\n\
+  grid: { path: 'kits/viewer-grid.js', ns: 'ViewerGrid' },\n\
+  structure: { path: 'kits/viewer-structure.js', ns: 'ViewerStructure' },\n\
 };\n\
+const WORKBOOK = ['kits/xlsx.js', 'kits/xlsx-chart.js'];\n\
+const joined = new Map();\n\
 const ViewRegistry = {\n\
 \n\
 \n\
-  _jseMod: null, _deckPainter: null, _measure: undefined,\n\
+  _jseMod: null,\n\
   loadAsset(url) {\n\
     if (url === MARKDOWN[0]) return window.markdownHtml.load();\n\
     const here = url === PRISM[1] ? window.Prism?.plugins?.autoloader : url === TABULATOR[1] ? window.Tabulator : null;\n\
@@ -94173,6 +94184,7 @@ const ViewRegistry = {\n\
     const auto = window.Prism?.plugins?.autoloader;\n\
     if (auto) auto.languages_path = 'https://cdn.jsdelivr.net/npm/prismjs/components/';\n\
   },\n\
+  sitePage,\n\
  \n\
   esc: (s) => window.esc(s),\n\
   markdownHtml(md, isolateCss = false) {\n\
@@ -94992,2440 +95004,38 @@ const ViewRegistry = {\n\
       }\n\
     },\n\
     {\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-      id: 'pdf', label: 'PDF', icon: 'ph-file-pdf',\n\
+      id: 'pdf', label: 'PDF', icon: 'ph-file-pdf', kits: ['pdf'], ahead: ['kits/pdf.js'],\n\
       exclusive: true, binary: true,\n\
       test: (f) => ViewRegistry.isPdf(f.ext),\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-      render: () => `<div data-pdf=\"root\" class=\"h-full w-full\">\n\
-        <div data-pdf=\"stage\" class=\"h-full w-full relative bg-base-200\">\n\
-          <div data-pdf=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
-            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Reading the PDF…</span>\n\
-          </div>\n\
-        </div>\n\
-      </div>`,\n\
-      after: async (f, ctx) => {\n\
-        const root = ctx?.root?.querySelector('[data-pdf=\"root\"]');\n\
-        if (!root) return;\n\
-        const el = (k) => root.querySelector(`[data-pdf=\"${k}\"]`);\n\
-        const stage = el('stage'), msg = el('msg');\n\
-        if (!stage || !msg) return;\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-        const stale = () => !ctx.alive();\n\
-        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-\n\
-        try {\n\
-          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
-          if (stale()) return;\n\
-\n\
-\n\
- \n\
-\n\
-          if (!window.pdf) await ViewRegistry.loadLib('kits/pdf.js');\n\
-          if (stale()) return;\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-          const look = await window.pdf.firstLook(bytes);\n\
-          if (stale()) return;\n\
-\n\
-          const pages = look.pages;\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-          ctx?.report?.(`${window.Traffic.fmtBytes(size)}`);\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-          const pager = pages > 1 ? (() => {\n\
-            const wrap = document.createElement('div');\n\
-            wrap.className = 'viewer-pdf-pager pointer-events-none absolute inset-x-0 bottom-3 z-20 '\n\
-                           + 'flex justify-center opacity-0 transition-opacity duration-300';\n\
-            wrap.innerHTML = `\n\
-              <div class=\"pointer-events-auto flex items-center gap-0.5 rounded-full border border-base-300\n\
-                          bg-base-100/90 px-1 py-0.5 shadow-lg backdrop-blur\">\n\
-                <button data-pdf=\"prev\" type=\"button\" data-title-tip=\"Previous page\"\n\
-                        class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-left\"></i></button>\n\
-                <details data-pdf=\"jump\" class=\"dropdown dropdown-top dropdown-center\">\n\
-                  <summary class=\"btn btn-xs btn-ghost rounded-full px-2 font-mono tabular-nums\"\n\
-                           data-title-tip=\"Jump to a page\"><span data-pdf=\"page\">1 / 1</span></summary>\n\
-                  <ul data-pdf=\"jumplist\" class=\"dropdown-content menu mb-2 max-h-64 w-32 flex-nowrap\n\
-                      overflow-y-auto overscroll-contain rounded-box border border-base-300\n\
-                      bg-base-200 p-2 shadow-xl\"></ul>\n\
-                </details>\n\
-                <button data-pdf=\"next\" type=\"button\" data-title-tip=\"Next page\"\n\
-                        class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-right\"></i></button>\n\
-              </div>`;\n\
-            stage.append(wrap);\n\
-            return wrap;\n\
-          })() : null;\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-          const zoomPill = (() => {\n\
-            const wrap = document.createElement('div');\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-            wrap.className = 'viewer-pdf-zoom hidden absolute bottom-3 left-3 z-20';\n\
-            wrap.innerHTML = `\n\
-              <button data-pdf=\"zoomreset\" type=\"button\" data-title-tip=\"Fit to width\"\n\
-                      class=\"btn btn-xs gap-1 rounded-full border-base-300 bg-base-100/90\n\
-                             font-mono tabular-nums shadow-lg backdrop-blur\">\n\
-                <i class=\"ph ph-arrows-in-simple\"></i><span data-pdf=\"zoomlevel\">100%</span>\n\
-              </button>`;\n\
-            stage.append(wrap);\n\
-            return wrap;\n\
-          })();\n\
-\n\
-          const label = el('page'), prev = el('prev'), next = el('next');\n\
-          const jump = el('jump'), jumpList = el('jumplist');\n\
-          const zoomLevel = el('zoomlevel'), zoomReset = el('zoomreset');\n\
-\n\
- \n\
- \n\
- \n\
-          let fade = 0;\n\
-          const reveal = () => {\n\
-            if (!pager) return;\n\
-            pager.classList.remove('opacity-0');\n\
-            clearTimeout(fade);\n\
-            fade = setTimeout(() => {\n\
-              if (!jump?.open) pager.classList.add('opacity-0');\n\
-            }, 1500);\n\
-          };\n\
-\n\
-          const sync = (a) => {\n\
-            if (label) label.textContent = `${a + 1} / ${pages}`;\n\
-            if (prev) prev.disabled = a <= 0;\n\
-            if (next) next.disabled = a >= pages - 1;\n\
-            aimInspect(a);\n\
-            jumpList?.querySelectorAll('a[data-page]').forEach((row) => {\n\
-              const here = Number(row.dataset.page) === a;\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-              row.classList.toggle('menu-active', here);\n\
-              row.classList.toggle('active', here);\n\
-            });\n\
-            reveal();\n\
-          };\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-          let mount = null, at = 0;\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-          const addr = f.repo && f.name\n\
-            ? f.repo + (f.ref ? '@' + f.ref : '') + ':' + f.name\n\
-            : '';\n\
-\n\
-\n\
- \n\
-          const aimInspect = (a) => {\n\
-            if (!addr || !ctx?.links || stale()) return;\n\
-            ctx.links([{\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-              l: pages > 1 ? `Workbench p${a + 1}` : 'Workbench',\n\
-              i: 'ph-magnifying-glass-plus',\n\
-              u: sitePage('pdf-inspect.html') + '#gh=' + addr + (pages > 1 ? '&page=' + (a + 1) : ''),\n\
-            }]);\n\
-          };\n\
-\n\
-          mount = await window.pdf.flow(look, stage, {\n\
-            alive: () => !stale(),\n\
- \n\
- \n\
-\n\
-            onPage: (i) => { at = i; sync(i); },\n\
- \n\
- \n\
-\n\
-            onScroll: () => reveal(),\n\
-            onZoom: (z) => {\n\
-              if (!zoomPill) return;\n\
-              zoomPill.classList.toggle('hidden', Math.abs(z - 1) < 0.001);\n\
-              if (zoomLevel) zoomLevel.textContent = Math.round(z * 100) + '%';\n\
-            },\n\
-          });\n\
-          if (stale() || !mount) return;\n\
-          root.__pdfFlow = mount;\n\
- \n\
-\n\
-          zoomReset?.addEventListener('click', () => mount?.fit());\n\
-          sync(0);\n\
-          msg.classList.add('hidden');\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-          prev?.addEventListener('click', () => mount && mount.go(mount.active() - 1));\n\
-          next?.addEventListener('click', () => mount && mount.go(mount.active() + 1));\n\
-\n\
- \n\
-\n\
- \n\
-          if (jump && jumpList) {\n\
-            jump.addEventListener('toggle', () => {\n\
-              if (!jump.open) { reveal(); return; }\n\
-              clearTimeout(fade);\n\
-              if (!jumpList.childElementCount) {\n\
-                const frag = document.createDocumentFragment();\n\
-                for (let i = 0; i < pages; i++) {\n\
-                  const li = document.createElement('li');\n\
-                  const a = document.createElement('a');\n\
-                  a.dataset.page = String(i);\n\
-                  a.className = 'font-mono tabular-nums';\n\
-                  a.textContent = `Page ${i + 1}`;\n\
-                  a.addEventListener('click', () => {\n\
-                    jump.open = false;\n\
-                    mount?.go(i);\n\
-                  });\n\
-                  li.append(a);\n\
-                  frag.append(li);\n\
-                }\n\
-                jumpList.append(frag);\n\
-              }\n\
-              sync(mount ? mount.active() : at);\n\
- \n\
-\n\
-              jumpList.querySelector('a.active')?.scrollIntoView({ block: 'center' });\n\
-            });\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-            stage.addEventListener('pointerdown', (e) => {\n\
-              if (jump.open && !jump.contains(e.target)) jump.open = false;\n\
-            });\n\
-          }\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-          const findToggle = (() => {\n\
-            const b = document.createElement('button');\n\
-            b.type = 'button';\n\
-            b.dataset.titleTip = 'Find in document';\n\
-            b.dataset.pdf = 'findtoggle';\n\
-            b.className = 'viewer-pdf-findtoggle absolute right-3 top-3 z-20 btn btn-xs btn-circle '\n\
-                        + 'border-base-300 bg-base-100/90 shadow-lg backdrop-blur';\n\
-            b.innerHTML = '<i class=\"ph ph-magnifying-glass\"></i>';\n\
-            stage.append(b);\n\
-            return b;\n\
-          })();\n\
-          const findBar = (() => {\n\
-            const wrap = document.createElement('div');\n\
-            wrap.dataset.pdf = 'findbar';\n\
-            wrap.className = 'viewer-pdf-findbar hidden absolute right-3 top-3 z-30 '\n\
-                           + 'flex items-center gap-1 rounded-full border border-base-300 '\n\
-                           + 'bg-base-100/90 px-1.5 py-1 shadow-lg backdrop-blur';\n\
-            wrap.innerHTML = `\n\
-              <i class=\"ph ph-magnifying-glass text-base-content/50 pl-1\"></i>\n\
-              <input data-pdf=\"findinput\" type=\"text\" placeholder=\"Find\" spellcheck=\"false\"\n\
-                     class=\"input input-xs w-32 border-0 bg-transparent px-1 focus:outline-none\" />\n\
-              <span data-pdf=\"findcount\" class=\"min-w-[3.5rem] px-1 text-center font-mono text-xs\n\
-                    tabular-nums text-base-content/50\"></span>\n\
-              <button data-pdf=\"findprev\" type=\"button\" data-title-tip=\"Previous match\"\n\
-                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-up\"></i></button>\n\
-              <button data-pdf=\"findnext\" type=\"button\" data-title-tip=\"Next match\"\n\
-                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-down\"></i></button>\n\
-              <button data-pdf=\"findclose\" type=\"button\" data-title-tip=\"Close (Esc)\"\n\
-                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-x\"></i></button>`;\n\
-            stage.append(wrap);\n\
-            return wrap;\n\
-          })();\n\
-          const findInput = el('findinput'), findCount = el('findcount');\n\
-          const findPrev = el('findprev'), findNext = el('findnext'), findClose = el('findclose');\n\
-\n\
-          let findSeq = 0, findTimer = 0, capped = false;\n\
-          const showCount = () => {\n\
-            const n = mount.findCount(), all = n + (capped ? '+' : '');\n\
-            if (!findInput.value.trim()) { findCount.textContent = ''; }\n\
-            else if (!n) { findCount.textContent = 'None'; }\n\
-            else { findCount.textContent = `${mount.activeFind() + 1}/${all}`; }\n\
-            const none = !n;\n\
-            if (findPrev) findPrev.disabled = none;\n\
-            if (findNext) findNext.disabled = none;\n\
-          };\n\
- \n\
-\n\
-          const runSearch = async (q) => {\n\
-            const mine = ++findSeq;\n\
-            if (!q.trim()) { mount.findClear(); showCount(); return; }\n\
-            let res;\n\
-            try { res = await look.find(q); } catch (e) {\n\
-              if (stale() || mine !== findSeq) return;\n\
-              window.__note?.(e, { where: 'alpineComponents/viewer.js', why: 'The text of ' + f.name + ' was not read, so it cannot be searched' });\n\
-              mount.findClear(); showCount();\n\
-              findCount.textContent = 'Not read';\n\
-              return;\n\
-            }\n\
-            if (stale() || mine !== findSeq) return;\n\
-            capped = !!res.capped;\n\
-            mount.find(res.hits, 0);\n\
-            if (res.count) mount.findGo(0);\n\
-            showCount();\n\
-          };\n\
-          findInput.addEventListener('input', () => {\n\
-            clearTimeout(findTimer);\n\
-            findTimer = setTimeout(() => { if (!stale()) runSearch(findInput.value); }, 160);\n\
-          });\n\
-          const step = (d) => { if (mount.findCount()) { mount.findGo(mount.activeFind() + d); showCount(); } };\n\
-          findNext.addEventListener('click', () => step(1));\n\
-          findPrev.addEventListener('click', () => step(-1));\n\
-          findInput.addEventListener('keydown', (e) => {\n\
-            if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }\n\
-            else if (e.key === 'Escape') { e.preventDefault(); closeFind(); }\n\
-\n\
-            e.stopPropagation();\n\
-          });\n\
-          const openFind = () => {\n\
-            findBar.classList.remove('hidden');\n\
-            findToggle.classList.add('hidden');\n\
-            findInput.focus();\n\
-            findInput.select();\n\
-            if (findInput.value.trim()) runSearch(findInput.value);\n\
-          };\n\
-          const closeFind = () => {\n\
-            clearTimeout(findTimer);\n\
-            findSeq++;\n\
-            mount.findClear();\n\
-            findBar.classList.add('hidden');\n\
-            findToggle.classList.remove('hidden');\n\
-            findCount.textContent = '';\n\
-          };\n\
-          findToggle.addEventListener('click', openFind);\n\
-          findClose.addEventListener('click', closeFind);\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-          stage.tabIndex = 0;\n\
-          stage.style.outline = 'none';\n\
-          stage.addEventListener('pointerdown', (e) => {\n\
-            if (!findBar.contains(e.target) && !findToggle.contains(e.target)) {\n\
-              stage.focus({ preventScroll: true });\n\
-            }\n\
-          }, true);\n\
-          stage.addEventListener('keydown', (e) => {\n\
-            if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {\n\
-              e.preventDefault();\n\
-              openFind();\n\
-            }\n\
-          });\n\
-        } catch (e) {\n\
-          fail(e?.reader ? e.message : 'Could not read the PDF: ' + ((e && e.message) || String(e)));\n\
-        }\n\
-      }\n\
     },\n\
     {\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      id: 'sheet', label: 'Sheet', icon: 'ph-microsoft-excel-logo',\n\
+      id: 'sheet', label: 'Sheet', icon: 'ph-microsoft-excel-logo', kits: ['workbook', 'sheet', 'sheetDraw', 'sheetSelect'], ahead: WORKBOOK,\n\
       exclusive: true,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
-      render: () => `<div data-sheet=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
-        <div data-sheet=\"stage\" class=\"flex-1 min-h-0 relative isolate\">\n\
-          <div data-sheet=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
-            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the workbook…</span>\n\
-          </div>\n\
-        </div>\n\
-        <div data-sheet=\"tabs\" role=\"tablist\" class=\"tabs tabs-lift tabs-bottom tabs-sm sm:tabs-md sm:[--tab-height:2.25rem] [&>.tab]:shrink-0 [&>.tab]:whitespace-nowrap hidden shrink-0 flex-nowrap items-start overflow-x-auto px-2 pb-1.5 bg-base-200\"></div>\n\
-      </div>`,\n\
-      after: async (f, host) => {\n\
-        const root = host?.root?.querySelector('[data-sheet=\"root\"]');\n\
-        if (!root) return;\n\
-        const el = (k) => root.querySelector(`[data-sheet=\"${k}\"]`);\n\
-        const stage = el('stage'), msg = el('msg'), tabs = el('tabs');\n\
-        if (!stage || !msg) return;\n\
-        const stale = () => !host.alive();\n\
-        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-\n\
-        try {\n\
-          const { xl, sheets } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
-          if (stale()) return;\n\
-          if (!sheets.length) return fail('That workbook has no worksheets.');\n\
-\n\
-          msg.remove();\n\
-          const pane = document.createElement('div');\n\
-          pane.className = 'absolute inset-0 overflow-auto';\n\
-          stage.replaceChildren(pane);\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-          root.setAttribute('data-sd-taps', '');\n\
-          root.setAttribute('data-title-tip-tap', 'none');\n\
-\n\
- \n\
- \n\
-          pane.addEventListener('click', (e) => {\n\
-            const a = e.target?.closest?.('a[data-goto]');\n\
-            if (!a) return;\n\
-            e.preventDefault();\n\
-            locate(a.getAttribute('data-goto'));\n\
-          });\n\
-\n\
-          let current = -1;\n\
-          let currentTheme = ViewRegistry.SHEET_THEMES.blue;\n\
-          const show = (i, opts) => {\n\
-            const { key, s } = sheets[i];\n\
-            [...tabs.children].forEach((b, n) => {\n\
-              if (b.tagName === 'BUTTON') b.classList.toggle('tab-active', n === i);\n\
-            });\n\
-\n\
- \n\
-            pane.scrollTop = 0; pane.scrollLeft = 0;\n\
-            drawnNow = { s, xl, layout: null, name: s.name || key };\n\
-            const drawn = ViewRegistry.drawSheet(s, xl, key, { ...opts, theme: currentTheme });\n\
-            drawnNow.layout = drawn.__layout || null;\n\
-            pane.replaceChildren(drawn);\n\
-            current = i;\n\
-            select?.reset();\n\
-            rangeNotes?.mark();\n\
-          };\n\
-          let drawnNow = null, rangeNotes = null;\n\
- \n\
- \n\
- \n\
-          const select = ViewRegistry.mountSheetSelect(root, pane, () => drawnNow || {}, (range) => {\n\
-            if (stale() || !host?.root) return;\n\
-            if (host.root.__sheets) host.root.__sheets.selection = range;\n\
-            host.root.dispatchEvent(new CustomEvent('sheet-select', { detail: range }));\n\
-          }, { signal: host.signal, follow: (ref) => followRef(ref), more: (range) => rangeNotes?.items(range) });\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-          const locate = async (address) => {\n\
-            if (stale()) return null;\n\
-            if (typeof address === 'string' && !address.includes('!')) {\n\
-              const ref = ViewRegistry.nameRef(xl, address.trim(), current < 0 ? null : sheets[current]?.s?.index);\n\
-              if (ref) address = ref;\n\
-            }\n\
-            const want = ViewRegistry.readPlace(address, sheets);\n\
-            const named = (i) => sheets[i].s.name || sheets[i].key;\n\
-\n\
-            let idx = current < 0 ? 0 : current;\n\
-            if (want.sheet) {\n\
-              const n = ViewRegistry.sheetIndex(sheets, want.sheet);\n\
-              if (n < 0) return null;\n\
-              idx = n;\n\
-            }\n\
-            if (want.text) {\n\
-\n\
- \n\
-\n\
-              const needle = ViewRegistry.normText(want.text);\n\
-              const holds = ({ s }) => (s.rows || []).some(r =>\n\
-                Object.values(r.cells).some(v => ViewRegistry.normText(v).includes(needle)));\n\
-              if (!want.sheet) {\n\
-                const n = holds(sheets[idx]) ? idx : sheets.findIndex(holds);\n\
-                if (n >= 0) idx = n;\n\
-              }\n\
-            }\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-            const row = want.cell ? Number(/(\\d+)$/.exec(want.cell)?.[1]) : 0;\n\
-            const last = pane.querySelector('tbody tr:last-child th');\n\
-            const drawnTo = Number(last?.dataset.r ?? last?.textContent) || 0;\n\
-            if (idx !== current || (row && row > drawnTo)) {\n\
-              show(idx, row ? { reach: row } : undefined);\n\
-            }\n\
-            const here = named(idx);\n\
-            if (!want.cell && !want.text) return { sheet: here, cell: null };\n\
-\n\
-            let el = null;\n\
-            if (want.cell) {\n\
-              el = pane.querySelector(`[data-c=\"${want.cell}\"]`);\n\
-              if (!el) {\n\
- \n\
-                const col = window.xlsxKit.colIndex(want.cell);\n\
-                const m = (sheets[idx].s.merges || []).find(x =>\n\
-                  row >= x.r1 && row <= x.r2 && col >= x.c1 && col <= x.c2);\n\
-                if (m) el = pane.querySelector(`[data-c=\"${window.xlsxKit.colLetter(m.c1)}${m.r1}\"]`);\n\
-              }\n\
-            } else {\n\
-              const needle = ViewRegistry.normText(want.text);\n\
-              for (const td of pane.querySelectorAll('td')) {\n\
-                if (!ViewRegistry.normText(td.textContent).includes(needle)) continue;\n\
- \n\
- \n\
-                if (!el || td.textContent.length < el.textContent.length) el = td;\n\
-              }\n\
-            }\n\
-            if (!el) return { sheet: here, cell: null };\n\
-\n\
-            el.closest('table')?.__olReveal?.(el);\n\
-            ViewRegistry.landOnCell(pane, el);\n\
-            select.select(el, want.to);\n\
-            return { sheet: here, cell: el.getAttribute('data-c'), to: want.to || null };\n\
-          };\n\
-\n\
- \n\
-          const followRef = (ref) => locate({\n\
-            sheet: ref.sheet || sheets[current]?.s.name || sheets[current]?.key, ...ViewRegistry.refCorners(ref),\n\
-          });\n\
-\n\
-          ViewRegistry.mountSheetTabs(tabs, sheets, show, (theme) => {\n\
-            currentTheme = theme;\n\
-            const table = pane.querySelector('table');\n\
-            if (table) {\n\
-              table.style.setProperty('--xl-th-bg', theme.thBg);\n\
-              table.style.setProperty('--xl-th-text', theme.thText);\n\
-              table.style.setProperty('--xl-th-border', theme.thBorder);\n\
-              table.style.setProperty('--xl-subtotal-bg', theme.subtotalBg);\n\
-              table.style.setProperty('--xl-total-border', theme.totalBorder);\n\
-            }\n\
-          });\n\
-          ViewRegistry.publishSheets(host, sheets, show, stale, locate);\n\
-          show(0);\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-          ViewRegistry.mountNotesPanel(host, xl, root, locate);\n\
- \n\
-\n\
-\n\
-          rangeNotes = await ViewRegistry.mountRangeNotes(f, host, root, pane, () => drawnNow || {}, locate, stale, { xl, sheets, tabs });\n\
-          rangeNotes?.mark();\n\
-        } catch (e) {\n\
-          fail(e?.reader ? e.message : 'Could not read the workbook: ' + ((e && e.message) || String(e)));\n\
-        }\n\
-      }\n\
     },\n\
     {\n\
  \n\
- \n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-      id: 'xlsx', label: 'Grid', icon: 'ph-table',\n\
+      id: 'xlsx', label: 'Grid', icon: 'ph-table', kits: ['workbook', 'grid'], ahead: WORKBOOK,\n\
       assets: TABULATOR,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
 \n\
 \n\
 \n\
       claims: (f, opts) => ViewRegistry.isWorkbook(f.ext) && !!(opts?.filter?.col && opts?.filter?.find),\n\
-      render: () => `<div data-xlsx=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
-        <div data-xlsx=\"tabs\" role=\"tablist\" class=\"tabs tabs-lift tabs-sm sm:tabs-md sm:[--tab-height:2.25rem] [&>.tab]:shrink-0 [&>.tab]:whitespace-nowrap hidden shrink-0 items-end px-2 pt-1.5 bg-base-200\"></div>\n\
-        <div data-xlsx=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
-          <div data-xlsx=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
-            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the workbook…</span>\n\
-          </div>\n\
-        </div>\n\
-      </div>`,\n\
-      after: async (f, host) => {\n\
-        const root = host?.root?.querySelector('[data-xlsx=\"root\"]');\n\
-        if (!root) return;\n\
-        const el = (k) => root.querySelector(`[data-xlsx=\"${k}\"]`);\n\
-        const stage = el('stage'), msg = el('msg'), tabs = el('tabs');\n\
-        if (!stage || !msg) return;\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-        const stale = () => !host.alive();\n\
-        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-\n\
-        try {\n\
-\n\
-          const [{ xl, sheets }] = await Promise.all([\n\
-            ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg)),\n\
-            window.rowMenu ? null : ViewRegistry.loadLib('kits/row-menu.js').catch(() => {}),\n\
-          ]);\n\
-          if (stale()) return;\n\
-          if (!sheets.length) return fail('That workbook has no worksheets.');\n\
-\n\
-          msg.remove();\n\
-          const target = document.createElement('div');\n\
-          target.className = 'absolute inset-0';\n\
-          stage.replaceChildren(target);\n\
-\n\
-          let table = null;\n\
-          let current = -1;\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-          let built = Promise.resolve();\n\
-          const show = (i) => {\n\
-            const { key, s } = sheets[i];\n\
-            current = i;\n\
-            [...tabs.children].forEach((b, n) => b.classList.toggle('tab-active', n === i));\n\
- \n\
-\n\
- \n\
-            const rows = window.xlsxKit.sheetRows(s, xl);\n\
-            table?.destroy();\n\
-            table = null;\n\
-            if (!rows.length) {\n\
-              target.innerHTML = `<div class=\"p-4 text-sm text-base-content/50\">${ViewRegistry.esc(s.name || key)} is empty.</div>`;\n\
-              return;\n\
-            }\n\
-            target.replaceChildren();\n\
-            try {\n\
-              const config = {\n\
-                data: rows,\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-                columns: ViewRegistry.sheetFields(rows).map(field => ({\n\
-                  title: field, field,\n\
-                  headerFilter: 'input',\n\
- \n\
- \n\
-\n\
-\n\
-                  maxWidth: 420,\n\
-                  tooltip: plainTip,\n\
-                })),\n\
-                layout: 'fitData',\n\
-                height: '100%',\n\
-\n\
- \n\
- \n\
-\n\
-                ...ViewRegistry.headerFilter(host.opts),\n\
-              };\n\
-              table = window.rowMenu?.grid\n\
-                ? window.rowMenu.grid(target, config, { noun: 'row' })\n\
-                : new Tabulator(target, config);\n\
-              built = Promise.race([\n\
-                new Promise(r => table.on('tableBuilt', r)),\n\
-                new Promise(r => setTimeout(r, 2000)),\n\
-              ]);\n\
-              ViewRegistry.showHeaderFilter(table, host.opts);\n\
-            } catch (e) {\n\
-              target.innerHTML = `<div class=\"p-4 text-error font-mono text-sm\">Could not draw that sheet: ${ViewRegistry.esc(e.message)}</div>`;\n\
-            }\n\
-          };\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-          const locate = async (address) => {\n\
-            if (stale() || !table) return null;\n\
-            const want = ViewRegistry.readPlace(address, sheets);\n\
-            let idx = current < 0 ? 0 : current;\n\
-            if (want.sheet) {\n\
-              const n = ViewRegistry.sheetIndex(sheets, want.sheet);\n\
-              if (n < 0) return null;\n\
-              idx = n;\n\
-            }\n\
-            if (idx !== current) show(idx);\n\
-            await built;\n\
-            if (stale()) return null;\n\
-            const here = sheets[idx].s.name || sheets[idx].key;\n\
-\n\
-            let n = want.cell ? Number(/(\\d+)$/.exec(want.cell)?.[1]) : 0;\n\
-            if (!n && want.text) {\n\
-              const needle = ViewRegistry.normText(want.text);\n\
-              const hit = table.getRows().find(r => Object.values(r.getData())\n\
-                .some(v => ViewRegistry.normText(v).includes(needle)));\n\
-              n = hit ? hit.getData().Row : 0;\n\
-            }\n\
-            if (!n) return { sheet: here, cell: null };\n\
-            const row = table.getRows().find(r => r.getData().Row === n);\n\
-            if (!row) return { sheet: here, cell: null };\n\
-            try { row.scrollTo(); } catch (e) {   }\n\
-            const el = row.getElement();\n\
-            target.querySelectorAll('.landed').forEach(x => x.classList.remove('landed'));\n\
-            el.classList.add('landed');\n\
-            setTimeout(() => el.classList.remove('landed'), 4000);\n\
-            return { sheet: here, cell: 'A' + n, row: n };\n\
-          };\n\
-\n\
-          host.onLeave?.(() => table?.destroy());\n\
-          ViewRegistry.mountSheetTabs(tabs, sheets, show);\n\
-          ViewRegistry.publishSheets(host, sheets, show, stale, locate);\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-          await new Promise(r => requestAnimationFrame(r));\n\
-          if (!stale()) show(0);\n\
-        } catch (e) {\n\
-          fail(e?.reader ? e.message : 'Could not read the workbook: ' + ((e && e.message) || String(e)));\n\
-        }\n\
-      }\n\
     },\n\
     {\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-      id: 'xlsx-structure', label: 'Structure', icon: 'ph-tree-structure',\n\
+      id: 'xlsx-structure', label: 'Structure', icon: 'ph-tree-structure', kits: ['workbook', 'structure'], ahead: WORKBOOK,\n\
       assets: TABULATOR,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
-      render: () => `<div data-xs=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
-        <div data-xs=\"tabs\" class=\"hidden shrink-0 flex-wrap items-center gap-1 px-2 py-1.5 border-b border-base-300 bg-base-100\"></div>\n\
-        <div data-xs=\"stage\" class=\"flex-1 min-h-0 overflow-auto\">\n\
-          <div data-xs=\"msg\" class=\"p-6 text-sm text-base-content/50 flex items-center gap-2\">\n\
-            <span class=\"loading loading-spinner loading-sm\"></span> Opening the workbook…\n\
-          </div>\n\
-        </div>\n\
-      </div>`,\n\
-      after: async (f, host) => {\n\
-        const root = host?.root?.querySelector('[data-xs=\"root\"]');\n\
-        if (!root) return;\n\
-        const el = (k) => root.querySelector(`[data-xs=\"${k}\"]`);\n\
-        const stage = el('stage'), msg = el('msg'), tabs = el('tabs');\n\
-        if (!stage || !msg) return;\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-        const stale = () => !host.alive();\n\
-        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-        const esc = ViewRegistry.esc;\n\
-\n\
-        try {\n\
-          const { xl, sheets, size, result } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
-          if (stale()) return;\n\
-          const K = window.xlsxKit;\n\
-          const queries = xl.powerQuery?.sections || [];\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-          if (!window.XlsxExtract) await ViewRegistry.loadLib('kits/xlsx-extract.js').catch(() => {});\n\
-          if (stale()) return;\n\
-          const X = window.XlsxExtract || null;\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-          if (!window.XlsxPeople) await ViewRegistry.loadLib('kits/xlsx-people.js').catch(() => {});\n\
-          if (stale()) return;\n\
-          const P = window.XlsxPeople || null;\n\
-          let people = null, peopleErr = 'did not load', linksErr = '';\n\
-          const left = (e, what) => window.__note?.(e, { where: 'alpineComponents/viewer.js', why: what + ' of ' + f.name + ' is not shown' });\n\
-          if (P) {\n\
-            const lists = await Promise.race([\n\
-              P.loadLists().catch(e => { left(e, 'Whom the text names'); return null; }),\n\
-              new Promise(r => setTimeout(() => r(null), 8000)),\n\
-            ]);\n\
-            if (stale()) return;\n\
-            try { people = P.scan(result, { lists }); }\n\
-            catch (e) { peopleErr = 'could not be made: ' + (e?.message || e); left(e, 'The names check'); }\n\
-          }\n\
- \n\
- \n\
-          const peopleSheets = new Set((people?.findings || [])\n\
-            .filter(f => f.sheet && !f.object && f.kind !== 'property').map(f => f.sheet));\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-          if (!window.XlsxMap) await ViewRegistry.loadLib('kits/xlsx-map.js').catch(() => {});\n\
-          if (stale()) return;\n\
-          const M = window.XlsxMap || null;\n\
-          let gists = [], links = [];\n\
-          if (M) {\n\
-            try { gists = M.gist(result); links = M.links(result); }\n\
-            catch (e) { links = []; linksErr = 'The links could not be read: ' + (e?.message || e); left(e, 'The map'); }\n\
-          }\n\
-          const gistOf = (name) => gists.find(g => g.name === name) || null;\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-          const warn = (text, tip, icon) => `<span class=\"inline-flex items-center gap-0.5 rounded bg-yellow-300 px-1 font-mono text-xs font-normal text-yellow-950\"${\n\
-            tip ? ` data-title-tip=\"${esc(tip)}\"` : ''}${!text && tip ? ` aria-label=\"${esc(tip)}\"` : ''}>${\n\
-            icon ? `<i class=\"ph ${icon}\" aria-hidden=\"true\"></i>` : ''}${esc(text || '')}</span>`;\n\
-          const namesOn = (name) => (people?.findings || []).filter(f => f.sheet === name && !f.object && f.kind !== 'property');\n\
-          const nameWhere = (f) => P.where(f) + (f.header || f.label ? ` ${f.header || f.label}` : '');\n\
-          const namesTip = (name) => {\n\
-            const all = [...new Set(namesOn(name).flatMap(f => f.names))];\n\
-            return 'Names: ' + all.slice(0, 8).join('; ') + (all.length > 8 ? `; and ${all.length - 8} more` : '');\n\
-          };\n\
-          const hiddenCells = (g) => !g ? '' : [\n\
-            g.hiddenRows.length && `${g.hiddenRows.length === 1 ? 'row' : 'rows'} ${g.hiddenRows.slice(0, 8).join(', ')}${g.hiddenRows.length > 8 ? ', …' : ''}`,\n\
-            g.hiddenCols.length && `${g.hiddenCols.length === 1 ? 'column' : 'columns'} ${g.hiddenCols.slice(0, 8).join(', ')}${g.hiddenCols.length > 8 ? ', …' : ''}`,\n\
-          ].filter(Boolean).join(' · ');\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-          let pick = 0;\n\
-          let headerRow = 1;\n\
-          const profileRows = () => sheets[pick] ? K.profileRows(sheets[pick].s, xl, headerRow) : [];\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-          const sheetRows = () => K.views.connections(result)\n\
-            .map(({ 'String Ids': _ids, ...rest }) => rest);\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-          const caches = Object.keys(xl.pivotCaches || {})\n\
-            .filter(part => K.pivotRecords(xl, part));\n\
-          let cache = 0;\n\
-\n\
- \n\
-\n\
-          const RECORD_ROWS = 500;\n\
-          const recordRows = () => {\n\
-            const got = caches.length ? K.pivotRecords(xl, caches[cache], { limit: RECORD_ROWS }) : null;\n\
-            return got ? got.rows : [];\n\
-          };\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-          const survey = X ? X.catalog(result) : null;\n\
-          const SHEET_KINDS = survey ? survey.kinds.filter(k => k.scope === 'sheet') : [];\n\
-          const cellCount = (sheetName, kindId) =>\n\
-            survey.sheets.find(s => s.name === sheetName)?.counts[kindId] || 0;\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-          const declared = () => {\n\
-            const seen = new Map();\n\
-            const add = (repo, cfg) => {\n\
-              for (const r of cfg?.receptions || []) {\n\
-                const k = `${repo}:${r.id || r.label || ''}`;\n\
-                if (!seen.has(k)) seen.set(k, { ...r, repo });\n\
-              }\n\
-            };\n\
-            for (const [repo, cfg] of Object.entries(window.__app?.estateConfigs || {})) add(repo, cfg);\n\
-            const b = window.Alpine?.store?.('browser');\n\
-            if (b?.repo && b.config) add(b.repo, b.config);\n\
-            return [...seen.values()];\n\
-          };\n\
-          const reception = survey ? (X.receptions(survey, declared())[0] || null) : null;\n\
-\n\
-\n\
-\n\
-          const definedRows = () => (xl.definedNames || [])\n\
-            .filter(d => !String(d.name).startsWith('_xlnm.'))\n\
-            .map(d => ({\n\
-              Name: d.name,\n\
-              Scope: d.sheetId === 'global' ? 'workbook'\n\
-                : sheets.find(({ s }) => String(s.index) === String(d.sheetId))?.s.name || d.sheetId,\n\
-              'Refers to': d.reference,\n\
-            }));\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-          const DETAILS = [\n\
-            { id: 'sheets', label: 'Sheets', rows: sheetRows },\n\
-            { id: 'columns', label: 'Columns', rows: profileRows, picker: 'sheets' },\n\
-            { id: 'people', label: 'People', rows: () => people ? P.rows(people) : [],\n\
- \n\
- \n\
-\n\
-              n: () => people ? people.findings.length : 1,\n\
-              empty: () => people ? 'No names found.' : 'The names check ' + peopleErr + ', so this workbook has not been checked.' },\n\
-            { id: 'sources', label: 'Connections', rows: () => K.views.sources(result) },\n\
-            { id: 'pivots', label: 'Pivots', rows: () => K.views.pivots(result) },\n\
-            { id: 'records', label: 'Records', rows: recordRows, picker: 'caches' },\n\
-            { id: 'queries', label: 'Queries', n: () => queries.length, surface: () => mSource() },\n\
-            { id: 'names', label: 'Defined names', rows: definedRows },\n\
-            { id: 'parts', label: 'File parts', rows: () => K.views.files(result) },\n\
-            { id: 'unconnected', label: 'Unmapped', rows: () => K.views.unconnected(result) },\n\
-          ];\n\
-          for (const v of DETAILS) v.count = v.n ? v.n() : v.rows().length;\n\
-\n\
-          let detail = DETAILS[0];\n\
-          let seg = 'overview';\n\
-          let filter = '';\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-          const CELL_MAX = 160;\n\
-          const cell = (v) => {\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-            if (v === null) return '<span class=\"opacity-30\">·</span>';\n\
-            const t = v == null ? '' : String(v);\n\
-            return esc(t.length > CELL_MAX ? t.slice(0, CELL_MAX - 1) + '…' : t);\n\
-          };\n\
-\n\
-\n\
- \n\
- \n\
-          const mSource = () => queries.length\n\
-            ? queries.map(q => `<section class=\"border-b border-base-300\">\n\
-                <h3 class=\"px-3 py-1.5 font-mono text-xs bg-base-100 sticky top-0\">${esc(q.path)}</h3>\n\
-                <pre class=\"px-3 py-2 text-sm overflow-x-auto whitespace-pre\">${esc(q.m || '')}</pre>\n\
-              </section>`).join('')\n\
-            : `<div class=\"p-6 text-sm text-base-content/50\">This workbook carries no Power Query source.</div>`;\n\
-\n\
- \n\
-          let grid = null;\n\
-          const dropGrid = () => { try { grid?.destroy(); } catch {   } grid = null; };\n\
-          host.onLeave?.(dropGrid);\n\
-          const gridCell = (c) => cell(c.getValue());\n\
-          const drawGrid = (host, rows, empty) => {\n\
-            dropGrid();\n\
-            if (!rows.length) {\n\
-              host.innerHTML = `<div class=\"p-6 text-sm text-base-content/50\">${esc(empty || 'Nothing of this kind in this workbook.')}</div>`;\n\
-              return;\n\
-            }\n\
-            const target = document.createElement('div');\n\
-            target.className = 'absolute inset-0';\n\
-            host.replaceChildren(target);\n\
-            const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];\n\
-            const config = {\n\
-              data: rows,\n\
-              columns: cols.map(c => ({ title: esc(c), field: c, maxWidth: 420, formatter: gridCell, tooltip: plainTip })),\n\
-              layout: 'fitData',\n\
-              height: '100%',\n\
-\n\
-\n\
-              nestedFieldSeparator: false,\n\
-            };\n\
-            grid = window.rowMenu?.grid ? window.rowMenu.grid(target, config, { noun: 'row' }) : new Tabulator(target, config);\n\
-            if (filter) grid.on?.('tableBuilt', () => applyFilter());\n\
-          };\n\
-\n\
-\n\
-          const applyFilter = () => {\n\
-            if (!grid?.setFilter) return;\n\
-            if (!filter) grid.clearFilter?.();\n\
-            else grid.setFilter((row) => Object.values(row).some(v => String(v ?? '').toLowerCase().includes(filter)));\n\
-          };\n\
-\n\
- \n\
- \n\
-\n\
-          const options = () => detail.picker === 'caches'\n\
-            ? caches.map((part, i) => {\n\
-                const src = xl.pivotCaches[part]?.source;\n\
-                const label = src ? `${src.sheet || src.name}!${src.ref}` : part.split('/').pop();\n\
-                return `<option value=\"${i}\"${i === cache ? ' selected' : ''}>${esc(label)}</option>`;\n\
-              })\n\
-            : sheets.map(({ key, s }, i) =>\n\
-                `<option value=\"${i}\"${i === pick ? ' selected' : ''}>${esc(s.name || key)}</option>`);\n\
-\n\
- \n\
-\n\
-          const recordNote = () => {\n\
-            const got = caches.length ? K.pivotRecords(xl, caches[cache], { limit: RECORD_ROWS }) : null;\n\
-            if (!got?.truncated) return '';\n\
-            return `<span class=\"text-xs opacity-60\">${got.rows.length} of ${got.total} records</span>`;\n\
-          };\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-          const picked = { sheets: new Map(), objects: new Set() };\n\
- \n\
- \n\
- \n\
-          let cap = 2000;\n\
- \n\
- \n\
-\n\
-          if (reception) {\n\
-            for (const sh of reception.pick.sheets) picked.sheets.set(sh.name, new Set(sh.kinds));\n\
-            cap = reception.cap;\n\
-          }\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-          const LINK_MAX = 30000;\n\
-          const HOSTED = sitePage('data-view.html');\n\
-\n\
-          let built = null;\n\
-          let previewName = '';\n\
-          let buildSeq = 0;\n\
-          let buildTimer = null;\n\
-\n\
-          const source = () => {\n\
-            const name = (f.name || '').split('/').pop();\n\
-            const src = { name, bytes: size };\n\
- \n\
- \n\
-            if (f.repo) { src.repo = f.repo; src.path = f.name; if (f.ref) src.ref = f.ref; }\n\
-            return src;\n\
-          };\n\
-\n\
-          const envelope = () => X.extractSelected(result, {\n\
-            sheets: [...picked.sheets].map(([name, kinds]) => ({ name, kinds: [...kinds] })),\n\
-            objects: [...picked.objects], headerRow,\n\
-          }, { source: source(), maxRows: cap, catalog: survey });\n\
-\n\
- \n\
-\n\
- \n\
-          const pack = async (json) => {\n\
-            if (typeof CompressionStream === 'undefined') return null;\n\
-            if (!window.GzPayload) await ViewRegistry.loadLib('kits/gz-payload.js');\n\
-            return window.GzPayload.encode(json);\n\
-          };\n\
-\n\
-          const kb = (n) => window.Traffic.fmtBytes(n);\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-          const rebuild = () => {\n\
-            const seq = ++buildSeq;\n\
-            clearTimeout(buildTimer);\n\
-            built = null;\n\
-            paintFigures();\n\
-            paintPreview();\n\
-            if (!picked.sheets.size && !picked.objects.size) return;\n\
-            buildTimer = setTimeout(async () => {\n\
-              let env, json;\n\
-              try { env = envelope(); json = JSON.stringify(env, null, 2); }\n\
-              catch (e) { if (seq === buildSeq && !stale()) paintFigures(String(e?.message || e)); return; }\n\
-\n\
-              let gz = null, noLink = '';\n\
-              try { gz = await pack(json); } catch (e) { noLink = 'no link: ' + (e?.message || e); }\n\
-              if (seq !== buildSeq || stale()) return;\n\
-              built = { env, json, gz, noLink, url: gz ? `${HOSTED}#gz=${gz}` : null };\n\
-              paintFigures();\n\
-              paintPreview();\n\
-            }, 200);\n\
-          };\n\
-\n\
-          const figures = () => {\n\
-            if (!picked.sheets.size && !picked.objects.size) return '';\n\
-            if (!built) return '…';\n\
-            const rows = built.env.items.reduce((n, i) => n + (i.rows || 0), 0);\n\
- \n\
-\n\
- \n\
-            const tabular = built.env.items.some(i => i.rows != null);\n\
-            const bits = [\n\
-              window.plural(built.env.items.length, 'item'),\n\
-              tabular ? window.plural(rows, 'row') : null,\n\
-              kb(new TextEncoder().encode(built.json).length),\n\
-            ];\n\
-\n\
-\n\
-\n\
-            bits.push(built.url ? `link ${kb(built.url.length)}` : built.noLink);\n\
-            return bits.filter(Boolean).join('\\u00a0\\u00b7 ');\n\
-          };\n\
-\n\
-          const paintFigures = (err) => {\n\
-            const fig = stage.querySelector('[data-xs=\"ex-fig\"]');\n\
-            if (fig) fig.textContent = err || figures();\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-            const any = !!built?.env.items.length;\n\
-            const linkable = any && !!built.url && built.url.length <= LINK_MAX;\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-            const breach = breached();\n\
-            const b = stage.querySelector('[data-xs=\"ex-stage\"]');\n\
-            if (b) {\n\
-              b.disabled = !any || !!breach.length;\n\
-              b.classList.toggle('btn-error', !!breach.length);\n\
-              b.classList.toggle('btn-primary', !breach.length);\n\
-              b.innerHTML = breach.length\n\
-                ? `<i class=\"ph ph-prohibit\"></i> ${esc(breach.join(', '))}: never`\n\
-                : `<i class=\"ph ph-stack\"></i> Stage for ${esc(stageRepo)}`;\n\
-            }\n\
-            for (const [k, on] of [['ex-save', any], ['ex-copy', linkable], ['ex-open', linkable]]) {\n\
-              const el = stage.querySelector(`[data-xs=\"${k}\"]`);\n\
-              if (el) el.disabled = !on;\n\
-            }\n\
-          };\n\
-\n\
- \n\
-\n\
- \n\
-          const paintPreview = () => {\n\
-            const selector = stage.querySelector('[data-xs=\"ex-preview-pick\"]');\n\
-            const pre = stage.querySelector('[data-xs=\"ex-preview-json\"]');\n\
-            if (!selector || !pre) return;\n\
-            selector.replaceChildren(new Option('Full export', ''));\n\
-            for (const item of built?.env.items || []) selector.add(new Option(item.name, item.name));\n\
-            selector.value = [...selector.options].some(o => o.value === previewName) ? previewName : '';\n\
-            if (built) previewName = selector.value;\n\
-            pre.textContent = !built ? 'Select a sheet or object to preview its JSON.'\n\
-              : selector.value ? built.env.items.find(i => i.name === selector.value)?.content || ''\n\
-                : built.json;\n\
-          };\n\
-\n\
-          const lit = (sheetName, kindId) =>\n\
-            !!picked.sheets.get(sheetName)?.has(kindId) && cellCount(sheetName, kindId) > 0;\n\
-\n\
-\n\
- \n\
-          const cellLabel = (kind, n) => {\n\
-            const kept = cap != null && n > cap ? `${cap} of ${n}` : String(n);\n\
-            return `<span class=\"min-w-0 whitespace-normal leading-tight\">${esc(kind.label)}</span>\n\
-                    <span class=\"font-mono text-xs leading-tight ml-auto ${n ? 'opacity-70' : 'opacity-30'}\">${kept}</span>`;\n\
-          };\n\
-\n\
-          const ON = 'bg-primary/10 text-primary border-primary';\n\
-          const OFF = 'btn-ghost border border-base-300';\n\
-          const GRID = `display:grid;gap:0.25rem;`\n\
-            + `grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))`;\n\
-\n\
-          const cellBtn = (sheetName, kind) => {\n\
-            const n = cellCount(sheetName, kind.id);\n\
-            const on = lit(sheetName, kind.id);\n\
-            return `<button type=\"button\" data-ex-cell=\"${esc(kind.id)}\" data-ex-sheet=\"${esc(sheetName)}\"\n\
-                      aria-pressed=\"${on}\"\n\
-                      class=\"btn btn-xs h-auto min-h-0 flex-wrap items-baseline justify-start gap-x-2 gap-y-0 px-2 py-1 text-left border ${on ? ON : OFF}\"\n\
-                      ${n ? '' : 'disabled'}>${cellLabel(kind, n)}</button>`;\n\
-          };\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-          const sheetIn = (sh) => !!picked.sheets.get(sh.name)?.size;\n\
-          const sheetNever = (name) => !!reception?.never?.includes(name);\n\
-\n\
-\n\
-          const objectBtn = (o) => {\n\
-            const on = picked.objects.has(o.id);\n\
-            const label = { pivots: 'Pivot table', records: 'Pivot records',\n\
-              sources: 'Connection', queries: 'Power Query' }[o.kind] || o.kind;\n\
-            const kept = cap != null && o.count > cap ? `${cap} of ${o.count}` : String(o.count);\n\
-            return `<button type=\"button\" data-ex-object=\"${esc(o.id)}\" aria-pressed=\"${on}\"\n\
-                      class=\"btn btn-xs h-auto min-h-0 flex-wrap items-start justify-start gap-x-2 gap-y-0 px-2 py-1 text-left border ${on ? ON : OFF}\">\n\
-                <i class=\"ph ${on ? 'ph-check-square' : 'ph-square'}\" aria-hidden=\"true\"></i>\n\
-                <span class=\"min-w-0 break-words\">${esc(label)}: ${esc(o.label)}</span>\n\
-                <span class=\"ml-auto font-mono text-xs opacity-60\">${esc(kept)}</span>\n\
-              </button>`;\n\
-          };\n\
-\n\
-          const objectGroup = (objects, heading) => !objects.length ? '' : `\n\
-            <div class=\"pl-5 pt-2\">\n\
-              <div class=\"pb-1 text-xs font-medium text-base-content/60\">${esc(heading)}</div>\n\
-              <div style=\"${GRID}\">${objects.map(objectBtn).join('')}</div>\n\
-            </div>`;\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-          const rosterLine = (label, marks, tone) => `\n\
-            <div class=\"flex min-w-0 gap-2 leading-snug\">\n\
-              <span class=\"w-12 shrink-0 font-mono text-xs uppercase opacity-50\">${label}</span>\n\
-              <span class=\"min-w-0 font-mono text-xs ${tone}\">${\n\
-                marks.length ? marks.join('\\u00a0· ') : '\\u2014'}</span>\n\
-            </div>`;\n\
-\n\
-\n\
- \n\
-          const breached = () => survey\n\
-            ? survey.sheets.filter(sh => sheetIn(sh) && sheetNever(sh.name)).map(sh => sh.name)\n\
-            : [];\n\
-\n\
-          const rosterSurface = () => {\n\
-\n\
- \n\
- \n\
-\n\
-            const mark = (sh) => {\n\
-              const bad = sheetIn(sh) && sheetNever(sh.name);\n\
-              const hidden = sh.visibility && sh.visibility !== 'visible';\n\
-              const cells = hidden ? '' : hiddenCells(gistOf(sh.name));\n\
-              const tags = [\n\
-                hidden ? warn('hidden', 'Hidden in Excel; left out unless ticked') : '',\n\
-                cells ? warn('hidden cells', `Hidden ${cells}; the sheet's readings carry them`) : '',\n\
-                sheetNever(sh.name) ? '<span class=\"text-error\">never</span>' : '',\n\
-                peopleSheets.has(sh.name) ? warn('names', namesTip(sh.name)) : '',\n\
-              ].filter(Boolean).join(' ');\n\
-              return `<span class=\"${bad ? 'text-error font-medium' : ''}\">${esc(sh.name)}${tags ? ` ${tags}` : ''}</span>`;\n\
-            };\n\
-            const breach = breached().length;\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-            const carried = people ? P.carried(people, picked) : null;\n\
-            const at = new Map();\n\
-            for (const c of carried || []) for (const n of c.names) at.set(n, [...(at.get(n) || []), nameWhere(c)]);\n\
-            const shown = [...at].slice(0, 12);\n\
-            const unsure = '<span data-title-tip=\"The name lists did not load, so names are not checked: only addresses, comment authors and the file\\'s properties\">?</span>';\n\
-            const names = !carried ? ['?'] : [\n\
-              ...shown.map(([n, where]) => warn(n, where.join(' · '))),\n\
-              at.size > shown.length ? `<span class=\"opacity-60\">and ${at.size - shown.length} more in Details, People</span>` : '',\n\
-              people.lists ? '' : unsure,\n\
-            ].filter(Boolean);\n\
-            return `<div data-xs=\"ex-roster\" class=\"rounded border ${\n\
-              breach ? 'border-error' : 'border-base-300'} bg-base-100 p-2\">\n\
-              ${rosterLine('in', survey.sheets.filter(sheetIn).map(mark), '')}\n\
-              ${rosterLine('out', survey.sheets.filter(sh => !sheetIn(sh)).map(mark), 'opacity-60')}\n\
-              ${rosterLine('names', names, carried?.length ? '' : 'opacity-60')}\n\
-            </div>`;\n\
-          };\n\
-\n\
-          const stageRepo = reception ? String(reception.reception.repo || '').split('/').pop() : '';\n\
-\n\
-          const receptionBand = () => {\n\
-            const r = reception.reception;\n\
-            const t = X.receptionTarget(r, source(), null, picked.sheets.size === 1 ? [...picked.sheets.keys()][0] : '');\n\
-            const dest = [r.repo, t.dest].filter(Boolean).join(':');\n\
-\n\
- \n\
-\n\
-            return `<div data-xs=\"ex-reception\" class=\"rounded border border-primary/40 bg-primary/10 p-2 text-sm\">\n\
-              <div class=\"flex flex-wrap items-center gap-2\">\n\
-                <i class=\"ph ph-tray-arrow-down text-primary\" aria-hidden=\"true\"></i>\n\
-                <span class=\"font-medium\">${esc(r.label || r.id || 'Reception')}</span>\n\
-                <span class=\"font-mono text-xs opacity-70\">${esc(r.repo)}</span>\n\
-                <button data-xs=\"ex-stage\" class=\"btn btn-xs btn-primary ml-auto\" disabled>\n\
-                  <i class=\"ph ph-stack\"></i> Stage for ${esc(stageRepo)}</button>\n\
-              </div>\n\
-              <div class=\"pt-1 font-mono text-xs opacity-70\">→ ${esc(dest)}/${esc(t.file)}</div>\n\
-            </div>`;\n\
-          };\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-          const holds = (g) => !g ? '' : g.shape === 'table' ? g.header.map(h => h.label).join(' · ')\n\
-            : g.shape === 'form' ? g.labels.join(' · ') : '';\n\
-\n\
- \n\
- \n\
-\n\
-          const readsOf = (name) => links.filter(l => l.to.sheet === name && l.from.sheet !== name);\n\
-          const feedsOf = (name) => links.filter(l => l.from.sheet === name && l.to.sheet !== name);\n\
-\n\
-          let sel = { kind: 'sheet', id: (gists.find(g => g.rows) || {}).name || survey?.sheets[0]?.name || '' };\n\
-          let showJson = false;\n\
-\n\
-          const OBJECT_KIND = { pivots: 'pivot', records: 'pivot records', sources: 'connection', queries: 'query' };\n\
- \n\
-\n\
-          const allQueries = M ? M.queries(result) : [];\n\
-          const queriesIn = (o) => o.kind === 'queries'\n\
-            ? allQueries.filter(q => q.section === queries[o.index]?.path) : [];\n\
-          const objectName = (o) => queriesIn(o).map(q => q.name).join(', ') || o.label;\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-          const defaultKinds = (sh) => {\n\
-            const have = SHEET_KINDS.filter(k => sh.counts[k.id]).map(k => k.id);\n\
-            const want = reception ? (reception.reception.readings || ['cells']) : ['values'];\n\
-            const kinds = want.filter(k => have.includes(k));\n\
-            return new Set(kinds.length ? kinds : have.slice(0, 1));\n\
-          };\n\
-\n\
-          const includeBtn = (attr, value, on, label, bad) => `<button type=\"button\" ${attr}=\"${esc(value)}\" data-ov-icon\n\
-              aria-pressed=\"${on}\" aria-label=\"${esc(label)}\"\n\
-              class=\"btn btn-ghost btn-xs btn-square ${on ? (bad ? 'text-error' : 'text-primary') : ''}\">\n\
-              <i class=\"ph ${on ? 'ph-check-square' : 'ph-square'} text-base\"></i></button>`;\n\
-\n\
-          const linkMark = (name) => {\n\
-            const r = readsOf(name).length, f = feedsOf(name).length;\n\
-            if (!r && !f) return '';\n\
-            return `<span class=\"inline-flex items-center gap-1\" data-title-tip=\"Reads from ${r} · feeds ${f}\">${\n\
-              r ? `<i class=\"ph ph-arrow-down-right\"></i>${r}` : ''}${f ? `<i class=\"ph ph-arrow-up-right\"></i>${f}` : ''}</span>`;\n\
-          };\n\
-\n\
-          const rowClass = (on) => `cursor-pointer ${on ? 'bg-base-200' : 'hover:bg-base-200/60'}`;\n\
-\n\
-          const sheetRow = (sh) => {\n\
-            const g = gistOf(sh.name);\n\
-            const hidden = sh.visibility && sh.visibility !== 'visible';\n\
-            const bad = sheetIn(sh) && sheetNever(sh.name);\n\
-            return `<tr data-ov-row=\"sheet\" data-ov-id=\"${esc(sh.name)}\" class=\"${rowClass(sel.kind === 'sheet' && sel.id === sh.name)}\">\n\
-              <td class=\"w-0 px-1 py-0.5\">${SHEET_KINDS.some(k => sh.counts[k.id])\n\
-                ? includeBtn('data-ex-sheetrow', sh.name, sheetIn(sh), `Share ${sh.name}`, bad) : ''}</td>\n\
-              <td class=\"whitespace-nowrap font-medium ${bad ? 'text-error' : ''}\">${esc(sh.name)}${\n\
-                hidden ? ` ${warn('hidden', 'Hidden in Excel; left out unless ticked', 'ph-eye-slash')}` : ''}${\n\
-                !hidden && hiddenCells(g) ? ` ${warn('', `Hidden ${hiddenCells(g)}; the sheet's readings carry them`, 'ph-eye-slash')}` : ''}${\n\
-                sheetNever(sh.name) ? ` <span class=\"font-mono text-xs font-normal text-error\">never</span>` : ''}</td>\n\
-              <td class=\"whitespace-nowrap font-mono text-xs opacity-60\">${g ? esc(g.rows ? `${g.shape} ${g.rows.toLocaleString()} × ${g.cols}` : 'empty') : ''}</td>\n\
-              <td class=\"hidden w-full max-w-0 truncate opacity-80 sm:table-cell\">${esc(holds(g))}</td>\n\
-              <td class=\"whitespace-nowrap font-mono text-xs opacity-60\">${linkMark(sh.name)}</td>\n\
-              <td class=\"w-0 pr-2\">${peopleSheets.has(sh.name) ? warn('', namesTip(sh.name), 'ph-user-focus') : ''}</td>\n\
-            </tr>`;\n\
-          };\n\
-\n\
-          const objectRow = (o) => `<tr data-ov-row=\"object\" data-ov-id=\"${esc(o.id)}\" class=\"${rowClass(sel.kind === 'object' && sel.id === o.id)}\">\n\
-              <td class=\"w-0 px-1 py-0.5\">${includeBtn('data-ex-object', o.id, picked.objects.has(o.id), `Share ${o.label}`)}</td>\n\
-              <td class=\"whitespace-nowrap\">${esc(objectName(o))}</td>\n\
-              <td class=\"whitespace-nowrap font-mono text-xs opacity-60\">${esc(queriesIn(o).length > 1 ? 'queries' : OBJECT_KIND[o.kind] || o.kind)}</td>\n\
-              <td class=\"hidden w-full max-w-0 truncate opacity-80 sm:table-cell\">${esc([o.sheet ? `on ${o.sheet}` : '', o.detail].filter(Boolean).join(' · '))}</td>\n\
-              <td class=\"whitespace-nowrap font-mono text-xs opacity-60\">${o.count > 1 ? esc(o.count.toLocaleString()) : ''}</td>\n\
-              <td></td>\n\
-            </tr>`;\n\
-\n\
-          const listSurface = () => `<table class=\"table table-sm w-full\"><tbody>${\n\
-              survey.sheets.map(sheetRow).join('')}${survey.objects.length\n\
-              ? `<tr><td colspan=\"6\" class=\"pt-3 pb-1 font-mono text-xs uppercase opacity-50\">Objects</td></tr>${survey.objects.map(objectRow).join('')}`\n\
-              : ''}</tbody></table>`;\n\
-\n\
- \n\
-\n\
-          const nodeLabel = (n) => n.type === 'sheet' ? n.name : `${n.type} ${n.name}`;\n\
-\n\
-\n\
-          const goto = (n) => (n.type === 'sheet' || n.sheet)\n\
-            ? `<button type=\"button\" data-ov-goto=\"${esc(n.sheet || n.name)}\" class=\"link font-medium decoration-base-content/30 underline-offset-2\">${esc(nodeLabel(n))}</button>${\n\
-              n.type !== 'sheet' ? `<span class=\"opacity-60\"> on ${esc(n.sheet)}</span>` : ''}`\n\
-            : `<span class=\"font-medium break-all\">${esc(nodeLabel(n))}</span>`;\n\
-\n\
-          const linkWhat = (l, side) => {\n\
-            const cells = l.cells.length ? `: ${l.cells.join(', ')}${l.count > l.cells.length ? ', …' : ''}` : '';\n\
-            switch (l.kind) {\n\
-              case 'formula': return `formulas in ${window.plural(l.count, 'cell')}${cells}`;\n\
-              case 'validation': return `dropdown list${l.cells.length ? ` at ${l.cells.join(', ')}` : ''}`;\n\
-              case 'chart': return side === 'reads' ? `drawn in ${nodeLabel(l.to)}` : 'draws its ranges';\n\
-              case 'pivot': return (side === 'reads' ? `source of ${nodeLabel(l.to)}` : `built from ${l.detail}`)\n\
-                + (l.count != null ? ` · ${window.plural(l.count, 'record')}` : '');\n\
-              case 'load': return `loads ${nodeLabel(l.to)}`;\n\
-              case 'source': return side === 'feeds' ? `reads ${nodeLabel(l.from)}` : `feeds ${nodeLabel(l.to)}`;\n\
-              default: return l.kind;\n\
-            }\n\
-          };\n\
-          const linkList = (ls, side) => !ls.length ? '' : `<ul class=\"space-y-1\">${ls.map(l => `<li class=\"min-w-0\">${\n\
-              goto(side === 'reads' ? l.from : l.to)}<span class=\"opacity-70\"> · ${esc(linkWhat(l, side))}</span>${\n\
-              l.via?.length ? `<span class=\"font-mono text-xs opacity-50\"> via ${esc(l.via.join(', '))}</span>` : ''}</li>`).join('')}</ul>`;\n\
-\n\
-          const dlRow = (label, body) => body\n\
-            ? `<dt class=\"pt-0.5 font-mono text-xs uppercase opacity-50\">${esc(label)}</dt><dd class=\"min-w-0\">${body}</dd>` : '';\n\
-\n\
- \n\
- \n\
-          const PREVIEW_ROWS = 8;\n\
-          const preview = (rows) => {\n\
-            if (!rows.length) return '';\n\
-            const cols = ViewRegistry.sheetFields(rows);\n\
-            return `<div class=\"pt-3\">\n\
-                <div class=\"pb-1 font-mono text-xs uppercase opacity-50\">First rows</div>\n\
-                <div class=\"overflow-x-auto rounded border border-base-300\">\n\
-                  <table class=\"table table-sm w-max min-w-full\">\n\
-                    <thead><tr>${cols.map(c => `<th class=\"font-mono font-normal\">${esc(c)}</th>`).join('')}</tr></thead>\n\
-                    <tbody>${rows.map(r => `<tr>${cols.map(c => `<td class=\"whitespace-nowrap\">${cell(r[c])}</td>`).join('')}</tr>`).join('')}</tbody>\n\
-                  </table>\n\
-                </div>\n\
-              </div>`;\n\
-          };\n\
-\n\
-          const sheetDetail = (name) => {\n\
-            const sh = survey.sheets.find(s => s.name === name);\n\
-            if (!sh) return '';\n\
-            const g = gistOf(name);\n\
-            const s = sheets.find(x => (x.s.name || x.key) === name)?.s;\n\
-            const hidden = sh.visibility && sh.visibility !== 'visible';\n\
-            const facts = g ? [\n\
-              g.formulas && window.plural(g.formulas, 'formula'),\n\
-              g.comments && window.plural(g.comments, 'comment'),\n\
-              g.validations && window.plural(g.validations, 'input rule'),\n\
-              g.merges && window.plural(g.merges, 'merged range'),\n\
-              ...g.tables.map(t => `table ${t}`),\n\
-              ...g.pivots.map(p => `pivot ${p}`),\n\
-              ...g.charts.map(c => `chart ${c}`),\n\
-              ...g.named.map(n => `name ${n}`),\n\
-            ].filter(Boolean) : [];\n\
-            const heads = g?.shape === 'table'\n\
-              ? `<div class=\"flex flex-wrap gap-x-3 gap-y-1\">${g.header.map(h =>\n\
-                  `<span class=\"whitespace-nowrap\"><span class=\"font-mono text-xs opacity-50\">${esc(h.col)}</span> ${esc(h.label)}</span>`).join('')}</div>`\n\
-              : g?.labels.length ? esc(g.labels.join(' · ')) : '';\n\
-\n\
-\n\
-            const found = (people?.findings || []).filter(f => f.sheet === name && !f.object && f.kind !== 'property');\n\
-            const names = !people || (!people.lists && !found.length) ? '<span class=\"opacity-60\">not checked</span>' : !found.length ? '' : `<ul class=\"space-y-1\">${\n\
-              found.map(f => `<li>${warn(nameWhere(f), '', 'ph-user-focus')}${\n\
-                f.names.length ? `<span class=\"opacity-70\"> ${esc(f.names.slice(0, 5).join('; '))}${\n\
-                  f.names.length > 5 ? ` and ${(f.total || f.names.length) - 5} more` : ''}${\n\
-                  f.kind === 'column' ? ` · in ${window.plural(f.count, 'cell')}` : ''}</span>` : ''}${\n\
-                ['author', 'comment', 'validation'].includes(f.kind) ? `<span class=\"font-mono text-xs opacity-50\"> shared only with ${f.kind === 'validation' ? 'Validations' : 'Comments'}</span>` : ''}</li>`).join('')}</ul>`;\n\
- \n\
-            const cells = hiddenCells(g);\n\
-            const hiddenNote = hidden ? `${warn('hidden sheet', '', 'ph-eye-slash')}<span class=\"opacity-70\"> left out unless ticked</span>`\n\
-              : cells ? `${warn(cells, '', 'ph-eye-slash')}<span class=\"opacity-70\"> carried by the readings below</span>` : '';\n\
-            const share = SHEET_KINDS.some(k => sh.counts[k.id])\n\
-              ? `<div style=\"${GRID}\">${SHEET_KINDS.map(k => cellBtn(name, k)).join('')}</div>${\n\
-                  objectGroup(survey.objects.filter(o => o.sheet === name), 'Related objects')}`\n\
-              : '';\n\
-            let rows = [];\n\
-            if (s) { try { rows = K.sheetRows({ ...s, rows: (s.rows || []).slice(0, PREVIEW_ROWS) }, xl); } catch { rows = []; } }\n\
-            return `<div class=\"flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-3\">\n\
-                <h3 class=\"font-semibold\">${esc(name)}</h3>\n\
-                ${hidden ? `<span class=\"font-mono text-xs opacity-60\">${esc(sh.visibility)}</span>` : ''}\n\
-                ${g?.rows ? `<span class=\"font-mono text-xs opacity-60\">${esc(g.shape)} · ${window.plural(g.rows, 'row')} × ${window.plural(g.cols, 'column')}</span>` : ''}\n\
-              </div>\n\
-              <dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5\">\n\
-                ${dlRow(g?.shape === 'table' ? 'Columns' : 'Labels', heads)}\n\
-                ${dlRow('Holds', facts.length ? esc(facts.join(' · ')) : '')}\n\
-                ${dlRow('Reads', linkList(readsOf(name), 'reads'))}\n\
-                ${dlRow('Feeds', linkList(feedsOf(name), 'feeds'))}\n\
-                ${dlRow('Hidden', hiddenNote)}\n\
-                ${dlRow('Names', names)}\n\
-                ${dlRow('Share', share)}\n\
-              </dl>\n\
-              ${preview(rows)}`;\n\
-          };\n\
-\n\
-\n\
- \n\
-          const objectDetail = (id) => {\n\
-            const o = survey.objects.find(x => x.id === id);\n\
-            if (!o) return '';\n\
-            const facts = (r) => Object.entries(r || {})\n\
-              .filter(([k, v]) => k !== 'Part' && v !== '' && v != null)\n\
-              .map(([k, v]) => dlRow(k, esc(String(v)))).join('');\n\
-            let body = '', extra = '';\n\
-            if (o.kind === 'pivots') body = facts(K.views.pivots(result)[o.index]);\n\
-            if (o.kind === 'sources') body = facts(K.views.sources(result)[o.index]);\n\
-            if (o.kind === 'records') {\n\
-              const got = K.pivotRecords(xl, o.id.slice('records:'.length), { limit: PREVIEW_ROWS });\n\
-              body = dlRow('Source', esc(o.label)) + dlRow('Records', esc(String(o.count)));\n\
-              extra = preview(got?.rows || []);\n\
-            }\n\
-            const members = queriesIn(o);\n\
-            if (o.kind === 'queries') {\n\
- \n\
-\n\
-              extra = (members.length ? members : [{ name: '', m: queries[o.index]?.m || '' }]).map(q =>\n\
-                `<div class=\"pt-3\">${q.name ? `<div class=\"pb-1 font-mono text-xs uppercase opacity-50\">${esc(q.name)}</div>` : ''}\n\
-                  <pre class=\"overflow-x-auto whitespace-pre rounded border border-base-300 p-3 text-sm\">${esc(q.m)}</pre></div>`).join('');\n\
-            }\n\
-            const name = objectName(o);\n\
-            const touching = links.filter(l => [l.from, l.to].some(n =>\n\
-              (o.kind === 'pivots' && n.type === 'pivot' && n.name === o.label) ||\n\
-              (o.kind === 'queries' && n.type === 'query' && members.some(q => q.name === n.name)) ||\n\
-              (o.kind === 'sources' && n.type === 'connection' && n.name === o.label)));\n\
-            const linked = !touching.length ? '' : `<ul class=\"space-y-1\">${touching.map(l =>\n\
-              `<li class=\"min-w-0\">${esc(M.phrase(l))}</li>`).join('')}</ul>`;\n\
-            return `<div class=\"flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-3\">\n\
-                <h3 class=\"font-semibold\">${esc(name)}</h3>\n\
-                <span class=\"font-mono text-xs opacity-60\">${esc(members.length > 1 ? 'queries' : OBJECT_KIND[o.kind] || o.kind)}</span>\n\
-              </div>\n\
-              <dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5\">\n\
-                ${body}\n\
-                ${dlRow('Links', linked)}\n\
-                ${dlRow('Share', `<div style=\"${GRID}\">${objectBtn(o)}</div>`)}\n\
-              </dl>\n\
-              ${extra}`;\n\
-          };\n\
-\n\
-          const detailBody = () => sel.kind === 'object' ? objectDetail(sel.id) : sheetDetail(sel.id);\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-          const kindState = (kindId) => {\n\
-            const has = survey.sheets.filter(sh => sheetIn(sh) && sh.counts[kindId]);\n\
-            const taking = has.filter(sh => picked.sheets.get(sh.name).has(kindId)).length;\n\
-            return { has, all: has.length > 0 && taking === has.length, some: taking > 0 && taking < has.length };\n\
-          };\n\
-          const readingsRow = () => `<div data-xs=\"ov-kinds\" class=\"flex items-center gap-1 overflow-x-auto\">\n\
-              <span class=\"shrink-0 pr-1 font-mono text-xs uppercase opacity-50\">Every ticked sheet</span>\n\
-              ${SHEET_KINDS.map(k => {\n\
-                const st = kindState(k.id);\n\
-                return `<button type=\"button\" data-ov-kind=\"${esc(k.id)}\" aria-pressed=\"${st.all}\"\n\
-                    class=\"btn btn-xs shrink-0 border ${st.all ? ON : st.some ? 'border-dashed border-primary text-primary btn-ghost' : OFF}\"\n\
-                    ${st.has.length ? '' : 'disabled'}>${esc(k.label)}</button>`;\n\
-              }).join('')}\n\
-            </div>`;\n\
-\n\
-          const overviewSurface = () => {\n\
-            if (!X) {\n\
-              return `<div class=\"p-6 text-sm text-base-content/50\">The selection kit did not load, so nothing can be picked here. Links and Details still read.</div>`;\n\
-            }\n\
-            const caps = [[500, '500 rows'], [2000, '2,000 rows'], [20000, '20,000 rows'], [null, 'all parsed rows']];\n\
-            return `<div data-xs=\"ex\" class=\"flex h-full min-h-0 flex-col\">\n\
-              <div class=\"shrink-0 space-y-2 border-b border-base-300 bg-base-100 p-2\">\n\
-                ${reception ? receptionBand() : ''}\n\
-                ${rosterSurface()}\n\
-                <div class=\"flex flex-wrap items-center gap-2\">\n\
-                  <span data-xs=\"ex-fig\" class=\"font-mono text-xs opacity-70 basis-full sm:basis-auto\">${figures()}</span>\n\
-                  <select data-xs=\"ex-cap\" class=\"select select-xs select-bordered w-auto\" aria-label=\"Rows per reading\">\n\
-                    ${caps.map(([v, l]) => `<option value=\"${v == null ? '' : v}\"${\n\
-                      (v == null ? cap == null : cap === v) ? ' selected' : ''}>${l}</option>`).join('')}\n\
-                  </select>\n\
-                  <button data-xs=\"ex-copy\" class=\"btn btn-xs\" disabled><i class=\"ph ph-link\"></i> Link</button>\n\
-                  <button data-xs=\"ex-save\" class=\"btn btn-xs\" aria-label=\"Save\" data-title-tip=\"Download the extract as JSON\" disabled><i class=\"ph ph-download-simple\"></i><span class=\"hidden sm:inline\"> Save</span></button>\n\
-                  <button data-xs=\"ex-open\" class=\"btn btn-xs\" aria-label=\"Open\" data-title-tip=\"Open the link in a new tab\" disabled><i class=\"ph ph-arrow-square-out\"></i><span class=\"hidden sm:inline\"> Open</span></button>\n\
-                  <button data-xs=\"ov-json\" class=\"btn btn-xs btn-ghost\" aria-label=\"JSON\" data-title-tip=\"Show the JSON as it travels\" aria-pressed=\"false\"><i class=\"ph ph-brackets-curly\"></i><span class=\"hidden sm:inline\"> JSON</span></button>\n\
-                </div>\n\
-                ${readingsRow()}\n\
-              </div>\n\
-              <div data-xs=\"ov-list\" tabindex=\"0\" class=\"max-h-[40%] shrink-0 overflow-auto border-b border-base-300 bg-base-100 outline-none\">${listSurface()}</div>\n\
-              <div data-xs=\"ov-pane\" class=\"min-h-0 flex-1 overflow-auto bg-base-100\">\n\
-                <div data-xs=\"ov-detail\" class=\"p-3 text-sm\">${detailBody()}</div>\n\
-                <div data-xs=\"ov-json-box\" class=\"hidden min-w-0\">\n\
-                  <div class=\"flex flex-wrap items-center gap-2 border-b border-base-300 px-2 py-1.5\">\n\
-                    <span class=\"text-sm font-medium\">Serialized JSON preview</span>\n\
-                    <select data-xs=\"ex-preview-pick\" class=\"select select-xs select-bordered ml-auto max-w-full\" aria-label=\"Preview item\">\n\
-                      <option value=\"\">Full export</option>\n\
-                    </select>\n\
-                  </div>\n\
-                  <pre data-xs=\"ex-preview-json\" class=\"overflow-auto whitespace-pre p-3 font-mono text-xs\">Select a sheet or object to preview its JSON.</pre>\n\
-                </div>\n\
-              </div>\n\
-            </div>`;\n\
-          };\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-          const repaintExtract = () => {\n\
-            const box = stage.querySelector('[data-xs=\"ex\"]');\n\
-            if (!box) return;\n\
-            const mark = (el, on) => {\n\
-              for (const c of ON.split(' ')) el.classList.toggle(c, on);\n\
-              for (const c of OFF.split(' ')) el.classList.toggle(c, !on);\n\
-            };\n\
-            const list = box.querySelector('[data-xs=\"ov-list\"]');\n\
-            if (list) { const top = list.scrollTop; list.innerHTML = listSurface(); list.scrollTop = top; }\n\
-            const roster = box.querySelector('[data-xs=\"ex-roster\"]');\n\
-            if (roster) roster.outerHTML = rosterSurface();\n\
-            const kinds = box.querySelector('[data-xs=\"ov-kinds\"]');\n\
-            if (kinds) { const left = kinds.scrollLeft; kinds.outerHTML = readingsRow(); box.querySelector('[data-xs=\"ov-kinds\"]').scrollLeft = left; }\n\
-            for (const b of box.querySelectorAll('[data-ex-cell]')) {\n\
-              const sheetName = b.dataset.exSheet;\n\
-              const kind = survey.kinds.find(k => k.id === b.dataset.exCell);\n\
-              mark(b, lit(sheetName, kind.id));\n\
-              b.setAttribute('aria-pressed', String(lit(sheetName, kind.id)));\n\
-              b.innerHTML = cellLabel(kind, cellCount(sheetName, kind.id));\n\
-            }\n\
-            for (const b of box.querySelectorAll('[data-xs=\"ov-detail\"] [data-ex-object]')) {\n\
-              const on = picked.objects.has(b.dataset.exObject);\n\
-              mark(b, on);\n\
-              b.setAttribute('aria-pressed', String(on));\n\
-              const i = b.querySelector('i');\n\
-              if (i) i.className = 'ph ' + (on ? 'ph-check-square' : 'ph-square');\n\
-              const o = survey.objects.find(o => o.id === b.dataset.exObject);\n\
-              const count = b.querySelector('span:last-child');\n\
-              if (count && o) count.textContent = cap != null && o.count > cap ? `${cap} of ${o.count}` : String(o.count);\n\
-            }\n\
-            rebuild();\n\
-          };\n\
-\n\
-          const wireExtract = () => {\n\
-            const box = stage.querySelector('[data-xs=\"ex\"]');\n\
-            if (!box) return;\n\
-            const list = box.querySelector('[data-xs=\"ov-list\"]');\n\
-            const pane = box.querySelector('[data-xs=\"ov-pane\"]');\n\
-\n\
-            const toggleJson = (force) => {\n\
-              showJson = force ?? !showJson;\n\
-              box.querySelector('[data-xs=\"ov-detail\"]').classList.toggle('hidden', showJson);\n\
-              box.querySelector('[data-xs=\"ov-json-box\"]').classList.toggle('hidden', !showJson);\n\
-              const b = box.querySelector('[data-xs=\"ov-json\"]');\n\
-              b.classList.toggle('btn-active', showJson);\n\
-              b.setAttribute('aria-pressed', String(showJson));\n\
-            };\n\
-\n\
-\n\
-\n\
-            const select = (kind, id) => {\n\
-              sel = { kind, id };\n\
-              if (showJson) toggleJson(false);\n\
-              box.querySelector('[data-xs=\"ov-detail\"]').innerHTML = detailBody();\n\
-              pane.scrollTop = 0;\n\
-              for (const tr of list.querySelectorAll('[data-ov-row]')) {\n\
-                const on = tr.dataset.ovRow === kind && tr.dataset.ovId === id;\n\
-                tr.className = rowClass(on);\n\
-                if (on) tr.scrollIntoView({ block: 'nearest' });\n\
-              }\n\
-            };\n\
-\n\
-            list.addEventListener('keydown', (e) => {\n\
-              if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;\n\
-              const rows = [...list.querySelectorAll('[data-ov-row]')];\n\
-              const at = rows.findIndex(tr => tr.dataset.ovRow === sel.kind && tr.dataset.ovId === sel.id);\n\
-              const next = rows[Math.min(rows.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))];\n\
-              if (!next) return;\n\
-              e.preventDefault();\n\
-              select(next.dataset.ovRow, next.dataset.ovId);\n\
-            });\n\
-\n\
-            box.addEventListener('click', (e) => {\n\
-              const cell = e.target.closest('[data-ex-cell]');\n\
-              const sheetBtn = e.target.closest('[data-ex-sheetrow]');\n\
-              const objectBtn = e.target.closest('[data-ex-object]');\n\
-              const go = e.target.closest('[data-ov-goto]');\n\
-              const row = e.target.closest('[data-ov-row]');\n\
-              if (e.target.closest('[data-xs=\"ov-json\"]')) return toggleJson();\n\
-              const kindBtn = e.target.closest('[data-ov-kind]');\n\
-              if (kindBtn) {\n\
-                const id = kindBtn.dataset.ovKind;\n\
-                const st = kindState(id);\n\
-                for (const sh of st.has) {\n\
-                  const kinds = picked.sheets.get(sh.name);\n\
-                  if (st.all) kinds.delete(id); else kinds.add(id);\n\
-                  if (!kinds.size) picked.sheets.delete(sh.name);\n\
-                }\n\
- \n\
-\n\
-                return repaintExtract();\n\
-              }\n\
-              if (cell) {\n\
-                const kindId = cell.dataset.exCell;\n\
-                const sheetName = cell.dataset.exSheet;\n\
-                const kinds = picked.sheets.get(sheetName) || new Set();\n\
-                if (kinds.has(kindId)) kinds.delete(kindId);\n\
-                else kinds.add(kindId);\n\
-                if (kinds.size) picked.sheets.set(sheetName, kinds);\n\
-                else picked.sheets.delete(sheetName);\n\
-              } else if (sheetBtn) {\n\
-                const name = sheetBtn.dataset.exSheetrow;\n\
-                const sh = survey.sheets.find(s => s.name === name);\n\
-                if (sheetIn(sh)) picked.sheets.delete(name);\n\
-                else picked.sheets.set(name, defaultKinds(sh));\n\
-\n\
-\n\
-                select('sheet', name);\n\
-              } else if (objectBtn) {\n\
-                const id = objectBtn.dataset.exObject;\n\
-                if (picked.objects.has(id)) picked.objects.delete(id);\n\
-                else picked.objects.add(id);\n\
-                if (objectBtn.hasAttribute('data-ov-icon')) select('object', id);\n\
-              } else if (go) {\n\
-                return select('sheet', go.dataset.ovGoto);\n\
-              } else if (row) {\n\
-                return select(row.dataset.ovRow, row.dataset.ovId);\n\
-              } else return;\n\
-              repaintExtract();\n\
-            });\n\
-            box.querySelector('[data-xs=\"ex-preview-pick\"]').onchange = () => {\n\
-              const selector = box.querySelector('[data-xs=\"ex-preview-pick\"]');\n\
-              const pre = box.querySelector('[data-xs=\"ex-preview-json\"]');\n\
-              previewName = selector.value;\n\
-              if (pre && built) pre.textContent = selector.value\n\
-                ? built.env.items.find(i => i.name === selector.value)?.content || '' : built.json;\n\
-            };\n\
-            box.querySelector('[data-xs=\"ex-cap\"]').onchange = (e) => {\n\
-              cap = e.target.value === '' ? null : Number(e.target.value);\n\
-              repaintExtract();\n\
-            };\n\
-            const saved = async (name) => {\n\
-              if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
-              window.io?.saveJson(built.env, name);\n\
-              return !!window.io;\n\
-            };\n\
-            box.querySelector('[data-xs=\"ex-save\"]').onclick = async () => {\n\
-              if (!built) return;\n\
-              const name = (source().name || 'workbook').replace(/\\.[^.]+$/, '') + '.extract.json';\n\
-              if (!await saved(name)) paintFigures('Not saved: kits/io.js did not load');\n\
-            };\n\
-            box.querySelector('[data-xs=\"ex-copy\"]').onclick = async () => {\n\
-              if (!built?.url) return;\n\
-              paintFigures(await window.copy.text(built.url) ? 'Link copied' : 'The copy failed');\n\
-              setTimeout(() => { if (!stale()) paintFigures(); }, 1500);\n\
-            };\n\
-            box.querySelector('[data-xs=\"ex-open\"]').onclick = () => {\n\
-              if (built?.url) window.open(built.url, '_blank', 'noopener');\n\
-            };\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-            const stageBtn = box.querySelector('[data-xs=\"ex-stage\"]');\n\
-            if (stageBtn) stageBtn.onclick = async () => {\n\
-\n\
-\n\
-              if (!built || !reception || breached().length) return;\n\
-              const r = reception.reception;\n\
-              const t = X.receptionTarget(r, source(), null, picked.sheets.size === 1 ? [...picked.sheets.keys()][0] : '');\n\
-              const intake = window.StageIntake;\n\
-              if (!intake?.take) {\n\
- \n\
-\n\
-                const ok = await saved(t.file);\n\
-                host?.report?.('No stage on this page; ' + (ok ? 'the extract was saved instead' : 'and the extract could not be saved: kits/io.js did not load'));\n\
-                return;\n\
-              }\n\
-              const spec = [r.repo, t.dest].filter(Boolean).join(':');\n\
-              const store = window.Alpine?.store?.('browser');\n\
- \n\
- \n\
-              intake.aim(spec);\n\
-              const added = intake.take({ text: built.json, name: t.file, size: built.json.length });\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-              if (f.local && store) {\n\
-                store.stage = (store.stage || []).filter(it => !(it.local &&\n\
-                  ((f.id != null && it.id === f.id) || (it.name === f.name && !it.isText))));\n\
-              }\n\
-              window.__app?.goStage?.();\n\
-              if (added?.length === 1) intake.focus?.(added[0]);\n\
-            };\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-            repaintExtract();\n\
-          };\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-          const KIND_ORDER = ['formula', 'pivot', 'load', 'source', 'chart', 'validation'];\n\
-          const linkRows = () => [...links]\n\
-            .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)\n\
-              || a.from.name.localeCompare(b.from.name) || a.to.name.localeCompare(b.to.name))\n\
-            .map(l => {\n\
-              const w = M.words(l);\n\
-              return { From: w.from, Link: w.verb, To: w.to, Count: l.count ?? '', Cells: l.cells.join(', '),\n\
-                Via: (l.via || []).join(', '), Detail: l.detail || '' };\n\
-            });\n\
-\n\
-          const detailsSurface = () => {\n\
-            const picks = detail.picker ? options() : [];\n\
-            const bar = [\n\
-              picks.length > 1 ? `<select data-xs=\"pick\" class=\"select select-sm select-bordered\">${picks.join('')}</select>` : '',\n\
-              detail.picker === 'sheets' ? `<label class=\"flex items-center gap-1.5 text-xs\">Header row\n\
-                <input data-xs=\"hdr\" type=\"number\" min=\"0\" value=\"${headerRow}\" class=\"input input-sm input-bordered w-16\"></label>` : '',\n\
-              detail.picker === 'caches' ? recordNote() : '',\n\
-              detail.id === 'people' && people && !people.lists\n\
-                ? `<span class=\"text-xs opacity-70\">name lists unavailable: addresses, comment authors and file properties only</span>` : '',\n\
-            ].filter(Boolean).join('');\n\
-\n\
- \n\
-            return `<div class=\"flex h-full min-h-0 flex-col\">\n\
-              <div class=\"flex shrink-0 items-center gap-1 overflow-x-auto border-b border-base-300 bg-base-100 px-2 py-1.5\">\n\
-                ${DETAILS.map(v => `<button type=\"button\" data-dt=\"${v.id}\" class=\"btn btn-xs shrink-0 ${\n\
-                  v === detail ? 'btn-active' : 'btn-ghost'}\" ${v.count ? '' : 'disabled'}>${esc(v.label)}</button>`).join('')}\n\
-              </div>\n\
-              ${bar ? `<div class=\"flex shrink-0 flex-wrap items-center gap-2 border-b border-base-300 bg-base-100 px-3 py-1.5\">${bar}</div>` : ''}\n\
-              <div data-xs=\"dt-body\" class=\"relative min-h-0 flex-1 bg-base-100 ${detail.surface ? 'overflow-auto' : ''}\"></div>\n\
-            </div>`;\n\
-          };\n\
-\n\
-          const wireDetails = () => {\n\
-            for (const b of stage.querySelectorAll('[data-dt]')) b.onclick = () => {\n\
-              detail = DETAILS.find(v => v.id === b.dataset.dt) || detail;\n\
-              paint();\n\
-            };\n\
-            const picker = stage.querySelector('[data-xs=\"pick\"]');\n\
-            if (picker) picker.onchange = (e) => {\n\
-              const i = Number(e.target.value);\n\
-              if (detail.picker === 'caches') cache = i; else pick = i;\n\
-              paint();\n\
-            };\n\
-\n\
-            const hdr = stage.querySelector('[data-xs=\"hdr\"]');\n\
-            if (hdr) hdr.onchange = (e) => { headerRow = Math.max(0, Number(e.target.value) || 0); paint(); };\n\
-            const body = stage.querySelector('[data-xs=\"dt-body\"]');\n\
-            if (detail.surface) body.innerHTML = detail.surface();\n\
-            else drawGrid(body, detail.rows(), detail.empty?.());\n\
-          };\n\
-\n\
-          const SEGMENTS = [['overview', 'Overview'], ['links', 'Links'], ['details', 'Details']];\n\
-          let find = null;\n\
-          const paint = () => {\n\
-            dropGrid();\n\
-            for (const b of tabs.querySelectorAll('[data-seg]')) {\n\
-              const on = b.dataset.seg === seg;\n\
-              b.classList.toggle('tab-active', on);\n\
-              b.setAttribute('aria-selected', String(on));\n\
-            }\n\
-            find?.classList.toggle('hidden', seg === 'overview');\n\
-            stage.scrollTop = 0;\n\
-            if (seg === 'overview') { stage.innerHTML = overviewSurface(); wireExtract(); return; }\n\
-            if (seg === 'links') {\n\
-              stage.innerHTML = `<div data-xs=\"ln-body\" class=\"relative h-full bg-base-100\"></div>`;\n\
-              drawGrid(stage.firstElementChild, M ? linkRows() : [],\n\
-                linksErr || (M ? 'No links between the parts of this workbook.' : 'The links kit did not load.'));\n\
-              return;\n\
-            }\n\
-            stage.innerHTML = detailsSurface();\n\
-            wireDetails();\n\
-          };\n\
-\n\
-          msg.remove();\n\
-          tabs.classList.remove('hidden');\n\
-          tabs.classList.add('flex');\n\
-          tabs.innerHTML = `<div role=\"tablist\" class=\"tabs tabs-box tabs-sm\">${SEGMENTS.map(([id, label]) =>\n\
-            `<button type=\"button\" role=\"tab\" data-seg=\"${id}\" class=\"tab\">${label}</button>`).join('')}</div>`;\n\
-          for (const b of tabs.querySelectorAll('[data-seg]')) b.onclick = () => { seg = b.dataset.seg; paint(); };\n\
-          find = document.createElement('input');\n\
-          find.type = 'search';\n\
-          find.placeholder = 'Filter rows';\n\
-          find.className = 'input input-xs input-bordered ml-auto w-40';\n\
-          find.oninput = () => { filter = find.value.trim().toLowerCase(); applyFilter(); };\n\
-          tabs.append(find);\n\
-          paint();\n\
-        } catch (e) {\n\
-          fail(e?.reader ? e.message : 'Could not read the workbook: ' + ((e && e.message) || String(e)));\n\
-        }\n\
-      }\n\
     },\n\
     {\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      id: 'page', label: 'Page', icon: 'ph-microsoft-word-logo',\n\
+      id: 'page', label: 'Page', icon: 'ph-microsoft-word-logo', kits: ['docx'], ahead: ['kits/docx.js'],\n\
       exclusive: true,\n\
       test: (f) => ViewRegistry.isDocument(f.ext),\n\
-      render: () => `<div data-page=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
-        <div data-page=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
-          <div data-page=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
-            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the document…</span>\n\
-          </div>\n\
-        </div>\n\
-      </div>`,\n\
-      after: async (f, host) => {\n\
-        const root = host?.root?.querySelector('[data-page=\"root\"]');\n\
-        if (!root) return;\n\
-        const stage = root.querySelector('[data-page=\"stage\"]');\n\
-        const msg = root.querySelector('[data-page=\"msg\"]');\n\
-        if (!stage || !msg) return;\n\
-        const stale = () => !host.alive();\n\
-        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-\n\
-        try {\n\
-          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
-          if (stale()) return;\n\
-          const { painter, kit } = await ViewRegistry.openDocument();\n\
-          if (stale()) return;\n\
-\n\
-          let prepared;\n\
-          try {\n\
-            prepared = await kit.prepare(bytes);\n\
-          } catch (e) {\n\
-            return fail('That file did not open as a document. A .docx is a ZIP, so a truncated or renamed file fails here.');\n\
-          }\n\
-          if (stale()) return;\n\
-\n\
- \n\
- \n\
-          const uid = 'wd' + Math.random().toString(36).slice(2, 8);\n\
-          const pane = document.createElement('div');\n\
-          pane.className = 'absolute inset-0 overflow-auto';\n\
-          const styles = document.createElement('div');\n\
-\n\
- \n\
-\n\
- \n\
-          const shell = document.createElement('div');\n\
-          const body = document.createElement('div');\n\
-          shell.append(body);\n\
-          pane.append(styles, shell);\n\
-\n\
-          await painter.renderAsync(prepared.bytes, body, styles, {\n\
-            className: uid,\n\
-            inWrapper: true,\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-            renderAltChunks: false,\n\
-            ignoreLastRenderedPageBreak: true,\n\
-            renderHeaders: true, renderFooters: true,\n\
-            renderFootnotes: true, renderEndnotes: true,\n\
- \n\
- \n\
-            experimental: true,\n\
-          });\n\
-          if (stale()) return;\n\
-\n\
-          ViewRegistry.scrubLinks(body);\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-          const extra = document.createElement('style');\n\
-          extra.textContent = ViewRegistry.pageCss(uid);\n\
-          styles.append(extra);\n\
-          body.style.width = 'max-content';\n\
-          msg.remove();\n\
-          stage.replaceChildren(pane);\n\
-          ViewRegistry.paginate(body, uid);\n\
- \n\
- \n\
- \n\
-          const sections = [...body.querySelectorAll(`section.${uid}`)];\n\
-          if (kit.PAGE_FIELD) {\n\
-            const marks = new RegExp(`${kit.PAGE_FIELD}|${kit.NUMPAGES_FIELD}`, 'g');\n\
-            sections.forEach((sec, i) => {\n\
-              const walk = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT);\n\
-              for (let t = walk.nextNode(); t; t = walk.nextNode()) {\n\
-                if (t.nodeValue.includes('\\uE000')) {\n\
-                  t.nodeValue = t.nodeValue.replace(marks, m => m === kit.PAGE_FIELD ? String(i + 1) : String(sections.length));\n\
-                }\n\
-              }\n\
-            });\n\
-          }\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-          const MINZ = 0.5, MAXZ = 4;\n\
-          body.style.transformOrigin = '0 0';\n\
-          const nat = body.getBoundingClientRect();\n\
-          const natW = nat.width || 1, natH = nat.height || 1;\n\
-          shell.style.margin = '0 auto';\n\
-          let fitScale = 1, z = 1;\n\
-          const scale = () => fitScale * z;\n\
-          const apply = () => {\n\
-            const k = scale();\n\
-            body.style.transform = `scale(${k})`;\n\
-            shell.style.width = (natW * k) + 'px';\n\
-            shell.style.height = (natH * k) + 'px';\n\
-          };\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-          let lastAvail = null;\n\
-          const refit = () => {\n\
-            if (!pane.isConnected) return;\n\
-            const avail = pane.clientWidth - 16;\n\
-            if (avail === lastAvail) return;\n\
-            lastAvail = avail;\n\
-            fitScale = avail > 0 && natW > avail ? avail / natW : 1;\n\
-            apply();\n\
-          };\n\
-          refit();\n\
-          if (typeof ResizeObserver !== 'undefined') {\n\
-            const ro = new ResizeObserver(() => { if (pane.isConnected) refit(); else ro.disconnect(); });\n\
-            ro.observe(pane);\n\
-          }\n\
-\n\
- \n\
-          pane.style.touchAction = 'pan-x pan-y';\n\
-\n\
-\n\
- \n\
- \n\
-          const zoomPill = document.createElement('div');\n\
-          zoomPill.className = 'viewer-page-zoom hidden absolute bottom-3 left-3 z-20';\n\
-          zoomPill.innerHTML = `\n\
-            <button data-page=\"zoomreset\" type=\"button\" data-title-tip=\"Fit to width\"\n\
-                    class=\"btn btn-xs gap-1 rounded-full border-base-300 bg-base-100/90\n\
-                           font-mono tabular-nums shadow-lg backdrop-blur\">\n\
-              <i class=\"ph ph-arrows-in-simple\"></i><span data-page=\"zoomlevel\">100%</span>\n\
-            </button>`;\n\
-          stage.append(zoomPill);\n\
-          const zoomLevel = zoomPill.querySelector('[data-page=\"zoomlevel\"]');\n\
-          const showZoom = () => {\n\
-            zoomPill.classList.toggle('hidden', Math.abs(z - 1) < 0.001);\n\
-            zoomLevel.textContent = Math.round(z * 100) + '%';\n\
-          };\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-          const clamp = (nz) => Math.max(MINZ, Math.min(MAXZ, nz));\n\
-          const paneXY = (cx, cy) => {\n\
-            const r = pane.getBoundingClientRect();\n\
-            return { x: cx == null ? r.width / 2 : cx - r.left, y: cy == null ? r.height / 2 : cy - r.top };\n\
-          };\n\
-          const contentAt = (to) => ({ x: (pane.scrollLeft + to.x) / scale(), y: (pane.scrollTop + to.y) / scale() });\n\
-          const zoomTo = (nz, to, at) => {\n\
-            const want = clamp(nz);\n\
-            if (!(want > 0)) return;\n\
-            z = want;\n\
-            apply();\n\
-            const k = scale();\n\
-            pane.scrollLeft = Math.max(0, at.x * k - to.x);\n\
-            pane.scrollTop = Math.max(0, at.y * k - to.y);\n\
-            showZoom();\n\
-          };\n\
-          const applyZoom = (nz, cx, cy) => {\n\
-            const to = paneXY(cx, cy);\n\
-            zoomTo(nz, to, contentAt(to));\n\
-          };\n\
-          zoomPill.querySelector('[data-page=\"zoomreset\"]').addEventListener('click', () => applyZoom(1));\n\
-\n\
- \n\
-          let pending = null, frame = 0;\n\
-          const schedule = (fn) => {\n\
-            pending = fn;\n\
-            if (frame) return;\n\
-            frame = requestAnimationFrame(() => { frame = 0; const f = pending; pending = null; f && f(); });\n\
-          };\n\
-\n\
-\n\
-\n\
-\n\
-          pane.addEventListener('wheel', (e) => {\n\
-            if (!e.ctrlKey && !e.metaKey) return;\n\
-            e.preventDefault();\n\
-            const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;\n\
-            const nz = z * Math.exp(-dy * 0.01), cx = e.clientX, cy = e.clientY;\n\
-            schedule(() => applyZoom(nz, cx, cy));\n\
-          }, { passive: false });\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-          let pinch = null;\n\
-          const mid = (t) => {\n\
-            const [a, b] = [t[0], t[1]];\n\
-            return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,\n\
-                     x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };\n\
-          };\n\
-          pane.addEventListener('touchstart', (e) => {\n\
-            if (e.touches.length !== 2) return;\n\
-            e.preventDefault();\n\
-            const m = mid(e.touches);\n\
-            const to = paneXY(m.x, m.y);\n\
-            pinch = { d: m.d, z, at: contentAt(to) };\n\
- \n\
- \n\
-\n\
-            body.style.willChange = 'transform';\n\
-          }, { passive: false });\n\
-          pane.addEventListener('touchmove', (e) => {\n\
-            if (!pinch || e.touches.length < 2) return;\n\
-            if (e.cancelable) e.preventDefault();\n\
-            const m = mid(e.touches);\n\
-            const nz = pinch.z * (m.d / pinch.d), to = paneXY(m.x, m.y), at = pinch.at;\n\
-            schedule(() => zoomTo(nz, to, at));\n\
-          }, { passive: false });\n\
-          const endPinch = (e) => {\n\
-            if (!pinch || e.touches.length >= 2) return;\n\
-            pinch = null;\n\
-            body.style.willChange = '';\n\
-          };\n\
-          pane.addEventListener('touchend', endPinch);\n\
-          pane.addEventListener('touchcancel', endPinch);\n\
-\n\
-          const pages = body.querySelectorAll(`section.${uid}`).length;\n\
-          const survey = prepared.report.survey;\n\
-          const controls = survey?.controls?.length || 0;\n\
-          host?.report([\n\
-            window.plural(pages, 'page'),\n\
-            controls ? window.plural(controls, 'control') : null,\n\
-            `${window.Traffic.fmtBytes(size)}`,\n\
-          ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-          const locate = async (address) => {\n\
-            if (stale()) return null;\n\
-            const text = typeof address === 'string' ? address : address?.text;\n\
-            const needle = ViewRegistry.normText(text);\n\
-            if (!needle) return null;\n\
-            let el = null;\n\
-            for (const n of body.querySelectorAll('p, td, th, h1, h2, h3, h4, h5, h6')) {\n\
-              if (!ViewRegistry.normText(n.textContent).includes(needle)) continue;\n\
-              if (!el || n.textContent.length < el.textContent.length) el = n;\n\
-            }\n\
-            if (!el) return null;\n\
-            ViewRegistry.landOnCell(pane, el);\n\
-            const at = [...body.querySelectorAll(`section.${uid}`)].findIndex(s => s.contains(el));\n\
-            return { text, page: at < 0 ? null : at + 1 };\n\
-          };\n\
-          host.root.__doc = { pages, survey, locate, zoom: () => z, setZoom: (nz) => applyZoom(nz) };\n\
-        } catch (e) {\n\
-          fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
-        }\n\
-      }\n\
     },\n\
     {\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      id: 'docx', label: 'Document', icon: 'ph-file-doc',\n\
+      id: 'docx', label: 'Document', icon: 'ph-file-doc', kits: ['docx'],\n\
  \n\
  \n\
 \n\
@@ -97437,177 +95047,11 @@ const ViewRegistry = {\n\
         'https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'\n\
       ],\n\
       test: (f) => f.ext === 'docx',\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      render: () => `<div data-docx=\"root\" class=\"h-full w-full overflow-auto bg-base-100\">\n\
-        <style>\n\
-          [data-docx=\"body\"] { font-size: 13px; line-height: 1.55; }\n\
-          [data-docx=\"body\"] p { margin: .6em 0; }\n\
-          [data-docx=\"body\"] h1, [data-docx=\"body\"] h2, [data-docx=\"body\"] h3 { font-weight: 600; margin: 1.1em 0 .4em; }\n\
-          [data-docx=\"body\"] h1 { font-size: 1.25em; }\n\
-          [data-docx=\"body\"] h2 { font-size: 1.1em; }\n\
-          [data-docx=\"body\"] ul, [data-docx=\"body\"] ol { margin: .6em 0; padding-left: 1.4em; }\n\
-          [data-docx=\"body\"] ul { list-style: disc; }\n\
-          [data-docx=\"body\"] ol { list-style: decimal; }\n\
-          [data-docx=\"body\"] a { color: var(--color-primary); text-decoration: underline; }\n\
-          [data-docx=\"body\"] table { border-collapse: collapse; margin: .8em 0; font-variant-numeric: tabular-nums; }\n\
-          [data-docx=\"body\"] td, [data-docx=\"body\"] th { border: 1px solid var(--color-base-300); padding: .25em .5em; vertical-align: top; }\n\
-          /* A WORD TABLE CELL HOLDS A SENTENCE, so it wraps, and the table is\n\
-             held to the pane rather than growing to its widest cell. This is\n\
-             the one place a document table and a SPREADSHEET table want\n\
-             opposite rules: a sheet cell holds a value and must NOT wrap,\n\
-             since a wrapped figure breaks its column. The case that settled\n\
-             it is an IT budget addendum whose every question table is prose,\n\
-             which without this ran off the side of the pane. */\n\
-          [data-docx=\"body\"] table { width: 100%; table-layout: fixed; }\n\
-          [data-docx=\"body\"] td { overflow-wrap: anywhere; }\n\
-          [data-docx=\"body\"] img { max-width: 100%; height: auto; }\n\
-        </style>\n\
-        <div data-docx=\"msg\" class=\"grid h-full place-items-center text-sm text-base-content/50\">\n\
-          <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the document…</span>\n\
-        </div>\n\
-        <div data-docx=\"body\" class=\"hidden px-4 py-3\"></div>\n\
-      </div>`,\n\
-      after: async (f, host) => {\n\
-        const root = host?.root?.querySelector('[data-docx=\"root\"]');\n\
-        if (!root) return;\n\
-        const msg = root.querySelector('[data-docx=\"msg\"]');\n\
-        const body = root.querySelector('[data-docx=\"body\"]');\n\
-        if (!msg || !body) return;\n\
-\n\
-\n\
- \n\
-\n\
-        const stale = () => !host.alive();\n\
-        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-        try {\n\
-          const { bytes } = await ViewRegistry.fileBytes(f);\n\
-          if (stale()) return;\n\
-\n\
-          const lib = window.mammoth;\n\
-          if (!lib) return fail('The Word reader loaded but exported nothing.');\n\
-\n\
-          let value;\n\
-          try {\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-            const DRAWABLE = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'];\n\
-            ({ value } = await lib.convertToHtml({ arrayBuffer: bytes.buffer }, {\n\
-              convertImage: lib.images.imgElement(image =>\n\
-                image.read('base64').then(data => (\n\
-                  DRAWABLE.includes(image.contentType)\n\
-                    ? { src: 'data:' + image.contentType + ';base64,' + data }\n\
-                    : {}))),\n\
-            }));\n\
-          } catch (e) {\n\
-            return fail('That file did not open as a document. A .docx is a ZIP, so a truncated or renamed file fails here.');\n\
-          }\n\
-          if (stale()) return;\n\
-\n\
-          body.innerHTML = window.DOMPurify ? DOMPurify.sanitize(value) : '';\n\
-          if (!window.DOMPurify) return fail('The sanitizer did not load, so the document was not rendered.');\n\
-          msg.classList.add('hidden');\n\
-          body.classList.remove('hidden');\n\
-        } catch (e) {\n\
-          fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
-        }\n\
-      }\n\
     },\n\
     {\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      id: 'slides', label: 'Slides', icon: 'ph-microsoft-powerpoint-logo',\n\
+      id: 'slides', label: 'Slides', icon: 'ph-microsoft-powerpoint-logo', kits: ['pptx'],\n\
       exclusive: true,\n\
       test: (f) => ViewRegistry.isDeck(f.ext),\n\
-      render: () => `<div data-slides=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
-        <div data-slides=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
-          <div data-slides=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
-            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the deck…</span>\n\
-          </div>\n\
-        </div>\n\
-      </div>`,\n\
-      after: async (f, host) => {\n\
-        const root = host?.root?.querySelector('[data-slides=\"root\"]');\n\
-        if (!root) return;\n\
-        const stage = root.querySelector('[data-slides=\"stage\"]');\n\
-        const msg = root.querySelector('[data-slides=\"msg\"]');\n\
-        if (!stage || !msg) return;\n\
-        const stale = () => !host.alive();\n\
-        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-        try {\n\
-          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
-          if (stale()) return;\n\
-          const painter = await ViewRegistry.openDeck();\n\
-          if (stale()) return;\n\
- \n\
- \n\
-\n\
-          const pane = document.createElement('div');\n\
-          pane.className = 'absolute inset-0 overflow-auto p-3';\n\
-          const list = document.createElement('div');\n\
-          pane.append(list);\n\
-          stage.prepend(pane);\n\
-          let viewer;\n\
-          try {\n\
-            viewer = await painter.PptxViewer.open(bytes, list, {\n\
-              zipLimits: painter.RECOMMENDED_ZIP_LIMITS,\n\
-              fitMode: 'contain',\n\
-              scrollContainer: pane,\n\
-              fontFaces: ViewRegistry.deckFonts(),\n\
-              listOptions: { windowed: true },\n\
-            });\n\
-          } catch (e) {\n\
-            pane.remove();\n\
-            return fail('That file did not open as a deck. A .pptx is a ZIP, so a truncated or renamed file fails here.');\n\
-          }\n\
-\n\
-\n\
-\n\
-          if (typeof ResizeObserver !== 'undefined') {\n\
-            const ro = new ResizeObserver(() => {\n\
-              if (pane.isConnected) return;\n\
-              ro.disconnect();\n\
-              viewer.destroy();\n\
-            });\n\
-            ro.observe(pane);\n\
-          }\n\
-          if (stale()) { viewer.destroy(); return; }\n\
-          msg.remove();\n\
-          const slides = viewer.slideCount;\n\
-          host?.report([\n\
-            window.plural(slides, 'slide'),\n\
-            `${window.Traffic.fmtBytes(size)}`,\n\
-          ].join(' · '));\n\
-          host.root.__deck = { slides, goTo: (i) => viewer.goToSlide(i), viewer };\n\
-        } catch (e) {\n\
-          fail(e?.reader ? e.message : 'Could not read the deck: ' + ((e && e.message) || String(e)));\n\
-        }\n\
-      }\n\
     },\n\
     {\n\
       id: 'codepen', label: 'CodePen', icon: 'ph-codepen-logo',\n\
@@ -97699,9 +95143,9 @@ const ViewRegistry = {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
   async loadLib(path) {\n\
-    try { return await viewerGh().load(path); }\n\
+    try { return await viewerGh().load(path, { retry: true }); }\n\
     catch (e) { window.__note?.(e, { where: 'alpineComponents/viewer.js', why: path + ' did not load' }); throw e; }\n\
   },\n\
 \n\
@@ -97794,17 +95238,9 @@ const ViewRegistry = {\n\
   getModes(file) { return this.modules.filter(m => m.test(file)); },\n\
 \n\
  \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
  \n\
 \n\
 \n\
-\n\
- \n\
 \n\
   async fileBytes(f) {\n\
     const stop = (msg) => { throw Object.assign(new Error(msg), { reader: true }); };\n\
@@ -97823,360 +95259,6 @@ const ViewRegistry = {\n\
     }\n\
     if (f.local) stop('This file is local and its bytes did not survive the trip. Drop it again to read it.');\n\
     stop('No repo behind this file, so its bytes cannot be fetched.');\n\
-  },\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-  progressInto(msg) {\n\
-    const text = msg?.querySelector('.loading')?.nextSibling;\n\
-    if (!text || text.nodeType !== 3) return null;\n\
-    return (p) => { if (text.isConnected) text.textContent = ` Opening the workbook… ${Math.round(p * 100)}%`; };\n\
-  },\n\
-\n\
-  async openWorkbook(f, host, onProgress) {\n\
-    const { bytes, size } = await this.fileBytes(f);\n\
-    if (host && !host.alive()) return { xl: null, sheets: [], size };\n\
-    if (!window.xlsxKit) await this.loadLib('kits/xlsx.js');\n\
-\n\
- \n\
-    if (!window.xlsxChartKit) await this.loadLib('kits/xlsx-chart.js').catch(() => {});\n\
- \n\
- \n\
- \n\
- \n\
-    if (!window.TitleTip) await this.loadLib('kits/title-tip.js').catch(() => {});\n\
-    let result;\n\
-    try {\n\
-      result = await window.xlsxKit.readZip(bytes, onProgress ? { onProgress } : undefined);\n\
-    } catch (e) {\n\
-      throw Object.assign(\n\
-        new Error('That file did not open as a workbook. A .xlsx is a ZIP, so a truncated or renamed file fails here.'),\n\
-        { reader: true });\n\
-    }\n\
-    const xl = result.xl;\n\
-    const sheets = window.xlsxKit.sheetsInOrder(xl);\n\
-\n\
-\n\
-    const queries = xl.powerQuery?.sections?.length || 0;\n\
-    host?.report([\n\
-      queries ? window.plural(queries, 'query', 'queries') : null,\n\
-      `${window.Traffic.fmtBytes(size)}`,\n\
-      xl.unread?.length ? `not shown: ${xl.unread.join(', ')}` : null,\n\
-    ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
-\n\
-\n\
-    return { xl, sheets, size, result };\n\
-  },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-  JSZIP_UMD: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',\n\
-  DOCX_PREVIEW: 'https://cdn.jsdelivr.net/npm/docx-preview@0.4.0/dist/docx-preview.min.js',\n\
-  async openDocument() {\n\
-    if (typeof JSZip === 'undefined') await this.loadAsset(this.JSZIP_UMD);\n\
-    if (!window.docx?.renderAsync) await this.loadAsset(this.DOCX_PREVIEW);\n\
-    if (!window.docxKit) await this.loadLib('kits/docx.js');\n\
-    if (!window.docx?.renderAsync) throw Object.assign(new Error('The Word painter loaded but exported nothing.'), { reader: true });\n\
-    return { painter: window.docx, kit: window.docxKit };\n\
-  },\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-  PPTX_RENDERER: 'https://cdn.jsdelivr.net/npm/@aiden0z/pptx-renderer@1.3.0/dist/aiden0z-pptx-renderer.browser.es.js',\n\
-  CARLITO: 'https://cdn.jsdelivr.net/npm/@fontsource/carlito@5.3.0/files/carlito-latin-',\n\
-  async openDeck() {\n\
-    if (!this._deckPainter) {\n\
-      this._deckPainter = import(this.PPTX_RENDERER).catch((e) => {\n\
-        this._deckPainter = null;\n\
-        throw Object.assign(new Error('The slide painter did not load: ' + (e?.message || e)), { reader: true });\n\
-      });\n\
-    }\n\
-    const painter = await this._deckPainter;\n\
-    if (!painter?.PptxViewer) throw Object.assign(new Error('The slide painter loaded but exported nothing.'), { reader: true });\n\
-    return painter;\n\
-  },\n\
- \n\
- \n\
- \n\
-  deckFonts() {\n\
-    const face = (family, local, w) => ({\n\
-      family, source: `local('${local}'), url(${this.CARLITO}${w}-normal.woff2) format('woff2')`,\n\
-      descriptors: { weight: String(w) },\n\
-    });\n\
-    return [face('Calibri', 'Calibri', 400), face('Calibri', 'Calibri Bold', 700),\n\
-            face('Calibri Light', 'Calibri Light', 400)];\n\
-  },\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-  scrubLinks(rootEl) {\n\
-    for (const a of rootEl.querySelectorAll('a[href]')) {\n\
-      const href = (a.getAttribute('href') || '').trim();\n\
-      if (/^(https?:|mailto:)/i.test(href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }\n\
-      else if (!href.startsWith('#')) a.removeAttribute('href');\n\
-    }\n\
-  },\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-  paginate(body, uid) {\n\
-    const sections = [...body.querySelectorAll(`section.${uid}`)];\n\
-    let count = 0;\n\
-    for (const sec of sections) {\n\
-      let cur = sec;\n\
-      count++;\n\
-\n\
-      for (let guard = 0; guard < 1000; guard++) {\n\
-        const next = this.splitPage(cur);\n\
-        if (!next) break;\n\
-        cur.after(next);\n\
-        cur = next;\n\
-        count++;\n\
-      }\n\
-    }\n\
-    return count;\n\
-  },\n\
-\n\
-\n\
-  splitPage(sec) {\n\
-    const article = sec.querySelector(':scope > article');\n\
-    if (!article) return null;\n\
-    const cs = getComputedStyle(sec);\n\
-    const pageH = parseFloat(cs.minHeight) || 0;\n\
-    if (!pageH) return null;\n\
-    const secTop = sec.getBoundingClientRect().top;\n\
-    const artRect = article.getBoundingClientRect();\n\
-    const footer = sec.querySelector(':scope > footer');\n\
-    let footBand = 0;\n\
-    if (footer) {\n\
-      const f = getComputedStyle(footer);\n\
-      footBand = Math.max(0, footer.offsetHeight + (parseFloat(f.marginBottom) || 0));\n\
-    }\n\
- \n\
- \n\
-    const limit = pageH - (artRect.top - secTop) - (parseFloat(cs.paddingBottom) || 0) - footBand;\n\
-    if (artRect.height <= limit + 1) return null;\n\
-\n\
-    const blocks = [...article.children];\n\
-    const over = (el) => el.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(el).marginBottom) || 0) - artRect.top > limit + 0.5;\n\
-    const idx = blocks.findIndex(over);\n\
-    if (idx < 0) return null;\n\
-\n\
-    let carry;\n\
-    const b = blocks[idx];\n\
-    if (b.tagName === 'TABLE') {\n\
-      const rows = [...b.querySelectorAll(':scope > tbody > tr, :scope > tr')];\n\
-      const cut = rows.findIndex(over);\n\
-      if (cut > 0) {\n\
-        const shell = b.cloneNode(false);\n\
-        for (const c of b.children) if (c.tagName !== 'TBODY' && c.tagName !== 'TR') shell.appendChild(c.cloneNode(true));\n\
-        const from = rows[cut].parentElement;\n\
-        const into = from.tagName === 'TBODY' ? from.cloneNode(false) : shell;\n\
-        if (into !== shell) shell.appendChild(into);\n\
-        rows.slice(cut).forEach(tr => into.appendChild(tr));\n\
-        carry = [shell, ...blocks.slice(idx + 1)];\n\
-      } else if (idx === 0) {\n\
-\n\
-        carry = blocks.slice(1);\n\
-      } else {\n\
-        carry = blocks.slice(idx);\n\
-      }\n\
-    } else if (idx === 0) {\n\
-      carry = blocks.slice(1);\n\
-    } else {\n\
-      carry = blocks.slice(idx);\n\
-    }\n\
-    if (!carry.length) return null;\n\
-\n\
-    const page = sec.cloneNode(false);\n\
-    const header = sec.querySelector(':scope > header');\n\
-    if (header) page.appendChild(header.cloneNode(true));\n\
-    const art = article.cloneNode(false);\n\
-    carry.forEach(el => art.appendChild(el));\n\
-    page.appendChild(art);\n\
-    if (footer) page.appendChild(footer.cloneNode(true));\n\
-    return page;\n\
-  },\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-  pageCss(uid) {\n\
-\n\
-\n\
- \n\
-    return `.${uid}-wrapper{background:transparent;padding:12px 8px 0}` +\n\
-      `.${uid}-wrapper img{max-width:none}` +\n\
-      `.${uid}-wrapper>section.${uid}{box-shadow:0 1px 6px rgba(0,0,0,.35);margin-bottom:16px}` +\n\
-      `.${uid}-wrapper .landed{outline:2px solid #c2410c;outline-offset:-2px;` +\n\
-        `box-shadow:inset 0 0 0 9999px rgba(253,224,71,.38)}`;\n\
-  },\n\
-\n\
- \n\
- \n\
-  mountSheetTabs(tabs, sheets, show, onThemeChange) {\n\
-    if (!tabs) return;\n\
-    const buttons = sheets.map(({ key, s }, i) => {\n\
-      const b = document.createElement('button');\n\
-      b.setAttribute('role', 'tab');\n\
- \n\
-      b.className = 'tab [&.tab-active]:font-semibold [&.tab-active]:underline [&.tab-active]:decoration-2 ' +\n\
-        '[&.tab-active]:decoration-[#107c41] [&.tab-active]:underline-offset-4';\n\
-      b.textContent = s.name || key;\n\
-      b.dataset.sheetName = s.name || key;\n\
-      b.dataset.titleTip = window.plural(s.cellCount, 'cell');\n\
-      b.addEventListener('click', () => show(i));\n\
-      return b;\n\
-    });\n\
-\n\
-\n\
-\n\
-    if (onThemeChange) {\n\
-      const themeBox = document.createElement('div');\n\
- \n\
-\n\
-      themeBox.className = 'order-2 ml-auto self-center flex shrink-0 items-center gap-1.5 py-1 pl-3 text-xs text-base-content/70';\n\
-      themeBox.innerHTML = `\n\
-        <span class=\"font-medium opacity-60 whitespace-nowrap\">Pivot theme</span>\n\
-        <select data-xl-theme class=\"select select-xs select-bordered py-0 h-6 min-h-0 text-xs\">\n\
-          <option value=\"blue\" selected>Light Blue (Default)</option>\n\
-          <option value=\"navy\">Navy Blue</option>\n\
-          <option value=\"teal\">Teal</option>\n\
-          <option value=\"green\">Forest Green</option>\n\
-          <option value=\"dark\">Dark Slate</option>\n\
-          <option value=\"bronze\">Bronze</option>\n\
-          <option value=\"gray\">Classic Gray</option>\n\
-          <option value=\"custom\">Custom…</option>\n\
-        </select>\n\
-        <input type=\"color\" data-xl-color value=\"#c8e1ee\" data-title-tip=\"Custom color\" class=\"hidden w-5 h-5 p-0 border-0 rounded cursor-pointer\">\n\
-      `;\n\
-      const sel = themeBox.querySelector('[data-xl-theme]');\n\
-      const colorInput = themeBox.querySelector('[data-xl-color]');\n\
-      const update = () => {\n\
-        const val = sel.value;\n\
-        colorInput.classList.toggle('hidden', val !== 'custom');\n\
-        const theme = val === 'custom'\n\
-          ? this.themeFromColor(colorInput.value)\n\
-          : (this.SHEET_THEMES[val] || this.SHEET_THEMES.blue);\n\
-        onThemeChange(theme);\n\
-      };\n\
-      sel.addEventListener('change', update);\n\
-      colorInput.addEventListener('input', update);\n\
-      tabs.replaceChildren(...buttons, themeBox);\n\
-    } else {\n\
-      tabs.replaceChildren(...buttons);\n\
-    }\n\
-    tabs.classList.remove('hidden');\n\
-    tabs.classList.add('flex');\n\
-  },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-  publishSheets(host, sheets, show, stale, locate) {\n\
-    if (!host?.root) return;\n\
-    host.root.__sheets = {\n\
-      list: sheets.map(({ key, s }) => ({ name: s.name || key, cellCount: s.cellCount ?? 0 })),\n\
-      show: (i) => { if (!stale() && i >= 0 && i < sheets.length) show(i); },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-      locate: locate || null,\n\
- \n\
-\n\
-      selection: null,\n\
-    };\n\
-  },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-  parsePlace(address) {\n\
-    const raw = String(address || '').trim();\n\
-    if (!raw) return {};\n\
-    const cut = raw.lastIndexOf('!');\n\
-    const sheet = cut > 0 ? raw.slice(0, cut).replace(/^'|'$/g, '').replace(/''/g, \"'\") : null;\n\
-    const rest = (cut > 0 ? raw.slice(cut + 1) : raw).replace(/\\$/g, '').trim();\n\
-    if (/^[A-Za-z]{1,3}[0-9]{1,7}(:[A-Za-z]{1,3}[0-9]{1,7})?$/.test(rest)) {\n\
-      const [cell, to] = rest.toUpperCase().split(':');\n\
-      return to && to !== cell ? { sheet, cell, to } : { sheet, cell };\n\
-    }\n\
- \n\
-\n\
-    return cut > 0 ? { sheet, text: rest } : { sheet: rest };\n\
-  },\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-  readPlace(address, sheets) {\n\
-    const want = typeof address === 'string' ? this.parsePlace(address) : { ...(address || {}) };\n\
-    if (want.sheet && !want.cell && !want.text && this.sheetIndex(sheets, want.sheet) < 0) {\n\
-      return { sheet: null, text: want.sheet };\n\
-    }\n\
-    return want;\n\
-  },\n\
-\n\
-  sheetIndex(sheets, name) {\n\
-    const want = this.normText(name);\n\
-    return (sheets || []).findIndex(({ key, s }) => this.normText(s.name || key) === want);\n\
-  },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-  nameRef(xl, name, local) {\n\
-    const kit = window.xlsxKit;\n\
-    if (!kit?.cellRefs || !name || !/^[A-Za-z_\\\\][\\w.]*$/.test(name)) return null;\n\
-    const [ref] = kit.cellRefs(name, { names: xl?.definedNames || [], local });\n\
-    return ref && ref.sheet && ref.external == null ? { sheet: ref.sheet, ...this.refCorners(ref) } : null;\n\
-  },\n\
-\n\
-\n\
-\n\
-  refCorners(ref) {\n\
-    const kit = window.xlsxKit;\n\
-    const cell = kit.colLetter(ref.c1) + ref.r1, to = kit.colLetter(ref.c2) + ref.r2;\n\
-    return to === cell ? { cell } : { cell, to };\n\
   },\n\
 \n\
  \n\
@@ -98212,1674 +95294,6 @@ const ViewRegistry = {\n\
     return true;\n\
   },\n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-  sheetEdge(n, i, d, filled) {\n\
-    const j = i + d;\n\
-    if (i < 0 || j < 0 || j >= n) return Math.max(0, Math.min(i, n - 1));\n\
-    if (filled(i) && filled(j)) {\n\
-      let k = j;\n\
-      while (k + d >= 0 && k + d < n && filled(k + d)) k += d;\n\
-      return k;\n\
-    }\n\
-    for (let k = j; k >= 0 && k < n; k += d) if (filled(k)) return k;\n\
-    return d > 0 ? n - 1 : 0;\n\
-  },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-  mountSheetSelect(root, pane, ctx, onChange, opts = {}) {\n\
-    const kit = window.xlsxKit;\n\
-\n\
- \n\
-    const FACTS_CELL = ['Shown', 'Stored', 'Format', 'Merged'];\n\
-    const FACTS_RANGE = ['Size', 'Count', 'Average', 'Sum'];\n\
-    const NOTES = ['Comment', 'Instruction', 'Choices'];\n\
-    const FACTS = [...FACTS_CELL, ...FACTS_RANGE, ...NOTES];\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-    const band = document.createElement('div');\n\
-    band.setAttribute('data-sheet', 'inspect');\n\
-\n\
-\n\
- \n\
-    band.className = 'group grid shrink-0 grid-cols-[4.5rem_auto_minmax(0,1fr)_auto] items-center gap-x-1.5 ' +\n\
-      'border-b border-base-300 bg-base-200 px-2 py-1 text-sm sm:grid-cols-[7rem_auto_minmax(0,1fr)_auto]';\n\
-    const fact = (k) => `<span data-f=\"${k}\" class=\"mr-3\"><span class=\"text-base-content/40\">${k}</span> <span class=\"font-mono\"></span></span>`;\n\
-    const note = (k) => `<span data-f=\"${k}\" class=\"mr-3\"><span class=\"text-base-content/40\">${k}</span> <span class=\"text-base-content/80\"></span></span>`;\n\
-    const btn = (k, icon, tip) => `<button type=\"button\" data-b=\"${k}\" class=\"btn btn-ghost btn-xs btn-square shrink-0 aria-pressed:bg-base-300\" ` +\n\
-      `aria-label=\"${tip}\" data-title-tip=\"${tip}\">${icon}</button>`;\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-    band.innerHTML =\n\
-      `<div class=\"flex h-6 items-center rounded-sm border border-base-300 bg-base-100 px-1.5 font-mono text-xs\">` +\n\
-        `<span data-f=\"at\" class=\"truncate\"></span></div>` +\n\
-      `<span class=\"px-1 font-serif text-base italic text-base-content/50\" aria-hidden=\"true\">fx</span>` +\n\
-      `<div class=\"flex min-h-6 min-w-0 items-center rounded-sm border border-base-300 bg-base-100 px-2 group-data-[open]:py-0.5\">` +\n\
-        `<span data-f=\"formula\" class=\"min-w-0 truncate font-mono text-[13px] group-data-[open]:whitespace-normal group-data-[open]:break-all\"></span>` +\n\
-        `<span data-f=\"value\" class=\"min-w-0 truncate group-data-[open]:whitespace-normal group-data-[open]:break-words\"></span>` +\n\
- \n\
- \n\
-\n\
- \n\
-        `<span data-f=\"sum\" class=\"ml-auto max-w-[40%] shrink-0 truncate pl-2 font-mono text-xs text-base-content/50 sm:max-w-[60%]\"></span>` +\n\
-        `<i data-f=\"mark\" class=\"ph ph-chat-text shrink-0 pl-1 text-sm text-base-content/50\" hidden></i></div>` +\n\
-      `<span class=\"flex items-center gap-0.5\">` +\n\
-        btn('more', '<i class=\"ph ph-caret-down text-base group-data-[open]:rotate-180\"></i>', 'Show all of what the cell says') +\n\
-        btn('copy', '<i class=\"ph ph-copy text-base\"></i><i class=\"ph ph-check text-base text-success\" hidden></i>' +\n\
-          '<i class=\"ph ph-warning text-base text-error\" hidden></i>', 'Copy values or formulas') +\n\
-        btn('fx', '<i class=\"ph ph-highlighter text-base\"></i>', 'Tint the cells that hold a formula') +\n\
-      `</span>` +\n\
-      `<div data-f=\"facts\" class=\"col-start-3 col-span-2 hidden pt-0.5 text-xs text-base-content/60 group-data-[open]:block\">` +\n\
-        FACTS_CELL.map(fact).join('') + FACTS_RANGE.map(fact).join('') + NOTES.map(note).join('') +\n\
-      `</div>`;\n\
-    root.prepend(band);\n\
-    const copyBtn = band.querySelector('[data-b=\"copy\"]');\n\
-    const [iconCopy, iconOk, iconFail] = copyBtn.querySelectorAll('i');\n\
- \n\
-\n\
-    const fxBtn = band.querySelector('[data-b=\"fx\"]');\n\
-    fxBtn.addEventListener('click', () => {\n\
-      const on = !pane.hasAttribute('data-show-fx');\n\
-      pane.toggleAttribute('data-show-fx', on);\n\
-      fxBtn.setAttribute('aria-pressed', String(on));\n\
-    });\n\
-    const moreBtn = band.querySelector('[data-b=\"more\"]');\n\
-    moreBtn.addEventListener('click', () => {\n\
-      const on = !band.hasAttribute('data-open');\n\
-      band.toggleAttribute('data-open', on);\n\
-      moreBtn.setAttribute('aria-pressed', String(on));\n\
-    });\n\
-    const slot = Object.fromEntries([...band.querySelectorAll('[data-f]')].map(el => [el.getAttribute('data-f'), el]));\n\
-\n\
- \n\
-    const put = (k, v) => {\n\
-      const el = slot[k], has = v != null && v !== '';\n\
-      el.hidden = !has;\n\
-      if (!has) return;\n\
-      (el.matches('[data-f=\"at\"],[data-f=\"formula\"],[data-f=\"value\"],[data-f=\"sum\"]') ? el : el.lastElementChild).textContent = String(v);\n\
-    };\n\
-\n\
-    let index = null, rowsBy = null, cellsBy = null, byPos = null;\n\
-    let anchor = null, focus = null, mode = 'cell';\n\
-    let painted = new Set(), lit = new Set(), cur = null;\n\
- \n\
-\n\
- \n\
-    let reads = [], tinted = new Set();\n\
-\n\
-    const parse = (a) => { const m = /^[A-Z]+(\\d+)$/.exec(a || ''); return m ? { r: +m[1], c: kit.colIndex(a) } : null; };\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-    const build = () => {\n\
-      if (index) return;\n\
-      index = [];\n\
-      for (const td of pane.querySelectorAll('td[data-c]')) {\n\
-        td._x_ignoreMutationObserver = true;\n\
-        const p = parse(td.getAttribute('data-c'));\n\
-        if (p) index.push({ td, r: p.r, c: p.c, r2: p.r + (td.rowSpan || 1) - 1, c2: p.c + (td.colSpan || 1) - 1 });\n\
-      }\n\
-      for (const th of pane.querySelectorAll('th')) th._x_ignoreMutationObserver = true;\n\
-      const { s, layout } = ctx();\n\
-      rowsBy = new Map((s?.rows || []).map(r => [r.row, r]));\n\
-      cellsBy = new Map();\n\
-      for (const row of layout?.rows || []) for (const c of row.cells) cellsBy.set(`${row.row}:${c.col}`, c);\n\
-      byPos = new Map(index.map(x => [`${x.r}:${x.c}`, x]));\n\
-    };\n\
-\n\
-\n\
-    const rowsShown = () => [...pane.querySelectorAll('tbody tr:not(.xl-ol-hid) > th')].map(th => Number(th.dataset.r ?? th.textContent));\n\
-    const colsShown = () => (ctx().layout?.cols || []).filter(c => c.width).map(c => c.index);\n\
-\n\
-    const cellAt = (r, c) => {\n\
-      const hit = byPos.get(`${r}:${c}`);\n\
-      if (hit) return hit;\n\
-      const m = (ctx().s?.merges || []).find(x => r >= x.r1 && r <= x.r2 && c >= x.c1 && c <= x.c2);\n\
-      return m ? byPos.get(`${m.r1}:${m.c1}`) || null : null;\n\
-    };\n\
-    const drawn = () => {\n\
-      const rows = ctx().layout?.rows || [];\n\
-      return { r1: rows[0]?.row || 1, r2: rows[rows.length - 1]?.row || 1, c2: Math.max(0, ctx().layout?.maxCol ?? 0) };\n\
-    };\n\
- \n\
- \n\
-    const rect = () => {\n\
-      if (!anchor) return null;\n\
-      const d = drawn();\n\
-      let r1 = Math.min(anchor.r, focus.r), r2 = Math.max(anchor.r2 ?? anchor.r, focus.r2 ?? focus.r);\n\
-      let c1 = Math.min(anchor.c, focus.c), c2 = Math.max(anchor.c2 ?? anchor.c, focus.c2 ?? focus.c);\n\
-      if (mode === 'row' || mode === 'all') { c1 = 0; c2 = d.c2; }\n\
-      if (mode === 'col' || mode === 'all') { r1 = d.r1; r2 = d.r2; }\n\
-      for (let grew = true; grew;) {\n\
-        grew = false;\n\
-        for (const m of ctx().s?.merges || []) {\n\
-          if (m.r2 < r1 || m.r1 > r2 || m.c2 < c1 || m.c1 > c2) continue;\n\
-          if (m.r1 < r1) { r1 = m.r1; grew = true; }\n\
-          if (m.r2 > r2) { r2 = m.r2; grew = true; }\n\
-          if (m.c1 < c1) { c1 = m.c1; grew = true; }\n\
-          if (m.c2 > c2) { c2 = m.c2; grew = true; }\n\
-        }\n\
-      }\n\
-      return { r1, r2, c1, c2 };\n\
-    };\n\
-    const addr = (r, c) => kit.colLetter(c) + r;\n\
-    const span = (q) => q.r1 === q.r2 && q.c1 === q.c2 ? addr(q.r1, q.c1) : `${addr(q.r1, q.c1)}:${addr(q.r2, q.c2)}`;\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-    const range = () => {\n\
-      const q = rect();\n\
-      if (!q) return null;\n\
-      return {\n\
-        sheet: ctx().name || ctx().s?.name || '',\n\
-        r1: q.r1, c1: q.c1, r2: q.r2, c2: q.c2,\n\
-        address: span(q),\n\
-        active: addr(anchor.r, anchor.c),\n\
-        kind: mode,\n\
-      };\n\
-    };\n\
-\n\
-    const paint = () => {\n\
-      const q = rect();\n\
-      const next = new Set(), nextLit = new Set();\n\
-      if (q) {\n\
-        for (const x of index) if (x.r <= q.r2 && x.r2 >= q.r1 && x.c <= q.c2 && x.c2 >= q.c1) next.add(x.td);\n\
- \n\
- \n\
- \n\
-        const heads = pane.querySelectorAll('thead th');\n\
-        if (mode !== 'row') for (let c = q.c1; c <= q.c2; c++) if (heads[c + 1]) nextLit.add(heads[c + 1]);\n\
-        if (mode !== 'col') for (const th of pane.querySelectorAll('tbody th')) {\n\
-          const n = Number(th.dataset.r ?? th.textContent);\n\
-          if (n >= q.r1 && n <= q.r2) nextLit.add(th);\n\
-        }\n\
-      }\n\
-      for (const el of painted) if (!next.has(el)) el.removeAttribute('data-sel');\n\
-      for (const el of next) if (!painted.has(el)) el.setAttribute('data-sel', '');\n\
-      for (const el of lit) if (!nextLit.has(el)) el.removeAttribute('data-sel');\n\
-      for (const el of nextLit) if (!lit.has(el)) el.setAttribute('data-sel', '');\n\
-      painted = next; lit = nextLit;\n\
-      cur?.removeAttribute('data-cur');\n\
-      cur = anchor?.td || null;\n\
-      cur?.setAttribute('data-cur', '');\n\
-      root.toggleAttribute('data-owns-arrows', !!anchor);\n\
-      inspect(q);\n\
-      precedents(q);\n\
-      onChange?.(range());\n\
-    };\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-    const precedents = (q) => {\n\
-      reads = [];\n\
-      const next = new Set();\n\
-      const one = q && anchor && (mode === 'cell') && (\n\
-        (q.r1 === q.r2 && q.c1 === q.c2) ||\n\
-        (ctx().s?.merges || []).some(m => m.r1 === q.r1 && m.c1 === q.c1 && m.r2 === q.r2 && m.c2 === q.c2));\n\
-      if (one && kit.cellRefs) {\n\
-        const { s, xl, name } = ctx();\n\
-        const text = kit.formulaFor(s, rowsBy.get(anchor.r), anchor.c);\n\
-        if (text) reads = kit.cellRefs(text, { names: xl?.definedNames || [], local: s?.index });\n\
-        const here = ViewRegistry.normText(name || s?.name || '');\n\
-        for (const ref of reads) {\n\
-          if (ref.external != null || (ref.sheet && ViewRegistry.normText(ref.sheet) !== here)) continue;\n\
-          for (const x of index) if (x.r <= ref.r2 && x.r2 >= ref.r1 && x.c <= ref.c2 && x.c2 >= ref.c1) next.add(x.td);\n\
-        }\n\
-      }\n\
-      for (const el of tinted) if (!next.has(el)) el.removeAttribute('data-ref');\n\
-      for (const el of next) if (!tinted.has(el)) el.setAttribute('data-ref', '');\n\
-      tinted = next;\n\
-    };\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-    const inspect = (q) => {\n\
-      copyBtn.disabled = !q;\n\
-      if (!q) {\n\
-        for (const k of ['at', 'formula', 'value', 'sum', ...FACTS]) put(k, '');\n\
-        slot.mark.hidden = true;\n\
-        return;\n\
-      }\n\
-      const { s, xl } = ctx();\n\
-      const merge = (s?.merges || []).find(m => m.r1 === q.r1 && m.c1 === q.c1 && m.r2 === q.r2 && m.c2 === q.c2);\n\
-      const one = merge || (q.r1 === q.r2 && q.c1 === q.c2);\n\
-      const ar = one ? q.r1 : anchor.r, ac = one ? q.c1 : anchor.c;\n\
-      const row = rowsBy.get(ar), cell = cellsBy.get(`${ar}:${ac}`);\n\
-      const formula = kit.formulaText(s, row, ac);\n\
-      const shown = cell?.text ?? '';\n\
-      put('at', span(q));\n\
-      put('formula', formula);\n\
-      put('value', formula ? '' : shown);\n\
-      for (const k of FACTS) put(k, '');\n\
-      if (one) {\n\
-        const raw = row?.cells?.[ac];\n\
-        const fmt = kit.cellFormat(xl, row?.styles?.[ac]);\n\
-        const n = cell?.note;\n\
-        put('Shown', formula ? shown : '');\n\
-        put('Stored', raw != null && String(raw) !== shown ? String(raw) : '');\n\
-        put('Format', fmt?.code && fmt.code !== 'General' ? fmt.code : '');\n\
-        put('Merged', merge ? span(q) : '');\n\
-        put('Comment', n?.comment ? [n.comment.author, n.comment.text].filter(Boolean).join(': ') : '');\n\
-        put('Instruction', [n?.title, n?.prompt].filter(Boolean).join(': '));\n\
-        put('Choices', n?.options ? n.options.join(', ') : '');\n\
-        put('sum', formula ? (shown && '= ' + shown) : (raw != null && String(raw) !== shown ? 'stored ' + raw : ''));\n\
-        slot.mark.hidden = !n;\n\
-        return;\n\
-      }\n\
-      slot.mark.hidden = true;\n\
-      let count = 0, nums = 0, sum = 0;\n\
-      for (const r of ctx().layout?.rows || []) {\n\
-        if (r.row < q.r1 || r.row > q.r2) continue;\n\
-        const src = rowsBy.get(r.row);\n\
-        for (let c = q.c1; c <= q.c2; c++) {\n\
-          const v = src?.cells?.[c];\n\
-          if (v == null || v === '') continue;\n\
-          count++;\n\
-          if (cellsBy.get(`${r.row}:${c}`)?.numeric) { nums++; sum += Number(v); }\n\
-        }\n\
-      }\n\
-\n\
- \n\
-      const fig = (n) => n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 100 ? 2 : 6 });\n\
-      const size = `${q.r2 - q.r1 + 1}R × ${q.c2 - q.c1 + 1}C`;\n\
-      put('Size', size);\n\
-      put('Count', count);\n\
-      put('Average', nums ? (sum / nums).toLocaleString(undefined, { maximumFractionDigits: 2 }) : '');\n\
-      put('Sum', nums ? fig(sum) : '');\n\
-      put('sum', [size, 'Count ' + count, nums ? 'Sum ' + fig(sum) : ''].filter(Boolean).join(' · '));\n\
-    };\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-    const tsv = (formulas) => {\n\
-      const q = rect();\n\
-      if (!q) return '';\n\
-      const s = ctx().s;\n\
-      const quote = (t) => /[\\t\\n\"]/.test(t) ? '\"' + t.replace(/\"/g, '\"\"') + '\"' : t;\n\
-      const lines = [];\n\
-      for (const row of ctx().layout?.rows || []) {\n\
-        if (row.row < q.r1 || row.row > q.r2) continue;\n\
-        const src = rowsBy.get(row.row);\n\
-        const out = [];\n\
-        for (let c = q.c1; c <= q.c2; c++) {\n\
-          const shown = cellsBy.get(`${row.row}:${c}`)?.text ?? '';\n\
-          out.push(quote((formulas && src && kit.formulaFor(s, src, c)) || shown));\n\
-        }\n\
-        lines.push(out.join('\\t'));\n\
-      }\n\
-      return lines.join('\\n');\n\
-    };\n\
-    const copy = async (formulas) => {\n\
-      const text = tsv(formulas), ok = !!text && await window.copy.text(text);\n\
-      iconCopy.hidden = true; iconOk.hidden = !ok; iconFail.hidden = ok;\n\
-      setTimeout(() => { iconCopy.hidden = false; iconOk.hidden = iconFail.hidden = true; }, 1200);\n\
-      return ok;\n\
-    };\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-    if (!window.rowMenu) ViewRegistry.loadLib?.('kits/row-menu.js')?.catch?.(() => {});\n\
-    const hasFormulas = () => {\n\
-      const q = rect();\n\
-      if (!q) return false;\n\
-      for (let r = q.r1; r <= q.r2; r++) {\n\
-        const f = rowsBy.get(r)?.formulas;\n\
-        if (f) for (let c = q.c1; c <= q.c2; c++) if (f[c]) return true;\n\
-      }\n\
-      return false;\n\
-    };\n\
-    const menu = (x, y) => {\n\
-      if (!anchor) return false;\n\
-      if (!window.rowMenu?.open) return false;\n\
-      const done = (ok) => (ok ? 'Copied' : 'Copy failed');\n\
- \n\
- \n\
- \n\
-\n\
-      const here = reads.filter(r => r.external == null);\n\
-      const follow = opts.follow && here.length ? [\n\
-        { heading: 'Follow reference' },\n\
-        ...here.map(r => ({\n\
-          label: r.name ? `${r.text} (${r.sheet ? r.sheet + '!' : ''}${r.address})` : r.text,\n\
-          icon: 'ph-arrow-bend-down-right',\n\
-          run: () => { opts.follow(r); },\n\
-        })),\n\
-      ] : [];\n\
-      window.rowMenu.open({ x, y, square: true, items: [\n\
-        ...(follow.length ? [{ heading: 'Copy' }] : []),\n\
-        { label: 'Copy values', icon: 'ph-copy', run: () => copy(false).then(done) },\n\
-        ...(hasFormulas() ? [{ label: 'Copy with formulas', icon: 'ph-function', run: () => copy(true).then(done) }] : []),\n\
-\n\
- \n\
-        ...(opts.more ? opts.more(range()) || [] : []),\n\
-        ...follow,\n\
-      ] });\n\
-      return true;\n\
-    };\n\
-    copyBtn.addEventListener('click', () => {\n\
-      const r = copyBtn.getBoundingClientRect();\n\
-      if (!menu(r.left, r.bottom + 4)) copy(false);\n\
-    });\n\
-\n\
- \n\
-    pane.addEventListener('contextmenu', (e) => {\n\
-      const cell = cellOf(e.target);\n\
-      if (!cell) return;\n\
-      build();\n\
-      if (cell.tagName === 'TD') {\n\
-        const p = parse(cell.getAttribute('data-c')), q = rect();\n\
-        if (!q || p.r < q.r1 || p.r > q.r2 || p.c < q.c1 || p.c > q.c2) pick(cell, false);\n\
-      }\n\
-      if (menu(e.clientX, e.clientY)) e.preventDefault();\n\
-    });\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-    const pick = (cell, ext) => {\n\
-      ext = ext && anchor;\n\
-      const header = cell.tagName === 'TH';\n\
-      if (!header && ext && (mode === 'row' || mode === 'col')) {\n\
-        const p = parse(cell.getAttribute('data-c'));\n\
-        focus = mode === 'row' ? { r: p.r, c: 0 } : { r: 1, c: p.c };\n\
-      } else if (!header) {\n\
-        const p = parse(cell.getAttribute('data-c'));\n\
-        const at = { td: cell, r: p.r, c: p.c, r2: p.r + (cell.rowSpan || 1) - 1, c2: p.c + (cell.colSpan || 1) - 1 };\n\
-        if (ext && mode === 'cell') focus = at;\n\
-        else { anchor = focus = at; mode = 'cell'; }\n\
-      } else if (cell.closest('thead')) {\n\
-        const i = [...cell.parentElement.children].indexOf(cell) - 1;\n\
-        const at = i < 0 ? { r: 1, c: 0 } : { r: 1, c: i };\n\
-        if (i < 0) { anchor = focus = at; mode = 'all'; }\n\
-        else if (ext && mode === 'col') focus = at;\n\
-        else if (ext && mode === 'cell') return;\n\
-        else { anchor = focus = at; mode = 'col'; }\n\
-      } else {\n\
-        const at = { r: Number(cell.dataset.r ?? cell.textContent), c: 0 };\n\
-        if (ext && mode === 'row') focus = at;\n\
-        else if (ext && mode === 'cell') return;\n\
-        else { anchor = focus = at; mode = 'row'; }\n\
-      }\n\
-      paint();\n\
-      if (!pane.contains(document.activeElement)) pane.focus({ preventScroll: true });\n\
-    };\n\
-    const cellOf = (t) => {\n\
-      const cell = t instanceof Element && !t.closest('a, [data-ol]') ? t.closest('td[data-c], th') : null;\n\
-      return cell && pane.contains(cell) ? cell : null;\n\
-    };\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-    const picOf = (t) => t instanceof Element ? t.closest('td.img > img, td.img > .xl-chart-container') : null;\n\
-    let picked = null;\n\
-    const putDown = () => { picked?.removeAttribute('data-picked'); picked = null; };\n\
-    pane.addEventListener('pointerdown', (e) => {\n\
-      const pic = picOf(e.target);\n\
-      if (!pic) { putDown(); return; }\n\
-      e.stopPropagation(); e.preventDefault();\n\
-      if (picked !== pic) { putDown(); picked = pic; pic.setAttribute('data-picked', ''); }\n\
-      if (e.pointerType === 'touch') return;\n\
-      const x0 = e.clientX, y0 = e.clientY;\n\
-      const [tx, ty] = (pic.dataset.at || '0,0').split(',').map(Number);\n\
-      pic.setPointerCapture?.(e.pointerId);\n\
-      const move = (m) => {\n\
-        const x = tx + m.clientX - x0, y = ty + m.clientY - y0;\n\
-        pic.dataset.at = `${x},${y}`;\n\
-        pic.style.translate = `${x}px ${y}px`;\n\
-      };\n\
-      const up = () => ['pointermove', 'pointerup', 'pointercancel']\n\
-        .forEach((t, i) => pic.removeEventListener(t, i ? up : move));\n\
-      pic.addEventListener('pointermove', move);\n\
-      pic.addEventListener('pointerup', up);\n\
-      pic.addEventListener('pointercancel', up);\n\
-    }, true);\n\
-    for (const t of ['mousedown', 'click', 'dragstart']) pane.addEventListener(t, (e) => {\n\
-      if (!picOf(e.target)) return;\n\
-      e.stopPropagation();\n\
-      if (t === 'dragstart') e.preventDefault();\n\
-    }, true);\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-    let drag = null;\n\
-    const under = (x, y) => {\n\
- \n\
- \n\
-      const box = pane.getBoundingClientRect();\n\
-      const top = pane.querySelector('thead')?.getBoundingClientRect().bottom ?? box.top;\n\
-      const left = pane.querySelector('tbody th')?.getBoundingClientRect().right ?? box.left;\n\
-      const cx = Math.min(Math.max(x, left + 2), box.left + pane.clientWidth - 2);\n\
-      const cy = Math.min(Math.max(y, top + 2), box.top + pane.clientHeight - 2);\n\
-      return cellOf(document.elementFromPoint(cx, cy));\n\
-    };\n\
-    const follow = () => {\n\
-      if (!drag) return;\n\
-      const box = pane.getBoundingClientRect();\n\
-      const edge = (v, lo, hi) => (v < lo ? v - lo : v > hi ? v - hi : 0);\n\
-      const dx = edge(drag.x, box.left, box.left + pane.clientWidth);\n\
-      const dy = edge(drag.y, box.top, box.top + pane.clientHeight);\n\
-      if (dx || dy) {\n\
-        pane.scrollLeft += Math.max(-40, Math.min(40, dx));\n\
-        pane.scrollTop += Math.max(-40, Math.min(40, dy));\n\
-        const cell = under(drag.x, drag.y);\n\
-        if (cell && cell !== drag.last) { drag.last = cell; pick(cell, true); }\n\
-      }\n\
-      drag.raf = requestAnimationFrame(follow);\n\
-    };\n\
-    const onMove = (e) => {\n\
-      if (!drag) return;\n\
-      drag.x = e.clientX; drag.y = e.clientY;\n\
-      const cell = under(e.clientX, e.clientY);\n\
-      if (cell && cell !== drag.last) { drag.last = cell; drag.moved = true; pick(cell, true); }\n\
-    };\n\
-    const onUp = () => {\n\
-      if (!drag) return;\n\
-      cancelAnimationFrame(drag.raf);\n\
-      drag = null;\n\
-      document.removeEventListener('pointermove', onMove);\n\
-      document.removeEventListener('pointerup', onUp);\n\
-      document.removeEventListener('pointercancel', onUp);\n\
-    };\n\
- \n\
- \n\
-    let pressed = false;\n\
-    pane.addEventListener('mousedown', (e) => {\n\
-      if (e.button !== 0 || !cellOf(e.target)) return;\n\
-      e.preventDefault();\n\
-    });\n\
-    pane.addEventListener('pointerdown', (e) => {\n\
-      pressed = false;\n\
-      if (e.pointerType !== 'mouse' || e.button !== 0) return;\n\
-      const cell = cellOf(e.target);\n\
-      if (!cell) return;\n\
-      build();\n\
-      pick(cell, e.shiftKey);\n\
-      pressed = true;\n\
-      drag = { x: e.clientX, y: e.clientY, last: cell, moved: false };\n\
-      drag.raf = requestAnimationFrame(follow);\n\
-      document.addEventListener('pointermove', onMove);\n\
-      document.addEventListener('pointerup', onUp);\n\
-      document.addEventListener('pointercancel', onUp);\n\
-    });\n\
-    pane.addEventListener('click', (e) => {\n\
-      if (pressed) { pressed = false; return; }\n\
-      const cell = cellOf(e.target);\n\
-      if (!cell) return;\n\
-      build();\n\
-      pick(cell, e.shiftKey);\n\
-    });\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-    const filled = (r, c) => {\n\
-      const x = cellAt(r, c);\n\
-      const v = x && rowsBy.get(x.r)?.cells?.[x.c];\n\
-      return v != null && v !== '';\n\
-    };\n\
-    const jump = (from, key) => {\n\
-      const across = key === 'ArrowLeft' || key === 'ArrowRight';\n\
-      const d = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;\n\
-      const line = across ? colsShown() : rowsShown();\n\
-      const edge = across ? (d > 0 ? from.c2 ?? from.c : from.c) : (d > 0 ? from.r2 ?? from.r : from.r);\n\
-      const start = line.indexOf(edge);\n\
-      if (start < 0) return from;\n\
-      const at = (v) => (across ? cellAt(from.r, v) : cellAt(v, from.c));\n\
-      let k = ViewRegistry.sheetEdge(line.length, start, d, (k) => (across ? filled(from.r, line[k]) : filled(line[k], from.c)));\n\
-\n\
- \n\
-      while (k !== start && !at(line[k])) k -= d;\n\
-      return at(line[k]) || from;\n\
-    };\n\
-    const step = (from, key) => {\n\
-      const across = key === 'ArrowLeft' || key === 'ArrowRight', on = key === 'ArrowRight' || key === 'ArrowDown';\n\
-      const line = across ? colsShown() : rowsShown();\n\
-      const at = across ? (on ? from.c2 ?? from.c : from.c) : (on ? from.r2 ?? from.r : from.r);\n\
-      const next = on ? line.find(i => i > at) : line.findLast(i => i < at);\n\
-      const r = across ? from.r : next ?? from.r, c = across ? next ?? from.c : from.c;\n\
-      return cellAt(r, c) || from;\n\
-    };\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-    const keep = (td) => {\n\
-      const box = pane.getBoundingClientRect(), at = td.getBoundingClientRect();\n\
-      const stuck = td.style.position === 'sticky';\n\
-      if (stuck && td.style.top) pane.scrollTop = 0;\n\
-      if (stuck && td.style.left) pane.scrollLeft = 0;\n\
-      if (!(stuck && td.style.top)) {\n\
-        let top = pane.querySelector('thead')?.getBoundingClientRect().bottom ?? box.top;\n\
-        for (const th of pane.querySelectorAll('tbody th[style]')) top = Math.max(top, th.getBoundingClientRect().bottom);\n\
-        const bottom = box.top + pane.clientHeight;\n\
-        if (at.top < top) pane.scrollTop -= top - at.top;\n\
-        else if (at.bottom > bottom) pane.scrollTop += at.bottom - bottom;\n\
-      }\n\
-      if (!(stuck && td.style.left)) {\n\
-        let left = td.parentElement.querySelector('th')?.getBoundingClientRect().right ?? box.left;\n\
-        for (const x of td.parentElement.querySelectorAll('td[style*=\"left:\"]')) if (x !== td) left = Math.max(left, x.getBoundingClientRect().right);\n\
-        const right = box.left + pane.clientWidth;\n\
-        if (at.left < left) pane.scrollLeft -= left - at.left;\n\
-        else if (at.right > right) pane.scrollLeft += at.right - right;\n\
-      }\n\
-    };\n\
-    const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-    const onKey = (e) => {\n\
-      if (!anchor || !root.isConnected || e.defaultPrevented) return;\n\
-      const arrow = ARROWS.has(e.key) && !e.altKey;\n\
-      const copyKey = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c';\n\
-      if (!arrow && !copyKey) return;\n\
-      const a = document.activeElement;\n\
-      if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;\n\
-      const box = root.getBoundingClientRect();\n\
-      if (!box.width || box.right <= 0 || box.left >= window.innerWidth) return;\n\
-      const top = window.swipeDeck?.top?.();\n\
-      if (top?.el && !top.el.contains(root)) return;\n\
-      if (copyKey) {\n\
-        if (String(window.getSelection?.() || '')) return;\n\
-        e.preventDefault();\n\
-        return copy();\n\
-      }\n\
-      e.preventDefault();\n\
-      build();\n\
- \n\
- \n\
-      if (mode !== 'cell') {\n\
-        const first = cellAt(mode === 'row' ? anchor.r : drawn().r1, mode === 'col' ? anchor.c : 0);\n\
-        if (!first) return;\n\
-        anchor = focus = first; mode = 'cell';\n\
-      }\n\
-      const move = e.ctrlKey || e.metaKey ? jump : step;\n\
-      if (e.shiftKey) focus = move(focus, e.key);\n\
-      else anchor = focus = move(anchor, e.key);\n\
-      paint();\n\
-      if (focus.td) keep(focus.td);\n\
-    };\n\
-    document.addEventListener('keydown', onKey, { signal: opts.signal });\n\
-\n\
- \n\
-    if (!pane.hasAttribute('tabindex')) pane.tabIndex = -1;\n\
-    pane.style.outline = 'none';\n\
-    inspect(null);\n\
-\n\
-    return {\n\
-      reset: () => { root.removeAttribute('data-owns-arrows'); index = null; anchor = focus = null; painted = new Set(); lit = new Set(); cur = null; reads = []; tinted = new Set(); inspect(null); onChange?.(null); },\n\
-      select: (td, to) => {\n\
-        build();\n\
-        const p = parse(td?.getAttribute?.('data-c'));\n\
-        if (!p) return;\n\
-        anchor = focus = { td, r: p.r, c: p.c, r2: p.r + (td.rowSpan || 1) - 1, c2: p.c + (td.colSpan || 1) - 1 };\n\
-\n\
-\n\
-        const q = parse(to);\n\
-        if (q) {\n\
-          const d = drawn();\n\
-          const r = Math.max(d.r1, Math.min(q.r, d.r2)), c = Math.min(q.c, d.c2);\n\
-          focus = cellAt(r, c) || { r, c };\n\
-        }\n\
-        mode = 'cell';\n\
-        paint();\n\
-      },\n\
-      range,\n\
-      tsv,\n\
-    };\n\
-  },\n\
-\n\
-\n\
- \n\
- \n\
-  sheetFields(rows) {\n\
-    const seen = new Set();\n\
-    for (const r of rows) for (const k of Object.keys(r)) seen.add(k);\n\
-    seen.delete('Row');\n\
-    return ['Row', ...[...seen].sort((a, b) => window.xlsxKit.colIndex(a) - window.xlsxKit.colIndex(b))];\n\
-  },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-  NOTE_KIND: {\n\
-    comment: { label: 'Comment', dot: '#dc2626' },\n\
-    list: { label: 'Choices', dot: '#64748b' },\n\
-    instruction: { label: 'Instruction', dot: '#94a3b8' },\n\
-  },\n\
-\n\
-  mountNotesPanel(host, xl, root, locate) {\n\
-    const slot = host?.controls;\n\
-    if (!slot || !root) return null;\n\
-    const notes = window.xlsxKit.workbookNotes(xl);\n\
-    if (!notes.length) return null;\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-    const panel = document.createElement('div');\n\
-    panel.className = 'absolute inset-0 z-10 overflow-auto bg-base-100 hidden';\n\
-    panel.setAttribute('data-sheet', 'notes');\n\
-    const esc = this.esc;\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-    panel.innerHTML = `<table class=\"w-full text-sm\">${notes.map((n, i) => {\n\
-      const kind = this.NOTE_KIND[n.kind] || this.NOTE_KIND.instruction;\n\
-      const head = [n.author, n.title].filter(Boolean).join(' · ');\n\
-      const opens = i === 0 || notes[i - 1].sheet !== n.sheet;\n\
-      return `<tr class=\"border-b border-base-200 align-top hover:bg-base-200 cursor-pointer\" data-note-row=\"${i}\">\n\
-        <td class=\"py-1.5 pl-3 pr-2 whitespace-nowrap font-mono text-xs text-base-content/60\">\n\
-          <span class=\"inline-block w-2 h-2 rounded-full align-middle mr-1.5\" style=\"background:${kind.dot}\"></span>${opens ? esc(n.sheet) : ''}\n\
-        </td>\n\
-        <td class=\"py-1.5 pr-3 whitespace-nowrap font-mono text-xs\">${esc(n.span || n.cell)}</td>\n\
-        <td class=\"py-1.5 pr-3\">${head ? `<span class=\"text-base-content/60\">${esc(head)}</span> ` : ''}${\n\
-          esc(n.text || (n.options ? 'One of: ' + n.options.slice(0, 12).join(', ') : kind.label))}</td>\n\
-      </tr>`;\n\
-    }).join('')}</table>`;\n\
- \n\
- \n\
-\n\
-    root.classList.add('relative');\n\
-    root.append(panel);\n\
-\n\
-    const btn = this.headerBtn('ph-note', `Notes in this workbook (${notes.length})`, () => {\n\
-      panel.classList.toggle('hidden');\n\
-      btn.classList.toggle('text-primary', !panel.classList.contains('hidden'));\n\
-    });\n\
-    slot.append(btn);\n\
-\n\
-\n\
-\n\
-    panel.addEventListener('click', async (e) => {\n\
-      const row = e.target.closest('[data-note-row]');\n\
-      if (!row) return;\n\
-      const n = notes[Number(row.getAttribute('data-note-row'))];\n\
-      if (!n) return;\n\
-      panel.classList.add('hidden');\n\
-      btn.classList.remove('text-primary');\n\
-      await locate({ sheet: n.sheet, cell: n.cell || null });\n\
-    });\n\
-    return panel;\n\
-  },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-  async mountRangeNotes(f, host, root, pane, ctx, locate, stale, book) {\n\
-    if (!f?.repo || !f?.name || f.local || !root || !pane) return null;\n\
-    const esc = this.esc;\n\
-\n\
-    const strip = document.createElement('div');\n\
-    strip.setAttribute('data-sheet', 'range-notes-strip');\n\
-    strip.className = 'shrink-0 border-t border-base-300 bg-base-100 px-3 py-1.5 text-sm max-h-32 overflow-auto';\n\
-    strip.hidden = true;\n\
-    root.querySelector('[data-sheet=\"stage\"]')?.after(strip);\n\
-    let unread = '';\n\
-    const failed = (what, e) => {\n\
-      window.__note?.(e, { where: 'alpineComponents/viewer.js', why: 'The range notes on ' + f.name + ' are not shown' });\n\
-      if (stale()) return;\n\
-      unread = what + ': ' + (e?.message || e);\n\
-      strip.hidden = false;\n\
-      strip.innerHTML = `<p class=\"py-0.5 text-error break-words\">${esc(unread)}</p>`;\n\
-    };\n\
-    try {\n\
-      if (!window.RangeNotes) await this.loadLib('kits/range-notes.js');\n\
-      if (!window.Notes) await this.loadLib('kits/notes.js');\n\
-    } catch (e) { failed('Could not load the range notes', e); return null; }\n\
-    if (stale()) return null;\n\
-    const R = window.RangeNotes, N = window.Notes;\n\
-    const token = () => !!window.GH.token();\n\
-    const REG = () => window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
-    const reg = () => new window.GH({ token: window.TOKEN, repo: REG(), ref: 'main' });\n\
-    const file = { repo: f.repo, path: f.name };\n\
-    let notes = [];\n\
-\n\
- \n\
- \n\
-\n\
-    if (!document.getElementById('range-notes-css')) {\n\
-      const st = document.createElement('style');\n\
-      st.id = 'range-notes-css';\n\
-      st.textContent = 'td[data-rn]{background-image:linear-gradient(135deg,#7c3aed 0 6px,transparent 6px)!important}';\n\
-      document.head.append(st);\n\
-    }\n\
-\n\
-\n\
-\n\
-    const laid = new Map();\n\
-    const layoutOf = (sheet) => {\n\
-      const { layout, name } = ctx();\n\
-      if (layout && sheet === name) return layout;\n\
-      if (laid.has(sheet)) return laid.get(sheet);\n\
-      const hit = book?.sheets?.find(x => (x.s.name || x.key) === sheet);\n\
-      let out = null;\n\
-      try { out = hit && window.xlsxKit?.sheetLayout ? window.xlsxKit.sheetLayout(hit.s, book.xl) : null; } catch { out = null; }\n\
-      laid.set(sheet, out);\n\
-      return out;\n\
-    };\n\
-\n\
- \n\
-    const rowsOf = (q) => {\n\
-      const layout = layoutOf(q.sheet);\n\
-      if (!layout) return null;\n\
-      const out = [];\n\
-      for (const row of layout.rows || []) {\n\
-        if (row.row < q.r1 || row.row > q.r2) continue;\n\
-        const by = new Map(row.cells.map(c => [c.col, c.text ?? '']));\n\
-        const line = [];\n\
-        for (let c = q.c1; c <= q.c2; c++) line.push(by.get(c) ?? '');\n\
-        out.push(line);\n\
-      }\n\
-      return out;\n\
-    };\n\
-    const textOf = (list) => R.block(list, { ...file, now: rowsOf });\n\
-\n\
-\n\
-    const mark = () => {\n\
-      if (stale()) return;\n\
-      const { name } = ctx();\n\
-      for (const td of pane.querySelectorAll('td[data-rn]')) {\n\
-        td.removeAttribute('data-rn');\n\
-        if (td.hasAttribute('data-rn-tip')) {\n\
-          const was = td.getAttribute('data-rn-tip');\n\
-          if (was) td.setAttribute('data-title-tip', was); else td.removeAttribute('data-title-tip');\n\
-          td.removeAttribute('data-rn-tip');\n\
-        }\n\
-      }\n\
-      const here = notes.filter(n => n.range.sheet === name);\n\
-      if (!here.length) return;\n\
-      for (const td of pane.querySelectorAll('td[data-c]')) {\n\
-        const m = /^([A-Z]+)(\\d+)$/.exec(td.getAttribute('data-c'));\n\
-        if (!m) continue;\n\
-        const r = +m[2], c = R.colOf(m[1]);\n\
-        const r2 = r + (td.rowSpan || 1) - 1, c2 = c + (td.colSpan || 1) - 1;\n\
-        const on = here.filter(n => R.meets(n.range, name, { r1: r, r2, c1: c, c2 }));\n\
-        if (!on.length) continue;\n\
-        td.setAttribute('data-rn', String(on.length));\n\
-        const own = td.getAttribute('data-title-tip') || '';\n\
-        td.setAttribute('data-rn-tip', own);\n\
-        const said = on.map(n => `${n.author}, ${String(n.at).slice(0, 10)} (${n.range.address}): ${n.text}`).join('\\n\\n');\n\
-        td.setAttribute('data-title-tip', own ? own + '\\n\\n' + said : said);\n\
-      }\n\
-    };\n\
-\n\
- \n\
-    const count = () => {\n\
-      for (const b of book?.tabs?.querySelectorAll('[role=\"tab\"][data-sheet-name]') || []) {\n\
-        const n = notes.filter(x => x.range.sheet === b.dataset.sheetName).length;\n\
-        let tag = b.querySelector('[data-rn-count]');\n\
-        if (!n) { tag?.remove(); continue; }\n\
-        if (!tag) {\n\
-          tag = document.createElement('span');\n\
-          tag.setAttribute('data-rn-count', '');\n\
-          tag.className = 'badge badge-xs ml-1.5 border-0 bg-[#7c3aed] text-white font-normal no-underline';\n\
-          b.append(tag);\n\
-        }\n\
-        tag.textContent = String(n);\n\
-        tag.setAttribute('aria-label', window.plural(n, 'range note'));\n\
-      }\n\
-    };\n\
-\n\
- \n\
-    let picked = null;\n\
-    const tapped = (q) => {\n\
-      picked = q;\n\
-      if (unread) return;\n\
-      const on = q ? notes.filter(n => R.meets(n.range, q.sheet, q)) : [];\n\
-      strip.hidden = !on.length;\n\
-      strip.innerHTML = on.map(n => `<div class=\"py-0.5\"><i class=\"ph ph-note text-[#7c3aed]\"></i> ` +\n\
-        `<span class=\"font-mono text-xs text-base-content/60\">${esc(n.range.address)}</span> ` +\n\
-        `<span class=\"text-base-content/60\">${esc(n.author)}:</span> ${esc(n.text)}</div>`).join('');\n\
-    };\n\
-    host.root?.addEventListener('sheet-select', (e) => tapped(e.detail), { signal: host.signal });\n\
-\n\
-\n\
-    const composer = document.createElement('div');\n\
-    composer.setAttribute('data-sheet', 'range-note-composer');\n\
-    composer.className = 'absolute left-1/2 top-12 z-20 w-[min(26rem,calc(100%-2rem))] -translate-x-1/2 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg';\n\
-    composer.hidden = true;\n\
-    composer.innerHTML = `<div class=\"mb-1.5 text-sm\"><i class=\"ph ph-note-pencil\"></i> Note on <span data-rn=\"at\" class=\"font-mono\"></span></div>` +\n\
-      `<textarea data-rn=\"text\" rows=\"3\" class=\"textarea textarea-bordered w-full text-sm\" placeholder=\"What should a reader of these cells know?\"></textarea>` +\n\
-      `<p data-rn=\"msg\" class=\"mt-1 text-xs text-base-content/60\"></p>` +\n\
-      `<div class=\"mt-2 flex justify-end gap-2\"><button type=\"button\" data-rn=\"cancel\" class=\"btn btn-ghost btn-sm\">Cancel</button>` +\n\
-      `<button type=\"button\" data-rn=\"save\" class=\"btn btn-primary btn-sm\">Save note</button></div>`;\n\
-    root.classList.add('relative');\n\
-    root.append(composer);\n\
-    const part = (k) => composer.querySelector(`[data-rn=\"${k}\"]`);\n\
-    let target = null;\n\
-    const compose = (q) => {\n\
-      target = q;\n\
-      part('at').textContent = `${q.sheet}!${q.address}`;\n\
-      const ok = token();\n\
-      part('text').disabled = !ok;\n\
-      part('save').disabled = !ok;\n\
-      part('text').value = '';\n\
-      part('msg').className = 'mt-1 text-xs text-base-content/60';\n\
-      part('msg').textContent = ok ? 'Saved to the notes store with the cells’ values, so a reader can see when they change.'\n\
-        : 'Adding a note needs a GitHub token: set one under Repos, top right.';\n\
-      composer.hidden = false;\n\
-      if (ok) part('text').focus();\n\
-    };\n\
-    part('cancel').addEventListener('click', () => { composer.hidden = true; });\n\
-    part('save').addEventListener('click', async () => {\n\
-      const text = part('text').value.trim();\n\
-      if (!text || !target) return;\n\
-      const btn = part('save');\n\
-      btn.disabled = true;\n\
-      try {\n\
-        const gh = reg();\n\
-        const author = await N.author(gh);\n\
-        const rows = rowsOf(target) || [];\n\
-        const note = N.make({ about: R.subject({ ...file, sheet: target.sheet, address: target.address }), text, author, anchor: R.quote(rows) });\n\
-        take(await N.append(gh, note));\n\
-        composer.hidden = true;\n\
-      } catch (e) {\n\
-        part('msg').className = 'mt-1 text-xs text-error';\n\
-        part('msg').textContent = 'Not saved: ' + (e?.message || String(e));\n\
-      } finally { btn.disabled = false; }\n\
-    });\n\
-\n\
- \n\
-    const panel = document.createElement('div');\n\
-    panel.className = 'absolute inset-0 z-10 overflow-auto bg-base-100 hidden';\n\
-    panel.setAttribute('data-sheet', 'range-notes');\n\
-    root.append(panel);\n\
-    const btn = this.headerBtn('ph-notepad', 'Range notes on this file', () => {\n\
-      panel.classList.toggle('hidden');\n\
-      btn.classList.toggle('text-primary', !panel.classList.contains('hidden'));\n\
-    });\n\
-    host?.controls?.append(btn);\n\
-    const drawPanel = () => {\n\
-      const label = unread || `Range notes on this file (${notes.length})`;\n\
-      btn.dataset.titleTip = label;\n\
-      btn.setAttribute('aria-label', label);\n\
-      panel.innerHTML = `<div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2 text-sm\">` +\n\
-        `<span class=\"font-medium\">Range notes</span><span class=\"text-base-content/50\">${unread ? '' : notes.length}</span><span class=\"grow\"></span>` +\n\
-        (notes.length ? `<button type=\"button\" data-rn=\"all\" class=\"btn btn-ghost btn-xs\"><i class=\"ph ph-copy\"></i> Copy all</button>` : '') + `</div>` +\n\
-        (!token() ? `<p class=\"px-3 py-4 text-sm text-base-content/60\">Reading range notes needs a GitHub token: set one under Repos, top right.</p>`\n\
-        : unread ? `<p class=\"px-3 py-4 text-sm text-error break-words\">${esc(unread)}</p>`\n\
-        : !notes.length ? `<p class=\"px-3 py-4 text-sm text-base-content/60\">No range notes yet. Select cells, then right-click (or use the copy button over the sheet) and choose Add note.</p>`\n\
-        : `<table class=\"w-full text-sm\">${notes.map((n, i) => {\n\
-          const rows = rowsOf(n.range);\n\
-          const moved = rows && R.changed(n, rows);\n\
-          return `<tr class=\"border-b border-base-200 align-top hover:bg-base-200 cursor-pointer\" data-rn-row=\"${i}\">\n\
-            <td class=\"py-1.5 pl-3 pr-2 whitespace-nowrap font-mono text-xs text-base-content/60\">${esc(n.range.sheet)}!${esc(n.range.address)}</td>\n\
-            <td class=\"py-1.5 pr-3\"><span class=\"text-base-content/60\">${esc(n.author)} · ${esc(String(n.at).slice(0, 10))}</span> ${esc(n.text)}${\n\
-              moved ? ' <span class=\"badge badge-warning badge-xs\">cells changed</span>' : ''}</td></tr>`;\n\
-        }).join('')}</table>`);\n\
-    };\n\
-    panel.addEventListener('click', async (e) => {\n\
-      if (e.target.closest('[data-rn=\"all\"]')) {\n\
-        const b = e.target.closest('[data-rn=\"all\"]');\n\
-        const ok = await window.copy.text(textOf(notes));\n\
-        b.innerHTML = ok ? '<i class=\"ph ph-check\"></i> Copied' : '<i class=\"ph ph-warning\"></i> Copy failed';\n\
-        return;\n\
-      }\n\
-      const row = e.target.closest('[data-rn-row]');\n\
-      const n = row && notes[Number(row.getAttribute('data-rn-row'))];\n\
-      if (!n) return;\n\
-      panel.classList.add('hidden');\n\
-      btn.classList.remove('text-primary');\n\
-      await locate({ sheet: n.range.sheet, cell: n.range.address.split(':')[0], to: n.range.address.split(':')[1] });\n\
-    });\n\
-\n\
- \n\
-    const take = (all) => {\n\
-      if (stale()) return;\n\
-      unread = '';\n\
-      notes = R.onFile(all, file.repo, file.path);\n\
-      mark();\n\
-      count();\n\
-      drawPanel();\n\
-      tapped(picked);\n\
-    };\n\
-    window.addEventListener('notes:changed', (e) => { if (e.detail?.repo === REG()) take(e.detail.notes); }, { signal: host.signal });\n\
-    drawPanel();\n\
-    if (token()) N.load(reg()).catch((e) => { failed('Could not read the range notes', e); if (!stale()) drawPanel(); });\n\
-\n\
-    return {\n\
-      mark,\n\
-\n\
- \n\
-      items: (q) => {\n\
-        if (!q) return [];\n\
-        const on = notes.filter(n => R.meets(n.range, q.sheet, q));\n\
-        return [\n\
-          { heading: 'Notes' },\n\
-          { label: 'Add note', icon: 'ph-note-pencil', run: () => compose(q) },\n\
-          ...(on.length ? [{ label: `Copy notes (${on.length})`, icon: 'ph-copy',\n\
-            run: () => window.copy.text(textOf(on)).then(ok => ok ? 'Copied' : 'Copy failed') }] : []),\n\
-        ];\n\
-      },\n\
-      notes: () => notes,\n\
-    };\n\
-  },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-  SHEET_PAD_X: 3,\n\
-\n\
-  BORDER_CSS: {\n\
-    hair: '1px solid', thin: '1px solid', medium: '2px solid', thick: '3px solid',\n\
-    double: '3px double', dotted: '1px dotted', dashed: '1px dashed',\n\
-    mediumDashed: '2px dashed', dashDot: '1px dashed', mediumDashDot: '2px dashed',\n\
-    dashDotDot: '1px dotted', mediumDashDotDot: '2px dotted', slantDashDot: '2px dashed',\n\
-  },\n\
-\n\
-  SHEET_THEMES: {\n\
-    blue:   { thBg: '#c8e1ee', thText: '#000000', thBorder: '#a8cee0', subtotalBg: '#daf0fa', totalBorder: '#000000' },\n\
-    navy:   { thBg: '#104e70', thText: '#ffffff', thBorder: '#0a354d', subtotalBg: '#bce3f5', totalBorder: '#104e70' },\n\
-    teal:   { thBg: '#0d5c58', thText: '#ffffff', thBorder: '#073d3a', subtotalBg: '#bbf0eb', totalBorder: '#0d5c58' },\n\
-    green:  { thBg: '#1e5e3a', thText: '#ffffff', thBorder: '#133d26', subtotalBg: '#c2e8d1', totalBorder: '#1e5e3a' },\n\
-    dark:   { thBg: '#273238', thText: '#ffffff', thBorder: '#181f23', subtotalBg: '#cfd8dc', totalBorder: '#273238' },\n\
-    bronze: { thBg: '#8c4d15', thText: '#ffffff', thBorder: '#5c330e', subtotalBg: '#fde3cc', totalBorder: '#8c4d15' },\n\
-    gray:   { thBg: '#4b5563', thText: '#ffffff', thBorder: '#374151', subtotalBg: '#e5e7eb', totalBorder: '#374151' },\n\
-  },\n\
-\n\
-  themeFromColor(hex) {\n\
-    const clean = String(hex || '').trim().replace(/^#/, '');\n\
-    if (!/^[0-9a-f]{6}$/i.test(clean)) return this.SHEET_THEMES.blue;\n\
-    const r = parseInt(clean.slice(0, 2), 16);\n\
-    const g = parseInt(clean.slice(2, 4), 16);\n\
-    const b = parseInt(clean.slice(4, 6), 16);\n\
-    const brightness = (r * 299 + g * 587 + b * 114) / 1000;\n\
-    const thText = brightness > 150 ? '#000000' : '#ffffff';\n\
-    return {\n\
-      thBg: '#' + clean,\n\
-      thText,\n\
-      thBorder: '#' + clean,\n\
-      subtotalBg: '#' + clean + '38',\n\
-      totalBorder: thText === '#000000' ? '#000000' : '#' + clean,\n\
-    };\n\
-  },\n\
-\n\
- \n\
-\n\
-\n\
-  safeColor: (c) => (/^#[0-9a-f]{6}$/i.test(String(c || '')) ? String(c) : null),\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-  textWidth(text, st) {\n\
-    const px = st?.size ? st.size * 4 / 3 : 14.7;\n\
-    const font = `${st?.italic ? 'italic ' : ''}${st?.bold ? '700 ' : ''}${px}px Calibri, Aptos, 'Segoe UI', system-ui, sans-serif`;\n\
-    if (this._measure === undefined) {\n\
-      try { this._measure = document.createElement('canvas').getContext('2d') || null; } catch { this._measure = null; }\n\
-    }\n\
-    if (this._measure) { this._measure.font = font; return this._measure.measureText(String(text)).width; }\n\
-    return String(text).length * px * 0.5;\n\
-  },\n\
-\n\
-  styleCss(st) {\n\
-    if (!st) return '';\n\
-    const out = [];\n\
-    if (st.bold) out.push('font-weight:700');\n\
-    if (st.italic) out.push('font-style:italic');\n\
-    const line = [st.underline && 'underline', st.strike && 'line-through'].filter(Boolean);\n\
-    if (line.length) out.push(`text-decoration:${line.join(' ')}`);\n\
- \n\
-    if (st.size && st.size !== 11) out.push(`font-size:${(st.size * 4 / 3).toFixed(1)}px`);\n\
-    const color = this.safeColor(st.color);\n\
-    if (color && color.toLowerCase() !== '#000000') out.push(`color:${color}`);\n\
-    const fill = this.safeColor(st.fill);\n\
-\n\
-\n\
-    if (fill) out.push(`background:${fill}`, `border-right-color:${fill}`, `border-bottom-color:${fill}`);\n\
-    if (st.border) {\n\
-      for (const side of ['top', 'right', 'bottom', 'left']) {\n\
-        const e = st.border[side];\n\
-        if (!e) continue;\n\
-        const width = this.BORDER_CSS[e.style] || '1px solid';\n\
-        out.push(`border-${side}:${width} ${this.safeColor(e.color) || '#000000'}`);\n\
-      }\n\
-    }\n\
-    if (st.wrap) out.push('white-space:normal');\n\
-    if (st.align) {\n\
-      const map = { left: 'left', right: 'right', center: 'center', centerContinuous: 'center',\n\
-                    justify: 'justify', distributed: 'justify', fill: 'left' };\n\
-      if (map[st.align]) out.push(`text-align:${map[st.align]}`);\n\
-    }\n\
-    if (st.valign) {\n\
-      const map = { top: 'top', center: 'middle', bottom: 'bottom', justify: 'top', distributed: 'top' };\n\
-      if (map[st.valign]) out.push(`vertical-align:${map[st.valign]}`);\n\
-    }\n\
-    if (st.indent) out.push(`padding-left:${3 + st.indent * 9}px`);\n\
-    return out.join(';');\n\
-  },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  drawSheet(sheet, xl, key, opts) {\n\
-    const kit = window.xlsxKit;\n\
-\n\
- \n\
- \n\
-    const layout = kit.sheetLayout(sheet, xl, {\n\
-      ...(opts?.reach ? { maxRows: Math.max(2000, opts.reach), maxCells: Math.max(30000, opts.reach * 20) } : {}),\n\
-      textWidth: (text, s) => this.textWidth(text, kit.cellStyle(xl, s)),\n\
-    });\n\
-    const wrap = document.createElement('div');\n\
-    if (layout.empty) {\n\
-      wrap.className = 'p-4 text-sm text-base-content/50';\n\
-      wrap.textContent = `${sheet.name || key} is empty.`;\n\
-      return wrap;\n\
-    }\n\
-\n\
-    const theme = opts?.theme || this.SHEET_THEMES.blue;\n\
-\n\
-\n\
- \n\
-    const uid = 'sh' + Math.random().toString(36).slice(2, 8);\n\
-\n\
-\n\
-\n\
-    const ol = layout.outline;\n\
-    const olW = ol ? 4 + 14 * ol.levels : 0;\n\
-    const gutter = 38 + olW;\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-    const fz = layout.freeze;\n\
-    const merges = sheet.merges || [];\n\
-    const crosses = (m) => (fz.y && m.r1 <= fz.y && m.r2 > fz.y) || (fz.x && m.c1 < fz.x && m.c2 >= fz.x);\n\
-    const freeze = fz && !merges.some(crosses) ? fz : null;\n\
-\n\
-\n\
-    const lefts = [];\n\
-    let run = gutter;\n\
-    for (const c of layout.cols) { lefts.push(run); run += c.width; }\n\
-\n\
-    const rules = [\n\
-      `.${uid}{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14.7px;` +\n\
-        `font-family:Calibri,Aptos,'Segoe UI',system-ui,sans-serif;background:#fff;color:#000;` +\n\
-        `--xl-th-bg:${theme.thBg};--xl-th-text:${theme.thText};--xl-th-border:${theme.thBorder};` +\n\
-        `--xl-subtotal-bg:${theme.subtotalBg};--xl-total-border:${theme.totalBorder}}`,\n\
-      `.${uid} td{border-right:1px solid #e3e3e3;border-bottom:1px solid #e3e3e3;padding:1px ${this.SHEET_PAD_X}px;` +\n\
-        `overflow:hidden;white-space:nowrap;vertical-align:bottom;line-height:1.2;text-align:left;box-sizing:border-box}`,\n\
-      `.${uid} td.n{text-align:right}`,\n\
- \n\
-      `.${uid} td.xg{border-right-color:transparent}`,\n\
-      `.${uid} th{background:#f0f0f0;border-right:1px solid #d4d4d4;border-bottom:1px solid #d4d4d4;` +\n\
-        `color:#444;font-weight:400;font-size:11px;font-family:'Segoe UI',system-ui,sans-serif;` +\n\
-        `text-align:center;position:sticky;box-sizing:border-box}`,\n\
-      `.${uid} thead th{top:0;height:20px;border-top:1px solid #d4d4d4;z-index:20}`,\n\
-      `.${uid} tbody th{left:0;width:${gutter}px;border-left:1px solid #d4d4d4;z-index:20}`,\n\
-      `.${uid} thead th:first-child{left:0;border-left:1px solid #d4d4d4;z-index:30}`,\n\
-      `.${uid} tr.xl-ol-hid{display:none}`,\n\
-      `.${uid} .xl-rn{display:block;margin-left:${olW}px}`,\n\
-      `.${uid} .xl-ol-ln{position:absolute;top:0;bottom:0;width:1px;background:#6b6b6b}`,\n\
-      `.${uid} .xl-ol-tk{position:absolute;bottom:2px;width:5px;height:1px;background:#6b6b6b}`,\n\
-      `.${uid} .xl-ol-ln.up+.xl-ol-tk{bottom:auto;top:2px}`,\n\
-      `.${uid} .xl-ol-btn,.${uid} .xl-ol-lv{position:absolute;display:flex;align-items:center;justify-content:center;` +\n\
-        `width:11px;height:11px;border:1px solid #6b6b6b;background:#fff;color:#333;font:10px/1 system-ui,sans-serif;` +\n\
-        `cursor:pointer;user-select:none;border-radius:1px;box-sizing:border-box}`,\n\
-      `.${uid} .xl-ol-btn{top:50%;margin-top:-6px}`,\n\
-      `.${uid} .xl-ol-lv{top:4px;font-size:9px}`,\n\
-      `.${uid} .xl-ol-btn:hover,.${uid} .xl-ol-lv:hover{background:#e8f0fe}`,\n\
-      `.${uid} td.pvt-hdr{background:var(--xl-th-bg,#c8e1ee)!important;color:var(--xl-th-text,#000000)!important;` +\n\
-        `font-weight:600;border-color:var(--xl-th-border,#a8cee0)!important}`,\n\
-      `.${uid} td.pvt-hdr a{color:var(--xl-th-text,#000000)!important}`,\n\
-      `.${uid} td.tbl-hdr{font-weight:600;border:none;border-bottom:2px solid #000000}`,\n\
-      `.${uid} td.tbl-data, .${uid} td.tbl-stripe{border:none}`,\n\
-      `.${uid} td.pvt-subtotal{background:var(--xl-subtotal-bg,#daf0fa)!important;font-weight:600}`,\n\
-      `.${uid} td.tbl-total{font-weight:700!important;border-top:1px solid #000!important;border-bottom:3px double #000!important}`,\n\
-      `.${uid} td.pvt-grandtotal{font-weight:700!important;` +\n\
-        `border-top:1px solid var(--xl-total-border,#000)!important;border-bottom:3px double var(--xl-total-border,#000)!important}`,\n\
-      `.${uid} .xl-caret{display:inline-block;margin-left:5px;font-size:10px;opacity:.9;vertical-align:baseline}`,\n\
-      `.${uid} .xl-toggle{display:inline-flex;align-items:center;justify-content:center;` +\n\
-        `width:11px;height:11px;border:1px solid #777;font-size:9px;line-height:1;margin-right:5px;` +\n\
-        `background:#fff;color:#333;user-select:none;border-radius:1px;vertical-align:middle}`,\n\
-\n\
- \n\
-\n\
-      `.${uid} td.img{position:relative;overflow:visible}`,\n\
-      `.${uid} td.img img{position:absolute;z-index:1;max-width:none}`,\n\
-      `.${uid} td.img .xl-chart-container{position:absolute;z-index:2;box-sizing:border-box;background:#ffffff;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06)}`,\n\
-      `.${uid} td.img .xl-chart{display:block;width:100%;height:100%}`,\n\
-\n\
- \n\
-      `.${uid} td.img>img,.${uid} td.img>.xl-chart-container{cursor:grab}`,\n\
-      `.${uid} td.img>[data-picked]{z-index:15;outline:2px solid var(--color-primary,#2563eb);outline-offset:1px}`,\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      `.${uid} td.dv{position:relative}`,\n\
-      `.${uid} td.dv::after{content:'';position:absolute;right:2px;bottom:3px;` +\n\
-        `border:3px solid transparent;border-top-color:#64748b;pointer-events:none}`,\n\
-      `.${uid} td.note{position:relative}`,\n\
-      `.${uid} td.note::before{content:'';position:absolute;right:0;top:0;` +\n\
-        `border:3px solid transparent;border-top-color:#94a3b8;border-right-color:#94a3b8;pointer-events:none}`,\n\
-\n\
- \n\
-\n\
-\n\
-      `.${uid} td.cmt::before{border-top-color:#dc2626;border-right-color:#dc2626}`,\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-      `#wt-title-tip[data-look=\"excel\"]{background:#ffffe1;color:#000;border:1px solid #000;` +\n\
-        `border-radius:0;box-shadow:2px 2px 3px rgba(0,0,0,.28);` +\n\
-        `font-family:Tahoma,'Segoe UI',system-ui,sans-serif;font-size:12px;line-height:1.35;` +\n\
-        `padding:4px 6px;max-width:34ch}`,\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-      `[data-show-fx] .${uid} td[data-fx]{background-image:linear-gradient(rgba(37,99,235,.18),rgba(37,99,235,.18))}`,\n\
-      `.${uid} td[data-sel]{box-shadow:inset 0 0 0 9999px rgba(16,124,65,.13)}`,\n\
-\n\
-\n\
- \n\
-\n\
-      `.${uid} td[data-ref]{background-image:linear-gradient(rgba(37,99,235,.14),rgba(37,99,235,.14));` +\n\
-        `outline:1px dashed rgba(37,99,235,.85);outline-offset:-2px}`,\n\
-      `.${uid} td[data-cur]{outline:2px solid #107c41;outline-offset:-2px;position:relative;z-index:3}`,\n\
-      `.${uid} th[data-sel]{background:#d3e9dc;color:#0b5a2f;font-weight:600}`,\n\
-      `.${uid} td,.${uid} th{cursor:cell}`,\n\
-      `.${uid} td a{color:inherit;text-decoration:underline;cursor:pointer;pointer-events:auto}`,\n\
-      `.${uid} td.landed{outline:2px solid #c2410c;outline-offset:-2px;` +\n\
-        `box-shadow:inset 0 0 0 9999px rgba(253,224,71,.38);position:relative;z-index:4}`,\n\
-    ];\n\
-\n\
-    const used = new Set();\n\
-    for (const row of layout.rows) for (const c of row.cells) if (c.style != null) used.add(String(c.style));\n\
-    for (const s of used) {\n\
-      const css = this.styleCss(kit.cellStyle(xl, s));\n\
-      if (css) rules.push(`.${uid} td.s${s}{${css}}`);\n\
-    }\n\
- \n\
-\n\
-\n\
-    const fired = new Set();\n\
-    for (const row of layout.rows) for (const c of row.cells) if (c.cf != null) fired.add(String(c.cf));\n\
-    for (const d of fired) {\n\
- \n\
- \n\
-      const css = this.styleCss(kit.dxfStyle(xl, d));\n\
-      if (css) rules.push(`.${uid} td.cf${d}{${css}}`);\n\
-    }\n\
-\n\
-    const esc = this.esc;\n\
- \n\
- \n\
-    const byCell = new Map();\n\
-    for (const p of (layout.drawings || [])) {\n\
-      const key = `${p.row}:${p.col}`;\n\
-      byCell.set(key, [...(byCell.get(key) || []), p]);\n\
-    }\n\
-    const cols = `<colgroup><col style=\"width:${gutter}px\">` +\n\
-      layout.cols.map(c => `<col style=\"width:${c.width}px\">`).join('') + '</colgroup>';\n\
- \n\
-    const lvBtns = ol ? Array.from({ length: ol.levels + 1 }, (_, i) =>\n\
-      `<b class=\"xl-ol-lv\" data-ol=\"lv\" data-lv=\"${i + 1}\" style=\"left:${3 + i * 13}px\" data-title-tip=\"Show outline level ${i + 1}\">${i + 1}</b>`).join('') : '';\n\
-\n\
- \n\
-\n\
-    const lane = (L) => 3 + (L - 1) * 14;\n\
-    const olMarks = (r) => {\n\
-      if (!ol) return '';\n\
-      let h = '';\n\
-      ol.groups.forEach((g, i) => {\n\
-        if (r >= g.r1 && r <= g.r2) {\n\
-          const end = ol.summaryBelow ? r === g.r2 : r === g.r1;\n\
-          h += `<i class=\"xl-ol-ln${end && !ol.summaryBelow ? ' up' : ''}\" style=\"left:${lane(g.level) + 5}px\"></i>`;\n\
-          if (end) h += `<i class=\"xl-ol-tk\" style=\"left:${lane(g.level) + 5}px\"></i>`;\n\
-        }\n\
-        if (r === g.summary) {\n\
-          h += `<b class=\"xl-ol-btn\" data-ol=\"${i}\" style=\"left:${lane(g.level)}px\" ` +\n\
-               `data-title-tip=\"${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}\">${g.collapsed ? '+' : '−'}</b>`;\n\
-        }\n\
-      });\n\
-      return h;\n\
-    };\n\
-    const head = `<thead><tr><th>${lvBtns}</th>` +\n\
-      layout.cols.map(c => `<th>${kit.colLetter(c.index)}</th>`).join('') + '</tr></thead>';\n\
-\n\
- \n\
- \n\
- \n\
-    const fxAt = new Map((sheet.rows || []).map(r => [r.row, r.formulas]));\n\
-    let top = 20;\n\
-    const body = layout.rows.map(row => {\n\
-      const stickyRow = freeze?.y && row.row <= freeze.y;\n\
-      const rowTop = stickyRow ? top : null;\n\
-      if (stickyRow && !row.hidden) top += row.height;\n\
-\n\
- \n\
-\n\
-      const crossed = new Set();\n\
-      for (const c of row.cells) {\n\
-        if (!(c.spillLeft || c.spillRight)) continue;\n\
-        const st = kit.cellStyle(xl, c.style);\n\
-        const w = (i) => layout.cols[i]?.width || 0;\n\
-        const over = Math.max(0, this.textWidth(c.text, st) - Math.max(0, w(c.col) - this.SHEET_PAD_X * 2));\n\
-        const half = st?.align === 'center' || st?.align === 'centerContinuous' ? over / 2 : over;\n\
-        for (let k = c.col, rem = c.spillRight ? half : 0; rem > 0 && k < c.col + c.spillRight; k++) {\n\
-          crossed.add(k); rem -= w(k + 1);\n\
-        }\n\
-        for (let k = c.col - 1, rem = c.spillLeft ? half : 0; rem > 0 && k >= c.col - c.spillLeft; k--) {\n\
-          crossed.add(k); rem -= w(k);\n\
-        }\n\
-      }\n\
-      const cells = row.cells.map(c => {\n\
-        const classes = [];\n\
-        if (c.numeric) classes.push('n');\n\
-        if (crossed.has(c.col)) classes.push('xg');\n\
-        if (c.style != null) classes.push('s' + c.style);\n\
-        if (c.cf != null) classes.push('cf' + c.cf);\n\
-        if (c.tableRole) classes.push(c.tableRole);\n\
-        if (c.pvtRole) classes.push(c.pvtRole);\n\
-\n\
- \n\
- \n\
-        if (c.note) classes.push(c.note.kind === 'comment' ? 'note cmt'\n\
-                                 : c.note.options ? 'dv' : 'note');\n\
-        const pics = byCell.get(`${row.row}:${c.col}`);\n\
-        if (pics) classes.push('img');\n\
-        const stick = [];\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-        const spills = c.spillLeft || c.spillRight ? 1 : 0;\n\
-        if (stickyRow) stick.push(`position:sticky;top:${rowTop}px;z-index:${3 + spills}`);\n\
-        else if (freeze?.x && c.col < freeze.x) stick.push(`position:sticky;left:${lefts[c.col]}px;z-index:${1 + spills}`);\n\
- \n\
- \n\
-        if (stick.length && !this.safeColor(kit.cellStyle(xl, c.style)?.fill)) stick.push('background:#fff');\n\
-        const span = (c.colSpan > 1 ? ` colspan=\"${c.colSpan}\"` : '') +\n\
-                     (c.rowSpan > 1 ? ` rowspan=\"${c.rowSpan}\"` : '');\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-        const author = c.note?.comment?.author || '';\n\
-        const lead = c.note?.comment ? (author && author + ':') : (c.note?.title || '');\n\
-        const lines = [];\n\
-        if (c.note?.comment?.text) lines.push(c.note.comment.text);\n\
-        if (c.note) {\n\
- \n\
-\n\
-          const instr = c.note.comment\n\
-            ? [c.note.title, c.note.prompt].filter(Boolean).join(': ')\n\
-            : (c.note.prompt || '');\n\
-          if (instr) lines.push(instr);\n\
-          if (c.note.options) {\n\
-            const shown = c.note.options.slice(0, 40);\n\
-            lines.push('One of: ' + shown.join(', ') +\n\
-              (c.note.options.length > shown.length ? `, and ${c.note.options.length - shown.length} more` : ''));\n\
-          }\n\
-        }\n\
- \n\
-\n\
-\n\
-        const title = (lines.length || lead)\n\
-          ? ` data-title-tip-look=\"excel\"` +\n\
-            (lead ? ` data-title-tip-lead=\"${esc(lead)}\"` : '') +\n\
-            ` data-title-tip=\"${esc(lines.join('\\n\\n'))}\"` : '';\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-        let text = esc(c.text);\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-        if (c.link) {\n\
-          const tip = c.link.tooltip ? ` data-title-tip=\"${esc(c.link.tooltip)}\"` : '';\n\
-          const href = /^(https?:|mailto:)/i.test(c.link.href || '') ? c.link.href : null;\n\
-          if (href) text = `<a href=\"${esc(href)}\" target=\"_blank\" rel=\"noopener\"${tip}>${text || esc(href)}</a>`;\n\
- \n\
-\n\
- \n\
-          const place = (c.link.location || (/^#./.test(c.link.href || '') ? c.link.href : '')).replace(/^#/, '') || null;\n\
-          if (!href && place) text = `<a href=\"#\" data-goto=\"${esc(place)}\"${tip}>${text}</a>`;\n\
-        }\n\
-        if (c.hasHierarchyToggle) {\n\
-          text = `<span class=\"xl-toggle\">−</span>` + text;\n\
-        }\n\
-        if (c.hasFilter) {\n\
-          text = text + `<span class=\"xl-caret\">▾</span>`;\n\
-        }\n\
-        let cellStyle = stick.join(';');\n\
-        const st = kit.cellStyle(xl, c.style);\n\
-        const centred = st?.align === 'center' || st?.align === 'centerContinuous';\n\
-        if (centred && (c.spillLeft || c.spillRight)) {\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-          const px = (from, count) => layout.cols.slice(from, from + count)\n\
-            .reduce((a, col) => a + col.width, 0);\n\
-          const inner = Math.max(0, (layout.cols[c.col]?.width || 0) - this.SHEET_PAD_X * 2);\n\
-          const over = Math.max(0, this.textWidth(c.text, st) - inner) / 2;\n\
-          const reach = Math.min(over, px(c.col - c.spillLeft, c.spillLeft), px(c.col + 1, c.spillRight));\n\
-          if (reach > 0) {\n\
-            const ext = Math.ceil(reach);\n\
-            cellStyle += (cellStyle ? ';' : '') + 'overflow:visible';\n\
-            text = `<span style=\"display:inline-block;width:${inner + ext * 2}px;` +\n\
-                   `margin-left:-${ext}px;margin-right:-${ext}px;overflow:hidden;pointer-events:none\">${text}</span>`;\n\
-          }\n\
-        } else if (c.spillLeft || c.spillRight) {\n\
-          const px = (from, count) => layout.cols.slice(from, from + count)\n\
-            .reduce((a, col) => a + col.width, 0);\n\
-          const own = layout.cols[c.col]?.width || 0;\n\
-          const leftPx = px(c.col - c.spillLeft, c.spillLeft);\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-          const runPx = Math.max(0, leftPx + own + px(c.col + 1, c.spillRight) - this.SHEET_PAD_X * 2);\n\
-          cellStyle += (cellStyle ? ';' : '') + 'overflow:visible';\n\
-          text = `<span style=\"display:inline-block;width:${runPx}px;` +\n\
-                 `${leftPx ? `margin-left:-${leftPx}px;` : ''}overflow:hidden;pointer-events:none\">${text}</span>`;\n\
-        }\n\
-        const imgs = (pics || []).map(p => {\n\
-          if (p.chart) {\n\
- \n\
-            const svg = window.xlsxChartKit?.renderSvg?.(p.chart, p.width, p.height) ??\n\
-              '<div class=\"w-full h-full grid place-items-center border border-base-300 bg-base-100 text-xs text-base-content/60\">Chart preview unavailable</div>';\n\
-            return `<div class=\"xl-chart-container\" style=\"left:${p.dx}px;top:${p.dy}px;width:${p.width}px;height:${p.height}px\">${svg}</div>`;\n\
-          }\n\
-          return `<img src=\"${esc(p.src)}\" alt=\"${esc(p.name)}\" loading=\"lazy\" ` +\n\
-                 `style=\"left:${p.dx}px;top:${p.dy}px;width:${p.width}px;height:${p.height}px\">`;\n\
-        }).join('');\n\
-\n\
- \n\
- \n\
-        const at = ` data-c=\"${kit.colLetter(c.col)}${row.row}\"` + (fxAt.get(row.row)?.[c.col] ? ' data-fx' : '');\n\
-        return `<td${span}${at}${classes.length ? ` class=\"${classes.join(' ')}\"` : ''}` +\n\
-               `${cellStyle ? ` style=\"${cellStyle}\"` : ''}${title}>${text}${imgs}</td>`;\n\
-      }).join('');\n\
- \n\
- \n\
- \n\
-\n\
-      const rowStick = stickyRow ? ` style=\"position:sticky;top:${rowTop}px;z-index:25\"` : '';\n\
-      const num = ol ? `<span class=\"xl-rn\">${row.row}</span>${olMarks(row.row)}` : row.row;\n\
-      return `<tr style=\"height:${row.height}px\"${row.hidden ? ' class=\"xl-ol-hid\"' : ''}>` +\n\
-             `<th${rowStick} data-r=\"${row.row}\">${num}</th>${cells}</tr>`;\n\
-    }).join('');\n\
-\n\
-    const width = gutter + layout.cols.reduce((a, c) => a + c.width, 0);\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-    wrap.innerHTML = `<style>${rules.join('')}</style>` +\n\
-      `<table class=\"${uid}\" style=\"width:${width}px\">${cols}${head}<tbody>${body}</tbody></table>` +\n\
-      (layout.truncated\n\
-        ? `<div class=\"p-3 text-xs text-base-content/60 border-t border-base-300 bg-base-100\">` +\n\
-          `Drawn to row ${esc(layout.truncated.fromRow - 1)} of ${esc(layout.truncated.lastRow)}. ` +\n\
-          `A sheet this size is faster to read in the Grid, which pages instead of drawing every cell.</div>`\n\
-        : '');\n\
-    if (ol) this.wireOutline(wrap.querySelector('table'), ol);\n\
- \n\
- \n\
-    wrap.__layout = layout;\n\
-    return wrap;\n\
-  },\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-  wireOutline(table, ol) {\n\
-    if (!table) return;\n\
-    const groups = ol.groups.map(g => ({ ...g }));\n\
-    const rows = [...table.querySelectorAll('tbody tr')]\n\
-      .map(tr => ({ tr, r: Number(tr.firstElementChild?.dataset.r) }))\n\
-      .filter(x => groups.some(g => x.r >= g.r1 && x.r <= g.r2));\n\
-    const btns = [...table.querySelectorAll('.xl-ol-btn')];\n\
-    const apply = () => {\n\
-      for (const { tr, r } of rows) {\n\
-        tr.classList.toggle('xl-ol-hid', groups.some(g => g.collapsed && r >= g.r1 && r <= g.r2));\n\
-      }\n\
-      for (const b of btns) {\n\
-        const g = groups[Number(b.dataset.ol)];\n\
-        b.textContent = g.collapsed ? '+' : '−';\n\
-        b.dataset.titleTip = `${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}`;\n\
-      }\n\
-    };\n\
-    for (const t of ['pointerdown', 'mousedown', 'dblclick']) table.addEventListener(t, (e) => {\n\
-      if (e.target instanceof Element && e.target.closest('[data-ol]')) { e.stopPropagation(); e.preventDefault(); }\n\
-    });\n\
-    table.addEventListener('click', (e) => {\n\
-      const b = e.target instanceof Element ? e.target.closest('[data-ol]') : null;\n\
-      if (!b) return;\n\
-      e.stopPropagation();\n\
-      if (b.dataset.ol === 'lv') {\n\
-        const k = Number(b.dataset.lv);\n\
-        for (const g of groups) g.collapsed = g.level >= k;\n\
-      } else {\n\
-        const g = groups[Number(b.dataset.ol)];\n\
-        g.collapsed = !g.collapsed;\n\
-      }\n\
-      apply();\n\
-    });\n\
-    table.__olReveal = (el) => {\n\
-      const r = Number(el.closest('tr')?.firstElementChild?.dataset.r);\n\
-      let changed = false;\n\
-      for (const g of groups) if (g.collapsed && r >= g.r1 && r <= g.r2) { g.collapsed = false; changed = true; }\n\
-      if (changed) apply();\n\
-    };\n\
-  },\n\
 \n\
  \n\
 \n\
@@ -99942,9 +95356,27 @@ const ViewRegistry = {\n\
     });\n\
   },\n\
 \n\
+\n\
+\n\
+\n\
+\n\
+  joinKit(key) {\n\
+    if (!joined.has(key)) joined.set(key, (async () => {\n\
+      const { path, ns } = VIEW_KITS[key];\n\
+      await viewerGh()?.load?.(path, { retry: true });\n\
+      const { modes = {}, ...members } = window[ns](this);\n\
+      Object.assign(this, members);\n\
+      for (const id in modes) Object.assign(this.modules.find(m => m.id === id), modes[id]);\n\
+    })().catch(e => { joined.delete(key); throw e; }));\n\
+    return joined.get(key);\n\
+  },\n\
+\n\
+ \n\
+ \n\
   async prepare(moduleId) {\n\
     const mod = this.modules.find(m => m.id === moduleId);\n\
-    if (mod?.assets) await Promise.all(mod.assets.map(asset => this.loadAsset(asset)));\n\
+    for (const path of mod?.ahead || []) (async () => viewerGh().load(path))().catch(() => {});\n\
+    await Promise.all([...(mod?.assets || []).map(asset => this.loadAsset(asset)), ...(mod?.kits || []).map(key => this.joinKit(key))]);\n\
     return mod;\n\
   }\n\
 };\n\
@@ -105191,7 +100623,9 @@ return (async () => {\n\
   }\n\
 \n\
   const PUT_TRIES = 6;\n\
-  const TOLD = 1e6;\n\
+\n\
+\n\
+  const told = (text) => text.length < 4e6 ? text : null;\n\
   async function putContent(gh, path, content, message, opts = {}) {\n\
     const msg = message || `update ${path}`;\n\
 \n\
@@ -105256,29 +100690,43 @@ return (async () => {\n\
 \n\
   window.GH.prototype.save = function(path, value, message, opts = {}) {\n\
     const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);\n\
-    return putContent(this, path, utf8ToBase64(text), message, { ...opts, text: text.length < TOLD ? text : null });\n\
+    return putContent(this, path, utf8ToBase64(text), message, { ...opts, text: told(text) });\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+  const FOLD_TRIES = 6;\n\
+  window.GH.prototype.fold = async function(path, read, make, message) {\n\
+    for (let attempt = 1; ; attempt++) {\n\
+      const held = await read(), text = make(held);\n\
+      if (text == null) return { held, text: null, sha: held?.sha || '' };\n\
+      try {\n\
+        const res = await putContent(this, path, utf8ToBase64(text), typeof message === 'function' ? message() : message, { sha: held?.sha, strict: true, text: told(text) });\n\
+        return { held, text, sha: res.content.sha };\n\
+      } catch (e) {\n\
+        if ((e?.status !== 409 && e?.status !== 422) || attempt >= FOLD_TRIES) throw e;\n\
+        await new Promise(r => setTimeout(r, 300 * attempt * attempt + Math.random() * 250));\n\
+      }\n\
+    }\n\
   };\n\
 \n\
  \n\
 \n\
 \n\
- \n\
-  const APPEND_TRIES = 6;\n\
   window.GH.prototype.append = async function(path, make, message) {\n\
     if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
-    for (let attempt = 1; ; attempt++) {\n\
-      const f = await window.GH.found(this.get(path, { ...window.GH.FRESH, ref: this.ref }));\n\
 \n\
-      const mine = window.LastWrite?.ours(this.repo, path, f?.sha, this.ref), cur = mine?.text != null ? mine : f;\n\
-      const text = make(cur?.text || '');\n\
-      try {\n\
-        await putContent(this, path, utf8ToBase64(text), typeof message === 'function' ? message() : message, { sha: cur?.sha, strict: true, text });\n\
-        return text;\n\
-      } catch (e) {\n\
-        if ((e?.status !== 409 && e?.status !== 422) || attempt >= APPEND_TRIES) throw e;\n\
-        await new Promise(r => setTimeout(r, 300 * attempt * attempt + Math.random() * 250));\n\
-      }\n\
-    }\n\
+    const read = async () => {\n\
+      const f = await window.GH.found(this.get(path, { ...window.GH.FRESH, ref: this.ref }));\n\
+      const mine = window.LastWrite?.ours(this.repo, path, f?.sha, this.ref);\n\
+      return mine?.text != null ? mine : f;\n\
+    };\n\
+    return (await window.GH.prototype.fold.call(this, path, read, (f) => make(f?.text || ''), message)).text;\n\
   };\n\
 \n\
 \n\
@@ -123804,6 +119252,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
   const sessionCaches = new Map();\n\
   let sessionCache = null;\n\
+  let readAnew = false;\n\
  \n\
  \n\
 \n\
@@ -124001,29 +119450,25 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   }\n\
 \n\
 \n\
+ \n\
+ \n\
+\n\
 \n\
   async function sessionRows(registry, token) {\n\
-    let cache = sessionCaches.get(registry);\n\
-    if (!cache || cache.token !== token) {\n\
-      cache = { token, rows: null, overflow: new Map(), rowsFlight: null, shards: new Map(), flights: new Map(), failed: new Map(),\n\
-                topics: {}, reach: {}, archived: {}, joined: null };\n\
-      sessionCaches.set(registry, cache);\n\
-    }\n\
-    sessionCache = cache;\n\
 \n\
     const reg = new window.GH({ token, repo: registry, ref: 'main' });\n\
-    if (!cache.rows) {\n\
-\n\
-\n\
-      const path = window.RepoSessionsCache?.CACHE_PATH || 'state/sessions.json';\n\
-      if (!cache.rowsFlight) cache.rowsFlight = (async () => {\n\
-        const doc = await jsonOf(reg, path);\n\
-        cache.overflow = overflowRows(doc.capped);\n\
-        return cache.rows = Array.isArray(doc.rows) ? doc.rows : [];\n\
-      })().finally(() => { cache.rowsFlight = null; });\n\
-      await cache.rowsFlight;\n\
+    if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+    const fresh = readAnew;\n\
+    readAnew = false;\n\
+    const { doc, at, why } = await window.StateFiles.read(reg, 'state/sessions.json', { fresh }).catch((e) => { if (e.at) return e; throw e; });\n\
+    let cache = sessionCaches.get(registry);\n\
+    if (!cache || cache.token !== token || cache.doc !== doc) {\n\
+      cache = { token, doc, rows: Array.isArray(doc?.rows) ? doc.rows : [], overflow: overflowRows(doc?.capped), shards: new Map(), flights: new Map(), failed: new Map(),\n\
+                topics: cache?.token === token ? cache.topics : {}, reach: {}, archived: {}, joined: null };\n\
+      sessionCaches.set(registry, cache);\n\
     }\n\
-    return { cache, reg };\n\
+    cache.stale = why ? { id: 'any session since ' + window.GH.ago(at), error: why } : null;\n\
+    return { cache: sessionCache = cache, reg };\n\
   }\n\
 \n\
 \n\
@@ -124213,7 +119658,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
-    const unread = [...missing.filter(m => cache.failed.has(m)).map(id => ({ id, error: cache.failed.get(id) })),\n\
+    const unread = [...(cache.stale ? [cache.stale] : []), ...missing.filter(m => cache.failed.has(m)).map(id => ({ id, error: cache.failed.get(id) })),\n\
       ...[['the session summaries', summaries && cache.topics.error], ['the list of months', cache.reach.error], ['the list of archived sessions', cache.archived.error]]\n\
         .filter(([, error]) => error).map(([id, error]) => ({ id, error }))];\n\
     const absent = missing.filter(m => !cache.failed.has(m));\n\
@@ -124513,6 +119958,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     for (const k of Object.keys(treeFailedAt)) delete treeFailedAt[k];\n\
     sessionCache = null;\n\
     sessionCaches.clear();\n\
+    readAnew = true;\n\
  \n\
  \n\
     chatMonthsRead.clear();\n\
@@ -126090,7 +121536,7 @@ ${FIND_TIP}` }),\n\
           }, { job: 'Floor: ' + what });\n\
           const lists = l.feed.read(reg, { cause: auto ? 'timer' : force ? 'tap' : 'arrival' });\n\
 \n\
-          const seats = this._findSeats(reg).then(v => { l.seats = v; l.draw(); })\n\
+          const seat = (v) => { l.seats = v; l.draw(); }, seats = this._findSeats(reg, seat).then(seat)\n\
             .catch(e => window.__note?.(e, { where: 'kits/fab-finds.js', why: 'The ' + what + ' show no session emoji or name' }));\n\
           await lists;\n\
           this[k('AsOf')] = 0;\n\
@@ -126155,15 +121601,20 @@ ${FIND_TIP}` }),\n\
  \n\
  \n\
 \n\
-      async _findSeats(reg) {\n\
-        const est = this._estate();\n\
-        const [rows, declared] = await Promise.all([\n\
-          est && Array.isArray(est.sessionRows_) && est.sessionRows_.length ? est.sessionRows_\n\
-            : reg.get('state/sessions.json').then(r => JSON.parse(r.text).rows || []),\n\
-          reg.get('.web-tools.json').then(r => JSON.parse(r.text)).catch((e) => {\n\
-            window.__note?.(e, { where: 'kits/fab-finds.js', why: 'The standing sessions the registry declares have no emoji' });\n\
-            return {};\n\
-          })]);\n\
+ \n\
+ \n\
+      async _findSeats(reg, draw) {\n\
+        const S = await this._need('kits/state-files.js', 'StateFiles'), manifest = reg.get('.web-tools.json').then(r => JSON.parse(r.text)).catch((e) => {\n\
+          window.__note?.(e, { where: 'kits/fab-finds.js', why: 'The standing sessions the registry declares have no emoji' });\n\
+          return {};\n\
+        });\n\
+        let over = false;\n\
+        const early = async (doc) => { const declared = await manifest; if (!over) draw(this._seatsOf(doc?.rows, declared)); };\n\
+        const { doc } = await S.read(reg, 'state/sessions.json', { draw: draw && early }), declared = await manifest;\n\
+        over = true;\n\
+        return (seatsKnown = this._seatsOf(doc?.rows, declared));\n\
+      },\n\
+      _seatsOf(rows, declared) {\n\
         const seats = {}, bySession = {}, nameOf = {}, titles = {}, started = {};\n\
         (rows || []).flatMap(r => (r && r.spawned) || []).forEach(x => { if (Array.isArray(x) && x[0] && x[1]) started[x[0]] = String(x[1]).trim(); });\n\
         (rows || []).flatMap(r => (r && r.spawned) || [])\n\
@@ -126191,7 +121642,7 @@ ${FIND_TIP}` }),\n\
         Object.defineProperty(seats, 'bySession', { value: bySession });\n\
         Object.defineProperty(seats, 'nameOf', { value: nameOf });\n\
         Object.defineProperty(seats, 'titles', { value: titles, writable: true });\n\
-        return (seatsKnown = seats);\n\
+        return seats;\n\
       },\n\
 \n\
       _seatsKnown() { return seatsKnown; },\n\
@@ -128691,8 +124142,8 @@ window.FabNew = {\n\
         return this._readList(this, 'recent', { what: 'the activity cache', force,\n\
           unsigned: 'Save a GitHub token to list recent work: the activity cache is in a private repository.' }, async (token) => {\n\
           const R = await this._need('kits/recent-renders.js', 'RecentRenders');\n\
-          this._recentRepos = await this._recentActivity(token, force);\n\
-          this._recentBuild();\n\
+          const take = (repos) => { if (repos !== this._recentRepos) { this._recentRepos = repos; this._recentBuild(); } };\n\
+          take(await this._recentActivity(token, force, take));\n\
 \n\
           const mine = this.pagesSession && window.RepoAddress.session('session_' + this.pagesSession);\n\
           const bare = R.prs(this._recentRepos).filter(pr => !mine || pr.sessions.includes(mine)).slice(0, this.RECENT_FILES).filter(pr => !pr.paths);\n\
@@ -128702,13 +124153,12 @@ window.FabNew = {\n\
           catch (e) { window.__note?.(e, { where: 'kits/fab-new.js', why: 'Open pull requests show the pages the crawl found' }); }\n\
         });\n\
       },\n\
-      async _recentActivity(token, force) {\n\
-        const est = this._estate();\n\
-        if (!force && est && est.activity && Object.keys(est.activity).length) return est.activity;\n\
-        const A = window.RepoActivityCache;\n\
-        const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-        const r = await reg.get(A?.CACHE_PATH || 'state/activity.json', force ? window.GH.FRESH : {});\n\
-        return JSON.parse(r.text).repos || {};\n\
+\n\
+ \n\
+      async _recentActivity(token, force, draw) {\n\
+        const S = await this._need('kits/state-files.js', 'StateFiles');\n\
+        const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' }), repos = (doc) => doc?.repos || {};\n\
+        return repos((await S.read(reg, 'state/activity.json', { fresh: !!force, draw: draw && ((doc) => draw(repos(doc))) })).doc);\n\
       },\n\
 \n\
  \n\
@@ -140032,11 +135482,12 @@ window.FabTraffic = {\n\
   const sessions = (repo, { fresh = false } = {}) => window.GH.once(SESSIONS, repo, async () => {\n\
     const at = (ref) => new window.GH({ token: window.GH.token(), repo, ref });\n\
     if (!window.RepoSessionsCache) await window.gh.load('kits/repo-sessions-cache.js');\n\
+    if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
     const S = window.RepoSessionsCache;\n\
     const { got, unread } = await window.GH.readEach([\n\
-      ['state/sessions.json', async () => { const f = await window.GH.found(at('main').get('state/sessions.json')); return { rows: f ? JSON.parse(f.text).rows || [] : [] }; }],\n\
+      ['state/sessions.json', async (path) => ({ rows: (await window.GH.found(window.StateFiles.read(at('main'), path, { fresh })))?.doc.rows || [] })],\n\
       [S.TOPICS_PATH, async () => ({ topics: (await window.GH.found(S.readSlimTopics(at(S.TOPICS_REF))))?.doc?.sessions || {} })],\n\
-    ], ([, read]) => read(), { where: 'kits/inquiry-records.js', what: 'names of sessions in', id: ([path]) => path });\n\
+    ], ([path, read]) => read(path), { where: 'kits/inquiry-records.js', what: 'names of sessions in', id: ([path]) => path });\n\
     const { rows = [], topics = {} } = Object.assign({}, ...got), known = {}, index = {}, titles = {};\n\
     for (const r of rows) {\n\
       const full = window.RepoAddress.sessionId(r.agent);\n\
@@ -141995,12 +137446,15 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
- \n\
+\n\
+\n\
+\n\
 \n\
  \n\
 \n\
 \n\
  \n\
+\n\
  \n\
 \n\
 \n\
@@ -142083,7 +137537,7 @@ window.FabTraffic = {\n\
   }\n\
   const keepTree = (gh, dir, { at, entries }) => remember(gh, [['tree:' + dir, { at, entries: entries && entries.map(({ path, type, sha }) => ({ path, type, sha })) }]]);\n\
   const lastTree = async (gh, dir) => (await recall(gh, ['tree:' + dir])).get('tree:' + dir) || null;\n\
-  const text = async (gh, sha) => window.LastWrite?.text(sha) ?? new TextDecoder().decode(await gh._blobBytes(sha));\n\
+  const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
   async function whole(gh, dirs, read) {\n\
     const saves = () => dirs.map((d) => window.LastWrite?.count(gh.repo, d) || 0).join();\n\
     for (let again = false; ; again = true) {\n\
@@ -142150,16 +137604,17 @@ window.FabTraffic = {\n\
  \n\
 \n\
       const alone = (ref, dir, p) => attempt([p], async () => {\n\
-        const f = await window.GH.found(gh.bytes(p, how));\n\
-        if (!f) return folder(ref, dir, [p]);\n\
-        const text = textOf(f.bytes, f.size);\n\
+        const f = await window.GH.found(gh.bytes(p, how)), ours = window.LastWrite?.ours(gh.repo, p, f?.sha, ref), sha = (ours || f)?.sha;\n\
+        if (ours ? !sha : !f) return folder(ref, dir, [p]);\n\
+        const read = ours ? await text(gh, sha, { quiet }) : textOf(f.bytes, f.size);\n\
         await kept;\n\
-        await give(new Map([[p, text]]), { at: asked, kept: false });\n\
-        drew(p, f.sha, text);\n\
+        await give(new Map([[p, read]]), { at: asked, kept: false });\n\
+        drew(p, sha, read);\n\
       });\n\
       const folder = (ref, dir, ps) => attempt(ps, async () => {\n\
         const tree = await gh.req('git/trees/' + encodeURIComponent(ref) + (dir && ':' + encodeURI(dir)), how);\n\
-        const named = new Map((tree?.tree || []).filter((e) => e.type === 'blob').map((e) => [dir ? dir + '/' + e.path : e.path, e]));\n\
+        const entries = window.LastWrite?.tree(gh.repo, dir, tree?.tree, ref) || tree?.tree || [];\n\
+        const named = new Map(entries.filter((e) => e.type === 'blob').map((e) => [dir ? dir + '/' + e.path : e.path, e]));\n\
         await kept;\n\
         const moved = ps.filter((p) => !shown.has(p) || shown.get(p).sha !== (named.get(p)?.sha || null)), texts = new Map();\n\
         for (const p of ps) if (!moved.includes(p)) {\n\
@@ -142168,7 +137623,7 @@ window.FabTraffic = {\n\
         }\n\
         await Promise.all(moved.map((p) => attempt([p], async () => {\n\
           const e = named.get(p);\n\
-          texts.set(p, e ? textOf(await gh._blobBytes(e.sha, { quiet }), e.size) : null);\n\
+          texts.set(p, e ? await text(gh, e.sha, { quiet }, e.size) : null);\n\
         })));\n\
         const files = new Map(moved.filter((p) => texts.has(p)).map((p) => [p, texts.get(p)]));\n\
         if (files.size) await attempt([...files.keys()], async () => {\n\
@@ -142194,11 +137649,20 @@ window.FabTraffic = {\n\
       return { at: asked, changed };\n\
     }\n\
 \n\
+    const dirs = [...new Set(paths.map((p) => p.slice(0, Math.max(0, p.lastIndexOf('/')))))];\n\
+    const settle = async (gh) => {\n\
+      const drew = new Set(), { at } = await whole(gh, dirs, async () => {\n\
+        const got = await run(gh);\n\
+        for (const p of got.changed) drew.add(p);\n\
+        return got;\n\
+      });\n\
+      return { at, changed: [...drew] };\n\
+    };\n\
     return {\n\
       get at() { return shown.size ? Math.min(...[...shown.values()].map((s) => s.at)) : 0; },\n\
       read(gh, { cause = 'arrival' } = {}) {\n\
         running ||= (async () => {\n\
-          try { return await (window.__job ? window.__job(job, { cause }, () => run(gh)) : run(gh)); } finally { running = null; }\n\
+          try { return await window.GH.job(job, cause, () => settle(gh)); } finally { running = null; }\n\
         })();\n\
         return running;\n\
       },\n\
@@ -142483,6 +137947,15 @@ window.FabTraffic = {\n\
  \n\
   const by = new Map();\n\
   let writes = 0;\n\
+\n\
+ \n\
+  const STORE = 'wt:lastWrite';\n\
+  try { for (const [k, { was, ...own }] of JSON.parse(sessionStorage.getItem(STORE)) || []) { by.set(k, { ...own, was: new Set(was) }); writes = Math.max(writes, own.n); } } catch {   }\n\
+  const hold = () => {\n\
+    const rows = [...by].filter(([, own]) => own.was && Date.now() - own.at < LAG).map(([k, { was, sha, at, n }]) => [k, { was: [...was], sha, at, n }]);\n\
+    try { if (rows.length) sessionStorage.setItem(STORE, JSON.stringify(rows)); else sessionStorage.removeItem(STORE); } catch {   }\n\
+  };\n\
+  window.addEventListener?.('web-tools:token-changed', () => { by.clear(); hold(); });\n\
   const lags = (own, sha) => !!own?.was?.has(sha || null) && Date.now() - own.at < LAG;\n\
 \n\
   window.LastWrite = {\n\
@@ -142494,6 +137967,7 @@ window.FabTraffic = {\n\
       const k = KEY(repo, path, ref), own = by.get(k), replaced = own?.was && own.sha === was ? own.was : new Set();\n\
       replaced.add(was); replaced.delete(sha);\n\
       by.set(k, { was: replaced, sha, text, at: Date.now(), n: ++writes });\n\
+      hold();\n\
       return this;\n\
     },\n\
 \n\
@@ -142542,7 +138016,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-    forget(repo, path, ref) { by.delete(KEY(repo, path, ref)); return this; },\n\
+    forget(repo, path, ref) { by.delete(KEY(repo, path, ref)); hold(); return this; },\n\
   };\n\
 })();\n\
 ",
@@ -147639,14 +143113,16 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
   async function sourcePair(reg, src) {\n\
     const hit = (pairs) => pairs.find(([id, k]) => id && k && (src.agent ? k === src.agent : id === src.short));\n\
     const menu = await readJson(reg, 'state/session-menu.json');\n\
     let m = menu && hit([...(menu.recent || []), ...Object.values(menu.branches || {})].map(e => [e[0], keyOf(e[3])]));\n\
     if (!m && !src.short) {\n\
-      const cache = await readJson(reg, 'state/sessions.json');\n\
-      m = cache && hit((cache.rows || []).map(r => [r.id, keyOf(r.agent)]));\n\
+      try {\n\
+        if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+        m = hit(((await window.StateFiles.read(reg, 'state/sessions.json')).doc?.rows || []).map(r => [r.id, keyOf(r.agent)]));\n\
+      } catch (e) { window.__note?.(e, { where: 'kits/look.js', why: 'The walkthrough may not name its session' }); }\n\
     }\n\
     if (m) { src.short ||= m[0]; src.agent ||= m[1]; }\n\
   }\n\
@@ -170368,9 +165844,9 @@ ${body.outerHTML}\n\
     return plan;\n\
   }\n\
 \n\
- \n\
- \n\
- \n\
+\n\
+\n\
+\n\
 \n\
   async function readRepo(reg, repo, opts = {}) {\n\
     try {\n\
@@ -170380,7 +165856,8 @@ ${body.outerHTML}\n\
     } catch (e) {\n\
       if (e?.status !== 404) throw e;\n\
     }\n\
-    return JSON.parse((await reg.get(CACHE_PATH, opts)).text)?.repos?.[repo] || null;\n\
+    if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+    return (await window.StateFiles.read(reg, CACHE_PATH, { fresh: !!opts.cache })).doc?.repos?.[repo] || null;\n\
   }\n\
 \n\
   window.RepoActivityCache = {\n\
@@ -173067,7 +168544,7 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-  const readSlimTopics = (gh, o) => window.__job ? window.__job('Session topics', () => slimRead(gh, o)) : slimRead(gh, o);\n\
+  const readSlimTopics = (gh, o) => window.GH.job('Session topics', () => slimRead(gh, o));\n\
   async function slimRead(gh, { store = topicsStore() } = {}) {\n\
     let sha = '';\n\
     try {\n\
@@ -179483,9 +174960,11 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+\n\
  \n\
 \n\
 \n\
+ \n\
 \n\
  \n\
  \n\
@@ -179654,11 +175133,14 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-  async function saveMonth({ X, month, c, starts, readFold, saveFold }) {\n\
-    const path = X.shardPath(month), base = await readFold(path), held = asDoc(base?.doc);\n\
-    const shard = X.mergeShard(held, c.terms, starts && keptIds(held, starts, month), c.counts), text = X.shardText(shard);\n\
-    if (X.shardChanged(held, shard))\n\
-      await saveFold(path, text, 'Update session search index (' + path + ')', base);\n\
+  async function saveMonth({ X, month, c, starts, saveFold }) {\n\
+    const path = X.shardPath(month);\n\
+    let shard, text;\n\
+    await saveFold(path, (doc) => {\n\
+      const held = asDoc(doc);\n\
+      shard = X.mergeShard(held, c.terms, starts && keptIds(held, starts, month), c.counts); text = X.shardText(shard);\n\
+      return X.shardChanged(held, shard) ? text : null;\n\
+    }, 'Update session search index (' + path + ')');\n\
     return { shard, bytes: text.length };\n\
   }\n\
 \n\
@@ -179676,10 +175158,8 @@ ${body.outerHTML}\n\
     const nowISO = new Date().toISOString();\n\
 \n\
  \n\
-\n\
  \n\
-    const base = await readFold(S.CACHE_PATH);\n\
-    const prev = base?.doc || null;\n\
+    const prev = (await readFold(S.CACHE_PATH))?.doc || null;\n\
 \n\
 \n\
  \n\
@@ -179725,9 +175205,12 @@ ${body.outerHTML}\n\
 \n\
     let titles = exported;\n\
     try {\n\
-      const tbase = await readFold(S.SEEN_PATH);\n\
-      const had = asDoc(tbase?.doc), seen = S.mergeSeen(had, Object.values(sightings));\n\
-      if (seen !== had) await saveFold(S.SEEN_PATH, seen, 'Update session titles (' + S.SEEN_PATH + ')', tbase);\n\
+      let seen;\n\
+      await saveFold(S.SEEN_PATH, (doc) => {\n\
+        const had = asDoc(doc);\n\
+        seen = S.mergeSeen(had, Object.values(sightings));\n\
+        return seen === had ? null : seen;\n\
+      }, 'Update session titles (' + S.SEEN_PATH + ')');\n\
       titles = S.joinTitles(exported, seen);\n\
     } catch (e) {\n\
       for (const [path, seen] of Object.entries(sightings)) if (Object.keys(seen).length) again.add(path);\n\
@@ -179754,7 +175237,7 @@ ${body.outerHTML}\n\
       }\n\
     }\n\
     for (const [month, c] of Object.entries(byMonth)) {\n\
-      try { written[month] = await saveMonth({ X, month, c, starts: readAll ? starts : null, readFold, saveFold }); }\n\
+      try { written[month] = await saveMonth({ X, month, c, starts: readAll ? starts : null, saveFold }); }\n\
       catch (e) {\n\
         for (const path of c.paths) again.add(path);\n\
         onFailure({ phase: 'search', error: e }); warn('session search index:', e?.message || e);\n\
@@ -179766,35 +175249,36 @@ ${body.outerHTML}\n\
 \n\
 \n\
     await recordKit();\n\
-    const next = S.buildCache(prev, fetched, listing.map(e => e.path), nowISO, titles);\n\
 \n\
 \n\
     const complete = readAll && !again.size;\n\
+    let next, committed;\n\
 \n\
-    const changed = S.cacheChanged(prev, next);\n\
+    const { sha } = await saveFold(S.CACHE_PATH, (held) => {\n\
+      next = S.buildCache(held, fetched, listing.map(e => e.path), nowISO, titles);\n\
+      const changed = S.cacheChanged(held, next);\n\
  \n\
 \n\
 \n\
 \n\
-    const checkpointed = !changed && (Object.keys(fetched).some(path => owed.has(path) && fetched[path].sha)\n\
-      || (checkpointProgress && !complete && S.stalePaths(next, listing).length < stale.length));\n\
-\n\
-\n\
-    let sha = base?.sha || '';\n\
-    if (changed || checkpointed) {\n\
-      next.runs = runs?.push(prev?.runs, {\n\
+      const checkpointed = !changed && (Object.keys(fetched).some(path => owed.has(path) && fetched[path].sha)\n\
+        || (checkpointProgress && !complete && S.stalePaths(next, listing).length < stale.length));\n\
+      committed = { changed, checkpointed };\n\
+      if (!changed && !checkpointed) return null;\n\
+      next.runs = runs?.push(held?.runs, {\n\
         at: new Date().toISOString(), ms: Date.now() - t0,\n\
         checked: listing.length, read: Object.keys(fetched).length, deferred,\n\
         ...(via ? { via } : {}),\n\
-      }) ?? prev?.runs;\n\
-      sha = (await saveFold(S.CACHE_PATH, next, 'Update sessions cache (state/sessions.json)', base))?.content?.sha || sha;\n\
+      }) ?? held?.runs;\n\
+      return next;\n\
+    }, 'Update sessions cache (state/sessions.json)');\n\
+    const { changed, checkpointed } = committed;\n\
 \n\
 \n\
+    if (changed || checkpointed) {\n\
       try {\n\
         const menu = S.buildMenuIndex(next);\n\
-        const mbase = await readFold(S.MENU_PATH);\n\
-        if (S.menuChanged(mbase?.doc || null, menu))\n\
-          await saveFold(S.MENU_PATH, menu, 'Update session menu index (state/session-menu.json)', mbase);\n\
+        await saveFold(S.MENU_PATH, (held) => S.menuChanged(held, menu) ? menu : null, 'Update session menu index (state/session-menu.json)');\n\
       } catch (e) { onFailure({ phase: 'menu', error: e }); warn('session menu index:', e?.message || e); }\n\
     }\n\
 \n\
@@ -179812,8 +175296,7 @@ ${body.outerHTML}\n\
 \n\
     try {\n\
       const order = S.buildMenuIndex(next).recent.map(e => e[0]);\n\
-      const pbase = await readFold(X.PRINTS.PATH);\n\
-      const kept = X.readPrints(pbase?.doc || null);\n\
+      const kept = X.readPrints((await readFold(X.PRINTS.PATH))?.doc || null);\n\
       const read = {};\n\
       for (const [path, hit] of Object.entries(fetched)) if (hit?.record) read[idOf(path)] = hit.record;\n\
       const byId = {};\n\
@@ -179826,8 +175309,7 @@ ${body.outerHTML}\n\
         catch (err) { onFailure({ phase: 'reply-prints', error: err, path: e.path }); warn('reply prints', e.path, err?.message || err); }\n\
       }\n\
       const prints = X.buildPrints(order, byId);\n\
-      if (X.printsChanged(pbase?.doc || null, prints))\n\
-        await saveFold(X.PRINTS.PATH, prints, 'Update reply prints (' + X.PRINTS.PATH + ')', pbase);\n\
+      await saveFold(X.PRINTS.PATH, (held) => X.printsChanged(held, prints) ? prints : null, 'Update reply prints (' + X.PRINTS.PATH + ')');\n\
     } catch (e) { onFailure({ phase: 'reply-prints', error: e }); warn('reply prints:', e?.message || e); }\n\
 \n\
 \n\
@@ -179851,8 +175333,7 @@ ${body.outerHTML}\n\
   async function writeReach({ X, listing, written = {}, readFold, saveFold, readChats = null, nowISO, rebuilt = false, onFailure = () => {}, warn = console.warn }) {\n\
     try {\n\
       const sizes = listing.stateSizes || new Map();\n\
-      const rbase = await readFold(X.REACH.PATH);\n\
-      const prevReach = asDoc(rbase?.doc);\n\
+      const prevReach = asDoc((await readFold(X.REACH.PATH))?.doc);\n\
       const prevMonths = (!rebuilt && prevReach?.v === X.REACH.V && prevReach.lanes?.sessions?.months) || {};\n\
       const shardMonths = new Set(Object.keys(written));\n\
       for (const p of sizes.keys()) { const m = p.match(/^state\\/sessions-index\\/(\\d{4}-\\d{2})\\.json$/); if (m) shardMonths.add(m[1]); }\n\
@@ -179881,9 +175362,10 @@ ${body.outerHTML}\n\
       } catch (e) { warn('content reach:', e?.message || e); }\n\
       if (sizes.has('state/files.json')) lanes.names = { bytes: sizes.get('state/files.json') };\n\
       lanes.chats = readChats ? await readChats(prevReach?.lanes?.chats || null) : null;\n\
-      const reach = X.buildReach(prevReach, lanes, nowISO);\n\
-      if (X.reachChanged(prevReach, reach))\n\
-        await saveFold(X.REACH.PATH, reach, 'Update search reach (' + X.REACH.PATH + ')', rbase);\n\
+      await saveFold(X.REACH.PATH, (doc) => {\n\
+        const held = asDoc(doc), reach = X.buildReach(held, lanes, nowISO);\n\
+        return X.reachChanged(held, reach) ? reach : null;\n\
+      }, 'Update search reach (' + X.REACH.PATH + ')');\n\
     } catch (e) { onFailure({ phase: 'reach', error: e }); warn('search reach:', e?.message || e); }\n\
   }\n\
 \n\
@@ -179922,7 +175404,7 @@ ${body.outerHTML}\n\
     const written = {};\n\
     const starts = startsOf(listing);\n\
     for (const m of Object.keys(byMonth).sort())\n\
-      written[m] = await saveMonth({ X, month: m, c: byMonth[m], starts, readFold, saveFold });\n\
+      written[m] = await saveMonth({ X, month: m, c: byMonth[m], starts, saveFold });\n\
     const stale = [...(listing.stateSizes || new Map()).keys()]\n\
       .map(p => (p.match(/^state\\/sessions-index\\/(\\d{4}-\\d{2})\\.json$/) || [])[1]).filter(m => m && !written[m]);\n\
     await writeReach({ X, listing, written, readFold, saveFold, readChats, nowISO, rebuilt: true, onFailure, warn });\n\
@@ -181898,6 +177380,95 @@ ${body.outerHTML}\n\
                       materialize,\n\
                       mapText, caretFrom, offsetAt, nodeAt, kindOf,\n\
                       adopt, emit, emitPatch };\n\
+})();\n\
+",
+  "lib/kits/state-files.js": "\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+(() => {\n\
+  const RECENT = 60000;\n\
+  const files = new Map();\n\
+ \n\
+  window.addEventListener?.('web-tools:token-changed', () => files.clear());\n\
+\n\
+  function file(gh, path) {\n\
+    const id = [gh.repo, String(gh.token || '').slice(-4), path].join(' ');\n\
+    return files.get(id) || files.set(id, { path, doc: null, at: 0, draws: new Set(), says: new Set() }).get(id);\n\
+  }\n\
+ \n\
+  const show = async (f, draw) => {\n\
+    try { await draw(f.doc, { at: f.at, kept: f.kept }); }\n\
+    catch (e) { window.__note?.(e, { where: 'kits/state-files.js', why: 'A view did not draw ' + f.path }); }\n\
+  };\n\
+  const frozen = (doc) => { for (const part of [doc?.repos, doc?.rows, doc]) if (part) Object.freeze(part); return doc; };\n\
+\n\
+  function watch(gh, path, draw, say) {\n\
+    const f = file(gh, path);\n\
+    f.draws.add(draw);\n\
+    if (f.doc) show(f, draw);\n\
+    if (say) { f.says.add(say); if (f.end) say(f.end); }\n\
+    return () => { f.draws.delete(draw); f.says.delete(say); };\n\
+  }\n\
+  const ended = (f, end) => { f.end = end; for (const say of [...f.says]) say(end); };\n\
+\n\
+  async function read(gh, path, { draw, fresh = false, cause } = {}) {\n\
+    if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+    const f = file(gh, path), stop = draw && watch(gh, path, draw);\n\
+    f.feed ||= window.KeptFiles.feed([path], (got, { at, kept }) => {\n\
+      if (!got.size) return;\n\
+      const text = got.get(path);\n\
+      f.gone = text == null;\n\
+      if (f.gone) return;\n\
+      Object.assign(f, { doc: frozen(JSON.parse(text)), at, kept });\n\
+      for (const d of [...f.draws]) show(f, d);\n\
+    }, { job: 'Read ' + path.split('/').pop() });\n\
+    try {\n\
+      if (fresh || !f.doc || f.kept || f.end?.why || Date.now() - f.at >= RECENT) {\n\
+        await f.feed.read(gh, { cause });\n\
+        if (f.gone) throw Object.assign(new Error('Not Found'), { status: 404 });\n\
+        Object.assign(f, { kept: false, at: f.feed.at });\n\
+        ended(f, { at: f.at, why: '' });\n\
+      }\n\
+      return { doc: f.doc, at: f.at };\n\
+    } catch (e) {\n\
+      const why = window.GH.why(e);\n\
+      ended(f, { at: f.at, why, status: e.status });\n\
+      throw Object.assign(e, { why, at: f.at, doc: f.doc });\n\
+    } finally { stop?.(); }\n\
+  }\n\
+\n\
+  window.StateFiles = { read, watch };\n\
 })();\n\
 ",
   "lib/kits/subject-channel.js": "\n\
@@ -192803,6 +188374,4615 @@ ${body.outerHTML}\n\
   if (Array.isArray(queued)) for (const [id, entry] of queued.splice(0)) api.declare(id, entry);\n\
 })();\n\
 ",
+  "lib/kits/viewer-docx.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+window.ViewerDocx = (ViewRegistry) => ({\n\
+  modes: {\n\
+    page: {\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+      render: () => `<div data-page=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
+        <div data-page=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
+          <div data-page=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
+            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the document…</span>\n\
+          </div>\n\
+        </div>\n\
+      </div>`,\n\
+      after: async (f, host) => {\n\
+        const root = host?.root?.querySelector('[data-page=\"root\"]');\n\
+        if (!root) return;\n\
+        const stage = root.querySelector('[data-page=\"stage\"]');\n\
+        const msg = root.querySelector('[data-page=\"msg\"]');\n\
+        if (!stage || !msg) return;\n\
+        const stale = () => !host.alive();\n\
+        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
+\n\
+        try {\n\
+          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
+          const { painter, kit } = await ViewRegistry.openDocument();\n\
+          if (stale()) return;\n\
+\n\
+          let prepared;\n\
+          try {\n\
+            prepared = await kit.prepare(bytes);\n\
+          } catch (e) {\n\
+            return fail('That file did not open as a document. A .docx is a ZIP, so a truncated or renamed file fails here.');\n\
+          }\n\
+          if (stale()) return;\n\
+\n\
+ \n\
+ \n\
+          const uid = 'wd' + Math.random().toString(36).slice(2, 8);\n\
+          const pane = document.createElement('div');\n\
+          pane.className = 'absolute inset-0 overflow-auto';\n\
+          const styles = document.createElement('div');\n\
+\n\
+ \n\
+\n\
+ \n\
+          const shell = document.createElement('div');\n\
+          const body = document.createElement('div');\n\
+          shell.append(body);\n\
+          pane.append(styles, shell);\n\
+\n\
+          await painter.renderAsync(prepared.bytes, body, styles, {\n\
+            className: uid,\n\
+            inWrapper: true,\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+            renderAltChunks: false,\n\
+            ignoreLastRenderedPageBreak: true,\n\
+            renderHeaders: true, renderFooters: true,\n\
+            renderFootnotes: true, renderEndnotes: true,\n\
+ \n\
+ \n\
+            experimental: true,\n\
+          });\n\
+          if (stale()) return;\n\
+\n\
+          ViewRegistry.scrubLinks(body);\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+          const extra = document.createElement('style');\n\
+          extra.textContent = ViewRegistry.pageCss(uid);\n\
+          styles.append(extra);\n\
+          body.style.width = 'max-content';\n\
+          msg.remove();\n\
+          stage.replaceChildren(pane);\n\
+          ViewRegistry.paginate(body, uid);\n\
+ \n\
+ \n\
+ \n\
+          const sections = [...body.querySelectorAll(`section.${uid}`)];\n\
+          if (kit.PAGE_FIELD) {\n\
+            const marks = new RegExp(`${kit.PAGE_FIELD}|${kit.NUMPAGES_FIELD}`, 'g');\n\
+            sections.forEach((sec, i) => {\n\
+              const walk = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT);\n\
+              for (let t = walk.nextNode(); t; t = walk.nextNode()) {\n\
+                if (t.nodeValue.includes('\\uE000')) {\n\
+                  t.nodeValue = t.nodeValue.replace(marks, m => m === kit.PAGE_FIELD ? String(i + 1) : String(sections.length));\n\
+                }\n\
+              }\n\
+            });\n\
+          }\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+          const MINZ = 0.5, MAXZ = 4;\n\
+          body.style.transformOrigin = '0 0';\n\
+          const nat = body.getBoundingClientRect();\n\
+          const natW = nat.width || 1, natH = nat.height || 1;\n\
+          shell.style.margin = '0 auto';\n\
+          let fitScale = 1, z = 1;\n\
+          const scale = () => fitScale * z;\n\
+          const apply = () => {\n\
+            const k = scale();\n\
+            body.style.transform = `scale(${k})`;\n\
+            shell.style.width = (natW * k) + 'px';\n\
+            shell.style.height = (natH * k) + 'px';\n\
+          };\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+          let lastAvail = null;\n\
+          const refit = () => {\n\
+            if (!pane.isConnected) return;\n\
+            const avail = pane.clientWidth - 16;\n\
+            if (avail === lastAvail) return;\n\
+            lastAvail = avail;\n\
+            fitScale = avail > 0 && natW > avail ? avail / natW : 1;\n\
+            apply();\n\
+          };\n\
+          refit();\n\
+          if (typeof ResizeObserver !== 'undefined') {\n\
+            const ro = new ResizeObserver(() => { if (pane.isConnected) refit(); else ro.disconnect(); });\n\
+            ro.observe(pane);\n\
+          }\n\
+\n\
+ \n\
+          pane.style.touchAction = 'pan-x pan-y';\n\
+\n\
+\n\
+ \n\
+ \n\
+          const zoomPill = document.createElement('div');\n\
+          zoomPill.className = 'viewer-page-zoom hidden absolute bottom-3 left-3 z-20';\n\
+          zoomPill.innerHTML = `\n\
+            <button data-page=\"zoomreset\" type=\"button\" data-title-tip=\"Fit to width\"\n\
+                    class=\"btn btn-xs gap-1 rounded-full border-base-300 bg-base-100/90\n\
+                           font-mono tabular-nums shadow-lg backdrop-blur\">\n\
+              <i class=\"ph ph-arrows-in-simple\"></i><span data-page=\"zoomlevel\">100%</span>\n\
+            </button>`;\n\
+          stage.append(zoomPill);\n\
+          const zoomLevel = zoomPill.querySelector('[data-page=\"zoomlevel\"]');\n\
+          const showZoom = () => {\n\
+            zoomPill.classList.toggle('hidden', Math.abs(z - 1) < 0.001);\n\
+            zoomLevel.textContent = Math.round(z * 100) + '%';\n\
+          };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+          const clamp = (nz) => Math.max(MINZ, Math.min(MAXZ, nz));\n\
+          const paneXY = (cx, cy) => {\n\
+            const r = pane.getBoundingClientRect();\n\
+            return { x: cx == null ? r.width / 2 : cx - r.left, y: cy == null ? r.height / 2 : cy - r.top };\n\
+          };\n\
+          const contentAt = (to) => ({ x: (pane.scrollLeft + to.x) / scale(), y: (pane.scrollTop + to.y) / scale() });\n\
+          const zoomTo = (nz, to, at) => {\n\
+            const want = clamp(nz);\n\
+            if (!(want > 0)) return;\n\
+            z = want;\n\
+            apply();\n\
+            const k = scale();\n\
+            pane.scrollLeft = Math.max(0, at.x * k - to.x);\n\
+            pane.scrollTop = Math.max(0, at.y * k - to.y);\n\
+            showZoom();\n\
+          };\n\
+          const applyZoom = (nz, cx, cy) => {\n\
+            const to = paneXY(cx, cy);\n\
+            zoomTo(nz, to, contentAt(to));\n\
+          };\n\
+          zoomPill.querySelector('[data-page=\"zoomreset\"]').addEventListener('click', () => applyZoom(1));\n\
+\n\
+ \n\
+          let pending = null, frame = 0;\n\
+          const schedule = (fn) => {\n\
+            pending = fn;\n\
+            if (frame) return;\n\
+            frame = requestAnimationFrame(() => { frame = 0; const f = pending; pending = null; f && f(); });\n\
+          };\n\
+\n\
+\n\
+\n\
+\n\
+          pane.addEventListener('wheel', (e) => {\n\
+            if (!e.ctrlKey && !e.metaKey) return;\n\
+            e.preventDefault();\n\
+            const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;\n\
+            const nz = z * Math.exp(-dy * 0.01), cx = e.clientX, cy = e.clientY;\n\
+            schedule(() => applyZoom(nz, cx, cy));\n\
+          }, { passive: false });\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+          let pinch = null;\n\
+          const mid = (t) => {\n\
+            const [a, b] = [t[0], t[1]];\n\
+            return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,\n\
+                     x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };\n\
+          };\n\
+          pane.addEventListener('touchstart', (e) => {\n\
+            if (e.touches.length !== 2) return;\n\
+            e.preventDefault();\n\
+            const m = mid(e.touches);\n\
+            const to = paneXY(m.x, m.y);\n\
+            pinch = { d: m.d, z, at: contentAt(to) };\n\
+ \n\
+ \n\
+\n\
+            body.style.willChange = 'transform';\n\
+          }, { passive: false });\n\
+          pane.addEventListener('touchmove', (e) => {\n\
+            if (!pinch || e.touches.length < 2) return;\n\
+            if (e.cancelable) e.preventDefault();\n\
+            const m = mid(e.touches);\n\
+            const nz = pinch.z * (m.d / pinch.d), to = paneXY(m.x, m.y), at = pinch.at;\n\
+            schedule(() => zoomTo(nz, to, at));\n\
+          }, { passive: false });\n\
+          const endPinch = (e) => {\n\
+            if (!pinch || e.touches.length >= 2) return;\n\
+            pinch = null;\n\
+            body.style.willChange = '';\n\
+          };\n\
+          pane.addEventListener('touchend', endPinch);\n\
+          pane.addEventListener('touchcancel', endPinch);\n\
+\n\
+          const pages = body.querySelectorAll(`section.${uid}`).length;\n\
+          const survey = prepared.report.survey;\n\
+          const controls = survey?.controls?.length || 0;\n\
+          host?.report([\n\
+            window.plural(pages, 'page'),\n\
+            controls ? window.plural(controls, 'control') : null,\n\
+            `${window.Traffic.fmtBytes(size)}`,\n\
+          ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+          const locate = async (address) => {\n\
+            if (stale()) return null;\n\
+            const text = typeof address === 'string' ? address : address?.text;\n\
+            const needle = ViewRegistry.normText(text);\n\
+            if (!needle) return null;\n\
+            let el = null;\n\
+            for (const n of body.querySelectorAll('p, td, th, h1, h2, h3, h4, h5, h6')) {\n\
+              if (!ViewRegistry.normText(n.textContent).includes(needle)) continue;\n\
+              if (!el || n.textContent.length < el.textContent.length) el = n;\n\
+            }\n\
+            if (!el) return null;\n\
+            ViewRegistry.landOnCell(pane, el);\n\
+            const at = [...body.querySelectorAll(`section.${uid}`)].findIndex(s => s.contains(el));\n\
+            return { text, page: at < 0 ? null : at + 1 };\n\
+          };\n\
+          host.root.__doc = { pages, survey, locate, zoom: () => z, setZoom: (nz) => applyZoom(nz) };\n\
+        } catch (e) {\n\
+          fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
+        }\n\
+      }\n\
+    },\n\
+    docx: {\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      render: () => `<div data-docx=\"root\" class=\"h-full w-full overflow-auto bg-base-100\">\n\
+        <style>\n\
+          [data-docx=\"body\"] { font-size: 13px; line-height: 1.55; }\n\
+          [data-docx=\"body\"] p { margin: .6em 0; }\n\
+          [data-docx=\"body\"] h1, [data-docx=\"body\"] h2, [data-docx=\"body\"] h3 { font-weight: 600; margin: 1.1em 0 .4em; }\n\
+          [data-docx=\"body\"] h1 { font-size: 1.25em; }\n\
+          [data-docx=\"body\"] h2 { font-size: 1.1em; }\n\
+          [data-docx=\"body\"] ul, [data-docx=\"body\"] ol { margin: .6em 0; padding-left: 1.4em; }\n\
+          [data-docx=\"body\"] ul { list-style: disc; }\n\
+          [data-docx=\"body\"] ol { list-style: decimal; }\n\
+          [data-docx=\"body\"] a { color: var(--color-primary); text-decoration: underline; }\n\
+          [data-docx=\"body\"] table { border-collapse: collapse; margin: .8em 0; font-variant-numeric: tabular-nums; }\n\
+          [data-docx=\"body\"] td, [data-docx=\"body\"] th { border: 1px solid var(--color-base-300); padding: .25em .5em; vertical-align: top; }\n\
+          /* A WORD TABLE CELL HOLDS A SENTENCE, so it wraps, and the table is\n\
+             held to the pane rather than growing to its widest cell. This is\n\
+             the one place a document table and a SPREADSHEET table want\n\
+             opposite rules: a sheet cell holds a value and must NOT wrap,\n\
+             since a wrapped figure breaks its column. The case that settled\n\
+             it is an IT budget addendum whose every question table is prose,\n\
+             which without this ran off the side of the pane. */\n\
+          [data-docx=\"body\"] table { width: 100%; table-layout: fixed; }\n\
+          [data-docx=\"body\"] td { overflow-wrap: anywhere; }\n\
+          [data-docx=\"body\"] img { max-width: 100%; height: auto; }\n\
+        </style>\n\
+        <div data-docx=\"msg\" class=\"grid h-full place-items-center text-sm text-base-content/50\">\n\
+          <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the document…</span>\n\
+        </div>\n\
+        <div data-docx=\"body\" class=\"hidden px-4 py-3\"></div>\n\
+      </div>`,\n\
+      after: async (f, host) => {\n\
+        const root = host?.root?.querySelector('[data-docx=\"root\"]');\n\
+        if (!root) return;\n\
+        const msg = root.querySelector('[data-docx=\"msg\"]');\n\
+        const body = root.querySelector('[data-docx=\"body\"]');\n\
+        if (!msg || !body) return;\n\
+\n\
+\n\
+ \n\
+\n\
+        const stale = () => !host.alive();\n\
+        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
+        try {\n\
+          const { bytes } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
+\n\
+          const lib = window.mammoth;\n\
+          if (!lib) return fail('The Word reader loaded but exported nothing.');\n\
+\n\
+          let value;\n\
+          try {\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+            const DRAWABLE = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'];\n\
+            ({ value } = await lib.convertToHtml({ arrayBuffer: bytes.buffer }, {\n\
+              convertImage: lib.images.imgElement(image =>\n\
+                image.read('base64').then(data => (\n\
+                  DRAWABLE.includes(image.contentType)\n\
+                    ? { src: 'data:' + image.contentType + ';base64,' + data }\n\
+                    : {}))),\n\
+            }));\n\
+          } catch (e) {\n\
+            window.__note?.(e, { where: 'kits/viewer-docx.js', why: f.name + ' did not open as a document' });\n\
+            return fail('That file did not open as a document. A .docx is a ZIP, so a truncated or renamed file fails here.');\n\
+          }\n\
+          if (stale()) return;\n\
+\n\
+          body.innerHTML = window.DOMPurify ? DOMPurify.sanitize(value) : '';\n\
+          if (!window.DOMPurify) return fail('The sanitizer did not load, so the document was not rendered.');\n\
+          msg.classList.add('hidden');\n\
+          body.classList.remove('hidden');\n\
+        } catch (e) {\n\
+          fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
+        }\n\
+      }\n\
+    },\n\
+  },\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+  JSZIP_UMD: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',\n\
+  DOCX_PREVIEW: 'https://cdn.jsdelivr.net/npm/docx-preview@0.4.0/dist/docx-preview.min.js',\n\
+  async openDocument() {\n\
+    if (typeof JSZip === 'undefined') await this.loadAsset(this.JSZIP_UMD);\n\
+    if (!window.docx?.renderAsync) await this.loadAsset(this.DOCX_PREVIEW);\n\
+    if (!window.docxKit) await this.loadLib('kits/docx.js');\n\
+    if (!window.docx?.renderAsync) throw Object.assign(new Error('The Word painter loaded but exported nothing.'), { reader: true });\n\
+    return { painter: window.docx, kit: window.docxKit };\n\
+  },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  scrubLinks(rootEl) {\n\
+    for (const a of rootEl.querySelectorAll('a[href]')) {\n\
+      const href = (a.getAttribute('href') || '').trim();\n\
+      if (/^(https?:|mailto:)/i.test(href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }\n\
+      else if (!href.startsWith('#')) a.removeAttribute('href');\n\
+    }\n\
+  },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+  paginate(body, uid) {\n\
+    const sections = [...body.querySelectorAll(`section.${uid}`)];\n\
+    let count = 0;\n\
+    for (const sec of sections) {\n\
+      let cur = sec;\n\
+      count++;\n\
+\n\
+      for (let guard = 0; guard < 1000; guard++) {\n\
+        const next = this.splitPage(cur);\n\
+        if (!next) break;\n\
+        cur.after(next);\n\
+        cur = next;\n\
+        count++;\n\
+      }\n\
+    }\n\
+    return count;\n\
+  },\n\
+\n\
+\n\
+  splitPage(sec) {\n\
+    const article = sec.querySelector(':scope > article');\n\
+    if (!article) return null;\n\
+    const cs = getComputedStyle(sec);\n\
+    const pageH = parseFloat(cs.minHeight) || 0;\n\
+    if (!pageH) return null;\n\
+    const secTop = sec.getBoundingClientRect().top;\n\
+    const artRect = article.getBoundingClientRect();\n\
+    const footer = sec.querySelector(':scope > footer');\n\
+    let footBand = 0;\n\
+    if (footer) {\n\
+      const f = getComputedStyle(footer);\n\
+      footBand = Math.max(0, footer.offsetHeight + (parseFloat(f.marginBottom) || 0));\n\
+    }\n\
+ \n\
+ \n\
+    const limit = pageH - (artRect.top - secTop) - (parseFloat(cs.paddingBottom) || 0) - footBand;\n\
+    if (artRect.height <= limit + 1) return null;\n\
+\n\
+    const blocks = [...article.children];\n\
+    const over = (el) => el.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(el).marginBottom) || 0) - artRect.top > limit + 0.5;\n\
+    const idx = blocks.findIndex(over);\n\
+    if (idx < 0) return null;\n\
+\n\
+    let carry;\n\
+    const b = blocks[idx];\n\
+    if (b.tagName === 'TABLE') {\n\
+      const rows = [...b.querySelectorAll(':scope > tbody > tr, :scope > tr')];\n\
+      const cut = rows.findIndex(over);\n\
+      if (cut > 0) {\n\
+        const shell = b.cloneNode(false);\n\
+        for (const c of b.children) if (c.tagName !== 'TBODY' && c.tagName !== 'TR') shell.appendChild(c.cloneNode(true));\n\
+        const from = rows[cut].parentElement;\n\
+        const into = from.tagName === 'TBODY' ? from.cloneNode(false) : shell;\n\
+        if (into !== shell) shell.appendChild(into);\n\
+        rows.slice(cut).forEach(tr => into.appendChild(tr));\n\
+        carry = [shell, ...blocks.slice(idx + 1)];\n\
+      } else if (idx === 0) {\n\
+\n\
+        carry = blocks.slice(1);\n\
+      } else {\n\
+        carry = blocks.slice(idx);\n\
+      }\n\
+    } else if (idx === 0) {\n\
+      carry = blocks.slice(1);\n\
+    } else {\n\
+      carry = blocks.slice(idx);\n\
+    }\n\
+    if (!carry.length) return null;\n\
+\n\
+    const page = sec.cloneNode(false);\n\
+    const header = sec.querySelector(':scope > header');\n\
+    if (header) page.appendChild(header.cloneNode(true));\n\
+    const art = article.cloneNode(false);\n\
+    carry.forEach(el => art.appendChild(el));\n\
+    page.appendChild(art);\n\
+    if (footer) page.appendChild(footer.cloneNode(true));\n\
+    return page;\n\
+  },\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  pageCss(uid) {\n\
+\n\
+\n\
+ \n\
+    return `.${uid}-wrapper{background:transparent;padding:12px 8px 0}` +\n\
+      `.${uid}-wrapper img{max-width:none}` +\n\
+      `.${uid}-wrapper>section.${uid}{box-shadow:0 1px 6px rgba(0,0,0,.35);margin-bottom:16px}` +\n\
+      `.${uid}-wrapper .landed{outline:2px solid #c2410c;outline-offset:-2px;` +\n\
+        `box-shadow:inset 0 0 0 9999px rgba(253,224,71,.38)}`;\n\
+  },\n\
+});\n\
+",
+  "lib/kits/viewer-grid.js": " \n\
+ \n\
+\n\
+\n\
+\n\
+window.ViewerGrid = (ViewRegistry) => ({\n\
+  modes: {\n\
+    xlsx: {\n\
+ \n\
+ \n\
+      render: () => `<div data-xlsx=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
+        <div data-xlsx=\"tabs\" role=\"tablist\" class=\"tabs tabs-lift tabs-sm sm:tabs-md sm:[--tab-height:2.25rem] [&>.tab]:shrink-0 [&>.tab]:whitespace-nowrap hidden shrink-0 items-end px-2 pt-1.5 bg-base-200\"></div>\n\
+        <div data-xlsx=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
+          <div data-xlsx=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
+            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the workbook…</span>\n\
+          </div>\n\
+        </div>\n\
+      </div>`,\n\
+      after: async (f, host) => {\n\
+        const root = host?.root?.querySelector('[data-xlsx=\"root\"]');\n\
+        if (!root) return;\n\
+        const el = (k) => root.querySelector(`[data-xlsx=\"${k}\"]`);\n\
+        const stage = el('stage'), msg = el('msg'), tabs = el('tabs');\n\
+        if (!stage || !msg) return;\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+        const stale = () => !host.alive();\n\
+        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
+\n\
+        try {\n\
+\n\
+          const [{ xl, sheets }] = await Promise.all([\n\
+            ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg)),\n\
+            window.rowMenu ? null : ViewRegistry.loadLib('kits/row-menu.js').catch(() => {}),\n\
+          ]);\n\
+          if (stale()) return;\n\
+          if (!sheets.length) return fail('That workbook has no worksheets.');\n\
+\n\
+          msg.remove();\n\
+          const target = document.createElement('div');\n\
+          target.className = 'absolute inset-0';\n\
+          stage.replaceChildren(target);\n\
+\n\
+          let table = null;\n\
+          let current = -1;\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+          let built = Promise.resolve();\n\
+          const show = (i) => {\n\
+            const { key, s } = sheets[i];\n\
+            current = i;\n\
+            [...tabs.children].forEach((b, n) => b.classList.toggle('tab-active', n === i));\n\
+ \n\
+\n\
+ \n\
+            const rows = window.xlsxKit.sheetRows(s, xl);\n\
+            table?.destroy();\n\
+            table = null;\n\
+            if (!rows.length) {\n\
+              target.innerHTML = `<div class=\"p-4 text-sm text-base-content/50\">${ViewRegistry.esc(s.name || key)} is empty.</div>`;\n\
+              return;\n\
+            }\n\
+            target.replaceChildren();\n\
+            try {\n\
+              const config = {\n\
+                data: rows,\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+                columns: ViewRegistry.sheetFields(rows).map(field => ({\n\
+                  title: field, field,\n\
+                  headerFilter: 'input',\n\
+ \n\
+ \n\
+\n\
+\n\
+                  maxWidth: 420,\n\
+                  tooltip: ViewRegistry.plainTip,\n\
+                })),\n\
+                layout: 'fitData',\n\
+                height: '100%',\n\
+\n\
+ \n\
+ \n\
+\n\
+                ...ViewRegistry.headerFilter(host.opts),\n\
+              };\n\
+              table = window.rowMenu?.grid\n\
+                ? window.rowMenu.grid(target, config, { noun: 'row' })\n\
+                : new Tabulator(target, config);\n\
+              built = Promise.race([\n\
+                new Promise(r => table.on('tableBuilt', r)),\n\
+                new Promise(r => setTimeout(r, 2000)),\n\
+              ]);\n\
+              ViewRegistry.showHeaderFilter(table, host.opts);\n\
+            } catch (e) {\n\
+              target.innerHTML = `<div class=\"p-4 text-error font-mono text-sm\">Could not draw that sheet: ${ViewRegistry.esc(e.message)}</div>`;\n\
+            }\n\
+          };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+          const locate = async (address) => {\n\
+            if (stale() || !table) return null;\n\
+            const want = ViewRegistry.readPlace(address, sheets);\n\
+            let idx = current < 0 ? 0 : current;\n\
+            if (want.sheet) {\n\
+              const n = ViewRegistry.sheetIndex(sheets, want.sheet);\n\
+              if (n < 0) return null;\n\
+              idx = n;\n\
+            }\n\
+            if (idx !== current) show(idx);\n\
+            await built;\n\
+            if (stale()) return null;\n\
+            const here = sheets[idx].s.name || sheets[idx].key;\n\
+\n\
+            let n = want.cell ? Number(/(\\d+)$/.exec(want.cell)?.[1]) : 0;\n\
+            if (!n && want.text) {\n\
+              const needle = ViewRegistry.normText(want.text);\n\
+              const hit = table.getRows().find(r => Object.values(r.getData())\n\
+                .some(v => ViewRegistry.normText(v).includes(needle)));\n\
+              n = hit ? hit.getData().Row : 0;\n\
+            }\n\
+            if (!n) return { sheet: here, cell: null };\n\
+            const row = table.getRows().find(r => r.getData().Row === n);\n\
+            if (!row) return { sheet: here, cell: null };\n\
+            try { row.scrollTo(); } catch (e) {   }\n\
+            const el = row.getElement();\n\
+            target.querySelectorAll('.landed').forEach(x => x.classList.remove('landed'));\n\
+            el.classList.add('landed');\n\
+            setTimeout(() => el.classList.remove('landed'), 4000);\n\
+            return { sheet: here, cell: 'A' + n, row: n };\n\
+          };\n\
+\n\
+          host.onLeave?.(() => table?.destroy());\n\
+          ViewRegistry.mountSheetTabs(tabs, sheets, show);\n\
+          ViewRegistry.publishSheets(host, sheets, show, stale, locate);\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+          await new Promise(r => requestAnimationFrame(r));\n\
+          if (!stale()) show(0);\n\
+        } catch (e) {\n\
+          fail(e?.reader ? e.message : 'Could not read the workbook: ' + ((e && e.message) || String(e)));\n\
+        }\n\
+      }\n\
+    },\n\
+  },\n\
+});\n\
+",
+  "lib/kits/viewer-pdf.js": " \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+window.ViewerPdf = (ViewRegistry) => ({\n\
+  modes: {\n\
+    pdf: {\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      render: () => `<div data-pdf=\"root\" class=\"h-full w-full\">\n\
+        <div data-pdf=\"stage\" class=\"h-full w-full relative bg-base-200\">\n\
+          <div data-pdf=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
+            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Reading the PDF…</span>\n\
+          </div>\n\
+        </div>\n\
+      </div>`,\n\
+      after: async (f, ctx) => {\n\
+        const root = ctx?.root?.querySelector('[data-pdf=\"root\"]');\n\
+        if (!root) return;\n\
+        const el = (k) => root.querySelector(`[data-pdf=\"${k}\"]`);\n\
+        const stage = el('stage'), msg = el('msg');\n\
+        if (!stage || !msg) return;\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+        const stale = () => !ctx.alive();\n\
+        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
+\n\
+        try {\n\
+          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
+\n\
+          if (!window.pdf) await ViewRegistry.loadLib('kits/pdf.js');\n\
+          if (stale()) return;\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+          const look = await window.pdf.firstLook(bytes);\n\
+          if (stale()) return;\n\
+\n\
+          const pages = look.pages;\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+          ctx?.report?.(`${window.Traffic.fmtBytes(size)}`);\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+          const pager = pages > 1 ? (() => {\n\
+            const wrap = document.createElement('div');\n\
+            wrap.className = 'viewer-pdf-pager pointer-events-none absolute inset-x-0 bottom-3 z-20 '\n\
+                           + 'flex justify-center opacity-0 transition-opacity duration-300';\n\
+            wrap.innerHTML = `\n\
+              <div class=\"pointer-events-auto flex items-center gap-0.5 rounded-full border border-base-300\n\
+                          bg-base-100/90 px-1 py-0.5 shadow-lg backdrop-blur\">\n\
+                <button data-pdf=\"prev\" type=\"button\" data-title-tip=\"Previous page\"\n\
+                        class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-left\"></i></button>\n\
+                <details data-pdf=\"jump\" class=\"dropdown dropdown-top dropdown-center\">\n\
+                  <summary class=\"btn btn-xs btn-ghost rounded-full px-2 font-mono tabular-nums\"\n\
+                           data-title-tip=\"Jump to a page\"><span data-pdf=\"page\">1 / 1</span></summary>\n\
+                  <ul data-pdf=\"jumplist\" class=\"dropdown-content menu mb-2 max-h-64 w-32 flex-nowrap\n\
+                      overflow-y-auto overscroll-contain rounded-box border border-base-300\n\
+                      bg-base-200 p-2 shadow-xl\"></ul>\n\
+                </details>\n\
+                <button data-pdf=\"next\" type=\"button\" data-title-tip=\"Next page\"\n\
+                        class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-right\"></i></button>\n\
+              </div>`;\n\
+            stage.append(wrap);\n\
+            return wrap;\n\
+          })() : null;\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+          const zoomPill = (() => {\n\
+            const wrap = document.createElement('div');\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+            wrap.className = 'viewer-pdf-zoom hidden absolute bottom-3 left-3 z-20';\n\
+            wrap.innerHTML = `\n\
+              <button data-pdf=\"zoomreset\" type=\"button\" data-title-tip=\"Fit to width\"\n\
+                      class=\"btn btn-xs gap-1 rounded-full border-base-300 bg-base-100/90\n\
+                             font-mono tabular-nums shadow-lg backdrop-blur\">\n\
+                <i class=\"ph ph-arrows-in-simple\"></i><span data-pdf=\"zoomlevel\">100%</span>\n\
+              </button>`;\n\
+            stage.append(wrap);\n\
+            return wrap;\n\
+          })();\n\
+\n\
+          const label = el('page'), prev = el('prev'), next = el('next');\n\
+          const jump = el('jump'), jumpList = el('jumplist');\n\
+          const zoomLevel = el('zoomlevel'), zoomReset = el('zoomreset');\n\
+\n\
+ \n\
+ \n\
+ \n\
+          let fade = 0;\n\
+          const reveal = () => {\n\
+            if (!pager) return;\n\
+            pager.classList.remove('opacity-0');\n\
+            clearTimeout(fade);\n\
+            fade = setTimeout(() => {\n\
+              if (!jump?.open) pager.classList.add('opacity-0');\n\
+            }, 1500);\n\
+          };\n\
+\n\
+          const sync = (a) => {\n\
+            if (label) label.textContent = `${a + 1} / ${pages}`;\n\
+            if (prev) prev.disabled = a <= 0;\n\
+            if (next) next.disabled = a >= pages - 1;\n\
+            aimInspect(a);\n\
+            jumpList?.querySelectorAll('a[data-page]').forEach((row) => {\n\
+              const here = Number(row.dataset.page) === a;\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+              row.classList.toggle('menu-active', here);\n\
+              row.classList.toggle('active', here);\n\
+            });\n\
+            reveal();\n\
+          };\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+          let mount = null, at = 0;\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+          const addr = f.repo && f.name\n\
+            ? f.repo + (f.ref ? '@' + f.ref : '') + ':' + f.name\n\
+            : '';\n\
+\n\
+\n\
+ \n\
+          const aimInspect = (a) => {\n\
+            if (!addr || !ctx?.links || stale()) return;\n\
+            ctx.links([{\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+              l: pages > 1 ? `Workbench p${a + 1}` : 'Workbench',\n\
+              i: 'ph-magnifying-glass-plus',\n\
+              u: ViewRegistry.sitePage('pdf-inspect.html') + '#gh=' + addr + (pages > 1 ? '&page=' + (a + 1) : ''),\n\
+            }]);\n\
+          };\n\
+\n\
+          mount = await window.pdf.flow(look, stage, {\n\
+            alive: () => !stale(),\n\
+ \n\
+ \n\
+\n\
+            onPage: (i) => { at = i; sync(i); },\n\
+ \n\
+ \n\
+\n\
+            onScroll: () => reveal(),\n\
+            onZoom: (z) => {\n\
+              if (!zoomPill) return;\n\
+              zoomPill.classList.toggle('hidden', Math.abs(z - 1) < 0.001);\n\
+              if (zoomLevel) zoomLevel.textContent = Math.round(z * 100) + '%';\n\
+            },\n\
+          });\n\
+          if (stale() || !mount) return;\n\
+          root.__pdfFlow = mount;\n\
+ \n\
+\n\
+          zoomReset?.addEventListener('click', () => mount?.fit());\n\
+          sync(0);\n\
+          msg.classList.add('hidden');\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+          prev?.addEventListener('click', () => mount && mount.go(mount.active() - 1));\n\
+          next?.addEventListener('click', () => mount && mount.go(mount.active() + 1));\n\
+\n\
+ \n\
+\n\
+ \n\
+          if (jump && jumpList) {\n\
+            jump.addEventListener('toggle', () => {\n\
+              if (!jump.open) { reveal(); return; }\n\
+              clearTimeout(fade);\n\
+              if (!jumpList.childElementCount) {\n\
+                const frag = document.createDocumentFragment();\n\
+                for (let i = 0; i < pages; i++) {\n\
+                  const li = document.createElement('li');\n\
+                  const a = document.createElement('a');\n\
+                  a.dataset.page = String(i);\n\
+                  a.className = 'font-mono tabular-nums';\n\
+                  a.textContent = `Page ${i + 1}`;\n\
+                  a.addEventListener('click', () => {\n\
+                    jump.open = false;\n\
+                    mount?.go(i);\n\
+                  });\n\
+                  li.append(a);\n\
+                  frag.append(li);\n\
+                }\n\
+                jumpList.append(frag);\n\
+              }\n\
+              sync(mount ? mount.active() : at);\n\
+ \n\
+\n\
+              jumpList.querySelector('a.active')?.scrollIntoView({ block: 'center' });\n\
+            });\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+            stage.addEventListener('pointerdown', (e) => {\n\
+              if (jump.open && !jump.contains(e.target)) jump.open = false;\n\
+            });\n\
+          }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+          const findToggle = (() => {\n\
+            const b = document.createElement('button');\n\
+            b.type = 'button';\n\
+            b.dataset.titleTip = 'Find in document';\n\
+            b.dataset.pdf = 'findtoggle';\n\
+            b.className = 'viewer-pdf-findtoggle absolute right-3 top-3 z-20 btn btn-xs btn-circle '\n\
+                        + 'border-base-300 bg-base-100/90 shadow-lg backdrop-blur';\n\
+            b.innerHTML = '<i class=\"ph ph-magnifying-glass\"></i>';\n\
+            stage.append(b);\n\
+            return b;\n\
+          })();\n\
+          const findBar = (() => {\n\
+            const wrap = document.createElement('div');\n\
+            wrap.dataset.pdf = 'findbar';\n\
+            wrap.className = 'viewer-pdf-findbar hidden absolute right-3 top-3 z-30 '\n\
+                           + 'flex items-center gap-1 rounded-full border border-base-300 '\n\
+                           + 'bg-base-100/90 px-1.5 py-1 shadow-lg backdrop-blur';\n\
+            wrap.innerHTML = `\n\
+              <i class=\"ph ph-magnifying-glass text-base-content/50 pl-1\"></i>\n\
+              <input data-pdf=\"findinput\" type=\"text\" placeholder=\"Find\" spellcheck=\"false\"\n\
+                     class=\"input input-xs w-32 border-0 bg-transparent px-1 focus:outline-none\" />\n\
+              <span data-pdf=\"findcount\" class=\"min-w-[3.5rem] px-1 text-center font-mono text-xs\n\
+                    tabular-nums text-base-content/50\"></span>\n\
+              <button data-pdf=\"findprev\" type=\"button\" data-title-tip=\"Previous match\"\n\
+                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-up\"></i></button>\n\
+              <button data-pdf=\"findnext\" type=\"button\" data-title-tip=\"Next match\"\n\
+                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-caret-down\"></i></button>\n\
+              <button data-pdf=\"findclose\" type=\"button\" data-title-tip=\"Close (Esc)\"\n\
+                      class=\"btn btn-xs btn-circle btn-ghost\"><i class=\"ph ph-x\"></i></button>`;\n\
+            stage.append(wrap);\n\
+            return wrap;\n\
+          })();\n\
+          const findInput = el('findinput'), findCount = el('findcount');\n\
+          const findPrev = el('findprev'), findNext = el('findnext'), findClose = el('findclose');\n\
+\n\
+          let findSeq = 0, findTimer = 0, capped = false;\n\
+          const showCount = () => {\n\
+            const n = mount.findCount(), all = n + (capped ? '+' : '');\n\
+            if (!findInput.value.trim()) { findCount.textContent = ''; }\n\
+            else if (!n) { findCount.textContent = 'None'; }\n\
+            else { findCount.textContent = `${mount.activeFind() + 1}/${all}`; }\n\
+            const none = !n;\n\
+            if (findPrev) findPrev.disabled = none;\n\
+            if (findNext) findNext.disabled = none;\n\
+          };\n\
+ \n\
+\n\
+          const runSearch = async (q) => {\n\
+            const mine = ++findSeq;\n\
+            if (!q.trim()) { mount.findClear(); showCount(); return; }\n\
+            let res;\n\
+            try { res = await look.find(q); } catch (e) {\n\
+              if (stale() || mine !== findSeq) return;\n\
+              window.__note?.(e, { where: 'kits/viewer-pdf.js', why: 'The text of ' + f.name + ' was not read, so it cannot be searched' });\n\
+              mount.findClear(); showCount();\n\
+              findCount.textContent = 'Not read';\n\
+              return;\n\
+            }\n\
+            if (stale() || mine !== findSeq) return;\n\
+            capped = !!res.capped;\n\
+            mount.find(res.hits, 0);\n\
+            if (res.count) mount.findGo(0);\n\
+            showCount();\n\
+          };\n\
+          findInput.addEventListener('input', () => {\n\
+            clearTimeout(findTimer);\n\
+            findTimer = setTimeout(() => { if (!stale()) runSearch(findInput.value); }, 160);\n\
+          });\n\
+          const step = (d) => { if (mount.findCount()) { mount.findGo(mount.activeFind() + d); showCount(); } };\n\
+          findNext.addEventListener('click', () => step(1));\n\
+          findPrev.addEventListener('click', () => step(-1));\n\
+          findInput.addEventListener('keydown', (e) => {\n\
+            if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }\n\
+            else if (e.key === 'Escape') { e.preventDefault(); closeFind(); }\n\
+\n\
+            e.stopPropagation();\n\
+          });\n\
+          const openFind = () => {\n\
+            findBar.classList.remove('hidden');\n\
+            findToggle.classList.add('hidden');\n\
+            findInput.focus();\n\
+            findInput.select();\n\
+            if (findInput.value.trim()) runSearch(findInput.value);\n\
+          };\n\
+          const closeFind = () => {\n\
+            clearTimeout(findTimer);\n\
+            findSeq++;\n\
+            mount.findClear();\n\
+            findBar.classList.add('hidden');\n\
+            findToggle.classList.remove('hidden');\n\
+            findCount.textContent = '';\n\
+          };\n\
+          findToggle.addEventListener('click', openFind);\n\
+          findClose.addEventListener('click', closeFind);\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+          stage.tabIndex = 0;\n\
+          stage.style.outline = 'none';\n\
+          stage.addEventListener('pointerdown', (e) => {\n\
+            if (!findBar.contains(e.target) && !findToggle.contains(e.target)) {\n\
+              stage.focus({ preventScroll: true });\n\
+            }\n\
+          }, true);\n\
+          stage.addEventListener('keydown', (e) => {\n\
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {\n\
+              e.preventDefault();\n\
+              openFind();\n\
+            }\n\
+          });\n\
+        } catch (e) {\n\
+          fail(e?.reader ? e.message : 'Could not read the PDF: ' + ((e && e.message) || String(e)));\n\
+        }\n\
+      }\n\
+    },\n\
+  },\n\
+});\n\
+",
+  "lib/kits/viewer-pptx.js": "\n\
+ \n\
+\n\
+\n\
+ \n\
+window.ViewerPptx = (ViewRegistry) => ({\n\
+  modes: {\n\
+    slides: {\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+      render: () => `<div data-slides=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
+        <div data-slides=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
+          <div data-slides=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
+            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the deck…</span>\n\
+          </div>\n\
+        </div>\n\
+      </div>`,\n\
+      after: async (f, host) => {\n\
+        const root = host?.root?.querySelector('[data-slides=\"root\"]');\n\
+        if (!root) return;\n\
+        const stage = root.querySelector('[data-slides=\"stage\"]');\n\
+        const msg = root.querySelector('[data-slides=\"msg\"]');\n\
+        if (!stage || !msg) return;\n\
+        const stale = () => !host.alive();\n\
+        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
+        try {\n\
+          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
+          const painter = await ViewRegistry.openDeck();\n\
+          if (stale()) return;\n\
+ \n\
+ \n\
+\n\
+          const pane = document.createElement('div');\n\
+          pane.className = 'absolute inset-0 overflow-auto p-3';\n\
+          const list = document.createElement('div');\n\
+          pane.append(list);\n\
+          stage.prepend(pane);\n\
+          let viewer;\n\
+          try {\n\
+            viewer = await painter.PptxViewer.open(bytes, list, {\n\
+              zipLimits: painter.RECOMMENDED_ZIP_LIMITS,\n\
+              fitMode: 'contain',\n\
+              scrollContainer: pane,\n\
+              fontFaces: ViewRegistry.deckFonts(),\n\
+              listOptions: { windowed: true },\n\
+            });\n\
+          } catch (e) {\n\
+            pane.remove();\n\
+            return fail('That file did not open as a deck. A .pptx is a ZIP, so a truncated or renamed file fails here.');\n\
+          }\n\
+\n\
+\n\
+\n\
+          if (typeof ResizeObserver !== 'undefined') {\n\
+            const ro = new ResizeObserver(() => {\n\
+              if (pane.isConnected) return;\n\
+              ro.disconnect();\n\
+              viewer.destroy();\n\
+            });\n\
+            ro.observe(pane);\n\
+          }\n\
+          if (stale()) { viewer.destroy(); return; }\n\
+          msg.remove();\n\
+          const slides = viewer.slideCount;\n\
+          host?.report([\n\
+            window.plural(slides, 'slide'),\n\
+            `${window.Traffic.fmtBytes(size)}`,\n\
+          ].join(' · '));\n\
+          host.root.__deck = { slides, goTo: (i) => viewer.goToSlide(i), viewer };\n\
+        } catch (e) {\n\
+          fail(e?.reader ? e.message : 'Could not read the deck: ' + ((e && e.message) || String(e)));\n\
+        }\n\
+      }\n\
+    },\n\
+  },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+  PPTX_RENDERER: 'https://cdn.jsdelivr.net/npm/@aiden0z/pptx-renderer@1.3.0/dist/aiden0z-pptx-renderer.browser.es.js',\n\
+  CARLITO: 'https://cdn.jsdelivr.net/npm/@fontsource/carlito@5.3.0/files/carlito-latin-',\n\
+  async openDeck() {\n\
+    if (!this._deckPainter) {\n\
+      this._deckPainter = import(this.PPTX_RENDERER).catch((e) => {\n\
+        this._deckPainter = null;\n\
+        throw Object.assign(new Error('The slide painter did not load: ' + (e?.message || e)), { reader: true });\n\
+      });\n\
+    }\n\
+    const painter = await this._deckPainter;\n\
+    if (!painter?.PptxViewer) throw Object.assign(new Error('The slide painter loaded but exported nothing.'), { reader: true });\n\
+    return painter;\n\
+  },\n\
+ \n\
+ \n\
+ \n\
+  deckFonts() {\n\
+    const face = (family, local, w) => ({\n\
+      family, source: `local('${local}'), url(${this.CARLITO}${w}-normal.woff2) format('woff2')`,\n\
+      descriptors: { weight: String(w) },\n\
+    });\n\
+    return [face('Calibri', 'Calibri', 400), face('Calibri', 'Calibri Bold', 700),\n\
+            face('Calibri Light', 'Calibri Light', 400)];\n\
+  },\n\
+});\n\
+",
+  "lib/kits/viewer-sheet-draw.js": " \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+window.ViewerSheetDraw = (ViewRegistry) => ({\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+  SHEET_PAD_X: 3,\n\
+\n\
+ \n\
+ \n\
+  BORDER_CSS: {\n\
+    hair: '1px solid', thin: '1px solid', medium: '2px solid', thick: '3px solid',\n\
+    double: '3px double', dotted: '1px dotted', dashed: '1px dashed',\n\
+    mediumDashed: '2px dashed', dashDot: '1px dashed', mediumDashDot: '2px dashed',\n\
+    dashDotDot: '1px dotted', mediumDashDotDot: '2px dotted', slantDashDot: '2px dashed',\n\
+  },\n\
+\n\
+ \n\
+\n\
+\n\
+  safeColor: (c) => (/^#[0-9a-f]{6}$/i.test(String(c || '')) ? String(c) : null),\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  textWidth(text, st) {\n\
+    const px = st?.size ? st.size * 4 / 3 : 14.7;\n\
+    const font = `${st?.italic ? 'italic ' : ''}${st?.bold ? '700 ' : ''}${px}px Calibri, Aptos, 'Segoe UI', system-ui, sans-serif`;\n\
+    if (this._measure === undefined) {\n\
+      try { this._measure = document.createElement('canvas').getContext('2d') || null; } catch { this._measure = null; }\n\
+    }\n\
+    if (this._measure) { this._measure.font = font; return this._measure.measureText(String(text)).width; }\n\
+    return String(text).length * px * 0.5;\n\
+  },\n\
+\n\
+\n\
+\n\
+\n\
+  styleCss(st) {\n\
+    if (!st) return '';\n\
+    const out = [];\n\
+    if (st.bold) out.push('font-weight:700');\n\
+    if (st.italic) out.push('font-style:italic');\n\
+    const line = [st.underline && 'underline', st.strike && 'line-through'].filter(Boolean);\n\
+    if (line.length) out.push(`text-decoration:${line.join(' ')}`);\n\
+ \n\
+    if (st.size && st.size !== 11) out.push(`font-size:${(st.size * 4 / 3).toFixed(1)}px`);\n\
+    const color = this.safeColor(st.color);\n\
+    if (color && color.toLowerCase() !== '#000000') out.push(`color:${color}`);\n\
+    const fill = this.safeColor(st.fill);\n\
+\n\
+\n\
+    if (fill) out.push(`background:${fill}`, `border-right-color:${fill}`, `border-bottom-color:${fill}`);\n\
+    if (st.border) {\n\
+      for (const side of ['top', 'right', 'bottom', 'left']) {\n\
+        const e = st.border[side];\n\
+        if (!e) continue;\n\
+        const width = this.BORDER_CSS[e.style] || '1px solid';\n\
+        out.push(`border-${side}:${width} ${this.safeColor(e.color) || '#000000'}`);\n\
+      }\n\
+    }\n\
+    if (st.wrap) out.push('white-space:normal');\n\
+    if (st.align) {\n\
+      const map = { left: 'left', right: 'right', center: 'center', centerContinuous: 'center',\n\
+                    justify: 'justify', distributed: 'justify', fill: 'left' };\n\
+      if (map[st.align]) out.push(`text-align:${map[st.align]}`);\n\
+    }\n\
+    if (st.valign) {\n\
+      const map = { top: 'top', center: 'middle', bottom: 'bottom', justify: 'top', distributed: 'top' };\n\
+      if (map[st.valign]) out.push(`vertical-align:${map[st.valign]}`);\n\
+    }\n\
+    if (st.indent) out.push(`padding-left:${3 + st.indent * 9}px`);\n\
+    return out.join(';');\n\
+  },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  drawSheet(sheet, xl, key, opts) {\n\
+    const kit = window.xlsxKit;\n\
+\n\
+ \n\
+ \n\
+    const layout = kit.sheetLayout(sheet, xl, {\n\
+      ...(opts?.reach ? { maxRows: Math.max(2000, opts.reach), maxCells: Math.max(30000, opts.reach * 20) } : {}),\n\
+      textWidth: (text, s) => this.textWidth(text, kit.cellStyle(xl, s)),\n\
+    });\n\
+    const wrap = document.createElement('div');\n\
+    if (layout.empty) {\n\
+      wrap.className = 'p-4 text-sm text-base-content/50';\n\
+      wrap.textContent = `${sheet.name || key} is empty.`;\n\
+      return wrap;\n\
+    }\n\
+\n\
+    const theme = opts?.theme || this.SHEET_THEMES.blue;\n\
+\n\
+\n\
+ \n\
+    const uid = 'sh' + Math.random().toString(36).slice(2, 8);\n\
+\n\
+\n\
+\n\
+    const ol = layout.outline;\n\
+    const olW = ol ? 4 + 14 * ol.levels : 0;\n\
+    const gutter = 38 + olW;\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+    const fz = layout.freeze;\n\
+    const merges = sheet.merges || [];\n\
+    const crosses = (m) => (fz.y && m.r1 <= fz.y && m.r2 > fz.y) || (fz.x && m.c1 < fz.x && m.c2 >= fz.x);\n\
+    const freeze = fz && !merges.some(crosses) ? fz : null;\n\
+\n\
+\n\
+    const lefts = [];\n\
+    let run = gutter;\n\
+    for (const c of layout.cols) { lefts.push(run); run += c.width; }\n\
+\n\
+    const rules = [\n\
+      `.${uid}{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14.7px;` +\n\
+        `font-family:Calibri,Aptos,'Segoe UI',system-ui,sans-serif;background:#fff;color:#000;` +\n\
+        `--xl-th-bg:${theme.thBg};--xl-th-text:${theme.thText};--xl-th-border:${theme.thBorder};` +\n\
+        `--xl-subtotal-bg:${theme.subtotalBg};--xl-total-border:${theme.totalBorder}}`,\n\
+      `.${uid} td{border-right:1px solid #e3e3e3;border-bottom:1px solid #e3e3e3;padding:1px ${this.SHEET_PAD_X}px;` +\n\
+        `overflow:hidden;white-space:nowrap;vertical-align:bottom;line-height:1.2;text-align:left;box-sizing:border-box}`,\n\
+      `.${uid} td.n{text-align:right}`,\n\
+ \n\
+      `.${uid} td.xg{border-right-color:transparent}`,\n\
+      `.${uid} th{background:#f0f0f0;border-right:1px solid #d4d4d4;border-bottom:1px solid #d4d4d4;` +\n\
+        `color:#444;font-weight:400;font-size:11px;font-family:'Segoe UI',system-ui,sans-serif;` +\n\
+        `text-align:center;position:sticky;box-sizing:border-box}`,\n\
+      `.${uid} thead th{top:0;height:20px;border-top:1px solid #d4d4d4;z-index:20}`,\n\
+      `.${uid} tbody th{left:0;width:${gutter}px;border-left:1px solid #d4d4d4;z-index:20}`,\n\
+      `.${uid} thead th:first-child{left:0;border-left:1px solid #d4d4d4;z-index:30}`,\n\
+      `.${uid} tr.xl-ol-hid{display:none}`,\n\
+      `.${uid} .xl-rn{display:block;margin-left:${olW}px}`,\n\
+      `.${uid} .xl-ol-ln{position:absolute;top:0;bottom:0;width:1px;background:#6b6b6b}`,\n\
+      `.${uid} .xl-ol-tk{position:absolute;bottom:2px;width:5px;height:1px;background:#6b6b6b}`,\n\
+      `.${uid} .xl-ol-ln.up+.xl-ol-tk{bottom:auto;top:2px}`,\n\
+      `.${uid} .xl-ol-btn,.${uid} .xl-ol-lv{position:absolute;display:flex;align-items:center;justify-content:center;` +\n\
+        `width:11px;height:11px;border:1px solid #6b6b6b;background:#fff;color:#333;font:10px/1 system-ui,sans-serif;` +\n\
+        `cursor:pointer;user-select:none;border-radius:1px;box-sizing:border-box}`,\n\
+      `.${uid} .xl-ol-btn{top:50%;margin-top:-6px}`,\n\
+      `.${uid} .xl-ol-lv{top:4px;font-size:9px}`,\n\
+      `.${uid} .xl-ol-btn:hover,.${uid} .xl-ol-lv:hover{background:#e8f0fe}`,\n\
+      `.${uid} td.pvt-hdr{background:var(--xl-th-bg,#c8e1ee)!important;color:var(--xl-th-text,#000000)!important;` +\n\
+        `font-weight:600;border-color:var(--xl-th-border,#a8cee0)!important}`,\n\
+      `.${uid} td.pvt-hdr a{color:var(--xl-th-text,#000000)!important}`,\n\
+      `.${uid} td.tbl-hdr{font-weight:600;border:none;border-bottom:2px solid #000000}`,\n\
+      `.${uid} td.tbl-data, .${uid} td.tbl-stripe{border:none}`,\n\
+      `.${uid} td.pvt-subtotal{background:var(--xl-subtotal-bg,#daf0fa)!important;font-weight:600}`,\n\
+      `.${uid} td.tbl-total{font-weight:700!important;border-top:1px solid #000!important;border-bottom:3px double #000!important}`,\n\
+      `.${uid} td.pvt-grandtotal{font-weight:700!important;` +\n\
+        `border-top:1px solid var(--xl-total-border,#000)!important;border-bottom:3px double var(--xl-total-border,#000)!important}`,\n\
+      `.${uid} .xl-caret{display:inline-block;margin-left:5px;font-size:10px;opacity:.9;vertical-align:baseline}`,\n\
+      `.${uid} .xl-toggle{display:inline-flex;align-items:center;justify-content:center;` +\n\
+        `width:11px;height:11px;border:1px solid #777;font-size:9px;line-height:1;margin-right:5px;` +\n\
+        `background:#fff;color:#333;user-select:none;border-radius:1px;vertical-align:middle}`,\n\
+\n\
+ \n\
+\n\
+      `.${uid} td.img{position:relative;overflow:visible}`,\n\
+      `.${uid} td.img img{position:absolute;z-index:1;max-width:none}`,\n\
+      `.${uid} td.img .xl-chart-container{position:absolute;z-index:2;box-sizing:border-box;background:#ffffff;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06)}`,\n\
+      `.${uid} td.img .xl-chart{display:block;width:100%;height:100%}`,\n\
+\n\
+ \n\
+      `.${uid} td.img>img,.${uid} td.img>.xl-chart-container{cursor:grab}`,\n\
+      `.${uid} td.img>[data-picked]{z-index:15;outline:2px solid var(--color-primary,#2563eb);outline-offset:1px}`,\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+      `.${uid} td.dv{position:relative}`,\n\
+      `.${uid} td.dv::after{content:'';position:absolute;right:2px;bottom:3px;` +\n\
+        `border:3px solid transparent;border-top-color:#64748b;pointer-events:none}`,\n\
+      `.${uid} td.note{position:relative}`,\n\
+      `.${uid} td.note::before{content:'';position:absolute;right:0;top:0;` +\n\
+        `border:3px solid transparent;border-top-color:#94a3b8;border-right-color:#94a3b8;pointer-events:none}`,\n\
+\n\
+ \n\
+\n\
+\n\
+      `.${uid} td.cmt::before{border-top-color:#dc2626;border-right-color:#dc2626}`,\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+      `#wt-title-tip[data-look=\"excel\"]{background:#ffffe1;color:#000;border:1px solid #000;` +\n\
+        `border-radius:0;box-shadow:2px 2px 3px rgba(0,0,0,.28);` +\n\
+        `font-family:Tahoma,'Segoe UI',system-ui,sans-serif;font-size:12px;line-height:1.35;` +\n\
+        `padding:4px 6px;max-width:34ch}`,\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+      `[data-show-fx] .${uid} td[data-fx]{background-image:linear-gradient(rgba(37,99,235,.18),rgba(37,99,235,.18))}`,\n\
+      `.${uid} td[data-sel]{box-shadow:inset 0 0 0 9999px rgba(16,124,65,.13)}`,\n\
+\n\
+\n\
+ \n\
+\n\
+      `.${uid} td[data-ref]{background-image:linear-gradient(rgba(37,99,235,.14),rgba(37,99,235,.14));` +\n\
+        `outline:1px dashed rgba(37,99,235,.85);outline-offset:-2px}`,\n\
+      `.${uid} td[data-cur]{outline:2px solid #107c41;outline-offset:-2px;position:relative;z-index:3}`,\n\
+      `.${uid} th[data-sel]{background:#d3e9dc;color:#0b5a2f;font-weight:600}`,\n\
+      `.${uid} td,.${uid} th{cursor:cell}`,\n\
+      `.${uid} td a{color:inherit;text-decoration:underline;cursor:pointer;pointer-events:auto}`,\n\
+      `.${uid} td.landed{outline:2px solid #c2410c;outline-offset:-2px;` +\n\
+        `box-shadow:inset 0 0 0 9999px rgba(253,224,71,.38);position:relative;z-index:4}`,\n\
+    ];\n\
+\n\
+    const used = new Set();\n\
+    for (const row of layout.rows) for (const c of row.cells) if (c.style != null) used.add(String(c.style));\n\
+    for (const s of used) {\n\
+      const css = this.styleCss(kit.cellStyle(xl, s));\n\
+      if (css) rules.push(`.${uid} td.s${s}{${css}}`);\n\
+    }\n\
+ \n\
+\n\
+\n\
+    const fired = new Set();\n\
+    for (const row of layout.rows) for (const c of row.cells) if (c.cf != null) fired.add(String(c.cf));\n\
+    for (const d of fired) {\n\
+ \n\
+ \n\
+      const css = this.styleCss(kit.dxfStyle(xl, d));\n\
+      if (css) rules.push(`.${uid} td.cf${d}{${css}}`);\n\
+    }\n\
+\n\
+    const esc = this.esc;\n\
+ \n\
+ \n\
+    const byCell = new Map();\n\
+    for (const p of (layout.drawings || [])) {\n\
+      const key = `${p.row}:${p.col}`;\n\
+      byCell.set(key, [...(byCell.get(key) || []), p]);\n\
+    }\n\
+    const cols = `<colgroup><col style=\"width:${gutter}px\">` +\n\
+      layout.cols.map(c => `<col style=\"width:${c.width}px\">`).join('') + '</colgroup>';\n\
+ \n\
+    const lvBtns = ol ? Array.from({ length: ol.levels + 1 }, (_, i) =>\n\
+      `<b class=\"xl-ol-lv\" data-ol=\"lv\" data-lv=\"${i + 1}\" style=\"left:${3 + i * 13}px\" data-title-tip=\"Show outline level ${i + 1}\">${i + 1}</b>`).join('') : '';\n\
+\n\
+ \n\
+\n\
+    const lane = (L) => 3 + (L - 1) * 14;\n\
+    const olMarks = (r) => {\n\
+      if (!ol) return '';\n\
+      let h = '';\n\
+      ol.groups.forEach((g, i) => {\n\
+        if (r >= g.r1 && r <= g.r2) {\n\
+          const end = ol.summaryBelow ? r === g.r2 : r === g.r1;\n\
+          h += `<i class=\"xl-ol-ln${end && !ol.summaryBelow ? ' up' : ''}\" style=\"left:${lane(g.level) + 5}px\"></i>`;\n\
+          if (end) h += `<i class=\"xl-ol-tk\" style=\"left:${lane(g.level) + 5}px\"></i>`;\n\
+        }\n\
+        if (r === g.summary) {\n\
+          h += `<b class=\"xl-ol-btn\" data-ol=\"${i}\" style=\"left:${lane(g.level)}px\" ` +\n\
+               `data-title-tip=\"${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}\">${g.collapsed ? '+' : '−'}</b>`;\n\
+        }\n\
+      });\n\
+      return h;\n\
+    };\n\
+    const head = `<thead><tr><th>${lvBtns}</th>` +\n\
+      layout.cols.map(c => `<th>${kit.colLetter(c.index)}</th>`).join('') + '</tr></thead>';\n\
+\n\
+ \n\
+ \n\
+ \n\
+    const fxAt = new Map((sheet.rows || []).map(r => [r.row, r.formulas]));\n\
+    let top = 20;\n\
+    const body = layout.rows.map(row => {\n\
+      const stickyRow = freeze?.y && row.row <= freeze.y;\n\
+      const rowTop = stickyRow ? top : null;\n\
+      if (stickyRow && !row.hidden) top += row.height;\n\
+\n\
+ \n\
+\n\
+      const crossed = new Set();\n\
+      for (const c of row.cells) {\n\
+        if (!(c.spillLeft || c.spillRight)) continue;\n\
+        const st = kit.cellStyle(xl, c.style);\n\
+        const w = (i) => layout.cols[i]?.width || 0;\n\
+        const over = Math.max(0, this.textWidth(c.text, st) - Math.max(0, w(c.col) - this.SHEET_PAD_X * 2));\n\
+        const half = st?.align === 'center' || st?.align === 'centerContinuous' ? over / 2 : over;\n\
+        for (let k = c.col, rem = c.spillRight ? half : 0; rem > 0 && k < c.col + c.spillRight; k++) {\n\
+          crossed.add(k); rem -= w(k + 1);\n\
+        }\n\
+        for (let k = c.col - 1, rem = c.spillLeft ? half : 0; rem > 0 && k >= c.col - c.spillLeft; k--) {\n\
+          crossed.add(k); rem -= w(k);\n\
+        }\n\
+      }\n\
+      const cells = row.cells.map(c => {\n\
+        const classes = [];\n\
+        if (c.numeric) classes.push('n');\n\
+        if (crossed.has(c.col)) classes.push('xg');\n\
+        if (c.style != null) classes.push('s' + c.style);\n\
+        if (c.cf != null) classes.push('cf' + c.cf);\n\
+        if (c.tableRole) classes.push(c.tableRole);\n\
+        if (c.pvtRole) classes.push(c.pvtRole);\n\
+\n\
+ \n\
+ \n\
+        if (c.note) classes.push(c.note.kind === 'comment' ? 'note cmt'\n\
+                                 : c.note.options ? 'dv' : 'note');\n\
+        const pics = byCell.get(`${row.row}:${c.col}`);\n\
+        if (pics) classes.push('img');\n\
+        const stick = [];\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+        const spills = c.spillLeft || c.spillRight ? 1 : 0;\n\
+        if (stickyRow) stick.push(`position:sticky;top:${rowTop}px;z-index:${3 + spills}`);\n\
+        else if (freeze?.x && c.col < freeze.x) stick.push(`position:sticky;left:${lefts[c.col]}px;z-index:${1 + spills}`);\n\
+ \n\
+ \n\
+        if (stick.length && !this.safeColor(kit.cellStyle(xl, c.style)?.fill)) stick.push('background:#fff');\n\
+        const span = (c.colSpan > 1 ? ` colspan=\"${c.colSpan}\"` : '') +\n\
+                     (c.rowSpan > 1 ? ` rowspan=\"${c.rowSpan}\"` : '');\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+        const author = c.note?.comment?.author || '';\n\
+        const lead = c.note?.comment ? (author && author + ':') : (c.note?.title || '');\n\
+        const lines = [];\n\
+        if (c.note?.comment?.text) lines.push(c.note.comment.text);\n\
+        if (c.note) {\n\
+ \n\
+\n\
+          const instr = c.note.comment\n\
+            ? [c.note.title, c.note.prompt].filter(Boolean).join(': ')\n\
+            : (c.note.prompt || '');\n\
+          if (instr) lines.push(instr);\n\
+          if (c.note.options) {\n\
+            const shown = c.note.options.slice(0, 40);\n\
+            lines.push('One of: ' + shown.join(', ') +\n\
+              (c.note.options.length > shown.length ? `, and ${c.note.options.length - shown.length} more` : ''));\n\
+          }\n\
+        }\n\
+ \n\
+\n\
+\n\
+        const title = (lines.length || lead)\n\
+          ? ` data-title-tip-look=\"excel\"` +\n\
+            (lead ? ` data-title-tip-lead=\"${esc(lead)}\"` : '') +\n\
+            ` data-title-tip=\"${esc(lines.join('\\n\\n'))}\"` : '';\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+        let text = esc(c.text);\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+        if (c.link) {\n\
+          const tip = c.link.tooltip ? ` data-title-tip=\"${esc(c.link.tooltip)}\"` : '';\n\
+          const href = /^(https?:|mailto:)/i.test(c.link.href || '') ? c.link.href : null;\n\
+          if (href) text = `<a href=\"${esc(href)}\" target=\"_blank\" rel=\"noopener\"${tip}>${text || esc(href)}</a>`;\n\
+ \n\
+\n\
+ \n\
+          const place = (c.link.location || (/^#./.test(c.link.href || '') ? c.link.href : '')).replace(/^#/, '') || null;\n\
+          if (!href && place) text = `<a href=\"#\" data-goto=\"${esc(place)}\"${tip}>${text}</a>`;\n\
+        }\n\
+        if (c.hasHierarchyToggle) {\n\
+          text = `<span class=\"xl-toggle\">−</span>` + text;\n\
+        }\n\
+        if (c.hasFilter) {\n\
+          text = text + `<span class=\"xl-caret\">▾</span>`;\n\
+        }\n\
+        let cellStyle = stick.join(';');\n\
+        const st = kit.cellStyle(xl, c.style);\n\
+        const centred = st?.align === 'center' || st?.align === 'centerContinuous';\n\
+        if (centred && (c.spillLeft || c.spillRight)) {\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+          const px = (from, count) => layout.cols.slice(from, from + count)\n\
+            .reduce((a, col) => a + col.width, 0);\n\
+          const inner = Math.max(0, (layout.cols[c.col]?.width || 0) - this.SHEET_PAD_X * 2);\n\
+          const over = Math.max(0, this.textWidth(c.text, st) - inner) / 2;\n\
+          const reach = Math.min(over, px(c.col - c.spillLeft, c.spillLeft), px(c.col + 1, c.spillRight));\n\
+          if (reach > 0) {\n\
+            const ext = Math.ceil(reach);\n\
+            cellStyle += (cellStyle ? ';' : '') + 'overflow:visible';\n\
+            text = `<span style=\"display:inline-block;width:${inner + ext * 2}px;` +\n\
+                   `margin-left:-${ext}px;margin-right:-${ext}px;overflow:hidden;pointer-events:none\">${text}</span>`;\n\
+          }\n\
+        } else if (c.spillLeft || c.spillRight) {\n\
+          const px = (from, count) => layout.cols.slice(from, from + count)\n\
+            .reduce((a, col) => a + col.width, 0);\n\
+          const own = layout.cols[c.col]?.width || 0;\n\
+          const leftPx = px(c.col - c.spillLeft, c.spillLeft);\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+          const runPx = Math.max(0, leftPx + own + px(c.col + 1, c.spillRight) - this.SHEET_PAD_X * 2);\n\
+          cellStyle += (cellStyle ? ';' : '') + 'overflow:visible';\n\
+          text = `<span style=\"display:inline-block;width:${runPx}px;` +\n\
+                 `${leftPx ? `margin-left:-${leftPx}px;` : ''}overflow:hidden;pointer-events:none\">${text}</span>`;\n\
+        }\n\
+        const imgs = (pics || []).map(p => {\n\
+          if (p.chart) {\n\
+ \n\
+            const svg = window.xlsxChartKit?.renderSvg?.(p.chart, p.width, p.height) ??\n\
+              '<div class=\"w-full h-full grid place-items-center border border-base-300 bg-base-100 text-xs text-base-content/60\">Chart preview unavailable</div>';\n\
+            return `<div class=\"xl-chart-container\" style=\"left:${p.dx}px;top:${p.dy}px;width:${p.width}px;height:${p.height}px\">${svg}</div>`;\n\
+          }\n\
+          return `<img src=\"${esc(p.src)}\" alt=\"${esc(p.name)}\" loading=\"lazy\" ` +\n\
+                 `style=\"left:${p.dx}px;top:${p.dy}px;width:${p.width}px;height:${p.height}px\">`;\n\
+        }).join('');\n\
+\n\
+ \n\
+ \n\
+        const at = ` data-c=\"${kit.colLetter(c.col)}${row.row}\"` + (fxAt.get(row.row)?.[c.col] ? ' data-fx' : '');\n\
+        return `<td${span}${at}${classes.length ? ` class=\"${classes.join(' ')}\"` : ''}` +\n\
+               `${cellStyle ? ` style=\"${cellStyle}\"` : ''}${title}>${text}${imgs}</td>`;\n\
+      }).join('');\n\
+ \n\
+ \n\
+ \n\
+\n\
+      const rowStick = stickyRow ? ` style=\"position:sticky;top:${rowTop}px;z-index:25\"` : '';\n\
+      const num = ol ? `<span class=\"xl-rn\">${row.row}</span>${olMarks(row.row)}` : row.row;\n\
+      return `<tr style=\"height:${row.height}px\"${row.hidden ? ' class=\"xl-ol-hid\"' : ''}>` +\n\
+             `<th${rowStick} data-r=\"${row.row}\">${num}</th>${cells}</tr>`;\n\
+    }).join('');\n\
+\n\
+    const width = gutter + layout.cols.reduce((a, c) => a + c.width, 0);\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+    wrap.innerHTML = `<style>${rules.join('')}</style>` +\n\
+      `<table class=\"${uid}\" style=\"width:${width}px\">${cols}${head}<tbody>${body}</tbody></table>` +\n\
+      (layout.truncated\n\
+        ? `<div class=\"p-3 text-xs text-base-content/60 border-t border-base-300 bg-base-100\">` +\n\
+          `Drawn to row ${esc(layout.truncated.fromRow - 1)} of ${esc(layout.truncated.lastRow)}. ` +\n\
+          `A sheet this size is faster to read in the Grid, which pages instead of drawing every cell.</div>`\n\
+        : '');\n\
+    if (ol) this.wireOutline(wrap.querySelector('table'), ol);\n\
+ \n\
+ \n\
+    wrap.__layout = layout;\n\
+    return wrap;\n\
+  },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  wireOutline(table, ol) {\n\
+    if (!table) return;\n\
+    const groups = ol.groups.map(g => ({ ...g }));\n\
+    const rows = [...table.querySelectorAll('tbody tr')]\n\
+      .map(tr => ({ tr, r: Number(tr.firstElementChild?.dataset.r) }))\n\
+      .filter(x => groups.some(g => x.r >= g.r1 && x.r <= g.r2));\n\
+    const btns = [...table.querySelectorAll('.xl-ol-btn')];\n\
+    const apply = () => {\n\
+      for (const { tr, r } of rows) {\n\
+        tr.classList.toggle('xl-ol-hid', groups.some(g => g.collapsed && r >= g.r1 && r <= g.r2));\n\
+      }\n\
+      for (const b of btns) {\n\
+        const g = groups[Number(b.dataset.ol)];\n\
+        b.textContent = g.collapsed ? '+' : '−';\n\
+        b.dataset.titleTip = `${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}`;\n\
+      }\n\
+    };\n\
+    for (const t of ['pointerdown', 'mousedown', 'dblclick']) table.addEventListener(t, (e) => {\n\
+      if (e.target instanceof Element && e.target.closest('[data-ol]')) { e.stopPropagation(); e.preventDefault(); }\n\
+    });\n\
+    table.addEventListener('click', (e) => {\n\
+      const b = e.target instanceof Element ? e.target.closest('[data-ol]') : null;\n\
+      if (!b) return;\n\
+      e.stopPropagation();\n\
+      if (b.dataset.ol === 'lv') {\n\
+        const k = Number(b.dataset.lv);\n\
+        for (const g of groups) g.collapsed = g.level >= k;\n\
+      } else {\n\
+        const g = groups[Number(b.dataset.ol)];\n\
+        g.collapsed = !g.collapsed;\n\
+      }\n\
+      apply();\n\
+    });\n\
+    table.__olReveal = (el) => {\n\
+      const r = Number(el.closest('tr')?.firstElementChild?.dataset.r);\n\
+      let changed = false;\n\
+      for (const g of groups) if (g.collapsed && r >= g.r1 && r <= g.r2) { g.collapsed = false; changed = true; }\n\
+      if (changed) apply();\n\
+    };\n\
+  },\n\
+});\n\
+",
+  "lib/kits/viewer-sheet-select.js": " \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+window.ViewerSheetSelect = (ViewRegistry) => ({\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  sheetEdge(n, i, d, filled) {\n\
+    const j = i + d;\n\
+    if (i < 0 || j < 0 || j >= n) return Math.max(0, Math.min(i, n - 1));\n\
+    if (filled(i) && filled(j)) {\n\
+      let k = j;\n\
+      while (k + d >= 0 && k + d < n && filled(k + d)) k += d;\n\
+      return k;\n\
+    }\n\
+    for (let k = j; k >= 0 && k < n; k += d) if (filled(k)) return k;\n\
+    return d > 0 ? n - 1 : 0;\n\
+  },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  mountSheetSelect(root, pane, ctx, onChange, opts = {}) {\n\
+    const kit = window.xlsxKit;\n\
+\n\
+ \n\
+    const FACTS_CELL = ['Shown', 'Stored', 'Format', 'Merged'];\n\
+    const FACTS_RANGE = ['Size', 'Count', 'Average', 'Sum'];\n\
+    const NOTES = ['Comment', 'Instruction', 'Choices'];\n\
+    const FACTS = [...FACTS_CELL, ...FACTS_RANGE, ...NOTES];\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+    const band = document.createElement('div');\n\
+    band.setAttribute('data-sheet', 'inspect');\n\
+\n\
+\n\
+ \n\
+    band.className = 'group grid shrink-0 grid-cols-[4.5rem_auto_minmax(0,1fr)_auto] items-center gap-x-1.5 ' +\n\
+      'border-b border-base-300 bg-base-200 px-2 py-1 text-sm sm:grid-cols-[7rem_auto_minmax(0,1fr)_auto]';\n\
+    const fact = (k) => `<span data-f=\"${k}\" class=\"mr-3\"><span class=\"text-base-content/40\">${k}</span> <span class=\"font-mono\"></span></span>`;\n\
+    const note = (k) => `<span data-f=\"${k}\" class=\"mr-3\"><span class=\"text-base-content/40\">${k}</span> <span class=\"text-base-content/80\"></span></span>`;\n\
+    const btn = (k, icon, tip) => `<button type=\"button\" data-b=\"${k}\" class=\"btn btn-ghost btn-xs btn-square shrink-0 aria-pressed:bg-base-300\" ` +\n\
+      `aria-label=\"${tip}\" data-title-tip=\"${tip}\">${icon}</button>`;\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+    band.innerHTML =\n\
+      `<div class=\"flex h-6 items-center rounded-sm border border-base-300 bg-base-100 px-1.5 font-mono text-xs\">` +\n\
+        `<span data-f=\"at\" class=\"truncate\"></span></div>` +\n\
+      `<span class=\"px-1 font-serif text-base italic text-base-content/50\" aria-hidden=\"true\">fx</span>` +\n\
+      `<div class=\"flex min-h-6 min-w-0 items-center rounded-sm border border-base-300 bg-base-100 px-2 group-data-[open]:py-0.5\">` +\n\
+        `<span data-f=\"formula\" class=\"min-w-0 truncate font-mono text-[13px] group-data-[open]:whitespace-normal group-data-[open]:break-all\"></span>` +\n\
+        `<span data-f=\"value\" class=\"min-w-0 truncate group-data-[open]:whitespace-normal group-data-[open]:break-words\"></span>` +\n\
+ \n\
+ \n\
+\n\
+ \n\
+        `<span data-f=\"sum\" class=\"ml-auto max-w-[40%] shrink-0 truncate pl-2 font-mono text-xs text-base-content/50 sm:max-w-[60%]\"></span>` +\n\
+        `<i data-f=\"mark\" class=\"ph ph-chat-text shrink-0 pl-1 text-sm text-base-content/50\" hidden></i></div>` +\n\
+      `<span class=\"flex items-center gap-0.5\">` +\n\
+        btn('more', '<i class=\"ph ph-caret-down text-base group-data-[open]:rotate-180\"></i>', 'Show all of what the cell says') +\n\
+        btn('copy', '<i class=\"ph ph-copy text-base\"></i><i class=\"ph ph-check text-base text-success\" hidden></i>' +\n\
+          '<i class=\"ph ph-warning text-base text-error\" hidden></i>', 'Copy values or formulas') +\n\
+        btn('fx', '<i class=\"ph ph-highlighter text-base\"></i>', 'Tint the cells that hold a formula') +\n\
+      `</span>` +\n\
+      `<div data-f=\"facts\" class=\"col-start-3 col-span-2 hidden pt-0.5 text-xs text-base-content/60 group-data-[open]:block\">` +\n\
+        FACTS_CELL.map(fact).join('') + FACTS_RANGE.map(fact).join('') + NOTES.map(note).join('') +\n\
+      `</div>`;\n\
+    root.prepend(band);\n\
+    const copyBtn = band.querySelector('[data-b=\"copy\"]');\n\
+    const [iconCopy, iconOk, iconFail] = copyBtn.querySelectorAll('i');\n\
+ \n\
+\n\
+    const fxBtn = band.querySelector('[data-b=\"fx\"]');\n\
+    fxBtn.addEventListener('click', () => {\n\
+      const on = !pane.hasAttribute('data-show-fx');\n\
+      pane.toggleAttribute('data-show-fx', on);\n\
+      fxBtn.setAttribute('aria-pressed', String(on));\n\
+    });\n\
+    const moreBtn = band.querySelector('[data-b=\"more\"]');\n\
+    moreBtn.addEventListener('click', () => {\n\
+      const on = !band.hasAttribute('data-open');\n\
+      band.toggleAttribute('data-open', on);\n\
+      moreBtn.setAttribute('aria-pressed', String(on));\n\
+    });\n\
+    const slot = Object.fromEntries([...band.querySelectorAll('[data-f]')].map(el => [el.getAttribute('data-f'), el]));\n\
+\n\
+ \n\
+    const put = (k, v) => {\n\
+      const el = slot[k], has = v != null && v !== '';\n\
+      el.hidden = !has;\n\
+      if (!has) return;\n\
+      (el.matches('[data-f=\"at\"],[data-f=\"formula\"],[data-f=\"value\"],[data-f=\"sum\"]') ? el : el.lastElementChild).textContent = String(v);\n\
+    };\n\
+\n\
+    let index = null, rowsBy = null, cellsBy = null, byPos = null;\n\
+    let anchor = null, focus = null, mode = 'cell';\n\
+    let painted = new Set(), lit = new Set(), cur = null;\n\
+ \n\
+\n\
+ \n\
+    let reads = [], tinted = new Set();\n\
+\n\
+    const parse = (a) => { const m = /^[A-Z]+(\\d+)$/.exec(a || ''); return m ? { r: +m[1], c: kit.colIndex(a) } : null; };\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+    const build = () => {\n\
+      if (index) return;\n\
+      index = [];\n\
+      for (const td of pane.querySelectorAll('td[data-c]')) {\n\
+        td._x_ignoreMutationObserver = true;\n\
+        const p = parse(td.getAttribute('data-c'));\n\
+        if (p) index.push({ td, r: p.r, c: p.c, r2: p.r + (td.rowSpan || 1) - 1, c2: p.c + (td.colSpan || 1) - 1 });\n\
+      }\n\
+      for (const th of pane.querySelectorAll('th')) th._x_ignoreMutationObserver = true;\n\
+      const { s, layout } = ctx();\n\
+      rowsBy = new Map((s?.rows || []).map(r => [r.row, r]));\n\
+      cellsBy = new Map();\n\
+      for (const row of layout?.rows || []) for (const c of row.cells) cellsBy.set(`${row.row}:${c.col}`, c);\n\
+      byPos = new Map(index.map(x => [`${x.r}:${x.c}`, x]));\n\
+    };\n\
+\n\
+\n\
+    const rowsShown = () => [...pane.querySelectorAll('tbody tr:not(.xl-ol-hid) > th')].map(th => Number(th.dataset.r ?? th.textContent));\n\
+    const colsShown = () => (ctx().layout?.cols || []).filter(c => c.width).map(c => c.index);\n\
+\n\
+    const cellAt = (r, c) => {\n\
+      const hit = byPos.get(`${r}:${c}`);\n\
+      if (hit) return hit;\n\
+      const m = (ctx().s?.merges || []).find(x => r >= x.r1 && r <= x.r2 && c >= x.c1 && c <= x.c2);\n\
+      return m ? byPos.get(`${m.r1}:${m.c1}`) || null : null;\n\
+    };\n\
+    const drawn = () => {\n\
+      const rows = ctx().layout?.rows || [];\n\
+      return { r1: rows[0]?.row || 1, r2: rows[rows.length - 1]?.row || 1, c2: Math.max(0, ctx().layout?.maxCol ?? 0) };\n\
+    };\n\
+ \n\
+ \n\
+    const rect = () => {\n\
+      if (!anchor) return null;\n\
+      const d = drawn();\n\
+      let r1 = Math.min(anchor.r, focus.r), r2 = Math.max(anchor.r2 ?? anchor.r, focus.r2 ?? focus.r);\n\
+      let c1 = Math.min(anchor.c, focus.c), c2 = Math.max(anchor.c2 ?? anchor.c, focus.c2 ?? focus.c);\n\
+      if (mode === 'row' || mode === 'all') { c1 = 0; c2 = d.c2; }\n\
+      if (mode === 'col' || mode === 'all') { r1 = d.r1; r2 = d.r2; }\n\
+      for (let grew = true; grew;) {\n\
+        grew = false;\n\
+        for (const m of ctx().s?.merges || []) {\n\
+          if (m.r2 < r1 || m.r1 > r2 || m.c2 < c1 || m.c1 > c2) continue;\n\
+          if (m.r1 < r1) { r1 = m.r1; grew = true; }\n\
+          if (m.r2 > r2) { r2 = m.r2; grew = true; }\n\
+          if (m.c1 < c1) { c1 = m.c1; grew = true; }\n\
+          if (m.c2 > c2) { c2 = m.c2; grew = true; }\n\
+        }\n\
+      }\n\
+      return { r1, r2, c1, c2 };\n\
+    };\n\
+    const addr = (r, c) => kit.colLetter(c) + r;\n\
+    const span = (q) => q.r1 === q.r2 && q.c1 === q.c2 ? addr(q.r1, q.c1) : `${addr(q.r1, q.c1)}:${addr(q.r2, q.c2)}`;\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+    const range = () => {\n\
+      const q = rect();\n\
+      if (!q) return null;\n\
+      return {\n\
+        sheet: ctx().name || ctx().s?.name || '',\n\
+        r1: q.r1, c1: q.c1, r2: q.r2, c2: q.c2,\n\
+        address: span(q),\n\
+        active: addr(anchor.r, anchor.c),\n\
+        kind: mode,\n\
+      };\n\
+    };\n\
+\n\
+    const paint = () => {\n\
+      const q = rect();\n\
+      const next = new Set(), nextLit = new Set();\n\
+      if (q) {\n\
+        for (const x of index) if (x.r <= q.r2 && x.r2 >= q.r1 && x.c <= q.c2 && x.c2 >= q.c1) next.add(x.td);\n\
+ \n\
+ \n\
+ \n\
+        const heads = pane.querySelectorAll('thead th');\n\
+        if (mode !== 'row') for (let c = q.c1; c <= q.c2; c++) if (heads[c + 1]) nextLit.add(heads[c + 1]);\n\
+        if (mode !== 'col') for (const th of pane.querySelectorAll('tbody th')) {\n\
+          const n = Number(th.dataset.r ?? th.textContent);\n\
+          if (n >= q.r1 && n <= q.r2) nextLit.add(th);\n\
+        }\n\
+      }\n\
+      for (const el of painted) if (!next.has(el)) el.removeAttribute('data-sel');\n\
+      for (const el of next) if (!painted.has(el)) el.setAttribute('data-sel', '');\n\
+      for (const el of lit) if (!nextLit.has(el)) el.removeAttribute('data-sel');\n\
+      for (const el of nextLit) if (!lit.has(el)) el.setAttribute('data-sel', '');\n\
+      painted = next; lit = nextLit;\n\
+      cur?.removeAttribute('data-cur');\n\
+      cur = anchor?.td || null;\n\
+      cur?.setAttribute('data-cur', '');\n\
+      root.toggleAttribute('data-owns-arrows', !!anchor);\n\
+      inspect(q);\n\
+      precedents(q);\n\
+      onChange?.(range());\n\
+    };\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+    const precedents = (q) => {\n\
+      reads = [];\n\
+      const next = new Set();\n\
+      const one = q && anchor && (mode === 'cell') && (\n\
+        (q.r1 === q.r2 && q.c1 === q.c2) ||\n\
+        (ctx().s?.merges || []).some(m => m.r1 === q.r1 && m.c1 === q.c1 && m.r2 === q.r2 && m.c2 === q.c2));\n\
+      if (one && kit.cellRefs) {\n\
+        const { s, xl, name } = ctx();\n\
+        const text = kit.formulaFor(s, rowsBy.get(anchor.r), anchor.c);\n\
+        if (text) reads = kit.cellRefs(text, { names: xl?.definedNames || [], local: s?.index });\n\
+        const here = ViewRegistry.normText(name || s?.name || '');\n\
+        for (const ref of reads) {\n\
+          if (ref.external != null || (ref.sheet && ViewRegistry.normText(ref.sheet) !== here)) continue;\n\
+          for (const x of index) if (x.r <= ref.r2 && x.r2 >= ref.r1 && x.c <= ref.c2 && x.c2 >= ref.c1) next.add(x.td);\n\
+        }\n\
+      }\n\
+      for (const el of tinted) if (!next.has(el)) el.removeAttribute('data-ref');\n\
+      for (const el of next) if (!tinted.has(el)) el.setAttribute('data-ref', '');\n\
+      tinted = next;\n\
+    };\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+    const inspect = (q) => {\n\
+      copyBtn.disabled = !q;\n\
+      if (!q) {\n\
+        for (const k of ['at', 'formula', 'value', 'sum', ...FACTS]) put(k, '');\n\
+        slot.mark.hidden = true;\n\
+        return;\n\
+      }\n\
+      const { s, xl } = ctx();\n\
+      const merge = (s?.merges || []).find(m => m.r1 === q.r1 && m.c1 === q.c1 && m.r2 === q.r2 && m.c2 === q.c2);\n\
+      const one = merge || (q.r1 === q.r2 && q.c1 === q.c2);\n\
+      const ar = one ? q.r1 : anchor.r, ac = one ? q.c1 : anchor.c;\n\
+      const row = rowsBy.get(ar), cell = cellsBy.get(`${ar}:${ac}`);\n\
+      const formula = kit.formulaText(s, row, ac);\n\
+      const shown = cell?.text ?? '';\n\
+      put('at', span(q));\n\
+      put('formula', formula);\n\
+      put('value', formula ? '' : shown);\n\
+      for (const k of FACTS) put(k, '');\n\
+      if (one) {\n\
+        const raw = row?.cells?.[ac];\n\
+        const fmt = kit.cellFormat(xl, row?.styles?.[ac]);\n\
+        const n = cell?.note;\n\
+        put('Shown', formula ? shown : '');\n\
+        put('Stored', raw != null && String(raw) !== shown ? String(raw) : '');\n\
+        put('Format', fmt?.code && fmt.code !== 'General' ? fmt.code : '');\n\
+        put('Merged', merge ? span(q) : '');\n\
+        put('Comment', n?.comment ? [n.comment.author, n.comment.text].filter(Boolean).join(': ') : '');\n\
+        put('Instruction', [n?.title, n?.prompt].filter(Boolean).join(': '));\n\
+        put('Choices', n?.options ? n.options.join(', ') : '');\n\
+        put('sum', formula ? (shown && '= ' + shown) : (raw != null && String(raw) !== shown ? 'stored ' + raw : ''));\n\
+        slot.mark.hidden = !n;\n\
+        return;\n\
+      }\n\
+      slot.mark.hidden = true;\n\
+      let count = 0, nums = 0, sum = 0;\n\
+      for (const r of ctx().layout?.rows || []) {\n\
+        if (r.row < q.r1 || r.row > q.r2) continue;\n\
+        const src = rowsBy.get(r.row);\n\
+        for (let c = q.c1; c <= q.c2; c++) {\n\
+          const v = src?.cells?.[c];\n\
+          if (v == null || v === '') continue;\n\
+          count++;\n\
+          if (cellsBy.get(`${r.row}:${c}`)?.numeric) { nums++; sum += Number(v); }\n\
+        }\n\
+      }\n\
+\n\
+ \n\
+      const fig = (n) => n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 100 ? 2 : 6 });\n\
+      const size = `${q.r2 - q.r1 + 1}R × ${q.c2 - q.c1 + 1}C`;\n\
+      put('Size', size);\n\
+      put('Count', count);\n\
+      put('Average', nums ? (sum / nums).toLocaleString(undefined, { maximumFractionDigits: 2 }) : '');\n\
+      put('Sum', nums ? fig(sum) : '');\n\
+      put('sum', [size, 'Count ' + count, nums ? 'Sum ' + fig(sum) : ''].filter(Boolean).join(' · '));\n\
+    };\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+    const tsv = (formulas) => {\n\
+      const q = rect();\n\
+      if (!q) return '';\n\
+      const s = ctx().s;\n\
+      const quote = (t) => /[\\t\\n\"]/.test(t) ? '\"' + t.replace(/\"/g, '\"\"') + '\"' : t;\n\
+      const lines = [];\n\
+      for (const row of ctx().layout?.rows || []) {\n\
+        if (row.row < q.r1 || row.row > q.r2) continue;\n\
+        const src = rowsBy.get(row.row);\n\
+        const out = [];\n\
+        for (let c = q.c1; c <= q.c2; c++) {\n\
+          const shown = cellsBy.get(`${row.row}:${c}`)?.text ?? '';\n\
+          out.push(quote((formulas && src && kit.formulaFor(s, src, c)) || shown));\n\
+        }\n\
+        lines.push(out.join('\\t'));\n\
+      }\n\
+      return lines.join('\\n');\n\
+    };\n\
+    const copy = async (formulas) => {\n\
+      const text = tsv(formulas), ok = !!text && await window.copy.text(text);\n\
+      iconCopy.hidden = true; iconOk.hidden = !ok; iconFail.hidden = ok;\n\
+      setTimeout(() => { iconCopy.hidden = false; iconOk.hidden = iconFail.hidden = true; }, 1200);\n\
+      return ok;\n\
+    };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+    if (!window.rowMenu) ViewRegistry.loadLib?.('kits/row-menu.js')?.catch?.(() => {});\n\
+    const hasFormulas = () => {\n\
+      const q = rect();\n\
+      if (!q) return false;\n\
+      for (let r = q.r1; r <= q.r2; r++) {\n\
+        const f = rowsBy.get(r)?.formulas;\n\
+        if (f) for (let c = q.c1; c <= q.c2; c++) if (f[c]) return true;\n\
+      }\n\
+      return false;\n\
+    };\n\
+    const menu = (x, y) => {\n\
+      if (!anchor) return false;\n\
+      if (!window.rowMenu?.open) return false;\n\
+      const done = (ok) => (ok ? 'Copied' : 'Copy failed');\n\
+ \n\
+ \n\
+ \n\
+\n\
+      const here = reads.filter(r => r.external == null);\n\
+      const follow = opts.follow && here.length ? [\n\
+        { heading: 'Follow reference' },\n\
+        ...here.map(r => ({\n\
+          label: r.name ? `${r.text} (${r.sheet ? r.sheet + '!' : ''}${r.address})` : r.text,\n\
+          icon: 'ph-arrow-bend-down-right',\n\
+          run: () => { opts.follow(r); },\n\
+        })),\n\
+      ] : [];\n\
+      window.rowMenu.open({ x, y, square: true, items: [\n\
+        ...(follow.length ? [{ heading: 'Copy' }] : []),\n\
+        { label: 'Copy values', icon: 'ph-copy', run: () => copy(false).then(done) },\n\
+        ...(hasFormulas() ? [{ label: 'Copy with formulas', icon: 'ph-function', run: () => copy(true).then(done) }] : []),\n\
+\n\
+ \n\
+        ...(opts.more ? opts.more(range()) || [] : []),\n\
+        ...follow,\n\
+      ] });\n\
+      return true;\n\
+    };\n\
+    copyBtn.addEventListener('click', () => {\n\
+      const r = copyBtn.getBoundingClientRect();\n\
+      if (!menu(r.left, r.bottom + 4)) copy(false);\n\
+    });\n\
+\n\
+ \n\
+    pane.addEventListener('contextmenu', (e) => {\n\
+      const cell = cellOf(e.target);\n\
+      if (!cell) return;\n\
+      build();\n\
+      if (cell.tagName === 'TD') {\n\
+        const p = parse(cell.getAttribute('data-c')), q = rect();\n\
+        if (!q || p.r < q.r1 || p.r > q.r2 || p.c < q.c1 || p.c > q.c2) pick(cell, false);\n\
+      }\n\
+      if (menu(e.clientX, e.clientY)) e.preventDefault();\n\
+    });\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+    const pick = (cell, ext) => {\n\
+      ext = ext && anchor;\n\
+      const header = cell.tagName === 'TH';\n\
+      if (!header && ext && (mode === 'row' || mode === 'col')) {\n\
+        const p = parse(cell.getAttribute('data-c'));\n\
+        focus = mode === 'row' ? { r: p.r, c: 0 } : { r: 1, c: p.c };\n\
+      } else if (!header) {\n\
+        const p = parse(cell.getAttribute('data-c'));\n\
+        const at = { td: cell, r: p.r, c: p.c, r2: p.r + (cell.rowSpan || 1) - 1, c2: p.c + (cell.colSpan || 1) - 1 };\n\
+        if (ext && mode === 'cell') focus = at;\n\
+        else { anchor = focus = at; mode = 'cell'; }\n\
+      } else if (cell.closest('thead')) {\n\
+        const i = [...cell.parentElement.children].indexOf(cell) - 1;\n\
+        const at = i < 0 ? { r: 1, c: 0 } : { r: 1, c: i };\n\
+        if (i < 0) { anchor = focus = at; mode = 'all'; }\n\
+        else if (ext && mode === 'col') focus = at;\n\
+        else if (ext && mode === 'cell') return;\n\
+        else { anchor = focus = at; mode = 'col'; }\n\
+      } else {\n\
+        const at = { r: Number(cell.dataset.r ?? cell.textContent), c: 0 };\n\
+        if (ext && mode === 'row') focus = at;\n\
+        else if (ext && mode === 'cell') return;\n\
+        else { anchor = focus = at; mode = 'row'; }\n\
+      }\n\
+      paint();\n\
+      if (!pane.contains(document.activeElement)) pane.focus({ preventScroll: true });\n\
+    };\n\
+    const cellOf = (t) => {\n\
+      const cell = t instanceof Element && !t.closest('a, [data-ol]') ? t.closest('td[data-c], th') : null;\n\
+      return cell && pane.contains(cell) ? cell : null;\n\
+    };\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+    const picOf = (t) => t instanceof Element ? t.closest('td.img > img, td.img > .xl-chart-container') : null;\n\
+    let picked = null;\n\
+    const putDown = () => { picked?.removeAttribute('data-picked'); picked = null; };\n\
+    pane.addEventListener('pointerdown', (e) => {\n\
+      const pic = picOf(e.target);\n\
+      if (!pic) { putDown(); return; }\n\
+      e.stopPropagation(); e.preventDefault();\n\
+      if (picked !== pic) { putDown(); picked = pic; pic.setAttribute('data-picked', ''); }\n\
+      if (e.pointerType === 'touch') return;\n\
+      const x0 = e.clientX, y0 = e.clientY;\n\
+      const [tx, ty] = (pic.dataset.at || '0,0').split(',').map(Number);\n\
+      pic.setPointerCapture?.(e.pointerId);\n\
+      const move = (m) => {\n\
+        const x = tx + m.clientX - x0, y = ty + m.clientY - y0;\n\
+        pic.dataset.at = `${x},${y}`;\n\
+        pic.style.translate = `${x}px ${y}px`;\n\
+      };\n\
+      const up = () => ['pointermove', 'pointerup', 'pointercancel']\n\
+        .forEach((t, i) => pic.removeEventListener(t, i ? up : move));\n\
+      pic.addEventListener('pointermove', move);\n\
+      pic.addEventListener('pointerup', up);\n\
+      pic.addEventListener('pointercancel', up);\n\
+    }, true);\n\
+    for (const t of ['mousedown', 'click', 'dragstart']) pane.addEventListener(t, (e) => {\n\
+      if (!picOf(e.target)) return;\n\
+      e.stopPropagation();\n\
+      if (t === 'dragstart') e.preventDefault();\n\
+    }, true);\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+    let drag = null;\n\
+    const under = (x, y) => {\n\
+ \n\
+ \n\
+      const box = pane.getBoundingClientRect();\n\
+      const top = pane.querySelector('thead')?.getBoundingClientRect().bottom ?? box.top;\n\
+      const left = pane.querySelector('tbody th')?.getBoundingClientRect().right ?? box.left;\n\
+      const cx = Math.min(Math.max(x, left + 2), box.left + pane.clientWidth - 2);\n\
+      const cy = Math.min(Math.max(y, top + 2), box.top + pane.clientHeight - 2);\n\
+      return cellOf(document.elementFromPoint(cx, cy));\n\
+    };\n\
+    const follow = () => {\n\
+      if (!drag) return;\n\
+      const box = pane.getBoundingClientRect();\n\
+      const edge = (v, lo, hi) => (v < lo ? v - lo : v > hi ? v - hi : 0);\n\
+      const dx = edge(drag.x, box.left, box.left + pane.clientWidth);\n\
+      const dy = edge(drag.y, box.top, box.top + pane.clientHeight);\n\
+      if (dx || dy) {\n\
+        pane.scrollLeft += Math.max(-40, Math.min(40, dx));\n\
+        pane.scrollTop += Math.max(-40, Math.min(40, dy));\n\
+        const cell = under(drag.x, drag.y);\n\
+        if (cell && cell !== drag.last) { drag.last = cell; pick(cell, true); }\n\
+      }\n\
+      drag.raf = requestAnimationFrame(follow);\n\
+    };\n\
+    const onMove = (e) => {\n\
+      if (!drag) return;\n\
+      drag.x = e.clientX; drag.y = e.clientY;\n\
+      const cell = under(e.clientX, e.clientY);\n\
+      if (cell && cell !== drag.last) { drag.last = cell; drag.moved = true; pick(cell, true); }\n\
+    };\n\
+    const onUp = () => {\n\
+      if (!drag) return;\n\
+      cancelAnimationFrame(drag.raf);\n\
+      drag = null;\n\
+      document.removeEventListener('pointermove', onMove);\n\
+      document.removeEventListener('pointerup', onUp);\n\
+      document.removeEventListener('pointercancel', onUp);\n\
+    };\n\
+ \n\
+ \n\
+    let pressed = false;\n\
+    pane.addEventListener('mousedown', (e) => {\n\
+      if (e.button !== 0 || !cellOf(e.target)) return;\n\
+      e.preventDefault();\n\
+    });\n\
+    pane.addEventListener('pointerdown', (e) => {\n\
+      pressed = false;\n\
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;\n\
+      const cell = cellOf(e.target);\n\
+      if (!cell) return;\n\
+      build();\n\
+      pick(cell, e.shiftKey);\n\
+      pressed = true;\n\
+      drag = { x: e.clientX, y: e.clientY, last: cell, moved: false };\n\
+      drag.raf = requestAnimationFrame(follow);\n\
+      document.addEventListener('pointermove', onMove);\n\
+      document.addEventListener('pointerup', onUp);\n\
+      document.addEventListener('pointercancel', onUp);\n\
+    });\n\
+    pane.addEventListener('click', (e) => {\n\
+      if (pressed) { pressed = false; return; }\n\
+      const cell = cellOf(e.target);\n\
+      if (!cell) return;\n\
+      build();\n\
+      pick(cell, e.shiftKey);\n\
+    });\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+    const filled = (r, c) => {\n\
+      const x = cellAt(r, c);\n\
+      const v = x && rowsBy.get(x.r)?.cells?.[x.c];\n\
+      return v != null && v !== '';\n\
+    };\n\
+    const jump = (from, key) => {\n\
+      const across = key === 'ArrowLeft' || key === 'ArrowRight';\n\
+      const d = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;\n\
+      const line = across ? colsShown() : rowsShown();\n\
+      const edge = across ? (d > 0 ? from.c2 ?? from.c : from.c) : (d > 0 ? from.r2 ?? from.r : from.r);\n\
+      const start = line.indexOf(edge);\n\
+      if (start < 0) return from;\n\
+      const at = (v) => (across ? cellAt(from.r, v) : cellAt(v, from.c));\n\
+      let k = ViewRegistry.sheetEdge(line.length, start, d, (k) => (across ? filled(from.r, line[k]) : filled(line[k], from.c)));\n\
+\n\
+ \n\
+      while (k !== start && !at(line[k])) k -= d;\n\
+      return at(line[k]) || from;\n\
+    };\n\
+    const step = (from, key) => {\n\
+      const across = key === 'ArrowLeft' || key === 'ArrowRight', on = key === 'ArrowRight' || key === 'ArrowDown';\n\
+      const line = across ? colsShown() : rowsShown();\n\
+      const at = across ? (on ? from.c2 ?? from.c : from.c) : (on ? from.r2 ?? from.r : from.r);\n\
+      const next = on ? line.find(i => i > at) : line.findLast(i => i < at);\n\
+      const r = across ? from.r : next ?? from.r, c = across ? next ?? from.c : from.c;\n\
+      return cellAt(r, c) || from;\n\
+    };\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+    const keep = (td) => {\n\
+      const box = pane.getBoundingClientRect(), at = td.getBoundingClientRect();\n\
+      const stuck = td.style.position === 'sticky';\n\
+      if (stuck && td.style.top) pane.scrollTop = 0;\n\
+      if (stuck && td.style.left) pane.scrollLeft = 0;\n\
+      if (!(stuck && td.style.top)) {\n\
+        let top = pane.querySelector('thead')?.getBoundingClientRect().bottom ?? box.top;\n\
+        for (const th of pane.querySelectorAll('tbody th[style]')) top = Math.max(top, th.getBoundingClientRect().bottom);\n\
+        const bottom = box.top + pane.clientHeight;\n\
+        if (at.top < top) pane.scrollTop -= top - at.top;\n\
+        else if (at.bottom > bottom) pane.scrollTop += at.bottom - bottom;\n\
+      }\n\
+      if (!(stuck && td.style.left)) {\n\
+        let left = td.parentElement.querySelector('th')?.getBoundingClientRect().right ?? box.left;\n\
+        for (const x of td.parentElement.querySelectorAll('td[style*=\"left:\"]')) if (x !== td) left = Math.max(left, x.getBoundingClientRect().right);\n\
+        const right = box.left + pane.clientWidth;\n\
+        if (at.left < left) pane.scrollLeft -= left - at.left;\n\
+        else if (at.right > right) pane.scrollLeft += at.right - right;\n\
+      }\n\
+    };\n\
+    const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+    const onKey = (e) => {\n\
+      if (!anchor || !root.isConnected || e.defaultPrevented) return;\n\
+      const arrow = ARROWS.has(e.key) && !e.altKey;\n\
+      const copyKey = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c';\n\
+      if (!arrow && !copyKey) return;\n\
+      const a = document.activeElement;\n\
+      if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;\n\
+      const box = root.getBoundingClientRect();\n\
+      if (!box.width || box.right <= 0 || box.left >= window.innerWidth) return;\n\
+      const top = window.swipeDeck?.top?.();\n\
+      if (top?.el && !top.el.contains(root)) return;\n\
+      if (copyKey) {\n\
+        if (String(window.getSelection?.() || '')) return;\n\
+        e.preventDefault();\n\
+        return copy();\n\
+      }\n\
+      e.preventDefault();\n\
+      build();\n\
+ \n\
+ \n\
+      if (mode !== 'cell') {\n\
+        const first = cellAt(mode === 'row' ? anchor.r : drawn().r1, mode === 'col' ? anchor.c : 0);\n\
+        if (!first) return;\n\
+        anchor = focus = first; mode = 'cell';\n\
+      }\n\
+      const move = e.ctrlKey || e.metaKey ? jump : step;\n\
+      if (e.shiftKey) focus = move(focus, e.key);\n\
+      else anchor = focus = move(anchor, e.key);\n\
+      paint();\n\
+      if (focus.td) keep(focus.td);\n\
+    };\n\
+    document.addEventListener('keydown', onKey, { signal: opts.signal });\n\
+\n\
+ \n\
+    if (!pane.hasAttribute('tabindex')) pane.tabIndex = -1;\n\
+    pane.style.outline = 'none';\n\
+    inspect(null);\n\
+\n\
+    return {\n\
+      reset: () => { root.removeAttribute('data-owns-arrows'); index = null; anchor = focus = null; painted = new Set(); lit = new Set(); cur = null; reads = []; tinted = new Set(); inspect(null); onChange?.(null); },\n\
+      select: (td, to) => {\n\
+        build();\n\
+        const p = parse(td?.getAttribute?.('data-c'));\n\
+        if (!p) return;\n\
+        anchor = focus = { td, r: p.r, c: p.c, r2: p.r + (td.rowSpan || 1) - 1, c2: p.c + (td.colSpan || 1) - 1 };\n\
+\n\
+\n\
+        const q = parse(to);\n\
+        if (q) {\n\
+          const d = drawn();\n\
+          const r = Math.max(d.r1, Math.min(q.r, d.r2)), c = Math.min(q.c, d.c2);\n\
+          focus = cellAt(r, c) || { r, c };\n\
+        }\n\
+        mode = 'cell';\n\
+        paint();\n\
+      },\n\
+      range,\n\
+      tsv,\n\
+    };\n\
+  },\n\
+});\n\
+",
+  "lib/kits/viewer-sheet.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+window.ViewerSheet = (ViewRegistry) => ({\n\
+  modes: {\n\
+    sheet: {\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+      render: () => `<div data-sheet=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
+        <div data-sheet=\"stage\" class=\"flex-1 min-h-0 relative isolate\">\n\
+          <div data-sheet=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
+            <span class=\"flex items-center gap-2\"><span class=\"loading loading-spinner loading-sm\"></span> Opening the workbook…</span>\n\
+          </div>\n\
+        </div>\n\
+        <div data-sheet=\"tabs\" role=\"tablist\" class=\"tabs tabs-lift tabs-bottom tabs-sm sm:tabs-md sm:[--tab-height:2.25rem] [&>.tab]:shrink-0 [&>.tab]:whitespace-nowrap hidden shrink-0 flex-nowrap items-start overflow-x-auto px-2 pb-1.5 bg-base-200\"></div>\n\
+      </div>`,\n\
+      after: async (f, host) => {\n\
+        const root = host?.root?.querySelector('[data-sheet=\"root\"]');\n\
+        if (!root) return;\n\
+        const el = (k) => root.querySelector(`[data-sheet=\"${k}\"]`);\n\
+        const stage = el('stage'), msg = el('msg'), tabs = el('tabs');\n\
+        if (!stage || !msg) return;\n\
+        const stale = () => !host.alive();\n\
+        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
+\n\
+        try {\n\
+          const { xl, sheets } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
+          if (stale()) return;\n\
+          if (!sheets.length) return fail('That workbook has no worksheets.');\n\
+\n\
+          msg.remove();\n\
+          const pane = document.createElement('div');\n\
+          pane.className = 'absolute inset-0 overflow-auto';\n\
+          stage.replaceChildren(pane);\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+          root.setAttribute('data-sd-taps', '');\n\
+          root.setAttribute('data-title-tip-tap', 'none');\n\
+\n\
+ \n\
+ \n\
+          pane.addEventListener('click', (e) => {\n\
+            const a = e.target?.closest?.('a[data-goto]');\n\
+            if (!a) return;\n\
+            e.preventDefault();\n\
+            locate(a.getAttribute('data-goto'));\n\
+          });\n\
+\n\
+          let current = -1;\n\
+          let currentTheme = ViewRegistry.SHEET_THEMES.blue;\n\
+          const show = (i, opts) => {\n\
+            const { key, s } = sheets[i];\n\
+            [...tabs.children].forEach((b, n) => {\n\
+              if (b.tagName === 'BUTTON') b.classList.toggle('tab-active', n === i);\n\
+            });\n\
+\n\
+ \n\
+            pane.scrollTop = 0; pane.scrollLeft = 0;\n\
+            drawnNow = { s, xl, layout: null, name: s.name || key };\n\
+            const drawn = ViewRegistry.drawSheet(s, xl, key, { ...opts, theme: currentTheme });\n\
+            drawnNow.layout = drawn.__layout || null;\n\
+            pane.replaceChildren(drawn);\n\
+            current = i;\n\
+            select?.reset();\n\
+            rangeNotes?.mark();\n\
+          };\n\
+          let drawnNow = null, rangeNotes = null;\n\
+ \n\
+ \n\
+ \n\
+          const select = ViewRegistry.mountSheetSelect(root, pane, () => drawnNow || {}, (range) => {\n\
+            if (stale() || !host?.root) return;\n\
+            if (host.root.__sheets) host.root.__sheets.selection = range;\n\
+            host.root.dispatchEvent(new CustomEvent('sheet-select', { detail: range }));\n\
+          }, { signal: host.signal, follow: (ref) => followRef(ref), more: (range) => rangeNotes?.items(range) });\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+          const locate = async (address) => {\n\
+            if (stale()) return null;\n\
+            if (typeof address === 'string' && !address.includes('!')) {\n\
+              const ref = ViewRegistry.nameRef(xl, address.trim(), current < 0 ? null : sheets[current]?.s?.index);\n\
+              if (ref) address = ref;\n\
+            }\n\
+            const want = ViewRegistry.readPlace(address, sheets);\n\
+            const named = (i) => sheets[i].s.name || sheets[i].key;\n\
+\n\
+            let idx = current < 0 ? 0 : current;\n\
+            if (want.sheet) {\n\
+              const n = ViewRegistry.sheetIndex(sheets, want.sheet);\n\
+              if (n < 0) return null;\n\
+              idx = n;\n\
+            }\n\
+            if (want.text) {\n\
+\n\
+ \n\
+\n\
+              const needle = ViewRegistry.normText(want.text);\n\
+              const holds = ({ s }) => (s.rows || []).some(r =>\n\
+                Object.values(r.cells).some(v => ViewRegistry.normText(v).includes(needle)));\n\
+              if (!want.sheet) {\n\
+                const n = holds(sheets[idx]) ? idx : sheets.findIndex(holds);\n\
+                if (n >= 0) idx = n;\n\
+              }\n\
+            }\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+            const row = want.cell ? Number(/(\\d+)$/.exec(want.cell)?.[1]) : 0;\n\
+            const last = pane.querySelector('tbody tr:last-child th');\n\
+            const drawnTo = Number(last?.dataset.r ?? last?.textContent) || 0;\n\
+            if (idx !== current || (row && row > drawnTo)) {\n\
+              show(idx, row ? { reach: row } : undefined);\n\
+            }\n\
+            const here = named(idx);\n\
+            if (!want.cell && !want.text) return { sheet: here, cell: null };\n\
+\n\
+            let el = null;\n\
+            if (want.cell) {\n\
+              el = pane.querySelector(`[data-c=\"${want.cell}\"]`);\n\
+              if (!el) {\n\
+ \n\
+                const col = window.xlsxKit.colIndex(want.cell);\n\
+                const m = (sheets[idx].s.merges || []).find(x =>\n\
+                  row >= x.r1 && row <= x.r2 && col >= x.c1 && col <= x.c2);\n\
+                if (m) el = pane.querySelector(`[data-c=\"${window.xlsxKit.colLetter(m.c1)}${m.r1}\"]`);\n\
+              }\n\
+            } else {\n\
+              const needle = ViewRegistry.normText(want.text);\n\
+              for (const td of pane.querySelectorAll('td')) {\n\
+                if (!ViewRegistry.normText(td.textContent).includes(needle)) continue;\n\
+ \n\
+ \n\
+                if (!el || td.textContent.length < el.textContent.length) el = td;\n\
+              }\n\
+            }\n\
+            if (!el) return { sheet: here, cell: null };\n\
+\n\
+            el.closest('table')?.__olReveal?.(el);\n\
+            ViewRegistry.landOnCell(pane, el);\n\
+            select.select(el, want.to);\n\
+            return { sheet: here, cell: el.getAttribute('data-c'), to: want.to || null };\n\
+          };\n\
+\n\
+ \n\
+          const followRef = (ref) => locate({\n\
+            sheet: ref.sheet || sheets[current]?.s.name || sheets[current]?.key, ...ViewRegistry.refCorners(ref),\n\
+          });\n\
+\n\
+          ViewRegistry.mountSheetTabs(tabs, sheets, show, (theme) => {\n\
+            currentTheme = theme;\n\
+            const table = pane.querySelector('table');\n\
+            if (table) {\n\
+              table.style.setProperty('--xl-th-bg', theme.thBg);\n\
+              table.style.setProperty('--xl-th-text', theme.thText);\n\
+              table.style.setProperty('--xl-th-border', theme.thBorder);\n\
+              table.style.setProperty('--xl-subtotal-bg', theme.subtotalBg);\n\
+              table.style.setProperty('--xl-total-border', theme.totalBorder);\n\
+            }\n\
+          });\n\
+          ViewRegistry.publishSheets(host, sheets, show, stale, locate);\n\
+          show(0);\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+          ViewRegistry.mountNotesPanel(host, xl, root, locate);\n\
+ \n\
+\n\
+\n\
+          rangeNotes = await ViewRegistry.mountRangeNotes(f, host, root, pane, () => drawnNow || {}, locate, stale, { xl, sheets, tabs });\n\
+          rangeNotes?.mark();\n\
+        } catch (e) {\n\
+          fail(e?.reader ? e.message : 'Could not read the workbook: ' + ((e && e.message) || String(e)));\n\
+        }\n\
+      }\n\
+    },\n\
+  },\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  nameRef(xl, name, local) {\n\
+    const kit = window.xlsxKit;\n\
+    if (!kit?.cellRefs || !name || !/^[A-Za-z_\\\\][\\w.]*$/.test(name)) return null;\n\
+    const [ref] = kit.cellRefs(name, { names: xl?.definedNames || [], local });\n\
+    return ref && ref.sheet && ref.external == null ? { sheet: ref.sheet, ...this.refCorners(ref) } : null;\n\
+  },\n\
+\n\
+\n\
+\n\
+  refCorners(ref) {\n\
+    const kit = window.xlsxKit;\n\
+    const cell = kit.colLetter(ref.c1) + ref.r1, to = kit.colLetter(ref.c2) + ref.r2;\n\
+    return to === cell ? { cell } : { cell, to };\n\
+  },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  NOTE_KIND: {\n\
+    comment: { label: 'Comment', dot: '#dc2626' },\n\
+    list: { label: 'Choices', dot: '#64748b' },\n\
+    instruction: { label: 'Instruction', dot: '#94a3b8' },\n\
+  },\n\
+\n\
+  mountNotesPanel(host, xl, root, locate) {\n\
+    const slot = host?.controls;\n\
+    if (!slot || !root) return null;\n\
+    const notes = window.xlsxKit.workbookNotes(xl);\n\
+    if (!notes.length) return null;\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+    const panel = document.createElement('div');\n\
+    panel.className = 'absolute inset-0 z-10 overflow-auto bg-base-100 hidden';\n\
+    panel.setAttribute('data-sheet', 'notes');\n\
+    const esc = this.esc;\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+    panel.innerHTML = `<table class=\"w-full text-sm\">${notes.map((n, i) => {\n\
+      const kind = this.NOTE_KIND[n.kind] || this.NOTE_KIND.instruction;\n\
+      const head = [n.author, n.title].filter(Boolean).join(' · ');\n\
+      const opens = i === 0 || notes[i - 1].sheet !== n.sheet;\n\
+      return `<tr class=\"border-b border-base-200 align-top hover:bg-base-200 cursor-pointer\" data-note-row=\"${i}\">\n\
+        <td class=\"py-1.5 pl-3 pr-2 whitespace-nowrap font-mono text-xs text-base-content/60\">\n\
+          <span class=\"inline-block w-2 h-2 rounded-full align-middle mr-1.5\" style=\"background:${kind.dot}\"></span>${opens ? esc(n.sheet) : ''}\n\
+        </td>\n\
+        <td class=\"py-1.5 pr-3 whitespace-nowrap font-mono text-xs\">${esc(n.span || n.cell)}</td>\n\
+        <td class=\"py-1.5 pr-3\">${head ? `<span class=\"text-base-content/60\">${esc(head)}</span> ` : ''}${\n\
+          esc(n.text || (n.options ? 'One of: ' + n.options.slice(0, 12).join(', ') : kind.label))}</td>\n\
+      </tr>`;\n\
+    }).join('')}</table>`;\n\
+ \n\
+ \n\
+\n\
+    root.classList.add('relative');\n\
+    root.append(panel);\n\
+\n\
+    const btn = this.headerBtn('ph-note', `Notes in this workbook (${notes.length})`, () => {\n\
+      panel.classList.toggle('hidden');\n\
+      btn.classList.toggle('text-primary', !panel.classList.contains('hidden'));\n\
+    });\n\
+    slot.append(btn);\n\
+\n\
+\n\
+\n\
+    panel.addEventListener('click', async (e) => {\n\
+      const row = e.target.closest('[data-note-row]');\n\
+      if (!row) return;\n\
+      const n = notes[Number(row.getAttribute('data-note-row'))];\n\
+      if (!n) return;\n\
+      panel.classList.add('hidden');\n\
+      btn.classList.remove('text-primary');\n\
+      await locate({ sheet: n.sheet, cell: n.cell || null });\n\
+    });\n\
+    return panel;\n\
+  },\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+  async mountRangeNotes(f, host, root, pane, ctx, locate, stale, book) {\n\
+    if (!f?.repo || !f?.name || f.local || !root || !pane) return null;\n\
+    const esc = this.esc;\n\
+\n\
+    const strip = document.createElement('div');\n\
+    strip.setAttribute('data-sheet', 'range-notes-strip');\n\
+    strip.className = 'shrink-0 border-t border-base-300 bg-base-100 px-3 py-1.5 text-sm max-h-32 overflow-auto';\n\
+    strip.hidden = true;\n\
+    root.querySelector('[data-sheet=\"stage\"]')?.after(strip);\n\
+    let unread = '';\n\
+    const failed = (what, e) => {\n\
+      window.__note?.(e, { where: 'kits/viewer-sheet.js', why: 'The range notes on ' + f.name + ' are not shown' });\n\
+      if (stale()) return;\n\
+      unread = what + ': ' + (e?.message || e);\n\
+      strip.hidden = false;\n\
+      strip.innerHTML = `<p class=\"py-0.5 text-error break-words\">${esc(unread)}</p>`;\n\
+    };\n\
+    try {\n\
+      if (!window.RangeNotes) await this.loadLib('kits/range-notes.js');\n\
+      if (!window.Notes) await this.loadLib('kits/notes.js');\n\
+    } catch (e) { failed('Could not load the range notes', e); return null; }\n\
+    if (stale()) return null;\n\
+    const R = window.RangeNotes, N = window.Notes;\n\
+    const token = () => !!window.GH.token();\n\
+    const REG = () => window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
+    const reg = () => new window.GH({ token: window.TOKEN, repo: REG(), ref: 'main' });\n\
+    const file = { repo: f.repo, path: f.name };\n\
+    let notes = [];\n\
+\n\
+ \n\
+ \n\
+\n\
+    if (!document.getElementById('range-notes-css')) {\n\
+      const st = document.createElement('style');\n\
+      st.id = 'range-notes-css';\n\
+      st.textContent = 'td[data-rn]{background-image:linear-gradient(135deg,#7c3aed 0 6px,transparent 6px)!important}';\n\
+      document.head.append(st);\n\
+    }\n\
+\n\
+\n\
+\n\
+    const laid = new Map();\n\
+    const layoutOf = (sheet) => {\n\
+      const { layout, name } = ctx();\n\
+      if (layout && sheet === name) return layout;\n\
+      if (laid.has(sheet)) return laid.get(sheet);\n\
+      const hit = book?.sheets?.find(x => (x.s.name || x.key) === sheet);\n\
+      let out = null;\n\
+      try { out = hit && window.xlsxKit?.sheetLayout ? window.xlsxKit.sheetLayout(hit.s, book.xl) : null; } catch { out = null; }\n\
+      laid.set(sheet, out);\n\
+      return out;\n\
+    };\n\
+\n\
+ \n\
+    const rowsOf = (q) => {\n\
+      const layout = layoutOf(q.sheet);\n\
+      if (!layout) return null;\n\
+      const out = [];\n\
+      for (const row of layout.rows || []) {\n\
+        if (row.row < q.r1 || row.row > q.r2) continue;\n\
+        const by = new Map(row.cells.map(c => [c.col, c.text ?? '']));\n\
+        const line = [];\n\
+        for (let c = q.c1; c <= q.c2; c++) line.push(by.get(c) ?? '');\n\
+        out.push(line);\n\
+      }\n\
+      return out;\n\
+    };\n\
+    const textOf = (list) => R.block(list, { ...file, now: rowsOf });\n\
+\n\
+\n\
+    const mark = () => {\n\
+      if (stale()) return;\n\
+      const { name } = ctx();\n\
+      for (const td of pane.querySelectorAll('td[data-rn]')) {\n\
+        td.removeAttribute('data-rn');\n\
+        if (td.hasAttribute('data-rn-tip')) {\n\
+          const was = td.getAttribute('data-rn-tip');\n\
+          if (was) td.setAttribute('data-title-tip', was); else td.removeAttribute('data-title-tip');\n\
+          td.removeAttribute('data-rn-tip');\n\
+        }\n\
+      }\n\
+      const here = notes.filter(n => n.range.sheet === name);\n\
+      if (!here.length) return;\n\
+      for (const td of pane.querySelectorAll('td[data-c]')) {\n\
+        const m = /^([A-Z]+)(\\d+)$/.exec(td.getAttribute('data-c'));\n\
+        if (!m) continue;\n\
+        const r = +m[2], c = R.colOf(m[1]);\n\
+        const r2 = r + (td.rowSpan || 1) - 1, c2 = c + (td.colSpan || 1) - 1;\n\
+        const on = here.filter(n => R.meets(n.range, name, { r1: r, r2, c1: c, c2 }));\n\
+        if (!on.length) continue;\n\
+        td.setAttribute('data-rn', String(on.length));\n\
+        const own = td.getAttribute('data-title-tip') || '';\n\
+        td.setAttribute('data-rn-tip', own);\n\
+        const said = on.map(n => `${n.author}, ${String(n.at).slice(0, 10)} (${n.range.address}): ${n.text}`).join('\\n\\n');\n\
+        td.setAttribute('data-title-tip', own ? own + '\\n\\n' + said : said);\n\
+      }\n\
+    };\n\
+\n\
+ \n\
+    const count = () => {\n\
+      for (const b of book?.tabs?.querySelectorAll('[role=\"tab\"][data-sheet-name]') || []) {\n\
+        const n = notes.filter(x => x.range.sheet === b.dataset.sheetName).length;\n\
+        let tag = b.querySelector('[data-rn-count]');\n\
+        if (!n) { tag?.remove(); continue; }\n\
+        if (!tag) {\n\
+          tag = document.createElement('span');\n\
+          tag.setAttribute('data-rn-count', '');\n\
+          tag.className = 'badge badge-xs ml-1.5 border-0 bg-[#7c3aed] text-white font-normal no-underline';\n\
+          b.append(tag);\n\
+        }\n\
+        tag.textContent = String(n);\n\
+        tag.setAttribute('aria-label', window.plural(n, 'range note'));\n\
+      }\n\
+    };\n\
+\n\
+ \n\
+    let picked = null;\n\
+    const tapped = (q) => {\n\
+      picked = q;\n\
+      if (unread) return;\n\
+      const on = q ? notes.filter(n => R.meets(n.range, q.sheet, q)) : [];\n\
+      strip.hidden = !on.length;\n\
+      strip.innerHTML = on.map(n => `<div class=\"py-0.5\"><i class=\"ph ph-note text-[#7c3aed]\"></i> ` +\n\
+        `<span class=\"font-mono text-xs text-base-content/60\">${esc(n.range.address)}</span> ` +\n\
+        `<span class=\"text-base-content/60\">${esc(n.author)}:</span> ${esc(n.text)}</div>`).join('');\n\
+    };\n\
+    host.root?.addEventListener('sheet-select', (e) => tapped(e.detail), { signal: host.signal });\n\
+\n\
+\n\
+    const composer = document.createElement('div');\n\
+    composer.setAttribute('data-sheet', 'range-note-composer');\n\
+    composer.className = 'absolute left-1/2 top-12 z-20 w-[min(26rem,calc(100%-2rem))] -translate-x-1/2 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg';\n\
+    composer.hidden = true;\n\
+    composer.innerHTML = `<div class=\"mb-1.5 text-sm\"><i class=\"ph ph-note-pencil\"></i> Note on <span data-rn=\"at\" class=\"font-mono\"></span></div>` +\n\
+      `<textarea data-rn=\"text\" rows=\"3\" class=\"textarea textarea-bordered w-full text-sm\" placeholder=\"What should a reader of these cells know?\"></textarea>` +\n\
+      `<p data-rn=\"msg\" class=\"mt-1 text-xs text-base-content/60\"></p>` +\n\
+      `<div class=\"mt-2 flex justify-end gap-2\"><button type=\"button\" data-rn=\"cancel\" class=\"btn btn-ghost btn-sm\">Cancel</button>` +\n\
+      `<button type=\"button\" data-rn=\"save\" class=\"btn btn-primary btn-sm\">Save note</button></div>`;\n\
+    root.classList.add('relative');\n\
+    root.append(composer);\n\
+    const part = (k) => composer.querySelector(`[data-rn=\"${k}\"]`);\n\
+    let target = null;\n\
+    const compose = (q) => {\n\
+      target = q;\n\
+      part('at').textContent = `${q.sheet}!${q.address}`;\n\
+      const ok = token();\n\
+      part('text').disabled = !ok;\n\
+      part('save').disabled = !ok;\n\
+      part('text').value = '';\n\
+      part('msg').className = 'mt-1 text-xs text-base-content/60';\n\
+      part('msg').textContent = ok ? 'Saved to the notes store with the cells’ values, so a reader can see when they change.'\n\
+        : 'Adding a note needs a GitHub token: set one under Repos, top right.';\n\
+      composer.hidden = false;\n\
+      if (ok) part('text').focus();\n\
+    };\n\
+    part('cancel').addEventListener('click', () => { composer.hidden = true; });\n\
+    part('save').addEventListener('click', async () => {\n\
+      const text = part('text').value.trim();\n\
+      if (!text || !target) return;\n\
+      const btn = part('save');\n\
+      btn.disabled = true;\n\
+      try {\n\
+        const gh = reg();\n\
+        const author = await N.author(gh);\n\
+        const rows = rowsOf(target) || [];\n\
+        const note = N.make({ about: R.subject({ ...file, sheet: target.sheet, address: target.address }), text, author, anchor: R.quote(rows) });\n\
+        take(await N.append(gh, note));\n\
+        composer.hidden = true;\n\
+      } catch (e) {\n\
+        part('msg').className = 'mt-1 text-xs text-error';\n\
+        part('msg').textContent = 'Not saved: ' + (e?.message || String(e));\n\
+      } finally { btn.disabled = false; }\n\
+    });\n\
+\n\
+ \n\
+    const panel = document.createElement('div');\n\
+    panel.className = 'absolute inset-0 z-10 overflow-auto bg-base-100 hidden';\n\
+    panel.setAttribute('data-sheet', 'range-notes');\n\
+    root.append(panel);\n\
+    const btn = this.headerBtn('ph-notepad', 'Range notes on this file', () => {\n\
+      panel.classList.toggle('hidden');\n\
+      btn.classList.toggle('text-primary', !panel.classList.contains('hidden'));\n\
+    });\n\
+    host?.controls?.append(btn);\n\
+    const drawPanel = () => {\n\
+      const label = unread || `Range notes on this file (${notes.length})`;\n\
+      btn.dataset.titleTip = label;\n\
+      btn.setAttribute('aria-label', label);\n\
+      panel.innerHTML = `<div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2 text-sm\">` +\n\
+        `<span class=\"font-medium\">Range notes</span><span class=\"text-base-content/50\">${unread ? '' : notes.length}</span><span class=\"grow\"></span>` +\n\
+        (notes.length ? `<button type=\"button\" data-rn=\"all\" class=\"btn btn-ghost btn-xs\"><i class=\"ph ph-copy\"></i> Copy all</button>` : '') + `</div>` +\n\
+        (!token() ? `<p class=\"px-3 py-4 text-sm text-base-content/60\">Reading range notes needs a GitHub token: set one under Repos, top right.</p>`\n\
+        : unread ? `<p class=\"px-3 py-4 text-sm text-error break-words\">${esc(unread)}</p>`\n\
+        : !notes.length ? `<p class=\"px-3 py-4 text-sm text-base-content/60\">No range notes yet. Select cells, then right-click (or use the copy button over the sheet) and choose Add note.</p>`\n\
+        : `<table class=\"w-full text-sm\">${notes.map((n, i) => {\n\
+          const rows = rowsOf(n.range);\n\
+          const moved = rows && R.changed(n, rows);\n\
+          return `<tr class=\"border-b border-base-200 align-top hover:bg-base-200 cursor-pointer\" data-rn-row=\"${i}\">\n\
+            <td class=\"py-1.5 pl-3 pr-2 whitespace-nowrap font-mono text-xs text-base-content/60\">${esc(n.range.sheet)}!${esc(n.range.address)}</td>\n\
+            <td class=\"py-1.5 pr-3\"><span class=\"text-base-content/60\">${esc(n.author)} · ${esc(String(n.at).slice(0, 10))}</span> ${esc(n.text)}${\n\
+              moved ? ' <span class=\"badge badge-warning badge-xs\">cells changed</span>' : ''}</td></tr>`;\n\
+        }).join('')}</table>`);\n\
+    };\n\
+    panel.addEventListener('click', async (e) => {\n\
+      if (e.target.closest('[data-rn=\"all\"]')) {\n\
+        const b = e.target.closest('[data-rn=\"all\"]');\n\
+        const ok = await window.copy.text(textOf(notes));\n\
+        b.innerHTML = ok ? '<i class=\"ph ph-check\"></i> Copied' : '<i class=\"ph ph-warning\"></i> Copy failed';\n\
+        return;\n\
+      }\n\
+      const row = e.target.closest('[data-rn-row]');\n\
+      const n = row && notes[Number(row.getAttribute('data-rn-row'))];\n\
+      if (!n) return;\n\
+      panel.classList.add('hidden');\n\
+      btn.classList.remove('text-primary');\n\
+      await locate({ sheet: n.range.sheet, cell: n.range.address.split(':')[0], to: n.range.address.split(':')[1] });\n\
+    });\n\
+\n\
+ \n\
+    const take = (all) => {\n\
+      if (stale()) return;\n\
+      unread = '';\n\
+      notes = R.onFile(all, file.repo, file.path);\n\
+      mark();\n\
+      count();\n\
+      drawPanel();\n\
+      tapped(picked);\n\
+    };\n\
+    window.addEventListener('notes:changed', (e) => { if (e.detail?.repo === REG()) take(e.detail.notes); }, { signal: host.signal });\n\
+    drawPanel();\n\
+    if (token()) N.load(reg()).catch((e) => { failed('Could not read the range notes', e); if (!stale()) drawPanel(); });\n\
+\n\
+    return {\n\
+      mark,\n\
+\n\
+ \n\
+      items: (q) => {\n\
+        if (!q) return [];\n\
+        const on = notes.filter(n => R.meets(n.range, q.sheet, q));\n\
+        return [\n\
+          { heading: 'Notes' },\n\
+          { label: 'Add note', icon: 'ph-note-pencil', run: () => compose(q) },\n\
+          ...(on.length ? [{ label: `Copy notes (${on.length})`, icon: 'ph-copy',\n\
+            run: () => window.copy.text(textOf(on)).then(ok => ok ? 'Copied' : 'Copy failed') }] : []),\n\
+        ];\n\
+      },\n\
+      notes: () => notes,\n\
+    };\n\
+  },\n\
+});\n\
+",
+  "lib/kits/viewer-structure.js": " \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+window.ViewerStructure = (ViewRegistry) => ({\n\
+  modes: {\n\
+    'xlsx-structure': {\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      render: () => `<div data-xs=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
+        <div data-xs=\"tabs\" class=\"hidden shrink-0 flex-wrap items-center gap-1 px-2 py-1.5 border-b border-base-300 bg-base-100\"></div>\n\
+        <div data-xs=\"stage\" class=\"flex-1 min-h-0 overflow-auto\">\n\
+          <div data-xs=\"msg\" class=\"p-6 text-sm text-base-content/50 flex items-center gap-2\">\n\
+            <span class=\"loading loading-spinner loading-sm\"></span> Opening the workbook…\n\
+          </div>\n\
+        </div>\n\
+      </div>`,\n\
+      after: async (f, host) => {\n\
+        const root = host?.root?.querySelector('[data-xs=\"root\"]');\n\
+        if (!root) return;\n\
+        const el = (k) => root.querySelector(`[data-xs=\"${k}\"]`);\n\
+        const stage = el('stage'), msg = el('msg'), tabs = el('tabs');\n\
+        if (!stage || !msg) return;\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+        const stale = () => !host.alive();\n\
+        const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
+        const esc = ViewRegistry.esc;\n\
+\n\
+        try {\n\
+          const { xl, sheets, size, result } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
+          if (stale()) return;\n\
+          const K = window.xlsxKit;\n\
+          const queries = xl.powerQuery?.sections || [];\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+          if (!window.XlsxExtract) await ViewRegistry.loadLib('kits/xlsx-extract.js').catch(() => {});\n\
+          if (stale()) return;\n\
+          const X = window.XlsxExtract || null;\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+          if (!window.XlsxPeople) await ViewRegistry.loadLib('kits/xlsx-people.js').catch(() => {});\n\
+          if (stale()) return;\n\
+          const P = window.XlsxPeople || null;\n\
+          let people = null, peopleErr = 'did not load', linksErr = '';\n\
+          const left = (e, what) => window.__note?.(e, { where: 'kits/viewer-structure.js', why: what + ' of ' + f.name + ' is not shown' });\n\
+          if (P) {\n\
+            const lists = await Promise.race([\n\
+              P.loadLists().catch(e => { left(e, 'Whom the text names'); return null; }),\n\
+              new Promise(r => setTimeout(() => r(null), 8000)),\n\
+            ]);\n\
+            if (stale()) return;\n\
+            try { people = P.scan(result, { lists }); }\n\
+            catch (e) { peopleErr = 'could not be made: ' + (e?.message || e); left(e, 'The names check'); }\n\
+          }\n\
+ \n\
+ \n\
+          const peopleSheets = new Set((people?.findings || [])\n\
+            .filter(f => f.sheet && !f.object && f.kind !== 'property').map(f => f.sheet));\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+          if (!window.XlsxMap) await ViewRegistry.loadLib('kits/xlsx-map.js').catch(() => {});\n\
+          if (stale()) return;\n\
+          const M = window.XlsxMap || null;\n\
+          let gists = [], links = [];\n\
+          if (M) {\n\
+            try { gists = M.gist(result); links = M.links(result); }\n\
+            catch (e) { links = []; linksErr = 'The links could not be read: ' + (e?.message || e); left(e, 'The map'); }\n\
+          }\n\
+          const gistOf = (name) => gists.find(g => g.name === name) || null;\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+          const warn = (text, tip, icon) => `<span class=\"inline-flex items-center gap-0.5 rounded bg-yellow-300 px-1 font-mono text-xs font-normal text-yellow-950\"${\n\
+            tip ? ` data-title-tip=\"${esc(tip)}\"` : ''}${!text && tip ? ` aria-label=\"${esc(tip)}\"` : ''}>${\n\
+            icon ? `<i class=\"ph ${icon}\" aria-hidden=\"true\"></i>` : ''}${esc(text || '')}</span>`;\n\
+          const namesOn = (name) => (people?.findings || []).filter(f => f.sheet === name && !f.object && f.kind !== 'property');\n\
+          const nameWhere = (f) => P.where(f) + (f.header || f.label ? ` ${f.header || f.label}` : '');\n\
+          const namesTip = (name) => {\n\
+            const all = [...new Set(namesOn(name).flatMap(f => f.names))];\n\
+            return 'Names: ' + all.slice(0, 8).join('; ') + (all.length > 8 ? `; and ${all.length - 8} more` : '');\n\
+          };\n\
+          const hiddenCells = (g) => !g ? '' : [\n\
+            g.hiddenRows.length && `${g.hiddenRows.length === 1 ? 'row' : 'rows'} ${g.hiddenRows.slice(0, 8).join(', ')}${g.hiddenRows.length > 8 ? ', …' : ''}`,\n\
+            g.hiddenCols.length && `${g.hiddenCols.length === 1 ? 'column' : 'columns'} ${g.hiddenCols.slice(0, 8).join(', ')}${g.hiddenCols.length > 8 ? ', …' : ''}`,\n\
+          ].filter(Boolean).join(' · ');\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+          let pick = 0;\n\
+          let headerRow = 1;\n\
+          const profileRows = () => sheets[pick] ? K.profileRows(sheets[pick].s, xl, headerRow) : [];\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+          const sheetRows = () => K.views.connections(result)\n\
+            .map(({ 'String Ids': _ids, ...rest }) => rest);\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+          const caches = Object.keys(xl.pivotCaches || {})\n\
+            .filter(part => K.pivotRecords(xl, part));\n\
+          let cache = 0;\n\
+\n\
+ \n\
+\n\
+          const RECORD_ROWS = 500;\n\
+          const recordRows = () => {\n\
+            const got = caches.length ? K.pivotRecords(xl, caches[cache], { limit: RECORD_ROWS }) : null;\n\
+            return got ? got.rows : [];\n\
+          };\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+          const survey = X ? X.catalog(result) : null;\n\
+          const SHEET_KINDS = survey ? survey.kinds.filter(k => k.scope === 'sheet') : [];\n\
+          const cellCount = (sheetName, kindId) =>\n\
+            survey.sheets.find(s => s.name === sheetName)?.counts[kindId] || 0;\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+          const declared = () => {\n\
+            const seen = new Map();\n\
+            const add = (repo, cfg) => {\n\
+              for (const r of cfg?.receptions || []) {\n\
+                const k = `${repo}:${r.id || r.label || ''}`;\n\
+                if (!seen.has(k)) seen.set(k, { ...r, repo });\n\
+              }\n\
+            };\n\
+            for (const [repo, cfg] of Object.entries(window.__app?.estateConfigs || {})) add(repo, cfg);\n\
+            const b = window.Alpine?.store?.('browser');\n\
+            if (b?.repo && b.config) add(b.repo, b.config);\n\
+            return [...seen.values()];\n\
+          };\n\
+          const reception = survey ? (X.receptions(survey, declared())[0] || null) : null;\n\
+\n\
+\n\
+\n\
+          const definedRows = () => (xl.definedNames || [])\n\
+            .filter(d => !String(d.name).startsWith('_xlnm.'))\n\
+            .map(d => ({\n\
+              Name: d.name,\n\
+              Scope: d.sheetId === 'global' ? 'workbook'\n\
+                : sheets.find(({ s }) => String(s.index) === String(d.sheetId))?.s.name || d.sheetId,\n\
+              'Refers to': d.reference,\n\
+            }));\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+          const DETAILS = [\n\
+            { id: 'sheets', label: 'Sheets', rows: sheetRows },\n\
+            { id: 'columns', label: 'Columns', rows: profileRows, picker: 'sheets' },\n\
+            { id: 'people', label: 'People', rows: () => people ? P.rows(people) : [],\n\
+ \n\
+ \n\
+\n\
+              n: () => people ? people.findings.length : 1,\n\
+              empty: () => people ? 'No names found.' : 'The names check ' + peopleErr + ', so this workbook has not been checked.' },\n\
+            { id: 'sources', label: 'Connections', rows: () => K.views.sources(result) },\n\
+            { id: 'pivots', label: 'Pivots', rows: () => K.views.pivots(result) },\n\
+            { id: 'records', label: 'Records', rows: recordRows, picker: 'caches' },\n\
+            { id: 'queries', label: 'Queries', n: () => queries.length, surface: () => mSource() },\n\
+            { id: 'names', label: 'Defined names', rows: definedRows },\n\
+            { id: 'parts', label: 'File parts', rows: () => K.views.files(result) },\n\
+            { id: 'unconnected', label: 'Unmapped', rows: () => K.views.unconnected(result) },\n\
+          ];\n\
+          for (const v of DETAILS) v.count = v.n ? v.n() : v.rows().length;\n\
+\n\
+          let detail = DETAILS[0];\n\
+          let seg = 'overview';\n\
+          let filter = '';\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+          const CELL_MAX = 160;\n\
+          const cell = (v) => {\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+            if (v === null) return '<span class=\"opacity-30\">·</span>';\n\
+            const t = v == null ? '' : String(v);\n\
+            return esc(t.length > CELL_MAX ? t.slice(0, CELL_MAX - 1) + '…' : t);\n\
+          };\n\
+\n\
+ \n\
+ \n\
+          const mSource = () => queries.length\n\
+            ? queries.map(q => `<section class=\"border-b border-base-300\">\n\
+                <h3 class=\"px-3 py-1.5 font-mono text-xs bg-base-100 sticky top-0\">${esc(q.path)}</h3>\n\
+                <pre class=\"px-3 py-2 text-sm overflow-x-auto whitespace-pre\">${esc(q.m || '')}</pre>\n\
+              </section>`).join('')\n\
+            : `<div class=\"p-6 text-sm text-base-content/50\">This workbook carries no Power Query source.</div>`;\n\
+\n\
+ \n\
+          let grid = null;\n\
+          const dropGrid = () => { try { grid?.destroy(); } catch {   } grid = null; };\n\
+          host.onLeave?.(dropGrid);\n\
+          const gridCell = (c) => cell(c.getValue());\n\
+          const drawGrid = (host, rows, empty) => {\n\
+            dropGrid();\n\
+            if (!rows.length) {\n\
+              host.innerHTML = `<div class=\"p-6 text-sm text-base-content/50\">${esc(empty || 'Nothing of this kind in this workbook.')}</div>`;\n\
+              return;\n\
+            }\n\
+            const target = document.createElement('div');\n\
+            target.className = 'absolute inset-0';\n\
+            host.replaceChildren(target);\n\
+            const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];\n\
+            const config = {\n\
+              data: rows,\n\
+              columns: cols.map(c => ({ title: esc(c), field: c, maxWidth: 420, formatter: gridCell, tooltip: ViewRegistry.plainTip })),\n\
+              layout: 'fitData',\n\
+              height: '100%',\n\
+\n\
+\n\
+              nestedFieldSeparator: false,\n\
+            };\n\
+            grid = window.rowMenu?.grid ? window.rowMenu.grid(target, config, { noun: 'row' }) : new Tabulator(target, config);\n\
+            if (filter) grid.on?.('tableBuilt', () => applyFilter());\n\
+          };\n\
+\n\
+\n\
+          const applyFilter = () => {\n\
+            if (!grid?.setFilter) return;\n\
+            if (!filter) grid.clearFilter?.();\n\
+            else grid.setFilter((row) => Object.values(row).some(v => String(v ?? '').toLowerCase().includes(filter)));\n\
+          };\n\
+\n\
+ \n\
+ \n\
+\n\
+          const options = () => detail.picker === 'caches'\n\
+            ? caches.map((part, i) => {\n\
+                const src = xl.pivotCaches[part]?.source;\n\
+                const label = src ? `${src.sheet || src.name}!${src.ref}` : part.split('/').pop();\n\
+                return `<option value=\"${i}\"${i === cache ? ' selected' : ''}>${esc(label)}</option>`;\n\
+              })\n\
+            : sheets.map(({ key, s }, i) =>\n\
+                `<option value=\"${i}\"${i === pick ? ' selected' : ''}>${esc(s.name || key)}</option>`);\n\
+\n\
+ \n\
+\n\
+          const recordNote = () => {\n\
+            const got = caches.length ? K.pivotRecords(xl, caches[cache], { limit: RECORD_ROWS }) : null;\n\
+            if (!got?.truncated) return '';\n\
+            return `<span class=\"text-xs opacity-60\">${got.rows.length} of ${got.total} records</span>`;\n\
+          };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+          const picked = { sheets: new Map(), objects: new Set() };\n\
+ \n\
+ \n\
+ \n\
+          let cap = 2000;\n\
+ \n\
+ \n\
+\n\
+          if (reception) {\n\
+            for (const sh of reception.pick.sheets) picked.sheets.set(sh.name, new Set(sh.kinds));\n\
+            cap = reception.cap;\n\
+          }\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+          const LINK_MAX = 30000;\n\
+          const HOSTED = ViewRegistry.sitePage('data-view.html');\n\
+\n\
+          let built = null;\n\
+          let previewName = '';\n\
+          let buildSeq = 0;\n\
+          let buildTimer = null;\n\
+\n\
+          const source = () => {\n\
+            const name = (f.name || '').split('/').pop();\n\
+            const src = { name, bytes: size };\n\
+ \n\
+ \n\
+            if (f.repo) { src.repo = f.repo; src.path = f.name; if (f.ref) src.ref = f.ref; }\n\
+            return src;\n\
+          };\n\
+\n\
+          const envelope = () => X.extractSelected(result, {\n\
+            sheets: [...picked.sheets].map(([name, kinds]) => ({ name, kinds: [...kinds] })),\n\
+            objects: [...picked.objects], headerRow,\n\
+          }, { source: source(), maxRows: cap, catalog: survey });\n\
+\n\
+ \n\
+\n\
+ \n\
+          const pack = async (json) => {\n\
+            if (typeof CompressionStream === 'undefined') return null;\n\
+            if (!window.GzPayload) await ViewRegistry.loadLib('kits/gz-payload.js');\n\
+            return window.GzPayload.encode(json);\n\
+          };\n\
+\n\
+          const kb = (n) => window.Traffic.fmtBytes(n);\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+          const rebuild = () => {\n\
+            const seq = ++buildSeq;\n\
+            clearTimeout(buildTimer);\n\
+            built = null;\n\
+            paintFigures();\n\
+            paintPreview();\n\
+            if (!picked.sheets.size && !picked.objects.size) return;\n\
+            buildTimer = setTimeout(async () => {\n\
+              let env, json;\n\
+              try { env = envelope(); json = JSON.stringify(env, null, 2); }\n\
+              catch (e) { if (seq === buildSeq && !stale()) paintFigures(String(e?.message || e)); return; }\n\
+\n\
+              let gz = null, noLink = '';\n\
+              try { gz = await pack(json); } catch (e) { noLink = 'no link: ' + (e?.message || e); }\n\
+              if (seq !== buildSeq || stale()) return;\n\
+              built = { env, json, gz, noLink, url: gz ? `${HOSTED}#gz=${gz}` : null };\n\
+              paintFigures();\n\
+              paintPreview();\n\
+            }, 200);\n\
+          };\n\
+\n\
+          const figures = () => {\n\
+            if (!picked.sheets.size && !picked.objects.size) return '';\n\
+            if (!built) return '…';\n\
+            const rows = built.env.items.reduce((n, i) => n + (i.rows || 0), 0);\n\
+ \n\
+\n\
+ \n\
+            const tabular = built.env.items.some(i => i.rows != null);\n\
+            const bits = [\n\
+              window.plural(built.env.items.length, 'item'),\n\
+              tabular ? window.plural(rows, 'row') : null,\n\
+              kb(new TextEncoder().encode(built.json).length),\n\
+            ];\n\
+\n\
+\n\
+\n\
+            bits.push(built.url ? `link ${kb(built.url.length)}` : built.noLink);\n\
+            return bits.filter(Boolean).join('\\u00a0\\u00b7 ');\n\
+          };\n\
+\n\
+          const paintFigures = (err) => {\n\
+            const fig = stage.querySelector('[data-xs=\"ex-fig\"]');\n\
+            if (fig) fig.textContent = err || figures();\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+            const any = !!built?.env.items.length;\n\
+            const linkable = any && !!built.url && built.url.length <= LINK_MAX;\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+            const breach = breached();\n\
+            const b = stage.querySelector('[data-xs=\"ex-stage\"]');\n\
+            if (b) {\n\
+              b.disabled = !any || !!breach.length;\n\
+              b.classList.toggle('btn-error', !!breach.length);\n\
+              b.classList.toggle('btn-primary', !breach.length);\n\
+              b.innerHTML = breach.length\n\
+                ? `<i class=\"ph ph-prohibit\"></i> ${esc(breach.join(', '))}: never`\n\
+                : `<i class=\"ph ph-stack\"></i> Stage for ${esc(stageRepo)}`;\n\
+            }\n\
+            for (const [k, on] of [['ex-save', any], ['ex-copy', linkable], ['ex-open', linkable]]) {\n\
+              const el = stage.querySelector(`[data-xs=\"${k}\"]`);\n\
+              if (el) el.disabled = !on;\n\
+            }\n\
+          };\n\
+\n\
+ \n\
+\n\
+ \n\
+          const paintPreview = () => {\n\
+            const selector = stage.querySelector('[data-xs=\"ex-preview-pick\"]');\n\
+            const pre = stage.querySelector('[data-xs=\"ex-preview-json\"]');\n\
+            if (!selector || !pre) return;\n\
+            selector.replaceChildren(new Option('Full export', ''));\n\
+            for (const item of built?.env.items || []) selector.add(new Option(item.name, item.name));\n\
+            selector.value = [...selector.options].some(o => o.value === previewName) ? previewName : '';\n\
+            if (built) previewName = selector.value;\n\
+            pre.textContent = !built ? 'Select a sheet or object to preview its JSON.'\n\
+              : selector.value ? built.env.items.find(i => i.name === selector.value)?.content || ''\n\
+                : built.json;\n\
+          };\n\
+\n\
+          const lit = (sheetName, kindId) =>\n\
+            !!picked.sheets.get(sheetName)?.has(kindId) && cellCount(sheetName, kindId) > 0;\n\
+\n\
+\n\
+ \n\
+          const cellLabel = (kind, n) => {\n\
+            const kept = cap != null && n > cap ? `${cap} of ${n}` : String(n);\n\
+            return `<span class=\"min-w-0 whitespace-normal leading-tight\">${esc(kind.label)}</span>\n\
+                    <span class=\"font-mono text-xs leading-tight ml-auto ${n ? 'opacity-70' : 'opacity-30'}\">${kept}</span>`;\n\
+          };\n\
+\n\
+          const ON = 'bg-primary/10 text-primary border-primary';\n\
+          const OFF = 'btn-ghost border border-base-300';\n\
+          const GRID = `display:grid;gap:0.25rem;`\n\
+            + `grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))`;\n\
+\n\
+          const cellBtn = (sheetName, kind) => {\n\
+            const n = cellCount(sheetName, kind.id);\n\
+            const on = lit(sheetName, kind.id);\n\
+            return `<button type=\"button\" data-ex-cell=\"${esc(kind.id)}\" data-ex-sheet=\"${esc(sheetName)}\"\n\
+                      aria-pressed=\"${on}\"\n\
+                      class=\"btn btn-xs h-auto min-h-0 flex-wrap items-baseline justify-start gap-x-2 gap-y-0 px-2 py-1 text-left border ${on ? ON : OFF}\"\n\
+                      ${n ? '' : 'disabled'}>${cellLabel(kind, n)}</button>`;\n\
+          };\n\
+\n\
+ \n\
+\n\
+ \n\
+          const sheetIn = (sh) => !!picked.sheets.get(sh.name)?.size;\n\
+          const sheetNever = (name) => !!reception?.never?.includes(name);\n\
+\n\
+          const objectBtn = (o) => {\n\
+            const on = picked.objects.has(o.id);\n\
+            const label = { pivots: 'Pivot table', records: 'Pivot records',\n\
+              sources: 'Connection', queries: 'Power Query' }[o.kind] || o.kind;\n\
+            const kept = cap != null && o.count > cap ? `${cap} of ${o.count}` : String(o.count);\n\
+            return `<button type=\"button\" data-ex-object=\"${esc(o.id)}\" aria-pressed=\"${on}\"\n\
+                      class=\"btn btn-xs h-auto min-h-0 flex-wrap items-start justify-start gap-x-2 gap-y-0 px-2 py-1 text-left border ${on ? ON : OFF}\">\n\
+                <i class=\"ph ${on ? 'ph-check-square' : 'ph-square'}\" aria-hidden=\"true\"></i>\n\
+                <span class=\"min-w-0 break-words\">${esc(label)}: ${esc(o.label)}</span>\n\
+                <span class=\"ml-auto font-mono text-xs opacity-60\">${esc(kept)}</span>\n\
+              </button>`;\n\
+          };\n\
+\n\
+          const objectGroup = (objects, heading) => !objects.length ? '' : `\n\
+            <div class=\"pl-5 pt-2\">\n\
+              <div class=\"pb-1 text-xs font-medium text-base-content/60\">${esc(heading)}</div>\n\
+              <div style=\"${GRID}\">${objects.map(objectBtn).join('')}</div>\n\
+            </div>`;\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+          const rosterLine = (label, marks, tone) => `\n\
+            <div class=\"flex min-w-0 gap-2 leading-snug\">\n\
+              <span class=\"w-12 shrink-0 font-mono text-xs uppercase opacity-50\">${label}</span>\n\
+              <span class=\"min-w-0 font-mono text-xs ${tone}\">${\n\
+                marks.length ? marks.join('\\u00a0· ') : '\\u2014'}</span>\n\
+            </div>`;\n\
+\n\
+\n\
+ \n\
+          const breached = () => survey\n\
+            ? survey.sheets.filter(sh => sheetIn(sh) && sheetNever(sh.name)).map(sh => sh.name)\n\
+            : [];\n\
+\n\
+          const rosterSurface = () => {\n\
+\n\
+ \n\
+ \n\
+\n\
+            const mark = (sh) => {\n\
+              const bad = sheetIn(sh) && sheetNever(sh.name);\n\
+              const hidden = sh.visibility && sh.visibility !== 'visible';\n\
+              const cells = hidden ? '' : hiddenCells(gistOf(sh.name));\n\
+              const tags = [\n\
+                hidden ? warn('hidden', 'Hidden in Excel; left out unless ticked') : '',\n\
+                cells ? warn('hidden cells', `Hidden ${cells}; the sheet's readings carry them`) : '',\n\
+                sheetNever(sh.name) ? '<span class=\"text-error\">never</span>' : '',\n\
+                peopleSheets.has(sh.name) ? warn('names', namesTip(sh.name)) : '',\n\
+              ].filter(Boolean).join(' ');\n\
+              return `<span class=\"${bad ? 'text-error font-medium' : ''}\">${esc(sh.name)}${tags ? ` ${tags}` : ''}</span>`;\n\
+            };\n\
+            const breach = breached().length;\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+            const carried = people ? P.carried(people, picked) : null;\n\
+            const at = new Map();\n\
+            for (const c of carried || []) for (const n of c.names) at.set(n, [...(at.get(n) || []), nameWhere(c)]);\n\
+            const shown = [...at].slice(0, 12);\n\
+            const unsure = '<span data-title-tip=\"The name lists did not load, so names are not checked: only addresses, comment authors and the file\\'s properties\">?</span>';\n\
+            const names = !carried ? ['?'] : [\n\
+              ...shown.map(([n, where]) => warn(n, where.join(' · '))),\n\
+              at.size > shown.length ? `<span class=\"opacity-60\">and ${at.size - shown.length} more in Details, People</span>` : '',\n\
+              people.lists ? '' : unsure,\n\
+            ].filter(Boolean);\n\
+            return `<div data-xs=\"ex-roster\" class=\"rounded border ${\n\
+              breach ? 'border-error' : 'border-base-300'} bg-base-100 p-2\">\n\
+              ${rosterLine('in', survey.sheets.filter(sheetIn).map(mark), '')}\n\
+              ${rosterLine('out', survey.sheets.filter(sh => !sheetIn(sh)).map(mark), 'opacity-60')}\n\
+              ${rosterLine('names', names, carried?.length ? '' : 'opacity-60')}\n\
+            </div>`;\n\
+          };\n\
+\n\
+          const stageRepo = reception ? String(reception.reception.repo || '').split('/').pop() : '';\n\
+\n\
+          const receptionBand = () => {\n\
+            const r = reception.reception;\n\
+            const t = X.receptionTarget(r, source(), null, picked.sheets.size === 1 ? [...picked.sheets.keys()][0] : '');\n\
+            const dest = [r.repo, t.dest].filter(Boolean).join(':');\n\
+\n\
+ \n\
+\n\
+            return `<div data-xs=\"ex-reception\" class=\"rounded border border-primary/40 bg-primary/10 p-2 text-sm\">\n\
+              <div class=\"flex flex-wrap items-center gap-2\">\n\
+                <i class=\"ph ph-tray-arrow-down text-primary\" aria-hidden=\"true\"></i>\n\
+                <span class=\"font-medium\">${esc(r.label || r.id || 'Reception')}</span>\n\
+                <span class=\"font-mono text-xs opacity-70\">${esc(r.repo)}</span>\n\
+                <button data-xs=\"ex-stage\" class=\"btn btn-xs btn-primary ml-auto\" disabled>\n\
+                  <i class=\"ph ph-stack\"></i> Stage for ${esc(stageRepo)}</button>\n\
+              </div>\n\
+              <div class=\"pt-1 font-mono text-xs opacity-70\">→ ${esc(dest)}/${esc(t.file)}</div>\n\
+            </div>`;\n\
+          };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+          const holds = (g) => !g ? '' : g.shape === 'table' ? g.header.map(h => h.label).join(' · ')\n\
+            : g.shape === 'form' ? g.labels.join(' · ') : '';\n\
+\n\
+ \n\
+ \n\
+\n\
+          const readsOf = (name) => links.filter(l => l.to.sheet === name && l.from.sheet !== name);\n\
+          const feedsOf = (name) => links.filter(l => l.from.sheet === name && l.to.sheet !== name);\n\
+\n\
+          let sel = { kind: 'sheet', id: (gists.find(g => g.rows) || {}).name || survey?.sheets[0]?.name || '' };\n\
+          let showJson = false;\n\
+\n\
+          const OBJECT_KIND = { pivots: 'pivot', records: 'pivot records', sources: 'connection', queries: 'query' };\n\
+ \n\
+\n\
+          const allQueries = M ? M.queries(result) : [];\n\
+          const queriesIn = (o) => o.kind === 'queries'\n\
+            ? allQueries.filter(q => q.section === queries[o.index]?.path) : [];\n\
+          const objectName = (o) => queriesIn(o).map(q => q.name).join(', ') || o.label;\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+          const defaultKinds = (sh) => {\n\
+            const have = SHEET_KINDS.filter(k => sh.counts[k.id]).map(k => k.id);\n\
+            const want = reception ? (reception.reception.readings || ['cells']) : ['values'];\n\
+            const kinds = want.filter(k => have.includes(k));\n\
+            return new Set(kinds.length ? kinds : have.slice(0, 1));\n\
+          };\n\
+\n\
+          const includeBtn = (attr, value, on, label, bad) => `<button type=\"button\" ${attr}=\"${esc(value)}\" data-ov-icon\n\
+              aria-pressed=\"${on}\" aria-label=\"${esc(label)}\"\n\
+              class=\"btn btn-ghost btn-xs btn-square ${on ? (bad ? 'text-error' : 'text-primary') : ''}\">\n\
+              <i class=\"ph ${on ? 'ph-check-square' : 'ph-square'} text-base\"></i></button>`;\n\
+\n\
+          const linkMark = (name) => {\n\
+            const r = readsOf(name).length, f = feedsOf(name).length;\n\
+            if (!r && !f) return '';\n\
+            return `<span class=\"inline-flex items-center gap-1\" data-title-tip=\"Reads from ${r} · feeds ${f}\">${\n\
+              r ? `<i class=\"ph ph-arrow-down-right\"></i>${r}` : ''}${f ? `<i class=\"ph ph-arrow-up-right\"></i>${f}` : ''}</span>`;\n\
+          };\n\
+\n\
+          const rowClass = (on) => `cursor-pointer ${on ? 'bg-base-200' : 'hover:bg-base-200/60'}`;\n\
+\n\
+          const sheetRow = (sh) => {\n\
+            const g = gistOf(sh.name);\n\
+            const hidden = sh.visibility && sh.visibility !== 'visible';\n\
+            const bad = sheetIn(sh) && sheetNever(sh.name);\n\
+            return `<tr data-ov-row=\"sheet\" data-ov-id=\"${esc(sh.name)}\" class=\"${rowClass(sel.kind === 'sheet' && sel.id === sh.name)}\">\n\
+              <td class=\"w-0 px-1 py-0.5\">${SHEET_KINDS.some(k => sh.counts[k.id])\n\
+                ? includeBtn('data-ex-sheetrow', sh.name, sheetIn(sh), `Share ${sh.name}`, bad) : ''}</td>\n\
+              <td class=\"whitespace-nowrap font-medium ${bad ? 'text-error' : ''}\">${esc(sh.name)}${\n\
+                hidden ? ` ${warn('hidden', 'Hidden in Excel; left out unless ticked', 'ph-eye-slash')}` : ''}${\n\
+                !hidden && hiddenCells(g) ? ` ${warn('', `Hidden ${hiddenCells(g)}; the sheet's readings carry them`, 'ph-eye-slash')}` : ''}${\n\
+                sheetNever(sh.name) ? ` <span class=\"font-mono text-xs font-normal text-error\">never</span>` : ''}</td>\n\
+              <td class=\"whitespace-nowrap font-mono text-xs opacity-60\">${g ? esc(g.rows ? `${g.shape} ${g.rows.toLocaleString()} × ${g.cols}` : 'empty') : ''}</td>\n\
+              <td class=\"hidden w-full max-w-0 truncate opacity-80 sm:table-cell\">${esc(holds(g))}</td>\n\
+              <td class=\"whitespace-nowrap font-mono text-xs opacity-60\">${linkMark(sh.name)}</td>\n\
+              <td class=\"w-0 pr-2\">${peopleSheets.has(sh.name) ? warn('', namesTip(sh.name), 'ph-user-focus') : ''}</td>\n\
+            </tr>`;\n\
+          };\n\
+\n\
+          const objectRow = (o) => `<tr data-ov-row=\"object\" data-ov-id=\"${esc(o.id)}\" class=\"${rowClass(sel.kind === 'object' && sel.id === o.id)}\">\n\
+              <td class=\"w-0 px-1 py-0.5\">${includeBtn('data-ex-object', o.id, picked.objects.has(o.id), `Share ${o.label}`)}</td>\n\
+              <td class=\"whitespace-nowrap\">${esc(objectName(o))}</td>\n\
+              <td class=\"whitespace-nowrap font-mono text-xs opacity-60\">${esc(queriesIn(o).length > 1 ? 'queries' : OBJECT_KIND[o.kind] || o.kind)}</td>\n\
+              <td class=\"hidden w-full max-w-0 truncate opacity-80 sm:table-cell\">${esc([o.sheet ? `on ${o.sheet}` : '', o.detail].filter(Boolean).join(' · '))}</td>\n\
+              <td class=\"whitespace-nowrap font-mono text-xs opacity-60\">${o.count > 1 ? esc(o.count.toLocaleString()) : ''}</td>\n\
+              <td></td>\n\
+            </tr>`;\n\
+\n\
+          const listSurface = () => `<table class=\"table table-sm w-full\"><tbody>${\n\
+              survey.sheets.map(sheetRow).join('')}${survey.objects.length\n\
+              ? `<tr><td colspan=\"6\" class=\"pt-3 pb-1 font-mono text-xs uppercase opacity-50\">Objects</td></tr>${survey.objects.map(objectRow).join('')}`\n\
+              : ''}</tbody></table>`;\n\
+\n\
+ \n\
+\n\
+          const nodeLabel = (n) => n.type === 'sheet' ? n.name : `${n.type} ${n.name}`;\n\
+\n\
+\n\
+          const goto = (n) => (n.type === 'sheet' || n.sheet)\n\
+            ? `<button type=\"button\" data-ov-goto=\"${esc(n.sheet || n.name)}\" class=\"link font-medium decoration-base-content/30 underline-offset-2\">${esc(nodeLabel(n))}</button>${\n\
+              n.type !== 'sheet' ? `<span class=\"opacity-60\"> on ${esc(n.sheet)}</span>` : ''}`\n\
+            : `<span class=\"font-medium break-all\">${esc(nodeLabel(n))}</span>`;\n\
+\n\
+          const linkWhat = (l, side) => {\n\
+            const cells = l.cells.length ? `: ${l.cells.join(', ')}${l.count > l.cells.length ? ', …' : ''}` : '';\n\
+            switch (l.kind) {\n\
+              case 'formula': return `formulas in ${window.plural(l.count, 'cell')}${cells}`;\n\
+              case 'validation': return `dropdown list${l.cells.length ? ` at ${l.cells.join(', ')}` : ''}`;\n\
+              case 'chart': return side === 'reads' ? `drawn in ${nodeLabel(l.to)}` : 'draws its ranges';\n\
+              case 'pivot': return (side === 'reads' ? `source of ${nodeLabel(l.to)}` : `built from ${l.detail}`)\n\
+                + (l.count != null ? ` · ${window.plural(l.count, 'record')}` : '');\n\
+              case 'load': return `loads ${nodeLabel(l.to)}`;\n\
+              case 'source': return side === 'feeds' ? `reads ${nodeLabel(l.from)}` : `feeds ${nodeLabel(l.to)}`;\n\
+              default: return l.kind;\n\
+            }\n\
+          };\n\
+          const linkList = (ls, side) => !ls.length ? '' : `<ul class=\"space-y-1\">${ls.map(l => `<li class=\"min-w-0\">${\n\
+              goto(side === 'reads' ? l.from : l.to)}<span class=\"opacity-70\"> · ${esc(linkWhat(l, side))}</span>${\n\
+              l.via?.length ? `<span class=\"font-mono text-xs opacity-50\"> via ${esc(l.via.join(', '))}</span>` : ''}</li>`).join('')}</ul>`;\n\
+\n\
+          const dlRow = (label, body) => body\n\
+            ? `<dt class=\"pt-0.5 font-mono text-xs uppercase opacity-50\">${esc(label)}</dt><dd class=\"min-w-0\">${body}</dd>` : '';\n\
+\n\
+ \n\
+ \n\
+          const PREVIEW_ROWS = 8;\n\
+          const preview = (rows) => {\n\
+            if (!rows.length) return '';\n\
+            const cols = ViewRegistry.sheetFields(rows);\n\
+            return `<div class=\"pt-3\">\n\
+                <div class=\"pb-1 font-mono text-xs uppercase opacity-50\">First rows</div>\n\
+                <div class=\"overflow-x-auto rounded border border-base-300\">\n\
+                  <table class=\"table table-sm w-max min-w-full\">\n\
+                    <thead><tr>${cols.map(c => `<th class=\"font-mono font-normal\">${esc(c)}</th>`).join('')}</tr></thead>\n\
+                    <tbody>${rows.map(r => `<tr>${cols.map(c => `<td class=\"whitespace-nowrap\">${cell(r[c])}</td>`).join('')}</tr>`).join('')}</tbody>\n\
+                  </table>\n\
+                </div>\n\
+              </div>`;\n\
+          };\n\
+\n\
+          const sheetDetail = (name) => {\n\
+            const sh = survey.sheets.find(s => s.name === name);\n\
+            if (!sh) return '';\n\
+            const g = gistOf(name);\n\
+            const s = sheets.find(x => (x.s.name || x.key) === name)?.s;\n\
+            const hidden = sh.visibility && sh.visibility !== 'visible';\n\
+            const facts = g ? [\n\
+              g.formulas && window.plural(g.formulas, 'formula'),\n\
+              g.comments && window.plural(g.comments, 'comment'),\n\
+              g.validations && window.plural(g.validations, 'input rule'),\n\
+              g.merges && window.plural(g.merges, 'merged range'),\n\
+              ...g.tables.map(t => `table ${t}`),\n\
+              ...g.pivots.map(p => `pivot ${p}`),\n\
+              ...g.charts.map(c => `chart ${c}`),\n\
+              ...g.named.map(n => `name ${n}`),\n\
+            ].filter(Boolean) : [];\n\
+            const heads = g?.shape === 'table'\n\
+              ? `<div class=\"flex flex-wrap gap-x-3 gap-y-1\">${g.header.map(h =>\n\
+                  `<span class=\"whitespace-nowrap\"><span class=\"font-mono text-xs opacity-50\">${esc(h.col)}</span> ${esc(h.label)}</span>`).join('')}</div>`\n\
+              : g?.labels.length ? esc(g.labels.join(' · ')) : '';\n\
+\n\
+\n\
+            const found = (people?.findings || []).filter(f => f.sheet === name && !f.object && f.kind !== 'property');\n\
+            const names = !people || (!people.lists && !found.length) ? '<span class=\"opacity-60\">not checked</span>' : !found.length ? '' : `<ul class=\"space-y-1\">${\n\
+              found.map(f => `<li>${warn(nameWhere(f), '', 'ph-user-focus')}${\n\
+                f.names.length ? `<span class=\"opacity-70\"> ${esc(f.names.slice(0, 5).join('; '))}${\n\
+                  f.names.length > 5 ? ` and ${(f.total || f.names.length) - 5} more` : ''}${\n\
+                  f.kind === 'column' ? ` · in ${window.plural(f.count, 'cell')}` : ''}</span>` : ''}${\n\
+                ['author', 'comment', 'validation'].includes(f.kind) ? `<span class=\"font-mono text-xs opacity-50\"> shared only with ${f.kind === 'validation' ? 'Validations' : 'Comments'}</span>` : ''}</li>`).join('')}</ul>`;\n\
+ \n\
+            const cells = hiddenCells(g);\n\
+            const hiddenNote = hidden ? `${warn('hidden sheet', '', 'ph-eye-slash')}<span class=\"opacity-70\"> left out unless ticked</span>`\n\
+              : cells ? `${warn(cells, '', 'ph-eye-slash')}<span class=\"opacity-70\"> carried by the readings below</span>` : '';\n\
+            const share = SHEET_KINDS.some(k => sh.counts[k.id])\n\
+              ? `<div style=\"${GRID}\">${SHEET_KINDS.map(k => cellBtn(name, k)).join('')}</div>${\n\
+                  objectGroup(survey.objects.filter(o => o.sheet === name), 'Related objects')}`\n\
+              : '';\n\
+            let rows = [];\n\
+            if (s) { try { rows = K.sheetRows({ ...s, rows: (s.rows || []).slice(0, PREVIEW_ROWS) }, xl); } catch { rows = []; } }\n\
+            return `<div class=\"flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-3\">\n\
+                <h3 class=\"font-semibold\">${esc(name)}</h3>\n\
+                ${hidden ? `<span class=\"font-mono text-xs opacity-60\">${esc(sh.visibility)}</span>` : ''}\n\
+                ${g?.rows ? `<span class=\"font-mono text-xs opacity-60\">${esc(g.shape)} · ${window.plural(g.rows, 'row')} × ${window.plural(g.cols, 'column')}</span>` : ''}\n\
+              </div>\n\
+              <dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5\">\n\
+                ${dlRow(g?.shape === 'table' ? 'Columns' : 'Labels', heads)}\n\
+                ${dlRow('Holds', facts.length ? esc(facts.join(' · ')) : '')}\n\
+                ${dlRow('Reads', linkList(readsOf(name), 'reads'))}\n\
+                ${dlRow('Feeds', linkList(feedsOf(name), 'feeds'))}\n\
+                ${dlRow('Hidden', hiddenNote)}\n\
+                ${dlRow('Names', names)}\n\
+                ${dlRow('Share', share)}\n\
+              </dl>\n\
+              ${preview(rows)}`;\n\
+          };\n\
+\n\
+\n\
+ \n\
+          const objectDetail = (id) => {\n\
+            const o = survey.objects.find(x => x.id === id);\n\
+            if (!o) return '';\n\
+            const facts = (r) => Object.entries(r || {})\n\
+              .filter(([k, v]) => k !== 'Part' && v !== '' && v != null)\n\
+              .map(([k, v]) => dlRow(k, esc(String(v)))).join('');\n\
+            let body = '', extra = '';\n\
+            if (o.kind === 'pivots') body = facts(K.views.pivots(result)[o.index]);\n\
+            if (o.kind === 'sources') body = facts(K.views.sources(result)[o.index]);\n\
+            if (o.kind === 'records') {\n\
+              const got = K.pivotRecords(xl, o.id.slice('records:'.length), { limit: PREVIEW_ROWS });\n\
+              body = dlRow('Source', esc(o.label)) + dlRow('Records', esc(String(o.count)));\n\
+              extra = preview(got?.rows || []);\n\
+            }\n\
+            const members = queriesIn(o);\n\
+            if (o.kind === 'queries') {\n\
+ \n\
+\n\
+              extra = (members.length ? members : [{ name: '', m: queries[o.index]?.m || '' }]).map(q =>\n\
+                `<div class=\"pt-3\">${q.name ? `<div class=\"pb-1 font-mono text-xs uppercase opacity-50\">${esc(q.name)}</div>` : ''}\n\
+                  <pre class=\"overflow-x-auto whitespace-pre rounded border border-base-300 p-3 text-sm\">${esc(q.m)}</pre></div>`).join('');\n\
+            }\n\
+            const name = objectName(o);\n\
+            const touching = links.filter(l => [l.from, l.to].some(n =>\n\
+              (o.kind === 'pivots' && n.type === 'pivot' && n.name === o.label) ||\n\
+              (o.kind === 'queries' && n.type === 'query' && members.some(q => q.name === n.name)) ||\n\
+              (o.kind === 'sources' && n.type === 'connection' && n.name === o.label)));\n\
+            const linked = !touching.length ? '' : `<ul class=\"space-y-1\">${touching.map(l =>\n\
+              `<li class=\"min-w-0\">${esc(M.phrase(l))}</li>`).join('')}</ul>`;\n\
+            return `<div class=\"flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-3\">\n\
+                <h3 class=\"font-semibold\">${esc(name)}</h3>\n\
+                <span class=\"font-mono text-xs opacity-60\">${esc(members.length > 1 ? 'queries' : OBJECT_KIND[o.kind] || o.kind)}</span>\n\
+              </div>\n\
+              <dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5\">\n\
+                ${body}\n\
+                ${dlRow('Links', linked)}\n\
+                ${dlRow('Share', `<div style=\"${GRID}\">${objectBtn(o)}</div>`)}\n\
+              </dl>\n\
+              ${extra}`;\n\
+          };\n\
+\n\
+          const detailBody = () => sel.kind === 'object' ? objectDetail(sel.id) : sheetDetail(sel.id);\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+          const kindState = (kindId) => {\n\
+            const has = survey.sheets.filter(sh => sheetIn(sh) && sh.counts[kindId]);\n\
+            const taking = has.filter(sh => picked.sheets.get(sh.name).has(kindId)).length;\n\
+            return { has, all: has.length > 0 && taking === has.length, some: taking > 0 && taking < has.length };\n\
+          };\n\
+          const readingsRow = () => `<div data-xs=\"ov-kinds\" class=\"flex items-center gap-1 overflow-x-auto\">\n\
+              <span class=\"shrink-0 pr-1 font-mono text-xs uppercase opacity-50\">Every ticked sheet</span>\n\
+              ${SHEET_KINDS.map(k => {\n\
+                const st = kindState(k.id);\n\
+                return `<button type=\"button\" data-ov-kind=\"${esc(k.id)}\" aria-pressed=\"${st.all}\"\n\
+                    class=\"btn btn-xs shrink-0 border ${st.all ? ON : st.some ? 'border-dashed border-primary text-primary btn-ghost' : OFF}\"\n\
+                    ${st.has.length ? '' : 'disabled'}>${esc(k.label)}</button>`;\n\
+              }).join('')}\n\
+            </div>`;\n\
+\n\
+          const overviewSurface = () => {\n\
+            if (!X) {\n\
+              return `<div class=\"p-6 text-sm text-base-content/50\">The selection kit did not load, so nothing can be picked here. Links and Details still read.</div>`;\n\
+            }\n\
+            const caps = [[500, '500 rows'], [2000, '2,000 rows'], [20000, '20,000 rows'], [null, 'all parsed rows']];\n\
+            return `<div data-xs=\"ex\" class=\"flex h-full min-h-0 flex-col\">\n\
+              <div class=\"shrink-0 space-y-2 border-b border-base-300 bg-base-100 p-2\">\n\
+                ${reception ? receptionBand() : ''}\n\
+                ${rosterSurface()}\n\
+                <div class=\"flex flex-wrap items-center gap-2\">\n\
+                  <span data-xs=\"ex-fig\" class=\"font-mono text-xs opacity-70 basis-full sm:basis-auto\">${figures()}</span>\n\
+                  <select data-xs=\"ex-cap\" class=\"select select-xs select-bordered w-auto\" aria-label=\"Rows per reading\">\n\
+                    ${caps.map(([v, l]) => `<option value=\"${v == null ? '' : v}\"${\n\
+                      (v == null ? cap == null : cap === v) ? ' selected' : ''}>${l}</option>`).join('')}\n\
+                  </select>\n\
+                  <button data-xs=\"ex-copy\" class=\"btn btn-xs\" disabled><i class=\"ph ph-link\"></i> Link</button>\n\
+                  <button data-xs=\"ex-save\" class=\"btn btn-xs\" aria-label=\"Save\" data-title-tip=\"Download the extract as JSON\" disabled><i class=\"ph ph-download-simple\"></i><span class=\"hidden sm:inline\"> Save</span></button>\n\
+                  <button data-xs=\"ex-open\" class=\"btn btn-xs\" aria-label=\"Open\" data-title-tip=\"Open the link in a new tab\" disabled><i class=\"ph ph-arrow-square-out\"></i><span class=\"hidden sm:inline\"> Open</span></button>\n\
+                  <button data-xs=\"ov-json\" class=\"btn btn-xs btn-ghost\" aria-label=\"JSON\" data-title-tip=\"Show the JSON as it travels\" aria-pressed=\"false\"><i class=\"ph ph-brackets-curly\"></i><span class=\"hidden sm:inline\"> JSON</span></button>\n\
+                </div>\n\
+                ${readingsRow()}\n\
+              </div>\n\
+              <div data-xs=\"ov-list\" tabindex=\"0\" class=\"max-h-[40%] shrink-0 overflow-auto border-b border-base-300 bg-base-100 outline-none\">${listSurface()}</div>\n\
+              <div data-xs=\"ov-pane\" class=\"min-h-0 flex-1 overflow-auto bg-base-100\">\n\
+                <div data-xs=\"ov-detail\" class=\"p-3 text-sm\">${detailBody()}</div>\n\
+                <div data-xs=\"ov-json-box\" class=\"hidden min-w-0\">\n\
+                  <div class=\"flex flex-wrap items-center gap-2 border-b border-base-300 px-2 py-1.5\">\n\
+                    <span class=\"text-sm font-medium\">Serialized JSON preview</span>\n\
+                    <select data-xs=\"ex-preview-pick\" class=\"select select-xs select-bordered ml-auto max-w-full\" aria-label=\"Preview item\">\n\
+                      <option value=\"\">Full export</option>\n\
+                    </select>\n\
+                  </div>\n\
+                  <pre data-xs=\"ex-preview-json\" class=\"overflow-auto whitespace-pre p-3 font-mono text-xs\">Select a sheet or object to preview its JSON.</pre>\n\
+                </div>\n\
+              </div>\n\
+            </div>`;\n\
+          };\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+          const repaintExtract = () => {\n\
+            const box = stage.querySelector('[data-xs=\"ex\"]');\n\
+            if (!box) return;\n\
+            const mark = (el, on) => {\n\
+              for (const c of ON.split(' ')) el.classList.toggle(c, on);\n\
+              for (const c of OFF.split(' ')) el.classList.toggle(c, !on);\n\
+            };\n\
+            const list = box.querySelector('[data-xs=\"ov-list\"]');\n\
+            if (list) { const top = list.scrollTop; list.innerHTML = listSurface(); list.scrollTop = top; }\n\
+            const roster = box.querySelector('[data-xs=\"ex-roster\"]');\n\
+            if (roster) roster.outerHTML = rosterSurface();\n\
+            const kinds = box.querySelector('[data-xs=\"ov-kinds\"]');\n\
+            if (kinds) { const left = kinds.scrollLeft; kinds.outerHTML = readingsRow(); box.querySelector('[data-xs=\"ov-kinds\"]').scrollLeft = left; }\n\
+            for (const b of box.querySelectorAll('[data-ex-cell]')) {\n\
+              const sheetName = b.dataset.exSheet;\n\
+              const kind = survey.kinds.find(k => k.id === b.dataset.exCell);\n\
+              mark(b, lit(sheetName, kind.id));\n\
+              b.setAttribute('aria-pressed', String(lit(sheetName, kind.id)));\n\
+              b.innerHTML = cellLabel(kind, cellCount(sheetName, kind.id));\n\
+            }\n\
+            for (const b of box.querySelectorAll('[data-xs=\"ov-detail\"] [data-ex-object]')) {\n\
+              const on = picked.objects.has(b.dataset.exObject);\n\
+              mark(b, on);\n\
+              b.setAttribute('aria-pressed', String(on));\n\
+              const i = b.querySelector('i');\n\
+              if (i) i.className = 'ph ' + (on ? 'ph-check-square' : 'ph-square');\n\
+              const o = survey.objects.find(o => o.id === b.dataset.exObject);\n\
+              const count = b.querySelector('span:last-child');\n\
+              if (count && o) count.textContent = cap != null && o.count > cap ? `${cap} of ${o.count}` : String(o.count);\n\
+            }\n\
+            rebuild();\n\
+          };\n\
+\n\
+          const wireExtract = () => {\n\
+            const box = stage.querySelector('[data-xs=\"ex\"]');\n\
+            if (!box) return;\n\
+            const list = box.querySelector('[data-xs=\"ov-list\"]');\n\
+            const pane = box.querySelector('[data-xs=\"ov-pane\"]');\n\
+\n\
+            const toggleJson = (force) => {\n\
+              showJson = force ?? !showJson;\n\
+              box.querySelector('[data-xs=\"ov-detail\"]').classList.toggle('hidden', showJson);\n\
+              box.querySelector('[data-xs=\"ov-json-box\"]').classList.toggle('hidden', !showJson);\n\
+              const b = box.querySelector('[data-xs=\"ov-json\"]');\n\
+              b.classList.toggle('btn-active', showJson);\n\
+              b.setAttribute('aria-pressed', String(showJson));\n\
+            };\n\
+\n\
+\n\
+\n\
+            const select = (kind, id) => {\n\
+              sel = { kind, id };\n\
+              if (showJson) toggleJson(false);\n\
+              box.querySelector('[data-xs=\"ov-detail\"]').innerHTML = detailBody();\n\
+              pane.scrollTop = 0;\n\
+              for (const tr of list.querySelectorAll('[data-ov-row]')) {\n\
+                const on = tr.dataset.ovRow === kind && tr.dataset.ovId === id;\n\
+                tr.className = rowClass(on);\n\
+                if (on) tr.scrollIntoView({ block: 'nearest' });\n\
+              }\n\
+            };\n\
+\n\
+            list.addEventListener('keydown', (e) => {\n\
+              if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;\n\
+              const rows = [...list.querySelectorAll('[data-ov-row]')];\n\
+              const at = rows.findIndex(tr => tr.dataset.ovRow === sel.kind && tr.dataset.ovId === sel.id);\n\
+              const next = rows[Math.min(rows.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))];\n\
+              if (!next) return;\n\
+              e.preventDefault();\n\
+              select(next.dataset.ovRow, next.dataset.ovId);\n\
+            });\n\
+\n\
+            box.addEventListener('click', (e) => {\n\
+              const cell = e.target.closest('[data-ex-cell]');\n\
+              const sheetBtn = e.target.closest('[data-ex-sheetrow]');\n\
+              const objectBtn = e.target.closest('[data-ex-object]');\n\
+              const go = e.target.closest('[data-ov-goto]');\n\
+              const row = e.target.closest('[data-ov-row]');\n\
+              if (e.target.closest('[data-xs=\"ov-json\"]')) return toggleJson();\n\
+              const kindBtn = e.target.closest('[data-ov-kind]');\n\
+              if (kindBtn) {\n\
+                const id = kindBtn.dataset.ovKind;\n\
+                const st = kindState(id);\n\
+                for (const sh of st.has) {\n\
+                  const kinds = picked.sheets.get(sh.name);\n\
+                  if (st.all) kinds.delete(id); else kinds.add(id);\n\
+                  if (!kinds.size) picked.sheets.delete(sh.name);\n\
+                }\n\
+ \n\
+\n\
+                return repaintExtract();\n\
+              }\n\
+              if (cell) {\n\
+                const kindId = cell.dataset.exCell;\n\
+                const sheetName = cell.dataset.exSheet;\n\
+                const kinds = picked.sheets.get(sheetName) || new Set();\n\
+                if (kinds.has(kindId)) kinds.delete(kindId);\n\
+                else kinds.add(kindId);\n\
+                if (kinds.size) picked.sheets.set(sheetName, kinds);\n\
+                else picked.sheets.delete(sheetName);\n\
+              } else if (sheetBtn) {\n\
+                const name = sheetBtn.dataset.exSheetrow;\n\
+                const sh = survey.sheets.find(s => s.name === name);\n\
+                if (sheetIn(sh)) picked.sheets.delete(name);\n\
+                else picked.sheets.set(name, defaultKinds(sh));\n\
+\n\
+\n\
+                select('sheet', name);\n\
+              } else if (objectBtn) {\n\
+                const id = objectBtn.dataset.exObject;\n\
+                if (picked.objects.has(id)) picked.objects.delete(id);\n\
+                else picked.objects.add(id);\n\
+                if (objectBtn.hasAttribute('data-ov-icon')) select('object', id);\n\
+              } else if (go) {\n\
+                return select('sheet', go.dataset.ovGoto);\n\
+              } else if (row) {\n\
+                return select(row.dataset.ovRow, row.dataset.ovId);\n\
+              } else return;\n\
+              repaintExtract();\n\
+            });\n\
+            box.querySelector('[data-xs=\"ex-preview-pick\"]').onchange = () => {\n\
+              const selector = box.querySelector('[data-xs=\"ex-preview-pick\"]');\n\
+              const pre = box.querySelector('[data-xs=\"ex-preview-json\"]');\n\
+              previewName = selector.value;\n\
+              if (pre && built) pre.textContent = selector.value\n\
+                ? built.env.items.find(i => i.name === selector.value)?.content || '' : built.json;\n\
+            };\n\
+            box.querySelector('[data-xs=\"ex-cap\"]').onchange = (e) => {\n\
+              cap = e.target.value === '' ? null : Number(e.target.value);\n\
+              repaintExtract();\n\
+            };\n\
+            const saved = async (name) => {\n\
+              if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
+              window.io?.saveJson(built.env, name);\n\
+              return !!window.io;\n\
+            };\n\
+            box.querySelector('[data-xs=\"ex-save\"]').onclick = async () => {\n\
+              if (!built) return;\n\
+              const name = (source().name || 'workbook').replace(/\\.[^.]+$/, '') + '.extract.json';\n\
+              if (!await saved(name)) paintFigures('Not saved: kits/io.js did not load');\n\
+            };\n\
+            box.querySelector('[data-xs=\"ex-copy\"]').onclick = async () => {\n\
+              if (!built?.url) return;\n\
+              paintFigures(await window.copy.text(built.url) ? 'Link copied' : 'The copy failed');\n\
+              setTimeout(() => { if (!stale()) paintFigures(); }, 1500);\n\
+            };\n\
+            box.querySelector('[data-xs=\"ex-open\"]').onclick = () => {\n\
+              if (built?.url) window.open(built.url, '_blank', 'noopener');\n\
+            };\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+            const stageBtn = box.querySelector('[data-xs=\"ex-stage\"]');\n\
+            if (stageBtn) stageBtn.onclick = async () => {\n\
+\n\
+\n\
+              if (!built || !reception || breached().length) return;\n\
+              const r = reception.reception;\n\
+              const t = X.receptionTarget(r, source(), null, picked.sheets.size === 1 ? [...picked.sheets.keys()][0] : '');\n\
+              const intake = window.StageIntake;\n\
+              if (!intake?.take) {\n\
+ \n\
+\n\
+                const ok = await saved(t.file);\n\
+                host?.report?.('No stage on this page; ' + (ok ? 'the extract was saved instead' : 'and the extract could not be saved: kits/io.js did not load'));\n\
+                return;\n\
+              }\n\
+              const spec = [r.repo, t.dest].filter(Boolean).join(':');\n\
+              const store = window.Alpine?.store?.('browser');\n\
+ \n\
+ \n\
+              intake.aim(spec);\n\
+              const added = intake.take({ text: built.json, name: t.file, size: built.json.length });\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+              if (f.local && store) {\n\
+                store.stage = (store.stage || []).filter(it => !(it.local &&\n\
+                  ((f.id != null && it.id === f.id) || (it.name === f.name && !it.isText))));\n\
+              }\n\
+              window.__app?.goStage?.();\n\
+              if (added?.length === 1) intake.focus?.(added[0]);\n\
+            };\n\
+ \n\
+ \n\
+ \n\
+            repaintExtract();\n\
+          };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+          const KIND_ORDER = ['formula', 'pivot', 'load', 'source', 'chart', 'validation'];\n\
+          const linkRows = () => [...links]\n\
+            .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)\n\
+              || a.from.name.localeCompare(b.from.name) || a.to.name.localeCompare(b.to.name))\n\
+            .map(l => {\n\
+              const w = M.words(l);\n\
+              return { From: w.from, Link: w.verb, To: w.to, Count: l.count ?? '', Cells: l.cells.join(', '),\n\
+                Via: (l.via || []).join(', '), Detail: l.detail || '' };\n\
+            });\n\
+\n\
+          const detailsSurface = () => {\n\
+            const picks = detail.picker ? options() : [];\n\
+            const bar = [\n\
+              picks.length > 1 ? `<select data-xs=\"pick\" class=\"select select-sm select-bordered\">${picks.join('')}</select>` : '',\n\
+              detail.picker === 'sheets' ? `<label class=\"flex items-center gap-1.5 text-xs\">Header row\n\
+                <input data-xs=\"hdr\" type=\"number\" min=\"0\" value=\"${headerRow}\" class=\"input input-sm input-bordered w-16\"></label>` : '',\n\
+              detail.picker === 'caches' ? recordNote() : '',\n\
+              detail.id === 'people' && people && !people.lists\n\
+                ? `<span class=\"text-xs opacity-70\">name lists unavailable: addresses, comment authors and file properties only</span>` : '',\n\
+            ].filter(Boolean).join('');\n\
+\n\
+ \n\
+            return `<div class=\"flex h-full min-h-0 flex-col\">\n\
+              <div class=\"flex shrink-0 items-center gap-1 overflow-x-auto border-b border-base-300 bg-base-100 px-2 py-1.5\">\n\
+                ${DETAILS.map(v => `<button type=\"button\" data-dt=\"${v.id}\" class=\"btn btn-xs shrink-0 ${\n\
+                  v === detail ? 'btn-active' : 'btn-ghost'}\" ${v.count ? '' : 'disabled'}>${esc(v.label)}</button>`).join('')}\n\
+              </div>\n\
+              ${bar ? `<div class=\"flex shrink-0 flex-wrap items-center gap-2 border-b border-base-300 bg-base-100 px-3 py-1.5\">${bar}</div>` : ''}\n\
+              <div data-xs=\"dt-body\" class=\"relative min-h-0 flex-1 bg-base-100 ${detail.surface ? 'overflow-auto' : ''}\"></div>\n\
+            </div>`;\n\
+          };\n\
+\n\
+          const wireDetails = () => {\n\
+            for (const b of stage.querySelectorAll('[data-dt]')) b.onclick = () => {\n\
+              detail = DETAILS.find(v => v.id === b.dataset.dt) || detail;\n\
+              paint();\n\
+            };\n\
+            const picker = stage.querySelector('[data-xs=\"pick\"]');\n\
+            if (picker) picker.onchange = (e) => {\n\
+              const i = Number(e.target.value);\n\
+              if (detail.picker === 'caches') cache = i; else pick = i;\n\
+              paint();\n\
+            };\n\
+\n\
+            const hdr = stage.querySelector('[data-xs=\"hdr\"]');\n\
+            if (hdr) hdr.onchange = (e) => { headerRow = Math.max(0, Number(e.target.value) || 0); paint(); };\n\
+            const body = stage.querySelector('[data-xs=\"dt-body\"]');\n\
+            if (detail.surface) body.innerHTML = detail.surface();\n\
+            else drawGrid(body, detail.rows(), detail.empty?.());\n\
+          };\n\
+\n\
+          const SEGMENTS = [['overview', 'Overview'], ['links', 'Links'], ['details', 'Details']];\n\
+          let find = null;\n\
+          const paint = () => {\n\
+            dropGrid();\n\
+            for (const b of tabs.querySelectorAll('[data-seg]')) {\n\
+              const on = b.dataset.seg === seg;\n\
+              b.classList.toggle('tab-active', on);\n\
+              b.setAttribute('aria-selected', String(on));\n\
+            }\n\
+            find?.classList.toggle('hidden', seg === 'overview');\n\
+            stage.scrollTop = 0;\n\
+            if (seg === 'overview') { stage.innerHTML = overviewSurface(); wireExtract(); return; }\n\
+            if (seg === 'links') {\n\
+              stage.innerHTML = `<div data-xs=\"ln-body\" class=\"relative h-full bg-base-100\"></div>`;\n\
+              drawGrid(stage.firstElementChild, M ? linkRows() : [],\n\
+                linksErr || (M ? 'No links between the parts of this workbook.' : 'The links kit did not load.'));\n\
+              return;\n\
+            }\n\
+            stage.innerHTML = detailsSurface();\n\
+            wireDetails();\n\
+          };\n\
+\n\
+          msg.remove();\n\
+          tabs.classList.remove('hidden');\n\
+          tabs.classList.add('flex');\n\
+          tabs.innerHTML = `<div role=\"tablist\" class=\"tabs tabs-box tabs-sm\">${SEGMENTS.map(([id, label]) =>\n\
+            `<button type=\"button\" role=\"tab\" data-seg=\"${id}\" class=\"tab\">${label}</button>`).join('')}</div>`;\n\
+          for (const b of tabs.querySelectorAll('[data-seg]')) b.onclick = () => { seg = b.dataset.seg; paint(); };\n\
+          find = document.createElement('input');\n\
+          find.type = 'search';\n\
+          find.placeholder = 'Filter rows';\n\
+          find.className = 'input input-xs input-bordered ml-auto w-40';\n\
+          find.oninput = () => { filter = find.value.trim().toLowerCase(); applyFilter(); };\n\
+          tabs.append(find);\n\
+          paint();\n\
+        } catch (e) {\n\
+          fail(e?.reader ? e.message : 'Could not read the workbook: ' + ((e && e.message) || String(e)));\n\
+        }\n\
+      }\n\
+    },\n\
+  },\n\
+});\n\
+",
+  "lib/kits/viewer-workbook.js": " \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+window.ViewerWorkbook = (ViewRegistry) => ({\n\
+\n\
+ \n\
+ \n\
+  progressInto(msg) {\n\
+    const text = msg?.querySelector('.loading')?.nextSibling;\n\
+    if (!text || text.nodeType !== 3) return null;\n\
+    return (p) => { if (text.isConnected) text.textContent = ` Opening the workbook… ${Math.round(p * 100)}%`; };\n\
+  },\n\
+\n\
+\n\
+ \n\
+\n\
+  async openWorkbook(f, host, onProgress) {\n\
+    const { bytes, size } = await this.fileBytes(f);\n\
+    if (host && !host.alive()) return { xl: null, sheets: [], size };\n\
+    if (!window.xlsxKit) await this.loadLib('kits/xlsx.js');\n\
+\n\
+ \n\
+    if (!window.xlsxChartKit) await this.loadLib('kits/xlsx-chart.js').catch(() => {});\n\
+ \n\
+ \n\
+ \n\
+ \n\
+    if (!window.TitleTip) await this.loadLib('kits/title-tip.js').catch(() => {});\n\
+    let result;\n\
+    try {\n\
+      result = await window.xlsxKit.readZip(bytes, onProgress ? { onProgress } : undefined);\n\
+    } catch (e) {\n\
+      throw Object.assign(\n\
+        new Error('That file did not open as a workbook. A .xlsx is a ZIP, so a truncated or renamed file fails here.'),\n\
+        { reader: true });\n\
+    }\n\
+    const xl = result.xl;\n\
+    const sheets = window.xlsxKit.sheetsInOrder(xl);\n\
+\n\
+\n\
+    const queries = xl.powerQuery?.sections?.length || 0;\n\
+    host?.report([\n\
+      queries ? window.plural(queries, 'query', 'queries') : null,\n\
+      `${window.Traffic.fmtBytes(size)}`,\n\
+      xl.unread?.length ? `not shown: ${xl.unread.join(', ')}` : null,\n\
+    ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
+\n\
+\n\
+    return { xl, sheets, size, result };\n\
+  },\n\
+\n\
+\n\
+  SHEET_THEMES: {\n\
+    blue:   { thBg: '#c8e1ee', thText: '#000000', thBorder: '#a8cee0', subtotalBg: '#daf0fa', totalBorder: '#000000' },\n\
+    navy:   { thBg: '#104e70', thText: '#ffffff', thBorder: '#0a354d', subtotalBg: '#bce3f5', totalBorder: '#104e70' },\n\
+    teal:   { thBg: '#0d5c58', thText: '#ffffff', thBorder: '#073d3a', subtotalBg: '#bbf0eb', totalBorder: '#0d5c58' },\n\
+    green:  { thBg: '#1e5e3a', thText: '#ffffff', thBorder: '#133d26', subtotalBg: '#c2e8d1', totalBorder: '#1e5e3a' },\n\
+    dark:   { thBg: '#273238', thText: '#ffffff', thBorder: '#181f23', subtotalBg: '#cfd8dc', totalBorder: '#273238' },\n\
+    bronze: { thBg: '#8c4d15', thText: '#ffffff', thBorder: '#5c330e', subtotalBg: '#fde3cc', totalBorder: '#8c4d15' },\n\
+    gray:   { thBg: '#4b5563', thText: '#ffffff', thBorder: '#374151', subtotalBg: '#e5e7eb', totalBorder: '#374151' },\n\
+  },\n\
+\n\
+  themeFromColor(hex) {\n\
+    const clean = String(hex || '').trim().replace(/^#/, '');\n\
+    if (!/^[0-9a-f]{6}$/i.test(clean)) return this.SHEET_THEMES.blue;\n\
+    const r = parseInt(clean.slice(0, 2), 16);\n\
+    const g = parseInt(clean.slice(2, 4), 16);\n\
+    const b = parseInt(clean.slice(4, 6), 16);\n\
+    const brightness = (r * 299 + g * 587 + b * 114) / 1000;\n\
+    const thText = brightness > 150 ? '#000000' : '#ffffff';\n\
+    return {\n\
+      thBg: '#' + clean,\n\
+      thText,\n\
+      thBorder: '#' + clean,\n\
+      subtotalBg: '#' + clean + '38',\n\
+      totalBorder: thText === '#000000' ? '#000000' : '#' + clean,\n\
+    };\n\
+  },\n\
+\n\
+ \n\
+ \n\
+  mountSheetTabs(tabs, sheets, show, onThemeChange) {\n\
+    if (!tabs) return;\n\
+    const buttons = sheets.map(({ key, s }, i) => {\n\
+      const b = document.createElement('button');\n\
+      b.setAttribute('role', 'tab');\n\
+ \n\
+      b.className = 'tab [&.tab-active]:font-semibold [&.tab-active]:underline [&.tab-active]:decoration-2 ' +\n\
+        '[&.tab-active]:decoration-[#107c41] [&.tab-active]:underline-offset-4';\n\
+      b.textContent = s.name || key;\n\
+      b.dataset.sheetName = s.name || key;\n\
+      b.dataset.titleTip = window.plural(s.cellCount, 'cell');\n\
+      b.addEventListener('click', () => show(i));\n\
+      return b;\n\
+    });\n\
+\n\
+\n\
+\n\
+    if (onThemeChange) {\n\
+      const themeBox = document.createElement('div');\n\
+ \n\
+\n\
+      themeBox.className = 'order-2 ml-auto self-center flex shrink-0 items-center gap-1.5 py-1 pl-3 text-xs text-base-content/70';\n\
+      themeBox.innerHTML = `\n\
+        <span class=\"font-medium opacity-60 whitespace-nowrap\">Pivot theme</span>\n\
+        <select data-xl-theme class=\"select select-xs select-bordered py-0 h-6 min-h-0 text-xs\">\n\
+          <option value=\"blue\" selected>Light Blue (Default)</option>\n\
+          <option value=\"navy\">Navy Blue</option>\n\
+          <option value=\"teal\">Teal</option>\n\
+          <option value=\"green\">Forest Green</option>\n\
+          <option value=\"dark\">Dark Slate</option>\n\
+          <option value=\"bronze\">Bronze</option>\n\
+          <option value=\"gray\">Classic Gray</option>\n\
+          <option value=\"custom\">Custom…</option>\n\
+        </select>\n\
+        <input type=\"color\" data-xl-color value=\"#c8e1ee\" data-title-tip=\"Custom color\" class=\"hidden w-5 h-5 p-0 border-0 rounded cursor-pointer\">\n\
+      `;\n\
+      const sel = themeBox.querySelector('[data-xl-theme]');\n\
+      const colorInput = themeBox.querySelector('[data-xl-color]');\n\
+      const update = () => {\n\
+        const val = sel.value;\n\
+        colorInput.classList.toggle('hidden', val !== 'custom');\n\
+        const theme = val === 'custom'\n\
+          ? this.themeFromColor(colorInput.value)\n\
+          : (this.SHEET_THEMES[val] || this.SHEET_THEMES.blue);\n\
+        onThemeChange(theme);\n\
+      };\n\
+      sel.addEventListener('change', update);\n\
+      colorInput.addEventListener('input', update);\n\
+      tabs.replaceChildren(...buttons, themeBox);\n\
+    } else {\n\
+      tabs.replaceChildren(...buttons);\n\
+    }\n\
+    tabs.classList.remove('hidden');\n\
+    tabs.classList.add('flex');\n\
+  },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+  publishSheets(host, sheets, show, stale, locate) {\n\
+    if (!host?.root) return;\n\
+    host.root.__sheets = {\n\
+      list: sheets.map(({ key, s }) => ({ name: s.name || key, cellCount: s.cellCount ?? 0 })),\n\
+      show: (i) => { if (!stale() && i >= 0 && i < sheets.length) show(i); },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      locate: locate || null,\n\
+ \n\
+\n\
+      selection: null,\n\
+    };\n\
+  },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+  parsePlace(address) {\n\
+    const raw = String(address || '').trim();\n\
+    if (!raw) return {};\n\
+    const cut = raw.lastIndexOf('!');\n\
+    const sheet = cut > 0 ? raw.slice(0, cut).replace(/^'|'$/g, '').replace(/''/g, \"'\") : null;\n\
+    const rest = (cut > 0 ? raw.slice(cut + 1) : raw).replace(/\\$/g, '').trim();\n\
+    if (/^[A-Za-z]{1,3}[0-9]{1,7}(:[A-Za-z]{1,3}[0-9]{1,7})?$/.test(rest)) {\n\
+      const [cell, to] = rest.toUpperCase().split(':');\n\
+      return to && to !== cell ? { sheet, cell, to } : { sheet, cell };\n\
+    }\n\
+ \n\
+\n\
+    return cut > 0 ? { sheet, text: rest } : { sheet: rest };\n\
+  },\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+  readPlace(address, sheets) {\n\
+    const want = typeof address === 'string' ? this.parsePlace(address) : { ...(address || {}) };\n\
+    if (want.sheet && !want.cell && !want.text && this.sheetIndex(sheets, want.sheet) < 0) {\n\
+      return { sheet: null, text: want.sheet };\n\
+    }\n\
+    return want;\n\
+  },\n\
+\n\
+  sheetIndex(sheets, name) {\n\
+    const want = this.normText(name);\n\
+    return (sheets || []).findIndex(({ key, s }) => this.normText(s.name || key) === want);\n\
+  },\n\
+\n\
+\n\
+ \n\
+ \n\
+  sheetFields(rows) {\n\
+    const seen = new Set();\n\
+    for (const r of rows) for (const k of Object.keys(r)) seen.add(k);\n\
+    seen.delete('Row');\n\
+    return ['Row', ...[...seen].sort((a, b) => window.xlsxKit.colIndex(a) - window.xlsxKit.colIndex(b))];\n\
+  },\n\
+\n\
+ \n\
+  plainTip: (e, cell) => {\n\
+    const v = cell.getValue(), el = document.createElement('div');\n\
+    if (v == null || v === '') return false;\n\
+    el.textContent = String(v);\n\
+    return el;\n\
+  },\n\
+});\n\
+",
   "lib/kits/watch-feed.js": "\n\
  \n\
 \n\
@@ -193131,8 +193311,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
-\n\
  \n\
  \n\
  \n\
@@ -193147,38 +193325,20 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
+\n\
+\n\
 \n\
 \n\
  \n\
 \n\
 (() => {\n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
-\n\
- \n\
-\n\
-  const SHARE_MS = 60_000;\n\
-  let share = null;\n\
-  function dropConfigsShare() { share = null; }\n\
-  async function readConfigsCache(registry, token, force) {\n\
-    const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
-    const key = registry + ':' + path, now = Date.now();\n\
-    let s = share;\n\
-    if (force || !s || s.key !== key || s.token !== token || now - s.t >= SHARE_MS) {\n\
- \n\
-      const text = new window.GH({ token, repo: registry, ref: 'main' }).get(path, window.GH.FRESH).then(r => r.text);\n\
-      s = share = { key, token, t: now, text };\n\
-      text.catch(() => { if (share === s) share = null; });\n\
-    }\n\
-    return JSON.parse(await s.text);\n\
+  async function readConfigsCache(registry, token, force, draw) {\n\
+    if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+    const reg = new window.GH({ token, repo: registry, ref: 'main' });\n\
+    return (await window.StateFiles.read(reg, 'state/configs.json', { fresh: !!force, draw })).doc;\n\
   }\n\
 \n\
   const workPath = (path) => window.RepoAddress.isPath(path);\n\
@@ -193215,25 +193375,33 @@ ${body.outerHTML}\n\
     });\n\
   }\n\
 \n\
-  async function readSources({ hub, hubRef = 'main', registry, token, authed = !!token, force = false, selRef = () => 'main' }) {\n\
+  const hubFirst = (hub) => (a, b) => (a.repo === hub ? -1 : b.repo === hub ? 1 : 0) || a.repo.localeCompare(b.repo);\n\
+  async function readSources({ hub, hubRef = 'main', registry, token, authed = !!token, force = false, selRef = () => 'main', draw = null }) {\n\
     const sources = [], errors = [];\n\
     const read = async (repo, ref) => {\n\
       const config = JSON.parse((await new window.GH({ token, repo, ref }).get('.web-tools.json', window.GH.FRESH)).text);\n\
       if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Invalid repository manifest');\n\
       return config;\n\
     };\n\
+    const members = (cache) => Object.entries(cache?.repos || {}).filter(([, e]) => e?.config?.estate === true);\n\
+    const refIn = (repo) => repo === hub ? hubRef : selRef(repo, '.web-tools.json');\n\
+    const early = draw && ((cache) => draw(members(cache).filter(([repo]) => refIn(repo) === 'main')\n\
+      .map(([repo, e]) => ({ repo, ref: 'main', config: e.config })).sort(hubFirst(hub))));\n\
+    const estate = authed && readConfigsCache(registry, token, force, early);\n\
+    if (estate) estate.catch(() => {   });\n\
     try { sources.push({ repo: hub, ref: hubRef, config: await read(hub, hubRef) }); }\n\
     catch (e) { errors.push('Web Tools declarations unavailable: ' + window.GH.why(e)); }\n\
-    if (authed) {\n\
-      try {\n\
-        const cache = await readConfigsCache(registry, token, force);\n\
-        await Promise.all(Object.entries(cache?.repos || {}).filter(([repo, e]) =>\n\
-          repo !== hub && e?.config?.estate === true).map(async ([repo, e]) => {\n\
-          const ref = selRef(repo, '.web-tools.json');\n\
-          try { sources.push({ repo, ref, config: ref === 'main' ? e.config : await read(repo, ref) }); }\n\
-          catch (err) { errors.push(repo + ' declarations unavailable: ' + window.GH.why(err)); }\n\
-        }));\n\
-      } catch (e) { errors.push('Other repositories unavailable: ' + window.GH.why(e)); }\n\
+    if (estate) {\n\
+\n\
+      const cache = await estate.catch((e) => {\n\
+        errors.push('Other repositories ' + (e.at ? 'not refreshed, shown as of ' + window.GH.ago(e.at) : 'unavailable') + ': ' + window.GH.why(e));\n\
+        return e.doc;\n\
+      });\n\
+      await Promise.all(members(cache).filter(([repo]) => repo !== hub).map(async ([repo, e]) => {\n\
+        const ref = refIn(repo);\n\
+        try { sources.push({ repo, ref, config: ref === 'main' ? e.config : await read(repo, ref) }); }\n\
+        catch (err) { errors.push(repo + ' declarations unavailable: ' + window.GH.why(err)); }\n\
+      }));\n\
     }\n\
     const readErrors = errors.slice();\n\
     for (const s of sources) {\n\
@@ -193241,11 +193409,11 @@ ${body.outerHTML}\n\
       if (raw !== undefined && (!Array.isArray(raw) || raw.some(r => !validResearch(r))))\n\
         errors.push(s.repo + ' has an invalid research declaration.');\n\
     }\n\
-    sources.sort((a, b) => (a.repo === hub ? -1 : b.repo === hub ? 1 : 0) || a.repo.localeCompare(b.repo));\n\
+    sources.sort(hubFirst(hub));\n\
     return { sources, errors, readErrors };\n\
   }\n\
 \n\
-  window.WorkDeclarations = { SHARE_MS, LIFECYCLES, readConfigsCache, dropConfigsShare, workPath, validResearch, projects, research, readSources };\n\
+  window.WorkDeclarations = { LIFECYCLES, readConfigsCache, workPath, validResearch, projects, research, readSources };\n\
 })();\n\
 ",
   "lib/kits/wring.js": " \n\

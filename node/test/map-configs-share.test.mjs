@@ -1,9 +1,9 @@
 // The Map's four config-cache loaders share one fresh read. Work
 // declarations, the data census, estate columns and test execution each read
 // the registry's state/configs.json FRESH; loaders that open within a minute
-// of each other share one read (readConfigsCache in kits/work-declarations.js), a forced load
-// starts a new one, a failed read is not kept, and a configs-refreshed ends
-// the share. Driven through the real component, so the count is what a Map
+// of each other share one read (readConfigsCache in kits/work-declarations.js,
+// over kits/state-files.js), a forced load starts a new one, and one that failed
+// is asked for again. Driven through the real component, so the count is what a Map
 // load would send.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +30,8 @@ const page = await open('data', { host: '', token: true, files: {
   [member + ':' + columns]: 'table,column,column_primitive\nlist.csv,name,key\n',
 } });
 const data = await mapScope(page.el.firstElementChild, Alpine, tick);
-const reads = () => gh.requests.filter(r => r.path === 'contents/state/configs.json');
+// A copy GitHub is asked about is asked for by path the first time, and then by one listing of state/.
+const reads = () => gh.requests.filter(r => /^(contents\/state\/configs\.json|git\/trees\/main:state)$/.test(r.path));
 async function settled(){
   await tick(3);
   await until(() => !data.dataLoading && !data.estateColumnsLoading && !data.workLoading && !data.testExecutionLoading, 'the loads to settle');
@@ -72,8 +73,11 @@ test('a failed read is not shared', async () => {
   assert.equal(data.estateColumns[0]?.rows.length, 1);
 });
 
-test('a configs-refreshed ends the share, and its reloads share one read', async () => {
-  assert.equal(await sent(() => window.document.dispatchEvent(new window.CustomEvent('web-tools:configs-refreshed'))), 1);
+test('a configs-refreshed loads again from the copy the crawl has drawn, and asks for none', async () => {
+  answer = { repos: { ...configs.repos, 'example/new': { config: { estate: true } } } };
+  assert.equal(await sent(() => window.StateFiles.read(new window.GH({ token: window.TOKEN, repo: REGISTRY, ref: 'main' }), 'state/configs.json', { fresh: true })), 1);
+  assert.equal(await sent(() => window.document.dispatchEvent(new window.CustomEvent('web-tools:configs-refreshed'))), 0);
+  assert.ok(data.dataCensus.some(s => s.repo === 'example/new'));
 });
 
 test('another token does not share the read', async () => {

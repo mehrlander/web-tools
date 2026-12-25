@@ -201,6 +201,10 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, repoRoot, opts.ref, route.request().headers());
   tally[r.kind]++;
   if (r.tag) log.push(r.tag);
+  // A save is refused, as net-harness.mjs refuses one: the read's own body in
+  // answer would tell the page it had saved.
+  if (r.kind !== 'continue' && route.request().method() !== 'GET' && url.startsWith('https://api.github.com/repos/'))
+    return route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"no save from a local render"}' });
   // SHOT_LIVE_API=proxy answers the api.github.com reads no rule took from
   // the live API through the agent proxy (node/render/live-proxy.mjs).
   if (r.kind === 'continue' && process.env.SHOT_LIVE_API === 'proxy' && new URL(url).hostname === 'api.github.com') {

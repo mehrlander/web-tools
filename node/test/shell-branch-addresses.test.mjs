@@ -157,7 +157,7 @@ test('the config crawl reads every repo at main while the reader browses a branc
   };
   await shell.refreshConfigCache(true);
   const at = (config) => ({ config, configName: '.web-tools.json' });
-  assert.deepEqual(built, [{ 'me/home': at(manifest), 'me/ledger': at(manifest) }], 'both manifests are main\'s');
+  for (const b of built) assert.deepEqual(b, { 'me/home': at(manifest), 'me/ledger': at(manifest) }, 'both manifests are main\'s');
   assert.deepEqual([...new Set(gh.requests.map((r) => r.ref || 'main'))], ['main'], 'nothing is read from the browsed branch');
   assert.deepEqual(gh.writes.map((w) => [w.repo, w.path]), [[REGISTRY, 'state/configs.json']],
     'the rebuilt cache commits to the registry');

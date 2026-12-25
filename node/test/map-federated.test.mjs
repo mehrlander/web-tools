@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, repoRoot, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, repoRoot, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { committed } from './map-page.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { MAP_FILES, mapScope, mapSource } from './map-source.mjs';
@@ -65,7 +65,7 @@ const gh = fakeGH({ files: {
 } });
 window.GH = gh.GH;
 
-const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES]);
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', ...STATE_FILES, 'lib/kits/work-declarations.js', ...MAP_FILES]);
 
 const el = window.document.getElementById('map');
 const data = await mapScope(el, Alpine, tick);
@@ -94,7 +94,7 @@ test('a blank growth declaration is no declaration, and a padded one is trimmed'
   configs.repos['mehrlander/padded'] = { config: { estate: true, growth: ' data/g.json ' } };
   try {
     data.estateGrowth = null;
-    window.WorkDeclarations.dropConfigsShare();
+    forgetFiles(window);
     await data.loadEstateGrowth();
     const rows = [...data.estateGrowth];
     assert.ok(!rows.some(g => g.repo === 'mehrlander/blank'), 'an empty string is not a payload');

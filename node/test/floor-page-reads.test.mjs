@@ -4,18 +4,19 @@
 
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, mount, readerSees, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount, readerSees, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REPO = 'me/app', iso = (days) => new Date(Date.now() - days * 86400000).toISOString();
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://me.github.io/app/a.html' });
 await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/repo-address.js',
-  'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/repo-activity-cache.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js',
+  'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/repo-activity-cache.js', 'lib/kits/user-calls.js', ...STATE_FILES,
   'lib/kits/pulls.js', 'lib/alpineComponents/fab.js']);
 let host, d, done, gh, notes, tokens = 3000;
 const pull = (number, ref) => ({ number, title: 'PR ' + number, head: { ref, sha: 's' + number }, base: { ref: 'main' }, updated_at: iso(1), body: '' });
 
 beforeEach(async () => {
+  forgetFiles(window);
   notes = []; window.__note = (e, o) => notes.push(o.why);
   gh = fakeGH({
     files: { 'state/activity.json': { repos: { [REPO]: { defaultBranch: 'trunk', openPRs: [], scan: { branches: [{ name: 'claude/x', sha: 'x1', date: iso(2) }] } } } } },

@@ -5,14 +5,14 @@
 
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, mount, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount, tick, until, STATE_FILES } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const HUB = 'mehrlander/web-tools';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://mehrlander.github.io/web-tools/pages/a.html' });
 await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/repo-address.js',
   'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/kits/route-activity.js',
-  'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/pulls.js', 'lib/alpineComponents/fab.js']);
+  ...STATE_FILES, 'lib/kits/user-calls.js', 'lib/kits/pulls.js', 'lib/alpineComponents/fab.js']);
 let host, d, done, gh, notes, tokens = 2000;
 
 const merged = (n, at) => ({ number: n, node_id: 'n' + n, title: 'PR ' + n, body: '', repository_url: 'https://api.github.com/repos/' + HUB,
