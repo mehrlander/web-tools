@@ -16,7 +16,8 @@ const NOW = new Date('2026-07-31T00:00:00Z');
 // Every field optional: a test supplies only what its kind reads, and anything
 // unstubbed answers "absent" rather than throwing, which is also what the real
 // reader does for a missing path.
-function reader({ files = {}, tree = [], commits = {} } = {}) {
+// The tree holds what the other two name, unless a test says otherwise.
+function reader({ files = {}, commits = {}, tree = [...Object.keys(files), ...Object.keys(commits)].map((p) => ({ path: p.endsWith('/') ? p + 'x.js' : p })) } = {}) {
   return {
     now: () => NOW,
     text: async p => (p in files ? files[p] : null),
@@ -230,7 +231,7 @@ test('facts survive the JSON round-trip the cache puts them through', async () =
     { kind: 'newer-than', path: 'dist/x.js', sources: ['lib/'], label: 'build' },
   ];
   const probed = await C.probe(checks, reader({
-    tree: [{ path: 'docs/BRANCH-GUIDE.md' }],
+    tree: [{ path: 'docs/BRANCH-GUIDE.md' }, { path: 'dist/x.js' }, { path: 'lib/a.js' }],
     commits: { 'dist/x.js': '2026-07-01T00:00:00Z', 'lib/': '2026-07-20T00:00:00Z' },
   }));
   const revived = JSON.parse(JSON.stringify(probed));
@@ -268,4 +269,32 @@ test('a leftover tracker check is ignored, not reported', async () => {
   const kept = await C.evaluate([left, { kind: 'dir-count', path: 'd', staleOver: 0 }], reader({}));
   assert.deepEqual(kept.map(r => r.kind), ['dir-count']);
   assert.ok(!C.KINDS.includes('tracker'));
+});
+
+test('a path the repo no longer holds is not found, though GitHub dates its removal', async () => {
+  const commits = { 'a.md': '2026-07-30T00:00:00Z', 'out.js': '2026-07-30T00:00:00Z', 'lib/': '2026-07-01T00:00:00Z', 'old.mjs': '2026-07-02T00:00:00Z' };
+  const tree = [{ path: 'out.js' }, { path: 'lib/x.js' }];
+  const aged = await only({ kind: 'file-age', path: 'a.md', staleAfterDays: 60 }, reader({ commits, tree }));
+  assert.deepEqual([aged.ok, aged.detail], [null, 'a.md not found']);
+  const newer = await only({ kind: 'newer-than', path: 'out.js', sources: ['lib/', 'old.mjs'] }, reader({ commits, tree }));
+  assert.deepEqual([newer.ok, newer.detail], [null, 'old.mjs not found']);
+  // A tree GitHub cut short says nothing about what is gone.
+  const short = { ...reader({ commits }), tree: async () => { throw new Error('cut short'); } };
+  assert.equal((await only({ kind: 'file-age', path: 'a.md', staleAfterDays: 60 }, short)).ok, true);
+});
+
+test('a source with no date is named, not left out of the comparison', async () => {
+  const out = await only({ kind: 'newer-than', path: 'out.js', sources: ['a.js', 'b.js'] },
+    reader({ commits: { 'out.js': '2026-07-25T00:00:00Z', 'a.js': '2026-07-01T00:00:00Z' }, tree: [{ path: 'out.js' }, { path: 'a.js' }, { path: 'b.js' }] }));
+  assert.deepEqual([out.ok, out.detail], [null, 'no commit found for b.js']);
+});
+
+test('an age check that declares no limit does not pass for ever', async () => {
+  const out = await only({ kind: 'file-age', path: 'a.md' }, reader({ commits: { 'a.md': '2020-01-01T00:00:00Z' } }));
+  assert.deepEqual([out.ok, out.detail], [null, 'no staleAfterDays declared']);
+});
+
+test('a double star matches whole folders, not the end of a name', () => {
+  const re = C.globToRe('**/BRANCH-GUIDE.md');
+  assert.deepEqual(['BRANCH-GUIDE.md', 'docs/a/BRANCH-GUIDE.md', 'docs/OLD-BRANCH-GUIDE.md'].map((p) => re.test(p)), [true, true, false]);
 });

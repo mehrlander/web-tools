@@ -109,8 +109,9 @@ test('the explorer draws and copies a pivot by a column called level', async (t)
   const container = window.document.createElement('div');
   window.document.body.append(container);
   const copied = [];
-  window.io = { copy: async (s) => { copied.push(s); return true; } };
-  t.after(() => { delete window.io; });
+  const { text } = window.copy;
+  window.copy.text = async (s) => { copied.push(s); return true; };
+  t.after(() => { window.copy.text = text; });
   const exp = TabularExplorer.mount(container, { rows: [{ level: 'a', n: '1' }, { level: 'b', n: '2' }, { level: 'a', n: '3' }], name: 'f.csv' });
   exp.setView('pivot');
   const body = () => [...container.querySelectorAll('tbody tr')].map(tr => tr.cells[0].textContent);

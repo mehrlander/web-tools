@@ -39,9 +39,9 @@ test('lib/kits/: nothing extends GH.prototype', () => {
     'kit(s) extend GH.prototype; scaffolding belongs in lib/ root (docs/code-layers.md)');
 });
 
-// Kits the scan sees no window namespace on (git-change.js and wsl-core.js name
-// the global through a variable), and one that carries its own component.
-const EXCUSED = ['lib/kits/git-change.js', 'lib/kits/redact.js', 'lib/kits/wsl-core.js'];
+// A kit the scan sees no window namespace on (wsl-core.js names the global
+// through a variable), and one that carries its own component.
+const EXCUSED = ['lib/kits/redact.js', 'lib/kits/wsl-core.js'];
 
 test('lib/kits/: every file registers a window namespace and no component', () => {
   const odd = rows.filter(r => r.layer === 'lib/kits' && (!registersNamespace(r) || registersComponent(r)));

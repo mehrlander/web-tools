@@ -7919,7 +7919,8 @@ document.addEventListener('alpine:init', () => {\n\
           }\n\
           const mod = await import('https://cdn.jsdelivr.net/npm/tabulator-tables@6/+esm');\n\
           const Tabulator = mod.TabulatorFull || mod.Tabulator || mod.default;\n\
-          const { data, columns } = e.table || { data: e.args[0] };\n\
+          if (!e.args) throw new Error('what was logged could not be copied');\n\
+          const [data, columns] = e.args;\n\
 \n\
           const rows = Array.isArray(data)\n\
             ? data\n\
@@ -18766,7 +18767,6 @@ ${panel ? '' : `\n\
           await this.readRecord(row);\n\
           this.sessionDetail = this._records[row.id];\n\
           if (!window.sessionRender){\n\
-            await gh.load('kits/proof.js');\n\
             await gh.load('kits/swipe-deck.js');\n\
             await gh.load('kits/chat-render.js');\n\
             await gh.load('kits/session-render.js');\n\
@@ -41610,7 +41610,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
   function pageRows(R, index, pulls, looks) {\n\
     const prs = (pulls || []).map((p) => {\n\
-      const g = R.guideEntry(p.body), sha = String(p.merge_commit_sha || '').slice(0, 12);\n\
+      const g = window.RecentRenders.readGuide(p.body), sha = String(p.merge_commit_sha || '').slice(0, 12);\n\
       return { number: p.number, title: p.title || '', merged: p.merged_at || '', files: p.files || [],\n\
         sentence: g.sentence, look: g.look, sha, session: sessionHref(g.session) };\n\
     });\n\
@@ -41805,6 +41805,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     async deps() {\n\
       if (!window.PageReach) await gh.load('kits/page-reach.js');\n\
+      if (!window.RecentRenders) await gh.load('kits/recent-renders.js');\n\
+      if (!window.Csv) await gh.load('kits/csv.js');\n\
       if (!window.Pulls) await gh.load('kits/pulls.js');\n\
       if (!window.TitleTip) await gh.load('kits/title-tip.js');\n\
       if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
@@ -41825,7 +41827,7 @@ document.addEventListener('alpine:init', function() {\n\
           hub.get('docs/components.csv'), hub.get('docs/kits.csv'),\n\
           hub.req('pulls?state=closed&sort=updated&direction=desc&per_page=100'),\n\
         ]);\n\
-        const index = R.index(R.csv(comp.text), R.csv(kits.text));\n\
+        const index = R.index(window.Csv.rows(comp.text), window.Csv.rows(kits.text));\n\
         const merged = (closed || []).filter((p) => p.merged_at)\n\
           .sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, MERGED);\n\
         const idOf = (p) => ({ repo: HUB, number: p.number, nodeId: p.node_id });\n\
@@ -57724,6 +57726,8 @@ function registerMapViews() {\n\
               </button>\n\
             </div>\n\
 \n\
+            <p x-show=\"viewsLeft && !viewsError\" class=\"text-sm text-error mb-3\" x-text=\"viewsLeft?.text\" :data-title-tip=\"viewsLeft?.tip || null\"></p>\n\
+\n\
 \n\
 \n\
 \n\
@@ -57798,7 +57802,7 @@ function registerMapViews() {\n\
       viewTouches: {},\n\
       viewsBusy: false,\n\
       viewsLoadedAt: '',\n\
-      viewsError: '',\n\
+      viewsError: '', viewsLeft: null,\n\
       viewSel: '',\n\
 \n\
  \n\
@@ -57876,6 +57880,7 @@ function registerMapViews() {\n\
         if (!this.authedHub || this.viewsBusy || (this.viewsLoadedAt && !force)) return;\n\
         this.viewsBusy = true;\n\
         this.viewsError = '';\n\
+        this.viewsLeft = null;\n\
         try {\n\
  \n\
           if (!window.routeActivity) await window.gh.load('kits/route-activity.js', { retry: true });\n\
@@ -57896,10 +57901,10 @@ function registerMapViews() {\n\
 \n\
 \n\
           const paths = window.routeActivity.pathsToRead(manifest);\n\
-          this.viewTouches = await window.RouteJoin.dates(gh, paths, ref);\n\
-\n\
-\n\
-          if (paths.length && !Object.keys(this.viewTouches).length) throw new Error('GitHub gave no date for any of ' + paths.length + ' files at ' + ref);\n\
+          const { touches, unread } = await window.RouteJoin.dates(gh, paths, ref);\n\
+          this.viewTouches = touches;\n\
+          this.viewsLeft = window.GH.leftOut(unread, 'file');\n\
+          if (paths.length && !Object.keys(touches).length) throw new Error('GitHub gave no date for any of ' + paths.length + ' files at ' + ref);\n\
           this.viewsLoadedAt = new Date().toISOString();\n\
         } catch (e) {\n\
           this.viewsError = (e.at ? e.at + ': ' : '') + window.GH.why(e);\n\
@@ -68902,7 +68907,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -69532,7 +69537,7 @@ document.addEventListener('alpine:init', function () {\n\
             }\n\
           }\n\
           rows.push({ key: 'vp:' + v.id, icon: 'ph-arrow-right', kind: 'view-seed', dim: rows.length > 0, vp: v, frag,\n\
-                      label: frag ? (v.seeds ? 'Search for \"' + frag + '\"' : 'Filter ' + v.title + ' for \"' + frag + '\"') : 'Open ' + v.title,\n\
+                      label: frag ? 'Filter ' + v.title + ' for \"' + frag + '\"' : 'Open ' + v.title,\n\
                       sub: (v.sub ? v.sub + ' ' : '') + '→' });\n\
           sec('view-' + v.id, v.title, rows, rows.filter(r => r.kind === 'session').length || rows.length);\n\
           return secs;\n\
@@ -69915,7 +69920,7 @@ document.addEventListener('alpine:init', function () {\n\
         else if (r.kind === 'view' || r.kind === 'go') r.go?.();\n\
         else if (r.kind === 'policy') S?.goPolicy?.(r.id);\n\
         else if (r.kind === 'policies-tab') { S?.goMap?.('policy'); if (r.frag) this.seedView(r.frag); }\n\
-        else if (r.kind === 'view-seed') { r.vp.go(S, r.frag); if (r.frag && !r.vp.seeds) this.seedView(r.frag); }\n\
+        else if (r.kind === 'view-seed') { r.vp.go(S); if (r.frag) this.seedView(r.frag); }\n\
         else if (r.kind === 'list') S?.goLists?.(r.tab);\n\
         else if (r.kind === 'branch') {\n\
           document.dispatchEvent(new CustomEvent('web-tools:open-branch-detail',\n\
@@ -75616,7 +75621,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (window.sessionRender && window.sessionExport && window.readAloud\n\
             && window.TitleTip && window.ClosingState) return;\n\
         if (!window.gh?.load) return;\n\
-        for (const k of ['kits/proof.js', 'kits/swipe-deck.js', 'kits/chat-render.js',\n\
+        for (const k of ['kits/swipe-deck.js', 'kits/chat-render.js',\n\
                          'kits/session-render.js', 'kits/session-export.js', 'kits/read-aloud.js',\n\
                          'kits/title-tip.js', 'kits/closing-state.js']) {\n\
           await window.gh.load(k);\n\
@@ -88602,10 +88607,7 @@ function registerTrafficView() {\n\
         return n.toLocaleString() + (n === 1 ? ' call' : ' calls') + ' · ' + this.callers.length + (this.callers.length === 1 ? ' caller' : ' callers');\n\
       },\n\
       readFlags() {\n\
-        let f = [];\n\
-        try { f = JSON.parse(localStorage.getItem('traffic:flags') || '[]') || []; } catch (e) {}\n\
-        const now = Date.now();\n\
-        this.flags = f.filter(x => x && now - x.t < 24 * 3600000).sort((a, b) => b.t - a.t);\n\
+        this.flags = (window.TrafficLog?.flags() || []).sort((a, b) => b.t - a.t);\n\
       },\n\
       tripwireRules() { return Object.entries(T()?.TRIPWIRES || {}).map(([kind, w]) => ({ kind, label: w.label })); },\n\
       flagIcon(k) { return { repeat: 'ph-repeat', failing: 'ph-warning-octagon', burst: 'ph-lightning' }[k] || 'ph-flag'; },\n\
@@ -88705,7 +88707,7 @@ function registerTrafficView() {\n\
         return 'left:' + x + '%;transform:translateX(-' + x + '%)';\n\
       },\n\
       markLabel(m) {\n\
-        const as = { hour: { hour: 'numeric' }, weekday: { weekday: 'short' }, date: { month: 'short', day: 'numeric' } }[m.label];\n\
+        const as = { hour: { hour: 'numeric' }, weekday: { weekday: 'short' } }[m.label];\n\
         try { return m.label === 'hour' ? new Date(m.t).toLocaleTimeString([], as) : new Date(m.t).toLocaleDateString([], as); } catch (e) { return ''; }\n\
       },\n\
 \n\
@@ -104797,6 +104799,9 @@ return (async () => {\n\
  \n\
     window.__trafficTotals = { calls: 0, wire: 0, unknown: 0, errors: 0, ms: 0, trimmed: 0, writes: 0, sent: 0 };\n\
     const CAP = 400;\n\
+\n\
+\n\
+    const isFailed = (row) => !!row.error || (row.status >= 400 && row.status !== 404);\n\
     let rate = null;\n\
     let rateAt = 0;\n\
 \n\
@@ -104988,7 +104993,7 @@ return (async () => {\n\
               if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n\
             }\n\
           }\n\
-          if (r.status >= 400) { totals.errors++; if (job) job.errors++; }\n\
+          if (isFailed(r)) { totals.errors++; if (job) job.errors++; }\n\
         } catch (e) {}\n\
         window.__trafficRate = rate;\n\
         window.__trafficRateAt = rateAt;\n\
@@ -105018,7 +105023,7 @@ return (async () => {\n\
       if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
       if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n\
       if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       totals.ms += row.ms || 0;\n\
       fireTraffic();\n\
     };\n\
@@ -105032,7 +105037,7 @@ return (async () => {\n\
       T.push(row);\n\
       totals.calls++;\n\
       row.n = totals.calls;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       if (row.wire == null && !row.error) totals.unknown++;\n\
       totals.ms += row.ms || 0;\n\
     }\n\
@@ -105399,6 +105404,7 @@ return (async () => {\n\
  \n\
  \n\
  \n\
+  const SLOTS = Array.from({ length: 20 }, (_, i) => i);\n\
   const QUERIES = {\n\
  \n\
  \n\
@@ -105484,8 +105490,26 @@ return (async () => {\n\
         entries { name oid object { ... on Blob { text isTruncated } } }\n\
       } } }\n\
     }`,\n\
+ \n\
+ \n\
+    lastCommits: `query LastCommits($owner:String!, $name:String!, $at:String!, ${SLOTS.map(i => `$p${i}:String`).join(', ')}) {\n\
+      repository(owner:$owner, name:$name) { object(expression:$at) { ... on Commit {\n\
+        ${SLOTS.map(i => `f${i}: history(first:1, path:$p${i}) { nodes { oid committedDate messageHeadline url author { name user { login } } } }`).join('\\n        ')}\n\
+      } } }\n\
+    }`,\n\
   };\n\
   window.GH.queries = QUERIES;\n\
+\n\
+\n\
+\n\
+ \n\
+  proto.lastCommits = async function(paths, ref) {\n\
+    const [owner, name] = this.repo.split('/');\n\
+    const data = await this.graphql(QUERIES.lastCommits, { owner, name, at: ref, ...Object.fromEntries(paths.slice(0, SLOTS.length).map((p, i) => ['p' + i, p])) });\n\
+    const at = data?.repository?.object;\n\
+    if (!at) throw new Error('No commit at ' + ref);\n\
+    return new Map(paths.map((p, i) => [p, at['f' + i]?.nodes?.[0]]).filter(([, c]) => c));\n\
+  };\n\
 \n\
 \n\
 \n\
@@ -107101,7 +107125,7 @@ return (async () => {\n\
     vocabUrl = vocabUrl || link.getAttribute('data-app-css');\n\
     const missing = window.__appCssMissing = [];\n\
     const seen = new Set(), unknown = new Set();\n\
-    let built = null, vocab = null, reading = null, elsewhere = null, queue = [document.documentElement], timer = 0, done = false;\n\
+    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [document.documentElement], timer = 0, done = false;\n\
     const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));\n\
     const schedule = () => { if (!timer && !done) timer = idle(drain); };\n\
     const note = (el) => {\n\
@@ -107135,6 +107159,15 @@ return (async () => {\n\
         document.head.appendChild(s);\n\
       }\n\
     };\n\
+    const readVocab = () => {\n\
+      const run = async () => {\n\
+        const r = await fetch(vocabUrl);\n\
+        if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });\n\
+        const j = await r.json();\n\
+        return { static: new Set(j.static), functional: new Set(j.functional), variants: new Set(j.variants), daisy: new Set(j.daisy || []) };\n\
+      };\n\
+      return window.__job ? window.__job('stylesheet class check', { cause: 'arrival' }, run) : run();\n\
+    };\n\
     async function drain() {\n\
       timer = 0;\n\
       const batch = queue; queue = [];\n\
@@ -107146,11 +107179,16 @@ return (async () => {\n\
       if (!unknown.size || done) return;\n\
       if (!vocab) {\n\
 \n\
-        reading ||= fetch(vocabUrl).then((r) => r.json());\n\
-        try {\n\
-          const j = await reading;\n\
-          vocab ||= { static: new Set(j.static), functional: new Set(j.functional), variants: new Set(j.variants), daisy: new Set(j.daisy || []) };\n\
-        } catch (e) { reading = null; return; }\n\
+\n\
+        if (refused > 1) return;\n\
+        const asked = reading ||= readVocab();\n\
+        try { vocab = await asked; } catch (e) {\n\
+          if (reading === asked) {\n\
+            reading = null; refused++;\n\
+            window.__note?.(e, { where: 'kits/app-css-probe.js', why: 'classes missing from the stylesheet are not reported' });\n\
+          }\n\
+          return;\n\
+        }\n\
       }\n\
       const shaped = [...unknown].filter((t) => isTailwind(t, vocab) || isDaisy(t, vocab));\n\
       unknown.clear();\n\
@@ -107202,7 +107240,6 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -107254,11 +107291,6 @@ return (async () => {\n\
         sub: context ? 'Context' : 'Map', go: (S) => tab === 'list' ? S.goDocs?.('list') : S.goMap?.(tab) };\n\
     }),\n\
   ];\n\
-  const declare = () => {\n\
-    for (const { id, ...search } of ROWS) {\n\
-      window.ViewDeclarations.declare(id, { search: { kind: 'filter', ...search } });\n\
-    }\n\
-  };\n\
  \n\
  \n\
 \n\
@@ -107270,9 +107302,7 @@ return (async () => {\n\
     rendered: 'ph-eye', waiting: 'ph-clock-countdown', search: 'ph-magnifying-glass', context: 'ph-book-open-text',\n\
   };\n\
   window.AppViews = { ROWS, ICONS };\n\
-  if (window.ViewDeclarations) declare();\n\
-  else (window.__viewDeclarationQueue = window.__viewDeclarationQueue || [])\n\
-    .push(...ROWS.map(({ id, ...search }) => [id, { search: { kind: 'filter', ...search } }]));\n\
+  for (const { id, ...search } of ROWS) window.ViewDeclarations.declare(id, { search: { kind: 'filter', ...search } });\n\
 })();\n\
 ",
   "lib/kits/assistant-mark.js": " \n\
@@ -107513,7 +107543,7 @@ return (async () => {\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -108630,7 +108660,6 @@ return (async () => {\n\
  \n\
 \n\
  \n\
- \n\
 \n\
 (() => {\n\
 \n\
@@ -108644,7 +108673,7 @@ return (async () => {\n\
     'alpineComponents/fab.js':      'The floating action button: render/inspect drawer, branch scan, export.',\n\
     'alpineComponents/console.js':  'Console panel rendered inside the FAB drawer.',\n\
     'alpine-bundle.js':             'Loads Alpine + plugins from the CDN and starts it.',\n\
-    'vanilla-bundle.js':            'Loads the framework-free helper bundle from the CDN.',\n\
+    'vanilla-bundle.js':            'Framework-free DOM helpers: ids, ui, esc, h, copy.',\n\
   };\n\
 \n\
  \n\
@@ -108660,8 +108689,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
  \n\
   const BRIEF_CAP = 120000;\n\
 \n\
@@ -108688,12 +108715,12 @@ return (async () => {\n\
     } catch { return [String(u)]; }\n\
   };\n\
 \n\
-  const vendors = () => {\n\
-    const out = new Set();\n\
-    for (const n of document.querySelectorAll('script[src], link[rel=stylesheet]')) {\n\
+  const vendors = (doc) => {\n\
+    const out = new Set(), own = [doc.defaultView?.location?.origin, 'https://mehrlander.github.io'];\n\
+    for (const n of doc.querySelectorAll('script[src], link[rel=stylesheet]')) {\n\
       const u = n.src || n.href || '';\n\
       if (!/^https?:/i.test(u)) continue;\n\
-      if (u.includes('/mehrlander/')) continue;\n\
+      if (u.includes('/mehrlander/') || own.includes(new URL(u).origin)) continue;\n\
       for (const v of vendorNames(u)) out.add(v);\n\
     }\n\
  \n\
@@ -108705,7 +108732,7 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
  \n\
   const plan = (opts = {}) => {\n\
     const gh = opts.gh || window.gh;\n\
@@ -108732,17 +108759,10 @@ return (async () => {\n\
       repo: (gh && gh.repo) || 'mehrlander/web-tools',\n\
       ref: (gh && gh.ref) || window.__bundleRef || 'main',\n\
       own, floor, reads,\n\
-      vendor: vendors(),\n\
+      vendor: vendors(opts.document || document),\n\
       bytes, tokens: est, cap: BRIEF_CAP,\n\
       wholeLib: est > BRIEF_CAP,\n\
     };\n\
-  };\n\
-\n\
-\n\
- \n\
-  const getModule = async (gh, p) => {\n\
-    const { text } = await gh.get('lib/' + p);\n\
-    return text;\n\
   };\n\
 \n\
 \n\
@@ -108757,12 +108777,11 @@ return (async () => {\n\
         + Math.round(BRIEF_CAP / 1000) + 'K cap. Pick a Region instead (the FAB\\'s take grid), or pass force.');\n\
     }\n\
 \n\
-    const pageSrc = (await gh.get(p.path)).text;\n\
-    const mods = [];\n\
-    for (const m of p.own) {\n\
-      try { mods.push({ path: 'lib/' + m.path, src: await getModule(gh, m.path), by: m.by }); }\n\
-      catch (e) { mods.push({ path: 'lib/' + m.path, src: null, err: (e && e.message) || String(e) }); }\n\
-    }\n\
+ \n\
+    const [{ text: pageSrc }, ...mods] = await Promise.all([gh.get(p.path), ...p.own.map(async ({ path, by }) => {\n\
+      try { return { path: 'lib/' + path, src: (await gh.get('lib/' + path)).text, by }; }\n\
+      catch (e) { return { path: 'lib/' + path, src: null, err: (e && e.message) || String(e) }; }\n\
+    })]);\n\
 \n\
     const L = [];\n\
     if (opts.ask) L.push(opts.ask.trim(), '');\n\
@@ -108799,21 +108818,6 @@ return (async () => {\n\
     return { text, bytes: text.length, tokens: tokens(text.length), path: p.path, modules: mods.length, plan: p };\n\
   };\n\
 \n\
-  const ensureIo = async () => {\n\
-    if (window.io?.copy) return;\n\
-    if (window.gh?.load) { try { await window.gh.load('kits/io.js'); } catch (e) {} }\n\
-    if (!window.io?.copy) throw new Error('io.copy unavailable (kits/io.js failed to load)');\n\
-  };\n\
-\n\
-\n\
-\n\
-  const copy = async (opts = {}) => {\n\
-    await ensureIo();\n\
-    const b = await assemble(opts);\n\
-    await window.io.copy(b.text);\n\
-    return b;\n\
-  };\n\
-\n\
 \n\
  \n\
  \n\
@@ -108835,7 +108839,7 @@ return (async () => {\n\
     return u;\n\
   };\n\
 \n\
-  window.brief = { plan, assemble, copy, stageUrl, FLOOR, BRIEF_CAP };\n\
+  window.brief = { plan, assemble, stageUrl, FLOOR, BRIEF_CAP };\n\
 })();\n\
 ",
   "lib/kits/browser-kind.js": " \n\
@@ -108851,7 +108855,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -108865,7 +108869,7 @@ return (async () => {\n\
     try { standalone = !!nav.standalone || mm('(display-mode: standalone)'); } catch (e) {}\n\
     try { touch = (nav.maxTouchPoints || 0) > 1; } catch (e) {}\n\
     const ua = String(nav.userAgent || '');\n\
-    const browser = /Edg\\//.test(ua) ? 'Edge'\n\
+    const browser = /Edg(iOS|A)?\\//.test(ua) ? 'Edge'\n\
       : /CriOS\\//.test(ua) ? 'Chrome'\n\
       : /FxiOS\\/|Firefox\\//.test(ua) ? 'Firefox'\n\
       : /Chrome\\//.test(ua) ? 'Chrome'\n\
@@ -108935,15 +108939,16 @@ return (async () => {\n\
     if (!v.length) return null;\n\
     return v[Math.min(v.length - 1, Math.ceil(p / 100 * v.length) - 1)];\n\
   };\n\
-\n\
+ \n\
  \n\
   function fileOf(url) {\n\
     const s = String(url || '').replace(/[?#].*$/, '');\n\
     if (!s) return '';\n\
     const lib = /(?:^|\\/)lib\\/(.+\\.js)$/.exec(s);\n\
     if (lib) return lib[1];\n\
-    const dist = /(?:^|\\/)(dist\\/(?:app|web-tools|[a-z-]+-page)\\.js)$/.exec(s);\n\
-    if (dist) return dist[1];\n\
+    const host = /^https?:\\/\\/([^/]+)/i.exec(s)?.[1];\n\
+    const dist = /(?:^|\\/)(dist\\/[\\w-]+\\.js)$/.exec(s);\n\
+    if (dist && (!host || host === window.location?.host || host === 'mehrlander.github.io')) return dist[1];\n\
     const page = /(?:^|\\/)((?:pages|app)\\/.+\\.html)$/.exec(s);\n\
     if (page) return page[1];\n\
     try { return new URL(s).host || s; } catch (e) { return s.slice(0, 60); }\n\
@@ -109380,15 +109385,13 @@ return (async () => {\n\
   window.CallMarks = { KINDS: Object.keys(PATHS), LABEL, GLOSS, svg };\n\
 })();\n\
 ",
-  "lib/kits/chat-archive.js": "\n\
+  "lib/kits/chat-archive.js": " \n\
 \n\
 \n\
  \n\
  \n\
  \n\
- \n\
- \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -109396,13 +109399,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -109719,7 +109715,7 @@ return (async () => {\n\
   };\n\
 })();\n\
 ",
-  "lib/kits/chat-render.js": " \n\
+  "lib/kits/chat-render.js": "\n\
  \n\
 \n\
  \n\
@@ -109728,13 +109724,11 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
  \n\
 \n\
+\n\
  \n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -109744,13 +109738,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
  \n\
 \n\
@@ -109778,10 +109765,8 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
 \n\
- \n\
 \n\
  \n\
 \n\
@@ -109802,40 +109787,8 @@ return (async () => {\n\
 (() => {\n\
   const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
 \n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const n = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (k === 'class') n.className = v;\n\
-      else if (k === 'html') n.innerHTML = v;\n\
-      else n.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids) n.append(k);\n\
-    return n;\n\
-  };\n\
- \n\
- \n\
 \n\
-\n\
-  const esc = s => window.esc(s);\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-  if (!window.io && ghRef) ghRef.load('kits/io.js').catch(() => {});\n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
+  const h = (...a) => window.h(...a), esc = (s) => window.esc(s);\n\
 \n\
  \n\
   const loadedAssets = new Set();\n\
@@ -109878,7 +109831,7 @@ return (async () => {\n\
     return b;\n\
   };\n\
   const copyBtn = getText => iconBtn('ph-copy', 'Copy', async ({ ic, tx }) => {\n\
-    const ok = await copyText(getText());\n\
+    const ok = await window.copy.text(getText());\n\
     ic.className = 'ph ' + (ok ? 'ph-check' : 'ph-warning') + ' text-[13px]'; tx.textContent = ok ? 'Copied' : 'Not copied';\n\
     setTimeout(() => { ic.className = 'ph ph-copy text-[13px]'; tx.textContent = 'Copy'; }, 1300);\n\
   });\n\
@@ -109897,9 +109850,6 @@ return (async () => {\n\
 \n\
  \n\
   const proseClass = 'prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content';\n\
- \n\
-\n\
- \n\
 \n\
   const DENSE_PX = 13;\n\
 \n\
@@ -109929,14 +109879,6 @@ return (async () => {\n\
  \n\
 \n\
  \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -110068,16 +110010,30 @@ return (async () => {\n\
     catch { return null; }\n\
   };\n\
 \n\
+ \n\
+ \n\
+  let frames = null;\n\
+  const sized = frame => {\n\
+    if (!frames) {\n\
+      frames = new WeakMap();\n\
+      addEventListener('message', e => {\n\
+        const f = frames.get(e.source);\n\
+        if (f && typeof e.data?.__h === 'number') f.style.height = Math.min(720, Math.max(40, e.data.__h + 2)) + 'px';\n\
+      });\n\
+    }\n\
+    frames.set(frame.contentWindow, frame);\n\
+  };\n\
+\n\
   const blockViews = [\n\
     {\n\
       id: 'render', label: 'Render', icon: 'ph-eye',\n\
       test: b => ['html', 'svg', 'xml'].includes(b.lang),\n\
-      build(host, getCode, o) {\n\
+      async build(host, getCode, o) {\n\
+        if (!window.proof && ghRef) await ghRef.load('kits/proof.js');\n\
+        const proof = window.proof;\n\
+        if (!proof) throw new Error('kits/proof.js not available');\n\
         const frame = h('iframe', { class: 'w-full block bg-base-100 rounded-box border border-base-300', sandbox: 'allow-scripts', style: 'height:48px' });\n\
-        addEventListener('message', e => {\n\
-          if (e.source === frame.contentWindow && e.data && typeof e.data.__h === 'number')\n\
-            frame.style.height = Math.min(720, Math.max(40, e.data.__h + 2)) + 'px';\n\
-        });\n\
+        frame.addEventListener('load', () => sized(frame));\n\
         const build = () => {\n\
           const c = getCode();\n\
           if (isFullDoc(c)) {\n\
@@ -110103,8 +110059,11 @@ return (async () => {\n\
         host.append(target);\n\
         const rows = jsonRows(getCode());\n\
         if (!rows) { target.replaceWith(h('div', { class: 'text-xs opacity-60 p-2' }, 'Not a JSON array of objects.')); return; }\n\
+ \n\
+\n\
+        const keys = [...new Set(rows.flatMap(r => Object.keys(r || {})))];\n\
         new Tabulator(target, {\n\
-          data: rows, autoColumns: true, layout: 'fitDataFill',\n\
+          data: rows, columns: keys.map(k => ({ field: k, title: esc(k) })), nestedFieldSeparator: false, layout: 'fitDataFill',\n\
           height: Math.min(420, 40 + rows.length * 32) + 'px',\n\
         });\n\
       },\n\
@@ -110176,7 +110135,11 @@ return (async () => {\n\
         });\n\
         codeHost.replaceChildren(host);\n\
         editBtn.remove();\n\
-      } catch (e) { tx.textContent = 'Edit'; console.warn('[chat-render] editor unavailable:', e.message); }\n\
+      } catch (e) {\n\
+        tx.textContent = 'No editor';\n\
+        editBtn.setAttribute('data-title-tip', 'The editor did not load: ' + (e?.message || e) + '. Tap to try again.');\n\
+        window.__note?.(e, { where: 'kits/chat-render.js', why: 'A block cannot be edited' });\n\
+      }\n\
     });\n\
 \n\
  \n\
@@ -110209,7 +110172,12 @@ return (async () => {\n\
         const pane = h('div', { class: 'p-2 bg-base-200/40 space-y-1' + (fill ? ' grow min-h-0 overflow-auto' : '') });\n\
         panes[id] = pane;\n\
         body.append(pane);\n\
-        await v.build(pane, getCode, o);\n\
+        try { await v.build(pane, getCode, o); }\n\
+        catch (e) {\n\
+          builtVersion[id] = -1;\n\
+          pane.replaceChildren(h('div', { class: 'text-xs text-error p-2' }, v.label + ' did not load: ' + (e?.message || e)));\n\
+          window.__note?.(e, { where: 'kits/chat-render.js', why: 'A block has no ' + v.label + ' view' });\n\
+        }\n\
       }\n\
       for (const [pid, el] of Object.entries(panes)) el.style.display = pid === id ? '' : 'none';\n\
     };\n\
@@ -110385,22 +110353,19 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
+\n\
+\n\
+\n\
 \n\
  \n\
 \n\
 \n\
- \n\
 \n\
-\n\
-\n\
-  const CLAY = '#d97757';\n\
   const ROLES = {\n\
     user:      { label: 'You',       icon: 'ph-user',       edge: 'border-primary/50',\n\
-                 tint: 'var(--color-primary, currentColor)', band: 'bg-primary/10' },\n\
+                 tint: 'var(--color-primary, currentColor)' },\n\
     assistant: { label: 'Assistant', icon: 'ph-sparkle',    edge: 'border-base-content/20',\n\
-                 tint: CLAY },\n\
+                 tint: window.claudeMark?.CLAY },\n\
     system:    { label: 'System',    icon: 'ph-gear',       edge: 'border-warning/40' },\n\
     tool:      { label: 'Tool',      icon: 'ph-wrench',     edge: 'border-info/40' },\n\
     meta:      { label: 'Note',      icon: 'ph-note',       edge: 'border-base-300' },\n\
@@ -110415,7 +110380,7 @@ return (async () => {\n\
     if (/^(assistant|ai|claude|chatgpt|gpt|gemini|kimi|model|bot)/.test(s)) return 'assistant';\n\
     if (/^system/.test(s)) return 'system';\n\
     if (/^tool/.test(s)) return 'tool';\n\
-    return s in ROLES ? s : 'meta';\n\
+    return 'meta';\n\
   };\n\
 \n\
  \n\
@@ -110428,28 +110393,18 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
- \n\
 \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
  \n\
- \n\
-\n\
-\n\
-\n\
  \n\
   const denseHead = (m, meta, role) => {\n\
     const showWord = m.label || (role !== 'user' && role !== 'assistant');\n\
@@ -110462,7 +110417,6 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
     const lead = h('span', { class: 'inline-flex items-baseline gap-1 mr-1.5 align-baseline',\n\
                              style: 'text-indent:0' }, icon);\n\
     if (showWord) lead.append(h('span',\n\
@@ -110478,7 +110432,6 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
 \n\
  \n\
@@ -110563,10 +110516,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
     const userFill = dense && role === 'user';\n\
     if (userFill) {\n\
       bodyHost.style.marginLeft = USER_FILL_X + 'px';\n\
@@ -110580,11 +110529,7 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -110601,23 +110546,6 @@ return (async () => {\n\
       bodyHost.style.paddingLeft = LEAD_INDENT;\n\
       leadAt.style.textIndent = '-' + LEAD_INDENT;\n\
     }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -110655,20 +110583,9 @@ return (async () => {\n\
 \n\
     if (o.tap) {\n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
       el.classList.add('cursor-pointer', 'rounded', 'transition-colors',\n\
                        'hover:bg-base-200');\n\
       el.addEventListener('click', (ev) => {\n\
@@ -110678,83 +110595,6 @@ return (async () => {\n\
       });\n\
     }\n\
     return el;\n\
-  }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-  function scrollList(msgs, o = {}) {\n\
-    const wrap = h('div', {});\n\
-    const list = h('div', { class: 'space-y-4' });\n\
-    wrap.append(list);\n\
-\n\
-    const chunk = o.chunk === undefined ? 12 : o.chunk;\n\
-    let next = 0;\n\
-    const renderBatch = n => {\n\
-      const end = n ? Math.min(next + n, msgs.length) : msgs.length;\n\
-      for (; next < end; next++) list.append(message({ anchor: `msg-${next + 1}`, ...msgs[next] }, o));\n\
-    };\n\
-    renderBatch(chunk || msgs.length);\n\
-\n\
-    if (next < msgs.length) {\n\
-      const moreBar = h('div', { class: 'pt-1' });\n\
-      const btn = h('button', { class: 'btn btn-sm btn-block btn-ghost bg-base-100 border border-base-300 font-mono text-[11px] gap-2' },\n\
-        h('i', { class: 'ph ph-caret-double-down text-[14px]' }), h('span', {}, `Show ${msgs.length - next} more turns`));\n\
-      btn.addEventListener('click', () => {\n\
-        btn.replaceChildren(h('span', { class: 'loading loading-spinner loading-xs' }), h('span', {}, 'Rendering…'));\n\
-        const step = () => {\n\
-          renderBatch(chunk);\n\
-          if (next < msgs.length) requestAnimationFrame(step);\n\
-          else moreBar.remove();\n\
-        };\n\
-        requestAnimationFrame(step);\n\
-      });\n\
-      moreBar.append(btn);\n\
-      wrap.append(moreBar);\n\
-    }\n\
-    return wrap;\n\
-  }\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-  const isHandheld = () => {\n\
-    try { return matchMedia('(max-width: 640px)').matches || matchMedia('(pointer: coarse)').matches; }\n\
-    catch { return false; }\n\
-  };\n\
-  function transcript(messages, o = {}) {\n\
-    const msgs = typeof messages === 'string' ? parse(messages) : (messages || []);\n\
-    const wrap = h('div', {});\n\
-    const seg = h('div', { class: 'join' });\n\
-    const label = h('p', { class: 'font-mono text-[9.5px] tracking-widest uppercase opacity-40' },\n\
-      `Full transcript · ${msgs.length} message${msgs.length === 1 ? '' : 's'}`);\n\
-    const bar = h('div', { class: 'flex items-center justify-between gap-2 mb-2' }, label, seg);\n\
-    const body = h('div', {});\n\
-\n\
-    const built = {};\n\
-    let mode = (o.mode === 'cards' || o.mode === 'scroll') ? o.mode : (isHandheld() ? 'cards' : 'scroll');\n\
-    const render = () => {\n\
-      if (!built[mode]) built[mode] = mode === 'cards' ? deck(msgs, o) : scrollList(msgs, o);\n\
-      body.replaceChildren(built[mode]);\n\
-      for (const b of seg.children)\n\
-        b.className = 'btn btn-xs join-item font-mono text-[10px]' +\n\
-          (b.dataset.mode === mode ? ' btn-neutral' : ' btn-ghost bg-base-100 border border-base-300');\n\
-    };\n\
-    for (const [k, v, icon] of [['cards', 'Cards', 'ph-cards-three'], ['scroll', 'Scroll', 'ph-list']]) {\n\
-      const b = h('button', { 'data-mode': k, html: `<i class=\"ph ${icon} text-[12px]\"></i> ${v}` });\n\
-      b.addEventListener('click', () => { mode = k; render(); });\n\
-      seg.append(b);\n\
-    }\n\
-    wrap.append(bar, body);\n\
-    render();\n\
-    return wrap;\n\
   }\n\
 \n\
 \n\
@@ -110800,46 +110640,12 @@ return (async () => {\n\
     }, header, body);\n\
   }\n\
 \n\
-\n\
  \n\
 \n\
   const sd = () => {\n\
     if (!window.swipeDeck) throw new Error('chat-render: load swipe-deck.js first');\n\
     return window.swipeDeck;\n\
   };\n\
-  function deckCore(msgs, o = {}) {\n\
-    const groups = exchanges(msgs);\n\
-    return sd().core(groups.length,\n\
-      (i, slide) => groups[i].forEach(m => slide.append(turnCard({ ...m, _o: o }))),\n\
-      { innerClass: 'mx-auto space-y-5' });\n\
-  }\n\
-\n\
- \n\
- \n\
-  function deck(messages, o = {}) {\n\
-    const msgs = typeof messages === 'string' ? parse(messages) : (messages || []);\n\
-    const core = deckCore(msgs, o);\n\
-    const wrap = h('div', { class: o.fill ? 'flex flex-col h-full min-h-0' : '' });\n\
-    const holder = h('div', { class: o.fill ? 'grow min-h-0' : '', style: o.fill ? '' : `height:${o.height || 'min(72vh, 640px)'}` }, core.track);\n\
-    wrap.append(holder);\n\
-    if (core.count > 1) {\n\
-      const navBtn = (icon, onClick) => {\n\
-        const b = h('button', { class: 'btn btn-sm btn-circle btn-ghost border border-base-300' }, h('i', { class: `ph ${icon} text-[15px]` }));\n\
-        b.addEventListener('click', onClick);\n\
-        return b;\n\
-      };\n\
-      const prevB = navBtn('ph-caret-left', () => core.go(core.active() - 1));\n\
-      const nextB = navBtn('ph-caret-right', () => core.go(core.active() + 1));\n\
-      const counter = h('span', { class: 'font-mono text-[11px] opacity-60 tabular-nums min-w-16 text-center' }, `1 / ${core.count}`);\n\
-      wrap.append(h('div', { class: 'flex items-center justify-center gap-3 pt-2.5' + (o.fill ? ' pb-1 shrink-0' : '') }, prevB, counter, nextB));\n\
-      core.onSlide(a => {\n\
-        counter.textContent = `${a + 1} / ${core.count}`;\n\
-        prevB.disabled = a <= 0; nextB.disabled = a >= core.count - 1;\n\
-      });\n\
-    }\n\
-    return wrap;\n\
-  }\n\
-\n\
 \n\
 \n\
 \n\
@@ -110899,13 +110705,15 @@ return (async () => {\n\
   }\n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
 \n\
  \n\
-  const MARKER = /^(?:#{1,6}\\s+(?:\\*\\*)?|\\*\\*|-{3,}\\s*)\\s*(user|human|you|me|assistant|ai|claude|chatgpt|gpt|gemini|kimi|model|bot|system|tool)\\b[^\\n]*$/i;\n\
+ \n\
+\n\
+  const NAME = String.raw`\\s*(user|human|you|me|assistant|ai|claude|chatgpt|gpt|gemini|kimi|model|bot|system|tool)(?:\\s+said)?\\s*(?:\\([^)]*\\)\\s*)?`;\n\
+  const MARKER = new RegExp(String.raw`^(?:#{1,6}\\s+(?:\\*\\*)?|-{3,})${NAME}:?\\s*(?:\\*\\*)?:?\\s*-*\\s*$`, 'i');\n\
+  const LEAD_IN = new RegExp(String.raw`^\\*\\*${NAME}(?:\\*\\*\\s*$|(?::\\s*\\*\\*|\\*\\*\\s*:)(.*)$)`, 'i');\n\
   function parse(md) {\n\
     const lines = String(md ?? '').split('\\n');\n\
     const out = [];\n\
@@ -110915,8 +110723,8 @@ return (async () => {\n\
     for (const line of lines) {\n\
       const f = line.match(/^\\s*(```+|~~~+)/);\n\
       if (f) fence = fence && f[1][0] === fence[0] && f[1].length >= fence.length ? null : (fence || f[1]);\n\
-      const m = !fence && line.match(MARKER);\n\
-      if (m) { push(); cur = { role: normRole(m[1]), md: '' }; continue; }\n\
+      const m = !fence && (line.match(MARKER) || line.match(LEAD_IN));\n\
+      if (m) { push(); cur = { role: normRole(m[1]), md: m[2] ? m[2].trim() + '\\n' : '' }; continue; }\n\
       if (!cur) cur = { role: 'meta', md: '' };\n\
       cur.md += line + '\\n';\n\
     }\n\
@@ -110924,7 +110732,7 @@ return (async () => {\n\
     return out;\n\
   }\n\
 \n\
-  window.chatRender = { ready, parse, exchanges, markdown, block, message, transcript, deck, openTranscript, blockViews, moreChip, ROLES };\n\
+  window.chatRender = { ready, parse, exchanges, markdown, block, message, openTranscript, moreChip, ROLES };\n\
 })();\n\
 ",
   "lib/kits/claude-mark.js": "\n\
@@ -111138,16 +110946,9 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
 (() => {\n\
-  let modsPromise = null;\n\
 \n\
  \n\
- \n\
- \n\
- \n\
-\n\
-\n\
   const URLS = {\n\
     merge: 'https://esm.sh/@codemirror/merge',\n\
     cm:    'https://esm.sh/codemirror',\n\
@@ -111160,36 +110961,12 @@ return (async () => {\n\
     md:    'https://esm.sh/@codemirror/lang-markdown',\n\
   };\n\
 \n\
-  const MAX_ATTEMPTS = 3;\n\
-  const RETRY_BASE_MS = 300;\n\
-  const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
 \n\
-  const mods = () => modsPromise || (modsPromise = (async () => {\n\
-    const keys = Object.keys(URLS);\n\
-\n\
-    const loadOne = async (key) => {\n\
-      let lastErr;\n\
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {\n\
-        try { return await import(URLS[key]); }\n\
-        catch (e) {\n\
-          lastErr = e;\n\
-          if (attempt < MAX_ATTEMPTS) await sleep(RETRY_BASE_MS * attempt + Math.random() * 150);\n\
-        }\n\
-      }\n\
-      throw lastErr;\n\
-    };\n\
-\n\
-    const settled = await Promise.allSettled(keys.map(loadOne));\n\
-    const got = {};\n\
-    const failed = [];\n\
-    settled.forEach((r, i) => {\n\
-      if (r.status === 'fulfilled') got[keys[i]] = r.value;\n\
-      else failed.push(URLS[keys[i]]);\n\
-    });\n\
-    if (failed.length) {\n\
-      throw new Error(`cm6-merge: ${failed.length}/${keys.length} module imports failed: ${failed.join(', ')}`);\n\
-    }\n\
-\n\
+  let going = null;\n\
+  const mods = () => going ||= load().catch(e => { going = null; throw e; });\n\
+  async function load() {\n\
+    if (!window.cm6) await window.gh.load('kits/cm6.js');\n\
+    const got = await window.cm6.load(URLS);\n\
     return {\n\
       MergeView: got.merge.MergeView,\n\
       unifiedMergeView: got.merge.unifiedMergeView,\n\
@@ -111205,7 +110982,7 @@ return (async () => {\n\
         md:   () => got.md.markdown({ extensions: FRONTMATTER }),\n\
       },\n\
     };\n\
-  })());\n\
+  }\n\
 \n\
  \n\
  \n\
@@ -111293,38 +111070,35 @@ return (async () => {\n\
     return { view, destroy: () => view.destroy() };\n\
   }\n\
 \n\
-  window.cm6Merge = { split, unified, langFor, preload: mods };\n\
+  window.cm6Merge = { split, unified, langFor };\n\
 })();\n\
 ",
   "lib/kits/cm6.js": "\n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
 \n\
  \n\
-\n\
  \n\
  \n\
  \n\
 \n\
 \n\
  \n\
+\n\
  \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
 \n\
  \n\
  \n\
@@ -111332,10 +111106,10 @@ return (async () => {\n\
 \n\
  \n\
  \n\
+\n\
+\n\
 \n\
 (() => {\n\
-  let modsPromise = null;\n\
-\n\
  \n\
 \n\
  \n\
@@ -111365,68 +111139,46 @@ return (async () => {\n\
   const RETRY_BASE_MS = 300;\n\
   const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
 \n\
-  const mods = () => modsPromise || (modsPromise = (async () => {\n\
-    const keys = Object.keys(CM6_URLS);\n\
-    const t0 = performance.now();\n\
-    loadStartedAt = Date.now();\n\
-\n\
-\n\
-\n\
  \n\
 \n\
  \n\
-    const params = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;\n\
-    const stallParam = params && params.get('cm6stall');\n\
-    const stalled = stallParam ? new Set(stallParam === 'all' ? keys : stallParam.split(',').map(s => s.trim())) : null;\n\
-    const forceFail = new Map();\n\
-    if (params && params.get('cm6fail')) params.get('cm6fail').split(',').forEach(s => {\n\
-      const [k, n] = s.split(':');\n\
-      forceFail.set(k.trim(), n === undefined ? Infinity : Number(n));\n\
-    });\n\
 \n\
+  async function load(urls, status = {}) {\n\
+    const keys = Object.keys(urls), t0 = performance.now(), ms = () => Math.round(performance.now() - t0);\n\
     const loadOne = async (key) => {\n\
-      const url = CM6_URLS[key];\n\
-      let lastErr;\n\
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {\n\
-        loadStatus[key] = { url, state: 'pending', attempt };\n\
+      const url = urls[key];\n\
+      for (let attempt = 1; ; attempt++) {\n\
+        status[key] = { url, state: 'pending', attempt };\n\
         try {\n\
-          if (forceFail.has(key) && attempt <= forceFail.get(key)) throw new Error(`cm6fail: forced (attempt ${attempt})`);\n\
           const m = await import(url);\n\
-          loadStatus[key] = { url, state: 'fulfilled', ms: Math.round(performance.now() - t0), attempt };\n\
+          status[key] = { url, state: 'fulfilled', ms: ms(), attempt };\n\
           return m;\n\
         } catch (e) {\n\
-          lastErr = e;\n\
-          const exhausted = attempt >= MAX_ATTEMPTS;\n\
-          loadStatus[key] = { url, state: exhausted ? 'rejected' : 'retrying', ms: Math.round(performance.now() - t0), attempt, reason: String((e && e.message) || e) };\n\
-          if (!exhausted) await sleep(RETRY_BASE_MS * attempt + Math.random() * 150);\n\
+          const last = attempt >= MAX_ATTEMPTS;\n\
+          status[key] = { url, state: last ? 'rejected' : 'retrying', ms: ms(), attempt, reason: String((e && e.message) || e) };\n\
+          if (last) throw e;\n\
+          await sleep(RETRY_BASE_MS * attempt + Math.random() * 150);\n\
         }\n\
       }\n\
-      throw lastErr;\n\
     };\n\
-\n\
-    keys.forEach(k => { loadStatus[k] = { url: CM6_URLS[k], state: 'pending' }; });\n\
-    const settled = await Promise.allSettled(keys.map(k =>\n\
-      stalled && stalled.has(k)\n\
-        ? new Promise(() => {})\n\
-        : loadOne(k)\n\
-    ));\n\
-    const durationMs = Math.round(performance.now() - t0);\n\
-\n\
-    const got = {};\n\
-    const failedImports = [];\n\
-    settled.forEach((r, i) => {\n\
-      const key = keys[i];\n\
-      if (r.status === 'fulfilled') got[key] = r.value;\n\
-      else failedImports.push({ key, url: CM6_URLS[key], reason: String((r.reason && r.reason.message) || r.reason) });\n\
-    });\n\
+    const settled = await Promise.allSettled(keys.map(loadOne));\n\
+    const failedImports = keys.filter((k, i) => settled[i].status === 'rejected').map(key => ({ key, url: urls[key], reason: status[key].reason }));\n\
     if (failedImports.length) {\n\
-      const err = new Error(`cm6: ${failedImports.length}/${keys.length} module imports failed (${durationMs}ms): ${failedImports.map(f => f.url).join(', ')}`);\n\
-      err.failedImports = failedImports;\n\
-      err.durationMs = durationMs;\n\
-      throw err;\n\
+      throw Object.assign(new Error(`cm6: ${failedImports.length}/${keys.length} module imports failed (${ms()}ms): ${failedImports.map(f => f.url).join(', ')}`),\n\
+        { failedImports, durationMs: ms() });\n\
     }\n\
+    return Object.fromEntries(keys.map((k, i) => [k, settled[i].value]));\n\
+  }\n\
 \n\
-    const { cm, state, view, commands, js, html } = got;\n\
+ \n\
+  const once = (fn) => {\n\
+    let going = null;\n\
+    return () => going ||= fn().catch(e => { going = null; throw e; });\n\
+  };\n\
+\n\
+  const mods = once(async () => {\n\
+    loadStartedAt = Date.now();\n\
+    const { cm, state, view, commands, js, html } = await load(CM6_URLS, loadStatus);\n\
     return {\n\
       EditorView: cm.EditorView,\n\
       minimalSetup: cm.minimalSetup,\n\
@@ -111440,7 +111192,7 @@ return (async () => {\n\
       javascript: js.javascript,\n\
       htmlLang: html.html,\n\
     };\n\
-  })());\n\
+  });\n\
 \n\
   const langExt = (m, lang) =>\n\
     lang === 'js' ? m.javascript() : lang === 'html' ? m.htmlLang() : [];\n\
@@ -111522,7 +111274,7 @@ return (async () => {\n\
   }\n\
 \n\
   window.cm6 = {\n\
-    create,\n\
+    create, load,\n\
     preload: mods,\n\
     loadStatus: () => ({\n\
       startedAt: loadStartedAt,\n\
@@ -111567,7 +111319,9 @@ return (async () => {\n\
 \n\
  \n\
   function declare(box, o) {\n\
-    const source = String((o && o.source) ?? '');\n\
+ \n\
+ \n\
+    const source = String((o && o.source) ?? '').replace(/\\r\\n/g, '\\n');\n\
     if (!window.srcDoc) return box;\n\
     return window.srcDoc.declare(box, {\n\
       kind: KIND, addr: (o && o.addr) || {}, source,\n\
@@ -112373,7 +112127,6 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
  \n\
  \n\
@@ -112433,7 +112186,7 @@ return (async () => {\n\
   const downstreamTable = console.table || console.log;\n\
   console.table = (data, columns) => {\n\
     const args = columns === undefined ? [data] : [data, columns];\n\
-    record('table', args, { kind: 'table', table: { data, columns } });\n\
+    record('table', args, { kind: 'table' });\n\
     return downstreamTable.apply(console, args);\n\
   };\n\
 \n\
@@ -112465,19 +112218,11 @@ return (async () => {\n\
     return () => subs.delete(fn);\n\
   };\n\
 \n\
-  console.filter = ({ level, text } = {}) => {\n\
-    const t = text ? text.toLowerCase() : '';\n\
-    return history.filter(e =>\n\
-      (!level || e.level === level) &&\n\
-      (!t || (e.msg || '').toLowerCase().includes(t)));\n\
-  };\n\
-\n\
   Object.defineProperty(console, 'history', { get: () => history, configurable: true });\n\
 \n\
   window.consoleKit = {\n\
     history,\n\
     subscribe: console.subscribe,\n\
-    filter: console.filter,\n\
     cap: CAP,\n\
     get truncated() { return truncated; }\n\
   };\n\
@@ -112672,13 +112417,8 @@ return (async () => {\n\
  \n\
   const termsOf = (kind, text) => window.SessionIndex.tokens(kind === 'html' ? htmlText(text) : text);\n\
 \n\
-  const fnv = (s) => {\n\
-    let h = 0x811c9dc5;\n\
-    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
-    return h >>> 0;\n\
-  };\n\
   const bucketsFor = (docs, postings = 0) => Math.max(1, Math.ceil(docs / BUCKET_DOCS), Math.ceil(postings / BUCKET_POSTINGS));\n\
-  const bucketOf = (path, n) => fnv(path) % n;\n\
+  const bucketOf = (path, n) => window.SessionIndex.wordHash(path) % n;\n\
   const shardPath = (repo, k, group = 'prose') => SHARD_DIR + '/' + String(repo).replace('/', '.') + '.' + group + '.' + k + '.json';\n\
 \n\
   const groupOfShard = (p) => (/\\.(prose|code|data)\\.\\d+\\.json$/.exec(String(p || '')) || [])[1] || '';\n\
@@ -115815,22 +115555,23 @@ return (async () => {\n\
   const sectPrs = (doc) => byNs(doc, 'sectPr').filter(s => ['pPr', 'body'].includes(tag(s.parentNode)));\n\
 \n\
 \n\
-\n\
  \n\
 \n\
- \n\
+\n\
+\n\
   function fixHeaderRefs(doc, settingsXml) {\n\
     let n = 0;\n\
-    let prev = { headerReference: [], footerReference: [] };\n\
+    const held = { headerReference: new Map(), footerReference: new Map() };\n\
+    const typeOf = (ref) => attrW(ref, 'type') || 'default';\n\
     for (const sect of sectPrs(doc)) {\n\
-      for (const kind of ['headerReference', 'footerReference']) {\n\
-        const own = kidsNamed(sect, kind);\n\
-        if (own.length) { prev[kind] = own; continue; }\n\
-        if (!prev[kind].length) continue;\n\
+      for (const [kind, last] of Object.entries(held)) {\n\
+        const own = kidsNamed(sect, kind), named = new Set(own.map(typeOf));\n\
+ \n\
 \n\
-\n\
-        const before = kind === 'footerReference' ? (kidsNamed(sect, 'headerReference').pop()?.nextSibling ?? sect.firstChild) : sect.firstChild;\n\
-        for (const ref of prev[kind]) { sect.insertBefore(ref.cloneNode(true), before); n++; }\n\
+        const lead = own.at(-1) || (kind === 'footerReference' && kidsNamed(sect, 'headerReference').at(-1));\n\
+        const before = lead ? lead.nextSibling : sect.firstChild;\n\
+        for (const [type, ref] of last) if (!named.has(type)) { sect.insertBefore(ref.cloneNode(true), before); n++; }\n\
+        for (const ref of own) last.set(typeOf(ref), ref);\n\
       }\n\
     }\n\
     const evenOdd = /<w:evenAndOddHeaders\\b(?![^>]*w:val=\"(?:0|false)\")/.test(String(settingsXml || ''));\n\
@@ -116036,7 +115777,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
  \n\
 \n\
@@ -116061,9 +115801,9 @@ return (async () => {\n\
       script.onload = () => w.modernScreenshot?.domToCanvas\n\
         ? resolve(w.modernScreenshot)\n\
         : reject(new Error('modern-screenshot did not load'));\n\
-      script.onerror = () => reject(new Error('modern-screenshot could not be loaded'));\n\
+      script.onerror = () => { script.remove(); reject(new Error('modern-screenshot could not be loaded')); };\n\
       (w.document.head || w.document.documentElement).appendChild(script);\n\
-    }));\n\
+    }).catch((e) => { rendererPromises.delete(w); throw e; }));\n\
     return rendererPromises.get(w);\n\
   };\n\
 \n\
@@ -116236,14 +115976,7 @@ return (async () => {\n\
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);\n\
   };\n\
 \n\
-  const save = async (node, o = {}) => {\n\
-    const result = await capture(node, o);\n\
-    result.filename = o.filename || filename(node, result.mode);\n\
-    download(result.blob, result.filename, o.downloadDocument || document);\n\
-    return result;\n\
-  };\n\
-\n\
-  window.DomShot = { capture, save, download, assess, filename, version: VERSION };\n\
+  window.DomShot = { capture, download, assess, filename, version: VERSION };\n\
 })();\n\
 ",
   "lib/kits/drag-splitter.js": "\n\
@@ -117937,23 +117670,38 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
   const ownPath = () => document.querySelector('[data-path]')?.dataset.path || '';\n\
 \n\
-  const ensureIo = async () => {\n\
-    if (window.io?.saveZip) return;\n\
-    if (window.gh?.load) { try { await window.gh.load('kits/io.js'); } catch (e) {} }\n\
-    if (!window.io?.saveZip) throw new Error('io.saveZip unavailable (kits/io.js failed to load)');\n\
+\n\
+\n\
+  const need = async (path, here) => {\n\
+    if (!here()) await window.gh.load(path);\n\
+    if (!here()) throw new Error(path + ' loaded but did not start');\n\
   };\n\
 \n\
-  const ensureBuildKit = async () => {\n\
-    if (window.buildKit) return;\n\
-    if (window.gh?.load) { try { await window.gh.load('build.js'); } catch (e) {} }\n\
-    if (!window.buildKit) throw new Error('buildKit unavailable (build.js failed to load)');\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+  const gather = async (opts) => {\n\
+    const gh = opts.gh || window.gh;\n\
+    if (!gh?.get) throw new Error('window.gh required (gh.get fetches the pristine page source)');\n\
+    const path = opts.path || ownPath();\n\
+    if (!path) throw new Error('No page path: pass opts.path or set a [data-path] element (the FAB carries it)');\n\
+    const reads = [], dropped = [];\n\
+    for (const { path: p, value } of opts.reads || window.__reads || []) {\n\
+      try { JSON.parse(JSON.stringify(value)); reads.push({ path: p, value }); }\n\
+      catch (e) { dropped.push(p); }\n\
+    }\n\
+    return { gh, path, base: path.split('/').pop(), text: (await gh.get(path)).text, reads, dropped };\n\
   };\n\
 \n\
 \n\
  \n\
- \n\
+\n\
+\n\
   const bakeHtml = async (gh, html, opts = {}) => {\n\
-    await ensureBuildKit();\n\
+    await need('build.js', () => window.buildKit);\n\
     if (!window.buildKit.bakeable(html)) return { html, codeFiles: 0, chainless: true };\n\
     const { ghApiSrc, cache, bare } = await window.buildKit.collectCache(gh, { scripts: opts.scripts });\n\
     const buildJs = window.buildKit.emit({\n\
@@ -117988,36 +117736,20 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     relRefs,\n\
 \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
     async build(opts = {}) {\n\
-      const gh = opts.gh || window.gh;\n\
-      if (!gh?.get) throw new Error('window.gh required (gh.get fetches the pristine page source)');\n\
-\n\
-      const path = opts.path || ownPath();\n\
-      if (!path) throw new Error('No page path: pass opts.path or set a [data-path] element (the FAB carries it)');\n\
-\n\
- \n\
-      const reads = opts.reads\n\
-        || (window.__reads ? window.__reads.map(r => ({ path: r.path, value: r.value })) : []);\n\
-      const scripts = opts.scripts || undefined;\n\
-\n\
- \n\
-\n\
-\n\
-      const { text } = await gh.get(path);\n\
-      const base = path.split('/').pop();\n\
-\n\
+      const { gh, path, base, text, reads, dropped } = await gather(opts);\n\
       let html = text, codeFiles = 0;\n\
-      if (opts.offline) ({ html, codeFiles } = await bakeHtml(gh, text, { scripts }));\n\
+      if (opts.offline) ({ html, codeFiles } = await bakeHtml(gh, text, { scripts: opts.scripts }));\n\
 \n\
       const files = [{ path: base, data: html }];\n\
       for (const { path: p, value } of reads) files.push({ path: p, data: localForm(p, value) });\n\
 \n\
       const suffix = opts.offline ? '-offline.zip' : '-export.zip';\n\
       const filename = opts.filename || base.replace(/\\.html?$/i, '') + suffix;\n\
-      return { path, base, filename, offline: !!opts.offline, codeFiles, reads: reads.map(r => r.path), files };\n\
+      return { path, base, filename, offline: !!opts.offline, codeFiles, reads: reads.map(r => r.path), dropped, files };\n\
     },\n\
 \n\
 \n\
@@ -118030,28 +117762,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
     async renderCopy(opts = {}) {\n\
-      const gh = opts.gh || window.gh;\n\
-      if (!gh?.get) throw new Error('window.gh required (gh.get fetches the pristine page source)');\n\
-\n\
-      const path = opts.path || ownPath();\n\
-      if (!path) throw new Error('No page path: pass opts.path or set a [data-path] element (the FAB carries it)');\n\
-\n\
-      const reads = opts.reads\n\
-        || (window.__reads ? window.__reads.map(r => ({ path: r.path, value: r.value })) : []);\n\
-\n\
-\n\
-\n\
-\n\
-      const data = {}, dropped = [];\n\
-      for (const { path: rp, value } of reads) {\n\
-        try { JSON.parse(JSON.stringify(value)); data[rp] = value; }\n\
-        catch (e) { dropped.push(rp); }\n\
-      }\n\
-\n\
-      const { text } = await gh.get(path);\n\
+      const { gh, path, base, text, reads, dropped } = await gather(opts);\n\
+      const data = Object.fromEntries(reads.map(r => [r.path, r.value]));\n\
       const baked = await bakeHtml(gh, text, { scripts: opts.scripts, data });\n\
       return {\n\
-        html: baked.html, path, base: path.split('/').pop(),\n\
+        html: baked.html, path, base,\n\
         codeFiles: baked.codeFiles, chainless: !!baked.chainless,\n\
         reads: Object.keys(data), dropped, bytes: baked.html.length,\n\
         cdnRefs: cdnRefs(baked.html),\n\
@@ -118063,10 +117778,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
     async page(opts = {}) {\n\
-      await ensureIo();\n\
+      await need('kits/io.js', () => window.io?.saveZip);\n\
       const b = await exporter.build(opts);\n\
       await window.io.saveZip(b.files, b.filename);\n\
-      return { path: b.path, base: b.base, filename: b.filename, offline: b.offline, codeFiles: b.codeFiles, reads: b.reads };\n\
+      return { path: b.path, base: b.base, filename: b.filename, offline: b.offline, codeFiles: b.codeFiles, reads: b.reads, dropped: b.dropped };\n\
     }\n\
   };\n\
 \n\
@@ -120424,11 +120139,12 @@ window.FabGuide = {\n\
         if (!this.hasToken) { this.pageChangesNote = 'Save a GitHub token to list this page\\'s merged changes.'; return; }\n\
         this.pageChangesBusy = true;\n\
         try {\n\
-          const [R, P] = await Promise.all([this._need('kits/page-reach.js', 'PageReach'), this._need('kits/pulls.js', 'Pulls')]);\n\
+          const [R, P, G, C] = await Promise.all([this._need('kits/page-reach.js', 'PageReach'), this._need('kits/pulls.js', 'Pulls'),\n\
+            this._need('kits/recent-renders.js', 'RecentRenders'), this._need('kits/csv.js', 'Csv')]);\n\
           const token = this._savedToken(), hub = new window.GH({ repo, ref: base, token }), where = 'kits/fab-guide.js';\n\
           const [comp, kits] = await Promise.all(['docs/components.csv', 'docs/kits.csv'].map(f => hub.get(f)));\n\
           const target = page ? 'web-tools:' + path : R.target('web-tools:view/' + view);\n\
-          const files = R.ownFiles(R.index(R.csv(comp.text), R.csv(kits.text)), target).slice(0, 8);\n\
+          const files = R.ownFiles(R.index(C.rows(comp.text), C.rows(kits.text)), target).slice(0, 8);\n\
           const { got: lists, unread } = await window.GH.readEach(files, f => hub.req('commits?path=' + encodeURIComponent(f) + '&sha=' + encodeURIComponent(base) + '&per_page=8', { quiet: true }), { where, what: 'history of' });\n\
           const seen = new Set(), when = c => String(c.commit?.committer?.date || '');\n\
           const commits = lists.flat().filter(c => c && c.sha && !seen.has(c.sha) && seen.add(c.sha))\n\
@@ -120437,7 +120153,7 @@ window.FabGuide = {\n\
           if (this._changesFor !== key) return;\n\
           const prs = new Map(got.flat().filter(p => p.base === base).map(p => [p.number, p]));\n\
           this.pageChanges = [...prs.values()].filter(p => p.sha).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8).map(p => {\n\
-            const g = R.guideEntry(p.body), sha = p.sha.slice(0, 12);\n\
+            const g = G.readGuide(p.body), sha = p.sha.slice(0, 12);\n\
             return {\n\
               number: p.number, title: p.title, sentence: g.sentence, sha, ref: base + '@' + sha,\n\
               ago: this._ago(p.at),\n\
@@ -127609,14 +127325,15 @@ window.FabTake = {\n\
         }\n\
 \n\
 \n\
-        let files = null;\n\
+        let files = null, page = null;\n\
         const surface = this._subjectSurface();\n\
-        try { files = surface?.win.__ghFiles || null; } catch (e) {}\n\
+        try { files = surface?.win.__ghFiles || null; page = surface?.win.document || null; } catch (e) {}\n\
         return {\n\
           gh: surface?.gh || gh,\n\
           scripts: this.subjectScripts || [],\n\
           reads: this.subjectReads || [],\n\
           files,\n\
+          document: page,\n\
           path: this.takePath,\n\
           reachable: this.subjectReached,\n\
         };\n\
@@ -127629,8 +127346,7 @@ window.FabTake = {\n\
 \n\
       get takePlan() {\n\
         if (!this.briefReady || !window.brief) return null;\n\
-        const t = this.takeTarget;\n\
-        try { return window.brief.plan({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads, files: t.files }); }\n\
+        try { return window.brief.plan(this.takeTarget); }\n\
         catch (e) { return null; }\n\
       },\n\
 \n\
@@ -127895,8 +127611,7 @@ window.FabTake = {\n\
           }\n\
           if (a.key === 'brief') {\n\
             await this._need('kits/brief.js', 'brief');\n\
-            const result = await window.brief.assemble({ path: t.path, gh: t.gh, scripts: t.scripts,\n\
-                                                         reads: t.reads, files: t.files });\n\
+            const result = await window.brief.assemble(t);\n\
             return asText(result.text, '~' + result.tokens.toLocaleString() + ' tokens');\n\
           }\n\
           if (a.key === 'stage') {\n\
@@ -128026,9 +127741,7 @@ window.FabTake = {\n\
  \n\
       async openStage() {\n\
         await this._need('kits/brief.js', 'brief');\n\
-        const t = this.takeTarget;\n\
-        const u = window.brief.stageUrl({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads,\n\
-                                          prompts: BRIEF_PROMPTS });\n\
+        const u = window.brief.stageUrl({ ...this.takeTarget, prompts: BRIEF_PROMPTS });\n\
         if (!u) throw new Error('No page path to stage');\n\
         window.open(u, '_blank', 'noopener');\n\
         this.outMsg = 'Opened on the stage';\n\
@@ -129834,15 +129547,14 @@ window.FabTraffic = {\n\
       for (const s of l.steps) for (const r of s.rows) visit(r, l);\n\
       for (const r of l.boxes) visit(r, l);\n\
     }\n\
-    const all = rows;\n\
     const legend = {\n\
-      call: Object.keys(FACETS.call).filter(k => all.some(r => clean(r.call) === k)),\n\
-      writes_to: [...new Set(all.flatMap(r => list(r.writes_to)))],\n\
-      gate: all.some(r => clean(r.gate)),\n\
-      cron: all.some(r => clean(r.cron)),\n\
-      dashed: all.some(r => no(r.confirmed)),\n\
+      call: Object.keys(FACETS.call).filter(k => rows.some(r => clean(r.call) === k)),\n\
+      writes_to: [...new Set(rows.flatMap(r => list(r.writes_to)))],\n\
+      gate: rows.some(r => clean(r.gate)),\n\
+      cron: rows.some(r => clean(r.cron)),\n\
+      dashed: rows.some(r => no(r.confirmed)),\n\
     };\n\
-    return { lanes, order, legend, inside, runs, edges, byId: new Map(rows.map(r => [r.id, r])), laneOf: new Map(order.map(o => [o.id, o.group])) };\n\
+    return { lanes, order, legend, inside, runs, edges, byId: new Map(rows.map(r => [r.id, r])) };\n\
   };\n\
 \n\
   const legendHtml = (lg, extra = '') => {\n\
@@ -130436,7 +130148,8 @@ window.FabTraffic = {\n\
     e.pendingSaved = pendingSaved;\n\
     return e;\n\
   };\n\
-  const open = async ({ target, text, name = '', source = 'paste', record = true,\n\
+  const open = (opts) => window.__job ? window.__job('file comparison', { cause: 'tap' }, () => compare(opts)) : compare(opts);\n\
+  const compare = async ({ target, text, name = '', source = 'paste', record = true,\n\
     revision = '', pendingRecord = null }) => {\n\
     if (!applies(target)) throw new Error('Choose a repository PowerShell or XAML file first.');\n\
     if (typeof text !== 'string' || !text.length) throw new Error('No text was supplied for comparison.');\n\
@@ -131138,10 +130851,10 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-  async function crawlRepo(repo, headSha, { makeGH, prev = null, ref = 'HEAD', cap = FOLDER_CAP } = {}) {\n\
+  async function crawlRepo(repo, headSha, { makeGH, prev = null, cap = FOLDER_CAP } = {}) {\n\
     if (!headSha) return prev ? { ...prev, carried: true } : null;\n\
     if (prev?.sha === headSha) return { ...prev, carried: true };\n\
-    const t = await readTree(makeGH(repo), headSha || ref);\n\
+    const t = await readTree(makeGH(repo), headSha);\n\
     const { dirs, files, collapsed } = encode(t.paths, cap);\n\
     return { sha: headSha, at: new Date().toISOString(), files, collapsed,\n\
              truncated: t.truncated, calls: t.calls, dirs };\n\
@@ -131467,8 +131180,9 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
+\n\
   function bracket(p, i) {\n\
-    let j = i + 1, out = '[';\n\
+    let j = i + 1, out = '(?!/)[';\n\
     if (p[j] === '!' || p[j] === '^') { out += '^'; j++; }\n\
     if (p[j] === ']') { out += '\\\\]'; j++; }\n\
     for (; j < p.length; j++) {\n\
@@ -131499,7 +131213,8 @@ window.FabTraffic = {\n\
       } else if (c === '?') re += '[^/]';\n\
       else if (c === '[') {\n\
         const b = bracket(p, i);\n\
-        if (b) { re += b[0]; i = b[1]; } else re += '\\\\[';\n\
+        if (!b) return '(?!)';\n\
+        re += b[0]; i = b[1];\n\
       } else if (c === '\\\\' && i + 1 < p.length) re += esc(p[++i]);\n\
       else re += esc(c);\n\
     }\n\
@@ -131513,8 +131228,12 @@ window.FabTraffic = {\n\
     for (; i < s.length && s[i] !== '\"'; i++) {\n\
       if (s[i] !== '\\\\') { out += s[i]; continue; }\n\
       const n = s[++i];\n\
-      if (/[0-7]/.test(n)) { out += String.fromCharCode(parseInt(s.slice(i, i + 3), 8)); i += 2; }\n\
-      else out += ESC[n] ?? n;\n\
+      if (/^[0-7]{3}/.test(s.slice(i))) {\n\
+ \n\
+        const [run] = s.slice(i - 1).match(/^(?:\\\\[0-7]{3})+/);\n\
+        out += new TextDecoder().decode(Uint8Array.from(run.slice(1).split('\\\\'), o => parseInt(o, 8)));\n\
+        i += run.length - 2;\n\
+      } else out += ESC[n] ?? n;\n\
     }\n\
     return [out, s.slice(i + 1)];\n\
   }\n\
@@ -131540,7 +131259,9 @@ window.FabTraffic = {\n\
       if (pattern.startsWith('[attr]')) { if (!dir) macros[pattern.slice(6)] = attrs; return; }\n\
       if (pattern[0] === '!' || pattern.endsWith('/')) return;\n\
       const noDir = !pattern.includes('/');\n\
-      const re = new RegExp('^' + globSource(noDir ? pattern : pattern.replace(/^\\//, '')) + '$');\n\
+      let re;\n\
+      try { re = new RegExp('^' + globSource(noDir ? pattern : pattern.replace(/^\\//, '')) + '$'); }\n\
+      catch (e) { return;   }\n\
       const base = dir ? dir + '/' : '';\n\
       const match = noDir\n\
         ? (path) => re.test(path.slice(path.lastIndexOf('/') + 1))\n\
@@ -131600,7 +131321,7 @@ window.FabTraffic = {\n\
   window.GitAttributes = { parse, compile, word, BUILT_IN };\n\
 })();\n\
 ",
-  "lib/kits/git-change.js": "\n\
+  "lib/kits/git-change.js": " \n\
  \n\
 \n\
 \n\
@@ -131642,22 +131363,9 @@ window.FabTraffic = {\n\
 \n\
   let pakoMod;\n\
   const loadPako = async () => {\n\
-    if (pakoMod) return pakoMod;\n\
-    if (typeof window !== 'undefined' && window.pako) return (pakoMod = window.pako);\n\
-    if (typeof globalThis !== 'undefined' && globalThis.pako) return (pakoMod = globalThis.pako);\n\
-    if (typeof window !== 'undefined' && window.__testImport) {\n\
-      try {\n\
-        const mod = await window.__testImport('https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm');\n\
-        return (pakoMod = mod?.default ?? mod);\n\
-      } catch {}\n\
-    }\n\
-    try {\n\
-      const mod = await import('https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm');\n\
-      return (pakoMod = mod?.default ?? mod);\n\
-    } catch {\n\
-      const mod = await import('pako');\n\
-      return (pakoMod = mod?.default ?? mod);\n\
-    }\n\
+    if (pakoMod || window.pako) return pakoMod ||= window.pako;\n\
+    const mod = await import('https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm');\n\
+    return pakoMod = mod?.default ?? mod;\n\
   };\n\
 \n\
  \n\
@@ -131684,24 +131392,9 @@ window.FabTraffic = {\n\
   const fromBase64 = (b64) => window.GH.decodeBytes(b64 || '');\n\
   const toBase64 = (bytes) => window.GH.toBase64(bytes);\n\
 \n\
-  const getSubtleCrypto = () => {\n\
-    if (typeof window !== 'undefined' && window.crypto?.subtle) return window.crypto.subtle;\n\
-    if (typeof globalThis !== 'undefined' && globalThis.crypto?.subtle) return globalThis.crypto.subtle;\n\
-    if (typeof crypto !== 'undefined' && crypto.subtle) return crypto.subtle;\n\
-    throw new Error('Web Crypto API (crypto.subtle) is required for hash operations');\n\
-  };\n\
-\n\
-  const sha256Hex = async (bytes) => {\n\
-    const subtle = getSubtleCrypto();\n\
-    const digest = await subtle.digest('SHA-256', bytes);\n\
-    return toHex(new Uint8Array(digest));\n\
-  };\n\
-\n\
-  const sha1Hex = async (bytes) => {\n\
-    const subtle = getSubtleCrypto();\n\
-    const digest = await subtle.digest('SHA-1', bytes);\n\
-    return toHex(new Uint8Array(digest));\n\
-  };\n\
+  const digestHex = async (algorithm, bytes) => toHex(new Uint8Array(await crypto.subtle.digest(algorithm, bytes)));\n\
+  const sha256Hex = (bytes) => digestHex('SHA-256', bytes);\n\
+  const sha1Hex = (bytes) => digestHex('SHA-1', bytes);\n\
 \n\
 \n\
   const hashGitObject = async (type, data) => {\n\
@@ -132015,11 +131708,11 @@ window.FabTraffic = {\n\
       }\n\
     }\n\
 \n\
+\n\
  \n\
     if (offset + 20 > packBytes.length) {\n\
       throw new Error('Packfile missing 20-byte trailer checksum');\n\
     }\n\
-    const packChecksum = toHex(packBytes.subarray(offset, offset + 20));\n\
 \n\
 \n\
 \n\
@@ -132089,7 +131782,6 @@ window.FabTraffic = {\n\
 \n\
     return {\n\
       objects: resolvedObjects,\n\
-      packChecksum,\n\
       totalCount: numObjects,\n\
     };\n\
   };\n\
@@ -132246,10 +131938,9 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-  const exported = {\n\
+  window.GitChange = {\n\
     SCHEMA,\n\
     toHex,\n\
-    fromHex,\n\
     toBase64,\n\
     fromBase64,\n\
     sha1Hex,\n\
@@ -132263,12 +131954,6 @@ window.FabTraffic = {\n\
     parseTree,\n\
     inspectChange,\n\
   };\n\
-\n\
- \n\
-  const root = typeof window !== 'undefined' ? window : globalThis;\n\
-  root.GitChange = exported;\n\
-  if (root !== globalThis) globalThis.GitChange = exported;\n\
-  if (typeof module !== 'undefined' && module.exports) module.exports = exported;\n\
 })();\n\
 ",
   "lib/kits/github-links.js": " \n\
@@ -132825,7 +132510,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -132928,7 +132612,8 @@ window.FabTraffic = {\n\
     } catch (e) { if (e && e.status === 404) return []; throw e; }\n\
     names.sort().reverse();\n\
     const docs = await Promise.all(names.slice(0, weeks).map(async n => {\n\
-      try { return JSON.parse((await gh.get(DIR + '/' + n, FRESH)).text); } catch { return null; }\n\
+      try { return JSON.parse((await gh.get(DIR + '/' + n, FRESH)).text); }\n\
+      catch (e) { window.__note?.(e, { where: 'kits/headlines.js', why: n + ' is left out of the headlines' }); return null; }\n\
     }));\n\
     return flatten(docs.filter(Boolean));\n\
   }\n\
@@ -135564,8 +135249,12 @@ window.FabTraffic = {\n\
         shown.set(p, { sha, at: asked }); changed.push(p);\n\
         got.set(keyOf(p), { sha, at: asked, text });\n\
       };\n\
-      const alone = (p) => attempt([p], async () => {\n\
-        const f = await gh.bytes(p, how), text = textOf(f.bytes, f.size);\n\
+ \n\
+\n\
+      const alone = (ref, dir, p) => attempt([p], async () => {\n\
+        const f = await window.GH.found(gh.bytes(p, how));\n\
+        if (!f) return folder(ref, dir, [p]);\n\
+        const text = textOf(f.bytes, f.size);\n\
         await kept;\n\
         await give(new Map([[p, text]]), { at: asked, kept: false });\n\
         drew(p, f.sha, text);\n\
@@ -135595,7 +135284,7 @@ window.FabTraffic = {\n\
         const ref = gh.readRef(p), dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '', k = ref + ':' + dir;\n\
         (folders.get(k) || folders.set(k, { ref, dir, ps: [] }).get(k)).ps.push(p);\n\
       }\n\
-      await Promise.all([...folders.values()].map(({ ref, dir, ps }) => ps.some(held) ? folder(ref, dir, ps) : Promise.all(ps.map(alone))));\n\
+      await Promise.all([...folders.values()].map(({ ref, dir, ps }) => ps.some(held) ? folder(ref, dir, ps) : Promise.all(ps.map((p) => alone(ref, dir, p)))));\n\
       await kept;\n\
  \n\
       if (mine === era && got.size) keep(me, got).catch(unkept);\n\
@@ -136014,12 +135703,11 @@ window.FabTraffic = {\n\
     const href = reading?.opens && /^[/h]/.test(reading.opens) ? reading.opens.replace(/ \\(in the build it names\\)$/, '') : '';\n\
     return urlOf(href ? new URL(href, 'https://x.invalid').href : '') || urlOf(uri);\n\
   }\n\
- \n\
 \n\
-  const VIEW_KEYS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
+ \n\
   function viewKey(u) {\n\
     const v = u?.searchParams.get('view') || '';\n\
-    return VIEW_KEYS[v] || v;\n\
+    return window.LinkRoute.viewKey(v);\n\
   }\n\
  \n\
 \n\
@@ -136089,7 +135777,9 @@ window.FabTraffic = {\n\
       return { ...out, title: id || 'Session', sub: /^session_/.test(id) ? 'claude.ai' : 'session record' };\n\
     }\n\
     if (raw && /^https?:$/.test(raw.protocol)) {\n\
-      const path = decodeURIComponent(raw.pathname).replace(/\\/$/, '');\n\
+      let path = raw.pathname;\n\
+      try { path = decodeURIComponent(path); } catch (e) {   }\n\
+      path = path.replace(/\\/$/, '');\n\
       return { ...out, noun: 'Web page', icon: 'ph-globe', img: raw.origin + '/favicon.ico', title: raw.host.replace(/^www\\./, ''), sub: clip(path, 80) };\n\
     }\n\
     return { ...out, noun: 'Text', icon: 'ph-text-aa', title: clip(uri, 80) };\n\
@@ -136158,39 +135848,48 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-  async function resolve(uri, reading, env = {}) {\n\
+ \n\
+  const resolve = (uri, reading, env = {}) => {\n\
+    const run = () => read(uri, reading, env);\n\
+    return window.__job ? window.__job('dropped link', { cause: 'drop' }, run) : run();\n\
+  };\n\
+  async function read(uri, reading, env) {\n\
     const r = reading || { kind: 'other' }, k = r.kind || 'other';\n\
     const base = sketch(uri, r, env), raw = urlOf(uri);\n\
     const hub = env.hub || HUB, registry = env.registry || REGISTRY;\n\
-    const safe = async (fn, fallback) => { try { return (await fn()) ?? fallback; } catch (e) { return fallback; } };\n\
+    const missed = (e, why) => { window.__note?.(e, { where: 'kits/link-referent.js', why }); };\n\
+    const safe = async (fn) => {\n\
+      try { return await fn(); }\n\
+      catch (e) { missed(e, 'the card shows only what the address says'); return { ...base, state: { label: 'Not read', tone: 'warning' } }; }\n\
+    };\n\
     if (k === 'app address' || k === 'page') {\n\
       const u = appUrl(r, uri), key = viewKey(u), look = lookIdOf(raw) || lookIdOf(u), rec = recordOf(raw) || recordOf(u);\n\
-      const rows = await safe(() => env.routes?.(), []) || [];\n\
+      const rows = await Promise.resolve().then(() => env.routes?.()).catch(e => missed(e, 'the view is named by its key')) || [];\n\
       const row = key ? rows.find(x => x.key === key) : null;\n\
       if (row && base.chips[0] && base.noun !== 'View') base.chips[0] = { ...base.chips[0], label: row.label + ' view' };\n\
-      if (look && env.look) return safe(async () => fromLook(await env.look(look), base), base);\n\
+      if (look && env.look) return safe(async () => fromLook(await env.look(look), base));\n\
       if (rec?.kind === 'inquiry') {\n\
         const gh = env.gh?.(registry, 'main');\n\
-        return gh ? safe(async () => fromInquiry((await gh.get('inquiries/' + rec.id + '.md')).text, base), base) : base;\n\
+        return gh ? safe(async () => fromInquiry((await gh.get('inquiries/' + rec.id + '.md')).text, base)) : base;\n\
       }\n\
       if (rec?.kind === 'call') {\n\
         const gh = env.gh?.(registry, 'main');\n\
-        const read = async (p) => JSON.parse((await gh.get(p)).text);\n\
-        return gh ? safe(async () => fromCall(await read('user-calls/' + rec.id + '.json').catch(() => read('user-calls/closed/' + rec.id + '.json')), base), base) : base;\n\
+        const json = async (p) => JSON.parse((await gh.get(p)).text);\n\
+        return gh ? safe(async () => fromCall(await json('user-calls/' + rec.id + '.json').catch(() => json('user-calls/closed/' + rec.id + '.json')), base)) : base;\n\
       }\n\
       return fromView(row, base);\n\
     }\n\
     if (k === 'pull request' && r.repo && r.pr) {\n\
       const gh = env.gh?.(r.repo);\n\
-      return gh ? safe(async () => fromPull(await gh.req('pulls/' + r.pr), base), base) : base;\n\
+      return gh ? safe(async () => fromPull(await gh.req('pulls/' + r.pr), base)) : base;\n\
     }\n\
     if (k === 'repository file' && r.repo && r.path && !/\\.(png|jpe?g|gif|webp|pdf|zip|ico|woff2?)$/i.test(r.path)) {\n\
       const gh = env.gh?.(r.repo, r.ref || undefined);\n\
-      return gh ? safe(async () => fromFile(r.path, (await gh.get(r.path)).text, base), base) : base;\n\
+      return gh ? safe(async () => fromFile(r.path, (await gh.get(r.path)).text, base)) : base;\n\
     }\n\
     if (k === 'repository' && r.repo && !r.path) {\n\
       const gh = env.gh?.(r.repo);\n\
-      return gh ? safe(async () => fromRepo(await gh.req('/repos/' + r.repo), base), base) : base;\n\
+      return gh ? safe(async () => fromRepo(await gh.req('/repos/' + r.repo), base)) : base;\n\
     }\n\
     return base;\n\
   }\n\
@@ -136218,7 +135917,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -136247,20 +135946,19 @@ window.FabTraffic = {\n\
 (() => {\n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
+ \n\
   const RULES = [\n\
-    { id: 'document', gesture: 'both', label: 'App link: repository document' },\n\
-    { id: 'app-address', gesture: 'both', label: 'App link: app address' },\n\
-    { id: 'repo-page', gesture: 'both', label: 'App link: Web Tools page' },\n\
-    { id: 'toss-link', gesture: 'both', label: 'App link: toss link' },\n\
-    { id: 'repo-address', gesture: 'both', label: 'App link: repo address' },\n\
-    { id: 'github', gesture: 'both', label: 'App link: GitHub URL' },\n\
-    { id: 'session', gesture: 'both', label: 'App link: Claude session' },\n\
-    { id: 'branch', gesture: 'both', label: 'App link: branch address' },\n\
-    { id: 'short-id', gesture: 'both', label: 'App link: bare short id' },\n\
+    { id: 'document', label: 'App link: repository document' },\n\
+    { id: 'app-address', label: 'App link: app address' },\n\
+    { id: 'repo-page', label: 'App link: Web Tools page' },\n\
+    { id: 'toss-link', label: 'App link: toss link' },\n\
+    { id: 'repo-address', label: 'App link: repo address' },\n\
+    { id: 'github', label: 'App link: GitHub URL' },\n\
+    { id: 'session', label: 'App link: Claude session' },\n\
+    { id: 'branch', label: 'App link: branch address' },\n\
+    { id: 'short-id', label: 'App link: bare short id' },\n\
   ];\n\
 \n\
  \n\
@@ -136407,6 +136105,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
   const OWNER = 'mehrlander';\n\
+  const ours = (repo, ctx) => repo.split('/')[0] === OWNER || (ctx.estate || []).includes(repo);\n\
 \n\
  \n\
 \n\
@@ -136438,7 +136137,7 @@ window.FabTraffic = {\n\
     const segs = u.pathname.split('/').filter(Boolean);\n\
     if (segs.length < 2) return null;\n\
     const repo = segs[0] + '/' + segs[1];\n\
-    if (segs[0] !== OWNER && !(ctx.estate || []).includes(repo)) return null;\n\
+    if (!ours(repo, ctx)) return null;\n\
     const appHref = (q, frag = '') => {\n\
       const search = '?' + bare(new URLSearchParams(q));\n\
       return { kind: 'app', href: dirs(loc).appDir + search + (frag ? '#' + frag : ''), here: pin(search) === pin(loc.search) };\n\
@@ -136649,12 +136348,15 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
+ \n\
 \n\
-  function branch(text) {\n\
+ \n\
+  function branch(text, ctx = null) {\n\
     const s = String(text || '').trim();\n\
     if (!s || /[\\r\\n]/.test(s)) return null;\n\
     const gm = s.match(/^https?:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/tree\\/(.+)$/i);\n\
-    if (gm) return { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
+    if (gm) return ctx && !ours(gm[1], ctx) ? null\n\
+      : { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
     const em = s.match(/^([\\w.-]+(?:\\/[\\w.-]+)?)@([^:]+)$/);\n\
     if (em) {\n\
       const name = em[2].replace(/[?#].*$/, '').replace(/\\/$/, '');\n\
@@ -136690,11 +136392,10 @@ window.FabTraffic = {\n\
       'repo-address': () => repoAddress(text),\n\
       'github': () => u ? github(u, loc, c) : null,\n\
       'session': () => session(text),\n\
-      'branch': () => branch(text),\n\
+      'branch': () => branch(text, c),\n\
       'short-id': () => shortId(text),\n\
     };\n\
     for (const r of RULES) {\n\
-      if (r.gesture !== 'both' && r.gesture !== c.gesture) continue;\n\
       const got = read[r.id]();\n\
       if (got) return { rule: r.id, ...got };\n\
     }\n\
@@ -136720,13 +136421,13 @@ window.FabTraffic = {\n\
  \n\
   const KIND_OF_RULE = { 'app-address': 'app address', 'repo-page': 'page', 'toss-link': 'page', 'document': 'repository file' };\n\
 \n\
-  const VIEW_NAMES = {\n\
-    inquiries: 'Inquiries', tasks: 'Tasks', sessions: 'Sessions', branches: 'Branches', writes: 'Writes', chats: 'Chats',\n\
-    rendered: 'Rendered', 'token-usage': 'Token usage', state: 'State', tending: 'Tending', calls: 'Calls',\n\
-    docs: 'Context', context: 'Context', lists: 'Lists', repos: 'Repos', stage: 'Stage', tools: 'Content', search: 'Search',\n\
-    map: 'Map', program: 'Program', code: 'Code', pages: 'Pages', atlas: 'Atlas', config: 'Config', project: 'Project',\n\
-    here: 'This browser', public: 'Public', files: 'Files',\n\
-  };\n\
+\n\
+\n\
+  const VIEW_NAMES = { app: 'App view', docs: 'Context', here: 'This browser', public: 'Public browse', tools: 'Content', 'token-usage': 'Token usage' };\n\
+\n\
+\n\
+  const OLD_VIEWS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
+  const viewKey = (v) => OLD_VIEWS[v] || v || '';\n\
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
  \n\
  \n\
@@ -136749,7 +136450,7 @@ window.FabTraffic = {\n\
       if (page === 'pages/branch.html' && f.get('gh')) return say(name + ' page', f.get('gh'));\n\
       return say(page.includes('/') ? name + ' page' : 'App view ' + name);\n\
     }\n\
-    const v = q.get('view') || '';\n\
+    const v = viewKey(q.get('view'));\n\
     if (!v) return q.get('repo') ? { where: 'Repository page, ' + q.get('repo'), view: 'Repository page' } : { where: 'Web Tools landing', view: '' };\n\
     const name = (VIEW_NAMES[v] || cap(v)) + ' view';\n\
     if (v === 'program') return say(name, cap(q.get('program')));\n\
@@ -136832,7 +136533,7 @@ window.FabTraffic = {\n\
     return a.openLinkRoute(r);\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch };\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey };\n\
 })();\n\
 ",
   "lib/kits/linked-swiper.js": " \n\
@@ -137593,8 +137294,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
  \n\
 (() => {\n\
@@ -137729,19 +137428,9 @@ window.FabTraffic = {\n\
     return rows.filter((r) => hit(r) && fs.every((f) => passes(r, f, picks[f.key])));\n\
   }\n\
 \n\
-  function counts(rows, facets, picks = {}, hit = () => true) {\n\
-    const fs = facets.filter((f) => f.filter), active = facets.filter((f) => f.filter || isFiltered(picks[f.key])), out = {};\n\
-    for (const f of fs) {\n\
-      const by = new Map();\n\
-      for (const r of rows) {\n\
-        if (!hit(r) || !active.every((o) => o === f || passes(r, o, picks[o.key]))) continue;\n\
-        for (const v of vals(f, r)) by.set(v, (by.get(v) || 0) + 1);\n\
-      }\n\
-      for (const v of parsePick(picks[f.key]).values) if (!by.has(v)) by.set(v, 0);\n\
-      out[f.key] = [...by];\n\
-    }\n\
-    return out;\n\
-  }\n\
+ \n\
+  const counts = (rows, facets, picks = {}, hit = () => true) =>\n\
+    Object.fromEntries(facets.filter((f) => f.filter).map((f) => [f.key, facetCounts(rows, facets, f.key, picks, hit)]));\n\
 \n\
   const cmp = (f) => (a, b) => {\n\
     if ((a === NONE) !== (b === NONE)) return a === NONE ? 1 : -1;\n\
@@ -137849,7 +137538,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-  const LABEL = 'data-pill-from=\"row\" :data-pill-scope=\"dragScope\"';\n\
   const PILL = 'select-none [-webkit-touch-callout:none]';\n\
 \n\
  \n\
@@ -137865,9 +137553,10 @@ window.FabTraffic = {\n\
     'sticky top-8 z-[1] flex h-7 items-center gap-1.5 border-b border-l-4 border-base-300 border-l-[color-mix(in_oklab,var(--color-primary)_45%,transparent)] bg-base-200 pl-6 pr-3 text-sm font-medium text-base-content/80',\n\
   ];\n\
 \n\
- \n\
-  const ON_HINT = 'Tap to ungroup; drag to reorder or remove; right-click or tap caret to filter';\n\
-  const OFF_DRAG = 'drag between the levels to set its level; right-click or tap caret to filter';\n\
+\n\
+\n\
+  const ON_HINT = 'Tap to ungroup; drag to reorder or remove';\n\
+  const OFF_DRAG = 'drag between the levels to set its level';\n\
 \n\
  \n\
   const FILTERABLE_EXPR = \"(typeof facetFilterable === 'function' && facetFilterable(k))\";\n\
@@ -137943,7 +137632,7 @@ window.FabTraffic = {\n\
               <span class=\"inline-flex items-stretch overflow-hidden rounded hover:bg-base-200/70\">\n\
                 <button type=\"button\" class=\"flex cursor-pointer items-center gap-1 px-1.5 py-0.5 font-medium text-base-content hover:bg-base-200 ${PILL}\" :data-crumb=\"k\"\n\
                         :data-pill-drag=\"k\" data-pill-from=\"group\" :data-pill-scope=\"dragScope\"\n\
-                        :data-facet-peek=\"k\" data-facet-peek-hint=\"Tap to change; drag to reorder or remove; right-click to filter\"\n\
+                        :data-facet-peek=\"k\" data-facet-peek-hint=\"Tap to change; drag to reorder or remove\"\n\
                         :aria-label=\"'Grouped by ' + facetLabel(k).toLowerCase() + ': tap to change'\"\n\
                         @click=\"open = !open\">\n\
                   <i x-show=\"facetIcon(k)\" class=\"ph text-xs\" :class=\"facetIcon(k)\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(k)\"></span><i class=\"ph ph-caret-down text-xs text-base-content/40\" aria-hidden=\"true\"></i></button>\n\
@@ -138040,7 +137729,7 @@ window.FabTraffic = {\n\
         + `<input type=\"checkbox\" class=\"checkbox checkbox-xs flex-none\" data-facet-check=\"${idx}\" ${checked ? 'checked' : ''}>`\n\
         + `<span class=\"flex min-w-0 flex-1 items-center gap-1.5 truncate${checked ? '' : ' opacity-45 line-through'}\">${body}</span>`\n\
         + `</label>`\n\
-        + `<button type=\"button\" data-facet-only=\"${idx}\" class=\"hidden flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary hover:bg-primary/10 group-hover:inline-flex focus:inline-flex\">Only</button>`\n\
+        + `<button type=\"button\" data-facet-only=\"${idx}\" class=\"flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary opacity-0 hover:bg-primary/10 focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-60\">Only</button>`\n\
         + `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\">${x.n}</span></li>`;\n\
     }).join('') + `</ul>`;\n\
     const foot = el?.dataset?.facetPeekHint && !filterable\n\
@@ -138177,7 +137866,7 @@ window.FabTraffic = {\n\
     NONE, DEPTH,\n\
     parsePick, formatPick, isFiltered, isValueIncluded, toggleValue, excludeValue, onlyValue, filterSummary, readPick, stampPick,\n\
     passes, filter, counts, facetCounts, values, place, group, toggle, read, stamp, drop, tag, swap,\n\
-    groupRow, crumbs, peekOn, peek, unpeek, HEAD, LABEL, PILL,\n\
+    groupRow, crumbs, peekOn, peek, unpeek, HEAD,\n\
   };\n\
 })();\n\
 ",
@@ -138229,17 +137918,23 @@ window.FabTraffic = {\n\
     const terms = String(box.value || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
     const items = own(list, 'item');\n\
     let shown = 0;\n\
-    box.__applying = true;\n\
     for (const it of items) {\n\
       const hit = !terms.length || terms.every(t => it.textContent.toLowerCase().includes(t));\n\
       if (it.hidden === hit) it.hidden = !hit;\n\
       if (hit) shown++;\n\
     }\n\
-    for (const g of own(list, 'group')) {\n\
-      const any = !terms.length || own(list, 'item').some(it => g.contains(it) && !it.hidden);\n\
+    const groups = own(list, 'group'), after = (a, b) => !!(a.compareDocumentPosition(b) & 4);\n\
+    groups.forEach((g, i) => {\n\
+\n\
+\n\
+ \n\
+      let at = g;\n\
+      while (at !== list && !items.some(it => at.contains(it))) at = at.parentElement;\n\
+      const next = groups[i + 1];\n\
+      const of = at === list ? (it) => after(g, it) && !(next && after(next, it)) : (it) => at.contains(it);\n\
+      const any = !terms.length || items.some(it => !it.hidden && of(it));\n\
       if (g.hidden === any) g.hidden = !any;\n\
-    }\n\
-    box.__applying = false;\n\
+    });\n\
     box.dataset.findCount = String(shown);\n\
  \n\
 \n\
@@ -138267,8 +137962,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-    box.__watch = new MutationObserver(() => apply(box));\n\
-    box.__watch.observe(list, { childList: true, subtree: true });\n\
+    new MutationObserver(() => apply(box)).observe(list, { childList: true, subtree: true });\n\
     list.before(box, box.__empty);\n\
     apply(box);\n\
     return box;\n\
@@ -144005,7 +143699,8 @@ window.FabTraffic = {\n\
     return {\n\
       condition: m.condition || row.condition || m.why || '',\n\
       spot: Array.isArray(m.spot) ? m.spot.join(' | ') : (m.spot || row.passages || ''),\n\
-      state: row.state || 'unplaced',\n\
+\n\
+      state: STATES.some((s) => s.key === row.state) ? row.state : 'unplaced',\n\
       order: Number.isFinite(order) && order > 0 ? order : Infinity,\n\
       waits: row.blocked_by_or_duplicate_of || '',\n\
       documents: list(row.documents).map((f) => docRef(f)),\n\
@@ -144015,15 +143710,6 @@ window.FabTraffic = {\n\
   }\n\
 \n\
 \n\
- \n\
-\n\
- \n\
-  const docName = (file) => {\n\
-    const parts = pathOf(file).split('/').filter(Boolean), base = parts.pop() || '';\n\
-    if (/^SKILL\\.md$/i.test(base) && parts.length) return parts.pop();\n\
-    if (/^README\\.md$/i.test(base) && parts.length) return parts.pop() + '/' + base;\n\
-    return base;\n\
-  };\n\
   const held = (m, rels) => (m.releases || []).map((x) => x.id).filter((id) => rels.get(id)?.status === 'held');\n\
 \n\
  \n\
@@ -144088,7 +143774,7 @@ window.FabTraffic = {\n\
     for (const members of groups.values()) {\n\
       members.sort(cmp);\n\
       const shared = [...new Set(members.flatMap((it) => it.holds))].filter((h) => members.filter((it) => it.holds.includes(h)).length > 1);\n\
-      const sharedRefs = shared.map((id) => { const r = rels?.get(id); return { id, href: r ? window.DocReleases?.href?.(r) || '' : '', doc: r ? docName(r.file) : '' }; });\n\
+      const sharedRefs = shared.map((id) => { const r = rels?.get(id); return { id, href: r ? window.DocReleases?.href?.(r) || '' : '', doc: r ? window.DocKinds.label(pathOf(r.file)) : '' }; });\n\
       const docs = [...new Set(sharedRefs.map((h) => h.doc).filter(Boolean))];\n\
       const home = members.some((it) => DEFAULT_DOCS.some((d) => onDoc(it, d.path))) ? 'default' : members[0].state;\n\
       out.find((s) => s.key === home)?.groups.push({ key: members[0].id, items: members, shared: sharedRefs, docs });\n\
@@ -152439,20 +152125,21 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
+ \n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
  \n\
 \n\
 \n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -152484,24 +152171,31 @@ window.FabTraffic = {\n\
       };\n\
     }\n\
     const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
+ \n\
+\n\
     const read = async () => {\n\
-      try { return (JSON.parse((await gh.get(PATH, FRESH())).text) || {}).reviewed || {}; }\n\
-      catch (e) { if (e && e.status === 404) return {}; throw e; }\n\
+      let got = null;\n\
+      try { got = await gh.get(PATH, FRESH()); } catch (e) { if (e?.status !== 404) throw e; }\n\
+      if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+      const mine = window.LastWrite?.ours(gh.repo, PATH, got && got.sha, gh.ref);\n\
+      if (mine?.text != null) got = mine;\n\
+      return { sha: got?.sha, reviewed: (got && JSON.parse(got.text)?.reviewed) || {} };\n\
     };\n\
- \n\
- \n\
-    let last = Promise.resolve(), mine = {};\n\
+    const TRIES = 3;\n\
+    let last = Promise.resolve();\n\
     const add = async (ids) => {\n\
-      const cur = { ...mine, ...await read() }, at = new Date().toISOString();\n\
-      for (const id of ids) cur[id] ||= at;\n\
       if (typeof gh.save !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
-      const n = ids.length;\n\
-      await gh.save(PATH, { reviewed: cur }, n === 1 ? `New badge: reviewed ${ids[0]}` : `New badge: reviewed ${n} items`);\n\
-      return (mine = cur);\n\
+      const n = ids.length, message = n === 1 ? `New badge: reviewed ${ids[0]}` : `New badge: reviewed ${n} items`;\n\
+      for (let tries = 1; ; tries++) {\n\
+        const { sha, reviewed } = await read(), at = new Date().toISOString();\n\
+        for (const id of ids) reviewed[id] ||= at;\n\
+        try { await gh.save(PATH, { reviewed }, message, { sha, strict: true }); return reviewed; }\n\
+        catch (e) { if (![409, 422].includes(e?.status) || tries >= TRIES) throw e; }\n\
+      }\n\
     };\n\
     return {\n\
       kind: 'shared',\n\
-      load: read,\n\
+      load: async () => (await read()).reviewed,\n\
       add(ids) { return (last = last.catch(() => {}).then(() => add(ids))); },\n\
     };\n\
   }\n\
@@ -152886,37 +152580,7 @@ window.FabTraffic = {\n\
     }\n\
     return [...out].sort();\n\
   }\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-  function guideEntry(body) {\n\
-    const all = String(body || '');\n\
-    const cut = /\\[\\/\\/\\]: # \\(guide\\)([\\s\\S]*?)\\[\\/\\/\\]: # \\(\\/guide\\)/.exec(all);\n\
-    const text = cut ? cut[1] : all;\n\
-    const line = /^##\\s*What this PR does[ \\t]*\\r?\\n\\s*([^\\n#][^\\n]*)/mi.exec(text);\n\
-    const look = /[#&?]look=([\\w-]+)/.exec(text);\n\
-    const session = /claude\\.ai\\/code\\/(session_\\w+)/.exec(all);\n\
-    return { sentence: line ? line[1].trim() : '', look: look ? look[1] : '', session: session ? session[1] : '' };\n\
-  }\n\
-\n\
-  function csv(text) {\n\
-    const out = [];\n\
-    let row = [], cell = '', q = false;\n\
-    for (let i = 0; i < text.length; i++) {\n\
-      const ch = text[i];\n\
-      if (q) { if (ch === '\"' && text[i + 1] === '\"') { cell += '\"'; i++; } else if (ch === '\"') q = false; else cell += ch; }\n\
-      else if (ch === '\"') q = true;\n\
-      else if (ch === ',') { row.push(cell); cell = ''; }\n\
-      else if (ch === '\\n') { row.push(cell); out.push(row); row = []; cell = ''; }\n\
-      else if (ch !== '\\r') cell += ch;\n\
-    }\n\
-    if (cell || row.length) { row.push(cell); out.push(row); }\n\
-    const [head, ...body] = out;\n\
-    return body.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((k, i) => [k, r[i] ?? ''])));\n\
-  }\n\
-  window.PageReach = { index, of, change, target, ofPage, targets, ownFiles, guideEntry, csv };\n\
+  window.PageReach = { index, of, change, target, ofPage, targets, ownFiles };\n\
 })();\n\
 ",
   "lib/kits/page-report.js": " \n\
@@ -152930,16 +152594,10 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -152956,10 +152614,8 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -153086,12 +152742,8 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
-\n\
+ \n\
     async send(extra = {}, o = {}) {\n\
       const c = { ...this.config, ...o };\n\
       if (typeof GH !== 'function') return { ok: false, why: 'no GH' };\n\
@@ -153100,14 +152752,10 @@ window.FabTraffic = {\n\
       const t = doc.at.slice(11, 19).replace(/:/g, '');\n\
       const tag = Math.random().toString(36).slice(2, 6);\n\
       const path = `${c.dir}/${d}/${doc.page}-${t}-${tag}.json`;\n\
+      let tried = false;\n\
       try {\n\
         const gh = new GH({ repo: c.repo, ref: '' });\n\
- \n\
- \n\
 \n\
-\n\
-\n\
- \n\
  \n\
         const token = gh.token || window.ghAuth?.resolve() || '';\n\
         if (!token) return { ok: false, why: 'no token' };\n\
@@ -153115,17 +152763,11 @@ window.FabTraffic = {\n\
           if (typeof window.gh?.load === 'function') await window.gh.load('gh-store.js');\n\
           if (typeof gh.save !== 'function') return { ok: false, why: 'gh-store.js not loaded' };\n\
         }\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-        this._filed = (this._filed || 0) + 1;\n\
-        remember(signature(extra), c.quietMinutes);\n\
+        tried = true;\n\
         await gh.save(path, doc, `page report: ${doc.page}`);\n\
-        return { ok: true, path, repo: c.repo };\n\
+        return { ok: true, tried, path, repo: c.repo };\n\
       } catch (e) {\n\
-        return { ok: false, why: String(e && e.message || e).slice(0, 200) };\n\
+        return { ok: false, tried, why: String(e && e.message || e).slice(0, 200) };\n\
       }\n\
     },\n\
 \n\
@@ -153141,7 +152783,13 @@ window.FabTraffic = {\n\
       const sig = signature(extra);\n\
       const last = seen()[sig];\n\
       if (last && now() - last < c.quietMinutes * 60000) return { ok: false, why: 'already filed' };\n\
-      return this.send(extra, o);\n\
+ \n\
+\n\
+      this._filed = (this._filed || 0) + 1;\n\
+      remember(sig, c.quietMinutes);\n\
+      const r = await this.send(extra, o);\n\
+      if (!r.tried) { this._filed--; const all = seen(); delete all[sig]; set(SEEN_KEY, JSON.stringify(all)); }\n\
+      return r;\n\
     },\n\
 \n\
  \n\
@@ -158483,6 +158131,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
+ \n\
 \n\
  \n\
 \n\
@@ -158511,7 +158160,7 @@ ${body.outerHTML}\n\
 \n\
   function subject({ repo, path, sheet, address }) {\n\
     if (!repo || !path || !sheet || !address) throw new Error('a range note needs a repo, a path, a sheet and an address');\n\
-    return fileKey(repo, path) + encodeURIComponent(sheet) + '!' + address;\n\
+    return fileKey(repo, path) + encodeURIComponent(sheet).replace(/!/g, '%21') + '!' + address;\n\
   }\n\
 \n\
 \n\
@@ -159024,8 +158673,6 @@ ${body.outerHTML}\n\
  \n\
 (() => {\n\
  \n\
-\n\
-\n\
   const VIEWABLE = /\\.(html?|md|markdown|csv|tsv|json|txt|ya?ml)$/i;\n\
  \n\
  \n\
@@ -159149,37 +158796,30 @@ ${body.outerHTML}\n\
     return out;\n\
   }\n\
 \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
  \n\
 \n\
  \n\
  \n\
-  function walkthrough(body) {\n\
-    const text = String(body || '');\n\
-    const a = text.indexOf('[//]: # (guide)'), b = text.indexOf('[//]: # (/guide)');\n\
-    const guide = a >= 0 && b > a ? text.slice(a, b) : text;\n\
-    const m = /\\[Walkthrough\\]\\((\\S+?[#&?]look=[^)\\s]+)\\)/.exec(guide);\n\
-    return m ? m[1] : '';\n\
+  function readGuide(body) {\n\
+    const all = String(body || ''), open = '[//]: # (guide)';\n\
+    const a = all.indexOf(open), b = all.indexOf('[//]: # (/guide)');\n\
+    const text = (a >= 0 && b > a ? all.slice(a + open.length, b) : all).trim();\n\
+    const lines = text.split(/\\r?\\n/).map(l => l.trim());\n\
+    const h = lines.findIndex(l => /^#{1,6}\\s*What this PR does$/i.test(l));\n\
+    const first = h < 0 ? '' : lines.slice(h + 1).find(l => l && !/\\[Walkthrough\\]\\(/.test(l)) || '';\n\
+    return { text,\n\
+      sentence: /^(#{1,6}\\s|---+$)/.test(first) ? '' : first.replace(/\\*\\*([^*]+)\\*\\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g, '$1'),\n\
+      walk: /\\[Walkthrough\\]\\((\\S+?[#&?]look=[^)\\s]+)\\)/.exec(text)?.[1] || '',\n\
+      look: /[#&?]look=([\\w-]+)/.exec(text)?.[1] || '',\n\
+      session: /claude\\.ai\\/code\\/(session_\\w+)/.exec(all)?.[1] || '' };\n\
   }\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-  function summary(body) {\n\
-    const text = String(body || '');\n\
-    const a = text.indexOf('[//]: # (guide)'), b = text.indexOf('[//]: # (/guide)');\n\
-    const guide = a >= 0 && b > a ? text.slice(a, b) : text;\n\
-    const lines = guide.split(/\\r?\\n/);\n\
-    const h = lines.findIndex(l => /^#{1,6}\\s*What this PR does\\s*$/i.test(l.trim()));\n\
-    if (h < 0) return '';\n\
-    for (const l of lines.slice(h + 1)) {\n\
-      const t = l.trim();\n\
-      if (!t || /\\[Walkthrough\\]\\(/.test(t)) continue;\n\
-      if (/^#{1,6}\\s/.test(t) || /^---+$/.test(t)) return '';\n\
-      return t.replace(/\\*\\*([^*]+)\\*\\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g, '$1');\n\
-    }\n\
-    return '';\n\
-  }\n\
+  const walkthrough = (body) => readGuide(body).walk, summary = (body) => readGuide(body).sentence;\n\
 \n\
 \n\
  \n\
@@ -159497,7 +159137,7 @@ ${body.outerHTML}\n\
   const walkWords = shape => !shape ? '' : shape.steps + (shape.steps === 1 ? ' step' : ' steps')\n\
     + (shape.kinds.length ? ': ' + shape.kinds.map(k => k.n + ' ' + (k.n === 1 ? k.one : k.many)).join(', ') : '');\n\
 \n\
-  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, rows, cards, targets, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, sessionShort, label,\n\
+  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, rows, cards, targets, readGuide, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, sessionShort, label,\n\
     WALK_KINDS, walkShape, walkRef, walkPath, walkWords, walkKindWords, walkPlaceLabel, walkHref, APP_CODE };\n\
 })();\n\
 ",
@@ -160288,7 +159928,9 @@ ${body.outerHTML}\n\
       const seg = u.hash.replace(/^#/, '').split('&')[0];\n\
       const at = seg.indexOf('=');\n\
       if (at < 1) return null;\n\
-      addr = parse(decodeURIComponent(seg.slice(at + 1)));\n\
+      let named = seg.slice(at + 1);\n\
+      try { named = decodeURIComponent(named); } catch (e) {   }\n\
+      addr = parse(named);\n\
     }\n\
     if (!addr) return null;\n\
     const q = addr.path.indexOf('?');\n\
@@ -160320,8 +159962,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -160400,11 +160041,10 @@ ${body.outerHTML}\n\
 ",
   "lib/kits/repo-checks.js": " \n\
 \n\
-\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -160485,7 +160125,7 @@ ${body.outerHTML}\n\
     for (let i = 0; i < s.length; i++) {\n\
       const c = s[i];\n\
       if (c === '*') {\n\
-        if (s[i + 1] === '*') { out += '.*'; i++; if (s[i + 1] === '/') i++; }\n\
+        if (s[i + 1] === '*') { i++; if (s[i + 1] === '/') { out += '(?:.*/)?'; i++; } else out += '.*'; }\n\
         else out += '[^/]*';\n\
       } else if ('\\\\^$.|?+()[]{}'.includes(c)) out += '\\\\' + c;\n\
       else out += c;\n\
@@ -160521,6 +160161,16 @@ ${body.outerHTML}\n\
   const HIT_CAP = 10;\n\
 \n\
  \n\
+ \n\
+ \n\
+  async function gone(paths, reader) {\n\
+    const tree = await Promise.resolve(reader.tree()).catch(() => null);\n\
+    if (!tree) return [];\n\
+    const all = tree.map(f => String(f && f.path != null ? f.path : f));\n\
+    return paths.filter(p => { const at = String(p).replace(/\\/+$/, ''); return !all.some(x => x === at || x.startsWith(at + '/')); });\n\
+  }\n\
+\n\
+ \n\
   async function probeOne(c, reader) {\n\
     const out = { check: c || {}, fact: null, error: null };\n\
     if (!c || !KINDS.includes(c.kind)) {\n\
@@ -160540,6 +160190,11 @@ ${body.outerHTML}\n\
       return out;\n\
     }\n\
 \n\
+    if (c.kind === 'file-age' || c.kind === 'newer-than') {\n\
+      const lost = await gone([c.path, ...(Array.isArray(c.sources) ? c.sources : [])], reader);\n\
+      if (lost.length) { out.error = `${lost.join(', ')} not found`; return out; }\n\
+    }\n\
+\n\
     if (c.kind === 'file-age') {\n\
       const iso = await reader.lastCommitDate(c.path);\n\
       if (iso == null) { out.error = `no commit found for ${c.path}`; return out; }\n\
@@ -160553,8 +160208,9 @@ ${body.outerHTML}\n\
       if (!parseDate(ownISO)) { out.error = `no commit found for ${c.path}`; return out; }\n\
       const srcs = Array.isArray(c.sources) ? c.sources : [];\n\
       if (!srcs.length) { out.error = 'no sources declared'; return out; }\n\
-      const isos = (await Promise.all(srcs.map(s => reader.lastCommitDate(s)))).filter(s => parseDate(s));\n\
-      if (!isos.length) { out.error = 'no commits found for any source'; return out; }\n\
+      const isos = await Promise.all(srcs.map(s => reader.lastCommitDate(s)));\n\
+      const undated = srcs.filter((s, i) => !parseDate(isos[i]));\n\
+      if (undated.length) { out.error = `no commit found for ${undated.join(', ')}`; return out; }\n\
       const newest = isos.reduce((a, b) => (parseDate(a) > parseDate(b) ? a : b));\n\
       out.fact = { own: ownISO, newest };\n\
       return out;\n\
@@ -160604,6 +160260,7 @@ ${body.outerHTML}\n\
       const d = parseDate(f.date);\n\
       if (!d) return res(c, null, `\"${f.date}\" is not a date`);\n\
       const age = days(d, now), limit = c.staleAfterDays;\n\
+      if (!Number.isFinite(limit)) return res(c, null, 'no staleAfterDays declared');\n\
       const over = age > limit;\n\
       return res(c, !over, c.kind === 'content-date'\n\
         ? `${age}d since ${f.date}${over ? `, over ${limit}d` : ''}`\n\
@@ -160914,24 +160571,24 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
+\n\
  \n\
-  const FILES = new Map();\n\
-  function readSvg(ref) {\n\
-    const key = ref.repo + '@' + ref.ref + ':' + ref.path;\n\
-    if (!FILES.has(key)) {\n\
-      FILES.set(key, (async () => {\n\
-        try {\n\
-          if (!window.GH) return null;\n\
+  let missed = 0;\n\
+  async function once(map, key, { repo, ref, path }, make, why) {\n\
+    if (!window.GH) return null;\n\
+    try {\n\
+      return await window.GH.once(map, key, async () => {\n\
 \n\
 \n\
 \n\
-          const g = new window.GH({ token: window.TOKEN || '', repo: ref.repo, ...(ref.ref ? { ref: ref.ref } : {}) });\n\
-          return drawable((await g.get(ref.path)).text);\n\
-        } catch { return null; }\n\
-      })());\n\
-    }\n\
-    return FILES.get(key);\n\
+        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path));\n\
+        return file && make(file.text);\n\
+      });\n\
+    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
+\n\
+  const FILES = new Map();\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
 \n\
  \n\
   function drawable(text) {\n\
@@ -160953,26 +160610,20 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-  const MANIFESTS = new Map(), CONFIGS = new Map();\n\
 \n\
 \n\
-  async function manifest(repo) {\n\
-    try {\n\
-      return await window.GH.once(CONFIGS, repo, async () => {\n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo }).get('.web-tools.json'));\n\
-        return file && JSON.parse(file.text);\n\
-      });\n\
-    } catch (e) { window.__note?.(e, { where: 'kits/repo-mark.js', why: repo + ' is drawn without its manifest' }); return null; }\n\
-  }\n\
+  const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
   function of(repo) {\n\
-    if (!MANIFESTS.has(repo)) {\n\
-      MANIFESTS.set(repo, (async () => {\n\
-        const cfg = await manifest(repo);\n\
-        const l = await load(spec(cfg, repo));\n\
-        return l.declared || l.svg ? l : null;\n\
-      })());\n\
-    }\n\
-    return MANIFESTS.get(repo);\n\
+    const hit = MARKS.get(repo);\n\
+    if (hit && Date.now() < hit.until) return hit.p;\n\
+    const own = { until: Infinity }, before = missed;\n\
+    MARKS.set(repo, own);\n\
+    return own.p = (async () => {\n\
+      const l = await load(spec(await manifest(repo), repo));\n\
+      if (missed > before) own.until = Date.now() + RETRY_MS;\n\
+      return l.declared || l.svg ? l : null;\n\
+    })();\n\
   }\n\
 \n\
   function html(s, o = {}) {\n\
@@ -163960,7 +163611,7 @@ ${body.outerHTML}\n\
                            pathsToRead };\n\
 })();\n\
 ",
-  "lib/kits/route-join.js": " \n\
+  "lib/kits/route-join.js": "\n\
 \n\
 \n\
  \n\
@@ -163970,18 +163621,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
 \n\
  \n\
  \n\
-\n\
-\n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
@@ -163996,39 +163638,14 @@ ${body.outerHTML}\n\
   const MANIFEST = 'docs/app-routes.csv';\n\
   const VOCAB = 'docs/vocabularies.csv';\n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-  async function pool(items, worker, size = 6) {\n\
-    const out = new Array(items.length);\n\
-    let i = 0;\n\
-    const run = async () => {\n\
-      while (i < items.length) {\n\
-        const idx = i++;\n\
-        try { out[idx] = await worker(items[idx], idx); } catch { out[idx] = null; }\n\
-      }\n\
-    };\n\
-    await Promise.all(Array.from({ length: Math.min(size, items.length) }, run));\n\
-    return out;\n\
-  }\n\
-\n\
- \n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
-\n\
- \n\
- \n\
   async function manifest(gh) {\n\
     try {\n\
       const [routesText, vocabText] = await Promise.all([\n\
         gh.get(MANIFEST).then(r => r.text),\n\
-        gh.get(VOCAB).then(r => r.text).catch(() => ''),\n\
+        gh.get(VOCAB).then(r => r.text).catch(e => { window.__note?.(e, { where: 'kits/route-join.js', why: 'App views show no group' }); return ''; }),\n\
       ]);\n\
       return window.routeActivity.manifest(\n\
         window.Csv.rows(routesText).map(r => ({\n\
@@ -164058,30 +163675,28 @@ ${body.outerHTML}\n\
     }\n\
   }\n\
 \n\
- \n\
 \n\
- \n\
 \n\
+\n\
+  const TOGETHER = 20;\n\
   async function dates(gh, paths, ref) {\n\
-    const rows = await pool(paths, async (p) => {\n\
-      const commits = await gh.req('commits?path=' + encodeURIComponent(p)\n\
-                                   + '&sha=' + encodeURIComponent(ref) + '&per_page=1');\n\
-      const c = commits && commits[0];\n\
-      if (!c) return null;\n\
-      return { path: p, touch: {\n\
-        date: c.commit?.committer?.date || c.commit?.author?.date || '',\n\
-        sha: c.sha, shortSha: (c.sha || '').slice(0, 7),\n\
-        subject: (c.commit?.message || '').split('\\n')[0],\n\
-        author: c.author?.login || c.commit?.author?.name || '',\n\
-        url: c.html_url || '',\n\
-      } };\n\
-    });\n\
-    const touches = {};\n\
-    for (const r of rows) if (r) touches[r.path] = r.touch;\n\
-    return touches;\n\
+    const lots = Array.from({ length: Math.ceil(paths.length / TOGETHER) }, (_, i) => paths.slice(i * TOGETHER, (i + 1) * TOGETHER));\n\
+    const touches = {}, unread = [];\n\
+    await Promise.all(lots.map(async (lot) => {\n\
+      try {\n\
+        for (const [path, c] of await gh.lastCommits(lot, ref)) touches[path] = {\n\
+          date: c.committedDate, sha: c.oid, shortSha: c.oid.slice(0, 7), subject: c.messageHeadline,\n\
+          author: c.author?.user?.login || c.author?.name || '', url: c.url,\n\
+        };\n\
+      } catch (e) {\n\
+        unread.push(...lot.map((id) => ({ id, error: window.GH.why(e) })));\n\
+        window.__note?.(e, { where: 'kits/route-join.js', why: 'App files show no date' });\n\
+      }\n\
+    }));\n\
+    return { touches, unread };\n\
   }\n\
 \n\
-  window.RouteJoin = { MANIFEST, VOCAB, pool, manifest, branchFiles, dates };\n\
+  window.RouteJoin = { MANIFEST, VOCAB, manifest, branchFiles, dates };\n\
 })();\n\
 ",
   "lib/kits/row-menu.js": "\n\
@@ -166426,12 +166041,14 @@ ${body.outerHTML}\n\
  \n\
 \n\
   const cutPrint = (h) => h >>> (32 - PRINTS.BITS);\n\
+\n\
+  const wordHash = (w) => {\n\
+    let h = 0x811c9dc5;\n\
+    for (let i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
+    return h >>> 0;\n\
+  };\n\
   function printRuns(words) {\n\
-    const wh = words.map((w) => {\n\
-      let h = 0x811c9dc5;\n\
-      for (let i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
-      return h >>> 0;\n\
-    });\n\
+    const wh = words.map(wordHash);\n\
     const out = [];\n\
     for (let i = 0; i + PRINTS.K <= wh.length; i++) {\n\
       let h = 0;\n\
@@ -166550,7 +166167,7 @@ ${body.outerHTML}\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
+    tokens, wordHash, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -168529,6 +168146,8 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -168705,15 +168324,17 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
   function sumsCost(model, m) {\n\
     const p = PRICES[model];\n\
     if (!p) return null;\n\
     const v = (k) => num(m && m[k]);\n\
-    const cost = (v('input') * p.input + v('cache_read') * p.cacheRead + v('output') * p.output) / 1e6\n\
-      + (v('cache_write_1h') * p.input * WRITE_1H + v('cache_write_5m') * p.input * WRITE_5M) / 1e6;\n\
-    const reload = (v('reload_write_1h') * p.input * WRITE_1H + v('reload_write_5m') * p.input * WRITE_5M) / 1e6\n\
-      - v('reload_written') * p.cacheRead / 1e6;\n\
-    return { cost, reload };\n\
+    const wrote = (h1, m5) => (v(h1) * p.input * WRITE_1H + v(m5) * p.input * WRITE_5M) / 1e6;\n\
+    const read = (v('input') * p.input + v('cache_read') * p.cacheRead) / 1e6, output = v('output') * p.output / 1e6;\n\
+    const write = wrote('cache_write_1h', 'cache_write_5m'), reloadWrite = wrote('reload_write_1h', 'reload_write_5m');\n\
+    return { cost: read + write + output, read, write, output, reloadWrite, reload: reloadWrite - v('reload_written') * p.cacheRead / 1e6 };\n\
   }\n\
 \n\
   function fromExtract(extract) {\n\
@@ -168772,7 +168393,7 @@ ${body.outerHTML}\n\
     };\n\
   }\n\
 \n\
-  window.SessionUsage = { PRICES, WRITE_1H, WRITE_5M, IDLE_CONTEXT, isOwnerPrompt, stepCost, compactionName, read, fromExtract };\n\
+  window.SessionUsage = { PRICES, WRITE_1H, WRITE_5M, IDLE_CONTEXT, isOwnerPrompt, stepCost, sumsCost, compactionName, read, fromExtract };\n\
 })();\n\
 ",
   "lib/kits/sessions-crawl.js": " \n\
@@ -169254,7 +168875,6 @@ ${body.outerHTML}\n\
  \n\
 (() => {\n\
   const ROOT = 'skill-outputs';\n\
-  const SCHEMA = 'skill-output/1';\n\
   const MANIFEST = 'output.json';\n\
   const FALLBACK_ENTRIES = ['index.html', 'diff.html'];\n\
 \n\
@@ -169337,7 +168957,7 @@ ${body.outerHTML}\n\
       .map(i => ({ addr: i.addr.trim(), note: typeof i.note === 'string' ? i.note : '' }));\n\
 \n\
     return {\n\
-      schema: typeof parsed?.schema === 'string' ? parsed.schema : (hasManifest ? '' : ''),\n\
+      schema: typeof parsed?.schema === 'string' ? parsed.schema : '',\n\
       skill: (typeof parsed?.skill === 'string' && parsed.skill) || skill,\n\
       folder,\n\
       dir,\n\
@@ -169372,7 +168992,6 @@ ${body.outerHTML}\n\
 \n\
   window.SkillOutputs = {\n\
     ROOT,\n\
-    SCHEMA,\n\
     MANIFEST,\n\
     isRunDirName,\n\
     sortRunDirs,\n\
@@ -173699,7 +173318,7 @@ ${body.outerHTML}\n\
   };\n\
 })();\n\
 ",
-  "lib/kits/tabular-explorer.js": " \n\
+  "lib/kits/tabular-explorer.js": "\n\
  \n\
 \n\
 \n\
@@ -173733,24 +173352,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
 (() => {\n\
- \n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const el = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (v == null || v === false) continue;\n\
-      if (k === 'text') el.textContent = v;\n\
-      else if (k === 'html') el.innerHTML = v;\n\
-      else if (k.startsWith('on') && typeof v === 'function') {\n\
-        el.addEventListener(k.slice(2).toLowerCase(), v);\n\
-      } else el.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids.flat()) if (k != null && k !== false) el.append(k);\n\
-    return el;\n\
-  };\n\
-\n\
- \n\
-\n\
-  const esc = (s) => window.esc(s);\n\
+  const h = (...a) => window.h(...a), esc = (s) => window.esc(s);\n\
 \n\
  \n\
 \n\
@@ -173769,6 +173371,8 @@ ${body.outerHTML}\n\
   };\n\
 \n\
   const fmtPct = (p) => `${Math.round(p * 100)}%`;\n\
+ \n\
+  const fmtDistinct = (col, less = 0) => (col.distinctCount - less).toLocaleString() + (col.distinctCapped ? '+' : '');\n\
 \n\
 \n\
 \n\
@@ -173991,9 +173595,7 @@ ${body.outerHTML}\n\
       navGroup.setAttribute('data-pill-scope', tabScope);\n\
       navGroup.classList.add('data-[pill-armed]:outline-2', 'data-[pill-armed]:outline-dashed', 'data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)]', 'data-[pill-over]:outline-solid', 'data-[pill-over]:outline-[var(--color-primary)]');\n\
 \n\
-\n\
       function setView(view) {\n\
-        if (view === 'profile') view = 'columns';\n\
         activeView = view;\n\
 \n\
         tabData.classList.toggle('tab-active', view === 'data');\n\
@@ -174041,23 +173643,25 @@ ${body.outerHTML}\n\
       let tabulatorInstance = null;\n\
       let headerFiltersVisible = true;\n\
       const emptyColNames = profile.columns.filter(c => c.type === 'empty').map(c => c.name);\n\
+ \n\
+ \n\
+      const tapped = new Map();\n\
+      const headerMatch = (field) => (want, v) => {\n\
+        const has = String(v ?? '');\n\
+        return tapped.get(field) === want ? has.trim() === want : has.toLowerCase().includes(String(want).toLowerCase());\n\
+      };\n\
 \n\
       if (typeof Tabulator !== 'undefined') {\n\
         try {\n\
           const config = {\n\
             data: rows,\n\
-            ...(columns ? {\n\
-              columns: columns.map(c => ({\n\
-                ...c, title: esc(c.title ?? c.field),\n\
-                headerFilter: 'input', headerFilterPlaceholder: 'Filter...',\n\
-              })),\n\
-              nestedFieldSeparator: false,\n\
-            } : {\n\
-              autoColumns: true,\n\
-              autoColumnsDefinitions: (defs) => defs.map(d => ({\n\
-                ...d, headerFilter: 'input', headerFilterPlaceholder: 'Filter...',\n\
-              })),\n\
-            }),\n\
+\n\
+\n\
+            columns: (columns || profile.columns.map(c => ({ field: c.name, title: c.title }))).map(c => ({\n\
+              ...c, title: esc(c.title ?? c.field),\n\
+              headerFilter: 'input', headerFilterPlaceholder: 'Filter...', headerFilterFunc: headerMatch(c.field),\n\
+            })),\n\
+            nestedFieldSeparator: false,\n\
             ...(opts.filter?.col && opts.filter?.find ? {\n\
               initialHeaderFilter: [{ field: String(opts.filter.col), value: String(opts.filter.find) }],\n\
             } : {}),\n\
@@ -174116,6 +173720,8 @@ ${body.outerHTML}\n\
  \n\
         if (!headerFiltersVisible) setHeaderFilters(true);\n\
         tabulatorInstance.clearFilter(true);\n\
+        tapped.clear();\n\
+        tapped.set(colName, value);\n\
         tabulatorInstance.setHeaderFilterValue(colName, value);\n\
       }\n\
 \n\
@@ -174218,20 +173824,12 @@ ${body.outerHTML}\n\
         const itemDownload = h('li', {},\n\
           h('a', {\n\
             class: 'flex items-center gap-2',\n\
-            onClick: (e) => {\n\
+            onClick: async () => {\n\
               menuDetails.removeAttribute('open');\n\
-              const fields = profile.columns.map(c => c.title);\n\
-              const values = rows.map(r => profile.columns.map(c => r[c.name] ?? ''));\n\
-              const csv = typeof Papa !== 'undefined'\n\
-                ? Papa.unparse({ fields, data: values })\n\
-                : [fields, ...values].map(row => row.map(v => `\"${String(v).replace(/\"/g, '\"\"')}\"`).join(',')).join('\\n');\n\
-              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });\n\
-              const url = URL.createObjectURL(blob);\n\
-              const a = document.createElement('a');\n\
-              a.href = url;\n\
-              a.download = name;\n\
-              a.click();\n\
-              URL.revokeObjectURL(url);\n\
+              if (!window.Csv) await ghRef?.load('kits/csv.js');\n\
+              if (!window.io) await ghRef?.load('kits/io.js');\n\
+              const lines = [profile.columns.map(c => c.title), ...rows.map(r => profile.columns.map(c => r[c.name]))];\n\
+              window.io.save(lines.map(window.Csv.line).join('\\n'), name.replace(/\\.[^./]*$/, '') + '.csv', 'text/csv;charset=utf-8');\n\
             },\n\
           },\n\
             h('i', { class: 'ph ph-download-simple' }),\n\
@@ -174337,12 +173935,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
-\n\
 \n\
 \n\
  \n\
-\n\
         const listPane = h('div', { class: 'max-md:shrink-0 max-md:max-h-[45%] md:flex-1 min-h-0 overflow-y-auto bg-base-100 border-b md:border-b-0 md:border-r border-base-300' });\n\
  \n\
         const detailPane = h('div', { class: 'max-md:flex-1 w-full md:w-80 lg:w-96 md:shrink-0 min-h-0 overflow-y-auto bg-base-200/40 p-3.5' });\n\
@@ -174445,7 +174040,7 @@ ${body.outerHTML}\n\
                   col.nulls > 0 ? h('span', { class: 'text-warning/80', text: `(${col.nulls})` }) : null\n\
                 )\n\
               ),\n\
-              h('td', { class: 'text-right font-mono text-xs text-base-content/70', text: col.distinctCount.toLocaleString() }),\n\
+              h('td', { class: 'text-right font-mono text-xs text-base-content/70', text: fmtDistinct(col) }),\n\
               h('td', { class: 'align-middle' }, summaryNode)\n\
             );\n\
             tbody.append(tr);\n\
@@ -174544,7 +174139,7 @@ ${body.outerHTML}\n\
  \n\
           if (col.topValues && col.topValues.length && col.type !== 'empty') {\n\
             const freqTitle = h('div', { class: 'flex items-center justify-between text-[11px] font-mono text-base-content/70 mt-1' },\n\
-              h('span', { text: `Values (${col.distinctCount.toLocaleString()} distinct):` }),\n\
+              h('span', { text: `Values (${fmtDistinct(col)} distinct):` }),\n\
               h('span', { class: 'text-[10px] opacity-60', text: 'Tap to filter' })\n\
             );\n\
             panel.append(freqTitle);\n\
@@ -174580,9 +174175,6 @@ ${body.outerHTML}\n\
 \n\
         updateSplitView();\n\
       }\n\
-\n\
-\n\
-      const renderProfileView = renderColumnsView;\n\
 \n\
 \n\
 \n\
@@ -174670,8 +174262,7 @@ ${body.outerHTML}\n\
         const clean = (v) => v == null ? '' : String(v).replace(/[\\t\\r\\n]+/g, ' ');\n\
         const text = [cols.map(c => clean(c.title)), ...flat.map(r => cols.map(c => clean(r[c.field])))]\n\
           .map(r => r.join('\\t')).join('\\n');\n\
-        try { if (window.io?.copy) return await window.io.copy(text); await navigator.clipboard.writeText(text); return true; }\n\
-        catch { return false; }\n\
+        return window.copy.text(text);\n\
       }\n\
 \n\
  \n\
@@ -174685,7 +174276,8 @@ ${body.outerHTML}\n\
         const head = counting ? 'Rows' : `${cfg.agg.toUpperCase()} of ${columnTitle(cfg.measure)}`;\n\
         const leaves = flat.filter(r => r[names.level] === cfg.rows.length);\n\
         const total = flat[0];\n\
-        const maxAbs = Math.max(1, ...leaves.map(r => Math.abs(r[valueCol] || 0)));\n\
+        const maxAbs = Math.max(...leaves.map(r => Math.abs(r[valueCol] || 0))) || 1;\n\
+        const fig = (n) => n === '' ? '' : fmtNum(n, Math.max(2, cfg.dec || 0));\n\
 \n\
         const table = h('table', { class: 'table table-xs table-pin-rows w-full border border-base-300' });\n\
         table.append(h('thead', {},\n\
@@ -174705,10 +174297,10 @@ ${body.outerHTML}\n\
           tbody.append(h('tr', { class: 'hover:bg-base-200/50 transition-colors' },\n\
             ...cfg.rows.map((d, i) => h('td', { class: i ? 'text-base-content/70' : 'font-medium', text: r[d] })),\n\
             counting ? null : h('td', { class: 'text-right font-mono text-base-content/60', text: r[names.rows].toLocaleString() }),\n\
-            ...names.cells.map(k => h('td', { class: 'text-right font-mono tabular-nums', text: r[k] === '' ? '' : fmtNum(r[k]) })),\n\
+            ...names.cells.map(k => h('td', { class: 'text-right font-mono tabular-nums', text: fig(r[k]) })),\n\
             h('td', { class: 'text-right font-mono tabular-nums relative p-0 overflow-hidden' },\n\
               h('div', { class: 'absolute inset-y-0 right-0 bg-primary/15 rounded-l', style: `width: ${pct}%` }),\n\
-              h('span', { class: `relative px-3 py-1.5 block font-semibold ${v < 0 ? 'text-warning' : 'text-base-content'}`, text: fmtNum(v) })\n\
+              h('span', { class: `relative px-3 py-1.5 block font-semibold ${v < 0 ? 'text-warning' : 'text-base-content'}`, text: fig(v) })\n\
             )\n\
           ));\n\
         }\n\
@@ -174718,8 +174310,8 @@ ${body.outerHTML}\n\
             h('td', { text: 'Grand Total' }),\n\
             ...cfg.rows.slice(1).map((_, i) => h('td', { class: 'font-normal text-base-content/60', text: i === 0 ? note : '' })),\n\
             counting ? null : h('td', { class: 'text-right font-mono', text: total[names.rows].toLocaleString() }),\n\
-            ...names.cells.map(k => h('td', { class: 'text-right font-mono', text: total[k] === '' ? '' : fmtNum(total[k]) })),\n\
-            h('td', { class: 'text-right font-mono text-primary px-3 py-1.5', text: fmtNum(total[valueCol]) })\n\
+            ...names.cells.map(k => h('td', { class: 'text-right font-mono', text: fig(total[k]) })),\n\
+            h('td', { class: 'text-right font-mono text-primary px-3 py-1.5', text: fig(total[valueCol]) })\n\
           )\n\
         ));\n\
         return { node: table, flat, names, cfg, skipped: res.skipped, note };\n\
@@ -174819,7 +174411,7 @@ ${body.outerHTML}\n\
             h('span', { class: 'flex-1 min-w-0 truncate font-bold', 'data-title-tip': col.title, text: col.title }),\n\
             h('span', { class: `badge badge-xs shrink-0 uppercase text-[10px] ${col.color}`, text: col.type })),\n\
           h('div', { class: 'flex justify-between gap-2 text-base-content/70' },\n\
-            h('span', { text: `${fmtPct(col.fillRate)} · ${col.distinctCount.toLocaleString()} distinct` }),\n\
+            h('span', { text: `${fmtPct(col.fillRate)} · ${fmtDistinct(col)} distinct` }),\n\
             col.nulls ? h('span', { class: 'text-warning', text: `${col.nulls.toLocaleString()} null` }) : null));\n\
         if (col.type === 'numeric' && col.numStats) {\n\
           const st = col.numStats;\n\
@@ -174836,7 +174428,7 @@ ${body.outerHTML}\n\
             onClick: () => filterByColumnValue(col.name, tv.value),\n\
           }, h('span', { class: 'flex-1 min-w-0 truncate', text: tv.value }),\n\
              h('span', { class: 'shrink-0 tabular-nums text-base-content/60', text: tv.count.toLocaleString() })))));\n\
-          if (col.distinctCount > top.length) card.append(h('span', { class: 'text-base-content/50', text: `+${(col.distinctCount - top.length).toLocaleString()} more` }));\n\
+          if (col.distinctCount > top.length) card.append(h('span', { class: 'text-base-content/50', text: `+${fmtDistinct(col, top.length)} more` }));\n\
         }\n\
         return card;\n\
       }\n\
@@ -174851,11 +174443,17 @@ ${body.outerHTML}\n\
         if (filterCard) filterCard.classList.add('hidden');\n\
         filterCardField = null;\n\
       };\n\
+\n\
+      const counts = new Map();\n\
       const valueCountsOf = (f) => {\n\
-        const m = new Map();\n\
-        for (const r of rows) { const v = String(r[f] ?? ''); m.set(v, (m.get(v) || 0) + 1); }\n\
-        return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], undefined, { numeric: true })).slice(0, 500);\n\
+        if (!counts.has(f)) {\n\
+          const m = new Map();\n\
+          for (const r of rows) { const v = String(r[f] ?? ''); m.set(v, (m.get(v) || 0) + 1); }\n\
+          counts.set(f, [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], undefined, { numeric: true })));\n\
+        }\n\
+        return counts.get(f);\n\
       };\n\
+      const VALUES_DRAWN = 500;\n\
       const allValsOf = (f) => valueCountsOf(f).map(([v]) => v);\n\
       const isValKept = (f, v) => {\n\
         if (pv.pick?.[f] != null) return v === pv.pick[f];\n\
@@ -174878,7 +174476,7 @@ ${body.outerHTML}\n\
         const g = pv.ranges?.[field] || {};\n\
         const head = h('div', { class: 'flex items-center justify-between gap-2 px-3 pb-1.5 font-medium text-xs border-b border-base-200' },\n\
           h('span', { class: 'font-mono font-semibold truncate', text: columnTitle(field) }),\n\
-          h('span', { class: 'text-base-content/50 whitespace-nowrap', text: numeric ? 'number' : `${vals.length} values` }));\n\
+          h('span', { class: 'text-base-content/50 whitespace-nowrap', text: numeric ? 'number' : `${vals.length.toLocaleString()} values` }));\n\
         const parts = [head];\n\
         if (numeric) {\n\
           const mkBound = (k, ph) => h('input', {\n\
@@ -174908,7 +174506,7 @@ ${body.outerHTML}\n\
               onClick: () => { setPivot(PivotFields.setExcluded(pv, field, allVals)); renderFilterCardBody(field); },\n\
             }, 'None')));\n\
           const ul = h('ul', { class: 'min-h-0 flex-1 overflow-y-auto border-t border-base-200 py-0.5 max-h-56' });\n\
-          for (const [v, n] of vals) {\n\
+          for (const [v, n] of vals.slice(0, VALUES_DRAWN)) {\n\
             const kept = isValKept(field, v);\n\
             const cb = h('input', {\n\
               type: 'checkbox', class: 'checkbox checkbox-xs flex-none', 'data-pivot-check': v,\n\
@@ -174925,7 +174523,7 @@ ${body.outerHTML}\n\
             });\n\
             const onlyBtn = h('button', {\n\
               type: 'button', 'data-pivot-only': v,\n\
-              class: 'hidden flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary hover:bg-primary/10 group-hover:inline-flex focus:inline-flex',\n\
+              class: 'flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary opacity-0 hover:bg-primary/10 focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-60',\n\
               onClick: (e) => {\n\
                 e.preventDefault();\n\
                 setPivot(PivotFields.setExcluded(pv, field, allVals.filter((x) => x !== v)));\n\
@@ -174941,6 +174539,7 @@ ${body.outerHTML}\n\
               onlyBtn,\n\
               h('span', { class: 'flex-none font-mono text-[11px] tabular-nums text-base-content/60', text: String(n) })));\n\
           }\n\
+          if (vals.length > VALUES_DRAWN) ul.append(h('li', { class: 'px-2.5 py-1 text-xs text-base-content/60', text: `${(vals.length - VALUES_DRAWN).toLocaleString()} rarer values not listed` }));\n\
           parts.push(ul);\n\
         }\n\
         filterCard.replaceChildren(...parts);\n\
@@ -174973,8 +174572,8 @@ ${body.outerHTML}\n\
           onChange: (e) => onChange(e.target.value),\n\
         }, ...options.map(([k, l]) => h('option', { value: k, selected: k === value, text: l })));\n\
         const pill = (f, zone) => {\n\
-          const badge = PivotFields.filterBadge(pv, f, allValsOf(f));\n\
           const active = PivotFields.isFiltered(pv, f);\n\
+          const badge = active ? PivotFields.filterBadge(pv, f, allValsOf(f)) : '';\n\
           const filterBtn = h('button', {\n\
             type: 'button', 'data-pivot-filter': f,\n\
             class: `inline-flex cursor-pointer items-center gap-0.5 self-stretch border-l border-base-content/15 px-1.5 text-[11px] leading-none hover:bg-base-300/60 ${active ? 'bg-warning/30 font-semibold text-base-content' : 'text-base-content/55'}`,\n\
@@ -175205,8 +174804,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -175228,7 +174826,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
 (() => {\n\
-  const SCHEMA = 'text-collection/v1';\n\
   const PATHS = {\n\
     passages: 'projects/text/passages.jsonl',\n\
     variants: 'projects/text/variants.jsonl',\n\
@@ -175240,6 +174837,7 @@ ${body.outerHTML}\n\
   const PURPOSE_COLUMNS = ['purpose', 'kind', 'prompt', 'gloss'];\n\
   const SCOPE_WARNING = 'Retained variants are prior work on the same string, not recommendations for this selection.';\n\
   const loads = new Map();\n\
+  let nthLoad = 0;\n\
   const authScopes = new Map();\n\
   let nextAuthScope = 1;\n\
 \n\
@@ -175308,37 +174906,10 @@ ${body.outerHTML}\n\
   }\n\
 \n\
 \n\
- \n\
-  function parseCsv(text) {\n\
-    const rows = [];\n\
-    let row = [], field = '', quoted = false;\n\
-    const s = String(text ?? '');\n\
-    for (let i = 0; i < s.length; i++) {\n\
-      const c = s[i];\n\
-      if (quoted) {\n\
-        if (c === '\"' && s[i + 1] === '\"') { field += '\"'; i++; }\n\
-        else if (c === '\"') quoted = false;\n\
-        else field += c;\n\
-      }\n\
-      else if (c === '\"') quoted = true;\n\
-      else if (c === ',') { row.push(field); field = ''; }\n\
-      else if (c === '\\n' || c === '\\r') {\n\
-        if (c === '\\r' && s[i + 1] === '\\n') i++;\n\
-        row.push(field); field = '';\n\
-        if (row.some(v => v !== '')) rows.push(row);\n\
-        row = [];\n\
-      }\n\
-      else field += c;\n\
-    }\n\
-    row.push(field);\n\
-    if (row.some(v => v !== '')) rows.push(row);\n\
-    return rows;\n\
-  }\n\
-\n\
-\n\
 \n\
   function parsePurposes(text, warnings) {\n\
-    const [header, ...rows] = parseCsv(text);\n\
+    if (!window.Csv) { warnings.push('kits/csv.js did not load; no definitions are shown'); return {}; }\n\
+    const [header, ...rows] = window.Csv.cells(text);\n\
     if (!header || PURPOSE_COLUMNS.some((col, i) => header[i] !== col)) {\n\
       warnings.push(`${PATHS.purposes}: the header is not ${PURPOSE_COLUMNS.join(',')}; no definitions are shown`);\n\
       return {};\n\
@@ -175355,15 +174926,10 @@ ${body.outerHTML}\n\
     return out;\n\
   }\n\
 \n\
-  const fileMeta = (meta = {}, path) => ({\n\
-    path, sha: String(meta.sha || ''), size: Number.isFinite(meta.size) ? meta.size : null, url: meta.url || '',\n\
-  });\n\
-\n\
- \n\
  \n\
 \n\
- \n\
-  async function build({ files, metadata = {}, repo = '', ref = 'main', warnings: carried = [] }) {\n\
+\n\
+  async function build({ files, warnings: carried = [] }) {\n\
     const warnings = [...carried];\n\
     for (const role of ['passages', 'variants']) {\n\
       if (typeof files?.[role] !== 'string') throw new Error(`TextCollection is missing ${role}: ${PATHS[role]}`);\n\
@@ -175378,20 +174944,19 @@ ${body.outerHTML}\n\
       if (row.id in passages) throw new Error(`${PATHS.passages} repeats passage ${row.id}`);\n\
       passages[row.id] = row.text;\n\
     }\n\
-    const variantPath = metadata.variants?.path || PATHS.variants;\n\
     const variants = [];\n\
     const seen = new Set();\n\
     const byAuthor = {};\n\
     const byPurpose = {};\n\
-    for (const row of parseJsonl(files.variants, variantPath)) {\n\
+    for (const row of parseJsonl(files.variants, PATHS.variants)) {\n\
       const { from, to, author, purpose } = row || {};\n\
-      if (!(from in passages) || !(to in passages)) throw new Error(`${variantPath} names a passage the collection does not hold`);\n\
-      if (from === to) throw new Error(`${variantPath} offers a passage as its own variant`);\n\
+      if (!(from in passages) || !(to in passages)) throw new Error(`${PATHS.variants} names a passage the collection does not hold`);\n\
+      if (from === to) throw new Error(`${PATHS.variants} offers a passage as its own variant`);\n\
       if (typeof author !== 'string' || !author || typeof purpose !== 'string' || !purpose) {\n\
-        throw new Error(`${variantPath} has a variant without an author or a purpose`);\n\
+        throw new Error(`${PATHS.variants} has a variant without an author or a purpose`);\n\
       }\n\
       const variant = { id: await variantId({ from, to, author, purpose }), from, to, author, purpose };\n\
-      if (seen.has(variant.id)) throw new Error(`${variantPath} repeats variant ${variant.id}`);\n\
+      if (seen.has(variant.id)) throw new Error(`${PATHS.variants} repeats variant ${variant.id}`);\n\
       seen.add(variant.id);\n\
       variants.push(variant);\n\
       byAuthor[author] = (byAuthor[author] || 0) + 1;\n\
@@ -175438,27 +175003,20 @@ ${body.outerHTML}\n\
     }\n\
  \n\
 \n\
-    let occurrences = null, occurrenceCommits = {};\n\
+    let occurrences = null;\n\
     if (typeof files.occurrences === 'string') {\n\
       try {\n\
         const snap = JSON.parse(files.occurrences);\n\
         occurrences = snap && typeof snap.at === 'object' ? snap.at : {};\n\
-        occurrenceCommits = snap?.commits || {};\n\
       } catch (error) { warnings.push(`${PATHS.occurrences} is not JSON; no occurrences are shown`); }\n\
     }\n\
     return {\n\
-      schema: SCHEMA,\n\
-      repo,\n\
-      ref,\n\
-      sources: Object.fromEntries(Object.keys(PATHS).map(role =>\n\
-        [role, fileMeta(metadata[role], metadata[role]?.path || PATHS[role])])),\n\
       passages,\n\
       variants,\n\
       proposals,\n\
       purposes,\n\
       reviews,\n\
       occurrences,\n\
-      occurrenceCommits,\n\
       warnings,\n\
       summary: {\n\
         passages: Object.keys(passages).length,\n\
@@ -175615,8 +175173,7 @@ ${body.outerHTML}\n\
     if (!gh || typeof gh.get !== 'function') throw new Error('TextCollection.load requires a GH client');\n\
     const key = loadKey(gh, quiet);\n\
     const held = loads.get(key);\n\
-    if (fresh) loads.delete(key);\n\
-    else if (held) {\n\
+    if (held && !fresh) {\n\
 \n\
 \n\
  \n\
@@ -175644,43 +175201,34 @@ ${body.outerHTML}\n\
       wrapped.cause = error;\n\
       return wrapped;\n\
     };\n\
-    const promise = (async () => {\n\
-      const read = (path) => gh.get(path, readOptions).catch(error => { throw unavailable(error); });\n\
- \n\
+    const read = (path) => gh.get(path, readOptions).catch(error => { throw unavailable(error); });\n\
+    const run = async () => {\n\
  \n\
 \n\
-      const soft = (path) => read(path).then(file => ({ file }), error => ({ error }));\n\
-      const [passages, variants, proposalRead, purposeRead, reviewRead, occurrenceRead] = await Promise.all([\n\
-        read(PATHS.passages), read(PATHS.variants), soft(PATHS.proposals), soft(PATHS.purposes),\n\
-        soft(PATHS.reviews), soft(PATHS.occurrences),\n\
+      const files = {}, warnings = [];\n\
+      const soft = async (role, shown) => {\n\
+        try { files[role] = (await read(PATHS[role])).text; }\n\
+        catch (error) { if (error.status !== 404) warnings.push(`${PATHS[role]} could not be read (${error.message}); no ${shown} are shown`); }\n\
+      };\n\
+      await Promise.all([\n\
+        ...['passages', 'variants'].map(async (role) => { files[role] = (await read(PATHS[role])).text; }),\n\
+        soft('proposals', 'proposals'), soft('purposes', 'definitions'), soft('reviews', 'reviews'), soft('occurrences', 'occurrences'),\n\
+        !window.Csv && Promise.resolve(window.gh?.load?.('kits/csv.js')).catch(() => {}),\n\
       ]);\n\
-      const proposals = proposalRead.file || null;\n\
-      const files = { passages: passages.text, variants: variants.text };\n\
-      const metadata = { passages, variants };\n\
-      const warnings = [];\n\
-      if (proposals) { files.proposals = proposals.text; metadata.proposals = proposals; }\n\
-      else if (proposalRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.proposals} could not be read (${proposalRead.error?.message || 'unknown error'}); no proposals are shown`);\n\
-      }\n\
+      const index = await build({ files, warnings });\n\
+      for (const w of index.warnings) window.__note?.(new Error(w), { where: 'kits/text-collection.js', why: 'Part of the Text collection is not shown' });\n\
+      return index;\n\
+    };\n\
+    const promise = window.__job ? window.__job('Text collection', { cause: 'arrival' }, run) : run();\n\
+\n\
  \n\
-      if (purposeRead.file) { files.purposes = purposeRead.file.text; metadata.purposes = purposeRead.file; }\n\
-      else if (purposeRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.purposes} could not be read (${purposeRead.error?.message || 'unknown error'}); no definitions are shown`);\n\
-      }\n\
-      if (reviewRead.file) { files.reviews = reviewRead.file.text; metadata.reviews = reviewRead.file; }\n\
-      else if (reviewRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.reviews} could not be read (${reviewRead.error?.message || 'unknown error'}); no reviews are shown`);\n\
-      }\n\
-      if (occurrenceRead.file) { files.occurrences = occurrenceRead.file.text; metadata.occurrences = occurrenceRead.file; }\n\
-      else if (occurrenceRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.occurrences} could not be read (${occurrenceRead.error?.message || 'unknown error'}); no occurrences are shown`);\n\
-      }\n\
-      return build({ files, metadata, repo: gh.repo || '', ref: refOf(gh), warnings });\n\
-    })();\n\
-    const entry = { promise, failedAt: 0 };\n\
-    loads.set(key, entry);\n\
-    try { return await promise; }\n\
-    catch (error) {\n\
+    const entry = { promise, failedAt: 0, n: ++nthLoad };\n\
+    if (!held || held.failedAt) loads.set(key, entry);\n\
+    try {\n\
+      const index = await promise;\n\
+      if (!(loads.get(key)?.n > entry.n)) loads.set(key, entry);\n\
+      return index;\n\
+    } catch (error) {\n\
       if (loads.get(key) === entry) entry.failedAt = Date.now();\n\
       throw error;\n\
     }\n\
@@ -175699,7 +175247,6 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   const api = {\n\
-    SCHEMA,\n\
     PATHS,\n\
     SCOPE_WARNING,\n\
  \n\
@@ -176582,8 +176129,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -176617,10 +176162,19 @@ ${body.outerHTML}\n\
   const CFG = { repo: 'mehrlander/web-tools-private', everyMs: 5 * 60000 };\n\
   const OFF_KEY = 'trafficLog:off';\n\
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };\n\
-  const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };\n\
+\n\
+  const refused = new Set();\n\
+  const set = (k, v) => {\n\
+    try { localStorage.setItem(k, v); }\n\
+    catch (e) { if (!refused.has(k)) { refused.add(k); note(e, 'localStorage ' + k + ' is not kept'); } }\n\
+  };\n\
   const drop = (k) => { try { localStorage.removeItem(k); } catch (e) {} };\n\
   const off = () => get(OFF_KEY) === '1' || /[?&]report=off\\b/.test(location.search);\n\
   const tab = Math.random().toString(36).slice(2, 8);\n\
+  const note = (e, why) => window.__note?.(e, { where: 'kits/traffic-log.js', why });\n\
+  const job = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
+\n\
+  const reader = () => { let at; return () => (at = window.Traffic.settled(window.__traffic, at, Date.now())).rows; };\n\
 \n\
   let timer = null;\n\
 \n\
@@ -176643,7 +176197,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
   const STORES = { quarters: { key: 'traffic:quarters', step: 15 }, hours: { key: 'traffic:hours', step: 60 } };\n\
-  let storedN = 0, timedN = 0, pageTimed = false;\n\
+  const toStore = reader();\n\
+  let timedN = 0, pageTimed = false;\n\
 \n\
  \n\
   function timingRows() {\n\
@@ -176664,14 +176219,13 @@ ${body.outerHTML}\n\
       try { out[name] = JSON.parse(get(s.key) || '{}') || {}; } catch (e) { out[name] = {}; }\n\
     }\n\
     if (!T) return out;\n\
-    const rows = (window.__traffic || []).filter(e => e.n > storedN);\n\
+    const rows = toStore();\n\
     const timed = timingRows();\n\
     if (!rows.length && !timed.length) return out;\n\
-    storedN = rows.reduce((m, e) => Math.max(m, e.n), storedN);\n\
     for (const [name, s] of Object.entries(STORES)) {\n\
       T.addBins(out[name], rows, { step: s.step, offset: tz(), owner });\n\
       if (timed.length) window.LoadTiming.addTiming(out[name], timed, { step: s.step, offset: tz(), bin: T.emptyBin });\n\
-      T.pruneBins(out[name], Date.now(), { step: s.step, offset: tz(), keep: T.keepFor(name), callersKeep: T.CALLERS_KEEP });\n\
+      T.pruneBins(out[name], Date.now(), { step: s.step, offset: tz(), keep: T.keepFor(name) });\n\
       set(s.key, JSON.stringify(out[name]));\n\
     }\n\
     return out;\n\
@@ -176716,30 +176270,28 @@ ${body.outerHTML}\n\
           offset: tz(), ...d,\n\
         };\n\
         const path = `${TIMING.dir}/${d.day}/${doc.browserId}.json`;\n\
-        const write = () => gh.save(path, doc, 'Log load timing (logs/load-timing)');\n\
-        await (window.__job ? window.__job('Load timing log', { cause: 'timer' }, write) : write());\n\
+        await job('Load timing log', 'timer', () => gh.save(path, doc, 'Log load timing (logs/load-timing)'));\n\
         paths.push(path);\n\
       }\n\
-      return (TrafficLog.lastTiming = { ok: true, paths, at: now });\n\
+      return { ok: true, paths, at: now };\n\
     } catch (e) {\n\
+      note(e, 'A day of load timing is not filed yet');\n\
  \n\
       const missed = due[paths.length];\n\
       if (missed) set(TIMING.filedKey, localDay(Date.parse(missed.day + 'T12:00:00') - 86400000));\n\
-      return (TrafficLog.lastTiming = { ok: false, why: String(e && e.message || e).slice(0, 200), paths, at: now });\n\
+      return { ok: false, why: why(e), paths, at: now };\n\
     }\n\
   }\n\
 \n\
 \n\
-\n\
- \n\
- \n\
  \n\
  \n\
  \n\
  \n\
 \n\
   const COUNTER = { key: 'traffic:counter', keepMs: 24 * 3600000, everyMs: 50000 };\n\
-  let counterN = 0, counting = false;\n\
+  const toCount = reader();\n\
+  let counting = false;\n\
   const counterStore = () => { try { return JSON.parse(get(COUNTER.key) || '{}') || {}; } catch (e) { return {}; } };\n\
   async function counter() {\n\
     const T = window.Traffic;\n\
@@ -176749,25 +176301,19 @@ ${body.outerHTML}\n\
       const now = Date.now();\n\
       let sample = null;\n\
       const latestAt = (c) => Object.values(c).reduce((m, v) => Math.max(m, v.at || 0), 0);\n\
-      if (now - latestAt(counterStore()) >= COUNTER.everyMs) {\n\
-        if (!off()) {\n\
-          const tok = window.ghAuth?.resolve() || window.TOKEN || '';\n\
-          if (tok) {\n\
-            try {\n\
-              const r = await fetch('https://api.github.com/rate_limit', { cache: 'no-store', headers: { Authorization: 'token ' + tok } });\n\
-              if (r.ok) { const c = (await r.json()).resources.core; sample = { used: c.used, limit: c.limit, reset: c.reset, at: Date.now() }; }\n\
-            } catch (e) {}\n\
-          }\n\
+      if (now - latestAt(counterStore()) >= COUNTER.everyMs && !off() && typeof GH === 'function') {\n\
+        const gh = new GH({ repo: CFG.repo, ref: '' });\n\
+        if (token(gh)) {\n\
+          try {\n\
+            const c = (await job('Traffic counter', 'timer', () => gh.req('/rate_limit', GH.FRESH))).resources.core;\n\
+            sample = { used: c.used, limit: c.limit, reset: c.reset, at: Date.now() };\n\
+          } catch (e) { note(e, 'A minute has no reading of the call counter'); }\n\
         }\n\
       }\n\
  \n\
 \n\
       const c = counterStore();\n\
-      const rows = window.__traffic || [];\n\
-      for (const e of rows) {\n\
-        if (!(e.n > counterN)) continue;\n\
-        if (!e.status && !e.error) break;\n\
-        counterN = e.n;\n\
+      for (const e of toCount()) {\n\
         if (!T.isCoreCall(e)) continue;\n\
         const k = T.counterKey(e.t);\n\
         (c[k] ||= {}).mine = (c[k].mine || 0) + 1;\n\
@@ -176789,7 +176335,11 @@ ${body.outerHTML}\n\
 \n\
 \n\
   const FLAGS = { key: 'traffic:flags', keepMs: 24 * 3600000, cap: 50, everyMs: 2000, quietMs: 10 * 60000 };\n\
-  const flagStore = () => { try { return JSON.parse(get(FLAGS.key) || '[]') || []; } catch (e) { return []; } };\n\
+  const flagStore = (now = Date.now()) => {\n\
+    let f = [];\n\
+    try { f = JSON.parse(get(FLAGS.key) || '[]') || []; } catch (e) {   }\n\
+    return f.filter(x => x && now - x.t < FLAGS.keepMs);\n\
+  };\n\
   let watchedAt = 0;\n\
   function watch(now = Date.now()) {\n\
     const T = window.Traffic;\n\
@@ -176797,7 +176347,7 @@ ${body.outerHTML}\n\
     watchedAt = now;\n\
     const found = T.tripwires(window.__traffic || [], now, { baseline: T.counterBaseline(counterStore(), now), owner });\n\
     if (!found.length) return [];\n\
-    const flags = flagStore().filter(f => now - f.t < FLAGS.keepMs);\n\
+    const flags = flagStore(now);\n\
     const fresh = found.filter(f => !flags.some(x => x.key === f.key && now - x.t < FLAGS.quietMs));\n\
     for (const f of fresh) {\n\
       try { console.warn('[traffic tripwire] ' + f.kind + ': ' + f.detail + ' · caller ' + f.caller); } catch (e) {}\n\
@@ -176851,7 +176401,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-  let keptN = 0, keptPending = [], keptLost = 0, keptMinute = 0, keeping = null;\n\
+  let keptN = 0, keptPending = [], keptLost = 0, keptMinute = 0, keeping = null, keepFailed = '';\n\
   function keep() {\n\
     if (keeping) return keeping;\n\
     keeping = (async () => {\n\
@@ -176874,22 +176424,32 @@ ${body.outerHTML}\n\
       keptPending = pending;\n\
       keptLost += lost;\n\
       if (mins.length) keptMinute = mins[mins.length - 1].t;\n\
+      keepFailed = '';\n\
       return { ok: true, calls: rows.length, minutes: mins.length, lost: keptLost };\n\
-    })().catch(e => ({ ok: false, why: why(e) })).finally(() => { keeping = null; });\n\
+    })().catch(e => {\n\
+\n\
+      if (keepFailed !== why(e)) { keepFailed = why(e); note(e, 'Calls are not kept for the 7 days'); }\n\
+      return { ok: false, why: why(e) };\n\
+    }).finally(() => { keeping = null; });\n\
     return keeping;\n\
   }\n\
 \n\
 \n\
 \n\
- \n\
-  async function unstored(d, last) {\n\
-    const tx = d.transaction(['calls', 'minutes'], 'readonly');\n\
-    const calls = tx.objectStore('calls'), minutes = tx.objectStore('minutes');\n\
+\n\
+  async function afterLast(calls, last) {\n\
     const top = await answer(calls.openCursor(null, 'prev'));\n\
     const maxSeq = top ? top.value.seq : 0;\n\
-    const bySeq = last && last.seq <= maxSeq;\n\
-    const rows = await answer(bySeq ? calls.getAll(IDBKeyRange.lowerBound(last.seq, true))\n\
-      : last ? calls.index('t').getAll(IDBKeyRange.lowerBound(Date.parse(last.to), true)) : calls.getAll());\n\
+    const past = (at) => IDBKeyRange.lowerBound(at, true);\n\
+    return !last ? { from: calls, range: null, maxSeq }\n\
+      : last.seq <= maxSeq ? { from: calls, range: past(last.seq), maxSeq }\n\
+      : { from: calls.index('t'), range: past(Date.parse(last.to)), maxSeq };\n\
+  }\n\
+  async function unstored(d, last) {\n\
+    const tx = d.transaction(['calls', 'minutes'], 'readonly');\n\
+    const minutes = tx.objectStore('minutes');\n\
+    const { from, range, maxSeq } = await afterLast(tx.objectStore('calls'), last);\n\
+    const rows = await answer(from.getAll(range));\n\
     const mins = await answer(minutes.getAll(last && last.minuteTo != null ? IDBKeyRange.lowerBound(last.minuteTo, true) : null));\n\
     return { rows: rows.sort((a, b) => a.seq - b.seq), mins, maxSeq };\n\
   }\n\
@@ -176905,14 +176465,13 @@ ${body.outerHTML}\n\
       await keep();\n\
       const h = history(), last = h[h.length - 1] || null;\n\
       const { rows, mins, maxSeq } = await unstored(await db(), last);\n\
-      if (!rows.length && !mins.length) return (TrafficLog.lastStore = { ok: false, why: 'nothing new' });\n\
+      if (!rows.length && !mins.length) return { ok: false, why: 'nothing new' };\n\
       const gh = new GH({ repo: CFG.repo, ref: '' });\n\
-      if (!token(gh)) return (TrafficLog.lastStore = { ok: false, why: 'no token' });\n\
+      if (!token(gh)) return { ok: false, why: 'no token' };\n\
       const doc = S.encode(rows, mins, { browser: browserName(), browserKind: window.BrowserKind ? window.BrowserKind.kind() : null, now: Date.now() });\n\
       const body = S.text(doc);\n\
       const path = STORE.dir + '/' + S.fileName(doc);\n\
-      const write = () => gh.save(path, body, 'Store traffic (logs/traffic-store)');\n\
-      await (window.__job ? window.__job('Traffic store', { cause: 'tap' }, write) : write());\n\
+      await job('Traffic store', 'tap', () => gh.save(path, body, 'Store traffic (logs/traffic-store)'));\n\
       const entry = {\n\
         at: new Date().toISOString(), from: doc.from, to: doc.to, path,\n\
         seq: rows.length ? rows[rows.length - 1].seq : (last ? Math.min(last.seq, maxSeq) : maxSeq),\n\
@@ -176920,9 +176479,9 @@ ${body.outerHTML}\n\
         calls: rows.length, minutes: mins.length, bytes: new TextEncoder().encode(body).length,\n\
       };\n\
       set(STORE.historyKey, JSON.stringify([...h, entry].slice(-STORE.keepHistory)));\n\
-      return (TrafficLog.lastStore = { ok: true, ...entry });\n\
+      return { ok: true, ...entry };\n\
     } catch (e) {\n\
-      return (TrafficLog.lastStore = { ok: false, why: why(e) });\n\
+      return { ok: false, why: why(e) };\n\
     } finally {\n\
       storing = false;\n\
     }\n\
@@ -176935,8 +176494,8 @@ ${body.outerHTML}\n\
     try {\n\
       const d = await db();\n\
       const tx = d.transaction('calls', 'readonly'), calls = tx.objectStore('calls');\n\
-      const range = last ? IDBKeyRange.lowerBound(last.seq, true) : null;\n\
-      const [count, total, first] = await Promise.all([answer(calls.count(range)), answer(calls.count()), answer(calls.index('t').openCursor())]);\n\
+      const { from, range } = await afterLast(calls, last);\n\
+      const [count, total, first] = await Promise.all([answer(from.count(range)), answer(calls.count()), answer(calls.index('t').openCursor())]);\n\
       const oldest = first ? first.value.t : null;\n\
       return { ok: true, history: h, unstored: count, total, oldest, unstoredFrom: last ? Date.parse(last.to) : oldest };\n\
     } catch (e) {\n\
@@ -176953,7 +176512,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
   const READ = { cache: 'web-tools-traffic-store' };\n\
-  const job = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   async function storedList() {\n\
     const S = window.TrafficStore;\n\
     if (!S || typeof GH !== 'function') return { ok: false, why: 'not running', files: [] };\n\
@@ -176961,7 +176519,10 @@ ${body.outerHTML}\n\
     if (!token(gh)) return { ok: false, why: 'no token', files: [] };\n\
     try {\n\
       const tree = await job('Traffic: list stored', 'arrival', () => gh.req('git/trees/main:' + STORE.dir, GH.FRESH));\n\
-      return { ok: true, files: S.files(tree && tree.tree, STORE.dir) };\n\
+      const files = S.files(tree && tree.tree, STORE.dir);\n\
+\n\
+      if (window.UserCalls) Promise.resolve(window.UserCalls.shaStore(READ.cache).keep(new Set(files.map(f => f.sha)))).catch(e => note(e, 'Old stored files stay in this browser'));\n\
+      return { ok: true, files };\n\
     } catch (e) {\n\
       if (e && e.status === 404) return { ok: true, files: [] };\n\
       return { ok: false, why: why(e), files: [] };\n\
@@ -176984,8 +176545,7 @@ ${body.outerHTML}\n\
     return S.decode(text);\n\
   }\n\
 \n\
-  const TrafficLog = {\n\
-    lastTiming: null,\n\
+  window.TrafficLog = {\n\
     start() {\n\
       if (timer) return this;\n\
       timer = setInterval(() => fileTiming('timer'), CFG.everyMs);\n\
@@ -177022,11 +176582,9 @@ ${body.outerHTML}\n\
     held,\n\
     storedList,\n\
     storedFile,\n\
-    lastStore: null,\n\
     disable() { set(OFF_KEY, '1'); return this; },\n\
     enable() { drop(OFF_KEY); return this; },\n\
   };\n\
-  window.TrafficLog = TrafficLog;\n\
 })();\n\
 ",
   "lib/kits/traffic-store.js": "\n\
@@ -177110,7 +176668,8 @@ ${body.outerHTML}\n\
     if (ref != null) u.searchParams.delete('ref');\n\
     const q = u.searchParams.toString();\n\
     const tail = (ref ? '@' + ref : '') + (q ? '?' + q : '');\n\
-    const path = decodeURIComponent(u.pathname);\n\
+    let path = u.pathname;\n\
+    try { path = decodeURIComponent(path); } catch (e) {   }\n\
     if (u.hostname === 'api.github.com') {\n\
       if (/^\\/graphql\\/?$/.test(path)) return 'gh:graphql' + (op ? ':' + op : '');\n\
       const m = /^\\/repos\\/([^/]+\\/[^/]+)\\/?(.*)$/.exec(path);\n\
@@ -177128,37 +176687,23 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
  \n\
   function keepRows(ledger, after, ctx) {\n\
-    const out = [], pending = [];\n\
-    const waiting = new Set(ctx.pending || []);\n\
-    let last = after;\n\
-    const stale = ctx.stale ?? 120000;\n\
-    const list = ledger || [];\n\
-    const lost = list.length && list[0].n > after + 1 ? list[0].n - after - 1 : 0;\n\
-    for (const e of list) {\n\
-      if (!(e.n > after) && !waiting.has(e.n)) continue;\n\
-      if (e.n > last) last = e.n;\n\
-      if (!e.status && !e.error && ctx.now - e.t < stale) { pending.push(e.n); continue; }\n\
+    const at = window.Traffic.settled(ledger, { after, pending: ctx.pending }, ctx.now, ctx.stale);\n\
+    const rows = at.rows.map((e) => {\n\
       let job = null;\n\
       if (e.frame) job = e.jobName ? jobCaller(e.jobName) : null;\n\
       else if (e.job != null) { const j = ctx.job ? ctx.job(e.job) : null; job = j ? jobCaller(j.name, j.cause) : 'job:#' + e.job; }\n\
       const err = e.error || (e.status >= 400 && e.msg) || null;\n\
-      out.push({\n\
+      return {\n\
         t: e.t, tab: ctx.tab, page: ctx.page, opened: ctx.opened,\n\
         addr: addr(e.url, e.op, ctx.base), method: methodCode(e.method), status: e.status || 0, ms: e.ms || 0,\n\
         in: typeof e.wire === 'number' ? e.wire : -1, out: typeof e.sent === 'number' ? e.sent : -1,\n\
         hidden: !!e.hidden, via: !!e.via, job, view: viewCaller(e), code: e.caller || null,\n\
         ...(err ? { err: String(err).slice(0, 300) } : {}),\n\
-      });\n\
-    }\n\
-    return { rows: out, after: last, pending, lost };\n\
+      };\n\
+    });\n\
+    return { ...at, rows };\n\
   }\n\
 \n\
  \n\
@@ -177211,15 +176756,6 @@ ${body.outerHTML}\n\
 \n\
   const stamp = (t) => new Date(t).toISOString().slice(0, 16).replace(/[-:]/g, '') + 'Z';\n\
   const fileName = (doc) => stamp(Date.parse(doc.from)) + '--' + stamp(Date.parse(doc.to)) + '-' + (doc.browser || 'browser') + '.json';\n\
-\n\
- \n\
-\n\
- \n\
-  function coverage(history, held = {}) {\n\
-    const last = (history || []).length ? history[history.length - 1] : null;\n\
-    const unstoredFrom = held.unstoredFrom ?? (last ? last.to : held.oldest ?? null);\n\
-    return { last, unstoredFrom, unstored: held.unstored || 0 };\n\
-  }\n\
 \n\
 \n\
 \n\
@@ -177320,7 +176856,7 @@ ${body.outerHTML}\n\
              minutes: dec.minutes.filter(inside).sort((a, b) => b.t - a.t) };\n\
   }\n\
 \n\
-  window.TrafficStore = { KEEP_MS, COLS, MIN_COLS, METHODS, addr, methodCode, jobCaller, viewCaller, keepRows, minuteRows, encode, text, fileName, coverage, laneMarks,\n\
+  window.TrafficStore = { KEEP_MS, COLS, MIN_COLS, METHODS, addr, methodCode, jobCaller, viewCaller, keepRows, minuteRows, encode, text, fileName, laneMarks,\n\
     parseName, files, covering, decode, within };\n\
 })();\n\
 ",
@@ -177397,17 +176933,11 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -177446,9 +176976,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
- \n\
- \n\
-\n\
   function repoOf(url) {\n\
     const s = String(url || '');\n\
     let m = s.match(/api\\.github\\.com\\/repos\\/([^/?#]+)\\/([^/?#]+)/);\n\
@@ -177460,6 +176987,9 @@ ${body.outerHTML}\n\
     return null;\n\
   }\n\
 \n\
+ \n\
+\n\
+ \n\
   function classify(url, entry) {\n\
  \n\
 \n\
@@ -177608,7 +177138,7 @@ ${body.outerHTML}\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
       g.ms += num(e.ms);\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (e.status === 304) g.cached++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(c.group, g);\n\
@@ -177628,7 +177158,7 @@ ${body.outerHTML}\n\
       const g = by.get(key) || { repo: key, named: !!repo, calls: 0, wire: 0, unknown: 0, writes: 0, errors: 0 };\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(key, g);\n\
     }\n\
@@ -177646,7 +177176,7 @@ ${body.outerHTML}\n\
       wire: known.reduce((s, e) => s + e.wire, 0),\n\
       unknown: list.length - known.length,\n\
       ms: list.reduce((s, e) => s + num(e.ms), 0),\n\
-      errors: list.filter(e => e.error || (e.status && e.status >= 400)).length,\n\
+      errors: list.filter(isFailed).length,\n\
       writes: list.filter(isWrite).length,\n\
       slowest: list.reduce((m, e) => Math.max(m, num(e.ms)), 0),\n\
     };\n\
@@ -177713,7 +177243,7 @@ ${body.outerHTML}\n\
     g.calls++;\n\
     if (isWrite(e)) g.writes++;\n\
     if (e.hidden) g.hiddenCalls++;\n\
-    if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+    if (isFailed(e)) g.errors++;\n\
     if (typeof e.wire === 'number') { g.wire += e.wire; if (e.hidden) g.hiddenWire += e.wire; } else g.unknown++;\n\
   }\n\
 \n\
@@ -177852,16 +177382,10 @@ ${body.outerHTML}\n\
     }\n\
     return bins;\n\
   }\n\
-\n\
  \n\
-\n\
   function pruneBins(bins, now, o = {}) {\n\
     const oldest = binKey(now - o.keep, o.step, o.offset);\n\
     for (const k of Object.keys(bins)) if (k < oldest) delete bins[k];\n\
-    if (o.callersKeep) {\n\
-      const cut = binKey(now - o.callersKeep, o.step, o.offset);\n\
-      for (const k of Object.keys(bins)) if (k < cut && bins[k].callers) delete bins[k].callers;\n\
-    }\n\
     return bins;\n\
   }\n\
  \n\
@@ -177872,7 +177396,6 @@ ${body.outerHTML}\n\
     { key: 'week', label: '7 days', store: 'hours', step: 60, minutes: 7 * 24 * 60 },\n\
     { key: 'hour', label: '1 hour', store: 'quarters', step: 15, minutes: 60 },\n\
   ];\n\
-  const CALLERS_KEEP = (7 * 24 + 1) * 60 * MIN;\n\
 \n\
   function callerRows(bins, now, rangeKey, offset = 0) {\n\
     const r = CALLER_RANGES.find(x => x.key === rangeKey) || CALLER_RANGES[0];\n\
@@ -177925,13 +177448,15 @@ ${body.outerHTML}\n\
       out.push({ kind: 'failing', key: 'failing ' + first.n, n: streak, caller: callers.join(', '),\n\
         detail: streak + ' failed in a row, last ' + (last.error ? 'no answer' : last.status) });\n\
     }\n\
-    const base = o.baseline || 0;\n\
-    if (recent.length >= TRIPWIRES.burst.n && recent.length >= TRIPWIRES.burst.times * base) {\n\
+\n\
+\n\
+    const base = o.baseline || 0, core = recent.filter(isCoreCall);\n\
+    if (core.length >= TRIPWIRES.burst.n && core.length >= TRIPWIRES.burst.times * base) {\n\
       const tally = {};\n\
-      for (const e of recent) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
+      for (const e of core) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
       const top = Object.entries(tally).sort((a, b) => b[1] - a[1]);\n\
-      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: recent.length, caller: top[0][0],\n\
-        detail: recent.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
+      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: core.length, caller: top[0][0],\n\
+        detail: core.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
           top.slice(0, 3).map(([c, n]) => c + ' ' + n).join(', ') });\n\
     }\n\
     return out;\n\
@@ -177992,7 +177517,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
   function axisMarks(bars, range, every = 3) {\n\
     const marks = [];\n\
     bars.forEach((b, i) => {\n\
@@ -178000,13 +177524,28 @@ ${body.outerHTML}\n\
       const midnight = h === 0 && m === 0;\n\
       if (range.key === 'day') {\n\
         if (m === 0 && h % every === 0) marks.push({ i, t: b.t0, line: midnight, label: 'hour' });\n\
-      } else if (range.key === 'week') {\n\
-        if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
-      } else if (midnight && d.getDay() === 1) {\n\
-        marks.push({ i, t: b.t0, line: true, label: 'date' });\n\
-      }\n\
+      } else if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
     });\n\
     return marks;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  function settled(ledger, at, now, stale = 120000) {\n\
+    const { after = 0, pending = [] } = at || {}, list = ledger || [];\n\
+    const waiting = new Set(pending), rows = [], left = [];\n\
+    let last = after;\n\
+    for (const e of list) {\n\
+      if (!(e.n > after) && !waiting.has(e.n)) continue;\n\
+      last = Math.max(last, e.n);\n\
+      if (!e.status && !e.error && now - e.t < stale) left.push(e.n); else rows.push(e);\n\
+    }\n\
+    return { rows, after: last, pending: left, lost: list.length && list[0].n > after + 1 ? list[0].n - after - 1 : 0 };\n\
   }\n\
 \n\
 \n\
@@ -178022,8 +177561,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
  \n\
   function isNotFound(e) { return !e.error && e.status === 404; }\n\
   function isFailed(e) { return !!e.error || (e.status >= 400 && e.status !== 404); }\n\
@@ -178157,9 +177696,9 @@ ${body.outerHTML}\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
     summary, storageRows,\n\
-    jobOutcome, jobRows, rowCalls, tabTotals, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
+    jobOutcome, jobRows, rowCalls, tabTotals, settled, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
-    CALLER_CAP, CALLER_RANGES, CALLERS_KEEP, isApi, callerOf, callerRows,\n\
+    CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
     counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
 \n\
@@ -180161,13 +179700,12 @@ ${body.outerHTML}\n\
       calls += num(b.steps);\n\
       reloadCount += num(b.reloads);\n\
       for (const [model, m] of Object.entries(b.models || {})) {\n\
-        const p = rates(model);\n\
-        if (!p) { unpriced.add(model || '(no model)'); continue; }\n\
-        const reload = wrote(p, m.reload_write_1h, m.reload_write_5m);\n\
-        parts.read += (num(m.cache_read) * p.read + num(m.input) * p.input) / 1e6;\n\
-        parts.reload += reload;\n\
-        parts.write += wrote(p, m.cache_write_1h, m.cache_write_5m) - reload;\n\
-        parts.output += num(m.output) * p.output / 1e6;\n\
+        const c = window.SessionUsage.sumsCost(model, m);\n\
+        if (!c) { unpriced.add(model || '(no model)'); continue; }\n\
+        parts.read += c.read;\n\
+        parts.reload += c.reloadWrite;\n\
+        parts.write += c.write - c.reloadWrite;\n\
+        parts.output += c.output;\n\
       }\n\
     }\n\
     const model = e.last_step_model || lastModel(buckets);\n\
@@ -180808,7 +180346,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
+\n\
 \n\
 \n\
 \n\

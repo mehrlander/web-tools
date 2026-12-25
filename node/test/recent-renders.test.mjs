@@ -101,6 +101,16 @@ test('changes() keeps one row per pull request with its pages as items, a page o
   assert.equal(R.summary('no guide'), '');
 });
 
+test('one reading of a guide gives the change its sentence, walkthrough, look and session', () => {
+  const body = 'Intro #look=outside\n[//]: # (guide)\n## What this PR does\n👁️‍🗨️ [Walkthrough](https://x/pages/a.html#look=abc-12)\n\nThe Render tab lists the page\'s changes.\n## Why\n[//]: # (/guide)\nhttps://claude.ai/code/session_01AbC';
+  const { text, ...read } = R.readGuide(body);
+  assert.deepEqual(read, { sentence: 'The Render tab lists the page\'s changes.', walk: 'https://x/pages/a.html#look=abc-12', look: 'abc-12', session: 'session_01AbC' },
+    'the Walkthrough line is not the sentence');
+  assert.match(text, /^## What this PR does[^]*## Why$/, 'the text between the markers');
+  assert.deepEqual(R.readGuide('## What this PR does\n\nOne line.'), { text: '## What this PR does\n\nOne line.', sentence: 'One line.', walk: '', look: '', session: '' }, 'no markers: the whole body is read');
+  assert.deepEqual(R.readGuide(null), { text: '', sentence: '', walk: '', look: '', session: '' });
+});
+
 test('changes() keeps every commit no pull request brought in as its own row, with the commit it opens at', () => {
   const loose = (sha, at) => ({ pr: 'a/b@' + sha, repo: 'a/b', number: null, sha, at, title: sha, targets: [] });
   const { rows } = R.changes({}, { merged: [loose('c1', '2026-12-08T10:00:00Z'), loose('c2', '2026-12-08T09:00:00Z')] });

@@ -13767,9 +13767,6 @@
     :is(:where(.group):hover .group-hover\:block) {
       display: block;
     }
-    :is(:where(.group):hover .group-hover\:inline-flex) {
-      display: inline-flex;
-    }
     :is(:where(.group):hover .group-hover\:border-\[var\(--program\)\]) {
       border-color: var(--program);
     }
@@ -14976,9 +14973,6 @@
       content: var(--tw-content);
       color: var(--color-primary);
     }
-  }
-  .focus\:inline-flex:focus {
-    display: inline-flex;
   }
   .focus\:border-primary:focus {
     border-color: var(--color-primary);
@@ -18449,6 +18443,11 @@
         --tab-p: 0.5rem;
         --tab-radius-min: calc(0.5rem - var(--border));
       }
+    }
+    .pointer-coarse\:opacity-60 {
+      opacity: 60%;
+    }
+    @layer daisyui.l1.l2 {
       .pointer-coarse\:input-sm {
         --in-size-mul: 8;
         --font-size-min: 0.75rem;

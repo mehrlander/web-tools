@@ -4,6 +4,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import { loadKit } from '../build/kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -47,6 +49,8 @@ test('fileOf names a script as the repository does', () => {
   assert.equal(B.fileOf('https://mehrlander.github.io/web-tools/dist/app.js'), 'dist/app.js');
   assert.equal(B.fileOf('https://mehrlander.github.io/web-tools/app/index.html'), 'app/index.html');
   assert.equal(B.fileOf('https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js'), 'unpkg.com');
+  for (const f of readdirSync(path.join(repoRoot, 'dist')).filter(f => f.endsWith('.js'))) assert.equal(B.fileOf('https://mehrlander.github.io/web-tools/dist/' + f + '?v=1'), 'dist/' + f);
+  assert.equal(B.fileOf('https://cdn.example.com/x/dist/app.js'), 'cdn.example.com', 'another site\'s build is its host');
   assert.equal(B.fileOf(''), '');
 });
 

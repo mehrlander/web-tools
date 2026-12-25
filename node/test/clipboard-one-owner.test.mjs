@@ -52,8 +52,6 @@ const WAITING = new Set(`
   lib/alpineComponents/viewer.js
   lib/alpineComponents/waiting.js
   lib/kits/annotate.js
-  lib/kits/brief.js
-  lib/kits/chat-render.js
   lib/kits/fab-inspect.js
   lib/kits/fab-notes.js
   lib/kits/fab-probe.js
@@ -66,8 +64,6 @@ const WAITING = new Set(`
   lib/kits/md-track.js
   lib/kits/peek.js
   lib/kits/record-deck.js
-  lib/kits/redact.js
-  lib/kits/tabular-explorer.js
 `.trim().split(/\s+/));
 
 test('a new copy button calls window.copy.text', () => {
@@ -78,10 +74,9 @@ test('a new copy button calls window.copy.text', () => {
 test('a kit that keeps io.js ready fetches it as it loads, and copies through it inside the click', () => {
   // Fetched when the kit loads, never inside the click: a write has to run in
   // the gesture that asked for it, and an await before it can spend the user
-  // activation Safari counts. The other kits that call io.copy (brief,
-  // fab-peek, fab-take) load it on the way to their first copy, and md-edit.js
-  // is loaded by md-doc.js, which has fetched it.
-  for (const name of ['chat-render.js', 'md-doc.js', 'md-edit.js']) {
+  // activation Safari counts. md-edit.js is loaded by md-doc.js, which has
+  // fetched it.
+  for (const name of ['md-doc.js', 'md-edit.js']) {
     const { window } = makeWindow(), loads = [], copied = [];
     window.gh = { load: async (p) => { loads.push(p); } };
     runLib(window, `${KITS}/${name}`);

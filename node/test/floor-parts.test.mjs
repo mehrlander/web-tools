@@ -137,7 +137,7 @@ test('a group of matters names the documents they share in its tip', async () =>
   try {
     d.openFloor('matters');
     const mark = await until(() => host.querySelector('[data-fab-matter-group] [data-fab-matter-holds]'), 'the two matters in one group');
-    assert.equal(mark.getAttribute('data-title-tip'), '2 matters have edits held on the same document: find-session');
+    assert.equal(mark.getAttribute('data-title-tip'), '2 matters have edits held on the same document: find-session skill');
     const part = Alpine.$data(host.querySelector('[data-fab-floor-part="matters"]'));
     assert.equal(part.mattersGroupTip({ items: [1, 2], shared: [1, 2, 3, 4], docs: ['a', 'b', 'c', 'd'] }), '2 matters have edits held on the same documents: 4 documents', 'a count past three names');
   } finally { unstub(); host.remove(); await tick(2); }

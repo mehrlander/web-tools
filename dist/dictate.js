@@ -1575,6 +1575,9 @@ return (async () => {\n\
     // count and the byte figure stay honest after the rows scroll off.\n\
     window.__trafficTotals = { calls: 0, wire: 0, unknown: 0, errors: 0, ms: 0, trimmed: 0, writes: 0, sent: 0 };\n\
     const CAP = 400;\n\
+    // As Traffic.isFailed has it (kits/traffic.js, which this file loads): a 404\n\
+    // is usually the page looking for a file a repository does not keep.\n\
+    const isFailed = (row) => !!row.error || (row.status >= 400 && row.status !== 404);\n\
     let rate = null;      // x-ratelimit-remaining of core, newest wins\n\
     let rateAt = 0;\n\
 \n\
@@ -1766,7 +1769,7 @@ return (async () => {\n\
               if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n\
             }\n\
           }\n\
-          if (r.status >= 400) { totals.errors++; if (job) job.errors++; }\n\
+          if (isFailed(r)) { totals.errors++; if (job) job.errors++; }\n\
         } catch (e) {}\n\
         window.__trafficRate = rate;\n\
         window.__trafficRateAt = rateAt;\n\
@@ -1796,7 +1799,7 @@ return (async () => {\n\
       if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
       if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n\
       if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       totals.ms += row.ms || 0;\n\
       fireTraffic();\n\
     };\n\
@@ -1810,7 +1813,7 @@ return (async () => {\n\
       T.push(row);\n\
       totals.calls++;\n\
       row.n = totals.calls;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       if (row.wire == null && !row.error) totals.unknown++;\n\
       totals.ms += row.ms || 0;\n\
     }\n\
@@ -3101,87 +3104,51 @@ return (async () => {\n\
                    newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
-  "lib/kits/dictate.js": "// kits/dictate.js — voice input as a plain text buffer: start the engine, speak,\n\
+  "lib/kits/dictate.js": "// kits/dictate.js: voice input as a plain text buffer: start the engine, speak,\n\
 // and read `text` back. A factory over callbacks, with no opinion about where\n\
 // the words are going.\n\
-//\n\
-// Ported from the prototype dropped at dump/2026-08-08-paste.html and extracted\n\
-// from kits/annotate.js on 2026-08-09, where it was written as a factory with no\n\
-// reference to the annotator precisely so this would be a move rather than a\n\
-// rewrite. Four ideas from the prototype are the whole value, and none is about\n\
-// speech recognition itself:\n\
 //\n\
 //   SPOKEN PUNCTUATION IS TEXT, TYPED PUNCTUATION IS PUNCTUATION. Engines\n\
 //   guess badly at where a comma goes, so a recognized '.' is rewritten to\n\
 //   the word \" period\" and real marks arrive only from the punctuation row.\n\
-//   The guess is removed rather than corrected. The one exception is the\n\
-//   sentence-ending period, which this kit writes itself (below): the engine\n\
-//   cannot say where a comma goes, but a pause is a full stop often enough\n\
-//   that making the reader tap for it every time was the wrong default.\n\
+//   The exception is the full stop that ends a sentence, which this kit\n\
+//   writes itself at a pause (below).\n\
 //\n\
 //   THE STOP-MARK-RESTART CYCLE. Nothing can be injected into a live\n\
-//   recognition stream, so a tapped mark parks itself, stops the engine, and\n\
-//   the end handler writes it and starts again.\n\
+//   recognition stream, so a tapped mark waits, stops the engine, and the end\n\
+//   handler writes it and starts again.\n\
 //\n\
 //   CONTINUATION CASING. After a comma or semicolon the next utterance is\n\
-//   the same sentence, so its leading capital is lowered. This is what makes\n\
-//   stitched fragments read as prose.\n\
+//   the same sentence, so its leading capital is lowered.\n\
 //\n\
-//   THE KEYBOARD NEVER OPENS. Committed text lands in a plain element, not a\n\
-//   focused input, so on a phone the compose surface costs no viewport. That\n\
-//   rule belongs to the caller's UI; what this kit owes it is a buffer that\n\
-//   never needs an input to be edited.\n\
+//   THE KEYBOARD NEVER OPENS. The buffer never needs an input to be edited,\n\
+//   so a phone's compose surface can be a plain element that costs no\n\
+//   viewport. It is a flat string: an insertion point is an offset into it,\n\
+//   and the words still being heard render in an element of their own.\n\
 //\n\
-// The prototype carried a fifth idea, a contenteditable with live Range\n\
-// bookkeeping, that this deliberately drops: the buffer is a flat string, so an\n\
-// insertion point is a cursor into text and the interim can render in its own\n\
-// element instead of inside the document being edited.\n\
+//   A SELECTION THE BROWSER DOES NOT OWN, so a phone's callout bubble never\n\
+//   lands over the text and the composer can work on a range of its own. The\n\
+//   model is here; the gestures belong to each surface. See \"The range\".\n\
 //\n\
-// A THIRD thing arrived on 2026-08-09: a selection the browser does not own,\n\
-// so a phone's callout bubble never lands over the text and the composer can\n\
-// operate on a range of its own (replace it by speaking, recase it from the\n\
-// pad). The model is here; the gestures belong to each surface. See \"The\n\
-// range\" below.\n\
-//\n\
-// Two things arrived after the extraction, both in the same handler and both\n\
-// about what a PAUSE means, which is the only structural signal speech gives:\n\
+// And what a PAUSE means, the only structural signal speech gives:\n\
 //\n\
 //   THE PAUSE PERIOD. A pause writes a real '.' at the end of the buffer and\n\
-//   it stays, so the sentences punctuate themselves as they are spoken rather\n\
-//   than one period arriving at the very end. A backspace takes it back where\n\
-//   the pause was not an ending, and takes the capital with it.\n\
+//   it stays. A backspace takes it back where the pause was not an ending,\n\
+//   and takes the capital with it.\n\
 //\n\
-//   THE STITCH, which is what a wrong pause period costs to undo. A pause\n\
-//   mid-sentence writes a full stop and the engine capitalizes after it, so\n\
-//   the repair is two edits at one seam, and `stitch()` makes them one. It\n\
-//   acts on the break the CARET is at, which during dictation is the full stop\n\
-//   just written, so the ordinary repair is one tap and no aiming.\n\
-//\n\
-//   A BREAK IS A FULL STOP WITH TEXT AFTER IT. The stitch also answered for a\n\
-//   full stop ENDING the buffer for one commit, and that is what made its\n\
-//   target ambiguous: during dictation the buffer almost always ends in the\n\
-//   mark the pause just wrote, so the trailing case shadowed every older one.\n\
-//   It is gone, and costs nothing, because the BACKSPACE already takes a\n\
-//   trailing mark off and sets the same continuation.\n\
-//\n\
-//   AND `jumpBack()`, WHICH IS HOW THE CARET REACHES AN OLDER BREAK. The\n\
-//   newest one needs no aiming; an older one is walked to, so the reader can\n\
-//   see which they are about to close. See \"The seam\" below.\n\
+//   THE STITCH closes a sentence break a pause invented: the full stop goes\n\
+//   and the capital after it comes down, in one act. A break is a full stop\n\
+//   with text after it; one that ends the buffer is the backspace's to take.\n\
+//   `jumpBack()` walks the caret to an older break, so the reader sees which\n\
+//   one they are about to close. See \"The seam\".\n\
 //\n\
 //   THE PAUSE RECORD. How long each silence ran is kept beside the segment\n\
-//   that followed it, so `paragraphs(ms)` can propose breaks mechanically.\n\
-//   The engine already knows where the pauses were; this stops throwing that\n\
-//   away, which is the cheap half of a problem a model would otherwise guess\n\
-//   at.\n\
+//   that followed it, so `paragraphs(ms)` can propose breaks.\n\
 //\n\
-//   THE ENGINE IS KEPT ALIVE, which arrived on 2026-08-23 and is the reason\n\
-//   long-form dictation was not possible before it. `continuous` is a request\n\
-//   and WebKit ends a recognition at its own silence timeout regardless, so a\n\
-//   reader who paused to think came back to a microphone that had switched\n\
-//   itself off without saying so. The kit now holds the reader's INTENT apart\n\
-//   from the engine's state and relaunches an end nobody asked for, capped by\n\
-//   a dry budget so a muted device cannot become a hot loop. See \"Keeping the\n\
-//   engine alive\" below; `keepAlive: false` opts out.\n\
+//   THE ENGINE IS KEPT ALIVE. WebKit ends a recognition at its own silence\n\
+//   timeout, so the kit holds what the reader asked for apart from the\n\
+//   engine's state and starts again after an end nobody asked for. See\n\
+//   \"Keeping the engine alive\"; `keepAlive: false` opts out.\n\
 //\n\
 //   Dictate.available(win?)   -> bool, is there a recognizer in that window\n\
 //   Dictate.create(opts)      -> a handle (below)\n\
@@ -3204,7 +3171,7 @@ return (async () => {\n\
 //   .available()   is there a recognizer to start\n\
 //   .start() .stop() .toggle()\n\
 //   .punct(p)      write a real mark ('¶' for a paragraph break)\n\
-//   .flush()       commit the running hypothesis, return the whole buffer\n\
+//   .flush()       commit the words still being heard, return the whole buffer\n\
 //   .backWord()    delete the last word, or the mark clinging to it\n\
 //   .segments      [{text, start, gap}] per finalized segment\n\
 //   .paragraphs(ms) the buffer with breaks proposed at the long pauses\n\
@@ -3250,7 +3217,7 @@ return (async () => {\n\
     };\n\
     const SR = () => { const w = W(); return w.SpeechRecognition || w.webkitSpeechRecognition; };\n\
     const now = opts.now || (() => Date.now());\n\
-    let rec = null, pending = null, continuation = false, text = '';\n\
+    let rec = null, pending = [], text = '';\n\
     // Armed by the reader, spent by the next segment that lands: the one\n\
     // capital the recognizer will not guess, because a proper noun sounds\n\
     // exactly like the common word it shares its letters with.\n\
@@ -3258,6 +3225,10 @@ return (async () => {\n\
     // The engine's running hypothesis for the segment it is still hearing.\n\
     // Held here, not just painted, so it can be committed on demand.\n\
     let interim = '';\n\
+    // How many words of each of this engine's results are in `interim`, and how\n\
+    // many flush() has written. The engine still finalizes a flushed result, so\n\
+    // onresult takes from it only the words past those.\n\
+    let heard = [], written = [];\n\
 \n\
     // ── Keeping the engine alive ────────────────────────────────────\n\
     // `continuous` is a request, not a promise. WebKit ends a recognition at\n\
@@ -3299,35 +3270,17 @@ return (async () => {\n\
     // The reader sees sentences punctuate themselves as they speak, which is\n\
     // what a phone's own dictation does and what this was asked for.\n\
     //\n\
-    // It briefly did the opposite, taking the period back when speech resumed\n\
-    // on the theory that the pause might have been mid-sentence. Two things\n\
-    // retired that (2026-08-09, from use). The buffer it produced carried a\n\
-    // single period at the very end and none in between, because each new\n\
-    // segment removed the last one: the periods never accumulated, so the\n\
-    // draft read as one run-on. And the theory double-counts, because the\n\
-    // engine has ALREADY filtered short hesitations: `isFinal` fires at its\n\
-    // own end-of-segment detection, and a hesitation too brief to be a\n\
-    // sentence break is usually too brief to finalize, so it never reaches\n\
-    // here to be judged. The finalization is the pause detector.\n\
+    // The engine has already filtered short hesitations, so a finalized segment\n\
+    // IS the pause: one too brief to end a sentence is usually too brief to\n\
+    // finalize.\n\
     //\n\
-    // THE PERIOD AND THE CAPITAL STAY ONE DECISION, which is what the earlier\n\
-    // pass got right and this keeps. The period stands, so the engine's\n\
-    // capital stands with it and nothing is lowered. Take the period away and\n\
-    // the sentence is continuing again, so `backWord()` turns the continuation\n\
-    // flag on and the next utterance comes down to lower case. One backspace\n\
-    // undoes a pause the reader did not mean as an ending, and undoes it in\n\
-    // both respects.\n\
+    // The period and the capital are one decision. The period stands, so the\n\
+    // engine's capital stands with it. Take the period away and the sentence is\n\
+    // running again, so the next utterance comes down to lower case.\n\
     //\n\
-    // The period is MATERIALIZED, written into the buffer rather than derived\n\
-    // at read time, so `.text` is the truth for every caller and nothing has\n\
-    // to know to punctuate before saving.\n\
-    //\n\
-    // There is no flag tracking which periods this wrote. There was one while\n\
-    // the period could be taken back, and once it stays there is nothing left\n\
-    // to distinguish: a period at the end of the buffer behaves the same\n\
-    // whether a pause or a thumb put it there, and both `mark()` and\n\
-    // `backWord()` treat it that way on purpose. Deleting the flag deleted\n\
-    // three of its five call sites outright.\n\
+    // The period is written into the buffer rather than derived at read time,\n\
+    // so `.text` is the truth for every caller. A period at the end behaves the\n\
+    // same whether a pause or a thumb put it there.\n\
     const endSentence = () => {\n\
       // Not after a mark the reader tapped, and not after a paragraph break:\n\
       // both are deliberate acts this must not second-guess.\n\
@@ -3367,6 +3320,15 @@ return (async () => {\n\
       if (range && range.end < text.length) { segs = []; lastFinalAt = 0; resumedAt = 0; }\n\
       onText(text);\n\
     };\n\
+\n\
+    // DO THE NEXT WORDS CONTINUE A SENTENCE? Read from the text in front of the\n\
+    // insertion point, where they will land: it ends in a comma, colon or\n\
+    // semicolon, or a full stop was just taken off it. `ranOn` is that text as\n\
+    // it stood without its full stop, so any later edit, an undo among them,\n\
+    // answers for itself.\n\
+    let ranOn = null;\n\
+    const leadIn = () => text.slice(0, range ? range.start : text.length).replace(/[^\\S\\n]+$/, '');\n\
+    const continues = () => /[,;:]$/.test(leadIn()) || ranOn === leadIn();\n\
 \n\
     // Insert at the range, replacing whatever it covers, and return where the\n\
     // new text landed. `tight` skips the joining space, for punctuation.\n\
@@ -3422,7 +3384,6 @@ return (async () => {\n\
     const splitAt = (cut) => {\n\
       text = text.slice(0, cut.start) + '\\n\\n' + text.slice(cut.end);\n\
       range = { start: cut.start + 2, end: cut.start + 2 };\n\
-      continuation = false;\n\
     };\n\
 \n\
     // The word under an offset, for the long press. Whitespace gives a\n\
@@ -3497,17 +3458,11 @@ return (async () => {\n\
     // one going back\", and the two together are the whole repair: one button\n\
     // moves the caret to a break, the other closes the break the caret is at.\n\
     //\n\
-    // WHY THE REPAIR IS TWO ACTS AND NOT ONE CLEVER ONE. The stitch reached\n\
-    // backwards by itself for a few hours on 2026-09-06 and the reach was\n\
-    // wrong in a way no ordering could fix. During dictation the buffer almost\n\
-    // always ends in a full stop the pause just wrote, so \"the most recent\n\
-    // break\" is that one, and taking it back is exactly right when the reader\n\
-    // means to keep the sentence running. It is exactly wrong when they meant\n\
-    // to keep that full stop and repair an earlier one, which is just as\n\
-    // common, and nothing in the buffer distinguishes the two: the difference\n\
-    // is in what the reader is about to say. So the target stops being guessed\n\
-    // and starts being SHOWN. Tap back until the caret is on the break you\n\
-    // mean, and you can see which one that is before anything changes.\n\
+    // WHY THE REPAIR IS TWO ACTS. During dictation the buffer almost always\n\
+    // ends in a full stop the pause just wrote, and whether the reader means to\n\
+    // close that break or an earlier one is not in the text: it is in what they\n\
+    // are about to say. So the target is SHOWN. Tap back until the caret is on\n\
+    // the break you mean, and you see which one that is before anything changes.\n\
     //\n\
     // Strictly before `i`, so tapping again walks past the one you are on\n\
     // rather than sitting on it. It tests each mark run rather than taking the\n\
@@ -3546,10 +3501,6 @@ return (async () => {\n\
     // full stop the pause wrote BEFORE the break and a break the reader made\n\
     // after it, and taking the mark back would take their paragraph with it.\n\
     // The trailing whitespace has to be spaces.\n\
-    //\n\
-    // Latent until 2026-09-06: `unend` was reachable only from a tapped\n\
-    // Control key, which is a desk, and the pads all reached the stitch\n\
-    // instead. Offering it on the pad is what made the case ordinary.\n\
     const unendable = () =>\n\
       !(range && range.start !== range.end)\n\
       && (!range || range.end >= text.length)\n\
@@ -3632,7 +3583,7 @@ return (async () => {\n\
     const normalize = (t) => {\n\
       let s = String(t).replace(/[.,?!:;]/g, (c) => SPOKEN[c]).replace(/\\s+/g, ' ').trim();\n\
       if (opts.fix) s = String(opts.fix(s) ?? s);\n\
-      if (continuation && /^[A-Z][a-z]/.test(s)) s = s[0].toLowerCase() + s.slice(1);\n\
+      if (continues() && /^[A-Z][a-z]/.test(s)) s = s[0].toLowerCase() + s.slice(1);\n\
       // APPLIED HERE AND SPENT AT THE COMMIT, which is not a tidiness point.\n\
       // An interim is revised, so the same hypothesis passes through this\n\
       // function several times; a flag cleared on first sight would raise the\n\
@@ -3643,9 +3594,8 @@ return (async () => {\n\
       if (capital && s) s = s[0].toUpperCase() + s.slice(1);\n\
       return s;\n\
     };\n\
-    // A finalized segment: recorded, appended, and given its period. The record holds where it landed so the buffer can be checked\n\
-    // against it later; an edit through the text setter drops the record\n\
-    // rather than letting the offsets quietly go wrong.\n\
+    // A finalized segment: recorded, appended, and given its period. The pause\n\
+    // record holds where it landed, so the buffer can be checked against it.\n\
     const commitFinal = (s) => {\n\
       if (!s) return;\n\
       capital = false;\n\
@@ -3743,10 +3693,10 @@ return (async () => {\n\
       // means what it means everywhere. A live selection is what it takes\n\
       // first, same as the word key.\n\
       erase() {\n\
+        const i = range ? range.end : text.length;\n\
+        if (!i) return;\n\
         record('erase');\n\
         if (range && range.start !== range.end) { spliceIn('', true); onText(text); return; }\n\
-        const i = range ? range.start : text.length;\n\
-        if (!i) return;\n\
         text = text.slice(0, i - 1) + text.slice(i);\n\
         range = (i - 1 >= text.length) ? null : { start: i - 1, end: i - 1 };\n\
         onText(text);\n\
@@ -3932,7 +3882,6 @@ return (async () => {\n\
         record();\n\
         text = out;\n\
         range = { start: r0, end: r0 + s.length };\n\
-        continuation = false;\n\
         onText(text);\n\
         return true;\n\
       },\n\
@@ -3951,52 +3900,21 @@ return (async () => {\n\
       // The join is a single space whatever the gap held, a paragraph break\n\
       // included: the seam was a sentence boundary and is now not one.\n\
       //\n\
-      // THREE READINGS, ONE KEY, and the order is the whole design. A CARET in\n\
-      // a seam is an explicit aim and wins, because a reader who went to the\n\
-      // trouble of placing one means that break and not another. Otherwise the\n\
-      // most recent invented break is taken, which is the case dictation\n\
-      // actually produces: the pause writes a full stop, you hear it, and you\n\
-      // are three words past it before a thumb could reach the gap. And when\n\
-      // that break is still the last thing in the buffer there is nothing to\n\
-      // join it TO, so the repair is `unend`, which is the same idea one\n\
-      // keystroke earlier.\n\
+      // THE CARET'S BREAK, ELSE THE NEWEST. A caret in a seam is an explicit\n\
+      // aim and wins. Otherwise the newest break is taken, the case dictation\n\
+      // produces: the pause writes a full stop, you hear it, and you are three\n\
+      // words past it before a thumb could reach the gap. Tapping again takes\n\
+      // the one before.\n\
       //\n\
-      // Widened from caret-only on 2026-09-06. The narrow reading was not\n\
-      // wrong, it was unreachable in the flow it existed for: repairing a seam\n\
-      // meant leaving the sentence you were speaking, aiming at a gap, and\n\
-      // finding your place again, which costs more than the wrong full stop\n\
-      // does. Tapping twice now walks back through the breaks in the order\n\
-      // they were invented, since each repair uncovers the one before it.\n\
-      // WHAT THE KEY WOULD DO, so a surface can say which repair it is offering\n\
-      // rather than leaving the reader to infer it from a glyph. Both readings\n\
-      // are the same act seen at two moments, which is why one key carries\n\
-      // them: the sentence break the pause invented is not the one the reader\n\
-      // meant, and it is either still the last thing in the buffer or it is\n\
-      // not.\n\
-      //\n\
-      //   'caret'  the caret is at a break with words after it: join them\n\
-      //   'end'    a full stop ends the buffer with nothing after it: unend\n\
-      //   ''       the caret is not at a break\n\
-      //\n\
-      // THE CARET IS THE TARGET AND NOTHING ELSE IS. `jumpBack` is how a caret\n\
-      // reaches an older break; see `seamBefore` for why the reach is not\n\
-      // folded in here.\n\
-      // WHAT THE KEY WOULD DO, so a surface can say which repair it offers and\n\
-      // decide whether it can afford to offer that one at all.\n\
+      // `stitchAim` is what the key would do, for a surface to say:\n\
       //\n\
       //   'caret'  the caret is on a break: close that one\n\
-      //   'back'   no caret aim, so the most recent break in the buffer\n\
+      //   'back'   it is not, so the newest break in the buffer\n\
       //   ''       there is no break with words after it\n\
       //\n\
-      // A BREAK IS A FULL STOP WITH TEXT AFTER IT, and nothing else. The stitch\n\
-      // also answered for a full stop ENDING the buffer for one commit, taking\n\
-      // it back the way `unend` does, and that reading is what made the target\n\
-      // ambiguous: during dictation the buffer almost always ends in the mark\n\
-      // the pause just wrote, so the trailing case shadowed every older one and\n\
-      // no ordering could serve both. Dropping it costs nothing, because the\n\
-      // BACKSPACE already takes a trailing mark off and sets the same\n\
-      // continuation `unend` would (see backWord). The stitch is for the repair\n\
-      // nothing else can make.\n\
+      // A full stop that ENDS the buffer is not a break. During dictation the\n\
+      // buffer nearly always ends in one, so counting it would hide every older\n\
+      // break, and the backspace already takes it back.\n\
       get stitchAim() {\n\
         if (range && range.start !== range.end) return '';\n\
         if (seamAt(range ? range.start : text.length)) return 'caret';\n\
@@ -4041,6 +3959,7 @@ return (async () => {\n\
         // the caret reads as sitting at the front of the sentence about to be\n\
         // absorbed, which is the sentence the join changes.\n\
         range = { start: seam.end, end: seam.end };\n\
+        lastKind = '';\n\
         jumped = true;\n\
         onText(text);\n\
         return true;\n\
@@ -4064,8 +3983,7 @@ return (async () => {\n\
         // \"I\" and an acronym stand, since neither is a capital followed by a\n\
         // lower-case letter. Undo is one tap, which is what makes guessing\n\
         // here cheaper than asking.\n\
-        const head = /^[A-Z][a-z]/.test(after) ? after[0].toLowerCase() + after.slice(1) : after;\n\
-        text = text.slice(0, seam.start) + ' ' + head;\n\
+        text = text.slice(0, seam.start) + ' ' + (/^[A-Z][a-z]/.test(after) ? after[0].toLowerCase() + after.slice(1) : after);\n\
         // A BORROWED CARET GOES BACK TO THE END. `jumpBack` put it here so the\n\
         // reader could see the break before closing it, and dictation appends\n\
         // wherever the caret is: leaving it mid-buffer would land the next\n\
@@ -4092,13 +4010,9 @@ return (async () => {\n\
         jumped = false;\n\
         // The offsets in the pause record describe the buffer this replaced.\n\
         segs = []; lastFinalAt = 0; resumedAt = 0;\n\
-        // Whether the next utterance continues a sentence is now a question\n\
-        // about the buffer's tail, not about the join: reaching back past a\n\
-        // later full stop leaves one standing at the end, and lowering the\n\
-        // capital after it would be wrong. `stitch()` used to assert this\n\
-        // unconditionally, which was true only while the caret case kept it\n\
-        // near the end.\n\
-        continuation = !/[.!?]\\s*$/.test(text);\n\
+        // The sentence is running again, unless the words will land after a\n\
+        // later full stop.\n\
+        if (!/[.!?]$/.test(leadIn())) ranOn = leadIn();\n\
         onText(text);\n\
         return true;\n\
       },\n\
@@ -4123,7 +4037,7 @@ return (async () => {\n\
         // A caret was at the end by the test above, and the end is the null\n\
         // range, which is what the rest of this file reads as \"append here\".\n\
         range = null;\n\
-        continuation = true;\n\
+        ranOn = leadIn();\n\
         onText(text);\n\
         return true;\n\
       },\n\
@@ -4212,28 +4126,21 @@ return (async () => {\n\
       // gap between two, or while idle, it is just an append, so the row stays\n\
       // useful whatever the engine happens to be doing.\n\
       punct(p) {\n\
-        if (rec) { pending = p; try { rec.stop(); } catch { rec = null; } } else mark(p);\n\
+        if (rec) { pending.push(p); try { rec.stop(); } catch { rec = null; pending.splice(0).forEach(mark); } } else mark(p);\n\
       },\n\
 \n\
       // Commit the running hypothesis as if it had been finalized, and hand\n\
-      // back the whole buffer.\n\
-      //\n\
-      // Interim results are the engine's best guess at the segment it is still\n\
-      // hearing, and it revises them as more audio arrives: a word already\n\
-      // shown in grey can change before the segment is marked final, because\n\
-      // later context re-decodes earlier audio. Finalization happens at a\n\
-      // pause, and once a result is final the API never revises it again.\n\
-      //\n\
-      // So the grey text is a real transcription, just a revisable one, and\n\
-      // saving a note while it is on screen used to drop it: the buffer only\n\
-      // held finalized text. Committing the guess is right, because the reader\n\
-      // has READ it. They are accepting what they can see, and the alternative\n\
-      // was losing a sentence to a pause they did not know they owed the\n\
-      // recognizer. What is lost is only the refinement the engine might still\n\
-      // have made, and the marks it would have guessed there are removed by\n\
-      // this kit anyway.\n\
+      // back the whole buffer. The grey text is a real transcription, only a\n\
+      // revisable one, and the reader has READ it: a save must take what they\n\
+      // can see. What is lost is the refinement the engine might still make.\n\
       flush() {\n\
-        if (interim) { const t = interim; interim = ''; onInterim(''); commitFinal(t); }\n\
+        if (interim) {\n\
+          const t = interim;\n\
+          interim = '';\n\
+          heard.forEach((n, i) => { written[i] = Math.max(n, written[i] || 0); });\n\
+          onInterim('');\n\
+          commitFinal(t);\n\
+        }\n\
         return text;\n\
       },\n\
 \n\
@@ -4243,30 +4150,24 @@ return (async () => {\n\
       // worse than typing. A trailing mark goes first, so two taps undo\n\
       // \"word.\" rather than one tap eating both.\n\
       backWord() {\n\
-        record();\n\
         // A live selection IS what the tap deletes: nothing else would be a\n\
         // sensible reading of a delete key while something is selected.\n\
         if (range && range.start !== range.end) {\n\
+          record();\n\
           spliceIn('', true);\n\
-          continuation = /[,;:]\\s*$/.test(text.slice(0, (range || { start: text.length }).start));\n\
           onText(text);\n\
           return;\n\
         }\n\
         // ONE RULE, wherever the caret sits: the buffer either side of it, and\n\
         // one visible unit taken off the head. A caret mid-buffer takes the\n\
-        // word before IT rather than the last word of the buffer, which is\n\
-        // somewhere else entirely, and the mid-buffer path used to be a\n\
-        // separate three lines that left the seam wrong: it stripped the space\n\
-        // before the word AND the word, so \"the quick brown| fox\" came back as\n\
-        // \"the quick  fox\" with two spaces in it (reported 2026-08-14).\n\
+        // word before IT rather than the last word of the buffer.\n\
         const i = range ? range.start : text.length;\n\
         const head = text.slice(0, i), tail = text.slice(i);\n\
         const atEnd = !tail;\n\
         let cut = head, unended = false;\n\
         // WHITESPACE IS ITS OWN STEP when it stands between the caret and\n\
-        // something else. A reader whose caret sits after a space is most\n\
-        // often trimming, and taking the space plus the word before it is one\n\
-        // tap doing two things, which is what this key had been doing.\n\
+        // something else: a reader whose caret sits after a space is most\n\
+        // often trimming.\n\
         //\n\
         // At the very END it is absorbed instead, and that is the one place\n\
         // the rule bends. The buffer routinely ends \"…word. \" because a mark\n\
@@ -4276,17 +4177,14 @@ return (async () => {\n\
         if (!atEnd && /\\s$/.test(head)) {\n\
           cut = head.replace(/\\s+$/, '');\n\
           // A PARAGRAPH BREAK closes to a space, not to nothing: the words\n\
-          // either side were never one word, and gluing them was the join\n\
-          // this key made until 2026-09-27 (\"end.Start\").\n\
+          // either side were never one word.\n\
           if (cut && /\\n[^\\S\\n]*\\n/.test(head.slice(cut.length)) && /^\\S/.test(tail)) cut += ' ';\n\
         } else {\n\
           const h = atEnd ? head.replace(/[ \\t]+$/, '') : head;\n\
-          // A trailing mark goes first, whoever wrote it. That used to skip the\n\
-          // pause's own period on the reasoning that it was not the reader's to\n\
-          // delete; now that the period STAYS, removing it is the correction the\n\
-          // button is reached for most, so it is the first thing a tap takes.\n\
+          // A trailing mark goes first, whoever wrote it: taking back the\n\
+          // pause's own period is what the key is reached for most.\n\
           if (/[.,;:!?]$/.test(h)) { unended = /[.!?]$/.test(h); cut = h.slice(0, -1); }\n\
-          else if (/\\n\\n$/.test(h)) cut = h.replace(/\\n+$/, '');\n\
+          else if (/\\n$/.test(h)) cut = h.replace(/\\n+$/, '');\n\
           else {\n\
             cut = h.replace(/[^\\s]+$/, '');\n\
             // And the space that separated the word goes with it, so nothing\n\
@@ -4296,16 +4194,14 @@ return (async () => {\n\
             if (atEnd || /^\\s/.test(tail)) cut = cut.replace(/[ \\t]+$/, '');\n\
           }\n\
         }\n\
+        if (cut === head) return;\n\
+        record();\n\
         text = cut + tail;\n\
         // A caret at the very end IS the null range, which is what the rest of\n\
         // this file reads as \"append here\".\n\
         range = atEnd ? null : { start: cut.length, end: cut.length };\n\
-        // Removing a full stop UN-ENDS the sentence, so the next utterance is\n\
-        // a continuation and its capital comes down. The period and the\n\
-        // capital are one decision in this direction too: taking one back\n\
-        // takes the other with it. Read off the HEAD, since that is where the\n\
-        // next words land whether or not the caret is at the end.\n\
-        continuation = unended || /[,;:]\\s*$/.test(cut);\n\
+        // Removing a full stop UN-ENDS the sentence.\n\
+        if (unended) ranOn = leadIn();\n\
         onText(text);\n\
       },\n\
     };\n\
@@ -4317,6 +4213,7 @@ return (async () => {\n\
       const Ctor = SR();\n\
       if (!Ctor) { wanted = false; return onError('Dictation is not available in this browser'); }\n\
       const r = new Ctor();\n\
+      heard = []; written = [];\n\
       r.continuous = true;\n\
       r.interimResults = true;\n\
       r.lang = opts.lang || (W().navigator && W().navigator.language) || 'en-US';\n\
@@ -4329,27 +4226,16 @@ return (async () => {\n\
         // segment is processed, since this event IS the resumption.\n\
         if (lastFinalAt && !resumedAt) resumedAt = now();\n\
         let live = '';\n\
+        heard = [];\n\
         for (let i = ev.resultIndex; i < ev.results.length; i++) {\n\
-          const t = normalize(ev.results[i][0].transcript);\n\
-          // Normalize and commit one at a time: normalize() reads the\n\
-          // continuation flag that committing clears, so batching would\n\
-          // lower a capital that the first segment's full stop restored.\n\
-          if (ev.results[i].isFinal) { commitFinal(t); continuation = false; }\n\
-          // AND A SEPARATOR BETWEEN HYPOTHESES. normalize() trims each segment,\n\
-          // because the join belongs in one place and that place is spliceIn:\n\
-          // engines disagree about whether a continuation carries a leading\n\
-          // space, so the buffer decides rather than the device. But an engine\n\
-          // that returns SEVERAL non-final results in one event was having them\n\
-          // concatenated raw, and the trim it had just done was what removed\n\
-          // the space between them (\"the point ofthis page\"). It looked like a\n\
-          // rendering glitch because it healed itself: the words separated the\n\
-          // moment they finalized, where spliceIn does put the space in.\n\
-          //\n\
-          // Only ever visible on an engine that splits an utterance mid-flight.\n\
-          // One that returns a single growing hypothesis, which is what the\n\
-          // iPhone appeared to do, never reaches this line twice in an event\n\
-          // and so never showed it.\n\
-          else live += (live ? ' ' : '') + t;\n\
+          const words = ev.results[i][0].transcript.trim().split(/\\s+/);\n\
+          const t = normalize(words.slice(written[i] || 0).join(' '));\n\
+          // Normalize and commit one at a time: normalize() reads the text a\n\
+          // commit has just changed.\n\
+          if (ev.results[i].isFinal) commitFinal(t);\n\
+          // A separator between hypotheses: normalize() trims each, and an\n\
+          // engine may return several in one event.\n\
+          else { heard[i] = words.length; if (t) live += (live ? ' ' : '') + t; }\n\
         }\n\
         interim = live;\n\
         onInterim(interim);\n\
@@ -4368,10 +4254,11 @@ return (async () => {\n\
       };\n\
       r.onend = () => {\n\
         rec = null;\n\
-        interim = '';\n\
-        onInterim('');\n\
-        if (pending) {\n\
-          const q = pending; pending = null; mark(q);\n\
+        // Words the engine ended without finalizing are on screen, so they are\n\
+        // kept, as flush() keeps them.\n\
+        api.flush();\n\
+        if (pending.length) {\n\
+          pending.splice(0).forEach(mark);\n\
           if (wanted) { setTimeout(() => launch(), 0); return; }\n\
           return onState();\n\
         }\n\
@@ -4410,14 +4297,13 @@ return (async () => {\n\
         const cut = splitSpan(range.start);\n\
         if (cut) { splitAt(cut); onText(text); return; }\n\
       }\n\
-      if (range) { spliceIn(p === '¶' ? '\\n\\n' : p, true); continuation = false; onText(text); return; }\n\
-      if (p === '¶') { text = text.replace(/\\s*$/, '') + '\\n\\n'; continuation = false; onText(text); return; }\n\
+      if (range) { spliceIn(p === '¶' ? '\\n\\n' : p, true); onText(text); return; }\n\
+      if (p === '¶') { text = text.replace(/\\s*$/, '') + '\\n\\n'; onText(text); return; }\n\
       // Every other mark REPLACES the one already sitting there, whoever wrote\n\
       // it: tapping ',' straight after the pause's '.' means the comma was\n\
       // meant, not '..,'. A mistaken tap is the same gesture and gets the same\n\
       // answer, which is why this reads the text rather than a flag.\n\
       text = text.replace(/\\s*$/, '').replace(/[.,;:!?]$/, '') + p + ' ';\n\
-      continuation = /[,;:]/.test(p);\n\
       onText(text);\n\
     }\n\
     return api;\n\
@@ -4476,18 +4362,13 @@ return (async () => {\n\
   };\n\
 \n\
   // ── The edge pins, shared ────────────────────────────────────────────────\n\
-  // Lifted out of paint() on 2026-08-30 so a second surface could have them.\n\
-  // paint() owns a plain-text buffer and rebuilds its host from a string; the\n\
-  // audit render (pages/audit-render.html) marks boundaries over RENDERED\n\
-  // markdown and cannot hand its DOM over. What the two want is identical and\n\
-  // is this: two pins, one per edge, measured from client rects.\n\
+  // Two pins, one per edge, measured from client rects, for paint() below and\n\
+  // for a surface that marks boundaries over RENDERED markdown and cannot hand\n\
+  // its DOM over (pages/audit-render.html).\n\
   //\n\
   // `first` and `last` are the edges' client rects, a selection's first and\n\
   // last or one collapsed range at each boundary. `clip` is the box an edge\n\
-  // must still sit inside to be worth drawing. Everything below is as it was,\n\
-  // comments included: the treatment is settled and this is a move, not a\n\
-  // rewrite. Returns the set of edges drawn, which is what the caller's own\n\
-  // sweep needs.\n\
+  // must still sit inside to be worth drawing. Returns the set of edges drawn.\n\
   const paintPins = (layer, o = {}) => {\n\
     const doc = layer.ownerDocument;\n\
     const mk = (kind, s, css) => {\n\
@@ -4503,7 +4384,7 @@ return (async () => {\n\
       if (k === 'nudge') stale.remove();\n\
     }\n\
     const first = o.first, last = o.last, clip = o.clip || null;\n\
-      if (!layer.style.position) layer.style.position = 'relative';\n\
+    if (!layer.style.position) layer.style.position = 'relative';\n\
     const lb = layer.getBoundingClientRect ? layer.getBoundingClientRect() : { left: 0, top: 0 };\n\
     const D = 13, BAR = 1.5, PAD = D + 4;\n\
     // ARMING PUTS THE BALL ON A STALK, for a caller that asks (`reach`, in\n\
@@ -4700,7 +4581,7 @@ return (async () => {\n\
     // spliceIn writes at the range and leaves the caret after what it wrote,\n\
     // so the provisional layout matches the settled one exactly and nothing\n\
     // moves when the segment finalizes.\n\
-    const dim = o.interimCss || 'color:#a1a1aa;font-style:italic;';\n\
+    const dim = 'color:#a1a1aa;font-style:italic;';\n\
     const hypothesis = () => {\n\
       if (!interim) return [];\n\
       // The leading space is cosmetic (the engine owns real spacing), so it\n\
@@ -4724,14 +4605,9 @@ return (async () => {\n\
     // A seam a surface has ARMED but not committed. It is marked by a badge\n\
     // hovering over the spot, drawn in the overlay, and by NOTHING in the text.\n\
     //\n\
-    // THE TEXT MUST NOT MOVE. The first cut of this painted the edit in place,\n\
-    // striking the full stop through and drawing the capital behind it in the\n\
-    // case the join would give it. It read well and it was wrong: swapping a\n\
-    // capital for its lower-case twin changes the character's width, so the\n\
-    // whole paragraph reflowed the moment the marker went on and reflowed back\n\
-    // when it came off. A marker that moves the words it is pointing at is\n\
-    // worse than no marker, and a reader looking at a preview of an edit cannot\n\
-    // tell it from the edit having happened.\n\
+    // THE TEXT MUST NOT MOVE. Showing the edit in place would swap a capital\n\
+    // for its lower-case twin, change its width and reflow the paragraph, and a\n\
+    // reader could not tell the preview from the edit having happened.\n\
     //\n\
     // So the seam is wrapped in a span carrying no style, purely to be\n\
     // measured, and everything visible hangs off its client rect in the layer\n\
@@ -4749,18 +4625,9 @@ return (async () => {\n\
     // overlay and touching nothing in the flow. It is the caret's own idiom in\n\
     // a second colour, which is the one shape that fits.\n\
     //\n\
-    // A BADGE ABOVE THE LINE WAS TRIED TWICE AND DOES NOT FIT, and the reason\n\
-    // is arithmetic rather than taste. Any icon big enough to read is around\n\
-    // 22px; the line box is 34px holding roughly 15px of glyph, so a badge\n\
-    // hovering above a seam reaches into the line ABOVE and sits on its words.\n\
-    // Flipping below reaches into the line below and does the same. Only a seam\n\
-    // on the first line has room, because the layer hangs over the header's\n\
-    // white space, and a marker that works on one line out of four is not a\n\
-    // marker. Shots of both are what settled it.\n\
-    //\n\
-    // So the icon lives where there IS room, on the key, which goes amber while\n\
-    // this is up. What stands in the text is the position, and a bar is what a\n\
-    // position looks like here.\n\
+    // It is a bar because nothing taller fits: the line box is 34px holding\n\
+    // roughly 15px of glyph, so an icon big enough to read would sit on the\n\
+    // words of the next line. The icon is on the key, amber while this is up.\n\
     //\n\
     // ITS HIT BOX IS WIDER THAN IT IS, 24px against 3, because it is the way\n\
     // out of the armed state: a confirm step with no cancel is a trap, and the\n\
@@ -4802,8 +4669,7 @@ return (async () => {\n\
 \n\
     const caret = () => {\n\
       ensureCaretStyle(doc);\n\
-      return mk('caret', '', o.caretCss\n\
-        || 'display:inline;border-left:2px solid #dc2626;margin:0 -1px;');\n\
+      return mk('caret', '', 'display:inline;border-left:2px solid #dc2626;margin:0 -1px;');\n\
     };\n\
 \n\
     if (o.mend && o.mend.end <= text.length) {\n\
@@ -4826,8 +4692,7 @@ return (async () => {\n\
       host.appendChild(mk('text', text.slice(r.start)));\n\
     } else {\n\
       host.appendChild(mk('text', text.slice(0, r.start)));\n\
-      host.appendChild(mk('sel', text.slice(r.start, r.end), o.selCss\n\
-        || 'background:#bfdbfe;border-radius:2px;'));\n\
+      host.appendChild(mk('sel', text.slice(r.start, r.end), 'background:#bfdbfe;border-radius:2px;'));\n\
       // After the selection, which is what speaking will replace: the words\n\
       // arrive where the replacement will sit.\n\
       put(hypothesis());\n\
@@ -5036,7 +4901,7 @@ return (async () => {\n\
   // reads the second tap as a request to zoom.\n\
   const SUPPRESS = 'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;';\n\
 \n\
-  window.Dictate = { create, available, paint, pins: paintPins, offsetAt, rectAt, hitsText, caretStyle: ensureCaretStyle, SUPPRESS, _SPOKEN: SPOKEN };\n\
+  window.Dictate = { create, available, paint, pins: paintPins, offsetAt, rectAt, hitsText, caretStyle: ensureCaretStyle, SUPPRESS };\n\
 })();\n\
 ",
   "lib/kits/prompt-link.js": "// kits/prompt-link.js — mint a link that starts a new session somewhere else.\n\
@@ -14243,7 +14108,7 @@ return (async () => {\n\
     vocabUrl = vocabUrl || link.getAttribute('data-app-css');\n\
     const missing = window.__appCssMissing = [];\n\
     const seen = new Set(), unknown = new Set();\n\
-    let built = null, vocab = null, reading = null, elsewhere = null, queue = [document.documentElement], timer = 0, done = false;\n\
+    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [document.documentElement], timer = 0, done = false;\n\
     const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));\n\
     const schedule = () => { if (!timer && !done) timer = idle(drain); };\n\
     const note = (el) => {\n\
@@ -14277,6 +14142,15 @@ return (async () => {\n\
         document.head.appendChild(s);\n\
       }\n\
     };\n\
+    const readVocab = () => {\n\
+      const run = async () => {\n\
+        const r = await fetch(vocabUrl);\n\
+        if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });\n\
+        const j = await r.json();\n\
+        return { static: new Set(j.static), functional: new Set(j.functional), variants: new Set(j.variants), daisy: new Set(j.daisy || []) };\n\
+      };\n\
+      return window.__job ? window.__job('stylesheet class check', { cause: 'arrival' }, run) : run();\n\
+    };\n\
     async function drain() {\n\
       timer = 0;\n\
       const batch = queue; queue = [];\n\
@@ -14287,12 +14161,17 @@ return (async () => {\n\
       }\n\
       if (!unknown.size || done) return;\n\
       if (!vocab) {\n\
-        // One read, however many passes wait for it.\n\
-        reading ||= fetch(vocabUrl).then((r) => r.json());\n\
-        try {\n\
-          const j = await reading;\n\
-          vocab ||= { static: new Set(j.static), functional: new Set(j.functional), variants: new Set(j.variants), daisy: new Set(j.daisy || []) };\n\
-        } catch (e) { reading = null; return; }\n\
+        // One read, however many passes wait for it, and one more try where it\n\
+        // failed.\n\
+        if (refused > 1) return;\n\
+        const asked = reading ||= readVocab();\n\
+        try { vocab = await asked; } catch (e) {\n\
+          if (reading === asked) {\n\
+            reading = null; refused++;\n\
+            window.__note?.(e, { where: 'kits/app-css-probe.js', why: 'classes missing from the stylesheet are not reported' });\n\
+          }\n\
+          return;\n\
+        }\n\
       }\n\
       const shaped = [...unknown].filter((t) => isTailwind(t, vocab) || isDaisy(t, vocab));\n\
       unknown.clear();\n\
@@ -14677,6 +14556,7 @@ window.copy.text = (text) => {\n\
   // pruned copy of it (node/test/graphql-schema.test.mjs). Naming them here is\n\
   // what lets a checker read them without executing a request. Live behavior\n\
   // stays the live-confirm task's business.\n\
+  const SLOTS = Array.from({ length: 20 }, (_, i) => i);\n\
   const QUERIES = {\n\
     // ORDERED, and that is the difference between the freshest 500 and an\n\
     // arbitrary 500. GitHub's refs connection defaults to ALPHABETICAL, so a\n\
@@ -14762,8 +14642,26 @@ window.copy.text = (text) => {\n\
         entries { name oid object { ... on Blob { text isTruncated } } }\n\
       } } }\n\
     }`,\n\
+    // The last commit to each of up to 20 files. A slot no path fills asks for\n\
+    // the branch's own last commit, which the method leaves out.\n\
+    lastCommits: `query LastCommits($owner:String!, $name:String!, $at:String!, ${SLOTS.map(i => `$p${i}:String`).join(', ')}) {\n\
+      repository(owner:$owner, name:$name) { object(expression:$at) { ... on Commit {\n\
+        ${SLOTS.map(i => `f${i}: history(first:1, path:$p${i}) { nodes { oid committedDate messageHeadline url author { name user { login } } } }`).join('\\n        ')}\n\
+      } } }\n\
+    }`,\n\
   };\n\
   window.GH.queries = QUERIES;\n\
+\n\
+  // The last commit to touch each of up to 20 paths as of `ref`, as a Map from\n\
+  // path to { oid, committedDate, messageHeadline, url, author }. A path with no\n\
+  // commits is left out.\n\
+  proto.lastCommits = async function(paths, ref) {\n\
+    const [owner, name] = this.repo.split('/');\n\
+    const data = await this.graphql(QUERIES.lastCommits, { owner, name, at: ref, ...Object.fromEntries(paths.slice(0, SLOTS.length).map((p, i) => ['p' + i, p])) });\n\
+    const at = data?.repository?.object;\n\
+    if (!at) throw new Error('No commit at ' + ref);\n\
+    return new Map(paths.map((p, i) => [p, at['f' + i]?.nodes?.[0]]).filter(([, c]) => c));\n\
+  };\n\
 \n\
   // Match by repository and number, never by array position. GitHub can\n\
   // return partial data. Leave incomplete lists to the existing REST read.\n\
@@ -15544,7 +15442,9 @@ window.copy.text = (text) => {\n\
       const seg = u.hash.replace(/^#/, '').split('&')[0];\n\
       const at = seg.indexOf('=');\n\
       if (at < 1) return null;\n\
-      addr = parse(decodeURIComponent(seg.slice(at + 1)));\n\
+      let named = seg.slice(at + 1);\n\
+      try { named = decodeURIComponent(named); } catch (e) { /* a bare percent sign: the address as written */ }\n\
+      addr = parse(named);\n\
     }\n\
     if (!addr) return null;\n\
     const q = addr.path.indexOf('?');\n\
@@ -15576,8 +15476,7 @@ window.copy.text = (text) => {\n\
   // browsing, while a branch is invisible unless something points at it, and a\n\
   // consumer that forgets the ref reads the default branch and silently finds\n\
   // nothing. And writing into a branch presumes the branch exists: the Contents\n\
-  // API can PUT to an existing one, but creating a ref needs the Git Data API,\n\
-  // which this lib does not carry. A repo that wants transient bulk kept off\n\
+  // API can PUT to an existing one and creates none. A repo that wants transient bulk kept off\n\
   // its main history can still say so, by naming a ref.\n\
   //\n\
   // Returns { repo, ref, dir } or null when nothing is declared. `dir` is\n\
@@ -15770,7 +15669,7 @@ window.copy.text = (text) => {\n\
 //   loc        a Location-like { href, pathname, search } for the app's page\n\
 //   hub        the repo the app's own pages live in (DEFAULT_REPO)\n\
 //   appViews   the estate's declared app views, for a render link's slug\n\
-//   gesture    'drop' or 'paste'; a rule may apply to one only (RULES.gesture)\n\
+//   gesture    'drop' or 'paste': a dropped link with a #stage= stages\n\
 //   estate     the estate's repos (owner/name); a GitHub URL into one, or into\n\
 //              any mehrlander repo, opens in the app (the github rule)\n\
 //   branches   { 'owner/name': [branch names] } where the shell knows them,\n\
@@ -15799,20 +15698,19 @@ window.copy.text = (text) => {\n\
 (() => {\n\
   // THE RULES, IN ORDER. The first that answers wins, so a shape two rules\n\
   // could read goes to the earlier: a link to pages/session.html is a page\n\
-  // before it is a session id. `gesture` is which gesture a rule serves;\n\
-  // every rule serves both today, since a drop's link and a paste's text pass\n\
-  // through the same reading, and docs/routes-paste.csv's `gesture` column is\n\
-  // this field. `label` is the row's surface name there.\n\
+  // before it is a session id. A drop's link and a paste's text both pass\n\
+  // through every rule. `label` is the row's surface name in\n\
+  // docs/routes-paste.csv.\n\
   const RULES = [\n\
-    { id: 'document', gesture: 'both', label: 'App link: repository document' },\n\
-    { id: 'app-address', gesture: 'both', label: 'App link: app address' },\n\
-    { id: 'repo-page', gesture: 'both', label: 'App link: Web Tools page' },\n\
-    { id: 'toss-link', gesture: 'both', label: 'App link: toss link' },\n\
-    { id: 'repo-address', gesture: 'both', label: 'App link: repo address' },\n\
-    { id: 'github', gesture: 'both', label: 'App link: GitHub URL' },\n\
-    { id: 'session', gesture: 'both', label: 'App link: Claude session' },\n\
-    { id: 'branch', gesture: 'both', label: 'App link: branch address' },\n\
-    { id: 'short-id', gesture: 'both', label: 'App link: bare short id' },\n\
+    { id: 'document', label: 'App link: repository document' },\n\
+    { id: 'app-address', label: 'App link: app address' },\n\
+    { id: 'repo-page', label: 'App link: Web Tools page' },\n\
+    { id: 'toss-link', label: 'App link: toss link' },\n\
+    { id: 'repo-address', label: 'App link: repo address' },\n\
+    { id: 'github', label: 'App link: GitHub URL' },\n\
+    { id: 'session', label: 'App link: Claude session' },\n\
+    { id: 'branch', label: 'App link: branch address' },\n\
+    { id: 'short-id', label: 'App link: bare short id' },\n\
   ];\n\
 \n\
   // The link a `text/uri-list` carries: its first line that is not a comment.\n\
@@ -15959,6 +15857,7 @@ window.copy.text = (text) => {\n\
   // A ref is a pin, main reading as none, as in the document rule. GitHub\n\
   // writes a ref and a path with one slash between; splitRef finds the end.\n\
   const OWNER = 'mehrlander';\n\
+  const ours = (repo, ctx) => repo.split('/')[0] === OWNER || (ctx.estate || []).includes(repo);\n\
   // `names` is the repo's branch names where the shell knows them\n\
   // (ctx.branches): the longest that the segments start with is the ref, so\n\
   // docs/skills.naming splits where the branch ends. Without them, a\n\
@@ -15990,7 +15889,7 @@ window.copy.text = (text) => {\n\
     const segs = u.pathname.split('/').filter(Boolean);\n\
     if (segs.length < 2) return null;\n\
     const repo = segs[0] + '/' + segs[1];\n\
-    if (segs[0] !== OWNER && !(ctx.estate || []).includes(repo)) return null;\n\
+    if (!ours(repo, ctx)) return null;\n\
     const appHref = (q, frag = '') => {\n\
       const search = '?' + bare(new URLSearchParams(q));\n\
       return { kind: 'app', href: dirs(loc).appDir + search + (frag ? '#' + frag : ''), here: pin(search) === pin(loc.search) };\n\
@@ -16201,12 +16100,15 @@ window.copy.text = (text) => {\n\
   // ── branch ───────────────────────────────────────────────────────────────\n\
   // A GitHub tree URL, `repo@branch` (the repo full or short, never with a\n\
   // ':', which would make it an address), or a bare branch with an assistant\n\
-  // prefix (kits/assistant-mark.js). The repo is returned as written.\n\
-  function branch(text) {\n\
+  // prefix (kits/assistant-mark.js). The repo is returned as written. Under\n\
+  // resolve(), which passes ctx, a GitHub URL into another repo stages, as the\n\
+  // github rule says.\n\
+  function branch(text, ctx = null) {\n\
     const s = String(text || '').trim();\n\
     if (!s || /[\\r\\n]/.test(s)) return null;\n\
     const gm = s.match(/^https?:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/tree\\/(.+)$/i);\n\
-    if (gm) return { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
+    if (gm) return ctx && !ours(gm[1], ctx) ? null\n\
+      : { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
     const em = s.match(/^([\\w.-]+(?:\\/[\\w.-]+)?)@([^:]+)$/);\n\
     if (em) {\n\
       const name = em[2].replace(/[?#].*$/, '').replace(/\\/$/, '');\n\
@@ -16242,11 +16144,10 @@ window.copy.text = (text) => {\n\
       'repo-address': () => repoAddress(text),\n\
       'github': () => u ? github(u, loc, c) : null,\n\
       'session': () => session(text),\n\
-      'branch': () => branch(text),\n\
+      'branch': () => branch(text, c),\n\
       'short-id': () => shortId(text),\n\
     };\n\
     for (const r of RULES) {\n\
-      if (r.gesture !== 'both' && r.gesture !== c.gesture) continue;\n\
       const got = read[r.id]();\n\
       if (got) return { rule: r.id, ...got };\n\
     }\n\
@@ -16271,14 +16172,14 @@ window.copy.text = (text) => {\n\
   //   view   the short name of the destination ('Repos', 'Sessions',\n\
   //          'Branch page'), for a button that opens it, or ''\n\
   const KIND_OF_RULE = { 'app-address': 'app address', 'repo-page': 'page', 'toss-link': 'page', 'document': 'repository file' };\n\
-  // An app view's name as the header writes it, by its ?view= key.\n\
-  const VIEW_NAMES = {\n\
-    inquiries: 'Inquiries', tasks: 'Tasks', sessions: 'Sessions', branches: 'Branches', writes: 'Writes', chats: 'Chats',\n\
-    rendered: 'Rendered', 'token-usage': 'Token usage', state: 'State', tending: 'Tending', calls: 'Calls',\n\
-    docs: 'Context', context: 'Context', lists: 'Lists', repos: 'Repos', stage: 'Stage', tools: 'Content', search: 'Search',\n\
-    map: 'Map', program: 'Program', code: 'Code', pages: 'Pages', atlas: 'Atlas', config: 'Config', project: 'Project',\n\
-    here: 'This browser', public: 'Public', files: 'Files',\n\
-  };\n\
+  // An app view's name by its ?view= key: its label in docs/app-routes.csv,\n\
+  // listed here only where that is not the key with a capital.\n\
+  // link-route.test.mjs holds the two together.\n\
+  const VIEW_NAMES = { app: 'App view', docs: 'Context', here: 'This browser', public: 'Public browse', tools: 'Content', 'token-usage': 'Token usage' };\n\
+  // The ?view= keys a view had before, or its address still writes, by the key\n\
+  // the app opens for each (parseUrl in app/index.html).\n\
+  const OLD_VIEWS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
+  const viewKey = (v) => OLD_VIEWS[v] || v || '';\n\
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
   // { where, view } for an app address: the view it opens and its subject,\n\
   // read from the address's own keys. A framed page is named for its file\n\
@@ -16301,7 +16202,7 @@ window.copy.text = (text) => {\n\
       if (page === 'pages/branch.html' && f.get('gh')) return say(name + ' page', f.get('gh'));\n\
       return say(page.includes('/') ? name + ' page' : 'App view ' + name);\n\
     }\n\
-    const v = q.get('view') || '';\n\
+    const v = viewKey(q.get('view'));\n\
     if (!v) return q.get('repo') ? { where: 'Repository page, ' + q.get('repo'), view: 'Repository page' } : { where: 'Web Tools landing', view: '' };\n\
     const name = (VIEW_NAMES[v] || cap(v)) + ' view';\n\
     if (v === 'program') return say(name, cap(q.get('program')));\n\
@@ -16384,7 +16285,7 @@ window.copy.text = (text) => {\n\
     return a.openLinkRoute(r);\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch };\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey };\n\
 })();\n\
 ",
   "lib/kits/source-peek.js": "// source-peek.js — the hover card behind an exact-file GitHub jump-over.\n\
@@ -17176,19 +17077,13 @@ window.copy.text = (text) => {\n\
   // What it gives: a mechanical, unfalsifiable statement of WHAT KIND of call\n\
   // was made. A URL cannot lie about which endpoint it hit.\n\
   //\n\
-  // What it does NOT give: who made it. The endpoints are shared, heavily.\n\
-  // `contents/` is hit by gh.get (so every load() and read()), gh-fetch,\n\
-  // gh-store's WRITES, gh-transfer, and the config crawl. `commits` is hit by\n\
-  // branch-status's crawl, recentFiles, gh-fetch's history reads, and\n\
-  // the app's per-file sidebar lookup. So \"forty calls to commits\" does not\n\
-  // identify the crawl, and an earlier version of this comment claimed it did.\n\
+  // What it does NOT give: who made it. The endpoints are shared: `contents/`\n\
+  // is hit by every load() and read(), by gh-store's WRITES and by the config\n\
+  // crawl, so \"forty calls to commits\" does not identify a crawl.\n\
   //\n\
-  // Caller attribution needs the callers to tag themselves, and since\n\
-  // 2026-10-15 the work a page starts on its own does: it runs inside\n\
-  // window.__job (gh-boot.js), and a row that job made carries its id (jobRows\n\
-  // below). gh-boot.js also names the file that asked, from the stack, which\n\
-  // works because gh-api.js gives each loaded file a sourceURL. A row with\n\
-  // neither is reported by the view it went out under, not by a guessed owner.\n\
+  // Who made it comes from gh-boot.js: the job a call ran in (window.__job,\n\
+  // jobRows below), the file that asked, read from the stack, and the view on\n\
+  // screen.\n\
   //\n\
   // The method column is the axis that does separate something real, and it\n\
   // separates the thing that matters most: a write from a read.\n\
@@ -17220,9 +17115,6 @@ window.copy.text = (text) => {\n\
     return m ? m[1].toLowerCase() : '';\n\
   }\n\
 \n\
-  // { host, group, label } for one URL. `group` is the roll-up key, `label` its\n\
-  // human name. Anything unrecognized groups under its own hostname rather than\n\
-  // a catch-all, so a page pulling from somewhere unexpected says where.\n\
   // The repo a call was aimed at, pulled straight out of the URL. Free, and it\n\
   // is the axis that separates a crawl from browsing: an estate crawl touches\n\
   // many repos, browsing touches one. Null where the URL carries no repo, which\n\
@@ -17239,6 +17131,9 @@ window.copy.text = (text) => {\n\
     return null;\n\
   }\n\
 \n\
+  // { host, group, label } for one URL. `group` is the roll-up key, `label` its\n\
+  // human name. Anything unrecognized groups under its own hostname rather than\n\
+  // a catch-all, so a page pulling from somewhere unexpected says where.\n\
   function classify(url, entry) {\n\
     // A call carrying `via` was the loader fetching own code or data through\n\
     // gh.load()/read(). It hits the same contents/ endpoint as everything else,\n\
@@ -17387,7 +17282,7 @@ window.copy.text = (text) => {\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
       g.ms += num(e.ms);\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (e.status === 304) g.cached++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(c.group, g);\n\
@@ -17407,7 +17302,7 @@ window.copy.text = (text) => {\n\
       const g = by.get(key) || { repo: key, named: !!repo, calls: 0, wire: 0, unknown: 0, writes: 0, errors: 0 };\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(key, g);\n\
     }\n\
@@ -17425,7 +17320,7 @@ window.copy.text = (text) => {\n\
       wire: known.reduce((s, e) => s + e.wire, 0),\n\
       unknown: list.length - known.length,\n\
       ms: list.reduce((s, e) => s + num(e.ms), 0),\n\
-      errors: list.filter(e => e.error || (e.status && e.status >= 400)).length,\n\
+      errors: list.filter(isFailed).length,\n\
       writes: list.filter(isWrite).length,\n\
       slowest: list.reduce((m, e) => Math.max(m, num(e.ms)), 0),\n\
     };\n\
@@ -17492,7 +17387,7 @@ window.copy.text = (text) => {\n\
     g.calls++;\n\
     if (isWrite(e)) g.writes++;\n\
     if (e.hidden) g.hiddenCalls++;\n\
-    if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+    if (isFailed(e)) g.errors++;\n\
     if (typeof e.wire === 'number') { g.wire += e.wire; if (e.hidden) g.hiddenWire += e.wire; } else g.unknown++;\n\
   }\n\
 \n\
@@ -17631,16 +17526,10 @@ window.copy.text = (text) => {\n\
     }\n\
     return bins;\n\
   }\n\
-  // Bins older than `o.keep` milliseconds go, and the callers of bins older\n\
-  // than `o.callersKeep`, where given: both stores align to the longest range\n\
-  // they serve (7 days for hours and callers).\n\
+  // Bins older than `o.keep` milliseconds go.\n\
   function pruneBins(bins, now, o = {}) {\n\
     const oldest = binKey(now - o.keep, o.step, o.offset);\n\
     for (const k of Object.keys(bins)) if (k < oldest) delete bins[k];\n\
-    if (o.callersKeep) {\n\
-      const cut = binKey(now - o.callersKeep, o.step, o.offset);\n\
-      for (const k of Object.keys(bins)) if (k < cut && bins[k].callers) delete bins[k].callers;\n\
-    }\n\
     return bins;\n\
   }\n\
   // The by-caller table's ranges, each read from the store that holds it.\n\
@@ -17651,7 +17540,6 @@ window.copy.text = (text) => {\n\
     { key: 'week', label: '7 days', store: 'hours', step: 60, minutes: 7 * 24 * 60 },\n\
     { key: 'hour', label: '1 hour', store: 'quarters', step: 15, minutes: 60 },\n\
   ];\n\
-  const CALLERS_KEEP = (7 * 24 + 1) * 60 * MIN;\n\
   // The callers of a range, busiest first: { who, calls, n304, failed }.\n\
   function callerRows(bins, now, rangeKey, offset = 0) {\n\
     const r = CALLER_RANGES.find(x => x.key === rangeKey) || CALLER_RANGES[0];\n\
@@ -17704,13 +17592,15 @@ window.copy.text = (text) => {\n\
       out.push({ kind: 'failing', key: 'failing ' + first.n, n: streak, caller: callers.join(', '),\n\
         detail: streak + ' failed in a row, last ' + (last.error ? 'no answer' : last.status) });\n\
     }\n\
-    const base = o.baseline || 0;\n\
-    if (recent.length >= TRIPWIRES.burst.n && recent.length >= TRIPWIRES.burst.times * base) {\n\
+    // The baseline counts the calls GitHub's hourly limit does, so these are\n\
+    // the same ones.\n\
+    const base = o.baseline || 0, core = recent.filter(isCoreCall);\n\
+    if (core.length >= TRIPWIRES.burst.n && core.length >= TRIPWIRES.burst.times * base) {\n\
       const tally = {};\n\
-      for (const e of recent) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
+      for (const e of core) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
       const top = Object.entries(tally).sort((a, b) => b[1] - a[1]);\n\
-      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: recent.length, caller: top[0][0],\n\
-        detail: recent.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
+      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: core.length, caller: top[0][0],\n\
+        detail: core.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
           top.slice(0, 3).map(([c, n]) => c + ' ' + n).join(', ') });\n\
     }\n\
     return out;\n\
@@ -17769,9 +17659,8 @@ window.copy.text = (text) => {\n\
     return [1, 2, 5, 10].map(m => m * p).find(m => m >= v);\n\
   }\n\
   // Where a range's axis is marked, as bar indexes: `line` on a boundary the\n\
-  // reader keeps time by (midnight, or a Monday for a month), `label` where\n\
-  // the axis is named. A day is named every `every` hours; a week names each\n\
-  // day at its midnight; a month names each Monday.\n\
+  // reader keeps time by (midnight), `label` where the axis is named. A day is\n\
+  // named every `every` hours; a week names each day at its midnight.\n\
   function axisMarks(bars, range, every = 3) {\n\
     const marks = [];\n\
     bars.forEach((b, i) => {\n\
@@ -17779,13 +17668,28 @@ window.copy.text = (text) => {\n\
       const midnight = h === 0 && m === 0;\n\
       if (range.key === 'day') {\n\
         if (m === 0 && h % every === 0) marks.push({ i, t: b.t0, line: midnight, label: 'hour' });\n\
-      } else if (range.key === 'week') {\n\
-        if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
-      } else if (midnight && d.getDay() === 1) {\n\
-        marks.push({ i, t: b.t0, line: true, label: 'date' });\n\
-      }\n\
+      } else if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
     });\n\
     return marks;\n\
+  }\n\
+\n\
+  // What one reader of a tab's ledger has not seen, each row once and settled.\n\
+  // `at` is what the reader got last time: `after`, the highest `n` it has looked\n\
+  // at, and `pending`, the `n`s it left waiting. A call still in flight is passed\n\
+  // over and given once it settles, so one slow call holds back nothing behind\n\
+  // it, or as it is once it has waited `stale` ms. `lost` counts the rows trimmed\n\
+  // from the ledger (gh-boot.js caps it at 400) before they were looked at.\n\
+  // Returns { rows, after, pending, lost }.\n\
+  function settled(ledger, at, now, stale = 120000) {\n\
+    const { after = 0, pending = [] } = at || {}, list = ledger || [];\n\
+    const waiting = new Set(pending), rows = [], left = [];\n\
+    let last = after;\n\
+    for (const e of list) {\n\
+      if (!(e.n > after) && !waiting.has(e.n)) continue;\n\
+      last = Math.max(last, e.n);\n\
+      if (!e.status && !e.error && now - e.t < stale) left.push(e.n); else rows.push(e);\n\
+    }\n\
+    return { rows, after: last, pending: left, lost: list.length && list[0].n > after + 1 ? list[0].n - after - 1 : 0 };\n\
   }\n\
 \n\
   // The ledger rows behind one of jobRows' rows, newest first.\n\
@@ -17801,9 +17705,9 @@ window.copy.text = (text) => {\n\
   // how many of them went out while it was hidden, and how many a job claimed.\n\
   // Calls and bytes come from the running totals; the hidden and claimed\n\
   // shares can only be read off rows still in the ledger, so they say so.\n\
-  // `errors` (the running total) splits, over the rows held, into `notFound`,\n\
-  // a 404, which is usually the app checking for a file a repo does not keep,\n\
-  // and `failed`, everything else: another status of 400 or more, or no answer.\n\
+  // A 404 is `notFound`, usually the app checking for a file a repo does not\n\
+  // keep. An error (`errors`, `failed`) is another status of 400 or more, or no\n\
+  // answer.\n\
   function isNotFound(e) { return !e.error && e.status === 404; }\n\
   function isFailed(e) { return !!e.error || (e.status >= 400 && e.status !== 404); }\n\
   function tabTotals(totals, entries, jobs) {\n\
@@ -17936,9 +17840,9 @@ window.copy.text = (text) => {\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
     summary, storageRows,\n\
-    jobOutcome, jobRows, rowCalls, tabTotals, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
+    jobOutcome, jobRows, rowCalls, tabTotals, settled, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
-    CALLER_CAP, CALLER_RANGES, CALLERS_KEEP, isApi, callerOf, callerRows,\n\
+    CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
     counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
 \n\
@@ -18425,25 +18329,25 @@ window.copy.text = (text) => {\n\
     return { repo, glyph: glyph || NEUTRAL, declared: !!(glyph || own), weight, tone, mark: own || drawnRef(repo) };\n\
   }\n\
 \n\
-  // A file, read once per repo@ref:path for the page's life. A value is\n\
-  // { src, ink } for a drawable SVG and null for anything else.\n\
-  const FILES = new Map();\n\
-  function readSvg(ref) {\n\
-    const key = ref.repo + '@' + ref.ref + ':' + ref.path;\n\
-    if (!FILES.has(key)) {\n\
-      FILES.set(key, (async () => {\n\
-        try {\n\
-          if (!window.GH) return null;\n\
-          // No ref named means the page's selection decides (refs=, ?use= for\n\
-          // the hub), and main where it names none, so a preview link can pin\n\
-          // the branch that changes a mark.\n\
-          const g = new window.GH({ token: window.TOKEN || '', repo: ref.repo, ...(ref.ref ? { ref: ref.ref } : {}) });\n\
-          return drawable((await g.get(ref.path)).text);\n\
-        } catch { return null; }\n\
-      })());\n\
-    }\n\
-    return FILES.get(key);\n\
+  // A file's text, read once per repository, ref and path for the page's life,\n\
+  // through `make`; null where there is no such file. One that could not be\n\
+  // read is null too, noted as `why`, and asked for again.\n\
+  let missed = 0;\n\
+  async function once(map, key, { repo, ref, path }, make, why) {\n\
+    if (!window.GH) return null;\n\
+    try {\n\
+      return await window.GH.once(map, key, async () => {\n\
+        // No ref named means the page's selection decides (refs=, ?use= for\n\
+        // the hub), and main where it names none, so a preview link can pin\n\
+        // the branch that changes a mark.\n\
+        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path));\n\
+        return file && make(file.text);\n\
+      });\n\
+    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
+  // { src, ink } for a drawable SVG, and null for anything else.\n\
+  const FILES = new Map();\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
   // An SVG document whose root is <svg>, or nothing. `ink` is a file that\n\
   // paints with currentColor, which the page then colours.\n\
   function drawable(text) {\n\
@@ -18465,26 +18369,20 @@ window.copy.text = (text) => {\n\
   // the hub's drawn mark, which is public. null when nothing draws: no glyph\n\
   // declared and no file read, so the caller counts it rather than drawing a\n\
   // neutral glyph for it.\n\
-  const MANIFESTS = new Map(), CONFIGS = new Map();\n\
-  // The parsed manifest, once per repository, or null where it has none. One\n\
-  // that could not be read is null too, noted, and asked for again.\n\
-  async function manifest(repo) {\n\
-    try {\n\
-      return await window.GH.once(CONFIGS, repo, async () => {\n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo }).get('.web-tools.json'));\n\
-        return file && JSON.parse(file.text);\n\
-      });\n\
-    } catch (e) { window.__note?.(e, { where: 'kits/repo-mark.js', why: repo + ' is drawn without its manifest' }); return null; }\n\
-  }\n\
+  // Where a read failed, the mark drawn without it stands for a minute: long\n\
+  // enough that a redraw does not ask again, and then the next one does.\n\
+  const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
   function of(repo) {\n\
-    if (!MANIFESTS.has(repo)) {\n\
-      MANIFESTS.set(repo, (async () => {\n\
-        const cfg = await manifest(repo);\n\
-        const l = await load(spec(cfg, repo));\n\
-        return l.declared || l.svg ? l : null;\n\
-      })());\n\
-    }\n\
-    return MANIFESTS.get(repo);\n\
+    const hit = MARKS.get(repo);\n\
+    if (hit && Date.now() < hit.until) return hit.p;\n\
+    const own = { until: Infinity }, before = missed;\n\
+    MARKS.set(repo, own);\n\
+    return own.p = (async () => {\n\
+      const l = await load(spec(await manifest(repo), repo));\n\
+      if (missed > before) own.until = Date.now() + RETRY_MS;\n\
+      return l.declared || l.svg ? l : null;\n\
+    })();\n\
   }\n\
 \n\
   function html(s, o = {}) {\n\
@@ -18513,7 +18411,7 @@ window.copy.text = (text) => {\n\
   window.RepoMark = { spec, load, of, manifest, html, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
 })();\n\
 ",
-  "lib/kits/console.js": "// kits/console.js — console retention + filter + subscribe layer.\n\
+  "lib/kits/console.js": "// kits/console.js — console retention + subscribe layer.\n\
 //\n\
 // gh-api.js already hooks console.{log,warn,error,info} at module top to\n\
 // push pre-stringified lines onto window.__consoleLogs (it stays minimal\n\
@@ -18524,9 +18422,8 @@ window.copy.text = (text) => {\n\
 //   console.subscribe(fn)        replays existing history, then streams new\n\
 //                                entries; returns an unsubscribe fn. A\n\
 //                                clear() delivers a sentinel { clear: true }.\n\
-//   console.filter({level,text}) query helper over history\n\
 //   console.clear()              also clears retained history + signals subs\n\
-//   window.consoleKit            { history, subscribe, filter, cap, truncated }\n\
+//   window.consoleKit            { history, subscribe, cap, truncated }\n\
 //\n\
 // History keeps the newest 1000 entries (consoleKit.cap). Each entry dropped\n\
 // past the cap adds one to consoleKit.truncated; clear() resets it to 0.\n\
@@ -18586,7 +18483,7 @@ window.copy.text = (text) => {\n\
   const downstreamTable = console.table || console.log;\n\
   console.table = (data, columns) => {\n\
     const args = columns === undefined ? [data] : [data, columns];\n\
-    record('table', args, { kind: 'table', table: { data, columns } });\n\
+    record('table', args, { kind: 'table' });\n\
     return downstreamTable.apply(console, args);\n\
   };\n\
 \n\
@@ -18618,19 +18515,11 @@ window.copy.text = (text) => {\n\
     return () => subs.delete(fn);\n\
   };\n\
 \n\
-  console.filter = ({ level, text } = {}) => {\n\
-    const t = text ? text.toLowerCase() : '';\n\
-    return history.filter(e =>\n\
-      (!level || e.level === level) &&\n\
-      (!t || (e.msg || '').toLowerCase().includes(t)));\n\
-  };\n\
-\n\
   Object.defineProperty(console, 'history', { get: () => history, configurable: true });\n\
 \n\
   window.consoleKit = {\n\
     history,\n\
     subscribe: console.subscribe,\n\
-    filter: console.filter,\n\
     cap: CAP,\n\
     get truncated() { return truncated; }\n\
   };\n\
@@ -18650,8 +18539,8 @@ window.copy.text = (text) => {\n\
 // web-tools-private.\n\
 //\n\
 //   declare(id, {     (a view's route key, or page/<name> for pages/<name>.html)\n\
-//     search:  { kind: 'filter'|'find'|'query'|'none', prefix: [...], seed, inline,\n\
-//                title, icon, sub, go(S, q), seeds },\n\
+//     search:  { kind: 'filter'|'find'|'query'|'none', prefix: [...], inline,\n\
+//                title, icon, sub, go(S) },\n\
 //     refresh: [{ label, kind, run, last?, default? }],\n\
 //     model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }] }\n\
 //              or { default?, tabs: [{ tab, label?, shape, row, key, sources }] },\n\
@@ -23334,8 +23223,7 @@ if (boot) {\n\
 // are. Nothing is assembled from run inputs, and a document is matched by its\n\
 // text. A passage's history is not in the collection: kits/md-history.js reads\n\
 // it from git and consults this kit only for the variants of each earlier\n\
-// text. (A third file, revisions.jsonl, carried eight git-derived edges from\n\
-// 2026-09-22 until the same day's History rebuild retired it.)\n\
+// text.\n\
 //\n\
 //   TextCollection.load(gh, { fresh, quiet })           -> index\n\
 //   TextCollection.view(index, idOrVariant)             -> { id, from, to, author, purpose, proposals }\n\
@@ -23357,7 +23245,6 @@ if (boot) {\n\
 // A proposal is the one row that names a file, and one surface applies it:\n\
 // Dictate's file mode with &proposed, one confirmed card at a time.\n\
 (() => {\n\
-  const SCHEMA = 'text-collection/v1';\n\
   const PATHS = {\n\
     passages: 'projects/text/passages.jsonl',\n\
     variants: 'projects/text/variants.jsonl',\n\
@@ -23369,6 +23256,7 @@ if (boot) {\n\
   const PURPOSE_COLUMNS = ['purpose', 'kind', 'prompt', 'gloss'];\n\
   const SCOPE_WARNING = 'Retained variants are prior work on the same string, not recommendations for this selection.';\n\
   const loads = new Map();\n\
+  let nthLoad = 0;\n\
   const authScopes = new Map();\n\
   let nextAuthScope = 1;\n\
 \n\
@@ -23436,38 +23324,11 @@ if (boot) {\n\
     return rows;\n\
   }\n\
 \n\
-  // RFC 4180 as Python's csv module writes it: quoted fields may hold commas,\n\
-  // doubled quotes and newlines.\n\
-  function parseCsv(text) {\n\
-    const rows = [];\n\
-    let row = [], field = '', quoted = false;\n\
-    const s = String(text ?? '');\n\
-    for (let i = 0; i < s.length; i++) {\n\
-      const c = s[i];\n\
-      if (quoted) {\n\
-        if (c === '\"' && s[i + 1] === '\"') { field += '\"'; i++; }\n\
-        else if (c === '\"') quoted = false;\n\
-        else field += c;\n\
-      }\n\
-      else if (c === '\"') quoted = true;\n\
-      else if (c === ',') { row.push(field); field = ''; }\n\
-      else if (c === '\\n' || c === '\\r') {\n\
-        if (c === '\\r' && s[i + 1] === '\\n') i++;\n\
-        row.push(field); field = '';\n\
-        if (row.some(v => v !== '')) rows.push(row);\n\
-        row = [];\n\
-      }\n\
-      else field += c;\n\
-    }\n\
-    row.push(field);\n\
-    if (row.some(v => v !== '')) rows.push(row);\n\
-    return rows;\n\
-  }\n\
-\n\
   // Definitions are advisory, so a bad file or row costs its definitions and\n\
   // a warning, never the collection.\n\
   function parsePurposes(text, warnings) {\n\
-    const [header, ...rows] = parseCsv(text);\n\
+    if (!window.Csv) { warnings.push('kits/csv.js did not load; no definitions are shown'); return {}; }\n\
+    const [header, ...rows] = window.Csv.cells(text);\n\
     if (!header || PURPOSE_COLUMNS.some((col, i) => header[i] !== col)) {\n\
       warnings.push(`${PATHS.purposes}: the header is not ${PURPOSE_COLUMNS.join(',')}; no definitions are shown`);\n\
       return {};\n\
@@ -23484,15 +23345,10 @@ if (boot) {\n\
     return out;\n\
   }\n\
 \n\
-  const fileMeta = (meta = {}, path) => ({\n\
-    path, sha: String(meta.sha || ''), size: Number.isFinite(meta.size) ? meta.size : null, url: meta.url || '',\n\
-  });\n\
-\n\
   // ── Build ─────────────────────────────────────────────────────────────────\n\
-  // `files` carries the JSONL texts under `passages`, `variants` and\n\
-  // `proposals`; `metadata` the contents-API facts for each. Proposals may be\n\
-  // absent, which reads as none: the file is newer than the other two.\n\
-  async function build({ files, metadata = {}, repo = '', ref = 'main', warnings: carried = [] }) {\n\
+  // `files` carries each file's text under its name in PATHS. All but the\n\
+  // passages and the variants may be absent, which reads as none.\n\
+  async function build({ files, warnings: carried = [] }) {\n\
     const warnings = [...carried];\n\
     for (const role of ['passages', 'variants']) {\n\
       if (typeof files?.[role] !== 'string') throw new Error(`TextCollection is missing ${role}: ${PATHS[role]}`);\n\
@@ -23507,20 +23363,19 @@ if (boot) {\n\
       if (row.id in passages) throw new Error(`${PATHS.passages} repeats passage ${row.id}`);\n\
       passages[row.id] = row.text;\n\
     }\n\
-    const variantPath = metadata.variants?.path || PATHS.variants;\n\
     const variants = [];\n\
     const seen = new Set();\n\
     const byAuthor = {};\n\
     const byPurpose = {};\n\
-    for (const row of parseJsonl(files.variants, variantPath)) {\n\
+    for (const row of parseJsonl(files.variants, PATHS.variants)) {\n\
       const { from, to, author, purpose } = row || {};\n\
-      if (!(from in passages) || !(to in passages)) throw new Error(`${variantPath} names a passage the collection does not hold`);\n\
-      if (from === to) throw new Error(`${variantPath} offers a passage as its own variant`);\n\
+      if (!(from in passages) || !(to in passages)) throw new Error(`${PATHS.variants} names a passage the collection does not hold`);\n\
+      if (from === to) throw new Error(`${PATHS.variants} offers a passage as its own variant`);\n\
       if (typeof author !== 'string' || !author || typeof purpose !== 'string' || !purpose) {\n\
-        throw new Error(`${variantPath} has a variant without an author or a purpose`);\n\
+        throw new Error(`${PATHS.variants} has a variant without an author or a purpose`);\n\
       }\n\
       const variant = { id: await variantId({ from, to, author, purpose }), from, to, author, purpose };\n\
-      if (seen.has(variant.id)) throw new Error(`${variantPath} repeats variant ${variant.id}`);\n\
+      if (seen.has(variant.id)) throw new Error(`${PATHS.variants} repeats variant ${variant.id}`);\n\
       seen.add(variant.id);\n\
       variants.push(variant);\n\
       byAuthor[author] = (byAuthor[author] || 0) + 1;\n\
@@ -23567,27 +23422,20 @@ if (boot) {\n\
     }\n\
     // Occurrences are a snapshot another tool writes, read softly: a file that\n\
     // does not parse leaves every variant without an `at` and says so.\n\
-    let occurrences = null, occurrenceCommits = {};\n\
+    let occurrences = null;\n\
     if (typeof files.occurrences === 'string') {\n\
       try {\n\
         const snap = JSON.parse(files.occurrences);\n\
         occurrences = snap && typeof snap.at === 'object' ? snap.at : {};\n\
-        occurrenceCommits = snap?.commits || {};\n\
       } catch (error) { warnings.push(`${PATHS.occurrences} is not JSON; no occurrences are shown`); }\n\
     }\n\
     return {\n\
-      schema: SCHEMA,\n\
-      repo,\n\
-      ref,\n\
-      sources: Object.fromEntries(Object.keys(PATHS).map(role =>\n\
-        [role, fileMeta(metadata[role], metadata[role]?.path || PATHS[role])])),\n\
       passages,\n\
       variants,\n\
       proposals,\n\
       purposes,\n\
       reviews,\n\
       occurrences,\n\
-      occurrenceCommits,\n\
       warnings,\n\
       summary: {\n\
         passages: Object.keys(passages).length,\n\
@@ -23744,8 +23592,7 @@ if (boot) {\n\
     if (!gh || typeof gh.get !== 'function') throw new Error('TextCollection.load requires a GH client');\n\
     const key = loadKey(gh, quiet);\n\
     const held = loads.get(key);\n\
-    if (fresh) loads.delete(key);\n\
-    else if (held) {\n\
+    if (held && !fresh) {\n\
       // A rejection is HELD, not dropped. The FAB re-reads on every scan, so\n\
       // deleting it meant a fresh failing request per selection change, which\n\
       // spends the anonymous rate limit on a page a reader leaves open. It is\n\
@@ -23773,43 +23620,34 @@ if (boot) {\n\
       wrapped.cause = error;\n\
       return wrapped;\n\
     };\n\
-    const promise = (async () => {\n\
-      const read = (path) => gh.get(path, readOptions).catch(error => { throw unavailable(error); });\n\
-      // Proposals are read softly: any failure there, 404 or otherwise, leaves\n\
-      // the collection readable with no proposals, and only a non-404 is worth\n\
-      // a warning.\n\
-      const soft = (path) => read(path).then(file => ({ file }), error => ({ error }));\n\
-      const [passages, variants, proposalRead, purposeRead, reviewRead, occurrenceRead] = await Promise.all([\n\
-        read(PATHS.passages), read(PATHS.variants), soft(PATHS.proposals), soft(PATHS.purposes),\n\
-        soft(PATHS.reviews), soft(PATHS.occurrences),\n\
+    const read = (path) => gh.get(path, readOptions).catch(error => { throw unavailable(error); });\n\
+    const run = async () => {\n\
+      // All but the first two are read softly: a file that is not there reads as\n\
+      // none, and one that could not be read leaves its part out, with a warning.\n\
+      const files = {}, warnings = [];\n\
+      const soft = async (role, shown) => {\n\
+        try { files[role] = (await read(PATHS[role])).text; }\n\
+        catch (error) { if (error.status !== 404) warnings.push(`${PATHS[role]} could not be read (${error.message}); no ${shown} are shown`); }\n\
+      };\n\
+      await Promise.all([\n\
+        ...['passages', 'variants'].map(async (role) => { files[role] = (await read(PATHS[role])).text; }),\n\
+        soft('proposals', 'proposals'), soft('purposes', 'definitions'), soft('reviews', 'reviews'), soft('occurrences', 'occurrences'),\n\
+        !window.Csv && Promise.resolve(window.gh?.load?.('kits/csv.js')).catch(() => {}),   // parsePurposes says so\n\
       ]);\n\
-      const proposals = proposalRead.file || null;\n\
-      const files = { passages: passages.text, variants: variants.text };\n\
-      const metadata = { passages, variants };\n\
-      const warnings = [];\n\
-      if (proposals) { files.proposals = proposals.text; metadata.proposals = proposals; }\n\
-      else if (proposalRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.proposals} could not be read (${proposalRead.error?.message || 'unknown error'}); no proposals are shown`);\n\
-      }\n\
-      // Purposes are read the same soft way, and for the same reason.\n\
-      if (purposeRead.file) { files.purposes = purposeRead.file.text; metadata.purposes = purposeRead.file; }\n\
-      else if (purposeRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.purposes} could not be read (${purposeRead.error?.message || 'unknown error'}); no definitions are shown`);\n\
-      }\n\
-      if (reviewRead.file) { files.reviews = reviewRead.file.text; metadata.reviews = reviewRead.file; }\n\
-      else if (reviewRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.reviews} could not be read (${reviewRead.error?.message || 'unknown error'}); no reviews are shown`);\n\
-      }\n\
-      if (occurrenceRead.file) { files.occurrences = occurrenceRead.file.text; metadata.occurrences = occurrenceRead.file; }\n\
-      else if (occurrenceRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.occurrences} could not be read (${occurrenceRead.error?.message || 'unknown error'}); no occurrences are shown`);\n\
-      }\n\
-      return build({ files, metadata, repo: gh.repo || '', ref: refOf(gh), warnings });\n\
-    })();\n\
-    const entry = { promise, failedAt: 0 };\n\
-    loads.set(key, entry);\n\
-    try { return await promise; }\n\
-    catch (error) {\n\
+      const index = await build({ files, warnings });\n\
+      for (const w of index.warnings) window.__note?.(new Error(w), { where: 'kits/text-collection.js', why: 'Part of the Text collection is not shown' });\n\
+      return index;\n\
+    };\n\
+    const promise = window.__job ? window.__job('Text collection', { cause: 'arrival' }, run) : run();\n\
+    // A fresh read takes the held copy's place once it has answered, so one that\n\
+    // fails leaves the copy in hand.\n\
+    const entry = { promise, failedAt: 0, n: ++nthLoad };\n\
+    if (!held || held.failedAt) loads.set(key, entry);\n\
+    try {\n\
+      const index = await promise;\n\
+      if (!(loads.get(key)?.n > entry.n)) loads.set(key, entry);\n\
+      return index;\n\
+    } catch (error) {\n\
       if (loads.get(key) === entry) entry.failedAt = Date.now();\n\
       throw error;\n\
     }\n\
@@ -23828,7 +23666,6 @@ if (boot) {\n\
   }\n\
 \n\
   const api = {\n\
-    SCHEMA,\n\
     PATHS,\n\
     SCOPE_WARNING,\n\
     // How long a failed read is remembered, mirroring GH.MEMO_MS: the same\n\
@@ -29103,12 +28940,14 @@ if (boot) {\n\
   // the murmur3 finalizer so a window's minimum is not biased by the combination.\n\
   // A print is a run's hash cut to BITS.\n\
   const cutPrint = (h) => h >>> (32 - PRINTS.BITS);\n\
+  // FNV-1a over a string's characters, unsigned.\n\
+  const wordHash = (w) => {\n\
+    let h = 0x811c9dc5;\n\
+    for (let i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
+    return h >>> 0;\n\
+  };\n\
   function printRuns(words) {\n\
-    const wh = words.map((w) => {\n\
-      let h = 0x811c9dc5;\n\
-      for (let i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
-      return h >>> 0;\n\
-    });\n\
+    const wh = words.map(wordHash);\n\
     const out = [];\n\
     for (let i = 0; i + PRINTS.K <= wh.length; i++) {\n\
       let h = 0;\n\
@@ -29227,7 +29066,7 @@ if (boot) {\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
+    tokens, wordHash, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -29425,13 +29264,8 @@ if (boot) {\n\
   // A file's terms, by its kind.\n\
   const termsOf = (kind, text) => window.SessionIndex.tokens(kind === 'html' ? htmlText(text) : text);\n\
 \n\
-  const fnv = (s) => {\n\
-    let h = 0x811c9dc5;\n\
-    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
-    return h >>> 0;\n\
-  };\n\
   const bucketsFor = (docs, postings = 0) => Math.max(1, Math.ceil(docs / BUCKET_DOCS), Math.ceil(postings / BUCKET_POSTINGS));\n\
-  const bucketOf = (path, n) => fnv(path) % n;\n\
+  const bucketOf = (path, n) => window.SessionIndex.wordHash(path) % n;\n\
   const shardPath = (repo, k, group = 'prose') => SHARD_DIR + '/' + String(repo).replace('/', '.') + '.' + group + '.' + k + '.json';\n\
   // A shard path's group; '' for a shard written before the groups (RULES 1).\n\
   const groupOfShard = (p) => (/\\.(prose|code|data)\\.\\d+\\.json$/.exec(String(p || '')) || [])[1] || '';\n\

@@ -70,12 +70,12 @@ test('quick-find opens exactly the views the registry declares, and holds no tab
   assert.equal(find('zz:x'), 'new-view');
 });
 
-test('the app table declared before the registry loads is queued, not lost', () => {
-  const window = boot('lib/kits/app-views.js', 'lib/kits/view-declarations.js');
-  const usual = boot('lib/kits/view-declarations.js', 'lib/kits/app-views.js');
-  const ids = w => [...w.ViewDeclarations.prefixed().map(v => v.id)];
-  assert.ok(ids(window).length);
-  assert.deepEqual(ids(window), ids(usual));
+test('a view declared before the registry loads is queued, not lost, and the app\'s table joins it', () => {
+  const { window } = makeWindow();
+  window.__viewDeclarationQueue = [['early', { search: { kind: 'filter', prefix: ['early'] } }]];
+  runLib(window, 'lib/kits/view-declarations.js', 'lib/kits/app-views.js');
+  const ids = [...window.ViewDeclarations.prefixed().map(v => v.id)];
+  assert.ok(ids.includes('early') && ids.includes('sessions'), ids.join());
 });
 
 test('a second declare merges search and refresh; a second load keeps both', () => {
