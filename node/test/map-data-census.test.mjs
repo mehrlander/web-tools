@@ -57,6 +57,7 @@ const failed = new Set(), asked = [];
 let heldHub = null;
 window.GH = class {
   static FRESH = { cache: 'no-store' };
+  static refFor(repo){ return repo === hub ? 'codex/census-preview' : ''; }
   constructor(opts){ this.opts = opts; }
   async get(file, opts){
     asked.push({ ...this.opts, path: file, cache: opts?.cache });
@@ -155,7 +156,7 @@ test('the Refresh control discovers declarations added to the config cache', asy
   delete manifests['mehrlander/drive-relative'];
   manifests['mehrlander/new'] = { estate: true, data: { census: censusPath } };
   contents['mehrlander/new'] = census();
-  const refresh = [...el.querySelectorAll('button')].find(b => b.getAttribute('@click')?.startsWith('loadDataCensus(true)'));
+  const refresh = [...el.querySelectorAll('button')].find(b => b.getAttribute('x-text')?.includes("'Refresh'"));
   assert.ok(refresh);
   const before = asked.length;
   refresh.click();

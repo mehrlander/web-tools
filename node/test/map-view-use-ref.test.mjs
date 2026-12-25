@@ -30,6 +30,7 @@ const asked = [];
 const fileFor = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 window.TOKEN = 'ignored-in-test';
 window.GH = class {
+  static refFor(){ return BRANCH; }
   constructor(opts) { this.opts = opts; }
   async get(p) {
     asked.push({ repo: this.opts.repo, ref: this.opts.ref, path: p });

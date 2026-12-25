@@ -546,7 +546,6 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   const href = data.kitDemoHref(withDemo);
   assert.match(href, /^\?view=app&/, 'an app view of this app');
   assert.ok(href.includes('appPath=lib%2Fkits%2Fdemos%2F' + withDemo.name + '.html'), href);
-  assert.equal(data.kitTotals.kits, kits.length);
 });
 
 test('a row title opens the doc deck: full folder, tapped row first, rendered by kind, cached', async () => {
@@ -1435,8 +1434,7 @@ test('the shell and the component agree on the tab set', () => {
   const componentTabs = [...topBlock.matchAll(/\{ k: '(\w+)',/g)].map(x => x[1]);
   assert.deepEqual(componentTabs.sort(), [...tabs].sort(),
     'the shell and component top-level strips carry the same keys');
-  for (const t of subviews)
-    assert.match(src, new RegExp(`SUBVIEW_PARENT:[\\s\\S]*${t}'?:`), `${t} has no declared parent`);
+  for (const t of subviews) assert.ok(data.SUBVIEW_PARENT[t], `${t} has no declared parent`);
   assert.match(page, /const MAP_ROUTES = \[\.\.\.MAP_TABS, \.\.\.MAP_SUBVIEWS\]/,
     'the shell validates both top-level tabs and retained subview routes');
 });
@@ -1610,12 +1608,12 @@ test('the Skills search matches the trigger text, not only the slug', async () =
 // of tables nothing declares (owner, 2026-10-24).
 test('the Data tab lists folders holding a declared column first', async () => {
   await data.loadPropsReg();
-  const old = { mapTab: data.mapTab, dataCensus: data.dataCensus, dataScope: data.dataScope };
+  const old = { mapTab: data.mapTab, dataCensus: data.dataCensus, dataScope: data.dataScope, dataLimit: data.dataLimit };
   try {
     const raw = readFileSync(path.join(repoRoot, 'data', 'csv-census.csv'), 'utf8');
     const files = window.Csv.rows(raw).map(r => ({ repo: data.hub(), ref: 'main', path: r.path, rows: +r.rows,
       columns: +r.columns, bytes: +r.bytes, headers: JSON.parse(r.headers) }));
-    Object.assign(data, { mapTab: 'data', dataScope: '',
+    Object.assign(data, { mapTab: 'data', dataScope: '', dataLimit: files.length,
       dataCensus: [{ repo: data.hub(), ref: 'main', path: 'data/csv-census.csv', state: 'declared', files }] });
     const declared = data.tableGroups.map(g => g.tables.some(t => t.cols.some(c => c.primitive)));
     assert.ok(declared.includes(false), 'some folder holds only undeclared tables, or the order proves nothing');

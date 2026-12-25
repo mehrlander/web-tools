@@ -78,6 +78,7 @@ window.GH = class {
     if (p === 'docs/registries.csv') return { text: propsRegCsv };
     if (p === 'docs/properties.csv') return { text: propsDeclCsv };
     if (p === 'docs/vocabularies.csv') return { text: propsVocabCsv };
+    if (p === 'docs/text-fields.csv') return { text: readFileSync(path.join(repoRoot, p), 'utf8') };
     if (p === 'archive/skills/archive.csv') return { text: archiveCsv };
     if (p === 'pages/pages.csv') return { text: pagesCsv };
     if (p === 'docs/upstream-skills.csv') return { text: upstreamCsv };
@@ -114,6 +115,7 @@ test('a blank growth declaration is no declaration, and a padded one is trimmed'
   configs.repos['mehrlander/padded'] = { config: { estate: true, growth: ' data/g.json ' } };
   try {
     data.estateGrowth = null;
+    window.WorkDeclarations.dropConfigsShare();
     await data.loadEstateGrowth();
     const rows = [...data.estateGrowth];
     assert.ok(!rows.some(g => g.repo === 'mehrlander/blank'), 'an empty string is not a payload');
@@ -140,7 +142,7 @@ test('the hub needs no ?src= and no token; every other corpus is addressed', () 
   data.selectGrowthRepo('mehrlander/home');
   assert.equal(data.growthUrl,
     '../pages/doc-growth.html?src=mehrlander/home:data/doc-growth.json');
-  assert.equal(data.growthSeen, true, 'selecting a corpus arms the frame');
+  assert.equal(data.growthSubject.repo, 'mehrlander/home', 'the picked repository is the one read');
 });
 
 test('the payload source follows the selection rather than always naming the hub', () => {
@@ -155,7 +157,7 @@ test('the payload source follows the selection rather than always naming the hub
 
 test('the chart loads the selected repo\'s payload, not the hub\'s', async () => {
   const Real = window.GH, was = window.DocGrowth;
-  window.DocGrowth = { join() {}, rank: () => [], KINDS: [] };
+  window.DocGrowth = { join: d => d, rank: () => [], KINDS: [] };
   window.GH = class extends Real {
     async get(p) {
       if (!/doc-growth/.test(p)) return super.get(p);
@@ -285,7 +287,7 @@ test('a skill demo comes from the pages catalog and opens as an app view', async
   await data.loadSkillExtras();
   assert.ok(data.skillDemo('caveman'), 'the catalog lists skills/caveman/demo.html');
   assert.equal(data.skillDemo('tasks'), '', 'no demo, no badge');
-  const q = new URLSearchParams(data.skillDemoHref('caveman').slice(1));
+  const q = new URLSearchParams(data.hubAppHref(data.skillDemoPath('caveman'), 'caveman').slice(1));
   assert.equal(q.get('view'), 'app');
   assert.equal(q.get('appPath'), 'skills/caveman/demo.html');
 });

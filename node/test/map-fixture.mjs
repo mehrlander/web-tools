@@ -79,7 +79,8 @@ export async function mountMap(window, Alpine) {
   // Standing equipment after repo-address, as in gh-boot: setOwner reads its
   // placement rule (LinkRoute.place).
   new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8'))();
-  new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/work-declarations.js'), 'utf8'))();
+  for (const kit of ['work-declarations', 'doc-kinds', 'source-peek', 'guide-render', 'md-doc'])
+    new window.Function(readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))();
   loadMap(window);
   Alpine.start();
   await tick(3);
