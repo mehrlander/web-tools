@@ -483,7 +483,7 @@ land.test.mjs
 last-write.test.mjs
   load 1
 lenovo-map-kit.test.mjs
-  alpine 2, github 2, layout 1, load 2, wait 12
+  alpine 2, github 2, layout 1, wait 12
 link-referent.test.mjs
 link-route.test.mjs
 linked-swiper.test.mjs
