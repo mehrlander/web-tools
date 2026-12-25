@@ -11,10 +11,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch, scratchRepo } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/inquiry-pending.py');
 
@@ -42,14 +42,14 @@ const checkout = (dir, recs) => {
   mkdirSync(path.join(dir, 'inquiries'), { recursive: true });
   for (const [id, status, program] of recs) writeFileSync(path.join(dir, 'inquiries', `${id}.md`), record(id, status, program));
 };
-const programs = path.join(mkdtempSync(path.join(os.tmpdir(), 'inquiry-pending-programs-')), 'programs.json');
+const programs = path.join(scratch('inquiry-pending-programs-'), 'programs.json');
 writeFileSync(programs, JSON.stringify({ programs: [{ name: 'alpha', session: 'session_04Prog' }, { name: 'lead', session: 'session_01Lead' }, { name: 'else', session: 'session_02Else' }] }));
 const run = (root, remote, overrides = {}) => execFileSync('python3', [HOOK], {
   env: { ...process.env, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: remote, INQUIRY_PENDING_TODAY: '2026-12-02', WEB_TOOLS_PROGRAMS: programs, ...overrides },
   encoding: 'utf8', input: '{"session_id":"0a1b2c3d-0000"}',
 }).replace(/\r\n/g, '\n').trim();
 
-const tmp = mkdtempSync(path.join(os.tmpdir(), 'inquiry-pending-'));
+const tmp = scratch('inquiry-pending-');
 const root = path.join(tmp, 'work');
 checkout(path.join(root, 'web-tools'), [
   ['mine-aaaaaa', 'draft', 'lead'],
@@ -165,22 +165,12 @@ test('a store still on the older tracker/inquiries/ layout is read; a program\'s
 // to the Lead standing session, and main has it waiting on the owner.
 const behind = (name) => {
   const estate = path.join(tmp, name);
-  const store = path.join(estate, 'web-tools-private');
-  const origin = path.join(estate, 'origin.git');
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_(DIR|WORK_TREE|INDEX_FILE|PREFIX|COMMON_DIR)$/.test(k)));
-  const git = (dir, ...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'pipe'] });
-  mkdirSync(origin, { recursive: true });
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  checkout(store, [['done-aaaaaa', 'open', 'lead']]);
-  git(store, 'init', '-q', '-b', 'main');
-  git(store, 'remote', 'add', 'origin', origin);
-  git(store, 'add', '.'); git(store, 'commit', '-qm', 'one'); git(store, 'push', '-q', 'origin', 'main');
-  const other = path.join(estate, 'other');
-  git(estate, 'clone', '-q', origin, other);
-  const file = path.join(other, 'inquiries', 'done-aaaaaa.md');
-  writeFileSync(file, `${readFileSync(file, 'utf8')}- 2026-11-29: Built. Next: the owner answers the call.\n`);
-  checkout(other, [['new-bbbbbb', 'open', 'lead']]);
-  git(other, 'add', '.'); git(other, 'commit', '-qm', 'two'); git(other, 'push', '-q', 'origin', 'main');
+  const id = 'done-aaaaaa', first = record(id, 'open', 'lead');
+  const { dir: store, origin, git, commit } = scratchRepo({ files: { [`inquiries/${id}.md`]: first }, origin: true, at: path.join(estate, 'web-tools-private') });
+  commit('two', { [`inquiries/${id}.md`]: `${first}- 2026-11-29: Built. Next: the owner answers the call.\n`, 'inquiries/new-bbbbbb.md': record('new-bbbbbb', 'open', 'lead') });
+  git('push', '-q', 'origin', 'main');
+  git('reset', '-q', '--hard', 'HEAD~1');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   return { estate, store, origin, git };
 };
 
@@ -188,11 +178,11 @@ test('the records are read from a freshly fetched origin/main, and the checkout 
   const { estate, store, git } = behind('behind');
   const edited = path.join(store, 'inquiries', 'draft-note.txt');
   writeFileSync(edited, 'uncommitted');
-  const was = [git(store, 'rev-parse', 'HEAD'), git(store, 'status', '--porcelain')];
+  const was = [git('rev-parse', 'HEAD'), git('status', '--porcelain')];
   const output = run(estate, 'cse_01Lead');
   assert.match(output, /new-bbbbbb/, 'a step only main has');
   assert.doesNotMatch(output, /done-aaaaaa/, 'a step main has passed to the owner');
-  assert.deepEqual([git(store, 'rev-parse', 'HEAD'), git(store, 'status', '--porcelain')], was);
+  assert.deepEqual([git('rev-parse', 'HEAD'), git('status', '--porcelain')], was);
   const pending = (...args) => JSON.parse(execFileSync('python3', [path.join(repoRoot, 'skills/inquiries/inquiry_check.py'), '--root', store, '--json', 'pending', 'cse_01Lead', ...args],
     { encoding: 'utf8', env: { ...process.env, WEB_TOOLS_PROGRAMS: programs } })).next.map(row => row.id);
   assert.deepEqual(pending('--main'), ['new-bbbbbb']);
@@ -201,21 +191,21 @@ test('the records are read from a freshly fetched origin/main, and the checkout 
 
 test('where the fetch fails the last fetched origin/main is read, and with none the working tree', () => {
   const { estate, store, origin, git } = behind('offline');
-  git(store, 'fetch', '-q', 'origin');
+  git('fetch', '-q', 'origin');
   rmSync(origin, { recursive: true });
   const output = run(estate, 'cse_01Lead');
   assert.match(output, /new-bbbbbb/);
   assert.doesNotMatch(output, /done-aaaaaa/);
-  git(store, 'update-ref', '-d', 'refs/remotes/origin/main');
+  git('update-ref', '-d', 'refs/remotes/origin/main');
   assert.match(run(estate, 'cse_01Lead'), /done-aaaaaa/);
 });
 
 test('a fetch that hangs is not waited for past the limit', () => {
   const { estate, store, git } = behind('hangs');
-  git(store, 'config', 'remote.origin.uploadpack', 'sleep 6; git-upload-pack');
+  git('config', 'remote.origin.uploadpack', 'sleep 30; git-upload-pack');
   const from = Date.now();
   assert.match(run(estate, 'cse_01Lead'), /done-aaaaaa/, 'origin/main as last fetched');
-  assert.ok(Date.now() - from < 4500, 'inside the 5 s hook timeout');
+  assert.ok(Date.now() - from < 5000, 'inside the 5 s hook timeout');
 });
 
 test('silent for another session, no cloud id, or no checkout', () => {

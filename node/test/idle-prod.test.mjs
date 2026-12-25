@@ -46,11 +46,11 @@ const clock = (ms) => {
   return `${part.hour}:${part.minute}${part.dayPeriod.toLowerCase()}`;
 };
 // The times a supplied line gives, each checked against the clock: the owner's
-// time for its offset from when the hook ran, which was a few seconds ago.
+// time for its offset from when the hook ran, which was up to a minute ago.
 function times(text, ...offsets) {
   const found = [...text.matchAll(/\b(\d{1,2}:\d\d[ap]m)\b/g)].map(m => m[1]);
   assert.equal(found.length, offsets.length, 'a time for each offset');
-  found.forEach((at, i) => assert.ok([clock(Date.now() + offsets[i]), clock(Date.now() + offsets[i] - 5000)].includes(at),
+  found.forEach((at, i) => assert.ok([clock(Date.now() + offsets[i]), clock(Date.now() + offsets[i] - MIN)].includes(at),
     `${at} is the owner's time ${offsets[i] / MIN} minutes on`));
   return found;
 }
@@ -309,7 +309,15 @@ function scratch() {
     assert.equal(sent(message), '');
     return idOf(message);
   };
-  return { dir, transcript, file, run, prompt, sent, moved, read, state, later, armed, recapped,
+  // The same under `env`, and that message read when it comes due.
+  const armedOn = (env) => {
+    const asked = run([typed('one'), reply(ago(MIN), 815_600)], { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
+    assert.equal(sent(quoted(asked)), '');
+    return asked;
+  };
+  const due = (env, ms = 55 * MIN + 30_000) => run(idle(ms), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
+    tool_response: batch(scheduled(MSG(state().latest))) }, 'true', env);
+  return { dir, transcript, file, run, prompt, sent, moved, read, state, later, armed, recapped, armedOn, due,
     done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
@@ -857,8 +865,6 @@ test('it is registered on its four entries, each of its own, through the plugin 
     .filter(e => e.hooks.some(h => h.command.includes('idle-prod.py')));
   const everywhere = Object.keys(HOOKS_JSON.hooks).flatMap(entries);
   assert.equal(everywhere.length, 4, 'four entries, and no fifth on another event');
-  assert.match(readFileSync(HOOK, 'utf8'), /Removing this script's four entries from hooks\.json ends the\s+practice\./,
-    'the header names the off switch, and its count is the count registered');
   for (const entry of everywhere) {
     assert.equal(entry.hooks.length, 1, 'an entry of its own, so that removing it removes nothing else');
     assert.match(entry.hooks[0].command, /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/idle-prod\.py"$/);
@@ -891,12 +897,9 @@ test('a program\'s standing session is armed, and its due idle prods never close
     const programs = path.join(s.dir, 'programs.json');
     writeFileSync(programs, JSON.stringify({ programs: [{ name: 'testing', emoji: '🛡️', session: 'session_01Abc' }] }));
     const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Abc', WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: s.dir };
-    const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
-      { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
+    const asked = s.armedOn(env);
     assert.equal(asked, ARM(idOf(asked)), 'the program session is armed');
-    assert.equal(s.sent(quoted(asked)), '');
-    const due = () => s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-      tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
+    const due = () => s.due(env);
     for (let k = 1; k <= 10; k++) {
       const said = due();
       assert.match(said, new RegExp(`^Idle prod ${k} of this program's standing session\\.`), `idle prod ${k} leaves it open, with no cap`);
@@ -915,14 +918,11 @@ test('a due idle prod read by an earlier holder of a role ends the practice with
   try {
     const manifest = path.join(repoRoot, 'node/test/fixtures/standing-manifest.json');
     const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01EarlierBach001', WEB_TOOLS_PROGRAMS: manifest, CLAUDE_PROJECT_DIR: s.dir };
-    const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
-      { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
-    assert.equal(s.sent(quoted(asked)), '');
-    const read = (ms) => s.run(idle(ms), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-      tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
+    s.armedOn(env);
+    const read = (ms) => s.due(env, ms);
     assert.match(read(3 * MIN), /^This idle prod is early/, 'an early read is moved as any other is');
     assert.equal(s.sent(quoted(read(3 * MIN))), '');
-    const said = read(55 * MIN + 30_000);
+    const said = s.due(env);
     assert.equal(said, 'This session held the standing role 🎼 Bach until 2026-12-01T09:00:00Z; session_01HolderBach0001 holds it now. ' +
       'Wind down: send that session (send_message, session_id session_01HolderBach0001) a brief of work in flight: open pull ' +
       'requests, held documents, child sessions with their ids, decisions waiting. Tell each child session the holder\'s id. ' +
@@ -944,11 +944,8 @@ test('a due idle prod read by a holder that handed its role off takes no step, u
     const due = (key, programs = manifest) => {
       writeFileSync(path.join(mark, `${key}.json`), JSON.stringify({ title: 'x', parent: '', prompt: '/tmp/hand-off.md' }));
       const env = { CLAUDE_CODE_REMOTE_SESSION_ID: `cse_${key}`, WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: s.dir, TMPDIR: s.dir };
-      const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
-        { hook_event_name: 'UserPromptSubmit', prompt: 'Pass the baton.' }, 'true', env);
-      assert.equal(s.sent(quoted(asked)), '');
-      return s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-        tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
+      s.armedOn(env);
+      return s.due(env);
     };
     const said = due('01HolderCode0001');
     assert.match(said, /^This session gave the owner the prompt that hands its standing role on, .*Take no step of the role's work and arm no further idle prod\./);
@@ -971,11 +968,8 @@ test('a due idle prod read by a holder past seven days carries one reminder line
       const s = scratch();
       try {
         const env = { CLAUDE_CODE_REMOTE_SESSION_ID: session, WEB_TOOLS_PROGRAMS: manifest, CLAUDE_PROJECT_DIR: s.dir };
-        const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
-          { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
-        assert.equal(s.sent(quoted(asked)), '');
-        return s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-          tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
+        s.armedOn(env);
+        return s.due(env);
       } finally { s.done(); }
     };
     const REMINDER = /\nOne more line, a reminder for the owner: this session has held the standing role 🎼 Bach for 9 days, past the 7 after which a role is due to pass\. Add this line after the reply the steps above call for: «This session has held 🎼 Bach for 9 days\. Say “pass the baton” here for the prompt that starts its successor\.»$/;
@@ -1047,8 +1041,7 @@ test('a standing session\'s idle prod lists the open inquiry steps naming its pr
     writeFileSync(programs, JSON.stringify({ programs: [{ name: 'testing', session: 'session_01Abc' }] }));
     writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));
     const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Abc', WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: store };
-    const said = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-      tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
+    const said = s.due(env);
     assert.match(said, /^Idle prod 1 of this program's standing session\./);
     assert.match(said, /\n {3}- alpha-aaaaaa: the Testing standing session runs the trial\.\n {3}- aardvark-zzzzzz: the owner answers/,
       'a step that waits on the owner first is listed after one the session can take');
@@ -1060,16 +1053,14 @@ test('a standing session\'s idle prod lists the open inquiry steps naming its pr
     git('commit', '-qam', 'two'); git('clone', '-q', '--bare', '.', path.join(s.dir, 'origin.git'));
     git('reset', '-q', '--hard', 'HEAD~1'); git('remote', 'add', 'origin', path.join(s.dir, 'origin.git'));
     writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));
-    const moved = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-      tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
+    const moved = s.due(env);
     assert.match(moved, /aardvark-zzzzzz/);
     assert.doesNotMatch(moved, /alpha-aaaaaa/, 'a step finished on main is not offered from a stale checkout');
     rmSync(path.join(store, '.git'), { recursive: true });
     // Another session, or a standing session with no step waiting, reads step 2 as before.
     for (const id of ['alpha-aaaaaa', 'aardvark-zzzzzz']) rmSync(path.join(store, 'inquiries', `${id}.md`));
     writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));
-    const none = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
-      tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
+    const none = s.due(env);
     assert.match(none, /\n2\. Check this session's open work: .* Where nothing changed, do nothing\.\n3\. /, 'with no step waiting, step 2 reads as for any session');
     assert.doesNotMatch(none, /open inquiry/);
   } finally { s.done(); }

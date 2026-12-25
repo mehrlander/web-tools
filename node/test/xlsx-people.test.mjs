@@ -15,11 +15,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import jsdomPkg from 'jsdom';
 import { loadKit } from './bootstrap.mjs';
-
-const { JSDOM } = jsdomPkg;
-globalThis.DOMParser = new JSDOM('').window.DOMParser;
+import { str, num, row, sheet, rels, workbook, withParts } from './xlsx-parts.mjs';
 
 const w = {};
 loadKit('xlsx', { window: w });
@@ -39,11 +36,6 @@ const LISTS = XlsxPeople.makeLists(
   ['grace', 'june', 'mark', 'job', 'smith', 'young', 'class', 'fair', 'start', 'member', 'services',
    'budget', 'office', 'period', 'total', 'administration', 'central', 'reception', 'unit', 'contact', 'team'],
 );
-
-const str = (ref, t) => `<c r="${ref}" t="inlineStr"><is><t>${t}</t></is></c>`;
-const num = (ref, v) => `<c r="${ref}"><v>${v}</v></c>`;
-const row = (r, cells) => `<row r="${r}">${cells.join('')}</row>`;
-const sheet = (rows) => `<?xml version="1.0"?><worksheet xmlns="ws"><sheetData>${rows.join('')}</sheetData></worksheet>`;
 
 // Cover is a form; Staff a table; Totals carries the near-misses.
 const COVER = sheet([
@@ -68,20 +60,9 @@ const TOTALS = sheet([
 ]);
 
 const parts = () => [
-  ['[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="ct"/>'],
-  ['xl/workbook.xml', `<?xml version="1.0"?><workbook xmlns="wb" xmlns:r="rel"><sheets>
-    <sheet name="Cover" sheetId="1" r:id="rId1"/><sheet name="Staff" sheetId="2" r:id="rId2"/>
-    <sheet name="Totals" sheetId="3" r:id="rId3"/></sheets></workbook>`],
-  ['xl/_rels/workbook.xml.rels', `<?xml version="1.0"?><Relationships xmlns="rel">
-    <Relationship Id="rId1" Type=".../worksheet" Target="worksheets/sheet1.xml"/>
-    <Relationship Id="rId2" Type=".../worksheet" Target="worksheets/sheet2.xml"/>
-    <Relationship Id="rId3" Type=".../worksheet" Target="worksheets/sheet3.xml"/></Relationships>`],
-  ['xl/worksheets/sheet1.xml', COVER],
-  ['xl/worksheets/sheet2.xml', STAFF],
-  ['xl/worksheets/sheet3.xml', TOTALS],
+  ...workbook({ Cover: COVER, Staff: STAFF, Totals: TOTALS }),
   // openpyxl's path for a comments part, not Excel's comments1.xml.
-  ['xl/worksheets/_rels/sheet2.xml.rels', `<?xml version="1.0"?><Relationships xmlns="rel">
-    <Relationship Id="rId1" Type=".../comments" Target="../comments/comment1.xml"/></Relationships>`],
+  ['xl/worksheets/_rels/sheet2.xml.rels', rels([['rId1', 'comments', '../comments/comment1.xml']])],
   ['xl/comments/comment1.xml', `<?xml version="1.0"?><comments xmlns="cm"><authors><author>Jordan Ellis</author></authors>
     <commentList><comment ref="B3" authorId="0"><text><t>Confirm start date</t></text></comment></commentList></comments>`],
   ['docProps/core.xml', `<?xml version="1.0"?><cp:coreProperties xmlns:cp="cp" xmlns:dc="dc">
@@ -90,11 +71,10 @@ const parts = () => [
 
 // Totals also gets a comment that names someone and two validation rules: a
 // prompt, and a choice list written into the rule.
-const noted = () => parts().map(([p, x]) => p !== 'xl/worksheets/sheet3.xml' ? [p, x] : [p, x.replace('</worksheet>',
+const noted = () => withParts(parts(), { 'xl/worksheets/sheet3.xml': TOTALS.replace('</worksheet>',
   '<dataValidations count="2"><dataValidation type="whole" sqref="B2:B9" promptTitle="Total" prompt="Ask Rachel Kim before changing this"/>'
-  + '<dataValidation type="list" sqref="C2" promptTitle="Reviewer"><formula1>"Budget Office,Thomas Reed"</formula1></dataValidation></dataValidations></worksheet>')]).concat([
-  ['xl/worksheets/_rels/sheet3.xml.rels', `<?xml version="1.0"?><Relationships xmlns="rel">
-    <Relationship Id="rId1" Type=".../comments" Target="../comments/comment2.xml"/></Relationships>`],
+  + '<dataValidation type="list" sqref="C2" promptTitle="Reviewer"><formula1>"Budget Office,Thomas Reed"</formula1></dataValidation></dataValidations></worksheet>') }).concat([
+  ['xl/worksheets/_rels/sheet3.xml.rels', rels([['rId1', 'comments', '../comments/comment2.xml']])],
   ['xl/comments/comment2.xml', `<?xml version="1.0"?><comments xmlns="cm"><authors><author>Jordan Ellis</author></authors>
     <commentList><comment ref="A2" authorId="0"><text><t>ask Maria Lopez</t></text></comment></commentList></comments>`],
 ]);

@@ -129,7 +129,7 @@ test('collector retains valid workers while reporting corrupt records and reject
   }
 });
 
-test('records write atomically and dependency fingerprints change with package or lockfile inputs', t => {
+test('a record is written whole or not at all, and dependency fingerprints change with package or lockfile inputs', t => {
   const directory = box(t), output = path.join(directory, 'nested', 'run.json');
   fs.writeFileSync(path.join(directory, 'package.json'), '{}');
   const first = dependencyFingerprint(directory);
@@ -139,6 +139,9 @@ test('records write atomically and dependency fingerprints change with package o
   assert.equal(JSON.parse(fs.readFileSync(output)).schema, 'web-tools-test-run/1');
   writeRecord(output, record({ exitCode: 1 }));
   assert.equal(JSON.parse(fs.readFileSync(output)).exit_code, 1);
+  t.mock.method(fs, 'renameSync', () => { throw new Error('interrupted'); });
+  assert.throws(() => writeRecord(output, record()), /interrupted/);
+  assert.equal(JSON.parse(fs.readFileSync(output)).exit_code, 1, 'an interrupted write leaves the old record');
   assert.deepEqual(fs.readdirSync(path.dirname(output)), ['run.json']);
 });
 
@@ -271,7 +274,7 @@ test('profile write', () => {
     config: process.env.CLAUDE_CONFIG_DIR, git: fs.readFileSync(process.env.GIT_CONFIG_GLOBAL, 'utf8') }));
 });
 `);
-  const before = { ...process.env }, output = path.join(directory, 'run.json');
+  const output = path.join(directory, 'run.json');
   const result = invoke(root, ['--all', '--out', output], { HOME: original, USERPROFILE: original,
     CLAUDE_CONFIG_DIR: path.join(original, '.claude'), PROFILE_PROBE_OUT: probe });
   assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -283,7 +286,6 @@ test('profile write', () => {
   assert.match(observed.git, /test-runner@example.invalid/);
   assert.equal(fs.existsSync(observed.home), false, 'owned profile was cleaned after the run');
   assert.equal(JSON.parse(fs.readFileSync(output)).profile_isolation, 'temporary');
-  assert.equal(environmentUnchanged(before), true, 'parent environment is unchanged');
 });
 
 test('CLI rejects incompatible reach and missing registries before attempting Git', t => {

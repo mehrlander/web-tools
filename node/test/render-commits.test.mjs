@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { resolveCdn } from '../render/cdn.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { scratchRepo } from './scratch-git.mjs';
 
 const API = 'https://api.github.com/repos/mehrlander/web-tools/commits';
 const R = (url) => resolveCdn(url, repoRoot);
@@ -24,8 +25,11 @@ test('a commit list is answered offline, main meaning the checkout', () => {
 });
 
 test('a path filter returns that file\'s last commit', () => {
-  const want = spawnSync('git', ['-C', repoRoot, 'log', '-n', '1', '--format=%H', 'HEAD', '--', 'package.json'], { encoding: 'utf8' }).stdout.trim();
-  const list = JSON.parse(R(API + '?sha=main&path=package.json&per_page=1').body);
+  // A repository of its own, since CI's checkout has one commit.
+  const repo = scratchRepo({ files: { 'a.md': '1', 'b.md': '1' } });
+  const want = repo.commit('change a', { 'a.md': '2' });
+  repo.commit('change b', { 'b.md': '2' });
+  const list = JSON.parse(resolveCdn(API + '?sha=main&path=a.md&per_page=1', repo.dir).body);
   assert.deepEqual(list.map(c => c.sha), [want]);
 });
 

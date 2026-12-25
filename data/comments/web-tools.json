@@ -113542,7 +113542,8 @@
 "browser-driven checks are still inventoried even though they omit `.test.`;",
 "a check the suite never runs is exactly the kind of thing that goes quietly",
 "stale. The CommonJS preload only normalizes host command spellings before",
-"those inventoried tests load."
+"those inventoried tests load.",
+"One name a line, in order, so two branches adding a helper seldom conflict."
 ],[],[]],
 
 ["comment",[
@@ -134634,6 +134635,8 @@
 "and doc-release.py, the old name, forwarding to it."
 ],[],[]],
 
+["comment","A checkout of main with a bare origin beside it, <at>.git.",[],[]],
+
 ["comment","A decision line as the Props view writes it, committed to the store's main.",[],[]],
 
 ["comment","Every hold names a matter; these tests start one each time.",[],[]],
@@ -134657,7 +134660,10 @@
 
 ["comment","Close marks released and logs the closure decision.",[],[]],
 
-["comment","A hold drafted, critic-passed and held, as SKILL.md's Review runs it.",[],[]],
+["comment",[
+"A hold drafted, critic-passed and held, as SKILL.md's Review runs it, with a",
+"line on each edit where there are several."
+],[],[]],
 
 ["comment","hold --about replaces the draft's, and close carries it on.",[],[]],
 
@@ -134700,8 +134706,6 @@
 "Driven over a fake GH; no network."
 ],[],[]],
 
-["comment","GH.decode, as gh-api.js answers it: the contents API's base64 as UTF-8.",[],[]],
-
 ["comment",[
 "A flat repo: path -> text. Blob shas are derived from the text, so a changed",
 "file gets a new blob and an unchanged one keeps its own."
@@ -134737,9 +134741,18 @@
 ],[],[]],
 
 ["comment",[
-"Stale files are allowed; a table in which nothing can be checked is not a",
-"table this lens should be reading."
+"Stale files are allowed, however many; a table in which nothing can be",
+"checked is not a table this lens should be reading."
 ],[],[]],
+
+["comment",[
+"The Themes part without the Map around it, reading this repository's files,",
+"with `more` files beside them."
+],[],[]],
+
+["comment","own way: it reads this checkout's own files, whole",[],[]],
+
+["comment","A card cuts a passage by UTF-16 offset, as the check above does.",[],[]],
 
 ["comment",[
 "data/doc-overlap/gold-set/gold.csv — the hand-labelled sample that scores the",
@@ -134805,7 +134818,7 @@
 ],[],[]],
 
 ["comment",[
-"* A sandbox: o/r.git as origin with `seed` on main, cloned to `work`; each",
+"* A sandbox: o/r.git as origin with `seed` on main, checked out at `work`; each",
 "entry of `staged` is a branch pushed with its files; `calls` and",
 "`releases` go into a store beside the clone; `prs` sets each staged branch's pull request state",
 "for the fake gh."
@@ -134910,7 +134923,7 @@
 
 ["comment",[
 "A cut: main still holds `from`, so a `to` that is only `from` shortened",
-"has not landed."
+"has not landed, however long it is."
 ],[],[]],
 
 ["comment","The Docs view's held items are doc-release records (kits/doc-releases.js).",[],[]],
@@ -135336,7 +135349,7 @@
 "hands files to the host by dispatching a bubbling `drop-file` event; these",
 "tests drive the accept/size gates and the emit path without real files by",
 "feeding synthetic File-like objects (arrayBuffer() + size + name + type).",
-"Not covered here (needs real pixels/gestures): drag hover visuals, the",
+"Not covered here (needs real pixels/gestures): how a hover looks, the",
 "native paste event, the file dialog."
 ],[],[]],
 
@@ -135369,7 +135382,8 @@
 
 ["comment",[
 "Stub GH whose read methods return canned data; get() throws for a missing",
-"path so per-file error isolation can be exercised."
+"path so per-file error isolation can be exercised. `asked` holds what each",
+"client was made with."
 ],[],[]],
 
 ["comment",[
@@ -141810,7 +141824,11 @@
 "Run in Node's own realm against the real gh-boot.js, as view-jobs.test.mjs is,",
 "since V8's async frames, which name the running job, do not cross into jsdom's.",
 "The pane that shows the record: traffic-failures.test.mjs."
-],[],[]]
+],[],[]],
+
+["comment","A class, since gh-boot wraps these methods on the loader's prototype.",[],[]],
+
+["comment","Before gh-boot there is no __note, so every caller has to ask for it.",[],[]]
 ]],
 ["node/test/fake-browser.mjs",[
 ["header",[
@@ -142176,6 +142194,8 @@
 "The menu is the KIT's, because placing it is the half only the kit can",
 "answer: it hangs inside the header's stacking context, above the track."
 ],[],[]],
+
+["comment","A mark at `at`, a header ending at 56, and a menu 224 wide wherever it is put.",[],[]],
 
 ["comment",[
 "PLACED BY MEASUREMENT, not by a fixed side. right-0 and top-full were",
@@ -142553,11 +142573,7 @@
 "opens are decided by what the file IS, which only the card knows."
 ],[],[]],
 
-["comment",[
-"THE CONDITION, not the rendered display. A card still loading hides its row",
-"anyway, so reading style alone passed whether or not `hosted` was in the",
-"expression: the mutation that dropped it was silent (2026-09-07)."
-],[],[]],
+["comment","Read once the card has loaded: one still loading hides its row anyway.",[],[]],
 
 ["comment",[
 "What the host reads instead. Not a copy of the markup: the host places",
@@ -142764,6 +142780,8 @@
 "so it follows the comparison. Only a card asked for it counts."
 ],[],[]],
 
+["comment","Asked for when it is mounted, the count follows the base without a call.",[],[]],
+
 ["comment",[
 "A host's own reading: pages/walkthrough.html puts its summary of a file in",
 "the row beside the file and the comparisons, so the card is the whole view."
@@ -142850,7 +142868,9 @@
 "Local records, as the Lenovo captures them: a Codex one, an Antigravity one",
 "whose prompts are wrapped, and a Codex helper run, whose prompts are not the",
 "owner's. They start before --since and end after it."
-],[],[]]
+],[],[]],
+
+["comment","Its own words, so only the session and the time can tie it to the ask.",[],[]]
 ]],
 ["node/test/fixtures/full-app.html",[
 ["comment",[
@@ -143288,6 +143308,8 @@
 "message and the rate figure as fields. `fail` is set per test."
 ],[],[]],
 
+["comment","The whole list is held in kept-files.test.mjs.",[],[]],
+
 ["comment",[
 "Asserted through the listener rather than by matching the source. Three",
 "regexes stood here, and one of them pinned `e.key !== 'ghToken'`, so closing",
@@ -143319,7 +143341,9 @@
 
 ["comment","Blobs larger than BLOB_CACHE_MAX_BYTES bypass _blobCache.",[],[]],
 
-["comment","LRU capacity caps retained entries at BLOB_CACHE_CAP.",[],[]]
+["comment","LRU capacity caps retained entries at BLOB_CACHE_CAP.",[],[]],
+
+["comment","the oldest held, now the newest",[],[]]
 ]],
 ["node/test/gh-boot-look.test.mjs",[
 ["header",[
@@ -143342,9 +143366,11 @@
 "against every page here that boots through lib/entry.js."
 ],[],[]],
 
+["comment","The whole of gh-boot.js, run on a page whose loads and reads are recorded.",[],[]],
+
 ["comment","`run`, or a pre-build whose files carry no comments would leave each to the network.",[],[]],
 
-["comment","The whole of gh-boot.js, run on a page whose loads and reads are recorded.",[],[]]
+["comment","The boot also takes look links.",[],[]]
 ]],
 ["node/test/gh-boot-pageboot.test.mjs",[
 ["header",[
@@ -143477,7 +143503,9 @@
 ["header",[
 "node/gh-traffic.mjs: request counting (2xx, 304, 4xx, GraphQL), rate-limit",
 "header capture, and ETag persistence across runs."
-],[],[]]
+],[],[]],
+
+["comment","by default, CI's own job summary",[],[]]
 ]],
 ["node/test/gh-transfer.test.mjs",[
 ["header",[
@@ -143485,8 +143513,7 @@
 "particular commitFiles, which lands a whole fileset as ONE commit through the",
 "Git Data API where copyTo makes one commit per file through the Contents API.",
 "",
-"The file had no test at all before this one, so getRaw, saveRaw, copyTo,",
-"createRef and createPull are covered here too. Each test runs the IIFE",
+"getRaw, saveRaw, copyTo, createRef and createPull are here too. Each test runs the IIFE",
 "against a minimal GH stub that records every request, then reads that log to",
 "prove the call SEQUENCE, which is the whole of what a Git Data write is: a",
 "blob per file, one tree over the branch's current one, one commit, one ref",
@@ -143551,11 +143578,10 @@
 "- safety bounds: corruption, truncation, path traversal, hash mismatch"
 ],[],[]],
 
-["comment","Helper to create a temporary git repo with commits and generate a thin bundle",[],[]],
-
-["comment","Commit 2: Head (adds file2, modifies large.txt slightly so it deltas against base)",[],[]],
-
-["comment","Create thin bundle: base..head",[],[]],
+["comment",[
+"A base commit, a head commit that adds file2 and changes large.txt enough to be",
+"packed as a delta, and the thin bundle between them."
+],[],[]],
 
 ["comment",[
 "Delta:",
@@ -143808,12 +143834,6 @@
 ],[],[]],
 
 ["comment",[
-"And the shape that failed is gone as a RULE, not merely supplemented. The",
-"regex is anchored to a line start because the comment above the rule quotes",
-"the retired selector on purpose, and a bare search finds that instead."
-],[],[]],
-
-["comment",[
 "Only the type scale and spacing differ; whatever decides legibility is in",
 "the base and cannot drift between the two surfaces."
 ],[],[]],
@@ -143844,7 +143864,7 @@
 
 ["comment","The link's own label is untouched (an anchor is already styled by being one).",[],[]],
 
-["comment","Text already inside <code> is not double-wrapped.",[],[]],
+["comment","Text already inside <code>, <pre> or a link is not wrapped again.",[],[]],
 
 ["comment",[
 "The stylesheet sizes a path chip relative to its context, not at the fixed",
@@ -143895,8 +143915,8 @@
 "panel leads with a New page whose unit is a page (PAGES_BODY in",
 "lib/kits/fab-new.js): its merged source is GitHub's search, never",
 "these lines; a line only rides under a page a pull request it cites",
-"changed, the pill counts the shown lines not yet acknowledged, and a",
-"right-click acknowledges through the New badge's review store. The week files live in",
+"changed, the pill shows no count of them, and a right-click acknowledges",
+"through the New badge's review store. The week files live in",
 "web-tools-private; where a checkout sits beside this one, each is checked",
 "too."
 ],[],[]],
@@ -144044,7 +144064,7 @@
 
 ["comment","Each is drawn main's side against the branch's.",[],[]],
 
-["comment","The branch's wording is the reading: main's opening is nowhere outside a change.",[],[]],
+["comment","Each change stands in place of what it draws: no part of its text is left beside it.",[],[]],
 
 ["comment","Elements and their text; the whitespace between blocks may move.",[],[]],
 
@@ -144181,7 +144201,9 @@
 ["comment",[
 "A page that leaves only on close costs one load to open; one that",
 "leaves at load or after its data costs at least the hop."
-],[],[]]
+],[],[]],
+
+["comment","show-repo.html is an old address: it draws nothing and forwards to the app.",[],[]]
 ]],
 ["node/test/hub-lists.test.mjs",[
 ["header",[
@@ -144260,7 +144282,7 @@
 
 ["comment",[
 "The times a supplied line gives, each checked against the clock: the owner's",
-"time for its offset from when the hook ran, which was a few seconds ago."
+"time for its offset from when the hook ran, which was up to a minute ago."
 ],[],[]],
 
 ["comment","── The texts, as the specification gives them ─────────────────────────────",[],[]],
@@ -144309,6 +144331,8 @@
 ["comment","The state as it would stand `ms` later: every time it holds, `ms` earlier.",[],[]],
 
 ["comment","Ask at an owner's prompt and send what was asked for: the id now pending.",[],[]],
+
+["comment","The same under `env`, and that message read when it comes due.",[],[]],
 
 ["comment","What the hook wrote is what the guard lets through and what the hook tracks.",[],[]],
 
@@ -144434,6 +144458,8 @@
 "(quiet), with no date to go stale."
 ],[],[]],
 
+["comment","An empty repository on main with its origin set, removed when the file ends.",[],[]],
+
 ["comment",[
 "The message is a real parameter, not decoration. Commits here are fully",
 "deterministic (fixed author, committer, and dates), so two commits with the",
@@ -144465,8 +144491,6 @@
 "Replaces the tracker outright. Appending would let one test's tasks inflate",
 "the next test's counts, which is the failure mode a shared fixture invites."
 ],[],[]],
-
-["comment","the shared fixture's commits carry no trailer",[],[]],
 
 ["comment",[
 "The regression this guards: reading a fixed window back from the tip runs",
@@ -144516,19 +144540,18 @@
 "or duplicated content. Raising the limit requires user approval."
 ],["CLAUDE.md","docs/WORKING-MANDATE.md","docs/QUALIFIED-WRITING.md"],["CONVENTIONS.md"]],
 
-["comment",[
-"1,461 words when set (2026-09-09); the ceiling sits a stretch of growth above",
-"that. The way under it is cutting, not moving material into a file made only",
-"to hold it: surfacing-extended.md, the file this message used to name, was",
-"deleted on 2026-10-07."
-],[],["surfacing-extended.md"]],
+["comment","354 words when set (2026-12-24).",[],[]],
 
 ["comment",[
 "216 words when set (2026-09-12), four rules and a scope line; the ceiling",
 "leaves room to explain a rule without room to grow a second document."
 ],[],[]],
 
-["comment","354 words when set (2026-12-24).",[],[]]
+["comment",[
+"1,461 words when set (2026-09-09); the ceiling sits a stretch of growth",
+"above that. The way under it is cutting, not moving material into a file",
+"made only to hold it."
+],[],[]]
 ]],
 ["node/test/inquiries-grouping.test.mjs",[
 ["header",[
@@ -144552,29 +144575,36 @@
 ["node/test/inquiry-check.test.mjs",[
 ["header",[
 "skills/inquiries/inquiry_check.py, the inquiries skill's check script, run",
-"against the records on disk without GitHub: it must parse every record, and",
-"`related` must rank a record by a PR its Landing names. Against a fixture",
-"tree, `state` lists draft records with their program and log age, and",
+"over fixture trees, without GitHub: `state` names each fault of an open",
+"record, `related` ranks a record by a PR its Landing names, `state` lists draft records with their program and log age, and",
 "`pending` names the drafts a given session keeps as its program's standing",
 "session, whichever spelling of its id, and the open records whose current",
 "Next: names it."
-],[],[]]
+],[],[]],
+
+["comment","Earlier by id, and names the pull request only in its goal.",[],[]]
 ]],
 ["node/test/inquiry-page.test.mjs",[
 ["header",[
 "pages/inquiry.html and what it reads: InquiryRecords.read, which splits a",
 "record's sections into the page's parts, questionState, actors and inline",
-"in kits/inquiry-records.js; the page's own wiring to inquiry-brief.js; and",
+"in kits/inquiry-records.js; the page itself, drawn once over RECORD; and",
 "the Inquiries view's link to the page. Browser-free: the render is",
 "node/render/scenarios/inquiry-page.mjs."
 ],[],[]],
 
+["comment","Run in this realm, so its lists compare with the ones written here.",[],[]],
+
 ["comment","An item naming no question lands them all only on a closed record.",[],[]],
+
+["comment","The Inquiries view's own component, its rows given and its list not drawn.",[],[]],
 
 ["comment",[
 "Owner, 2026-12-24: \"scrolling is held inside the container. I think each",
 "question needs a tighter height budget.\""
 ],[],[]],
+
+["comment","own way: jsdom lays nothing out, so the class is what says it is one line",[],[]],
 
 ["comment","The component itself, its methods run on a record with no page drawn.",[],[]],
 
@@ -144628,8 +144658,8 @@
 "against the records on disk and two made-up ones: every record parses to a",
 "row, the questions and the latest progress entry are read from their",
 "sections, a row's short name comes from name: or the id, its linked user",
-"calls are read from both link forms, and the list order runs draft, open,",
-"closed, dropped, then by program, a row with a call waiting first."
+"calls are read from both link forms, and the list order runs seed, draft,",
+"open, closed, dropped, the latest action first inside each."
 ],[],[]],
 
 ["comment","The store's records at inquiries/, or at tracker/inquiries/ until the move.",[],[]],
@@ -144763,9 +144793,8 @@
 "began in an empty working directory, attached one repo, and ran for hours",
 "with the recorder installed and firing and finding nothing, because nothing",
 "had put the store beside the project root. Both halves are asserted, as for",
-"invoke-default: silence when a runnable store IS present or when nothing",
-"declared that the session should be recorded, and speech when a pointer",
-"exists and the store does not.",
+"invoke-default: silence when a runnable store IS present, and speech when",
+"it is not.",
 "",
 "Driven as a subprocess with a built tree: the hook's contract is exactly",
 "(CLAUDE_PROJECT_DIR and SESSIONS_STORE_REPO in, stdout out, always exit 0)."
@@ -144819,6 +144848,8 @@
 ["comment","the child reports as a run of its own",[],[]]
 ]],
 ["node/test/json-explorer.test.mjs",[
+["comment","An explorer in an element of its own, gone when the case ends.",[],[]],
+
 ["comment","Collections schema inference",[],[]],
 
 ["comment","One row per top-level field, and no root row above them.",[],[]],
@@ -152540,8 +152571,10 @@
 ["node/test/reach-figures.test.mjs",[
 ["header",[
 "kits/reach-figures.js: the Search dashboard's reach figures, as SVG strings.",
-"Pure, so the window here is a stub holding the bundle's esc."
-],[],[]]
+"Pure, so the window here is a plain object."
+],[],[]],
+
+["comment","Each path as the color it is drawn in and where its ticks stand.",[],[]]
 ]],
 ["node/test/read-aloud-deck.test.mjs",[
 ["header",[
@@ -152578,17 +152611,14 @@
 "callback it fires when it does."
 ],[],[]],
 
-["comment",[
-"Three items are not enough to see an oscillation, so give it room to run",
-"away if the guard is wrong."
-],[],[]],
+["comment","The stub speaks in microtasks, so one timer is after all of them.",[],[]],
+
+["comment","while card 0 is being read",[],[]],
 
 ["comment",[
 "A card that was all tool calls: real, and the reason load() keeps every",
 "item. Dropping it would make item 1 be slide 2 for the rest of the deck."
-],[],[]],
-
-["comment","The deck's half: aria-label comes from the action's title.",[],[]]
+],[],[]]
 ]],
 ["node/test/read-aloud.test.mjs",[
 ["header",[
@@ -152605,9 +152635,9 @@
 "The chunker's own case is the reason this file exists. Its first version",
 "matched sentences rather than splitting them and dropped every line whose",
 "full stops were internal, so \"the fix is in read-aloud.js.\" reached the queue",
-"as \"js.\" and the loss was invisible to anyone not listening closely. The last",
-"two tests hold the property that catches that class outright: nothing goes in",
-"that does not come out."
+"as \"js.\" and the loss was invisible to anyone not listening closely. 'chunking",
+"loses no word' and the long-line case after it hold the property that catches",
+"that class outright: nothing goes in that does not come out."
 ],[],[]],
 
 ["comment","\"index.html\" identifies nothing in a repo with eleven of them.",[],[]],
@@ -152656,6 +152686,11 @@
 "non-zero exit is an outcome here rather than a failure."
 ],[],[]],
 
+["comment",[
+"What the scanner reports in a page, by class. A page of many lines costs one",
+"start of Python."
+],[],[]],
+
 ["comment","The guard's stdin contract. Returns the deny reason, or '' when it allows.",[],[]],
 
 ["comment",[
@@ -152692,6 +152727,11 @@
 ],[],[]],
 
 ["comment",[
+"The two cases at the top run the scanner on every size Tailwind names, so",
+"one added to it or dropped from it fails there."
+],[],[]],
+
+["comment",[
 "── the arbitrary form ──────────────────────────────────────────────────────",
 "",
 "The third disguise, and the one that got past the gate: a size list cannot",
@@ -152724,7 +152764,7 @@
 
 ["comment","One card per PR, newest push first; the fake lists docs/new.md for every PR.",[],["docs/new.md"]],
 
-["comment","On screen, a row per page and no pull request card: no strip.",[],[]],
+["comment","On screen, those rows and nothing else that names a pull request.",[],[]],
 
 ["comment",[
 "The panel header's clock: the time, and the newest push's age, ticking",
@@ -152833,16 +152873,7 @@
 "  - fromGrid reads the ACTIVE rows, so a filtered grid opens a filtered deck."
 ],[],[]],
 
-["comment",[
-"One rAF is how the deck builds its first slides and how it tears down, and",
-"jsdom's polyfill runs on a real timer, so a 10ms tick lands before the frame.",
-"60ms is a frame with room; short ticks read as \"the deck rendered nothing\"."
-],[],[]],
-
-["comment",[
-"jsdom has no layout, and swipe-deck computes in units of the track's width.",
-"Same six lines of geometry file-deck's cases use."
-],[],[]],
+["comment","The deck draws its first slides and tears itself down a frame after the call.",[],[]],
 
 ["comment","a field row 0 does not have",[],[]],
 
@@ -152871,6 +152902,8 @@
 ],[],[]],
 
 ["comment","filtered AND re-sorted",[],[]],
+
+["comment","folding the contents spends a history entry, and a close before it does not count",[],[]],
 
 ["comment",[
 "44px ON A PHONE BY DEFAULT, and a surface that wants less says so.",
@@ -152930,14 +152963,23 @@
 ],[],[]],
 
 ["comment",[
+"An answer from GitHub takes longer than a frame. One inside the frame lets",
+"Alpine's hide of the list land after its show."
+],[],[]],
+
+["comment",[
 "The host stands in for a view that scopes to a repo: it owns the scope and",
 "takes the pick."
 ],[],[]],
 
+["comment","Scan again, whatever an earlier case left loaded.",[],[]],
+
 ["comment",[
 "Picking it BY NAME resolves to the same empty, so a scope meaning \"whatever",
 "this repo calls its default\" keeps meaning that when the repo changes."
-],[],[]]
+],[],[]],
+
+["comment","own way: the dimming is what the case is about",[],[]]
 ]],
 ["node/test/ref-switch.test.mjs",[
 ["header",[
@@ -153038,17 +153080,18 @@
 "grammar, so a link can never mean two things in two places."
 ],["docs/loader.md"],[]],
 
-["comment","Brace-matched lift of `function NAME(...) {...}` or `NAME = function (...) {...}`.",[],[]],
-
 ["comment","Each copy as (E, I, repo, path, pathOnly) => ref.",[],[]],
 
 ["comment","[repo, path, pathOnly, expected, why]",[],[]],
 
 ["comment",[
 "── the grammar ──────────────────────────────────────────────────────────────",
-"Every parser of the refs= grammar uses one regular expression; a copy that",
+"Four places read refs=: a deployed page (gh-api.js), the entry module, the",
+"renderer and the launcher. Each is run on the same values, since a copy that",
 "drifts is a link that means two things."
 ],[],[]],
+
+["comment","The loop that fills E from refs=, from the two where it is not a function.",[],[]],
 
 ["comment","── a deployed page installs the selection from its own address ─────────────",[],[]],
 
@@ -153112,6 +153155,8 @@
 ],[],[]],
 
 ["comment","One, not two: CI checks out at depth 1, where HEAD has no parent to list.",[],[]],
+
+["comment","A repository of its own, since CI's checkout has one commit.",[],[]],
 
 ["comment","Not a merge, whose files git names differently in each of its formats.",[],[]],
 
@@ -153272,8 +153317,14 @@
 ],[],[]],
 
 ["comment",[
+"Between the message at 12:00 and the injected note and tool result after",
+"it, neither of which is the owner's."
+],[],[]],
+
+["comment",[
 "The owner's message at 12:00 and the page commit at 12:10 come from the",
-"tests above. A wake's entry is not the owner's, so the window stays open."
+"tests above. A wake's entry is not the owner's, so a page committed before",
+"it at 12:17 still owes a link."
 ],[],[]],
 
 ["comment",[
@@ -153493,10 +153544,7 @@
 "The app takes the bundle, whose components register and start Alpine",
 "during the import, before the page's own chain runs. So the bundle has to",
 "carry the grammar and the param read in its boot list, not just in its",
-"source cache: stage.js reads a stage link during init through both."
-],[],[]],
-
-["comment",[
+"source cache: stage.js reads a stage link during init through both.",
 "The boot list, not the source cache: the cache is alphabetical and says",
 "nothing about order of execution."
 ],[],[]],
@@ -153533,15 +153581,18 @@
 "not a toss"
 ],[],[]],
 
+["comment","an address on a page that is not the renderer",[],[]],
+
 ["comment",[
 "The recognition has one owner. A second copy in the shell is how the two",
 "would come to disagree about what an address is, which presents as \"the",
-"paste opened the wrong thing\" and is invisible from either side.",
-"Since 2026-12-03 the shell reads a paste through kits/link-route.js, the",
-"rule list a drop shares, and that kit is where fromPaste is called."
+"paste opened the wrong thing\" and is invisible from either side. So here",
+"fromPaste knows one odd string, and the paste must go where it says."
 ],[],[]],
 
 ["comment","A file in the clipboard is content whatever text rides beside it.",[],[]],
+
+["comment","The app's paste handler tries a route before it stages.",[],[]],
 
 ["comment","── github: where an address lives on GitHub ───────────────────────────────",[],[]]
 ]],
@@ -153727,8 +153778,6 @@
 "classes its source names. A tone assembled from parts would bake to nothing."
 ],[],[]],
 
-["comment","icon.svg was read by the earlier test, which is the memo working.",[],[]],
-
 ["comment",[
 "The drawn set is the estate's own marks, so a manifest need not name one:",
 "a repository of the hub's owner wears the file named for it, the hub wears",
@@ -153742,11 +153791,10 @@
 
 ["comment",[
 "── The render sites ────────────────────────────────────────────────────────",
-"THE GATE. Every place that draws a repository's mark goes through the kit, so",
-"a new site that reaches for `class=\"ph\" :class=\"<a repo's icon>\"` again is",
-"the drift this file exists to end. Listed by the expressions that hold a",
-"repository's icon in each file; the Map (map.js) still paints the hub's drawn",
-"marks itself and is outside the gate until it moves."
+"Every place that draws a repository's mark goes through the kit. This holds",
+"the bindings four files used before it to staying out of them, and it does not",
+"see a new one written another way. The Map (map.js) paints the hub's drawn",
+"marks itself."
 ],[],[]],
 
 ["comment","The Repos cards.",[],[]]
@@ -153775,13 +153823,9 @@
 ],[],[]],
 
 ["comment",[
-"The title join parses the export through the shared CSV kit, so the fixture",
-"window carries it the same way app/index.html's load chain does."
-],[],[]],
-
-["comment",[
-"The closing-state vocabulary is a kit of its own since 2026-09-02, loaded",
-"ahead of this one in app/index.html; the fixture window mirrors that."
+"The title join parses the export through the shared CSV kit, and the closing",
+"states are a kit of their own, so the window carries both the way",
+"app/index.html's load chain does."
 ],[],[]],
 
 ["comment","A schema-3 record, trimmed to the fields the summary reads.",[],[]],
@@ -154053,6 +154097,13 @@
 "so `docs/SNAGS.md` at the cut read as `docs/SNAGS.m`. Three such rows sat",
 "in the Docs tab's unresolved strip on 2026-09-03."
 ],[],["docs/SNAGS.md"]],
+
+["comment","Whether a stored row built at version `v` is read again, its record unmoved.",[],[]],
+
+["comment",[
+"A published record's sha never moves again, so a new field reaches the",
+"back catalogue only through a version bump that stalePaths treats as stale."
+],[],[]],
 
 ["comment",[
 "── The closing state ───────────────────────────────────────────────────────",
@@ -154440,14 +154491,18 @@
 ["comment",[
 "As pvTree emits it: sorted by value, seq remembering the source order",
 "(Comp first, Ctrl Svc second, Other third)."
-],[],[]]
+],[],[]],
+
+["comment","One child lacks it, and a sort on the others would still swap Other and Comp.",[],[]]
 ]],
 ["node/test/review-page.test.mjs",[
 ["header",[
 "The standalone page hosts the same file comparison as branch detail.",
 "Exercise its real markup and navigation with renderer outputs stubbed;",
 "these cases concern the selected file, base and controls, not pixel layout."
-],[],[]]
+],[],[]],
+
+["comment","Both forms of it hold the file's name.",[],[]]
 ]],
 ["node/test/review-target.test.mjs",[
 ["header",[
@@ -154508,11 +154563,14 @@
 "pane's aggregates read off the rows rather than off the manifest.",
 "",
 "The shell's own half is a memo (which ref the join was read at, and whether",
-"it has been tried), so the stub below implements it the way app/index.html",
-"does. That page is not loadable here, which is the reason the fetching is in",
-"a kit at all rather than beside the state.",
+"it has been tried), run here from app/index.html itself through shell.mjs.",
 "",
-"No network, no pixels: GH is stubbed and answers from a fixture."
+"No network, no pixels: a fake GitHub answers from a fixture."
+],[],[]],
+
+["comment",[
+"Declared in an order the ranking has to change, with the shell among one",
+"route's files."
 ],[],[]],
 
 ["comment",[
@@ -154522,35 +154580,23 @@
 "the same assembly the app does."
 ],[],[]],
 
-["comment","Newest first per path, so the ranking has something to order by.",[],[]],
-
 ["comment",[
 "estate.js and the shell deliberately have no entry: one exercises the",
 "no-commits path, the other must not date anything even when it does."
 ],[],[]],
 
 ["comment",[
-"the ref the pane built its client at",
-"the ref it read the manifest at"
+"The manifest exists only at the ref the code came from, which is the whole",
+"point: reading it at main while running branch code is the bug this",
+"fixture reproduces."
 ],[],[]],
 
 ["comment",[
-"The manifest exists only at the ref the code came from, which is the",
-"whole point: reading it at main while running branch code is the bug",
-"this fixture reproduces."
+"What `run` asks GitHub for: each path whose last commit is read, and the refs",
+"everything was read at."
 ],[],[]],
 
-["comment",[
-"The dates ride the same ref as the manifest, so the pane speaks about",
-"one tree rather than mixing a branch's code with main's history."
-],[],[]],
-
-["comment",[
-"The shell's half, implemented here the way app/index.html implements it: the",
-"memo and the guard, with the fetching delegated to the kit. A page is not",
-"loadable in this harness, which is why the fetching is in the kit and only",
-"these dozen lines are restated."
-],[],[]],
+["comment","The shell's own loadRouteJoin and routesRef. `page.search` is its address.",[],[]],
 
 ["comment",[
 "Values cross the jsdom realm boundary, so deepEqual would fail on prototype",
@@ -154865,13 +154911,16 @@
 "it goes away.",
 "",
 "The table is a stub rather than a real Tabulator, and deliberately: the row",
-"menu touches exactly three of that library's methods (`on`, `getColumns`,",
-"`getRows`), and a stub is how that stays true. A drift into a fourth fails",
-"here rather than in a browser. The header menu is Tabulator's alone and gets",
+"menu touches four of that library's methods (`on`, `off`, `getColumns`,",
+"`getRows`) and `element`, and a stub is how that stays true. A drift into",
+"another fails here rather than in a browser. The header menu is Tabulator's alone and gets",
 "a stub of its own, at the depth it uses."
 ],[],[]],
 
-["comment","A Tabulator stand-in over the three calls the kit is allowed to make.",[],[]],
+["comment",[
+"A Tabulator stand-in over the calls the kit is allowed to make. `shown` is",
+"what the filters leave, which only getRows('active') answers with."
+],[],[]],
 
 ["comment","Drive a row tap the way Tabulator does: the native event, then the row.",[],[]],
 
@@ -154885,6 +154934,8 @@
 ["comment","A refused write says so rather than claiming success.",[],[]],
 
 ["comment","The row it belongs to is marked while it is up, and unmarked after.",[],[]],
+
+["comment","__rm: the kit's own marks",[],[]],
 
 ["comment","A finger on `el`: touchstart now, and the hold's timer left to run.",[],[]],
 
@@ -159613,11 +159664,6 @@
 ],[],[]],
 
 ["comment",[
-"The address grammar first: parseSpec delegates to it (lib/kits/repo-address.js),",
-"and this is the same load order pages/shorter.html keeps."
-],[],[]],
-
-["comment",[
 "The case the narrow discriminator exists for: someone tossing a config",
 "file to tighten it must not have it read as a wrapper."
 ],[],[]],
@@ -159626,13 +159672,16 @@
 "The contents API falls through to the repo's default branch on ''. Pinning",
 "'main' would break a repo whose default is named otherwise.",
 "StageLink.parseItem agrees; DataPayload.parseSpec still says 'main'."
-],[],[]]
+],[],[]],
+
+["comment","The page at an address, with the kits it loads: what it holds once its link is read.",[],[]]
 ]],
 ["node/test/shot-git-evidence.test.mjs",[
 ["header",[
 "node/render/cdn.mjs, SHOT_GIT_API: answers taken from git at the ref asked",
 "for, which the Tending view's observe() is verified against in Chromium",
-"(node/render/scenarios/tending-findings.mjs). Run against this checkout's HEAD."
+"(node/render/scenarios/tending-findings.mjs). The repository asked about is a",
+"scratch one: main, and a branch `work` one commit ahead of it."
 ],[],[]],
 
 ["comment",[
@@ -159832,8 +159881,8 @@
 ["comment","A link spells a commit at 12 characters; the JSON keeps it whole.",[],[]],
 
 ["comment",[
-"Use real child pipes: only the locale-selected decoder is changed, so",
-"PYTHONUTF8 in the test runner cannot hide an implicit encoding in sh()."
+"Use real child pipes: only the encoding the locale names is changed, and",
+"UTF-8 mode is off, since either would hide an implicit encoding in sh()."
 ],[],[]],
 
 ["comment",[
@@ -159980,7 +160029,8 @@
 "read. `git commit-tree` on the empty tree makes a dangling orphan commit: it",
 "shares no ancestor with HEAD, so `orphan...HEAD` fails with \"no merge base\",",
 "which is the same failure the sandbox's shallow clone produces every run.",
-"Nothing is written: no ref moves and the working tree is untouched.",
+"No ref moves and the working tree is untouched; the commit object stays in the",
+"store with nothing naming it, until git collects it.",
 "",
 "The identity is passed in rather than inherited. `commit-tree` writes a",
 "commit object and so demands an author, and a CI runner has no git identity",
@@ -160408,7 +160458,9 @@
 "Alaska brief), each a cut beside a closing quote, an abbreviation or a dash."
 ],[],[]],
 
-["comment","A mark reached another way is where the reader is, so the pad counts it.",[],[]]
+["comment","A mark reached another way is where the reader is, so the pad counts it.",[],[]],
+
+["comment","own way: only its presence is asked",[],[]]
 ]],
 ["node/test/skills-registry.test.mjs",[
 ["header",[
@@ -160490,14 +160542,7 @@
 "name. Each has a test."
 ],[],[]],
 
-["comment",[
-"the address grammar source-peek reads with",
-"vanilla-bundle.js's escape, which the kit interpolates through and which the",
-"boot chain puts in before this file. The whole bundle needs a document, so",
-"the one function it uses stands in."
-],[],[]],
-
-["comment","the one CSV parser a table excerpt splits cells with",[],[]],
+["comment","a table excerpt splits its cells with csv",[],[]],
 
 ["comment",[
 "The stage converts markup to markdown and opens the result RAW, because a",
@@ -160570,9 +160615,10 @@
 
 ["comment",[
 "The Map view holds its two manifests already; seeding is what keeps a peek",
-"at the file a view projects from being a second round trip. window.GH is",
-"absent in this realm, so a read that tried the network would throw."
+"at the file a view projects from being a second round trip."
 ],[],[]],
+
+["comment","own way: a client that must never be made",[],[]],
 
 ["comment",[
 "Derived from the ADDRESS, never read off the trigger's href: the head says",
@@ -161647,7 +161693,10 @@
 "is a bare repository made here; nothing reads or writes GitHub."
 ],[],[]],
 
-["comment","The owner's date now, in the zone session-detail-caption.py reads.",[],[]],
+["comment",[
+"The zone session-detail-caption.py reads, set to one where it is about noon",
+"now, so no run straddles the owner's midnight; and the date there."
+],[],[]],
 
 ["comment","The script's functions, called in one Python process: [name, args] each.",[],[]],
 
@@ -161672,7 +161721,8 @@
 ],[],[]],
 
 ["comment",[
-"A `gh` that prints `config`, or fails when given none. `session` is the cloud",
+"A `gh` that prints `config`, or fails when given none, and leaves a mark that",
+"it was asked. `session` is the cloud",
 "session's id; without one the run is not a cloud session's, whatever machine",
 "the suite runs on."
 ],[],[]],
@@ -161851,7 +161901,10 @@
 "vendored copy here is marked@18."
 ],[],[]],
 
-["comment","Render `src` and map it, returning the spans the map produced.",[],[]],
+["comment",[
+"Render `src`, the unit at `from` of `doc`, and map it, returning the spans",
+"the map produced."
+],[],[]],
 
 ["comment",[
 "The whole guarantee in one assertion: an offset the map hands out is an",
@@ -161871,9 +161924,9 @@
 ],[],[]],
 
 ["comment",[
-"An entity decodes on the way through the renderer, so the rendered text is",
-"not in the source at all. The safe answer is no offset, which means no",
-"boundary, not a plausible wrong one."
+"An entity decodes on the way through the renderer, so what it renders as is",
+"not in the source at all. The words around it map, and it gets no offset,",
+"which means no boundary, not a plausible wrong one."
 ],[],[]],
 
 ["comment",[
@@ -163135,7 +163188,8 @@
 ],[],[]],
 
 ["comment",[
-"Run the scan over one snippet and return { counts, stranded: [values] }.",
+"Run the scan over one snippet and return its counts, the stranded",
+"values, and `out`, the report itself.",
 "`ext` picks how the script reads the file: an .html is JavaScript only inside",
 "its <script> blocks, a .js is JavaScript from the first byte."
 ],[],[]],
@@ -163239,8 +163293,9 @@
 
 ["comment",[
 "A repo built in three stages, which is the shape every case here needs: what",
-"both sides share, what the branch then did, and what main then did. The main",
-"commit allows an empty tree, since \"main did nothing\" is itself a case."
+"both sides share, what the branch then did, and what main then did, each as",
+"files to write, or null for one to delete. The main commit allows an empty",
+"tree, since \"main did nothing\" is itself a case."
 ],[],[]],
 
 ["comment",[
@@ -163408,7 +163463,9 @@
 "Outside a toss there is one window and the parent IS this window, so the",
 "announcement must not be made twice. Inside one, file-deck's own cases cover",
 "the reach upward."
-],[],[]]
+],[],[]],
+
+["comment","toss-render's mark, here with the parent still this window",[],[]]
 ]],
 ["node/test/surface.test.mjs",[
 ["header",[
@@ -164031,7 +164088,7 @@
 
 ["comment","An old branch: a window keyed to the previous pass would have skipped it.",[],[]],
 
-["comment","Whole seconds: push in a later second than the finding was written.",[],[]]
+["comment","Whole seconds: the push is dated in a later one than the finding was written.",[],[]]
 ]],
 ["node/test/tend.test.mjs",[
 ["header",[
@@ -164047,13 +164104,9 @@
 ],[],[]],
 
 ["comment",[
-"The same git everywhere: a machine's global push.negotiate makes a local push",
-"print a protocol error, and commit signing needs a key a test does not have."
-],[],[]],
-
-["comment",[
 "Times are whole seconds, and a commit in the second a finding was assessed",
-"is not after it: wait out the second before committing."
+"is not after it. The confirmation below comes after the commit, so the",
+"commit cannot carry a later date either: wait out the second."
 ],[],[]],
 
 ["comment","A pull request the crawl cache does not hold raises nothing.",[],[]],
@@ -164108,6 +164161,10 @@
 ["comment","A full run with two failing files, beside the shadow selection's proposal.",[],[]]
 ]],
 ["node/test/test-selection.test.mjs",[
+["comment","One test reads each shared path, so only its breadth calls for the rest.",[],[]],
+
+["comment","One row of the default snapshot at fault, which without the fault narrows.",[],[]],
+
 ["comment","These workflow fields use literals, contexts and boolean operators only.",[],[]]
 ]],
 ["node/test/tests-registry.test.mjs",[
@@ -164313,14 +164370,9 @@
 ],["docs/text-fields.csv","docs/text-content.md"],[]],
 
 ["comment",[
-"Minimal RFC4180: quoted cells carrying commas and doubled quotes, which every",
-"prose column here does."
-],[],[]],
-
-["comment",[
-"The scan skips identifier-shaped columns (title, name, id, path) before it",
-"ever checks the vocabulary, so sanctioning one would create a name that can",
-"never match anything."
+"The scan asks the vocabulary before it asks whether a column holds values",
+"(VALUE_FIELD in text-carriers.py), so sanctioning an identifier would count",
+"every long title or path as sanctioned prose."
 ],[],[]]
 ]],
 ["node/test/text-lab-variants.test.mjs",[
@@ -164337,10 +164389,7 @@
 "stable statements; its closure takes only the objects supplied below."
 ],[],[]],
 
-["comment",[
-"The row's place comes from a map built once per draw (variantPlace), since",
-"variantRows.indexOf per row re-ran the search for each of thousands of rows."
-],[],[]]
+["comment","The real reader's search and view over an index already read.",[],[]]
 ]],
 ["node/test/text-vocabulary-conformance.test.mjs",[
 ["header",[
@@ -164412,6 +164461,8 @@
 "the rule draws from that: the title-tip closes on its own tap, and it fits."
 ],["skills/html-style/references/mechanics.md"],[]],
 
+["comment","What the kit's stylesheet comes to for an element, jsdom applying the rules.",[],[]],
+
 ["comment",[
 "A `title` cannot be captured in a screenshot, so a fact parked in one is",
 "invisible to every review that happens through pixels. TitleTip.open exists so",
@@ -164436,9 +164487,8 @@
 ],[],[]],
 
 ["comment",[
-"jsdom lays nothing out, so every title-tip fits here; what is held is the",
-"contract, that fits() reads the open panel and answers for the element",
-"asked about."
+"jsdom lays nothing out, so every title-tip fits until the panel is given",
+"heights by hand."
 ],[],[]],
 
 ["comment",[
@@ -164547,8 +164597,9 @@
 
 ["comment",[
 "Bracket and property forms read or write the same key; `localStorage.ghToken`",
-"is anchored to code position (not after a quote, backtick, or word char) so",
-"prose and comment mentions of it are not counted."
+"is anchored to code position (not after a quote, backtick, or word char, and",
+"before an operator, a member or a line's end) so prose and comment mentions",
+"of it are not counted."
 ],[],[]]
 ]],
 ["node/test/token-usage-view.test.mjs",[
@@ -164588,12 +164639,13 @@
 
 ["comment",[
 "The page shows an instant as a date in the reader's zone, so what it should",
-"say for one is worked out here from the runner's own zone, not written down",
-"as one zone's answer. A session's day is shown as its record writes it, in",
-"any zone, so those stay written out below."
+"say for one is worked out here in the runner's own zone and language. A",
+"session's day is shown as its record writes it, in any zone."
 ],[],[]],
 
 ["comment","The pane keeps a clock running for Continue; without this the file never ends.",[],[]],
+
+["comment","x-show reveals the pane an animation frame after the tab changes.",[],[]],
 
 ["comment",[
 "A link a click would follow: one on an `a[href]` that nothing prevented.",
@@ -164641,11 +164693,6 @@
 
 ["comment","The way out: the arrow after the name, named and tipped, to the Cost tab.",[],[]],
 
-["comment",[
-"x-show reveals the pane an animation frame after the tab changes (a jsdom",
-"timer), which settle()'s count of turns can beat. Wait for it."
-],[],[]],
-
 ["comment","The legend and the bars mark each other, as the spend's do.",[],[]],
 
 ["comment","One scale for all: the dearest lapsed row is 3.20, the warm one becomes 8.00.",[],[]],
@@ -164679,7 +164726,20 @@
 "registry matches what the builder writes; it cannot prove the builder writes",
 "the right route for the setup script, or that a moved file keeps its role,",
 "since a registry that lost both would still match its own builder."
-],["docs/harness.csv"],[]]
+],["docs/harness.csv"],[]],
+
+["comment","own way: this is a fixture's text, a loader the index has to see",[],[]],
+
+["comment",[
+"the hooks' plugin_script",
+"npm run in a commit rule",
+"the commit hook runs the rule runner",
+"npm run in a session script",
+"python3 <path> in a workflow",
+"an import from the suite",
+"a document that gives the command",
+"a module loaded by path through importlib"
+],[],[]]
 ]],
 ["node/test/tools-view.test.mjs",[
 ["header",[
@@ -164813,11 +164873,13 @@
 
 ["comment","10:14am in America/Los_Angeles",[],[]],
 
-["comment","A suite run inside a git hook must not reach the repository the hook belongs to.",[],[]],
+["comment","Git's plumbing, which takes an index and dates from its environment.",[],[]],
 
 ["comment","The checkout the hook finds: the manifest, the runner and the remote.",[],[]],
 
 ["comment","A commit on a branch of origin, dated `at`, built without a work tree.",[],[]],
+
+["comment","The hook's own copy of the store: the newest `background` it has fetched.",[],[]],
 
 ["comment","A session read 40 minutes ago, its record unchanged since, and one healthy job.",[],[]],
 
@@ -165736,9 +165798,8 @@
 ],[],[]],
 
 ["comment",[
-"Case is not the caller's problem, and an absent method reads as a write:",
-"the ledger reports what it saw, and unknown is nearer to \"look at this\"",
-"than to \"routine read\"."
+"Case is not the caller's problem, and an absent method is fetch's own",
+"default, a GET."
 ],[],[]],
 
 ["comment",[
@@ -165773,6 +165834,7 @@
 ],[],[]],
 
 ["comment",[
+"the real client reads the page's globals",
 "gh-boot is run by the loader as new Function('gh', src)(scopedGh), so the",
 "scoped loader arrives as a bare identifier, not through window."
 ],[],[]],
@@ -165793,10 +165855,8 @@
 "The claim the whole mechanism rests on: between entering get() and the",
 "fetch() call there is no await, so a synchronous marker cannot be captured",
 "by a concurrent get. Reasoning like that stops holding the moment someone",
-"adds an await, so it is executed here rather than trusted.",
-"",
-"The stub reproduces gh-api's shape exactly: get calls req synchronously,",
-"req runs synchronously as far as fetch(url), and only then awaits."
+"adds an await, so gh-api.js's own get is run here rather than trusted. It",
+"reads the page's globals, and the subclass keeps the wrapper off RealGH."
 ],[],[]],
 
 ["comment",[
@@ -165948,7 +166008,9 @@
 ["comment",[
 "The shape node/ui-units.mjs reads: VIEWS keys six spaces in, closed by",
 "`\\n    };`, and RENDER naming each drawn view's function."
-],[],[]]
+],[],[]],
+
+["comment","A run that broke the rule below has overwritten checked-in tables.",[],[]]
 ]],
 ["node/test/ui-units-coverage.test.mjs",[
 ["header",[
@@ -166080,8 +166142,11 @@
 ["comment",[
 "The reason this is string surgery and not a URLSearchParams round-trip: a",
 "data-view fragment carries the gzipped payload beside the view key, and a",
-"re-serialize would rewrite tens of kilobytes to edit four bytes."
+"re-serialize would rewrite tens of kilobytes to edit four bytes.",
+"Its slash and padding are what a round trip would escape."
 ],[],[]],
+
+["comment","own way: the page's boot needs a network, so its load line is read as text",[],[]],
 
 ["comment",[
 "── subject(): which half of an address belongs to the page being framed ────",
@@ -166117,7 +166182,7 @@
 
 ["comment",[
 "The reason this returns a param STRING rather than a URLSearchParams: a",
-"round trip would re-encode a base64url payload and rewrite tens of",
+"round trip would re-encode a payload's slashes and rewrite tens of",
 "kilobytes, the same reason withKey() does string surgery."
 ],[],[]]
 ]],
@@ -166200,10 +166265,6 @@
 
 ["comment",[
 "── the chain family: one block, in lib/entry.js ────────────────────────────",
-"Code lines only: the header comment quotes the import a page writes."
-],[],[]],
-
-["comment",[
 "The one page allowed its own copy: an instrument whose subject is the boot.",
 "It takes entry.js's two routes apart to learn which one kills Safari's web",
 "process under a toss shell (docs/showing-consolidation.md, experiment E1), so",
@@ -166212,16 +166273,13 @@
 ],["docs/showing-consolidation.md"],[]],
 
 ["comment",[
-"The fetch reads the boot ref, unless the page's selection names gh-api.js",
-"itself (or lib/) at another ref: a path entry, which previews one file over",
-"an otherwise unchanged library (docs/loader.md, \"The selection\")."
-],["docs/loader.md"],[]],
+"Runs entry.js's code and holds the values gh-api.js will read: the repo is",
+"web-tools itself, the ref the one the selection resolved."
+],[],[]],
 
-["comment",[
-"The text checks above hold the shape; this runs entry.js's code and holds the",
-"value gh-api.js will read: the repo is web-tools itself, the ref the one the",
-"selection resolved."
-],[],[]]
+["comment","gh-api reads __ghBlobBoot at module scope, so it must be set first.",[],[]],
+
+["comment","A path entry previews one file or folder over an otherwise unchanged library.",[],[]]
 ]],
 ["node/test/use-ref-no-store.test.mjs",[
 ["header",[
@@ -166313,14 +166371,14 @@
 "what is held here is the decisions and the line they write."
 ],[],[]],
 
+["comment","The answer line the last write put at the end of its file.",[],[]],
+
 ["comment",[
 "jsdom has no layout: a scroll is recorded, by the element it would bring into view.",
 "A row's tap scrolls the document pane alone (owner, 2026-11-14): the test",
 "below records the pane's scrollTo, and scrollIntoView, which would also move",
 "the deck's sideways track, is recorded apart so it can be held to none."
 ],[],[]],
-
-["comment","The marks are the shared kit's, so the form draws what every call draws.",[],[]],
 
 ["comment",[
 "md-diff's own suite holds its drawing; here it draws one container per",
@@ -166331,6 +166389,8 @@
 "md-diff's selection, as the kit keeps it: md-diff:here sets it, the",
 "container carries data-md-diff-here, and each mover hears the move."
 ],[],[]],
+
+["comment","Every edit back to undecided, no note, nothing written: where a deciding case starts.",[],[]],
 
 ["comment",[
 "On a card in the session page's list of calls the owner judges a",
@@ -166351,6 +166411,8 @@
 "8px below the pane's, where its overhanging label stays in sight."
 ],[],[]],
 
+["comment","own way: the owner's decision is about the bar itself, which jsdom shows only as a class",[],[]],
+
 ["comment","x-show applies on the next frame, so each check waits for it.",[],[]],
 
 ["comment",[
@@ -166359,6 +166421,8 @@
 "there, each holding its own document, are held to their own fields, and",
 "the scope around them keeps its own."
 ],[],[]],
+
+["comment","unanswered, so each form draws its edits",[],[]],
 
 ["comment",[
 "The Docs list's \"Release all\" on a branch releases each call without a",
@@ -166382,8 +166446,8 @@
 "call once counted 3 edits and drew none, each reading \"Already in the file\"",
 "or \"The file no longer holds this text\".",
 "",
-"Driven over a fake GH that refuses the document, so a read of it fails the",
-"test; md-diff is stubbed as in user-call-form-doc.test.mjs. The call has",
+"Driven over a fake GH that records each read, so a read of the document fails",
+"the test; md-diff is stubbed as in user-call-form-doc.test.mjs. The call has",
 "moved to user-calls/closed/, as closing moves it, while the link still names",
 "user-calls/<id>.json: the form falls back to closed/ and reads the answers",
 "beside the call there."
@@ -166411,15 +166475,11 @@
 ["header",[
 "alpineComponents/user-call-form.js — a documentation call for a NEW document",
 "(user-call.py's `new`, owner 2026-11-07): shown whole, with no other view to",
-"switch to, and approved by Record. Shares the harness of",
-"user-call-form-doc.test.mjs; the original form (owner, 2026-10-29: \"It should just be the call, and that's the form\",",
-"not Dictate's machinery). The form reads the call's file, stages each edit",
-"through kits/call-answer.js, and records one answer line for the whole call",
-"once every staged edit is kept or discarded.",
+"switch to, and approved by Record.",
 "",
 "Driven over a fake GH holding the document and the call. md-diff's inline",
-"reading and MdSurface's patch are stubbed: their own suites hold them, and",
-"what is held here is the decisions and the line they write."
+"reading and MdSurface's patch are stubbed, as in user-call-form-doc.test.mjs,",
+"which holds a call with edits to decide."
 ],[],[]],
 
 ["comment",[
@@ -166481,14 +166541,14 @@
 ]],
 ["node/test/user-call-list.test.mjs",[
 ["header",[
-"A documentation user call on entries of a list (lists/*.json): the limits",
-"user-call.py's `add` holds it to, the check that each edit's entry is in the",
-"list at the call's base, the edits it derives from two copies of a list, and",
+"A doc release on entries of a list (lists/*.json): the limits",
+"doc-release.py's `check` holds it to, `hold`'s check that each edit's entry is",
+"in the list at the release's base, the edits it derives from two copies of a list, and",
 "kits/call-answer.js's reading of the entries and the patch an answer carries,",
 "and the peeves critic's runs on it, whose spans are entries by id.",
 "",
 "What can go wrong is an answer that changes another entry, or more of the",
-"file than the kept entries, or a call filed on an entry the list never held."
+"file than the kept entries, or a release held on an entry the list never held."
 ],[],[]],
 
 ["comment",[
@@ -166560,10 +166620,10 @@
 "report in neither form kept whole with no verdict, the edits given to the",
 "critic as line ranges, the changes between runs worked out from the texts",
 "the critic read with a rewrap counted apart as reflow, a quote held to the",
-"text it quotes, each change linked to the trips it answers, and `add`",
-"refusing a call whose wording the last run never read, a finding no one",
-"answered, or an existing web-tools document held off its folder branch, and",
-"mapping each run's edits onto the call's."
+"text it quotes, each change linked to the trips it answers, and",
+"doc-release.py's `hold` refusing a release whose wording the last run never",
+"read or whose document another release holds, and mapping each run's edits",
+"onto the release's."
 ],[],[]],
 
 ["comment",[
@@ -166572,6 +166632,8 @@
 ],[],[]],
 
 ["comment","Reports in the shapes the critic has returned them (a tend pass, 2026-11-19).",[],[]],
+
+["comment","A store whose main holds `held` in doc-releases/.",[],[]],
 
 ["comment","An active held release on the same document, and a closed one, which holds nothing.",[],[]],
 
@@ -166600,12 +166662,6 @@
 ["comment",[
 "A documentation change is a doc release now, whose script holds a release to",
 "the limits this script once held a documentation call to, with its functions."
-],[],[]],
-
-["comment",[
-"The script's functions, each [name, args] called in one interpreter, since",
-"starting Python per call made this file take fifteen seconds. -B keeps",
-"__pycache__/ out of the skill folder, which ships in the plugin."
 ],[],[]],
 
 ["comment",[
@@ -166761,6 +166817,12 @@
 "minute cache. What has to match is the path, since that decides WHICH body",
 "runs; getting only one of them re-pointed is the drift."
 ],[],[]],
+
+["comment","On iOS a paste lands in an offscreen textarea.",[],[]],
+
+["comment","A page with what jsdom lacks, for the launcher to run in.",[],[]],
+
+["comment","Tap the launcher's button; its shadow root, or null where none is mounted.",[],[]],
 
 ["comment","Combined tab: no standalone Text tab or slide; 3-way mode + scope toggle present.",[],[]],
 
@@ -168622,8 +168684,6 @@
 
 ["comment","A tracker task's status, as its file says it.",[],[]],
 
-["comment","gh-fetch.js's GH.ago, which the view reads for every \"when\".",[],[]],
-
 ["comment",[
 "The sha follows the content, as GitHub's does, so the kit's guard",
 "against a stale read after its own write sees a newer file as newer."
@@ -168639,7 +168699,7 @@
 "slow runner; wait for the state itself, up to a second."
 ],[],[]],
 
-["comment","read it as it stood",[],[]],
+["comment","Every case starts with both calls open and unanswered.",[],[]],
 
 ["comment","The real link builder, in a window of its own: this file stubs it above.",[],[]],
 
@@ -168698,7 +168758,7 @@
 "A list whose header says \"critic\": true: the entries a session adds or",
 "changes against HEAD are named for the peeves critic, and a change to an",
 "existing entry, or any edit to a list that says \"edit\": \"propose\", is",
-"routed to a user call. Once per session for the same entries."
+"sent to a hold in doc-holds/. Once per session for the same entries."
 ],[],[]]
 ]],
 ["node/test/watch-feed.test.mjs",[
@@ -168894,11 +168954,7 @@
 "development history and application state. Three writers in this estate share",
 "one account identity, so most of these assertions are about the SUBJECT LINE",
 "conventions the repo writes on purpose, and about the order they are read in,",
-"since several patterns can match one message and only the first answer ships.",
-"",
-"The last test runs the classifier over the shapes actually observed in the",
-"registry repo on 2026-09-08, so a convention that changes without this file",
-"changing fails here rather than quietly reclassifying a year of commits."
+"since several patterns can match one message and only the first answer ships."
 ],[],[]]
 ]],
 ["node/test/writers.test.mjs",[
@@ -169028,12 +169084,6 @@
 ["comment",[
 "The transition, not the static case: a row that loses its path must not",
 "keep the previous file's href or its peek address."
-],[],[]],
-
-["comment",[
-"A ceiling, not a count: the hand-written pair is what the directive",
-"replaces, and a new one appearing in this file means the convention was",
-"reverted somewhere rather than extended."
 ],[],[]]
 ]],
 ["node/test/xlsx-cell-refs.test.mjs",[
@@ -169237,6 +169287,24 @@
 "The M a workbook's queries run lives in a binary blob kits/xlsx.js opens;",
 "set beside the parsed result here, which is where that reader puts it."
 ],[],[]]
+]],
+["node/test/xlsx-parts.mjs",[
+["header",[
+"The parts of a small workbook, written by hand, for the xlsx kits' tests.",
+"Importing it also gives Node the DOMParser those kits read XML with."
+],[],[]],
+
+["comment","Cells: a text, a number, a formula with its stored value.",[],[]],
+
+["comment","A .rels part, one [id, type, target, mode] each.",[],[]],
+
+["comment",[
+"The parts of a workbook holding `sheets`, a name to its XML, in order:",
+"rId1 and sheet1.xml are the first. `tail` follows <sheets> in workbook.xml,",
+"and `links` are further relationships for it to name."
+],[],[]],
+
+["comment","The same parts with some replaced by path, `{ path: xml }`.",[],[]]
 ]],
 ["node/test/xlsx-people.test.mjs",[
 ["header",[
@@ -169539,8 +169607,8 @@
 ]],
 ["node/test/xlsx.test.mjs",[
 ["header",[
-"kits/xlsx.js — OOXML structural inspector. DOMParser comes from jsdom (same",
-"pattern as compression.test.mjs); fixtures are minimal hand-built XML parts",
+"kits/xlsx.js — OOXML structural inspector. DOMParser comes from jsdom",
+"(xlsx-parts.mjs); fixtures are minimal hand-built XML parts",
 "so the pure analyze()/views/sheetRows logic is exercised without a real",
 ".xlsx file. The readZip cases build their zips with JSZip."
 ],[],[]],
@@ -196205,8 +196273,8 @@
 ],[],[]],
 
 ["comment",[
-"Match InquiryRecords.front: literal trimmed values, the last duplicate",
-"key wins. Do not accept a quoted or commented name the reader rejects."
+"Match InquiryRecords.front: trimmed values, one quoted whole without",
+"its quotes, the last duplicate key wins. A commented name stays rejected."
 ],[],[]],
 
 ["docstring",[

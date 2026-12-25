@@ -14,20 +14,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const window = {};
-const run = rel => new Function('window', readFileSync(path.join(repoRoot, rel), 'utf8'))(window);
-run('lib/kits/repo-address.js');   // the address grammar source-peek reads with
-// vanilla-bundle.js's escape, which the kit interpolates through and which the
-// boot chain puts in before this file. The whole bundle needs a document, so
-// the one function it uses stands in.
-window.esc = s => String(s == null ? '' : s)
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-run('lib/kits/csv.js');          // the one CSV parser a table excerpt splits cells with
-run('lib/kits/source-peek.js');
+const window = loadKit('source-peek', { window: loadKit('csv') });   // a table excerpt splits its cells with csv
 const SP = window.SourcePeek;
 
 test('a seeder can state the rendition the extension would not', () => {
@@ -74,7 +63,8 @@ test('trailing blank lines do not inflate the count', () => {
   // A file ending in a newline would otherwise read as one line longer than it
   // is, which is the sort of quiet wrongness a footer should never carry.
   assert.equal(SP.excerpt('a\nb\n').total, 2);
-  assert.equal(SP.excerpt('a\r\nb\r\n').total, 2);
+  assert.equal(SP.excerpt('a\nb\n\n\n').total, 2);
+  assert.deepEqual([SP.excerpt('a\r\nb\r\n').total, SP.excerpt('a\r\nb\r\n').text], [2, 'a\nb']);
   assert.equal(SP.excerpt('').total, 0);
 });
 
@@ -220,14 +210,16 @@ test('every address a peek builds parses back to its parts', () => {
   }
 });
 
-test('a seeded address is served from the cache, not refetched', () => {
+test('a seeded address is served from the cache, not refetched', async () => {
   // The Map view holds its two manifests already; seeding is what keeps a peek
-  // at the file a view projects from being a second round trip. window.GH is
-  // absent in this realm, so a read that tried the network would throw.
+  // at the file a view projects from being a second round trip.
   const addr = SP.addr('me/web-tools', 'main', 'docs/routes.json');
   assert.equal(SP.cached(addr), null);
   SP.seed(addr, '{"routes":[]}');
   assert.equal(SP.cached(addr), '{"routes":[]}');
+  // own way: a client that must never be made
+  window.GH = class { constructor() { throw new Error('a read of GitHub'); } };
+  assert.equal((await SP.read(addr)).text, '{"routes":[]}');
 });
 
 test('seeding ignores a non-string, so a failed load cannot poison the cache', () => {

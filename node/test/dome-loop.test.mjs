@@ -5,10 +5,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { scratch } from './scratch-git.mjs'
 
 const DOME = join(dirname(fileURLToPath(import.meta.url)), '../../python/swarm/dome.py')
 const PARA = 'Refresh the cache weekly, by hand, not from the hook. Run make cache from the repository root. A stale cache shows old totals.'
@@ -29,7 +29,7 @@ const next = (run, ...a) => {
 
 // A run over the paragraph on line 3: bouts of two fighters, two unless given.
 function fixture (tasks, bouts = 2, para = PARA) {
-  const dir = mkdtempSync(join(tmpdir(), 'dome-'))
+  const dir = scratch('dome-')
   writeFileSync(join(dir, 'doc.md'), '# Doc\n\n' + para + '\n')
   jsonl(join(dir, 'tasks.jsonl'), TASKS)
   const run = join(dir, 'run')

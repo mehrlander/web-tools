@@ -112,6 +112,7 @@ test('the log keeps calls, prunes past 7 days, and files each call once on a tap
   assert.equal((await U.keep()).calls, 0, 'a call is appended once');
   assert.equal((await U.store()).why, 'no token');
   store.ghToken = 'secret-tok';
+  call({ url: 'https://api.github.com/repos/o/r/commits?access_token=secret-tok' });
   store['traffic:counter'] = JSON.stringify({ [new Date(30 * DAY - 3 * MIN).toISOString().slice(0, 16)]: { used: 40, mine: 2 } });
   const r = await U.store();
   assert.equal(r.ok, true, JSON.stringify(r));
@@ -119,7 +120,7 @@ test('the log keeps calls, prunes past 7 days, and files each call once on a tap
   assert.match(saves[0].p, /^logs\/traffic-store\/\d{8}T\d{4}Z--\d{8}T\d{4}Z-[a-z0-9]+\.json$/);
   assert.deepEqual(w.jobRuns, [['Traffic store', 'tap']]);
   const doc = JSON.parse(saves[0].body);
-  assert.equal(doc.rows.length, 2);
+  assert.equal(doc.rows.length, 3);
   assert.deepEqual(doc.callers, ['job:Poll (timer)', 'page load']);
   assert.equal(doc.minutes.rows.length, 1);
   assert.ok(!saves[0].body.includes('secret-tok'), 'the token never reaches the file');
@@ -127,7 +128,7 @@ test('the log keeps calls, prunes past 7 days, and files each call once on a tap
   assert.equal((await U.store()).why, 'nothing new', 'nothing is filed twice');
   tick(MIN); call();
   const held = await U.held();
-  assert.deepEqual([held.unstored, held.total], [0, 2], 'held counts what is appended');
+  assert.deepEqual([held.unstored, held.total], [0, 3], 'held counts what is appended');
   await U.keep();
   assert.equal((await U.held()).unstored, 1);
   const r2 = await U.store();

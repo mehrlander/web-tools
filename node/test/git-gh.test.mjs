@@ -11,6 +11,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { GIT_BIN, createGitBatch, createGitClient, parseGitRepoArgs } from '../git-gh.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { GIT_ENV } from './scratch-git.mjs';
 
 const { default: GH } = await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href);
 const win = { GH };
@@ -23,11 +24,7 @@ function runGit(cwd, args, env = {}) {
     encoding: 'utf8',
     windowsHide: true,
     env: {
-      ...process.env,
-      GIT_AUTHOR_NAME: 'Test Author',
-      GIT_AUTHOR_EMAIL: 'test@example.com',
-      GIT_COMMITTER_NAME: 'Test Author',
-      GIT_COMMITTER_EMAIL: 'test@example.com',
+      ...GIT_ENV,
       ...env,
     },
   });
