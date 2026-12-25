@@ -160625,7 +160625,9 @@
 "the link, and what each says when a read fails. stage.test.mjs holds the rest."
 ],[],[]],
 
-["comment","A DataTransfer is empty once its event has ended, which is the first await.",[],[]]
+["comment","A DataTransfer is empty once its event has ended, which is the first await.",[],[]],
+
+["comment","own way: the browser empties it in a later task, whether or not the handler is done",[],[]]
 ]],
 ["node/test/stage-split-drag.mjs",[
 ["header",[

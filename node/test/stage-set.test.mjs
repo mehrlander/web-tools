@@ -59,6 +59,7 @@ beforeEach(async () => {
 // A DataTransfer is empty once its event has ended, which is the first await.
 const transfer = ({ files = [], texts = {} }) => {
   const dt = { files, types: [...(files.length ? ['Files'] : []), ...Object.keys(texts)], getData: (t) => texts[t === 'text' ? 'text/plain' : t] || '' };
+  // own way: the browser empties it in a later task, whether or not the handler is done
   setTimeout(() => { dt.files = []; dt.types = []; dt.getData = () => ''; }, 0);
   return dt;
 };
