@@ -112,7 +112,7 @@ test('the tab draws again on a second visit, and says nothing is being drawn onc
   }
   rows = []; state = 'failed';
   const { el } = await visit();
-  await until(() => el.querySelector('p'), 'the tab drawn');
-  await until(() => el.querySelector('.loading').parentElement.style.display === 'none', 'no reading mark: the view above says the read failed');
+  // The spinner's x-show runs a tick after the paragraph is in the page, so wait for what it settles on.
+  await until(() => el.querySelector('.loading')?.parentElement.style.display === 'none', 'the spinner gone: the view above says the read failed');
   assert.equal(el.querySelector('p').style.display, 'none', 'and no claim is made of the store');
 });
