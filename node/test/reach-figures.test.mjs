@@ -1,15 +1,11 @@
 // kits/reach-figures.js: the Search dashboard's reach figures, as SVG strings.
-// Pure, so the window here is a stub holding the bundle's esc.
+// Pure, so the window here is a plain object.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const window = { esc: (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) };
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/reach-figures.js'), 'utf8'))(window);
-const F = window.ReachFigures;
+const F = loadKit('reach-figures').ReachFigures;
 
 test('months walks the calendar across a year end', () => {
   assert.deepEqual(F.months('2025-11', '2026-02'), ['2025-11', '2025-12', '2026-01', '2026-02']);
@@ -25,7 +21,8 @@ test('bytes reads as the unit a reader expects', () => {
 test('the violin fills only the chosen months, and a gap in the lane is a gap', () => {
   const lane = { months: { '2026-01': { bytes: 100 }, '2026-02': { bytes: 400 }, '2026-04': { bytes: 900 } } };
   const v = F.violin(lane, { axis: ['2026-01', '2026-04'], measure: 'bytes', sel: ['2026-04', '2026-04'], w: 400, id: 't' });
-  assert.equal((v.svg.match(/<path d="M/g) || []).length >= 2, true);
+  const lanes = [...v.svg.matchAll(/<path d="([^"]*)" class="fill-[^"]*base-content[^"]*"/g)].map((m) => m[1]);
+  assert.equal(new Set(lanes).size, 2, 'one outline for January and February, one for April');
   assert.equal((v.svg.match(/<clipPath/g) || []).length, 1, 'only the run holding April is filled');
   assert.equal((v.svg.match(/data-handle=/g) || []).length, 2);
   assert.ok(v.x('2026-02') < v.x('2026-04'));
@@ -36,8 +33,9 @@ test('the violin fills only the chosen months, and a gap in the lane is a gap', 
 test('ticks split drawn from matched and lift the hot one', () => {
   const t = F.ticks([{ at: '2026-01-10', key: 'a', drawn: true }, { at: '2026-01-20', key: 'b' }, { at: '2026-02-01', key: 'c', drawn: true }],
     { axis: ['2026-01', '2026-02'], w: 200, hot: 'c' });
-  const paths = [...t.svg.matchAll(/<path d="([^"]*)"/g)].map(m => (m[1].match(/M/g) || []).length);
-  assert.deepEqual(paths, [1, 1, 1, 1], 'axis, one matched, one drawn, one hot');
+  // Each path as the color it is drawn in and where its ticks stand.
+  const paths = [...t.svg.matchAll(/<path d="([^"]*)" class="([^"]*)"/g)].map(m => [m[2].match(/base-content|accent\)_35%|accent|primary/)[0], ...[...m[1].matchAll(/M ([\d.]+)/g)].map(x => +x[1])]);
+  assert.deepEqual(paths, [['base-content', 10], ['accent)_35%', 66.6], ['accent', 37.6], ['primary', 101.5]], 'axis, matched only, drawn, hot');
 });
 
 test('the field lights the matched files and hands back points for hit testing', () => {

@@ -5021,7 +5021,7 @@ function app(){ searchViewRedirect(); return {
     if (!this.hasToken() || !window.UserCalls) { this.waitingCount = 0; return; }
     try {
       const list = await window.UserCalls.list();
-      this.waitingCount = window.UserCalls.atLeast(list.filter(c => c.open && c.purpose !== 'consultation').length, !!list.unread);
+      this.waitingCount = window.GH.atLeast(list.filter(c => c.open && c.purpose !== 'consultation').length, list.unread);
     }
     catch (e) {
       this.waitingCount = '?';
@@ -5951,8 +5951,8 @@ function app(){ searchViewRedirect(); return {
   //
   // The fab's _go carries the same guard for the same reason and is the other
   // copy. Two exist because the fab floats over pages that are not this app and
-  // the shell cannot require one to be mounted; the test holds both to the
-  // guard so neither can quietly lose it.
+  // the shell cannot require one to be mounted. node/test/shell-leave.test.mjs
+  // holds this one; no test runs the fab's, which has no __tossLeave step.
   _go(url){
     if (!url) return;
     // Assigning the address already showing is a silent no-op, so make it mean

@@ -1,35 +1,26 @@
-// A documentation user call on entries of a list (lists/*.json): the limits
-// user-call.py's `add` holds it to, the check that each edit's entry is in the
-// list at the call's base, the edits it derives from two copies of a list, and
+// A doc release on entries of a list (lists/*.json): the limits
+// doc-release.py's `check` holds it to, `hold`'s check that each edit's entry is
+// in the list at the release's base, the edits it derives from two copies of a list, and
 // kits/call-answer.js's reading of the entries and the patch an answer carries,
 // and the peeves critic's runs on it, whose spans are entries by id.
 //
 // What can go wrong is an answer that changes another entry, or more of the
-// file than the kept entries, or a call filed on an entry the list never held.
+// file than the kept entries, or a release held on an entry the list never held.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py as python } from './python.mjs';
+import { GIT_ENV, put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
 const RELEASE_SCRIPT = path.join(repoRoot, 'skills', 'documentation', 'doc-release.py');
-const ENV = { ...process.env, DOC_DRAFTS_LOCAL: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
-const HARNESS = `import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
-print(json.dumps([getattr(m, fn)(*a) for fn, a in json.loads(sys.argv[2])]))`;
-const pyAt = (script, calls) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, script, JSON.stringify(calls)], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout);
-};
+const ENV = { ...GIT_ENV, DOC_DRAFTS_LOCAL: '1' };
+const pyAt = (script, calls) => python(script, calls.map(([fn, a]) => [fn, ...a]));
 const pyMany = (calls) => pyAt(SCRIPT, calls);
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: ENV, encoding: 'utf8' });
 
 const LIST = { title: 'Useful', icon: 'book-open-text', items: [
   { id: 'two-way-door', text: 'Two-way door', note: 'A choice that can be undone cheaply.', created_at: 't' },
@@ -81,28 +72,12 @@ test('edits on a list are one per entry whose text or note changed', () => {
 // A checkout of o/lists whose main holds LIST, the project root a call is filed
 // from, and a store beside it.
 function project() {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'user-call-list-'));
-  mkdirSync(path.join(tmp, 'o'));
-  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'o/lists.git');
-  git(tmp, 'clone', '-q', 'o/lists.git', 'lists');
-  const dir = path.join(tmp, 'lists');
-  mkdirSync(path.join(dir, 'lists'));
-  writeFileSync(path.join(dir, 'lists', 'useful.json'), JSONTEXT);
-  git(dir, 'add', '.');
-  git(dir, 'commit', '-qm', 'init');
-  git(dir, 'push', '-q', 'origin', 'main');
-  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'store.git');
-  git(tmp, 'clone', '-q', 'store.git', 'store');
-  const store = path.join(tmp, 'store');
-  writeFileSync(path.join(store, '.web-tools.json'), '{"user-calls": "user-calls", "doc-releases": "doc-releases"}\n');
-  mkdirSync(path.join(store, 'user-calls'));
-  mkdirSync(path.join(store, 'doc-releases'));
-  writeFileSync(path.join(store, 'user-calls', '.keep'), '');
-  writeFileSync(path.join(store, 'doc-releases', '.keep'), '');
-  git(store, 'add', '.');
-  git(store, 'commit', '-qm', 'init');
-  git(store, 'push', '-q', 'origin', 'main');
-  return { dir, store };
+  const at = scratch('user-call-list-');
+  return {
+    dir: scratchRepo({ at: path.join(at, 'o/lists'), origin: true, files: { 'lists/useful.json': JSONTEXT } }).dir,
+    store: scratchRepo({ at: path.join(at, 'store'), origin: true, files: {
+      '.web-tools.json': { 'user-calls': 'user-calls', 'doc-releases': 'doc-releases' }, 'user-calls/.keep': '', 'doc-releases/.keep': '' } }).dir,
+  };
 }
 // A doc release is held with the critic's runs on it, so each draft here carries one passing run.
 const PASS = { verdict: 'pass', trips: [], clear: ['P01'], candidates: [], preexisting: [],
@@ -122,8 +97,7 @@ test("hold files a list release only when each edit's entry is in the list at th
   assert.notEqual(moved.status, 0);
   assert.match(moved.stderr, /from is not entry two-way-door as the list holds it/);
   // A project two levels down, so the search for siblings stays inside the temporary folder.
-  const bare = path.join(mkdtempSync(path.join(tmpdir(), 'no-lists-')), 'project');
-  mkdirSync(bare);
+  const bare = path.join(put(scratch('no-lists-'), { 'project/.keep': '' }), 'project');
   const away = add({ ...p, dir: bare }, { ...CALL, slug: 'useful-away' });
   assert.notEqual(away.status, 0, 'with no checkout of the list there is nothing to check the entries against');
   assert.match(away.stderr, /no checkout of o\/lists/);
@@ -191,20 +165,14 @@ test('a list laid out by hand changes only where the kept entry stands', () => {
 // The peeves critic on a list call: the critic reads the call's entries as
 // text, each edit's span is its entry by id, and the runs file with the call
 // as a Markdown call's do.
-test("a list call's critic runs: spans are entries, the run reads the entries, and add maps each span to its edit", () => {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'user-call-list-review-'));
-  git(tmp, 'init', '-q', '-b', 'main');
-  mkdirSync(path.join(tmp, 'lists'));
+test("a list call's critic runs: spans are entries, the run reads the entries, and filing maps each span to its edit", () => {
+  const tmp = scratchRepo({ files: { 'lists/useful.json': JSONTEXT } }).dir;
   const file = path.join(tmp, 'lists', 'useful.json');
-  writeFileSync(file, JSONTEXT);
-  git(tmp, 'add', '.');
-  git(tmp, 'commit', '-qm', 'init');
   const next = structuredClone(LIST);
   next.items[0].note = 'A decision that can be reversed cheaply.';
   next.items[2].note = 'A row of short facts.';
-  writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
+  put(tmp, { 'lists/useful.json': next, 'draft.json': { ...CALL, edits: [{ ...CALL.edits[0], why: 'the plain word' }] } });
   const draft = path.join(tmp, 'draft.json');
-  writeFileSync(draft, JSON.stringify({ ...CALL, edits: [{ ...CALL.edits[0], why: 'the plain word' }] }));
   const review = (...a) => spawnSync('python3', ['-B', SCRIPT, 'review', draft, file, ...a], { encoding: 'utf8', env: ENV });
 
   const spans = review('--spans');
@@ -215,7 +183,7 @@ test("a list call's critic runs: spans are entries, the run reads the entries, a
   assert.equal(d1.edits[0].why, 'the plain word', "the session's why is carried by the entry it names");
 
   const report = 'Trips:\n\n- P06 · E2 · fact-strip · "short facts" · Name which facts.\n\nClear: P01\n\nVerdict: FAIL';
-  writeFileSync(path.join(tmp, 'r.md'), report);
+  put(tmp, { 'r.md': report });
   const r1 = review(path.join(tmp, 'r.md'));
   assert.equal(r1.status, 0, r1.stderr);
   const d2 = JSON.parse(readFileSync(draft, 'utf8'));

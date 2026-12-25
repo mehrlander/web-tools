@@ -7,9 +7,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, withReads } from './bootstrap.mjs';
 
-const window = { esc: (s) => String(s ?? '') };
+const window = withReads({ GH: {}, esc: (s) => String(s ?? '') });
 globalThis.window = window;
 let factory = null;
 globalThis.Alpine = { data: (name, f) => { if (name === 'inquiries') factory = f; } };
@@ -40,7 +40,8 @@ test('a closed call is read where it was moved, with its answers beside it', asy
   const c = await kit.readCall(gh({ 'user-calls/closed/c1.json': text, 'user-calls/closed/c1.answers.jsonl': '{"answer":"No"}' }), CALL);
   assert.deepEqual([c._path, c.answers[0].answer], ['user-calls/closed/c1.json', 'No']);
 });
-for (const [what, bad] of [['a refused read', fails(403)], ['a dropped connection', fails(0)], ['a file with no line that parses', '<html>']])
+for (const [what, bad] of [['a refused read', fails(403)], ['a dropped connection', fails(0)], ['a file with no line that parses', '<html>'],
+  ['a last line cut short', '{"answer":"No"}\n{"answer":']])
   test('answers lost to ' + what + ' are not taken for none', async () => {
     await assert.rejects(kit.readCall(gh({ [CALL]: text, [ANSWERS]: bad }), CALL));
   });

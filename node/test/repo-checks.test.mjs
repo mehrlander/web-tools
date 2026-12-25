@@ -7,14 +7,9 @@
 // testing the wrong thing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/repo-checks.js'), 'utf8');
-const window = {};
-new Function('window', src)(window);
-const C = window.RepoChecks;
+const C = loadKit('repo-checks').RepoChecks;
 
 const NOW = new Date('2026-07-31T00:00:00Z');
 

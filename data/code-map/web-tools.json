@@ -2157,7 +2157,7 @@
    "family": "alpineComponents/map-themes",
    "lines": 730,
    "bytes": 51000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 40000,
@@ -3076,7 +3076,7 @@
    "family": "loader",
    "lines": 750,
    "bytes": 38000,
-   "tests": 18,
+   "tests": 16,
    "bundle": {
     "app": {
      "raw": 21000,
@@ -3201,7 +3201,7 @@
    "family": "shared:app",
    "lines": 250,
    "bytes": 10000,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 7900,
@@ -3256,17 +3256,17 @@
    "path": "lib/kits/branch-brief.js",
    "layer": "kit",
    "family": "kits/branch-*",
-   "lines": 470,
-   "bytes": 24000,
+   "lines": 340,
+   "bytes": 19000,
    "tests": 14,
    "bundle": {
     "app": {
-     "raw": 12000,
-     "gz": 3000
+     "raw": 8500,
+     "gz": 2600
     },
     "lib": {
-     "raw": 12000,
-     "gz": 3000
+     "raw": 8500,
+     "gz": 2600
     }
    }
   },
@@ -3620,7 +3620,7 @@
    "family": "shared:app",
    "lines": 89,
    "bytes": 4300,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 1500,
@@ -3894,7 +3894,7 @@
    "family": "kits/doc-*",
    "lines": 96,
    "bytes": 5400,
-   "tests": 7,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 3300,
@@ -4743,7 +4743,7 @@
    "family": "shared:both",
    "lines": 840,
    "bytes": 52000,
-   "tests": 11,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 39000,
@@ -4886,7 +4886,7 @@
    "family": "kits/link-*",
    "lines": 630,
    "bytes": 37000,
-   "tests": 6,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 24000,
@@ -4904,7 +4904,7 @@
    "family": "shared:both",
    "lines": 650,
    "bytes": 34000,
-   "tests": 11,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -5078,7 +5078,7 @@
    "family": "kits/map-*",
    "lines": 680,
    "bytes": 47000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 29000,
@@ -5152,7 +5152,7 @@
    "family": "alpineComponents/floor-matters",
    "lines": 210,
    "bytes": 12000,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 8300,
@@ -5695,7 +5695,7 @@
    "family": "shared:both",
    "lines": 990,
    "bytes": 51000,
-   "tests": 8,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 29000,
@@ -5884,7 +5884,7 @@
    "family": "kits/repo-*",
    "lines": 270,
    "bytes": 15000,
-   "tests": 100,
+   "tests": 86,
    "bundle": {
     "app": {
      "raw": 6000,
@@ -5920,7 +5920,7 @@
    "family": "kits/repo-*",
    "lines": 120,
    "bytes": 6600,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 2500,
@@ -6145,7 +6145,7 @@
    "family": "kits/session-*",
    "lines": 1600,
    "bytes": 93000,
-   "tests": 9,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 36000,
@@ -6307,7 +6307,7 @@
    "family": "alpineComponents/map-skills",
    "lines": 140,
    "bytes": 5100,
-   "tests": 1,
+   "tests": 0,
    "bundle": {
     "app": {
      "raw": 5100,
@@ -6645,7 +6645,7 @@
    "family": "kits/turn-*",
    "lines": 440,
    "bytes": 26000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -7182,7 +7182,7 @@
    "family": "scripts:.github/workflows",
    "lines": 89,
    "bytes": 3700,
-   "tests": 4,
+   "tests": 3,
    "invocation": "ci:schedule+workflow_dispatch"
   },
   {
@@ -7263,7 +7263,7 @@
    "family": "scripts:node/build",
    "lines": 140,
    "bytes": 6900,
-   "tests": 4,
+   "tests": 3,
    "invocation": "npm:build:lib"
   },
   {
@@ -7317,7 +7317,7 @@
    "family": "scripts:node/build",
    "lines": 180,
    "bytes": 8800,
-   "tests": 5,
+   "tests": 6,
    "invocation": "npm:artifacts:refresh"
   },
   {
@@ -7402,6 +7402,15 @@
    "invocation": "npm:docs-readme"
   },
   {
+   "path": "node/build/dropped-reads.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 140,
+   "bytes": 8000,
+   "tests": 1,
+   "invocation": "npm:dropped-reads"
+  },
+  {
    "path": "node/build/floor-anatomy.mjs",
    "layer": "script",
    "family": "scripts:node/build",
@@ -7434,7 +7443,7 @@
    "family": "scripts:node/build",
    "lines": 19,
    "bytes": 820,
-   "tests": 9,
+   "tests": 11,
    "invocation": "imported"
   },
   {
@@ -7650,7 +7659,7 @@
    "family": "scripts:node",
    "lines": 140,
    "bytes": 7400,
-   "tests": 2,
+   "tests": 1,
    "invocation": "argv"
   },
   {
@@ -7659,7 +7668,7 @@
    "family": "scripts:node",
    "lines": 420,
    "bytes": 16000,
-   "tests": 3,
+   "tests": 2,
    "invocation": "npm:setup"
   },
   {
@@ -8037,7 +8046,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1100,
-   "tests": 310,
+   "tests": 280,
    "invocation": "imported"
   },
   {
@@ -8091,7 +8100,7 @@
    "family": "scripts:node/testing",
    "lines": 170,
    "bytes": 8600,
-   "tests": 4,
+   "tests": 5,
    "invocation": "npm:test:browser"
   },
   {
@@ -8523,7 +8532,7 @@
    "family": "scripts:python",
    "lines": 250,
    "bytes": 10000,
-   "tests": 3,
+   "tests": 2,
    "invocation": "argv"
   },
   {
@@ -8604,7 +8613,7 @@
    "family": "scripts:python",
    "lines": 590,
    "bytes": 28000,
-   "tests": 3,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8793,7 +8802,7 @@
    "family": "scripts:skills/hooks",
    "lines": 320,
    "bytes": 14000,
-   "tests": 4,
+   "tests": 3,
    "invocation": "imported"
   },
   {
@@ -10915,6 +10924,7 @@
     "node/build/doc-versions.mjs",
     "node/build/docs-reach.mjs",
     "node/build/docs-readme.mjs",
+    "node/build/dropped-reads.mjs",
     "node/build/floor-anatomy.mjs",
     "node/build/graph.mjs",
     "node/build/graphql-schema.mjs",
@@ -16800,6 +16810,11 @@
   },
   {
    "from": "node/build/commit-rules.mjs",
+   "to": "node/build/dropped-reads.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
    "to": "node/build/floor-anatomy.mjs",
    "kind": "calls"
   },
@@ -16971,6 +16986,11 @@
   {
    "from": "node/build/docs-readme.mjs",
    "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/dropped-reads.mjs",
+   "to": "node/build/bundle-text.mjs",
    "kind": "calls"
   },
   {

@@ -80,6 +80,10 @@ test('closure follows a need into another call, and names a call it cannot read'
   const [r] = py(SCRIPT, [['closure', c, 'one']]);
   assert.deepEqual(r.edits.map((x) => [x.call, x.edit]), [[null, 1], ['a710e806-other', 2]]);
   assert.deepEqual(r.unread, ['a710e806-other']);
+  const other = { ...CALL(), id: 'a710e806-other' };
+  const read = py(SCRIPT, 'm.closure(args[0], "one", {"a710e806-other": args[1]}.get)', { args: [c, other] });
+  assert.deepEqual(read.edits.map((x) => [x.call, x.edit]).filter(([id]) => id), [2, 3].map((n) => ['a710e806-other', n]), "the other call's edit 2 brings the edit it needs");
+  assert.deepEqual(read.unread, []);
 });
 
 test('the closure command prints a draft matter, with the code that must be on main', () => {

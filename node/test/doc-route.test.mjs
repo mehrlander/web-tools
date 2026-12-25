@@ -9,28 +9,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname, delimiter } from 'node:path';
+import { mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
+import { join, delimiter } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { GIT_ENV, git, put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const ROUTER = join(repoRoot, 'skills/hooks/doc-route.py');
 const GATE = join(repoRoot, 'skills/hooks/commit-consent.py');
-const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't',
-              GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null' };
-
-function git(cwd, ...args) {
-  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: ENV });
-  if (r.status) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
-  return r.stdout;
-}
-function put(root, files) {
-  for (const [p, body] of Object.entries(files)) {
-    mkdirSync(join(root, dirname(p)), { recursive: true });
-    writeFileSync(join(root, p), body);
-  }
-}
-
 // The fake gh: `gh api repos/o/r/pulls?...head=o%3A<branch>` prints one open
 // pull request, none, or fails, by PRS[branch]: 'open' (the default), 'closed',
 // 'merged', 'none' or 'error'. The API's state=open filter makes the middle
@@ -45,51 +30,29 @@ if state == "error":
 print(json.dumps([{"number": 1, "state": "open"}] if state == "open" else []))
 `;
 
-/** A sandbox: o/r.git as origin with `seed` on main, cloned to `work`; each
+/** A sandbox: o/r.git as origin with `seed` on main, checked out at `work`; each
  *  entry of `staged` is a branch pushed with its files; `calls` and
  *  `releases` go into a store beside the clone; `prs` sets each staged branch's pull request state
  *  for the fake gh. */
 function sandbox({ seed = {}, staged = {}, calls = [], releases = [], prs = {}, manifest = null } = {}) {
-  const box = mkdtempSync(join(tmpdir(), 'doc-route-'));
+  const box = scratch('doc-route-');
   mkdirSync(join(box, 'bin'));
   writeFileSync(join(box, 'bin', 'gh'), FAKE_GH);
   chmodSync(join(box, 'bin', 'gh'), 0o755);
   writeFileSync(join(box, 'prs.json'), JSON.stringify(prs));
-  const origin = join(box, 'o', 'r.git');
-  const work = join(box, 'work');
-  mkdirSync(origin, { recursive: true });
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  git(box, 'clone', '-q', origin, work);
-  git(work, 'checkout', '-q', '-b', 'main');
-  put(work, { 'README.md': 'x\n', ...seed });
-  git(work, 'add', '-A');
-  git(work, 'commit', '-qm', 'seed');
-  git(work, 'push', '-q', 'origin', 'main');
+  const repo = scratchRepo({ files: { 'README.md': 'x\n', ...seed }, origin: true, at: join(box, 'o/r') }), work = repo.dir;
   for (const [branch, files] of Object.entries(staged)) {
-    git(work, 'checkout', '-q', '-b', branch, 'main');
-    put(work, files);
-    git(work, 'add', '-A');
-    git(work, 'commit', '-qm', branch);
-    git(work, 'push', '-q', 'origin', branch);
+    repo.git('checkout', '-q', '-b', branch, 'main');
+    repo.commit(branch, files);
+    repo.git('push', '-q', 'origin', branch);
   }
-  git(work, 'checkout', '-q', 'main');
-  git(work, 'fetch', '-q', 'origin');
-  if (calls.length || releases.length) {
-    const sorigin = join(box, 's', 'store.git');
-    const store = join(box, 'store');
-    mkdirSync(sorigin, { recursive: true });
-    git(sorigin, 'init', '-q', '--bare', '-b', 'main');
-    git(box, 'clone', '-q', sorigin, store);
-    git(store, 'checkout', '-q', '-b', 'main');
-    put(store, { '.web-tools.json': JSON.stringify(manifest || { 'user-calls': 'user-calls', 'doc-releases': 'doc-releases' }) });
-    for (const c of calls) put(store, { [`user-calls/${c.id}.json`]: JSON.stringify(c) });
-    for (const { _dir = 'doc-releases', ...rel } of releases) put(store, { [`${_dir}/${rel.id}.json`]: JSON.stringify(rel) });
-    git(store, 'add', '-A');
-    git(store, 'commit', '-qm', 'store');
-    git(store, 'push', '-q', 'origin', 'main');
-    git(store, 'fetch', '-q', 'origin');
-  }
-  const env = { ...ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box, FAKE_GH_PRS: join(box, 'prs.json'),
+  repo.git('checkout', '-q', 'main');
+  if (calls.length || releases.length) scratchRepo({ origin: true, at: join(box, 'o/store'), files: {
+    '.web-tools.json': manifest || { 'user-calls': 'user-calls', 'doc-releases': 'doc-releases' },
+    ...Object.fromEntries(calls.map(c => [`user-calls/${c.id}.json`, c])),
+    ...Object.fromEntries(releases.map(({ _dir = 'doc-releases', ...rel }) => [`${_dir}/${rel.id}.json`, rel])),
+  } });
+  const env = { ...GIT_ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box, FAKE_GH_PRS: join(box, 'prs.json'),
                 PATH: `${join(box, 'bin')}${delimiter}${process.env.PATH}` };
   const run = (args, input) => {
     const r = spawnSync('python3', [ROUTER, ...args], { cwd: work, encoding: 'utf8', env, input });
@@ -106,7 +69,7 @@ function sandbox({ seed = {}, staged = {}, calls = [], releases = [], prs = {}, 
     const r = spawnSync('python3', [GATE, join(box, 'MSG')], { cwd: work, encoding: 'utf8', env });
     return { status: r.status, err: r.stderr };
   };
-  return { box, work, run, hook, commit, git: (...a) => git(work, ...a),
+  return { box, work, env, run, hook, commit, git: repo.git,
            done: () => rmSync(box, { recursive: true, force: true }) };
 }
 
@@ -131,7 +94,9 @@ test('a document no branch holds gets its folder branch, flattened so refs canno
     assert.equal(r.status, 1, 'unstaged edit on non-folder branch refuses');
     assert.match(r.out, /Hold documentation changes in doc-holds\/ with skills\/documentation\/doc-hold\.py/);
     assert.equal(s.run([DOC, '--branch', 'docs/docs']).status, 1, 'unheld folder branch without holder now refuses');
-    assert.equal(s.run(['docs\\guide.md']).status, 1, 'backslash paths normalize to forward slashes before checking main');
+    const json = (p) => JSON.parse(s.run([p, '--json']).out);
+    assert.deepEqual([DOC, '.claude/agents/seat.md', 'CLAUDE.md'].map((p) => json(p).folder_branch), ['docs/docs', 'docs/claude.agents', 'docs/root']);
+    assert.equal(json('docs\\guide.md').path, DOC, 'a backslash path is read with forward slashes');
     assert.match(r.out, /1\. Edit it only with the owner's specific permission/);
     assert.match(r.out, /Follow documentation for the wording/);
     assert.match(r.out, /hold it in doc-holds\/ with doc-hold\.py/);
@@ -251,7 +216,7 @@ test('a verdict reached without the store or a staging ref says so on its own li
     git(shallow, 'fetch', '-q', '--depth', '1', 'origin', '+refs/heads/docs/docs:refs/remotes/origin/docs/docs');
     git(shallow, 'checkout', '-q', '-b', 'claude/work');
     const r = spawnSync('python3', [ROUTER, DOC], { cwd: shallow, encoding: 'utf8',
-      env: { ...ENV, CLAUDE_PROJECT_DIR: shallow, FAKE_GH_PRS: join(s.box, 'prs.json'), PATH: `${join(s.box, 'bin')};${process.env.PATH}` } });
+      env: { ...s.env, CLAUDE_PROJECT_DIR: shallow } });
     assert.equal(r.status, 1, 'unstaged on wrong branch refuses even when blind');
     assert.match(r.stdout, /Hold documentation changes in doc-holds\/.*Holders may be unseen \(held doc releases were not read; 1 staging ref\(s\) have no merge base here\)/);
   } finally { s.done(); }
@@ -260,7 +225,9 @@ test('a verdict reached without the store or a staging ref says so on its own li
 test('a verdict with the store read and every ref read says nothing about blindness', () => {
   const s = sandbox({ seed: { [DOC]: 'x' }, releases: [held('claude/feature', 'docs/other.md')] });
   try {
-    assert.doesNotMatch(s.run([DOC, '--branch', 'claude/x']).out, /unseen/);
+    const r = s.run([DOC, '--branch', 'claude/x']);
+    assert.match(r.out, /Hold documentation changes in doc-holds\//);
+    assert.doesNotMatch(r.out, /unseen/);
   } finally { s.done(); }
 });
 

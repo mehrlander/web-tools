@@ -14,13 +14,13 @@ import { makeShell } from './shell.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
 const fails = (status, message = 'no answer') => Object.assign(new Error(message), { status });
-const FAILURES = [['a dropped connection', fails(0)], ['a refused read', fails(403)], ['a file that is not JSON', new SyntaxError('Unexpected end of JSON input')]];
+const FAILURES = [['a dropped connection', fails(0)], ['a refused read', fails(403)], ['a file that is not JSON', '{"items": [{"from": "old"}']];
 
 test('no code takes a failure with status 0 for a missing file', () => {
   const files = execFileSync('git', ['-C', repoRoot, 'ls-files', 'lib', 'app/index.html', 'pages', 'userscripts'], { encoding: 'utf8' })
     .split('\n').filter((f) => /\.(js|html)$/.test(f));
   const found = files.flatMap((f) => read(f).split('\n').map((l, i) => [f + ':' + (i + 1), l]))
-    .filter(([, l]) => /\b(\w+)\?*\.status\s*&&\s*\1\.status\s*!==\s*404/.test(l)).map(([at]) => at);
+    .filter(([, l]) => /\b(\w+)\??\.status\s*&&\s*\1\??\.status\s*!==\s*404|\b(\w+)\??\.status\s*!==\s*404\s*&&\s*\2\??\.status\b(?!\s*[!=<>])/.test(l)).map(([at]) => at);
   assert.deepEqual(found, [], 'write `e?.status !== 404`: a dropped connection has the status 0');
 });
 
@@ -38,8 +38,8 @@ test('Dictate adds an autocorrect entry to the list it read', async () => {
   assert.deepEqual((await change(JSON.stringify({ items: [{ from: 'old' }] }))).saves, [['old', 'new']]);
   assert.deepEqual((await change(fails(404))).saves, [['new']], 'a list not begun starts with the entry');
 });
-for (const [what, e] of FAILURES) test('Dictate saves no autocorrect list after ' + what, async () => {
-  const { saves, said } = await change(e);
+for (const [what, answer] of FAILURES) test('Dictate saves no autocorrect list after ' + what, async () => {
+  const { saves, said } = await change(answer);
   assert.deepEqual(saves, []);
   assert.match(said[0], /Not saved/);
 });
@@ -56,8 +56,8 @@ test('a fold starts from the stored file, or from nothing on a 404', async () =>
   assert.deepEqual(await shellReading('{"runs":{"a":1}}')(), { doc: { runs: { a: 1 } }, sha: 's1' });
   assert.equal(await shellReading(fails(404))(), null);
 });
-for (const [what, e] of FAILURES) test('a fold does not begin after ' + what, async () => {
-  await assert.rejects(shellReading(e), (got) => got === e);
+for (const [what, answer] of FAILURES) test('a fold does not begin after ' + what, async () => {
+  await assert.rejects(shellReading(answer), (e) => e === answer || e.name === 'SyntaxError');
 });
 test('a crawl that cannot begin says why', async () => {
   const { shell, win } = makeShell();

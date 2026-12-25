@@ -5,34 +5,27 @@
 // began in an empty working directory, attached one repo, and ran for hours
 // with the recorder installed and firing and finding nothing, because nothing
 // had put the store beside the project root. Both halves are asserted, as for
-// invoke-default: silence when a runnable store IS present or when nothing
-// declared that the session should be recorded, and speech when a pointer
-// exists and the store does not.
+// invoke-default: silence when a runnable store IS present, and speech when
+// it is not.
 //
 // Driven as a subprocess with a built tree: the hook's contract is exactly
 // (CLAUDE_PROJECT_DIR and SESSIONS_STORE_REPO in, stdout out, always exit 0).
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import { repoRoot } from '../repo-root.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/invoke-session-logging.sh');
 
 // Fixtures go INSIDE one temp root, never beside it: the hook scans the
 // project root's siblings on purpose.
-const tmp = mkdtempSync(path.join(os.tmpdir(), 'invoke-session-logging-'));
+const tmp = scratch('invoke-session-logging-');
 const build = (name, repos) => {
   const root = path.join(tmp, name);
-  for (const [repo, files] of Object.entries(repos)) {
-    for (const [rel, body] of Object.entries(files)) {
-      const full = path.join(root, repo, rel);
-      mkdirSync(path.dirname(full), { recursive: true });
-      writeFileSync(full, body);
-    }
-  }
+  for (const [repo, files] of Object.entries(repos)) put(path.join(root, repo), files);
   return root;
 };
 const run = (root, env = {}) => execFileSync('bash', [HOOK], {
@@ -130,5 +123,3 @@ test('the directive fits the preview a truncated hook payload leaves', () => {
   const root = build('size', { home: POINTER });
   assert.ok(Buffer.byteLength(run(root)) < 500, 'one instruction and its reason');
 });
-
-process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));

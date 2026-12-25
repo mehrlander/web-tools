@@ -15,10 +15,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
-import { mapSource } from './map-source.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="m"></div></body></html>`,
@@ -111,12 +110,9 @@ test('a live address that goes empty or unparseable clears both halves', async (
   }
 });
 
-test('the Map view spells its exact-file marks this way', () => {
-  // A ceiling, not a count: the hand-written pair is what the directive
-  // replaces, and a new one appearing in this file means the convention was
-  // reverted somewhere rather than extended.
-  const src = mapSource();
-  assert.equal((src.match(/:data-peek="peek\(/g) || []).length, 0,
-    'a hand-written :href/:data-peek pair is back in map.js; use x-blob');
-  assert.ok((src.match(/x-blob="/g) || []).length >= 19, 'and the converted sites are still converted');
+test('no view gives a file both its href and its peek address by hand', () => {
+  const pages = ['lib/alpineComponents', 'app', 'pages'].flatMap(dir => readdirSync(path.join(repoRoot, dir), { recursive: true })
+    .filter(f => /\.(js|html)$/.test(f)).map(f => dir + '/' + f));
+  assert.ok(pages.length > 100, 'the views were found');
+  assert.deepEqual(pages.filter(f => /<\w[^<]*\s:data-peek="peek\(/.test(readFileSync(path.join(repoRoot, f), 'utf8'))), [], 'use x-blob');
 });

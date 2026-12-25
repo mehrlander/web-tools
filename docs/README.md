@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 3 arrive in every session's context, 19 are named by CLAUDE.md,
-37 by a skill, 43 by a page or component. The remaining 56 are
+37 by a skill, 43 by a page or component. The remaining 57 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -88,6 +88,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`idea-board.md`](idea-board.md) — the idea board form: one design-sprint Crazy 8s board, its addresses, fields and sketch rules
 - [`house-policies.md`](house-policies.md) — the house policies: one entry per policy, each a preference with its h: name and what backs it
 - [`css-baseline.csv`](css-baseline.csv) *(measured)* — the CSS baseline: the most unexempt hand-written CSS declarations each file may carry, a ratchet on the house rule against vanilla CSS
+- [`dropped-reads.csv`](dropped-reads.csv) *(measured, orphan)* — the failed reads each file may still drop: a count per file, held by a test, which converting a file lowers
 - [`hook-events.csv`](hook-events.csv) — every event Claude Code accepts a hook on, with the summary its /hooks menu gives
 - [`source-bundles.md`](source-bundles.md) *(orphan)* — the shared source-bundle convention: what a bundle is, its README frontmatter, the two tables and how a repository declares them
 - [`probes.md`](probes.md) *(orphan)* — what a probe is and how probes are filed: alone, or several in a folder with a probes.csv registry that python/probes.py checks
