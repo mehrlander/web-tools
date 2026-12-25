@@ -425,10 +425,9 @@ test('the finder\'s open-session event opens the shared brief with the submitted
 // constant compiled into the kit.
 test('the row links the session page at the id the store knows it by', () => {
   const row = window.RepoSessionsCache.summarize(rec(), 'sha1');
-  assert.equal(data.sessionPageUrl(row),
+  assert.equal(window.RepoAddress.session(row.id),
     'https://mehrlander.github.io/web-tools/pages/session.html#id=b8fae678');
-  assert.equal(data.sessionPageUrl({}),
-    'https://mehrlander.github.io/web-tools/pages/session.html#id=');
+  assert.equal(window.RepoAddress.session(undefined), '', 'no id, no address');
 });
 
 test('copySessionPointer writes the block, with this estate\'s store and the pane\'s duration', async () => {
@@ -445,7 +444,7 @@ test('copySessionPointer writes the block, with this estate\'s store and the pan
   assert.match(copied, /^Query: python3 registry\/sessions\/tools\/search\.py --show b8fae678$/m);
   assert.match(copied, /^In Claude: https:\/\/claude\.ai\/code\/session_01SX$/m);
   // The link the row draws and the link the block carries are one address.
-  assert.ok(copied.includes(data.sessionPageUrl(row)));
+  assert.ok(copied.includes(window.RepoAddress.session(row.id)));
 });
 
 test('the pointer draws on a record row, a stub gets none, and nothing links the page', async () => {
@@ -473,8 +472,7 @@ test('the pointer draws on a record row, a stub gets none, and nothing links the
   // line, which is where a session address is wanted anyway.
   assert.equal(doc.querySelectorAll('a[href*="session.html#id="]').length, 0,
     'and no row links the hosted page directly any more');
-  // The helper stays, because the pointer is built from it.
-  assert.equal(data.sessionPageUrl({ id: 'b8fae678' }),
+  assert.equal(window.RepoAddress.session('b8fae678'),
     'https://mehrlander.github.io/web-tools/pages/session.html#id=b8fae678');
 });
 

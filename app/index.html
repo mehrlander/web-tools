@@ -6528,7 +6528,7 @@ function app(){ searchViewRedirect(); return {
   },
   // A session's claude.ai address, when the id is the full one.
   sessionElsewhere(id){
-    return /^session_/i.test(id || '') ? { link: 'https://claude.ai/code/' + id, linkLabel: 'Open on claude.ai' } : {};
+    return /^session_/i.test(id || '') ? { link: window.RepoAddress.session(id), linkLabel: 'Open on claude.ai' } : {};
   },
   sessionUnpublished(id, why){
     return { ...(why ? { state: 'unchecked', note: why } : { state: 'missing', note: 'No published record yet; records appear when a session stops.' }), ...this.sessionElsewhere(id) };
@@ -6856,7 +6856,7 @@ function app(){ searchViewRedirect(); return {
   receiveUnpublished(id, why){
     const fab = this._fabData();
     if (!fab?.receiveDrop) return false;
-    const full = /^session_/i.test(id), uri = full ? 'https://claude.ai/code/' + id : id;
+    const full = /^session_/i.test(id), uri = full ? window.RepoAddress.session(id) : id;
     fab.receiveDrop({ uri, text: uri,
       reading: { kind: 'session', opens: 'its deck in Sessions (' + id + ')' },
       lookup: this.sessionUnpublished(id, why) });

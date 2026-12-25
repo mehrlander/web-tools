@@ -70,7 +70,6 @@ export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
   // (kits/search-groups.js), which the shell's load chain runs before boot.
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/search-groups.js'), 'utf8'))(win);
   // And the byte-count rule every size on screen goes through (kits/traffic.js).
-  win.GH ??= {};
   withReads(withMarkdown(withTraffic(win)));
   new Function('window', 'document', 'Alpine', 'location', 'history', '__exports',
     shellScript(page) + '\n;__exports.app = app;__exports.gallery = gallery;')(

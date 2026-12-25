@@ -2801,7 +2801,6 @@ return (async () => {\n\
   // An older item may carry `found`, where the thing sought stood when it was\n\
   // logged (landed, open, chat, dropped, none). It is no longer written or\n\
   // drawn (the owner, 2026-12-15), and readers ignore it.\n\
-  const SESSION_PAGE = 'https://mehrlander.github.io/web-tools/pages/session.html#id=';\n\
   // The asking session as a row names it: a standing session by its seat, an\n\
   // armchair beside it as in the Inquiries view; any other by its topic title,\n\
   // which the closed row leaves for the open one, since a title runs to most\n\
@@ -2812,7 +2811,7 @@ return (async () => {\n\
     const a = (it && it.asked && typeof it.asked === 'object') ? it.asked : {};\n\
     const standing = String(a.standing || '').trim();\n\
     const title = String(a.title || '').trim();\n\
-    return { short, standing, title, href: SESSION_PAGE + encodeURIComponent(short),\n\
+    return { short, standing, title, href: window.RepoAddress.session(short),\n\
              icon: standing ? 'ph-armchair' : 'ph-user-circle',\n\
              full: standing ? standing + ' standing session' + (title ? ': ' + title : '') : (title || 'Session ' + short) };\n\
   };\n\
@@ -15046,10 +15045,18 @@ window.copy.text = (text) => {\n\
   const app = (query) => SITE + 'app/?' + (running() ? 'use=' + enc(running()) + '&' : '')\n\
     + Object.entries(query).map(([k, v]) => k + '=' + enc(v).replace(/%3A/g, ':').replace(/%40/g, '@')).join('&');\n\
 \n\
+  // A SESSION is named by its claude.ai id (session_…) or by its record's short\n\
+  // id, eight hex characters. sessionId finds the first in a link, a trailer or\n\
+  // an agent field, '' for none. session is where either opens: on claude.ai, or\n\
+  // on the session page, with `tail` ('&turn=3') on its address.\n\
+  const sessionId = (text) => (/session_[A-Za-z0-9]+/.exec(String(text || '')) || [''])[0];\n\
+  const session = (id, tail = '') => sessionId(id) ? 'https://claude.ai/code/' + sessionId(id)\n\
+    : id ? page('session.html', '#id=' + enc(String(id).slice(0, 8)) + tail) : '';\n\
+\n\
   // A repo-relative path: no scheme, drive, query or climb.\n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, session, sessionId, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "// What kind of document a path names, in one place.\n\
@@ -17451,9 +17458,8 @@ window.copy.text = (text) => {\n\
 //\n\
 // Read at render time, like claude-mark.js, so a BOOT entry is sufficient.\n\
 (() => {\n\
-  const PAGE = 'https://mehrlander.github.io/web-tools/pages/session.html#id=';\n\
   const esc = (s) => window.esc(s);   // lib/vanilla-bundle.js, loaded earlier in BOOT\n\
-  const keyOf = (u) => (/session_([A-Za-z0-9]+)/.exec(String(u || '')) || [])[1] || '';\n\
+  const keyOf = (u) => window.RepoAddress.sessionId(u);\n\
   const mark = (cls) => window.claudeMark?.svg?.({ cls }) || '';\n\
 \n\
   function entries(urls, o = {}) {\n\
@@ -17469,7 +17475,7 @@ window.copy.text = (text) => {\n\
       const label = seat ? seat + ' standing session'\n\
                   : (r?.title || r?.topicTitle || r?.ask || '').trim()\n\
                   || 'Session ' + (i + 1) + ' of ' + list.length;\n\
-      return { url, label, day: r?.day || '', page: r?.id ? PAGE + encodeURIComponent(r.id) : '' };\n\
+      return { url, label, day: r?.day || '', page: window.RepoAddress.session(r?.id) };\n\
     });\n\
   }\n\
 \n\
@@ -29173,7 +29179,7 @@ if (boot) {\n\
   const threadOf = (r) => String(r?.capture?.sources?.history?.projection?.thread_id || '');\n\
   async function sessionsById({ id, registry, token, cap = 5 } = {}) {\n\
     const raw = String(id || '').trim();\n\
-    const link = raw.match(/session_[A-Za-z0-9]+/)?.[0] || '';\n\
+    const link = window.RepoAddress.sessionId(raw);\n\
     const hex = link ? '' : raw.toLowerCase();\n\
     if (!link && !/^[0-9a-f][0-9a-f-]{5,}$/.test(hex)) return [];\n\
     const { cache } = await sessionRows(registry, token);\n\

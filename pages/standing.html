@@ -124,7 +124,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <span class="font-semibold" x-text="p.name"></span>
-              <a class="cursor-pointer hover:text-primary opacity-70" :href="pageUrl(p.short)" @click.stop aria-label="Session page">
+              <a class="cursor-pointer hover:text-primary opacity-70" :href="window.RepoAddress.session(p.short)" @click.stop aria-label="Session page">
                 <i class="ph ph-arrow-square-out"></i></a>
             </div>
             <div class="text-xs opacity-70 tabular-nums flex items-center gap-1">
@@ -153,7 +153,7 @@
           <template x-for="w in p.waits" :key="w">
             <div class="flex gap-2"><i class="ph ph-hand-palm opacity-50 mt-1"></i><span x-text="w"></span></div>
           </template>
-          <a x-show="p.calls.length" class="flex gap-2 cursor-pointer hover:text-primary" @click.stop :href="pageUrl(p.short) + '&pane=calls'">
+          <a x-show="p.calls.length" class="flex gap-2 cursor-pointer hover:text-primary" @click.stop :href="window.RepoAddress.session(p.short, '&pane=calls')">
             <span>⚖️</span><span class="tabular-nums" x-text="p.calls.length + ' open'"></span></a>
           <template x-for="pr in p.prs.slice(0, PR_SHOWN)" :key="pr.url">
             <a class="flex gap-2 min-w-0 cursor-pointer hover:text-primary" @click.stop :href="pr.url">
@@ -170,7 +170,7 @@
           <template x-for="w in p.workers" :key="w.id">
             <a class="flex gap-2 min-w-0 cursor-pointer hover:text-primary" @click.stop
                :class="w.kind === 'checkin' ? 'text-amber-700' : w.kind === 'finished' ? 'opacity-50' : ''"
-               :href="w.short ? pageUrl(w.short) : w.agent">
+               :href="window.RepoAddress.session(w.short || w.id)">
               <i class="ph mt-1" :class="KIND[w.kind].icon + (w.kind === 'checkin' ? ' text-amber-600' : ' opacity-60')"></i>
               <span class="truncate" x-text="w.label"></span>
               <span class="ml-auto shrink-0 text-xs opacity-70 tabular-nums mt-0.5"
@@ -251,7 +251,7 @@
           }
           const programs = standing.map(s => ({
             ...s, icon: s.icon || '•',
-            workers: s.workers.map(w => ({ ...w, short: w.row?.id || '', agent: 'https://claude.ai/code/' + w.id,
+            workers: s.workers.map(w => ({ ...w, short: w.row?.id || '', agent: window.RepoAddress.session(w.id),
                                            label: w.title.replace(/^.*?(worker:|·)\s*/, ''), kind: 'recent' })),
             now: null, waits: [], calls: [], prs: [],
           }));
@@ -340,7 +340,7 @@
       },
 
       openDeck(i) {
-        if (!window.swipeDeck) { location.href = this.pageUrl(this.programs[i].short); return; }
+        if (!window.swipeDeck) { location.href = window.RepoAddress.session(this.programs[i].short); return; }
         const list = this.programs.filter(p => p.short);
         const start = Math.max(0, list.indexOf(this.programs[i]));
         let deck = null;
@@ -350,7 +350,7 @@
           index: k => ({ title: list[k].icon + ' ' + list[k].name, subtitle: list[k].short }),
           onSlide: k => {
             deck?.setTitle?.(list[k].icon + ' ' + list[k].name);
-            deck?.setLink?.({ href: 'https://claude.ai/code/' + list[k].id, title: 'Open this session in Claude Code',
+            deck?.setLink?.({ href: window.RepoAddress.session(list[k].id), title: 'Open this session in Claude Code',
                               svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) });
             try { history.replaceState(history.state, '', '#open=' + list[k].program); } catch {}
           },
@@ -374,7 +374,6 @@
         const d = p.row?.day || '';
         return /^\d{4}-\d{2}-\d{2}$/.test(d) ? { path: `sessions/${d.slice(0, 4)}/${d.slice(5, 7)}/${d}-${p.short}.json` } : { id: p.short };
       },
-      pageUrl(short) { return `${SITE}/pages/session.html#id=${short}`; },
       callUrl(c) { return `${SITE}/pages/user-call.html#src=${STORE}:${c.path}`; },
       glyph(state) { return window.ClosingState?.GLYPH?.[state] || (state ? '•' : ''); },
       // A closing line as written, its bold lead kept apart so it can stay bold.

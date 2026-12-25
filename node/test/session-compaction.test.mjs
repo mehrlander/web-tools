@@ -14,9 +14,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import createDOMPurify from 'dompurify';
-import { repoRoot, withTraffic, makeWindow } from './bootstrap.mjs';
+import { repoRoot, withMarkdown, withTraffic, makeWindow } from './bootstrap.mjs';
 
-const stub = withTraffic({});
+const stub = withMarkdown(withTraffic({}));
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/session-render.js'), 'utf8'))(
   stub, { createElement: () => ({ style: {}, append() {}, setAttribute() {} }) });
 const { turns, groups, blocks, outline, find, compactions, summaryRuns, compactionLabel, clockOf } = stub.sessionRender;

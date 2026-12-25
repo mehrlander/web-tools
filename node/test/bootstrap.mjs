@@ -99,7 +99,7 @@ export function withReads(w) {
   AGES(fetched);
   const { ago } = fetched.GH, agoShort = (d, now) => w.GH.ago(d, now).replace(' ago', '').replace('just now', 'now');
   const give = (gh) => { if (gh) { gh.ago ??= ago; gh.agoShort ??= agoShort; for (const k of READS) if (!gh[k] || gh[k] === RealGH[k]) gh[k] = own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) gh.prototype.append ??= append; return gh; };
-  let gh = give(w.GH);
+  let gh = give(w.GH ?? {});   // every page has one before its first kit
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;
 }

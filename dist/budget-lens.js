@@ -3513,10 +3513,18 @@ window.copy.text = (text) => {\n\
   const app = (query) => SITE + 'app/?' + (running() ? 'use=' + enc(running()) + '&' : '')\n\
     + Object.entries(query).map(([k, v]) => k + '=' + enc(v).replace(/%3A/g, ':').replace(/%40/g, '@')).join('&');\n\
 \n\
+ \n\
+ \n\
+ \n\
+\n\
+  const sessionId = (text) => (/session_[A-Za-z0-9]+/.exec(String(text || '')) || [''])[0];\n\
+  const session = (id, tail = '') => sessionId(id) ? 'https://claude.ai/code/' + sessionId(id)\n\
+    : id ? page('session.html', '#id=' + enc(String(id).slice(0, 8)) + tail) : '';\n\
+\n\
 \n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, session, sessionId, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "\n\
@@ -5918,9 +5926,8 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
 (() => {\n\
-  const PAGE = 'https://mehrlander.github.io/web-tools/pages/session.html#id=';\n\
   const esc = (s) => window.esc(s);\n\
-  const keyOf = (u) => (/session_([A-Za-z0-9]+)/.exec(String(u || '')) || [])[1] || '';\n\
+  const keyOf = (u) => window.RepoAddress.sessionId(u);\n\
   const mark = (cls) => window.claudeMark?.svg?.({ cls }) || '';\n\
 \n\
   function entries(urls, o = {}) {\n\
@@ -5936,7 +5943,7 @@ window.copy.text = (text) => {\n\
       const label = seat ? seat + ' standing session'\n\
                   : (r?.title || r?.topicTitle || r?.ask || '').trim()\n\
                   || 'Session ' + (i + 1) + ' of ' + list.length;\n\
-      return { url, label, day: r?.day || '', page: r?.id ? PAGE + encodeURIComponent(r.id) : '' };\n\
+      return { url, label, day: r?.day || '', page: window.RepoAddress.session(r?.id) };\n\
     });\n\
   }\n\
 \n\

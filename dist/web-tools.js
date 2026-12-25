@@ -5366,13 +5366,12 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
     label(short) { return (this.cfg?.label?.(short) || '').trim(); },\n\
     sessionHref(short) {\n\
-      return this.cfg?.sessionHref?.(short) || 'session.html#id=' + encodeURIComponent(short);\n\
+      return this.cfg?.sessionHref?.(short) || window.RepoAddress.session(short);\n\
     },\n\
 \n\
 \n\
     costHref(short) {\n\
-      return this.cfg?.sessionHref ? this.cfg.sessionHref(short) + '&pane=cost'\n\
-        : 'session.html#id=' + encodeURIComponent(short) + '&pane=cost';\n\
+      return this.sessionHref(short) + '&pane=cost';\n\
     },\n\
     summaryHref(id) {\n\
       return this.cfg ? '?view=sessions&tab=compactions&item=' + encodeURIComponent(id) : '#at=' + encodeURIComponent(id);\n\
@@ -10548,7 +10547,7 @@ ${ROWS('h')}\n\
       const who = key === 'unknown' ? 'Unknown assistant' : AM?.label?.(key) || key;\n\
       const draw = (cls, ph) => AM?.svg?.(key, { cls, showHuman: true }) || '<i class=\"ph ph-question ' + ph + ' text-base-content/40\"></i>';\n\
       return { short, key, who, mark: draw('w-4 h-4 shrink-0', 'text-base'), title: s.ask || (short ? 'Session ' + short : 'No session named'),\n\
-               href: short ? PAGES + 'session.html#id=' + short : '', calls };\n\
+               href: window.RepoAddress.session(short), calls };\n\
     },\n\
 \n\
  \n\
@@ -18817,13 +18816,6 @@ ${panel ? '' : `\n\
         return el;\n\
       },\n\
 \n\
-\n\
- \n\
-\n\
- \n\
-      sessionPageUrl(row){\n\
-        return SITE + 'pages/session.html#id=' + (row?.id || '');\n\
-      },\n\
  \n\
  \n\
 \n\
@@ -20239,12 +20231,11 @@ ${panel ? '' : `\n\
  \n\
 \n\
  \n\
-      sessionKeyOf(u){ return (/session_([A-Za-z0-9]+)/.exec(String(u || '')) || [])[1] || ''; },\n\
  \n\
  \n\
-      nodeSessionKey(n){ return this.sessionKeyOf(n?.kind === 'record' ? n.row?.agent : n?.key); },\n\
+      nodeSessionKey(n){ return window.RepoAddress.sessionId(n?.kind === 'record' ? n.row?.agent : n?.key); },\n\
       get standingPrograms(){\n\
-        return (window.__app?.sidebarPrograms || []).filter(p => this.sessionKeyOf(p.session));\n\
+        return (window.__app?.sidebarPrograms || []).filter(p => window.RepoAddress.sessionId(p.session));\n\
       },\n\
 \n\
  \n\
@@ -20252,11 +20243,11 @@ ${panel ? '' : `\n\
 \n\
  \n\
       get standingOthers(){\n\
-        return (window.__app?.sidebarStanding || []).filter(p => this.sessionKeyOf(p.session))\n\
+        return (window.__app?.sidebarStanding || []).filter(p => window.RepoAddress.sessionId(p.session))\n\
           .map(p => ({ ...p, other: true }));\n\
       },\n\
       get standingAll(){ return [...this.standingPrograms, ...this.standingOthers]; },\n\
-      get standingKeys(){ return new Set(this.standingAll.map(p => this.sessionKeyOf(p.session))); },\n\
+      get standingKeys(){ return new Set(this.standingAll.map(p => window.RepoAddress.sessionId(p.session))); },\n\
 \n\
 \n\
  \n\
@@ -20298,7 +20289,7 @@ ${panel ? '' : `\n\
         }\n\
         const all = this.standingThreads, workers = this.sessionGroupCounts;\n\
         return this.standingAll.map(p => {\n\
-          const n = nodes.get(this.sessionKeyOf(p.session)) || null, row = n?.row || null;\n\
+          const n = nodes.get(window.RepoAddress.sessionId(p.session)) || null, row = n?.row || null;\n\
           const open = (row?.topicStatus || []).filter(t => t.status === 'open');\n\
 \n\
 \n\
@@ -20319,8 +20310,8 @@ ${panel ? '' : `\n\
  \n\
  \n\
                    name: title || p.label || p.name, status,\n\
-                   workers: workers.get(this.sessionKeyOf(p.session)) || 0,\n\
-                   url: 'https://claude.ai/code/' + p.session };\n\
+                   workers: workers.get(window.RepoAddress.sessionId(p.session)) || 0,\n\
+                   url: window.RepoAddress.session(p.session) };\n\
         });\n\
       },\n\
  \n\
@@ -20341,7 +20332,7 @@ ${panel ? '' : `\n\
  \n\
  \n\
       openStandingGroup(p){\n\
-        const key = 'g:' + this.sessionKeyOf(p.session);\n\
+        const key = 'g:' + window.RepoAddress.sessionId(p.session);\n\
         this.sessionGroupsOpen = { ...this.sessionGroupsOpen, [key]: true };\n\
         this.$nextTick(() => {\n\
           const g = document.querySelector('[data-session-group=\"' + p.name + '\"]');\n\
@@ -20414,7 +20405,7 @@ ${panel ? '' : `\n\
           const pk = this.nodeSessionKey(n);\n\
           if (!pk) continue;\n\
           for (const sp of n.row?.spawned || []) {\n\
-            const ck = this.sessionKeyOf(Array.isArray(sp) ? sp[0] : '');\n\
+            const ck = window.RepoAddress.sessionId(Array.isArray(sp) ? sp[0] : '');\n\
             if (ck && ck !== pk && !up.has(ck)) up.set(ck, pk);\n\
           }\n\
         }\n\
@@ -20440,7 +20431,7 @@ ${panel ? '' : `\n\
         if (this.activeSessionScope === 'list' || !this.standingAll.length) return null;\n\
         const nodes = this.sessionNodes, decl = this.standingAll, parent = this.sessionStandingParent;\n\
         if (groupsMemo && groupsMemo.nodes === nodes && groupsMemo.decl === decl.length && groupsMemo.parent === parent) return groupsMemo.v;\n\
-        const by = new Map(decl.map(p => [this.sessionKeyOf(p.session), { key: 'g:' + this.sessionKeyOf(p.session), p, nodes: [], at: '' }]));\n\
+        const by = new Map(decl.map(p => [window.RepoAddress.sessionId(p.session), { key: 'g:' + window.RepoAddress.sessionId(p.session), p, nodes: [], at: '' }]));\n\
         const rest = { key: 'g:other', p: null, nodes: [], at: '' };\n\
         for (const n of nodes) {\n\
           const g = by.get(parent.get(this.nodeSessionKey(n))) || rest;\n\
@@ -20454,7 +20445,7 @@ ${panel ? '' : `\n\
  \n\
  \n\
       get sessionGroupCounts(){\n\
-        return new Map((this.sessionGroups || []).filter(g => g.p).map(g => [this.sessionKeyOf(g.p.session), g.nodes.length]));\n\
+        return new Map((this.sessionGroups || []).filter(g => g.p).map(g => [window.RepoAddress.sessionId(g.p.session), g.nodes.length]));\n\
       },\n\
       sessionGroupsOpen: {},\n\
       sessionGroupShow: {},\n\
@@ -35810,7 +35801,7 @@ document.addEventListener('alpine:init', function () {\n\
                  icon: prog ? 'ph-armchair' : NON_STANDING_ICON,\n\
                  title: this.titles[short] || label || (short ? 'Session ' + short : 'Session ' + full.replace(/^session_/, '').slice(0, 8)),\n\
                  role: label, first: a?.first || '', last: a?.last || '', how: a?.how || '',\n\
-                 href: short ? window.RepoAddress.page('session.html', '#id=' + encodeURIComponent(short)) : full ? 'https://claude.ai/code/' + full : '' };\n\
+                 href: window.RepoAddress.session(short || full) };\n\
       };\n\
       if (keeperFull) {\n\
         const short = shortOf(keeperFull);\n\
@@ -37094,8 +37085,8 @@ document.addEventListener('alpine:init', function () {\n\
       const topic = short ? titles[short] : '';\n\
       const label = prog ? prog.label + ' standing' : (topic ? clip(topic, 34) : fallback || short || ref.replace(/^session_/, '').slice(0, 8));\n\
       return { key: full || short || ref, label, full: prog ? prog.label + ' standing session' : topic || label,\n\
-               href: short ? window.RepoAddress.page('session.html', '#id=' + encodeURIComponent(short)) : full ? 'https://claude.ai/code/' + full : '',\n\
-               claude: full ? 'https://claude.ai/code/' + full : '', kind: 'session', standing: !!prog || / standing$/.test(fallback), mono: !prog && !topic && !fallback };\n\
+               href: window.RepoAddress.session(short || full),\n\
+               claude: window.RepoAddress.session(full), kind: 'session', standing: !!prog || / standing$/.test(fallback), mono: !prog && !topic && !fallback };\n\
     },\n\
     programChip(label) {\n\
       const k = String(label).toLowerCase(), p = this.seats.find((x) => x.label.toLowerCase() === k || x.name === k);\n\
@@ -39214,9 +39205,6 @@ document.addEventListener('alpine:init', function() {\n\
         return 'https://mehrlander.github.io/web-tools/pages/branch.html'\n\
              + '#gh=' + repo + '@' + branch;\n\
       },\n\
-      sessionPageUrl(row){\n\
-        return 'https://mehrlander.github.io/web-tools/pages/session.html#id=' + (row?.id || '');\n\
-      },\n\
       openFinding(f){ window.__app?.goTending?.({ item: f.id }); },\n\
       get memberRepos(){ return (window.__app?.estateRepos || []).map(e => e.repo).filter(Boolean); },\n\
       repoEntry(repo){\n\
@@ -39747,7 +39735,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (t.kind === 'pull') return { ...pill, label: repo + ' #' + t.number, href: A.pull(t.repo, t.number) };\n\
         if (t.kind === 'branch') return { ...pill, label: repo + ' / ' + this.branchShort(t.ref), href: this.branchPageFor(t.repo, t.ref) };\n\
         if (t.kind === 'repo') return { ...pill, label: repo, href: A.repo(t.repo) };\n\
-        if (t.kind === 'session') return { ...pill, label: 'session ' + t.short, href: this.sessionPageUrl({ id: t.short }) };\n\
+        if (t.kind === 'session') return { ...pill, label: 'session ' + t.short, href: window.RepoAddress.session(t.short) };\n\
         if (t.kind === 'call') return { ...pill, label: 'call ' + t.name.replace(/^[0-9a-f]{8}-/, ''),\n\
           href: window.UserCalls?.href({ _repo: t.repo, _ref: t.ref, _path: t.path }) || A.blob(t.repo, t.ref, t.path) };\n\
         const tab = t.kind === 'list' ? this.listTabOf(t) : '';\n\
@@ -41378,10 +41366,6 @@ document.addEventListener('alpine:init', function() {\n\
     return SITE + p + (p.includes('#') ? '&' : '#') + frag;\n\
   };\n\
   const shortLink = (rec) => pageLink(rec.page, 'look=' + encodeURIComponent(rec.id));\n\
-\n\
- \n\
-  const sessionHref = (session) => /^session_/.test(session || '') ? 'https://claude.ai/code/' + session\n\
-    : session ? SITE + 'pages/session.html#id=' + encodeURIComponent(String(session).slice(0, 8)) : '';\n\
  \n\
   const title = (rec) => String(rec.intro || (rec.steps || []).map((s) => s && s.say).find(Boolean) || rec.id || '').trim();\n\
 \n\
@@ -41389,7 +41373,7 @@ document.addEventListener('alpine:init', function() {\n\
   const row = (rec) => ({\n\
     id: rec.id, title: title(rec), page: rec.page || '', made: rec.made || '',\n\
     day: String(rec.made || '').slice(0, 10), steps: (rec.steps || []).length,\n\
-    href: shortLink(rec), session: sessionHref(rec.session),\n\
+    href: shortLink(rec), session: window.RepoAddress.session(rec.session),\n\
   });\n\
 \n\
 \n\
@@ -41417,7 +41401,7 @@ document.addEventListener('alpine:init', function() {\n\
     const prs = (pulls || []).map((p) => {\n\
       const g = window.RecentRenders.readGuide(p.body), sha = String(p.merge_commit_sha || '').slice(0, 12);\n\
       return { number: p.number, title: p.title || '', merged: p.merged_at || '', files: p.files || [],\n\
-        sentence: g.sentence, look: g.look, sha, session: sessionHref(g.session) };\n\
+        sentence: g.sentence, look: g.look, sha, session: window.RepoAddress.session(g.session) };\n\
     });\n\
     const out = R.targets(index, prs, looks);\n\
     const shape = (t) => (c) => ({ ...c, day: String(c.merged).slice(0, 10), href: prHref(c.number),\n\
@@ -41466,7 +41450,7 @@ document.addEventListener('alpine:init', function() {\n\
       <span class=\"flex flex-none items-center gap-1 text-xs text-base-content/60\">${mark('ph-footprints', r.looks.length, 'Walkthroughs')}${mark('ph-git-merge', r.changes.length, 'Changes to its own files')}${mark('ph-share-network', r.shared.length, 'Changes to shared files it loads')}</span>\n\
     </div>`;\n\
 \n\
-  window.Looks = { ROOT, pageLink, shortLink, sessionHref, title, order, row, targetId, targetLabel, targetHref, pinnedHref, pageRows, cardHtml, rowHtml };\n\
+  window.Looks = { ROOT, pageLink, shortLink, title, order, row, targetId, targetLabel, targetHref, pinnedHref, pageRows, cardHtml, rowHtml };\n\
 \n\
   document.addEventListener('alpine:init', () => Alpine.data('looks', () => ({\n\
     description: 'Rendered: each page or app view with the merged pull requests that reached it, its own files apart from shared ones, and the walkthroughs that open on it; the stored walkthroughs as a second tab.',\n\
@@ -55558,7 +55542,7 @@ function registerMapTools() {\n\
         return this.vocabOf(reg, 'basis', r.basis, 'label') + (r.version ? ' ' + r.version : '') + (gloss ? ': ' + gloss : '');\n\
       },\n\
       htoolHref(v){ return !v ? null : /^https?:/.test(v) ? v : this.hubUrl(v.split('#')[0]) + (v.includes('#') ? '#' + v.split('#')[1] : ''); },\n\
-      htoolSession(r){ return r.first_use_session ? 'https://mehrlander.github.io/web-tools/pages/session.html#id=' + r.first_use_session : null; },\n\
+      htoolSession(r){ return window.RepoAddress.session(r.first_use_session) || null; },\n\
 \n\
  \n\
 \n\
@@ -60417,7 +60401,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
             <div class=\"mb-2 text-sm font-semibold uppercase tracking-wide text-base-content/60\">Origin</div>\n\
             <div class=\"flex flex-wrap items-center gap-2\">\n\
               <template x-for=\"s in m.sessions || []\" :key=\"s\">\n\
-                <a :href=\"SITE + 'pages/session.html#id=' + s\" target=\"_blank\" rel=\"noopener\" class=\"badge badge-outline gap-1 font-mono cursor-pointer hover:text-primary\"\n\
+                <a :href=\"window.RepoAddress.session(s)\" target=\"_blank\" rel=\"noopener\" class=\"badge badge-outline gap-1 font-mono cursor-pointer hover:text-primary\"\n\
                    data-part=\"session\" data-title-tip=\"The session that held these edits\"><span>💬</span><span x-text=\"s\"></span></a>\n\
               </template>\n\
               <template x-for=\"l in links\" :key=\"l.key\">\n\
@@ -65360,8 +65344,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
   const CHANGES_FIRST = 30, RAIL_STEP = 60, RAIL_NONE = Object.freeze([]);\n\
  \n\
-\n\
-  const SESSION_SEARCH = 'sessions', SESSION_PAGE = '../pages/session.html#id=';\n\
+ \n\
+  const SESSION_SEARCH = 'sessions';\n\
   const FINDS_PATH = 'lists/finds.json', FINDS = new Map();\n\
  \n\
  \n\
@@ -67096,7 +67080,7 @@ ${sessionSearchResults}\n\
           }).catch(() => { seated = false; });\n\
       },\n\
       sfSeat(id){ return this.sfSeats[id] || null; },\n\
-      sfHref(id, find){ return SESSION_PAGE + encodeURIComponent(id) + (find ? '&find=' + encodeURIComponent(find) : ''); },\n\
+      sfHref(id, find){ return window.RepoAddress.session(id, find ? '&find=' + encodeURIComponent(find) : ''); },\n\
       sfDay(day){\n\
         if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day || '') || isNaN(new Date(day))) return '';\n\
         return dayWords(day, +day.slice(0, 4) === new Date().getFullYear() ? {} : { year: 'numeric' });\n\
@@ -77125,8 +77109,8 @@ document.addEventListener('alpine:init', function() {\n\
     const { unread } = await window.GH.readEach(['state/sessions.json'], async (path) => {\n\
       const doc = JSON.parse((await aside(repo, 'main').get(path)).text);\n\
       for (const r of doc?.rows || []) {\n\
-        const m = /(session_[A-Za-z0-9]+)/.exec(String(r?.agent || ''));\n\
-        if (m && r.id) map.set(m[1], { id: r.id, day: r.day || '' });\n\
+        const key = window.RepoAddress.sessionId(r?.agent);\n\
+        if (key && r.id) map.set(key, { id: r.id, day: r.day || '' });\n\
       }\n\
     }, { where: WHERE });\n\
     return Object.assign(map, { unread });\n\
@@ -77143,9 +77127,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
     async shortOf(sessionId, repo = STORE) {\n\
-      const m = /(session_[A-Za-z0-9]+)/.exec(String(sessionId || ''));\n\
-      if (!m) return '';\n\
-      return (await agentIndex(repo)).get(m[1])?.id || '';\n\
+      const key = window.RepoAddress.sessionId(sessionId);\n\
+      return key ? (await agentIndex(repo)).get(key)?.id || '' : '';\n\
     },\n\
 \n\
  \n\
@@ -102497,8 +102480,7 @@ ${CARD}\n\
 \n\
 \n\
       agentHref(r) {\n\
-        const id = r?.kind === 'call' && this.sessIdx[r.c.session]?.agent;\n\
-        return id ? 'https://claude.ai/code/' + id : '';\n\
+        return window.RepoAddress.session(r?.kind === 'call' && this.sessIdx[r.c.session]?.agent);\n\
       },\n\
  \n\
  \n\
@@ -111718,9 +111700,7 @@ return (async () => {\n\
   }\n\
 \n\
   function sessionHref(who) {\n\
-    if (HEX8.test(who.short || '')) return 'https://mehrlander.github.io/web-tools/pages/session.html#id=' + who.short;\n\
-    if (/^session_[A-Za-z0-9]+$/.test(who.session || '')) return 'https://claude.ai/code/' + who.session;\n\
-    return '';\n\
+    return window.RepoAddress.session(HEX8.test(who.short || '') ? who.short : window.RepoAddress.sessionId(who.session));\n\
   }\n\
 \n\
   function signer(raw, ctx = {}) {\n\
@@ -116657,8 +116637,7 @@ return (async () => {\n\
     const program = kind === 'program' ? key.match(/^program:([\\w-]+)$/) : key.match(/^web-tools-private:programs\\/([\\w-]+)\\/README\\.md$/);\n\
     if (program) return site + 'app/?view=program&program=' + enc(program[1]);\n\
     if (kind === 'pr' && /^[\\w.-]+#\\d+$/.test(key)) return window.RepoAddress.github.pull('mehrlander/' + key.split('#')[0], key.split('#')[1]);\n\
-    if (kind === 'session' && /^session:[0-9a-f]{8}$/.test(key)) return site + 'pages/session.html#id=' + key.slice(8);\n\
-    if (kind === 'session' && /^session:session_\\w+$/.test(key)) return 'https://claude.ai/code/' + key.slice(8);\n\
+    if (kind === 'session' && /^session:([0-9a-f]{8}|session_\\w+)$/.test(key)) return window.RepoAddress.session(key.slice(8));\n\
     if (file && (kind.startsWith('file:') || ['task', 'thread', 'folder'].includes(kind)) && !['task','branch'].includes(file[1]))\n\
       return site + 'app/?repo=mehrlander/' + enc(file[1]) + '&view=files&' + (kind === 'folder' ? 'path=' : 'file=') + enc(file[2]);\n\
     return '';\n\
@@ -124359,7 +124338,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   const threadOf = (r) => String(r?.capture?.sources?.history?.projection?.thread_id || '');\n\
   async function sessionsById({ id, registry, token, cap = 5 } = {}) {\n\
     const raw = String(id || '').trim();\n\
-    const link = raw.match(/session_[A-Za-z0-9]+/)?.[0] || '';\n\
+    const link = window.RepoAddress.sessionId(raw);\n\
     const hex = link ? '' : raw.toLowerCase();\n\
     if (!link && !/^[0-9a-f][0-9a-f-]{5,}$/.test(hex)) return [];\n\
     const { cache } = await sessionRows(registry, token);\n\
@@ -126147,8 +126126,8 @@ window.FabDrop = {\n\
         const card = this.dropCard, r = card?.reading;\n\
         if (!r) return null;\n\
         if (card.lookup?.link) return { href: card.lookup.link, label: card.lookup.linkLabel || 'Open it' };\n\
-        const sid = r.kind === 'session' && String(card.uri || card.text).match(/session_[A-Za-z0-9]+/);\n\
-        if (sid) return { href: 'https://claude.ai/code/' + sid[0], label: 'Open on claude.ai' };\n\
+        const sid = r.kind === 'session' && window.RepoAddress.sessionId(card.uri || card.text);\n\
+        if (sid) return { href: window.RepoAddress.session(sid), label: 'Open on claude.ai' };\n\
         const GH = window.RepoAddress?.github;\n\
         if (GH && r.kind === 'branch' && /^[\\w.-]+\\/[\\w.-]+$/.test(r.repo || '') && r.ref) return { href: GH.tree(r.repo, r.ref), label: 'Open on GitHub' };\n\
         return null;\n\
@@ -126507,7 +126486,7 @@ ${FIND_TIP}` }),\n\
           bySession[p.session] = p.emoji;\n\
         });\n\
         (rows || []).forEach(r => {\n\
-          const key = (String((r && r.agent) || '').match(/(session_[A-Za-z0-9]+)/) || [])[1];\n\
+          const key = window.RepoAddress.sessionId(r && r.agent);\n\
           if (!key || !r.id) return;\n\
           const short = String(r.id).slice(0, 8);\n\
           if (started[key]) titles[short] = started[key];\n\
@@ -129021,7 +129000,7 @@ window.FabNew = {\n\
           this._recentRepos = await this._recentActivity(token, force);\n\
           this._recentBuild();\n\
 \n\
-          const mine = this.pagesSession && 'https://claude.ai/code/session_' + this.pagesSession;\n\
+          const mine = this.pagesSession && window.RepoAddress.session('session_' + this.pagesSession);\n\
           const bare = R.prs(this._recentRepos).filter(pr => !mine || pr.sessions.includes(mine)).slice(0, this.RECENT_FILES).filter(pr => !pr.paths);\n\
           this.recentUnread = [];\n\
           if (!bare.length) return;\n\
@@ -140385,7 +140364,7 @@ window.FabTraffic = {\n\
     ], ([, read]) => read(), { where: 'kits/inquiry-records.js', what: 'names of sessions in', id: ([path]) => path });\n\
     const { rows = [], topics = {} } = Object.assign({}, ...got), known = {}, index = {}, titles = {};\n\
     for (const r of rows) {\n\
-      const full = (/(session_[A-Za-z0-9]+)/.exec(r.agent || '') || [])[1] || '';\n\
+      const full = window.RepoAddress.sessionId(r.agent);\n\
       const v = { short: r.id || '', full, started: r.started || '', ask: r.ask || '' };\n\
       if (full) index[full] = v;\n\
       if (r.id) index[r.id] = v;\n\
@@ -145605,7 +145584,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-  const SESSION_PAGE = 'https://mehrlander.github.io/web-tools/pages/session.html#id=';\n\
  \n\
  \n\
 \n\
@@ -145616,7 +145594,7 @@ window.FabTraffic = {\n\
     const a = (it && it.asked && typeof it.asked === 'object') ? it.asked : {};\n\
     const standing = String(a.standing || '').trim();\n\
     const title = String(a.title || '').trim();\n\
-    return { short, standing, title, href: SESSION_PAGE + encodeURIComponent(short),\n\
+    return { short, standing, title, href: window.RepoAddress.session(short),\n\
              icon: standing ? 'ph-armchair' : 'ph-user-circle',\n\
              full: standing ? standing + ' standing session' + (title ? ': ' + title : '') : (title || 'Session ' + short) };\n\
   };\n\
@@ -171071,10 +171049,18 @@ ${body.outerHTML}\n\
   const app = (query) => SITE + 'app/?' + (running() ? 'use=' + enc(running()) + '&' : '')\n\
     + Object.entries(query).map(([k, v]) => k + '=' + enc(v).replace(/%3A/g, ':').replace(/%40/g, '@')).join('&');\n\
 \n\
+ \n\
+ \n\
+ \n\
+\n\
+  const sessionId = (text) => (/session_[A-Za-z0-9]+/.exec(String(text || '')) || [''])[0];\n\
+  const session = (id, tail = '') => sessionId(id) ? 'https://claude.ai/code/' + sessionId(id)\n\
+    : id ? page('session.html', '#id=' + enc(String(id).slice(0, 8)) + tail) : '';\n\
+\n\
 \n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, session, sessionId, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/repo-checks.js": " \n\
@@ -177640,9 +177626,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 (() => {\n\
-  const PAGE = 'https://mehrlander.github.io/web-tools/pages/session.html#id=';\n\
   const esc = (s) => window.esc(s);\n\
-  const keyOf = (u) => (/session_([A-Za-z0-9]+)/.exec(String(u || '')) || [])[1] || '';\n\
+  const keyOf = (u) => window.RepoAddress.sessionId(u);\n\
   const mark = (cls) => window.claudeMark?.svg?.({ cls }) || '';\n\
 \n\
   function entries(urls, o = {}) {\n\
@@ -177658,7 +177643,7 @@ ${body.outerHTML}\n\
       const label = seat ? seat + ' standing session'\n\
                   : (r?.title || r?.topicTitle || r?.ask || '').trim()\n\
                   || 'Session ' + (i + 1) + ' of ' + list.length;\n\
-      return { url, label, day: r?.day || '', page: r?.id ? PAGE + encodeURIComponent(r.id) : '' };\n\
+      return { url, label, day: r?.day || '', page: window.RepoAddress.session(r?.id) };\n\
     });\n\
   }\n\
 \n\
@@ -179238,13 +179223,13 @@ ${body.outerHTML}\n\
       head.append(to);\n\
     } else if (who.peer || who.short) {\n\
       const a = el('a', 'link font-mono');\n\
-      const page = (id) => { a.textContent = id; a.href = 'https://mehrlander.github.io/web-tools/pages/session.html#id=' + id; };\n\
+      const page = (id) => { a.textContent = id; a.href = window.RepoAddress.session(id); };\n\
       if (who.short) page(who.short);\n\
       else {\n\
  \n\
 \n\
         a.textContent = '…' + shortOf(who.peer);\n\
-        a.href = 'https://claude.ai/code/' + who.peer;\n\
+        a.href = window.RepoAddress.session(who.peer);\n\
         window.SessionRecords?.shortOf?.(who.peer).then((id) => { if (id) page(id); }).catch(() => {});\n\
       }\n\
       a.target = '_blank'; a.rel = 'noopener';\n\
@@ -192088,7 +192073,7 @@ ${body.outerHTML}\n\
     ? window.RepoAddress.app({ view: 'program', program: 'content', pick: where(c) })\n\
     : page('image-board.html', '#user-call=' + where(c)));\n\
   const href = (c) => (c.kind === 'pick' ? boardHref(c) : page('user-call.html', '#src=' + where(c)));\n\
-  const sessionHref = (c) => (c.session ? page('session.html', '#id=' + c.session) : '');\n\
+  const sessionHref = (c) => window.RepoAddress.session(c.session);\n\
 \n\
  \n\
 \n\

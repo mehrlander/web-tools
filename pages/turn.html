@@ -272,8 +272,8 @@
       },
       get sessionUrl() {
         // This turn's card on the session page, at the file in view here.
-        return SITE + 'pages/session.html#id=' + this.short
-          + (this.turn ? '&turn=' + this.turn.n + (this.card >= 0 ? '&file=' + (this.card + 1) : '') : '');
+        return window.RepoAddress.session(this.short,
+          this.turn ? '&turn=' + this.turn.n + (this.card >= 0 ? '&file=' + (this.card + 1) : '') : '');
       },
       // The row of ways out: the session, the reply conventions, the program.
       get quick() {
@@ -335,7 +335,7 @@
           window.sessionRender.open(rec, {
             start: this.turn.n - 1, marks, actions: files,
             onSlide: (i) => { this.turnAt = i + 1; this.stampTurn(i + 1); },
-            onClose: () => location.replace(SITE + 'pages/session.html#id=' + this.short + '&turn=' + (this.turnAt || this.turn.n)),
+            onClose: () => location.replace(window.RepoAddress.session(this.short, '&turn=' + (this.turnAt || this.turn.n))),
           }).then((h) => { deck = h; }).catch(() => {});
           return true;
         } catch { return false; }

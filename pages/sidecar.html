@@ -217,7 +217,7 @@
       },
       clock(at) { return at ? new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(' ', '') : ''; },
       callUrl(c) { return `${PAGES}user-call.html#src=${STORE}:user-calls/${c.file}`; },
-      get sessionUrl() { return `${PAGES}session.html#id=${this.short}`; },
+      get sessionUrl() { return window.RepoAddress.session(this.short); },
       get turnUrl() { return this.prompts[0] ? `${PAGES}turn.html#id=${this.short}&at=${this.prompts[0].at}` : this.sessionUrl; },
 
       saveDraft() { try { localStorage.setItem('sidecar-draft-' + this.short, this.draft); } catch {} },
