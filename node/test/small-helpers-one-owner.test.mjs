@@ -43,7 +43,7 @@ const HELPERS = [
     others: { 'lib/kits/inquiry-records.js': 'a record\'s links to its neighbors, and Markdown\'s escapes', 'lib/alpineComponents/floor-finds.js': 'bold alone, in the owner\'s own words',
       'pages/links.html': 'keeps a relative link', 'pages/naming-study.html': 'as links.html' } },
   { call: 'window.saveFile(data, name, type)', home: VANILLA, shape: /\ba\.download = |setAttribute\('download'|download: name \}/,
-    seen: ['a.download = name;'], others: { 'lib/kits/swipe-deck.js': 'the Lenovo\'s phone pages load it with no bundle' } },
+    seen: ['a.download = name;'], others: { 'lib/kits/swipe-deck.js': 'the Lenovo\'s phone pages load it with no bundle', 'lib/kits/io.js': 'a page outside the app loads it alone' } },
   { call: 'window.hasWords(q)(...texts)', home: VANILLA, shape: /(terms|words)\.every\(\(?\w+\)? => .*includes\(|\.toLowerCase\(\)\.includes\(q\)/,
     seen: ['return terms.every(t => hay.includes(t));', "(!q || [k.name, k.gloss].some(v => String(v || '').toLowerCase().includes(q)))"],
     others: { 'app/index.html': PATHS, 'lib/alpineComponents/map-attributes.js': PATHS, 'lib/alpineComponents/public-browse.js': PATHS,
@@ -131,4 +131,14 @@ test('a line of Markdown is drawn with no library: four marks, a mark inside cod
   assert.equal(line('**a** `lib/**/*.js` *b* <i>', { code: 'c' }), '<strong>a</strong> <code class="c">lib/**/*.js</code> <em>b</em> &lt;i&gt;');
   assert.equal(line('[x](https://a.b/?c=1&d) [y](javascript:z)', { a: 'l' }), '<a href="https://a.b/?c=1&amp;d" class="l" target="_blank" rel="noopener">x</a> [y](javascript:z)');
   assert.deepEqual([line(null), line('2 * 3 * 4')], ['', '2 * 3 * 4']);
+});
+
+test('io.js saves a file on a page that loads it alone', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const clicked = [], had = [globalThis.document, URL.createObjectURL], window = {};
+  globalThis.document = { createElement: () => ({ click() { clicked.push([this.href, this.download]); } }) };
+  URL.createObjectURL = (b) => 'blob:' + b.size;
+  try { runLib(window, 'lib/kits/io.js'); window.io.save('abc', 'a.svg', 'image/svg+xml'); }
+  finally { [globalThis.document, URL.createObjectURL] = had; }
+  assert.deepEqual(clicked, [['blob:3', 'a.svg']]);
 });

@@ -130374,6 +130374,12 @@ window.FabTraffic = {\n\
 \n\
  \n\
 (() => {\n\
+ \n\
+  const saveFile = window.saveFile || ((data, name, type) => {\n\
+    const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));\n\
+    Object.assign(document.createElement('a'), { href: url, download: name }).click();\n\
+    setTimeout(() => URL.revokeObjectURL(url), 60000);\n\
+  });\n\
   const loadZip = async () => window.JSZip ?? (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;\n\
 \n\
   let pendingClick = null;\n\
@@ -130434,16 +130440,16 @@ window.FabTraffic = {\n\
   });\n\
 \n\
   const io = {\n\
-    save: (data, filename = 'download.bin', type) => window.saveFile(data, filename, type),\n\
+    save: (data, filename = 'download.bin', type) => saveFile(data, filename, type),\n\
 \n\
-    saveJson: (data, filename = 'data.json', space = 2) => window.saveFile(JSON.stringify(data, null, space), filename, 'application/json'),\n\
+    saveJson: (data, filename = 'data.json', space = 2) => saveFile(JSON.stringify(data, null, space), filename, 'application/json'),\n\
 \n\
     saveZip: async (files, filename = 'archive.zip') => {\n\
       const JSZip = await loadZip();\n\
       const zip = new JSZip();\n\
 \n\
       for (const { path, data } of files) zip.file(path, data);\n\
-      window.saveFile(await zip.generateAsync({ type: 'blob' }), filename);\n\
+      saveFile(await zip.generateAsync({ type: 'blob' }), filename);\n\
     },\n\
 \n\
     copy: (text) => window.copy.text(text),\n\
