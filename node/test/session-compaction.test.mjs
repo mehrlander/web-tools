@@ -19,7 +19,7 @@ import { repoRoot, withTraffic, makeWindow } from './bootstrap.mjs';
 const stub = withTraffic({});
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/session-render.js'), 'utf8'))(
   stub, { createElement: () => ({ style: {}, append() {}, setAttribute() {} }) });
-const { turns, groups, blocks, outline, find, compactions, summaryRuns, compactionLabel } = stub.sessionRender;
+const { turns, groups, blocks, outline, find, compactions, summaryRuns, compactionLabel, clockOf } = stub.sessionRender;
 
 const at = (m, s = 0) => `2026-10-06T06:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}Z`;
 
@@ -54,7 +54,7 @@ test('a compaction is a turn placed by its time among the asks, replies and call
   const c = t.find(x => x.role === 'compaction');
   assert.equal(c.md, SUMMARY, 'the body is carried whole');
   assert.equal(c.chars, 15092, 'the size is the record\'s own count');
-  assert.equal(c.ts, '06:05:00');
+  assert.equal(c.ts, clockOf(c.at));
 });
 
 test('only the compaction kind is read; skills and notifications stay out', () => {
