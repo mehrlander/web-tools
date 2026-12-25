@@ -104002,7 +104002,7 @@
 
 ["comment",[
 "Every page a refresh shoots, as { rel (virtual thumb key), src (file to",
-"shoot) }, sorted by rel. Exported so another pass over \"every page\" reads",
+"shoot) }, sorted by rel, with / between folders on every machine. Exported so another pass over \"every page\" reads",
 "the set from here (node/render/net-wait-sweep.mjs does)."
 ],[],[]],
 
