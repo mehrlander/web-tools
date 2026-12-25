@@ -22,8 +22,10 @@
         </template>
     </div>
     <div class="ml-auto flex items-center gap-2">
+        <span class="text-xs text-base-content/60" data-slot="biennium" x-text="wsl.BIENNIUM"></span>
+        <a class="link link-hover text-xs text-base-content/60" x-show="wsl.OTHER" :href="'?biennium=' + wsl.OTHER" x-text="wsl.OTHER"></a>
         <button class="btn btn-sm btn-ghost gap-1" @click="reload()" :disabled="loading"><i class="ph-bold ph-arrows-clockwise"></i> Refresh</button>
-        <button class="btn btn-sm btn-ghost gap-1" @click="window.open('wsl-sync.html','_blank')"><i class="ph-bold ph-database"></i> Open Sync</button>
+        <button class="btn btn-sm btn-ghost gap-1" @click="window.open('wsl-sync.html' + location.search,'_blank')"><i class="ph-bold ph-database"></i> Open Sync</button>
     </div>
 </header>
 
@@ -38,6 +40,7 @@
 </div>
 </div>
 
+<p class="px-6 py-2 text-sm text-error" x-show="left" x-text="left?.text" :data-title-tip="left?.tip || null"></p>
 <main class="divide-y divide-[var(--color-base-300)]" x-html="bodyHtml"></main>
 
 <style>[x-cloak]{display:none!important}</style>
@@ -260,6 +263,8 @@ function dashApp() {
         filter: '',
         type: 'all',
         loading: true,
+        left: null,
+        wsl,
 
         async init() {
             await this.reload();
@@ -267,13 +272,17 @@ function dashApp() {
         async reload() {
             this.loading = true;
             clustersCache = null;
-            this.store = await wsl.loadStore({ stores: STORES });
+            const { unread, ...store } = await wsl.loadStore({ stores: STORES });
+            this.store = store;
+            this.left = window.GH.leftOut(unread, 'snapshot file');
             clustersCache = null;
             this.loading = false;
         },
 
         get allClusters() {
-            return clustersCache ??= buildCompanionClusters(Alpine.raw(this.store));
+            // The store is read each time, so every count follows it.
+            const store = Alpine.raw(this.store);
+            return clustersCache ??= buildCompanionClusters(store);
         },
         get filtered() {
             return filterClusters(this.allClusters, this.filter, this.type);

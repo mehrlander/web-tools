@@ -75,6 +75,7 @@ const COMMITS = {
   'app/index.html': { sha: 'ccccccc3', date: '2026-08-14T23:00:00Z', msg: 'shell: route table' },
 };
 
+const pathsIn = (variables) => Object.keys(variables).filter(k => /^p\d+$/.test(k)).map(k => variables[k]);
 const HUB = 'mehrlander/web-tools', AT_MAIN = HUB + '@main:docs/app-routes.csv';
 const gh = fakeGH({
   // The manifest exists only at the ref the code came from, which is the whole
@@ -82,8 +83,11 @@ const gh = fakeGH({
   // fixture reproduces.
   files: { [AT_MAIN]: ROUTES_CSV, [HUB + '@claude/branch:docs/app-routes.csv']: ROUTES_CSV, [HUB + ':docs/vocabularies.csv']: VOCAB_CSV },
   answers: {
-    'commits': ({ query }) => { const c = COMMITS[query.path]; return !c ? [] : [{ sha: c.sha, html_url: 'https://github.com/x/y/commit/' + c.sha,
-      commit: { message: c.msg, committer: { date: c.date } }, author: { login: 'mehrlander' } }]; },
+    // Dates come by GraphQL, a slot a path.
+    'POST /graphql': ({ body: { query, variables } }) => /query LastCommits/.test(query) ? { data: { repository: { object: Object.fromEntries(pathsIn(variables).map((p, i) => {
+      const c = COMMITS[p];
+      return ['f' + i, { nodes: c ? [{ oid: c.sha, committedDate: c.date, messageHeadline: c.msg, url: 'https://github.com/x/y/commit/' + c.sha, author: { user: { login: 'mehrlander' } } }] : [] }];
+    })) } } } : 403,
     'pulls': [
       { number: 7, title: 'map: a registries tab', head: { ref: 'claude/registries' }, base: { ref: 'main' }, draft: true },
       { number: 8, title: 'a snag', head: { ref: 'claude/snag' }, base: { ref: 'main' }, draft: false },
@@ -98,9 +102,9 @@ const gh = fakeGH({
 async function asking(run) {
   const from = gh.requests.length;
   await run();
-  const asked = gh.requests.slice(from), dated = asked.filter(r => r.path === 'commits').map(r => r.query);
-  return { paths: dated.map(q => q.path).sort(),
-           refs: [...new Set([...dated.map(q => q.sha), ...asked.filter(r => r.path.startsWith('contents/')).map(r => r.ref)])] };
+  const asked = gh.requests.slice(from), dated = asked.filter(r => r.body?.variables?.p0).map(r => r.body.variables);
+  return { paths: dated.flatMap(pathsIn).sort(),
+           refs: [...new Set([...dated.map(v => v.at), ...asked.filter(r => r.path.startsWith('contents/')).map(r => r.ref)])] };
 }
 
 const { window, problems } = makeWindow({
@@ -268,22 +272,34 @@ test('the shared half loads without the dating, and only once', async () => {
 
 // The kit's own pieces, called directly: the pane and the chip both read what
 // these return, so a shape change here is a change to both at once.
-test('the kit pools its reads and drops a dead one without failing the batch', async () => {
-  const seen = [];
-  const out = await window.RouteJoin.pool([1, 2, 3, 4], async (n) => {
-    seen.push(n);
-    if (n === 3) throw new Error('nope');
-    return n * 2;
-  }, 2);
-  assert.deepEqual(plain_(out), [2, 4, null, 8]);
-  assert.equal(seen.length, 4);
+test('files are dated 20 to a request, and those of a failed one are named', async () => {
+  const client = new gh.GH({ repo: HUB, ref: 'main' }), lots = [];
+  client.lastCommits = async (paths) => {
+    lots.push(paths.length);
+    if (paths[0] === 'f20.js') throw Object.assign(new Error('refused'), { status: 403 });
+    return new Map(paths.map(p => [p, { oid: 'c'.repeat(40), committedDate: '2026-08-14T10:00:00Z', messageHeadline: 'x', url: '' }]));
+  };
+  const { touches, unread } = await window.RouteJoin.dates(client, Array.from({ length: 45 }, (_, i) => 'f' + i + '.js'), 'main');
+  assert.deepEqual(lots, [20, 20, 5]);
+  assert.equal(Object.keys(touches).length, 25);
+  assert.deepEqual([unread.length, unread[0].id], [20, 'f20.js']);
+});
+
+test('the Views tab says which files it could not date', async () => {
+  const { dates } = window.RouteJoin;
+  window.RouteJoin.dates = async (...a) => ({ ...await dates(...a), unread: [{ id: 'lib/x.js', error: 'GitHub refused the read (403)' }] });
+  await view.loadAppViews(true);
+  assert.match(view.viewsLeft.text, /1 file could not be read: x\.js/);
+  window.RouteJoin.dates = dates;
+  await view.loadAppViews(true);
+  assert.equal(view.viewsLeft, null);
 });
 
 test('the kit dates only the paths it is given, at the ref it is given', async () => {
   let touches;
   const asked = await asking(async () => {
-    touches = await window.RouteJoin.dates(new gh.GH({ repo: HUB, ref: 'main' }),
-      ['lib/alpineComponents/map.js', 'lib/alpineComponents/estate.js'], 'claude/branch');
+    ({ touches } = await window.RouteJoin.dates(new gh.GH({ repo: HUB, ref: 'main' }),
+      ['lib/alpineComponents/map.js', 'lib/alpineComponents/estate.js'], 'claude/branch'));
   });
   assert.deepEqual(asked, { paths: ['lib/alpineComponents/estate.js', 'lib/alpineComponents/map.js'], refs: ['claude/branch'] });
   assert.equal(touches['lib/alpineComponents/map.js'].sha, 'aaaaaaa1');

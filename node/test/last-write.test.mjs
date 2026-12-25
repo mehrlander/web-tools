@@ -9,9 +9,8 @@
 // failed `409 does not match <sha>` against a sha the API kept handing back.
 //
 // So the assertions here are about one judgment: is what I was just handed
-// older than what I put there? A stamped document is judged by its own stamp
-// (reconcile), any other file by the blob shas this page's writes replaced
-// (ours, and tree for a folder). No network, no DOM.
+// older than what I put there? It is judged by the blob shas this page's writes
+// replaced, and a crawl's cache by its own stamp too. No network, no DOM.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -76,20 +75,17 @@ test('paths and repos are separate keys, and a note can be dropped', () => {
   assert.equal(LW.reconcile(REPO, PATH, other), other);
 });
 
-test('a document with no stamp cannot be judged, so the read stands', () => {
-  const LW = load();
-  LW.note(REPO, PATH, { repos: {} }, 'mine');     // nothing to compare on
-  const read = { doc: { repos: { a: 1 } }, sha: 'theirs' };
-  assert.equal(LW.reconcile(REPO, PATH, read), read);
-});
-
-test('the stamp field is nameable, for a store that dates itself differently', () => {
-  const LW = load();
-  LW.note(REPO, 'state/x.json', { at: '2026-08-16T10:05:00Z' }, 'mine', 'at');
-  const stale = { doc: { at: '2026-08-16T10:00:00Z' }, sha: 'old' };
-  assert.equal(LW.reconcile(REPO, 'state/x.json', stale, { stampField: 'at' }).ours, true);
-  const newer = { doc: { at: '2026-08-16T10:06:00Z' }, sha: 'new' };
-  assert.equal(LW.reconcile(REPO, 'state/x.json', newer, { stampField: 'at' }), newer, 'a later write by the same field wins');
+test('a cache with no generatedAt is judged by the sha the read gave', () => {
+  // The search shards are noted as text, and the titles and the reply prints
+  // date themselves by another key.
+  for (const mine of ['{"v":1,"rows":[1,2]}', { at: '2026-08-16T10:05:00Z' }]) {
+    const LW = load();
+    LW.wrote(REPO, PATH, { was: 'old', sha: 'mine' });
+    LW.note(REPO, PATH, mine, 'mine');
+    assert.deepEqual(LW.reconcile(REPO, PATH, { doc: { v: 1 }, sha: 'old' }), { doc: mine, sha: 'mine', ours: true });
+    const theirs = { doc: { v: 1 }, sha: 'theirs' };
+    assert.equal(LW.reconcile(REPO, PATH, theirs), theirs, 'a write from elsewhere stands');
+  }
 });
 
 // ── By the blob sha a read gave ─────────────────────────────────────────────

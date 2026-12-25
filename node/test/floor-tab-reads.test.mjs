@@ -151,3 +151,18 @@ test('a staged file read after another was opened does not take its place', asyn
   await drawn();
   assert.equal(readerSees(host.querySelector('[data-fab-staged-text]')), 'my note');
 });
+
+test('a staged file that fails to read after another was opened leaves the open one without its error', async () => {
+  const NOTE = { local: true, id: 1, name: 'notes.md', isText: true, text: 'my note', size: 7 }, REF = { repo: 'me/a', ref: '', path: 'b.md' };
+  Object.assign(window, { __app: { goStage() {} }, StageLink: { fmtItem: (it) => it.path || it.name },
+    StageIntake: { keyOf: (it) => it.local ? 'local:' + it.id : it.repo + ':' + it.path } });
+  const go = slow('b.md', 500);
+  Alpine.store('browser').stage = [NOTE, REF];
+  d.showStaged([REF]);
+  await until(() => gh.reads.length, 'the read');
+  const shown = d._stageShow(d.floorStaged.find((r) => r.key === 'me/a:b.md'));
+  d.stageToggle(d.floorStaged.find((r) => r.key === 'local:1'));
+  go();
+  await shown;
+  assert.equal(d.stageErr, '');
+});

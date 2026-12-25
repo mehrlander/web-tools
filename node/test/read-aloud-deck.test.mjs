@@ -106,6 +106,34 @@ test('a swipe re-points the voice, and neither echo moves the other again', asyn
   assert.deepEqual([...deck.moves], [5, 6, 7], 'the swipe, then one move per card');
 });
 
+test('after the end, or before the start, a move is where the next tap reads', async () => {
+  const { R, spoken } = load();
+  const states = [], player = R.player({ onState: (s) => states.push(s.state) });
+  player.load([{ key: 0, md: 'one' }, { key: 1, md: 'two' }, { key: 2, md: 'three' }]);
+  player.next();
+  player.toggle();
+  await settle();
+  assert.deepEqual(spoken.splice(0), ['two', 'three']);
+  assert.equal(player.state, 'done');
+  player.seek(1);
+  player.toggle();
+  await settle();
+  assert.deepEqual(spoken, ['two', 'three'], 'not from the top');
+});
+
+test('a speech engine that fails leaves a note', () => {
+  const { R, window } = load(), notes = [];
+  window.__note = (e, about) => notes.push(e.message + ' | ' + about.why);
+  let said = null;
+  window.speechSynthesis.speak = (u) => { said = u; };
+  const player = R.player();
+  player.load([{ key: 0, md: 'one' }]);
+  player.play();
+  said.onerror({ error: 'network' });
+  assert.equal(player.state, 'idle');
+  assert.deepEqual(notes, ['network | Reading aloud stopped']);
+});
+
 test('an item with nothing sayable speaks its label rather than being skipped', async () => {
   const { R, spoken } = load();
   const deck = fakeDeck();

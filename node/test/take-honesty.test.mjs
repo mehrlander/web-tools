@@ -105,3 +105,41 @@ test('renderCopy reports relative refs on a chainless page and none on a baked o
   assert.equal(baked.chainless, false);
   assert.equal(baked.relRefs, 0, 'a baked page has its import rewritten; nothing relative is left to count');
 });
+
+test("a brief of a framed page names that page's libraries, and none of the renderer's or our own files", () => {
+  const w = boot();
+  const { window: framed } = makeWindow({ html: '<link rel=stylesheet href="/web-tools/dist/pages.css"><link rel=stylesheet href="https://mehrlander.github.io/web-tools/dist/app.css"><script src="https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js"></scr' + 'ipt>', url: 'https://example.test/x.html' });
+  assert.deepEqual([...w.brief.plan({ path: 'pages/x.html', document: framed.document }).vendor], ['tabulator-tables@6.3.0']);
+  assert.ok(w.brief.plan({}).vendor.includes('alpinejs@3.14.0'));
+});
+
+test('a brief reads the page and its modules together, and names the one it could not', async () => {
+  const w = boot();
+  let out = 0, most = 0;
+  w.gh.get = async (p) => {
+    most = Math.max(most, ++out);
+    await Promise.resolve();
+    out--;
+    if (p.endsWith('b.js')) throw new Error('403');
+    return { text: 'source of ' + p };
+  };
+  const { text } = await w.brief.assemble({ path: 'pages/x.html', scripts: scripts('kits/a.js', 'kits/b.js', 'kits/c.js') });
+  assert.equal(most, 4);
+  assert.match(text, /kits\/b\.js` — unavailable: 403/);
+  assert.ok(text.indexOf('source of lib/kits/a.js') < text.indexOf('source of lib/kits/c.js'));
+});
+
+test('a value the page read that a file cannot hold is left out of the zip and named', async () => {
+  const w = boot();
+  w.gh.get = async () => ({ text: '<html></html>' });
+  const loop = {}; loop.self = loop;
+  const b = await w.exporter.build({ path: 'pages/x.html', reads: [{ path: 'data/a.js', value: [1] }, { path: 'data/b.js', value: loop }] });
+  assert.deepEqual([...b.dropped], ['data/b.js']);
+  assert.deepEqual(Array.from(b.files, f => f.path), ['x.html', 'data/a.js']);
+});
+
+test('a kit the export could not load is named by its own reason', async () => {
+  const w = boot();
+  w.gh.load = async (p) => { throw new Error('403 on ' + p); };
+  await assert.rejects(() => w.exporter.page({ path: 'pages/x.html' }), /403 on kits\/io\.js/);
+});

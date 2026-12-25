@@ -12,7 +12,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, runLib, withReads } from './bootstrap.mjs';
 import { py } from './python.mjs';
@@ -40,7 +40,7 @@ function registry(files = {}, { fail = new Set() } = {}) {
         .map(f => ({ type: 'file', name: f.slice('lists/'.length), path: f }));
     },
     async save(p, value, message) { S.saves.push({ path: p, value, message }); S.files[p] = JSON.stringify(value, null, 2); },
-    async del(p, message) { S.dels.push({ path: p, message }); delete S.files[p]; return { deleted: true }; },
+    async del(p, message, opts) { S.dels.push({ path: p, message, opts }); delete S.files[p]; return { deleted: true }; },
   };
 }
 const json = (v) => JSON.stringify(v);
@@ -207,6 +207,7 @@ function lagging(files = {}) {
     if (!prior[p]) delete prior[p];
     await save(p, value, message);
     shas[p] = 'sha' + (++n);
+    win.LastWrite.wrote(reg.repo, p, { was: prior[p]?.sha, sha: shas[p], text: reg.S.files[p] });   // as gh-store.js says of every save
     return { content: { sha: shas[p] } };
   };
   // A write from another page or tab.
@@ -265,6 +266,77 @@ test('a write that lands between the read and the save is kept: the save is stri
   assert.deepEqual(reg.opts[0], { sha: 'base-' + P, strict: true }, 'saved under the sha it read');
 });
 
+// `contended`, with a delete that answers as GitHub does under a sha.
+function movable(files, between) {
+  const reg = contended(files, between), del = reg.del;
+  reg.del = async (p, message, o = {}) => {
+    const now = (await reg.get(p)).sha;
+    if (o.sha && o.sha !== now) throw Object.assign(new Error('conflict'), { status: 409 });
+    return del(p, message, o);
+  };
+  return reg;
+}
+const OLD = 'lists/aphorisms.json', NEW = 'lists/sayings.json';
+const aphorisms = (...ids) => json({ title: 'Aphorisms', items: ids.map((id) => ({ id, text: id })) });
+const renamed = (items, header) => ({ items, header: { ...header, title: 'Sayings' } });
+const idsIn = (reg, p) => JSON.parse(reg.S.files[p]).items.map((i) => i.id);
+
+test('an item another device adds during a rename goes with the list', async () => {
+  let reads = 0;
+  const reg = movable({ [OLD]: aphorisms('l1') }, () => {});
+  const get = reg.get;
+  reg.get = async (p, o) => { const r = await get(p, o); if (p === OLD && ++reads === 1) reg.elsewhere(OLD, aphorisms('l1', 'phone')); return r; };
+  const res = await L.move(reg, OLD, NEW, renamed, 'msg');
+  assert.deepEqual(idsIn(reg, NEW), ['l1', 'phone']);
+  assert.deepEqual(res.items.map((i) => i.id), ['l1', 'phone']);
+  assert.ok(!(OLD in reg.S.files));
+});
+
+test('a write asked for under the old name while a rename runs lands in the renamed list', async () => {
+  const reg = movable({ [OLD]: aphorisms('l1') }, () => {});
+  const move = L.move(reg, OLD, NEW, renamed, 'msg');
+  const add = L.append(reg, OLD, { id: 'l2', text: 'b' }, 'msg');
+  await Promise.all([move, add]);
+  assert.deepEqual(Object.keys(reg.S.files), [NEW]);
+  assert.deepEqual(idsIn(reg, NEW), ['l1', 'l2']);
+  await L.move(reg, NEW, 'lists/proverbs.json', (i) => i, 'msg');
+  await L.append(reg, OLD, { id: 'l3', text: 'c' }, 'msg');
+  assert.deepEqual(idsIn(reg, 'lists/proverbs.json'), ['l1', 'l2', 'l3'], 'through a second rename too');
+});
+
+test('an item saved while an empty list is being deleted stops the delete', async () => {
+  const P = 'lists/empty.json';
+  const reg = movable({ [P]: json({ title: 'Empty', items: [] }) }, (r) => r.elsewhere(P, json({ title: 'Empty', items: [{ id: 'x', text: 'from a phone' }] })));
+  await assert.rejects(L.remove(reg, P, 'msg'), /only an empty list/);
+  assert.deepEqual(idsIn(reg, P), ['x']);
+
+  // And one this page has asked for goes first.
+  const own = movable({ [P]: json({ title: 'Empty', items: [] }) }, () => {});
+  const add = L.append(own, P, { id: 'y', text: 'mine' }, 'msg');
+  await assert.rejects(L.remove(own, P, 'msg'), /only an empty list/);
+  await add;
+  assert.deepEqual(idsIn(own, P), ['y']);
+});
+
+test('a write another device undid is not held against what GitHub now has', async () => {
+  const P = 'lists/undone.json', files = { [P]: json({ title: 'Undone', items: [] }) };
+  const reg = contended(files, () => {}), save = reg.save, get = reg.get;
+  let undone = false;
+  reg.get = async (p, o) => { const r = await get(p, o); return undone ? { ...r, sha: 'base-' + p } : r; };
+  reg.save = async (p, value, message, o) => {
+    if (undone && o.sha !== 'base-' + p) throw Object.assign(new Error('conflict'), { status: 409 });
+    undone = false;
+    const res = await save(p, value, message, { ...o, strict: false });
+    win.LastWrite.wrote(reg.repo, p, { was: o.sha, sha: res.content.sha, text: reg.S.files[p] });
+    return res;
+  };
+  await L.append(reg, P, { id: 'a', text: 'a' }, 'msg');
+  undone = true;                       // the same text again, so the same blob sha as before the append
+  reg.S.files[P] = files[P];
+  const res = await L.append(reg, P, { id: 'b', text: 'b' }, 'msg');
+  assert.deepEqual(res.items.map((i) => i.id), ['b']);
+});
+
 test('creating a list over a file that appeared after the check fails rather than replacing it', async () => {
   const P = 'lists/sayings.json';
   const reg = contended({}, (r) => r.elsewhere(P, json({ title: 'Sayings', items: [{ id: 's1', text: 'mine' }] })));
@@ -305,7 +377,10 @@ test("a name Gemini gave is used only for the text it was written for, and an it
 // fab-finds-page.test.mjs has the page itself.
 test('the Lists pane leaves asks to the floor panel\'s Finds page, and no field says where an answer stands', () => {
   assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the floor panel draws Finds');
-  assert.equal(L.ELSEWHERE['lists/finds.json'], 'floor:finds');
+  for (const f of ['fab.js', ...readdirSync(path.join(repoRoot, 'lib/alpineComponents')).filter((n) => /^floor-/.test(n))]) {
+    const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents', f), 'utf8');
+    for (const [p] of src.matchAll(/lists\/[a-z-]+\.json/g)) assert.ok(L.isBuiltIn(p) || p in L.ELSEWHERE, `${f} draws ${p}, so the Lists view must not draw it as a list someone made`);
+  }
   assert.equal('FOUND' in L, false);
   assert.equal('found' in L, false);
   assert.ok(!L.CAPABILITIES.asked.fields.includes('found'));

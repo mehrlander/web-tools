@@ -535,7 +535,6 @@
       speechItems(ids) {
         return ids.map((id, i) => { const p = this.exemplarOf(id); return { key: i, label: this.listTitle(p), md: this.speech(p) }; });
       },
-      readRate() { try { return Number(localStorage.getItem('wt:readRate')) || 1; } catch (_) { return 1; } },
       // The card's voice: one player over the list, item `i` being row `i`,
       // started at the piece in view. As in the deck, the voice drives the
       // list when it moves on, and a pick in the list re-points the voice.
@@ -545,7 +544,7 @@
         const ids = this.exemplarIds(), i = ids.indexOf(id);
         if (i < 0) return;
         if (!this.voice) {
-          this.voice = R.player({ rate: this.readRate(), onState: s => {
+          this.voice = R.player({ onState: s => {
             this.voiceAt = { state: s.state, id: ids[s.i] || '' };
             if (s.state !== 'idle' && ids[s.i] && ids[s.i] !== this.exemplarSel) this.swipers?.exemplar?.pick(ids[s.i]);
             this.swipers?.exemplar?.paint();
