@@ -23,8 +23,10 @@
 //   boot       yes when gh-boot.js's BOOT manifest or FAB_BOOT loads it on
 //              every chain-boot page: a fact about cost, not about the folder
 //   demo       yes when lib/kits/demos/<name>.html exists
-//   users      how many other files under lib/, pages/ and app/ name the kit
-//              by its load path (kits/<name>.js); the demo counts, the kit
+//   users      how many other files under lib/, pages/ and app/ load the kit:
+//              their code names its load path (kits/<name>.js, or
+//              ../<name>.js in a demo) outside a comment, or the app's
+//              bundle lists it (build-app.mjs); the demo counts, the kit
 //              itself does not
 //   used_by    those files, `;`-joined, so a reader can tell which pages
 //              and components a kit reaches (lib/kits/page-reach.js)
@@ -39,6 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { parseCsv, writeCsv } from './registries-load.mjs';
 import { keepCounts, TENTH, QUARTER } from './counts.mjs';
 import { matcher } from './needles.mjs';
+import { stripComments } from './docs-reach.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
@@ -136,14 +139,19 @@ export function deriveKits(repoRoot) {
     /\.(html|js|mjs)$/.test(f));
   const sources = new Map(readers.map(f => [f, read(repoRoot, f)]));
   const names = [...sources.keys()];
-  const holders = matcher(kits.map(rel => 'kits/' + path.posix.basename(rel))).within([...sources.values()]);
+  // A comment that names a kit loads nothing. A demo loads its kit beside it.
+  const code = names.map(f => stripComments(f.startsWith('lib/kits/demos/') ? sources.get(f).replace(/(["'])\.\.\/([\w-]+\.js)/g, '$1kits/$2') : sources.get(f)));
+  const holders = matcher(kits.map(rel => 'kits/' + path.posix.basename(rel))).within(code);
+  // The app's bundle carries the kits build-app.mjs lists, so the page that
+  // loads the bundle loads them, with no path of its own to say so.
+  const bundled = new Set([...read(repoRoot, 'node/build/build-app.mjs').matchAll(/['"](kits\/[\w-]+\.js)['"]/g)].map(m => m[1]));
   const inTests = matcher(kits.map(rel => path.posix.basename(rel))).present(tests);
 
   return kits.map(rel => {
     const src = sources.get(rel) ?? read(repoRoot, rel);
     const base = path.posix.basename(rel);
     const load = 'kits/' + base;
-    const usedBy = holders.get(load).filter(i => names[i] !== rel).map(i => names[i]).sort();
+    const usedBy = [...new Set([...holders.get(load).filter(i => names[i] !== rel).map(i => names[i]), ...(bundled.has(load) ? ['app/index.html'] : [])])].sort();
     const users = usedBy.length;
     return {
       path: rel,

@@ -60,6 +60,9 @@ export function askGate(repo, number) {
   try { return JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason || ''; } catch { return ''; }
 }
 
+/** The runs that count. Opening a pull request and then editing its body starts a check twice, and GitHub cancels the first. */
+const counted = (runs) => runs.filter(c => c.conclusion !== 'cancelled' || !runs.some(d => d.name === c.name && d.id > c.id));
+
 const BAD = new Set(['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale']);
 const at = (ms) => new Date(ms).toISOString().slice(11, 16) + 'Z';
 
@@ -108,7 +111,7 @@ export async function prWait({ repo, number, merge = false, checks = null, first
       sha = p.head.sha;
       let runs = [], failed = [];
       do {
-        const all = (await look(`repos/${repo}/commits/${sha}/check-runs?per_page=100`)).check_runs || [];
+        const all = counted((await look(`repos/${repo}/commits/${sha}/check-runs?per_page=100`)).check_runs || []);
         runs = checks ? all.filter(c => new RegExp(checks).test(c.name)) : all;
         failed = runs.filter(c => BAD.has(c.conclusion));
       } while (runs.length && !failed.length && runs.some(c => c.status !== 'completed'));

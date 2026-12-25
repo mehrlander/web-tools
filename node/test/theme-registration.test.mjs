@@ -19,16 +19,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { makeWindow, repoRoot } from './bootstrap.mjs';
 
-const boot = readFileSync(path.join(repoRoot, 'lib', 'gh-boot.js'), 'utf8');
+// gh-boot run in a page's head, and the style element it leaves there.
+const { window } = makeWindow();
+const gh = window.gh = new (class { async load() {} async get() {} async read() {} })();
+await new window.Function('gh', readFileSync(path.join(repoRoot, 'lib', 'gh-boot.js'), 'utf8'))(gh);
+const style = window.document.head.querySelector('style#gh-daisy-theme');
 const scanner = readFileSync(path.join(repoRoot, 'python', 'dead-opacity.py'), 'utf8');
 
-const registered = () => {
-  const block = boot.match(/const NAMES = \[([\s\S]*?)\];/);
-  assert.ok(block, 'gh-boot declares a NAMES list for the theme registration');
-  return new Set([...block[1].matchAll(/'([a-z0-9-]+)'/g)].map(m => m[1]));
-};
+const registered = () => new Set([...style.textContent.matchAll(/--color-([a-z0-9-]+):/g)].map(m => m[1]));
 
 const known = () => {
   const block = scanner.match(/THEME_COLOURS = \[([\s\S]*?)\]/);
@@ -53,14 +53,15 @@ test('it registers nothing the scanner does not police, so the two lists stay on
 });
 
 test('the block is @theme inline, which is what keeps daisyUI in charge of the values', () => {
-  assert.match(boot, /@theme inline \{/,
+  assert.match(style.textContent, /^@theme inline \{/,
     'a plain @theme publishes these names at :root and fights the theme it describes; ' +
     'inline emits no value of its own, so daisyUI per-theme rules keep winning');
-  assert.doesNotMatch(boot, /@theme \{/);
+  assert.equal(style.getAttribute('type'), 'text/tailwindcss', 'the type Tailwind reads');
 });
 
 test('it is self-referencing, so no colour value is restated in this repo', () => {
-  assert.match(boot, /--color-' \+ n \+ ': var\(--color-' \+ n \+ '\)/,
+  const rules = style.textContent.split('\n').slice(1, -1);
+  assert.deepEqual(rules.filter(r => !/^\s*--color-([a-z0-9-]+): var\(--color-\1\);$/.test(r)), [],
     'the registration names the colours and never their values: a literal here ' +
     'would be a second source for something daisyUI owns');
 });
@@ -69,6 +70,5 @@ test('it runs in the shared boot rather than in page heads', () => {
   // 79 pages load Tailwind and daisyUI, and almost every dead class lives in a
   // component that renders into whichever page hosts it. One boot step reaches
   // all of them; 79 head edits would reach the ones somebody remembered.
-  assert.match(boot, /gh-daisy-theme/);
-  assert.match(boot, /document\.head\.appendChild\(style\)/);
+  assert.ok(style);
 });

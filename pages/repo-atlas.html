@@ -43,7 +43,7 @@
     color: var(--ink);
     border-radius: 6px;
     padding: 4px 8px;
-    font-size: 13px;
+    font-size: 14px;
     outline: none;
   }
   .field:focus { border-color: rgba(11,11,11,0.28); }
@@ -68,11 +68,11 @@
 </head>
 <body>
 
-<div class="h-screen flex flex-col gap-2 p-2">
+<div class="h-dvh flex flex-col gap-2 p-2">
 
   <!-- Header -->
   <div class="panel rounded-lg flex flex-wrap items-center gap-3 px-3 py-2 shrink-0">
-    <div class="flex items-center gap-2 text-[15px] font-semibold" style="color:var(--ink)">
+    <div id="titleBox" class="flex items-center gap-2 text-[15px] font-semibold" style="color:var(--ink)">
       <i class="ph ph-map-trifold text-lg" style="color:var(--cat-code)"></i>
       <span id="pageTitle">Repo Atlas</span>
     </div>
@@ -99,7 +99,7 @@
     </div>
     <div class="relative min-w-0 max-w-full" data-slot="frame:search">
       <i class="ph ph-magnifying-glass absolute left-2 top-1/2 -translate-y-1/2 text-sm" style="color:var(--ink-3)"></i>
-      <input id="searchInput" class="field w-52 max-w-full" style="padding-left:28px" placeholder="filter files… (Esc clears)" spellcheck="false">
+      <input id="searchInput" type="search" class="field w-52 max-w-full" style="padding-left:28px" placeholder="filter files…" spellcheck="false">
     </div>
     <div id="matchChip" class="chip hidden num" style="color:var(--ink-2)"></div>
     <div class="grow"></div>
@@ -108,11 +108,8 @@
       <span id="helpBtn" class="chip cursor-pointer hover:border-black/20 inline-flex items-center" data-title-tip="Help">
         <i class="ph ph-question"></i>
       </span>
-      <div id="helpPop" class="hidden absolute right-0 top-8 z-40 w-72 rounded-lg p-3 text-xs leading-relaxed"
+      <div id="helpPop" class="hidden absolute right-0 top-8 z-40 w-80 rounded-lg p-3 text-sm leading-relaxed"
            style="background:rgba(252,252,251,0.98); border:1px solid rgba(11,11,11,0.16); box-shadow:0 4px 24px rgba(0,0,0,0.18)">
-        <div class="font-semibold mb-1.5" style="color:var(--ink)">Reading the map</div>
-        Every file is a tile — area is its share of the view (bytes, or file count via the <b>area</b> toggle). Color is the file's type; directories are the darker frames.
-        <div class="font-semibold mt-2 mb-1.5" style="color:var(--ink)">Getting around</div>
         <table class="w-full" style="color:var(--ink-2)">
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click dir</td><td>zoom in (breadcrumbs, Back or Backspace to go up)</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click tile</td><td>select, details in the sidebar</td></tr>
@@ -122,14 +119,14 @@
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">Esc</td><td>clear search / filter / selection</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">Tab, arrows</td><td>focus the map, move between tiles; Enter zooms in or selects</td></tr>
         </table>
-        <div class="mt-2" style="color:var(--ink-3)">Any public repo works — paste <b>owner/name</b> above. For private repos, Constellation mode, or higher API limits, store a token as <code>localStorage.ghToken</code>. The URL tracks the view, so it's shareable.</div>
-        <div class="mt-2" style="color:var(--ink-3)">Local files map too: drop a <b>folder or .zip</b> on the map, or use the <i class="ph ph-folder-open"></i> picker. Nothing uploads — it all stays in this tab.</div>
+        <div class="mt-2" style="color:var(--ink-3)">Private repos and Constellation need a token in <code>localStorage.ghToken</code>.</div>
+        <div class="mt-2" style="color:var(--ink-3)">A folder or .zip dropped on the map stays in this tab.</div>
       </div>
     </div>
   </div>
 
   <!-- Breadcrumbs -->
-  <div class="flex items-center gap-2 px-1 text-[13px] shrink-0 min-h-6" id="crumbBar">
+  <div class="flex items-center gap-2 px-1 text-sm shrink-0 min-h-6" id="crumbBar">
     <div id="constTabs" class="hidden flex items-center gap-1 overflow-x-auto" role="tablist" focusgroup="tablist nomemory" aria-label="Constellation views">
       <button type="button" id="tabMap" class="relative flex-none px-2.5 py-0.5 rounded-md text-xs text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-black/5 cursor-pointer aria-selected:text-[var(--ink)] aria-selected:after:content-[''] aria-selected:after:absolute aria-selected:after:inset-x-1.5 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-[var(--cat-code)]" role="tab" aria-selected="true" focusgroupstart>Map</button>
       <button type="button" id="tabHygiene" class="relative flex-none px-2.5 py-0.5 rounded-md text-xs text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-black/5 cursor-pointer aria-selected:text-[var(--ink)] aria-selected:after:content-[''] aria-selected:after:absolute aria-selected:after:inset-x-1.5 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-[var(--cat-code)]" role="tab" aria-selected="false">Hygiene</button>
@@ -171,9 +168,9 @@
     </div>
 
     <div id="rail" class="w-72 shrink-0 flex flex-col gap-2 min-h-0 max-md:hidden max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-[min(18rem,88%)] max-md:overflow-y-auto max-md:rounded-lg max-md:shadow-xl" data-slot="frame:rail-filter">
-      <div class="panel rounded-lg p-3">
+      <div id="viewPanel" class="hidden panel rounded-lg p-3">
         <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">This view</div>
-        <div id="viewStats" class="text-[13px] flex flex-col gap-1 num"></div>
+        <div id="viewStats" class="text-sm flex flex-col gap-1 num"></div>
       </div>
       <div class="panel rounded-lg p-3">
         <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">File types <span class="normal-case tracking-normal">(click to isolate)</span></div>
@@ -186,6 +183,10 @@
       <div class="panel rounded-lg p-3 hidden" id="selPanel"></div>
     </div>
   </div>
+
+  <!-- The phone's selection strip: what a tap picked, else the folder in view.
+       Always here, so a tap does not resize the map under the finger. -->
+  <div id="selStrip" class="md:hidden shrink-0 panel rounded-lg pl-3 pr-20 py-2 h-24 overflow-y-auto text-sm num"></div>
 
   <div id="hygienePane" role="tabpanel" aria-labelledby="tabHygiene" class="grow min-h-0 overflow-y-auto" hidden>
     <div id="hygieneInner" class="flex flex-col gap-3 pb-4"></div>
@@ -209,6 +210,18 @@ const waitFor = async (pred, ms = 8000, step = 50) => {
   }
   return false;
 };
+
+// The first paint names what is coming: the wait for the shared code can be
+// seconds, and an empty map says nothing. Same rule the boot uses to pick a mode.
+(() => {
+  const p = k => new URLSearchParams(location.search).get(k) || new URLSearchParams(location.hash.slice(1)).get(k) || '';
+  const estate = p('mode') === 'constellation' || (p('mode') !== 'repo' && !p('repo') && window.TOKEN && window.TOKEN !== '🎟️GitHubToken');
+  const repo = p('repo') || 'mehrlander/web-tools';
+  if (!estate) { $('repoInput').value = repo; $('refInput').value = p('ref'); }
+  if (window.self !== window.top) $('titleBox').classList.add('hidden');   // the app around it names the view
+  overlay(`<i class="ph ph-circle-notch text-2xl animate-spin"></i><div></div>`);
+  $('overlayMsg').lastElementChild.textContent = estate ? 'Loading constellation snapshot…' : `Loading ${repo}…`;
+})();
 
 // ── Categories ───────────────────────────────────────────────────────────────
 // Taxonomy + kernels come from kits/treemap.js (window.treemap). Colors are
@@ -269,9 +282,10 @@ function setModeChrome(source) {
   $('modeConstBtn').setAttribute('aria-pressed', String(isConst));
   $('pageTitle').textContent = isConst ? 'Constellation Atlas' : 'Repo Atlas';
   $('repoSelectorGroup').classList.toggle('hidden', isConst);
+  if (!isConst) $('selStrip').classList.remove('hidden');
   $('constTabs').classList.toggle('hidden', !isConst);
   $('constTabsSep').classList.toggle('hidden', !isConst);
-  $('searchInput').placeholder = isConst ? 'filter repos / folders… (Esc clears)' : 'filter files… (Esc clears)';
+  $('searchInput').placeholder = isConst ? 'filter repos / folders…' : 'filter files…';
   if (!isConst) {
     $('mapPane').hidden = false;
     $('mapPane').classList.remove('hidden');
@@ -298,6 +312,7 @@ function setConstellationTab(tab) {
   $('exportBtn').classList.toggle('hidden', !isMap);
   $('upBtn').classList.toggle('hidden', !isMap || !S.viewRoot?.parent);
   $('crumbs').classList.toggle('hidden', !isMap);
+  $('selStrip').classList.toggle('hidden', !isMap);
   if (isMap) {
     requestAnimationFrame(() => S.root && buildScene());
   } else {
@@ -318,6 +333,21 @@ function dirByPath(path) {
   return n;
 }
 
+// A node's figure in the measure the tiles are sized by.
+const weightText = n => S.weightMode === 'files' ? nodeWeight(n).toLocaleString() + (nodeWeight(n) === 1 ? ' file' : ' files') : fmtBytes(n.size);
+
+// The folders holding the most files of their own: the list that answers
+// "largest" when a tile's area is a file count, since every file counts one.
+function topFolders(node, k) {
+  const all = [];
+  (function walk(n) {
+    const own = n.children.filter(c => !c.isDir && nodeVisible(c)).length;
+    if (own && n !== node) all.push({ node: n, own });
+    n.children.forEach(c => c.isDir && walk(c));
+  })(node);
+  return all.sort((a, b) => b.own - a.own).slice(0, k);
+}
+
 function topFiles(node, k) {
   // bounded insertion instead of collect-all + sort: one walk, k-length array
   const top = [];
@@ -325,9 +355,9 @@ function topFiles(node, k) {
     for (const c of n.children) {
       if (c.isDir) { walk(c); continue; }
       if (!nodeVisible(c)) continue;
-      if (top.length === k && c.size <= top[k - 1].size) continue;
+      if (top.length === k && nodeWeight(c) <= nodeWeight(top[k - 1])) continue;
       let i = top.length;
-      while (i > 0 && top[i - 1].size < c.size) i--;
+      while (i > 0 && nodeWeight(top[i - 1]) < nodeWeight(c)) i--;
       top.splice(i, 0, c);
       if (top.length > k) top.pop();
     }
@@ -459,13 +489,15 @@ function renderStats() {
           href="${esc(repoGhUrl())}"><i class="ph ph-github-logo"></i>${esc(S.ref)}</a>`
     : `<span class="chip"><i class="ph ph-folder-open"></i> local</span>`;
   $('statChips').innerHTML = r ? `
-    <span class="chip">${r.fileCount.toLocaleString()} files</span>
-    <span class="chip">${fmtBytes(r.size)}</span>
+    <span class="chip max-md:hidden">${r.fileCount.toLocaleString()} files</span>
+    <span class="chip max-md:hidden">${fmtBytes(r.size)}</span>
     ${refChip}` : '';
 }
 
 function renderViewStats() {
   const v = S.viewRoot;
+  // At a repo's root the header already holds these figures.
+  $('viewPanel').classList.toggle('hidden', !v || (!v.parent && S.source !== 'constellation'));
   if (!v) return $('viewStats').innerHTML = '';
   if (S.source === 'constellation') {
     const totals = S.constellation?.totals || {};
@@ -518,20 +550,23 @@ function renderViewStats() {
 
 function renderTypes() {
   const totals = window.treemap.catTotals(S.viewRoot || { children: [] });
-  const max = Math.max(1, ...Object.values(totals).map(t => t.bytes));
+  const byFiles = S.weightMode === 'files';
+  const of = t => byFiles ? t.files : t.bytes;
+  const all = byFiles ? S.viewRoot?.fileCount : S.viewRoot?.size;
+  const max = Math.max(1, ...Object.values(totals).map(of));
   const order = Object.keys(CATS).filter(k => totals[k]);
   $('typeRows').innerHTML = order.map(k => {
     const t = totals[k];
     return `<div class="typerow ${S.catFilter && S.catFilter !== k ? 'off' : ''} px-1.5 py-1" data-cat="${k}">
-      <div class="flex items-center gap-2 text-xs">
+      <div class="flex items-center gap-2 text-sm">
         <span class="inline-block w-2.5 h-2.5 rounded-sm shrink-0" style="background:${CATS[k].color}"></span>
         <span style="color:var(--ink)">${CATS[k].label}</span>
         <span class="grow"></span>
-        <span class="num" style="color:var(--ink-2)">${fmtBytes(t.bytes)}</span>
-        <span class="num w-11 text-right" style="color:var(--ink-3)">${fmtPct(t.bytes, S.viewRoot.size)}</span>
+        <span class="num" style="color:var(--ink-2)">${byFiles ? t.files.toLocaleString() : fmtBytes(t.bytes)}</span>
+        <span class="num w-14 text-right" style="color:var(--ink-3)">${fmtPct(of(t), all)}</span>
       </div>
       <div class="mt-1 h-1 rounded-full" style="background:var(--grid)">
-        <div class="h-1 rounded-full" style="width:${Math.max(2, 100 * t.bytes / max)}%;background:${CATS[k].color}"></div>
+        <div class="h-1 rounded-full" style="width:${Math.max(2, 100 * of(t) / max)}%;background:${CATS[k].color}"></div>
       </div>
     </div>`;
   }).join('') || `<div class="text-xs" style="color:var(--ink-3)">no files</div>`;
@@ -550,14 +585,15 @@ function renderBigFiles() {
     $('bigFilesTitle').textContent = 'Largest repos';
     const repos = S.viewRoot.children
       .filter(r => r.children.some(c => nodeVisible(c)))
+      .sort((a, b) => nodeWeight(b) - nodeWeight(a))
       .slice(0, 12);
     $('bigFiles').innerHTML = repos.map((r, i) => {
       const topCat = r.children[0]?.cat || 'other';
-      return `<div class="filerow flex items-center gap-2 px-1.5 py-1 text-xs" data-i="${i}">
+      return `<div class="filerow flex items-center gap-2 px-1.5 py-1 text-sm" data-i="${i}">
         <span class="inline-block w-2 h-2 rounded-sm shrink-0" style="background:${CATS[topCat].color}"></span>
         <span class="truncate text-[var(--ink)]" data-title-tip="${esc(r.fullName)}">${esc(r.name)}</span>
         <span class="grow"></span>
-        <span class="num shrink-0 text-[var(--ink-3)]">${fmtBytes(r.size)}</span>
+        <span class="num shrink-0 text-[var(--ink-3)]">${weightText(r)}</span>
       </div>`;
     }).join('') || `<div class="text-xs text-[var(--ink-3)]">no repos</div>`;
     $('bigFiles').querySelectorAll('.filerow').forEach(el => {
@@ -571,15 +607,37 @@ function renderBigFiles() {
     });
     return;
   }
+  // Each row names its folder on the page, muted, since a name alone (README.md)
+  // can be a dozen files.
+  const row = (i, color, path, figure) => {
+    const cut = path.lastIndexOf('/') + 1;
+    return `
+    <div class="filerow flex items-center gap-2 px-1.5 py-1 text-sm" data-i="${i}" data-title-tip="${esc(path)}">
+      ${color ? `<span class="inline-block w-2 h-2 rounded-sm shrink-0" style="background:${color}"></span>` : ''}
+      <span class="flex grow min-w-0"><span class="min-w-0 truncate text-[var(--ink-3)]">${esc(path.slice(0, cut))}</span><span class="shrink-0 max-w-full truncate text-[var(--ink)]">${esc(path.slice(cut))}</span></span>
+      <span class="num shrink-0 text-[var(--ink-3)]">${figure}</span>
+    </div>`;
+  };
+  if (S.weightMode === 'files' && S.source !== 'constellation') {
+    $('bigFilesTitle').textContent = 'Folders with the most files';
+    const dirs = topFolders(S.viewRoot || { children: [] }, 12);
+    $('bigFiles').innerHTML = dirs.map((d, i) => row(i, '', d.node.path, d.own.toLocaleString())).join('')
+      || `<div class="text-sm text-[var(--ink-3)]">no folders</div>`;
+    $('bigFiles').querySelectorAll('.filerow').forEach(el => {
+      const d = dirs[+el.dataset.i].node;
+      el.onclick = () => setViewRoot(d);
+      el.onmouseenter = () => {
+        const rect = VIEW.scene.rects.get(d);
+        if (rect) { VIEW.hover = { node: d, ...rect }; paint(); }
+      };
+      el.onmouseleave = () => { VIEW.hover = null; paint(); };
+    });
+    return;
+  }
   $('bigFilesTitle').textContent = S.source === 'constellation' ? 'Largest folders here' : 'Largest files here';
   const files = topFiles(S.viewRoot || { children: [] }, 12);
-  $('bigFiles').innerHTML = files.map((f, i) => `
-    <div class="filerow flex items-center gap-2 px-1.5 py-1 text-xs" data-i="${i}">
-      <span class="inline-block w-2 h-2 rounded-sm shrink-0" style="background:${CATS[f.cat].color}"></span>
-      <span class="truncate" style="color:var(--ink)" data-title-tip="${esc(f.path)}">${esc(f.name)}</span>
-      <span class="grow"></span>
-      <span class="num shrink-0" style="color:var(--ink-3)">${fmtBytes(f.size)}</span>
-    </div>`).join('') || `<div class="text-xs" style="color:var(--ink-3)">no files</div>`;
+  $('bigFiles').innerHTML = files.map((f, i) => row(i, CATS[f.cat].color, f.path, weightText(f))).join('')
+    || `<div class="text-sm text-[var(--ink-3)]">no files</div>`;
   $('bigFiles').querySelectorAll('.filerow').forEach(el => {
     el.onclick = () => selectFile(files[+el.dataset.i]);
     // locate on hover: ride the hover ring the map already paints
@@ -591,8 +649,22 @@ function renderBigFiles() {
   });
 }
 
+// The selection has one panel: at the foot of the rail on a wide window, in the
+// strip under the map on a phone, where the rail is folded away.
+const WIDE = matchMedia('(min-width: 768px)');
+WIDE.addEventListener('change', () => S.viewRoot && renderSelection());
+
 function renderSelection() {
-  const p = $('selPanel');
+  const p = WIDE.matches ? $('selPanel') : $('selStrip');
+  if (!WIDE.matches) {
+    $('selPanel').classList.add('hidden');
+    if (!S.selected) {
+      const v = S.viewRoot;
+      p.innerHTML = v ? `<div class="break-all text-[var(--ink)]">${esc(v.path || v.name)}</div>
+        <div class="text-[var(--ink-2)]">${fmtBytes(v.size)} · ${v.fileCount.toLocaleString()} files</div>` : '';
+      return;
+    }
+  }
   if (!S.selected) { p.classList.add('hidden'); return; }
   const f = S.selected;
   if (f.isFolderSlice) {
@@ -600,10 +672,10 @@ function renderSelection() {
     const treeHref = window.RepoAddress.github.tree(f.repoFullName, branch, f.folderPath);
     p.classList.remove('hidden');
     p.innerHTML = `
-      <div class="text-[11px] uppercase tracking-wider mb-2 text-[var(--ink-3)]">Selected folder</div>
-      <div class="text-[13px] break-all mb-1 text-[var(--ink)]">${esc(f.path)}</div>
-      <div class="text-xs num mb-2 text-[var(--ink-2)]">
-        ${fmtBytes(f.size)} · ${(f.fileCount || 0).toLocaleString()} files · ${fmtPct(f.size, S.viewRoot.size)} of view ·
+      <div class="max-md:hidden text-[11px] uppercase tracking-wider mb-2 text-[var(--ink-3)]">Selected folder</div>
+      <div class="text-sm break-all mb-1 text-[var(--ink)]">${esc(f.path)}</div>
+      <div class="text-sm num mb-2 text-[var(--ink-2)]">
+        ${fmtBytes(f.size)} · ${(f.fileCount || 0).toLocaleString()} files · ${fmtPct(nodeWeight(f), nodeWeight(S.viewRoot))} of view ·
         <span style="color:${CATS[f.cat].color}">${CATS[f.cat].label}</span>
       </div>
       <div class="flex flex-wrap gap-1.5">
@@ -617,19 +689,19 @@ function renderSelection() {
     return;
   }
   const link = S.source === 'github'
-    ? `<a class="chip inline-flex items-center gap-1 hover:border-black/20" style="color:var(--ink)" target="_blank"
+    ? `<a class="chip shrink-0 inline-flex items-center gap-1 hover:border-black/20 text-[var(--ink)]" target="_blank"
          href="${esc(ghUrl('blob', f.path))}">
          <i class="ph ph-github-logo"></i> open on GitHub</a>`
     : '';
   p.classList.remove('hidden');
   p.innerHTML = `
-    <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">Selected</div>
-    <div class="text-[13px] break-all mb-1" style="color:var(--ink)">${esc(f.path)}</div>
-    <div class="text-xs num mb-2" style="color:var(--ink-2)">
-      ${fmtBytes(f.size)} · ${fmtPct(f.size, S.viewRoot.size)} of view ·
-      <span style="color:${CATS[f.cat].color}">${CATS[f.cat].label}</span>
-    </div>
-    ${link}`;
+    <div class="max-md:hidden text-[11px] uppercase tracking-wider mb-2 text-[var(--ink-3)]">Selected</div>
+    <div class="text-sm break-all mb-1 text-[var(--ink)]">${esc(f.path)}</div>
+    <div class="flex flex-wrap items-center gap-2 text-sm num text-[var(--ink-2)]">
+      <span>${fmtBytes(f.size)} · ${fmtPct(nodeWeight(f), nodeWeight(S.viewRoot))} of view ·
+      <span style="color:${CATS[f.cat].color}">${CATS[f.cat].label}</span></span>
+      ${link}
+    </div>`;
 }
 
 function renderMatchChip() {
@@ -977,7 +1049,7 @@ function renderHygiene() {
   const topBlobs = (Array.isArray(dup.top_shared_blobs) ? dup.top_shared_blobs : []).slice(0, 15);
 
   const wrapCls = 'overflow-auto max-w-full max-h-[360px] @container';
-  const tblCls = 'w-full border-separate border-spacing-0 text-xs @max-[520px]:block';
+  const tblCls = 'w-full border-separate border-spacing-0 text-sm @max-[520px]:block';
   const theadCls = '@max-[520px]:hidden';
   const tbodyCls = '@max-[520px]:block';
   const trCls = '@max-[520px]:block @max-[520px]:mb-2.5 @max-[520px]:border @max-[520px]:border-[var(--hairline)] @max-[520px]:rounded-md @max-[520px]:p-1.5';
@@ -988,40 +1060,11 @@ function renderHygiene() {
   const openBtn = (fullName, label, folder = '') =>
     `<button type="button" class="hyg-open-repo font-semibold hover:underline cursor-pointer text-left text-[var(--cat-code)]" data-repo="${esc(fullName)}" data-folder="${esc(folder)}">${esc(label)}</button>`;
 
-  const cards = `
-    <div class="grid grid-cols-2 lg:grid-cols-5 gap-2">
-      <div class="panel rounded-lg p-3">
-        <div class="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">HEAD total</div>
-        <div class="text-lg font-semibold num mt-0.5 text-[var(--ink)]">${fmtBytes(totals.head_bytes || 0)}</div>
-        <div class="text-xs num text-[var(--ink-3)]">${totals.repo_count || repos.length} repos · ${(totals.file_count || 0).toLocaleString()} files</div>
-      </div>
-      <div class="panel rounded-lg p-3">
-        <div class="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">History packs</div>
-        <div class="text-lg font-semibold num mt-0.5 text-[var(--ink)]">${fmtBytes(totals.local_past_pack_bytes || 0)}</div>
-        <div class="text-xs num text-[var(--ink-3)]">vs ${fmtBytes(totals.local_head_pack_bytes || 0)} HEAD across ${totals.local_full_clone_count || 0} full clones</div>
-      </div>
-      <div class="panel rounded-lg p-3">
-        <div class="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">Duplicate excess</div>
-        <div class="text-lg font-semibold num mt-0.5 text-[var(--ink)]">${fmtBytes(dup.duplicate_excess_bytes || 0)}</div>
-        <div class="text-xs num text-[var(--ink-3)]">${(dup.shared_blob_count || 0).toLocaleString()} shared blobs · ${pairs.length} pairs</div>
-      </div>
-      <div class="panel rounded-lg p-3">
-        <div class="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">Misplaced media</div>
-        <div class="text-lg font-semibold num mt-0.5 text-[var(--ink)]">${misplacedRows.length}</div>
-        <div class="text-xs num text-[var(--ink-3)]">folders &ge;5 MB in working repos</div>
-      </div>
-      <div class="panel rounded-lg p-3">
-        <div class="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">Index drift</div>
-        <div class="text-lg font-semibold num mt-0.5 text-[var(--ink)]">${unindexed.length + staleIdx.length}</div>
-        <div class="text-xs num text-[var(--ink-3)]">${unindexed.length} unindexed · ${staleIdx.length} stale</div>
-      </div>
-    </div>`;
-
   const packHtml = `
     <div class="panel rounded-lg p-3">
       <div class="flex items-center justify-between gap-2 mb-2">
         <div class="text-xs font-semibold uppercase tracking-wider text-[var(--ink)]">Packfile history weight</div>
-        <span class="text-xs num text-[var(--ink-3)]">${packRepos.length} local clones with packs</span>
+        <span class="text-sm num text-[var(--ink-3)]">${fmtBytes(totals.local_past_pack_bytes || 0)} past · ${fmtBytes(totals.local_head_pack_bytes || 0)} HEAD · ${totals.local_full_clone_count || 0} full clones</span>
       </div>
       <div class="${wrapCls}" tabindex="0" role="region" aria-label="Packfile history weight">
         <table class="${tblCls}">
@@ -1057,7 +1100,10 @@ function renderHygiene() {
   const dupHtml = `
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
       <div class="panel rounded-lg p-3">
-        <div class="text-xs font-semibold uppercase tracking-wider mb-2 text-[var(--ink)]">Cross-repo duplicate pairs</div>
+        <div class="flex flex-wrap items-center justify-between gap-x-2 mb-2">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--ink)]">Cross-repo duplicate pairs</div>
+          <span class="text-sm num text-[var(--ink-3)]">${pairs.length} pairs · ${(dup.shared_blob_count || 0).toLocaleString()} shared blobs · ${fmtBytes(dup.duplicate_excess_bytes || 0)} excess</span>
+        </div>
         <div class="${wrapCls}" tabindex="0" role="region" aria-label="Cross-repo duplicate pairs">
           <table class="${tblCls}">
             <thead class="${theadCls}">
@@ -1095,7 +1141,10 @@ function renderHygiene() {
   const misplacedHtml = `
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-3">
       <div class="panel rounded-lg p-3 xl:col-span-2">
-        <div class="text-xs font-semibold uppercase tracking-wider mb-2 text-[var(--ink)]">Misplaced media candidates</div>
+        <div class="flex flex-wrap items-center justify-between gap-x-2 mb-2">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--ink)]">Misplaced media candidates</div>
+          <span class="text-sm num text-[var(--ink-3)]">${misplacedRows.length} folders &ge;5 MB in working repos</span>
+        </div>
         <div class="${wrapCls}" tabindex="0" role="region" aria-label="Misplaced media candidates">
           <table class="${tblCls}">
             <thead class="${theadCls}">
@@ -1116,11 +1165,11 @@ function renderHygiene() {
       <div class="panel rounded-lg p-3 flex flex-col gap-3">
         <div class="text-xs font-semibold uppercase tracking-wider text-[var(--ink)]">Index &amp; clone status</div>
         <div>
-          <div class="text-[11px] uppercase tracking-wider mb-1 text-[var(--ink-3)]">Missing from home/repos/index.md</div>
+          <div class="text-[11px] uppercase tracking-wider mb-1 text-[var(--ink-3)]">Missing from home/repos/index.md <span class="num">${unindexed.length}</span></div>
           <div class="flex flex-wrap gap-1.5">${unindexed.map(name => `<span class="chip">${openBtn(`${owner}/${name}`, name)}</span>`).join('') || `<span class="text-xs text-[var(--ink-3)]">None</span>`}</div>
         </div>
         <div>
-          <div class="text-[11px] uppercase tracking-wider mb-1 text-[var(--ink-3)]">Stale entries in repos/index.md</div>
+          <div class="text-[11px] uppercase tracking-wider mb-1 text-[var(--ink-3)]">Stale entries in repos/index.md <span class="num">${staleIdx.length}</span></div>
           <div class="flex flex-wrap gap-1.5">${staleIdx.map(name => `<span class="chip text-[var(--ink-2)]">${esc(name)}</span>`).join('') || `<span class="text-xs text-[var(--ink-3)]">None</span>`}</div>
         </div>
         <div>
@@ -1130,7 +1179,7 @@ function renderHygiene() {
       </div>
     </div>`;
 
-  $('hygieneInner').innerHTML = cards + packHtml + dupHtml + misplacedHtml;
+  $('hygieneInner').innerHTML = packHtml + dupHtml + misplacedHtml;
   $('hygieneInner').querySelectorAll('.hyg-open-repo').forEach(btn => {
     btn.onclick = () => loadRepo(btn.dataset.repo, '', btn.dataset.folder || '');
   });

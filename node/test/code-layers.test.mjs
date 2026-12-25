@@ -39,6 +39,15 @@ test('lib/kits/: nothing extends GH.prototype', () => {
     'kit(s) extend GH.prototype; scaffolding belongs in lib/ root (docs/code-layers.md)');
 });
 
+// Kits the scan sees no window namespace on (git-change.js and wsl-core.js name
+// the global through a variable), and one that carries its own component.
+const EXCUSED = ['lib/kits/git-change.js', 'lib/kits/redact.js', 'lib/kits/wsl-core.js'];
+
+test('lib/kits/: every file registers a window namespace and no component', () => {
+  const odd = rows.filter(r => r.layer === 'lib/kits' && (!registersNamespace(r) || registersComponent(r)));
+  assert.deepEqual(odd.map(r => r.path).sort(), EXCUSED);
+});
+
 const isLoader = r => r.path === 'lib/gh-api.js' || r.path === 'lib/entry.js';
 
 test('lib/ root: only the loader, prototype extenders, and boot bundles', () => {

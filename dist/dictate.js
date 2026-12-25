@@ -6812,7 +6812,9 @@ return (async () => {\n\
       pre.style.position = 'relative';\n\
       pre.classList.add('md-fence');\n\
       const tag = document.createElement('span');\n\
-      tag.className = 'md-fence-lang';\n\
+      // The utilities place it in a box that is not a .guide-body, whose own\n\
+      // rules (guide-render.js) outrank them where they reach.\n\
+      tag.className = 'md-fence-lang absolute bottom-1 right-2 text-xs leading-none opacity-50 select-none pointer-events-none';\n\
       // SPELLED OUT WHERE THE ABBREVIATION IS OPAQUE. A reader asked what `sh`\n\
       // meant, which is a fair question about a two-letter label on a code\n\
       // block. The map is deliberately short: only the cases where the token a\n\
@@ -25231,6 +25233,7 @@ if (boot) {\n\
 //              whose content sets its own edges, which is what kits/file-deck.js\n\
 //              passes a tighter value for. Ignored under `slideScroll: false`,\n\
 //              where the slide has no padding to give.\n\
+//   part       string: what the count counts, so it reads \"part 1 of 6\"\n\
 //   subheader  Element | (deck) => Element | null\n\
 //                   a row under the header the caller fills and the kit only\n\
 //                   places. Swap it per slide with `handle.setSubheader`. NOT\n\
@@ -26278,7 +26281,8 @@ if (boot) {\n\
     // the footer.\n\
     const pill = h('div', { 'data-sd-count': '1', class: (total > 1 ? 'block' : 'hidden')\n\
       + ' shrink-0 rounded-full border border-base-300 bg-base-200 px-3 py-1 font-mono text-xs tabular-nums text-base-content/60' },\n\
-      curEl, h('span', { class: 'mx-0.5 opacity-40' }, '/'), h('span', {}, String(total)));\n\
+      ...(o.part ? [o.part + ' ', curEl, ' of ' + total]\n\
+        : [curEl, h('span', { class: 'mx-0.5 opacity-40' }, '/'), h('span', {}, String(total))]));\n\
     // Always built, hidden when there is nothing to point at: a deck whose\n\
     // slides are different subjects (branches across repos) gets a different\n\
     // exit per slide, and creating the button lazily would mean rebuilding the\n\

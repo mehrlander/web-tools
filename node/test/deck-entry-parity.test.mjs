@@ -88,12 +88,12 @@ const DOORS = [
     anchor: 'openDeck()', noun: 'file', count: "plural(folderFiles.length, 'file')",
     pending: false, size: 'tight' },
   // The tenth, 2026-10-04: the Map's Patterns tab, over the units one code
-  // covers. Counted in units, since a unit is what the census codes; ghost,
+  // covers. Counted in pages, the tab's own name for what the census codes; ghost,
   // like every Map door, because the rows are the subject and the deck is one
   // way of reading them.
   { what: 'Map / Patterns', file: 'lib/alpineComponents/map.js',
-    anchor: 'openPatternDeck(g.units, 0, g.name)', noun: 'unit',
-    count: "plural(g.units.length, 'unit')", pending: false, tone: 'ghost' },
+    anchor: 'openPatternDeck(g.units, 0, g.name)', noun: 'page',
+    count: "plural(g.units.length, 'page')", pending: false, tone: 'ghost' },
 ];
 
 const src = (d) => d.file.endsWith('/map.js') ? mapSource() : readFileSync(path.join(repoRoot, d.file), 'utf8');
