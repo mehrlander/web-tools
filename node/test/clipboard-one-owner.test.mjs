@@ -33,32 +33,23 @@ test('only vanilla-bundle.js (and the annotator) implement the legacy clipboard 
   excusesHold(ALLOWED, HOME, offenders, 'writes the clipboard itself');
 });
 
+test('no file of lib copies through ClipboardJS, which most pages do not load', () => {
+  assert.deepEqual(linesMatching((line) => /\bnew ClipboardJS\b|data-clipboard-text/.test(line))(sources(new Map()).filter((f) => f.startsWith('lib/'))), []);
+});
+
 // The files that still write the clipboard themselves or carry a delegate to
 // io.copy. The list may only shrink: a new copy button calls copy.text.
 const WAITING = new Set(`
-  lib/alpineComponents/compress-output.js
-  lib/alpineComponents/console.js
   lib/alpineComponents/estate.js
-  lib/alpineComponents/powershell-file.js
-  lib/alpineComponents/powershell-outpost-view.js
   lib/alpineComponents/session-brief.js
-  lib/alpineComponents/stage.js
   lib/alpineComponents/state-view.js
-  lib/alpineComponents/transform-workbench.js
-  lib/alpineComponents/viewer.js
   lib/kits/annotate.js
   lib/kits/fab-inspect.js
   lib/kits/fab-notes.js
   lib/kits/fab-probe.js
   lib/kits/fab-stage.js
-  lib/kits/look.js
   lib/kits/map-deck.js
-  lib/kits/md-diff.js
-  lib/kits/md-doc.js
-  lib/kits/md-edit.js
-  lib/kits/md-track.js
   lib/kits/peek.js
-  lib/kits/record-deck.js
 `.trim().split(/\s+/));
 
 test('a new copy button calls window.copy.text', () => {
@@ -66,21 +57,17 @@ test('a new copy button calls window.copy.text', () => {
   assert.deepEqual(offenders(sources(new Set([...WAITING, HOME, 'lib/kits/io.js'])).filter((f) => /^lib\/(?!kits\/demos\/)/.test(f))), []);
 });
 
-test('a kit that keeps io.js ready fetches it as it loads, and copies through it inside the click', () => {
-  // Fetched when the kit loads, never inside the click: a write has to run in
-  // the gesture that asked for it, and an await before it can spend the user
-  // activation Safari counts. md-edit.js is loaded by md-doc.js, which has
-  // fetched it.
-  for (const name of ['md-doc.js', 'md-edit.js']) {
-    const { window } = makeWindow(), loads = [], copied = [];
-    window.gh = { load: async (p) => { loads.push(p); } };
-    runLib(window, `${KITS}/${name}`);
-    assert.ok(name === 'md-edit.js' || loads.includes('kits/io.js'), name + ' fetches io.js at load time');
-    window.io = { copy: async (text) => { copied.push(text); return true; } };
-    const copyText = new Function('window', lift(readFileSync(join(repoRoot, KITS, name), 'utf8'), 'copyText') + 'return copyText;')(window);
-    copyText('held text');
-    assert.deepEqual(copied, ['held text'], name + ' delegates the write, before anything is awaited');
-  }
+test('a kit copies inside the click, and fetches nothing for it', () => {
+  // A write has to run in the gesture that asked for it, and an await before it
+  // can spend the user activation Safari counts.
+  const { window } = makeWindow(), loads = [], copied = [];
+  window.gh = { load: async (p) => { loads.push(p); } };
+  for (const name of ['md-doc.js', 'md-diff.js', 'record-deck.js']) runLib(window, `${KITS}/${name}`);
+  assert.ok(!loads.includes('kits/io.js'));
+  window.copy = { text: async (text) => { copied.push(text); return true; } };
+  const copyText = new Function('window', lift(readFileSync(join(repoRoot, KITS, 'md-diff.js'), 'utf8'), 'copyText') + 'return copyText;')(window);
+  copyText('held text');
+  assert.deepEqual(copied, ['held text'], 'the write starts before anything is awaited');
 });
 
 test('a kit that does not copy carries no clipboard machinery', () => {

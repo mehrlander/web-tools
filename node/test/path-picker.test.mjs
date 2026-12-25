@@ -272,6 +272,29 @@ test('a failed repo\'s message goes when another repo is entered, and the failed
   assert.deepEqual(plain_(d.children().map(n => n.name)), ['now.md']);
 });
 
+test('a list that could not be read is asked for again, a cut-short tree is said of its own repo, and a second press enters once', async () => {
+  let up = false, go;
+  globalThis.ROOTS_LATER = async () => { if (!up) throw new Error('offline'); return ['me/big', 'me/small']; };
+  // own way: the suite's stand-in, its answer held back so a repository can be pressed twice
+  class SlowGH extends CountingGH {
+    async req(...a) { const r = await super.req(...a); if (this.repo === 'me/big') await new Promise((ok) => { go = ok; }); return { ...r, truncated: this.repo === 'me/big' }; }
+  }
+  Alpine.store('browser').gh = new SlowGH({ token: 't', repo: 'me/open' });
+  const { host, d } = mountPicker("{ roots: () => ROOTS_LATER() }");
+  const cut = () => host.querySelector('[x-show*="truncated"]').style.display !== 'none';
+  d.toggle(); await until(() => /offline/.test(d.error), 'the failure');
+  up = true;
+  d.toggle(); d.toggle(); await until(() => d.tree.length === 2, 'the list on the next opening');
+  assert.equal(d.error, '');
+  const first = d.choose(d.tree[0]);
+  await until(() => go, 'the read'); d.choose(d.tree[0]); d.commitActive();
+  go(); await first;
+  assert.deepEqual(plain_(d.scope.map((n) => n.name)), ['me/big']);
+  await until(cut, 'the warning');
+  d.up(); await d.choose(d.tree[1]);
+  await until(() => !cut(), 'no warning on the other');
+});
+
 // ---- host-driven filtering: the pieces a field drives --------------------
 
 test('setQuery filters the current level and keeps a row active', () => {

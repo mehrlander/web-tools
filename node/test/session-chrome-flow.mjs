@@ -172,6 +172,7 @@ try {
   // the header in place of the title.
   ok('the find field waits behind its icon', !bottom.find);
   await page.locator('.sd-header').getByRole('button', { name: 'Find in conversation', exact: true }).click();
+  await page.waitForFunction(() => document.activeElement?.matches('.sd-header input'));
   await page.keyboard.type('Reply');
   await page.waitForFunction(() => document.querySelector('[data-find-count]')?.textContent === '12 turns');
   await toEnd();

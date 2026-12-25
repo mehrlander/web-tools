@@ -103,7 +103,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   process.exit(lines.length ? 1 : 0);
 }
 // Every page a refresh shoots, as { rel (virtual thumb key), src (file to
-// shoot) }, sorted by rel. Exported so another pass over "every page" reads
+// shoot) }, sorted by rel, with / between folders on every machine. Exported so another pass over "every page" reads
 // the set from here (node/render/net-wait-sweep.mjs does).
 export async function listPages() {
   const pages = [];
@@ -111,7 +111,7 @@ export async function listPages() {
     const files = await walk(path.join(repoRoot, s.dir));
     for (const f of files.map(f => f.split(path.sep).join('/'))) {
       const v = s.pick ? s.pick(f) : f;
-      if (v) pages.push({ rel: s.virt ? `${s.virt}/${v}` : v, src: s.src(f) });
+      if (v) pages.push({ rel: s.virt ? `${s.virt}/${v}` : v, src: s.src(f).split(path.sep).join('/') });
     }
   }
   return pages.sort((a, b) => a.rel.localeCompare(b.rel));

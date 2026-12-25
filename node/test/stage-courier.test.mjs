@@ -39,6 +39,7 @@ const gh = fakeGH({ files: {
   ...script('site.example'), ...script('private.example'), ...script('closed.example'),
 } });
 
+window.GH = gh.GH;
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/url-params.js',

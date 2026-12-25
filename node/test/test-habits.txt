@@ -90,7 +90,7 @@ comment-view.test.mjs
   python 2
 commit-consent.test.mjs
 compactions-store.test.mjs
-  github 1, style 2
+  style 2
 compactions-usage-chart.test.mjs
   github 1, wait 2
 concept-index.test.mjs
@@ -166,7 +166,6 @@ doc-growth-kit.test.mjs
 doc-hold-script.test.mjs
   python 2, temp 3
 doc-index.test.mjs
-  github 1
 doc-overlap.test.mjs
   repo 1, temp 1
 doc-reads-keep.test.mjs
@@ -518,12 +517,11 @@ matter-shared-release.test.mjs
 matters-store.test.mjs
   source 2
 md-diff.test.mjs
-  layout 1, style 4
+  layout 1, style 3
 md-doc.test.mjs
   load 2, style 4
 md-edit.test.mjs
 md-history.test.mjs
-  github 1
 md-redline.test.mjs
   style 7
 md-surface.test.mjs

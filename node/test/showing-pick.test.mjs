@@ -311,11 +311,11 @@ test('a kit change reaches its demo, which gh.loads the kit like any page', () =
 });
 
 test('a lib file only a relative script tag loads is tossed on that page', () => {
-  // page-skips-the-loader-ignores-use: transform.html loads its workbench with
-  // a bare <script src>, so ?use= showed main's code with no error.
-  const d = run('lib/alpineComponents/transform-workbench.js,dist/web-tools.js');
+  // page-skips-the-loader-ignores-use: a page that loads its kit with a bare
+  // <script src> shows main's code under ?use=, with no error.
+  const d = run('lib/kits/doc-growth.js,dist/web-tools.js');
   assert.equal(d.case, 'page');
-  assert.deepEqual(d.links.map(l => l.page), ['pages/transform.html']);
+  assert.deepEqual(d.links.map(l => l.page), ['pages/doc-growth.html']);
 });
 
 test('lib without a rebuilt pre-build warns, since the page loads dist at the link\'s commit', () => {

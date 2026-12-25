@@ -2217,7 +2217,7 @@ return (async () => {\n\
   // before the list answers, so OWED says until the end that the next load is to\n\
   // do it again.\n\
   const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
-    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
   const dropPrivate = async () => {\n\
@@ -5300,7 +5300,7 @@ return (async () => {\n\
 // Kept exactly, and never joined to or from:\n\
 //   frontmatter            a leading --- block\n\
 //   fenced code            ``` or ~~~, to the matching fence\n\
-//   indented code          4+ spaces or a tab after a blank line, outside a list\n\
+//   indented code          4+ spaces or a tab after a blank line\n\
 //   HTML blocks            a line opening with a tag or <!--, to the next blank\n\
 //                          line (or to --> for a comment)\n\
 //   headings               # lines, and a setext underline (=== or ---)\n\
@@ -5314,7 +5314,8 @@ return (async () => {\n\
 // strips a space from each end of the span, so a join there can move one.\n\
 //\n\
 // A list marker line starts a new item, and an indented line under it joins\n\
-// that item. A line ending in two spaces or a backslash is a HARD break: the\n\
+// that item. Every kind above is looked for inside an item too, counted from\n\
+// the column its text starts in. A line ending in two spaces or a backslash is a HARD break: the\n\
 // next line is not joined to it, though lines after that may join the next.\n\
 //\n\
 // Exposed as window.mdUnwrap.unwrap(text) -> { text, joined }, joined being the\n\
@@ -5326,7 +5327,7 @@ return (async () => {\n\
   const RULE = /^ {0,3}([-*_])(\\s*\\1){2,}\\s*$/;\n\
   const SETEXT = /^ {0,3}(=+|-+)\\s*$/;\n\
   const QUOTE = /^ {0,3}>/;\n\
-  const LIST = /^\\s*([-*+]|\\d{1,9}[.)])(\\s+|$)/;\n\
+  const LIST = /^ *([-*+]|\\d{1,9}[.)])( +|$)/;\n\
   const HTML = /^ {0,3}<(\\/?[A-Za-z][\\w-]*[\\s>/]|\\/?[A-Za-z][\\w-]*$|!--)/;\n\
   const REFDEF = /^ {0,3}\\[[^\\]]+\\]:/;\n\
   const DELIM = /^\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$/;\n\
@@ -5336,6 +5337,8 @@ return (async () => {\n\
     for (const c of s) { if (c === ' ') n++; else if (c === '\\t') n += 4 - (n % 4); else break; }\n\
     return n;\n\
   };\n\
+  // The line less `col` columns of its indentation.\n\
+  const inside = (s, col) => (col ? ' '.repeat(Math.max(0, indentOf(s) - col)) + s.trimStart() : s);\n\
 \n\
   const unwrap = (input) => {\n\
     const src = String(input ?? '');\n\
@@ -5356,10 +5359,12 @@ return (async () => {\n\
     let openHard = false;   // that line ends in a hard break\n\
     let fence = null;       // the opening fence run while inside one\n\
     let html = null;        // 'blank' or 'comment' while inside an HTML block\n\
-    let list = false;       // an indented line after a blank continues a list\n\
+    let cols = [];          // the column each open item's text starts in, outermost first\n\
+    let at = 0;             // the one the line being read, or the fence, stands in\n\
     let ticks = 0;          // backticks so far in the open paragraph\n\
     let joined = 0;\n\
-    const keep = (line) => { out.push(line); open = -1; };\n\
+    // A line kept as written ends the items it stands left of.\n\
+    const keep = (line, ind) => { out.push(line); open = -1; cols = cols.filter((c) => c <= ind); };\n\
     const tickCount = (l) => (l.replace(/\\\\`/g, '').match(/`/g) || []).length;\n\
 \n\
     let i = 0;\n\
@@ -5372,12 +5377,14 @@ return (async () => {\n\
       const line = lines[i];\n\
       const blank = !line.trim();\n\
 \n\
-      if (fence) {\n\
+      const ind = indentOf(line);\n\
+      if (fence && (blank || ind >= at)) {\n\
         out.push(line);\n\
-        const m = FENCE.exec(line);\n\
-        if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !line.slice(m[0].length).trim()) fence = null;\n\
+        const s = inside(line, at), m = FENCE.exec(s);\n\
+        if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !s.slice(m[0].length).trim()) fence = null;\n\
         continue;\n\
       }\n\
+      fence = null;         // its item ended, and the fence with it\n\
       if (html) {\n\
         out.push(line);\n\
         if (html === 'comment' ? line.includes('-->') : blank) html = null;\n\
@@ -5388,33 +5395,41 @@ return (async () => {\n\
         continue;\n\
       }\n\
 \n\
-      const m = FENCE.exec(line);\n\
-      if (m) { keep(line); fence = m[1]; continue; }\n\
-      if (HTML.test(line)) {\n\
-        keep(line);\n\
-        if (/^ {0,3}<!--/.test(line)) { if (!line.includes('-->')) html = 'comment'; }\n\
+      at = cols.filter((c) => c <= ind).pop() || 0;\n\
+      let s = inside(line, at);\n\
+      if (open < 0 ? indentOf(s) >= 4 : SETEXT.test(s)) { keep(line, ind); continue; }   // indented code, or an underline\n\
+      if (open < 0) cols = cols.filter((c) => c <= ind);\n\
+      // Each marker on the line opens an item. What follows the last is read as\n\
+      // a line of its own, and kept with it.\n\
+      let marked = false;\n\
+      while (!RULE.test(s)) {\n\
+        const m = LIST.exec(s);\n\
+        if (!m) break;\n\
+        if (!marked) cols = cols.filter((c) => c <= ind);\n\
+        marked = true;\n\
+        const gap = m[2].length > 4 ? 1 : m[2].length || 1;          // five spaces in is code\n\
+        at += m[0].length - m[2].length + gap;\n\
+        cols.push(at);\n\
+        s = s.slice(m[0].length - m[2].length + gap);\n\
+      }\n\
+\n\
+      const m = FENCE.exec(s);\n\
+      if (m) { keep(line, at); fence = m[1]; continue; }\n\
+      if (HTML.test(s)) {\n\
+        keep(line, at);\n\
+        if (/^ {0,3}<!--/.test(s)) { if (!s.includes('-->')) html = 'comment'; }\n\
         else html = 'blank';\n\
         continue;\n\
       }\n\
-      if (table.has(i) || HEADING.test(line) || QUOTE.test(line) || REFDEF.test(line)) { keep(line); list = false; continue; }\n\
-      if (open >= 0 && SETEXT.test(line)) { keep(line); continue; }\n\
-      if (RULE.test(line)) { keep(line); list = false; continue; }\n\
-      if (LIST.test(line)) {\n\
-        out.push(line); open = out.length - 1; openHard = HARD.test(line); list = true;\n\
-        ticks = tickCount(line);\n\
-        continue;\n\
-      }\n\
+      if (table.has(i) || HEADING.test(s) || QUOTE.test(s) || REFDEF.test(s) || RULE.test(s)\n\
+          || marked && indentOf(s) >= 4) { keep(line, at); continue; }\n\
 \n\
-      const ind = indentOf(line);\n\
-      if (open < 0 && ind >= 4 && !list) { keep(line); continue; }   // indented code\n\
-      if (ind === 0) list = false;\n\
-\n\
-      if (open >= 0 && !openHard && ticks % 2 === 0) {\n\
+      if (!marked && open >= 0 && !openHard && ticks % 2 === 0) {\n\
         // Left-trimmed only: trailing spaces on this line may be a hard break.\n\
         out[open] = out[open].replace(/\\s+$/, '') + ' ' + line.replace(/^\\s+/, '');\n\
         joined++;\n\
       } else {\n\
-        if (open < 0) ticks = 0;\n\
+        if (marked || open < 0) ticks = 0;\n\
         out.push(line); open = out.length - 1;\n\
       }\n\
       openHard = HARD.test(line);\n\
@@ -6562,17 +6577,10 @@ return (async () => {\n\
   // The same read the FAB's Text tab makes, resolved at the moment of the call\n\
   // so an account switch is honoured. Home is private, so a reader without a\n\
   // token gets the kit's own \"unavailable\" error and the host says so.\n\
-  const tokenOf = (token) => {\n\
-    const saved = token ?? (window.ghAuth?.resolve?.() || '');\n\
-    const embedded = window.TOKEN && !String(window.TOKEN).includes('🎟') ? window.TOKEN : '';\n\
-    return saved || embedded;\n\
-  };\n\
   async function index({ token, fresh = false, quiet = true } = {}) {\n\
-    if (!window.TextCollection) await load('kits/text-collection.js');\n\
-    if (!window.TextCollection) throw new Error('the collection kit is unavailable');\n\
-    if (typeof window.GH !== 'function') throw new Error('no GH client on this page');\n\
-    const gh = new window.GH({ token: tokenOf(token), repo: HOME.repo });\n\
-    return window.TextCollection.load(gh, { fresh, quiet });\n\
+    if (!window.TextCollection) await window.gh.load('kits/text-collection.js');\n\
+    // gh-auth.js puts the saved token where this one is missing or a stand-in.\n\
+    return window.TextCollection.load(new window.GH({ token: token ?? window.TOKEN, repo: HOME.repo }), { fresh, quiet });\n\
   }\n\
 \n\
   // TWO KINDS OF PROPOSAL, by what the variant's purpose does to the text.\n\
@@ -6635,7 +6643,10 @@ return (async () => {\n\
 //   mdDoc.html(src, o?)              -> a prose HTML STRING, tables contained\n\
 //   mdDoc.render(host, src, o?)      -> mounts into host; returns { box, sections }\n\
 //   mdDoc.enhance(box, src, o?)      -> the same over markup another renderer made;\n\
-//                                       `src` must be the source that produced it\n\
+//                                       `src` must be the source that produced it.\n\
+//                                       `o.full` (or `o.edit.full`) is the file that\n\
+//                                       source was cut from: lines are counted in it\n\
+//   mdDoc.withoutFront(src)          -> the source without its leading frontmatter\n\
 //   mdDoc.contain(el, {wrap})        -> el, nothing left that can widen a column\n\
 //                                       (`wrap` makes a fence wrap rather than\n\
 //                                       scroll; see the note above contain)\n\
@@ -6660,8 +6671,7 @@ return (async () => {\n\
 // again, and the address is the half the reader cannot reconstruct.\n\
 //\n\
 // THE VERBS ARE GLYPHS BY THE HEADING: copy always, edit where the host opted\n\
-// in, note where the annotator is loaded. They were one ⋮ menu until\n\
-// 2026-10-25; \"The section controls\" below says why that changed.\n\
+// in, note where the annotator is loaded.\n\
 //\n\
 // SECTIONS NEST, the way Wikipedia's do: a section runs from its heading to the\n\
 // next heading of EQUAL OR HIGHER rank, so copying a `##` section brings its\n\
@@ -6670,10 +6680,9 @@ return (async () => {\n\
 // the document under that title, not the paragraphs before the next subheading.\n\
 //\n\
 // Requires `window.marked` and `window.DOMPurify` to be loaded already (the\n\
-// same lazy load every other markdown surface here does), and reads\n\
-// `window.io.copy` when it is present\n\
-// for the iOS clipboard path. No Alpine, no gh, no DOM opinions of its own: it\n\
-// takes the host it is handed.\n\
+// same lazy load every other markdown surface here does). No Alpine. It loads\n\
+// kits/src-doc.js and the editor through the page's `gh`, and\n\
+// linkInRepo reads the file's repository; the rest works without either.\n\
 //\n\
 // kits/chat-render.js carries its own copy of the table wrap, and keeps it: it\n\
 // is a standalone script a page can drop in from jsDelivr with nothing else,\n\
@@ -6760,7 +6769,8 @@ return (async () => {\n\
         } catch (e) { /* no autoloader is still a working core */ }\n\
         done(window.Prism);\n\
       };\n\
-      sc.onerror = () => done(null);   // offline is unhighlighted, never broken\n\
+      // Unhighlighted, never broken, and asked again by the next document.\n\
+      sc.onerror = () => { prismAsked = null; sc.remove(); done(null); };\n\
       document.head.append(sc);\n\
     });\n\
     return prismAsked;\n\
@@ -6820,14 +6830,9 @@ return (async () => {\n\
     // read than either alone.\n\
     //\n\
     // TAKING THE CLASS OFF is what takes a block out of Prism's reach, and it\n\
-    // has to come off rather than be renamed. Prism's selector is four\n\
-    // alternatives, not one: `code[class*=\"language-\"]` AND\n\
-    // `code[class*=\"lang-\"]`, plus the same two through an ancestor. A first\n\
-    // attempt rewrote `language-sh` to `md-marked-lang-sh`, which still matched\n\
-    // the second alternative, so Prism claimed the block, found no grammar for\n\
-    // it, stamped `language-none` on it, and assigned innerHTML anyway: the\n\
-    // marks died exactly as before and the class said the fix had run. The\n\
-    // language moves to a data attribute, which no selector of Prism's reads.\n\
+    // has to come off rather than be renamed: Prism's selector also matches\n\
+    // `lang-`, and an ancestor with either. The language moves to a data\n\
+    // attribute, which no selector of Prism's reads.\n\
     //\n\
     // The label above has already been read off the class by this point, and\n\
     // `data-md-fence` on the pre is what stops a later pass relabelling, so\n\
@@ -6875,10 +6880,6 @@ return (async () => {\n\
   // are both right somewhere. A guide body on a page is read down and a long\n\
   // command scrolling in place keeps the prose measure honest; a fence inside a\n\
   // comparison has to be legible at a glance, which means visible in full.\n\
-  // The containment choice a caller makes, pulled out so html(), render() and\n\
-  // enhance() forward it rather than each naming it again.\n\
-  const CONTAIN_OPTS = (o) => ({ wrap: o.wrap });\n\
-\n\
   function contain(root, o = {}) {\n\
     if (!root) return root;\n\
     for (const t of root.querySelectorAll('table')) {\n\
@@ -7050,20 +7051,21 @@ return (async () => {\n\
   // data route at the same ref and carries a kits/source-peek.js card, which\n\
   // names the file and so replaces linkRepoFiles' title-tip. Inside a toss\n\
   // the frame cannot navigate the top window, so the toss re-routes itself.\n\
-  // Best effort: no GH client, no tree or no relative link, no change.\n\
+  // No GH client or no relative link: no change.\n\
   const TOSS = 'https://mehrlander.github.io/web-tools/pages/toss-render.html';\n\
   async function linkInRepo(root, { repo, ref, path } = {}) {\n\
     if (!root || !repo || !ref || !path || !window.GH) return 0;\n\
     const relative = [...root.querySelectorAll('a[href]')]\n\
       .some((a) => !/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(a.getAttribute('href')));\n\
     if (!relative) return 0;\n\
-    let paths, folders;\n\
-    try {\n\
-      const gh = new window.GH({ token: window.TOKEN, repo, ref });\n\
-      const res = await gh.req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
-      paths = new Set((res.tree || []).map((t) => t.path));\n\
-      folders = new Set((res.tree || []).filter((t) => t.type === 'tree').map((t) => t.path));\n\
-    } catch { return 0; }\n\
+    const read = () => new window.GH({ token: window.TOKEN, repo, ref }).req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
+    const kept = (e) => window.__note?.(e, { where: 'kits/md-doc.js', why: 'Links to files the list of ' + repo + ' did not show stay as written' });\n\
+    let tree;\n\
+    try { tree = await (window.__job ? window.__job('Document: find its links', { cause: 'arrival' }, read) : read()); }\n\
+    catch (e) { kept(e); return 0; }\n\
+    if (tree.truncated) kept(new Error('GitHub cut the list of files short'));\n\
+    const paths = new Set(tree.tree.map((t) => t.path));\n\
+    const folders = new Set(tree.tree.filter((t) => t.type === 'tree').map((t) => t.path));\n\
     if (!root.isConnected) return 0;\n\
     const at = (p) => repo + '@' + ref + ':' + p;\n\
     linkRepoFiles(root, {\n\
@@ -7084,11 +7086,13 @@ return (async () => {\n\
   }\n\
 \n\
   // ── Cut ───────────────────────────────────────────────────────────────────\n\
-  // GitHub's own slug rule, near enough to link with: lowercased, punctuation\n\
-  // dropped, spaces hyphenated. Used for the blob URL's fragment, so a copied\n\
-  // reference opens on the section rather than at the top of a long file.\n\
+  // GitHub's heading anchor: lowercase, punctuation dropped, a hyphen for each\n\
+  // space. It is the id a rendered heading takes, so a `#heading` link written\n\
+  // for GitHub lands here too.\n\
   const slugify = (s) => String(s || '').trim().toLowerCase()\n\
-    .replace(/[^\\w\\- ]+/g, '').replace(/\\s+/g, '-');\n\
+    .replace(/[^\\p{L}\\p{N}\\s_-]/gu, '').replace(/\\s/g, '-');\n\
+  // A heading's words as rendered, which is what GitHub takes the anchor from.\n\
+  const plain = (toks) => toks.map((t) => (t.type === 'html' ? '' : t.tokens ? plain(t.tokens) : t.text || '')).join('');\n\
 \n\
   // The headings, found in the SOURCE rather than in the rendered HTML, and\n\
   // found through the parser rather than by a line regex. `# ` inside a fenced\n\
@@ -7116,7 +7120,7 @@ return (async () => {\n\
       const start = i >= 0 ? i : at;\n\
       if (i >= 0) at = i + raw.length;\n\
       else at = at + raw.length;\n\
-      if (t.type === 'heading') out.push({ depth: t.depth, title: String(t.text || '').trim(), start });\n\
+      if (t.type === 'heading') out.push({ depth: t.depth, title: String(t.text || '').trim(), slug: slugify(plain(t.tokens || [t])), start });\n\
     }\n\
     return out;\n\
   }\n\
@@ -7140,6 +7144,14 @@ return (async () => {\n\
     const heads = headings(src);\n\
     if (!heads.length) return [];\n\
     const lineAt = lineIndex(src);\n\
+    // A repeated title counts up, as GitHub numbers them: a, a-1, a-2.\n\
+    const used = new Map();\n\
+    const once = (slug) => {\n\
+      let out = slug;\n\
+      while (used.has(out)) { used.set(slug, used.get(slug) + 1); out = slug + '-' + used.get(slug); }\n\
+      used.set(out, 0);\n\
+      return out;\n\
+    };\n\
     return heads.map((h, k) => {\n\
       // To the next heading of equal or higher rank: the section INCLUDES its\n\
       // subsections. A `##` copied without its `###`s is a fragment of an\n\
@@ -7154,7 +7166,7 @@ return (async () => {\n\
         index: k,\n\
         depth: h.depth,\n\
         title: h.title,\n\
-        slug: slugify(h.title),\n\
+        slug: once(h.slug),\n\
         raw,\n\
         start: h.start,\n\
         end: h.start + raw.length,\n\
@@ -7201,10 +7213,8 @@ return (async () => {\n\
   // has said \"I have a container\" should get what goes in it.\n\
   //\n\
   // YAML FRONTMATTER IS SHOWN AS WHAT IT IS, a code block of the YAML, since\n\
-  // marked has no notion of it: the opening `---` rendered as a rule and the\n\
-  // closing one turned the fields above it into a setext heading, so a skill\n\
-  // opened on a line and its name and description in large bold (reported\n\
-  // from the Dictate page, 2026-09-30). Only a leading `---` block whose first\n\
+  // marked has no notion of it: it reads the opening `---` as a rule and the\n\
+  // closing one as the underline of a heading. Only a leading `---` block whose first\n\
   // line is a `key:` qualifies, so a document that opens with a real rule is\n\
   // left alone. The YAML is carried verbatim, which keeps the rendered text a\n\
   // subsequence of the source for any caller that maps one onto the other\n\
@@ -7212,6 +7222,7 @@ return (async () => {\n\
   // style, and wraps: a skill's description is one long line, and a code\n\
   // block's own scroll hid all but its first words.\n\
   const FRONTMATTER = /^---[ \\t]*\\r?\\n([A-Za-z0-9_.-]+:[\\s\\S]*?)\\r?\\n---[ \\t]*(?:\\r?\\n|$)/;\n\
+  const withoutFront = (source) => String(source ?? '').replace(FRONTMATTER, '');\n\
   // A line for a line, so a section's line numbers stay the file's.\n\
   const fenced = (source) => String(source ?? '').replace(FRONTMATTER, (_, yaml) => '```\\n' + yaml + '\\n```\\n');\n\
   const markYaml = (box, src) => {\n\
@@ -7230,36 +7241,17 @@ return (async () => {\n\
     const bare = o.proseClass === '' || o.proseClass === null;\n\
     const box = el('div', { class: bare ? null : (o.proseClass || PROSE), html: out });\n\
     markYaml(box, source);\n\
-    contain(box, CONTAIN_OPTS(o));\n\
+    contain(box, o);\n\
     return bare ? box.innerHTML : box.outerHTML;\n\
   }\n\
 \n\
-  // THE CLIPBOARD WRITE IS kits/io.js's, and this two-line delegate is all any\n\
-  // kit keeps of it. Four of them carried the same textarea-fallback block,\n\
-  // pasted and lightly reworded, and the block is not boilerplate: it is the\n\
-  // iOS recipe io.js documents at length (focusable, not readonly, read the\n\
-  // value rather than trusting execCommand's return). Four copies of that is\n\
-  // four places for it to be subtly wrong, and three of them already differed\n\
-  // from each other in whether they returned anything.\n\
-  //\n\
-  // It is FETCHED at load time rather than at click time. A clipboard write\n\
-  // has to run inside the user gesture that asked for it, and an await before\n\
-  // the write can spend the activation Safari is counting; loading the kit\n\
-  // when this one loads means it is simply there by the time a finger arrives.\n\
-  // The guard survives for the page that never gets it, and falls back to the\n\
-  // modern API alone, which is honest: no io.js, no legacy path.\n\
   const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
-  if (!window.io && ghRef) ghRef.load('kits/io.js').catch(() => {});\n\
-  // kits/src-doc.js is self-loaded on the same principle: a page that loads this\n\
+  // kits/src-doc.js is loaded as this kit is: a page that loads this\n\
   // kit has asked for a declared render, and the declaration is what that kit\n\
   // holds. Every caller loads the pair explicitly too, since this arrives one\n\
   // fetch late; this is the net under a caller that forgets, and declare()\n\
   // below says so rather than silently doing nothing.\n\
   if (!window.srcDoc && ghRef) ghRef.load('kits/src-doc.js').catch(() => {});\n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
 \n\
   // ── Locate ────────────────────────────────────────────────────────────────\n\
   // THE DECLARATION, and it is what everything downstream of the render hangs\n\
@@ -7280,13 +7272,6 @@ return (async () => {\n\
   // `aimLabel` and `aimHint` rather than from strings of its own, so the aim\n\
   // says what it is about instead of saying \"Section\" on a page that has four\n\
   // other structures in it.\n\
-  //\n\
-  // `aimIcon` IS PART OF THAT VOCABULARY, and it was not until 2026-09-06. The\n\
-  // label travelled and the glyph did not: both surfaces that draw this aim\n\
-  // hardcoded `ph-text-align-left`, so the next kind to declare would have\n\
-  // inherited markdown's icon along with its own name, and the row a reader saw\n\
-  // said \"alignment\" about a document. A kind that names its aim now names its\n\
-  // mark too.\n\
   //\n\
   // ph-file-md, NOT ph-markdown-logo, and the difference is what the aim is\n\
   // ABOUT. The logo is the format, and kits/annotate.js already spends it on\n\
@@ -7370,14 +7355,8 @@ return (async () => {\n\
   }\n\
 \n\
   // ── The section controls ──────────────────────────────────────────────────\n\
-  // ICONS BY THE HEADING, NOT A MENU. Until 2026-10-25 a ⋮ opened Copy section,\n\
-  // Copy for revision and Note this section, each with a line describing it, on\n\
-  // the argument that a heading has room for one mark. Read on a phone, the\n\
-  // mark was invisible at a quarter opacity, the menu was a block of chrome to\n\
-  // read through, and the verb a reader comes for (edit) was a row nobody found.\n\
-  // So the verbs are glyphs a reader can see: copy the section's source with its\n\
-  // address, and edit it in place. Copy for revision went with the menu, since\n\
-  // copying and pasting the answer into the editor is the same loop.\n\
+  // The verbs are glyphs a reader can see: copy the section's source with its\n\
+  // address, and edit it in place.\n\
   //\n\
   // EDIT shows where the host has said the render IS the file as stored\n\
   // (`o.edit.full`, the whole file it read) at an address that can take a\n\
@@ -7446,10 +7425,8 @@ return (async () => {\n\
       .catch((e) => console.warn('md-doc: the section editor did not load', e));\n\
   }\n\
 \n\
-  // Quiet but findable, and close together. At 60% in a 32 px box (40 px to a\n\
-  // finger) the pair read as louder than the heading beside them and set apart\n\
-  // from each other (owner's review, 2026-10-25), so they sit at 40% in a 28 px\n\
-  // box (32 px to a finger) and come up on hover or focus.\n\
+  // Quieter than the heading beside them and close together (owner's review,\n\
+  // 2026-10-25): 40% in a 28 px box, 32 px to a finger, up on hover or focus.\n\
   const TOOL = 'md-sec-tool inline-flex items-center justify-center size-7 pointer-coarse:size-8 '\n\
              + 'rounded-field text-base-content/40 hover:text-base-content/80 hover:bg-base-200 '\n\
              + 'focus-visible:text-base-content cursor-pointer transition-colors';\n\
@@ -7497,20 +7474,18 @@ return (async () => {\n\
       pen.dataset.mdPinned = '';\n\
     }\n\
     tool('copy', 'ph-copy', 'Copy this section', async (b) => {\n\
-      const text = payload(sec, addr);\n\
-      const ok = await copyText(text);\n\
+      const ok = await window.copy.text(payload(sec, addr));\n\
       flash(b, ok ? 'ph-check' : 'ph-warning', ok ? 'text-success' : 'text-warning');\n\
-      if (ok && typeof o.onCopy === 'function') o.onCopy(text, sec);\n\
     });\n\
     if (window.Annotate && window.Annotate.noteSection) {\n\
       tool('note', 'ph-note-pencil', 'Note this section', (b) => {\n\
-        // Turn it on first where it is off. noteSection returns false without\n\
-        // a mounted card, so the control would have flashed a warning and done\n\
-        // nothing; enable() is idempotent when the card is already up and aimed\n\
-        // at this document. The heading's OWN document, not window.document,\n\
-        // since a render inside a frame has to be annotated where it lives.\n\
+        // noteSection needs a card the reader can see, so the kit is turned on\n\
+        // where it is off, and moved onto the page where the launcher has it\n\
+        // parked in a hidden holder. The heading's OWN document, not\n\
+        // window.document, since a render inside a frame has to be annotated\n\
+        // where it lives.\n\
         try {\n\
-          if (!window.Annotate.enabled) window.Annotate.enable({ doc: headEl.ownerDocument });\n\
+          if (!window.Annotate.enabled || window.Annotate.parked) window.Annotate.enable({ doc: headEl.ownerDocument });\n\
           if (!window.Annotate.noteSection(headEl)) flash(b, 'ph-warning', 'text-warning');\n\
         } catch { flash(b, 'ph-warning', 'text-warning'); }\n\
       });\n\
@@ -7535,10 +7510,12 @@ return (async () => {\n\
   function enhance(box, source, o = {}) {\n\
     if (!box) return { box: null, sections: [] };\n\
     const src = String(source ?? '');\n\
-    contain(box, CONTAIN_OPTS(o));\n\
+    contain(box, o);\n\
+    const full = String(o.full ?? o.edit?.full ?? src);\n\
+    const above = full.endsWith(src) ? full.slice(0, full.length - src.length).split('\\n').length - 1 : 0;\n\
     let sections = [];\n\
     if (o.sections !== false) {\n\
-      sections = split(src);\n\
+      sections = split(src).map((x) => ({ ...x, startLine: x.startLine + above, endLine: x.endLine + above }));\n\
       // Pairing by ORDER, over the box's DIRECT children. Both lists are \"the\n\
       // headings at the document's own level\", taken from the same parse, so\n\
       // they line up one to one. A mismatched length means something rewrote\n\
@@ -7551,13 +7528,11 @@ return (async () => {\n\
         if (heads[i].hasAttribute('data-md-section')) continue;   // already enhanced\n\
         heads[i].setAttribute('data-md-section', String(i));\n\
         heads[i].id = heads[i].id || sec.slug;\n\
-        if (o.copy !== false) heads[i].append(sectionControl(sec, heads[i], o));\n\
+        heads[i].append(sectionControl(sec, heads[i], o));\n\
       }\n\
     }\n\
-    // Declared even with no sections and even with the controls off: the\n\
-    // address is worth answering for on a document that happens to have no\n\
-    // headings, and a host that suppressed the controls has not said it wants\n\
-    // the source forgotten.\n\
+    // Declared even with no sections: the address is worth answering for on a\n\
+    // document that happens to have no headings.\n\
     declare(box, { addr: o.addr || {}, sections, source: src });\n\
     return { box, sections };\n\
   }\n\
@@ -7578,9 +7553,7 @@ return (async () => {\n\
     // stylistic: enhance() ends by declaring, declaring announces, and a\n\
     // listener's honest question is \"does this document hold a render now\".\n\
     // Announcing about a box still detached answers no, so the Section chip\n\
-    // stayed hidden on a page that had just rendered a document. The other\n\
-    // caller of enhance() (the Files pane) was always in this order, which is\n\
-    // why only render() had the bug.\n\
+    // stayed hidden on a page that had just rendered a document.\n\
     host.append(box);\n\
     const { sections } = enhance(box, src, o);\n\
     return { box, sections };\n\
@@ -7665,7 +7638,7 @@ return (async () => {\n\
   }\n\
 \n\
   window.mdDoc = {\n\
-    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef,\n\
+    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef, withoutFront,\n\
                    linkRepoFiles, linkInRepo, repoPath, chain, children, stats, headOf, _slugify: slugify };\n\
 })();\n\
 ",
@@ -8691,13 +8664,19 @@ return (async () => {\n\
     } };\n\
   }\n\
 \n\
+  // The platform's own caret under a client point, { node, off }, by whichever of\n\
+  // its two calls the browser has; a null node where there is none.\n\
+  function caretFrom(doc, x, y) {\n\
+    if (doc.caretRangeFromPoint) { const r = doc.caretRangeFromPoint(x, y); return { node: r && r.startContainer, off: r ? r.startOffset : 0 }; }\n\
+    const p = doc.caretPositionFromPoint?.(x, y);\n\
+    return { node: p ? p.offsetNode : null, off: p ? p.offset : 0 };\n\
+  }\n\
+\n\
   // The document offset under a client point, or null where the point is not\n\
   // over mapped text. One rule for both views: Source stamps one span per unit,\n\
   // Read stamps one per text node, and both answer to data-src.\n\
   function offsetAt(doc, x, y) {\n\
-    let node = null, off = 0;\n\
-    if (doc.caretRangeFromPoint) { const r = doc.caretRangeFromPoint(x, y); if (r) { node = r.startContainer; off = r.startOffset; } }\n\
-    else if (doc.caretPositionFromPoint) { const p = doc.caretPositionFromPoint(x, y); if (p) { node = p.offsetNode; off = p.offset; } }\n\
+    const { node, off } = caretFrom(doc, x, y);\n\
     if (!node || node.nodeType !== 3) return null;\n\
     const span = node.parentElement?.closest('[data-src]');\n\
     if (!span || span.firstChild !== node || span.dataset.atomic) return null;\n\
@@ -8719,7 +8698,7 @@ return (async () => {\n\
 \n\
   window.Standoff = { check, ops, apply, serialize, saveTarget, describe, isSha,\n\
                       materialize,\n\
-                      mapText, offsetAt, nodeAt, kindOf,\n\
+                      mapText, caretFrom, offsetAt, nodeAt, kindOf,\n\
                       adopt, emit, emitPatch };\n\
 })();\n\
 ",
@@ -8744,16 +8723,11 @@ return (async () => {\n\
 //   MdSurface.step(host, i, dir)     -> the offset one arrow key away, markup skipped\n\
 //   MdSurface.hitsText(host, x, y)   -> is the point on rendered text\n\
 //   MdSurface.tidy / backspace / enter  the rules for typing into the render\n\
-//   MdSurface.changes(base, text)    what the marks draw: inserted runs, removals\n\
+//   MdSurface.changes(base, text)    inserted runs and removals, as offsets into text\n\
 //   MdSurface.patch(path, base, text)  the edit as a unified diff git applies\n\
 //   MdSurface.units(host) / unitsOf(base, text)\n\
 //                                    every block on screen, unchanged or a card,\n\
 //                                    with its span in the base and in the text\n\
-//\n\
-// With `marks` and a `base`, paint also marks what changed since the base: a\n\
-// green wash on inserted words, a red wedge where words were removed (it takes\n\
-// taps, and carries data-md-del, the removal's index), and a bar in the margin\n\
-// beside each changed block, green when the block is new and amber otherwise.\n\
 //\n\
 // THE MAP IS Standoff.mapText (kits/standoff.js), which pages/audit-render.html\n\
 // settled: rendered text is a subsequence of the source, so each text node is\n\
@@ -9095,6 +9069,11 @@ return (async () => {\n\
     }\n\
     return out;\n\
   };\n\
+  // Marking a card's changes. Where it fails the card still shows its words, and\n\
+  // the reason is kept with the page's notes.\n\
+  const marked = (draw) => {\n\
+    try { draw(); } catch (e) { window.__note?.(e, { where: 'kits/md-surface.js', why: 'A card shows its words without all its marks' }); }\n\
+  };\n\
   const renderTracked = (host, text, base, actions) => {\n\
     const doc = host.ownerDocument;\n\
     const readings = host.__readings || (host.__readings = {});\n\
@@ -9219,7 +9198,7 @@ return (async () => {\n\
       const newHtml = nws.map(htmlOf), newTexts = newHtml.map(plain);\n\
       let B = { closed: [], opened: [] };\n\
       if (olds.length && nws.length) {\n\
-        try { B = breaksOf(olds.map((e) => textOf(e.old)), newTexts); } catch {}\n\
+        marked(() => { B = breaksOf(olds.map((e) => textOf(e.old)), newTexts); });\n\
       }\n\
       for (const m of modes) {\n\
         const live = m === mode;\n\
@@ -9233,14 +9212,14 @@ return (async () => {\n\
             body.innerHTML = blockHtml(e.old, base, e.oldRange && e.oldRange.start);\n\
             return body;\n\
           });\n\
-          for (const { ok, on } of B.opened) { try { seamAt(bodies[ok], on, 'opened'); } catch {} }\n\
+          for (const { ok, on } of B.opened) marked(() => seamAt(bodies[ok], on, 'opened'));\n\
           layer.dataset.mdGhost = '';\n\
           layer.classList.add('opacity-70');\n\
         } else if (m === 'new') {\n\
           nws.forEach((e, k) => {\n\
             const body = layer.appendChild(doc.createElement('div'));\n\
             body.innerHTML = newHtml[k];\n\
-            for (const c of B.closed) if (c.k === k) { try { seamAt(body, c.n + 1); } catch {} }\n\
+            for (const c of B.closed) if (c.k === k) marked(() => seamAt(body, c.n + 1));\n\
             if (live) map(body, text, e.newRange.start, '[data-md-ui]');\n\
           });\n\
         } else if (!nws.length) {\n\
@@ -9264,8 +9243,8 @@ return (async () => {\n\
             return body;\n\
           });\n\
           const was = olds.map((e) => e.old).join('\\n\\n');\n\
-          try { window.mdDiff.mark(layer, window.mdDiff.runs(was ? textOf(was) : '', layer.textContent)); } catch {}\n\
-          for (const c of B.closed) { try { seamAt(bodies[c.k], c.n + 1, 'closed'); } catch {} }\n\
+          marked(() => window.mdDiff.mark(layer, window.mdDiff.runs(was ? textOf(was) : '', layer.textContent)));\n\
+          for (const c of B.closed) marked(() => seamAt(bodies[c.k], c.n + 1, 'closed'));\n\
           if (live) bodies.forEach((body, k) => map(body, text, nws[k].newRange.start, 'del, [data-md-ui]'));\n\
         }\n\
       }\n\
@@ -9479,81 +9458,6 @@ return (async () => {\n\
     }\n\
     return { ins, del };\n\
   };\n\
-  const changesFor = (host, base, text) => {\n\
-    if (host.__chgText !== text || host.__chgBase !== base) {\n\
-      host.__chg = changes(base, text);\n\
-      host.__chgText = text; host.__chgBase = base;\n\
-    }\n\
-    return host.__chg;\n\
-  };\n\
-\n\
-  // The block an offset sits in: the nearest paragraph, item, heading, cell,\n\
-  // quote or code block, which is the unit a change bar marks.\n\
-  const BLOCK = 'p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, td, th, dt, dd';\n\
-  const blockAt = (host, at) => {\n\
-    const p = pointAt(host, at);\n\
-    const el = p && p.node.parentElement && p.node.parentElement.closest(BLOCK);\n\
-    return el && host.contains(el) ? el : null;\n\
-  };\n\
-\n\
-  // The three marks, drawn into the overlay under the caret and the selection.\n\
-  // Colours are the theme's, at the weights kits/md-diff.js uses for the same\n\
-  // meaning, so the Changes view and these read as one vocabulary.\n\
-  const INS = 'color-mix(in oklab, var(--color-success, #16a34a) 22%, transparent)';\n\
-  const DEL = 'var(--color-error, #dc2626)';\n\
-  const NEW = 'var(--color-success, #16a34a)';\n\
-  const MOD = 'var(--color-warning, #d97706)';\n\
-  const paintMarks = (host, chg, mk, at, visible, lb, box) => {\n\
-    // Only the changes on screen are measured: the source window between the\n\
-    // top and bottom of the scroll box, with a margin for a block that starts\n\
-    // above the fold.\n\
-    const top = offsetAt(host, box.left + 24, box.top + 4);\n\
-    const bot = offsetAt(host, box.right - 24, box.bottom - 4);\n\
-    const vs = (top ?? 0) - 400, ve = (bot ?? host.__mdText.length) + 400;\n\
-    chg = { ins: chg.ins.filter(([a, b]) => b >= vs && a <= ve), del: chg.del.filter((d) => d.at >= vs && d.at <= ve) };\n\
-    for (const [a, b] of chg.ins) {\n\
-      if (!host.__mdText.slice(a, b).trim()) continue;\n\
-      for (const x of rangeRects(host, a, b)) {\n\
-        if (!visible(x)) continue;\n\
-        mk('ins', at(x) + 'width:' + Math.round(x.width) + 'px;height:' + Math.round(x.height) + 'px;'\n\
-          + 'background:' + INS + ';border-radius:2px;');\n\
-      }\n\
-    }\n\
-    // A block is NEW when nothing in it predates the edit, CHANGED otherwise.\n\
-    const blocks = new Map();\n\
-    const note = (el, fresh) => { if (el) blocks.set(el, (blocks.get(el) ?? true) && fresh); };\n\
-    for (const [a, b] of chg.ins) {\n\
-      const el = blockAt(host, a);\n\
-      if (!el) continue;\n\
-      const own = [...el.querySelectorAll('[data-src]')];\n\
-      const fresh = own.every((sp) => { const s0 = +sp.dataset.src, s1 = s0 + sp.firstChild.length;\n\
-        return !sp.textContent.trim() || chg.ins.some(([x, y]) => x <= s0 && s1 <= y); });\n\
-      note(el, fresh);\n\
-      const tail = blockAt(host, Math.max(a, b - 1));\n\
-      if (tail && tail !== el) note(tail, false);\n\
-    }\n\
-    const all = host.__chg ? host.__chg.del : chg.del;\n\
-    chg.del.forEach((d) => {\n\
-      const i = all.indexOf(d);\n\
-      note(blockAt(host, d.at), false);\n\
-      const c = caretRect(host, d.at);\n\
-      if (!c || !visible(c)) return;\n\
-      // The wedge takes taps, which is how the removed words are seen again.\n\
-      const w = mk('del', 'left:' + Math.round(c.left - lb.left - 7) + 'px;top:' + Math.round(c.top - lb.top - 3) + 'px;'\n\
-        + 'width:14px;height:' + Math.round(c.height + 6) + 'px;pointer-events:auto;cursor:pointer;z-index:2;');\n\
-      w.setAttribute('data-md-del', i);\n\
-      w.setAttribute('data-title-tip', 'Removed: ' + d.text.trim().slice(0, 80));\n\
-      w.innerHTML = '<div style=\"position:absolute;left:6px;top:3px;width:2px;bottom:3px;background:' + DEL + ';border-radius:1px\"></div>'\n\
-        + '<div style=\"position:absolute;left:3px;top:0;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid ' + DEL + '\"></div>';\n\
-    });\n\
-    for (const [el, fresh] of blocks) {\n\
-      const x = el.getBoundingClientRect();\n\
-      if (!visible(x)) continue;\n\
-      mk('bar', 'left:' + Math.round(box.left - lb.left + 4) + 'px;top:' + Math.round(x.top - lb.top) + 'px;'\n\
-        + 'width:3px;height:' + Math.round(x.height) + 'px;border-radius:2px;background:' + (fresh ? NEW : MOD) + ';');\n\
-    }\n\
-  };\n\
-\n\
   const paint = (host, o = {}) => {\n\
     const doc = host.ownerDocument;\n\
     const text = o.text || '';\n\
@@ -9599,8 +9503,6 @@ return (async () => {\n\
       return n;\n\
     };\n\
     const at = (x) => 'left:' + Math.round(x.left - lb.left) + 'px;top:' + Math.round(x.top - lb.top) + 'px;';\n\
-\n\
-    if (o.marks) paintMarks(host, changesFor(host, o.base, text), mk, at, visible, lb, box);\n\
 \n\
     // `selection: false` leaves the range to the platform's own highlight.\n\
     const sel = r && r.start !== r.end && o.selection !== false ? rangeRects(host, r.start, r.end) : [];\n\
@@ -9667,10 +9569,7 @@ return (async () => {\n\
   // outside the map (an unfindable run, a table's padding) resolves to the end\n\
   // of the nearest stamped text before it, never to the top of the document.\n\
   const offsetAt = (host, x, y) => {\n\
-    const doc = host.ownerDocument;\n\
-    let node = null, off = 0;\n\
-    if (doc.caretRangeFromPoint) { const r = doc.caretRangeFromPoint(x, y); if (r) { node = r.startContainer; off = r.startOffset; } }\n\
-    else if (doc.caretPositionFromPoint) { const p = doc.caretPositionFromPoint(x, y); if (p) { node = p.offsetNode; off = p.offset; } }\n\
+    let { node, off } = window.Standoff.caretFrom(host.ownerDocument, x, y);\n\
     if (!node || !host.contains(node)) return null;\n\
     if (node.nodeType === 3) {\n\
       const sp = node.parentElement && node.parentElement.closest('[data-src]');\n\
@@ -9729,9 +9628,7 @@ return (async () => {\n\
   // platform's nearest caret position is checked against its own text's boxes,\n\
   // widened to the line so the leading between two lines still counts.\n\
   const hitsText = (host, x, y) => {\n\
-    const doc = host.ownerDocument;\n\
-    const r = doc.caretRangeFromPoint ? doc.caretRangeFromPoint(x, y) : null;\n\
-    const node = r ? r.startContainer : null;\n\
+    const doc = host.ownerDocument, { node } = window.Standoff.caretFrom(doc, x, y);\n\
     if (!node || node.nodeType !== 3 || !host.contains(node)) return false;\n\
     const el = node.parentElement;\n\
     const lead = parseFloat(getComputedStyle(el).lineHeight) || 0;\n\
@@ -9770,24 +9667,48 @@ return (async () => {\n\
   };\n\
 \n\
   // The block marker a line opens with, if any: a heading's hashes, a list\n\
-  // bullet or number, a quote.\n\
+  // bullet or number, a quote. `kind` is 'fence' for a line of a code block, its\n\
+  // closing fence included, and 'table' for a row; code has no marker.\n\
   const MARKER = /^(\\s*)(#{1,6}\\s+|[-*+]\\s+|\\d{1,9}[.)]\\s+|>\\s?)/;\n\
   const lineAt = (text, c) => {\n\
     const ls = text.lastIndexOf('\\n', c - 1) + 1;\n\
     let le = text.indexOf('\\n', c);\n\
     if (le < 0) le = text.length;\n\
-    const m = MARKER.exec(text.slice(ls, le));\n\
-    return { ls, le, line: text.slice(ls, le), marker: m ? m[0] : '', indent: m ? m[1] : '' };\n\
+    const line = text.slice(ls, le), kind = fenceAt(text, ls) ? 'fence' : rowAt(text, ls, le) ? 'table' : '';\n\
+    const m = kind === 'fence' ? null : MARKER.exec(line);\n\
+    return { ls, le, line, kind, marker: m ? m[0] : '', indent: m ? m[1] : '' };\n\
+  };\n\
+  const FENCE = /^[ \\t]*(?:>[ \\t]?|[-*+][ \\t]+|\\d{1,9}[.)][ \\t]+)*(`{3,}|~{3,})(.*)$/;\n\
+  // The fence open where a line starts, '' for none.\n\
+  const fenceAt = (text, ls) => {\n\
+    let open = '';\n\
+    for (const l of text.slice(0, ls).split('\\n').slice(0, -1)) {\n\
+      const f = FENCE.exec(l);\n\
+      if (!f) continue;\n\
+      if (!open) open = f[1];\n\
+      else if (f[1][0] === open[0] && f[1].length >= open.length && !f[2].trim()) open = '';\n\
+    }\n\
+    return open;\n\
+  };\n\
+  // A row belongs to a table when a delimiter row stands in the same block.\n\
+  const DELIM = /^ {0,3}\\|?[ \\t]*:?-+:?[ \\t]*(?:\\|[ \\t]*:?-+:?[ \\t]*)*\\|?[ \\t]*$/;\n\
+  const rowAt = (text, ls, le) => {\n\
+    if (!text.slice(ls, le).includes('|')) return false;\n\
+    const a = text.lastIndexOf('\\n\\n', ls), b = text.indexOf('\\n\\n', le);\n\
+    return text.slice(a < 0 ? 0 : a + 2, b < 0 ? text.length : b).split('\\n').some((l) => l.includes('|') && DELIM.test(l));\n\
   };\n\
 \n\
   // Backspace at the start of a line's CONTENT. A marked line (heading, item,\n\
   // quote) loses its marker and becomes a paragraph, the block version of the\n\
   // wrapper rule; an unmarked one joins the block before it, through however\n\
-  // many blank lines stood between, with one space where the break was: the\n\
-  // words either side were never one word, and gluing them (\"end.Start\") was\n\
-  // what this did until 2026-09-27.\n\
+  // many blank lines stood between, with one space where the break was, since\n\
+  // the words either side were never one word. A line of code joins the line\n\
+  // above as it is, unless that is the opening fence. At the start of a table's\n\
+  // cell nothing happens: a pipe taken there breaks the table.\n\
   const backspace = (text, c) => {\n\
-    const L = lineAt(text, c);\n\
+    const L = lineAt(text, c), still = { text, caret: c };\n\
+    if (L.kind === 'fence') return c > L.ls ? null : fenceAt(text, lineAt(text, c - 1).ls) ? { text: text.slice(0, c - 1) + text.slice(c), caret: c - 1 } : still;\n\
+    if (L.kind === 'table' && /^$|\\|[ \\t]*$/.test(text.slice(L.ls, c))) return still;\n\
     if (L.marker && c === L.ls + L.marker.length) {\n\
       return { text: text.slice(0, L.ls) + text.slice(L.ls + L.marker.length), caret: L.ls };\n\
     }\n\
@@ -9801,10 +9722,19 @@ return (async () => {\n\
   };\n\
 \n\
   // Enter. In a list item, a new item (a number counts up); on an item with no\n\
-  // text, the list ends. Anywhere else, a new paragraph, which in markdown is a\n\
-  // blank line: a single newline would render as a space and look like nothing.\n\
+  // text, the list ends. In code, one newline. At the start of a heading, a\n\
+  // paragraph opens above it. In a table, whose rows are lines, nothing. Anywhere\n\
+  // else, a new paragraph, which in markdown is a blank line: a single newline\n\
+  // would render as a space and look like nothing.\n\
   const enter = (text, a, b = a) => {\n\
-    const L = lineAt(text, a);\n\
+    const L = lineAt(text, a), put = (ins) => ({ text: text.slice(0, a) + ins + text.slice(b), caret: a + ins.length });\n\
+    if (L.kind === 'table') return put('');\n\
+    // Past the closing fence's first character is outside the code; past the\n\
+    // opening one's is inside it.\n\
+    if (L.kind ? a === L.ls || !FENCE.test(L.line) : a > L.ls && FENCE.test(L.line)) return put('\\n');\n\
+    if (/^\\s*#/.test(L.marker) && a <= L.ls + L.marker.length) {\n\
+      return { text: text.slice(0, L.ls) + '\\n\\n' + text.slice(L.ls, a) + text.slice(b), caret: L.ls };\n\
+    }\n\
     const item = /^(\\s*)([-*+]|(\\d{1,9})([.)]))\\s+/.exec(L.line);\n\
     if (item) {\n\
       // Ended with a blank line before the caret, or the next words would be\n\
@@ -9813,10 +9743,9 @@ return (async () => {\n\
         return { text: text.slice(0, L.ls) + '\\n' + text.slice(L.le), caret: L.ls + 1 };\n\
       }\n\
       const next = item[3] ? (+item[3] + 1) + item[4] : item[2];\n\
-      const ins = '\\n' + item[1] + next + ' ';\n\
-      return { text: text.slice(0, a) + ins + text.slice(b), caret: a + ins.length };\n\
+      return put('\\n' + item[1] + next + ' ');\n\
     }\n\
-    return { text: text.slice(0, a) + '\\n\\n' + text.slice(b), caret: a + 2 };\n\
+    return put('\\n\\n');\n\
   };\n\
 \n\
   // ── The edit as a patch ─────────────────────────────────────────────────\n\
@@ -9829,9 +9758,9 @@ return (async () => {\n\
     return 'diff --git a/' + path + ' b/' + path + '\\n' + body;\n\
   };\n\
 \n\
-  const removals = (host) => (host.__chg ? host.__chg.del : []);\n\
-  // Which reading card i shows, 'inline' or 'old'; the next paint redraws it.\n\
+  // The readings card i has.\n\
   const cardModes = (host, i) => ((host.__cards || [])[i] ? modesOf(host.__cards[i]) : []);\n\
+  // The reading it shows: old, inline or new. The next paint draws it.\n\
   const setReading = (host, i, mode) => {\n\
     const modes = cardModes(host, i);\n\
     if (!modes.includes(mode)) return;\n\
@@ -9892,7 +9821,7 @@ return (async () => {\n\
     }\n\
     return out;\n\
   };\n\
-  window.MdSurface = { paint, offsetAt, offsetOf, domPoint, rects: rangeRects, hitsText, step, rectAt: caretRect, tidy, backspace, enter, lineAt, changes, removals, setReading, showReading, readingOf, cardModes, cards, units, unitsOf, blocks, seams,\n\
+  window.MdSurface = { paint, offsetAt, offsetOf, domPoint, rects: rangeRects, hitsText, step, rectAt: caretRect, tidy, backspace, enter, lineAt, changes, setReading, showReading, readingOf, cardModes, cards, units, unitsOf, blocks, seams,\n\
                        patch, _pointAt: pointAt };\n\
 })();\n\
 ",
@@ -9925,13 +9854,14 @@ return (async () => {\n\
 //   mdDiff.runs(oldText, newText)        -> [{ type: 'equal'|'change', … }]\n\
 //   mdDiff.mark(root, runs)              -> root, with <ins>/<del> laid over it\n\
 //   mdDiff.render(host, old, new, opts)  -> { count, goto, next, prev }\n\
-//   mdDiff.inline(old, new, { size })    -> one change's inline reading, an element\n\
-//   mdDiff.one(old, new, { size })       -> one change's container, its three stops and\n\
+//   mdDiff.inline(old, new)              -> one change's inline reading, an element\n\
+//   mdDiff.one(old, new)                 -> one change's container, its three stops and\n\
 //                                           swipe, with no listeners on the page; its\n\
 //                                           handle (step, select) is el.__mdDiff\n\
 //   mdDiff.redline(host, old, new, opts) -> the whole document with its changes marked in\n\
 //                                           place and no containers (see \"The redline\")\n\
-//     opts.menu(entry, i) -> rowMenu items, opened from a change's index\n\
+//     opts.size       'drawer' for the small guide body\n\
+//     opts.addr       { repo, ref, base, path }, written on what is copied\n\
 //     opts.note(entry, i) -> string | Element | null, said under the change\n\
 //                            while its container is selected (or hovered)\n\
 //     opts.actions(entry, i) -> [{ label, icon?, title?, run(entry, i, button) }], a\n\
@@ -9948,12 +9878,11 @@ return (async () => {\n\
 //   opts.controls   an element to mount the controls in, for a host with a\n\
 //                   header of its own. Without it the kit draws a sticky strip,\n\
 //                   and `--md-diff-top` says how far down the host's top is.\n\
-//   opts.layout     which layout the document opens on, 'swipe' or 'side'.\n\
 //   opts.strip      false suppresses the kit's strip entirely.\n\
 //\n\
 // The returned handle carries `controls` (the same element, to move later),\n\
-// `setLayout`, and `next`/`prev`/`goto`, which is what a host wires its own\n\
-// jump button to.\n\
+// `setLayout`, `onMove(cb)` (called with { at, count } on every move of the\n\
+// selection), and `next`/`prev`/`goto`, for a host's own jump button.\n\
 //\n\
 // ── Two layouts, and the document picks ─────────────────────────────────────\n\
 //\n\
@@ -10024,15 +9953,23 @@ return (async () => {\n\
   let diffAsked = null;\n\
   function needDiff() {\n\
     if (window.Diff) return Promise.resolve(window.Diff);\n\
-    if (diffAsked) return diffAsked;\n\
-    diffAsked = new Promise((done) => {\n\
+    return diffAsked ||= new Promise((done, fail) => {\n\
       const sc = document.createElement('script');\n\
       sc.src = DIFF_JS;\n\
       sc.onload = () => done(window.Diff);\n\
-      sc.onerror = () => done(null);\n\
+      // The next caller asks again.\n\
+      sc.onerror = () => { diffAsked = null; sc.remove(); fail(new Error('jsdiff did not load (' + DIFF_JS + ')')); };\n\
       document.head.append(sc);\n\
     });\n\
-    return diffAsked;\n\
+  }\n\
+\n\
+  // What a drawing needs; `deck` for one with containers. A script that does\n\
+  // not load rejects with its name.\n\
+  async function need(deck) {\n\
+    const load = (n, have) => (have || !window.gh ? null : window.gh.load(n));\n\
+    await Promise.all([needDiff(), load('kits/guide-render.js', window.GuideRender),\n\
+      load('kits/md-doc.js', window.mdDoc), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
+    await window.GuideRender.needMarked?.();\n\
   }\n\
 \n\
   // ── Segmentation ──────────────────────────────────────────────────────────\n\
@@ -10238,23 +10175,10 @@ return (async () => {\n\
     return events.map(({ kind, old, new: nw, oi, ni, at }) => ({ kind, old, new: nw, oi, ni, at }));\n\
   }\n\
 \n\
-  // HOW A REMOVED RUN MEETS AN ADDED ONE, which is the whole of the alignment\n\
-  // and the thing worth getting right. diffArrays hands back a removed run and\n\
-  // an added run side by side; how those pair decides what each container\n\
-  // holds. Two wrong answers were tried first, and each was visible in the\n\
-  // demo page's own shot:\n\
-  //\n\
-  //   fuse the whole run into one change   The reader loses the count, and the\n\
-  //     inline view's word diff then spans block boundaries, so a deletion\n\
-  //     belonging to a paragraph lands inside the code fence above it.\n\
-  //   pair by position when the counts match   A paragraph taken out shifts\n\
-  //     everything below it by one, so a paragraph pairs with a code fence and\n\
-  //     the container compares two unrelated things.\n\
-  //\n\
-  // What is actually being asked is which old block BECAME which new one, and\n\
-  // position cannot answer it. So the blocks are paired on how much text they\n\
-  // share, best match first, and anything left over is an addition or a\n\
-  // removal in its own right. See `pairUp`.\n\
+  // diffArrays hands back a removed run and an added run side by side. Which\n\
+  // old block became which new one is `pairUp`'s answer, from the words they\n\
+  // share: paired by position, one paragraph taken out sets every block below\n\
+  // it against the wrong one.\n\
   // Each entry also says WHERE it is, for a host that acts on one (a reject):\n\
   // `oldRange` and `newRange` are { start, end, until } in each text, `until`\n\
   // running to the next block so a block taken out takes its blank line with\n\
@@ -10510,8 +10434,7 @@ return (async () => {\n\
   // drawing a container of its own reads as this one does rather than as a\n\
   // copy that drifts: the pill the index and the stops sit in, and the mix\n\
   // every outline and lit stop takes its colour from. container() below\n\
-  // says why each is as it is. pages/text-lab.html draws its focus passages\n\
-  // with them.\n\
+  // says why each is as it is. pages/skill-lab.html draws with them.\n\
   const PILL = 'absolute -top-2 z-10 flex items-center rounded-full border '\n\
              + 'border-base-300 bg-base-100/90 backdrop-blur text-[10px] '\n\
              + 'leading-none select-none';\n\
@@ -10651,33 +10574,27 @@ return (async () => {\n\
     return n;\n\
   };\n\
 \n\
+  // `ctx` is one render()'s own: { size, note, actions, sign, heads, doc }.\n\
+  // Containers, menus and the layout toggle read it long after the call\n\
+  // returned, so two comparisons on a page each keep their texts and address.\n\
+  // `size` is the guide body's, one for the whole drawing.\n\
+  //\n\
   // `contain: false` is the inline view's, because the language label contain()\n\
   // inserts would shift every offset after the first fence. The caller contains\n\
-  // it after marking instead.\n\
-  //\n\
-  // `size` is the guide body's, set once by render() rather than threaded\n\
-  // through every call: a host in a drawer wants the small body for the whole\n\
-  // diff, never for one view of one change.\n\
-  let bodySize = null;\n\
-  let menuFor = null;          // render()'s opts.menu, read by each container's index\n\
-  let noteFor = null;          // render()'s opts.note, read by each container\n\
-  let actionsFor = null;       // render()'s opts.actions, read by each container\n\
-  let signFor = null;          // render()'s opts.sign, read by each container\n\
-  // `front` draws a frontmatter block (blocks(), above) as fields rather\n\
-  // than as Markdown.\n\
-  function renderMd(md, o = {}) {\n\
+  // it after marking instead. `front` draws a frontmatter block (blocks(),\n\
+  // above) as fields rather than as Markdown.\n\
+  function renderMd(md, ctx, o = {}) {\n\
     // bodyClass rather than the literal: it installs the stylesheet, and\n\
     // `guide-body` styles nothing until it has.\n\
-    const box = el('div', window.GuideRender.bodyClass(o.size || bodySize) + ' min-w-0');\n\
+    const box = el('div', window.GuideRender.bodyClass(ctx.size) + ' min-w-0');\n\
     if (o.front) return fieldsInto(box, md);\n\
     box.innerHTML = window.GuideRender.render(String(md || ''), {}).html;\n\
-    // A box rendered with `contain: false` is about to be marked, and the\n\
-    // marker diffs its text, so the heading tools wait until it has (dress()).\n\
-    if (o.contain !== false) {\n\
-      if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(box, { wrap: true });\n\
-      dress(box, o.which);\n\
-    }\n\
-    return box;\n\
+    return o.contain === false ? box : finish(box, ctx, o.which);\n\
+  }\n\
+  // After any marking, whose offsets these two would shift.\n\
+  function finish(box, ctx, which) {\n\
+    window.mdDoc?.contain?.(box, { wrap: true });\n\
+    return dress(box, ctx, which);\n\
   }\n\
 \n\
   // ── Headings, told apart from bold leads ──────────────────────────────────\n\
@@ -10692,26 +10609,22 @@ return (async () => {\n\
   // section's source. No pencil: a diff shows two versions, and neither is\n\
   // the file a reader would be editing.\n\
   //\n\
-  // The section is found by rank and title in the version the box shows,\n\
-  // `headsFor`, which render() sets once per document. A heading whose words\n\
+  // The section is found by rank and title in the version the box shows\n\
+  // (`ctx.heads`). A heading whose words\n\
   // changed carries its marks in its text and matches neither version, so it\n\
   // keeps its tag and loses the copy rather than copying the wrong section.\n\
-  let headsFor = null;         // { new: [...], old: [...], addr }, from mdDoc.split\n\
   const RANK_SIZE = { 1: '!text-[1.35em]', 2: '!text-[1.2em]', 3: '!text-[1.08em]', 4: '!text-[1em]', 5: '!text-[1em]', 6: '!text-[1em]' };\n\
   const RANK_WORD = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];\n\
   const loose = (s) => String(s || '').toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, '');\n\
-  function sectionFor(depth, title, which) {\n\
-    if (!headsFor) return null;\n\
-    const want = loose(title);\n\
-    return (headsFor[which === 'old' ? 'old' : 'new'] || []).find((s) => s.depth === depth && loose(s.title) === want) || null;\n\
-  }\n\
-  function dress(box, which = 'new') {\n\
+  function dress(box, ctx, which = 'new') {\n\
+    const heads = (ctx.heads && ctx.heads[which]) || [];\n\
     for (const h of box.querySelectorAll('h1,h2,h3,h4,h5,h6')) {\n\
       if (h.hasAttribute('data-md-rank')) continue;\n\
       const depth = Number(h.tagName[1]);\n\
       h.dataset.mdRank = String(depth);\n\
       h.classList.add(RANK_SIZE[depth]);\n\
-      const sec = sectionFor(depth, h.textContent, which);\n\
+      const title = loose(h.textContent);\n\
+      const sec = heads.find((x) => x.depth === depth && loose(x.title) === title);\n\
       // data-annotate-ui keeps the tools out of the text a note anchors on,\n\
       // the same stamp md-doc's controls carry.\n\
       const tools = el('span', 'md-head-tools not-prose inline-flex items-center gap-0.5 ml-1.5 align-middle font-normal');\n\
@@ -10722,23 +10635,16 @@ return (async () => {\n\
       tag.dataset.titleTip = tip;\n\
       tag.setAttribute('aria-label', tip);\n\
       tools.append(tag);\n\
-      if (sec && window.mdDoc && window.mdDoc.payload) {\n\
+      if (sec) {\n\
         const b = el('button', 'md-head-copy inline-flex items-center justify-center size-6 pointer-coarse:size-7 rounded-field '\n\
                              + 'text-base-content/35 hover:text-base-content/80 hover:bg-base-200 cursor-pointer transition-colors');\n\
         b.type = 'button';\n\
         b.dataset.titleTip = 'Copy this section (' + (which === 'old' ? 'before' : 'after') + ')';\n\
         b.setAttribute('aria-label', b.dataset.titleTip);\n\
         b.innerHTML = '<i class=\"ph ph-copy text-sm\"></i>';\n\
-        b.addEventListener('click', async (e) => {\n\
+        b.addEventListener('click', (e) => {\n\
           e.preventDefault(); e.stopPropagation();\n\
-          const text = window.mdDoc.payload(sec, headsFor.addr || {});\n\
-          const glyph = b.firstElementChild;\n\
-          try {\n\
-            if (window.io && window.io.copy) await window.io.copy(text);\n\
-            else await navigator.clipboard.writeText(text);\n\
-            glyph.className = 'ph ph-check text-sm text-success';\n\
-          } catch { glyph.className = 'ph ph-warning text-sm text-warning'; }\n\
-          setTimeout(() => { glyph.className = 'ph ph-copy text-sm'; }, 1400);\n\
+          copyText(window.mdDoc.payload(sec, ctx.doc.addr), b.firstElementChild);\n\
         });\n\
         tools.append(b);\n\
       }\n\
@@ -10758,12 +10664,11 @@ return (async () => {\n\
   // slot), and the last line says what an answer looks like, so a reply comes\n\
   // back in the same shape and can be read against this one.\n\
   //\n\
-  // `docFor` is render()'s: both texts and the address, set once per document,\n\
-  // null for a lone change (one(), inline()), which then copies without lines.\n\
-  let docFor = null;\n\
+  // `ctx.doc` holds both texts and the address. A lone change (one(),\n\
+  // inline()) has none, and copies without lines.\n\
   const lineOf = (text, off) => String(text || '').slice(0, off).split('\\n').length;\n\
-  function hunkHead(chg) {\n\
-    const d = docFor || {};\n\
+  function hunkHead(chg, ctx) {\n\
+    const d = ctx.doc || {};\n\
     const span = (side) => {\n\
       const body = chg[side] || '', r = chg[side + 'Range'];\n\
       const n = body ? body.split('\\n').length : 0;\n\
@@ -10773,18 +10678,15 @@ return (async () => {\n\
       return { at: after ? lineOf(d[side], d[side].slice(0, after).trimEnd().length) : 0, n: 0 };\n\
     };\n\
     const o = span('old'), w = span('new');\n\
-    const near = docFor ? headingAt(w.n ? w.at : o.at, w.n ? 'new' : 'old') : '';\n\
+    // The nearest heading above, in git's function-context slot.\n\
+    const [line, which] = w.n ? [w.at, 'new'] : [o.at, 'old'];\n\
+    const sec = ((ctx.heads && ctx.heads[which]) || []).findLast((x) => x.startLine && x.startLine <= line);\n\
+    const near = sec ? '#'.repeat(sec.depth) + ' ' + sec.title : '';\n\
     const num = (x) => x.n === 1 ? String(x.at) : x.at + ',' + x.n;\n\
     return '@@ -' + num(o) + ' +' + num(w) + ' @@' + (near ? ' ' + near : '');\n\
   }\n\
-  function headingAt(line, which) {\n\
-    const secs = (headsFor && headsFor[which]) || [];\n\
-    let best = null;\n\
-    for (const sec of secs) if (sec.startLine && sec.startLine <= line) best = sec;\n\
-    return best ? '#'.repeat(best.depth) + ' ' + best.title : '';\n\
-  }\n\
-  function envelope(chg, i, total) {\n\
-    const a = (docFor && docFor.addr) || {};\n\
+  function envelope(chg, i, total, ctx) {\n\
+    const a = (ctx.doc && ctx.doc.addr) || {};\n\
     const path = a.path || 'document.md';\n\
     const where = a.repo ? a.repo + (a.ref ? '@' + a.ref : '') + ':' + path : path;\n\
     const of = total > 1 ? `, change ${i + 1} of ${total}` : '';\n\
@@ -10796,7 +10698,7 @@ return (async () => {\n\
       '```diff',\n\
       `--- a/${path}${a.base ? '\\t' + a.base : ''}`,\n\
       `+++ b/${path}${a.ref ? '\\t' + a.ref : ''}`,\n\
-      hunkHead(chg),\n\
+      hunkHead(chg, ctx),\n\
       ...lines(chg.old || '', '-'),\n\
       ...lines(chg.new || '', '+'),\n\
       '```',\n\
@@ -10804,26 +10706,25 @@ return (async () => {\n\
       'To propose another version, send this block back with its + lines rewritten.',\n\
     ].join('\\n');\n\
   }\n\
-  async function copyText(text, glyph, idle) {\n\
-    try {\n\
-      if (window.io && window.io.copy) await window.io.copy(text);\n\
-      else await navigator.clipboard.writeText(text);\n\
-      if (glyph) glyph.className = 'ph ph-check text-success';\n\
-    } catch { if (glyph) glyph.className = 'ph ph-warning text-warning'; }\n\
-    if (glyph) setTimeout(() => { glyph.className = idle; }, 1400);\n\
+  // True when the clipboard took it, which `glyph` shows for a moment.\n\
+  async function copyText(text, glyph) {\n\
+    const ok = await window.copy.text(text);\n\
+    if (glyph) {\n\
+      const idle = glyph.dataset.idle ||= glyph.className;\n\
+      glyph.className = 'ph text-sm ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
+      setTimeout(() => { glyph.className = idle; }, 1400);\n\
+    }\n\
+    return ok;\n\
   }\n\
 \n\
   // A wholly new block is not marked: every word would be, and a paragraph\n\
   // washed green is harder to read than the paragraph. Its container says it\n\
   // is new instead (`NEW_EDGE`, below).\n\
-  // A change may carry its own `size` (one(), below): its slides render when\n\
-  // the deck reaches them, after the call that set bodySize has returned.\n\
-  const inlineView = (chg) => {\n\
-    const box = renderMd(chg.new, { contain: false, size: chg.size, front: isFront(chg, 'new') });\n\
+  const inlineView = (chg, ctx) => {\n\
+    const box = renderMd(chg.new, ctx, { contain: false, front: isFront(chg, 'new') });\n\
     if (chg.kind !== 'added') try { mark(box, runs(textOf(chg.old, isFront(chg, 'old')), box.textContent)); }\n\
     catch { /* a shape the walker cannot mark still reads as the new text */ }\n\
-    if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(box, { wrap: true });\n\
-    return dress(box, 'new');\n\
+    return finish(box, ctx);\n\
   };\n\
 \n\
   // The plain text a reader sees, for diffing the document rather than the\n\
@@ -10892,8 +10793,8 @@ return (async () => {\n\
   // A block that was taken out has no new text to lay marks over, so it is\n\
   // shown as itself over a red wash. Strikethrough over a whole paragraph is\n\
   // the obvious alternative and is much harder to read than the paragraph.\n\
-  const goneView = (c) => {\n\
-    const box = renderMd(c.old, { size: c.size, front: isFront(c, 'old'), which: 'old' });\n\
+  const goneView = (c, ctx) => {\n\
+    const box = renderMd(c.old, ctx, { front: isFront(c, 'old'), which: 'old' });\n\
     box.classList.add('bg-error/20', 'rounded-[3px]');\n\
     return box;\n\
   };\n\
@@ -10918,8 +10819,8 @@ return (async () => {\n\
   const VIEWS = {\n\
     inline: inlineView,\n\
     gone: goneView,\n\
-    new: (c) => renderMd(c.new, { size: c.size, front: isFront(c, 'new') }),\n\
-    old: (c) => renderMd(c.old, { size: c.size, front: isFront(c, 'old'), which: 'old' }),\n\
+    new: (c, ctx) => renderMd(c.new, ctx, { front: isFront(c, 'new') }),\n\
+    old: (c, ctx) => renderMd(c.old, ctx, { front: isFront(c, 'old'), which: 'old' }),\n\
   };\n\
 \n\
   // WHAT A CHANGE LOOKS LIKE IN THE DOCUMENT, and the answer is: like the\n\
@@ -10929,13 +10830,9 @@ return (async () => {\n\
   // keeps the left edge and the rhythm of the paragraphs around it, and carries\n\
   // a faint tint that says where it begins and ends.\n\
   //\n\
-  // THREE READINGS ON ONE AXIS, which is what removed the controls. The first\n\
-  // version asked two questions (difference on or off, then which of that\n\
-  // pair), which needed two controls and a mode the reader had to hold. Old,\n\
-  // inline and new is one axis with three stops, so a swipe is the whole\n\
-  // interface and the stops are a label that happens to be tappable.\n\
-  // Two-column side by side went with it: at a phone's width it stacked into\n\
-  // old-above-new, which is what swiping to `old` and back already gives.\n\
+  // THREE READINGS ON ONE AXIS: old, inline and new are three stops, so a swipe\n\
+  // is the whole interface and the stops are a label that happens to be\n\
+  // tappable.\n\
   //\n\
   // The reader lands on inline, the middle stop, so a swipe either way reaches\n\
   // a whole version of the block.\n\
@@ -10951,7 +10848,7 @@ return (async () => {\n\
   // So the current block stays marked until another is chosen, rather than\n\
   // flashing and going out, which left the strip's arrows saying nothing about\n\
   // where they had put you.\n\
-  function container(chg, i, total) {\n\
+  function container(chg, i, total, ctx) {\n\
     const box = el('section', 'md-diff-change relative grid grid-cols-[minmax(0,1fr)] '\n\
                             + 'rounded-[4px] px-2 -mx-2 py-1 transition-colors duration-200');\n\
     box.dataset.mdDiffChange = String(i);\n\
@@ -10961,13 +10858,8 @@ return (async () => {\n\
     const front = frontDrawn(chg);\n\
     if (front) box.classList.add('mt-2');\n\
 \n\
-    // A WHOLLY NEW BLOCK HAS ONE READING, as a wholly removed one does. It used\n\
-    // to offer `inline` and `new`, and with no old text those are the same\n\
-    // words twice: the marked reading is the paragraph washed green, the other\n\
-    // is the paragraph. A reader met three such blocks and asked what the\n\
-    // second stop was for, which is the question a control earns when it\n\
-    // changes nothing. So `added` collapses to the marked reading and says what\n\
-    // it is, the way `removed` already did.\n\
+    // A wholly new block has one reading, as a wholly removed one does: with\n\
+    // no old text, `inline` and `new` are the same words.\n\
     const modes = chg.kind === 'added' ? ['inline']\n\
                 : chg.kind === 'removed' ? ['gone']\n\
                 : ['old', 'inline', 'new'];\n\
@@ -11084,14 +10976,18 @@ return (async () => {\n\
     more.innerHTML = '<i class=\"ph ph-dots-three\"></i>';\n\
     more.addEventListener('click', async (ev) => {\n\
       ev.stopPropagation();\n\
+      const copy = (text) => copyText(text).then((ok) => (ok ? 'Copied' : 'Copy failed'));\n\
+      const diff = envelope(chg, i, total, ctx);\n\
       const items = [\n\
-        { icon: 'ph-git-diff', label: 'Copy change as diff', run: () => { copyText(envelope(chg, i, total)); return 'Copied'; } },\n\
-        ...(chg.new ? [{ icon: 'ph-copy', label: 'Copy new text', run: () => { copyText(chg.new); return 'Copied'; } }] : []),\n\
+        { icon: 'ph-git-diff', label: 'Copy change as diff', run: () => copy(diff) },\n\
+        ...(chg.new ? [{ icon: 'ph-copy', label: 'Copy new text', run: () => copy(chg.new) }] : []),\n\
       ];\n\
-      if (!window.rowMenu && window.gh) await window.gh.load('kits/row-menu.js').catch(() => {});\n\
+      if (!window.rowMenu && window.gh) {\n\
+        await window.gh.load('kits/row-menu.js').catch((e) => window.__note?.(e, { where: 'A change\\'s menu', why: 'the diff is copied without it' }));\n\
+      }\n\
       const r = more.getBoundingClientRect();\n\
       if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, items });\n\
-      else copyText(envelope(chg, i, total));\n\
+      else copyText(diff, more.firstElementChild);\n\
     });\n\
     box.append(more);\n\
 \n\
@@ -11103,9 +10999,9 @@ return (async () => {\n\
     // the container is selected, and on hover where there is a pointer, so a\n\
     // document with twenty changes reads as twenty paragraphs until one is\n\
     // picked. `group/chg` scopes the hover to this container.\n\
-    const said = noteFor ? noteFor(chg, i) : null;\n\
-    const acts = actionsFor ? (actionsFor(chg, i) || []) : [];\n\
-    const signed = signFor ? signFor(chg, i) : null;\n\
+    const said = ctx.note ? ctx.note(chg, i) : null;\n\
+    const acts = (ctx.actions && ctx.actions(chg, i)) || [];\n\
+    const signed = ctx.sign ? ctx.sign(chg, i) : null;\n\
     let note = null, bar = null, sign = null;\n\
     if (said || acts.length || signed) box.classList.add('group/chg');\n\
     if (said) {\n\
@@ -11176,22 +11072,9 @@ return (async () => {\n\
     let live = false;\n\
     const mine = () => live && box.dispatchEvent(\n\
       new CustomEvent('md-diff:here', { bubbles: true, detail: { at: i } }));\n\
-    // AND IT OPENS WHAT A HOST OFFERS FOR THE CHANGE (`opts.menu`, a function of\n\
-    // the entry and its index returning rowMenu items), since the number is the\n\
-    // change's own handle: a reject belongs to the change, not to the document.\n\
-    idx.onclick = (ev) => {\n\
-      live = true; mine();\n\
-      const items = menuFor ? menuFor(chg, i) : null;\n\
-      if (items && items.length && window.rowMenu) {\n\
-        ev.stopPropagation();\n\
-        const r = idx.getBoundingClientRect();\n\
-        window.rowMenu.open({ x: r.left, y: r.bottom + 4, items });\n\
-      }\n\
-    };\n\
-    // TAPPING THE BLOCK CLAIMS IT. Selection used to need a stop, the badge or\n\
-    // a swipe, so a reader who tapped the text of a change to look at it was\n\
-    // told, by the strip and by the badge, that they were somewhere else.\n\
-    // Reading a block is the plainest way of saying which one you are on.\n\
+    idx.onclick = () => { live = true; mine(); };\n\
+    // Tapping the block claims it: reading a block is the plainest way of\n\
+    // saying which one you are on.\n\
     box.addEventListener('pointerdown', () => { live = true; mine(); });\n\
     // SELECTION IS YELLOW, and the badge is where it is loud. A highlighter is\n\
     // what a reader already reads as \"this is the one I am on\", and yellow is\n\
@@ -11228,7 +11111,7 @@ return (async () => {\n\
       // would set a changed block in from the prose around it, and a scroller\n\
       // inside the document is a second place to drag.\n\
       deck = window.swipeDeck.core(modes.length, (n, slide) => {\n\
-        slide.append(VIEWS[modes[n]](chg));\n\
+        slide.append(VIEWS[modes[n]](chg, ctx));\n\
       }, { slideScroll: false, innerClass: 'w-full', slideClass: '',\n\
            // One stop per flick. Three readings on one axis puts the marked one\n\
            // in the middle, which is where a reader is usually going, and\n\
@@ -11240,28 +11123,11 @@ return (async () => {\n\
            behavior: quick() ? 'instant' : 'smooth' });\n\
       host.append(deck.track);\n\
 \n\
-      // ONE HEIGHT FOR ALL THREE READINGS, and it is the whole fix for the\n\
-      // gesture. The box used to follow the reading on screen: `fit(a)` from\n\
-      // inside the scroll handler, a fresh `scrollHeight` every animation\n\
-      // frame, and a 200ms height transition that therefore began at the\n\
-      // midpoint of every flick. On iOS that scroller then crossed the middle\n\
-      // stop and landed on the far side, or came to rest BETWEEN two stops,\n\
-      // which `scroll-snap-type: mandatory` is supposed to forbid.\n\
-      //\n\
-      // pages/probe-snap.html measured it by hand on the device, five tracks\n\
-      // differing in one thing each. Deferring the write until the scroll went\n\
-      // quiet did not fix it. Writing it once before the drag did not fix it.\n\
-      // Removing swipe-deck's overshoot guard did not fix it. Giving every\n\
-      // slide the same height fixed it, and was the only lane that snapped.\n\
-      // So a scroller here is sized once and never resized, and the guard is\n\
-      // gone from the kit.\n\
-      //\n\
-      // The cost is honest and small: a one-line `old` sits in a box built for\n\
-      // a three-line `inline`, so short readings carry whitespace below them.\n\
-      // That is the price of a gesture that lands where it is aimed, and the\n\
-      // readings of one paragraph are usually within a line or two of each\n\
-      // other anyway. `added` and `removed` have one reading, so they pay\n\
-      // nothing.\n\
+      // One height for all three readings. On iOS a scroller resized while a\n\
+      // flick runs crosses the middle stop, or rests between two of them,\n\
+      // which mandatory snap should forbid (measured on the device with\n\
+      // pages/probe-snap.html). So the box is sized once to the tallest\n\
+      // reading, and a short one carries whitespace below it.\n\
       //\n\
       // Every slide is built up front rather than lazily. Three is not a\n\
       // number worth deferring, and a max across slides the deck has not built\n\
@@ -11351,12 +11217,9 @@ return (async () => {\n\
       for (const [which, md] of cols) {\n\
         const col = el('div', 'min-w-0 rounded-[3px] px-1.5 py-1 ring-1 '\n\
                             + (which === 'old' ? RING.old : RING.new));\n\
-        const body = renderMd(md, { contain: false, size: chg.size, front: isFront(chg, which) });\n\
-        // Marked before contain(), for the reason the inline view is: the\n\
-        // language label contain() inserts is text the walker would count.\n\
+        const body = renderMd(md, ctx, { contain: false, front: isFront(chg, which) });\n\
         if (pair) { try { mark(body, pair, which); } catch { /* unmarked still reads */ } }\n\
-        if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(body, { wrap: true });\n\
-        dress(body, which);\n\
+        finish(body, ctx, which);\n\
         // Right-aligned, because the index badge floats at the block's top\n\
         // LEFT and a left-aligned label on the first column sits underneath it.\n\
         col.append(el('div', 'text-[10px] leading-none opacity-40 pb-1 text-right', which), body);\n\
@@ -11403,27 +11266,21 @@ return (async () => {\n\
 \n\
 \n\
   async function render(host, oldMd, newMd, opts = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.swipeDeck) await load('kits/swipe-deck.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-\n\
-    bodySize = opts.size || null;\n\
-    menuFor = typeof opts.menu === 'function' ? opts.menu : null;\n\
-    noteFor = typeof opts.note === 'function' ? opts.note : null;\n\
-    actionsFor = typeof opts.actions === 'function' ? opts.actions : null;\n\
-    signFor = typeof opts.sign === 'function' ? opts.sign : null;\n\
-    headsFor = window.mdDoc && window.mdDoc.split && !opts.rows\n\
-      ? { new: window.mdDoc.split(String(newMd || '')), old: window.mdDoc.split(String(oldMd || '')), addr: opts.addr || {} }\n\
-      : null;\n\
+    await need(true);\n\
+    const doc = { old: String(oldMd || ''), new: String(newMd || ''), addr: opts.addr || {} };\n\
+    const { split: cut } = window.mdDoc || {};\n\
+    const ctx = { size: opts.size, note: opts.note, actions: opts.actions, sign: opts.sign, doc,\n\
+                  heads: cut && !opts.rows ? { new: cut(doc.new), old: cut(doc.old) } : null };\n\
+    // A host drawn again drops the listeners of the drawing before it.\n\
+    host.__mdDiffOff?.abort();\n\
+    host.__mdDiffOff = new window.AbortController();\n\
+    const { signal } = host.__mdDiffOff;\n\
     // `group` draws each group (groups(), above) as one container rather than\n\
     // each changed block: a new section is one change, not one per paragraph.\n\
     const split = opts.rows ? { rows: true } : {};\n\
-    const seq = opts.group ? groups(oldMd, newMd, split).map((s) => (Array.isArray(s) ? merged(s) : s)) : align(oldMd, newMd, split);\n\
+    const seq = opts.group ? groups(doc.old, doc.new, split).map((s) => (Array.isArray(s) ? merged(s, doc.old, doc.new) : s))\n\
+      : align(doc.old, doc.new, split);\n\
     const changed = seq.filter((s) => s.kind !== 'same');\n\
-    docFor = { old: String(oldMd || ''), new: String(newMd || ''), addr: opts.addr || {} };\n\
     // Where each change sits when one side is empty: the end of the block\n\
     // before it in each text, which is the line a hunk header names.\n\
     { let o = 0, w = 0;\n\
@@ -11437,13 +11294,7 @@ return (async () => {\n\
     // the first and last child's margins, so the gap here is the ONLY thing\n\
     // setting the document's rhythm. Anything larger and the changes read as\n\
     // cards with air around them rather than as paragraphs.\n\
-    // `md-diff-doc` is the one stable name on the rendered document, and it is\n\
-    // there so chrome OUTSIDE this kit can find the document it belongs to.\n\
-    // The handle's `next`/`prev` only reach a host holding the handle, and a\n\
-    // page that draws its jump button in a deck header two components away\n\
-    // does not: pages/approve.html renders the comparison inside a\n\
-    // file-review card inside a deck slide. A class plus an event is the\n\
-    // shortest path that does not thread a handle through both.\n\
+    // `md-diff-doc` names the rendered document for chrome outside this kit.\n\
     // `px-1` IS THE ROOM THE CONTAINERS BLEED INTO. A changed block carries\n\
     // `-mx-2 px-2`, which puts its tinted edge OUTSIDE the text so the block is\n\
     // delineated without being indented. With a host at zero that edge lands\n\
@@ -11473,20 +11324,10 @@ return (async () => {\n\
     // `viewModes`: the controls exist in one place and are placed in another,\n\
     // rather than being built twice and drifting.\n\
     const controls = el('div', 'flex items-center gap-2 text-[11px] leading-none select-none');\n\
-    // The readout is what a host WITHOUT its own chrome needs, and a duplicate\n\
-    // for a host that draws the position itself. `readout: false` drops it and\n\
-    // `onMove` feeds whatever the host draws instead.\n\
-    // IT NEVER CHANGES WIDTH, because it sits in a floating pill and the pill\n\
-    // is anchored on its right edge: anything that resizes the readout slides\n\
-    // the whole control under the reader's thumb. Measured 2026-09-18 at 1200:\n\
-    // 191px saying \"10 changes\", 162 at \"1 / 10\", 168 at \"10 / 10\", so it\n\
-    // shifted twice, once on the first tap and again crossing into two digits.\n\
-    //\n\
-    // One shape for both states is what fixes the first shift: `– / 10` before\n\
-    // a change is claimed says the same thing \"10 changes\" said, in the form it\n\
-    // will take once the reader moves. `tabular-nums` and a `ch` floor fix the\n\
-    // second, since with equal-width digits the widest string this document can\n\
-    // show is exactly twice its digit count plus ' / '.\n\
+    // The readout never changes width, since the pill it sits in is anchored on\n\
+    // its right edge and a wider readout slides the controls under the reader's\n\
+    // thumb: one shape before and after a change is claimed, equal-width\n\
+    // digits, and a floor of the widest string this document can show.\n\
     const where = el('span', 'opacity-40 tabular-nums text-right shrink-0');\n\
     // THE LAYOUT IS THE DOCUMENT'S, not each change's. Comparing and reading\n\
     // are two ways of going through a document, and a reader doing one is\n\
@@ -11501,16 +11342,9 @@ return (async () => {\n\
       lay.append(b);\n\
       return b;\n\
     });\n\
-    // THE STEP BELONGS WITH THE COUNT. It sat in pages/approve.html's deck\n\
-    // header, which is where a reader looks for controls about the FILE: its\n\
-    // github links, which reading to show. Stepping change to change is about\n\
-    // the COMPARISON, which is what this strip is, and the readout beside it\n\
-    // already says which change of how many. Putting them together also gave\n\
-    // the header back its title, which at 390px had been squeezed to 38px by\n\
-    // ten buttons.\n\
-    //\n\
-    // It wraps where a container's three stops clamp, since this is the walk\n\
-    // through the whole set and the tenth of ten should return to the first.\n\
+    // The step sits with the count: both are about the comparison. It wraps\n\
+    // where a container's three stops clamp, since this is the walk through the\n\
+    // whole set and the tenth of ten returns to the first.\n\
     const step = el('button', 'btn btn-ghost btn-xs btn-circle shrink-0 -ml-1');\n\
     step.innerHTML = '<i class=\"ph ph-arrow-down text-sm\"></i>';\n\
     step.dataset.titleTip = 'Next change';\n\
@@ -11518,7 +11352,7 @@ return (async () => {\n\
     step.addEventListener('click', () => goto(ci + 1));\n\
     if (changed.length) controls.append(step);\n\
     if (changed.length) where.style.minWidth = (String(changed.length).length * 2 + 3) + 'ch';\n\
-    if (opts.readout !== false) controls.append(where);\n\
+    controls.append(where);\n\
     // SHOW ME ALL OF THEM. The document reads as prose by design: an unchanged\n\
     // paragraph is plain and a changed one carries a thin ring, which is right\n\
     // for reading and wrong for the first ten seconds, when the question is\n\
@@ -11527,24 +11361,22 @@ return (async () => {\n\
     // again. A toggle rather than a mode: it is a way of looking, not a state\n\
     // the document is in.\n\
     //\n\
-    // THE SAME WASH THE CLAIM WEARS, not a fainter one. Half strength was the\n\
-    // first try and it was barely there: the point is to answer \"where are the\n\
-    // changes\" across a screen, and a tint you have to look for does not. The\n\
-    // claim stays legible because the wash was never its loudest channel: the\n\
-    // numbered badge is nearly solid yellow while the wash sits at 8%, so with\n\
-    // every block lit the badge is still the only one of them that is.\n\
+    // The same wash the claim wears: a fainter one does not answer \"where are\n\
+    // the changes\" across a screen, and the claimed block still has the only\n\
+    // solid badge.\n\
     let lit = false;\n\
     const spot = el('button', 'btn btn-ghost btn-xs btn-circle shrink-0');\n\
     spot.innerHTML = '<i class=\"ph ph-highlighter text-sm\"></i>';\n\
     spot.dataset.titleTip = 'Highlight every change';\n\
     spot.setAttribute('aria-label', 'Highlight every change');\n\
     spot.setAttribute('aria-pressed', 'false');\n\
-    const relight = () => {\n\
-      for (const b of boxes) b.el.classList.toggle(SEL, lit || boxes.indexOf(b) === ci);\n\
+    const paintSelection = () => boxes.forEach((b, n) => b.el.classList.toggle(SEL, lit || n === ci));\n\
+    spot.addEventListener('click', () => {\n\
+      lit = !lit;\n\
+      paintSelection();\n\
       spot.classList.toggle('btn-active', lit);\n\
       spot.setAttribute('aria-pressed', String(lit));\n\
-    };\n\
-    spot.addEventListener('click', () => { lit = !lit; relight(); });\n\
+    });\n\
     if (changed.length) controls.append(spot);\n\
     controls.append(lay);\n\
 \n\
@@ -11552,30 +11384,18 @@ return (async () => {\n\
     // of selection and once at mount, so a host has a value to render before\n\
     // anything has been tapped.\n\
     const movers = [];\n\
-    const onMove = (cb) => { movers.push(cb); cb(position()); return () => {}; };\n\
+    const onMove = (cb) => { movers.push(cb); cb(position()); };\n\
 \n\
     // Where they go. `opts.controls` is a host saying \"I have a header, put\n\
     // them in it\"; without one the kit keeps its own sticky strip, which is\n\
     // what a host with no chrome of its own (the review card) needs.\n\
-    //\n\
-    // `--md-diff-top` is the strip's one host contract: how far down the\n\
-    // host's top is. A page with a sticky header would otherwise have the\n\
-    // strip slide underneath it and disappear.\n\
     if (changed.length && opts.controls) {\n\
       opts.controls.append(controls);\n\
     } else if (changed.length && opts.strip !== false) {\n\
-      // IT FLOATS, rather than taking a row across the top. A full-width bar\n\
-      // was right when this kit drew the only chrome a card had; it is wrong\n\
-      // beside a deck header that already carries the file's controls, where\n\
-      // it reads as a second header and pushes the document down by its own\n\
-      // height. Reported 2026-09-18.\n\
-      //\n\
-      // `sticky` and not `absolute`, because the reader wants the layout\n\
-      // toggle wherever they have scrolled to, and a `-mb-` equal to its own\n\
-      // height takes back the grid row it would otherwise occupy, so the\n\
-      // document begins where it would have begun with no strip at all. The\n\
-      // backdrop is what keeps the line behind it readable, since the prose\n\
-      // now runs underneath.\n\
+      // It floats rather than taking a row across the top, where it reads as a\n\
+      // second header under a host's own. `sticky` keeps the layout toggle in\n\
+      // reach wherever the reader has scrolled to, and a `-mb-` equal to its\n\
+      // own height gives back the grid row it would occupy.\n\
       //\n\
       // `--md-diff-top` is the strip's one host contract: how far down the\n\
       // host's top is. A page with a sticky header would otherwise have the\n\
@@ -11598,13 +11418,13 @@ return (async () => {\n\
       band.append(node);\n\
     };\n\
     for (const s of seq) {\n\
-      if (s.kind === 'same') { put(renderMd(s.new, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
-      const c = container(s, boxes.length, changed.length);\n\
+      if (s.kind === 'same') { put(renderMd(s.new, ctx, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
+      const c = container(s, boxes.length, changed.length, ctx);\n\
       boxes.push(c);\n\
       put(c.el, frontDrawn(s));\n\
     }\n\
 \n\
-    let layout = opts.layout === 'side' ? 'side' : 'swipe';\n\
+    let layout;\n\
     const setLayout = (k) => {\n\
       layout = k;\n\
       layBtns.forEach((b) => {\n\
@@ -11641,9 +11461,9 @@ return (async () => {\n\
     // say in which pages load it. The arbitrary value resolves everywhere.\n\
     const SEL = 'bg-[color-mix(in_oklab,var(--color-warning)_8%,transparent)]';\n\
     let ci = -1;\n\
-    const mark = () => {\n\
+    const showSelection = () => {\n\
+      paintSelection();\n\
       boxes.forEach((b, n) => {\n\
-        b.el.classList.toggle(SEL, lit || n === ci);\n\
         // The same fact as an attribute, because the wash and the yellow badge\n\
         // are the only OTHER places it is said and both are paint. A host\n\
         // styling the current block, and a check asserting which one it is,\n\
@@ -11657,29 +11477,14 @@ return (async () => {\n\
     };\n\
     host.addEventListener('md-diff:here', (e) => {\n\
       const at = e.detail && e.detail.at;\n\
-      if (typeof at === 'number' && at !== ci) { ci = at; mark(); }\n\
-    });\n\
+      if (typeof at === 'number' && at !== ci) { ci = at; showSelection(); }\n\
+    }, { signal });\n\
     const goto = (i) => {\n\
       if (!boxes.length) return;\n\
       ci = (i + boxes.length) % boxes.length;\n\
-      mark();\n\
+      showSelection();\n\
       boxes[ci].el.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\
     };\n\
-    // THE SAME JUMP, FOR CHROME THAT CANNOT HOLD THE HANDLE. `next` and `prev`\n\
-    // are for a host that called render() and kept what it returned. A page\n\
-    // whose jump button lives in a deck header, with a component boundary in\n\
-    // between, has the element and not the handle, so it dispatches here:\n\
-    //\n\
-    //     doc.dispatchEvent(new CustomEvent('md-diff:jump', { detail: { d: 1 } }))\n\
-    //\n\
-    // Wrapping rather than clamping, because this is the jump the reader uses\n\
-    // to walk the whole set and the tenth of ten should return to the first\n\
-    // rather than stop dead. That is the opposite of a container's stops,\n\
-    // which clamp; the two are different journeys.\n\
-    host.addEventListener('md-diff:jump', (e) => {\n\
-      const d = (e.detail && e.detail.d) || 1;\n\
-      goto(ci + (d < 0 ? -1 : 1));\n\
-    });\n\
     // CLICKING AWAY IS LETTING GO. Selection is a reader's claim on one block;\n\
     // a claim nothing can release accumulates, and the strip keeps naming a\n\
     // block the reader left some paragraphs ago. Listening on the document is\n\
@@ -11689,45 +11494,21 @@ return (async () => {\n\
     const away = (e) => {\n\
       if (!host.isConnected) { document.removeEventListener('pointerdown', away, true); return; }\n\
       if (ci < 0) return;\n\
-      // INSIDE THE DOCUMENT, OUTSIDE A CHANGE. Scoping it to `host` is what\n\
-      // makes the rule safe to state: anything the host draws around the\n\
-      // document is its own business, including the jump button it wires to\n\
-      // `next`.\n\
-      //\n\
-      // Clearing on any tap anywhere was the first version and it broke the\n\
-      // jump outright. The tap's pointerdown cleared the selection, and the\n\
-      // click that followed it computed `next` from nothing, so every press of\n\
-      // the arrow went to change 1 and the second press appeared to do\n\
-      // nothing at all.\n\
-      //\n\
-      // It survived its own test because that test called `element.click()`,\n\
-      // which dispatches a click and no pointer events, so it never met the\n\
-      // listener it was meant to exercise. A probe driving this has to tap\n\
-      // the way a reader does (`page.click`), not the way a script finds\n\
-      // convenient.\n\
+      // Only a tap inside the document and outside a change lets go. A host's\n\
+      // jump button is outside it: letting go there would clear the selection\n\
+      // `next` is about to step from. A check has to tap (`page.click`), since\n\
+      // `element.click()` sends no pointer event.\n\
       if (!host.contains(e.target)) return;\n\
       if (e.target.closest('.md-diff-change') || controls.contains(e.target)) return;\n\
       ci = -1;\n\
-      mark();\n\
+      showSelection();\n\
     };\n\
-    document.addEventListener('pointerdown', away, true);\n\
+    document.addEventListener('pointerdown', away, { capture: true, signal });\n\
 \n\
-    // THE ARROW KEYS, DELIBERATELY. They already appeared to work, and only by\n\
-    // accident: with focus inside a snap track, the browser's own horizontal\n\
-    // scroll nudges it and `snap-mandatory` settles on the next slide. That is\n\
-    // a whole reading changed by a side effect of where focus happens to be,\n\
-    // it moves by a scroll increment rather than by a stop, and it stops\n\
-    // working the moment focus leaves.\n\
-    //\n\
-    // Keyed to the CLAIM instead, which is the thing the reader can see: the\n\
-    // yellow badge says which block the keys will move. Left and right walk\n\
-    // that block's stops.\n\
-    //\n\
-    // ON SCREEN IS THE GATE FOR UP AND DOWN, not the claim. The claim was the\n\
-    // gate for both until 2026-09-18, and it meant a reader who had clicked the\n\
-    // document and pressed Down got a scroll: the keys only started working\n\
-    // once they had tapped a block, which is the move the keys were supposed to\n\
-    // save them. Down with nothing claimed now lands on the first change.\n\
+    // THE ARROW KEYS. Left and right walk the claimed block's stops: the yellow\n\
+    // badge says which block the keys will move. Up and down walk the changes\n\
+    // whenever the document is on screen, and Down with nothing claimed lands\n\
+    // on the first one.\n\
     //\n\
     // A deck mounts three of these at once, so \"is this the one\" has to be\n\
     // answered by geometry rather than by the claim: every slide is in the tree\n\
@@ -11773,10 +11554,10 @@ return (async () => {\n\
       e.stopPropagation();\n\
       boxes[ci].step(d);\n\
     };\n\
-    document.addEventListener('keydown', keys, true);\n\
+    document.addEventListener('keydown', keys, { capture: true, signal });\n\
 \n\
-    setLayout(layout);\n\
-    mark();\n\
+    setLayout('swipe');\n\
+    showSelection();\n\
 \n\
     return { count: changed.length, goto, next: () => goto(ci + 1), prev: () => goto(ci - 1),\n\
              controls, onMove, get position() { return position(); },\n\
@@ -11788,19 +11569,10 @@ return (async () => {\n\
   // container's `both` stop draws them. For a host listing changes without a\n\
   // document around them (the app's Waiting view), so a reader sees what each\n\
   // one does before opening anything. Loads what render() loads.\n\
-  async function inline(oldMd, newMd, o = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-    const before = bodySize, heads = headsFor, doc = docFor;\n\
-    docFor = null;\n\
-    bodySize = o.size || null;\n\
+  async function inline(oldMd, newMd) {\n\
+    await need();\n\
     // No document here, so no section to copy: a heading keeps only its tag.\n\
-    headsFor = null;\n\
-    try { return inlineView({ old: String(oldMd || ''), new: String(newMd || '') }); }\n\
-    finally { bodySize = before; headsFor = heads; docFor = doc; }\n\
+    return inlineView({ old: String(oldMd || ''), new: String(newMd || '') }, {});\n\
   }\n\
 \n\
   // ONE CHANGE AS ITS OWN CONTAINER, outside any document: the old, inline\n\
@@ -11811,30 +11583,15 @@ return (async () => {\n\
   // must leave the page's keys alone. The returned element is the\n\
   // `.md-diff-change` section, built in the swipe layout, its index pill\n\
   // hidden for the host to name it.\n\
-  async function one(oldMd, newMd, o = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.swipeDeck) await load('kits/swipe-deck.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-    const held = [menuFor, noteFor, actionsFor, signFor, docFor];\n\
-    docFor = null;\n\
-    // A lone change has no document to copy a section from, and its slides\n\
-    // render later, so a stale document's sections would copy the wrong text.\n\
-    // Losing the copy button is the safe failure.\n\
-    headsFor = null;\n\
-    menuFor = noteFor = actionsFor = signFor = null;\n\
-    try {\n\
-      const c = container({ kind: 'changed', old: String(oldMd || ''), new: String(newMd || ''),\n\
-                            size: o.size || null }, 0, 1);\n\
-      c.build('swipe');\n\
-      c.el.querySelector('.md-diff-idx')?.classList.add('hidden');\n\
-      // The container's handle rides on its element (`__mdDiff`), so a host\n\
-      // can step or settle the readings without reading the track itself.\n\
-      c.el.__mdDiff = c;\n\
-      return c.el;\n\
-    } finally { [menuFor, noteFor, actionsFor, signFor, docFor] = held; }\n\
+  async function one(oldMd, newMd) {\n\
+    await need(true);\n\
+    const c = container({ kind: 'changed', old: String(oldMd || ''), new: String(newMd || '') }, 0, 1, {});\n\
+    c.build('swipe');\n\
+    c.el.querySelector('.md-diff-idx').classList.add('hidden');\n\
+    // The container's handle rides on its element (`__mdDiff`), so a host\n\
+    // can step or settle the readings without reading the track itself.\n\
+    c.el.__mdDiff = c;\n\
+    return c.el;\n\
   }\n\
 \n\
   // ── The redline: the whole document, its changes marked in place ─────────\n\
@@ -11921,14 +11678,8 @@ return (async () => {\n\
   };\n\
 \n\
   async function redline(host, oldMd, newMd, opts = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    let html = typeof opts.html === 'function' ? opts.html : null;\n\
-    if (!html) {\n\
-      const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-      if (!window.GuideRender) await load('kits/guide-render.js');\n\
-      if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-      html = (md) => window.GuideRender.render(md, {}).html;\n\
-    }\n\
+    const html = opts.html || ((md) => window.GuideRender.render(md, {}).html);\n\
+    await (opts.html ? needDiff() : need());\n\
     const doc = host.ownerDocument || document;\n\
     const view = doc.defaultView || window;\n\
     // Each block is rendered alone, with its document's link definitions\n\
@@ -12115,7 +11866,7 @@ return (async () => {\n\
     // host's rule for a first child's top margin.\n\
     const first = host.firstElementChild;\n\
     if (first && first.dataset.mdRedline && first.tagName === 'DIV') first.classList.add('[&>:first-child]:mt-0!');\n\
-    if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(host);\n\
+    window.mdDoc?.contain?.(host);\n\
 \n\
     // The host's side padding, as the distances a block's box is moved out.\n\
     // A marked list item sits further in, so its reach is measured, and a\n\
@@ -12290,19 +12041,25 @@ return (async () => {\n\
     for (let x = out.length - 1; x >= 0; x--) if (Array.isArray(out[x])) out.splice(x, 1, ...groupsOf(out[x]));\n\
     return out;\n\
   };\n\
-  // One entry standing for a group, for a container: its old and new text are\n\
-  // the group's blocks in order, and `entries` are the group's own, which\n\
+  // One entry standing for a group, for a container: a group is one stretch of\n\
+  // each text, so its old and new text and their ranges run from the first\n\
+  // block's start to the last one's end. `entries` are the group's own, which\n\
   // revert() takes as one run.\n\
-  const merged = (g) => {\n\
+  const merged = (g, a, b) => {\n\
     if (g.length === 1) return g[0];\n\
     const olds = g.filter((e) => e.oldRange).sort((x, y) => x.oldRange.start - y.oldRange.start);\n\
     const news = g.filter((e) => e.newRange);\n\
+    const stretch = (side, list, whole) => {\n\
+      if (!list.length) return { [side]: '' };\n\
+      const { start } = list[0][side + 'Range'], last = list[list.length - 1][side + 'Range'];\n\
+      return { [side]: whole.slice(start, last.end).replace(/\\s+$/, ''), [side + 'Range']: { ...last, start } };\n\
+    };\n\
     // Frontmatter when every block of that side is, which draws the group\n\
     // as its fields; a group across the closing fence reads as Markdown.\n\
     const front = { old: !!olds.length && olds.every((e) => isFront(e, 'old')),\n\
                     new: !!news.length && news.every((e) => isFront(e, 'new')) };\n\
     return { kind: !olds.length ? 'added' : !news.length ? 'removed' : 'changed',\n\
-             old: olds.map((e) => e.old).join('\\n\\n'), new: news.map((e) => e.new).join('\\n\\n'), entries: g,\n\
+             ...stretch('old', olds, a), ...stretch('new', news, b), entries: g,\n\
              ...(front.old || front.new ? { front } : {}) };\n\
   };\n\
 \n\
@@ -13587,6 +13344,8 @@ return (async () => {\n\
             // call yet; the stager reads the key at mount or on the spot,\n\
             // opens, and clears it.\n\
             stageFocus: '',\n\
+            // The same for a pasted errand result: the errand it answers.\n\
+            stageErrand: '',\n\
             // WHAT A PASTE ALSO CARRIED, and could not take: the named,\n\
             // deduped flavors the Stage draws as its offer bar. On the store\n\
             // rather than on the bench for the reason above, one step further\n\
@@ -15262,11 +15021,7 @@ window.copy.text = (text) => {\n\
   "lib/kits/doc-kinds.js": "// What kind of document a path names, in one place.\n\
 //\n\
 // A repository file's path often says what the file is: skills/x/SKILL.md is a\n\
-// skill, skills/agents/x.md an agent, inquiries/x.md an inquiry. Three\n\
-// surfaces asked that question separately: the sidebar finder's file kinds\n\
-// (alpineComponents/quick-find.js), the text label the watch feed and the Calls\n\
-// view gave a file (RepoAddress.label, retired here), and the Calls view's Docs\n\
-// list, which marks each held document by its kind. They read this table.\n\
+// skill, skills/agents/x.md an agent, inquiries/x.md an inquiry.\n\
 //\n\
 // A kind is { id, title, one, icon, tone, test, name, word? }:\n\
 //   id     the kind's key, also the finder's section id\n\
@@ -17541,7 +17296,7 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
   window.Traffic = {\n\
-    fmtBytes, fmtMs, fmtCount,\n\
+    fmtBytes, fmtMs, fmtCount, clock,\n\
     classify, label, hostOf, isWrite, repoOf, repoGroups,\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
@@ -18945,8 +18700,8 @@ window.copy.text = (text) => {\n\
 // Until then the dock offers a Skip past what the tap would make. Any other\n\
 // step is a LOOK step and moves on with the dock's forward arrow. The arrow\n\
 // keys do what the dock's arrows do. Other fragment keys are left\n\
-// alone, so a page's own routing and a nonce ride beside these, and the five\n\
-// keys plus `say` are reserved for this kit on any page that loads it.\n\
+// alone, so a page's own routing and a nonce ride beside these, and the keys in\n\
+// KEYS, `say` and `stop` are reserved for this kit on any page that loads it.\n\
 //\n\
 // AN ANCHOR IS A NAME THE PAGE DECLARES. `at` resolves, in order, to\n\
 //   data-at=\"<at>\"     the durable kind: a name the page gives an element\n\
@@ -19374,6 +19129,7 @@ window.copy.text = (text) => {\n\
   // `tap` may be a string, which is the label by the hand (\"Tap to open\").\n\
   function clean(steps) {\n\
     if (!Array.isArray(steps)) return null;\n\
+    if (steps.length > MAX_STEPS) log(`${steps.length - MAX_STEPS} of ${steps.length} steps left out: a walkthrough has at most ${MAX_STEPS}`);\n\
     const out = steps.slice(0, MAX_STEPS).filter(s => s && typeof s === 'object').map(s => {\n\
       // Cleaned twice on the way in, so a page already lifted out of `at` is\n\
       // kept from `page`.\n\
@@ -19563,9 +19319,8 @@ window.copy.text = (text) => {\n\
   function pageHere() {\n\
     const root = siteRoot();\n\
     const path = location.pathname.startsWith(root) ? location.pathname.slice(root.length) : location.pathname.replace(/^\\//, '');\n\
-    const q = new URLSearchParams(location.search);\n\
-    q.delete('use');\n\
-    const qs = q.toString();\n\
+    // As text, for the reason queryPairs is.\n\
+    const qs = location.search.replace(/^\\?/, '').split('&').filter(x => x && !/^use(=|$)/.test(x)).join('&');\n\
     return ((path || './') + (qs ? '?' + qs : '') + rekey(location.hash, [])).replace(/!/g, '%21');\n\
   }\n\
 \n\
@@ -19614,8 +19369,12 @@ window.copy.text = (text) => {\n\
     }\n\
     if (p.has('walkthrough')) {\n\
       const name = p.get('walkthrough');\n\
-      let walkthroughs = {};\n\
-      try { walkthroughs = JSON.parse(document.getElementById('look-walkthroughs')?.textContent || '{}'); } catch { /* none */ }\n\
+      let walkthroughs;\n\
+      try { walkthroughs = JSON.parse(document.getElementById('look-walkthroughs')?.textContent || '{}'); }\n\
+      catch (e) {\n\
+        log(`the page's look-walkthroughs block is not JSON: ${e.message}`);\n\
+        return [{ miss: 'This page’s walkthroughs could not be read.' }];\n\
+      }\n\
       return clean(walkthroughs[name]) || [{ miss: `This page declares no walkthrough named “${name}”.` }];\n\
     }\n\
     const tap = p.has('tap');\n\
@@ -19810,7 +19569,6 @@ window.copy.text = (text) => {\n\
   // (sourceOf, its claude.ai id resolved by enrichSource where the record\n\
   // holds only the local one), or none.\n\
   const sessionUrl = (r) => (r && r.source && r.source.agent ? CLAUDE + r.source.agent : '');\n\
-  const nextLine = () => 'Tap Report to see what went wrong.';\n\
 \n\
   // THE FAILURE REPORT (the owner, 2026-12-10: a button \"to copy a message\n\
   // and then go back to the session ... to paste the fail message so it can\n\
@@ -19819,7 +19577,6 @@ window.copy.text = (text) => {\n\
   // screen. Read when the button is pressed, so it says what is true then.\n\
   function reportOf(r) {\n\
     const s = r.steps[r.i], n = r.steps.length;\n\
-    const clip = (v, k) => { v = String(v || ''); return v.length > k ? v.slice(0, k - 1) + '\\u2026' : v; };\n\
     const where = docs().map((d, k) => {\n\
       if (d === document) return 'the top window';\n\
       let f = null;\n\
@@ -19835,7 +19592,7 @@ window.copy.text = (text) => {\n\
       `Anchor: ${s.at}`,\n\
       `Says: ${s.say ? clip(s.say, 300) : '(nothing)'}`,\n\
       `Result: ${r.hidden ? 'found, but hidden' : 'not found'}`,\n\
-      `Address: ${location.href}`,\n\
+      `Address: ${siteAt().href}`,\n\
       `Step's page: ${s.page || 'none named (the page the walkthrough runs on)'}`,\n\
       `Searched: ${where.join('; ')}`,\n\
       `Waited: ${waited} s before the miss, then ${since} s more`,\n\
@@ -20018,7 +19775,7 @@ window.copy.text = (text) => {\n\
       if (failed && !r.reportText) {\n\
         const next = node('p', '', 'margin:4px 0 0;font-size:14px;');\n\
         next.dataset.lookNext = '';\n\
-        next.textContent = nextLine(r);\n\
+        next.textContent = 'Tap Report to see what went wrong.';\n\
         head.append(next);\n\
       }\n\
       const anchor = node('code', '', QUIET + 'display:block;white-space:normal;overflow-wrap:anywhere;margin-top:4px;');\n\
@@ -20342,15 +20099,17 @@ window.copy.text = (text) => {\n\
 \n\
   // A note's subject: the file a page shows, read from the address that shows\n\
   // it (the toss renderer's gh= or a route's key, a viewer's src=, in the query\n\
-  // or the fragment), else the page itself on its github.io site.\n\
+  // or the fragment), else the page itself on its github.io site. A framed page\n\
+  // has no address of its own and is read from the window that shows it. A space\n\
+  // is written %20, as in a range note (kits/range-notes.js).\n\
   function aboutOf(page) {\n\
     let u;\n\
-    try { u = page ? resolvePage(page) : new URL(location.href); } catch { return ''; }\n\
+    try { u = page ? resolvePage(page) : new URL(siteAt().href); } catch { return ''; }\n\
     const keys = ['gh', 'src', 'data', 'pdf'];\n\
     for (const part of [u.search, String(u.hash).replace(/^#/, '').split('#')[0]]) {\n\
       for (const [k, v] of queryPairs(part)) {\n\
-        const m = keys.includes(k) && String(v).match(/^([\\w.-]+\\/[\\w.-]+)(?:@[^:\\s]+)?:([^?#\\s]+)/);\n\
-        if (m) return m[1] + ':' + m[2];\n\
+        const m = keys.includes(k) && String(v).match(/^([\\w.-]+\\/[\\w.-]+)(?:@[^:\\s]+)?:([^?#]+)/);\n\
+        if (m) return m[1] + ':' + m[2].replace(/[\\s%]/g, encodeURIComponent);\n\
       }\n\
     }\n\
     const owner = u.hostname.endsWith('.github.io') ? u.hostname.split('.')[0] : '';\n\
@@ -20445,8 +20204,9 @@ window.copy.text = (text) => {\n\
       text,\n\
       at: new Date().toISOString(),\n\
     });\n\
-    r.status = keepDrafts(r, list) ? '' : 'This browser would not keep the note.';\n\
-    r.typing = '';\n\
+    const kept = keepDrafts(r, list);\n\
+    r.status = kept ? '' : 'This browser would not keep the note.';\n\
+    if (kept) r.typing = '';\n\
     redraw(r);\n\
     const again = r.dock.querySelector('[data-draft]');\n\
     if (again) again.focus();\n\
@@ -20491,6 +20251,7 @@ window.copy.text = (text) => {\n\
   // which lags a push by minutes, and no-store, so a walkthrough saved a\n\
   // moment ago opens. The id names its folder: <yymmdd>-<six>, under\n\
   // looks/<yyyy>/<mm>/. A failure is a sentence the dock can show.\n\
+  const job = (name, fn) => (window.__job ? window.__job(name, { cause: 'tap' }, fn) : fn());\n\
   const LOOK_ID = /^(\\d{2})(\\d{2})\\d{2}-[a-z0-9]{6}$/;\n\
   const lookPath = (id) => {\n\
     const m = LOOK_ID.exec(id);\n\
@@ -20503,40 +20264,39 @@ window.copy.text = (text) => {\n\
   async function record(id) {\n\
     const path = lookPath(id);\n\
     if (!path) throw new Error(`“${id}” is not a walkthrough id`);\n\
-    const { token } = await registryToken();\n\
-    const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    return JSON.parse((await reg.get(path)).text);\n\
+    return job('Read a walkthrough', async () => {\n\
+      const { token } = await registryToken();\n\
+      const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
+      let text;\n\
+      try { text = (await reg.get(path, { cache: 'no-store' })).text; }\n\
+      catch (e) {\n\
+        throw e?.status === 404 ? new Error(`nothing is stored under ${id} in ${REGISTRY()}, or this token cannot read it`) : e;\n\
+      }\n\
+      try { return JSON.parse(text); } catch { throw new Error(`${path} is not JSON`); }\n\
+    });\n\
   }\n\
   async function stored(id) {\n\
-    const path = lookPath(id);\n\
-    if (!path) throw new Error(`“${id}” is not a walkthrough id`);\n\
-    let token;\n\
-    try { ({ token } = await registryToken()); }\n\
-    catch (e) { throw new Error((e && e.message) || String(e)); }\n\
-    const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    let text;\n\
-    try { text = (await reg.get(path, { cache: 'no-store' })).text; }\n\
-    catch (e) {\n\
-      if (e && e.status === 404) throw new Error(`nothing is stored under ${id} in ${REGISTRY()}, or this token cannot read it`);\n\
-      throw new Error((e && e.message) || String(e));\n\
-    }\n\
-    let rec;\n\
-    try { rec = JSON.parse(text); } catch { throw new Error(`${path} is not JSON`); }\n\
+    const rec = await record(id);\n\
     const steps = clean(rec && rec.steps);\n\
-    if (!steps) throw new Error(`${path} holds no steps`);\n\
+    if (!steps) throw new Error(`${lookPath(id)} holds no steps`);\n\
     return { steps, intro: rec.intro || '', source: sourceOf(rec) };\n\
   }\n\
+\n\
+  // The id a fragment asks for. A link that also carries steps of its own is\n\
+  // answered by those, as the plainer ask.\n\
+  const storedId = (p) => p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k)) ? norm(p.get('look')) : '';\n\
 \n\
   // Resolve a fragment without starting a run or taking ownership of its\n\
   // address. File viewers own their nested fragment and use the same stored\n\
   // lookup, introduction and source metadata as a normal page arrival.\n\
   async function resolveHash(hash = location.hash) {\n\
     const p = own(hash);\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
-      const id = norm(p.get('look'));\n\
+    const id = storedId(p);\n\
+    if (id) {\n\
       try {\n\
         const rec = await stored(id);\n\
-        return { steps: introduce(rec.steps, p.get('intro') || rec.intro), look: id, source: rec.source };\n\
+        return { steps: introduce(rec.steps, p.get('intro') || rec.intro), look: id, source: rec.source,\n\
+                 stored: introduce(rec.steps, rec.intro) };\n\
       } catch (e) {\n\
         log(`look=${id} could not be loaded: ${(e && e.message) || e}`);\n\
         return { steps: introduce([{ miss: `This walkthrough could not be loaded: ${(e && e.message) || e}.` }], p.get('intro')) };\n\
@@ -20567,8 +20327,8 @@ window.copy.text = (text) => {\n\
   // 2026-12-10: \"just icon, the standing session emoji or whatever emoji we\n\
   // found for non-standing sessions\"): a standing session shows its own emoji,\n\
   // from the `programs` and `standing` lists the registry's .web-tools.json\n\
-  // declares; any other session shows ⛺ (Lists.sessionEmoji,\n\
-  // lib/kits/lists.js), as the floor panel and the Inquiries view do. The\n\
+  // declares; any other session shows ⛺, as the floor panel and the Inquiries view do\n\
+  // (Lists.sessionEmoji, not loaded for one character). The\n\
   // mark's tooltip carries the session's title or else its id, its seat, the\n\
   // topic it was on at `made`, from its topics companion on web-tools-private's\n\
   // background branch (sessions/topics/<yyyy>/<mm>/<day>-<short>.json), and\n\
@@ -20602,9 +20362,13 @@ window.copy.text = (text) => {\n\
     };\n\
   }\n\
   // The registry reads below are made once per page and shared by every\n\
-  // walkthrough the page opens.\n\
+  // walkthrough the page opens. One that fails is asked for again next time.\n\
   const once = {};\n\
-  const readJson = (reg, path) => (once[path] ||= reg.get(path).then(j => JSON.parse(j.text)).catch(() => null));\n\
+  const readJson = (reg, path) => (once[path] ||= reg.get(path).then(j => JSON.parse(j.text)).catch(e => {\n\
+    delete once[path];\n\
+    window.__note?.(e, { where: 'kits/look.js', why: path + ' was not read, so the walkthrough may not name its session' });\n\
+    return null;\n\
+  }));\n\
   // The short for a claude.ai id, or the claude.ai id for a short, from the\n\
   // sessions cache rows: the phone's copy first, which is small and holds\n\
   // every session that worked a branch, then the whole cache (near 2 MB),\n\
@@ -20620,7 +20384,7 @@ window.copy.text = (text) => {\n\
     if (m) { src.short ||= m[0]; src.agent ||= m[1]; }\n\
   }\n\
   async function sourceSession(src) {\n\
-    const { loader, token } = await registryToken();\n\
+    const { token } = await registryToken();\n\
     const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
     if (!src.short || !src.agent) await sourcePair(reg, src);\n\
     const conf = src.agent ? await readJson(reg, '.web-tools.json') : null;\n\
@@ -20632,8 +20396,7 @@ window.copy.text = (text) => {\n\
       src.emoji = typeof p.emoji === 'string' ? p.emoji : '';\n\
       return;\n\
     }\n\
-    if (!window.Lists) { try { await loader.load('kits/lists.js'); } catch {} }\n\
-    try { src.emoji = (window.Lists && window.Lists.sessionEmoji(src.short || src.agent)) || ''; } catch {}\n\
+    src.emoji = '⛺';\n\
   }\n\
   async function sourceTopics(src) {\n\
     if (!src || !src.made || !src.short) return;\n\
@@ -20656,17 +20419,15 @@ window.copy.text = (text) => {\n\
       return;\n\
     }\n\
   }\n\
-  // The title of a session the topics companion does not name: the one the\n\
-  // session that started it gave it, in the sessions cache's `spawned`\n\
-  // entries. The cache is near 2 MB and only a hover shows the title, so a\n\
-  // screen that cannot hover does not read it.\n\
+  // The title of a session the topics companion does not name, from the titles\n\
+  // the crawl has seen (kits/repo-sessions-cache.js, SEEN_PATH). Only a hover\n\
+  // shows it, so a screen that cannot hover does not read the file.\n\
   async function sourceTitle(src) {\n\
     if (!src || src.title || src.seat || !src.agent) return;\n\
     if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;\n\
     const { token } = await registryToken();\n\
-    const cache = await readJson(new window.GH({ token, repo: REGISTRY(), ref: 'main' }), 'state/sessions.json');\n\
-    const hit = ((cache && cache.rows) || []).flatMap(r => r.spawned || []).find(x => x && x[0] === src.agent);\n\
-    if (hit) src.title = String(hit[1] || '').trim();\n\
+    const seen = await readJson(new window.GH({ token, repo: REGISTRY(), ref: 'main' }), 'state/session-titles.json');\n\
+    src.title = String(seen?.titles?.[src.agent]?.[0] || '').trim();\n\
   }\n\
   // The session mark's tooltip, one part a line.\n\
   function sourceTip(src) {\n\
@@ -20730,9 +20491,9 @@ window.copy.text = (text) => {\n\
       const area = r.reportText && r.dock.querySelector('[data-look-report]');\n\
       if (area) area.replaceWith(reportArea(r));\n\
     };\n\
-    sourceSession(src).catch((e) => log(`look=${r.look}: no mark for its session: ${(e && e.message) || e}`))\n\
+    job('Name the session of a walkthrough', () => sourceSession(src).catch((e) => log(`look=${r.look}: no mark for its session: ${(e && e.message) || e}`))\n\
       .then(() => sourceTopics(src).catch((e) => log(`look=${r.look}: no topics for its session: ${(e && e.message) || e}`)))\n\
-      .then(() => sourceTitle(src).catch((e) => log(`look=${r.look}: no title for its session: ${(e && e.message) || e}`)))\n\
+      .then(() => sourceTitle(src).catch((e) => log(`look=${r.look}: no title for its session: ${(e && e.message) || e}`))))\n\
       .then(swap);\n\
   }\n\
 \n\
@@ -20742,12 +20503,14 @@ window.copy.text = (text) => {\n\
     r.status = 'Sending…';\n\
     redraw(r);\n\
     try {\n\
-      const { Notes, token } = await notesApi();\n\
-      const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-      const author = await Notes.author(reg);\n\
       const list = drafts(r);\n\
-      await Notes.append(reg, list.map(d => Notes.make({ about: d.about, author, text: d.text + '\\n\\n' + d.where,\n\
-        anchor: d.quote ? { exact: d.quote } : null })));\n\
+      await job('Send the notes', async () => {\n\
+        const { Notes, token } = await notesApi();\n\
+        const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
+        const author = await Notes.author(reg);\n\
+        await Notes.append(reg, list.map(d => Notes.make({ about: d.about, author, text: d.text + '\\n\\n' + d.where,\n\
+          anchor: d.quote ? { exact: d.quote } : null })));\n\
+      });\n\
       keepDrafts(r, drafts(r).filter(x => !list.some(d => d.id === x.id)));\n\
       r.status = `Sent ${list.length} note${list.length === 1 ? '' : 's'}.`;\n\
     } catch (e) {\n\
@@ -20761,7 +20524,12 @@ window.copy.text = (text) => {\n\
   // opened, added, removed or sent.\n\
   function redraw(r) {\n\
     if (run !== r) return;\n\
+    const was = r.dock.querySelector('[data-draft]');\n\
+    const typing = was && document.activeElement === was ? [was.selectionStart, was.selectionEnd] : null;\n\
     const hand = dockBody(r.dock, r.steps[r.i], r.i, r.steps.length, r.el, !!r.hidden, r.nav, r);\n\
+    // A redraw the reader did not ask for leaves the cursor in the note.\n\
+    const field = typing && r.dock.querySelector('[data-draft]');\n\
+    if (field) { field.focus({ preventScroll: true }); field.setSelectionRange(...typing); }\n\
     if (hand && !reduced()) r.anims.push(hand.firstChild.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(6px)' }],\n\
       { duration: 550, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));\n\
     paintMark(r);\n\
@@ -20810,7 +20578,7 @@ window.copy.text = (text) => {\n\
   const DOCK_BOTTOM = 'bottom:max(12px, env(safe-area-inset-bottom), var(--look-dock-floor, 0px));';\n\
   const EDGE = 8;\n\
   const FOOT = 48;          // a dock this near the screen's foot covers it (dockTop)\n\
-  const NOT_HANDLE = 'button,a,input,textarea,select,label,[contenteditable],' +\n\
+  const NOT_HANDLE = 'button,a,input,textarea,select,label,[contenteditable],[data-look-report],' +\n\
     '[data-look=\"steps\"],[data-look=\"spec\"],[data-look=\"tip\"]';\n\
   const viewW = () => document.documentElement.clientWidth || innerWidth;\n\
   function seat(r) {\n\
@@ -20889,6 +20657,7 @@ window.copy.text = (text) => {\n\
     if (r.unwatch) r.unwatch();\n\
     clearTimeout(r.searchTimer);\n\
     r.searching = false;\n\
+    if (!r.sending) r.status = '';\n\
     r.reportText = '';\n\
     if (r.untouch) r.untouch();\n\
     r.untouch = null;\n\
@@ -21030,6 +20799,9 @@ window.copy.text = (text) => {\n\
   // `keep` is for a walkthrough being replaced rather than ended, so the step a\n\
   // reader reached is forgotten only when the reader ends the walkthrough.\n\
   function stop(o = {}) {\n\
+    // One still being read is not started when its record arrives.\n\
+    ++asking;\n\
+    wanted = '';\n\
     const r = run;\n\
     if (!r) return;\n\
     run = null;\n\
@@ -21074,7 +20846,7 @@ window.copy.text = (text) => {\n\
         try {\n\
           f = w.frames[k];\n\
           if (f.Look && f.Look !== window.Look && (typeof f.Look.active === 'function' ? f.Look.active() : !!f.document.querySelector('[data-look=\"dock\"]'))) {\n\
-            f.Look.stop({ keep: true, yielded: true });\n\
+            f.Look.stop({ keep: true });\n\
           }\n\
         } catch { continue; }\n\
         visit(f, depth + 1);\n\
@@ -21097,36 +20869,20 @@ window.copy.text = (text) => {\n\
     if (!list) return false;\n\
     icons();\n\
     // One layer on the root, appended to <html> so a positioned <body> cannot\n\
-    // move its origin, and CLIPPING NOTHING. It used to clip sideways, with\n\
-    // overflow-x:clip on this zero-height box, so a ring at the right edge\n\
-    // could not widen the page; on an iPhone it drew nothing inside it at all,\n\
-    // the tint and the step's number gone while the fixed dock, which no\n\
-    // ancestor clips, stayed (2026-10-04, and Chromium draws exactly that with\n\
-    // the layer clipped both ways). The page keeps its width another way:\n\
-    // place() clamps every mark to it, and the pulse is a glow, a box-shadow,\n\
-    // which paints past its box without widening the page as a growing box\n\
-    // does.\n\
+    // move its origin. It must clip nothing: an iPhone draws nothing inside a\n\
+    // clipped box of no height. place() clamps every mark to the page's width,\n\
+    // and the pulse is a box-shadow, which paints without widening the page.\n\
     const layer = node('div', 'layer', 'position:absolute;left:0;top:0;width:100%;height:0;' +\n\
       'pointer-events:none;z-index:2147483000;');\n\
     const halo = node('div', 'halo', 'position:absolute;display:none;box-sizing:border-box;');\n\
-    // ONE RING, AND A GLOW THAT BREATHES AROUND IT. The pulse was a second\n\
-    // line, an outline growing out from the ring and fading; filmed frame by\n\
-    // frame on 2026-10-05 it sat a pixel or two outside the ring for part of\n\
-    // every cycle, so the control wore two and three concentric borders at\n\
-    // once, which is what read as competing states on an iPhone. Now nothing\n\
-    // moves outward: the glow swells and fades in place, and only its opacity\n\
-    // animates, which a phone composites without repainting.\n\
+    // One ring and a glow that breathes around it. Only the glow's opacity\n\
+    // animates: a second line growing outwards read as two and three borders.\n\
     const pulse = node('div', 'pulse', 'position:absolute;inset:-2px;border-radius:inherit;opacity:.6;' +\n\
       `box-shadow:0 0 0 4px ${tint(35)},0 0 14px 6px ${tint(30)};`);\n\
     const num = node('div', 'num', BADGE + 'position:absolute;display:none;box-shadow:0 1px 3px rgba(0,0,0,.35);');\n\
-    // Fixed to the viewport, which the layer's sideways clip does not reach:\n\
-    // overflow clips only what the clipping box contains, and a fixed box is\n\
-    // contained by the viewport. Inset by the safe area, clear of a phone's\n\
-    // home bar, and at the bottom left, short of the bottom right corner where\n\
-    // the FAB's launcher sits: a 56px disc 24px in, measured 2026-10-04 over\n\
-    // this dock's close button through a toss. That launcher belongs to the\n\
-    // toss shell, outside this document, so the dock cannot move it and keeps\n\
-    // clear of it instead; on a wider screen the 28rem cap already does.\n\
+    // Inset by the safe area, clear of a phone's home bar, and at the bottom\n\
+    // left, short of the corner where a toss shell's FAB launcher sits: that\n\
+    // launcher is outside this document, so the dock keeps clear of it.\n\
     // Above the hand and the step's number, which come after it in the layer,\n\
     // so the JSON tooltip it carries is not drawn under the hand's label.\n\
     // The reader may drag it elsewhere (draggable): a grab cursor, no text\n\
@@ -21158,7 +20914,7 @@ window.copy.text = (text) => {\n\
     const r = run = { steps: list, i: 0, layer, halo, pulse, num, dock, pointer: pointer(layer), anims: [], away: '',\n\
                       wait: o.wait >= 0 ? o.wait : FIND_WAIT, search: o.search >= 0 ? o.search : SEARCH_FOR, link: !!o.link, leave: '', did: new Set(),\n\
                       via: [], places: [], key: draftKey(list), typing: '', status: '', compact: !!o.folded, open: false,\n\
-                      look: o.look || '', lookSpec: o.look ? JSON.stringify(spec(list)) : '',\n\
+                      look: o.look || '', lookSpec: o.look ? JSON.stringify(spec(o.stored || list)) : '',\n\
                       source: o.source || null };\n\
     // A walkthrough resumed after the reader left the page counts the taps before\n\
     // the resumed step as done, since leaving was the tap.\n\
@@ -21170,7 +20926,8 @@ window.copy.text = (text) => {\n\
     // is typing.\n\
     const keys = (e) => {\n\
       if (e.key === 'Escape') {\n\
-        const open = r.dock.querySelector('[data-look=\"steps\"]');\n\
+        if (e.defaultPrevented) return;   // something on the page closed with it\n\
+        const open = r.dock.querySelector('[data-look=\"steps\"],[data-look=\"spec\"]');\n\
         return open ? open.remove() : stop();\n\
       }\n\
       if (r.steps.length < 2 || !r.nav || !/^Arrow(Left|Right)$/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;\n\
@@ -21227,6 +20984,7 @@ window.copy.text = (text) => {\n\
     // move) to where an earlier stop was shown takes the walkthrough back to it.\n\
     const pop = () => {\n\
       const now = placeNow();\n\
+      if (r.places[r.i] === now) return;\n\
       for (let k = r.i - 1; k >= 0; k--) if (r.places[k] === now) return step(k);\n\
     };\n\
     // A folded dock opens when its field takes focus, and folds when the field\n\
@@ -21278,11 +21036,10 @@ window.copy.text = (text) => {\n\
   async function copySpec(r, btn) {\n\
     const pre = btn.closest('[data-look=\"spec\"],[data-look-report]')?.querySelector('pre');\n\
     if (!pre) return;\n\
-    try {\n\
-      await navigator.clipboard.writeText(pre.textContent);\n\
+    if (await window.copy.text(pre.textContent)) {\n\
       btn.replaceChildren(icon('ph-check'));\n\
       setTimeout(() => { if (btn.isConnected) btn.replaceChildren(icon('ph-copy')); }, 1500);\n\
-    } catch {\n\
+    } else {\n\
       const range = document.createRange();\n\
       range.selectNodeContents(pre);\n\
       const sel = getSelection();\n\
@@ -21377,6 +21134,7 @@ window.copy.text = (text) => {\n\
     const token = r.token = {};\n\
     r.i = i;\n\
     r.open = false;\n\
+    r.onNext = !!document.activeElement?.closest?.('[data-look=\"dock\"] [data-go]');\n\
     clearStep(r);\n\
     const s = r.steps[i];\n\
     // A STOP ON ANOTHER PAGE. Right after a tap, give the page a moment, since\n\
@@ -21431,6 +21189,7 @@ window.copy.text = (text) => {\n\
       log(`step ${i + 1} of ${n}: found after ${secs(sought)} s, ${s.at}`);\n\
     }\n\
     const hand = dockBody(r.dock, s, i, n, el, r.hidden, nav, r);\n\
+    if (r.onNext) r.dock.querySelector('[data-go=\"1\"]')?.focus({ preventScroll: true });\n\
     dispatchEvent(new CustomEvent('look:step', { detail: { i, n } }));\n\
     const lone = r.steps.length === 1 && !s.say && !s.miss;\n\
     r.dock.style.display = lone && el ? 'none' : '';\n\
@@ -21497,12 +21256,8 @@ window.copy.text = (text) => {\n\
       doc.addEventListener('click', onTap, true);\n\
       r.unbind = () => doc.removeEventListener('click', onTap, true);\n\
     } else {\n\
-      // A tint laid over the element, unblended. It was multiplied, meant to\n\
-      // leave text under it black, but the layer is a stacking context and so\n\
-      // an isolated group: the blend had no page beneath it, and Chromium drew\n\
-      // multiply and normal pixel for pixel alike (measured 2026-10-04). On an\n\
-      // iPhone the same step drew no tint while the rings drew, and only the\n\
-      // tint used the blend and color-mix; the blend was doing nothing here.\n\
+      // A tint laid over the element, unblended: the layer is a stacking context,\n\
+      // so a blend would have no page beneath it.\n\
       // It stays while the dock is up, since the reader may scroll away and\n\
       // back; a lone landing with nothing to say has no dock, so it fades and\n\
       // goes, the way every other landing does. A brighter first moment\n\
@@ -21688,7 +21443,8 @@ window.copy.text = (text) => {\n\
         if (t.i + 1 < r.steps.length) { r.via[t.i + 1] = t; step(t.i + 1); }\n\
       }\n\
     }\n\
-    if (r.el && !r.el.isConnected) {\n\
+    if (r.el && !r.el.isConnected && !r.done && Date.now() - (r.lookedAt || 0) >= COVER_EVERY) {\n\
+      r.lookedAt = Date.now();\n\
       const again = find(r.steps[r.i].at);\n\
       if (again) { r.el = again; r.clips = clipsOf(again); }\n\
     }\n\
@@ -21773,16 +21529,15 @@ window.copy.text = (text) => {\n\
     const p = own(hash);\n\
     const at = Number(p.get(STOP));\n\
     const from = at >= 1 ? Math.floor(at) - 1 : 0;\n\
-    // A stored walkthrough is read first; a link that also carries steps of\n\
-    // its own is answered by those, as the plainer ask.\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
+    const id = storedId(p);\n\
+    if (id) {\n\
       if (ancestorRunning()) { log('a kit in a window above this one is running a walkthrough; this one stands down'); return false; }\n\
-      const id = norm(p.get('look')), ask = ++asking;\n\
+      const ask = ++asking;\n\
       wanted = id;\n\
       resolveHash(hash).then(rec => {\n\
         if (ask !== asking) return;   // another address was asked for meanwhile\n\
         wanted = '';\n\
-        start(rec.steps, { link: true, from, look: rec.look, source: rec.source });\n\
+        start(rec.steps, { link: true, from, look: rec.look, source: rec.source, stored: rec.stored });\n\
       });\n\
       return true;\n\
     }\n\
@@ -21825,10 +21580,8 @@ window.copy.text = (text) => {\n\
   let booted = false, wanted = '', later = 0;\n\
   const running = (hash) => {\n\
     const p = own(hash);\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
-      const id = norm(p.get('look'));\n\
-      return wanted === id || !!(run && run.look === id);\n\
-    }\n\
+    const id = storedId(p);\n\
+    if (id) return wanted === id || !!(run && run.look === id);\n\
     const steps = run && fromHash(hash);\n\
     return !!steps && JSON.stringify(spec(steps)) === JSON.stringify(spec(run.steps));\n\
   };\n\
@@ -23383,187 +23136,6 @@ if (boot) {\n\
   window.TextCollection = api;\n\
 })();\n\
 ",
-  "lib/kits/io.js": "// io.js: user data in and out of the page: file download and the clipboard.\n\
-// JSZip loads lazily, only when saveZip is called. Exposes window.io.\n\
-//\n\
-//   io.save(data, filename, type)         // download a Blob or typed array\n\
-//   io.saveJson(data, filename, space)    // download as JSON\n\
-//   await io.saveZip([{ path, data }], filename)\n\
-//   await io.copy(text)                   // window.copy.text, vanilla-bundle.js\n\
-//   await io.paste()                      // clipboard read → string\n\
-//   await io.pasteItems()                 // every clipboard flavor → items[]\n\
-//\n\
-// paste() tries three branches in order. When the page lacks focus it waits for\n\
-// the next click on the page and retries. Next is navigator.clipboard in a\n\
-// secure context. Last is a hidden textarea with execCommand. It throws 'Paste\n\
-// unavailable in this context' when all three fail, as on Firefox desktop,\n\
-// where readText is gated and execCommand('paste') is blocked.\n\
-// Call paste() directly from the click handler: wrapping it in setTimeout may\n\
-// break the user-gesture chain on iOS 16+.\n\
-// A newer request replaces an older focus wait: the older paste rejects with\n\
-// AbortError. pasteItems shares the wait, including cancellation by a newer\n\
-// rich clipboard read.\n\
-(() => {\n\
-  let jszipMod;\n\
-\n\
-  const loadZip = async () => {\n\
-    if (typeof JSZip !== 'undefined') return JSZip;\n\
-    jszipMod ??= await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm').then(m => m.default);\n\
-    return jszipMod;\n\
-  };\n\
-\n\
-  const triggerDownload = (blob, filename) => {\n\
-    const a = document.createElement('a');\n\
-    a.href = URL.createObjectURL(blob);\n\
-    a.download = filename;\n\
-    a.click();\n\
-    setTimeout(() => URL.revokeObjectURL(a.href), 150);\n\
-  };\n\
-\n\
-  let pendingClick = null;\n\
-  const cancelClick = () => {\n\
-    const pending = pendingClick;\n\
-    if (!pending) return;\n\
-    pendingClick = null;\n\
-    pending.controller.abort();\n\
-    pending.reject(new DOMException('Paste superseded by a newer request', 'AbortError'));\n\
-  };\n\
-\n\
-  const afterClick = (run) => new Promise((resolve, reject) => {\n\
-    const controller = new AbortController();\n\
-    const pending = { controller, resolve, reject };\n\
-    pendingClick = pending;\n\
-    document.addEventListener('click', () => {\n\
-      if (pendingClick !== pending) return;\n\
-      pendingClick = null;\n\
-      controller.abort();\n\
-      // Start the clipboard operation in the click's user activation. Resolve\n\
-      // with its promise so a failed paste rejects the waiting caller too.\n\
-      try { resolve(run()); } catch (err) { reject(err); }\n\
-    }, { once: true, signal: controller.signal });\n\
-  });\n\
-\n\
-  // THE TEXTAREA PASTE, and the one rule it has to follow: READ THE VALUE, do\n\
-  // not ask execCommand whether it worked. On iOS `execCommand('paste')`\n\
-  // returns false and pastes anyway, because the actual read happens behind the\n\
-  // edit-menu pill the platform puts up; gating on the return value meant every\n\
-  // iOS paste resolved null and surfaced as \"Paste unavailable in this\n\
-  // context\", which is a sentence about the browser rather than about what\n\
-  // happened. The recipe is the ios-clipboard skill's, which was measured on a\n\
-  // device rather than reasoned about.\n\
-  //\n\
-  // The attributes each earn their keep: the element must be focusable, so\n\
-  // display:none and visibility:hidden are out and offscreen-plus-transparent\n\
-  // is in; `inputmode=\"none\"` keeps the soft keyboard down; and it must NOT be\n\
-  // readonly, which focuses fine and then pastes empty. The nested timeouts let\n\
-  // focus settle and the paste land before the read.\n\
-  //\n\
-  // Empty resolves as null rather than '', so a caller can tell \"nothing came\n\
-  // back\" from \"the clipboard holds an empty string\" and fall through honestly.\n\
-  const fallbackPaste = () => new Promise((resolve, reject) => {\n\
-    const ta = document.createElement('textarea');\n\
-    ta.setAttribute('inputmode', 'none');\n\
-    ta.style.cssText = 'position:fixed;top:-1000px;left:0;opacity:0;';\n\
-    document.body.appendChild(ta);\n\
-    ta.focus();\n\
-    setTimeout(() => {\n\
-      try { document.execCommand('paste'); }\n\
-      catch (err) { ta.remove(); reject(err); return; }\n\
-      setTimeout(() => {\n\
-        const value = ta.value;\n\
-        ta.remove();\n\
-        resolve(value || null);\n\
-      }, 50);\n\
-    }, 0);\n\
-  });\n\
-\n\
-  const io = {\n\
-    save: (data, filename = 'download.bin', type = 'application/octet-stream') => {\n\
-      const blob = data instanceof Blob ? data : new Blob([data], { type });\n\
-      triggerDownload(blob, filename);\n\
-    },\n\
-\n\
-    saveJson: (data, filename = 'data.json', space = 2) => {\n\
-      const blob = new Blob([JSON.stringify(data, null, space)], { type: 'application/json' });\n\
-      triggerDownload(blob, filename);\n\
-    },\n\
-\n\
-    saveZip: async (files, filename = 'archive.zip') => {\n\
-      const JSZip = await loadZip();\n\
-      const zip = new JSZip();\n\
-\n\
-      for (const { path, data } of files) zip.file(path, data);\n\
-      triggerDownload(await zip.generateAsync({ type: 'blob' }), filename);\n\
-    },\n\
-\n\
-    copy: (text) => window.copy.text(text),\n\
-\n\
-    paste: async () => {\n\
-      cancelClick();\n\
-      if (!document.hasFocus()) {\n\
-        console.log(\"%c🖱️ Click the page document to paste...\", \"color: orange; font-weight: bold;\");\n\
-        return afterClick(() => io.paste());\n\
-      }\n\
-\n\
-      if (navigator.clipboard?.readText && window.isSecureContext) {\n\
-        try {\n\
-          const text = await navigator.clipboard.readText();\n\
-          console.log(\"%c✅ Pasted via Navigator API\", \"color: green; font-weight: bold;\");\n\
-          return text;\n\
-        } catch (err) {}\n\
-      }\n\
-\n\
-      const text = await fallbackPaste();\n\
-      if (text != null) {\n\
-        console.log(\"%c✅ Pasted via Legacy DOM\", \"color: green; font-weight: bold;\");\n\
-        return text;\n\
-      }\n\
-\n\
-      console.error(\"❌ Paste failed.\");\n\
-      throw new Error('Paste unavailable in this context');\n\
-    },\n\
-\n\
-    // EVERY FLAVOR ON THE CLIPBOARD, the async sibling of paste(). paste()\n\
-    // resolves to a string because readText() does, so a caller reaching for\n\
-    // the clipboard through a button could never see that one copy out of a\n\
-    // spreadsheet carries the cells, an HTML table, and a picture of the range\n\
-    // at once. A paste EVENT has always carried all three; only this path was\n\
-    // narrow, which is why a keyboard paste and a button paste behaved\n\
-    // differently for the same clipboard.\n\
-    //\n\
-    // Returns [{ kind: 'text'|'blob', type, text?, blob?, size }]. Falls back\n\
-    // to a single text/plain entry wherever read() is unavailable or refused,\n\
-    // so a caller never has to ask which path it got.\n\
-    pasteItems: async () => {\n\
-      cancelClick();\n\
-      if (navigator.clipboard?.read && window.isSecureContext) {\n\
-        try {\n\
-          const items = await navigator.clipboard.read();\n\
-          const out = [];\n\
-          for (const item of items) {\n\
-            for (const type of item.types) {\n\
-              try {\n\
-                const blob = await item.getType(type);\n\
-                if (/^text\\//.test(type) || type === 'application/json') {\n\
-                  const text = await blob.text();\n\
-                  if (text) out.push({ kind: 'text', type, text, size: text.length });\n\
-                } else {\n\
-                  out.push({ kind: 'blob', type, blob, size: blob.size });\n\
-                }\n\
-              } catch {}\n\
-            }\n\
-          }\n\
-          if (out.length) return out;\n\
-        } catch (err) {}\n\
-      }\n\
-      const text = await io.paste();\n\
-      return text ? [{ kind: 'text', type: 'text/plain', text, size: text.length }] : [];\n\
-    }\n\
-  };\n\
-\n\
-  window.io = io;\n\
-})();\n\
-",
   "lib/kits/src-doc.js": "// A RENDERED VIEW OF A SOURCE FILE SAYS SO, AND SAYS WHICH FILE.\n\
 //\n\
 // That is the whole of this kit, and it is deliberately the whole: what the\n\
@@ -23731,9 +23303,6 @@ if (boot) {\n\
   // nothing but hex would read as one too, which costs it the pencil only.\n\
   const SHA_REF = /^[0-9a-f]{7,40}$/i;\n\
   const editableRef = (ref) => !!ref && !SHA_REF.test(ref);\n\
-  const slugify = (s) => (window.mdDoc && window.mdDoc._slugify)\n\
-    ? window.mdDoc._slugify(s)\n\
-    : String(s || '').trim().toLowerCase().replace(/[^\\w\\- ]+/g, '').replace(/\\s+/g, '-');\n\
   const token = () => {\n\
     try { return (window.ghAuth && window.ghAuth.resolve && window.ghAuth.resolve()) || ''; }\n\
     catch { return ''; }\n\
@@ -23759,8 +23328,11 @@ if (boot) {\n\
   // character, so the blank lines that separate it from the next heading are\n\
   // outside the range and survive; `next` is trimmed at the end to match. An\n\
   // emptied section takes its trailing gap with it rather than leaving a hole.\n\
+  // The editor works in LF; what is written takes the file's own line ends.\n\
+  const lf = (s) => String(s ?? '').replace(/\\r\\n/g, '\\n');\n\
+  const asIn = (file, s) => /\\r\\n/.test(file) ? lf(s).replace(/\\n/g, '\\r\\n') : s;\n\
   function splice(text, a, b, next) {\n\
-    const n = String(next ?? '').replace(/\\s+$/, '');\n\
+    const n = asIn(text, String(next ?? '').replace(/\\s+$/, ''));\n\
     if (!n) return text.slice(0, a) + text.slice(b).replace(/^\\s+/, '');\n\
     return text.slice(0, a) + n + text.slice(b);\n\
   }\n\
@@ -23768,12 +23340,14 @@ if (boot) {\n\
   const place = (full, at, sec, next) => splice(full, at + sec.start, at + sec.end, next);\n\
 \n\
   // The file moved since it was read: put the edit where the section's original\n\
-  // text now is, if that text is still there and nowhere else.\n\
+  // text now is, if that text is still there, as whole lines, and nowhere else.\n\
   function rebase(current, sec, next) {\n\
-    const raw = sec.raw;\n\
-    const i = current.indexOf(raw);\n\
-    if (i < 0) return { conflict: 'changed' };\n\
-    if (current.indexOf(raw, i + 1) >= 0) return { conflict: 'ambiguous' };\n\
+    const raw = asIn(current, sec.raw), at = [];\n\
+    for (let i = current.indexOf(raw); i >= 0; i = current.indexOf(raw, i + 1)) {\n\
+      if ((!i || current[i - 1] === '\\n') && /^[ \\t]*(?:\\r?\\n|$)/.test(current.slice(i + raw.length))) at.push(i);\n\
+    }\n\
+    if (at.length !== 1) return { conflict: at.length ? 'ambiguous' : 'changed' };\n\
+    const [i] = at;\n\
     return { text: splice(current, i, i + raw.length, next) };\n\
   }\n\
 \n\
@@ -23794,10 +23368,10 @@ if (boot) {\n\
   // moved is not new, and a check that fired on reordering would be noise.\n\
   function addedLines(before, next) {\n\
     const pool = new Map();\n\
-    for (const l of String(before ?? '').split('\\n')) pool.set(l, (pool.get(l) || 0) + 1);\n\
+    for (const l of lf(before).split('\\n')) pool.set(l, (pool.get(l) || 0) + 1);\n\
     const out = [];\n\
     let fence = false;\n\
-    String(next ?? '').split('\\n').forEach((l, i) => {\n\
+    lf(next).split('\\n').forEach((l, i) => {\n\
       const isFence = /^\\s{0,3}(```|~~~)/.test(l);\n\
       const left = pool.get(l) || 0;\n\
       if (left) pool.set(l, left - 1);\n\
@@ -23831,8 +23405,9 @@ if (boot) {\n\
         out.push({ id: 'level', level: 'warn', at: [0],\n\
                    text: 'Heading level ' + '#'.repeat(was.depth) + ' becomes ' + '#'.repeat(now.depth) });\n\
       }\n\
-      const from = slugify(was.title), to = slugify(now.title);\n\
-      if (from !== to) {\n\
+      const slugOf = (t) => window.mdDoc.split(t)[0]?.slug || '';\n\
+      const from = sec.slug, to = slugOf(next);\n\
+      if (slugOf(before) !== to) {\n\
         out.push({ id: 'anchor', level: 'warn', slug: from, at: [0],\n\
                    text: 'Anchor #' + from + ' becomes #' + to });\n\
         const n = o.body ? countAnchor(o.body, from) : 0;\n\
@@ -23873,30 +23448,7 @@ if (boot) {\n\
   // underscores and `_Generated` has no word boundary before the G.\n\
   const GEN_MARK = /(?<![a-z])generated(?![a-z])[^\\n]{0,200}?do not (?:hand[- ]?)?edit|do not (?:hand[- ]?)?edit[^\\n]{0,200}?(?<![a-z])generated(?![a-z])/i;\n\
 \n\
-  function parseCsv(text) {\n\
-    const rows = []; let row = [], cell = '', q = false;\n\
-    const s = String(text ?? '');\n\
-    for (let i = 0; i < s.length; i++) {\n\
-      const c = s[i];\n\
-      if (q) {\n\
-        if (c === '\"' && s[i + 1] === '\"') { cell += '\"'; i++; }\n\
-        else if (c === '\"') q = false;\n\
-        else cell += c;\n\
-      } else if (c === '\"') q = true;\n\
-      else if (c === ',') { row.push(cell); cell = ''; }\n\
-      else if (c === '\\n' || c === '\\r') {\n\
-        if (c === '\\r' && s[i + 1] === '\\n') i++;\n\
-        row.push(cell); cell = '';\n\
-        if (row.length > 1 || row[0]) rows.push(row);\n\
-        row = [];\n\
-      } else cell += c;\n\
-    }\n\
-    if (cell || row.length) { row.push(cell); rows.push(row); }\n\
-    const [head, ...body] = rows;\n\
-    return head ? body.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? '']))) : [];\n\
-  }\n\
-\n\
-  const list = (s) => String(s || '').split(';').map(x => x.trim()).filter(Boolean);\n\
+  const list = (s) => window.Csv.list(s);\n\
 \n\
   // A rule's source or output, against a path. `*.md` (no slash) is any file by that\n\
   // name pattern anywhere; a glob with a slash is matched whole; anything else\n\
@@ -23979,11 +23531,6 @@ if (boot) {\n\
   const icon = (name, cls = '') => el('i', { class: 'ph ' + name + ' ' + cls });\n\
   const spin = () => el('span', { class: 'loading loading-spinner loading-xs' });\n\
 \n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
-\n\
   // The section's rendered nodes: its heading and everything after it up to\n\
   // the next heading of the same or higher rank, so a subsection travels with\n\
   // its parent the way split() counts it.\n\
@@ -24006,30 +23553,37 @@ if (boot) {\n\
     drop(k) { try { localStorage.removeItem(k); } catch { /* private mode */ } },\n\
   };\n\
 \n\
-  // Per repo@ref: the repository's metadata and its commit rules, read once.\n\
+  const job = (name, fn, cause = 'tap') => (window.__job ? window.__job(name, { cause }, fn) : fn());\n\
+\n\
+  // Per repo@ref: the repository's metadata and its commit rules, read once for\n\
+  // a token. A read that failed is not kept: `unread` says why, and the next\n\
+  // pencil asks again. A repository without the rules file has none.\n\
   const cache = new Map();\n\
+  window.addEventListener?.('web-tools:token-changed', () => cache.clear());\n\
   function preflight(addr) {\n\
     const key = addr.repo + '@' + addr.ref;\n\
-    if (!cache.has(key)) {\n\
+    if (!cache.has(key)) cache.set(key, job('Check what an edit may change', async () => {\n\
       const G = client(addr.repo, addr.ref);\n\
-      cache.set(key, Promise.all([\n\
-        G.req('').catch(() => null),\n\
-        G.get('docs/commit-rules.csv', { ref: addr.ref }).then(r => parseCsv(r.text)).catch(() => null),\n\
-      ]).then(([meta, rules]) => ({ meta, rules })));\n\
-    }\n\
+      if (!window.Csv) await ghRef.load('kits/csv.js');\n\
+      const { got: [meta = null, rules = null], unread } = await window.GH.readEach(['repository', 'docs/commit-rules.csv'],\n\
+        (id) => id === 'repository' ? G.req('')\n\
+          : window.GH.found(G.get(id, { ref: addr.ref })).then(r => r ? window.Csv.rows(r.text) : []),\n\
+        { where: 'kits/md-edit.js' });\n\
+      if (unread.length) cache.delete(key);\n\
+      return { meta, rules, unread };\n\
+    }));\n\
     return cache.get(key);\n\
   }\n\
 \n\
   function open({ sec, head, edit, rerender }) {\n\
     const loc = window.mdDoc && window.mdDoc.locate(head);\n\
     if (!loc || !loc.box || !sec) return null;\n\
-    const box = loc.box;\n\
-    let addr = loc.addr || {};\n\
+    const box = loc.box, addr = loc.addr || {};\n\
+    sec = { ...sec, raw: lf(sec.raw) };\n\
     if (box.__mdEditing) { box.__mdEditing.scrollIntoView({ block: 'start', behavior: 'smooth' }); return null; }\n\
     const body = String((box.__srcDoc && box.__srcDoc.source) ?? '');\n\
     const full = String((edit && edit.full) ?? body);\n\
     const at = offsetOf(full, body);\n\
-    const fileLine = (at > 0 ? full.slice(0, at).split('\\n').length - 1 : 0) + sec.startLine;\n\
 \n\
     // No header: the text box opens on the section's own heading line, which\n\
     // says which section this is, and the sheet names where a save goes.\n\
@@ -24060,16 +23614,36 @@ if (boot) {\n\
     const letGo = () => document.querySelectorAll('[data-md-edit-hold]').forEach(n => n.remove());\n\
 \n\
     if (at < 0) { letGo(); refuse('This view is not the file as stored, so it cannot be saved back'); return panel; }\n\
-    if (!editableRef(addr.ref) && !addr.branch) { letGo(); refuse('Pinned to a commit: open the branch to edit'); return panel; }\n\
+    if (!editableRef(addr.ref)) { letGo(); refuse('Pinned to a commit: open the branch to edit'); return panel; }\n\
 \n\
-    const proceed = () => preflight(addr).then(({ meta, rules }) => {\n\
+    const button = (text, click, cls = '') => el('button', { type: 'button', class: 'btn btn-sm ' + cls, text, on: { click } });\n\
+    const proceed = () => preflight(addr).then(({ meta, rules, unread }) => {\n\
       if (!panel.isConnected) return;\n\
       if (meta && meta.permissions && meta.permissions.push === false) {\n\
         letGo(); refuse('No write access to ' + addr.repo); return;\n\
       }\n\
       const gen = generated(full, addr.path, rules);\n\
       if (gen) { letGo(); refuse('Generated file. ' + gen.why); return; }\n\
-      mount({ sec, addr, full, at, body, fileLine, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
+      const write = () => {\n\
+        content.replaceChildren(spin());\n\
+        mount({ sec, addr, full, at, body, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
+      };\n\
+      // A draft written over an older text of this section is not laid over the\n\
+      // new one: it is kept beside it until the reader lets it go.\n\
+      const older = () => {\n\
+        const key = draftKey(addr, sec), aside = key + ':earlier', saved = drafts.get(key);\n\
+        if (saved && saved.base !== sec.raw && saved.raw !== sec.raw) { drafts.put(aside, saved); drafts.drop(key); }\n\
+        const kept = drafts.get(aside);\n\
+        if (!kept) return write();\n\
+        letGo();\n\
+        const copy = button('Copy it', async () => { copy.textContent = await window.copy.text(kept.raw) ? 'Copied' : 'Not copied'; });\n\
+        say('ph-clock-counter-clockwise', 'A draft of an earlier version of this section is kept', copy,\n\
+          button('Discard it', () => { drafts.drop(aside); write(); }), button('Edit the current text', write, 'btn-primary'));\n\
+      };\n\
+      if (!unread.length) return older();\n\
+      letGo();\n\
+      say('ph-warning', window.GH.leftOut(unread).text + ', so a generated file or a repository you cannot write to would not be refused here',\n\
+        button('Try again', () => { content.replaceChildren(spin()); proceed(); }), button('Edit anyway', older));\n\
     });\n\
 \n\
     // NO TOKEN ASKS FOR ONE rather than hiding the pencil, and carries on by\n\
@@ -24154,18 +23728,14 @@ if (boot) {\n\
   // so Changes and Preview are one typography and switching between them does\n\
   // not move the type (17 px against 14 px on a phone, found by the studio\n\
   // variant). A mark over nothing but whitespace is the newline between two\n\
-  // blocks and draws as a sliver on a line of its own, so it goes.\n\
+  // blocks and draws as a sliver on a line of its own, so it goes. Throws where\n\
+  // md-diff did not load, since an unmarked text reads as \"nothing changed\".\n\
   async function changesInto(host, before, next) {\n\
-    let marked = false;\n\
-    try {\n\
-      await needMdDiff();\n\
-      await window.mdDiff.needDiff();\n\
-      const was = preview(el('div'), before);\n\
-      preview(host, next);\n\
-      window.mdDiff.mark(host, window.mdDiff.runs(was.textContent, host.textContent));\n\
-      marked = true;\n\
-    } catch { /* no md-diff: the clean reading is the floor */ }\n\
-    if (!marked) preview(host, next);\n\
+    await needMdDiff();\n\
+    await window.mdDiff.needDiff();\n\
+    const was = preview(el('div'), before);\n\
+    preview(host, next);\n\
+    window.mdDiff.mark(host, window.mdDiff.runs(was.textContent, host.textContent));\n\
     for (const n of host.querySelectorAll('ins, del')) {\n\
       if (n.textContent.trim()) continue;\n\
       if (n.tagName === 'DEL') n.remove(); else n.replaceWith(...n.childNodes);\n\
@@ -24175,7 +23745,7 @@ if (boot) {\n\
 \n\
   // Markdown formatting on a text box's selection. insertText keeps the\n\
   // browser's own undo; setRangeText is the fallback where it is refused.\n\
-  function format(ta, kind, o = {}) {\n\
+  function format(ta, kind) {\n\
     const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, sel = v.slice(a, b);\n\
     const put = (text, from, to, s0, s1) => {\n\
       ta.focus();\n\
@@ -24187,17 +23757,7 @@ if (boot) {\n\
     const wrap = (l, r, ph) => { const t = sel || ph; put(l + t + r, a, b, l.length, l.length + t.length); };\n\
     if (kind === 'bold') return wrap('**', '**', 'bold text');\n\
     if (kind === 'italic') return wrap('_', '_', 'italic text');\n\
-    if (kind === 'code') return wrap('`', '`', 'code');\n\
     if (kind === 'link') { const t = sel || 'link text'; return put('[' + t + '](url)', a, b, t.length + 3, t.length + 6); }\n\
-    const pre = { heading: '#'.repeat(Math.min(6, (o.depth || 2) + 1)) + ' ', list: '- ', numbered: '1. ', quote: '> ' }[kind];\n\
-    if (!pre) return;\n\
-    const ls = v.lastIndexOf('\\n', a - 1) + 1;\n\
-    const nl = v.indexOf('\\n', Math.max(a, b - 1));\n\
-    const le = nl < 0 ? v.length : nl;\n\
-    const lines = v.slice(ls, le).split('\\n');\n\
-    const on = lines.every(l => l.startsWith(pre));\n\
-    const out = lines.map(l => on ? l.slice(pre.length) : pre + l).join('\\n');\n\
-    put(out, ls, le, 0, out.length);\n\
   }\n\
 \n\
   // The switch between the two editors, shown only while comparing.\n\
@@ -24274,7 +23834,7 @@ if (boot) {\n\
     const bodyAfter = (text) => place(s.body, 0, sec, text);\n\
     const api = {\n\
       name: V === BASIC ? 'basic' : name,\n\
-      sec, addr, title: sec.title, depth: sec.depth, fileLine: s.fileLine,\n\
+      sec, addr, title: sec.title, depth: sec.depth, fileLine: sec.startLine,\n\
       original: sec.raw, initial, restored, panel, content,\n\
       // A phone, by its pointer or its width: where an editor should take the\n\
       // whole screen and keep its controls above the keyboard.\n\
@@ -24286,13 +23846,13 @@ if (boot) {\n\
           else drafts.put(key, { raw: text, base: sec.raw, at: Date.now() });\n\
         }, 400);\n\
       },\n\
-      check: (text) => checks(sec, text, { body: bodyAfter(text), line: s.fileLine }),\n\
+      check: (text) => checks(sec, text, { body: bodyAfter(text), line: sec.startLine }),\n\
       // The network checks, settled: resolves to the rows they end on.\n\
       checkAsync: (text) => Promise.all(asyncJobs(s, text, bodyAfter(text), api.check(text)).map(j => j.done)),\n\
       changed: (text) => changedLines(sec.raw, text),\n\
       preview: (host, text) => preview(host, text),\n\
       changes: (host, text) => changesInto(host, sec.raw, text),\n\
-      format: (ta, kind) => format(ta, kind, { depth: sec.depth }),\n\
+      format,\n\
       publish: () => publishSheet(s, handle, api),\n\
       // Cancel, after a second tap when there is anything to lose. The draft\n\
       // goes with a deliberate discard; it stays when the page simply closes.\n\
@@ -24305,7 +23865,7 @@ if (boot) {\n\
         button.classList.add('text-error');\n\
         setTimeout(() => { delete button.dataset.armed; button.innerHTML = label; button.classList.remove('text-error'); }, 3000);\n\
       },\n\
-      cancel: () => { if (handle) handle.unmount(); drafts.drop(key); close(); },\n\
+      cancel: () => { clearTimeout(t); if (handle) handle.unmount(); drafts.drop(key); close(); },\n\
       compareSwitch: () => query('editor') == null ? null : switcher(api.name, async (to) => {\n\
         const text = handle.text();\n\
         handle.unmount();\n\
@@ -24317,7 +23877,7 @@ if (boot) {\n\
     content.replaceChildren();\n\
     const free = capZoom();\n\
     const v = V.mount(api) || { text: () => sec.raw, unmount() {} };\n\
-    handle = { text: () => v.text(), unmount() { free(); v.unmount(); } };\n\
+    handle = { text: () => v.text(), unmount() { clearTimeout(t); free(); v.unmount(); } };\n\
     s.handle = handle;\n\
   }\n\
 \n\
@@ -24338,7 +23898,7 @@ if (boot) {\n\
     if (document.querySelector('dialog[data-md-edit-sheet]')) return;\n\
     const next = handle.text();\n\
     const newBody = place(s.body, 0, sec, next);\n\
-    const found = checks(sec, next, { body: newBody, line: s.fileLine });\n\
+    const found = checks(sec, next, { body: newBody, line: sec.startLine });\n\
     const same = found.some(c => c.id === 'same');\n\
     const delta = changedLines(sec.raw, next);\n\
 \n\
@@ -24365,13 +23925,18 @@ if (boot) {\n\
     const copy = el('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square', 'aria-label': 'Copy for review',\n\
                                 'data-title-tip': 'Copy for review' }, icon('ph-copy'));\n\
 \n\
+    const shut = el('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square', 'aria-label': 'Close',\n\
+                                on: { click: () => dlg.close() } }, icon('ph-x'));\n\
+    // The sheet stays up while a save is out: what comes back is said in it.\n\
+    let out = false;\n\
+    const busy = (on) => { out = on; for (const b of [save, back, shut]) b.disabled = on; };\n\
+\n\
     boxEl.append(\n\
       el('div', { class: 'flex items-start gap-2' },\n\
         el('div', { class: 'min-w-0 grow' },\n\
           el('div', { class: 'font-semibold', text: 'Publish changes' }),\n\
           el('div', { class: 'font-mono text-xs opacity-60 break-all', text: addr.repo + ' · ' + addr.ref + ' · ' + addr.path })),\n\
-        el('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square', 'aria-label': 'Close',\n\
-                       on: { click: () => dlg.close() } }, icon('ph-x'))),\n\
+        shut),\n\
       el('div', { class: 'mt-3 flex items-baseline gap-2 text-sm' },\n\
         el('span', { class: 'font-medium', text: '§ ' + sec.title }),\n\
         el('span', { class: 'font-mono text-xs text-success', text: '+' + delta.added }),\n\
@@ -24385,10 +23950,11 @@ if (boot) {\n\
       el('div', { class: 'mt-3 flex items-center gap-2' }, copy, el('div', { class: 'grow' }), back, save));\n\
     dlg.append(boxEl, el('form', { method: 'dialog', class: 'modal-backdrop' }, el('button', { text: 'close' })));\n\
     document.body.append(dlg);\n\
+    for (const ev of ['cancel', 'submit']) dlg.addEventListener(ev, (e) => { if (out) e.preventDefault(); });\n\
     dlg.addEventListener('close', () => dlg.remove());\n\
     back.addEventListener('click', () => dlg.close());\n\
     copy.addEventListener('click', async () => {\n\
-      const ok = await copyText(reviewText(sec, next, addr));\n\
+      const ok = await window.copy.text(reviewText(sec, next, addr));\n\
       copy.firstElementChild.className = 'ph ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
     });\n\
 \n\
@@ -24400,29 +23966,29 @@ if (boot) {\n\
     dlg.showModal();\n\
 \n\
     save.addEventListener('click', async () => {\n\
-      save.disabled = true; back.disabled = true;\n\
+      busy(true);\n\
       status.replaceChildren(el('span', { class: 'flex items-center gap-2' }, spin(), el('span', { text: 'Publishing' })));\n\
       const message = (msg.value.trim() || ('Edit ' + addr.path)) + (desc.value.trim() ? '\\n\\n' + desc.value.trim() : '');\n\
-      let out;\n\
-      try { out = await commit(s, next, message, mode); }\n\
-      catch (e) { out = { error: e }; }\n\
-      if (out.conflict) {\n\
-        status.replaceChildren(conflictView(s, next, out));\n\
-        back.disabled = false;\n\
-        return;\n\
-      }\n\
-      if (out.error) {\n\
-        const e = out.error;\n\
+      let res;\n\
+      try { res = await job('Publish the edit', () => commit(s, next, message, mode)); }\n\
+      catch (e) { res = { error: e }; }\n\
+      busy(false);\n\
+      if (res.error) {\n\
+        const e = res.error;\n\
+        window.__note?.(e, { where: 'kits/md-edit.js', why: 'The edit to ' + addr.path + ' was not published' });\n\
         status.replaceChildren(el('span', { class: 'text-error', text:\n\
           (e.status === 403 || e.status === 404 ? 'GitHub refused the write (' + e.status + ')' : 'Publish failed') + ': ' + (e.message || e) }));\n\
-        save.disabled = false; back.disabled = false;\n\
         return;\n\
       }\n\
-      if (out.unchanged) { status.replaceChildren(el('span', { text: 'The file already says this' })); back.disabled = false; return; }\n\
-      drafts.drop(s.key);\n\
+      if (res.conflict || res.unchanged) {\n\
+        save.disabled = true;\n\
+        status.replaceChildren(res.conflict ? conflictView(s, next, res) : el('span', { text: 'The file already says this' }));\n\
+        return;\n\
+      }\n\
       dlg.close();\n\
       handle.unmount();\n\
-      await landed(s, next, out);\n\
+      drafts.drop(s.key);\n\
+      await landed(s, res);\n\
     });\n\
   }\n\
 \n\
@@ -24436,10 +24002,9 @@ if (boot) {\n\
     const links = newLinks(sec.raw, next);\n\
     if (links.length) {\n\
       const row = { id: 'links', level: 'wait', text: 'Checking ' + links.length + (links.length === 1 ? ' new link' : ' new links') };\n\
-      jobs.push({ row, done: (async () => {\n\
+      jobs.push({ row, done: job('Check the new links', async () => {\n\
         const slugs = new Set((window.mdDoc.split(newBody) || []).map(x => x.slug));\n\
-        const head = (await G.req('commits?sha=' + encodeURIComponent(addr.ref) + '&per_page=1'))[0];\n\
-        const tree = await G.req('git/trees/' + head.commit.tree.sha + '?recursive=1');\n\
+        const tree = await G.req('git/trees/' + encodeURIComponent(addr.ref) + '?recursive=1');\n\
         const paths = new Set((tree.tree || []).map(t => t.path));\n\
         const missing = links.filter(h => {\n\
           const tgt = window.mdDoc.repoPath(addr.path, h);\n\
@@ -24447,10 +24012,12 @@ if (boot) {\n\
           if (tgt.path === addr.path && tgt.hash) return !slugs.has(tgt.hash.slice(1));\n\
           return !paths.has(tgt.path);\n\
         });\n\
-        return Object.assign(row, missing.length\n\
-          ? { level: 'warn', text: 'Nothing at ' + missing.join(', '), targets: missing }\n\
-          : { level: 'ok', text: tree.truncated ? 'New links: the tree was too large to check them all' : 'New links resolve' });\n\
-      })().catch(() => Object.assign(row, { level: 'info', text: 'Could not check the new links' })) });\n\
+        // Past the point where GitHub cut the list, a path not in it may exist.\n\
+        const sure = missing.filter(h => !tree.truncated || window.mdDoc.repoPath(addr.path, h).path === addr.path);\n\
+        return Object.assign(row, sure.length ? { level: 'warn', text: 'Nothing at ' + sure.join(', '), targets: sure }\n\
+          : missing.length ? { level: 'info', text: 'Not checked, since the list of files was cut short: ' + missing.join(', ') }\n\
+          : { level: 'ok', text: 'New links resolve' });\n\
+      }).catch(() => Object.assign(row, { level: 'info', text: 'Could not check the new links' })) });\n\
     }\n\
     // The candidates come from the content index (kits/content-index.js):\n\
     // Markdown files at the default branch holding both the file's name and\n\
@@ -24460,7 +24027,7 @@ if (boot) {\n\
     const renamed = (found || []).find(r => r.id === 'anchor');\n\
     if (renamed) {\n\
       const row = { id: 'anchor-elsewhere', level: 'wait', text: 'Looking for links to #' + renamed.slug + ' in other files' };\n\
-      jobs.push({ row, done: (async () => {\n\
+      jobs.push({ row, done: job('Look for links to a renamed heading', async () => {\n\
         const base = addr.path.split('/').pop();\n\
         // Literal paths: the build reads gh.load calls to know what to bundle.\n\
         if (!window.SessionIndex) await window.gh.load('kits/session-index.js');\n\
@@ -24471,17 +24038,13 @@ if (boot) {\n\
         // Markdown file links a heading this way.\n\
         const res = await window.EstateSearch.contents({ q: base + ' ' + renamed.slug, repos: [addr.repo], registry, token: token(), kinds: ['md'] });\n\
         if (!res.indexed || res.missing.length || res.unread.length) throw new Error('not indexed');\n\
-        const hits = res.hits.map(h => h.path).filter(p => p !== addr.path).slice(0, 8);\n\
         const re = new RegExp(escRe(base) + '#' + escRe(renamed.slug) + '(?![\\\\w-])');\n\
-        const from = [];\n\
-        for (const p of hits) {\n\
-          const t = await G.get(p, { ref: addr.ref }).then(r => r.text).catch(() => '');\n\
-          if (re.test(t)) from.push(p);\n\
-        }\n\
-        return Object.assign(row, from.length\n\
-          ? { level: 'warn', text: 'Linked from ' + from.join(', ') }\n\
-          : { level: 'ok', text: 'No other file found linking to #' + renamed.slug });\n\
-      })().catch(() => Object.assign(row, { level: 'info', text: 'Could not search other files for #' + renamed.slug })) });\n\
+        const { got, unread } = await window.GH.readEach(res.hits.map(h => h.path).filter(p => p !== addr.path),\n\
+          async (p) => re.test((await G.get(p, { ref: addr.ref })).text) && p, { where: 'kits/md-edit.js' });\n\
+        const from = got.filter(Boolean), also = unread.length ? '; ' + window.GH.leftOut(unread, 'file').text : '';\n\
+        return Object.assign(row, from.length ? { level: 'warn', text: 'Linked from ' + from.join(', ') + also }\n\
+          : { level: also ? 'info' : 'ok', text: 'No other file found linking to #' + renamed.slug + also });\n\
+      }).catch(() => Object.assign(row, { level: 'info', text: 'Could not search other files for #' + renamed.slug })) });\n\
     }\n\
     return jobs;\n\
   }\n\
@@ -24490,7 +24053,10 @@ if (boot) {\n\
     const { addr } = s;\n\
     const url = hub() ? hub().blob(addr.repo, addr.ref, addr.path) : '#';\n\
     const copyMine = el('button', { type: 'button', class: 'btn btn-sm' }, icon('ph-copy'), el('span', { text: 'Copy my section' }));\n\
-    copyMine.addEventListener('click', async () => { await copyText(next); copyMine.firstElementChild.className = 'ph ph-check text-success'; });\n\
+    copyMine.addEventListener('click', async () => {\n\
+      const ok = await window.copy.text(next);\n\
+      copyMine.firstElementChild.className = 'ph ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
+    });\n\
     return el('div', { class: 'rounded-box border border-warning/40 bg-warning/10 p-2' },\n\
       el('div', { class: 'flex items-start gap-2' }, icon('ph-git-diff', 'text-warning mt-0.5'),\n\
         el('span', { text: out.conflict === 'busy'\n\
@@ -24506,19 +24072,13 @@ if (boot) {\n\
     const { sec, addr, full, at } = s;\n\
     await needStore();\n\
     const G = client(addr.repo, addr.ref);\n\
+    if (mode === 'pr') await needTransfer();\n\
     let target = G, branch = null;\n\
-    if (mode === 'pr') {\n\
-      await needTransfer();\n\
-      const stamp = new Date().toISOString().slice(0, 16).replace(/\\D/g, '');\n\
-      branch = 'edit/' + addr.path.split('/').pop().replace(/\\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + stamp;\n\
-      await G.createRef(branch, addr.ref);\n\
-      target = client(addr.repo, branch);\n\
-    }\n\
     for (let round = 0; round < 3; round++) {\n\
       // Read where the edit started, not on a branch made a moment ago: a new\n\
       // branch is the same tree, and a read of it can be answered by a replica\n\
-      // that has not heard of it yet.\n\
-      const cur = await G.get(addr.path, { ...FRESH(), ref: addr.ref });\n\
+      // that has not heard of it yet. A second round is the branch's own.\n\
+      const cur = await G.get(addr.path, { ...FRESH(), ref: branch || addr.ref });\n\
       let text, merged = false;\n\
       if (cur.text === full) text = place(full, at, sec, next);\n\
       else {\n\
@@ -24527,21 +24087,34 @@ if (boot) {\n\
         text = r.text; merged = true;\n\
       }\n\
       if (text === cur.text) return { unchanged: true };\n\
-      try {\n\
-        const res = await target.save(addr.path, text, message, { sha: cur.sha, strict: true });\n\
-        let pr = null;\n\
-        if (branch) {\n\
-          pr = await target.createPull({ title: message, head: branch, base: addr.ref,\n\
-            body: (window.mdDoc.reference(sec, addr)[0] || '') + '\\n\\nEdited in Web Tools.' });\n\
-        } else {\n\
-          // Refresh the browser's cached copy of this URL, so the next plain\n\
-          // read of the file (another view, a re-open) is not a minute stale.\n\
-          G.get(addr.path, { ref: addr.ref, cache: 'reload' }).catch(() => {});\n\
-        }\n\
-        return { res, text, merged, branch, pr };\n\
-      } catch (e) {\n\
+      if (mode === 'pr' && !branch) {\n\
+        const stamp = new Date().toISOString().slice(0, 19).replace(/\\D/g, '');\n\
+        branch = 'edit/' + addr.path.split('/').pop().replace(/\\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + stamp;\n\
+        await G.createRef(branch, addr.ref);\n\
+        target = client(addr.repo, branch);\n\
+      }\n\
+      let res;\n\
+      try { res = await target.save(addr.path, text, message, { sha: cur.sha, strict: true }); }\n\
+      catch (e) {\n\
         if (e.status === 409 || e.status === 422) continue;\n\
         throw e;\n\
+      }\n\
+      if (!branch) {\n\
+        // Refresh the browser's cached copy of this URL, so the next plain\n\
+        // read of the file (another view, a re-open) is not a minute stale.\n\
+        G.get(addr.path, { ref: addr.ref, cache: 'reload' }).catch(() => {});\n\
+        return { res, text, merged, branch, pr: null };\n\
+      }\n\
+      // The commit stands whatever the pull request says. GitHub takes 256\n\
+      // characters of title; the rest of the message goes in the body.\n\
+      const [title, ...rest] = message.split('\\n');\n\
+      try {\n\
+        const pr = await target.createPull({ title: title.slice(0, 256), head: branch, base: addr.ref,\n\
+          body: [rest.join('\\n').trim(), window.mdDoc.reference(sec, addr)[0], 'Edited in Web Tools.'].filter(Boolean).join('\\n\\n') });\n\
+        return { res, text, merged, branch, pr };\n\
+      } catch (e) {\n\
+        window.__note?.(e, { where: 'kits/md-edit.js', why: 'The edit is on ' + branch + ', with no pull request' });\n\
+        return { res, text, merged, branch, pr: null, prError: e.message || String(e) };\n\
       }\n\
     }\n\
     return { conflict: 'busy' };\n\
@@ -24549,19 +24122,18 @@ if (boot) {\n\
 \n\
   // ── After the save ────────────────────────────────────────────────────────\n\
 \n\
-  async function landed(s, next, out) {\n\
+  async function landed(s, out) {\n\
     const { sec, addr, at, edit, rerender, close } = s;\n\
     close();\n\
     if (edit && !out.branch) edit.full = out.text;\n\
-    const FM = /^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n/;\n\
-    const newBody = at > 0 ? out.text.replace(FM, '') : out.text;\n\
+    const newBody = at > 0 ? window.mdDoc.withoutFront(out.text) : out.text;\n\
     let shown = false;\n\
     if (edit && typeof edit.onSaved === 'function' && !out.branch) {\n\
       try { shown = !!(await edit.onSaved(out.text, { sha: out.res.content.sha, commit: out.res.commit })); }\n\
       catch { shown = false; }\n\
     }\n\
     if (!shown && !out.branch && typeof rerender === 'function') rerender(newBody);\n\
-    const slug = slugify(heading(next)?.title || sec.title);\n\
+    const slug = (window.mdDoc.split(newBody)[sec.index] || sec).slug;\n\
     setTimeout(() => {\n\
       const h = document.getElementById(slug);\n\
       if (h) h.scrollIntoView({ block: 'start' });\n\
@@ -24599,10 +24171,12 @@ if (boot) {\n\
     const row = (lvl, ...kids) => el('li', { class: 'flex items-start gap-2' },\n\
       lvl === 'wait' ? spin() : icon((CHECK_ICON[lvl] || CHECK_ICON.info)[0], (CHECK_ICON[lvl] || CHECK_ICON.info)[1] + ' mt-0.5'),\n\
       el('span', {}, ...kids));\n\
-    const state = { checks: null, repair: null, repairChecks: null };\n\
+    const state = { checks: null, repair: null, repairChecks: null, over: false };\n\
     const checksRow = (sum, at, of = 'Checks') => {\n\
       const href = hub() ? hub().commit(addr.repo, at) : '#';\n\
-      if (!sum || sum.state === 'pending') return row('wait', 'Waiting for ' + of.toLowerCase());\n\
+      if (state.over && sum?.state === 'error') return row('warn', link(href, 'Could not read the ' + of.toLowerCase()), ': ' + sum.why);\n\
+      if (state.over && (!sum || /^(pending|running)$/.test(sum.state))) return row('info', link(href, of + ' not finished after 5 minutes'));\n\
+      if (!sum || sum.state === 'pending' || sum.state === 'error') return row('wait', 'Waiting for ' + of.toLowerCase());\n\
       if (sum.state === 'none') return row('info', of + ': none reported');\n\
       if (sum.state === 'running') return row('wait', link(href, of + ' running (' + sum.open + ' of ' + sum.total + ')'));\n\
       if (sum.state === 'failed') return row('bad', link(href, of + ' failed: ' + sum.names.join(', ')));\n\
@@ -24611,6 +24185,7 @@ if (boot) {\n\
     const paint = () => {\n\
       const kids = [row('ok', link(out.res.commit.html_url, 'Committed ' + sha7), ' to ' + ref + (out.merged ? ', merged with a newer version' : ''))];\n\
       if (out.pr && out.pr.html_url) kids.push(row('ok', link(out.pr.html_url, 'Draft PR #' + out.pr.number)));\n\
+      if (out.prError) kids.push(row('warn', link(hub() ? hub().compare(addr.repo, addr.ref, out.branch) : '#', 'The pull request was not opened'), ': ' + out.prError));\n\
       kids.push(checksRow(state.checks, sha));\n\
       if (outputs.length) {\n\
         // The rules say what the repair MAY touch; the repair commit itself is\n\
@@ -24619,6 +24194,7 @@ if (boot) {\n\
         if (repairs) {\n\
           kids.push(state.repair\n\
             ? row('ok', link(state.repair.html_url, 'Repair ' + state.repair.sha.slice(0, 7)), ' on ' + addr.ref)\n\
+            : state.over ? row('info', 'No repair on ' + addr.ref + ' after 5 minutes, for ' + outputs.join(', '))\n\
             : row('wait', 'Repair on ' + addr.ref + ' may refresh ' + outputs.join(', ')));\n\
           if (state.repair) kids.push(checksRow(state.repairChecks, state.repair.sha, 'Repair checks'));\n\
         } else {\n\
@@ -24631,7 +24207,7 @@ if (boot) {\n\
 \n\
     const G = client(addr.repo, ref);\n\
     const runs = (at) => G.req('commits/' + at + '/check-runs?per_page=50', FRESH())\n\
-      .then(r => summarize(r && r.check_runs)).catch(() => null);\n\
+      .then(r => summarize(r && r.check_runs)).catch(e => ({ state: 'error', why: window.GH.why(e) }));\n\
     const t0 = Date.now();\n\
     const tick = async () => {\n\
       if (stopped || !card.isConnected) return;\n\
@@ -24646,19 +24222,21 @@ if (boot) {\n\
         if (hit) state.repair = { sha: hit.sha, html_url: hit.html_url };\n\
       }\n\
       if (state.repair) state.repairChecks = await runs(state.repair.sha);\n\
-      paint();\n\
       const settled = (x) => x && (x.state === 'passed' || x.state === 'failed' || x.state === 'none');\n\
       const done = settled(state.checks) && (!repairs || (state.repair && settled(state.repairChecks)));\n\
-      if (!done && age < 300_000) setTimeout(tick, age < 60_000 ? 8_000 : 15_000);\n\
+      state.over = !done && age >= 300_000;\n\
+      paint();\n\
+      if (!done && !state.over) next(age < 60_000 ? 8_000 : 15_000);\n\
     };\n\
-    setTimeout(tick, 4_000);\n\
+    const next = (ms) => setTimeout(() => job('Read the checks', tick, 'timer'), ms);\n\
+    next(4_000);\n\
   }\n\
 \n\
   window.mdEdit = {\n\
     open,\n\
     // pure, for the tests\n\
     offsetOf, splice, place, rebase, heading, checks, addedLines, newLinks,\n\
-    parseCsv, matches, generated, rulesFor, outputsOf, reviewText, summarize, editableRef,\n\
+    matches, generated, rulesFor, outputsOf, reviewText, summarize, editableRef,\n\
     REVIEW, changedLines, format, pickVariant,\n\
     _commit: commit, _asyncJobs: asyncJobs,\n\
   };\n\
@@ -24817,7 +24395,7 @@ if (boot) {\n\
 //                   Note row: \"Download  pp. 4–5  All\" rather than two rows\n\
 //                   that repeat the verb. The row itself is then not a button.\n\
 //                   since that is what an action is handed\n\
-//   depth, onTop    getters: where this deck sits in the stack\n\
+//   onTop           getter: whether this deck is the one the reader sees\n\
 //   extraEntries    getter: history entries this deck holds beyond its own,\n\
 //                   which is what lets dismiss() unwind a stack it did not build\n\
 //\n\
@@ -24843,7 +24421,7 @@ if (boot) {\n\
 // hooks and the frame variables, and docks a deck on the right from 1024px up.\n\
 //\n\
 // Opening locks background scroll and pushes a history entry, so the phone back\n\
-// button, Escape, the arrow keys and ✕ all dismiss it. That entry is what makes\n\
+// button, Escape and ✕ all dismiss it, and the arrow keys step it. That entry is what makes\n\
 // this a takeover rather than a modal: on a phone, \"back\" is what a reader\n\
 // reaches for, and a modal that ignores it leaves the page instead.\n\
 //\n\
@@ -24980,10 +24558,13 @@ if (boot) {\n\
     const r = el.getBoundingClientRect();\n\
     return r.width > 0 && r.right > 0 && r.left < (window.innerWidth || Infinity);\n\
   };\n\
+  // The step a key asks for, 0 for none: with a modifier it is the browser's\n\
+  // (Alt and Left is Back), and in a field it is the field's.\n\
+  const stepOf = e => e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || typingIn(e.target) ? 0\n\
+    : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
   function onKeyedKey(e) {\n\
-    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
-    if (!d || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;\n\
-    if (typingIn(e.target)) return;\n\
+    const d = stepOf(e);\n\
+    if (!d) return;\n\
     const top = STACK[STACK.length - 1];\n\
     let hit = null;\n\
     for (const [host, k] of KEYED) {\n\
@@ -25210,6 +24791,9 @@ if (boot) {\n\
       // way: a deck of forty file cards is flicked THROUGH, and stopping at\n\
       // every one would make that crawl. A deck of three readings is stepped.\n\
       //\n\
+      // Honoured only where every slide has one height (pages/probe-snap.html):\n\
+      // iOS overshoots a track whose slides differ, and the caller sets that.\n\
+      //\n\
       // An inline style rather than Tailwind's `snap-always`, for the reason\n\
       // md-doc's containment is inline: a class arriving in the DOM from a JS\n\
       // string exists only if the browser build happened to generate a rule for\n\
@@ -25220,7 +24804,13 @@ if (boot) {\n\
     const build = i => {\n\
       if (gone || i < 0 || i >= count || built[i]) return;\n\
       built[i] = true;\n\
-      render(i, slides[i]);\n\
+      try { render(i, slides[i]); }\n\
+      catch (e) {\n\
+        // Said in the slide, and drawn again when the reader comes back to it.\n\
+        built[i] = false;\n\
+        slides[i].replaceChildren(h('p', { class: 'p-4 text-sm text-error break-words' }, 'This slide did not draw: ' + (e?.message || e)));\n\
+        window.__note?.(e, { where: 'kits/swipe-deck.js', why: `Slide ${i + 1} did not draw` });\n\
+      }\n\
     };\n\
     // …and let go of the ones the reader has left.\n\
     //\n\
@@ -25315,27 +24905,10 @@ if (boot) {\n\
     // a nested deck's is not this one's.\n\
     const onMoved = (e) => { if (!gone && e.target === track) place(); };\n\
     track.addEventListener('animationstart', onMoved);\n\
-    // AND THE PROPERTY WAS NEVER THE PROBLEM, which took a side test to find\n\
-    // out. A guard sat here from 2026-09-17 to 2026-09-18: remember where a\n\
-    // gesture started, and when the scroll settled more than one slide away,\n\
-    // step back to one. It never worked on the device it was written for, and\n\
-    // pages/probe-snap.html said why. Five tracks of identical content, one\n\
-    // variable each, flicked by hand on iOS: the only one that snapped\n\
-    // correctly was the one whose slides were all the SAME HEIGHT. Dropping the\n\
-    // guard changed nothing. Deferring the caller's height write until the\n\
-    // scroll went quiet changed nothing. Writing it once before the drag\n\
-    // changed nothing.\n\
-    //\n\
-    // So the failure is not overshoot to be corrected, it is a scroller whose\n\
-    // box the caller keeps resizing, and the fix belongs to the caller: give\n\
-    // every slide one height. `snapStop` is the property alone again, honoured\n\
-    // where an engine honours it and free where it does not. A guard that\n\
-    // fires `go()` into a snap already in flight is two animations on one\n\
-    // scrollLeft, which is a way to make things worse, and it was buying\n\
-    // nothing.\n\
 \n\
+    // `told` is the slide last reported: a scroll reports a change, not a frame.\n\
     const listeners = [];\n\
-    let raf = 0;\n\
+    let raf = 0, told = want;\n\
     const onScroll = () => {\n\
       if (gone) return;\n\
       clearTimeout(quiet);\n\
@@ -25346,6 +24919,8 @@ if (boot) {\n\
         if (gone || blind()) return;\n\
         const a = active();\n\
         if (aim == null) want = a;\n\
+        if (a === told) return;\n\
+        told = a;\n\
         buildAround(a);\n\
         prune(a);\n\
         listeners.forEach(cb => cb(a));\n\
@@ -25358,7 +24933,8 @@ if (boot) {\n\
       const start = Math.max(0, Math.min(count - 1, o.start || 0));\n\
       buildAround(start);\n\
     });\n\
-    const offKeys = o.keys ? keys(o.keys === true ? track : o.keys, d => go((aim ?? active()) + d), () => count) : null;\n\
+    const step = d => go((aim ?? active()) + d);\n\
+    const offKeys = o.keys ? keys(o.keys === true ? track : o.keys, step, () => count) : null;\n\
     const destroy = () => {\n\
       if (gone) return;\n\
       gone = true;\n\
@@ -25377,7 +24953,7 @@ if (boot) {\n\
       slides.length = 0;\n\
       track.remove();\n\
     };\n\
-    return { track, go, active, count, onSlide: cb => gone ? 0 : listeners.push(cb), build, drop, destroy,\n\
+    return { track, go, step, active, count, onSlide: cb => gone ? 0 : listeners.push(cb), build, drop, destroy,\n\
              get builtCount(){ return built.filter(Boolean).length; } };\n\
   }\n\
 \n\
@@ -25444,6 +25020,7 @@ if (boot) {\n\
       inner.go(k, b);\n\
       if (Math.abs(track.scrollLeft - k * (track.clientWidth || 1)) < 1) { aim = null; land(to); }\n\
     };\n\
+    const step = d => go((aim ?? at) + d);\n\
     // data-sd-steps holds the track still under a horizontal pan.\n\
     let x0 = null, y0 = 0;\n\
     const onTouchStart = e => {\n\
@@ -25478,11 +25055,11 @@ if (boot) {\n\
       if (x0 == null) return;\n\
       const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;\n\
       x0 = null;\n\
-      if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy)) go((aim ?? at) + (dx < 0 ? 1 : -1));\n\
+      if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1);\n\
     };\n\
     track.addEventListener('touchend', onTouchEnd, { passive: true });\n\
     hold();\n\
-    const offKeys = o.keys ? keys(host, d => go((aim ?? at) + d), () => count) : null;\n\
+    const offKeys = o.keys ? keys(host, step, () => count) : null;\n\
     const destroy = () => {\n\
       if (gone) return;\n\
       gone = true;\n\
@@ -25498,7 +25075,7 @@ if (boot) {\n\
       shown.clear();\n\
     };\n\
     const inRange = f => i => { if (!gone && i >= 0 && i < count) f(of[i]); };\n\
-    return { track, go, active: () => at, count, onSlide: cb => gone ? 0 : listeners.push(cb), destroy,\n\
+    return { track, go, step, active: () => at, count, onSlide: cb => gone ? 0 : listeners.push(cb), destroy,\n\
              build: inRange(inner.build), drop: inRange(inner.drop),\n\
              get builtCount(){ return inner.builtCount; } };\n\
   }\n\
@@ -25533,20 +25110,35 @@ if (boot) {\n\
   // or the same tap that opened the menu closes it again.\n\
   // `under` is the header the menu hangs below: the takeover's own, or a\n\
   // linked-swiper head row (kits/linked-swiper.js) that shows a slide's chrome.\n\
+  //\n\
+  // One is open at a time: its own button closes it, and so does Escape, before\n\
+  // the deck under it takes the key.\n\
+  let openMenu = null;\n\
+  const closeMenu = () => {\n\
+    const was = openMenu?.box.isConnected ? openMenu : null;\n\
+    openMenu?.close();\n\
+    return was;\n\
+  };\n\
   function headerMenu(under, btn, rows, o2 = {}) {\n\
-    document.querySelectorAll('.sd-hdr-menu').forEach(m => m.remove());\n\
-    if (!rows || !rows.length) return;\n\
+    if (closeMenu()?.btn === btn || !rows || !rows.length) return;\n\
     // The width is the caller's: a menu of view modes wants less than one of\n\
     // file destinations, and neither is the kit's business beyond placing it.\n\
     // Which SIDE it opens from is the kit's, and is measured below.\n\
     const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n\
                                + (o2.width || 'w-52')\n\
                                + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n\
+    const away = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) close(); };\n\
+    const close = () => {\n\
+      box.remove();\n\
+      document.removeEventListener('click', away, true);\n\
+      if (openMenu?.box === box) openMenu = null;\n\
+    };\n\
+    openMenu = { box, btn, close };\n\
     for (const r of rows) {\n\
       if (r.options && r.options.length) {\n\
         const opts = r.options.map(o => {\n\
           const b = h('button', { class: 'btn btn-ghost btn-xs', 'data-title-tip': o.title || '' }, o.label || '');\n\
-          b.addEventListener('click', (e) => { e.stopPropagation(); box.remove(); if (o.onClick) o.onClick(); });\n\
+          b.addEventListener('click', (e) => { e.stopPropagation(); close(); if (o.onClick) o.onClick(); });\n\
           return b;\n\
         });\n\
         box.append(h('li', {}, h('div', { class: 'flex items-center gap-2' },\n\
@@ -25557,7 +25149,7 @@ if (boot) {\n\
       const a = h(r.href ? 'a' : 'button', { class: r.active ? 'menu-active active' : '' },\n\
         h('i', { class: 'ph ' + (r.icon || 'ph-dot') }), h('span', {}, r.label || ''));\n\
       if (r.href) { a.href = r.href; a.target = '_blank'; a.rel = 'noopener'; }\n\
-      a.addEventListener('click', () => { box.remove(); if (r.onClick) r.onClick(); });\n\
+      a.addEventListener('click', () => { close(); if (r.onClick) r.onClick(); });\n\
       box.append(h('li', {}, a));\n\
     }\n\
     // A header ACTION sits in a `display: contents` wrapper (actionWrap), which\n\
@@ -25620,13 +25212,7 @@ if (boot) {\n\
     };\n\
     place();\n\
     requestAnimationFrame(place);\n\
-    setTimeout(() => {\n\
-      const away = (e) => {\n\
-        if (box.contains(e.target) || btn.contains(e.target)) return;\n\
-        box.remove(); document.removeEventListener('click', away, true);\n\
-      };\n\
-      document.addEventListener('click', away, true);\n\
-    }, 0);\n\
+    setTimeout(() => { if (openMenu?.box === box) document.addEventListener('click', away, true); }, 0);\n\
   }\n\
 \n\
   // The fullscreen takeover: a framed panel over the page, header / track /\n\
@@ -25696,7 +25282,6 @@ if (boot) {\n\
       return true;\n\
     };\n\
     const dockAllowed = () => claimHolds(window.__deckPane);\n\
-    const canDock = dockAllowed;\n\
     const applyLock = () => {\n\
       document.documentElement.style.overflow = paneOf() === 'dock' ? prevOverflow : 'hidden';\n\
     };\n\
@@ -25714,9 +25299,6 @@ if (boot) {\n\
     // `divide-base-200`, the mechanics reference, Key Conventions 7). Painting\n\
     // the intended base-200 was then tried and rejected, and this is written\n\
     // out rather than left as a dead class so nothing \"fixes\" it back.\n\
-    //\n\
-    // Still a hit target with no paint: the element takes the click that\n\
-    // dismisses (below), which is what the desktop margin is for.\n\
     // THE FRAME IS THE HOST'S TO NARROW. `--deck-left` defaults to 0, so a page\n\
     // with nothing to say gets the whole viewport. An app with persistent\n\
     // chrome beside its content sets it to that chrome's width and the takeover\n\
@@ -25771,10 +25353,8 @@ if (boot) {\n\
     // across the sidebar, putting chrome you were still meant to be able to use\n\
     // under a card you had to dismiss.\n\
     //\n\
-    // The cost, stated because it is silent: the overlay's margin used to be\n\
-    // the click-outside-to-dismiss target and a filled frame leaves none, so ✕,\n\
-    // Escape and Back carry dismissal everywhere, as they always had to on a\n\
-    // phone. A left border, only when the frame is actually inset, keeps the\n\
+    // A filled frame leaves nothing beside it to tap, so ✕, Escape and Back\n\
+    // carry dismissal everywhere. A left border, only when the frame is actually inset, keeps the\n\
     // panel from bleeding into the chrome beside it.\n\
     // FOUR ROWS, and the second is usually empty. Each child NAMES ITS ROW\n\
     // (`row-start-*`) rather than being auto-placed, and that is not tidiness.\n\
@@ -25899,14 +25479,16 @@ if (boot) {\n\
         }\n\
         dlIcon.className = 'ph ph-download-simple text-base';\n\
       } catch (e) {\n\
-        // No toast in this kit, so the failure is said where the reader\n\
-        // looked: the glyph turns to a warning and the tip carries the reason.\n\
-        dlIcon.className = 'ph ph-warning-circle text-base text-error';\n\
-        dlBtn.dataset.titleTip = `Download failed: ${(e && e.message) || e}`;\n\
-        setTimeout(() => {\n\
-          dlIcon.className = 'ph ph-download-simple text-base';\n\
-          if (dlSrc === src) dlBtn.dataset.titleTip = dlTitle(src);\n\
-        }, 4000);\n\
+          // Said on the header's own line: a phone opens no tip on a live button.\n\
+          const why = `Download failed: ${(e && e.message) || e}`;\n\
+          window.__note?.(e, { where: 'kits/swipe-deck.js', why });\n\
+          dlIcon.className = 'ph ph-warning-circle text-base text-error';\n\
+          const line = failed = h('span', { class: 'text-error', 'data-sd-failed': '1' }, why);\n\
+          paintChrome();\n\
+          setTimeout(() => {\n\
+            dlIcon.className = 'ph ph-download-simple text-base';\n\
+            if (failed === line) { failed = null; paintChrome(); }\n\
+          }, 4000);\n\
       } finally { dlBusy = false; }\n\
     });\n\
     setDownload(o.download);\n\
@@ -25943,7 +25525,7 @@ if (boot) {\n\
     const paneIcon = h('i', { class: 'ph ph-square-split-horizontal text-base' });\n\
     const paneBtn = h('button', { class: 'btn btn-ghost btn-sm btn-circle shrink-0' }, paneIcon);\n\
     const syncPane = () => {\n\
-      if (!canDock()) { paneBtn.style.display = 'none'; return; }\n\
+      if (!dockAllowed()) { paneBtn.style.display = 'none'; return; }\n\
       const docked = paneOf() === 'dock';\n\
       paneBtn.style.display = '';\n\
       paneBtn.dataset.titleTip = docked ? 'Fill the pane' : 'Dock beside the list';\n\
@@ -26050,6 +25632,7 @@ if (boot) {\n\
       closeBtn, mark,\n\
       h('div', { class: 'min-w-0 flex-1' }, titleEl, subEl, headSlot),\n\
       h('div', { class: 'flex shrink-0 items-center gap-1' }, paneBtn, slideActs, actionWrap, dlBtn, linkBtn, pill));\n\
+    let failed = null;    // what a download said, for as long as it is shown\n\
     // The active slide's chrome, repainted on every change of slide and every\n\
     // setChrome. A separator joins the note to the caller's subtitle only when\n\
     // both have something to say. A `sub` replaces both, and a `head` hides\n\
@@ -26057,7 +25640,7 @@ if (boot) {\n\
     paintChrome = () => {\n\
       const c = chrome[deck.active()] || null;\n\
       const el = (k) => (c && c[k] instanceof Element ? c[k] : null);\n\
-      const note = el('note'), sub = el('sub'), head = el('head');\n\
+      const note = el('note'), sub = failed || el('sub'), head = failed ? null : el('head');\n\
       const sep = note && subText.textContent ? [h('span', { class: 'opacity-60' }, ' · ')] : [];\n\
       slideNote.replaceChildren(...(note ? [note, ...sep] : []));\n\
       // Moved only when they change: re-inserting a focused field drops the\n\
@@ -26077,14 +25660,14 @@ if (boot) {\n\
     // an onClick to reach it.\n\
     deck.menu = menu;\n\
 \n\
-    const circle = (icon, onClick) => {\n\
-      const b = h('button', { class: 'btn btn-circle btn-sm border-base-300 bg-base-100 shadow-none', 'aria-label': icon },\n\
+    const circle = (icon, label, onClick) => {\n\
+      const b = h('button', { class: 'btn btn-circle btn-sm border-base-300 bg-base-100 shadow-none', 'aria-label': label },\n\
         h('i', { class: `ph ${icon} text-base` }));\n\
       b.addEventListener('click', onClick);\n\
       return b;\n\
     };\n\
-    const prevB = circle('ph-arrow-left', () => deck.go(deck.active() - 1));\n\
-    const nextB = circle('ph-arrow-right', () => deck.go(deck.active() + 1));\n\
+    const prevB = circle('ph-arrow-left', 'Previous', () => deck.step(-1));\n\
+    const nextB = circle('ph-arrow-right', 'Next', () => deck.step(1));\n\
     const center = h('div', { class: 'flex items-center justify-center gap-2' });\n\
     const useDots = total <= 25;\n\
     const dots = [];\n\
@@ -26531,7 +26114,7 @@ if (boot) {\n\
       if (o.onSlide) o.onSlide(cur);\n\
     };\n\
     deck.onSlide(sync);\n\
-    sync(0);\n\
+    sync(Math.max(0, Math.min(total - 1, o.start || 0)));\n\
 \n\
     // ── Stacking ───────────────────────────────────────────────────────────\n\
     //\n\
@@ -26557,6 +26140,8 @@ if (boot) {\n\
     const onTop = () => STACK[STACK.length - 1] === handle;\n\
     const cleanup = () => {\n\
       if (closed) return; closed = true;\n\
+      const focused = overlay.contains(document.activeElement);\n\
+      closeMenu();\n\
       closeIndex(false);      // the entry is spent by whoever is unwinding us\n\
       const at = STACK.indexOf(handle);\n\
       if (at >= 0) STACK.splice(at, 1);\n\
@@ -26565,16 +26150,19 @@ if (boot) {\n\
       removeEventListener('popstate', onPop);\n\
       document.documentElement.style.overflow = prevOverflow;\n\
       paneWatch.disconnect();\n\
-      if (splitter) { splitter.destroy(); splitter = null; }\n\
-      deck.destroy();\n\
+      if (splitter) { splitter.destroy(); splitter = null; splitEl.remove(); }\n\
       // Leaving retraces the way in, so the parent is revealed rather than\n\
-      // suddenly present. The node is detached on the far side of the\n\
-      // animation, or at once when there was no animation to retrace.\n\
+      // suddenly present: the slides go with the panel, on the far side of the\n\
+      // animation, or at once when there was none to retrace.\n\
+      const end = () => { deck.destroy(); overlay.remove(); };\n\
       if (o.back && overlay.isConnected) {\n\
         overlay.style.transition = 'transform .2s cubic-bezier(.32,.72,0,1)';\n\
         overlay.style.transform = 'translateX(100%)';\n\
-        setTimeout(() => overlay.remove(), 240);\n\
-      } else overlay.remove();\n\
+        setTimeout(end, 240);\n\
+      } else end();\n\
+      // Back to the control that opened it, but not to a field, whose keyboard\n\
+      // would come up with it.\n\
+      if (focused && opener?.isConnected && !typingIn(opener)) opener.focus?.({ preventScroll: true });\n\
       dockWatch.splice(0).forEach(off => { try { off(); } catch {} });\n\
       if (o.onClose) o.onClose();\n\
     };\n\
@@ -26613,23 +26201,18 @@ if (boot) {\n\
       // swallowed rather than passed through: stepping a track the reader\n\
       // cannot see would move them somewhere the list is not showing.\n\
       if (indexOpen) { if (e.key === 'Escape') closeIndex(); return; }\n\
-      if (e.key === 'Escape') { dismiss(); return; }\n\
-      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
+      if (e.key === 'Escape') { if (!closeMenu()) dismiss(); return; }\n\
+      const d = stepOf(e);\n\
       // A step takes the key whole. Left to its default, the key also scrolls\n\
       // the scroller holding focus, which after a drill is the deck below (the\n\
       // row the reader tapped sits in its slide), so both decks moved. A key\n\
       // typed in a field stays the field's.\n\
-      if (!d || typingIn(e.target)) return;\n\
+      if (!d) return;\n\
       e.preventDefault();\n\
-      deck.go(deck.active() + d);\n\
+      deck.step(d);\n\
     };\n\
     closeBtn.addEventListener('click', dismiss);\n\
-    // THE GROUND BESIDE THE PANEL IS A DISMISS TARGET, which is what the\n\
-    // desktop margin is otherwise for: on a phone the panel is full-bleed, so\n\
-    // there is no ground to hit and this never fires. `e.target === overlay`\n\
-    // rather than a `closest` check, so a click that began inside the panel and\n\
-    // ended outside it (a drag past the edge, a text selection released on the\n\
-    // ground) does not close a deck the reader is working in.\n\
+    // For a host that gives the overlay a margin; the panel fills it otherwise.\n\
     overlay.addEventListener('click', (e) => { if (e.target === overlay && onTop()) dismiss(); });\n\
     addEventListener('popstate', onPop);\n\
     addEventListener('keydown', onKey);\n\
@@ -26641,6 +26224,15 @@ if (boot) {\n\
     history[o.replace ? 'replaceState' : 'pushState']({ __sdDeck: 1 }, '', location.href);\n\
     applyLock();\n\
     document.body.append(overlay);\n\
+    // Over the whole page it is a dialog, and takes the keyboard with it; docked,\n\
+    // the page beside it is still in use.\n\
+    const opener = document.activeElement;\n\
+    if (paneOf() !== 'dock') {\n\
+      Object.entries({ role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title || 'Deck', tabindex: '-1' })\n\
+        .forEach(([k, v]) => panel.setAttribute(k, v));\n\
+      panel.style.outline = 'none';\n\
+      if (!overlay.contains(opener)) panel.focus({ preventScroll: true });\n\
+    }\n\
     // A drilled deck SLIDES IN from the right; a root deck just appears.\n\
     //\n\
     // This is polish that stops being polish once two levels look alike. When\n\
@@ -26687,7 +26279,6 @@ if (boot) {\n\
       setSubheader: fillSub,\n\
       setLink,\n\
       setDownload,\n\
-      get depth(){ return STACK.indexOf(handle); },\n\
       get onTop(){ return onTop(); },\n\
       // Tear down without touching history. Used by dismiss() to take the\n\
       // decks above this one; a caller should use close().\n\
@@ -27032,6 +26623,90 @@ if (boot) {\n\
   window.Notes = { PATH, isLocator, KINDS, subject, kind, title, VOTES, parse, make, thread, threads, count, listItem, fromUrl, load, append, author };\n\
 })();\n\
 ",
+  "lib/kits/csv.js": "// CSV, small and shared.\n\
+//\n\
+// Third copy of this parse was the trigger: node/build/registries-load.mjs has\n\
+// the Node one, lib/kits/content-registry.js had a private one, and the Map\n\
+// view's Registries tab needed a browser one when docs/properties.json became\n\
+// docs/registries.csv and docs/properties.csv on 2026-08-16. The estate's rule\n\
+// is that the third recurrence earns a fix, so this is the fix. The Node copy\n\
+// stayed beside it until 2026-10-24; registries-load.mjs now reads this file\n\
+// through node/build/kit-shim.mjs, and csv-one-owner.test.mjs holds the line.\n\
+//\n\
+// Deliberately narrow: comma-separated, double-quote quoting with \"\" escapes,\n\
+// one record per line. Every registry that uses it keeps its prose single-line\n\
+// by construction, which is what lets the parse stay this size. A registry that\n\
+// needs embedded newlines wants a different format, not a bigger parser.\n\
+(function () {\n\
+  function parseLine(line) {\n\
+    const out = [];\n\
+    let cur = '', inQ = false;\n\
+    for (let i = 0; i < line.length; i++) {\n\
+      const ch = line[i];\n\
+      if (inQ) {\n\
+        if (ch === '\"' && line[i + 1] === '\"') { cur += '\"'; i++; }\n\
+        else if (ch === '\"') inQ = false;\n\
+        else cur += ch;\n\
+      } else if (ch === '\"') inQ = true;\n\
+      else if (ch === ',') { out.push(cur); cur = ''; }\n\
+      else cur += ch;\n\
+    }\n\
+    out.push(cur);\n\
+    return out;\n\
+  }\n\
+\n\
+  // Any CSV file's rows of cells, for showing one: a line break inside quotes\n\
+  // stays in its cell, and a leading byte order mark goes. The registries have\n\
+  // neither, and `rows` reads those.\n\
+  function cells(text) {\n\
+    const records = [];\n\
+    let open = false;\n\
+    for (const l of String(text || '').replace(/^\\uFEFF/, '').split(/\\r\\n?|\\n/)) {\n\
+      if (open) records[records.length - 1] += '\\n' + l; else records.push(l);\n\
+      if (l.split('\"').length % 2 === 0) open = !open;\n\
+    }\n\
+    return records.filter(l => l.trim()).map(parseLine);\n\
+  }\n\
+\n\
+  // One record back out, quoting the cells that need it.\n\
+  const line = cells => cells.map(v => /[\",\\r\\n]/.test(v = String(v ?? '')) ? '\"' + v.replace(/\"/g, '\"\"') + '\"' : v).join(',');\n\
+\n\
+  // Header-driven, so a column reorder upstream cannot silently shift meanings.\n\
+  function rows(text) {\n\
+    const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
+    if (!lines.length) return [];\n\
+    const head = parseLine(lines[0]).map(h => h.trim());\n\
+    return lines.slice(1).map(line => {\n\
+      const f = parseLine(line);\n\
+      return Object.fromEntries(head.map((h, i) => [h, (f[i] ?? '').trim()]));\n\
+    });\n\
+  }\n\
+\n\
+  // A blank cell means NOT ASSERTED. Where a column has to tell that from\n\
+  // \"checked, and the answer is none\", its value domain carries an explicit\n\
+  // token; list() returns [] for a blank cell, while split() retains [''].\n\
+  // Values can contain the delimiter (an assertion name did), so it is escaped\n\
+  // on the way out and honoured on the way back. Backslash escapes itself.\n\
+  // Consume each escape pair once: an escaped backslash before a semicolon\n\
+  // ends the value, while an escaped semicolon stays inside the value.\n\
+  const split = (s) => {\n\
+    const text = String(s), out = [];\n\
+    let cur = '';\n\
+    for (let i = 0; i < text.length; i++) {\n\
+      const ch = text[i];\n\
+      if (ch === '\\\\' && (text[i + 1] === '\\\\' || text[i + 1] === ';')) cur += text[++i];\n\
+      else if (ch === ';') { out.push(cur); cur = ''; }\n\
+      else cur += ch;\n\
+    }\n\
+    out.push(cur);\n\
+    return out;\n\
+  };\n\
+  const join = (xs) => xs.map(x => String(x).replace(/\\\\/g, '\\\\\\\\').replace(/;/g, '\\\\;')).join(';');\n\
+  const list = (s) => (s ? split(s).map(x => x.trim()).filter(Boolean) : []);\n\
+\n\
+  window.Csv = { parseLine, line, cells, rows, list, split, join };\n\
+})();\n\
+",
   "lib/kits/md-edit-studio.js": "// kits/md-edit-studio.js — the section editor as a studio: the source and a live\n\
 // reading of the change on one full screen, with no mode to switch.\n\
 //\n\
@@ -27082,7 +26757,6 @@ if (boot) {\n\
   const VARIANTS = window.mdEditVariants;\n\
   if (VARIANTS.studio) return;\n\
 \n\
-  const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
 \n\
   const el = (tag, attrs = {}, ...kids) => {\n\
     const n = document.createElement(tag);\n\
@@ -27327,8 +27001,7 @@ if (boot) {\n\
     };\n\
     // THE PAGE'S FAB floats over everything, in the bottom right corner, which\n\
     // on a phone is where the folded bar's control and the checks drawer's rows\n\
-    // end. It is lifted over them through the property it reads for that\n\
-    // (kits/md-edit-tabs.js lifts it over its footer the same way), and given\n\
+    // end. It is lifted over them through the property it reads for that, and given\n\
     // back as it was found. With the keyboard up it stays behind the keyboard.\n\
     const fabWas = bd.style.getPropertyValue('--fab-bottom');\n\
     const fabSet = (px) => {\n\
@@ -27651,7 +27324,7 @@ if (boot) {\n\
 // the draft, the commit sheet, the receipt) and mounts an editor through `api`\n\
 // (its \"Variants\" section). This is the `tabs` editor, the board's selection\n\
 // (docs/prototypes/md-edit-ideas.json): idea 1, with the phone sheet (2), the\n\
-// keyboard bar and margin checks (7), tracked changes (4) and the commit\n\
+// margin checks (7), tracked changes (4) and the commit\n\
 // sheet (6, the engine's) grafted on.\n\
 //\n\
 // TABS RATHER THAN PANES, because a phone has room for one thing at a time and\n\
@@ -27818,8 +27491,9 @@ if (boot) {\n\
     }\n\
 \n\
     function buildSheet() {\n\
-      cancelBtn = el('button', { type: 'button', class: 'btn btn-ghost px-2.5', 'data-md-edit-cancel': '',\n\
-                                 'aria-label': 'Cancel', 'data-title-tip': 'Cancel' }, icon('ph-x', 'text-xl'));\n\
+      // Named by its text: confirmCancel writes \"Discard changes\" there.\n\
+      cancelBtn = el('button', { type: 'button', class: 'btn btn-ghost px-2.5', 'data-md-edit-cancel': '' },\n\
+        icon('ph-x', 'text-xl'), el('span', { class: 'sr-only' }, 'Cancel'));\n\
       publishBtn = el('button', { type: 'button', class: 'btn btn-primary px-4', 'data-md-edit-publish': '' }, 'Publish');\n\
       const where = [String(api.addr.path || '').split('/').pop(), api.addr.ref].filter(Boolean).join(' · ');\n\
       whereEl = where ? el('div', { class: 'truncate font-mono text-xs leading-tight text-base-content/60', text: where }) : null;\n\
@@ -29949,6 +29623,7 @@ if (boot) {\n\
     return {\n\
       trees: Object.keys(trees).length,\n\
       fileIndex: !!fileBox.value,\n\
+      fileIndexError: fileBox.error || '',\n\
       rows: sessionCache?.rows?.length || 0,\n\
       shards: sessionCache?.shards.size || 0,\n\
       chatMonths: chatMonthsRead.size,\n\

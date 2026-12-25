@@ -125,8 +125,6 @@ const EXEMPT = new Map([
   ['pages/wsl-sync/pension-map.html',
     'A self-contained page in docs/loader.md\'s first tier: no gh-api, no ' +
     'gh.load, no bundle. It cannot reach window.esc without changing tier.'],
-  ['lib/alpineComponents/looks.js',
-    'It calls window.esc, and escapes numerically only where that is absent.'],
   ['pages/drop/components/console.html',
     'Predates this scan, which first saw its idiom on 2026-12-25. It leaves ' +
     'quotes alone, so converting it is a change to the page.'],

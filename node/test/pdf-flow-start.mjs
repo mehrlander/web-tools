@@ -28,6 +28,9 @@
 //   3. the request lets go once the reader takes the column: a wheel and then
 //      a relayout leave the reader where they scrolled, not back on `start`
 //   4. a hidden column paints no pages and lands on `start` once shown
+//   5. going to a search hit takes the column too, so a new width keeps the hit
+//   6. a jump to a far page draws the pages there and not the ones it passes
+//   7. a page that fails to draw is tried once more, then says so
 //
 // A generated fixture, because the answer key has to be known: 60 pages, the
 // first twenty US Letter, the next twenty landscape (shorter at fit width),
@@ -167,6 +170,48 @@ try {
   ok('no canvas while hidden and a bounded window after reveal', !s.hidden && s.visible > 0 && s.visible < 10, JSON.stringify(s));
   ok('a hidden relayout does not paint the entire document', s.afterHide <= s.visible, JSON.stringify(s));
   ok('start: 40 is on page 40 once the host has a layout', s.active === 40, JSON.stringify(s));
+
+  console.log('\na search hit, a far jump and a page that does not draw:');
+  s = await page.evaluate(async () => {
+    const host = document.getElementById('host');
+    const bytes = new Uint8Array(await (await fetch('/doc.pdf')).arrayBuffer());
+    const wait = (ms) => new Promise(r => setTimeout(r, ms));
+    const mount = async (break_) => {
+      host.replaceChildren();
+      const look = await window.pdf.firstLook(bytes), drawn = [];
+      const draw = look.draw.bind(look);
+      look.draw = (n, ...a) => { drawn.push(n); return n === break_ ? Promise.reject(new Error('no')) : draw(n, ...a); };
+      return { look, drawn, m: await window.pdf.flow(look, host, { start: 0 }) };
+    };
+    const a = await mount();
+    await wait(300);
+    a.m.find((await a.look.find('p5')).hits);
+    a.m.findGo(0);
+    await wait(1500);
+    const found = a.m.active();
+    host.style.width = '700px';
+    await wait(500);
+    const kept = a.m.active();
+    host.style.width = '';
+    const b = await mount();
+    await wait(300);
+    const before = b.drawn.length;
+    b.m.go(59);
+    await wait(2500);
+    const jump = { drawn: b.drawn.length - before, at: b.m.active(), there: !!host.querySelector('[data-page="60"] canvas') };
+    const notes = [];
+    window.__note = (e, at) => notes.push(at.why);
+    const c = await mount(1);
+    await wait(300);
+    c.m.scroller.scrollTop = 30;
+    await wait(300);
+    c.m.scroller.scrollTop = 60;
+    await wait(300);
+    return { found, kept, jump, tries: c.drawn.filter(n => n === 1).length, notes, says: host.querySelector('[data-page="1"]').textContent };
+  });
+  ok('the hit keeps the reader when the pane changes width', s.found === 4 && s.kept === 4, JSON.stringify(s));
+  ok('a jump over 58 pages draws only those at the end', s.jump.at === 59 && s.jump.there && s.jump.drawn <= 6, JSON.stringify(s.jump));
+  ok('a page that fails is tried twice, noted, and says so', s.tries === 2 && s.notes.length === 2 && s.says === 'Page 1 did not draw.', JSON.stringify(s));
 } finally {
   await browser.close();
   server.close();

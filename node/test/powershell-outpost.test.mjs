@@ -14,6 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import { loadKit, withBase64 } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
 
 const win = { crypto: webcrypto, GH: withBase64({ FRESH: { cache: 'no-store' } }) };
 for (const kit of ['csv', 'powershell-outpost']) loadKit(kit, { window: win });
@@ -468,20 +469,21 @@ test('a missing ledger can be created atomically while closing adoption', async 
   assert.deepEqual(JSON.parse(s.files.get(MANIFEST_PATH)).pending_adoption, []);
 });
 
-test('reading status and comparing a supplied copy perform no GitHub writes or adoption removal', () => {
-  const s = atomicStub();
-  const mfText = s.files.get(MANIFEST_PATH), ledger = s.files.get(LEDGER);
-  const m = K.manifest(mfText), rows = K.observations(ledger);
-  const all = K.inventory({ tree, manifest: m, projectPath: P });
-  K.groups(all, m);
-  K.summary(all.map(item => K.derive(item, rows)));
-  const check = { path: FORMS, revision: sha40('a'), blobSha: sha40('2'), incomingSha256: sha64('f'), exact: true, source: 'paste' };
-  K.fromCheck(check);
+test('status is read from the repository, and neither that nor comparing a supplied copy writes to it', async () => {
+  const source = 'function Import-Form { }\n', manifest = JSON.stringify(adoptionManifest()), ledger = CSV_HEAD + K.line(rowOf({ blobSha: blobSha(source) })) + '\n';
+  const fake = fakeGH({ files: { [MANIFEST_PATH]: manifest, [LEDGER]: ledger, [FORMS]: source, [P + '/app/Profile.ps1']: 'profile\n' } });
+  const gh = new fake.GH({ repo: 'owner/work', ref: 'main' });
+  const read = K.manifest((await gh.get(MANIFEST_PATH)).text), rows = K.observations((await gh.get(read.observations)).text);
+  const all = K.inventory({ tree: (await gh.req('git/trees/main?recursive=1')).tree, manifest: read, projectPath: P });
+  assert.deepEqual(K.groups(all, read).filter(g => g.units.length).map(g => g.area), ['Profile', 'Modules']);
+  const forms = all.find(item => item.path === FORMS);
+  assert.equal(K.derive(forms, rows).state, 'reported', 'the record is of the file GitHub has now');
+  const check = { path: FORMS, revision: sha40('a'), blobSha: forms.blobSha, incomingSha256: await K.digest(source), exact: true, source: 'paste' };
   assert.equal(K.isRecorded(check, rows), false);
-  assert.equal(s.files.get(MANIFEST_PATH), mfText);
-  assert.equal(s.files.get(LEDGER), ledger);
-  assert.deepEqual(s.calls, []);
-  assert.equal(s.published(), false);
+  const row = K.fromCheck(check);
+  assert.deepEqual([row.kind, row.match, K.isRecorded(check, [...rows, row])], ['verified', 'exact', true]);
+  assert.deepEqual(fake.writes, []); assert.ok(fake.requests.length && fake.requests.every(r => r.method === 'GET'));
+  assert.deepEqual([fake.files[MANIFEST_PATH], fake.files[LEDGER]], [manifest, ledger]);
 });
 
 test('same relative file in a different project never closes this project\'s adoption', async () => {

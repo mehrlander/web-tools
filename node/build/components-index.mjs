@@ -235,6 +235,7 @@ export function deriveComponents(root) {
   const routes = parseCsv(read(root, 'docs/app-routes.csv'));
   const list = (cell) => String(cell || '').split(';').map(x => x.trim()).filter(Boolean);
   const units = files.includes('data/ui-units/units.csv') ? parseCsv(read(root, 'data/ui-units/units.csv')) : [];
+  const SENDS = /(?:\$dispatch|new CustomEvent)\(\s*['"`]([\w:.-]+)['"`]/g;
   const uniq = (src, re) => [...new Set([...src.matchAll(re)].map(m => m[1]))].sort();
 
   const demosOf = (base) => {
@@ -290,7 +291,7 @@ export function deriveComponents(root) {
       pages: units.filter(u => list(u.files).some(f => shows.has(f))).map(u => u.unit).join(';'),
       patterns: (src.match(/\bdata-pattern=/g) || []).length,
       kits: uniq(src, /['"`]kits\/([\w-]+)\.js/g).join(';'),
-      events: uniq(src, /(?:\$dispatch|new CustomEvent)\(\s*['"`]([\w:.-]+)['"`]/g).join(';'),
+      events: uniq(src, SENDS).join(';'),
       // Read off the code alone: a usage example in a comment line names
       // the events a HOST handles and the keys a host might pass.
       options: optionsOf(code).join(';'),
@@ -360,7 +361,7 @@ export function deriveComponents(root) {
         pages: meta.pages.filter(u => unitSet.has(u)).join(';'),
         patterns: (fnSrc.match(/\bdata-pattern=/g) || []).length,
         kits: '',
-        events: uniq(fnSrc, /(?:\$dispatch|new CustomEvent)\(\s*['"`]([\w:.-]+)['"`]/g).join(';'),
+        events: uniq(fnSrc, SENDS).join(';'),
         options: '',
         hears: hearsOf(code).join(';'),
         codes: [...codes].map(([k, n]) => k + ':' + n).join(';'),
@@ -402,7 +403,7 @@ export function deriveComponents(root) {
       pages: unitSet.has(ownUnit) ? ownUnit : '',
       patterns: (src.match(/\bdata-pattern=/g) || []).length,
       kits: uniq(src, /['"`]kits\/([\w-]+)\.js/g).join(';'),
-      events: uniq(src, /(?:\$dispatch|new CustomEvent)\(\s*['"`]([\w:.-]+)['"`]/g).join(';'),
+      events: uniq(src, SENDS).join(';'),
       options: '',
       hears: hearsOf(code).join(';'),
       codes: [...codes].map(([k, n]) => k + ':' + n).join(';'),

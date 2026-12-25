@@ -295,7 +295,7 @@ test('History hands the kit the stripped Markdown and a git source for the file\
   window.gh = { req: async () => [] };
   window.mdHistory = {
     LIMIT: 20,
-    gitSource: (gh, repo) => ({ gh, repo }),
+    gitSource: (repo) => ({ repo }),
     render: async (host, markdown, opts) => {
       captured.push({ host, markdown, opts });
       return { count: 0, walked: { truncated: captured.length === 1, commits: new Array(opts.limit) } };
@@ -309,7 +309,6 @@ test('History hands the kit the stripped Markdown and a git source for the file\
     assert.equal(captured.length, 1);
     assert.equal(captured[0].markdown, '# Passage history\n\nCurrent wording.\n');
     assert.equal(captured[0].opts.source.repo, 'mehrlander/web-tools', 'the source addresses the file\'s repo');
-    assert.equal(captured[0].opts.source.gh, window.gh, 'through the page\'s client');
     assert.equal(captured[0].opts.path, 'docs/history.md');
     assert.equal(captured[0].opts.ref, 'moving-main');
     assert.equal(captured[0].opts.limit, 20);
@@ -562,5 +561,5 @@ test('a VBA module opens in the Code view, marked for Prism as vba', () => {
     assert.ok(code.test(f), `${ext} is offered the Code view`);
     assert.match(code.render(f), /class="language-vba"/, `${ext} renders as language-vba`);
   }
-  assert.match(code.render({ ext: 'ps1', content: 'Write-Host 1' }), /class="language-ps1"/, 'other extensions keep their own name');
+  assert.match(code.render({ ext: 'ps1', content: 'Write-Host 1' }), /class="language-powershell"/, 'and PowerShell by Prism\'s name for it');
 });

@@ -85,7 +85,7 @@ export default async function (page) {
       return r ? Math.round(r.x) + ',' + Math.round(r.y) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) : 'absent'; };
     return {
       hasGuide: d.hasGuide, pending: !!d.brief?.pending,
-      files: d.brief?.files.length || 0, deckFiles: d.deckFiles.length,
+      files: d.brief?.files.length || 0, deckFiles: d.swipeFiles.length,
       measured: !!d.scan, verdict: !!d.verdict,
       chips: d.pathStateChips.map(c => c.n + ' ' + c.label).join(', '),
       head: {

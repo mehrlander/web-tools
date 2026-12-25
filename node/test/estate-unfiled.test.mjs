@@ -22,7 +22,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // The account as /user/repos answers it: every repo, member or not, with the
@@ -53,6 +53,7 @@ window.__app = {
 };
 
 const Alpine = await startAlpine(window, [
+  'lib/kits/repo-config.js',
   'lib/vanilla-bundle.js',
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
@@ -103,7 +104,7 @@ const loadWith = async (...a) => {
   await reload(...a);
 };
 // [ [key, [repo, …]], … ] over the rendered groups.
-const groups = () => plain_(repos.unfiledSections.map(s => [s.key, s.items.map(r => r.repo)]));
+const groups = () => plain_([...Map.groupBy(repos.unfiledList, (r) => repos.unfiledState(r))].map(([key, rows]) => [key, rows.map((r) => r.repo)]));
 
 test('mounts with no startup warnings or errors', () => {
   assert.deepEqual(problems, []);
@@ -295,6 +296,17 @@ test('the GitHub route is a link out, not a call', async () => {
   await until(() => link('Retire'), 'an Unfiled row');
   assert.deepEqual([link('Retire'), link('New repository on GitHub')],
     ['https://github.com/me/recent/settings', 'https://github.com/new']);
+});
+
+test('an account list that could not be read is no full estate', async () => {
+  await loadWith(CONFIG_MAP, 403);
+  repos.paneTab = 'unfiled';
+  const pane = await until(() => window.document.querySelector('[data-repos-pane="unfiled"]'), 'the tab');
+  await until(() => /could not be read \([^)]*403/.test(readerSees(pane)), 'the reason');
+  assert.doesNotMatch(readerSees(pane), /Every account repository/);
+  await loadWith();
+  await until(() => !/could not be read/.test(readerSees(pane)), 'the next pass clears it');
+  repos.paneTab = 'members';
 });
 
 test('signed out there is no account to ask about', async () => {

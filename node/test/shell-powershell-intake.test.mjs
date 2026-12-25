@@ -51,7 +51,7 @@ function fixture({ active = A, busy = false } = {}) {
     comparisons.push(opts); return { record: { observation: 'Compared' }, saved: true };
   } };
   window.RepoAddress = address;
-  window.StageIntake = {
+  window.StageIntake = { capture: (dt) => dt,
     takePaste: async (value, options) => { staged.push({ kind: 'paste', value, options }); return { added: [{ name: 'copy' }] }; },
     takeDrop: async value => { staged.push({ kind: 'drop', value }); return [{ name: 'copy' }]; },
     takeFlavors: async value => { staged.push({ kind: 'flavors', value }); return { added: [{ name: 'copy' }] }; },

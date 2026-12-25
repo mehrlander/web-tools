@@ -12,7 +12,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withBase64 } from './bootstrap.mjs';
+import { runLib, withBase64 } from './bootstrap.mjs';
 import { lookPage, KIT, card, said, loaded, wait } from './look-realm.mjs';
 
 // Pseudo-elements read as "no icon font", which is what a bare page gets, so
@@ -1970,4 +1970,135 @@ test('a link pressed after its walkthrough was closed goes where it says', async
   a.addEventListener('click', (e) => { seen = a.getAttribute('href'); e.preventDefault(); });
   a.click();
   assert.equal(seen, '/pages/other.html', 'no walkthrough rides along');
+});
+
+const typed = (w, text) => {
+  const field = card(w).querySelector('[data-draft]');
+  field.focus();
+  field.value = text;
+  field.dispatchEvent(new w.Event('input', { bubbles: true }));
+  return field;
+};
+const key = (w, k, on = w) => on.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+
+test('words the browser would not keep stay in the field, and the line saying so stays on its own card', async () => {
+  const w = realm('<p data-at="a">A</p><p data-at="b">B</p>');
+  w.Storage.prototype.setItem = () => { throw new Error('full'); };
+  w.Look.start([{ at: 'a', say: 'one' }, { at: 'b', say: 'two' }]);
+  await wait(30);
+  key(w, 'Enter', typed(w, 'my long note'));
+  assert.equal(card(w).querySelector('[data-draft]').value, 'my long note');
+  assert.match(card(w).textContent, /would not keep the note/);
+  card(w).querySelector('[data-go="1"]').click();
+  await wait(30);
+  assert.equal(said(w), 'two');
+  assert.doesNotMatch(card(w).textContent, /would not keep the note/);
+});
+
+test('a redraw the reader did not ask for leaves them typing', async () => {
+  const w = realm('<p data-at="a">A</p>');
+  w.Look.start([{ at: 'absent', say: 'one' }], { wait: 30, search: 200 });
+  await wait(100);
+  typed(w, 'hello wo').setSelectionRange(3, 5);
+  await wait(300);
+  const now = w.document.activeElement;
+  assert.deepEqual([now.matches('[data-draft]'), now.value, now.selectionStart, now.selectionEnd], [true, 'hello wo', 3, 5]);
+});
+
+test('a step taken from the keyboard leaves the focus on Next', async () => {
+  const w = realm('<p data-at="a">A</p><p data-at="b">B</p>');
+  w.Look.start([{ at: 'a', say: 'one' }, { at: 'b', say: 'two' }]);
+  await wait(30);
+  const next = card(w).querySelector('[data-go="1"]');
+  next.focus(); next.click();
+  await wait(30);
+  assert.equal(said(w), 'two');
+  assert.equal(w.document.activeElement, card(w).querySelector('[data-go="1"]'));
+});
+
+test('Escape closes the JSON tooltip first, and leaves a walkthrough alone when something else took it', async () => {
+  const w = realm('<p data-at="a">A</p><div id="tip"></div>');
+  runLib(w, 'lib/kits/panel-tip.js');
+  w.Look.start([{ at: 'a', say: 'one' }]);
+  await wait(30);
+  card(w).querySelector('[data-json]').click();
+  key(w, 'Escape');
+  assert.ok(card(w) && !card(w).querySelector('[data-look="spec"]'));
+  const tip = w.document.getElementById('tip');
+  const wired = w.PanelTip.wire(tip, { onClose: () => { tip.style.display = 'none'; }, stale: false });
+  key(w, 'Escape', w.document);
+  assert.ok(card(w), 'the first closes the tip');
+  key(w, 'Escape', w.document);
+  assert.equal(card(w), null, 'the next ends the walkthrough');
+  wired.detach();
+});
+
+test('Back to the place the current stop was shown keeps the stop', async () => {
+  const w = realm('<p data-at="a">A</p><p data-at="b">B</p>', 'steps=' + encodeURIComponent(JSON.stringify([{ at: 'a', say: 'one' }, { at: 'b', say: 'two' }])));
+  await loaded(w);
+  await wait(30);
+  card(w).querySelector('[data-go="1"]').click();
+  await wait(30);
+  w.history.pushState(null, '', '?x=1' + w.location.hash);
+  await wait(30);
+  w.history.back();
+  await wait(120);
+  assert.equal(said(w), 'two');
+});
+
+test('a tossed page is named with the renderer\'s own keys, which its shim hides', async () => {
+  const at = 'https://localhost/pages/toss-render.html?top&gh=o/r@main:pages/a.html&use=x';
+  const w = realm('<a data-at="go" href="/pages/other.html">Other</a>',
+    'steps=' + encodeURIComponent(JSON.stringify([{ at: 'go', tap: true, say: 'Open it' }, { at: 'x', say: 'Arrived' }])), at);
+  // The renderer's shim, as far as this matters.
+  const text = w.URLSearchParams.prototype.toString;
+  w.URLSearchParams.prototype.toString = function () { return this.has('top') ? '' : text.call(this); };
+  await loaded(w);
+  await wait(30);
+  const a = w.document.querySelector('[data-at="go"]');
+  a.addEventListener('click', (e) => e.preventDefault());
+  a.click();
+  const [first] = w.Look.fromHash(new URL(a.href).hash);
+  assert.equal(first.page, 'pages/toss-render.html?top&gh=o/r@main:pages/a.html');
+});
+
+test('a note is about the file on screen, a space in its name included', async () => {
+  const about = async (w) => {
+    w.Look.start([{ at: 'a', say: 'one' }]);
+    await wait(30);
+    key(w, 'Enter', typed(w, 'note'));
+    const k = Object.keys(w.localStorage).find(x => x.startsWith('look:notes:'));
+    return JSON.parse(w.localStorage.getItem(k))[0].about;
+  };
+  assert.equal(await about(realm('<p data-at="a">A</p>', '', 'https://localhost/t.html?src=me/books:docs/A%20B.md')), 'me/books:docs/A%20B.md');
+});
+
+test('a walkthroughs block that is not JSON is said to be unreadable, not empty', async () => {
+  const w = realm('<script type="application/json" id="look-walkthroughs">{ "tour": [{"at":"a"},] }</scr' + 'ipt>', 'walkthrough=tour');
+  const lines = [];
+  w.console.info = (t) => lines.push(t);
+  await loaded(w);
+  await wait(30);
+  assert.match(said(w), /walkthroughs could not be read/);
+  assert.match(lines.join('\n'), /look-walkthroughs block is not JSON/);
+});
+
+test('steps past the most a walkthrough holds are counted in the console', () => {
+  const w = realm('<p data-at="a">A</p>'), lines = [];
+  w.console.info = (t) => lines.push(t);
+  w.Look.start(Array.from({ length: 60 }, () => ({ at: 'a', say: 'x' })));
+  assert.match(lines.join('\n'), /10 of 60 steps left out/);
+});
+
+test('a done step whose target has gone is not searched for on every frame', async () => {
+  const w = realm('<button>Save</button><p data-at="b">B</p>');
+  w.Look.start([{ at: 'text:Save', tap: true, say: 'one' }, { at: 'b', say: 'two' }]);
+  await wait(30);
+  const save = w.document.querySelector('button');
+  save.click(); save.remove();
+  let walks = 0;
+  const all = w.Element.prototype.querySelectorAll;
+  w.Element.prototype.querySelectorAll = function (q) { if (this === w.document.body && q === '*') walks++; return all.call(this, q); };
+  await wait(1000);
+  assert.equal(walks, 0);
 });

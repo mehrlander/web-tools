@@ -85,11 +85,10 @@ const STYLES = `<?xml version="1.0"?>
   </cellXfs>
 </styleSheet>`;
 
-// i is a ZERO-based workbook index, so i="0" is Calc, which is part sheet2.xml
-// and holds the only formula. Under the old file-number arithmetic this looked
-// for "1" and found nothing.
+// i is the sheet's own sheetId, so i="9" is Calc, part sheet2.xml, which holds
+// the only formula.
 const CALC_CHAIN = `<?xml version="1.0"?>
-<calcChain xmlns="cc"><c r="A1" i="0"/></calcChain>`;
+<calcChain xmlns="cc"><c r="A1" i="9"/></calcChain>`;
 
 function buildParts({ order = 'natural' } = {}) {
   const base = {

@@ -88,7 +88,9 @@ test('main advances only after complete direct-path reads; force pushes and trun
   const rewound = await A.refresh({ req: async p => p.startsWith('compare/')
     ? { status: 'diverged', total_commits: 1, commits: [{ sha: 'new', parents: [{}] }] }
     : { commit: { message: message('codex') }, parents: [{}], files: [{ filename: 'docs/a.md', status: 'modified' }] } }, 'new', prev);
-  assert.deepEqual(rewound.authorship.main, prev.main);
+  const { stopped, ...kept } = rewound.authorship.main;
+  assert.deepEqual(kept, prev.main);
+  assert.match(stopped.why, /not an ancestor/);
   const gh = { req: async p => p.startsWith('compare/') ? { status: 'ahead', total_commits: 1, commits: [{ sha: 'new', parents: [{}] }] }
     : { commit: { message: message('codex') }, parents: [{}], files: Array.from({ length: 100 }, (_, i) => ({ filename: `docs/${i}.md` })) } };
   const truncated = await A.refresh(gh, 'new', prev);
@@ -179,4 +181,14 @@ test('local Git seeding covers documents alone, preserves Unicode rename lineage
   assert.equal(main.complete, true);
   const folded = fold({ generatedAt: 'new crawl', repos: { 'me/tools': { sha: 'newer', words: 9, pending: 2 } } }, { 'me/tools': { main } });
   assert.deepEqual(folded, { generatedAt: 'new crawl', repos: { 'me/tools': { sha: 'newer', words: 9, pending: 2, authorship: { main } } } });
+});
+
+test('a walk that cannot go on keeps why and since when, until it can', async () => {
+  const prev = { version: 1, main: { sha: 'old', complete: true, files: {} }, refs: {} };
+  const stuck = { req: async () => ({ status: 'diverged', total_commits: 0, commits: [] }) };
+  const one = (await A.refresh(stuck, 'new', prev)).authorship, two = (await A.refresh(stuck, 'new', one)).authorship;
+  assert.equal(one.main.stopped.why, 'authorship baseline is not an ancestor');
+  assert.deepEqual(two, one, 'the same reason is no change to store');
+  const on = (await A.refresh({ req: async () => ({ status: 'ahead', total_commits: 0, commits: [] }) }, 'new', two)).authorship;
+  assert.deepEqual([on.main.sha, on.main.stopped], ['new', undefined]);
 });
