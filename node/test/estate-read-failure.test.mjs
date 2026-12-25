@@ -44,7 +44,7 @@ window.__app = { REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: 
 window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js', 'lib/kits/write-kinds.js',
-  'lib/kits/surface.js', 'lib/alpineComponents/compactions.js', 'lib/alpineComponents/estate.js',
+  'lib/kits/surface.js', 'lib/kits/dated-store.js', 'lib/alpineComponents/compactions.js', 'lib/alpineComponents/estate.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
 const shell = window.__app;
@@ -110,7 +110,7 @@ test('the Areas and Topics tabs say the topics could not be read, rather than th
 });
 
 test('the Compactions tab says its listing could not be read', async () => {
-  gh.files['sessions/compactions'] = 500;
+  gh.answers['git/trees/main:sessions/compactions'] = 500;
   Object.assign(shell, { view: 'sessions', compactionsSeen: true });
   data.sessionTab = 'compactions';
   try {
