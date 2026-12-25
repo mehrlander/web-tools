@@ -21479,8 +21479,6 @@ ${panel ? '' : `\n\
  \n\
  \n\
 \n\
-\n\
-      get tableOpen(){ return this.branchTab === 'table' || this.sessionTab === 'table'; },\n\
       get tableCols(){\n\
         const held = this.tableCols_ && this.tableCols_[this.tableGrain];\n\
         return held || this.tableColumns.filter(c => c.dflt).map(c => c.field);\n\

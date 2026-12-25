@@ -205,6 +205,7 @@ test('what the reader did not come for waits for the first row of a view that ha
   doc.querySelector = (sel) => (sel === 'main [data-part="item"]' ? row : null);
   let up = false;
   const waits = shell._awaitRows('sessions').then(() => { up = true; });
+  // own way: that nothing happens, over the real wait
   await tick(4);
   assert.equal(up, false, 'no row is drawn');
   row = { checkVisibility: () => true };
