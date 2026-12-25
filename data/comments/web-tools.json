@@ -32717,6 +32717,11 @@
 ["comment","The kinds a conversation's record carries (`kind`).",[],[]],
 
 ["comment",[
+"The marks and facts of one checkout, for a repository row and a worktree",
+"row alike. What is as it should be is left out: only an exception is said."
+],[],[]],
+
+["comment",[
 "One observation, drawn as one of two panes, named by the host: the",
 "checkouts in the gh folder (the Map's Checkouts tab) or the captured",
 "Codex and Gemini conversations (the Sessions view's Local tab). They were",
@@ -32746,6 +32751,15 @@
 ],[],[]],
 
 ["comment","The markup mounts before the kit loads, so the row reader waits for it.",[],[]],
+
+["comment","A filter holds every group open, so the button that folds one is left out.",[],[]],
+
+["comment",[
+"GitHub is checked within minutes of each observation. The time is said",
+"only for a checkout whose last check is over an hour older."
+],[],[]],
+
+["comment","Codex and Gemini give an unnamed conversation one stock title.",[],[]],
 
 ["comment",[
 "One state per checkout, most pressing first: a checkout that could not",
