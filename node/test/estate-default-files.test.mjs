@@ -20,7 +20,7 @@ const LISTING = {
   iiiiiiiiiii9: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c2', 'QUALIFIED-WRITING.md': 'q1' },
   jjjjjjjjjj10: { 'SKILL.md': 's1', 'CONVERSATION.md': 'c2', 'QUALIFIED-WRITING.md': 'q1' },
 };
-// documentation's SKILL.md, the third file /portable:default loads, read beside the folder.
+// documentation's SKILL.md, which /portable:default loads, read beside the folder.
 const CRAFT = { main: 'd2', aaaaaaaaaaa1: 'd2', bbbbbbbbbbb2: 'd2', ddddddddddd4: 'd2', eeeeeeeeeee5: 'd1', fffffffffff6: 'd2', ggggggggggg7: 'd2', jjjjjjjjjj10: 'd2' };
 // What reading documentation's SKILL.md at a commit is refused with, by commit.
 const CRAFT_FAILS = {
