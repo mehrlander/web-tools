@@ -90,6 +90,7 @@ node/test/config-form.test.mjs,behavior,"The config form edits one manifest entr
 node/test/config-strict-save.test.mjs,behavior,"The Config view or the repo dialog saves .web-tools.json without the sha it read or without strict, retries past a conflict instead of showing it, or saves its template after a read that failed for a reason other than 404."
 node/test/connected-web.test.mjs,behavior,"An unlinked file joins the nearest folder README below the root as its own tier. The written links, their counts and the unlinked list stay as they were."
 node/test/connection-index.test.mjs,behavior,Map retains repeated and reciprocal references without drawing missing targets. Each shared item counts once per subject pair. Expansion stops after one step. The address keeps the selected grouping and item across Graph and Links and clears both on exit.
+node/test/console-capture.test.mjs,behavior,
 node/test/console-scan.test.mjs,behavior,The console scanner persists fresh records and dedups by key across passes.
 node/test/console-suite.test.mjs,behavior,"The console query language: chained scopes, staged selection, and the operators it documents."
 node/test/content-domains.test.mjs,gate,"docs/properties.csv's copy of the content registry's value domains, against the skill that owns them: a convenience copy that can drift is what this registry model exists to catch."

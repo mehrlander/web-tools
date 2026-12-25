@@ -10,36 +10,36 @@
 // commit hook whenever lib/ or app/index.html changes).
 
 if (typeof window !== 'undefined' && !window.__consoleLogs) {
+ 
+
+  const text = window.__logText = (args) => args.map((a) => {
+    if (a instanceof Error || (a && typeof a.stack === 'string' && 'message' in a)) {
+      const says = `${a.name || 'Error'}: ${a.message}`;
+      return !a.stack || a.stack.includes(says) ? a.stack || says : says + '\n' + a.stack;
+    }
+    try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }
+    catch (e) { return String(a); }
+  }).join(' ');
+  const keep = (level, msg, uncaught) => {
+    const entry = { level, msg, time: Date.now(), ...(uncaught && { uncaught }) }, all = window.__consoleLogs;
+    all.push(entry);
+    if (all.length > 1000) all.shift();
+    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
+  };
   window.__consoleLogs = [];
   ['log', 'warn', 'error', 'info'].forEach(level => {
     const orig = console[level];
-    console[level] = (...args) => {
-      const entry = {
-        level,
-        msg: args.map(a => {
-          try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }
-          catch (e) { return String(a); }
-        }).join(' '),
-        time: Date.now()
-      };
-      window.__consoleLogs.push(entry);
-      window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
-      orig.apply(console, args);
-    };
+    console[level] = (...args) => { keep(level, text(args)); orig.apply(console, args); };
   });
   window.addEventListener('error', e => {
     const msg = e.message || String(e);
-    const entry = { level: /^ResizeObserver loop /.test(msg) ? 'warn' : 'error', msg, time: Date.now() };
-    window.__consoleLogs.push(entry);
-    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
+    keep(/^ResizeObserver loop /.test(msg) ? 'warn' : 'error', msg, true);
   });
  
 
   window.addEventListener('unhandledrejection', e => {
     const r = e.reason;
-    const entry = { level: 'error', msg: 'Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r)), time: Date.now() };
-    window.__consoleLogs.push(entry);
-    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
+    keep('error', 'Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r)), true);
   });
 }
 
@@ -368,12 +368,14 @@ class GH {
 
 
 
+ 
+ 
 
     const fresh = opts.cache === 'no-store';
     const headerIdentity = memoHeaderIdentity(this.headers, opts.headers);
     const memoKey = `${authScope(headerIdentity.authorization)} ${headerIdentity.signature} ${url}`;
     const freshKey = `${method} ${memoKey}`;
-    if (!idempotent) GH._invalidateOnWrite(url);
+    if (!idempotent) GH._forgetRepo(url);
     else if (fresh) {
       GH._memo.delete(memoKey);
       const live = GH._freshLive.get(freshKey);
@@ -395,6 +397,7 @@ class GH {
         for (const [k, v] of GH._memo) if (now - v.t >= GH.MEMO_MS) GH._memo.delete(k);
       }
     }
+    if (!idempotent) return text.finally(() => GH._forgetRepo(url)).then(GH._parse);
     return text.then(GH._parse);
   }
   static _freshUntil = 0;
@@ -417,8 +420,11 @@ class GH {
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
       && !/\/(status|statuses|check-runs|check-suites|pulls)\b/.test(path);
   }
+ 
+ 
+  static job(name, opts, fn = opts) { return typeof window !== 'undefined' && window.__job ? window.__job(name, opts, fn) : fn(); }
   static _parse(t) { return t === '' ? undefined : JSON.parse(t); }
-  static _invalidateOnWrite(url) {
+  static _forgetRepo(url) {
     const match = /\/repos\/([^/]+\/[^/]+)\//.exec(String(url || ''));
     if (match) {
       const marker = `/repos/${match[1]}/`;
@@ -427,11 +433,6 @@ class GH {
     } else {
       GH._memo.clear();
       GH._freshLive.clear();
-    }
-    const pathOnly = String(url || '').split('?')[0];
-    const exact = ` ${url}`, bare = ` ${pathOnly}`, withQuery = ` ${pathOnly}?`;
-    for (const k of GH._etags.keys()) {
-      if (k.endsWith(exact) || k.endsWith(bare) || k.includes(withQuery)) GH._etags.delete(k);
     }
   }
 
@@ -574,17 +575,6 @@ class GH {
     return /^application\/vnd\.github\.(v3\.)?(raw|html)\b/i.test(type) ? type : '';
   }
 
- 
-
- 
- 
- 
- 
-
- 
-
- 
-
   get ref() { return this._ref; }
   set ref(v) { this._ref = v; this._pinned = true; this._pathsOnly = false; }
 
@@ -605,10 +595,17 @@ class GH {
     catch (e) { return ''; }
   }
 
+
+ 
+  static path(p) { return String(p ?? '').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/'); }
+
+ 
+ 
+ 
   async bytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     opts = rest;
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
+    const data = await this.req(`contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
     if (Array.isArray(data)) throw new Error('Path is a directory');
 
  
@@ -711,7 +708,7 @@ class GH {
 
   async rawText(path, opts = {}) {
     const { ref: at, ...rest } = opts;
-    const url = `https://api.github.com/repos/${this.repo}/contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
+    const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
     let res = null;
     try {
       res = await this._send(url, `contents/${path}`, 'GET',
@@ -780,7 +777,7 @@ class GH {
       try { return await read(x); }
       catch (e) {
         unread[i] = { id: id(x), error: GH.why(e) };
-        if (where) window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
+        if (where && typeof window !== 'undefined') window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
         return null;
       }
     }));
@@ -836,16 +833,10 @@ class GH {
     const seen = new Map();
     const BATCH = 6;
     for (let i = 0; i < commits.length && seen.size < n; i += BATCH) {
-      const batch = commits.slice(i, i + BATCH);
-      const details = await Promise.all(
-        batch.map(c => this.req(`${at}commits/${c.sha}`).catch(() => null))
-      );
-      for (let j = 0; j < batch.length && seen.size < n; j++) {
-        for (const f of (details[j]?.files || [])) {
-          if (seen.has(f.filename)) continue;
-          seen.set(f.filename, { path: f.filename, date: batch[j].commit.author.date, sha: batch[j].sha });
-          if (seen.size >= n) break;
-        }
+      const { got } = await GH.readEach(commits.slice(i, i + BATCH), async (c) => ({ c, files: (await this.req(`${at}commits/${c.sha}`)).files || [] }),
+        { where: 'gh-api.js', what: 'commit', id: (c) => c.sha.slice(0, 7) });
+      for (const { c, files } of got) for (const f of files) {
+        if (seen.size < n && !seen.has(f.filename)) seen.set(f.filename, { path: f.filename, date: c.commit.author.date, sha: c.sha });
       }
     }
     return [...seen.values()];
@@ -857,6 +848,7 @@ class GH {
 
 
 
+ 
   static async flatTree(repo, ref) {
     ref = ref || GH.refFor(repo) || 'main';
     const res = await fetch('https://api.github.com/repos/' + repo + '/git/trees/' + encodeURIComponent(ref) + '?recursive=1');
@@ -866,11 +858,11 @@ class GH {
       throw err;
     }
     const j = await res.json();
-    return (j.tree || []).filter(f => f.type === 'blob').map(f => ({ path: f.path, size: f.size || 0 }));
+    return Object.assign((j.tree || []).filter(f => f.type === 'blob').map(f => ({ path: f.path, size: f.size || 0 })), { truncated: !!j.truncated });
   }
   flatTree(ref) { return GH.flatTree(this.repo, ref || this.readRef()); }
   rawUrl(path, ref) {
-    return 'https://raw.githubusercontent.com/' + this.repo + '/' + (ref || this.readRef(path)) + '/' + String(path).replace(/^\//, '');
+    return 'https://raw.githubusercontent.com/' + this.repo + '/' + GH.path(ref || this.readRef(path)) + '/' + GH.path(path);
   }
 
 
@@ -68402,7 +68394,7 @@ document.addEventListener('alpine:init', function() {\n\
             <div>\n\
               <div class=\"flex items-center gap-3 text-base text-base-content/50 mb-2\">\n\
                 <span class=\"font-mono font-semibold text-base-content/70\" x-text=\"repo + '@' + ref\"></span>\n\
-                <span x-text=\"files.length + ' files'\"></span>\n\
+                <span x-text=\"files.length + (files.truncated ? '+' : '') + ' files'\" :data-title-tip=\"files.truncated ? 'GitHub sent only part of the list' : null\" data-public-count></span>\n\
                 <span x-text=\"fmtSize(totalSize)\"></span>\n\
                 <a :href=\"window.RepoAddress.github.tree(repo, ref)\" target=\"_blank\"\n\
                    class=\"ml-auto link link-hover flex items-center gap-1\">\n\
@@ -112414,7 +112406,8 @@ return (async () => {\n\
   if (window.consoleKit) return;\n\
 \n\
   const CAP = 1000;\n\
-  const history = [];\n\
+\n\
+  const history = [...(window.__consoleLogs || [])];\n\
   const subs = new Set();\n\
   let truncated = 0;\n\
 \n\
@@ -112426,20 +112419,14 @@ return (async () => {\n\
     }\n\
   };\n\
 \n\
-  const stringify = args => args.map(a => {\n\
-    try { return (a !== null && typeof a === 'object') ? JSON.stringify(a) : String(a); }\n\
-    catch (e) { return String(a); }\n\
-  }).join(' ');\n\
-\n\
   const emit = entry => { for (const fn of [...subs]) { try { fn(entry); } catch (e) {} } };\n\
 \n\
-  const record = (level, args, extra) => {\n\
-    const entry = { level, args: snapshot(args), msg: stringify(args), time: Date.now(), ...extra };\n\
+  const add = entry => {\n\
     history.push(entry);\n\
     if (history.length > CAP) { history.shift(); truncated++; }\n\
     emit(entry);\n\
-    return entry;\n\
   };\n\
+  const record = (level, args, extra) => add({ level, args: snapshot(args), msg: window.__logText(args), time: Date.now(), ...extra });\n\
 \n\
 \n\
 \n\
@@ -112458,16 +112445,7 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
-\n\
-  window.addEventListener('error', e => {\n\
-    const m = e.message || String(e);\n\
-    record(/^ResizeObserver loop /.test(m) ? 'warn' : 'error', [m], { uncaught: true });\n\
-  });\n\
-  window.addEventListener('unhandledrejection', e => {\n\
-    const r = e.reason;\n\
-    record('error', ['Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r))], { uncaught: true });\n\
-  });\n\
+  window.addEventListener('consolelog', e => { if (e.detail.uncaught) add(e.detail); });\n\
 \n\
   const origClear = console.clear ? console.clear.bind(console) : null;\n\
   console.clear = () => {\n\
@@ -150246,10 +150224,6 @@ window.FabTraffic = {\n\
         if (branch) {\n\
           pr = await target.createPull({ title: message, head: branch, base: addr.ref,\n\
             body: (window.mdDoc.reference(sec, addr)[0] || '') + '\\n\\nEdited in Web Tools.' });\n\
-        } else {\n\
-\n\
-\n\
-          G.get(addr.path, { ref: addr.ref, cache: 'reload' }).catch(() => {});\n\
         }\n\
         return { res, text, merged, branch, pr };\n\
       } catch (e) {\n\
