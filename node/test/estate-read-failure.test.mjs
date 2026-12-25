@@ -73,7 +73,7 @@ const load = async (view) => {
   data.loadFor(view);
   await until(() => job('session cache').state !== 'running' && job('branch cache').state !== 'running');
 };
-const EMPTY = /holds no|is cold|No commits cached/;
+const EMPTY = /cache is empty|No commits cached/;
 
 test('a refused read says so on each pane, and its job ends failed', async () => {
   await load('sessions');

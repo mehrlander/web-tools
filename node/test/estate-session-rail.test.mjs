@@ -175,7 +175,7 @@ test('a row summarised before version 22 says so instead of drawing an empty rai
   // The one case the RAIL still carries a note of its own: there are no marks
   // to ask about, so there is nothing for a per-mark note to answer.
   assert.match(data.railStaleNote(old), /version 22/);
-  assert.match(data.railStaleNote(old), /Refresh/);
+  assert.match(data.railStaleNote(old), /Tap “checked”/);
   // And a healed row of the same shape is drawn solid.
   assert.ok(!/repeating-linear-gradient/.test(data.sessionRailSeg(row(20, 4, [0, 30]))));
 });
