@@ -110,18 +110,18 @@ import { repoRoot } from '../repo-root.mjs';
 
 export const CHANNELS = ['injected', 'project', 'skill', 'app', 'orphan'];
 
-// The two the session-start hook fetches. Declared rather than derived: the
+// The three the session-start hook fetches. Declared rather than derived: the
 // hook that injects them lives in each consuming repo, not in this one.
 // docs/CONVENTIONS.md sat here until 2026-09-11, months after the file was
 // retired, so the list named one document that does not exist and missed one
-// that does. Both of these are what the default skill delivers and what the
-// invoke-default hook instructs a session to load; neither is @-imported any more.
-export const INJECTED = ['docs/CONVERSATION.md', 'docs/QUALIFIED-WRITING.md'];
+// that does. All of these are what the default skill delivers and what the
+// invoke-default hook instructs a session to load; none is @-imported any more.
+export const INJECTED = ['docs/CONVERSATION.md', 'docs/QUALIFIED-WRITING.md', 'docs/WORKING-MANDATE.md'];
 
 // Documents that are already in a session's context, and so are sources of the
 // `project` channel rather than merely targets of it. The root agent
 // instructions (not a directory: a nested CLAUDE.md governs its own subtree
-// rather than the session) plus the injected pair, which every session reads
+// rather than the session) plus the injected documents, which every session reads
 // in every repo that installs the set.
 const PROJECT_FILES = ['CLAUDE.md', 'AGENTS.md', ...INJECTED];
 const SKILL_DIRS = ['.claude/skills', 'skills'];

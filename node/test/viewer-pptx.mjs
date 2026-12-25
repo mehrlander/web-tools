@@ -25,6 +25,7 @@
 
 import http from 'node:http';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -49,6 +50,10 @@ const ok = (name, cond, detail = '') => {
   if (cond) console.log(`  ok    ${name}`);
   else { console.log(`  FAIL  ${name}${detail ? ' — ' + detail : ''}`); failures.push(name); }
 };
+
+// The size a header line ends in, held to the file's own byte count: a tenth
+// of a KB under ten, whole KB above it (Traffic.fmtBytes in kits/traffic.js).
+const sizeOf = (bytes) => { const kb = bytes / 1024; return `${kb < 9.95 ? kb.toFixed(1) : Math.round(kb)} KB`; };
 
 const server = http.createServer(async (req, res) => {
   const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\//, '');
@@ -83,16 +88,11 @@ try {
     items: [{ name, content: 'data:application/vnd.openxmlformats-officedocument.presentationml.presentation;base64,' + b64 }],
   };
   console.log(`a deck carried as a data URI (${name}):`);
-  await page.goto(`${origin}/pages/data-view.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(400);
-  await page.evaluate(async (payload) => {
-    const bytes = new TextEncoder().encode(payload);
-    const gz = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
-    const buf = new Uint8Array(await new Response(gz).arrayBuffer());
-    let str = ''; for (const b of buf) str += String.fromCharCode(b);
-    location.hash = 'gz=' + btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    location.reload();
-  }, JSON.stringify(env));
+  // The payload rides in the address the page is opened at. data-view.html is
+  // a redirect into toss-render.html since 2198cc4e5, so a hash set after
+  // opening it bare lands on the renderer, which does not read it.
+  const gz = gzipSync(JSON.stringify(env)).toString('base64url');
+  await page.goto(`${origin}/pages/data-view.html#gz=${gz}`, { waitUntil: 'domcontentloaded' });
   // Until the deck is drawn or the pane says why not; a page still loading
   // has no pane at all, and that is not an answer.
   await page.waitForFunction(() => {
@@ -140,7 +140,7 @@ try {
   ok('the slides mode is what opened', s.mode === 'slides', JSON.stringify({ mode: s.mode }));
   ok('the loading line got out of the way', s.msg === '(gone)', s.msg);
   ok('the deck has slides and every one of them drew', s.slides > 0 && seen === s.slides, `${seen} of ${s.slides}`);
-  ok('the header line counts the slides', new RegExp(`^${s.slides} slides?\\s·\\s\\d+\\.\\d KB$`).test(s.stats), s.stats);
+  ok('the header line counts the slides', new RegExp(`^${s.slides} slides?\\s·\\s${sizeOf(Buffer.from(b64, 'base64').length)}$`).test(s.stats), s.stats);
   ok('the slide text reached the page as text', s.text.length > 200, String(s.text.length));
   if (/friday-director-deck/.test(deck)) {
     ok('the June deck\'s titles are there', s.text.includes('The administrative fee') && s.text.includes('Are we over-serving?'), s.text.slice(0, 200));

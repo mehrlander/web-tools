@@ -24,6 +24,8 @@
 // means fab.js executed from X in the document whose FAB is on screen.
 // Chromium only, through the local harness; the phone half is on the device.
 // Not part of `npm test`.
+//
+// test:browser: skip, prints what an experiment measured, and holds nothing to it
 
 import http from 'node:http';
 import path from 'node:path';
