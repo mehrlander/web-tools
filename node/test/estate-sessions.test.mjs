@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, startAlpine } from './bootstrap.mjs';
+import { makeWindow, repoRoot, startAlpine, tick as settle } from './bootstrap.mjs';
 
 // Alpine hands back reactive proxies, which are structurally equal to a plain
 // object but never reference-equal. Compare the plain shape.
@@ -128,6 +128,10 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+// A pane mounts on its first visit. The shell here is a plain object, so setting
+// its view wakes no watcher; the list panes are opened by hand.
+Object.assign(data.openedPanes, { sessions: true, branches: true });
+await settle(4);
 const reg = () => new FakeGH({ repo: REGISTRY });
 
 const DAY = 864e5;

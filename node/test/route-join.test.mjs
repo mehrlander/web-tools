@@ -378,6 +378,7 @@ test('a pull request the scan did not reach still opens its own branch', async (
   assert.match(data.branchRoutes(data.allBranchRows[0]).on[0].url, new RegExp('@' + sha + ':app/index.html'));
 
   data.branchScope = 'open';
+  data.openedPanes.branches = true;   // the chip is drawn with the Branches pane
   data.activity = act({});
   await tick(4);
   const chip = [...window.document.querySelectorAll('#es a')].find(a => a.textContent === 'Map');

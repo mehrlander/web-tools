@@ -1,0 +1,106 @@
+// alpineComponents/estate.js: Sessions, Branches and Writes are each drawn from
+// their first visit on, and not before. The three lists held 6,900 elements
+// behind the Repos view, and each open pane drew the other two.
+//
+// Held with it: what reaches into those panes before they are open still
+// works. The pills count a query's matches from the rows, a finder's branch or
+// session opens its pane, and a pane once opened is kept.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeWindow, startAlpine, tick, until, deckGeometry } from './bootstrap.mjs';
+
+class StubGH {
+  static ago() { return 'just now'; }
+  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
+  ago() { return 'just now'; }
+  async repos() { return []; }
+  async ls() { return []; }
+  async commits() { return []; }
+  async req() { return {}; }
+  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
+}
+
+const { window, problems } = makeWindow({ html: '<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>' });
+const doc = window.document;
+window.TOKEN = 'tkn';
+window.GH = StubGH;
+window.gh = { load: async () => {} };
+window.open = () => null;
+deckGeometry(window);
+window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [], hasToken: () => true, _authState: 'auth', view: 'repos',
+                 refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {}, anchorMenu: () => ({ x: 1, y: 1 }), menuStyle: () => '', loadRouteJoin: async () => {},
+                 goActivity() { this.view = 'branches'; }, goBranches() { this.view = 'branches'; }, goSessions() { this.view = 'sessions'; }, goWrites() { this.view = 'writes'; } };
+doc.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
+const Alpine = await startAlpine(window, [
+  'lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js',
+  'lib/kits/write-kinds.js', 'lib/kits/swipe-deck.js', 'lib/kits/surface.js', 'lib/alpineComponents/estate.js',
+]);
+const data = Alpine.$data(doc.getElementById('es'));
+const shell = window.__app;
+
+const now = Date.now(), at = (h) => new Date(now - h * 3600e3).toISOString();
+// The caches as already read, so opening a pane does not read them again.
+const seed = () => {
+  data._loaded = { activity: true, sessions: true, notes: true };
+  data.sessionRows_ = [{ id: 'aaa11111', started: at(3), ended: at(2), ask: 'Fix the budget table', repos: [{ name: 'tools', branch: 'claude/budget' }] }];
+  data.activity = { 'me/tools': { defaultBranch: 'main', scan: { branches: [{ name: 'claude/budget', date: at(2), subject: 'budget table', group: 'active', sha: 'a1' }] },
+    recentCommits: [{ sha: 'c'.repeat(40), msg: 'budget: fix the table', date: at(2) }] } };
+};
+const drawn = () => ({ sessions: doc.querySelectorAll('[data-session-node]').length,
+                       branches: doc.querySelectorAll('[x-ref="branchCards"] [data-part="item"]').length,
+                       writes: doc.querySelectorAll('[data-pane="writes"] [data-part="item"]').length });
+const open = async (view) => { shell.view = view; await tick(6); };
+
+test('the Repos view draws none of the three lists, whatever it has loaded', async () => {
+  await until(() => data.authed, 'the estate to load');
+  seed();
+  // Long enough for the lists to have drawn, were they going to.
+  await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual(drawn(), { sessions: 0, branches: 0, writes: 0 });
+  assert.equal(data.sessionNodes.length + data.openRows.length + data.writeRows.length, 3, 'though each has its row');
+});
+
+test('the pills count a query before their panes are open', async () => {
+  data.activityQuery = 'budget';
+  await tick(6);
+  const counts = Object.fromEntries(['Sessions', 'Branches', 'Writes'].map((l) =>
+    [l, doc.querySelector(`[role="tab"][aria-label="${l}"]`).textContent.trim().replace(/\D+/g, '')]));
+  assert.deepEqual(counts, { Sessions: '1', Branches: '1', Writes: '1' });
+  data.activityQuery = '';
+  await tick(4);
+});
+
+test('a finder\'s branch opens the Branches pane it lands on', async () => {
+  let opened = null;
+  const was = data.openBranchDetail;
+  data.openBranchDetail = (row) => { opened = row; };
+  try {
+    doc.dispatchEvent(new window.CustomEvent('web-tools:open-branch-detail', { detail: { repo: 'me/tools', name: 'claude/budget' } }));
+    await until(() => drawn().branches === 1, 'the Branches list to draw');
+    assert.equal(opened?.sha, 'a1', 'with the row the cache holds');
+    assert.deepEqual(drawn(), { sessions: 0, branches: 1, writes: 0 }, 'and no other list');
+  } finally { data.openBranchDetail = was; }
+});
+
+test('each pane is drawn on its first visit and kept', async () => {
+  await open('sessions');
+  assert.deepEqual(drawn(), { sessions: 1, branches: 1, writes: 0 });
+  const card = doc.querySelector('[data-session-node]');
+  await open('writes');
+  assert.deepEqual(drawn(), { sessions: 1, branches: 1, writes: 1 });
+  await open('repos');
+  await open('sessions');
+  assert.equal(doc.querySelector('[data-session-node]'), card, 'the same card, not a second drawing');
+  // One pane shows at a time.
+  const showing = [...doc.querySelectorAll('[x-show="isActivityTab"].flex-col > div')].filter((n) => !n.classList.contains('hidden'));
+  assert.equal(showing.length, 1);
+  assert.ok(showing[0].contains(card));
+});
+
+test('and a row that arrives later still reaches a kept pane', async () => {
+  data.sessionRows_ = [...data.sessionRows_, { id: 'bbb22222', started: at(2), ended: at(1), ask: 'A second', repos: [] }];
+  await tick(6);
+  assert.equal(drawn().sessions, 2);
+  assert.deepEqual(problems, []);
+});

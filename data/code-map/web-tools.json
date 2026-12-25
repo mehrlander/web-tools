@@ -740,7 +740,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21106,
-   "tests": 104,
+   "tests": 105,
    "bundle": {
     "app": {
      "raw": 21581,
@@ -1143,17 +1143,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13652,
-   "bytes": 884451,
-   "tests": 53,
+   "lines": 13671,
+   "bytes": 885361,
+   "tests": 54,
    "bundle": {
     "app": {
-     "raw": 886899,
-     "gz": 252739
+     "raw": 887834,
+     "gz": 253021
     },
     "lib": {
-     "raw": 886899,
-     "gz": 252739
+     "raw": 887834,
+     "gz": 253021
     }
    },
    "reads": [
@@ -3271,7 +3271,7 @@
    "family": "kits/branch-*",
    "lines": 638,
    "bytes": 34586,
-   "tests": 33,
+   "tests": 34,
    "bundle": {
     "app": {
      "raw": 35295,
@@ -3433,7 +3433,7 @@
    "family": "shared:both",
    "lines": 157,
    "bytes": 8765,
-   "tests": 28,
+   "tests": 29,
    "bundle": {
     "app": {
      "raw": 8987,
@@ -5917,7 +5917,7 @@
    "family": "kits/repo-*",
    "lines": 2490,
    "bytes": 141736,
-   "tests": 34,
+   "tests": 35,
    "bundle": {
     "app": {
      "raw": 144648,
@@ -6373,7 +6373,7 @@
    "family": "shared:none",
    "lines": 206,
    "bytes": 9838,
-   "tests": 48,
+   "tests": 49,
    "bundle": {
     "lib": {
      "raw": 10088,
@@ -6387,7 +6387,7 @@
    "family": "shared:both",
    "lines": 2105,
    "bytes": 120997,
-   "tests": 67,
+   "tests": 68,
    "bundle": {
     "app": {
      "raw": 123175,
@@ -6814,7 +6814,7 @@
    "family": "shared:app",
    "lines": 131,
    "bytes": 8373,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 8593,
@@ -6978,7 +6978,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 93,
+   "tests": 94,
    "bundle": {
     "app": {
      "raw": 10654,
