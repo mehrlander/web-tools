@@ -39,10 +39,11 @@ const key = (init) => {
 const down = (el) => el.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
 const click = (el) => el.dispatchEvent(new window.Event('click', { bubbles: true }));
 const tapAt = (el, y = 20) => el.dispatchEvent(Object.assign(new window.Event('pointerup', { bubbles: true }), { clientX: 20, clientY: y }));
-// A pointer let go over the page: the kit reads the selection 10 ms after.
+// A pointer let go over the page. The kit reads the selection 10 ms after, and
+// a timer of the same length set later fires later, however busy the machine.
 const release = () => {
   doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
-  return new Promise((done) => setTimeout(done, 12));
+  return new Promise((done) => setTimeout(done, 10));
 };
 
 // The way into the keyboard, and the only one since the pencil was retired
@@ -607,6 +608,7 @@ test('the armed stitch backs out on a touch of the words, and step back re-aims 
   e.clientX = 20; e.clientY = 20; e.pointerType = 'touch';
   S.compView.dispatchEvent(e);
   assert.equal(S.compMend, false, 'a touch on the words ends a pending stitch');
+  S.compView.dispatchEvent(new window.Event('pointercancel', { bubbles: true }));   // before it reads as a long press
   assert.equal(S.dict.text, 'One thing two things. Three things');
   assert.ok(!mendSpan());
 
@@ -1240,6 +1242,7 @@ test('the card follows the input in use, not the device it thinks it is on', () 
     const t = new window.MouseEvent('pointerdown', { clientX: 20, clientY: 20, bubbles: true });
     t.pointerType = 'touch';
     S.compView.dispatchEvent(t);
+    S.compView.dispatchEvent(new window.Event('pointercancel', { bubbles: true }));   // before it reads as a long press
     A._paintDraft();
     assert.equal(S.precise, false);
     assert.notEqual(S.compPad.style.display, 'none');

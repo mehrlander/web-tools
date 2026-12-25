@@ -125934,7 +125934,10 @@
 "microphone or draft to the next. The notes outlive the card, as they should."
 ],[],[]],
 
-["comment","A pointer let go over the page: the kit reads the selection 10 ms after.",[],[]],
+["comment",[
+"A pointer let go over the page. The kit reads the selection 10 ms after, and",
+"a timer of the same length set later fires later, however busy the machine."
+],[],[]],
 
 ["comment",[
 "The way into the keyboard, and the only one since the pencil was retired",
@@ -126097,6 +126100,8 @@
 ],[],[]],
 
 ["comment","Armed again, then a touch on the words: the arm goes and nothing changes.",[],[]],
+
+["comment","before it reads as a long press",[],[]],
 
 ["comment","And a change in the text puts it down too.",[],[]],
 
@@ -126342,6 +126347,8 @@
 ],[],[]],
 
 ["comment","A finger takes it all back.",[],[]],
+
+["comment","before it reads as a long press",[],[]],
 
 ["comment",[
 "Which END of a selection is moving is a fact about the gesture, not about",
