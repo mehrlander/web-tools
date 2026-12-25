@@ -180726,7 +180726,7 @@ ${body.outerHTML}\n\
         if (view === 'columns') renderColumnsView();\n\
         else if (view === 'pivot') renderPivotView();\n\
         else if (view === 'data' && tabulatorInstance) {\n\
-          requestAnimationFrame(() => tabulatorInstance.redraw(true));\n\
+          requestAnimationFrame(() => tabulatorInstance?.redraw(true));\n\
         }\n\
       }\n\
 \n\
