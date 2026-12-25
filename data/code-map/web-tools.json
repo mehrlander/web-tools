@@ -930,17 +930,17 @@
    "path": "lib/alpineComponents/connections-map.js",
    "layer": "component",
    "family": "alpineComponents/connections-map",
-   "lines": 670,
-   "bytes": 55000,
+   "lines": 940,
+   "bytes": 76000,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 56000,
-     "gz": 14000
+     "raw": 77000,
+     "gz": 20000
     },
     "lib": {
-     "raw": 56000,
-     "gz": 14000
+     "raw": 77000,
+     "gz": 20000
     }
    },
    "reads": [
@@ -2057,17 +2057,17 @@
    "path": "lib/alpineComponents/map-set.js",
    "layer": "component",
    "family": "alpineComponents/map-set",
-   "lines": 500,
-   "bytes": 38000,
+   "lines": 350,
+   "bytes": 25000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 34000,
-     "gz": 8300
+     "raw": 22000,
+     "gz": 6100
     },
     "lib": {
-     "raw": 34000,
-     "gz": 8300
+     "raw": 22000,
+     "gz": 6100
     }
    },
    "reads": [
@@ -2082,17 +2082,17 @@
    "path": "lib/alpineComponents/map-showing.js",
    "layer": "component",
    "family": "alpineComponents/map-showing",
-   "lines": 400,
-   "bytes": 27000,
+   "lines": 540,
+   "bytes": 37000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 24000,
-     "gz": 7000
+     "raw": 34000,
+     "gz": 9600
     },
     "lib": {
-     "raw": 24000,
-     "gz": 7000
+     "raw": 34000,
+     "gz": 9600
     }
    },
    "reads": [
@@ -2201,15 +2201,15 @@
    "layer": "component",
    "family": "alpineComponents/map-types",
    "lines": 390,
-   "bytes": 30000,
+   "bytes": 27000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 29000,
+     "raw": 26000,
      "gz": 7400
     },
     "lib": {
-     "raw": 29000,
+     "raw": 26000,
      "gz": 7400
     }
    },
@@ -2267,17 +2267,17 @@
    "path": "lib/alpineComponents/map-watch.js",
    "layer": "component",
    "family": "alpineComponents/map-watch",
-   "lines": 380,
-   "bytes": 29000,
+   "lines": 450,
+   "bytes": 36000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 28000,
-     "gz": 6800
+     "raw": 34000,
+     "gz": 8700
     },
     "lib": {
-     "raw": 28000,
-     "gz": 6800
+     "raw": 34000,
+     "gz": 8700
     }
    },
    "reads": [
@@ -3541,17 +3541,17 @@
    "path": "lib/kits/connection-index.js",
    "layer": "kit",
    "family": "alpineComponents/connections-map",
-   "lines": 210,
-   "bytes": 12000,
+   "lines": 250,
+   "bytes": 14000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 11000,
-     "gz": 4000
+     "raw": 13000,
+     "gz": 4500
     },
     "lib": {
-     "raw": 11000,
-     "gz": 4000
+     "raw": 13000,
+     "gz": 4500
     }
    }
   },
@@ -11707,6 +11707,16 @@
   {
    "from": "lib/alpineComponents/connections-map.js",
    "to": "lib/kits/connection-index.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/connections-map.js",
+   "to": "lib/kits/inquiry-records.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/connections-map.js",
+   "to": "lib/kits/user-calls.js",
    "kind": "loads"
   },
   {

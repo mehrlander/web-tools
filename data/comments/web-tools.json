@@ -13637,11 +13637,16 @@
 "Keep the index outside Alpine. Only the displayed page needs observation."
 ],[],[]],
 
-["comment","Reserve separate lanes for long labels at phone width.",[],[]],
+["comment","The Most linked table's columns: the ten types that hold the most linked ends.",[],[]],
 
 ["comment",[
-"Two kinds share one undirected ribbon. Direction and multiplicity are",
-"preserved on the selected item and in Links. A loop stays within a kind."
+"A cell's shade: its share of the fullest cell, on a square root so that a",
+"small count still shows. The count itself is printed in the cell."
+],[],[]],
+
+["comment",[
+"How an item is called in a list: its own name, with its folder where",
+"another row of the same list has the same one."
 ],[],[]],
 
 ["comment",[
@@ -13682,16 +13687,53 @@
 "repository leaves unresolved; the same segment again lets it go."
 ],[],[]],
 
+["comment","Program and Most linked are lists of records. The others split the linked items into groups.",[],[]],
+
+["comment",[
+"Programs answer for the inquiries alone, so a search or a subject,",
+"which reach every item, show the table instead."
+],[],[]],
+
+["comment","looked up first: the redraw can remove the tapped control",[],[]],
+
+["comment","Leaving an item returns the reader to the search, page and scroll they left.",[],[]],
+
+["comment",[
+"Each inquiry's program, status and title, from the records themselves,",
+"which the Inquiries view already keeps in this browser by blob sha."
+],[],[]],
+
 ["comment",[
 "The reader may have tapped far down the list, so bring the item's name",
-"into view. Look it up first: the redraw can remove the tapped row."
+"into view. Look the root up first: the redraw can remove the tapped row."
 ],[],[]],
 
 ["comment","A picked segment goes when the menu turns to the other half of the list.",[],[]],
 
 ["comment","Each choice counts its own whole list, so neither hides the other's size.",[],[]],
 
-["comment","One entry a missing target, the most cited first, its sources under it.",[],[]]
+["comment","One entry a missing target, the most cited first, its sources under it.",[],[]],
+
+["comment",[
+"The picked item between what links to it and what it links to. An item",
+"linked both ways is on both sides."
+],[],[]],
+
+["comment","Other, the table's last column, stands for every type without one of its own.",[],[]],
+
+["comment","The reason this side's own link gives. An item's words about the picked one are quoted.",[],[]],
+
+["comment","Groups against groups: the references between two, printed and shaded.",[],[]],
+
+["comment",[
+"The inquiries by the program each names, and the pairs their Related",
+"sections make. The bucket holds a program, or two joined by +."
+],[],[]],
+
+["comment",[
+"The picked program's side stays on the left. Each side holds its own",
+"record's words about the other."
+],[],[]]
 ]],
 ["lib/alpineComponents/console.js",[
 ["header",[
@@ -35493,11 +35535,10 @@
 "Distribution: the crosswalk from the hub's committed portable manifest",
 "(docs/portable.csv) into the inventories that own each artifact. It",
 "groups by HOW something travels, identifies WHAT it is, and points back",
-"to Skills or Automation for the canonical description. Labelled \"The set\"",
-"until 2026-08-07 and \"Portable\" until 2026-09-17; addressed as ?tab=set",
-"until 2026-10-11, when the address followed the label (the snag",
-"retired-address-kept-alive)."
+"to Skills or Automation for the canonical description."
 ],["docs/portable.csv"],[]],
+
+["comment","A route: its name, what it carries, and who is recorded as taking it.",[],[]],
 
 ["comment",[
 "The locators, in the order the comparison runs: what should be there,",
@@ -35508,34 +35549,17 @@
 
 ["comment","a skill's row reads its description there",[],[]],
 
-["comment","── Estate › Routes: the hub, its delivery routes, the set, the outposts ──",[],[]],
+["comment","── Estate › Routes: what the hub sends, and which repository takes it ──",[],[]],
 
 ["comment",[
-"A diagram drawn from data, with no prose. Nodes are the hub's",
-"own .web-tools.json, every estate repository in the crawled",
-"config cache (with a token), and docs/outposts.csv; a repository",
-"an outpost names that no manifest read supplies is drawn as",
-"named, not read. Edges are docs/portable.csv rows counted by",
-"their use column. Layout is a grid, so type stays at reading",
-"size and the phone gets a stack; the SVG layer only draws lines",
-"between boxes the grid placed, measured in reachMeasure()."
-],["docs/outposts.csv","docs/portable.csv"],[]],
+"Drawn from docs/portable.csv, counted by its use column, and the",
+"alignment record in the crawled config cache, which says which",
+"repositories enable a hub plugin. No other route has a recorded",
+"taker, so no other route has a line past its own box. Outposts",
+"are in the tab of that name."
+],["docs/portable.csv"],[]],
 
-["comment",[
-"The routes on one screen: the hub, a pill per route, a tile per",
-"repository and per outpost. A tapped tile or pill is named in",
-"the caption and opens the panel the drawing below opens."
-],[],[]],
-
-["comment",[
-"Markup, not x-for: a <template> inside <svg> is an SVG element,",
-"not an HTML template, so Alpine cannot loop over it. Clicks",
-"and hovers are delegated from the paths' data-route."
-],[],[]],
-
-["comment","The routes: one per use value, counted",[],[]],
-
-["comment","The set: every repository a manifest read supplies",[],[]],
+["comment","Hub, routes and repositories as one drawing, the picked route's files beside it.",[],[]],
 
 ["comment",[
 "z-[60], under the swipe deck's z-[70]: a file opened from the",
@@ -35560,17 +35584,6 @@
 "A repository: the Repos card's grammar. Its one-line note,",
 "the alignment verdict and its checks as chips, and one row",
 "of icon counts."
-],[],[]],
-
-["comment",[
-"A route: its files grouped by kind, each a count over",
-"wrapped name chips, in a bounded box that scrolls."
-],[],[]],
-
-["comment",[
-"An outpost: where it is, then its mechanism drawn as one.",
-"The declaration and the observation side by side, the",
-"check that compares them, the record it writes."
 ],[],[]],
 
 ["comment",[
@@ -35619,7 +35632,7 @@
 
 ["comment","one artifact type, by its pill or a bar's segment",[],[]],
 
-["comment","the compact figure's pick: { kind: 'repo' | 'route' | 'outpost' | 'lane', key }",[],[]],
+["comment","the route whose files are shown, a use value",[],[]],
 
 ["comment",[
 "One label and gloss per use value, read by Distribution's groups and",
@@ -35628,8 +35641,14 @@
 
 ["comment",[
 "── Reach: the routes diagram ────────────────────────────────────────",
-"Edges are portable.csv rows counted by use, largest first; the counts",
-"are the data, so nothing here names a route or orders them by hand."
+"A route is a portable.csv use value with its rows counted by kind,",
+"largest first. The plugin route alone has recorded takers: the config",
+"cache's alignment record says which repositories enable a hub plugin."
+],[],[]],
+
+["comment",[
+"The picked route's files are beside the drawing, or under it on one",
+"column, where a pick goes to them."
 ],[],[]],
 
 ["comment","An outpost is joined to the repository its `declared` locator names.",[],[]],
@@ -35642,10 +35661,7 @@
 "one anonymous /repos read, which answers only for a public repository."
 ],[],[]],
 
-["comment",[
-"loadOutposts returns at once while another call is in flight, so",
-"wait for the registry itself rather than for this call."
-],[],[]],
+["comment","A visit after a failed read reads again.",[],[]],
 
 ["comment","Drawn first, styled second: a visibility read never holds the diagram.",[],[]],
 
@@ -35662,43 +35678,7 @@
 "the anchor: the compact figure's panel must not cover the figure."
 ],[],[]],
 
-["comment",[
-"── Reach, compact ───────────────────────────────────────────────────",
-"The routes drawing on one screen, from what reachSvg's drawing reads:",
-"reachRepos, reachRoutes and reachOutposts. Left to right: the hub, a",
-"pill per route with its name and count, a lane of repository tiles and",
-"a lane of outpost tiles. A tile has no words: its icon is the row's",
-"own, its border the row's visibility as reachVisClass draws it, and a",
-"plug at its corner where the alignment record says the repository",
-"enables a hub plugin. Sizes, tile markup and class names follow",
-"FigureLanes.compact and writersCompactHtml, so the three can share one",
-"kit function later.",
-"Limits: a route name longer than \"on-demand\" passes its pill, and past",
-"twelve repositories the figure is wider than a 390 px screen and",
-"scrolls sideways. An outpost's line shares one channel with the",
-"others', so two lines overlap between the lanes."
-],[],[]],
-
-["comment",[
-"An outpost's line runs from the repository whose file declares it:",
-"along the gap under that tile to the channel between the two lanes,",
-"or, from the hub, along the rail under the lanes."
-],[],[]],
-
-["comment",[
-"A pick names itself in the caption and opens the panel-tip the long",
-"drawing opens for the same row, anchored under the caption so the",
-"figure stays in view. The figure is redrawn on a pick, so the anchor",
-"is looked up after the redraw."
-],[],[]],
-
-["comment",[
-"What a node's panel shows, from what the diagram already loaded:",
-"a route's rows by kind, a repository's manifest and alignment record,",
-"an outpost's row of docs/outposts.csv."
-],["docs/outposts.csv"],[]],
-
-["comment","owner/repo:path, shown as repo · path, breaking only after a slash.",[],[]],
+["comment","What a repository's panel shows: its manifest and alignment record.",[],[]],
 
 ["comment",[
 "The Repos card's checks, from the same alignment record. The hub",
@@ -35711,23 +35691,9 @@
 ],[],[]],
 
 ["comment",[
-"Lines between boxes the grid already placed. A route runs hub to its",
-"label to the set; an outpost line runs from its declaring repository.",
-"Side by side the curves run left to right; stacked (a phone, a narrow",
-"dock) route lines run top to bottom and outpost lines are left out,",
-"since the outpost names its repository in its own box there."
-],[],[]],
-
-["comment",[
-"The plugin route alone can be drawn to the repositories it",
-"actually reaches: the config cache's alignment record says which",
-"ones enable a hub plugin. With no record (no token, or a repo the",
-"crawl has not graded) the line ends at the set as before."
-],[],[]],
-
-["comment",[
-"The hub's own outposts pass beneath the set rather than through it,",
-"where they would read as a set member's."
+"Lines between boxes the grid already placed: the hub to each route, and",
+"the plugin route to each repository recorded as enabling it. On one",
+"column the boxes say it in words and no line is drawn."
 ],[],[]],
 
 ["comment",[
@@ -36233,26 +36199,21 @@
 ],["docs/writers.csv"],[]],
 
 ["comment",[
-"The Set tab: one row per writer, and the paths written to main directly,",
+"The Writers tab: one row per writer, and the paths written to main directly,",
 "both public, so read like any docs CSV."
 ],[],[]],
 
-["comment","The two versions under trial, picked by ?setLayout= or the tab's switch.",[],[]],
-
 ["comment","A machine's other work is drawn on other tabs: one of its own, and its scheduled tasks.",[],[]],
 
-["comment","The picked writer, in the column beside either version.",[],[]],
+["comment","The picked writer, in the column beside the list, or under its row where there is no column.",[],[]],
 
 ["comment","A link to one of Set's questions, or Back and Forward to one.",[],[]],
 
 ["comment",[
-"── Set: what can set state in the estate, and where ─────────",
-"docs/writers.csv, one row per writer, drawn in three columns:",
-"what starts a writer, the writers grouped by the machine they run",
-"on, and where what they set lands. The lines are measured between",
-"the boxes the grid placed (writersMeasure), as the Routes",
-"diagram's are. Stacked on a phone the lines are left out, and a",
-"picked writer's card says the same thing in words."
+"── Writers: what can set state in the estate, and where ─────",
+"docs/writers.csv, a row per writer under the machine it runs on,",
+"with a mark for each thing that starts it at the left and each",
+"place its changes go at the right."
 ],["docs/writers.csv"],[]],
 
 ["comment",[
@@ -36262,18 +36223,6 @@
 "concerns; on one column the rows off that path are not drawn,",
 "so the answer is on screen with the question."
 ],["docs/intents.csv"],[]],
-
-["comment","Version A: a row per writer, what starts it at the left and where its changes go at the right.",[],[]],
-
-["comment","Version B: the same writers as boxes, with a line for each start and each place their changes go.",[],[]],
-
-["comment","Markup, not x-for: a <template> inside <svg> is an SVG element.",[],[]],
-
-["comment","What starts a writer",[],[]],
-
-["comment","The writers, grouped by the machine they run on",[],[]],
-
-["comment","Where what they set lands",[],[]],
 
 ["comment",[
 "── Set: what can set state in the estate, and where ─────────────────",
@@ -36295,6 +36244,8 @@
 ],[],[]],
 
 ["comment","The machine boxes, in order, with their labels, icons and glosses: docs/machines.csv.",["docs/machines.csv"],[]],
+
+["comment","An older ref lacks these files; any other failure is said.",[],[]],
 
 ["comment","A ref older than the machines registry still draws, one bare box per machine.",[],[]],
 
@@ -36352,16 +36303,7 @@
 ["comment",[
 "The paths a writer sets on main directly, by docs/direct-to-main.csv's",
 "`writer` column."
-],["docs/direct-to-main.csv"],[]],
-
-["comment",[
-"Lines between the boxes the grid placed, side by side only. A start",
-"runs to its writer, a writer to each place it sets, and one writer to a",
-"writer it starts by a loop out to the left of the column, so the loop",
-"never crosses a box. A writer that finds its start by polling is dashed."
-],[],[]],
-
-["comment","An intent lights the lines between consecutive steps of its path only.",[],[]]
+],["docs/direct-to-main.csv"],[]]
 ]],
 ["lib/alpineComponents/map-showing.js",[
 ["header",[
@@ -36377,6 +36319,8 @@
 "registration makes daisyUI's colours resolve in any utility family here."
 ],["docs/showing-mechanisms.csv","docs/fab-signals.csv"],[]],
 
+["comment","On a phone a cell carries its column's label, since the head row is gone.",[],[]],
+
 ["comment",[
 "The Showing tab's prose frame: the argument behind the manifest, listed",
 "in the tab's About as its reference."
@@ -36384,13 +36328,13 @@
 
 ["comment",[
 "── Showing: how content moves, renders, and gets looked at ────",
-"One list over a strip of cards (html-style rule 11, the",
-"linked-swiper kit). The list runs the links that show a change",
-"(docs/showing-mechanisms.csv), then the address grammar,",
-"toss-render's delivery modes and toss routes, the surfaces that",
-"read a paste, and the file kinds a renderer recognizes. A row is",
-"one line; its card holds the rest and names the row's source."
-],["docs/showing-mechanisms.csv"],[]],
+"Three questions, one table each: which link to send, over the",
+"address forms and reader pages it uses; how a file opens; and",
+"what a paste turns into. A row opens its card in the deck, which",
+"steps through every row of the six files."
+],[],[]],
+
+["comment","The links compared in one table, each over its address forms.",[],[]],
 
 ["comment",[
 "── FAB: what the FAB says about the view in front of the reader ──",
@@ -36402,7 +36346,8 @@
 ],["docs/fab-signals.csv"],[]],
 
 ["comment",[
-"the Showing row in view, as `group:key`",
+"the question in view, a showQuestions key",
+"the row last opened, marked in its table",
 "the FAB tab's row in view, a signal's key",
 "each Showing file's text, for the row its tip peeks"
 ],[],[]],
@@ -36443,6 +36388,21 @@
 ],[],[]],
 
 ["comment",[
+"The links, each with the address forms that carry content its way: a",
+"link's own format names one form (#gh=, #gz=), and every form with the",
+"same `carries` goes with it. Two keys for one form share a line."
+],[],[]],
+
+["comment",[
+"The mode a kind opens in, and its reader page where that is not the toss",
+"itself, which the row's links already name."
+],[],[]],
+
+["comment","Two keys that take the same value are one form: #url= and its alias #u=.",[],[]],
+
+["comment","Every row of the six files, one card at a time, from the row tapped.",[],[]],
+
+["comment",[
 "The two marks a link carries, labelled by docs/vocabularies.csv",
 "once it has loaded and by their keys until then."
 ],["docs/vocabularies.csv"],[]],
@@ -36468,10 +36428,7 @@
 
 ["comment","The two signals a drag answers with a drop or a release, not a tap.",[],[]],
 
-["comment",[
-"One list and one strip, for either tab: Peeves' wiring (peeveMount),",
-"with the rows, the selection and the card the tab's own."
-],[],[]],
+["comment","The FAB tab's list and strip: Peeves' wiring (peeveMount).",[],[]],
 
 ["comment","Full screen there is no head row, so the card names its row.",[],[]],
 
@@ -37785,9 +37742,8 @@
 ["header",[
 "map-types.js: Types, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
 "The document tree: zone, kind and type, with the documents of each type and",
-"the summaries written for some of them. Two versions stand side by side until",
-"the owner picks one (?types=grid opens the second): the tree, and a grid of",
-"types by repository. Both open the same list of documents.",
+"the summaries written for some of them, as a grid of types by repository",
+"beside the documents of the picked row.",
 "",
 "Mounted by the Map the first time the tab is shown, inside the Map's own",
 "scope, so a name this file does not define is the Map's: mapTab, hub(),",
@@ -37807,11 +37763,9 @@
 "document claims, has no count rather than a zero."
 ],[],[]],
 
-["comment","A picked type, and the types of a picked kind or zone.",[],[]],
+["comment","A picked kind or zone.",[],[]],
 
 ["comment","A name, its definition, a column per repository, the total and the archived.",[],[]],
-
-["comment","The tree: zone as a box, kind as its left column, type as a row.",[],[]],
 
 ["comment",[
 "The grid: a row per type with its definition, a column per",
@@ -37827,7 +37781,7 @@
 ],[],[]],
 
 ["comment",[
-"Zone, kind, type; then what sits beside the tree: captured material,",
+"Zone, kind, type; then what sits beside those: captured material,",
 "and the documents no type was found for."
 ],[],[]],
 
@@ -37842,11 +37796,11 @@
 ],[],[]],
 
 ["comment",[
-"What is lit in the tree: the pick, or, while a search is on, the one its",
+"What is lit in the grid: the pick, or, while a search is on, the one its",
 "hits are cut to."
 ],[],[]],
 
-["comment","The types whose documents are listed, in the tree's order.",[],[]],
+["comment","The types whose documents are listed, in the grid's order.",[],[]],
 
 ["comment","Per type, its documents by repository, the archived apart.",[],[]],
 
@@ -38459,9 +38413,8 @@
 ]],
 ["lib/alpineComponents/map-watch.js",[
 ["header",[
-"map-watch.js: the Map's Triggers, Public and Emails tabs (map.js, MAP_PARTS), in a file of their own.",
-"What a push to a public repository would show: the watch list's triggers and",
-"the last scan's findings.",
+"map-watch.js: the Map's Ways in, Public and Emails tabs (map.js, MAP_PARTS), in a file of their own.",
+"The ways someone else's code reaches a machine, and the last scan's findings.",
 "",
 "Mounted by the Map the first time one of these tabs is shown, inside the Map's own",
 "scope, so a name this file does not define is the Map's: mapTab, hub(),",
@@ -38477,7 +38430,11 @@
 "docs/machines.csv key, blank for a path that reaches no one machine."
 ],["docs/machines.csv"],[]],
 
-["comment","── Watch: Triggers, one row per path that starts code on a machine ──",[],[]],
+["comment","The table's columns: who, arrow, way in, arrow, worst case, response.",[],[]],
+
+["comment","── Watch: Ways in, one row per path by which someone else's code reaches a machine ──",[],[]],
+
+["comment","Every way in as a route across one table.",[],[]],
 
 ["comment","── Watch: Public, every file of the public repo and its marks ──",[],[]],
 
@@ -38485,17 +38442,18 @@
 
 ["comment",[
 "── Watch: what to keep an eye on ───────────────────────────────────────",
-"Triggers is one row per path by which something other than the owner",
-"can make a machine run code, grouped by the machine it reaches. Public",
-"is every file of the public repo with the marks the scan found in it;",
+"Ways in is one row per path by which something other than the owner",
+"can make a machine run code, compared in a table by the machine each",
+"reaches. Public is every file of the public repo with the marks the scan found in it;",
 "Emails (keyed `names`) is the addresses in every checkout, grouped by domain. All",
 "of it is read from the registry repo, at main unless ?regref= names",
 "another ref."
 ],[],[]],
 
 ["comment",[
-"What was decided about a path's worst case: kept on purpose, to narrow",
-"to what the job needs, or narrowed. A row with none has no decision."
+"What was decided about a path's worst case: to narrow to what the job",
+"needs, narrowed, or kept on purpose. A row with none has no decision,",
+"and says so."
 ],[],[]],
 
 ["comment",[
@@ -38503,6 +38461,20 @@
 "label; then any value the registry lacks, under its own text, so a",
 "stray spelling shows; then the paths that reach no one machine."
 ],["docs/machines.csv"],[]],
+
+["comment",[
+"The responses in WATCH_RESPONSE's order, then any the registry spells",
+"its own way, each with its rows."
+],[],[]],
+
+["comment",[
+"One way in as a route: the worst case first, then who can start it,",
+"what stands between, and what runs where."
+],[],[]],
+
+["comment","The cards one at a time, over the pane, in the order the list shows.",[],[]],
+
+["comment","The table keeps up with the deck, so closing it leaves the reader at the last row read.",[],[]],
 
 ["comment","The commit the scan read. A line number holds there, and main has moved on.",[],[]],
 
@@ -68540,6 +68512,8 @@
 "evidence for a subject remain available even when the role is a poor fit."
 ],[],[]],
 
+["comment","A type's mark, the same on a table row, a column head and a filter pill.",[],[]],
+
 ["comment",[
 "A thread contributes its own page once, just as in scope(). When a",
 "second thread cites that page it is a real member of the intersection.",
@@ -68557,6 +68531,13 @@
 ],[],[]],
 
 ["comment",[
+"The inquiry records by program. `records` maps an inquiry's index key to its",
+"front matter's { program, status }, read from the records themselves: the",
+"index keeps no program. A pair is two inquiries where either one's",
+"Related section names the other, counted once, with the reason each side gave."
+],[],[]],
+
+["comment",[
 "A program opens on its own view, whether the reference named the program",
 "or the charter that declares it."
 ],[],[]],
@@ -68564,6 +68545,11 @@
 ["comment",[
 "A folder README describes the unlinked files under it. Nobody wrote that",
 "reference, so it stays out of the links, their counts and the graph."
+],[],[]],
+
+["comment",[
+"The distinct items at the other end of an item's links, by type. A repeat,",
+"a link to itself and a missing target add nothing, as in neighbors()."
 ],[],[]]
 ]],
 ["lib/kits/console.js",[
@@ -84975,7 +84961,7 @@
 
 ["comment",[
 "A list of questions, each answered by picking it. The Context tab's",
-"questions and the Set tab's how-to questions are one form."
+"questions and the Writers tab's how-to questions are one form."
 ],[],[]],
 
 ["comment",[
@@ -115534,6 +115520,8 @@
 "shapes it. No sha: the cache keeps none, so a check-run read misses."
 ],[],[]],
 
+["comment","gh.rawText asks for the raw media type, which GitHub answers with the file itself.",[],[]],
+
 ["comment",[
 "The raw media type answers the file itself, as GitHub does and as the",
 "sibling route in resolve() does."
@@ -144491,8 +144479,8 @@
 ["node/test/intents.test.mjs",[
 ["header",[
 "docs/intents.csv: one row per thing you might want done that raises where to",
-"do it, rendered as the \"I want to…\" row of the Map view's Set tab. A row's",
-"path runs through the Set diagram: what starts the work, the writers that",
+"do it, rendered as the \"I want to…\" row of the Map view's Writers tab. A row's",
+"path runs through the Writers tab: what starts the work, the writers that",
 "carry it in order, and where it lands. The tab lights exactly that path, so",
 "every step has to be a line the diagram draws from docs/writers.csv: the",
 "first writer is started by the path's start, each later writer is started by",
@@ -146040,11 +146028,11 @@
 ["node/test/machines.test.mjs",[
 ["header",[
 "docs/machines.csv: one row per computer work runs on, rendered as the Map",
-"view Set tab's machine boxes. writers.csv's `machine`, run-methods.csv's",
+"view Writers tab's machine boxes. writers.csv's `machine`, run-methods.csv's",
 "`machines` and credentials.csv's `held_at` declare that they reference it,",
 "and properties-registry.test.mjs holds every declared reference. What is",
 "left here is what a declaration cannot reach: errands.js's MACHINES literal,",
-"which an errand's run.venue must be one of, the Set tab's reading of the",
+"which an errand's run.venue must be one of, the Writers tab's reading of the",
 "registry, and the document that shares its subject."
 ],["docs/machines.csv"],[]]
 ]],
@@ -168778,7 +168766,7 @@
 ]],
 ["node/test/writers.test.mjs",[
 ["header",[
-"docs/writers.csv: one row per writer, rendered as the Map view's Set tab.",
+"docs/writers.csv: one row per writer, rendered as the Map view's Writers tab.",
 "A writer is a program that makes a commit or moves a branch in an estate",
 "repository; two writers differ by program, machine, or kind (who decided what",
 "a commit contains). The properties gate already holds each closed column to",

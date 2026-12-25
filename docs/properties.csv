@@ -224,11 +224,11 @@ writers,mode,recorded,,value,list,no,,,value,"how it sets: replace a file, appen
 writers,write_kind,recorded,,counted,list,no,,,value,the Writes view kinds its commits read as (lib/kits/write-kinds.js); blank where not yet measured
 writers,defined_in,recorded,,value,column,yes,,,locator,"the file that defines or documents it, a path here or owner/repo@ref:path"
 writers,gloss,recorded,,value,column,yes,,,value,what it does
-machines,label,recorded,,value,column,yes,,,value,"the machine as a reader names it, as the Set tab boxes it"
+machines,label,recorded,,value,column,yes,,,value,"the machine as a reader names it, as the Writers tab boxes it"
 machines,icon,recorded,,value,column,yes,,,value,the Phosphor icon the app shows beside the label
-machines,gloss,recorded,,value,column,yes,,,value,"what the machine is, in one line, as the Set tab shows it on hover"
+machines,gloss,recorded,,value,column,yes,,,value,"what the machine is, in one line, as the Writers tab shows it on hover"
 machines,reaches,recorded,,value,column,yes,,,value,"what work there can read and change; who works there, and what starts them, are docs/writers.csv's"
-machines,runners,recorded,,none,list,no,,,value,"the runners of scheduled tasks that run on this machine, as the runner column of web-tools-private's data/design/scheduled-tasks.csv names them, semicolon-separated; blank where no scheduled task runs. The Set tab links the Scheduled tab from a machine that has one"
+machines,runners,recorded,,none,list,no,,,value,"the runners of scheduled tasks that run on this machine, as the runner column of web-tools-private's data/design/scheduled-tasks.csv names them, semicolon-separated; blank where no scheduled task runs. The Writers tab links the Scheduled tab from a machine that has one"
 credentials,label,recorded,,value,column,yes,,,value,the credential as a reader names it
 credentials,kind,recorded,,value,column,yes,,,label,"what sort of credential it is: an app installation, a personal access token, a git credential, a web session or a workflow token"
 credentials,held_at,recorded,,none,column,yes,,machines,label,"the machine that holds it, a docs/machines.csv key; blank for what a browser keeps, a token saved in it or a signed-in session, which each browser holds on its own"
@@ -239,8 +239,8 @@ direct-to-main,path_pattern,recorded,,value,list,no,,,value,"the paths the proce
 direct-to-main,writer,recorded,,value,list,no,,writers,value,"the writers that run it, by their key in docs/writers.csv"
 direct-to-main,sync_discipline,recorded,,value,column,yes,,,value,"when the process pushes, in words: on every commit, throttled, or once per run"
 direct-to-main,gloss,recorded,,value,column,yes,,,value,what the paths hold and why they skip a pull request
-intents,label,recorded,,value,column,yes,,,value,"the how-to question the row answers, as the Set tab lists it"
-intents,path,recorded,,value,list,no,,,value,"start:<what starts it>, then the writers that carry it in order by their writers key, then dest:<where it lands>; every step a line the Set diagram draws"
+intents,label,recorded,,value,column,yes,,,value,"the how-to question the row answers, as the Writers tab lists it"
+intents,path,recorded,,value,list,no,,,value,"start:<what starts it>, then the writers that carry it in order by their writers key, then dest:<where it lands>; every step a line the Writers tab draws"
 intents,caveat,recorded,,value,column,yes,,,value,"the one thing to know at the step it concerns, in a few words, shown under that step while the path is lit"
 intents,caveat_at,recorded,,value,column,yes,,,value,"the step of the path the caveat belongs to: a writer key, start:<what> or dest:<where>"
 intents,doc,recorded,,none,column,yes,,,locator,"the document that owns the route, a path in this tree"

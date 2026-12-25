@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 3 arrive in every session's context, 19 are named by CLAUDE.md,
-37 by a skill, 43 by a page or component. The remaining 57 are
+37 by a skill, 43 by a page or component. The remaining 58 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -93,7 +93,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`source-bundles.md`](source-bundles.md) *(orphan)* — the shared source-bundle convention: what a bundle is, its README frontmatter, the two tables and how a repository declares them
 - [`probes.md`](probes.md) *(orphan)* — what a probe is and how probes are filed: alone, or several in a folder with a probes.csv registry that python/probes.py checks
 - [`CONVERSATION.md`](CONVERSATION.md) — the conversation rules: the chat-handoff mechanics every reply uses
-- [`intents.csv`](intents.csv) — what you might want done, each as a path through the Set diagram from what starts it to where it lands
+- [`intents.csv`](intents.csv) — what you might want done, each as a path through the Writers tab from what starts it to where it lands
 - [`icon-families.csv`](icon-families.csv) — the icon families: each set of icons the estate has settled on, the file that declares its members, and the passage that discusses them
 - [`action-icons.csv`](action-icons.csv) — the action icons: one Phosphor glyph per action a control performs, the label words that name the action, and the glyphs it retires
 - [`fab-signals.csv`](fab-signals.csv) — what the FAB says: each tint, glyph and badge it shows, when it shows, what it means and what a tap does

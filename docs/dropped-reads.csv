@@ -21,13 +21,11 @@ lib/alpineComponents/map-peeves.js,1
 lib/alpineComponents/map-projects.js,1
 lib/alpineComponents/map-reach.js,2
 lib/alpineComponents/map-registries.js,1
-lib/alpineComponents/map-set.js,3
 lib/alpineComponents/map-showing.js,1
 lib/alpineComponents/map-skills.js,8
 lib/alpineComponents/map-tests.js,8
 lib/alpineComponents/map-themes.js,1
 lib/alpineComponents/map-types.js,1
-lib/alpineComponents/map-watch.js,1
 lib/alpineComponents/map-zoning.js,3
 lib/alpineComponents/map.js,5
 lib/alpineComponents/matter-brief.js,4
