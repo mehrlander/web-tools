@@ -38424,7 +38424,8 @@ function registerMapPeeves() {\n\
       peevesAreasTap(e){\n\
         const id = e.target.closest?.('[data-node]')?.getAttribute('data-node');\n\
         if (!id) return;\n\
-        if (!this.peeveRows.some(p => p.id === id)) this.peeveQ = '';\n\
+\n\
+        if (!this.peeveRows.some(p => p.id === id)) { this.addressed({ peeve: id }); return this.syncPeeveAddress(); }\n\
         this.$nextTick(() => this.$root.querySelector('[data-peeve-list] [data-row=\"' + CSS.escape(id) + '\"]')?.click());\n\
       },\n\
     };\n\
@@ -42639,8 +42640,13 @@ function registerMapSkills() {\n\
           lines: [!this.skillUses ? '' : u ? 'Invoked in ' + u.sessions + ' of the latest ' + this.docReadsSessions + ' sessions, last ' + (u.last || '').slice(0, 10)\n\
             : this.skillBand(s)?.k === 'carried' ? 'Read with the default skill' : 'Not invoked in the latest ' + this.docReadsSessions + ' sessions', s.summary || ''].filter(Boolean),\n\
           run: () => { this.skillLens = 'cards';\n\
-            this.$nextTick(() => { const row = this.$root.querySelector('[data-harness-root=\"skills\"] [data-row=\"' + CSS.escape(s.key) + '\"]');\n\
-              row?.click(); row?.closest('[data-harness-root]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } });\n\
+\n\
+            if (!this.skillItems.some(it => it.id === s.key)) {\n\
+              this.skillGroup = ''; this.skillSel = s.key; this._itemShown = 'skills|' + s.key;\n\
+              window.__app?.setMapCtx?.({ skill: this.skillItems.find(it => it.id === s.key)?.ctx || '', step: '' });\n\
+            }\n\
+            this.$nextTick(() => { const root = this.$root.querySelector('[data-harness-root=\"skills\"]');\n\
+              root.querySelector('[data-row=\"' + CSS.escape(s.key) + '\"]')?.click(); root.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } });\n\
       },\n\
       get skillItems(){\n\
         return itemsOf([this.skillRowsAll, this.skillSet, this.skillGroup, this.skillQ, this.skillUses, this.docReadsSessions, this.skillExtras, this.propsReg], () => this.skillItemsNow());\n\
