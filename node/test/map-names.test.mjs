@@ -90,8 +90,7 @@ test('every constant the shared builders read by name is exposed on the Map', ()
 // LATER lists what is still to move, with what it still does its own way. A
 // file leaves the list as it is converted; none is added.
 const LATER = {
-  'map-reach.js': ['panel', 'resize', 'client', 'busy'], 'map-set.js': ['client', 'busy'], 'map-showing.js': ['cards', 'resize', 'client', 'busy'],
-  'map-types.js': ['client'], 'map-watch.js': ['cards', 'resize', 'client', 'busy'], 'map-deck.js': ['panel', 'client', 'undeclared'],
+  'map-reach.js': ['panel', 'resize', 'busy'], 'map-showing.js': ['cards', 'resize'], 'map-watch.js': ['cards', 'resize'], 'map-deck.js': ['panel', 'client', 'undeclared'],
   // A definition that opens over a panel, and the loads that answer a Refresh
   // or a sign-out while they run.
   'map-components.js': ['panel'], 'map-registries.js': ['busy'], 'map-tests.js': ['busy'],

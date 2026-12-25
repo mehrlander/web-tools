@@ -7220,7 +7220,7 @@ document.addEventListener('alpine:init', () => {\n\
         } catch (e) {\n\
           console.error(e);\n\
           this.denied = [401,403,404].includes(e?.status);\n\
-          this.error = this.denied ? 'This token cannot read web-tools-private.' : { read:'The connections index could not be read. ', parse:'The connections index was read, and it could not be understood. ', draw:'The connections index was read, and the view could not draw it. ' }[step] + (e?.message || String(e));\n\
+          this.error = this.denied ? 'This token cannot read web-tools-private.' : { read:'The connections index could not be read. ', parse:'The connections index was read, and it could not be understood. ', draw:'The connections index was read, and the view could not draw it. ' }[step] + window.GH.why(e);\n\
         }\n\
         finally { this.busy = false; }\n\
       },\n\
@@ -7234,7 +7234,7 @@ document.addEventListener('alpine:init', () => {\n\
           const rows = R.byAction(files.map(f => R.parse(f.name,f.text,dir)).filter(Boolean));\n\
           records = new Map(rows.map(r => ['web-tools-private:'+r.file,{...r,title:r.title.replace(/^\"(.*)\"$/,'$1')}]));\n\
           this.hasRecords = true;\n\
-        } catch (e) { window.__note?.(e, {where:'alpineComponents/connections-map.js', why:'Connections opens without programs'}); }\n\
+        } catch (e) { this.noteOf?.(e, 'Connections opens without programs'); }\n\
       },\n\
       pick(key, type='') {\n\
  \n\
@@ -8320,7 +8320,7 @@ document.addEventListener('alpine:init', () => {\n\
         try {\n\
           const rows = window.Csv.rows((await new window.GH({ token: window.TOKEN, repo: registry(), ref: 'main' }).get(file)).text);\n\
           this.rest = { id, tab, noun, total: rows.filter(counts).length };\n\
-        } catch (e) { window.__note?.(e, { where: 'alpineComponents/diagram-map.js', why: 'The count beside the diagram is left out' }); }\n\
+        } catch (e) { const why = 'The count beside the diagram is left out'; this.noteOf ? this.noteOf(e, why) : noted(e, why); }\n\
       },\n\
       rest: null,\n\
 \n\
@@ -30435,7 +30435,7 @@ document.addEventListener('alpine:init', () => {\n\
         this.rows = ROWS;\n\
       } catch (e) {\n\
         LOADING = null;\n\
-        this.err = 'Anatomy did not load (' + hub() + ':' + SOURCE + '): ' + (e?.message || e);\n\
+        this.err = 'Anatomy did not load (' + hub() + ':' + SOURCE + '): ' + window.GH.why(e);\n\
       }\n\
     },\n\
 \n\
@@ -43231,8 +43231,9 @@ function registerMapGrowth() {\n\
           const [file] = await Promise.all([new window.GH({ token: window.TOKEN, repo, ref }).get(path), this.loadGrowthReads()]);\n\
           return this.growthJoin({ ...JSON.parse(file.text), _repo: repo, _ref: ref });\n\
         });\n\
+\n\
  \n\
-        if (this.growthData && !this.growthReadsDoc) await this.loadGrowthReads();\n\
+        if (was && this.growthData === was && !this.growthReadsDoc) await this.loadGrowthReads();\n\
         const held = Alpine.raw(this.growthData);\n\
         if (!held || held._repo !== (this.growthSubject?.repo || hub)) return;\n\
         if (this.growthReadsDoc && !held._joined) this.growthData = this.growthJoin({ ...held });\n\
@@ -45074,15 +45075,15 @@ function registerMapIcons() {\n\
           return rows;\n\
         });\n\
         if (!this.iconsReg) return;\n\
-        const gh = this.hubGh(), where = 'Map: icons', GH = window.GH, rows = this.iconsReg;\n\
+        const gh = this.hubGh(), rows = this.iconsReg;\n\
         const csv = async p => window.Csv.rows((await gh.get(p)).text);\n\
-        const docs = GH.readEach([...new Set(rows.map(f => f.doc).filter(d => d?.includes('#') && !this.iconDocs[d]))], d => this.loadIconDoc(gh, d), { where, what: 'passage' });\n\
+        const docs = this.readEach([...new Set(rows.map(f => f.doc).filter(d => d?.includes('#') && !this.iconDocs[d]))], d => this.loadIconDoc(gh, d), { what: 'passage' });\n\
         const wanted = rows.filter(f => !this.ICON_READERS[f.family] && !this.iconRead[f.family]);\n\
 \n\
  \n\
-        const named = GH.readEach(['pages/pages.csv', 'docs/outposts.csv'].filter(() => !this.iconOutposts.length), async p => [p, await csv(p)], { where });\n\
-        const { got } = await GH.readEach(wanted, async f => [f.family, await this.iconMembers(gh, f, Object.fromEntries((await named).got)['pages/pages.csv'] || [])],\n\
-          { where, what: 'icon family', id: f => f.source });\n\
+        const named = this.readEach(['pages/pages.csv', 'docs/outposts.csv'].filter(() => !this.iconOutposts.length), async p => [p, await csv(p)]);\n\
+        const { got } = await this.readEach(wanted, async f => [f.family, await this.iconMembers(gh, f, Object.fromEntries((await named).got)['pages/pages.csv'] || [])],\n\
+          { what: 'icon family', id: f => f.source });\n\
         this.iconOutposts = Object.fromEntries((await named).got)['docs/outposts.csv'] || this.iconOutposts;\n\
         this.iconRead = { ...this.iconRead, ...Object.fromEntries(wanted.map(f => [f.family, null])), ...Object.fromEntries(got) };\n\
         const marks = Object.values(this.iconRead).flat().filter(m => m?.icon?.endsWith('.svg') && !m.repo);\n\
@@ -45123,8 +45124,8 @@ function registerMapIcons() {\n\
         const declared = ['projects', 'programs'].flatMap(k => this.ICON_READERS[k].call(this)).filter(m => m.repo === this.hub() && m.icon.endsWith('.svg'));\n\
         const dirs = [...new Set([...marks, ...declared].map(m => m.icon.slice(0, m.icon.lastIndexOf('/') + 1)))].filter(d => !iconDirs.has(d));\n\
         const gh = this.hubGh();\n\
-        const { got } = await window.GH.readEach(dirs, async dir => [dir, await window.GH.found(gh.req('contents/' + dir + 'alternatives?ref=' + encodeURIComponent(useRef())), [])],\n\
-          { where: 'Map: icons', what: 'folder of alternatives' });\n\
+        const { got } = await this.readEach(dirs, async dir => [dir, await window.GH.found(gh.req('contents/' + dir + 'alternatives?ref=' + encodeURIComponent(useRef())), [])],\n\
+          { what: 'folder of alternatives' });\n\
         const alts = {};\n\
         for (const [dir, files] of got) {\n\
           iconDirs.add(dir);\n\
@@ -47904,7 +47905,7 @@ else document.addEventListener('alpine:init', registerMapProjects);\n\
 function registerMapReach() {\n\
   Alpine.data('mapReach', function () {\n\
     const {\n\
-      useRef, SET_MANIFEST, OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST, OUTPOSTS_DOC, esc, tally,\n\
+      useRef, readConfigsCache, SET_MANIFEST, OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST, OUTPOSTS_DOC, esc, tally,\n\
       mapStickGroup, treeOpener, mapToolbar, segBars, ctxPrivRef, mapChip, mapChipOn, mapChipOff,\n\
     } = window.MapUi;\n\
 \n\
@@ -48377,20 +48378,17 @@ function registerMapReach() {\n\
         const configs = new Map(), aligns = new Map();\n\
         try {\n\
           try {\n\
-            const hub = new window.GH({ token, repo: hubRepo, ref: useRef() });\n\
-            configs.set(hubRepo, JSON.parse((await hub.get('.web-tools.json')).text));\n\
-          } catch (e) { configs.set(hubRepo, null); lost.push('Hub declaration unavailable: ' + (e?.message || e)); }\n\
+            configs.set(hubRepo, JSON.parse((await this.hubGh().get('.web-tools.json')).text));\n\
+          } catch (e) { configs.set(hubRepo, null); lost.push('Hub declaration unavailable: ' + window.GH.why(e)); }\n\
           if (this.hasToken()) {\n\
             try {\n\
-              const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
-              const reg = new window.GH({ token, repo: this.registry(), ref: 'main' });\n\
-              const cache = JSON.parse((await reg.get(path)).text);\n\
+              const cache = await readConfigsCache(this.registry(), token);\n\
               for (const [repo, entry] of Object.entries(cache?.repos || {}))\n\
                 if (repo !== hubRepo && entry?.config?.estate === true) {\n\
                   configs.set(repo, entry.config);\n\
                   if (entry.align) aligns.set(repo, entry.align);\n\
                 }\n\
-            } catch (e) { lost.push('Estate declarations unavailable: ' + (e?.message || e)); }\n\
+            } catch (e) { lost.push('Estate declarations unavailable: ' + window.GH.why(e)); }\n\
           }\n\
           const repos = [...configs].map(([repo, c]) => ({\n\
             repo, name: repo.split('/')[1], hub: repo === hubRepo, read: !!c,\n\
@@ -48404,9 +48402,9 @@ function registerMapReach() {\n\
           this.reachRepos = repos.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));\n\
           this.reachErr = lost.join(' ');\n\
 \n\
-          this.reachVisibility().catch(() => {});\n\
+          this.reachVisibility();\n\
         } catch (e) {\n\
-          this.reachErr = 'Routes load failed: ' + (e?.message || e);\n\
+          this.reachErr = 'Routes load failed: ' + window.GH.why(e);\n\
         } finally { this.reachLoading = false; }\n\
         this.$nextTick(() => this.reachMeasure());\n\
       },\n\
@@ -48501,12 +48499,13 @@ function registerMapReach() {\n\
       },\n\
       async reachVisibility(){\n\
         const gh = new window.GH({ token: this.hasToken() ? window.TOKEN : '' });\n\
-        const acct = this.hasToken() ? await Promise.resolve().then(() => gh.repos()).catch(() => []) : [];\n\
+\n\
+        const acct = this.hasToken() ? await Promise.resolve().then(() => gh.repos()).catch(e => { window.__note?.(e, { where: 'Map: Routes', why: 'Repositories are asked for one at a time' }); return []; }) : [];\n\
         const listed = new Map((Array.isArray(acct) ? acct : []).map(r => [r.full_name, r]));\n\
-        await Promise.all((this.reachRepos || []).map(async (n) => {\n\
-          const r = listed.get(n.repo) || await Promise.resolve().then(() => gh.req('/repos/' + n.repo)).catch(() => null);\n\
+        await this.readEach(this.reachRepos || [], async (n) => {\n\
+          const r = listed.get(n.repo) || await window.GH.found(gh.req('/repos/' + n.repo));\n\
           if (r) { n.vis = r.private ? 'private' : 'public'; n.pushed = r.pushed_at || ''; }\n\
-        }));\n\
+        }, { what: 'visibility of', id: n => n.repo });\n\
       },\n\
 \n\
  \n\
@@ -48631,7 +48630,7 @@ function registerMapReach() {\n\
           tip: 'The ' + name + ' repository' };\n\
       },\n\
       outpostsReg: null,\n\
-      outpostsLoading: false, _outpostsRead: null,\n\
+      outpostsLoading: false, accountObsLoading: false,\n\
       outpostsErr: '',\n\
       accountObs: null,\n\
       outpostRead: {},\n\
@@ -48662,34 +48661,18 @@ function registerMapReach() {\n\
         this.setUse = same ? '' : use; this.setKind = same ? '' : kind;\n\
       },\n\
  \n\
-      loadOutposts(){ return this._outpostsRead ||= this.readOutposts().finally(() => { this._outpostsRead = null; }); },\n\
-      async readOutposts(){\n\
-        if (this.outpostsReg) return;\n\
-        this.outpostsLoading = true;\n\
-        this.outpostsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [o, d] = await Promise.all([gh.get(OUTPOSTS_MANIFEST), gh.get(ACCOUNT_SKILLS_MANIFEST)]);\n\
-          const outposts = window.Csv.rows(o.text);\n\
+      async loadOutposts(){\n\
+        await this.readOnce('outpostsReg', 'outposts', 'Outposts registry', async () => {\n\
+          const [outposts, declared] = await this.hubRows(OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST);\n\
           if (!outposts.length) throw new Error('no outpost rows');\n\
-          window.SourcePeek?.seed(this.peek(OUTPOSTS_MANIFEST), o.text);\n\
-          window.SourcePeek?.seed(this.peek(ACCOUNT_SKILLS_MANIFEST), d.text);\n\
-          this.outpostsReg = { outposts, declared: Object.fromEntries(window.Csv.rows(d.text).map(r => [r.name, r])) };\n\
-        } catch (e) {\n\
-          this.outpostsErr = 'Outposts registry load failed: ' + (e?.message || e);\n\
-        } finally { this.outpostsLoading = false; }\n\
+          return { outposts, declared: Object.fromEntries(declared.map(r => [r.name, r])) };\n\
+        });\n\
         this.loadAccountObserved();\n\
         this.loadOutpostReadings();\n\
       },\n\
       async loadAccountObserved(){\n\
-        if (this.accountObs || !this.hasToken()) return;\n\
-        try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
-          this.accountObs = window.Csv.rows((await reg.get(ACCOUNT_OBSERVED)).text);\n\
-        } catch (e) {\n\
-          this.accountObs = [];\n\
-          this.accountObsErr = ACCOUNT_OBSERVED + ' in ' + this.registry() + ' did not load: ' + (e?.message || e);\n\
-        }\n\
+        if (this.hasToken()) await this.readOnce('accountObs', 'accountObs', 'The account\\'s observed skills', async () =>\n\
+          window.Csv.rows((await new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() }).get(ACCOUNT_OBSERVED)).text));\n\
       },\n\
 \n\
  \n\
@@ -48739,7 +48722,7 @@ function registerMapReach() {\n\
             const files = await new window.GH({ token: window.TOKEN, repo: m[1], ref: 'main' }).req('contents/' + m[2] + '?ref=main');\n\
             const days = files.map(f => f.name.match(/^\\d{4}-\\d{2}-\\d{2}/)?.[0]).filter(Boolean).sort();\n\
             this.outpostRead = { ...this.outpostRead, [o.id]: days.at(-1) || '' };\n\
-          } catch (e) { window.__note?.(e, { where: 'map-reach.js', why: 'The last reading of ' + o.id + ' is left out' }); }\n\
+          } catch (e) { this.noteOf(e, 'The last reading of ' + o.id + ' is left out'); }\n\
         }\n\
       },\n\
 \n\
@@ -50008,7 +49991,7 @@ else document.addEventListener('alpine:init', registerMapRelations);\n\
 function registerMapSet() {\n\
   Alpine.data('mapSet', function () {\n\
     const {\n\
-      useRef, PROPS_VOCAB, mapToolbar, MACHINES_CSV,\n\
+      PROPS_VOCAB, mapToolbar, MACHINES_CSV,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -50181,17 +50164,13 @@ function registerMapSet() {\n\
         local: 'ph-hard-drives', branch: 'ph-git-branch', main: 'ph-git-commit',\n\
         agent: 'ph-chat-circle-dots', process: 'ph-gear-six', person: 'ph-user',\n\
       },\n\
-      async loadWriters(){\n\
-        if (this.writersReg || this.writersLoading) return;\n\
-        this.writersLoading = true;\n\
-        this.writersErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-\n\
-          const lost = [], maybe = p => gh.get(p).catch(e => { if (e?.status !== 404) { lost.push(p); window.__note?.(e, { where: 'Map: Writers', why: p }); } return null; });\n\
-          const [f, dtm, wants, ven, cred] = await Promise.all([gh.get(WRITERS_CSV), gh.get(DIRECT_TO_MAIN),\n\
-                                                                maybe(INTENTS_CSV), maybe(MACHINES_CSV), maybe(CREDENTIALS_CSV)]);\n\
-          const rows = window.Csv.rows(f.text).map(r => ({\n\
+      loadWriters(){\n\
+        return this.readOnce('writersReg', 'writers', 'Writers', async gh => {\n\
+ \n\
+          const [[f, dtm], more] = await Promise.all([this.hubTexts([WRITERS_CSV, DIRECT_TO_MAIN], gh),\n\
+            this.readEach([INTENTS_CSV, MACHINES_CSV, CREDENTIALS_CSV], async p => { const t = await window.GH.found(this.hubTexts([p], gh)); return t && [p, window.Csv.rows(t[0])]; })]);\n\
+          const got = Object.fromEntries(more.got);\n\
+          const rows = window.Csv.rows(f).map(r => ({\n\
             ...r,\n\
             starts: window.Csv.list(r.starts),\n\
             started_by_writer: window.Csv.list(r.started_by_writer),\n\
@@ -50201,26 +50180,18 @@ function registerMapSet() {\n\
             polls: r.polls === 'yes',\n\
           }));\n\
           if (!rows.length) throw new Error('no writers');\n\
-          this.writersMain = window.Csv.rows(dtm.text.replace(/^\\uFEFF/, ''))\n\
+          this.writersMain = window.Csv.rows(dtm.replace(/^\\uFEFF/, ''))\n\
             .map(d => ({ ...d, writers: window.Csv.list(d.writer) }));\n\
-          window.SourcePeek?.seed(this.peek(DIRECT_TO_MAIN), dtm.text);\n\
-          window.SourcePeek?.seed(this.peek(WRITERS_CSV), f.text);\n\
+ \n\
+          this.writersMachines = got[MACHINES_CSV] || [...new Set(rows.map(r => r.machine).filter(Boolean))].map(machine => ({ machine }));\n\
+ \n\
+          this.writersCredentials = got[CREDENTIALS_CSV] || [];\n\
 \n\
-          this.writersMachines = ven ? window.Csv.rows(ven.text) : [...new Set(rows.map(r => r.machine).filter(Boolean))].map(machine => ({ machine }));\n\
-          if (ven) window.SourcePeek?.seed(this.peek(MACHINES_CSV), ven.text);\n\
-\n\
-          this.writersCredentials = cred ? window.Csv.rows(cred.text) : [];\n\
-          if (cred) window.SourcePeek?.seed(this.peek(CREDENTIALS_CSV), cred.text);\n\
-\n\
-          this.writersIntents = wants ? window.Csv.rows(wants.text).map(r => ({ ...r, steps: window.Csv.list(r.path) })) : [];\n\
-          if (wants) window.SourcePeek?.seed(this.peek(INTENTS_CSV), wants.text);\n\
+          this.writersIntents = (got[INTENTS_CSV] || []).map(r => ({ ...r, steps: window.Csv.list(r.path) }));\n\
 \n\
           if (innerWidth >= 1280 && !this.writersIntent && !this.writersPick) this.writersPick = rows[0].writer || '';\n\
-          this.writersReg = rows;\n\
-          if (lost.length) this.writersErr = 'Could not be read: ' + lost.join(', ');\n\
-        } catch (e) {\n\
-          this.writersErr = 'Writers load failed: ' + (e?.message || e);\n\
-        } finally { this.writersLoading = false; }\n\
+          return rows;\n\
+        });\n\
       },\n\
       writersVocab(property, value, field){\n\
 \n\
@@ -50378,14 +50349,7 @@ function registerMapShowing() {\n\
       init() { this.partOpened('showing', this); },\n\
       tabAbout() { return { notes: [this.mapTab === 'showing' && this.routes?.showing?.note] }; },\n\
 \n\
-      tabReads(tab) {\n\
-        const P = [];\n\
-        switch (tab) {\n\
-          case 'showing': case 'fab':\n\
-            P.push(this.loadRoutes()); break;\n\
-        }\n\
-        return Promise.all(P);\n\
-      },\n\
+      tabReads(tab) { return tab === 'fab' ? this.loadFab() : this.loadRoutes(); },\n\
 \n\
       tabSources({ add }) {\n\
         switch (this.mapTab) {\n\
@@ -50474,10 +50438,10 @@ function registerMapShowing() {\n\
 \n\
 \n\
           <section x-show=\"mapTab==='fab'\">\n\
-            <div x-show=\"routesLoading\" class=\"flex justify-center py-10\">\n\
+            <div x-show=\"fabLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
-            <div x-show=\"routesErr\" class=\"text-base text-error font-mono\" x-text=\"routesErr\"></div>\n\
+            <div x-show=\"fabErr\" class=\"text-base text-error font-mono\" x-text=\"fabErr\"></div>\n\
             <div x-show=\"fabGroups.length\" data-fab-root data-pattern=\"linked-swiper\" data-at=\"fab-strip\"\n\
                  x-effect=\"mapTab === 'fab' && fabIds && (iconSvgs, $nextTick(() => showMount($el)))\">\n\
               <div data-show-list role=\"listbox\" aria-label=\"FAB signals\" data-slot=\"list\" data-part=\"list\">\n\
@@ -50503,54 +50467,35 @@ function registerMapShowing() {\n\
 \n\
       routesLoading: false,\n\
       routesErr: '',\n\
+      fabSignals: null, fabLoading: false, fabErr: '',\n\
       showQ: 'send',\n\
       showAt: '',\n\
       fabSel: null,\n\
       showRaw: {},\n\
       routePeek(r){ return window.SourcePeek?.addr(r.repo, r.ref || selRef(r.repo, r.path), r.path) || null; },\n\
 \n\
-      async loadRoutes(){\n\
-        if (this.routes || this.routesLoading) return;\n\
-        this.routesLoading = true;\n\
-        this.routesErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          this.loadPropsReg();\n\
-          const [raw, modes, routes, mechanisms, kinds, paste, subjects, fab] = await Promise.all(\n\
-            [ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS,\n\
-             ROUTES_KINDS, ROUTES_PASTE, SUBJECTS, FAB_SIGNALS]\n\
-              .map(p => gh.get(p).then(r => r.text)));\n\
-          const parsed = JSON.parse(raw);\n\
-          if (!parsed || !parsed.grammar) throw new Error('no grammar block');\n\
-          window.SourcePeek?.seed(this.peek(ROUTES_MANIFEST), raw);\n\
-          this.showRaw = { [SHOWING_MECHANISMS]: mechanisms, [FAB_SIGNALS]: fab, [ROUTES_KINDS]: kinds,\n\
-            [ROUTES_MODES]: modes, [ROUTES_ROUTES]: routes, [ROUTES_PASTE]: paste };\n\
-          parsed.modes = window.Csv.rows(modes);\n\
-          parsed.routes = window.Csv.rows(routes);\n\
-\n\
-\n\
-          parsed.showing.mechanisms = window.Csv.rows(mechanisms);\n\
-          parsed.subjects = window.Csv.rows(subjects);\n\
- \n\
+      loadRoutes(){\n\
+        this.loadPropsReg();\n\
+        return this.readOnce('routes', 'routes', 'Routes manifest', async gh => {\n\
+          const files = [ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS, ROUTES_KINDS, ROUTES_PASTE, SUBJECTS];\n\
+          const texts = await this.hubTexts(files, gh), [modes, routes, mechanisms, kinds, paste, subjects] = texts.slice(1).map(window.Csv.rows);\n\
+          const parsed = JSON.parse(texts[0]);\n\
+          if (!parsed?.grammar) throw new Error('no grammar block');\n\
+          this.showRaw = { ...this.showRaw, ...Object.fromEntries(files.map((f, i) => [f, texts[i]])) };\n\
 \n\
  \n\
-\n\
-          parsed.kinds = window.Csv.rows(kinds);\n\
-\n\
- \n\
- \n\
-          parsed.paste = window.Csv.rows(paste);\n\
-\n\
- \n\
-          parsed.fab = window.Csv.rows(fab);\n\
-          parsed.fab.filter(r => String(r.icon || '').endsWith('.svg') && !this.iconSvgs[r.icon]).forEach(r =>\n\
-            gh.get(r.icon).then(j => { this.iconSvgs = { ...this.iconSvgs,\n\
-              [r.icon]: { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text), mask: /currentColor/.test(j.text) } }; })\n\
-              .catch(() => {}));\n\
-          this.routes = parsed;\n\
-        } catch (e) {\n\
-          this.routesErr = 'Routes manifest load failed: ' + (e?.message || e);\n\
-        } finally { this.routesLoading = false; }\n\
+          parsed.showing.mechanisms = mechanisms;\n\
+          return Object.assign(parsed, { modes, routes, kinds, paste, subjects });\n\
+        });\n\
+      },\n\
+      loadFab(){\n\
+        this.loadPropsReg();\n\
+        return this.readOnce('fabSignals', 'fab', 'FAB signals', async gh => {\n\
+          const [text] = await this.hubTexts([FAB_SIGNALS], gh), rows = window.Csv.rows(text);\n\
+          this.showRaw = { ...this.showRaw, [FAB_SIGNALS]: text };\n\
+          this.loadIconSvgs(rows.map(r => r.icon).filter(i => i?.endsWith('.svg')));\n\
+          return rows;\n\
+        });\n\
       },\n\
 \n\
 \n\
@@ -50673,7 +50618,7 @@ function registerMapShowing() {\n\
       get fabGroups(){\n\
         const part = s => s.status !== 'live' ? 'planned' : s.part === 'tint' || s.part === 'glyph' ? s.part : 'badge';\n\
         const rank = id => { const i = this.FAB_GLYPHS.indexOf(id); return i < 0 ? 99 : i; };\n\
-        const rows = (this.routes?.fab || []).map(s => ({ id: s.key, title: s.label, s }));\n\
+        const rows = (this.fabSignals || []).map(s => ({ id: s.key, title: s.label, s }));\n\
         return this.FAB_PARTS.map(p => ({ key: p.k, label: p.n, rows: rows.filter(r => part(r.s) === p.k) }))\n\
           .map(g => g.key === 'glyph' ? { ...g, label: 'Glyph, the first that applies', rows: [...g.rows].sort((a, b) => rank(a.id) - rank(b.id)) } : g).filter(g => g.rows.length);\n\
       },\n\
@@ -50785,7 +50730,7 @@ function registerMapShowing() {\n\
  \n\
       FAB_GESTURE: { 'glyph-link-drop': 'Dropping the link', 'glyph-pad-aim': 'Letting go' },\n\
       fabCard(key){\n\
-        const s = (this.routes?.fab || []).find(x => x.key === key);\n\
+        const s = (this.fabSignals || []).find(x => x.key === key);\n\
         if (!s) return '';\n\
         const esc = window.esc;\n\
         return this.showArticle({ top: this.fabPictureHtml(s, true), lead: s.gloss,\n\
@@ -54458,7 +54403,7 @@ else document.addEventListener('alpine:init', registerMapTools);\n\
 \n\
 function registerMapTypes() {\n\
   Alpine.data('mapTypes', function () {\n\
-    const { useRef, mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff } = window.MapUi;\n\
+    const { mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff } = window.MapUi;\n\
 \n\
     const KINDS = 'docs/document-kinds.csv', TYPES = 'docs/document-types.csv', VOCAB = 'docs/vocabularies.csv';\n\
 \n\
@@ -54615,7 +54560,7 @@ function registerMapTypes() {\n\
       `,\n\
 \n\
       docTypes: null,\n\
-      dtErr: '',\n\
+      dtErr: '', dtLoading: false, placedErr: '', placedLoading: false,\n\
       dtQ: '',\n\
       dtMore: 0,\n\
       dtSel: 'kind:policy',\n\
@@ -54629,24 +54574,18 @@ function registerMapTypes() {\n\
       placed: null,\n\
       dtRuled: null,\n\
       dtRepoMarks: {},\n\
-      _dtTried: false,\n\
 \n\
-      async loadDocTypes(){\n\
-        if (this.docTypes) return;\n\
-        this.dtErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [types, kinds, vocab] = await Promise.all([TYPES, KINDS, VOCAB].map(f => gh.get(f).then(r => window.Csv.rows(r.text))));\n\
-          this.docTypes = { types: types.map(t => ({ ...t, properties: window.Csv.list(t.properties) })), kinds,\n\
+      loadDocTypes(){\n\
+        return this.readOnce('docTypes', 'dt', 'Types', async () => {\n\
+          const [types, kinds, vocab] = await this.hubRows(TYPES, KINDS, VOCAB);\n\
+          return { types: types.map(t => ({ ...t, properties: window.Csv.list(t.properties) })), kinds,\n\
             zones: vocab.filter(v => v.registry === 'document-kinds' && v.property === 'zone') };\n\
-        } catch (e) { this.dtErr = 'Types load failed: ' + (e?.message || e); }\n\
+        });\n\
       },\n\
       async loadPlaced(){\n\
-        if (this.placed || this._dtTried || !this.hasToken()) return;\n\
-        this._dtTried = true;\n\
-        try {\n\
+        if (this.hasToken()) await this.readOnce('placed', 'placed', 'Documents', async () => {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const [d, rules] = await Promise.all([reg.get(PLACED).then(r => JSON.parse(r.text)), reg.get(RULES).then(r => window.Csv.rows(r.text), () => null)]);\n\
+          const [d, rules] = await Promise.all([reg.get(PLACED).then(r => JSON.parse(r.text)), reg.get(RULES).then(r => window.Csv.rows(r.text)).catch(e => { this.noteOf(e, 'A type with no documents shows a zero'); return null; })]);\n\
           this.dtRuled = rules && new Set(rules.map(r => r.type));\n\
           if (!window.RepoMark) await window.gh?.load?.('kits/repo-mark.js').catch(() => {});\n\
           for (const [type, b] of Object.entries(d.types))\n\
@@ -54655,12 +54594,8 @@ function registerMapTypes() {\n\
               return { id: repo + ':' + head.path, repo, parts, path: head.path, mark: head.mark, note: head.note, said: parts.filter(p => p.item),\n\
                 text: parts.flatMap(p => [repo + '/' + p.path, p.headline, p.item]).join(' ').toLowerCase() };\n\
             });\n\
-          this.placed = d;\n\
-        } catch (e) {\n\
-          this.placed = null; this._dtTried = false;\n\
-          this.dtErr = 'Documents did not load (' + this.registry() + '): ' + (e?.message || e);\n\
-          window.__note?.(e, { where: 'Map: Types', why: PLACED });\n\
-        }\n\
+          return d;\n\
+        });\n\
       },\n\
 \n\
 \n\
@@ -56551,7 +56486,7 @@ else document.addEventListener('alpine:init', registerMapViews);\n\
 function registerMapWatch() {\n\
   Alpine.data('mapWatch', function () {\n\
     const {\n\
-      useRef, esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff,\n\
+      esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -56766,23 +56701,18 @@ function registerMapWatch() {\n\
       WATCH_MARK_ICON: { repo: 'ph-git-fork', 'session-link': 'ph-terminal-window', 'session-record': 'ph-file-text',\n\
         'chat-link': 'ph-chat-circle', email: 'ph-at', 'machine-path': 'ph-desktop' },\n\
       async loadWatch(){\n\
-        if ((this.watchTriggers && this.watchScan) || this.watchLoading) return;\n\
         if (!this.hasToken()) {\n\
           this.watchErr = 'Watch reads ' + this.registry() + ', which only a token reads.';\n\
           return;\n\
         }\n\
-        this.watchLoading = true;\n\
-        this.watchErr = '';\n\
-        try {\n\
+        await this.readOnce('watchScan', 'watch', 'Watch', async () => {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
-          const hub = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [rows, scan, ven] = await Promise.all([reg.get(WATCH_TRIGGERS), reg.get(WATCH_SCAN), hub.get(MACHINES_CSV).catch(e => { window.__note?.(e, { where: 'Map: Ways in', why: MACHINES_CSV }); return null; })]);\n\
-          this.watchMachines = ven ? window.Csv.rows(ven.text) : [];\n\
+          const [rows, scan, machines] = await Promise.all([reg.get(WATCH_TRIGGERS), reg.get(WATCH_SCAN),\n\
+            this.hubRows(MACHINES_CSV).catch(e => { this.noteOf(e, 'Machines show by their keys'); return [[]]; })]);\n\
+          this.watchMachines = machines[0];\n\
           this.watchTriggers = window.Csv.rows(rows.text);\n\
-          this.watchScan = JSON.parse(scan.text);\n\
-        } catch (e) {\n\
-          this.watchErr = 'Watch did not load (' + this.registry() + '): ' + (e?.message || e);\n\
-        } finally { this.watchLoading = false; }\n\
+          return JSON.parse(scan.text);\n\
+        });\n\
       },\n\
  \n\
 \n\
@@ -57777,6 +57707,8 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
             </div>\n\
           </template>\n\
           </div>\n\
+\n\
+          <p x-show=\"tabLeftOut\" class=\"mb-2 text-base text-error break-words\" role=\"status\" data-map-left-out x-text=\"tabLeftOut\"></p>\n\
           <section x-show=\"mapTab==='connections' || mapTab==='links' || mapTab==='coverage'\">\n\
             <template x-if=\"['connections','links','coverage'].includes(mapTab)\">\n\
               <div x-data=\"connectionsMap()\" data-at=\"connections\"></div>\n\
@@ -57951,7 +57883,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       async loadIconSvgs(paths){\n\
         const gh = this.hubGh(), wanted = [...new Set(paths)].filter(p => !this.iconSvgs[p]);\n\
         if (!wanted.length) return;\n\
-        const { got } = await window.GH.readEach(wanted, async p => [p, (await gh.get(p)).text], { where: 'Map: ' + this.mapTab, what: 'mark' });\n\
+        const { got } = await this.readEach(wanted, async p => [p, (await gh.get(p)).text], { what: 'mark' });\n\
         this.iconSvgs = { ...this.iconSvgs, ...Object.fromEntries(got.map(([p, text]) => [p, { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text),\n\
           mask: /currentColor/.test(text), desc: (text.match(/<desc>([^<]*)<\\/desc>/) || [])[1] || '' }])) };\n\
       },\n\
@@ -57994,7 +57926,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           sources: this.mapSources.map(s => ({ ...s,\n\
             href: window.RepoAddress?.github.blob(s.repo, s.ref, s.path) || '',\n\
             open: () => this.openMapSource(s) })),\n\
-          notes: (said.notes || []).filter(Boolean), sections: said.sections || [],\n\
+          notes: [...(said.notes || []), this.leftOutText('')].filter(Boolean), sections: said.sections || [],\n\
           links: [],\n\
           record: { label: 'View description record', run: () => this.openLedeRow() },\n\
         };\n\
@@ -58087,14 +58019,14 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       async loadTabLedes(){\n\
         const rows = async path => window.Csv.rows((await this.hubGh().get(path)).text);\n\
         try { this.tabLedes = Object.fromEntries((await rows(TAB_LEDES)).map(r => [r.tab, r])); }\n\
-        catch (e) { this.tabLedes = {}; this.noteOf(e, 'The tabs\\' descriptions are left out of About'); }\n\
+        catch (e) { this.tabLedes = {}; this.noteOf(e, 'The tabs\\' descriptions are left out of About', ''); }\n\
         try {\n\
           const [reg, docs] = await Promise.all([rows(PROPS_MANIFEST), rows(DOCS_MANIFEST)]);\n\
           const info = {};\n\
           for (const d of docs) if (d.subject) info[d.path] = d.subject;\n\
           for (const r of reg) if (r.gloss) info[r.path] = r.gloss;\n\
           this.refInfo = info;\n\
-        } catch (e) { this.noteOf(e, 'A linked phrase in About shows its path as its tip'); }\n\
+        } catch (e) { this.noteOf(e, 'A linked phrase in About shows its path as its tip', ''); }\n\
       },\n\
  \n\
  \n\
@@ -58273,6 +58205,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       loadTab(tab, cause = 'arrival'){\n\
         if (opened.has(tab)) return this.tabLoads(tab);\n\
         opened.add(tab);\n\
+        if (this.leftOut[tab]) this.leftOut = { ...this.leftOut, [tab]: [] };\n\
         return asJob(this.jobView() + ': ' + tab + ' tab', cause, () => this.tabLoads(tab));\n\
       },\n\
 \n\
@@ -58338,15 +58271,44 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
       hubGh(){ return new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() }); },\n\
+ \n\
 \n\
+ \n\
+      noteOf(e, why, tab = this.mapTab){\n\
+        window.__note?.(e, { where: 'Map: ' + this.mapTab, why });\n\
+        this.goesWithout(tab, why, window.GH.why(e));\n\
+      },\n\
+      leftOut: {},\n\
+      goesWithout(tab, why, error){\n\
+        const had = this.leftOut[tab] || [];\n\
+        if (!had.some(x => x.why === why)) this.leftOut = { ...this.leftOut, [tab]: [...had, { why, error }] };\n\
+      },\n\
+      leftOutText(tab){\n\
+        const left = this.leftOut[tab] || [], more = left.length - 3;\n\
+        return left.length ? left.slice(0, 3).map(x => x.why).join('; ') + (more > 0 ? '; and ' + more + ' more' : '') + ': ' + [...new Set(left.map(x => x.error))].join('; ') : '';\n\
+      },\n\
+      get tabLeftOut(){ return [this.leftOutText(this.mapTab), this.mapTab === 'overview' && this.leftOutText('')].filter(Boolean).join(' '); },\n\
 \n\
-      noteOf(e, why){ window.__note?.(e, { where: 'Map: ' + this.mapTab, why }); },\n\
+ \n\
+      saidOrLeftOut(member, tab, why, error){\n\
+        this.$nextTick(() => {\n\
+          const shown = member && [...document.querySelectorAll('[data-pane=\"map\"] [x-text*=\"' + member + '\"], [data-map-part] [x-text*=\"' + member + '\"]')].some(p => !p.parentElement.closest('[style*=\"display: none\"]'));\n\
+          if (!tab || !shown) this.goesWithout(tab, why, error);\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+      async readEach(ids, read, { what = 'file', id = String, member = '' } = {}){\n\
+        const tab = this.mapTab, r = await window.GH.readEach(ids, read, { where: 'Map: ' + tab, what, id });\n\
+        for (const u of r.unread) this.saidOrLeftOut(member, tab, 'The ' + what + ' ' + u.id + ' is left out', u.error);\n\
+        return r;\n\
+      },\n\
  \n\
 \n\
  \n\
 \n\
  \n\
-      readOnce(into, stem, what, read){\n\
+      readOnce(into, stem, what, read, tab = this.mapTab){\n\
         if (this[into]) return Promise.resolve();\n\
         if (reading.has(into)) return reading.get(into).done;\n\
         const own = {}, now = () => reading.get(into) === own;\n\
@@ -58360,7 +58322,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           } catch (e) {\n\
             if (now()) this[stem + 'Err'] = what + ' load failed: ' + window.GH.why(e);\n\
             opened.delete(this.mapTab);\n\
-            this.noteOf(e, what + ' did not load');\n\
+            window.__note?.(e, { where: 'Map: ' + this.mapTab, why: what + ' did not load' });\n\
+            this.saidOrLeftOut(stem + 'Err', tab, what + ' did not load', window.GH.why(e));\n\
           } finally { if (now()) { this[stem + 'Loading'] = false; reading.delete(into); } }\n\
         })();\n\
       },\n\
@@ -58604,7 +58567,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         return this.readOnce('manifest', 'set', 'Manifest', async gh => {\n\
           const roles = async (path, keep = () => true) => {\n\
             try { return Object.fromEntries(window.Csv.rows((await gh.get(path)).text).filter(keep).map(r => [r.path, r.role])); }\n\
-            catch (e) { this.noteOf(e, 'The roles from ' + path + ' are left out'); return {}; }\n\
+            catch (e) { this.noteOf(e, 'The roles from ' + path + ' are left out', ''); return {}; }\n\
           };\n\
           const [set, harness, agents] = await Promise.all([gh.get(SET_MANIFEST), roles(TOOLS_MANIFEST), roles(AGENTS_MANIFEST, a => a.kind === 'definition')]);\n\
  \n\
@@ -58612,7 +58575,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           this.harnessRoles = harness;\n\
           this.agentRoles = agents;\n\
           return { items: window.Csv.rows(set.text) };\n\
-        });\n\
+        }, '');\n\
       },\n\
  \n\
 \n\
@@ -58673,6 +58636,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         return this._workRead = this.readDeclarations(run, authed, force);\n\
       },\n\
       async readDeclarations(run, authed, force){\n\
+        const tab = this.mapTab;\n\
         this.workLoading = true;\n\
         this.workError = '';\n\
         try {\n\
@@ -58682,9 +58646,10 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           if (run !== this._workRun) return;\n\
           this.workSources = sources;\n\
           this.workError = errors.join(' ');\n\
+          if (errors.length) this.saidOrLeftOut('workError', tab, 'Some declarations are left out', this.workError);\n\
         } catch (e) {\n\
           if (run === this._workRun) this.workError = 'The declarations were not read: ' + window.GH.why(e);\n\
-          this.noteOf(e, 'The estate\\'s declarations are left out');\n\
+          this.noteOf(e, 'The estate\\'s declarations are left out', tab);\n\
         } finally { if (run === this._workRun) this.workLoading = false; }\n\
       },\n\
       workPath(path){ return window.WorkDeclarations.workPath(path); },\n\
@@ -139709,8 +139674,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
         async patFiles(paths, read, where = '', noun = 'file'){\n\
-          const { got, unread } = await window.GH.readEach(paths, async p => [p, await read(p)],\n\
-            { where: 'kits/map-patterns.js', id: p => where + p });\n\
+          const { got, unread } = await this.readEach(paths, async p => [p, await read(p)], { id: p => where + p, member: 'patNote' });\n\
           return { ...Object.fromEntries(got), left: window.GH.leftOut(unread, noun)?.text || '' };\n\
         },\n\
  \n\
@@ -177915,7 +177879,7 @@ ${body.outerHTML}\n\
       return config;\n\
     };\n\
     try { sources.push({ repo: hub, ref: hubRef, config: await read(hub, hubRef) }); }\n\
-    catch (e) { errors.push('Web Tools declarations unavailable: ' + (e?.message || e)); }\n\
+    catch (e) { errors.push('Web Tools declarations unavailable: ' + window.GH.why(e)); }\n\
     if (authed) {\n\
       try {\n\
         const cache = await readConfigsCache(registry, token, force);\n\
@@ -177923,9 +177887,9 @@ ${body.outerHTML}\n\
           repo !== hub && e?.config?.estate === true).map(async ([repo, e]) => {\n\
           const ref = selRef(repo, '.web-tools.json');\n\
           try { sources.push({ repo, ref, config: ref === 'main' ? e.config : await read(repo, ref) }); }\n\
-          catch (err) { errors.push(repo + ' declarations unavailable: ' + (err?.message || err)); }\n\
+          catch (err) { errors.push(repo + ' declarations unavailable: ' + window.GH.why(err)); }\n\
         }));\n\
-      } catch (e) { errors.push('Other repositories unavailable: ' + (e?.message || e)); }\n\
+      } catch (e) { errors.push('Other repositories unavailable: ' + window.GH.why(e)); }\n\
     }\n\
     const readErrors = errors.slice();\n\
     for (const s of sources) {\n\

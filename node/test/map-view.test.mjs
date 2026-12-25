@@ -457,7 +457,7 @@ test('Showing loads on demand, not at mount', async () => {
 // vocabulary. Then the FAB's tiles, one per signal: a drawn mark read and
 // painted as a mask, a badge drawn on a plain FAB, a tint in its own colour.
 test('Showing holds every record, by file, and the FAB tab is its signals by part', async () => {
-  await data.loadRoutes();
+  await Promise.all([data.loadRoutes(), data.loadFab()]);
   await data.loadPropsReg();
   const all = data.routes.showing.mechanisms;
   assert.deepEqual(Array.from(data.showGroups, g => g.key), ['links', 'grammar', 'modes', 'routes', 'paste', 'kinds']);
@@ -469,19 +469,19 @@ test('Showing holds every record, by file, and the FAB tab is its signals by par
   // The FAB tab: the live signals by part, then the ones not built yet.
   assert.deepEqual(Array.from(data.fabGroups, g => g.label), ['Colour', 'Glyph, the first that applies', 'Badge', 'Planned']);
   assert.ok(data.fabGroups.at(-1).rows.every(r => r.s.status !== 'live'), 'only unbuilt signals are planned');
-  assert.equal(data.fabRows.length, data.routes.fab.length, 'every signal is a row');
-  const drawn = data.routes.fab.find(r => r.icon.endsWith('.svg'));
+  assert.equal(data.fabRows.length, data.fabSignals.length, 'every signal is a row');
+  const drawn = data.fabSignals.find(r => r.icon.endsWith('.svg'));
   assert.ok((await until(() => data.fabGlyph(drawn).mask, 'the drawn mark')).startsWith('data:image/svg+xml'), 'a drawn mark is read and painted as a mask');
   assert.match(data.fabPictureHtml(drawn), /--mark:url\(/, 'and the row draws it');
-  const key = data.routes.fab.find(r => r.key === 'badge-no-token');
+  const key = data.fabSignals.find(r => r.key === 'badge-no-token');
   assert.equal(data.fabGlyph(key).ph, 'ph-sidebar-simple opacity-40', 'a badge sits on a FAB showing nothing else');
   assert.match(data.fabBadge(key), /bg-error/);
-  const off = data.routes.fab.find(r => r.key === 'tint-off-branch');
+  const off = data.fabSignals.find(r => r.key === 'tint-off-branch');
   assert.match(data.fabTone(off).disc, /bg-warning/, 'a tint is drawn in its own colour');
 });
 
 test('a row\'s card holds what the row cannot, and links the row\'s own line', async () => {
-  await Promise.all([data.loadRoutes(), data.loadPropsReg()]);
+  await Promise.all([data.loadRoutes(), data.loadFab(), data.loadPropsReg()]);
   const toss = data.showCard('link:toss');
   assert.match(toss, /toss-render\.html/, 'a link\'s address is on its card');
   assert.match(toss, /data-show-copy=/, 'with a control to copy it');
