@@ -16,11 +16,19 @@ const COUNTS = 'node/test/context-sources.test.mjs';
 // under the usual names or on the line that compares with one.
 const QUOTE_LOOP = /\bin(?:Q|Quotes?)\s*=\s*(?:true|false|!)|['"`]"['"`].*\b(\w+)\s*=\s*!\s*\1\b/;
 
+// A copy under any other name still has to look at the next character for the
+// second of a doubled quote. Files that did when this was written, to drop from
+// the list as each reads the kit.
+const DOUBLED = /\[\w+ \+ 1\] === '"'/;
+const STILL = ['lib/alpineComponents/stage.js', 'lib/alpineComponents/viewer.js', 'lib/kits/md-edit.js', 'lib/kits/page-reach.js', 'lib/kits/text-collection.js'];
+const files = execFileSync('git', ['ls-files', '-z', 'lib', 'node', 'pages', 'app', 'popups'], { cwd: repoRoot, encoding: 'utf8' })
+  .split('\0').filter((f) => /\.(m?js|html)$/.test(f) && f !== OWNER && f !== COUNTS && !/^lib\/vendor\/|\.min\.js$|^pages\/(drop|scratch)\//.test(f));
+
 test('only csv.js carries a quote-aware CSV loop', () => {
-  const files = execFileSync('git', ['ls-files', '-z', 'lib', 'node', 'pages', 'app', 'popups'], { cwd: repoRoot, encoding: 'utf8' })
-    .split('\0').filter((f) => /\.(m?js|html)$/.test(f) && f !== OWNER && f !== COUNTS && !/^lib\/vendor\/|\.min\.js$|^pages\/(drop|scratch)\//.test(f));
   const offenders = files.filter((f) => QUOTE_LOOP.test(readFileSync(join(repoRoot, f), 'utf8')));
   assert.deepEqual(offenders, [], 'these parse CSV by hand; read lib/kits/csv.js (window.Csv, or node/build/kit-shim.mjs in Node)');
+  // own way: it reads this checkout's own files, whole
+  assert.deepEqual(files.filter((f) => !/^node\//.test(f) && !STILL.includes(f) && DOUBLED.test(readFileSync(join(repoRoot, f), 'utf8'))), [], 'a CSV loop under another name');
 });
 
 test('the registry loader exports the kit\'s own functions', async () => {

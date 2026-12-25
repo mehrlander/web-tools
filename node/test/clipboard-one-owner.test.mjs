@@ -41,15 +41,10 @@ test('no file of lib copies through ClipboardJS, which most pages do not load', 
 // io.copy. The list may only shrink: a new copy button calls copy.text.
 const WAITING = new Set(`
   lib/alpineComponents/estate.js
-  lib/alpineComponents/idea-board.js
-  lib/alpineComponents/inquiry-brief.js
-  lib/alpineComponents/program.js
   lib/alpineComponents/session-brief.js
   lib/alpineComponents/stage.js
   lib/alpineComponents/state-view.js
-  lib/alpineComponents/user-call-form.js
   lib/alpineComponents/viewer.js
-  lib/alpineComponents/waiting.js
   lib/kits/annotate.js
   lib/kits/fab-inspect.js
   lib/kits/fab-notes.js

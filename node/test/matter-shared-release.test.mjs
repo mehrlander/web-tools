@@ -5,7 +5,7 @@
 // decision log, and a throwaway git store for doc-hold.py apply.
 //
 //   kits/doc-releases.js         `undecided`: the edits the last line leaves open
-//   alpineComponents/user-call-form.js  releaseCall: accepts a release with
+//   kits/call-answer.js          releaseCall: accepts a release with
 //                                undecided edits, reads the log just before
 //                                writing, and carries earlier verdicts
 //   alpineComponents/matter-brief.js    approve: one releaseCall per held document
@@ -56,8 +56,8 @@ Object.assign(window, { GH: gh.GH, TOKEN: 'tkn', gh: { load: async () => {} }, D
   MdSurface: { patch: (p, a, b) => 'PATCH ' + p + ' ' + JSON.stringify(b) },
   Alpine: { data: (name, make) => { if (name === 'matterBrief') matterBrief = make; } } });
 runLib(window, ...['repo-address', 'call-answer', 'doc-releases'].map((k) => `lib/kits/${k}.js`), 'lib/vanilla-bundle.js',
-  'lib/alpineComponents/user-call-form.js', 'lib/alpineComponents/matter-brief.js');
-const F = window.UserCallForm, D = window.DocReleases;
+  'lib/alpineComponents/matter-brief.js');
+const F = window.CallAnswer, D = window.DocReleases;
 // The kits run in the jsdom window's realm: copy before a deep comparison.
 const J = (x) => JSON.parse(JSON.stringify(x));
 
@@ -75,7 +75,7 @@ const verdicts = () => Object.fromEntries((lines().at(-1)?.decisions || []).map(
 async function approveAll(...docs) {
   const page = matterBrief({ id: 'm' });
   let wrote;
-  window.UserCallForm = { ...F, releaseCall: async (...a) => { const line = await F.releaseCall(...a); wrote = line; return line; } };
+  window.CallAnswer = { ...F, releaseCall: async (...a) => { const line = await F.releaseCall(...a); wrote = line; return line; } };
   Object.assign(page, { m: { id: 'm', status: 'open' }, held: docs.map(([r, own]) => ({ r, edits: own.map((edit) => ({ edit })) })), armed: true, open: async () => {} });
   await page.approve();
   assert.equal(page.sendErr, '');

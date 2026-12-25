@@ -46,7 +46,7 @@ window.MdSurface = { patch: () => '' };
 window.__form = { src: STORE + ':user-calls/c0ffee03-doc.json' };
 
 const Alpine = await startAlpine(window, ['lib/kits/call-answer.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
-  'lib/kits/csv.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/user-call-form.js']);
+  'lib/kits/csv.js', 'lib/kits/linked-swiper.js', 'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
 const $ = (s) => root().querySelector(s);

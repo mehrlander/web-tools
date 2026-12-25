@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tapUndo } from './bootstrap.mjs';
 
 const REGISTRY = 'me/registry';
 
@@ -91,7 +91,7 @@ const SNAGS = [
 
 async function seed(items = SNAGS) {
   SAVES = []; FAIL = false;
-  data.snagDraft = ''; data.snagRepo = ''; data.editId = null; data.undoOffer = null;
+  data.snagDraft = ''; data.snagRepo = ''; data.editId = null;
   FILES = { 'lists/snag.json': json({ items }) };
   await data.loadSnags(reg());
 }
@@ -154,7 +154,7 @@ test('a new snag takes its id from its first six words, unique in the list, and 
   assert.equal(it.id, 'a-gate-skipped-the-folder-added');
   assert.equal(it.text, 'A gate skipped the folder added that day again');
   assert.equal(it.repo, 'me/tools', 'the repo the app opens on, when none is picked');
-  assert.deepEqual(it.seen, [data.todayYmd()]);
+  assert.deepEqual(it.seen, [new Date().toLocaleDateString('sv-SE')]);
   assert.ok(it.created_at);
   assert.equal(data.snagDraft, '');
   assert.match(SAVES.at(-1).message, /^Snag "A gate skipped the folder added that day again" via Web Tools$/);
@@ -178,27 +178,27 @@ test('a refused save puts the typed snag back in the box', async () => {
 test('an edit rewrites the title and the entry, a cleared entry is deleted, and no change writes nothing', async () => {
   await seed();
   const it = data.snagItems.find(x => x.id === 'gate-skipped-the-new-folder');
-  data.startSnagEdit(it);
+  data.startEdit(data.SNAG_PATH, it);
   assert.equal(data.snagOpen, it.id, 'editing opens the entry');
   data.editDraft = 'a gate skipped the folder added that day and the next';
   data.editNote = '';
-  await data.commitSnagEdit(it);
+  await data.commitEdit(it);
   const after = saved().find(x => x.id === it.id);
   assert.equal(after.text, 'a gate skipped the folder added that day and the next');
   assert.equal('note' in after, false, 'cleared means absent, not empty');
 
   const n = SAVES.length;
   const same = data.snagItems.find(x => x.id === it.id);
-  data.startSnagEdit(same);
-  await data.commitSnagEdit(same);
+  data.startEdit(data.SNAG_PATH, same);
+  await data.commitEdit(same);
   assert.equal(SAVES.length, n);
 });
 
 test('a delete offers an undo that puts the snag back where it was', async () => {
   await seed();
-  await data.deleteSnag(data.snagItems.find(x => x.id === 'old-label-kept-on-a-button'));
+  await data.deleteItem(data.SNAG_PATH, data.snagItems.find(x => x.id === 'old-label-kept-on-a-button'));
   assert.deepEqual(ids(saved()), ['gate-skipped-the-new-folder', 'copy-outlasted-its-source']);
-  await data.takeUndo();
+  await tapUndo(Alpine, SAVES);
   assert.deepEqual(ids(saved()), ids(SNAGS));
 });
 

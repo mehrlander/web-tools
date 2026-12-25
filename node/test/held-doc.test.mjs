@@ -20,7 +20,7 @@ window.marked = { parse: (s) => '<p>' + s + '</p>' };
 window.DOMPurify = { sanitize: (h) => h };
 window.mdDoc = { html: (s) => '<p>' + s + '</p>' };
 window.gh = { load: async () => {} };
-const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/alpineComponents/held-doc.js']);
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/held-doc.js']);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 const open = async (ref) => {
