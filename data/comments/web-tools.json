@@ -28546,9 +28546,14 @@
 "The query rides in the address as ?about= while the tab is open."
 ],[],[]],
 
+["comment","rows drawn, of cmtRows: the strip adds as many again (map.js, strip's upTo)",[],[]],
+
 ["comment","The repositories that offer a payload.",[],[]],
 
-["comment","The payload as files, blocks, and the blocks naming each document.",[],[]],
+["comment",[
+"The payload as files, blocks, and the blocks naming each document. What",
+"asks every block, about 28,000 of them, reads them past Alpine's proxies."
+],[],[]],
 
 ["comment",[
 "An older payload, which another repository may still hold, puts",
@@ -28559,12 +28564,15 @@
 
 ["comment",[
 "Typed words find the blocks holding them as a phrase, or failing that",
-"every one of them; a quoted phrase is one word. Kept per payload and query."
+"every one of them; a quoted phrase is one word. Kept per payload and",
+"query, and the text they are matched against made at the first of them."
 ],[],[]],
 
 ["comment","Cites is the lookup itself, set to a document, so its pick rides in ?about=.",[],[]],
 
 ["comment","A header's first sentence, less the file's own name where it opens with it.",[],[]],
+
+["comment","Whether a block passes the facets, all but `skip`.",[],[]],
 
 ["comment","Each facet's values, counted under the query and the other facet.",[],[]],
 
@@ -33995,8 +34003,20 @@
 "  deck             { title, icon } for the cards full screen, or a function",
 "                   that opens them its own way; none, and there is no door",
 "  noun, splitter, listMax, head, floor   as kits/linked-swiper.js has them;",
-"                   `splitter` is dragSplitter, `floor` the least height"
+"                   `splitter` is dragSplitter, `floor` the least height",
+"  upTo             for a long list, the member that holds how many rows are",
+"                   drawn: the tab sets the number to start with and draws",
+"                   rows().slice(0, it), so rows() keeps every count, key and",
+"                   card. The strip adds as many again once the list is",
+"                   scrolled to within its own height of the last one drawn,",
+"                   draws as far as a row that is picked, and starts over",
+"                   when rows() gives another list. A browser that cannot",
+"                   say what is in view gets every row."
 ],[],[]],
+
+["comment","Draws row i and the one after it, which an arrow key goes to next.",[],[]],
+
+["comment","Afresh after each step, since an end that is still near is not reported again.",[],[]],
 
 ["comment",[
 "A deck of a tab's own (kits/swipe-deck.js), one at a time under a",
@@ -58612,11 +58632,20 @@
 "cells that each cover the same number of lines."
 ],[],[]],
 
+["comment","comments and bars in a pane",[],[]],
+
 ["comment",[
 "A two-column grid: the line number in a gutter, then the comment as a",
 "comment (a rule down its side, its marker under the number)",
 "or the code it folds as one faint line. With o.kind, the comments of",
 "other kinds are dimmed."
+],[],[]],
+
+["comment",[
+"In panes, each skipped by the browser until it nears the screen, as",
+"chat-render.js draws a long text: the whole file is on the page, so find,",
+"copy and a mark further down reach it. A pane's height until then is",
+"counted from its lines at this width, 24 px each and a gap of 4."
 ],[],[]]
 ]],
 ["lib/kits/compression.js",[
@@ -59374,6 +59403,12 @@
 ["comment",[
 "The slide under the track's centre line. Read off the layout rather than",
 "the core's active(), which counts places, not slides, on a deck of cards."
+],[],[]],
+
+["comment",[
+"At once to a match screens away. A long text leaves what is off screen",
+"unmeasured (content-visibility), and a smooth scroll through it stops short",
+"of the match as the text it passes takes its real height."
 ],[],[]],
 
 ["comment","The deck answers the arrows and Escape itself; typing here is not for it.",[],[]],
@@ -121562,6 +121597,19 @@
 
 ["comment","The map of this tree: the committed one is written on main only.",[],[]]
 ]],
+["node/test/code-map.test.mjs",[
+["header",[
+"The Code view as a reader uses it (lib/alpineComponents/code-map.js): zoom from",
+"a build into a folder's files and back out, open a file or a family and follow",
+"what it uses, draw the same map in the other forms, and what the view says when",
+"the map or a kit does not load. The kits are the real ones; the canvas keeps",
+"the words written on it."
+],[],[]],
+
+["comment","The tile a title stands on, tapped at its middle; a group is tapped on its header.",[],[]],
+
+["comment","the traffic is read as the map is",[],[]]
+]],
 ["node/test/comment-view.test.mjs",[
 ["header",[
 "lib/kits/comment-view.js: a code file read through its comments.",
@@ -126409,7 +126457,11 @@
 "badge is green only when every list it is worked out from was read."
 ],[],[]],
 
-["comment","own way: that no second round follows",[],[]]
+["comment","own way: that no second round follows",[],[]],
+
+["comment","a thread keeps the topics outside the pick",[],[]],
+
+["comment","Its lit chip takes it off again.",[],[]]
 ]],
 ["node/test/estate-hub-lists.test.mjs",[
 ["header",[
@@ -127213,7 +127265,11 @@
 "A deck stacked on the list's deck is not the list's to step.",
 "(A session slide opens one of its own, session-brief.js.) Neither deck",
 "moves: the one on top is not stepped by the list behind it."
-],[],[]]
+],[],[]],
+
+["comment","── The strip, which an open from the list shows where its kit loads ─────────",[],[]],
+
+["comment","What the address is told, the link a copy leaves, and the kit, for these two alone.",[],[]]
 ]],
 ["node/test/estate-pane-search.test.mjs",[
 ["header",[
@@ -128408,7 +128464,17 @@
 ["comment",[
 "The count cell opens the node's branches as a deck; a stub's row does",
 "the same, having no session to read."
-],[],[]]
+],[],[]],
+
+["comment",[
+"── The table a reader has on screen ─────────────────────────────────────────",
+"Tabulator's place is taken by one that draws the shown columns' cells with the",
+"formatters it is handed and answers a tap, which is what this repository gives it."
+],[],[]],
+
+["comment","the columns a reader starts with",[],[]],
+
+["comment","One session's every column, with none of them switched off.",[],[]]
 ]],
 ["node/test/estate-session-tree.test.mjs",[
 ["header",[
@@ -134964,6 +135030,15 @@
 
 ["comment","Tapped, the button opens the card.",[],[]]
 ]],
+["node/test/inquiries-view.test.mjs",[
+["header",[
+"alpineComponents/inquiries.js as the app mounts it: the list beside the record,",
+"over a fake GitHub holding the records, their user calls and the sessions index.",
+"The list's grouping and its words are inquiries-grouping.test.mjs's."
+],[],[]],
+
+["comment","The record's own page has its own suite (inquiry-page.test.mjs); here it shows what it was handed.",[],[]]
+]],
 ["node/test/inquiry-brief-reads.test.mjs",[
 ["header",[
 "alpineComponents/inquiry-brief.js mounted: what a card shows when its reads",
@@ -137146,7 +137221,15 @@
 ["comment",[
 "A preview (?use=) runs this page over another ref's bundle. A file that ref",
 "lacks stops the page's load chain, and with it every kit listed after it."
-],[],[]]
+],[],[]],
+
+["comment","The list's end, in view or out of it as the test says.",[],[]],
+
+["comment","200 files, a.js first, since each holds a comment more than the next.",[],[]],
+
+["comment","The cards full screen reach any file, and the list follows.",[],[]],
+
+["comment","Without the browser's word on what is in view, every row is drawn.",[],[]]
 ]],
 ["node/test/map-parts.test.mjs",[
 ["header",[
@@ -138626,6 +138709,24 @@
 
 ["comment","The section is now \"Call forms\"; the document's line waits on its owner.",[],[]]
 ]],
+["node/test/md-edit-editors.test.mjs",[
+["header",[
+"The two section editors a reader is given (lib/kits/md-edit-tabs.js, the default,",
+"and lib/kits/md-edit-studio.js), each used from the heading to the saved file: what",
+"they say while the reader types, how a warning is reached, and that text is not lost",
+"on the way out or from one editor to the other. What gets written, and the refusals",
+"before an editor opens, are md-edit.test.mjs."
+],[],[]],
+
+["comment",[
+"The receipt reads the checks 4 seconds after a save; here at once. A label that",
+"goes back after some seconds does not hold the run open."
+],[],[]],
+
+["comment","Opens § Second in `editor`, over a file that is read and saved as GitHub does.",[],[]],
+
+["comment","A new branch starts with the file as it is on main.",[],[]]
+]],
 ["node/test/md-edit-live.mjs",[
 ["header",[
 "Editing a markdown section in the viewer, end to end in a browser.",
@@ -139973,6 +140074,16 @@
 "any browser is launched."
 ],["CLAUDE.md"],[]]
 ]],
+["node/test/pages-view-filter.test.mjs",[
+["header",[
+"app/index.html: the Pages view and the find pill in the header, the two parts of the",
+"page a reader of the catalog uses together. Their own markup and code are taken from",
+"the page and mounted as it mounts them: folder chips, the filter typed in the header,",
+"the address they keep, the recent terms and a card's faces."
+],[],[]],
+
+["comment","own way: makeShell runs the script on a stand-in Alpine; these two are mounted in a real one",[],[]]
+]],
 ["node/test/panel-tip-kit.test.mjs",[
 ["header",[
 "kits/panel-tip.js — the panel-tip of the house popup rule (html-style mechanics.md,",
@@ -140411,6 +140522,17 @@
 
 ["comment","The pager glides to the page; what follows is read once it has landed.",[],[]]
 ]],
+["node/test/pdf-flow.test.mjs",[
+["header",[
+"The reading column of a PDF (window.pdf.flow and zoomControl, lib/kits/pdf.js), over",
+"ten pages and a layout computed from the heights the kit sets: which pages are drawn",
+"and named as the reader scrolls or jumps, the zoom by menu, keys and fingers, and the",
+"marks of a search. What pdf.js draws, and the glide of a jump, are browser checks",
+"(node/test/viewer-pdf.mjs, node/test/viewer-find.mjs)."
+],[],[]],
+
+["comment","A page is 450 points wide, so 600 px of pane show it at 100%.",[],[]]
+]],
 ["node/test/pdf-ink-alignment.mjs",[
 ["header",[
 "Does the extracted geometry line up with the pixels pdf.js actually draws?",
@@ -140449,6 +140571,8 @@
 "pdf-lib's metrics come from the same font program the PDF embeds, so",
 "these are the document's own answer, not a second guess at it."
 ],[],[]],
+
+["comment","The kit loads its libraries through this file's loadAsset.",[],[]],
 
 ["comment",[
 "Load twice, once per advance strategy, so the two are measured on",
@@ -140687,6 +140811,8 @@
 "The kit hardcodes jsDelivr; point it at the local copies so the run needs no",
 "network. This is the only edit, and it proves the same code path."
 ],[],[]],
+
+["comment","The kit loads its libraries through this file's loadAsset.",[],[]],
 
 ["comment","pdf-lib round trip: slice page 1 of a 1-page doc, reopen it.",[],[]],
 
@@ -149631,7 +149757,17 @@
 ["comment",[
 "The catch around the whole build: one repo's malformed config empties every",
 "repo's row, and the menu says none are loaded."
-],[],[]]
+],[],[]],
+
+["comment",[
+"── What a reader does with a repository from the shell ──────────────────────",
+"The shell with a repository open, its files on a fake GitHub, and the headless repo",
+"component that opens another one standing in by its pickByName()."
+],[],[]],
+
+["comment","Another repository's settings are a dialog, and the open one is left alone.",[],[]],
+
+["comment","Checks that finish after another repository was opened are not shown on it.",[],[]]
 ]],
 ["node/test/shell-routing.test.mjs",[
 ["header",[
@@ -149945,7 +150081,11 @@
 
 ["comment","A value for each key that takes only certain ones; the rest take any text.",[],[]],
 
-["comment","Calls and Props always have an item in view, and stamp it.",[],[]]
+["comment","Calls and Props always have an item in view, and stamp it.",[],[]],
+
+["comment","less the mark an opened row leaves on its entry",[],[]],
+
+["comment","A pane off screen settling on a row leaves the address of the view that is on.",[],[]]
 ]],
 ["node/test/shell-satellites.test.mjs",[
 ["header",[
@@ -156462,7 +156602,19 @@
 
 ["comment","own way: in Node's own realm, not runLib's, since Alpine wraps what an array of another realm returns, and a wrapped row cannot go to a worker",[],[]],
 
-["comment","Its readers are marked when a tab is renamed or removed.",[],[]]
+["comment","Its readers are marked when a tab is renamed or removed.",[],[]],
+
+["comment","A drag, as the browser gives one: the chip taken up, then let go over a place.",[],[]],
+
+["comment","Moved to the rows, then dragged back among the columns not used.",[],[]],
+
+["comment","+ dim makes the table, and the fact table keeps the key alone.",[],[]],
+
+["comment","A pick by hand: dept does not fix the city, and the preview says so.",[],[]],
+
+["comment","Kept in the menu, and taken out of it.",[],[]],
+
+["comment","A file let go over the pane is read as a paste is.",[],[]]
 ]],
 ["node/test/treemap.test.mjs",[
 ["header",[
@@ -156995,6 +157147,10 @@
 
 ["comment","x-show applies on the next frame, so each check waits for it.",[],[]],
 
+["comment","Saved as the edit had it, it is a plain keep.",[],[]],
+
+["comment","Discarded after all, the words go with it.",[],[]],
+
 ["comment",[
 "The session page's Calls tab mounts a form inside its own scope, where",
 "Alpine writes a field no scope declares to the outermost one. Two forms",
@@ -157058,6 +157214,8 @@
 "request said to be clear when it is not, an answer said to be sent when it",
 "was not, and one matter's decisions put over another's."
 ],[],[]],
+
+["comment","A call of its own, so what one case answers another does not meet.",[],[]],
 
 ["comment","Decided in another tab after this form read the log.",[],[]]
 ]],
@@ -157179,7 +157337,9 @@
 ["comment",[
 "marked reads the closing fence of a leading YAML block as a heading's",
 "underline, so the fields drew as one large heading (owner's phone, 2026-12-24)."
-],[],[]]
+],[],[]],
+
+["comment","The deck below the card, as its head row says: the name of what is showing and its place.",[],[]]
 ]],
 ["node/test/user-call-matters.test.mjs",[
 ["header",[
@@ -157297,10 +157457,20 @@
 "names a call that can be read."
 ],[],[]],
 
+["comment","jsdom has none",[],[]],
+
+["comment","The notes marked as the one read now.",[],[]],
+
+["comment","Alpine shows a part on a timer and hides one at once, so the timers run out before the next tap.",[],[]],
+
 ["comment",[
 "Whether the drawn tree shows a decision closed: a closed decision's pill",
 "takes the muted ground, an open one its kind's tint."
-],[],[]]
+],[],[]],
+
+["comment","Gone before the page had drawn the note: nothing is left to scroll to.",[],[]],
+
+["comment","A tap on the note already read closes it.",[],[]]
 ]],
 ["node/test/user-calls-inquiry.test.mjs",[
 ["header",[
@@ -158832,6 +159002,46 @@
 
 ["comment","Published on the viewer's own root, as __doc is.",[],[]]
 ]],
+["node/test/viewer-readers.test.mjs",[
+["header",[
+"What a reader does with a file the viewer draws through a library: page and",
+"search a PDF, read a Word file by its pages or its words, open a deck, see a",
+"picture and its size, read a Markdown file's changes, copy a file's text.",
+"",
+"The libraries are stand-ins that keep what they were asked; the viewer's own",
+"kits are the real ones, which the page asks for through gh.load."
+],[],[]],
+
+["comment","each case says what GitHub's compare finds",[],[]],
+
+["comment","The library kits are each case's stand-ins, and the viewer asks for them ahead.",[],[]],
+
+["comment","Three pages; the word `fund` stands twice, and a search for `broken` fails.",[],[]],
+
+["comment",[
+"Rectangles for what splitPage measures: a block is as tall as its data-h, and",
+"blocks and rows stand one under another."
+],[],[]],
+
+["comment",[
+"the picture before it hid Copy on this frame",
+"The label goes back by itself, so every one it wears is kept."
+],[],[]]
+]],
+["node/test/viewer-sheet-reader.test.mjs",[
+["header",[
+"The viewer's Sheet mode, as a reader uses it on a workbook in a repository:",
+"finding a cell, following what it reads, copying it, and the notes other",
+"readers left on ranges, which are read from the notes store and saved there.",
+"",
+"The workbook is built from parts here and read by the real kits, which the page",
+"asks for through gh.load."
+],[],[]],
+
+["comment","No column is measured here, with or without the canvas package installed.",[],[]],
+
+["comment","the browser's own, after the release",[],[]]
+]],
 ["node/test/viewer-source.mjs",[
 ["header",[
 "The viewer's files, for a test: viewer.js, and the kits that draw the modes it",
@@ -158842,6 +159052,24 @@
 "to the registry there, so a test can read a mode's render() or a member such as",
 "drawSheet without knowing which file holds it."
 ],[],[]]
+]],
+["node/test/viewer-structure.test.mjs",[
+["header",[
+"The viewer's Structure mode, as a reader uses it on a workbook: what the file",
+"holds, which sheets and readings to share, the extract that leaves by a link,",
+"a save or the stage, the links between its parts, and the details behind them.",
+"",
+"The workbook is built from parts here and read by the real kits, which the page",
+"asks for through gh.load. The grid is a stand-in that keeps what it was given."
+],[],[]],
+
+["comment","No column is measured here, with or without the canvas package installed.",[],[]],
+
+["comment","kits that do not load",[],[]],
+
+["comment","Marta Ruiz is a name the lists know; the words are what they would call ordinary.",[],[]],
+
+["comment","── a repository that asks for this workbook ─────────────────────────────────",[],[]]
 ]],
 ["node/test/viewer-table-controls.test.mjs",[
 ["header",[
@@ -159356,7 +159584,11 @@
 "&session=<short> (2026-12-02): the session page's Calls tab links each call",
 "here, holding the session's calls alone; a chip names the session, opens its",
 "page in this tab, and drops the filter."
-],[],[]]
+],[],[]],
+
+["comment","── By the reader's own taps and keys ───────────────────────────────────────",[],[]],
+
+["comment","These calls alone in the view, on the first, and the view put back after.",[],[]]
 ]],
 ["node/test/wake-quiet-hint.test.mjs",[
 ["header",[
