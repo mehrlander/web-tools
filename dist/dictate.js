@@ -23853,7 +23853,7 @@ if (boot) {\n\
   window.TextCollection = api;\n\
 })();\n\
 ",
-  "lib/kits/io.js": "// io.js — user data in and out of the page: file download and the clipboard.\n\
+  "lib/kits/io.js": "// io.js: user data in and out of the page: file download and the clipboard.\n\
 // JSZip loads lazily, only when saveZip is called. Exposes window.io.\n\
 //\n\
 //   io.save(data, filename, type)         // download a Blob or typed array\n\
