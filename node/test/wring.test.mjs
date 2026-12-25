@@ -3,11 +3,8 @@
 // signature path, and the MDL selection layer. Loaded via the bootstrap's
 // loadKit (the gh.load shape), so what's tested is the artifact pages run.
 //
-// This is a liveness + invariants check for the generated kit, not a
-// replacement for the full Wring test suite (six harnesses), which lives with
-// the source modules under archive/wring/ (regenerate the kit there with
-// `node export/build-kit.mjs`). Fixtures are inlined: the kit must be
-// testable with no repo files.
+// This is a liveness + invariants check for the kit. Fixtures are inlined: the
+// kit must be testable with no repo files.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 class StubGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
@@ -95,7 +95,7 @@ test('a plain note on the branch leaves the finding in place; a resolution remov
   assert.equal(data.rowFindings(row('claude/env-check')).length, 0);
 });
 
-test('the Findings scope, the card count and the card tap agree', () => {
+test('the Findings scope, the card count and the card tap agree', async () => {
   seed({
     branches: [{ name: 'claude/a', group: 'active', date: DATE }, { name: 'claude/b', group: 'stranded', date: DATE },
                { name: 'claude/c', group: 'landed', date: DATE }],
@@ -103,6 +103,7 @@ test('the Findings scope, the card count and the card tap agree', () => {
             finding('n7', ['acme/widget:tracker/tasks/fix-it.md'])],
   });
   assert.equal(data.branchScopes.find(s => s.key === 'found').count, 2);
+  await tick();
   // The card counts every open finding touching the repo, a task's as well as a branch's.
   assert.equal(repos.cardFindings('acme/widget'), 3);
   assert.equal(repos.cardFindings('acme/other'), 0);

@@ -43,7 +43,7 @@ window.TOKEN = 'ignored-in-test';
 window.__app = { hasToken: () => true, _authState: 'auth' };
 
 // kits/csv.js because the field reference reads a registry with it.
-const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/alpineComponents/config.js']);
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/kits/repo-config.js', 'lib/alpineComponents/config.js']);
 Alpine.store('browser', { repo: 'mehrlander/home', ref: 'main', defaultRef: 'main' });
 Alpine.store('toast', () => {});
 const { data } = await mount(window, 'config()');
@@ -202,7 +202,7 @@ test('the two stage lists round-trip as line-per-path text', async () => {
   data.stageTargetsText = 'owner/repo:docs';
   await tick(2);
   assert.deepEqual([...draft().stage.targets], ['owner/repo:docs']);
-  assert.equal(data.stageFilesText, 'docs/CONVENTIONS.md\nowner/repo:x.md', 'the getter reads back');
+  assert.equal(data.stageFilesText, 'docs/CONVENTIONS.md\n\n  owner/repo:x.md  ', 'the box keeps what was typed');
 
   data.stageFilesText = '';
   data.stageTargetsText = '';
@@ -265,9 +265,7 @@ test('an unreachable registry leaves the editor working', async () => {
   data.fields = null;
   const before = draft();
   await data.loadFields();
-  // Length, not deepEqual: Alpine hands back a reactive proxy and strict
-  // deep-equality fails on identity even when the contents match.
-  assert.equal(data.fields.length, 0, 'a failure resolves to an empty reference');
+  assert.deepEqual([data.fields, data.fieldsFailed], [null, true], 'a failure is no empty list, so the next opening asks again');
   assert.deepEqual([data.fieldsLoading, data.readErr], [false, ''], 'and is no failure to read the manifest, which would refuse a save');
   assert.deepEqual(draft(), before);
 });

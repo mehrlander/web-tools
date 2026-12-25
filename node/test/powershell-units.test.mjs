@@ -137,3 +137,8 @@ test('versions reads a pasted copy block by block against GitHub and the earlier
   assert.deepEqual(plain(plainRead.rows.map(r => [r.name, r.status])), [['A', 'differs'], ['B', 'missing'], ['C', 'missing'], ['New', 'missing']]);
   assert.equal(plainRead.fragment, true, 'one block of four is a fragment, not the file');
 });
+
+test('the grammar the browser fetches is the version package.json pins and this file is tested with', async () => {
+  const pinned = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).devDependencies['tree-sitter-powershell'];
+  assert.equal((await K.inventory('1', options)).parser, 'tree-sitter-powershell@' + pinned);
+});
