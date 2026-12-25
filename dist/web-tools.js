@@ -9315,7 +9315,7 @@ document.addEventListener('alpine:init', () => {\n\
   ];\n\
 \n\
  \n\
-  const PAGE = 200;\n\
+  const PAGE = 200, FIRST = 12;\n\
   const HUB = 'mehrlander/web-tools';\n\
   const FLAGS = {\n\
     depends: { icon: 'ph-link-break', tone: 'text-warning', label: 'Links ahead of main' },\n\
@@ -9433,6 +9433,15 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   const deltas = new WeakMap();\n\
   const deltaOf = (e) => { if (!deltas.has(e)) deltas.set(e, window.CallAnswer.wordDelta(e.from, e.to, { links: true })); return deltas.get(e); };\n\
+ \n\
+  const same = (a, b, deep = 7) => {\n\
+    if (Object.is(a, b)) return true;\n\
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || deep < 0) return false;\n\
+    if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i], deep - 1));\n\
+    if (Object.getPrototypeOf(a) !== Object.prototype || Object.getPrototypeOf(b) !== Object.prototype) return false;\n\
+    const k = Object.keys(a);\n\
+    return k.length === Object.keys(b).length && k.every((x) => x in b && same(a[x], b[x], deep - 1));\n\
+  };\n\
  \n\
   function linkTargets(text, docPath, repo) {\n\
     const out = new Set(), dir = dirOf(docPath);\n\
@@ -9756,6 +9765,11 @@ ${SESSIONS('ml-[1.625rem]')}\n\
 \n\
 \n\
    const memo = { q: null, k: [] };\n\
+\n\
+\n\
+   let drawnGroups = new Map();\n\
+\n\
+   const covers = new WeakMap();\n\
  \n\
 \n\
 \n\
@@ -9772,7 +9786,8 @@ ${SESSIONS('ml-[1.625rem]')}\n\
     checks: {},\n\
     sort: 'new',\n\
     picks: readPicks(),\n\
-    limit: PAGE,\n\
+    limit: FIRST,\n\
+    mattersIn: null,\n\
     by: readBy(),\n\
     dragScope: PROPS ? 'docs-held' : 'docs-list',\n\
     facetsReady: !!(window.ListFacets && window.PillDrag),\n\
@@ -9853,7 +9868,7 @@ ${ROWS('h')}\n\
             </section>\n\
           </template>\n\
 \n\
-          <button type=\"button\" x-show=\"more > 0\" @click=\"limit += PAGE\" data-docs-more\n\
+          <button type=\"button\" x-show=\"more > 0 && limit >= PAGE\" @click=\"limit += PAGE\" data-docs-more\n\
                   class=\"self-start flex items-center gap-1.5 px-1 py-1 text-sm text-base-content/60 cursor-pointer hover:text-primary\">\n\
             <i class=\"ph ph-caret-down\"></i><span x-text=\"'Show ' + Math.min(more, PAGE) + ' more of ' + more\"></span></button>\n\
         </div>\n\
@@ -9903,6 +9918,7 @@ ${ROWS('h')}\n\
       }).catch((e) => { this.error = 'Could not load the grouping: ' + (e?.message || e); });\n\
  \n\
       on(L0.ev + 'picks', () => { this.picks = readPicks(); this.limit = PAGE; this.reveal(); });\n\
+      this.$watch(() => this.shown.length > 0, (on) => on && this.growRows());\n\
       this.$watch(() => this.cfg.selected?.() || '', () => this.reveal());\n\
       this.reveal();\n\
  \n\
@@ -10081,9 +10097,11 @@ ${ROWS('h')}\n\
           if (!window[has]) await window.gh?.load?.(k);\n\
         this.authorsAt++;\n\
       });\n\
+      let mattersIn;\n\
+      if (PROPS) this.mattersIn = new Promise((r) => { mattersIn = r; });\n\
       const indexed = this.readDocIndex(fresh), programs = this.readPrograms(fresh), holds = this.readHolds(fresh);\n\
       if (PROPS) {\n\
-        const rest = [this.readMatters(fresh), this.readActivity(fresh), programs, kits];\n\
+        const rest = [this.readMatters(fresh, mattersIn), this.readActivity(fresh), programs, kits];\n\
         await holds;\n\
         this.loading = false;\n\
         await indexed;\n\
@@ -10112,16 +10130,21 @@ ${ROWS('h')}\n\
     },\n\
     async readHolds(fresh) {\n\
       const from = Date.now();\n\
+      let last;\n\
       if (this.allCalls.length) this.asOfs.holds = this.holdsAt;\n\
       try {\n\
         if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js');\n\
         if (!window.DocReleases) await window.gh?.load?.('kits/doc-releases.js');\n\
         if (!window.CallAnswer) await window.gh?.load?.('kits/call-answer.js');\n\
 \n\
-        const kept = PROPS && !this.allCalls.length ? (all, at) => { this.asOfs.holds = this.holdsAt = at; this.takeHolds(all); } : null;\n\
+\n\
+        const kept = PROPS && !this.allCalls.length ? (all, at) => {\n\
+          last = Promise.resolve(this.mattersIn).then(() => { if (!this.allCalls.length) { this.asOfs.holds = this.holdsAt = at; this.takeHolds(all); } });\n\
+        } : null;\n\
         this.takeHolds(await window.DocReleases.list({ token: this.token, fresh, kept }));\n\
         this.asOfs.holds = 0; this.holdsAt = from;\n\
       } catch (e) {\n\
+        await last;\n\
         const some = this.allCalls.length;\n\
         this.error = (some ? 'Could not refresh the held documents: ' : 'The held documents could not be read: ') + window.GH.why(e);\n\
         window.__note?.(e, { where: WHERE, why: some ? 'The held documents are shown as last read' : PROPS ? 'The list of held documents is empty' : 'No document is marked as held' });\n\
@@ -10141,7 +10164,7 @@ ${ROWS('h')}\n\
  \n\
 \n\
 \n\
-    async readMatters(fresh) {\n\
+    async readMatters(fresh, given = () => {}) {\n\
       const from = Date.now(), some = () => this.matters.length;\n\
       const take = (all) => {\n\
         this.unreadMatters = all.unread || [];\n\
@@ -10152,13 +10175,21 @@ ${ROWS('h')}\n\
       if (some()) this.asOfs.matters = this.mattersReadAt;\n\
       try {\n\
         if (!window.Matters) await window.gh?.load?.('kits/matters.js');\n\
-        take(window.Matters ? await window.Matters.list({ token: this.token, fresh, kept: some() ? null : (all, at) => { this.asOfs.matters = this.mattersReadAt = at; take(all); } }) : []);\n\
+        take(window.Matters ? await window.Matters.list({ token: this.token, fresh, kept: some() ? null : (all, at) => { this.asOfs.matters = this.mattersReadAt = at; take(all); given(); } }) : []);\n\
         this.mattersErr = '';\n\
         this.asOfs.matters = 0; this.mattersReadAt = from;\n\
       } catch (e) {\n\
         this.mattersErr = (some() ? 'Could not refresh the matters: ' : 'The matters could not be read: ') + window.GH.why(e);\n\
         window.__note?.(e, { where: WHERE, why: some() ? 'The matters are shown as last read' : 'Every held document is listed under No matter' });\n\
-      }\n\
+      } finally { given(); }\n\
+    },\n\
+\n\
+    growRows() {\n\
+      requestAnimationFrame(() => setTimeout(() => {\n\
+        if (this.limit >= PAGE) return;\n\
+        this.limit = Math.min(PAGE, this.limit + FIRST);\n\
+        this.growRows();\n\
+      }));\n\
     },\n\
     get left() { return window.GH.leftOut([...this.unreadHolds, ...this.unreadMatters], 'record'); },\n\
     get lostNow() { return window.GH.leftOut(this.lost); },\n\
@@ -10174,7 +10205,14 @@ ${ROWS('h')}\n\
  \n\
  \n\
     matterEdits(mid, r) {\n\
-      const m = this.matterIdx.byId.get(mid), edits = r.call?.edits || [];\n\
+      const idx = this.matterIdx;\n\
+      let had = r.call && covers.get(r.call);\n\
+      if (had?.idx !== idx) { had = { idx, by: new Map() }; if (r.call) covers.set(r.call, had); }\n\
+      if (!had.by.has(mid)) had.by.set(mid, this.coveredBy(idx.byId.get(mid), r));\n\
+      return had.by.get(mid);\n\
+    },\n\
+    coveredBy(m, r) {\n\
+      const edits = r.call?.edits || [];\n\
       const which = m && window.Matters ? window.Matters.edits(m, r.id) : null;\n\
 \n\
 \n\
@@ -10182,13 +10220,17 @@ ${ROWS('h')}\n\
       if (!edits.length || which === null) return { head: '', lines: [], n: 0, tip: '' };\n\
       const nums = which.length ? which : [];\n\
       const head = nums.length === edits.length ? '' : nums.length + ' of ' + edits.length;\n\
-      const lines = nums.slice(0, 4).map((n) => {\n\
-        const text = clip(mdLine(edits[n - 1]?.to), 140);\n\
-        return { n, text: text || '(cut)', html: text ? mdHtml(edits[n - 1]?.to) : '(cut)', tip: edits[n - 1]?.why || '' };\n\
-      });\n\
-      if (nums.length > 4) lines.push({ n: '…', text: (nums.length - 4) + ' more', html: (nums.length - 4) + ' more', tip: '' });\n\
+      const linesOf = () => {\n\
+        const lines = nums.slice(0, 4).map((n) => {\n\
+          const text = clip(mdLine(edits[n - 1]?.to), 140);\n\
+          return { n, text: text || '(cut)', html: text ? mdHtml(edits[n - 1]?.to) : '(cut)', tip: edits[n - 1]?.why || '' };\n\
+        });\n\
+        if (nums.length > 4) lines.push({ n: '…', text: (nums.length - 4) + ' more', html: (nums.length - 4) + ' more', tip: '' });\n\
+        return lines;\n\
+      };\n\
+      let lines = null;\n\
       const tip = (nums.length === 1 ? '1 held edit' : nums.length + ' held edits') + (head ? ' of this document\\'s ' + edits.length : '') + ' in this matter; tap to list';\n\
-      return { head, lines, n: nums.length, tip };\n\
+      return { head, get lines() { return lines ||= linesOf(); }, n: nums.length, tip };\n\
     },\n\
 \n\
  \n\
@@ -10672,8 +10714,9 @@ ${ROWS('h')}\n\
 \n\
       const keep = PROPS && this.cfg.keep && window.__app?.propsSession ? this.cfg.keep : null;\n\
       const rows = this.rows.filter((r) => !window.__app?.isRepoHidden?.(r.repo) && (!keep || (r.held && keep(r.call))));\n\
-      memo.k = k; memo.q = rows;\n\
-      return rows;\n\
+      const was = new Map(rows.length && memo.q ? memo.q.filter((r) => r.held).map((r) => [r.id, r]) : []);\n\
+      memo.k = k; memo.q = rows.map((r) => { const w = was.get(r.id); return w && same(w, r) ? w : r; });\n\
+      return memo.q;\n\
     },\n\
  \n\
  \n\
@@ -10757,7 +10800,15 @@ ${ROWS('h')}\n\
         if (!sel && g.rows.some((r) => r.id === id)) { sel = true; if (!rows.some((r) => r.id === id)) rows.push(g.rows.find((r) => r.id === id)); }\n\
         return { ...g, n: g.rows.length, rows };\n\
       };\n\
-      return gs.map(cut).filter((g) => (g.groups || g.rows).length);\n\
+      const drawn = new Map(), keep = (g) => {\n\
+        if (g.groups) g.groups = g.groups.map(keep);\n\
+        const w = drawnGroups.get(g.key), out = w && same(w, g) ? w : g;\n\
+        drawn.set(g.key, out);\n\
+        return out;\n\
+      };\n\
+      const out = gs.map(cut).filter((g) => (g.groups || g.rows).length).map(keep);\n\
+      drawnGroups = drawn;\n\
+      return out;\n\
     },\n\
     get more() { return this.shown.length - this.order.length; },\n\
 \n\

@@ -79,6 +79,8 @@ test('a document with a held edit carries a mark that opens it in Props', async 
 
 test('the list draws a page at a time, rows by name and word count', async () => {
   assert.equal(data.shown.length, 253);
+  // A screenful first, the rest of the page after it (growRows).
+  await until(() => data.order.length >= 200, 'the page is drawn');
   assert.equal(data.order.length, 200);
   assert.equal(data.more, 53);
   const row = el.querySelector('[data-docs-row="doc:mehrlander/web-tools:docs/APP.md"]');
