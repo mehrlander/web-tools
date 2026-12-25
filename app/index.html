@@ -5373,16 +5373,22 @@ function app(){
       const tab = t?.closest?.('[role="tab"]'), strip = tab?.closest(this.TAB_STRIPS);
       return tab && strip && strip.closest('main') ? { tab, strip } : null;
     };
+    const header = (t) => t.closest?.('[data-nav][draggable="true"]');
     // Set as the pointer arrives, before any press, since a drag starts only
     // from an element already draggable.
     let asked = false;
     document.addEventListener('pointerover', (e) => {
       const h = hit(e.target);
       if (h) h.tab.draggable = !!this.dockDefOf(this.view, this._dockKeys(location.search));
-      // The drag's data is written as it starts, so its file is asked for ahead.
-      if (!asked && (h || e.target.closest?.('[data-nav][draggable="true"]'))) { asked = true; this.openPart('dock'); }
+      // The drag's data is written as it starts, so its file is asked for ahead, and
+      // after a failure again by the drag that went without it.
+      if (!asked && (h || header(e.target))) { asked = true; this.openPart('dock'); }
     });
-    document.addEventListener('dragstart', (e) => { const h = hit(e.target); if (h) this.tabDragStart(e, h); });
+    document.addEventListener('dragstart', (e) => {
+      const h = hit(e.target);
+      if (h) this.tabDragStart(e, h);
+      if (this.partErr.dock && (h || header(e.target))) this.openPart('dock');
+    });
     document.addEventListener('dragend', (e) => { if (hit(e.target)) this.viewDragEnd(); });
   },
   tabStrips(doc){

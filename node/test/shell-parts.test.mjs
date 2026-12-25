@@ -170,7 +170,7 @@ test('a pointer over a header tab asks for the dock\'s drags once, and a drag wr
   pads.done();
 });
 
-test('a tab dragged with no file in docks nothing and holds up no later drop', async () => {
+test('a tab dragged with no file in docks nothing, holds up no later drop and asks for the file again', async () => {
   const s = shell(offline), tab = document.createElement('button');
   tab.dataset.nav = 'lists'; tab.setAttribute('draggable', 'true');
   await fire('pointerover', { target: tab });
@@ -182,6 +182,8 @@ test('a tab dragged with no file in docks nothing and holds up no later drop', a
   await fire('pointerover', { target: tab });
   await settled();
   assert.equal(new Set(said).size, said.length, 'the pointer does not ask again and again');
+  await fire('dragstart', { target: tab });
+  await until(() => new Set(said).size < said.length, 'the reason, once more');
 });
 
 // ── The repo menu ────────────────────────────────────────────────────────────
