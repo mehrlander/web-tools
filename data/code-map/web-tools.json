@@ -1141,17 +1141,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 3935,
-   "bytes": 241436,
+   "lines": 3747,
+   "bytes": 232023,
    "tests": 46,
    "bundle": {
     "app": {
-     "raw": 126645,
-     "gz": 31630
+     "raw": 122398,
+     "gz": 30973
     },
     "lib": {
-     "raw": 126645,
-     "gz": 31630
+     "raw": 122398,
+     "gz": 30973
     }
    },
    "reads": [
@@ -3992,16 +3992,16 @@
    "layer": "kit",
    "family": "alpineComponents/estate",
    "lines": 901,
-   "bytes": 60390,
+   "bytes": 60412,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 34247,
-     "gz": 7869
+     "raw": 34255,
+     "gz": 7872
     },
     "lib": {
-     "raw": 34247,
-     "gz": 7869
+     "raw": 34255,
+     "gz": 7872
     }
    }
   },
@@ -4009,17 +4009,17 @@
    "path": "lib/kits/estate-branches.js",
    "layer": "kit",
    "family": "alpineComponents/estate",
-   "lines": 342,
-   "bytes": 24393,
+   "lines": 302,
+   "bytes": 21179,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 16575,
-     "gz": 4344
+     "raw": 13948,
+     "gz": 3798
     },
     "lib": {
-     "raw": 16575,
-     "gz": 4344
+     "raw": 13948,
+     "gz": 3798
     }
    }
   },
@@ -4063,17 +4063,17 @@
    "path": "lib/kits/estate-decks.js",
    "layer": "kit",
    "family": "alpineComponents/estate",
-   "lines": 682,
-   "bytes": 37990,
-   "tests": 0,
+   "lines": 575,
+   "bytes": 35136,
+   "tests": 1,
    "bundle": {
     "app": {
-     "raw": 22408,
-     "gz": 5299
+     "raw": 21169,
+     "gz": 6176
     },
     "lib": {
-     "raw": 22408,
-     "gz": 5299
+     "raw": 21169,
+     "gz": 6176
     }
    }
   },
@@ -4143,17 +4143,17 @@
    "path": "lib/kits/estate-sessions.js",
    "layer": "kit",
    "family": "alpineComponents/estate",
-   "lines": 1712,
-   "bytes": 121830,
+   "lines": 1666,
+   "bytes": 118410,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 73538,
-     "gz": 16115
+     "raw": 70754,
+     "gz": 15605
     },
     "lib": {
-     "raw": 73538,
-     "gz": 16115
+     "raw": 70754,
+     "gz": 15605
     }
    }
   },
@@ -4162,16 +4162,16 @@
    "layer": "kit",
    "family": "alpineComponents/estate",
    "lines": 327,
-   "bytes": 26653,
+   "bytes": 26656,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 22661,
-     "gz": 5900
+     "raw": 22664,
+     "gz": 5902
     },
     "lib": {
-     "raw": 22661,
-     "gz": 5900
+     "raw": 22664,
+     "gz": 5902
     }
    }
   },
@@ -4180,16 +4180,16 @@
    "layer": "kit",
    "family": "alpineComponents/estate",
    "lines": 1099,
-   "bytes": 68948,
+   "bytes": 68958,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 37603,
-     "gz": 8984
+     "raw": 37613,
+     "gz": 8982
     },
     "lib": {
-     "raw": 37603,
-     "gz": 8984
+     "raw": 37613,
+     "gz": 8982
     }
    }
   },
@@ -7986,7 +7986,7 @@
    "family": "scripts:node/build",
    "lines": 174,
    "bytes": 9240,
-   "tests": 4,
+   "tests": 5,
    "invocation": "npm:build:app"
   },
   {
