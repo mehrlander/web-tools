@@ -128,6 +128,16 @@ test('Skills by use: a square says how often its skill was invoked and opens its
   press(box().querySelector('[data-pick="prose"]'));
   await until(() => !m.root().querySelector('[data-row="yours:gamma"]'), 'the rows of Prose');
   assert.deepEqual([...m.root().querySelectorAll('[data-row]')].map((r) => r.dataset.row), ['yours:alpha', 'yours:beta']);
+  // The squares of the other subjects are dimmed, and their cards still open.
+  await until(() => m.card('yours:alpha'), 'a card of Prose');
+  await tick(2);
+  press(box().querySelector('[data-node="yours:gamma"]'));
+  await until(() => words(tip()) === says.gamma, 'the panel');
+  press([...tip().querySelectorAll('button')].find((b) => /Show its card/.test(b.textContent)));
+  await until(() => m.root().querySelector('[data-row="yours:gamma"]')?.getAttribute('aria-selected') === 'true' && m.card('yours:gamma'), 'gamma\'s card');
+  assert.equal(window.__app.mapCtx.skill, 'gamma');
+  press(box().querySelector('[data-pick="prose"]'));
+  await until(() => !m.root().querySelector('[data-row="yours:gamma"]'), 'Prose again');
   press(box().querySelector('[data-pick="prose"]'));
   await until(() => m.root().querySelector('[data-row="yours:gamma"]'), 'every row');
   m.done();

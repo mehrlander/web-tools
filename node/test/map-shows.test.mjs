@@ -327,6 +327,12 @@ test('Peeves lists the active ones by area, the area with most sessions first, a
   await m.tap('[data-node="A3"]');
   await m.reads('4 peeves ... A3 Bare link ... 2/4');
   assert.equal(m.address().peeve, 'A3');
+  // The chart holds every peeve, so a tap reaches one the search hides.
+  m.type('all red');
+  await m.reads('A2 Loud colour [Read 1 peeve one at a time]');
+  await m.tap('[data-node="A6"]');
+  await m.reads('4 peeves ... A6 Zebra order ... 4/4');
+  assert.equal(m.address().peeve, 'A6');
   await m.done();
 });
 
