@@ -130,7 +130,8 @@ test('a count of a hundred or more stacks n over m inside the bookmark, which ke
   handle.set(103);
   assert.equal(box().getAttribute('data-count'), '104/110');
   assert.deepEqual([...box().children].map(e => e.textContent), ['104', '', '110']);
-  assert.match($('mark').className, /\bw-12\b/, 'the bookmark keeps its size');
+  const small = pad({ items: () => marks(14) }).$('mark');
+  assert.equal($('mark').className, small.className, 'the bookmark keeps the size a short count has');
   assert.match($('mark').className, /tabular-nums/);
   const few = pad({ items: () => marks(14) });
   few.handle.set(9);

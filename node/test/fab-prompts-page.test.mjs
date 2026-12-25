@@ -6,8 +6,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { files, github as fake, later } from './lists-github.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
@@ -33,31 +33,7 @@ const FINDS = [
   { id: 'f-elsewhere', cue: 'Another session', session: 'cccccccc', created_at: '2026-12-20T09:30:00Z' },
 ];
 
-// GitHub as the tab reads it: the three lists by path, their folder's tree and
-// their blobs, each read counted. `down`, a status, refuses every read.
-const files = (lists) => Object.fromEntries(Object.entries(lists).map(([k, l]) => ['lists/' + k + '.json', JSON.stringify(l)]));
-const github = (texts) => {
-  const g = { texts, reads: [], down: null };
-  const sha = (t) => createHash('sha1').update(t).digest('hex'), enc = (t) => new TextEncoder().encode(t);
-  const asked = async (what, answer) => {
-    if (!/lists|blob/.test(what)) throw Object.assign(new Error('GitHub Error 404'), { status: 404 });   // another tab's
-    g.reads.push(what);
-    await g.wait;
-    if (g.down != null) throw Object.assign(new Error('GitHub Error ' + g.down), { status: g.down });
-    return answer();
-  };
-  window.GH = class GH {
-    static FRESH = { cache: 'no-store' };
-    static ago = () => '2h ago';
-    constructor(o) { Object.assign(this, o); }
-    get headers() { return { Authorization: 'Bearer ' + this.token }; }
-    readRef() { return this.ref; }
-    bytes(path) { return asked(path, () => { const b = enc(g.texts[path]); return { bytes: b, size: b.length, sha: sha(g.texts[path]) }; }); }
-    req(path) { return asked(path, () => ({ tree: Object.entries(g.texts).map(([p, t]) => ({ path: p.slice(6), type: 'blob', sha: sha(t), size: enc(t).length })) })); }
-    _blobBytes(s) { return asked('blob', () => enc(Object.values(g.texts).find(t => sha(t) === s))); }
-  };
-  return g;
-};
+const github = (texts) => fake(window, texts);
 
 const mount = async () => {
   const host = window.document.createElement('div');
@@ -157,7 +133,6 @@ const visit = async () => {
            body: () => [...q('[data-fab-prompts] [data-fab-floor-part]').querySelectorAll('.text-sm.px-1')].filter(shown).map(e => e.textContent).join(), // The read over, and what x-show puts off by a timer drawn.
            quiet: async () => { await tick(2); await until(() => d.floorShown === 'prompts' && !d.floorLoading, 'the read'); await new Promise(r => setTimeout(r, 30)); } };
 };
-const held = () => { let go; const wait = new Promise(r => { go = r; }); return { wait, go }; };
 const kept = async (lists = { prompts: { items: PROMPTS }, questions: { items: QUESTIONS }, finds: { items: FINDS } }) => {
   window.localStorage.clear();
   const g = github(files(lists)), v = await visit();
@@ -167,7 +142,7 @@ const kept = async (lists = { prompts: { items: PROMPTS }, questions: { items: Q
 };
 
 test('a later visit shows the rows at once with their age, and drops the age when GitHub says nothing moved', async () => {
-  const g = await kept(), gate = held();
+  const g = await kept(), gate = later();
   g.wait = gate.wait;
   const v = await visit();
   try {
@@ -185,7 +160,7 @@ test('a later visit shows the rows at once with their age, and drops the age whe
 test('what is new is drawn among the rows already there, and an open panel-tip and its row stay', async () => {
   const many = Array.from({ length: 30 }, (_, i) => ({ session: 'aaaaaaaa', created_at: new Date(Date.UTC(2026, 11, 20) - i * 3600000).toISOString(), text: 'Prompt ' + i, questions: ['q' + i] }));
   const questions = { items: many.map((p, i) => ({ id: 'q' + i, text: 'Question ' + i, session: 'aaaaaaaa', created_at: p.created_at, hits: [] })) };
-  const g = await kept({ prompts: { items: many }, questions, finds: { items: [] } }), gate = held();
+  const g = await kept({ prompts: { items: many }, questions, finds: { items: [] } }), gate = later();
   g.wait = gate.wait;
   const v = await visit();
   try {
@@ -246,7 +221,7 @@ test('a list beside the prompts that does not read leaves the prompts current an
   try {
     await v.quiet();
     assert.equal(v.rows().length, 4);
-    assert.equal(v.note(), 'Could not read the questions: GitHub Error 500');
+    assert.equal(v.note(), 'Could not read the questions: GitHub had a fault of its own (500)');
     assert.equal(tab(v.host).floorPrompts[1].questions[0].label, 'Could not read the question');
   } finally { v.host.remove(); }
 });

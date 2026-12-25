@@ -5,10 +5,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { loadKit, repoRoot } from './bootstrap.mjs';
+import { loadKit } from './bootstrap.mjs';
+import { py } from './python.mjs';
 
 const { DocCopies: D } = loadKit('doc-copies');
 const REPO = 'mehrlander/web-tools';
@@ -27,22 +26,13 @@ const call = (over) => ({ id: 'c1', kind: 'documentation', open: true, file: `${
 
 // What the Python originals answer for the same paths: whether each is
 // documentation, with no checkout to read, and its folder's staging branch.
-function python(paths) {
-  const hooks = path.join(repoRoot, 'skills/hooks');
-  const r = spawnSync('python3', ['-B', '-c', `import importlib.util,json,sys
-def load(f):
-    s=importlib.util.spec_from_file_location(f.replace('-','_'),sys.argv[1]+'/'+f+'.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
-g,d=load('governing-docs'),load('doc-route')
-print(json.dumps([[bool(g.documentation('',p)),d.folder_branch(p)] for p in json.load(sys.stdin)]))`, hooks],
-  { cwd: tmpdir(), encoding: 'utf8', input: JSON.stringify(paths) });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout);
-}
+const python = (paths) => py('skills/hooks/doc-route.py', `g = load('skills/hooks/governing-docs.py')
+[[bool(g.documentation('', p)), m.folder_branch(p)] for p in args]`, { args: paths, cwd: tmpdir() });
 
 test('basis follows governing-docs.py on path alone', () => {
   const yes = ['docs/CONVERSATION.md', 'README.md', 'skills/x/SKILL.md', 'lib/kits/CLAUDE.md',
                '.claude/agents/critic.md', 'NOTES.md', 'skills/x/references/y.md'];
-  const no = ['lib/kits/doc-copies.js', 'tracker/tasks/a.md', 'chron/2026.md', 'chron/CLAUDE.md', 'x/dump/a.md', 'pages/a/notes.md'];
+  const no = ['lib/kits/doc-copies.js', 'tracker/tasks/a.md', 'chron/2026.md', 'chron/CLAUDE.md', 'x/dump/CLAUDE.md', 'tracker/tasks/SKILL.md', 'pages/a/notes.md'];
   for (const p of yes) assert.ok(D.basis(p), p);
   for (const p of no) assert.equal(D.basis(p), null, p);
   assert.deepEqual(python([...yes, ...no]).map(([doc]) => doc), [...yes.map(() => true), ...no.map(() => false)]);

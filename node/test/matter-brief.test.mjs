@@ -12,7 +12,7 @@ import { fakeGH } from './fake-gh.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 window.GH = fakeGH().GH;
 const Alpine = await startAlpine(window, [
-  'lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/word-counts.js', 'lib/kits/matters.js',
+  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/word-counts.js', 'lib/kits/matters.js',
   'lib/kits/doc-releases.js', 'lib/alpineComponents/matter-brief.js',
 ]);
 window.RepoMark = { of: async () => null, spec: () => ({}), html: () => '' };
@@ -42,6 +42,7 @@ async function view(id, matters, files) {
   await tick(3);
   const d = Alpine.$data(host), btn = host.querySelector('[data-matter-approve]');
   const out = { approvable: d.approvable.map((x) => x.r.id), pending: d.approvable.map((x) => d.pending(x).map((e) => e.edit)),
+    left: host.querySelector('[data-matter-unread]').textContent,
     button: btn ? btn.textContent.replace(/\s+/g, ' ').trim() : null };
   Alpine.destroyTree(host); host.remove(); await tick(2);
   return JSON.parse(JSON.stringify(out));
@@ -61,6 +62,13 @@ test('the second matter on a shared release keeps its Approve after the first is
   const forA = await view('a-matter-aaaaaa', [A, B], shared(LINE_A));
   assert.deepEqual(forA.approvable, [], 'A, decided, offers nothing');
   assert.equal(forA.button, null);
+});
+
+test('the matter names what of its own did not read, and nothing of another matter', async () => {
+  const needing = { ...B, needs: ['a-matter-aaaaaa'] }, unread = [{ id: 'a-matter-aaaaaa', error: 'x' }, { id: 'c-matter-cccccc', error: 'x' }];
+  assert.equal((await view(B.id, [A, needing], shared(''))).left, '');
+  assert.equal((await view(B.id, Object.assign([needing], { unread }), shared(''))).left, '1 record could not be read: a-matter-aaaaaa');
+  assert.equal((await view(B.id, [A, B], { ...shared(''), 'doc-holds/f00dcafe-new-doc.json': '<html>' })).left, '1 record could not be read: ' + NEW.id);
 });
 
 test('a new document is approvable before a decision and not after', async () => {

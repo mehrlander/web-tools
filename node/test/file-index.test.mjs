@@ -5,13 +5,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot as root } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const win = {};
-new Function('window', readFileSync(path.join(root, 'lib/kits/file-index.js'), 'utf8'))(win);
-const F = win.FileIndex;
+const { FileIndex: F } = loadKit('file-index');
 
 // A fake GH over a nested tree. `limit` is how many entries a recursive read
 // may return before it reports `truncated`, standing in for GitHub's 100,000.
@@ -81,6 +77,8 @@ test('an unmoved tip carries the stored entry and makes no call', async () => {
 
 test('no tip to gate on carries rather than reads', async () => {
   const { gh, calls } = fakeTree({ 'a.md': 1 });
+  const prev = { sha: 'c1', dirs: { '': ['a.md'] } };
+  assert.deepEqual(await F.crawlRepo('me/r', '', { makeGH: () => gh, prev }), { ...prev, carried: true });
   assert.equal(await F.crawlRepo('me/r', '', { makeGH: () => gh, prev: null }), null);
   assert.equal(calls.length, 0);
 });

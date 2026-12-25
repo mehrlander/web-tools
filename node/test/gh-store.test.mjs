@@ -51,7 +51,7 @@ function makeGH({ failPuts = 0, lsRows = [{ name: 'todo.json', sha: 'cursha' }] 
   };
   const math = Object.assign(Object.create(Math), { random: () => 0.5 });
   new Function('window', 'setTimeout', 'Math', src)(window, timer, math);
-  return { gh: new GH(), puts, reads, delays };
+  return { gh: new GH(), puts, reads, delays, window };
 }
 
 test('saveBytes writes byte-exact content', async () => {
@@ -201,4 +201,22 @@ test('a successful write leaves the new sha on the instance for the next one', a
   assert.equal(puts.length, 2, 'no conflict, so no retry');
   assert.equal(reads.length, 0, 'and no read at all: the write supplied the sha');
   assert.equal(puts[1].body.sha, 'newsha', 'the second write carries the first write\'s sha');
+});
+
+// What a save or a delete replaced and left, told to kits/last-write.js, so a
+// read that lags behind it can be known for one.
+test('every save and delete says which sha it replaced', async () => {
+  const { gh, window } = makeGH({ failPuts: 1 }), told = [];
+  window.LastWrite = { wrote: (...a) => told.push(a) };
+  Object.assign(gh, { repo: 'me/registry', ref: 'main' });
+  await gh.save('lists/todo.json', 'one');
+  await gh.save('lists/todo.json', 'x'.repeat(1e6 + 1));
+  await gh.saveBytes('a.bin', new Uint8Array([1]));
+  await gh.del('lists/todo.json');
+  assert.deepEqual(told, [
+    ['me/registry', 'lists/todo.json', { was: 'cursha', sha: 'newsha', text: 'one' }, 'main'],
+    ['me/registry', 'lists/todo.json', { was: 'newsha', sha: 'newsha', text: null }, 'main'],
+    ['me/registry', 'a.bin', { was: null, sha: 'newsha', text: undefined }, 'main'],
+    ['me/registry', 'lists/todo.json', { was: 'cursha' }, 'main'],
+  ]);
 });

@@ -10,27 +10,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/repo-sessions-cache.js'), 'utf8');
-// The title join parses the export through the shared CSV kit, so the fixture
-// window carries it the same way app/index.html's load chain does.
-const csvSrc = readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8');
-// The closing-state vocabulary is a kit of its own since 2026-09-02, loaded
-// ahead of this one in app/index.html; the fixture window mirrors that.
-const stateSrc = readFileSync(path.join(repoRoot, 'lib/kits/closing-state.js'), 'utf8');
-
-function load() {
-  const win = {};
-  new Function('window', csvSrc)(win);
-  new Function('window', stateSrc)(win);
-  new Function('window', src)(win);
-  return win.RepoSessionsCache;
-}
-
-const S = load();
+// The title join parses the export through the shared CSV kit, and the closing
+// states are a kit of their own, so the window carries both the way
+// app/index.html's load chain does.
+const window = loadKit('closing-state', { window: loadKit('csv') });
+const S = loadKit('repo-sessions-cache', { window }).RepoSessionsCache;
 
 test('local evidence metadata survives the cache without presenting missing usage as zero', () => {
   const r = { schema: 2, format: 'local-conversation/2', short: 'local123', assistant: 'codex', kind: 'subagent',
@@ -41,7 +27,6 @@ test('local evidence metadata survives the cache without presenting missing usag
   for (const key of ['format', 'kind', 'parent', 'capture', 'models', 'usage']) assert.deepEqual(row[key], r[key]);
   assert.equal(row.tokens, null);
   assert.equal('usage_ledger' in row, false);
-  assert.ok(S.ROW_V >= 29);
 });
 
 test('local final replies win native order ties and technical prompts do not fill the owner activity rail', () => {
@@ -119,7 +104,7 @@ test('a row names every branch its session pushed, not one per checkout', () => 
 });
 
 test('summarize keeps the scan fields and drops the bulk', () => {
-  const row = S.summarize(record(), 'sha111');
+  const row = S.summarize(record({ calls: [{ name: 'Bash', arg: 'cat a.md', input: { command: 'cat a.md' }, body: 'THE-CALL-BODY' }] }), 'sha111');
   assert.equal(row.id, 'b8fae678');
   assert.equal(row.agent, 'https://claude.ai/code/session_01SXuNTtUx1sdmoQPbLE3Bqk');
   assert.equal(row.mins, 178);
@@ -129,7 +114,7 @@ test('summarize keeps the scan fields and drops the bulk', () => {
   // The summary is the thing a view can afford to hold for every session, so
   // its size is part of the contract, not an accident.
   assert.ok(JSON.stringify(row).length < 1200, 'summary row should stay small');
-  assert.ok(!('calls' in record() && row.callBodies), 'no call bodies in a row');
+  assert.ok(!JSON.stringify(row).includes('THE-CALL-BODY'), 'no call bodies in a row');
 });
 
 test('the fan-out figure takes schema 8 where it exists and the tally otherwise', () => {
@@ -203,7 +188,6 @@ test('summarize marks a session another session launched, from its first prompt 
 
   // The flag survives the fold that strips the prose from a stored row.
   assert.equal(S.leanRow(seeded).launched, true);
-  assert.ok(S.ROW_V >= 26, 'a new field reaches the stored rows only through a version bump');
 });
 
 // The sessions this one started. The child's record cannot name its parent, so
@@ -226,7 +210,6 @@ test('summarize lists the sessions a record started, from its create_session cal
   ]);
   assert.equal('spawned' in S.summarize(record(), 'x'), false, 'present only where non-empty');
   assert.deepEqual(S.leanRow(started).spawned, started.spawned, 'and kept by the stored row');
-  assert.ok(S.ROW_V >= 28);
 });
 
 test('summarize carries each repo position against main, keeping null apart from absent', () => {
@@ -256,6 +239,8 @@ test('summarize carries each repo position against main, keeping null apart from
 });
 
 test('summarize ranks tools and files busiest-first, ties by name', () => {
+  assert.deepEqual(S.summarize(record({ tools: { Read: 17, Grep: 17, Bash: 132, Edit: 34 } }), 'x').tools,
+    [['Bash', 132], ['Edit', 34], ['Grep', 17], ['Read', 17]]);
   const row = S.summarize(record(), 'x');
   assert.deepEqual(row.tools[0], ['Bash', 132]);
   assert.deepEqual(row.files[0], ['web-tools/lib/estate.js', 11]);
@@ -782,6 +767,9 @@ test('the fold does not edit the cache it is folding from', () => {
   assert.ok(!('title' in first.rows[0]), 'the previous fold stays untitled');
   assert.equal(next.rows[0].title, 'Sessions tab for the estate');
   assert.equal(S.cacheChanged(first, next), true);
+  const [row] = first.rows, was = structuredClone(row);
+  assert.equal(S.withTitles([row], titles())[0].title, 'Sessions tab for the estate');
+  assert.deepEqual(row, was, 'nor does the join itself write on a row it is given');
 });
 
 test('a rename lands, and a re-run of the same export does not', () => {
@@ -945,10 +933,19 @@ test('the docs slice folds both channels and keeps the shell half legible', () =
     'files stays tool-only: it answers what the session was working on');
 });
 
+// Whether a stored row built at version `v` is read again, its record unmoved.
+const rereads = (v) => {
+  const cache = S.buildCache(null, { [P]: { record: record(), sha: 'x' } }, null, 'now', null);
+  cache.rows[0].v = v;
+  return S.stalePaths(cache, [{ path: P, sha: 'x' }]).length === 1;
+};
+
 test('the summarizer version is bumped, so the cache heals rather than reading empty', () => {
-  assert.ok(S.ROW_V >= 4,
-    'a published record\'s sha never moves again, so a new field reaches the ' +
-    'back catalogue only through a version bump that stalePaths treats as stale');
+  // A published record's sha never moves again, so a new field reaches the
+  // back catalogue only through a version bump that stalePaths treats as stale.
+  assert.equal(S.summarize(record(), 'x').v, S.ROW_V, 'a row says which version built it');
+  assert.deepEqual([undefined, 3, 25, 28].filter(v => !rereads(v)), [], 'rows from before the fields added since');
+  assert.equal(rereads(S.ROW_V), false);
 });
 
 // ── The closing state ───────────────────────────────────────────────────────
@@ -1017,7 +1014,7 @@ test('the last candidate wins, which is where a closing state sits', () => {
 test('a row built before ⚪ and ⚫ changed meaning is re-read', () => {
   // At 26 a row holds `clean` for ⚪ and `done` for ⚫. Its record's sha never
   // moves again, so only the version can heal it.
-  assert.ok(S.ROW_V >= 27, 'the closing-state keys changed meaning on 2026-11-25');
+  assert.equal(rereads(26), true, 'the closing-state keys changed meaning on 2026-11-25');
 });
 
 test('a record with no replies falls back to the tail, and empty means empty', () => {
@@ -1153,7 +1150,7 @@ test('the row carries it, so the pane draws a glyph without opening the record',
   // It is a SEPARATE axis from the branch rollup the rail draws: this row's
   // session says it is finished, and says nothing about what became of the
   // branch, which is the estate's job and may disagree.
-  assert.ok('state' in row, 'the field is on every row, present or empty');
+  assert.equal(S.summarize(record({ replies: [] }), 'sha1').state, '', 'the field is on every row, empty where nothing said');
 });
 
 // ── Startup context (record schema 6) ───────────────────────────────────────
@@ -1185,9 +1182,9 @@ test('startupOf keeps a file per channel, since one document arrives two ways', 
 
 test('startupOf drops an entry with no path and sorts for a stable diff', () => {
   const row = withStartup([
-    { path: 'home/CLAUDE.md', basis: 'reconstructed' },
-    { via: 'session_hook', basis: 'receipt' },
     { path: CONV, basis: 'receipt' },
+    { via: 'session_hook', basis: 'receipt' },
+    { path: 'home/CLAUDE.md', basis: 'reconstructed' },
   ]);
   assert.deepEqual(row.startup.map(e => e[0]), ['home/CLAUDE.md', CONV]);
 });
@@ -1222,10 +1219,10 @@ test('a session holding one file by both channels still counts once, as a receip
 
 test('startupAttention carries the newest session date, and ranks by reach', () => {
   const rows = [
-    withStartup([{ path: CONV, basis: 'receipt' }], { started: '2026-08-01T00:00:00Z' }),
-    withStartup([{ path: CONV, basis: 'receipt' },
-                 { path: 'home/CLAUDE.md', basis: 'reconstructed' }],
+    withStartup([{ path: 'home/CLAUDE.md', basis: 'reconstructed' },
+                 { path: CONV, basis: 'receipt' }],
                 { started: '2026-08-27T00:00:00Z' }),
+    withStartup([{ path: CONV, basis: 'receipt' }], { started: '2026-08-01T00:00:00Z' }),
   ];
   const got = S.startupAttention(rows);
   assert.deepEqual(got.map(e => e.path), [CONV, 'home/CLAUDE.md']);
@@ -1461,8 +1458,7 @@ const SEARCH_ROW = {
 };
 
 test('the search segments are the row, labelled by which field they came from', () => {
-  const C = load();
-  const segs = C.searchSegs(SEARCH_ROW);
+  const segs = S.searchSegs(SEARCH_ROW);
   assert.ok(segs.includes('title: CI subscription docs'));
   assert.ok(segs.includes('ask: Do we have documentation around CI?'));
   assert.ok(segs.includes('repo: home'));
@@ -1474,34 +1470,34 @@ test('the search segments are the row, labelled by which field they came from', 
 });
 
 test('the derived name rides in both spellings, so either one finds it', () => {
-  const C = load();
-  const segs = C.searchSegs(SEARCH_ROW);
+  const segs = S.searchSegs(SEARCH_ROW);
   // The branch as stored, and the title as a person remembers saying it.
   assert.ok(segs.includes('name: amazing-edison'));
   assert.ok(segs.includes('name: amazing edison'));
-  assert.equal(C.matches(SEARCH_ROW, 'amazing edison'), true);
+  assert.equal(S.matches(SEARCH_ROW, 'amazing edison'), true);
 });
 
 test('terms are ANDed across the row and ORed across its fields', () => {
-  const C = load();
-  assert.equal(C.matches(SEARCH_ROW, 'documentation'), true);
+  assert.equal(S.matches(SEARCH_ROW, 'documentation'), true);
   // One term from the ask, one from a file path: a session that opened that
   // file while being asked that question is a real answer to both.
-  assert.equal(C.matches(SEARCH_ROW, 'documentation estate-search'), true);
-  assert.equal(C.matches(SEARCH_ROW, 'documentation pensions'), false);
-  assert.equal(C.matches(SEARCH_ROW, ''), true);
+  assert.equal(S.matches(SEARCH_ROW, 'documentation estate-search'), true);
+  assert.equal(S.matches(SEARCH_ROW, 'documentation pensions'), false);
+  assert.equal(S.matches(SEARCH_ROW, ''), true);
 });
 
 test('a row carries no prose, so no filter over rows can find what was said', () => {
-  const C = load();
   // The ask is on the row at ASK_CHARS and answers. A reply is not on the row
   // at all, and this miss is what sends the reader to EstateSearch.sessions.
-  assert.equal(C.matches(SEARCH_ROW, 'CI'), true);
-  assert.equal(C.matches(SEARCH_ROW, 'subscribe_pr_activity'), false);
+  assert.equal(S.matches(SEARCH_ROW, 'CI'), true);
+  const full = { ...SEARCH_ROW, reply: 'Call subscribe_pr_activity.', turns: [['a', 'Call subscribe_pr_activity.', '00:00:01']] };
+  const said = S.leanRow(full);
+  for (const row of [full, said]) assert.equal(S.matches(row, 'subscribe_pr_activity'), false);
+  assert.equal(S.matches(said, 'CI'), true);
   // Stated structurally as well as by example: leanRow is what removed it.
-  assert.ok(C.PROSE_KEYS.includes('turns'));
-  assert.ok(C.PROSE_KEYS.includes('reply'));
-  assert.equal('turns' in C.leanRow({ turns: [['u', 'hi', '00:00:01']] }), false);
+  assert.ok(S.PROSE_KEYS.includes('turns'));
+  assert.ok(S.PROSE_KEYS.includes('reply'));
+  assert.equal('turns' in S.leanRow({ turns: [['u', 'hi', '00:00:01']] }), false);
 });
 
 // ── Attachments come off the ask before the cap ──────────────────────────────
@@ -1519,8 +1515,7 @@ const REAL_ASK =
   "Please review the attached documents with the drs budget app submittal view.";
 
 test('the ask keeps the question and the attachments become names', () => {
-  const C = load();
-  const { ask, files } = C.askParts(REAL_ASK);
+  const { ask, files } = S.askParts(REAL_ASK);
   assert.equal(ask, 'Please review the attached documents with the drs budget app submittal view.');
   assert.deepEqual([...files], [
     'COREPAM_Decision_Package.docx',
@@ -1529,86 +1524,79 @@ test('the ask keeps the question and the attachments become names', () => {
   ]);
   // The record's own 444 characters would have been cut at 240, inside the
   // third path, which is what this exists to stop.
-  assert.ok(REAL_ASK.length > C.ASK_CHARS);
-  assert.ok(ask.length < C.ASK_CHARS);
+  assert.ok(REAL_ASK.length > S.ASK_CHARS);
+  assert.ok(ask.length < S.ASK_CHARS);
 });
 
 test('the eight-hex prefix goes and a real name keeps its digits', () => {
-  const C = load();
   // The harness prefix disambiguates two uploads of one name; the name under
   // it starts with digits of its own and must survive.
-  assert.equal(C.attachName('/root/.claude/uploads/s1/0e001840-02.02DecisionPackageReduction.docx'),
+  assert.equal(S.attachName('/root/.claude/uploads/s1/0e001840-02.02DecisionPackageReduction.docx'),
                '02.02DecisionPackageReduction.docx');
-  assert.equal(C.attachName('/root/.claude/uploads/s1/0181b50d-SKILL.md'), 'SKILL.md');
+  assert.equal(S.attachName('/root/.claude/uploads/s1/0181b50d-SKILL.md'), 'SKILL.md');
 });
 
 test('a typed @ reference is not an attachment and stays in the ask', () => {
-  const C = load();
   // The rule anchors on the uploads DIRECTORY, never on the @ sigil. A repo
   // path somebody typed is content, and stripping it would also drop it out of
   // the search corpus.
-  const { ask, files } = C.askParts('Read @docs/CONVERSATION.md then @lib/gh-api.js');
+  const { ask, files } = S.askParts('Read @docs/CONVERSATION.md then @lib/gh-api.js');
   assert.equal(ask, 'Read @docs/CONVERSATION.md then @lib/gh-api.js');
   assert.equal(files.length, 0);
 });
 
 test('an upload shape it does not know is left alone, not guessed at', () => {
-  const C = load();
   // Both fail-open cases: nothing under the uploads directory, and one segment
   // where the layout has two. Taking "the last segment" would have called the
   // first of these an attachment named `uploads` and deleted the mention.
   for (const bad of ['@"/root/.claude/uploads/" hi', '@"/root/.claude/uploads/abc" hi']) {
-    const { ask, files } = C.askParts(bad);
+    const { ask, files } = S.askParts(bad);
     assert.equal(ask, bad, `should be untouched: ${bad}`);
     assert.equal(files.length, 0);
   }
-  assert.equal(C.attachName('/root/.claude/uploads/'), '');
-  assert.equal(C.attachName('/nowhere/near/uploads/a/b.txt'), '');
+  assert.equal(S.attachName('/root/.claude/uploads/'), '');
+  assert.equal(S.attachName('/nowhere/near/uploads/a/b.txt'), '');
 });
 
 test('what was typed is not otherwise rewritten', () => {
-  const C = load();
   // Interior spacing and line structure survive: sessionAsk reads the lines to
   // rebuild list boundaries, and double spaces are how somebody types.
-  assert.equal(C.askParts('plain  ask\nsecond line').ask, 'plain  ask\nsecond line');
-  assert.equal(C.askParts('').ask, '');
-  assert.equal(C.askParts(null).ask, '');
+  assert.equal(S.askParts('plain  ask\nsecond line').ask, 'plain  ask\nsecond line');
+  assert.equal(S.askParts('').ask, '');
+  assert.equal(S.askParts(null).ask, '');
 });
 
 test('summarize lifts them onto the row, and only where there were some', () => {
-  const C = load();
-  const withFiles = C.summarize({ short: 'aaaa1111', opening_ask: REAL_ASK }, 'sha');
+  const withFiles = S.summarize({ short: 'aaaa1111', opening_ask: REAL_ASK }, 'sha');
   assert.equal(withFiles.attachments.length, 3);
   assert.match(withFiles.ask, /^Please review/);
   // 365 of 372 rows have none, and an absent key is how `title` says the same
   // thing: no empty array on every row saying nothing.
-  const without = C.summarize({ short: 'bbbb2222', opening_ask: 'just a question' }, 'sha');
+  const without = S.summarize({ short: 'bbbb2222', opening_ask: 'just a question' }, 'sha');
   assert.equal('attachments' in without, false);
   assert.equal(without.ask, 'just a question');
 });
 
 test('the names are searchable, apart from the ask', () => {
-  const C = load();
-  const row = C.summarize({ short: 'aaaa1111', opening_ask: REAL_ASK }, 'sha');
-  assert.ok(C.searchSegs(row).includes('attachment: COREPAM_Decision_Package.docx'));
-  assert.equal(C.matches(row, 'COREPAM_Decision_Package'), true);
+  const row = S.summarize({ short: 'aaaa1111', opening_ask: REAL_ASK }, 'sha');
+  assert.ok(S.searchSegs(row).includes('attachment: COREPAM_Decision_Package.docx'));
+  assert.equal(S.matches(row, 'COREPAM_Decision_Package'), true);
   // And the question is now findable, which it was not while the cap was spent
   // on paths.
-  assert.equal(C.matches(row, 'submittal view'), true);
+  assert.equal(S.matches(row, 'submittal view'), true);
   // The UUID directory is gone from the corpus, which is the other half.
-  assert.equal(C.matches(row, '9a9025374174'), false);
+  assert.equal(S.matches(row, '9a9025374174'), false);
 });
 
 test('the row version moved, so a crawl re-summarizes every row already cached', () => {
-  const C = load();
   // Without the bump the three rows whose ask is nothing but paths would keep
   // it forever: their blob sha never moves again.
   const row = (v) => ({ id: 'a', day: '2026-09-10', sha: 's1', v });
-  const listing = [{ path: C.pathOf(row(C.ROW_V)), sha: 's1' }];
+  const listing = [{ path: S.pathOf(row(S.ROW_V)), sha: 's1' }];
   // Both directions, so this cannot pass because the fixture path missed.
-  assert.equal(C.stalePaths({ rows: [row(C.ROW_V)] }, listing).length, 0,
+  assert.equal(S.stalePaths({ rows: [row(S.ROW_V)] }, listing).length, 0,
     'a row at the current version and the same sha is not re-read');
-  assert.equal(C.stalePaths({ rows: [row(C.ROW_V - 1)] }, listing).length, 1,
+  assert.equal(S.stalePaths({ rows: [row(S.ROW_V - 1)] }, listing).length, 1,
     'a row a version behind is re-read even at the same sha');
 });
 
@@ -1707,7 +1695,7 @@ test('labelOf: the export title, then Gemini\'s, then the branch slug', () => {
   const base = { id: 'd456b017', repos: [{ name: 'web-tools', branch: 'claude/share-sheet-shortcut-x1y2z3' }] };
   assert.equal(S.labelOf({ ...base, title: 'Owner title', topicTitle: 'Gemini title' }), 'Owner title');
   assert.equal(S.labelOf({ ...base, topicTitle: 'Gemini title' }), 'Gemini title');
-  assert.equal(S.labelOf(base), S.nameOf(base));
+  assert.equal(S.labelOf({ ...base, branches: ['claude/share-sheet-shortcut-x1y2z3'] }), 'share-sheet-shortcut');
 });
 
 test('the text box reaches topics, the Gemini title and the summary', () => {
@@ -1783,8 +1771,8 @@ test('withTopics joins the agenda as topicAgenda, and a re-join clears it', () =
 // ── Areas: topics grouped across sessions by a closed list ──────────────────
 const A_ROWS = [
   { id: 'a', day: '2026-10-01', topicAgenda: S.topicStretches([
-    { topic: 'Note badges', kind: 'new', area: 'Dictation page', turns: [0, 4] },
-    { topic: 'Shorter links', kind: 'improve', area: 'Toss render', turns: [5, 6] },
+    { topic: 'Shorter links', kind: 'improve', area: 'Toss render', turns: [0, 1] },
+    { topic: 'Note badges', kind: 'new', area: 'Dictation page', turns: [2, 6] },
     { topic: 'note badges', kind: 'fix', area: 'Dictation page', turns: [7, 9] },
     { topic: 'Quick question', kind: 'explore', area: 'Other', minor: true, turns: [10, 10] }]) },
   { id: 'b', day: '2026-10-03', topicAgenda: S.topicStretches([
@@ -1945,7 +1933,6 @@ const FULL_ROLLUP = { version: 4, count: 1, sessions: { b8fae678: {
 } } };
 
 test('slimTopics keeps every field the list join reads, and drops the rest', () => {
-  const S = load();
   const slim = S.slimTopics(FULL_ROLLUP);
   const e = slim.sessions.b8fae678;
   assert.equal(slim.slim, true);
@@ -1961,7 +1948,6 @@ test('slimTopics keeps every field the list join reads, and drops the rest', () 
 });
 
 test('readSlimTopics downloads a rollup sha once and reads it from the store after', async () => {
-  const S = load();
   const kept = new Map();
   const store = {
     async getMany(shas) { return new Map(shas.filter(s => kept.has(s)).map(s => [s, kept.get(s)])); },

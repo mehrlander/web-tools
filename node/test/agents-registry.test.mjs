@@ -124,8 +124,9 @@ test('an inline reader still appears where its row says it does', () => {
 // definition file in the hub, wherever the program is declared (web-tools or
 // web-tools-private; RepoAddress.watches reads each list). Nothing records it
 // twice, so the Agents tab and the program-files hook read one answer; this
-// holds every definition to one. Where the hub declares no programs and no
-// private checkout sits beside it, there is nothing to read, and it skips.
+// holds every definition to one. A definition the hub's own programs do not
+// watch may be watched by a private one, so with no private checkout beside
+// this one the case skips instead of failing.
 test('every definition file is watched by a program', (t) => {
   const HUB = 'mehrlander/web-tools';
   const declared = (repo, root) => {
@@ -134,11 +135,9 @@ test('every definition file is watched by a program', (t) => {
     return (JSON.parse(readFileSync(f, 'utf8')).programs || []).map(p => RepoAddress.watches(p, repo));
   };
   const lists = [...declared(HUB, repoRoot), ...declared('mehrlander/web-tools-private', privateRoot)];
-  if (!lists.length && !privateRoot) { t.skip(privateSkip('.web-tools.json')); return; }
-  for (const r of rows.filter(r => r.kind === 'definition')) {
-    assert.ok(lists.some(w => RepoAddress.watching(w, HUB, r.path)),
-      `${r.id}: no program watches ${r.path}; add it to one program's watches`);
-  }
+  const loose = rows.filter(r => r.kind === 'definition' && !lists.some(w => RepoAddress.watching(w, HUB, r.path))).map(r => r.path);
+  if (loose.length && !privateRoot) { t.skip(privateSkip('.web-tools.json')); return; }
+  assert.deepEqual(loose, [], "no program watches these; add each to one program's watches");
 });
 
 // A skill written as one agent's method takes that agent's name, and the agent

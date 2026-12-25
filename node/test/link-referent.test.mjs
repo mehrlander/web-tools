@@ -6,13 +6,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const w = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/link-referent.js'), 'utf8'))(w);
-const R = w.LinkReferent;
+const { LinkReferent: R } = loadKit('link-referent');
 
 const APP = 'https://mehrlander.github.io/web-tools/app/';
 const LOOK = {

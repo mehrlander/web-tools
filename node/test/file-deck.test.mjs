@@ -420,6 +420,13 @@ test('the github menu opens under its button, from the kit', async () => {
   const d = window.fileDeck.open({ ...AT, files: FILES });
   await tick(4);
   const btn = d.el.querySelector('.sd-header button[data-title-tip="This file on GitHub"]');
+  const proto = window.Element.prototype, real = proto.getBoundingClientRect;
+  // A mark at `at`, a header ending at 56, and a menu 224 wide wherever it is put.
+  let at = 100;
+  proto.getBoundingClientRect = function () {
+    const left = this.matches('.sd-hdr-menu') ? at + parseFloat(this.style.left) : at;
+    return { left, right: left + 224, top: 10, bottom: this.matches('.sd-header') ? 56 : 30 };
+  };
   btn.click();
   const box = d.el.querySelector('.sd-hdr-menu');
   assert.ok(box, 'a menu appeared');
@@ -437,8 +444,10 @@ test('the github menu opens under its button, from the kit', async () => {
   // measured in node/render/scenarios/deck-chrome.mjs.
   assert.ok(!/\bright-0\b/.test(box.className), 'no hardcoded side: ' + box.className);
   assert.ok(!/\btop-full\b/.test(box.className), 'nor a hardcoded top');
-  assert.ok(box.style.left !== '', 'the horizontal placement is measured');
-  assert.ok(box.style.top !== '', 'and so is the vertical, off the header rather than the anchor');
+  assert.deepEqual([box.style.left, box.style.top], ['0px', '50px'], 'under the mark, and below the header rather than the mark');
+  btn.click(); at = window.innerWidth - 100; btn.click();
+  assert.equal(d.el.querySelector('.sd-hdr-menu').style.left, '-132px', 'with no room on the right it slides back by the overflow');
+  proto.getBoundingClientRect = real;
   d.close(); await tick(6);
 });
 
@@ -463,7 +472,8 @@ test('the github mark says it opens a menu', async () => {
 test('no door to the sidebar on the header, and it still announces', async () => {
   const d = window.fileDeck.open({ ...AT, files: FILES });
   await tick(4);
-  assert.equal(d.el.querySelector('button[data-title-tip="Open the sidebar for this file"]'), null,
+  assert.deepEqual([...d.el.querySelectorAll('.sd-header button')].filter(b => b.style.display !== 'none').map(b => b.dataset.titleTip),
+    ['Close', 'Contents', 'This file on GitHub', 'Read', 'Compare, side by side', 'Compare, inline'],
     'the header carries the file\'s controls and nothing else');
   assert.ok(window.__tossSubject && window.__tossSubject.path,
     'and the sidebar is still aimed at the file: ' + JSON.stringify(window.__tossSubject));

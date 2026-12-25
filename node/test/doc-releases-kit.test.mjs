@@ -9,6 +9,7 @@ window.GH = function GH(opts) { this.opts = opts; };
 window.GH.FRESH = {};
 window.TOKEN = 'tkn';
 window.eval(readFileSync(new URL('../../lib/kits/user-calls.js', import.meta.url), 'utf8'));
+window.eval(readFileSync(new URL('../../lib/kits/kept-files.js', import.meta.url), 'utf8'));
 window.eval(readFileSync(new URL('../../lib/kits/doc-releases.js', import.meta.url), 'utf8'));
 const R = window.DocReleases;
 const memStore = window.UserCalls.memStore;

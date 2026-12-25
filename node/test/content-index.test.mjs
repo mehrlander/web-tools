@@ -94,13 +94,13 @@ test('HTML is read as its text, scripts, and the attribute values a person types
     + '<body class="bg-base-200 flex"><div x-data="ledgerView()" title="Allotment packets">'
     + '<img alt="chart of reserves" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB">'
     + '<svg viewBox="0 0 24 24"><path d="M12 4.5v15"/></svg><p>Cash balance</p></div>'
-    + '<script>if (a<b && c>d) loadFund600();</script></body></html>';
+    + '<script>if (a<total && remainder>d) loadFund600();</script></body></html>';
   const terms = CI.termsOf('html', page);
   for (const t of ['fund', 'ledger', 'allotment', 'packets', 'reserves', 'chart', 'cash', 'balance', 'ledgerview', 'loadfund600', 'grid', 'gap'])
     assert.ok(terms.has(t), t + ' is kept');
   for (const t of ['bg-base-200', 'flex', 'div', 'body', 'ivborw0kggoaaaansuheugaaaaeaaaab', 'viewbox', 'svg'])
     assert.ok(!terms.has(t), t + ' is dropped');
-  assert.ok(terms.has('c') === false && terms.has('loadfund600'), 'a comparison in a script is not read as a tag');
+  assert.ok(terms.has('total') && terms.has('remainder'), 'a comparison in a script is not read as a tag');
   assert.deepEqual([...CI.termsOf('md', '<b>bold</b> class')].sort(), ['bold', 'class'], 'only HTML is stripped');
 });
 

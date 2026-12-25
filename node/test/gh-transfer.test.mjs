@@ -2,8 +2,7 @@
 // particular commitFiles, which lands a whole fileset as ONE commit through the
 // Git Data API where copyTo makes one commit per file through the Contents API.
 //
-// The file had no test at all before this one, so getRaw, saveRaw, copyTo,
-// createRef and createPull are covered here too. Each test runs the IIFE
+// getRaw, saveRaw, copyTo, createRef and createPull are here too. Each test runs the IIFE
 // against a minimal GH stub that records every request, then reads that log to
 // prove the call SEQUENCE, which is the whole of what a Git Data write is: a
 // blob per file, one tree over the branch's current one, one commit, one ref

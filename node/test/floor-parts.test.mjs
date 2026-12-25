@@ -18,7 +18,7 @@ const PARTS = floorPartFiles(FAB);
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/matter-docket.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js',
+  'lib/kits/repo-address.js', 'lib/kits/kept-files.js', 'lib/kits/matter-docket.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', ...PARTS,
 ]);
 

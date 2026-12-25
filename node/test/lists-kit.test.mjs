@@ -18,7 +18,7 @@ import path from 'node:path';
 import { repoRoot, withReads } from './bootstrap.mjs';
 
 const win = withReads({ GH: { FRESH: { cache: 'no-store' } } });
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/lists.js'), 'utf8'))(win);
+for (const kit of ['last-write', 'lists']) new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))(win);
 const L = win.Lists;
 
 const notFound = () => Object.assign(new Error('404'), { status: 404 });
@@ -88,7 +88,7 @@ test('discover finds titled files only, leaves out the built-ins and the lists r
   assert.equal(found[1].icon, 'book-open-text');
   assert.ok(found[1].text.includes('appurtenance'), 'carries the bytes it read, for the peek');
   assert.deepEqual([...found.unread].map(u => u.id), ['lists/broken.json'], 'and the file that did not parse is named beside the lists');
-  assert.match(found.unread[0].error, /JSON/);
+  assert.match(found.unread[0].error, /could not be parsed/);
 });
 
 test('a list file that cannot be read is named with its reason and noted, and a folder that reads whole names none', async () => {
@@ -98,7 +98,7 @@ test('a list file that cannot be read is named with its reason and noted, and a 
   try {
     const found = await L.discover(registry(files, { fail: new Set(['lists/b.json']) }));
     assert.deepEqual(found.map(l => l.title), ['A']);
-    assert.deepEqual(found.unread, [{ id: 'lists/b.json', error: 'Load failed' }]);
+    assert.deepEqual(found.unread, [{ id: 'lists/b.json', error: 'GitHub did not answer' }]);
     assert.deepEqual(noted, [['Load failed', 'kits/lists.js', 'The list lists/b.json is left out']]);
     assert.equal((await L.discover(registry(files))).unread, undefined);
     assert.equal(noted.length, 1);

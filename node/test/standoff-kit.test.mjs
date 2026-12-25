@@ -12,11 +12,9 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit, repoRoot } from './bootstrap.mjs';
 
-const win = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/standoff.js'), 'utf8'))(win);
-const S = win.Standoff;
+const S = loadKit('standoff').Standoff;
 
 // One rule with its reason fused on, and a second sentence after it. Small
 // enough that every offset below is countable by hand.

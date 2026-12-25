@@ -14,6 +14,16 @@ function fakeClipboard(text, { file = false } = {}) {
   };
 }
 
+// A GitHub client that holds the sessions cache and nothing else.
+function cacheGH(rows) {
+  return class FakeGH {
+    async get(p) {
+      if (p === 'state/sessions.json') return { text: JSON.stringify({ rows }) };
+      throw new Error('404');
+    }
+  };
+}
+
 test('parseBranchPaste recognizes repo@branch, github tree URLs, and assistant branches', () => {
   const { shell } = makeShell({
     browserStore: {
@@ -97,24 +107,7 @@ test('pasteRoute navigates to session detail on Claude session URL paste', async
   history.replaceState = (a, b, url) => stamped.push(url);
   // Set TOKEN and GH after construction (makeShell script overrides win.TOKEN on construction)
   win.TOKEN = 'test-token';
-  win.GH = class FakeGH {
-    async get(p) {
-      if (p === 'state/sessions.json') {
-        return {
-          text: JSON.stringify({
-            rows: [
-              {
-                id: '8656253f',
-                agent: 'https://claude.ai/code/session_01Xqmvcv6DYk3xkw5zWHZqR7',
-                day: '2026-09-11',
-              },
-            ],
-          }),
-        };
-      }
-      throw new Error('404');
-    }
-  };
+  win.GH = cacheGH([{ id: '8656253f', agent: 'https://claude.ai/code/session_01Xqmvcv6DYk3xkw5zWHZqR7', day: '2026-09-11' }]);
 
   const cd = fakeClipboard('https://claude.ai/code/session_01Xqmvcv6DYk3xkw5zWHZqR7');
   const handled = await shell.pasteRoute(cd);
@@ -136,11 +129,7 @@ test('pasteRoute shows toast when Claude session URL is not yet in sessions cach
     },
   });
   win.TOKEN = 'test-token';
-  win.GH = class FakeGH {
-    async get() {
-      return { text: JSON.stringify({ rows: [] }) };
-    }
-  };
+  win.GH = cacheGH([]);
 
   const cd = fakeClipboard('https://claude.ai/code/session_01UnknownSession');
   const handled = await shell.pasteRoute(cd);
@@ -174,15 +163,6 @@ test('pasteRoute declines file-carrying clipboards and multi-line content to the
 
 // A rundown hands a session over as a copy line ending in its record's short
 // id, or as the session page's link. Both open the detail deck by row id.
-function cacheGH(rows) {
-  return class FakeGH {
-    async get(p) {
-      if (p === 'state/sessions.json') return { text: JSON.stringify({ rows }) };
-      throw new Error('404');
-    }
-  };
-}
-
 // The short-id shapes themselves are tabled in link-route.test.mjs.
 
 test('pasteRoute opens session detail for a rundown copy line', async () => {

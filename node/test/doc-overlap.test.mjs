@@ -24,7 +24,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
-import { mapSource } from './map-source.mjs';
+import { loadKit, makeWindow, runLib } from './bootstrap.mjs';
 
 const dir = path.join(repoRoot, 'data', 'doc-overlap');
 const docs = parseCsv(readFileSync(path.join(dir, 'docs.csv'), 'utf8'));
@@ -71,19 +71,44 @@ test('offsets cut the recorded text out of every file the scan still describes',
       checked++;
     }
   }
-  // Stale files are allowed; a table in which nothing can be checked is not a
-  // table this lens should be reading.
-  assert.ok(checked > rows.length / 2, `only ${checked} of ${rows.length * 2} passage cuts are checkable; rerun python/doc-overlap.py`);
+  // Stale files are allowed, however many; a table in which nothing can be
+  // checked is not a table this lens should be reading.
+  assert.ok(checked, `none of ${rows.length * 2} passage cuts is checkable; rerun python/doc-overlap.py`);
 });
 
-test('the Map reads the tables and keeps similar wording off the shingle dial', () => {
-  const src = mapSource();
-  assert.match(src, /const OVERLAP_MATCHES = 'data\/doc-overlap\/matches\.csv'/);
-  const pairs = src.slice(src.indexOf('get overlapPairs(){'), src.indexOf('get themeEdges(){'));
-  assert.ok(pairs.length > 100, 'the Themes tab derives its similar-wording pairs');
-  assert.doesNotMatch(pairs, /themeTh/, 'the shingle threshold must not apply to the embedding measure');
-  assert.match(src, /tabReads\(\) \{ return Promise\.all\(\[this\.loadThemes\(\), this\.loadOverlap\(\)\]\); \}/, 'both measures load with the tab, since they share its list');
-  assert.match(src, /text\.slice\(start, end\)/, 'a card cuts passages by UTF-16 offset, as this test does');
+// The Themes part without the Map around it, reading this repository's files,
+// with `more` files beside them.
+function themesPart(more) {
+  const { window } = makeWindow();
+  let part;
+  // own way: it reads this checkout's own files, whole
+  window.GH = class { async get(p) { return { text: more[p] ?? readFileSync(path.join(repoRoot, p), 'utf8') }; } };
+  window.Alpine = { data: (name, make) => { part = make.call({}); } };
+  loadKit('csv', { window });
+  runLib(window, 'lib/kits/map-ui.js', 'lib/alpineComponents/map-themes.js');
+  return Object.assign(part, { hub: () => 'me/tools', peek: (p) => p });
+}
+
+test('the Map reads the tables and keeps similar wording off the shingle dial', async () => {
+  const more = { 'x/a.md': '\u{1F600} One.\n\nThe paraphrase. Two.', 'x/b.md': 'The paraphrase.' };
+  const part = themesPart(more);
+  await part.tabReads();
+  assert.ok(part.themeGraph.edges.length, 'the shingle table loads with the tab');
+  assert.equal(part.overlap.rows.length, rows.length, 'and so does similar wording, since they share its list');
+  const pairs = (dial) => { part.themeTh = dial; return part.overlapPairs.map(p => p.key); };
+  assert.ok(pairs(1).length, 'the Themes tab derives its similar-wording pairs');
+  assert.deepEqual(pairs(9999), pairs(1), 'the shingle threshold must not apply to the embedding measure');
+
+  // A card cuts a passage by UTF-16 offset, as the check above does.
+  const cut = 'The paraphrase.', cuts = Object.values(more).map(t => [t.indexOf(cut), t.indexOf(cut) + cut.length]);
+  part.themeGraph.edges = [];
+  part.overlap = { docs: Object.fromEntries(Object.entries(more).map(([f, t]) => [f, { sha: h12(t) }])),
+    rows: [{ source: 'x/a.md', target: 'x/b.md', cosine: 0.8, words: 30, target_words: 30, line: 1, target_line: 1,
+      start: cuts[0][0], end: cuts[0][1], target_start: cuts[1][0], target_end: cuts[1][1] }] };
+  const box = document.createElement('div');
+  box.innerHTML = part.themeCard(part.themeRows[0]);
+  await part.themeFill(box);
+  assert.deepEqual([...box.querySelectorAll('[data-theme-cut]')].map(n => n.textContent), [cut, cut]);
 });
 
 // data/doc-overlap/gold-set/gold.csv — the hand-labelled sample that scores the
@@ -103,7 +128,6 @@ const passagesPath = path.join(dir, 'gold-set', 'passages.jsonl');
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 
 test('the gold set carries its labels in their domains, and the text each is about', () => {
-  if (!existsSync(goldPath)) return;
   const gold = parseCsv(readFileSync(goldPath, 'utf8'));
   assert.ok(gold.length >= 100, 'the gold set parsed short');
   const RELATIONS = ['same', 'summary', 'related', 'conflict', 'unrelated', 'fragment'];

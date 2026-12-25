@@ -8,14 +8,14 @@
 // it goes away.
 //
 // The table is a stub rather than a real Tabulator, and deliberately: the row
-// menu touches exactly three of that library's methods (`on`, `getColumns`,
-// `getRows`), and a stub is how that stays true. A drift into a fourth fails
-// here rather than in a browser. The header menu is Tabulator's alone and gets
+// menu touches four of that library's methods (`on`, `off`, `getColumns`,
+// `getRows`) and `element`, and a stub is how that stays true. A drift into
+// another fails here rather than in a browser. The header menu is Tabulator's alone and gets
 // a stub of its own, at the depth it uses.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, loadKit } from './bootstrap.mjs';
+import { fakeClock, makeWindow, loadKit } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 const doc = window.document;
@@ -33,8 +33,9 @@ const ROWS = [
   { item_id: 'c-3', amount: 'two\tlines\nhere', hidden: 'z' },
 ];
 
-// A Tabulator stand-in over the three calls the kit is allowed to make.
-function stubTable({ rows = ROWS, cols = COLS } = {}) {
+// A Tabulator stand-in over the calls the kit is allowed to make. `shown` is
+// what the filters leave, which only getRows('active') answers with.
+function stubTable({ rows = ROWS, cols = COLS, shown = rows } = {}) {
   const handlers = {};
   const els = rows.map(() => doc.createElement('div'));
   rows.forEach((r, i) => { els[i].className = 'tabulator-row'; doc.body.append(els[i]); });
@@ -56,7 +57,7 @@ function stubTable({ rows = ROWS, cols = COLS } = {}) {
     },
     getRows(which) {
       this.calls.push('getRows:' + which);
-      return rows.map((r, i) => ({ getData: () => r, getElement: () => els[i], getCells: () => [] }));
+      return (which === 'active' ? shown : rows).map((r, i) => ({ getData: () => r, getElement: () => els[i], getCells: () => [] }));
     },
     // Drive a row tap the way Tabulator does: the native event, then the row.
     tap(i, target) {
@@ -165,7 +166,7 @@ test('the table copy counts what the filters show, and copies that', async () =>
   reset();
   // A filtered grid answers getRows('active') with what is left, and the label
   // has to follow it: 322 over 74 visible rows would describe the file.
-  const few = stubTable({ rows: ROWS.slice(0, 2) });
+  const few = stubTable({ shown: ROWS.slice(1) });
   const it = RM.copyTableItem(few);
   assert.equal(it.label, 'Copy 2 rows');
   assert.ok(few.calls.includes('getRows:active'), 'the count came from somewhere other than the active rows');
@@ -174,8 +175,8 @@ test('the table copy counts what the filters show, and copies that', async () =>
 
   const wrote = [];
   window.io = { copy: (text) => { wrote.push(text); return Promise.resolve(true); } };
-  assert.equal(await RM.copyTableItem(stubTable()).run(), 'Copied');
-  assert.deepEqual(wrote[0].split('\n'), ['Item\tAmount', 'a-1\t10', 'b-2\t', 'c-3\ttwo lines here']);
+  assert.equal(await RM.copyTableItem(few).run(), 'Copied');
+  assert.deepEqual(wrote[0].split('\n'), ['Item\tAmount', 'b-2\t', 'c-3\ttwo lines here']);
 });
 
 test('copy delegates to io.copy and reports what it got back', async () => {
@@ -248,18 +249,30 @@ test('it goes away: Escape, an outside tap, a scroll, and detach', () => {
   assert.equal(menu(), null, 'detach left the row tap wired');
 });
 
-test('the kit touches only the three Tabulator calls it declares', () => {
+test('the kit touches only the Tabulator members it declares', () => {
   reset();
-  const t = stubTable();
+  const used = new Set();
+  const t = stubTable(), watched = new Proxy(t, { get(o, k) {
+    used.add(k);
+    return typeof o[k] === 'function' ? o[k].bind(o) : o[k];
+  } });
   window.recordDeck = { fromGrid: () => {} };
-  const off = RM.attach(t, { deck: {} });
+  window.io = { copy: () => Promise.resolve(true) };
+  const off = RM.attach(watched, { deck: {} });
   t.tap(0);
   clickItem('Read from here');
+  t.tap(0);
+  clickItem('Copy this record');
+  RM.copyTableItem(watched).run();
   off();
-  const used = new Set(t.calls.map(c => c.split(':')[0]));
-  const declared = new Set(['getColumns', 'getRows', 'on']);
-  assert.deepEqual([...used].filter(c => !declared.has(c)), [],
-    'the kit reached for a Tabulator method its header does not declare');
+  const hold = RM.attach(watched, { on: 'context' });
+  t.fire('rowContext', 0);
+  hold();
+  RM.close();
+  const declared = ['element', 'getColumns', 'getRows', 'off', 'on'];
+  assert.deepEqual([...used].filter(k => !declared.includes(k) && !k.startsWith('__rm')), [],   // __rm: the kit's own marks
+    'the kit reached for a Tabulator member this file does not list');
+  assert.ok(used.size > 3, 'the reads are seen');
 });
 
 // A finger on `el`: touchstart now, and the hold's timer left to run.
@@ -273,10 +286,10 @@ const drag = (el, x, y) => {
   Object.defineProperty(e, 'touches', { value: [{ clientX: x, clientY: y }] });
   el.dispatchEvent(e);
 };
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
-test('on: context opens on a right-click or a held finger, and a tap stays a tap', async () => {
+test('on: context opens on a right-click or a held finger, and a tap stays a tap', async (ctx) => {
   reset();
+  const { advance: wait } = fakeClock(ctx, window);
   const t = stubTable();
   const off = RM.attach(t, { on: 'context', noun: 'row' });
   t.tap(0);
@@ -413,13 +426,13 @@ test('a column copies its values as TSV', async () => {
 test('a column of a hundred or more distinct values does not offer to group', () => {
   reset();
   const { cols, table } = stubGrid();
-  const many = Array.from({ length: 150 }, (_, i) => ({ item_id: 'id-' + i, amount: i % 3 }));
+  const many = Array.from({ length: 100 }, (_, i) => ({ item_id: 'id-' + i, amount: i % 99 }));
   table.getRows = () => many.map(r => ({ getData: () => r }));
   openHeader(cols[0]);
-  assert.ok(!labels().includes('Group by this column'), '150 groups of one row is the table again');
+  assert.ok(!labels().includes('Group by this column'), 'a hundred groups of one row is the table again');
   RM.close();
   openHeader(cols[1]);
-  assert.ok(labels().includes('Group by this column'), 'three distinct amounts should group');
+  assert.ok(labels().includes('Group by this column'), 'ninety-nine distinct amounts should group');
 });
 
 test('hiding a column is undone from the table section, and only what it hid', () => {
@@ -468,8 +481,9 @@ const gridOver = (g, opts = {}) => {
   try { return RM.grid(doc.createElement('div'), {}, { rows: false, ...opts }); } finally { window.Tabulator = prior; }
 };
 
-test('a held header opens its menu and eats the release, so it neither sorts nor picks', async () => {
+test('a held header opens its menu and eats the release, so it neither sorts nor picks', async (ctx) => {
   reset();
+  const { advance: wait } = fakeClock(ctx, window);
   const g = stubGrid();
   gridOver(g);
   let sorted = 0;
@@ -488,8 +502,9 @@ test('a held header opens its menu and eats the release, so it neither sorts nor
   assert.equal(sorted, 1, 'a later tap was eaten too');
 });
 
-test('a hold on a header filter is the input\'s, and Tabulator\'s own hold opens nothing', async () => {
+test('a hold on a header filter is the input\'s, and Tabulator\'s own hold opens nothing', async (ctx) => {
   reset();
+  const { advance: wait } = fakeClock(ctx, window);
   const g = stubGrid();
   gridOver(g);
   g.cols[0].getElement().className = 'tabulator-col';

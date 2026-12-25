@@ -107,12 +107,14 @@ test('a bubble sits at its edits and its sessions, sized by its words; a mark dr
   const calls = [];
   const cv = { clientWidth: 400, clientHeight: 300, width: 0, height: 0,
     getContext: () => new Proxy({}, { get: (t, k) => k in t ? t[k] : (typeof k === 'string' && /^[a-z]/.test(k) ? (...a) => calls.push([k, ...a]) : undefined),
-                                      set: (t, k, v) => { t[k] = v; if (k === 'fillStyle') calls.push(['fill=', v]); return true; } }) };
+                                      set: (t, k, v) => { t[k] = v; if (k === 'fillStyle' || k === 'globalAlpha') calls.push([k, v]); return true; } }) };
   globalThis.getComputedStyle = () => ({ color: 'rgb(11,11,11)' });
   const pts = G.draw(cv, data, { t: 2, mark: new Set(['docs/long.md']), hue: f => f.p === 'docs/long.md' ? 1 : -1 });
   assert.equal(pts.at(-1).f.p, 'docs/long.md', 'the marked file draws last, on top');
-  assert.ok(calls.some(c => c[0] === 'fill=' && c[1] === G.HUES[1]), 'its hue is the slot the function gave');
+  assert.ok(calls.some(c => c[0] === 'fillStyle' && c[1] === G.HUES[1]), 'its hue is the slot the function gave');
   const at = p => pts.find(q => q.f.p === p);
+  const alpha = p => calls.slice(0, calls.findIndex(c => c[0] === 'arc' && c[1] === at(p).x && c[2] === at(p).y)).findLast(c => c[0] === 'globalAlpha')[1];
+  assert.ok(alpha('docs/short.md') < alpha('docs/long.md') / 2, 'a file outside the mark is faint');
   assert.ok(at('chron/2026/10/note.md').x > at('docs/short.md').x, 'more edits sits further right');
   assert.ok(at('docs/short.md').y < at('docs/long.md').y, 'more sessions sits higher');
   assert.ok(at('docs/long.md').r > at('docs/short.md').r, 'more words is a larger bubble');

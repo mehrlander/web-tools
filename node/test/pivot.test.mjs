@@ -71,7 +71,9 @@ const ROWS = [
 ];
 
 test('the scan separates measures from dimensions and refuses an id-shaped column', () => {
-  const wb = bench(ROWS);
+  // Ahead of the amounts, a numeric id with an amount-like name and a numeric
+  // column with neither; ahead of fund, a column of more values.
+  const wb = bench(ROWS.map((r, i) => ({ amount_id: 900 + i, pages: i % 3, object: 'ABCD'[i % 4], fund: r.fund, doc_id: r.doc_id, amount: r.amount })));
   wb.pvScan();
   assert.equal(wb.pvIsNum.amount, true, 'a money column read as text is still a measure');
   assert.equal(wb.pvIsNum.fund, false);
@@ -81,6 +83,9 @@ test('the scan separates measures from dimensions and refuses an id-shaped colum
   assert.deepEqual(wb.pvDims, ['fund']);
   assert.equal(wb.pvMeasure, 'amount', 'an amount-like name wins the measure default');
   assert.equal(wb.pvDec.amount, 2, 'the measure carried two decimals');
+  const unique = bench(ROWS.map(({ doc_id, amount }) => ({ doc_id, amount })));
+  unique.pvScan();
+  assert.deepEqual(unique.pvDims, [], 'a column with a value per row is no dimension, even where it is the only one');
 });
 
 test('a sum tree is a partition, and the unparseable row is skipped not zeroed', () => {
@@ -154,11 +159,10 @@ test('the flat rows fill the dimension columns down to their own depth', () => {
   assert.equal(flat[0].object, '', 'the grand total fills no dimension');
   assert.equal(flat[0]['sum(amount)'], 2960);
 
-  const leaf = flat.find(r => r.level === 2);
-  assert.ok(leaf.fund && leaf.object, 'a leaf fills both levels');
+  assert.deepEqual(flat.filter(r => r.level === 2).map(r => r.fund + ' ' + r.object).sort(),
+    ['(blank) B', '600-1 A', '600-1 B', '888-6 A', '888-6 B'], 'a leaf for every pair that has rows, filling both levels');
   assert.equal(flat.filter(r => r.level === 1).length, 3);
-  // one total + three funds + every fund/object pair that has rows
-  assert.equal(flat.length, 1 + 3 + flat.filter(r => r.level === 2).length);
+  assert.equal(flat.length, 1 + 3 + 5);
 });
 
 // ---- the Layout view -------------------------------------------------------
@@ -191,8 +195,8 @@ test('a chip moving redraws the Layout view, since pvDraw is the one entry', () 
   wb.pvDraw();
   const before = wb.rpHtml;
 
-  wb.pvDims = ['object'];
-  wb.pvDraw();
+  wb.pvToggleDim('fund');
+  assert.deepEqual(wb.pvDims, ['object']);
   assert.notEqual(wb.rpHtml, before, 'dropping a level changes what is drawn');
   assert.equal(wb.rpModel.rows.filter(r => r.kind === 'subtotal').length, 0,
     'one level leaves nothing to subtotal');

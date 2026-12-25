@@ -15,45 +15,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratchRepo } from './scratch-git.mjs';
 
 const GATE = join(repoRoot, 'skills/hooks/commit-consent.py');
-
-function git(cwd, ...args) {
-  return spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
-}
-
-function write(root, rel, body) {
-  mkdirSync(join(root, dirname(rel)), { recursive: true });
-  writeFileSync(join(root, rel), body);
-}
 
 /** A repo with `seed` committed on main, then `stage` staged on top, on
  *  `branch` when one is named. Returns the gate's exit status and stderr for
  *  `msg`. */
 function gate(seed, stage, msg, branch) {
-  const root = mkdtempSync(join(tmpdir(), 'consent-'));
-  try {
-    git(root, 'init', '-q', '-b', 'main');
-    git(root, 'config', 'user.email', 't@e.st');
-    git(root, 'config', 'user.name', 'T');
-    for (const [rel, body] of Object.entries(seed)) write(root, rel, body);
-    git(root, 'add', '-A');
-    git(root, 'commit', '-q', '-m', 'seed');
-    if (branch === 'detached') git(root, 'checkout', '-q', '--detach');
-    else if (branch) git(root, 'checkout', '-q', '-b', branch);
-    for (const [rel, body] of Object.entries(stage)) write(root, rel, body);
-    git(root, 'add', '-A');
-    const file = join(root, 'MSG');
-    writeFileSync(file, msg);
-    const r = spawnSync('python3', [GATE, file], { cwd: root, encoding: 'utf8' });
-    return { status: r.status, err: (r.stderr || '').trim() };
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  const repo = scratchRepo({ files: seed });
+  if (branch === 'detached') repo.git('checkout', '-q', '--detach');
+  else if (branch) repo.git('checkout', '-q', '-b', branch);
+  repo.put(stage);
+  repo.git('add', '-A');
+  repo.put({ MSG: msg });
+  const r = spawnSync('python3', [GATE, 'MSG'], { cwd: repo.dir, encoding: 'utf8' });
+  return { status: r.status, err: (r.stderr || '').trim() };
 }
 
 const DOC = 'docs/thing.md';
@@ -181,23 +160,30 @@ test('research the repo declares is not documentation, and a sentence in the fil
   assert.equal(sentence.status, 1, 'a sentence in the document is not a declaration');
 });
 
-test('a new task file is no longer gated, since tracker tasks are retired', () => {
+test('a file in the retired task tracker is not gated, new or changed, whatever its name', () => {
   const out = gate({ 'README.md': 'x\n' },
                    { 'tracker/tasks/do-a-thing-abc123.md': '# Do a thing\n' },
                    'File a task\n');
   assert.equal(out.status, 0, out.err);
-  assert.doesNotMatch(out.err, /Task-named-by-user/);
+  assert.equal(out.err, '', 'and nothing is said about it');
+  // A SKILL.md is documentation wherever it sits, but for the folders the gate leaves out.
+  const task = 'tracker/tasks/do-a-thing/SKILL.md';
+  const changed = gate({ [task]: 'One.\n' }, { [task]: 'Two.\n' }, 'Edit a task\n');
+  assert.equal(changed.status, 0, changed.err);
 });
 
 test('a merge or revert message is skipped, and so is the running log', () => {
   const seed = { [DOC]: 'One.\n' };
   const merge = gate(seed, { [DOC]: 'Two.\n' }, "Merge branch 'main'\n");
   assert.equal(merge.status, 0, merge.err);
+  const revert = gate(seed, { [DOC]: 'Two.\n' }, 'Revert "Reword the thing"\n');
+  assert.equal(revert.status, 0, revert.err);
 
   // chron/, blog/ and dump/ are exempt by name: a dated entry in a running log
   // is not a claim anyone approved the language of.
-  const log = gate({ 'chron/2026/09/a.md': 'One.\n' },
-                   { 'chron/2026/09/a.md': 'Two.\n' }, 'Log it\n');
+  // A name that is documentation elsewhere, so only the exemption passes it.
+  const log = gate({ 'chron/2026/09/SKILL.md': 'One.\n' },
+                   { 'chron/2026/09/SKILL.md': 'Two.\n' }, 'Log it\n');
   assert.equal(log.status, 0, log.err);
 });
 

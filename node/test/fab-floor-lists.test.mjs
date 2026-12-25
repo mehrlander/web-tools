@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
+import { files, github, later } from './lists-github.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', width: 1280 });
 window.GH = fakeGH().GH;
@@ -130,25 +131,11 @@ const N = 2000, T0 = Date.parse('2026-12-20T12:00:00Z');
 const at = (i) => new Date(T0 - i * 3600000).toISOString();
 const short = (i) => (i % 50).toString(16).padStart(8, 'a');
 const LISTS = {
-  'lists/prompts.json': { header: {}, items: Array.from({ length: N }, (_, i) => ({ session: short(i), created_at: at(i), text: 'Prompt ' + i, questions: i % 2 ? [] : ['q' + i] })) },
-  'lists/questions.json': { header: {}, items: Array.from({ length: N }, (_, i) => ({ id: 'q' + i, session: short(i), created_at: at(i), text: 'Question ' + i, hits: [] })) },
-  'lists/finds.json': { header: {}, items: Array.from({ length: N }, (_, i) => ({ id: 'f' + i, session: short(i), created_at: at(i), text: 'Find ' + i, hits: [] })) },
+  prompts: { items: Array.from({ length: N }, (_, i) => ({ session: short(i), created_at: at(i), text: 'Prompt ' + i, questions: i % 2 ? [] : ['q' + i] })) },
+  questions: { items: Array.from({ length: N }, (_, i) => ({ id: 'q' + i, session: short(i), created_at: at(i), text: 'Question ' + i, hits: [] })) },
+  finds: { items: Array.from({ length: N }, (_, i) => ({ id: 'f' + i, session: short(i), created_at: at(i), text: 'Find ' + i, hits: [] })) },
 };
-// The Prompts tab reads each file's bytes (kits/kept-files.js, nothing kept), the others through Lists.read.
-const reads = (lists = LISTS, wait = {}) => {
-  window.GH = class {
-    constructor(o) { Object.assign(this, o); }
-    readRef() { return this.ref; }
-    async bytes(path) {
-      await wait[path];
-      const bytes = new TextEncoder().encode(JSON.stringify({ ...lists[path].header, items: lists[path].items }));
-      return { bytes, size: bytes.length, sha: path };
-    }
-  };
-  window.GH.ago = () => '1h ago';
-  window.Lists.read = async (reg, path) => { await wait[path]; return lists[path]; };
-};
-const later = () => { let go; const p = new Promise(r => { go = r; }); return [p, go]; };
+const reads = (lists = LISTS, waits = {}) => Object.assign(github(window, files(lists)), { waits });
 
 for (const [tab, row] of [['prompts', '[data-fab-prompt]'], ['questions', '[data-fab-question]'], ['finds', '[data-fab-find]']]) {
   test(`${tab}: a list of ${N} builds and draws only the rows shown, and makes no formatter of its own for any`, async () => {
@@ -175,7 +162,7 @@ for (const [tab, row] of [['prompts', '[data-fab-prompt]'], ['questions', '[data
       if (tab === 'prompts') return assert.equal(part('prompts').floorPrompts.length, 2 * d.FLOOR_FINDS);
       // Read again, the panel keeps as many; with no more than it shows, it offers none.
       d.floorRefresh(); await until(() => !d.floorLoading && page.querySelectorAll(row).length === 2 * d.FLOOR_FINDS, 'the same rows');
-      reads({ ...LISTS, [`lists/${tab}.json`]: { items: LISTS[`lists/${tab}.json`].items.slice(0, 40) } });
+      reads({ ...LISTS, [tab]: { items: LISTS[tab].items.slice(0, 40) } });
       d.floorRefresh(); await until(() => !d.floorLoading && foot.style.display === 'none', 'no foot under a whole list');
       assert.equal(page.querySelectorAll(row).length, 40);
     } finally { window.Date.prototype.toLocaleString = own; Date.prototype.toLocaleString = node; host.remove(); }
@@ -220,11 +207,11 @@ test(`New: a list of ${N} draws only the rows shown, a few a frame, and its coun
 
 test('the prompts show once their own list is in, and what other files give fills in without moving a row', async () => {
   const { host, d } = await mount('token');
-  const [questions, asked] = later(), [finds, found] = later(), [index, indexed] = later();
+  const questions = later(), finds = later(), index = later();
   try {
-    reads({ ...LISTS, 'lists/finds.json': { header: {}, items: [{ id: 'f1', session: short(0), created_at: at(0), text: 'A find', hits: [] }] } },
-      { 'lists/questions.json': questions, 'lists/finds.json': finds });
-    d._findSeats = async () => { await index; const seats = { bach: '🎼' }; Object.defineProperty(seats, 'bySession', { value: { [short(0)]: '🎼' } }); return seats; };
+    reads({ ...LISTS, finds: { items: [{ id: 'f1', session: short(0), created_at: at(0), text: 'A find', hits: [] }] } },
+      { 'lists/questions.json': questions.wait, 'lists/finds.json': finds.wait });
+    d._findSeats = async () => { await index.wait; const seats = { bach: '🎼' }; Object.defineProperty(seats, 'bySession', { value: { [short(0)]: '🎼' } }); return seats; };
     d.openFloor('prompts'); await tick(3);
     const box = page(host, 'prompts'), rows = () => [...box.querySelectorAll('[data-fab-prompt]')];
     await until(() => rows().length === d.FLOOR_FINDS, 'the rows, before the questions, the finds or the session index');
@@ -233,7 +220,7 @@ test('the prompts show once their own list is in, and what other files give fill
     assert.equal(mark(first[0], '[data-fab-prompt-finds]'), '');
     assert.equal(first[0].querySelector('[data-fab-prompt-session]').textContent, '', 'no emoji stands in for one not known yet');
     assert.ok(first.every(r => r.querySelector('[data-fab-prompt-marks]').classList.contains('min-h-7')), 'the marks keep their height when empty');
-    found(); asked(); indexed();
+    finds.go(); questions.go(); index.go();
     await until(() => mark(first[0], '[data-fab-prompt-finds]') === '~1' && !d.floorLoading, 'the rest');
     assert.equal(first[0].querySelector('[data-fab-prompt-session]').textContent, '🎼');
     assert.deepEqual(rows(), first, 'the same rows in the same places');

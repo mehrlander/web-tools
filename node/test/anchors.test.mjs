@@ -6,30 +6,20 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { readRules } from '../build/commit-rules.mjs';
+import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
 
 const ANCHORS = path.join(repoRoot, 'python', 'annotate', 'anchors.py');
-const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: ENV, encoding: 'utf8' });
 
-const tmp = mkdtempSync(path.join(tmpdir(), 'anchors-'));
-const repo = (name, files) => {
-  const d = path.join(tmp, name);
-  mkdirSync(d);
-  git(d, 'init', '-q', '-b', 'main');
-  git(d, 'remote', 'add', 'origin', `https://github.com/o/${name}.git`);
-  for (const [p, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(d, p)), { recursive: true });
-    writeFileSync(path.join(d, p), text);
-  }
-  git(d, 'add', '.');
-  git(d, 'commit', '-qm', 'init');
-  return d;
+const tmp = scratch('anchors-');
+const repo = (name, files, beside = tmp) => {
+  const r = scratchRepo({ files, at: path.join(beside, name) });
+  r.git('remote', 'add', 'origin', `https://github.com/o/${name}.git`);
+  return r;
 };
 
 // Four sentences, one said twice, so a quote of it needs its context.
@@ -56,13 +46,19 @@ const NOTES = [
 ];
 repo('store', { '.web-tools.json': '{"notes": "notes"}\n', 'notes/notes.jsonl': NOTES.map((n) => JSON.stringify(n)).join('\n') + '\n' });
 
-const run = (...args) => spawnSync('python3', [ANCHORS, ...args], { cwd: doc, env: ENV, encoding: 'utf8' });
+const runIn = (r, ...args) => spawnSync('python3', [ANCHORS, ...args], { cwd: r.dir, env: GIT_ENV, encoding: 'utf8' });
+const run = (...args) => runIn(doc, ...args);
 const rows = (...args) => {
   const r = run('--json', ...args);
   assert.equal(r.status, 0, r.stderr);
   return Object.fromEntries(r.stdout.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
     .map((x) => [x.kind === 'note' ? x.what.split(' ')[1] : 'standoff', x]));
 };
+
+// Each case starts from the committed document and makes its own edit.
+const SEED = doc.git('rev-parse', 'HEAD');
+const EDITED = DOC.replace('because', 'since').replace(S[2] + '\n\n', '');
+test.beforeEach(() => doc.git('reset', '-q', '--hard', SEED));
 
 test('every quote and the standoff are checked against the document as it stands', () => {
   const r = rows();
@@ -82,7 +78,7 @@ test('every quote and the standoff are checked against the document as it stands
 });
 
 test('an edit to the document shows which annotations no longer line up', () => {
-  writeFileSync(path.join(doc, 'doc.md'), DOC.replace('because', 'since').replace(S[2] + '\n\n', ''));
+  doc.put({ 'doc.md': EDITED });
   const r = rows();
   assert.equal(r.n1.verdict, 'changed', 'the quoted words were edited');
   assert.match(r.n1.detail, /edited; the closest passage is line 1, \d+% alike/);
@@ -93,51 +89,41 @@ test('an edit to the document shows which annotations no longer line up', () => 
 
 test('at commit, only what the commit changes is checked, against the staged text, and only trouble is printed', () => {
   assert.equal(run('--staged').stdout, '', 'nothing staged, nothing to say');
-  git(doc, 'add', 'doc.md');
-  writeFileSync(path.join(doc, 'doc.md'), DOC); // working file differs from the staged text
+  doc.put({ 'doc.md': EDITED });
+  doc.git('add', 'doc.md');
+  doc.put({ 'doc.md': DOC }); // working file differs from the staged text
   const r = rows('--staged');
   assert.deepEqual(Object.keys(r).sort(), ['n1', 'standoff'], 'not the ok quote, not other files, not other repos');
   assert.equal(r.n1.verdict, 'changed', 'judged on the staged text, not the working file');
   assert.match(r.standoff.detail, /3 of 4 units are found again, 1 would need annotating again \(python\/annotate\/reanchor\.py\)/,
     'the standoff is re-anchored from HEAD to the staged text');
-  const plain = run('--staged');
-  assert.equal(plain.status, 0, 'the hook warns and never blocks');
-  assert.match(plain.stdout, /2 annotation\(s\) point into what this commit changes/);
-  git(doc, 'commit', '-qm', 'edit');
+  const hook = run(...readRules().find((x) => x.rule === 'anchors').command.split(' ').slice(2));
+  assert.equal(hook.status, 1, "the commit rule prints a check's output only when it fails");
+  assert.match(hook.stdout, /2 annotation\(s\) point into what this commit changes/);
 });
 
 test('a file renamed in the commit leaves its quotes pointing at nothing, and says where it went', () => {
-  git(doc, 'mv', 'other.md', 'moved.md');
+  doc.git('mv', 'other.md', 'moved.md');
   const r = rows('--staged');
   assert.equal(r.n3.verdict, 'broken');
   assert.match(r.n3.detail, /renamed to moved\.md/);
-  git(doc, 'commit', '-qm', 'move');
 });
 
 test('a store whose only quote is unverifiable passes --strict', () => {
-  const lone = mkdtempSync(path.join(tmpdir(), 'anchors-lone-')); // no sibling checkouts
-  const d = path.join(lone, 'store2');
-  mkdirSync(d);
-  git(d, 'init', '-q', '-b', 'main');
-  git(d, 'remote', 'add', 'origin', 'https://github.com/o/store2.git');
-  mkdirSync(path.join(d, 'notes'));
-  writeFileSync(path.join(d, '.web-tools.json'), '{"notes": "notes"}\n');
-  writeFileSync(path.join(d, 'notes/notes.jsonl'), JSON.stringify(NOTES[3]) + '\n');
-  git(d, 'add', '.'); git(d, 'commit', '-qm', 'init');
-  const r = spawnSync('python3', [ANCHORS, '--strict'], { cwd: d, env: ENV, encoding: 'utf8' });
+  const store = repo('store2', { '.web-tools.json': '{"notes": "notes"}\n', 'notes/notes.jsonl': JSON.stringify(NOTES[3]) + '\n' }, scratch('anchors-lone-')); // no sibling checkouts
+  const r = runIn(store, '--strict');
   assert.equal(r.status, 0, 'unverifiable is not bad: ' + r.stdout + r.stderr);
+  assert.match(r.stdout, /^1 annotation\(s\): unverifiable 1$/m);
 });
 
 // Each file's answer is kept by its size and modification time, so an edit
 // that makes a file a standoff, or stops it being one, must be seen.
 test('a file that becomes a standoff, or stops being one, is seen on the next run', () => {
   const d = repo('later', { 'doc.md': DOC, 'runs/y/s.json': '{"kind": "other"}' });
-  const so = path.join(d, 'runs/y/s.json');
-  const count = () => spawnSync('python3', [ANCHORS, '--json'], { cwd: d, env: ENV, encoding: 'utf8' })
-    .stdout.split('\n').filter((l) => l.includes('standoff o/later:runs/y/s.json')).length;
+  const count = () => runIn(d, '--json').stdout.split('\n').filter((l) => l.includes('standoff o/later:runs/y/s.json')).length;
   assert.equal(count(), 0);
-  writeFileSync(so, JSON.stringify({ ...standoff, self: { repo: 'o/later', path: 'runs/y/s.json' } }));
+  d.put({ 'runs/y/s.json': { ...standoff, self: { repo: 'o/later', path: 'runs/y/s.json' } } });
   assert.equal(count(), 1, 'the edited file is read again');
-  writeFileSync(so, '{"kind": "other"}');
+  d.put({ 'runs/y/s.json': '{"kind": "other"}' });
   assert.equal(count(), 0, 'and again when it stops being one');
 });

@@ -271,6 +271,11 @@ test('a reworded block is one changed entry carrying both sides', () => {
   assert.equal(chg[0].new, 'Beta follows Alpha closely.');
 });
 
+test('blocks that share no words are not paired', () => {
+  const ks = mdDiff.changes('Alpha opens here.\n\nBeta follows it.\n', 'Nothing in common.\n');
+  assert.deepEqual(ks.map((c) => c.kind).sort(), ['added', 'removed', 'removed']);
+});
+
 test('an inserted block is an addition, a dropped one a removal', () => {
   const added = DOC.replace('Gamma last.', 'Delta arrives.\n\nGamma last.');
   const [a] = mdDiff.changes(DOC, added);

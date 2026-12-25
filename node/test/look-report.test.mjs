@@ -11,49 +11,21 @@
 // nothing; the report's text; Copy; the session link, and its absence when
 // none is known; and a refused copy left selected.
 
-import test, { afterEach } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { TextEncoder, TextDecoder } from 'node:util';
-import path from 'node:path';
-import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
-
-const KIT = readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8');
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
-
-const open = [];
-afterEach(() => { for (const w of open.splice(0)) { try { w.Look?.stop(); } catch {} w.close(); } });
-
-function equip(w) {
-  w.Element.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
-  w.Element.prototype.animate = function () { return { cancel() {} }; };
-  w.Element.prototype.scrollIntoView = function () {};
-  w.scrollTo = () => {};
-}
+import { lookPage, equip, card, said, wait } from './look-realm.mjs';
 
 // A realm whose clipboard and window.open are recorded. `refuse` makes the
 // clipboard reject, as Safari does outside a tap.
 function realm(body = '<main></main>', { refuse = false } = {}) {
-  const { window } = makeWindow({
-    html: `<!doctype html><html><head></head><body>${body}</body></html>`,
-    url: 'https://localhost/app/?app=budget-drs',
-  });
-  equip(window);
-  window.TextEncoder = TextEncoder;
-  window.TextDecoder = TextDecoder;
-  window.GH = withBase64({});
   const seen = { copied: null, opened: [] };
-  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: {
+  const w = lookPage(body, { at: 'https://localhost/app/?app=budget-drs' });
+  Object.defineProperty(w.navigator, 'clipboard', { configurable: true, value: {
     writeText: (t) => refuse ? Promise.reject(new Error('NotAllowedError')) : (seen.copied = t, Promise.resolve()) } });
-  window.open = (...a) => { seen.opened.push(a); return null; };
-  window.console.info = () => {};
-  new window.Function(KIT)();
-  open.push(window);
-  return { w: window, seen };
+  w.open = (...a) => { seen.opened.push(a); return null; };
+  return { w, seen };
 }
 
-const card = (w) => w.document.querySelector('[data-look="dock"]');
-const said = (w) => card(w)?.querySelector('[data-say]')?.textContent;
 const next = (w) => card(w)?.querySelector('[data-look-next]')?.textContent;
 const AGENT = 'session_01Ug8CXCTLqQQSKDzZuXDWy6';
 const source = (agent) => ({ short: '', agent, made: '', repo: '', branch: '', pr: 0, title: '', topic: '', seat: '', emoji: '' });

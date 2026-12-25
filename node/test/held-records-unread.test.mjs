@@ -19,7 +19,7 @@ const prop = (n, title) => JSON.stringify({ schema: 'proposition/1', n, title, w
   sessions: ['aaaa1111'], pairs: ['prescriptive-new'], documents: [{ status: 'held', draft: 1, session: 'aaaa1111', slug: 'p' + n,
     file: 'acme/widget:docs/p' + n + '.md', created: T0, summary: 'Reword', edits: [{ from: 'a', to: 'b' }] }] });
 const decided = JSON.stringify({ answer: 'approved', at: T0, document: 1, draft: 1, decisions: [{ edit: 1, decision: 'confirmed' }] }) + '\n';
-const LIMIT = () => Object.assign(new Error('403: API rate limit exceeded'), { status: 403 });
+const LIMIT = () => Object.assign(new Error('403: API rate limit exceeded'), { status: 403, rateRemaining: 0 });
 const notFound = () => Object.assign(new Error('404'), { status: 404 });
 
 const ONE = { 'doc-holds/aaaa1111-one.json': hold('aaaa1111-one', 'docs/one.md'), 'matters/m-one.json': matter('m-one', 'Matter the first', 'aaaa1111-one') };
@@ -48,7 +48,7 @@ const FAB = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'ut
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
   'lib/kits/swipe-deck.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js',
   'lib/kits/repo-address.js', 'lib/kits/matter-docket.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/word-counts.js',
-  'lib/kits/user-calls.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js', 'lib/alpineComponents/fab.js', ...floorPartFiles(FAB)]);
+  'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js', 'lib/alpineComponents/fab.js', ...floorPartFiles(FAB)]);
 Alpine.data('heldDoc', () => ({}));
 const KITS = ['user-calls', 'propositions', 'matters', 'doc-releases'].map((k) => readFileSync(path.join(repoRoot, 'lib/kits/' + k + '.js'), 'utf8'));
 // The kits new over these files, as on a reload: each keeps what it has read.
@@ -96,7 +96,7 @@ test('the kits name what they left out, a decided hold is never read as open, an
   const logged = { ...ONE, 'doc-holds/aaaa1111-one.decisions.jsonl': decided };
   over(logged, {});
   assert.equal((await window.DocReleases.list())[0].open, false);
-  for (const [files, refused, why] of [[logged, { 'doc-holds/aaaa1111-one.decisions.jsonl': LIMIT() }, '403: API rate limit exceeded'],
+  for (const [files, refused, why] of [[logged, { 'doc-holds/aaaa1111-one.decisions.jsonl': LIMIT() }, "GitHub's hourly limit is used up (403)"],
     [{ ...logged, 'doc-holds/aaaa1111-one.decisions.jsonl': '<html>' }, {}, 'the decision log is not JSON'],
     [{ ...logged, 'doc-holds/aaaa1111-one.decisions.jsonl': '{"answer":"sent back"}\n' + decided.slice(0, 40) }, {}, 'the decision log is not JSON']]) {
     over(files, refused);
@@ -104,7 +104,7 @@ test('the kits name what they left out, a decided hold is never read as open, an
   }
   // The copy in doc-releases/ is an old one, so it does not stand in for it.
   over({ ...logged, 'doc-releases/aaaa1111-one.json': hold('aaaa1111-one', 'docs/one.md') }, { 'doc-holds/aaaa1111-one.json': LIMIT() });
-  assert.deepEqual(ids(await window.DocReleases.list()), { read: [], unread: ['aaaa1111-one: 403: API rate limit exceeded'] });
+  assert.deepEqual(ids(await window.DocReleases.list()), { read: [], unread: ["aaaa1111-one: GitHub's hourly limit is used up (403)"] });
 
   over({ ...TWO, 'matters/m-two.json': '{"schema":"matter/1"}' }, {});
   assert.deepEqual(ids(await window.Matters.list()), { read: ['m-one'], unread: ['m-two: id is a lowercase slug'] });
@@ -112,8 +112,8 @@ test('the kits name what they left out, a decided hold is never read as open, an
   over(seven, {});
   assert.equal((await window.DocReleases.list()).find((r) => r.id === '7-1').open, false);
   over(seven, { 'propositions/7.decisions.jsonl': LIMIT() });
-  assert.deepEqual(ids(await window.DocReleases.list()), { read: ['aaaa1111-one'], unread: ['7: 403: API rate limit exceeded'] });
-  assert.deepEqual(ids(await window.Matters.list()), { read: ['m-one'], unread: ['7: 403: API rate limit exceeded'] });
+  assert.deepEqual(ids(await window.DocReleases.list()), { read: ['aaaa1111-one'], unread: ["7: GitHub's hourly limit is used up (403)"] });
+  assert.deepEqual(ids(await window.Matters.list()), { read: ['m-one'], unread: ["7: GitHub's hourly limit is used up (403)"] });
   over({ ...seven, 'propositions/7.decisions.jsonl': '{"answer":"sent back","document":1,"draft":1}\n' + decided.slice(0, 40) }, {});
   assert.deepEqual(ids(await window.DocReleases.list()), { read: ['aaaa1111-one'], unread: ['7: the decision log is not JSON'] });
   over({ ...seven, 'propositions/7.json': '{"n":7' }, {});
@@ -128,7 +128,7 @@ test('the Props tab names the record that did not read, and its count is not the
   assert.doesNotMatch(both.sees, /could not be read/);
   const some = await props(TWO, { 'doc-holds/aaaa1111-two.json': LIMIT() });
   assert.match(some.sees, /1 record could not be read: aaaa1111-two/);
-  assert.match(some.sees, /\[aaaa1111-two: 403: API rate limit exceeded\]/, 'the reason is in the tip');
+  assert.match(some.sees, /\[aaaa1111-two: GitHub's hourly limit is used up \(403\)\]/, 'the reason is in the tip');
   assert.equal(some.badge, '1+');
   const prop7 = await props(PROPS, { 'propositions/7.json': LIMIT() });
   assert.match(prop7.sees, /1 record could not be read: 7\n/, 'a proposition is named once, though it is a matter and a hold');
@@ -141,9 +141,9 @@ test('the Props tab names the record that did not read, and its count is not the
 
 test('no matter reading is not every document having none', async () => {
   const failed = await props(TWO, { matters: LIMIT() });
-  assert.match(failed.sees, /The matters could not be read: 403: API rate limit exceeded/);
+  assert.match(failed.sees, /The matters could not be read: GitHub's hourly limit is used up \(403\)/);
   const holds = await props(TWO, { 'doc-holds': LIMIT() });
-  assert.match(holds.sees, /The held documents could not be read: 403: API rate limit exceeded/);
+  assert.match(holds.sees, /The held documents could not be read: GitHub's hourly limit is used up \(403\)/);
   assert.doesNotMatch(holds.sees, /No documentation is held/);
 });
 
@@ -160,7 +160,7 @@ test('the Matters tab names the record that did not read, and its counts are not
   const some = await matters(TWO, { 'matters/m-two.json': LIMIT() });
   assert.match(some.sees, /Matter the first/);
   assert.match(some.sees, /1 record could not be read: m-two/);
-  assert.match(some.sees, /\[m-two: 403: API rate limit exceeded\]/);
+  assert.match(some.sees, /\[m-two: GitHub's hourly limit is used up \(403\)\]/);
   assert.deepEqual(some.heads, ['1+']);
   const held = await matters(TWO, { 'doc-holds/aaaa1111-two.json': LIMIT() });
   assert.match(held.sees, /1 record could not be read: aaaa1111-two/);
