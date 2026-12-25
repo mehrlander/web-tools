@@ -78,6 +78,18 @@ export const withBase64 = (fake) => {
   return fake;
 };
 
+// What the page's GH makes of a failed read (gh-api.js, "Found, absent or
+// unread"), given to any GH put on window `w`: a fake says what GitHub answers,
+// and the real code reads it. A note goes to `w.__note`.
+const READS = ['found', 'readEach', 'leftOut', 'atLeast', 'once'];
+export function withReads(w) {
+  const own = new Function('globalThis', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')({ window: w }, RealGH);
+  const give = (gh) => { if (gh) for (const k of READS) gh[k] ??= own[k]; return gh; };
+  let gh = give(w.GH);
+  Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
+  return w;
+}
+
 // CDN url → vendored loader. Each must return what the kit's `await import()`
 // would have resolved to (a module-namespace-like object).
 export const KIT_IMPORTS = {
@@ -157,6 +169,7 @@ export function loadKit(name, { window: w = {}, imports = KIT_IMPORTS, console: 
   if (!w.RepoAddress && file !== ADDRESS_KIT) new Function('window', readFileSync(ADDRESS_KIT, 'utf8'))(w);
   if (!w.DocKinds && file !== DOC_KINDS_KIT) new Function('window', readFileSync(DOC_KINDS_KIT, 'utf8'))(w);
   if (file !== TRAFFIC_KIT) withTraffic(w);
+  withReads(w);
   withBase64(w.GH ??= {});
   w.__kitReturn = new Function('window', 'console', src)(w, cons);
   return w;
@@ -296,7 +309,7 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
     }
   }
 
-  withTraffic(window);
+  withReads(withTraffic(window));
   return { dom, window, setMedia, problems };
 }
 

@@ -128,6 +128,20 @@ test('a proposal counts only as Dictate would stage it: one block the file still
   assert.deepEqual(missing.moot.map((u) => [u.from, u.to, u.reason]), [['Anything.', 'Else.', 'file']], 'its proposals are moot, and say why');
 });
 
+test('proposals that did not read are not "no proposals", and are asked for again', async () => {
+  const get = FakeGH.prototype.get, refuse = (re) => { FakeGH.prototype.get = async function (p) { if (re.test(p)) throw Object.assign(new Error('403'), { status: 403 }); return get.call(this, p); }; };
+  U.clear();
+  try {
+    refuse(/passages\.jsonl$/);
+    await assert.rejects(U.pendingEdits({ fresh: true }), /403/);
+    refuse(/^docs\/x\.md$/);
+    const some = await U.pendingEdits({ fresh: true });
+    assert.deepEqual(some.unread, [{ id: 'mehrlander/web-tools:docs/x.md', error: '403' }]);
+    assert.equal(some.has('mehrlander/web-tools:docs/missing.md'), true);
+  } finally { FakeGH.prototype.get = get; }
+  assert.equal((await U.pendingEdits({ fresh: true })).unread, undefined);
+});
+
 test('a pair whose proposed text is in the file has been applied, and is not counted as unstageable', async () => {
   const keep = FILES['mehrlander/web-tools:docs/x.md'];
   FILES['mehrlander/web-tools:docs/x.md'] = keep.replace('Tail.', 'Tail.\n\nGone.');

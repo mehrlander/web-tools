@@ -48,6 +48,7 @@
     "peeves-csv": "node node/build/peeves-csv.mjs",
     "skill-flows": "node node/build/skill-flows.mjs",
     "toss-inline": "node node/build/toss-inline.mjs",
+    "dropped-reads": "node node/build/dropped-reads.mjs --lower",
     "registries-reach": "node node/build/registries-reach.mjs",
     "gold-set": "node node/gold-set.mjs",
     "claims-scan": "python3 python/duplicated-claims.py",

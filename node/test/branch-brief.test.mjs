@@ -10,16 +10,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, withReads } from './bootstrap.mjs';
 
 
 // The kit reads window.BranchStatus for compareFields, so both load into one
 // stub window, exactly as the page's gh.load chain arranges them.
-const win = {};
+const win = withReads({ GH: {} });
 for (const f of ['lib/kits/branch-status.js', 'lib/kits/branch-brief.js']) {
   new Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(win);
 }
 const BB = win.BranchBrief;
+const brief = (gh, at) => { BB.forget(); return BB.readBrief(gh, at); };
+const refusing = (status) => Object.assign(new Error('GitHub Error ' + status), { status });
 
 const SESS = (id) => `https://claude.ai/code/session_${id}`;
 const commit = (sha, msg, date) => ({ sha, commit: { message: msg, committer: { date } } });
@@ -236,12 +238,12 @@ test('prs falls back to the single pull, so an old caller still renders', () => 
   assert.deepEqual(BB.assemble({ repo: 'acme/w', branch: 'f', base: 'main', compare: compare() }).prs, []);
 });
 
-test('fetchBrief sorts the PR list by number, not by whatever the API returned', async () => {
+test('a brief sorts the PR list by number, not by whatever the API returned', async () => {
   const gh = {
     compare: async () => compare(),
     req: async () => [{ number: 7 }, { number: 12 }, { number: 9 }],
   };
-  const r = await BB.fetchBrief(gh, { repo: 'acme/w', branch: 'f', base: 'main' });
+  const r = await brief(gh, { repo: 'acme/w', branch: 'f', base: 'main' });
   assert.deepEqual(r.pulls.map(p => p.number), [12, 9, 7]);
   assert.equal(r.pull.number, 12, 'the newest leads');
 });
@@ -326,13 +328,13 @@ test('the authored layer rides through assemble untouched', () => {
 
 // ── orchestration ───────────────────────────────────────────────────────────
 
-test('fetchBrief asks for the compare and the branch PR', async () => {
+test('a brief asks for the compare and the branch PR', async () => {
   const calls = [];
   const gh = {
     compare: async (b, h) => { calls.push(['compare', b, h]); return compare(); },
     req: async (p) => { calls.push(['req', p]); return [{ number: 9 }]; },
   };
-  const r = await gh && await BB.fetchBrief(gh, { repo: 'acme/w', branch: 'feature', base: 'main' });
+  const r = await gh && await brief(gh, { repo: 'acme/w', branch: 'feature', base: 'main' });
   assert.deepEqual(calls[0], ['compare', 'main', 'feature']);
   assert.match(calls[1][1], /^pulls\?state=all&head=acme%3Afeature/);
   assert.equal(r.pull.number, 9);
@@ -343,7 +345,7 @@ test('a 404 compare is a finding, not a failure', async () => {
     compare: async () => { throw Object.assign(new Error('404'), { status: 404 }); },
     req: async () => [],
   };
-  const r = await BB.fetchBrief(gh, { repo: 'acme/w', branch: 'orphan', base: 'main' });
+  const r = await brief(gh, { repo: 'acme/w', branch: 'orphan', base: 'main' });
   assert.equal(r.compare, null);
   assert.equal(r.noBase, true);
 });
@@ -353,9 +355,24 @@ test('a failed PR lookup leaves the page otherwise intact', async () => {
     compare: async () => compare(),
     req: async () => { throw new Error('403'); },
   };
-  const r = await BB.fetchBrief(gh, { repo: 'acme/w', branch: 'f', base: 'main' });
+  const r = await brief(gh, { repo: 'acme/w', branch: 'f', base: 'main' });
   assert.equal(r.pull, null);
   assert.ok(r.compare, 'the derived layer survives');
+  assert.deepEqual(r.unread, [{ id: 'pull requests', error: '403' }], 'and says it is not a branch without one');
+  await assert.rejects(BB.readGuide({ req: async () => { throw refusing(0); } }, { repo: 'acme/w', branch: 'g' }), (e) => e.status === 0);
+  assert.deepEqual((await BB.readGuide({ req: async () => [{ number: 3 }] }, { repo: 'acme/w', branch: 'g' })).pull, { number: 3 }, 'the failure was not kept');
+});
+
+test('a merged branch whose own commits did not read is not a branch without any', async () => {
+  const pull = { number: 5, base: { sha: 'b5' }, head: { sha: 'h5' }, merged_at: '2026-09-20T00:00:00Z' };
+  for (const [what, own] of [['no commits outside main', async () => ({ ahead_by: 0, total_commits: 0, files: [], commits: [] })], ['no shared history', async () => { throw refusing(404); }]]) {
+    let refused = true;
+    const gh = { req: async () => [pull], compare: async (b) => { if (b !== 'b5') return own(); if (refused) throw refusing(403); return compare({ ahead_by: 3, total_commits: 3 }); } };
+    const at = { repo: 'acme/w', branch: 'm5', base: 'main' };
+    await assert.rejects(brief(gh, at), (e) => e.status === 403, what);
+    refused = false;
+    assert.equal((await BB.readBrief(gh, at)).compare.total_commits, 3, 'and the next read shows them');
+  }
 });
 
 test('a non-404 compare error propagates rather than reading as unrelated', async () => {
@@ -363,7 +380,7 @@ test('a non-404 compare error propagates rather than reading as unrelated', asyn
     compare: async () => { throw Object.assign(new Error('500'), { status: 500 }); },
     req: async () => [],
   };
-  await assert.rejects(() => BB.fetchBrief(gh, { repo: 'acme/w', branch: 'f', base: 'main' }));
+  await assert.rejects(() => brief(gh, { repo: 'acme/w', branch: 'f', base: 'main' }));
 });
 
 // ── the two reads run together ──────────────────────────────────────────────
@@ -384,7 +401,7 @@ test('the compare and the PR list are in flight at the same time', async () => {
     },
     async req() { both = comparePending; return []; },
   };
-  await BB.fetchBrief(gh, { repo: 'acme/w', branch: 'f', base: 'main' });
+  await brief(gh, { repo: 'acme/w', branch: 'f', base: 'main' });
   assert.equal(both, true, 'the PR list went out while the compare was still open');
 });
 
@@ -393,7 +410,7 @@ test('each side keeps its own failure rule when they run together', async () => 
     compare: async () => { throw Object.assign(new Error('404'), { status: 404 }); },
     req: async () => { throw new Error('403'); },
   };
-  const r = await BB.fetchBrief(gh, { repo: 'acme/w', branch: 'f', base: 'main' });
+  const r = await brief(gh, { repo: 'acme/w', branch: 'f', base: 'main' });
   assert.equal(r.noBase, true, 'a 404 compare is still a finding');
   assert.deepEqual(r.pulls, [], 'a failed PR lookup still costs only the guide');
 });
@@ -476,7 +493,7 @@ test('forget: one branch, or all of them', async () => {
 
 // ── PR fallback for merged and pruned branches ──────────────────────────────
 
-test('fetchBrief falls back to PR boundary SHAs when branch compare returns 404', async () => {
+test('a brief falls back to PR boundary SHAs when branch compare returns 404', async () => {
   const pull = {
     number: 42,
     base: { ref: 'main', sha: 'base111' },
@@ -498,14 +515,14 @@ test('fetchBrief falls back to PR boundary SHAs when branch compare returns 404'
       return [];
     },
   };
-  const r = await BB.fetchBrief(gh, { repo: 'acme/w', branch: 'feature', base: 'main' });
+  const r = await brief(gh, { repo: 'acme/w', branch: 'feature', base: 'main' });
   assert.equal(r.noBase, false);
   assert.equal(r.prFallback, true);
   assert.equal(r.compare?.total_commits, 3);
   assert.equal(r.pull?.number, 42);
 });
 
-test('fetchBrief falls back to PR boundary SHAs when branch compare is 0 ahead on merged PR', async () => {
+test('a brief falls back to PR boundary SHAs when branch compare is 0 ahead on merged PR', async () => {
   const pull = {
     number: 55,
     base: { ref: 'main', sha: 'baseAAA' },
@@ -527,7 +544,7 @@ test('fetchBrief falls back to PR boundary SHAs when branch compare is 0 ahead o
       return [];
     },
   };
-  const r = await BB.fetchBrief(gh, { repo: 'acme/w', branch: 'merged-branch', base: 'main' });
+  const r = await brief(gh, { repo: 'acme/w', branch: 'merged-branch', base: 'main' });
   assert.equal(r.noBase, false);
   assert.equal(r.prFallback, true);
   assert.equal(r.compare?.total_commits, 2);

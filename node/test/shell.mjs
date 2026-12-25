@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, withTraffic } from './bootstrap.mjs';
+import { repoRoot, withReads, withTraffic } from './bootstrap.mjs';
 
 export const page = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
 
@@ -67,7 +67,7 @@ export function makeShell({ browserStore, search = '', win = {} } = {}) {
   // (kits/search-groups.js), which the shell's load chain runs before boot.
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/search-groups.js'), 'utf8'))(win);
   // And the byte-count rule every size on screen goes through (kits/traffic.js).
-  withTraffic(win);
+  withReads(withTraffic(win));
   new Function('window', 'document', 'Alpine', 'location', 'history', '__exports',
     shellScript(page) + '\n;__exports.app = app;__exports.gallery = gallery;')(
     win, doc, alpine, loc, hist, exports);

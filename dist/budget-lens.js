@@ -733,6 +733,72 @@ class GH {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+  static async found(read, none = null) {
+    try { return await read; }
+    catch (e) { if (e?.status === 404) return none; throw e; }
+  }
+  static async readEach(ids, read, { where = '', what = 'file', id = String } = {}) {
+    const unread = [];
+    const all = await Promise.all(ids.map(async (x, i) => {
+      try { return await read(x); }
+      catch (e) {
+        unread[i] = { id: id(x), error: e?.message || String(e) };
+        globalThis.window?.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
+        return null;
+      }
+    }));
+    return { got: all.filter((x) => x != null), unread: unread.filter(Boolean) };
+  }
+  static leftOut(unread, noun = '') {
+    const why = new Map((unread || []).map((u) => [u.id, u.error])), n = why.size;
+    return !n ? null : {
+      text: (noun ? n + ' ' + noun + (n === 1 ? '' : 's') + ' could not be read: ' : 'Could not be read: ')
+        + [...why.keys()].slice(0, 3).map((id) => id.split('/').pop()).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : ''),
+      tip: [...why].map(([id, error]) => id + ': ' + error).join('\n'),
+    };
+  }
+  static atLeast(n, unread) { return !unread || unread.length === 0 ? n : n ? n + '+' : '?'; }
+
+
+
+
+
+
+
+  static once(map, key, read, { ttl = Infinity, fresh = false } = {}) {
+    const hit = map.get(key), now = Date.now();
+    if (hit && !fresh && now < hit.until) return hit.p;
+    const own = { until: now + ttl };
+    map.set(key, own);
+    return own.p = (async () => {
+      try {
+        const got = await read();
+        if (got?.unread?.length) own.until = Math.min(own.until, now + GH.MEMO_MS);
+        return got;
+      } catch (e) { if (map.get(key) === own) map.delete(key); throw e; }
+    })();
+  }
+
+
+
+
+
+
+
+
+
   async recentFiles(n = 8) {
 
 

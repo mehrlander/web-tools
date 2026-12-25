@@ -845,6 +845,7 @@ test('a Markdown view born with an empty html is read, once', async () => {
   const d = lent();
   const was = window.marked;
   window.marked = { parse: (t) => '<p>' + t.length + '</p>' };
+  window.DOMPurify = { sanitize: (h) => h };
   try {
     const views = [{ kind: 'md', slug: STORE, branch: 'main', path: PATH, html: '' },
                    { kind: 'html', slug: STORE, branch: 'main', path: 'x.html', html: '' }];

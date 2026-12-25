@@ -84,6 +84,17 @@ test('guide-render renders nothing without DOMPurify', () => {
   finally { window.DOMPurify = keep; }
 });
 
+// The Map's sheet draws through md-doc, and by itself where that did not load.
+test('map-ui sanitizes a document it draws without md-doc', async () => {
+  run('lib/kits/map-ui.js');
+  const { mdDoc } = window, host = window.document.createElement('div');
+  delete window.mdDoc;
+  try {
+    assert.equal(await window.MapUi.renderDoc(host, 'docs/a.md', HOSTILE), 'rendered');
+    assertInert(host.innerHTML, 'map-ui');
+  } finally { window.mdDoc = mdDoc; }
+});
+
 test('chat-render sanitizes an assistant turn', () => {
   assertInert(window.chatRender.markdown(HOSTILE).innerHTML, 'chat-render');
 });

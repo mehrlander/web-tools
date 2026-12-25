@@ -15,22 +15,23 @@ order,rule,kind,sources,command,outputs,repair,description
 14,view-models,generate,lib;app/index.html;pages/*.html;docs/app-routes.csv;node/build/view-models.mjs,npm run view-models,docs/view-models.csv;dist/view-models.json,yes,"each app view's declared data model, from the view-model literals beside ViewDeclarations.declare"
 15,code-map,generate,lib;pages/*.html;app/index.html;dist/app.js;dist/web-tools.js;node/build/code-map.mjs;node/test;docs/harness.csv;docs/app-routes.csv;docs/components.csv,npm run code-map,data/code-map/web-tools.json,yes,"the code map: source files, scripts and hooks, their families and edges"
 16,renders-in,generate,lib;pages;docs/registries.csv;node/build/registries-reach.mjs,npm run registries-reach,docs/registries.csv,yes,the registries' renders_in column
-17,lists-md,generate,lists/house-policies.json;node/build/lists-md.mjs,npm run lists-md,docs/house-policies.md,yes,the house policies as Markdown
-18,themes-graph,generate,*.md;python/duplicated-claims.py,npm run themes-graph,docs/themes.csv,yes,the graph of claims repeated across documents
-19,glossary-stats,generate,*.md;docs/glossary/terms.csv;python/glossary-stats.py;python/duplicated-claims.py,npm run glossary-stats,docs/glossary/stats.csv,yes,the glossary's usage counts and importance scores
-20,doc-versions,generate,docs/*.md;skills/*.md;docs/portable.csv;docs/doc-versions.csv;node/build/doc-versions.mjs,npm run doc-versions,docs/doc-versions.csv,yes,"a version 1 row for each newly indexed document, and the next version of each indexed document whose words changed"
-21,docs-reach,generate,skills;lib;pages;docs;node/build/docs-reach.mjs,npm run docs-reach,docs/docs.csv,yes,the documentation registry's reach and words columns
-22,plugin-copies,package,docs/CONVERSATION.md;docs/QUALIFIED-WRITING.md;docs/WORKING-MANDATE.md;node/build/vendor-docs.mjs,npm run vendor-docs,skills/default/CONVERSATION.md;skills/default/QUALIFIED-WRITING.md;skills/default/WORKING-MANDATE.md,yes,the default skill's copies of the documents it delivers
-23,hook-versions,package,docs/doc-versions.csv;node/build/vendor-docs.mjs,npm run vendor-docs,skills/hooks/doc-versions.csv,yes,"the versions of the default skill's documents, for the plugin hook that names them"
-24,policy-skills,package,docs/house-policies.md;node/build/policy-skills.mjs,npm run policy-skills,plugins/h/skills,yes,"the h plugin's skills, one per house policy"
-25,peeves-csv,package,lists/peeves.json;node/build/peeves-csv.mjs,npm run peeves-csv,skills/peeves/peeves.csv,yes,the peeves list as CSV
-26,skill-flows,generate,skills/*/SKILL.md;node/build/skill-flows.mjs,npm run skill-flows,data/skill-flows,yes,"each skill's Process section as a flow/1 file, and the index of the skills drawn and not drawn"
-27,comment-blocks,generate,*.js;*.mjs;*.html;*.py;*.md;docs/*.csv,npm run comment-blocks,data/comments/web-tools.json,yes,every comment block in the code and the documents it names
-28,docs-readme,generate,docs/docs.csv;node/build/docs-readme.mjs,npm run docs-readme,docs/README.md,yes,the docs index
-29,docs-reach-again,generate,docs/docs.csv;node/build/docs-readme.mjs,npm run docs-reach,docs/docs.csv,yes,"docs/README.md's word count, after docs-readme rewrites it"
-30,csv-census,generate,*.csv;.web-tools.json;python/csv-census.py,python3 python/csv-census.py,data/csv-census.csv,yes,"the census of tracked CSVs, measured from the staged bytes"
-31,thumbnails,check,pages/*.html;lib/kits/demos/*.html;skills/*/demo.html,node node/build/pages-shots.mjs --stale,,yes,a changed page whose thumbnail did not change
-32,reading-columns,check,lib;pages;app;skills/hooks/reading-column.py,python3 skills/hooks/reading-column.py --check lib pages app,,yes,a class that narrows text to a reading column
-33,sunset-markers,check,,python3 python/sunset-scan.py --strict,,yes,a SUNSET marker whose date has passed
-34,anchors,check,,python3 python/annotate/anchors.py --staged --strict,,no,a note or standoff that points into text this commit changes
-35,vendored,check,,python3 python/vendored-copies.py --staged,,no,a staged edit to a copy whose source is in another repository
+17,dropped-reads,generate,lib;app/index.html;pages;node/build/dropped-reads.mjs,npm run dropped-reads,docs/dropped-reads.csv,yes,"the failed reads each file may still drop, lowered to what it does"
+18,lists-md,generate,lists/house-policies.json;node/build/lists-md.mjs,npm run lists-md,docs/house-policies.md,yes,the house policies as Markdown
+19,themes-graph,generate,*.md;python/duplicated-claims.py,npm run themes-graph,docs/themes.csv,yes,the graph of claims repeated across documents
+20,glossary-stats,generate,*.md;docs/glossary/terms.csv;python/glossary-stats.py;python/duplicated-claims.py,npm run glossary-stats,docs/glossary/stats.csv,yes,the glossary's usage counts and importance scores
+21,doc-versions,generate,docs/*.md;skills/*.md;docs/portable.csv;docs/doc-versions.csv;node/build/doc-versions.mjs,npm run doc-versions,docs/doc-versions.csv,yes,"a version 1 row for each newly indexed document, and the next version of each indexed document whose words changed"
+22,docs-reach,generate,skills;lib;pages;docs;node/build/docs-reach.mjs,npm run docs-reach,docs/docs.csv,yes,the documentation registry's reach and words columns
+23,plugin-copies,package,docs/CONVERSATION.md;docs/QUALIFIED-WRITING.md;docs/WORKING-MANDATE.md;node/build/vendor-docs.mjs,npm run vendor-docs,skills/default/CONVERSATION.md;skills/default/QUALIFIED-WRITING.md;skills/default/WORKING-MANDATE.md,yes,the default skill's copies of the documents it delivers
+24,hook-versions,package,docs/doc-versions.csv;node/build/vendor-docs.mjs,npm run vendor-docs,skills/hooks/doc-versions.csv,yes,"the versions of the default skill's documents, for the plugin hook that names them"
+25,policy-skills,package,docs/house-policies.md;node/build/policy-skills.mjs,npm run policy-skills,plugins/h/skills,yes,"the h plugin's skills, one per house policy"
+26,peeves-csv,package,lists/peeves.json;node/build/peeves-csv.mjs,npm run peeves-csv,skills/peeves/peeves.csv,yes,the peeves list as CSV
+27,skill-flows,generate,skills/*/SKILL.md;node/build/skill-flows.mjs,npm run skill-flows,data/skill-flows,yes,"each skill's Process section as a flow/1 file, and the index of the skills drawn and not drawn"
+28,comment-blocks,generate,*.js;*.mjs;*.html;*.py;*.md;docs/*.csv,npm run comment-blocks,data/comments/web-tools.json,yes,every comment block in the code and the documents it names
+29,docs-readme,generate,docs/docs.csv;node/build/docs-readme.mjs,npm run docs-readme,docs/README.md,yes,the docs index
+30,docs-reach-again,generate,docs/docs.csv;node/build/docs-readme.mjs,npm run docs-reach,docs/docs.csv,yes,"docs/README.md's word count, after docs-readme rewrites it"
+31,csv-census,generate,*.csv;.web-tools.json;python/csv-census.py,python3 python/csv-census.py,data/csv-census.csv,yes,"the census of tracked CSVs, measured from the staged bytes"
+32,thumbnails,check,pages/*.html;lib/kits/demos/*.html;skills/*/demo.html,node node/build/pages-shots.mjs --stale,,yes,a changed page whose thumbnail did not change
+33,reading-columns,check,lib;pages;app;skills/hooks/reading-column.py,python3 skills/hooks/reading-column.py --check lib pages app,,yes,a class that narrows text to a reading column
+34,sunset-markers,check,,python3 python/sunset-scan.py --strict,,yes,a SUNSET marker whose date has passed
+35,anchors,check,,python3 python/annotate/anchors.py --staged --strict,,no,a note or standoff that points into text this commit changes
+36,vendored,check,,python3 python/vendored-copies.py --staged,,no,a staged edit to a copy whose source is in another repository

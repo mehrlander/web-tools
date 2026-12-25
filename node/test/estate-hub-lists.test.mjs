@@ -162,11 +162,11 @@ test('a folder that cannot be read is named, and the other repository\'s lists s
     seed(); refuse(HUB);
     await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
     assert.deepEqual(plain(data.createdLists.map(l => l.path)), ['lists/aphorisms.json']);
-    assert.equal(data.createdErr, 'The lists in tools could not be read: 403: API rate limit exceeded');
+    assert.deepEqual([data.createdErr, data.createdErrTip], ['Could not be read: lists in tools', 'lists in tools: 403: API rate limit exceeded']);
     refuse(REGISTRY);
     await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
     assert.deepEqual(plain(data.createdLists.map(l => l.path)), ['lists/house-policies.json']);
-    assert.equal(data.createdErr, 'The lists in registry could not be read: 403: API rate limit exceeded');
+    assert.equal(data.createdErr, 'Could not be read: lists in registry');
   } finally { FakeGH.prototype.req = req; }
   await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
   assert.equal(data.createdErr, '');

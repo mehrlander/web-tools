@@ -49,7 +49,8 @@ test('off the app the Stage page points at the app\'s Stage view', async () => {
 });
 
 test('in the app the Stage page lists the staged set, opens an item, removes and clears', async () => {
-  const clips = [], reads = [];
+  const clips = [], reads = [], toasts = [];
+  window.GH ||= class {};
   let staged = 0;
   window.StageIntake = { keyOf };
   window.StageLink = { fmtItem: keyOf, mintWithLocals: async (items, base) => base + '#stage=' + items.length };
@@ -93,7 +94,22 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
     assert.deepEqual(plain(above[0]), { key: 'stage:mehrlander/web-tools:docs/fab.md', repo: 'mehrlander/web-tools', branch: '', path: 'docs/fab.md' });
     assert.equal(d.stageOpen, '', 'no preview of a file shown above');
     assert.deepEqual(reads, [], 'nothing read for it here');
-    await d._stageRead(d.floorStaged.find(r => r.key === 'mehrlander/web-tools:docs/fab.md'));
+    // A file that did not read has no text to copy: the reason is said, not
+    // copied as the file's own words, and the file is asked for again.
+    const staged1 = d.floorStaged.find(r => r.key === 'mehrlander/web-tools:docs/fab.md'), stageGh = d._stageGh, clipped = clips.length;
+    d._stageGh = () => ({ get: async () => { throw new Error('GitHub Error 403'); } });
+    Alpine.store('toast', (icon, said) => toasts.push(said));
+    await d.stageCopy(staged1);
+    assert.equal(clips.length, clipped, 'nothing was copied');
+    assert.match(toasts.pop(), /^Could not read .*docs\/fab\.md: GitHub Error 403$/);
+    await d.stageCopyAll();
+    assert.doesNotMatch(clips.pop(), /fab\.md|403/);
+    assert.deepEqual(toasts.splice(0), ['Copied 2 files as text', 'Could not be read: fab.md']);
+    d.stageToggle(staged1);
+    await until(() => /Could not read .*403/.test(preview().textContent), 'the reason in the preview');
+    d.stageToggle(staged1);
+    d._stageGh = stageGh;
+    await d._stageRead(staged1);
     assert.deepEqual(reads, [['mehrlander/web-tools', '', 'docs/fab.md']]);
     assert.match(rows[2].querySelector('[data-fab-staged-gh]').getAttribute('href'), /^https:\/\/github\.com\/mehrlander\/web-tools\/blob\/[^/]+\/docs\/fab\.md$/);
     assert.equal(rows[0].querySelector('[data-fab-staged-gh]').style.display, 'none', 'a local item has no GitHub home');

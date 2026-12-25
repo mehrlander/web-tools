@@ -283,6 +283,43 @@ test('the registry is read once per ref, not once per mount', async () => {
   assert.equal(reg(), 0, 'and not again inside the memo\'s life');
 });
 
+// What the page can do without is named where it does not read. Left out in
+// silence, a branch reads as having no pull request, its files as having no
+// groups, and its changes as reaching no view.
+test('a part that did not read is named, and read again on the next visit', async () => {
+  const { get, req } = FakeGH.prototype, refused = Object.assign(new Error('API rate limit exceeded'), { status: 403 });
+  const says = () => window.document.querySelector('[data-branch-unread]')?.textContent || '';
+  const visit = async (o) => { window.BranchBrief.forget(); data.forgetRegistry(); await mount('feat/a', o); await tick(4); return says(); };
+  await mount('feat/a');
+  assert.equal(await visit(), '', 'a repository that declares no registry has nothing to say');
+  try {
+    FakeGH.prototype.get = async () => { throw refused; };
+    assert.equal(await visit(), 'Could not be read: content.csv');
+    assert.equal(await visit({ repo: 'mehrlander/web-tools' }), 'Could not be read: content.csv, app-routes.csv');
+    FakeGH.prototype.req = async function (p) { if (/^pulls/.test(p)) throw refused; return req.call(this, p); };
+    assert.match(await visit(), /^Could not be read: (?=.*pull requests)(?=.*content\.csv)/);
+    assert.equal(data.error, '', 'the rest of the page stands');
+  } finally { Object.assign(FakeGH.prototype, { get, req }); }
+  window.BranchBrief.forget(); data.forgetRegistry();
+  await mount('feat/a');
+  assert.equal(says(), '');
+  assert.equal(data.brief.prs[0].number, 443);
+});
+
+test('a guide whose renderer did not load says so, and is drawn once it has', async () => {
+  const { GuideRender } = window, text = () => window.document.querySelector('[data-branch-guide-wait]')?.textContent || '';
+  const loaded = { ...GuideRender, bodyClass: () => '', render: (b) => ({ html: '<p>' + b + '</p>', targets: [] }), pageTargets: () => [] };
+  try {
+    window.GuideRender = { ...loaded, needMarked: async () => { throw new Error('marked did not load'); } };
+    window.BranchBrief.forget();
+    await mount('feat/a');
+    assert.equal(text(), 'The guide could not be drawn: marked did not load');
+    window.GuideRender = { ...loaded, needMarked: async () => {} };
+    await data.renderGuide();
+    assert.equal(data.guideHtml, '<p>a</p>');
+  } finally { window.GuideRender = GuideRender; }
+});
+
 // ── The layout, and where the scrollbar lives ────────────────────────────────
 //
 // Framed, this is a body inside a host's chrome, and a body scrolls inside

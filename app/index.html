@@ -5196,7 +5196,7 @@ function app(){ searchViewRedirect(); return {
     try {
       const list = await window.UserCalls.list();
       this.userCallIndex = Object.fromEntries(list.map(c => [c.id, c]));
-      this.waitingCount = window.UserCalls.atLeast(list.filter(c => c.open && c.purpose !== 'consultation').length, !!list.unread);
+      this.waitingCount = window.GH.atLeast(list.filter(c => c.open && c.purpose !== 'consultation').length, list.unread);
     }
     catch (e) {
       this.waitingCount = '?';

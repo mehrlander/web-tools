@@ -97,7 +97,8 @@ test('the kits name what they left out, a decided hold is never read as open, an
   over(logged, {});
   assert.equal((await window.DocReleases.list())[0].open, false);
   for (const [files, refused, why] of [[logged, { 'doc-holds/aaaa1111-one.decisions.jsonl': LIMIT() }, '403: API rate limit exceeded'],
-    [{ ...logged, 'doc-holds/aaaa1111-one.decisions.jsonl': '<html>' }, {}, 'the decision log is not JSON']]) {
+    [{ ...logged, 'doc-holds/aaaa1111-one.decisions.jsonl': '<html>' }, {}, 'the decision log is not JSON'],
+    [{ ...logged, 'doc-holds/aaaa1111-one.decisions.jsonl': '{"answer":"sent back"}\n' + decided.slice(0, 40) }, {}, 'the decision log is not JSON']]) {
     over(files, refused);
     assert.deepEqual(ids(await window.DocReleases.list()), { read: [], unread: ['aaaa1111-one: ' + why] });
   }
@@ -113,6 +114,8 @@ test('the kits name what they left out, a decided hold is never read as open, an
   over(seven, { 'propositions/7.decisions.jsonl': LIMIT() });
   assert.deepEqual(ids(await window.DocReleases.list()), { read: ['aaaa1111-one'], unread: ['7: 403: API rate limit exceeded'] });
   assert.deepEqual(ids(await window.Matters.list()), { read: ['m-one'], unread: ['7: 403: API rate limit exceeded'] });
+  over({ ...seven, 'propositions/7.decisions.jsonl': '{"answer":"sent back","document":1,"draft":1}\n' + decided.slice(0, 40) }, {});
+  assert.deepEqual(ids(await window.DocReleases.list()), { read: ['aaaa1111-one'], unread: ['7: the decision log is not JSON'] });
   over({ ...seven, 'propositions/7.json': '{"n":7' }, {});
   await assert.rejects(async () => window.Propositions.one('7'), /^Error: 7 could not be read: /);
 });
@@ -162,6 +165,11 @@ test('the Matters tab names the record that did not read, and its counts are not
   const held = await matters(TWO, { 'doc-holds/aaaa1111-two.json': LIMIT() });
   assert.match(held.sees, /1 record could not be read: aaaa1111-two/);
   assert.deepEqual(held.heads, ['2'], 'every matter was read');
+  const PAIRS = window.Matters.PAIRS_CSV;
+  assert.doesNotMatch((await matters({ ...ONE, [PAIRS]: 'id,primary,pairs\n' })).sees, /could not be read/);
+  const marks = await matters(ONE, { [PAIRS]: LIMIT(), 'docs/doc-versions.csv': LIMIT() });
+  assert.match(marks.sees, /2 records could not be read: matter-pairs-2026-12-23.csv, doc-versions.csv/, 'a matter without its marks says why');
+  assert.deepEqual(marks.heads, ['1'], 'the matters themselves were read');
   const none = await matters(ONE, { 'matters/m-one.json': LIMIT() });
   assert.match(none.sees, /1 record could not be read: m-one/);
   assert.doesNotMatch(none.sees, /No matter is open/);
