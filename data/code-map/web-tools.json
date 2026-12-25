@@ -1899,17 +1899,17 @@
    "path": "lib/alpineComponents/map-peeves.js",
    "layer": "component",
    "family": "alpineComponents/map-peeves",
-   "lines": 251,
-   "bytes": 15890,
+   "lines": 252,
+   "bytes": 16051,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 15051,
-     "gz": 4878
+     "raw": 15104,
+     "gz": 4892
     },
     "lib": {
-     "raw": 15051,
-     "gz": 4878
+     "raw": 15104,
+     "gz": 4892
     }
    },
    "reads": [
@@ -2080,17 +2080,17 @@
    "path": "lib/alpineComponents/map-skills.js",
    "layer": "component",
    "family": "alpineComponents/map-skills",
-   "lines": 1292,
-   "bytes": 91439,
+   "lines": 1297,
+   "bytes": 91834,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 76936,
-     "gz": 19620
+     "raw": 77231,
+     "gz": 19704
     },
     "lib": {
-     "raw": 76936,
-     "gz": 19620
+     "raw": 77231,
+     "gz": 19704
     }
    },
    "reads": [

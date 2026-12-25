@@ -24687,7 +24687,9 @@
 "registry calls that count an order of magnitude, so the picture is",
 "for which areas draw the most correction, not for close comparison.",
 "The list below runs in the same order, so a segment is its row."
-],[],[]]
+],[],[]],
+
+["comment","A row the search hides has no card to go to until the strip is drawn again, on the peeve named here.",[],[]]
 ]],
 ["lib/alpineComponents/map-policy.js",[
 ["header",[
@@ -26016,6 +26018,8 @@
 ],[],[]],
 
 ["comment","Not a count of calls: read by the default skill, and no session loads it.",[],[]],
+
+["comment","A subject picked hides the rest of the rows. The strip is then drawn again, on the skill named here.",[],[]],
 
 ["comment",[
 "The counter counts what the headline counts: the retired skills, last in",
@@ -137534,6 +137538,8 @@
 
 ["comment","The deck on top: its head, then the words of the card it shows.",[],[]],
 
+["comment","The chart holds every peeve, so a tap reaches one the search hides.",[],[]],
+
 ["comment","The lanes in the order given, and only a link past the seed one stands between two of them.",[],[]],
 
 ["comment","own way: a step off the path is dimmed, and nothing else on the row says so.",[],[]]
@@ -137548,6 +137554,8 @@
 ["comment","Where the skill's page runs: its card in the strip, or the one full screen.",[],[]],
 
 ["comment","A strip still taking its place scrolls, and a scroll closes the panel.",[],[]],
+
+["comment","The squares of the other subjects are dimmed, and their cards still open.",[],[]],
 
 ["comment","A skill's line, from its name to its total, and the names in the order drawn.",[],[]],
 
