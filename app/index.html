@@ -2846,9 +2846,7 @@ function loadMarked(){
 // its README is content nobody vetted, landing by x-html on an origin whose
 // localStorage holds a GitHub token. Without the sanitizer it renders as text.
 function mdHtml(src){
-  const clean = window.DOMPurify && (h => window.DOMPurify.sanitize(h));
-  if (!clean) return '<pre>' + String(src).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</pre>';
-  return window.mdDoc ? window.mdDoc.html(src, { proseClass: '', sanitize: clean }) : clean(window.marked.parse(src));
+  return window.mdDoc && window.markdownHtml.ready() ? window.mdDoc.html(src, { proseClass: '' }) : window.markdownHtml(src);
 }
 
 // ── Shell: repo context + view state. The header carries the app-level nav,
