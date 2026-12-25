@@ -26,7 +26,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'acorn';
-import { JSDOM } from 'jsdom';
+import { makeWindow } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 const DIRS = ['lib', 'lib/kits', 'lib/alpineComponents'];
@@ -165,7 +165,7 @@ const PAGE = new Set(`
 // which may be one button deep in one mode.
 test('every name a lib file reads is declared around it, or is the page\'s', () => {
   const src = new Map(files.map((rel) => [rel, readFileSync(path.join(repoRoot, rel), 'utf8')]));
-  const known = new Set([...PAGE, ...Object.getOwnPropertyNames(globalThis), ...Object.getOwnPropertyNames(new JSDOM('').window)]);
+  const known = new Set([...PAGE, ...Object.getOwnPropertyNames(globalThis), ...Object.getOwnPropertyNames(makeWindow().window)]);
   for (const s of src.values()) for (const m of s.matchAll(/\b(?:window|globalThis|self)\.([A-Za-z_$][\w$]*)\s*(?:\?\?=|\|\|=|=(?!=))/g)) known.add(m[1]);
   const lost = [];
   for (const [rel, s] of src) {

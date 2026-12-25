@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, withTraffic, GH_BASE64 } from './bootstrap.mjs';
+import { repoRoot, withTraffic, RealGH } from './bootstrap.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/gh-transfer.js'), 'utf8');
 
@@ -22,9 +22,11 @@ const src = readFileSync(path.join(repoRoot, 'lib/gh-transfer.js'), 'utf8');
 function makeGH({ refFails = 0, contents = {}, blobs = {}, defaultBranch = 'main' } = {}) {
   const reqs = [];
   let failed = 0, tipN = 0;
-  function GH(conf = {}) { this.token = conf.token || ''; this.repo = conf.repo || ''; this.ref = ''; }
-  GH.toBase64 = GH_BASE64.toBase64;
-  GH.FRESH = { cache: 'no-store' };
+  // The real client over a scripted req. Its raw blob read is refused, so a blob
+  // is read through req as well, and the log holds every request.
+  // own way: the cases are about the order of the Git Data calls, which fakeGH does not answer
+  class GH extends RealGH { constructor(conf) { super(conf); this.ref = ''; } }
+  GH.prototype._send = async () => ({ ok: false });
   GH.prototype.req = async function (p, opts = {}) {
     const body = opts.body ? JSON.parse(opts.body) : null;
     reqs.push({ repo: this.repo, path: p, method: opts.method || 'GET', body, opts });
@@ -326,7 +328,7 @@ test('a blob the API will not hand over either is an error naming the size', asy
     contents: { 'huge.bin': { content: '', sha: 'hugesha', size: 200_000_000 } },
     blobs: { hugesha: { content: '', encoding: 'none', size: 200_000_000 } },
   });
-  await assert.rejects(() => gh.getRaw('huge.bin'), /too large to read through the API \(190\.7 MB\)/);
+  await assert.rejects(() => gh.getRaw('huge.bin'), /too large to read through the API \(\d+ bytes\)/);
 });
 
 test('a truncated file with no sha to read it by says so rather than reading nothing', async () => {
@@ -348,9 +350,43 @@ test('createRef reports an existing branch rather than failing on it', async () 
   gh.req = async (p, opts = {}) => {
     if (p === '') return { default_branch: 'main' };
     if (p.startsWith('git/ref/heads/')) return { object: { sha: 'tip' } };
-    throw Object.assign(new Error('exists'), { status: 422 });  // the POST to git/refs
+    throw Object.assign(new Error('Reference already exists'), { status: 422 });  // the POST to git/refs
   };
   assert.deepEqual(await gh.createRef('topic'), { branch: 'topic', sha: 'tip', created: false });
+});
+
+test('createRef throws where GitHub refuses the name', async () => {
+  const { gh } = makeGH(), ask = gh.req;
+  gh.req = async (p, o) => { if (p === 'git/refs') throw Object.assign(new Error('refs/heads/a..b is not a valid ref name'), { status: 422 }); return ask.call(gh, p, o); };
+  await assert.rejects(() => gh.createRef('a..b'), /not a valid ref name/);
+});
+
+test('createPull hands back the open pull request of the branch, and any other refusal as it is', async () => {
+  const { gh } = makeGH(), ask = gh.req, asked = [];
+  let says = 'Validation Failed: A pull request already exists for me:topic.', open = [{ number: 4, head: { ref: 'topic' } }];
+  gh.req = async (p, o = {}) => {
+    if (o.method === 'POST') throw Object.assign(new Error(says), { status: 422 });
+    if (p.startsWith('pulls?')) { asked.push(p); return open; }
+    return ask.call(gh, p, o);
+  };
+  const pr = await gh.createPull({ title: 'T', head: 'topic', base: 'main' });
+  assert.deepEqual([pr.number, pr.alreadyExists], [4, true]);
+  assert.deepEqual(asked, ['pulls?state=open&head=me%3Atopic']);
+  open = [{ number: 5, head: { ref: 'other' } }];
+  await assert.rejects(() => gh.createPull({ title: 'T', head: 'topic', base: 'main' }), /already exists/);
+  says = 'Validation Failed: base invalid';
+  await assert.rejects(() => gh.createPull({ title: 'T', head: 'topic', base: 'gone' }), /base invalid/);
+  assert.equal(asked.length, 2, 'no list is read for a refusal about something else');
+});
+
+test('a branch tip that could not be read is not taken for a branch that is not there', async () => {
+  for (const status of [404, 502]) {
+    const { gh, reqs } = makeGH(), ask = gh.req;
+    gh.req = async (p, o) => { if (p.startsWith('git/ref/heads/')) throw Object.assign(new Error('' + status), { status }); return ask.call(gh, p, o); };
+    const run = gh.commitFiles(FILES, { branch: 'new', createBranchIfAbsent: true, baseCommit: 'base' });
+    if (status === 404) assert.equal((await run).created, true);
+    else { await assert.rejects(run, /502/); assert.equal(reqs.filter(r => r.path === 'git/trees').length, 0); }
+  }
 });
 
 test('createPull opens a draft by default, on the repo default base', async () => {

@@ -252,7 +252,7 @@ test('lookup failure retains an app-wide submission across reload for retry or r
   assert.equal(first.browserStore.stage[0].text, submitted);
   assert.equal(first.browserStore.stageFocus, 'local:1', 'failed lookup opens the retained copy');
   assert.equal(first.shell.view, 'stage');
-  assert.ok(first.toasts.some(t => /unfinished submissions/.test(t.msg || t[1] || '')));
+  assert.ok(first.toasts.some(t => /The text is on the Stage\. /.test(t.msg || t[1] || '')));
   const second = harness(first.storage);
   const retained = (await second.win.FileCorrespondence.pending(target.repo))[0];
   const result = await second.win.FileCorrespondence.retry(retained, form);
