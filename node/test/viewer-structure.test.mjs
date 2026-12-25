@@ -78,7 +78,7 @@ const open = async () => {
 const segment = (id) => one(`[data-seg="${id}"]`).click();
 const details = (id) => one(`[data-dt="${id}"]`).click();
 const listed = (name) => [...v.el.querySelectorAll('[data-ov-row]')].find((r) => r.dataset.ovId === name);
-const tick = (name) => listed(name).querySelector('[data-ov-icon]').click();
+const check = (name) => listed(name).querySelector('[data-ov-icon]').click();
 const roster = () => Object.fromEntries([...xs('ex-roster').children].map((line) => [line.children[0].textContent, text(line.children[1])]));
 const built = () => until(() => !xs('ex-save').disabled, 'the extract');
 const change = (el, value) => { el.value = value; el.dispatchEvent(new window.Event('change')); };
@@ -106,7 +106,7 @@ test('a tap or an arrow reads another sheet, and a link inside one goes to the s
 
 test('a ticked sheet goes into the extract with the names it carries, and the JSON shown is the one saved', async () => {
   const saved = [];
-  tick('Summary'); await built();
+  check('Summary'); await built();
   assert.match(roster().in, /^Summary/);
   assert.equal(roster().names, 'Marta Ruiz');
   assert.match(text(xs('ex-fig')), /^1 item · 3 rows · .* · link /);
@@ -121,7 +121,7 @@ test('a ticked sheet goes into the extract with the names it carries, and the JS
   assert.deepEqual(JSON.parse(JSON.stringify(saved[0][1])), shown);
   assert.match(xs('ex-preview-json').textContent, /Marta Ruiz/);
   assert.match(JSON.stringify(shown), /me\/books/, 'the extract says where the workbook is');
-  tick('Summary');
+  check('Summary');
   assert.equal(xs('ex-save').disabled, true, 'an emptied pick leaves nothing to save');
 });
 
@@ -203,7 +203,7 @@ test('a repository that asks for the workbook gets it on the stage, and a sheet 
     await built();
     assert.equal(xs('ex-stage').disabled, true);
     assert.match(text(xs('ex-reception')), /^Budget plan me\/plan .*→ me\/plan:in\/FY26-plan\//);
-    tick('Summary');
+    check('Summary');
     await until(() => !xs('ex-stage').disabled, 'the stage button');
     xs('ex-stage').click();
     assert.deepEqual(aims, ['me/plan:in/FY26-plan']);
@@ -218,7 +218,7 @@ test('with no stage on the page the extract is saved, and the header says so', a
   const saved = [];
   window.io.saveJson = (data, name) => saved.push(name);
   try {
-    await open(); tick('Summary');
+    await open(); check('Summary');
     await until(() => !xs('ex-stage').disabled, 'the stage button');
     xs('ex-stage').click();
     await until(() => /No stage on this page/.test(v.data.stats), 'the header');
