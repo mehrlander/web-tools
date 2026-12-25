@@ -2104,7 +2104,7 @@
             text: this.text, interim: this.interim,
             range: this.d ? this.d.range : null, armed: this.pinned ? this.armed : null,
             overlay: this.$refs.layer, handles: !this.precise && !this.edit && !this.mover && !this.native, reach: 0,
-            base: this.fileBase, marks: false, track: this.showMarks, cardActions: this.CARD_ACTIONS,
+            base: this.fileBase, track: this.showMarks, cardActions: this.CARD_ACTIONS,
             raw: this.rawCards && this.showMarks,
             // Block by block even with nothing changed, so the block under the
             // caret can be marked and noted (markBlock).
@@ -4000,17 +4000,6 @@
         try { document.getSelection().removeAllRanges(); } catch {}
         this.paint();
       },
-      // A removal's wedge was tapped: the same undo pill as a struck word.
-      delTap(e) {
-        const w = e.target?.closest?.('[data-md-del]');
-        if (!w) return;
-        e.preventDefault(); e.stopPropagation();
-        const d = window.MdSurface.removals(this.$refs.md)[+w.getAttribute('data-md-del')];
-        if (!d) return;
-        const [a, b] = d.with || [d.at, d.at];
-        this.showWordPop(d.text, a, b, w.getBoundingClientRect());
-      },
-
       // ── Formatting, file mode ─────────────────────────────────────────
       // Each is ONE write to the buffer, so one undo takes it back, and each
       // leaves the words it acted on selected, so a second tap undoes it or the
@@ -4733,7 +4722,7 @@
        The LAYER is the handles' home: outside the scroll box and unclipped,
        so a pin may hang above the first line rather than being cut in half. -->
   <div class="grow min-h-0 relative touch-manipulation flex" x-ref="layer"
-       @pointerdown="pinDown($event)" @click="delTap($event)" data-no-swipe>
+       @pointerdown="pinDown($event)" data-no-swipe>
 
     <div class="relative grow min-w-0">
       <!-- ALWAYS RENDERED, hidden by opacity rather than by `x-show`, and the
@@ -4802,8 +4791,6 @@
                 @compositionstart="composing = true" @compositionend="composing = false; sinkInput()"
                 @blur="if (typing) stopTyping()"></textarea>
 
-      <!-- A REMOVAL, SHOWN AGAIN. The marks can only point at where words went,
-           since the buffer no longer holds them; this is where they are read. -->
       <!-- A card's Info, as the house panel-tip (see openCardInfo): the note
            and nothing else: the reader's own note. The change itself is read in the card, and as
            markdown on Raw · changes; until 2026-10-04 the lines were drawn

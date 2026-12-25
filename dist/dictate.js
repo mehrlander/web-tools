@@ -8848,13 +8848,19 @@ return (async () => {\n\
     } };\n\
   }\n\
 \n\
+  // The platform's own caret under a client point, { node, off }, by whichever of\n\
+  // its two calls the browser has; a null node where there is none.\n\
+  function caretFrom(doc, x, y) {\n\
+    if (doc.caretRangeFromPoint) { const r = doc.caretRangeFromPoint(x, y); return { node: r && r.startContainer, off: r ? r.startOffset : 0 }; }\n\
+    const p = doc.caretPositionFromPoint?.(x, y);\n\
+    return { node: p ? p.offsetNode : null, off: p ? p.offset : 0 };\n\
+  }\n\
+\n\
   // The document offset under a client point, or null where the point is not\n\
   // over mapped text. One rule for both views: Source stamps one span per unit,\n\
   // Read stamps one per text node, and both answer to data-src.\n\
   function offsetAt(doc, x, y) {\n\
-    let node = null, off = 0;\n\
-    if (doc.caretRangeFromPoint) { const r = doc.caretRangeFromPoint(x, y); if (r) { node = r.startContainer; off = r.startOffset; } }\n\
-    else if (doc.caretPositionFromPoint) { const p = doc.caretPositionFromPoint(x, y); if (p) { node = p.offsetNode; off = p.offset; } }\n\
+    const { node, off } = caretFrom(doc, x, y);\n\
     if (!node || node.nodeType !== 3) return null;\n\
     const span = node.parentElement?.closest('[data-src]');\n\
     if (!span || span.firstChild !== node || span.dataset.atomic) return null;\n\
@@ -8876,7 +8882,7 @@ return (async () => {\n\
 \n\
   window.Standoff = { check, ops, apply, serialize, saveTarget, describe, isSha,\n\
                       materialize,\n\
-                      mapText, offsetAt, nodeAt, kindOf,\n\
+                      mapText, caretFrom, offsetAt, nodeAt, kindOf,\n\
                       adopt, emit, emitPatch };\n\
 })();\n\
 ",
@@ -8901,16 +8907,11 @@ return (async () => {\n\
 //   MdSurface.step(host, i, dir)     -> the offset one arrow key away, markup skipped\n\
 //   MdSurface.hitsText(host, x, y)   -> is the point on rendered text\n\
 //   MdSurface.tidy / backspace / enter  the rules for typing into the render\n\
-//   MdSurface.changes(base, text)    what the marks draw: inserted runs, removals\n\
+//   MdSurface.changes(base, text)    inserted runs and removals, as offsets into text\n\
 //   MdSurface.patch(path, base, text)  the edit as a unified diff git applies\n\
 //   MdSurface.units(host) / unitsOf(base, text)\n\
 //                                    every block on screen, unchanged or a card,\n\
 //                                    with its span in the base and in the text\n\
-//\n\
-// With `marks` and a `base`, paint also marks what changed since the base: a\n\
-// green wash on inserted words, a red wedge where words were removed (it takes\n\
-// taps, and carries data-md-del, the removal's index), and a bar in the margin\n\
-// beside each changed block, green when the block is new and amber otherwise.\n\
 //\n\
 // THE MAP IS Standoff.mapText (kits/standoff.js), which pages/audit-render.html\n\
 // settled: rendered text is a subsequence of the source, so each text node is\n\
@@ -9252,6 +9253,11 @@ return (async () => {\n\
     }\n\
     return out;\n\
   };\n\
+  // Marking a card's changes. Where it fails the card still shows its words, and\n\
+  // the reason is kept with the page's notes.\n\
+  const marked = (draw) => {\n\
+    try { draw(); } catch (e) { window.__note?.(e, { where: 'kits/md-surface.js', why: 'A card shows its words without all its marks' }); }\n\
+  };\n\
   const renderTracked = (host, text, base, actions) => {\n\
     const doc = host.ownerDocument;\n\
     const readings = host.__readings || (host.__readings = {});\n\
@@ -9376,7 +9382,7 @@ return (async () => {\n\
       const newHtml = nws.map(htmlOf), newTexts = newHtml.map(plain);\n\
       let B = { closed: [], opened: [] };\n\
       if (olds.length && nws.length) {\n\
-        try { B = breaksOf(olds.map((e) => textOf(e.old)), newTexts); } catch {}\n\
+        marked(() => { B = breaksOf(olds.map((e) => textOf(e.old)), newTexts); });\n\
       }\n\
       for (const m of modes) {\n\
         const live = m === mode;\n\
@@ -9390,14 +9396,14 @@ return (async () => {\n\
             body.innerHTML = blockHtml(e.old, base, e.oldRange && e.oldRange.start);\n\
             return body;\n\
           });\n\
-          for (const { ok, on } of B.opened) { try { seamAt(bodies[ok], on, 'opened'); } catch {} }\n\
+          for (const { ok, on } of B.opened) marked(() => seamAt(bodies[ok], on, 'opened'));\n\
           layer.dataset.mdGhost = '';\n\
           layer.classList.add('opacity-70');\n\
         } else if (m === 'new') {\n\
           nws.forEach((e, k) => {\n\
             const body = layer.appendChild(doc.createElement('div'));\n\
             body.innerHTML = newHtml[k];\n\
-            for (const c of B.closed) if (c.k === k) { try { seamAt(body, c.n + 1); } catch {} }\n\
+            for (const c of B.closed) if (c.k === k) marked(() => seamAt(body, c.n + 1));\n\
             if (live) map(body, text, e.newRange.start, '[data-md-ui]');\n\
           });\n\
         } else if (!nws.length) {\n\
@@ -9421,8 +9427,8 @@ return (async () => {\n\
             return body;\n\
           });\n\
           const was = olds.map((e) => e.old).join('\\n\\n');\n\
-          try { window.mdDiff.mark(layer, window.mdDiff.runs(was ? textOf(was) : '', layer.textContent)); } catch {}\n\
-          for (const c of B.closed) { try { seamAt(bodies[c.k], c.n + 1, 'closed'); } catch {} }\n\
+          marked(() => window.mdDiff.mark(layer, window.mdDiff.runs(was ? textOf(was) : '', layer.textContent)));\n\
+          for (const c of B.closed) marked(() => seamAt(bodies[c.k], c.n + 1, 'closed'));\n\
           if (live) bodies.forEach((body, k) => map(body, text, nws[k].newRange.start, 'del, [data-md-ui]'));\n\
         }\n\
       }\n\
@@ -9636,81 +9642,6 @@ return (async () => {\n\
     }\n\
     return { ins, del };\n\
   };\n\
-  const changesFor = (host, base, text) => {\n\
-    if (host.__chgText !== text || host.__chgBase !== base) {\n\
-      host.__chg = changes(base, text);\n\
-      host.__chgText = text; host.__chgBase = base;\n\
-    }\n\
-    return host.__chg;\n\
-  };\n\
-\n\
-  // The block an offset sits in: the nearest paragraph, item, heading, cell,\n\
-  // quote or code block, which is the unit a change bar marks.\n\
-  const BLOCK = 'p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, td, th, dt, dd';\n\
-  const blockAt = (host, at) => {\n\
-    const p = pointAt(host, at);\n\
-    const el = p && p.node.parentElement && p.node.parentElement.closest(BLOCK);\n\
-    return el && host.contains(el) ? el : null;\n\
-  };\n\
-\n\
-  // The three marks, drawn into the overlay under the caret and the selection.\n\
-  // Colours are the theme's, at the weights kits/md-diff.js uses for the same\n\
-  // meaning, so the Changes view and these read as one vocabulary.\n\
-  const INS = 'color-mix(in oklab, var(--color-success, #16a34a) 22%, transparent)';\n\
-  const DEL = 'var(--color-error, #dc2626)';\n\
-  const NEW = 'var(--color-success, #16a34a)';\n\
-  const MOD = 'var(--color-warning, #d97706)';\n\
-  const paintMarks = (host, chg, mk, at, visible, lb, box) => {\n\
-    // Only the changes on screen are measured: the source window between the\n\
-    // top and bottom of the scroll box, with a margin for a block that starts\n\
-    // above the fold.\n\
-    const top = offsetAt(host, box.left + 24, box.top + 4);\n\
-    const bot = offsetAt(host, box.right - 24, box.bottom - 4);\n\
-    const vs = (top ?? 0) - 400, ve = (bot ?? host.__mdText.length) + 400;\n\
-    chg = { ins: chg.ins.filter(([a, b]) => b >= vs && a <= ve), del: chg.del.filter((d) => d.at >= vs && d.at <= ve) };\n\
-    for (const [a, b] of chg.ins) {\n\
-      if (!host.__mdText.slice(a, b).trim()) continue;\n\
-      for (const x of rangeRects(host, a, b)) {\n\
-        if (!visible(x)) continue;\n\
-        mk('ins', at(x) + 'width:' + Math.round(x.width) + 'px;height:' + Math.round(x.height) + 'px;'\n\
-          + 'background:' + INS + ';border-radius:2px;');\n\
-      }\n\
-    }\n\
-    // A block is NEW when nothing in it predates the edit, CHANGED otherwise.\n\
-    const blocks = new Map();\n\
-    const note = (el, fresh) => { if (el) blocks.set(el, (blocks.get(el) ?? true) && fresh); };\n\
-    for (const [a, b] of chg.ins) {\n\
-      const el = blockAt(host, a);\n\
-      if (!el) continue;\n\
-      const own = [...el.querySelectorAll('[data-src]')];\n\
-      const fresh = own.every((sp) => { const s0 = +sp.dataset.src, s1 = s0 + sp.firstChild.length;\n\
-        return !sp.textContent.trim() || chg.ins.some(([x, y]) => x <= s0 && s1 <= y); });\n\
-      note(el, fresh);\n\
-      const tail = blockAt(host, Math.max(a, b - 1));\n\
-      if (tail && tail !== el) note(tail, false);\n\
-    }\n\
-    const all = host.__chg ? host.__chg.del : chg.del;\n\
-    chg.del.forEach((d) => {\n\
-      const i = all.indexOf(d);\n\
-      note(blockAt(host, d.at), false);\n\
-      const c = caretRect(host, d.at);\n\
-      if (!c || !visible(c)) return;\n\
-      // The wedge takes taps, which is how the removed words are seen again.\n\
-      const w = mk('del', 'left:' + Math.round(c.left - lb.left - 7) + 'px;top:' + Math.round(c.top - lb.top - 3) + 'px;'\n\
-        + 'width:14px;height:' + Math.round(c.height + 6) + 'px;pointer-events:auto;cursor:pointer;z-index:2;');\n\
-      w.setAttribute('data-md-del', i);\n\
-      w.setAttribute('data-title-tip', 'Removed: ' + d.text.trim().slice(0, 80));\n\
-      w.innerHTML = '<div style=\"position:absolute;left:6px;top:3px;width:2px;bottom:3px;background:' + DEL + ';border-radius:1px\"></div>'\n\
-        + '<div style=\"position:absolute;left:3px;top:0;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid ' + DEL + '\"></div>';\n\
-    });\n\
-    for (const [el, fresh] of blocks) {\n\
-      const x = el.getBoundingClientRect();\n\
-      if (!visible(x)) continue;\n\
-      mk('bar', 'left:' + Math.round(box.left - lb.left + 4) + 'px;top:' + Math.round(x.top - lb.top) + 'px;'\n\
-        + 'width:3px;height:' + Math.round(x.height) + 'px;border-radius:2px;background:' + (fresh ? NEW : MOD) + ';');\n\
-    }\n\
-  };\n\
-\n\
   const paint = (host, o = {}) => {\n\
     const doc = host.ownerDocument;\n\
     const text = o.text || '';\n\
@@ -9756,8 +9687,6 @@ return (async () => {\n\
       return n;\n\
     };\n\
     const at = (x) => 'left:' + Math.round(x.left - lb.left) + 'px;top:' + Math.round(x.top - lb.top) + 'px;';\n\
-\n\
-    if (o.marks) paintMarks(host, changesFor(host, o.base, text), mk, at, visible, lb, box);\n\
 \n\
     // `selection: false` leaves the range to the platform's own highlight.\n\
     const sel = r && r.start !== r.end && o.selection !== false ? rangeRects(host, r.start, r.end) : [];\n\
@@ -9824,10 +9753,7 @@ return (async () => {\n\
   // outside the map (an unfindable run, a table's padding) resolves to the end\n\
   // of the nearest stamped text before it, never to the top of the document.\n\
   const offsetAt = (host, x, y) => {\n\
-    const doc = host.ownerDocument;\n\
-    let node = null, off = 0;\n\
-    if (doc.caretRangeFromPoint) { const r = doc.caretRangeFromPoint(x, y); if (r) { node = r.startContainer; off = r.startOffset; } }\n\
-    else if (doc.caretPositionFromPoint) { const p = doc.caretPositionFromPoint(x, y); if (p) { node = p.offsetNode; off = p.offset; } }\n\
+    let { node, off } = window.Standoff.caretFrom(host.ownerDocument, x, y);\n\
     if (!node || !host.contains(node)) return null;\n\
     if (node.nodeType === 3) {\n\
       const sp = node.parentElement && node.parentElement.closest('[data-src]');\n\
@@ -9886,9 +9812,7 @@ return (async () => {\n\
   // platform's nearest caret position is checked against its own text's boxes,\n\
   // widened to the line so the leading between two lines still counts.\n\
   const hitsText = (host, x, y) => {\n\
-    const doc = host.ownerDocument;\n\
-    const r = doc.caretRangeFromPoint ? doc.caretRangeFromPoint(x, y) : null;\n\
-    const node = r ? r.startContainer : null;\n\
+    const doc = host.ownerDocument, { node } = window.Standoff.caretFrom(doc, x, y);\n\
     if (!node || node.nodeType !== 3 || !host.contains(node)) return false;\n\
     const el = node.parentElement;\n\
     const lead = parseFloat(getComputedStyle(el).lineHeight) || 0;\n\
@@ -9927,24 +9851,48 @@ return (async () => {\n\
   };\n\
 \n\
   // The block marker a line opens with, if any: a heading's hashes, a list\n\
-  // bullet or number, a quote.\n\
+  // bullet or number, a quote. `kind` is 'fence' for a line of a code block, its\n\
+  // closing fence included, and 'table' for a row; code has no marker.\n\
   const MARKER = /^(\\s*)(#{1,6}\\s+|[-*+]\\s+|\\d{1,9}[.)]\\s+|>\\s?)/;\n\
   const lineAt = (text, c) => {\n\
     const ls = text.lastIndexOf('\\n', c - 1) + 1;\n\
     let le = text.indexOf('\\n', c);\n\
     if (le < 0) le = text.length;\n\
-    const m = MARKER.exec(text.slice(ls, le));\n\
-    return { ls, le, line: text.slice(ls, le), marker: m ? m[0] : '', indent: m ? m[1] : '' };\n\
+    const line = text.slice(ls, le), kind = fenceAt(text, ls) ? 'fence' : rowAt(text, ls, le) ? 'table' : '';\n\
+    const m = kind === 'fence' ? null : MARKER.exec(line);\n\
+    return { ls, le, line, kind, marker: m ? m[0] : '', indent: m ? m[1] : '' };\n\
+  };\n\
+  const FENCE = /^[ \\t]*(?:>[ \\t]?|[-*+][ \\t]+|\\d{1,9}[.)][ \\t]+)*(`{3,}|~{3,})(.*)$/;\n\
+  // The fence open where a line starts, '' for none.\n\
+  const fenceAt = (text, ls) => {\n\
+    let open = '';\n\
+    for (const l of text.slice(0, ls).split('\\n').slice(0, -1)) {\n\
+      const f = FENCE.exec(l);\n\
+      if (!f) continue;\n\
+      if (!open) open = f[1];\n\
+      else if (f[1][0] === open[0] && f[1].length >= open.length && !f[2].trim()) open = '';\n\
+    }\n\
+    return open;\n\
+  };\n\
+  // A row belongs to a table when a delimiter row stands in the same block.\n\
+  const DELIM = /^ {0,3}\\|?[ \\t]*:?-+:?[ \\t]*(?:\\|[ \\t]*:?-+:?[ \\t]*)*\\|?[ \\t]*$/;\n\
+  const rowAt = (text, ls, le) => {\n\
+    if (!text.slice(ls, le).includes('|')) return false;\n\
+    const a = text.lastIndexOf('\\n\\n', ls), b = text.indexOf('\\n\\n', le);\n\
+    return text.slice(a < 0 ? 0 : a + 2, b < 0 ? text.length : b).split('\\n').some((l) => l.includes('|') && DELIM.test(l));\n\
   };\n\
 \n\
   // Backspace at the start of a line's CONTENT. A marked line (heading, item,\n\
   // quote) loses its marker and becomes a paragraph, the block version of the\n\
   // wrapper rule; an unmarked one joins the block before it, through however\n\
-  // many blank lines stood between, with one space where the break was: the\n\
-  // words either side were never one word, and gluing them (\"end.Start\") was\n\
-  // what this did until 2026-09-27.\n\
+  // many blank lines stood between, with one space where the break was, since\n\
+  // the words either side were never one word. A line of code joins the line\n\
+  // above as it is, unless that is the opening fence. At the start of a table's\n\
+  // cell nothing happens: a pipe taken there breaks the table.\n\
   const backspace = (text, c) => {\n\
-    const L = lineAt(text, c);\n\
+    const L = lineAt(text, c), still = { text, caret: c };\n\
+    if (L.kind === 'fence') return c > L.ls ? null : fenceAt(text, lineAt(text, c - 1).ls) ? { text: text.slice(0, c - 1) + text.slice(c), caret: c - 1 } : still;\n\
+    if (L.kind === 'table' && /^$|\\|[ \\t]*$/.test(text.slice(L.ls, c))) return still;\n\
     if (L.marker && c === L.ls + L.marker.length) {\n\
       return { text: text.slice(0, L.ls) + text.slice(L.ls + L.marker.length), caret: L.ls };\n\
     }\n\
@@ -9958,10 +9906,19 @@ return (async () => {\n\
   };\n\
 \n\
   // Enter. In a list item, a new item (a number counts up); on an item with no\n\
-  // text, the list ends. Anywhere else, a new paragraph, which in markdown is a\n\
-  // blank line: a single newline would render as a space and look like nothing.\n\
+  // text, the list ends. In code, one newline. At the start of a heading, a\n\
+  // paragraph opens above it. In a table, whose rows are lines, nothing. Anywhere\n\
+  // else, a new paragraph, which in markdown is a blank line: a single newline\n\
+  // would render as a space and look like nothing.\n\
   const enter = (text, a, b = a) => {\n\
-    const L = lineAt(text, a);\n\
+    const L = lineAt(text, a), put = (ins) => ({ text: text.slice(0, a) + ins + text.slice(b), caret: a + ins.length });\n\
+    if (L.kind === 'table') return put('');\n\
+    // Past the closing fence's first character is outside the code; past the\n\
+    // opening one's is inside it.\n\
+    if (L.kind ? a === L.ls || !FENCE.test(L.line) : a > L.ls && FENCE.test(L.line)) return put('\\n');\n\
+    if (/^\\s*#/.test(L.marker) && a <= L.ls + L.marker.length) {\n\
+      return { text: text.slice(0, L.ls) + '\\n\\n' + text.slice(L.ls, a) + text.slice(b), caret: L.ls };\n\
+    }\n\
     const item = /^(\\s*)([-*+]|(\\d{1,9})([.)]))\\s+/.exec(L.line);\n\
     if (item) {\n\
       // Ended with a blank line before the caret, or the next words would be\n\
@@ -9970,10 +9927,9 @@ return (async () => {\n\
         return { text: text.slice(0, L.ls) + '\\n' + text.slice(L.le), caret: L.ls + 1 };\n\
       }\n\
       const next = item[3] ? (+item[3] + 1) + item[4] : item[2];\n\
-      const ins = '\\n' + item[1] + next + ' ';\n\
-      return { text: text.slice(0, a) + ins + text.slice(b), caret: a + ins.length };\n\
+      return put('\\n' + item[1] + next + ' ');\n\
     }\n\
-    return { text: text.slice(0, a) + '\\n\\n' + text.slice(b), caret: a + 2 };\n\
+    return put('\\n\\n');\n\
   };\n\
 \n\
   // ── The edit as a patch ─────────────────────────────────────────────────\n\
@@ -9986,9 +9942,9 @@ return (async () => {\n\
     return 'diff --git a/' + path + ' b/' + path + '\\n' + body;\n\
   };\n\
 \n\
-  const removals = (host) => (host.__chg ? host.__chg.del : []);\n\
-  // Which reading card i shows, 'inline' or 'old'; the next paint redraws it.\n\
+  // The readings card i has.\n\
   const cardModes = (host, i) => ((host.__cards || [])[i] ? modesOf(host.__cards[i]) : []);\n\
+  // The reading it shows: old, inline or new. The next paint draws it.\n\
   const setReading = (host, i, mode) => {\n\
     const modes = cardModes(host, i);\n\
     if (!modes.includes(mode)) return;\n\
@@ -10049,7 +10005,7 @@ return (async () => {\n\
     }\n\
     return out;\n\
   };\n\
-  window.MdSurface = { paint, offsetAt, offsetOf, domPoint, rects: rangeRects, hitsText, step, rectAt: caretRect, tidy, backspace, enter, lineAt, changes, removals, setReading, showReading, readingOf, cardModes, cards, units, unitsOf, blocks, seams,\n\
+  window.MdSurface = { paint, offsetAt, offsetOf, domPoint, rects: rangeRects, hitsText, step, rectAt: caretRect, tidy, backspace, enter, lineAt, changes, setReading, showReading, readingOf, cardModes, cards, units, unitsOf, blocks, seams,\n\
                        patch, _pointAt: pointAt };\n\
 })();\n\
 ",
