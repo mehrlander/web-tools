@@ -366,7 +366,7 @@ test('the sidebar and the repo menu both say the read failed, and a good read ta
   shell.view = 'docs';
   const { app, text } = await drawPart(SIDEBAR, failed);
   assert.equal(text().split(said).length - 1, 1, 'the sidebar draws it');
-  app.crumbMenu = true;
+  app.toggleCrumbMenu('', true);
   await drawn();
   assert.equal(text().split(said).length - 1, 2, 'and so does the menu');
   assert.doesNotMatch(text(), /No other repositories loaded/);

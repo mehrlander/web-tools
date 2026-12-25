@@ -70267,6 +70267,7 @@ document.addEventListener('alpine:init', function () {\n\
                 </div>`;\n\
     const dialogHtml = `\n\
         <dialog id=\"repoModal\" class=\"modal\" onclick=\"if(event.target===this)this.close()\">\n\
+          <template x-if=\"dlgSeen\">\n\
 \n\
 \n\
 \n\
@@ -70455,6 +70456,7 @@ document.addEventListener('alpine:init', function () {\n\
               </button>\n\
             </div>\n\
           </div>\n\
+          </template>\n\
         </dialog>`;\n\
     return {\n\
       description: 'Repo picker with branch/tag/SHA switching for the GitHub browser store',\n\
@@ -70523,6 +70525,7 @@ document.addEventListener('alpine:init', function () {\n\
       defaultRef: '',\n\
       refInput: '',\n\
       tab: 'info',\n\
+      dlgSeen: false,\n\
  \n\
 \n\
 \n\
@@ -70544,13 +70547,19 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
+      dlgShow() {\n\
+        this.dlgSeen = true;\n\
+        this.$nextTick(() => { try { document.getElementById('repoModal')?.showModal(); } catch {} });\n\
+      },\n\
+ \n\
+\n\
       async openDialog(repo, opts = {}) {\n\
         const target = repo || this.repo || '', dlg = this.dlg;\n\
         const n = ++opened, gone = () => n !== opened;\n\
         dlg.estate = opts.estate === true;\n\
         this.tab = opts.tab || 'info';\n\
         dlg.repo = target;\n\
-        try { document.getElementById('repoModal')?.showModal(); } catch {}\n\
+        this.dlgShow();\n\
         if (dlg.estate || !target) { dlg.loading = false; return; }\n\
         dlg.loading = true;\n\
         dlg.readErr = dlg.broken = ''; dlg.sha = dlg.repoObj = null; dlg.ref = 'main';\n\
@@ -70678,7 +70687,7 @@ document.addEventListener('alpine:init', function () {\n\
             else if (e.status === 403) toast('warning', 'GitHub rate-limited this IP — add a token', 'alert-error', 6000);\n\
             else toast('warning', 'Could not load repos: ' + (e.message || e), 'alert-error', 6000);\n\
           }\n\
-          try { document.getElementById('repoModal').showModal(); } catch {}\n\
+          this.dlgShow();\n\
           return;\n\
         }\n\
  \n\

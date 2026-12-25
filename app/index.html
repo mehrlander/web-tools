@@ -545,6 +545,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <!-- The repo switcher the crumb opens. -->
       <div x-show="crumbMenu" x-cloak x-transition.opacity.duration.120ms
            class="absolute inset-x-2 top-full z-40 mt-1 max-h-[60vh] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-xl">
+        <!-- Its rows are drawn from the first opening. -->
+        <template x-if="crumbMenuSeen">
         <div class="flex flex-col py-1">
           <!-- estateSwitcherRows: the members, plus the satellites of the
                member in view, indented under its row by the sidebar's 1 px
@@ -568,6 +570,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           </p>
           <p x-show="estateReposErr" class="px-3 py-2 text-sm text-error break-words" x-text="estateReposErr"></p>
         </div>
+        </template>
       </div>
     </div>
 
@@ -2753,9 +2756,10 @@ function app(){
   // from the sheet, since they are two presentations that can never be up at
   // once (one lives in a repo, the other in the estate list).
   crumbMenu: false,
+  crumbMenuSeen: false,
   // crumbBar owns the caret and reports the new state here, so this only has to
   // mirror it for the switcher panel's x-show.
-  toggleCrumbMenu(repo, open){ this.crumbMenu = open; },
+  toggleCrumbMenu(repo, open){ this.crumbMenu = open; if (open) this.crumbMenuSeen = true; },
   // Picking from the switcher is the whole point of that panel: change which
   // repository the trail is naming.
   pickRepo(repo){
