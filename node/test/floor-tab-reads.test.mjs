@@ -8,15 +8,15 @@
 
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, mount, readerSees, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount, readerSees, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { fakeGH, blobSha } from './fake-gh.mjs';
 import { later } from './lists-github.mjs';
 
 const { window } = makeWindow({ url: 'https://mehrlander.github.io/web-tools/app/' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/watch-feed.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
-  'lib/kits/lists.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js', 'lib/kits/search-groups.js', 'lib/kits/file-index.js',
-  'lib/kits/session-index.js', 'lib/kits/content-index.js', 'lib/kits/estate-search.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/kits/lists.js', 'lib/kits/user-calls.js', 'lib/kits/panel-tip.js', 'lib/kits/search-groups.js', 'lib/kits/file-index.js',
+  'lib/kits/session-index.js', 'lib/kits/content-index.js', ...STATE_FILES, 'lib/kits/estate-search.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
   ...['prompts', 'finds', 'questions', 'standing'].map((k) => `lib/alpineComponents/floor-${k}.js`),
 ]);
 Alpine.store('browser', { stage: [], gh: null });
@@ -28,7 +28,7 @@ const FILES = {
 };
 let host, d, done, gh;
 beforeEach(async () => {
-  window.localStorage.clear();
+  window.localStorage.clear(); forgetFiles(window);
   window.__note = () => {};
   // The folder of lists, as a later read of one asks for it.
   gh = fakeGH({ files: { ...FILES }, answers: { 'git/trees/main:lists': () => ({ tree: Object.keys(FILES).filter((p) => p.startsWith('lists/'))
@@ -50,7 +50,7 @@ test('a Finds or Sessions list that does not read says so, and shows once it doe
     ['finds', 'lists/finds.json', '[data-fab-floor-list="finds"]', /Could not read the finds: GitHub had a fault of its own \(500\)/, 'A find'],
     ['standing', 'state/sessions.json', '[data-fab-floor-standing]', /Could not read the session index: GitHub had a fault of its own \(500\)/, 'Bach'],
   ]) {
-    gh.files[path] = 500;
+    gh.files[path] = 500; window.localStorage.clear(); forgetFiles(window);   // so it is read as on a first visit
     d.openFloor(tab);
     await says(page, why);
     assert.doesNotMatch(readerSees(host.querySelector(page)), /No find is logged|No session is standing/);

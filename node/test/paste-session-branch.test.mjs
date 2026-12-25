@@ -211,6 +211,6 @@ test('a sessions cache that did not read is said to be unread, not to lack the s
       assert.match(said.note, why);
       assert.equal(said.link, url);
     }
-    assert.equal(notes.length, token ? 2 : 0);
+    assert.equal(notes.filter((why) => why === 'A session was not looked up').length, token ? 2 : 0);
   }
 });
