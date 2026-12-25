@@ -4501,7 +4501,7 @@ window.copy.legacy = copyLegacy\n\
 \n\
 \n\
 \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -4515,11 +4515,17 @@ window.copy.legacy = copyLegacy\n\
 \n\
  \n\
  \n\
+\n\
   function cellsOf(path, text) {\n\
     const tsv = /\\.tsv$/i.test(String(path || ''));\n\
     if (!tsv && !window.Csv?.parseLine) return null;\n\
-    return String(text == null ? '' : text).replace(/\\r\\n?/g, '\\n').split('\\n').filter(l => l.trim())\n\
-      .map(l => tsv ? l.split('\\t') : window.Csv.parseLine(l));\n\
+    const records = [];\n\
+    let open = false;\n\
+    for (const l of String(text == null ? '' : text).replace(/^\\uFEFF/, '').replace(/\\r\\n?/g, '\\n').split('\\n')) {\n\
+      if (open) records[records.length - 1] += '\\n' + l; else records.push(l);\n\
+      if (!tsv && l.split('\"').length % 2 === 0) open = !open;\n\
+    }\n\
+    return records.filter(l => l.trim()).map(l => tsv ? l.split('\\t') : window.Csv.parseLine(l));\n\
   }\n\
 \n\
  \n\
@@ -4554,27 +4560,13 @@ window.copy.legacy = copyLegacy\n\
       + '</div>';\n\
   }\n\
 \n\
- \n\
- \n\
+\n\
   function excerpt(text, lines = LINES) {\n\
     const all = String(text == null ? '' : text).replace(/\\r\\n?/g, '\\n').split('\\n');\n\
     while (all.length && all[all.length - 1] === '') all.pop();\n\
     const shown = all.slice(0, lines);\n\
     return { text: shown.join('\\n'), shown: shown.length, total: all.length,\n\
              truncated: all.length > shown.length };\n\
-  }\n\
-\n\
- \n\
- \n\
-  function shape(text) {\n\
-    let v;\n\
-    try { v = JSON.parse(text); } catch { return 'not valid JSON'; }\n\
-    if (Array.isArray(v)) return 'array · ' + v.length + (v.length === 1 ? ' item' : ' items');\n\
-    if (v && typeof v === 'object') {\n\
-      const k = Object.keys(v);\n\
-      return 'object · ' + k.length + (k.length === 1 ? ' key' : ' keys');\n\
-    }\n\
-    return typeof v;\n\
   }\n\
 \n\
  \n\
@@ -4668,7 +4660,6 @@ window.copy.legacy = copyLegacy\n\
  \n\
 \n\
 \n\
-\n\
   function body(path, text, as) {\n\
     const kind = as || kindOf(path);\n\
     let fields = [];\n\
@@ -4685,12 +4676,7 @@ window.copy.legacy = copyLegacy\n\
 \n\
 \n\
     const rows = kind === 'table' ? cellsOf(path, ex.text) : null;\n\
-    const notes = [];\n\
-    if (kind === 'json') notes.push(shape(text));\n\
-    if (ex.truncated) notes.push('first ' + ex.shown + ' of ' + ex.total + ' lines');\n\
-    else notes.push(ex.total + (ex.total === 1 ? ' line' : ' lines'));\n\
-    return { kind: kind === 'table' && !rows ? 'source' : kind, text: ex.text, rows, fields,\n\
-             note: notes.join(' · '), truncated: ex.truncated };\n\
+    return { kind: kind === 'table' && !rows ? 'source' : kind, text: ex.text, rows, fields, truncated: ex.truncated };\n\
   }\n\
 \n\
  \n\
@@ -4722,10 +4708,10 @@ window.copy.legacy = copyLegacy\n\
 \n\
   async function read(addr) {\n\
     const hit = cache.get(addr);\n\
-    if (hit) return hit instanceof Promise ? hit : hit;\n\
+    if (hit) return hit;\n\
     const parsed = window.RepoAddress?.parse(addr);\n\
     if (!parsed) return { err: 'not an address: ' + addr };\n\
-    const p = (async () => {\n\
+    const load = async () => {\n\
       try {\n\
 \n\
         const gh = new window.GH({ token: window.TOKEN, repo: parsed.repo, ...(parsed.ref ? { ref: parsed.ref } : {}) });\n\
@@ -4733,9 +4719,13 @@ window.copy.legacy = copyLegacy\n\
         if (typeof res.text !== 'string') throw new Error('no text (binary?)');\n\
         return { text: res.text };\n\
       } catch (e) {\n\
-        return { err: (e && e.message) || String(e) };\n\
+        window.__note?.(e, { where: 'kits/source-peek.js', why: 'The card shows no text for ' + addr });\n\
+        return { err: window.GH?.why?.(e) || (e && e.message) || String(e) };\n\
       }\n\
-    })().then(out => { cache.set(addr, out); return out; });\n\
+    };\n\
+\n\
+    const p = Promise.resolve(window.__job ? window.__job('Peek at a file', { cause: 'hover' }, load) : load())\n\
+      .then(out => { if (out.err) cache.delete(addr); else cache.set(addr, out); return out; });\n\
     cache.set(addr, p);\n\
     return p;\n\
   }\n\
@@ -4750,9 +4740,10 @@ window.copy.legacy = copyLegacy\n\
     return window.markdownHtml(text);\n\
   }\n\
 \n\
-\n\
+ \n\
 \n\
  \n\
+\n\
   let markedP = null;\n\
   const script = (src) => new Promise((res, rej) => {\n\
     const s = document.createElement('script');\n\
@@ -4763,7 +4754,7 @@ window.copy.legacy = copyLegacy\n\
   const needMarked = () => markedP ||= Promise.all([\n\
     window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
     window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]);\n\
+  ]).catch((e) => { markedP = null; window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
 \n\
 \n\
 \n\
@@ -4792,11 +4783,7 @@ window.copy.legacy = copyLegacy\n\
  \n\
  \n\
  \n\
- \n\
 \n\
-\n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -4815,31 +4802,10 @@ window.copy.legacy = copyLegacy\n\
  \n\
  \n\
   const HEAD_LINK_CLS = 'shrink-0 text-base-content/40 hover:text-primary';\n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
  \n\
   const BODY_CODE = 'm-0 px-3 py-2 font-mono text-xs leading-snug max-h-[24rem] ' +\n\
                     'overflow-auto scrollbar-thin whitespace-pre';\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
@@ -4942,9 +4908,10 @@ window.copy.legacy = copyLegacy\n\
  \n\
   function blobUrl(parsed) {\n\
     if (!parsed || !parsed.repo || !parsed.path) return '';\n\
-    return window.RepoAddress.github.blob(parsed.repo,\n\
-      parsed.ref || window.GH?.refFor?.(parsed.repo, parsed.path) || 'HEAD', parsed.path);\n\
+    return window.RepoAddress.github.blob(parsed.repo, refOf(parsed), parsed.path);\n\
   }\n\
+ \n\
+  const refOf = (at) => at.ref || window.GH?.refFor?.(at.repo, at.path) || 'HEAD';\n\
 \n\
 \n\
 \n\
@@ -4984,7 +4951,7 @@ window.copy.legacy = copyLegacy\n\
     const at = window.RepoAddress?.parse(addr);\n\
     if (!at?.repo || !window.GH || !/<img\\b/i.test(html)) return html;\n\
     const dir = String(at.path || '').split('#')[0].replace(/[^/]*$/, '');\n\
-    const base = new window.GH({ repo: at.repo }).rawUrl(dir, at.ref || 'HEAD');\n\
+    const base = new window.GH({ repo: at.repo }).rawUrl(dir, refOf(at));\n\
     const t = document.createElement('template');\n\
     t.innerHTML = html;\n\
     for (const img of t.content.querySelectorAll('img[src]')) {\n\
@@ -5095,19 +5062,16 @@ window.copy.legacy = copyLegacy\n\
     } else {\n\
       html = '<pre class=\"' + BODY_CODE + '\">' + esc(b.text) + '</pre>';\n\
     }\n\
- \n\
-\n\
- \n\
-\n\
- \n\
     paint(el, frame(addr, html));\n\
   }\n\
 \n\
   function hide(delay = 0) {\n\
     clearTimeout(openTimer);\n\
     clearTimeout(closeTimer);\n\
-    token++;\n\
+ \n\
+\n\
     const go = () => {\n\
+      token++;\n\
       dropGrid();\n\
       if (card) card.style.display = 'none';\n\
       target?.removeAttribute('aria-describedby');\n\
@@ -5124,6 +5088,8 @@ window.copy.legacy = copyLegacy\n\
     catch { return false; }\n\
   };\n\
 \n\
+  const focusVisible = (el) => { try { return el.matches(':focus-visible'); } catch { return true; } };\n\
+\n\
   const peekEl = e => e.target?.closest?.('[data-peek]') || null;\n\
 \n\
   function install() {\n\
@@ -5131,16 +5097,18 @@ window.copy.legacy = copyLegacy\n\
     install.done = true;\n\
     ensureCard();\n\
     document.addEventListener('pointerover', e => {\n\
+      if (target && !target.isConnected) hide();\n\
       const el = peekEl(e);\n\
-      if (!el || el === target || !canHover()) return;\n\
+      if (!el || !canHover()) return;\n\
       clearTimeout(openTimer);\n\
       clearTimeout(closeTimer);\n\
+      if (el === target) return;\n\
       openTimer = setTimeout(() => show(el), OPEN_MS);\n\
     });\n\
     document.addEventListener('pointerout', e => {\n\
       const el = peekEl(e);\n\
       if (!el) return;\n\
-      if (e.relatedTarget && card?.contains(e.relatedTarget)) return;\n\
+      if (e.relatedTarget && (el.contains(e.relatedTarget) || card?.contains(e.relatedTarget))) return;\n\
       hide(CLOSE_MS);\n\
     });\n\
 \n\
@@ -5152,10 +5120,11 @@ window.copy.legacy = copyLegacy\n\
 \n\
     document.addEventListener('focusin', e => {\n\
       const el = peekEl(e);\n\
-      if (el) show(el);\n\
+      if (el) { if (focusVisible(el)) show(el); }\n\
       else if (target && !card?.contains(e.target)) hide();\n\
     });\n\
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && target) hide(); });\n\
+\n\
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && target) { e.stopPropagation(); hide(); } }, true);\n\
 \n\
 \n\
 \n\
@@ -5171,7 +5140,7 @@ window.copy.legacy = copyLegacy\n\
     install, seed, cached, addr: addrOf, read,\n\
 \n\
 \n\
-    kindOf, excerpt, shape, jsonText, fenceFrontmatter, splitFrontmatter, metaHtml, body, tableHtml, cellsOf, gridOf, colsHtml, sizeText, imageHtml, blobUrl, frame, markdownHtml, LINES,\n\
+    kindOf, excerpt, jsonText, fenceFrontmatter, splitFrontmatter, metaHtml, body, tableHtml, cellsOf, gridOf, colsHtml, sizeText, imageHtml, blobUrl, frame, markdownHtml, LINES,\n\
     _cache: cache,\n\
   };\n\
 \n\

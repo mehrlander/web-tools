@@ -25603,7 +25603,7 @@ const FAB_KITS = {\n\
     doors: ['loadFloorBranches'] },\n\
   new: { path: 'kits/fab-new.js', ns: 'FabNew', needs: ['links', 'finds'],\n\
     doors: [\n\
-      'loadPages', 'loadRecent', 'pushTipToggle',\n\
+      'loadPages', 'loadRecent', '_recentActivity', 'pushTipToggle',\n\
     ],\n\
     rests: ['_floorAtApply'],\n\
     opens: { pushTipToggle: 'over' } },\n\
@@ -28432,12 +28432,12 @@ const registerFab = function() {\n\
       stow: '',\n\
       STOWED: 'translate(39px, calc(var(--fab-bottom, 24px) + 15px)) scale(0.46)',\n\
       _stowN: 0,\n\
+\n\
+      _still() { try { return !!window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) { return false; } },\n\
       _travel(was, now) {\n\
         if (was === now) return;\n\
         const n = ++this._stowN;\n\
-        let still = false;\n\
-        try { still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch (err) {}\n\
-        if (still || typeof requestAnimationFrame !== 'function') { this.stow = ''; return; }\n\
+        if (this._still() || typeof requestAnimationFrame !== 'function') { this.stow = ''; return; }\n\
         const end = (ms) => setTimeout(() => { if (n === this._stowN) this.stow = ''; }, ms);\n\
         if (now) { this.stow = 'out'; end(200); return; }\n\
         this.stow = 'at';\n\
@@ -32346,10 +32346,7 @@ document.addEventListener('alpine:init', function () {\n\
 document.addEventListener('alpine:init', () => {\n\
   const SOURCE = 'docs/floor-anatomy.csv';\n\
   const hub = () => window.PortableAlign?.HUB || 'mehrlander/web-tools';\n\
-  const useRef = () => {\n\
-    try { return window.GH?.refFor?.(hub()) || new URLSearchParams(location.search).get('use') || 'main'; }\n\
-    catch { return 'main'; }\n\
-  };\n\
+  const useRef = () => window.GH?.refFor?.(hub()) || 'main';\n\
 \n\
   const KIND = {\n\
     file: { i: 'ph-file', tone: 'primary', dot: 'bg-primary', label: 'file', many: 'Files' },\n\
@@ -32438,14 +32435,15 @@ document.addEventListener('alpine:init', () => {\n\
     async load() {\n\
       if (ROWS) { this.rows = ROWS; return; }\n\
       try {\n\
-        if (!LOADING) LOADING = (async () => {\n\
-          if (!window.Csv && window.gh?.load) await window.gh.load('kits/csv.js');\n\
-          if (!window.Diagram && window.gh?.load) await window.gh.load('kits/diagram.js');\n\
+        const read = async () => {\n\
+          if (!window.Csv && window.gh?.load) await window.gh.load('kits/csv.js', { retry: true });\n\
+          if (!window.Diagram && window.gh?.load) await window.gh.load('kits/diagram.js', { retry: true });\n\
           const gh = new window.GH({ token: window.TOKEN, repo: hub(), ref: useRef() });\n\
           const rows = window.Csv.rows((await gh.get(SOURCE)).text);\n\
           if (!rows.length) throw new Error('no rows');\n\
           return rows;\n\
-        })();\n\
+        };\n\
+        LOADING ||= window.__job ? window.__job('Map: what the panel reads', { cause: 'arrival' }, read) : read();\n\
         ROWS = await LOADING;\n\
         this.rows = ROWS;\n\
       } catch (e) {\n\
@@ -133222,7 +133220,7 @@ window.FabData = {\n\
                       name: '', page: false, file: '',\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
-                      seen(a) { return a && [a.view, a.landingTab, a.mapTab, a.projectTab, a.listsTab, a.programTab, a.programName, a.waitingTab, a.docsTab, a.hereTab, a.stageTab]; },\n\
+                      seen(a) { return a && Object.keys(a).filter(k => k === 'view' || k === 'programName' || k.endsWith('Tab')).map(k => a[k]); },\n\
                       none() { return this.wait ? 'Reading the declared models.' : this.failed ? 'The declared models could not be read.' : !this.tabs.length ? 'No data model declared for this ' + (this.page ? 'page.' : 'view.') : (this.pick ?? this.at) ? 'No data model declared for this tab.' : 'This tab shows no rows.'; },\n\
                       icon(s) { return s.kind === 'endpoint' ? 'ph-plugs-connected' : s.kind === 'browser' ? 'ph-browser' : /[/*]$/.test(s.source) ? 'ph-folder' : 'ph-file'; },\n\
                       shape() { return this.SHAPES[this.m?.shape] || this.SHAPES.collection; },\n\
@@ -133411,9 +133409,7 @@ window.FabDock = {\n\
  \n\
  \n\
       _morph(from, to, after) {\n\
-        let still = false;\n\
-        try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) {}\n\
-        if (still || !from || !to || !this._skin) { after?.(); return; }\n\
+        if (this._still() || !from || !to || !this._skin) { after?.(); return; }\n\
         this.ghostGo = false;\n\
         this.ghost = { ...this._skin, ...from };\n\
         requestAnimationFrame(() => requestAnimationFrame(() => {\n\
@@ -133427,7 +133423,7 @@ window.FabDock = {\n\
  \n\
       async _flipFrom(old) {\n\
         if (!old) return;\n\
-        try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (err) {}\n\
+        if (this._still()) return;\n\
         this.flip = null; this.flipGo = false;\n\
         await this.$nextTick();\n\
         const now = this._wrapRect();\n\
@@ -133487,9 +133483,7 @@ window.FabDock = {\n\
         const panel = doc.querySelector('[data-look=\"dock\"]');\n\
         const active = doc.activeElement;\n\
         const writing = panel?.contains(active) && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));\n\
-        let still = false;\n\
-        try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) {}\n\
-        if (panel && !still && !writing) {\n\
+        if (panel && !this._still() && !writing) {\n\
           panel.style.visibility = 'hidden';\n\
           try {\n\
             const anims = panel.getAnimations ? panel.getAnimations() : [];\n\
@@ -133559,6 +133553,20 @@ const SUBJECT_ICON = {\n\
   'user-call': 'ph-scales', probe: 'ph-flask', program: 'ph-compass', 'program-area': 'ph-grid-four',\n\
   list: 'ph-list-bullets', 'pin-group': 'ph-push-pin', jot: 'ph-note-pencil', 'repo-group': 'ph-stack',\n\
 };\n\
+\n\
+\n\
+\n\
+const DOCK_CLS = 'inline-flex flex-col items-center justify-center gap-1 pointer-coarse:min-h-[42px] px-1.5 py-1 rounded-[7px] border border-transparent hover:bg-base-200 focus-visible:outline-none focus-visible:border-primary/60 text-base-content no-underline transition-colors shrink-0';\n\
+const DOCK_LINK = ({ key, label, href }) => `\n\
+                <a href=\"${href}\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"${label}\" data-title-tip=\"Open ${label}\" class=\"${DOCK_CLS}\">\n\
+                  <span class=\"contents\" x-html=\"dockMark('${key}')\"></span>\n\
+                  <span class=\"text-[9.5px] font-semibold leading-none tracking-[0.01em] text-base-content/80 whitespace-nowrap\">${label}</span>\n\
+                </a>`;\n\
+const DOCK_AI = [\n\
+  { key: 'claude', label: 'Claude Code', href: 'https://claude.ai/code' },\n\
+  { key: 'codex', label: 'Codex', href: 'https://chatgpt.com/codex' },\n\
+  { key: 'gemini', label: 'Gemini', href: 'https://gemini.google.com' },\n\
+];\n\
 \n\
 window.FabDrawer = {\n\
   seats() {\n\
@@ -133664,36 +133672,6 @@ window.FabDrawer = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
               <div class=\"flex items-center gap-1.5 min-w-0\">\n\
                 <span class=\"shrink-0 text-[13px] font-semibold text-primary truncate\"\n\
                       style=\"width: 3.9rem\" x-text=\"tabLabel\"></span>\n\
@@ -133738,12 +133716,6 @@ window.FabDrawer = {\n\
             <div class=\"flex-1 min-h-0 flex flex-col overflow-hidden\">\n\
               ${FAB_SEAT('refs')}\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
               ${FAB_SEAT('inspect')}\n\
 \n\
 \n\
@@ -133766,39 +133738,21 @@ window.FabDrawer = {\n\
                  class=\"shrink-0 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-t border-base-300 bg-base-100 pl-2 pr-2 pt-1 pb-[max(0.32rem,env(safe-area-inset-bottom,0px))]\">\n\
               <div class=\"inline-flex items-center gap-0.5 shrink-0\">\n\
                 <a :href=\"homeUrl\" @click.prevent=\"goHome()\" aria-label=\"Web Tools\" data-title-tip=\"Open Web Tools\" data-fab-dock-home\n\
-                   class=\"inline-flex flex-col items-center justify-center gap-1 pointer-coarse:min-h-[42px] px-1.5 py-1 rounded-[7px] border border-transparent hover:bg-base-200 focus-visible:outline-none focus-visible:border-primary/60 text-base-content no-underline transition-colors shrink-0\">\n\
+                   class=\"${DOCK_CLS}\">\n\
                   <svg viewBox=\"4.5 4.5 23 23\" fill=\"#2563eb\" class=\"size-5 shrink-0 block\" aria-hidden=\"true\"><path d=\"M10.5 6.474 H14.6 V11.723 A4.5 4.5 0 0 0 14.6 20.277 V25.526 H10.5 L5 16 Z M17.4 6.474 H21.5 L27 16 L21.5 25.526 H17.4 V20.277 A4.5 4.5 0 0 0 17.4 11.723 Z\"/></svg>\n\
                   <span class=\"text-[9.5px] font-semibold leading-none tracking-[0.01em] text-base-content/80 whitespace-nowrap\">Tools</span>\n\
                 </a>\n\
                 <a x-show=\"dockBridgeUrl\" style=\"display: none\" :href=\"dockBridgeUrl || null\" target=\"_blank\" rel=\"noopener noreferrer\"\n\
                    aria-label=\"Bridge\" data-title-tip=\"Open Bridge\" data-fab-dock-bridge\n\
-                   class=\"inline-flex flex-col items-center justify-center gap-1 pointer-coarse:min-h-[42px] px-1.5 py-1 rounded-[7px] border border-transparent hover:bg-base-200 focus-visible:outline-none focus-visible:border-primary/60 text-base-content no-underline transition-colors shrink-0\">\n\
+                   class=\"${DOCK_CLS}\">\n\
                   <span class=\"contents\" x-html=\"dockMark('bridge')\"></span>\n\
                   <span class=\"text-[9.5px] font-semibold leading-none tracking-[0.01em] text-base-content/80 whitespace-nowrap\">Bridge</span>\n\
                 </a>\n\
-                <a href=\"https://antigravity.google.com/\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"Antigravity\" data-title-tip=\"Open Antigravity\"\n\
-                   class=\"inline-flex flex-col items-center justify-center gap-1 pointer-coarse:min-h-[42px] px-1.5 py-1 rounded-[7px] border border-transparent hover:bg-base-200 focus-visible:outline-none focus-visible:border-primary/60 text-base-content no-underline transition-colors shrink-0\">\n\
-                  <span class=\"contents\" x-html=\"dockMark('antigravity')\"></span>\n\
-                  <span class=\"text-[9.5px] font-semibold leading-none tracking-[0.01em] text-base-content/80 whitespace-nowrap\">Antigravity</span>\n\
-                </a>\n\
+                ${DOCK_LINK({ key: 'antigravity', label: 'Antigravity', href: 'https://antigravity.google.com/' })}\n\
               </div>\n\
               <span class=\"w-px h-6 bg-base-300 shrink-0\" aria-hidden=\"true\"></span>\n\
               <div class=\"inline-flex items-center gap-0.5 shrink-0\" role=\"group\" aria-label=\"AI tools\">\n\
-                <a href=\"https://claude.ai/code\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"Claude Code\" data-title-tip=\"Open Claude Code\"\n\
-                   class=\"inline-flex flex-col items-center justify-center gap-1 pointer-coarse:min-h-[42px] px-1.5 py-1 rounded-[7px] border border-transparent hover:bg-base-200 focus-visible:outline-none focus-visible:border-primary/60 text-base-content no-underline transition-colors shrink-0\">\n\
-                  <span class=\"contents\" x-html=\"dockMark('claude')\"></span>\n\
-                  <span class=\"text-[9.5px] font-semibold leading-none tracking-[0.01em] text-base-content/80 whitespace-nowrap\">Claude Code</span>\n\
-                </a>\n\
-                <a href=\"https://chatgpt.com/codex\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"Codex\" data-title-tip=\"Open Codex\"\n\
-                   class=\"inline-flex flex-col items-center justify-center gap-1 pointer-coarse:min-h-[42px] px-1.5 py-1 rounded-[7px] border border-transparent hover:bg-base-200 focus-visible:outline-none focus-visible:border-primary/60 text-base-content no-underline transition-colors shrink-0\">\n\
-                  <span class=\"contents\" x-html=\"dockMark('codex')\"></span>\n\
-                  <span class=\"text-[9.5px] font-semibold leading-none tracking-[0.01em] text-base-content/80 whitespace-nowrap\">Codex</span>\n\
-                </a>\n\
-                <a href=\"https://gemini.google.com\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"Gemini\" data-title-tip=\"Open Gemini\"\n\
-                   class=\"inline-flex flex-col items-center justify-center gap-1 pointer-coarse:min-h-[42px] px-1.5 py-1 rounded-[7px] border border-transparent hover:bg-base-200 focus-visible:outline-none focus-visible:border-primary/60 text-base-content no-underline transition-colors shrink-0\">\n\
-                  <span class=\"contents\" x-html=\"dockMark('gemini')\"></span>\n\
-                  <span class=\"text-[9.5px] font-semibold leading-none tracking-[0.01em] text-base-content/80 whitespace-nowrap\">Gemini</span>\n\
-                </a>\n\
+                ${DOCK_AI.map(DOCK_LINK).join('')}\n\
               </div>\n\
             </nav>\n\
 \n\
@@ -133834,23 +133788,12 @@ window.FabDrawer = {\n\
 \n\
 \n\
  \n\
- \n\
 \n\
- \n\
       ensurePicker() {\n\
-        if (this.pickerReady || this._pickerTried) return;\n\
-        this._pickerTried = true;\n\
-        const load = window.gh && window.gh.load;\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-        if (!load) { this.pickerReady = true; return; }\n\
-        load.call(window.gh, 'alpineComponents/path-picker.js', { by: 'alpineComponents/fab.js' })\n\
+        if (this.pickerReady || !window.gh?.load) { this.pickerReady = true; return; }\n\
+        this._oneRead('path-picker.js', () => window.gh.load('alpineComponents/path-picker.js', { by: 'alpineComponents/fab.js', retry: true }))\n\
           .then(() => { this.pickerReady = true; })\n\
-          .catch(() => {});\n\
+          .catch((e) => window.__note?.(e, { where: 'kits/fab-drawer.js', why: 'The Render tab has no file picker' }));\n\
       },\n\
       layerLibWrong(L) {\n\
         return !!(L && !L.sealed && L.lib && L.lib.got !== L.lib.want);\n\
@@ -133883,13 +133826,6 @@ window.FabDrawer = {\n\
         const L = this.layers[this.layerIndex];\n\
         return (L && SUBJECT_ICON[L.type]) || '';\n\
       },\n\
- \n\
-\n\
-      get subjectIsApp() {\n\
-        const L = this.layers[this.layerIndex];\n\
-        return !!L && (L.type === 'estate' || L.type === 'repo' || L.type === 'project');\n\
-      },\n\
-\n\
 \n\
  \n\
 \n\
@@ -134104,7 +134040,7 @@ window.FabDrop = {\n\
         const { step, r } = this.dropSpread;\n\
         return ears.map((g, i) => {\n\
           const at = radialOffset(axis + (i - (ears.length - 1) / 2) * step, r);\n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -134352,40 +134288,38 @@ window.FabDrop = {\n\
       _recvContext() {\n\
         let loc;\n\
         try { loc = new URL(this.appBase, location.href); } catch (e) { loc = location; }\n\
-        return { loc, hub: 'mehrlander/web-tools', appViews: [], estate: [], branches: {}, gesture: 'drop' };\n\
+        return { loc, hub: this.HUB, appViews: [], estate: [], branches: {}, gesture: 'drop' };\n\
       },\n\
       async _recvRoute(uri) {\n\
-        try { if (!window.LinkRoute && window.gh?.load) await window.gh.load('kits/link-route.js'); } catch (e) {}\n\
+        if (!window.LinkRoute && !await this._selfLoad('kits/link-route.js', () => !!window.LinkRoute)) return { route: null, reading: null };\n\
         const LR = window.LinkRoute, ctx = this._recvContext();\n\
-        if (!LR) return { route: null, reading: null };\n\
         let route = null, reading = null;\n\
         try { route = LR.resolve(uri, ctx); } catch (e) {}\n\
         try { reading = LR.describe(uri, route, ctx); } catch (e) {}\n\
         return { route, reading };\n\
       },\n\
  \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
       async _recvReferent(uri, reading) {\n\
-        try { if (!window.LinkReferent && window.gh?.load) await window.gh.load('kits/link-referent.js'); } catch (e) {}\n\
-        if (!window.LinkReferent) return null;\n\
+        if (!window.LinkReferent && !await this._selfLoad('kits/link-referent.js', () => !!window.LinkReferent)) return null;\n\
         return window.LinkReferent.resolve(uri, reading, {\n\
           gh: (repo, ref) => window.GH ? new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }) : null,\n\
           look: window.Look?.record ? (id) => window.Look.record(id) : null,\n\
         });\n\
       },\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
       async takeLinkDrop({ uri = '', text = '' } = {}, how = 'go') {\n\
         const toast = Alpine.store('toast');\n\
         if (how.startsWith('page:')) {\n\
@@ -135991,7 +135925,7 @@ window.FabInspect = {\n\
               this.subjectFiles = win.__ghFiles ? { ...win.__ghFiles } : {};\n\
               this.subjectReads = win.__reads ? win.__reads.map(r => ({ path: r.path, value: r.value })) : [];\n\
               const gh = surface.gh || win.gh;\n\
-              this._subjectGh = { repo: gh?.repo || 'mehrlander/web-tools',\n\
+              this._subjectGh = { repo: gh?.repo || this.HUB,\n\
                                   ref: gh?.ref || 'main',\n\
                                   base: gh?.loadBase || '' };\n\
               if (win.Alpine) {\n\
@@ -136036,8 +135970,8 @@ window.FabInspect = {\n\
         const look = at && await this._lookIn(window);\n\
         const url = direct && window.__tossDataLink ? window.__tossDataLink({ show: at })\n\
           : look ? look.linkTo(at, '', el.ownerDocument !== document) : '';\n\
-        if (!url) return;\n\
-        try { await navigator.clipboard.writeText(url); } catch (e) { return; }\n\
+        if (!url) { this._say('No link reaches this one'); return; }\n\
+        try { await navigator.clipboard.writeText(url); } catch (e) { this._say('Copy failed: ' + (e?.message || e)); return; }\n\
         this.linkCopied = id;\n\
         setTimeout(() => { if (this.linkCopied === id) this.linkCopied = null; }, 1500);\n\
       },\n\
@@ -136142,8 +136076,6 @@ window.FabInspect = {\n\
         ];\n\
       },\n\
 \n\
-      get pageLinks() { return this.linksFor(this.path); },\n\
-\n\
  \n\
 \n\
 \n\
@@ -136184,7 +136116,6 @@ window.FabInspect = {\n\
         const r = el.getBoundingClientRect(), w = el.ownerDocument?.defaultView || window;\n\
         return r.right > 0 && r.left < w.innerWidth && r.bottom > 0 && r.top < w.innerHeight;\n\
       },\n\
-      get totalInstances() { return this.groups.reduce((s, g) => s + g.instances.length, 0); },\n\
 \n\
       openInspect() {\n\
         this.detect();\n\
@@ -136195,13 +136126,12 @@ window.FabInspect = {\n\
         if (this.compIndex || this.compIndexLoading || !window.GH) return;\n\
         this.compIndexLoading = true;\n\
         try {\n\
-          if (!window.Csv && window.gh?.load) await this._selfLoad('kits/csv.js', () => !!window.Csv);\n\
-          if (!window.Csv) return;\n\
+          const C = await this._need('kits/csv.js', 'Csv');\n\
           const ref = this.shellRef || 'main';\n\
-          const hub = new window.GH({ repo: 'mehrlander/web-tools', ref, token: this._savedToken() });\n\
-          const res = await this._scanRead('reg|mehrlander/web-tools|' + ref + '|docs/components.csv', () => hub.get('docs/components.csv'));\n\
-          const rows = window.Csv.rows(res?.text || '');\n\
-          const list = s => window.Csv.list(s || '');\n\
+          const hub = new window.GH({ repo: this.HUB, ref, token: this._savedToken() });\n\
+          const res = await this._job('Launcher: component registry', 'arrival', () => hub.get('docs/components.csv'));\n\
+          const rows = C.rows(res?.text || '');\n\
+          const list = s => C.list(s || '');\n\
           const byName = Object.create(null), byFile = Object.create(null);\n\
           for (const r of rows) {\n\
             if (!r.path) continue;\n\
@@ -136218,13 +136148,13 @@ window.FabInspect = {\n\
             }\n\
           }\n\
           this.compIndex = { byName, byFile };\n\
-        } catch (e) {   }\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-inspect.js', why: 'The components are listed without their registry lines' }); }\n\
         finally { this.compIndexLoading = false; }\n\
       },\n\
 \n\
       compMeta(g) {\n\
         if (!g || !this.compIndex) return null;\n\
-        if (g.shell === false && this._subjectGh && this._subjectGh.repo !== 'mehrlander/web-tools') return null;\n\
+        if (g.shell === false && this._subjectGh && this._subjectGh.repo !== this.HUB) return null;\n\
         const rows = this.compIndex.byName[g.name] || [];\n\
         if (!rows.length) return null;\n\
         const targetPath = (g.shell && this.viaToss) ? this.shellPath : this.path;\n\
@@ -140600,11 +140530,12 @@ const RING_TRAVEL = 320;\n\
 const RING_STAGES = [0.5];\n\
  \n\
 const RING_SLACK = 4;\n\
+const RING_HALF = 15;\n\
 const ringGrow = (g) => {\n\
   g = Math.min(1, Math.max(0, +g || 0));\n\
   const [a] = RING_STAGES;\n\
   const stage = g < a ? 0 : 1;\n\
-  const half = stage === 0 ? 15 + 7 * g / a : 22 + 6 * (g - a) / (1 - a);\n\
+  const half = stage === 0 ? RING_HALF + 7 * g / a : 22 + 6 * (g - a) / (1 - a);\n\
   return { g, stage, half: Math.round(half * 2) / 2 };\n\
 };\n\
 \n\
@@ -140743,7 +140674,7 @@ window.FabRing = {\n\
         this.open = false;\n\
         const look = await this._lookIn(this._subjectWin());\n\
         if (look?.start) look.start(steps);\n\
-        else this.outMsg = 'The look kit could not be loaded into this page';\n\
+        else this._say('The walkthrough kit did not load into this page');\n\
       },\n\
 \n\
  \n\
@@ -140885,8 +140816,6 @@ window.FabRing = {\n\
 \n\
  \n\
  \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -140904,24 +140833,14 @@ window.FabRing = {\n\
  \n\
 \n\
  \n\
- \n\
 \n\
 \n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
  \n\
-\n\
  \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -140950,10 +140869,8 @@ window.FabRing = {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
       RADIAL_R: 56,\n\
-      RADIAL_HALF: 15,\n\
+      RADIAL_HALF: RING_HALF,\n\
       get radialArc() { return ringArc(this.ringHalf, this.RADIAL_R); },\n\
       ringRight: false,\n\
       ringDown: false,\n\
@@ -141085,8 +141002,6 @@ window.FabRing = {\n\
         this._ringPlace();\n\
 \n\
  \n\
- \n\
-\n\
  \n\
  \n\
         this.$nextTick(() => {\n\
@@ -141709,16 +141624,15 @@ window.FabSearch = {\n\
         if (browse) this.floorSearchRanQ = '';\n\
         this.floorSearchCap = cap;\n\
         const token = this._savedToken();\n\
-        if (!token && group !== 'policies' && !browse) { this.floorSearchNote = 'Save a GitHub token to search: the indexes are in a private repository.'; return; }\n\
+        if (!token && group !== 'policies' && !browse) { this._floorSearchReset(); this.floorSearchNote = 'Save a GitHub token to search: the indexes are in a private repository.'; return; }\n\
         this.floorSearchBusy = true; this.floorSearchNote = this.floorSearchNoteTip = ''; this.floorSearchProgress = '';\n\
         if (fresh) { this.floorSearchAll = []; this.floorSearchQuotes = {}; this.floorSearchKind = ''; this.floorSearchSplit = ''; this.floorSearchWiden = ''; }\n\
         try {\n\
           await this._floorSearchKit();\n\
-          if (!window.EstateSearch) await this._selfLoad('kits/estate-search.js', () => !!window.EstateSearch);\n\
-          if (!window.EstateSearch) throw new Error('kits/estate-search.js did not load');\n\
+          await this._need('kits/estate-search.js', 'EstateSearch');\n\
           const run = browse ? this._fsBrowse : ({ files: this._fsFiles, sessions: this._fsSessions, chats: this._fsChats,\n\
                                                   policies: this._fsPolicies, lists: this._fsLists, prs: this._fsPrs })[group];\n\
-          const res = await run.call(this, q, cap, token, current);\n\
+          const res = await this._job('Search: ' + (browse ? 'a folder' : group), 'tap', () => run.call(this, q, cap, token, current));\n\
           if (!current()) return;\n\
           this.floorSearchAll = res.rows; this.floorSearchTotal = res.total;\n\
           this.floorSearchNote = res.note || ''; this.floorSearchNoteTip = res.noteTip || ''; this.floorSearchCover = res.cover || '';\n\
@@ -141784,10 +141698,10 @@ window.FabSearch = {\n\
         const ES = window.EstateSearch, repos = this._floorSearchRepos();\n\
         const repo = this.floorSearchRepo, ref = this.floorSearchRef.trim(), under = this.floorSearchPath;\n\
         const wantText = !ref;\n\
-        if (!window.FileIndex) await this._selfLoad('kits/file-index.js', () => !!window.FileIndex);\n\
+        await this._need('kits/file-index.js', 'FileIndex');\n\
         if (wantText) {\n\
-          if (!window.SessionIndex) await this._selfLoad('kits/session-index.js', () => !!window.SessionIndex);\n\
-          if (!window.ContentIndex) await this._selfLoad('kits/content-index.js', () => !!window.ContentIndex);\n\
+          await this._need('kits/session-index.js', 'SessionIndex');\n\
+          await this._need('kits/content-index.js', 'ContentIndex');\n\
         }\n\
         const registry = this.noteRegistry();\n\
 \n\
@@ -141796,7 +141710,7 @@ window.FabSearch = {\n\
         const prose = CI && CI.KINDS ? Object.keys(CI.KINDS).filter(k => CI.KINDS[k].group === 'prose') : [];\n\
         const textKinds = this.floorSearchEveryKind || !prose.length ? null : prose;\n\
         const [names, text] = await Promise.all([\n\
-          ES.files({ mode: 'names', q, repo, repos, ref, under, registry, token, cap }),\n\
+          ES.files({ mode: 'names', q, repo, repos, ref, under, registry, token, cap: Infinity }),\n\
           wantText ? ES.files({ mode: 'contents', q, repo, repos, under, registry, token, kinds: textKinds })\n\
             .catch(e => ({ hits: [], total: 0, note: 'The words could not be searched: ' + (e?.message || e) })) : null,\n\
         ]);\n\
@@ -141866,7 +141780,7 @@ window.FabSearch = {\n\
 \n\
 \n\
       async _fsSessions(q, cap, token, current) {\n\
-        if (!window.SessionIndex) await this._selfLoad('kits/session-index.js', () => !!window.SessionIndex);\n\
+        await this._need('kits/session-index.js', 'SessionIndex');\n\
         const older = this.floorSearchOlder;\n\
         if (this.floorSearchSessionExtra.length && q !== this.floorSearchSessionExtraQ) this.floorSearchSessionExtra = [];\n\
         const res = await window.EstateSearch.sessions({\n\
@@ -141894,7 +141808,7 @@ window.FabSearch = {\n\
 \n\
 \n\
       async _fsChats(q, cap, token, current) {\n\
-        if (!window.chatArchive) await this._selfLoad('kits/chat-archive.js', () => !!window.chatArchive);\n\
+        await this._need('kits/chat-archive.js', 'chatArchive');\n\
         const older = this.floorSearchOlder;\n\
         const res = await window.EstateSearch.chats({\n\
           q, repo: window.__app?.CHATS_REPO || 'mehrlander/chat-histories', token, months: older ? 0 : this.FLOOR_CHAT_MONTHS,\n\
@@ -141913,7 +141827,7 @@ window.FabSearch = {\n\
       },\n\
 \n\
       async _fsPolicies(q) {\n\
-        const hub = window.PortableAlign?.HUB || 'mehrlander/web-tools';\n\
+        const hub = this.HUB;\n\
         const list = await window.EstateSearch.policies({ hub, token: this._savedToken() });\n\
         if (!list) throw new Error('docs/house-policies.md could not be read');\n\
         const ql = q.toLowerCase();\n\
@@ -141928,9 +141842,9 @@ window.FabSearch = {\n\
       async _fsListsRead(token) {\n\
         const got = this._floorLists;\n\
         if (got && (!got.unread || Date.now() - this._floorListsAt < 60000)) return got;\n\
-        if (!window.Lists) await this._selfLoad('kits/lists.js', () => !!window.Lists);\n\
+        await this._need('kits/lists.js', 'Lists');\n\
         this._floorListsAt = Date.now();\n\
-        return (this._floorLists = await window.Lists.all((repo) => new window.GH({ token, repo, ref: 'main' }), this.noteRegistry(), window.PortableAlign?.HUB || 'mehrlander/web-tools'));\n\
+        return (this._floorLists = await window.Lists.all((repo) => new window.GH({ token, repo, ref: 'main' }), this.noteRegistry(), this.HUB));\n\
       },\n\
       _fsListTab(l) {\n\
         const name = String(l.path).replace(/^lists\\//, '').replace(/\\.json$/, '');\n\
@@ -141945,23 +141859,19 @@ window.FabSearch = {\n\
                       label: l.title, sub: (l.items || []).length + ' items', tip: 'Opens the list in the Lists view above' });\n\
         }\n\
         for (const l of lists) for (const it of (l.items || [])) {\n\
-          const text = String(it.text || it.title || '');\n\
-          if (!text.toLowerCase().includes(ql)) continue;\n\
+          const text = String(it.text || it.title || ''), name = window.Lists.itemName(it);\n\
+          if (![text, name].some(s => s.toLowerCase().includes(ql))) continue;\n\
           rows.push({ key: 'li:' + l.path + ':' + (it.id || text.slice(0, 40)), kind: 'list', tab: this._fsListTab(l), icon: 'ph-dot-outline', tint: 'text-base-content/50',\n\
                       label: text.replace(/\\s+/g, ' ').slice(0, 140), sub: l.title, tip: 'Opens ' + l.title + ' in the Lists view above' });\n\
         }\n\
         return { rows: rows.slice(0, cap), total: rows.length, note: left?.text, noteTip: left?.tip };\n\
       },\n\
  \n\
-\n\
       async _fsPrs(q, cap, token) {\n\
-        if (!this._floorActivity || Date.now() - this._floorActivity.at > 300000) {\n\
-          const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-          const path = window.RepoActivityCache?.CACHE_PATH || 'state/activity.json';\n\
-          this._floorActivity = { at: Date.now(), repos: JSON.parse((await reg.get(path)).text).repos || {} };\n\
-        }\n\
+        const repos = this._recentRepos || await this._recentActivity(token);\n\
+        if (!repos) throw new Error('kits/fab-new.js did not load');\n\
         const ql = q.toLowerCase(), rows = [];\n\
-        for (const [repo, e] of Object.entries(this._floorActivity.repos)) for (const p of (e.openPRs || [])) {\n\
+        for (const [repo, e] of Object.entries(repos)) for (const p of (e.openPRs || [])) {\n\
           if (!p.head || !String(p.title || '').toLowerCase().includes(ql)) continue;\n\
           rows.push({ key: 'pr:' + repo + '#' + p.number, kind: 'pr', repo, number: p.number, head: p.head, icon: 'ph-git-pull-request', tint: 'text-success',\n\
                       label: '#' + p.number + ' ' + (p.title || p.head), sub: String(repo).split('/').pop() + (p.draft ? ' · draft' : ''),\n\
@@ -142466,23 +142376,24 @@ window.FabStage = {\n\
         const toast = Alpine.store('toast');\n\
         try {\n\
           const destGh = this._stageGh(dest.repo, dest.ref);\n\
-          if (!destGh.commitFiles) await window.gh?.load?.('gh-transfer.js');\n\
-          if (!destGh.commitFiles) throw new Error('gh-transfer.js unavailable');\n\
+          if (!destGh.commitFiles && !await this._selfLoad('gh-transfer.js', () => !!destGh.commitFiles)) throw new Error('gh-transfer.js did not load');\n\
           const G = destGh.constructor && destGh.constructor.toBase64 ? destGh.constructor : window.GH;\n\
           const join = (dir, name) => dir ? dir.replace(/\\/+$/, '') + '/' + name : name;\n\
           const files = [], failed = [];\n\
-          for (const r of rows) {\n\
-            const to = join(dest.dir, r.local ? r.it.name : r.it.path);\n\
-            try {\n\
-              if (r.local) files.push({ path: to, content: G.toBase64(r.it.isText ? r.it.text : r.it.bytes) });\n\
-              else files.push({ path: to, content: (await this._stageGh(r.it.repo, r.it.ref).getRaw(r.it.path)).content });\n\
-            } catch (e) { failed.push(to); }\n\
-          }\n\
           let sha = '';\n\
-          if (files.length) {\n\
-            const res = await destGh.commitFiles(files, { message: this._stageMessage(files, dest) });\n\
-            sha = String(res?.sha || '').slice(0, 7);\n\
-          }\n\
+          await this._job('Stage: send', 'tap', async () => {\n\
+            for (const r of rows) {\n\
+              const to = join(dest.dir, r.local ? r.it.name : r.it.path);\n\
+              try {\n\
+                if (r.local) files.push({ path: to, content: G.toBase64(r.it.isText ? r.it.text : r.it.bytes) });\n\
+                else files.push({ path: to, content: (await this._stageGh(r.it.repo, r.it.ref).getRaw(r.it.path)).content });\n\
+              } catch (e) { failed.push(to); }\n\
+            }\n\
+            if (files.length) {\n\
+              const res = await destGh.commitFiles(files, { message: this._stageMessage(files, dest) });\n\
+              sha = String(res?.sha || '').slice(0, 7);\n\
+            }\n\
+          });\n\
           const where = dest.repo + (dest.dir ? ':' + dest.dir : '');\n\
           this.stageSendNote = files.length + ' of ' + rows.length + ' sent to ' + where + (sha ? ' in ' + sha : '') + (failed.length ? '; not read: ' + failed.join(', ') : '');\n\
           toast?.(failed.length ? 'warning' : 'paper-plane-tilt', this.stageSendNote, failed.length ? 'alert-error' : 'alert-success', 5000);\n\
@@ -142557,7 +142468,7 @@ window.FabStage = {\n\
       async _stageRead(r) {\n\
         if (r.local) return r.binary ? null : String(r.it.text || '');\n\
         if (this.stageTexts[r.key] == null) {\n\
-          const { text } = await this._stageGh(r.it.repo, r.it.ref).get(r.it.path);\n\
+          const { text } = await this._job('Stage: read a file', 'tap', () => this._stageGh(r.it.repo, r.it.ref).get(r.it.path));\n\
           this.stageTexts = { ...this.stageTexts, [r.key]: text };\n\
         }\n\
         return this.stageTexts[r.key];\n\
@@ -142579,8 +142490,8 @@ window.FabStage = {\n\
         catch (e) { return Alpine.store('toast')?.('warning', 'Could not read ' + r.label + ': ' + (e?.message || e), 'alert-error', 5000); }\n\
         if (text != null && await this._stageClip(text, 'Copied ' + r.name)) this._stageMark(r.key);\n\
       },\n\
-\n\
-\n\
+ \n\
+ \n\
 \n\
       async stageCopyAll() {\n\
         const rows = this.floorStaged;\n\
@@ -144057,34 +143968,21 @@ window.FabText = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
 \n\
 \n\
- \n\
- \n\
+\n\
+\n\
 \n\
 \n\
 const runShortcut = (name, text) =>\n\
   'shortcuts://run-shortcut?name=' + encodeURIComponent(name)\n\
   + (text == null ? '' : '&input=text&text=' + encodeURIComponent(text));\n\
+ \n\
+ \n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
 const GESTURE_ROUTER = 'Route-Gesture';\n\
 const TOKEN_LABEL    = 'web-token';\n\
 \n\
@@ -144253,7 +144151,8 @@ window.FabToken = {\n\
       pasteIntoToken() {\n\
         this.tokenMsg = '';\n\
         if (!window.io || !window.io.pasteItems) {\n\
-          this.tokenMsg = 'the clipboard kit is still loading; paste into the field instead';\n\
+          this._warmPaste();\n\
+          this.tokenMsg = 'The clipboard button is not ready. Tap again, or paste into the field instead.';\n\
           return Promise.resolve();\n\
         }\n\
         return window.io.pasteItems().then((flavors) => {\n\
@@ -144326,8 +144225,8 @@ window.FabToken = {\n\
 };\n\
 ",
   "lib/kits/fab-traffic.js": " \n\
-\n\
  \n\
+\n\
 \n\
  \n\
 \n\
@@ -144341,14 +144240,14 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
-    this._trafficTick();\n\
+    this._ensureTrafficLib().then((ok) => ok && this._trafficTick());\n\
     this._trafficListener = () => this._trafficTick();\n\
     window.addEventListener('traffic', this._trafficListener);\n\
   },\n\
   left() { window.removeEventListener('traffic', this._trafficListener); },\n\
   seats: () => ({ trafficLine: `\n\
 \n\
-            <button x-show=\"activeTab === 'traffic' && trafficLine\" @click=\"activeTab = 'traffic'; refreshTraffic()\"\n\
+            <button x-show=\"activeTab === 'traffic' && trafficLine\" @click=\"refreshTraffic()\"\n\
                     class=\"shrink-0 w-full flex items-center gap-1.5 px-2.5 py-1 border-b text-left transition-colors\"\n\
                     :class=\"trafficHot ? 'bg-warning/10 border-warning/30 hover:bg-warning/20' : 'bg-base-200/40 border-base-300 hover:bg-base-200'\"\n\
                     :data-title-tip=\"'This load: ' + trafficLoadTitle\">\n\
@@ -144613,7 +144512,7 @@ window.FabTraffic = {\n\
                       <span class=\"font-mono tabular-nums shrink-0\" x-text=\"fmtB(trafEstimate)\"></span>\n\
                     </div>\n\
                     <div x-show=\"!trafStores.length && !trafEstimate\" class=\"text-base-content/50 italic\">\n\
-                      Nothing stored for this origin.\n\
+                      <span x-text=\"trafStoreUnread ? 'This browser refused the reading.' : 'Nothing stored for this origin.'\"></span>\n\
                     </div>\n\
                     <div class=\"text-[11px] text-base-content/40 pt-1\">\n\
                       Read once when the tab opened. Quota-managed storage and Web Storage\n\
@@ -144624,6 +144523,7 @@ window.FabTraffic = {\n\
                 </div>\n\
               </div>` }),\n\
   members() {\n\
+    let bootKey = '';\n\
     return {\n\
  \n\
 \n\
@@ -144632,7 +144532,7 @@ window.FabTraffic = {\n\
       trafBoot: null, trafBootGroups: [], trafRowsOpen: false,\n\
       trafGroups: [], trafTotals: null, trafTrimmed: 0,\n\
       trafRate: null, trafReset: '', trafStores: [], trafEstimate: 0,\n\
-      trafDbs: [], trafStoreOpen: false,\n\
+      trafDbs: [], trafStoreOpen: false, trafStoreUnread: false,\n\
 \n\
  \n\
       trafCut: 'endpoint', trafRepos: [],\n\
@@ -144642,7 +144542,6 @@ window.FabTraffic = {\n\
 \n\
       trafSubject: false, trafShellWire: 0,\n\
       fmtT(n) { return window.Traffic ? window.Traffic.fmtMs(n) : String(Math.round(n || 0)) + 'ms'; },\n\
-      fmtN(n) { return window.Traffic ? window.Traffic.fmtCount(n) : String(n); },\n\
 \n\
       trafPct(v) {\n\
         const max = this.trafBootGroups.reduce((m, g) => Math.max(m, g.wire || 0), 0);\n\
@@ -144679,125 +144578,47 @@ window.FabTraffic = {\n\
       },\n\
 \n\
 \n\
-\n\
  \n\
-      async _ensureTrafficLib() {\n\
-        if (window.Traffic) return true;\n\
-        if (this._trafficLibTried) return false;\n\
-        this._trafficLibTried = true;\n\
-        try { await window.gh.load('kits/traffic.js'); } catch (e) {}\n\
-        if (!window.Traffic) return false;\n\
-        this._trafficTick();\n\
-        return true;\n\
-      },\n\
+      async _ensureTrafficLib() { return !!window.Traffic || this._selfLoad('kits/traffic.js', () => !!window.Traffic); },\n\
 \n\
  \n\
 \n\
- \n\
       _trafficTick() {\n\
         const T = window.Traffic;\n\
-        if (!T) { this._ensureTrafficLib(); return; }\n\
-        const tot = window.__trafficTotals || { calls: 0, wire: 0, errors: 0 };\n\
+        if (!T) return;\n\
+        const win = this._subjectWin(), tot = win.__trafficTotals || {};\n\
         this.trafLive = { calls: tot.calls || 0, wire: tot.wire || 0, errors: tot.errors || 0 };\n\
-        const rate = window.__trafficRate;\n\
-        this.trafRate = (rate === undefined || rate === null) ? null : rate;\n\
-\n\
+        this.trafRate = win.__trafficRate ?? null;\n\
+        let files = [];\n\
+        try { files = win.performance.getEntriesByType('resource'); } catch (e) {}\n\
+        const key = [win === window, win.performance?.timeOrigin, files.length].join();\n\
+        if (key === bootKey) return;\n\
+        bootKey = key;\n\
+        this.trafSubject = win !== window;\n\
  \n\
-\n\
  \n\
-        if (this.viaToss) {\n\
-          const sub = this._readSubjectTraffic();\n\
-          if (sub) {\n\
-            this.trafSubject = true;\n\
-            this.trafShellWire = T.readBoot().wire;\n\
-            this.trafBoot = sub.boot;\n\
-            this.trafBootGroups = sub.groups;\n\
-            if (sub.live) this.trafLive = { calls: sub.live.calls || 0, wire: sub.live.wire || 0, errors: sub.live.errors || 0 };\n\
-            this.trafRate = sub.rate;\n\
-            return;\n\
-          }\n\
-          this.trafSubject = false;\n\
-        }\n\
-\n\
-        let n = 0;\n\
-        try { n = performance.getEntriesByType('resource').length; } catch (e) {}\n\
-        if (this._bootCount !== n || !this.trafBoot) {\n\
-          this._bootCount = n;\n\
-          this.trafBoot = T.readBoot();\n\
-          this.trafBootGroups = T.bootGroups(this.trafBoot.rows);\n\
-        }\n\
+        const own = T.readBoot();\n\
+        this.trafBoot = this.trafSubject ? T.boot(files, null) : own;\n\
+        this.trafBootGroups = T.bootGroups(this.trafBoot.rows);\n\
+        this.trafShellWire = own.wire;\n\
       },\n\
 \n\
  \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-      _readSubjectTraffic() {\n\
-        if (!this.viaToss || !window.__tossFrame) return null;\n\
-        try {\n\
-          const win = window.__tossFrame.contentWindow;\n\
-          if (!win || !win.performance) return null;\n\
-          const T = window.Traffic;\n\
-\n\
- \n\
-          const boot = T.boot(win.performance.getEntriesByType('resource'), null);\n\
-          const entries = win.__traffic || [];\n\
-          return {\n\
-            boot,\n\
-            groups: T.bootGroups(boot.rows),\n\
-            api: T.apiGroups(entries),\n\
-            repos: T.repoGroups(entries),\n\
-            totals: T.apiTotals(entries),\n\
-            live: win.__trafficTotals || null,\n\
-            rate: (win.__trafficRate === undefined) ? null : win.__trafficRate,\n\
-          };\n\
-        } catch (e) { return null; }\n\
-      },\n\
-\n\
- \n\
-\n\
       async refreshTraffic() {\n\
         this.trafficError = '';\n\
         if (!await this._ensureTrafficLib()) {\n\
           this.trafficError = 'lib/kits/traffic.js could not be loaded, so there are no meters to read.';\n\
           return;\n\
         }\n\
-        const T = window.Traffic;\n\
-        const shellBoot = T.readBoot();\n\
-        const sub = this._readSubjectTraffic();\n\
-        this.trafSubject = !!sub;\n\
-        this.trafShellWire = shellBoot.wire;\n\
-\n\
-        this.trafBoot = sub ? sub.boot : shellBoot;\n\
-        this.trafBootGroups = sub ? sub.groups : T.bootGroups(shellBoot.rows);\n\
-        this._bootCount = this.trafBoot.count - 1;\n\
-\n\
-        if (sub) {\n\
-          this.trafGroups = sub.api;\n\
-          this.trafRepos = sub.repos;\n\
-          this.trafTotals = sub.live\n\
-            ? { ...sub.totals, calls: sub.live.calls, wire: sub.live.wire, unknown: sub.live.unknown, errors: sub.live.errors, ms: sub.live.ms }\n\
-            : sub.totals;\n\
-          this.trafTrimmed = (sub.live && sub.live.trimmed) || 0;\n\
-          this.trafRate = sub.rate;\n\
-          this._trafficResident();\n\
-          return;\n\
-        }\n\
-\n\
-        const entries = window.__traffic || [];\n\
+        const T = window.Traffic, win = this._subjectWin(), entries = win.__traffic || [];\n\
+        bootKey = '';\n\
+        this._trafficTick();\n\
         this.trafGroups = T.apiGroups(entries);\n\
         this.trafRepos = T.repoGroups(entries);\n\
-        this.trafTotals = T.apiTotals(entries);\n\
-        const tot = window.__trafficTotals;\n\
 \n\
  \n\
-        if (tot) {\n\
-          this.trafTrimmed = tot.trimmed || 0;\n\
-          this.trafTotals = { ...this.trafTotals, calls: tot.calls, wire: tot.wire, unknown: tot.unknown, errors: tot.errors, ms: tot.ms };\n\
-        }\n\
-        this._trafficTick();\n\
+        this.trafTotals = { ...T.apiTotals(entries), ...win.__trafficTotals };\n\
+        this.trafTrimmed = this.trafTotals.trimmed || 0;\n\
         await this._trafficResident();\n\
       },\n\
 \n\
@@ -144813,15 +144634,18 @@ window.FabTraffic = {\n\
         } else this.trafReset = '';\n\
 \n\
         const stores = [];\n\
-        for (const [store, name] of [[window.localStorage, 'localStorage'], [window.sessionStorage, 'sessionStorage']]) {\n\
-          const row = T.storageRows(store, name);\n\
-          if (row && row.keys) stores.push(row);\n\
+        this.trafStoreUnread = false;\n\
+        for (const name of ['localStorage', 'sessionStorage']) {\n\
+          let row = null;\n\
+          try { row = T.storageRows(window[name], name); } catch (e) {}\n\
+          if (!row) this.trafStoreUnread = true;\n\
+          else if (row.keys) stores.push(row);\n\
         }\n\
         this.trafStores = stores;\n\
         try {\n\
           const est = await navigator.storage.estimate();\n\
           this.trafEstimate = est && est.usage ? est.usage : 0;\n\
-        } catch (e) { this.trafEstimate = 0; }\n\
+        } catch (e) { this.trafEstimate = 0; this.trafStoreUnread = true; }\n\
 \n\
 \n\
         try {\n\
@@ -144832,7 +144656,7 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
-        this.trafStoreOpen = this.trafEstimate > 100 * 1024 || this.trafDbs.length > 0;\n\
+        this.trafStoreOpen = this.trafEstimate > 100 * 1024;\n\
       },\n\
 \n\
 \n\
@@ -144844,7 +144668,7 @@ window.FabTraffic = {\n\
         const bits = [];\n\
         if (keys) bits.push(this.fmtB(bytes) + ' in ' + keys + (keys === 1 ? ' key' : ' keys'));\n\
         if (this.trafEstimate) bits.push(this.fmtB(this.trafEstimate) + ' in ' + (this.trafDbs.length ? this.trafDbs.length + ' database' + (this.trafDbs.length === 1 ? '' : 's') : 'quota storage'));\n\
-        return bits.length ? bits.join(' · ') : 'nothing stored';\n\
+        return bits.length ? bits.join(' · ') : this.trafStoreUnread ? 'could not be read' : 'nothing stored';\n\
       },\n\
     };\n\
   },\n\
@@ -160037,7 +159861,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
  \n\
@@ -160244,7 +160067,8 @@ window.FabTraffic = {\n\
  \n\
   async function one(id, { token } = {}) {\n\
     if (!ID.test(String(id || ''))) return null;\n\
-    if (listed) return listed.find((m) => m.id === canon(id)) || null;\n\
+\n\
+    if (listed && !listed.unread?.some((u) => u.id === canon(id))) return listed.find((m) => m.id === canon(id)) || null;\n\
     const P = await props(), at = await P?.one(id, { token }), hit = at && P.resolve(id, at)[0];\n\
     if (hit) return P.matter(at.props.get(hit.n));\n\
     const g = new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
@@ -160252,7 +160076,7 @@ window.FabTraffic = {\n\
     return m && !check(m).length ? m : null;\n\
   }\n\
 \n\
-  window.Matters = { STORE, DIR, SCHEMA, STATUSES, list, kept, one, canon, check, filed, byRelease, edits, href, page, standalone, PAIRS_CSV, pairsOf, readPairs, clear() { cached = null; listed = null; PAIRED.clear(); } };\n\
+  window.Matters = { list, kept, one, canon, check, filed, byRelease, edits, href, page, standalone, PAIRS_CSV, pairsOf, readPairs, clear() { cached = null; listed = null; PAIRED.clear(); } };\n\
 })();\n\
 ",
   "lib/kits/md-diff.js": "\n\
@@ -172176,16 +172000,6 @@ window.PageStorage = {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
 \n\
 \n\
@@ -172193,11 +172007,21 @@ window.PageStorage = {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
+\n\
+\n\
  \n\
 \n\
 \n\
  \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -172233,10 +172057,9 @@ window.PageStorage = {\n\
 \n\
   const UI = 'data-peek-ui';\n\
 \n\
-\n\
  \n\
-\n\
-\n\
+ \n\
+ \n\
   const Z = 2147482800;\n\
   const STEP_SLOP = 14;\n\
   const TREE_DEPTH = 3;\n\
@@ -172439,10 +172262,11 @@ window.PageStorage = {\n\
  \n\
 \n\
   const FRAMEWORK_ATTR = /^(x-|:|@)/;\n\
-\n\
  \n\
  \n\
-  const STYLE_MAX = 8000;\n\
+ \n\
+ \n\
+  const STYLE_MAX = 8000, SHEETS = 'https://mehrlander.github.io/web-tools/dist/';\n\
 \n\
   const stripFramework = (node) => {\n\
     for (const n of [...node.querySelectorAll(`[${UI}]`)]) n.remove();\n\
@@ -172465,17 +172289,17 @@ window.PageStorage = {\n\
       if (n.closest && n.closest(`[${UI}]`)) continue;\n\
       if (n.tagName === 'STYLE') {\n\
         const css = n.textContent || '';\n\
-        if (css.length > STYLE_MAX) { skipped.push('a ' + Math.round(css.length / 1024) + 'K compiled <style>'); continue; }\n\
-        if (css.trim()) tags.push('<style>' + css + '</style>');\n\
+        if (css.length > STYLE_MAX && n.hasAttribute('data-app-css'))\n\
+          tags.push(`<link rel=\"stylesheet\" href=\"${SHEETS}${n.getAttribute('data-app-css') ? 'pages' : 'app'}.css\">`);\n\
+        else if (css.length > STYLE_MAX) skipped.push('a ' + Math.round(css.length / 1024) + 'K compiled <style>');\n\
+        else if (css.trim()) tags.push('<style>' + css + '</style>');\n\
         continue;\n\
       }\n\
-      const u = n.getAttribute('src') || n.getAttribute('href') || '';\n\
-      if (!/^https?:/i.test(u)) { skipped.push(u || '(relative)'); continue; }\n\
-      if (/\\/\\/mehrlander\\.github\\.io\\/|\\/mehrlander\\//.test(u)) { skipped.push(u); continue; }\n\
-      if (n.tagName === 'SCRIPT' && (n.type === 'module' || n.type === 'text/plain')) { skipped.push(u); continue; }\n\
-      tags.push(n.tagName === 'LINK'\n\
-        ? `<link rel=\"stylesheet\" href=\"${esc(u)}\">`\n\
-        : `<script${n.defer ? ' defer' : ''} src=\"${esc(u)}\"></script>`);\n\
+      const own = n.getAttribute('src') || n.getAttribute('href'), u = n.src || n.href || '';\n\
+      if (!/^https?:/i.test(u)) skipped.push(own || '(relative)');\n\
+      else if (n.tagName === 'LINK') tags.push(`<link rel=\"stylesheet\" href=\"${esc(u)}\">`);\n\
+      else if (!/^https?:/i.test(own) || /\\/\\/mehrlander\\.github\\.io\\/|\\/mehrlander\\//.test(u) || n.type === 'module' || n.type === 'text/plain') skipped.push(own);\n\
+      else tags.push(`<script${n.defer ? ' defer' : ''} src=\"${esc(u)}\"></script>`);\n\
     }\n\
     const theme = doc.documentElement.getAttribute('data-theme') || '';\n\
     const body = stripFramework(el.cloneNode(true));\n\
@@ -172571,9 +172395,6 @@ ${body.outerHTML}\n\
     return out;\n\
   };\n\
 \n\
-\n\
-  const roots = (rect, o = {}) => covers(rect, { ...o, mode: o.mode || 'contain' });\n\
-\n\
   const json = () => {\n\
     const el = current();\n\
     if (!el) return null;\n\
@@ -172608,9 +172429,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
 \n\
  \n\
   const dockAwayFrom = (pt) => {\n\
@@ -172846,8 +172664,12 @@ ${body.outerHTML}\n\
     const el = current();\n\
     if (!el) return '';\n\
     const text = kind === 'selector' ? facts(el).selector : payload();\n\
-    try { await (win().navigator.clipboard.writeText(text)); } catch { }\n\
+    await put(text);\n\
     return text;\n\
+  };\n\
+ \n\
+  const put = async (text) => {\n\
+    try { await win().navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
   };\n\
 \n\
 \n\
@@ -172870,8 +172692,7 @@ ${body.outerHTML}\n\
 \n\
     if (S.doc !== document) window.TitleTip?.into?.(S.doc.defaultView);\n\
     S.onSelect = o.onSelect || null;\n\
-    S.verbs = Array.isArray(o.verbs) ? o.verbs.filter(v => v && typeof v.run === 'function')\n\
-      : o.onTake ? [{ label: o.takeLabel || 'Take', run: o.onTake }] : [];\n\
+    S.verbs = (o.verbs || []).filter(v => typeof v?.run === 'function');\n\
     S.host = o.host || null;\n\
     S.onDock = o.onDock || null;\n\
     S.onOff = o.onOff || null;\n\
@@ -172912,7 +172733,7 @@ ${body.outerHTML}\n\
       const a = b.dataset.peekAct;\n\
       if (a === 'up') return up();\n\
       if (a === 'down') return down();\n\
-      if (a === 'copy') { copy(); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1200); return; }\n\
+      if (a === 'copy') { put(payload()).then((ok) => { b.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy'; }, 1200); }); return; }\n\
       const v = b.dataset.peekVerb != null ? S.verbs[+b.dataset.peekVerb] : null;\n\
       if (v) {\n\
         const label = b.textContent;\n\
@@ -172963,7 +172784,7 @@ ${body.outerHTML}\n\
     enable, disable, select, up, down, to, current, chain,\n\
     facts, tree, html, json, wrap, wrapInfo, copy,\n\
  \n\
-    atom, shortAtom, chainOf: build, selectorFor, roots, covers,\n\
+    atom, shortAtom, chainOf: build, selectorFor, covers,\n\
     get enabled() { return !!S.doc; },\n\
   };\n\
 })();\n\
@@ -190795,7 +190616,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -190809,11 +190630,17 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
+\n\
   function cellsOf(path, text) {\n\
     const tsv = /\\.tsv$/i.test(String(path || ''));\n\
     if (!tsv && !window.Csv?.parseLine) return null;\n\
-    return String(text == null ? '' : text).replace(/\\r\\n?/g, '\\n').split('\\n').filter(l => l.trim())\n\
-      .map(l => tsv ? l.split('\\t') : window.Csv.parseLine(l));\n\
+    const records = [];\n\
+    let open = false;\n\
+    for (const l of String(text == null ? '' : text).replace(/^\\uFEFF/, '').replace(/\\r\\n?/g, '\\n').split('\\n')) {\n\
+      if (open) records[records.length - 1] += '\\n' + l; else records.push(l);\n\
+      if (!tsv && l.split('\"').length % 2 === 0) open = !open;\n\
+    }\n\
+    return records.filter(l => l.trim()).map(l => tsv ? l.split('\\t') : window.Csv.parseLine(l));\n\
   }\n\
 \n\
  \n\
@@ -190848,27 +190675,13 @@ ${body.outerHTML}\n\
       + '</div>';\n\
   }\n\
 \n\
- \n\
- \n\
+\n\
   function excerpt(text, lines = LINES) {\n\
     const all = String(text == null ? '' : text).replace(/\\r\\n?/g, '\\n').split('\\n');\n\
     while (all.length && all[all.length - 1] === '') all.pop();\n\
     const shown = all.slice(0, lines);\n\
     return { text: shown.join('\\n'), shown: shown.length, total: all.length,\n\
              truncated: all.length > shown.length };\n\
-  }\n\
-\n\
- \n\
- \n\
-  function shape(text) {\n\
-    let v;\n\
-    try { v = JSON.parse(text); } catch { return 'not valid JSON'; }\n\
-    if (Array.isArray(v)) return 'array · ' + v.length + (v.length === 1 ? ' item' : ' items');\n\
-    if (v && typeof v === 'object') {\n\
-      const k = Object.keys(v);\n\
-      return 'object · ' + k.length + (k.length === 1 ? ' key' : ' keys');\n\
-    }\n\
-    return typeof v;\n\
   }\n\
 \n\
  \n\
@@ -190962,7 +190775,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
   function body(path, text, as) {\n\
     const kind = as || kindOf(path);\n\
     let fields = [];\n\
@@ -190979,12 +190791,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
     const rows = kind === 'table' ? cellsOf(path, ex.text) : null;\n\
-    const notes = [];\n\
-    if (kind === 'json') notes.push(shape(text));\n\
-    if (ex.truncated) notes.push('first ' + ex.shown + ' of ' + ex.total + ' lines');\n\
-    else notes.push(ex.total + (ex.total === 1 ? ' line' : ' lines'));\n\
-    return { kind: kind === 'table' && !rows ? 'source' : kind, text: ex.text, rows, fields,\n\
-             note: notes.join(' · '), truncated: ex.truncated };\n\
+    return { kind: kind === 'table' && !rows ? 'source' : kind, text: ex.text, rows, fields, truncated: ex.truncated };\n\
   }\n\
 \n\
  \n\
@@ -191016,10 +190823,10 @@ ${body.outerHTML}\n\
 \n\
   async function read(addr) {\n\
     const hit = cache.get(addr);\n\
-    if (hit) return hit instanceof Promise ? hit : hit;\n\
+    if (hit) return hit;\n\
     const parsed = window.RepoAddress?.parse(addr);\n\
     if (!parsed) return { err: 'not an address: ' + addr };\n\
-    const p = (async () => {\n\
+    const load = async () => {\n\
       try {\n\
 \n\
         const gh = new window.GH({ token: window.TOKEN, repo: parsed.repo, ...(parsed.ref ? { ref: parsed.ref } : {}) });\n\
@@ -191027,9 +190834,13 @@ ${body.outerHTML}\n\
         if (typeof res.text !== 'string') throw new Error('no text (binary?)');\n\
         return { text: res.text };\n\
       } catch (e) {\n\
-        return { err: (e && e.message) || String(e) };\n\
+        window.__note?.(e, { where: 'kits/source-peek.js', why: 'The card shows no text for ' + addr });\n\
+        return { err: window.GH?.why?.(e) || (e && e.message) || String(e) };\n\
       }\n\
-    })().then(out => { cache.set(addr, out); return out; });\n\
+    };\n\
+\n\
+    const p = Promise.resolve(window.__job ? window.__job('Peek at a file', { cause: 'hover' }, load) : load())\n\
+      .then(out => { if (out.err) cache.delete(addr); else cache.set(addr, out); return out; });\n\
     cache.set(addr, p);\n\
     return p;\n\
   }\n\
@@ -191044,9 +190855,10 @@ ${body.outerHTML}\n\
     return window.markdownHtml(text);\n\
   }\n\
 \n\
-\n\
+ \n\
 \n\
  \n\
+\n\
   let markedP = null;\n\
   const script = (src) => new Promise((res, rej) => {\n\
     const s = document.createElement('script');\n\
@@ -191057,7 +190869,7 @@ ${body.outerHTML}\n\
   const needMarked = () => markedP ||= Promise.all([\n\
     window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
     window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]);\n\
+  ]).catch((e) => { markedP = null; window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
 \n\
 \n\
 \n\
@@ -191086,11 +190898,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
- \n\
 \n\
-\n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -191109,31 +190917,10 @@ ${body.outerHTML}\n\
  \n\
  \n\
   const HEAD_LINK_CLS = 'shrink-0 text-base-content/40 hover:text-primary';\n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
  \n\
   const BODY_CODE = 'm-0 px-3 py-2 font-mono text-xs leading-snug max-h-[24rem] ' +\n\
                     'overflow-auto scrollbar-thin whitespace-pre';\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
@@ -191236,9 +191023,10 @@ ${body.outerHTML}\n\
  \n\
   function blobUrl(parsed) {\n\
     if (!parsed || !parsed.repo || !parsed.path) return '';\n\
-    return window.RepoAddress.github.blob(parsed.repo,\n\
-      parsed.ref || window.GH?.refFor?.(parsed.repo, parsed.path) || 'HEAD', parsed.path);\n\
+    return window.RepoAddress.github.blob(parsed.repo, refOf(parsed), parsed.path);\n\
   }\n\
+ \n\
+  const refOf = (at) => at.ref || window.GH?.refFor?.(at.repo, at.path) || 'HEAD';\n\
 \n\
 \n\
 \n\
@@ -191278,7 +191066,7 @@ ${body.outerHTML}\n\
     const at = window.RepoAddress?.parse(addr);\n\
     if (!at?.repo || !window.GH || !/<img\\b/i.test(html)) return html;\n\
     const dir = String(at.path || '').split('#')[0].replace(/[^/]*$/, '');\n\
-    const base = new window.GH({ repo: at.repo }).rawUrl(dir, at.ref || 'HEAD');\n\
+    const base = new window.GH({ repo: at.repo }).rawUrl(dir, refOf(at));\n\
     const t = document.createElement('template');\n\
     t.innerHTML = html;\n\
     for (const img of t.content.querySelectorAll('img[src]')) {\n\
@@ -191389,19 +191177,16 @@ ${body.outerHTML}\n\
     } else {\n\
       html = '<pre class=\"' + BODY_CODE + '\">' + esc(b.text) + '</pre>';\n\
     }\n\
- \n\
-\n\
- \n\
-\n\
- \n\
     paint(el, frame(addr, html));\n\
   }\n\
 \n\
   function hide(delay = 0) {\n\
     clearTimeout(openTimer);\n\
     clearTimeout(closeTimer);\n\
-    token++;\n\
+ \n\
+\n\
     const go = () => {\n\
+      token++;\n\
       dropGrid();\n\
       if (card) card.style.display = 'none';\n\
       target?.removeAttribute('aria-describedby');\n\
@@ -191418,6 +191203,8 @@ ${body.outerHTML}\n\
     catch { return false; }\n\
   };\n\
 \n\
+  const focusVisible = (el) => { try { return el.matches(':focus-visible'); } catch { return true; } };\n\
+\n\
   const peekEl = e => e.target?.closest?.('[data-peek]') || null;\n\
 \n\
   function install() {\n\
@@ -191425,16 +191212,18 @@ ${body.outerHTML}\n\
     install.done = true;\n\
     ensureCard();\n\
     document.addEventListener('pointerover', e => {\n\
+      if (target && !target.isConnected) hide();\n\
       const el = peekEl(e);\n\
-      if (!el || el === target || !canHover()) return;\n\
+      if (!el || !canHover()) return;\n\
       clearTimeout(openTimer);\n\
       clearTimeout(closeTimer);\n\
+      if (el === target) return;\n\
       openTimer = setTimeout(() => show(el), OPEN_MS);\n\
     });\n\
     document.addEventListener('pointerout', e => {\n\
       const el = peekEl(e);\n\
       if (!el) return;\n\
-      if (e.relatedTarget && card?.contains(e.relatedTarget)) return;\n\
+      if (e.relatedTarget && (el.contains(e.relatedTarget) || card?.contains(e.relatedTarget))) return;\n\
       hide(CLOSE_MS);\n\
     });\n\
 \n\
@@ -191446,10 +191235,11 @@ ${body.outerHTML}\n\
 \n\
     document.addEventListener('focusin', e => {\n\
       const el = peekEl(e);\n\
-      if (el) show(el);\n\
+      if (el) { if (focusVisible(el)) show(el); }\n\
       else if (target && !card?.contains(e.target)) hide();\n\
     });\n\
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && target) hide(); });\n\
+\n\
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && target) { e.stopPropagation(); hide(); } }, true);\n\
 \n\
 \n\
 \n\
@@ -191465,7 +191255,7 @@ ${body.outerHTML}\n\
     install, seed, cached, addr: addrOf, read,\n\
 \n\
 \n\
-    kindOf, excerpt, shape, jsonText, fenceFrontmatter, splitFrontmatter, metaHtml, body, tableHtml, cellsOf, gridOf, colsHtml, sizeText, imageHtml, blobUrl, frame, markdownHtml, LINES,\n\
+    kindOf, excerpt, jsonText, fenceFrontmatter, splitFrontmatter, metaHtml, body, tableHtml, cellsOf, gridOf, colsHtml, sizeText, imageHtml, blobUrl, frame, markdownHtml, LINES,\n\
     _cache: cache,\n\
   };\n\
 \n\

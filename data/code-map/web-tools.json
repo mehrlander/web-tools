@@ -1269,7 +1269,7 @@
    "family": "alpineComponents/floor-anatomy",
    "lines": 240,
    "bytes": 16000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 15000,
@@ -3752,7 +3752,7 @@
    "family": "shared:app",
    "lines": 590,
    "bytes": 38000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 28000,
@@ -3894,7 +3894,7 @@
    "family": "kits/doc-*",
    "lines": 96,
    "bytes": 5400,
-   "tests": 6,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 3300,
@@ -4110,16 +4110,16 @@
    "path": "lib/kits/fab-drawer.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 460,
-   "bytes": 32000,
+   "lines": 400,
+   "bytes": 26000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 18000,
+     "raw": 16000,
      "gz": 4400
     },
     "lib": {
-     "raw": 18000,
+     "raw": 16000,
      "gz": 4400
     }
    }
@@ -4234,7 +4234,7 @@
    "family": "alpineComponents/fab",
    "lines": 790,
    "bytes": 57000,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 41000,
@@ -4293,7 +4293,7 @@
    "family": "alpineComponents/fab",
    "lines": 590,
    "bytes": 40000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 27000,
@@ -4393,10 +4393,7 @@
      "raw": 48000,
      "gz": 11000
     }
-   },
-   "reads": [
-    "state/activity.json"
-   ]
+   }
   },
   {
    "path": "lib/kits/fab-stage.js",
@@ -4480,16 +4477,16 @@
    "path": "lib/kits/fab-traffic.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 530,
-   "bytes": 34000,
+   "lines": 450,
+   "bytes": 30000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 25000,
+     "raw": 22000,
      "gz": 5000
     },
     "lib": {
-     "raw": 25000,
+     "raw": 22000,
      "gz": 5000
     }
    }
@@ -4704,7 +4701,7 @@
    "family": "alpineComponents/fab",
    "lines": 130,
    "bytes": 6200,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 4600,
@@ -4797,7 +4794,7 @@
    "family": "shared:both",
    "lines": 280,
    "bytes": 16000,
-   "tests": 23,
+   "tests": 26,
    "bundle": {
     "app": {
      "raw": 11000,
@@ -5390,7 +5387,7 @@
    "family": "alpineComponents/fab",
    "lines": 77,
    "bytes": 3200,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 1900,
@@ -5760,7 +5757,7 @@
    "family": "shared:app",
    "lines": 120,
    "bytes": 6900,
-   "tests": 7,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 5300,
@@ -5828,7 +5825,7 @@
    "family": "alpineComponents/fab",
    "lines": 500,
    "bytes": 29000,
-   "tests": 9,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 18000,
@@ -6066,7 +6063,7 @@
    "family": "kits/route-*",
    "lines": 360,
    "bytes": 18000,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 8100,
@@ -7035,7 +7032,7 @@
    "family": "loader",
    "lines": 230,
    "bytes": 12000,
-   "tests": 98,
+   "tests": 110,
    "bundle": {
     "app": {
      "raw": 6800,

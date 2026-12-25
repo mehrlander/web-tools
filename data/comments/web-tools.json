@@ -26223,6 +26223,8 @@
 "and scales 56px to 26px."
 ],[],[]],
 
+["comment","Whether the reader asked for less motion.",[],[]],
+
 ["comment",[
 "DRAGGED INTO THE CORNER, the launcher tucks, the way the menu's Hide",
 "does. The corner is where both of the drag's limits meet (onMove's",
@@ -28542,7 +28544,10 @@
 "the kit's indented tree, and the field table below it carries the detail."
 ],["data/ui-units/codebook.md","docs/floor-anatomy.csv"],[]],
 
-["comment","A binding's kind: the glyph its rows carry and the tone its source box takes.",[],[]],
+["comment",[
+"where this page reads the hub",
+"A binding's kind: the glyph its rows carry and the tone its source box takes."
+],[],[]],
 
 ["comment","Loaded once per page: a remount on the tab's return reads these.",[],[]],
 
@@ -73510,8 +73515,8 @@
 "also reads the program's name, since the Program view with",
 "none named lists every program and has a model of its own),",
 "on the next tick, once the address is written. There is no",
-"timer. A tab a view keeps to itself (Sessions) shows here",
-"once the pointer is back over the tab. A page booted from a",
+"timer. A tab a view keeps to itself shows here once the",
+"pointer is back over the tab. A page booted from a",
 "bundle holds no app view's model: the first redraw asks the",
 "registry to read dist/view-models.json, once, and the event",
 "redraws. A read that fails is not made again by a redraw: the",
@@ -73644,6 +73649,11 @@
 ],["docs/subjects.csv"],[]],
 
 ["comment",[
+"The links along the foot. The Userscripts launcher keeps the same six by hand",
+"(userscripts/lib/launcher.js)."
+],[],[]],
+
+["comment",[
 "CRUMBS ALONG THE WALK. The drawer's construction is where an",
 "iPhone loses the web process (measured 2026-09-08: every stage of",
 "toggle() finished inside ten milliseconds, then the tab died",
@@ -73715,40 +73725,10 @@
 ],[],[]],
 
 ["comment",[
-"ONE LABEL, IN A FIXED SLOT, AND THE ICONS NEVER MOVE.",
-"Five tabs of icon-plus-label do not fit a 22rem drawer on a",
-"390px phone; measured, four already filled it edge to edge,",
-"and the comment this replaces recorded the last time width",
-"was bought (dropping Render's branch count, which had bought",
-"room for Traffic's label after it hid below 400px). That",
-"ratchet had one notch left and Text was the fifth tab.",
-"Scrolling was the standing fallback and is the wrong answer:",
-"a strip with no scroll affordance hides a whole tab behind a",
-"gesture nobody performs, and the tab most likely to be hidden",
-"is the newest, which is the one nobody knows to look for. The",
-"overflow rule stays as a floor (a long theme font, a 320px",
-"viewport) rather than as the plan.",
-"The first fix put the label INSIDE the selected button, which",
-"fits and is still wrong: the label grows in whichever button",
-"is active, so every icon to its right shifts on every tap and",
-"the strip reflows under the finger that just used it. A tab",
-"strip is a spatial memory (the third icon is Traffic, always),",
-"and one that rearranges itself cannot be one.",
-"So the label sits in its own slot at the LEFT, at a fixed",
-"width, naming whichever tab is selected. The icons after it",
-"hold one set of coordinates for the life of the strip, no",
-"matter which is active or how long its name is. Reading order",
-"follows: what you are looking at, then what you could switch",
-"to. The slot is sized to the longest label rather than to its",
-"content, since a slot that resizes is the same bug moved one",
-"element to the left.",
-"The label is not a control and must not read as one: no",
-"button styling, no hit target. It takes the selected icon's",
-"colour, which is what ties the two together and is the whole",
-"reason the icon keeps its pill.",
-"Data-driven because a hand-written button per tab is how five",
-"copies of one class string drift, and because the pane list",
-"below now has to stay in step with exactly these keys."
+"ONE LABEL, IN A FIXED SLOT, so the icons hold their places",
+"whichever tab is open. Five icons with labels do not fit the",
+"drawer on a phone. The slot is as wide as the longest label",
+"and is no control."
 ],[],[]],
 
 ["comment",[
@@ -73758,15 +73738,6 @@
 "ask is ?use= in the address bar; inside one it is what the",
 "renderer resolved for the framed page (see frameLib), and the",
 "same check marks the layer in the strip above."
-],[],[]],
-
-["comment",[
-"About: the page in view, said by the page (pageAbout). A page",
-"that declares nothing falls back to its components' one-line",
-"descriptions, the ones Inspect lists, so every page answers.",
-"A row's action is a function, and Alpine calls a function an",
-"expression evaluates to, so tests read !!p.run, never p.run:",
-"the bare form ran every linked phrase's action on render."
 ],[],[]],
 
 ["comment",[
@@ -73800,22 +73771,9 @@
 "stated where the need is, and a host that already has it pays a load()",
 "the registry dedupes to nothing.",
 "",
-"Fire-and-forget from toggle(): the drawer must open on the tap that",
-"asked for it, so the picker appears a moment later rather than the",
-"drawer waiting on a network read. Tried once per mount, since a second",
-"failure would be the same failure."
+"Not waited for: the drawer opens on the tap that asked for it and the",
+"picker appears when it is here. A page with no loader has it already."
 ],[],[]],
-
-["comment",[
-"NO LOADER MEANS NOTHING TO WAIT FOR. Every real host has one (the",
-"pre-build supplies a gh of its own), so this is the harness's path:",
-"a test that registers the component by hand should get the picker,",
-"not a control gated forever on a fetch that cannot happen. Where the",
-"component is genuinely absent this throws exactly as it did before,",
-"which is no worse and is not a state any page reaches."
-],[],[]],
-
-["comment","no picker beats a thrown drawer",[],[]],
 
 ["comment",[
 "The caption a row wears: its type where it has one, else its place in",
@@ -73829,11 +73787,6 @@
 ],[],[]],
 
 ["comment","The selected layer, typed, for the Render tab's identity block.",[],[]],
-
-["comment",[
-"Whether the selected layer is the app itself, where the file picker",
-"is a way OUT rather than a way to another view."
-],[],[]],
 
 ["comment",[
 "Selecting a layer re-points the whole drawer, not part of it: one pane",
@@ -73984,7 +73937,7 @@
 ],[],[]],
 
 ["comment",[
-"The CSS translate property, not transform: Tailwind's scale-125 is",
+"The CSS translate property, not transform: Tailwind's scale-110 is",
 "the scale property, which the browser applies outside transform,",
 "so a translate in transform would grow with the ear and push it",
 "off its place on the arc."
@@ -74121,6 +74074,11 @@
 ],[],[]],
 
 ["comment",[
+"Off the app, the referent is read with what this page holds: the",
+"reader's token, if any, and the walkthrough kit, if loaded."
+],[],[]],
+
+["comment",[
 "A LINK TAKEN OFF THE APP, by the target it fell on (or the reception",
 "card's button). Open goes to the link itself. Go opens it in the app:",
 "an app address directly, anything else through the app's #go= address,",
@@ -74133,9 +74091,7 @@
 "estate's lookups need the app's caches, so a kind that has one says",
 "the app looks it up. Each move",
 "leaves in this tab: a drop is not a user activation, so a new tab",
-"would meet the popup blocker.",
-"Off the app, the referent is read with what this page holds: the",
-"reader's token, if any, and the walkthrough kit, if loaded."
+"would meet the popup blocker."
 ],[],[]]
 ]],
 ["lib/kits/fab-finds.js",[
@@ -74861,8 +74817,6 @@
 ],["docs/APP.md"],[]],
 
 ["comment","The rendered instance in view, else the first rendered one.",[],[]],
-
-["comment","offline or private rate-limit keeps graceful fallback",[],[]],
 
 ["comment",[
 "Per-group source links. Before docs/components.csv loads, components",
@@ -76916,10 +76870,8 @@
 "A LONG PRESS (or a right-click) opens a ring of small circles round",
 "the disc, each a place the launcher can take the reader (the owner,",
 "2026-12-06: \"an array of little circles coming up around it for",
-"options\"). From 2026-12-06 a single tap opened it and a double tap",
-"the sidebar; since 2026-12-18 a tap opens the sidebar at once, as it",
-"did before the ring, and the long press opens the ring. The",
-"directions follow the owner's sketch, so the",
+"options\"). A tap opens the sidebar. The directions follow the owner's",
+"sketch, so the",
 "circles open into the quarter above and to the left of the disc, the",
 "way into the page from its corner: the floor panel at the bottom",
 "end, Paste and Note between, and the arrow pad at the top end (owner,",
@@ -76936,25 +76888,15 @@
 "(_endWalk), and the launcher then goes back where it stood before the",
 "walkthrough, as on any other end. radialFan says where each sits.",
 "",
-"THE DOINK IS RETIRED (the owner, 2026-12-09, inquiry",
-"floor-footer-xquzyv). A drag into a band along the bottom or right",
-"edge toggled the floor panel or the sidebar; the floor panel's header",
-"now stands as the app's footer and opens the panel on a tap, and the",
-"tap reaches the sidebar, so a drag only moves the launcher,",
-"tucks it in the bottom-right corner or raises the pad in the",
-"bottom-left one.",
-"",
-"THE RING HOLDS FOUR since 2026-12-07, when the owner trimmed it:",
-"\"Don't need the hide option, don't need the open side bar option,",
-"don't need the docking options (either of them). Keep the others.\"",
-"The sidebar is the tap, hiding is a drag into the corner, and",
-"docking left the launcher altogether on 2026-12-08: a view docks by a",
-"drag onto the app's dock zones, or by its ?dock= address.",
+"THE RING HOLDS FOUR (the owner, 2026-12-07: \"Don't need the hide",
+"option, don't need the open side bar option, don't need the docking",
+"options (either of them). Keep the others.\"). The sidebar is the tap,",
+"hiding is a drag into the corner, and a view docks by a drag onto the",
+"app's dock zones or by its ?dock= address.",
 "",
 "THE FLOOR PANEL'S CIRCLE IS A SWITCH: it opens the panel on the view",
 "shown last (openPanel, New when none) and puts an open panel away, and",
-"shows pressed while the panel is up. The probe left the ring on",
-"2026-12-08 and stays on the panel's footer (FLOOR_TOOLS).",
+"shows pressed while the panel is up.",
 "",
 "A PAGE MAY ADD CIRCLES. A contributed menu row carrying",
 "`place: 'radial'` joins the ring, one circle per button where it has",
@@ -76983,9 +76925,7 @@
 "(2026-12-08 20:42Z): \"one for the floor panel, one for notes, one for",
 "the control pad, one for paste. I think paste and notes could be the",
 "center two. Floor panel would be bottom and control pad would be top.",
-"We have Probe but we'd remove that one.\" An earlier reading the same",
-"day had taken the floor panel and Peek off the ring; Peek stays on",
-"the panel's footer, beside the probe."
+"We have Probe but we'd remove that one.\""
 ],[],[]],
 
 ["comment","In the dock the arrow pad's circle is the walkthrough's X.",[],[]],
@@ -77047,9 +76987,7 @@
 "THE BLOOM starts as soon as the ring is drawn: once Alpine has shown",
 "it, reading a layout value makes the browser settle the circles at",
 "their start (scale 0.3 at the disc), so setting radialBloom then",
-"runs the transition. Until 2026-12-08 it waited two animation",
-"frames and ran for 200ms; the owner asked for it \"just a touch",
-"quicker\", so it starts a frame or two sooner and runs 130ms."
+"runs the transition."
 ],[],[]],
 
 ["comment",[
@@ -77327,10 +77265,7 @@
 "the items whose text holds the query."
 ],[],[]],
 
-["comment",[
-"Pull requests: the open ones the activity cache lists, by title, read",
-"at most once every five minutes."
-],[],[]],
+["comment","Pull requests: the open ones of the activity cache New has read, by title.",[],[]],
 
 ["comment",[
 "The line each text hit quotes: its file read once, for the first",
@@ -77513,9 +77448,9 @@
 ["comment","The same for the preview, the reason in the text's place.",[],[]],
 
 ["comment",[
-"The set as one block, in the bench's own format (ensureBundle): each",
-"file under a `// === key ===` header, a binary as a note. A file that",
-"did not read has the reason under its header, and is named."
+"The set as one block, each file as it is under a `// === key ===`",
+"header and a binary as a note. A file that did not read has the reason",
+"under its header, and is named."
 ],[],[]],
 
 ["comment",[
@@ -78114,37 +78049,24 @@
 ["comment",[
 "── The Shortcuts bridge ─────────────────────────────────────────────────",
 "",
-"A home-screen web app on iOS gets its OWN storage partition: the token saved",
-"in Safari is not the token the installed app reads, and the app's own copy",
-"went missing overnight at least once (reported 2026-09-19). Why it went is",
-"not settled, and these rows do not depend on settling it. They make",
-"re-supplying the credential cost a tap and a paste instead of a trip to",
-"GitHub's token page on a phone, which is worth doing whatever the cause",
-"turns out to be.",
+"A home-screen web app on iOS has storage of its OWN: the token saved in",
+"Safari is not the one the installed app reads, and the app's copy went",
+"missing overnight at least once (reported 2026-09-19). So supplying it again",
+"costs a tap and a paste.",
 "",
-"AN ANCHOR, NOT location.href. Handing a custom scheme to the system is a",
-"navigation a standalone web app does not come back from if iOS declines it,",
-"and an <a href> tapped by a finger is the form pages/shortcuts.html has used",
-"since before this file existed. Whether that form reaches Shortcuts FROM A",
-"HOME-SCREEN APP is the open question these rows were added to answer.",
+"AN ANCHOR, NOT location.href: a standalone web app does not come back from a",
+"navigation to a scheme iOS declines.",
 "",
-"SO THE FIRST ROW FILES ITS OWN ANSWER rather than asking for one. Log-Repo",
-"puts its input on the clipboard and commits it to shortcuts/log/ in",
-"web-tools-private, so a tap that reaches Shortcuts is legible from a",
-"checkout (shortcut-tools: python3 tools/log.py) and a tap that does not is",
-"legible as silence. The payload carries the browsing context because the log",
-"cannot learn that any other way, and the standalone/Safari split is the whole",
-"subject here."
+"The bridge test on the Probe tab files its own answer. Log-Repo commits its",
+"input to shortcuts/log/ in web-tools-private, so a tap that reached",
+"Shortcuts can be read from a checkout (shortcut-tools: python3 tools/log.py).",
+"The input carries the browsing context, which the log cannot learn otherwise."
 ],[],[]],
 
 ["comment",[
-"The gesture router already on the device: one label in, that label's",
-"shortcut run on the clipboard, falling back to the back-tap dispatcher when",
-"the label is unknown (shortcut-tools workflows/route-gesture.json). Adding a",
-"route is one line in its table, so the web side can name its label now and",
-"the device side can learn it later. Until it does, this label is unknown and",
-"the tap raises the back-tap menu, which is a visible answer to the same",
-"question the bridge row answers silently."
+"The gesture router on the device runs the shortcut its table gives a label",
+"(shortcut-tools workflows/route-gesture.json), and raises the back-tap menu",
+"for one it does not know."
 ],[],[]],
 
 ["comment",[
@@ -78293,8 +78215,8 @@
 ["lib/kits/fab-traffic.js",[
 ["header",[
 "kits/fab-traffic.js: the sidebar's Traffic tab, what a page load and its calls cost (window.FabTraffic).",
-"Three bands, the boot, the API and the browser's stores, and the line the",
-"collapsed tab keeps. The arithmetic is kits/traffic.js.",
+"Three bands, the boot, the API and the browser's stores, under a line that",
+"sums them up. The arithmetic is kits/traffic.js.",
 "",
 "A part of the launcher (alpineComponents/fab.js, FAB_KITS, which says when it",
 "loads): these members become the launcher's own, so `this` is the launcher.",
@@ -78434,6 +78356,8 @@
 "where it does not."
 ],[],[]],
 
+["comment","what the boot figures were read off",[],[]],
+
 ["comment",[
 "Traffic. trafBoot/trafGroups are snapshots taken when the tab opens or",
 "on the refresh button; the readout strip is the one live figure, driven",
@@ -78465,45 +78389,25 @@
 ],[],[]],
 
 ["comment",[
-"Pull traffic.js on demand. It rides the boot chain, so this only fires",
-"for a page that mounted the fab without one; a failure downgrades the",
-"tab rather than breaking the drawer."
+"traffic.js comes with the boot chain, so this asks only on a page that",
+"mounted the launcher without one."
 ],[],[]],
 
 ["comment",[
-"Cheap, coalesced, and called on every 'traffic' event: the running",
-"totals plus a boot re-read only when the resource count actually moved.",
-"Resource Timing is append-only, so the count is a sufficient dirty bit."
+"Called on every 'traffic' event, at most four a second: the running",
+"totals, and the boot again only where a resource came or the page did."
 ],[],[]],
 
 ["comment",[
-"In a readable toss the strip follows the bands onto the subject, or",
-"the header would quote the shell's weight while the tab underneath it",
-"described the tossed page. Outside a toss this branch never runs."
+"A frame fetched no document of its own, so its zero is left out",
+"rather than read as a free page load."
 ],[],[]],
 
-["comment",[
-"In a toss the viewer is looking at the subject, not at this shell, so",
-"the bands must describe the subject wherever its frame can be read.",
-"Same reachability rule Inspect uses: a #gh= render is a same-origin",
-"srcdoc frame and readable, a #gz= payload runs under an opaque origin",
-"and throws. Returns null when there is nothing honest to report, which",
-"is what puts the caveat line up instead."
-],[],[]],
+["comment","The full read, on tab open and on the refresh button.",[],[]],
 
 ["comment",[
-"No navigation entry: a srcdoc frame did not fetch a document, and",
-"folding its zero in would read as a free page load."
-],[],[]],
-
-["comment",[
-"The full read, on tab open and on the refresh button. Everything except",
-"the storage estimate is synchronous over data already in memory."
-],[],[]],
-
-["comment",[
-"The ledger trims; its totals do not. Where they disagree, the totals",
-"are the honest figure and the rows are a recent sample of it."
+"The ledger drops its oldest calls and its totals do not, so the",
+"figures are the totals' and the rows a recent sample of them."
 ],[],[]],
 
 ["comment",[
@@ -84825,8 +84729,7 @@
 "                                      edits null for the whole release",
 "  Matters.edits(matter, rid)       -> the edit numbers a matter covers in",
 "                                      one release, null for all, [] for none",
-"  Matters.href(m)                  -> the Docs view address grouped by",
-"                                      matter, scrolled to this one",
+"  Matters.href(m)                  -> the Props view at this matter",
 "  Matters.page(m)                  -> the matter in the app, over the",
 "                                      Matters docket: app/?view=inquiries",
 "                                      &floor=matters&floor.matter=<id>",
@@ -84883,7 +84786,9 @@
 "One matter without the whole store: the list when it has been read, else",
 "the matter's own file, so a link to one matter draws before every matter",
 "and release is read (floor-matters.js, the overlay; matter-brief.js)."
-],[],[]]
+],[],[]],
+
+["comment","One the list could not read is asked for itself, so its reason is said.",[],[]]
 ]],
 ["lib/kits/md-diff.js",[
 ["header",[
@@ -90443,8 +90348,8 @@
 "carries the field report (2026-08-14, \"I tap and I don't get the outline\")",
 "and the fix; this is the fix, extracted.",
 "",
-"FOUR READINGS OF ONE NODE, because \"what is this\" has four different",
-"answers depending on why you are asking:",
+"THE READINGS OF ONE NODE, because \"what is this\" has a different answer",
+"depending on why you are asking:",
 "",
 "  facts     identity, the inferred selector AND how many nodes it matches,",
 "            the box, layout, the tree position. The selector's match count",
@@ -90463,8 +90368,8 @@
 "classes are compiled by the page's Tailwind build, its components are",
 "daisyUI's, its theme is an attribute on <html> three levels up, and its",
 "Alpine attributes bind to state that is not coming along. wrap() assembles",
-"the page a reviewer can open: the vendor tags the page's own head carries",
-"(absolute stylesheet and script URLs, this repo's own code excluded), the",
+"the page a reviewer can open: the stylesheets the page's own head links, this",
+"repository's included, its vendor scripts, this repository's left out, the",
 "head's small <style> blocks, the theme, the body's classes, and the subtree",
 "with every framework attribute stripped. What comes out is the RENDERED",
 "state, a snapshot, and the render reading shows it in a srcdoc frame so",
@@ -90483,7 +90388,7 @@
 "                verbs: [{ label, run(el, facts) }], buttons on the panel's",
 "                footer that act on the picked element; run may return a",
 "                promise, and the string it settles to replaces the label for",
-"                a moment. onTake with takeLabel is one verb, the older form.",
+"                a moment.",
 "  Peek.enable({..., host, onDock, onOff})  render the readings inside host,",
 "                an element another surface owns (the FAB's floor panel),",
 "                rather than in a band of Peek's own; onDock(side) is told the",
@@ -90499,11 +90404,10 @@
 ["comment","idempotent — gh.load re-executes files",[],[]],
 
 ["comment",[
-"UNDER THE FAB, one step, where it was one step over it until 2026-11-21.",
-"The cover takes every tap on the page, so above the launcher (z",
-"2147482900, lib/alpineComponents/fab.js) it left the reader no way to the",
-"menu or the drawer while Peek was on, and the panel sat over the launcher",
-"itself. Still above the annotate card (2147482600)."
+"UNDER THE FAB, one step: the cover takes every tap on the page, so above",
+"the launcher (z 2147482900, lib/alpineComponents/fab.js) it would leave the",
+"reader no way to the menu or the drawer. Above the annotate card",
+"(2147482600)."
 ],[],[]],
 
 ["comment","px; a repeat tap inside this steps up the chain",[],[]],
@@ -90593,9 +90497,10 @@
 ],[],[]],
 
 ["comment",[
-"A <style> block bigger than this is a compiled sheet (the Tailwind build",
-"writes one into <head>), which the vendor script tag recompiles anyway;",
-"the small ones are what a kit injected by hand and would otherwise be lost."
+"A <style> block bigger than this is a compiled sheet: this repository's own",
+"(data-app-css, under ?use= or in a toss; gh-boot.js, prebuiltCss), linked",
+"from the site instead, or one the vendor script carried beside it writes",
+"again. The small ones are what a kit put in by hand."
 ],[],[]],
 
 ["comment",[
@@ -90646,8 +90551,6 @@
 "dropped wherever a descendant of it also matched."
 ],[],[]],
 
-["comment","Kept as the name the first consumer used.",[],[]],
-
 ["comment",[
 "The panel covers one band of the viewport, and a repeat tap that lands on",
 "it hits the panel instead of the page, which kills the gesture the whole",
@@ -90657,10 +90560,7 @@
 "So the panel docks to the far edge from the TAP POINT, not from the",
 "selection: the point is fixed for the length of a walk, where the selection",
 "grows to fill the screen and would flip the dock under the reader. Manual",
-"toggling still wins until the next fresh selection. The band is now a",
-"constant height, so where it lands is decided once and never moves under a",
-"reader mid-walk; before that it also GREW as a selection landed, which is",
-"how a tap point that was clear when it was tapped stopped being clear."
+"toggling still wins until the next fresh selection."
 ],[],[]],
 
 ["comment",[
@@ -90749,6 +90649,8 @@
 "clip() collapses whitespace, which is wrong for a serialization: HTML and",
 "JSON are read for their shape. This one only truncates."
 ],[],[]],
+
+["comment","Whether the clipboard took it.",[],[]],
 
 ["comment","our own furniture: not a target",[],[]],
 
@@ -100249,7 +100151,7 @@
 "── Pure: what a peek shows ─────────────────────────────────────────────",
 "Four renditions, by extension, because the useful excerpt of a file is not",
 "the same shape as the file. Markdown reads as prose, so it renders; JSON is",
-"structure, so it is pretty-printed and its shape named; a CSV or TSV is a",
+"structure, so it is pretty-printed; a CSV or TSV is a",
 "table, so it opens in the app's standard grid, Tabulator through",
 "kits/row-menu.js as the viewer's Table mode builds it; everything else is",
 "code, and code's excerpt is its own text."
@@ -100257,7 +100159,8 @@
 
 ["comment",[
 "A delimited text as rows of cells: tabs for a .tsv, kits/csv.js for the",
-"rest. Null where that parser is not on the page."
+"rest. Null where that parser is not on the page. A line break inside quotes",
+"belongs to its cell (Csv.rows is for the registries, which have none)."
 ],[],[]],
 
 ["comment",[
@@ -100275,15 +100178,7 @@
 "past which the pills scroll inside their own box."
 ],[],[]],
 
-["comment",[
-"First `lines` lines, plus what was left behind. `total` counts the file, so",
-"the footer can say how much is not on screen rather than only that some is."
-],[],[]],
-
-["comment",[
-"JSON's headline: what the top level IS. A peek at a manifest answers \"how",
-"many routes\" before the reader has scrolled anything."
-],[],[]],
+["comment","First `lines` lines, and how many the file has.",[],[]],
 
 ["comment",[
 "Pretty-print when it parses, so a minified manifest is still legible; leave",
@@ -100336,8 +100231,7 @@
 
 ["comment",[
 "The card's body, as a decision rather than as markup: which rendition, what",
-"excerpt, what the footer says. Returned as data so a test can assert it",
-"without a DOM. Markdown frontmatter comes back as `fields`, for metaHtml,",
+"excerpt. Returned as data so a test can assert it without a DOM. Markdown frontmatter comes back as `fields`, for metaHtml,",
 "and the excerpt is the document after it; frontmatter too odd to read",
 "shallowly yields no fields and stays fenced in the text, the fallback."
 ],[],[]],
@@ -100370,6 +100264,8 @@
 
 ["comment","An address with no ref reads where the page's selection puts the file.",[],[]],
 
+["comment","A failed read is not kept, so the next hover asks again.",[],[]],
+
 ["comment",[
 "A peeked file is whatever its repo holds, often written by someone else, and",
 "marked passes inline HTML through: an `<img onerror>` or a `javascript:`",
@@ -100379,9 +100275,10 @@
 ],[],[]],
 
 ["comment",[
-"marked and DOMPurify, lazily and once only when a markdown peek is actually opened. The same URLs",
-"source-peek.js, guide-render.js and chat-render.js use, so the three share",
-"one cached pair. DOMPurify is not optional: see markdownHtml's note."
+"marked and DOMPurify, once a markdown peek is opened, from the addresses the",
+"other readers of Markdown use, so a browser fetches one pair. A failed load",
+"is forgotten, so a later peek tries again. DOMPurify is not optional: see",
+"markdownHtml's note."
 ],[],[]],
 
 ["comment",[
@@ -100396,11 +100293,7 @@
 "build scans the live DOM, so classes arriving from a JS string are generated",
 "the same way every component's template classes are, and the card inherits",
 "the host page's theme instead of restating its colours.",
-"30rem, not the 20rem it started at. A first pass at 320 px looked cramped",
-"for a measurable reason rather than a matter of taste: source lines wrapped",
-"constantly, so one line of HTML spent three rows and the excerpt bought",
-"about eight real lines out of twenty. Width is the cheapest fix, and a peek",
-"is transient, so it can afford more of the viewport than a panel could.",
+"30rem, since at 20rem a line of source took three rows.",
 "ABOVE THE DECK, and that is what the number is for. The estate's ladder runs",
 "deck overlay 70, FAB and md-doc's section menu 80, so a card at 70 lost to",
 "an open deck on DOM order alone: swipe-deck appends its overlay when it",
@@ -100424,36 +100317,15 @@
 ],[],[]],
 
 ["comment",[
-"Code does NOT wrap. A wrapped line makes the footer's count a lie by a",
-"factor of three, and a peek's whole claim is that you are seeing the head of",
-"the file. Clipped-at-the-edge reads as code; re-flowed does not. Prose is",
-"the opposite case and keeps wrapping, since that is what prose is.",
-"Both scroll rather than clip: the card is already enterable, so the reader",
-"who wants line 25 can reach it instead of meeting a silent cut. The old",
-"max-h-64 cut the body at ~14 lines while the footer said 20."
+"Code does not wrap: clipped at the edge it reads as code, re-flowed it does",
+"not. Prose wraps. Both scroll, since the card can be entered."
 ],[],[]],
 
 ["comment",[
-"TWO ELEMENTS FOR MARKDOWN, NOT ONE, AND THE REASON IS THE SCROLLBAR. This",
-"was one element carrying `max-w-none`, which never took, so the rendition",
-"sat at the typography plugin's 65ch measure: 462.6px inside the 480px card.",
-"That element was also the scroll container, so its scrollbar sat AT THE END",
-"OF THE TEXT rather than at the card's edge, leaving a 17px strip of card to",
-"the right of the bar. It reads as a layout bug and was reported as one.",
-"",
-"Tailwind v4 emits utilities into `@layer utilities`, and the typography",
-"plugin's stylesheet is UNLAYERED, so `.prose{max-width:65ch}` beat",
-"`.max-w-none` on the cascade-layer rule rather than on specificity or",
-"order: an unlayered declaration wins against any layered one. Nothing in",
-"the class list looked wrong, which is why it survived. Identical to the",
-"finding in alpineComponents/viewer.js, which fixed it there in 2026-08 and",
-"did not reach the kit; the app's own prose surfaces all carry the `!`.",
-"",
-"The viewer keeps the plugin's measure and centres it, because its pane is",
-"1118px wide and 65ch is a real service there. A 30rem card is already",
-"NARROWER than the measure, so here the card's own width IS the measure and",
-"the column fills it. the house style's \"don't narrow text to a reading column\"",
-"is the same rule read from the other end."
+"Two elements for Markdown: the outer one scrolls, so its bar sits at the",
+"card's edge, and the inner one takes the card's whole width. That needs",
+"`!max-w-none`, since the typography plugin's stylesheet is in no layer and",
+"so beats a plain utility."
 ],[],[]],
 
 ["comment",[
@@ -100514,6 +100386,8 @@
 "same fall-through the contents API gives read(): the card and its link",
 "read one commit."
 ],[],[]],
+
+["comment","The ref read() reads it at.",[],[]],
 
 ["comment",[
 "The card's head names the file and where it lives, so a peek is legible on",
@@ -100588,11 +100462,8 @@
 ],[],[]],
 
 ["comment",[
-"No footer. The card used to close with the note (\"first 28 of 79",
-"lines\"), and the measuring line read as chrome nobody asked for",
-"(dropped 2026-08-07): a truncated excerpt visibly ends mid-document,",
-"and the full read is one tap away. body() still returns the note for",
-"callers and tests; the card just does not paint it."
+"The read under way is given up only once the card shuts: the pointer may",
+"be on its way into it."
 ],[],[]],
 
 ["comment",[
@@ -100600,15 +100471,19 @@
 "hover, so the card never opens there and the icon stays a single tap."
 ],[],[]],
 
+["comment","redrawn away, so no pointerout will come",[],[]],
+
 ["comment",[
 "The keyboard path: tabbing to the icon opens it at once, since a keyboard",
-"reader has no way to dwell.",
+"reader has no way to dwell. A tap focuses it too, and opens nothing.",
 "",
 "Focus landing INSIDE the card is not a reader leaving the trigger, and",
 "this is what makes the head's mark clickable at all: a pointerdown on an",
 "anchor focuses it before the click resolves, so the unguarded branch hid",
 "the card out from under the pointer and no click ever fired."
 ],[],[]],
+
+["comment","Escape shuts the card alone: a deck under it hears the key on the window.",[],[]],
 
 ["comment",[
 "A card positioned from a rect goes wrong the moment anything moves, with",
@@ -142365,6 +142240,13 @@
 "panes, a narrow column A (2 characters), and the same row format and title."
 ],[],[]]
 ]],
+["node/test/floor-anatomy-view.test.mjs",[
+["header",[
+"The Map's drawing of what each floor panel tab reads (floor-anatomy.js), on",
+"the registry itself: a column per tab, a dot where a tab reads a source, a",
+"tap that opens a tab's flow, and a registry that could not be read."
+],[],[]]
+]],
 ["node/test/floor-anatomy.test.mjs",[
 ["header",[
 "docs/floor-anatomy.csv and FLOOR_ANATOMY, its declaration in the file that",
@@ -142488,6 +142370,23 @@
 ["comment","A walkthrough row's kind chips name their places.",[],[]],
 
 ["comment","Arriving with &floor.at=, the panel rings that row.",[],[]]
+]],
+["node/test/floor-new-reads.test.mjs",[
+["header",[
+"What New asks GitHub for (kits/fab-new.js), counted: the files of the pull",
+"requests on screen and no more, one search for what merged since the last",
+"visit, and each failure named over the rows that did arrive. What the rows",
+"say is headlines.test.mjs's."
+],[],[]],
+
+["comment","Noon on 2 November 2026 in New York is 37 hours after midnight on 1 November.",[],[]]
+]],
+["node/test/floor-page-reads.test.mjs",[
+["header",[
+"The Page tab's reads (kits/fab-page.js) when the page changes under them, when",
+"one fails and when a branch moves. Which branches it lists is",
+"fab-floor-branches.test.mjs's."
+],[],[]]
 ]],
 ["node/test/floor-parts.test.mjs",[
 ["header",[
@@ -144646,6 +144545,17 @@
 ["comment","nothing to compare on",[],[]],
 
 ["comment","── By the blob sha a read gave ─────────────────────────────────────────────",[],[]]
+]],
+["node/test/launcher-faults.test.mjs",[
+["header",[
+"Faults a reader met in the launcher: a tossed page no tool could aim at until",
+"the sidebar had opened, a panel whose ring read less than it shows, and",
+"failures nobody was told of. Each kit's own page is another file's."
+],[],[]],
+
+["comment","A page inside the renderer's frame, as this window sees it.",[],[]],
+
+["comment","── The Text tab's match with the registries ─────────────────────────────",[],[]]
 ]],
 ["node/test/lenovo-map-kit.test.mjs",[
 ["header",[
@@ -159929,6 +159839,13 @@
 
 ["comment","deleted in the working tree",[],[]]
 ]],
+["node/test/source-peek-card.test.mjs",[
+["header",[
+"The card a hover opens over a file's address (kits/source-peek.js): what the",
+"pointer, the keyboard, a tap and a failed read do to it. What it says of each",
+"kind of file is source-peek.test.mjs's."
+],[],[]]
+]],
 ["node/test/source-peek.test.mjs",[
 ["header",[
 "lib/kits/source-peek.js — the source peek behind an exact-file GitHub jump-over.",
@@ -159941,9 +159858,9 @@
 "`document`, which does not exist here.",
 "",
 "The cases that carry real risk are the ones where a peek could mislead: a",
-"truncated excerpt that does not say it is truncated, a JSON shape read off",
-"bytes that do not parse, and an address built with a ref the caller did not",
-"name. Each has a test."
+"truncated excerpt that does not say it is truncated, and an address built with",
+"a ref the caller did not name. Each has a test; the card's own are in",
+"source-peek-card.test.mjs."
 ],[],[]],
 
 ["comment","a table excerpt splits its cells with csv",[],[]],

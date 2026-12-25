@@ -54,16 +54,16 @@ lib/kits/export.js,exporter,"export a page to a portable, self-resolving copy: "
 lib/kits/fab-crash.js,FabCrash,the report on a tap whose opening never finished (window.FabCrash).,53,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-data.js,FabData,"the sidebar's Data tab, the declared data model of the view or page on screen (window.FabData).",150,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-dock.js,FabDock,the launcher standing in a walkthrough's dock (window.FabDock).,200,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-drawer.js,FabDrawer,the sidebar a tap on the launcher opens (window.FabDrawer).,460,no,no,1,lib/alpineComponents/fab.js,yes
+lib/kits/fab-drawer.js,FabDrawer,the sidebar a tap on the launcher opens (window.FabDrawer).,400,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-drop.js,FabDrop,what a link dropped on the launcher meets (window.FabDrop).,440,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-finds.js,FabFinds,"what the floor panel's Prompts, Finds, Questions and Standing tabs share (window.FabFinds).",440,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-guide.js,FabGuide,"the body of the sidebar's Render tab, the branch's guide and what surrounds it (window.FabGuide).",890,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-inspect.js,FabInspect,"the sidebar's Inspect tab, the components and scripts a page loaded (window.FabInspect).",700,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-links.js,FabLinks,where a row of the floor panel leads (window.FabLinks).,450,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-new.js,FabNew,"the floor panel's New tab, one row per change with the pages it touched (window.FabNew).",790,no,no,1,lib/alpineComponents/fab.js,yes
+lib/kits/fab-new.js,FabNew,"the floor panel's New tab, one row per change with the pages it touched (window.FabNew).",790,no,no,2,lib/alpineComponents/fab.js;lib/kits/fab-search.js,yes
 lib/kits/fab-notes.js,FabNotes,"the floor panel's Notes tab, a note written on the page in view (window.FabNotes).",480,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-pad.js,FabPad,"the arrow pad, four chevrons round the launcher that send arrow keys to the page (window.FabPad).",130,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-page.js,FabPage,"the floor panel's Page tab, the branches and merges that change the page in view (window.FabPage).",590,no,no,1,lib/alpineComponents/fab.js,no
+lib/kits/fab-page.js,FabPage,"the floor panel's Page tab, the branches and merges that change the page in view (window.FabPage).",590,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-peek.js,FabPeek,"Peek on the page in view, and what an element picked with it can do (window.FabPeek).",82,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-probe.js,FabProbe,"the floor panel's Probe tab, a page's events and timings as they happen (window.FabProbe).",260,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-refs.js,FabRefs,"the head of the sidebar's Render tab, the repository, branch, commit and file a view is rendered at (window.FabRefs).",1400,no,no,1,lib/alpineComponents/fab.js,no
@@ -73,7 +73,7 @@ lib/kits/fab-stage.js,FabStage,"the floor panel's Stage tab, the staged set (win
 lib/kits/fab-take.js,FabTake,taking a page away (window.FabTake).,610,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-text.js,FabText,"the sidebar's Text tab, what a page or a passage says (window.FabText).",810,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-token.js,FabToken,"the card that takes a GitHub token, and the way to Shortcuts for one (window.FabToken).",280,no,no,1,lib/alpineComponents/fab.js,no
-lib/kits/fab-traffic.js,FabTraffic,"the sidebar's Traffic tab, what a page load and its calls cost (window.FabTraffic).",530,no,no,1,lib/alpineComponents/fab.js,yes
+lib/kits/fab-traffic.js,FabTraffic,"the sidebar's Traffic tab, what a page load and its calls cost (window.FabTraffic).",450,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/figure-lanes.js,FigureLanes,"a declared diagram drawn as HTML lanes rather than an SVG flow: boxes in lanes by what starts each job, facet chips in place of text lines, conditions as…",700,no,no,2,lib/alpineComponents/diagram-map.js;lib/alpineComponents/map.js,yes
 lib/kits/file-correspondence.js,FileCorrespondence,Associate submitted text with one file at one repository revision.,180,no,no,1,app/index.html,yes
 lib/kits/file-deck.js,fileDeck,"a changeset's files, read one at a time.",520,no,no,6,lib/alpineComponents/branch-brief.js;lib/alpineComponents/estate.js;lib/alpineComponents/session-brief.js;pages/approve.html;pages/review.html;pages/walkthrough.html,yes

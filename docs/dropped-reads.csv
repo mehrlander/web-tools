@@ -56,8 +56,6 @@ lib/kits/content-index.js,1
 lib/kits/doc-copies.js,3
 lib/kits/doc-index.js,1
 lib/kits/estate-search.js,7
-lib/kits/fab-drawer.js,1
-lib/kits/fab-inspect.js,1
 lib/kits/fab-links.js,3
 lib/kits/fab-refs.js,1
 lib/kits/fab-search.js,1

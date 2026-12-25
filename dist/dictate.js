@@ -16494,7 +16494,7 @@ window.copy.legacy = copyLegacy\n\
   // ── Pure: what a peek shows ─────────────────────────────────────────────\n\
   // Four renditions, by extension, because the useful excerpt of a file is not\n\
   // the same shape as the file. Markdown reads as prose, so it renders; JSON is\n\
-  // structure, so it is pretty-printed and its shape named; a CSV or TSV is a\n\
+  // structure, so it is pretty-printed; a CSV or TSV is a\n\
   // table, so it opens in the app's standard grid, Tabulator through\n\
   // kits/row-menu.js as the viewer's Table mode builds it; everything else is\n\
   // code, and code's excerpt is its own text.\n\
@@ -16507,12 +16507,18 @@ window.copy.legacy = copyLegacy\n\
   }\n\
 \n\
   // A delimited text as rows of cells: tabs for a .tsv, kits/csv.js for the\n\
-  // rest. Null where that parser is not on the page.\n\
+  // rest. Null where that parser is not on the page. A line break inside quotes\n\
+  // belongs to its cell (Csv.rows is for the registries, which have none).\n\
   function cellsOf(path, text) {\n\
     const tsv = /\\.tsv$/i.test(String(path || ''));\n\
     if (!tsv && !window.Csv?.parseLine) return null;\n\
-    return String(text == null ? '' : text).replace(/\\r\\n?/g, '\\n').split('\\n').filter(l => l.trim())\n\
-      .map(l => tsv ? l.split('\\t') : window.Csv.parseLine(l));\n\
+    const records = [];\n\
+    let open = false;\n\
+    for (const l of String(text == null ? '' : text).replace(/^\\uFEFF/, '').replace(/\\r\\n?/g, '\\n').split('\\n')) {\n\
+      if (open) records[records.length - 1] += '\\n' + l; else records.push(l);\n\
+      if (!tsv && l.split('\"').length % 2 === 0) open = !open;\n\
+    }\n\
+    return records.filter(l => l.trim()).map(l => tsv ? l.split('\\t') : window.Csv.parseLine(l));\n\
   }\n\
 \n\
   // Rows of cells as a Tabulator config's columns and data, by the viewer's\n\
@@ -16547,27 +16553,13 @@ window.copy.legacy = copyLegacy\n\
       + '</div>';\n\
   }\n\
 \n\
-  // First `lines` lines, plus what was left behind. `total` counts the file, so\n\
-  // the footer can say how much is not on screen rather than only that some is.\n\
+  // First `lines` lines, and how many the file has.\n\
   function excerpt(text, lines = LINES) {\n\
     const all = String(text == null ? '' : text).replace(/\\r\\n?/g, '\\n').split('\\n');\n\
     while (all.length && all[all.length - 1] === '') all.pop();\n\
     const shown = all.slice(0, lines);\n\
     return { text: shown.join('\\n'), shown: shown.length, total: all.length,\n\
              truncated: all.length > shown.length };\n\
-  }\n\
-\n\
-  // JSON's headline: what the top level IS. A peek at a manifest answers \"how\n\
-  // many routes\" before the reader has scrolled anything.\n\
-  function shape(text) {\n\
-    let v;\n\
-    try { v = JSON.parse(text); } catch { return 'not valid JSON'; }\n\
-    if (Array.isArray(v)) return 'array · ' + v.length + (v.length === 1 ? ' item' : ' items');\n\
-    if (v && typeof v === 'object') {\n\
-      const k = Object.keys(v);\n\
-      return 'object · ' + k.length + (k.length === 1 ? ' key' : ' keys');\n\
-    }\n\
-    return typeof v;\n\
   }\n\
 \n\
   // Pretty-print when it parses, so a minified manifest is still legible; leave\n\
@@ -16658,8 +16650,7 @@ window.copy.legacy = copyLegacy\n\
   }\n\
 \n\
   // The card's body, as a decision rather than as markup: which rendition, what\n\
-  // excerpt, what the footer says. Returned as data so a test can assert it\n\
-  // without a DOM. Markdown frontmatter comes back as `fields`, for metaHtml,\n\
+  // excerpt. Returned as data so a test can assert it without a DOM. Markdown frontmatter comes back as `fields`, for metaHtml,\n\
   // and the excerpt is the document after it; frontmatter too odd to read\n\
   // shallowly yields no fields and stays fenced in the text, the fallback.\n\
   function body(path, text, as) {\n\
@@ -16678,12 +16669,7 @@ window.copy.legacy = copyLegacy\n\
     // The grid reads the whole file; the excerpt is the fallback when the grid\n\
     // cannot load.\n\
     const rows = kind === 'table' ? cellsOf(path, ex.text) : null;\n\
-    const notes = [];\n\
-    if (kind === 'json') notes.push(shape(text));\n\
-    if (ex.truncated) notes.push('first ' + ex.shown + ' of ' + ex.total + ' lines');\n\
-    else notes.push(ex.total + (ex.total === 1 ? ' line' : ' lines'));\n\
-    return { kind: kind === 'table' && !rows ? 'source' : kind, text: ex.text, rows, fields,\n\
-             note: notes.join(' · '), truncated: ex.truncated };\n\
+    return { kind: kind === 'table' && !rows ? 'source' : kind, text: ex.text, rows, fields, truncated: ex.truncated };\n\
   }\n\
 \n\
   // Escaping is window.esc from vanilla-bundle.js, first in the boot chain.\n\
@@ -16715,10 +16701,10 @@ window.copy.legacy = copyLegacy\n\
 \n\
   async function read(addr) {\n\
     const hit = cache.get(addr);\n\
-    if (hit) return hit instanceof Promise ? hit : hit;\n\
+    if (hit) return hit;\n\
     const parsed = window.RepoAddress?.parse(addr);\n\
     if (!parsed) return { err: 'not an address: ' + addr };\n\
-    const p = (async () => {\n\
+    const load = async () => {\n\
       try {\n\
         // An address with no ref reads where the page's selection puts the file.\n\
         const gh = new window.GH({ token: window.TOKEN, repo: parsed.repo, ...(parsed.ref ? { ref: parsed.ref } : {}) });\n\
@@ -16726,9 +16712,13 @@ window.copy.legacy = copyLegacy\n\
         if (typeof res.text !== 'string') throw new Error('no text (binary?)');\n\
         return { text: res.text };\n\
       } catch (e) {\n\
-        return { err: (e && e.message) || String(e) };\n\
+        window.__note?.(e, { where: 'kits/source-peek.js', why: 'The card shows no text for ' + addr });\n\
+        return { err: window.GH?.why?.(e) || (e && e.message) || String(e) };\n\
       }\n\
-    })().then(out => { cache.set(addr, out); return out; });\n\
+    };\n\
+    // A failed read is not kept, so the next hover asks again.\n\
+    const p = Promise.resolve(window.__job ? window.__job('Peek at a file', { cause: 'hover' }, load) : load())\n\
+      .then(out => { if (out.err) cache.delete(addr); else cache.set(addr, out); return out; });\n\
     cache.set(addr, p);\n\
     return p;\n\
   }\n\
@@ -16743,9 +16733,10 @@ window.copy.legacy = copyLegacy\n\
     return window.markdownHtml(text);\n\
   }\n\
 \n\
-  // marked and DOMPurify, lazily and once only when a markdown peek is actually opened. The same URLs\n\
-  // source-peek.js, guide-render.js and chat-render.js use, so the three share\n\
-  // one cached pair. DOMPurify is not optional: see markdownHtml's note.\n\
+  // marked and DOMPurify, once a markdown peek is opened, from the addresses the\n\
+  // other readers of Markdown use, so a browser fetches one pair. A failed load\n\
+  // is forgotten, so a later peek tries again. DOMPurify is not optional: see\n\
+  // markdownHtml's note.\n\
   let markedP = null;\n\
   const script = (src) => new Promise((res, rej) => {\n\
     const s = document.createElement('script');\n\
@@ -16756,7 +16747,7 @@ window.copy.legacy = copyLegacy\n\
   const needMarked = () => markedP ||= Promise.all([\n\
     window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
     window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]);\n\
+  ]).catch((e) => { markedP = null; window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
 \n\
   // Tabulator and kits/row-menu.js, lazily and once, only when a table peek is\n\
   // opened: the build the viewer's Table mode and chat-render.js load, so the\n\
@@ -16785,11 +16776,7 @@ window.copy.legacy = copyLegacy\n\
   // build scans the live DOM, so classes arriving from a JS string are generated\n\
   // the same way every component's template classes are, and the card inherits\n\
   // the host page's theme instead of restating its colours.\n\
-  // 30rem, not the 20rem it started at. A first pass at 320 px looked cramped\n\
-  // for a measurable reason rather than a matter of taste: source lines wrapped\n\
-  // constantly, so one line of HTML spent three rows and the excerpt bought\n\
-  // about eight real lines out of twenty. Width is the cheapest fix, and a peek\n\
-  // is transient, so it can afford more of the viewport than a panel could.\n\
+  // 30rem, since at 20rem a line of source took three rows.\n\
   // ABOVE THE DECK, and that is what the number is for. The estate's ladder runs\n\
   // deck overlay 70, FAB and md-doc's section menu 80, so a card at 70 lost to\n\
   // an open deck on DOM order alone: swipe-deck appends its overlay when it\n\
@@ -16808,35 +16795,14 @@ window.copy.legacy = copyLegacy\n\
   // rows put theirs. The path truncates before the mark does, since a flex item\n\
   // with overflow:hidden takes min-width:0 and the mark does not shrink.\n\
   const HEAD_LINK_CLS = 'shrink-0 text-base-content/40 hover:text-primary';\n\
-  // Code does NOT wrap. A wrapped line makes the footer's count a lie by a\n\
-  // factor of three, and a peek's whole claim is that you are seeing the head of\n\
-  // the file. Clipped-at-the-edge reads as code; re-flowed does not. Prose is\n\
-  // the opposite case and keeps wrapping, since that is what prose is.\n\
-  // Both scroll rather than clip: the card is already enterable, so the reader\n\
-  // who wants line 25 can reach it instead of meeting a silent cut. The old\n\
-  // max-h-64 cut the body at ~14 lines while the footer said 20.\n\
+  // Code does not wrap: clipped at the edge it reads as code, re-flowed it does\n\
+  // not. Prose wraps. Both scroll, since the card can be entered.\n\
   const BODY_CODE = 'm-0 px-3 py-2 font-mono text-xs leading-snug max-h-[24rem] ' +\n\
                     'overflow-auto scrollbar-thin whitespace-pre';\n\
-  // TWO ELEMENTS FOR MARKDOWN, NOT ONE, AND THE REASON IS THE SCROLLBAR. This\n\
-  // was one element carrying `max-w-none`, which never took, so the rendition\n\
-  // sat at the typography plugin's 65ch measure: 462.6px inside the 480px card.\n\
-  // That element was also the scroll container, so its scrollbar sat AT THE END\n\
-  // OF THE TEXT rather than at the card's edge, leaving a 17px strip of card to\n\
-  // the right of the bar. It reads as a layout bug and was reported as one.\n\
-  //\n\
-  // Tailwind v4 emits utilities into `@layer utilities`, and the typography\n\
-  // plugin's stylesheet is UNLAYERED, so `.prose{max-width:65ch}` beat\n\
-  // `.max-w-none` on the cascade-layer rule rather than on specificity or\n\
-  // order: an unlayered declaration wins against any layered one. Nothing in\n\
-  // the class list looked wrong, which is why it survived. Identical to the\n\
-  // finding in alpineComponents/viewer.js, which fixed it there in 2026-08 and\n\
-  // did not reach the kit; the app's own prose surfaces all carry the `!`.\n\
-  //\n\
-  // The viewer keeps the plugin's measure and centres it, because its pane is\n\
-  // 1118px wide and 65ch is a real service there. A 30rem card is already\n\
-  // NARROWER than the measure, so here the card's own width IS the measure and\n\
-  // the column fills it. the house style's \"don't narrow text to a reading column\"\n\
-  // is the same rule read from the other end.\n\
+  // Two elements for Markdown: the outer one scrolls, so its bar sits at the\n\
+  // card's edge, and the inner one takes the card's whole width. That needs\n\
+  // `!max-w-none`, since the typography plugin's stylesheet is in no layer and\n\
+  // so beats a plain utility.\n\
   const BODY_SCROLL = 'max-h-[24rem] overflow-auto scrollbar-thin';\n\
   // overflow-auto, not just -y: a rendered fenced block inside markdown keeps\n\
   // its own long lines, and hiding the x axis clipped them with no way back.\n\
@@ -16935,9 +16901,10 @@ window.copy.legacy = copyLegacy\n\
   // read one commit.\n\
   function blobUrl(parsed) {\n\
     if (!parsed || !parsed.repo || !parsed.path) return '';\n\
-    return window.RepoAddress.github.blob(parsed.repo,\n\
-      parsed.ref || window.GH?.refFor?.(parsed.repo, parsed.path) || 'HEAD', parsed.path);\n\
+    return window.RepoAddress.github.blob(parsed.repo, refOf(parsed), parsed.path);\n\
   }\n\
+  // The ref read() reads it at.\n\
+  const refOf = (at) => at.ref || window.GH?.refFor?.(at.repo, at.path) || 'HEAD';\n\
 \n\
   // The card's head names the file and where it lives, so a peek is legible on\n\
   // its own: the reader can tell a hub doc from a same-named file in another\n\
@@ -16977,7 +16944,7 @@ window.copy.legacy = copyLegacy\n\
     const at = window.RepoAddress?.parse(addr);\n\
     if (!at?.repo || !window.GH || !/<img\\b/i.test(html)) return html;\n\
     const dir = String(at.path || '').split('#')[0].replace(/[^/]*$/, '');\n\
-    const base = new window.GH({ repo: at.repo }).rawUrl(dir, at.ref || 'HEAD');\n\
+    const base = new window.GH({ repo: at.repo }).rawUrl(dir, refOf(at));\n\
     const t = document.createElement('template');\n\
     t.innerHTML = html;\n\
     for (const img of t.content.querySelectorAll('img[src]')) {\n\
@@ -17088,19 +17055,16 @@ window.copy.legacy = copyLegacy\n\
     } else {\n\
       html = '<pre class=\"' + BODY_CODE + '\">' + esc(b.text) + '</pre>';\n\
     }\n\
-    // No footer. The card used to close with the note (\"first 28 of 79\n\
-    // lines\"), and the measuring line read as chrome nobody asked for\n\
-    // (dropped 2026-08-07): a truncated excerpt visibly ends mid-document,\n\
-    // and the full read is one tap away. body() still returns the note for\n\
-    // callers and tests; the card just does not paint it.\n\
     paint(el, frame(addr, html));\n\
   }\n\
 \n\
   function hide(delay = 0) {\n\
     clearTimeout(openTimer);\n\
     clearTimeout(closeTimer);\n\
-    token++;\n\
+    // The read under way is given up only once the card shuts: the pointer may\n\
+    // be on its way into it.\n\
     const go = () => {\n\
+      token++;\n\
       dropGrid();\n\
       if (card) card.style.display = 'none';\n\
       target?.removeAttribute('aria-describedby');\n\
@@ -17117,6 +17081,8 @@ window.copy.legacy = copyLegacy\n\
     catch { return false; }\n\
   };\n\
 \n\
+  const focusVisible = (el) => { try { return el.matches(':focus-visible'); } catch { return true; } };\n\
+\n\
   const peekEl = e => e.target?.closest?.('[data-peek]') || null;\n\
 \n\
   function install() {\n\
@@ -17124,20 +17090,22 @@ window.copy.legacy = copyLegacy\n\
     install.done = true;\n\
     ensureCard();\n\
     document.addEventListener('pointerover', e => {\n\
+      if (target && !target.isConnected) hide();   // redrawn away, so no pointerout will come\n\
       const el = peekEl(e);\n\
-      if (!el || el === target || !canHover()) return;\n\
+      if (!el || !canHover()) return;\n\
       clearTimeout(openTimer);\n\
       clearTimeout(closeTimer);\n\
+      if (el === target) return;\n\
       openTimer = setTimeout(() => show(el), OPEN_MS);\n\
     });\n\
     document.addEventListener('pointerout', e => {\n\
       const el = peekEl(e);\n\
       if (!el) return;\n\
-      if (e.relatedTarget && card?.contains(e.relatedTarget)) return;\n\
+      if (e.relatedTarget && (el.contains(e.relatedTarget) || card?.contains(e.relatedTarget))) return;\n\
       hide(CLOSE_MS);\n\
     });\n\
     // The keyboard path: tabbing to the icon opens it at once, since a keyboard\n\
-    // reader has no way to dwell.\n\
+    // reader has no way to dwell. A tap focuses it too, and opens nothing.\n\
     //\n\
     // Focus landing INSIDE the card is not a reader leaving the trigger, and\n\
     // this is what makes the head's mark clickable at all: a pointerdown on an\n\
@@ -17145,10 +17113,11 @@ window.copy.legacy = copyLegacy\n\
     // the card out from under the pointer and no click ever fired.\n\
     document.addEventListener('focusin', e => {\n\
       const el = peekEl(e);\n\
-      if (el) show(el);\n\
+      if (el) { if (focusVisible(el)) show(el); }\n\
       else if (target && !card?.contains(e.target)) hide();\n\
     });\n\
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && target) hide(); });\n\
+    // Escape shuts the card alone: a deck under it hears the key on the window.\n\
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && target) { e.stopPropagation(); hide(); } }, true);\n\
     // A card positioned from a rect goes wrong the moment anything moves, with\n\
     // one exception: scrolling INSIDE the card is the reader using it, and\n\
     // dismissing on that would make the scrollable body unreachable.\n\
@@ -17164,7 +17133,7 @@ window.copy.legacy = copyLegacy\n\
     install, seed, cached, addr: addrOf, read,\n\
     // pure, exported for the tests and for anything that wants the rendition\n\
     // decision without the card\n\
-    kindOf, excerpt, shape, jsonText, fenceFrontmatter, splitFrontmatter, metaHtml, body, tableHtml, cellsOf, gridOf, colsHtml, sizeText, imageHtml, blobUrl, frame, markdownHtml, LINES,\n\
+    kindOf, excerpt, jsonText, fenceFrontmatter, splitFrontmatter, metaHtml, body, tableHtml, cellsOf, gridOf, colsHtml, sizeText, imageHtml, blobUrl, frame, markdownHtml, LINES,\n\
     _cache: cache,\n\
   };\n\
 \n\
