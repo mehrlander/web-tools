@@ -1,4 +1,4 @@
-// The markup inside lib/'s template strings and app/index.html closes what it
+// The markup in lib/'s template strings, app/index.html and pages/ closes what it
 // opens, and a <template x-if> or <template x-for> holds one element. A browser
 // reports neither fault: Alpine draws the first element of such a template and
 // drops the rest, and a stray closing tag ends an element early. One extra
@@ -75,7 +75,27 @@ test('every component and kit closes what it opens', () => {
   assert.deepEqual(found, []);
 });
 
+const SCRIPT = /<(script|style)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+// Comments go first, since one can mention a <script> tag.
+const outside = (src) => src.replace(/<!--[\s\S]*?-->/g, blank).replace(SCRIPT, blank);
+
 test('the app shell closes what it opens', () => {
   const src = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
-  assert.deepEqual(said(src, 0, src.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, blank), 'app/index.html'), []);
+  assert.deepEqual(said(src, 0, outside(src), 'app/index.html'), []);
+});
+
+test('every page closes what it opens, in its body and in its scripts\' strings', () => {
+  const files = execFileSync('git', ['-C', repoRoot, 'ls-files', 'pages'], { encoding: 'utf8' }).split('\n')
+    .filter((f) => f.endsWith('.html'));
+  const found = files.flatMap((f) => {
+    const src = readFileSync(path.join(repoRoot, f), 'utf8');
+    const scripts = [...src.matchAll(SCRIPT)].filter(([, tag, attrs, code]) =>
+      tag.toLowerCase() === 'script' && /<\w/.test(code) && (!/\btype=/.test(attrs) || /type="?(module|text\/javascript)/.test(attrs)));
+    return [...said(src, 0, outside(src), f), ...scripts.flatMap((m) => {
+      const base = m.index + m[0].indexOf('>') + 1;
+      // A string that holds a whole document writes its own end tag as <\/script>.
+      return strings(m[3]).flatMap(([at, text]) => said(src, base + at, outside(text.replaceAll('<\\/', ' </')), f));
+    })];
+  });
+  assert.deepEqual(found, []);
 });

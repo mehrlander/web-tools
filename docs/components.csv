@@ -108,14 +108,14 @@ lib/alpineComponents/viewer.js,viewer,library,"Multi-mode file viewer (raw, code
 lib/alpineComponents/waiting.js,waiting,library,"Waiting view: the open user calls (decision, merge, documentation) from web-tools-private user-calls/, a merge or a decision answered in place from its row or…",2270,3,docs;props;calls,docs;props;calls,3,2,app/index.html;lib/alpineComponents/estate.js,web-tools:view/calls;web-tools:view/docs;web-tools:view/docs/default;web-tools:view/docs/invocations;web-tools:view/docs/sources;web-tools:view/props,1,doc-releases;drag-splitter;errands;findings;inquiry-records;md-diff;notes;swipe-deck;title-tip;user-calls,web-tools:open-session,mode,notes:changed,linked-swiper:1,detail;item;list,0,,,yes
 lib/alpineComponents/xlsx-picker.js,xlsxPicker,library,the reactive wrapper over kits/xlsx-write.js.,190,0,,,1,1,pages/xlsx-picker.html,web-tools:pages/xlsx-picker.html,0,,,,,,,0,,,no
 pages/annotate.html,annotatePage,page,,181,0,,,0,1,pages/annotate.html,web-tools:pages/annotate.html,0,annotate;dictate;md-doc;peek;src-doc,,,,,,0,,,yes
-pages/approve.html,approveApp,page,,371,0,,,0,1,pages/approve.html,web-tools:pages/approve.html,0,annotate;cm6-merge;file-deck;gz-payload;subject-channel;swipe-deck,,,,,,0,,,yes
+pages/approve.html,approveApp,page,,372,0,,,0,1,pages/approve.html,web-tools:pages/approve.html,0,annotate;cm6-merge;file-deck;gz-payload;subject-channel;swipe-deck,,,,,,0,,,yes
 pages/audit-render.html,auditPage,page,,2606,0,,,0,1,pages/audit-render.html,web-tools:pages/audit-render.html,0,dictate;guide-render;gz-payload;md-doc;page-report;standoff;swipe-deck;title-tip,,,,,,0,,,yes
 pages/branch.html,branchPage,page,,468,0,,,0,1,pages/branch.html,web-tools:pages/branch.html,0,branch-brief;branch-status;cm6-merge;content-registry;csv;guide-render;gz-payload;review-target;route-activity;swipe-deck,,,,,,0,,,yes
 pages/cat-map.html,catMap,page,What kind of thing is it?,169,0,,,0,1,pages/cat-map.html,web-tools:pages/cat-map.html,0,gz-payload,,,,,,0,,,no
 pages/chat-results.html,app,page,,403,0,,,0,1,pages/chat-results.html,web-tools:pages/chat-results.html,0,chat-render;gz-payload;proof;swipe-deck;url-params,,,,,,0,,,yes
 pages/citations.html,citations,page,,273,0,,,0,1,pages/citations.html,web-tools:pages/citations.html,0,,,,,,,0,,,no
 pages/delivery.html,delivery,page,,475,0,,,0,1,pages/delivery.html,web-tools:pages/delivery.html,0,,,,,,,0,,,yes
-pages/dictate.html,dictate,page,"The blank page you talk at: a full-viewport voice buffer with the mark pad under your thumb, and Copy, Send, Jot or Drop at the end of it.",5430,0,,,0,1,pages/dictate.html,web-tools:pages/dictate.html,0,dictate;dictate-handoff;dictate-record;guide-render;lists;md-diff;md-doc;md-surface;md-unwrap;md-variants;panel-tip;prompt-link;row-menu;standoff;title-tip,,,md-card-reading,,,0,,,yes
+pages/dictate.html,dictate,page,"The blank page you talk at: a full-viewport voice buffer with the mark pad under your thumb, and Copy, Send, Jot or Drop at the end of it.",5431,0,,,0,1,pages/dictate.html,web-tools:pages/dictate.html,0,dictate;dictate-handoff;dictate-record;guide-render;lists;md-diff;md-doc;md-surface;md-unwrap;md-variants;panel-tip;prompt-link;row-menu;standoff;title-tip,,,md-card-reading,,,0,,,yes
 pages/diff-tool.html,diffApp,page,Side-by-side text diff tool.,1488,0,,,0,1,pages/diff-tool.html,web-tools:pages/diff-tool.html,0,gz-payload;io;repo-address;text-diff;url-params,,,path-descend;path-pick,,,0,,,yes
 pages/doc-growth.html,growth,page,,298,0,,,0,1,pages/doc-growth.html,web-tools:pages/doc-growth.html,0,,,,,,,0,,,yes
 pages/entities.html,entities,page,,418,0,,,0,1,pages/entities.html,web-tools:pages/entities.html,0,,,,,,,0,,,yes
@@ -128,7 +128,7 @@ pages/links.html,links,page,"home's bookmarks board: a pinned rail, areas of lin
 pages/matter.html,matterPage,page,,143,0,,,0,1,pages/matter.html,web-tools:pages/matter.html,0,doc-releases;matters;title-tip;user-calls;word-counts,,,,,,0,,,yes
 pages/naming-study.html,namingStudy,page,,927,0,,,0,1,pages/naming-study.html,web-tools:pages/naming-study.html,0,gz-payload;panel-tip;title-tip,,,,,,0,,,no
 pages/passage-reader.html,passageReader,page,,911,0,,,0,1,pages/passage-reader.html,web-tools:pages/passage-reader.html,1,gz-payload;repo-address;swipe-deck;title-tip;url-params,,,,linked-swiper:1,detail;item;list,0,,,no
-pages/pdf-inspect.html,pdfInspect,page,,1552,0,,,0,1,pages/pdf-inspect.html,web-tools:pages/pdf-inspect.html,0,pdf;persistence;repo-address,,,,,,0,,,yes
+pages/pdf-inspect.html,pdfInspect,page,,1553,0,,,0,1,pages/pdf-inspect.html,web-tools:pages/pdf-inspect.html,0,pdf;persistence;repo-address,,,,,,0,,,yes
 pages/pip-steps.html,pip,page,"Steps that float over another app, through iOS Picture-in-Picture.",151,0,,,0,1,pages/pip-steps.html,web-tools:pages/pip-steps.html,0,,,,,,,0,,,no
 pages/probe-window.html,probeWindow,page,,198,0,,,0,1,pages/probe-window.html,web-tools:pages/probe-window.html,0,probe,,,,,,0,,,yes
 pages/reception.html,reception,page,,181,0,,,0,1,pages/reception.html,web-tools:pages/reception.html,0,,,,,,,0,,,yes
