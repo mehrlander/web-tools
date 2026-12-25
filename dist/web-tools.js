@@ -73722,7 +73722,6 @@ document.addEventListener('alpine:init', function() {\n\
     return {\n\
     description: 'Research pane: the estate\\'s research declarations (probes, explorations and case studies), newest first, each row giving its kind, label, lifecycle, date, repository and project, filtered by kind, lifecycle and repository, beside the selected entry\\'s record: its question, method, findings as steps and the files beside it.',\n\
     rows: [], loading: true, err: '', sel: '',\n\
-    _swiper: null,\n\
     q: '', kind: '', life: '', repo: '',\n\
 \n\
     template: `\n\
