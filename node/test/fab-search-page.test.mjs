@@ -127,7 +127,8 @@ test('a scope naming a branch asks the names alone, and says why', async () => {
     await until(() => !d.floorSearchBusy);
     assert.deepEqual(CALLS.map(c => c.mode), ['names']);
     assert.equal(CALLS[0].repo, 'me/a'); assert.equal(CALLS[0].ref, 'dev');
-    assert.match(host.querySelector('[data-fab-search-covers]').textContent, /content index holds default branches only/);
+    const covers = await until(() => host.querySelector('[data-fab-search-covers]'), 'the page');
+    assert.match(covers.textContent, /content index holds default branches only/);
     assert.notEqual(host.querySelector('[data-fab-search-scope]').style.display, 'none', 'the scope row shows while scoped');
   } finally { host.remove(); }
 });
@@ -306,7 +307,8 @@ test('words are searched in prose first, and in code and data once asked', async
     await until(() => !d.floorSearchBusy);
     const first = CALLS.find(c => c.mode === 'contents');
     assert.equal(JSON.stringify(first.kinds), JSON.stringify(['md', 'txt']));
-    assert.match(host.querySelector('[data-fab-search-covers]').textContent, /words in Markdown and plain text files \(code and data not yet searched\)/);
+    const covers = await until(() => host.querySelector('[data-fab-search-covers]'), 'the page');
+    assert.match(covers.textContent, /words in Markdown and plain text files \(code and data not yet searched\)/);
     assert.equal(d.floorSearchWiden, 'Search the words in code and data files too');
     await until(() => host.querySelector('[data-fab-search-widen]').style.display !== 'none', 'the widen row shows');
     const widen = host.querySelector('[data-fab-search-widen]');
