@@ -167,8 +167,10 @@ test('a second list opened over a docked deck takes its place, and one tap of Ba
 test('a tapped row opens its own file though the open deck holds the list as it was before a filter', async () => {
   const { m, show, close } = await reader();
   await show(['docs/one.md', 'docs/two.md', 'docs/three.md'], 0, 'a');
+  const deck = m.frame._deck;
   await show(['docs/three.md'], 0, 'a');
   assert.equal(m.frame.deckPath(), 'docs/three.md');
+  assert.equal(m.frame._deck, deck, 'at its own slide of the deck already open');
   await close();
   const { m: n, show: again, close: shut } = await reader();
   await again(['docs/one.md'], 0, 'a');

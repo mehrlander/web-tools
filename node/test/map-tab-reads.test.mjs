@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mount, readerSees, runLib, until } from './bootstrap.mjs';
+import { mount, readerSees, runLib, tick, until } from './bootstrap.mjs';
 import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 import { py } from './python.mjs';
 
@@ -14,6 +14,7 @@ const { window, gh, shown, open, Alpine } = await mapPage({ answers: {
 const { document } = window;
 const configs = repos => ({ [REGISTRY + ':state/configs.json']: { repos: Object.fromEntries(Object.entries(repos).map(([r, config]) => [ME + '/' + r, { config: { estate: true, ...config } }])) } });
 const plain = x => JSON.parse(JSON.stringify(x));
+const words = el => el?.textContent.replace(/\s+/g, ' ').trim();
 
 // ── Tests ──────────────────────────────────────────────────────────────────
 const TESTS = { ...committed('docs/tests-authored.csv'), [HUB + ':docs/tests.csv']: 'path,test_count,method,runner,boot_smoke,test_names\nnode/test/csv-one-owner.test.mjs,2,read,suite,,one;two\n',
@@ -65,6 +66,7 @@ test('Scheduled names a run record it could not read, and a runner that has writ
   const none = await open('scheduled', { host: '', token: true, files: { ...SCHED, [REGISTRY + '@background:state/scheduled-daemon.json']: 404 } });
   await until(() => none.part.schedRuns, 'the workflow runs');
   assert.equal(none.part.schedLeftOut, null);
+  assert.deepEqual([...none.el.querySelectorAll('[data-sched-task]')].map(r => r.dataset.schedTask), ['fetch', 'poll'], 'each under its runner');
   none.done();
 });
 
@@ -122,6 +124,26 @@ test('what starts a file does not depend on the order of the registry\'s rows', 
   assert.deepEqual(await reach([...rows].reverse()), one);
 });
 
+test('Automation lists its files folder by folder, and the filter pressed is the one marked', async () => {
+  const [head, ...rows] = committed('docs/harness.csv')[HUB + ':docs/harness.csv'].trimEnd().split('\n');
+  const some = rows.filter(r => /^(python\/|node\/(build|testing|render\/boot)\/)/.test(r)).filter((r, i) => !(i % 5));
+  const m = await open('harness', { host: '', files: { ...committed('docs/commit-rules.csv'), [HUB + ':docs/harness.csv']: [head, ...some].join('\n') + '\n' } });
+  await until(() => m.part.toolsReg, 'the files');
+  const pressed = () => [...m.el.querySelector('[data-automation-trigger]').closest('div').querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.automationTrigger);
+  const folders = () => [...m.el.querySelectorAll('[data-harness-files] [data-part="group"]')].filter(b => b.style.display !== 'none').map(b => words(b.querySelector('span')).slice(0, -1));
+  const under = dir => [...new Set(m.part.toolsReg.tools.map(t => t.layer))].filter(l => l.startsWith(dir + '/')).sort();
+  assert.deepEqual(pressed(), ['all']);
+  m.part.pickHarnessDir('node');
+  await until(() => folders().length === under('node').length, 'the folders in it');
+  assert.ok(folders().length > 2);
+  assert.deepEqual(folders(), under('node'));
+  m.el.querySelector('[data-automation-trigger="none"]').click();
+  await until(() => m.part.harnessInvoke === 'none', 'the filter');
+  await tick();
+  assert.deepEqual(pressed(), ['none']);
+  m.done();
+});
+
 test('Events says the harness registry was not read, where it stood empty', async () => {
   const m = await open('events', { host: '', files: { ...committed('docs/hook-events.csv', 'skills/hooks/hooks.json', 'docs/commit-rules.csv'), [HUB + ':docs/harness.csv']: 502 } });
   await until(() => /Harness registry load failed: GitHub had a fault/.test(m.sees()), 'the words');
@@ -140,6 +162,21 @@ test('Structure asks for no picture, and Diagrams says the list of them was not 
   await until(() => /Diagram pictures load failed: GitHub had a fault/.test(d.sees()), 'the words');
   assert.doesNotMatch(d.sees(), /No picture has been taken of it yet/);
   d.done();
+});
+
+test('a diagram whose picture is on its way says so by its dots, and one with none by its reason', async () => {
+  let send;
+  const held = new Promise(r => { send = r; });
+  const m = await open('diagrams', { host: '', token: true, files: { ...committed('docs/figures.csv'), [SHOTS]: async () => { await held; return '{}'; } } });
+  await until(() => m.part.figuresReg, 'the diagrams');
+  const f = m.part.diagramGroups.flatMap(g => g.rows).find(r => r.drawn !== 'no');
+  const box = await until(() => [...m.el.querySelectorAll('.line-clamp-2')].map(e => e.closest('span.grid').parentElement).find(b => window.Alpine.$data(b).f?.id === f.id), 'its box');
+  const dots = () => readerSees(box) === '' && box.querySelector('.loading').style.display !== 'none';
+  await until(dots, 'the dots alone');
+  send();
+  await until(() => /No picture has been taken of it yet/.test(readerSees(box)), 'the reason');
+  assert.equal(dots(), false);
+  m.done();
 });
 
 test('a link to a diagram opens its card on a tab already drawn, and leaving its address closes it', async () => {
@@ -195,6 +232,14 @@ test('Zoning places a file by its folder, its desk by kind or by path, and count
     ['stream', 2, [['Unstaffed', ['Write-once 2 of 2']]]],
     ['unzoned', 2, [['Bo Birch', ['People 1 of 1']], ['Unstaffed', ['Contract 1 of 1']]]],
   ]);
+  const map = await until(() => m.el.querySelector('[data-at="diagram-map-zoning-lots"] .\\@container > div'), 'the map');
+  assert.deepEqual([...map.querySelectorAll('[data-node]')].map(b => b.getAttribute('aria-label')).sort(),
+    ['log, one, 2 files', 'people, one, 1 file', 'root, one, 1 file', 'skills, one, 2 files'], 'a lot for each folder, with its files');
+  const picked = () => m.el.querySelector('[data-zone-pick][aria-pressed="true"]').dataset.zonePick;
+  assert.equal(picked(), m.part.zoneLots[0].key, 'the first zone, until one is picked');
+  m.el.querySelector('[data-zone-pick="unzoned"]').click();
+  await until(() => picked() === 'unzoned', 'the zone pressed');
+  await until(() => /Bo Birch/.test(m.sees()) && !/Ada Ash/.test(m.sees()), 'its desks alone');
   m.done();
 });
 test('Zoning names the file it could not read, and draws no count without it', async () => {
@@ -207,6 +252,42 @@ test('Zoning names the file it could not read, and draws no count without it', a
     assert.equal(m.part.zoneView.length, 3, 'and the next visit reads it');
     m.done();
   }
+});
+
+// ── Relations ──────────────────────────────────────────────────────────────
+test('Relations names each registry on both sides and each join in words, and a tap says it under the matrix', async () => {
+  const m = await open('relations', { host: '', files: {
+    [HUB + ':docs/registries.csv']: 'id,title,path,key\npages,Pages,p.csv,path\nkinds,Kinds,k.csv,kind\nroles,Roles,r.csv,role\n',
+    [HUB + ':docs/properties.csv']: 'registry,property,references,gloss\npages,kind,kinds,\npages,role,roles,\nkinds,under,kinds,\nroles,title,,\n' } });
+  const box = await until(() => m.el.querySelector('[data-diagram="map-relations-matrix"]'), 'the matrix');
+  const label = b => [words(b), b.dataset.titleTip];
+  assert.deepEqual([...box.querySelectorAll('[data-rel^="r:"]')].map(label), [['Kinds', 'k.csv'], ['Roles', 'r.csv'], ['Pages2', 'p.csv'], ['Kinds', 'k.csv']], 'the columns, then the rows with how many each names');
+  assert.deepEqual([...box.querySelectorAll('[data-rel^="e:"]')].map(b => b.getAttribute('aria-label')), ['Pages, kind → Kinds', 'Pages, role → Roles', 'Kinds, under → itself']);
+  const said = () => words(m.el.querySelector('[data-part="compact-caption"]'));
+  box.querySelector('[data-rel="e:kinds:kinds"]').click();
+  await until(() => /Kinds references its own keys/.test(said()), 'the join tapped');
+  m.el.querySelector('[data-rel="r:pages"]').click();
+  await until(() => /p\.csv · names 2 registries, named by 0/.test(said()), 'the registry tapped');
+  m.done();
+});
+
+// ── Attributes ─────────────────────────────────────────────────────────────
+test('Attributes shows the files of the value picked under the lines that give it, and a chip cuts them', async () => {
+  gh.answers['git/trees/**'] = { tree: ['.gitattributes', 'a.csv', 'b.csv', 'dist/c.js'].map(path => ({ path, type: 'blob' })) };
+  try {
+    const m = await open('attributes', { host: '', files: { [HUB + ':.gitattributes']: '* text=auto\n*.csv merge=csv\na.csv linguist-generated\ndist/** linguist-generated\n' } });
+    const card = () => words(m.el.querySelector('[data-at="attr-detail"]'));
+    const lines = () => [...m.el.querySelectorAll('[data-at="attr-detail"] ul:not(ul ul) > li')].map(li => readerSees(li).replace(/\s+/g, ' ').trim());
+    await until(() => /merge=csv 2 files/.test(card()), 'the first value');
+    assert.deepEqual(lines(), ['[.gitattributes, line 2] :2 *.csv 2 a.csv b.csv']);
+    m.el.querySelector('[data-at="attr-linguist-generated=set"] button').click();
+    await until(() => /linguist-generated 2 files/.test(card()), 'the value picked');
+    assert.deepEqual(lines(), ['[.gitattributes, line 3] :3 a.csv', '[.gitattributes, line 4] :4 dist/** 1 dist/c.js']);
+    [...m.el.querySelectorAll('[data-at="attr-shared"] button')].find(b => /not merge=csv/.test(b.textContent)).click();
+    await until(() => /linguist-generated 1 file/.test(card()), 'the files left');
+    assert.deepEqual(lines(), ['[.gitattributes, line 4] :4 dist/** 1 dist/c.js']);
+    m.done();
+  } finally { delete gh.answers['git/trees/**']; }
 });
 
 // ── Records and Code, components of their own ──────────────────────────────
@@ -269,6 +350,21 @@ test('Patterns names a private table it could not read, one that is missing incl
   m.done();
 });
 
+test('Forms draws a form for each answer and each object from the files it reads', async () => {
+  window.marked ??= (await import('marked')).marked;
+  window.DOMPurify ??= (await import('dompurify')).default(window);
+  const UI = ['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map(n => 'data/ui-units/' + n + '.csv');
+  const files = committed(...UI, 'docs/forms/README.md', 'docs/subjects.csv'), units = HUB + ':' + UI[2];
+  files[units] = files[units].split('\n').slice(0, 9).join('\n') + '\n';
+  const m = await open('forms', { host: '', files });
+  await until(() => m.part.formRows.length, 'the forms');
+  assert.equal(m.part.formsErr, '');
+  const subjects = window.Csv.rows(gh.files[HUB + ':docs/subjects.csv']);
+  await until(() => subjects.every(s => m.sees().includes(s.label)), 'each object');
+  assert.ok(m.part.formRows.some(r => r.group === 'Call' && r.readme?.reader), 'and an answer with the README\'s words');
+  m.done();
+});
+
 test('Patterns draws a square per page, checked pages first, and a square opens the deck at its page', async () => {
   const UI = ['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map(n => 'data/ui-units/' + n + '.csv');
   const m = await open('patterns', { host: '', files: { ...committed(...UI), [REGISTRY + ':thumbs/' + HUB + '/ui-units/thumbs.csv']: 'unit,desk,phone\n', [REGISTRY + ':thumbs/' + HUB + '/ui-units/ui-unit-marks.json']: {}, [REGISTRY + ':thumbs/' + HUB + '/ui-units/component-marks.json']: {} } });
@@ -283,6 +379,50 @@ test('Patterns draws a square per page, checked pages first, and a square opens 
   m.el.querySelectorAll('[data-pat-page="3"]')[rows.indexOf(list)].click();
   assert.deepEqual(opened, [[list.units[3].unit, 'List']]);
   m.done();
+});
+
+// ── Outposts ───────────────────────────────────────────────────────────────
+test('Outposts opened without a token reads the account\'s skills and each last reading when one lands', async () => {
+  const m = await open('outposts', { host: '', files: { ...committed('docs/account-skills.csv'), [HUB + ':docs/outposts.csv']: 'id,title,record\naccount-skills,Account skills,\nphone,Phone,' + REGISTRY + ':phone/\n',
+    [REGISTRY + ':environment/account-skills.csv']: 'name,attention\none,yes\ntwo,\n', [REGISTRY + ':phone/2026-12-01-a.json']: '{}', [REGISTRY + ':phone/2026-12-09-b.json']: '{}' } });
+  await until(() => m.part.outpostsReg, 'the outposts');
+  assert.equal(m.part.accountObs, null);
+  window.__app.hasToken = () => true; window.TOKEN = 'gh_test'; window.__app._authState = 'auth';
+  await until(() => m.part.accountObs?.length === 2, 'the account\'s skills');
+  await until(() => m.part.outpostRead.phone === '2026-12-09', 'the newest reading');
+  m.done();
+});
+
+// ── Policies ───────────────────────────────────────────────────────────────
+test('Policies marks each entry by what backs it, and counts the marks', async () => {
+  const backed = { 'Read first': 'the [conversation rules](CONVERSATION.md)', Tested: '`npm run test:habits`', Disliked: 'the peeve [P38](https://example.test/app/?view=map&tab=peeves&peeve=P38)', Written: '[a page](x.md) and [P38](?view=map&tab=peeves)' };
+  backed['Read first'] = 'the [conversation rules](docs/CONVERSATION.md)';
+  const m = await open('policy', { files: { [HUB + ':docs/house-policies.md']: '# House policies\n\n## Work\n\n' + Object.entries(backed).map(([t, by]) => '### ' + t + '\n\nSay so.\n\n**Backed by:** ' + by + '\n').join('\n') } });
+  const rows = await until(() => { const r = m.el.querySelectorAll('[data-policy-list] [data-row]'); return r.length === 4 && [...r]; }, 'the entries');
+  assert.deepEqual(rows.map(r => r.querySelector('[data-title-tip^="Backed"], [data-title-tip^="Names nothing"]').dataset.titleTip),
+    ['Backed by a document every session loads', 'Backed by a check', 'Backed by peeves', 'Backed by a document']);
+  assert.deepEqual(plain(m.part.policyBackings.map(b => b.count)), [1, 1, 1, 1, 0]);
+  m.done();
+});
+
+// ── What a tab leaves behind ───────────────────────────────────────────────
+test('Components and Skills take their listeners and their open panel with them', async () => {
+  const was = { add: document.addEventListener, matches: window.matchMedia }, live = new Set();
+  window.matchMedia = q => ({ matches: /hover/.test(q), addEventListener() {}, removeEventListener() {} });
+  document.addEventListener = function (type, fn, o) { if (o?.signal) { live.add(fn); o.signal.addEventListener('abort', () => live.delete(fn)); } return was.add.call(this, type, fn, o); };
+  try {
+    const c = await open('components', { host: '', files: committed('docs/components.csv') });
+    await until(() => live.size, 'the listener');
+    const chip = await until(() => c.el.querySelector('[data-comp-def], [data-comp-pages]'), 'a chip');
+    chip.click();
+    await until(() => document.querySelector('[data-comp-def-panel]'), 'its panel');
+    c.done();
+    assert.deepEqual([live.size, document.querySelectorAll('[data-comp-def-panel]').length], [0, 0], 'Components');
+    const s = await open('skills', { host: '', files: committed('skills/manifest.csv') });
+    await until(() => live.size, 'the listeners');
+    s.done();
+    assert.equal(live.size, 0, 'Skills');
+  } finally { document.addEventListener = was.add; window.matchMedia = was.matches; }
 });
 
 // ── Every tab ──────────────────────────────────────────────────────────────
