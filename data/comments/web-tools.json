@@ -112977,7 +112977,9 @@
 "which the renderer serves offline."
 ],[],[]],
 
-["comment","A folder opens on its first file, not an empty lower half.",[],[]],
+["comment","A folder opens on its README, not an empty lower half.",[],[]],
+
+["comment","Another file first, so the tap on the README moves the selection to it.",[],[]],
 
 ["comment",[
 "Visible is not shown: the reader must have been handed the file (a mode)",
