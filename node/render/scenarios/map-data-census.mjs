@@ -12,20 +12,23 @@ export default async (page, { repoRoot }) => {
     }));
     if (size.scroll > size.width + 1) fail(where + ' must contain horizontal scrolling', size);
   };
+  // The Tables list is a part of the map with a component of its own.
   await page.waitForFunction(() => {
-    const el = document.querySelector('[x-data="map()"]');
-    const map = el && Alpine.$data(el);
-    return map?.mapTab === 'data' && !map.dataLoading && map.dataCensus;
+    const el = document.querySelector('[data-map-part="registries"]');
+    const data = el && window.Alpine.$data(el);
+    return data?.mapTab === 'data' && !data.dataLoading && data.dataCensus && data.tableAll.length
+      && document.querySelector('[data-map-tables] [data-table]')?.checkVisibility();
   }, null, { timeout: 30000 });
   const inventory = await page.evaluate(() => {
-    const map = Alpine.$data(document.querySelector('[x-data="map()"]'));
-    return { authed: map.hasToken(), error: map.dataErr,
-      sources: map.dataCensus.map(s => ({ repo: s.repo, ref: s.ref, state: s.state, files: s.files.length })),
-      matches: map.dataMatches.length };
+    const data = Alpine.$data(document.querySelector('[data-map-part="registries"]'));
+    return { authed: data.hasToken(), error: data.dataErr,
+      sources: data.dataCensus.map(s => ({ repo: s.repo, ref: s.ref, state: s.state, files: s.files.length })),
+      tables: data.tableShown.length, drawn: document.querySelectorAll('[data-map-tables] [data-table]').length };
   });
   if (inventory.authed || inventory.error || inventory.sources.length !== 1 ||
       inventory.sources[0].repo !== 'mehrlander/web-tools' ||
-      inventory.sources[0].state !== 'declared' || inventory.matches < 1)
+      inventory.sources[0].state !== 'declared' || inventory.sources[0].files < 1 ||
+      inventory.tables < inventory.sources[0].files || inventory.drawn < 1)
     fail('the public hub must load its declared inventory', inventory);
   await noOverflow('Data');
   const label = page.viewportSize().width < 600 ? 'phone' : 'desktop';
@@ -33,14 +36,16 @@ export default async (page, { repoRoot }) => {
   await mkdir(outDir, { recursive: true });
   await page.screenshot({ path: path.join(outDir, `map-data-census-${label}.png`) });
 
-  await page.getByRole('searchbox', { name: 'Search CSV inventory' }).fill('docs/docs.csv');
+  // The header's find pill holds the list's search (data-find-hoist).
+  await page.locator('#find-pill-box').focus();
+  await page.locator('#find-pill-box').fill('docs/docs.csv');
   await page.waitForFunction(() => {
-    const map = Alpine.$data(document.querySelector('[x-data="map()"]'));
-    return map.dataMatches.length === 1 && map.dataMatches[0].path === 'docs/docs.csv';
+    const drawn = [...document.querySelectorAll('[data-map-tables] [data-table]')];
+    return drawn.length === 1 && drawn[0].dataset.table === 'docs/docs.csv';
   }, null, { timeout: 10000 });
-  const row = page.locator('section').filter({ has: page.getByRole('searchbox', { name: 'Search CSV inventory' }) })
-    .getByRole('button').filter({ has: page.getByText('docs.csv', { exact: true }) });
-  await row.click();
+  // A table's name opens its definition, and the definition its file.
+  await page.locator('[data-table="docs/docs.csv"] [data-part="title"]').click();
+  await page.locator('[data-table-tip-panel]').getByRole('button', { name: 'Open in Files' }).click();
   await page.waitForFunction(() => {
     const browser = document.querySelector('[data-file-browser]');
     const files = browser && Alpine.$data(browser.parentElement);
