@@ -32,7 +32,8 @@ const el = () => {
   window.document.body.appendChild(d);
   return d;
 };
-const lit = (d) => Land.MARK.every(c => d.classList.contains(c));
+const wears = (d, tint) => tint.every(c => d.classList.contains(c));
+const lit = (d) => wears(d, Land.MARK);
 // Dwells and frames run on a clock the case moves.
 let wait;
 window.requestAnimationFrame = (cb) => window.setTimeout(cb, 16);
@@ -104,21 +105,21 @@ test('clear takes down every mark under a root, timers included', async () => {
 
 test('a tint an element wears on its own account outlives a mark on it, and a clear that never marked it', async () => {
   const banner = el(), row = el();
-  banner.className = 'bg-warning/30 p-2';
-  row.className = 'bg-warning/10';
+  banner.classList.add(...Land.MARK);
+  row.classList.add(...Land.MARK_REST);
+  const own = () => wears(row, Land.MARK_REST);
   Land.clear();
-  assert.equal(banner.className, 'bg-warning/30 p-2', 'a clear takes off marks, not every element of that color');
+  assert.ok(lit(banner) && own(), 'a clear takes off marks, not every element of that color');
 
   Land.mark(row, { dwell: 5000 });
-  assert.ok(lit(row) && !row.classList.contains('bg-warning/10'), 'the mark shows in place of its own tint');
+  assert.ok(lit(row) && !own(), 'the mark shows in place of its own tint');
   Land.clear();
-  assert.ok(!lit(row) && row.classList.contains('bg-warning/10'), 'and its own tint is back');
+  assert.ok(!lit(row) && own(), 'and its own tint is back');
 
   Land.mark(banner, { dwell: 10 });
   Land.mark(row, { dwell: 10 });
   await wait(20);
-  assert.ok(!lit(row), 'the dwell is over');
-  assert.ok(row.classList.contains('bg-warning/10'));
+  assert.ok(!lit(row) && own(), 'as it is when the dwell is over');
   assert.ok(lit(banner), 'the banner keeps the color it came with');
 });
 

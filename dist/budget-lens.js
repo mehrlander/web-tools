@@ -11850,7 +11850,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     try { drop?.(d); } catch (err) { console.error(err); }\n\
   });\n\
   window.addEventListener('pointercancel', (e) => { if (g && e.pointerId === g.id) end(); });\n\
-  document.addEventListener('keydown', (e) => { quiet = false; if (e.key === 'Escape' && g?.up) end(); });\n\
+  document.addEventListener('keydown', (e) => {\n\
+    if (e.repeat) return;\n\
+    quiet = false;\n\
+\n\
+ \n\
+    if (e.key === 'Escape' && g?.up) { end(); quiet = true; }\n\
+  });\n\
   document.addEventListener('touchmove', (e) => { if (g?.up) e.preventDefault(); }, { passive: false });\n\
 \n\
   document.addEventListener('contextmenu', (e) => { if (e.target?.closest?.('[data-pill-drag]')) e.preventDefault(); });\n\

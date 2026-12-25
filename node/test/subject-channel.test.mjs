@@ -123,6 +123,18 @@ test('the answer bridge is opt-in, and takes the choice with it when it goes', (
   reset();
 });
 
+test('a second release leaves a comparison chosen since', () => {
+  reset();
+  const chan = window.subjectChannel.open({ bridge: true });
+  chan.release();
+  const chosen = { repo: 'me/a', ref: 'dev', base: 'main' };
+  window.__compareRef = chosen;
+  chan.release();
+  assert.equal(window.__compareRef, chosen);
+  window.__compareRef = null;
+  reset();
+});
+
 test('the door opens the drawer on the tab that names the file', () => {
   reset();
   const chan = window.subjectChannel.open();

@@ -107486,9 +107486,12 @@ return (async () => {\n\
   };\n\
 \n\
 \n\
+\n\
   const when = (iso) => {\n\
-    const m = /^(\\d{4}-\\d{2}-\\d{2})T(\\d{2}:\\d{2})/.exec(String(iso || ''));\n\
-    return m ? m[1] + ' ' + m[2] + 'Z' : String(iso || '');\n\
+    const s = String(iso || '');\n\
+    if (!/T\\d/.test(s)) return s;\n\
+    const t = new Date(/(Z|[+-]\\d{2}:?\\d{2})$/i.test(s) ? s : s + 'Z');\n\
+    return Number.isNaN(t.getTime()) ? s : t.toISOString().slice(0, 16).replace('T', ' ') + 'Z';\n\
   };\n\
 \n\
  \n\
@@ -111706,16 +111709,34 @@ return (async () => {\n\
     }\n\
     return j + 1;\n\
   }\n\
+  const regexAt = (src, i) => !(PREV_OPERAND.test(tail(src, i)) && !KEYWORD_BEFORE_REGEX.test(tail(src, i)));\n\
   function skipTemplate(src, i, n) {\n\
-    let j = i + 1, depth = 0;\n\
-    while (j < n) {\n\
-      if (src[j] === '\\\\') { j += 2; continue; }\n\
-      if (src[j] === '$' && j + 1 < n && src[j + 1] === '{') { depth++; j += 2; continue; }\n\
-      if (depth && src[j] === '}') depth--;\n\
-      else if (src[j] === '`' && !depth) break;\n\
-      j++;\n\
+    let j = i + 1;\n\
+    while (j < n && src[j] !== '`') {\n\
+      if (src[j] === '\\\\') j += 2;\n\
+      else if (src[j] === '$' && src[j + 1] === '{') j = skipInterpolation(src, j + 2, n);\n\
+      else j++;\n\
     }\n\
     return j + 1;\n\
+  }\n\
+\n\
+\n\
+  function skipInterpolation(src, j, n) {\n\
+    let depth = 1;\n\
+    while (j < n) {\n\
+      const c = src[j], next = src[j + 1];\n\
+      if (c === '\"' || c === \"'\") j = skipQuoted(src, j, n, c);\n\
+      else if (c === '`') j = skipTemplate(src, j, n);\n\
+      else if (c === '/' && next === '/') { const e = src.indexOf('\\n', j); j = e < 0 ? n : e; }\n\
+      else if (c === '/' && next === '*') { const e = src.indexOf('*/', j + 2); j = e < 0 ? n : e + 2; }\n\
+      else if (c === '/' && regexAt(src, j)) j = skipRegex(src, j, n);\n\
+      else {\n\
+        j++;\n\
+        if (c === '{') depth++;\n\
+        else if (c === '}' && !--depth) return j;\n\
+      }\n\
+    }\n\
+    return j;\n\
   }\n\
 \n\
   function jsComments(src, base) {\n\
@@ -111734,7 +111755,7 @@ return (async () => {\n\
         out.push([line, 'block', body, i, j + 2, !src.slice(src.lastIndexOf('\\n', i - 1) + 1, i).trim()]);\n\
         line += (body.match(/\\n/g) || []).length;\n\
         i = j + 2;\n\
-      } else if (c === '/' && !(PREV_OPERAND.test(tail(src, i)) && !KEYWORD_BEFORE_REGEX.test(tail(src, i)))) {\n\
+      } else if (c === '/' && regexAt(src, i)) {\n\
         i = skipRegex(src, i, n);\n\
       } else if (c === '\"' || c === \"'\") {\n\
         const j = i; i = skipQuoted(src, i, n, c); line += (src.slice(j, i).match(/\\n/g) || []).length;\n\
@@ -111788,16 +111809,11 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-  function docKind(src, at, spans) {\n\
+\n\
+  function docKind(code, at) {\n\
     let start = at;\n\
-    while (start > 0 && /[rRbBuUfF]/.test(src[start - 1])) start--;\n\
-    let before = src.slice(0, start);\n\
-    for (let k = spans.length - 1; k >= 0; k--) {\n\
-      const [a, z, kind] = spans[k];\n\
-      if (z > start || kind !== 'comment') continue;\n\
-      before = before.slice(0, a) + ' '.repeat(z - a) + before.slice(z);\n\
-    }\n\
-    const trimmed = before.trimEnd();\n\
+    while (start > 0 && /[rRbBuUfF]/.test(code[start - 1])) start--;\n\
+    const trimmed = code.slice(0, start).trimEnd();\n\
     if (!trimmed.trim()) return 'header';\n\
     if (!trimmed.endsWith(':')) return '';\n\
     const heads = [...trimmed.matchAll(/(^|\\n)[ \\t]*(async[ \\t]+)?(def|class)\\b/g)];\n\
@@ -111827,11 +111843,14 @@ return (async () => {\n\
       if (!own) flush();\n\
     }\n\
     flush();\n\
+    let code = '', from = 0;\n\
+    for (const [a, z, kind] of spans) if (kind === 'comment') { code += src.slice(from, a) + ' '.repeat(z - a); from = z; }\n\
+    code += src.slice(from);\n\
     for (const [a, z, kind] of spans) {\n\
       if (kind !== 'string' || !['\"\"\"', \"'''\"].includes(src.slice(a, a + 3))) continue;\n\
       const body = src.slice(a + 3, z - 3);\n\
       if (words(body) < 12) continue;\n\
-      const k = docKind(src, a, spans);\n\
+      const k = docKind(code, a);\n\
       if (!k) continue;\n\
       const line = lineOf(src, a);\n\
       found.push({ line, end: line + (src.slice(a, z).match(/\\n/g) || []).length, body, kind: k, own: true, doc: true });\n\
@@ -138984,11 +139003,6 @@ window.FabTraffic = {\n\
   window.LoadTiming = {\n\
     BUCKETS, PAINTS, stat, addStat, mergeStat, quantile, brief,\n\
     read, rows, addTiming, digest,\n\
- \n\
- \n\
-\n\
-    ready(view, kind) { return window.__loadReady ? window.__loadReady(view, kind) : null; },\n\
-    ask(view) { if (window.__loadAsk) window.__loadAsk(view); },\n\
   };\n\
 })();\n\
 ",
@@ -154941,7 +154955,13 @@ ${body.outerHTML}\n\
     try { drop?.(d); } catch (err) { console.error(err); }\n\
   });\n\
   window.addEventListener('pointercancel', (e) => { if (g && e.pointerId === g.id) end(); });\n\
-  document.addEventListener('keydown', (e) => { quiet = false; if (e.key === 'Escape' && g?.up) end(); });\n\
+  document.addEventListener('keydown', (e) => {\n\
+    if (e.repeat) return;\n\
+    quiet = false;\n\
+\n\
+ \n\
+    if (e.key === 'Escape' && g?.up) { end(); quiet = true; }\n\
+  });\n\
   document.addEventListener('touchmove', (e) => { if (g?.up) e.preventDefault(); }, { passive: false });\n\
 \n\
   document.addEventListener('contextmenu', (e) => { if (e.target?.closest?.('[data-pill-drag]')) e.preventDefault(); });\n\
@@ -158083,7 +158103,7 @@ ${body.outerHTML}\n\
 \n\
   const docs = {\n\
     render: (code, o) => `${htmlOpen(o)}<head>${head(o)}</head><body>${code}${reporter}</body></html>`,\n\
-    context: (code, o) => `${htmlOpen(o)}<head>${head(o)}</head><body>${String(o.context || '{{slot}}').replace('{{slot}}', code)}${reporter}</body></html>`,\n\
+    context: (code, o) => `${htmlOpen(o)}<head>${head(o)}</head><body>${String(o.context || '{{slot}}').replace('{{slot}}', () => code)}${reporter}</body></html>`,\n\
 \n\
 \n\
     jsrender: (code, o) => `${htmlOpen(o)}<head>${head(o)}</head><body>${reporter}<scr`+`ipt>(async()=>{try{${guard(code)}}catch(e){document.body.append(Object.assign(document.createElement('pre'),{textContent:e.message,style:'color:#dc2626;font:12px ui-monospace,monospace'}))}})()<\\/script></body></html>`,\n\
@@ -163380,9 +163400,12 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
+\n\
 \n\
 \n\
  \n\
@@ -163396,7 +163419,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
 (() => {\n\
-  const enc = (s) => String(s).split('/').map(encodeURIComponent).join('/');\n\
+  const enc = (s) => window.RepoAddress.github.enc(s);\n\
   const dec = (s) => {\n\
     try { return String(s).split('/').map(decodeURIComponent).join('/'); }\n\
     catch { return String(s); }\n\
@@ -163437,10 +163460,15 @@ ${body.outerHTML}\n\
     if (verb === 'tree' && tail.length) {\n\
       return { kind: 'ref', repo, ref: tail.join('/') };\n\
     }\n\
-    if (verb === 'commits' && tail.length) {\n\
-      return { kind: 'ref', repo, ref: tail.join('/') };\n\
+    if (verb === 'commit' && /^[0-9a-f]{7,40}$/i.test(tail[0] || '')) {\n\
+      return { kind: 'ref', repo, ref: tail[0], base: tail[0] + '^' };\n\
     }\n\
-    return { kind: 'ref', repo };\n\
+    if (verb === 'commits' && tail.length) {\n\
+      return tail.length > 1 && /\\.[a-z]\\w*$/i.test(tail[tail.length - 1])\n\
+        ? { kind: 'ref', repo, ref: tail[0], path: tail.slice(1).join('/') }\n\
+        : { kind: 'ref', repo, ref: tail.join('/') };\n\
+    }\n\
+    return verb === 'commits' ? { kind: 'ref', repo } : null;\n\
   }\n\
 \n\
   function parse(input) {\n\
@@ -171110,6 +171138,7 @@ ${body.outerHTML}\n\
     const set = (name, value) => { for (const w of windows) w[name] = value; };\n\
 \n\
     const release = () => {\n\
+      if (!held.length) return;\n\
       for (const b of bridged.splice(0)) b.w.removeEventListener('web-tools:compare-ref', b.on);\n\
       if (o.bridge) window.__compareRef = null;\n\
       for (const h of held) {\n\

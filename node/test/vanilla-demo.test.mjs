@@ -214,3 +214,9 @@ test('a kit a demo injects into its frames reads nothing the frame does not have
         assert.doesNotMatch(readFileSync(join(repoRoot, 'lib', kit), 'utf8'), /window\.(GH|gh|GzPayload)\b/, `${f} injects ${kit}`);
   }
 });
+
+test('code put into a context template is put in as it was written', () => {
+  const code = "<b>$$5 and $& and $' and $`</b>";
+  const { proof } = loadKit('proof', { window: makeWindow().window });
+  assert.ok(proof.doc('context', code, { context: '<main>{{slot}}</main>' }).includes('<main>' + code + '</main>'));
+});
