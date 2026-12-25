@@ -639,3 +639,10 @@ test('a caller\'s own If-None-Match goes out alone, whatever its case', async ()
   });
   assert.deepEqual(seen, [[['if-none-match', '"mine"']], [['if-none-match', '"mine"']]], 'the kept validator is not added beside it');
 });
+
+test('a refusal says which limit it met: the hour, or too many requests at once', () => {
+  const no = (detail, rateRemaining) => Object.assign(new Error('GitHub Error 403: ' + detail), { status: 403, detail, rateRemaining });
+  assert.match(GH.why(no('API rate limit exceeded for user ID 1.', 0)), /hourly limit is used up/);
+  assert.match(GH.why(no('You have exceeded a secondary rate limit. Please wait a few minutes before you try again.', 3012)), /^too many requests at once/);
+  assert.equal(GH.why(no('Resource not accessible by integration', 3012)), 'GitHub refused the read (403)');
+});

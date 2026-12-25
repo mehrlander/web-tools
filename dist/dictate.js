@@ -761,6 +761,7 @@ class GH {
     if (s === 0) return 'GitHub did not answer';
     if (s === 401) return 'GitHub refused the token (401)';
     if ((s === 403 || s === 429) && e.rateRemaining === 0) return "GitHub's hourly limit is used up (" + s + ')';
+    if (/secondary rate limit/i.test(e?.detail || e?.message || '')) return 'too many requests at once, so GitHub refused this one (' + s + '); it takes them again within minutes';
     if (s === 403) return 'GitHub refused the read (403)';
     if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';
     if (s >= 500) return 'GitHub had a fault of its own (' + s + ')';
@@ -23241,6 +23242,7 @@ export default class GH {\n\
     if (s === 0) return 'GitHub did not answer';\n\
     if (s === 401) return 'GitHub refused the token (401)';\n\
     if ((s === 403 || s === 429) && e.rateRemaining === 0) return \"GitHub's hourly limit is used up (\" + s + ')';\n\
+    if (/secondary rate limit/i.test(e?.detail || e?.message || '')) return 'too many requests at once, so GitHub refused this one (' + s + '); it takes them again within minutes';\n\
     if (s === 403) return 'GitHub refused the read (403)';\n\
     if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';\n\
     if (s >= 500) return 'GitHub had a fault of its own (' + s + ')';\n\
