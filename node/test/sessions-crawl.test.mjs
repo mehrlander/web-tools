@@ -62,6 +62,13 @@ test('the runner calls the kit, and the hourly Action runs the runner', () => {
   assert.match(workflowSrc, /github\.event_name == 'workflow_dispatch'/);
 });
 
+// Its own copy of the reader left a 2 s timer running after every --git pass.
+test('the runner reads git through the shared batch reader', () => {
+  const runner = readFileSync(path.join(repoRoot, 'node', 'sessions-crawl.mjs'), 'utf8');
+  assert.match(runner, /import \{[^}]*createGitBatch[^}]*\} from '\.\/git-gh\.mjs'/);
+  assert.doesNotMatch(runner, /function createGitBatch/);
+});
+
 test('the kit budget matches the constants the shell passes', () => {
   const constant = (name) => {
     const m = shellSrc.match(new RegExp(`^  ${name}: (\\d+),`, 'm'));

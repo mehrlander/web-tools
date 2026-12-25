@@ -92,7 +92,7 @@ export const COMPONENTS_COLS = ['path', 'names', 'source', 'gloss', 'lines', 'ro
 
 const GLOSS_MAX = 160;
 const read = (root, rel) => readFileSync(path.join(root, rel), 'utf8');
-const tracked = (root) => execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+const tracked = (root) => execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
 
 /** Every name a file hands to Alpine.data(), in file order, once each. */
 export function namesOf(src) {

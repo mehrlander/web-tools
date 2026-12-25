@@ -75,6 +75,17 @@ test('a hub term also declared outside the hub stays canonical and is declared o
   assert.deepEqual(t.declared_in, ['docs/HUB.md'])
 })
 
+// In a git checkout the files come in name order, so ELSE.md is read first.
+test('the gloss of a hub term is the hub\'s sentence, whichever file is read first', () => {
+  const root = fixture()
+  writeFileSync(join(root, 'docs/ELSE.md'),
+    'Here a **stage link** is something else entirely.\n')
+  execFileSync('git', ['-C', root, 'init', '-q'])
+  execFileSync('git', ['-C', root, 'add', '-A'])
+  const t = index(root).terms.find(x => x.term === 'stage link')
+  assert.match(t.gloss, /moves a fileset across repos/)
+})
+
 test('a hub path that does not exist stops the index rather than emptying the tier', () => {
   const root = fixture()
   assert.throws(() => execFileSync('python3',
