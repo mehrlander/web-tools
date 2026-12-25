@@ -96862,7 +96862,7 @@ const ViewRegistry = {\n\
         const esc = ViewRegistry.esc;\n\
 \n\
         try {\n\
-          const { xl, sheets, result } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
+          const { xl, sheets, size, result } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
           if (stale()) return;\n\
           const K = window.xlsxKit;\n\
           const queries = xl.powerQuery?.sections || [];\n\
