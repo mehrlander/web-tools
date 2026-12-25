@@ -23991,11 +23991,12 @@ ${panel ? '' : `\n\
 \n\
  \n\
 \n\
-\n\
- \n\
  \n\
 \n\
+ \n\
 \n\
+\n\
+ \n\
 \n\
 \n\
 \n\
@@ -24097,8 +24098,6 @@ const FLOOR_PILL = ({ key: tab, label, extra = '', attrs = '', face = '' }) => `
                       :class=\"${FOOTER_PILL} + (bottom === '${tab}' ? 'bg-blue-50 text-blue-900' : 'bg-blue-50/10 text-blue-100 hover:bg-blue-50/20 hover:text-blue-50') + (floorDock === '${tab}' ? ' ring-1 ring-inset ring-blue-200' : '')\">\n\
                 ${face || `<span>${label}</span>`}${extra}\n\
               </button>`;\n\
- \n\
- \n\
 \n\
 const FLOOR_EXTRA = {\n\
   stage: `<span x-show=\"stagedCount\" class=\"font-mono opacity-80 tabular-nums\" x-text=\"stagedCount\" data-fab-stage-count></span>`,\n\
@@ -24119,18 +24118,13 @@ const FAB_SIDEBAR_TABS = [\n\
   { key: 'traffic', label: 'Traffic', icon: 'ph-arrows-down-up',   on: 'refreshTraffic' },\n\
   { key: 'text',    label: 'Text',    icon: 'ph-text-aa',          on: 'textScan' },\n\
 ];\n\
- \n\
- \n\
- \n\
+\n\
 \n\
 \n\
 \n\
  \n\
-\n\
-\n\
  \n\
 \n\
- \n\
  \n\
 const FLOOR_PAGE_FACE = `<template x-if=\"pageIdent.img\"><img :src=\"pageIdent.img\" alt=\"\" class=\"size-3.5 shrink-0 rounded-sm\" data-fab-page-ident-mark></template><template x-if=\"!pageIdent.img && pageIdent.icon\"><i class=\"ph shrink-0\" :class=\"pageIdent.icon\" data-fab-page-ident-mark></i></template><span class=\"max-sm:hidden min-w-0 max-w-80 truncate\" x-text=\"pageIdent.full\" data-fab-page-ident></span><span class=\"sm:hidden min-w-0 max-w-[40vw] truncate\" x-text=\"pageIdent.short\" data-fab-page-ident-short></span>`;\n\
  \n\
@@ -24168,10 +24162,7 @@ const floorPageIdent = ({ route = '', tab = '', viaToss = false, repo = '', path
 \n\
 \n\
 \n\
- \n\
 \n\
- \n\
- \n\
  \n\
  \n\
 \n\
@@ -24179,8 +24170,6 @@ const floorPageIdent = ({ route = '', tab = '', viaToss = false, repo = '', path
 \n\
  \n\
 \n\
-\n\
- \n\
 \n\
 const FLOOR_HOMES = [\n\
   { kind: 'page',         ext: ['html', 'htm'],        home: 'render', view: '',        label: 'page' },\n\
@@ -24202,7 +24191,6 @@ const floorHomeOf = (path) => {\n\
  \n\
 \n\
 \n\
-\n\
 const FLOOR_LISTS = [\n\
   { key: 'prompts',   label: 'Prompts',   icon: 'ph-chat-teardrop-text', again: 'the prompts', timed: true },\n\
   { key: 'finds',     label: 'Finds',     icon: 'ph-binoculars',         again: 'the finds', timed: true },\n\
@@ -24221,13 +24209,11 @@ const FLOOR_VIEWS = [\n\
   { key: 'stage',    label: 'Stage',    again: 'the staged repo files', extra: FLOOR_EXTRA.stage, attrs: 'data-fab-bottom-stage' },\n\
   { key: 'traffic',  label: 'Traffic',  again: 'the activity cache', attrs: 'data-fab-bottom-traffic' },\n\
 ];\n\
- \n\
 \n\
 \n\
- \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -24235,15 +24221,16 @@ const FLOOR_VIEWS = [\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
+\n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
+\n\
+\n\
+\n\
+\n\
 const FAB_KITS = {\n\
   drawer: { path: 'kits/fab-drawer.js', ns: 'FabDrawer', needs: ['refs', 'guide'],\n\
     doors: ['ensurePicker'],\n\
@@ -24362,9 +24349,9 @@ const kitsLay = (own, keys, live) => {\n\
 const whenPainted = (fn) => { if (document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(fn)); else fn(); };\n\
 let HOUR = null;\n\
  \n\
-\n\
-let wide = window.innerWidth;\n\
-window.addEventListener?.('resize', () => { wide = 0; });\n\
+ \n\
+let wide = window.innerWidth, high = window.innerHeight;\n\
+window.addEventListener?.('resize', () => { wide = high = 0; });\n\
 const windowWidth = () => wide ||= window.innerWidth;\n\
 \n\
 \n\
@@ -24375,24 +24362,20 @@ const kitStubs = () => Object.fromEntries(Object.entries(FAB_KITS).flatMap(([key
   ...(k.rests || []).map(name => [name, () => {}]),\n\
 ]));\n\
 \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
  \n\
 \n\
 \n\
+\n\
  \n\
+\n\
+\n\
 \n\
  \n\
  \n\
  \n\
  \n\
-\n\
  \n\
-\n\
+ \n\
 const FLOOR_PARTS = {\n\
   finds: { file: 'alpineComponents/floor-finds.js', data: 'floorFindsTab', needs: 'finds', load: 'loadFloorFinds' },\n\
   threads: { file: 'alpineComponents/floor-threads.js', data: 'floorThreadsTab', needs: 'finds', load: 'loadFloorThreads' },\n\
@@ -24407,14 +24390,13 @@ const FLOOR_TOOLS = [\n\
   { key: 'notes',   label: 'Notes',   icon: 'ph-note-pencil',     click: 'openNotes()',          extra: FLOOR_EXTRA.notes,   attrs: FLOOR_EXTRA.notesAttrs },\n\
   { key: 'peek',    label: 'Peek',    icon: 'ph-crosshair',       click: \"peekHosted ? (bottom = 'peek') : openPeek()\", extra: '', attrs: 'data-fab-bottom-peek' },\n\
 ];\n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
  \n\
+\n\
  \n\
+\n\
 const FOOTER_ON = true;\n\
 const FOOTER_TOOLS = ['console', 'notes'];\n\
 const FOOTER_LIFT = 'translate-y-[calc(100%-1.625rem-env(safe-area-inset-bottom))] pointer-coarse:translate-y-[calc(100%-1.875rem-env(safe-area-inset-bottom))]';\n\
@@ -24422,8 +24404,6 @@ const FOOTER_CLEAR = 'bottom-[calc(1.625rem+env(safe-area-inset-bottom))] pointe
  \n\
  \n\
  \n\
-\n\
-\n\
 const FOOTER_TOOL_BTNS = FOOTER_TOOLS.map(k => FLOOR_TOOLS.find(t => t.key === k)).filter(Boolean).map(t => '\\n' +\n\
   '              <button type=\"button\" x-show=\"!bottom\" @click=\"' + t.click + '\" data-fab-footer-tool=\"' + t.key + '\" aria-label=\"' + t.label + '\" data-title-tip=\"' + t.label + '\"\\n' +\n\
   '                      class=\"relative shrink-0 h-6 pointer-coarse:h-7 px-1 flex items-center gap-0.5 rounded-full text-sm font-semibold leading-none cursor-pointer text-blue-100 hover:bg-blue-50/15 hover:text-blue-50 before:absolute before:-inset-px pointer-coarse:before:-inset-2.5 before:content-[\\'\\']\">\\n' +\n\
@@ -24445,9 +24425,8 @@ const FLOOR_BTN = \"relative shrink-0 size-5 pointer-coarse:size-6 grid place-it
 \n\
 const FOOT_BTN = \"relative shrink-0 size-4 pointer-coarse:size-5 grid place-items-center rounded-full cursor-pointer text-base-content/60 hover:bg-base-content/10 hover:text-base-content disabled:opacity-40 disabled:cursor-default before:absolute before:-inset-0.5 pointer-coarse:before:-inset-3 before:content-['']\";\n\
 \n\
+\n\
  \n\
-\n\
-\n\
 \n\
 const registerFab = function() {\n\
   Alpine.data('fab', function() {\n\
@@ -24467,7 +24446,6 @@ const registerFab = function() {\n\
       description: 'Draggable floating button and view-mode indicator: its launcher marks a view rendered off the default branch or without a token, and opens a drawer whose tabs report what this page is, how it was delivered, and what it says, and take a note on it. The full account is docs/fab.md.',\n\
 \n\
       template: `\n\
-\n\
 \n\
 \n\
 \n\
@@ -24511,39 +24489,7 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           ${FAB_SEAT('ears')}\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -24575,8 +24521,6 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
             <span aria-hidden=\"true\" data-fab-press-cue\n\
                   class=\"pointer-events-none absolute -inset-1.5 rounded-[20px] border-2 border-primary ease-linear motion-reduce:transition-none\"\n\
                   :class=\"lpCue ? 'opacity-100 scale-100 transition-[opacity,transform] duration-[550ms] delay-[200ms]' : 'opacity-0 scale-[1.4] transition-opacity duration-100'\"></span>\n\
@@ -24584,21 +24528,6 @@ const registerFab = function() {\n\
                :class=\"[linkDrop ? 'ph ph-info' : padAim ? 'ph ph-arrows-out-cardinal' : selOffer ? 'ph ph-highlighter' : (offRef ? 'ph ph-disc' : 'ph ph-sidebar-simple'),\n\
                         offRef ? 'text-[color-mix(in_oklab,var(--color-warning)_72%,var(--color-base-content))]'\n\
                                : (open || selOffer || linkDrop ? 'text-primary' : 'text-primary/40 group-hover:text-primary/70')]\"></i>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -24613,10 +24542,6 @@ const registerFab = function() {\n\
           </div>\n\
           ${FAB_SEAT('tab')}\n\
           ${FAB_SEAT('newer')}\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -24639,20 +24564,6 @@ const registerFab = function() {\n\
         </div>\n\
 \n\
         ${FAB_SEAT('ghost')}\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -24699,17 +24610,6 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div data-fab-bottom-head @pointerenter=\"floorPrebuild()\" @focusin=\"floorPrebuild()\" @pointerdown=\"floorPress($event)\" @click=\"floorTap($event)\"\n\
                class=\"relative z-10 shrink-0 flex items-stretch gap-1 pl-2 bg-blue-900 text-blue-50 select-none touch-pan-x cursor-ns-resize\"\n\
                :class=\"(!bottom &amp;&amp; footerOn ? 'h-6.5 pointer-coarse:h-7.5 text-sm ' : 'h-5.5 pointer-coarse:h-6.5 text-xs ') + (!bottom &amp;&amp; tuckNow ? 'pr-7' : 'pr-0.5')\">\n\
@@ -24717,14 +24617,6 @@ const registerFab = function() {\n\
                  aria-valuemin=\"15\" aria-valuemax=\"85\" :aria-valuenow=\"Math.round(bottomPct)\"\n\
                  @keydown=\"floorKey($event)\" data-fab-floor-grip\n\
                  class=\"absolute left-1/2 -translate-x-1/2 top-[3px] h-[3px] w-9 rounded-full bg-blue-200 opacity-0 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-50\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -24746,9 +24638,6 @@ const registerFab = function() {\n\
               ${FLOOR_VIEWS.map(FLOOR_PILL).join('')}\n\
             </div>\n\
             <div class=\"shrink-0 flex items-center gap-0.5 pointer-coarse:gap-2\">\n\
-\n\
-\n\
-\n\
 \n\
 \n\
               <button type=\"button\" x-show=\"offRef\" @click=\"goHome()\" data-fab-floor-home\n\
@@ -24780,13 +24669,6 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
         <div class=\"fixed inset-0 z-[75] overflow-hidden pointer-events-none\" data-fab-viewport>\n\
 \n\
 \n\
@@ -24795,10 +24677,6 @@ const registerFab = function() {\n\
              :class=\"(open ? 'translate-x-0' : 'translate-x-full') + (bottom ? ' sm:bottom-[var(--fab-floor)]' : footerOn ? ' ${FOOTER_CLEAR}' : '')\"\n\
              :style=\"{ '--fab-floor': bottomPct + '%' }\"\n\
              style=\"width: 22rem; max-width: 92vw;\">\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -24830,16 +24708,13 @@ const registerFab = function() {\n\
  \n\
 \n\
       floorRise: false,\n\
-\n\
  \n\
 \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
       dropShift: null, dropGlide: false, _dropGlideT: 0,\n\
       get dropCentred() { return !!this.dropShift && this.linkDrop && (!this.linkQuiet || this.linkOver); },\n\
       _readDropShift() {\n\
@@ -24889,11 +24764,6 @@ const registerFab = function() {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
       probeArmed: false,\n\
 \n\
  \n\
@@ -24903,9 +24773,6 @@ const registerFab = function() {\n\
  \n\
  \n\
       probeNote: '',\n\
- \n\
- \n\
-\n\
  \n\
 \n\
       hasToken: true,\n\
@@ -24936,16 +24803,12 @@ const registerFab = function() {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
- \n\
       get launchLift() {\n\
         if (!this.bottom) return this.footerLift;\n\
         return Math.round(this.winH * this.bottomPct / 100);\n\
       },\n\
 \n\
-      winH: window.innerHeight || 0,\n\
+      winH: high || window.innerHeight || 0,\n\
  \n\
  \n\
  \n\
@@ -24979,7 +24842,6 @@ const registerFab = function() {\n\
         else if (this.bottom === 'console') this.bottom = this.peekHosted ? 'peek' : this.probeArmed ? 'probe' : '';\n\
       },\n\
  \n\
- \n\
       activeTab: 'render',\n\
 \n\
       noteQuote: '', noteText: '', noteTarget: null, noteMsg: '', noteError: false, noteVote: '',\n\
@@ -25003,10 +24865,8 @@ const registerFab = function() {\n\
         return (this.TABS.find(t => t.key === this.activeTab) || {}).label || '';\n\
       },\n\
 \n\
-\n\
-\n\
  \n\
- \n\
+\n\
 \n\
       _selSnap: null,\n\
 \n\
@@ -25056,9 +24916,6 @@ const registerFab = function() {\n\
       viaToss: false, hosted: false, subjectRoute: '', subjectVia: null,\n\
  \n\
  \n\
-\n\
- \n\
- \n\
       subjectFramed: false,\n\
  \n\
 \n\
@@ -25090,11 +24947,6 @@ const registerFab = function() {\n\
         this.$root.setAttribute('data-web-tools-fab', '');\n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
- \n\
         this.$watch('open', (v) => {\n\
           this.noteViewportFit();\n\
           if (v) {\n\
@@ -25111,15 +24963,9 @@ const registerFab = function() {\n\
         });\n\
         this.$watch('bottom', (now, was) => { if (now) { this.floorRelease(); this.bottomLast = now; } this._bottomChanged(now, was); if (!now !== !was) this._liftDocks(!!now || this.footerOn); });\n\
 \n\
-\n\
- \n\
  \n\
 \n\
 \n\
-\n\
-\n\
- \n\
- \n\
 \n\
         whenIdle(() => { if (!gone && this.footerOn) this.$nextTick(() => this._primeClasses()); });\n\
         on(window, 'resize', () => { this.winH = window.innerHeight || 0; if (this._padWas != null) this._footerPad(); });\n\
@@ -25132,29 +24978,17 @@ const registerFab = function() {\n\
         off.signal.addEventListener('abort', () => bridge.disconnect());\n\
         this._requestBridgeRegistration();\n\
 \n\
- \n\
- \n\
 \n\
- \n\
 \n\
         let framed = false;\n\
         try { framed = window.self !== window.top; } catch (e) { framed = true; }\n\
         if (framed && !('allowFramed' in (this.$root.dataset || {}))) { this.hosted = true; return; }\n\
-\n\
-\n\
-\n\
  \n\
-\n\
-\n\
 \n\
  \n\
         if (window.gh?.load) this._selfLoad('kits/title-tip.js', () => !!window.TitleTip);\n\
         on(document, 'web-tools:hard-refresh', () => this.hardRefresh());\n\
         on(window, 'mark-pad', (e) => { const up = !!e.detail?.shown; if (up || this.kitIn.tuck) this.padUp(up); });\n\
- \n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -25199,11 +25033,7 @@ const registerFab = function() {\n\
           this.hasToken = this._readToken();\n\
           this._kitsTell('tokenChanged');\n\
         });\n\
- \n\
- \n\
- \n\
 \n\
- \n\
 \n\
  \n\
         on(window, 'web-tools:open-drawer', (e) => {\n\
@@ -25280,13 +25110,10 @@ const registerFab = function() {\n\
         if (left) setTimeout(() => this._reportUnfinished(left), 1200);\n\
         on(window, 'pagehide', this._crumbDone);\n\
         on(window, 'toss-subject', () => this.adoptSubject());\n\
-\n\
+ \n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
         on(document, 'load', (e) => {\n\
           const f = e.target;\n\
           if (!f || f.tagName !== 'IFRAME') return;\n\
@@ -25310,14 +25137,9 @@ const registerFab = function() {\n\
  \n\
         this.readPageWalks();\n\
         setTimeout(() => this.readPageWalks(), 1500);\n\
-\n\
- \n\
-\n\
  \n\
  \n\
-\n\
  \n\
-\n\
  \n\
         const cap = () => {\n\
           const over = this.consoleLogs.length - this.CONSOLE_CAP;\n\
@@ -25366,16 +25188,6 @@ const registerFab = function() {\n\
       _TOSS_MODES: ['gh', 'gz', 'html', 'url', 'u'],\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
       _routedFromAddress(stamped) {\n\
@@ -25399,17 +25211,9 @@ const registerFab = function() {\n\
       },\n\
 \n\
       adoptSubject() {\n\
-\n\
- \n\
  \n\
 \n\
  \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
  \n\
         try {\n\
           const f = window.__tossFrame;\n\
@@ -25438,11 +25242,6 @@ const registerFab = function() {\n\
  \n\
         const s = this._resolveSubject(s0);\n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
         if (s && (s.repo || s.local)) {\n\
           this.viaToss = true;\n\
@@ -25460,10 +25259,6 @@ const registerFab = function() {\n\
           this.subjectRoute = s.route || '';\n\
 \n\
 \n\
- \n\
-\n\
- \n\
- \n\
           this.subjectVia = s.via\n\
             || ((s.route && this.shellRepo && this.shellPath)\n\
                 ? { repo: this.shellRepo, ref: this.shellRef || 'main',\n\
@@ -25503,19 +25298,6 @@ const registerFab = function() {\n\
         this.subjectFramed = this.viaToss && !!window.__tossFrame;\n\
         this.frameRef = this.ref || 'main';\n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -25563,70 +25345,31 @@ const registerFab = function() {\n\
         if (!id) { if (ds.path) this.path = ds.path; return; }\n\
         this.repo = id.repo;\n\
 \n\
-\n\
-\n\
+ \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
         const namesAFile = /\\.[^/]+$/.test(id.path || '');\n\
         this.path = namesAFile ? id.path : (ds.path || id.path);\n\
       },\n\
 \n\
  \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
  \n\
  \n\
- \n\
- \n\
 \n\
+ \n\
       holdTouch(e) {\n\
         if (e.target && e.target.closest && e.target.closest(TAPPABLE)) return;\n\
         e.preventDefault();\n\
       },\n\
 \n\
- \n\
- \n\
 \n\
-\n\
+ \n\
       LONG_PRESS: 750,\n\
       lpCue: false,\n\
       lpFired: false,\n\
       onDown(e) {\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -25635,11 +25378,9 @@ const registerFab = function() {\n\
  \n\
         if (!this._secondary(e)) this._kitLoad('drawer');\n\
         this._kitLoad('ring');\n\
-\n\
-\n\
  \n\
  \n\
-\n\
+ \n\
         this._tapSel = this.selOffer && this._selRange ? { range: this._selRange, doc: this._selDoc } : null;\n\
  \n\
  \n\
@@ -25647,10 +25388,7 @@ const registerFab = function() {\n\
         if (this._secondary(e)) return;\n\
  \n\
  \n\
-\n\
  \n\
- \n\
-\n\
         this._fromDock = this.docked;\n\
         if (this._fromDock) {\n\
           this.x = this.lookSlot.left - 8 - (window.innerWidth - this.HOME - 56);\n\
@@ -25666,18 +25404,9 @@ const registerFab = function() {\n\
         this._pressY = e.clientY;\n\
         e.currentTarget.setPointerCapture(e.pointerId);\n\
 \n\
-\n\
-\n\
-\n\
-\n\
+ \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -25703,38 +25432,15 @@ const registerFab = function() {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
  \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
 \n\
       _secondary(e) { return !!e && typeof e.button === 'number' && e.button > 0; },\n\
 \n\
  \n\
-\n\
- \n\
  \n\
 \n\
 \n\
- \n\
  \n\
       onContextMenu() {\n\
         const same = (this.down && this.lpFired) || (this.radial && Date.now() - this._radialAt < 400);\n\
@@ -25745,7 +25451,6 @@ const registerFab = function() {\n\
         this.longPress();\n\
       },\n\
 \n\
- \n\
  \n\
       longPress() {\n\
         this.walkChoice = false;\n\
@@ -25779,13 +25484,6 @@ const registerFab = function() {\n\
 \n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
       _warmPaste() {\n\
         if (!window.gh || typeof window.gh.load !== 'function') return;\n\
         if (!window.io?.pasteItems) this._selfLoad('kits/io.js', () => !!window.io?.pasteItems);\n\
@@ -25804,10 +25502,6 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
       _readToken() { return !!this._savedToken(); },\n\
 \n\
 \n\
@@ -25816,16 +25510,9 @@ const registerFab = function() {\n\
         try { return window.ghAuth ? window.ghAuth.resolve() : (localStorage.getItem('ghToken') || ''); } catch (e) { return ''; }\n\
       },\n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
- \n\
 \n\
- \n\
       get homeUrl() { return this.appBase; },\n\
       goHome() { this._go(this.homeUrl); },\n\
  \n\
@@ -26032,14 +25719,9 @@ const registerFab = function() {\n\
 \n\
       ringG: 0,\n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
 \n\
  \n\
- \n\
-\n\
  \n\
       HOME: 24,\n\
       _slide(x, y) {\n\
@@ -26050,17 +25732,7 @@ const registerFab = function() {\n\
       },\n\
 \n\
  \n\
- \n\
 \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
  \n\
 \n\
       tap(held) {\n\
@@ -26164,17 +25836,11 @@ const registerFab = function() {\n\
         this.tap(held);\n\
       },\n\
 \n\
- \n\
+\n\
+\n\
  \n\
  \n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
       get _crumbDetail() {\n\
         try {\n\
@@ -26188,19 +25854,10 @@ const registerFab = function() {\n\
         try {\n\
           const t = Date.now();\n\
           let trail = JSON.parse(localStorage.getItem('fab:step') || 'null');\n\
- \n\
 \n\
- \n\
- \n\
 \n\
           if (trail && !(t - (trail.at || trail.start || 0) < 10000)) trail = null;\n\
           if (!trail && soft) return;\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
           trail = trail || { start: t, steps: [], where: (() => {\n\
@@ -26236,16 +25893,9 @@ const registerFab = function() {\n\
         this._crumb('open');\n\
         this.open = true;\n\
         if (this.bottom && this._narrow()) this.closeFloor();\n\
- \n\
- \n\
- \n\
- \n\
 \n\
  \n\
 \n\
- \n\
-\n\
- \n\
  \n\
         const settles = (name, p) => { try { Promise.resolve(p)\n\
           .then(() => this._crumbD(name + ':ok', true), () => this._crumbD(name + ':err', true)); } catch { } };\n\
@@ -26253,49 +25903,24 @@ const registerFab = function() {\n\
         settles('ensureBrief', this.ensureBrief());\n\
         this._crumb('loadVersion');\n\
         settles('loadVersion', this.loadVersion());\n\
- \n\
- \n\
- \n\
+\n\
         this._crumb('loadGuide');\n\
         if (this.activeTab === 'render') settles('loadGuide', this.loadGuide());\n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
  \n\
 \n\
  \n\
-\n\
  \n\
         this._crumb('paint');\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
         setTimeout(() => this._crumb('t0:' + (() => { try { return document.querySelectorAll('*').length; } catch { return '?'; } })(), true), 0);\n\
         setTimeout(() => this._crumb('t300', true), 300);\n\
         setTimeout(() => this._crumbDone(), 1500);\n\
       },\n\
 \n\
  \n\
-\n\
-\n\
  \n\
 \n\
- \n\
+\n\
       async hardRefresh() {\n\
         this._handOffDrawer();\n\
         try {\n\
@@ -26373,12 +25998,10 @@ const registerFab = function() {\n\
 \n\
       _still() { try { return !!window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) { return false; } },\n\
 \n\
+\n\
  \n\
+\n\
  \n\
-\n\
-\n\
-\n\
-\n\
       tuckAim: false,\n\
       _dragFrom: null,\n\
 \n\
@@ -26398,14 +26021,6 @@ const registerFab = function() {\n\
       },\n\
  \n\
  \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
  \n\
@@ -26435,17 +26050,12 @@ const registerFab = function() {\n\
         const lift = this.launchLift, foot = !this.bottom && this.subjectFoot;\n\
         return (foot ? `--fab-bottom:calc(${foot} + ${lift}px);` : lift ? `--fab-bottom:${this.HOME + lift}px;` : '') + `transform:translate(${this.x + (f ? f.dx : 0) + (c ? c.dx : 0)}px,${this.yShown + (f ? f.dy : 0) + (c ? c.dy : 0)}px)`;\n\
       },\n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
  \n\
-\n\
  \n\
  \n\
-\n\
       _classesPrimed: false,\n\
       _primeClasses(part = null) {\n\
         if (part ? !this._classesPrimed : this._classesPrimed) return;\n\
@@ -26477,10 +26087,7 @@ const registerFab = function() {\n\
       },\n\
       get errorCount() { return this.consoleLogs.filter(e => e.level === 'error').length; },\n\
 \n\
-\n\
  \n\
-\n\
-\n\
 \n\
       fmtB(n) { return window.Traffic ? window.Traffic.fmtBytes(n) : String(n == null ? '?' : n); },\n\
 \n\
@@ -26504,8 +26111,6 @@ const registerFab = function() {\n\
       FLOOR_SUBJECTS: FLOOR_VIEWS.map(v => v.key),\n\
  \n\
  \n\
- \n\
-\n\
       FLOOR_HOME: 'branches',\n\
       FLOOR_TOOLS: FLOOR_TOOLS.map(t => t.key),\n\
       FLOOR_ALIAS: { front: 'new', comment: 'notes', recent: 'new', renders: 'new', calls: 'new', topics: 'threads', page: 'branches', files: 'search' },\n\
@@ -26593,16 +26198,10 @@ const registerFab = function() {\n\
       get clockTime() { return (HOUR ||= new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' })).format(this.clockNow); },\n\
       clockTick() { this.clockNow = Date.now(); this._kitsTell('ticked'); },\n\
  \n\
- \n\
- \n\
- \n\
- \n\
 \n\
  \n\
 \n\
  \n\
-\n\
-\n\
       everyTick(el, ms, fn) {\n\
         if (typeof el?.animate !== 'function') return;\n\
         const run = () => {\n\
@@ -26655,10 +26254,8 @@ const registerFab = function() {\n\
       },\n\
       _floorAt: '',\n\
  \n\
- \n\
 \n\
 \n\
- \n\
       BOTTOM_DEFAULT: { wide: 28, narrow: 38 },\n\
       bottomPct: 38,\n\
       _bottomKey() { return 'wt:fab-bottom-height:' + (this._narrow() ? 'narrow' : 'wide'); },\n\
@@ -26712,18 +26309,11 @@ const registerFab = function() {\n\
         return p;\n\
       },\n\
 \n\
-\n\
-\n\
-\n\
+ \n\
  \n\
 \n\
 \n\
-\n\
-\n\
  \n\
-\n\
-\n\
-\n\
  \n\
       _offDefault(ref) {\n\
         if (!ref) return null;\n\
@@ -26741,29 +26331,18 @@ const registerFab = function() {\n\
         if (top) return this._offDefault(top.ref);\n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
         if (this.ignoredUse) return null;\n\
         try { const u = new URLSearchParams(location.search).get('use'); if (u) return this._offDefault(u); } catch (e) {}\n\
         return null;\n\
       },\n\
 \n\
-\n\
-\n\
  \n\
-\n\
-\n\
+ \n\
       get loaderRef() {\n\
         if (this.viaToss) return (this.frameLib && this.frameLib.got) || this.ref || 'main';\n\
         return (window.gh && window.gh.ref) || this.ref || 'main';\n\
       },\n\
 \n\
-\n\
-\n\
- \n\
- \n\
  \n\
  \n\
  \n\
@@ -26782,23 +26361,11 @@ const registerFab = function() {\n\
       get viewingRef() { return this.previewRef || this.defaultBranch || 'main'; },\n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
-\n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
  \n\
  \n\
@@ -26833,18 +26400,11 @@ const registerFab = function() {\n\
       },\n\
 \n\
  \n\
- \n\
-\n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
  \n\
       _libOf(win, repo, ref, path) {\n\
         let got = '', want = '';\n\
@@ -26931,14 +26491,10 @@ const registerFab = function() {\n\
           }\n\
           w = kid.win;\n\
         }\n\
-\n\
-\n\
+ \n\
 \n\
  \n\
 \n\
-\n\
-\n\
- \n\
         let own = null;\n\
         try { own = this._resolveSubject((root || window).__tossSubject); } catch (e) {}\n\
         if (own && (own.repo || own.local)) {\n\
@@ -27011,15 +26567,10 @@ const registerFab = function() {\n\
 \n\
         this.viaToss = i > 0;\n\
       },\n\
-\n\
  \n\
  \n\
 \n\
- \n\
 \n\
-\n\
- \n\
- \n\
  \n\
  \n\
 \n\
@@ -27040,19 +26591,8 @@ const registerFab = function() {\n\
         } catch (e) { return null; }\n\
       },\n\
 \n\
-\n\
  \n\
 \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
  \n\
       _go(url) {\n\
         if (!url) return;\n\
@@ -27077,27 +26617,14 @@ const registerFab = function() {\n\
       },\n\
 \n\
  \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
       _needGuideKit() {\n\
         return window.GuideRender ? Promise.resolve(true)\n\
              : this._selfLoad('kits/guide-render.js', () => !!window.GuideRender);\n\
       },\n\
       _needMarked() { return window.GuideRender.needMarked(); },\n\
 \n\
-\n\
  \n\
  \n\
- \n\
-\n\
-\n\
       _DRAWER_KEY: '__fabDrawer',\n\
 \n\
       _handOffDrawer() {\n\
@@ -27126,18 +26653,12 @@ const registerFab = function() {\n\
       },\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
       get takePath() { return (this.subjectVia && this.subjectVia.path) || this.path; },\n\
       get takeRef() { return (this.subjectVia ? this.subjectVia.ref : this.ref) || 'main'; },\n\
 \n\
-\n\
  \n\
- \n\
-\n\
 \n\
  \n\
       _probeAddressDone: false,\n\
@@ -27160,28 +26681,14 @@ const registerFab = function() {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
 \n\
- \n\
- \n\
+\n\
+\n\
  \n\
 \n\
 \n\
 \n\
 \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
       _watchSelection(doc) {\n\
         if (!doc || typeof doc.addEventListener !== 'function') return;\n\
         if (!this._selWatched) this._selWatched = new WeakSet();\n\
