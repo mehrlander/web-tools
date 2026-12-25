@@ -8,7 +8,7 @@ import 'fake-indexeddb/auto';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -266,16 +266,17 @@ test('signing out drops what the token read, and the copy is gone from the devic
 });
 
 test('signing out empties the older stores of private text too, and a new token does not', async () => {
-  // Every database a lib/ file or the app names for itself.
-  const shell = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
-  const named = ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions'].map((k) => /(?:const (?:STORE_)?DB = )'(web-tools-[\w-]+)'/.exec(read('kits/' + k + '.js'))[1]);
-  named.push(/const DB = '(web-tools-[\w-]+)', STORE = 'png'/.exec(shell)[1]);
+  // Every database a lib/ file keeps texts in by sha, and the app's own.
+  const kits = readdirSync(path.join(repoRoot, 'lib'), { recursive: true }).filter((f) => /\.js$/.test(f)).map(read).filter((t) => t.includes('shaStore'));
+  const named = [...new Set(kits.flatMap((t) => [...t.matchAll(/(?:shaStore\?\.\(|(?:DB|STORE) = |cache: )'((?:web-tools|wt)-[a-z-]+)'/g)].map((m) => m[1])))].filter((n) => n !== DB);
+  named.push(/const DB = '(web-tools-[\w-]+)', STORE = 'png'/.exec(readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8'))[1]);
+  assert.ok(named.length >= 10, 'found: ' + named);
   const win = await page(), texts = async () => (await Promise.all(named.map(async (n) => (await win.UserCalls.shaStore(n).getMany(['s1'])).size))).join('');
   for (const n of named) await win.UserCalls.shaStore(n).putMany([['s1', 'private']]);
   win.ghAuth.save('ghp_second_bbbb'); await soon();
-  assert.equal(await texts(), '111111');
+  assert.equal(await texts(), '1'.repeat(named.length));
   win.ghAuth.clear(); await soon();
-  assert.equal(await texts(), '000000');
+  assert.equal(await texts(), '0'.repeat(named.length), named.join());
 });
 
 test('another token never sees the first one\'s copy, however the token was changed', async () => {
