@@ -73,6 +73,11 @@ test('every key of every JSON record is a column, its name shown as text', (t) =
   assert.equal(grid.autoColumns, undefined, 'Tabulator would read the first record alone');
 });
 
+test('a column that holds nested values names its sorter, and no other does', (t) => {
+  const { grid } = mounted(t, [{ n: 1, x: null }, { n: null, x: { y: 1 } }]);
+  assert.deepEqual(Array.from(grid.columns, c => [c.field, c.sorter]), [['n', undefined], ['x', 'string']]);
+});
+
 test('no new grid leaves its columns to autoColumns', () => {
   const dirs = ['lib', 'lib/kits', 'lib/alpineComponents'], found = [];
   for (const dir of dirs) for (const f of readdirSync(path.join(repoRoot, dir)).filter(f => f.endsWith('.js')))
