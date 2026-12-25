@@ -254,7 +254,11 @@ RECAP_TEXT = "\n".join((
     "that a reader coming back cold may not place, define it where the recap first uses it. Do not add subjects "
     "the last reply did not raise.",
     "3. {next}",
-    "4. Close with the caption and one closing state.",
+    "4. Close with the caption and one closing state. When several items wait on the owner, close on "
+    "the one best suited to be resolved next. Give the question enough context to be judged without "
+    "the bullets: what the item is, what the recommended answer would do, and why. Link the thing in "
+    "question, such as a report, a page or a change, so that the owner can look at it before "
+    "answering. If it has no such link, say so.",
 ))
 RECAP_NEXT = ("Arm the next idle prod: call send_later with delay_minutes {delay} and exactly this message: "
               "\u00ab{msg}\u00bb.")
