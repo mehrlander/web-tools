@@ -3027,7 +3027,7 @@
    "family": "loader",
    "lines": 841,
    "bytes": 41874,
-   "tests": 48
+   "tests": 49
   },
   {
    "path": "lib/gh-auth.js",
@@ -4995,17 +4995,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2961,
-   "bytes": 159614,
+   "lines": 2975,
+   "bytes": 160219,
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 100260,
-     "gz": 28804
+     "raw": 100535,
+     "gz": 28862
     },
     "lib": {
-     "raw": 100260,
-     "gz": 28804
+     "raw": 100535,
+     "gz": 28862
     }
    },
    "reads": [
