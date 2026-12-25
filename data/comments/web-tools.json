@@ -69590,7 +69590,9 @@
 "leaves as squares holding their marks alone, for a tree whose labelled",
 "tiles would run past a phone screen; the caller names a square on tap.",
 "opts.headWidth, a width class, replaces the names' w-28 where every name",
-"is short, which leaves room for more squares to a row."
+"is short, which leaves room for more squares to a row. opts.words leaves",
+"the leaves' marks out of the narrow form, for a tree whose names alone",
+"just fit a phone's first screen."
 ],[],[]],
 
 ["comment",[

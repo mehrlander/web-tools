@@ -15770,6 +15770,11 @@
       margin-bottom: calc(var(--spacing) * 2);
     }
   }
+  @container (width < 80rem) {
+    .\@max-7xl\:\[\&\>i\:first-child\]\:hidden > i:first-child {
+      display: none;
+    }
+  }
   .\[\&\>ol\]\:mt-0\! > ol {
     margin-top: 0px !important;
   }
