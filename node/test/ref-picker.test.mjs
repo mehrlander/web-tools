@@ -135,6 +135,7 @@ test('a branch prefix is dimmed rather than dropped, since two can share a tail'
   await scan();
   const [name] = [...el.querySelectorAll('[data-title-tip="newest work"]')];
   assert.equal(name.textContent.trim(), 'claude/newer');
+  // own way: the dimming is what the case is about
   assert.deepEqual([...name.children].map((s) => [s.textContent, s.classList.contains('opacity-40')]), [['claude/', true], ['newer', false]]);
 });
 

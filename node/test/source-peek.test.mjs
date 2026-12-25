@@ -217,6 +217,7 @@ test('a seeded address is served from the cache, not refetched', async () => {
   assert.equal(SP.cached(addr), null);
   SP.seed(addr, '{"routes":[]}');
   assert.equal(SP.cached(addr), '{"routes":[]}');
+  // own way: a client that must never be made
   window.GH = class { constructor() { throw new Error('a read of GitHub'); } };
   assert.equal((await SP.read(addr)).text, '{"routes":[]}');
 });

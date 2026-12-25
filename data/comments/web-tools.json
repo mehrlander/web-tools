@@ -152624,7 +152624,9 @@
 ["comment",[
 "Picking it BY NAME resolves to the same empty, so a scope meaning \"whatever",
 "this repo calls its default\" keeps meaning that when the repo changes."
-],[],[]]
+],[],[]],
+
+["comment","own way: the dimming is what the case is about",[],[]]
 ]],
 ["node/test/ref-switch.test.mjs",[
 ["header",[
@@ -160103,7 +160105,9 @@
 "Alaska brief), each a cut beside a closing quote, an abbreviation or a dash."
 ],[],[]],
 
-["comment","A mark reached another way is where the reader is, so the pad counts it.",[],[]]
+["comment","A mark reached another way is where the reader is, so the pad counts it.",[],[]],
+
+["comment","own way: only its presence is asked",[],[]]
 ]],
 ["node/test/skills-registry.test.mjs",[
 ["header",[
@@ -160260,6 +160264,8 @@
 "The Map view holds its two manifests already; seeding is what keeps a peek",
 "at the file a view projects from being a second round trip."
 ],[],[]],
+
+["comment","own way: a client that must never be made",[],[]],
 
 ["comment",[
 "Derived from the ADDRESS, never read off the trigger's href: the head says",

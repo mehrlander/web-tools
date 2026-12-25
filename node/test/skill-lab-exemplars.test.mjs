@@ -648,6 +648,7 @@ test('the pad steps through the passages, or the citations once chosen, on every
   assert.deepEqual(h.model.padItems(), [], 'no marks without a piece');
   const watched = {}, sig = h.model.padSig;
   let refreshed = 0;
+  // own way: only its presence is asked
   h.window.GH = class {};
   Object.assign(h.model, { $watch: (key, fn) => { watched[key] = fn; }, mountDetail() {}, pad: { refresh: () => { refreshed++; } } });
   await h.model.init();
