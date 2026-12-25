@@ -6768,9 +6768,6 @@
       outline-offset: 2px;
     }
   }
-  .cursor-col-resize {
-    cursor: col-resize;
-  }
   .cursor-default {
     cursor: default;
   }

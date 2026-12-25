@@ -149,7 +149,7 @@ test("the console's object row draws the native tree", async () => {
 test("the workbench's Tree panel draws the native tree", async () => {
   editorLoads = 0;
   const { el, data, done } = await mount(window, '<div id="tf-workbench" x-data="tfViewer()"></div>');
-  await data.show('out.json', '', { level: 'warn' }, 'tree');
+  data.show('out.json', '', [{ level: 'warn' }], 'k'); data.switchMode('tree');
   const explorer = await until(() => el.querySelector('.tf-json-tree .json-explorer'), 'the explorer');
   assert.match(explorer.textContent, /level/);
   assert.equal(editorLoads, 0, 'the output reached for vanilla-jsoneditor');

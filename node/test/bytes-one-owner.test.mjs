@@ -14,7 +14,7 @@ import { sources, linesMatching } from './one-home.mjs';
 const HOME = 'lib/kits/traffic.js';
 
 const DIVIDES = /\/\s*\(?\s*(?:1024|1048576)\b/;
-const NAMES_UNIT = /\b[KMG]i?B\b|['"`][KMG]['"`]/;
+const NAMES_UNIT = /\b[KMG]i?B\b|['"`][KMGkmg]['"`]/;
 const NAMES_UNIT_ANYCASE = /['"`][^'"`]*\b[KMG]i?B\b/i;  // inside a string: a variable named kb is not a unit
 const UNIT_LIST = /\[\s*['"]B['"]\s*,\s*['"]KB['"]/;
 
@@ -34,7 +34,8 @@ test('the gate catches the shapes the copies took, and not a limit or a word', (
     'e.js': 'const MAX = 50 * 1024 * 1024; // 50 MB',
     'f.js': "said('copied, ' + kb + ' KB');",
     'g.js': "return (n / 1024).toFixed(1) + ' kB';",
+    'i.js': 'return (s.length / 1024).toFixed(1) + "k";',
     'h.js': "return (n / 1024 / 1024).toFixed(1) + ' mb';",
   };
-  assert.deepEqual(offendersIn(Object.keys(lines), (f) => lines[f]), ['a.js:1', 'b.js:1', 'c.js:1', 'd.js:1', 'g.js:1', 'h.js:1']);
+  assert.deepEqual(offendersIn(Object.keys(lines), (f) => lines[f]), ['a.js:1', 'b.js:1', 'c.js:1', 'd.js:1', 'g.js:1', 'h.js:1', 'i.js:1'].sort());
 });

@@ -6,32 +6,27 @@
 <title>Transform</title>
 <!-- The standalone face of lib/alpineComponents/transform-workbench.js, which
      carries the whole tool (component, markup, worker, viewer). This shell
-     only loads dependencies, mounts the panel, and turns on the localStorage
-     function cache. Supersedes table-compress.html and table-compress-multi.html;
-     their single-fn {fn,data} bundles still paste in, the multi page's
-     {name}_fn keys do not. The budget-drs app embeds the same file with its
-     own loading and recipe registry around it. -->
+     boots the library, mounts the panel, and turns on the localStorage
+     function cache. The single-fn {fn,data} bundles of table-compress.html still
+     paste in; table-compress-multi.html's {name}_fn keys do not. The budget-drs
+     app embeds the same file with its own loading and recipe registry around it. -->
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="../lib/kits/app-css-probe.js"></script>
 <script>AppCssProbe.start()</script>
 <link href="https://cdn.jsdelivr.net/npm/tabulator-tables/dist/css/tabulator_simple.min.css" rel="stylesheet"/>
-<script src="https://cdn.jsdelivr.net/combine/npm/@phosphor-icons/web,npm/papaparse,npm/clipboard,npm/tabulator-tables"></script>
-<script defer src="https://unpkg.com/alpinejs/dist/cdn.min.js"></script>
-<script src="../lib/alpineComponents/transform-workbench.js"></script>
-<script src="../lib/kits/row-menu.js"></script>
-<script src="../lib/kits/table-stats.js"></script>
-<!-- The workbench's icon-only controls carry their labels as data-title-tip, the
-     house popup. The kit is framework-free and self-starting, so a plain tag
-     is the whole of it; without it those buttons are icons with nothing to
-     say. The budget-drs app loads the same kit through its gh.load chain. -->
-<script src="../lib/kits/title-tip.js"></script>
-<!-- The Layout view draws the Pivot's partition as a printed report. Its kit
-     reads window.esc, which vanilla-bundle carries and which a gh-boot page gets
-     first in the chain; this shell loads its scripts directly, so both are named
-     here. Without them the view says what it is missing rather than breaking,
-     and the other three views are unaffected. -->
-<script src="../lib/vanilla-bundle.js"></script>
-<script src="../lib/kits/report-layout.js"></script>
+<script src="https://cdn.jsdelivr.net/combine/npm/@phosphor-icons/web,npm/papaparse,npm/tabulator-tables"></script>
+<script type="module">
+  // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
+  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  await gh.load('vanilla-bundle.js');
+  await gh.load('kits/title-tip.js');   // the icon-only controls' labels
+  await gh.load('alpineComponents/transform-workbench.js');
+  // The markup goes in before Alpine starts and walks the page. persist keeps
+  // tab names and sources in localStorage across visits; data never persists.
+  document.getElementById('twb-mount').innerHTML =
+    TransformWorkbench.panelHTML("{ persist: true, storageKey: 'transform-page' }");
+  await gh.load('alpine-bundle.js');
+</script>
 </head>
 <body class="bg-base-100 min-h-screen p-4">
 
@@ -43,12 +38,5 @@
   <div id="twb-mount" class="lg:flex-1 lg:min-h-0"></div>
 </div>
 
-<script>
-  // Inject the workbench markup before Alpine (deferred above) walks the DOM.
-  // persist keeps tab names + sources in localStorage across visits; data
-  // itself never persists.
-  document.getElementById('twb-mount').innerHTML =
-    TransformWorkbench.panelHTML("{ persist: true, storageKey: 'transform-page' }");
-</script>
 </body>
 </html>

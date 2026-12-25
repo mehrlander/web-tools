@@ -52910,20 +52910,20 @@
 "  el.__workbench on its root (querySelector(\".tf-root\").__workbench), the",
 "  element-back-pointer idiom from docs/loader.md.",
 "",
-"Three inspection views over whatever the active tab produced: Data (the rows),",
-"Profile (per column: type, nulls, distincts), and Pivot (group by up to four",
-"columns, aggregate one measure). Pivot publishes its result on the component",
+"Four inspection views over whatever the active tab produced: Data (the rows),",
+"Profile (per column: type, nulls, distincts), Pivot (group by up to four",
+"columns, aggregate one measure) and Layout (the pivot as a printed report).",
+"Pivot publishes its result on the component",
 "as `__workbench.pvOut.res.tree`, a {label, note, value, children} partition,",
 "which is the shape a host renders however it likes. That handle is the",
 "integration point: this file computes the grouping, the host owns the drawing.",
 "",
-"Dependencies: Alpine + PapaParse as globals (page-loaded; Papa parses",
-"pastes and builds the on-demand CSV export, and the worker itself is",
-"dependency-free); ClipboardJS optional (the fn-source copy button is",
-"inert without it; the result copy uses the async clipboard API);",
-"Tabulator optional (the table mode needs it, the app shell ships it, the",
-"standalone page loads it); kits/json-explorer.js loaded on first Tree",
-"view.",
+"Dependencies: a page booted through the loader (window.gh, and the base",
+"chain's esc, copy, GH and Traffic), with Alpine and PapaParse as globals",
+"(Papa parses pastes and builds the on-demand CSV export; the worker itself is",
+"dependency-free). Tabulator is optional: the table mode needs it, and the",
+"host loads it. The kits below are fetched as this file loads, and",
+"kits/json-explorer.js on the first Tree view.",
 "",
 "Large batches are the sizing case: runs materialize rows only (every",
 "derived form is lazy: CSV and bundle gzips on demand, viewer previews",
@@ -52940,19 +52940,25 @@
 ],["docs/loader.md"],[]],
 
 ["comment",[
-"kits/row-menu.js draws the table view's column and row menus. Fetched at",
-"load rather than at the first grid, so it has arrived by the time there",
-"are rows to show; a shell that loads its scripts directly names it itself."
+"The kits it draws and exports with, fetched as the file loads, so each has",
+"normally arrived by the time there are rows to show. kit(name) answers the",
+"global, or null when it did not load; asking again tries again."
 ],[],[]],
+
+["comment","A callback the host passed: what fails in it is the host's and stops nothing here.",[],[]],
 
 ["comment",[
-"kits/table-stats.js computes the Profile and Pivot views (and the Layout",
-"view, which reads the pivot)."
+"Every column any row has, in the order first met: a sparse table names",
+"some of its columns below the first row."
 ],[],[]],
 
-["comment","---- the output viewer: raw text, Tabulator table, JSON tree ----",[],[]],
+["comment","The contract itself, as the Stage reads it: a function whose parameter is `rows`.",[],[]],
 
-["comment","window.esc (vanilla-bundle.js), which quotes as well; new Option() did not.",[],[]],
+["comment",[
+"---- the output viewer: raw text, Tabulator table, JSON tree ----",
+"Each mode renders its box, then draws into it. The rows, their raw text and",
+"the key naming them are on the viewer's root element (tfViewer, below)."
+],[],[]],
 
 ["comment",[
 "No toolbar: what the header-filter checkbox did is in the menu on",
@@ -52970,11 +52976,8 @@
 "ONE GRID PER VIEW OF THE DATA, KEPT. A key names what a grid shows",
 "(a tab's Data for one batch, its Profile, the pivot, the input) and",
 "each key keeps its own Tabulator under #tf-tab-target, shown when",
-"asked for and display:none otherwise. Rebuilding one grid for",
-"every switch cost 384 to 575 ms per batch chip on a nine-sheet",
-"workbook (2026-10-23, headless): Tabulator's height measurements",
-"forced about 20 full-page style recalculations per build. Showing",
-"a grid already built forces one.",
+"asked for and display:none otherwise: building one takes about half a",
+"second on a nine-sheet workbook, and showing one already built none.",
 "",
 "The same key with new rows (a Run over the same tab and batch)",
 "swaps the rows in place when the columns match, so filters and",
@@ -53001,12 +53004,12 @@
 "off hides them once built: Tabulator makes them after the",
 "constructor returns, and a redraw before then throws.",
 "",
-"BUILT HIDDEN, SHOWN ONCE BUILT. Laid out while visible, a new grid",
-"forced about 99 style recalculations as it fitted each column and",
-"filled the rows; laid out hidden and drawn once on reveal, about",
-"56 (2026-10-23, a 250-row, 19-column batch). The reveal is skipped",
-"when another grid was asked for meanwhile."
+"BUILT HIDDEN, SHOWN ONCE BUILT, which costs half the layout work of",
+"building it in view. The reveal is skipped when another grid was",
+"asked for meanwhile."
 ],[],[]],
+
+["comment","The grid takes its columns from the first row, so that row names them all.",[],[]],
 
 ["comment",[
 "The host's own observer below resizes the grid that is showing;",
@@ -53027,27 +53030,9 @@
 
 ["comment","Once per rendered pane: a resize of the pane resizes the grid showing.",[],[]],
 
-["comment",[
-"Tree mode is the reader, kits/json-explorer.js (the viewer's tree",
-"since 2026-11-16). Nothing reads an edit back from this panel: it",
-"was mounted editable over a clone and every edit was discarded on",
-"the next mode switch, then made read-only (2026-09-14), and now",
-"loads no editor at all. Making edits land as a new batch would be a",
-"write path, and a write path is vanilla-jsoneditor's job (the",
-"viewer's opt-in `edit` mode), not this panel's."
-],[],[]],
+["comment","The reader, kits/json-explorer.js. Nothing here writes back to the rows.",[],[]],
 
-["comment",[
-"By reference: the explorer reads and never writes, so the",
-"clone the editor needed is not paid here."
-],[],[]],
-
-["comment",[
-"The explorer formats sizes with kits/traffic.js and escapes with",
-"vanilla-bundle.js, both on the base chain. A shell that loads",
-"this file without that chain (the budget-drs embed) gets the",
-"JSON pretty-printed instead of a tree that would throw."
-],[],[]],
+["comment","By reference: the explorer reads and never writes.",[],[]],
 
 ["comment",[
 "---- the worker body: dependency-ordered execution of the transform tabs.",
@@ -53064,13 +53049,8 @@
 "tab back as its own message, and is terminated after the run, so",
 "everything it held is reclaimed at once. It clones an input only",
 "while another consumer still needs the pristine copy, and pools a",
-"named output only while a later task actually references it."
-],[],[]],
-
-["comment",[
-"A $name is an identifier after $, or any name this run knows: a",
-"sheet's batch can be called 4_Service, and $4_Service is valid",
-"JavaScript, while \"$1\" in a replacement string is no reference."
+"named output only while a later task actually references it.",
+"each task's deps are the $names it reads (refNames)"
 ],[],[]],
 
 ["comment","names whose output IS the stack (skipped identity tabs)",[],[]],
@@ -53096,29 +53076,31 @@
 ],[],[]],
 
 ["comment",[
-"The output viewer, mounted by the workbench markup below. File, content,",
-"and data live on the root ELEMENT, outside Alpine's reactivity: viewHtml",
-"re-renders only when `mode` or the explicit `rev` counter moves, which is",
-"what lets a same-shape data change update the mounted table in place",
-"instead of repainting the pane."
+"The output viewer, mounted by the workbench markup below. The rows, their",
+"raw text, the name and the key live on the root ELEMENT, outside Alpine's",
+"reactivity: viewHtml re-renders only when `mode` or the explicit `rev`",
+"counter moves, which is what lets a change of rows update the mounted",
+"table in place instead of repainting the pane."
 ],[],[]],
 
 ["comment","the explicit re-render dependency",[],[]],
 
 ["comment",[
-"`data` (optional) is the actual structured value the content string",
-"previews: Table and Tree use it directly, so large datasets never",
-"round-trip through a full serialization. When the viewer is already",
-"showing a table and the new data has the same columns, the module's",
-"update hook swaps rows in place: no spinner, no repaint, filters and",
-"scroll preserved.",
-"`key` names what the rows ARE (a tab's Data for one batch, its",
-"Profile, the pivot), so the table mode can keep a grid per key."
+"Rows always open in the table. `data` is the rows by reference, so a",
+"large dataset is never serialized to be shown; `content` is the capped",
+"preview the raw mode prints. `key` names what the rows ARE (a tab's",
+"Data for one batch, its Profile, the pivot), so the table mode can",
+"keep a grid per key and swap rows into the one it has."
 ],[],[]],
 
 ["comment","The workbench itself.",[],[]],
 
-["comment","the latest queued dimension scan (scanSoon)",[],[]],
+["comment",[
+"the latest queued dimension scan (scanSoon)",
+"ends the run in progress (runWorker)",
+"which state of the workbench a bundle was built from",
+"the two dragged lines"
+],[],[]],
 
 ["comment",[
 "Per-key bundle selection (bndSel[key] true/false); a key not present",
@@ -53139,6 +53121,8 @@
 ["comment","banner label while a dim preview takes over the output side",[],[]],
 
 ["comment",[
+"what a paste, a copy or a save could not do, in one line",
+"why the function tabs are not being kept",
 "The input side is one or more named batches (datasets). combine on:",
 "Run computes each fn against the whole stack (tagCol, when named,",
 "adds each batch's name to its rows so dumps stay distinguishable);",
@@ -53153,11 +53137,11 @@
 ["comment",[
 "Pivot state. pvCols/pvNum/pvN are the scan; pvDims is ORDERED (the",
 "click order is the nesting order), pvMeasure names one numeric column,",
-"pvAgg picks the aggregate, pvSrc is the cheap identity that says when",
-"the rows underneath changed and the scan has to run again."
+"pvAgg picks the aggregate, pvSrc is the rows the scan read."
 ],[],[]],
 
 ["comment",[
+"viewMissing: the kit of the view on screen did not load",
 "The Layout view's derived state: the model built off pvOut.res and the",
 "markup drawn from it. Derived, never edited, so nothing here persists."
 ],[],[]],
@@ -53191,9 +53175,8 @@
 "---- the host entry point: rows from a picker, a fetch, anywhere ----",
 "meta: { label, seed: [recipe names], collapse, append }. Identity",
 "auto-runs. The editor stays open unless a host passes collapse:",
-"true; it used to collapse by default, until the workbench opened as",
-"four even panes (2026-10-23). append adds the rows as a new batch",
-"instead of replacing the loaded data."
+"true. append adds the rows as a new batch instead of replacing the",
+"loaded data."
 ],[],[]],
 
 ["comment",[
@@ -53211,6 +53194,13 @@
 ],[],[]],
 
 ["comment","the last tab always stays",[],[]],
+
+["comment","A tab that reads `names` as $name has output from before the change.",[],[]],
+
+["comment",[
+"A keystroke in a function's source: its output is from before it, and",
+"the tabs are kept at once, since the pane can be closed at any moment."
+],[],[]],
 
 ["comment",[
 "---- the dimension pane ----",
@@ -53340,6 +53330,11 @@
 ],[],[]],
 
 ["comment",[
+"---- compression / source ----",
+"Standard base64, the form bundles have always carried."
+],[],[]],
+
+["comment",[
 "Bundle membership is chosen key by key in the pane's checklist; the",
 "defaults (outputs in, source batches out) match the old fixed shape."
 ],[],[]],
@@ -53349,14 +53344,29 @@
 ["comment","---- paste + drop + load ----",[],[]],
 
 ["comment",[
+"Text of any kind it takes: a function, which opens as a tab; a bundle;",
+"one gzipped value of a bundle; JSON or a delimited table."
+],[],[]],
+
+["comment","not JSON: read as a table below",[],[]],
+
+["comment","Gzip begins with the same three bytes, H4sI in base64.",[],[]],
+
+["comment","Reads the whole bundle before it replaces anything on screen.",[],[]],
+
+["comment",[
 "Separate-mode outputs: data_<fn>__<batch>. Another fn's",
 "single key can look like this shape, so exact fn names win."
 ],[],[]],
 
+["comment","The checklist can leave an output out: the source still comes back.",[],[]],
+
 ["comment",[
-"Batches ride src (legacy single) / src_<batch> keys; a",
-"bundle without them rehydrates output-only, as before."
+"Batches ride src (one unnamed batch) / src_<batch> keys; a",
+"bundle without them rehydrates output-only."
 ],[],[]],
+
+["comment","An object of arrays is a table by column; any other object is one row.",[],[]],
 
 ["comment",[
 "A first paste starts the data and auto-runs. A later one is the",
@@ -53369,9 +53379,9 @@
 ["comment","A first paste is the intake gesture: show it at once, editor open.",[],[]],
 
 ["comment",[
-"What a fn's source reads as $name, by the worker's rule: an",
-"identifier after $, or any batch or tab name, since a sheet's name",
-"may start with a digit and \"$1\" in a string must not count."
+"What a fn's source reads as $name: an identifier after $, or any batch or tab name, since a sheet's name",
+"may start with a digit and \"$1\" in a string must not count.",
+"`more` adds names no longer held."
 ],[],[]],
 
 ["comment",[
@@ -53401,6 +53411,8 @@
 ],[],[]],
 
 ["comment","The batches that are rows to transform; a reference batch is a $ref.",[],[]],
+
+["comment","The scopes Run computes and the bundle carries: the stack, or each batch.",[],[]],
 
 ["comment",[
 "Rows leave here bound for a worker postMessage, and a structured",
@@ -53438,11 +53450,11 @@
 ],[],[]],
 
 ["comment",[
-"In separate mode the views show one batch's output per tab; mirror the",
-"picked batch's out onto the tab's display fields."
+"---- run (async worker) ----",
+"Answers why the run ended early, or '' when every function finished.",
+"The worker is ended by Stop (stopRun), which is what a function that",
+"never returns needs."
 ],[],[]],
-
-["comment","---- run (async worker) ----",[],[]],
 
 ["comment",[
 "A literal identity tab never visits the worker: its output IS the",
@@ -53457,12 +53469,6 @@
 "lazy ones included."
 ],[],[]],
 
-["comment",[
-"The bundle (fn/data gzips, src capture) is stale now; it",
-"rebuilds lazily from its pane, a copy, or a download, and",
-"eagerly only while the pane is open watching it."
-],[],[]],
-
 ["comment","fresh outputs, fresh candidates",[],[]],
 
 ["comment",[
@@ -53470,16 +53476,20 @@
 "resolve by reference (tagged copies only under a tag column), the",
 "rest go through a throwaway worker whose input is the scope's",
 "batches. Used by Run for its targets and by the scope picker for",
-"on-demand scopes."
+"on-demand scopes. Answers why it ended early, or ''."
 ],[],[]],
 
 ["comment",[
 "EVERY BATCH IS A $name, offered only to a run whose fns name it.",
-"It used to take a per-chip switch, which also kept the batch out of",
-"the inputs; now any batch is readable as $name while it is also",
-"transformed, and only a host's reference batch (loadRows with ref)",
-"stays out of the inputs. Seeded by need, since the seed is cloned",
+"A batch is readable as $name while it is also transformed; only a",
+"host's reference batch (loadRows with ref) stays out of the",
+"inputs. Seeded by need, since the seed is cloned",
 "to the worker on every run and a workbook can be many sheets."
+],[],[]],
+
+["comment",[
+"The bundle is of an earlier state now. It rebuilds from its pane, a",
+"copy or a download, and by itself only while the pane is open."
 ],[],[]],
 
 ["comment",[
@@ -53503,12 +53513,16 @@
 "time: stringify, gzip, release."
 ],[],[]],
 
+["comment","changed while it was being built",[],[]],
+
 ["comment",[
 "Every key the bundle COULD carry, in emit order. rebuildBundle and",
 "the pane's checklist read the same plan, so they cannot disagree.",
 "One auto-named batch keeps the legacy bare `src` key (srcKeyOf);",
 "anything more writes src_<batch>, so boundaries survive round-trip."
 ],[],[]],
+
+["comment","A changed function's output was made by its old source, so it stays out.",[],[]],
 
 ["comment",[
 "meta is the one non-gz key: plain JSON, additive, ignored by older",
@@ -53519,10 +53533,12 @@
 "---- views ----",
 "The export payload is produced on demand (a click), never held in",
 "state or a DOM attribute, and it follows the format on screen: the",
-"Table mode copies and downloads CSV, the Raw and Editor modes JSON,",
-"the Bundle view its manifest. Always the active tab's OUTPUT rows;",
+"Table mode copies and downloads CSV, the Raw and Tree modes JSON, the",
+"Bundle tab its bundle. Always the active tab's OUTPUT rows;",
 "for the identity tab that is, by definition, the (tagged) input."
 ],[],[]],
+
+["comment","Copies and marks the button, or says that nothing was copied.",[],[]],
 
 ["comment",[
 "The bundle panel's checklist: every possible key with its selection",
@@ -53552,18 +53568,16 @@
 
 ["comment",[
 "Decoupled viewer dispatch (the tfViewer mounted in the markup below).",
-"Rows travel by reference (the viewer's Table and Tree modes use them",
-"directly); the string payload is only what the Raw mode shows, so it",
-"is a capped preview, never a serialization of the whole dataset."
+"Rows travel by reference; the string is what the Raw mode prints, a",
+"capped preview, never a serialization of the whole dataset."
 ],[],[]],
 
 ["comment","What a Data or Profile grid shows: one tab's output for one batch.",[],[]],
 
 ["comment",[
 "any normal sync reclaims the viewer",
-"Profile and Pivot compute through kits/table-stats.js. Fetched at",
-"load, so it is normally here; if a view is asked for first, the",
-"view draws when the kit arrives rather than failing."
+"Fetched as the file loads, so they are normally here. If not, the",
+"view draws when they arrive, or the pane says that it cannot."
 ],[],[]],
 
 ["comment",[
@@ -53589,30 +53603,15 @@
 ["comment",[
 "---- Pivot: group by N columns, aggregate one measure ---------------",
 "",
-"The two hard halves of a pivot over an arbitrary extract were already",
-"in this file, built from opposite ends and never joined. The dimension",
-"wizard (wizScan, above) discovers which columns determine which, and",
-"profile() types every column and counts its distincts. What was",
-"missing was the middle: group, aggregate, nest. That is this, and it",
-"is short because neither end had to be invented.",
+"Emits a {label, note, value, children} tree, the shape the estate's",
+"report format flattens, for a host to draw as it likes, and flat rows",
+"for THIS pane's viewer and its CSV download: one column per dimension",
+"level, which is what a table wants. Sorted by the aggregate,",
+"descending, at every level.",
 "",
-"What it emits is a {label, note, value, children} tree, the shape the",
-"estate's report format already flattens (web-tools docs/CONVERSATION.md",
-"calls a link to it 📊). So a consumer can draw the same result as an",
-"indented table, a treemap or a till receipt, and this code holds no",
-"opinion about any of them. The flat rows below are for THIS pane's",
-"viewer and its CSV download, and they are a different shape on",
-"purpose: one column per dimension level, which is what a table wants",
-"and what an indented single-label column cannot give.",
-"",
-"Sorting is by the aggregate, descending, at every level."
-],["docs/CONVERSATION.md"],[]],
-
-["comment",[
-"The arithmetic is kits/table-stats.js's (TableStats.pivot), shared",
-"with the viewer's explorer since 2026-10-24: the number parser, the",
-"scan, the defaults, the tree and the flat rows. What stays here is",
-"the pane's state and its drawing."
+"The arithmetic is kits/table-stats.js's (TableStats.pivot): the number",
+"parser, the scan, the defaults, the tree and the flat rows. What stays",
+"here is the pane's state and its drawing."
 ],[],[]],
 
 ["comment",[
@@ -53630,6 +53629,8 @@
 "through $refs, or be committed as a module with no dependency on",
 "this component. pvFnCfg is the short form the strip shows."
 ],[],[]],
+
+["comment","the pane's own parser: null, which is skipped, for a value that is not a number",[],[]],
 
 ["comment","Hand a draft to the host: the pivot as a recipe, or the active tab.",[],[]],
 
@@ -53668,11 +53669,8 @@
 ],[],[]],
 
 ["comment",[
-"CONTROLS: how the inputs combine and run, on a row of their own.",
-"Until 2026-10-23 these shared one wrapping row with the batch chips,",
-"and a nine-sheet workbook put Run and Clear in the middle of the",
-"sheet names. No row count here: it was the sum over every batch,",
-"which describes no one table once batches are kept apart; a",
+"CONTROLS: how the inputs combine and run, on a row of their own. No",
+"row count here: a sum over every batch describes no one table; a",
 "batch's size is in its chip's peek."
 ],[],[]],
 
@@ -53681,9 +53679,16 @@
 "in separate mode)."
 ],[],[]],
 
+["comment","Run, and while it runs Stop, which ends a function that never returns.",[],[]],
+
 ["comment",[
 "Clear all: every input, reference, fn tab and output, back to an",
 "empty workbench, on one tap; a paste puts the rows back."
+],[],[]],
+
+["comment",[
+"By class, not x-show, which hides a frame late and so would hide a",
+"second message that follows the clearing of the first."
 ],[],[]],
 
 ["comment",[
@@ -53727,6 +53732,11 @@
 ["comment","The fn column: the editor, the column's whole height.",[],[]],
 
 ["comment",[
+"The dragged lines are kits/drag-splitter.js's, by pointer, finger or",
+"arrow keys. The wrapper hides them where the workbench stacks."
+],[],[]],
+
+["comment",[
 "The output column: the viewer on top, the lower pane below it",
 "(Overview, Dimensions, Bundle; collapsible, drag-splittable)."
 ],[],[]],
@@ -53737,23 +53747,9 @@
 ],[],[]],
 
 ["comment",[
-"The three output modes, icon-only. The labels went on",
-"2026-09-14 because this strip shares one row with the",
-"Data/Profile/Pivot tabs, the batch readout and the two",
-"export buttons, and it was the widest thing on the row",
-"that was not naming anything the row did not already",
-"imply. Each carries a note in place of the label, which",
-"is the house rule for a popup (kits/title-tip.js); the icons",
-"are the same three, at the same sizes, so the control is",
-"recognisable at a glance by anyone who knew it wide.",
-"",
-"A note here NAMES the destination and does not describe",
-"it: at two or three words it reads in the time a pointer",
-"rests, and nothing in the strip needs a sentence. The",
-"middle one says \"JSON tree\" rather than anything about",
-"editing, because the tree is a reader",
-"(kits/json-explorer.js) and nothing writes back to the",
-"rows from it."
+"The three output modes, icon-only, since this strip shares",
+"one row with the views, the batch readout and the exports.",
+"Each title-tip names the mode in two or three words."
 ],[],[]],
 
 ["comment",[
@@ -159878,8 +159874,8 @@
 ],[],[]],
 
 ["comment",[
-"page-skips-the-loader-ignores-use: transform.html loads its workbench with",
-"a bare <script src>, so ?use= showed main's code with no error."
+"page-skips-the-loader-ignores-use: a page that loads its kit with a bare",
+"<script src> shows main's code under ?use=, with no error."
 ],[],[]],
 
 ["comment","And says nothing about it once the artifact rides along.",[],[]],
@@ -165784,6 +165780,22 @@
 ["comment","Read two seconds into each minute: the reading at 02:07:02 closes 02:06.",[],[]],
 
 ["comment","A rise read across a missing minute is flagged, and a new window counts from zero.",[],[]]
+]],
+["node/test/transform-workbench.test.mjs",[
+["header",[
+"alpineComponents/transform-workbench.js under real Alpine: what a person types",
+"or pastes is kept, run and handed on whole, and what could not be done is",
+"said. The Worker here runs the component's own worker source on this thread.",
+"pivot.test.mjs holds the pivot's figures and workbench-storage.test.mjs the",
+"saved tabs' keys."
+],[],[]],
+
+["comment",[
+"The component runs in Node's own realm, not runLib's: Alpine wraps what an",
+"array of another realm returns, and a wrapped row cannot be sent to a worker."
+],[],[]],
+
+["comment","Its readers are marked when a tab is renamed or removed.",[],[]]
 ]],
 ["node/test/treemap.test.mjs",[
 ["header",[
@@ -184768,32 +184780,19 @@
 ["header",[
 "The standalone face of lib/alpineComponents/transform-workbench.js, which",
 "carries the whole tool (component, markup, worker, viewer). This shell",
-"only loads dependencies, mounts the panel, and turns on the localStorage",
-"function cache. Supersedes table-compress.html and table-compress-multi.html;",
-"their single-fn {fn,data} bundles still paste in, the multi page's",
-"{name}_fn keys do not. The budget-drs app embeds the same file with its",
-"own loading and recipe registry around it."
+"boots the library, mounts the panel, and turns on the localStorage",
+"function cache. The single-fn {fn,data} bundles of table-compress.html still",
+"paste in; table-compress-multi.html's {name}_fn keys do not. The budget-drs",
+"app embeds the same file with its own loading and recipe registry around it."
 ],[],[]],
 
-["comment",[
-"The workbench's icon-only controls carry their labels as data-title-tip, the",
-"house popup. The kit is framework-free and self-starting, so a plain tag",
-"is the whole of it; without it those buttons are icons with nothing to",
-"say. The budget-drs app loads the same kit through its gh.load chain."
-],[],[]],
+["comment","?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.",[],[]],
+
+["comment","the icon-only controls' labels",[],[]],
 
 ["comment",[
-"The Layout view draws the Pivot's partition as a printed report. Its kit",
-"reads window.esc, which vanilla-bundle carries and which a gh-boot page gets",
-"first in the chain; this shell loads its scripts directly, so both are named",
-"here. Without them the view says what it is missing rather than breaking,",
-"and the other three views are unaffected."
-],[],[]],
-
-["comment",[
-"Inject the workbench markup before Alpine (deferred above) walks the DOM.",
-"persist keeps tab names + sources in localStorage across visits; data",
-"itself never persists."
+"The markup goes in before Alpine starts and walks the page. persist keeps",
+"tab names and sources in localStorage across visits; data never persists."
 ],[],[]]
 ]],
 ["pages/turn.html",[
@@ -189355,7 +189354,7 @@
 "copy is a second list to keep in step with the imports it describes.",
 "",
 "The third map is the pages that load a lib file by a relative <script src>",
-"(pages/transform.html loads its workbench that way). ?use= is a loader",
+"(pages/doc-growth.html loads its kit that way). ?use= is a loader",
 "convention, so it never reaches those; only a toss at the branch does."
 ],[],[]],
 

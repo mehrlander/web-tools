@@ -46,6 +46,10 @@ test('only vanilla-bundle.js (and the annotator) implement the legacy clipboard 
   excusesHold(ALLOWED, HOME, offenders, 'writes the clipboard itself');
 });
 
+test('no file of lib copies through ClipboardJS, which most pages do not load', () => {
+  assert.deepEqual(linesMatching((line) => /\bnew ClipboardJS\b|data-clipboard-text/.test(line))(sources(new Map()).filter((f) => f.startsWith('lib/'))), []);
+});
+
 test('a kit that keeps io.js ready fetches it as it loads, and copies through it inside the click', () => {
   // Fetched when the kit loads, never inside the click: a write has to run in
   // the gesture that asked for it, and an await before it can spend the user

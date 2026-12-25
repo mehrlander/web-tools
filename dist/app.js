@@ -63976,7 +63976,7 @@ document.addEventListener('alpine:init', () => {\n\
             </div></template>\n\
           </div>\n\
           <p x-show=\"error\" x-cloak class=\"text-error text-sm px-3 py-2\" x-text=\"error\"></p>\n\
-          <p x-show=\"unsaved\" x-cloak class=\"text-error text-sm px-3 py-2\" x-text=\"unsaved\" data-unsaved></p>\n\
+          <p :class=\"unsaved ? '' : 'hidden'\" class=\"text-error text-sm px-3 py-2\" x-text=\"unsaved\" data-unsaved></p>\n\
           <p x-show=\"notice\" x-cloak class=\"text-sm px-3 py-2 bg-warning/10\" x-text=\"notice\"></p>\n\
           <div x-show=\"discardAsk\" x-cloak class=\"flex flex-wrap items-center gap-2 px-3 py-2 bg-error/10 text-sm\" data-discard>\n\
             <span class=\"grow\">Discard this browser draft and return to the GitHub version?</span>\n\
@@ -64565,7 +64565,7 @@ document.addEventListener('alpine:init', function () {\n\
           </div>\n\
           <p x-show=\"draftsError\" x-cloak class=\"text-error text-base\" data-drafts-error\n\
              x-text=\"'The drafts saved in this browser could not be read, so files are read-only here until they are: ' + draftsError\"></p>\n\
-          <p x-show=\"unsavedLine()\" x-cloak class=\"text-error text-base\" x-text=\"unsavedLine()\" data-unsaved-drafts></p>\n\
+          <p :class=\"unsavedLine() ? '' : 'hidden'\" class=\"text-error text-base\" x-text=\"unsavedLine()\" data-unsaved-drafts></p>\n\
           <p x-show=\"err\" class=\"text-error text-base\" x-text=\"err\"></p>\n\
           <div x-show=\"loading\" class=\"flex justify-center py-16\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
 \n\
@@ -92923,10 +92923,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
  \n\
- \n\
- \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -92935,6 +92932,9 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
 \n\
+\n\
+\n\
+ \n\
 \n\
 \n\
  \n\
@@ -92951,41 +92951,41 @@ window.__trafficViewRegistered = true;\n\
  \n\
 (() => {\n\
 \n\
- \n\
- \n\
-\n\
   const ghRef = typeof gh !== \"undefined\" ? gh : (window.gh || null);\n\
-  if (!window.rowMenu && ghRef?.load) ghRef.load(\"kits/row-menu.js\").catch(() => {});\n\
+  const note = (e, why) => window.__note?.(e, { where: \"alpineComponents/transform-workbench.js\", why });\n\
  \n\
- \n\
-  if (!window.TableStats && ghRef?.load) ghRef.load(\"kits/table-stats.js\").catch(() => {});\n\
 \n\
  \n\
-  const TF_VIEW_REGISTRY = {\n\
-    _loaded: new Set(),\n\
-    loadAsset(url) {\n\
-      if (this._loaded.has(url)) return Promise.resolve();\n\
-      return new Promise((resolve, reject) => {\n\
-        const isCSS = url.includes(\".css\");\n\
-        const elx = document.createElement(isCSS ? \"link\" : \"script\");\n\
-        if (isCSS) Object.assign(elx, { rel: \"stylesheet\", href: url });\n\
-        else Object.assign(elx, { src: url, async: true });\n\
-        elx.onload = () => { this._loaded.add(url); resolve(); };\n\
-        elx.onerror = () => reject(new Error(\"Load failed: \" + url));\n\
-        document.head.appendChild(elx);\n\
-      });\n\
-    },\n\
+  const KITS = { rowMenu: \"row-menu\", TableStats: \"table-stats\", ReportLayout: \"report-layout\", io: \"io\",\n\
+    GzPayload: \"gz-payload\", dragSplitter: \"drag-splitter\" };\n\
+  const kit = async (name) => {\n\
+    if (!window[name] && ghRef?.load) {\n\
+      try { await ghRef.load(\"kits/\" + KITS[name] + \".js\"); } catch (e) { note(e, \"kits/\" + KITS[name] + \".js did not load\"); }\n\
+    }\n\
+    return window[name] || null;\n\
+  };\n\
+  if (ghRef?.load) Object.keys(KITS).forEach(kit);\n\
+\n\
+  const tell = (fn, ...args) => { if (typeof fn === \"function\") try { fn(...args); } catch (e) { note(e, \"the host's own step did not run\"); } };\n\
+\n\
+\n\
+  const columnsOf = (rows) => {\n\
+    const seen = new Set();\n\
+    for (const r of rows) for (const k in r) if (!seen.has(k)) seen.add(k);\n\
+    return [...seen];\n\
+  };\n\
  \n\
-    esc: (s) => window.esc(s),\n\
-    modules: [\n\
-      {\n\
-        id: \"raw\", label: \"Raw\", icon: \"ph-text-t\",\n\
-        test: () => true,\n\
-        render: (f) => '<pre class=\"m-0 p-4 h-full overflow-auto text-xs leading-5 font-mono whitespace-pre-wrap text-base-content\">' + TF_VIEW_REGISTRY.esc(f.content) + \"</pre>\",\n\
+  const isRowsFn = (s) => /^(?:\\(\\s*rows\\s*(?:,[^)]*)?\\)|rows)\\s*=>/.test(s) || /^function\\s*[\\w$]*\\s*\\(\\s*rows\\b/.test(s);\n\
+\n\
+ \n\
+ \n\
+\n\
+  const viewerRoot = () => document.getElementById(\"tf-workbench\");\n\
+  const VIEWS = {\n\
+      raw: {\n\
+        render: () => '<pre class=\"m-0 p-4 h-full overflow-auto text-xs leading-5 font-mono whitespace-pre-wrap text-base-content\">' + window.esc(viewerRoot()?.__viewerContent) + \"</pre>\",\n\
       },\n\
-      {\n\
-        id: \"table\", label: \"Table\", icon: \"ph-table\",\n\
-        test: (f) => f.ext === \"json\" && f.content.trim().startsWith(\"[\"),\n\
+      table: {\n\
  \n\
 \n\
  \n\
@@ -92997,7 +92997,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
         _cap: 20000,\n\
         _windowed(ref) {\n\
-          const CAP = TF_VIEW_REGISTRY.modules.find(m => m.id === \"table\")._cap;\n\
+          const CAP = VIEWS.table._cap;\n\
           const note = document.getElementById(\"tf-tab-note\");\n\
           if (note) {\n\
             note.textContent = ref.length > CAP\n\
@@ -93010,11 +93010,8 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
  \n\
- \n\
- \n\
- \n\
- \n\
 \n\
+ \n\
 \n\
 \n\
 \n\
@@ -93029,32 +93026,18 @@ window.__trafficViewRegistered = true;\n\
  \n\
 \n\
         _filtersOn: true,\n\
-        update: (f) => {\n\
-          const self = TF_VIEW_REGISTRY.modules.find(m => m.id === \"table\");\n\
-          return self.present(f);\n\
-        },\n\
-        after: (f) => {\n\
-          requestAnimationFrame(() => TF_VIEW_REGISTRY.modules.find(m => m.id === \"table\").present(f));\n\
-        },\n\
-        present(f) {\n\
+        after: () => { requestAnimationFrame(() => VIEWS.table.present()); },\n\
+        present() {\n\
           const self = this;\n\
           const host = document.getElementById(\"tf-tab-target\");\n\
-          const root = document.getElementById(\"tf-workbench\");\n\
+          const root = viewerRoot();\n\
           if (!host || typeof Tabulator === \"undefined\") return false;\n\
           const grids = self._grids;\n\
           for (const [k, g] of grids) if (!host.contains(g.el)) { try { g.tbl.destroy(); } catch (e) {} grids.delete(k); }\n\
-          let ref = root?.__viewerData;\n\
-          if (!Array.isArray(ref)) {\n\
-            try { ref = JSON.parse(f.content); } catch (e) { ref = null; }\n\
-            if (!Array.isArray(ref)) {\n\
-              host.innerHTML = '<div class=\"p-4 text-error font-mono text-xs\">Invalid JSON array for the table view</div>';\n\
-              grids.clear();\n\
-              return true;\n\
-            }\n\
-          }\n\
+          const ref = root?.__viewerData || [];\n\
           const data = self._windowed(ref);\n\
           const key = root?.__viewerKey || \"scratch\";\n\
-          const cols = JSON.stringify(Object.keys(data[0] || {}));\n\
+          const cols = JSON.stringify(columnsOf(data));\n\
           const filters = self._filtersOn;\n\
           self._wire(host);\n\
           let g = grids.get(key);\n\
@@ -93105,14 +93088,15 @@ window.__trafficViewRegistered = true;\n\
  \n\
 \n\
 \n\
+\n\
  \n\
-\n\
-\n\
-\n\
-\n\
+ \n\
         _build(el, data, h, filters) {\n\
           el.classList.add(\"hidden\");\n\
-          const self = TF_VIEW_REGISTRY.modules.find(m => m.id === \"table\");\n\
+          const self = VIEWS.table;\n\
+ \n\
+          const names = columnsOf(data);\n\
+          if (names.length > Object.keys(data[0] || {}).length) data = [Object.fromEntries(names.map(n => [n, data[0][n]])), ...data.slice(1)];\n\
           const config = {\n\
             data,\n\
             autoColumns: true,\n\
@@ -93187,60 +93171,29 @@ window.__trafficViewRegistered = true;\n\
           }\n\
         },\n\
       },\n\
-      {\n\
- \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-        id: \"tree\", label: \"Tree\", icon: \"ph-tree-view\",\n\
-        test: (f) => f.ext === \"json\",\n\
+      tree: {\n\
         render: () => '<div class=\"tf-json-tree h-full w-full min-h-0 flex flex-col bg-base-100\"></div>',\n\
-        after: (f) => {\n\
+        after: () => {\n\
           requestAnimationFrame(async () => {\n\
-            const target = document.querySelector(\".tf-json-tree\");\n\
+            const target = document.querySelector(\".tf-json-tree\"), root = viewerRoot();\n\
             if (!target) return;\n\
-            let parsed;\n\
-            const ref = document.getElementById(\"tf-workbench\")?.__viewerData;\n\
-            if (ref != null) {\n\
- \n\
- \n\
-              parsed = ref;\n\
-            } else {\n\
-              try { parsed = JSON.parse(f.content); }\n\
+            if (!window.JsonExplorer) {\n\
+              try { await ghRef.load(\"kits/json-explorer.js\"); }\n\
               catch (e) {\n\
-                target.innerHTML = '<pre class=\"p-4 text-error font-mono text-xs\">Invalid JSON: ' + TF_VIEW_REGISTRY.esc(e.message) + \"</pre>\";\n\
+                note(e, \"the tree view is not drawn\");\n\
+                target.textContent = \"The tree could not load. Choose Raw JSON, or try again.\";\n\
                 return;\n\
               }\n\
             }\n\
-            const ghRef = typeof gh !== \"undefined\" ? gh : (window.gh || null);\n\
-            if (!window.JsonExplorer && ghRef?.load) {\n\
-              try { await ghRef.load(\"kits/json-explorer.js\"); } catch (e) {   }\n\
-            }\n\
-\n\
  \n\
- \n\
-\n\
-            if (!window.JsonExplorer || !window.Traffic || !window.esc) {\n\
-              target.innerHTML = '<pre class=\"p-4 font-mono text-xs overflow-auto h-full\">' + TF_VIEW_REGISTRY.esc(JSON.stringify(parsed, null, 2)) + \"</pre>\";\n\
-              return;\n\
-            }\n\
             target.__jsonTree = window.JsonExplorer.mount(target, {\n\
-              data: parsed, name: f.name || \"output.json\", fill: true,\n\
+              data: root.__viewerData, name: root.__viewerFile || \"output.json\", fill: true,\n\
               views: [\"tree\", \"schema\", \"table\"],\n\
             });\n\
           });\n\
         },\n\
       },\n\
-    ],\n\
-    getModes(file) { return this.modules.filter(m => m.test(file)); },\n\
-    async prepare(id) {\n\
-      const mod = this.modules.find(m => m.id === id);\n\
-      if (mod?.assets) await Promise.all(mod.assets.map(a => this.loadAsset(a)));\n\
-      return mod;\n\
-    },\n\
   };\n\
 \n\
  \n\
@@ -93259,16 +93212,11 @@ window.__trafficViewRegistered = true;\n\
  \n\
  \n\
       const { batches, tagCol, tasks, seed, seedAlias } = e.data;\n\
-\n\
-\n\
-\n\
-      const known = new Set([...Object.keys(seed || {}), ...tasks.map(t => t.name).filter(Boolean), ...(seedAlias || [])]);\n\
-      const refsOf = s => [...new Set([...s.matchAll(/\\$(\\w+)/g)].map(m => m[1]).filter(n => /^[A-Za-z_]/.test(n) || known.has(n)))];\n\
       const stack = [];\n\
       for (const b of batches) for (const r of b.rows) stack.push(tagCol ? { ...r, [tagCol]: b.name } : r);\n\
 \n\
       const refCount = {};\n\
-      for (const t of tasks) for (const n of refsOf(t.fnSrc)) refCount[n] = (refCount[n] || 0) + 1;\n\
+      for (const t of tasks) for (const n of t.deps) refCount[n] = (refCount[n] || 0) + 1;\n\
       const alias = new Set(seedAlias || []);\n\
       const pool = {};\n\
       for (const n of Object.keys(seed || {})) if (refCount[n]) pool[n] = seed[n];\n\
@@ -93280,7 +93228,7 @@ window.__trafficViewRegistered = true;\n\
       while (pending.length && moving) {\n\
         moving = false;\n\
         pending = pending.filter(t => {\n\
-          const deps = refsOf(t.fnSrc);\n\
+          const deps = t.deps;\n\
           if (!deps.every(n => n in pool)) return true;\n\
           try {\n\
             self.postMessage({ progress: { i: t.i, name: t.name || \"fn\" } });\n\
@@ -93294,6 +93242,7 @@ window.__trafficViewRegistered = true;\n\
             });\n\
             const fn = new Function(\"rows\", ...deps.map(n => \"$\" + n), \"return (\" + t.fnSrc + \")(rows)\");\n\
             const rows = fn(input, ...args);\n\
+            if (!Array.isArray(rows)) throw new Error(\"the function returned \" + (rows === null ? \"null\" : typeof rows) + \", not rows\");\n\
             self.postMessage({ result: { i: t.i, rows, err: null } });\n\
             if (t.name && refCount[t.name]) pool[t.name] = rows;\n\
           } catch (err) { self.postMessage({ result: { i: t.i, err: err.message } }); }\n\
@@ -93301,7 +93250,7 @@ window.__trafficViewRegistered = true;\n\
           return false;\n\
         });\n\
       }\n\
-      pending.forEach(t => self.postMessage({ result: { i: t.i, err: \"Unresolved $ref: \" + refsOf(t.fnSrc).filter(n => !(n in pool)).join(\", \") } }));\n\
+      pending.forEach(t => self.postMessage({ result: { i: t.i, err: \"Unresolved $ref: \" + t.deps.filter(n => !(n in pool)).join(\", \") } }));\n\
       self.postMessage({ done: true });\n\
     };\n\
   }\n\
@@ -93321,68 +93270,39 @@ window.__trafficViewRegistered = true;\n\
   const register = () => {\n\
     if (typeof Alpine === \"undefined\" || !Alpine.data) return;\n\
 \n\
+ \n\
+\n\
 \n\
  \n\
  \n\
- \n\
-\n\
-    Alpine.data(\"tfViewer\", function (opts) {\n\
-      opts = opts || {};\n\
+    Alpine.data(\"tfViewer\", function () {\n\
       return {\n\
-        template: '<div x-show=\"viewLoading\" class=\"flex justify-center py-20\">'\n\
-          + '<span class=\"loading loading-spinner loading-lg text-primary\"></span></div>'\n\
-          + '<div x-show=\"!viewLoading\" class=\"h-full\"><div class=\"h-full\" x-html=\"viewHtml\"></div></div>',\n\
-\n\
-        mode: \"\", viewLoading: false, rev: 0,\n\
-        defaultMode: opts.defaultMode || \"raw\",\n\
+        template: '<div class=\"h-full\" x-html=\"viewHtml\"></div>',\n\
+        mode: \"\", rev: 0,\n\
 \n\
         init() {\n\
           this.$root.__viewer = this;\n\
           this.$el.innerHTML = this.template;\n\
           this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
         },\n\
-        get file() { return this.$root.__viewerFile || \"\"; },\n\
-        get ext() { return this.file ? this.file.split(\".\").pop().toLowerCase() : \"\"; },\n\
-        get fileContext() { return { name: this.file, ext: this.ext, content: this.$root.__viewerContent || \"\" }; },\n\
-        get availableModes() { return TF_VIEW_REGISTRY.getModes(this.fileContext); },\n\
         get viewHtml() {\n\
           this.rev;\n\
-          if (!this.file) return \"\";\n\
-          const mod = TF_VIEW_REGISTRY.modules.find(m => m.id === this.mode) || TF_VIEW_REGISTRY.modules[0];\n\
-          return mod.render(this.fileContext);\n\
+          return VIEWS[this.mode]?.render() || \"\";\n\
         },\n\
- \n\
- \n\
 \n\
- \n\
 \n\
  \n\
 \n\
 \n\
-        async show(file, content, data, targetMode, key) {\n\
-          const root = this.$root;\n\
-          root.__viewerFile = file;\n\
-          root.__viewerContent = content ?? \"\";\n\
-          root.__viewerData = data ?? null;\n\
-          root.__viewerKey = key ?? null;\n\
-          const modes = this.availableModes;\n\
-          const target = (targetMode && modes.some(m => m.id === targetMode)) ? targetMode\n\
-            : (modes.find(m => m.id === this.defaultMode) || modes.find(m => m.id === \"raw\") || modes[0]).id;\n\
-          if (target === \"table\" && this.mode === \"table\" && Array.isArray(data)) {\n\
-            const mod = TF_VIEW_REGISTRY.modules.find(m => m.id === \"table\");\n\
-            if (mod.update && mod.update(this.fileContext)) return;\n\
-          }\n\
-          await this.switchMode(target);\n\
+        show(file, content, data, key) {\n\
+          Object.assign(this.$root, { __viewerFile: file, __viewerContent: content, __viewerData: data, __viewerKey: key });\n\
+          if (this.mode === \"table\" && VIEWS.table.present()) return;\n\
+          this.switchMode(\"table\");\n\
         },\n\
-        async switchMode(id) {\n\
-          this.viewLoading = true;\n\
-          const mod = await TF_VIEW_REGISTRY.prepare(id);\n\
+        switchMode(id) {\n\
           this.mode = id;\n\
           this.rev++;\n\
-          this.$nextTick(() => {\n\
-            if (mod.after) mod.after(this.fileContext);\n\
-            this.viewLoading = false;\n\
-          });\n\
+          this.$nextTick(() => VIEWS[id].after?.());\n\
         },\n\
       };\n\
     });\n\
@@ -93392,15 +93312,18 @@ window.__trafficViewRegistered = true;\n\
       opts = opts || {};\n\
       const storageKey = opts.storageKey || \"transform-workbench\";\n\
       let scanSeq = 0;\n\
-      const sizeOf = s => (s?.length / 1024).toFixed(1) + \"k\";\n\
-      const colFromRows = r => r.length ? Object.fromEntries(Object.keys(r[0]).map(k => [k, r.map(x => x[k] ?? null)])) : {};\n\
+      let stopRun = null;\n\
+      let bundleSeq = 0;\n\
+      let splits = [];\n\
+      const sizeOf = s => window.Traffic.fmtBytes(new Blob([s]).size);\n\
+      const colFromRows = r => Object.fromEntries(columnsOf(r).map(k => [k, r.map(x => x[k] ?? null)]));\n\
       const rowsFromCol = c => {\n\
-        const ks = Object.keys(c), len = ks[0] ? c[ks[0]].length : 0;\n\
+        const ks = Object.keys(c), len = Math.max(0, ...ks.map(k => c[k].length));\n\
         return Array.from({ length: len }, (_, i) => Object.fromEntries(ks.map(k => [k, c[k][i]])));\n\
       };\n\
 \n\
       return {\n\
-        raw: [], active: 0, editing: -1, ran: false,\n\
+        raw: [], active: 0, editing: -1, nameWas: \"\", ran: false,\n\
         bundle: \"\", bundleSz: \"\", bundleObj: {},\n\
 \n\
  \n\
@@ -93416,6 +93339,8 @@ window.__trafficViewRegistered = true;\n\
         previewOn: \"\",\n\
         previewMode: \"report\", previewData: null,\n\
         loaded: \"\",\n\
+        problem: \"\",\n\
+        saveError: \"\",\n\
 \n\
 \n\
  \n\
@@ -93426,13 +93351,12 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
         datasets: [], combine: true, tagCol: \"\", scope: \"__all\", editingDs: -1, addOpen: false,\n\
-        curV: \"csv\", split: 50, drag: false, hot: false, collapsed: false,\n\
- \n\
+        curV: \"csv\", split: 50, hot: false, collapsed: false,\n\
  \n\
  \n\
  \n\
         pvCols: [], pvIsNum: {}, pvN: {}, pvDec: {}, pvDims: [], pvColDims: [], pvMeasure: \"\", pvAgg: \"sum\", pvDrag: \"\",\n\
-        pvSrc: \"\", pvOut: null,\n\
+        pvSrc: null, pvOut: null, viewMissing: false,\n\
  \n\
  \n\
         rpHtml: \"\", rpModel: null,\n\
@@ -93443,7 +93367,7 @@ window.__trafficViewRegistered = true;\n\
  \n\
         rpOrder: \"source\",\n\
         running: false, progress: \"\", progressBase: \"\",\n\
-        bndSplit: 50, bndDrag: false,\n\
+        bndSplit: 50,\n\
  \n\
 \n\
         lowerTab: \"overview\", lowerOpen: true,\n\
@@ -93466,18 +93390,26 @@ window.__trafficViewRegistered = true;\n\
         tabs: [],\n\
 \n\
         init() {\n\
-          if (typeof ClipboardJS !== \"undefined\" && !window.TransformWorkbench._clip)\n\
-            window.TransformWorkbench._clip = new ClipboardJS(\".tf-copy-btn\");\n\
           this.recipes = (opts.recipes || []).filter(r => r && r.fnSrc);\n\
           this.tabs = [this.identityTab()];\n\
           this.active = 0;\n\
           if (opts.persist) this.restoreTabs();\n\
           this.$root.__workbench = this;\n\
+          kit(\"dragSplitter\").then(D => {\n\
+            if (!D || !this.$refs.split) return;\n\
+            const box = (el) => () => el.parentElement.parentElement.getBoundingClientRect();\n\
+            splits = [\n\
+              D.attach(this.$refs.split, { axis: \"col\", from: \"start\", bounds: box(this.$refs.split), value: () => this.split,\n\
+                onChange: p => { this.split = p; }, label: \"Editor width\" }),\n\
+              D.attach(this.$refs.lowerSplit, { axis: \"row\", from: \"start\", max: 85, bounds: box(this.$refs.lowerSplit), value: () => this.bndSplit,\n\
+                onChange: p => { this.bndSplit = p; }, label: \"Output height\" }),\n\
+            ];\n\
+          });\n\
         },\n\
+        destroy() { stopRun?.(); splits.forEach(x => x.destroy()); },\n\
 \n\
 \n\
  \n\
-\n\
 \n\
  \n\
  \n\
@@ -93537,16 +93469,17 @@ window.__trafficViewRegistered = true;\n\
           this.saveTabs();\n\
           if (this.ran) this.$nextTick(() => this.syncSurfaces());\n\
         },\n\
-        add() {\n\
+        add(fnSrc) {\n\
           let n = this.tabs.length + 1;\n\
           while (this.tabs.some(t => t.name === \"fn\" + n)) n++;\n\
-          this.tabs.push(this.blankTab(\"fn\" + n));\n\
+          this.tabs.push(this.blankTab(\"fn\" + n, fnSrc));\n\
           this.active = this.tabs.length - 1;\n\
           this.saveTabs();\n\
         },\n\
         remove(i) {\n\
           if (this.tabs.length < 2 || this.tabs[i].fixed) return;\n\
-          this.tabs.splice(i, 1);\n\
+          const [gone] = this.tabs.splice(i, 1);\n\
+          this.staleReaders(gone.name);\n\
           if (i < this.active) this.active--;\n\
           else if (this.active >= this.tabs.length) this.active = this.tabs.length - 1;\n\
           this.saveTabs();\n\
@@ -93559,10 +93492,24 @@ window.__trafficViewRegistered = true;\n\
           this.scanSoon();\n\
           if (this.ran) this.$nextTick(() => this.syncSurfaces());\n\
         },\n\
-        startEdit(i) { this.editing = i; },\n\
+\n\
+        staleReaders(...names) {\n\
+          for (const t of this.tabs) if (this.refNames(t.fnSrc, names).some(n => names.includes(n))) t.dirty = true;\n\
+        },\n\
+ \n\
+ \n\
+        edited() {\n\
+          Object.assign(this.tabs[this.active], { dirty: true, fnGz: \"\" });\n\
+          this.saveTabs();\n\
+          this.invalidateBundle();\n\
+        },\n\
+        startEdit(i) { this.editing = i; this.nameWas = this.tabs[i].name; },\n\
         finishEdit() {\n\
           if (this.editing === -1) return;\n\
+          const now = this.tabs[this.editing].name;\n\
           this.editing = -1;\n\
+          if (now === this.nameWas) return;\n\
+          this.staleReaders(this.nameWas, now);\n\
           this.saveTabs();\n\
           this.invalidateBundle();\n\
           if (this.ran) this.$nextTick(() => this.syncSurfaces());\n\
@@ -93580,7 +93527,6 @@ window.__trafficViewRegistered = true;\n\
  \n\
 \n\
 \n\
-        toggleWizard() { this.setLower(\"dims\"); },\n\
         wizSrcTab() { return this.tabs.find(t => (t.name || \"identity\") === this.wizSrc) || this.tabs[0]; },\n\
  \n\
 \n\
@@ -93716,7 +93662,7 @@ window.__trafficViewRegistered = true;\n\
           const p = this.previewData;\n\
           if (!p) return;\n\
           const rows = this.previewMode === \"report\" ? p.report : p.dim;\n\
-          this.sendToViewer(this.previewMode === \"report\" ? \"dim-assess.json\" : \"dim-preview.json\", this.previewJson(rows), \"table\", rows, \"preview\");\n\
+          this.sendToViewer(this.previewMode === \"report\" ? \"dim-assess.json\" : \"dim-preview.json\", this.previewJson(rows), rows, \"preview\");\n\
           this.previewOn = p.label;\n\
         },\n\
         wizRefsLine() {\n\
@@ -93899,9 +93845,10 @@ window.__trafficViewRegistered = true;\n\
  \n\
         saveTabs() {\n\
           if (!opts.persist) return;\n\
+          this.saveError = \"\";\n\
           try {\n\
             localStorage.setItem(storageKey, JSON.stringify({ tabs: this.tabs.map(t => ({ name: t.name, fnSrc: t.fnSrc, fixed: !!t.fixed, dim: t.dim, gen: t.gen })) }));\n\
-          } catch (e) {}\n\
+          } catch (e) { this.saveError = e.message || String(e); note(e, \"the function tabs are not kept\"); }\n\
         },\n\
         restoreTabs() {\n\
           try {\n\
@@ -93915,21 +93862,13 @@ window.__trafficViewRegistered = true;\n\
               this.tabs = s.tabs.map(t => Object.assign(this.blankTab(t.name, t.fnSrc), { fixed: !!t.fixed, dim: t.dim, gen: t.gen }));\n\
               this.active = 0;\n\
             }\n\
-          } catch (e) {}\n\
+          } catch (e) { note(e, \"the saved function tabs are not restored\"); }\n\
         },\n\
 \n\
 \n\
-        async zip(s) {\n\
-          const cs = new CompressionStream(\"gzip\"), w = cs.writable.getWriter();\n\
-          w.write(new TextEncoder().encode(s)); w.close();\n\
-          const b = await new Response(cs.readable).blob();\n\
-          return new Promise(r => Object.assign(new FileReader(), { onload: e => r(e.target.result.split(\",\")[1]) }).readAsDataURL(b));\n\
-        },\n\
-        async unzip(b) {\n\
-          const ds = new DecompressionStream(\"gzip\"), w = ds.writable.getWriter();\n\
-          w.write(window.GH.decodeBytes(b)); w.close();\n\
-          return new Response(ds.readable).text();\n\
-        },\n\
+\n\
+        async zip(s) { return window.GH.toBase64(await (await kit(\"GzPayload\")).gzip(s)); },\n\
+        async unzip(b) { return (await kit(\"GzPayload\")).decode(b); },\n\
         async ensureSrcGz() {\n\
           for (const d of this.datasets) {\n\
             if (!this.selOf(this.srcKeyOf(d.name)) || !d.rows.length || this.srcGz[d.name]) continue;\n\
@@ -93957,92 +93896,92 @@ window.__trafficViewRegistered = true;\n\
           const f = e.dataTransfer.files[0];\n\
           if (f) return this.processText((await f.text()).trim());\n\
         },\n\
+\n\
+ \n\
         async processText(t) {\n\
+          this.problem = \"\";\n\
           if (!t) return;\n\
-          try {\n\
-            if (t.startsWith(\"{\")) {\n\
-              const o = JSON.parse(t);\n\
-              const fnKeys = Object.keys(o).filter(k => (k === \"fn\" || k.startsWith(\"fn_\")) && typeof o[k] === \"string\");\n\
-\n\
-              if (fnKeys.length) {\n\
-                const meta = o.meta && typeof o.meta === \"object\" ? o.meta : null;\n\
-                const fnNames = fnKeys.map(fk => fk === \"fn\" ? \"\" : fk.slice(3));\n\
-                const newTabs = (await Promise.all(fnKeys.map(async (fk, fi) => {\n\
-                  const name = fnNames[fi];\n\
-                  const fnSrc = await this.unzip(o[fk]);\n\
-                  const tab = { ...this.blankTab(name, fnSrc), fnGz: o[fk] };\n\
-                  const dk = name ? \"data_\" + name : \"data\";\n\
-                  if (typeof o[dk] === \"string\") {\n\
-                    tab.outs.__all = { rows: rowsFromCol(JSON.parse(await this.unzip(o[dk]))), jGz: o[dk] };\n\
-                    return tab;\n\
-                  }\n\
- \n\
-\n\
-                  const pre = \"data_\" + (name || \"fn\") + \"__\";\n\
-                  const dsKeys = Object.keys(o).filter(k => k.startsWith(pre) && typeof o[k] === \"string\" && !fnNames.includes(k.slice(5)));\n\
-                  if (!dsKeys.length) return null;\n\
-                  for (const key of dsKeys) {\n\
-                    const rows = rowsFromCol(JSON.parse(await this.unzip(o[key])));\n\
-                    tab.outs[key.slice(pre.length)] = { rows, jGz: o[key] };\n\
-                  }\n\
-                  return tab;\n\
-                }))).filter(Boolean);\n\
-\n\
-                if (newTabs.length) {\n\
-                  this.tabs = newTabs;\n\
-                  this.active = 0;\n\
-\n\
- \n\
-                  this.datasets = []; this.srcGz = {};\n\
-                  if (typeof o.src === \"string\") {\n\
-                    this.datasets.push({ name: \"d1\", rows: rowsFromCol(JSON.parse(await this.unzip(o.src))) });\n\
-                    this.srcGz.d1 = o.src;\n\
-                  }\n\
-                  for (const k of Object.keys(o)) {\n\
-                    if (!k.startsWith(\"src_\") || typeof o[k] !== \"string\") continue;\n\
-                    this.datasets.push({ name: k.slice(4), rows: rowsFromCol(JSON.parse(await this.unzip(o[k]))) });\n\
-                    this.srcGz[k.slice(4)] = o[k];\n\
-                  }\n\
-                  this.bndSel = {};\n\
-                  for (const k of Object.keys(o)) if (k === \"src\" || k.startsWith(\"src_\")) this.bndSel[k] = true;\n\
-                  if (meta && meta.dims) for (const t of this.tabs) if (meta.dims[t.name]) t.dim = meta.dims[t.name];\n\
-                  this.combine = meta ? !!meta.combine : true;\n\
-                  this.tagCol = (meta && meta.tagCol) || \"\";\n\
-                  this.raw = this.stacked();\n\
-                  this.scope = this.combine ? \"__all\" : (this.datasets[0]?.name || this.scopeOptions()[0] || \"__all\");\n\
-                  Object.assign(this, { bundle: t, bundleSz: sizeOf(t), bundleObj: o, ran: true, profileData: {} });\n\
-                  this.mirrorScope();\n\
-                  if (typeof opts.onIngest === \"function\") try { opts.onIngest(this.raw); } catch (e) {}\n\
-                  this.saveTabs();\n\
-                  return this.$nextTick(() => this.syncSurfaces());\n\
-                }\n\
-              }\n\
+          if (isRowsFn(t)) return this.add(t);\n\
+          if (t.startsWith(\"{\")) {\n\
+            let o = null;\n\
+            try { o = JSON.parse(t); } catch (e) {   }\n\
+            const fnKeys = Object.keys(o || {}).filter(k => (k === \"fn\" || k.startsWith(\"fn_\")) && typeof o[k] === \"string\");\n\
+            if (fnKeys.length) {\n\
+              try { await this.loadBundle(t, o, fnKeys); }\n\
+              catch (e) { note(e, \"a pasted bundle was not opened\"); this.problem = \"This bundle could not be opened, so nothing was loaded: \" + e.message; }\n\
+              return;\n\
             }\n\
-            const cleanT = t.replace(/\\s/g, \"\");\n\
-            if (/^[A-Za-z0-9+/=]+$/.test(cleanT)) return this.load(await this.unzip(cleanT));\n\
-          } catch (e) {}\n\
+          }\n\
+\n\
+          const packed = t.replace(/\\s/g, \"\");\n\
+          if (/^H4sI[A-Za-z0-9+/=]+$/.test(packed)) {\n\
+            try { t = await this.unzip(packed); }\n\
+            catch (e) { note(e, \"pasted compressed text was not opened\"); this.problem = \"This compressed text could not be opened: \" + e.message; return; }\n\
+          }\n\
           this.load(t);\n\
+        },\n\
+ \n\
+        async loadBundle(t, o, fnKeys) {\n\
+          const meta = o.meta && typeof o.meta === \"object\" ? o.meta : null;\n\
+          const fnNames = fnKeys.map(fk => fk === \"fn\" ? \"\" : fk.slice(3));\n\
+          const rowsAt = async (k) => rowsFromCol(JSON.parse(await this.unzip(o[k])));\n\
+          const id = this.identityTab();\n\
+          const tabs = await Promise.all(fnKeys.map(async (fk, fi) => {\n\
+            const name = fnNames[fi], fnSrc = await this.unzip(o[fk]);\n\
+            const tab = { ...this.blankTab(name, fnSrc), fnGz: o[fk], fixed: name === id.name && fnSrc === id.fnSrc, dim: meta?.dims?.[name || \"fn\"] };\n\
+            const dk = name ? \"data_\" + name : \"data\";\n\
+            if (typeof o[dk] === \"string\") tab.outs.__all = { rows: await rowsAt(dk), jGz: o[dk] };\n\
+            else {\n\
+ \n\
+\n\
+              const pre = \"data_\" + (name || \"fn\") + \"__\";\n\
+              for (const k of Object.keys(o)) if (k.startsWith(pre) && typeof o[k] === \"string\" && !fnNames.includes(k.slice(5)))\n\
+                tab.outs[k.slice(pre.length)] = { rows: await rowsAt(k), jGz: o[k] };\n\
+            }\n\
+ \n\
+            tab.dirty = !Object.keys(tab.outs).length;\n\
+            return tab;\n\
+          }));\n\
+\n\
+\n\
+          const srcs = Object.keys(o).filter(k => (k === \"src\" || k.startsWith(\"src_\")) && typeof o[k] === \"string\");\n\
+          const datasets = await Promise.all(srcs.map(async k => ({ name: k === \"src\" ? \"d1\" : k.slice(4), rows: await rowsAt(k) })));\n\
+          Object.assign(this, { tabs, active: 0, datasets, srcGz: Object.fromEntries(srcs.map((k, i) => [datasets[i].name, o[k]])),\n\
+            bndSel: Object.fromEntries(srcs.map(k => [k, true])), combine: meta ? !!meta.combine : true, tagCol: meta?.tagCol || \"\",\n\
+            ran: tabs.some(x => !x.dirty), profileData: {} });\n\
+          this.raw = this.stacked();\n\
+          this.scope = this.targets()[0] || this.scopeOptions()[0] || \"__all\";\n\
+          bundleSeq++;\n\
+          Object.assign(this, { bundle: t, bundleSz: sizeOf(t), bundleObj: o });\n\
+          this.mirrorScope();\n\
+          tell(opts.onIngest, this.raw);\n\
+          this.saveTabs();\n\
+          this.$nextTick(() => this.syncSurfaces());\n\
         },\n\
         load(t) {\n\
           let d;\n\
-          try { d = JSON.parse(t); } catch (e) { d = Papa.parse(t, { header: true, skipEmptyLines: true }).data; }\n\
-          if (d && !Array.isArray(d)) d = rowsFromCol(d);\n\
+          try { d = JSON.parse(t); } catch (e) { d = null; }\n\
+          if (d === null || typeof d !== \"object\") d = Papa.parse(t, { header: true, skipEmptyLines: true }).data;\n\
+ \n\
+          else if (!Array.isArray(d)) d = Object.values(d).length && Object.values(d).every(Array.isArray) ? rowsFromCol(d) : [d];\n\
+          d = d.filter(r => r && typeof r === \"object\");\n\
+          if (!d.length) { this.problem = \"No rows in that text: a table needs a line of column names and at least one row.\"; return; }\n\
           this.loaded = \"\";\n\
  \n\
  \n\
 \n\
  \n\
 \n\
-          if (this.datasets.length) { this.addDataset(d || []); return; }\n\
-          this.ingest(d || []);\n\
+          if (this.datasets.length) { this.addDataset(d); return; }\n\
+          this.ingest(d);\n\
 \n\
           if (this.raw.length) { this.collapsed = false; this.run(); }\n\
         },\n\
+\n\
  \n\
- \n\
- \n\
-        refNames(src) {\n\
-          const known = new Set([...this.datasets.map(d => d.name), ...this.tabs.map(t => t.name).filter(Boolean)]);\n\
+\n\
+        refNames(src, more = []) {\n\
+          const known = new Set([...more, ...this.datasets.map(d => d.name), ...this.tabs.map(t => t.name).filter(Boolean)]);\n\
           return [...new Set([...String(src || \"\").matchAll(/\\$(\\w+)/g)].map(m => m[1])\n\
             .filter(n => /^[A-Za-z_]/.test(n) || known.has(n)))];\n\
         },\n\
@@ -94087,15 +94026,17 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
         stacked() {\n\
-          return this.datasets.filter(d => !d.ref).flatMap(d => (typeof Alpine !== \"undefined\" && Alpine.raw) ? Alpine.raw(d.rows) : d.rows);\n\
+          return this.datasets.filter(d => !d.ref).flatMap(d => Alpine.raw(d.rows));\n\
         },\n\
  \n\
         inputSets() { return this.datasets.filter(d => !d.ref); },\n\
 \n\
+        targets() { return this.isCombined() ? [\"__all\"] : this.inputSets().map(d => d.name); },\n\
+\n\
  \n\
 \n\
         rawFor(d) {\n\
-          const rows = (typeof Alpine !== \"undefined\" && Alpine.raw) ? Alpine.raw(d.rows) : d.rows;\n\
+          const rows = Alpine.raw(d.rows);\n\
           return this.tagCol ? rows.map(r => ({ ...r, [this.tagCol]: d.name })) : rows;\n\
         },\n\
 \n\
@@ -94153,13 +94094,14 @@ window.__trafficViewRegistered = true;\n\
           this.datasets.splice(i, 1);\n\
           this.refreshInput();\n\
         },\n\
-        startDsEdit(i) { this.editingDs = i; },\n\
+        startDsEdit(i) { this.editingDs = i; this.nameWas = this.datasets[i].name; },\n\
         finishDsEdit() {\n\
           if (this.editingDs === -1) return;\n\
           const d = this.datasets[this.editingDs];\n\
-          const keep = d.name; d.name = \"\";\n\
-          d.name = this.dsUnique(this.dsSafe(keep));\n\
+          const keep = this.dsSafe(d.name); d.name = \"\";\n\
+          d.name = this.dsUnique(keep);\n\
           this.editingDs = -1;\n\
+          if (d.name === this.nameWas) return;\n\
  \n\
           this.refreshInput();\n\
           if (this.raw.length) this.run();\n\
@@ -94169,43 +94111,48 @@ window.__trafficViewRegistered = true;\n\
  \n\
         refreshInput() {\n\
           this.raw = this.stacked();\n\
-          this.scope = this.isCombined() ? \"__all\" : (this.datasets[0]?.name || \"__all\");\n\
+          this.scope = this.targets()[0] || \"__all\";\n\
           this.tabs.forEach(tab => Object.assign(tab, this.blankTab(tab.name, tab.fnSrc), { dirty: true, fixed: tab.fixed }));\n\
           Object.assign(this, { ran: false, srcGz: {}, bundle: \"\", bundleSz: \"\", bundleObj: {}, profileData: {} });\n\
-          if (typeof opts.onIngest === \"function\") try { opts.onIngest(this.raw); } catch (e) {}\n\
-          const rows = (typeof Alpine !== \"undefined\" && Alpine.raw) ? Alpine.raw(this.raw) : this.raw;\n\
-          this.sendToViewer(\"raw_input.json\", this.previewJson(rows), \"table\", rows, \"input\");\n\
+          tell(opts.onIngest, this.raw);\n\
+          const rows = Alpine.raw(this.raw);\n\
+          this.sendToViewer(\"raw_input.json\", this.previewJson(rows), rows, \"input\");\n\
         },\n\
 \n\
+\n\
+\n\
+\n\
  \n\
-\n\
-\n\
         runWorker(payload, onResult, onProgress) {\n\
           return new Promise((resolve) => {\n\
             const workerUrl = URL.createObjectURL(new Blob([TF_WORKER_SRC], { type: \"application/javascript\" }));\n\
             const worker = new Worker(workerUrl);\n\
+            const end = (why) => { worker.terminate(); URL.revokeObjectURL(workerUrl); stopRun = null; resolve(why); };\n\
+            stopRun = () => end(\"stopped before it finished\");\n\
+            worker.onerror = (e) => end(\"the run failed: \" + (e.message || \"the worker stopped\"));\n\
             worker.onmessage = (e) => {\n\
-              if (e.data && e.data.progress) { if (onProgress) onProgress(e.data.progress); return; }\n\
-              if (e.data && e.data.result) return onResult(e.data.result);\n\
-              if (e.data && e.data.done) { worker.terminate(); URL.revokeObjectURL(workerUrl); resolve(); }\n\
+              if (e.data.progress) onProgress(e.data.progress);\n\
+              else if (e.data.result) onResult(e.data.result);\n\
+              else if (e.data.done) end(\"\");\n\
             };\n\
             worker.postMessage(payload);\n\
           });\n\
         },\n\
+        stop() { stopRun?.(); },\n\
  \n\
  \n\
  \n\
         isIdentityFn(s) { return /^rows\\s*=>\\s*rows;?$/.test(String(s || \"\").trim()); },\n\
         async run() {\n\
           if (!this.raw.length || this.running) return;\n\
-          this.running = true;\n\
+          this.running = true; this.problem = \"\";\n\
           try { await this.runInner(); }\n\
           finally { this.running = false; this.progress = \"\"; }\n\
         },\n\
         async runInner() {\n\
           const refsOf = s => this.refNames(s);\n\
  \n\
-          const targets = this.isCombined() ? [\"__all\"] : this.datasets.map(d => d.name);\n\
+          const targets = this.targets();\n\
           const needs = (t) => t.dirty || targets.some(sk => !(t.outs || {})[sk]);\n\
 \n\
           let changed = true;\n\
@@ -94225,20 +94172,16 @@ window.__trafficViewRegistered = true;\n\
  \n\
 \n\
             for (const i of idxs) Object.assign(this.tabs[i], { outs: {}, fnGz: \"\", err: null });\n\
-            let ti = 0;\n\
+            let ti = 0, why = \"\";\n\
             for (const sk of targets) {\n\
               this.progressBase = targets.length > 1 ? \"batch \" + sk + \" (\" + (++ti) + \"/\" + targets.length + \")\" : \"\";\n\
-              await this.computeScope(sk, idxs);\n\
+              if ((why = await this.computeScope(sk, idxs))) break;\n\
             }\n\
-            for (const i of idxs) this.tabs[i].dirty = false;\n\
+            for (const i of idxs) this.tabs[i].dirty = !!why;\n\
             this.progressBase = \"\";\n\
- \n\
- \n\
- \n\
             this.invalidateBundle();\n\
-            if (this.bndOpen) afterPaint(() => this.ensureBundle());\n\
           }\n\
-          this.scope = this.isCombined() ? \"__all\" : (targets[0] || \"__all\");\n\
+          this.scope = targets[0] || \"__all\";\n\
           this.mirrorScope();\n\
           this.ran = true;\n\
           this.scanSoon();\n\
@@ -94254,7 +94197,7 @@ window.__trafficViewRegistered = true;\n\
           for (const i of idxs) {\n\
             const t = this.tabs[i];\n\
             if (this.isIdentityFn(t.fnSrc)) skipped.push(i);\n\
-            else tasks.push({ i, name: t.name, fnSrc: t.fnSrc });\n\
+            else tasks.push({ i, name: t.name, fnSrc: t.fnSrc, deps: this.refNames(t.fnSrc) });\n\
           }\n\
           const inIdx = new Set(idxs);\n\
           const d = sk === \"__all\" ? null : this.datasets.find(x => x.name === sk);\n\
@@ -94262,39 +94205,47 @@ window.__trafficViewRegistered = true;\n\
             const t = this.tabs[i];\n\
             t.outs[sk] = { rows: d ? this.rawFor(d) : (this.tagCol ? this.inputSets().flatMap(x => this.rawFor(x)) : this.raw) };\n\
           }\n\
-          if (!tasks.length) return;\n\
+          if (!tasks.length) return \"\";\n\
           const base = this.progressBase || (sk === \"__all\" ? \"\" : \"batch \" + sk);\n\
           let done = 0;\n\
           this.progress = (base ? base + \": \" : \"\") + \"0/\" + tasks.length + \" fns\";\n\
           const seed = {};\n\
           this.tabs.forEach((t, i) => {\n\
             const o = !inIdx.has(i) && t.name && (t.outs || {})[sk];\n\
-            if (o && o.rows && o.rows.length) seed[t.name] = Alpine.raw(o.rows);\n\
+            if (o && o.rows) seed[t.name] = Alpine.raw(o.rows);\n\
           });\n\
 \n\
 \n\
-\n\
  \n\
-\n\
  \n\
-          const named = new Set(tasks.flatMap(t => this.refNames(t.fnSrc)));\n\
+ \n\
+          const named = new Set(tasks.flatMap(t => t.deps));\n\
           for (const x of this.datasets) if (named.has(x.name) && !(x.name in seed)) seed[x.name] = Alpine.raw(x.rows);\n\
           const seedAlias = skipped.map(i => this.tabs[i].name).filter(Boolean);\n\
           const batches = (d ? [d] : this.inputSets()).map(x => ({ name: x.name, rows: Alpine.raw(x.rows) }));\n\
-          await this.runWorker({ batches, tagCol: this.tagCol, tasks, seed, seedAlias }, (res) => {\n\
+          const why = await this.runWorker({ batches, tagCol: this.tagCol, tasks, seed, seedAlias }, (res) => {\n\
             this.tabs[res.i].outs[sk] = res.err ? { err: res.err } : { rows: res.rows };\n\
             this.progress = (base ? base + \": \" : \"\") + (++done) + \"/\" + tasks.length + \" fns\";\n\
           }, (p) => { this.progress = (base ? base + \": \" : \"\") + p.name + \" (\" + (done + 1) + \"/\" + tasks.length + \")\"; });\n\
+          if (why) for (const t of tasks) this.tabs[t.i].outs[sk] ||= { err: why };\n\
+          return why;\n\
         },\n\
-        invalidateBundle() { Object.assign(this, { bundle: \"\", bundleSz: \"\", bundleObj: {} }); },\n\
+\n\
+ \n\
+        invalidateBundle() {\n\
+          const seq = ++bundleSeq;\n\
+          Object.assign(this, { bundle: \"\", bundleSz: \"\", bundleObj: {} });\n\
+          setTimeout(() => { if (this.bndOpen && seq === bundleSeq) this.ensureBundle(); }, 300);\n\
+        },\n\
  \n\
  \n\
         async ensureBundle() {\n\
           if (this.bundle || !this.ran) return;\n\
+          const seq = bundleSeq;\n\
           await this.ensureSrcGz();\n\
  \n\
  \n\
-          const targets = this.isCombined() ? [\"__all\"] : this.datasets.map(d => d.name);\n\
+          const targets = this.targets();\n\
  \n\
  \n\
  \n\
@@ -94308,14 +94259,14 @@ window.__trafficViewRegistered = true;\n\
 \n\
  \n\
           for (const t of this.tabs) {\n\
-            const outs = t.outs || {};\n\
-            if (!targets.some(sk => outs[sk] && outs[sk].rows)) continue;\n\
-            if (!t.fnGz) t.fnGz = await this.zip(t.fnSrc);\n\
+            const src = t.fnSrc, gz = t.fnGz || await this.zip(src);\n\
+            if (t.fnSrc === src) t.fnGz = gz;\n\
             for (const sk of targets) {\n\
-              const o = outs[sk];\n\
+              const o = (t.outs || {})[sk];\n\
               if (o && o.rows && !o.jGz) o.jGz = await this.zip(JSON.stringify(colFromRows(Alpine.raw(o.rows))));\n\
             }\n\
           }\n\
+          if (seq !== bundleSeq) return this.ensureBundle();\n\
           this.rebuildBundle();\n\
         },\n\
 \n\
@@ -94332,11 +94283,12 @@ window.__trafficViewRegistered = true;\n\
             used.add(k);\n\
             plan.push({ k: k ? \"fn_\" + k : \"fn\", t, fn: true });\n\
             if (this.isCombined()) plan.push({ k: k ? \"data_\" + k : \"data\", t, sk: \"__all\" });\n\
-            else for (const d of this.datasets) plan.push({ k: \"data_\" + (k || \"fn\") + \"__\" + d.name, t, sk: d.name });\n\
+            else for (const sk of this.targets()) plan.push({ k: \"data_\" + (k || \"fn\") + \"__\" + sk, t, sk });\n\
           }\n\
           return plan;\n\
         },\n\
-        planGz(p) { return p.ds ? this.srcGz[p.ds] : p.fn ? p.t.fnGz : ((p.t.outs || {})[p.sk] || {}).jGz; },\n\
+ \n\
+        planGz(p) { return p.ds ? this.srcGz[p.ds] : p.fn ? p.t.fnGz : p.t.dirty ? \"\" : ((p.t.outs || {})[p.sk] || {}).jGz; },\n\
         rebuildBundle() {\n\
           const obj = {};\n\
           for (const p of this.bundleKeyPlan()) {\n\
@@ -94359,41 +94311,31 @@ window.__trafficViewRegistered = true;\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
         async exportPayload(k) {\n\
           if (k === \"bundle\") {\n\
             await this.ensureBundle();\n\
             return { text: this.bundle, ext: \"json\", mime: \"application/json\" };\n\
           }\n\
-          const rows = k === \"pivot\"\n\
+          const rows = k === \"pivot\" || k === \"layout\"\n\
             ? (this.pvOut?.rows || [])\n\
             : k === \"profile\"\n\
             ? (this.profileData?.rows || [])\n\
             : Alpine.raw(this.tabs[this.active]?.rows || []);\n\
-          const mode = document.getElementById(\"tf-workbench\")?.__viewer?.mode;\n\
+          const mode = viewerRoot()?.__viewer?.mode;\n\
           if (mode === \"raw\" || mode === \"tree\")\n\
             return { text: JSON.stringify(rows, null, 2), ext: \"json\", mime: \"application/json\" };\n\
-          return { text: Papa.unparse(rows), ext: \"csv\", mime: \"text/csv\" };\n\
+          return { text: Papa.unparse(rows, { columns: columnsOf(rows) }), ext: \"csv\", mime: \"text/csv\" };\n\
         },\n\
-        async writeClip(text) {\n\
-          try { await navigator.clipboard.writeText(text); }\n\
-          catch (e) { window.copy.legacy(text); }\n\
+ \n\
+        async copyOut(text, side) {\n\
+          this.problem = \"\";\n\
+          if (await window.io?.copy(text)) this.flash(side); else this.problem = \"Nothing was copied: this page could not write to the clipboard.\";\n\
         },\n\
-        async copyResult() {\n\
-          await this.writeClip((await this.exportPayload(this.curV)).text);\n\
-          this.flash(\"r\");\n\
-        },\n\
-        async copyBundle() {\n\
-          await this.writeClip((await this.exportPayload(\"bundle\")).text);\n\
-          this.copB = true; setTimeout(() => this.copB = false, 1000);\n\
-        },\n\
-        async dlBundle() {\n\
-          const p = await this.exportPayload(\"bundle\");\n\
-          const u = URL.createObjectURL(new Blob([p.text], { type: p.mime }));\n\
-          Object.assign(document.createElement(\"a\"), { href: u, download: \"bundle.json\" }).click();\n\
-          setTimeout(() => URL.revokeObjectURL(u), 100);\n\
-        },\n\
+        async copyResult() { this.copyOut((await this.exportPayload(this.curV)).text, \"copR\"); },\n\
+        async copyBundle() { this.copyOut((await this.exportPayload(\"bundle\")).text, \"copB\"); },\n\
+        async dlBundle() { const p = await this.exportPayload(\"bundle\"); window.io.save(p.text, \"bundle.json\", p.mime); },\n\
 \n\
  \n\
 \n\
@@ -94405,7 +94347,6 @@ window.__trafficViewRegistered = true;\n\
           if (this.bundleObj.meta) rows.push({ k: \"meta\", sel: true, fixed: true, sz: \"meta\" });\n\
           return rows;\n\
         },\n\
-        toggleBundlePane() { this.setLower(\"bundle\"); },\n\
 \n\
  \n\
  \n\
@@ -94440,7 +94381,7 @@ window.__trafficViewRegistered = true;\n\
           const inRows = inputs.filter(d => !d.ref).reduce((n, d) => n + d.rows, 0);\n\
           return { inputs, fns, inRows, scope: this.scopeLabel(sk) };\n\
         },\n\
-        keepsLine() { return opts.persist ? \"Function tabs are kept in this browser; data is not.\" : \"Nothing here is kept in this browser.\"; },\n\
+        keepsLine() { return this.saveError ? \"This browser could not keep the function tabs: \" + this.saveError : opts.persist ? \"Function tabs are kept in this browser; data is not.\" : \"Nothing here is kept in this browser.\"; },\n\
 \n\
 \n\
         bundlePreview() {\n\
@@ -94453,13 +94394,9 @@ window.__trafficViewRegistered = true;\n\
         },\n\
 \n\
 \n\
+\n\
  \n\
- \n\
- \n\
-        sendToViewer(filename, payloadStr, targetMode = \"table\", data = null, key = null) {\n\
-          const v = document.getElementById(\"tf-workbench\");\n\
-          if (v && v.__viewer) v.__viewer.show(filename, payloadStr, data, targetMode, key);\n\
-        },\n\
+        sendToViewer(filename, payloadStr, data, key = null) { viewerRoot()?.__viewer?.show(filename, payloadStr, data, key); },\n\
 \n\
         viewKey(kind) {\n\
           return kind + \"::\" + (this.tabs[this.active]?.name || this.active) + \"::\" + this.scopeActive();\n\
@@ -94475,26 +94412,30 @@ window.__trafficViewRegistered = true;\n\
         syncSurfaces() {\n\
           this.previewOn = \"\"; this.previewData = null;\n\
  \n\
- \n\
- \n\
-          if ((this.curV === \"profile\" || this.curV === \"pivot\" || this.curV === \"layout\") && !window.TableStats) {\n\
-            const ghRef = typeof gh !== \"undefined\" ? gh : (window.gh || null);\n\
-            if (ghRef?.load) ghRef.load(\"kits/table-stats.js\").then(() => { if (window.TableStats) this.syncSurfaces(); }).catch(() => {});\n\
+\n\
+          this.viewMissing = false;\n\
+          const need = { profile: [\"TableStats\"], pivot: [\"TableStats\"], layout: [\"TableStats\", \"ReportLayout\"] }[this.curV] || [];\n\
+          if (need.some(k => !window[k])) {\n\
+            const v = this.curV;\n\
+            Promise.all(need.map(kit)).then(got => {\n\
+              if (this.curV !== v) return;\n\
+              if (got.every(Boolean)) this.syncSurfaces(); else this.viewMissing = true;\n\
+            });\n\
             return;\n\
           }\n\
           if (this.curV === \"csv\") {\n\
             const rows = Alpine.raw(this.tabs[this.active]?.rows || []);\n\
             const name = (this.tabs[this.active]?.name || (\"step_\" + (this.active + 1))) + \".json\";\n\
-            this.sendToViewer(name, this.previewJson(rows), \"table\", rows, this.viewKey(\"data\"));\n\
+            this.sendToViewer(name, this.previewJson(rows), rows, this.viewKey(\"data\"));\n\
           } else if (this.curV === \"profile\") {\n\
             const prows = this.profile(Alpine.raw(this.tabs[this.active]?.rows || []));\n\
             this.profileData = { rows: prows, cols: prows.length };\n\
-            this.sendToViewer(\"profile.json\", JSON.stringify(prows, null, 2), \"table\", prows, this.viewKey(\"profile\"));\n\
+            this.sendToViewer(\"profile.json\", JSON.stringify(prows, null, 2), prows, this.viewKey(\"profile\"));\n\
           } else if (this.curV === \"pivot\" || this.curV === \"layout\") {\n\
 \n\
  \n\
 \n\
-            if (this.pvSrc !== this.pvSig()) this.pvScan();\n\
+            if (Alpine.raw(this.pvSrc) !== Alpine.raw(this.tabs[this.active]?.rows)) this.pvScan();\n\
             this.pvDraw();\n\
           }\n\
         },\n\
@@ -94526,36 +94467,19 @@ window.__trafficViewRegistered = true;\n\
 \n\
  \n\
  \n\
-\n\
-\n\
  \n\
  \n\
 \n\
- \n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
- \n\
- \n\
-        pvSig() {\n\
-          const t = this.tabs[this.active];\n\
-          return this.active + \"|\" + (t?.name || \"\") + \"|\" + (t?.rows?.length || 0);\n\
-        },\n\
         pvScan() {\n\
           const rows = Alpine.raw(this.tabs[this.active]?.rows || []);\n\
           const P = window.TableStats.pivot;\n\
           const sc = P.scan(rows);\n\
           const cols = sc.cols;\n\
-          Object.assign(this, { pvCols: cols, pvN: sc.distinct, pvIsNum: sc.isNum, pvDec: sc.dec, pvSrc: this.pvSig() });\n\
+          Object.assign(this, { pvCols: cols, pvN: sc.distinct, pvIsNum: sc.isNum, pvDec: sc.dec, pvSrc: rows });\n\
           this.pvDims = this.pvDims.filter(c => cols.includes(c));\n\
           this.pvColDims = this.pvColDims.filter(c => cols.includes(c));\n\
           if (this.pvMeasure && !sc.isNum[this.pvMeasure]) this.pvMeasure = \"\";\n\
@@ -94623,8 +94547,7 @@ window.__trafficViewRegistered = true;\n\
           return [\n\
             \"rows => {\",\n\
             \"  const cfg = \" + cfg,\n\
-            \"  const num = v => { if (typeof v === 'number') return v; if (typeof v !== 'string' || !v.trim()) return NaN;\",\n\
-            \"    const t = v.trim(), neg = /^\\\\(.*\\\\)$/.test(t); const n = parseFloat(t.replace(/^\\\\(|\\\\)$/g, '').replace(/[$,%\\\\s]/g, '')); return neg ? -n : n }\",\n\
+            \"  const num = \" + window.TableStats.parseNum,\n\
             \"  const key = (r, d) => { const x = r[d]; return x == null || x === '' ? '(blank)' : String(x) }\",\n\
             \"  const round = v => { const f = Math.pow(10, cfg.dec); return Math.round(v * f) / f }\",\n\
             \"  const mk = () => ({ value: 0, n: 0, kids: new Map(), cells: new Map() })\",\n\
@@ -94678,7 +94601,7 @@ window.__trafficViewRegistered = true;\n\
         saveTabRecipe() {\n\
           if (typeof opts.onSaveRecipe !== \"function\") return;\n\
           const t = this.tabs[this.active]; if (!t) return;\n\
-          const cols = t.rows && t.rows.length ? Object.keys(t.rows[0]) : [];\n\
+          const cols = columnsOf(t.rows || []);\n\
           opts.onSaveRecipe({ kind: \"tab\", name: t.name || \"recipe\", fnSrc: t.fnSrc, columns: [], outputColumns: cols, effect: \"\", input: \"\" });\n\
         },\n\
         canSaveRecipe() { return typeof opts.onSaveRecipe === \"function\"; },\n\
@@ -94719,7 +94642,7 @@ window.__trafficViewRegistered = true;\n\
         rpTsv() { return this.rpModel ? window.ReportLayout.tsv(this.rpModel) : \"\"; },\n\
         pvDraw() {\n\
           const rows = Alpine.raw(this.tabs[this.active]?.rows || []);\n\
-          if (!rows.length) { this.pvOut = null; this.rpSync(); return this.sendToViewer(\"pivot.json\", \"[]\", \"table\", [], \"pivot\"); }\n\
+          if (!rows.length) { this.pvOut = null; this.rpSync(); return this.sendToViewer(\"pivot.json\", \"[]\", [], \"pivot\"); }\n\
           const res = this.pvTree(rows);\n\
           const flat = this.pvFlat(res);\n\
           this.pvOut = { rows: flat, res };\n\
@@ -94732,29 +94655,21 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
 \n\
-          this.sendToViewer(\"pivot.json\", this.previewJson(flat), \"table\", flat, \"pivot\");\n\
+          this.sendToViewer(\"pivot.json\", this.previewJson(flat), flat, \"pivot\");\n\
           this.rpSync();\n\
         },\n\
 \n\
 \n\
         clear() {\n\
-          Object.assign(this, { raw: [], datasets: [], scope: \"__all\", editingDs: -1, addOpen: false, combine: true, tagCol: \"\", ran: false, bundle: \"\", bundleSz: \"\", bundleObj: {}, bndSel: {}, srcGz: {}, wizCands: [], wizCols: [], wizColN: {}, wizScanned: 0, wizCustom: [], wizSel: \"\", wizPick: {}, previewOn: \"\", tabs: [this.identityTab()], active: 0, profileData: {}, loaded: \"\",\n\
-            pvCols: [], pvIsNum: {}, pvN: {}, pvDec: {}, pvDims: [], pvColDims: [], pvMeasure: \"\", pvAgg: \"sum\", pvSrc: \"\", pvOut: null, rpHtml: \"\", rpModel: null, rpOrder: \"source\" });\n\
+          Object.assign(this, { raw: [], datasets: [], scope: \"__all\", editingDs: -1, addOpen: false, combine: true, tagCol: \"\", ran: false, bundle: \"\", bundleSz: \"\", bundleObj: {}, bndSel: {}, srcGz: {}, wizCands: [], wizCols: [], wizColN: {}, wizScanned: 0, wizCustom: [], wizSel: \"\", wizPick: {}, previewOn: \"\", tabs: [this.identityTab()], active: 0, profileData: {}, loaded: \"\", problem: \"\",\n\
+            pvCols: [], pvIsNum: {}, pvN: {}, pvDec: {}, pvDims: [], pvColDims: [], pvMeasure: \"\", pvAgg: \"sum\", pvSrc: null, pvOut: null, rpHtml: \"\", rpModel: null, rpOrder: \"source\" });\n\
           this.saveTabs();\n\
-          if (typeof opts.onIngest === \"function\") try { opts.onIngest([]); } catch (e) {}\n\
-          if (typeof opts.onClear === \"function\") try { opts.onClear(); } catch (e) {}\n\
-          this.sendToViewer(\"blank.json\", \"[]\");\n\
+          tell(opts.onIngest, []);\n\
+          tell(opts.onClear);\n\
+          this.sendToViewer(\"blank.json\", \"[]\", []);\n\
         },\n\
-        flash(side) {\n\
-          const p = side === \"f\" ? \"copF\" : side === \"l\" ? \"copL\" : \"copR\";\n\
-          this[p] = true; setTimeout(() => this[p] = false, 1000);\n\
-        },\n\
-        async dl() {\n\
-          const p = await this.exportPayload(this.curV);\n\
-          const u = URL.createObjectURL(new Blob([p.text], { type: p.mime }));\n\
-          Object.assign(document.createElement(\"a\"), { href: u, download: \"out.\" + p.ext }).click();\n\
-          setTimeout(() => URL.revokeObjectURL(u), 100);\n\
-        },\n\
+        flash(k) { this[k] = true; setTimeout(() => this[k] = false, 1000); },\n\
+        async dl() { const p = await this.exportPayload(this.curV); window.io.save(p.text, \"out.\" + p.ext, p.mime); },\n\
       };\n\
     });\n\
   };\n\
@@ -94776,12 +94691,7 @@ window.__trafficViewRegistered = true;\n\
       .tf-root textarea { min-height: 9rem; }\n\
     }\n\
   </style>\n\
-  <div class=\"tf-root flex flex-col lg:h-full min-h-0 gap-2 select-none\" x-data=\"transformWorkbench(${dataExpr || \"\"})\"\n\
-       @mousemove.window=\"if(drag){const r=$el.getBoundingClientRect(); split=Math.min(80,Math.max(20,(($event.clientX-r.left)/r.width)*100))} if(bndDrag){const r=$refs.rightcol.getBoundingClientRect(); bndSplit=Math.min(85,Math.max(20,(($event.clientY-r.top)/r.height)*100))}\"\n\
-       @mouseup.window=\"drag=false; bndDrag=false\">\n\
-\n\
-\n\
-\n\
+  <div class=\"tf-root flex flex-col lg:h-full min-h-0 gap-2 select-none\" x-data=\"transformWorkbench(${dataExpr || \"\"})\">\n\
 \n\
 \n\
 \n\
@@ -94809,9 +94719,10 @@ window.__trafficViewRegistered = true;\n\
                   :aria-label=\"collapsed ? 'Show the transform editor' : 'Hide the transform editor'\">\n\
           <i class=\"ph-bold\" :class=\"collapsed ? 'ph-sidebar' : 'ph-sidebar-simple'\"></i>\n\
         </button>\n\
-        <button class=\"btn btn-xs btn-primary px-3\" :disabled=\"!!(!raw.length || running)\" @click=\"run()\">\n\
-          <span x-show=\"!running\"><i class=\"ph-bold ph-play\"></i></span>\n\
-          <span x-show=\"running\" class=\"loading loading-spinner loading-xs\"></span> Run\n\
+        <span x-show=\"running\" class=\"loading loading-spinner loading-xs\"></span>\n\
+\n\
+        <button class=\"btn btn-xs btn-primary px-3\" :disabled=\"!raw.length && !running\" @click=\"running ? stop() : run()\" data-run>\n\
+          <i class=\"ph-bold\" :class=\"running ? 'ph-stop' : 'ph-play'\"></i><span x-text=\"running ? 'Stop' : 'Run'\"></span>\n\
         </button>\n\
 \n\
 \n\
@@ -94822,6 +94733,10 @@ window.__trafficViewRegistered = true;\n\
         </button>\n\
       </div>\n\
     </div>\n\
+\n\
+\n\
+\n\
+    <p :class=\"problem ? '' : 'hidden'\" class=\"px-1 text-sm text-error shrink-0 break-words\" x-text=\"problem\" data-problem></p>\n\
 \n\
 \n\
 \n\
@@ -94901,7 +94816,7 @@ window.__trafficViewRegistered = true;\n\
              tabindex=\"0\">\n\
           <div x-show=\"!ran || datasets.length\" class=\"text-base-content/40 text-xs flex items-center justify-center gap-2 pointer-events-none\">\n\
             <i class=\"ph-bold text-lg\" :class=\"hot ? 'ph-file-arrow-down text-primary' : 'ph-clipboard-text'\"></i>\n\
-            <span x-text=\"hot ? 'Drop to load' : (datasets.length ? 'Paste or drop the next batch (same shape; appends as a new dataset)' : 'Paste or drop TSV, CSV, JSON, or a bundle')\"></span>\n\
+            <span x-text=\"hot ? 'Drop to load' : (datasets.length ? 'Paste or drop the next batch (same shape; appends as a new dataset)' : 'Paste or drop TSV, CSV, JSON, a bundle, or a rows => function')\"></span>\n\
           </div>\n\
           <div x-show=\"ran && !datasets.length\" class=\"flex items-center justify-center gap-2 text-warning text-xs font-bold pointer-events-none\">\n\
             <i class=\"ph-bold ph-info\"></i>\n\
@@ -94911,7 +94826,7 @@ window.__trafficViewRegistered = true;\n\
       </div>\n\
     </div>\n\
 \n\
-    <div class=\"lg:flex-1 flex flex-col lg:flex-row gap-2 lg:gap-0 min-h-0\" :class=\"(drag || bndDrag) && 'pointer-events-none'\">\n\
+    <div class=\"lg:flex-1 flex flex-col lg:flex-row gap-2 lg:gap-0 min-h-0\">\n\
 \n\
       <div x-show=\"!collapsed\" class=\"tf-editor-col flex flex-col min-h-0 gap-2 lg:pr-0\" :style=\"\\`width: \\${split}%\\`\" x-ref=\"leftcol\">\n\
       <div class=\"tf-editor-card card bg-base-100 border border-base-300 flex flex-col overflow-hidden lg:flex-1\">\n\
@@ -94959,13 +94874,13 @@ window.__trafficViewRegistered = true;\n\
             <div class=\"flex gap-1 shrink-0\">\n\
               <button class=\"btn btn-xs h-7 min-h-0 px-1.5 btn-ghost transition-colors\" @click=\"wrapF = !wrapF\" :class=\"wrapF ? 'text-primary' : 'opacity-30'\"\n\
                       :aria-label=\"wrapF ? 'Stop wrapping long lines' : 'Wrap long lines'\"><i class=\"ph-bold ph-arrow-u-down-left\"></i></button>\n\
-              <button class=\"btn btn-xs h-7 min-h-0 px-1.5 btn-ghost transition-colors tf-copy-btn\" :data-clipboard-text=\"tabs[active]?.fnSrc || ''\" @click=\"flash('f')\" aria-label=\"Copy the transform source\" :class=\"copF ? 'text-success' : 'opacity-30'\"><i class=\"ph-bold\" :class=\"copF ? 'ph-check':'ph-copy'\"></i></button>\n\
+              <button class=\"btn btn-xs h-7 min-h-0 px-1.5 btn-ghost transition-colors \" @click=\"copyOut(tabs[active]?.fnSrc || '', 'copF')\" aria-label=\"Copy the transform source\" :class=\"copF ? 'text-success' : 'opacity-30'\"><i class=\"ph-bold\" :class=\"copF ? 'ph-check':'ph-copy'\"></i></button>\n\
               <button x-show=\"canSaveRecipe() && !tabs[active]?.fixed\" class=\"btn btn-xs h-7 min-h-0 px-1.5 btn-ghost opacity-30 hover:opacity-100\" @click=\"saveTabRecipe()\" data-title-tip=\"Save this tab as a recipe\" aria-label=\"Save this tab as a recipe\"><i class=\"ph-bold ph-floppy-disk\"></i></button>\n\
             </div>\n\
           </div>\n\
           <textarea class=\"textarea textarea-bordered font-mono text-[11px] w-full flex-1 leading-tight resize-none focus:outline-none p-2 border-base-200\"\n\
                     :class=\"wrapF ? 'whitespace-pre-wrap break-all' : 'whitespace-pre overflow-auto'\"\n\
-                    x-model=\"tabs[active].fnSrc\" @input=\"tabs[active].dirty = true\"\n\
+                    x-model=\"tabs[active].fnSrc\" @input=\"edited()\"\n\
                     spellcheck=\"false\" :wrap=\"wrapF ? 'soft' : 'off'\"></textarea>\n\
           <div x-show=\"tabs[active]?.err\" class=\"text-error text-[10px] font-mono mt-1\" x-text=\"tabs[active]?.err\"></div>\n\
         </div>\n\
@@ -94973,7 +94888,9 @@ window.__trafficViewRegistered = true;\n\
 \n\
       </div>\n\
 \n\
-      <div x-show=\"!collapsed\" class=\"hidden lg:block w-1.5 hover:bg-primary/20 cursor-col-resize self-stretch transition-colors\" @mousedown=\"drag = true\"></div>\n\
+\n\
+\n\
+      <div x-show=\"!collapsed\" class=\"hidden lg:flex w-3 shrink-0 self-stretch\"><div x-ref=\"split\" class=\"w-full\"></div></div>\n\
 \n\
 \n\
 \n\
@@ -94997,20 +94914,6 @@ window.__trafficViewRegistered = true;\n\
                       x-text=\"scopeLabel(scopeActive())\"></span>\n\
               </div>\n\
               <div class=\"flex items-center gap-2 ml-auto\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -95120,7 +95023,7 @@ window.__trafficViewRegistered = true;\n\
                   <span x-text=\"pvOut?.res?.skipped?.toLocaleString()\"></span> row(s) skipped: the measure would not parse\n\
                 </span>\n\
                 <button class=\"btn btn-xs h-6 min-h-0 px-2 btn-ghost font-normal normal-case ml-auto opacity-50 hover:opacity-100\"\n\
-                        @click=\"pvDims = []; pvColDims = []; pvMeasure = ''; pvAgg = 'sum'; pvSrc = ''; syncSurfaces()\"\n\
+                        @click=\"pvDims = []; pvColDims = []; pvMeasure = ''; pvAgg = 'sum'; pvSrc = null; syncSurfaces()\"\n\
                         data-title-tip=\"Re-scan the columns and take the defaults again\">reset</button>\n\
               </div>\n\
 \n\
@@ -95128,7 +95031,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
               <div class=\"flex items-center gap-1.5 font-mono text-[10px] opacity-70 min-w-0\">\n\
                 <span class=\"truncate\" x-text=\"pvFnLine()\"></span>\n\
-                <button class=\"btn btn-xs h-5 min-h-0 px-1 btn-ghost tf-copy-btn shrink-0\" :data-clipboard-text=\"pvFnSrc()\" @click=\"flash('f')\" data-title-tip=\"Copy the pivot as a self-contained rows => rows function\" aria-label=\"Copy the pivot as a function\"><i class=\"ph-bold\" :class=\"copF ? 'ph-check' : 'ph-copy'\"></i></button>\n\
+                <button class=\"btn btn-xs h-5 min-h-0 px-1 btn-ghost shrink-0\" @click=\"copyOut(pvFnSrc(), 'copF')\" data-title-tip=\"Copy the pivot as a self-contained rows => rows function\" aria-label=\"Copy the pivot as a function\"><i class=\"ph-bold\" :class=\"copF ? 'ph-check' : 'ph-copy'\"></i></button>\n\
                 <button x-show=\"canSaveRecipe()\" class=\"btn btn-xs h-5 min-h-0 px-1.5 btn-ghost shrink-0 font-sans normal-case font-normal\" @click=\"savePivotRecipe()\" data-title-tip=\"Save this pivot as a recipe\"><i class=\"ph-bold ph-floppy-disk\"></i> Save as recipe</button>\n\
               </div>\n\
             </div>\n\
@@ -95150,19 +95053,16 @@ window.__trafficViewRegistered = true;\n\
               <button class=\"btn btn-xs btn-ghost h-6 min-h-0 px-1 ml-auto shrink-0\" @click=\"syncSurfaces()\" data-title-tip=\"Back to the tab's output\" aria-label=\"Back to the tab's output\"><i class=\"ph ph-x\"></i></button>\n\
             </div>\n\
             <div class=\"flex-1 min-h-[22rem] lg:min-h-0 border border-base-200 rounded overflow-hidden bg-base-100 relative\">\n\
-              <div x-show=\"curV === 'csv' && !tabs[active]?.rows?.length && !previewOn\" class=\"absolute inset-0 flex items-center justify-center text-base-content/30 italic text-xs z-10 bg-base-100\" x-text=\"tabs[active]?.err ? 'Error in this tab' : 'This tab not yet run'\"></div>\n\
-              <div x-show=\"curV === 'profile' && !tabs[active]?.rows?.length && !previewOn\" class=\"absolute inset-0 flex items-center justify-center text-base-content/30 italic text-xs z-10 bg-base-100\" x-text=\"tabs[active]?.err ? 'Error in this tab' : 'This tab not yet run'\"></div>\n\
-              <div x-show=\"curV === 'pivot' && !tabs[active]?.rows?.length && !previewOn\" class=\"absolute inset-0 flex items-center justify-center text-base-content/30 italic text-xs z-10 bg-base-100\" x-text=\"tabs[active]?.err ? 'Error in this tab' : 'This tab not yet run'\"></div>\n\
-              <div x-show=\"curV === 'layout' && !tabs[active]?.rows?.length && !previewOn\" class=\"absolute inset-0 flex items-center justify-center text-base-content/30 italic text-xs z-10 bg-base-100\" x-text=\"tabs[active]?.err ? 'Error in this tab' : 'This tab not yet run'\"></div>\n\
-              <div id=\"tf-workbench\" class=\"absolute inset-0 overflow-auto\" x-data=\"tfViewer({ defaultMode: 'raw' })\"></div>\n\
+              <div :class=\"!previewOn && (viewMissing || !tabs[active]?.rows?.length) ? 'flex' : 'hidden'\" class=\"absolute inset-0 items-center justify-center text-base-content/50 italic text-xs z-10 bg-base-100\"\n\
+                   x-text=\"viewMissing ? 'This view could not load. Tap it again to try once more.' : tabs[active]?.err ? 'Error in this tab' : tabs[active]?.ok ? 'This tab returned no rows' : 'This tab not yet run'\" data-view-empty></div>\n\
+              <div id=\"tf-workbench\" class=\"absolute inset-0 overflow-auto\" x-data=\"tfViewer()\"></div>\n\
 \n\
 \n\
 \n\
               <div x-show=\"curV === 'layout'\" class=\"absolute inset-0 overflow-auto bg-base-100 p-2\">\n\
-                <div x-show=\"!rpReady()\" class=\"text-xs text-base-content/60\">Needs kits/report-layout.js, which this page does not load.</div>\n\
-                <div x-show=\"rpReady()\" class=\"space-y-2\">\n\
+                <div class=\"space-y-2\">\n\
                   <div class=\"flex items-center gap-2 text-[11px]\">\n\
-                    <button class=\"btn btn-xs h-5 min-h-0 px-1.5 btn-ghost tf-copy-btn shrink-0 font-sans normal-case font-normal\" :data-clipboard-text=\"rpTsv()\" @click=\"flash('l')\" aria-label=\"Copy the report as tab-separated values\"><i class=\"ph-bold\" :class=\"copL ? 'ph-check' : 'ph-copy'\"></i> TSV</button>\n\
+                    <button class=\"btn btn-xs h-5 min-h-0 px-1.5 btn-ghost shrink-0 font-sans normal-case font-normal\" @click=\"copyOut(rpTsv(), 'copL')\" aria-label=\"Copy the report as tab-separated values\"><i class=\"ph-bold\" :class=\"copL ? 'ph-check' : 'ph-copy'\"></i> TSV</button>\n\
                     <div class=\"join border border-base-300 overflow-hidden rounded-[var(--radius-field)] shrink-0\">\n\
                       <button class=\"join-item btn btn-xs h-5 min-h-0 px-2 normal-case border-none transition-none font-sans font-normal\"\n\
                               :class=\"rpOrder === 'source' ? 'btn-neutral' : 'btn-ghost bg-base-100'\"\n\
@@ -95181,7 +95081,7 @@ window.__trafficViewRegistered = true;\n\
         </div>\n\
       </div>\n\
 \n\
-      <div x-show=\"lowerOpen\" class=\"hidden lg:block h-1.5 -my-1 hover:bg-primary/20 cursor-row-resize transition-colors shrink-0\" @mousedown=\"bndDrag = true\"></div>\n\
+      <div x-show=\"lowerOpen\" class=\"hidden lg:flex h-3 -my-1.5 shrink-0\"><div x-ref=\"lowerSplit\" class=\"w-full\"></div></div>\n\
 \n\
 \n\
 \n\
@@ -95219,11 +95119,11 @@ window.__trafficViewRegistered = true;\n\
 \n\
           <span x-show=\"lowerTab === 'bundle'\" class=\"font-mono text-[10px] opacity-50\" x-text=\"bundle ? bundleSz : (ran ? 'not built' : '')\"></span>\n\
           <div x-show=\"lowerTab === 'bundle'\" class=\"flex gap-1 ml-auto\">\n\
-            <button class=\"btn btn-xs btn-ghost px-1.5\" @click=\"copyBundle()\" :class=\"copB && 'text-success'\"\n\
+            <button class=\"btn btn-xs btn-ghost px-1.5\" :disabled=\"!ran\" @click=\"copyBundle()\" :class=\"copB && 'text-success'\"\n\
                     aria-label=\"Copy the bundle\" data-title-tip-look=\"plain\" data-title-tip=\"Copy the bundle\">\n\
               <i class=\"ph-bold\" :class=\"copB ? 'ph-check' : 'ph-copy'\"></i>\n\
             </button>\n\
-            <button class=\"btn btn-xs btn-ghost px-1.5\" @click=\"dlBundle()\"\n\
+            <button class=\"btn btn-xs btn-ghost px-1.5\" :disabled=\"!ran\" @click=\"dlBundle()\"\n\
                     aria-label=\"Download the bundle\" data-title-tip-look=\"plain\" data-title-tip=\"Download the bundle\"><i class=\"ph-bold ph-download-simple\"></i></button>\n\
           </div>\n\
         </div>\n\
@@ -95276,7 +95176,7 @@ window.__trafficViewRegistered = true;\n\
               <template x-for=\"c in wizCols\" :key=\"c\">\n\
                 <button class=\"btn btn-xs h-5 min-h-0 px-1.5 normal-case font-mono justify-start gap-1 border transition-none w-full flex-nowrap shrink-0\"\n\
                         :class=\"(wizPick[c] || 0) === 2 ? 'btn-primary border-primary' : (wizPick[c] || 0) === 1 ? 'btn-neutral border-neutral' : 'btn-ghost bg-base-100 border-base-300'\"\n\
-                        @click=\"cyclePick(c)\" data-title-tip=\"Tap: include · tap again: key\" aria-label=\"Tap: include · tap again: key\">\n\
+                        @click=\"cyclePick(c)\" data-title-tip=\"Tap: include · tap again: key\">\n\
                   <i x-show=\"(wizPick[c] || 0) === 2\" class=\"ph-bold ph-key text-[9px] shrink-0\"></i>\n\
                   <span class=\"truncate\" x-text=\"c\"></span>\n\
                   <span class=\"ml-auto opacity-40 text-[9px] shrink-0\" x-text=\"wizColN[c] < wizScanned ? wizColN[c].toLocaleString() : ''\"></span>\n\
@@ -95365,7 +95265,7 @@ window.__trafficViewRegistered = true;\n\
   </div>`;\n\
   }\n\
 \n\
-  window.TransformWorkbench = { panelHTML, version: 1, _clip: null };\n\
+  window.TransformWorkbench = { panelHTML };\n\
 })();\n\
 ",
   "lib/alpineComponents/user-call-form.js": " \n\

@@ -276,7 +276,7 @@
    "family": "pages:standalone",
    "lines": 300,
    "bytes": 13000,
-   "tests": 7,
+   "tests": 8,
    "boot": "standalone"
   },
   {
@@ -683,11 +683,11 @@
   {
    "path": "pages/transform.html",
    "layer": "page",
-   "family": "pages:standalone",
-   "lines": 55,
-   "bytes": 3000,
-   "tests": 1,
-   "boot": "standalone"
+   "family": "pages:loader",
+   "lines": 43,
+   "bytes": 2200,
+   "tests": 0,
+   "boot": "loader"
   },
   {
    "path": "pages/turn.html",
@@ -2894,7 +2894,7 @@
    "family": "alpineComponents/transform-workbench",
    "lines": 2500,
    "bytes": 150000,
-   "tests": 6,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 120000,
@@ -3855,7 +3855,7 @@
    "family": "alpineComponents/map-growth",
    "lines": 280,
    "bytes": 14000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 9800,
@@ -6462,7 +6462,7 @@
   {
    "path": "lib/kits/table-stats.js",
    "layer": "kit",
-   "family": "shared:app",
+   "family": "alpineComponents/viewer",
    "lines": 420,
    "bytes": 18000,
    "tests": 4,
@@ -10227,6 +10227,7 @@
     "lib/kits/md-history.js",
     "lib/kits/md-track.js",
     "lib/kits/range-notes.js",
+    "lib/kits/table-stats.js",
     "lib/kits/tabular-explorer.js",
     "lib/kits/xlsx-chart.js",
     "lib/kits/xlsx-map.js",
@@ -10630,6 +10631,7 @@
     "pages/swarm.html",
     "pages/text-lab.html",
     "pages/toss-render.html",
+    "pages/transform.html",
     "pages/xlsx-picker.html"
    ],
    "head": ""
@@ -10688,7 +10690,6 @@
     "pages/reception.html",
     "pages/shortcut-edit.html",
     "pages/shortcut-run.html",
-    "pages/transform.html",
     "pages/word-select.html"
    ],
    "head": ""
@@ -10719,7 +10720,6 @@
     "lib/kits/search-groups.js",
     "lib/kits/sessions-crawl.js",
     "lib/kits/stage-handoff.js",
-    "lib/kits/table-stats.js",
     "lib/kits/usage-chart.js",
     "lib/kits/view-declarations.js",
     "lib/kits/watch-feed.js",
@@ -13804,16 +13804,6 @@
    "kind": "loads"
   },
   {
-   "from": "lib/alpineComponents/transform-workbench.js",
-   "to": "lib/kits/row-menu.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/transform-workbench.js",
-   "to": "lib/kits/table-stats.js",
-   "kind": "loads"
-  },
-  {
    "from": "lib/alpineComponents/user-call-form.js",
    "to": "lib/alpineComponents/branch-brief.js",
    "kind": "loads"
@@ -16406,6 +16396,31 @@
   {
    "from": "pages/toss-render.html",
    "to": "lib/kits/url-params.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/transform.html",
+   "to": "lib/alpine-bundle.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/transform.html",
+   "to": "lib/alpineComponents/transform-workbench.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/transform.html",
+   "to": "lib/entry.js",
+   "kind": "imports"
+  },
+  {
+   "from": "pages/transform.html",
+   "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/transform.html",
+   "to": "lib/vanilla-bundle.js",
    "kind": "loads"
   },
   {
