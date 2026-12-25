@@ -2588,7 +2588,7 @@
    "family": "alpineComponents/repo-folders",
    "lines": 287,
    "bytes": 16808,
-   "tests": 9,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 15139,
@@ -5892,7 +5892,7 @@
    "family": "kits/repo-*",
    "lines": 272,
    "bytes": 14880,
-   "tests": 86,
+   "tests": 84,
    "bundle": {
     "app": {
      "raw": 5951,
@@ -6491,7 +6491,7 @@
    "family": "alpineComponents/viewer",
    "lines": 1430,
    "bytes": 77403,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 71826,
@@ -7584,8 +7584,8 @@
    "path": "node/build/tests-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 235,
-   "bytes": 12370,
+   "lines": 236,
+   "bytes": 12390,
    "tests": 1,
    "invocation": "npm:tests-index"
   },
@@ -8054,7 +8054,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 271,
+   "tests": 268,
    "invocation": "imported"
   },
   {
