@@ -1,6 +1,5 @@
 # What each test file still does its own way; may only fall. See node/testing/habits.mjs.
 action-icons.test.mjs
-  repo 1, temp 1
 activity-crawl.test.mjs
   github 1, load 4, source 5
 activity-watermark-gate.test.mjs
@@ -8,11 +7,10 @@ activity-watermark-gate.test.mjs
 alpine-load.test.mjs
   source 2
 anchors.test.mjs
-  repo 4, temp 2
 annotate-section.test.mjs
   source 2, style 1
 annotate.test.mjs
-  github 2, layout 6, source 4, wait 15
+  github 2, layout 6, wait 3
 app-dock.test.mjs
   layout 1
 app-look-address.test.mjs
@@ -30,17 +28,15 @@ app-view-inherit.test.mjs
 apps.test.mjs
   source 1
 assistant-mark.test.mjs
-  load 4, source 2
+  load 1, source 2
 bake-injection.test.mjs
   load 1
 blank-icons.test.mjs
-  temp 3
 blobless-store-writes.test.mjs
   python 1, repo 2, temp 2
 board-kit.test.mjs
   load 1
 bound-boolean-attrs.test.mjs
-  temp 1
 branch-brief-address.test.mjs
   alpine 1, github 1, wait 4
 branch-brief-cards.test.mjs
@@ -64,25 +60,20 @@ branches-dated-sessions.test.mjs
 browser-kind.test.mjs
   load 1
 browser-perf.test.mjs
-  load 1
 bundle-comments.test.mjs
   temp 1
 bundle-defer.test.mjs
   source 1
 bundle-selection.test.mjs
-  load 1
 call-answer.test.mjs
   load 2
 call-answers-unread.test.mjs
   github 2, load 1
 call-buster.test.mjs
-  python 2
 calls-context.test.mjs
   github 2, wait 1
 cdn-esm-mirror.test.mjs
-  temp 1
 cdn-ref-newest.test.mjs
-  repo 1, temp 1
 chat-archive.test.mjs
   load 1
 chat-render-dense.test.mjs
@@ -98,27 +89,24 @@ checkout-setup.test.mjs
 cite-links.test.mjs
   temp 3
 claude-mark.test.mjs
-  load 1, source 1
+  source 1
 clipboard-one-owner.test.mjs
-  load 1, source 7
+  load 1, source 2
 closing-state.test.mjs
   load 1
 code-map-totals.test.mjs
-  load 1
 comment-view.test.mjs
   python 2
 commit-consent.test.mjs
-  repo 1, temp 1
 compactions-store.test.mjs
-  github 1, load 3, style 2, wait 1
+  github 1, style 2
 compactions-usage-chart.test.mjs
-  github 1, load 2, wait 2
+  github 1, wait 2
 component-descriptions.test.mjs
   source 2
 concept-index.test.mjs
-  repo 1, temp 1
+  repo 1
 config-form.test.mjs
-  alpine 1, github 2, load 3, wait 1
 config-strict-save.test.mjs
   github 1, load 1
 connected-web.test.mjs
@@ -126,9 +114,9 @@ connected-web.test.mjs
 connection-index.test.mjs
   load 1
 console-scan.test.mjs
-  wait 3
+  wait 2
 console-suite.test.mjs
-  wait 4
+  wait 1
 content-index.test.mjs
   github 1, load 1
 content-registry.test.mjs
@@ -136,7 +124,7 @@ content-registry.test.mjs
 context-size-hint.test.mjs
   temp 1
 crawl-motion-gate.test.mjs
-  github 1, source 31
+  github 1, source 8
 crawl-runs.test.mjs
   load 1
 crosswalk.test.mjs
@@ -176,7 +164,7 @@ dictate-offer.test.mjs
 dictate-record.test.mjs
   load 1
 dictate.test.mjs
-  layout 1, wait 4
+  wait 4
 diff-tool-engine.test.mjs
   temp 1
 doc-authors.test.mjs
