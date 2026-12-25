@@ -115,3 +115,40 @@ test('a search filters the list to the matching exchanges and moves the card to 
   await until(() => rows().length === 3);
   assert.equal(rows().length, 3, 'clearing brings every turn back');
 });
+
+test('Enter in the find field selects the next match, Shift+Enter the one before, from the row selected', async () => {
+  const { input } = d.buildHead();
+  const press = async (shiftKey) => {
+    input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true, cancelable: true }));
+    await tick(4);
+    return rows().find((r) => r.getAttribute('aria-selected') === 'true')?.getAttribute('data-turn');
+  };
+  d.goTurn(1);
+  input.value = 'launch written';
+  assert.equal(await press(false), '0', 'a new query selects its first match');
+  assert.deepEqual(rows().map((r) => r.getAttribute('data-turn')), ['0', '2']);
+  assert.equal(await press(false), '2', 'the same query again steps on');
+  assert.equal(await press(false), '0', 'and round to the first');
+  assert.equal(await press(true), '2', 'Shift+Enter steps back');
+  rows()[0].click();
+  await tick(4);
+  assert.equal(await press(false), '2', 'a row picked by hand is where the next step starts');
+  d.clearFind();
+  await until(() => rows().length === 3);
+});
+
+test('the turn card marks each passage the search matches: the ask, the reply, and a note in the fold', async () => {
+  const card = [{ role: 'user', md: 'Check the budget' }, { role: 'assistant', md: 'Reading the ledger.' },
+    { role: 'tool', md: 'budget.csv', src: { name: 'Read', ok: true } }, { role: 'assistant', md: 'The budget file is open.' },
+    { role: 'tool', md: 'ran', src: { name: 'Bash', ok: true } }, { role: 'assistant', md: 'The budget holds.' }];
+  const marked = async (find) => {
+    const host = window.document.createElement('div');
+    await window.sessionRender.card(card, host, { lump: true, find });
+    const fold = host.querySelector('[data-lump]');
+    assert.equal(fold.open, !!find, 'a hit opens the stretch');
+    if (fold.open) fold.dispatchEvent(new window.Event('toggle'));
+    return [...host.querySelectorAll('[data-session-prose-match="true"]')].map((m) => m.textContent);
+  };
+  assert.deepEqual(await marked('budget'), ['Check the budget', 'The budget file is open.', 'The budget holds.']);
+  assert.deepEqual(await marked(''), []);
+});
