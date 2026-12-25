@@ -1128,7 +1128,7 @@
    "family": "alpineComponents/drop-zone",
    "lines": 156,
    "bytes": 7436,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "lib": {
      "raw": 58,
@@ -2745,17 +2745,17 @@
    "path": "lib/alpineComponents/stage.js",
    "layer": "component",
    "family": "alpineComponents/stage",
-   "lines": 6237,
-   "bytes": 360305,
-   "tests": 12,
+   "lines": 6260,
+   "bytes": 362014,
+   "tests": 13,
    "bundle": {
     "app": {
-     "raw": 204599,
-     "gz": 47256
+     "raw": 205433,
+     "gz": 47450
     },
     "lib": {
-     "raw": 204599,
-     "gz": 47256
+     "raw": 205433,
+     "gz": 47450
     }
    },
    "emits": [
@@ -4609,17 +4609,17 @@
    "path": "lib/kits/git-change.js",
    "layer": "kit",
    "family": "alpineComponents/stage",
-   "lines": 643,
-   "bytes": 24222,
+   "lines": 671,
+   "bytes": 26281,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 21059,
-     "gz": 5633
+     "raw": 22298,
+     "gz": 6049
     },
     "lib": {
-     "raw": 21059,
-     "gz": 5633
+     "raw": 22298,
+     "gz": 6049
     }
    }
   },
@@ -7535,7 +7535,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 265,
-   "bytes": 14390,
+   "bytes": 14414,
    "tests": 1,
    "invocation": "npm:tests-index"
   },
