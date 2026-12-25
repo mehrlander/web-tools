@@ -1716,7 +1716,7 @@ test('Peeves searches the real list and preserves repository identity in its ref
   try {
     data.peeveQ = 'accordions';
     assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['P52']);
-    data.peeveQ = 'no such peeve';
+    data.peeveQ = 'no-such-peeve';
     assert.equal(data.peeveRows.length, 0);
     const source = data.peeveReference(data.peevesReg.find(p => p.id === 'P02'));
     assert.equal(source.repo, 'mehrlander/home');

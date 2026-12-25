@@ -9243,7 +9243,6 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
   const STAGED = new Set(['mehrlander/web-tools']);\n\
   const HELD_PRE = 'claude/docs-';\n\
-  const PAGES = 'https://mehrlander.github.io/web-tools/pages/';\n\
 \n\
 \n\
   const LISTS = {\n\
@@ -10897,7 +10896,7 @@ ${ROWS('h')}\n\
                checkOf: { repo: r0.repo, head: r0.ref },\n\
                drift: p.open && (p.open.aheadBy != null) ? '↑' + p.open.aheadBy + ' ↓' + (p.open.behindBy ?? '?') : '',\n\
                age: since ? window.GH.agoShort(since) : '',\n\
-               branchHref: PAGES + 'branch.html#gh=' + r0.repo + (p.open ? '&pr=' + p.open.number : '@' + r0.ref) };\n\
+               branchHref: window.RepoAddress.branch(r0.repo, p.open ? '' : r0.ref, p.open?.number) };\n\
     },\n\
 \n\
 \n\
@@ -10913,7 +10912,7 @@ ${ROWS('h')}\n\
                checkOf: { repo: r0.repo, head: home },\n\
                drift: p.open && (p.open.aheadBy != null) ? '↑' + p.open.aheadBy + ' ↓' + (p.open.behindBy ?? '?') : '',\n\
                age: since ? window.GH.agoShort(since) : '', sortAt: since || '',\n\
-               branchHref: onHome ? PAGES + 'branch.html#gh=' + r0.repo + (p.open ? '&pr=' + p.open.number : '@' + home) : '' };\n\
+               branchHref: onHome ? window.RepoAddress.branch(r0.repo, p.open ? '' : home, p.open?.number) : '' };\n\
     },\n\
  \n\
     plainHead(key, value, list) {\n\
@@ -16664,10 +16663,7 @@ ${panel ? '' : `\n\
       },\n\
 \n\
  \n\
-      branchPageFor(repo, branch){\n\
-        return SITE + 'pages/branch.html'\n\
-             + '#gh=' + repo + '@' + branch;\n\
-      },\n\
+      branchPageFor(repo, branch){ return window.RepoAddress.branch(repo, branch); },\n\
 \n\
  \n\
 \n\
@@ -37250,7 +37246,7 @@ document.addEventListener('alpine:init', function () {\n\
       const live = this.prs[p.repo + '#' + p.n], st = PR[live?.state || 'unknown'];\n\
       const name = p.repo.split('/')[1] + '#' + p.n;\n\
       const tip = (live?.title ? live.title + ', ' : '') + (st.label || 'state not read');\n\
-      const leaf = window.RepoAddress.page('branch.html', '#gh=' + p.repo + '&pr=' + p.n);\n\
+      const leaf = window.RepoAddress.branch(p.repo, '', p.n);\n\
       return `<span class=\"inline-flex items-center gap-1 rounded-full border border-base-300 px-2 py-px text-sm\" data-pr=\"${esc(p.repo + '#' + p.n)}\">`\n\
         + `<a href=\"${esc(this.prUrl(p))}\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary\" data-title-tip=\"${esc(tip)}\">`\n\
         + `<i class=\"ph ${st.icon} ${st.cls}\"></i><span class=\"font-mono\">${esc(name)}</span>${st.label ? `<span class=\"text-xs ${st.cls}\">${st.label}</span>` : ''}</a>`\n\
@@ -39104,10 +39100,6 @@ document.addEventListener('alpine:init', function() {\n\
         const unPrefixed = window.AssistantMark.shortBranch(s);\n\
         return unPrefixed.split('/').pop() || unPrefixed;\n\
       },\n\
-      branchPageFor(repo, branch){\n\
-        return 'https://mehrlander.github.io/web-tools/pages/branch.html'\n\
-             + '#gh=' + repo + '@' + branch;\n\
-      },\n\
       openFinding(f){ window.__app?.goTending?.({ item: f.id }); },\n\
       get memberRepos(){ return (window.__app?.estateRepos || []).map(e => e.repo).filter(Boolean); },\n\
       repoEntry(repo){\n\
@@ -39593,7 +39585,7 @@ document.addEventListener('alpine:init', function() {\n\
         const pill = { about, icon: N?.KINDS[t.kind]?.icon || 'ph-link', label: about, href: '', out: true };\n\
         const repo = this.repoShort(t.repo || '');\n\
         if (t.kind === 'pull') return { ...pill, label: repo + ' #' + t.number, href: A.pull(t.repo, t.number) };\n\
-        if (t.kind === 'branch') return { ...pill, label: repo + ' / ' + this.branchShort(t.ref), href: this.branchPageFor(t.repo, t.ref) };\n\
+        if (t.kind === 'branch') return { ...pill, label: repo + ' / ' + this.branchShort(t.ref), href: window.RepoAddress.branch(t.repo, t.ref) };\n\
         if (t.kind === 'repo') return { ...pill, label: repo, href: A.repo(t.repo) };\n\
         if (t.kind === 'session') return { ...pill, label: 'session ' + t.short, href: window.RepoAddress.session(t.short) };\n\
         if (t.kind === 'call') return { ...pill, label: 'call ' + t.name.replace(/^[0-9a-f]{8}-/, ''),\n\
@@ -60007,7 +59999,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
 \n\
 (() => {\n\
-  const SITE = 'https://mehrlander.github.io/web-tools/';\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const esc = (s) => window.esc(String(s ?? ''));\n\
   const token = () => window.TOKEN || window.ghAuth?.resolve() || '', WHERE = 'alpineComponents/matter-brief.js';\n\
@@ -60034,7 +60025,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
   const register = () => Alpine.data('matterBrief', (opts = {}) => ({\n\
     description: 'Matter view: one documentation matter from matters/, its edits by document with words removed, added and net, what landing needs with the approve control, where it came from, and its history.',\n\
-    SITE, opts, id: String(opts.id || '').replace(/\\.json$/, ''), err: '', loading: false,\n\
+    opts, id: String(opts.id || '').replace(/\\.json$/, ''), err: '', loading: false,\n\
     asOf: 0,\n\
     m: null, all: [], rels: new Map(), unread: new Map(), held: [], needs: [], code: [], extra: [], history: [],\n\
     links: [], quotes: [], quotesRead: false, quotesErr: '',\n\
@@ -60405,9 +60396,9 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       });\n\
       const L = m.links || {};\n\
       this.links = [\n\
-        L.inquiry && { key: 'inquiry', glyph: '🎫', id: L.inquiry, href: SITE + 'pages/inquiry.html#id=' + encodeURIComponent(L.inquiry) },\n\
-        L.user_call && { key: 'user_call', glyph: '⚖️', id: L.user_call, href: SITE + 'pages/user-call.html#src=' + STORE + ':user-calls/' + L.user_call + '.json' },\n\
-        L.workthread && { key: 'workthread', glyph: '🧵', id: L.workthread, href: SITE + 'app/?view=threads&thread=' + encodeURIComponent(L.workthread) },\n\
+        L.inquiry && { key: 'inquiry', glyph: '🎫', id: L.inquiry, href: window.RepoAddress.page('inquiry.html', '#id=' + encodeURIComponent(L.inquiry)) },\n\
+        L.user_call && { key: 'user_call', glyph: '⚖️', id: L.user_call, href: window.RepoAddress.page('user-call.html', '#src=' + STORE + ':user-calls/' + L.user_call + '.json') },\n\
+        L.workthread && { key: 'workthread', glyph: '🧵', id: L.workthread, href: window.RepoAddress.app({ view: 'threads', thread: L.workthread }) },\n\
       ].filter(Boolean);\n\
     },\n\
 \n\
@@ -60434,7 +60425,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       if (code.has(key)) { const c = code.get(key); if (!c.via.includes(via)) c.via += ', ' + via; return; }\n\
       const pr = String(ref).match(/^([\\w.-]+\\/[\\w.-]+)#(\\d+)$/), br = String(ref).match(/^([\\w.-]+\\/[\\w.-]+)@(.+)$/);\n\
       code.set(key, { code: ref, path, via, state: '', pr, br,\n\
-                      href: pr ? window.RepoAddress.github.pull(pr[1], pr[2]) : br ? SITE + 'pages/branch.html#gh=' + br[1] + '@' + br[2] : '' });\n\
+                      href: pr ? window.RepoAddress.github.pull(pr[1], pr[2]) : br ? window.RepoAddress.branch(br[1], br[2]) : '' });\n\
     },\n\
  \n\
  \n\
@@ -73310,7 +73301,6 @@ document.addEventListener('alpine:init', function() {\n\
     if (use) url.searchParams.set('use', use);\n\
     return url.href;\n\
   };\n\
-  const branchUrl = (slug, branch) => siteUrl('pages/branch.html#gh=' + slug + '@' + encodeURIComponent(branch));\n\
 \n\
  \n\
   const ASKS = ['needs', 'look', 'take', 'signoff', 'direction', 'choice', 'attention'];\n\
@@ -75092,7 +75082,7 @@ document.addEventListener('alpine:init', function() {\n\
             const n = this.workOrder.find((x) => x.repoShort === name && x.branch === branch)?.n;\n\
             return look && { branch, short: window.AssistantMark?.shortBranch?.(branch) || branch,\n\
                              slug: owner + '/' + name, pushed, n: Number.isInteger(n) ? n : -1,\n\
-                             url: b?.url || branchUrl(owner + '/' + name, branch),\n\
+                             url: b?.url || window.RepoAddress.branch(owner + '/' + name, branch),\n\
                              pr: b?.pr || 0, prState: b?.prState || '', prUrl: b?.prUrl || '',\n\
                              files: Number.isInteger(b?.files) ? b.files : 0, ...look };\n\
           }).filter(Boolean);\n\
@@ -75494,7 +75484,7 @@ document.addEventListener('alpine:init', function() {\n\
         const repoShort = slug.split('/').pop();\n\
         const short = window.AssistantMark.shortBranch(branch);\n\
         const gh = aside(slug, branch);\n\
-        const b = { slug, branch, repoShort, short, icon: 'ph-git-branch', pr: 0, prState: '', url: branchUrl(slug, branch) };\n\
+        const b = { slug, branch, repoShort, short, icon: 'ph-git-branch', pr: 0, prState: '', url: window.RepoAddress.branch(slug, branch) };\n\
         const out = { branch: b, asks: [], views: [], unread: [] };\n\
         const { got: [conf], unread } = await window.GH.readEach(['.web-tools.json'],\n\
           (p) => window.GH.found(gh.get(p).then((r) => JSON.parse(r.text))), { where: WHERE, id: (p) => slug + ':' + p });\n\
@@ -86105,10 +86095,10 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       subjectHref(s) {\n\
         const p = window.Findings?.parse(s) || {}, G = window.RepoAddress.github;\n\
         if (p.type === 'pr') return G.pull(p.repo, p.number);\n\
-        if (p.type === 'branch') return '../pages/branch.html#gh=' + p.repo + '@' + p.ref;\n\
+        if (p.type === 'branch') return window.RepoAddress.branch(p.repo, p.ref);\n\
         if (p.type === 'session') return '?view=sessions&item=' + p.path.split('/').pop().replace(/\\.json$/, '').split('-').pop();\n\
         if (p.type === 'snag') return G.blob(p.repo, 'main', p.path) + '#' + p.fragment;\n\
-        if (p.type === 'call') return '../pages/user-call.html#src=' + p.repo + ':' + p.path;\n\
+        if (p.type === 'call') return window.RepoAddress.page('user-call.html', '#src=' + p.repo + ':' + p.path);\n\
         if (p.path) return G.blob(p.repo, p.ref || 'main', p.path);\n\
         if (p.type === 'repo') return G.repo(p.repo);\n\
         return '#';\n\
@@ -91529,8 +91519,6 @@ window.__trafficViewRegistered = true;\n\
     }\n\
   }));\n\
 \n\
-  const BRANCH_PAGE = 'https://mehrlander.github.io/web-tools/pages/branch.html';\n\
-\n\
  \n\
 \n\
   function linkOf(l, prState) {\n\
@@ -91543,7 +91531,7 @@ window.__trafficViewRegistered = true;\n\
       const p = prOf(ref);\n\
       if (p) {\n\
         out.gh = window.RepoAddress.github.pull(p.slug, p.n);\n\
-        out.href = BRANCH_PAGE + '#gh=' + p.slug + '&pr=' + p.n;\n\
+        out.href = window.RepoAddress.branch(p.slug, '', p.n);\n\
         out.label = l.label ? l.label + ' · #' + p.n : p.label;\n\
         out.icon = 'ph-git-pull-request';\n\
         out.tone = PR_TONE[prState?.(p)] || out.tone;\n\
@@ -91552,7 +91540,7 @@ window.__trafficViewRegistered = true;\n\
     } else if (l?.kind === 'branch') {\n\
       const { repo: slug, ref: br } = window.RepoAddress.parseRepo(ref) || { repo: ref, ref: '' };\n\
       out.gh = window.RepoAddress.github.tree(slug, br || '');\n\
-      out.href = BRANCH_PAGE + '#gh=' + slug + '@' + encodeURIComponent(br || '');\n\
+      out.href = window.RepoAddress.branch(slug, br);\n\
       out.label = l.label || slug.split('/').pop() + ' @ ' + window.AssistantMark.shortBranch(br);\n\
       out.icon = 'ph-git-branch';\n\
       out.peek = peekOf(slug, br || '', '', 'html', out.href);\n\
@@ -91573,7 +91561,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
  \n\
         const inq = /^(?:tracker\\/)?inquiries\\/([\\w-]+-[0-9a-z]{6})\\.md$/.exec(path);\n\
-        if (inq) { out.href = 'https://mehrlander.github.io/web-tools/pages/inquiry.html#id=' + inq[1]; out.icon = 'ph-compass'; }\n\
+        if (inq) { out.href = window.RepoAddress.page('inquiry.html', '#id=' + inq[1]); out.icon = 'ph-compass'; }\n\
       }\n\
     } else if (l?.kind === 'task') {\n\
  \n\
@@ -91616,8 +91604,7 @@ window.__trafficViewRegistered = true;\n\
   const BRANCH_KITS = ['kits/review-target.js', 'kits/branch-status.js', 'kits/guide-render.js', 'kits/csv.js',\n\
                        'kits/content-registry.js', 'kits/route-activity.js', 'kits/branch-brief.js',\n\
                        'kits/cm6-merge.js', 'alpineComponents/file-review.js', 'alpineComponents/branch-brief.js'];\n\
-  const branchUrl = (b) => 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=' + b.slug + '@'\n\
-    + encodeURIComponent(b.branch) + (b.pr ? '&pr=' + b.pr : '');\n\
+  const branchUrl = (b) => window.RepoAddress.branch(b.slug, b.branch, b.pr);\n\
 \n\
 \n\
   async function openBranchDeck(items, start = 0, opts = {}) {\n\
@@ -132112,8 +132099,7 @@ window.FabRefs = {\n\
 \n\
       get branchPageUrl() {\n\
  \n\
-        return 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=' +\n\
-          (this.repo || this.HUB) + '@' + (this.refLine || this.viewingRef);\n\
+        return window.RepoAddress.branch(this.repo || this.HUB, this.refLine || this.viewingRef);\n\
       },\n\
 \n\
 \n\
@@ -170761,11 +170747,13 @@ ${body.outerHTML}\n\
   const sessionId = (text) => (/session_[A-Za-z0-9]+/.exec(String(text || '')) || [''])[0];\n\
   const session = (id, tail = '') => sessionId(id) ? 'https://claude.ai/code/' + sessionId(id)\n\
     : id ? page('session.html', '#id=' + enc(String(id).slice(0, 8)) + tail) : '';\n\
+ \n\
+  const branch = (repo, name, pr) => page('branch.html', '#gh=' + repo + (name ? '@' + enc(name) : '') + (pr ? '&pr=' + pr : ''));\n\
 \n\
 \n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, session, sessionId, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/repo-checks.js": " \n\

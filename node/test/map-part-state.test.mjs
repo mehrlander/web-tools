@@ -149,7 +149,7 @@ test('a Markdown library that failed to load is asked for again by the next docu
   const ask = async () => { const read = window.MapUi.sheetMarked(); read.catch(() => {}); await tick(1); return [read, scripts().at(-1)]; };
   const [first, one] = await ask();
   one.onerror();
-  await assert.rejects(first, /failed to load/);
+  await assert.rejects(first, /did not load/);
   const [second, two] = await ask();
   assert.notEqual(two, one, 'a new request');
   for (const s of document.head.querySelectorAll('script[src*="cdn.jsdelivr.net"]')) s.onload();

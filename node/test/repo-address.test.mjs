@@ -315,3 +315,9 @@ test('a session opens on its own page by its short id, on claude.ai by that id, 
   assert.equal(session('https://claude.ai/code/' + id), 'https://claude.ai/code/' + id);
   assert.equal(session('b8fae678', '&turn=3'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=b8fae678&turn=3');
 });
+
+test('the branch page opens on a branch, a pull request or both, and keeps the slashes in the name', () => {
+  const site = 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=me/proj';
+  assert.deepEqual([RA.branch('me/proj', 'claude/a #1'), RA.branch('me/proj', '', 12), RA.branch('me/proj', 'x', 12)],
+    [site + '@claude/a%20%231', site + '&pr=12', site + '@x&pr=12']);
+});

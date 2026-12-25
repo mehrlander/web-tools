@@ -805,7 +805,7 @@ test('the checkouts panel lists every branch with work on it, under its reposito
     }, 'two pushed branches in one repository are two lines, a bare checkout branch is none, '
        + 'and a checkout the session only pushed from is still a checkout');
     assert.equal(d.scopePushed, 3, 'the header counts branches pushed');
-    assert.match(d.scopeRows[0].branches[0].url, /branch\.html#gh=me\/home@claude%2Fa-1$/);
+    assert.match(d.scopeRows[0].branches[0].url, /branch\.html#gh=me\/home@claude\/a-1$/);
     // What the page read live, once loadWork has run: the PR, the branch's
     // place in the branch deck, and how many files it changed (files, not
     // renderable views, since 2026-10-22).
