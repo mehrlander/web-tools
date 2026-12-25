@@ -69494,6 +69494,12 @@
 ],[],[]],
 
 ["comment",[
+"A copy of its own (?look). gh-api.js boots the page only for the import",
+"lib/entry.js makes, and a module runs once: loaded here first, under the",
+"address entry.js names, it left a page still starting with no `gh`."
+],[],[]],
+
+["comment",[
 "The saved token has one reader, gh-auth.js (node/test/token-one-owner.test.mjs),",
 "which a page that boots nothing has not loaded either."
 ],[],[]],
@@ -136514,6 +136520,11 @@
 ["comment","The dock's source line reads the registry afterwards; the record is read once.",[],[]],
 
 ["comment","The same steps carried inline read to the same sequence.",[],[]],
+
+["comment",[
+"One address is one module, run once. Under the page's own, the walkthrough",
+"would run it first, without the boot, and leave the page no `gh`."
+],[],[]],
 
 ["comment",[
 "A tapped link stamps the stops before it with this page; the record does",

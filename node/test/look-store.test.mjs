@@ -113,7 +113,10 @@ test('a page the toss renderer frames, with no address of its own, reads a store
   };
   new w.Function(KIT.replaceAll('await import(', 'await window.__import('))();
   const got = await w.Look.resolveHash('#look=' + ID);
-  assert.deepEqual(asked, ['https://mehrlander.github.io/web-tools/lib/gh-api.js']);
+  assert.deepEqual(asked.map(u => new URL(u).origin + new URL(u).pathname), ['https://mehrlander.github.io/web-tools/lib/gh-api.js']);
+  // One address is one module, run once. Under the page's own, the walkthrough
+  // would run it first, without the boot, and leave the page no `gh`.
+  assert.notEqual(asked[0], new URL('gh-api.js', 'https://mehrlander.github.io/web-tools/lib/entry.js').href, 'not the copy lib/entry.js boots the page with');
   assert.equal(got.steps[0].say, 'Read.');
 });
 
