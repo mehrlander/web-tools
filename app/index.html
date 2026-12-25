@@ -6547,8 +6547,7 @@ function app(){ searchViewRedirect(); return {
   // A menu about a repo is opened from somewhere, and that somewhere sometimes
   // has an action only it can offer: the Activity view's chip contributes
   // "Show only this repo", which acts on that view's filter and would be
-  // meaningless from the sidebar, and an estate card with a nested -private
-  // companion contributes its face switch. Each carries its own `run`, so the
+  // meaningless from the sidebar. Each carries its own `run`, so the
   // shell hosts them without knowing what they do. Accepted for the actions
   // and repo kinds alike, and the whole of the views kind (the Program view's
   // views); the GitHub list stays purely destinations.

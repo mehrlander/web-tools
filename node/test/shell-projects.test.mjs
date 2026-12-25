@@ -407,7 +407,7 @@ test('both project lists hang off the same rule, and the card carries neither li
 
   // The live row is what the space was cleared for; losing it silently would
   // make the removal a net loss.
-  assert.match(estate, /cardActivity\(face\(e\)\.repo\)/,
+  assert.match(estate, /cardActivity\(e\.repo\)/,
     'the card no longer reports branch activity');
 });
 

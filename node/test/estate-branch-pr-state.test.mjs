@@ -360,7 +360,7 @@ test('the badge opens the pane already narrowed to what it counted', () => {
   const went = [];
   window.__app.goBranches = () => went.push('branches');
   window.__app.goActivity = window.__app.goBranches;
-  repos.openAbandoned('acme/widget');
+  repos.openRepoBranches('acme/widget', 'abandoned');
   assert.equal(data.branchScope, 'abandoned');
   assert.equal(data.openRepoFilter, 'acme/widget');
   assert.deepEqual(went, ['branches']);

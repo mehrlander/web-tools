@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12107,
-   "bytes": 728479,
+   "lines": 12106,
+   "bytes": 728393,
    "tests": 121,
    "reads": [
     "docs/README.md",
@@ -1143,8 +1143,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13504,
-   "bytes": 873214,
+   "lines": 13503,
+   "bytes": 873120,
    "tests": 55,
    "bundle": {
     "app": {
@@ -1722,17 +1722,17 @@
    "path": "lib/alpineComponents/map-context.js",
    "layer": "component",
    "family": "alpineComponents/map-context",
-   "lines": 804,
-   "bytes": 54966,
+   "lines": 810,
+   "bytes": 55906,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 49758,
-     "gz": 11902
+     "raw": 50548,
+     "gz": 12100
     },
     "lib": {
-     "raw": 49758,
-     "gz": 11902
+     "raw": 50548,
+     "gz": 12100
     }
    },
    "reads": [
@@ -1791,17 +1791,17 @@
    "path": "lib/alpineComponents/map-harness.js",
    "layer": "component",
    "family": "alpineComponents/map-harness",
-   "lines": 1198,
-   "bytes": 84489,
+   "lines": 1308,
+   "bytes": 94804,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 72758,
-     "gz": 18677
+     "raw": 81332,
+     "gz": 20667
     },
     "lib": {
-     "raw": 72758,
-     "gz": 18677
+     "raw": 81332,
+     "gz": 20667
     }
    },
    "reads": [
@@ -1856,17 +1856,17 @@
    "path": "lib/alpineComponents/map-lifetimes.js",
    "layer": "component",
    "family": "alpineComponents/map-lifetimes",
-   "lines": 407,
-   "bytes": 28546,
+   "lines": 441,
+   "bytes": 31461,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 24491,
-     "gz": 6014
+     "raw": 27026,
+     "gz": 6547
     },
     "lib": {
-     "raw": 24491,
-     "gz": 6014
+     "raw": 27026,
+     "gz": 6547
     }
    },
    "reads": [
@@ -1877,17 +1877,17 @@
    "path": "lib/alpineComponents/map-model.js",
    "layer": "component",
    "family": "alpineComponents/map-model",
-   "lines": 352,
-   "bytes": 26534,
+   "lines": 380,
+   "bytes": 28812,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 21009,
-     "gz": 6162
+     "raw": 22865,
+     "gz": 6711
     },
     "lib": {
-     "raw": 21009,
-     "gz": 6162
+     "raw": 22865,
+     "gz": 6711
     }
    }
   },
@@ -1895,17 +1895,17 @@
    "path": "lib/alpineComponents/map-overview.js",
    "layer": "component",
    "family": "alpineComponents/map-overview",
-   "lines": 744,
-   "bytes": 55067,
+   "lines": 789,
+   "bytes": 58947,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 45959,
-     "gz": 12524
+     "raw": 49310,
+     "gz": 13360
     },
     "lib": {
-     "raw": 45959,
-     "gz": 12524
+     "raw": 49310,
+     "gz": 13360
     }
    },
    "reads": [
@@ -1985,17 +1985,17 @@
    "path": "lib/alpineComponents/map-reach.js",
    "layer": "component",
    "family": "alpineComponents/map-reach",
-   "lines": 1027,
-   "bytes": 74713,
+   "lines": 1093,
+   "bytes": 80255,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 62956,
-     "gz": 15476
+     "raw": 68131,
+     "gz": 16830
     },
     "lib": {
-     "raw": 62956,
-     "gz": 15476
+     "raw": 68131,
+     "gz": 16830
     }
    },
    "reads": [
@@ -2078,17 +2078,17 @@
    "path": "lib/alpineComponents/map-showing.js",
    "layer": "component",
    "family": "alpineComponents/map-showing",
-   "lines": 400,
-   "bytes": 27235,
-   "tests": 0,
+   "lines": 422,
+   "bytes": 29448,
+   "tests": 1,
    "bundle": {
     "app": {
-     "raw": 23569,
-     "gz": 6978
+     "raw": 25357,
+     "gz": 7614
     },
     "lib": {
-     "raw": 23569,
-     "gz": 6978
+     "raw": 25357,
+     "gz": 7614
     }
    },
    "reads": [
@@ -2307,17 +2307,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 1420,
-   "bytes": 86662,
+   "lines": 1421,
+   "bytes": 86905,
    "tests": 32,
    "bundle": {
     "app": {
-     "raw": 55032,
-     "gz": 15155
+     "raw": 55290,
+     "gz": 15224
     },
     "lib": {
-     "raw": 55032,
-     "gz": 15155
+     "raw": 55290,
+     "gz": 15224
     }
    },
    "reads": [
@@ -2647,8 +2647,8 @@
    "path": "lib/alpineComponents/repos-view.js",
    "layer": "component",
    "family": "alpineComponents/repos-view",
-   "lines": 1087,
-   "bytes": 69690,
+   "lines": 1106,
+   "bytes": 70980,
    "tests": 11,
    "bundle": {
     "app": {
@@ -3726,17 +3726,17 @@
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 588,
-   "bytes": 37703,
+   "lines": 598,
+   "bytes": 39052,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 27052,
-     "gz": 7554
+     "raw": 27952,
+     "gz": 7828
     },
     "lib": {
-     "raw": 27052,
-     "gz": 7554
+     "raw": 27952,
+     "gz": 7828
     }
    }
   },
@@ -5052,8 +5052,8 @@
    "path": "lib/kits/map-ui.js",
    "layer": "kit",
    "family": "kits/map-*",
-   "lines": 681,
-   "bytes": 47281,
+   "lines": 687,
+   "bytes": 47874,
    "tests": 3,
    "bundle": {
     "app": {
@@ -8751,7 +8751,7 @@
    "family": "scripts:skills/hooks",
    "lines": 581,
    "bytes": 28798,
-   "tests": 7,
+   "tests": 8,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -8778,7 +8778,7 @@
    "family": "scripts:skills/hooks",
    "lines": 330,
    "bytes": 14608,
-   "tests": 3,
+   "tests": 4,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -8850,7 +8850,7 @@
    "family": "scripts:skills/hooks",
    "lines": 295,
    "bytes": 12162,
-   "tests": 1,
+   "tests": 2,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -12700,6 +12700,11 @@
   },
   {
    "from": "lib/alpineComponents/map-showing.js",
+   "to": "lib/alpineComponents/fab.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map-showing.js",
    "to": "lib/kits/drag-splitter.js",
    "kind": "loads"
   },
@@ -13311,6 +13316,11 @@
   {
    "from": "lib/alpineComponents/repos-view.js",
    "to": "lib/gh-store.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/repos-view.js",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {
