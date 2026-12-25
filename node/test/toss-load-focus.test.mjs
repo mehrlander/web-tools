@@ -25,14 +25,18 @@ function shell() {
     SRC.slice(from, to) + '\nreturn reveal;')(window, document, frame, document.getElementById('empty'), () => {}, () => {});
   const log = [];
   for (const type of ['blur', 'focus']) frame.addEventListener(type, () => log.push(type));
+  // Focusing the frame takes this window's focus, which jsdom does not say.
+  const say = (type) => window.dispatchEvent(new window.Event(type)), focus = frame.focus.bind(frame);
+  frame.focus = () => { focus(); say('blur'); };
   reveal();
   log.length = 0;
-  return { window, document, frame, log, load: () => frame.dispatchEvent(new window.Event('load')) };
+  return { say, document, frame, log, load: () => frame.dispatchEvent(new window.Event('load')) };
 }
 
 test('at load the frame is let go and focused again', () => {
-  const { document, frame, log, load } = shell();
+  const { say, document, frame, log, load } = shell();
   assert.equal(document.activeElement, frame, 'the reveal focused the frame');
+  say('focus');   // the new document has replaced the old
   load();
   assert.deepEqual(log, ['blur', 'focus']);
   assert.equal(document.activeElement, frame);
@@ -46,8 +50,15 @@ test('a button the reader reached while the page loaded keeps the focus', () => 
 });
 
 test('a frame the reader has clicked into is left alone', () => {
-  const { window, log, load } = shell();
-  window.dispatchEvent(new window.Event('blur'));
+  const { say, log, load } = shell();
+  say('focus');
+  say('blur');
+  load();
+  assert.deepEqual(log, []);
+});
+
+test('a click so soon after the new document that this window never had its focus back is left alone', () => {
+  const { log, load } = shell();
   load();
   assert.deepEqual(log, []);
 });
