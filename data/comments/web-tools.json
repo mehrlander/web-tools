@@ -32824,6 +32824,11 @@
 ],[],[]],
 
 ["comment",[
+"Whether a row is the picked one, told from its key, so a row does not",
+"build every block to ask."
+],[],[]],
+
+["comment",[
 "How a dimension is decided, from its basis in dimensions.csv",
 "(data/ui-units/codebook.md, \"Fields\"), so a reader's judgment is",
 "labelled as one."
@@ -136772,6 +136777,15 @@
 "the tests can hide a missing production reset."
 ],[],[]]
 ]],
+["node/test/map-draws-once.test.mjs",[
+["header",[
+"A Map list is built once for a drawing. A row that asks a question of the whole",
+"list, such as whether it is the picked one, answers it from its own key: when",
+"each row built the list again, Dimensions took four times as long to open."
+],[],[]],
+
+["comment","Counts the calls to one of a part's functions.",[],[]]
+]],
 ["node/test/map-federated.test.mjs",[
 ["header",[
 "alpineComponents/map.js — the Map view's FEDERATED halves, the two tabs whose",
@@ -137113,6 +137127,8 @@
 "a mounted Map and returns one object that reads and writes a name wherever it",
 "lives, a part before the frame, so a test need not know which file holds it."
 ],[],[]],
+
+["comment","One search and not one a part: jsdom walks the whole Map for each.",[],[]],
 
 ["comment","A method runs in the scope it belongs to, as Alpine runs it.",[],[]]
 ]],
