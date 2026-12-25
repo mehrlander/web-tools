@@ -96,12 +96,17 @@ test('and read as the DOM reads them, value by value', () => {
 });
 
 // The browser's own inflate against JSZip's, on every committed workbook:
-// the same parts in, so the same read out, media included.
+// the same parts in, so the same read out, media included. JSZip's opener is
+// off during the native read, which would otherwise fall back to it unseen.
+const readNative = async (bytes) => {
+  globalThis.JSZip = { loadAsync() { throw new Error('the native read fell back to JSZip'); } };
+  try { return await xlsxKit.readZip(bytes, { fresh: true }); } finally { globalThis.JSZip = JSZip; }
+};
 for (const file of ['docs/examples/allotment-ledger.xlsx', 'docs/examples/demonstration-workbooks.xlsx',
   'docs/examples/demonstration-charts.xlsx', 'node/test/fixtures/native-chart-cases.xlsx']) {
   test(`${file} opens the same natively and through JSZip`, async () => {
     const bytes = new Uint8Array(readFileSync(path.join(repoRoot, file)));
-    const native = await xlsxKit.readZip(bytes, { fresh: true });
+    const native = await readNative(bytes);
     const jszip = await xlsxKit.readZip(bytes, { fresh: true, zip: 'jszip' });
     assert.deepEqual(view(native), view(jszip));
     assert.deepEqual(native.xl.media, jszip.xl.media);
@@ -114,7 +119,7 @@ test('an image comes through the same, deflated or stored', async () => {
     for (const [p, xml] of awkward()) zip.file(p, xml);
     zip.file('xl/media/image1.png', Uint8Array.from({ length: 5000 }, (_, i) => (i * 37) % 256));
     const bytes = await zip.generateAsync({ type: 'uint8array', compression });
-    const native = await xlsxKit.readZip(bytes, { fresh: true });
+    const native = await readNative(bytes);
     const jszip = await xlsxKit.readZip(bytes, { fresh: true, zip: 'jszip' });
     assert.ok(native.xl.media['xl/media/image1.png']?.startsWith('data:image/png;base64,'), compression);
     assert.deepEqual(native.xl.media, jszip.xl.media, compression);

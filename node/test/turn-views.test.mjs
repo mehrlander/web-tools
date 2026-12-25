@@ -33,7 +33,7 @@ const record = {
     call('2026-11-01T10:05:00Z', 'Write', { file_path: '/home/user/web-tools/pages/a.html' }),
     call('2026-11-01T10:06:00Z', 'Edit', { file_path: '/home/user/web-tools/docs/A.md' }),
     // The commit hook's catalogs, changed by a git command: not the turn's own.
-    bash('2026-11-01T10:20:00Z', 'cd /home/user/web-tools && git commit -qm x', ['/home/user/web-tools/docs/kits.csv']),
+    bash('2026-11-01T10:20:00Z', 'cd /home/user/web-tools && git commit -qm x', ['/home/user/web-tools/docs/kits.csv', '/home/user/web-tools/docs/B.md']),
     // A script's rewrite of a data file: counted, not carded.
     bash('2026-11-01T11:05:00Z', 'npm run gen', ['/home/user/web-tools/data/x.csv']),
     bash('2026-11-01T11:06:00Z', "sed -i 's/a/b/' pages/b.html", ['/home/user/web-tools/pages/b.html']),
@@ -69,7 +69,7 @@ test('turns are the Turns tab cards, numbered from 1', () => {
 test('a turn keeps pages and documents a file tool or a non-git command changed', () => {
   const one = T.of(record, 1);
   assert.deepEqual(one.files.map((f) => f.key), ['web-tools:pages/a.html', 'web-tools:docs/A.md']);
-  assert.equal(one.skipped.git, 1);
+  assert.equal(one.skipped.git, 2);
   assert.equal(one.files[0].branch, 'claude/early');
 
   const two = T.of(record, 2);

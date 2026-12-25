@@ -258,9 +258,11 @@ test('the subject axis reaches every set that declares one, and each axis counts
 
   data.skillSet = 'outside';
   try {
-    const g = Object.fromEntries(data.skillGroupCounts.map(c => [c.key, c.n]));
+    const g = Object.fromEntries(data.skillSections.map(s => [s.key, s.rows.length]));
     assert.equal(g.documents, 1, 'the subject strip counts under the set');
-    assert.equal(data.skillGroupAll, data.skillShown.length);
+    data.skillGroup = 'documents';
+    assert.ok(data.skillsUseHtml.includes('data-pick="session"'), 'a picked subject leaves the others to pick');
+    data.skillGroup = '';
     assert.equal(g._none, undefined, 'Unsorted shows only while something in view lacks a subject');
     assert.deepEqual([...data.retiredRows], [], 'Retired belongs to Yours');
   } finally { data.skillSet = 'all'; }
@@ -268,7 +270,7 @@ test('the subject axis reaches every set that declares one, and each axis counts
     'the archive renders at the foot, with where its guidance went');
 });
 
-test('a dashed card is one no session loads', () => {
+test('a dashed square is one no session loads', () => {
   const by = Object.fromEntries(data.skillRowsAll.map(r => [r.name, r]));
   assert.equal(by['tasks'].loaded, true);
   assert.equal(by['anthropics/xlsx'].loaded, true, 'the host supplies a referenced skill');

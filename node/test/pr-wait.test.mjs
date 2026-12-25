@@ -61,6 +61,14 @@ test('a failed check ends the wait and is named; nothing merges', async () => {
   assert.ok(r.seen.every(s => s.method === 'GET'));
 });
 
+test('a cancelled run counts only while no newer run of that check exists', async () => {
+  const off = check({ name: 'walkthrough', id: 1, conclusion: 'cancelled' });
+  assert.equal((await play({ checks: [[off, check({ name: 'walkthrough', id: 2 })]] })).outcome, 'green');
+  assert.equal((await play({ checks: [[off]] })).outcome, 'failed', 'cancelled and never run again');
+  const twice = [check({ name: 'test', id: 1, conclusion: 'failure' }), check({ name: 'test', id: 2 })];
+  assert.equal((await play({ checks: [twice] })).outcome, 'failed', 'two workflows may share a name, so a failure is never set aside');
+});
+
 test('a push during the wait is followed to its own checks', async () => {
   const moved = pr({ head: { sha: NEW, ref: 'claude/x' } });
   const r = await play({ merge: true, pulls: [pr(), moved, moved], checks: [[check({ conclusion: 'cancelled' })], RUNNING, GREEN] });
