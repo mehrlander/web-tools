@@ -10,12 +10,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { sourceAndRemote, githubOver } from './fake-github-repo.mjs';
 import { makeWindow, startAlpine, tick, deckGeometry, withBase64, GH_BASE64, repoRoot } from './bootstrap.mjs';
 
 const calls = [];
+const noRepo = async () => { throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); };
+let githubReq = noRepo;
 
 // A GH stand-in: srcGh builds `new base.constructor(...)`, so the methods must
 // live on the class. copyTo (refs), save/saveBytes (local bytes), get (reads).
@@ -54,13 +57,13 @@ class FakeGH {
     calls.push({ kind: 'createPull', repo: this.repo, ...opts });
     return { number: 42, url: 'https://github.com/' + this.repo + '/pull/42', html_url: 'https://github.com/' + this.repo + '/pull/42', alreadyExists: !!opts.alreadyExists };
   }
-  async getBlob(sha) {
-    calls.push({ kind: 'getBlob', sha });
-    return { content: btoa('test blob content'), sha };
-  }
+  // The Git Data API, over whatever repository the test in hand has set up.
+  async req(path, opts) { return githubReq(path, opts); }
   async save(path, value, msg) { calls.push({ kind: 'save', repo: this.repo, ref: this.ref, path, value, msg }); return { content: { sha: 'x' } }; }
   async saveBytes(path, bytes, msg) { calls.push({ kind: 'saveBytes', repo: this.repo, ref: this.ref, path, bytes, msg }); return { content: { sha: 'x' } }; }
 }
+
+const fakeCommitFiles = FakeGH.prototype.commitFiles;
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -109,6 +112,8 @@ const Alpine = await startAlpine(window, [
   // present up front, since there is no loader in this realm.
   'lib/kits/swipe-deck.js',
   'lib/kits/subject-channel.js',
+  // The real one-commit write, on window.GH's prototype for the tests that run it.
+  'lib/gh-transfer.js',
   'lib/alpineComponents/drop-zone.js',
   'lib/alpineComponents/path-picker.js',
   'lib/alpineComponents/viewer.js',
@@ -4102,9 +4107,10 @@ function makeTestGitChange(opts = {}) {
         data: bundleBytes.toString('base64'),
       },
     };
+    githubReq = githubOver(tempDir);
     return { envelope, json: JSON.stringify(envelope, null, 2), baseSha, headSha, expectedTree, branch };
   } finally {
-    try { rmSync(tempDir, { recursive: true, force: true }); } catch {}
+    process.on('exit', () => rmSync(tempDir, { recursive: true, force: true }));
   }
 }
 
@@ -4210,6 +4216,57 @@ test('executeGitChangeApply commits changes to target branch and opens draft PR'
 
   assert.equal(data.gitChangeCommitResult.sha, 'c0ffee1234');
   assert.equal(data.gitChangePrCreated.number, 42);
+});
+
+test('a change that deletes, renames and moves files lands as the tree it was packaged from', async () => {
+  const put = (dir, name, body) => { mkdirSync(path.dirname(path.join(dir, name)), { recursive: true }); writeFileSync(path.join(dir, name), body); };
+  const { json, git, remote, branch, headTree } = sourceAndRemote({
+    base: (dir) => {
+      // Enough files that Git packs the changed folder as a delta of the base's.
+      for (let i = 0; i < 150; i++) put(dir, 'file-' + i + '.txt', 'file ' + i + '\n');
+      put(dir, 'gone.txt', 'gone\n');
+      put(dir, 'old name.txt', 'renamed, not changed\n');
+      put(dir, 'folder/one.txt', 'one\n');
+      put(dir, 'folder/deep/two.txt', 'two\n');
+      put(dir, 'swap', 'a file that becomes a folder\n');
+      put(dir, 'lib/keep.js', 'keep\n');
+      put(dir, 'lib/edit.js', 'before\n');
+      put(dir, 'run.sh', 'echo\n');
+    },
+    head: (dir, git) => {
+      git('rm', '-q', 'gone.txt');
+      git('mv', 'old name.txt', 'new name.txt');
+      git('mv', 'folder', 'moved');
+      git('rm', '-q', 'swap');
+      put(dir, 'swap/inner.txt', 'inside\n');
+      put(dir, 'lib/edit.js', 'after\n');
+      put(dir, 'empty.txt', '');
+      chmodSync(path.join(dir, 'run.sh'), 0o755);
+    },
+  });
+  const asked = [];
+  githubReq = githubOver(remote, asked);
+  FakeGH.prototype.commitFiles = window.GH.prototype.commitFiles;
+  FakeGH.prototype.defaultBranch = async () => 'main';
+  const ownCommitFiles = fakeCommitFiles;
+  try {
+    reset();
+    store.gh = new FakeGH({ token: 't', repo: 'me/open' });
+    store.stage = [window.StageIntake.textItem('change.git-change.json', json)];
+    data.gitChangeCreateBranch = true;
+    data.gitChangeOpenDraftPr = false;
+    await data.executeGitChangeApply();
+    assert.equal(data.gitChangeApplyError, '');
+    const at = (ref) => execFileSync('git', ['rev-parse', ref], { cwd: remote, encoding: 'utf8' }).trim();
+    assert.equal(at('refs/heads/' + branch + '^{tree}'), headTree);
+    const root = execFileSync('git', ['rev-parse', 'main^{tree}'], { cwd: remote, encoding: 'utf8' }).trim();
+    assert.ok(asked.includes('GET git/blobs/' + root), 'the package holds its root folder as a delta of the base one');
+    assert.equal(asked.filter(a => a === 'POST git/blobs').length, 3, 'only new content is uploaded, not a file that moved');
+  } finally {
+    FakeGH.prototype.commitFiles = ownCommitFiles;
+    delete FakeGH.prototype.defaultBranch;
+    githubReq = noRepo;
+  }
 });
 
 test('executeGitChangeApply refuses default branch', async () => {

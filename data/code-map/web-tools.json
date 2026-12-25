@@ -2746,16 +2746,16 @@
    "layer": "component",
    "family": "alpineComponents/stage",
    "lines": 6237,
-   "bytes": 360305,
+   "bytes": 360451,
    "tests": 12,
    "bundle": {
     "app": {
-     "raw": 204599,
-     "gz": 47256
+     "raw": 204521,
+     "gz": 47234
     },
     "lib": {
-     "raw": 204599,
-     "gz": 47256
+     "raw": 204521,
+     "gz": 47234
     }
    },
    "emits": [
@@ -4609,17 +4609,17 @@
    "path": "lib/kits/git-change.js",
    "layer": "kit",
    "family": "alpineComponents/stage",
-   "lines": 643,
-   "bytes": 24222,
+   "lines": 671,
+   "bytes": 26281,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 21059,
-     "gz": 5633
+     "raw": 22298,
+     "gz": 6049
     },
     "lib": {
-     "raw": 21059,
-     "gz": 5633
+     "raw": 22298,
+     "gz": 6049
     }
    }
   },
