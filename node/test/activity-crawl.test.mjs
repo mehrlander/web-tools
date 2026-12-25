@@ -9,9 +9,9 @@
 //   * ONE crawler. The point of the extraction is that CI and the page run the
 //     same code, so a test that only exercised the kit would pass while a copy
 //     of it sat in the shell.
-//   * ONE budget. The shell documents the five caps beside its constants and
+//   * ONE budget. The shell documents the caps beside its constants and
 //     passes them in; the kit defaults to the same numbers for the runner. Two
-//     copies of five numbers drift silently, and the drift shows up as CI
+//     copies drift silently, and the drift shows up as CI
 //     scanning a different slice of branches than the app does.
 //   * A FAILED READ CARRIES, never blanks. mergeRepo takes any array as a
 //     snapshot, so a GraphQL failure that returned an empty PR index used to
@@ -25,6 +25,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { RealGH } from './bootstrap.mjs';
 
 const shellSrc = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
 const runnerSrc = readFileSync(path.join(repoRoot, 'node', 'activity-crawl.mjs'), 'utf8');
@@ -302,4 +303,100 @@ test('activity-crawl supports --git-repo and activity-cache passes the checked-o
   assert.match(runner, /parseGitRepoArgs\(values\('--git-repo'\)\)/);
   assert.match(runner, /createGitClient/);
   assert.match(runner, /closeBatches/);
+});
+
+// ── Every read that fails leaves the stored entry as it was ────────────────
+//
+// One repository with one of everything the crawl reads, and one read refused at
+// a time. What the pass could not read is what it must not change.
+
+new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-checks.js'), 'utf8'))(win);
+win.GH = RealGH;
+const AT = Date.parse('2026-12-17T01:00:00Z');
+const REPO = 'mehrlander/widget';
+const refused = () => Object.assign(new Error('403'), { status: 403 });
+const oldBranch = (i) => ({ name: 'claude/old-' + i, date: '2026-06-0' + (1 + i) + 'T00:00:00Z', sha: 'old-' + i, subject: '' });
+// A small repository. `fail` names what is refused: a method, or `req` with the
+// start of the path asked for.
+const widget = (s, fail = '') => {
+  const no = (what) => { if (fail && what.startsWith(fail)) throw refused(); };
+  return { ago: () => '',
+    async commits() { return [{ sha: s.main, date: '2026-12-17T00:00:00Z', msg: 'work' }]; },
+    async pulls() { no('pulls'); return [{ number: 9, head: 'claude/pr', updatedAt: s.prAt }]; },
+    async branchPulls() { return { rows: [], reach: '' }; },
+    async branchesDatedSessions() { no('branches'); return { branches: [{ name: 'claude/pr', date: '2026-12-16T00:00:00Z', sha: 'pr', subject: '' }, ...s.old.map(oldBranch)], sessions: {}, ordered: true, capped: false }; },
+    async branches() { throw refused(); },
+    async compare(base, head) {
+      s.compared.push(head); no('compare ' + head);
+      return { ahead_by: s.ahead, behind_by: 1, total_commits: 1, commits: [], files: [{ filename: 'pages/a.html', status: 'modified', sha: 'x' }], merge_base_commit: { sha: 'base' } };
+    },
+    async get(p) { no('get ' + p); return { text: 'Reviewed 2026-12-01' }; },
+    async req(p) { no('req ' + p); return p.startsWith('commits') ? [] : { tree: [] }; } };
+};
+const CFG = { checks: [{ kind: 'content-date', path: 'a.md', pattern: 'Reviewed (\\S+)', staleAfterDays: 30 }] };
+const fresh = (x = {}) => ({ main: 'm1', prAt: 'u1', ahead: 1, old: [0, 1, 2], compared: [], ...x });
+const pass = async (s, prev, { fail = '', caps = {} } = {}) => {
+  s.compared.length = 0;
+  const got = await C.crawlRepo(REPO, { default_branch: 'main', pushed_at: '' }, AT, { makeGH: () => widget(s, fail), B: BS, checks: win.RepoChecks, cfg: CFG, prev, caps: { ...C.CAPS, ...caps } });
+  return A.buildCache(prev, { [REPO]: got }, new Date(AT).toISOString());
+};
+const entry = (cache) => cache.repos[REPO];
+
+test('a refused read of the open pull requests keeps the stored ones and their count', async () => {
+  const s = fresh(), one = await pass(s, null), two = await pass(s, one, { fail: 'pulls' });
+  assert.equal(entry(two).openPRs.length, 1);
+  assert.equal(entry(two).counts.openPRs, 1);
+});
+
+test('a refused compare of a pull request keeps what was known, and is asked again', async () => {
+  const s = fresh(), one = await pass(s, null);
+  Object.assign(s, { prAt: 'u2', ahead: 4 });
+  const two = await pass(s, one, { fail: 'compare claude/pr' });
+  const [pr] = entry(two).openPRs;
+  assert.deepEqual([pr.aheadBy, pr.paths], [1, ['pages/a.html']], 'the last answer, not an empty one');
+  const three = await pass(s, two);
+  assert.equal(entry(three).openPRs[0].aheadBy, 4, 'and not taken for the answer about the new head');
+  assert.equal('unread' in entry(three).openPRs[0], false);
+});
+
+test('a scan that fails after the branch list was read reports no counts', async () => {
+  const s = fresh(), one = await pass(s, null);
+  s.main = 'm2';
+  const two = await pass(s, one, { fail: 'req git/trees/main' });
+  assert.deepEqual(entry(two).counts, entry(one).counts, 'not zero branches');
+  assert.deepEqual(entry(two).scan.branches, entry(one).scan.branches);
+});
+
+test('a check whose read is refused keeps its fact, and a file that is gone says so', async () => {
+  const s = fresh(), one = await pass(s, null), two = await pass(s, one, { fail: 'get' });
+  assert.deepEqual(entry(two).checks, entry(one).checks);
+  assert.deepEqual(entry(one).checks[0].fact, { date: '2026-12-01' });
+  const first = await pass(s, null, { fail: 'get' });
+  assert.match(entry(first).checks[0].error, /^check errored/, 'with nothing stored it says it could not be read');
+  const gone = widget(s);
+  gone.get = async () => { throw Object.assign(new Error('404'), { status: 404 }); };
+  assert.equal(await C.checkReader(gone, 'main').text('a.md'), null);
+  gone.req = async () => ({ tree: [], truncated: true });
+  await assert.rejects(C.checkReader(gone, 'main').tree(), /cut the file list short/);
+});
+
+test('a branch the budget did not reach is still unscanned on the next pass, and is reached', async () => {
+  const s = fresh(), row = (cache, i) => entry(cache).scan.branches.find((b) => b.name === 'claude/old-' + i);
+  const one = await pass(s, null, { caps: { scanCap: 1 } });
+  assert.deepEqual([0, 1, 2].map((i) => row(one, i).state || 'read'), ['unscanned', 'unscanned', 'read'], 'the newest first');
+  assert.equal(entry(one).counts.scanned, 1, 'only what has been read');
+  const two = await pass(s, one, { caps: { scanCap: 1 } });
+  assert.ok(row(two, 1).group, 'the next one, though main has not moved');
+  assert.equal(entry(two).counts.scanned, 2);
+});
+
+test('a branch whose scan failed is stored as failed and tried again', async () => {
+  const s = fresh({ old: [0] }), row = (cache) => entry(cache).scan.branches.find((b) => b.name === 'claude/old-0');
+  const one = await pass(s, null, { fail: 'compare claude/old-0' });
+  assert.equal(row(one).state, 'error');
+  const two = await pass(s, one, { caps: { errorRetry: 0 } });
+  assert.equal(row(two).state, 'error', 'carried as failed, not as read');
+  const three = await pass(s, two);
+  assert.ok(row(three).group, 'and healed');
+  assert.notEqual(A.hashEntry(entry(one)), A.hashEntry({ ...entry(one), scan: { branches: entry(one).scan.branches.map(({ state, ...b }) => b) } }), 'the failure is worth a commit');
 });

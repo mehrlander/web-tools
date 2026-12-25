@@ -806,11 +806,11 @@
    "bundle": {
     "app": {
      "raw": 17000,
-     "gz": 4200
+     "gz": 4700
     },
     "lib": {
      "raw": 17000,
-     "gz": 4200
+     "gz": 4700
     }
    }
   },
@@ -4895,7 +4895,7 @@
    "family": "shared:both",
    "lines": 650,
    "bytes": 34000,
-   "tests": 13,
+   "tests": 15,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -5893,7 +5893,7 @@
    "family": "kits/repo-*",
    "lines": 270,
    "bytes": 12000,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 7200,
@@ -13617,26 +13617,6 @@
   {
    "from": "lib/alpineComponents/session-brief.js",
    "to": "lib/kits/user-calls.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/session-repos.js",
-   "to": "lib/kits/drag-splitter.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/session-repos.js",
-   "to": "lib/kits/linked-swiper.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/session-repos.js",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/session-repos.js",
-   "to": "lib/kits/title-tip.js",
    "kind": "loads"
   },
   {

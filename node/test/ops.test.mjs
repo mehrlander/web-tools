@@ -109,6 +109,8 @@ test('session-menu: the clipboard shapes that carry a branch all reduce to it', 
     want, 'origin/' + want, 'refs/heads/' + want, '  ' + want + '\n',
     'https://github.com/mehrlander/web-tools/tree/' + want,
     'https://github.com/mehrlander/web-tools/compare/' + want + '?expand=1',
+    'https://github.com/mehrlander/web-tools/compare/main...' + want + '?expand=1',
+    'https://github.com/mehrlander/web-tools/tree/' + want + '/lib/kits',
     'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@' + want,
     want + '\nsecond line of a caption',
   ]) {

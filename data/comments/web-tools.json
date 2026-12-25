@@ -12437,16 +12437,18 @@
 ],[],[]],
 
 ["comment",[
-"The archive's opening read runs as a job (gh-boot.js, the job ledger), so",
-"the Traffic page can say which calls it made and why. loadChats checks its",
-"guard first and then re-enters itself inside the job with IN_JOB, so the",
-"effect that calls it opens no job for an attempt it declines."
+"Each read runs as a job (gh-boot.js, the job ledger), so the Traffic page can",
+"say which calls it made and why. loadChats checks its guard first and then",
+"re-enters itself inside the job with IN_JOB, so the effect that calls it",
+"opens no job for an attempt it declines."
 ],[],[]],
 
 ["comment",[
 "The Activity view's pill classes, as estate.js's estatePill has them, so",
 "the chip rows here match the pane switch above them. Change both together."
 ],[],[]],
+
+["comment","rows drawn at first, and added as the list's end nears",[],[]],
 
 ["comment",[
 "The estate's scope (the component this one is mounted in). Held in the",
@@ -12556,11 +12558,8 @@
 ],[],[]],
 
 ["comment",[
-"The archive pane's state. It is local and the reads are on demand, unlike",
-"the three crawl caches: the shards are immutable once",
-"committed, so there is nothing to keep fresh and no crawl to schedule.",
-"What moves is the frontier, and it moves when an export lands in that",
-"repo, which is a commit rather than anything this page could trigger."
+"The archive pane's state. It is local and the reads are on demand: what",
+"moves is the frontier, when an export lands in that repo."
 ],[],[]],
 
 ["comment",[
@@ -12570,26 +12569,10 @@
 
 ["comment",[
 "the month whose read failed, which Retry asks for again",
-"Whether the opening load has been ATTEMPTED, which is not the same as",
-"whether it succeeded, and the difference is the whole reason this field",
-"exists rather than guarding on chatFrontier.",
-"",
+"Whether the opening load has been ATTEMPTED, not whether it succeeded.",
 "x-effect drives this loader, and the loader writes reactive state the",
-"effect reads (chatsBusy). That is fine while the load succeeds: the",
-"effect re-runs, sees a frontier, and stops. On FAILURE there is no",
-"frontier, so the guard passes again and the effect relaunches the load",
-"the instant its own finally sets chatsBusy back to false. Worse, the",
-"kit's failure backoff then rejects without touching the network, so the",
-"retry costs nothing and the loop spins at full speed: the main thread",
-"pegs, the loading dots stop animating, and the tab appears frozen with",
-"no request traffic to show for it. Measured on a phone against",
-"chat-histories@main before the frontier landed there, and reproduced",
-"headlessly (a Playwright click on the pill times out at 30s).",
-"",
-"The general trap, for anything else reaching for this pattern: an",
-"x-effect calling an async loader must be idempotent per ATTEMPT, not",
-"per success, or a failing load becomes an infinite loop rather than an",
-"error message."
+"effect reads (chatsBusy), so a guard on success would relaunch a failed",
+"load the instant it ended, at full speed, and freeze the page."
 ],[],[]],
 
 ["comment",[
@@ -12650,11 +12633,12 @@
 "would let a second attempt start in that window."
 ],[],[]],
 
+["comment","An export has landed since, so the months are read again too.",[],[]],
+
 ["comment",[
 "The explicit retry, which is what the attempt-once guard above owes the",
 "reader: a failure that cannot retry itself has to be retryable by hand.",
-"It clears the kit's failure backoff too, since the reader tapping Retry",
-"is a better signal than a 30-second timer."
+"It has the kit read the frontier again and drop its failure backoff."
 ],[],[]],
 
 ["comment",[
@@ -45863,6 +45847,7 @@
 "",
 "Mounted by lib/alpineComponents/estate.js as x-data=\"sessionRepos(cfg)\":",
 "  cfg.rows()          the session rows (RepoSessionsCache summaries)",
+"  cfg.state()         'reading', 'read', or 'failed', which the view above says",
 "  cfg.key()           changes when the rows or the repo marks do",
 "  cfg.mark(repo, o)   a repo's mark, as estate's repoMarkHtml draws it",
 "  cfg.item()          the repo the shell's address names, '' for All repos",
@@ -45886,6 +45871,11 @@
 
 ["comment","Sessions naming no repo, by the assistant that ran them.",[],[]],
 
+["comment",[
+"As session-brief.js sessionBranches leaves them out: a default branch,",
+"or a checkout on none."
+],[],[]],
+
 ["comment","One branch worked in two sessions is one branch.",[],[]],
 
 ["comment",[
@@ -45902,6 +45892,8 @@
 "The selection outlives the component, which is torn down when another",
 "tab is picked: coming back to Repos lands on the repo left."
 ],[],[]],
+
+["comment","Named here, or Alpine puts them on the shell, where they outlive the tab.",[],[]],
 
 ["comment",[
 "Fold the rows and draw, on the first pass and whenever the rows change",
@@ -59878,7 +59870,7 @@
 "What the caller supplies, none of it read off a global: `makeGH(repo, ref)`,",
 "a GH factory, so each caller owns its token; `B` and `checks`, the",
 "BranchStatus and RepoChecks kits; the repo's own",
-".web-tools.json as `cfg`; and `caps`, the five budgets the shell documents",
+".web-tools.json as `cfg`; and `caps`, the budgets the shell documents",
 "beside its constants. CAPS below is the default set, and the shell's",
 "constants are held to it by node/test/activity-crawl.test.mjs, so tuning one",
 "copy fails the suite rather than crawling CI at a different budget.",
@@ -59896,7 +59888,7 @@
 ],[],[]],
 
 ["comment",[
-"The five budgets this crawl spends, defaulted here and documented at the",
+"The budgets this crawl spends, defaulted here and documented at the",
 "shell's constants. A caller may override any of them; the runner takes",
 "these as they are, so CI and a browser crawl at the same budget."
 ],[],[]],
@@ -59918,7 +59910,9 @@
 ["comment",[
 "One tree read and one commit read per distinct path, shared across every",
 "check in the batch: several checks routinely want the same tree, and a",
-"lockstep check asks for its sources' dates one at a time."
+"lockstep check asks for its sources' dates one at a time. Null says the file",
+"or its commit is not there; a read that failed, or a tree GitHub cut short,",
+"rejects, and the check says it could not be read (RepoChecks.probe)."
 ],[],[]],
 
 ["comment",[
@@ -59937,6 +59931,10 @@
 "no calls at all."
 ],[],[]],
 
+["comment","What one compare of an open pull request's head answers, blank until one has.",[],[]],
+
+["comment","The same facts off the stored row: an optional one only where it was read.",[],[]],
+
 ["comment",[
 "One repo, one pass. `meta` is that repo's row from the account listing",
 "(pushed_at, default_branch), `now` a millisecond clock, and the return is",
@@ -59950,7 +59948,8 @@
 "(one tree read plus one commit read per distinct path, shared across the",
 "batch by checkReader) and free when not: probe() short-circuits on an",
 "empty list before touching the network, so a repo declaring nothing pays",
-"nothing for a feature only some repos use."
+"nothing for a feature only some repos use.",
+"A check whose read failed keeps the fact it had."
 ],[],[]],
 
 ["comment",[
@@ -59962,13 +59961,12 @@
 
 ["comment",[
 "The dated branch list AND the authoring session per branch, from one",
-"walk of one refs connection (gh.branchesDatedSessions). They used to be",
-"two GraphQL calls paying twice for the same pagination; the crawl's own",
-"call log put that pair at the top of the bill (2026-08-17: 79 posts,",
-"75s of request time across 22 repos). Still optional by design: a",
+"walk of one refs connection (gh.branchesDatedSessions). Optional: a",
 "failure here leaves the scan to fall back to the REST branch list and",
 "the session links blank, rather than costing the repo its row."
 ],[],[]],
+
+["comment","The open pull requests, as stored where this pass could not read them.",[],[]],
 
 ["comment",[
 "The default branch's tip, this pass and last. Every verdict below is a",
@@ -59992,19 +59990,9 @@
 ],[],[]],
 
 ["comment",[
-"`was.pages` in the gate, not just a carried field: a cache written",
-"before the field existed would otherwise keep answering \"no pages\"",
-"for every PR whose head has not moved since, which on a long-lived",
-"draft is forever. One re-compare per open PR, once, and then the",
-"gate holds again. The same trap firstDate hit, caught here rather",
-"than after a week of empty strips.",
-"`was.paths` joins the gate for the reason `was.pages` did."
-],[],[]],
-
-["comment",[
-"Carried with the pair it was read beside. A cache written before",
-"2026-08-18 has no breakdown, and the row shows its files glyph",
-"without one until the next real compare rather than showing a 0."
+"`was.pages` and `was.paths` in the gate, not just carried fields, or a",
+"row stored before they existed would answer \"none\" for as long as its",
+"head holds. `was.unread` marks facts of an older head."
 ],[],[]],
 
 ["comment",[
@@ -60034,7 +60022,8 @@
 
 ["comment",[
 "Branch scan: the same split the branches view runs (recent = date-only",
-"active; older = scanned, capped), through the shared orchestrator."
+"active; older = scanned, capped), through the shared orchestrator.",
+"`counts` stays null until all of it has been worked out."
 ],[],[]],
 
 ["comment",[
@@ -60042,12 +60031,6 @@
 "travels in the returned cache entry below. Keeping this block-local made",
 "every real deep scan throw while assembling its result, after all of its",
 "GitHub reads had already succeeded."
-],[],[]],
-
-["comment",[
-"Whether this pass actually READ the branch list. Everything below is",
-"derived from it, so a failure here means the numbers are absent rather",
-"than zero, and the difference is the whole of the guard at the bottom."
 ],[],[]],
 
 ["comment",[
@@ -60084,13 +60067,13 @@
 ["comment",[
 "An exact compare that listed the branch's own commits and found no",
 "trailer has answered: no Claude session made them. Testing only for a",
-"non-empty list let that answer fall through to the history walk's",
-"guess, which on 2026-10-07 filed #915 and #889, both agent branches",
-"with exact empty compares, under sessions whose commits reached them",
-"through main.",
+"non-empty list would let that answer fall through to the history walk's",
+"guess, a session whose commits reached the branch through main.",
 "A compare with nothing ahead (a merged branch) says nothing about who",
 "wrote the branch, so it still falls through."
 ],[],[]],
+
+["comment","Only where there is no verdict: `error` or `unscanned`.",[],[]],
 
 ["comment",[
 "Absent means unread. Landed rows drop theirs (the",
@@ -60098,21 +60081,15 @@
 ],[],[]],
 
 ["comment",[
+"EVERY FIELD BELOW IS OMITTED WHERE ITS READ FAILED, which makes mergeRepo",
+"carry the stored one; an empty list would replace it with nothing."
+],[],[]],
+
+["comment",[
 "The any-state PR per branch, and how far back that read reached. Stored",
 "beside openPRs rather than folded into it: the open rows carry the",
 "guide body and the session, and this is a lean index whose only job is",
-"to tell a branch row what became of its PR.",
-"",
-"OMITTED when the read failed, which is the scan guard below applied to",
-"the field beside it. This read is GraphQL, its failure mode was an",
-"empty `rows` array, and mergeRepo takes any array as a snapshot, so one",
-"failed call replaced a repo's whole PR index with nothing and every",
-"branch row went back to saying \"no PR\" on a cache that knew better.",
-"Omitting the pair is what makes mergeRepo carry the stored index, the",
-"same shape `counts` and `scan` already use. (`openPRs` above is the",
-"same class and is left as it is: it is REST, and blanking it would need",
-"`counts.openPRs` to learn the same distinction, which is a separate",
-"change rather than a line.)"
+"to tell a branch row what became of its PR."
 ],[],[]],
 
 ["comment",[
@@ -60123,22 +60100,8 @@
 ],[],[]],
 
 ["comment",[
-"Counts describe the branch list, so a pass that never read one has no",
-"counts to give. Omitting them entirely is what makes mergeRepo carry",
-"the stored ones; sending zeros would report an empty repo."
-],[],[]],
-
-["comment",[
-"Omitted on a quick pass, so mergeRepo carries the prior scan",
-"forward. Sending { branches: [] } here would silently delete every",
-"content verdict the estate has, which is the trap this guards.",
+"A quick pass ran no scan, so it sends none either.",
 "",
-"IT GUARDED ONLY HALF THE TRAP UNTIL 2026-08-17. The quick pass was",
-"handled; a DEEP pass whose branch read failed still wrote",
-"`{ branches: [] }` over the stored rows, because the try/catch above",
-"leaves `branches` empty and carries on. Three repos were emptied that",
-"way in one run (home 89 rows, web-tools-private 25, fn-data 22) while",
-"the crawl reported success. `listOk` is the missing half.",
 "`mainSha` is what makes the next pass able to skip: it names the default",
 "branch this scan judged against, the other half of the pair (with",
 "each row's own `sha`) that decides whether a verdict can have moved.",
@@ -64608,7 +64571,11 @@
 "the rewrite 404s on compare and falls back to a 50-commit read plus a",
 "second compare: three calls to re-derive a verdict about dead history,",
 "times thirty branches, on every crawl. Those rows say `noBase` and the",
-"reader can see it; the row is refreshed the moment the branch itself moves."
+"reader can see it; the row is refreshed the moment the branch itself moves.",
+"",
+"A stored row is an answer only where a scan gave one: a verdict, or an",
+"error. A row the budget never reached has neither, nor has one listed while",
+"its branch was recent."
 ],[],[]],
 
 ["comment",[
@@ -65324,10 +65291,9 @@
 ],[],[]],
 
 ["comment",[
-"Drop the failure backoff so an explicit retry is not told to wait. Only the",
-"failures are cleared: a successfully read shard is immutable, so there is",
-"never a reason to re-fetch one, and clearing those too would turn a retry",
-"of one bad read into a reload of everything already on screen."
+"Drop the failure backoff so an explicit retry is not told to wait. With a",
+"repo, its frontier is read again too, from GitHub and not the browser's",
+"cache, and where that has moved its months go with it (loadFrontier)."
 ],[],[]]
 ]],
 ["lib/kits/chat-render.js",[
@@ -91891,9 +91857,8 @@
 "           computed once on the crawl and stored whole, so the per-repo",
 "           branches view renders from the cache instead of re-scanning.",
 "",
-"Pure builders live here so they can be unit-tested; the network crawl and the",
-"throttle that drive them live in the app (refreshActivityCache),",
-"exactly as repo-config-cache.js splits pure fold from shell crawl. Attaches to",
+"Pure builders live here; one repository's reads are kits/activity-crawl.js,",
+"run by the app (refreshActivityCache) and by node/activity-crawl.mjs. Attaches to",
 "window.RepoActivityCache, loaded via gh.load('kits/repo-activity-cache.js')."
 ],[],[]],
 
@@ -92022,7 +91987,7 @@
 
 ["comment",[
 "Union two commit lists by sha, newest-first (ISO date string sort), capped.",
-"Prior first so a re-seen sha keeps its earliest-recorded fields."
+"A re-seen sha takes its fresh fields."
 ],[],[]],
 
 ["comment",[
@@ -92660,26 +92625,20 @@
 "folds them into one small cache file (state/sessions.json) that the estate's",
 "Sessions view renders.",
 "",
-"It exists for the same reason state/activity.json does, only more sharply. The",
-"store is 4.6 MB across 40 records and grows by about six records a day, and a",
-"single record runs to half a megabyte because it carries every tool call. No",
-"view can read that on open. Measured on the first live crawl (2026-08-05, 42",
-"records): the whole cache is 135 KB, about 1 KB a row, so it is smaller than",
-"the largest single record and 34x smaller than the store. The full record is",
-"fetched only when a reader opens one.",
+"A single record runs to half a megabyte or more, because it carries every tool",
+"call, so no view can read the store on open; a row here is a few kilobytes.",
+"The full record is fetched only when a reader opens one.",
 "",
 "The crawl is incremental in a way the config and activity crawls cannot be: a",
 "published record is addressed by a git blob sha, so a crawl re-summarizes only",
 "the records whose sha moved. In steady state that is the day's handful plus the",
 "live session's own record, which rewrites on every Stop.",
 "",
-"Three rollups ride the cache, all folded from the rows so a reader pays for",
-"none: `attention` (the busiest files across sessions, the Sessions pane's",
-"panel), `docAttention` (the same fold over the docs/ slice, which the Map",
-"view's Docs tab renders as each document's readership), and",
-"`startupAttention` (what was in context before the conversation began,",
-"which is presence rather than access and is folded separately for that",
-"reason: the two must never be summed).",
+"Four rollups ride the cache, all folded from the rows so a reader pays for",
+"none: `attention` (the busiest files across sessions), `docAttention` (the",
+"same fold over documents), `skillAttention` (over skill calls), and",
+"`startupAttention` (what was in context before the conversation began, which",
+"is presence rather than access: the two must never be summed).",
 "",
 "The fold takes a SECOND input beside the records: a dated export of the",
 "claude.ai/code sidebar, which is the only place a session's real title exists",
@@ -92687,10 +92646,10 @@
 "export\" below, and web-tools-private sessions/README.md for why a record can",
 "never carry one itself.",
 "",
-"Pure builders live here so they can be unit-tested; the network crawl and the",
-"throttle that drive them live in the app (refreshSessionsCache),",
-"exactly as repo-activity-cache.js splits pure fold from shell crawl. Attaches",
-"to window.RepoSessionsCache, loaded via gh.load('kits/repo-sessions-cache.js')."
+"Pure builders live here; the crawl that reads the records is",
+"kits/sessions-crawl.js, run by the app (refreshSessionsCache) and by",
+"node/sessions-crawl.mjs. Attaches to window.RepoSessionsCache, loaded via",
+"gh.load('kits/repo-sessions-cache.js')."
 ],[],["web-tools-private/sessions/README.md","sessions/README.md"]],
 
 ["comment",[
@@ -107101,7 +107060,8 @@
 "           ERROR result included, so a caller can draw the menu without",
 "           testing anything first.",
 "  state    'on-session' | 'session-link' | 'on-branch' | 'no-session' |",
-"           'other-agent' | 'no-branch' | 'empty' | 'error'",
+"           'other-agent' | 'no-branch' | 'on-reply' | 'reply-guess' |",
+"           'no-reply' | 'reply-error' | 'empty' | 'error'",
 "",
 "THE MENU LIVES HERE, NOT ON THE PHONE. Choose-Claude is a shell: call the op,",
 "draw `menu`, look the chosen row up in `urls` and either open it or run it by",
@@ -107226,6 +107186,8 @@
 "link was read as that session (measured 2026-10-23 on the store)."
 ],[],[]],
 
+["comment","A compare address names the base first: `main...claude/x`.",[],[]],
+
 ["comment",[
 "The same first line, read for a claude.ai session id: the address the",
 "harness prints (`https://claude.ai/code/session_01…`, with or without its",
@@ -107284,6 +107246,8 @@
 "error's name; none can throw out of here."
 ],[],[]],
 
+["comment","GH.ago (lib/gh-fetch.js) without its \"ago\", rounding down as it does.",[],[]],
+
 ["comment",[
 "The title names the branch by its slug: `claude/` says nothing a reader",
 "needs and the six-character suffix is there for uniqueness, not reading."
@@ -107297,10 +107261,9 @@
 ],[],[]],
 
 ["comment",[
-"An entry is [id, ended, ask]; the payload is built for this menu and holds",
-"nothing else, so nothing here filters, sorts, or reshapes. Whatever a row",
-"needs to say is already in the three fields, and `recent` already arrives",
-"newest first. lib/kits/repo-sessions-cache.js buildMenuIndex() is the",
+"An entry is [id, ended, ask, claude.ai id], and in `recent` a fifth field",
+"names the branch; the payload is built for this menu, so nothing here",
+"filters, sorts, or reshapes, and `recent` already arrives newest first. lib/kits/repo-sessions-cache.js buildMenuIndex() is the",
 "builder, and node/test/repo-sessions-cache.test.mjs holds the shape.",
 "THE BRANCH SLUG LEADS, NOT THE ASK. A menu of ten rows reading \"2h\" and 56",
 "characters of a dictated opening sentence is ten rows a reader cannot tell",
@@ -107350,6 +107313,8 @@
 "or a link's address rides along glued to the word before it."
 ],[],[]],
 
+["comment","A tree address may go on past the branch into a folder.",[],[]],
+
 ["comment",[
 "A SESSION LINK IS LOOKED UP BY ITS ID, the other way round from a branch.",
 "Field 3 of every entry is the claude.ai id, so the entry whose field 3",
@@ -107381,18 +107346,6 @@
 "it as a menu of its own, which is where a list of a dozen sessions",
 "belongs: opted into, rather than in the way of the three things a back",
 "tap is for. See `menu` below."
-],[],[]],
-
-["comment",[
-"FIELD 4 OR FIELD 3, BY ARITY, and the arity is exact rather than a",
-"sniff: a new `recent` entry has five fields and an old one has four.",
-"This op goes live the moment it merges, since Run-Op fetches it from",
-"main, while the index it reads is only rewritten when the Sessions view",
-"next runs the crawl. Without this, every recent row in that window falls",
-"back to a clipped ask, which is the exact reading 2026-09-08 removed.",
-"It is dead code once one crawl has run and can go with the next change",
-"to this function. `branches` needs no such guard: an old entry has",
-"three fields, so `mine[3]` is already undefined and no row is offered."
 ],[],[]],
 
 ["comment",[
@@ -107461,14 +107414,8 @@
 "EVERY ROW HERE OPENS AN https PAGE except the verbs, which are bare",
 "shortcut names: Choose-Claude runs a row it cannot find in `urls` by name.",
 "",
-"**Wrong 2026-09-08 → the reason above:** this read that opening a",
-"`shortcuts://` link from inside a running shortcut \"appears nowhere in",
-"fifteen library dumps.\" The search behind that claim read 45 documents of",
-"613, because a dump is `.wflow` binary plists inside a zip and the scan",
-"skipped them. Read properly, 12 workflows both carry a run-shortcut URL and",
-"open a URL. The route is attested. The rows stay as they are because the",
-"name arm is the one THIS chain's dispatch exercises, which is a preference,",
-"not a prohibition; a `shortcuts://` row is available when one is wanted.",
+"A `shortcuts://` row would work too; none is needed.",
+"",
 "THE CONVERSATION LEADS, AND THE PAGE ABOUT IT COMES SECOND. Every row here",
 "used to open a Web Tools page, so reaching the session you had just copied",
 "a branch for cost a menu, a page load and a second tap on that page's own",
@@ -122648,9 +122595,9 @@
 "  * ONE crawler. The point of the extraction is that CI and the page run the",
 "    same code, so a test that only exercised the kit would pass while a copy",
 "    of it sat in the shell.",
-"  * ONE budget. The shell documents the five caps beside its constants and",
+"  * ONE budget. The shell documents the caps beside its constants and",
 "    passes them in; the kit defaults to the same numbers for the runner. Two",
-"    copies of five numbers drift silently, and the drift shows up as CI",
+"    copies drift silently, and the drift shows up as CI",
 "    scanning a different slice of branches than the app does.",
 "  * A FAILED READ CARRIES, never blanks. mergeRepo takes any array as a",
 "    snapshot, so a GraphQL failure that returned an empty PR index used to",
@@ -122707,6 +122654,18 @@
 "Older rows get paths from the scan's compare, open PR heads from theirs, and",
 "a recent branch without a PR from a compare of its own that is carried while",
 "its tip holds. A merged branch is skipped."
+],[],[]],
+
+["comment",[
+"── Every read that fails leaves the stored entry as it was ────────────────",
+"",
+"One repository with one of everything the crawl reads, and one read refused at",
+"a time. What the pass could not read is what it must not change."
+],[],[]],
+
+["comment",[
+"A small repository. `fail` names what is refused: a method, or `req` with the",
+"start of the path asked for."
 ],[],[]]
 ]],
 ["node/test/activity-session-search-browser.mjs",[
@@ -154808,7 +154767,11 @@
 "repo's own total beside them; a companion sits nearer the hub the larger",
 "the share of the hub's sessions it was in, and the nearest and largest",
 "leads from twelve o'clock. A repo's sessions per day are counted over the",
-"span of every session's days."
+"span of every session's days.",
+"",
+"The tab itself is mounted twice at the end, since it is torn down when another",
+"tab is picked: what it keeps is its own, and a store that could not be read is",
+"not one still being drawn."
 ],[],[]],
 
 ["comment","Results come from the jsdom realm; copied out so deepEqual compares values.",[],[]]

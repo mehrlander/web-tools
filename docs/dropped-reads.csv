@@ -49,7 +49,7 @@ lib/gh-api.js,1
 lib/gh-boot.js,2
 lib/gh-fetch.js,1
 lib/gh-transfer.js,1
-lib/kits/activity-crawl.js,10
+lib/kits/activity-crawl.js,7
 lib/kits/annotate.js,1
 lib/kits/call-answer.js,1
 lib/kits/content-index.js,1

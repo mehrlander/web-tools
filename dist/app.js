@@ -3767,15 +3767,17 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
   const CHATS_REPO = 'mehrlander/chat-histories';\n\
-\n\
+ \n\
 \n\
  \n\
- \n\
+\n\
   const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   const IN_JOB = Symbol('in a job');\n\
  \n\
 \n\
   const estatePill = 'shrink-0 flex items-center gap-1.5 rounded-full px-2.5 py-1.5 max-sm:px-2 max-sm:py-0.5 text-sm font-medium';\n\
+\n\
+  const ROWS = 60;\n\
 \n\
   Alpine.data('chatsView', function() {\n\
  \n\
@@ -3784,7 +3786,7 @@ document.addEventListener('alpine:init', function() {\n\
     let host = null;\n\
 \n\
     return {\n\
-      description: 'The Chats view: the chat archive read one month at a time, with a frontier banner, provider and hand chips, and a hop to the Files view\\'s Chats lane for the whole archive',\n\
+      description: 'The Chats view: the chat archive read one month at a time, with a frontier banner, provider and hand chips, and a hop to the search panel for the whole archive',\n\
 \n\
       template: `\n\
         <div x-effect=\"tab === 'chats' && authed && loadChats()\">\n\
@@ -3920,7 +3922,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           <div x-show=\"authed && chatRows.length\" class=\"flex flex-col gap-2\"\n\
                data-pattern=\"list\" data-part=\"list\">\n\
-            <template x-for=\"row in visibleChatRows\" :key=\"row.url\">\n\
+            <template x-for=\"row in visibleChatRows.slice(0, chatShown)\" :key=\"row.url\">\n\
               <div class=\"rounded-lg border border-base-300 bg-base-100 px-3 py-2\" data-part=\"item\">\n\
                 <div class=\"flex items-center gap-x-2 min-w-0 max-sm:flex-wrap\">\n\
                   <span class=\"flex shrink-0\" role=\"img\" :aria-label=\"chatLabel(row.provider)\" :data-title-tip=\"chatLabel(row.provider)\"\n\
@@ -3958,6 +3960,8 @@ document.addEventListener('alpine:init', function() {\n\
             </template>\n\
           </div>\n\
 \n\
+          <div x-ref=\"chatEnd\" data-chat-end></div>\n\
+\n\
 \n\
 \n\
 \n\
@@ -3987,7 +3991,15 @@ document.addEventListener('alpine:init', function() {\n\
         host = Alpine.$data(this.$el.parentElement);\n\
         host?.attachChats?.(this);\n\
         this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        this.$nextTick(() => {\n\
+          if (!this.$el.isConnected) return;\n\
+          Alpine.initTree(this.$el);\n\
+          if (!window.IntersectionObserver) { this.chatShown = Infinity; return; }\n\
+          this._end = new window.IntersectionObserver((es) => {\n\
+            if (es.some((e) => e.isIntersecting) && this.chatShown < this.visibleChatRows.length) this.chatShown += ROWS;\n\
+          }, { rootMargin: '800px' });\n\
+          this._end.observe(this.$refs.chatEnd);\n\
+        });\n\
 \n\
 \n\
 \n\
@@ -4004,17 +4016,16 @@ document.addEventListener('alpine:init', function() {\n\
         window.ViewDeclarations?.declare?.('chats', { refresh: [{\n\
           label: 'Read the archive again', kind: 're-read', run: () => this.retryChats() }] });\n\
       },\n\
-      destroy(){ window.ViewDeclarations?.forget('chats', 'Read the archive again'); },\n\
+      destroy(){ this._end?.disconnect(); window.ViewDeclarations?.forget('chats', 'Read the archive again'); },\n\
 \n\
  \n\
  \n\
       clearChatChips(){ this.chatProvider = ''; this.chatTag = ''; this.chatHandOnly = false; },\n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
+      chatShown: ROWS,\n\
+      _end: null,\n\
       chatFrontier: null,\n\
       chatLoadedMonths: [],\n\
       chatRowsByMonth: {},\n\
@@ -4025,25 +4036,9 @@ document.addEventListener('alpine:init', function() {\n\
       chatsErr: '',\n\
       chatsFailedMonth: '',\n\
  \n\
- \n\
- \n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
       chatsTried: false,\n\
 \n\
       chatsRepo(){ return window.__app?.CHATS_REPO || CHATS_REPO; },\n\
@@ -4144,7 +4139,10 @@ document.addEventListener('alpine:init', function() {\n\
         try {\n\
           if (!window.chatArchive) await window.gh.load('kits/chat-archive.js');\n\
           const repo = this.chatsRepo(), token = window.TOKEN;\n\
+          const had = this.chatFrontier && JSON.stringify(this.chatFrontier);\n\
           this.chatFrontier = await window.chatArchive.loadFrontier({ repo, token });\n\
+ \n\
+          if (had && had !== JSON.stringify(this.chatFrontier)) { this.chatLoadedMonths = []; this.chatRowsByMonth = {}; }\n\
           await this._loadChatMonth(this.chatsFailedMonth || this.chatMonths[0]);\n\
         } catch(e){\n\
           this.chatsErr = e?.message || String(e);\n\
@@ -4152,16 +4150,16 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
  \n\
  \n\
- \n\
 \n\
       async retryChats(){\n\
         this.chatsTried = false;\n\
         this.chatsErr = '';\n\
-        window.chatArchive?.forget?.();\n\
+        window.chatArchive?.forget?.(this.chatsRepo());\n\
         await this.loadChats('tap');\n\
       },\n\
-      async loadMoreChats(){\n\
+      async loadMoreChats(job){\n\
         if (this.chatsBusy || !this.chatMoreAvailable) return;\n\
+        if (job !== IN_JOB) return asJob('Chats: earlier month', 'tap', () => this.loadMoreChats(IN_JOB));\n\
         this.chatsBusy = true;\n\
         this.chatsErr = '';\n\
         window.chatArchive?.forget?.();\n\
@@ -14655,6 +14653,7 @@ ${panel ? '' : `\n\
         const self = this;\n\
         return {\n\
           rows: () => self.sessionLaunched ? self.allSessionRows.filter(r => self.passesLaunched(r)) : self.allSessionRows,\n\
+          state: () => self.sessionsLoading || !('sessions' in self.cacheSha_) ? 'reading' : self.sessionsReadError ? 'failed' : 'read',\n\
           key: () => [rowsRev(self.sessionRows_), Object.keys(self.markSvgs).length, (self.entries || []).length,\n\
                       (window.__app?.estateRepos || []).length, self.sessionLaunched].join(':'),\n\
           mark: (repo, o) => self.repoMarkHtml(repo, o),\n\
@@ -78890,6 +78889,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
+ \n\
 \n\
 \n\
 \n\
@@ -78923,8 +78923,9 @@ document.addEventListener('alpine:init', function() {\n\
         const repo = bare(x.name);\n\
         if (!repo) continue;\n\
         names.add(repo);\n\
-        const branch = x.branch && x.branch !== 'main' ? x.branch : '';\n\
-        if (branch && !seen.has(repo + '\\n' + branch)) seen.add(repo + '\\n' + branch);\n\
+\n\
+\n\
+        if (x.branch && !/^(main|master|HEAD)$/.test(x.branch)) seen.add(repo + '\\n' + x.branch);\n\
       }\n\
       if (!names.size) { const who = r.assistant || 'claude'; none[who] = (none[who] || 0) + 1; continue; }\n\
       total++;\n\
@@ -78982,7 +78983,7 @@ document.addEventListener('alpine:init', function() {\n\
   function span(first, last) {\n\
     const out = [];\n\
     if (!first || !last) return out;\n\
-    for (let t = Date.parse(first + 'T00:00:00Z'), end = Date.parse(last + 'T00:00:00Z'); t <= end && out.length < 400; t += 864e5)\n\
+    for (let t = Date.parse(first + 'T00:00:00Z'), end = Date.parse(last + 'T00:00:00Z'); t <= end; t += 864e5)\n\
       out.push(new Date(t).toISOString().slice(0, 10));\n\
     return out;\n\
   }\n\
@@ -79000,11 +79001,13 @@ document.addEventListener('alpine:init', function() {\n\
     cfg,\n\
     loading: true, sel: '', rowCount: 0, m: { all: { with: [] }, repos: [], none: {} },\n\
 \n\
+    _swiper: null, _deck: null, _lit: '',\n\
+\n\
     template: `\n\
-      <div x-show=\"loading || !rowCount\" class=\"flex items-center gap-2 py-3 text-base text-base-content/70\">\n\
+      <div x-show=\"loading || (!rowCount && cfg.state() === 'reading')\" class=\"flex items-center gap-2 py-3 text-base text-base-content/70\">\n\
         <span class=\"loading loading-spinner loading-sm\"></span> Drawing repos\n\
       </div>\n\
-      <p x-show=\"!loading && rowCount && !m.repos.length\" class=\"text-base text-base-content/60\">No session in this store names a repo.</p>\n\
+      <p x-show=\"!loading && !m.repos.length && (rowCount || cfg.state() === 'read')\" class=\"text-base text-base-content/60\">No session in this store names a repo.</p>\n\
       <div x-show=\"!loading && m.repos.length\" class=\"flex min-h-0 flex-1 flex-col\">\n\
         <div x-ref=\"root\">\n\
           <div x-ref=\"list\" role=\"listbox\" aria-label=\"Repos the sessions worked in\" data-part=\"list\"></div>\n\
@@ -79032,13 +79035,12 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     async start() {\n\
       try {\n\
-        if (!window.TitleTip) await gh.load('kits/title-tip.js');\n\
-        if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
-        if (!window.dragSplitter) await gh.load('kits/drag-splitter.js');\n\
-        if (!window.linkedSwiper) await gh.load('kits/linked-swiper.js');\n\
-      } finally {\n\
-        this.loading = false;\n\
+        for (const kit of ['title-tip', 'swipe-deck', 'drag-splitter', 'linked-swiper']) await gh.load('kits/' + kit + '.js');\n\
+      } catch (e) {\n\
+        window.__note?.(e, { where: 'the Repos tab', why: 'The repos are not drawn' });\n\
       }\n\
+      this.loading = false;\n\
+      if (!window.linkedSwiper) return;\n\
       this.rebuild();\n\
     },\n\
     get ids() { return [ALL, ...this.m.repos.map(e => e.name)]; },\n\
@@ -108239,7 +108241,7 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
+\n\
  \n\
  \n\
  \n\
@@ -108274,18 +108276,21 @@ return (async () => {\n\
  \n\
  \n\
 \n\
+ \n\
+\n\
   function checkReader(gh, ref) {\n\
     let treeP = null;\n\
     const dates = new Map();\n\
     return {\n\
-      text: async p => { try { return (await gh.get(p)).text; } catch { return null; } },\n\
-      tree: () => (treeP ||= gh.req(`git/trees/${encodeURIComponent(ref || 'main')}?recursive=1`)\n\
-        .then(t => (t?.tree || []).filter(e => e.type === 'blob').map(e => ({ path: e.path })))\n\
-        .catch(() => null)),\n\
+      text: async p => (await window.GH.found(gh.get(p)))?.text ?? null,\n\
+      tree: () => (treeP ||= gh.req(`git/trees/${encodeURIComponent(ref || 'main')}?recursive=1`).then(t => {\n\
+        if (t?.truncated) throw new Error('GitHub cut the file list short');\n\
+        return (t?.tree || []).filter(e => e.type === 'blob').map(e => ({ path: e.path }));\n\
+      })),\n\
       lastCommitDate: p => {\n\
         if (!dates.has(p)) dates.set(p, gh\n\
           .req(`commits?sha=${encodeURIComponent(ref || 'main')}&path=${encodeURIComponent(p)}&per_page=1`)\n\
-          .then(cs => cs?.[0]?.commit?.author?.date || null).catch(() => null));\n\
+          .then(cs => cs?.[0]?.commit?.author?.date || null));\n\
         return dates.get(p);\n\
       },\n\
     };\n\
@@ -108314,6 +108319,15 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+  const COMPARED = { aheadBy: null, behindBy: null, firstDate: '', stats: null, pages: [] };\n\
+\n\
+  function compared(was) {\n\
+    const out = { ...COMPARED };\n\
+    for (const k of [...Object.keys(COMPARED), 'paths', 'pathsCapped', 'sessions', 'sessionsExact']) if (was?.[k] != null) out[k] = was[k];\n\
+    return out;\n\
+  }\n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -108321,17 +108335,20 @@ return (async () => {\n\
   async function crawlRepo(repo, meta, now, { makeGH, B, checks, cfg, deep = true, prev = null, caps = CAPS } = {}) {\n\
     const def = meta?.default_branch || 'main';\n\
     const g = makeGH(repo, def);\n\
+    const stored = prev?.repos?.[repo];\n\
  \n\
 \n\
  \n\
 \n\
 \n\
+ \n\
+    const factOf = new Map((stored?.checks || []).map(c => [JSON.stringify(c.check), c]));\n\
     const checkFacts = (Array.isArray(cfg?.checks) && cfg.checks.length && checks)\n\
-      ? await checks.probe(cfg.checks, checkReader(g, def)).catch(() => [])\n\
+      ? (await checks.probe(cfg.checks, checkReader(g, def))).map(c => (c.unread && factOf.get(JSON.stringify(c.check))) || c)\n\
       : [];\n\
     const [recentCommits, openPRs, branchPulls, branchWalk] = await Promise.all([\n\
       g.commits(caps.recentCommits).catch(() => []),\n\
-      g.pulls('open', 30).catch(() => []),\n\
+      g.pulls('open', 30).catch(() => null),\n\
  \n\
  \n\
  \n\
@@ -108339,14 +108356,13 @@ return (async () => {\n\
       g.branchPulls(caps.prReach).catch(() => null),\n\
  \n\
  \n\
-\n\
-\n\
-\n\
  \n\
 \n\
       g.branchesDatedSessions().catch(() => null),\n\
     ]);\n\
     const branchSessions = branchWalk?.sessions || {};\n\
+ \n\
+    const pulls = openPRs || stored?.openPRs || [];\n\
  \n\
  \n\
  \n\
@@ -108354,7 +108370,7 @@ return (async () => {\n\
  \n\
     const head = (commits) => window.RepoActivityCache?.contentHead?.(commits) || commits?.[0]?.sha || '';\n\
     const mainSha = head(recentCommits);\n\
-    const prevMainSha = head(prev?.repos?.[repo]?.recentCommits);\n\
+    const prevMainSha = head(stored?.recentCommits);\n\
  \n\
 \n\
 \n\
@@ -108366,31 +108382,20 @@ return (async () => {\n\
 \n\
 \n\
     {\n\
-      const priorPR = new Map((prev?.repos?.[repo]?.openPRs || []).map(r => [r.number, r]));\n\
+      const priorPR = new Map((stored?.openPRs || []).map(r => [r.number, r]));\n\
+      const queue = openPRs || [];\n\
       const mainHeld = prevMainSha && mainSha && prevMainSha === mainSha;\n\
       let pi = 0;\n\
       const prAheadBehind = async () => {\n\
-        while (pi < openPRs.length){\n\
-          const p = openPRs[pi++];\n\
+        while (pi < queue.length){\n\
+          const p = queue[pi++];\n\
           if (!p.head) continue;\n\
           const was = priorPR.get(p.number);\n\
- \n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
-          if (mainHeld && was && was.updatedAt === p.updatedAt && was.aheadBy != null && was.pages && Array.isArray(was.paths)) {\n\
-            p.aheadBy = was.aheadBy; p.behindBy = was.behindBy;\n\
-            p.firstDate = was.firstDate || '';\n\
-\n\
-\n\
-\n\
-            p.stats = was.stats ?? null;\n\
-            p.pages = was.pages || [];\n\
-            p.paths = was.paths; p.pathsCapped = !!was.pathsCapped;\n\
-            if (was.sessions) { p.sessions = was.sessions; p.sessionsExact = !!was.sessionsExact; }\n\
+          if (mainHeld && was && !was.unread && was.updatedAt === p.updatedAt && was.aheadBy != null && was.pages && Array.isArray(was.paths)) {\n\
+            Object.assign(p, compared(was));\n\
             continue;\n\
           }\n\
           try {\n\
@@ -108414,31 +108419,27 @@ return (async () => {\n\
 \n\
             Object.assign(p, B.compareFields(d));\n\
           }\n\
-          catch { p.aheadBy = null; p.behindBy = null; p.firstDate = ''; p.stats = null; p.pages = []; }\n\
+          catch { Object.assign(p, compared(was), { unread: true }); }\n\
         }\n\
       };\n\
-      await Promise.all(Array.from({ length: Math.min(4, openPRs.length) }, prAheadBehind));\n\
+      await Promise.all(Array.from({ length: Math.min(4, queue.length) }, prAheadBehind));\n\
     }\n\
 \n\
  \n\
-    let branches = [], counts = { branches: 0, active: 0, landed: 0, stranded: 0, scanned: 0, older: 0, openPRs: openPRs.length };\n\
+\n\
+    let branches = [], counts = null;\n\
     let truncated = false;\n\
 \n\
 \n\
  \n\
  \n\
     let scanned = null;\n\
- \n\
- \n\
-\n\
-    let listOk = false;\n\
     try {\n\
  \n\
 \n\
  \n\
       let list = branchWalk?.branches;\n\
       if (!list) list = (await g.branches()).map(b => ({ name: b.name, date: '', ago: '', sha: b.commit?.sha || '', subject: '' }));\n\
-      listOk = true;\n\
       const dated = list.filter(b => b.name !== def)\n\
         .map(b => ({ ...b, daysAgo: b.date ? B.daysAgo(b.date, now) : Infinity }));\n\
       const recent = dated.filter(b => b.daysAgo <= B.RECENT_DAYS).sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
@@ -108447,11 +108448,11 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-      const prior = new Map((prev?.repos?.[repo]?.scan?.branches || []).map(r => [r.name, r]));\n\
+      const prior = new Map((stored?.scan?.branches || []).map(r => [r.name, r]));\n\
       scanned = deep\n\
         ? await B.scanOlder(g, { defaultRef: def, older, cap: caps.scanCap,\n\
                                    keep: caps.scanKeep, pool: 3, now,\n\
-                                   prior, mainSha, priorMainSha: prev?.repos?.[repo]?.scan?.mainSha || '',\n\
+                                   prior, mainSha, priorMainSha: stored?.scan?.mainSha || '',\n\
                                    errorRetry: caps.errorRetry })\n\
         : { truncated: false, rows: [] };\n\
       truncated = scanned.truncated;\n\
@@ -108465,7 +108466,7 @@ return (async () => {\n\
  \n\
       const pathsFor = new Map();\n\
       if (deep && B.changedPaths) {\n\
-        for (const p of openPRs) if (p.head && Array.isArray(p.paths)) pathsFor.set(p.head, { paths: p.paths, pathsCapped: !!p.pathsCapped });\n\
+        for (const p of pulls) if (p.head && Array.isArray(p.paths)) pathsFor.set(p.head, { paths: p.paths, pathsCapped: !!p.pathsCapped });\n\
         const prState = new Map((branchPulls?.rows || []).map(p => [p.head, p.state]));\n\
         const toRead = [];\n\
         for (const b of recent) {\n\
@@ -108487,12 +108488,10 @@ return (async () => {\n\
         };\n\
         await Promise.all(Array.from({ length: Math.min(3, queue.length) }, readPaths));\n\
       }\n\
-      const prByHead = Object.fromEntries(openPRs.filter(p => p.head).map(p => [p.head, p]));\n\
+      const prByHead = Object.fromEntries(pulls.filter(p => p.head).map(p => [p.head, p]));\n\
 \n\
 \n\
- \n\
 \n\
- \n\
 \n\
  \n\
 \n\
@@ -108507,6 +108506,8 @@ return (async () => {\n\
       };\n\
       const trim = b => ({ name: b.name, date: b.date || '', firstDate: b.firstDate || '',\n\
                            sha: b.sha || '', subject: b.subject || '', ago: b.ago || '',\n\
+\n\
+                           ...(b.state && b.state !== 'done' ? { state: b.state } : {}),\n\
                            group: b.group, noBase: !!b.noBase, nUnique: b.nUnique || 0, nLanded: b.nLanded || 0,\n\
                            nMissing: b.nMissing || 0, nDiffers: b.nDiffers || 0,\n\
                            missingPaths: b.missingPaths || [], stats: b.stats || null,\n\
@@ -108523,9 +108524,9 @@ return (async () => {\n\
         active: recent.length,\n\
         landed: scanned.rows.filter(r => r.group === 'landed').length,\n\
         stranded: scanned.rows.filter(r => r.group === 'stranded').length,\n\
-        scanned: scanned.rows.length,\n\
+        scanned: scanned.rows.filter(r => r.group).length,\n\
         older: older.length,\n\
-        openPRs: openPRs.length,\n\
+        openPRs: openPRs ? openPRs.length : stored?.counts?.openPRs ?? 0,\n\
       };\n\
     } catch(e){ console.warn('activity scan', repo, e?.message || e); }\n\
 \n\
@@ -108533,19 +108534,10 @@ return (async () => {\n\
       pushedAt: meta?.pushed_at || '',\n\
       defaultBranch: def,\n\
       recentCommits,\n\
-      openPRs,\n\
-\n\
-\n\
  \n\
  \n\
+      ...(openPRs ? { openPRs } : {}),\n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
  \n\
  \n\
@@ -108554,21 +108546,10 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-      ...(deep && listOk && scanned ? {} : { partial: true }),\n\
-\n\
-\n\
-\n\
-      ...(listOk ? { counts } : {}),\n\
- \n\
- \n\
+      ...(deep && counts ? {} : { partial: true }),\n\
+      ...(counts ? { counts } : {}),\n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -108578,7 +108559,7 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-      ...(deep && listOk && scanned ? { scan: { scannedAt: new Date(now).toISOString(), cap: caps.scanCap,\n\
+      ...(deep && counts ? { scan: { scannedAt: new Date(now).toISOString(), cap: caps.scanCap,\n\
                              keep: caps.scanKeep,\n\
                              mainSha,\n\
                              scanned: counts.scanned, older: counts.older, truncated,\n\
@@ -110115,9 +110096,14 @@ return (async () => {\n\
 \n\
 \n\
 \n\
+\n\
+ \n\
+ \n\
+\n\
+  const answered = (row) => !!row?.sha && (row.state === 'error' || (!!row.group && row.group !== 'active'));\n\
   function needsScan(b, prior, mainMoved){\n\
     const row = prior.get(b.name);\n\
-    if (!row || !row.sha || !b.sha) return true;\n\
+    if (!answered(row) || !b.sha) return true;\n\
     if (row.sha !== b.sha) return true;\n\
     if (row.noBase || row.state === 'error') return false;\n\
     return mainMoved;\n\
@@ -110165,7 +110151,7 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-    if (!row || !row.sha) return 0;\n\
+    if (!answered(row)) return 0;\n\
     if (row.sha !== b.sha) return 1;\n\
     return 2;\n\
   }\n\
@@ -110210,8 +110196,8 @@ return (async () => {\n\
  \n\
 \n\
  \n\
-          rows[idx] = was\n\
-            ? { ...was, ...b, state: 'done', carried: true }\n\
+          rows[idx] = answered(was)\n\
+            ? { ...was, ...b, state: was.state === 'error' ? 'error' : 'done', carried: true }\n\
             : { ...b, state: 'unscanned' };\n\
           onRow(rows[idx]);\n\
           continue;\n\
@@ -111344,9 +111330,9 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-  async function readJson(gh, path) {\n\
+  async function readJson(gh, path, opts) {\n\
     let text;\n\
-    try { ({ text } = await gh.get(path)); }\n\
+    try { ({ text } = await gh.get(path, opts)); }\n\
     catch (e) { if (e?.status === 404) return null; throw e; }\n\
     return JSON.parse(text);\n\
   }\n\
@@ -111372,7 +111358,7 @@ return (async () => {\n\
     if (frontiers[repo]) return frontiers[repo];\n\
     return dedupe('frontier:' + repo, async () => {\n\
       const gh = new window.GH({ token, repo, ...(ref ? { ref } : {}) });\n\
-      const data = await readJson(gh, FRONTIER_PATH);\n\
+      const data = await readJson(gh, FRONTIER_PATH, repo in stale ? window.GH.FRESH : undefined);\n\
  \n\
  \n\
  \n\
@@ -111381,6 +111367,10 @@ return (async () => {\n\
           repo + '@' + (gh.readRef?.(FRONTIER_PATH) || gh.ref) + ' has no ' + FRONTIER_PATH\n\
           + '. It is generated by tools/catalog_coverage.py in that repo.');\n\
       }\n\
+      if (repo in stale && stale[repo] !== JSON.stringify(data)) {\n\
+        for (const k of Object.keys(months)) if (k.startsWith(repo + ':')) delete months[k];\n\
+      }\n\
+      delete stale[repo];\n\
       frontiers[repo] = data;\n\
       return data;\n\
     });\n\
@@ -111408,9 +111398,10 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
-  function forget() {\n\
+  const stale = {};\n\
+  function forget(repo) {\n\
     for (const k of Object.keys(failedAt)) delete failedAt[k];\n\
+    if (repo && frontiers[repo]) { stale[repo] = JSON.stringify(frontiers[repo]); delete frontiers[repo]; }\n\
   }\n\
 \n\
   window.chatArchive = {\n\
@@ -162743,7 +162734,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
 (() => {\n\
   const CACHE_PATH = 'state/activity.json';\n\
   const COMMIT_CAP = 30;\n\
@@ -162819,7 +162809,8 @@ ${body.outerHTML}\n\
 \n\
       scan: (entry.scan?.branches || []).map(b => [b.name, b.sha, b.group, b.aheadBy ?? '',\n\
                                                        b.firstDate || '', (b.sessions || []).join(',') || b.session || '',\n\
-                                                       (b.pages || []).join(','), pathsKey(b)]),\n\
+                                                       (b.pages || []).join(','), pathsKey(b),\n\
+                                                       ...(b.state ? [b.state] : [])]),\n\
 \n\
 \n\
  \n\
@@ -162828,10 +162819,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
       checks: (entry.checks || []).map(c => [\n\
-        c.check?.label || '', c.check?.kind || '', c.check?.path || '',\n\
-        c.check?.staleAfterDays ?? '', c.check?.staleOver ?? '',\n\
-        (c.check?.sources || []).join(','),\n\
-        c.error || '', JSON.stringify(c.fact || null),\n\
+        JSON.stringify(c.check || null), c.error || '', JSON.stringify(c.fact || null),\n\
       ]),\n\
     };\n\
   }\n\
@@ -162893,7 +162881,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
-\n\
+ \n\
   function mergeCommits(prev, fresh, cap = COMMIT_CAP) {\n\
     const seen = new Set();\n\
     const out = [];\n\
@@ -163479,7 +163467,7 @@ ${body.outerHTML}\n\
     if (!list.length) return [];\n\
     return Promise.all(list.map(c =>\n\
       probeOne(c, reader).catch(e => ({\n\
-        check: c || {}, fact: null, error: `check errored: ${e && e.message || e}`,\n\
+        check: c || {}, fact: null, unread: true, error: `check errored: ${e && e.message || e}`,\n\
       }))\n\
     ));\n\
   }\n\
@@ -163903,12 +163891,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
-\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -163921,8 +163905,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -163933,7 +163915,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 (() => {\n\
   const CACHE_PATH = 'state/sessions.json';\n\
   const ROW_CAP = 400;\n\
