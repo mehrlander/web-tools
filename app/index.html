@@ -122,10 +122,14 @@
     else window.__authFailPending ||= info;
     return true;
   });
+  // The kits the app reads. The bundle answers each load without waiting, so they are all
+  // in before Alpine, whose own files run next, calls app(): nothing else may be waited
+  // for from here down (node/test/bundle-defer.test.mjs), since a view drawn in that wait
+  // would find a kit missing and not ask again.
   // The search groups the floor panel's Search page and the finder's dropdown
   // both list, and where a retired ?view=search address lands (window.SearchGroups).
-  // First of the loads: the shell reads the address as soon as Alpine starts, which can
-  // be before the rest are in, and a floor search it cannot read is dropped.
+  // First of the loads: app() reads the address, and a floor search it cannot read is
+  // dropped.
   await gh.load('kits/search-groups.js');
   // gh-store rides in the pre-build cached but unexecuted; this load runs it
   // from the inlined cache (no network) so GH.prototype.save exists as before.
@@ -208,7 +212,6 @@
   // What waits on the owner: user calls, and the Text collection's proposed
   // edits by file, behind the Waiting view and the Docs tab's markers.
   await gh.load('kits/user-calls.js');
-  await breath();
   // What a dropped link refers to, for the floor panel's reception card
   // (window.LinkReferent; dropReferent in kits/shell-intake.js).
   await gh.load('kits/link-referent.js');
@@ -269,7 +272,6 @@
   // (window.WorkDeclarations): the Map's loaders call them synchronously from
   // their helpers, and the Research pane reads the same declarations.
   await gh.load('kits/work-declarations.js');
-  await breath();
 </script>
 <style>[x-cloak]{display:none!important}
 .no-scrollbar::-webkit-scrollbar{display:none}
@@ -1449,8 +1451,6 @@ function readAhead(){
   window.GH.job('Read what the view draws from', 'boot', () => window.GH.readEach(['configs', ...DRAWS_FROM[view] || []],
     (key) => window.StateFiles.read(reg, 'state/' + key + '.json'), { where: 'app/index.html', what: 'cache' }));
 }
-// A moment in which what has arrived is handled.
-const breath = () => new Promise(r => setTimeout(r));
 
 // The views whose rows a reader waits for (rowsUp).
 const ROW_VIEWS = ['inquiries', 'props', 'calls', 'research', 'sessions', 'branches', 'writes'];
