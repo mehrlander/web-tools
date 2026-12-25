@@ -265,6 +265,19 @@ test('signing out drops what the token read, and the copy is gone from the devic
   assert.equal(storage.has('wt:kept'), false);
 });
 
+test('signing out empties the older stores of private text too, and a new token does not', async () => {
+  // Every database a lib/ file or the app names for itself.
+  const shell = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
+  const named = ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions'].map((k) => /(?:const (?:STORE_)?DB = )'(web-tools-[\w-]+)'/.exec(read('kits/' + k + '.js'))[1]);
+  named.push(/const DB = '(web-tools-[\w-]+)', STORE = 'png'/.exec(shell)[1]);
+  const win = await page(), texts = async () => (await Promise.all(named.map(async (n) => (await win.UserCalls.shaStore(n).getMany(['s1'])).size))).join('');
+  for (const n of named) await win.UserCalls.shaStore(n).putMany([['s1', 'private']]);
+  win.ghAuth.save('ghp_second_bbbb'); await soon();
+  assert.equal(await texts(), '111111');
+  win.ghAuth.clear(); await soon();
+  assert.equal(await texts(), '000000');
+});
+
 test('another token never sees the first one\'s copy, however the token was changed', async () => {
   await visited();
   storage.set('ghToken', 'ghp_second_bbbb');   // by a page without gh-auth.js

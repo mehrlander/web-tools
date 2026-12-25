@@ -65,7 +65,7 @@
    "family": "app/index",
    "lines": 12107,
    "bytes": 728459,
-   "tests": 120,
+   "tests": 121,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -333,7 +333,7 @@
    "family": "pages:loader",
    "lines": 1431,
    "bytes": 60392,
-   "tests": 120,
+   "tests": 121,
    "boot": "loader"
   },
   {
@@ -3033,17 +3033,17 @@
    "path": "lib/gh-auth.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 274,
-   "bytes": 12485,
+   "lines": 280,
+   "bytes": 12983,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 7083,
-     "gz": 2596
+     "raw": 7362,
+     "gz": 2709
     },
     "lib": {
-     "raw": 7083,
-     "gz": 2596
+     "raw": 7362,
+     "gz": 2709
     }
    }
   },
