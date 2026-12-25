@@ -196,7 +196,7 @@ test('every row draws the same marks once: one size figure, one sessions mark, t
 });
 
 test('a held row marks what sets it apart: no size, no lone session, no critic pass; a repository where a group mixes them', () => {
-  const shown = (id, sel) => rowEl(id).querySelector(sel).style.display !== 'none';
+  const shown = (id, sel) => { const e = rowEl(id).querySelector(sel); return e.style.display !== 'none' && !e.classList.contains('invisible'); };
   assert.equal(shown('c1', '[data-docs-size]'), false, 'the size of its change alone');
   assert.equal(shown('c1', '[data-docs-sessions]'), true, 'three sessions hold it');
   assert.equal(shown('c4', '[data-docs-sessions]'), false, 'one session does');
