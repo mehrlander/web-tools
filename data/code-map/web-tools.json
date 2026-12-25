@@ -1066,8 +1066,8 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 321,
-   "bytes": 20130,
+   "lines": 339,
+   "bytes": 21692,
    "tests": 2,
    "bundle": {
     "app": {
@@ -3728,17 +3728,17 @@
    "path": "lib/kits/diagram-series.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 347,
-   "bytes": 29650,
+   "lines": 361,
+   "bytes": 32336,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 25309,
-     "gz": 7972
+     "raw": 27714,
+     "gz": 8626
     },
     "lib": {
-     "raw": 25309,
-     "gz": 7972
+     "raw": 27714,
+     "gz": 8626
     }
    }
   },

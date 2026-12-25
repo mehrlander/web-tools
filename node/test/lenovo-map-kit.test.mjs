@@ -246,3 +246,52 @@ test('a tab whose diagram names a series opens on its steps over the first one\'
   for (let i = 0; i < 4; i++) await tick(3);
   assert.deepEqual(ids().slice(-2), ['program-figure-stages-compact', 'program-figure-stages'], 'an address naming a lane opens the lanes');
 });
+
+// Series of a facts file: one part to a heading, sentences behind each part.
+const FACTS = key => ({ read: '2026-12-25', zones: [{ key: 'made', icon: 'ph-gear-six', title: 'How it is made' }, { key: 'checked', icon: 'ph-seal-check', title: 'Who checked it' }],
+  overview: { title: 'How ' + key + ' is processed', rows: [{ deck: key + '-fetch', title: 'Fetch', h: 32, svg: mark, waits: [{ label: 'to 1', icon: 'ph-arrow-u-up-left', back: true }] }] },
+  decks: [{ key: key + '-fetch', title: 'Fetch', cards: ['made', 'checked'].map(zone => ({ id: key + '-fetch-' + zone, zone, icon: 'ph-dot', title: zone === 'made' ? 'How it is made' : 'Who checked it', h: 90, svg: mark, notes: [{ head: 'Checked by', text: 'No one <yet>' }] })) }] });
+
+test('a part to each heading keeps the headings in equal columns, a loop is marked on its step, and the notes show in full screen only', () => {
+  run('lib/kits/diagram-series.js');
+  const D = window.DiagramSeries, s = FACTS('bill'), five = [500, 40, 300, 150, 90].map(h => ({ h })), zone = i => i;
+  const a = D.columns(five, 2200, 900, { zone });
+  assert.deepEqual([a.cols.length, new Set(a.ws).size], [5, 1]);
+  assert.ok(D.columns(five, 1000, 400, { zone }).cols.length < 5, 'a pane too narrow for five folds them');
+  assert.match(D.listHtml(s, true), /data-series-back/);
+  assert.doesNotMatch(D.cardHtml(s, s.decks[0], 1), /Checked by/);
+});
+
+test('a diagram with several series picks among them, holding the heading, and an address opens the series that has its part', async () => {
+  const w = makeWindow({ html: '<!doctype html><html><body></body></html>' }).window;
+  const runIn = f => new w.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
+  runIn('lib/vanilla-bundle.js'); runIn('lib/kits/csv.js');
+  const A = await startAlpine(w, ['lib/alpineComponents/diagram-map.js']), opened = [];
+  w.swipeDeck = { open: o => { opened.push(o); return { close() {}, drop() {} }; } };
+  w.__app = A.reactive({ hasToken: () => true, mapCtx: { lane: '' }, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem() {} });
+  const series = [{ label: 'Bills', file: 'b.json' }, { label: 'Notes', file: 'n.json' }, { label: 'Lost', file: 'gone.json' }];
+  const files = { ...FILES, 'b.json': JSON.stringify(FACTS('bill')), 'n.json': JSON.stringify(FACTS('note')), '.web-tools.json': JSON.stringify({ diagrams: [DIAGRAMS[0], { ...DIAGRAMS[1], series }] }) };
+  w.GH = class { async get(f) { if (!(f in files)) throw new Error('not found'); return { text: files[f] }; } };
+  w.gh = { load: async f => { if (/program\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runIn('lib/' + f); } };
+  const host = w.document.createElement('div');
+  host.innerHTML = TABS['Session processing'];
+  w.document.body.appendChild(host);
+  A.initTree(host);
+  for (let i = 0; i < 12; i++) await tick(3);
+  const on = () => [host.querySelector('[role="radio"][aria-checked="true"]')?.textContent, host.querySelector('[data-series-part][aria-selected="true"]')?.dataset.seriesPart];
+  assert.deepEqual(on(), ['Bills', 'bill-fetch-made']);
+  assert.match(host.textContent, /gone\.json did not load/, 'a series that does not load is named, and the others draw');
+  host.querySelector('[data-series-part="bill-fetch-checked"]').click();
+  await tick(3);
+  host.querySelector('[data-series-among="1"]').click();
+  await tick(3);
+  assert.deepEqual([on(), w.__app.mapCtx.lane], [['Notes', 'note-fetch-checked'], 'note-fetch-checked']);
+  assert.equal(host.querySelector('[data-series-action]'), null, 'the lanes belong to the first series');
+  host.querySelector('[data-swipe-cards]').click();
+  const slide = w.document.createElement('div');
+  opened[0].render(1, slide);
+  assert.match(slide.querySelector('[data-series-notes]').textContent, /No one <yet>/, 'notes are text');
+  w.__app.mapCtx = { lane: 'bill-fetch-made' };
+  for (let i = 0; i < 3; i++) await tick(3);
+  assert.deepEqual(on(), ['Bills', 'bill-fetch-made']);
+});
