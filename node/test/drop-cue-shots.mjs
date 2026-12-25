@@ -12,6 +12,8 @@
 // inquiries/app-link-drop-jur75f.md, question 8.
 //
 // Prints one JSON line per shot. Not part of `npm test` (needs a browser).
+//
+// test:browser: skip, takes screenshots for a reader, into a folder it is given
 
 import http from 'node:http';
 import path from 'node:path';

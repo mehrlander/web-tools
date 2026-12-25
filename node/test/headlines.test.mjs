@@ -15,7 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const win = { esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]) };
@@ -497,9 +497,9 @@ test('without a token the New page says why it is empty', async () => {
   try {
     d._savedToken = () => '';
     d.openFloor('new');
-    await d.loadPages(true); await tick(2);
+    await d.loadPages(true);
     assert.match(d.pagesError, /Save a GitHub token/);
-    assert.match(host.querySelector('[data-fab-floor-page="new"]').textContent, /Save a GitHub token/);
+    await until(() => /Save a GitHub token/.test(host.querySelector('[data-fab-floor-page="new"]').textContent), 'the reason on the page');
   } finally { host.remove(); }
 });
 
@@ -546,7 +546,7 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     const held = await plan('mehrlander/web-tools', 'docs/fab.md', 'docs/docs');
     assert.equal(held.open, 'docs');
     assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its release');
-    assert.match(held.where, /held reader/);
+    assert.match(held.where, /Activity's Props/);
     const listed = await plan('mehrlander/web-tools', 'docs/APP.md');
     assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed release or another kind does not hold it');
     assert.equal(listed.where, 'the Docs view, read only');
@@ -560,7 +560,7 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     // or the main document, above the retained panel.
     d.openFloor('new'); await tick(3);
     await d.openRecentRow({ key: 'held', repo: 'mehrlander/web-tools', branch: 'docs/docs', path: 'docs/fab.md' }, held);
-    assert.match(pushed.at(-1), /\?view=docs&item=8263d4f0-fab-new-page-search$/);
+    assert.match(pushed.at(-1), /\?view=props&item=8263d4f0-fab-new-page-search$/);
     assert.equal(restored, 1);
     assert.equal(d.bottom, 'new', 'the panel stays up on New');
     await d.openRecentRow({ key: 'listed', repo: 'mehrlander/web-tools', branch: 'main', path: 'docs/APP.md' }, listed);

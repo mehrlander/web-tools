@@ -80,7 +80,7 @@ test('a held document lists its branch, release, state, summary and both pages',
     assert.match(r.out, /docs\/docs {2}abcd1234-guide \(held, undecided\)/);
     assert.match(r.out, /The docs\/guide\.md edit\./);
     assert.match(r.out, /branch\.html#gh=o\/r@docs\/docs&base=main&file=docs\/guide\.md/);
-    assert.match(r.out, /\?view=docs&item=abcd1234-guide/);
+    assert.match(r.out, /\?view=props&item=abcd1234-guide/);
   } finally { s.done(); }
 });
 
@@ -140,7 +140,7 @@ test('a branch-free doc-release surfaces in CLI and read hook, with decision sta
   try {
     const out = s.run(['docs/guide.md']).out;
     assert.match(out, /rel1-guide \(held, decision "keep" 2026-12-12\)/);
-    assert.match(out, /\?view=docs&item=rel1-guide/);
+    assert.match(out, /\?view=props&item=rel1-guide/);
     const rows = JSON.parse(s.run(['docs/guide.md', '--json']).out);
     assert.equal(rows[0].source, 'doc-release');
     assert.equal(rows[0].branch, 'doc-releases');

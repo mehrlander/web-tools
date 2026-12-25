@@ -84,7 +84,7 @@ def summary(c):
 def links(repo, c, rel):
     q = urllib.parse.quote
     branch = (PAGES + f"branch.html#gh={repo}@{q(c['_branch'], safe='/')}&base={q(c.get('base') or 'main', safe='/')}&file={q(rel, safe='/')}") if c.get("_branch") else None
-    docs = "https://mehrlander.github.io/web-tools/app/?view=docs&item=" + q(c.get("id", ""))
+    docs = "https://mehrlander.github.io/web-tools/app/?view=props&item=" + q(c.get("id", ""))
     return branch, docs
 
 

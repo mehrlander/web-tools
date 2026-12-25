@@ -132,9 +132,9 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
 test('the subjects are pages of one sideways snap track, each scrolling on its own, and a settled swipe names its page', async () => {
   const { d, host } = await mountFab();
   try {
-    // Matters mounts its list once shown (fab.js, FLOOR_PARTS): show it first.
+    // A page is drawn once shown (fab.js, floorDrawn): show both that scroll a list inside.
     d.openFloor('matters'); await tick(4);
-    d.openFloor('search'); await tick(3);
+    d.openFloor('search'); await until(() => host.querySelector('[data-fab-search-list]'), 'the Files page');
     const track = host.querySelector('[data-fab-floor-track]');
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);

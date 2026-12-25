@@ -569,7 +569,7 @@ test('the Code tab shows the selected file read-only, keeps one editor across ta
   data.select(FORMS); await settle();
 });
 
-test('the file bar puts Copy beside Edit and its menu offers Open full screen; a copy arrives through the paste zone', async () => {
+test('the file bar puts Copy beside Edit and its menu offers Open in the swipe deck; a copy arrives through the paste zone', async () => {
   data.select(FORMS); await settle();
   assert.equal(el.querySelector('[data-source-tools]'), null, 'no second toolbar above the file');
   const bar = el.querySelector('[data-source] [data-file-actions]');
@@ -577,7 +577,7 @@ test('the file bar puts Copy beside Edit and its menu offers Open full screen; a
   assert.deepEqual(labels.filter(l => l !== 'Edit'), ['Copy GitHub text']);
   if (labels.includes('Edit')) assert.deepEqual(labels, ['Copy GitHub text', 'Edit']);
   const pane = Alpine.$data(el.querySelector('[data-source] [data-ps-file]'));
-  assert.ok(pane.menuRows().some(r => r.label === 'Open full screen'), 'Open full screen is in the file menu');
+  assert.ok(pane.menuRows().some(r => r.label === 'Open in the swipe deck'), 'Open in the swipe deck is in the file menu');
   assert.equal(el.querySelector('input[type=file]'), null, 'no file picker: a file is dropped on the zone or the column');
   const rowLabels = q('button.btn-sm').filter(b => !b.closest('[data-source]')).map(b => b.textContent.trim()).filter(Boolean);
   for (const gone of ['Compare copy', 'Copy GitHub text', 'Download']) assert.ok(!rowLabels.includes(gone), gone + ' left the action row');
@@ -703,7 +703,7 @@ test('the status icon opens a menu of the actions the file\'s state allows; a di
   icon.click(); await settle();
   const menu = rowOf(profile).querySelector('[data-status-menu]');
   assert.notEqual(menu.style.display, 'none');
-  assert.deepEqual([...menu.querySelectorAll('li button')].map(b => b.textContent.trim()), ['Mark adopted…', 'Open full screen']);
+  assert.deepEqual([...menu.querySelectorAll('li button')].map(b => b.textContent.trim()), ['Mark adopted…', 'Open in the swipe deck']);
   // Right-click opens the same menu; Escape closes it.
   data.menuFor = ''; await settle();
   rowOf(profile).dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await settle();
@@ -742,7 +742,7 @@ test('the file deck reads one file per slide, edits into a browser draft, and wr
   const original = files[FORMS], written = publications.length, writes = requests.filter(r => r.method !== 'GET').length;
   const poll = async (fn, msg) => { for (let i = 0; i < 100; i++) { if (fn()) return; await tick(1); } assert.fail(msg); };
   data.filter = ''; data.select(''); await settle();
-  assert.ok(data.actionsFor(FORMS).some(a => a.key === 'deck' && a.label === 'Open full screen'));
+  assert.ok(data.actionsFor(FORMS).some(a => a.key === 'deck' && a.label === 'Open in the swipe deck'));
   await data.runAction(FORMS, 'deck');
   const deck = window.swipeDeck.stack.at(-1);
   assert.ok(deck, 'the deck opened');

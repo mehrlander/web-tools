@@ -115,7 +115,7 @@ test('revealing a frame reapplies the requested width after a direct file surfac
   win.__tossSurface = { root: doc.getElementById('toss-data') };
   const run = new Function('window', 'document', `
     const frame=document.getElementById('frame'), empty=document.getElementById('empty'), dataRoot=document.getElementById('toss-data');
-    const forcedWidth=390, focusFrame=()=>{}, clearDataView=()=>{window.__tossSurface=null;};
+    const forcedWidth=390, focusFrame=()=>{}, refocusFrame=()=>{}, clearDataView=()=>{window.__tossSurface=null;};
     ${lift('applyWidth')}${lift('reveal')}
     reveal();`);
   run(win, doc);

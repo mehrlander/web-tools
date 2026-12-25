@@ -75,22 +75,30 @@ const fabReady = (page) => page.waitForFunction(() => {
   const w = document.querySelector('[data-fab-wrap]');
   return !!w && !!window.Alpine && !!window.__fabReception;
 }, { timeout: 30000 });
-// A drag event with a real DataTransfer, dispatched on `sel` (or the body)
-// in whichever document `frame` is.
-const drag = (frame, types, url, sel = '') => frame.evaluate(({ types, url, sel }) => {
-  const el = sel ? document.querySelector(sel) : document.body;
-  if (!el) return { found: false };
-  const dt = new DataTransfer();
-  dt.setData('text/uri-list', url);
-  dt.setData('text/plain', url);
-  const out = { found: true };
-  for (const t of types) {
-    const e = new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt });
-    el.dispatchEvent(e);
-    out[t] = e.defaultPrevented;
-  }
-  return out;
-}, { types, url, sel });
+// Drag events with a real DataTransfer, dispatched on `sel` (or the body) in
+// whichever document `frame` is. A drag that ends on dragover is held there,
+// as a browser holds one: dragover repeats until the next call, since the
+// launcher takes 700 ms without one to mean the drag has gone.
+const drag = async (frame, types, url, sel = '') => {
+  for (const f of (frame.page?.() || frame).frames())
+    await f.evaluate(() => clearInterval(window.__heldDrag)).catch(() => {});
+  return frame.evaluate(({ types, url, sel }) => {
+    const el = sel ? document.querySelector(sel) : document.body;
+    if (!el) return { found: false };
+    const dt = new DataTransfer();
+    dt.setData('text/uri-list', url);
+    dt.setData('text/plain', url);
+    const fire = (t) => {
+      const e = new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    const out = { found: true };
+    for (const t of types) out[t] = fire(t);
+    if (types.at(-1) === 'dragover') window.__heldDrag = setInterval(() => fire('dragover'), 200);
+    return out;
+  }, { types, url, sel });
+};
 const lit = (page) => page.evaluate(() => document.querySelector('[data-link-drop]')?.getAttribute('data-link-drop') || '');
 // The reception card as a reader meets it: the referent's noun, title and
 // sub line, and its actions (the primary first, then the corner icons) by
@@ -121,13 +129,22 @@ try {
     await drag(page, ['dragenter', 'dragover'], link);
     await page.waitForTimeout(200);
     const panelLit = await page.evaluate(() => document.querySelector('[data-fab-bottom]')?.getAttribute('data-fab-drop') || '');
-    ok('the open floor panel is lit as a target while the link is dragged', panelLit === 'info', panelLit);
+    ok('the open floor panel is lit as the Stage target while the link is dragged', panelLit === 'stage', panelLit);
     const onPanel = await drag(page, ['dragover', 'drop'], link, '[data-fab-floor-page="new"]');
     ok('a drop on the panel is taken', onPanel.drop === true, JSON.stringify(onPanel));
-    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-title]'), { timeout: 10000 }).catch(() => {});
+    // The panel is Stage, the disc is the reception card (6654b7ca6).
+    await page.waitForFunction(() => (Alpine.store('browser')?.stage || []).length > 0
+      && Alpine.$data(document.querySelector('[data-fab-wrap]')).bottom === 'stage', null, { timeout: 10000 }).catch(() => {});
+    const staged = await page.evaluate(() => ({ n: (Alpine.store('browser')?.stage || []).length, view: window.__app.view,
+      bottom: Alpine.$data(document.querySelector('[data-fab-wrap]')).bottom, card: !!document.querySelector('[data-fab-floor-drop]') }));
+    ok('and stages even an app link, on the panel\'s Stage page, with no card and the view kept',
+      staged.n === 1 && staged.bottom === 'stage' && !staged.card && staged.view === 'sessions', JSON.stringify(staged));
+    await drag(page, ['dragenter', 'dragover'], link);
+    await drag(page, ['dragenter', 'dragover', 'drop'], link, '[data-link-drop]');
+    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-title]'), null, { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(300);
     const card = await cardOf(page);
-    ok('the panel opens the reception card, as the disc does', card.noun === 'View' && card.view === 'sessions', JSON.stringify(card));
+    ok('the disc opens the reception card, staging nothing more', card.noun === 'View' && card.view === 'sessions', JSON.stringify(card));
     ok('an app link\'s primary is Open here, Stage beside it, with no lookup line', card.primary === 'Open here' && card.more.join() === 'Stage' && !card.lookup, JSON.stringify(card));
     ok('the card names the view it opens, not the link', card.title === 'Program view' && card.sub === 'Content', JSON.stringify(card));
     // #info=<link> opens the card for a link, as a drop on the disc does, and
@@ -153,13 +170,14 @@ try {
     ok('the page keeps its own drag: the FAB does not take it there', over.found && over.dragover === false, JSON.stringify(over));
     await page.waitForTimeout(150);
     ok('the FAB lights while the link is over the framed page', await lit(page) === 'lit', await lit(page));
-    const centred = await page.evaluate(() => { const r = document.querySelector('[data-link-drop]').getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 40; });
-    await page.waitForTimeout(400);
-    ok('the launcher comes to the centre, as in the app', await page.evaluate(() => { const r = document.querySelector('[data-link-drop]').getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 40 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 40; }), String(centred));
+    const atCentre = () => { const r = document.querySelector('[data-link-drop]')?.getBoundingClientRect(); return !!r && Math.abs(r.left + r.width / 2 - innerWidth / 2) < 40 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 40; };
+    await page.waitForFunction(atCentre, null, { timeout: 5000 }).catch(() => {});
+    ok('the launcher comes to the centre, as in the app', await page.evaluate(atCentre));
     const onDisc = await drag(page, ['dragenter', 'dragover'], link, '[data-link-drop]');
     await page.waitForTimeout(150);
     ok('the disc accepts the drag', onDisc.dragover === true, JSON.stringify(onDisc));
-    ok('the ears open around it', await page.evaluate(() => [...document.querySelectorAll('[data-fab-drop-wheel] [data-fab-drop]')].filter(e => e.offsetParent && e.getAttribute('data-fab-drop')).length) === 3);
+    // Go and Open: Stage is the floor panel's, not an ear (6654b7ca6).
+    ok('its two ears open around it', await page.evaluate(() => [...document.querySelectorAll('[data-fab-drop-wheel] [data-fab-drop]')].filter(e => e.offsetParent && e.getAttribute('data-fab-drop')).length) === 2);
     if (shotPath) { await page.screenshot({ path: shotPath }); console.log(`  shot  ${shotPath}`); }
     await drag(page, ['drop'], link, '[data-link-drop]');
     await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-title]'), { timeout: 10000 }).catch(() => {});
@@ -231,7 +249,7 @@ try {
     await page.close();
   }
 
-  console.log('5. toss-render, the open floor panel as a target off the app:');
+  console.log('5. toss-render, a session link on the disc, then on the open floor panel:');
   {
     const page = await fresh();
     await page.goto(`${TOSS}#gh=mehrlander/web-tools:pages/launcher.html`, { waitUntil: 'domcontentloaded' });
@@ -242,16 +260,24 @@ try {
     const link = 'https://claude.ai/code/session_01AbcDefGhi';
     await drag(page, ['dragenter', 'dragover'], link);
     await page.waitForTimeout(200);
-    ok('the open panel lights', await page.evaluate(() => document.querySelector('[data-fab-bottom]')?.getAttribute('data-fab-drop')) === 'info');
+    ok('the open panel lights as the Stage target', await page.evaluate(() => document.querySelector('[data-fab-bottom]')?.getAttribute('data-fab-drop')) === 'stage');
     if (shotPath) { const p = shotPath.replace(/\.png$/, '') + '-floor.png'; await page.screenshot({ path: p }); console.log(`  shot  ${p}`); }
-    const onPanel = await drag(page, ['dragover', 'drop'], link, '[data-fab-floor-page="new"]');
-    ok('the launcher takes a drop on the panel', onPanel.drop === true, JSON.stringify(onPanel));
-    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-title]'), { timeout: 10000 }).catch(() => {});
+    await drag(page, ['dragenter', 'dragover', 'drop'], link, '[data-link-drop]');
+    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-title]'), null, { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(300);
     const card = await cardOf(page);
     ok('the reception card opens, and the tab stays', card.noun === 'Claude Code session' && card.href.startsWith(TOSS), JSON.stringify(card));
     ok('a session link\'s primary is Open deck, with Stage and claude.ai beside it',
       card.primary === 'Open deck' && card.more.join() === 'Stage,Open on claude.ai', JSON.stringify(card));
+    // The panel stages, and off the app the bench is the app's (6654b7ca6).
+    await drag(page, ['dragenter', 'dragover'], link);
+    const nav = page.waitForURL(u => u.href.startsWith(APP), { timeout: 15000 }).catch(() => null);
+    const onPanel = await drag(page, ['dragover', 'drop'], link, '[data-fab-bottom] [data-fab-floor-page]');
+    ok('the launcher takes a drop on the panel', onPanel.drop === true, JSON.stringify(onPanel));
+    await nav;
+    await page.waitForFunction(() => window.Alpine?.store('browser')?.stage?.length > 0, null, { timeout: 30000 }).catch(() => {});
+    const staged = await page.evaluate(() => ({ view: window.__app?.view, stage: JSON.stringify(window.Alpine?.store('browser')?.stage || []) }));
+    ok('and the app opens on its Stage with the link staged', staged.view === 'stage' && staged.stage.includes(link), JSON.stringify(staged).slice(0, 400));
     await page.close();
   }
 } catch (e) {

@@ -35,8 +35,8 @@
 # re-attaches only the files a session read most recently, so a session that
 # skips the skill can run on the summary's paraphrase. The hooks reference
 # (2026-12-03) caps each hook command's stdout at 10,000 characters and replaces
-# a longer one with a file path and a 2,000-character preview, so the three
-# files (about 16,700 characters) are cut at section boundaries into parts under
+# a longer one with a file path and a 2,000-character preview, so the four
+# files (about 23,300 characters) are cut at section boundaries into parts under
 # PART_BUDGET, and hooks.json registers one `compact` entry per part. When the
 # text needs more parts than are registered, or a file is missing, part 1
 # prints the directive instead and the other parts print nothing.
@@ -173,7 +173,8 @@ PARTS, PART_BUDGET = 3, 9000
 here = os.environ.get("HERE") or ""
 FILES = [("CONVERSATION.md", "default/CONVERSATION.md"),
          ("QUALIFIED-WRITING.md", "default/QUALIFIED-WRITING.md"),
-         ("documentation/SKILL.md", "documentation/SKILL.md")]
+         ("documentation/SKILL.md", "documentation/SKILL.md"),
+         ("WORKING-MANDATE.md", "default/WORKING-MANDATE.md")]
 
 def chunks():
     # Sections, each a file's `## ` heading and its body, packed greedily into

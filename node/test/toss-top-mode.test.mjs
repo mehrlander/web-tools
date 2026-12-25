@@ -125,8 +125,8 @@ test('a page write that carries no selection keeps every entry, and a reload rea
   // wait's timer run in the same pass as the first task, before the second.
   // popstate fires after the URL moves, so wait for it, bounded.
   const popped = new Promise((ok, no) => {
-    w.addEventListener('popstate', ok, { once: true });
-    setTimeout(() => no(new Error('no popstate after history.back()')), 5000);
+    const late = setTimeout(() => no(new Error('no popstate after history.back()')), 5000);
+    w.addEventListener('popstate', () => { clearTimeout(late); ok(); }, { once: true });
   });
   w.eval('history.back()');
   await popped;

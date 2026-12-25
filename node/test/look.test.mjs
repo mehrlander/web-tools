@@ -1659,3 +1659,75 @@ test('a tap step follows a click an ancestor received inside the control, and no
   click(20,20,0);await wait(30);assert.equal(next(),null,'a click by script or key on the ancestor');
   click(20,20);await wait(250);assert.ok(next(),'inside the control');
 });
+
+test('place() separates geometry reads from style writes and skips redundant writes on steady frames', async () => {
+  const w = realm('<button data-at="tap-me">Tap</button>');
+  // Use a controllable rAF so we can observe exact frames without waiting on timers.
+  const rafs = [];
+  w.requestAnimationFrame = (cb) => { rafs.push(cb); return rafs.length; };
+  w.cancelAnimationFrame = () => {};
+  w.Element.prototype.getBoundingClientRect = function () {
+    return { left: 100, top: 120, right: 180, bottom: 150, width: 80, height: 30 };
+  };
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetWidth', { configurable: true, get() { return 60; } });
+  Object.defineProperty(w, 'innerWidth', { configurable: true, value: 1024 });
+  Object.defineProperty(w, 'innerHeight', { configurable: true, value: 768 });
+
+  w.Look.start([{ at: 'tap-me', tap: true, say: 'Tap it' }], { wait: 0 });
+  await wait(30);
+  assert.ok(rafs.length > 0, 'place scheduled an animation frame');
+
+  // Run one settling frame so initial styles are written.
+  rafs.shift()(16);
+
+  // Instrument reads and writes on the overlay elements and target.
+  const halo = w.document.querySelector('[data-look="halo"]');
+  const pointer = w.document.querySelector('[data-look="pointer"]');
+  const num = w.document.querySelector('[data-look="num"]');
+  const target = w.document.querySelector('[data-at="tap-me"]');
+  const ops = [];
+  let writes = 0;
+
+  for (const el of [halo, pointer, num]) {
+    const style = el.style;
+    const origSet = style.setProperty.bind(style);
+    const vals = new Map();
+    for (const prop of ['left', 'top', 'width', 'height', 'visibility', 'zIndex', 'flexDirection']) {
+      const cssName = prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+      vals.set(prop, style[prop]);
+      Object.defineProperty(style, prop, {
+        configurable: true,
+        get() { return vals.get(prop); },
+        set(v) { writes++; ops.push('write:' + prop); vals.set(prop, v); origSet(cssName, v); },
+      });
+    }
+  }
+  const origRect = w.Element.prototype.getBoundingClientRect;
+  w.Element.prototype.getBoundingClientRect = function () {
+    ops.push('read:rect');
+    return origRect.call(this);
+  };
+  const origOW = Object.getOwnPropertyDescriptor(w.HTMLElement.prototype, 'offsetWidth').get;
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    get() { ops.push('read:offsetWidth'); return origOW.call(this); },
+  });
+
+  // Steady frame with unchanged geometry: zero redundant writes.
+  rafs.shift()(32);
+  assert.equal(writes, 0, 'steady frame rewrote no overlay styles');
+
+  // Moved frame: every read occurs before the first write.
+  ops.length = 0;
+  w.Element.prototype.getBoundingClientRect = function () {
+    ops.push('read:rect');
+    if (this === target) return { left: 200, top: 220, right: 280, bottom: 250, width: 80, height: 30 };
+    return origRect.call(this);
+  };
+  rafs.shift()(48);
+  const firstWrite = ops.findIndex((o) => o.startsWith('write:'));
+  const lastRead = ops.findLastIndex((o) => o.startsWith('read:'));
+  assert.ok(firstWrite > -1, 'moved frame wrote overlay styles');
+  assert.equal(halo.style.left, '96px', 'halo moved with the target (200 - PAD - layer.left 100)');
+  assert.ok(lastRead < firstWrite, `reads (${lastRead}) must all finish before first write (${firstWrite}): ${ops.join(', ')}`);
+});

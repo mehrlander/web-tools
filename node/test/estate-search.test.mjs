@@ -207,6 +207,23 @@ test('sessions: what was SAID is answered from the index, newest first', async (
   assert.deepEqual([...(await ES.sessions({ q: 'wayback', registry: REGISTRY, token: 'tkn' })).hits.map(h => h.id)], []);
 });
 
+test('sessions: one that worked in a hidden repository is left out, and out of the total', async () => {
+  ES.reset();
+  const X = window.SessionIndex;
+  FILES = {
+    'state/sessions.json': { rows: [
+      { id: 'aaaa1111', day: '2026-08-02', repos: [{ name: 'tools' }] },
+      { id: 'bbbb2222', day: '2026-08-05', repos: [{ name: 'tools' }, { name: 'veiled' }] },
+    ] },
+    'state/sessions-index/2026-08.json': X.buildShard({ aaaa1111: X.tokens('the wayback urls'), bbbb2222: X.tokens('wayback again') }),
+  };
+  const ask = async (hidden) => { const r = await ES.sessions({ q: 'wayback', registry: REGISTRY, token: 'tkn', hidden }); return [r.total, ...r.hits.map(h => h.id)]; };
+  assert.deepEqual(await ask(undefined), [2, 'bbbb2222', 'aaaa1111']);
+  assert.deepEqual(await ask(['me/veiled']), [1, 'aaaa1111']);
+  assert.deepEqual(await ask(Promise.resolve(['me/veiled'])), [1, 'aaaa1111'], 'a list still being read is waited for');
+  ES.reset();
+});
+
 test('sessions: a substring reaches inside a term, which whole words cannot', async () => {
   ES.reset();
   const X = window.SessionIndex;

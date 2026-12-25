@@ -124,8 +124,9 @@ for (const k of ['repo-address.js', 'session-record.js', 'turn-views.js']) loadK
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 window.Alpine = globalThis.Alpine = Alpine;
 new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-// In Node's realm, where the client's fetch and bytes are.
-new Function('window', 'document', 'location', readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))(window, window.document, window.location);
+// In Node's realm, where the client's fetch and bytes are. Its timers are the
+// page's, so closing the window ends them.
+new Function('window', 'document', 'location', 'setTimeout', readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))(window, window.document, window.location, window.setTimeout.bind(window));
 Alpine.start();
 
 let mounts = 0;
@@ -192,6 +193,18 @@ test('turn.html opens an archived turn by its instant, and never calls one pendi
   const late = await turn({ id: 'e102d803247a688c', at: '2026-10-02T10:00:00Z' });
   assert.equal(late.pending, false);
   assert.match(late.err, /archived, and it ends before this turn/);
+});
+
+test('turn.html heads a turn with the time on the reader\'s clock', () => {
+  const tz = process.env.TZ, p = make();
+  process.env.TZ = 'America/Phoenix';   // seven hours behind UTC all year
+  try {
+    p.record = { short: 'abc12345' };
+    p.turn = { from: '2026-11-02T02:05:09Z' };
+    assert.match(p.title, /abc12345 · Nov 1, 7:05\sPM$/);
+    p.turn = {};
+    assert.match(p.title, /abc12345$/);
+  } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
 });
 
 test('turn.html still offers a reload for a turn just asked, without reading the archive', async () => {

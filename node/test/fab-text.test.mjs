@@ -73,7 +73,7 @@ test('the strip is data, and every tab in it has a pane', async () => {
   // Joined rather than deep-compared: Alpine hands back a reactive Proxy, and
   // deepEqual checks the prototype before it checks the contents.
   const keys = [...d.TABS].map(t => t.key);
-  assert.equal(keys.join(','), 'render,inspect,traffic,text',
+  assert.equal(keys.join(','), 'render,inspect,data,traffic,text',
     'Render leads, with About this page under its guide; the remaining tabs describe delivery and text');
 
   // The pane list lives in the template, so read it from the source the

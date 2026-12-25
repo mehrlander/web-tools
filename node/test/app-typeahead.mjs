@@ -114,10 +114,16 @@ try {
   await page.keyboard.press('t');
   await page.waitForTimeout(150);
   s = await state();
+  // Pages is marked data-find-hoist: its filter box is hidden and stands in the
+  // header's find pill instead, which writes what is typed back into it.
   ok('the view filter takes the key, not the finder',
-     s.active === 'find-input' && s.box === '', JSON.stringify(s));
-  ok('and the character lands in it',
-     (await page.evaluate(() => document.querySelector('[data-find-input]').value)) === 't');
+     s.active === 'find-pill-box' && s.box === '', JSON.stringify(s));
+  const filter = () => page.evaluate(() => [document.getElementById('find-pill-box').value,
+    document.querySelector('[data-find-hoist] input[data-find-input][data-find-noun="page"]').value]);
+  await page.waitForFunction(() => document.querySelector('[data-find-hoist] input[data-find-input][data-find-noun="page"]').value === 't',
+                             null, { timeout: 5000 }).catch(() => {});
+  ok('and the character lands in it, and in the view\'s own filter',
+     (await filter()).join() === 't,t', JSON.stringify(await filter()));
 
   await page.evaluate(() => window.__app.goLanding());
   await page.waitForTimeout(400);

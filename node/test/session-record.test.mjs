@@ -83,6 +83,28 @@ test('shard paths are never record paths', async () => {
   assert.equal(win.RepoSessionsCache.isRecordPath(REL), true);
 });
 
+// ── What the owner typed ───────────────────────────────────────────────────
+
+const META = '\n<ADDITIONAL_METADATA>\nThe current local time is noon.\n</ADDITIONAL_METADATA>\n<USER_SETTINGS_CHANGE>\nmodel\n</USER_SETTINGS_CHANGE>';
+const asked = (more = {}) => ({ format: 'local-conversation/2', engine: 'antigravity',
+  opening_ask: '<USER_REQUEST>\nFind the caf\u00e9 page\n</USER_REQUEST>' + META,
+  prompts: [{ at: '1', text: '<USER_REQUEST>\nFind the caf\u00e9 page\n</USER_REQUEST>' + META }, { at: '2', text: 'plain' }], ...more });
+
+test('an Antigravity prompt reads as the owner typed it, and keeps the stored text beside it', () => {
+  const sent = asked().prompts[0].text, rec = R.ownerText(asked());
+  assert.equal(rec.opening_ask, 'Find the caf\u00e9 page');
+  assert.deepEqual(rec.prompts, [{ at: '1', text: 'Find the caf\u00e9 page', as_sent: sent }, { at: '2', text: 'plain' }]);
+  assert.deepEqual(R.ownerText(structuredClone(rec)), rec, 'a second pass changes nothing');
+});
+
+test('no other record is unwrapped, and a tag inside a prompt is left alone', () => {
+  for (const more of [{ engine: 'codex' }, { engine: undefined, format: undefined }])
+    assert.deepEqual(R.ownerText(asked(more)), asked(more));
+  const quoting = 'Why does <USER_REQUEST>x</USER_REQUEST> show?';
+  assert.equal(R.requestText(asked(), quoting), quoting);
+  assert.equal(R.requestText(asked(), '<USER_REQUEST>never closed'), '<USER_REQUEST>never closed');
+});
+
 // ── The crawl reads a head by its blob and its shards by the listing's shas ──
 
 test('the sessions crawl lists the head alone and assembles it from the same tree', async () => {

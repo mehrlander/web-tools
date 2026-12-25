@@ -86,6 +86,25 @@
 
       async init() {
         await window.__depsReady;
+        window.ViewDeclarations?.declare?.('page/matter', { model: /* view-model */ {
+          shape: 'record', row: "One matter or proposition, the one the page's address names: one question of documentation wording and the edits held for it.",
+          key: 'the proposition number, or the matter id',
+          sources: [
+            { source: 'mehrlander/web-tools-private:matters/{id}.json', kind: 'file', role: 'base', cache: 'indexedDB:web-tools-matters/blobs' },
+            { source: 'mehrlander/web-tools-private:propositions/{n}.json', kind: 'file', role: 'base', cache: 'indexedDB:web-tools-propositions/blobs', note: "a proposition's documents are also its held edits" },
+            { source: 'mehrlander/web-tools-private:propositions/{n}.decisions.jsonl', kind: 'file', role: 'joined', on: 'proposition number, document and draft', cache: 'indexedDB:web-tools-propositions/blobs' },
+            { source: 'mehrlander/web-tools-private:propositions/ids.json', kind: 'file', role: 'joined', on: 'old hold id or matter id', cache: 'indexedDB:web-tools-propositions/blobs', note: 'the proposition that replaced an old id' },
+            { source: 'mehrlander/web-tools-private:doc-holds/{id}.json', kind: 'file', role: 'joined', on: "hold id in the matter's releases", cache: 'indexedDB:web-tools-doc-releases/blobs' },
+            { source: 'mehrlander/web-tools-private:doc-holds/{id}.decisions.jsonl', kind: 'file', role: 'joined', on: 'hold id (file name)', cache: 'indexedDB:web-tools-doc-releases/blobs' },
+            { source: 'mehrlander/web-tools-private:doc-releases/{id}.json', kind: 'file', role: 'joined', on: "release id in the matter's releases", cache: 'indexedDB:web-tools-doc-releases/blobs', note: 'the older folder; an id in doc-holds/ comes first' },
+            { source: 'mehrlander/web-tools-private:doc-releases/{id}.decisions.jsonl', kind: 'file', role: 'joined', on: 'release id (file name)', cache: 'indexedDB:web-tools-doc-releases/blobs' },
+            { source: 'mehrlander/web-tools-private:inquiries/materials/matters-gz4meg/matter-pairs-2026-12-23.csv', kind: 'file', role: 'joined', on: 'matter id', note: 'the categories of a matter that states none itself' },
+            { source: 'mehrlander/web-tools-private:inquiries/{id}.md', kind: 'file', role: 'joined', on: "the matter's linked inquiry", note: "the owner's words about the matter, from its Decisions" },
+            { source: 'GET /repos/{owner}/{repo}/pulls/{number}', kind: 'endpoint', role: 'joined', on: 'each pull request an edit needs', note: 'whether that code is on main' },
+            { source: 'GET /repos/{owner}/{repo}/compare/main...{branch}', kind: 'endpoint', role: 'joined', on: 'each branch an edit needs', note: 'whether that code is on main' },
+            { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'each code path an edit needs', note: 'read only to see that the file is on main' },
+          ],
+        } /* /view-model */ });
         this.id = this.resolve(); this.input = this.id;
         if (this.id) this.mount();
         addEventListener('hashchange', () => { const n = this.resolve(); if (n && n !== this.id) { this.id = n; this.input = n; this.mount(); } });

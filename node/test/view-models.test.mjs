@@ -25,7 +25,10 @@
 //   6. Checks 1 and 3 run on the floor panel's tabs too (FLOOR_ANATOMY's
 //      models), against the panel's own code. Every source a panel tab's
 //      fields name is in a model of the tab or in its `outside`.
-//   7. The kit and the About tab's Data section: see the last tests.
+//   7. A page outside the app declares under page/<name>, in its own file.
+//      Checks 1, 3 and 4 run on it, with the files it mounts and loads as its
+//      own. A page with no model is allowed.
+//   8. The kit and the FAB's Data tab: see the last tests.
 //
 // Not checked: an endpoint or browser source beyond its form, which role a
 // source has, the row sentence and the key, and a path the code assembles at
@@ -39,7 +42,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import vm from 'node:vm';
 import { repoRoot } from '../repo-root.mjs';
-import { OUT, JSON_OUT, COLS, KINDS, ROLES, declarations, floorDeclarations, routeIds, deriveRows, deriveJson, stripModels } from '../build/view-models.mjs';
+import { OUT, JSON_OUT, COLS, SHAPES, KINDS, ROLES, declarations, floorDeclarations, routeIds, deriveRows, deriveJson, stripModels, pageFiles, pageId } from '../build/view-models.mjs';
 import { writeCsv } from '../build/registries-load.mjs';
 import { floorFiles, floorViews, floorSource, readDeclaration } from '../build/floor-anatomy.mjs';
 
@@ -58,7 +61,7 @@ const HOSTS = { writes: 'lib/alpineComponents/estate.js' };
 // built at run time, so the code map has no edge to them.
 const READS_THROUGH = {
   'token-usage': ['lib/alpineComponents/estate.js'],
-  docs: ['lib/kits/map-ui.js', ...['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning'].map(p => `lib/alpineComponents/map-${p}.js`)],
+  docs: ['lib/kits/map-ui.js', ...['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning', 'types'].map(p => `lib/alpineComponents/map-${p}.js`)],
 };
 // Reads every view may make without declaring them: the shell's crawl caches,
 // which a view's files name to ask the shell for a re-read.
@@ -90,7 +93,9 @@ const reach = (starts) => {
 const code = (f) => stripModels(read(f)).split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l)).join('\n');
 const pathOf = (s) => s.source.slice(s.source.indexOf(':') + 1);
 const sources = (d) => d.tabs.flatMap(t => (t.sources || []).map(s => ({ tab: t.tab, ...s })));
-const ownFiles = (d) => (ROUTES.find(r => r.id === d.id)?.files || []).filter(f => f.startsWith('lib/'));
+const PAGES = new Set(pageFiles());
+const isPage = (d) => d.id.startsWith('page/');
+const ownFiles = (d) => isPage(d) ? [...(out.get(d.file) || [])] : (ROUTES.find(r => r.id === d.id)?.files || []).filter(f => f.startsWith('lib/'));
 
 // One declaration's tabs: a row sentence, a key and well-formed sources each.
 function wellFormed(d) {
@@ -98,6 +103,7 @@ function wellFormed(d) {
   assert.equal(new Set(tabs).size, tabs.length, `${d.id}: a tab is declared twice`);
   for (const t of d.tabs) {
     const at = d.id + (t.tab ? '/' + t.tab : '');
+    assert.ok(SHAPES.includes(t.shape), `${at}: shape ${t.shape} is not one of ${SHAPES.join(', ')}; it says what the view shows, before what a row is`);
     assert.ok(t.row && /\.$/.test(t.row), `${at}: row is one sentence saying what one row is`);
     assert.ok(t.key, `${at}: key says what identifies a row`);
     assert.ok((t.sources || []).length, `${at}: declares no source`);
@@ -120,6 +126,11 @@ test('every declaration names a route, sits in its code and is well formed', () 
   const ids = DECLS.map(d => d.id);
   assert.equal(new Set(ids).size, ids.length, 'a view is declared twice; a second declaration replaces the first: ' + ids.filter((x, i) => ids.indexOf(x) !== i));
   for (const d of DECLS) {
+    if (isPage(d)) {
+      assert.ok(PAGES.has(d.file) && pageId(d.file) === d.id, `${d.file} declares ${d.id}; a page declares its own model, as ${pageId(d.file)}`);
+      wellFormed(d);
+      continue;
+    }
     const route = ROUTES.find(r => r.id === d.id);
     assert.ok(route, `${d.file} declares a model for ${d.id}, which docs/app-routes.csv does not list`);
     assert.ok(d.file === SHELL || route.files.includes(d.file) || HOSTS[d.id] === d.file,
@@ -175,7 +186,9 @@ test('a declared file source with a fixed path matches the code the view reaches
 
 test('every read site of a declared view\'s own files is a declared source, a shared read or listed outside the model', () => {
   for (const d of DECLS) {
-    const declared = new Set(sources(d).filter(s => s.kind === 'file').map(pathOf));
+    // A file that draws two views (docs-held.js: Props and Documents) declares
+    // a model for each, and names the reads of both.
+    const declared = new Set(DECLS.filter(x => x.file === d.file).flatMap(sources).filter(s => s.kind === 'file').map(pathOf));
     for (const f of ownFiles(d)) {
       const outside = new Set([...(OUTSIDE[f] || []), ...(OUTSIDE[d.file] || [])].map(x => x.slice(x.indexOf(':') + 1)));
       for (const p of byPath.get(f)?.reads || [])
@@ -223,14 +236,14 @@ test('dist/view-models.json is the declarations, and the bundles carry no litera
 });
 
 // The kit in a bare vm, as node/test/view-declarations.test.mjs boots it.
-function boot(gh) {
+function boot(gh, location) {
   const listeners = {};
   const document = {
     addEventListener: (t, f) => (listeners[t] ||= []).push(f),
     dispatchEvent: (e) => { (listeners[e.type] || []).forEach(f => f(e)); return true; },
   };
   class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } }
-  const window = { document, gh };
+  const window = { document, gh, location };
   vm.runInContext(read('lib/kits/view-declarations.js'), vm.createContext({ window, document, CustomEvent, Date, Promise, console, URL }));
   return window.ViewDeclarations;
 }
@@ -303,7 +316,7 @@ test('a failed read of the built file is not made again until asked', async () =
 });
 
 // lib/gh-auth.js opens the Token page on a 401 or 403 unless the read was made
-// with `quiet`. The About tab states a failed read of the built file itself,
+// with `quiet`. The Data tab states a failed read of the built file itself,
 // so that read is an optional one and has to say so.
 test('the loader\'s read of the built file is quiet, so a refusal leaves the reader on their view', async () => {
   const seen = [];
@@ -344,6 +357,23 @@ test('fetched() marks each declared source fetched, none, untold or browser', ()
   assert.equal(held.sources[2].state, 'fetched', 'a path get() returned counts as fetched');
 });
 
+test('a page\'s fill names the files behind the blanks, and what this record lacks', () => {
+  const D = boot();
+  D.declare('page/x', { model: { shape: 'record', row: 'One call.', key: 'id', sources: [
+    SRC('{owner}/{repo}:calls/{id}.json', 'file', 'base'),
+    SRC('{owner}/{repo}:calls/closed/{id}.json', 'file', 'base'),
+    SRC('{owner}/{repo}:{material}', 'file', 'joined', { on: "the call's materials" }),
+    SRC('{owner}/{repo}:{tree}.json', 'file', 'joined', { on: "the call's tree" }),
+    SRC('{owner}/{repo}:{later}', 'file', 'joined', { on: 'x' }),
+  ] } });
+  D.fill('page/x', { owner: 'me', repo: 'store', id: 'one', material: ['me/store@abc:docs/a.md', 'me/other:docs/b.md'], tree: null, later: undefined, '{owner}/{repo}:calls/closed/{id}.json': null });
+  const files = { 'calls/one.json': { path: 'calls/one.json' }, 'docs/a.md': { path: 'docs/a.md' } };
+  const got = D.fetched(D.modelFor('page/x'), { traffic: [], files }, 'page/x');
+  assert.deepEqual(JSON.parse(JSON.stringify(got.sources.map(s => [s.state, s.names]))), [['fetched', ['calls/one.json']], ['absent', []], ['some', ['docs/a.md', 'docs/b.md']], ['absent', []], ['untold', null]].map(x => x[1] === null ? [x[0], undefined] : x).map(x => JSON.parse(JSON.stringify(x))));
+  assert.equal(D.modelFor('page/x').shape, 'record');
+  assert.equal(D.modelFile('page/x'), 'pages/x.html');
+});
+
 test('a source whose path is set at run time claims no fetch', () => {
   const D = boot();
   D.declare('docs', { model: { row: 'One document.', key: 'path', sources: [
@@ -365,22 +395,44 @@ test('a source whose path is set at run time claims no fetch', () => {
   assert.equal(got.sources.reduce((n, s) => n + s.calls, 0), 0, 'no source claims an unrelated fetch');
 });
 
-test('the About tab builds the Data section only while open, with no timer and no listener', () => {
-  const fab = read('lib/kits/fab-guide.js');
+test('the Data tab is built only while open, with no timer and one listener', () => {
+  const fab = read('lib/kits/fab-data.js');
   const a = fab.indexOf('<div data-fab-data ');
-  assert.ok(a > 0, 'fab-guide.js has no Data section');
+  assert.ok(a > 0, 'fab-data.js has no Data tab');
   const gate = fab.lastIndexOf('<template x-if=', a);
-  assert.match(fab.slice(gate, a), /^<template x-if="open && activeTab === 'render'">\s*$/, 'the Data section sits directly under an x-if on the open sidebar\'s About tab');
-  const b = fab.indexOf('</template>\n                          <p x-show="!rs.length"', a);
-  const refresh = fab.lastIndexOf('<section data-fab-refresh', a);
-  assert.ok(refresh > 0 && fab.indexOf('</section>', refresh) > a, 'the Data section sits inside the Refresh scope, whose tick redraws it');
-  const end = fab.indexOf('</section>', a);
-  const body = fab.slice(a, b > 0 ? b : end);
+  assert.match(fab.slice(gate, a), /^<template x-if="open && activeTab === 'data'">\s*$/, 'the tab\'s content sits directly under an x-if on the open sidebar\'s Data tab');
+  const body = fab.slice(a, fab.indexOf('` }),', a));
   assert.match(body, /\(fresh \|\| !D\.modelsFailed\(\)\)/, 'a redraw does not read the models again after a failed read');
   assert.match(body, /data-fab-data-retry @click="read\(true\)"/, 'a failed read offers Try again');
   for (const word of ['setInterval', 'setTimeout', 'addEventListener', 'everyTick', 'requestAnimationFrame', 'clockNow', 'x-show="open'])
-    assert.ok(!body.includes(word), `the Data section uses ${word}`);
-  assert.match(body, /x-effect="\(tick, pick, seen\(window\.__app\), \$nextTick\(\(\) => load\(\)\)\)"/, 'it redraws on the Refresh scope\'s tick and the shell\'s view and tab fields');
+    assert.ok(!body.includes(word), `the Data tab uses ${word}`);
+  assert.equal(fab.split('addEventListener').length - 1, 1, 'the pane listens for the registry\'s event, once, outside the x-if that is rebuilt');
+  assert.match(body, /x-effect="\(tick, pick, seen\(window\.__app\), viaToss, \$nextTick\(\(\) => load\(\)\)\)"/, 'it redraws on its tick and the shell\'s view and tab fields');
   assert.match(body, /no fetch recorded/);
-  assert.ok(!/__traffic|__ghFiles/.test(body.replace(/<!--[^]*?-->/g, '')), 'the section reads the fetch records through the kit, in load(), and binds neither');
+  assert.ok(!/__traffic|__ghFiles/.test(body), 'the tab reads the fetch records through the kit, in load(), and binds neither');
+});
+
+test('outside the app the model shown is the page file\'s, and in it the view\'s', () => {
+  const at = (pathname, current) => { const D = boot(null, { pathname }); if (current) D.current = () => current; return D; };
+  const D = at('/web-tools/pages/user-call.html');
+  assert.equal(D.modelId(), 'page/user-call');
+  D.declare('page/user-call', { model: { row: 'One call.', key: 'id', sources: [SRC('o/r:user-calls/{id}.json', 'file', 'base')] } });
+  assert.equal(D.modelFor().row, 'One call.');
+  assert.equal(D.currentId(), null, 'the page\'s refreshes and Ctrl+R are not changed by its model');
+  assert.equal(at('/web-tools/app/index.html', 'inquiries').modelId(), 'inquiries');
+});
+
+test('in a toss the Data tab shows the page inside the renderer', () => {
+  const D = { modelId: () => 'page/toss-render' }, sub = { modelId: () => 'inquiries' };
+  const window = { ViewDeclarations: D };
+  new Function('window', read('lib/kits/fab-data.js'))(window);
+  const { dataSubject } = window.FabData.members();
+  const at = (o) => dataSubject.call({ repo: 'mehrlander/web-tools', path: 'pages/user-call.html', viaToss: true, ...o });
+  assert.equal(at({ viaToss: false }).id, 'page/toss-render');
+  assert.equal(at({}).id, 'page/user-call');
+  assert.equal(at({}).live, false, 'an unreadable frame gives no fetch record');
+  assert.equal(at({ repo: 'mehrlander/home' }).id, null, 'another repository\'s page is not this one\'s');
+  window.__tossFrame = { contentWindow: { ViewDeclarations: sub } };
+  assert.equal(at({}).D, sub);
+  assert.equal(at({ path: 'app/index.html' }).id, 'inquiries');
 });

@@ -55,3 +55,9 @@ test('a checkout with no origin/main has nothing to compare with, and counts', (
   commit(p, 1);
   assert.equal(staleness(p, 'x'), '');
 });
+
+test('a sparse checkout is named, though it is at its origin/main', () => {
+  const p = clone('sparse');
+  git(p, 'sparse-checkout', 'set', 'docs');
+  assert.match(staleness(p, 'x'), /^the x checkout at .*sparse is sparse, /);
+});
