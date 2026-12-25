@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "901160af3ec2489aa6ed76109b26795a2321fc18",
-    "head_sha": "901160af3ec2489aa6ed76109b26795a2321fc18",
+    "checkout_sha": "3311432168723c3a904ca8d0cdf092ce586d1f77",
+    "head_sha": "3311432168723c3a904ca8d0cdf092ce586d1f77",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-25T05:05:43.777Z",
+  "finished_at": "2026-12-25T05:08:00.884Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -10021,6 +10021,7 @@
         "lib/kits/csv.js",
         "node/build/components-index.mjs",
         "node/build/counts.mjs",
+        "node/build/docs-reach.mjs",
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/needles.mjs",
@@ -18817,6 +18818,7 @@
         "docs/fab-signals.csv",
         "docs/favicons/fab/frisbee.svg",
         "lib/alpineComponents/fab.js",
+        "lib/alpineComponents/map-showing.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
@@ -26795,6 +26797,7 @@
         "lib/kits/claude-mark.js",
         "lib/kits/doc-kinds.js",
         "lib/kits/local-work.js",
+        "lib/kits/panel-tip.js",
         "lib/kits/repo-address.js",
         "lib/kits/repo-mark.js",
         "lib/kits/traffic.js",
@@ -27689,7 +27692,8 @@
         "node/test/fab-source.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-source.mjs",
-        "pages/pages.csv"
+        "pages/pages.csv",
+        "skills/manifest.csv"
       ],
       "directories": [],
       "missing": [
