@@ -34749,7 +34749,7 @@ document.addEventListener('alpine:init', function () {\n\
                   <h2 class=\"font-bold truncate\" x-text=\"db.name\"></h2>\n\
                   <span class=\"badge badge-sm opacity-60 shrink-0\" x-text=\"'v' + db.version\"></span>\n\
                 </div>\n\
-                <div x-show=\"db.error\" class=\"px-2 text-sm text-warning\" x-text=\"db.error\"></div>\n\
+                <div x-show=\"db.error\" class=\"px-2 text-sm\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"db.error\"></span></div>\n\
                 <div x-show=\"!db.error && !db.stores.length\" class=\"px-2 text-sm opacity-50 italic\">No stores.</div>\n\
                 <div class=\"space-y-0.5\">\n\
                   <template x-for=\"s in db.stores\" :key=\"s.name\">\n\
@@ -34766,7 +34766,7 @@ document.addEventListener('alpine:init', function () {\n\
                 </div>\n\
               </div>\n\
             </template>\n\
-            <div :class=\"!loading && err ? '' : 'hidden'\" role=\"alert\" class=\"text-sm text-warning\" x-text=\"err\"></div>\n\
+            <div :class=\"!loading && err ? '' : 'hidden'\" role=\"alert\" class=\"text-sm\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"err\"></span></div>\n\
             <div x-show=\"!loading && !err && !databases.length\"\n\
                  class=\"text-center text-sm opacity-50 italic py-8\">\n\
               No databases on this origin.\n\
@@ -61641,8 +61641,8 @@ const registerPathPicker = function() {\n\
                 <span x-text=\"query ? ('Nothing here matches \\u201c' + query + '\\u201d.') : 'Empty.'\"></span>\n\
               </div>\n\
             </div>\n\
-            <div x-show=\"scope[0]?.truncated\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm text-warning\">\n\
-              Tree truncated by GitHub; deep paths may be missing.\n\
+            <div x-show=\"scope[0]?.truncated\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm\">\n\
+              <i class=\"ph ph-warning text-warning mr-1\"></i>Tree truncated by GitHub; deep paths may be missing.\n\
             </div>\n\
             <div :class=\"error ? '' : 'hidden'\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm text-error\"><span x-text=\"error\"></span>\n\
               <button type=\"button\" class=\"link\" @click=\"again()\">Read again</button></div>\n\
@@ -62671,8 +62671,8 @@ document.addEventListener('alpine:init', function () {\n\
                     </div>\n\
                   </template>\n\
                   <p x-show=\"match?.files.length > 6\" class=\"px-3 py-2 text-sm text-base-content/70\" x-text=\"'+' + (match?.files.length - 6) + ' more'\"></p>\n\
-                  <p x-show=\"match?.unread\" class=\"px-3 py-2 text-sm text-warning\" data-match-unread\n\
-                     x-text=\"match?.unread + (match?.unread === 1 ? ' file' : ' files') + ' could not be read, so a match in ' + (match?.unread === 1 ? 'it' : 'them') + ' would not show'\"></p>\n\
+                  <p x-show=\"match?.unread\" class=\"px-3 py-2 text-sm\" data-match-unread><i class=\"ph ph-warning text-warning mr-1\"></i><span\n\
+                     x-text=\"match?.unread + (match?.unread === 1 ? ' file' : ' files') + ' could not be read, so a match in ' + (match?.unread === 1 ? 'it' : 'them') + ' would not show'\"></span></p>\n\
                   <div x-show=\"matchNew.length\" class=\"px-3 py-2 text-sm text-base-content/70 break-words\" data-match-new\n\
                        x-text=\"'Not found in any file: ' + matchNew.map(u => u.name).join(', ')\"></div>\n\
                   <p x-show=\"match && !match.files.length\" class=\"px-3 py-2 text-base\">No file holds code like this.</p>\n\
@@ -71704,8 +71704,8 @@ document.addEventListener('alpine:init', () => {\n\
         </div>\n\
         <p class=\"text-sm text-base-content/50\" x-show=\"ring && sel && sel !== '${HUB}'\">The terms ring reads the hub's glossary (${GLOSSARY}); this repository has no terms source.</p>\n\
         <p class=\"text-sm text-warning\" x-show=\"ring && sensesErr\" x-text=\"sensesErr\"></p>\n\
-        <p class=\"text-sm text-warning\" x-show=\"partial\">GitHub truncated this tree, so the map is partial.</p>\n\
-        <p class=\"text-sm text-warning\" :class=\"treeErr ? '' : 'hidden'\" data-tree-err><span x-text=\"treeErr\"></span>\n\
+        <p class=\"text-sm\" x-show=\"partial\"><i class=\"ph ph-warning text-warning mr-1\"></i>GitHub truncated this tree, so the map is partial.</p>\n\
+        <p class=\"text-sm\" :class=\"treeErr ? '' : 'hidden'\" data-tree-err><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"treeErr\"></span>\n\
           <button type=\"button\" class=\"btn btn-ghost btn-xs\" @click=\"readTree()\">Read again</button></p>\n\
         <template x-if=\"figure\">\n\
           <div class=\"relative\">\n\
@@ -72545,7 +72545,7 @@ document.addEventListener('alpine:init', function() {\n\
               <datalist id=\"estate-repo-candidates\">\n\
                 <template x-for=\"c in candidates\" :key=\"c\"><option :value=\"c\"></option></template>\n\
               </datalist>\n\
-              <p data-add-unread class=\"text-sm text-warning\" :class=\"candidatesErr ? '' : 'hidden'\" x-text=\"'Type the name: ' + candidatesErr\"></p>\n\
+              <p data-add-unread class=\"text-sm\" :class=\"candidatesErr ? '' : 'hidden'\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"'Type the name: ' + candidatesErr\"></span></p>\n\
               <div class=\"flex gap-1.5\">\n\
 \n\
 \n\
@@ -87028,7 +87028,7 @@ git checkout ${branch}`;\n\
         <div x-show=\"error\" class=\"alert alert-error px-3 py-2\">\n\
           <i class=\"ph ph-warning-circle\"></i><span x-text=\"error\"></span>\n\
         </div>\n\
-        <p x-show=\"missed || old\" class=\"text-base text-warning\" data-usage-unread x-text=\"unreadNote\"></p>\n\
+        <p x-show=\"missed || old\" class=\"text-base\" data-usage-unread><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unreadNote\"></span></p>\n\
 \n\
         <div x-show=\"r\" data-pattern=\"figure\" class=\"min-w-0\">\n\
 \n\
@@ -87701,7 +87701,7 @@ git checkout ${branch}`;\n\
             <button class=\"btn btn-xs btn-ghost border border-base-300 font-normal\" @click=\"scanUndeclared()\" :disabled=\"!!scanning\">\n\
               <i class=\"ph ph-file-dashed\"></i>\n\
               <span x-text=\"scanning ? 'Scanning ' + scanning : (scanned ? undeclaredTotal + ' undeclared' : 'Find undeclared')\"></span>\n\
-              <span data-unscanned class=\"text-warning\" :class=\"unscanned ? '' : 'hidden'\" x-text=\"unscanned?.text\" :data-title-tip=\"unscanned?.tip\"></span>\n\
+              <span data-unscanned :class=\"unscanned ? '' : 'hidden'\" :data-title-tip=\"unscanned?.tip\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unscanned?.text\"></span></span>\n\
             </button>\n\
           </div>\n\
           <div class=\"flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]\" data-part=\"kinds\" data-at=\"content-kinds\">\n\
@@ -87742,7 +87742,7 @@ git checkout ${branch}`;\n\
           </div>\n\
 \n\
           <div x-show=\"loading\" class=\"flex justify-center py-12\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
-          <div data-content-unread class=\"text-base text-warning\" :class=\"unread ? '' : 'hidden'\" x-text=\"unread\"></div>\n\
+          <div data-content-unread class=\"text-base\" :class=\"unread ? '' : 'hidden'\"><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unread\"></span></div>\n\
 \n\
           <div x-show=\"!loading\" class=\"flex-1 min-h-0 grid gap-3 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] @3xl:grid-rows-1 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]\">\n\
             <div class=\"min-h-0 overflow-y-auto border border-base-300 rounded-box outline-none\" tabindex=\"0\"\n\

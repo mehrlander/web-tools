@@ -153,7 +153,7 @@
     $('source').href = window.RepoAddress.github.blob(gh.repo, gh.ref || 'main', DIR + base + '.js');
   }
   } catch (e) {
-    $('stage').innerHTML = '<p role="alert" class="text-base text-warning">This page could not be drawn: ' + esc(window.GH.why(e)) + '</p>';
+    $('stage').innerHTML = '<p role="alert" class="text-base"><i class="ph ph-warning text-warning mr-1"></i>This page could not be drawn: ' + esc(window.GH.why(e)) + '</p>';
   }
   // FRAMED, THE WAY OUT IS HERE: a card that frames this page gives it the
   // whole pane and no row of its own for a link. The address is this page's,
