@@ -23,6 +23,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, readerSees, startAlpine, tick, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // The account as /user/repos answers it: every repo, member or not, with the
@@ -57,10 +58,11 @@ const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js',
   'lib/alpine-bundle.js', ...STATE_FILES,
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
+  ...ESTATE_FILES, 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // The Repos grid is its own component, mounted inside the estate.
 const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 const plain_ = (v) => JSON.parse(JSON.stringify(v));

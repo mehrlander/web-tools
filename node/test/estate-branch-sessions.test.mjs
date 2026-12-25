@@ -14,6 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadKit, makeWindow, startAlpine } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // ── the fetch layer ─────────────────────────────────────────────────────────
@@ -119,9 +120,10 @@ const Alpine = await startAlpine(window, [
   // The shelf reads every surface through the shared envelope model, which
   // gh-boot loads ahead of the components for exactly this reason.
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 
 // One repo's cached activity: a scan row per branch, plus any open PRs.
 const activity = ({ branches = [], openPRs = [] }) => ({

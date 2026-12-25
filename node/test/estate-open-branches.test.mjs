@@ -12,6 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, deckGeometry, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
@@ -55,12 +56,13 @@ const Alpine = await startAlpine(window, [
   // The shelf reads every surface through the shared envelope model, which
   // gh-boot loads ahead of the components for exactly this reason.
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 // A slide mounts the real branch view, which reads the network and has its own
 // suites. Here the deck's bookkeeping is the subject, so a slide is a name.
 Alpine.data('branchBrief', (opts) => ({ opts, init(){ this.$el.textContent = opts.branch; } }));
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 
 // A cache entry: `branches` are scan rows, `prs` are open pull requests.
 const entry = (branches, prs, def = 'main') => ({

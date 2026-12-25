@@ -9,6 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, mount, startAlpine, tick, until, deckGeometry } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow({ html: '<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>' });
@@ -24,7 +25,7 @@ window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLi
 doc.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js',
-  'lib/kits/write-kinds.js', 'lib/kits/swipe-deck.js', 'lib/kits/surface.js', 'lib/alpineComponents/estate.js',
+  'lib/kits/write-kinds.js', 'lib/kits/swipe-deck.js', 'lib/kits/surface.js', ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(doc.getElementById('es'));
 const shell = window.__app;
@@ -101,6 +102,7 @@ test('and a row that arrives later still reaches a kept pane', async () => {
 
 test('a chip above the Sessions Table replaces its rows and does not build it again', async () => {
   let built = 0;
+  await openEstateParts(data, 'table');
   data.mountTable = () => { built++; };
   await open('sessions');
   data.sessionTab = 'table';

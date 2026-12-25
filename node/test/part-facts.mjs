@@ -4,13 +4,14 @@
 //
 // holdParts(test, …) is those checks for a component that opens its parts with
 // window.viewParts: no line limit applies, and
-//   - the table and the files name the same parts, and each door and rest is a method
-//     of its part;
+//   - the table and the files name the same parts, and each door, tap and rest is a
+//     method of its part;
 //   - a library the component loads for one of them is that part's: `loads` are the
 //     files the component may load itself, and `theirs` is what only a part may call,
 //     such as the deck.
 //   - no name is defined twice, and a name one file reads or sets is there when it
-//     does: its own, the component's, that of a part it needs, or a door or a rest.
+//     does: its own, the component's, that of a part it needs, or a door, a tap or a rest.
+//     `uncalled` are members nothing but a test calls, so no part is opened for them.
 //
 // facts(file, find) reads one file: `defs` its members, by kind, `sets` and `reads`
 // the names it writes and reads through `this` or in its markup (a read is `soft`
@@ -54,7 +55,7 @@ export const markupReads = (html) => {
   }
   return out;
 };
-export function facts(file, find) {
+export function facts(file, find, uncalled = []) {
   const text = read(file), page = file.endsWith('.html');
   const src = page ? /<script>\r?\n(window\.TOKEN[^]*?)<\/script>/.exec(text)[1] : text, ast = acorn.parse(src, { ecmaVersion: 'latest' });
   const obj = find(ast), defs = new Map(), sets = new Set(), reads = new Map(), twice = [];
@@ -67,6 +68,7 @@ export function facts(file, find) {
   const say = (name, at, soft) => { if (!reads.has(name)) reads.set(name, { at, soft }); else if (!soft) reads.get(name).soft = false; };
   if (page) for (const name of markupReads(text.replace(/<script[^]*?<\/script>/g, ' '))) say(name, 0, false);
   walk(ast, (n, p) => {
+    if (p === obj && uncalled.includes(nameOf(n))) return false;
     if (n.type === 'MemberExpression' && n.object.type === 'ThisExpression' && !n.computed) {
       const name = n.property.name;
       if (p?.type === 'AssignmentExpression' && p.left === n || p?.type === 'UpdateExpression') { sets.add(name); return; }
@@ -94,17 +96,17 @@ export const partObject = (ns) => (ast) => {
   return out;
 };
 
-export function holdParts(test, { component, table, kits, loads = [], theirs = /swipeDeck|loadAsset|loadLib/ }) {
+export function holdParts(test, { component, table, kits, loads = [], theirs = /swipeDeck(?!\?\.top)|loadAsset|loadLib/, uncalled = [] }) {
   const file = path.basename(component), partFile = (key) => 'lib/' + table[key].path;
-  const core = facts(component, ownObject);
-  const parts = Object.fromEntries(Object.entries(table).map(([key, p]) => [key, facts(partFile(key), partObject(p.ns))]));
+  const core = facts(component, ownObject, uncalled);
+  const parts = Object.fromEntries(Object.entries(table).map(([key, p]) => [key, facts(partFile(key), partObject(p.ns), uncalled)]));
   const owner = new Map(Object.entries(parts).flatMap(([key, f]) => [...f.defs.keys()].map(n => [n, key])));
-  const stubs = new Set(Object.values(table).flatMap(p => [...p.doors || [], ...p.rests || []]));
+  const offered = (p) => [...p.doors || [], ...p.taps || [], ...p.rests || []], stubs = new Set(Object.values(table).flatMap(offered));
   const reach = (key) => [key, ...(table[key]?.needs || []).flatMap(reach)];
 
-  test('the table and the files name the same parts, and each door and rest is a method of its part', () => {
+  test('the table and the files name the same parts, and each door, tap and rest is a method of its part', () => {
     assert.deepEqual(Object.keys(parts).map(partFile).sort(), kits.sort());
-    for (const [key, p] of Object.entries(table)) for (const n of [...p.doors || [], ...p.rests || []]) assert.equal(parts[key].defs.get(n), 'method', `${key} offers ${n}`);
+    for (const [key, p] of Object.entries(table)) for (const n of offered(p)) assert.equal(parts[key].defs.get(n), 'method', `${key} offers ${n}`);
   });
 
   test(`an overlay, and a library loaded for one, is a part's and not ${file}'s`, () => {
@@ -129,6 +131,6 @@ export function holdParts(test, { component, table, kits, loads = [], theirs = /
     for (const [n, { soft }] of f.reads) if (strays(n) && !stubs.has(n) && !soft) bad.push(`${n}, of ${owner.get(n)}`);
     // A part brings its members' starting values, so one set before it opens is lost.
     for (const n of f.sets) if (strays(n)) bad.push(`${n}, set, of ${owner.get(n)}`);
-    assert.deepEqual(bad, [], `give the reader the part in \`needs\`, make the name a door or a rest, or keep it in ${file}`);
+    assert.deepEqual(bad, [], `give the reader the part in \`needs\`, make the name a door, a tap or a rest, or keep it in ${file}`);
   });
 }

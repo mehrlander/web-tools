@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, readerSees, startAlpine, tick, until, repoRoot, STATE_FILES } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const gh = fakeGH({
@@ -25,9 +26,10 @@ window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLi
 window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
-  'lib/kits/branch-status.js', 'lib/kits/write-kinds.js', 'lib/kits/surface.js', 'lib/alpineComponents/estate.js',
+  'lib/kits/branch-status.js', 'lib/kits/write-kinds.js', 'lib/kits/surface.js', ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 const text = () => readerSees(window.document.getElementById('es')).replace(/\s+/g, ' ');
 
 test('an empty list names a control the pane has', async () => {
@@ -45,7 +47,7 @@ test('an empty list names a control the pane has', async () => {
 });
 
 test('no line in the component tells the reader to press Refresh on a pane', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
+  const src = ESTATE_FILES.map((f) => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n');
   const code = src.replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
   assert.deepEqual(code.match(/.*(?:(?:[Pp]ress|[Tt]ap|[Cc]lick|[Hh]it|[Uu]se) Refresh|Refresh to |Refresh this pane|a Refresh|cache is cold|h throttle).*/g) || [], []);
 });
