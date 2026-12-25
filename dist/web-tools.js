@@ -113465,28 +113465,10 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -113506,11 +113488,9 @@ return (async () => {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
- \n\
 \n\
 \n\
+ \n\
 \n\
  \n\
 \n\
@@ -113658,13 +113638,12 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-  const resolveQuote = (root, q) => {\n\
+\n\
+  const resolveQuote = (root, q, idx = q?.exact && textIndex(root)) => {\n\
     if (!q || !q.exact) return null;\n\
-    const idx = textIndex(root);\n\
     const hits = [];\n\
     for (let at = idx.text.indexOf(q.exact); at !== -1; at = idx.text.indexOf(q.exact, at + 1)) {\n\
       hits.push(at);\n\
-      if (hits.length > 200) break;\n\
     }\n\
     if (!hits.length) return null;\n\
     const overlap = (a, b) => {\n\
@@ -113695,17 +113674,19 @@ return (async () => {\n\
 \n\
 \n\
   const cssPath = (el, stop) => {\n\
+    if (el === stop) return el.tagName.toLowerCase();\n\
     const parts = [];\n\
     for (let e = el; e && e !== stop && e.nodeType === 1; e = e.parentElement) {\n\
-      if (e.id) { parts.unshift('#' + e.id); break; }\n\
+      if (e.id) { parts.unshift(/^[A-Za-z_][\\w-]*$/.test(e.id) ? '#' + e.id : '[id=\"' + e.id.replace(/[\"\\\\]/g, '\\\\$&') + '\"]'); break; }\n\
       let i = 1;\n\
       for (let s = e.previousElementSibling; s; s = s.previousElementSibling) {\n\
         if (s.tagName === e.tagName) i++;\n\
       }\n\
       parts.unshift(e.tagName.toLowerCase() + (i > 1 ? `:nth-of-type(${i})` : ''));\n\
-      if (e.parentElement === stop || !e.parentElement) break;\n\
     }\n\
-    return parts.join(' > ');\n\
+\n\
+    const path = parts.join(' > ');\n\
+    return el.ownerDocument.querySelector(path) === el ? path : 'body > ' + path;\n\
   };\n\
 \n\
  \n\
@@ -113713,7 +113694,7 @@ return (async () => {\n\
   const headingTrail = (el) => {\n\
     const doc = el.ownerDocument;\n\
     const heads = [...doc.querySelectorAll('h1,h2,h3,h4,h5,h6')]\n\
-      .filter(h => !h.hasAttribute(UI_ATTR) && (h.compareDocumentPosition(el) & 4  ));\n\
+      .filter(h => !h.hasAttribute(UI_ATTR) && (h === el || h.compareDocumentPosition(el) & 4  ));\n\
     if (!heads.length) return '';\n\
     const near = heads[heads.length - 1];\n\
     const rank = +near.tagName[1];\n\
@@ -113768,6 +113749,11 @@ return (async () => {\n\
       if (window.mdDoc && window.mdDoc.sourceRef) return window.mdDoc.sourceRef(block) || '';\n\
       return (st.addr && st.addr.path) || '';\n\
     } catch { return ''; }\n\
+  };\n\
+\n\
+ \n\
+  const fileOf = (block) => {\n\
+    try { const a = window.srcDoc.stateOf(block).addr; return a.repo && a.path ? { file: a.repo + ':' + a.path } : {}; } catch { return {}; }\n\
   };\n\
 \n\
   const addressFor = (block, range) => {\n\
@@ -113885,7 +113871,7 @@ return (async () => {\n\
  \n\
 \n\
     pending: null,\n\
-    ui: null, panel: null, bubble: null, listEl: null,\n\
+    ui: null, panel: null, listEl: null,\n\
     mode: null, cleanupMode: null, listeners: [], boxes: [],\n\
  \n\
  \n\
@@ -113893,16 +113879,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -114044,23 +114020,21 @@ return (async () => {\n\
     const w = win();\n\
     if (!w || !w.Highlight || !w.CSS || !w.CSS.highlights) return;\n\
     ensureStyle();\n\
-    const ranges = [], active = [];\n\
+    const ranges = [], active = [], idx = textIndex(S.doc.body);\n\
     for (const it of S.items) {\n\
       if (it.target.type !== 'text') continue;\n\
-      const r = resolveQuote(S.doc.body, it.target.quote);\n\
+      const r = resolveQuote(S.doc.body, it.target.quote, idx);\n\
       if (r) (it.id === S.selId ? active : ranges).push(r);\n\
     }\n\
     putHighlight(w, HL_NAME, ranges);\n\
     putHighlight(w, HL_NAME + '-active', active);\n\
-\n\
  \n\
-\n\
-\n\
+ \n\
  \n\
     const draft = [];\n\
     for (const t of [S.draft && S.draft.target, S.pending]) {\n\
       if (!t || t.type !== 'text') continue;\n\
-      const r = resolveQuote(S.doc.body, t.quote);\n\
+      const r = resolveQuote(S.doc.body, t.quote, idx);\n\
       if (r) draft.push(r);\n\
     }\n\
     putHighlight(w, HL_NAME + '-draft', draft);\n\
@@ -114126,31 +114100,25 @@ return (async () => {\n\
     return { x: l + w.scrollX, y: t0 + w.scrollY, w: rt - l, h: b - t0 };\n\
   };\n\
 \n\
-  const rectFor = (it) => {\n\
+\n\
+ \n\
+  const rectsFor = (t, idx) => {\n\
     const w = win();\n\
-    const t = it.target;\n\
-    if (!w || !t) return null;\n\
-    if (t.type === 'section' && t.selector) {\n\
-      const e = findElement(t.selector);\n\
-      return e ? unionRect(sectionEls(e), w) : null;\n\
-    }\n\
-    if (t.type === 'element' && t.selector) {\n\
-      const e = findElement(t.selector);\n\
-      if (!e) return null;\n\
-      const r = e.getBoundingClientRect();\n\
-      return { x: r.left + w.scrollX, y: r.top + w.scrollY, w: r.width, h: r.height };\n\
-    }\n\
-    if (t.type === 'region') return t.rect || null;\n\
-    if (t.type === 'text') {\n\
-      const r = resolveQuote(S.doc.body, t.quote);\n\
-      const rects = r && r.getClientRects ? [...r.getClientRects()] : [];\n\
-      if (!rects.length) return null;\n\
-      const l = Math.min(...rects.map(x => x.left)), t0 = Math.min(...rects.map(x => x.top));\n\
-      const rt = Math.max(...rects.map(x => x.right)), b = Math.max(...rects.map(x => x.bottom));\n\
-      return { x: l + w.scrollX, y: t0 + w.scrollY, w: rt - l, h: b - t0 };\n\
-    }\n\
-    return null;\n\
+    if (!w || !t) return [];\n\
+    if (t.type === 'region') return t.rect ? [t.rect] : [];\n\
+    const e = t.type === 'section' || t.type === 'element' ? findElement(t.selector) : null;\n\
+    const r = t.type === 'text' && resolveQuote(S.doc.body, t.quote, idx);\n\
+    const rects = t.type === 'text' ? r && r.getClientRects ? [...r.getClientRects()] : []\n\
+      : !e ? [] : (t.type === 'section' ? sectionEls(e) : [e]).map((x) => x.getBoundingClientRect());\n\
+    return rects.map((q) => ({ x: q.left + w.scrollX, y: q.top + w.scrollY, w: q.width, h: q.height }));\n\
   };\n\
+  const rectFor = (t) => {\n\
+    const rs = rectsFor(t).filter((r) => t.type === 'element' || r.w || r.h);\n\
+    if (!rs.length) return null;\n\
+    const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));\n\
+    return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };\n\
+  };\n\
+  const rounded = (r) => r && { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) };\n\
 \n\
  \n\
  \n\
@@ -114182,7 +114150,7 @@ return (async () => {\n\
     S.items.forEach((it, i) => {\n\
       const on = it.id === activeId;\n\
 \n\
-      const rect = (it.target.type === 'text' && !S.inPlace) ? null : rectFor(it);\n\
+      const rect = (it.target.type === 'text' && !S.inPlace) ? null : rectFor(it.target);\n\
       if (rect) {\n\
         const d = el('div', `position:absolute;left:${rect.x}px;top:${rect.y}px;`\n\
           + `width:${rect.w}px;height:${rect.h}px;`\n\
@@ -114245,12 +114213,18 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-\n\
-\n\
  \n\
 \n\
  \n\
  \n\
+\n\
+\n\
+  const COVERS = 40;\n\
+  const coveredBy = (rect) => {\n\
+    if (!window.Peek) return [];\n\
+    const whole = window.Peek.covers(rect, { doc: S.doc, mode: 'contain', max: COVERS });\n\
+    return whole.length ? whole : window.Peek.covers(rect, { doc: S.doc, mode: 'touch', max: COVERS });\n\
+  };\n\
   const elementOf = (t) => {\n\
     if (!t) return null;\n\
     if (t.type === 'text') {\n\
@@ -114263,8 +114237,7 @@ return (async () => {\n\
  \n\
 \n\
       if (window.Peek) {\n\
-        const f = window.Peek.covers(t.rect, { doc: S.doc, mode: 'contain' });\n\
-        const g2 = f.length ? f : window.Peek.covers(t.rect, { doc: S.doc, mode: 'touch' });\n\
+        const g2 = coveredBy(t.rect);\n\
         if (g2.length) return g2[0];\n\
       }\n\
       const w = win();\n\
@@ -114289,14 +114262,15 @@ return (async () => {\n\
     at: new Date().toISOString(),\n\
     note: String(note || '').trim(),\n\
     target: target || PAGE_TARGET(),\n\
+    page: here(),\n\
   });\n\
+ \n\
+\n\
+  const here = () => { const { title, url, view } = docMeta(); return { title, url, view }; };\n\
+  const elsewhere = (it, now) => !!it.page && (it.page.url !== now.url || it.page.view !== now.view);\n\
 \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -114315,17 +114289,6 @@ return (async () => {\n\
   };\n\
 \n\
   const emit = () => announce('annotate:change');\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -114352,7 +114315,6 @@ return (async () => {\n\
 \n\
  \n\
     syncBody();\n\
-    if (S.inPlace) setStatus('');\n\
     syncPlace();\n\
     paint();\n\
     emit();\n\
@@ -114392,7 +114354,6 @@ return (async () => {\n\
  \n\
   const DICTATE_URL = 'https://mehrlander.github.io/web-tools/pages/dictate.html?to=send';\n\
 \n\
-  const hereUrl = () => { try { return win()?.location?.href || ''; } catch { return ''; } };\n\
 \n\
  \n\
  \n\
@@ -114408,10 +114369,8 @@ return (async () => {\n\
  \n\
  \n\
 \n\
+\n\
  \n\
-\n\
-\n\
-\n\
   let warmed = false;\n\
   const warmDictate = () => {\n\
     if (warmed) return;\n\
@@ -114432,22 +114391,13 @@ return (async () => {\n\
   const handoffText = (note) => {\n\
     const words = String(note ? (note.note || '') : (draftText() || '')).trim();\n\
     const head = [];\n\
-    const here = hereUrl();\n\
-    if (here) head.push('On ' + here);\n\
+    const { url, view } = docMeta();\n\
+    if (url || view) head.push('On ' + (url || view));\n\
     try {\n\
 \n\
- \n\
- \n\
- \n\
 \n\
- \n\
- \n\
       const target = note ? note.target\n\
-        : (() => {\n\
-            const it = S.items.find(i => i.id === S.selId);\n\
-            return (it && it.target) || (S.draft && S.draft.target)\n\
-              || (S.items.length ? S.items[S.items.length - 1].target : null);\n\
-          })();\n\
+        : S.draft ? S.draft.target : (S.items.find(i => i.id === S.selId) || S.items[S.items.length - 1])?.target;\n\
       const el2 = target && elementOf(target);\n\
       if (el2 && el2.nodeType === 1) {\n\
         const addr = addressText(addressFor(el2));\n\
@@ -114464,15 +114414,9 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
+ \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -114524,7 +114468,6 @@ return (async () => {\n\
       pane: root.dataset.deckPane || '',\n\
       col: root.style.getPropertyValue('--wt-dock-col'),\n\
       left: root.style.getPropertyValue('--deck-left'),\n\
-      bottom: root.style.getPropertyValue('--deck-bottom'),\n\
       pad: body.style.paddingRight,\n\
     };\n\
 \n\
@@ -114551,7 +114494,6 @@ return (async () => {\n\
     if (was.pane) root.dataset.deckPane = was.pane; else delete root.dataset.deckPane;\n\
     if (was.col) root.style.setProperty('--wt-dock-col', was.col); else root.style.removeProperty('--wt-dock-col');\n\
     if (was.left) root.style.setProperty('--deck-left', was.left); else root.style.removeProperty('--deck-left');\n\
-    if (was.bottom) root.style.setProperty('--deck-bottom', was.bottom); else root.style.removeProperty('--deck-bottom');\n\
     body.style.paddingRight = was.pad || '';\n\
   };\n\
 \n\
@@ -114591,11 +114533,8 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
 \n\
- \n\
- \n\
   const dropOnceTaken = () => {\n\
     const KEY = window.dictateHandoff && window.dictateHandoff.KEY;\n\
     if (!KEY) return;\n\
@@ -114611,13 +114550,10 @@ return (async () => {\n\
     setTimeout(tick, 150);\n\
   };\n\
 \n\
-  const dockDictate = async () => {\n\
+  const dockDictate = async (note) => {\n\
     const w = win() || window;\n\
     if (!(w.innerWidth >= DOCK_MIN)) return false;\n\
-    if (!window.swipeDeck && window.gh?.load) {\n\
-      try { await window.gh.load('kits/swipe-deck.js'); } catch {   }\n\
-    }\n\
-    if (!window.swipeDeck) return false;\n\
+    try { await need('kits/swipe-deck.js', 'swipeDeck'); } catch { return false; }\n\
  \n\
  \n\
  \n\
@@ -114654,12 +114590,7 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
  \n\
-\n\
- \n\
-\n\
         const wait = el('div', 'position:absolute;inset:0;display:flex;'\n\
           + 'align-items:center;justify-content:center;gap:8px;background:#fff;'\n\
           + 'color:#a1a1aa;font:italic 13px ui-sans-serif,system-ui;');\n\
@@ -114690,7 +114621,7 @@ return (async () => {\n\
       S.panelHidden = true;\n\
       S.panel.style.display = 'none';\n\
     }\n\
-    dropOnceTaken();\n\
+    if (!note) dropOnceTaken();\n\
     return true;\n\
   };\n\
 \n\
@@ -114714,28 +114645,16 @@ return (async () => {\n\
     try { path = win()?.location?.pathname || ''; } catch { path = ''; }\n\
     if (!window.dictateHandoff?.put?.(text, path)) return flashCopy(btn, false);\n\
  \n\
-    if (await dockDictate()) return;\n\
+    if (await dockDictate(note)) return;\n\
     try { (win() || window).location.href = DICTATE_URL; } catch { window.location.href = DICTATE_URL; }\n\
   };\n\
 \n\
  \n\
  \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
 \n\
  \n\
 \n\
 \n\
-\n\
- \n\
-\n\
- \n\
  \n\
   const anchorBottom = () => {\n\
     const root = S.ui;\n\
@@ -114750,10 +114669,6 @@ return (async () => {\n\
     root.style.top = 'auto';\n\
     root.style.bottom = Math.round(bottom) + 'px';\n\
   };\n\
-\n\
-\n\
- \n\
- \n\
 \n\
  \n\
 \n\
@@ -114783,12 +114698,9 @@ return (async () => {\n\
 \n\
  \n\
   const PANEL_MAX = 'min(408px,60vh)';\n\
- \n\
- \n\
- \n\
 \n\
 \n\
-\n\
+ \n\
   const windowed = () => !S.inPlace;\n\
   const sizeExpanded = () => {\n\
     const p = S.panel;\n\
@@ -114815,11 +114727,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
     const h = Math.max(204, Math.min(374, Math.round(vh * 0.47), vh - bottom - 12));\n\
  \n\
  \n\
@@ -114885,10 +114792,7 @@ return (async () => {\n\
   };\n\
 \n\
  \n\
- \n\
 \n\
- \n\
- \n\
   const syncCount = () => {\n\
     if (S.countEl) S.countEl.textContent = S.items.length ? String(S.items.length) : '';\n\
   };\n\
@@ -114931,19 +114835,8 @@ return (async () => {\n\
   };\n\
 \n\
 \n\
-\n\
-\n\
- \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -114966,23 +114859,15 @@ return (async () => {\n\
   };\n\
 \n\
  \n\
- \n\
 \n\
- \n\
- \n\
-\n\
- \n\
   const copyShown = async () => {\n\
 \n\
 \n\
     const text = S.serialPre ? S.serialPre.textContent : '';\n\
     if (!text) return false;\n\
-    try {\n\
-      try { await navigator.clipboard.writeText(text); }\n\
-      catch { if (!fallbackCopy(text)) throw new Error('copy failed'); }\n\
-      flashCopy(S.serialCopy, true);\n\
-      return true;\n\
-    } catch { flashCopy(S.serialCopy, false); setStatus('Copy failed', true); return false; }\n\
+    const ok = await writeClip(text);\n\
+    flashCopy(S.serialCopy, ok);\n\
+    return ok;\n\
   };\n\
 \n\
 \n\
@@ -115092,7 +114977,7 @@ return (async () => {\n\
       type: 'section',\n\
       selector: cssPath(loc.head || headEl, S.doc.body),\n\
       label: headingTrail(loc.head || headEl),\n\
-      source: window.mdDoc.sourceRef(loc),\n\
+      source: window.mdDoc.sourceRef(loc), ...fileOf(loc.head || headEl),\n\
       title: sec.title,\n\
       lines: { start: sec.startLine, end: sec.endLine },\n\
  \n\
@@ -115181,29 +115066,11 @@ return (async () => {\n\
 \n\
   const hitTest = (x, y) => {\n\
     let best = null, bestArea = Infinity;\n\
-    const w = win();\n\
-    for (const it of S.items) {\n\
-      const rects = [];\n\
-      const t = it.target;\n\
-      if (t.type === 'text') {\n\
-        const r = resolveQuote(S.doc.body, t.quote);\n\
-        if (r) rects.push(...r.getClientRects());\n\
-      } else if (t.type === 'section') {\n\
-        const e = findElement(t.selector);\n\
-        if (e) for (const n of sectionEls(e)) rects.push(n.getBoundingClientRect());\n\
-      } else if (t.type === 'element') {\n\
-        const e = findElement(t.selector);\n\
-        if (e) rects.push(e.getBoundingClientRect());\n\
-      } else if (t.type === 'region' && t.rect) {\n\
-        const left = t.rect.x - w.scrollX, top = t.rect.y - w.scrollY;\n\
-        rects.push({ left, top, right: left + t.rect.w, bottom: top + t.rect.h,\n\
-                     width: t.rect.w, height: t.rect.h });\n\
-      }\n\
-      for (const r of rects) {\n\
-        if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;\n\
-        const area = Math.max(1, r.width) * Math.max(1, r.height);\n\
-        if (area < bestArea) { bestArea = area; best = it.id; }\n\
-      }\n\
+    const w = win(), idx = textIndex(S.doc.body), px = x + w.scrollX, py = y + w.scrollY;\n\
+    for (const it of S.items) for (const r of rectsFor(it.target, idx)) {\n\
+      if (px < r.x || px > r.x + r.w || py < r.y || py > r.y + r.h) continue;\n\
+      const area = Math.max(1, r.w) * Math.max(1, r.h);\n\
+      if (area < bestArea) { bestArea = area; best = it.id; }\n\
     }\n\
     return best;\n\
   };\n\
@@ -115275,6 +115142,7 @@ return (async () => {\n\
       : t.type === 'page' ? 'the page'\n\
       : 'region';\n\
     L.push(`## ${n}. ${head}`);\n\
+    if (elsewhere(it, docMeta())) L.push(`On: ${[it.page.title, it.page.url || it.page.view].filter(Boolean).join(' · ')}`);\n\
     if (t.label) L.push(`Context: ${t.label}`);\n\
  \n\
 \n\
@@ -115283,8 +115151,8 @@ return (async () => {\n\
  \n\
     if (t.type === 'region' && t.rect) {\n\
       L.push(`Region: ${t.rect.w}\\u00d7${t.rect.h} at ${t.rect.x},${t.rect.y}`\n\
-        + (t.at && t.at.w ? ` \\u00b7 drawn at ${t.at.w}px wide` : '')\n\
-        + (t.covers ? ` \\u00b7 covering ${t.covers} element${t.covers === 1 ? '' : 's'}` : ''));\n\
+        + (t.viewport ? ` \\u00b7 drawn at ${t.viewport.w}px wide` : '')\n\
+        + (t.covers ? ` \\u00b7 covering ${t.covers}${t.covers >= COVERS ? ' or more' : ''} element${t.covers === 1 ? '' : 's'}` : ''));\n\
     }\n\
 \n\
  \n\
@@ -115309,7 +115177,7 @@ return (async () => {\n\
     return L;\n\
   };\n\
 \n\
-  const today = () => new Date().toISOString().slice(0, 10);\n\
+  const today = () => new Date().toLocaleDateString('en-CA');\n\
 \n\
   const toMarkdown = () => {\n\
     const L = mdHead(`${S.items.length} note${S.items.length === 1 ? '' : 's'} · ${today()}`);\n\
@@ -115318,12 +115186,12 @@ return (async () => {\n\
   };\n\
 \n\
   const jsonFor = (items) => {\n\
-    const { title, url } = docMeta();\n\
+    const now = docMeta(), { title, url } = now;\n\
     return {\n\
       schema: 'annotate/1',\n\
       title, url,\n\
       at: new Date().toISOString(),\n\
-      notes: items.map(it => ({ id: it.id, at: it.at, note: it.note, ...it.target })),\n\
+      notes: items.map(it => ({ id: it.id, at: it.at, note: it.note, ...(elsewhere(it, now) ? { page: it.page } : {}), ...it.target })),\n\
     };\n\
   };\n\
 \n\
@@ -115344,10 +115212,14 @@ return (async () => {\n\
     return ok;\n\
   };\n\
 \n\
+ \n\
+  const writeClip = async (text) => {\n\
+    try { await navigator.clipboard.writeText(text); return true; } catch { return fallbackCopy(text); }\n\
+  };\n\
+\n\
   const copy = async (kind = 'md') => {\n\
     const text = kind === 'json' ? JSON.stringify(toJSON(), null, 2) : toMarkdown();\n\
-    try { await navigator.clipboard.writeText(text); }\n\
-    catch { if (!fallbackCopy(text)) throw new Error('copy failed'); }\n\
+    if (!await writeClip(text)) throw new Error('copy failed');\n\
     return text;\n\
   };\n\
 \n\
@@ -115366,13 +115238,9 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-    if (!text) { flashCopy(btn, false); setStatus('Nothing to copy: this note has no words yet', true); return false; }\n\
-    try {\n\
-      try { await navigator.clipboard.writeText(text); }\n\
-      catch { if (!fallbackCopy(text)) throw new Error('copy failed'); }\n\
-      flashCopy(btn, true);\n\
-      return true;\n\
-    } catch { flashCopy(btn, false); setStatus('Copy failed', true); return false; }\n\
+    const ok = !!text && await writeClip(text);\n\
+    flashCopy(btn, ok);\n\
+    return ok;\n\
   };\n\
 \n\
 \n\
@@ -115382,54 +115250,59 @@ return (async () => {\n\
   const JOT_PATH = 'lists/jot.json';\n\
   const registry = () => (window.__app && window.__app.REGISTRY_REPO) || 'mehrlander/web-tools-private';\n\
 \n\
-  const saveJot = async () => {\n\
+\n\
+ \n\
+  const need = async (path, name) => {\n\
+    if (!window[name] && window.gh?.load) await window.gh.load(path, { retry: true });\n\
+    if (!window[name]) throw new Error(path + ' did not load');\n\
+    return window[name];\n\
+  };\n\
+\n\
+  const client = (what) => {\n\
+    const token = window.TOKEN || window.ghAuth?.resolve() || '';\n\
+    if (!token || !window.GH) throw new Error('no token: ' + what + ' need a signed-in shell');\n\
+    return new window.GH({ token, repo: registry(), ref: 'main' });\n\
+  };\n\
+  const asJob = (name, run) => window.__job ? window.__job(name, { cause: 'tap' }, run) : run();\n\
+\n\
+  const saveJot = () => asJob('Annotate: save a jot', async () => {\n\
     if (!S.items.length) throw new Error('no notes to save');\n\
-    let token = window.TOKEN;\n\
-    if (!token) token = window.ghAuth?.resolve() || '';\n\
-    if (!token || !window.GH) throw new Error('no token: jots need a signed-in shell');\n\
-    const reg = new window.GH({ token, repo: registry(), ref: 'main' });\n\
-    if (typeof reg.save !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
+    const reg = client('jots');\n\
+    if (typeof reg.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js', { retry: true });\n\
     if (typeof reg.save !== 'function') throw new Error('gh-store.js unavailable');\n\
-    if (!window.Lists && window.gh && window.gh.load) await window.gh.load('kits/lists.js');\n\
-    if (!window.Lists) throw new Error('kits/lists.js unavailable');\n\
-    const { title } = docMeta();\n\
+    const L = await need('kits/lists.js', 'Lists'), { title } = docMeta();\n\
     const item = {\n\
       id: 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),\n\
       text: toMarkdown(),\n\
       created_at: new Date().toISOString(),\n\
     };\n\
-    await window.Lists.append(reg, JOT_PATH, item,\n\
-      `Jot \"Notes — ${clip(title, 50)} (${S.items.length})\" via annotate`);\n\
+    await L.append(reg, JOT_PATH, item, `Jot \"Notes — ${clip(title, 50)} (${S.items.length})\" via annotate`);\n\
     return item;\n\
-  };\n\
+  });\n\
 \n\
 \n\
  \n\
  \n\
-  const saveNotes = async () => {\n\
+  const saveNotes = () => asJob('Annotate: save notes', async () => {\n\
     const items = S.items.filter(it => !it.noteId && (it.note || '').trim());\n\
     if (!items.length) throw new Error('no unsaved annotation has words to save');\n\
-    let token = window.TOKEN;\n\
-    if (!token) token = window.ghAuth?.resolve() || '';\n\
-    if (!token || !window.GH) throw new Error('no token: notes need a signed-in shell');\n\
-    for (const k of ['repo-address', 'notes'])\n\
-      if (!(k === 'notes' ? window.Notes : window.RepoAddress) && window.gh && window.gh.load) await window.gh.load('kits/' + k + '.js');\n\
-    if (!window.Notes) throw new Error('kits/notes.js unavailable');\n\
-    const { url } = docMeta();\n\
-    const about = [url, viewUrl()].map(u => window.Notes.fromUrl(u)).find(Boolean);\n\
-    if (!about) throw new Error('this page has no repo address to note against');\n\
-    const reg = new window.GH({ token, repo: registry(), ref: 'main' });\n\
-    if (!window.GH.toBase64 && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
-    const author = await window.Notes.author(reg);\n\
-    const saved = [];\n\
-    for (const it of items) {\n\
-      const quote = it.target && it.target.type === 'text' ? it.target.quote : null;\n\
-      const note = window.Notes.make({ about, text: it.note, author, anchor: quote });\n\
-      await window.Notes.append(reg, note);\n\
-      saved.push(note);\n\
-    }\n\
+    const reg = client('notes');\n\
+    await need('kits/repo-address.js', 'RepoAddress');\n\
+    const N = await need('kits/notes.js', 'Notes');\n\
+ \n\
+\n\
+    const aboutOf = (it) => it.target.file || [it.page?.url, it.page?.view, viewUrl()].map(u => N.fromUrl(u)).find(Boolean);\n\
+    if (!items.every(aboutOf)) throw new Error('this page has no repo address to note against');\n\
+    const author = await N.author(reg);\n\
+ \n\
+    const saved = items.map(it => {\n\
+      const t = it.target, at = t.type === 'text' || t.type === 'page' ? '' : [describe(t, 90), addressText(t)].filter(Boolean).join(' · ') + '\\n\\n';\n\
+      return N.make({ about: aboutOf(it), text: at + it.note, author, anchor: t.type === 'text' ? t.quote : null });\n\
+    });\n\
+    await N.append(reg, saved);\n\
+    items.forEach((it, i) => { it.noteId = saved[i].id; });\n\
     return saved;\n\
-  };\n\
+  });\n\
 \n\
  \n\
  \n\
@@ -115449,14 +115322,7 @@ return (async () => {\n\
  \n\
 \n\
  \n\
- \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -115484,19 +115350,11 @@ return (async () => {\n\
     b.style.color = on ? '#18181b' : COPY_IDLE;\n\
   };\n\
 \n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-  const setStatus = (msg, isErr) => {\n\
-    if (isErr && msg) { try { console.warn('[annotate] ' + msg); } catch { } }\n\
+  const say = (msg, e) => {\n\
+    if (S.saidEl) { S.saidEl.textContent = msg; S.saidEl.style.display = msg ? 'block' : 'none'; }\n\
+    if (msg) window.__note?.(e || new Error(msg), { where: 'kits/annotate.js', why: msg });\n\
   };\n\
 \n\
   const el = (tag, css, text) => {\n\
@@ -115539,13 +115397,8 @@ return (async () => {\n\
 \n\
   const mountUI = () => {\n\
     const d = uiDoc();\n\
-\n\
-\n\
-\n\
-\n\
  \n\
- \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -115621,16 +115474,6 @@ return (async () => {\n\
       d.addEventListener('pointercancel', up);\n\
       e.preventDefault();\n\
     });\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -115666,13 +115509,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -115687,10 +115524,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -115841,10 +115674,6 @@ return (async () => {\n\
 \n\
  \n\
       + 'touch-action:pan-y;overscroll-behavior:contain;'\n\
-\n\
- \n\
- \n\
- \n\
       + 'border:0;padding:7px 9px;'\n\
  \n\
 \n\
@@ -115868,15 +115697,10 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
- \n\
- \n\
 \n\
  \n\
 \n\
 \n\
- \n\
- \n\
     S.compTa = el('textarea', 'display:none;box-sizing:border-box;min-height:68px;'\n\
       + 'background:#fff;color:#18181b;border:0;padding:8px 10px;'\n\
       + 'font:17px/1.5 ui-sans-serif,system-ui;resize:none;overflow-y:auto;'\n\
@@ -115886,10 +115710,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -115919,17 +115739,6 @@ return (async () => {\n\
     const CASING = [{ c: 'upper', label: 'AB', title: 'Upper case' },\n\
                     { c: 'lower', label: 'ab', title: 'Lower case' },\n\
                     { c: 'title', label: 'Ab', title: 'Capitalise' }];\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
     const padSet = () => (S.dict && S.dict.hasSelection) ? CASING\n\
       : S.compShift ? SHIFTED\n\
       : PRIMARY;\n\
@@ -115946,9 +115755,6 @@ return (async () => {\n\
     const key = (bg) => 'border:0;background:' + (bg || '#fafafa') + ';color:#3f3f46;'\n\
       + 'cursor:pointer;display:flex;align-items:center;justify-content:center;'\n\
 \n\
-\n\
- \n\
- \n\
 \n\
       + 'font:600 19px/1 ui-sans-serif,system-ui;padding:0;min-height:38px;overflow:hidden;';\n\
 \n\
@@ -116041,14 +115847,6 @@ return (async () => {\n\
       S.compMic.addEventListener('click', () => S.dict && S.dict.toggle());\n\
     }\n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -116057,20 +115855,15 @@ return (async () => {\n\
     S.compUndo.addEventListener('click', () => { if (S.dict && S.dict.undo()) paintDraft(); });\n\
     S.compRedo = grow(icon('arrow-clockwise', CBTN, 'Redo'));\n\
     S.compRedo.addEventListener('click', () => { if (S.dict && S.dict.redo()) paintDraft(); });\n\
-\n\
  \n\
 \n\
  \n\
 \n\
  \n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -116140,18 +115933,11 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
 \n\
- \n\
- \n\
 \n\
- \n\
     const GRID_LINE = '#e4e4e7';\n\
-\n\
  \n\
  \n\
-\n\
     const frame = el('div', 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 46px;gap:1px;'\n\
       + `background:${GRID_LINE};border:1px solid #d4d4d8;border-radius:10px;overflow:hidden;`);\n\
     S.compFrame = frame;\n\
@@ -116223,6 +116009,7 @@ return (async () => {\n\
       'Open these words on the dictation page, where they can be read back and sent'\n\
       + ' (beside this page where there is room for both, otherwise by leaving for it)');\n\
     S.outBtn._icon.style.fontSize = '14px';\n\
+    S.outBtn.addEventListener('pointerdown', warmDictate);\n\
     S.outBtn.addEventListener('click', () => goDictate(S.outBtn));\n\
     capRow.appendChild(S.outBtn);\n\
     S.compose.appendChild(capRow);\n\
@@ -116230,12 +116017,9 @@ return (async () => {\n\
     p.appendChild(S.compose);\n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
+\n\
 \n\
     S.readBar = el('div', 'display:none;flex:1;justify-content:center;gap:2px;align-items:center;');\n\
 \n\
@@ -116273,8 +116057,6 @@ return (async () => {\n\
       json: readChip('json', 'brackets-curly', 'The set as annotate/1 JSON, exactly as Copy hands it over'),\n\
     };\n\
  \n\
-\n\
- \n\
  \n\
     S.countEl = el('span', 'font:400 11px ui-sans-serif,system-ui;opacity:.7;', '');\n\
     S.readChips.notes.appendChild(S.countEl);\n\
@@ -116299,22 +116081,8 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
     S.serialCopy = icon('copy', HEAD_KEY + 'display:none;');\n\
     S.serialCopy._icon.style.fontSize = '15px';\n\
     S.serialCopy.addEventListener('click', () => copyShown());\n\
@@ -116343,8 +116111,10 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
-\n\
+    S.saidEl = el('div', 'display:none;padding:4px 10px;color:#b91c1c;font:12px/1.4 ui-sans-serif,system-ui;');\n\
+    S.saidEl.setAttribute('role', 'status');\n\
+    p.appendChild(S.saidEl);\n\
+    p.addEventListener('pointerdown', () => say(''));\n\
     S.setActs = el('div', 'display:none;flex-wrap:wrap;align-items:center;gap:5px;'\n\
       + 'padding:6px 8px;border-top:1px solid #f4f4f5;');\n\
     const setAct = (label, title, fn, css) => {\n\
@@ -116362,7 +116132,8 @@ return (async () => {\n\
 \n\
     const reportAct = (label, title, run) => {\n\
       const b = setAct(label, title, async () => {\n\
-        const back = () => { b.textContent = label; b.style.color = ''; };\n\
+        if (b.disabled) return;\n\
+        b.disabled = true;\n\
         clearTimeout(b._timer);\n\
         b.textContent = 'Saving…';\n\
         b.style.color = '#71717a';\n\
@@ -116371,18 +116142,18 @@ return (async () => {\n\
           b.textContent = 'Saved';\n\
           b.style.color = '#15803d';\n\
         } catch (e) {\n\
-          setStatus((e && e.message) || 'save failed', true);\n\
+          say(label + ' failed: ' + ((e && e.message) || e), e);\n\
           b.textContent = 'Failed';\n\
           b.style.color = '#b91c1c';\n\
-        }\n\
-        b._timer = setTimeout(back, 2000);\n\
+        } finally { b.disabled = false; }\n\
+        b._timer = setTimeout(() => { b.textContent = label; b.style.color = ''; }, 2000);\n\
       });\n\
       return b;\n\
     };\n\
-    S.jotBtn = reportAct('Save jot', 'Save the set as one jot in the estate registry', saveJot);\n\
+    reportAct('Save jot', 'Save the set as one jot in the estate registry', saveJot);\n\
  \n\
  \n\
-    S.notesBtn = reportAct('Save notes', 'Save each annotation as a note about this file', saveNotes);\n\
+    reportAct('Save notes', 'Save each annotation as a note about this file', saveNotes);\n\
 \n\
 \n\
 \n\
@@ -116399,13 +116170,6 @@ return (async () => {\n\
 \n\
   const renderList = () => {\n\
     if (!S.listEl) return;\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
 \n\
     syncCount();\n\
     S.listEl.textContent = '';\n\
@@ -116416,10 +116180,6 @@ return (async () => {\n\
  \n\
     S.listEl.style.paddingBottom = S.items.length ? '8px' : '0';\n\
 \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -116441,8 +116201,6 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
- \n\
       body.appendChild(el('div', 'color:#a16207;font-size:11px;font-style:italic;'\n\
         + 'margin-bottom:2px;padding-right:112px;',\n\
         (i + 1) + '. ' + describe(t, 70)));\n\
@@ -116455,9 +116213,6 @@ return (async () => {\n\
           + 'font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;', addr));\n\
       }\n\
 \n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -116553,17 +116308,12 @@ return (async () => {\n\
     S.compHint.style.display = (text || S.compInterim) ? 'none' : 'inline';\n\
  \n\
 \n\
- \n\
- \n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
     S.compHint.textContent = !S.dict ? 'Double-tap or hold to type.'\n\
       : S.dict.listening ? 'Listening. Double-tap or hold to type.'\n\
-      : 'Tap the microphone to dictate, or double-tap here to type.';\n\
+      : S.compMic ? 'Tap the microphone to dictate, or double-tap here to type.' : 'Double-tap or hold to type.';\n\
 \n\
  \n\
 \n\
@@ -116576,9 +116326,6 @@ return (async () => {\n\
 \n\
     const marks = !S.editing && !!S.dict && (!S.precise || S.dict.hasSelection);\n\
     S.compPunct.style.display = marks ? 'grid' : 'none';\n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -116643,10 +116390,7 @@ return (async () => {\n\
     }\n\
     const listening = !!(S.dict && S.dict.listening);\n\
     if (S.compMic) {\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
  \n\
       S.compMic.style.background = listening ? '#fef2f2' : '#f4f4f5';\n\
       S.compMic.style.borderColor = listening ? '#dc2626' : '#d4d4d8';\n\
@@ -116695,9 +116439,10 @@ return (async () => {\n\
     if (!S.draft || S.editing || !S.dict) return;\n\
  \n\
  \n\
+    const t = e.target, on = (sel) => !!(t && t.closest && t.closest(sel));\n\
+    if (on(EDITABLE)) return;\n\
+    if (/^(Enter| )$/.test(e.key) && !e.ctrlKey && !e.metaKey && on('button,a[href],summary')) return;\n\
     S.precise = true;\n\
-    const t = e.target;\n\
-    if (t && t.closest && t.closest(EDITABLE)) return;\n\
     const d = S.dict;\n\
 \n\
 \n\
@@ -116712,6 +116457,14 @@ return (async () => {\n\
  \n\
     const mod = e.ctrlKey || e.metaKey;\n\
     const low = (e.key || '').toLowerCase();\n\
+ \n\
+\n\
+    if (e.key === 'Escape') {\n\
+      const it = S.items.find(i => i.id === S.draft.editId);\n\
+      if (draftText().trim() === (it ? it.note : '')) { e.preventDefault(); cancelDraft(); }\n\
+      return;\n\
+    }\n\
+    if (mod && e.key === 'Enter') { e.preventDefault(); saveDraft(); return; }\n\
     if (mod && low === 'z') { if (e.shiftKey) d.redo(); else d.undo(); }\n\
     else if (mod && low === 'y') d.redo();\n\
     else if ((e.altKey || e.ctrlKey) && e.key === 'Backspace') d.backWord();\n\
@@ -116760,14 +116513,9 @@ return (async () => {\n\
  \n\
  \n\
 \n\
- \n\
 \n\
  \n\
- \n\
- \n\
 \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -116820,6 +116568,7 @@ return (async () => {\n\
  \n\
     let anchor = null, dragging = false;\n\
     const clear = () => { if (timer) { clearTimeout(timer); timer = null; } };\n\
+    S.pressEnd = clear;\n\
  \n\
  \n\
 \n\
@@ -116849,9 +116598,7 @@ return (async () => {\n\
 \n\
     on(surface, 'pointerdown', (e) => {\n\
       if (S.editing || !S.dict || S.padDrag) return;\n\
-\n\
  \n\
-\n\
 \n\
       if (S.compMend) { S.compMend = false; paintDraft(); }\n\
       downX = e.clientX; downY = e.clientY; longFired = false;\n\
@@ -116877,11 +116624,6 @@ return (async () => {\n\
       clear();\n\
       timer = setTimeout(() => {\n\
         timer = null; longFired = true;\n\
-\n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
         if (!window.Dictate.hitsText(host, downX, downY)) { openEditor(); return; }\n\
@@ -116932,19 +116674,7 @@ return (async () => {\n\
       if (!pin && !(surface.contains && surface.contains(t))) { taps = 0; return; }\n\
 \n\
  \n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
       if (pin) { taps = 0; return; }\n\
       const now = Date.now();\n\
@@ -116957,24 +116687,12 @@ return (async () => {\n\
  \n\
       const onText = window.Dictate.hitsText(host, e.clientX, e.clientY);\n\
       const i = onText ? offsetFromPoint(host, e.clientX, e.clientY) : null;\n\
- \n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
 \n\
- \n\
- \n\
       if (taps === 2) { taps = 0; openEditor(i == null ? undefined : i); return; }\n\
       if (i == null) { toEnd(); return; }\n\
-\n\
- \n\
- \n\
-\n\
-\n\
  \n\
 \n\
       if (S.compArmed) S.dict.moveEdge(S.compArmed, i);\n\
@@ -117055,7 +116773,7 @@ return (async () => {\n\
   };\n\
 \n\
   function bindCursorPad(btn) {\n\
-    let from = null;\n\
+    let from = null, d = null;\n\
     const noSelect = (e) => { e.preventDefault(); };\n\
     const lit = (on) => {\n\
       btn.style.background = on ? '#eff6ff' : '#f4f4f5';\n\
@@ -117133,7 +116851,7 @@ return (async () => {\n\
       from = null;\n\
       S.padDrag = false;\n\
       lit(false);\n\
-      const d = uiDoc();\n\
+      S.padUp = null;\n\
       d.removeEventListener('pointermove', move, true);\n\
       d.removeEventListener('pointerup', up, true);\n\
       d.removeEventListener('pointercancel', up, true);\n\
@@ -117165,7 +116883,8 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-      const d = uiDoc();\n\
+      d = uiDoc();\n\
+      S.padUp = up;\n\
       S.padPrevSelect = d.body.style.userSelect || '';\n\
       S.padPrevTouch = d.body.style.touchAction || '';\n\
       d.body.style.userSelect = 'none';\n\
@@ -117195,18 +116914,11 @@ return (async () => {\n\
 \n\
  \n\
     if (S.dict) S.dict.flush();\n\
- \n\
- \n\
- \n\
- \n\
- \n\
+\n\
+\n\
     S.dictWasOn = !!(S.dict && S.dict.listening);\n\
     stopDictation();\n\
- \n\
 \n\
- \n\
-\n\
- \n\
 \n\
     const frameH = S.compFrame ? Math.round(S.compFrame.getBoundingClientRect().height) : 0;\n\
     const viewH = S.compView ? Math.round(S.compView.getBoundingClientRect().height) : 0;\n\
@@ -117238,9 +116950,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -117263,7 +116972,7 @@ return (async () => {\n\
   };\n\
 \n\
   const closeEditor = () => {\n\
-    if (!S.editing) return;\n\
+    if (!S.editing || !S.dict) return;\n\
 \n\
  \n\
 \n\
@@ -117296,6 +117005,7 @@ return (async () => {\n\
 \n\
   const cancelDraft = () => {\n\
     stopDictation();\n\
+    S.pressEnd?.();\n\
 \n\
  \n\
  \n\
@@ -117316,10 +117026,6 @@ return (async () => {\n\
       S.compTa.value = '';\n\
       S.compView.style.display = 'block';\n\
       S.compPunct.style.display = 'none';\n\
- \n\
-\n\
- \n\
- \n\
 \n\
 \n\
       for (const b of [S.compMic, S.compFill, S.compUndo, S.compRedo, S.compJump, S.compStitch, S.compBack, S.compSave, S.compPad]) {\n\
@@ -117333,9 +117039,6 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -117371,8 +117074,6 @@ return (async () => {\n\
     }\n\
     paint();\n\
     S.compCap.textContent = clip(caption, 110);\n\
- \n\
-    warmDictate();\n\
     S.compose.style.display = 'flex';\n\
     S.panel.style.display = 'flex';\n\
 \n\
@@ -117382,8 +117083,10 @@ return (async () => {\n\
 \n\
 \n\
  \n\
+\n\
     paintDraft();\n\
-    if (carry) setStatus('Re-aimed. Save to keep it.');\n\
+    if (!S.dict) { openEditor(); S.compTa.value = carry?.text || ''; }\n\
+    if (carry) renderList();\n\
 \n\
  \n\
 \n\
@@ -117407,15 +117110,9 @@ return (async () => {\n\
     if (!S.editing && S.dict) S.dict.flush();\n\
     const note = draftText();\n\
     cancelDraft();\n\
-    if (editId) {\n\
-      const it = update(editId, note, target);\n\
-      if (it) select(it.id, { scroll: false });\n\
-      setStatus('Note updated');\n\
-      return;\n\
-    }\n\
-    const it = add(target, note);\n\
+\n\
+    const it = (editId && update(editId, note, target)) || add(target, note);\n\
     select(it.id, { scroll: false });\n\
-    setStatus('Note added');\n\
   };\n\
 \n\
 \n\
@@ -117426,6 +117123,9 @@ return (async () => {\n\
   const editNote = (id) => {\n\
     const it = S.items.find(i => i.id === id);\n\
     if (!it || !S.compose) return false;\n\
+\n\
+\n\
+    if (S.draft && !S.draft.editId && draftText().trim()) saveDraft();\n\
     endMode();\n\
     const t = it.target || {};\n\
 \n\
@@ -117435,24 +117135,11 @@ return (async () => {\n\
     const head = describe(t, 60);\n\
  \n\
  \n\
-    let rect = null;\n\
-    if (t.type === 'region') rect = t.rect;\n\
-    else if (t.type === 'section') {\n\
-      const e = findElement(t.selector), w = win();\n\
-      if (e && w) rect = unionRect(sectionEls(e), w);\n\
-    }\n\
-    else if (t.type === 'element') {\n\
-      const e = findElement(t.selector), w = win();\n\
-      if (e && w) {\n\
-        const r = e.getBoundingClientRect();\n\
-        rect = { x: Math.round(r.left + w.scrollX), y: Math.round(r.top + w.scrollY),\n\
-                 w: Math.round(r.width), h: Math.round(r.height) };\n\
-      }\n\
-    }\n\
+    const rect = t.type === 'text' ? null : rounded(rectFor(t));\n\
     beginDraft(t, 'Editing: ' + head, rect, { listen: false, fresh: true });\n\
     S.draft.editId = id;\n\
  \n\
-    if (S.dict) { S.dict.text = it.note || ''; S.dict.clearRange(); }\n\
+    if (S.dict) { S.dict.text = it.note || ''; S.dict.clearRange(); } else S.compTa.value = it.note || '';\n\
     paintDraft();\n\
     select(id, { scroll: false });\n\
     return true;\n\
@@ -117514,22 +117201,14 @@ return (async () => {\n\
     const block = blockOf(startNode);\n\
     const addr = addressFor(block, range);\n\
     return { type: 'text', quote: q, display: displayFor(range),\n\
-             selector: addr.selector, span: addr.span,\n\
-             label: block ? headingTrail(block) : '' };\n\
+             selector: addr.selector, span: addr.span, source: addr.source,\n\
+             label: block ? headingTrail(block) : '', ...fileOf(block) };\n\
   };\n\
 \n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
  \n\
 \n\
   const onSelectionEnd = () => {\n\
@@ -117555,15 +117234,9 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
  \n\
 \n\
- \n\
 \n\
- \n\
-\n\
- \n\
- \n\
       const was = S.sel && S.sel.quote;\n\
       if (selBtn && was && was.exact === target.quote.exact && was.prefix === target.quote.prefix) return;\n\
       hideSelBtn();\n\
@@ -117627,7 +117300,6 @@ return (async () => {\n\
     const d = sd.declaredIn(S.doc);\n\
     return d ? d.kind || null : null;\n\
   };\n\
-  const hasSections = () => !!declaredKind();\n\
 \n\
  \n\
  \n\
@@ -117759,8 +117431,6 @@ return (async () => {\n\
     if (S.cleanupMode) S.cleanupMode();\n\
     S.cleanupMode = null;\n\
     S.mode = null;\n\
- \n\
-    S.restage = null;\n\
     closeAim();\n\
     syncChips();\n\
   };\n\
@@ -117776,15 +117446,9 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
  \n\
 \n\
-\n\
  \n\
- \n\
- \n\
- \n\
-\n\
  \n\
   const offer = (label, title, onDrop) => {\n\
     const d = S.doc;\n\
@@ -117825,12 +117489,7 @@ return (async () => {\n\
     return wrap;\n\
   };\n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -117859,26 +117518,16 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
-\n\
-\n\
   const startPick = (o = {}) => {\n\
     const section = o.aim === 'section';\n\
     endMode();\n\
     S.mode = section ? 'section' : 'pick';\n\
     syncChips();\n\
  \n\
-\n\
  \n\
-\n\
-\n\
-\n\
-    setStatus('');\n\
     const d = S.doc;\n\
  \n\
  \n\
@@ -117901,9 +117550,6 @@ return (async () => {\n\
     d.body.appendChild(cover);\n\
 \n\
 \n\
- \n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -117925,11 +117571,7 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
 \n\
 \n\
 \n\
@@ -117937,13 +117579,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
 \n\
 \n\
     const marks = [];\n\
@@ -117956,9 +117591,7 @@ return (async () => {\n\
       marks.push(b);\n\
       return b;\n\
     };\n\
- \n\
- \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -118070,12 +117703,8 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-\n\
-\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
 \n\
     const STEP_SLOP = 14;\n\
     let lastPt = null, chain = [], at = 0;\n\
@@ -118116,7 +117745,6 @@ return (async () => {\n\
       hover.style.display = 'none';\n\
       staged.style.display = 'none';\n\
       removeBtn();\n\
-      setStatus(section ? 'Section forgotten' : 'Element forgotten');\n\
     };\n\
 \n\
     const stage = (x, y) => {\n\
@@ -118145,19 +117773,6 @@ return (async () => {\n\
       commit();\n\
     };\n\
 \n\
-\n\
- \n\
- \n\
-\n\
-    S.restage = (el2) => {\n\
-      const i = chain.indexOf(el2);\n\
-      if (i < 0) return false;\n\
-      at = i; cur = el2;\n\
-      commit();\n\
-      return true;\n\
-    };\n\
-\n\
- \n\
  \n\
     const commit = () => {\n\
       sel = cur;\n\
@@ -118182,7 +117797,7 @@ return (async () => {\n\
  \n\
 \n\
  \n\
-          if (!target) { endMode(); setStatus('That section is no longer on the page'); return; }\n\
+          if (!target) { endMode(); say('That section is no longer on the page'); return; }\n\
           const u = unionRect(sectionEls(el2), w);\n\
           endMode();\n\
           beginDraft(target, target.excerpt,\n\
@@ -118194,7 +117809,7 @@ return (async () => {\n\
                           w: Math.round(rr.width), h: Math.round(rr.height) };\n\
         const excerpt = clip(el2.innerText || el2.textContent, 400);\n\
         const target = { type: 'element', selector: cssPath(el2, d.body), label: headingTrail(el2),\n\
-                         excerpt, source: sourceFor(el2) };\n\
+                         excerpt, source: sourceFor(el2), ...fileOf(el2) };\n\
         endMode();\n\
         beginDraft(target, excerpt, rectDoc);\n\
       });\n\
@@ -118219,7 +117834,7 @@ return (async () => {\n\
     const up = (e) => { held = false; if (!dragged) stage(e.clientX, e.clientY); };\n\
     const cancel = () => { held = false; dragged = true; };\n\
     const key = (e) => {\n\
-      if (e.key === 'Escape') { endMode(); setStatus(section ? 'Section pick cancelled' : 'Pick cancelled'); }\n\
+      if (e.key === 'Escape') endMode();\n\
     };\n\
     cover.addEventListener('pointerdown', down);\n\
     cover.addEventListener('pointermove', move);\n\
@@ -118243,16 +117858,10 @@ return (async () => {\n\
     endMode();\n\
     S.mode = 'region';\n\
     syncChips();\n\
-    setStatus('');\n\
     const d = S.doc;\n\
     const cover = d.createElement('div');\n\
     cover.setAttribute(UI_ATTR, '');\n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -118268,9 +117877,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
- \n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -118322,6 +117928,8 @@ return (async () => {\n\
       box.style.display = 'block';\n\
       upd(e);\n\
     };\n\
+ \n\
+    box.addEventListener('pointerdown', (e) => { e.stopPropagation(); down(e); });\n\
     const upd = (e) => {\n\
       const x = Math.min(sx, e.clientX), y = Math.min(sy, e.clientY);\n\
       const w2 = Math.abs(e.clientX - sx), h = Math.abs(e.clientY - sy);\n\
@@ -118346,7 +117954,6 @@ return (async () => {\n\
         box.style.display = 'none';\n\
         removeBtn();\n\
         arm(true);\n\
-        setStatus('Region forgotten');\n\
       });\n\
 \n\
  \n\
@@ -118391,11 +117998,7 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-        const found = window.Peek\n\
-          ? (window.Peek.covers(rect, { doc: d, mode: 'contain' }).length\n\
-              ? window.Peek.covers(rect, { doc: d, mode: 'contain' })\n\
-              : window.Peek.covers(rect, { doc: d, mode: 'touch' }))\n\
-          : [];\n\
+        const found = coveredBy(rect);\n\
         const parts = [];\n\
         for (const el2 of found) {\n\
           parts.push((el2.innerText || el2.textContent || '').trim());\n\
@@ -118417,16 +118020,16 @@ return (async () => {\n\
  \n\
  \n\
         const target = { type: 'region', rect, excerpt,\n\
-                         at: { w: Math.round(w.innerWidth || 0), h: Math.round(w.innerHeight || 0) },\n\
+                         viewport: { w: Math.round(w.innerWidth || 0), h: Math.round(w.innerHeight || 0) },\n\
                          covers: found.length,\n\
                          label: anchor ? headingTrail(anchor) : '',\n\
-                         source: anchor ? sourceFor(anchor) : '' };\n\
+                         source: anchor ? sourceFor(anchor) : '', ...fileOf(anchor) };\n\
         endMode();\n\
         beginDraft(target, excerpt, rect);\n\
       });\n\
       d.body.appendChild(btn);\n\
     };\n\
-    const key = (e) => { if (e.key === 'Escape') { endMode(); setStatus('Region cancelled'); } };\n\
+    const key = (e) => { if (e.key === 'Escape') endMode(); };\n\
  \n\
  \n\
     holdTouch(cover, (e) => cover.style.pointerEvents === 'none'\n\
@@ -118482,7 +118085,11 @@ return (async () => {\n\
   const enable = (opts = {}) => {\n\
     const doc = opts.doc || window.document;\n\
     const host = opts.host || null;\n\
-    if (S.doc === doc && S.ui && S.host === host) { S.panel.style.display = 'flex'; return window.Annotate; }\n\
+    if (S.doc === doc && S.ui && S.host === host) {\n\
+      if ('subject' in opts) window.Annotate.subject = opts.subject || null;\n\
+      S.panel.style.display = 'flex';\n\
+      return window.Annotate;\n\
+    }\n\
 \n\
 \n\
     disable();\n\
@@ -118508,14 +118115,9 @@ return (async () => {\n\
       },\n\
       onInterim: (t) => { S.compInterim = t || ''; paintDraft(); },\n\
       onState: () => paintDraft(),\n\
-      onError: (m) => setStatus(m, true),\n\
+      onError: (m) => say(m),\n\
     }) : null;\n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
  \n\
     on(doc, 'selectionchange', () => {\n\
@@ -118542,10 +118144,6 @@ return (async () => {\n\
     if (w) on(w, 'resize', () => { sizeExpanded(); paintBoxes(); });\n\
     const uw = uiWin();\n\
     if (uw && uw !== w) on(uw, 'resize', () => sizeExpanded());\n\
- \n\
-\n\
- \n\
- \n\
     paint();\n\
 \n\
  \n\
@@ -118562,12 +118160,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-    if (uiDoc() && S.padDrag) {\n\
-      uiDoc().body.style.userSelect = S.padPrevSelect || '';\n\
-      uiDoc().body.style.webkitUserSelect = S.padPrevSelect || '';\n\
-      uiDoc().body.style.touchAction = S.padPrevTouch || '';\n\
-    }\n\
-    S.padDrag = false;\n\
+    S.padUp?.();\n\
     padScrim(false);\n\
     cancelDraft();\n\
     hideSelBtn();\n\
@@ -118590,11 +118183,10 @@ return (async () => {\n\
     S.compMend = false;\n\
     S.padScrim = null;\n\
     S.compSave = S.compStack = S.compFrame = null;\n\
-    if (S.panel) { S.panel.style.height = ''; S.panel.style.maxHeight = PANEL_MAX; }\n\
     closeAim();\n\
     if (S.aimMenu) S.aimMenu.remove();\n\
     S.aimMenu = S.aimBtn = S.aimGlyph = null;\n\
-    S.pageChip = S.placeBtn = S.jotBtn = S.notesBtn = S.outBtn = null;\n\
+    S.pageChip = S.placeBtn = S.outBtn = S.saidEl = null;\n\
     S.readBar = S.readGroup = S.readChips = S.empty = null;\n\
     S.serial = S.serialPre = S.serialCopy = S.setActs = null;\n\
     S.selBar = S.selQuote = null;\n\
@@ -118637,8 +118229,7 @@ return (async () => {\n\
     targetFor, pend,\n\
     get inPlace() { return !!S.inPlace; },\n\
     get reading() { return S.reading; },\n\
-\n\
-\n\
+ \n\
     get staged() { return S.sel; },\n\
     get selected() { return S.items.find(i => i.id === S.selId) || null; },\n\
     subject: null,\n\

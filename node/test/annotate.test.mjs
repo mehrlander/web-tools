@@ -205,7 +205,10 @@ test('saveNotes writes each annotation with words as a note about the file, a qu
   assert.equal(lines[0].anchor.exact, 'the words');
   assert.equal(lines[1].anchor, undefined);
   assert.ok(puts.every(p => p === 'mehrlander/web-tools-private contents/notes/notes.jsonl'));
+  await assert.rejects(A.saveNotes(), /no unsaved annotation/, 'a second tap stores nothing twice');
+  assert.equal(puts.length, 1, 'and the set goes up in one write');
   A.subject = { title: 'x', url: 'https://example.com/elsewhere' };
+  A.add({ type: 'page' }, 'written elsewhere');
   await assert.rejects(A.saveNotes(), /no repo address/);
   A.subject = subject;
 });
@@ -679,12 +682,11 @@ const reader = () => doc.querySelector('.sd-overlay');
 const opened = () => until(reader, 'the reader up');
 const gone = () => until(() => !reader(), 'the reader gone');
 
-test('opening a draft warms the far end, once, so the tap lands on a warm cache', async () => {
-  // The expand was fast on the second try and slow on the first, which is a
-  // cold cache rather than anything being wrong. The seconds spent dictating
-  // are free, so the document and its pre-build are fetched then.
+test('a press on the expand warms the far end, once, and opening a draft asks for nothing', async () => {
+  // The build is 1.7 MB and most drafts are saved without the expand, so it is
+  // fetched from the press on that key, not from the draft.
   // A FRESH KIT, because "once per page load" means the flag is spent by the
-  // first draft any earlier test opened. The isolated window is the same
+  // first press any earlier test made. The isolated window is the same
   // pattern the no-dictate test uses, and it restores the realm after.
   const { window: fresh } = makeWindow({
     html: `<!doctype html><html><body><p>Warm me.</p></body></html>`,
@@ -697,13 +699,16 @@ test('opening a draft warms the far end, once, so the tap lands on a warm cache'
     const W = fresh.Annotate;
     W.enable({ doc: fresh.document });
     W.notePage({ listen: false });
+    assert.equal(asked.length, 0);
+    const press = () => W._state.outBtn.dispatchEvent(new fresh.Event('pointerdown', { bubbles: true }));
+    press();
     assert.ok(asked.some(u => /pages\/dictate\.html/.test(u)), 'the page itself');
     assert.ok(asked.some(u => /dist\/dictate\.js/.test(u)),
       'and the build it imports, which is the rest of the cold cost');
     // Only those two: everything else the far end loads is already on this page.
     assert.equal(asked.length, 2);
-    W.notePage({ listen: false });
-    assert.equal(asked.length, 2, 'and once per page load, not once per draft');
+    press();
+    assert.equal(asked.length, 2, 'and once per page load');
     W.disable();
   } finally {
     globalThis.fetch = realFetch;
@@ -2686,13 +2691,13 @@ test('a note being edited is not also a row underneath it', () => {
   assert.equal(rows(), 2);
   assert.equal(A.items.find(i => i.id === two.id).note, 'second', 'unchanged text survives the round trip');
 
-  // And so does leaving the edit any other way: every exit runs through
-  // cancelDraft, which is why the row is put back there rather than at each
-  // call site.
+  // A new aim keeps the edit open, so the row stays away until it is saved.
   A.editNote(one.id);
   assert.equal(rows(), 1);
   A.notePage({ listen: false });
-  assert.equal(rows(), 2, 'aiming a fresh draft ends the edit, and the row returns with it');
+  assert.equal(rows(), 1, 're-aimed, it is still the draft and not also a row');
+  click(S.compSave);
+  assert.equal(rows(), 2);
 
   A.clear();
 });

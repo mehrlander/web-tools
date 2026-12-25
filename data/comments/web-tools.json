@@ -62161,35 +62161,17 @@
 "noteSelection(), which reads a passage itself when nothing is staged.",
 "",
 "THE STITCH, the repair a dictated note needs most, is a key of its own in",
-"the composer's bottom row: two taps, the first arming it with a marker in",
-"the seam and the second committing, with a step-back key beside it. That",
-"is the shape pages/dictate.html worked out; the composer carried an older",
-"one, a stitch face in the full-stop cell that showed only with a caret in a",
-"gap, which left the ordinary case (caret at the end, aim 'back') with no",
-"key at all. The keys carry the argument.",
+"the composer's bottom row, as on pages/dictate.html: two taps, the first",
+"arming it with a marker in the seam and the second committing, with a",
+"step-back key beside it.",
 "",
-"The set has FOUR readings, and the card carries three of them behind an",
-"EXPANDER. Collapsed, the card is somewhere to write one note, with the ones",
-"already filed listed under the composer in whatever room is left. Expanded",
-"(the count in the header wears a chevron, and is the control) it grows",
-"UPWARD from its own bottom edge, and the set gets the room: the same list,",
-"or either serialization exactly as Copy hands it over, of the whole set or",
-"of the one selected note. Growing up is not a preference: the card is",
-"anchored bottom-left, a header drag re-anchors it to the TOP, and expanding",
-"re-pins the bottom edge so the direction cannot depend on whether the card",
-"has been moved.",
+"The set is read three ways in the card: a list, and either serialization",
+"exactly as Copy hands it over.",
 "",
-"The fourth reading is not in the card and cannot be. IN PLACE, the notes are",
-"drawn ON the page: every one outlined where it is pinned with its words",
-"beside it, the card folded back to its header strip. A list and the passages",
-"it describes cannot both be in one screenshot, which is the whole reason for",
-"it (showInPlace).",
-"",
-"Until 2026-08-25 the two serializations and the actions on the set lived",
-"ONLY in the FAB drawer's Notes tab, so reading a set at all meant a page",
-"with a drawer on it, and the kit's own surface could not answer \"what have I",
-"got\". They are here now, and the single-note serialization is a reading the",
-"drawer never had. The drawer's copy stands for the moment.",
+"IN PLACE they are drawn on the page instead: every one outlined where it is",
+"pinned with its words beside it, the card folded back to its header strip.",
+"A list and the passages it describes cannot both be in one screenshot",
+"(showInPlace).",
 "",
 "Highlights paint through the CSS Custom Highlight API when the target",
 "window has it, so the document's DOM is never rewritten: no wrapper spans,",
@@ -62209,11 +62191,9 @@
 "it navigates, because a phone has one screenful and the page it would keep",
 "would be a strip. See dockDictate.",
 "",
-"The composer's voice half is kits/dictate.js, a SOFT dependency read at the",
-"point of use: chain it before this file and \"+ note\" opens listening, omit",
-"it and everything here still works with the microphone simply absent. That",
-"is why the load is a pair everywhere the annotator is reached (the page's",
-"gh.load chain, the FAB's _loadAnnotate) and a check everywhere it is used.",
+"The composer's voice half is kits/dictate.js, loaded before this file (the",
+"page's gh.load chain, the FAB's _loadAnnotate). Without it the composer is",
+"a plain text field.",
 "",
 "Load-time side effect is registration only (window.Annotate); nothing",
 "touches a DOM until enable(). The pure helpers are exposed with a leading",
@@ -62289,10 +62269,13 @@
 ["comment",[
 "Re-find a quote in the root and hand back a live Range, or null. When the",
 "exact string occurs more than once, prefix/suffix context scores the",
-"candidates; the best match wins even if the context has drifted a little."
+"candidates; the best match wins even if the context has drifted a little.",
+"`idx` is textIndex(root), for a caller that resolves several."
 ],[],[]],
 
 ["comment","── Structural context: css path and heading trail ────────────────────────",[],[]],
+
+["comment","The chain alone may name a deeper element first; from the body down it cannot.",[],[]],
 
 ["comment",[
 "The nearest heading before the element, plus the nearest one above it in",
@@ -62338,6 +62321,8 @@
 "fallback is the path alone, which is what a declared render with no",
 "kit loaded can still honestly say."
 ],[],[]],
+
+["comment","The file those bytes are, as a note names its subject: owner/repo:path.",[],[]],
 
 ["comment",[
 "The RANGE goes in, not just the block. A markdown section is found from",
@@ -62421,16 +62406,6 @@
 "WHICH READING FILLS THE CARD: the list, or either serialization exactly",
 "as Copy hands it over. ALL THREE ARE OF THE SET, and that is the whole",
 "rule now.",
-"",
-"A FOURTH KEY BROKE IT and is gone (2026-09-07). It read the structure",
-"under whatever a note pointed at, which is a question about one node",
-"rather than about the set, and it sat in the strip as though it were a",
-"peer of the three. Every consequence followed from that mismatch: the",
-"empty-set rule needed an exemption for it, the copy key needed a second",
-"branch, it silently picked the last note when nothing was selected, and",
-"on a markdown page its headline was a third copy of an address the note",
-"row already showed. What it uniquely offered, page inspection, is what",
-"kits/peek.js does in full behind its own row in the launcher menu.",
 "",
 "The card is for writing notes and reading the set back. Anything about",
 "one note's target in depth wants a surface with room for it, not this",
@@ -62532,11 +62507,9 @@
 ],[],[]],
 
 ["comment",[
-"A TEXT DRAFT IS PAINTED TOO, in the orange the element and region drafts",
-"are outlined in. Opening a draft clears the page's selection (it also",
-"takes the platform's callout with it), and until 2026-10-20 nothing",
-"replaced it, so the passage a note was being written about vanished on",
-"the tap that started the note, reported from a phone."
+"A TEXT DRAFT IS PAINTED TOO, in the orange the element and region",
+"drafts are outlined in: opening one clears the page's selection, so",
+"nothing else marks the passage."
 ],[],[]],
 
 ["comment",[
@@ -62563,6 +62536,11 @@
 "in the source, applied to the DOM, and it is what makes the in-place",
 "reading honest: an outline around the heading alone would claim the note is",
 "about a title."
+],[],[]],
+
+["comment",[
+"A target's rectangles on the page as it stands, in document pixels: a",
+"passage has one per line, a section one per element of its run."
 ],[],[]],
 
 ["comment",[
@@ -62606,14 +62584,14 @@
 ],[],[]],
 
 ["comment",[
-"A target back to the element it names, in ONE place. scrollToTarget worked",
-"this out inline and the DOM reading needs the same answer; two copies of a",
-"per-type switch is how they come to disagree about `region`.",
+"A target back to the element it names.",
 "",
 "A region resolves to the element at its top-left corner, which is already",
 "what its `label` and `source` were built from. That corner is a weak",
 "anchor and the region rework owns fixing it; what matters here is that the",
-"weakness is in one function rather than two."
+"weakness is in one function rather than two.",
+"What a region is about: what lies whole inside it, else what it touches,",
+"COVERS at most."
 ],[],[]],
 
 ["comment",[
@@ -62634,14 +62612,15 @@
 ],[],[]],
 
 ["comment",[
+"Where the reader is, kept with each note: the set outlives a move to",
+"another document, and is handed over from there."
+],[],[]],
+
+["comment",[
 "Announce on this window AND on the top one when they differ.",
 "",
-"The frame case is the normal case, not an edge: a page rendered through",
-"toss-render runs in an iframe stamped __fabHosted, so its own drawer",
-"declines to mount and the SHELL's is the one on screen. The kit loads with",
-"the framed page, so an announcement that only reached its own window would",
-"be shouted into the frame nobody is watching. Measured 2026-08-09 on a",
-"phone: Review reported \"no drawer\" with the launcher visible on screen.",
+"Said on the top window too: a page rendered through toss-render runs in a",
+"frame, and the launcher on screen is the shell's.",
 "",
 "Cross-origin access throws and a #gz= sandbox is opaque, so both are caught",
 "and the local dispatch stands alone. Returns whether any listener claimed",
@@ -62649,17 +62628,6 @@
 ],[],[]],
 
 ["comment",[
-"THE DRAWER IS NOT PART OF THIS ANY MORE. The card used to hand the set to",
-"the FAB drawer's Notes tab: a title button that announced 'annotate:review',",
-"a drawer that answered by opening, and a three-way handshake",
-"('annotate:drawer', 'annotate:drawer-query') so the button could say",
-"whether a tap would open the tab, close it, or reach nothing at all. All",
-"of it existed because the card had nowhere to READ a set, only somewhere",
-"to write one. The expander gave it that, so the second surface became a",
-"second implementation of a view this file already has, on a page that",
-"might not have a drawer, kept in step by three events. Retired 2026-08-25,",
-"and the drawer's Notes tab with it.",
-"",
 "What the FAB still does is START the annotator: the take grid's Annotate",
 "entry and the launcher's long-press \"Take a note\", both of which call",
 "enable() and then get out of the way. Turning it on is a launcher's job;",
@@ -62726,10 +62694,8 @@
 "over the wire), which between them are nearly the whole cold cost after",
 "that page adopted its build.",
 "",
-"ONCE PER PAGE LOAD, on the first draft. Earlier than that is speculation",
-"about a reader who may only be reading; later is the tap itself, which is",
-"the moment being paid for. Best effort throughout: a failed warm costs",
-"nothing, since the real load is still the real load."
+"Once per page load. A failed fetch costs nothing, since the real load",
+"follows."
 ],[],[]],
 
 ["comment",[
@@ -62744,13 +62710,8 @@
 ],[],[]],
 
 ["comment",[
-"WHAT THE CARD IS ABOUT, read off a filed note rather than a live aim.",
-"This walked S.aimEl and S.holdEl first, the transient aims the DOM",
-"reading kept, and that reading is gone: a card has three now and the",
-"aim state went with the fourth. What remains is what a note carries,",
-"which is the more durable answer anyway. A selected note wins, then a",
-"draft, then the newest note, so a card that has just been spoken into",
-"names the passage the reader was last looking at."
+"WHAT THE CARD IS ABOUT: the note handed over, else the open draft,",
+"else the selected note, else the newest."
 ],[],[]],
 
 ["comment","an aim that will not resolve costs the line, not the handoff",[],[]],
@@ -62763,16 +62724,10 @@
 "behind is the thing being annotated. So past DOCK_MIN the far end opens in",
 "the house reader instead, and the page, the card and the notes all stay.",
 "",
-"THE CONTAINER IS kits/swipe-deck.js, NOT A PANEL OF THIS KIT'S OWN. The",
-"first cut here was a bespoke floating panel, which is a second answer to a",
-"question the estate had already settled: the deck is the house reader, it",
-"is what the app's docs view opens beside its content, and a reader that",
-"frames one thing is a deck of one. Taking it brings the whole contract",
-"along, none of which this kit would otherwise have: the header and its ✕,",
-"a history entry so Back and Escape dismiss, the --deck-top / --deck-left",
-"frame so an app's own chrome is not covered, and the pane toggle wherever",
-"a host claims one. The deck's own generalization for this is that a deck",
-"of one hides its pager.",
+"THE CONTAINER IS kits/swipe-deck.js, the house reader, as a deck of one:",
+"its header and close key, a history entry so Back and Escape dismiss, the",
+"frame that keeps an app's own chrome clear, and the pane toggle where a",
+"host claims one.",
 "",
 "WHAT IT COSTS is the deck's dependencies: it styles itself in Tailwind and",
 "daisyUI and marks itself in Phosphor, which every consumer of it already",
@@ -62856,17 +62811,13 @@
 "drop here. A handoff that never lands leaves the card holding them, which",
 "is the failure worth having.",
 "",
-"IT DROPS THE DRAFT IT CARRIED, NOT WHATEVER IS OPEN WHEN IT LANDS. The",
-"wait outlives the gesture by up to six seconds, and in that window the",
-"reader can file this note and begin another, or turn the annotator off and",
-"on again. The first cut compared nothing and cancelled whatever draft it",
-"found, which emptied a composer the reader had just started; caught by the",
-"suite, where the poll reached across into the next test's draft."
+"IT DROPS THE DRAFT IT CARRIED, not whatever is open when it lands: the",
+"wait outlives the gesture by up to six seconds, and the reader may have",
+"filed that note and begun another."
 ],[],[]],
 
-["comment","the navigation is the fallback",[],[]],
-
 ["comment",[
+"the navigation is the fallback",
 "A SECOND EXPAND REBUILDS THE FRAME rather than re-pointing it. The far",
 "end takes the handoff at boot and only at boot, so a reader already",
 "standing would never see the new draft; a fresh load does, and joins it",
@@ -62898,12 +62849,7 @@
 "second or two reads as a reader that opened onto nothing, which is",
 "the same complaint as a slow open wearing different clothes.",
 "",
-"IT IS REMOVED ON LOAD, and the first cut's reasoning for not removing",
-"it was simply wrong: it put the note under the frame on the theory",
-"that a painted frame covers it. An absolutely positioned child paints",
-"ABOVE its static siblings in the same stacking context, so the note",
-"sat on top of the page it was announcing and stayed there. Seen on",
-"the app, where it hung over the arrived words (2026-09-08)."
+"Removed on load: it lies above the frame, being positioned."
 ],[],[]],
 
 ["comment",[
@@ -62922,6 +62868,8 @@
 "over, so it is what this reads. The card comes back when the reader goes,",
 "and the notes were never the card's to lose."
 ],[],[]],
+
+["comment","a filed note's words were carried, not the draft's",[],[]],
 
 ["comment",[
 "Load-on-press rather than at kit load: kits/dictate-handoff.js is 2K and this button is",
@@ -62945,25 +62893,13 @@
 ["comment","The handoff is written either way; only the room differs.",[],[]],
 
 ["comment",[
-"── Reading the set in the card: the expander ─────────────────────────────",
-"Collapsed, the card is somewhere to write ONE note: a composer, and the",
-"notes already filed listed under it in whatever room is left. That is the",
-"right shape while writing and the wrong one for looking at what you have,",
-"which is why reading the set meant leaving for the drawer's Notes tab, on",
-"a page that has a drawer at all. The expander answers it here: the card",
-"grows and the set gets the three readings, the same three the drawer",
-"carries, plus one it does not (a single note serialized on its own).",
-"",
+"── The card's height ─────────────────────────────────────────────────────",
 "IT GROWS UP. The card is anchored bottom-left and a header drag re-anchors",
 "it to the top, so a taller panel would grow DOWNWARD after a drag, off the",
 "bottom of the screen. Pinning the bottom edge where it currently sits makes",
 "the direction the same either way.",
 "",
-"WHAT CALLS IT NOW is the window sizer rather than an expand, since there is",
-"no expand: a viewport that changes under a dragged card (a rotation, a",
-"keyboard) resizes it, and the same argument applies to growing then. It is",
-"idempotent and reads the card's live rect, so calling it on every size is",
-"a no-op wherever the bottom edge has not moved."
+"Called on every size, and a no-op wherever the bottom edge has not moved."
 ],[],[]],
 
 ["comment","docked: the host places the card",[],[]],
@@ -62975,12 +62911,8 @@
 ],[],[]],
 
 ["comment",[
-"ONE HEIGHT FOR THE THREE READINGS, not one per reading. Sized to content,",
-"the card jumped every time the strip was tapped: three short notes made a",
-"415px card and their markdown a 760px one, so the reader's own tap moved",
-"the thing they were reading and the header went with it. An open set is a",
-"window of a fixed size now, and what does not fit scrolls inside it, which",
-"is what a window is for.",
+"ONE HEIGHT FOR THE THREE READINGS, so a tap on the strip does not move",
+"the card. What does not fit scrolls inside it.",
 "",
 "The height is COMPUTED rather than declared, and it has to be: a card",
 "dragged halfway up the screen has only the space above its own bottom edge",
@@ -63009,12 +62941,9 @@
 ],[],[]],
 
 ["comment",[
-"THE WINDOW APPLIES WHENEVER THE CARD IS UP, empty or not. It used to wait",
-"for a first note, on the reading that one italic line does not need a",
-"window: true of the line, false of the reader, who then watched the card",
-"jump to a new size the moment they filed anything. One gesture, one size.",
-"In place is the one reading that is not windowed, since it exists to leave",
-"a single strip of card behind."
+"The window applies whenever the card is up, empty or not, so the first",
+"note does not move it. In place is the one reading that is not windowed,",
+"since it exists to leave a single strip of card behind."
 ],[],[]],
 
 ["comment",[
@@ -63029,12 +62958,7 @@
 "down three times. It began as whatever room sat above the card's bottom",
 "edge, which on a 720px screen was 696 of it: the page the notes are about",
 "went off screen behind the thing describing it. Two thirds read as still",
-"too much, then just over half.",
-"",
-"15% OFF THAT, because the card no longer has a smaller state to fall back",
-"to. Every figure here takes the same cut (440 to 374, 0.55 to 0.47, 240",
-"to 204) rather than one of them, so the shape holds at every viewport",
-"instead of the cap moving relative to the fraction."
+"too much, then just over half."
 ],[],[]],
 
 ["comment",[
@@ -63086,11 +63010,8 @@
 ],[],[]],
 
 ["comment",[
-"THE COUNT RIDES THE LIST READING, which is the key it is about. It was the",
-"expander's, `Notes 3 ⌄`, and the expander is gone with the collapsed state:",
-"a number saying how many notes there are belongs on the control that shows",
-"them, not on one that used to open them. Empty until there is one, so an",
-"untouched card carries a bare glyph rather than a zero."
+"The count rides the list reading, which is the key it is about. Empty",
+"until there is a note."
 ],[],[]],
 
 ["comment",[
@@ -63119,21 +63040,10 @@
 ],[],[]],
 
 ["comment",[
-"THE COPY REPORTS ON ITSELF, because nothing else here can. The status line",
-"this card used to carry is gone (see `setStatus`), and a copy that says",
-"nothing is indistinguishable from one that failed until the paste lands.",
-"So the key wears the answer for a moment and goes back: a check for the",
-"copy that took, a warning for the one that did not. It is the same swap",
-"kits/chat-render.js and kits/session-export.js make on their own copy",
-"buttons, in inline styles rather than daisyUI classes, since this card",
-"mounts into arbitrary documents and cannot assume a stylesheet.",
-"THE REPORT BELONGS TO THE BUTTON, not to the card, so every copy key wears",
-"it and two can wear it at once. It was written for the header's key alone",
-"and hardwired to it, which left the one on each note row saying nothing:",
-"that row calls `copyNote`, `copyNote` reported through `setStatus`, and",
-"`setStatus` became a no-op when the status line was removed. A copy is the",
-"one action here whose success is invisible until the paste, so a silent one",
-"is the whole defect twice over.",
+"THE COPY REPORTS ON ITSELF: the key wears a check for the copy that took",
+"and a warning for one that did not, then goes back, as",
+"kits/chat-render.js does on its own. Inline styles, since this card",
+"mounts into documents with no stylesheet it can count on.",
 "",
 "The timer lives ON the element rather than in one slot on the state. Rows",
 "are rebuilt whenever the list repaints, so a single shared timer would",
@@ -63144,13 +63054,8 @@
 ],[],[]],
 
 ["comment",[
-"Copy WHAT IS SHOWN, which is the WHOLE SET, always. The pane used to",
-"narrow to a single selected note behind a scope chip, and the markdown,",
-"the JSON and this key all followed it: three surfaces answering a question",
-"nobody had asked, and a reader who tapped a row for some other reason",
-"could find the pane showing one note without having chosen that. The set",
-"is what the serializations are for. A single note's own words still copy",
-"from that note's row, which is the errand the scope was standing in for."
+"Copies what is shown, which is the whole set. A single note's own words",
+"copy from its row."
 ],[],[]],
 
 ["comment",[
@@ -63332,6 +63237,10 @@
 "(field-tested 2026-08-08, and they were)."
 ],[],[]],
 
+["comment","the reader's day, as 2026-12-25",[],[]],
+
+["comment","Whether the clipboard took it.",[],[]],
+
 ["comment",[
 "One note's WORDS, and nothing else. The set copies as markdown with each",
 "note's quote, address and target above it, which is the right shape for",
@@ -63357,10 +63266,24 @@
 ],[],[]],
 
 ["comment",[
+"A kit this file asks for when it is needed: what it puts on `window`, or an",
+"error that names the file."
+],[],[]],
+
+["comment","The registry, signed in.",[],[]],
+
+["comment",[
 "Save each annotation that has words as its own note about this page's",
 "file. The page must have a repo address (a blob URL or a toss); a quoted",
 "passage rides as the note's anchor."
 ],[],[]],
+
+["comment",[
+"The file the note is about: the one its words were rendered from where the",
+"page says so, else the page it was written on."
+],[],[]],
+
+["comment","Only a passage can be an anchor, so any other target leads the words.",[],[]],
 
 ["comment",[
 "── UI ────────────────────────────────────────────────────────────────────",
@@ -63383,15 +63306,8 @@
 ["comment",[
 "── One key shape for the whole header row ────────────────────────────────",
 "",
-"THE ROW HAD TWO STYLES ON IT AND SHOULD HAVE HAD ONE. The readings strip",
-"and the copy key were already bare glyphs on transparent ground; the title,",
-"the eye and the aim button were outlined pills with a white fill. Five",
-"controls, two vocabularies, and nothing distinguishing the groups except",
-"when each happened to be built. Reported 2026-09-06 as the outlines not",
-"being typical of what this estate does, which is the right reading: an",
-"outline at rest is a claim that a control needs a boundary drawn round it,",
-"and on a 30px key beside four others it is drawing five boxes to say what",
-"the spacing already says.",
+"One look for every control in the row: a bare glyph on transparent",
+"ground, with the spacing to tell the groups apart.",
 "",
 "WHAT CARRIES STATE INSTEAD IS THE FILL, which every one of them already",
 "used and which the readings strip has used alone all along: yellow ground",
@@ -63415,17 +63331,8 @@
 ],[],[]],
 
 ["comment",[
-"THE STATUS LINE IS GONE, and with it the band it sat in. It reported what",
-"had happened (\"Note added\"), which every one of its messages announced",
-"about something the reader had just watched happen, and then it stayed:",
-"a confirmation with no expiry, still claiming a note was added ten notes",
-"later. A card that says nothing is more honest than one whose last true",
-"sentence is minutes old.",
-"",
-"Every call site survives, since a failure is not a confirmation and must",
-"not vanish with one. An error reaches the console; the one action whose",
-"failure a reader could not otherwise detect, Save jot, says so on its own",
-"button (`jotState` below), which is where they were looking anyway."
+"WHY AN ACT FAILED, on a line of the card until the next press on it. What",
+"worked shows on the key or in the list."
 ],[],[]],
 
 ["comment",[
@@ -63443,13 +63350,8 @@
 ],[],[]],
 
 ["comment",[
-"ONE surface, not two. The card used to collapse to a launcher pill, which",
-"was a second thing to find and a second state to be in; dismissing it now",
-"turns the annotator OFF, and the drawer's Notes tab is where it comes",
-"back from. That tab is always there and always offers to start, so a",
-"pill whose only job was \"open the thing you already had\" was carrying a",
-"state the drawer already holds.",
-"Two locks on the whole card, both of them about a phone.",
+"ONE surface: dismissing the card turns the annotator off. Two locks on",
+"the whole card, both of them about a phone.",
 "",
 "NO NATIVE SELECTION ANYWHERE IN IT. Everything here is furniture: the",
 "caption, the note rows, the chips, the painted buffer. A long press over",
@@ -63502,19 +63404,6 @@
 ["comment","Switch off the bottom anchor once, so the two do not fight.",[],[]],
 
 ["comment",[
-"THE TITLE, THE COUNT AND THE WAY IN WERE ONE CONTROL, `Notes 3 ⌄`, and",
-"the card no longer has a way in to offer. With the collapsed state gone",
-"(see PANEL_MAX) the chevron opened nothing, and the word named a card the",
-"reader is looking at. The count survives, on the list reading, which is",
-"the control it was always about.",
-"",
-"What went with it: the header's leftmost 38px, and the rule that hid the",
-"word once the row filled up. The row is four keys now, so neither is",
-"needed and the reader is not asked to learn a state that had one honest",
-"exit."
-],[],[]],
-
-["comment",[
 "ON THE PAGE, the other reading of the same set. The card is where a note",
 "is written and read; it is the wrong place to LOOK at a set, because the",
 "list and the passages it is about cannot both be in frame. This folds the",
@@ -63546,14 +63435,8 @@
 "and white ground, which read as a button among keys that have neither,",
 "and it is the wider of the two shapes.",
 "",
-"IT COSTS THE ROW NOTHING, which had to be measured rather than assumed:",
-"the row's width was cut deliberately just before this key arrived, and",
-"30px back is the kind of thing that quietly undoes that work. It does not",
-"here, because the readings strip beside it FLEXES. Measured 2026-09-08 on",
-"the kit's own demo at 320, 360, 390 and 430: one line at every width, and",
-"the same 44px header with this key hidden and shown. The strip absorbs",
-"the 30px by drawing itself narrower, so what the key spends comes out of",
-"slack rather than out of the line."
+"It costs the row nothing: the readings strip beside it flexes, so the",
+"row stays one line from 320px up (measured 2026-09-08)."
 ],[],[]],
 
 ["comment",[
@@ -63570,12 +63453,8 @@
 "here, so backing out is picking the top item rather than recalling a",
 "gesture.",
 "",
-"THE FACE IS THE GLYPH, NOT THE WORD, and that is a measurement rather",
-"than a preference. Arming Element or Section expands the card, which",
-"grows this header from three controls to five: at 390px the row carries",
-"380px of content that cannot shrink into 333px of room, and the aim",
-"button, the one control a reader is reaching for, falls to a second line.",
-"Reported from a phone; measured 2026-09-06 at 320, 360 and 390.",
+"THE FACE IS THE GLYPH, NOT THE WORD: with the word the row wraps at",
+"390px (measured 2026-09-06).",
 "",
 "The glyph carries the same state, now that the menu behind it teaches the",
 "four marks, and it is not silent: the title and the aria-label say the",
@@ -63676,13 +63555,6 @@
 ],[],[]],
 
 ["comment",[
-"Ordinary padding. The handles used to need room reserved here, and do",
-"not any more: they are painted into the stack below, outside this",
-"scrolling box, so a ball above the first line sits in the white space",
-"beside the card rather than being clipped or pushing the text down."
-],[],[]],
-
-["comment",[
 "Bigger than the card's other type: this is the surface being dictated",
 "INTO, read at arm's length while speaking rather than leaned over."
 ],[],[]],
@@ -63708,26 +63580,17 @@
 
 ["comment",[
 "The editor, focused on open, which is the one moment the keyboard is",
-"wanted. It is NOT a bigger box: it used to open at 30vh, which grew the",
-"whole card the moment a reader switched from speaking to typing, and",
-"nothing about typing asks for more of the page than dictating does. What",
-"it gets instead is the room the control row was using, inside the height",
-"the frame already had; openEditor pins it to the frame's measured height,",
-"so the card holds still through the switch and back.",
-"The one child that opts back OUT of the card's locks: a keyboard needs a",
-"real caret, a real selection, and a scroll of its own.",
-"box-sizing stated, not inherited: the pinned height below is the frame's",
-"own, and under content-box the padding would be added to it."
+"wanted. openEditor pins it to the frame's measured height, so the card",
+"holds still through the switch and back. It is the one child that opts",
+"out of the card's locks: a keyboard needs a real caret, a real",
+"selection, and a scroll of its own. box-sizing is stated, since the",
+"pinned height is the frame's own."
 ],[],[]],
 
 ["comment",[
-"PUTTING THE KEYBOARD AWAY IS LEAVING EDIT MODE. On a phone the reader",
-"dismisses the keyboard with the keyboard's own key, which is a blur and",
-"nothing else: the composer used to sit there afterwards still in edit",
-"mode, showing a textarea nobody could type in and a Done button the",
-"reader had already, as far as they were concerned, pressed. Taking the",
-"blur is what lets the whole control row go in edit mode, since the way",
-"out no longer has to be a button inside it.",
+"PUTTING THE KEYBOARD AWAY IS LEAVING EDIT MODE. On a phone the",
+"keyboard's own key is a blur and nothing else, so the blur is the way",
+"out and the row needs no button for it.",
 "",
 "Nothing is lost on the way: closeEditor writes the textarea back to the",
 "buffer, so a blur from switching apps, tapping the page, or reaching for",
@@ -63758,20 +63621,6 @@
 ],[],[]],
 
 ["comment",[
-"THE STITCH IS NOT ONE OF THESE FACES ANY MORE. Until 2026-09-08 the top",
-"cell became the stitch whenever the caret sat in a sentence gap, on the",
-"reasoning that a full stop cannot be wanted where one already sits. That",
-"held for a caret and left the ordinary case with no key at all: during",
-"dictation the caret rests at the END, where the aim is 'back' (the",
-"newest break in the buffer), and the cell stayed a full stop. So the",
-"one repair a dictated note needs most was reachable only by tapping",
-"into the gap first, which is the aiming the full page (pages/dictate.html)",
-"had already stopped asking for. The stitch has its own key in the row",
-"below, always there, with the step-back key beside it, and this column",
-"is the marks and the casing and nothing else."
-],[],[]],
-
-["comment",[
 "The punctuation column is one grid cell holding four stacked keys, with",
 "hairlines of its own by the same means."
 ],[],[]],
@@ -63786,10 +63635,7 @@
 
 ["comment",[
 "overflow:hidden per cell, because a cell that outgrows its column",
-"paints over its neighbour rather than pushing it: the edit mode's",
-"\"Done\" label did exactly that to the pad beside it. That label is",
-"retired (edit mode has no row at all now), and the rule stays, since",
-"it is about any cell that outgrows its column rather than that one."
+"paints over its neighbour rather than pushing it."
 ],[],[]],
 
 ["comment",[
@@ -63847,14 +63693,6 @@
 ],[],[]],
 
 ["comment",[
-"UNDO AND REDO STAND WHERE THE PENCIL STOOD, and the pencil's retirement",
-"is what paid for them. It was the way INTO the keyboard, which the double",
-"tap already is, on the text or on the canvas, landing the caret where it",
-"was aimed rather than at a button's idea of the end; and it had stopped",
-"being the way out when the keyboard's own dismiss took that job. A",
-"control whose every use has a shorter path is furniture, and this row has",
-"no room for furniture.",
-"",
 "What it makes room for is the one thing a voice buffer could not do. A",
 "recognizer mishears a whole phrase, and the delete key takes words one at",
 "a time; undo takes the mutation, which is the unit the mistake arrived",
@@ -63863,20 +63701,15 @@
 ],[],[]],
 
 ["comment",[
-"THE STITCH AND ITS STEP-BACK, ported from pages/dictate.html on 2026-09-08,",
-"where the pair was worked out (its key row carries the full argument).",
-"The short form: a pause mid-sentence writes a full stop and the engine",
-"capitalizes after it, and closing that break is two edits at one seam",
-"that kits/dictate.js `stitch()` makes as one. WHICH break cannot be",
-"guessed: during dictation the buffer nearly always ends in the mark the",
-"pause just wrote, and taking it back is right when the sentence should",
-"keep running and wrong when the reader meant it and wants an earlier one",
-"repaired. So the stitch is TWO TAPS. The first arms it and paints a",
-"marker in the seam it would close (the caret's break where the caret is",
-"on one, the newest otherwise, walking the caret back to it so the",
-"reader can see it); the second commits. Step back moves the marker to",
-"the break before, and changes nothing. Any touch on the words, a tap on",
-"the marker, or a change in the text puts the arm down.",
+"THE STITCH AND ITS STEP-BACK, as on pages/dictate.html: a pause",
+"mid-sentence writes a full stop and the engine capitalizes after it,",
+"and kits/dictate.js `stitch()` closes that break as one edit. Which",
+"break cannot be guessed, so it is two taps. The first arms it and",
+"paints a marker in the seam it would close (the caret's break where the",
+"caret is on one, the newest otherwise); the second commits. Step back",
+"moves the marker to the break before, and changes nothing. Any touch on",
+"the words, a tap on the marker, or a change in the text puts the arm",
+"down.",
 "",
 "The caret the arm places is on LOAN (kits/dictate.js jumpBack): the",
 "commit hands it back to the end, so the next thing said lands where",
@@ -63933,20 +63766,13 @@
 "rather than left to flow, so a missing microphone (a browser with no",
 "recognizer) cannot slide the whole row one column left.",
 "",
-"SEVEN flexible columns since 2026-09-08, when the stitch and its",
-"step-back joined the row (five before that, four before the pencil was",
-"retired). At the card's 351px on a phone that is a 40px key, the floor",
-"the full page accepts at 320 and for the same reason: these are hit once",
-"each, and the row's height is the axis a thumb misses in. Undo, redo,",
-"step back and stitch sit together as the repairs, in the order a reader",
-"reaches for them, and delete stays beside save."
+"SEVEN flexible columns: at the card's 351px on a phone that is a 40px",
+"key, the floor the full page accepts at 320."
 ],[],[]],
 
 ["comment",[
-"minmax(0,1fr), not 1fr: a plain 1fr floors at the cell's min-content, so",
-"the pencil growing the word \"Done\" in edit mode widened its column and",
-"shoved the rest of the row sideways. Same standing: the label is gone and",
-"the decree that the columns are equal outlives the case that found it."
+"minmax(0,1fr), not 1fr: a plain 1fr floors at the cell's min-content",
+"and shoves the rest of the row sideways."
 ],[],[]],
 
 ["comment",[
@@ -63991,14 +63817,11 @@
 ],[],[]],
 
 ["comment",[
-"── THE SET, once the expander has opened it ─────────────────────────",
-"AND ITS CONTROLS RIDE THE HEADER, so the card has exactly one row of",
-"them. The readings were a row of their own under the composer, which put",
-"a strip of buttons BELOW the box a reader was typing into: the composer",
-"grew and shrank with the draft, so the controls moved while they were",
-"being aimed at, and a header that had just been trimmed to one line had a",
-"second line of chrome two rows under it. Built here, beside the readings",
-"it belongs to, and inserted into the header above."
+"── The set",
+"─────────────────────────────────────────────────────────────",
+"Its controls ride the header, so the card has one row of them. Built",
+"here, beside the readings they belong to, and inserted into the header",
+"above."
 ],[],[]],
 
 ["comment",[
@@ -64027,10 +63850,8 @@
 ],[],[]],
 
 ["comment",[
-"HOW MANY, on the reading that shows them. The expander carried it while",
-"there was an expander; a count belongs beside the list rather than beside",
-"a control that used to open it. Inside the key, after the glyph, so it",
-"lights with it and needs no colour of its own."
+"How many, on the reading that shows them. Inside the key, after the",
+"glyph, so it lights with it."
 ],[],[]],
 
 ["comment",[
@@ -64042,24 +63863,10 @@
 ],[],[]],
 
 ["comment",[
-"A serialization is SHOWN rather than described, which is the one thing a",
-"button labelled by its format cannot do: a reader who is about to paste",
-"a set into a session wants to see what will land there.",
-"COPY WHAT IS SHOWN, and it needs no word at all. It sat in the footer as a",
-"pair, \"Copy markdown\" and \"Copy JSON\", a format named twice over: once by",
-"the strip and again on the button. Moving it beside the format chips made",
-"them the qualifier, which left \"Copy\" doing nothing the glyph was not",
-"already doing, on the one row of this card where every pixel is spoken",
-"for. The title still says which format, for a pointer that hovers; a",
-"finger has the chips a thumb's width to its left.",
-"WHAT SETS IT APART IS THE GAP, not a frame, and as of 2026-09-06 that is",
-"the only thing that could: this key was bare and boxed keys sat either",
-"side of it, so the reasoning here used to run the other way (\"a bordered",
-"chip beside the reading keys would read as a fourth key in the set\").",
-"With one shape on the whole row, the distinction it wanted, that the",
-"three keys choose a reading and this one performs an errand, is carried",
-"by position: outside the group, past its own gap. It no longer takes",
-"`margin-left:auto` either, since the aim button holds the row's right end."
+"A serialization is SHOWN, since a reader about to paste a set wants to",
+"see what will land there. The copy key copies what is shown; its title",
+"says which format. It stands outside the readings' group, past a gap of",
+"its own, since it performs an errand where they choose a reading."
 ],[],[]],
 
 ["comment",[
@@ -64082,10 +63889,8 @@
 ],[],[]],
 
 ["comment",[
-"What is left of the set's actions once copying moved into the tab: the",
-"two verbs that are neither a reading nor a format, and so belong to the",
-"set however it is being read. A footer of four, two of them naming",
-"formats already named a row above, was the row this pair is left from."
+"What is left of the set's actions: the verbs that are neither a reading",
+"nor a format."
 ],[],[]],
 
 ["comment",[
@@ -64108,16 +63913,7 @@
 "buys one safe tap at the cost of two on everything else."
 ],[],[]],
 
-["comment",[
-"THE NUMBER ALONE. The count is a button now, carrying padding, a border",
-"and a chevron that a bare span did not, and the noun was the one part of",
-"it that was never load-bearing: it sits beside a title reading Notes.",
-"Measured at the card's 360px, the header row comes to 346px of content",
-"in 342px of room and wraps the capture group onto a second line, which",
-"it did before this too (main: 347px, the same two lines). So the shorter",
-"label is not what saves the row; it is what keeps the button from being",
-"wider than the span it replaced, which would have been a real cost."
-],[],[]],
+["comment","The number alone, since the title beside it reads Notes.",[],[]],
 
 ["comment",[
 "AN EMPTY LIST IS NOT A BAND. Its bottom padding separates the last note",
@@ -64128,12 +63924,8 @@
 ],[],[]],
 
 ["comment",[
-"A NOTE BEING EDITED IS NOT ALSO A ROW. Reopening one through the pencil",
-"put it on screen twice: once in the composer with a caret in it, and",
-"once as a static row underneath still showing the text being replaced.",
-"Which of the two was the note was left to the reader, and the row was",
-"the one that looked settled. The composer is the note while it is open;",
-"the row comes back when the edit is saved.",
+"A NOTE BEING EDITED IS NOT ALSO A ROW: the composer is the note while",
+"it is open, and the row comes back when the edit is saved.",
 "",
 "The number does not move with it. The note still exists, and a count",
 "that dropped to 0 while its one note sat in the composer would be",
@@ -64146,10 +63938,8 @@
 "width. Reserving it on the ROW would indent every line of every note",
 "for controls that are used once.",
 "",
-"FOUR KEYS SINCE 2026-09-08, at 27px each plus the cluster's own padding:",
-"the expand joined edit, copy and remove when it left the header. The",
-"number has to move with the count, or the newest key sits over the",
-"words the caption is trying to show."
+"Four keys at 27px each, plus the cluster's padding. The number has to",
+"move with the count, or the newest key sits over the caption."
 ],[],[]],
 
 ["comment",[
@@ -64158,11 +63948,8 @@
 ],[],[]],
 
 ["comment",[
-"THREE BUTTONS OVER THE ROW, where a menu behind a ⋮ used to be. The",
-"menu was one tap to open, a second to choose, and a popup placed",
-"against the viewport because a scrolling list cannot hold one: roughly",
-"forty lines to reach two verbs. Each verb is now its own key, sitting",
-"where the menu would have opened.",
+"Each verb is its own key over the row, since a menu cannot be placed",
+"inside a list that scrolls.",
 "",
 "They FLOAT rather than taking a column. A column would push the quote",
 "in on every row forever to hold room for controls used once; floating",
@@ -64236,16 +64023,11 @@
 ],[],[]],
 
 ["comment",[
-"THE HINT IS WHERE THE GESTURE IS TAUGHT, and that is load-bearing now",
-"that the pencil is gone: a double tap is the only way to the keyboard,",
-"and a gesture nobody names is a gesture nobody finds. It still reports",
-"the engine rather than the mode, which is the older rule: a staged page",
-"note with the microphone off used to say it was listening and hear",
-"nothing, which is the worst thing a recorder can say.",
-"Both doors are named, and naming the press is honest HERE in a way it",
-"would not be generally: the hint shows only while the buffer is empty,",
-"and an empty buffer has no words, so every point on the surface is",
-"canvas and a press anywhere opens the keyboard."
+"THE HINT IS WHERE THE GESTURE IS TAUGHT: a double tap or a press is the",
+"way to the keyboard, and one nobody names is one nobody finds. It says",
+"what the engine is doing, never that it listens when it does not. The",
+"hint shows only while the buffer is empty, so every point on the",
+"surface is canvas and a press anywhere opens the keyboard."
 ],[],[]],
 
 ["comment",[
@@ -64263,11 +64045,8 @@
 
 ["comment",[
 "With the marks away, the text spans the column they held: an empty cell",
-"would show as a grey panel, since the grid's background IS the hairline.",
-"Six lines now that the row has five flexible columns, and these two",
-"numbers have to move with the template: they did not when the row grew,",
-"and the read surface stopped one column short, which pushed the marks",
-"into a flexible cell and left the fixed one showing as a grey stripe."
+"would show as a grey panel, since the grid's background is the",
+"hairline. These two numbers move with the template."
 ],[],[]],
 
 ["comment",[
@@ -64320,11 +64099,8 @@
 ],[],[]],
 
 ["comment",[
-"Red means live, the one convention every recorder shares. It was",
-"yellow, which is this UI's ordinary accent and so said \"active",
-"control\" rather than \"the microphone is open right now\". The glyph",
-"stays a microphone: swapping it for a stop square named the action but",
-"stopped naming the state, and the state is the thing worth knowing."
+"Red means live, the one convention every recorder shares. The glyph",
+"stays a microphone: the state is the thing worth knowing."
 ],[],[]],
 
 ["comment",[
@@ -64362,7 +64138,10 @@
 "one only exists inside the textarea, which returns above."
 ],[],[]],
 
-["comment","the host's own field wins",[],[]],
+["comment",[
+"the host's own field wins",
+"so does a key or a link"
+],[],[]],
 
 ["comment",[
 "THE THREE SHORTCUTS THIS CARD CLAIMS, and the only ones. Undo, redo and",
@@ -64376,6 +64155,11 @@
 "Both spellings of each, because the platforms disagree and the card does",
 "not know which one it is on: cmd or ctrl for undo, alt or ctrl for the",
 "word. Redo takes shift-Z and ctrl-Y, which covers the same split."
+],[],[]],
+
+["comment",[
+"Escape puts down a draft nothing was written in; one with words is saved",
+"or left standing."
 ],[],[]],
 
 ["comment","every other shortcut is the platform's",[],[]],
@@ -64399,14 +64183,9 @@
 "TAP opens the keyboard with the caret where it landed. Tapping a HANDLE",
 "arms it. The next tap in the text places the armed edge there.",
 "",
-"The press has two readings because the surface has two regions, and each",
-"reading is the only sensible one for its region. Over words, \"take this",
-"word\" is what a press means everywhere. Off them there is no word to take,",
-"and the press used to do nothing at all, which is a dead gesture over the",
-"largest target on the card. It is the keyboard's second door now, which",
-"matters because the double tap became its only one when the pencil went:",
-"one way in is a bet on a gesture landing, and the blank space under the",
-"words is exactly where a thumb reaches when it wants to type.",
+"The press has two readings because the surface has two regions. Over",
+"words, it takes the word. Off them it opens the keyboard, the double",
+"tap's second door.",
 "",
 "Tap-to-arm rather than drag-to-extend is the point. Dragging a handle puts",
 "the finger over the words being aimed at, which is the problem every",
@@ -64455,6 +64234,7 @@
 ],[],[]],
 
 ["comment",[
+"a card put away takes the press on it along",
 "A tap on the canvas is a request to go back to the end and start",
 "appending: it drops the selection, disarms, and puts the caret past the",
 "last character, which in this buffer is the same state as having no",
@@ -64475,10 +64255,8 @@
 
 ["comment",[
 "the pad owns the pointer",
-"ANY TOUCH ON THE WORDS ENDS A PENDING STITCH. Whatever this gesture",
-"turns out to be, a caret, a word, the keyboard, it is the reader",
-"looking somewhere else. (Reported on the full page as the missing",
-"exit, where the only disarm was a change in the text.)"
+"ANY TOUCH ON THE WORDS ENDS A PENDING STITCH: the reader is looking",
+"somewhere else."
 ],[],[]],
 
 ["comment","a finger takes it back",[],[]],
@@ -64494,13 +64272,8 @@
 ["comment","no long-press timer under a modifier",[],[]],
 
 ["comment",[
-"OFF THE TEXT, the press is a request for the keyboard. It used to",
-"return here on the reading that a press over blank canvas is an aim",
-"that missed; what that missed is that the canvas is a region, not a",
-"near-miss, and the reader holding a finger on it is not aiming at a",
-"word. Nothing is collapsed on the way: openEditor takes the caret",
-"the buffer is already holding, so a selection the reader was about",
-"to refine arrives in the textarea rather than being dropped."
+"OFF THE TEXT, the press is a request for the keyboard, since the",
+"canvas is a region of its own. Nothing is collapsed on the way."
 ],[],[]],
 
 ["comment",[
@@ -64529,22 +64302,10 @@
 ],[],[]],
 
 ["comment",[
-"Taps in a run, counted rather than paired. A DOUBLE OPENS THE",
-"KEYBOARD, with the caret where it landed, and since 2026-08-14 it is",
-"the ONLY way in: the pencil that used to do it is retired, having been",
-"a button for a gesture that is both shorter and better aimed. It took",
-"the word until 2026-08-13, which the long press already does and does",
-"better: the press is the sure gesture where the double is the quick",
-"one, and the quick one is better spent on the mode switch. The",
-"triple's select-all went with it and could not have stayed: the second",
-"tap swaps the read surface for a textarea, so the third lands",
-"somewhere this listener cannot hear. Inside the editor select-all is",
-"the platform's own gesture, which is where a reader looks for it.",
-"ARMING ENDS A RUN. pointerdown already armed or disarmed the pin, and",
-"counting the tap as well made \"tap a pin, then tap the text\" a double",
-"and opened the keyboard on the gesture that is meant to move the edge.",
-"It was wrong before the double meant anything too, taking the word",
-"instead; the keyboard is just the reading nobody could miss."
+"Taps in a run, counted. A DOUBLE OPENS THE KEYBOARD, with the caret",
+"where it landed; the long press takes the word, and select-all is the",
+"editor's own gesture. ARMING ENDS A RUN: counting the tap on a pin as",
+"well would make \"tap a pin, then tap the text\" a double."
 ],[],[]],
 
 ["comment",[
@@ -64556,27 +64317,15 @@
 ],[],[]],
 
 ["comment",[
-"A DOUBLE OPENS THE KEYBOARD, and it opens it from the canvas too. The",
-"canvas used to win before the count, so a tap past the text could",
-"never be part of a run and the gesture that most obviously means",
-"\"let me type here\", tapping the empty space under the words, was the",
-"one place it did nothing. Nothing is lost: the single tap there still",
-"means the end, and the second tap arrives at the same place.",
-"ONE RULE for where the keyboard opens: wherever the taps left the",
-"caret. On text that is the offset under the finger; on the canvas the",
-"first tap of the run already sent the caret to the end, so passing",
-"nothing and letting openEditor read the buffer says the same thing",
-"without a second arithmetic for the same idea."
+"The double opens the keyboard from the canvas too. ONE RULE for",
+"where: wherever the taps left the caret. On text that is the offset",
+"under the finger; on the canvas the first tap already sent the caret",
+"to the end."
 ],[],[]],
 
 ["comment",[
-"A SINGLE TAP PLACES THE CARET, always. It used to do that only when",
-"something was already live (a selection, or a caret placed earlier),",
-"and did nothing at all otherwise, which is the state a fresh draft is",
-"in: the first tap on the words was dead, and dead is what it was",
-"reported as. There was never a competing reading to protect, since the",
-"tap is the one gesture on this surface with an obvious meaning, and",
-"where the caret sits is where the next spoken words land."
+"A SINGLE TAP PLACES THE CARET, always: that is where the next spoken",
+"words land."
 ],[],[]],
 
 ["comment",[
@@ -64637,6 +64386,8 @@
 "alternative was tinting the pad and nothing else, which is a 40px signal",
 "for a gesture whose whole point is that the eye is somewhere else."
 ],[],[]],
+
+["comment","d: the document this press was made in",[],[]],
 
 ["comment",[
 "The text box picks up the same blue: it is the thing being aimed at,",
@@ -64727,20 +64478,13 @@
 ],[],[]],
 
 ["comment",[
-"Remember whether the engine was actually running. Closing used to start",
-"it unconditionally, on the reading that \"dictation is the default mode\",",
-"so a reader who had stopped listening, opened the keyboard, and put it",
-"away came back to a live microphone they never asked for.",
-"Resume what was interrupted, nothing more."
+"Remember whether the engine was running, so closing resumes what was",
+"interrupted and starts nothing more."
 ],[],[]],
 
 ["comment",[
-"THE CARD HOLDS STILL THROUGH THE SWITCH. Measured before anything moves:",
-"the editor takes the frame's current height and keeps it, so what the",
-"reader gets for losing the control row is that row's height in text, and",
-"not one pixel of the page besides. The editor used to open at 30vh, which",
-"grew the whole card on a change of input method, and nothing about typing",
-"asks for more of the page than dictating does."
+"THE CARD HOLDS STILL THROUGH THE SWITCH. Measured before anything",
+"moves: the editor takes the frame's current height and keeps it."
 ],[],[]],
 
 ["comment",[
@@ -64763,13 +64507,10 @@
 ],[],[]],
 
 ["comment",[
-"THE CARET IS ONE CARET, in both directions. A reader who placed the red",
-"one and then reached for the keyboard meant to type THERE; the textarea",
-"used to open at the end regardless, so the placing had to be done twice,",
-"once in each surface. `at` still wins when the double tap supplies it,",
-"since that tap is a placement of its own and a fresher one. A live",
-"selection carries across whole, so the keyboard's first character",
-"replaces exactly what the red one covered.",
+"THE CARET IS ONE CARET, in both directions. `at` wins when the double",
+"tap supplies it, being the fresher placement. A live selection carries",
+"across whole, so the keyboard's first character replaces what the red",
+"one covered.",
 "",
 "A null range is the buffer's way of saying \"the very end\" (dictate.js",
 "normalizes a caret there), which is also what an unplaced caret reads as,",
@@ -64783,6 +64524,7 @@
 ],[],[]],
 
 ["comment",[
+"without kits/dictate.js the field is the only editor",
 "The edit is the truth on the way out, so dictation resumes from it, AND",
 "so does the caret. Read before the assignment, because setting the buffer",
 "drops the range by design (the caller has taken the text over, so the old",
@@ -64811,20 +64553,13 @@
 ],[],[]],
 
 ["comment",[
-"The row comes back with the draft, since S.editing is false by the time",
-"anything reads it. This used to be six lines putting the pencil's face",
-"back, and the one draft that skipped them opened in dictation under a",
-"button reading \"Back to dictation\" (found headless, 2026-08-09). The",
-"pencil is retired and no control here has a second face to be left",
-"wearing."
+"The row comes back with the draft, since S.editing is false by the",
+"time anything reads it."
 ],[],[]],
 
 ["comment",[
 "A draft is a new note OR an edit of one, and `S.draft.editId` is which.",
-"The edit path was removed once, on the reasoning that revising a paragraph",
-"belonged in the drawer's roomier box; it is back because the card is where",
-"a note is written and so where a reader looks to fix one, and reaching the",
-"drawer costs a tab. Only the composer is shared: an edit never re-aims the",
+"Only the composer is shared: an edit never re-aims the",
 "anchor, since a note is edited and a passage is re-selected, and conflating",
 "the two would move a pin the reader believed was placed.",
 "AN AIM TAKEN WHILE EDITING RE-AIMS THAT NOTE, and does not start another.",
@@ -64844,8 +64579,6 @@
 "a blank draft simply has no edit open."
 ],[],[]],
 
-["comment","A draft is the first honest sign the reader may want the bigger room.",[],[]],
-
 ["comment",[
 "Docked, the card is only as visible as its host: the launcher's drawer",
 "opens on this, since a pick or a region ends in a draft with the drawer",
@@ -64855,10 +64588,12 @@
 ["comment",[
 "Deliberately NOT focusing anything: a focused input is a keyboard, and",
 "the point of the voice-first compose surface is that half the viewport",
-"stays the page you are annotating."
+"stays the page you are annotating. Without kits/dictate.js the field is",
+"all there is to write in."
 ],[],[]],
 
 ["comment",[
+"its row leaves the list again, now that it is the draft",
 "Dictation is the DEFAULT mode, so \"+ note\" starts listening rather than",
 "waiting to be asked twice. The tap that opened the draft is the user",
 "gesture the recognizer needs, which is why this can start here at all",
@@ -64878,12 +64613,19 @@
 "what is on screen."
 ],[],[]],
 
+["comment","A note cleared while its words were edited is filed anew.",[],[]],
+
 ["comment",[
 "Reopen a saved note in the composer, its text loaded and the microphone",
 "OFF. Idle for the same reason the launcher's staged draft is: an edit is a",
 "correction, and a recorder that starts itself over words already written",
 "is the one thing a reader cannot undo by not speaking. The mic is a tap",
 "away and appends, which is what \"say a bit more\" should cost."
+],[],[]],
+
+["comment",[
+"The words of a new note are filed before this one opens. An edit left",
+"open changes nothing."
 ],[],[]],
 
 ["comment",[
@@ -64948,19 +64690,12 @@
 ],[],[]],
 
 ["comment",[
-"AND IT ONLY REBUILDS THE CHIP WHEN THE PASSAGE CHANGED. Every pointerup ran",
-"the whole teardown and rebuild against whatever selection existed, so a tap",
-"that arrived BEFORE the browser collapsed the selection replaced the chip",
-"with an identical new one. Measured 2026-08-31 in a browser: a second",
-"pointerup over the same live selection produced a different node.",
+"THE CHIP IS REBUILT ONLY WHEN THE PASSAGE CHANGED.",
 "",
-"That is the tap a reader makes to get rid of it. iOS collapses a selection",
-"as the default action of the tap, which runs after the event dispatch and",
-"so after this timer, and the chip refuses pointerdown on purpose (so that",
-"tapping it does not kill the passage it is offering to note). The two",
-"together are a trap: the tap lands on a chip that suppresses it, and the",
-"same tap rebuilds the chip. Reported as \"selection doesn't leave once it",
-"starts\"."
+"iOS collapses a selection as the default action of a tap, after this",
+"timer, and the chip refuses pointerdown so that tapping it does not kill",
+"the passage it offers to note. Rebuilt on every pointerup, the chip would",
+"come back under the tap meant to dismiss it."
 ],[],[]],
 
 ["comment","a mode or the pad owns the pointer",[],[]],
@@ -64972,16 +64707,10 @@
 "replacing it with its own twin. Rebuilding it is what let the tap meant",
 "to dismiss it rebuild it instead, on a chip that refuses pointerdown.",
 "",
-"COMPARED THROUGH targetForRange ON BOTH SIDES, and that is the whole of",
-"it. The first version of this guard tested the staged quote against",
-"`String(sel)`, which are not the same string: `exact` is cut from the",
-"annotator's own text index, which carries no block breaks, so the two",
-"agreed inside one paragraph and diverged the moment a selection crossed",
-"one. Measured 2026-08-31: a small selection matched and held its chip,",
-"a selection across blocks matched nothing and got a new chip on every",
-"pointerup, which is the locked selection that was reported. `prefix`",
-"rides along so two identical passages in different places are two",
-"passages."
+"Compared through targetForRange on both sides, since `exact` is cut",
+"from the annotator's own text index, which carries no block breaks as",
+"`String(sel)` does. `prefix` rides along so two identical passages in",
+"different places are two passages."
 ],[],[]],
 
 ["comment",[
@@ -65110,8 +64839,6 @@
 "containment rather than by a flag, which survives a re-render."
 ],[],[]],
 
-["comment","The restage hook goes with the mode: nothing owns an outline any more.",[],[]],
-
 ["comment",[
 "The \"+ note\" confirm chip the staged modes share with the text flow: the",
 "gesture SELECTS, the chip is the moment the note begins. Nothing opens an",
@@ -65121,19 +64848,13 @@
 ["comment",[
 "THE OFFER IS A PAIR: take the note, or let the stage go.",
 "",
-"Three modes stage something and until 2026-08-31 only one of them, the text",
-"selection's bar in the card, had any way to drop it. The other two had the",
-"Escape key, which a phone does not have, and a three-tap trip through the",
-"card's aim menu, which lives in a tooltip nobody reads on a phone. Reported",
-"as \"we don't have a way to back out of selections for text or region\".",
+"Three modes stage something, and each has a tap that drops it: a phone",
+"has no Escape key.",
 "",
-"NOT \"CLEAR ON ANY TAP OUTSIDE\", which is the obvious fix and is wrong. On",
-"iOS almost any tap collapses a selection, so a stage that went with it",
-"would evaporate under a thumb brushing the screen, on the device where",
-"making it was the most work. The code already said so: a stage is spent by",
-"taking a note, replaced by staging something else, and dropped on purpose.",
-"What was missing is that dropping it on purpose took a keyboard. It stays",
-"sticky; letting go becomes one tap, in the same place, in every mode."
+"NOT ON ANY TAP OUTSIDE: on iOS almost any tap collapses a selection, so a",
+"stage that went with it would evaporate under a thumb brushing the",
+"screen. A stage is spent by taking a note, replaced by staging something",
+"else, or dropped on purpose."
 ],[],[]],
 
 ["comment",[
@@ -65161,12 +64882,7 @@
 ],[],[]],
 
 ["comment",[
-"WHERE A \"+ NOTE\" OFFER GOES when the card is open over the page. Both aims",
-"now open the card on the DOM reading, and the card's top edge lands almost",
-"exactly where an offer for something mid-screen wants to sit: measured",
-"2026-08-29 at 430px, the region's button was at 528 inside a card spanning",
-"488 to 928 and could not be tapped at all, which made the answer cost the",
-"control it was an answer about.",
+"WHERE A \"+ NOTE\" OFFER GOES, clear of the card, which lies over the page.",
 "",
 "Two candidate tops, tried in the caller's order of preference, then a",
 "fallback clear of the card's top edge. One helper because there are two",
@@ -65185,23 +64901,14 @@
 "phone, the staged outline, the \"+ note\" confirm. A second copy of that",
 "would be a second place for the 2026-08-14 field report to come back.",
 "",
-"A SECTION IS PICKED, NEVER INFERRED FROM SCROLL. Measured 2026-08-26 in the",
-"deck: four declared renders are mounted at once (swipe-deck keeps two",
-"slides either side) and only one is on screen, so \"the section I am in\"",
-"has to choose a document before it chooses a section; and at 35% and 70%",
-"through one doc the nearest-heading-above rule returned the same long",
-"section, which would pin a note three screens above what the reader is",
-"looking at while appearing to mean the visible text. A tap answers both at",
-"once, which is why this is a mode and not a one-tap action like Page."
+"A SECTION IS PICKED, NEVER INFERRED FROM SCROLL. Several declared renders",
+"can be mounted at once with one on screen, and the nearest heading above",
+"may be three screens up (measured 2026-08-26). A tap answers both."
 ],[],[]],
 
 ["comment",[
-"The card STAYS. It used to hide for the length of a capture mode, on the",
-"reasoning that it covers a third of a phone screen and the element you",
-"want may be under it. True, and the wrong fix: hiding it also hid the",
-"chip that exits, leaving the mode with one way out, which was to finish a",
-"note. Now it stays on top and moves by its header, so what it covers is",
-"a thing you can drag it off rather than a thing you are stuck behind."
+"The card stays through a capture mode, on top, since it holds the chip",
+"that ends the mode. It moves by its header."
 ],[],[]],
 
 ["comment",[
@@ -65223,10 +64930,7 @@
 
 ["comment",[
 "── THE OUTLINE BELONGS TO THE PAGE, NOT THE SCREEN ───────────────────",
-"These were position:fixed, placed from a viewport rect and never",
-"repainted, so scrolling left the highlight sitting where the element used",
-"to be: measured 2026-08-30, a 260px scroll produced exactly 260px of",
-"drift while the box reported the same top it started with.",
+"In document coordinates, so a scroll carries it along with its element.",
 "",
 "Absolute in document coordinates rather than fixed with a scroll",
 "listener, which is what kits/peek.js does: a listener repaints AFTER the",
@@ -65240,12 +64944,8 @@
 "── The structure, drawn for the length of a section aim ─────────────────",
 "",
 "WHAT IS MARKDOWN, AND WHERE ITS SECTIONS ARE. This aim resolves only",
-"inside a declared render, so a tap anywhere else does nothing at all:",
-"correct, and silent. Where the markdown IS the page that costs nothing;",
-"in a pane inside an app it is the dead-control problem moved from the",
-"menu to the canvas, since the row is honest and the region it applies to",
-"is unmarked. Measured 2026-08-31: a tap on a block outside the declared",
-"box stages no aim, paints no outline and says nothing.",
+"inside a declared render, so a tap anywhere else does nothing. The",
+"marks say where it can.",
 "",
 "ONE MARK AND NO WORDS, because a mode a reader is already inside cannot",
 "stop to explain itself. Each section gets a rule down the left of its",
@@ -65254,21 +64954,12 @@
 "second tap in the same spot grows the outline to exactly it. That is the",
 "gesture made visible rather than described.",
 "",
-"A DASHED BOUNDARY ROUND THE DECLARED BOX WAS THE OTHER MARK, and it is",
-"gone. Where the markdown IS the page, which is every case on a phone, it",
-"outlined everything and so said nothing; where the markdown is a panel it",
-"said something the rules already say, since a rule only exists where",
-"there is markdown. It also had a band of widths where it drew but hugged",
-"the screen edge. Redundant with a better mark in the case that matters.",
-"",
 "Under the outlines (Z - 2), since this is the ground the aim moves over."
 ],[],[]],
 
 ["comment",[
-"Document coordinates throughout: unionRect answers in them, and a mark",
-"that is up for the whole mode has to survive a scroll the way the",
-"outlines now do. Reflow is the case it cannot survive, so a resize",
-"repaints rather than leaving the rules beside where the prose used to be.",
+"Document coordinates throughout, since a mark is up for the whole mode.",
+"Reflow is the case it cannot survive, so a resize repaints.",
 "",
 "EVERY DECLARED RENDER, not the first one. `declaredIn` answers with one",
 "box, which is the right answer to whether this document declares an aim",
@@ -65339,13 +65030,9 @@
 "hover, so the step is a proximity test against the last tap, the same",
 "gesture and the same STEP_SLOP as kits/peek.js.",
 "",
-"SECTION MODE STEPS TOO, and it was written here that it did not. That was",
-"true while resolve() was the whole story: every point inside a section",
-"answers with the same heading, so a second tap had nowhere to go. It",
-"stopped being true when buildChain learned markdown's ranks (2026-08-30),",
-"and the step now walks OUT: `### Form` to `## Marker` to `# Status`. That",
-"is the only way to aim at an outer section, since a point inside a nested",
-"one resolves to the nested one by construction."
+"SECTION MODE STEPS TOO, OUTWARD: `### Form` to `## Marker` to `#",
+"Status`. That is the only way to aim at an outer section, since a point",
+"inside a nested one resolves to the nested one."
 ],[],[]],
 
 ["comment",[
@@ -65380,17 +65067,7 @@
 "reverse."
 ],[],[]],
 
-["comment",[
-"The card's ancestor trail can move the aim, so the OUTLINE has to follow",
-"it: a crumb that renames the pane while the highlight stays three levels",
-"down is two answers to one question. The mode owns the outline, so it",
-"publishes the way in rather than the card reaching through it."
-],[],[]],
-
-["comment",[
-"Everything a stage does once the chain and index are settled. Split out",
-"for restage, which arrives with the element rather than a point."
-],[],[]],
+["comment","Everything a stage does once the chain and index are settled.",[],[]],
 
 ["comment",[
 "Titled, because three controls now say \"+ note\" (this, the region",
@@ -65427,15 +65104,10 @@
 ],[],[]],
 
 ["comment",[
-"touch-action:none is what makes the drag WORK on a phone: without it a",
-"finger drag scrolls the page and the cover never sees a gesture",
-"(field-tested: \"a slight overlay, then nothing\").",
-"BELOW the card, not above it. The cover used to sit at Z+1 with the",
-"panel hidden, which left the mode with one exit: finish a note. On a",
-"phone there is no Esc, so a reader who opened Region by mistake was",
-"stuck in it. Under the card, the ▭ Region chip stays reachable and stays",
-"the way out, and the card moves by its header when it is in the way of",
-"what you are trying to draw around."
+"touch-action:none is what makes the drag work on a phone: without it a",
+"finger drag scrolls the page and the cover never sees a gesture. BELOW",
+"the card, which holds the Region chip that ends the mode and moves by",
+"its header when it is in the way."
 ],[],[]],
 
 ["comment",[
@@ -65446,9 +65118,6 @@
 "that will not scroll under them is a mode they are stuck in. Measured",
 "2026-08-30 with real touch events: every other state scrolled and Region",
 "held the document at 0.",
-"",
-"It matters more since this mode opens the card on the reading, which",
-"turned a gesture you pass through into one you sit in.",
 "",
 "Staged, the cover stops taking touch entirely. The box and the \"+ note\"",
 "opt back in, so the offer is still tappable and a drag STARTED ON THE BOX",
@@ -65469,6 +65138,8 @@
 ["comment","out of the fixed cover, into the page",[],[]],
 
 ["comment","a drag from the box re-arms the cover under it",[],[]],
+
+["comment","Once drawn it lies in the page, over a cover that takes no pointer.",[],[]],
 
 ["comment",[
 "Mouseup STAGES the rectangle: it stays drawn, another drag replaces it,",
@@ -65578,14 +65249,9 @@
 ],[],[]],
 
 ["comment",[
-"THE CHIP FOLLOWS THE SELECTION, NOT THE POINTER. pointerup alone cannot",
-"see a collapse that happens after it: measured 2026-08-31, a selection",
-"cleared with no pointerup behind it left the chip standing, pointing at",
-"text that was no longer selected, still refusing pointerdown and so still",
-"swallowing the next tap. selectionchange fires whenever the browser",
-"actually settles the selection, which is the only event that answers",
-"this. The STAGE still survives a collapse, which is deliberate and",
-"tested: only the floating chip goes."
+"THE CHIP FOLLOWS THE SELECTION, NOT THE POINTER: a collapse can come",
+"after pointerup, and selectionchange is the event that says so. The",
+"stage survives a collapse; only the floating chip goes."
 ],[],[]],
 
 ["comment",[
@@ -65604,13 +65270,6 @@
 "A rotation or a keyboard changes how much room is above the card's",
 "pinned bottom edge, and the expanded ceiling is a pixel figure computed",
 "from it, so it has to be recomputed rather than left where it was."
-],[],[]],
-
-["comment",[
-"The drawer's state, heard on this window and on the top one, since under",
-"a toss the kit runs in the frame and the drawer is the shell's. Then ask",
-"once: a fab that mounted before this kit loaded has already broadcast,",
-"and nothing repeats an announcement nobody was listening for yet."
 ],[],[]],
 
 ["comment",[
@@ -65655,10 +65314,7 @@
 "already on for the page it means before it enables it again."
 ],[],[]],
 
-["comment",[
-"The passage the card is offering to note, or null. A drawer can ask, so",
-"the offer does not have to be a thing only the card knows about."
-],[],[]],
+["comment","The passage the card is offering to note, or null.",[],[]],
 
 ["comment","pure helpers, exposed for node/test/annotate.test.mjs",[],[]],
 
@@ -125544,6 +125200,14 @@
 "that makes a file a standoff, or stops it being one, must be seen."
 ],[],[]]
 ]],
+["node/test/annotate-faults.test.mjs",[
+["header",[
+"Faults a reader met in the annotator (kits/annotate.js): notes filed under",
+"the wrong page or stored twice, words lost between two notes, and a failure",
+"shown for two seconds with no reason. How each part of the card works is",
+"annotate.test.mjs's."
+],[],[]]
+]],
 ["node/test/annotate-section.test.mjs",[
 ["header",[
 "The section targeting mode, across the two kits it spans: kits/md-doc.js",
@@ -125878,11 +125542,10 @@
 ],[],[]],
 
 ["comment",[
-"The expand was fast on the second try and slow on the first, which is a",
-"cold cache rather than anything being wrong. The seconds spent dictating",
-"are free, so the document and its pre-build are fetched then.",
+"The build is 1.7 MB and most drafts are saved without the expand, so it is",
+"fetched from the press on that key, not from the draft.",
 "A FRESH KIT, because \"once per page load\" means the flag is spent by the",
-"first draft any earlier test opened. The isolated window is the same",
+"first press any earlier test made. The isolated window is the same",
 "pattern the no-dictate test uses, and it restores the realm after."
 ],[],[]],
 
@@ -126713,11 +126376,7 @@
 
 ["comment","Saving brings it back, carrying the new words.",[],[]],
 
-["comment",[
-"And so does leaving the edit any other way: every exit runs through",
-"cancelDraft, which is why the row is put back there rather than at each",
-"call site."
-],[],[]],
+["comment","A new aim keeps the edit open, so the row stays away until it is saved.",[],[]],
 
 ["comment",[
 "A browser's selection spells the breaks between blocks and a quote does not,",
@@ -169919,11 +169578,11 @@
 "(annotate/1), or saves as one jot in the estate registry.",
 "",
 "Address a document with ?doc=<spec> (fragment #doc= works too):",
-"  a plain path        this repo, e.g. ?doc=docs/CONVENTIONS.md (the default)",
+"  a plain path        this repo, e.g. ?doc=docs/CONVERSATION.md (the default)",
 "  owner/repo[@ref]:path   any repo the viewer's token reaches",
 "",
 "?use=<ref> pins the lib chain to a branch/tag/sha for previewing edits."
-],[],["docs/CONVENTIONS.md"]],
+],["docs/CONVERSATION.md"],[]],
 
 ["comment","?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.",[],[]],
 

@@ -124,7 +124,7 @@
    "tests": 0,
    "boot": "loader",
    "reads": [
-    "docs/CONVENTIONS.md"
+    "docs/CONVERSATION.md"
    ]
   },
   {
@@ -3147,8 +3147,8 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 5300,
-   "bytes": 290000,
-   "tests": 7,
+   "bytes": 260000,
+   "tests": 8,
    "bundle": {
     "lib": {
      "raw": 130000,
@@ -3802,7 +3802,7 @@
    "family": "kits/dictate-*",
    "lines": 1900,
    "bytes": 110000,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "lib": {
      "raw": 41000,
@@ -14314,6 +14314,16 @@
   {
    "from": "lib/kits/annotate.js",
    "to": "lib/kits/lists.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/annotate.js",
+   "to": "lib/kits/notes.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/annotate.js",
+   "to": "lib/kits/repo-address.js",
    "kind": "loads"
   },
   {

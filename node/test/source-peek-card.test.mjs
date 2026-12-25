@@ -64,6 +64,7 @@ test('a read that failed is noted, and asked again at the next hover', async () 
 test('a tap focuses the control and opens nothing; the keyboard opens it', async () => {
   link.matches = (s) => s !== ':focus-visible' && window.Element.prototype.matches.call(link, s);
   link.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+  assert.equal(open(), false);
   assert.equal(gh.reads.length, 0);
   link.matches = (s) => s === ':focus-visible' || window.Element.prototype.matches.call(link, s);
   link.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));

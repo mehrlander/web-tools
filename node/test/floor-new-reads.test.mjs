@@ -29,7 +29,7 @@ const github = (list, answers = {}, files = {}) => {
   window.GH = gh.GH;
 };
 const asked = (re) => gh.requests.filter((r) => re.test(r.full)).length;
-const settled = async () => { await until(() => d.pagesAt && !d.pagesLoading, 'the read'); await d._pagesFill(); };
+const read = async () => { await until(() => d.pagesAt && !d.pagesLoading, 'the read'); await d._pagesFill(); };
 
 beforeEach(async () => {
   notes = []; window.__note = (e, o) => notes.push(o.why);
@@ -44,18 +44,18 @@ afterEach(() => done());
 test('a hundred and twenty merges where GraphQL is refused cost the files of the rows on screen', async () => {
   github(Array.from({ length: 120 }, (_, i) => merged(i + 1)));
   d.openFloor('new');
-  await d.loadPages(true); await settled();
+  await d.loadPages(true); await read();
   assert.equal(d.pageRows.length, 120);
   assert.equal(asked(/\/files$/), d.FLOOR_FINDS);
   assert.equal(asked(/graphql/), 1, 'one refusal is enough');
-  host.querySelector('[data-fab-pages-more]').click();
-  await tick(2); await settled();
+  (await until(() => host.querySelector('[data-fab-pages-more]'), 'Show more')).click();
+  await tick(2); await read();
   assert.equal(asked(/\/files$/), 2 * d.FLOOR_FINDS, 'and the next as many when they are shown');
 });
 
 test('while another tab shows, a refused GraphQL costs no request per pull request', async () => {
   github(Array.from({ length: 60 }, (_, i) => merged(300 + i)));
-  await d.loadPages(true); await settled();
+  await d.loadPages(true); await read();
   assert.equal(d.pageRows.length, 60);
   assert.equal(asked(/\/files$/), 0);
 });
@@ -64,10 +64,10 @@ test('a second visit asks for what merged since, in one search over every reposi
   const list = Array.from({ length: 5 }, (_, i) => merged(500 + i));
   github(list);
   d.openFloor('new');
-  await d.loadPages(true); await settled();
+  await d.loadPages(true); await read();
   list.unshift(merged(600, Date.now()));
   gh.requests.length = 0;
-  await d.loadPages(true); await settled();
+  await d.loadPages(true); await read();
   assert.equal(asked(/search\/issues/), 1);
   assert.match(gh.requests.find((r) => /search/.test(r.full)).query.q, /updated:>=.* user:mehrlander$/);
   assert.equal(d.pageRows.length, 6);
@@ -78,9 +78,9 @@ test('a search that fails leaves the rows of the last one and says why', async (
   const list = [merged(700)];
   github(list);
   d.openFloor('new');
-  await d.loadPages(true); await settled();
+  await d.loadPages(true); await read();
   gh.answers['/search/issues'] = 403;
-  await d.loadPages(true); await settled();
+  await d.loadPages(true); await read();
   assert.equal(d.pageRows.length, 1);
   assert.match(d.pagesLeft.text, /merged pull requests: GitHub refused the read \(403\)/);
   await until(() => /refused/.test(host.querySelector('[data-fab-pages-left]').textContent), 'the reason on the page');
@@ -89,11 +89,11 @@ test('a search that fails leaves the rows of the last one and says why', async (
 test('a pull request whose files could not be read keeps its row, and the page names it', async () => {
   github([merged(801), merged(802)], { 'pulls/801/files': 500 });
   d.openFloor('new');
-  await d.loadPages(true); await settled();
+  await d.loadPages(true); await read();
   assert.equal(d.pageRows.length, 2);
   assert.match(d.pagesLeft.text, /web-tools#801/);
   gh.answers['pulls/801/files'] = [{ filename: 'pages/b.html', status: 'added' }];
-  await d.loadPages(true); await settled();
+  await d.loadPages(true); await read();
   assert.equal(d.pagesLeft, null, 'the next read asks for it again');
 });
 
@@ -108,10 +108,10 @@ test('a filter set while the merged search is out reads the session, and the lat
   d.floorAddress({ session });
   await until(() => asked(/search\/commits/), 'the session\'s search');
   let_go();
-  await all; await settled();
+  await all; await read();
   assert.equal(d.pageRows.length, 0);
   d.pagesFilterClear();
-  await tick(2); await settled();
+  await tick(2); await read();
   assert.deepEqual([...d.pageRows].map((r) => r.number), [900]);
 });
 
