@@ -27,6 +27,8 @@ loadKit('app-css-probe', { window: w });
 const { AppCssProbe } = w;
 
 const ds = await designSystem();
+// The class names a stylesheet's selectors hold, escaped as written there.
+const named = new Set([...css.matchAll(/\.((?:\\[0-9a-f]+ |\\.|[\w-]|[^\x00-\x7f])+)/g)].map((m) => m[1]));
 // Whether Tailwind compiles each candidate: its CSS, or null for one it does not know.
 const compiles = (list) => ds.candidatesToCss(list).map((c) => c != null);
 
@@ -41,17 +43,17 @@ test('every compiled class literal in the app\'s markup has a rule in dist/app.c
   assert.ok(literals.size > 1000, `found ${literals.size} class literals; the pattern no longer matches the sources`);
   const list = [...literals];
   const ok = compiles(list);
-  const missing = list.filter((t, i) => ok[i] && !css.includes('.' + cssEscape(t)));
+  const missing = list.filter((t, i) => ok[i] && !named.has(cssEscape(t)));
   assert.deepEqual(missing, [], 'run npm run build:app-css and commit dist/app.css');
 });
 
 test('every Phosphor weight the app names has its stylesheet in the page', () => {
   const page = read('app/index.html');
   const text = page + '\n' + read('dist/app.js');
-  const named = new Set(['regular']);
-  for (const [cls, w] of Object.entries(AppCssProbe.WEIGHT)) if (new RegExp(`\\b${cls}\\b`).test(text)) named.add(w);
+  const used = new Set(['regular']);
+  for (const [cls, w] of Object.entries(AppCssProbe.WEIGHT)) if (new RegExp(`\\b${cls}\\b`).test(text)) used.add(w);
   const linked = new Set([...page.matchAll(/data-phosphor-weight="([a-z]+)"/g)].map((m) => m[1]));
-  assert.deepEqual([...named].filter((w) => !linked.has(w)), [], 'add a <link data-phosphor-weight> for each weight the app names');
+  assert.deepEqual([...used].filter((w) => !linked.has(w)), [], 'add a <link data-phosphor-weight> for each weight the app names');
 });
 
 test('the build registers the colours lib/gh-boot.js registers', () => {
@@ -64,7 +66,7 @@ test('every SAFELIST and derived entry is a class Tailwind compiles, and is buil
   const list = [...SAFELIST, ...derived()];
   const ok = compiles(list);
   assert.deepEqual(list.filter((c, i) => !ok[i]), []);
-  assert.deepEqual(list.filter((c) => !css.includes('.' + cssEscape(c))), []);
+  assert.deepEqual(list.filter((c) => !named.has(cssEscape(c))), []);
 });
 
 test('the app\'s :root:has() rules go, and what they stood beside stays', () => {

@@ -139,7 +139,7 @@ test('the repo carries no dead colour utility', { skip: !installed && 'daisyUI n
   assert.equal(code, 0, out);
 });
 
-test('the supported set is DERIVED, so it tracks the installed daisyUI', { skip: !installed && 'daisyUI not installed' }, () => {
+test('the installed daisyUI yields a supported set of a plausible size', { skip: !installed && 'daisyUI not installed' }, () => {
   const { out } = run(['--check', '/dev/null']);
   const m = out.match(/(\d+) classes shipped by the installed daisyUI across (\d+) families/);
   assert.ok(m, 'the run reports what it derived: ' + out.trim());

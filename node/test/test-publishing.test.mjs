@@ -60,7 +60,9 @@ test('a racing pointer writer is reread before retrying', async () => {
   const held = store(); let collided = false;
   const request = async (method, file, data) => {
     if (method === 'PUT' && file === 'data/tests/latest.json' && !collided) {
-      collided = true; const error = new Error('race'); error.status = 409; throw error;
+      collided = true;
+      held.files.set(file, { content: Buffer.from('{}').toString('base64'), sha: 'racer' });
+      const error = new Error('race'); error.status = 409; throw error;
     }
     return held.request(method, file, data);
   };
