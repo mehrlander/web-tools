@@ -1615,7 +1615,7 @@
    "family": "alpineComponents/looks",
    "lines": 404,
    "bytes": 27143,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 26149,
