@@ -149670,6 +149670,98 @@ window.ProgramTalk = {\n\
   window.RepoConfig = { FILE, TEMPLATE, clean, print, problem, read, save, saveFailed, patch };\n\
 })();\n\
 ",
+  "lib/kits/repo-doc.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+(() => {\n\
+  const WHERE = 'kits/repo-doc.js';\n\
+\n\
+  const READMES = ['README.md', 'readme.md', 'README.markdown', 'Readme.md'];\n\
+  const isFile = p => /\\.[^./]+$/.test(p.split('/').pop());\n\
+\n\
+ \n\
+\n\
+ \n\
+  async function renderDoc(text, { repo, ref, path }){\n\
+    try {\n\
+      await window.GuideRender.needMarked();\n\
+      for (const kit of window.mdDoc ? [] : ['kits/src-doc.js', 'kits/md-doc.js']) await window.gh.load(kit, { retry: true });\n\
+    } catch (e) { window.__note?.(e, { where: WHERE, why: 'A document is shown as plain text' }); }\n\
+    if (!window.mdDoc || !window.markdownHtml.ready()) return window.markdownHtml(text);\n\
+    const box = document.createElement('template');\n\
+    box.innerHTML = window.mdDoc.html(text, { proseClass: '' });\n\
+    for (const a of box.content.querySelectorAll('a[href]:not([href^=\"#\"])')) {\n\
+      const to = window.mdDoc.repoPath(path, a.getAttribute('href'));\n\
+      if (!to) continue;\n\
+      a.setAttribute('href', window.RepoAddress.github[isFile(to.path) ? 'blob' : 'tree'](repo, ref, to.path) + to.hash);\n\
+      a.dataset.repoPath = to.path;\n\
+    }\n\
+    return box.innerHTML;\n\
+  }\n\
+\n\
+  const reader = (...slots) => ({\n\
+    texts: Object.fromEntries(slots.map((slot) => [slot, {}])),\n\
+ \n\
+\n\
+\n\
+\n\
+    async readText(slot, paths, title){\n\
+      const s = Alpine.store('browser'), { repo, ref, gh } = s, key = repo + '@' + ref + ':' + paths[0];\n\
+      if (!repo || !gh || this.texts[slot].key === key) return;\n\
+      this.texts[slot] = { key, loading: true, html: '', error: '' };\n\
+      let html = '', error = '';\n\
+      try {\n\
+        await window.GH.job('Read ' + paths[0].split('/').pop(), 'arrival', async () => {\n\
+          for (const path of paths) {\n\
+            const file = await window.GH.found(gh.get(path));\n\
+            if (file) { html = this.dropRepeatedTitle(await renderDoc(file.text, { repo, ref, path }), title); return; }\n\
+          }\n\
+        });\n\
+      } catch (e) {\n\
+        error = paths[0].split('/').pop() + ' did not read: ' + window.GH.why(e);\n\
+        window.__note?.(e, { where: WHERE, why: paths[0] + ' of ' + repo + ' is not shown' });\n\
+      }\n\
+      if (this.texts[slot].key === key) this.texts[slot] = { key: error ? '' : key, loading: false, html, error };\n\
+    },\n\
+\n\
+\n\
+\n\
+ \n\
+    followDocLink(e){\n\
+      const a = e.target.closest('a'), href = a?.getAttribute('href') || '';\n\
+      if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n\
+      if (href.startsWith('#')) {\n\
+        let slug = href.slice(1);\n\
+        try { slug = decodeURIComponent(slug); } catch {   }\n\
+        const at = [...e.currentTarget.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(h => window.mdDoc?._slugify(h.textContent) === slug.toLowerCase());\n\
+        if (at) { e.preventDefault(); at.scrollIntoView({ block: 'start' }); }\n\
+        return;\n\
+      }\n\
+      const path = a.dataset.repoPath;\n\
+      if (!path) return;\n\
+      e.preventDefault();\n\
+      if (isFile(path)) this.openFile(path); else this.openFolder(path);\n\
+    },\n\
+\n\
+\n\
+    dropRepeatedTitle(html, label){\n\
+      const m = /^\\s*<h1[^>]*>([\\s\\S]*?)<\\/h1>\\s*/i.exec(html || '');\n\
+      const text = t => String(t || '').replace(/<[^>]+>/g, '').trim().toLowerCase();\n\
+      return m && label && text(m[1]) === text(label) ? html.slice(m[0].length) : html;\n\
+    },\n\
+  });\n\
+\n\
+  window.RepoDoc = { READMES, isFile, reader };\n\
+})();\n\
+",
   "lib/kits/repo-mark.js": " \n\
  \n\
 \n\
@@ -182220,6 +182312,7 @@ const __DEFER = {
   "lib/kits/findings.js": [["Findings"],[]],
   "lib/kits/authored-tip.js": [["AuthoredTip"],[]],
   "lib/kits/page-thumbs.js": [["PageThumbs"],[]],
+  "lib/kits/repo-doc.js": [["RepoDoc"],[]],
   "lib/kits/deck-find.js": [["DeckFind"],[]],
   "lib/kits/list-filter.js": [["ListFilter"],[]],
   "lib/kits/persistence.js": [["persistence"],[]],
