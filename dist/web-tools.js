@@ -112325,8 +112325,9 @@ window.FabDrop = {\n\
 \n\
 \n\
 \n\
+\n\
         <div data-fab-drag-wash aria-hidden=\"true\" :data-state=\"linkDrop ? 'on' : null\"\n\
-             class=\"fixed inset-0 z-[2147482800] pointer-events-none bg-base-100/40 transition-opacity duration-150 motion-reduce:transition-none\"\n\
+             class=\"fixed inset-0 pointer-events-none bg-base-100/40 transition-opacity duration-150 motion-reduce:transition-none\"\n\
              :class=\"linkDrop ? 'opacity-100' : 'opacity-0'\"></div>\n\
         <div x-show=\"linkDrop &amp;&amp; !bottom &amp;&amp; !floorRise &amp;&amp; !footerOn\" x-cloak data-fab-floor-rise\n\
              :data-fab-drop=\"linkDrop ? 'stage' : null\" aria-hidden=\"true\"\n\
