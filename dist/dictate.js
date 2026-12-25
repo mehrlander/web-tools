@@ -763,6 +763,7 @@ class GH {
     if ((s === 403 || s === 429) && e.rateRemaining === 0) return "GitHub's hourly limit is used up (" + s + ')';
     if (s === 403) return 'GitHub refused the read (403)';
     if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';
+    if (s >= 500) return 'GitHub had a fault of its own (' + s + ')';
     return String(e?.message || e);
   }
   static async readEach(ids, read, { where = '', what = 'file', id = String } = {}) {
@@ -23242,6 +23243,7 @@ export default class GH {\n\
     if ((s === 403 || s === 429) && e.rateRemaining === 0) return \"GitHub's hourly limit is used up (\" + s + ')';\n\
     if (s === 403) return 'GitHub refused the read (403)';\n\
     if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';\n\
+    if (s >= 500) return 'GitHub had a fault of its own (' + s + ')';\n\
     return String(e?.message || e);\n\
   }\n\
   static async readEach(ids, read, { where = '', what = 'file', id = String } = {}) {\n\

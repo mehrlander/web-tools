@@ -770,6 +770,7 @@ class GH {
     if ((s === 403 || s === 429) && e.rateRemaining === 0) return "GitHub's hourly limit is used up (" + s + ')';
     if (s === 403) return 'GitHub refused the read (403)';
     if (s === 404) return 'GitHub has no such file, or this token cannot see it (404)';
+    if (s >= 500) return 'GitHub had a fault of its own (' + s + ')';
     return String(e?.message || e);
   }
   static async readEach(ids, read, { where = '', what = 'file', id = String } = {}) {
@@ -35377,7 +35378,7 @@ document.addEventListener('alpine:init', function () {\n\
           <div class=\"min-w-0 flex-1\" x-html=\"groupRowHtml\"></div>\n\
           <span x-show=\"asOf\" class=\"flex-none text-xs text-base-content/50\" data-inquiries-asof x-text=\"asOf ? 'as of ' + window.GH.ago(asOf) : ''\"></span>\n\
         </div>\n\
-        <p x-show=\"err\" class=\"flex-none text-sm text-error break-words\" x-text=\"err\" :data-title-tip=\"errTip || null\"></p>\n\
+        <p x-show=\"err\" class=\"flex-none text-sm text-error break-words\" x-text=\"err\" :data-title-tip=\"errTip || null\" data-inquiries-unread></p>\n\
         <div x-show=\"loading && !rows.length\" class=\"flex flex-none items-center gap-2 py-3 text-base text-base-content/70\">\n\
           <span class=\"loading loading-spinner loading-sm\"></span> Reading the records</div>\n\
         <div x-show=\"rows.length\" class=\"flex min-h-0 flex-1 flex-col rounded data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:-outline-offset-1 data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10\" data-group-drop\n\
@@ -106053,7 +106054,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                 <template x-if=\"lk === 'inquiry' || lk === 'program'\">\n\
                   <div class=\"flex flex-col max-sm:-mx-4\" data-waiting-inquiries>\n\
                     <div x-show=\"loadingCalls && !calls.length\" class=\"flex px-2 py-2\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
-                    <div x-show=\"callsErr\" class=\"text-sm text-error px-2 py-1 break-words\" x-text=\"callsErr\" :data-title-tip=\"callsErrTip || null\"></div>\n\
+                    <div x-show=\"callsErr\" class=\"text-sm text-error px-2 py-1 break-words\" x-text=\"callsErr\" :data-title-tip=\"callsErrTip || null\" data-calls-unread></div>\n\
                     <div x-show=\"!loadingCalls && !callsErr && !inquiryCalls.length\" class=\"text-sm text-base-content/50 px-2 py-1\">None open.</div>\n\
                     <template x-for=\"g in callGroups\" :key=\"group + ':' + (g.id || '-')\">\n\
                       <section class=\"flex flex-col\" :data-waiting-inquiry=\"group === 'inquiry' ? g.id || '-' : null\"\n\
@@ -106071,7 +106072,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                 <template x-if=\"lk !== 'docs' && lk !== 'inquiry' && lk !== 'program'\">\n\
                   <div class=\"flex flex-col max-sm:-mx-4\" data-waiting-calls>\n\
                     <div x-show=\"loadingCalls && !calls.length\" class=\"flex px-2 py-2\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
-                    <div x-show=\"callsErr\" class=\"text-sm text-error px-2 py-1 break-words\" x-text=\"callsErr\" :data-title-tip=\"callsErrTip || null\"></div>\n\
+                    <div x-show=\"callsErr\" class=\"text-sm text-error px-2 py-1 break-words\" x-text=\"callsErr\" :data-title-tip=\"callsErrTip || null\" data-calls-unread></div>\n\
                     <div x-show=\"!loadingCalls && !callsErr && !tabCalls.length\" class=\"text-sm text-base-content/50 px-2 py-1\">None open.</div>\n\
                     <template x-for=\"c in tabCalls\" :key=\"c.id\">\n\
                       <div class=\"flex flex-col\">\n\

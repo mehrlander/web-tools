@@ -193,7 +193,7 @@ test('a first read that fails and a list with no question do not look alike', as
   const v = await visit();
   const says = () => [...v.host.querySelectorAll('[data-fab-questions] .text-sm.px-1')].filter(e => e.style.display !== 'none').map(e => e.textContent).join();
   try {
-    await until(() => says() === 'Could not read the questions: GitHub Error 500', 'the reason');
+    await until(() => says() === 'Could not read the questions: GitHub had a fault of its own (500)', 'the reason');
     g.down = null; v.d.floorRefresh();
     await until(() => says() === 'No question is logged.', 'the empty list');
   } finally { v.host.remove(); }
