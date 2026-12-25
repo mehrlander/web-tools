@@ -144,6 +144,9 @@ test('no repo means no list, and the trigger says so instead of offering one', a
   CALLS = [];
   await p.load();
   assert.deepEqual([...CALLS], [], 'there is no branch list for "no repo"');
+  const none = await mount(window, "refPicker({ repo: () => '', ref: () => '' })");
+  assert.equal(none.el.querySelector('button').dataset.titleTip, 'Pick a repo first');
+  none.done();
   p.toggle();
   assert.equal(p.open, false);
   host.repo = 'me/tools';

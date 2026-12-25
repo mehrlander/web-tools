@@ -122,6 +122,7 @@ export const NOT_A_TEST = new Set([
   'python.mjs',
   'runtime-command.cjs',
   'scratch-git.mjs',
+  'shell-draw.mjs',
   'shell.mjs',
   'xlsx-parts.mjs',
 ]);

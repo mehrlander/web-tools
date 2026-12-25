@@ -238,7 +238,9 @@ async function main() {
     runs: CrawlRuns,
     maxFetch,
     checkpointProgress: true,
-    onFailure: ({ phase }) => failedOutputs.add(phase),
+    // A record that would not read stays stale for the next pass and has been
+    // warned about; it is no output this run failed to write.
+    onFailure: ({ phase }) => { if (phase !== 'records') failedOutputs.add(phase); },
     // Which venue ran it, so a reader comparing durations in the run ring can
     // see that this one was not a browser: --git is the Lenovo daemon's pass.
     via: gitArg ? 'daemon' : 'ci',

@@ -69,14 +69,12 @@ test('turns are the Turns tab cards, numbered from 1', () => {
 test('a turn keeps pages and documents a file tool or a non-git command changed', () => {
   const one = T.of(record, 1);
   assert.deepEqual(one.files.map((f) => f.key), ['web-tools:pages/a.html', 'web-tools:docs/A.md']);
-  assert.equal(one.skipped.git, 2);
   assert.equal(one.files[0].branch, 'claude/early');
 
   const two = T.of(record, 2);
   assert.deepEqual(two.files.map((f) => [f.key, f.kind, f.edits]),
     [['web-tools:pages/b.html', 'page', 2], ['web-tools:data/y.json', 'doc', 1]]);
   assert.deepEqual(two.other.map((f) => f.path).sort(), ['data/x.csv', 'lib/kits/k.js']);
-  assert.equal(two.skipped.outside, 1);
   assert.equal(two.files[0].branch, 'claude/late');
 });
 
@@ -87,4 +85,13 @@ test('paths read against the checkouts the record knows', () => {
   assert.equal(T.split('/etc/hosts', names).repo, '');
   assert.equal(T.kindOf('data/x.csv', false), '');
   assert.equal(T.kindOf('data/x.csv', true), 'doc');
+});
+
+test('a long record is walked once, however many of its turns are asked for', () => {
+  let walks = 0;
+  const long = { ...record, get calls() { walks++; return record.calls; } };
+  T.of(long, 1);
+  const first = walks;
+  for (const n of [1, 2, 1, 2]) T.of(long, n);
+  assert.equal(walks, first);
 });

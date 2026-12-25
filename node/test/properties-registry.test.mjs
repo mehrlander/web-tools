@@ -300,9 +300,9 @@ test('a computed property\'s deriver names the property, or the registry it fill
     if (d.mode !== 'computed' || !existsSync(path.join(repoRoot, d.deriver))) continue;
     const src = readFileSync(path.join(repoRoot, d.deriver), 'utf8');
     const file = byRegistry.get(d.registry)?.file || '';
-    const names = [d.property, d.registry, path.basename(file), path.basename(file, path.extname(file))].filter(Boolean);
+    const names = [d.property, path.basename(file)].filter(Boolean);
     assert.ok(names.some(n => new RegExp(`\\b${esc(n)}\\b`).test(src)),
-      `${d.registry}.${d.property}: deriver ${d.deriver} names neither the property nor the registry`);
+      `${d.registry}.${d.property}: deriver ${d.deriver} names neither the property nor the registry's file`);
   }
 });
 

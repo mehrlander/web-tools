@@ -54,8 +54,9 @@ test('two edits that touch end to end both stage, neither is an overlap', () => 
 
 test('two edits over the same words: the later one in the file is staged, the other overlaps', () => {
   const { A } = load();
-  const { status } = A.stage(BASE, [{ from: 'first paragraph.', to: 'x' }, { from: 'A first', to: 'y' }]);
+  const { text, status } = A.stage(BASE, [{ from: 'first paragraph.', to: 'x' }, { from: 'A first', to: 'y' }]);
   assert.deepEqual(status, ['staged', 'overlap']);
+  assert.equal(text, BASE.replace('first paragraph.', 'x'), 'and does not go in');
 });
 
 test('the text a patch is cut from carries the confirmed edits and nothing else', () => {
@@ -79,6 +80,7 @@ test('the answer line holds the summary, the decisions and what was passed with 
                       note: '  thanks  ', call: 'o/r:user-calls/x.json', file: 'o/r:docs/a.md', patch: 'diff', apply: 'session' });
   assert.equal(e.answer, '1 confirmed, 1 discarded');
   assert.equal(e.note, 'thanks');
+  assert.equal(e.decisions[1].note, 'too strong', "an edit's own note goes with its decision");
   assert.ok(!Number.isNaN(Date.parse(e.at)));
   assert.deepEqual(Object.keys(e), ['answer', 'note', 'at', 'call', 'file', 'decisions', 'patch', 'apply']);
   assert.deepEqual(A.entry({ decisions: [], call: 'c', file: 'f', notes: [{ on: 'x', note: 'y' }] }).notes, [{ on: 'x', note: 'y' }]);

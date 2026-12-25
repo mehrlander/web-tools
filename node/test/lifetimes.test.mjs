@@ -42,7 +42,7 @@ const anchorsOf = file => {
 };
 
 const checkCited = (where, e) => {
-  if (!e.evidence) return;
+  if (!e.evidence) return assert.ok(['untouched', 'unknown'].includes(e.state), `${where}: a reading with no evidence`);
   assert.ok(data.evidence[e.evidence], `${where}: unknown evidence kind ${e.evidence}`);
   assert.ok(data.sources[e.source], `${where}: evidence without a known source (${e.source})`);
 };

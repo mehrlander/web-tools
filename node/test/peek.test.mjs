@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, repoRoot, runLib, until } from './bootstrap.mjs';
 
 // Self-similar nesting, which is what broke the first climb: `ul > li > ul > li`
 // matches at two depths, and `One point one` / `One point two` are siblings
@@ -121,7 +121,7 @@ test('tree: depth cap reports the children it stopped at', () => {
   const w = boot();
   const outer = w.document.querySelector('ul.lst');
   const capped = w.Peek.tree(outer, { depth: 1 });
-  assert.match(capped, /… \d+ more/);
+  assert.match(capped, /… [1-9]\d* more/);
   assert.ok(w.Peek.tree(outer, { depth: 9 }).split('\n').length
           > capped.split('\n').length);
 });
@@ -275,6 +275,31 @@ test('wrap: leaves behind this repo\'s code, modules, relative scripts and a com
   assert.ok(info.skipped.some(s => /compiled <style>/.test(s)));
 });
 
+test('wrap: carries a page\'s own compiled sheet, linked beside it or swapped in for a branch', () => {
+  const sheet = (html) => {
+    const { window } = makeWindow({ html, url: 'https://mehrlander.github.io/web-tools/pages/a.html' });
+    runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/peek.js');
+    return window.Peek.wrapInfo(window.document.getElementById('x')).html;
+  };
+  const link = '<link rel="stylesheet" href="https://mehrlander.github.io/web-tools/dist/pages.css">';
+  assert.ok(sheet('<html><head><link href="../dist/pages.css" rel="stylesheet"></head><body><p id="x">a</p></body></html>').includes(link));
+  assert.ok(sheet(`<html><head><style data-app-css="../dist/app-css.json">${'.x{}'.repeat(3000)}</style></head><body><p id="x">a</p></body></html>`).includes(link));
+});
+
+test('Copy says so when the clipboard refused', async () => {
+  const w = boot();
+  for (const [writeText, said] of [[async () => {}, 'Copied'], [async () => { throw new Error('no'); }, 'Copy failed']]) {
+    Object.defineProperty(w.navigator, 'clipboard', { value: { writeText }, configurable: true });
+    w.Peek.enable({});
+    w.Peek.select(w.document.querySelector('tbody tr'));
+    const b = w.document.querySelector('[data-peek-act="copy"]');
+    b.click();
+    await until(() => b.textContent !== 'Copy', 'the answer');
+    assert.equal(b.textContent, said);
+    w.Peek.disable();
+  }
+});
+
 test('wrap: strips framework attributes and the kit\'s own furniture, keeps the rendered markup', () => {
   const w = bootStyled();
   w.Peek.enable();                 // adds [data-peek-ui] furniture to the body
@@ -333,10 +358,10 @@ test('panel: a caller can add one action for the selected ancestor', async () =>
   const w = boot();
   const taken = [];
   // boot() armed the default picker; re-arm it with the optional action.
-  w.Peek.enable({ takeLabel: 'Save PNG', onTake: async (el, facts) => {
+  w.Peek.enable({ verbs: [{ label: 'Save PNG', run: async (el, facts) => {
     taken.push({ el, facts });
     return 'Saved 120\u00d780';
-  } });
+  } }] });
   const row = w.document.querySelectorAll('tbody tr')[1];
   w.Peek.select(row);
   const button = w.document.querySelector('[data-peek-verb="0"]');

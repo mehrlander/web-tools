@@ -15,7 +15,6 @@
   "mehrlander/chat-histories:annotations/catalog/frontier.json",
   "mehrlander/web-tools-private:state/configs.json",
   "mehrlander/web-tools-private:state/files.json",
-  "mehrlander/web-tools-private:state/session-topics.json",
   "mehrlander/web-tools-private:state/sessions.json",
   "mehrlander/web-tools:docs/house-policies.md"
  ],

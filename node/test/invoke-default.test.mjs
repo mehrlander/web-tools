@@ -185,7 +185,7 @@ test('after a compaction the parts carry the whole text, each under the cap', ()
 });
 
 test('a delivered checkout silences the parts too', () => {
-  const root = build('parts-imported', { 'web-tools': BOTH });
+  const root = build('parts-imported', { other: { '.web-tools.json': '{}' }, 'web-tools': BOTH });
   assert.equal(run(root, '--part', '1'), '', 'the conventions came by import, so nothing is reprinted');
 });
 

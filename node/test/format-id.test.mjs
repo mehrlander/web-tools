@@ -74,6 +74,7 @@ test('the tracked corpus: a document that writes a registered id resolves to its
   const ids = new Set(rows.map((r) => r.id));
   const files = spawnSync('git', ['-c', 'core.quotepath=off', 'ls-files', '-z', '*.json', '*.surface'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1e8 })
     .stdout.split('\0').filter((f) => f && !/^(dist|data\/comments)\//.test(f));
+  for (const r of rows.filter((r) => r.id_key !== 'none' && r.id.includes('/'))) assert.equal(FormatId.pick({ [r.id_key]: r.id }, rows)?.id, r.id, `${r.id} under ${r.id_key}`);
   let parsed = 0, skipped = 0, resolved = 0;
   const misses = [];
   for (const f of files) {

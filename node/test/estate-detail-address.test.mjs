@@ -233,7 +233,7 @@ test('a deep link opens even when the branch list could not be read at all', asy
   data.closeDetail();
   data._detailFromUrl = false;
   window.history.replaceState(null, '', '/?view=branches&detail=me/tools@claude/feat-b');
-  await data.loadActivity(new FakeGH({ repo: 'me/private' }));
+  await data.readCache('activity');
   await tick(4);
   assert.ok(data.detail, 'the takeover opened');
   assert.equal(data.detailRow.name, 'claude/feat-b');
@@ -352,4 +352,29 @@ test('a step drops the pane rather than carrying it to the next branch', async (
 
 test('mounting is quiet', () => {
   assert.deepEqual(problems, []);
+});
+
+test('an open compaction is not taken for a session, on a reload or a shared link', async () => {
+  const opened = [], real = data.openSessionDetail;
+  data.openSessionDetail = (row) => opened.push(row.id);
+  try {
+    data._sessionFromUrl = false;
+    window.history.replaceState(null, '', '/?view=sessions&tab=compactions&item=2026-12-01-abcd1234-20261201T000000Z');
+    data.openSessionFromUrl();
+    assert.deepEqual(opened, []);
+    window.history.replaceState(null, '', '/?view=sessions&tab=compactions&item=x&session=aaaa1111');
+    data.openSessionFromUrl();
+    assert.deepEqual(opened, ['aaaa1111'], 'a session open over that tab keeps its own key');
+  } finally { data.openSessionDetail = real; }
+});
+
+test('a copied link holds what it opens, and nothing of the view it was copied from', () => {
+  const here = '/?view=sessions&tab=table&grain=edge&item=aaaa1111&itemtab=turns&at=3&aq=deck&use=claude/x', q = (url) => Object.fromEntries(new URL(url).searchParams);
+  window.history.replaceState(null, '', here);
+  data.detail = { rows: [{ repo: 'me/tools', name: 'claude/feat-a' }], i: 0, pane: 'files' };
+  assert.deepEqual(q(data.detailLink()), { view: 'branches', item: 'me/tools@claude/feat-a', pane: 'files', use: 'claude/x' });
+  data.detail = null;
+  window.__app.sessionListSpec = 'aaaa1111,bbbb2222';
+  assert.deepEqual(q(data.sessionListLink()), { view: 'sessions', list: 'aaaa1111,bbbb2222', use: 'claude/x' }, 'the list, not the session open beside it');
+  delete window.__app.sessionListSpec;
 });

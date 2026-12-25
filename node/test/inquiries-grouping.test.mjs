@@ -153,6 +153,11 @@ test('a row\'s counts are flair buttons that name their card, and its title runs
   assert.match(row, /data-part="summary"[^>]*>A</, 'the title');
   assert.match(row.match(/<div class="([^"]*)" data-part="summary"/)[1], /\bline-clamp-2\b/, 'clamped at two lines');
   assert.doesNotMatch(html.match(/<div data-inq="c"[\s\S]*?<\/div><\/div>/)[0], /data-row-card="questions"/, 'no questions, no flair');
+  // Tapped, the button opens the card.
+  const card = { hidden: true, dataset: {}, setAttribute() {} };
+  Object.assign(c, { _rowCard: card, rowCardHtml: (r, kind) => r.id + ' ' + kind });
+  c.showRowCard({ dataset: { rowCard: 'questions' }, closest: () => ({ dataset: { inq: 'a' } }), getAttribute: () => '' }, true);
+  assert.deepEqual([card.hidden, card.innerHTML], [false, 'a questions']);
 });
 
 test('the question card lists each question: number, bold title, state', () => {

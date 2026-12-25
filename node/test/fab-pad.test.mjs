@@ -195,7 +195,7 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
     assert.equal(d.docked, true, 'and the launcher stays in the slot');
     d.close(); await tick(2);
     d.onDown(ev('pointerdown', 162, 670));
-    await until(() => d._lpFired, 'the long press to fire');
+    await until(() => d.lpFired, 'the long press to fire');
     assert.equal(d.radial, true, 'and opens the ring');
     assert.equal(d.docked, true, 'with the launcher still in the dock');
     d.onUp(ev('pointercancel', 162, 670)); await tick(2);
@@ -231,7 +231,7 @@ test('in a walkthrough\'s dock the long press opens a fan above the launcher, wi
     root.setAttribute('data-look-open', ''); await tick(2); await frames(3);
     assert.equal(d.docked, true);
     d.onDown(ev('pointerdown', 202, 720));
-    await until(() => d._lpFired, 'the long press to fire');
+    await until(() => d.lpFired, 'the long press to fire');
     d.onUp(ev('pointerup', 202, 720)); await tick(2);
     assert.equal(d.radial, true, 'the long press opens the ring in the dock');
     const items = d.radialItems, keys = items.map(r => r.key);

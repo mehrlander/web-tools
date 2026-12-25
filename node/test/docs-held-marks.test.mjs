@@ -34,7 +34,7 @@ const CALLS = [
 ];
 const INDEX = { repos: { 'mehrlander/web-tools': { dirs: { docs: { 'code-layers.md': [2000, 'aaaa11112222'], 'small.md': [500, 'bbbb11112222'] } } } } };
 const ACTIVITY = { 'mehrlander/web-tools': { openPRs: [], branchPRs: [{ head: 'codex/layers-pass', number: 77, state: 'merged', title: 'Layers' }] } };
-const SESSIONS = { 11111111: { ask: 'Tighten the code layers page', agent: 'session_01AbC' } };
+const SESSIONS = { 11111111: { ask: 'Tighten the code layers page', agent: 'session_01AbC' }, 22222222: { ask: 'Shorten the layers page' } };
 
 const reads = [];
 const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-data="docsHeld(window.cfg)"></div></body></html>` });
