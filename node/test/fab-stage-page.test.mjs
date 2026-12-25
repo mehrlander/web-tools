@@ -18,7 +18,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const doc = window.document;
 const Alpine = await startAlpine(window, [
   'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
-  'lib/alpineComponents/drop-zone.js', 'lib/alpineComponents/stage.js',
+  'lib/alpineComponents/drag-splitter.js', 'lib/alpineComponents/drop-zone.js', 'lib/alpineComponents/stage.js',
 ]);
 const { StageIntake, StageLink } = window;
 if (!Alpine.store('browser')) Alpine.store('browser', { stage: [], gh: null });

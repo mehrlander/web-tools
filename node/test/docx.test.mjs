@@ -1,7 +1,8 @@
 // kits/docx.js — the preparation a .docx gets before the page render paints
 // it. DOMParser and XMLSerializer come from jsdom, as in xlsx.test.mjs; the
 // fixtures are hand-built WordprocessingML parts, so the pure normalize()
-// logic is exercised without a real .docx, JSZip, or the painter.
+// logic is exercised without a real .docx or the painter; prepare() gets a
+// small zip.
 //
 // The two gaps the kit closes are each held here against the shape that
 // exposed them: a content control wrapping a table ROW and one wrapping a
@@ -11,12 +12,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import jsdomPkg from 'jsdom';
+import JSZip from 'jszip';
 import { loadKit } from './bootstrap.mjs';
 
 const { JSDOM } = jsdomPkg;
 const dom = new JSDOM('');
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
+
+globalThis.JSZip = JSZip;
 
 const { docxKit } = loadKit('docx');
 
@@ -64,7 +68,7 @@ const NUMBERING = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <w:lvl w:ilvl="1"><w:numFmt w:val="bullet"/><w:lvlText w:val=""/><w:rPr><w:rFonts w:ascii="Wingdings" w:hAnsi="Wingdings"/></w:rPr></w:lvl>
     <w:lvl w:ilvl="2"><w:numFmt w:val="bullet"/><w:lvlText w:val="o"/><w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/></w:rPr></w:lvl>
     <w:lvl w:ilvl="3"><w:numFmt w:val="bullet"/><w:lvlText w:val=""/><w:rPr><w:rFonts w:ascii="Symbol" w:hAnsi="Symbol"/></w:rPr></w:lvl>
-    <w:lvl w:ilvl="4"><w:numFmt w:val="decimal"/><w:lvlText w:val="%5."/><w:rPr><w:rFonts w:ascii="Symbol"/></w:rPr></w:lvl>
+    <w:lvl w:ilvl="4"><w:numFmt w:val="decimal"/><w:lvlText w:val=""/><w:rPr><w:rFonts w:ascii="Symbol"/></w:rPr></w:lvl>
   </w:abstractNum>
 </w:numbering>`;
 
@@ -75,7 +79,7 @@ const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const count = (doc, name) => doc.getElementsByTagNameNS(W, name).length;
 const texts = (doc) => [...doc.getElementsByTagNameNS(W, 't')].map(t => t.textContent);
 
-test('kit surface', () => {
+test('kit surface', async () => {
   for (const k of ['normalize', 'prepare', 'survey', 'listControls', 'unwrapControls', 'mapBullets', 'markPageBreaks', 'fixHeaderRefs', 'markPageFields']) {
     assert.equal(typeof docxKit[k], 'function', k);
   }
@@ -83,6 +87,14 @@ test('kit surface', () => {
   assert.ok(docxKit.CONTENT_PART.test('word/header2.xml'));
   assert.ok(!docxKit.CONTENT_PART.test('word/numbering.xml'));
   assert.ok(!docxKit.CONTENT_PART.test('word/glossary/document.xml'), 'the glossary is a template store, not the body');
+  // prepare(): the package's parts normalized, and what it does not read kept.
+  const zip = new JSZip();
+  zip.file('word/document.xml', DOCUMENT).file('word/media/a.txt', 'kept');
+  const { bytes, report } = await docxKit.prepare(await zip.generateAsync({ type: 'uint8array' }));
+  const out = await JSZip.loadAsync(bytes);
+  assert.ok(report.controls > 0);
+  assert.equal(count(parse(await out.file('word/document.xml').async('string')), 'sdt'), 0, 'its controls are unwrapped in the file');
+  assert.equal(await out.file('word/media/a.txt').async('string'), 'kept');
 });
 
 // ── content controls ─────────────────────────────────────────────────────────
@@ -161,7 +173,7 @@ test('mapBullets: Symbol and Wingdings bytes become glyphs and drop their font; 
   assert.equal(fonts(lvls[2]), 1);
   assert.equal(text(lvls[3]), '', 'an unmapped byte is left as written');
   assert.equal(fonts(lvls[3]), 1);
-  assert.equal(text(lvls[4]), '%5.', 'a numbered level is never touched');
+  assert.equal(text(lvls[4]), '', 'a numbered level is never touched');
 });
 
 test('mapBullets: the bare byte form and the private-use form name the same glyph', () => {

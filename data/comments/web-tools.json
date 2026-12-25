@@ -125572,7 +125572,7 @@
 
 ["comment",[
 "A guard whose pattern drifted would pass by matching nothing. These are",
-"three of the copies it replaced, verbatim."
+"copies it replaced, verbatim."
 ],[],[]],
 
 ["comment","And the allowed boot readers are still where the allowance says.",[],[]],
@@ -125636,7 +125636,9 @@
 ["header",[
 "Alpine's load: pinned, parallel, ordered, and preloaded by the app shell at",
 "the same addresses (a preload at another address is a second download)."
-],[],[]]
+],[],[]],
+
+["comment","The scripts the bundle inserts, in a page that has Alpine or not.",[],[]]
 ]],
 ["node/test/alpine-teardown.mjs",[
 ["header",[
@@ -125736,6 +125738,8 @@
 "it puts there rather than defining a second one (node/test/one-escape-helper)."
 ],[],[]],
 
+["comment","A render whose kind names a glyph the annotator has no default for.",[],[]],
+
 ["comment","── The outline: a section is a RUN of siblings ─────────────────────────────",[],[]],
 
 ["comment","An outline around the heading alone would claim the note is about a title.",[],[]],
@@ -125793,12 +125797,6 @@
 "locate() walks up from the tapped node, so the second render was fully",
 "pickable while nothing on screen said it was markdown. The rules were drawn",
 "from declaredIn until 2026-09-06, so they marked one document of two."
-],[],[]],
-
-["comment",[
-"jsdom computes no rects, so the rules themselves are real-browser behavior",
-"(verified headless, like the pick engine above). What is checkable here is",
-"the reading the paint is built on, which is the half that was wrong."
 ],[],[]],
 
 ["comment",[
@@ -127638,6 +127636,8 @@
 "carry: getElementById and an activeElement that focus() moves."
 ],[],[]],
 
+["comment","The id the router looks the finder up by, and quick-find's box carries.",[],[]],
+
 ["comment",[
 "A finder box the router can find, focus, and write into. `rects` stands in",
 "for getClientRects().length, which is how the router asks whether an element",
@@ -127692,8 +127692,11 @@
 ["comment",[
 "The only thing joining these two files. quick-find registers no key of its",
 "own since the router took `/` over, so a rename here fails silently in the",
-"app: the box is simply never found."
+"app: the box is simply never found.",
+"The router's side is the cases above, whose fake document answers this id alone."
 ],[],[]],
+
+["comment","jsdom adds key listeners of its own at the first query",[],[]],
 
 ["comment",[
 "Which boxes wear data-find-input, held BOTH ways: a declared box that lost its",
@@ -128018,6 +128021,22 @@
 "promise a classification the code does not make."
 ],["AGENTS.md","GEMINI.md"],[]]
 ]],
+["node/test/at-end.mjs",[
+["header",[
+"atEnd(fn): run fn once, after the test file's last test. A throw fails the",
+"file.",
+"",
+"node:test runs a file-level after() the first time no test is running, and in",
+"a file that awaits between two tests that can be before the later ones are",
+"registered. So the hook is added only when the test file has run to its end.",
+"A script that is not a test file gets no hook, since after() would make it",
+"print a test report."
+],[],[]],
+
+["comment","a file run on its own exits 0 on a failed hook",[],[]],
+
+["comment","Node reports a test file that fails to load",[],[]]
+]],
 ["node/test/bake-injection.test.mjs",[
 ["header",[
 "skills/bake-page/scripts/bake.js — the injection step must paste inlined",
@@ -128035,14 +128054,13 @@
 ],[],[]],
 
 ["comment",[
-"Both the CSS and JS injections, marker and fallback paths: four call sites.",
-"Capture only what follows the comma; the replacer's own `()` would end an",
-"unbalanced-paren match early."
+"Every pattern String.replace reads in a replacement string, in the shape of",
+"Alpine's minified magic registration."
 ],[],[]],
 
 ["comment",[
-"The exact shape from Alpine's minified magic registration, plus the other",
-"patterns String.replace would eat."
+"The baked form of a page that pulls Alpine and Tabulator, each a stand-in",
+"file holding PAYLOAD."
 ],[],[]],
 
 ["comment","swapIcons as the script holds it, over a one-icon core.",[],[]]
@@ -128229,6 +128247,8 @@
 "patches makeWindow applies can't leak between test files."
 ],["docs/environment/testing.md"],[]],
 
+["comment","Held before a test can fake the clock, so tick() and until() go on working.",[],[]],
+
 ["comment",[
 "jsdom loads on the first makeWindow() call, not with this file: about a",
 "tenth of the files importing it need no window, and a warm import of jsdom",
@@ -128255,7 +128275,8 @@
 "it boots only where a page has set window.__ghBlobBoot. It is imported as a",
 "data: module, which Node reads as ESM without the \"module type not specified\"",
 "warning a plain import prints, since that warning would land in every test",
-"that asserts a quiet startup."
+"that asserts a quiet startup. The sourceURL is what a stack trace shows in",
+"place of the encoded file."
 ],[],[]],
 
 ["comment","Give a fake GH (a class or a plain object) whichever of them it lacks.",[],[]],
@@ -128302,14 +128323,7 @@
 "'fake-indexeddb/auto' themselves. `console` is shadowed by a parameter so a",
 "kit that wraps console methods (kits/console.js) can't touch the real one.",
 "An async kit body (gh.load shape: `return (async () => …)()`) finishes",
-"registering after its awaits; callers await `w.__kitReturn` for that.",
-"jsdom has no layout and no Element.scrollTo, and kits/swipe-deck.js counts",
-"slides in units of its track's width and pages by scrolling. Give every",
-"element a scrollLeft that sticks and a scrollTo that fires the event the deck",
-"listens on. The deck's width probe falls back to 1 when clientWidth is 0, so",
-"a slide index and a pixel offset coincide and go(2) lands on slide 2, which",
-"is all a logic test needs; the real geometry is covered by the headless",
-"scenarios under node/render."
+"registering after its awaits; callers await `w.__kitReturn` for that."
 ],[],[]],
 
 ["comment",[
@@ -128332,36 +128346,37 @@
 
 ["comment",[
 "window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,",
-"which every page has before its first kit. Only that name is given: a test",
-"that needs another of the bundle's helpers runs the bundle. The bundle runs",
+"and window.esc, its one way to escape text, which every page has before its",
+"first kit. Only those are given: a test that needs another of the bundle's",
+"helpers runs the bundle. The bundle runs",
 "on a stand-in that reads through to `w`, so marked and DOMPurify are the",
 "ones `w` has at call time."
 ],[],[]],
 
 ["comment",[
-"Every window makeWindow() hands out is closed once the file's last test has",
-"ended. A timer still pending in an open window (a toast's 8 s, a poll's 15 s)",
-"would keep the process alive until it fired, with nothing left to test. An",
-"error raised after the last test is reported as before, except one inside a",
-"page timer the close cancelled, which no longer runs.",
+"Once the file's last test has ended, every window makeWindow() handed out is",
+"checked and closed. A timer still pending in an open window (a toast's 8 s, a",
+"poll's 15 s) would keep the process alive until it fired, with nothing left",
+"to test. An error raised after the last test is reported as before, except",
+"one inside a page timer the close cancelled, which no longer runs. The list",
+"is weak: a pending timer holds its own window, and a window nothing holds",
+"needs no closing.",
 "",
-"The hook is added only when the test file has run to its end. node:test runs",
-"a file-level after() the first time no test is running, and in a file that",
-"awaits between two tests that can be before the later ones are registered.",
-"The list is weak: a pending timer holds its own window, and a window nothing",
-"holds needs no closing. A script that is not a test file gets no hook, since",
-"after() would make it print a test report. jsdom-window-close.test.mjs checks",
-"all of this."
+"The check: a binding that throws leaves its part of the page blank, and a test",
+"that asserts on another part stays green. So an Alpine expression error still",
+"in `problems` fails the file. A case that means to cause one takes it out,",
+"with problems.splice(0), and asserts on what it took.",
+"jsdom-window-close.test.mjs checks both."
 ],[],[]],
 
 ["comment",[
-"Work the last test left in flight (a $nextTick, a faked read) finishes",
-"on the page as it was."
+"Work the last test left in flight (a $nextTick, a faked read) finishes on",
+"the page as it was."
 ],[],[]],
 
-["comment","Empty the page first, so components run destroy() while it has a document.",[],[]],
+["comment","A file with two windows has the error in both lists; out of one is taken.",[],[]],
 
-["comment","Node reports a test file that fails to load",[],[]],
+["comment","Empty the page first, so components run destroy() while it has a document.",[],[]],
 
 ["comment",[
 "jsdom window prepared for the real Alpine runtime. Returns:",
@@ -128456,7 +128471,8 @@
 "Import the real Alpine, register it on the window, run each component file",
 "in the window realm (they hook 'alpine:init'), start Alpine, and let the",
 "first effects flush. Component paths are repo-relative; the standing",
-"equipment above is prepended, exactly as gh-boot orders it."
+"equipment above is prepended, exactly as gh-boot orders it.",
+"`plugins` names Alpine plugins a page registers itself: ['collapse']."
 ],[],[]],
 
 ["comment",[
@@ -128469,6 +128485,24 @@
 ["comment",[
 "The launcher's parts run ahead of it, so one under test holds them all from",
 "the start; `kits: false` leaves them to be loaded on first use, as a page does."
+],[],[]],
+
+["comment",[
+"Run files of this repository in the window, in the order given, as a page's",
+"loader does: runLib(window, 'lib/kits/csv.js', 'lib/vanilla-bundle.js'). For a",
+"lib/kits file that imports a library from a CDN, use loadKit. A plain object",
+"will do for a window, for a file that touches no document."
+],[],[]],
+
+["comment",[
+"Mount a component on the page startAlpine() started, and return its element,",
+"its data, and done(), which destroys and removes it. `what` is markup whose",
+"first element is the component, or the x-data expression alone:",
+"  await mount(window, '<div x-data=\"fab()\" data-path=\"pages/index.html\"></div>')",
+"  await mount(window, 'viewer()')",
+"  await mount(window, 'sessionBrief', { props: { repo, record } })   its argument",
+"  await mount(window, 'branchBrief', { props, parent: host })        inside `host`",
+"Its first drawing is done by then; `until` whatever it still has to read."
 ],[],[]],
 
 ["comment","Let queued microtasks / $nextTick callbacks flush before asserting.",[],[]],
@@ -129273,17 +129307,14 @@
 
 ["comment",[
 "One branch in this harness rebuilt the pre-build, which is what lets the",
-"stale-bundle warning be tested in both directions off one fixture."
+"stale-bundle warning be tested in both directions off one fixture. Only the",
+"deferred branch has a PR, and that is what stages the deferral: a branch with",
+"no pull request lands on Files, which asks for the compare on arrival, so the",
+"wait this row has to survive only exists behind a guide. An empty body keeps",
+"the markdown renderer out of jsdom."
 ],[],[]],
 
-["comment",[
-"Only the deferred branch has a PR, and that is what stages the deferral:",
-"a branch with no pull request lands on Files, which asks for the compare on",
-"arrival, so the wait this row has to survive only exists behind a guide.",
-"An empty body keeps the markdown renderer out of jsdom."
-],[],[]],
-
-["comment","no content registry",[],[]],
+["comment","The branch page for `branch`, once it has read what it opens with.",[],[]],
 
 ["comment","repo-activity-cache.js carries three routes, so it dates none of them and opens none.",[],[]],
 
@@ -130064,6 +130095,8 @@
 "claude/<slug> into a request for <slug>/lib/gh-api.js and a page that said",
 "only \"gh is not defined\"."
 ],[],[]],
+
+["comment","Without the ref, the first split that names a file is lib/gh-api.js.",[],[]],
 
 ["comment",[
 "The contents rule reads material at the ref asked for. A folder there is a",
@@ -131939,7 +131972,12 @@
 "parse a registry with the same code."
 ],[],[]],
 
-["comment","The shape of the copies: a character loop that toggles on a double quote.",[],[]]
+["comment","Counts a line's fields and reads none.",[],[]],
+
+["comment",[
+"The shape of the copies: a character loop that toggles on a double quote,",
+"under the usual names or on the line that compares with one."
+],[],[]]
 ]],
 ["node/test/data-payload.test.mjs",[
 ["header",[
@@ -134764,7 +134802,8 @@
 "kits/docx.js — the preparation a .docx gets before the page render paints",
 "it. DOMParser and XMLSerializer come from jsdom, as in xlsx.test.mjs; the",
 "fixtures are hand-built WordprocessingML parts, so the pure normalize()",
-"logic is exercised without a real .docx, JSZip, or the painter.",
+"logic is exercised without a real .docx or the painter; prepare() gets a",
+"small zip.",
 "",
 "The two gaps the kit closes are each held here against the shape that",
 "exposed them: a content control wrapping a table ROW and one wrapping a",
@@ -134783,6 +134822,8 @@
 "Four levels: a Symbol dot, a Wingdings square, a Courier \"o\" that is a real",
 "letter and must not change, and a Symbol byte the table does not carry."
 ],[],[]],
+
+["comment","prepare(): the package's parts normalized, and what it does not read kept.",[],[]],
 
 ["comment",[
 "The row control's row is now a direct child of the table, before the",
@@ -136706,21 +136747,13 @@
 "view. Sending files a lenovo-daemon `ping` errand in the registry; the pane",
 "then follows each ask through the folder listings (sent, thinking once",
 "claimed, reply arriving until explicitly settled) and shows Gemini's reply. Driven over",
-"a fake GH and a stubbed shell; no network, no pixels. The fake registry has",
-"two branches, so a read or write aimed at the wrong one finds nothing."
+"a fake GitHub and a stubbed shell; no network, no pixels."
 ],[],[]],
 
 ["comment",[
 "Errands and the topics rollup are on the registry's `background` branch",
-"(kits/errands.js BRANCH); everything else is on main."
+"(kits/errands.js BRANCH), so a read aimed at main finds none of them."
 ],[],[]],
-
-["comment",[
-"The views call the static GH.ago (gh-fetch.js); it answers with this",
-"fake's own formatter below."
-],[],[]],
-
-["comment","gh-fetch.js's ago, so the marker's words read as they do in the app.",[],[]],
 
 ["comment",[
 "Reads of one file's content as it stands now: asks and replies are read by",
@@ -140753,9 +140786,9 @@
 "reader, one row per tint, glyph and badge. The Map's FAB tab renders every",
 "row, and docs/fab.md points there rather than restating it.",
 "",
-"A live row is held to the FAB's own markup in lib/alpineComponents/fab.js,",
-"in both directions: its glyph, its colour and its corner must be what the",
-"markup draws, and every glyph the markup draws must have a live row, so a",
+"A live row is held to the FAB in both directions: put in the row's state, the",
+"mounted launcher must draw its glyph, colour and corner, and every glyph the",
+"markup in lib/alpineComponents/fab.js draws must have a live row, so a",
 "signal cannot be added to the FAB, or built from a proposal, without the",
 "table saying what it means. A proposed row is held only to its shape: a",
 "Phosphor class that exists, or a drawn SVG that does."
@@ -140766,10 +140799,9 @@
 "which kits/fab-ring.js draws."
 ],[],[]],
 
-["comment",[
-"The badge's own element: the nearest opening tag before its icon that",
-"places something in a corner."
-],[],[]],
+["comment","The launcher, put in the state each live row's `when` describes.",[],[]],
+
+["comment","A fresh launcher per state, since the off-branch reading comes from the address.",[],[]],
 
 ["comment",[
 "Drawn in the tone, or in a mix taken from it (the off-branch glyph is the",
@@ -141503,20 +141535,119 @@
 "The pane that shows the record: traffic-failures.test.mjs."
 ],[],[]]
 ]],
-["node/test/fake-github-repo.mjs",[
+["node/test/fake-browser.mjs",[
 ["header",[
-"A GitHub Git Data API over a real local repository, for tests of the change",
-"packages Stage applies. The trees, hashes and refusals are Git's own."
+"What jsdom lacks and a test has to supply: layout, speech recognition, and a",
+"clock the test moves. bootstrap.mjs re-exports all of it.",
+"",
+"  fakeLayout(window)                 every element drawn unless hidden",
+"  fakeLayout(window, { width: 400 }) and 400 by 300 pixels",
+"  fakeSpeech(window)                 window.SpeechRecognition, driven by say()",
+"  const time = fakeClock(t, window); await time.advance(8000);"
 ],[],[]],
 
 ["comment",[
-"A source repository with a base commit and a head commit on `branch`, a",
-"second repository holding only the base (what GitHub has before the change",
-"lands), and the git-change/1 envelope between them. `base` and `head` write",
-"and stage their files, given the source folder and a git runner."
+"kits/swipe-deck.js counts slides in units of its track's width and pages by",
+"scrolling. Every element gets a scrollLeft that sticks and a scrollTo that",
+"fires the event the deck listens on. The deck's width probe falls back to 1",
+"when clientWidth is 0, so a slide index and a pixel offset coincide and go(2)",
+"lands on slide 2, which is all a logic test needs. The scenarios under",
+"node/render cover the real geometry."
 ],[],[]],
 
-["comment","GH.req's paths, answered from `dir`. `asked` collects them.",[],[]]
+["comment",[
+"deckGeometry's scrolling, with rectangles, scrollIntoView, animate, pointer",
+"capture and dialogs. An element inside [hidden] or display:none has no",
+"client rectangles, which is how the kits ask whether something is drawn.",
+"Returns { shown }, the elements scrollIntoView was called on."
+],[],[]],
+
+["comment",[
+"Put a speech recognizer on the window and return its class. `last` is the",
+"newest one the page made, `started` how often it was started, and",
+"say([{ t, final }]) delivers one result list as the browser does."
+],[],[]],
+
+["comment",[
+"Timers and Date under the test's hand, in Node and in each window given,",
+"until the test ends. For product code that waits: a toast that leaves after",
+"8 s, a poll, a debounce, or to show that nothing happens within a time.",
+"advance(ms) moves in steps and lets promises settle between them, so a timer",
+"started by what an earlier one fetched still fires in its turn. tick() and",
+"until() keep the real clock and go on working. A timer already running when",
+"the clock is faked is not moved by it."
+],[],[]]
+]],
+["node/test/fake-gh.mjs",[
+["header",[
+"A small GitHub for a test: the real client, lib/gh-api.js with gh-fetch.js",
+"and gh-store.js as a page has it, over a map of files instead of the network.",
+"",
+"  const gh = fakeGH({",
+"    files: {",
+"      'lists/a.json': { items: [] },              in any repository, at any ref",
+"      'me/home:state/x.json': text,               in one repository",
+"      'me/home@background:errands/1.json': {},    at one ref",
+"      'docs/b.md': 500,                           a read that fails, by its status",
+"    },",
+"    answers: {                                    everything that is not a file",
+"      '/user': { login: 'me' },",
+"      'pulls': [{ number: 9, head: { ref: 'claude/x' } }],",
+"      'compare/**': (r) => ({ files: [] }),",
+"      'POST pulls': (r) => ({ number: 10, title: r.body.title }),",
+"      'commits': 403,",
+"    },",
+"  });",
+"  window.GH = gh.GH;                       or, for a kit: new gh.GH({ repo: 'me/home' })",
+"",
+"WHAT IT ANSWERS. From `files`: reading, listing, saving and deleting a file, a",
+"blob by its sha and a recursive tree. A value is text, bytes, an object sent as",
+"JSON, or a function called for one of these at each read, which may be async.",
+"The files are read live, so a test changes the page's GitHub by assigning to",
+"gh.files. A file that is not there is GitHub's 404, and a save under a stale",
+"sha its 409.",
+"",
+"FAILURES. A number is a status, for a file or an answer: 404, 403, 500, or 0",
+"for a dropped connection. An Error is thrown as it is. Every view that reads",
+"something should have a case where that read fails.",
+"",
+"ANSWERS are in GitHub's own shape, since the real client reads them. A key is",
+"a path as the client asks for it: relative to the repository ('' is the",
+"repository itself), or from the root with a leading slash. `*` stands for one",
+"part of a path and `**` for any number; the query counts only if the key has",
+"one; a method other than GET is named. The first match wins, an answer before",
+"a file. A function gets the request: { method, repo, ref, path, query, body,",
+"cache }.",
+"",
+"A REQUEST NOTHING ANSWERS is a 404 that names itself, and it fails the test",
+"file at the end, since the page usually catches the error and draws nothing.",
+"Answer it, or, where a case is about it, take it out of gh.unanswered.",
+"",
+"WHAT WAS ASKED. gh.reads is each file read, as 'owner/repo@ref:path'.",
+"gh.writes is each save and delete: { method, repo, path, branch, message, text,",
+"value }, `value` being the parsed JSON. gh.requests is every request.",
+"",
+"`methods` replaces methods of the client, for a case about one of them.",
+"githubOver() in scratch-git.mjs answers the Git Data API from a real repository."
+],[],["docs/b.md"]],
+
+["comment",[
+"Each read is asked anew, so a file a test changes is seen on the next read",
+"and a view that asks twice is seen to."
+],[],[]],
+
+["comment","The sha git gives a file with this content, which is what GitHub reports.",[],[]],
+
+["comment","'owner/repo@ref:path', the repository and the ref optional.",[],[]],
+
+["comment","path -> key of every file this repository has at this ref.",[],[]],
+
+["comment","A blob is asked for by its sha alone, whatever ref holds it.",[],[]],
+
+["comment",[
+"The two files write to window.GH and call window.fetch; the rest of what",
+"they read is the page's own."
+],[],[]]
 ]],
 ["node/test/figure-lanes.test.mjs",[
 ["header",[
@@ -141549,7 +141680,7 @@
 ["header",[
 "docs/figures.csv: the figures the Web Tools app draws, one row each",
 "(inquiry diagram-kit-o08dnw, question 3, option A). The gate holds each row",
-"to the code it names: the file exists and still contains the function, so a",
+"to the code it names: the file exists and still defines the function, so a",
 "renamed or deleted figure fails here rather than leaving a stale row. The",
 "completeness check (question 3, option C) runs the other way: every",
 "function, getter or method under lib/ whose name ends in Svg has a row",
@@ -141562,6 +141693,8 @@
 "data-diagram value is a row's id. A diagram added with the attribute and no",
 "row fails here whatever its function is called, which the Svg scan misses."
 ],["docs/figures.csv"],[]],
+
+["comment","A definition of `name`: a function, a variable, a getter, a method, or a property holding a function.",[],[]],
 
 ["comment","An address of the app, or one of a page under pages/ with the file it opens.",[],[]],
 
@@ -141578,7 +141711,7 @@
 
 ["comment","A literal value, in markup or in a setAttribute call.",[],[]],
 
-["comment","A value chosen in code: the id, quoted, in a file that sets the attribute.",[],[]],
+["comment","A value chosen in code: the id, quoted, on the line that sets the attribute.",[],[]],
 
 ["comment",[
 "An SVG <title> shows on a mouse hover only: a phone and a screenshot never",
@@ -142698,6 +142831,11 @@
 ["node/test/format-id.test.mjs",[
 ["header","lib/kits/format-id.js and the `opens` column of docs/formats.csv.",["docs/formats.csv"],[]],
 
+["comment",[
+"The ids a document writes, read here rather than by the kit, so a key the kit",
+"stops reading is a miss."
+],[],[]],
+
 ["comment","Reads every tracked JSON file. Test selection cannot skip it on a JSON change.",[],[]]
 ]],
 ["node/test/formats-registry.test.mjs",[
@@ -142940,8 +143078,13 @@
 "hit live (shorter.html on a phone through a #gh= toss: the chain's four",
 "sequential API round trips outran the 1500ms timer, and gh-boot's Alpine",
 "initialized the page's inline x-data against helpers that had not loaded).",
-"gh-boot itself is network-bound, so like the pre-build boot-order test this",
-"pins the source contract rather than driving the timer live."
+"gh-boot itself is network-bound, so its mount block is cut out and run on a",
+"clock the test moves."
+],[],[]],
+
+["comment",[
+"The mount block, run in a window holding `props`: each file it loads, with",
+"the clock's reading. A wait passes at once and moves the clock by its length."
 ],[],[]],
 
 ["comment",[
@@ -142951,8 +143094,7 @@
 
 ["comment",[
 "The second layer: pages that publish no __pageBoot (all of them, today)",
-"are protected by the in-flight tally gh-api.js keeps on the GH class.",
-"The wait must sit between the __pageBoot await and the Alpine fallback."
+"are protected by the in-flight tally gh-api.js keeps on the GH class."
 ],[],[]]
 ]],
 ["node/test/gh-graphql-partial.test.mjs",[
@@ -143790,7 +143932,7 @@
 "row's icon and name columns must exist in that CSV and give the family at",
 "least one member, a folder must hold SVG files, one SVG must exist, and any",
 "other row must have its own entry in ICON_READERS in",
-"lib/alpineComponents/map.js. The reader set is held in both directions, so a",
+"lib/alpineComponents/map-icons.js. The reader set is held in both directions, so a",
 "reader cannot outlive its row. A row's doc is held to the passage it names."
 ],["docs/icon-families.csv"],[]],
 
@@ -144790,7 +144932,7 @@
 "",
 "The tab draws what docs/environment/container.md establishes: the layers a",
 "web session runs on and what each event does to each of them. The facts are",
-"owned there, not here, so the data cites a passage for every effect and this",
+"owned there, not here, so an effect can cite its passage, and this",
 "check holds three things a reader of the tab cannot see for themselves:",
 "",
 "  every citation lands on a heading that exists, so a renamed section in",
@@ -144807,6 +144949,27 @@
 "A lost, partial or new effect is an imposition, and the tab shows an",
 "imposition as a badge; without one the item would sit among the",
 "unaffected while its layer said otherwise."
+],[],[]]
+]],
+["node/test/lift.mjs",[
+["header",[
+"lift(source, ...names): the text of the functions and constants with those",
+"names, for running a part of a page that exports nothing. `source` is a script",
+"or a whole HTML page, whose inline scripts are searched in order.",
+"",
+"  const splitAddr = new Function(lift(PAGE, 'splitAddr') + 'return splitAddr;')();",
+"",
+"A name is a function declaration, a variable, or a property such as",
+"window.__refFor (`lift(src, 'window.__refFor')`), at any depth; the first one",
+"in the source is taken. A variable comes with its keyword, a property as an",
+"assignment. A name that is not there throws, so a renamed function fails the",
+"test instead of emptying it. The app shell is run whole by makeShell() in",
+"shell.mjs."
+],[],[]],
+
+["comment",[
+"The page's own scripts, as a browser finds them: not one with a src, one held",
+"as data under another type, or one named in a comment."
 ],[],[]]
 ]],
 ["node/test/link-referent.test.mjs",[
@@ -145893,21 +146056,9 @@
 ],[],[]],
 
 ["comment",[
-"The Showing and Docs tabs read the real docs/routes.json and docs/docs.csv,",
-"so the stub serves by path: the set gets the fixture above, the other two",
-"tabs get the committed manifests (routes-manifest.test.mjs and",
-"docs-registry.test.mjs are what hold those files to their own shapes)."
-],["docs/docs.csv"],[]],
-
-["comment",[
-"The Showing tab assembles one object from four files, so all four are",
-"served; a stub that answered only routes.json would leave the tables empty",
-"and every row assertion below would pass on nothing."
+"Every other registry is the committed file, read from the working tree by",
+"the path the view asks for. A path the tree does not hold is a 404."
 ],[],[]],
-
-["comment","The Overview and every Sources panel read the real sentences.",[],[]],
-
-["comment","The Events view's three files, read from the working tree like the rest.",[],[]],
 
 ["comment",[
 "The private registry's sessions cache, trimmed to the rollup the Docs tab",
@@ -146131,26 +146282,7 @@
 "must equal the shell's MAP_ROUTES in both directions."
 ],["docs/map-tabs.csv"],[]],
 
-["comment",[
-"The literals live in a component that needs a browser to evaluate, so read",
-"just their source blocks. Scoping matters now that Purpose, Growth, and Tests",
-"are addressable subviews rather than entries in the top-level strip."
-],[],[]],
-
-["comment",[
-"An icon is a Phosphor class in quotes, or the name of a glyph the app draws",
-"itself (REGISTRY_GLYPH, since Phosphor has no registry), held as a constant."
-],[],[]],
-
-["comment",[
-"The same block read per tab, the way node/ui-units.mjs reads it to label a",
-"unit: each group's key, then its options in strip order."
-],[],[]],
-
-["comment",[
-"Addresses a subview draws inside itself (Automation's trigger views, and",
-"Tables' Registries narrowing), each with the subview that hosts it."
-],[],[]],
+["comment","The strip as the mounted component holds it, copied out of the page's realm.",[],[]],
 
 ["comment",[
 "One lede per address, named by its key: the same string the shell validates",
@@ -146237,10 +146369,7 @@
 "the new Events view; both keep a top-level parent."
 ],[],[]],
 
-["comment",[
-"One x-for per level, not hand-copied buttons: the copies are what let a tab",
-"ship without a sentence, and what let the Injection tab ship without an icon."
-],[],[]],
+["comment","Every element under a node, those still in a template included.",[],[]],
 
 ["comment",[
 "Pill rows stay on one line and scroll sideways. A filter row that wraps",
@@ -146277,10 +146406,7 @@
 "while letting each large inventory use the same `/` interaction."
 ],[],[]],
 
-["comment",[
-"The tag may carry more attributes after x-show (an x-effect that marks a",
-"named item), so the match stops at the attribute."
-],[],[]],
+["comment","Each row says what kind of thing it is and which inventory owns it.",[],[]],
 
 ["comment",[
 "x-show=\"mapTab==='k'\" is how each section decides to render, so the set of",
@@ -146295,6 +146421,8 @@
 "scans the file wholesale; this holds the array specifically, so a bad name",
 "fails beside the tab it belongs to."
 ],[],[]],
+
+["comment","Phosphor has no registry glyph, so the app draws that one as a mask.",[],[]],
 
 ["comment",[
 "Sentence-final punctuation, counted outside the abbreviations and decimals",
@@ -146958,7 +147086,10 @@
 "nothing open before it is not a fault here."
 ],[],[]],
 
-["comment","[offset, what is wrong] for each fault in a piece of markup.",[],[]],
+["comment",[
+"[offset, what is wrong] for each fault in a piece of markup.",
+"`whole` adds each element left open at the end."
+],[],[]],
 
 ["comment",[
 "Each template string of a script, an expression left as blanks so that every",
@@ -146966,6 +147097,8 @@
 ],[],[]],
 
 ["comment","Comments go first, since one can mention a <script> tag.",[],[]],
+
+["comment","The faults in an HTML file, in its body and in its scripts' strings.",[],[]],
 
 ["comment","A string that holds a whole document writes its own end tag as <\\/script>.",[],[]]
 ]],
@@ -147189,15 +147322,7 @@
 "address as a code span\" is a degraded fallback rather than a safe harbour."
 ],[],[]],
 
-["comment",[
-"The instruction surfaces that feed the write path. The caption skill states",
-"the slash-joined pair as the chat row shape, which is correct and stays; what",
-"must not come back is the guide-body sync telling a session to write that list",
-"into a PR body. It did until 2026-08-25, contradicting CONVERSATION.md's own",
-"\"The body does not enumerate files\" since 2026-08-08."
-],["docs/CONVERSATION.md"],[]],
-
-["comment","The rule lives in CONVERSATION.md's \"The PR guide\", which every session loads.",["docs/CONVERSATION.md"],[]],
+["comment","What a session writes into a PR body follows \"The PR guide\" in docs/CONVERSATION.md.",["docs/CONVERSATION.md"],[]],
 
 ["comment",[
 "── Bare URLs ───────────────────────────────────────────────────────────────",
@@ -148838,6 +148963,8 @@
 "no leave ever firing; before the guards, each left a panel-tip on screen anchored",
 "to content that had moved out from under it."
 ],[],[]],
+
+["comment","Longer than the grace the kit gives a pointer that has left.",[],[]],
 
 ["comment",[
 "start the grace",
@@ -151319,10 +151446,17 @@
 "and each row's `file` is a file on disk."
 ],["docs/manifest-fields.csv","node/README.md","docs/agents.csv"],[]],
 
+["comment","The component waits for a page; the reading of a declaration does not.",[],[]],
+
 ["comment",[
 "Where a repository is checked out: this one for web-tools, the private",
 "checkout node/private-root.mjs finds, else a plain sibling; '' when absent",
 "or behind its origin/main."
+],[],[]],
+
+["comment",[
+"The declarations for a case that checks each one; with none to read, as in",
+"CI, the case skips rather than passing on nothing."
 ],[],[]],
 
 ["comment",[
@@ -151352,11 +151486,6 @@
 ["comment",[
 "The installed font's names, where it is installed; an icon class names",
 "one or draws nothing (python/blank-icons.py, which reads no JSON)."
-],[],[]],
-
-["comment",[
-"The rows a groups panel draws, grouped as Programs.groups groups",
-"them: by `by`, or its part before `split`, where `where` lets a row in."
 ],[],[]],
 
 ["comment",[
@@ -151822,6 +151951,27 @@
 ["comment","A script's own function, called on the fixture. `m` is the module.",[],[]],
 
 ["comment","A rename is one entry with two paths.",[],[]]
+]],
+["node/test/python.mjs",[
+["header",[
+"py(script, code, options): run Python against one of this repository's scripts",
+"and return what it answers. The script is loaded by its path, so a file name",
+"with a hyphen is no obstacle, and its command line does not run.",
+"",
+"  py('python/look-link.py', 'm.record([{\"at\": \"a\"}], \"p\")')",
+"  py(script, [['slug', 'A b'], ['slug', 'C d']])       ['a-b', 'c-d']",
+"  py(script, 'm.pick(args[\"rows\"], today)', { args: { rows } })",
+"",
+"`code` sees the script as `m`, `args` from the options, `load(path)` for a",
+"second script, and `json`, `os` and `sys`. It may be many lines: the last one,",
+"if it is an expression, is the answer, as JSON. A list in place of code is a",
+"list of calls, [function, ...arguments], and answers the list of results.",
+"Starting Python costs far more than a call, so ask everything in one py().",
+"",
+"What Python raises is thrown here with its traceback, for assert.throws. What",
+"it prints goes to stderr and is dropped. `cwd` (this repository by default)",
+"and `env` are the process's own. To test a script's command line, spawn it."
+],[],[]]
 ]],
 ["node/test/quick-find.test.mjs",[
 ["header",[
@@ -152571,6 +152721,8 @@
 ],[],[]],
 
 ["comment","One, not two: CI checks out at depth 1, where HEAD has no parent to list.",[],[]],
+
+["comment","Not a merge, whose files git names differently in each of its formats.",[],[]],
 
 ["comment",[
 "The sha media type, which the app's ?use= boot and the shell-pin probe use to",
@@ -154408,6 +154560,53 @@
 ["comment","A push-started run after the firing covers it.",[],[]],
 
 ["comment","The monthly one carries its row's inputs.",[],[]]
+]],
+["node/test/scratch-git.mjs",[
+["header",[
+"Throwaway folders and git repositories for a test, removed when it exits.",
+"",
+"  const dir = scratch('look-');                a new folder",
+"  put(dir, { 'docs/a.md': '# A\\n', 'x.json': { a: 1 } });",
+"",
+"  const repo = scratchRepo({ files: { 'docs/a.md': '# A\\n' } });",
+"  repo.git('rev-parse', 'HEAD')                what git printed, trimmed",
+"  repo.put({ 'docs/a.md': '# B\\n' });",
+"  repo.commit('Change', { 'docs/c.md': '# C\\n' }, '2026-01-02T03:04:05Z');",
+"",
+"  scratchRepo({ files, origin: true })         and a bare origin, main pushed to it",
+"  scratchRepo({ files, at: path.join(dir, 'acme/widget') })   where it goes",
+"",
+"GIT_ENV is the environment for a script under test that runs git itself. It",
+"holds a name to commit under and leaves out the machine's git settings and any",
+"repository a hook has put in the environment.",
+"",
+"sourceAndRemote() and githubOver() answer GitHub's Git Data API from a real",
+"repository, for the change packages Stage applies. fake-gh.mjs is the fake for",
+"everything else."
+],[],["docs/a.md","docs/c.md"]],
+
+["comment","The path is the real one, so it equals what a script prints for its folder.",[],[]],
+
+["comment","Write files into a folder: text, bytes, or an object as JSON. null removes one.",[],[]],
+
+["comment",[
+"A repository with these files is built once and copied for each case after the",
+"first: a copy takes 2 ms where git takes 30, or 120 with an origin."
+],[],[]],
+
+["comment",[
+"Commit everything, after writing `more`. Git dates commits to the second, so",
+"a case that needs one commit after another gives each a date."
+],[],[]],
+
+["comment",[
+"A source repository with a base commit and a head commit on `branch`, a",
+"second repository holding only the base (what GitHub has before the change",
+"lands), and the git-change/1 envelope between them. `base` and `head` write",
+"and stage their files, given the source folder and a git runner."
+],[],[]],
+
+["comment","GH.req's paths, answered from `dir`. `asked` collects them.",[],[]]
 ]],
 ["node/test/search-groups.test.mjs",[
 ["header",[
@@ -157388,6 +157587,15 @@
 
 ["comment","first: a failure below would leave its timers holding the run open",[],[]]
 ]],
+["node/test/shared-setup.test.mjs",[
+["header",[
+"The setup the other test files share: fake-gh.mjs, fake-browser.mjs, lift.mjs,",
+"python.mjs, scratch-git.mjs, and mount and runLib in bootstrap.mjs. Each case",
+"holds what a test would be misled by if it broke."
+],[],[]],
+
+["comment","A test file of its own, run in a child process: what a helper does to one.",[],[]]
+]],
 ["node/test/sheet-modal.test.mjs",[
 ["header",[
 "alpineComponents/sheet-modal.js — logic-level tests with real Alpine under",
@@ -157397,6 +157605,11 @@
 "the slotted nodes throws at startup, which lazy @click-only slots miss.",
 "Not covered here (needs real pixels/gestures): drag physics, CSS visuals."
 ],["docs/environment/testing.md"],[]],
+
+["comment",[
+"jsdom default 768",
+"The state a case starts from, whatever the one before it left."
+],[],[]],
 
 ["comment",[
 "Compared outside assert.equal: on a mismatch it formats both jsdom nodes",
@@ -159849,6 +160062,8 @@
 "load-skill, which is the thing that does the fetching, so it is read there."
 ],[],[]],
 
+["comment","Every library address it gives, but the one it shows as another source.",[],[]],
+
 ["comment",[
 "archive/skills/archive.csv — the retired skills, held to their folder the same",
 "way. The Map view's Skills tab renders it as the foot of Yours, so a folder",
@@ -161381,6 +161596,8 @@
 "reading the one it arrives in."
 ],[],[]],
 
+["comment","The rows of `list` that owe a read, by each of the two rules.",[],[]],
+
 ["comment",[
 "Search is the shell's: the sidebar finder and the floor panel's Search page",
 "ride every view (inquiry floor-consolidation-i43015, question 2), so a cache",
@@ -161407,6 +161624,8 @@
 ["comment","Upper: a pathless source claimed without the source it rides in.",[],[]],
 
 ["comment","Lower: the declaring kit on a row is support on its own.",[],[]],
+
+["comment","Lower: both rules name a row that drops the reads its files owe.",[],[]],
 
 ["comment","And a source nobody reads is not silently fine.",[],[]]
 ]],
@@ -163477,6 +163696,21 @@
 "and the words read the same afterwards."
 ],[],[]]
 ]],
+["node/test/test-breaks.test.mjs",[
+["header",[
+"node/testing/breaks.mjs: what it says of a planted break, and that the product",
+"file is as it was afterwards. Run on a small repository of its own."
+],[],[]]
+]],
+["node/test/test-habits.test.mjs",[
+["header",[
+"A test file does no more its own way than test-habits.txt records of it, so",
+"what the tests share is not written again. node/testing/habits.mjs holds the",
+"habits, the shared way for each, and how the record is lowered."
+],[],[]],
+
+["comment","Each habit: a source that has it, and one near it that does not.",[],[]]
+]],
 ["node/test/test-observer.test.mjs",[
 ["header","Exercise the optional preload with isolated processes and real filesystem work.",[],[]],
 
@@ -163484,6 +163718,8 @@
 "A nested runner must establish its own worker context rather than inherit",
 "the outer runner's internal child protocol."
 ],[],[]],
+
+["comment","Whether the row holds module lookups, which it must where Node has the hooks.",[],[]],
 
 ["comment","The intentional output input above is not a worker observation.",[],[]]
 ]],
@@ -164315,6 +164551,8 @@
 "indentation. A reformat past this reads back nothing and fails here loudly."
 ],[],[]],
 
+["comment","The page's <base> is the deployed page, so a resolved href would leave the blob.",[],[]],
+
 ["comment","1. No token saved",[],[]],
 
 ["comment","2. Classic token saved, /user rejects with 401",[],[]],
@@ -164535,7 +164773,7 @@
 "the page's own scripts, at the Web Tools version the render boots, and a",
 "failed fetch must cost the marker and nothing else.",
 "",
-"Lifted out of the page by brace matching and run against stubs, the tactic",
+"Lifted out of the page and run against stubs, the tactic",
 "toss-inline-deps.test.mjs uses for the inliner beside it."
 ],[],[]],
 
@@ -164833,7 +165071,9 @@
 ["comment",[
 "The selection a link carries: two repositories, a file entry, a folder entry,",
 "and lib as the web-tools entry."
-],[],[]]
+],[],[]],
+
+["comment","The shim's own template, in a page at a link that carries the selection.",[],[]]
 ]],
 ["node/test/toss-top-mode.test.mjs",[
 ["header",[
@@ -165633,8 +165873,10 @@
 ],[],[]],
 
 ["comment",[
-"The loader line: a template literal naming the ref. lib/entry.js names the",
-"repo by variable too; the pre-build pages spell it out."
+"The loader line: a template literal naming the ref, by whatever variable.",
+"lib/entry.js names the repo by variable too; the pre-build pages spell it",
+"out. A pinned commit's bytes never change, so `sha ? {} :` may leave them",
+"to the HTTP cache."
 ],[],[]]
 ]],
 ["node/test/user-call-answered.test.mjs",[
@@ -167548,7 +167790,9 @@
 ["header",[
 "alpineComponents/viewer.js: the `textInfo` host option. A text file's header",
 "shows a button for the FAB's Text tab in place of the lines and size."
-],[],[]]
+],[],[]],
+
+["comment","Which of the two the header shows: the button, or the lines and size.",[],[]]
 ]],
 ["node/test/viewer-xlsx.mjs",[
 ["header",[
@@ -168534,6 +168778,10 @@
 "derived from the record rather than written beside it."
 ],[],[]],
 
+["comment","One row more than the default cap of 2000.",[],[]],
+
+["comment","Two sheets whose names are not filenames and reduce to the same one.",[],[]],
+
 ["comment","And the address round-trips through the vocabulary that owns it.",[],[]],
 
 ["comment","---- what each kind actually says ---------------------------------------",[],[]],
@@ -168920,8 +169168,7 @@
 "kits/xlsx.js — OOXML structural inspector. DOMParser comes from jsdom (same",
 "pattern as compression.test.mjs); fixtures are minimal hand-built XML parts",
 "so the pure analyze()/views/sheetRows logic is exercised without a real",
-".xlsx file or JSZip (readZip's lazy JSZip load is exercised on the browser",
-"side only — see kits/demos/xlsx.html)."
+".xlsx file. The readZip cases build their zips with JSZip."
 ],[],[]],
 
 ["comment",[
@@ -169185,6 +169432,8 @@
 "still reports every note it carries."
 ],[],[]],
 
+["comment","Calc is first in the workbook and second among the part files.",[],[]],
+
 ["comment",[
 "Modern Excel writes threadedComments/*.xml AND a legacy comments part that",
 "carries the same text with a machine-generated author. Reading both would",
@@ -169269,6 +169518,34 @@
 "that spend a reader's quota are refused here as well."
 ],[],[]]
 ]],
+["node/testing/breaks.mjs",[
+["header",[
+"npm run test:break: plant a break in product code, run the test that should",
+"see it, and say which cases did.",
+"",
+"  npm run test:break -- --test node/test/csv-kit.test.mjs --file lib/kits/csv.js \\",
+"    --old 'rows.push(row)' --new ''",
+"  npm run test:break -- --list breaks.jsonl",
+"",
+"Each line of a list is one break: { \"file\", \"old\", \"new\", \"test\" }, and `case`",
+"where one case in particular should catch it. `old` must stand in the file",
+"exactly once.",
+"",
+"The test is run unbroken first, since one that already fails says nothing. The",
+"product file is written back after each run. It must hold no uncommitted",
+"change, so `git checkout` can restore it if the run is killed; a test under",
+"repair may be as edited as it likes.",
+"",
+"A break the test misses is what this is for, and one that keeps the file from",
+"loading proves nothing, so both make it exit 1."
+],[],[]],
+
+["comment","The names of the cases that failed, and whether the file passed.",[],[]],
+
+["comment","so a test of this file can call it",[],[]],
+
+["comment","Each break with its `result`, one of RESULTS, and the cases that `caught` it.",[],[]]
+]],
 ["node/testing/browser.mjs",[
 ["header",[
 "npm run test:browser: every browser-driven check, each in its own process,",
@@ -169332,6 +169609,48 @@
 ["comment","One more run folded into the file held: null when the run is not counted.",[],[]],
 
 ["comment","Rebuilt from a folder of captured records (data/tests/runs/ on background).",[],[]]
+]],
+["node/testing/habits.mjs",[
+["header",[
+"What a test file writes for itself although the tests share it, counted per",
+"file. node/test/test-habits.test.mjs holds each file to its recorded count.",
+"",
+"  npm run test:habits                    lower the record to today's counts",
+"  npm run test:habits -- <test file> …   where each one is in these files",
+"",
+"THE RECORD, node/test/test-habits.txt, may only fall. A file that is not in it",
+"starts at zero. A count under the record passes, so a branch that removes one",
+"in passing need not touch the record; whoever converts files runs the command",
+"and commits what it lowered. It never raises a count. A file keeps its line at",
+"zero, which also keeps two branches that lower neighbouring files from",
+"conflicting.",
+"",
+"A PLACE THAT NEEDS ITS OWN WAY says so on its line or the line before:",
+"",
+"  // own way: the case is about a client that must never be called",
+"",
+"EXCUSED is for a file whose subject is the thing itself.",
+"",
+"The rules read the code's shape, so they miss some and call a few others",
+"wrongly. The count is for direction; the comment is for the wrong ones."
+],[],[]],
+
+["comment","The name a function or class is given, by declaration or by assignment.",[],[]],
+
+["comment","Utility classes that only place or colour. `hidden` is left out: it is state.",[],[]],
+
+["comment","Where a file does each: [{ habit, line }].",[],[]],
+
+["comment","Names that hold the text of a product file, and functions that read one.",[],[]],
+
+["comment",[
+"The record as { file: { habit: count } }: a line for the file, and under it a",
+"line of counts if it has any."
+],[],[]],
+
+["comment","The lower of the record and today's counts, for the files that still exist.",[],[]],
+
+["comment","What each file does more of than the record allows, as the message to print.",[],[]]
 ]],
 ["node/testing/job-times.mjs",[
 ["header",[

@@ -16,7 +16,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadKit } from './bootstrap.mjs';
-import { githubOver, sourceAndRemote } from './fake-github-repo.mjs';
+import { githubOver, sourceAndRemote } from './scratch-git.mjs';
 
 const { GitChange } = loadKit('git-change');
 

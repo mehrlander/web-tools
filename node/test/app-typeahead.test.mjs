@@ -19,8 +19,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { makeShell, page as shellSource } from './shell.mjs';
+import { makeShell } from './shell.mjs';
+import { makeWindow, startAlpine } from './bootstrap.mjs';
 import { MAP_FILES } from './map-source.mjs';
+
+// The id the router looks the finder up by, and quick-find's box carries.
+const FINDER_ID = 'quick-find-input';
 
 // A finder box the router can find, focus, and write into. `rects` stands in
 // for getClientRects().length, which is how the router asks whether an element
@@ -46,7 +50,7 @@ function wired({ box = null, viewBoxes = [], sidebarOpen = true, showSidebar = t
   // to know which one it is in.
   for (const b of [box, ...viewBoxes]) if (b) b.doc = doc;
   doc.activeElement = null;
-  doc.getElementById = (id) => (id === 'quick-find-input' ? box : null);
+  doc.getElementById = (id) => (id === FINDER_ID ? box : null);
   doc.querySelector = (sel) => (sel === 'dialog[open]' && dialogOpen ? {} : null);
   doc.querySelectorAll = (sel) => (sel === '[data-find-input]' ? viewBoxes : []);
   if (deck) win.swipeDeck = { stack: Array(deck).fill({}) };
@@ -172,10 +176,10 @@ test('an overlay that owns the screen takes the key off the router', () => {
 test("a view's own search box wins where it is on screen", () => {
   const own = fakeBox();
   const box = fakeBox();
-  const { type, doc } = wired({ box, viewBoxes: [own] });
+  const { type, doc, shell } = wired({ box, viewBoxes: [own], sidebarOpen: false });
   type('k');
   assert.equal(doc.activeElement, own, 'the view box takes it');
-  assert.notEqual(doc.activeElement, box, 'and the sidebar is not opened over the view');
+  assert.equal(shell.opened, 0, 'and the sidebar is not opened over the view');
 });
 
 test('a view box that is not rendered is skipped for the finder', () => {
@@ -224,17 +228,21 @@ test('a reveal that did not take seeds nothing', () => {
   assert.equal(box.inputs, 0);
 });
 
-test('the id the router names is the id the finder carries', () => {
+test('the id the router names is the id the finder carries', async () => {
   // The only thing joining these two files. quick-find registers no key of its
   // own since the router took `/` over, so a rename here fails silently in the
   // app: the box is simply never found.
-  const finder = readFileSync(path.join(repoRoot, 'lib/alpineComponents/quick-find.js'), 'utf8');
-  assert.match(finder, /<input x-ref="box" id="quick-find-input"/,
-    'quick-find must keep the id wireAppTypeahead looks up');
-  assert.match(shellSource, /getElementById\('quick-find-input'\)/,
-    'and the router must look up the id quick-find carries');
-  assert.doesNotMatch(finder, /addEventListener\('keydown'/,
-    'one owner: quick-find must not register a key listener beside the router');
+  // The router's side is the cases above, whose fake document answers this id alone.
+  const { window } = makeWindow({ html: '<!doctype html><html><body><div x-data="quickFind()"></div></body></html>' });
+  window.document.querySelector('body');   // jsdom adds key listeners of its own at the first query
+  const heard = [];
+  for (const target of [window, window.document]) {
+    const add = target.addEventListener;
+    target.addEventListener = function (type, ...rest) { heard.push(type); return add.call(this, type, ...rest); };
+  }
+  await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpineComponents/quick-find.js']);
+  assert.equal(window.document.getElementById(FINDER_ID)?.getAttribute('x-ref'), 'box');
+  assert.ok(!heard.includes('keydown'), 'one owner: quick-find must not register a key listener beside the router');
 });
 
 // Which boxes wear data-find-input, held BOTH ways: a declared box that lost its
