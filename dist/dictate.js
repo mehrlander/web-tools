@@ -31101,11 +31101,6 @@ if (boot) {\n\
   const CHUNK_PATH = /^sessions\\/evidence\\/([a-f0-9]{64})\\.json$/;\n\
   const PENDING = new WeakMap();\n\
 \n\
-  function packedFields(record) {\n\
-    const fields = record?.evidence_encoding?.fields;\n\
-    return Array.isArray(fields) ? fields.filter(field => FIELDS.has(field)) : [];\n\
-  }\n\
-\n\
   function exactKeys(value, keys) {\n\
     return value && typeof value === 'object' && !Array.isArray(value)\n\
       && Object.keys(value).length === keys.size && Object.keys(value).every(key => keys.has(key));\n\
@@ -31291,7 +31286,7 @@ if (boot) {\n\
     return full;\n\
   }\n\
 \n\
-  window.SessionEvidence = { FORMAT, packedFields, decode, chunkLoader };\n\
+  window.SessionEvidence = { FORMAT, decode, chunkLoader };\n\
 })();\n\
 ",
 };

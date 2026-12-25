@@ -122973,10 +122973,9 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
- \n\
 \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -123022,6 +123021,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
+\n\
   const SLACK_MS = 2 * 60 * 1000;\n\
   function matchRuns(commits, runs) {\n\
     const list = (runs || []).slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));\n\
@@ -123033,7 +123033,7 @@ return (async () => {\n\
         const at = String(list[j].at || '');\n\
         if (at > ceiling) continue;\n\
         if (older && at <= older) break;\n\
-        return list[j];\n\
+        return list.splice(j, 1)[0];\n\
       }\n\
       return null;\n\
     });\n\
@@ -182035,12 +182035,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -182053,7 +182050,7 @@ ${body.outerHTML}\n\
 \n\
  \n\
 (() => {\n\
- \n\
+\n\
  \n\
  \n\
  \n\
@@ -182115,7 +182112,6 @@ ${body.outerHTML}\n\
     const lastTouch = newest(own.map(f => f.touch)) || newest(files.map(f => f.touch));\n\
     const borrowed = !!lastTouch && !own.some(f => f.touch && f.touch.date === lastTouch.date);\n\
  \n\
- \n\
 \n\
 \n\
  \n\
@@ -182132,16 +182128,11 @@ ${body.outerHTML}\n\
     return {\n\
       ...route,\n\
       files,\n\
-      ownCount: own.length,\n\
       hasOwnCode: files.length > 0,\n\
       lastTouch,\n\
       borrowed,\n\
       branches: open,\n\
       nearBranches: near,\n\
- \n\
- \n\
- \n\
-      quiet: !lastTouch && open.length === 0,\n\
     };\n\
   }\n\
 \n\
@@ -182287,10 +182278,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
+\n\
  \n\
-\n\
-\n\
-\n\
  \n\
 \n\
 \n\
@@ -182364,23 +182353,24 @@ ${body.outerHTML}\n\
     if (!openable(route)) return '';\n\
     const q = '?view=' + route.key + (route.tab ? '&tab=' + encodeURIComponent(route.tab) : '');\n\
     if (!ref) return APP + q;\n\
-    return TOSS + '?top#gh=mehrlander/web-tools@' + encodeURIComponent(ref).replace(/%2F/g, '/') + ':app/index.html' + q;\n\
+    return TOSS + '?top#gh=mehrlander/web-tools@' + window.RepoAddress.github.enc(ref) + ':app/index.html' + q;\n\
   }\n\
 \n\
  \n\
 \n\
 \n\
+ \n\
  \n\
  \n\
  \n\
   function bundleStale(files) {\n\
     const paths = list(files);\n\
-    return paths.some(p => p.startsWith('lib/')) && !paths.includes(BUNDLE);\n\
+    return paths.some(p => /^lib\\/(?!ops\\/|(?:.*\\/)?demos\\/).*\\.js$/.test(p)) && !paths.includes(BUNDLE);\n\
   }\n\
 \n\
-  window.routeActivity = { WIDE, APP, TOSS, BUNDLE, manifest, openable, viewUrl, bundleStale,\n\
-                           routesByFile, rank, stops, routesTouched, tabFor, tabFilesFrom, nearNote, shellRow,\n\
-                           pathsToRead, newest };\n\
+  window.routeActivity = { manifest, openable, viewUrl, bundleStale,\n\
+                           routesByFile, rank, stops, routesTouched, tabFilesFrom, nearNote, shellRow,\n\
+                           pathsToRead };\n\
 })();\n\
 ",
   "lib/kits/route-join.js": " \n\
@@ -183337,11 +183327,6 @@ ${body.outerHTML}\n\
   const CHUNK_PATH = /^sessions\\/evidence\\/([a-f0-9]{64})\\.json$/;\n\
   const PENDING = new WeakMap();\n\
 \n\
-  function packedFields(record) {\n\
-    const fields = record?.evidence_encoding?.fields;\n\
-    return Array.isArray(fields) ? fields.filter(field => FIELDS.has(field)) : [];\n\
-  }\n\
-\n\
   function exactKeys(value, keys) {\n\
     return value && typeof value === 'object' && !Array.isArray(value)\n\
       && Object.keys(value).length === keys.size && Object.keys(value).every(key => keys.has(key));\n\
@@ -183527,7 +183512,7 @@ ${body.outerHTML}\n\
     return full;\n\
   }\n\
 \n\
-  window.SessionEvidence = { FORMAT, packedFields, decode, chunkLoader };\n\
+  window.SessionEvidence = { FORMAT, decode, chunkLoader };\n\
 })();\n\
 ",
   "lib/kits/session-export.js": " \n\
@@ -187000,6 +186985,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+\n\
  \n\
 \n\
  \n\
@@ -187083,6 +187069,19 @@ ${body.outerHTML}\n\
     return r.day && r.short && stamp.length === 15 ? r.day + '-' + r.short + '-' + stamp + 'Z' : '';\n\
   }\n\
 \n\
+\n\
+  function owner(prompts, t) {\n\
+    let j = 0;\n\
+    for (let k = 0; k < prompts.length; k++) if (prompts[k].t != null && prompts[k].t <= t) j = k;\n\
+    return prompts[j] || null;\n\
+  }\n\
+  function markCompactions(prompts, comps) {\n\
+    for (const c of comps) {\n\
+      const row = owner(prompts, c.t);\n\
+      if (row) { row.compaction = true; c.prompt = row.n; }\n\
+    }\n\
+  }\n\
+\n\
   function read(record) {\n\
     const r = record || {};\n\
     const measured = Array.isArray(r.responses) && r.responses.length > 0;\n\
@@ -187114,20 +187113,13 @@ ${body.outerHTML}\n\
     }\n\
     steps.sort((a, b) => a.t - b.t);\n\
 \n\
-\n\
-    const owner = (t) => {\n\
-      let j = 0;\n\
-      for (let k = 0; k < prompts.length; k++) if (prompts[k].t != null && prompts[k].t <= t) j = k;\n\
-      return prompts[j] || null;\n\
-    };\n\
-\n\
     const unpriced = new Set();\n\
     let modelled = 0, reloadTotal = 0, reloadCount = 0, ci = 0, fresh = true;\n\
     for (const s of steps) {\n\
  \n\
 \n\
       while (ci < comps.length && comps[ci].t < s.t) { fresh = true; ci++; }\n\
-      const row = owner(s.t);\n\
+      const row = owner(prompts, s.t);\n\
       const idle = !fresh && s.context > IDLE_CONTEXT && s.written > s.context / 2;\n\
       fresh = false;\n\
       if (s.cost == null) unpriced.add(s.model || '(no model)');\n\
@@ -187143,15 +187135,14 @@ ${body.outerHTML}\n\
     }\n\
     for (const p of prompts) p.rest = p.cost - p.reload;\n\
 \n\
- \n\
+\n\
     for (const c of comps) {\n\
       for (const s of steps) {\n\
         if (s.t <= c.t) c.before = s.context;\n\
         else { c.after = s.context; break; }\n\
       }\n\
-      const row = owner(c.t);\n\
-      if (row) { row.compaction = true; c.prompt = row.n; }\n\
     }\n\
+    markCompactions(prompts, comps);\n\
 \n\
     return {\n\
       prompts: prompts.map(({ t, ...p }) => p),\n\
@@ -187214,21 +187205,13 @@ ${body.outerHTML}\n\
     });\n\
     if (e.unowned) price(e.unowned, null);\n\
 \n\
-    const owner = (t) => {\n\
-      let j = 0;\n\
-      for (let k = 0; k < prompts.length; k++) if (prompts[k].t != null && prompts[k].t <= t) j = k;\n\
-      return prompts[j] || null;\n\
-    };\n\
     const comps = (Array.isArray(e.compactions) ? e.compactions : [])\n\
       .filter((x) => x && time(x.at) != null)\n\
       .map((x) => ({ at: x.at, t: time(x.at), name: compactionName(e, x.at), chars: num(x.chars),\n\
                      before: Number.isFinite(x.context_before) ? x.context_before : null,\n\
                      after: Number.isFinite(x.context_after) ? x.context_after : null, prompt: null }))\n\
       .sort((a, b) => a.t - b.t);\n\
-    for (const c of comps) {\n\
-      const row = owner(c.t);\n\
-      if (row) { row.compaction = true; c.prompt = row.n; }\n\
-    }\n\
+    markCompactions(prompts, comps);\n\
 \n\
     return {\n\
       prompts: prompts.map(({ t, ...p }) => p),\n\
@@ -187256,22 +187239,20 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
- \n\
  \n\
 \n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
+ \n\
 \n\
  \n\
  \n\
@@ -187286,6 +187267,23 @@ ${body.outerHTML}\n\
     pool: 6,\n\
   };\n\
 \n\
+\n\
+ \n\
+ \n\
+\n\
+  async function wholeTree(reg, at = 'main', base = '') {\n\
+    const all = await reg.req('git/trees/' + at + '?recursive=1');\n\
+    if (!all?.truncated) return (all?.tree || []).map(e => ({ ...e, path: base + e.path }));\n\
+    const top = await reg.req('git/trees/' + at);\n\
+    if (top?.truncated) throw new Error('GitHub cut the list of files short at ' + (base || 'the top'));\n\
+    const out = [];\n\
+    for (const e of top.tree) {\n\
+      if (!base && !/^(sessions|state)$/.test(e.path)) continue;\n\
+      out.push(...(e.type === 'tree' ? await wholeTree(reg, e.sha, base + e.path + '/') : [{ ...e, path: base + e.path }]));\n\
+    }\n\
+    return out;\n\
+  }\n\
+\n\
  \n\
  \n\
  \n\
@@ -187294,8 +187292,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
   async function listRecords(reg, S) {\n\
-    const tree = await reg.req('git/trees/main?recursive=1');\n\
-    const blobs = (tree?.tree || []).filter(e => e.type === 'blob');\n\
+    const blobs = (await wholeTree(reg)).filter(e => e.type === 'blob');\n\
     const listing = blobs.filter(e => S.isRecordPath(e.path)).map(e => ({ path: e.path, sha: e.sha }));\n\
     const shards = new Map(blobs.filter(e => e.path.startsWith('sessions/shards/')).map(e => [e.path, e.sha]));\n\
     Object.defineProperty(listing, 'shardShas', { value: shards });\n\
@@ -187422,6 +187419,17 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
+\n\
+\n\
+  async function saveMonth({ X, month, c, starts, readFold, saveFold }) {\n\
+    const path = X.shardPath(month), base = await readFold(path), held = asDoc(base?.doc);\n\
+    const shard = X.mergeShard(held, c.terms, starts && keptIds(held, starts, month), c.counts), text = X.shardText(shard);\n\
+    if (X.shardChanged(held, shard))\n\
+      await saveFold(path, text, 'Update session search index (' + path + ')', base);\n\
+    return { shard, bytes: text.length };\n\
+  }\n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -187448,7 +187456,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-    const fetched = {}, sightings = [];\n\
+    const fetched = {}, sightings = {};\n\
     let i = 0, done = 0;\n\
     const active = [];\n\
     tick({ verb: 'Reading records', total: take.length, done: 0, active: [] });\n\
@@ -187462,13 +187470,20 @@ ${body.outerHTML}\n\
  \n\
           const record = await readRecord(reg, shaByPath.get(path), listing.shardShas);\n\
           fetched[path] = { record: S.recordForCache(record), sha: shaByPath.get(path) };\n\
-          sightings.push(S.titlesIn(record));\n\
-        } catch (e) { warn('sessions crawl', path, e?.message || e); }\n\
+          sightings[path] = S.titlesIn(record);\n\
+        } catch (e) { onFailure({ phase: 'records', error: e, path }); warn('sessions crawl', path, e?.message || e); }\n\
         active.splice(active.indexOf(path), 1);\n\
         tick({ done: ++done, total: take.length, active });\n\
       }\n\
     };\n\
     await Promise.all(Array.from({ length: Math.min(pool, take.length) }, readOne));\n\
+    const deferred = Math.max(0, stale.length - take.length);\n\
+    const readAll = !deferred && Object.keys(fetched).length === take.length;\n\
+\n\
+ \n\
+    const again = new Set();\n\
+    const owed = new Set([...(prev?.rows || []).filter(r => !r.sha).map(r => S.pathOf(r)),\n\
+                          ...Object.entries(prev?.capped || {}).filter(([, sha]) => !sha).map(([path]) => path)]);\n\
 \n\
  \n\
  \n\
@@ -187478,31 +187493,60 @@ ${body.outerHTML}\n\
     let titles = exported;\n\
     try {\n\
       const tbase = await readFold(S.SEEN_PATH);\n\
-      const held = asDoc(tbase?.doc), seen = S.mergeSeen(held, sightings);\n\
-      if (seen !== held) await saveFold(S.SEEN_PATH, seen, 'Update session titles (' + S.SEEN_PATH + ')', tbase);\n\
+      const had = asDoc(tbase?.doc), seen = S.mergeSeen(had, Object.values(sightings));\n\
+      if (seen !== had) await saveFold(S.SEEN_PATH, seen, 'Update session titles (' + S.SEEN_PATH + ')', tbase);\n\
       titles = S.joinTitles(exported, seen);\n\
-    } catch (e) { onFailure({ phase: 'titles', error: e }); warn('session titles:', e?.message || e); }\n\
+    } catch (e) {\n\
+      for (const [path, seen] of Object.entries(sightings)) if (Object.keys(seen).length) again.add(path);\n\
+      onFailure({ phase: 'titles', error: e }); warn('session titles:', e?.message || e);\n\
+    }\n\
 \n\
 \n\
 \n\
 \n\
-    const deferred = Math.max(0, stale.length - take.length);\n\
-    await recordKit();\n\
-    const next = S.buildCache(prev, fetched, listing.map(e => e.path), nowISO, titles);\n\
-\n\
+ \n\
  \n\
 \n\
 \n\
+ \n\
+ \n\
+    const written = {}, X = await loadIndex(), starts = startsOf(listing), byMonth = {};\n\
+    for (const [path, hit] of Object.entries(fetched)) {\n\
+      const id = idOf(path);\n\
+      if (!id || !hit.record) continue;\n\
+      for (const [m, f] of Object.entries(X.fileByMonth(hit.record, monthOf(path)))) {\n\
+        const c = byMonth[m] ||= { terms: {}, counts: {}, paths: [] };\n\
+        addFiled(c, id, f);\n\
+        c.paths.push(path);\n\
+      }\n\
+    }\n\
+    for (const [month, c] of Object.entries(byMonth)) {\n\
+      try { written[month] = await saveMonth({ X, month, c, starts: readAll ? starts : null, readFold, saveFold }); }\n\
+      catch (e) {\n\
+        for (const path of c.paths) again.add(path);\n\
+        onFailure({ phase: 'search', error: e }); warn('session search index:', e?.message || e);\n\
+      }\n\
+    }\n\
+    for (const path of again) fetched[path].sha = '';\n\
 \n\
-    const complete = !deferred && Object.keys(fetched).length === take.length;\n\
+\n\
+\n\
+\n\
+    await recordKit();\n\
+    const next = S.buildCache(prev, fetched, listing.map(e => e.path), nowISO, titles);\n\
+\n\
+\n\
+ \n\
+    const complete = readAll && !again.size;\n\
     onBuilt({ complete });\n\
 \n\
     const changed = S.cacheChanged(prev, next);\n\
  \n\
 \n\
 \n\
-    const checkpointed = checkpointProgress && !complete && !changed\n\
-      && S.stalePaths(next, listing).length < stale.length;\n\
+\n\
+    const checkpointed = !changed && (Object.keys(fetched).some(path => owed.has(path) && fetched[path].sha)\n\
+      || (checkpointProgress && !complete && S.stalePaths(next, listing).length < stale.length));\n\
 \n\
 \n\
     let sha = base?.sha || '';\n\
@@ -187526,41 +187570,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-    const written = {};\n\
-    try {\n\
-      const X = await loadIndex();\n\
-      const starts = startsOf(listing);\n\
-      const changedByMonth = {};\n\
-      for (const [path, hit] of Object.entries(fetched)) {\n\
-        const id = idOf(path);\n\
-        if (!id || !hit?.record) continue;\n\
-        for (const [m, f] of Object.entries(X.fileByMonth(hit.record, monthOf(path)))) {\n\
-          const c = changedByMonth[m] ||= { terms: {}, counts: {} };\n\
-          addFiled(c, id, f);\n\
-        }\n\
-      }\n\
-      for (const [month, c] of Object.entries(changedByMonth)) {\n\
-        const path = X.shardPath(month);\n\
-        const sbase = await readFold(path);\n\
-        const held = asDoc(sbase?.doc);\n\
-        const shard = X.mergeShard(held, c.terms, complete ? keptIds(held, starts, month) : null, c.counts);\n\
-        const text = X.shardText(shard);\n\
-        if (X.shardChanged(held, shard))\n\
-          await saveFold(path, text, 'Update session search index (' + path + ')', sbase);\n\
-        written[month] = { shard, bytes: text.length };\n\
-      }\n\
-    } catch (e) { onFailure({ phase: 'search', error: e }); warn('session search index:', e?.message || e); }\n\
-\n\
-\n\
-\n\
-\n\
     if (Object.keys(fetched).length)\n\
-      await writeReach({ X: await loadIndex(), listing, written, readFold, saveFold, readChats, nowISO, onFailure, warn });\n\
+      await writeReach({ X, listing, written, readFold, saveFold, readChats, nowISO, onFailure, warn });\n\
 \n\
 \n\
 \n\
@@ -187569,7 +187580,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
     try {\n\
-      const X = await loadIndex();\n\
       const order = S.buildMenuIndex(next).recent.map(e => e[0]);\n\
       const pbase = await readFold(X.PRINTS.PATH);\n\
       const kept = X.readPrints(pbase?.doc || null);\n\
@@ -187679,18 +187689,9 @@ ${body.outerHTML}\n\
     await Promise.all(Array.from({ length: Math.min(pool, paths.length) }, one));\n\
     if (failed) throw new Error('reindex: ' + failed + ' record(s) unreadable; nothing written');\n\
     const written = {};\n\
-    const onMain = new Set(startsOf(listing).map(([, id]) => id));\n\
-    for (const m of Object.keys(byMonth).sort()) {\n\
-      const path = X.shardPath(m);\n\
-      const sbase = await readFold(path);\n\
-      const held = asDoc(sbase?.doc);\n\
-      const archived = new Set((held?.docs || []).filter(id => !onMain.has(id)));\n\
-      const shard = X.mergeShard(held, byMonth[m].terms, new Set([...archived, ...Object.keys(byMonth[m].terms)]), byMonth[m].counts);\n\
-      const text = X.shardText(shard);\n\
-      if (X.shardChanged(held, shard))\n\
-        await saveFold(path, text, 'Update session search index (' + path + ')', sbase);\n\
-      written[m] = { shard, bytes: text.length };\n\
-    }\n\
+    const starts = startsOf(listing);\n\
+    for (const m of Object.keys(byMonth).sort())\n\
+      written[m] = await saveMonth({ X, month: m, c: byMonth[m], starts, readFold, saveFold });\n\
     const stale = [...(listing.stateSizes || new Map()).keys()]\n\
       .map(p => (p.match(/^state\\/sessions-index\\/(\\d{4}-\\d{2})\\.json$/) || [])[1]).filter(m => m && !written[m]);\n\
     await writeReach({ X, listing, written, readFold, saveFold, readChats, nowISO, rebuilt: true, onFailure, warn });\n\
@@ -198385,7 +198386,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -198440,14 +198440,19 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
+\n\
  \n\
-  const CARDS = new WeakMap();\n\
-  function cards(record) {\n\
-    const sr = window.sessionRender;\n\
-    if (!sr || !record || typeof record !== 'object') return [];\n\
-    if (!CARDS.has(record)) CARDS.set(record, sr.groups(sr.turns(record)).filter((c) => firstAt(c)));\n\
-    return CARDS.get(record);\n\
-  }\n\
+\n\
+  const once = (build) => {\n\
+    const kept = new WeakMap();\n\
+    return (record) => {\n\
+      if (!record || typeof record !== 'object') return [];\n\
+      if (!kept.has(record)) kept.set(record, build(record));\n\
+      return kept.get(record);\n\
+    };\n\
+  };\n\
+  const cardsOf = once((record) => window.sessionRender.groups(window.sessionRender.turns(record)).filter((c) => firstAt(c)));\n\
+  const cards = (record) => (window.sessionRender ? cardsOf(record) : []);\n\
 \n\
  \n\
 \n\
@@ -198455,14 +198460,14 @@ ${body.outerHTML}\n\
 \n\
 \n\
   const isSend = (c) => window.sessionRender.isSend(c);\n\
-  function peers(record) {\n\
+  const peers = once((record) => {\n\
     const out = [];\n\
     for (const x of record?.relayed || []) {\n\
       if (!/Claude session/i.test(String(x?.origin || '')) || !x.at) continue;\n\
       out.push({ role: 'peer', dir: 'in', at: x.at, ts: window.sessionRender.clockOf(x.at), md: String(x.text || ''), peer: String(x.from_session || '') });\n\
     }\n\
     return out;\n\
-  }\n\
+  });\n\
   function spawnOf(t) {\n\
     if (!t || !t.origin || /^\\s*</.test(t.md || '')) return null;\n\
     const md = String(t.md || '');\n\
@@ -198474,8 +198479,10 @@ ${body.outerHTML}\n\
  \n\
 \n\
   const ctxOf = (u) => (u ? (+u.input_tokens || 0) + (+u.cache_read_input_tokens || 0) + (+u.cache_creation_input_tokens || 0) : 0);\n\
+  const measured = once((record) => (record.responses || []).filter((r) => r?.at && r.usage));\n\
+  const sends = once((record) => (record.calls || []).filter((c) => c?.at && isSend(c)));\n\
   function usage(record, from, to) {\n\
-    const rs = (record?.responses || []).filter((r) => r?.at && r.at >= from && (!to || r.at < to) && r.usage);\n\
+    const rs = measured(record).filter((r) => r.at >= from && (!to || r.at < to));\n\
     if (!rs.length) return null;\n\
     const start = ctxOf(rs[0].usage), end = ctxOf(rs[rs.length - 1].usage);\n\
     const out = rs.reduce((s, r) => s + (+r.usage.output_tokens || 0), 0);\n\
@@ -198542,7 +198549,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
 \n\
-  function changes(record) {\n\
+  const changes = once((record) => {\n\
     const out = [];\n\
     const take = (c, agent) => {\n\
       if (!c || !c.at) return;\n\
@@ -198562,7 +198569,7 @@ ${body.outerHTML}\n\
     for (const c of record?.calls || []) take(c, '');\n\
     for (const a of record?.agents || []) for (const c of a?.calls || []) take(c, a.id || 'agent');\n\
     return out;\n\
-  }\n\
+  });\n\
 \n\
   function of(record, n) {\n\
     const list = cards(record);\n\
@@ -198577,7 +198584,6 @@ ${body.outerHTML}\n\
     const launch = card.find((t) => t.launch) || null;\n\
     const ask = card.find((t) => t.role === 'user') || launch;\n\
     const replies = card.filter((t) => t.role === 'assistant' && t.md);\n\
-    const reply = replies.length ? replies[replies.length - 1] : null;\n\
     const cs = window.ClosingState;\n\
     let closing = null;\n\
     for (let i = replies.length - 1; i >= 0 && !closing; i--) {\n\
@@ -198588,12 +198594,10 @@ ${body.outerHTML}\n\
     const names = repoNames(record);\n\
     const inside = (at) => at >= from && (!to || at < to);\n\
     const byKey = new Map();\n\
-    const skipped = { git: 0, outside: 0, other: 0 };\n\
     for (const ch of changes(record)) {\n\
       if (!inside(ch.at)) continue;\n\
       const { repo, path } = split(ch.path, names);\n\
-      if (!repo || NOISE.test(path)) { skipped.outside++; continue; }\n\
-      if (ch.git) { skipped.git++; continue; }\n\
+      if (!repo || NOISE.test(path) || ch.git) continue;\n\
       const key = repo + ':' + path;\n\
       let f = byKey.get(key);\n\
       if (!f) {\n\
@@ -198610,18 +198614,16 @@ ${body.outerHTML}\n\
     const all = [...byKey.values()];\n\
     for (const f of all) f.kind = kindOf(f.path, f.tool);\n\
     const shown = all.filter((f) => f.kind);\n\
-    skipped.other = all.length - shown.length;\n\
     const rank = { page: 0, doc: 1 };\n\
     shown.sort((a, b) => rank[a.kind] - rank[b.kind] || String(b.last).localeCompare(String(a.last)));\n\
     return {\n\
       n: k + 1, total, from, to,\n\
-      ask: ask ? ask.md : '', origin: ask?.origin || '',\n\
-      reply: reply ? reply.md : '', closing,\n\
-      files: shown, other: all.filter((f) => !f.kind), skipped,\n\
+      ask: ask ? ask.md : '', closing,\n\
+      files: shown, other: all.filter((f) => !f.kind),\n\
       usage: usage(record, from, to),\n\
       compactions: card.filter((t) => t.role === 'compaction').length,\n\
       peers: peers(record).filter((p) => inside(p.at)).length\n\
-        + (record?.calls || []).filter((c) => isSend(c) && c.at && inside(c.at)).length,\n\
+        + sends(record).filter((c) => inside(c.at)).length,\n\
       spawn: k === 0 ? (launch ? { peer: launch.session || '', short: launch.short || '' } : spawnOf(ask)) : null,\n\
     };\n\
   }\n\

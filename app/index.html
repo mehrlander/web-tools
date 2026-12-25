@@ -4650,6 +4650,7 @@ function app(){ searchViewRedirect(); return {
           try { localStorage.setItem(this._sessionsCheckKey, String(Date.now())); } catch {}
           if (complete) this._setMarks(this._sessionsMarkKey, { listing: fingerprint });
         },
+        onFailure: ({ phase, error, path }) => window.__note?.(error, { where: 'the sessions crawl', why: (path || 'Its ' + phase) + ' waits for the next pass' }),
         runs: window.CrawlRuns,
         maxFetch: this.SESSIONS_MAX_FETCH, pool: this.SESSIONS_FETCH_POOL,
       });

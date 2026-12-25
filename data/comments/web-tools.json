@@ -66848,11 +66848,10 @@
 "  exactly that, and a separate file written beside each cache would double",
 "  the commits. Appending to the file being written costs nothing extra.",
 "",
-"  IT IS INVISIBLE TO THE CHANGE DETECTORS. All three caches decide whether to",
-"  commit by comparing their record collections (`repos`, `rows`), never the",
-"  whole document, so a `runs` key can never make a commit happen by itself.",
-"  That is a property of those three functions, and the reason this must stay",
-"  a top-level sibling of the records rather than anything nested inside them.",
+"  IT IS INVISIBLE TO THE CHANGE DETECTORS. Every cache that carries runs",
+"  decides whether to commit by comparing its record collection (`repos`,",
+"  `rows`), never the whole document, so a `runs` key can never make a commit",
+"  happen by itself. That is why it stays a top-level sibling of the records.",
 "",
 "What it therefore CANNOT say, and the State view says so where it renders: a",
 "run that found nothing leaves no entry, so this counts changes, not runs.",
@@ -66886,7 +66885,8 @@
 "shift every duration by one the first time that happened.",
 "",
 "`commits` is newest-first, as the commits API returns it. SLACK covers the",
-"gap between stamping `at` and the write landing."
+"gap between stamping `at` and the write landing. A run belongs to one",
+"commit, so it leaves the list once matched."
 ],[],[]],
 
 ["comment","Newest run inside (previous commit, this commit + slack].",[],[]]
@@ -94522,14 +94522,11 @@
 "last change, and is anything open against it now.",
 "",
 "THE JOIN IS FILES, AND FILES ARE COARSER THAN ROUTES. This is the honest",
-"limit and the pane states it rather than hiding it. Nine routes render out of",
-"lib/alpineComponents/estate.js, so a commit there lights all nine; the shell",
-"(app/index.html) holds the router and every pane's outer",
-"markup, so a commit there lights everything and is therefore excluded from",
-"attribution and reported on its own. What survives that is still a real",
-"reading, and the exclusions are themselves the finding: a route with no file",
-"of its own has no code of its own, which is a fact about the app the app",
-"could not previously state.",
+"limit and the pane states it rather than hiding it. A commit to a file several",
+"routes render out of lights all of them; the shell (app/index.html) holds the",
+"router and every pane's outer markup, so a commit there lights everything and",
+"is therefore excluded from attribution and reported on its own. A route with",
+"no file of its own has no code of its own, which is a finding too.",
 "",
 "Pure. No fetch, no DOM, no Alpine: the caller hands in the manifest, a",
 "path -> last-commit map, and whatever branches it knows about, and gets rows",
@@ -94544,7 +94541,7 @@
 ],[],[]],
 
 ["comment",[
-"A file carrying more than this many routes says nothing about any one of",
+"A file carrying this many routes or more says nothing about any one of",
 "them when it changes. It is still listed on every row it belongs to, and",
 "still dates the row when it is the only file there is; what it loses is",
 "the right to be the row's REASON, so a row backed only by wide files reads",
@@ -94585,27 +94582,20 @@
 ["comment",[
 "The row's date comes from its narrow files when it has any, and falls",
 "back to its wide ones when it does not, flagged so the reading is never",
-"silently borrowed from a file nine routes share."
+"silently borrowed from a file several routes share."
 ],[],[]],
 
 ["comment",[
 "The branch join takes the same rule as the date, and for the same reason.",
-"A PR that edits estate.js touches nine routes' declared files, so a naive",
-"join reports work open on all nine; the first render of this pane said",
-"\"11 with work open\" off three PRs. A branch is OPEN ON a route when it",
+"A naive join would report a PR that edits a shared file as open work on",
+"every route that declares it. A branch is OPEN ON a route when it",
 "touches a narrow file, and merely NEAR it when its only hit is a file",
 "several routes share. Both are shown; only the first is counted."
 ],[],[]],
 
 ["comment",[
-"A route nothing is open against and nothing has touched still belongs",
-"in the list: the inventory is the point, and an untouched route is the",
-"one reading a recency list alone would never surface."
-],[],[]],
-
-["comment",[
 "Three tiers, then date within each. The tiers are the whole point of the",
-"ordering: a flat sort by date puts a route at the top because a file nine",
+"ordering: a flat sort by date puts a route at the top because a file many",
 "routes share happened to move, which is the reading this pane exists to",
 "avoid making. So a row dated by its OWN narrow file outranks every",
 "borrowed one however fresh, a borrowed date outranks no date at all, and",
@@ -94680,11 +94670,9 @@
 ["comment",[
 "THE NEAR SET AS ONE SLOT, and the pixels are the argument. A file is wide",
 "precisely by being declared many times, so a branch touching one brushes",
-"every route that declares it: seven, for the app's own estate.js. Rendered",
-"as a chip each, that is two lines of ghosted labels above the one line that",
-"answers the question, on a phone, every time. The fact is worth keeping,",
-"since it says the branch is not as narrow as the solid chips suggest, and",
-"it is worth exactly one slot.",
+"every route that declares it. A chip each would stand above the line that",
+"answers the question. The fact is worth keeping, since it says the branch is",
+"not as narrow as the solid chips suggest, and it is worth exactly one slot.",
 "",
 "The note is here rather than in either view because both views draw it and",
 "a second copy is a second thing to drift: branch-brief built this string",
@@ -94747,7 +94735,8 @@
 "component without running `npm run build:lib` serves last week's code under",
 "a link that resolves, renders, and looks right. The commit hook rebuilds,",
 "so this fires on an unpushed rebuild or a --no-verify commit; either way the",
-"reader wants to know before trusting what they see."
+"reader wants to know before trusting what they see. The phone's ops and the",
+"demos are never in the bundle."
 ],[],[]]
 ]],
 ["lib/kits/route-join.js",[
@@ -97024,7 +97013,8 @@
 "  SessionUsage.fromExtract(extract)  the same, from a usage extract",
 "  SessionUsage.PRICES        the price table, USD per million tokens",
 "  SessionUsage.isOwnerPrompt(row)  a prompt the owner typed",
-"  SessionUsage.stepCost(step)      { cost, reload-free parts } for one step",
+"  SessionUsage.stepCost(step)      { context, input, read, output, written, cost,",
+"                             writeCost, readPrice } for one step",
 "  SessionUsage.compactionName(record, at)  the compactions store's file name",
 "",
 "Pure: no network and no DOM, so the session view's Cost tab and a test read",
@@ -97084,7 +97074,7 @@
 "the new context, so it cannot be an idle re-load."
 ],[],[]],
 
-["comment","Each compaction's context either side, and the prompt it fell inside.",[],[]],
+["comment","Each compaction's context either side.",[],[]],
 
 ["comment",[
 "An extract's token sums for one model, priced: what its steps cost and",
@@ -97101,10 +97091,8 @@
 "state/sessions-index/, the phone's state/reply-prints.json and",
 "state/session-titles.json. Lifted out of the app on 2026-10-05 for the reason",
 "activity-crawl.js was: a caller outside a browser can load a kit and cannot",
-"load the shell. It mattered more here, because one reader of these files is",
-"not the app at all. The phone's Claude menu (lib/ops/session-menu.js) reads",
-"state/session-menu.json, and until this only a browser ever wrote it, so on a",
-"day worked from the phone the menu did not know that day's sessions.",
+"load the shell, and one reader of these files is not the app at all, the",
+"phone's Claude menu (lib/ops/session-menu.js).",
 "",
 "Two callers. The app's _crawlSessions keeps what only a browser has: the",
 "listing gate (this browser's record, in localStorage, of the listing it last",
@@ -97116,7 +97104,7 @@
 "`saveFold(path, doc, message, base)`, which read and write with whatever",
 "conflict handling the caller has; `readTitles()`; and `loadIndex()`, which",
 "resolves to the SessionIndex kit. Optional: `tick(patch)` for progress,",
-"`onBuilt({ complete })`, called after the fold is built and before anything",
+"`onBuilt({ complete })`, called after the fold is built and before the cache",
 "is written, `onFailure({ phase, error, path? })` for derived output failures,",
 "`runs` (the CrawlRuns kit), `via` for the run record, `readChats(prev)` for",
 "the reach summary's chats lane (readChatReach below), `reindex` to rebuild",
@@ -97130,6 +97118,13 @@
 ["comment",[
 "records read per pass; the rest wait for the next",
 "record blobs read at once"
+],[],[]],
+
+["comment",[
+"The registry's file tree. GitHub cuts a recursive one short past 100,000",
+"entries or 7 MB, and a record missing from the list would be dropped as if",
+"it were gone; so a cut tree is read folder by folder, of the two this kit",
+"reads, and one folder too large to list whole fails the pass."
 ],[],[]],
 
 ["comment",[
@@ -97212,6 +97207,12 @@
 ],[],[]],
 
 ["comment",[
+"One month's shard with the records just read merged in, saved where that",
+"changes it. `starts` is given when every record has been read, and drops",
+"what the month should not hold."
+],[],[]],
+
+["comment",[
 "One pass over a listing the caller already holds (the shell gates on it",
 "before calling, so it reads the tree once). Returns the summary the shell",
 "reports: { total, requested, read, deferred, complete, checkpointed,",
@@ -97241,6 +97242,11 @@
 ],[],[]],
 
 ["comment",[
+"A record whose titles or terms could not be saved is stored without its",
+"sha, so the next pass reads it again. `owed` holds the last pass's."
+],[],[]],
+
+["comment",[
 "Read after the records, so a slow or missing titles repo cannot delay the",
 "part of the crawl that matters."
 ],[],[]],
@@ -97251,25 +97257,35 @@
 ],[],[]],
 
 ["comment",[
-"The scope is the FULL listing, never `take`: a record the cap deferred",
-"must keep its row, and only a record genuinely gone from the store loses",
-"one."
+"The search index, one shard per month of talk, outside the cache's",
+"`changed` gate: a record's sha can be unchanged while a ROW_V bump",
+"rewrites its row, and a month can need its shard on a pass where nothing",
+"about the cache moved. The records are already in hand, so tokenizing",
+"costs no network. A record is filed under every month it spoke in",
+"(kits/session-index.js, \"Filing by the month a turn was said\"). Merged",
+"rather than rebuilt, and the keep-set (keptIds) is applied only on a pass",
+"that read every record it had to. Saved before the cache, whose new shas",
+"say a record has been read."
 ],[],[]],
 
-["comment","buildCache takes the wrapper off an ask it carries",[],[]],
+["comment",[
+"The scope is the FULL listing, never `take`: a record the cap deferred",
+"must keep its row, and only a record genuinely gone from the store loses",
+"one.",
+"buildCache takes the wrapper off an ask it carries"
+],[],[]],
 
 ["comment",[
-"COMPLETE only when this pass left nothing behind. `stale` can exceed the",
-"cap, and a record whose blob read threw is not in `fetched` either; both",
-"stay stale for the next pass. A caller that records \"the store has not",
-"moved since\" must do it only on a complete pass, or the deferred records",
-"would never be read again."
+"COMPLETE only when this pass left nothing behind, in the cache or beside",
+"it. A caller that records \"the store has not moved since\" must do it only",
+"on a complete pass, or what was left would never be read again."
 ],[],[]],
 
 ["comment",[
 "A bounded caller must remember successful reads before it continues.",
 "The semantic cache gate ignores source SHAs, so a partial pass with only",
-"new native evidence would otherwise select the same records next time."
+"new native evidence would otherwise select the same records next time; and",
+"so would any caller, of a record owed from the last pass."
 ],[],[]],
 
 ["comment",[
@@ -97280,17 +97296,6 @@
 ["comment",[
 "THE PHONE'S COPY, written only when the cache itself moved, with its",
 "own change gate: the cache moves for things this file does not carry."
-],[],[]],
-
-["comment",[
-"The search index, one shard per month of talk, outside the cache's",
-"`changed` gate: a record's sha can be unchanged while a ROW_V bump",
-"rewrites its row, and a month can need its shard on a pass where nothing",
-"about the cache moved. The records are already in hand, so tokenizing",
-"costs no network. A record is filed under every month it spoke in",
-"(kits/session-index.js, \"Filing by the month a turn was said\"). Merged",
-"rather than rebuilt, and the keep-set (keptIds) is applied only on a",
-"COMPLETE pass, since a capped pass has not read every record."
 ],[],[]],
 
 ["comment",[
@@ -102321,8 +102326,7 @@
 "    for the commit (commits?path&until) and says so when it falls back.",
 "  • A file changed by a git command (commit, merge, checkout and the like).",
 "    Its bashEditDiff is the commit hook's regenerated catalogs or a merge's",
-"    incoming files, not the turn's own authoring, so it is left out and",
-"    counted in `skipped.git`.",
+"    incoming files, not the turn's own authoring, so it is left out.",
 "",
 "Pure: plain objects in, plain objects out, no DOM, no network. Needs",
 "window.sessionRender for the card boundaries.",
@@ -102330,8 +102334,8 @@
 "  TurnViews.count(record)            -> the number of turns",
 "  TurnViews.at(record, iso, slack)   -> the turn holding that instant, or 0",
 "  TurnViews.before(record, iso)      -> the record's last Stop predates it",
-"  TurnViews.of(record, n)            -> { n, total, from, to, ask, origin,",
-"                                          reply, closing, files, skipped }",
+"  TurnViews.of(record, n)            -> { n, total, from, to, ask, closing, files,",
+"                                          other, usage, compactions, peers, spawn }",
 "  TurnViews.kindOf(path, authored)   -> 'page' | 'doc' | ''",
 "  TurnViews.split(key, repos)        -> { repo, path } from a record path",
 "  TurnViews.branchAt(record, repo, from) -> the branch, or ''",
@@ -102372,7 +102376,9 @@
 "The Turns tab's cards, less any with no real instant: the closing summary",
 "(\"What this session touched\") is a card there and is no turn. It comes",
 "last, so the numbering of the turns before it is the tab's.",
-"Memoized per record, since a session's Turns list asks for every turn."
+"",
+"Everything below that walks the whole record is worked out once for it, since",
+"a session's Turns list asks for every turn."
 ],[],[]],
 
 ["comment",[
@@ -122480,6 +122486,11 @@
 ["comment",[
 "The reach summary's chats lane, read with the token that reads the",
 "titles export in the same archive repo."
+],[],[]],
+
+["comment",[
+"A record that would not read stays stale for the next pass and has been",
+"warned about; it is no output this run failed to write."
 ],[],[]],
 
 ["comment",[
