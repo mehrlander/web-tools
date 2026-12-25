@@ -324,13 +324,15 @@ async function sidebarAfter(read) {
   mock.timers.enable({ apis: ['Date'], now: 0 });   // so two shells hold the same clock
   try { return await buildSidebar(read); } finally { mock.timers.reset(); }
 }
+// The jobs that follow (privacy, the rail) are not under test.
+const noSidebarJobs = (name, how, fn) => /^Sidebar: /.test(name) ? undefined : fn();
 async function buildSidebar(read) {
   const made = makeShell({ browserStore: { repo: '', ref: '', defaultRef: 'main' }, win: { matchMedia: () => ({ matches: false }) } });
   const { shell, win, toasts, events, winEvents } = made;
   win.TOKEN = 'tkn';
   win.GH = fakeGH({ files: { 'me/registry:state/configs.json': read } }).GH;
   shell.REGISTRY_REPO = 'me/registry';
-  shell.asJob = () => {};   // the follow-on jobs (privacy, the rail) are not under test
+  win.__job = noSidebarJobs;
   await shell.loadEstateSidebar();
   const state = {};
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(shell)))
@@ -405,7 +407,7 @@ test('a failed read leaves the stored app views alone, and is noted', async () =
     const { shell, win } = makeShell({ win: { matchMedia: () => ({ matches: false }), __note: (e, at) => { if (!/keeps no copy/.test(at.why)) noted.push(e.message); } } });
     win.TOKEN = 'tkn';
     win.GH = fakeGH({ files: { 'state/configs.json': read, 'state/calls.json': {} } }).GH;
-    shell.asJob = () => {};
+    win.__job = noSidebarJobs;
     shell.saveAppViewHint = (v) => stored.push(v.length);
     shell.saveFullAppHint = (v) => stored.push(v.length);
     await shell.loadEstateSidebar();

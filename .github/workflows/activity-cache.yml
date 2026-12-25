@@ -20,10 +20,8 @@ name: Activity cache
 # exposure is "whoever can merge to main can read the token", which is already
 # true of everything else in the estate.
 #
-# WHAT IT IS NOT. It is not the app's crawl retired: the page still crawls on
-# arrival and on Refresh, still gated by its own watermarks, and it is still the
-# only path a phone has. This is the second writer, for the moments nobody is
-# looking at the app.
+# The app writes this file too, on Refresh alone, and then reads every
+# repository. An arrival in the app reads the file and crawls nothing.
 
 on:
   # This repo's own merges, which are most of the estate's. A push to main moves

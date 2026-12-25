@@ -85,7 +85,7 @@
 </script>
 <script>
 document.addEventListener('alpine:init', () => {
-  const tokenNow = () => window.TOKEN || window.ghAuth?.resolve() || '';
+  const tokenNow = () => window.GH.token();
   const hashParams = () => new URLSearchParams(location.hash.slice(1));
   const param = k => hashParams().get(k) || new URLSearchParams(location.search).get(k);
   const h = (tag, cls, text) => {

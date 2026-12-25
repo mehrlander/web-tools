@@ -13,7 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { loadKit, withBase64 } from './bootstrap.mjs';
+import { RealGH, loadKit, withBase64 } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 
 const win = { crypto: webcrypto, GH: withBase64({ FRESH: { cache: 'no-store' } }) };
@@ -233,7 +233,7 @@ test('a row is validated field by field, and only an explicit kind claims a plac
 
 test('digest is SHA-256 over UTF-8, the same hash the correspondence check stores', async () => {
   const { createHash } = await import('node:crypto');
-  assert.equal(await K.digest('Get-Item\r\n'), createHash('sha256').update('Get-Item\r\n', 'utf8').digest('hex'));
+  assert.equal(await RealGH.sha256('Get-Item\r\n'), createHash('sha256').update('Get-Item\r\n', 'utf8').digest('hex'));
 });
 
 function ghStub({ text = CSV_HEAD, sha = sha40('c'), failFirstPut = false, missing = false } = {}) {
@@ -478,7 +478,7 @@ test('status is read from the repository, and neither that nor comparing a suppl
   assert.deepEqual(K.groups(all, read).filter(g => g.units.length).map(g => g.area), ['Profile', 'Modules']);
   const forms = all.find(item => item.path === FORMS);
   assert.equal(K.derive(forms, rows).state, 'reported', 'the record is of the file GitHub has now');
-  const check = { path: FORMS, revision: sha40('a'), blobSha: forms.blobSha, incomingSha256: await K.digest(source), exact: true, source: 'paste' };
+  const check = { path: FORMS, revision: sha40('a'), blobSha: forms.blobSha, incomingSha256: await RealGH.sha256(source), exact: true, source: 'paste' };
   assert.equal(K.isRecorded(check, rows), false);
   const row = K.fromCheck(check);
   assert.deepEqual([row.kind, row.match, K.isRecorded(check, [...rows, row])], ['verified', 'exact', true]);

@@ -13,10 +13,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, withMarkdown } from './bootstrap.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/chat-archive.js'), 'utf8');
-const window = {};
+const window = withMarkdown({});
 new Function('window', src)(window);
 const A = window.chatArchive;
 

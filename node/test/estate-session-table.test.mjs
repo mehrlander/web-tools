@@ -272,7 +272,7 @@ test('a duration reads at one unit, the way a file size does', () => {
 test('a count reads at a glance and still sorts on the number', () => {
   assert.equal(data.shortNum(0), '0');
   assert.equal(data.shortNum(999), '999');
-  assert.equal(data.shortNum(1979), '2.0k');
+  assert.equal(data.shortNum(1979), '2k');
   assert.equal(data.shortNum(44158362), '44M');
 });
 

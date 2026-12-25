@@ -24,7 +24,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { runLib } from './bootstrap.mjs';
+import { RealGH, runLib, withMarkdown } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 
@@ -315,7 +315,7 @@ function stateListener() {
   let make = null;
   const document = new EventTarget(), shown = new EventTarget();
   document.addEventListener('alpine:init', () => {}, { once: true });
-  const win = { AbortController, addEventListener: shown.addEventListener.bind(shown), removeEventListener: shown.removeEventListener.bind(shown) };
+  const win = withMarkdown({ GH: RealGH, AbortController, addEventListener: shown.addEventListener.bind(shown), removeEventListener: shown.removeEventListener.bind(shown) });
   // own way: a bare document and Alpine, since the case reads the listeners the view adds
   new Function('window', 'document', 'Alpine', viewSrc)(win, document, { data: (name, f) => { if (name === 'stateView') make = f; } });
   document.dispatchEvent(new Event('alpine:init'));

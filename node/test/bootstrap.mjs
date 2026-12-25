@@ -84,15 +84,18 @@ export const withBase64 = (fake) => {
 // What the page's GH makes of a failed read (gh-api.js, "Found, absent or
 // unread"), given to any GH put on window `w`: a fake says what GitHub answers,
 // and the real code reads it. A note goes to `w.__note`.
-const READS = ['path', 'job', 'failure', 'found', 'why', 'readEach', 'leftOut', 'atLeast', 'prState', 'once'];
+const AGES = new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-fetch.js'), 'utf8'));
+const READS = ['path', 'token', 'job', 'failure', 'found', 'why', 'readEach', 'leftOut', 'atLeast', 'prState', 'once', 'sha256', 'gitSha'];
 export function withReads(w) {
   w.__job ??= (name, opts, fn = opts) => fn();   // gh-boot.js gives every page one
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
   // gh-store.js's append and fold, over whatever reads and writes the test's client has.
   const page = Object.create(w, { GH: { value: class {}, configurable: true } });
-  for (const f of ['lib/gh-fetch.js', 'lib/gh-store.js']) new Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(page);
+  // Its ages are gh-fetch.js's; the short one is made from whatever long one the test has.
+  AGES(page); new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
   const { append, fold } = page.GH.prototype, { ago } = page.GH;
   delete page.GH;
+  const agoShort = (d, now) => w.GH.ago(d, now).replace(' ago', '').replace('just now', 'now');
   // A client that answers paths alone also gives a file's bytes, and the listing
   // and the blobs of state/, whose files a page reads by sha once it has them
   // (kits/state-files.js). The sha is the text, so it moves with it.
@@ -108,12 +111,12 @@ export function withReads(w) {
     };
   };
   const give = (gh) => {
-    if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; gh.ago ??= ago; }
+    if (gh) { gh.ago ??= ago; gh.agoShort ??= agoShort; for (const k of READS) if (!gh[k] || gh[k] === RealGH[k]) gh[k] = own[k]; gh.FRESH ??= RealGH.FRESH; }
     if (gh?.prototype) for (const [k, fn] of Object.entries(extra)) gh.prototype[k] ??= fn;
     if (gh?.prototype?.get && !gh.prototype._blobBytes) byPath(gh.prototype, gh.prototype.req);
     return gh;
   };
-  let gh = give(w.GH);
+  let gh = give(w.GH ?? {});   // every page has one before its first kit
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;
 }
@@ -195,8 +198,11 @@ export function withTraffic(w) {
 }
 
 // window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,
-// window.esc, its one way to escape text, window.h, its element builder, and
-// window.copy, which every page has before its first kit. Only those are given:
+// window.esc, its one way to escape text, window.h, its element builder,
+// window.mountTemplate, which places a component's markup, window.plural, a count
+// and its noun, window.loadAsset, a library by its address, window.saveFile, a download, window.hasWords, a filter box's test,
+// and window.copy,
+// which every page has before its first kit. Only those are given:
 // a test that needs another of the bundle's helpers runs the bundle. The bundle runs
 // on a stand-in that reads through to `w`, so marked and DOMPurify are the
 // ones `w` has at call time.
@@ -206,7 +212,7 @@ export function withMarkdown(w) {
   const own = Object.create(w, { __vanilla_bundle_loaded: { value: false, writable: true } });
   new Function('window', 'document', readFileSync(VANILLA, 'utf8'))(own, w.document);
   w.markdownHtml = own.markdownHtml;
-  for (const k of ['esc', 'h', 'copy']) w[k] ??= own[k];
+  for (const k of ['esc', 'plural', 'h', 'copy', 'mountTemplate', 'loadAsset', 'saveFile', 'hasWords']) w[k] ??= own[k];
   return w;
 }
 
@@ -295,6 +301,10 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
     if (typeof new window.Blob(['x']).stream !== 'function') window.Blob = globalThis.Blob;
   } catch { window.Blob = globalThis.Blob; }
 
+  // The reader is on the page and it is served over https, as a copy needs.
+  window.document.hasFocus = () => true;
+  window.isSecureContext ??= true;
+
   // matchMedia polyfill with settable matches + change events.
   const mqls = [];
   window.matchMedia = (query) => {
@@ -335,6 +345,7 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
   }
 
   withReads(withMarkdown(withTraffic(window)));
+  runLib(window, 'lib/kits/repo-mark.js', 'lib/kits/authored-tip.js');   // loaded ahead of every view
   return { dom, window, setMedia, problems };
 }
 

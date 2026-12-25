@@ -254,13 +254,8 @@
         },
 
         get filteredItems() {
-          if (!this.filterText.trim()) return this.items;
-          const q = this.filterText.toLowerCase();
-          return this.items.filter(i =>
-            (i.name || '').toLowerCase().includes(q) ||
-            (Array.isArray(i.tags) ? i.tags : []).some(t => t.toLowerCase().includes(q)) ||
-            (i.notes || '').toLowerCase().includes(q)
-          );
+          const hit = window.hasWords(this.filterText);
+          return this.items.filter(i => hit(i.name, i.tags, i.notes));
         },
 
         async init() {

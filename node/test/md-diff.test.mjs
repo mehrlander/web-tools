@@ -651,17 +651,17 @@ test('a refused copy says so, in the menu and by the heading', async () => {
 
 test('jsdiff that did not load is named, and asked for again', async () => {
   const held = window.Diff, asked = [];
-  const append = window.document.head.append;
+  const append = window.document.head.appendChild;
   window.Diff = undefined;
-  window.document.head.append = (sc) => { asked.push(sc); };
+  window.document.head.appendChild = (sc) => { asked.push(sc); };
   try {
     const first = mdDiff.inline('a', 'b');
     asked[0].onerror();
-    await assert.rejects(first, /jsdiff did not load/);
+    await assert.rejects(first, /diff\.min\.js did not load/);
     const second = mdDiff.needDiff();
     assert.equal(asked.length, 2);
     window.Diff = held;
     asked[1].onload();
     assert.equal(await second, held);
-  } finally { window.Diff = held; window.document.head.append = append; }
+  } finally { window.Diff = held; window.document.head.appendChild = append; }
 });

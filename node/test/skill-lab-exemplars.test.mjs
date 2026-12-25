@@ -19,7 +19,7 @@ import { JSDOM } from 'jsdom';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 import { repoRoot as root } from '../repo-root.mjs';
-import { deckGeometry, loadKit, makeWindow, runLib } from './bootstrap.mjs';
+import { RealGH, deckGeometry, loadKit, makeWindow, runLib } from './bootstrap.mjs';
 
 const SRC = readFileSync(path.join(root, 'pages/skill-lab.html'), 'utf8');
 const start = SRC.indexOf("document.addEventListener('alpine:init'");
@@ -243,7 +243,7 @@ test('the focus and the caption are found in UTF-16 from a standoff counted in c
   const bytes = new Uint8Array(Buffer.from(PIECE, 'utf8'));
   const at = PIECE.indexOf('## I');
   assert.notEqual([...PIECE.slice(0, at)].length, at, 'the fixture really does put the two counts apart');
-  const { spans, captions, stale } = model.exemplarFocus(standoff(PIECE, FOCUS, CAPTION), PIECE, await model.sha256(bytes), bytes.length);
+  const { spans, captions, stale } = model.exemplarFocus(standoff(PIECE, FOCUS, CAPTION), PIECE, await RealGH.sha256(bytes), bytes.length);
   assert.equal(stale, false);
   assert.equal(spans.length, 1, 'consecutive focus units are one passage');
   const passage = PIECE.slice(spans[0].start, spans[0].end);
@@ -273,12 +273,12 @@ test('a standoff that no longer pins the piece marks nothing, and says so', asyn
   const so = standoff(PIECE, FOCUS, CAPTION);
   const edited = PIECE.replace('these', 'those');
   const changed = new Uint8Array(Buffer.from(edited, 'utf8'));
-  assert.deepEqual(model.exemplarFocus(so, edited, await model.sha256(changed), changed.length), { spans: [], captions: [], stale: true });
+  assert.deepEqual(model.exemplarFocus(so, edited, await RealGH.sha256(changed), changed.length), { spans: [], captions: [], stale: true });
   const short = { ...so, target: { ...so.target, sha256: '' } };
   assert.equal(model.exemplarFocus(short, PIECE, '', bytes.length + 1).stale, true, 'the byte count checks where no digest can');
   const gap = JSON.parse(JSON.stringify(so));
   gap.units.splice(5, 1);
-  assert.equal(model.exemplarFocus(gap, PIECE, await model.sha256(bytes), bytes.length).stale, true,
+  assert.equal(model.exemplarFocus(gap, PIECE, await RealGH.sha256(bytes), bytes.length).stale, true,
     'units that do not partition the piece are refused');
   assert.deepEqual(model.exemplarFocus(null, PIECE), { spans: [], captions: [], stale: false }, 'no standoff is not a stale one');
 });

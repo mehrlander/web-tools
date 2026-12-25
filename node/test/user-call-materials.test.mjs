@@ -54,7 +54,7 @@ test('a PR material opens as the branch page, framed, with GitHub beside its nam
 
 test('a branch material does the same, at its branch', () => {
   const m = mat('branch');
-  assert.equal(m.href, 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=me/widget@claude%2Ftry-it');
+  assert.equal(m.href, 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=me/widget@claude/try-it');
   assert.equal(m.peek.kind, 'html');
   assert.match(m.gh, /^https:\/\/github\.com\/me\/widget\/tree\/claude\/try-it$/);
 });

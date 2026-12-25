@@ -57,7 +57,7 @@ test('the Threads tab replaces Topics and lists the open records, read once per 
     const reads = [];
     d._savedToken = () => 'token';
     window.GH = NoList;
-    d._age = (t) => 'age:' + t.slice(0, 10);
+    window.GH.agoShort = (t) => 'age:' + t.slice(0, 10);
     R.readAll = async (gh, opt) => { reads.push(!!opt?.fresh); return { dir: 'inquiries', records: RECORDS }; };
     const labels = window.FabParts.floorViews.map(v => v.label);
     assert.ok(labels.includes('Threads') && !labels.includes('Topics'), 'Threads in the bar, Topics gone: ' + labels);

@@ -410,9 +410,13 @@ class GH {
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
       && !/\/(status|statuses|check-runs|check-suites|pulls)\b/.test(path);
   }
+
+
  
- 
-  static job(name, opts, fn = opts) { return typeof window !== 'undefined' && window.__job ? window.__job(name, opts, fn) : fn(); }
+
+  static job(name, cause, fn = cause) {
+    return typeof window !== 'undefined' && window.__job ? window.__job(name, typeof cause === 'string' ? { cause } : cause, fn) : fn();
+  }
   static _parse(t) { return t === '' ? undefined : JSON.parse(t); }
   static _forgetRepo(url) {
     const match = /\/repos\/([^/]+\/[^/]+)\//.exec(String(url || ''));
@@ -584,6 +588,13 @@ class GH {
 
 
  
+
+ 
+  static token() {
+    const t = String(window.TOKEN || '');
+    return t && !t.includes('🎟') ? t : window.ghAuth?.resolve?.() || '';
+  }
+
   static path(p) { return String(p ?? '').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/'); }
 
  
@@ -908,6 +919,16 @@ class GH {
  
   static toBase64url(input) {
     return GH.toBase64(input).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+
+  static async sha256(data, algorithm = 'SHA-256') {
+    if (!globalThis.crypto?.subtle) throw new Error('This page cannot work out a checksum: its address is not https');
+    const sum = await crypto.subtle.digest(algorithm, typeof data === 'string' ? new TextEncoder().encode(data) : data);
+    return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  static async gitSha(bytes, type = 'blob') {
+    return GH.sha256(await new Blob([type + ' ' + bytes.length + '\0', bytes]).arrayBuffer(), 'SHA-1');
   }
 }
 
@@ -2169,6 +2190,26 @@ window.grab = (root = document) => Object.fromEntries(\n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 \n\
+ \n\
+ \n\
+\n\
+ \n\
+window.plural = (n, one, many = one + 's') => (n ?? 0).toLocaleString() + ' ' + (n === 1 ? one : many)\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+window.hasWords = (query) => {\n\
+  const words = String(query ?? '').toLowerCase().split(/\\s+/).filter(Boolean)\n\
+  return (...texts) => {\n\
+    if (!words.length) return true\n\
+    const text = texts.flat().join('\\n').toLowerCase()\n\
+    return words.every((w) => text.includes(w))\n\
+  }\n\
+}\n\
+\n\
 \n\
 \n\
 \n\
@@ -2187,18 +2228,47 @@ window.h = (tag, attrs = {}, ...kids) => {\n\
   return n\n\
 }\n\
 \n\
- \n\
 \n\
- \n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
 \n\
+\n\
+window.mountTemplate = (view, html = view.template, then) => {\n\
+  const el = view.$el\n\
+  el.innerHTML = html\n\
+  view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
+}\n\
+\n\
+\n\
  \n\
+\n\
+const assets = new Map()\n\
+window.loadAsset = (url) => {\n\
+  if (!assets.has(url)) assets.set(url, new Promise((done, fail) => {\n\
+    const css = url.includes('.css'), el = document.createElement(css ? 'link' : 'script')\n\
+    Object.assign(el, css ? { rel: 'stylesheet', href: url } : { src: url })\n\
+    el.onload = () => done()\n\
+    el.onerror = () => { assets.delete(url); el.remove(); fail(new Error(url.split('/').pop() + ' did not load')) }\n\
+    document.head.appendChild(el)\n\
+  }))\n\
+  return assets.get(url)\n\
+}\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -2215,6 +2285,21 @@ window.markdownHtml = (src, o = {}) => {\n\
   return purify.sanitize(html, o.config || {})\n\
 }\n\
 window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
+window.markdownHtml.load = () => Promise.all([\n\
+  window.marked || window.loadAsset('https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js'),\n\
+  window.DOMPurify || window.loadAsset('https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js'),\n\
+])\n\
+ \n\
+ \n\
+\n\
+window.markdownHtml.line = (text, { code = 'font-mono text-[0.9em]', a = 'link link-primary' } = {}) => {\n\
+  const spans = []\n\
+  return window.esc(String(text ?? '')).replace(/`([^`]+)`/g, (_, c) => '\\0' + (spans.push(c) - 1) + '\\0')\n\
+    .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, `<a href=\"$2\" class=\"${a}\" target=\"_blank\" rel=\"noopener\">$1</a>`)\n\
+    .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
+    .replace(/(^|[\\s(])\\*([^*\\s][^*]*?)\\*(?=[\\s).,;:]|$)/g, '$1<em>$2</em>')\n\
+    .replace(/\\0(\\d+)\\0/g, (_, i) => `<code class=\"${code}\">${spans[i]}</code>`)\n\
+}\n\
 \n\
  \n\
 \n\
@@ -2330,6 +2415,19 @@ window.route = (root, type, routes) =>\n\
       if (match) return fn(e, match)\n\
     }\n\
   })\n\
+\n\
+ \n\
+\n\
+ \n\
+window.saveFile = (data, name, type = 'application/octet-stream') => {\n\
+  const { URL, Blob } = window\n\
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }))\n\
+  const a = window.h('a', { href: url, download: name, hidden: '' })\n\
+  document.body.append(a)\n\
+  a.click()\n\
+  a.remove()\n\
+  setTimeout(() => URL.revokeObjectURL(url), 60000)\n\
+}\n\
 \n\
 \n\
 \n\
@@ -3175,16 +3273,19 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
  \n\
-  window.GH.ago = function(date) {\n\
+ \n\
+  window.GH.ago = function(date, now = Date.now()) {\n\
     const t = date instanceof Date ? date.getTime() : typeof date === 'number' ? date : Date.parse(date);\n\
     if (date == null || date === '' || !Number.isFinite(t)) return '';\n\
-    const s = (Date.now() - t) / 1000;\n\
+    const s = (now - t) / 1000;\n\
     for (const [unit, v] of [['y', 31536000], ['mo', 2592000], ['d', 86400], ['h', 3600], ['m', 60]]) {\n\
       if (s >= v) return `${Math.floor(s / v)}${unit} ago`;\n\
     }\n\
     return 'just now';\n\
   };\n\
   proto.ago = function(date) { return window.GH.ago(date); };\n\
+\n\
+  window.GH.agoShort = (date, now) => window.GH.ago(date, now).replace(' ago', '').replace('just now', 'now');\n\
 \n\
   proto.parseUrl = function(url) {\n\
     const m = url.match(/github\\.com\\/([^\\/]+)\\/([^\\/]+)(?:\\/(?:tree|blob)\\/([^\\/]+))?(?:\\/(.+))?/);\n\
@@ -3479,10 +3580,20 @@ window.copy.text = (text) => {\n\
   const app = (query) => SITE + 'app/?' + (running() ? 'use=' + enc(running()) + '&' : '')\n\
     + Object.entries(query).map(([k, v]) => k + '=' + enc(v).replace(/%3A/g, ':').replace(/%40/g, '@')).join('&');\n\
 \n\
+ \n\
+ \n\
+ \n\
+\n\
+  const sessionId = (text) => (/session_[A-Za-z0-9]+/.exec(String(text || '')) || [''])[0];\n\
+  const session = (id, tail = '') => sessionId(id) ? 'https://claude.ai/code/' + sessionId(id)\n\
+    : id ? page('session.html', '#id=' + enc(String(id).slice(0, 8)) + tail) : '';\n\
+ \n\
+  const branch = (repo, name, pr) => page('branch.html', '#gh=' + repo + (name ? '@' + enc(name) : '') + (pr ? '&pr=' + pr : ''));\n\
+\n\
 \n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "\n\
@@ -4506,7 +4617,7 @@ window.copy.text = (text) => {\n\
       }\n\
     };\n\
 \n\
-    const p = Promise.resolve(window.__job ? window.__job('Peek at a file', { cause: 'hover' }, load) : load())\n\
+    const p = Promise.resolve(window.GH.job('Peek at a file', 'hover', load))\n\
       .then(out => { if (out.err) cache.delete(addr); else cache.set(addr, out); return out; });\n\
     cache.set(addr, p);\n\
     return p;\n\
@@ -4522,21 +4633,10 @@ window.copy.text = (text) => {\n\
     return window.markdownHtml(text);\n\
   }\n\
 \n\
- \n\
 \n\
- \n\
 \n\
-  let markedP = null;\n\
-  const script = (src) => new Promise((res, rej) => {\n\
-    const s = document.createElement('script');\n\
-    s.src = src;\n\
-    s.onload = res; s.onerror = () => rej(new Error(src + ' failed to load'));\n\
-    document.head.appendChild(s);\n\
-  });\n\
-  const needMarked = () => markedP ||= Promise.all([\n\
-    window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
-    window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]).catch((e) => { markedP = null; window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
+  const needMarked = () => window.markdownHtml.load()\n\
+    .catch((e) => { window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
 \n\
 \n\
 \n\
@@ -4546,13 +4646,7 @@ window.copy.text = (text) => {\n\
                      'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'];\n\
   let gridP = null;\n\
   const needGrid = () => gridP ||= (async () => {\n\
-    if (!window.Tabulator) await Promise.all(TABULATOR.map(url => new Promise((res, rej) => {\n\
-      const css = url.endsWith('.css');\n\
-      const el = document.createElement(css ? 'link' : 'script');\n\
-      if (css) Object.assign(el, { rel: 'stylesheet', href: url }); else el.src = url;\n\
-      el.onload = res; el.onerror = () => rej(new Error('Tabulator failed to load'));\n\
-      document.head.appendChild(el);\n\
-    })));\n\
+    if (!window.Tabulator) await Promise.all(TABULATOR.map(window.loadAsset));\n\
     if (!window.rowMenu) await window.gh?.load?.('kits/row-menu.js')?.catch?.(() => {});\n\
     if (!window.Land) await window.gh?.load?.('kits/land.js')?.catch?.(() => {});\n\
     if (!window.Tabulator) throw new Error('Tabulator is not on the page');\n\
@@ -4991,11 +5085,18 @@ window.copy.text = (text) => {\n\
     return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + 's';\n\
   }\n\
 \n\
+ \n\
+ \n\
+  function fmtSpan(mins) {\n\
+    const m = Math.round(mins) || 0, h = Math.floor(m / 60), two = (a, u, b, v) => a + u + (b ? ' ' + b + v : '');\n\
+    return m <= 0 ? '' : m < 60 ? m + 'm' : h < 48 ? two(h, 'h', m % 60, 'm') : two(Math.floor(h / 24), 'd', h % 24, 'h');\n\
+  }\n\
+\n\
+\n\
   function fmtCount(n) {\n\
     if (n == null || !isFinite(n)) return '?';\n\
-    if (n < 1000) return String(n);\n\
-    if (n < 100000) return (n / 1000).toFixed(1).replace(/\\.0$/, '') + 'k';\n\
-    return Math.round(n / 1000) + 'k';\n\
+    const of = (v, u) => (v < 9.95 ? v.toFixed(1).replace(/\\.0$/, '') : Math.round(v)) + u;\n\
+    return n < 1000 ? String(n) : n < 999500 ? of(n / 1000, 'k') : of(n / 1e6, 'M');\n\
   }\n\
 \n\
 \n\
@@ -5763,7 +5864,7 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
   window.Traffic = {\n\
-    fmtBytes, fmtMs, fmtCount, clock,\n\
+    fmtBytes, fmtMs, fmtSpan, fmtCount, clock,\n\
     classify, label, hostOf, isWrite, repoOf, repoGroups,\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
@@ -5877,9 +5978,8 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
 (() => {\n\
-  const PAGE = 'https://mehrlander.github.io/web-tools/pages/session.html#id=';\n\
   const esc = (s) => window.esc(s);\n\
-  const keyOf = (u) => (/session_([A-Za-z0-9]+)/.exec(String(u || '')) || [])[1] || '';\n\
+  const keyOf = (u) => window.RepoAddress.sessionId(u);\n\
   const mark = (cls) => window.claudeMark?.svg?.({ cls }) || '';\n\
 \n\
   function entries(urls, o = {}) {\n\
@@ -5895,7 +5995,7 @@ window.copy.text = (text) => {\n\
       const label = seat ? seat + ' standing session'\n\
                   : (r?.title || r?.topicTitle || r?.ask || '').trim()\n\
                   || 'Session ' + (i + 1) + ' of ' + list.length;\n\
-      return { url, label, day: r?.day || '', page: r?.id ? PAGE + encodeURIComponent(r.id) : '' };\n\
+      return { url, label, day: r?.day || '', page: window.RepoAddress.session(r?.id) };\n\
     });\n\
   }\n\
 \n\
@@ -6336,7 +6436,70 @@ window.copy.text = (text) => {\n\
     return `<i class=\"${WEIGHTS[sp.weight]} ${esc(sp.glyph)} shrink-0 leading-none ${esc(cls + ' ' + ink)}\" aria-hidden=\"true\"></i>`;\n\
   }\n\
 \n\
-  window.RepoMark = { spec, load, of, manifest, html, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  function estateMarks() {\n\
+    const asked = new Set();\n\
+    let parents = null;\n\
+    return {\n\
+      markSvgs: {},\n\
+      repoMarkHtml(repo, o = {}) {\n\
+        const e = this.repoEntry(repo);\n\
+        if (e?.icon || e?.mark || !repo) return html(this.markFor(repo), o);\n\
+        const parent = this.satelliteParentOf(repo);\n\
+        const inner = parent ? html(this.markFor(parent), { ...o, cls: 'text-[0.6em]' })\n\
+ \n\
+ \n\
+          : '<span class=\"text-[0.55em] font-semibold leading-none after:content-[attr(data-l)]\" data-l=\"' + window.esc(this.repoShort(repo).charAt(0).toUpperCase()) + '\"></span>';\n\
+        return '<span class=\"relative inline-grid place-items-center size-[1em] shrink-0 ' + window.esc((o.cls || 'text-base') + ' ' + (o.tint || '')) + '\" aria-hidden=\"true\">'\n\
+          + '<span class=\"absolute inset-0 rounded-full border-[1.5px] border-dashed border-current opacity-70\"></span>' + inner + '</span>';\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+      satelliteParentOf(repo) {\n\
+        const S = window.__app, confs = S?.estateConfigs;\n\
+        if (!parents || parents.confs !== confs) parents = { confs, map: new Map() };\n\
+        if (parents.map.has(repo)) return parents.map.get(repo);\n\
+        const full = repo.includes('/') ? repo : (this.registry() || '').split('/')[0] + '/' + repo, name = this.repoShort(repo);\n\
+        const parent = S?.satelliteParent?.(full)?.host\n\
+          || Object.keys(confs || {}).filter(n => confs[n]?.estate === true && name.startsWith(this.repoShort(n) + '-'))\n\
+            .sort((a, b) => b.length - a.length)[0] || '';\n\
+        parents.map.set(repo, parent);\n\
+        return parent;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      markFor(repo) {\n\
+        const e = this.repoEntry(repo), s = spec(e, e?.repo || repo);\n\
+        if (!s.mark) return s;\n\
+        const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
+        if (!asked.has(key)) {\n\
+          asked.add(key);\n\
+          queueMicrotask(() => window.GH.job('Repository mark', 'draw', () => load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+        }\n\
+        return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
+      },\n\
+    };\n\
+  }\n\
+\n\
+  window.RepoMark = { spec, load, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
 })();\n\
 ",
   "lib/kits/console.js": "\n\
@@ -6784,7 +6947,7 @@ window.copy.text = (text) => {\n\
       read = read || (async (p) => (await window.gh.get(p, { quiet: true })).text);\n\
       failed = false;\n\
       const fetchText = async () => await read(MODELS);\n\
-      const text = window.__job ? window.__job('View models', { cause: 'the Data tab opened' }, fetchText) : fetchText();\n\
+      const text = window.GH.job('View models', 'the Data tab opened', fetchText);\n\
       return (loading = text.then((text) => {\n\
         const all = JSON.parse(text), out = {};\n\
         for (const id of Object.keys(all)) { const m = normModel(all[id]); if (m) out[id] = m; }\n\
@@ -11235,7 +11398,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const hasReset = filterable && c.defaultPick && c.pick !== c.defaultPick;\n\
     const head = `<div class=\"flex flex-none items-center gap-1.5 px-3 pb-1 font-medium\">`\n\
       + (c.icon ? `<i class=\"ph ${escH(c.icon)} text-base-content/60\" aria-hidden=\"true\"></i>` : '')\n\
-      + `<span>${escH(c.title || key)}</span><span class=\"font-mono text-xs font-normal tabular-nums text-base-content/50\">${items.length} ${items.length === 1 ? 'value' : 'values'} · ${total}</span>`\n\
+      + `<span>${escH(c.title || key)}</span><span class=\"font-mono text-xs font-normal tabular-nums text-base-content/50\">${window.plural(items.length, 'value')} · ${total}</span>`\n\
       + `</div>`;\n\
     const actions = filterable\n\
       ? `<div class=\"flex flex-none items-center gap-2.5 px-3 pb-1 text-xs\">`\n\
@@ -11666,7 +11829,7 @@ document.addEventListener('alpine:init', function () {\n\
     }));\n\
     return rows;\n\
   };\n\
-  const readApps = () => window.GH.once(reads, PATH, () => window.__job ? window.__job('The app switcher\\'s list', load) : load());\n\
+  const readApps = () => window.GH.once(reads, PATH, () => window.GH.job('The app switcher\\'s list', load));\n\
 \n\
  \n\
 \n\
@@ -11754,8 +11917,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       init() {\n\
         this.$root.__appSwitch = this;\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
         if (!cfg.mark) this.read();\n\
       },\n\
     };\n\
@@ -13353,11 +13515,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
-  const script = (src) => new Promise((res, rej) => {\n\
-    Object.assign(document.head.appendChild(document.createElement('script')),\n\
-      { src, onload: res, onerror: () => rej(new Error(src + ' did not load')) });\n\
-  });\n\
-\n\
  \n\
  \n\
  \n\
@@ -13372,7 +13529,7 @@ document.addEventListener('alpine:init', function () {\n\
     return () => ready ??= load().catch(e => { ready = null; throw e; });\n\
   };\n\
   const loadPdfjs = kept(async () => {\n\
-    if (!window.pdfjsLib) await script(CDN.pdfjs);\n\
+    if (!window.pdfjsLib) await window.loadAsset(CDN.pdfjs);\n\
 \n\
  \n\
  \n\
@@ -13382,7 +13539,7 @@ document.addEventListener('alpine:init', function () {\n\
   });\n\
 \n\
   const loadPdfLib = kept(async () => {\n\
-    if (!window.PDFLib) await script(CDN.pdfLib);\n\
+    if (!window.PDFLib) await window.loadAsset(CDN.pdfLib);\n\
   });\n\
 \n\
   const loadLibs = async () => { await Promise.all([loadPdfjs(), loadPdfLib()]); };\n\
@@ -14542,10 +14699,7 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
 \n\
     download(bytes, name = 'output.pdf') {\n\
-      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));\n\
-      Object.assign(document.createElement('a'), { href: url, download: name }).click();\n\
-      setTimeout(() => URL.revokeObjectURL(url), 1000);\n\
-      return url;\n\
+      window.saveFile(bytes, name, 'application/pdf');\n\
     },\n\
   };\n\
 \n\

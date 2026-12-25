@@ -238,7 +238,7 @@
             // than the paragraphs: what reading aloud leaves out.
             const cso = names.includes(`${id}.citations.standoff.json`)
               ? JSON.parse((await this.home.get(`${dir}/${id}.citations.standoff.json`)).text) : null;
-            const digest = await this.sha256(bytes);
+            const digest = await window.GH.sha256(bytes).catch(() => '');   // none off https; the byte count still checks
             const { spans, captions, stale } = this.exemplarFocus(so, text, digest, bytes.length);
             const cites = this.standoffRuns(cso, text, digest, bytes.length);
             const textAt = this.textStart(bodyAt, captions);
@@ -277,13 +277,6 @@
           fields[kv[1]] = String(v);
         }
         return { fields, bodyAt: m[0].length };
-      },
-
-      async sha256(bytes) {
-        try {
-          const d = await crypto.subtle.digest('SHA-256', bytes);
-          return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
-        } catch (_) { return ''; }   // no SubtleCrypto outside a secure context; the byte count still checks
       },
 
       // A standoff's runs by label, as spans of the index this page slices by.
@@ -925,7 +918,7 @@
           items: () => this.padItems(),
           go: (i, item) => item.go(),
           scope: () => [this.exemplarSel, this.padKind].join('|'),
-          idle: n => this.padKind === 'citations' ? `${n} citations` : `${n} ${n === 1 ? 'mark' : 'marks'}`,
+          idle: n => this.padKind === 'citations' ? `${n} citations` : window.plural(n, 'mark'),
           kinds: () => (this.exemplarOf(this.exemplarSel)?.citationSpans || []).length
             ? [{ key: 'marks', label: 'the marked passages', icon: 'ph-bookmark-simple' },
                { key: 'citations', label: 'the citations', icon: 'ph-paperclip' }] : [],

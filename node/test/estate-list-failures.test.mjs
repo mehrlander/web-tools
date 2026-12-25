@@ -19,7 +19,7 @@ Object.assign(window, { GH: gh.GH, TOKEN: 't', gh: { load: async () => {} } });
 window.__app = { REGISTRY_REPO: REG, DEFAULT_REPO: HUB, _authState: 'auth', view: 'lists', tab: 'lists', listsTab: 'to-do', hasToken: () => true,
   goListsTab(k) { this.listsTab = k; } };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/notes.js', 'lib/kits/errands.js',
-  'lib/kits/last-write.js', 'lib/kits/lists.js', 'lib/alpineComponents/lists-view.js']);
+  'lib/kits/repo-sessions-cache.js', 'lib/kits/last-write.js', 'lib/kits/lists.js', 'lib/alpineComponents/lists-view.js']);
 window.__app = Alpine.reactive(window.__app);
 const item = (id, text, more) => ({ id, text, created_at: '2026-12-01T00:00:00Z', ...more });
 const inFile = (path) => { const v = gh.files[path]; return (typeof v === 'string' ? JSON.parse(v) : v).items; };
