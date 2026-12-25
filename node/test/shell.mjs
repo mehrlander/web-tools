@@ -58,6 +58,8 @@ export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
   // pane's typed read depends on the first, the catalog's addresses on the second.
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))(win);
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
+  // The query an address carries, which the shell writes to the page's own.
+  new Function('window', 'location', 'history', readFileSync(path.join(repoRoot, 'lib/kits/url-params.js'), 'utf8'))(win, loc, hist);
   // The one way a repository's manifest is changed (kits/repo-config.js).
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-config.js'), 'utf8'))(win);
   // The assistant prefixes a pasted bare branch is recognized by, from the
@@ -79,8 +81,11 @@ export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
   // reads of whatever client the test gives it (kits/state-files.js).
   runLib(win, ...['last-write', 'user-calls', 'kept-files', 'state-files'].map((k) => 'lib/kits/' + k + '.js'));
   new Function('window', 'document', 'Alpine', 'location', 'history', '__exports',
-    shellScript(page) + '\n;__exports.app = app;__exports.gallery = gallery;__exports.readAhead = readAhead;')(
+    shellScript(page) + '\n;__exports.app = app;__exports.readAhead = readAhead;')(
     win, doc, alpine, loc, hist, exports);
+  // The page cards, as the shell mounts them (lib/alpineComponents/gallery.js).
+  new Function('window', 'document', 'Alpine', 'location', 'history', readFileSync(path.join(repoRoot, 'lib/alpineComponents/gallery.js'), 'utf8'))(
+    win, { ...doc, addEventListener: (_, start) => start() }, { ...alpine, data: (name, make) => { exports[name] = make; } }, loc, hist);
   // `fire` is the point of the recording: hand a test the same call the browser
   // would make, so a visibility change or a bfcache restore is something the
   // suite can stage rather than something only a phone can produce.

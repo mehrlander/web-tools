@@ -1,12 +1,12 @@
-// app/index.html: the Pages view and the find pill in the header, the two parts of the
-// page a reader of the catalog uses together. Their own markup and code are taken from
-// the page and mounted as it mounts them: folder chips, the filter typed in the header,
+// The Pages view (lib/alpineComponents/gallery.js) and the find pill in the header
+// (find-pill.js), which a reader of the catalog uses together. app/index.html's own
+// places for them are taken from the page: folder chips, the filter typed in the header,
 // the address they keep, the recent terms and a card's faces.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeLayout, makeWindow, readerSees, startAlpine, until } from './bootstrap.mjs';
-import { page, shellScript } from './shell.mjs';
+import { page } from './shell.mjs';
 
 const { window } = makeWindow({ url: 'https://localhost/web-tools/app/?view=pages&q=blue', html: `<!doctype html><html><body>
   <div x-data="{ view: 'pages', mapTab: '', projectTab: '', listsTab: '', programTab: '', waitingTab: '', docsTab: '', hereTab: '', stageTab: '', _bootRouted: true, pagesSeen: true }">
@@ -29,19 +29,13 @@ test.after(() => { globalThis.fetch = had; });
 const parsed = new window.DOMParser().parseFromString(page, 'text/html');
 $('header').append(document.importNode($('[x-data="findPill()"]', parsed), true));
 $('main').append(document.importNode($(`main [x-show="view==='pages'"]`, parsed), true));
-document.body.append(document.importNode($('#gallery-cards', parsed), true));
 const opened = [];
 document.addEventListener('alpine:init', () => {
-  const A = window.Alpine;
-  A.store('browser', { repo: 'mehrlander/web-tools', ref: 'main', defaultRef: 'main' });
-  const made = {};
-  // own way: makeShell runs the script on a stand-in Alpine; these two are mounted in a real one
-  new Function('window', 'document', 'Alpine', 'location', 'history', 'localStorage', '__made', shellScript() + '\n;Object.assign(__made, { gallery, findPill });')(
-    window, document, A, window.location, window.history, localStorage, made);
-  A.data('gallery', made.gallery); A.data('findPill', made.findPill);
+  window.Alpine.store('browser', { repo: 'mehrlander/web-tools', ref: 'main', defaultRef: 'main' });
   window.__app = { view: 'pages', configErr: '', hasToken: () => false, ensureBrowser: async (r) => opened.push(r), openFile: async (p) => opened.push(p) };
 });
-await startAlpine(window, ['lib/kits/csv.js', 'lib/kits/repo-address.js']);
+await startAlpine(window, ['lib/kits/url-params.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/page-thumbs.js', 'lib/alpineComponents/gallery.js', 'lib/alpineComponents/find-pill.js']);
+await until(() => $('#find-pill-box'), 'the bar');
 const view = $('main [data-find-hoist]'), pill = $('header > div'), bar = $('#find-pill-box');
 const cards = () => [...view.querySelectorAll('[data-part="item"]')].map((c) => $('[data-part="title"]', c).textContent);
 const listed = (...names) => until(() => cards().join() === names.join(), names.join() || 'no card');

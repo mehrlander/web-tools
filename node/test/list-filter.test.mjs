@@ -8,10 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, loadKit, repoRoot } from './bootstrap.mjs';
-import { lift } from './lift.mjs';
+import { makeWindow, loadKit, runLib } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -68,7 +65,10 @@ test('a short list owes no filter; a long one gets a hidden stand-in box before 
 });
 
 test("the find pill takes a long list's box where the view has none of its own", () => {
-  const findPill = new window.Function(lift(readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8'), 'findPill') + 'return findPill;')();
+  let findPill;
+  window.Alpine = { data: (_, make) => { findPill = make; } };
+  runLib(window, 'lib/alpineComponents/find-pill.js');
+  doc.dispatchEvent(new window.Event('alpine:init'));
   const { root } = list(LF.LONG), short = list(LF.LONG - 1), pill = findPill();
   pill.find();
   assert.equal(pill.has, true);

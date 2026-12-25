@@ -335,9 +335,6 @@ export function deriveComponents(root) {
     const appSrc = sources.get('app/index.html') ?? read(root, 'app/index.html');
     const SHELL_META = {
       app: { routes: ['shell'], leads: [], pages: ['web-tools:view/shell'], test: /app\/index\.html/ },
-      findPill: { routes: [], leads: [], pages: ['web-tools:view/shell'], test: /\bfindPill\b/ },
-      overview: { routes: ['landing'], leads: ['landing'], pages: ['web-tools:view/landing', 'web-tools:view/project/overview'], test: /\boverview\b/ },
-      gallery: { routes: ['pages'], leads: ['pages'], pages: ['web-tools:view/pages', 'web-tools:view/project/pages'], test: /\bgallery\b/ },
     };
     for (const name of inlineNamesOf(appSrc)) {
       const fnSrc = extractInlineFn(appSrc, name);

@@ -30222,6 +30222,319 @@ document.addEventListener('alpine:init', function () {\n\
   });\n\
 });\n\
 ",
+  "lib/alpineComponents/find-pill.js": " \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+document.addEventListener('alpine:init', () => {\n\
+  const TEMPLATE = `\n\
+\n\
+\n\
+      <button type=\"button\" @click=\"window.DeckFind?.openTop?.() || (open ? $refs.box.blur() : $refs.box.focus())\" @pointerdown=\"open && $event.preventDefault()\"\n\
+              class=\"shrink-0 flex items-center gap-1.5 h-9 px-2 rounded-lg transition-colors\"\n\
+              :class=\"q || open ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-200'\"\n\
+              :aria-label=\"'Filter: ' + (q || placeholder)\" :aria-expanded=\"open ? 'true' : 'false'\">\n\
+        <i class=\"ph ph-magnifying-glass text-lg leading-none\"></i>\n\
+        <span x-show=\"q && !open\" class=\"max-w-28 truncate font-medium\" x-text=\"q\"></span>\n\
+      </button>\n\
+      <button type=\"button\" x-show=\"!open && q\" @click=\"clear()\" aria-label=\"Clear the filter\"\n\
+              class=\"shrink-0 -ml-1 h-9 w-8 grid place-items-center rounded-lg text-primary hover:bg-base-200\">\n\
+        <i class=\"ph ph-x text-base leading-none\"></i>\n\
+      </button>\n\
+      <template x-teleport=\"#find-bar\">\n\
+        <div x-show=\"has\" class=\"grid transition-[grid-template-rows] duration-150\" :class=\"open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'\">\n\
+          <div class=\"min-h-0 overflow-hidden\">\n\
+            <div data-find-bar class=\"pointer-events-auto bg-base-100 border-b border-base-300 shadow-md px-4 pt-1 pb-2.5\n\
+                                      lg:ml-auto lg:mr-4 lg:w-[32rem] lg:px-3 lg:pt-2.5 lg:border-x lg:rounded-b-xl\">\n\
+              <label class=\"input flex items-center gap-2 w-full h-10\">\n\
+                <i class=\"ph ph-magnifying-glass text-lg text-base-content/50\"></i>\n\
+                <input x-ref=\"box\" id=\"find-pill-box\" type=\"search\" inputmode=\"search\" enterkeyhint=\"search\"\n\
+                       autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
+                       class=\"grow min-w-0 text-base [&::-webkit-search-cancel-button]:hidden\"\n\
+                       :placeholder=\"placeholder\"\n\
+                       x-model=\"q\" @input=\"push()\" @focus=\"expand()\" @blur=\"collapse()\"\n\
+                       @keydown.enter.prevent=\"enter($el)\" @keydown.escape.prevent=\"clear(); $el.blur()\">\n\
+                <i x-show=\"q && busy\" aria-hidden=\"true\" class=\"ph ph-circle-notch animate-spin shrink-0 text-base-content/50\"></i>\n\
+                <span x-show=\"q && shown\" class=\"shrink-0 text-sm tabular-nums text-base-content/50\" x-text=\"shown\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+                <button type=\"button\" x-show=\"submit\" @pointerdown.prevent @click=\"enter($refs.box)\"\n\
+                        :class=\"q.trim() ? '' : 'invisible'\" data-find-submit-button\n\
+                        class=\"shrink-0 h-8 px-2 flex items-center gap-1 rounded-md bg-primary/10 text-primary text-sm font-medium\">\n\
+                  <i class=\"ph ph-arrow-elbow-down-left text-base leading-none\"></i>Results</button>\n\
+                <button type=\"button\" x-show=\"q\" @pointerdown.prevent @click=\"clear()\" aria-label=\"Clear the filter\"\n\
+                        class=\"shrink-0 -mr-1 h-8 w-8 grid place-items-center rounded-md text-base-content/50 hover:text-base-content\">\n\
+                  <i class=\"ph ph-x-circle text-lg leading-none\"></i>\n\
+                </button>\n\
+              </label>\n\
+\n\
+\n\
+\n\
+              <div x-show=\"q && also.length\" class=\"flex items-center gap-1.5 pt-2 overflow-x-auto no-scrollbar text-sm\">\n\
+                <span class=\"shrink-0 text-base-content/50\">Also</span>\n\
+                <template x-for=\"a in also\" :key=\"a.go + ':' + a.arg\">\n\
+                  <button type=\"button\" @pointerdown.prevent @click=\"goAlso(a)\"\n\
+                          class=\"shrink-0 px-2.5 py-1 rounded-full bg-base-200 hover:text-primary tabular-nums\" x-text=\"a.text\"></button>\n\
+                </template>\n\
+              </div>\n\
+\n\
+\n\
+\n\
+              <div x-show=\"!q && recents.length\" class=\"flex items-center gap-1.5 pt-2 overflow-x-auto no-scrollbar\">\n\
+                <i class=\"ph ph-clock-counter-clockwise shrink-0 text-base-content/40\"></i>\n\
+                <template x-for=\"t in recents\" :key=\"t\">\n\
+                  <button type=\"button\" @pointerdown.prevent @click=\"q = t; push()\"\n\
+                          class=\"shrink-0 px-2.5 py-1 rounded-full bg-base-200 text-sm\" x-text=\"t\"></button>\n\
+                </template>\n\
+              </div>\n\
+            </div>\n\
+          </div>\n\
+        </div>\n\
+      </template>`;\n\
+\n\
+  Alpine.data('findPill', () => {\n\
+\n\
+ \n\
+    let box = null, list = null, scroller = null, saved = 0, watch = null, frame = 0, typed = 0;\n\
+    const seen = el => !!el && el.getClientRects().length > 0;\n\
+\n\
+ \n\
+    const viewOf = el => el.closest('[data-find-hoist]') || el.closest('main') || document.body;\n\
+ \n\
+\n\
+    const scrollerOf = el => {\n\
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement)\n\
+        if (/auto|scroll/.test(getComputedStyle(n).overflowY)) return n;\n\
+      return null;\n\
+    };\n\
+ \n\
+ \n\
+\n\
+    const row = el => {\n\
+      let n = el.parentElement;\n\
+      while (n && getComputedStyle(n).display === 'contents') n = n.parentElement;\n\
+      return n;\n\
+    };\n\
+    const live = el => {\n\
+      const lab = el.closest('label');\n\
+      return !!lab && lab.matches('[data-slot=\"frame:search\"]') && lab.style.display !== 'none' && seen(row(lab));\n\
+    };\n\
+    const scope = () => { const s = window.__app; return s ? s.view + (s.view === 'map' ? ':' + s.mapTab : '') : ''; };\n\
+    return {\n\
+      description: \"The header's filter: a pill that drives the open view's own filter box, with its count, its recent terms and the other rows it found\",\n\
+      template: TEMPLATE,\n\
+\n\
+      has: false, open: false, q: '', placeholder: 'Filter', shown: '', busy: false, also: [], recents: [], submit: '',\n\
+      init(){ window.mountTemplate(this); },\n\
+\n\
+\n\
+      resolve(){ this.$nextTick(() => [0, 250, 1000, 2500, 5000].forEach(ms => setTimeout(() => this.find(), ms))); },\n\
+ \n\
+\n\
+\n\
+      listBox(){\n\
+        const main = document.querySelector('main');\n\
+        if (!main || !window.ListFilter || window.swipeDeck?.stack?.length) return null;\n\
+        if ([...main.querySelectorAll('[data-find-input]')].some(el => seen(el) || live(el))) return null;\n\
+        return window.ListFilter.boxFor(main);\n\
+      },\n\
+      find(){\n\
+        const hit = [...document.querySelectorAll('[data-find-hoist] input[data-find-input]')]\n\
+          .find(live) || this.listBox() || null;\n\
+ \n\
+ \n\
+        this.placeholder = hit?.placeholder || 'Filter';\n\
+        if (hit === box) return;\n\
+        this.release();\n\
+ \n\
+\n\
+        if (box?.hasAttribute?.('data-list-filter')) window.ListFilter?.reset(box);\n\
+        box = hit;\n\
+        this.has = !!box;\n\
+        this.q = box ? box.value : '';\n\
+        watch?.disconnect();\n\
+        if (box) {\n\
+          watch = new MutationObserver(() => this.mark());\n\
+          watch.observe(viewOf(box), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'data-find-count', 'data-find-busy', 'data-find-noun', 'data-find-also', 'data-find-submit'] });\n\
+        }\n\
+        this.mark();\n\
+      },\n\
+\n\
+      push(){\n\
+        if (!box) return;\n\
+        box.value = this.q;\n\
+        box.dispatchEvent(new Event('input', { bubbles: true }));\n\
+        typed = Date.now();\n\
+        this.mark();\n\
+      },\n\
+      expand(){\n\
+        if (!box) return;\n\
+        this.open = true;\n\
+        this.q = box.value;\n\
+        this.placeholder = box.placeholder || this.placeholder;\n\
+        this.recents = this.loadRecents();\n\
+\n\
+ \n\
+        if (window.innerWidth >= 1024) return;\n\
+        scroller = scrollerOf(box);\n\
+        saved = scroller?.scrollTop || 0;\n\
+        this.lift();\n\
+      },\n\
+      collapse(){\n\
+        this.open = false;\n\
+        const t = this.q.trim();\n\
+        if (t) this.saveRecent(t); else this.restore();\n\
+      },\n\
+      clear(){\n\
+        this.q = '';\n\
+        this.push();\n\
+        if (!this.open) this.restore();\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+      lift(){\n\
+        requestAnimationFrame(() => {\n\
+          if (!box || !scroller) return;\n\
+          scroller.style.paddingBottom = scroller.clientHeight + 'px';\n\
+          scroller.style.overflowAnchor = 'none';\n\
+          this.align('smooth');\n\
+        });\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+      align(behavior = 'instant'){\n\
+        const anchor = this.listOf() || this.after();\n\
+        if (!anchor) return;\n\
+        const pinned = [...scroller.querySelectorAll('[class*=\"sticky\"]')]\n\
+          .filter(el => seen(el) && !el.contains(anchor) && el.parentElement.contains(anchor)\n\
+            && (el.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING)\n\
+            && getComputedStyle(el).position === 'sticky')\n\
+          .map(el => (parseFloat(getComputedStyle(el).top) || 0) + el.getBoundingClientRect().height);\n\
+ \n\
+\n\
+        const card = document.querySelector('[data-find-bar]');\n\
+        const slot = document.getElementById('find-bar');\n\
+        const bar = card && slot ? slot.getBoundingClientRect().top + card.offsetHeight - scroller.getBoundingClientRect().top : 0;\n\
+        const cover = Math.max(bar + 8, pinned.length ? Math.max(...pinned) + 8 : (parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 8));\n\
+        const top = scroller.scrollTop + anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top - cover;\n\
+        scroller.scrollTo({ top: Math.max(0, top), behavior });\n\
+      },\n\
+      restore(){\n\
+        const el = scroller;\n\
+        this.release();\n\
+        el?.scrollTo({ top: saved, behavior: 'smooth' });\n\
+      },\n\
+      release(){\n\
+        if (scroller) scroller.style.paddingBottom = scroller.style.overflowAnchor = '';\n\
+        scroller = null;\n\
+      },\n\
+\n\
+ \n\
+      listOf(){\n\
+        list = [...(box.closest('section') || viewOf(box)).querySelectorAll('[data-part=\"list\"]')]\n\
+          .find(el => seen(el) && (box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) || null;\n\
+        return list;\n\
+      },\n\
+      after(){\n\
+        for (let el = box.closest('label'); el && !el.matches('section, [data-find-hoist]'); el = el.parentElement)\n\
+          for (let n = el.nextElementSibling; n; n = n.nextElementSibling) if (seen(n)) return n;\n\
+        return null;\n\
+      },\n\
+\n\
+      mark(){\n\
+        cancelAnimationFrame(frame);\n\
+        frame = requestAnimationFrame(() => {\n\
+\n\
+ \n\
+          if (box && !this.open && box.value !== this.q) this.q = box.value;\n\
+          if (box && scroller && Date.now() - typed < 600) this.align();\n\
+          const reg = window.CSS?.highlights;\n\
+          const terms = this.q.toLowerCase().split(/\\s+/).filter(Boolean);\n\
+\n\
+\n\
+\n\
+\n\
+          const d = box?.dataset || {};\n\
+          this.shown = d.findCount === undefined || d.findCount === '' ? '' : this.phrase(+d.findCount, d.findNoun || undefined);\n\
+\n\
+          this.busy = d.findBusy !== undefined;\n\
+          let also = [];\n\
+          try { also = JSON.parse(d.findAlso || '[]'); } catch {}\n\
+          this.also = also.filter(a => a.n > 0).map(a => ({ ...a, text: this.phrase(a.n, a.noun) }));\n\
+          this.submit = d.findSubmit || '';\n\
+          if (!box || !terms.length) { reg?.delete('find-pill'); return; }\n\
+          const root = this.listOf() || box.closest('section') || viewOf(box);\n\
+          if (!reg) return;\n\
+          const ranges = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);\n\
+          for (let n = walk.nextNode(); n && ranges.length < 500; n = walk.nextNode()) {\n\
+            if (!n.data.trim() || n.parentElement?.closest('label:has(>input[data-find-input])') || !seen(n.parentElement)) continue;\n\
+            const text = n.data.toLowerCase();\n\
+            for (const t of terms)\n\
+              for (let i = text.indexOf(t); i !== -1; i = text.indexOf(t, i + t.length)) {\n\
+                const r = new Range(); r.setStart(n, i); r.setEnd(n, i + t.length); ranges.push(r);\n\
+              }\n\
+          }\n\
+          reg.set('find-pill', new Highlight(...ranges));\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      phrase(n, noun = 'match|matches'){\n\
+        return window.plural(n, ...noun.split('|'));\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+      enter(el){\n\
+        const t = this.q.trim(), go = this.submit;\n\
+        const view = t && go && box && window.Alpine?.$data(box);\n\
+        el.blur();\n\
+        if (typeof view?.[go] === 'function') view[go](t);\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      goAlso(a){\n\
+        const view = box && window.Alpine?.$data(box);\n\
+        if (typeof view?.[a.go] === 'function') view[a.go](a.arg);\n\
+        setTimeout(() => this.lift(), 250);\n\
+      },\n\
+\n\
+\n\
+      loadRecents(){\n\
+        try { return JSON.parse(localStorage.getItem('findPill:' + scope()) || '[]'); } catch { return []; }\n\
+      },\n\
+      saveRecent(t){\n\
+        const list = [t, ...this.loadRecents().filter(x => x !== t)].slice(0, 6);\n\
+        try { localStorage.setItem('findPill:' + scope(), JSON.stringify(list)); } catch {}\n\
+        this.recents = list;\n\
+      },\n\
+    };\n\
+  });\n\
+});\n\
+",
   "lib/alpineComponents/floor-anatomy.js": "\n\
  \n\
  \n\
@@ -32013,6 +32326,348 @@ function registerFloorThreads() {\n\
 if (window.Alpine && window.Alpine.data) registerFloorThreads();\n\
 else document.addEventListener('alpine:init', registerFloorThreads);\n\
 (window.__floorParts = window.__floorParts || {}).threads = true;\n\
+",
+  "lib/alpineComponents/gallery.js": "\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+document.addEventListener('alpine:init', () => {\n\
+  const WHERE = 'alpineComponents/gallery.js', DEFAULT_REPO = 'mehrlander/web-tools';\n\
+ \n\
+  const REBASE = '../pages/';\n\
+ \n\
+\n\
+  const CARDS = `<div data-pattern=\"card-grid\" data-part=\"list\">\n\
+        <template x-for=\"g in filteredGroups\" :key=\"g.label\">\n\
+          <section class=\"mb-10\">\n\
+            <h2 x-show=\"g.label\" class=\"text-base font-mono uppercase tracking-widest text-base-content/40 mb-3 flex items-center gap-2\" data-part=\"group\">\n\
+              <i class=\"ph ph-folder\"></i><span x-text=\"g.label\"></span>\n\
+              <span class=\"badge badge-ghost badge-sm\" x-text=\"g.items.length\" data-part=\"meta\"></span>\n\
+            </h2>\n\
+            <div class=\"grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3\">\n\
+              <template x-for=\"p in g.items\" :key=\"p.href\">\n\
+                <div class=\"card bg-base-100 border border-base-300 shadow-sm overflow-hidden\" data-part=\"item\">\n\
+\n\
+              <div class=\"relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden\" data-part=\"body\">\n\
+                <a :href=\"p.href\" x-show=\"p.view==='shot'\" class=\"block w-full h-full\">\n\
+                  <img :src=\"p.thumb\" :alt=\"p.label\" loading=\"lazy\"\n\
+                       class=\"w-full h-full object-cover object-top\"\n\
+                       @error=\"p.shotMissing = true; p.shotWhy = 'failed'\" x-show=\"!p.shotMissing\">\n\
+                  <div x-show=\"p.shotMissing\"\n\
+                       class=\"w-full h-full flex items-center justify-center text-base-content/30 text-base gap-1\">\n\
+                    <i class=\"ph\" :class=\"SHOT_FACE[p.shotWhy][0]\"></i><span x-text=\"SHOT_FACE[p.shotWhy][1]\"></span>\n\
+                  </div>\n\
+                </a>\n\
+                <template x-if=\"p.view==='live'\">\n\
+                  <iframe :src=\"p.live\" loading=\"lazy\"\n\
+                          sandbox=\"allow-scripts allow-same-origin allow-popups\"\n\
+                          class=\"w-full h-full bg-base-100\"></iframe>\n\
+                </template>\n\
+                <pre x-show=\"p.view==='html'\"\n\
+                     class=\"w-full h-full overflow-auto m-0 p-2 text-base leading-snug bg-base-100\"\n\
+                     x-text=\"p.source\"></pre>\n\
+\n\
+              </div>\n\
+\n\
+\n\
+\n\
+              <div class=\"card-body p-3 gap-1 bg-base-200/60\">\n\
+                <div class=\"flex items-baseline gap-2 min-w-0\">\n\
+                  <a :href=\"p.href\" class=\"font-semibold text-base hover:text-primary transition-colors truncate\"\n\
+                     x-text=\"cardName(p)\" :data-title-tip=\"cardName(p)\" data-part=\"title\"></a>\n\
+                  <span x-show=\"cardFile(p)\" class=\"font-mono text-sm text-base-content/50 truncate shrink-[4] min-w-16\"\n\
+                        x-text=\"cardFile(p)\" :data-title-tip=\"cardFile(p)\" data-part=\"meta\"></span>\n\
+                </div>\n\
+                <p x-show=\"p.note\" class=\"text-base text-base-content/60\" x-text=\"p.note\" data-part=\"summary\"></p>\n\
+                <div class=\"flex items-center gap-1 mt-auto pt-1\" data-part=\"actions\">\n\
+                  <template x-for=\"[v, icon, tip] in CARD_FACES\" :key=\"v\">\n\
+                    <button class=\"btn btn-sm btn-square text-base\" :data-title-tip=\"tip\" :aria-label=\"tip\" :aria-pressed=\"p.view===v\"\n\
+                            :class=\"p.view!==v ? 'btn-ghost text-base-content/50' : (v===p.home ? 'btn-active' : 'btn-primary')\"\n\
+                            @click=\"show(p, v)\"><i class=\"ph\" :class=\"icon\"></i></button>\n\
+                  </template>\n\
+                  <span class=\"grow\"></span>\n\
+                  <button @click=\"inspect(p)\" data-title-tip=\"Open in Files\" aria-label=\"Open in Files\"\n\
+                          class=\"btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary\">\n\
+                    <i class=\"ph ph-arrow-right\"></i></button>\n\
+                  <a :href=\"p.code\" target=\"_blank\" data-title-tip=\"Source on GitHub\" aria-label=\"Source on GitHub\"\n\
+                     class=\"btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary\">\n\
+                    <i class=\"ph ph-github-logo\"></i></a>\n\
+                </div>\n\
+              </div>\n\
+\n\
+                </div>\n\
+              </template>\n\
+            </div>\n\
+          </section>\n\
+        </template>\n\
+      </div>`;\n\
+  const FRAMED = `\n\
+      <div x-show=\"!loaded && !err\" class=\"flex justify-center py-20\">\n\
+        <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
+      </div>\n\
+      <p x-show=\"err\" class=\"text-error text-base\" x-text=\"err\"></p>\n\
+      <template x-if=\"loaded\">\n\
+      <div>\n\
+        <div class=\"flex items-center gap-3 mb-8\">\n\
+\n\
+          <div class=\"flex grow min-w-0 items-center gap-1.5 sm:flex-wrap max-sm:overflow-x-auto max-sm:pr-6 no-scrollbar max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]\"\n\
+               data-slot=\"frame:count-chips\">\n\
+          <template x-for=\"c in chips\" :key=\"c.key\">\n\
+            <button class=\"btn font-mono shrink-0\"\n\
+                    :class=\"filter===c.key ? 'btn-primary' : 'btn-ghost text-base-content/60'\"\n\
+                    @click=\"filter=c.key\">\n\
+              <span><span class=\"opacity-80 font-normal\" x-text=\"c.pre\"></span><span x-text=\"c.seg\"></span></span>\n\
+              <span class=\"opacity-80 font-normal\" x-text=\"c.count\"></span>\n\
+            </button>\n\
+          </template>\n\
+          </div>\n\
+          <label class=\"input input-bordered flex shrink-0 items-center gap-1.5 w-48\" data-slot=\"frame:search\">\n\
+            <i class=\"ph ph-magnifying-glass opacity-50\"></i>\n\
+\n\
+\n\
+\n\
+            <input type=\"search\" x-model.debounce=\"q\" placeholder=\"Pages by name, title or note\" data-find-input data-find-noun=\"page\" :data-find-count=\"filteredGroups.reduce((n, g) => n + g.items.length, 0)\" class=\"grow min-w-0\">\n\
+          </label>\n\
+        </div>\n\
+\n\
+        <p x-show=\"!filteredGroups.length\" class=\"text-base-content/40 text-base\">\n\
+          No pages match<span x-show=\"q\"> “<span x-text=\"q\"></span>”</span>.\n\
+        </p>\n\
+\n\
+        ${CARDS}\n\
+      </div>\n\
+      </template>`;\n\
+  const PLAIN = `\n\
+      <div x-show=\"!loaded && !err\" class=\"flex justify-center py-20\">\n\
+        <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
+      </div>\n\
+      <p x-show=\"err\" class=\"text-error text-base py-8\" x-text=\"err\"></p>\n\
+      <p x-show=\"loaded && !filteredGroups.length\" class=\"text-base-content/40 italic text-base py-8\">\n\
+        No pages found in this repository.\n\
+      </p>\n\
+      ${CARDS}`;\n\
+\n\
+  Alpine.data('gallery', ({ framed = true } = {}) => ({\n\
+    description: \"A repository's pages as cards, each with its screenshot, its live page or its source: the hub's catalog, or the pages a manifest declares\",\n\
+    template: framed ? FRAMED : PLAIN,\n\
+    loaded: false,\n\
+    err: '',\n\
+    _loadKey: null,\n\
+    filter: framed ? 'main' : 'all',\n\
+    q: '',\n\
+    groups: [],\n\
+\n\
+\n\
+ \n\
+    subject(){\n\
+      const s = Alpine.store('browser'), repo = s.repo || DEFAULT_REPO;\n\
+      return repo === DEFAULT_REPO ? repo : JSON.stringify([repo, s.ref, window.__app.configAt === repo + '@' + s.ref && (s.config?.pages || [])]);\n\
+    },\n\
+    async init(){\n\
+      window.mountTemplate(this);\n\
+      this.$watch(() => this.subject(), () => this.load());\n\
+      if (framed) this.declare();\n\
+      await this.load();\n\
+      if (!framed) return;\n\
+      const p = new URLSearchParams(location.search);\n\
+      const f = p.get('filter');\n\
+      if (f && (f === 'all' || this.groups.some(g => g.top === f))) this.filter = f;\n\
+      this.q = p.get('q') || '';\n\
+      this.$watch(() => window.__app.view === 'pages' && this.filter + '\\n' + this.q, (shown) => { if (shown) this.syncUrl(); });\n\
+    },\n\
+\n\
+    async load(){\n\
+      const s = Alpine.store('browser'), repo = s.repo || DEFAULT_REPO, key = this.subject();\n\
+      if (this._loadKey === key) return;\n\
+      this._loadKey = key;\n\
+      this.loaded = false; this.err = '';\n\
+      if (repo === DEFAULT_REPO){\n\
+        let rows;\n\
+        try {\n\
+          rows = await window.GH.job('Pages: the catalog', 'arrival', async () => {\n\
+            const r = await fetch('../pages/pages.csv');\n\
+            if (!r.ok) throw new Error('pages.csv answered ' + r.status);\n\
+            return window.Csv.rows(await r.text());\n\
+          });\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: WHERE, why: 'The Pages view lists nothing' });\n\
+          if (this._loadKey === key) { this._loadKey = null; this.err = 'The page catalog did not read: ' + (e?.message || e); }\n\
+          return;\n\
+        }\n\
+        if (this._loadKey !== key) return;\n\
+        const byGroup = new Map();\n\
+        for (const p of rows){\n\
+          const g = byGroup.get(p.group) ?? { label: p.group, top: p.top, items: [] };\n\
+          byGroup.set(p.group, g);\n\
+          g.items.push({ ...p, href: REBASE + p.href, thumb: '', shot: p.thumb, live: REBASE + p.href + '?use=main',\n\
+            repo, path: null, view: 'shot', home: 'shot', source: '', shotMissing: true, shotWhy: 'loading' });\n\
+        }\n\
+        this.groups = [...byGroup.values()];\n\
+        this.loadThumbs(this.groups.flatMap(g => g.items));\n\
+      } else {\n\
+        this.err = window.__app.configErr;\n\
+        if (this.err || window.__app.configAt !== repo + '@' + s.ref) { this.groups = []; return; }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+        const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';\n\
+        const declared = (Array.isArray(s.config?.pages) ? s.config.pages : []).filter(p => p && p.path)\n\
+          .map((p, idx) => ({ p, idx }))\n\
+          .sort((a, b) => (\n\
+            (Number.isFinite(a.p.order) ? a.p.order : 0) -\n\
+            (Number.isFinite(b.p.order) ? b.p.order : 0)\n\
+          ) || (a.idx - b.idx))\n\
+          .map(x => x.p);\n\
+ \n\
+ \n\
+        const landings = new Set((window.__app?.repoProjects(repo) || [])\n\
+          .filter(pr => pr.landing).map(pr => {\n\
+            const t = window.RepoAddress.from(pr.landing, repo, '');\n\
+            return t.repo + ':' + t.path;\n\
+          }));\n\
+        const items = declared.map(p => {\n\
+          const t = window.RepoAddress.from(p.path, repo, declRef);\n\
+          const q = typeof p.query === 'string' ? p.query.replace(/^\\?/, '') : '';\n\
+          const url = window.RepoAddress.toss(t, q);\n\
+          const blobRef = t.ref || (t.repo === repo ? (s.defaultRef || 'main') : 'main');\n\
+          const app = landings.has(t.repo + ':' + t.path);\n\
+          return {\n\
+            href: url, live: url, thumb: '',\n\
+            label: p.title || t.path.split('/').pop(),\n\
+            title: p.title || '', note: p.note || '',\n\
+            code: window.RepoAddress.github.blob(t.repo, blobRef, t.path),\n\
+            repo: t.repo, ref: t.ref, path: t.path, query: q,\n\
+            view: app ? 'shot' : 'live', home: app ? 'shot' : 'live', source: '', shotMissing: app, shotWhy: 'loading',\n\
+          };\n\
+        });\n\
+\n\
+        this.groups = [{ label: '', top: 'main', items }];\n\
+        this.loadThumbs(this.groups[0].items);\n\
+      }\n\
+      this.loaded = true;\n\
+    },\n\
+\n\
+\n\
+\n\
+ \n\
+    async loadThumbs(items){\n\
+      const shell = window.__app;\n\
+      if (!shell?.hasToken?.() || !window.GH) { for (const it of items) it.shotWhy = 'token'; return; }\n\
+\n\
+\n\
+      window.PageThumbs.whenShown(this.$el, () => window.GH.job('Page screenshots', 'arrival', () => Promise.all(items.map(async it => {\n\
+        try {\n\
+          const url = await window.PageThumbs.src(it.shot || window.PageThumbs.pathOf(it.repo, it.path, it.query));\n\
+          if (!url) { it.shotWhy = 'none'; return; }\n\
+          it.thumb = url; it.home = 'shot'; it.shotMissing = false;\n\
+          if (!it.picked) it.view = 'shot';\n\
+        } catch (e) { it.shotWhy = 'failed'; window.__note?.(e, { where: WHERE, why: 'A page card has no screenshot' }); }\n\
+      }))));\n\
+    },\n\
+\n\
+    syncUrl(){\n\
+      const p = new URLSearchParams(location.search);\n\
+      if (this.filter === 'main') p.delete('filter'); else p.set('filter', this.filter);\n\
+      if (this.q.trim()) p.set('q', this.q.trim()); else p.delete('q');\n\
+      window.UrlParams.restamp(p);\n\
+    },\n\
+\n\
+    get chips(){\n\
+      const tops = [...new Set(this.groups.map(g => g.top))].filter(t => t !== 'main');\n\
+      const outside = t => t === 'kit-demos' || t === 'skill-demos';\n\
+      tops.sort((a, b) => outside(a) - outside(b) || a.localeCompare(b));\n\
+      const countTop = t => this.groups.filter(g => g.top === t).reduce((n, g) => n + g.items.length, 0);\n\
+      const all = this.groups.reduce((n, g) => n + g.items.length, 0);\n\
+      const path = t => t === 'kit-demos' ? ['lib/', 'kits/demos/']\n\
+        : t === 'skill-demos' ? ['skills/', '*/demo.html'] : ['pages/', t + '/'];\n\
+      return [\n\
+        { key: 'all',  pre: '', seg: 'All',    count: all },\n\
+ \n\
+\n\
+        { key: 'main', pre: 'pages/', seg: '*.html', count: countTop('main') },\n\
+        ...tops.map(t => ({ key: t, pre: path(t)[0], seg: path(t)[1], count: countTop(t) })),\n\
+      ];\n\
+    },\n\
+    get visibleGroups(){\n\
+      if (this.filter === 'all') return this.groups.filter(g => g.items.length);\n\
+      return this.groups.filter(g => g.top === this.filter && g.items.length);\n\
+    },\n\
+    get filteredGroups(){\n\
+      const hit = window.hasWords(this.q);\n\
+      return this.visibleGroups\n\
+        .map(g => ({ ...g, items: g.items.filter(p => hit(p.label, p.title, p.note)) }))\n\
+        .filter(g => g.items.length);\n\
+    },\n\
+    CARD_FACES: [['shot', 'ph-image', 'Screenshot'], ['live', 'ph-play', 'Live preview'], ['html', 'ph-code', 'HTML source']],\n\
+\n\
+    SHOT_FACE: {\n\
+      loading: ['ph-circle-notch animate-spin', 'Loading screenshot'],\n\
+      token: ['ph-key', 'Screenshots need a token'],\n\
+      failed: ['ph-warning-circle', 'Screenshot could not be read'],\n\
+      none: ['ph-image-broken', 'No screenshot taken'],\n\
+    },\n\
+ \n\
+ \n\
+    cardName(p){ return p.title || p.label; },\n\
+    cardFile(p){\n\
+      const file = String(p.path || p.href || '').split(/[?#]/)[0].split('/').pop().replace(/\\.html$/, '');\n\
+      const flat = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '');\n\
+      return flat(file) === flat(this.cardName(p)) ? '' : file;\n\
+    },\n\
+    async show(p, v){\n\
+      p.view = v; p.picked = true;\n\
+      if (v !== 'html' || p.sourceRead) return;\n\
+      p.source = 'Loading…';\n\
+      try {\n\
+        p.source = await window.GH.job('Page source', 'tap', async () => {\n\
+ \n\
+ \n\
+          if (p.path) {\n\
+            const s = Alpine.store('browser');\n\
+            const g = (p.repo === s.repo && (!p.ref || p.ref === s.ref))\n\
+              ? s.gh : new window.GH({ token: window.TOKEN, repo: p.repo, ...(p.ref ? { ref: p.ref } : {}) });\n\
+            return (await g.get(p.path)).text;\n\
+          }\n\
+          const r = await fetch(p.href);\n\
+          if (!r.ok) throw new Error('the page answered ' + r.status);\n\
+          return r.text();\n\
+        });\n\
+        p.sourceRead = true;\n\
+      } catch (e) { p.source = '// The source did not read: ' + (e?.message || e); }\n\
+    },\n\
+ \n\
+\n\
+    async inspect(p){\n\
+      const path = p.path || p.code?.split('/blob/main/')[1];\n\
+      if (!path) return;\n\
+      await window.__app.ensureBrowser(p.repo);\n\
+      await window.__app.openFile(path);\n\
+    },\n\
+\n\
+ \n\
+ \n\
+    declare(){\n\
+      window.ViewDeclarations?.declare?.('pages', { model: {}\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ });\n\
+    },\n\
+  }));\n\
+});\n\
 ",
   "lib/alpineComponents/held-doc.js": " \n\
 \n\
@@ -171504,6 +172159,8 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
 (() => {\n\
@@ -171616,7 +172273,15 @@ window.StageTransform = {\n\
     return q ? clean(q) : '';\n\
   };\n\
 \n\
-  window.UrlParams = { get, first, source, withKey, subject };\n\
+ \n\
+\n\
+  const text = (params) => {\n\
+    const q = String(params).replace(/%2F/gi, '/').replace(/%40/g, '@').replace(/%3A/gi, ':');\n\
+    return q ? '?' + q : '';\n\
+  };\n\
+  const restamp = (params) => { try { history.replaceState(history.state, '', location.pathname + text(params) + location.hash); } catch {} };\n\
+\n\
+  window.UrlParams = { get, first, source, withKey, subject, text, restamp };\n\
 })();\n\
 ",
   "lib/kits/usage-chart.js": " \n\
@@ -180739,7 +181404,9 @@ const __DEFER = {
   "lib/alpineComponents/estate.js": [[],["estate"]],
   "lib/alpineComponents/file-browser.js": [[],["fileBrowser"]],
   "lib/alpineComponents/file-review.js": [[],["fileReview"]],
+  "lib/alpineComponents/find-pill.js": [[],["findPill"]],
   "lib/alpineComponents/floor-anatomy.js": [[],["floorAnatomy"]],
+  "lib/alpineComponents/gallery.js": [[],["gallery"]],
   "lib/alpineComponents/held-doc.js": [["HeldDoc"],["heldDoc"]],
   "lib/alpineComponents/here-view.js": [[],["hereView"]],
   "lib/alpineComponents/idea-board.js": [["IdeaBoard"],["ideaBoard"]],
@@ -180903,7 +181570,9 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/fab.js");
   await window.gh.load("alpineComponents/file-browser.js");
   await window.gh.load("alpineComponents/file-review.js");
+  await window.gh.load("alpineComponents/find-pill.js");
   await window.gh.load("alpineComponents/floor-anatomy.js");
+  await window.gh.load("alpineComponents/gallery.js");
   await window.gh.load("alpineComponents/held-doc.js");
   await window.gh.load("alpineComponents/here-view.js");
   await window.gh.load("alpineComponents/idea-board.js");

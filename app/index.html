@@ -486,12 +486,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
       </div>
 
-      <!-- The find pill (findPill). A view marked data-find-hoist hides its own filter
-           box and this drives it: a magnifier, or the term as a chip once one is set,
-           that opens a bar over the top of the view (#find-bar, teleported there
-           because this row cannot hold it). The input is laid out even while the bar is
-           shut, at no height, because iOS raises the keyboard only for a focus made
-           inside the tap. -->
       <!-- The floor panel's New page: how many of its rows are not yet marked reviewed.
            The slot is held while there are none, so the nav keeps one width. -->
       <button type="button" @click="newOpen()" data-at="new-list"
@@ -503,73 +497,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         <i class="ph ph-sparkle text-lg leading-none"></i>
         <span class="text-sm font-medium tabular-nums min-w-[1ch]" x-text="unread"></span>
       </button>
-      <div x-data="findPill()" x-effect="view; mapTab; projectTab; listsTab; programTab; waitingTab; docsTab; hereTab; stageTab; resolve()" x-show="has" class="contents">
-        <!-- Over a deck the tap opens the deck's find (kits/deck-find.js),
-             since the view's filter would narrow a list the deck covers. -->
-        <button type="button" @click="window.DeckFind?.openTop?.() || (open ? $refs.box.blur() : $refs.box.focus())" @pointerdown="open && $event.preventDefault()"
-                class="shrink-0 flex items-center gap-1.5 h-9 px-2 rounded-lg transition-colors"
-                :class="q || open ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-200'"
-                :aria-label="'Filter: ' + (q || placeholder)" :aria-expanded="open ? 'true' : 'false'">
-          <i class="ph ph-magnifying-glass text-lg leading-none"></i>
-          <span x-show="q && !open" class="max-w-28 truncate font-medium" x-text="q"></span>
-        </button>
-        <button type="button" x-show="!open && q" @click="clear()" aria-label="Clear the filter"
-                class="shrink-0 -ml-1 h-9 w-8 grid place-items-center rounded-lg text-primary hover:bg-base-200">
-          <i class="ph ph-x text-base leading-none"></i>
-        </button>
-        <template x-teleport="#find-bar">
-          <div x-show="has" class="grid transition-[grid-template-rows] duration-150" :class="open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'">
-            <div class="min-h-0 overflow-hidden">
-              <div data-find-bar class="pointer-events-auto bg-base-100 border-b border-base-300 shadow-md px-4 pt-1 pb-2.5
-                                        lg:ml-auto lg:mr-4 lg:w-[32rem] lg:px-3 lg:pt-2.5 lg:border-x lg:rounded-b-xl">
-                <label class="input flex items-center gap-2 w-full h-10">
-                  <i class="ph ph-magnifying-glass text-lg text-base-content/50"></i>
-                  <input x-ref="box" id="find-pill-box" type="search" inputmode="search" enterkeyhint="search"
-                         autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-                         class="grow min-w-0 text-base [&::-webkit-search-cancel-button]:hidden"
-                         :placeholder="placeholder"
-                         x-model="q" @input="push()" @focus="expand()" @blur="collapse()"
-                         @keydown.enter.prevent="enter($el)" @keydown.escape.prevent="clear(); $el.blur()">
-                  <i x-show="q && busy" aria-hidden="true" class="ph ph-circle-notch animate-spin shrink-0 text-base-content/50"></i>
-                  <span x-show="q && shown" class="shrink-0 text-sm tabular-nums text-base-content/50" x-text="shown"></span>
-                  <!-- Where a view's box declares a results page for its term
-                       (data-find-submit), Enter opens it, and this is the same
-                       act for a pointer. Its place is held while there is no
-                       term, so the count beside it does not move. -->
-                  <button type="button" x-show="submit" @pointerdown.prevent @click="enter($refs.box)"
-                          :class="q.trim() ? '' : 'invisible'" data-find-submit-button
-                          class="shrink-0 h-8 px-2 flex items-center gap-1 rounded-md bg-primary/10 text-primary text-sm font-medium">
-                    <i class="ph ph-arrow-elbow-down-left text-base leading-none"></i>Results</button>
-                  <button type="button" x-show="q" @pointerdown.prevent @click="clear()" aria-label="Clear the filter"
-                          class="shrink-0 -mr-1 h-8 w-8 grid place-items-center rounded-md text-base-content/50 hover:text-base-content">
-                    <i class="ph ph-x-circle text-lg leading-none"></i>
-                  </button>
-                </label>
-                <!-- Where else the word landed, when a view's one query runs
-                     over several kinds of row (Activity's four panes): each a
-                     count that opens its pane in a tap. -->
-                <div x-show="q && also.length" class="flex items-center gap-1.5 pt-2 overflow-x-auto no-scrollbar text-sm">
-                  <span class="shrink-0 text-base-content/50">Also</span>
-                  <template x-for="a in also" :key="a.go + ':' + a.arg">
-                    <button type="button" @pointerdown.prevent @click="goAlso(a)"
-                            class="shrink-0 px-2.5 py-1 rounded-full bg-base-200 hover:text-primary tabular-nums" x-text="a.text"></button>
-                  </template>
-                </div>
-                <!-- Recent terms, only while the bar is open and empty. The bar
-                     lies over the view, so the row lengthens it without moving
-                     anything, and it goes the moment a key lands. -->
-                <div x-show="!q && recents.length" class="flex items-center gap-1.5 pt-2 overflow-x-auto no-scrollbar">
-                  <i class="ph ph-clock-counter-clockwise shrink-0 text-base-content/40"></i>
-                  <template x-for="t in recents" :key="t">
-                    <button type="button" @pointerdown.prevent @click="q = t; push()"
-                            class="shrink-0 px-2.5 py-1 rounded-full bg-base-200 text-sm" x-text="t"></button>
-                  </template>
-                </div>
-              </div>
-            </div>
-          </div>
-        </template>
-      </div>
+      <!-- The find pill (lib/alpineComponents/find-pill.js), which looks for the open
+           view's box again as what is open changes. Its bar opens in #find-bar. -->
+      <div x-data="findPill()" x-effect="view; mapTab; projectTab; listsTab; programTab; waitingTab; docsTab; hereTab; stageTab; resolve()" x-show="has" class="contents"></div>
 
       <!-- Which ref THIS PAGE is running at (ref-switch.js), last in the row behind a
            hairline. Not the Files view's ref picker, which chooses the ref of the
@@ -1105,43 +1035,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <div class="!max-w-none px-6 py-8">
 
         <template x-if="pagesSeen">
-          <div x-data="gallery()">
-            <div x-show="!loaded && !err" class="flex justify-center py-20">
-              <span class="loading loading-dots loading-md opacity-30"></span>
-            </div>
-            <p x-show="err" class="text-error text-base" x-text="err"></p>
-            <template x-if="loaded">
-            <div>
-              <div class="flex items-center gap-3 mb-8">
-                <!-- One line that scrolls sideways on a phone, wrapping above it. -->
-                <div class="flex grow min-w-0 items-center gap-1.5 sm:flex-wrap max-sm:overflow-x-auto max-sm:pr-6 no-scrollbar max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]"
-                     data-slot="frame:count-chips">
-                <template x-for="c in chips" :key="c.key">
-                  <button class="btn font-mono shrink-0"
-                          :class="filter===c.key ? 'btn-primary' : 'btn-ghost text-base-content/60'"
-                          @click="filter=c.key">
-                    <span><span class="opacity-80 font-normal" x-text="c.pre"></span><span x-text="c.seg"></span></span>
-                    <span class="opacity-80 font-normal" x-text="c.count"></span>
-                  </button>
-                </template>
-                </div>
-                <label class="input input-bordered flex shrink-0 items-center gap-1.5 w-48" data-slot="frame:search">
-                  <i class="ph ph-magnifying-glass opacity-50"></i>
-                  <!-- data-find-input: the Pages view's own filter, so a bare
-                       keystroke narrows this list instead of opening the
-                       sidebar finder (wireAppTypeahead). -->
-                  <input type="search" x-model.debounce="q" placeholder="Pages by name, title or note" data-find-input data-find-noun="page" :data-find-count="filteredGroups.reduce((n, g) => n + g.items.length, 0)" class="grow min-w-0">
-                </label>
-              </div>
-
-              <p x-show="!filteredGroups.length" class="text-base-content/40 text-base">
-                No pages match<span x-show="q"> “<span x-text="q"></span>”</span>.
-              </p>
-
-              <div data-pattern="card-grid" data-part="list" x-init="drawCards($el)"></div>
-            </div>
-            </template>
-          </div>
+          <div x-data="gallery()"></div>
         </template>
 
       </div>
@@ -1275,16 +1169,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           <!-- Pages: gallery component -->
           <div x-show="landingPane==='pages'" x-effect="if (_bootRouted && view==='landing' && landingPane==='pages') landingPagesSeen = true">
             <template x-if="landingPagesSeen">
-            <div x-data="gallery({ framed: false })">
-              <div x-show="!loaded && !err" class="flex justify-center py-20">
-                <span class="loading loading-dots loading-md opacity-30"></span>
-              </div>
-              <p x-show="err" class="text-error text-base py-8" x-text="err"></p>
-              <p x-show="loaded && !filteredGroups.length" class="text-base-content/40 italic text-base py-8">
-                No pages found in this repository.
-              </p>
-              <div data-pattern="card-grid" data-part="list" x-init="drawCards($el)"></div>
-            </div>
+            <div x-data="gallery({ framed: false })"></div>
             </template>
           </div>
 
@@ -1724,75 +1609,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
   <div x-data="repoMenu()" @repo-menu-done="repoMenuAt = null"></div>
 </div>
 
-<!-- The page cards a gallery draws (drawCards), for the Pages view and a
-     repository's Pages tab. data-pattern on the element they go into and
-     data-part here name a Card grid's parts (data/ui-units/codebook.md); nothing
-     at runtime reads them. -->
-<template id="gallery-cards">
-  <template x-for="g in filteredGroups" :key="g.label">
-    <section class="mb-10">
-      <h2 x-show="g.label" class="text-base font-mono uppercase tracking-widest text-base-content/40 mb-3 flex items-center gap-2" data-part="group">
-        <i class="ph ph-folder"></i><span x-text="g.label"></span>
-        <span class="badge badge-ghost badge-sm" x-text="g.items.length" data-part="meta"></span>
-      </h2>
-      <div class="grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3">
-        <template x-for="p in g.items" :key="p.href">
-          <div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden" data-part="item">
-
-        <div class="relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden" data-part="body">
-          <a :href="p.href" x-show="p.view==='shot'" class="block w-full h-full">
-            <img :src="p.thumb" :alt="p.label" loading="lazy"
-                 class="w-full h-full object-cover object-top"
-                 @error="p.shotMissing = true; p.shotWhy = 'failed'" x-show="!p.shotMissing">
-            <div x-show="p.shotMissing"
-                 class="w-full h-full flex items-center justify-center text-base-content/30 text-base gap-1">
-              <i class="ph" :class="SHOT_FACE[p.shotWhy][0]"></i><span x-text="SHOT_FACE[p.shotWhy][1]"></span>
-            </div>
-          </a>
-          <template x-if="p.view==='live'">
-            <iframe :src="p.live" loading="lazy"
-                    sandbox="allow-scripts allow-same-origin allow-popups"
-                    class="w-full h-full bg-base-100"></iframe>
-          </template>
-          <pre x-show="p.view==='html'"
-               class="w-full h-full overflow-auto m-0 p-2 text-base leading-snug bg-base-100"
-               x-text="p.source"></pre>
-
-        </div>
-
-        <!-- Tinted, so the footer reads as the card's own rather
-             than as page under the shot. -->
-        <div class="card-body p-3 gap-1 bg-base-200/60">
-          <div class="flex items-baseline gap-2 min-w-0">
-            <a :href="p.href" class="font-semibold text-base hover:text-primary transition-colors truncate"
-               x-text="cardName(p)" :data-title-tip="cardName(p)" data-part="title"></a>
-            <span x-show="cardFile(p)" class="font-mono text-sm text-base-content/50 truncate shrink-[4] min-w-16"
-                  x-text="cardFile(p)" :data-title-tip="cardFile(p)" data-part="meta"></span>
-          </div>
-          <p x-show="p.note" class="text-base text-base-content/60" x-text="p.note" data-part="summary"></p>
-          <div class="flex items-center gap-1 mt-auto pt-1" data-part="actions">
-            <template x-for="[v, icon, tip] in CARD_FACES" :key="v">
-              <button class="btn btn-sm btn-square text-base" :data-title-tip="tip" :aria-label="tip" :aria-pressed="p.view===v"
-                      :class="p.view!==v ? 'btn-ghost text-base-content/50' : (v===p.home ? 'btn-active' : 'btn-primary')"
-                      @click="show(p, v)"><i class="ph" :class="icon"></i></button>
-            </template>
-            <span class="grow"></span>
-            <button @click="inspect(p)" data-title-tip="Open in Files" aria-label="Open in Files"
-                    class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
-              <i class="ph ph-arrow-right"></i></button>
-            <a :href="p.code" target="_blank" data-title-tip="Source on GitHub" aria-label="Source on GitHub"
-               class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
-              <i class="ph ph-github-logo"></i></a>
-          </div>
-        </div>
-
-          </div>
-        </template>
-      </div>
-    </section>
-  </template>
-</template>
-
 <!-- Toolbox: page actions, zip/offline export, component/script/console tabs.
      dist/web-tools.js's self-boot already runs fab.js (Alpine.data('fab', …)
      registered before Alpine starts), so this is only a mount point. -->
@@ -2000,19 +1816,11 @@ const framedWindow = () => { try { return !!window.top && window.self !== window
 const SESSION_TAB_ITEM = ['repos', 'compactions'];
 const sessionOf = p => (viewOf(p) === 'sessions' && !SESSION_TAB_ITEM.includes(sessionTabOf(p)) && p.get('item')) || p.get('session') || '';
 
-// Parameters as an address's query, '' for none. `/`, `@` and `:` are legal there
-// and are this app's own separators, so they stay plain: ?app=drs@claude/x.
-const queryText = p => {
-  const q = String(p).replace(/%2F/gi, '/').replace(/%40/g, '@').replace(/%3A/gi, ':');
-  return q ? '?' + q : '';
-};
 // The data of the component a name mounts, null before it is.
 const dataOf = name => {
   const el = document.querySelector('[x-data^="' + name + '"]');
   return el?._x_dataStack ? Alpine.$data(el) : null;
 };
-// The same page at another query, on the history entry the reader is on.
-const rewriteQuery = p => { try { history.replaceState(history.state, '', location.pathname + queryText(p) + location.hash); } catch {} };
 
 // The views of one repository. Every other is the estate's, beside its sidebar.
 const REPO_VIEWS = ['landing', 'pages', 'atlas', 'files', 'project', 'config'];
@@ -2093,7 +1901,7 @@ const DECLARED = new WeakMap();
 // themselves from the address.
 function searchViewRedirect(){
   const p = new URLSearchParams(location.search);
-  if (window.SearchGroups?.fromSearchView(p)) rewriteQuery(p);
+  if (window.SearchGroups?.fromSearchView(p)) window.UrlParams.restamp(p);
 }
 function app(){ searchViewRedirect(); return {
   description: 'Web Tools shell: per-repo views (landing, files, atlas, branches, config) over the estate dashboard',
@@ -4766,7 +4574,7 @@ function app(){ searchViewRedirect(); return {
     // Search or Finds page now (SearchGroups.fromSearchView): rewritten in
     // place, so the view it still names (a file, a session, or none) opens
     // here and the floor's keys ride on for readFloorParams.
-    if (window.SearchGroups?.fromSearchView(p)) rewriteQuery(p);
+    if (window.SearchGroups?.fromSearchView(p)) window.UrlParams.restamp(p);
     // ?dock=front was the Front dock until 2026-12-17, when its body retired
     // for the Sessions view's Gemini tab (the owner, 2026-12-17: "we can
     // retire the dock version"): read as that tab, the dock's keys dropped,
@@ -4774,7 +4582,7 @@ function app(){ searchViewRedirect(); return {
     if (p.get('dock') === 'front') {
       for (const k of ['dock', 'dockpct', 'dockat']) p.delete(k);
       p.set('view', 'sessions'); p.set('tab', 'gemini');
-      rewriteQuery(p);
+      window.UrlParams.restamp(p);
     }
     const viewOn = this.appQueryOn(new URLSearchParams(location.search));
     // `app` joins the gate because it is a route key that names no repo and no
@@ -5008,7 +4816,7 @@ function app(){ searchViewRedirect(); return {
   syncUrl({ replace = false } = {}){
     if (this._bootRouting) return;
     this.dropDecksOnNav();
-    const qs = queryText(this.deepLinkParams(new URLSearchParams(location.search)));
+    const qs = window.UrlParams.text(this.deepLinkParams(new URLSearchParams(location.search)));
     // The fragment is carried through untouched unless a caller has just asked
     // for a different one (goAppView, whose view owns its fragment). One shot:
     // cleared on read, so every other caller keeps the carry-through that has
@@ -6626,17 +6434,6 @@ function app(){ searchViewRedirect(); return {
         },
       ],
     } /* /view-model */ });
-    window.ViewDeclarations?.declare?.('pages', { model: /* view-model */ {
-      shape: 'collection', row: 'One page in a repository\'s page catalog.',
-      key: 'the page address (href): the page path for the hub; the target repository, ref, path and query for any other repository',
-      sources: [
-        { source: 'mehrlander/web-tools:pages/pages.csv', kind: 'file', role: 'base', note: 'when the repository in view is the hub; fetched from the deployed site as ../pages/pages.csv, not through the GitHub API' },
-        { source: '{repo}:.web-tools.json', kind: 'file', role: 'base', note: 'its pages entries, when the repository in view is not the hub' },
-        { source: 'GET /repos/mehrlander/web-tools-private/git/trees/main:thumbs?recursive=1', kind: 'endpoint', role: 'joined', on: 'the thumbs/ path: the thumb column for the hub, else built from target repository, path and query', note: 'gives the blob sha of each cached screenshot; read only with a token' },
-        { source: 'GET /repos/mehrlander/web-tools-private/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: 'the blob sha of the thumbs/ path', cache: 'indexedDB:web-tools-thumbs/png', note: 'the screenshot bytes' },
-        { source: '{target repo}:{page path}', kind: 'file', role: 'joined', on: 'the target repository, ref and path', note: 'the page drawn live on its card when it has no cached screenshot and is not a project landing; repositories other than the hub' },
-      ],
-    } /* /view-model */ });
     window.ViewDeclarations?.declare?.('files', { model: /* view-model */ {
       shape: 'collection', row: 'One folder or file in the folder shown.',
       key: 'the path inside the repository',
@@ -7598,7 +7395,7 @@ function app(){ searchViewRedirect(); return {
     return p;
   },
   _dockStamp(){
-    rewriteQuery(this.dockParams(new URLSearchParams(location.search)));
+    window.UrlParams.restamp(this.dockParams(new URLSearchParams(location.search)));
   },
   // Read with ?header= and ?sidebar=, from location.search, so a dock beside
   // the estate's landing (an address naming no view) still restores.
@@ -7671,7 +7468,7 @@ function app(){ searchViewRedirect(); return {
       this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.matter ? { matter: spec.matter } : {}), ...(spec.search ? { search: spec.search } : {}) };
       const p = new URLSearchParams(location.search);
       p.delete('floor.at'); p.delete('floor.find');
-      rewriteQuery(p);
+      window.UrlParams.restamp(p);
     }
     this.floorMoved();
   },
@@ -7686,7 +7483,7 @@ function app(){ searchViewRedirect(); return {
     const was = this.floorSpec;
     if (was.tab === next.tab && was.session === next.session && (was.matter || '') === matter && JSON.stringify(was.search || null) === JSON.stringify(next.search || null)) return;
     this.floorSpec = next;
-    rewriteQuery(this.floorParams(new URLSearchParams(location.search)));
+    window.UrlParams.restamp(this.floorParams(new URLSearchParams(location.search)));
   },
   floorParams(p){
     const f = this.floorSpec || {};
@@ -8087,444 +7884,6 @@ function app(){ searchViewRedirect(); return {
     if (Alpine.store('browser').repo === repo) this.goLanding();
   }
 }}
-
-// ── Gallery: a repository's pages as cards ──────────────────────────────────
-// web-tools' own from its catalog, pages/pages.csv, and any other repository's
-// from the `pages` its .web-tools.json declares, drawn live through toss-render.
-// Both show the screenshot kept in the registry, where a token can read it. The
-// Pages view frames it with folder chips and a filter; a repository's Pages tab
-// (`framed: false`) lists the cards alone.
-function gallery({ framed = true } = {}){
-  // The app sits beside pages/, so the catalog's addresses are taken from there.
-  const REBASE = '../pages/';
-  const DEFAULT_REPO = 'mehrlander/web-tools';
-  return {
-    loaded: false,
-    err: '',
-    _loadKey: null,
-    filter: framed ? 'main' : 'all',
-    q: '',
-    groups: [],
-
-    // What the catalog is made from: the hub's is one file, and another
-    // repository's is its declared pages, once its manifest has been read.
-    subject(){
-      const s = Alpine.store('browser'), repo = s.repo || DEFAULT_REPO;
-      return repo === DEFAULT_REPO ? repo : JSON.stringify([repo, s.ref, window.__app.configAt === repo + '@' + s.ref && (s.config?.pages || [])]);
-    },
-    async init(){
-      this.$watch(() => this.subject(), () => this.load());
-      await this.load();
-      if (!framed) return;
-      const p = new URLSearchParams(location.search);
-      const f = p.get('filter');
-      if (f && (f === 'all' || this.groups.some(g => g.top === f))) this.filter = f;
-      this.q = p.get('q') || '';
-      this.$watch(() => window.__app.view === 'pages' && this.filter + '\n' + this.q, (shown) => { if (shown) this.syncUrl(); });
-    },
-    drawCards(el){ el.append(document.getElementById('gallery-cards').content.cloneNode(true)); Alpine.initTree(el); },
-
-    async load(){
-      const s = Alpine.store('browser'), repo = s.repo || DEFAULT_REPO, key = this.subject();
-      if (this._loadKey === key) return;
-      this._loadKey = key;
-      this.loaded = false; this.err = '';
-      if (repo === DEFAULT_REPO){
-        let rows;
-        try {
-          rows = await window.GH.job('Pages: the catalog', 'arrival', async () => {
-            const r = await fetch('../pages/pages.csv');
-            if (!r.ok) throw new Error('pages.csv answered ' + r.status);
-            return window.Csv.rows(await r.text());
-          });
-        } catch (e) {
-          window.__note?.(e, { where: 'app/index.html', why: 'The Pages view lists nothing' });
-          if (this._loadKey === key) { this._loadKey = null; this.err = 'The page catalog did not read: ' + (e?.message || e); }
-          return;
-        }
-        if (this._loadKey !== key) return;   // another repository is open now
-        const byGroup = new Map();
-        for (const p of rows){
-          const g = byGroup.get(p.group) ?? { label: p.group, top: p.top, items: [] };
-          byGroup.set(p.group, g);
-          g.items.push({ ...p, href: REBASE + p.href, thumb: '', shot: p.thumb, live: REBASE + p.href + '?use=main',
-            repo, path: null, view: 'shot', home: 'shot', source: '', shotMissing: true, shotWhy: 'loading' });
-        }
-        this.groups = [...byGroup.values()];
-        this.loadThumbs(this.groups.flatMap(g => g.items));
-      } else {
-        this.err = window.__app.configErr;
-        if (this.err || window.__app.configAt !== repo + '@' + s.ref) { this.groups = []; return; }   // not read, or still being read
-        // Another repository's: one group of its declared `pages`. An entry may name a
-        // page in another (owner/repo[@ref]:path).
-        // By `order`, 0 where there is none, then by the entry's place in the list,
-        // which its author chose; not by label, as app views collected from many lists
-        // are.
-        const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';
-        const declared = (Array.isArray(s.config?.pages) ? s.config.pages : []).filter(p => p && p.path)
-          .map((p, idx) => ({ p, idx }))
-          .sort((a, b) => (
-            (Number.isFinite(a.p.order) ? a.p.order : 0) -
-            (Number.isFinite(b.p.order) ? b.p.order : 0)
-          ) || (a.idx - b.idx))
-          .map(x => x.p);
-        // One page can be several cards, each with its `query`. One that is a project's
-        // landing is a whole app and never opens live (projectPages says why).
-        const landings = new Set((window.__app?.repoProjects(repo) || [])
-          .filter(pr => pr.landing).map(pr => {
-            const t = window.RepoAddress.from(pr.landing, repo, '');
-            return t.repo + ':' + t.path;
-          }));
-        const items = declared.map(p => {
-          const t = window.RepoAddress.from(p.path, repo, declRef);
-          const q = typeof p.query === 'string' ? p.query.replace(/^\?/, '') : '';
-          const url = window.RepoAddress.toss(t, q);
-          const blobRef = t.ref || (t.repo === repo ? (s.defaultRef || 'main') : 'main');
-          const app = landings.has(t.repo + ':' + t.path);
-          return {
-            href: url, live: url, thumb: '',
-            label: p.title || t.path.split('/').pop(),
-            title: p.title || '', note: p.note || '',
-            code: window.RepoAddress.github.blob(t.repo, blobRef, t.path),
-            repo: t.repo, ref: t.ref, path: t.path, query: q,
-            view: app ? 'shot' : 'live', home: app ? 'shot' : 'live', source: '', shotMissing: app, shotWhy: 'loading',
-          };
-        });
-        // Assigned first, so the thumbs land through the reactive copy.
-        this.groups = [{ label: '', top: 'main', items }];
-        this.loadThumbs(this.groups[0].items);
-      }
-      this.loaded = true;
-    },
-
-    // Each card's cached screenshot (kits/page-thumbs.js), which it opens on where there is one,
-    // unless the reader has picked a face. Read with the token as a data URL, since an
-    // <img src> cannot carry one.
-    async loadThumbs(items){
-      const shell = window.__app;
-      if (!shell?.hasToken?.() || !window.GH) { for (const it of items) it.shotWhy = 'token'; return; }
-      // Read once this gallery is on screen (PageThumbs.whenShown), and through
-      // the shared cache: one tree read, then only the images not yet stored.
-      window.PageThumbs.whenShown(this.$el, () => window.GH.job('Page screenshots', 'arrival', () => Promise.all(items.map(async it => {
-        try {
-          const url = await window.PageThumbs.src(it.shot || window.PageThumbs.pathOf(it.repo, it.path, it.query));
-          if (!url) { it.shotWhy = 'none'; return; }
-          it.thumb = url; it.home = 'shot'; it.shotMissing = false;
-          if (!it.picked) it.view = 'shot';
-        } catch (e) { it.shotWhy = 'failed'; window.__note?.(e, { where: 'app/index.html', why: 'A page card has no screenshot' }); }
-      }))));
-    },
-
-    syncUrl(){
-      const p = new URLSearchParams(location.search);
-      if (this.filter === 'main') p.delete('filter'); else p.set('filter', this.filter);
-      if (this.q.trim()) p.set('q', this.q.trim()); else p.delete('q');
-      rewriteQuery(p);
-    },
-
-    get chips(){
-      const tops = [...new Set(this.groups.map(g => g.top))].filter(t => t !== 'main');
-      const outside = t => t === 'kit-demos' || t === 'skill-demos';
-      tops.sort((a, b) => outside(a) - outside(b) || a.localeCompare(b));
-      const countTop = t => this.groups.filter(g => g.top === t).reduce((n, g) => n + g.items.length, 0);
-      const all = this.groups.reduce((n, g) => n + g.items.length, 0);
-      const path = t => t === 'kit-demos' ? ['lib/', 'kits/demos/']
-        : t === 'skill-demos' ? ['skills/', '*/demo.html'] : ['pages/', t + '/'];
-      return [
-        { key: 'all',  pre: '', seg: 'All',    count: all },
-        // The pages directly in the folder, so named by what it matches:
-        // pages/ alone reads as the parent of the folders after it.
-        { key: 'main', pre: 'pages/', seg: '*.html', count: countTop('main') },
-        ...tops.map(t => ({ key: t, pre: path(t)[0], seg: path(t)[1], count: countTop(t) })),
-      ];
-    },
-    get visibleGroups(){
-      if (this.filter === 'all') return this.groups.filter(g => g.items.length);
-      return this.groups.filter(g => g.top === this.filter && g.items.length);
-    },
-    get filteredGroups(){
-      const hit = window.hasWords(this.q);
-      return this.visibleGroups
-        .map(g => ({ ...g, items: g.items.filter(p => hit(p.label, p.title, p.note)) }))
-        .filter(g => g.items.length);
-    },
-    CARD_FACES: [['shot', 'ph-image', 'Screenshot'], ['live', 'ph-play', 'Live preview'], ['html', 'ph-code', 'HTML source']],
-    // Why a card has no picture, so a wait never reads as an absence.
-    SHOT_FACE: {
-      loading: ['ph-circle-notch animate-spin', 'Loading screenshot'],
-      token: ['ph-key', 'Screenshots need a token'],
-      failed: ['ph-warning-circle', 'Screenshot could not be read'],
-      none: ['ph-image-broken', 'No screenshot taken'],
-    },
-    // A card is named by what the page calls itself. Its file name stands
-    // beside that only where the two say different things.
-    cardName(p){ return p.title || p.label; },
-    cardFile(p){
-      const file = String(p.path || p.href || '').split(/[?#]/)[0].split('/').pop().replace(/\.html$/, '');
-      const flat = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '');
-      return flat(file) === flat(this.cardName(p)) ? '' : file;
-    },
-    async show(p, v){
-      p.view = v; p.picked = true;
-      if (v !== 'html' || p.sourceRead) return;
-      p.source = 'Loading…';
-      try {
-        p.source = await window.GH.job('Page source', 'tap', async () => {
-          // A declared page through the client, with the token; the hub's own from
-          // this site.
-          if (p.path) {
-            const s = Alpine.store('browser');
-            const g = (p.repo === s.repo && (!p.ref || p.ref === s.ref))
-              ? s.gh : new window.GH({ token: window.TOKEN, repo: p.repo, ...(p.ref ? { ref: p.ref } : {}) });
-            return (await g.get(p.path)).text;
-          }
-          const r = await fetch(p.href);
-          if (!r.ok) throw new Error('the page answered ' + r.status);
-          return r.text();
-        });
-        p.sourceRead = true;
-      } catch (e) { p.source = '// The source did not read: ' + (e?.message || e); }   // asked again at the next tap
-    },
-    // Open a card's source in Files. The hub's cards name their file by its
-    // address on GitHub alone, which is right for a demo kept outside pages/.
-    async inspect(p){
-      const path = p.path || p.code?.split('/blob/main/')[1];
-      if (!path) return;
-      await window.__app.ensureBrowser(p.repo);
-      await window.__app.openFile(path);
-    },
-  };
-}
-
-// The find pill (its markup says what it is). It holds no query: it writes to the open
-// view's own box, the [data-find-input] of a view marked data-find-hoist, and
-// dispatches `input`. Below lg the list, the view's data-part="list" or what follows
-// the box's row, is lifted to under the header so that it narrows above the keyboard.
-// Matches are marked through the CSS Custom Highlight API, which touches no view's
-// markup. Config's key filter stays where it is, in a panel that starts closed.
-function findPill(){
-  // Elements stay out of Alpine's reactive state: a proxied node throws on
-  // dispatchEvent.
-  let box = null, list = null, scroller = null, saved = 0, watch = null, frame = 0, typed = 0;
-  const seen = el => !!el && el.getClientRects().length > 0;
-  // A list filter's stand-in box (kits/list-filter.js) sits in a view that
-  // need not hoist, so its view is the <main> region.
-  const viewOf = el => el.closest('[data-find-hoist]') || el.closest('main') || document.body;
-  // The nearest ancestor that scrolls, which is the view itself for most and
-  // an inner column for a project.
-  const scrollerOf = el => {
-    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement)
-      if (/auto|scroll/.test(getComputedStyle(n).overflowY)) return n;
-    return null;
-  };
-  // The box itself is hidden, so whether its tab is on screen is read off its row, the
-  // first ancestor with a box of its own; whether it is shown there off the label's
-  // x-show; and whether it filters there off its search slot.
-  const row = el => {
-    let n = el.parentElement;
-    while (n && getComputedStyle(n).display === 'contents') n = n.parentElement;
-    return n;
-  };
-  const live = el => {
-    const lab = el.closest('label');
-    return !!lab && lab.matches('[data-slot="frame:search"]') && lab.style.display !== 'none' && seen(row(lab));
-  };
-  const scope = () => { const s = window.__app; return s ? s.view + (s.view === 'map' ? ':' + s.mapTab : '') : ''; };
-  return {
-    has: false, open: false, q: '', placeholder: 'Filter', shown: '', busy: false, also: [], recents: [], submit: '',
-
-    // Retried because a view mounts its component lazily on first visit.
-    resolve(){ this.$nextTick(() => [0, 250, 1000, 2500, 5000].forEach(ms => setTimeout(() => this.find(), ms))); },
-    // A view with a box of its own, shown or hoisted, keeps it. A view with
-    // none, showing a declared list long enough to owe a filter (inquiry
-    // view-search-9l12tr, question 1), gets kits/list-filter.js's stand-in.
-    listBox(){
-      const main = document.querySelector('main');
-      if (!main || !window.ListFilter || window.swipeDeck?.stack?.length) return null;
-      if ([...main.querySelectorAll('[data-find-input]')].some(el => seen(el) || live(el))) return null;
-      return window.ListFilter.boxFor(main);
-    },
-    find(){
-      const hit = [...document.querySelectorAll('[data-find-hoist] input[data-find-input]')]
-        .find(live) || this.listBox() || null;
-      // The placeholder is read even when the box is the same one: Activity's
-      // four panes share a box whose placeholder follows the pane.
-      this.placeholder = hit?.placeholder || 'Filter';
-      if (hit === box) return;
-      this.release();
-      // Leaving a list filter shows its rows again, so the list is whole when
-      // the reader returns to it.
-      if (box?.hasAttribute?.('data-list-filter')) window.ListFilter?.reset(box);
-      box = hit;
-      this.has = !!box;
-      this.q = box ? box.value : '';
-      watch?.disconnect();
-      if (box) {
-        watch = new MutationObserver(() => this.mark());
-        watch.observe(viewOf(box), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'data-find-count', 'data-find-busy', 'data-find-noun', 'data-find-also', 'data-find-submit'] });
-      }
-      this.mark();
-    },
-
-    push(){
-      if (!box) return;
-      box.value = this.q;
-      box.dispatchEvent(new Event('input', { bubbles: true }));
-      typed = Date.now();
-      this.mark();
-    },
-    expand(){
-      if (!box) return;
-      this.open = true;
-      this.q = box.value;
-      this.placeholder = box.placeholder || this.placeholder;
-      this.recents = this.loadRecents();
-      // The lift is for a keyboard that covers half the screen; at lg and
-      // up the field is in the header already and the list stays put.
-      if (window.innerWidth >= 1024) return;
-      scroller = scrollerOf(box);
-      saved = scroller?.scrollTop || 0;
-      this.lift();
-    },
-    collapse(){
-      this.open = false;
-      const t = this.q.trim();
-      if (t) this.saveRecent(t); else this.restore();
-    },
-    clear(){
-      this.q = '';
-      this.push();
-      if (!this.open) this.restore();
-    },
-
-    // The list's top to just under the header, or under what is pinned over it: a
-    // sticky element whose parent spans the list, else the pane's scroll-padding-top. A
-    // screen of padding below lets it stay there however short the list gets, and
-    // scroll anchoring is off, since Chromium would scroll back by the rows filtered
-    // out above.
-    lift(){
-      requestAnimationFrame(() => {
-        if (!box || !scroller) return;
-        scroller.style.paddingBottom = scroller.clientHeight + 'px';
-        scroller.style.overflowAnchor = 'none';
-        this.align('smooth');
-      });
-    },
-    // Re-run after each render a keystroke causes (mark, below), since the
-    // chips and notes above a list resize as it filters and would carry the
-    // list off its line. Only then: a reader scrolling the results by hand
-    // is not pulled back.
-    align(behavior = 'instant'){
-      const anchor = this.listOf() || this.after();
-      if (!anchor) return;
-      const pinned = [...scroller.querySelectorAll('[class*="sticky"]')]
-        .filter(el => seen(el) && !el.contains(anchor) && el.parentElement.contains(anchor)
-          && (el.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING)
-          && getComputedStyle(el).position === 'sticky')
-        .map(el => (parseFloat(getComputedStyle(el).top) || 0) + el.getBoundingClientRect().height);
-      // The bar lies over the top of the view, so the list lands below it
-      // too: at its natural height, since it may still be sliding open.
-      const card = document.querySelector('[data-find-bar]');
-      const slot = document.getElementById('find-bar');
-      const bar = card && slot ? slot.getBoundingClientRect().top + card.offsetHeight - scroller.getBoundingClientRect().top : 0;
-      const cover = Math.max(bar + 8, pinned.length ? Math.max(...pinned) + 8 : (parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 8));
-      const top = scroller.scrollTop + anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top - cover;
-      scroller.scrollTo({ top: Math.max(0, top), behavior });
-    },
-    restore(){
-      const el = scroller;
-      this.release();
-      el?.scrollTo({ top: saved, behavior: 'smooth' });
-    },
-    release(){
-      if (scroller) scroller.style.paddingBottom = scroller.style.overflowAnchor = '';
-      scroller = null;
-    },
-    // Looked for inside the box's own section where it has one (a Map tab),
-    // so a list belonging to another tab can never be picked.
-    listOf(){
-      list = [...(box.closest('section') || viewOf(box)).querySelectorAll('[data-part="list"]')]
-        .find(el => seen(el) && (box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) || null;
-      return list;
-    },
-    after(){
-      for (let el = box.closest('label'); el && !el.matches('section, [data-find-hoist]'); el = el.parentElement)
-        for (let n = el.nextElementSibling; n; n = n.nextElementSibling) if (seen(n)) return n;
-      return null;
-    },
-
-    mark(){
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        // The view can change its own query (a link, a reset); follow it
-        // unless the reader is typing.
-        if (box && !this.open && box.value !== this.q) this.q = box.value;
-        if (box && scroller && Date.now() - typed < 600) this.align();
-        const reg = window.CSS?.highlights;
-        const terms = this.q.toLowerCase().split(/\s+/).filter(Boolean);
-        // A count only where the view declares one on its box, with the
-        // noun for its rows: rows read off the page's structure miscounted
-        // wherever a list is grouped or holds its own empty line. A view whose
-        // query reaches other kinds of row declares those too (find-also).
-        const d = box?.dataset || {};
-        this.shown = d.findCount === undefined || d.findCount === '' ? '' : this.phrase(+d.findCount, d.findNoun || undefined);
-        // A view still working out its count says so (data-find-busy).
-        this.busy = d.findBusy !== undefined;
-        let also = [];
-        try { also = JSON.parse(d.findAlso || '[]'); } catch {}
-        this.also = also.filter(a => a.n > 0).map(a => ({ ...a, text: this.phrase(a.n, a.noun) }));
-        this.submit = d.findSubmit || '';
-        if (!box || !terms.length) { reg?.delete('find-pill'); return; }
-        const root = this.listOf() || box.closest('section') || viewOf(box);
-        if (!reg) return;
-        const ranges = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        for (let n = walk.nextNode(); n && ranges.length < 500; n = walk.nextNode()) {
-          if (!n.data.trim() || n.parentElement?.closest('label:has(>input[data-find-input])') || !seen(n.parentElement)) continue;
-          const text = n.data.toLowerCase();
-          for (const t of terms)
-            for (let i = text.indexOf(t); i !== -1; i = text.indexOf(t, i + t.length)) {
-              const r = new Range(); r.setStart(n, i); r.setEnd(n, i + t.length); ranges.push(r);
-            }
-        }
-        reg.set('find-pill', new Highlight(...ranges));
-      });
-    },
-
-    // "1 session", "46 sessions"; a noun declared as "branch|branches" names
-    // its own plural.
-    phrase(n, noun = 'match|matches'){
-      return window.plural(n, ...noun.split('|'));
-    },
-    // Enter closes the bar, as it always has. Where the view's box names a
-    // results page for its term (data-find-submit, a method of the view's own
-    // component, as an Also entry's `go` is), Enter opens that page with the
-    // term as typed: the view's own model may be debounced behind it.
-    enter(el){
-      const t = this.q.trim(), go = this.submit;
-      const view = t && go && box && window.Alpine?.$data(box);
-      el.blur();
-      if (typeof view?.[go] === 'function') view[go](t);
-    },
-    // An Also entry names a method of the view's own component (the box's
-    // scope) and its argument, so the view decides what opening its other
-    // rows means: Activity widens the pane's scope to show every match.
-    goAlso(a){
-      const view = box && window.Alpine?.$data(box);
-      if (typeof view?.[a.go] === 'function') view[a.go](a.arg);
-      setTimeout(() => this.lift(), 250);
-    },
-
-    // The last few terms per view, offered while the field is open and empty.
-    loadRecents(){
-      try { return JSON.parse(localStorage.getItem('findPill:' + scope()) || '[]'); } catch { return []; }
-    },
-    saveRecent(t){
-      const list = [t, ...this.loadRecents().filter(x => x !== t)].slice(0, 6);
-      try { localStorage.setItem('findPill:' + scope(), JSON.stringify(list)); } catch {}
-      this.recents = list;
-    },
-  };
-}
 
 </script>
 </body>
