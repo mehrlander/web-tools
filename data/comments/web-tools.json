@@ -165790,10 +165790,7 @@
 "saved tabs' keys."
 ],[],[]],
 
-["comment",[
-"The component runs in Node's own realm, not runLib's: Alpine wraps what an",
-"array of another realm returns, and a wrapped row cannot be sent to a worker."
-],[],[]],
+["comment","own way: in Node's own realm, not runLib's, since Alpine wraps what an array of another realm returns, and a wrapped row cannot go to a worker",[],[]],
 
 ["comment","Its readers are marked when a tab is renamed or removed.",[],[]]
 ]],

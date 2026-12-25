@@ -1419,8 +1419,8 @@ test('an edit the browser will not save stays with its file and the page says so
 
 test('the file pane reads again after a failure, and makes one editor however quickly files are opened', async () => {
   const editors = fakeEditor(), { create } = window.PowerShellEditor;
-  let gate = deferred();
-  window.PowerShellEditor.create = async (...a) => { await gate.promise; return create(...a); };
+  let gate = deferred(), asked = 0;
+  window.PowerShellEditor.create = async (...a) => { asked++; await gate.promise; return create(...a); };
   try {
     data.select(''); files[FORMS] += '# pane\n'; advanceHead(); await data.reload(); await settle();
     readGate = failing(FORMS); data.select(FORMS);
@@ -1431,7 +1431,7 @@ test('the file pane reads again after a failure, and makes one editor however qu
     gate.resolve(); await until(() => inlineCard().ready, 'the editor'); await settle();
     assert.equal(editors.length, 1); assert.equal(editors[0].text, files[CTL]);
     // An editor that does not load says so, and the next file tries again.
-    data.select(''); await settle(); gate = deferred(); data.select(FORMS); await tick(3); gate.reject(new Error('offline'));
+    data.select(''); await settle(); gate = deferred(); asked = 0; data.select(FORMS); await until(() => asked, 'the editor to be asked for'); gate.reject(new Error('offline'));
     await until(() => /editor did not load/.test(inlineCard().notice), 'the reason');
     gate = deferred(); gate.resolve(); data.select(PROFILE); await until(() => inlineCard().ready, 'the editor on the next file');
     // Theme keys: a XAML file whose Theme.xaml cannot be read says they were not checked.

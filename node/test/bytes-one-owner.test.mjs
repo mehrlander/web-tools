@@ -34,8 +34,8 @@ test('the gate catches the shapes the copies took, and not a limit or a word', (
     'e.js': 'const MAX = 50 * 1024 * 1024; // 50 MB',
     'f.js': "said('copied, ' + kb + ' KB');",
     'g.js': "return (n / 1024).toFixed(1) + ' kB';",
-    'i.js': 'return (s.length / 1024).toFixed(1) + "k";',
     'h.js': "return (n / 1024 / 1024).toFixed(1) + ' mb';",
+    'i.js': 'return (s.length / 1024).toFixed(1) + "k";',
   };
-  assert.deepEqual(offendersIn(Object.keys(lines), (f) => lines[f]), ['a.js:1', 'b.js:1', 'c.js:1', 'd.js:1', 'g.js:1', 'h.js:1', 'i.js:1'].sort());
+  assert.deepEqual(offendersIn(Object.keys(lines), (f) => lines[f]), ['a.js:1', 'b.js:1', 'c.js:1', 'd.js:1', 'g.js:1', 'h.js:1', 'i.js:1']);
 });

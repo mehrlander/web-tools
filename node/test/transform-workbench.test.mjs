@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import Papa from 'papaparse';
-import { makeWindow, mount, readerSees, repoRoot, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, repoRoot, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow();
@@ -31,13 +31,12 @@ window.Worker = globalThis.Worker = class {
 window.gh = globalThis.gh = { load: async (f) => {
   if (noKit && f.includes(noKit)) throw new Error('offline');
   kits.push(f);
-  new window.Function('window', readFileSync(path.join(repoRoot, 'lib', f), 'utf8'))(window);
+  runLib(window, 'lib/' + f);
 } };
 const clip = []; let copies = true;
-// The component runs in Node's own realm, not runLib's: Alpine wraps what an
-// array of another realm returns, and a wrapped row cannot be sent to a worker.
 globalThis.localStorage = window.localStorage;
 Object.defineProperty(globalThis, 'Alpine', { get: () => window.Alpine });
+// own way: in Node's own realm, not runLib's, since Alpine wraps what an array of another realm returns, and a wrapped row cannot go to a worker
 new Function('window', readFileSync(path.join(repoRoot, 'lib/alpineComponents/transform-workbench.js'), 'utf8'))(window);
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js']);
 await until(() => window.dragSplitter && window.io && window.ReportLayout && window.GzPayload, 'the kits it loads with itself');
