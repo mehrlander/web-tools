@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { floorPartFiles } from '../build/floor-anatomy.mjs';
-import { makeWindow, readerSees, readerSettles, repoRoot, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, readerSees, readerSettles, repoRoot, startAlpine, tick, until } from './bootstrap.mjs';
 
 const T0 = '2026-12-10T00:00:00Z';
 const hold = (id, file) => JSON.stringify({ schema: 'doc-hold/1', id, status: 'held', created: T0, file: 'acme/widget:' + file,
@@ -53,15 +53,14 @@ Alpine.data('heldDoc', () => ({}));
 const KITS = ['user-calls', 'propositions', 'matters', 'doc-releases'].map((k) => readFileSync(path.join(repoRoot, 'lib/kits/' + k + '.js'), 'utf8'));
 // The kits new over these files, as on a reload: each keeps what it has read.
 const over = (files, refused) => { FILES = files; REFUSED = refused; opened++; for (const k of KITS) new window.Function(k)(); window.MatterDocket.clear(); window.__app.propsCount = 0; };
-const wait = async (still) => { for (let i = 0; i < 200 && (i < 3 || still()); i++) await new Promise((r) => setTimeout(r, 10)); };
 
-async function open(html, busy) {
+async function open(html, busy = () => false) {
   const el = window.document.createElement('div');
   el.innerHTML = html;
   window.document.body.append(el);
   Alpine.initTree(el);
   await tick(3);
-  await wait(() => busy(el));
+  await until(() => !busy(el), 'the view to be read');
   const sees = await readerSettles(window.document.body);
   return { sees, el, shut: async () => { Alpine.destroyTree(el); el.remove(); await tick(2); } };
 }
@@ -77,12 +76,12 @@ async function props(files, refused = {}, mode = 'props') {
 }
 async function matters(files, refused = {}) {
   over(files, refused);
-  const v = await open('<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>', () => false);
+  const v = await open('<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   const fab = Alpine.$data(v.el.firstElementChild);
   fab._savedToken = () => 'token';
   fab.openFloor('matters');
   const part = () => v.el.querySelector('[data-fab-floor-part="matters"]');
-  await wait(() => !part() || !Alpine.$data(part()).mattersAt || Alpine.$data(part()).mattersLoading);
+  await until(() => part() && Alpine.$data(part()).mattersAt && !Alpine.$data(part()).mattersLoading, 'the matters to be read');
   await readerSettles(window.document.body);
   const out = { sees: readerSees(part()), heads: Array.from(v.el.querySelectorAll('[data-fab-matters-count]'), (x) => x.textContent.trim()) };
   await v.shut();
@@ -111,6 +110,8 @@ test('the kits name what they left out, a decided hold is never read as open, an
   const seven = { ...PROPS, 'propositions/7.decisions.jsonl': decided };
   over(seven, {});
   assert.equal((await window.DocReleases.list()).find((r) => r.id === '7-1').open, false);
+  over({ ...seven, 'doc-holds/aaaa1111-one.json': hold('aaaa1111-one', 'docs/one.md').replace(T0, '2026-12-11T00:00:00Z') }, {});
+  assert.deepEqual(Array.from(await window.DocReleases.list(), (r) => r.id), ['aaaa1111-one', '7-1'], 'newest first, a proposition among the holds');
   over(seven, { 'propositions/7.decisions.jsonl': LIMIT() });
   assert.deepEqual(ids(await window.DocReleases.list()), { read: ['aaaa1111-one'], unread: ["7: GitHub's hourly limit is used up (403)"] });
   assert.deepEqual(ids(await window.Matters.list()), { read: ['m-one'], unread: ["7: GitHub's hourly limit is used up (403)"] });
