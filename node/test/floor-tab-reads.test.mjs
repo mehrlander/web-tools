@@ -8,7 +8,7 @@
 
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, mount, readerSees, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount, readerSees, until } from './bootstrap.mjs';
 import { fakeGH, blobSha } from './fake-gh.mjs';
 import { later } from './lists-github.mjs';
 
@@ -39,6 +39,9 @@ beforeEach(async () => {
 });
 afterEach(() => { done(); Alpine.store('browser').stage = []; for (const k of ['StageIntake', 'StageLink', '__app']) delete window[k]; });
 const says = (sel, re) => until(() => { const el = host.querySelector(sel); return el && re.test(readerSees(el)); }, re + ' in ' + sel);
+// The frame after a change: Alpine shows and hides a frame late, and jsdom would
+// run a hide and a show due in one frame out of order.
+const drawn = () => new Promise((r) => window.requestAnimationFrame(() => setTimeout(r)));
 // A file that answers when told to.
 const slow = (path, answer) => { const gate = later(); gh.files[path] = async () => { await gate.wait; return answer ?? FILES[path]; }; return gate.go; };
 
@@ -89,8 +92,7 @@ test('a refresh that fails after the reader picked another list is not said over
   gate.go();
   await until(() => /Could not refresh/.test(d.floorParts.finds.note()), 'the failure');
   assert.equal(d.floorNote, '');
-  // Alpine shows and hides a frame late, and jsdom would run both in one frame out of order.
-  await new Promise((r) => window.requestAnimationFrame(() => setTimeout(r)));
+  await drawn();
   assert.equal(readerSees(host.querySelector('[data-fab-floor-note]')), '', 'no reason over the questions');
   d.openFloor('finds');
   await says('[data-fab-floor-note]', /Could not refresh: GitHub had a fault of its own \(500\)/);
@@ -120,7 +122,7 @@ test('a folder or a search that answers after the next one was asked is not draw
   await until(() => gh.requests.some((r) => r.repo === 'me/a'), 'the first folder');
   await d.floorSearchOpen({ repo: 'me/b' });
   await until(() => hits().join() === 'of-b.md', 'the second folder');
-  folder.go(); await first; await tick(3);
+  folder.go(); await first; await drawn();
   assert.deepEqual([hits(), d.floorSearchSpec.repo], [['of-b.md'], 'me/b']);
 
   gh.answers['contents/lists'] = 404;
@@ -130,7 +132,7 @@ test('a folder or a search that answers after the next one was asked is not draw
   await until(() => gh.reads.some((r) => r.endsWith('lists/snag.json')), 'the lists');
   await d.floorSearchOpen({ repo: 'me/b', group: 'files' });
   await until(() => hits().join() === 'of-b.md', 'the folder');
-  go(); await search; await tick(3);
+  go(); await search; await drawn();
   assert.deepEqual([hits(), d.floorSearchSpec.group], [['of-b.md'], 'files']);
 });
 
@@ -146,6 +148,6 @@ test('a staged file read after another was opened does not take its place', asyn
   await says('[data-fab-staged-text]', /^my note$/);
   go();
   await until(() => d.stageTexts['me/a:a.md'], 'the late text');
-  await tick(3);
+  await drawn();
   assert.equal(readerSees(host.querySelector('[data-fab-staged-text]')), 'my note');
 });

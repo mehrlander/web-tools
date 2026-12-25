@@ -16,7 +16,7 @@ app-look-address.test.mjs
 app-new-count.test.mjs
   source 1
 app-routes.test.mjs
-  load 1, source 1
+  source 1
 app-view-address.test.mjs
   github 1, source 1
 app-view-inherit.test.mjs
@@ -261,7 +261,7 @@ estate-session-table.test.mjs
 estate-session-tree.test.mjs
   github 1
 estate-sessions.test.mjs
-  github 2, load 1, style 3, wait 6
+  github 2, style 3, wait 6
 estate-snags.test.mjs
   github 1
 estate-standing-sessions.test.mjs
@@ -727,7 +727,7 @@ session-survey-page.test.mjs
 session-turns.test.mjs
   alpine 1, layout 2, load 3, wait 7
 session-views.test.mjs
-  alpine 1, github 1, layout 2, load 3, wait 5
+  alpine 1, layout 2, load 3, wait 5
 sessions-crawl.test.mjs
   github 2, load 1, repo 2, source 6, temp 2
 sessions-refresh-and-graphql.test.mjs
@@ -793,7 +793,7 @@ stat-cards.test.mjs
 state-history.test.mjs
   github 1
 state-pulse.test.mjs
-  github 1, source 14
+  github 1, source 11
 state-the-rule.test.mjs
   load 1, temp 11
 state-titles.test.mjs
