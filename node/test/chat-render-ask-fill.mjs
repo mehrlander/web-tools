@@ -159,8 +159,8 @@ try {
   // measurement taken before it lands reads an 8.6px glyph and a text column
   // 2.4px left of where it settles. Wait for the faces, then throw one render
   // away: the first mount is also the first layout of the prose styles.
-  await page.evaluate(() => document.fonts.ready);
   await measure(page, 'warm up');
+  await page.evaluate(() => document.fonts.ready);
 
   // The pin's own padding, read once off the simplest ask rather than restated
   // here: the check is that the right edge carries the same air as the left,

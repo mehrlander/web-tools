@@ -45,16 +45,16 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><title>PowerShell
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5/daisyui.css">
-<script>
+<script src="/lib/vanilla-bundle.js"></script>
+<script type="module">import GH from "/lib/gh-api.js"; window.GH = GH;</script>
+<script defer src="/lib/gh-fetch.js"></script>
+<script type="module">
 window.__fixture = ${JSON.stringify(fixture).replace(/</g, '\\u003c')};
 window.__fixture.calls = [];
 window.TOKEN = 't';
 const __drafts = new Map(); window.persistence = { collection: () => ({ async find(m) { return [...__drafts.values()].filter(m); }, async put(r) { __drafts.set(r.id, r); return r; }, async delete(id) { __drafts.delete(id); } }) };
-window.GH = class {
-  static FRESH = { cache: 'no-store' };
-  static found(read, none = null) { return read.catch(e => { if (e?.status === 404) return none; throw e; }); }
-  static decodeBytes(b64) { return Uint8Array.from(atob(String(b64).replace(/\\s/g, '')), c => c.charCodeAt(0)); }
-  constructor(opts = {}) { this.repo = opts.repo; this.ref = opts.ref || 'main'; }
+window.GH = class extends window.GH {
+  constructor(opts = {}) { super({ ref: 'main', ...opts }); }
   async get(path) {
     const f = window.__fixture;
     f.calls.push({ method: 'GET', path, ref: this.ref });
@@ -79,7 +79,7 @@ window.__app = { powershellOutpostItem: '', syncUrl() {}, goProject() {}, goStag
 document.addEventListener('alpine:init', () => Alpine.store('browser',
   { repo: window.__fixture.repo, ref: 'main', defaultRef: 'main', gh: new window.GH({ repo: window.__fixture.repo, ref: 'main' }) }));
 </script>
-${scripts.map(file => '<script src="/lib/' + file + '"></script>').join('\n')}
+${scripts.map(file => '<script defer src="/lib/' + file + '"></script>').join('\n')}
 <script defer src="/node_modules/alpinejs/dist/cdn.min.js"></script>
 </head><body class="p-4"><div id="mount" x-data="powershellOutpostView({ path: '${project}', powershellOutpost: '${project}/data/outpost.json' })"></div></body></html>`;
 
