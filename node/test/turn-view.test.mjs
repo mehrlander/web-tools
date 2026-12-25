@@ -3,18 +3,16 @@
 // told nothing takes it for sent.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot, until } from './bootstrap.mjs';
+import { makeWindow, runLib, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow();
-const run = (f) => new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
-run('lib/vanilla-bundle.js'); run('lib/kits/repo-address.js');
+runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/repo-address.js');
 let refuse = null;
-Object.assign(window, { TOKEN: 't', gh: { load: async () => {} }, GH: class { static toBase64() {} async get() { throw Object.assign(new Error('404'), { status: 404 }); } async req() { return []; } },
+Object.assign(window, { TOKEN: 't', gh: { load: async () => {} }, GH: fakeGH({ answers: { commits: [] } }).GH,
   TurnViews: { of: () => ({ n: 1, from: '2026-11-01T10:00:00Z', to: '', other: [], files: [{ key: 'k', kind: 'doc', repo: 'widget', branch: 'main', path: 'docs/a.md' }] }) },
   Notes: { load: async () => [], author: async () => 'me', make: (n) => ({ ...n, id: 'n1', at: '2026-11-01T10:00:00Z' }), append: async (gh, notes) => { if (refuse) throw refuse; return notes; } } });
-run('lib/kits/turn-view.js');
+runLib(window, 'lib/kits/turn-view.js');
 
 test('a note that was not sent says so and stays a draft, and one that was sent says that', async () => {
   const el = window.document.createElement('div');

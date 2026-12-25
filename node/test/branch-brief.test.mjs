@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, withReads } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 
 // The kit reads window.BranchStatus for compareFields, so both load into one
@@ -369,12 +370,11 @@ test('a failed PR lookup leaves the rest of the page, is named, and is asked aga
 
 test('a merged branch whose own commits did not read is not a branch without any', async () => {
   const pull = { number: 5, base: { sha: 'b5' }, head: { sha: 'h5' }, merged_at: '2026-09-20T00:00:00Z' };
-  for (const [what, own] of [['no commits outside main', async () => ({ ahead_by: 0, total_commits: 0, files: [], commits: [] })], ['no shared history', async () => { throw refusing(404); }]]) {
-    let refused = true;
-    const gh = { req: async () => [pull], compare: async (b) => { if (b !== 'b5') return own(); if (refused) throw refusing(403); return compare({ ahead_by: 3, total_commits: 3 }); } };
+  for (const [what, own] of [['no commits outside main', { ahead_by: 0, total_commits: 0, files: [], commits: [] }], ['no shared history', 404]]) {
+    const { GH, answers } = fakeGH({ answers: { pulls: [pull], 'compare/main...m5': own, 'compare/b5...h5': 403 } }), gh = new GH({ repo: 'acme/w' });
     const at = { repo: 'acme/w', branch: 'm5', base: 'main' };
     await assert.rejects(brief(gh, at), (e) => e.status === 403, what);
-    refused = false;
+    answers['compare/b5...h5'] = compare({ ahead_by: 3, total_commits: 3 });
     assert.equal((await BB.readBrief(gh, at)).compare.total_commits, 3, 'and the next read shows them');
   }
 });

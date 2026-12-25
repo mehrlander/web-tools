@@ -7,9 +7,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-window.GH = class { async get() { throw Object.assign(new Error('404'), { status: 404 }); } };
+window.GH = fakeGH().GH;
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/word-counts.js', 'lib/kits/matters.js',
   'lib/kits/doc-releases.js', 'lib/alpineComponents/matter-brief.js',

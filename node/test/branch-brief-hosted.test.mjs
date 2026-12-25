@@ -35,7 +35,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, readerSees, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, readerSees, repoRoot, captureAlpineErrors, until } from './bootstrap.mjs';
 
 const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
 
@@ -64,6 +64,8 @@ for (const f of ['lib/kits/repo-address.js', 'lib/kits/branch-status.js', 'lib/k
   new window.Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(window);
 }
 
+let refused = null;   // the reads GitHub refuses, by path
+const refusal = () => Object.assign(new Error('API rate limit exceeded'), { status: 403 });
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
   async compare(base, head) {
@@ -88,10 +90,12 @@ class FakeGH {
     const head = m ? decodeURIComponent(m[1]).split(':')[1] : '';
     calls.pulls.push(this.repo + '@' + head);
     if (hold) await hold;
+    if (refused?.test(p)) throw refusal();
     return PULLS[head] || [];
   }
   async get(p) {
     calls.csv.push(this.repo + '@' + this.ref + ':' + p);
+    if (refused?.test(p)) throw refusal();
     throw Object.assign(new Error('404'), { status: 404 });
   }
 }
@@ -287,22 +291,24 @@ test('the registry is read once per ref, not once per mount', async () => {
 // silence, a branch reads as having no pull request, its files as having no
 // groups, and its changes as reaching no view.
 test('a part that did not read is named, and read again on the next visit', async () => {
-  const { get, req } = FakeGH.prototype, refused = Object.assign(new Error('API rate limit exceeded'), { status: 403 });
   const says = () => window.document.querySelector('[data-branch-unread]')?.textContent || '';
-  const visit = async (o) => { window.BranchBrief.forget(); data.forgetRegistry(); await mount('feat/a', o); await tick(4); return says(); };
+  const visit = (o) => { window.BranchBrief.forget(); data.forgetRegistry(); return mount('feat/a', o); };
   await mount('feat/a');
-  assert.equal(await visit(), '', 'a repository that declares no registry has nothing to say');
+  await visit();
+  assert.equal(says(), '', 'a repository that declares no registry has nothing to say');
   try {
-    FakeGH.prototype.get = async () => { throw refused; };
-    assert.equal(await visit(), 'Could not be read: content.csv');
-    assert.equal(await visit({ repo: 'mehrlander/web-tools' }), 'Could not be read: content.csv, app-routes.csv');
-    FakeGH.prototype.req = async function (p) { if (/^pulls/.test(p)) throw refused; return req.call(this, p); };
-    assert.match(await visit(), /^Could not be read: (?=.*pull requests)(?=.*content\.csv)/);
+    refused = /\.csv$/;
+    await visit();
+    await until(() => says() === 'Could not be read: content.csv', 'the registry named');
+    await visit({ repo: 'mehrlander/web-tools' });
+    await until(() => says() === 'Could not be read: content.csv, app-routes.csv', 'both registries named');
+    refused = /\.csv$|^pulls/;
+    await visit();
+    await until(() => /^Could not be read: (?=.*pull requests)(?=.*content\.csv)/.test(says()), 'the pull requests named too');
     assert.equal(data.error, '', 'the rest of the page stands');
     assert.doesNotMatch(readerSees(window.document.body), /no pull request describes it/);
-  } finally { Object.assign(FakeGH.prototype, { get, req }); }
-  window.BranchBrief.forget(); data.forgetRegistry();
-  await mount('feat/a');
+  } finally { refused = null; }
+  await visit();
   assert.equal(says(), '');
   assert.equal(data.brief.prs[0].number, 443);
 });

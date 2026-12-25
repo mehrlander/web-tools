@@ -88,8 +88,8 @@ class FakeGH {
   }
   async get(p) {
     READS.push('get ' + this.repo + ':' + p);
-    const t = FILES[this.repo + ':' + p];
-    if (t == null) throw Object.assign(new Error('404'), { status: 404 });
+    const t = FILES[this.repo + ':' + p] ?? 404;   // a number is a read that fails
+    if (typeof t === 'number') throw Object.assign(new Error(String(t)), { status: t });
     return { text: t, sha: sha(t), size: t.length, path: p };
   }
 }
@@ -129,16 +129,16 @@ test('a proposal counts only as Dictate would stage it: one block the file still
 });
 
 test('proposals that did not read are not "no proposals", and are asked for again', async () => {
-  const get = FakeGH.prototype.get, refuse = (re) => { FakeGH.prototype.get = async function (p) { if (re.test(p)) throw Object.assign(new Error('403'), { status: 403 }); return get.call(this, p); }; };
+  const kept = { ...FILES }, passages = 'mehrlander/home:projects/text/passages.jsonl';
   U.clear();
   try {
-    refuse(/passages\.jsonl$/);
+    FILES[passages] = 403;
     await assert.rejects(U.pendingEdits({ fresh: true }), /403/);
-    refuse(/^docs\/x\.md$/);
+    Object.assign(FILES, kept, { 'mehrlander/web-tools:docs/x.md': 403 });
     const some = await U.pendingEdits({ fresh: true });
     assert.deepEqual(some.unread, [{ id: 'mehrlander/web-tools:docs/x.md', error: '403' }]);
     assert.equal(some.has('mehrlander/web-tools:docs/missing.md'), true);
-  } finally { FakeGH.prototype.get = get; }
+  } finally { Object.assign(FILES, kept); }
   assert.equal((await U.pendingEdits({ fresh: true })).unread, undefined);
 });
 

@@ -8,8 +8,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until, withTraffic } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+window.GH = fakeGH({ answers: { '': { default_branch: 'main' }, commits: [], pulls: [] } }).GH;
 const doc = window.document;
 withTraffic(window);
 const Alpine = await startAlpine(window, [

@@ -11,6 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 // Objects made in the jsdom window, compared as plain data.
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
@@ -52,7 +53,7 @@ test('off the app the Stage page points at the app\'s Stage view', async () => {
 
 test('in the app the Stage page lists the staged set, opens an item, removes and clears', async () => {
   const clips = [], reads = [], toasts = [];
-  window.GH ||= class {};
+  window.GH ||= fakeGH().GH;
   let staged = 0;
   window.StageIntake = { keyOf };
   window.StageLink = { fmtItem: keyOf, mintWithLocals: async (items, base) => base + '#stage=' + items.length };
@@ -99,13 +100,14 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
     // A file that did not read has no text to copy: the reason is said, not
     // copied as the file's own words, and the file is asked for again.
     const staged1 = d.floorStaged.find(r => r.key === 'mehrlander/web-tools:docs/fab.md'), stageGh = d._stageGh, clipped = clips.length;
-    d._stageGh = () => ({ get: async () => { throw new Error('GitHub Error 403'); } });
+    const refusing = fakeGH({ files: { 'docs/fab.md': 403 } });
+    d._stageGh = (repo) => new refusing.GH({ repo });
     Alpine.store('toast', (icon, said) => toasts.push(said));
     await d.stageCopy(staged1);
     assert.equal(clips.length, clipped, 'nothing was copied');
-    assert.match(toasts.pop(), /^Could not read .*docs\/fab\.md: GitHub Error 403$/);
+    assert.match(toasts.pop(), /^Could not read .*docs\/fab\.md: GitHub Error 403/);
     await d.stageCopyAll();
-    assert.match(clips.pop(), /=== mehrlander\/web-tools:docs\/fab\.md ===\n\/\/ Could not read .*: GitHub Error 403$/, 'under its own header, as the Stage view writes it');
+    assert.match(clips.pop(), /=== mehrlander\/web-tools:docs\/fab\.md ===\n\/\/ Could not read .*: GitHub Error 403[^\n]*$/, 'under its own header, as the Stage view writes it');
     assert.deepEqual(toasts.splice(0), ['Copied 2 files as text', 'Could not be read: fab.md']);
     d.stageToggle(staged1);
     await until(() => /Could not read .*403/.test(preview().textContent), 'the reason in the preview');

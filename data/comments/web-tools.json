@@ -129091,6 +129091,8 @@
 
 ["comment","when set, compares wait on it",[],[]],
 
+["comment","the reads GitHub refuses, by path",[],[]],
+
 ["comment",[
 "The SCAN's two reads, base tree and tip tree, which is what turns a file",
 "list into landed / differs / missing. Every branch's one changed file",
@@ -154785,6 +154787,8 @@
 "silence, a session shows no branch, no call or no answer where it has one."
 ],[],[]],
 
+["comment","What GitHub answers from here on: everything, or all but one address.",[],[]],
+
 ["comment","The page over that GitHub, opened new as on a reload, and what it shows.",[],[]]
 ]],
 ["node/test/session-brief.test.mjs",[
@@ -166356,7 +166360,9 @@
 ["comment",[
 "The store's directory as one git tree, and its blobs by sha, as list() reads them.",
 "Not recursive, as GitHub's is not: a subfolder is one `tree` entry."
-],[],[]]
+],[],[]],
+
+["comment","a number is a read that fails",[],[]]
 ]],
 ["node/test/userscript-stubs.test.mjs",[
 ["header",[
