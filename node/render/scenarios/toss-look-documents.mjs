@@ -7,6 +7,8 @@
 // Prints one line per stage: the heading shown, the walkthrough's message and
 // the address's fragment. Exits by throwing where a document did not draw.
 // SHAPE=data names the documents by #data= instead of #gh=.
+//
+// test:browser: pages/toss-render.html
 const DOCS = ['docs/diagrams.md', 'docs/loader.md'];
 export default async (page) => {
   const key = process.env.SHAPE === 'data' ? 'data' : 'gh';
@@ -15,7 +17,7 @@ export default async (page) => {
   const enc = Buffer.from(JSON.stringify(steps)).toString('base64url');
   // Locators, since the document and the card each sit in a shadow root.
   const read = async (label, n) => {
-    const h1 = page.locator('h1').first(), say = page.getByText('Document ' + n, { exact: true }).first();
+    const h1 = page.locator('h1:visible').first(), say = page.getByText('Document ' + n, { exact: true }).first();
     await say.waitFor({ timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(1200); // the card opens with an animation
     const r = { h1: (await h1.count()) ? (await h1.innerText()).trim() : '', say: await say.isVisible(),

@@ -12,6 +12,8 @@
 //
 // Each drop state also prints the address the drop wrote, so a run shows the
 // ?dock= and ?dockat= it left.
+//
+// test:browser: app/index.html --query view=lists --width 1440 --height 900
 
 const STATE = process.env.STATE || 'drag';
 
