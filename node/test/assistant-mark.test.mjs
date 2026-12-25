@@ -3,18 +3,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { repoRoot, makeWindow, runLib } from './bootstrap.mjs';
 
 const CLAUDE_KIT = 'lib/kits/claude-mark.js';
 const ASSISTANT_KIT = 'lib/kits/assistant-mark.js';
 
-const load = () => {
-  const { window } = makeWindow();
-  const claudeSrc = readFileSync(path.join(repoRoot, CLAUDE_KIT), 'utf8');
-  const assistantSrc = readFileSync(path.join(repoRoot, ASSISTANT_KIT), 'utf8');
-  new window.Function(claudeSrc)();
-  new window.Function(assistantSrc)();
-  return window;
+const load = () => runLib(makeWindow().window, CLAUDE_KIT, ASSISTANT_KIT);
+// The estate component's own object, unmounted: its methods, before any read.
+const loadEstate = () => {
+  const window = load(), made = {};
+  window.Alpine = { data: (name, make) => { made[name] = make; } };
+  runLib(window, 'lib/alpineComponents/estate.js');
+  window.document.dispatchEvent(new window.Event('alpine:init'));
+  return made.estate();
 };
 
 test('classify reads declarations and abstains when there are none', () => {
@@ -171,17 +172,14 @@ test('label and color provide consistent metadata', () => {
   assert.equal(assistantMark.color('human'), '#64748b');
 });
 
-test('gh-boot carries assistant-mark.js right after claude-mark.js', () => {
+test('gh-boot carries assistant-mark.js', () => {
   const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-  assert.ok(boot.includes("{ path: 'kits/assistant-mark.js' }"),
+  assert.match(boot, /^\s*\{ path: 'kits\/assistant-mark\.js'/m,
     'assistant-mark.js must be loaded in the boot chain before components mount');
 });
 
 test('branchShort strips assistant prefixes and grok suffix', () => {
-  const estateSrc = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
-  const fnMatch = estateSrc.match(/branchShort\(name\)\s*\{([\s\S]*?)\n\s*\},/);
-  assert.ok(fnMatch, 'branchShort function must be found in estate.js');
-  const branchShort = new Function('name', fnMatch[1]);
+  const estate = loadEstate(), branchShort = (name) => estate.branchShort(name);
 
   assert.equal(branchShort('claude/feature-name'), 'feature-name');
   assert.equal(branchShort('gemini/activity-assistant-attribution'), 'activity-assistant-attribution');
@@ -196,110 +194,51 @@ test('branchShort strips assistant prefixes and grok suffix', () => {
 });
 
 test('estate integration: branch author helpers and filtering', () => {
-  const window = load();
-  const mockEstate = {
-    branchAssistant(row) {
-      return row?.assistant || window.assistantMark?.classify?.(row) || 'unknown';
-    },
-    branchAssistantMark(row) {
-      const a = this.branchAssistant(row);
-      return window.assistantMark?.svg?.(a, { cls: 'w-4 h-4 shrink-0' }) || '';
-    },
-    branchAssistantColor(row) {
-      const a = this.branchAssistant(row);
-      return window.assistantMark?.color?.(a) || window.assistantMark?.COLOR?.[a] || '#64748b';
-    },
-    branchAssistantTitle(row) {
-      const a = this.branchAssistant(row);
-      const label = window.assistantMark?.label?.(a) || window.assistantMark?.LABEL?.[a] || a;
-      const url = this.branchSessionUrl(row);
-      const count = row?.sessions?.length || 0;
-      if (url) {
-        const base = count > 1
-          ? 'Worked across ' + count + ' sessions; opens the newest'
-          : 'Open the ' + label + ' session that authored this branch';
-        return base + (row?.sessionsExact ? '' : ' (approximate: read from the branch tip)');
-      }
-      return label + ' branch';
-    },
-    branchSessionUrl(row) {
-      return row?.session || '';
-    },
-    openBranches: [
-      { name: 'claude/foo', session: 'https://claude.ai/code/session_123', repo: 'me/tools' },
-      { name: 'gemini/bar', repo: 'me/tools' },
-      { name: 'gemini/baz', repo: 'me/home' },
-      { name: 'feat/manual', repo: 'me/tools' },
-    ],
-    openAssistantFilter: '',
-    openRepoFilter: '',
-    get openAssistants() {
-      const by = new Map();
-      for (const r of this.openBranches) {
-        const a = this.branchAssistant(r);
-        by.set(a, (by.get(a) || 0) + 1);
-      }
-      return [...by.entries()]
-        .map(([key, count]) => ({
-          key,
-          count,
-          label: window.assistantMark?.label?.(key) || (key.charAt(0).toUpperCase() + key.slice(1))
-        }))
-        .sort((a, b) => (b.count - a.count) || a.label.localeCompare(b.label));
-    },
-    get activeAssistantFilter() {
-      const f = this.openAssistantFilter;
-      return f && this.openAssistants.some(a => a.key === f) ? f : '';
-    },
-    get activeRepoFilter() {
-      const f = this.openRepoFilter;
-      return f && ['me/tools', 'me/home'].includes(f) ? f : '';
-    },
-    get openRows() {
-      let rows = this.openBranches;
-      const rf = this.activeRepoFilter;
-      if (rf) rows = rows.filter(r => r.repo === rf);
-      const af = this.activeAssistantFilter;
-      if (af) rows = rows.filter(r => this.branchAssistant(r) === af);
-      return rows;
-    }
-  };
+  const estate = loadEstate();
+  const rows = [
+    { name: 'claude/foo', session: 'https://claude.ai/code/session_123', repo: 'me/tools' },
+    { name: 'gemini/bar', repo: 'me/tools', session: 'https://claude.ai/code/session_456' },
+    { name: 'gemini/baz', repo: 'me/home' },
+    { name: 'feat/manual', repo: 'me/tools' },
+  ];
+  // The branches in the chosen scope, which the caches would give.
+  Object.defineProperty(estate, 'openBranches', { value: rows });
 
   // Branch attribution marks
-  const claudeRow = mockEstate.openBranches[0];
-  const geminiRow = mockEstate.openBranches[1];
-  const humanRow = mockEstate.openBranches[3];
+  const claudeRow = rows[0];
+  const geminiRow = rows[1];
+  const humanRow = rows[3];
 
-  assert.equal(mockEstate.branchAssistant(claudeRow), 'claude');
-  assert.ok(mockEstate.branchAssistantMark(claudeRow).includes('<svg'));
-  assert.match(mockEstate.branchAssistantTitle(claudeRow), /Open the Claude Code session/);
+  assert.equal(estate.branchAssistant(claudeRow), 'claude');
+  assert.ok(estate.branchAssistantMark(claudeRow).includes('<svg'));
+  assert.match(estate.branchAssistantTitle(claudeRow), /Open the Claude Code session/);
 
-  assert.equal(mockEstate.branchAssistant(geminiRow), 'gemini');
-  assert.ok(mockEstate.branchAssistantMark(geminiRow).includes('<svg'));
-  assert.equal(mockEstate.branchAssistantTitle(geminiRow), 'Gemini branch');
+  assert.equal(estate.branchAssistant(geminiRow), 'gemini');
+  assert.ok(estate.branchAssistantMark(geminiRow).includes('<svg'));
+  assert.equal(estate.branchAssistantTitle(geminiRow), 'Gemini branch', "another assistant's branch does not open a Claude session");
 
-  assert.equal(mockEstate.branchAssistant(humanRow), 'unknown');
-  assert.equal(mockEstate.branchAssistantMark(humanRow), '');
-  assert.equal(mockEstate.branchAssistantTitle(humanRow), 'Unclassified branch');
+  assert.equal(estate.branchAssistant(humanRow), 'unknown');
+  assert.equal(estate.branchAssistantMark(humanRow), '');
+  assert.equal(estate.branchAssistantTitle(humanRow), 'Unclassified branch');
 
   // Assistant filter chips count
-  const chips = mockEstate.openAssistants;
+  const chips = estate.openAssistants;
   assert.equal(chips.length, 3);
-  assert.deepEqual(chips.map(c => [c.key, c.count]), [
-    ['gemini', 2],
-    ['claude', 1],
-    ['unknown', 1],
+  assert.deepEqual(Array.from(chips, c => [c.key, c.count].join()), [
+    'gemini,2',
+    'claude,1',
+    'unknown,1',
   ]);
 
   // Filtering by assistant
-  mockEstate.openAssistantFilter = 'gemini';
-  assert.equal(mockEstate.openRows.length, 2);
-  assert.ok(mockEstate.openRows.every(r => r.name.startsWith('gemini/')));
+  estate.openAssistantFilter = 'gemini';
+  assert.equal(estate.openRows.length, 2);
+  assert.ok(estate.openRows.every(r => r.name.startsWith('gemini/')));
 
   // Combined repo and assistant filtering
-  mockEstate.openRepoFilter = 'me/home';
-  assert.equal(mockEstate.openRows.length, 1);
-  assert.equal(mockEstate.openRows[0].name, 'gemini/baz');
+  estate.openRepoFilter = 'me/home';
+  assert.equal(estate.openRows.length, 1);
+  assert.equal(estate.openRows[0].name, 'gemini/baz');
 });
 
 

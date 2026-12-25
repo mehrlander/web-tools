@@ -736,6 +736,7 @@ test('Areas draws a tile an area: its icon and files, its declared panels, its w
   assert.doesNotMatch(grid.className, /dense/);
   assert.ok(grid.classList.contains('items-start'));
   for (const k of ['Reply', 'Showing', 'Forms'])
+    // own way: the classes that stretch a tile are all that shows its height here, with no layout
     assert.doesNotMatch(tile(k).className, /(^| )(self-stretch|h-full)( |$)/, k + ' is its own height, whatever it draws');
   assert.equal(page.querySelector('[data-program-tiles]').dataset.cols, '1', 'a pane jsdom gives no width holds one column');
   const spansNow = () => [...page.querySelectorAll('[data-program-area]')].map(t => t.dataset.area + ':' + t.dataset.span);

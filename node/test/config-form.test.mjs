@@ -9,22 +9,15 @@
 // rather than storing "", and a field the form does not render survives an edit
 // to one it does.
 //
-// Real Alpine under jsdom (bootstrap.mjs recipe), with GH stubbed.
+// Real Alpine under jsdom, over fake-gh.mjs's GitHub.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-const { window, problems } = makeWindow({
-  html: `<!doctype html><html><body>
-    <div id="config" x-data="config()"></div>
-  </body></html>`,
-});
-
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
+const { window, problems } = makeWindow();
 
 // The manifest under edit: one bare-string entry, one object with fields, one
 // object that carries only a leftover `tracker` key, which the form no longer
@@ -37,36 +30,29 @@ const CONFIG = {
     { path: 'projects/wps', tracker: false },
   ],
   pages: [{ path: 'pages/x.html', title: 'X' }],
+  mark: 'ph-house',   // a key the form has no control for
 };
 // The real registry, so the reference the editor shows is the one the gate
 // holds to the estate's manifests rather than a fixture that can agree with a
 // broken reader.
 const FIELDS_CSV = readFileSync(path.join(repoRoot, 'docs', 'manifest-fields.csv'), 'utf8');
 
+const gh = fakeGH({ files: { '.web-tools.json': CONFIG, 'docs/manifest-fields.csv': FIELDS_CSV } });
+window.GH = gh.GH;
 window.TOKEN = 'ignored-in-test';
 window.__app = { hasToken: () => true, _authState: 'auth' };
-window.GH = class {
-  constructor(opts) { this.opts = opts; }
-  async get(p) {
-    if (p === '.web-tools.json') return { text: JSON.stringify(CONFIG) };
-    if (p === 'docs/manifest-fields.csv') return { text: FIELDS_CSV };
-    throw new Error('404');
-  }
-};
+
+// kits/csv.js because the field reference reads a registry with it.
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/alpineComponents/config.js']);
 Alpine.store('browser', { repo: 'mehrlander/home', ref: 'main', defaultRef: 'main' });
 Alpine.store('toast', () => {});
-
-// The shared CSV parser, because the field reference reads a registry with it.
-// The same kit the component uses at runtime, not a second parse for the test.
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
-// The address kit, which builds the file's GitHub link (every page boots it first).
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/config.js'), 'utf8'))();
-Alpine.start();
-await tick(3);
-
-const data = Alpine.$data(window.document.getElementById('config'));
+const { data } = await mount(window, 'config()');
 const draft = () => JSON.parse(data.draft);
+// Each case starts from the manifest as it was read.
+test.beforeEach(async () => {
+  data.obj = structuredClone(CONFIG);
+  await tick(2);
+});
 
 test('mounts on the declared projects with no startup warnings', () => {
   assert.deepEqual(problems, []);
@@ -107,9 +93,11 @@ test('undeclaring removes the entry and leaves the rest in order', async () => {
 });
 
 test('the JSON pane carries every edit, and the fields the form never shows', () => {
+  data.setProjField('news', 'label', 'News');
   const d = draft();
-  assert.deepEqual(d.pages, CONFIG.pages, 'an unshown field survives a form edit');
+  assert.deepEqual(d.pages, CONFIG.pages);
   assert.equal(d.estate, true);
+  assert.equal(d.mark, 'ph-house', 'a field with no control survives a form edit');
   assert.ok(d.projects.length);
 });
 
@@ -143,13 +131,15 @@ test('clean drops junk entries and empties without touching authored shapes', ()
 // deletes rather than storing "") plus one more that only Pages has, that the
 // fields the form does NOT render must survive an edit to the ones it does.
 
+const PAGES = [
+  { path: 'pages/a.html', title: 'A', note: 'first', icon: 'ph-star', thumb: 'thumbs/a.png' },
+  { path: 'mehrlander/web-tools@main:pages/b.html', appView: true },
+  'pages/c.html',
+];
+const showPages = async () => { data.obj = { pages: structuredClone(PAGES) }; await tick(2); };
+
 test('pages rows read the catalog and flag a cross-repo entry', async () => {
-  data.obj = { pages: [
-    { path: 'pages/a.html', title: 'A', note: 'first', icon: 'ph-star', thumb: 'thumbs/a.png' },
-    { path: 'mehrlander/web-tools@main:pages/b.html', appView: true },
-    'pages/c.html',
-  ] };
-  await tick(2);
+  await showPages();
   const rows = data.pageRows;
   assert.deepEqual([...rows.map(r => r.path)],
     ['pages/a.html', 'mehrlander/web-tools@main:pages/b.html', 'pages/c.html']);
@@ -160,6 +150,7 @@ test('pages rows read the catalog and flag a cross-repo entry', async () => {
 });
 
 test('editing a page keeps the fields the form never shows', async () => {
+  await showPages();
   data.setPageField(0, 'note', 'rewritten');
   await tick(2);
   const p = draft().pages[0];
@@ -177,6 +168,7 @@ test('editing a page keeps the fields the form never shows', async () => {
 });
 
 test('the app-view toggle writes true and deletes on the way back', async () => {
+  await showPages();
   data.setPageField(0, 'appView', true);
   await tick(2);
   assert.equal(draft().pages[0].appView, true);
@@ -223,7 +215,7 @@ test('scope takes prose or a path, and the path form is the monospaced one', asy
   await tick(2);
   assert.equal(draft().scope, 'docs/SCOPE.md', 'trimmed like every other string field');
   assert.equal(data.scopeIsPath, true);
-  data.obj = { scope: 'The public hub: browser tools and kits.' };
+  data.obj = { scope: 'The public hub, as docs/SCOPE.md tells it: browser tools and kits.' };
   await tick(2);
   assert.equal(data.scopeIsPath, false, 'prose is prose, whatever it mentions');
   data.obj = { scope: '   ' };
@@ -269,14 +261,13 @@ test('the filter matches the summary, not only the key', async () => {
 // The editor must survive a hub it cannot reach. Help that can break the thing
 // it is helping with is worse than no help.
 test('an unreachable registry leaves the editor working', async () => {
-  const real = window.GH;
-  window.GH = class { async get() { throw new Error('503'); } };
-  const fresh = Alpine.$data(window.document.getElementById('config'));
-  fresh.fields = null;
-  await fresh.loadFields();
-  window.GH = real;
+  gh.files['docs/manifest-fields.csv'] = 503;
+  data.fields = null;
+  const before = draft();
+  await data.loadFields();
   // Length, not deepEqual: Alpine hands back a reactive proxy and strict
   // deep-equality fails on identity even when the contents match.
-  assert.equal(fresh.fields.length, 0, 'a failure resolves to an empty reference');
-  assert.equal(fresh.err, '', 'and never onto the editor\'s error line');
+  assert.equal(data.fields.length, 0, 'a failure resolves to an empty reference');
+  assert.deepEqual([data.fieldsLoading, data.readErr], [false, ''], 'and is no failure to read the manifest, which would refuse a save');
+  assert.deepEqual(draft(), before);
 });
