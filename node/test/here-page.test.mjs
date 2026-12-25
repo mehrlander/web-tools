@@ -121,8 +121,8 @@ test('every database web-tools names has its line in the list of owners', () => 
   const text = (f) => readFileSync(f, 'utf8'), all = [...files, path.join(repoRoot, 'app/index.html')].map(text).join('\n');
   const named = new Set([...all.matchAll(/(?:DB\w*|CACHE)\s*=\s*'(web-tools-[a-z-]+)'|(?:shaStore|open)\('(web-tools-[a-z-]+)'/g)].map((m) => m[1] || m[2]));
   assert.ok(named.size > 5, [...named].join());
-  // own way: a table of names, held against the code that opens the databases
   const owned = text(path.join(lib, 'alpineComponents/here-view.js')).split('const IDB_OWNERS')[1].split('};')[0];
+  // own way: a table of names, held against the code that opens the databases
   assert.deepEqual([...named].filter((n) => !owned.includes("'" + n + "'")), []);
 });
 

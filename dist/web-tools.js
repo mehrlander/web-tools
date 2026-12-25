@@ -7958,6 +7958,14 @@ document.addEventListener('alpine:init', () => {\n\
     window.__debugConsoleRegistered = true;\n\
 \n\
     Alpine.data('debugConsole', function () {\n\
+      const GRID = 'https://unpkg.com/tabulator-tables@6.3.0/dist/';\n\
+      const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/console.js', why });\n\
+\n\
+\n\
+      const drawn = new Map(), cap = window.consoleKit?.cap || 1000;\n\
+      let seq = 0, off = null, listener = null;\n\
+      const drop = (id) => { try { drawn.get(id)?.destroy?.(); } catch (e) {} drawn.delete(id); };\n\
+      const dropAll = () => { for (const id of [...drawn.keys()]) drop(id); };\n\
       return {\n\
         description: 'Rich console renderer: text rows with expandable JSON-tree (objects) and Tabulator (console.table) views, fed by kits/console.js with a raw __consoleLogs fallback',\n\
 \n\
@@ -7974,8 +7982,9 @@ document.addEventListener('alpine:init', () => {\n\
                 <option value=\"table\">table</option>\n\
               </select>\n\
               <input x-model=\"search\" placeholder=\"filter…\" class=\"input input-xs input-bordered flex-1 font-mono text-[10px] h-6 min-h-0 px-1.5\">\n\
-              <button @click=\"copyAll()\" class=\"btn btn-ghost btn-xs btn-square\" :data-title-tip=\"copied ? 'Copied' : 'Copy all'\" aria-label=\"Copy\">\n\
-                <i class=\"ph\" :class=\"copied ? 'ph-check text-success' : 'ph-copy'\"></i>\n\
+              <button @click=\"copyAll()\" class=\"btn btn-ghost btn-xs btn-square\" aria-label=\"Copy\"\n\
+                      :data-title-tip=\"{ yes: 'Copied', no: 'Nothing was copied: this page could not write to the clipboard' }[copied] || 'Copy all'\">\n\
+                <i class=\"ph\" :class=\"{ yes: 'ph-check text-success', no: 'ph-x text-error' }[copied] || 'ph-copy'\"></i>\n\
               </button>\n\
               <button @click=\"clear()\" class=\"btn btn-ghost btn-xs btn-square\" data-title-tip=\"Clear\" aria-label=\"Clear\">\n\
                 <i class=\"ph ph-trash\"></i>\n\
@@ -7995,7 +8004,7 @@ document.addEventListener('alpine:init', () => {\n\
                      :class=\"rowClass(e)\">\n\
                   <div class=\"flex gap-1.5 items-baseline px-1.5 py-0.5\"\n\
                        :class=\"canExpand(e) ? 'cursor-pointer hover:bg-base-content/10' : ''\"\n\
-                       @click=\"canExpand(e) && toggle(e)\">\n\
+                       @click=\"canExpand(e) && toggle(e, $el.nextElementSibling)\">\n\
                     <span class=\"text-base-content/30 shrink-0 text-[10px]\" x-text=\"fmtTime(e.time)\"></span>\n\
                     <span class=\"shrink-0 w-8 text-[10px] uppercase font-bold\"\n\
                           :class=\"e.level === 'error' ? 'text-error' : e.level === 'warn' ? 'text-warning' : 'text-base-content/40'\"\n\
@@ -8004,7 +8013,9 @@ document.addEventListener('alpine:init', () => {\n\
                        :class=\"e._open ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
                     <span class=\"break-all whitespace-pre-wrap flex-1\" x-text=\"preview(e)\"></span>\n\
                   </div>\n\
-                  <div x-show=\"e._open\" :id=\"bodyId(e)\" class=\"px-1.5 pb-1.5 pt-0.5\"></div>\n\
+\n\
+\n\
+                  <div x-show=\"e._open\" data-body x-init=\"e._open && draw(e, $el)\" class=\"px-1.5 pb-1.5 pt-0.5\"></div>\n\
                 </div>\n\
               </template>\n\
             </div>\n\
@@ -8013,38 +8024,32 @@ document.addEventListener('alpine:init', () => {\n\
         entries: [],\n\
         filterLevel: '',\n\
         search: '',\n\
-        copied: false,\n\
+        copied: '',\n\
         truncated: 0,\n\
 \n\
         init() {\n\
           this.$el.innerHTML = this.template;\n\
-          this._seq = 0;\n\
-          this._editors = new Map();\n\
-          this._cap = (window.consoleKit && window.consoleKit.cap) || 1000;\n\
           this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
 \n\
           if (window.consoleKit) {\n\
             this.truncated = window.consoleKit.truncated;\n\
-            this._off = console.subscribe(e => this._onEntry(e));\n\
+            off = console.subscribe(e => this.take(e));\n\
           } else {\n\
-            (window.__consoleLogs || []).forEach(e => this._onEntry(e));\n\
-            this._listener = e => this._onEntry(e.detail);\n\
-            window.addEventListener('consolelog', this._listener);\n\
+            (window.__consoleLogs || []).forEach(e => this.take(e));\n\
+            window.addEventListener('consolelog', listener = e => this.take(e.detail));\n\
           }\n\
         },\n\
 \n\
         destroy() {\n\
-          if (this._off) this._off();\n\
-          if (this._listener) window.removeEventListener('consolelog', this._listener);\n\
-          this._editors.forEach(ed => { try { ed.destroy && ed.destroy(); } catch (e) {} });\n\
-          this._editors.clear();\n\
+          off?.();\n\
+          if (listener) window.removeEventListener('consolelog', listener);\n\
+          dropAll();\n\
         },\n\
 \n\
-        _onEntry(e) {\n\
-          if (e && e.clear) { this.entries = []; this.truncated = 0; this._editors.clear(); return; }\n\
-          const item = { ...e, _id: ++this._seq, _open: false };\n\
-          this.entries.push(item);\n\
-          if (this.entries.length > this._cap) { this.entries.shift(); this.truncated++; }\n\
+        take(e) {\n\
+          if (e && e.clear) { this.entries = []; this.truncated = 0; dropAll(); return; }\n\
+          this.entries.push({ ...e, _id: ++seq, _open: false });\n\
+          if (this.entries.length > cap) { drop(this.entries.shift()._id); this.truncated++; }\n\
           this._maybeScroll();\n\
         },\n\
 \n\
@@ -8055,8 +8060,6 @@ document.addEventListener('alpine:init', () => {\n\
             (!lvl || e.level === lvl) &&\n\
             (!q || (e.msg || '').toLowerCase().includes(q)));\n\
         },\n\
-\n\
-        get errorCount() { return this.entries.filter(e => e.level === 'error').length; },\n\
 \n\
         entryKind(e) {\n\
           if (e.kind === 'table') return 'table';\n\
@@ -8085,88 +8088,77 @@ document.addEventListener('alpine:init', () => {\n\
           return e.msg || '';\n\
         },\n\
 \n\
-        bodyId(e) { return '__dbgc-body-' + e._id; },\n\
         fmtTime(ts) { return new Date(ts).toTimeString().slice(0, 8); },\n\
 \n\
-        toggle(e) {\n\
+        toggle(e, host) {\n\
           e._open = !e._open;\n\
-          if (e._open && !this._editors.has(e._id)) {\n\
-            this.$nextTick(() => this._mount(e));\n\
-          }\n\
+          if (e._open) this.draw(e, host);\n\
         },\n\
 \n\
-        async _mount(e) {\n\
-          const host = document.getElementById(this.bodyId(e));\n\
-          if (!host || this._editors.has(e._id)) return;\n\
-          const kind = this.entryKind(e);\n\
-          try {\n\
-            if (kind === 'object') await this._mountTree(host, e);\n\
-            else if (kind === 'table') await this._mountTable(host, e);\n\
-          } catch (err) {\n\
-            host.innerHTML = '<span class=\"text-[10px] text-error\">render failed: ' +\n\
-              ((err && err.message) || String(err)) + '</span>';\n\
+        async draw(e, host) {\n\
+          if (host.firstChild) return;\n\
+          drop(e._id);\n\
+          try { await (this.entryKind(e) === 'object' ? this.drawTree(host, e) : this.drawTable(host, e)); }\n\
+          catch (err) {\n\
+            const said = document.createElement('span');\n\
+            said.className = 'text-[10px] text-error';\n\
+            said.textContent = 'render failed: ' + ((err && err.message) || String(err));\n\
+            host.replaceChildren(said);\n\
           }\n\
         },\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-        async _mountTree(host, e) {\n\
+        async drawTree(host, e) {\n\
           if (!window.JsonExplorer) await window.gh.load('kits/json-explorer.js');\n\
-          host.innerHTML = '';\n\
+          if (host.firstChild) return;\n\
           const target = document.createElement('div');\n\
           target.className = 'max-h-80 overflow-auto';\n\
           host.append(target);\n\
-          const explorer = window.JsonExplorer.mount(target, {\n\
+          drawn.set(e._id, window.JsonExplorer.mount(target, {\n\
             data: e.args[0], name: 'console.json', fill: false,\n\
             views: ['tree', 'raw'], filter: false,\n\
-          });\n\
-          this._editors.set(e._id, explorer);\n\
+          }));\n\
         },\n\
 \n\
-        async _mountTable(host, e) {\n\
+        async drawTable(host, e) {\n\
           const cssId = '__dbgc-tabulator-css';\n\
           if (!document.getElementById(cssId)) {\n\
             const l = document.createElement('link');\n\
             l.id = cssId; l.rel = 'stylesheet';\n\
-            l.href = 'https://cdn.jsdelivr.net/npm/tabulator-tables@6/dist/css/tabulator_simple.min.css';\n\
+            l.href = GRID + 'css/tabulator_simple.min.css';\n\
             document.head.appendChild(l);\n\
           }\n\
-          const mod = await import('https://cdn.jsdelivr.net/npm/tabulator-tables@6/+esm');\n\
-          const Tabulator = mod.TabulatorFull || mod.Tabulator || mod.default;\n\
-          const { data, columns } = e.table || { data: e.args[0] };\n\
-\n\
-          const rows = Array.isArray(data)\n\
-            ? data\n\
-            : Object.entries(data || {}).map(([k, v]) =>\n\
-                (v !== null && typeof v === 'object') ? { '(index)': k, ...v } : { '(index)': k, value: v });\n\
-\n\
-          let cols = [];\n\
-          if (rows.length) {\n\
-            const keys = columns || [...new Set(rows.flatMap(r => Object.keys(r)))];\n\
-            cols = keys.map(k => ({ title: k, field: k }));\n\
-          }\n\
-\n\
-          host.innerHTML = '';\n\
+          const Tabulator = window.Tabulator || (await import(GRID + 'js/tabulator_esm.min.js')).TabulatorFull;\n\
+          if (host.firstChild) return;\n\
+          const { rows, keys } = this.tableRows(e);\n\
+          const cols = keys.map(k => ({ title: k, field: k }));\n\
           const target = document.createElement('div');\n\
           target.className = 'text-xs';\n\
           host.append(target);\n\
-          this._editors.set(e._id, new Tabulator(target, { data: rows, columns: cols, layout: 'fitDataFill', maxHeight: '300px' }));\n\
+          drawn.set(e._id, new Tabulator(target, { data: rows, columns: cols, layout: 'fitDataFill', maxHeight: '300px' }));\n\
+        },\n\
+\n\
+ \n\
+        tableRows(e) {\n\
+          const { data, columns } = e.table || { data: e.args[0] };\n\
+          const rows = Object.entries(data || {}).map(([k, v]) =>\n\
+            (v !== null && typeof v === 'object') ? { '(index)': k, ...v } : { '(index)': k, value: v });\n\
+          return { rows, keys: columns ? ['(index)', ...columns] : [...new Set(rows.flatMap(r => Object.keys(r)))] };\n\
         },\n\
 \n\
         clear() {\n\
           if (window.consoleKit) console.clear();\n\
-          else { this.entries = []; this.truncated = 0; this._editors.clear(); }\n\
+          else this.take({ clear: true });\n\
         },\n\
 \n\
         async copyAll() {\n\
           const text = this.filtered.map(e => '[' + this.fmtTime(e.time) + '] ' + e.level.toUpperCase() + ': ' + (e.msg || '')).join('\\n');\n\
-          try {\n\
-            await navigator.clipboard.writeText(text);\n\
-            this.copied = true;\n\
-            setTimeout(() => { this.copied = false; }, 1500);\n\
-          } catch (err) {}\n\
+          let ok = false;\n\
+          try { if (!window.io) await window.gh.load('kits/io.js'); ok = !!await window.io.copy(text); }\n\
+          catch (e) { note(e, 'the console was not copied'); }\n\
+          this.copied = ok ? 'yes' : 'no';\n\
+          setTimeout(() => { this.copied = ''; }, ok ? 1500 : 4000);\n\
         },\n\
 \n\
         _maybeScroll() {\n\
@@ -8511,7 +8503,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       <header class=\"shrink-0 px-[10px] sm:px-0\" x-show=\"!bleed && (payload.title || payload.note)\">\n\
         <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
-          <h1 x-show=\"payload.title\" class=\"text-lg font-semibold\" x-text=\"title\"></h1>\n\
+          <h1 x-show=\"payload.title\" class=\"text-lg font-semibold\" x-text=\"payload.title\"></h1>\n\
 \n\
           <span x-show=\"payload.kind === 'envelope'\"\n\
                 class=\"badge badge-sm badge-primary shrink-0\">envelope</span>\n\
@@ -8577,6 +8569,7 @@ document.addEventListener('alpine:init', function () {\n\
     }\n\
   ]\n\
 };\n\
+  const job = (what, fn) => window.__job ? window.__job('Read ' + what, fn) : fn();\n\
   const register = () => Alpine.data('dataView', (opts = {}) => ({\n\
     payload: null, error: '', sel: 0, notesOpen: false, bleed: false,\n\
     base: opts.base || '', ready: null, _sequence: 0, _dead: false, _host: null,\n\
@@ -8584,7 +8577,6 @@ document.addEventListener('alpine:init', function () {\n\
     destroy() { this._dead = true; this._sequence++; },\n\
     get items() { return this.payload?.items || []; },\n\
     get item() { return this.items[this.sel] || null; },\n\
-    get title() { return this.payload?.title || (opts.src ? opts.src.split('/').pop() : 'Toss'); },\n\
 \n\
  \n\
     get mapLink() { return this.item?.spec ? opts.mapLink?.(this.item.spec) || null : null; },\n\
@@ -8593,11 +8585,7 @@ document.addEventListener('alpine:init', function () {\n\
     async fetchText(src) {\n\
       const spec = DataPayload.parseSpec(src) || { repo: 'mehrlander/web-tools', path: src.replace(/^\\//, ''), ref: '' };\n\
       const ref = spec.ref || opts.refFor?.(spec.repo, spec.path) || '';\n\
-      const at = ref ? '?ref=' + encodeURIComponent(ref) : '';\n\
-      const data = await opts.loader.req('/repos/' + spec.repo + '/contents/' + spec.path + at);\n\
-      if (Array.isArray(data)) throw new Error('that path is a directory, not a file');\n\
-      const content = data.content || (await opts.loader.req('/repos/' + spec.repo + '/git/blobs/' + data.sha)).content;\n\
-      return opts.loader.decode(content);\n\
+      return (await job(spec.path, () => new window.GH({ token: opts.loader?.token, repo: spec.repo, ref }).get(spec.path))).text;\n\
     },\n\
     async load() {\n\
       try {\n\

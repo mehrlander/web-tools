@@ -326,7 +326,7 @@ test('with every read failing no lane goes on spinning: each says what it could 
     }
     assert.equal(noted.filter((w) => /no file of me\/tools/.test(w)).length, 1, 'a second key is not a second failure');
     shell.hasToken = () => false;
-    data.trees_ = {}; data.treeLeft_ = {}; data.idxLeft_ = ''; data.listsLeft_ = null; data.idx_ = null; data.rev_++;
+    data.trees_ = {}; data.treeLeft_ = {}; data.idxLeft_ = ''; data.lists_ = data.listsLeft_ = data.idx_ = null;
     for (const q of ['@tools/', 'skill:', 'list:']) { assert.match(says(q), /needs a GitHub token/, q); assert.doesNotMatch(says(q), /SPIN/, q); }
   } finally {
     Object.assign(FakeGH.prototype, { get, req }); if (rawText) FakeGH.prototype.rawText = rawText; else delete FakeGH.prototype.rawText;

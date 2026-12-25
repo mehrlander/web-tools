@@ -136,14 +136,39 @@ test('the edit path round-trips both shapes through viewer:tree-change', async (
 
 test("the console's object row draws the native tree", async () => {
   const c = Alpine.$data(window.document.getElementById('con'));
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
   editorLoads = 0;
-  await c._mountTree(host, { _id: 9001, args: [{ level: 'info', n: 3 }] });
-  assert.ok(host.querySelector('.json-explorer'), 'the console did not mount the explorer');
+  c.take({ level: 'log', time: 0, msg: 'x', args: [{ level: 'info', n: 3 }] });
+  const row = await until(() => window.document.querySelector('#con [data-body]'), 'the row');
+  row.previousElementSibling.click();
+  await until(() => row.querySelector('.json-explorer'), 'the console did not mount the explorer');
   assert.equal(editorLoads, 0, 'the console row reached for vanilla-jsoneditor');
-  assert.match(host.textContent, /level/);
-  assert.equal(typeof c._editors.get(9001)?.destroy, 'function');
+  assert.match(row.textContent, /level/);
+  // A filter takes the row away; back, it still shows what was opened.
+  c.search = 'nothing'; await until(() => !window.document.querySelector('#con [data-body]'), 'the filter');
+  c.search = ''; const back = await until(() => window.document.querySelector('#con [data-body] .json-explorer'), 'the tree again');
+  const { mount: open } = window.JsonExplorer; let gone = 0;
+  assert.match(back.textContent, /level/);
+  window.JsonExplorer.mount = (...a) => ({ ...open(...a), destroy() { gone++; } });
+  c.take({ level: 'log', time: 0, msg: 'y', args: [[1, 2]] });
+  const second = await until(() => window.document.querySelectorAll('#con [data-body]')[1], 'the second row');
+  second.previousElementSibling.click();
+  await until(() => second.firstChild, 'its tree');
+  window.JsonExplorer.mount = () => { throw new Error('<img src=x>'); };
+  c.take({ level: 'log', time: 0, msg: 'z', args: [{ a: 1 }] });
+  const third = await until(() => window.document.querySelectorAll('#con [data-body]')[2], 'the third row');
+  third.previousElementSibling.click();
+  await until(() => /render failed: <img src=x>/.test(third.textContent), 'the reason, as text');
+  window.JsonExplorer.mount = open;
+  c.clear();
+  assert.equal(gone, 1, 'what was drawn is let go of');
+});
+
+test('a table of plain values has a row for each, headed by its index', () => {
+  const c = Alpine.$data(window.document.getElementById('con'));
+  const of = (data, columns) => JSON.parse(JSON.stringify(c.tableRows({ table: { data, columns } })));
+  assert.deepEqual(of(['red', 'blue']), { rows: [{ '(index)': '0', value: 'red' }, { '(index)': '1', value: 'blue' }], keys: ['(index)', 'value'] });
+  assert.deepEqual(of([{ a: 1, b: 2 }], ['b']).keys, ['(index)', 'b']);
+  assert.deepEqual(of({ x: 3 }).rows, [{ '(index)': 'x', value: 3 }]);
 });
 
 test("the workbench's Tree panel draws the native tree", async () => {
