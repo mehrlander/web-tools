@@ -7,10 +7,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
 
-const win = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/new-material.js'), 'utf8'))(win);
-const N = win.NewMaterial;
+const N = runLib({}, 'lib/kits/new-material.js').NewMaterial;
 
 test('the browser store adds reviews and keeps earlier ones', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) });
@@ -31,37 +31,35 @@ test('the browser store adds reviews and keeps earlier ones', async (t) => {
   } finally { delete globalThis.localStorage; }
 });
 
-// The file on GitHub: refuses a PUT under any sha but its own, as GitHub does.
-// `lag` answers a read with the version before the last write.
-function remote(reviewed) {
-  const at = { v: 1, reviewed, was: null, lag: false, saves: 0, between: null };
-  const gh = { repo: 'me/reg',
-    get: async () => { const f = at.lag && at.was || at; return { text: JSON.stringify({ reviewed: f.reviewed }), sha: 's' + f.v }; },
-    save: async (p, value, message, { sha, strict }) => {
-      at.between?.(); at.between = null;
-      assert.ok(strict, 'a write over a version that was not read is refused');
-      if (sha !== 's' + at.v) throw Object.assign(new Error('409'), { status: 409 });
-      at.was = { v: at.v, reviewed: at.reviewed };
-      Object.assign(at, { v: at.v + 1, reviewed: JSON.parse(JSON.stringify(value.reviewed)), saves: at.saves + 1 });
-      win.LastWrite.wrote(gh.repo, p, { was: sha, sha: 's' + at.v, text: JSON.stringify(value) });
-    } };
-  return { at, gh };
+const FILE = 'reviews/new-material.json';
+// The store over a GitHub holding `reviewed`, on a page that keeps its own last
+// writes; `answers` as fakeGH takes them.
+function shared(t, reviewed, answers = {}) {
+  const page = { NewMaterial: N }, was = globalThis.window;
+  page.gh = { load: async (p) => { runLib(page, 'lib/' + p); } };
+  runLib(page, 'lib/kits/new-material.js');
+  globalThis.window = page;
+  t.after(() => { globalThis.window = was; });
+  const gh = fakeGH({ files: { [FILE]: { reviewed } }, answers });
+  page.GH = gh.GH;
+  return { gh, store: page.NewMaterial.reviews({ gh: new gh.GH({ repo: 'me/reg', ref: 'main' }) }) };
 }
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/last-write.js'), 'utf8'))(win);
 
-test('two reviews written together are both kept, even where the second read is the file before the first write', async () => {
-  const { at, gh } = remote({ 'x 0': 't' }), s = N.reviews({ gh });
-  at.lag = true;
-  await Promise.all([s.add(['x 1']), s.add(['y 2'])]);
-  assert.deepEqual([at.saves, Object.keys(at.reviewed)], [2, ['x 0', 'x 1', 'y 2']]);
+test('two reviews written together are both kept, even where the second read is the file before the first write', async (t) => {
+  const first = { reviewed: { 'x 0': 't' } };
+  const old = { type: 'file', path: FILE, sha: blobSha(first), encoding: 'base64', content: Buffer.from(JSON.stringify(first, null, 2)).toString('base64') };
+  const { gh, store } = shared(t, first.reviewed, { ['contents/' + FILE]: () => old });
+  await Promise.all([store.add(['x 1']), store.add(['y 2'])]);
+  assert.deepEqual(gh.writes.map((w) => Object.keys(w.value.reviewed)), [['x 0', 'x 1'], ['x 0', 'x 1', 'y 2']]);
 });
 
-test('a review another device wrote between the read and the write is kept', async () => {
-  const { at, gh } = remote({ 'x 0': 't' }), s = N.reviews({ gh });
-  gh.repo = 'me/other';
-  at.between = () => { at.v++; at.reviewed = { ...at.reviewed, 'phone 1': 't' }; };
-  const got = await s.add(['x 1']);
-  assert.deepEqual(Object.keys(at.reviewed), ['x 0', 'phone 1', 'x 1']);
+test('a review another device wrote between the read and the write is kept', async (t) => {
+  const { gh, store } = shared(t, { 'x 0': 't' }, { ['PUT contents/' + FILE]: () => {
+    if (!late) { late = true; gh.files[FILE] = { reviewed: { 'x 0': 't', 'phone 1': 't' } }; }
+  } });
+  let late = false;
+  const got = await store.add(['x 1']);
+  assert.deepEqual(Object.keys(gh.writes.at(-1).value.reviewed), ['x 0', 'phone 1', 'x 1']);
   assert.deepEqual(Object.keys(got), ['x 0', 'phone 1', 'x 1']);
 });
 

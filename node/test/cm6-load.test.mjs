@@ -3,11 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 // The kits with import() handed in, so a test says which address answers.
 const boot = (answer) => {
   const asked = [], w = {}, now = (fn) => { fn(); };
+  // own way: the kit imports by a name in a variable, which loadKit does not stand in for
   const run = (file) => new Function('window', 'setTimeout', '__import', readFileSync(path.join(repoRoot, 'lib/kits', file), 'utf8').replaceAll('await import(', 'await __import('))(
     w, now, async (url) => { asked.push(url); return answer(url); });
   run('cm6.js');

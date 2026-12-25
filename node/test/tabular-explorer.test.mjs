@@ -2,13 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, until } from './bootstrap.mjs';
+import { makeWindow, repoRoot, runLib, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/table-stats.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/tabular-explorer.js'), 'utf8'))();
+runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/table-stats.js', 'lib/kits/csv.js', 'lib/kits/tabular-explorer.js');
 
 const { DataProfile, TabularExplorer } = window;
 

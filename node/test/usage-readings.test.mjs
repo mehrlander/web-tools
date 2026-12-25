@@ -27,6 +27,7 @@ const kits = (w1 = 1, w5 = 1) => {
   const at = (s, name, by) => { const [, n] = new RegExp('const ' + name + ' = ([\\d.]+)').exec(s); return s.replace('const ' + name + ' = ' + n, 'const ' + name + ' = ' + n * by); };
   const table = at(at(readFileSync(path.join(repoRoot, 'lib/kits/session-usage.js'), 'utf8'), 'WRITE_1H', w1), 'WRITE_5M', w5);
   const window = {};
+  // own way: the table with its two write rates changed
   new Function('window', table)(window);
   return loadKit('usage-readings', { window });
 };

@@ -338,6 +338,7 @@ test('a snapshot file that does not load is named, and one that is not there is 
 
 test('the pension map page keeps the same chapters, ranges and special sections', () => {
   const html = readFileSync(path.join(repoRoot, 'pages/wsl-sync/pension-map.html'), 'utf8');
+  // own way: the page's own literal, read as data
   const page = new Function('return ' + /const PMAP = (\{[^]*?\n\});/.exec(html)[1])(), M = wslCore.PENSION_MAP;
   assert.deepEqual(page.systems.map(({ sys, ch, plans, rcws }) => ({ sys, ch, plans, rcws })),
     Object.entries(M.systems).map(([sys, { ch, plans, rcws }]) => ({ sys, ch, plans, rcws })));
