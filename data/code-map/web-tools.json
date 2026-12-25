@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 8633,
-   "bytes": 501184,
+   "lines": 8635,
+   "bytes": 501351,
    "tests": 127,
    "reads": [
     "docs/README.md",
@@ -2287,17 +2287,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 1585,
-   "bytes": 98330,
+   "lines": 1586,
+   "bytes": 98415,
    "tests": 42,
    "bundle": {
     "app": {
-     "raw": 69400,
-     "gz": 18865
+     "raw": 69405,
+     "gz": 18863
     },
     "lib": {
-     "raw": 69400,
-     "gz": 18865
+     "raw": 69405,
+     "gz": 18863
     }
    },
    "reads": [
@@ -5653,17 +5653,17 @@
    "path": "lib/kits/panel-tip.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 329,
-   "bytes": 18754,
+   "lines": 335,
+   "bytes": 19215,
    "tests": 21,
    "bundle": {
     "app": {
-     "raw": 7337,
-     "gz": 2091
+     "raw": 7592,
+     "gz": 2177
     },
     "lib": {
-     "raw": 7337,
-     "gz": 2091
+     "raw": 7592,
+     "gz": 2177
     }
    }
   },

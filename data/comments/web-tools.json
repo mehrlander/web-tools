@@ -82,6 +82,13 @@
 ],[],[]],
 
 ["comment",[
+"The search groups the floor panel's Search page and the finder's dropdown",
+"both list, and where a retired ?view=search address lands (window.SearchGroups).",
+"First of the loads: the shell reads the address as soon as Alpine starts, which can",
+"be before the rest are in, and a floor search it cannot read is dropped."
+],[],[]],
+
+["comment",[
 "gh-store rides in the pre-build cached but unexecuted; this load runs it",
 "from the inlined cache (no network) so GH.prototype.save exists as before."
 ],[],[]],
@@ -230,11 +237,6 @@
 ["comment",[
 "The estate's search calls (trees, file-name index, content index, session grep) with one",
 "shared cache, behind the sidebar finder and the floor panel's Search page."
-],[],[]],
-
-["comment",[
-"The search groups the floor panel's Search page and the finder's dropdown",
-"both list, and where a retired ?view=search address lands (window.SearchGroups)."
 ],[],[]],
 
 ["comment",[
@@ -28333,6 +28335,8 @@
 "after it leaves; a press pins it, with `pinned` in the member, and then",
 "only a press outside, Escape, a scroll or a second press closes it."
 ],[],[]],
+
+["comment","Named before it shows, so a scroll elsewhere as it opens leaves it open.",[],[]],
 
 ["comment","Focus once the panel stands where it will stay.",[],[]],
 
@@ -75238,7 +75242,7 @@
 "The tag is `<door>:<verdict>` and is stable, because a probe reads it:",
 "wire:on, press:in, press:except, press:close, key:esc,",
 "over:off, over:near, over:arm, over:close,",
-"scroll:off, scroll:inside, scroll:close, gone:off, gone:close.",
+"scroll:off, scroll:inside, scroll:elsewhere, scroll:close, gone:off, gone:close.",
 "A panel that is not on screen reports nothing.",
 "lib/kits/probe.js is the listener this was cut for; anything may be."
 ],[],[]],
@@ -75307,7 +75311,8 @@
 "Measured on budget-drs's submittal page, where a hover panel-tip outlived its",
 "row on every scroll. So closing does not rest on the leave: it rests on two",
 "facts checked against the world, the pointer being demonstrably elsewhere",
-"and the geometry the panel-tip was placed against no longer holding."
+"and the geometry the panel-tip was placed against no longer holding.",
+"The element each panel-tip was last placed against, which `place` records."
 ],[],[]],
 
 ["comment",[
@@ -75351,7 +75356,8 @@
 "`fixed` and the content is not, so afterwards the panel-tip sits beside",
 "whatever scrolled into its place, which is worse than stale. Scrolling",
 "INSIDE the panel-tip is excluded, since that is a reader reaching the rest of",
-"a long one. Resize and blur are the same fact arriving by other doors."
+"a long one, and so is a box that does not hold the anchor, which it cannot",
+"move: the header's find bar folding up says it scrolled. Resize and blur are the same fact arriving by other doors."
 ],[],[]],
 
 ["comment",[
@@ -112309,6 +112315,15 @@
 "Shot at --width 1280 it shows a desktop looking at a phone; shot at",
 "--width 430 it shows the opposite, which is the direction with no other",
 "witness in this sandbox."
+],[],[]]
+]],
+["node/render/scenarios/failed-start.mjs",[
+["header",[
+"A page whose library does not all arrive says so (lib/gh-auth.js, \"A page that",
+"did not start\"). Only a real browser can hold this: which event the end of a",
+"module script raises, and what document.readyState is by then, are the browser's.",
+"",
+"test:browser: pages/index.html"
 ],[],[]]
 ]],
 ["node/render/scenarios/fence-label-clear.mjs",[
