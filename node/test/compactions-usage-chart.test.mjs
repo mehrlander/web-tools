@@ -25,7 +25,7 @@ const FIRST = '2026-11-04-0ddba11a-20261104T120000Z', SECOND = '2026-11-04-0ddba
 const OTHER = '2026-10-01-feedbeef-20261001T100000Z';
 
 test('the context panel alone: no cost panel, no legend, its own prompt axis', () => {
-  const s = C.svg(u, 390, { ph: 96, costPh: 0 });
+  const s = C.svg(u, 390, { ph: 96 });
   assert.match(s, /Context after each prompt/);
   assert.doesNotMatch(s, />Cost of each prompt<|>normal cost<|>idle re-load</);
   assert.match(s, /height="142"/, '22 above, 96 of panel, 24 for the prompt numbers');
@@ -44,10 +44,8 @@ test('the picked compaction: a tinted column at its prompt and a filled mark, th
   assert.doesNotMatch(C.svg(u, 600, { ph: 96 }), /data-usage-pick|data-picked/, 'nothing picked by default');
 });
 
-test('a link at the panel head, drawn in the text colours, never a series hue', () => {
-  const s = C.svg(u, 600, { ph: 96, link: { href: 'session.html#id=0ddba11a&pane=cost', label: 'Cost by prompt' } });
-  assert.match(s, /<a href="session\.html#id=0ddba11a&amp;pane=cost" data-usage-link><text[^>]*class="fill-primary[^"]*">Cost by prompt</);
-  assert.doesNotMatch(s, /<text[^>]*fill="#/);
+test('the context panel alone is lettered in the text colours, never a series hue', () => {
+  assert.doesNotMatch(C.svg(u, 600, { ph: 96 }), /<text[^>]*fill="#/);
 });
 
 test('combined: one short panel, the bars behind the line, dollars on a right axis, each series named', () => {

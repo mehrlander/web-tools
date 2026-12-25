@@ -89,7 +89,6 @@
         "node/test/one-escape-helper.test.mjs",
         "node/test/properties-registry.test.mjs",
         "node/test/render-copy.mjs",
-        "node/test/surfacing-manifest.test.mjs",
         "node/test/tests-registry.test.mjs"
       ],
       "label": "checks reading"

@@ -40,7 +40,8 @@ Object.defineProperty(globalThis, 'Alpine', { get: () => window.Alpine });
 new Function('window', readFileSync(path.join(repoRoot, 'lib/alpineComponents/transform-workbench.js'), 'utf8'))(window);
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js']);
 await until(() => window.dragSplitter && window.io && window.ReportLayout && window.GzPayload, 'the kits it loads with itself');
-window.io = { save: (...a) => saved.push(a), copy: async (t) => { if (copies) clip.push(t); return copies; } };
+window.io = { save: (...a) => saved.push(a) };
+window.copy.text = async (t) => { if (copies) clip.push(t); return copies; };
 const saved = [];
 
 const open = async (opts = '{}') => {

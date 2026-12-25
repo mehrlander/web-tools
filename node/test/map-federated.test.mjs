@@ -17,7 +17,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, repoRoot, until } from './bootstrap.mjs';
+import { committed } from './map-page.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { MAP_FILES, mapScope, mapSource } from './map-source.mjs';
 
 const { window, problems } = makeWindow({
@@ -51,40 +53,17 @@ const configs = {
   },
 };
 
-const skillsCsv = readFileSync(path.join(repoRoot, 'skills', 'manifest.csv'), 'utf8');
-const portableCsv = readFileSync(path.join(repoRoot, 'docs', 'portable.csv'), 'utf8');
-const harnessCsv = readFileSync(path.join(repoRoot, 'docs', 'harness.csv'), 'utf8');
-const propsRegCsv = readFileSync(path.join(repoRoot, 'docs', 'registries.csv'), 'utf8');
-const propsDeclCsv = readFileSync(path.join(repoRoot, 'docs', 'properties.csv'), 'utf8');
-const propsVocabCsv = readFileSync(path.join(repoRoot, 'docs', 'vocabularies.csv'), 'utf8');
-const archiveCsv = readFileSync(path.join(repoRoot, 'archive', 'skills', 'archive.csv'), 'utf8');
-const pagesCsv = readFileSync(path.join(repoRoot, 'pages', 'pages.csv'), 'utf8');
-const upstreamCsv = readFileSync(path.join(repoRoot, 'docs', 'upstream-skills.csv'), 'utf8');
-
-const asked = [];
 // The peek kit is not loaded in this harness; its address grammar is, as a
 // stand-in, so a card's peek can be asserted (kits/source-peek.js, addrOf).
 window.SourcePeek ??= { addr: (repo, ref, p) => repo + (ref ? '@' + ref : '') + ':' + p, seed() {} };
 window.TOKEN = 'test-token';
 window.__app = { REGISTRY_REPO: 'mehrlander/web-tools-private', hasToken: () => true };
-window.GH = class {
-  constructor(opts) { this.opts = opts; }
-  async get(p) {
-    asked.push({ repo: this.opts.repo, path: p });
-    if (p === 'state/configs.json') return { text: JSON.stringify(configs) };
-    if (p === 'skills/manifest.csv') return { text: skillsCsv };
-    if (p === 'docs/portable.csv') return { text: portableCsv };
-    if (p === 'docs/harness.csv') return { text: harnessCsv };
-    if (p === 'docs/registries.csv') return { text: propsRegCsv };
-    if (p === 'docs/properties.csv') return { text: propsDeclCsv };
-    if (p === 'docs/vocabularies.csv') return { text: propsVocabCsv };
-    if (p === 'docs/text-fields.csv') return { text: readFileSync(path.join(repoRoot, p), 'utf8') };
-    if (p === 'archive/skills/archive.csv') return { text: archiveCsv };
-    if (p === 'pages/pages.csv') return { text: pagesCsv };
-    if (p === 'docs/upstream-skills.csv') return { text: upstreamCsv };
-    throw new Error('unexpected fetch: ' + p);
-  }
-};
+const gh = fakeGH({ files: {
+  'state/configs.json': () => configs,
+  ...committed('skills/manifest.csv', 'docs/portable.csv', 'docs/harness.csv', 'docs/registries.csv', 'docs/properties.csv', 'docs/vocabularies.csv',
+    'docs/text-fields.csv', 'archive/skills/archive.csv', 'pages/pages.csv', 'docs/upstream-skills.csv'),
+} });
+window.GH = gh.GH;
 
 const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES]);
 
@@ -127,13 +106,15 @@ test('a blank growth declaration is no declaration, and a padded one is trimmed'
   }
 });
 
-test('a repo declaring no payload, and one with no manifest at all, contribute nothing', () => {
+test('a repo declaring no payload, and one with no manifest at all, contribute nothing', async () => {
+  await data.loadEstateGrowth();
   const repos = data.estateGrowth.map(g => g.repo);
   assert.ok(!repos.includes('mehrlander/quiet'), 'declaring nothing is the ordinary case');
   assert.ok(!repos.includes('mehrlander/gone'), 'config: null must not throw or enter');
 });
 
-test('the hub needs no ?src= and no token; every other corpus is addressed', () => {
+test('the hub\'s chart page needs no ?src=; every other corpus is addressed', async () => {
+  await data.loadEstateGrowth();
   assert.equal(data.growthSubject.repo, 'mehrlander/web-tools',
     'nothing selected opens on the hub');
   assert.equal(data.growthUrl, '../pages/doc-growth.html',
@@ -145,7 +126,9 @@ test('the hub needs no ?src= and no token; every other corpus is addressed', () 
   assert.equal(data.growthSubject.repo, 'mehrlander/home', 'the picked repository is the one read');
 });
 
-test('the payload source follows the selection rather than always naming the hub', () => {
+test('the payload source follows the selection rather than always naming the hub', async () => {
+  await data.loadEstateGrowth();
+  data.selectGrowthRepo('mehrlander/home');
   const tab = data.mapTab;
   data.mapTab = 'growth';
   try {
@@ -156,15 +139,9 @@ test('the payload source follows the selection rather than always naming the hub
 });
 
 test('the chart loads the selected repo\'s payload, not the hub\'s', async () => {
-  const Real = window.GH, was = window.DocGrowth;
+  const was = window.DocGrowth, payload = { frames: ['2026-01-01'], peak: 1 };
   window.DocGrowth = { join: d => d, rank: () => [], KINDS: [] };
-  window.GH = class extends Real {
-    async get(p) {
-      if (!/doc-growth/.test(p)) return super.get(p);
-      asked.push({ repo: this.opts.repo, path: p });
-      return { text: JSON.stringify({ frames: ['2026-01-01'], peak: 1 }) };
-    }
-  };
+  Object.assign(gh.files, { 'mehrlander/home:data/doc-growth.json': payload, 'mehrlander/web-tools:data/doc-growth/web-tools.json': payload });
   // The drawing is doc-growth's own subject; what is loaded is this one's.
   const draw = data.growthDraw;
   data.growthDraw = () => {};
@@ -173,13 +150,13 @@ test('the chart loads the selected repo\'s payload, not the hub\'s', async () =>
     await data.loadGrowth();
     assert.equal(data.growthErr, '');
     assert.equal(data.growthData._repo, 'mehrlander/home');
-    assert.ok(asked.some(a => a.repo === 'mehrlander/home' && a.path === 'data/doc-growth.json'));
+    assert.ok(gh.reads.includes('mehrlander/home@main:data/doc-growth.json'));
     // Signed out, the hub's own is read all the same.
     window.TOKEN = ''; window.__app.hasToken = () => false;
     data.growthRepo = '';
     await data.loadGrowth();
     assert.equal(data.growthData._repo, 'mehrlander/web-tools');
-  } finally { window.TOKEN = 'test-token'; window.__app.hasToken = () => true; window.GH = Real; window.DocGrowth = was; data.growthDraw = draw; data.growthRepo = ''; }
+  } finally { window.TOKEN = 'test-token'; window.__app.hasToken = () => true; window.DocGrowth = was; data.growthDraw = draw; data.growthRepo = ''; }
 });
 
 test('a selection naming a repo the cache no longer carries falls back to the hub', () => {
@@ -190,6 +167,10 @@ test('a selection naming a repo the cache no longer carries falls back to the hu
 });
 
 // ── Skills ───────────────────────────────────────────────────────────────────
+
+// Every set the Skills tab counts; a load already done answers at once.
+const outsiders = () => window.Csv.rows(gh.files['mehrlander/web-tools:docs/upstream-skills.csv']).filter(r => !['adapted', 'vendored'].includes(r.status));
+const loadSkills = () => Promise.all([data.loadEstateSkills(), data.loadSkillsReg(), data.loadUpstreams(), data.loadSkillExtras()]);
 
 test('the estate skills half reads each repo\'s own declaration, and skips the hub', async () => {
   // The hub declares skills here, so leaving it out is a choice and not an
@@ -203,7 +184,8 @@ test('the estate skills half reads each repo\'s own declaration, and skips the h
   assert.equal(data.estateSkills[0].skills.find(s => s.name === 'tasks').origin, 'forked');
 });
 
-test('an estate skill is a card like any other: its repo a badge, its SKILL.md the peek', () => {
+test('an estate skill is a card like any other: its repo a badge, its SKILL.md the peek', async () => {
+  await data.loadEstateSkills();
   const est = data.skillRowsAll.filter(r => r.set === 'estate');
   assert.deepEqual([...est.map(r => r.name)], ['blog', 'drain', 'tasks']);
   const tasks = est.find(r => r.name === 'tasks');
@@ -213,7 +195,7 @@ test('an estate skill is a card like any other: its repo a badge, its SKILL.md t
 });
 
 test('the three sets are one population, and All counts each skill once', async () => {
-  await Promise.all([data.loadSkillsReg(), data.loadUpstreams(), data.loadSkillExtras()]);
+  await loadSkills();
   const counts = Object.fromEntries(data.skillSetCounts.map(c => [c.key, c.n]));
   assert.deepEqual(Object.keys(counts), ['all', 'yours', 'estate', 'outside']);
   assert.equal(counts.yours, data.skillsReg.length,
@@ -221,8 +203,7 @@ test('the three sets are one population, and All counts each skill once', async 
   assert.ok(data.yoursAll.every(r => r.plugin), 'every roster skill finds its plugin row');
   assert.equal(data.skillCommand(data.yoursAll.find(r => r.name === 'in-flight')), '/portable:in-flight');
   assert.equal(counts.estate, 3, 'the estate is the aggregate above');
-  const outside = window.Csv.rows(upstreamCsv).filter(r => !['adapted', 'vendored'].includes(r.status));
-  assert.equal(counts.outside, outside.length, 'a copy that ships in skills/ is one of Yours, not a third party');
+  assert.equal(counts.outside, outsiders().length, 'a copy that ships in skills/ is one of Yours, not a third party');
   assert.equal(counts.all, counts.yours + counts.estate + counts.outside, 'no skill is counted twice');
 
   assert.equal(data.skillSet, 'all', 'the tab opens on All');
@@ -233,7 +214,8 @@ test('the three sets are one population, and All counts each skill once', async 
   data.skillSet = 'all';
 });
 
-test('a query re-weights every set, so a miss in one is visibly not a gap', () => {
+test('a query re-weights every set, so a miss in one is visibly not a gap', async () => {
+  await loadSkills();
   data.skillQ = 'tasks';
   const counts = Object.fromEntries(data.skillSetCounts.map(c => [c.key, c.n]));
   assert.ok(counts.yours >= 1, 'the plugin ships a tasks skill');
@@ -245,7 +227,7 @@ test('a query re-weights every set, so a miss in one is visibly not a gap', () =
 });
 
 test('the subject axis reaches every set that declares one, and each axis counts under the other', async () => {
-  await data.loadSkillExtras();
+  await loadSkills();
   data.skillGroup = 'documents';
   try {
     const shown = data.skillShown;
@@ -266,7 +248,7 @@ test('the subject axis reaches every set that declares one, and each axis counts
   data.skillSet = 'outside';
   try {
     const g = Object.fromEntries(data.skillSections.map(s => [s.key, s.rows.length]));
-    assert.equal(g.documents, 1, 'the subject strip counts under the set');
+    assert.equal(g.documents, outsiders().filter(r => r.group === 'documents').length, 'the subject strip counts under the set');
     data.skillGroup = 'documents';
     assert.ok(data.skillsUseHtml.includes('data-pick="session"'), 'a picked subject leaves the others to pick');
     data.skillGroup = '';
@@ -277,7 +259,8 @@ test('the subject axis reaches every set that declares one, and each axis counts
     'the archive renders at the foot, with where its guidance went');
 });
 
-test('a dashed square is one no session loads', () => {
+test('a dashed square is one no session loads', async () => {
+  await loadSkills();
   const by = Object.fromEntries(data.skillRowsAll.map(r => [r.name, r]));
   assert.equal(by['tasks'].loaded, true);
   assert.equal(by['anthropics/xlsx'].loaded, true, 'the host supplies a referenced skill');
@@ -297,7 +280,9 @@ test('a skill demo comes from the pages catalog and opens as an app view', async
   assert.equal(q.get('appPath'), 'skills/caveman/demo.html');
 });
 
-test('each set states its own rule, and the tab carries no paragraph doing it instead', () => {
+test('each set states its own rule, and the tab carries no paragraph doing it instead', async () => {
+  await loadSkills();
+  data.openPart('skills');
   for (const key of data.skillSetOrder) {
     assert.ok(data.skillSetGloss(key).length > 40, key + ': the set says what it costs');
   }
@@ -306,7 +291,7 @@ test('each set states its own rule, and the tab carries no paragraph doing it in
     'the explanatory paragraph is replaced by the control it was describing');
   assert.ok(!src.includes("peek('archive/skills/README.md')"),
     'the archive is rows on the tab, not a link to a README');
-  const list = window.document.querySelector('[data-harness-list][aria-label="Skills"]'), tab = list.closest('section');
+  const list = await until(() => window.document.querySelector('[data-harness-list][aria-label="Skills"]'), 'the list'), tab = list.closest('section');
   assert.deepEqual([...tab.querySelectorAll('p:not([x-show])')].map(p => p.outerHTML), [], 'a paragraph on it says only what is missing');
 });
 
@@ -330,7 +315,7 @@ test('the hub promotes no page whose subject is a query', () => {
 });
 
 test('only the private registry is asked for the cache', () => {
-  for (const a of asked.filter(a => a.path === 'state/configs.json')) {
-    assert.equal(a.repo, 'mehrlander/web-tools-private');
-  }
+  const from = gh.reads.filter(r => r.endsWith(':state/configs.json'));
+  assert.ok(from.length);
+  for (const r of from) assert.equal(r, 'mehrlander/web-tools-private@main:state/configs.json');
 });

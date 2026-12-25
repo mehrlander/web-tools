@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { floorPartFiles } from '../build/floor-anatomy.mjs';
-import { makeWindow, startAlpine, tick, until, withReads } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount as mountOn, tick, until, withReads } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 
 test('the shell reads, keeps and moves &floor.matter= beside ?floor=matters', async () => {
@@ -45,6 +45,7 @@ test('the shell reads, keeps and moves &floor.matter= beside ?floor=matters', as
   fab.floorMatter = '';
   shell.floorMoved();
   assert.doesNotMatch(calls.at(-1)[1], /floor\.matter/, 'closed, its key goes');
+  assert.equal(shell.floorParams(new URLSearchParams('floor.matter=m3')).has('floor.matter'), false, 'off the address that held it too');
   p = shell.deepLinkParams(new URLSearchParams('floor=matters&floor.matter=x'));
   assert.equal(p.has('floor.matter'), false, 'and no stamp carries it on');
 });
@@ -65,9 +66,11 @@ test('Matters.page names the app address, standalone the page; one and some read
   assert.equal(M.standalone({ id: 'm1' }), 'https://mehrlander.github.io/web-tools/pages/matter.html#id=m1');
   const m = await M.one('m1', { token: 't' });
   assert.equal(m?.title, 'One');
+  assert.deepEqual(reads.splice(0), ['matters/m1.json'], 'its own file and no other');
   assert.equal(await M.one('nope', { token: 't' }), null, 'an unknown id is null, not an error');
-  assert.equal(await M.one('../x', { token: 't' }), null, 'only a matter id is read');
   reads.length = 0;
+  assert.equal(await M.one('../x', { token: 't' }), null);
+  assert.deepEqual(reads, [], 'only a matter id is read');
   const rels = await R.some(['aaaa1111-a'], { token: 't' });
   assert.deepEqual(rels.map((r) => [r.id, r.status, r.open]), [['aaaa1111-a', 'held', true]]);
   assert.deepEqual(reads.sort(), ['doc-holds/aaaa1111-a.decisions.jsonl', 'doc-holds/aaaa1111-a.json'], 'only that release, from the first folder holding it');
@@ -98,12 +101,7 @@ const stubs = () => {
   window.MatterDocket.clear();
 };
 const mount = async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const fab = Alpine.$data(host.firstElementChild);
+  const { el: host, data: fab } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   fab._savedToken = () => 'token';
   // The Matters part's scope (it merges the panel's), once it is mounted.
   const scope = () => { const el = host.querySelector('[data-fab-floor-part="matters"]'); return el ? Alpine.$data(el) : fab; };
@@ -114,7 +112,6 @@ const mount = async () => {
   window.addEventListener('popstate', onPop);
   return { host, d, done: async () => { window.removeEventListener('popstate', onPop); host.remove(); await tick(2); } };
 };
-const settle = async () => { await tick(4); await new Promise((r) => setTimeout(r, 30)); await tick(4); };
 const overlay = () => window.document.querySelector('[data-fab-matter-overlay]');
 const shown = () => { const o = overlay(); return !!o && o.style.display !== 'none'; };
 const back = () => new Promise((r) => { window.addEventListener('popstate', () => setTimeout(r, 0), { once: true }); window.history.back(); });
@@ -127,25 +124,23 @@ test('a docket row shows its matter over the view at its own address; Close is B
     d.openFloor('matters');
     await until(() => window.document.querySelector('[data-fab-matter="m1"] [data-fab-matter-link]'), 'the docket\'s rows');
     const before = window.history.length;
-    window.document.querySelector('[data-fab-matter="m1"] [data-fab-matter-link]').click(); await settle();
+    window.document.querySelector('[data-fab-matter="m1"] [data-fab-matter-link]').click();
+    await until(() => shown() && overlay().querySelector('[data-fab-matter-brief="m1"] [data-part="matter-page"]'), 'the matter over the view');
     assert.equal(window.history.length, before + 1, 'the tap pushes an entry');
     assert.match(window.location.search, /floor\.matter=m1/);
-    assert.ok(shown(), 'the matter is over the view');
-    assert.ok(overlay().querySelector('[data-fab-matter-brief="m1"] [data-part="matter-page"]'), 'the matter view is mounted in it');
     assert.equal(overlay().querySelector('[data-part="standalone"]')?.getAttribute('href'), 'https://x.test/matter#id=m1', 'its head opens the page on its own');
     assert.equal(overlay().querySelector('[data-part="app-link"]')?.style.display, 'none', 'and offers no link into the app it is in');
     assert.equal(window.document.querySelector('[data-fab-matter="m1"]').getAttribute('aria-current'), 'true', 'its row is ringed');
 
     // A second matter over the first replaces it: one Back is enough.
-    d.mattersOpen('m2'); await settle();
+    d.mattersOpen('m2');
+    await until(() => overlay().querySelector('[data-fab-matter-brief="m2"] [data-part="matter-page"]') && overlay().querySelector('[data-part="matter"] [data-part="close"]'), 'the second matter');
     assert.equal(window.history.length, before + 1);
-    assert.ok(overlay().querySelector('[data-fab-matter-brief="m2"]'));
 
     const p = new Promise((r) => window.addEventListener('popstate', () => setTimeout(r, 0), { once: true }));
     overlay().querySelector('[data-part="matter"] [data-part="close"]').click();
-    await p; await settle();
+    await p; await until(() => !shown(), 'the matter to go');
     assert.doesNotMatch(window.location.search, /floor\.matter/, 'Close went back to the docket\'s address');
-    assert.ok(!shown(), 'the matter is off');
     assert.equal(d.bottom, 'matters', 'the docket is still up');
     assert.equal(window.document.querySelector('[data-fab-matter="m2"]').getAttribute('aria-current'), 'true', 'the row stays ringed');
   } finally { await done(); }
@@ -153,6 +148,10 @@ test('a docket row shows its matter over the view at its own address; Close is B
 
 test('a link that lands on a matter gets the docket beneath it; Escape and Back land there', async () => {
   stubs();
+  // The whole store, still being read when the matter is drawn from its own file.
+  let store;
+  const whole = new Promise((r) => { store = () => r(MATTERS); });
+  window.Matters.list = () => whole;
   window.history.replaceState(null, '', '/web-tools/app/?view=inquiries&floor=matters&floor.matter=m2');
   const { d, done } = await mount();
   try {
@@ -161,19 +160,17 @@ test('a link that lands on a matter gets the docket beneath it; Escape and Back 
     assert.equal(window.history.state?.wtFloorMatter, 'm2', 'the matter is an entry of the panel\'s own, the docket\'s beneath it');
     assert.match(window.location.search, /floor\.matter=m2/);
     assert.ok(overlay().querySelector('[data-fab-matter-brief="m2"] [data-part="matter-page"]'), 'drawn from the matter alone');
+    store();
 
     const p = new Promise((r) => window.addEventListener('popstate', () => setTimeout(r, 0), { once: true }));
     window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
-    await p; await settle();
+    await p; await until(() => !shown(), 'the matter to go');
     assert.doesNotMatch(window.location.search, /floor\.matter/);
     assert.match(window.location.search, /floor=matters/, 'Escape landed on the docket');
-    assert.ok(!shown());
 
     // An unknown id says so, with the docket still behind it.
-    d.mattersOpen('nope'); await settle();
-    assert.ok(shown());
-    assert.match(overlay().textContent, /No matter nope/);
-    await back(); await settle();
-    assert.ok(!shown());
+    d.mattersOpen('nope');
+    await until(() => shown() && /No matter nope/.test(overlay().textContent), 'the reason');
+    await back(); await until(() => !shown(), 'the docket');
   } finally { await done(); }
 });

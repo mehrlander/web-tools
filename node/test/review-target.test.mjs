@@ -55,6 +55,23 @@ test('github blob / tree / pull / bare URLs', () => {
   assert.equal(parse('https://example.com/nope'), null);
 });
 
+test('github commit and history URLs', () => {
+  assert.deepEqual(parse('https://github.com/o/r/commit/08635d9'),
+    { kind: 'ref', repo: 'o/r', ref: '08635d9', base: '08635d9^' }, 'a commit is itself against its parent');
+  assert.equal(mint(parse('https://github.com/o/r/commit/08635d9')), 'gh=o/r@08635d9&base=08635d9%5E');
+  assert.equal(parse('#gh=o/r@08635d9&base=08635d9%5E').base, '08635d9^');
+  assert.deepEqual(parse('https://github.com/o/r/commits/main'), { kind: 'ref', repo: 'o/r', ref: 'main' });
+  assert.deepEqual(parse('https://github.com/o/r/commits/feat/x'), { kind: 'ref', repo: 'o/r', ref: 'feat/x' });
+  assert.deepEqual(parse('https://github.com/o/r/commits/main/docs/x.md'),
+    { kind: 'ref', repo: 'o/r', ref: 'main', path: 'docs/x.md' }, 'a file\'s history names the file');
+  assert.deepEqual(parse('https://github.com/o/r/commits'), { kind: 'ref', repo: 'o/r' });
+});
+
+test('a GitHub page with nothing to review in it is not read as its repository', () => {
+  for (const rest of ['issues/3', 'releases/tag/v1', 'actions', 'commit/not-a-sha', 'pull/x', 'blob/main'])
+    assert.equal(parse('https://github.com/o/r/' + rest), null, rest);
+});
+
 test('review-page URL recurses on its own fragment', () => {
   const t = parse('https://mehrlander.github.io/web-tools/pages/review.html#gh=o/r@br&base=main');
   assert.deepEqual(t, { kind: 'ref', repo: 'o/r', ref: 'br', base: 'main' });

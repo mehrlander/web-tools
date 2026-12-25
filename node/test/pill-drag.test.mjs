@@ -67,3 +67,21 @@ test('a key press also clears a pending swallow', () => {
   click();
   assert.equal(taps, 1);
 });
+
+test('letting go after Escape has put a drag down is not a tap either', () => {
+  const esc = (repeat = false) => doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, repeat }));
+  fire('pointerdown', 0, 0);
+  fire('pointermove', 20, 0);
+  esc();
+  esc(true);
+  fire('pointerup', 20, 0);
+  click();
+  assert.deepEqual([drops.length, taps], [0, 0], 'nothing dropped, nothing tapped');
+  fire('pointerdown', 0, 0);
+  fire('pointerup', 0, 0);
+  click();
+  assert.equal(taps, 1, 'the next tap is a tap');
+  esc();
+  click();
+  assert.equal(taps, 2, 'an Escape with no drag up leaves taps alone');
+});

@@ -123,3 +123,28 @@ test('rows drawn after the box arrives are in its count, with no query typed', a
   assert.equal(box.dataset.findCount, String(LF.LONG + 5));
   root.remove();
 });
+
+test('a heading marked as the group stays with its shown rows, beside it in a section or in one run', () => {
+  for (const shape of ['sections', 'run']) {
+    const { root, l } = list(0), heads = [];
+    for (const name of ['Salt', 'Fresh']) {
+      const box = shape === 'run' ? l : l.appendChild(doc.createElement('section'));
+      const head = box.appendChild(doc.createElement('h3'));
+      head.setAttribute('data-part', 'group');
+      heads.push(head);
+      for (let i = 0; i < 5; i++) {
+        const row = box.appendChild(doc.createElement('div'));
+        row.setAttribute('data-part', 'item');
+        row.textContent = name + ' ' + i;
+      }
+    }
+    const box = LF.boxFor(root);
+    type(box, 'fresh 3');
+    assert.deepEqual(heads.map(h => h.hidden), [true, false], shape);
+    type(box, 'salt');
+    assert.deepEqual(heads.map(h => h.hidden), [false, true], shape);
+    LF.reset(box);
+    assert.deepEqual(heads.map(h => h.hidden), [false, false], shape);
+    root.remove();
+  }
+});

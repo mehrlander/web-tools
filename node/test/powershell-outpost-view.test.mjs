@@ -160,7 +160,8 @@ window.__app = {
 };
 const saves = [], clip = [];
 let copies = true;
-window.io = { save: (data, name) => saves.push({ data, name }), copy: async t => { if (copies) clip.push(t); return copies; } };
+window.io = { save: (data, name) => saves.push({ data, name }) };
+window.copy = { text: async t => { if (copies) clip.push(t); return copies; } };
 
 // Browser drafts live in the app's persistence kit; an in-memory collection
 // stands in, observable as `draftStore`.

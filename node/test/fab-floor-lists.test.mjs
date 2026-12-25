@@ -9,7 +9,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { files, github, later } from './lists-github.mjs';
 
@@ -29,12 +29,7 @@ const idle = async () => { while (waiting.length) { waiting.shift()(); await tic
 const mount = async (token = '') => {
   waiting.length = 0;
   window.localStorage.clear();
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+  const { el: host, data: d } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   d._savedToken = () => token;
   return { host, d, part: (k) => Alpine.$data(host.querySelector(`[data-fab-floor-part="${k}"]`)) };
 };
@@ -137,21 +132,32 @@ const LISTS = {
 };
 const reads = (lists = LISTS, waits = {}) => Object.assign(github(window, files(lists)), { waits });
 
+// Every way a row could format a date, in the window's code and in a binding's,
+// which Alpine runs in Node's realm.
+const countFormatters = (seen) => {
+  const back = [];
+  const swap = (o, k, v) => { const was = o[k]; o[k] = v(was); back.push(() => { o[k] = was; }); };
+  for (const w of [window, globalThis]) {
+    for (const k of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']) swap(w.Date.prototype, k, (was) => function (...a) { seen(); return was.apply(this, a); });
+    swap(w.Intl, 'DateTimeFormat', (Was) => class extends Was { constructor(...a) { super(...a); seen(); } });
+  }
+  return () => back.forEach((put) => put());
+};
+
 for (const [tab, row] of [['prompts', '[data-fab-prompt]'], ['questions', '[data-fab-question]'], ['finds', '[data-fab-find]']]) {
   test(`${tab}: a list of ${N} builds and draws only the rows shown, and makes no formatter of its own for any`, async () => {
     const { host, d, part } = await mount('token');
-    const own = window.Date.prototype.toLocaleString, node = Date.prototype.toLocaleString;
     let built = 0, made = 0;
+    const stop = countFormatters(() => made++);
     try {
       reads();
       d._findSeats = async () => ({}); d._askedTitles = async () => false;
       const when = d.floorWhen;
       d.floorWhen = (t) => { built++; return when.call(d, t); };
-      window.Date.prototype.toLocaleString = Date.prototype.toLocaleString = function (...a) { made++; return node.apply(this, a); };
       d.openFloor(tab);
       await until(() => host.querySelectorAll(row).length === d.FLOOR_FINDS && !d.floorLoading, 'the rows');
       assert.ok(built <= 3 * d.FLOOR_FINDS, `${built} rows were built to show ${d.FLOOR_FINDS}`);
-      assert.equal(made, 0, 'a date was formatted without the shared formatter');
+      assert.ok(made <= 1, made + ' formatters were made, where one serves every row');
       const page = host.querySelector(`[data-fab-floor-list="${tab}"]`), foot = page.querySelector(`[data-fab-${tab}-foot]`);
       assert.match(foot.textContent, new RegExp('Showing 20 of ' + N), 'the count is of every one');
       const first = page.querySelector(row);
@@ -165,7 +171,7 @@ for (const [tab, row] of [['prompts', '[data-fab-prompt]'], ['questions', '[data
       reads({ ...LISTS, [tab]: { items: LISTS[tab].items.slice(0, 40) } });
       d.floorRefresh(); await until(() => !d.floorLoading && foot.style.display === 'none', 'no foot under a whole list');
       assert.equal(page.querySelectorAll(row).length, 40);
-    } finally { window.Date.prototype.toLocaleString = own; Date.prototype.toLocaleString = node; host.remove(); }
+    } finally { stop(); host.remove(); }
   });
 }
 
@@ -192,7 +198,8 @@ test(`New: a list of ${N} draws only the rows shown, a few a frame, and its coun
     await until(() => rows(), 'the first rows');
     assert.ok(rows() <= 2 * d.FLOOR_STEP, rows() + ' rows in the first drawing');
     await until(() => rows() === d.FLOOR_FINDS, 'the rows shown');
-    await new Promise(r => setTimeout(r, 60));
+    await until(() => d.floorReach.new >= d.FLOOR_FINDS, 'the last step');
+    await tick(3);
     assert.equal(rows(), d.FLOOR_FINDS);
     assert.match(box.querySelector('[data-fab-pages-review]').textContent, new RegExp(N + ' not yet reviewed'));
     const band = [...box.querySelectorAll('[data-fab-pages-band]')].at(-1);

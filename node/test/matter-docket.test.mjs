@@ -41,6 +41,11 @@ test('the default section comes first, always, and its matters show nowhere else
   assert.deepEqual(plain(some[0].docs.find((d) => d.name === 'CONVERSATION').items.map((it) => it.id)), ['b']);
 });
 
+test('a matter whose row names a state the docket does not have is not yet placed, not left out', () => {
+  const got = D.build([m('a'), m('b')], [row('a', 'parked', '1', 'mehrlander/web-tools:docs/APP.md'), row('b', 'ready', '2', 'mehrlander/web-tools:docs/APP.md')]);
+  assert.deepEqual(plain(got.map((s) => [s.key, s.groups.flatMap((g) => g.items.map((it) => it.id))])), [['default', []], ['ready', ['b']], ['unplaced', ['a']]]);
+});
+
 test('a category comes from the record, then the classification, and an unknown word is dropped', () => {
   const read = new Map([['a', ['descriptive-new']]]);
   assert.deepEqual(plain(M.pairsOf(m('a', { pairs: ['prescriptive-correction', 'nonsense-new', 'descriptive-clarify'] }), read).map((p) => [p.mark, p.label])),
