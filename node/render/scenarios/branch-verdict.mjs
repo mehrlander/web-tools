@@ -58,7 +58,7 @@ export default async function (page, ctx) {
     const es = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     const row = es.openRows.find(r => r.nUnique) || es.openRows[0];
     es.openBranchFiles(row, filter || '');
-    for (let i = 0; i < 120 && !es._deck; i++) await wait(50);
+    for (let i = 0; i < 120 && !es.decks.branches; i++) await wait(50);
     await wait(2200);                        // the compare, then the two trees
 
     const d = window.swipeDeck.top();

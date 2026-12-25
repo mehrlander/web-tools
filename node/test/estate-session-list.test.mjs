@@ -176,14 +176,14 @@ test('a list is handed on as a list: the address keeps `list` and drops one open
 test('the list becomes the scope BEFORE a &session= opens, or the deck swipes the wrong list', () => {
   seed('ccc33333,aaa11111');
   data.sessionScope = 'day';                 // as a cold load would have it
-  data._listFromUrl = data._sessionFromUrl = false;
+  data._listFromUrl = data._fromUrl.sessions = false;
   window.history.replaceState({}, '', '/app/?view=sessions&list=ccc33333,aaa11111&session=aaa11111');
-  const mountDeck = data.mountSessionDeck;
-  data.mountSessionDeck = () => {};
-  try { data.openSessionFromUrl(); } finally { data.mountSessionDeck = mountDeck; }
-  assert.equal(data.sessionDeck.rows.map(r => r.id).join(), 'ccc33333,aaa11111');
-  assert.equal(data.sessionDeck.i, 1);
-  data.sessionDeck = null;
+  const mountDeck = data.mountDeck;
+  data.mountDeck = () => {};
+  try { data.openItemFromUrl('sessions'); } finally { data.mountDeck = mountDeck; }
+  assert.equal(data.items.sessions.rows.map(r => r.id).join(), 'ccc33333,aaa11111');
+  assert.equal(data.items.sessions.i, 1);
+  data.items.sessions = null;
   assert.equal(data.sessionScope, 'list');
   // Once only: a reader who steps to another scope is not dragged back by the
   // next stamp of the address.

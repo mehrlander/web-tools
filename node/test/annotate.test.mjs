@@ -1396,7 +1396,7 @@ test('a long press off the words opens the keyboard, and on them still takes a w
     assert.equal(S.editing, true, 'a press on the canvas asks for the keyboard');
     assert.equal(S.compTa.selectionStart, 4,
       'and it opens on the caret the buffer was holding, collapsing nothing');
-    S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    S.compTa.dispatchEvent(new window.Event('blur'));
     assert.equal(S.editing, false);
 
     // On a word it is still a word selection: that reading is what a press
@@ -1508,7 +1508,7 @@ test('the caret is one caret: it survives the switch into the keyboard and back'
 
   // Out: where the keyboard left it is where the red one is.
   S.compTa.setSelectionRange(10, 15);
-  S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  S.compTa.dispatchEvent(new window.Event('blur'));
   assert.deepEqual(d.range, { start: 10, end: 15 },
     'and a selection comes back whole rather than collapsing to the end');
 
@@ -1524,7 +1524,7 @@ test('the caret is one caret: it survives the switch into the keyboard and back'
   // An edit that shortens the text cannot leave the caret past its end.
   S.compTa.value = 'short';
   S.compTa.setSelectionRange(5, 5);
-  S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  S.compTa.dispatchEvent(new window.Event('blur'));
   assert.equal(d.text, 'short');
   assert.equal(d.range, null, 'a caret at the very end is the buffer\'s null range');
 });
@@ -1617,7 +1617,7 @@ test('the keyboard mode has no controls of its own, and the keyboard is the way 
   // The keyboard's own dismiss. It leaves the typed text behind, which is what
   // makes taking the blur safe: a slip costs the keyboard, never the words.
   S.compTa.value = 'typed, then dismissed';
-  S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  S.compTa.dispatchEvent(new window.Event('blur'));
   assert.equal(S.editing, false, 'putting the keyboard away leaves edit mode');
   assert.equal(S.dict.text, 'typed, then dismissed', 'with the words kept');
   assert.ok(row().every(b => b.style.display !== 'none'), 'and the row back');
@@ -1640,7 +1640,7 @@ test('the keyboard does not grow the card: the editor takes the frame it found',
   assert.match(S.compTa.getAttribute('style'), /box-sizing:\s*border-box/,
     'or a content-box host would add the padding on top of it');
 
-  S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  S.compTa.dispatchEvent(new window.Event('blur'));
   assert.equal(S.compTa.style.height, '', 'and the pin is let go on the way out');
 
   // A frame with no layout to report leaves the static floor standing rather
@@ -1658,7 +1658,7 @@ test('leaving the keyboard resumes dictation only if it interrupted it', () => {
   // wanted: it is the switching ON that was not.
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
-  const dismiss = () => S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  const dismiss = () => S.compTa.dispatchEvent(new window.Event('blur'));
 
   // Live when the keyboard opens: resumed on the way out.
   S.dict.start();
@@ -1967,7 +1967,7 @@ test('the cursor pad moves the caret and not the text', () => {
   // whole row leaves nothing beside it for a border to jog against.
   openKeyboard(S);
   assert.equal(S.compPad.style.display, 'none');
-  S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  S.compTa.dispatchEvent(new window.Event('blur'));
   assert.equal(S.compPad.style.display, 'flex', 'and comes back with the read surface');
 });
 

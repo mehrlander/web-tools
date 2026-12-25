@@ -648,17 +648,17 @@ test('runBranchMenu builds the GitHub destinations', () => {
 // the gesture is the platform's now, and 540 lines of hand-rolled drag and
 // iframe plumbing went with the change.
 
-const deckOf = () => data._deck;
+const deckOf = () => data.decks.branches;
 const openDeck = async (row) => { data.openBranchDetail(row); await until(() => deckOf()?.el.querySelector('h1')?.textContent, 'the deck'); };
-const closeDeck = async () => { data.closeDetail(); await until(() => !window.swipeDeck.stack.length && !window.document.querySelector('.sd-header'), 'the deck to close'); };
+const closeDeck = async () => { data.closeItem('branches'); await until(() => !window.swipeDeck.stack.length && !window.document.querySelector('.sd-header'), 'the deck to close'); };
 
 test('tapping a row takes over: the frozen list is the deck, opened at the row', async () => {
   seed();
   const row = data.openBranches[1];
   await openDeck(row);
-  assert.equal(data.detail.i, 1);
-  assert.equal(data.detail.rows.length, 3, 'the list as tapped is the sequence');
-  assert.equal(data.detailRow.name, row.name);
+  assert.equal(data.items.branches.i, 1);
+  assert.equal(data.items.branches.rows.length, 3, 'the list as tapped is the sequence');
+  assert.equal(data.itemRow('branches').name, row.name);
   assert.ok(deckOf(), 'and it is a deck, not markup');
   assert.equal(deckOf().deck.count, 3, 'one slide per row');
   await closeDeck();
@@ -683,10 +683,10 @@ test('a merged PR reaches the header from the slide, since the cache never saw i
   seed();
   const row = data.openBranches.find(r => r.name === 'feat/b');   // no PR in openPRs
   await openDeck(row);
-  assert.equal(data.detailPrNumber, 0, 'the crawl asks for open pull requests only');
+  assert.equal(data.itemRow('branches').pr, null, 'the crawl asks for open pull requests only');
   assert.ok(!deckOf().el.querySelector('a[href*="/pull/"]'), 'so the header has no exit yet');
 
-  data.onSlideMeta(data.detail.i,
+  data.onSlideMeta('branches', data.items.branches.i,
     { repo: row.repo, branch: row.name, pr: 409, prState: 'merged' });
   assert.match(deckOf().el.querySelector('h1 + p').textContent, /#409/);
   assert.match(deckOf().el.querySelector('h1 + p').textContent, /merged/);
@@ -698,10 +698,10 @@ test('a slide that settles while the reader is elsewhere waits its turn', async 
   seed();
   await openDeck(data.openBranches[0]);
   const before = deckOf().el.querySelector('h1 + p').textContent;
-  data.onSlideMeta(1, { repo: 'me/tools', branch: 'feat/b', pr: 999, prState: 'merged' });
+  data.onSlideMeta('branches', 1, { repo: 'me/tools', branch: 'feat/b', pr: 999, prState: 'merged' });
   assert.equal(deckOf().el.querySelector('h1 + p').textContent, before,
     'a neighbour finishing its read does not rewrite the header of the slide in view');
-  data.onDeckSlide(1);
+  data.onDeckSlide('branches', 1);
   assert.match(deckOf().el.querySelector('h1 + p').textContent, /#999 · merged/, 'and heads its own when swiped to');
   await closeDeck();
 });
@@ -709,7 +709,7 @@ test('a slide that settles while the reader is elsewhere waits its turn', async 
 test('the header follows the reader from slide to slide', async () => {
   seed();
   await openDeck(data.openBranches[0]);
-  data.onDeckSlide(2);                              // me/home/fresh, PR #7
+  data.onDeckSlide('branches', 2);                              // me/home/fresh, PR #7
   assert.equal(deckOf().el.querySelector('h1').textContent, 'fresh',
     'a branch with no slash is its own last segment');
   assert.match(deckOf().el.querySelector('h1 + p').textContent, /home/);
@@ -738,12 +738,12 @@ test('the mark lists the whole set, each branch named the way the header names o
 test('opening while one is open replaces it rather than stacking a second', async () => {
   seed();
   await openDeck(data.openBranches[0]);
-  const first = data._deck;
+  const first = data.decks.branches;
   data.openBranchDetail(data.openBranches[1]);
-  await until(() => data._deck && data._deck !== first && window.swipeDeck.stack.length === 1, 'a new deck');
+  await until(() => data.decks.branches && data.decks.branches !== first && window.swipeDeck.stack.length === 1, 'a new deck');
   assert.equal(window.swipeDeck.stack.length, 1,
     'and only one: two branch decks is the same level twice, not a level down');
-  assert.equal(data.detailRow.name, 'feat/b');
+  assert.equal(data.itemRow('branches').name, 'feat/b');
   await closeDeck();
 });
 
@@ -755,8 +755,8 @@ test('two opens while the kits load leave one deck, which one close clears', asy
   const decks = () => window.document.querySelectorAll('.sd-header').length;
   await until(() => decks() > before, 'the deck');
   assert.equal(decks(), before + 1);
-  assert.equal(data.detailRow.name, 'feat/b');
-  data.closeDetail();
+  assert.equal(data.itemRow('branches').name, 'feat/b');
+  data.closeItem('branches');
   await until(() => decks() === before, 'no deck');
 });
 
@@ -766,11 +766,11 @@ test('a deck whose kit does not load says so and leaves the address', async () =
   window.gh.load = async (k) => { throw new Error(k + ' did not load'); };
   try {
     data.openBranchDetail(data.openBranches[0]);
-    data.sessionDeck = { rows: [{ id: 'aaa11111' }], i: 0 };
-    await data.mountSessionDeck();
+    data.items.sessions = { rows: [{ id: 'aaa11111' }], i: 0 };
+    await data.mountDeck('sessions');
     await until(() => toasts.length === 2, 'both toasts');
-    assert.equal(data.detail, null);
-    assert.equal(data.sessionDeck, null);
+    assert.equal(data.items.branches, null);
+    assert.equal(data.items.sessions, null);
     assert.deepEqual(toasts, ['Could not open the branch: kits/swipe-deck.js did not load', 'Could not open the session: kits/swipe-deck.js did not load']);
   } finally { window.gh.load = load; Alpine.store('toast', store); }
 });
@@ -778,9 +778,9 @@ test('a deck whose kit does not load says so and leaves the address', async () =
 test('closing clears the shell at once, whatever the deck does next', async () => {
   seed();
   await openDeck(data.openBranches[0]);
-  data.closeDetail();
-  assert.equal(data.detail, null, 'synchronously, so a caller can open something else');
-  assert.equal(data._deck, null);
+  data.closeItem('branches');
+  assert.equal(data.items.branches, null, 'synchronously, so a caller can open something else');
+  assert.equal(data.decks.branches, null);
   await closeDeck();
 });
 
