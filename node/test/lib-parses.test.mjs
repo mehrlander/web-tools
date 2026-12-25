@@ -26,6 +26,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'acorn';
+import { makeWindow } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 const DIRS = ['lib', 'lib/kits', 'lib/alpineComponents'];
@@ -94,4 +95,82 @@ test('no object in lib names a member twice', () => {
     visit(parse(src, { ecmaVersion: 'latest', sourceType: loadable(src, rel) ? 'script' : 'module', locations: true, allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true }));
   }
   assert.deepEqual(twice, []);
+});
+
+// Names a file reads that no scope around the read declares.
+function free(ast) {
+  const out = [];
+  const FN = /^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/;
+  const names = (p, add) => {
+    if (!p) return;
+    if (p.type === 'Identifier') add(p.name);
+    else if (p.type === 'ObjectPattern') p.properties.forEach((q) => names(q.value || q.argument, add));
+    else if (p.type === 'ArrayPattern') p.elements.forEach((q) => names(q, add));
+    else names(p.left || p.argument, add);
+  };
+  const vars = (n, add) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) return n.forEach((x) => vars(x, add));
+    if (n.type === 'VariableDeclaration' && n.kind === 'var') n.declarations.forEach((d) => names(d.id, add));
+    if (FN.test(n.type)) return;
+    for (const k in n) if (k !== 'loc') vars(n[k], add);
+  };
+  const block = (list, add) => list.forEach((s) => {
+    const d = s.declaration || s;
+    if (d.type === 'VariableDeclaration' && d.kind !== 'var') d.declarations.forEach((x) => names(x.id, add));
+    else if (/^(Function|Class)Declaration$/.test(d.type) && d.id) add(d.id.name);
+    else if (d.type === 'ImportDeclaration') d.specifiers.forEach((x) => add(x.local.name));
+  });
+  const visit = (n, scope) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) return n.forEach((x) => visit(x, scope));
+    const inner = () => { const s = new Set(); return [[s, ...scope], (x) => s.add(x)]; };
+    if (n.type === 'Identifier') { if (!scope.some((s) => s.has(n.name))) out.push([n.name, n.loc.start.line]); return; }
+    if (n.type === 'UnaryExpression' && n.operator === 'typeof' && n.argument.type === 'Identifier') return;
+    if (n.type === 'MemberExpression') { visit(n.object, scope); if (n.computed) visit(n.property, scope); return; }
+    if (n.type === 'Property' || n.type === 'PropertyDefinition' || n.type === 'MethodDefinition') { if (n.computed) visit(n.key, scope); visit(n.value, scope); return; }
+    if (/^(LabeledStatement)$/.test(n.type)) return visit(n.body, scope);
+    if (/^(BreakStatement|ContinueStatement|ImportDeclaration|MetaProperty|ExportSpecifier)$/.test(n.type)) return;
+    if (FN.test(n.type)) {
+      const [sc, add] = inner(), body = n.body.type === 'BlockStatement' ? n.body.body : null;
+      add('arguments');
+      if (n.id) add(n.id.name);
+      n.params.forEach((p) => names(p, add));
+      vars(n.body, add);
+      if (body) block(body, add);
+      visit(n.params, sc);
+      return visit(body || n.body, sc);
+    }
+    if (/^Class/.test(n.type) && n.type !== 'ClassBody') { const [sc, add] = inner(); if (n.id) add(n.id.name); visit(n.superClass, sc); visit(n.body, sc); return; }
+    if (n.type === 'Program' || n.type === 'BlockStatement' || n.type === 'StaticBlock') { const [sc, add] = inner(); if (n.type === 'Program') vars(n.body, add); block(n.body, add); return visit(n.body, sc); }
+    if (n.type === 'SwitchStatement') { const [sc, add] = inner(); n.cases.forEach((c) => block(c.consequent, add)); visit(n.discriminant, scope); return visit(n.cases, sc); }
+    if (/^For/.test(n.type)) { const [sc, add] = inner(); block([n.init || n.left].filter(Boolean), add); for (const k in n) if (k !== 'loc') visit(n[k], sc); return; }
+    if (n.type === 'CatchClause') { const [sc, add] = inner(); names(n.param, add); visit(n.param, sc); return visit(n.body, sc); }
+    for (const k in n) if (k !== 'loc') visit(n[k], scope);
+  };
+  visit(ast, []);
+  return out;
+}
+
+// What a page has that Node and the files of lib/ do not name: the browser's
+// own, and the libraries a page loads.
+const PAGE = new Set(`
+  addEventListener cancelAnimationFrame caches ClipboardItem createImageBitmap CSS dispatchEvent IDBKeyRange indexedDB
+  IntersectionObserver matchMedia removeEventListener requestAnimationFrame requestIdleCallback ResizeObserver
+  speechSynthesis SpeechSynthesisUtterance Worker
+  __CPEmbed Alpine ClipboardJS DOMPurify JSZip marked Papa Prism Tabulator
+`.trim().split(/\s+/));
+
+// A name left behind when its declaration moves throws only when its line runs,
+// which may be one button deep in one mode.
+test('every name a lib file reads is declared around it, or is the page\'s', () => {
+  const src = new Map(files.map((rel) => [rel, readFileSync(path.join(repoRoot, rel), 'utf8')]));
+  const known = new Set([...PAGE, ...Object.getOwnPropertyNames(globalThis), ...Object.getOwnPropertyNames(makeWindow().window)]);
+  for (const s of src.values()) for (const m of s.matchAll(/\b(?:window|globalThis|self)\.([A-Za-z_$][\w$]*)\s*(?:\?\?=|\|\|=|=(?!=))/g)) known.add(m[1]);
+  const lost = [];
+  for (const [rel, s] of src) {
+    const ast = parse(s, { ecmaVersion: 'latest', sourceType: loadable(s, rel) ? 'script' : 'module', locations: true, allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true });
+    for (const [name, line] of free(ast)) if (!known.has(name)) lost.push(rel + ':' + line + ' ' + name);
+  }
+  assert.deepEqual(lost, []);
 });

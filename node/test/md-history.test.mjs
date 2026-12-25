@@ -7,7 +7,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { loadKit, makeWindow } from './bootstrap.mjs';
+import { loadKit, makeWindow, runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { marked } from 'marked';
 import * as Diff from 'diff';
 import createDOMPurify from 'dompurify';
@@ -16,8 +17,9 @@ const { window } = makeWindow();
 // guide-render runs every marked result through DOMPurify, as the page does.
 window.DOMPurify = createDOMPurify(window);
 window.marked = marked;
-// GH.decode, as gh-api.js answers it: the contents API's base64 as UTF-8.
-window.GH = { decode: (s) => Buffer.from(String(s), 'base64').toString('utf8') };
+const github = fakeGH({ files: {} });
+window.GH = github.GH;
+runLib(window, 'lib/kits/repo-address.js');
 window.Diff = Diff;
 global.DOMParser = window.DOMParser;
 for (const kit of ['guide-render', 'swipe-deck', 'md-diff', 'text-collection', 'md-history']) loadKit(kit, { window });
@@ -198,19 +200,50 @@ test('a document no commit changed renders as prose with no containers', async (
   host.remove();
 });
 
-test('gitSource asks GitHub for the path\'s commits on the ref and the file at a commit, through the client', async () => {
-  const calls = [];
-  const gh = { async req(p) {
-    calls.push(p);
-    if (p.includes('/commits?')) return [{ sha: C1.sha, commit: { committer: { date: '2026-09-20T10:00:00Z' }, message: 'subject\n\nbody' }, html_url: C1.url }];
-    return { content: Buffer.from('# Été\n', 'utf8').toString('base64'), sha: 'blob' };
+test('gitSource gives a file its commits on the ref and its text at a commit', async () => {
+  github.files['example/notes@' + C1.sha + ':docs/fund.md'] = '# Été\n';
+  github.answers.commits = (r) => (r.query.path === 'docs/fund.md' && r.query.sha === 'main' && r.query.per_page === '5'
+    ? [{ sha: C1.sha, commit: { author: { name: 'me' }, committer: { date: '2026-09-20T10:00:00Z' }, message: 'subject\n\nbody' } }] : []);
+  const s = K.gitSource('example/notes');
+  assert.deepEqual(await s.commits('docs/fund.md', 'main', 5),
+    [{ sha: C1.sha, date: '2026-09-20', message: 'subject', url: C1.url }]);
+  assert.equal(await s.read('docs/fund.md', C1.sha), '# Été\n');
+});
+
+test('a hundred commits, all GitHub lists on a page, are not taken for the whole history', async () => {
+  const many = Array.from({ length: 300 }, (_, i) => ({ ...C1, sha: String(i).padStart(40, '0') }));
+  const src = { commits: async (p, ref, n) => many.slice(0, Math.min(n, 100)), read: async () => DOC };
+  const w = await K.walk(DOC, opts({ source: src, limit: 120 }));
+  assert.equal(w.exhausted, false);
+  assert.ok(w.chains.every((c) => !c.origin), 'no commit is named as the first');
+  const host = window.document.createElement('div');
+  await K.render(host, DOC, opts({ source: src, limit: 120, index: false, onMore() {} }));
+  assert.equal(host.querySelector('.md-history-bound button'), null, 'and no more is offered');
+});
+
+test('a commit that deleted the file is an empty version, and any other failed read is a failure', async () => {
+  const gone = (status) => ({ commits: async () => [C1, C2, C3], read: async (p, at) => { if (at === C2.sha) throw Object.assign(new Error('' + status), { status }); return VERSIONS[at]; } });
+  const w = await K.walk(DOC, opts({ source: gone(404) }));
+  assert.ok(w.chains.every((c) => c.origin.sha === C1.sha), 'the commit that put the file back wrote every block');
+  await assert.rejects(K.walk(DOC, opts({ source: gone(500) })), /500/);
+});
+
+test('versions are asked for a few at a time, and used in order', async () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ ...C1, sha: String(i).padStart(40, '0') }));
+  let out = 0, most = 0;
+  const src = { commits: async () => many, read: async (p, at) => {
+    out++; most = Math.max(most, out);
+    for (let k = 12 - Number(at); k > 0; k--) await null;
+    out--;
+    return `# T\n\nWording number ${12 - Number(at)} of it.\n`;
   } };
-  const s = K.gitSource(gh, 'mehrlander/home');
-  const commits = await s.commits('docs/fund.md', 'main', 5);
-  assert.deepEqual(commits, [{ sha: C1.sha, date: '2026-09-20', message: 'subject', url: C1.url }]);
-  assert.equal(await s.read('docs/fund.md', C1.sha), '# Été\n', 'bytes decode as UTF-8');
-  assert.deepEqual(calls, [
-    `/repos/mehrlander/home/commits?path=docs%2Ffund.md&sha=main&per_page=5`,
-    `/repos/mehrlander/home/contents/docs/fund.md?ref=${C1.sha}`,
-  ]);
+  const w = await K.walk('# T\n\nWording number 12 of it.\n', opts({ source: src }));
+  assert.equal(most, 5);
+  assert.deepEqual(w.chains[1].steps.map((s) => /\d+/.exec(s.text)[0]).join(), '12,11,10,9,8,7,6,5,4,3,2,1');
+});
+
+test('a file no commit is listed for says that, and offers nothing', async () => {
+  const host = window.document.createElement('div');
+  await K.render(host, DOC, opts({ source: { commits: async () => [], read: async () => '' }, index: false, onMore() {} }));
+  assert.equal(host.querySelector('.md-history-bound').textContent, 'Git lists no commit for this file on main.');
 });

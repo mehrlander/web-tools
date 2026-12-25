@@ -66,6 +66,7 @@ const SHEET = `<?xml version="1.0" encoding="UTF-8"?>
   <row r="5"><c r="C5"><v>1</v></c><c><v>2</v></c></row>
   <row r="6"/>
   <row r="8" hidden="true" outlineLevel="9"/>
+  <row r="9"><c r="A9" t="inlineStr"><is><t>two\r\nlines</t></is></c><c r="B9" t="inlineStr"><is><t>a_x000A_b</t></is></c></row>
   <row r="7"><c r="A7" t="b"><v>1</v></c><c r="B7" t="e"><v>#N/A</v></c><c r="C7"><v>&#38;&#x41;</v><extLst><ext uri="x"/></extLst></c></row>
 </sheetData>
 <mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>
@@ -92,8 +93,36 @@ test('and read as the DOM reads them, value by value', () => {
   assert.equal(at(7, 2), '&A', 'numeric character references');
   assert.equal(s.rows.find(x => x.row === 2).hidden, true);
   assert.equal(s.rows.find(x => x.row === 1).height, 20);
-  assert.deepEqual([s.cellCount, s.formulas], [14, 4]);
+  assert.deepEqual([at(9, 0), at(9, 1)], ['two\nlines', 'a\nb'], "one line feed for a line's end, and Excel's own escape undone");
+  assert.deepEqual([s.cellCount, s.formulas], [16, 4]);
 });
+
+test('a CDATA section is read as its text', () => {
+  const parts = [...workbook({ One: SHEET }), ['xl/sharedStrings.xml', STRINGS.replace('Fund &amp; Object', '<![CDATA[x<y]]>')]];
+  same(parts, 'cdata');
+  assert.equal(xlsxKit.analyze(parts).xl.strings[0], 'x<y');
+});
+
+// The Open XML SDK, and what is built on it, writes <x:worksheet><x:row>. Both
+// readers compare tags as written, so such a workbook opened with no names and
+// no cells.
+const prefixed = (xml) => {
+  const root = /<([A-Za-z]\w*)[\s>]/.exec(xml.replace(/<\?[^>]*\?>/g, ''))?.[1];
+  if (!/^(worksheet|workbook|sst|styleSheet|comments|table|pivot\w+|calcChain|connections)$/.test(root)) return xml;
+  return xml.replace(/<(\/?)([A-Za-z][\w]*)(?=[\s/>])/g, '<$1x:$2').replace('xmlns=', 'xmlns:x=');
+};
+for (const file of ['docs/examples/allotment-ledger.xlsx', 'docs/examples/demonstration-workbooks.xlsx']) {
+  test(`${file} reads the same with every main tag prefixed`, async () => {
+    const parts = await partsOf(file);
+    const sheets = (r) => Object.values(r.xl.sheets).map(s => [s.name, s.visibility, s.cellCount, s.formulas, s.rows, s.merges]);
+    const plain = sheets(xlsxKit.analyze(parts));
+    assert.ok(plain.some(([, , cells]) => cells > 0));
+    const x = parts.map(([p, xml]) => [p, prefixed(xml)]);
+    assert.match(x.find(([p]) => /sheet1\.xml$/.test(p))[1], /<x:row/);
+    assert.deepEqual(sheets(xlsxKit.analyze(x)), plain);
+    assert.deepEqual(sheets(xlsxKit.analyze(x, { dom: true })), plain);
+  });
+}
 
 // The browser's own inflate against JSZip's, on every committed workbook:
 // the same parts in, so the same read out, media included. JSZip's opener is

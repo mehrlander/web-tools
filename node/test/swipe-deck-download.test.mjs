@@ -125,7 +125,9 @@ test('lazy bytes behind a known name: the title is ready at open, the bytes are 
   h.drop();
 });
 
-test('a failed read says so on the button rather than throwing into the page', async () => {
+const notes = [];
+window.__note = (e, at) => notes.push(at.why);
+test('a failed read says so in the header rather than throwing into the page', async () => {
   reset();
   const h = sd.open({ count: 1, render: () => {},
     download: { name: 'x.xlsm', bytes: () => Promise.reject(new Error('404')) } });
@@ -134,6 +136,8 @@ test('a failed read says so on the button rather than throwing into the page', a
   await until(() => b.querySelector('.ph-warning-circle'));
   assert.equal(clicks.length, 0);
   assert.ok(b.querySelector('.ph-warning-circle'));
-  assert.match(b.dataset.titleTip, /Download failed: 404/);
+  const line = () => h.el.querySelector('[data-sd-failed]')?.textContent;
+  assert.equal(line(), 'Download failed: 404', 'in words, since a phone opens no tip on a live button');
+  assert.equal(notes.at(-1), 'Download failed: 404');
   h.drop();
 });

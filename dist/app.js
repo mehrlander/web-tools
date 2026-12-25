@@ -961,6 +961,8 @@ const __CACHE = {
  \n\
             stageFocus: '',\n\
  \n\
+            stageErrand: '',\n\
+ \n\
  \n\
 \n\
  \n\
@@ -1497,7 +1499,6 @@ document.addEventListener('alpine:init', function () {\n\
   "lib/alpineComponents/branch-brief.js": "\n\
 \n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -1556,7 +1557,8 @@ document.addEventListener('alpine:init', function () {\n\
   }, { ttl: registryTtl() });\n\
 \n\
  \n\
-  let NOTES = null;\n\
+  const NOTES = new Map();\n\
+  const job = (name, fn) => (window.__job ? window.__job(name, { cause: 'arrival' }, fn) : fn());\n\
 \n\
  \n\
  \n\
@@ -1580,6 +1582,7 @@ document.addEventListener('alpine:init', function () {\n\
     let sd = null;\n\
 \n\
     return {\n\
+      _chromeFx: null, _offKeys: null,\n\
       description: 'One branch as a page: derived state from the API, plus an optional authored layer',\n\
 \n\
       repo: o.repo || '', branch: o.branch || '', base: o.base || '',\n\
@@ -1595,10 +1598,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
- \n\
-      registry: null, groupState: {},\n\
+      registry: null,\n\
  \n\
 \n\
       routeManifest: null,\n\
@@ -1617,13 +1618,8 @@ document.addEventListener('alpine:init', function () {\n\
       scan: null,\n\
       scanLoading: false, scanError: '',\n\
 \n\
- \n\
- \n\
+\n\
       fallbackFiles: [],\n\
-\n\
-\n\
-\n\
-      verdictNote: '',\n\
       fileState: o.fileState || '',\n\
       inbox: null,\n\
 \n\
@@ -1658,66 +1654,12 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
         <div class=\"mx-auto w-full flex flex-col px-4 pt-2 pb-2 gap-0.5\"\n\
              :class=\"framed ? 'h-full min-h-0 pb-0' : 'roomy:h-full roomy:min-h-0'\">\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div class=\"shrink-0 flex flex-col gap-0.5\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -1744,11 +1686,11 @@ document.addEventListener('alpine:init', function () {\n\
               </div>\n\
 \n\
               <div class=\"flex items-center gap-1 shrink-0 ml-auto\" x-show=\"!loading\">\n\
-                <button x-show=\"!loading && !!(brief?.pending || deckFiles.length)\"\n\
+                <button x-show=\"!loading && !!(brief?.pending || swipeFiles.length)\"\n\
                         @click=\"openFileDeck(0)\" :disabled=\"deckOpening\"\n\
                         class=\"btn btn-square btn-sm btn-ghost text-primary\"\n\
                         :data-title-tip=\"brief?.pending ? 'Read files one at a time'\n\
-                                               : 'Read ' + plural(deckFiles.length, 'file') + ' one at a time'\">\n\
+                                               : 'Read ' + plural(swipeFiles.length, 'file') + ' one at a time'\">\n\
                   <span x-show=\"deckOpening\" class=\"loading loading-spinner loading-xs\"></span>\n\
                   <i x-show=\"!deckOpening\" class=\"ph ph-cards-three text-lg max-sm:text-xl\"></i></button>\n\
 \n\
@@ -1782,49 +1724,16 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"!loading && hasLook\"\n\
+            <div x-show=\"!loading && !!brief\" data-look-row\n\
                  class=\"flex items-center gap-1.5 flex-nowrap min-w-0\n\
                         overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
-              <i class=\"ph ph-signpost text-base text-base-content/40 shrink-0\"\n\
+              <i x-show=\"hasLook\" class=\"ph ph-signpost text-base text-base-content/40 shrink-0\"\n\
                  data-title-tip=\"What this branch changes, as something to open\"></i>\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
               <span class=\"shrink-0 flex items-baseline gap-x-4 text-sm\">\n\
-                  <span class=\"whitespace-nowrap\">\n\
+                  <span class=\"whitespace-nowrap\" x-show=\"brief?.state !== 'unrelated'\">\n\
                     <span class=\"opacity-55\">ahead</span>\n\
                     <span class=\"font-mono font-medium text-success\" x-text=\"brief?.ahead ?? '?'\"></span>\n\
                     <span class=\"opacity-55 ml-1\">behind</span>\n\
@@ -1835,7 +1744,8 @@ document.addEventListener('alpine:init', function () {\n\
                     <span class=\"text-error ml-1\" x-text=\"'-' + fileTotals.deletions\"></span>\n\
                   </span>\n\
                   <span class=\"whitespace-nowrap text-xs opacity-45\"\n\
-                        x-show=\"brief && !brief.complete\">file list capped</span>\n\
+                        x-show=\"!!brief?.filesCapped || (!!brief && !brief.complete)\"\n\
+                        x-text=\"[brief?.filesCapped && 'first ' + brief.files.length + ' files', brief && !brief.complete && 'first ' + brief.commits.length + ' commits'].filter(Boolean).join(', ')\"></span>\n\
               </span>\n\
 \n\
 \n\
@@ -1894,29 +1804,6 @@ document.addEventListener('alpine:init', function () {\n\
           </div>\n\
 \n\
           <p x-show=\"left\" data-branch-unread class=\"shrink-0 text-sm text-error break-words\" x-text=\"left?.text\" :data-title-tip=\"left?.tip || null\"></p>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
           <div class=\"flex flex-col gap-0.5\"\n\
                :class=\"framed ? 'flex-1 min-h-0'\n\
@@ -2006,7 +1893,7 @@ document.addEventListener('alpine:init', function () {\n\
                       <span class=\"text-xs uppercase tracking-wide opacity-60\">What this branch did</span>\n\
                       <span x-show=\"!unread.some(u => u.id === 'pull requests')\" class=\"text-xs opacity-45\">no pull request describes it</span>\n\
                     </div>\n\
-                    <div x-show=\"!!brief?.pending || filesLoading\" class=\"text-sm opacity-50 italic\">Reading the commits…</div>\n\
+                    <div x-show=\"filesLoading\" class=\"text-sm opacity-50 italic\">Reading the commits…</div>\n\
                     <div x-show=\"!!brief?.noBase\" class=\"text-sm opacity-50 italic\">\n\
                       No shared history with <span class=\"font-mono\" x-text=\"base\"></span>, so its commits cannot be compared.\n\
                     </div>\n\
@@ -2061,7 +1948,7 @@ document.addEventListener('alpine:init', function () {\n\
             </div>\n\
 \n\
 \n\
-            <div data-swipe-section x-show=\"!loading\"\n\
+            <div data-swipe-section x-ref=\"files\" x-show=\"!loading\"\n\
                  class=\"relative mt-1 rounded-lg border border-base-300 bg-base-100 flex flex-col min-h-0\"\n\
                  :class=\"framed ? 'flex-1 min-h-0 basis-1/2 max-h-[50%]'\n\
                                 : 'h-[80vh] roomy:h-auto roomy:flex-1 roomy:min-h-0 roomy:basis-1/2 roomy:max-h-[50%]'\">\n\
@@ -2073,7 +1960,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
               <div data-swipe-header class=\"relative flex items-center gap-1 max-sm:gap-0.5 shrink-0 pl-1 pr-1 py-1 bg-base-200 border-b border-base-300 rounded-t-lg\">\n\
                 <button type=\"button\" data-file-list-btn class=\"btn btn-sm btn-ghost btn-square shrink-0\"\n\
-                        @click=\"listOpen = !listOpen\" :disabled=\"!swipeFiles.length\"\n\
+                        @click=\"listOpen = !listOpen\" :disabled=\"!swipeFiles.length && !fileState\"\n\
                         :data-title-tip=\"listOpen ? 'Back to the file' : 'Files'\" :aria-expanded=\"String(listOpen)\">\n\
                   <i class=\"ph text-lg\" :class=\"listOpen ? 'ph-caret-up' : 'ph-list'\"></i></button>\n\
                 <span x-show=\"!swipeFiles[at]\" class=\"text-xs uppercase tracking-wide opacity-60\">Files</span>\n\
@@ -2220,10 +2107,11 @@ document.addEventListener('alpine:init', function () {\n\
                     <button type=\"button\" @click=\"setFileState(c.key)\"\n\
                             :data-title-tip=\"c.label + ': ' + c.hint\"\n\
                             class=\"rounded-full px-2 py-0.5 font-mono tabular-nums text-[11px] transition-colors\"\n\
-                            :class=\"[fileState === c.key ? c.on : c.off, c.exact ? '' : 'opacity-50']\">\n\
+                            :class=\"fileState === c.key ? c.on : c.off\">\n\
                       <span x-text=\"c.n\"></span> <span class=\"font-sans\" x-text=\"c.label\"></span></button>\n\
                   </template>\n\
                 </div>\n\
+                <p x-show=\"!!verdict?.truncated\" class=\"px-3 py-2 text-xs opacity-60 border-b border-base-200\">GitHub cut a list of this repository's files short, so a file it left out can read as missing.</p>\n\
                 <template x-for=\"(f, i) in swipeFiles\" :key=\"f.path\">\n\
                   <div>\n\
                     <div x-show=\"i === 0 || isReviewable(f.path) !== isReviewable(swipeFiles[i - 1].path)\"\n\
@@ -2286,6 +2174,7 @@ document.addEventListener('alpine:init', function () {\n\
                    class=\"flex-1 min-h-0 flex flex-col items-center p-4 overflow-y-auto text-xs font-mono\n\
                           before:content-[''] before:my-auto after:content-[''] after:my-auto\">\n\
                 <span class=\"opacity-40\" x-text=\"brief?.noBase ? 'no shared history with ' + base + ', so no diff to show'\n\
+                                                               : fileState ? 'no file here is ' + fileState + ' on ' + base\n\
                                                                : 'no files changed on this branch'\"></span>\n\
                 <span x-show=\"!!brief?.noBase && !!scanError\" class=\"mt-3 opacity-60\"\n\
                       x-text=\"'could not read its recent files: ' + scanError\"></span>\n\
@@ -2396,7 +2285,8 @@ document.addEventListener('alpine:init', function () {\n\
         this.errorRaw = raw;\n\
       },\n\
 \n\
-      async load() {\n\
+      load() { return job('Read the branch ' + this.branch, () => this._load()); },\n\
+      async _load() {\n\
         this.loading = true; this.error = ''; this.errorHint = ''; this.errorRaw = '';\n\
  \n\
 \n\
@@ -2466,7 +2356,7 @@ document.addEventListener('alpine:init', function () {\n\
           const r = await window.BranchBrief.readBrief(gh, { ...at, defer: o.facts?.ahead != null });\n\
           if (pass !== this._pass) return;\n\
           this._pulls = r.pulls; this.unread.push(...r.unread);\n\
-          this.brief = this.assemble({ compare: r.compare || null, noBase: !!r.noBase, prFallback: !!r.prFallback });\n\
+          this.brief = this.assemble(r);\n\
  \n\
 \n\
  \n\
@@ -2546,10 +2436,10 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
-      assemble({ compare, noBase, prFallback }) {\n\
+      assemble({ compare, noBase, prFallback, behind }) {\n\
         return window.BranchBrief.assemble({\n\
           repo: this.repo, branch: this.branch, base: this.base,\n\
-          compare, noBase, pull: this._pulls[0] || o.pull || null, pulls: this._pulls,\n\
+          compare: compare || null, noBase: !!noBase, behind, pull: this._pulls[0] || o.pull || null, pulls: this._pulls,\n\
           authored: o.authored || null, facts: o.facts || null,\n\
           prFallback: !!prFallback,\n\
         });\n\
@@ -2573,18 +2463,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
         if (this._cmpPass === this._pass) return this._cmpWait;\n\
         this._cmpPass = this._pass;\n\
-        return (this._cmpWait = this._readCompare(this._pass));\n\
+        return (this._cmpWait = job('Read the changed files of ' + this.branch, () => this._readCompare(this._pass)));\n\
       },\n\
       _cmpWait: null,\n\
       async _readCompare(pass) {\n\
         this.filesLoading = true;\n\
         try {\n\
           const gh = new window.GH({ token: window.TOKEN, repo: this.repo, ref: this.branch });\n\
-          const { compare, noBase, prFallback } = await window.BranchBrief.readCompare(gh, {\n\
+          const r = await window.BranchBrief.readCompare(gh, {\n\
             repo: this.repo, branch: this.branch, base: this.base, pull: this._pulls?.[0] || o.pull || null,\n\
           });\n\
           if (pass !== this._pass) return;\n\
-          this.brief = this.assemble({ compare, noBase, prFallback });\n\
+          this.brief = this.assemble(r);\n\
  \n\
 \n\
           this.reportMeta();\n\
@@ -2595,7 +2485,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
           this.warmNeighbours();\n\
         } catch (e) {\n\
-          if (pass === this._pass) this.fail(e);\n\
+          if (pass === this._pass) { this.fail(e); this._cmpPass = -1; }\n\
         } finally {\n\
           if (pass === this._pass) this.filesLoading = false;\n\
         }\n\
@@ -2610,9 +2500,11 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-      async ensureScan() {\n\
-        if (this.scan || this.scanLoading) return;\n\
-        if (!window.BranchStatus || !this.base) return;\n\
+      ensureScan() {\n\
+        if (this.scan || this.scanLoading || !window.BranchStatus || !this.base) return;\n\
+        return job('Check which files are on ' + this.base, () => this._readScan());\n\
+      },\n\
+      async _readScan() {\n\
         const pass = this._pass;\n\
         this.scanLoading = true; this.scanError = '';\n\
         try {\n\
@@ -2651,7 +2543,10 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
                           truncated: base.truncated || tip.truncated };\n\
         } catch (e) {\n\
-          if (pass === this._pass) this.scanError = e?.message || String(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'Which files are on ' + this.base + ' is not shown' });\n\
+          if (pass !== this._pass) return;\n\
+          this.scanError = e?.message || String(e);\n\
+          if (!this.brief?.noBase) this.unread.push({ id: 'which files are on ' + this.base, error: e });\n\
         } finally {\n\
           if (pass === this._pass) this.scanLoading = false;\n\
         }\n\
@@ -2713,9 +2608,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
         return (window.BranchStatus?.PATH_STATES || [])\n\
-          .filter(st => n[st.key] > 0)\n\
-          .map(st => ({ ...st, n: n[st.key], off: cls[st.key][0], on: cls[st.key][1],\n\
-                        exact: !v.lent || st.key === 'missing' }));\n\
+          .filter(st => n[st.key] > 0 && (!v.lent || st.key === 'missing'))\n\
+          .map(st => ({ ...st, n: n[st.key], off: cls[st.key][0], on: cls[st.key][1] }));\n\
       },\n\
  \n\
 \n\
@@ -2740,14 +2634,6 @@ document.addEventListener('alpine:init', function () {\n\
         return this.fileState ? this.listFiles.length + '/' + all : (all || '');\n\
       },\n\
       setFileState(key) { this.fileState = this.fileState === key ? '' : key; },\n\
-      toggleVerdictNote(key) { this.verdictNote = this.verdictNote === key ? '' : key; },\n\
-      get verdictNoteText() {\n\
-        if (this.verdictNote === 'truncated')\n\
-          return 'GitHub truncated a tree listing for this repo, so a path it left out reads as missing here. '\n\
-               + 'The missing count is a ceiling rather than an answer.';\n\
-        if (this.verdictNote === 'error') return this.scanError;\n\
-        return '';\n\
-      },\n\
  \n\
 \n\
 \n\
@@ -3025,9 +2911,8 @@ document.addEventListener('alpine:init', function () {\n\
         if (!this.notesOn) return;\n\
         try {\n\
           if (!window.Notes && window.gh?.load) await window.gh.load('kits/notes.js');\n\
-          if (!NOTES || Date.now() - NOTES.at > registryTtl())\n\
-            NOTES = { at: Date.now(), list: await window.Notes.load(this.notesGH()) };\n\
-          if (pass === this._pass) this.notes = NOTES.list;\n\
+          const list = await window.GH.once(NOTES, 'all', () => window.Notes.load(this.notesGH()), { ttl: registryTtl() });\n\
+          if (pass === this._pass) this.notes = list;\n\
         } catch (e) { if (pass === this._pass) this.notesErr = 'Notes: ' + (e?.message || e); }\n\
       },\n\
       get branchAbout() { return this.repo + '@' + this.branch; },\n\
@@ -3048,7 +2933,7 @@ document.addEventListener('alpine:init', function () {\n\
           const gh = this.notesGH();\n\
           const note = window.Notes.make({ about: this.branchAbout, text, author: await window.Notes.author(gh) });\n\
           this.notes = await window.Notes.append(gh, note);\n\
-          NOTES = { at: Date.now(), list: this.notes };\n\
+          window.GH.once(NOTES, 'all', () => this.notes, { ttl: registryTtl(), fresh: true });\n\
         } catch (e) { this.noteDraft = text; this.notesErr = 'Note not saved: ' + (e?.message || e); }\n\
       },\n\
       get prUrl() { return window.RepoAddress.github.pull(this.repo, this.guidePr?.number || ''); },\n\
@@ -3124,7 +3009,7 @@ document.addEventListener('alpine:init', function () {\n\
         const dest = this.repo + '@' + this.branch + ':' + dir;\n\
         const u = 'https://mehrlander.github.io/web-tools/app/?view=stage&dest='\n\
           + encodeURIComponent(dest);\n\
-        const use = window.GH.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
+        const use = window.GH.refFor?.(ROUTES_REPO);\n\
         return use ? u + '&use=' + encodeURIComponent(use) : u;\n\
       },\n\
       get compareUrl() {\n\
@@ -3222,7 +3107,7 @@ document.addEventListener('alpine:init', function () {\n\
         return window.ContentRegistry.group(files, this.registry)\n\
           .map(g => ({ ...g, labeled: true }));\n\
       },\n\
-      groupOpen(g) { return this.groupState[g.mode] ?? !g.collapsed; },\n\
+      groupOpen(g) { return !g.collapsed; },\n\
 \n\
 \n\
 \n\
@@ -3285,27 +3170,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-      get deckFiles() {\n\
-        const inList = this.fileGroups.filter(g => this.groupOpen(g)).flatMap(g => g.files);\n\
-        return [...this.reviewableFiles, ...inList];\n\
-      },\n\
 \n\
 \n\
  \n\
@@ -3317,7 +3182,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-      async openFileDeck(start, set) {\n\
+      async openFileDeck(start) {\n\
  \n\
 \n\
  \n\
@@ -3326,13 +3191,13 @@ document.addEventListener('alpine:init', function () {\n\
           this.deckOpening = true;\n\
           try { await this.ensureCompare(); } finally { this.deckOpening = false; }\n\
         }\n\
-        const files = set || this.deckFiles;\n\
+        const files = this.swipeFiles;\n\
         if (!files.length) return;\n\
         try {\n\
           if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
           if (!window.subjectChannel && window.gh?.load) await window.gh.load('kits/subject-channel.js');\n\
           if (!window.fileDeck && window.gh?.load) await window.gh.load('kits/file-deck.js');\n\
-          if (!window.fileDeck) return;\n\
+          if (!window.fileDeck) throw new Error('kits/file-deck.js did not load');\n\
 \n\
 \n\
 \n\
@@ -3343,14 +3208,14 @@ document.addEventListener('alpine:init', function () {\n\
             subtitle: parent ? '' : this.branch,\n\
             parent,\n\
           });\n\
-        } catch (e) { console.warn('file deck:', e?.message || e); }\n\
+        } catch (e) {\n\
+          this.error = 'The file deck did not open'; this.errorHint = ''; this.errorRaw = e?.message || String(e);\n\
+          window.__note?.(e, { where: WHERE, why: this.error });\n\
+        }\n\
       },\n\
- \n\
-\n\
       openFileDeckAt(path) {\n\
-        const files = this.swipeFiles;\n\
-        const i = files.findIndex(f => f.path === path);\n\
-        if (i >= 0) return this.openFileDeck(i, files);\n\
+        const i = this.swipeFiles.findIndex(f => f.path === path);\n\
+        if (i >= 0) return this.openFileDeck(i);\n\
       },\n\
 \n\
  \n\
@@ -3382,11 +3247,7 @@ document.addEventListener('alpine:init', function () {\n\
           if (idx < 0) return;\n\
           this.go(idx, true);\n\
           await this.openFileDeckAt(path);\n\
-        } catch (e) { console.warn('file from address:', e?.message || e); }\n\
-      },\n\
-      toggleGroup(mode) {\n\
-        const g = this.fileGroups.find(x => x.mode === mode);\n\
-        this.groupState[mode] = !(this.groupState[mode] ?? !(g?.collapsed));\n\
+        } catch (e) { window.__note?.(e, { where: WHERE, why: path + ' was not opened from the address' }); }\n\
       },\n\
  \n\
 \n\
@@ -3448,24 +3309,6 @@ document.addEventListener('alpine:init', function () {\n\
                  open: false };\n\
       },\n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      reviewCardOpts(f) {\n\
-        const { action, ...rest } = this.cardOpts(f);\n\
-        return { ...rest, open: true, read: true, fill: true };\n\
-      },\n\
 \n\
  \n\
  \n\
@@ -3480,46 +3323,6 @@ document.addEventListener('alpine:init', function () {\n\
         return { ...rest, open: true, read: true, hosted: true, fill: true, stats: true,\n\
                  openOn: md ? 'mddiff' : this.isReviewable(f.path) ? '' : 'diff',\n\
                  onChrome: () => { this._chromeTick++; } };\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-      clipOpen: {},\n\
-      clipTall: {},\n\
-      clipExpanded(key) { return !!this.clipOpen[key]; },\n\
-      toggleClip(key) { this.clipOpen = { ...this.clipOpen, [key]: !this.clipOpen[key] }; },\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      watchClip(el, key) {\n\
-        if (!window.ResizeObserver) { this.clipTall = { ...this.clipTall, [key]: true }; return; }\n\
-        const set = () => {\n\
-          const tall = el.scrollHeight > el.clientHeight + 4;\n\
-          if (!!this.clipTall[key] !== tall) this.clipTall = { ...this.clipTall, [key]: tall };\n\
-        };\n\
-        const ro = new ResizeObserver(set);\n\
-        ro.observe(el);\n\
-        for (const c of el.children) ro.observe(c);\n\
-        this._clipObs = (this._clipObs || []).concat(ro);\n\
-        set();\n\
       },\n\
 \n\
  \n\
@@ -3619,10 +3422,6 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
         const f = this.reviewableFiles[Math.min(this.at, this.reviewableFiles.length - 1)];\n\
         if (!f) return null;\n\
-\n\
- \n\
-\n\
- \n\
         return { repo: this.repo, ref: this.branch, path: f.path, route: 'deck',\n\
                  base: this.cmpBase, baseName: this.cmpBaseName };\n\
       },\n\
@@ -3680,9 +3479,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
       hostChrome() {\n\
         const set = o.chrome, sd = window.swipeDeck, A = window.Alpine;\n\
         if (!sd || !A?.effect) return;\n\
@@ -3704,7 +3500,7 @@ document.addEventListener('alpine:init', function () {\n\
             this.base && !/^(main|master)$/.test(this.base) ? 'vs ' + this.base : '',\n\
             this.codeRef !== 'main' ? 'running ' + this.codeRef : ''].filter(Boolean).join(' · ');\n\
           note.className = 'font-medium ' + ({ live: 'text-success', unrelated: 'text-warning' }[st] || 'text-base-content/70');\n\
-          const n = this.deckFiles.length;\n\
+          const n = this.swipeFiles.length;\n\
           cards.style.display = !this.loading && (this.brief?.pending || n) ? '' : 'none';\n\
           cards.disabled = !!this.deckOpening;\n\
           cards.replaceChildren(this.deckOpening ? spin : cardsIcon);\n\
@@ -3718,8 +3514,6 @@ document.addEventListener('alpine:init', function () {\n\
       destroy() {\n\
         if (this._chromeFx) { window.Alpine?.release?.(this._chromeFx); this._chromeFx = null; }\n\
         sd?.destroy(); sd = null;\n\
-        for (const ro of this._clipObs || []) ro.disconnect();\n\
-        this._clipObs = [];\n\
         this._gone = true;\n\
         this._offKeys?.();\n\
 \n\
@@ -30385,6 +30179,7 @@ document.addEventListener('alpine:init', function () {\n\
             if (!window.mdDoc || !box) return;\n\
             window.mdDoc.enhance(box, src, {\n\
               addr: { repo: this.repo, ref: this.newRef, path: this.path, url: this.newUrl },\n\
+              full: this.newText,\n\
             });\n\
           } catch (e) { note(e, this.path + ': its headings have no controls'); }\n\
         });\n\
@@ -32694,6 +32489,7 @@ document.addEventListener('alpine:init', function () {\n\
       'web-tools-matters': { label: 'Matters', src: 'lib/kits/matters.js' },\n\
       'web-tools-errand-files': { label: 'Files errands name', src: 'lib/alpineComponents/lists-view.js' },\n\
       'web-tools-traffic-store': { label: 'Stored traffic files', src: 'lib/kits/traffic-log.js' },\n\
+      'web-tools-looks': { label: 'Walkthroughs the Rendered view has read', src: 'lib/alpineComponents/looks.js' },\n\
       'web-tools-thumbs': { label: 'Page thumbnails', src: 'the app shell' },\n\
       'demo-persistence': { label: 'The persistence kit\\'s page', src: 'lib/kits/demos/persistence.html' },\n\
       DataJarDB: { label: 'DataJar, the older bookmarklet', legacy: true },\n\
@@ -40362,15 +40158,15 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
  \n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -40386,11 +40182,10 @@ document.addEventListener('alpine:init', function() {\n\
 (() => {\n\
   const ROOT = 'looks';\n\
   const SITE = 'https://mehrlander.github.io/web-tools/';\n\
-  const READS = 6;\n\
-  const READ = new Map();\n\
+  const DB = 'web-tools-looks', WHERE = 'alpineComponents/looks.js';\n\
   const HUB = 'mehrlander/web-tools';\n\
   const MERGED = 60;\n\
-  const esc = (s) => window.esc ? window.esc(String(s ?? '')) : String(s ?? '').replace(/[&<>\"']/g, (c) => `&#${c.charCodeAt(0)};`);\n\
+  const esc = (s) => window.esc(String(s ?? ''));\n\
 \n\
  \n\
   const pageLink = (page, frag) => {\n\
@@ -40398,8 +40193,10 @@ document.addEventListener('alpine:init', function() {\n\
     return SITE + p + (p.includes('#') ? '&' : '#') + frag;\n\
   };\n\
   const shortLink = (rec) => pageLink(rec.page, 'look=' + encodeURIComponent(rec.id));\n\
-  const sessionHref = (session) => session\n\
-    ? SITE + 'pages/session.html#id=' + encodeURIComponent(String(session).replace(/^session_/, '').slice(0, 8)) : '';\n\
+\n\
+ \n\
+  const sessionHref = (session) => /^session_/.test(session || '') ? 'https://claude.ai/code/' + session\n\
+    : session ? SITE + 'pages/session.html#id=' + encodeURIComponent(String(session).slice(0, 8)) : '';\n\
  \n\
   const title = (rec) => String(rec.intro || (rec.steps || []).map((s) => s && s.say).find(Boolean) || rec.id || '').trim();\n\
 \n\
@@ -40491,7 +40288,9 @@ document.addEventListener('alpine:init', function() {\n\
   const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   document.addEventListener('alpine:init', () => Alpine.data('looks', () => ({\n\
     description: 'Rendered: each page or app view with the merged pull requests that reached it, its own files apart from shared ones, and the walkthroughs that open on it; the stored walkthroughs as a second tab.',\n\
-    loading: true, error: '', rows: [], missed: 0,\n\
+    loading: true, error: '', rows: [], left: null,\n\
+\n\
+    _swiper: null, _read: null, gh: null, hub: null, started: null,\n\
     pane: 'pages', pagesBusy: false, pagesError: '', pagesLeft: null, pageRows: [], sharedOnly: 0, prCount: 0, sel: '',\n\
     get panes() {\n\
       return [\n\
@@ -40500,7 +40299,8 @@ document.addEventListener('alpine:init', function() {\n\
       ];\n\
     },\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-    get token() { return window.TOKEN || window.ghAuth?.resolve() || ''; },\n\
+\n\
+    get token() { return window.__app?.hasToken?.() === false ? '' : window.TOKEN || window.ghAuth?.resolve() || ''; },\n\
 \n\
     template: `\n\
       <div class=\"flex min-h-0 min-w-0 flex-1 flex-col gap-2\" data-looks>\n\
@@ -40525,6 +40325,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"pagesError\" class=\"alert alert-error px-3 py-2\">\n\
             <i class=\"ph ph-warning-circle\"></i><span x-text=\"pagesError\"></span>\n\
           </div>\n\
+          <p x-show=\"!pagesBusy && !pagesError && (error || left)\" class=\"px-1 text-sm text-error\" x-text=\"error || left?.text\" :data-title-tip=\"left?.tip || null\" data-at=\"rendered-unread\"></p>\n\
           <div x-show=\"pagesLeft\" class=\"px-1 text-sm text-error\" x-text=\"pagesLeft?.text\" :data-title-tip=\"pagesLeft?.tip || null\" data-at=\"rendered-left\"></div>\n\
           <div x-show=\"pageRows.length\" class=\"flex min-h-0 flex-1 flex-col\">\n\
             <div x-ref=\"root\">\n\
@@ -40558,7 +40359,7 @@ document.addEventListener('alpine:init', function() {\n\
             </li>\n\
           </template>\n\
         </ul>\n\
-        <p x-show=\"missed\" class=\"text-sm text-base-content/60\" x-text=\"missed + (missed === 1 ? ' file' : ' files') + ' could not be read.'\"></p>\n\
+        <p x-show=\"left\" class=\"text-sm text-base-content/60\" x-text=\"left?.text\" :data-title-tip=\"left?.tip || null\"></p>\n\
         </div>\n\
       </div>`,\n\
 \n\
@@ -40608,7 +40409,7 @@ document.addEventListener('alpine:init', function() {\n\
       this.pane = k;\n\
       if (!fromAddress) window.__app?.setRendered?.({ tab: k === 'walkthroughs' ? 'walkthroughs' : '', item: k === 'pages' ? this.sel : '' });\n\
       if (k !== 'pages') return;\n\
-      if (!this.pageRows.length && !this.pagesBusy) this.readPages();\n\
+      if (!this.pageRows.length && !this.pagesBusy) asJob('Rendered: pages', 'gesture', () => this.readPages());\n\
       else this.$nextTick(() => this.mount());\n\
     },\n\
     byId(id) { return this.pageRows.find((r) => r.id === id); },\n\
@@ -40643,14 +40444,12 @@ document.addEventListener('alpine:init', function() {\n\
       this.pagesBusy = true; this.pagesError = '';\n\
       try {\n\
         if (!this.token) throw new Error('Sign in with a GitHub token to read merged pull requests.');\n\
-        await Promise.all([this.started, this.deps()]);\n\
-        const R = window.PageReach;\n\
         const hub = this.hub = this.hub || new GH({ token: this.token, repo: HUB, ref: 'main' });\n\
         const [comp, kits, closed] = await Promise.all([\n\
           hub.get('docs/components.csv'), hub.get('docs/kits.csv'),\n\
-          hub.req('pulls?state=closed&sort=updated&direction=desc&per_page=100'),\n\
+          hub.req('pulls?state=closed&sort=updated&direction=desc&per_page=100'), this.deps(),\n\
         ]);\n\
-        const index = R.index(window.Csv.rows(comp.text), window.Csv.rows(kits.text));\n\
+        const index = window.PageReach.index(window.Csv.rows(comp.text), window.Csv.rows(kits.text));\n\
         const merged = (closed || []).filter((p) => p.merged_at)\n\
           .sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, MERGED);\n\
         const idOf = (p) => ({ repo: HUB, number: p.number, nodeId: p.node_id });\n\
@@ -40658,13 +40457,12 @@ document.addEventListener('alpine:init', function() {\n\
         if (unread.length && !files.size) throw new Error('What merged pull requests changed could not be read: ' + unread[0].error);\n\
         this.pagesLeft = GH.leftOut(unread, 'pull request');\n\
         const pulls = merged.filter((p) => files.has(window.Pulls.id(idOf(p)))).map((p) => ({ ...p, files: files.get(window.Pulls.id(idOf(p))) }));\n\
-        const out = pageRows(R, index, pulls, this.rows);\n\
         this.prCount = pulls.length;\n\
-        this.sharedOnly = out.sharedOnly;\n\
-        this.pageRows = out.rows;\n\
-        const at = window.__app?.renderedItem;\n\
-        this.sel = this.byId(at) ? at : (out.rows[0]?.id || '');\n\
-        this.$nextTick(() => this.mount());\n\
+        this._read = [window.PageReach, index, pulls];\n\
+        this.drawPages();\n\
+        this.pagesBusy = false;\n\
+        await this.started;\n\
+        if (this.rows.length) this.drawPages();\n\
       } catch (e) {\n\
         this.pagesError = e?.message || String(e);\n\
       } finally {\n\
@@ -40672,12 +40470,21 @@ document.addEventListener('alpine:init', function() {\n\
       }\n\
     },\n\
 \n\
+    drawPages() {\n\
+      const out = pageRows(...this._read, this.rows);\n\
+      this.sharedOnly = out.sharedOnly;\n\
+      this.pageRows = out.rows;\n\
+      this.sel = [window.__app?.renderedItem, this.sel, out.rows[0]?.id].find((id) => this.byId(id)) || '';\n\
+      this.$nextTick(() => this.mount(true));\n\
+    },\n\
+\n\
 \n\
  \n\
-    mount() {\n\
+    mount(redraw) {\n\
       if (this.pane !== 'pages' || !this.pageRows.length || !this.$refs.list || !window.linkedSwiper) return;\n\
-      if (this._swiper) { this._swiper.paint?.(); return; }\n\
+      if (this._swiper && !redraw) { this._swiper.paint(); return; }\n\
       this.$refs.list.innerHTML = this.pageRows.map(rowHtml).join('');\n\
+      if (this._swiper) { this._swiper.mount(); return; }\n\
       this._swiper = linkedSwiper.attach({\n\
         root: this.$refs.root, list: this.$refs.list, detail: this.$refs.card, key: 'rnd',\n\
         ids: () => this.pageRows.map((r) => r.id), sel: () => this.sel,\n\
@@ -40691,38 +40498,30 @@ document.addEventListener('alpine:init', function() {\n\
       requestAnimationFrame(() => requestAnimationFrame(keep));\n\
     },\n\
 \n\
-    async list() {\n\
-      const dirs = (xs) => xs.filter((x) => x.type === 'dir' && /^\\d+$/.test(x.name)).map((x) => x.path);\n\
-      let top;\n\
-      try { top = await this.gh.ls(ROOT); } catch (e) { if (e?.status === 404) return []; throw e; }\n\
-      const years = dirs(top);\n\
-      const months = (await Promise.all(years.map((y) => this.gh.ls(y)))).flatMap(dirs);\n\
-      const files = (await Promise.all(months.map((m) => this.gh.ls(m)))).flat();\n\
-      return files.filter((f) => f.type === 'file' && f.name.endsWith('.json') && f.sha);\n\
-    },\n\
 \n\
 \n\
-\n\
+ \n\
     async read() {\n\
-      const files = await this.list();\n\
-      const want = files.filter((f) => !READ.has(f.sha));\n\
-      let next = 0, missed = 0;\n\
-      const worker = async () => {\n\
-        while (next < want.length) {\n\
-          const f = want[next++];\n\
-          try {\n\
-            const b = await this.gh.req('git/blobs/' + f.sha);\n\
-            const rec = JSON.parse(window.GH.decode(b.content));\n\
-            READ.set(f.sha, { ...rec, id: rec.id || f.name.slice(0, -5) });\n\
-          } catch (e) {\n\
-            if (e?.status === 401 || e?.status === 403) throw e;\n\
-            missed++;\n\
-          }\n\
-        }\n\
-      };\n\
-      await Promise.all(Array.from({ length: Math.min(READS, want.length) }, worker));\n\
-      this.missed = missed;\n\
-      this.rows = files.map((f) => READ.get(f.sha)).filter(Boolean).sort(order).map(row);\n\
+      if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
+      const g = this.gh, store = window.UserCalls.shaStore(DB);\n\
+      const kept = (p) => p.catch((e) => { window.__note?.(e, { where: WHERE, why: 'This device keeps no walkthroughs, so each visit reads them again' }); });\n\
+      const tree = await GH.found(g.req('git/trees/main:' + ROOT + '?recursive=1', GH.FRESH));\n\
+      const files = (tree?.tree || []).filter((f) => f.type === 'blob' && f.path.endsWith('.json'));\n\
+      const texts = await kept(store.getMany(files.map((f) => f.sha))) || new Map(), months = new Map(), fresh = [];\n\
+      for (const f of files) if (!texts.has(f.sha)) {\n\
+        const m = f.path.slice(0, f.path.lastIndexOf('/'));\n\
+        months.set(m, [...(months.get(m) || []), f.sha]);\n\
+      }\n\
+      const add = (sha, text) => { texts.set(sha, text); fresh.push([sha, text]); };\n\
+      await Promise.all([...months].map(async ([m, shas]) => { for (const e of await g.folderTexts(ROOT + '/' + m, shas)) add(...e); }));\n\
+      const { got, unread } = await GH.readEach(files, async (f) => {\n\
+        if (!texts.has(f.sha)) add(f.sha, new TextDecoder().decode(await g._blobBytes(f.sha)));\n\
+        const rec = JSON.parse(texts.get(f.sha));\n\
+        return { ...rec, id: rec.id || f.path.split('/').pop().slice(0, -5) };\n\
+      }, { where: WHERE, what: 'walkthrough', id: (f) => f.path });\n\
+      this.left = GH.leftOut(unread, 'walkthrough');\n\
+      this.rows = got.sort(order).map(row);\n\
+      if (fresh.length) kept(store.putMany(fresh).then(() => store.keep(new Set(files.map((f) => f.sha)))));\n\
     },\n\
   })));\n\
 })();\n\
@@ -76019,19 +75818,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
-\n\
-\n\
 \n\
 \n\
  \n\
  \n\
- \n\
- \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -76102,7 +75895,12 @@ window.StageLink = (() => {\n\
     return window.RepoAddress.parse(s);\n\
   };\n\
 \n\
-  const fmtItem = (it) => it.repo + (it.ref ? '@' + it.ref : '') + ':' + it.path;\n\
+\n\
+  const fmtRepo = (it) => it.repo + (it.ref ? '@' + it.ref : '');\n\
+  const fmtItem = (it) => fmtRepo(it) + ':' + it.path;\n\
+\n\
+ \n\
+  const changeSlug = (branch) => (String(branch || '').replace(/^[^/]+\\//, '') || 'change').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
 \n\
 \n\
 \n\
@@ -76167,25 +75965,19 @@ window.StageLink = (() => {\n\
     }\n\
     return payload;\n\
   };\n\
+\n\
   const decodeLocals = async (payload) => {\n\
     if (!payload) return [];\n\
-    try {\n\
-      const parsed = await (await gzKit()).decodeJson(payload);\n\
-      if (Array.isArray(parsed)) {\n\
-        return parsed\n\
-          .filter(x => x && typeof x.text === 'string')\n\
-          .map(x => ({ name: String(x.name || 'pasted.txt'), text: x.text }));\n\
-      }\n\
-      if (parsed && typeof parsed === 'object') {\n\
-        if (parsed.schema === 'git-change/1' || parsed.$schema === 'git-change/1') {\n\
-          const branch = parsed.proposed_branch || parsed.branch || '';\n\
-          const slug = branch.replace(/^[^/]+\\//, '').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
-          const name = (slug || 'change') + '.git-change.json';\n\
-          return [{ name, text: JSON.stringify(parsed, null, 2) }];\n\
-        }\n\
-      }\n\
-      return [];\n\
-    } catch { return []; }\n\
+    const parsed = await (await gzKit()).decodeJson(payload);\n\
+    if (Array.isArray(parsed)) {\n\
+      return parsed\n\
+        .filter(x => x && typeof x.text === 'string')\n\
+        .map(x => ({ name: String(x.name || 'pasted.txt'), text: x.text }));\n\
+    }\n\
+    if (parsed && (parsed.schema === 'git-change/1' || parsed.$schema === 'git-change/1')) {\n\
+      return [{ name: changeSlug(parsed.proposed_branch || parsed.branch) + '.git-change.json', text: JSON.stringify(parsed, null, 2) }];\n\
+    }\n\
+    return [];\n\
   };\n\
 \n\
 \n\
@@ -76212,7 +76004,9 @@ window.StageLink = (() => {\n\
     const p = fragParams(hash);\n\
     const items = [];\n\
     if (p.stage != null) {\n\
-      for (const group of p.stage.split(';')) {\n\
+ \n\
+      const spec = !p.stage.includes(':') && /%3A/i.test(p.stage) ? decodeURIComponent(p.stage) : p.stage;\n\
+      for (const group of spec.split(';')) {\n\
 \n\
 \n\
         const g = parseItem(group);\n\
@@ -76273,25 +76067,13 @@ window.StageLink = (() => {\n\
  \n\
 \n\
  \n\
-\n\
-\n\
  \n\
+\n\
   const read = (loc) => {\n\
     const l = loc || (typeof location !== 'undefined' ? location : {});\n\
     if (!window.UrlParams) throw new Error('stage.js requires window.UrlParams (load url-params.js first)');\n\
     if (window.UrlParams.source('stage', l) === 'search') {\n\
-      let q;\n\
-      try { q = new URLSearchParams(String(l.search || '').replace(/^\\?/, '')); }\n\
-      catch { return parseLink(String(l.hash || '')); }\n\
-      let synth = 'stage=' + q.get('stage');\n\
-      const pr = q.get('prompts'); if (pr) synth += '&prompts=' + pr;\n\
-      const md = q.get('mode'); if (md) synth += '&mode=' + md;\n\
-      const cm = q.get('cmp'); if (cm) synth += '&cmp=' + encodeURIComponent(cm)\n\
-        .replace(/%2F/gi, '/').replace(/%40/gi, '@').replace(/%3A/gi, ':');\n\
-      const vw = q.get('view'); if (vw) synth += '&view=' + vw;\n\
-      const de = q.get('dest'); if (de) synth += '&dest=' + de;\n\
-      const gz = q.get('gz'); if (gz) synth += '&gz=' + gz;\n\
-      return parseLink('#' + synth);\n\
+      return parseLink(String(l.search || '').replace(/^\\?/, '#'));\n\
     }\n\
     const out = parseLink(String(l.hash || ''));\n\
 \n\
@@ -76299,7 +76081,7 @@ window.StageLink = (() => {\n\
     if (!out.dest) {\n\
       try {\n\
         const de = new URLSearchParams(String(l.search || '').replace(/^\\?/, '')).get('dest');\n\
-        if (de) out.dest = decodeURIComponent(de);\n\
+        if (de) out.dest = de;\n\
       } catch { }\n\
     }\n\
     return out;\n\
@@ -76322,7 +76104,7 @@ window.StageLink = (() => {\n\
     const o = Array.isArray(opts) ? { prompts: opts } : (opts || {});\n\
     const groups = new Map();\n\
     for (const it of items) {\n\
-      const k = it.repo + (it.ref ? '@' + it.ref : '');\n\
+      const k = fmtRepo(it);\n\
       if (!groups.has(k)) groups.set(k, []);\n\
       groups.get(k).push(encodeURIComponent(it.path).replace(/%2F/gi, '/'));\n\
     }\n\
@@ -76355,7 +76137,7 @@ window.StageLink = (() => {\n\
     return mint(refs, base, { ...o, gz });\n\
   };\n\
 \n\
-  return { parse, parseLink, read, mint, mintWithLocals, parseItem, fmtItem,\n\
+  return { parse, parseLink, read, mint, mintWithLocals, parseItem, fmtItem, fmtRepo, changeSlug,\n\
            encodePrompts, decodePrompts, encodeLocals, decodeLocals, GZ_MAX, VIEWS, MODES };\n\
 })();\n\
 \n\
@@ -76372,9 +76154,7 @@ window.StageLink = (() => {\n\
  \n\
 window.StageIntake = (() => {\n\
 \n\
-\n\
-\n\
-\n\
+ \n\
   let seq = 0;\n\
 \n\
  \n\
@@ -76392,8 +76172,9 @@ window.StageIntake = (() => {\n\
 \n\
   const isGitChange = (text) => {\n\
     if (typeof text !== 'string') return false;\n\
+ \n\
     const s = text.trim();\n\
-    if (!s.startsWith('{') || !s.endsWith('}')) return false;\n\
+    if (!s.startsWith('{') || !s.endsWith('}') || !s.includes('git-change/1')) return false;\n\
     try {\n\
       const o = JSON.parse(s);\n\
       return Boolean(o && (o.schema === 'git-change/1' || o.$schema === 'git-change/1') &&\n\
@@ -76407,9 +76188,7 @@ window.StageIntake = (() => {\n\
     if (isGitChange(text)) {\n\
       try {\n\
         const o = JSON.parse(text);\n\
-        const branch = o.proposed_branch || o.branch || '';\n\
-        const slug = branch.replace(/^[^/]+\\//, '').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
-        return (slug || 'change') + '.git-change.json';\n\
+        return window.StageLink.changeSlug(o.proposed_branch || o.branch) + '.git-change.json';\n\
       } catch {}\n\
     }\n\
     return new Date().toISOString().slice(0, 10) + '-paste.' + extForText(text);\n\
@@ -76549,7 +76328,7 @@ window.StageIntake = (() => {\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -76558,7 +76337,6 @@ window.StageIntake = (() => {\n\
     const out = [], seen = new Set();\n\
     for (const f of (cd.files || [])) {\n\
       const type = f.type || 'application/octet-stream';\n\
-      if (seen.has(type)) continue;\n\
       seen.add(type);\n\
       out.push({ kind: 'file', type, file: f, size: f.size });\n\
     }\n\
@@ -76572,6 +76350,16 @@ window.StageIntake = (() => {\n\
       out.push({ kind: 'text', type: t, text, size: text.length });\n\
     }\n\
     return out;\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+  const capture = (dt) => {\n\
+    if (!dt || dt.flavors) return dt;\n\
+    let text = '';\n\
+    try { text = dt.getData?.('text') || ''; } catch {   }\n\
+    return { files: Array.from(dt.files || []), text, flavors: flavorsOf(dt) };\n\
   };\n\
 \n\
  \n\
@@ -76604,8 +76392,7 @@ window.StageIntake = (() => {\n\
  \n\
   const textFromBytes = (name, bytes) => {\n\
     if (!bytes || !bytes.length) return bytes ? '' : null;\n\
-    const ext = String(name || '').split('.').pop().toLowerCase();\n\
-    if (window.ViewRegistry?.mimeFor?.(ext)) return null;\n\
+    if (window.ViewRegistry?.mimeFor?.(extOf(name))) return null;\n\
     try {\n\
       const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);\n\
       return text.includes('\\u0000') ? null : text;\n\
@@ -76620,9 +76407,29 @@ window.StageIntake = (() => {\n\
 \n\
 \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+  const nameOf = (it) => it.path || it.name;\n\
+  const freeName = (name, taken) => {\n\
+    if (!taken.has(name)) return name;\n\
+    const [, stem, ext] = /^(.*?)((?:\\.git-change|\\.note)?\\.[^./]+)?$/s.exec(name);\n\
+    let n = 2;\n\
+    while (taken.has(stem + '-' + n + (ext || ''))) n++;\n\
+    return stem + '-' + n + (ext || '');\n\
+  };\n\
+  const localNames = () => new Set(staged().filter(it => it.local).map(nameOf));\n\
   const put = (fresh) => {\n\
-    if (fresh.length) Alpine.store('browser').stage = [...staged(), ...fresh];\n\
-    return fresh;\n\
+    const taken = localNames(), added = [], out = [];\n\
+    for (const it of fresh) {\n\
+      const twin = it.local && it.isText && [...staged(), ...added].find(x => x.local && x.text === it.text && nameOf(x) === nameOf(it));\n\
+      if (twin) { out.push(twin); continue; }\n\
+      if (it.local) { it.name = it.path = freeName(nameOf(it), taken); taken.add(it.name); }\n\
+      added.push(it); out.push(it);\n\
+    }\n\
+    if (added.length) Alpine.store('browser').stage = [...staged(), ...added];\n\
+    return out;\n\
   };\n\
 \n\
 \n\
@@ -76692,14 +76499,11 @@ window.StageIntake = (() => {\n\
     return (m ? s.slice(m[0].length) : s).trim();\n\
   };\n\
 \n\
-\n\
+ \n\
  \n\
  \n\
   const take = (d) => {\n\
     if (!d) return [];\n\
- \n\
- \n\
- \n\
  \n\
  \n\
     if (d.file || d.bytes || d.buf) {\n\
@@ -76719,17 +76523,17 @@ window.StageIntake = (() => {\n\
       const env = window.Errands?.envelope(d.text);\n\
       if (env) {\n\
         const f = window.Errands.envelopeFile(env);\n\
-        const added = put([{ ...textItem(f.name, f.text), errand: env.errand }]);\n\
-        window.dispatchEvent(new CustomEvent('errand-result', { detail: env }));\n\
-        return added;\n\
+ \n\
+        Alpine.store('browser').stageErrand = env.errand;\n\
+        return put([{ ...textItem(f.name, f.text), errand: env.errand }]);\n\
       }\n\
  \n\
  \n\
       const lines = String(d.text).split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);\n\
       const refs = lines.map(l => window.StageLink.parseItem(l)).filter(Boolean);\n\
       if (lines.length && refs.length === lines.length) {\n\
-        const seen = new Set(staged().map(keyOf));\n\
-        return put(refs.filter(r => !seen.has(window.StageLink.fmtItem(r))));\n\
+        const seen = new Set(staged().map(keyOf)), key = window.StageLink.fmtItem;\n\
+        return put(refs.filter(r => !seen.has(key(r)) && seen.add(key(r))));\n\
       }\n\
 \n\
 \n\
@@ -76738,7 +76542,7 @@ window.StageIntake = (() => {\n\
 \n\
  \n\
       return put([{ ...textItem(d.name || nameForText(d.text), String(d.text)),\n\
-                    sniffed: !d.name }]);\n\
+                    sniffed: d.sniffed ?? !d.name }]);\n\
     }\n\
     return [];\n\
   };\n\
@@ -76760,36 +76564,37 @@ window.StageIntake = (() => {\n\
  \n\
  \n\
   const takeDrop = async (dt) => {\n\
-    if (!dt) return [];\n\
-    if (dt.files && dt.files.length) {\n\
-      const out = [];\n\
-      for (const f of dt.files) out.push(...await takeFile(f));\n\
-      return out;\n\
-    }\n\
-    let text = '';\n\
-    try { text = dt.getData('text') || ''; } catch {   }\n\
-    return text ? take({ text, size: text.length }) : [];\n\
+    const { files = [], text = '' } = capture(dt) || {};\n\
+    const out = [];\n\
+    for (const f of files) out.push(...await takeFile(f));\n\
+    return files.length || !text ? out : take({ text, size: text.length });\n\
   };\n\
 \n\
- \n\
- \n\
- \n\
+\n\
+\n\
 \n\
   const takeFlavor = async (fl) => {\n\
     if (!fl) return [];\n\
     const name = fl.name || nameForFlavor(fl);\n\
     if (fl.kind === 'file') return takeFile(fl.file, name);\n\
-    return take({ text: fl.text, size: fl.size,\n\
-                  name: fl.type === 'text/plain' ? '' : name });\n\
+    return take({ text: fl.text, size: fl.size, name, sniffed: fl.type === 'text/plain' && !fl.label });\n\
   };\n\
 \n\
  \n\
  \n\
 \n\
- \n\
- \n\
-  const offerable = (flavors) =>\n\
-    (flavors || []).map(fl => ({ ...fl, name: nameForFlavor(fl) }));\n\
+\n\
+\n\
+  const offerable = (flavors) => {\n\
+    const taken = localNames(), here = staged().filter(it => it.local);\n\
+    return (flavors || []).map(fl => {\n\
+      const own = nameForFlavor(fl);\n\
+      const again = fl.text != null && here.some(it => it.text === fl.text && nameOf(it) === own);\n\
+      const name = again ? own : freeName(own, taken);\n\
+      taken.add(name);\n\
+      return { ...fl, name };\n\
+    });\n\
+  };\n\
 \n\
  \n\
 \n\
@@ -76802,25 +76607,14 @@ window.StageIntake = (() => {\n\
 \n\
 \n\
   const takePaste = async (cd, opts = {}) => {\n\
-    const flavors = flavorsOf(cd);\n\
-    if (!flavors.length) return { added: [], offers: [] };\n\
-    if (opts.editable) {\n\
+    const { flavors = [] } = capture(cd) || {};\n\
+    if (!opts.editable || !flavors.length) return takeFlavors(flavors, opts);\n\
 \n\
 \n\
  \n\
-      const offers = offerable(flavors);\n\
-      if (opts.offer !== false) Alpine.store('browser').stageOffers = offers;\n\
-      return { added: [], offers, native: true };\n\
-    }\n\
-\n\
- \n\
- \n\
-    const primary = flavors.find(f => f.kind === 'file') ||\n\
-                    flavors.find(f => f.type === 'text/plain') || flavors[0];\n\
-    const added = await takeFlavor(primary);\n\
     const offers = offerable(flavors);\n\
     if (opts.offer !== false) Alpine.store('browser').stageOffers = offers;\n\
-    return { added, offers };\n\
+    return { added: [], offers, native: true };\n\
   };\n\
 \n\
  \n\
@@ -76858,10 +76652,12 @@ window.StageIntake = (() => {\n\
             file: new File([fl.blob], 'clipboard', { type: fl.type }) }\n\
         : fl);\n\
     if (!flavors.length) return { added: [], offers: [] };\n\
-    const primary = flavors.find(f => f.kind === 'file') ||\n\
-                    flavors.find(f => f.type === 'text/plain') || flavors[0];\n\
-    const added = await takeFlavor({ ...primary, name: nameForFlavor(primary) });\n\
-    const offers = offerable(flavors);\n\
+ \n\
+ \n\
+    const offers = offerable(flavors), files = offers.filter(f => f.kind === 'file');\n\
+    const taken = files.length ? files : [offers.find(f => f.type === 'text/plain') || offers[0]];\n\
+    const added = [];\n\
+    for (const fl of taken) added.push(...await takeFlavor(fl));\n\
     if (opts.offer !== false) Alpine.store('browser').stageOffers = offers;\n\
     return { added, offers };\n\
   };\n\
@@ -76886,11 +76682,23 @@ window.StageIntake = (() => {\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+ \n\
+  const kinds = new WeakMap();\n\
   const transformKindOf = (it) => {\n\
-    if (it && it.local && !it.isText && it.bytes && window.ViewRegistry?.isWorkbook?.(\n\
-      String(it.name || '').split('.').pop().toLowerCase())) return 'workbook';\n\
-    if (!it || !it.local || !it.isText || typeof it.text !== 'string') return '';\n\
-    const ext = String(it.name || '').split('.').pop().toLowerCase();\n\
+    if (!it || !it.local) return '';\n\
+    const key = Alpine.raw?.(it) || it, had = kinds.get(key);\n\
+    if (had && had.name === it.name && had.text === it.text) return had.kind;\n\
+    const kind = kindOf(it);\n\
+    kinds.set(key, { name: it.name, text: it.text, kind });\n\
+    return kind;\n\
+  };\n\
+  const KIND_WORDS = { bundle: 'a saved bundle', rows: 'rows', fn: 'a transform', workbook: 'a workbook' };\n\
+  const kindOf = (it) => {\n\
+    const ext = extOf(it.name);\n\
+    if (!it.isText && it.bytes && window.ViewRegistry?.isWorkbook?.(ext)) return 'workbook';\n\
+    if (!it.isText || typeof it.text !== 'string') return '';\n\
     if (ext === 'js') return isRowsFn(it.text.trimStart().slice(0, 400)) ? 'fn' : '';\n\
     if (ext === 'csv' || ext === 'tsv') return 'rows';\n\
     if (ext !== 'json') return '';\n\
@@ -77055,10 +76863,13 @@ window.StageIntake = (() => {\n\
 \n\
   const focus = (it) => { Alpine.store('browser').stageFocus = it ? keyOf(it) : ''; };\n\
 \n\
-  return { take, takeFile, takeDrop, takePaste, takeClipboard, takeFlavors, takeFlavor, offerable, focus,\n\
+ \n\
+  const aim = (spec) => { Alpine.store('browser').stageAim = spec; };\n\
+\n\
+  return { take, takeFile, takeDrop, takePaste, takeClipboard, takeFlavors, takeFlavor, offerable, focus, aim,\n\
            keyOf, textItem, noteNameFor, noteDoc, noteBody, isNote,\n\
-           flavorsOf, nameForFlavor, nameForText, isDelimited,\n\
-           delimiterOf, isRowsFn, isJson, isPowerShell, isGitChange, transformKindOf, textFromBytes,\n\
+           capture, put, flavorsOf, nameForFlavor, nameForText, isDelimited,\n\
+           delimiterOf, isRowsFn, isJson, isPowerShell, isGitChange, transformKindOf, KIND_WORDS, textFromBytes, extOf,\n\
            derivedName, opensRaw, mdOf, isMarkup, extForText,\n\
            b64OfText, b64OfBytes, looksBase64, base64Info, sniffBytes };\n\
 })();\n\
@@ -77081,12 +76892,16 @@ const COURIER_BOOT = (() => {\n\
 document.addEventListener('alpine:init', function() {\n\
   Alpine.data('stager', function() {\n\
  \n\
-\n\
-    const fmt = t => t.replace(/ {4}/g, '  ');\n\
+ \n\
+ \n\
+    const onScreen = (name, text) => window.ViewRegistry.KIND({ name, ext: extOf(name), content: text }) === 'code'\n\
+      ? text.replace(/ {4}/g, '  ') : text;\n\
+    const asJob = (name, cause, fn) => window.__job ? window.__job('Stage: ' + name, { cause }, fn) : fn();\n\
     const joinDir = (dir, name) => dir ? dir.replace(/\\/+$/, '') + '/' + name : name;\n\
 \n\
 \n\
-    const { take, takeFile, takeDrop, keyOf, textItem, nameForFlavor } = window.StageIntake;\n\
+    const { take, takeFile, takeDrop, keyOf, textItem, nameForFlavor, extOf, KIND_WORDS } = window.StageIntake;\n\
+    const { fmtRepo, changeSlug } = window.StageLink;\n\
 \n\
 \n\
  \n\
@@ -77099,6 +76914,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
     const peekUrls = new Map();\n\
+\n\
+\n\
+    let parsed = { text: '', env: null };\n\
+    let found = { q: '', trees: null, hits: [] };\n\
 \n\
     return {\n\
       description: 'The staged fileset as a main-area view: dropped local files and cross-repo refs in one stage, with view/remove per item and one send/save/mint deposit',\n\
@@ -77120,7 +76939,6 @@ document.addEventListener('alpine:init', function() {\n\
              @dragover.prevent\n\
              @dragleave.prevent=\"_dragDepth = Math.max(0, _dragDepth - 1)\"\n\
              @drop.prevent=\"onPageDrop($event)\">\n\
-\n\
 \n\
 \n\
 \n\
@@ -77215,6 +77033,10 @@ document.addEventListener('alpine:init', function() {\n\
                       <span x-show=\"gitChangeVerified === 'mismatch'\" class=\"badge badge-error badge-sm gap-1 font-mono\" data-at=\"git-change-mismatch\"\n\
                             :data-title-tip=\"gitChangeVerificationError || 'Checksum mismatch: payload does not match declared SHA-256'\">\n\
                         <i class=\"ph ph-warning-circle\"></i>sha256 mismatch\n\
+                      </span>\n\
+                      <span x-show=\"gitChangeVerified === 'unchecked'\" class=\"badge badge-warning badge-sm gap-1 font-mono\" data-at=\"git-change-unchecked\"\n\
+                            :data-title-tip=\"gitChangeVerificationError\">\n\
+                        <i class=\"ph ph-question\"></i>sha256 not checked\n\
                       </span>\n\
                       <span x-show=\"gitChangeVerified === 'verifying'\" class=\"badge badge-ghost badge-sm gap-1 font-mono\">\n\
                         <i class=\"ph ph-circle-notch animate-spin\"></i>verifying…\n\
@@ -77467,7 +77289,7 @@ document.addEventListener('alpine:init', function() {\n\
                           <i class=\"ph ph-tray-arrow-down shrink-0\"></i><span class=\"truncate\" x-text=\"e.dest\"></span></span>\n\
                       </div>\n\
 \n\
-                      <pre x-show=\"e.run &amp;&amp; e.scriptText &amp;&amp; !['workflow-run', 'device-link', 'step-form', 'lenovo-daemon'].includes(e.run.method)\" class=\"font-mono text-sm bg-base-200 rounded p-2 max-h-96 overflow-auto whitespace-pre\" data-part=\"body\"\n\
+                      <pre x-show=\"errandByHand(e) &amp;&amp; e.scriptText\" class=\"font-mono text-sm bg-base-200 rounded p-2 max-h-96 overflow-auto whitespace-pre\" data-part=\"body\"\n\
                            x-text=\"e.scriptText\"></pre>\n\
                       <div x-show=\"e.scriptErr\" class=\"text-sm text-error font-mono\" x-text=\"e.scriptErr\"></div>\n\
                       <div x-show=\"errandGrade(e)\" class=\"flex items-center gap-1.5 text-base\" data-part=\"meta\"\n\
@@ -77479,7 +77301,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <button x-show=\"errandIsRead(e)\" type=\"button\" @click=\"runErrand(e)\" :disabled=\"!!e.busy\"\n\
                                 class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
                           <i class=\"ph ph-play\"></i><span x-text=\"e.outcome ? 'Run again' : 'Run'\"></span></button>\n\
-                        <button x-show=\"e.run &amp;&amp; !['courier-bookmark', 'workflow-run', 'device-link', 'step-form', 'lenovo-daemon'].includes(e.run.method)\" type=\"button\" @click=\"copyErrandScript(e)\"\n\
+                        <button x-show=\"errandByHand(e) &amp;&amp; e.run.method !== 'courier-bookmark'\" type=\"button\" @click=\"copyErrandScript(e)\"\n\
                                 :disabled=\"!e.scriptText\"\n\
                                 class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
                           <i class=\"ph\" :class=\"e.copied ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"e.run?.method === 'computer-use' ? 'Copy prompt' : 'Copy script'\"></span></button>\n\
@@ -77492,10 +77314,8 @@ document.addEventListener('alpine:init', function() {\n\
                         <a x-show=\"e.run?.method === 'step-form'\" :href=\"errandFormUrl(e)\" target=\"_blank\" rel=\"noopener\"\n\
                            class=\"btn btn-xs btn-primary gap-1 font-normal\">\n\
                           <i class=\"ph ph-list-checks\"></i>Open the form</a>\n\
-                        <span x-show=\"e.run?.method === 'workflow-run'\" class=\"inline-flex items-center gap-1.5 text-sm opacity-70\">\n\
-                          <i class=\"ph ph-robot\"></i>Runs on a GitHub runner; nothing to do here.</span>\n\
-                        <span x-show=\"e.run?.method === 'lenovo-daemon'\" class=\"inline-flex items-center gap-1.5 text-sm opacity-70\">\n\
-                          <i class=\"ph ph-laptop\"></i>Runs on the Gemini Lenovo daemon. Nothing to do here. Decline to cancel.</span>\n\
+                        <span x-show=\"errandElsewhere(e)\" class=\"inline-flex items-center gap-1.5 text-sm opacity-70\">\n\
+                          <i class=\"ph\" :class=\"errandElsewhere(e)?.[0]\"></i><span x-text=\"errandElsewhere(e)?.[1]\"></span></span>\n\
                         <button x-show=\"!errandIsRead(e)\" type=\"button\" @click=\"aim(e.dest)\"\n\
                                 class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
                           <i class=\"ph ph-crosshair-simple\"></i>Aim here</button>\n\
@@ -77575,8 +77395,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
                   <button @click=\"$refs.fileInput.click()\" class=\"btn btn-square btn-ghost btn-sm hover:text-primary\"\n\
                           data-title-tip=\"Attach a local file (or drop one anywhere on this view)\">\n\
                     <i class=\"ph ph-paperclip text-xl\"></i>\n\
@@ -77609,7 +77427,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </button>\n\
                   <div class=\"w-px self-stretch bg-base-300 mx-0.5\"></div>\n\
                   <button @click=\"copyLink()\" :disabled=\"!items.length\" class=\"btn btn-square btn-ghost btn-sm hover:text-primary\"\n\
-                          data-title-tip=\"Copy the persistent stage link: a #stage= URL that reopens these refs (and the current tab) anywhere (local files excluded)\">\n\
+                          data-title-tip=\"Copy a link that reopens these files. Pasted text travels in the link; images and other binaries do not.\">\n\
                     <i class=\"ph text-xl\" :class=\"linkCopied ? 'ph-check' : 'ph-link'\"></i>\n\
                   </button>\n\
                   <button @click=\"clearAll()\" :disabled=\"!items.length\" class=\"btn btn-square btn-ghost btn-sm hover:text-error\" data-title-tip=\"Clear the stage\">\n\
@@ -77770,7 +77588,6 @@ document.addEventListener('alpine:init', function() {\n\
                   </div>\n\
                   <div x-show=\"dictErr\" class=\"text-base text-error\" x-text=\"dictErr\"></div>\n\
                 </div>\n\
-\n\
 \n\
 \n\
 \n\
@@ -78128,6 +77945,11 @@ document.addEventListener('alpine:init', function() {\n\
                   <span x-show=\"addTruncated\" class=\"text-base-content/40\" data-title-tip=\"This repo's tree is too large to list in full\">partial</span>\n\
                 </div>\n\
 \n\
+                <div x-show=\"recentOpen && addTab === 'recent' && rootRepos.length > recentRepos.length\" class=\"text-sm text-base-content/50\"\n\
+                     x-text=\"'From ' + recentRepos.length + ' of ' + rootRepos.length + ' repositories'\"></div>\n\
+                <div x-show=\"recentOpen && addTab === 'search' && searchHits().length > 100\" class=\"text-sm text-base-content/50\"\n\
+                     x-text=\"'100 of ' + searchHits().length\"></div>\n\
+\n\
 \n\
 \n\
 \n\
@@ -78275,6 +78097,7 @@ document.addEventListener('alpine:init', function() {\n\
       recent: [],\n\
       recentOpen: true,\n\
       recentLoading: false,\n\
+      recentErr: null,\n\
       _recentLoaded: false,\n\
 \n\
  \n\
@@ -78290,7 +78113,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       trees: {},\n\
       treeErrs: {},\n\
-      treeBusy: '',\n\
+      _treeReads: {},\n\
       deepBusy: false,\n\
       diffA: 0, diffB: 0,\n\
  \n\
@@ -78298,6 +78121,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
       _cmpDiffs: {},\n\
+      _cmpPair: null,\n\
+      _cmpOpening: false,\n\
+      _cmpReplacing: false,\n\
+      _rSigOpen: null,\n\
+      _rReplacing: false,\n\
+      _rWatching: false,\n\
       diffRows: null,\n\
       diffStat: '',\n\
       diffBusy: false,\n\
@@ -78315,14 +78144,12 @@ document.addEventListener('alpine:init', function() {\n\
       resolvedDest: null,\n\
       _inboxCache: {},\n\
 \n\
-\n\
       errandsOpen: false,\n\
       errands: [],\n\
       errandsLoading: false,\n\
       errandsErr: '',\n\
       errandFocus: ERRAND_BOOT,\n\
       errandTab: '',\n\
-      lastSend: null,\n\
  \n\
 \n\
  \n\
@@ -78354,12 +78181,13 @@ document.addEventListener('alpine:init', function() {\n\
       _dictHost: null,\n\
       _dictStyled: false,\n\
       _dictResume: false,\n\
- \n\
 \n\
-      bundleText: '',\n\
+\n\
+ \n\
+      _cache: {},\n\
+      _unread: {},\n\
       bundleBusy: false,\n\
       bundleCopied: false,\n\
-      _cache: {},\n\
  \n\
  \n\
  \n\
@@ -78418,15 +78246,17 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
         this.focusFromStore();\n\
+        this.errandFromStore();\n\
         this.$watch(() => Alpine.store('browser').stageFocus, () => this.focusFromStore());\n\
         this.$watch(() => Alpine.store('browser').stageCompare, () => this.focusFromStore());\n\
+        this.$watch(() => Alpine.store('browser').stageErrand, () => this.errandFromStore());\n\
         this.$watch(() => window.__app?.view, view => { if (view === 'stage') this.focusFromStore(); });\n\
 \n\
  \n\
         this.$watch(() => Alpine.store('browser').config, cfg => this.seedStage(cfg));\n\
         this.seedStage(Alpine.store('browser').config);\n\
- \n\
- \n\
+\n\
+\n\
         this.$watch(() => this.items.map(it => this.itemKey(it)).join('|'), () => this.ensureBundle());\n\
         this.ensureBundle();\n\
 \n\
@@ -78462,10 +78292,14 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
-        try {\n\
-          const pending = Alpine.store('browser').stageAim;\n\
-          if (pending && !this.destSpec.trim()) { this.destSpec = pending; Alpine.store('browser').stageAim = ''; }\n\
-        } catch {   }\n\
+        const takeAim = () => {\n\
+          const store = Alpine.store('browser'), spec = store.stageAim;\n\
+          if (!spec) return;\n\
+          store.stageAim = '';\n\
+          this.aim(spec);\n\
+        };\n\
+        takeAim();\n\
+        this.$watch(() => Alpine.store('browser').stageAim, takeAim);\n\
         try {\n\
           const lk = window.StageLink.read(location);\n\
           this.linkPrompts = lk.prompts;\n\
@@ -78489,17 +78323,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           if (lk.gz) {\n\
             window.StageLink.decodeLocals(lk.gz).then(locals => {\n\
-              if (!locals.length) return;\n\
-              const s = Alpine.store('browser');\n\
               const have = new Set(this.localItems.map(it => it.name));\n\
-              const fresh = locals.filter(l => !have.has(l.name)).map(l => textItem(l.name, l.text));\n\
-              if (fresh.length) s.stage = [...this.items, ...fresh];\n\
-            }).catch(() => {});\n\
+              window.StageIntake.put(locals.filter(l => !have.has(l.name)).map(l => textItem(l.name, l.text)));\n\
+            }).catch(e => this.linkUnread(e));\n\
           }\n\
           if (lk.take) this.takeFromLink(lk);\n\
-        } catch {}\n\
+        } catch (e) { this.linkUnread(e); }\n\
         this.courierIntake();\n\
-        window.addEventListener('errand-result', (ev) => this.errandResult(ev.detail));\n\
 \n\
 \n\
 \n\
@@ -78540,6 +78370,11 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       },\n\
 \n\
+      linkUnread(e) {\n\
+        window.__note?.(e, { where: 'alpineComponents/stage.js', why: 'What this link carries is not on the Stage' });\n\
+        Alpine.store('toast')?.('warning', 'The text in this link could not be read: ' + (e?.message || e), 'alert-error', 8000);\n\
+      },\n\
+\n\
  \n\
       gitChangeVerified: 'idle',\n\
       gitChangeVerificationError: '',\n\
@@ -78554,19 +78389,20 @@ document.addEventListener('alpine:init', function() {\n\
       gitChangeInstructionsCopied: false,\n\
       gitChangeLinkCopied: false,\n\
       gitChangeLinkError: '',\n\
+      _lastGitChangeDest: '',\n\
 \n\
       get gitChangeItem() {\n\
-        return this.items.find(it => it.isGitChange || (it.local && it.isText && window.StageIntake?.isGitChange?.(it.text))) || null;\n\
+        return this.items.find(it => it.isGitChange) || null;\n\
       },\n\
 \n\
       get gitChangeEnv() {\n\
-        const it = this.gitChangeItem;\n\
-        if (!it || !it.text) return null;\n\
-        try {\n\
-          return JSON.parse(it.text);\n\
-        } catch {\n\
-          return null;\n\
+        const text = this.gitChangeItem?.text || '';\n\
+        if (text !== parsed.text) {\n\
+          let env = null;\n\
+          try { env = JSON.parse(text); } catch {   }\n\
+          parsed = { text, env };\n\
         }\n\
+        return parsed.env;\n\
       },\n\
 \n\
       armGitChangeApply() {\n\
@@ -78587,62 +78423,44 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
         this.gitChangeVerified = 'verifying';\n\
         this.gitChangeVerificationError = '';\n\
+        let state = 'unchecked', why = '';\n\
         try {\n\
           if (!window.GitChange && window.gh?.load) await window.gh.load('kits/git-change.js');\n\
-          if (!window.GitChange) throw new Error('GitChange kit unavailable');\n\
+          if (!window.GitChange) throw new Error('kits/git-change.js did not load');\n\
+          state = 'mismatch';\n\
           const res = await window.GitChange.verifyEnvelope(env);\n\
-          if (res.valid) {\n\
-            this.gitChangeVerified = 'verified';\n\
-          } else {\n\
-            this.gitChangeVerified = 'mismatch';\n\
-            this.gitChangeVerificationError = res.error || 'Checksum mismatch';\n\
-          }\n\
-        } catch (e) {\n\
-          this.gitChangeVerified = 'mismatch';\n\
-          this.gitChangeVerificationError = e.message || String(e);\n\
-        }\n\
+          if (res.valid) state = 'verified'; else why = res.error || 'Checksum mismatch';\n\
+        } catch (e) { why = (state === 'unchecked' ? 'Not checked: ' : '') + (e.message || e); }\n\
+        if (env !== this.gitChangeEnv) return;\n\
+        this.gitChangeVerified = state;\n\
+        this.gitChangeVerificationError = why;\n\
       },\n\
 \n\
-      copyGitChangeText(text, toastMsg) {\n\
-        if (!text) return;\n\
-        const toast = Alpine.store('toast');\n\
-        if (navigator.clipboard?.writeText) {\n\
-          navigator.clipboard.writeText(text)\n\
-            .then(() => toast?.('copy', toastMsg || 'Copied to clipboard', 'alert-success', 2000))\n\
-            .catch(() => toast?.('warning', 'Clipboard write failed', 'alert-error', 3000));\n\
+ \n\
+ \n\
+      async copied(text, said, flag, icon = 'copy') {\n\
+        if (!text) return false;\n\
+        const ok = await window.copy.text(text);\n\
+        if (ok && flag) {\n\
+          this[flag] = true;\n\
+          setTimeout(() => { this[flag] = false; }, 1500);\n\
         }\n\
+        if (!ok || said) Alpine.store('toast')?.(ok ? icon : 'warning', ok ? said : 'Copy failed', ok ? 'alert-success' : 'alert-error', ok ? 2500 : 5000);\n\
+        return ok;\n\
       },\n\
+\n\
+      copyGitChangeText(text, toastMsg) { return this.copied(text, toastMsg); },\n\
 \n\
       downloadGitChangeEnvelope() {\n\
         const it = this.gitChangeItem;\n\
-        if (!it || !it.text) return;\n\
-        const blob = new Blob([it.text], { type: 'application/json' });\n\
-        const url = URL.createObjectURL(blob);\n\
-        const a = document.createElement('a');\n\
-        a.href = url;\n\
-        a.download = it.name || 'change.git-change.json';\n\
-        document.body.appendChild(a);\n\
-        a.click();\n\
-        document.body.removeChild(a);\n\
-        URL.revokeObjectURL(url);\n\
+        if (it?.text) window.io.save(it.text, it.name || 'change.git-change.json', 'application/json');\n\
       },\n\
 \n\
       downloadGitBundle() {\n\
         const env = this.gitChangeEnv;\n\
-        if (!env || !env.payload?.data) return;\n\
+        if (!env?.payload?.data) return;\n\
         try {\n\
-          const bytes = window.GH.decodeBytes(env.payload.data);\n\
-          const blob = new Blob([bytes], { type: 'application/octet-stream' });\n\
-          const url = URL.createObjectURL(blob);\n\
-          const a = document.createElement('a');\n\
-          a.href = url;\n\
-          const branch = env.proposed_branch || 'change';\n\
-          const slug = (branch.replace(/^[^/]+\\//, '') || 'change').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
-          a.download = slug + '.git-bundle';\n\
-          document.body.appendChild(a);\n\
-          a.click();\n\
-          document.body.removeChild(a);\n\
-          URL.revokeObjectURL(url);\n\
+          window.io.save(window.GH.decodeBytes(env.payload.data), changeSlug(env.proposed_branch) + '.git-bundle');\n\
         } catch (e) {\n\
           Alpine.store('toast')?.('warning', 'Bundle download failed: ' + e.message, 'alert-error', 4000);\n\
         }\n\
@@ -78652,20 +78470,13 @@ document.addEventListener('alpine:init', function() {\n\
         const env = this.gitChangeEnv;\n\
         if (!env) return;\n\
         const branch = env.proposed_branch || 'feature-branch';\n\
-        const slug = (branch.replace(/^[^/]+\\//, '') || 'change').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
-        const bundleFile = slug + '.git-bundle';\n\
-        const text =\n\
+        const bundleFile = changeSlug(branch) + '.git-bundle';\n\
+        return this.copied(\n\
 `# Apply Git Change via CLI:\n\
 # 1. Download ${bundleFile}\n\
 # 2. In your local repository clone:\n\
 git fetch ${bundleFile} refs/heads/${branch}:${branch}\n\
-git checkout ${branch}`;\n\
-        if (navigator.clipboard?.writeText) {\n\
-          navigator.clipboard.writeText(text).then(() => {\n\
-            this.gitChangeInstructionsCopied = true;\n\
-            setTimeout(() => { this.gitChangeInstructionsCopied = false; }, 2500);\n\
-          });\n\
-        }\n\
+git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       },\n\
 \n\
       async copyGitChangeStageLink() {\n\
@@ -78673,15 +78484,7 @@ git checkout ${branch}`;\n\
         if (!it) return;\n\
         this.gitChangeLinkError = '';\n\
         try {\n\
-          const base = (typeof location !== 'undefined' && location.origin && location.pathname)\n\
-            ? (location.origin + location.pathname)\n\
-            : '';\n\
-          const url = await window.StageLink.mintWithLocals([it], base);\n\
-          if (navigator.clipboard?.writeText) {\n\
-            await navigator.clipboard.writeText(url);\n\
-            this.gitChangeLinkCopied = true;\n\
-            setTimeout(() => { this.gitChangeLinkCopied = false; }, 2500);\n\
-          }\n\
+          await this.copied(await window.StageLink.mintWithLocals([it], location.origin + location.pathname), '', 'gitChangeLinkCopied');\n\
         } catch (e) {\n\
           this.gitChangeLinkError = e.message || 'Link too large for URL fragment';\n\
           Alpine.store('toast')?.('warning', this.gitChangeLinkError, 'alert-warning', 4000);\n\
@@ -78741,11 +78544,7 @@ git checkout ${branch}`;\n\
             });\n\
           }\n\
 \n\
-          let commitMessage = (env.commit && env.commit.message) || env.commit?.subject || 'Apply git change';\n\
-          const trailer = 'Co-Authored-By: Codex <codex@openai.com>';\n\
-          if (!commitMessage.includes(trailer)) {\n\
-            commitMessage = commitMessage.trimEnd() + '\\n\\n' + trailer + '\\n';\n\
-          }\n\
+          const commitMessage = env.commit?.message || env.commit?.subject || 'Apply git change';\n\
 \n\
           this.gitChangeApplyStatus = this.sendStatus = 'Committing to ' + repo + '@' + branch + '...';\n\
           const commitResult = await targetGh.commitFiles(filesToCommit, {\n\
@@ -78764,13 +78563,13 @@ git checkout ${branch}`;\n\
 \n\
           this.gitChangeCommitResult = commitResult;\n\
 \n\
+          const done = commitResult.alreadyApplied\n\
+            ? 'Branch ' + branch + ' already has tree ' + env.expected_tree.slice(0, 8)\n\
+            : 'Committed ' + commitResult.sha.slice(0, 8) + ' to ' + branch;\n\
+          this.gitChangeApplyStatus = this.sendStatus = done;\n\
           if (commitResult.alreadyApplied) {\n\
-            const msg = 'Branch ' + branch + ' already has tree ' + env.expected_tree.slice(0, 8);\n\
-            this.gitChangeApplyStatus = this.sendStatus = msg;\n\
             Alpine.store('toast')?.('info', 'Branch ' + branch + ' is already up-to-date', 'alert-info', 4000);\n\
           } else {\n\
-            const msg = 'Committed ' + commitResult.sha.slice(0, 8) + ' to ' + branch;\n\
-            this.gitChangeApplyStatus = this.sendStatus = msg;\n\
             Alpine.store('toast')?.('success', 'Applied commit ' + commitResult.sha.slice(0, 8) + ' to ' + branch, 'alert-success', 4000);\n\
           }\n\
 \n\
@@ -78779,21 +78578,21 @@ git checkout ${branch}`;\n\
             const prOpts = {\n\
               title: env.draft_pr?.title || env.commit?.subject || ('Changes for ' + branch),\n\
               body: env.draft_pr?.body || ('Automated git change handoff applied via Web Tools Stage.\\n\\n' + commitMessage),\n\
-              base: env.draft_pr?.base || 'main',\n\
+              base: env.draft_pr?.base,\n\
               head: branch,\n\
               draft: true,\n\
             };\n\
-            const pr = await targetGh.createPull(prOpts);\n\
-            this.gitChangePrCreated = pr;\n\
-            if (pr.alreadyExists) {\n\
-              const prMsg = ' (PR #' + pr.number + ' already exists)';\n\
-              this.gitChangeApplyStatus += prMsg;\n\
-              this.sendStatus += prMsg;\n\
+ \n\
+\n\
+            const pr = await targetGh.createPull(prOpts).catch(e => ({ failed: e?.message || String(e) }));\n\
+            if (pr.failed) {\n\
+              this.gitChangeApplyStatus = this.sendStatus = done;\n\
+              this.gitChangeApplyError = 'The draft pull request could not be opened: ' + pr.failed;\n\
+              Alpine.store('toast')?.('warning', done + ', but the draft pull request could not be opened: ' + pr.failed, 'alert-warning', 8000);\n\
             } else {\n\
-              const prMsg = ' (PR #' + pr.number + ' created)';\n\
-              this.gitChangeApplyStatus += prMsg;\n\
-              this.sendStatus += prMsg;\n\
-              Alpine.store('toast')?.('git-pull-request', 'Opened draft PR #' + pr.number, 'alert-success', 5000);\n\
+              this.gitChangePrCreated = pr;\n\
+              this.gitChangeApplyStatus = this.sendStatus = done + ' (PR #' + pr.number + (pr.alreadyExists ? ' already exists)' : ' created)');\n\
+              if (!pr.alreadyExists) Alpine.store('toast')?.('git-pull-request', 'Opened draft PR #' + pr.number, 'alert-success', 5000);\n\
             }\n\
           }\n\
 \n\
@@ -78824,10 +78623,11 @@ git checkout ${branch}`;\n\
  \n\
       async onPageDrop(e) {\n\
         this._dragDepth = 0;\n\
-        const files = Array.from(e.dataTransfer?.files || []);\n\
-        if (files.length === 1 && await window.__app?.takeCorrespondenceFile?.(files[0])) return;\n\
-        if (!files.length && await window.__app?.takeCorrespondence?.(e.dataTransfer?.getData('text') || '', { source: 'drop' })) return;\n\
-        const added = await takeDrop(e.dataTransfer);\n\
+        const drop = window.StageIntake.capture(e.dataTransfer);\n\
+        if (!drop) return;\n\
+        if (drop.files.length === 1 && await window.__app?.takeCorrespondenceFile?.(drop.files[0])) return;\n\
+        if (!drop.files.length && await window.__app?.takeCorrespondence?.(drop.text, { source: 'drop' })) return;\n\
+        const added = await takeDrop(drop);\n\
         if (added.length === 1) this.view(added[0]);\n\
       },\n\
       async ingestFile(file, as) { return takeFile(file, as); },\n\
@@ -78865,7 +78665,7 @@ git checkout ${branch}`;\n\
       get groups() {\n\
         const map = new Map();\n\
         for (const it of this.refItems) {\n\
-          const key = it.repo + (it.ref ? '@' + it.ref : '');\n\
+          const key = fmtRepo(it);\n\
           if (!map.has(key)) map.set(key, { key, repo: it.repo, ref: it.ref || '', items: [] });\n\
           map.get(key).items.push(it);\n\
         }\n\
@@ -78891,17 +78691,12 @@ git checkout ${branch}`;\n\
  \n\
  \n\
 \n\
- \n\
+\n\
       async receiverInbox(repo) {\n\
         if (!window.RepoAddress) return null;\n\
         if (this._inboxCache[repo] !== undefined) return this._inboxCache[repo];\n\
-        let box = null;\n\
-        try {\n\
-          const cfg = JSON.parse((await this.srcGh(repo, '').get('.web-tools.json')).text);\n\
-          box = window.RepoAddress.box(cfg, 'inbox', repo);\n\
-        } catch { box = null; }\n\
-        this._inboxCache[repo] = box;\n\
-        return box;\n\
+        const got = await window.GH.found(this.srcGh(repo, '').get('.web-tools.json'));\n\
+        return this._inboxCache[repo] = got ? window.RepoAddress.box(JSON.parse(got.text), 'inbox', repo) : null;\n\
       },\n\
 \n\
 \n\
@@ -78923,7 +78718,7 @@ git checkout ${branch}`;\n\
         const seen = new Set();\n\
         const push = (label, kind, box) => {\n\
           if (!box || !box.repo) return;\n\
-          const spec = box.repo + (box.ref ? '@' + box.ref : '') + ':' + (box.dir || '');\n\
+          const spec = fmtRepo(box) + ':' + (box.dir || '');\n\
           if (seen.has(spec)) return;\n\
           seen.add(spec);\n\
           out.push({ label, kind, spec, dir: box.dir || '(root)' });\n\
@@ -79049,7 +78844,7 @@ git checkout ${branch}`;\n\
       },\n\
 \n\
       courierStage(fresh) {\n\
-        Alpine.store('browser').stage = [...(Alpine.store('browser').stage || []), ...fresh];\n\
+        window.StageIntake.put(fresh);\n\
       },\n\
 \n\
       courierRan(d) {\n\
@@ -79091,18 +78886,22 @@ git checkout ${branch}`;\n\
             catch (e) { if (e?.status === 404) return []; throw e; }\n\
           };\n\
           const out = [];\n\
-          for (const name of E.pending(await ls(E.DIR.req), await ls(E.DIR.res))) {\n\
-            let text, raw;\n\
-            try { text = (await reg.get(E.DIR.req + '/' + name)).text; }\n\
-            catch (e) {\n\
-\n\
-              if (e?.status !== 404) this.errandsErr = 'Could not read ' + name + ': ' + (e?.message || e);\n\
-              continue;\n\
+          await asJob('open errands', 'arrival', async () => {\n\
+            const [asked, answered] = await Promise.all([ls(E.DIR.req), ls(E.DIR.res)]);\n\
+ \n\
+            const { got, unread } = await window.GH.readEach(E.pending(asked, answered),\n\
+              async name => {\n\
+                const f = await window.GH.found(reg.get(E.DIR.req + '/' + name));\n\
+                return f && { name, text: f.text };\n\
+              }, { where: 'alpineComponents/stage.js', what: 'errand' });\n\
+            this.errandsErr = unread.map(u => 'Could not read ' + u.id + ': ' + u.error).join('\\n');\n\
+            for (const { name, text } of got) {\n\
+              let raw;\n\
+              try { raw = JSON.parse(text); } catch { continue; }\n\
+              const e = E.normalize(raw, { repo, res: E.DIR.res, name });\n\
+              if (e && E.validate(e).ok && !out.some(x => x.id === e.id)) out.push(e);\n\
             }\n\
-            try { raw = JSON.parse(text); } catch { continue; }\n\
-            const e = E.normalize(raw, { repo, res: E.DIR.res, name });\n\
-            if (e && E.validate(e).ok && !out.some(x => x.id === e.id)) out.push(e);\n\
-          }\n\
+          });\n\
           const focus = this.errandFocus;\n\
           out.sort((x, y) => (y.id === focus) - (x.id === focus));\n\
           this.errands = out.map(e => ({ ...e, outcome: null, grade: null, message: '', busy: false, armed: false,\n\
@@ -79120,7 +78919,8 @@ git checkout ${branch}`;\n\
           this.errandsErr = String(e?.message || e);\n\
         } finally { this.errandsLoading = false; }\n\
         if (!this.pointer) {\n\
-          try { this.pointer = (await this.srcGh(COURIER_REPO, 'main').get(COURIER_POINTER)).text.trim(); } catch {}\n\
+          try { this.pointer = (await this.srcGh(COURIER_REPO, 'main').get(COURIER_POINTER)).text.trim(); }\n\
+          catch (e) { window.__note?.(e, { where: 'alpineComponents/stage.js', why: 'The courier bookmarklet is not offered' }); }\n\
         }\n\
       },\n\
 \n\
@@ -79175,8 +78975,22 @@ git checkout ${branch}`;\n\
         try { use = new URLSearchParams(location.search).get('use') || ''; } catch {}\n\
         return window.Errands?.formUrl(e, { use }) || '';\n\
       },\n\
+\n\
+ \n\
+      errandByHand(e) {\n\
+        return !!e?.run && !['self-filed', 'job-log'].includes(window.Errands?.METHODS[e.run.method]?.outputReturn);\n\
+      },\n\
+      errandElsewhere(e) {\n\
+        const own = ' Nothing to do here. Decline to cancel.';\n\
+        return { 'workflow-run': ['ph-robot', 'Runs on a GitHub runner; nothing to do here.'],\n\
+                 'lenovo-daemon': ['ph-laptop', 'Runs on the Gemini Lenovo daemon.' + own],\n\
+                 'codex-errand': ['ph-laptop', 'Codex takes it when told to do its errands.' + own],\n\
+                 'claude-errand': ['ph-laptop', 'A Claude session takes it when told to look for errands.' + own],\n\
+                 'agent-ticket': ['ph-robot', 'An assistant takes it and opens a draft pull request.' + own],\n\
+        }[e?.run?.method] || null;\n\
+      },\n\
       async loadErrandScript(e) {\n\
-        if (e.run?.method === 'step-form') return;\n\
+        if (!this.errandByHand(e)) return;\n\
         const at = window.Errands?.parseScript(e.run?.script);\n\
         if (!at) return;\n\
         try { e.scriptText = (await this.srcGh(at.repo, at.ref).get(at.path)).text; }\n\
@@ -79186,39 +79000,40 @@ git checkout ${branch}`;\n\
  \n\
       async copyErrandScript(e) {\n\
         if (!e.scriptText) return;\n\
-        const text = window.Errands.withErrandId(e.scriptText, e.run.method, e.id);\n\
-        try { await navigator.clipboard.writeText(text); } catch { return Alpine.store('toast')?.('warning', 'Copy failed', 'alert-error', 4000); }\n\
+        if (!await this.copied(window.Errands.withErrandId(e.scriptText, e.run.method, e.id))) return;\n\
         e.copied = true;\n\
         setTimeout(() => { e.copied = false; }, 1500);\n\
       },\n\
 \n\
  \n\
-      async errandResult(env) {\n\
-        this.errandFocus = env.errand;\n\
+      async errandFromStore() {\n\
+        const store = Alpine.store('browser'), id = store.stageErrand;\n\
+        if (!id) return;\n\
+        store.stageErrand = '';\n\
+        this.errandFocus = id;\n\
         this.errandTab = '';\n\
         if (!this.errandsOpen) await this.toggleErrands();\n\
         else if (!this.errands.length && !this.errandsLoading) await this.loadErrands();\n\
-        if (!this.errands.some(x => x.id === env.errand)) {\n\
-          Alpine.store('toast')?.('warning', 'No open errand ' + env.errand + ' for this result', 'alert-warning', 5000);\n\
+        if (!this.errandsLoading && !this.errands.some(x => x.id === id)) {\n\
+          Alpine.store('toast')?.('warning', 'No open errand ' + id + ' for this result', 'alert-warning', 5000);\n\
         }\n\
       },\n\
 \n\
  \n\
-\n\
-      errandFiles(e) {\n\
-        const text = this.localItems.filter(it => it.isText);\n\
-        const mine = text.filter(it => it.errand && it.errand === e?.id);\n\
-        return (mine.length ? mine : text.filter(it => !it.errand)).map(it => ({ name: it.name, text: it.text }));\n\
+ \n\
+      errandItems(e) {\n\
+        const mine = this.localItems.filter(it => it.errand && it.errand === e?.id);\n\
+        return mine.length ? mine : this.localItems.filter(it => !it.errand);\n\
       },\n\
       errandGrade(e) {\n\
         const E = window.Errands;\n\
         if (!E || !e) return null;\n\
         if (this.errandIsRead(e)) return e.outcome ? E.verdict(e, e.outcome) : null;\n\
-        return E.verdict(e, { files: this.errandFiles(e) });\n\
+        return E.verdict(e, { files: this.errandItems(e).map(it => ({ name: it.name, text: it.text || '' })) });\n\
       },\n\
       errandOkLabel(e) {\n\
         if (this.errandIsRead(e)) return 'OK, send it back';\n\
-        const k = this.localItems.length;\n\
+        const k = this.errandItems(e).length;\n\
         return e.armed ? 'Tap again: send ' + k + ' to ' + e.dest : 'Send and close';\n\
       },\n\
 \n\
@@ -79243,14 +79058,12 @@ git checkout ${branch}`;\n\
           return;\n\
         }\n\
         e.armed = false;\n\
+        const dest = this.parseDest(e.dest);\n\
+        if (!dest) return Alpine.store('toast')('warning', 'This errand names no repository to send to: ' + (e.dest || '(none)'), 'alert-error', 5000);\n\
         e.busy = true;\n\
-        try {\n\
-          this.aim(e.dest);\n\
-          this.sendArmed = true;\n\
-          await this.send();\n\
-        } finally { e.busy = false; }\n\
-        const s = this.lastSend;\n\
-        if (s && s.ok > 0 && !s.failures) await this.closeErrand(e, true);\n\
+        let sent = null;\n\
+        try { sent = await this.deposit(this.errandItems(e), dest); } finally { e.busy = false; }\n\
+        if (sent?.ok > 0 && !sent.failures.length) await this.closeErrand(e, true);\n\
       },\n\
 \n\
 \n\
@@ -79299,15 +79112,7 @@ git checkout ${branch}`;\n\
 \n\
  \n\
       async copyPointer() {\n\
-        const toast = Alpine.store('toast');\n\
-        try {\n\
-          await navigator.clipboard.writeText(this.pointer);\n\
-          this.pointerCopied = true;\n\
-          setTimeout(() => { this.pointerCopied = false; }, 1500);\n\
-          toast('link', 'Courier bookmarklet copied: paste it as a new bookmark\\'s URL', 'alert-success', 3500);\n\
-        } catch (e) {\n\
-          toast('warning', 'Could not copy: ' + (e?.message || e), 'alert-error', 5000);\n\
-        }\n\
+        await this.copied(this.pointer, 'Courier bookmarklet copied: paste it as a new bookmark\\'s URL', 'pointerCopied', 'link');\n\
       },\n\
 \n\
  \n\
@@ -79321,15 +79126,13 @@ git checkout ${branch}`;\n\
         this.destSpec = spec;\n\
  \n\
  \n\
-\n\
+ \n\
         const p = this.$root.querySelector('[x-ref=\"destPicker\"]')?.__pathPicker;\n\
         if (p) p.label = spec;\n\
       },\n\
-\n\
  \n\
-\n\
       get bundleStat() {\n\
-        if (!this.bundleText) return '';\n\
+        if (!this.items.length) return '';\n\
         return window.Traffic.fmtBytes(new Blob([this.bundleText]).size);\n\
       },\n\
 \n\
@@ -79369,9 +79172,8 @@ git checkout ${branch}`;\n\
         }\n\
         if (!it.bytes || !this.isBitmap(it)) return null;\n\
         if (!peekUrls.has(it.bytes)) {\n\
-          const ext = String(name).split('.').pop().toLowerCase();\n\
           peekUrls.set(it.bytes, URL.createObjectURL(new Blob([it.bytes],\n\
-            { type: window.ViewRegistry?.mimeFor?.(ext) || it.type || 'image/png' })));\n\
+            { type: window.ViewRegistry?.mimeFor?.(extOf(name)) || it.type || 'image/png' })));\n\
         }\n\
         P.seed(name, peekUrls.get(it.bytes), 'image');\n\
         return name;\n\
@@ -79380,10 +79182,6 @@ git checkout ${branch}`;\n\
       bundleHeader(it) {\n\
         return it.local ? '(local) ' + it.name : this.itemKey(it);\n\
       },\n\
-\n\
-\n\
-\n\
- \n\
 \n\
       onDropped(d) { return take(d); },\n\
 \n\
@@ -79454,10 +79252,6 @@ git checkout ${branch}`;\n\
       },\n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
       tfBusy: false,\n\
       _tfDeck: null,\n\
 \n\
@@ -79465,12 +79259,11 @@ git checkout ${branch}`;\n\
 \n\
  \n\
       get transformables() {\n\
-        const K = { bundle: 'a saved bundle', rows: 'rows', fn: 'a transform', workbook: 'a workbook' };\n\
         return this.localItems\n\
           .map(it => ({ item: it, kind: window.StageIntake.transformKindOf(it) }))\n\
           .filter(t => t.kind)\n\
-          .map(t => ({ ...t, key: this.itemKey(t.item), label: K[t.kind],\n\
-                       title: 'Open ' + t.item.name + ' in the transform workbench (' + K[t.kind] + ')' }));\n\
+          .map(t => ({ ...t, key: this.itemKey(t.item), label: KIND_WORDS[t.kind],\n\
+                       title: 'Open ' + t.item.name + ' in the transform workbench (' + KIND_WORDS[t.kind] + ')' }));\n\
       },\n\
 \n\
  \n\
@@ -79502,7 +79295,7 @@ git checkout ${branch}`;\n\
             count: 1,\n\
             icon: 'ph-function',\n\
             title: it.name,\n\
-            subtitle: { bundle: 'a saved bundle', rows: 'rows', fn: 'a transform', workbook: 'a workbook' }[kind] || '',\n\
+            subtitle: KIND_WORDS[kind] || '',\n\
 \n\
  \n\
  \n\
@@ -79528,9 +79321,7 @@ git checkout ${branch}`;\n\
           };\n\
           this._tfDeck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
 \n\
- \n\
- \n\
- \n\
+\n\
  \n\
           let wb = null;\n\
           for (let f = 0; f < 120 && !wb; f++) {\n\
@@ -79590,11 +79381,7 @@ git checkout ${branch}`;\n\
 \n\
 \n\
       async loadTransformDeps() {\n\
-\n\
  \n\
-\n\
-\n\
-\n\
 \n\
         if (!window.TransformWorkbench && window.gh?.load) await window.gh.load('alpineComponents/transform-workbench.js');\n\
         if (!window.TransformWorkbench) throw new Error('the workbench is not loaded');\n\
@@ -79678,13 +79465,6 @@ git checkout ${branch}`;\n\
       },\n\
 \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
  \n\
  \n\
@@ -79707,22 +79487,15 @@ git checkout ${branch}`;\n\
 \n\
         if (focus) IN.focus(it);\n\
         if (!pill) return it;\n\
-        const store = Alpine.store('browser');\n\
-        if ((store.stageOffers || []).some(o => o.name === name)) return it;\n\
+        const store = Alpine.store('browser'), at = { name: it.name, label: tag };\n\
+        if ((store.stageOffers || []).some(o => o.name === it.name)) return it;\n\
         store.stageOffers = [...(store.stageOffers || []), b64\n\
-          ? { kind: 'file', type: b64.mime, size: b64.bytes.length, name, label: tag }\n\
-          : { kind: 'text', type: 'text/plain', text, size: text.length, name, label: tag }];\n\
+          ? { kind: 'file', type: b64.mime, size: b64.bytes.length, file: new File([b64.bytes], it.name, { type: b64.mime }), ...at }\n\
+          : { kind: 'text', type: 'text/plain', text, size: text.length, ...at }];\n\
         return it;\n\
       },\n\
 \n\
- \n\
- \n\
-\n\
-      async copyFlavor(fl) {\n\
-        const ok = await window.io?.copy?.(fl.text);\n\
-        Alpine.store('toast')(ok ? 'success' : 'warning',\n\
-          ok ? 'Copied ' + fl.name : 'Copy failed', ok ? 'alert-success' : 'alert-error', 2500);\n\
-      },\n\
+      copyFlavor(fl) { return this.copied(fl.text, 'Copied ' + fl.name, '', 'success'); },\n\
 \n\
 \n\
 \n\
@@ -79812,12 +79585,9 @@ git checkout ${branch}`;\n\
  \n\
       flavorThumb(fl) {\n\
         if (!fl || !this.isBitmap(fl)) return '';\n\
-        const src = fl.file || this.localItems.find(it => (it.path || it.name) === fl.name)?.bytes;\n\
-        if (!src) return '';\n\
-        if (!thumbs.has(src)) {\n\
-          thumbs.set(src, URL.createObjectURL(src instanceof Blob ? src : new Blob([src], { type: fl.type })));\n\
-        }\n\
-        return thumbs.get(src);\n\
+        if (!fl.file) return '';\n\
+        if (!thumbs.has(fl.file)) thumbs.set(fl.file, URL.createObjectURL(fl.file));\n\
+        return thumbs.get(fl.file);\n\
       },\n\
 \n\
  \n\
@@ -79846,8 +79616,7 @@ git checkout ${branch}`;\n\
 \n\
       flavorLabel(fl) {\n\
         if (fl.label) return fl.label;\n\
-        const ext = String(fl.name || '').split('.').pop().toLowerCase();\n\
-        return ext || fl.type.split('/').pop();\n\
+        return extOf(fl.name) || fl.type.split('/').pop();\n\
       },\n\
 \n\
 \n\
@@ -79879,12 +79648,11 @@ git checkout ${branch}`;\n\
 \n\
  \n\
       dataUri(it) {\n\
-        const ext = String(it.name || '').split('.').pop().toLowerCase();\n\
  \n\
 \n\
 \n\
 \n\
-        const mime = window.ViewRegistry?.mimeFor?.(ext);\n\
+        const mime = window.ViewRegistry?.mimeFor?.(extOf(it.name));\n\
         if (!mime || !it.bytes) return '';\n\
         return 'data:' + mime + ';base64,' + window.GH.toBase64(it.bytes);\n\
       },\n\
@@ -79947,6 +79715,7 @@ git checkout ${branch}`;\n\
  \n\
       startNote(it) {\n\
         if (!it || it.noteFor) return;\n\
+        if (this.noteDraft.trim()) this.commitNote();\n\
         this.noteId = this.itemKey(it);\n\
         this.noteDraft = window.StageIntake.noteBody(this.noteOf(it)?.text || '');\n\
         this.$nextTick(() => this.$refs.noteInput?.focus());\n\
@@ -79970,8 +79739,7 @@ git checkout ${branch}`;\n\
         if (have) { have.text = text; have.size = text.length; return; }\n\
         const s = Alpine.store('browser');\n\
         s.stage = [...this.items,\n\
-                   { ...window.StageIntake.textItem(window.StageIntake.noteNameFor(it), text),\n\
-                     noteFor: key }];\n\
+                   { ...textItem(window.StageIntake.noteNameFor(it), text), noteFor: key }];\n\
       },\n\
 \n\
 \n\
@@ -80360,8 +80128,6 @@ git checkout ${branch}`;\n\
 \n\
 \n\
 \n\
-\n\
- \n\
       seedStage(cfg) {\n\
         const s = Alpine.store('browser');\n\
         const files = cfg?.stage?.files;\n\
@@ -80387,8 +80153,7 @@ git checkout ${branch}`;\n\
       },\n\
 \n\
       isBitmap(it) {\n\
-        const ext = String(it.name || '').split('.').pop().toLowerCase();\n\
-        return /^image\\/(png|jpeg|gif|webp|bmp|avif)$/.test(window.ViewRegistry?.mimeFor?.(ext) || '');\n\
+        return /^image\\/(png|jpeg|gif|webp|bmp|avif)$/.test(window.ViewRegistry?.mimeFor?.(extOf(it.name)) || '');\n\
       },\n\
  \n\
  \n\
@@ -80406,6 +80171,7 @@ git checkout ${branch}`;\n\
           const name = /-redacted$/.test(stem) ? stem + '.png' : IN.derivedName(it.name, 'redacted', 'png');\n\
           const [fresh] = IN.take({ bytes, name, size: bytes.length, type: 'image/png' });\n\
           if (!fresh) throw new Error('the edited image could not be staged');\n\
+          fresh.name = fresh.path = name;\n\
           const note = this.noteOf(it);\n\
           if (note) {\n\
             note.noteFor = this.itemKey(fresh);\n\
@@ -80546,7 +80312,7 @@ git checkout ${branch}`;\n\
           out.push({\n\
             key: this.itemKey(it),\n\
             label: this.itemName(n),\n\
-            note: it.local ? 'local' : it.repo + (it.ref ? '@' + it.ref : ''),\n\
+            note: it.local ? 'local' : fmtRepo(it),\n\
           });\n\
         });\n\
         return out;\n\
@@ -80594,6 +80360,10 @@ git checkout ${branch}`;\n\
       async _openCompare(at) {\n\
         const core = this._rDeck.deck;\n\
         const i = at == null ? core.active() : Math.max(0, Math.min(this.items.length - 1, at));\n\
+\n\
+\n\
+        const diffs = {};\n\
+        let own = null;\n\
         const opts = {\n\
           count: this.items.length,\n\
           start: i,\n\
@@ -80606,9 +80376,10 @@ git checkout ${branch}`;\n\
           render: (n, slide) => this._cmpRender(n, slide),\n\
           slideScroll: false,\n\
           innerClass: 'h-full w-full min-w-0',\n\
-          release: (n, el) => { el.replaceChildren(); delete this._cmpDiffs[n]; },\n\
+          release: (n, el) => { el.replaceChildren(); delete diffs[n]; },\n\
           onClose: () => {\n\
-            const landed = this._cmpDeck ? this._cmpDeck.deck.active() : null;\n\
+            if (Alpine.raw(this._cmpDeck) !== own) return;\n\
+            const landed = own ? own.deck.active() : null;\n\
             this._cmpDeck = null; this._cmpDiffs = {}; this.compareOpen = false;\n\
             if (this._cmpReplacing) return;\n\
 \n\
@@ -80628,8 +80399,8 @@ git checkout ${branch}`;\n\
         };\n\
         if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
         if (!window.swipeDeck || !this._rDeck) return;\n\
-        this._cmpDiffs = {};\n\
-        this._cmpDeck = window.swipeDeck.drill(this._rDeck, opts);\n\
+        this._cmpDiffs = diffs;\n\
+        this._cmpDeck = own = window.swipeDeck.drill(this._rDeck, opts);\n\
         this._cmpDeck.deck.onSlide((n) => this._cmpSyncChrome(n));\n\
         this._cmpSyncChrome(i);\n\
       },\n\
@@ -80647,7 +80418,6 @@ git checkout ${branch}`;\n\
  \n\
       _cmpRebuild() {\n\
         if (!this._cmpDeck) return;\n\
-        this._cmpDiffs = {};\n\
         const core = this._cmpDeck.deck;\n\
         for (let i = 0; i < core.count; i++) core.drop(i);\n\
         const a = core.active();\n\
@@ -80663,7 +80433,8 @@ git checkout ${branch}`;\n\
 \n\
         this._rPublishDiff(n);\n\
         h.setTitle(this.readerPairLabel(n));\n\
-        h.setSubtitle(this.diffStat || 'comparing');\n\
+        const d = this._cmpDiffs[n];\n\
+        h.setSubtitle(d?.error ? 'not compared' : d?.stat || 'comparing');\n\
  \n\
 \n\
 \n\
@@ -80834,7 +80605,7 @@ git checkout ${branch}`;\n\
       _rWhere(i) {\n\
         const it = this.items[i];\n\
         if (!it) return '';\n\
-        return it.local ? 'local' : it.repo + (it.ref ? '@' + it.ref : '');\n\
+        return it.local ? 'local' : fmtRepo(it);\n\
       },\n\
       _rSyncChrome(n) {\n\
         const h = this._rDeck;\n\
@@ -80955,7 +80726,7 @@ git checkout ${branch}`;\n\
         if (kind) out.push({\n\
           icon: 'ph-function',\n\
           title: 'Open in the transform workbench ('\n\
-                 + { bundle: 'a saved bundle', rows: 'rows', fn: 'a transform', workbook: 'a workbook' }[kind] + ')',\n\
+                 + KIND_WORDS[kind] + ')',\n\
           onClick: () => this.openTransform(it),\n\
         });\n\
 \n\
@@ -80971,11 +80742,9 @@ git checkout ${branch}`;\n\
           onClick: () => this.stageMd(it, { pill: false, focus: true }).catch(e =>\n\
             Alpine.store('toast')('warning', 'Markdown: ' + (e?.message || e), 'alert-error', 5000)),\n\
         });\n\
- \n\
 \n\
- \n\
- \n\
- \n\
+\n\
+\n\
  \n\
 \n\
  \n\
@@ -80995,13 +80764,8 @@ git checkout ${branch}`;\n\
 \n\
 \n\
  \n\
-\n\
- \n\
-\n\
           const modes = v.availableModes || [];\n\
 \n\
- \n\
- \n\
 \n\
  \n\
           if (modes.some(m => m.id === 'xlsx-structure') && v.mode !== 'xlsx-structure') {\n\
@@ -81096,11 +80860,7 @@ git checkout ${branch}`;\n\
         }\n\
         return out;\n\
       },\n\
-      async _rCopy(n, text) {\n\
-        const ok = await window.io?.copy?.(text);\n\
-        Alpine.store('toast')(ok ? 'success' : 'warning',\n\
-          ok ? 'Copied ' + this._rShortName(n) : 'Copy failed', ok ? 'alert-success' : 'alert-error', 2500);\n\
-      },\n\
+      _rCopy(n, text) { return this.copied(text, 'Copied ' + this._rShortName(n), '', 'success'); },\n\
 \n\
  \n\
 \n\
@@ -81149,19 +80909,13 @@ git checkout ${branch}`;\n\
  \n\
 \n\
 \n\
-\n\
-\n\
         const show = async (content, origin) => {\n\
           mark('');\n\
           await el.__viewer?.show(name, content, origin || null);\n\
           if (this._rDeck && this._rDeck.deck.active() === i) this._rSyncChrome(i);\n\
- \n\
- \n\
- \n\
 \n\
  \n\
  \n\
-\n\
 \n\
  \n\
  \n\
@@ -81179,7 +80933,7 @@ git checkout ${branch}`;\n\
         };\n\
         const note = (msg) => { mark(msg); el.remove(); slide.append(this._rNote(msg, name)); };\n\
         if (it.local) {\n\
-          if (it.isText) { el.__copyText = it.text || ''; return show(fmt(el.__copyText), { local: true }); }\n\
+          if (it.isText) { el.__copyText = it.text || ''; return show(onScreen(name, el.__copyText), { local: true }); }\n\
  \n\
 \n\
 \n\
@@ -81192,9 +80946,9 @@ git checkout ${branch}`;\n\
           return note('Binary (' + this.fmtSize(it.size) + '). Staged for copy, not preview.');\n\
         }\n\
         try {\n\
-          const res = await this.srcGh(it.repo, it.ref).get(it.path);\n\
-          el.__copyText = res.text;\n\
-          show(fmt(res.text), { repo: it.repo, ref: it.ref });\n\
+          const { text } = await asJob('read a file', 'tap', () => this.srcGh(it.repo, it.ref).get(it.path));\n\
+          el.__copyText = text;\n\
+          await show(onScreen(name, text), { repo: it.repo, ref: it.ref });\n\
         } catch (e) {\n\
           note('Could not load it: ' + (e.message || e));\n\
         }\n\
@@ -81223,11 +80977,10 @@ git checkout ${branch}`;\n\
           return;\n\
         }\n\
         if (!el.isConnected) return;\n\
-        const ext = String(it.name).split('.').pop().toLowerCase();\n\
         const toast = Alpine.store('toast');\n\
         const active = () => this._rDeck && this._rDeck.deck.active() === i;\n\
         window.Redact.mount(el, {\n\
-          blob: new Blob([it.bytes], { type: window.ViewRegistry?.mimeFor?.(ext) || it.type || '' }),\n\
+          blob: new Blob([it.bytes], { type: window.ViewRegistry?.mimeFor?.(extOf(it.name)) || it.type || '' }),\n\
           name: it.name,\n\
           toast: (text, bad) => toast(bad ? 'warning' : 'success', text, bad ? 'alert-error' : 'alert-success', bad ? 5000 : 3000),\n\
           onChange: () => { if (active()) this._rSyncChrome(i); },\n\
@@ -81253,14 +81006,12 @@ git checkout ${branch}`;\n\
         const [a, b] = pr;\n\
 \n\
  \n\
-        let d = null;\n\
-        try {\n\
-          d = await this._rDiff(a, b);\n\
-        } catch (e) {\n\
-          Alpine.store('toast')('warning', 'Diff failed: ' + (e.message || e), 'alert-error', 5000);\n\
-        }\n\
-        if (!this._cmpDeck) return;\n\
-        this._cmpDiffs[i] = d;\n\
+        const mine = slide.__cmp = {};\n\
+        let d = null, error = '';\n\
+        try { d = await this._rDiff(a, b); } catch (e) { error = e?.message || String(e); }\n\
+\n\
+        if (!slide.isConnected || slide.__cmp !== mine) return;\n\
+        this._cmpDiffs[i] = d || { error };\n\
  \n\
  \n\
 \n\
@@ -81319,8 +81070,8 @@ git checkout ${branch}`;\n\
  \n\
  \n\
 \n\
-          copy.addEventListener('click', () => {\n\
-            this.copyDiff();\n\
+          copy.addEventListener('click', async () => {\n\
+            if (!await this.copyDiff()) return;\n\
             copy.firstChild.className = 'ph ph-check';\n\
             setTimeout(() => { copy.firstChild.className = 'ph ph-copy'; }, 1200);\n\
           });\n\
@@ -81404,6 +81155,8 @@ git checkout ${branch}`;\n\
           }\n\
         }\n\
 \n\
+        if (error) box.append(this._rNote('Could not compare them: ' + error, ''));\n\
+\n\
 \n\
  \n\
         if (d && d.warn) box.append(H('div',\n\
@@ -81449,8 +81202,8 @@ git checkout ${branch}`;\n\
                  ...(p.bespoke ? [H('i', { class: 'ph ph-sparkle text-primary/70 shrink-0', 'data-title-tip': 'Tailored to this edit, carried on the link' })] : []),\n\
                  H('span', { class: 'font-semibold truncate' }, p.label)),\n\
                mark);\n\
-            btn.addEventListener('click', () => {\n\
-              this.copyPrompt(p.ask, idx);\n\
+            btn.addEventListener('click', async () => {\n\
+              if (!await this.copyPrompt(p.ask, idx)) return;\n\
               mark.className = 'ph ph-check text-success shrink-0';\n\
               setTimeout(() => { mark.className = 'ph ph-copy opacity-40 shrink-0'; }, 1200);\n\
             });\n\
@@ -81525,18 +81278,17 @@ git checkout ${branch}`;\n\
  \n\
  \n\
 \n\
+      get rootRepos() { return [...new Set(this.pickerRoots().map(r => r.repo))]; },\n\
+      get recentRepos() { return this.rootRepos.slice(0, 4); },\n\
       async loadRecent(force) {\n\
         if (this.recentLoading || (this._recentLoaded && !force)) return;\n\
         this._recentLoaded = true;\n\
         this.recentLoading = true;\n\
-        const repos = [...new Set(this.pickerRoots().map(r => r.repo))].slice(0, 4);\n\
-        const lists = await Promise.all(repos.map(async repo => {\n\
-          try {\n\
-            const files = await this.srcGh(repo, 'HEAD').recentFiles(12);\n\
-            return files.map(f => ({ repo, ref: '', path: f.path, date: f.date }));\n\
-          } catch { return []; }\n\
-        }));\n\
-        this.recent = lists.flat()\n\
+        const { got, unread } = await asJob('recent files', force ? 'tap' : 'arrival', () => window.GH.readEach(this.recentRepos,\n\
+          async repo => (await this.srcGh(repo, 'HEAD').recentFiles(12)).map(f => ({ repo, ref: '', path: f.path, date: f.date })),\n\
+          { where: 'alpineComponents/stage.js', what: 'commit list of' }));\n\
+        this.recentErr = window.GH.leftOut(unread);\n\
+        this.recent = got.flat()\n\
           .sort((a, b) => (b.date || '').localeCompare(a.date || ''))\n\
           .slice(0, 48);\n\
         this.recentLoading = false;\n\
@@ -81586,38 +81338,36 @@ git checkout ${branch}`;\n\
 \n\
 \n\
 \n\
-      addUnread() {\n\
-        return [...new Set(this.addRoots().map(r => r.repo))].filter(r => !this.trees[r]);\n\
-      },\n\
+      addUnread() { return this.rootRepos.filter(r => !this.trees[r]); },\n\
       get addBusy() {\n\
-        if (this.addTab === 'browse') return !!this.treeBusy;\n\
+        const at = this.addTab === 'browse' && this.addScope && fmtRepo(this.addScope);\n\
+        if (this.addTab === 'browse') return !!at && !this.trees[at] && !this.treeErrs[at];\n\
         if (this.addTab === 'recent') return this.recentLoading && !this.recent.length;\n\
         return this.deepBusy;\n\
       },\n\
       get addTruncated() {\n\
         const sc = this.addScope;\n\
-        return !!(sc && this.trees[sc.repo] && this.trees[sc.repo].truncated);\n\
+        return !!(sc && this.trees[fmtRepo(sc)]?.truncated);\n\
       },\n\
 \n\
  \n\
-      async loadTree(repo) {\n\
-        if (this.trees[repo]) return this.trees[repo];\n\
-        this.treeBusy = repo;\n\
-        const { [repo]: _, ...errs } = this.treeErrs;\n\
-        this.treeErrs = errs;\n\
-        try {\n\
+      loadTree(repo, ref = '') {\n\
+        const at = fmtRepo({ repo, ref });\n\
+        if (this.trees[at]) return this.trees[at];\n\
+        return this._treeReads[at] ||= asJob('list ' + at, 'tap', async () => {\n\
+          const { [at]: _, ...errs } = this.treeErrs;\n\
+          this.treeErrs = errs;\n\
+          try {\n\
 \n\
- \n\
-          const res = await this.srcGh(repo, 'HEAD').req('git/trees/HEAD?recursive=1')\n\
-            .catch(e => { if (e?.status === 409) return {}; throw e; });\n\
-          const t = { paths: (res.tree || []).filter(e => e.type === 'blob').map(e => e.path),\n\
-                      truncated: !!res.truncated };\n\
-          this.trees = { ...this.trees, [repo]: t };\n\
-          return t;\n\
-        } catch (e) {\n\
-          this.treeErrs = { ...this.treeErrs, [repo]: String(e?.message || e) };\n\
-          return null;\n\
-        } finally { this.treeBusy = ''; }\n\
+\n\
+            const res = await this.srcGh(repo, 'HEAD').req('git/trees/' + encodeURIComponent(ref || 'HEAD') + '?recursive=1')\n\
+              .catch(e => { if (e?.status === 409) return {}; throw e; });\n\
+            this.trees = { ...this.trees, [at]: { paths: (res.tree || []).filter(e => e.type === 'blob').map(e => e.path),\n\
+                                                  truncated: !!res.truncated } };\n\
+          } catch (e) {\n\
+            this.treeErrs = { ...this.treeErrs, [at]: window.GH.why(e) };\n\
+          } finally { delete this._treeReads[at]; }\n\
+        });\n\
       },\n\
 \n\
 \n\
@@ -81634,7 +81384,7 @@ git checkout ${branch}`;\n\
 \n\
       async enter(repo, ref, dir) {\n\
         this.addScope = { repo, ref: ref || '', dir: dir || '' };\n\
-        await this.loadTree(repo);\n\
+        await this.loadTree(repo, ref);\n\
       },\n\
 \n\
       addCrumbs() {\n\
@@ -81659,7 +81409,7 @@ git checkout ${branch}`;\n\
  \n\
 \n\
       dirEntries(repo, ref, dir) {\n\
-        const t = this.trees[repo];\n\
+        const t = this.trees[fmtRepo({ repo, ref })];\n\
         if (!t) return [];\n\
         const base = dir ? dir + '/' : '';\n\
         const dirs = new Set(), files = [];\n\
@@ -81691,9 +81441,9 @@ git checkout ${branch}`;\n\
         if (this.addTab === 'browse') {\n\
           const sc = this.addScope;\n\
           if (!sc) return this.addRoots().map(r => ({\n\
-            kind: 'repo', key: 'r:' + r.repo, repo: r.repo, ref: r.ref || '',\n\
-            label: this.shortRepo(r.repo), sub: r.repo, title: r.repo }));\n\
-          return this.trees[sc.repo] ? this.dirEntries(sc.repo, sc.ref, sc.dir) : [];\n\
+            kind: 'repo', key: 'r:' + fmtRepo(r), repo: r.repo, ref: r.ref || '',\n\
+            label: this.shortRepo(r.repo), sub: fmtRepo(r), title: fmtRepo(r) }));\n\
+          return this.dirEntries(sc.repo, sc.ref, sc.dir);\n\
         }\n\
 \n\
         if (this.addTab === 'recent') {\n\
@@ -81706,27 +81456,30 @@ git checkout ${branch}`;\n\
  \n\
  \n\
  \n\
-        const q = this.addQuery;\n\
+        return this.searchHits().slice(0, 100).map(h => this.fileRow(h.repo, '', h.path, ''));\n\
+      },\n\
+\n\
+\n\
+      searchHits() {\n\
+        const q = this.addQuery, trees = this.trees;\n\
         if (q.length < 2) return [];\n\
-        const hits = [];\n\
-        for (const repo of [...new Set(this.addRoots().map(r => r.repo))]) {\n\
-          for (const path of (this.trees[repo]?.paths || [])) {\n\
-            if (path.toLowerCase().includes(q)) hits.push({ repo, path });\n\
-            if (hits.length >= 300) break;\n\
+        if (found.q !== q || found.trees !== trees) {\n\
+          const hits = [];\n\
+          for (const repo of this.rootRepos) {\n\
+            for (const path of (trees[repo]?.paths || [])) {\n\
+              if (path.toLowerCase().includes(q)) hits.push({ repo, path, rank: this.addRank(this.baseName(path), q) });\n\
+            }\n\
           }\n\
+          found = { q, trees, hits: hits.sort((x, y) => x.rank - y.rank || x.path.localeCompare(y.path)) };\n\
         }\n\
-        return hits\n\
-          .sort((x, y) => this.addRank(this.baseName(x.path), q) - this.addRank(this.baseName(y.path), q)\n\
-                       || x.path.localeCompare(y.path))\n\
-          .slice(0, 100)\n\
-          .map(h => this.fileRow(h.repo, '', h.path, ''));\n\
+        return found.hits;\n\
       },\n\
 \n\
 \n\
       get addErr() {\n\
-        const repos = this.addTab === 'browse' ? [this.addScope?.repo]\n\
-          : this.addTab === 'search' ? this.addRoots().map(r => r.repo) : [];\n\
-        return [...new Set(repos)].filter(r => this.treeErrs[r])\n\
+        if (this.addTab === 'recent') return this.recentErr?.text || '';\n\
+        const repos = this.addTab === 'search' ? this.rootRepos : this.addScope ? [fmtRepo(this.addScope)] : [];\n\
+        return repos.filter(r => this.treeErrs[r])\n\
           .map(r => 'Could not read ' + r + ': ' + this.treeErrs[r]).join('\\n');\n\
       },\n\
       get addEmpty() {\n\
@@ -81807,82 +81560,74 @@ git checkout ${branch}`;\n\
             ? 'Nothing to link: a local binary can\\'t ride a link, send it to a repo instead'\n\
             : 'Nothing to link: the stage is empty', 'alert-error', 5000);\n\
         }\n\
+\n\
+ \n\
+\n\
+\n\
+        const pair = (this._cmpPair || []).map(k => carried.find(it => this.itemKey(it) === k)).filter(Boolean);\n\
+        const together = pair.length === 2\n\
+          && (!pair[0].local === !pair[1].local || carried.filter(it => !it.local).length === 1);\n\
+        const set = together ? [...pair, ...carried.filter(it => !pair.includes(it))] : carried;\n\
         let url;\n\
         try {\n\
-          url = await window.StageLink.mintWithLocals(carried, location.origin + location.pathname,\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-            { prompts: this.linkPrompts, mode: this.diffRows ? 'diff' : '',\n\
-              cmp: this.compareKey, view: this.cmpView });\n\
+          url = await window.StageLink.mintWithLocals(set, location.origin + location.pathname,\n\
+            { prompts: this.linkPrompts, mode: together ? 'diff' : '', cmp: together ? this._cmpPair[1] : '', view: this.cmpView });\n\
         } catch (e) {\n\
-          return toast('warning', 'Link too long: ' + (e?.message || e)\n\
-            + '. Send them to a repo and link the refs instead.', 'alert-error', 6000);\n\
+          return toast('warning', e?.overflow\n\
+            ? 'Link too long: ' + e.message + '. Send them to a repo and link the refs instead.'\n\
+            : 'Could not make the link: ' + (e?.message || e), 'alert-error', 6000);\n\
         }\n\
-        navigator.clipboard.writeText(url);\n\
-        this.linkCopied = true;\n\
-        setTimeout(() => { this.linkCopied = false; }, 1500);\n\
         const note = binaries.length\n\
           ? ' (' + binaries.length + ' local binar' + (binaries.length === 1 ? 'y' : 'ies') + ' excluded)'\n\
           : '';\n\
-        toast('link', 'Stage link copied' + note, 'alert-success', 2500);\n\
+        await this.copied(url, 'Stage link copied' + note, 'linkCopied', 'link');\n\
       },\n\
 \n\
 \n\
- \n\
- \n\
-      async ensureBundle(force) {\n\
-        if (!this.items.length) { this.bundleText = ''; return; }\n\
-        this.bundleBusy = true;\n\
-        const parts = await Promise.all(this.items.map(async it => {\n\
-          const k = this.itemKey(it);\n\
-          let content;\n\
-          if (it.local) {\n\
-            content = it.isText ? (it.text || '') : '// (binary, ' + this.fmtSize(it.size) + ', staged for copy)';\n\
-          } else {\n\
-            content = force ? null : this._cache[k];\n\
-            if (content == null) {\n\
 \n\
- \n\
- \n\
-              try { content = this._cache[k] = (await this.srcGh(it.repo, it.ref).get(it.path, force ? window.GH.FRESH : {})).text; }\n\
-              catch (e) { content = '// Could not read ' + k + ': ' + (e.message || e); }\n\
-            }\n\
-          }\n\
-          return '// === ' + this.bundleHeader(it) + ' ===\\n' + content;\n\
-        }));\n\
-        this.bundleText = parts.join('\\n\\n');\n\
+\n\
+\n\
+      async ensureBundle(force) {\n\
+        const want = this.refItems.filter(it => force || this._cache[this.itemKey(it)] == null);\n\
+        if (!want.length) return;\n\
+        this.bundleBusy = true;\n\
+        const { got, unread } = await asJob('read the staged files', force ? 'tap' : 'arrival', () => window.GH.readEach(want,\n\
+          async it => [this.itemKey(it), (await this.srcGh(it.repo, it.ref).get(it.path, force ? window.GH.FRESH : {})).text],\n\
+          { where: 'alpineComponents/stage.js', what: 'staged file', id: it => this.itemKey(it) }));\n\
+        this._cache = { ...this._cache, ...Object.fromEntries(got) };\n\
+        this._unread = Object.fromEntries(unread.map(u => [u.id, u.error]));\n\
         this.bundleBusy = false;\n\
       },\n\
-      async rebuild() {\n\
-        this._cache = {};\n\
-        await this.ensureBundle(true);\n\
+\n\
+ \n\
+      get bundleText() {\n\
+        return this.items.map(it => {\n\
+          const k = this.itemKey(it);\n\
+          return '// === ' + this.bundleHeader(it) + ' ===\\n' + (it.local\n\
+            ? it.isText ? it.text || '' : '// (binary, ' + this.fmtSize(it.size) + ', staged for copy)'\n\
+            : this._cache[k] ?? '// Could not read ' + k + ': ' + (this._unread[k] || 'still reading'));\n\
+        }).join('\\n\\n');\n\
       },\n\
-      async copyBundle() {\n\
+      get unreadItems() { return this.refItems.filter(it => this._cache[this.itemKey(it)] == null); },\n\
+      rebuild() { return this.ensureBundle(true); },\n\
+ \n\
+      async bundleOut(out) {\n\
         if (!this.items.length) return;\n\
-        if (this.bundleBusy || !this.bundleText) await this.ensureBundle();\n\
-        try {\n\
-          await navigator.clipboard.writeText(this.bundleText);\n\
-          this.bundleCopied = true;\n\
-          setTimeout(() => { this.bundleCopied = false; }, 1500);\n\
-          Alpine.store('toast')('copy', 'Copied ' + this.items.length + ' file' + (this.items.length === 1 ? '' : 's') + ' as text', 'alert-success', 2500);\n\
-        } catch (e) {\n\
-          Alpine.store('toast')('warning', 'Copy failed: ' + (e.message || e), 'alert-error', 5000);\n\
-        }\n\
+        if (this.unreadItems.length) await this.ensureBundle();\n\
+        const left = window.GH.leftOut(this.unreadItems.map(it => ({ id: this.itemKey(it), error: this._unread[this.itemKey(it)] })), 'file');\n\
+        const n = this.items.length - this.unreadItems.length;\n\
+        const done = await out(n + ' file' + (n === 1 ? '' : 's'));\n\
+        if (done && left) Alpine.store('toast')('warning', left.text, 'alert-error', 6000);\n\
       },\n\
-      async download() {\n\
-        if (!this.items.length) return;\n\
-        if (this.bundleBusy || !this.bundleText) await this.ensureBundle();\n\
-        const blob = new Blob([this.bundleText], { type: 'text/plain' });\n\
-        const url = URL.createObjectURL(blob);\n\
-        const a = document.createElement('a');\n\
-        a.href = url;\n\
-        a.download = 'stage-bundle.txt';\n\
-        a.click();\n\
-        setTimeout(() => URL.revokeObjectURL(url), 1000);\n\
-        Alpine.store('toast')('download-simple', 'Downloaded stage-bundle.txt', 'alert-success', 2500);\n\
+      copyBundle() {\n\
+        return this.bundleOut(n => this.copied(this.bundleText, 'Copied ' + n + ' as text', 'bundleCopied'));\n\
+      },\n\
+      download() {\n\
+        return this.bundleOut(n => {\n\
+          window.io.save(this.bundleText, 'stage-bundle.txt', 'text/plain');\n\
+          Alpine.store('toast')('download-simple', 'Downloaded ' + n + ' as stage-bundle.txt', 'alert-success', 2500);\n\
+          return true;\n\
+        });\n\
       },\n\
 \n\
  \n\
@@ -81915,9 +81660,7 @@ git checkout ${branch}`;\n\
           if (!it.isText) throw new Error(it.name + ' is binary');\n\
           return it.text || '';\n\
         }\n\
-        const k = this.itemKey(it);\n\
-        if (this._cache[k] != null) return this._cache[k];\n\
-        return (await this.srcGh(it.repo, it.ref).get(it.path)).text;\n\
+        return this._cache[this.itemKey(it)] ?? (await asJob('read a file to compare', 'tap', () => this.srcGh(it.repo, it.ref).get(it.path))).text;\n\
       },\n\
  \n\
 \n\
@@ -81987,7 +81730,8 @@ git checkout ${branch}`;\n\
         this.diffA = pr[0];\n\
         this.diffB = pr[1];\n\
         const d = this._cmpDiffs[n];\n\
-        if (!d) { this.invalidateDiff(); return; }\n\
+        if (!d || d.error) { this.invalidateDiff(); return; }\n\
+        this._cmpPair = pr.map(i => this.itemKey(this.items[i]));\n\
         this.diffRows = d.rows;\n\
         this.diffStat = d.stat;\n\
         this._diffTextA = d.textA;\n\
@@ -82026,8 +81770,7 @@ git checkout ${branch}`;\n\
       _diffHandoffFor(ai, bi) {\n\
         const a = this.items[ai], b = this.items[bi];\n\
         if (!a || !b || a.local || b.local) return '';\n\
-        const spec = (it) => it.repo + (it.ref ? '@' + it.ref : '') + ':' + it.path;\n\
-        const q = new URLSearchParams({ a: spec(a), b: spec(b) });\n\
+        const q = new URLSearchParams({ a: this.itemKey(a), b: this.itemKey(b) });\n\
         return new URL('../pages/diff-tool.html?' + q, location.href).href;\n\
       },\n\
       get diffHandoff() { return this._diffHandoffFor(this.diffA, this.diffB); },\n\
@@ -82068,16 +81811,8 @@ git checkout ${branch}`;\n\
 \n\
  \n\
       async copyDiff() {\n\
-        if (!this.diffRows) return;\n\
-        const text = this.cmpView === 'patch' ? this.diffPatch : this.diffDump;\n\
-        if (!text) return;\n\
-        try {\n\
-          await navigator.clipboard.writeText(text);\n\
-          this.diffCopied = true;\n\
-          setTimeout(() => { this.diffCopied = false; }, 1500);\n\
-        } catch (e) {\n\
-          Alpine.store('toast')('warning', 'Copy failed: ' + (e.message || e), 'alert-error', 5000);\n\
-        }\n\
+        if (!this.diffRows) return false;\n\
+        return this.copied(this.cmpView === 'patch' ? this.diffPatch : this.diffDump, '', 'diffCopied');\n\
       },\n\
 \n\
  \n\
@@ -82094,7 +81829,7 @@ git checkout ${branch}`;\n\
 \n\
 \n\
       async copyPrompt(ask, idx) {\n\
-        if (!this.diffRows) return;\n\
+        if (!this.diffRows) return false;\n\
         const a = this.diffLabel(this.items[this.diffA]);\n\
         const b = this.diffLabel(this.items[this.diffB]);\n\
         const text = [\n\
@@ -82111,20 +81846,14 @@ git checkout ${branch}`;\n\
           '',\n\
           'REVIEW REQUEST: ' + ask,\n\
         ].join('\\n');\n\
-        try {\n\
-          await navigator.clipboard.writeText(text);\n\
-          this.promptCopiedIdx = idx;\n\
-          setTimeout(() => { if (this.promptCopiedIdx === idx) this.promptCopiedIdx = -1; }, 1500);\n\
-        } catch (e) {\n\
-          Alpine.store('toast')('warning', 'Copy failed: ' + (e.message || e), 'alert-error', 5000);\n\
-        }\n\
+        if (!await this.copied(text)) return false;\n\
+        this.promptCopiedIdx = idx;\n\
+        setTimeout(() => { if (this.promptCopiedIdx === idx) this.promptCopiedIdx = -1; }, 1500);\n\
+        return true;\n\
       },\n\
 \n\
 \n\
  \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -82170,7 +81899,12 @@ git checkout ${branch}`;\n\
  \n\
 \n\
         if (!dest.dir) {\n\
-          const box = await this.receiverInbox(dest.repo);\n\
+          let box;\n\
+          try { box = await asJob('the destination\\'s inbox', 'tap', () => this.receiverInbox(dest.repo)); }\n\
+          catch (e) {\n\
+            return toast('warning', 'Nothing was sent: ' + dest.repo + ' names its inbox in .web-tools.json, which could not be read ('\n\
+              + window.GH.why(e) + '). Try again, or name a folder.', 'alert-error', 8000);\n\
+          }\n\
           if (box) dest = { ...dest, dir: box.dir, ref: box.ref || dest.ref };\n\
         }\n\
         this.resolvedDest = dest;\n\
@@ -82187,79 +81921,56 @@ git checkout ${branch}`;\n\
           return;\n\
         }\n\
         this.sendArmed = false;\n\
+        await this.deposit(this.items, dest);\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+      async deposit(items, dest) {\n\
+        if (this.sending || !items.length) return null;\n\
+        const toast = Alpine.store('toast');\n\
+        const to = items.map(it => joinDir(dest.dir, it.local ? it.name : it.path));\n\
+        const twice = to.find((p, i) => to.indexOf(p) !== i);\n\
+        if (twice) {\n\
+          toast('warning', 'Nothing was sent: two staged files would land on ' + twice + '. Rename one, or send them to different folders.', 'alert-error', 8000);\n\
+          return null;\n\
+        }\n\
         this.sending = true;\n\
         this.sendStatus = '';\n\
-        this.lastSend = null;\n\
         try {\n\
-          const gh = Alpine.store('browser').gh;\n\
-          const destGh = this.srcGh(dest.repo, dest.ref);\n\
-\n\
+          return await asJob('send', 'tap', async () => {\n\
+            const destGh = this.srcGh(dest.repo, dest.ref);\n\
+            if (!destGh.commitFiles) await window.gh?.load('gh-transfer.js');\n\
+            if (!destGh.commitFiles) throw new Error('gh-transfer.js did not load');\n\
+            const files = [], failures = [];\n\
+            for (const [i, it] of items.entries()) {\n\
  \n\
 \n\
-\n\
-          if (!destGh.commitFiles) await window.gh?.load('gh-transfer.js');\n\
-          if (!destGh.commitFiles) throw new Error('gh-transfer.js unavailable');\n\
-          if (this.localItems.length && !destGh.constructor.toBase64) await window.gh?.load('gh-store.js');\n\
-          const toBase64 = destGh.constructor.toBase64;\n\
-          if (this.localItems.length && !toBase64) throw new Error('gh-store.js unavailable');\n\
-          const total = this.items.length;\n\
-          let done = 0;\n\
-          const failures = [];\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-          const files = [];\n\
-          for (const g of this.groups) {\n\
-            const src = this.srcGh(g.repo, g.ref);\n\
-            for (const it of g.items) {\n\
-              const to = joinDir(dest.dir, it.path);\n\
               try {\n\
-                const raw = await src.getRaw(it.path);\n\
-                files.push({ path: to, content: raw.content });\n\
-              } catch (e) {\n\
-\n\
- \n\
-                failures.push({ path: to, status: 'error', error: e.message || String(e) });\n\
-              }\n\
-              done++;\n\
-              this.sendStatus = 'reading ' + Math.min(done, total) + '/' + total + '…';\n\
+                files.push({ path: to[i], content: it.local ? window.GH.toBase64(it.bytes || it.text)\n\
+                  : (await this.srcGh(it.repo, it.ref).getRaw(it.path)).content });\n\
+              } catch (e) { failures.push({ path: to[i], error: window.GH.why(e) }); }\n\
+              this.sendStatus = 'reading ' + (i + 1) + '/' + items.length + '…';\n\
             }\n\
-          }\n\
-          for (const it of this.localItems) {\n\
-            const to = joinDir(dest.dir, it.name);\n\
-            try {\n\
-              files.push({ path: to, content: toBase64(it.isText ? it.text : it.bytes) });\n\
-            } catch (e) {\n\
-              failures.push({ path: to, status: 'error', error: e.message || String(e) });\n\
+            let sha = '';\n\
+            if (files.length) {\n\
+              this.sendStatus = 'committing ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…';\n\
+              sha = ((await destGh.commitFiles(files, { message: this.depositMessage(files, dest) })).sha || '').slice(0, 7);\n\
             }\n\
-            done++;\n\
-            this.sendStatus = 'reading ' + Math.min(done, total) + '/' + total + '…';\n\
-          }\n\
-          let sha = '';\n\
-          if (files.length) {\n\
-            this.sendStatus = 'committing ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…';\n\
-            const res = await destGh.commitFiles(files, { message: this.depositMessage(files, dest) });\n\
-            sha = (res.sha || '').slice(0, 7);\n\
-          }\n\
-          const ok = files.length;\n\
-          this.lastSend = { ok, total, failures: failures.length, sha };\n\
-          this.sendStatus = ok + '/' + total + ' copied to ' + dest.repo\n\
-                          + (dest.dir ? ':' + dest.dir : '') + (sha ? ' in ' + sha : '');\n\
-          if (failures.length) {\n\
-            console.warn('copy failures:', failures);\n\
-            toast('warning', failures.length + ' file' + (failures.length === 1 ? '' : 's') + ' failed — see console', 'alert-error', 6000);\n\
-          } else {\n\
-            toast('paper-plane-tilt', 'Copied ' + ok + ' file' + (ok === 1 ? '' : 's') + ' to ' + dest.repo, 'alert-success', 4000);\n\
-          }\n\
+            const ok = files.length;\n\
+            this.sendStatus = ok + '/' + items.length + ' copied to ' + dest.repo + (dest.dir ? ':' + dest.dir : '') + (sha ? ' in ' + sha : '')\n\
+              + (failures.length ? '; not read: ' + failures.map(f => f.path).join(', ') : '');\n\
+            if (failures.length) toast('warning', failures.map(f => f.path + ' was not sent: ' + f.error).join('\\n'), 'alert-error', 8000);\n\
+            else toast('paper-plane-tilt', 'Copied ' + ok + ' file' + (ok === 1 ? '' : 's') + ' to ' + dest.repo, 'alert-success', 4000);\n\
+            return { ok, failures };\n\
+          });\n\
         } catch (e) {\n\
           this.sendStatus = '';\n\
           toast('warning', 'Copy failed: ' + (e.message || e), 'alert-error', 6000);\n\
-        }\n\
-        this.sending = false;\n\
+          return null;\n\
+        } finally { this.sending = false; }\n\
       },\n\
 \n\
     };\n\
@@ -92682,22 +92393,52 @@ window.__trafficViewRegistered = true;\n\
 ",
   "lib/alpineComponents/viewer.js": "const viewerGh = () => typeof gh === 'undefined' ? window.gh : gh;\n\
 \n\
-const viewerCopy = async (text) => {\n\
-  try { return window.io?.copy ? !!(await window.io.copy(text)) : (await navigator.clipboard.writeText(text), true); } catch { return false; }\n\
+const sitePage = (path) => {\n\
+  const use = window.GH?.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
+  return 'https://mehrlander.github.io/web-tools/pages/' + path + (use ? '?use=' + encodeURIComponent(use) : '');\n\
+};\n\
+\n\
+const TABULATOR = [\n\
+  'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
+  'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'\n\
+];\n\
+const PRISM = [\n\
+  'https://cdn.jsdelivr.net/combine/npm/prismjs/themes/prism.min.css',\n\
+  'https://cdn.jsdelivr.net/combine/npm/prismjs/prism.min.js,npm/prismjs/plugins/autoloader/prism-autoloader.min.js'\n\
+];\n\
+const MARKDOWN = ['https://cdn.jsdelivr.net/combine/npm/marked/marked.min.js,npm/dompurify/dist/purify.min.js'];\n\
+ \n\
+const PRISM_NAME = {\n\
+  ...Object.fromEntries('js jsx ts py sh html md json yml yaml css rb go java cpp c sql xml'.split(' ').map(x => [x, x])),\n\
+  mjs: 'js', cjs: 'js', rs: 'rust', ps1: 'powershell', psm1: 'powershell', psd1: 'powershell', bas: 'vba', cls: 'vba', frm: 'vba',\n\
+};\n\
+ \n\
+const plainTip = (e, cell) => {\n\
+  const v = cell.getValue(), el = document.createElement('div');\n\
+  if (v == null || v === '') return false;\n\
+  el.textContent = String(v);\n\
+  return el;\n\
 };\n\
 const ViewRegistry = {\n\
-  _loadedAssets: new Set(),\n\
+ \n\
+ \n\
+\n\
+  _assets: new Map(),\n\
+  _jseMod: null, _deckPainter: null, _measure: undefined,\n\
   loadAsset(url) {\n\
-    if (this._loadedAssets.has(url)) return Promise.resolve();\n\
-    return new Promise((resolve, reject) => {\n\
+    const here = url === PRISM[1] ? window.Prism?.plugins?.autoloader\n\
+      : url === TABULATOR[1] ? window.Tabulator : url === MARKDOWN[0] ? window.markdownHtml?.ready() : null;\n\
+    if (here) return Promise.resolve();\n\
+    if (!this._assets.has(url)) this._assets.set(url, new Promise((resolve, reject) => {\n\
       const isCSS = url.includes('.css');\n\
       const el = document.createElement(isCSS ? 'link' : 'script');\n\
       if (isCSS) Object.assign(el, { rel: 'stylesheet', href: url });\n\
       else Object.assign(el, { src: url, async: true });\n\
-      el.onload = () => { this._loadedAssets.add(url); this.prismLanguages(); resolve(); };\n\
-      el.onerror = () => reject(new Error(`Load failed: ${url}`));\n\
+      el.onload = () => { this.prismLanguages(); resolve(); };\n\
+      el.onerror = () => { this._assets.delete(url); el.remove(); reject(new Error(url.split('/').pop() + ' did not load')); };\n\
       document.head.appendChild(el);\n\
-    });\n\
+    }));\n\
+    return this._assets.get(url);\n\
   },\n\
  \n\
  \n\
@@ -92839,15 +92580,19 @@ const ViewRegistry = {\n\
  \n\
 \n\
  \n\
+\n\
  \n\
+  _rows: { content: null, is: false },\n\
   isRowArray(content) {\n\
+    if (this._rows.content === content) return this._rows.is;\n\
     const s = String(content || '').trimStart();\n\
-    if (s[0] !== '[') return false;\n\
-    try {\n\
+    let is = false;\n\
+    if (s[0] === '[') try {\n\
       const v = JSON.parse(s);\n\
-      return Array.isArray(v) && v.length > 0 &&\n\
-             v.every(r => r && typeof r === 'object' && !Array.isArray(r));\n\
-    } catch { return false; }\n\
+      is = Array.isArray(v) && v.length > 0 && v.every(r => r && typeof r === 'object' && !Array.isArray(r));\n\
+    } catch {   }\n\
+    this._rows = { content, is };\n\
+    return is;\n\
   },\n\
 \n\
 \n\
@@ -92863,14 +92608,9 @@ const ViewRegistry = {\n\
     },\n\
     {\n\
       id: 'code', label: 'Code', icon: 'ph-code',\n\
-      assets: [\n\
-        'https://cdn.jsdelivr.net/combine/npm/prismjs/themes/prism.min.css',\n\
-        'https://cdn.jsdelivr.net/combine/npm/prismjs/prism.min.js,npm/prismjs/plugins/autoloader/prism-autoloader.min.js'\n\
-      ],\n\
-\n\
-\n\
-      test: (f) => ['js','ts','py','sh','ps1','html','md','json','yml','css','rb','rs','go','java','cpp','c','sql','xml','bas','cls','frm'].includes(f.ext),\n\
-      render: (f) => `<div class=\"bg-[#f5f2f0] h-full overflow-hidden\"><pre class=\"!m-0 !p-4 !bg-transparent h-full overflow-auto !text-sm leading-5\"><code class=\"language-${['bas','cls','frm'].includes(f.ext) ? 'vba' : f.ext}\">${ViewRegistry.esc(f.content)}</code></pre></div>`,\n\
+      assets: PRISM,\n\
+      test: (f) => Object.hasOwn(PRISM_NAME, f.ext),\n\
+      render: (f) => `<div class=\"bg-[#f5f2f0] h-full overflow-hidden\"><pre class=\"!m-0 !p-4 !bg-transparent h-full overflow-auto !text-sm leading-5\"><code class=\"language-${PRISM_NAME[f.ext]}\">${ViewRegistry.esc(f.content)}</code></pre></div>`,\n\
  \n\
  \n\
  \n\
@@ -92878,7 +92618,8 @@ const ViewRegistry = {\n\
       after: (f, ctx) => {\n\
         if (window.Prism) {\n\
           ViewRegistry.prismLanguages();\n\
-          Prism.highlightAll();\n\
+          const box = (ctx?.root || document).querySelector('code');\n\
+          if (box) Prism.highlightElement(box);\n\
         }\n\
 \n\
  \n\
@@ -92894,29 +92635,29 @@ const ViewRegistry = {\n\
           window.codeDoc.declare(box, { source: f.content, addr });\n\
         };\n\
         if (window.codeDoc) go();\n\
-        else viewerGh()?.load('kits/src-doc.js')\n\
-          .then(() => viewerGh().load('kits/code-doc.js')).then(go).catch(() => {});\n\
+        else ViewRegistry.loadLib('kits/src-doc.js')\n\
+          .then(() => ViewRegistry.loadLib('kits/code-doc.js')).then(go).catch(() => {});\n\
       }\n\
     },\n\
     {\n\
 \n\
  \n\
       id: 'comments', label: 'Comments', icon: 'ph-chat-centered-text',\n\
-      assets: [\n\
-        'https://cdn.jsdelivr.net/combine/npm/prismjs/themes/prism.min.css',\n\
-        'https://cdn.jsdelivr.net/combine/npm/prismjs/prism.min.js,npm/prismjs/plugins/autoloader/prism-autoloader.min.js'\n\
-      ],\n\
+      assets: PRISM,\n\
       test: (f) => ['py', 'js', 'mjs', 'html'].includes(f.ext),\n\
       render: () => `<div data-comment-view class=\"h-full overflow-auto bg-base-100 px-4 py-3\"></div>`,\n\
       after: (f, ctx) => {\n\
         ViewRegistry.prismLanguages();\n\
         const go = () => {\n\
           if (ctx?.alive?.() === false || !window.commentView) return;\n\
-          const box = (ctx?.root || document).querySelector('[data-comment-view]');\n\
+          const box = pane();\n\
           if (box) window.commentView.render(box, f.content, f.ext);\n\
         };\n\
+        const pane = () => (ctx?.root || document).querySelector('[data-comment-view]');\n\
         if (window.commentView) go();\n\
-        else viewerGh()?.load('kits/comment-view.js').then(go).catch(() => {});\n\
+        else return ViewRegistry.loadLib('kits/comment-view.js').then(go).catch((e) => {\n\
+          if (ctx?.alive?.() !== false && pane()) pane().textContent = 'The comments could not be drawn: ' + (e?.message || e);\n\
+        });\n\
       }\n\
     },\n\
     {\n\
@@ -92932,14 +92673,10 @@ const ViewRegistry = {\n\
  \n\
 \n\
 \n\
-      assets: ['https://cdn.jsdelivr.net/combine/npm/marked/marked.min.js,npm/dompurify/dist/purify.min.js'],\n\
+      assets: MARKDOWN,\n\
       render: (f) => {\n\
         if (f.ext === 'html') {\n\
-\n\
-\n\
- \n\
-          const blob = new Blob([f.content], { type: 'text/html;charset=utf-8' });\n\
-          return `<iframe src=\"${URL.createObjectURL(blob)}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
+          return `<iframe srcdoc=\"${ViewRegistry.esc(f.content)}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
         }\n\
  \n\
  \n\
@@ -93036,7 +92773,7 @@ const ViewRegistry = {\n\
               return true;\n\
             },\n\
           } : null;\n\
-          window.mdDoc.enhance(el, ViewRegistry.stripFrontmatter(f.content), { addr, edit });\n\
+          window.mdDoc.enhance(el, ViewRegistry.stripFrontmatter(f.content), { addr, edit, full: f.content });\n\
           held(el);\n\
           repoLinks(el);\n\
           track(el);\n\
@@ -93057,7 +92794,7 @@ const ViewRegistry = {\n\
             });\n\
           };\n\
           if (window.mdTrack) run();\n\
-          else viewerGh()?.load('kits/md-track.js').then(() => window.mdTrack && run()).catch(() => {});\n\
+          else ViewRegistry.loadLib('kits/md-track.js').then(() => window.mdTrack && run()).catch(() => {});\n\
         };\n\
 \n\
  \n\
@@ -93077,11 +92814,11 @@ const ViewRegistry = {\n\
             : (() => { const md = ViewRegistry.stripFrontmatter(f.content), raw = String(f.content || '');\n\
                 return window.HeldEdits.mark(el, md, { file: { repo: f.repo, ref: f.ref, path: f.name }, front: raw.endsWith(md) ? raw.slice(0, raw.length - md.length) : '' }); })());\n\
           return Promise.resolve(window.HeldEdits ? run()\n\
-            : viewerGh()?.load('kits/held-edits.js').then(() => window.HeldEdits && run())).catch(() => {});\n\
+            : ViewRegistry.loadLib('kits/held-edits.js').then(() => window.HeldEdits && run())).catch(() => {});\n\
         };\n\
         if (window.mdDoc) go();\n\
-        else viewerGh()?.load('kits/src-doc.js')\n\
-          .then(() => viewerGh().load('kits/md-doc.js')).then(go).catch(() => {});\n\
+        else ViewRegistry.loadLib('kits/src-doc.js')\n\
+          .then(() => ViewRegistry.loadLib('kits/md-doc.js')).then(go).catch(() => {});\n\
       }\n\
     },\n\
     {\n\
@@ -93103,37 +92840,31 @@ const ViewRegistry = {\n\
         const box = (ctx?.root || document).querySelector('[data-md-history]');\n\
         if (!box) return;\n\
         const alive = () => ctx?.alive?.() !== false && box.isConnected;\n\
-        try {\n\
-          if (!window.mdHistory) await viewerGh()?.load('kits/md-history.js');\n\
-          if (!window.mdHistory) throw new Error('the history kit is unavailable');\n\
-          if (!f.repo || !f.name) throw new Error('no repository behind this file');\n\
-          if (!viewerGh()) throw new Error('window.gh is not on this page');\n\
-          const text = ViewRegistry.stripFrontmatter(f.content);\n\
-          const source = window.mdHistory.gitSource(viewerGh(), f.repo);\n\
-          const draw = async (limit) => {\n\
-            box.textContent = '';\n\
-            const handle = await window.mdHistory.render(box, text, {\n\
-              source, path: f.name, ref: f.ref || '', limit, onMore: draw,\n\
+        const line = (cls, text) => Object.assign(document.createElement('div'), { className: cls + ' text-sm opacity-60 italic', textContent: text });\n\
+\n\
+ \n\
+        const draw = async (limit) => {\n\
+          try {\n\
+            if (!window.mdHistory) await ViewRegistry.loadLib('kits/md-history.js');\n\
+            if (!window.mdHistory) throw new Error('the history kit is unavailable');\n\
+            if (!f.repo || !f.name) throw new Error('no repository behind this file');\n\
+            const next = document.createElement('div');\n\
+            const handle = await window.mdHistory.render(next, ViewRegistry.stripFrontmatter(f.content), {\n\
+              source: window.mdHistory.gitSource(f.repo), path: f.name, ref: f.ref || '', limit, onMore: draw,\n\
             });\n\
             if (!alive()) return;\n\
-            if (!handle.count) {\n\
-              const none = document.createElement('div');\n\
-              none.className = 'mb-3 text-sm opacity-60 italic';\n\
-              none.textContent = handle.walked.truncated\n\
-                ? `No paragraph of this file changed in the last ${handle.walked.commits.length} commits that touched it.`\n\
-                : 'Every paragraph of this file stands as it was first written.';\n\
-              box.prepend(none);\n\
-            }\n\
-          };\n\
-          await draw(window.mdHistory.LIMIT);\n\
-        } catch (error) {\n\
-          if (!alive()) return;\n\
-          box.textContent = '';\n\
-          const message = document.createElement('div');\n\
-          message.className = 'text-sm opacity-60 italic';\n\
-          message.textContent = `History unavailable (${error?.message || error}). The file itself is on Preview.`;\n\
-          box.append(message);\n\
-        }\n\
+            if (!handle.count && handle.walked.commits.length) next.prepend(line('mb-3', handle.walked.truncated\n\
+              ? `No paragraph of this file changed in the last ${handle.walked.commits.length} commits that touched it.`\n\
+              : 'Every paragraph of this file stands as it was first written.'));\n\
+            box.replaceChildren(next);\n\
+          } catch (error) {\n\
+            if (!alive()) return;\n\
+            const why = error?.message || error;\n\
+            if (limit > window.mdHistory?.LIMIT) box.append(line('mt-2', `Could not read further back (${why}).`));\n\
+            else box.replaceChildren(line('', `History unavailable (${why}). The file itself is on Preview.`));\n\
+          }\n\
+        };\n\
+        await draw(window.mdHistory?.LIMIT || 20);\n\
       }\n\
     },\n\
     {\n\
@@ -93147,7 +92878,7 @@ const ViewRegistry = {\n\
       test: (f) => f.ext === 'md' && !!f.repo && !f.local,\n\
 \n\
 \n\
-      assets: ['https://cdn.jsdelivr.net/combine/npm/marked/marked.min.js,npm/dompurify/dist/purify.min.js'],\n\
+      assets: MARKDOWN,\n\
 \n\
  \n\
 \n\
@@ -93288,7 +93019,6 @@ const ViewRegistry = {\n\
 \n\
  \n\
           const keys = (e) => {\n\
-            if (!alive()) { document.removeEventListener('keydown', keys, true); return; }\n\
             if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;\n\
             const t = e.target;\n\
             if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;\n\
@@ -93299,7 +93029,7 @@ const ViewRegistry = {\n\
             e.stopPropagation();\n\
             go(d);\n\
           };\n\
-          document.addEventListener('keydown', keys, true);\n\
+          document.addEventListener('keydown', keys, { capture: true, signal: ctx?.signal });\n\
         } catch (error) {\n\
           if (!alive()) return;\n\
           const failed = el('span', 'text-warning', 'Changes unavailable');\n\
@@ -93310,20 +93040,14 @@ const ViewRegistry = {\n\
     },\n\
     {\n\
       id: 'table', label: 'Table', icon: 'ph-table',\n\
-      assets: [\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'\n\
-      ],\n\
+      assets: TABULATOR,\n\
  \n\
  \n\
 \n\
       test: (f) => (f.ext === 'json' && ViewRegistry.isRowArray(f.content)) ||\n\
                    ['csv', 'tsv'].includes(f.ext),\n\
-\n\
-\n\
  \n\
  \n\
-\n\
       render: () => `<div data-table=\"target\" class=\"h-full w-full\"></div>`,\n\
       after: (f, ctx) => {\n\
         requestAnimationFrame(async () => {\n\
@@ -93365,20 +93089,16 @@ const ViewRegistry = {\n\
                 name: f.name,\n\
                 opts: {\n\
                   ...filterOpts,\n\
-                  onWorkbench: (r, n) => {\n\
-                    if (window.parent?.__intakeDelimited) {\n\
-                      window.parent.__intakeDelimited(f.content, n);\n\
-                    } else if (window.__tf?.wb?.()) {\n\
-                      window.__tf.wb().processText(f.content);\n\
-                    }\n\
-                  },\n\
+\n\
+                  onWorkbench: window.parent?.__intakeDelimited ? (r, n) => window.parent.__intakeDelimited(f.content, n)\n\
+                    : window.__tf?.wb?.() ? () => window.__tf.wb().processText(f.content) : undefined,\n\
                 },\n\
               });\n\
-              target.__tabularExplorer = exp;\n\
+              ctx.onLeave?.(() => exp.destroy());\n\
               ViewRegistry.showHeaderFilter(exp.table, filterOpts);\n\
               ViewRegistry.landRow(exp.table, atOpts);\n\
               if (exp.table && ctx?.controls) {\n\
-                ViewRegistry.mountTableControls(ctx.controls, exp.table, target, f);\n\
+                ViewRegistry.mountTableControls(ctx.controls, exp.table, f);\n\
               }\n\
             } else {\n\
               const config = {\n\
@@ -93388,7 +93108,7 @@ const ViewRegistry = {\n\
                   nestedFieldSeparator: false,\n\
                 } : {\n\
                   autoColumns: true,\n\
-                  autoColumnsDefinitions: (defs) => defs.map(d => ({ ...d, headerFilter: 'input' })),\n\
+                  autoColumnsDefinitions: (defs) => defs.map(d => ({ ...d, title: ViewRegistry.esc(d.title ?? d.field), headerFilter: 'input' })),\n\
                 }),\n\
                 layout: \"fitData\",\n\
                 height: \"100%\",\n\
@@ -93397,9 +93117,10 @@ const ViewRegistry = {\n\
               const table = window.rowMenu?.grid\n\
                 ? window.rowMenu.grid(target, config, { noun: 'row' })\n\
                 : new Tabulator(target, config);\n\
+              ctx.onLeave?.(() => table.destroy());\n\
               ViewRegistry.showHeaderFilter(table, filterOpts);\n\
               ViewRegistry.landRow(table, atOpts);\n\
-              ViewRegistry.mountTableControls(ctx?.controls, table, target, f);\n\
+              ViewRegistry.mountTableControls(ctx?.controls, table, f);\n\
             }\n\
           } catch (e) {\n\
             target.innerHTML = `<div class=\"p-4 text-error font-mono text-base\">Could not read ${ViewRegistry.esc(f.name)} as a table: ${ViewRegistry.esc(e.message)}</div>`;\n\
@@ -93549,24 +93270,11 @@ const ViewRegistry = {\n\
  \n\
  \n\
           if (f.ext === 'svg') return show('data:image/svg+xml;base64,' + window.GH.toBase64(content));\n\
-          if (!f.repo || !f.name) return fail('No repo behind this file, so its bytes cannot be fetched.');\n\
-          if (!viewerGh()) return fail('window.gh is not on this page, so the bytes cannot be fetched.');\n\
-          const ref = f.ref || window.GH?.refFor?.(f.repo, f.name) || '';\n\
-          const at = ref ? '?ref=' + encodeURIComponent(ref) : '';\n\
-          const data = await gh.req(`/repos/${f.repo}/contents/${f.name}${at}`);\n\
-          if (Array.isArray(data)) return fail('That path is a directory.');\n\
-\n\
- \n\
-          const b64 = data.content || (await gh.req(`/repos/${f.repo}/git/blobs/${data.sha}`)).content;\n\
-          if (!b64) return fail('GitHub returned no bytes for that file.');\n\
-          const clean = b64.replace(/\\s/g, '');\n\
- \n\
- \n\
-          bytes = typeof data.size === 'number' ? data.size\n\
-                : Math.floor(clean.length * 3 / 4) - (clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0);\n\
-          show('data:' + mime + ';base64,' + clean);\n\
+          const got = await ViewRegistry.fileBytes(f);\n\
+          bytes = got.size;\n\
+          show('data:' + mime + ';base64,' + window.GH.toBase64(got.bytes));\n\
         } catch (e) {\n\
-          fail('Could not read the image: ' + ((e && e.message) || String(e)));\n\
+          fail(e?.reader ? e.message : 'Could not read the image: ' + ((e && e.message) || String(e)));\n\
         }\n\
       }\n\
     },\n\
@@ -93639,38 +93347,9 @@ const ViewRegistry = {\n\
         const stale = () => !ctx.alive();\n\
         const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
 \n\
-        const toBytes = (b64) => window.GH.decodeBytes(b64);\n\
-\n\
         try {\n\
- \n\
- \n\
- \n\
-\n\
-          let bytes, size;\n\
-          const content = String(f.content || '').trim();\n\
-          const carried = /^data:[^;,]*;base64,([\\s\\S]*)$/.exec(content);\n\
-          if (carried) {\n\
-            bytes = toBytes(carried[1]);\n\
-            size = bytes.length;\n\
-          } else if (f.repo && f.name && viewerGh()) {\n\
-            const ref = f.ref || window.GH?.refFor?.(f.repo, f.name) || '';\n\
-            const at = ref ? '?ref=' + encodeURIComponent(ref) : '';\n\
-            const data = await gh.req(`/repos/${f.repo}/contents/${f.name}${at}`);\n\
-            if (stale()) return;\n\
-            if (Array.isArray(data)) return fail('That path is a directory.');\n\
-\n\
-\n\
-\n\
-            const b64 = data.content || (await gh.req(`/repos/${f.repo}/git/blobs/${data.sha}`)).content;\n\
-            if (stale()) return;\n\
-            if (!b64) return fail('GitHub returned no bytes for that file.');\n\
-            bytes = toBytes(b64);\n\
-            size = typeof data.size === 'number' ? data.size : bytes.length;\n\
-          } else if (f.local) {\n\
-            return fail('This file is local and its bytes did not survive the trip. Drop it again to read it.');\n\
-          } else {\n\
-            return fail('No repo behind this file, so its bytes cannot be fetched.');\n\
-          }\n\
+          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
 \n\
 \n\
  \n\
@@ -93878,7 +93557,6 @@ const ViewRegistry = {\n\
 \n\
 \n\
  \n\
-          const use = window.GH?.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
           const aimInspect = (a) => {\n\
             if (!addr || !ctx?.links || stale()) return;\n\
             ctx.links([{\n\
@@ -93890,9 +93568,7 @@ const ViewRegistry = {\n\
 \n\
               l: pages > 1 ? `Workbench p${a + 1}` : 'Workbench',\n\
               i: 'ph-magnifying-glass-plus',\n\
-              u: 'https://mehrlander.github.io/web-tools/pages/pdf-inspect.html'\n\
-                 + (use ? '?use=' + encodeURIComponent(use) : '')\n\
-                 + '#gh=' + addr + (pages > 1 ? '&page=' + (a + 1) : ''),\n\
+              u: sitePage('pdf-inspect.html') + '#gh=' + addr + (pages > 1 ? '&page=' + (a + 1) : ''),\n\
             }]);\n\
           };\n\
 \n\
@@ -94018,12 +93694,12 @@ const ViewRegistry = {\n\
           const findInput = el('findinput'), findCount = el('findcount');\n\
           const findPrev = el('findprev'), findNext = el('findnext'), findClose = el('findclose');\n\
 \n\
-          let findResult = { count: 0 }, findSeq = 0, findTimer = 0;\n\
+          let findSeq = 0, findTimer = 0, capped = false;\n\
           const showCount = () => {\n\
-            const n = mount.findCount();\n\
+            const n = mount.findCount(), all = n + (capped ? '+' : '');\n\
             if (!findInput.value.trim()) { findCount.textContent = ''; }\n\
             else if (!n) { findCount.textContent = 'None'; }\n\
-            else { findCount.textContent = `${mount.activeFind() + 1}/${n}`; }\n\
+            else { findCount.textContent = `${mount.activeFind() + 1}/${all}`; }\n\
             const none = !n;\n\
             if (findPrev) findPrev.disabled = none;\n\
             if (findNext) findNext.disabled = none;\n\
@@ -94032,11 +93708,17 @@ const ViewRegistry = {\n\
 \n\
           const runSearch = async (q) => {\n\
             const mine = ++findSeq;\n\
-            if (!q.trim()) { mount.findClear(); findResult = { count: 0 }; showCount(); return; }\n\
+            if (!q.trim()) { mount.findClear(); showCount(); return; }\n\
             let res;\n\
-            try { res = await look.find(q); } catch { return; }\n\
+            try { res = await look.find(q); } catch (e) {\n\
+              if (stale() || mine !== findSeq) return;\n\
+              window.__note?.(e, { where: 'alpineComponents/viewer.js', why: 'The text of ' + f.name + ' was not read, so it cannot be searched' });\n\
+              mount.findClear(); showCount();\n\
+              findCount.textContent = 'Not read';\n\
+              return;\n\
+            }\n\
             if (stale() || mine !== findSeq) return;\n\
-            findResult = res;\n\
+            capped = !!res.capped;\n\
             mount.find(res.hits, 0);\n\
             if (res.count) mount.findGo(0);\n\
             showCount();\n\
@@ -94092,7 +93774,7 @@ const ViewRegistry = {\n\
             }\n\
           });\n\
         } catch (e) {\n\
-          fail('Could not read the PDF: ' + ((e && e.message) || String(e)));\n\
+          fail(e?.reader ? e.message : 'Could not read the PDF: ' + ((e && e.message) || String(e)));\n\
         }\n\
       }\n\
     },\n\
@@ -94135,17 +93817,9 @@ const ViewRegistry = {\n\
         const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
 \n\
         try {\n\
-          const { xl, sheets, size } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
+          const { xl, sheets } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
           if (stale()) return;\n\
           if (!sheets.length) return fail('That workbook has no worksheets.');\n\
-\n\
- \n\
- \n\
-          const queries = xl.powerQuery?.sections?.length || 0;\n\
-          host?.report([\n\
-            queries ? `${queries} quer${queries === 1 ? 'y' : 'ies'}` : null,\n\
-            `${window.Traffic.fmtBytes(size)}`,\n\
-          ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
 \n\
           msg.remove();\n\
           const pane = document.createElement('div');\n\
@@ -94195,8 +93869,7 @@ const ViewRegistry = {\n\
             if (stale() || !host?.root) return;\n\
             if (host.root.__sheets) host.root.__sheets.selection = range;\n\
             host.root.dispatchEvent(new CustomEvent('sheet-select', { detail: range }));\n\
-          }, { follow: (ref) => followRef(ref), more: (range) => rangeNotes?.items(range) });\n\
-          root.__sheetSelect = select;\n\
+          }, { signal: host.signal, follow: (ref) => followRef(ref), more: (range) => rangeNotes?.items(range) });\n\
 \n\
 \n\
  \n\
@@ -94257,8 +93930,7 @@ const ViewRegistry = {\n\
               el = pane.querySelector(`[data-c=\"${want.cell}\"]`);\n\
               if (!el) {\n\
  \n\
-                const col = [...want.cell.replace(/\\d+$/, '')]\n\
-                  .reduce((n, c) => n * 26 + (c.charCodeAt(0) - 64), 0) - 1;\n\
+                const col = window.xlsxKit.colIndex(want.cell);\n\
                 const m = (sheets[idx].s.merges || []).find(x =>\n\
                   row >= x.r1 && row <= x.r2 && col >= x.c1 && col <= x.c2);\n\
                 if (m) el = pane.querySelector(`[data-c=\"${window.xlsxKit.colLetter(m.c1)}${m.r1}\"]`);\n\
@@ -94335,10 +94007,7 @@ const ViewRegistry = {\n\
 \n\
 \n\
       id: 'xlsx', label: 'Grid', icon: 'ph-table',\n\
-      assets: [\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'\n\
-      ],\n\
+      assets: TABULATOR,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
 \n\
 \n\
@@ -94368,20 +94037,12 @@ const ViewRegistry = {\n\
 \n\
         try {\n\
 \n\
-          const [{ xl, sheets, size }] = await Promise.all([\n\
+          const [{ xl, sheets }] = await Promise.all([\n\
             ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg)),\n\
             window.rowMenu ? null : ViewRegistry.loadLib('kits/row-menu.js').catch(() => {}),\n\
           ]);\n\
           if (stale()) return;\n\
           if (!sheets.length) return fail('That workbook has no worksheets.');\n\
-\n\
- \n\
- \n\
-          const queries = xl.powerQuery?.sections?.length || 0;\n\
-          host?.report([\n\
-            queries ? `${queries} quer${queries === 1 ? 'y' : 'ies'}` : null,\n\
-            `${window.Traffic.fmtBytes(size)}`,\n\
-          ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
 \n\
           msg.remove();\n\
           const target = document.createElement('div');\n\
@@ -94429,7 +94090,7 @@ const ViewRegistry = {\n\
 \n\
 \n\
                   maxWidth: 420,\n\
-                  tooltip: true,\n\
+                  tooltip: plainTip,\n\
                 })),\n\
                 layout: 'fitData',\n\
                 height: '100%',\n\
@@ -94489,6 +94150,7 @@ const ViewRegistry = {\n\
             return { sheet: here, cell: 'A' + n, row: n };\n\
           };\n\
 \n\
+          host.onLeave?.(() => table?.destroy());\n\
           ViewRegistry.mountSheetTabs(tabs, sheets, show);\n\
           ViewRegistry.publishSheets(host, sheets, show, stale, locate);\n\
 \n\
@@ -94518,16 +94180,9 @@ const ViewRegistry = {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
       id: 'xlsx-structure', label: 'Structure', icon: 'ph-tree-structure',\n\
-      assets: [\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'\n\
-      ],\n\
+      assets: TABULATOR,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
       render: () => `<div data-xs=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
         <div data-xs=\"tabs\" class=\"hidden shrink-0 flex-wrap items-center gap-1 px-2 py-1.5 border-b border-base-300 bg-base-100\"></div>\n\
@@ -94577,14 +94232,16 @@ const ViewRegistry = {\n\
           if (!window.XlsxPeople) await ViewRegistry.loadLib('kits/xlsx-people.js').catch(() => {});\n\
           if (stale()) return;\n\
           const P = window.XlsxPeople || null;\n\
-          let people = null;\n\
+          let people = null, peopleErr = 'did not load', linksErr = '';\n\
+          const left = (e, what) => window.__note?.(e, { where: 'alpineComponents/viewer.js', why: what + ' of ' + f.name + ' is not shown' });\n\
           if (P) {\n\
             const lists = await Promise.race([\n\
-              P.loadLists().catch(() => null),\n\
+              P.loadLists().catch(e => { left(e, 'Whom the text names'); return null; }),\n\
               new Promise(r => setTimeout(() => r(null), 8000)),\n\
             ]);\n\
             if (stale()) return;\n\
-            try { people = P.scan(result, { lists }); } catch { people = null; }\n\
+            try { people = P.scan(result, { lists }); }\n\
+            catch (e) { peopleErr = 'could not be made: ' + (e?.message || e); left(e, 'The names check'); }\n\
           }\n\
  \n\
  \n\
@@ -94599,7 +94256,10 @@ const ViewRegistry = {\n\
           if (stale()) return;\n\
           const M = window.XlsxMap || null;\n\
           let gists = [], links = [];\n\
-          if (M) { try { gists = M.gist(result); links = M.links(result); } catch { gists = []; links = []; } }\n\
+          if (M) {\n\
+            try { gists = M.gist(result); links = M.links(result); }\n\
+            catch (e) { links = []; linksErr = 'The links could not be read: ' + (e?.message || e); left(e, 'The map'); }\n\
+          }\n\
           const gistOf = (name) => gists.find(g => g.name === name) || null;\n\
 \n\
  \n\
@@ -94625,10 +94285,6 @@ const ViewRegistry = {\n\
             g.hiddenCols.length && `${g.hiddenCols.length === 1 ? 'column' : 'columns'} ${g.hiddenCols.slice(0, 8).join(', ')}${g.hiddenCols.length > 8 ? ', …' : ''}`,\n\
           ].filter(Boolean).join(' · ');\n\
 \n\
-\n\
- \n\
-          host?.report(window.Traffic.fmtBytes(size));\n\
-\n\
  \n\
  \n\
 \n\
@@ -94637,19 +94293,7 @@ const ViewRegistry = {\n\
  \n\
           let pick = 0;\n\
           let headerRow = 1;\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-          const profileRows = () => {\n\
-            const s = sheets[pick]?.s;\n\
-            if (!s) return [];\n\
-            if (X) return X.profileRows(s, xl, headerRow);\n\
-            return K.profileColumns(s, xl, { headerRow: headerRow || null })\n\
-              .map(c => ({ Column: c.letter, Header: c.header, Role: c.role, Kind: c.kind }));\n\
-          };\n\
+          const profileRows = () => sheets[pick] ? K.profileRows(sheets[pick].s, xl, headerRow) : [];\n\
 \n\
  \n\
 \n\
@@ -94741,7 +94385,7 @@ const ViewRegistry = {\n\
  \n\
 \n\
               n: () => people ? people.findings.length : 1,\n\
-              empty: () => people ? 'No names found.' : 'The names check did not load, so this workbook has not been checked.' },\n\
+              empty: () => people ? 'No names found.' : 'The names check ' + peopleErr + ', so this workbook has not been checked.' },\n\
             { id: 'sources', label: 'Connections', rows: () => K.views.sources(result) },\n\
             { id: 'pivots', label: 'Pivots', rows: () => K.views.pivots(result) },\n\
             { id: 'records', label: 'Records', rows: recordRows, picker: 'caches' },\n\
@@ -94775,41 +94419,6 @@ const ViewRegistry = {\n\
             return esc(t.length > CELL_MAX ? t.slice(0, CELL_MAX - 1) + '…' : t);\n\
           };\n\
 \n\
-          const table = (rows) => {\n\
-            const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];\n\
-            const keep = filter\n\
-              ? rows.filter(r => cols.some(c => String(r[c] ?? '').toLowerCase().includes(filter)))\n\
-              : rows;\n\
-            if (!keep.length) {\n\
-              return `<div class=\"p-6 text-sm text-base-content/50\">${\n\
-                rows.length ? 'No row matches that filter.' : 'Nothing of this kind in this workbook.'}</div>`;\n\
-            }\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-            return `<div class=\"overflow-x-auto\">\n\
-              <table class=\"table table-sm w-max min-w-full\">\n\
-              <thead class=\"sticky top-0 bg-base-100 z-10\"><tr>${\n\
-                cols.map(c => `<th class=\"text-left font-medium whitespace-nowrap\">${esc(c)}</th>`).join('')\n\
-              }</tr></thead>\n\
-              <tbody>${keep.map(r => `<tr class=\"hover:bg-base-200/60\">${\n\
-                cols.map(c => `<td class=\"align-top\">${cell(r[c])}</td>`).join('')\n\
-              }</tr>`).join('')}</tbody>\n\
-            </table></div>`;\n\
-          };\n\
 \n\
  \n\
  \n\
@@ -94821,14 +94430,9 @@ const ViewRegistry = {\n\
             : `<div class=\"p-6 text-sm text-base-content/50\">This workbook carries no Power Query source.</div>`;\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
           let grid = null;\n\
           const dropGrid = () => { try { grid?.destroy(); } catch {   } grid = null; };\n\
+          host.onLeave?.(dropGrid);\n\
           const gridCell = (c) => cell(c.getValue());\n\
           const drawGrid = (host, rows, empty) => {\n\
             dropGrid();\n\
@@ -94836,14 +94440,13 @@ const ViewRegistry = {\n\
               host.innerHTML = `<div class=\"p-6 text-sm text-base-content/50\">${esc(empty || 'Nothing of this kind in this workbook.')}</div>`;\n\
               return;\n\
             }\n\
-            if (typeof window.Tabulator !== 'function') { host.innerHTML = table(rows); return; }\n\
             const target = document.createElement('div');\n\
             target.className = 'absolute inset-0';\n\
             host.replaceChildren(target);\n\
             const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];\n\
             const config = {\n\
               data: rows,\n\
-              columns: cols.map(c => ({ title: c, field: c, maxWidth: 420, formatter: gridCell, tooltip: true })),\n\
+              columns: cols.map(c => ({ title: esc(c), field: c, maxWidth: 420, formatter: gridCell, tooltip: plainTip })),\n\
               layout: 'fitData',\n\
               height: '100%',\n\
 \n\
@@ -94905,7 +94508,7 @@ const ViewRegistry = {\n\
  \n\
  \n\
           const LINK_MAX = 30000;\n\
-          const HOSTED = 'https://mehrlander.github.io/web-tools/pages/data-view.html';\n\
+          const HOSTED = sitePage('data-view.html');\n\
 \n\
           let built = null;\n\
           let previewName = '';\n\
@@ -94931,7 +94534,7 @@ const ViewRegistry = {\n\
  \n\
           const pack = async (json) => {\n\
             if (typeof CompressionStream === 'undefined') return null;\n\
-            if (!window.GzPayload) await viewerGh().load('kits/gz-payload.js');\n\
+            if (!window.GzPayload) await ViewRegistry.loadLib('kits/gz-payload.js');\n\
             return window.GzPayload.encode(json);\n\
           };\n\
 \n\
@@ -94952,9 +94555,11 @@ const ViewRegistry = {\n\
               let env, json;\n\
               try { env = envelope(); json = JSON.stringify(env, null, 2); }\n\
               catch (e) { if (seq === buildSeq && !stale()) paintFigures(String(e?.message || e)); return; }\n\
-              const gz = await pack(json);\n\
+\n\
+              let gz = null, noLink = '';\n\
+              try { gz = await pack(json); } catch (e) { noLink = 'no link: ' + (e?.message || e); }\n\
               if (seq !== buildSeq || stale()) return;\n\
-              built = { env, json, gz, url: gz ? `${HOSTED}#gz=${gz}` : null };\n\
+              built = { env, json, gz, noLink, url: gz ? `${HOSTED}#gz=${gz}` : null };\n\
               paintFigures();\n\
               paintPreview();\n\
             }, 200);\n\
@@ -94976,7 +94581,7 @@ const ViewRegistry = {\n\
 \n\
 \n\
 \n\
-            if (built.url) bits.push(`link ${kb(built.url.length)}`);\n\
+            bits.push(built.url ? `link ${kb(built.url.length)}` : built.noLink);\n\
             return bits.filter(Boolean).join('\\u00a0\\u00b7 ');\n\
           };\n\
 \n\
@@ -95063,16 +94668,6 @@ const ViewRegistry = {\n\
           const sheetIn = (sh) => !!picked.sheets.get(sh.name)?.size;\n\
           const sheetNever = (name) => !!reception?.never?.includes(name);\n\
 \n\
-          const sheetBand = (sh) => `<button type=\"button\" data-ex-sheetrow=\"${esc(sh.name)}\"\n\
-                    class=\"flex w-full items-center gap-2 rounded bg-base-200/70 px-2 py-1.5 text-left text-sm ${\n\
-                      sheetIn(sh) ? (sheetNever(sh.name) ? 'text-error' : 'text-primary') : ''}\"\n\
-                    aria-pressed=\"${sheetIn(sh)}\" ${SHEET_KINDS.some(k => sh.counts[k.id]) ? '' : 'disabled'}>\n\
-              <i class=\"ph ${sheetIn(sh) ? 'ph-check-square' : 'ph-square'}\"></i>\n\
-              <span class=\"min-w-0 break-words font-medium\">${esc(sh.name)}</span>\n\
-              ${sh.visibility && sh.visibility !== 'visible'\n\
-                ? `<span class=\"font-mono text-xs opacity-50\">${esc(sh.visibility)}</span>` : ''}\n\
-              ${sheetNever(sh.name) ? `<span class=\"font-mono text-xs text-error\">never</span>` : ''}\n\
-            </button>`;\n\
 \n\
           const objectBtn = (o) => {\n\
             const on = picked.objects.has(o.id);\n\
@@ -95146,9 +94741,11 @@ const ViewRegistry = {\n\
             const at = new Map();\n\
             for (const c of carried || []) for (const n of c.names) at.set(n, [...(at.get(n) || []), nameWhere(c)]);\n\
             const shown = [...at].slice(0, 12);\n\
+            const unsure = '<span data-title-tip=\"The name lists did not load, so names are not checked: only addresses, comment authors and the file\\'s properties\">?</span>';\n\
             const names = !carried ? ['?'] : [\n\
               ...shown.map(([n, where]) => warn(n, where.join(' · '))),\n\
               at.size > shown.length ? `<span class=\"opacity-60\">and ${at.size - shown.length} more in Details, People</span>` : '',\n\
+              people.lists ? '' : unsure,\n\
             ].filter(Boolean);\n\
             return `<div data-xs=\"ex-roster\" class=\"rounded border ${\n\
               breach ? 'border-error' : 'border-base-300'} bg-base-100 p-2\">\n\
@@ -95341,10 +94938,10 @@ const ViewRegistry = {\n\
 \n\
 \n\
             const found = (people?.findings || []).filter(f => f.sheet === name && !f.object && f.kind !== 'property');\n\
-            const names = !people ? '<span class=\"opacity-60\">not checked</span>' : !found.length ? '' : `<ul class=\"space-y-1\">${\n\
+            const names = !people || (!people.lists && !found.length) ? '<span class=\"opacity-60\">not checked</span>' : !found.length ? '' : `<ul class=\"space-y-1\">${\n\
               found.map(f => `<li>${warn(nameWhere(f), '', 'ph-user-focus')}${\n\
                 f.names.length ? `<span class=\"opacity-70\"> ${esc(f.names.slice(0, 5).join('; '))}${\n\
-                  f.names.length > 5 ? ` and ${f.names.length - 5} more` : ''}${\n\
+                  f.names.length > 5 ? ` and ${(f.total || f.names.length) - 5} more` : ''}${\n\
                   f.kind === 'column' ? ` · in ${plural(f.count, 'cell')}` : ''}</span>` : ''}${\n\
                 ['author', 'comment', 'validation'].includes(f.kind) ? `<span class=\"font-mono text-xs opacity-50\"> shared only with ${f.kind === 'validation' ? 'Validations' : 'Comments'}</span>` : ''}</li>`).join('')}</ul>`;\n\
  \n\
@@ -95614,16 +95211,20 @@ const ViewRegistry = {\n\
               cap = e.target.value === '' ? null : Number(e.target.value);\n\
               repaintExtract();\n\
             };\n\
+            const saved = async (name) => {\n\
+              if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
+              window.io?.saveJson(built.env, name);\n\
+              return !!window.io;\n\
+            };\n\
             box.querySelector('[data-xs=\"ex-save\"]').onclick = async () => {\n\
               if (!built) return;\n\
               const name = (source().name || 'workbook').replace(/\\.[^.]+$/, '') + '.extract.json';\n\
-              if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
-              if (window.io) window.io.saveJson(built.env, name);\n\
+              if (!await saved(name)) paintFigures('Not saved: kits/io.js did not load');\n\
             };\n\
             box.querySelector('[data-xs=\"ex-copy\"]').onclick = async () => {\n\
               if (!built?.url) return;\n\
-              if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
-              await viewerCopy(built.url);\n\
+              paintFigures(await window.copy.text(built.url) ? 'Link copied' : 'The copy failed');\n\
+              setTimeout(() => { if (!stale()) paintFigures(); }, 1500);\n\
             };\n\
             box.querySelector('[data-xs=\"ex-open\"]').onclick = () => {\n\
               if (built?.url) window.open(built.url, '_blank', 'noopener');\n\
@@ -95644,16 +95245,15 @@ const ViewRegistry = {\n\
               if (!intake?.take) {\n\
  \n\
 \n\
-                if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
-                if (window.io) window.io.saveJson(built.env, t.file);\n\
-                host?.report?.('No stage on this page; the extract was saved instead');\n\
+                const ok = await saved(t.file);\n\
+                host?.report?.('No stage on this page; ' + (ok ? 'the extract was saved instead' : 'and the extract could not be saved: kits/io.js did not load'));\n\
                 return;\n\
               }\n\
               const spec = [r.repo, t.dest].filter(Boolean).join(':');\n\
               const store = window.Alpine?.store?.('browser');\n\
  \n\
  \n\
-              if (store) store.stageAim = spec;\n\
+              intake.aim(spec);\n\
               const added = intake.take({ text: built.json, name: t.file, size: built.json.length });\n\
 \n\
 \n\
@@ -95665,10 +95265,6 @@ const ViewRegistry = {\n\
                   ((f.id != null && it.id === f.id) || (it.name === f.name && !it.isText))));\n\
               }\n\
               window.__app?.goStage?.();\n\
-              const stager = [...document.querySelectorAll('[x-data]')]\n\
-                .map(el => { try { return window.Alpine.$data(el); } catch { return null; } })\n\
-                .find(d => d && typeof d.aim === 'function' && 'destSpec' in d);\n\
-              if (stager) { stager.aim(spec); if (store) store.stageAim = ''; }\n\
               if (added?.length === 1) intake.focus?.(added[0]);\n\
             };\n\
  \n\
@@ -95749,7 +95345,7 @@ const ViewRegistry = {\n\
             if (seg === 'links') {\n\
               stage.innerHTML = `<div data-xs=\"ln-body\" class=\"relative h-full bg-base-100\"></div>`;\n\
               drawGrid(stage.firstElementChild, M ? linkRows() : [],\n\
-                M ? 'No links between the parts of this workbook.' : 'The links kit did not load.');\n\
+                linksErr || (M ? 'No links between the parts of this workbook.' : 'The links kit did not load.'));\n\
               return;\n\
             }\n\
             stage.innerHTML = detailsSurface();\n\
@@ -95766,11 +95362,7 @@ const ViewRegistry = {\n\
           find.type = 'search';\n\
           find.placeholder = 'Filter rows';\n\
           find.className = 'input input-xs input-bordered ml-auto w-40';\n\
-\n\
-          find.oninput = () => {\n\
-            filter = find.value.trim().toLowerCase();\n\
-            if (grid) applyFilter(); else if (seg !== 'overview') paint();\n\
-          };\n\
+          find.oninput = () => { filter = find.value.trim().toLowerCase(); applyFilter(); };\n\
           tabs.append(find);\n\
           paint();\n\
         } catch (e) {\n\
@@ -95860,6 +95452,8 @@ const ViewRegistry = {\n\
 \n\
  \n\
  \n\
+ \n\
+            renderAltChunks: false,\n\
             ignoreLastRenderedPageBreak: true,\n\
             renderHeaders: true, renderFooters: true,\n\
             renderFootnotes: true, renderEndnotes: true,\n\
@@ -96177,29 +95771,9 @@ const ViewRegistry = {\n\
 \n\
         const stale = () => !host.alive();\n\
         const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-        const toBytes = (b64) => window.GH.decodeBytes(b64);\n\
-\n\
         try {\n\
- \n\
-          let bytes;\n\
-          const carried = /^data:[^;,]*;base64,([\\s\\S]*)$/.exec(String(f.content || '').trim());\n\
-          if (carried) {\n\
-            bytes = toBytes(carried[1]);\n\
-          } else if (f.repo && f.name && viewerGh()) {\n\
-            const ref = f.ref || window.GH?.refFor?.(f.repo, f.name) || '';\n\
-            const at = ref ? '?ref=' + encodeURIComponent(ref) : '';\n\
-            const data = await gh.req(`/repos/${f.repo}/contents/${f.name}${at}`);\n\
-            if (stale()) return;\n\
-            if (Array.isArray(data)) return fail('That path is a directory.');\n\
-            const b64 = data.content || (await gh.req(`/repos/${f.repo}/git/blobs/${data.sha}`)).content;\n\
-            if (stale()) return;\n\
-            if (!b64) return fail('GitHub returned no bytes for that file.');\n\
-            bytes = toBytes(b64);\n\
-          } else if (f.local) {\n\
-            return fail('This file is local and its bytes did not survive the trip. Drop it again to read it.');\n\
-          } else {\n\
-            return fail('No repo behind this file, so its bytes cannot be fetched.');\n\
-          }\n\
+          const { bytes } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
 \n\
           const lib = window.mammoth;\n\
           if (!lib) return fail('The Word reader loaded but exported nothing.');\n\
@@ -96230,7 +95804,7 @@ const ViewRegistry = {\n\
           msg.classList.add('hidden');\n\
           body.classList.remove('hidden');\n\
         } catch (e) {\n\
-          fail('Could not read the document: ' + ((e && e.message) || String(e)));\n\
+          fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
         }\n\
       }\n\
     },\n\
@@ -96312,7 +95886,6 @@ const ViewRegistry = {\n\
           }\n\
           if (stale()) { viewer.destroy(); return; }\n\
           msg.remove();\n\
-          ViewRegistry.scrubLinks(list);\n\
           const slides = viewer.slideCount;\n\
           host?.report([\n\
             `${slides} slide${slides === 1 ? '' : 's'}`,\n\
@@ -96379,9 +95952,10 @@ const ViewRegistry = {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
   stripFrontmatter(text) {\n\
-    return String(text ?? '').replace(/^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n/, '');\n\
+    return String(text ?? '').replace(/^---[ \\t]*\\r?\\n(?=[\\w.-]+:)[\\s\\S]*?\\r?\\n---[ \\t]*(?:\\r?\\n|$)/, '');\n\
   },\n\
 \n\
 \n\
@@ -96412,7 +95986,12 @@ const ViewRegistry = {\n\
 \n\
 \n\
 \n\
-  async loadLib(path) { return viewerGh().load(path); },\n\
+ \n\
+ \n\
+  async loadLib(path) {\n\
+    try { return await viewerGh().load(path); }\n\
+    catch (e) { window.__note?.(e, { where: 'alpineComponents/viewer.js', why: path + ' did not load' }); throw e; }\n\
+  },\n\
 \n\
  \n\
  \n\
@@ -96453,7 +96032,7 @@ const ViewRegistry = {\n\
 \n\
  \n\
 \n\
-  mountTableControls(slot, table, target, f) {\n\
+  mountTableControls(slot, table, f) {\n\
     if (!slot) return;\n\
  \n\
  \n\
@@ -96515,27 +96094,20 @@ const ViewRegistry = {\n\
 \n\
  \n\
 \n\
-  fileBytes(f) { return this.workbookBytes(f); },\n\
-  async workbookBytes(f) {\n\
+  async fileBytes(f) {\n\
     const stop = (msg) => { throw Object.assign(new Error(msg), { reader: true }); };\n\
-    const toBytes = (b64) => window.GH.decodeBytes(b64);\n\
-    const content = String(f.content || '').trim();\n\
-    const carried = /^data:[^;,]*;base64,([\\s\\S]*)$/.exec(content);\n\
+    const carried = /^data:[^;,]*;base64,([\\s\\S]*)$/.exec(String(f.content || '').trim());\n\
     if (carried) {\n\
-      const bytes = toBytes(carried[1]);\n\
+      const bytes = window.GH.decodeBytes(carried[1]);\n\
       return { bytes, size: bytes.length };\n\
     }\n\
     if (f.repo && f.name && viewerGh()) {\n\
-      const ref = f.ref || window.GH?.refFor?.(f.repo, f.name) || '';\n\
-      const at = ref ? '?ref=' + encodeURIComponent(ref) : '';\n\
-      const data = await gh.req(`/repos/${f.repo}/contents/${f.name}${at}`);\n\
-      if (Array.isArray(data)) stop('That path is a directory.');\n\
- \n\
 \n\
-      const b64 = data.content || (await gh.req(`/repos/${f.repo}/git/blobs/${data.sha}`)).content;\n\
-      if (!b64) stop('GitHub returned no bytes for that file.');\n\
-      const bytes = toBytes(b64);\n\
-      return { bytes, size: typeof data.size === 'number' ? data.size : bytes.length };\n\
+\n\
+      const at = Object.assign(Object.create(viewerGh()), { repo: f.repo, ref: '' });\n\
+      const { bytes, size } = await at.bytes(f.name, { ref: f.named ?? f.ref });\n\
+      if (!bytes.length && size) stop('GitHub returned no bytes for that file.');\n\
+      return { bytes, size: size ?? bytes.length };\n\
     }\n\
     if (f.local) stop('This file is local and its bytes did not survive the trip. Drop it again to read it.');\n\
     stop('No repo behind this file, so its bytes cannot be fetched.');\n\
@@ -96554,7 +96126,7 @@ const ViewRegistry = {\n\
   },\n\
 \n\
   async openWorkbook(f, host, onProgress) {\n\
-    const { bytes, size } = await this.workbookBytes(f);\n\
+    const { bytes, size } = await this.fileBytes(f);\n\
     if (host && !host.alive()) return { xl: null, sheets: [], size };\n\
     if (!window.xlsxKit) await this.loadLib('kits/xlsx.js');\n\
 \n\
@@ -96574,9 +96146,15 @@ const ViewRegistry = {\n\
         { reader: true });\n\
     }\n\
     const xl = result.xl;\n\
-    const sheets = Object.entries(xl.sheets)\n\
-      .map(([key, s]) => ({ key, s }))\n\
-      .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || a.key.localeCompare(b.key));\n\
+    const sheets = window.xlsxKit.sheetsInOrder(xl);\n\
+\n\
+\n\
+    const queries = xl.powerQuery?.sections?.length || 0;\n\
+    host?.report([\n\
+      queries ? `${queries} quer${queries === 1 ? 'y' : 'ies'}` : null,\n\
+      `${window.Traffic.fmtBytes(size)}`,\n\
+      xl.unread?.length ? `not shown: ${xl.unread.join(', ')}` : null,\n\
+    ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
 \n\
 \n\
     return { xl, sheets, size, result };\n\
@@ -96789,7 +96367,6 @@ const ViewRegistry = {\n\
         const theme = val === 'custom'\n\
           ? this.themeFromColor(colorInput.value)\n\
           : (this.SHEET_THEMES[val] || this.SHEET_THEMES.blue);\n\
-        tabs.__currentTheme = theme;\n\
         onThemeChange(theme);\n\
       };\n\
       sel.addEventListener('change', update);\n\
@@ -97058,7 +96635,7 @@ const ViewRegistry = {\n\
       (el.matches('[data-f=\"at\"],[data-f=\"formula\"],[data-f=\"value\"],[data-f=\"sum\"]') ? el : el.lastElementChild).textContent = String(v);\n\
     };\n\
 \n\
-    let index = null, rowsBy = null, cellsBy = null, byPos = null, rowList = null;\n\
+    let index = null, rowsBy = null, cellsBy = null, byPos = null;\n\
     let anchor = null, focus = null, mode = 'cell';\n\
     let painted = new Set(), lit = new Set(), cur = null;\n\
  \n\
@@ -97066,8 +96643,7 @@ const ViewRegistry = {\n\
  \n\
     let reads = [], tinted = new Set();\n\
 \n\
-    const colOf = (letters) => [...letters].reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0) - 1;\n\
-    const parse = (a) => { const m = /^([A-Z]+)(\\d+)$/.exec(a || ''); return m ? { r: +m[2], c: colOf(m[1]) } : null; };\n\
+    const parse = (a) => { const m = /^[A-Z]+(\\d+)$/.exec(a || ''); return m ? { r: +m[1], c: kit.colIndex(a) } : null; };\n\
  \n\
  \n\
  \n\
@@ -97087,10 +96663,11 @@ const ViewRegistry = {\n\
       cellsBy = new Map();\n\
       for (const row of layout?.rows || []) for (const c of row.cells) cellsBy.set(`${row.row}:${c.col}`, c);\n\
       byPos = new Map(index.map(x => [`${x.r}:${x.c}`, x]));\n\
-\n\
- \n\
-      rowList = (layout?.rows || []).map(r => r.row);\n\
     };\n\
+\n\
+\n\
+    const rowsShown = () => [...pane.querySelectorAll('tbody tr:not(.xl-ol-hid) > th')].map(th => Number(th.dataset.r ?? th.textContent));\n\
+    const colsShown = () => (ctx().layout?.cols || []).filter(c => c.width).map(c => c.index);\n\
 \n\
     const cellAt = (r, c) => {\n\
       const hit = byPos.get(`${r}:${c}`);\n\
@@ -97261,9 +96838,9 @@ const ViewRegistry = {\n\
 \n\
  \n\
  \n\
+\n\
  \n\
- \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -97290,7 +96867,7 @@ const ViewRegistry = {\n\
       return lines.join('\\n');\n\
     };\n\
     const copy = async (formulas) => {\n\
-      const text = tsv(formulas), ok = !!text && await viewerCopy(text);\n\
+      const text = tsv(formulas), ok = !!text && await window.copy.text(text);\n\
       iconCopy.hidden = true; iconOk.hidden = !ok; iconFail.hidden = ok;\n\
       setTimeout(() => { iconCopy.hidden = false; iconOk.hidden = iconFail.hidden = true; }, 1200);\n\
       return ok;\n\
@@ -97528,7 +97105,7 @@ const ViewRegistry = {\n\
     const jump = (from, key) => {\n\
       const across = key === 'ArrowLeft' || key === 'ArrowRight';\n\
       const d = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;\n\
-      const line = across ? Array.from({ length: drawn().c2 + 1 }, (_, i) => i) : rowList;\n\
+      const line = across ? colsShown() : rowsShown();\n\
       const edge = across ? (d > 0 ? from.c2 ?? from.c : from.c) : (d > 0 ? from.r2 ?? from.r : from.r);\n\
       const start = line.indexOf(edge);\n\
       if (start < 0) return from;\n\
@@ -97540,14 +97117,11 @@ const ViewRegistry = {\n\
       return at(line[k]) || from;\n\
     };\n\
     const step = (from, key) => {\n\
-      const d = drawn();\n\
-      let r = from.r, c = from.c;\n\
-      if (key === 'ArrowRight') c = Math.min(d.c2, (from.c2 ?? from.c) + 1);\n\
-      else if (key === 'ArrowLeft') c = Math.max(0, from.c - 1);\n\
-      else {\n\
-        const i = rowList.indexOf(key === 'ArrowDown' ? (from.r2 ?? from.r) : from.r);\n\
-        r = rowList[Math.max(0, Math.min(rowList.length - 1, i + (key === 'ArrowDown' ? 1 : -1)))] ?? r;\n\
-      }\n\
+      const across = key === 'ArrowLeft' || key === 'ArrowRight', on = key === 'ArrowRight' || key === 'ArrowDown';\n\
+      const line = across ? colsShown() : rowsShown();\n\
+      const at = across ? (on ? from.c2 ?? from.c : from.c) : (on ? from.r2 ?? from.r : from.r);\n\
+      const next = on ? line.find(i => i > at) : line.findLast(i => i < at);\n\
+      const r = across ? from.r : next ?? from.r, c = across ? next ?? from.c : from.c;\n\
       return cellAt(r, c) || from;\n\
     };\n\
 \n\
@@ -97584,8 +97158,7 @@ const ViewRegistry = {\n\
 \n\
 \n\
     const onKey = (e) => {\n\
-      if (!root.isConnected) return document.removeEventListener('keydown', onKey);\n\
-      if (!anchor || e.defaultPrevented) return;\n\
+      if (!anchor || !root.isConnected || e.defaultPrevented) return;\n\
       const arrow = ARROWS.has(e.key) && !e.altKey;\n\
       const copyKey = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c';\n\
       if (!arrow && !copyKey) return;\n\
@@ -97615,7 +97188,7 @@ const ViewRegistry = {\n\
       paint();\n\
       if (focus.td) keep(focus.td);\n\
     };\n\
-    document.addEventListener('keydown', onKey);\n\
+    document.addEventListener('keydown', onKey, { signal: opts.signal });\n\
 \n\
  \n\
     if (!pane.hasAttribute('tabindex')) pane.tabIndex = -1;\n\
@@ -97652,8 +97225,7 @@ const ViewRegistry = {\n\
     const seen = new Set();\n\
     for (const r of rows) for (const k of Object.keys(r)) seen.add(k);\n\
     seen.delete('Row');\n\
-    const index = (letters) => [...letters].reduce((n, c) => n * 26 + (c.charCodeAt(0) - 64), 0);\n\
-    return ['Row', ...[...seen].sort((a, b) => index(a) - index(b))];\n\
+    return ['Row', ...[...seen].sort((a, b) => window.xlsxKit.colIndex(a) - window.xlsxKit.colIndex(b))];\n\
   },\n\
 \n\
  \n\
@@ -97778,6 +97350,7 @@ const ViewRegistry = {\n\
       if (!window.RangeNotes) await this.loadLib('kits/range-notes.js');\n\
       if (!window.Notes) await this.loadLib('kits/notes.js');\n\
     } catch (e) { failed('Could not load the range notes', e); return null; }\n\
+    if (stale()) return null;\n\
     const R = window.RangeNotes, N = window.Notes;\n\
     const token = () => !!window.TOKEN && window.TOKEN !== '🎟️GitHubToken';\n\
     const REG = () => window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
@@ -97882,7 +97455,7 @@ const ViewRegistry = {\n\
         `<span class=\"font-mono text-xs text-base-content/60\">${esc(n.range.address)}</span> ` +\n\
         `<span class=\"text-base-content/60\">${esc(n.author)}:</span> ${esc(n.text)}</div>`).join('');\n\
     };\n\
-    host.root?.addEventListener('sheet-select', (e) => tapped(e.detail));\n\
+    host.root?.addEventListener('sheet-select', (e) => tapped(e.detail), { signal: host.signal });\n\
 \n\
 \n\
     const composer = document.createElement('div');\n\
@@ -97962,7 +97535,7 @@ const ViewRegistry = {\n\
     panel.addEventListener('click', async (e) => {\n\
       if (e.target.closest('[data-rn=\"all\"]')) {\n\
         const b = e.target.closest('[data-rn=\"all\"]');\n\
-        const ok = await viewerCopy(textOf(notes));\n\
+        const ok = await window.copy.text(textOf(notes));\n\
         b.innerHTML = ok ? '<i class=\"ph ph-check\"></i> Copied' : '<i class=\"ph ph-warning\"></i> Copy failed';\n\
         return;\n\
       }\n\
@@ -97984,8 +97557,7 @@ const ViewRegistry = {\n\
       drawPanel();\n\
       tapped(picked);\n\
     };\n\
-    const heard = (e) => { if (e.detail?.repo === REG() && !stale()) take(e.detail.notes); else if (stale()) window.removeEventListener('notes:changed', heard); };\n\
-    window.addEventListener('notes:changed', heard);\n\
+    window.addEventListener('notes:changed', (e) => { if (e.detail?.repo === REG()) take(e.detail.notes); }, { signal: host.signal });\n\
     drawPanel();\n\
     if (token()) N.load(reg()).catch((e) => { failed('Could not read the range notes', e); if (!stale()) drawPanel(); });\n\
 \n\
@@ -98000,7 +97572,7 @@ const ViewRegistry = {\n\
           { heading: 'Notes' },\n\
           { label: 'Add note', icon: 'ph-note-pencil', run: () => compose(q) },\n\
           ...(on.length ? [{ label: `Copy notes (${on.length})`, icon: 'ph-copy',\n\
-            run: () => viewerCopy(textOf(on)).then(ok => ok ? 'Copied' : 'Copy failed') }] : []),\n\
+            run: () => window.copy.text(textOf(on)).then(ok => ok ? 'Copied' : 'Copy failed') }] : []),\n\
         ];\n\
       },\n\
       notes: () => notes,\n\
@@ -98030,13 +97602,13 @@ const ViewRegistry = {\n\
   },\n\
 \n\
   SHEET_THEMES: {\n\
-    blue:   { thBg: '#c8e1ee', thText: '#000000', thBorder: '#a8cee0', stripeBg: '#f4f9fc', subtotalBg: '#daf0fa', totalBorder: '#000000' },\n\
-    navy:   { thBg: '#104e70', thText: '#ffffff', thBorder: '#0a354d', stripeBg: '#f2f7fa', subtotalBg: '#bce3f5', totalBorder: '#104e70' },\n\
-    teal:   { thBg: '#0d5c58', thText: '#ffffff', thBorder: '#073d3a', stripeBg: '#f0f9f8', subtotalBg: '#bbf0eb', totalBorder: '#0d5c58' },\n\
-    green:  { thBg: '#1e5e3a', thText: '#ffffff', thBorder: '#133d26', stripeBg: '#f1f8f4', subtotalBg: '#c2e8d1', totalBorder: '#1e5e3a' },\n\
-    dark:   { thBg: '#273238', thText: '#ffffff', thBorder: '#181f23', stripeBg: '#f5f7f8', subtotalBg: '#cfd8dc', totalBorder: '#273238' },\n\
-    bronze: { thBg: '#8c4d15', thText: '#ffffff', thBorder: '#5c330e', stripeBg: '#fcf6f0', subtotalBg: '#fde3cc', totalBorder: '#8c4d15' },\n\
-    gray:   { thBg: '#4b5563', thText: '#ffffff', thBorder: '#374151', stripeBg: '#f9fafb', subtotalBg: '#e5e7eb', totalBorder: '#374151' },\n\
+    blue:   { thBg: '#c8e1ee', thText: '#000000', thBorder: '#a8cee0', subtotalBg: '#daf0fa', totalBorder: '#000000' },\n\
+    navy:   { thBg: '#104e70', thText: '#ffffff', thBorder: '#0a354d', subtotalBg: '#bce3f5', totalBorder: '#104e70' },\n\
+    teal:   { thBg: '#0d5c58', thText: '#ffffff', thBorder: '#073d3a', subtotalBg: '#bbf0eb', totalBorder: '#0d5c58' },\n\
+    green:  { thBg: '#1e5e3a', thText: '#ffffff', thBorder: '#133d26', subtotalBg: '#c2e8d1', totalBorder: '#1e5e3a' },\n\
+    dark:   { thBg: '#273238', thText: '#ffffff', thBorder: '#181f23', subtotalBg: '#cfd8dc', totalBorder: '#273238' },\n\
+    bronze: { thBg: '#8c4d15', thText: '#ffffff', thBorder: '#5c330e', subtotalBg: '#fde3cc', totalBorder: '#8c4d15' },\n\
+    gray:   { thBg: '#4b5563', thText: '#ffffff', thBorder: '#374151', subtotalBg: '#e5e7eb', totalBorder: '#374151' },\n\
   },\n\
 \n\
   themeFromColor(hex) {\n\
@@ -98051,7 +97623,6 @@ const ViewRegistry = {\n\
       thBg: '#' + clean,\n\
       thText,\n\
       thBorder: '#' + clean,\n\
-      stripeBg: '#' + clean + '12',\n\
       subtotalBg: '#' + clean + '38',\n\
       totalBorder: thText === '#000000' ? '#000000' : '#' + clean,\n\
     };\n\
@@ -98301,7 +97872,7 @@ const ViewRegistry = {\n\
  \n\
  \n\
     const byCell = new Map();\n\
-    for (const p of (layout.drawings || layout.images || [])) {\n\
+    for (const p of (layout.drawings || [])) {\n\
       const key = `${p.row}:${p.col}`;\n\
       byCell.set(key, [...(byCell.get(key) || []), p]);\n\
     }\n\
@@ -98309,7 +97880,7 @@ const ViewRegistry = {\n\
       layout.cols.map(c => `<col style=\"width:${c.width}px\">`).join('') + '</colgroup>';\n\
  \n\
     const lvBtns = ol ? Array.from({ length: ol.levels + 1 }, (_, i) =>\n\
-      `<b class=\"xl-ol-lv\" data-ol=\"lv\" data-lv=\"${i + 1}\" style=\"left:${3 + i * 13}px\" title=\"Show outline level ${i + 1}\">${i + 1}</b>`).join('') : '';\n\
+      `<b class=\"xl-ol-lv\" data-ol=\"lv\" data-lv=\"${i + 1}\" style=\"left:${3 + i * 13}px\" data-title-tip=\"Show outline level ${i + 1}\">${i + 1}</b>`).join('') : '';\n\
 \n\
  \n\
 \n\
@@ -98325,7 +97896,7 @@ const ViewRegistry = {\n\
         }\n\
         if (r === g.summary) {\n\
           h += `<b class=\"xl-ol-btn\" data-ol=\"${i}\" style=\"left:${lane(g.level)}px\" ` +\n\
-               `title=\"${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}\">${g.collapsed ? '+' : '−'}</b>`;\n\
+               `data-title-tip=\"${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}\">${g.collapsed ? '+' : '−'}</b>`;\n\
         }\n\
       });\n\
       return h;\n\
@@ -98571,7 +98142,7 @@ const ViewRegistry = {\n\
       for (const b of btns) {\n\
         const g = groups[Number(b.dataset.ol)];\n\
         b.textContent = g.collapsed ? '+' : '−';\n\
-        b.title = `${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}`;\n\
+        b.dataset.titleTip = `${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}`;\n\
       }\n\
     };\n\
     for (const t of ['pointerdown', 'mousedown', 'dblclick']) table.addEventListener(t, (e) => {\n\
@@ -98700,26 +98271,13 @@ function registerViewer() {\n\
     const frame = opts.frame ?? !opts.fill;\n\
     const bodyClass = (opts.fill ? 'flex-1 min-h-0' : 'h-[calc(100vh-180px)]')\n\
       + (frame ? ' border border-base-300 rounded-lg' : '');\n\
-\n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
-\n\
-\n\
+ \n\
     const moduleOpts = opts.modules || {};\n\
     return {\n\
-\n\
- \n\
-      description: 'Multi-mode file viewer (raw, code, preview, table, tree, edit (opt-in), image, pdf, page, docx, sheet, xlsx) with ' +\n\
-        'pluggable render modules. The image, pdf and office modules re-fetch the file as base64 through ' +\n\
-        \"window.gh, since a binary's bytes do not survive the text pipeline, so they work in a \" +\n\
-        'private repo too; they are the modules marked exclusive, which outranks a host\\'s blanket ' +\n\
-        'defaultMode.',\n\
+      description: 'One file read in any of the modes ViewRegistry holds for its kind.',\n\
 \n\
       template: `\n\
 \n\
@@ -98829,13 +98387,6 @@ function registerViewer() {\n\
             </button>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
             <details class=\"dropdown dropdown-end\" data-auto-close>\n\
               <summary class=\"btn btn-square btn-ghost hover:text-primary\"\n\
                        :data-title-tip=\"'Read this file as: ' + (availableModes.find(m => m.id === mode)?.label || mode)\">\n\
@@ -98886,7 +98437,7 @@ function registerViewer() {\n\
           <span class=\"loading loading-spinner loading-lg text-primary\"></span>\n\
         </div>\n\
         <div x-show=\"!viewLoading\" class=\"${bodyClass} bg-base-100 overflow-hidden\">\n\
-          <div class=\"h-full\" x-html=\"viewHtml\"></div>\n\
+          <div class=\"h-full\" data-view-body></div>\n\
         </div>`,\n\
 \n\
       file: '',\n\
@@ -98898,7 +98449,7 @@ function registerViewer() {\n\
       origin: null,\n\
  \n\
  \n\
-\n\
+ \n\
       meta: null,\n\
  \n\
  \n\
@@ -98916,8 +98467,6 @@ function registerViewer() {\n\
 \n\
       modeLinks: [],\n\
       viewLoading: false,\n\
-      commits: [],\n\
-      commitsFor: '',\n\
       showCopy: opts.copy !== false,\n\
 \n\
  \n\
@@ -98972,20 +98521,25 @@ function registerViewer() {\n\
         );\n\
       },\n\
 \n\
+ \n\
+      destroy() { this._leave?.(); },\n\
+\n\
       get repo() { return this.origin?.repo || Alpine.store('browser')?.repo; },\n\
 \n\
 \n\
 \n\
 \n\
 \n\
+ \n\
 \n\
-\n\
-      get ref() {\n\
-        const store = Alpine.store('browser');\n\
-        const scanned = (repo) => (store && store.repo === repo && store.defaultRef) || '';\n\
-        if (this.origin) return this.origin.ref || scanned(this.origin.repo) || 'main';\n\
-        return (store && store.ref) || (store && store.defaultRef) || 'main';\n\
+ \n\
+ \n\
+      get namedRef() {\n\
+        const store = Alpine.store('browser'), o = this.origin;\n\
+        if (!o) return store?.ref || store?.defaultRef || '';\n\
+        return o.ref || window.GH?.refFor?.(o.repo, this.file) || (store?.repo === o.repo && store.defaultRef) || '';\n\
       },\n\
+      get ref() { return this.namedRef || 'main'; },\n\
       get ext() { return this.file ? this.file.split('.').pop().toLowerCase() : ''; },\n\
 \n\
 \n\
@@ -99002,6 +98556,7 @@ function registerViewer() {\n\
         return { name: this.file, ext: this.ext, content: this.content,\n\
                  repo: this.origin?.local ? '' : (this.repo || ''),\n\
                  ref: this.origin?.local ? '' : this.ref,\n\
+                 named: this.origin?.local ? '' : this.namedRef,\n\
  \n\
 \n\
                  branch: this.origin?.local ? '' : (this.origin?.branch || ''),\n\
@@ -99093,14 +98648,14 @@ function registerViewer() {\n\
         if (!r || !this.file) return [];\n\
         const urls = [\n\
           { l: 'GitHub', i: 'ph-github-logo', u: window.RepoAddress.github.blob(r, ref, this.file) },\n\
-          { l: 'Raw',    i: 'ph-file-text',   u: 'https://raw.githubusercontent.com/' + r + '/' + ref + '/' + this.file }\n\
+          { l: 'Raw',    i: 'ph-file-text',   u: 'https://raw.githubusercontent.com/' + r + '/' + window.RepoAddress.github.enc(ref + '/' + this.file) }\n\
         ];\n\
 \n\
 \n\
  \n\
         if (this.ext === 'html' && r.split('/')[0] === 'mehrlander') {\n\
           urls.push({ l: 'Toss render', i: 'ph-disc',\n\
-            u: 'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=' + r + '@' + ref + ':' + this.file });\n\
+            u: sitePage('toss-render.html') + '#gh=' + r + '@' + ref + ':' + this.file });\n\
         }\n\
  \n\
  \n\
@@ -99158,15 +98713,11 @@ function registerViewer() {\n\
         this.file = file;\n\
         this.content = content;\n\
         this.origin = origin || null;\n\
-\n\
-\n\
  \n\
  \n\
-        this.$root.__sheets = null;\n\
+        this.$root.__sheets = this.$root.__doc = this.$root.__deck = null;\n\
         this.meta = null;\n\
         this.modeLinks = [];\n\
-        this.commits = [];\n\
-        this.commitsFor = '';\n\
         this.viewLoading = true;\n\
         const modes = this.availableModes;\n\
         const preferred = this.resolveDefaultMode(this.fileContext, modes);\n\
@@ -99183,87 +98734,85 @@ function registerViewer() {\n\
 \n\
       _afterSeq: 0,\n\
 \n\
+\n\
+      _leave: null,\n\
+\n\
       async switchMode(id) {\n\
+\n\
+\n\
+        const seq = ++this._afterSeq, current = () => this._afterSeq === seq && this.$root.isConnected;\n\
+        this._leave?.();\n\
+        const leaving = new AbortController();\n\
+        this._leave = () => leaving.abort();\n\
         this.viewLoading = true;\n\
  \n\
  \n\
- \n\
 \n\
-\n\
- \n\
  \n\
         this.controlSlot()?.replaceChildren();\n\
         this.$root.querySelector('[data-held-edits-slot]')?.replaceChildren();\n\
         this.modeLinks = [];\n\
-        const mod = await ViewRegistry.prepare(id);\n\
+        const pane = this.$root.querySelector('[data-view-body]');\n\
+        let mod;\n\
+        try { mod = await ViewRegistry.prepare(id); }\n\
+        catch (e) {\n\
+          if (!current()) return;\n\
+          window.__note?.(e, { where: 'alpineComponents/viewer.js', why: this.file + ' is not drawn as ' + id });\n\
+          this.mode = id;\n\
+          pane.innerHTML = `<p class=\"p-6 text-sm text-error\">${ViewRegistry.esc(e?.message || e)}, so the file cannot be shown this way. The Raw mode needs nothing loaded.</p>`;\n\
+          this.viewLoading = false;\n\
+          return;\n\
+        }\n\
+        if (!current()) return;\n\
         this.mode = id;\n\
-        const seq = ++this._afterSeq;\n\
+ \n\
+ \n\
+ \n\
+        pane.innerHTML = this.viewHtml;\n\
         await new Promise(r => this.$nextTick(r));\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
+        if (!current()) return;\n\
 \n\
  \n\
 \n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
-        const mounting = mod.after && mod.after(this.fileContext, {\n\
-          report: (m) => { this.meta = m || null; },\n\
-          links: (list) => { this.modeLinks = Array.isArray(list) ? list : []; },\n\
+        const asJob = async (fn) => window.__job ? window.__job('View ' + this.namePart + ' as ' + mod.label, { cause: 'tap' }, fn) : fn();\n\
+        const mounting = mod?.after && asJob(() => mod.after(this.fileContext, {\n\
+          report: (m) => { if (current()) this.meta = m || null; },\n\
+          links: (list) => { if (current()) this.modeLinks = Array.isArray(list) ? list : []; },\n\
           controls: this.controlSlot(),\n\
           root: this.$root,\n\
-          alive: () => this._afterSeq === seq && this.$root.isConnected,\n\
+          alive: current,\n\
+\n\
+ \n\
+ \n\
+          signal: leaving.signal,\n\
+          onLeave: (fn) => { if (leaving.signal.aborted) fn(); else leaving.signal.addEventListener('abort', fn, { once: true }); },\n\
 \n\
 \n\
           opts: moduleOpts[id] || {},\n\
-        });\n\
+        }));\n\
         this.viewLoading = false;\n\
 \n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
         try { await mounting; }\n\
         catch (e) { console.error(`viewer: the ${id} module failed to mount`, e); }\n\
       },\n\
 \n\
       controlSlot() { return this.$root.querySelector('[data-view-controls]'); },\n\
 \n\
-      openUrls() {\n\
-        const el = this.$root.querySelector('dialog.viewer-urls');\n\
-        if (el) el.showModal();\n\
-      },\n\
-\n\
       async copy() {\n\
         if (!this.content) return;\n\
-        this.copied = await viewerCopy(this.content);\n\
+        this.copied = await window.copy.text(this.content);\n\
         setTimeout(() => { this.copied = null; }, 1500);\n\
       }\n\
     };\n\
@@ -101413,7 +100962,7 @@ ${CARD}\n\
  \n\
  \n\
   const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
-    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
   const dropPrivate = async () => {\n\
@@ -104966,7 +104515,7 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-  function assemble({ repo, branch, base, compare, noBase, pull, pulls, authored, facts, prFallback } = {}) {\n\
+  function assemble({ repo, branch, base, compare, noBase, pull, pulls, authored, facts, prFallback, behind } = {}) {\n\
     const cmp = compare || null;\n\
     const pending = !cmp && !noBase;\n\
     const f = (pending && facts) ? facts : {};\n\
@@ -104983,8 +104532,6 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
     const shown = pull || (pulls && pulls[0]) || null;\n\
     const sessions = derived.sessions.length ? derived.sessions\n\
                    : (f.sessions?.length ? f.sessions : sessionsInBody(shown?.body));\n\
@@ -105008,8 +104555,6 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
       noBase: !!noBase,\n\
 \n\
  \n\
@@ -105018,7 +104563,7 @@ return (async () => {\n\
            : (noBase ? 'unrelated'\n\
            : (f.ahead == null ? '' : state({ ahead_by: f.ahead })))),\n\
       ahead: prFallback ? 0 : (cmp?.ahead_by ?? f.ahead ?? null),\n\
-      behind: prFallback ? 0 : (cmp?.behind_by ?? f.behind ?? null),\n\
+      behind: prFallback ? (behind ?? null) : (cmp?.behind_by ?? f.behind ?? null),\n\
 \n\
 \n\
       firstDate: derived.firstDate || f.firstDate || '',\n\
@@ -105027,6 +104572,8 @@ return (async () => {\n\
  \n\
 \n\
       complete: (cmp?.total_commits ?? commits.length) <= commits.length,\n\
+\n\
+      filesCapped: files.length >= 300,\n\
       commitCount: cmp ? (cmp.total_commits ?? commits.length) : null,\n\
       sessions,\n\
 \n\
@@ -105035,10 +104582,6 @@ return (async () => {\n\
       sessionsFrom,\n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
       sessionsExact: sessionsFrom === 'compare' ? derived.sessionsExact\n\
@@ -105118,7 +104661,7 @@ return (async () => {\n\
     const over = own.noBase || (own.compare.ahead_by === 0 && (pull?.merged_at || pull?.state === 'closed'));\n\
     if (!over || !pull?.base?.sha || !pull?.head?.sha) return own;\n\
     const compare = await window.GH.found(gh.compare(pull.base.sha, pull.head.sha));\n\
-    return compare && (compare.total_commits || compare.files?.length) ? kept(() => ({ compare, noBase: false, prFallback: true }), true) : own;\n\
+    return compare && (compare.total_commits || compare.files?.length) ? kept(() => ({ compare, noBase: false, prFallback: true, behind: own.compare?.behind_by ?? null }), true) : own;\n\
   }\n\
 \n\
  \n\
@@ -105174,9 +104717,9 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
 \n\
+ \n\
+ \n\
 \n\
 (() => {\n\
 \n\
@@ -105221,10 +104764,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
   const PATH_STATES = [\n\
@@ -105241,12 +104780,15 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
+\n\
+\n\
  \n\
   function pathStates(uniquePaths, tip, main) {\n\
     const out = new Map();\n\
     for (const p of new Set(uniquePaths || [])) {\n\
       const tipSha = tip.paths.get(p);\n\
+      if (tipSha === undefined && tip.short) continue;\n\
       out.set(p,\n\
         tipSha === undefined ? 'landed'\n\
         : (main.paths.get(p) === tipSha || main.blobs.has(tipSha)) ? 'landed'\n\
@@ -105400,7 +104942,8 @@ return (async () => {\n\
 \n\
  \n\
   function landedSignal(uniquePaths, tip, main) {\n\
-    return countStates(pathStates(uniquePaths, tip, main));\n\
+    const states = pathStates(uniquePaths, tip, main), nUnread = new Set(uniquePaths || []).size - states.size;\n\
+    return { ...countStates(states), ...(nUnread && { nUnique: states.size + nUnread, nUnread }) };\n\
   }\n\
 \n\
  \n\
@@ -105410,10 +104953,11 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-  function classify({ daysAgo, nUnique, nLanded, nMissing }, opts = {}) {\n\
+  function classify({ daysAgo, nUnique, nLanded, nMissing, nUnread = 0 }, opts = {}) {\n\
     const recentDays = opts.recentDays ?? RECENT_DAYS;\n\
     const landedPct = opts.landedPct ?? LANDED_PCT;\n\
     if (daysAgo <= recentDays) return 'active';\n\
+    if (nUnread) return 'stranded';\n\
     if (nUnique === 0 || nMissing === 0 || nLanded * 100 >= nUnique * landedPct) return 'landed';\n\
     return 'stranded';\n\
   }\n\
@@ -105441,19 +104985,13 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
 \n\
- \n\
 \n\
 \n\
  \n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -105483,7 +105021,7 @@ return (async () => {\n\
  \n\
   async function defaultTree(gh, ref){\n\
     const t = await gh.req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
-    return { sets: treeSets(t.tree), truncated: !!t.truncated };\n\
+    return { sets: { ...treeSets(t.tree), short: !!t.truncated }, truncated: !!t.truncated };\n\
   }\n\
 \n\
 \n\
@@ -105508,13 +105046,6 @@ return (async () => {\n\
     return out;\n\
   }\n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -105523,12 +105054,6 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
   async function recentHistory(gh, branch, opts = {}){\n\
     const commitCap = opts.commitCap ?? COMMIT_CAP;\n\
     const commits = await gh.req('commits?sha=' + encodeURIComponent(branch.name)\n\
@@ -105539,6 +105064,13 @@ return (async () => {\n\
     return { commits, files: d.files || [], compare: d };\n\
   }\n\
 \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
   async function scanBranchLive(gh, branch, main, opts = {}){\n\
     const def = opts.defaultRef || 'main';\n\
     const commitCap = opts.commitCap ?? COMMIT_CAP;\n\
@@ -105586,9 +105118,8 @@ return (async () => {\n\
  \n\
       if (fb.files.length) stats = fileStats(fb.files);\n\
     }\n\
-    const tipTree = await gh.req('git/trees/' + encodeURIComponent(branch.sha || branch.name) + '?recursive=1');\n\
-    const tip = treeSets(tipTree.tree);\n\
-    const s = landedSignal(unique, tip, main);\n\
+    const tip = await defaultTree(gh, branch.sha || branch.name);\n\
+    const s = landedSignal(unique, tip.sets, main);\n\
     const group = classify({ daysAgo: date ? daysAgo(date, now) : 999, ...s }, opts);\n\
     return {\n\
       noBase, date, firstDate, subject, aheadBy, behindBy, sessions, sessionsExact,\n\
@@ -105598,12 +105129,6 @@ return (async () => {\n\
       ...(changed || {}),\n\
     };\n\
   }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -105681,6 +105206,10 @@ return (async () => {\n\
     return 2;\n\
   }\n\
 \n\
+\n\
+ \n\
+\n\
+ \n\
   async function scanOlder(gh, opts = {}){\n\
     const older = opts.older || [];\n\
     const keep = opts.keep ?? older.length;\n\
@@ -107456,10 +106985,11 @@ return (async () => {\n\
         const rows = jsonRows(getCode());\n\
         if (!rows) { target.replaceWith(h('div', { class: 'text-xs opacity-60 p-2' }, 'Not a JSON array of objects.')); return; }\n\
  \n\
-\n\
+ \n\
+ \n\
         const keys = [...new Set(rows.flatMap(r => Object.keys(r || {})))];\n\
         new Tabulator(target, {\n\
-          data: rows, columns: keys.map(k => ({ field: k, title: esc(k) })), nestedFieldSeparator: false, layout: 'fitDataFill',\n\
+          data: rows, columns: keys.map(k => ({ field: k, title: esc(k), ...(rows.some(r => r?.[k] && typeof r[k] === 'object') && { sorter: 'string' }) })), nestedFieldSeparator: false, layout: 'fitDataFill',\n\
           height: Math.min(420, 40 + rows.length * 32) + 'px',\n\
         });\n\
       },\n\
@@ -110369,7 +109899,7 @@ return (async () => {\n\
   const HL = 'deck-find', AT = 'deck-find-at';\n\
   const CAP = 2000;\n\
   let ui = null;\n\
-  let hits = [], at = 0, timer = 0;\n\
+  let hits = [], at = 0, timer = 0, more = false;\n\
 \n\
   const h = (tag, cls, attrs = {}) => {\n\
     const el = window.document.createElement(tag);\n\
@@ -110399,7 +109929,7 @@ return (async () => {\n\
     reg.set(HL, new window.Highlight(...hits));\n\
     if (hits[at]) reg.set(AT, new window.Highlight(hits[at])); else reg.delete(AT);\n\
   };\n\
-  const showCount = (more) => {\n\
+  const showCount = () => {\n\
     if (!ui) return;\n\
     const q = ui.input.value.trim();\n\
     ui.count.textContent = !q ? '' : !hits.length ? 'None' : (at + 1) + '/' + hits.length + (more ? '+' : '');\n\
@@ -110415,7 +109945,7 @@ return (async () => {\n\
     if (!ui) return;\n\
     const q = ui.input.value.trim().toLowerCase();\n\
     const slide = slideOf(ui.deck);\n\
-    let more = false;\n\
+    more = false;\n\
     if (q && slide) {\n\
       const walk = window.document.createTreeWalker(slide, window.NodeFilter.SHOW_TEXT, {\n\
         acceptNode: (n) => {\n\
@@ -110436,7 +109966,7 @@ return (async () => {\n\
       }\n\
     }\n\
     paint();\n\
-    showCount(more);\n\
+    showCount();\n\
     reveal();\n\
   };\n\
   const step = (d) => {\n\
@@ -111605,9 +111135,10 @@ return (async () => {\n\
  \n\
 \n\
  \n\
+  const SPENT = 'authorship budget';\n\
   async function refresh(gh, head, previous, { refs = {}, budget = 20 } = {}) {\n\
     let calls = 0;\n\
-    const request = async p => { if (calls >= budget) throw new Error('authorship budget'); calls++; return gh.req(p, { quiet: true }); };\n\
+    const request = async p => { if (calls >= budget) throw new Error(SPENT); calls++; return gh.req(p, { quiet: true }); };\n\
     const detail = async (c, pending, ceiling = budget) => {\n\
       if ((c.parents || []).length > 1) return { done: { ...c, files: [] } };\n\
       const scan = pending || { sha: c.sha, next: 1, files: [], message: '', parents: c.parents || [] };\n\
@@ -111663,7 +111194,13 @@ return (async () => {\n\
             break;\n\
           }\n\
         }\n\
-      } catch {   }\n\
+        delete a.main.stopped;\n\
+      } catch (e) {\n\
+ \n\
+ \n\
+        const why = e?.message || String(e);\n\
+        if (why !== a.main.stopped?.why && why !== SPENT) a.main.stopped = { why, since: new Date().toISOString() };\n\
+      }\n\
     }\n\
  \n\
 \n\
@@ -111752,6 +111289,9 @@ return (async () => {\n\
 \n\
  \n\
 \n\
+ \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -111793,9 +111333,10 @@ return (async () => {\n\
   function holders({ repo, path, calls, rows, openHeads } = {}) {\n\
     const out = {};\n\
     for (const c of calls || []) {\n\
-      if (!c || !c.open || c.kind !== 'documentation') continue;\n\
+\n\
+      if ((c.status || 'held') !== 'held') continue;\n\
       const a = callFile(c.file), b = a && (a.branch || a.ref);\n\
-      if (b && a.repo === repo && a.path === path) (out[b] ||= []).push((c._source === 'doc-release' ? 'doc release ' : 'user call ') + (c.id || '?'));\n\
+      if (b && a.repo === repo && a.path === path) (out[b] ||= []).push('doc release ' + (c.id || '?'));\n\
     }\n\
     const fb = folderBranch(path);\n\
     const row = (rows || []).find((r) => r && r.name === fb);\n\
@@ -111824,39 +111365,34 @@ return (async () => {\n\
     return { sanctioned, unsanctioned, rest };\n\
   }\n\
 \n\
+  const WHERE = 'kits/doc-copies.js';\n\
  \n\
 \n\
-  const globCache = new Map();\n\
-  function globsFor(gh, repo) {\n\
-    if (!globCache.has(repo)) {\n\
-      globCache.set(repo, (async () => {\n\
-        for (const p of REGISTRY) {\n\
-          try {\n\
-            const text = (await gh.get(p, { quiet: true }))?.text || '';\n\
-            const lines = text.split(/\\r?\\n/).filter(Boolean);\n\
-            const col = (lines.shift() || '').split(',').indexOf('glob');\n\
-            const globs = col < 0 ? [] : lines.map((l) => (l.split(',')[col] || '').trim()).filter((g) => g.endsWith('.md'));\n\
-            if (globs.length) return globs;\n\
-          } catch {   }\n\
-        }\n\
-        return FALLBACK;\n\
-      })());\n\
+  const globs = new Map();\n\
+  const globsFor = (gh, repo) => window.GH.once(globs, repo, async () => {\n\
+    if (!window.Csv) await window.gh.load('kits/csv.js');\n\
+    for (const p of REGISTRY) {\n\
+      const text = (await window.GH.found(gh.get(p, { quiet: true })))?.text;\n\
+      const found = text ? window.Csv.rows(text).map((r) => (r.glob || '').trim()).filter((g) => g.endsWith('.md')) : [];\n\
+      if (found.length) return found;\n\
     }\n\
-    return globCache.get(repo);\n\
-  }\n\
+    return FALLBACK;\n\
+  });\n\
 \n\
   async function read({ gh, repo, path, token, rows, pulls } = {}) {\n\
-    if (!gh || !repo || !path) return { doc: basis(path), holders: {} };\n\
-    const doc = basis(path, await globsFor(gh, repo));\n\
-    if (!doc) return { doc: null, holders: {} };\n\
-    let calls = [];\n\
-    try {\n\
-      if (!window.DocReleases) await window.gh?.load?.('kits/doc-releases.js');\n\
-      calls = (await window.DocReleases?.list?.({ token })) || [];\n\
-    } catch {   }\n\
-    let open = pulls;\n\
-    if (!open) { try { open = await gh.pulls('open', 100); } catch { open = []; } }\n\
-    return { doc, holders: holders({ repo, path, calls, rows, openHeads: (open || []).map((p) => p.head) }) };\n\
+    const run = async () => {\n\
+      const doc = basis(path, await globsFor(gh, repo));\n\
+      if (!doc) return { doc, holders: {} };\n\
+      if (!window.DocReleases) await window.gh.load('kits/doc-releases.js');\n\
+      const [calls, open] = await Promise.all([window.DocReleases.list({ token }), pulls || gh.pulls('open', 100)]);\n\
+      if (calls.unread) throw new Error(window.GH.leftOut(calls.unread, 'doc hold').text);\n\
+      return { doc, holders: holders({ repo, path, calls, rows, openHeads: open.map((p) => p.head) }) };\n\
+    };\n\
+    try { return await (window.__job ? window.__job('Branches: which copy is held', { cause: 'gesture' }, run) : run()); }\n\
+    catch (e) {\n\
+      window.__note?.(e, { where: WHERE, why: 'No copy of ' + path + ' is folded as unsanctioned' });\n\
+      return { doc: null, holders: {} };\n\
+    }\n\
   }\n\
 \n\
   window.DocCopies = { basis, folderBranch, holders, copyOf, partition, read, FALLBACK };\n\
@@ -112173,7 +111709,6 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
 \n\
  \n\
@@ -112189,32 +111724,17 @@ return (async () => {\n\
  \n\
 (() => {\n\
   const CACHE_PATH = 'state/docs.json';\n\
-  const FOLDER_CAP = 2000;\n\
   const FETCH_CAP = 300;\n\
 \n\
   const isDoc = (p) => /\\.(md|markdown)$/i.test(p || '');\n\
   const countWords = (text) => String(text || '').split(/\\s+/).filter(Boolean).length;\n\
 \n\
 \n\
-\n\
-  function decode(j) {\n\
-    return window.GH.decode(j?.content || '');\n\
-  }\n\
-\n\
-\n\
-  function encode(docs, cap = FOLDER_CAP) {\n\
-    const by = new Map();\n\
-    for (const d of docs) {\n\
-      const i = d.path.lastIndexOf('/');\n\
-      const dir = i < 0 ? '' : d.path.slice(0, i);\n\
-      if (!by.has(dir)) by.set(dir, []);\n\
-      by.get(dir).push(d);\n\
-    }\n\
-    const dirs = {};\n\
-    let count = 0, words = 0, pending = 0, collapsed = 0;\n\
+  function encode(docs) {\n\
+    const by = window.FileIndex.byFolder(docs, (d) => d.path), dirs = {};\n\
+    let count = 0, words = 0, pending = 0;\n\
     for (const dir of [...by.keys()].sort()) {\n\
       const list = by.get(dir).sort((a, b) => a.path.localeCompare(b.path));\n\
-      if (list.length > cap) { dirs[dir] = list.length; collapsed++; continue; }\n\
       const files = {};\n\
       for (const d of list) {\n\
         files[d.path.slice(d.path.lastIndexOf('/') + 1)] = [d.words, String(d.blob || '').slice(0, 12)];\n\
@@ -112223,14 +111743,13 @@ return (async () => {\n\
       }\n\
       dirs[dir] = files;\n\
     }\n\
-    return { docs: count, words, pending, collapsed, dirs };\n\
+    return { docs: count, words, pending, dirs };\n\
   }\n\
 \n\
 \n\
   function rows(entry) {\n\
     const out = [];\n\
     for (const [dir, v] of Object.entries(entry?.dirs || {})) {\n\
-      if (!v || typeof v !== 'object') continue;\n\
       for (const [name, [words, blob]] of Object.entries(v))\n\
         out.push({ path: dir ? dir + '/' + name : name, words, blob });\n\
     }\n\
@@ -112239,7 +111758,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-  async function crawlRepo(repo, headSha, { makeGH, prev = null, cap = FOLDER_CAP, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20 } = {}) {\n\
+  async function crawlRepo(repo, headSha, { makeGH, prev = null, fetchCap = FETCH_CAP, refs = {}, authorBudget = 20 } = {}) {\n\
     if (!headSha) return prev ? { ...prev, carried: true } : null;\n\
     const gh = makeGH(repo);\n\
     const authored = window.DocAuthors ? await window.DocAuthors.refresh(gh, headSha, prev?.authorship, { refs, budget: authorBudget }) : null;\n\
@@ -112249,6 +111768,7 @@ return (async () => {\n\
     let list, calls = authored?.calls || 0, truncated = false;\n\
     if (prev?.sha === headSha) {\n\
       list = rows(prev);\n\
+      truncated = !!prev.truncated;\n\
     } else {\n\
       const t = await window.FileIndex.readTree(gh, headSha, { blobs: isDoc });\n\
       list = t.blobs.map(b => ({ path: b.path, blob: b.sha }));\n\
@@ -112257,34 +111777,24 @@ return (async () => {\n\
     }\n\
     const old = new Map(rows(prev).map(r => [r.path, r]));\n\
     const docs = [];\n\
-    let fetched = 0;\n\
+    let fetched = 0, unread = 0, why = '';\n\
     for (const d of list) {\n\
       const b12 = String(d.blob || '').slice(0, 12);\n\
       const o = old.get(d.path);\n\
       if (o && o.blob === b12 && o.words != null) { docs.push({ path: d.path, blob: b12, words: o.words }); continue; }\n\
       if (fetched >= fetchCap) { docs.push({ path: d.path, blob: b12, words: null }); continue; }\n\
       fetched++; calls++;\n\
-      const path = d.path.split('/').map(encodeURIComponent).join('/');\n\
-      const words = await gh.req('contents/' + path + '?ref=' + headSha)\n\
-        .then(j => countWords(decode(j)))\n\
-        .catch(() => null);\n\
+      let words = null;\n\
+      try { words = countWords((await gh.get(d.path, { ref: headSha })).text); }\n\
+      catch (e) { unread++; why ||= d.path + ': ' + (e?.message || e); }\n\
       docs.push({ path: d.path, blob: b12, words });\n\
     }\n\
-    return { sha: headSha, at: new Date().toISOString(), truncated, calls, ...encode(docs, cap), ...(authorship ? { authorship } : {}) };\n\
+    if (unread) console.warn(`Doc index: ${repo}: ${unread} not read, left for the next run. ${why}`);\n\
+    return { sha: headSha, at: new Date().toISOString(), truncated, calls, ...encode(docs), ...(authorship ? { authorship } : {}) };\n\
   }\n\
 \n\
  \n\
- \n\
-  function buildIndex(prev, fetched, members, nowISO) {\n\
-    const repos = {};\n\
-    for (const repo of members) {\n\
-      const e = fetched[repo] || prev?.repos?.[repo];\n\
-      if (!e) continue;\n\
-      const { carried, calls, ...keep } = e;\n\
-      repos[repo] = keep;\n\
-    }\n\
-    return { generatedAt: nowISO, folderCap: FOLDER_CAP, repos };\n\
-  }\n\
+  const buildIndex = (...a) => { const { generatedAt, repos } = window.FileIndex.buildIndex(...a); return { generatedAt, repos }; };\n\
 \n\
 \n\
  \n\
@@ -112296,7 +111806,7 @@ return (async () => {\n\
         || JSON.stringify(a[r]?.authorship) !== JSON.stringify(b[r]?.authorship));\n\
   }\n\
 \n\
-  window.DocIndex = { CACHE_PATH, FOLDER_CAP, FETCH_CAP, isDoc, countWords, decode, encode, rows, crawlRepo, buildIndex, changedRepos,\n\
+  window.DocIndex = { CACHE_PATH, FETCH_CAP, isDoc, countWords, encode, rows, crawlRepo, buildIndex, changedRepos,\n\
 \n\
     serialize: (doc) => window.FileIndex.serialize(doc) };\n\
 })();\n\
@@ -112304,10 +111814,6 @@ return (async () => {\n\
   "lib/kits/doc-kinds.js": "\n\
 \n\
 \n\
-\n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -112398,7 +111904,7 @@ return (async () => {\n\
 })();\n\
 ",
   "lib/kits/doc-releases.js": " \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -112644,7 +112150,7 @@ return (async () => {\n\
 \n\
   const decisionsPath = (r, p = r?._path) => String(p || '').replace(/\\.json$/, '.decisions.jsonl');\n\
 \n\
-  window.DocReleases = window.DocHolds = { undecided, DECIDED,\n\
+  window.DocReleases = { undecided, DECIDED,\n\
     STORE, DIR, DIRS, list, kept, some, canon, fromTree, href, decisionsPath, about, isHold,\n\
     clear() { cache.clear(); made.clear(); last = new Map(); },\n\
   };\n\
@@ -127676,9 +127182,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -127936,11 +127439,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
- \n\
-\n\
- \n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -127951,13 +127449,6 @@ window.FabTraffic = {\n\
       slidePad: 'px-2 py-2',\n\
 \n\
  \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
       actions: [],\n\
       release: (i) => { if (keys[i]) { delete window[keys[i]]; keys[i] = null; } },\n\
       onClose: () => { if (chan) chan.release(); if (o.onClose) o.onClose(); },\n\
@@ -128051,26 +127542,12 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
     const chromeFor = (i) => {\n\
       const d = cardAt(i);\n\
       if (!d) return [];\n\
       const out = [];\n\
       for (const m of d.viewModes) {\n\
-\n\
-\n\
-\n\
  \n\
-\n\
- \n\
-\n\
  \n\
         const b = deckKit.h('button', {\n\
           class: 'btn btn-ghost btn-xs sm:btn-sm btn-circle shrink-0' + (m.on ? ' btn-active' : ''),\n\
@@ -128083,15 +127560,8 @@ window.FabTraffic = {\n\
       }\n\
       return out;\n\
     };\n\
- \n\
- \n\
 \n\
- \n\
- \n\
- \n\
 \n\
- \n\
- \n\
     const ghMark = (d) => {\n\
       if (!d.ghLinks.length) return null;\n\
       const b = deckKit.h('button', {\n\
@@ -128186,19 +127656,24 @@ window.FabTraffic = {\n\
   const WALK_MAX = 200;\n\
 \n\
 \n\
+  function byFolder(list, pathOf = (x) => x) {\n\
+    const by = new Map();\n\
+    for (const x of list) {\n\
+      const p = pathOf(x), dir = p.slice(0, Math.max(0, p.lastIndexOf('/')));\n\
+      if (!by.has(dir)) by.set(dir, []);\n\
+      by.get(dir).push(x);\n\
+    }\n\
+    return by;\n\
+  }\n\
+\n\
+\n\
 \n\
   function encode(paths, cap = FOLDER_CAP) {\n\
-    const by = new Map();\n\
-    for (const p of paths) {\n\
-      const i = p.lastIndexOf('/');\n\
-      const dir = i < 0 ? '' : p.slice(0, i);\n\
-      if (!by.has(dir)) by.set(dir, []);\n\
-      by.get(dir).push(i < 0 ? p : p.slice(i + 1));\n\
-    }\n\
+    const by = byFolder(paths);\n\
     const dirs = {};\n\
     let files = 0, collapsed = 0;\n\
     for (const dir of [...by.keys()].sort()) {\n\
-      const names = by.get(dir);\n\
+      const names = by.get(dir).map((p) => p.slice(p.lastIndexOf('/') + 1));\n\
       if (names.length > cap) { dirs[dir] = names.length; collapsed++; }\n\
       else { dirs[dir] = names.sort(); files += names.length; }\n\
     }\n\
@@ -128339,7 +127814,7 @@ window.FabTraffic = {\n\
     return top + (Object.keys(head).length ? ',' : '') + '\"repos\":{\\n' + lines.join('\\n') + '\\n}}\\n';\n\
   }\n\
 \n\
-  window.FileIndex = { CACHE_PATH, FOLDER_CAP, encode, paths, readTree, crawlRepo, buildIndex, changedRepos, search, serialize };\n\
+  window.FileIndex = { CACHE_PATH, FOLDER_CAP, byFolder, encode, paths, readTree, crawlRepo, buildIndex, changedRepos, search, serialize };\n\
 })();\n\
 ",
   "lib/kits/findings.js": "\n\
@@ -131396,7 +130871,7 @@ window.FabTraffic = {\n\
     a.href = URL.createObjectURL(blob);\n\
     a.download = filename;\n\
     a.click();\n\
-    setTimeout(() => URL.revokeObjectURL(a.href), 150);\n\
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);\n\
   };\n\
 \n\
   let pendingClick = null;\n\
@@ -134382,6 +133857,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
     const keyOf = c => String(c.id) + '\\u0000' + String(c.sub);\n\
+    let moved = false;\n\
     function harvest() {\n\
       const m = new Map();\n\
       if (!core) return m;\n\
@@ -134393,13 +133869,15 @@ window.FabTraffic = {\n\
     }\n\
 \n\
     function mount() {\n\
-      const prev = o.keepDrawn ? harvest() : null;\n\
+      const prev = o.keepDrawn ? harvest() : null, old = core;\n\
+      if (!prev) old?.destroy();\n\
+      core = null;\n\
       cards = cardsOf();\n\
       at = Math.max(0, indexOf(o.sel(), o.selSub && o.selSub()));\n\
       drawTabs();\n\
       paint();\n\
       markAt();\n\
-      if (!kit || !cards.length) { core = null; still(); return; }\n\
+      if (!kit || !cards.length) { still(); return; }\n\
       core = kit.core(cards.length, (i, slide) => {\n\
         const was = prev && prev.get(keyOf(cards[i]));\n\
         if (!was) return draw(cards[i], slide);\n\
@@ -134408,6 +133886,7 @@ window.FabTraffic = {\n\
       }, {\n\
         innerClass: o.innerClass || 'w-full', slidePad: o.slidePad || C.pad, keys: detail,\n\
         release: (i, el) => {\n\
+          if (moved) return;\n\
           if (cards[i] && chrome.delete(keyOf(cards[i])) && i === at) paint();\n\
           if (o.release) o.release(i, el);\n\
         },\n\
@@ -134442,6 +133921,9 @@ window.FabTraffic = {\n\
       if (prev) {\n\
         for (const [k, { slide, i }] of prev) { chrome.delete(k); try { if (o.release) o.release(i, slide); } catch {} slide.replaceChildren(); }\n\
         prev.clear();\n\
+        moved = true;\n\
+        old?.destroy();\n\
+        moved = false;\n\
       }\n\
       jump();\n\
     }\n\
@@ -134624,6 +134106,8 @@ window.FabTraffic = {\n\
       slides: () => cards.map(c => ({ ...c })),\n\
       destroy() {\n\
         offs.forEach(f => f());\n\
+        core?.destroy();\n\
+        core = null;\n\
         if (split) split.destroy();\n\
         if (splitEl) splitEl.remove();\n\
       },\n\
@@ -136327,7 +135811,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -136756,6 +136240,7 @@ window.FabTraffic = {\n\
 \n\
   function clean(steps) {\n\
     if (!Array.isArray(steps)) return null;\n\
+    if (steps.length > MAX_STEPS) log(`${steps.length - MAX_STEPS} of ${steps.length} steps left out: a walkthrough has at most ${MAX_STEPS}`);\n\
     const out = steps.slice(0, MAX_STEPS).filter(s => s && typeof s === 'object').map(s => {\n\
 \n\
 \n\
@@ -136945,9 +136430,8 @@ window.FabTraffic = {\n\
   function pageHere() {\n\
     const root = siteRoot();\n\
     const path = location.pathname.startsWith(root) ? location.pathname.slice(root.length) : location.pathname.replace(/^\\//, '');\n\
-    const q = new URLSearchParams(location.search);\n\
-    q.delete('use');\n\
-    const qs = q.toString();\n\
+\n\
+    const qs = location.search.replace(/^\\?/, '').split('&').filter(x => x && !/^use(=|$)/.test(x)).join('&');\n\
     return ((path || './') + (qs ? '?' + qs : '') + rekey(location.hash, [])).replace(/!/g, '%21');\n\
   }\n\
 \n\
@@ -136996,8 +136480,12 @@ window.FabTraffic = {\n\
     }\n\
     if (p.has('walkthrough')) {\n\
       const name = p.get('walkthrough');\n\
-      let walkthroughs = {};\n\
-      try { walkthroughs = JSON.parse(document.getElementById('look-walkthroughs')?.textContent || '{}'); } catch {   }\n\
+      let walkthroughs;\n\
+      try { walkthroughs = JSON.parse(document.getElementById('look-walkthroughs')?.textContent || '{}'); }\n\
+      catch (e) {\n\
+        log(`the page's look-walkthroughs block is not JSON: ${e.message}`);\n\
+        return [{ miss: 'This page’s walkthroughs could not be read.' }];\n\
+      }\n\
       return clean(walkthroughs[name]) || [{ miss: `This page declares no walkthrough named “${name}”.` }];\n\
     }\n\
     const tap = p.has('tap');\n\
@@ -137192,7 +136680,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
   const sessionUrl = (r) => (r && r.source && r.source.agent ? CLAUDE + r.source.agent : '');\n\
-  const nextLine = () => 'Tap Report to see what went wrong.';\n\
 \n\
 \n\
 \n\
@@ -137201,7 +136688,6 @@ window.FabTraffic = {\n\
  \n\
   function reportOf(r) {\n\
     const s = r.steps[r.i], n = r.steps.length;\n\
-    const clip = (v, k) => { v = String(v || ''); return v.length > k ? v.slice(0, k - 1) + '\\u2026' : v; };\n\
     const where = docs().map((d, k) => {\n\
       if (d === document) return 'the top window';\n\
       let f = null;\n\
@@ -137217,7 +136703,7 @@ window.FabTraffic = {\n\
       `Anchor: ${s.at}`,\n\
       `Says: ${s.say ? clip(s.say, 300) : '(nothing)'}`,\n\
       `Result: ${r.hidden ? 'found, but hidden' : 'not found'}`,\n\
-      `Address: ${location.href}`,\n\
+      `Address: ${siteAt().href}`,\n\
       `Step's page: ${s.page || 'none named (the page the walkthrough runs on)'}`,\n\
       `Searched: ${where.join('; ')}`,\n\
       `Waited: ${waited} s before the miss, then ${since} s more`,\n\
@@ -137400,7 +136886,7 @@ window.FabTraffic = {\n\
       if (failed && !r.reportText) {\n\
         const next = node('p', '', 'margin:4px 0 0;font-size:14px;');\n\
         next.dataset.lookNext = '';\n\
-        next.textContent = nextLine(r);\n\
+        next.textContent = 'Tap Report to see what went wrong.';\n\
         head.append(next);\n\
       }\n\
       const anchor = node('code', '', QUIET + 'display:block;white-space:normal;overflow-wrap:anywhere;margin-top:4px;');\n\
@@ -137725,14 +137211,16 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
   function aboutOf(page) {\n\
     let u;\n\
-    try { u = page ? resolvePage(page) : new URL(location.href); } catch { return ''; }\n\
+    try { u = page ? resolvePage(page) : new URL(siteAt().href); } catch { return ''; }\n\
     const keys = ['gh', 'src', 'data', 'pdf'];\n\
     for (const part of [u.search, String(u.hash).replace(/^#/, '').split('#')[0]]) {\n\
       for (const [k, v] of queryPairs(part)) {\n\
-        const m = keys.includes(k) && String(v).match(/^([\\w.-]+\\/[\\w.-]+)(?:@[^:\\s]+)?:([^?#\\s]+)/);\n\
-        if (m) return m[1] + ':' + m[2];\n\
+        const m = keys.includes(k) && String(v).match(/^([\\w.-]+\\/[\\w.-]+)(?:@[^:\\s]+)?:([^?#]+)/);\n\
+        if (m) return m[1] + ':' + m[2].replace(/[\\s%]/g, encodeURIComponent);\n\
       }\n\
     }\n\
     const owner = u.hostname.endsWith('.github.io') ? u.hostname.split('.')[0] : '';\n\
@@ -137827,8 +137315,9 @@ window.FabTraffic = {\n\
       text,\n\
       at: new Date().toISOString(),\n\
     });\n\
-    r.status = keepDrafts(r, list) ? '' : 'This browser would not keep the note.';\n\
-    r.typing = '';\n\
+    const kept = keepDrafts(r, list);\n\
+    r.status = kept ? '' : 'This browser would not keep the note.';\n\
+    if (kept) r.typing = '';\n\
     redraw(r);\n\
     const again = r.dock.querySelector('[data-draft]');\n\
     if (again) again.focus();\n\
@@ -137873,6 +137362,7 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
+  const job = (name, fn) => (window.__job ? window.__job(name, { cause: 'tap' }, fn) : fn());\n\
   const LOOK_ID = /^(\\d{2})(\\d{2})\\d{2}-[a-z0-9]{6}$/;\n\
   const lookPath = (id) => {\n\
     const m = LOOK_ID.exec(id);\n\
@@ -137885,40 +137375,39 @@ window.FabTraffic = {\n\
   async function record(id) {\n\
     const path = lookPath(id);\n\
     if (!path) throw new Error(`“${id}” is not a walkthrough id`);\n\
-    const { token } = await registryToken();\n\
-    const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    return JSON.parse((await reg.get(path)).text);\n\
+    return job('Read a walkthrough', async () => {\n\
+      const { token } = await registryToken();\n\
+      const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
+      let text;\n\
+      try { text = (await reg.get(path, { cache: 'no-store' })).text; }\n\
+      catch (e) {\n\
+        throw e?.status === 404 ? new Error(`nothing is stored under ${id} in ${REGISTRY()}, or this token cannot read it`) : e;\n\
+      }\n\
+      try { return JSON.parse(text); } catch { throw new Error(`${path} is not JSON`); }\n\
+    });\n\
   }\n\
   async function stored(id) {\n\
-    const path = lookPath(id);\n\
-    if (!path) throw new Error(`“${id}” is not a walkthrough id`);\n\
-    let token;\n\
-    try { ({ token } = await registryToken()); }\n\
-    catch (e) { throw new Error((e && e.message) || String(e)); }\n\
-    const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    let text;\n\
-    try { text = (await reg.get(path, { cache: 'no-store' })).text; }\n\
-    catch (e) {\n\
-      if (e && e.status === 404) throw new Error(`nothing is stored under ${id} in ${REGISTRY()}, or this token cannot read it`);\n\
-      throw new Error((e && e.message) || String(e));\n\
-    }\n\
-    let rec;\n\
-    try { rec = JSON.parse(text); } catch { throw new Error(`${path} is not JSON`); }\n\
+    const rec = await record(id);\n\
     const steps = clean(rec && rec.steps);\n\
-    if (!steps) throw new Error(`${path} holds no steps`);\n\
+    if (!steps) throw new Error(`${lookPath(id)} holds no steps`);\n\
     return { steps, intro: rec.intro || '', source: sourceOf(rec) };\n\
   }\n\
+\n\
+\n\
+\n\
+  const storedId = (p) => p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k)) ? norm(p.get('look')) : '';\n\
 \n\
 \n\
  \n\
  \n\
   async function resolveHash(hash = location.hash) {\n\
     const p = own(hash);\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
-      const id = norm(p.get('look'));\n\
+    const id = storedId(p);\n\
+    if (id) {\n\
       try {\n\
         const rec = await stored(id);\n\
-        return { steps: introduce(rec.steps, p.get('intro') || rec.intro), look: id, source: rec.source };\n\
+        return { steps: introduce(rec.steps, p.get('intro') || rec.intro), look: id, source: rec.source,\n\
+                 stored: introduce(rec.steps, rec.intro) };\n\
       } catch (e) {\n\
         log(`look=${id} could not be loaded: ${(e && e.message) || e}`);\n\
         return { steps: introduce([{ miss: `This walkthrough could not be loaded: ${(e && e.message) || e}.` }], p.get('intro')) };\n\
@@ -137949,7 +137438,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -137986,7 +137475,11 @@ window.FabTraffic = {\n\
  \n\
  \n\
   const once = {};\n\
-  const readJson = (reg, path) => (once[path] ||= reg.get(path).then(j => JSON.parse(j.text)).catch(() => null));\n\
+  const readJson = (reg, path) => (once[path] ||= reg.get(path).then(j => JSON.parse(j.text)).catch(e => {\n\
+    delete once[path];\n\
+    window.__note?.(e, { where: 'kits/look.js', why: path + ' was not read, so the walkthrough may not name its session' });\n\
+    return null;\n\
+  }));\n\
  \n\
 \n\
  \n\
@@ -138002,7 +137495,7 @@ window.FabTraffic = {\n\
     if (m) { src.short ||= m[0]; src.agent ||= m[1]; }\n\
   }\n\
   async function sourceSession(src) {\n\
-    const { loader, token } = await registryToken();\n\
+    const { token } = await registryToken();\n\
     const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
     if (!src.short || !src.agent) await sourcePair(reg, src);\n\
     const conf = src.agent ? await readJson(reg, '.web-tools.json') : null;\n\
@@ -138014,8 +137507,7 @@ window.FabTraffic = {\n\
       src.emoji = typeof p.emoji === 'string' ? p.emoji : '';\n\
       return;\n\
     }\n\
-    if (!window.Lists) { try { await loader.load('kits/lists.js'); } catch {} }\n\
-    try { src.emoji = (window.Lists && window.Lists.sessionEmoji(src.short || src.agent)) || ''; } catch {}\n\
+    src.emoji = '⛺';\n\
   }\n\
   async function sourceTopics(src) {\n\
     if (!src || !src.made || !src.short) return;\n\
@@ -138039,16 +137531,14 @@ window.FabTraffic = {\n\
     }\n\
   }\n\
 \n\
- \n\
 \n\
  \n\
   async function sourceTitle(src) {\n\
     if (!src || src.title || src.seat || !src.agent) return;\n\
     if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;\n\
     const { token } = await registryToken();\n\
-    const cache = await readJson(new window.GH({ token, repo: REGISTRY(), ref: 'main' }), 'state/sessions.json');\n\
-    const hit = ((cache && cache.rows) || []).flatMap(r => r.spawned || []).find(x => x && x[0] === src.agent);\n\
-    if (hit) src.title = String(hit[1] || '').trim();\n\
+    const seen = await readJson(new window.GH({ token, repo: REGISTRY(), ref: 'main' }), 'state/session-titles.json');\n\
+    src.title = String(seen?.titles?.[src.agent]?.[0] || '').trim();\n\
   }\n\
  \n\
   function sourceTip(src) {\n\
@@ -138112,9 +137602,9 @@ window.FabTraffic = {\n\
       const area = r.reportText && r.dock.querySelector('[data-look-report]');\n\
       if (area) area.replaceWith(reportArea(r));\n\
     };\n\
-    sourceSession(src).catch((e) => log(`look=${r.look}: no mark for its session: ${(e && e.message) || e}`))\n\
+    job('Name the session of a walkthrough', () => sourceSession(src).catch((e) => log(`look=${r.look}: no mark for its session: ${(e && e.message) || e}`))\n\
       .then(() => sourceTopics(src).catch((e) => log(`look=${r.look}: no topics for its session: ${(e && e.message) || e}`)))\n\
-      .then(() => sourceTitle(src).catch((e) => log(`look=${r.look}: no title for its session: ${(e && e.message) || e}`)))\n\
+      .then(() => sourceTitle(src).catch((e) => log(`look=${r.look}: no title for its session: ${(e && e.message) || e}`))))\n\
       .then(swap);\n\
   }\n\
 \n\
@@ -138124,12 +137614,14 @@ window.FabTraffic = {\n\
     r.status = 'Sending…';\n\
     redraw(r);\n\
     try {\n\
-      const { Notes, token } = await notesApi();\n\
-      const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-      const author = await Notes.author(reg);\n\
       const list = drafts(r);\n\
-      await Notes.append(reg, list.map(d => Notes.make({ about: d.about, author, text: d.text + '\\n\\n' + d.where,\n\
-        anchor: d.quote ? { exact: d.quote } : null })));\n\
+      await job('Send the notes', async () => {\n\
+        const { Notes, token } = await notesApi();\n\
+        const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
+        const author = await Notes.author(reg);\n\
+        await Notes.append(reg, list.map(d => Notes.make({ about: d.about, author, text: d.text + '\\n\\n' + d.where,\n\
+          anchor: d.quote ? { exact: d.quote } : null })));\n\
+      });\n\
       keepDrafts(r, drafts(r).filter(x => !list.some(d => d.id === x.id)));\n\
       r.status = `Sent ${list.length} note${list.length === 1 ? '' : 's'}.`;\n\
     } catch (e) {\n\
@@ -138143,7 +137635,12 @@ window.FabTraffic = {\n\
  \n\
   function redraw(r) {\n\
     if (run !== r) return;\n\
+    const was = r.dock.querySelector('[data-draft]');\n\
+    const typing = was && document.activeElement === was ? [was.selectionStart, was.selectionEnd] : null;\n\
     const hand = dockBody(r.dock, r.steps[r.i], r.i, r.steps.length, r.el, !!r.hidden, r.nav, r);\n\
+ \n\
+    const field = typing && r.dock.querySelector('[data-draft]');\n\
+    if (field) { field.focus({ preventScroll: true }); field.setSelectionRange(...typing); }\n\
     if (hand && !reduced()) r.anims.push(hand.firstChild.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(6px)' }],\n\
       { duration: 550, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));\n\
     paintMark(r);\n\
@@ -138192,7 +137689,7 @@ window.FabTraffic = {\n\
   const DOCK_BOTTOM = 'bottom:max(12px, env(safe-area-inset-bottom), var(--look-dock-floor, 0px));';\n\
   const EDGE = 8;\n\
   const FOOT = 48;\n\
-  const NOT_HANDLE = 'button,a,input,textarea,select,label,[contenteditable],' +\n\
+  const NOT_HANDLE = 'button,a,input,textarea,select,label,[contenteditable],[data-look-report],' +\n\
     '[data-look=\"steps\"],[data-look=\"spec\"],[data-look=\"tip\"]';\n\
   const viewW = () => document.documentElement.clientWidth || innerWidth;\n\
   function seat(r) {\n\
@@ -138271,6 +137768,7 @@ window.FabTraffic = {\n\
     if (r.unwatch) r.unwatch();\n\
     clearTimeout(r.searchTimer);\n\
     r.searching = false;\n\
+    if (!r.sending) r.status = '';\n\
     r.reportText = '';\n\
     if (r.untouch) r.untouch();\n\
     r.untouch = null;\n\
@@ -138412,6 +137910,9 @@ window.FabTraffic = {\n\
  \n\
  \n\
   function stop(o = {}) {\n\
+ \n\
+    ++asking;\n\
+    wanted = '';\n\
     const r = run;\n\
     if (!r) return;\n\
     run = null;\n\
@@ -138456,7 +137957,7 @@ window.FabTraffic = {\n\
         try {\n\
           f = w.frames[k];\n\
           if (f.Look && f.Look !== window.Look && (typeof f.Look.active === 'function' ? f.Look.active() : !!f.document.querySelector('[data-look=\"dock\"]'))) {\n\
-            f.Look.stop({ keep: true, yielded: true });\n\
+            f.Look.stop({ keep: true });\n\
           }\n\
         } catch { continue; }\n\
         visit(f, depth + 1);\n\
@@ -138481,34 +137982,18 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
  \n\
     const layer = node('div', 'layer', 'position:absolute;left:0;top:0;width:100%;height:0;' +\n\
       'pointer-events:none;z-index:2147483000;');\n\
     const halo = node('div', 'halo', 'position:absolute;display:none;box-sizing:border-box;');\n\
- \n\
- \n\
- \n\
- \n\
 \n\
-\n\
-\n\
+ \n\
     const pulse = node('div', 'pulse', 'position:absolute;inset:-2px;border-radius:inherit;opacity:.6;' +\n\
       `box-shadow:0 0 0 4px ${tint(35)},0 0 14px 6px ${tint(30)};`);\n\
     const num = node('div', 'num', BADGE + 'position:absolute;display:none;box-shadow:0 1px 3px rgba(0,0,0,.35);');\n\
 \n\
+\n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -138540,7 +138025,7 @@ window.FabTraffic = {\n\
     const r = run = { steps: list, i: 0, layer, halo, pulse, num, dock, pointer: pointer(layer), anims: [], away: '',\n\
                       wait: o.wait >= 0 ? o.wait : FIND_WAIT, search: o.search >= 0 ? o.search : SEARCH_FOR, link: !!o.link, leave: '', did: new Set(),\n\
                       via: [], places: [], key: draftKey(list), typing: '', status: '', compact: !!o.folded, open: false,\n\
-                      look: o.look || '', lookSpec: o.look ? JSON.stringify(spec(list)) : '',\n\
+                      look: o.look || '', lookSpec: o.look ? JSON.stringify(spec(o.stored || list)) : '',\n\
                       source: o.source || null };\n\
 \n\
 \n\
@@ -138552,7 +138037,8 @@ window.FabTraffic = {\n\
 \n\
     const keys = (e) => {\n\
       if (e.key === 'Escape') {\n\
-        const open = r.dock.querySelector('[data-look=\"steps\"]');\n\
+        if (e.defaultPrevented) return;\n\
+        const open = r.dock.querySelector('[data-look=\"steps\"],[data-look=\"spec\"]');\n\
         return open ? open.remove() : stop();\n\
       }\n\
       if (r.steps.length < 2 || !r.nav || !/^Arrow(Left|Right)$/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;\n\
@@ -138609,6 +138095,7 @@ window.FabTraffic = {\n\
 \n\
     const pop = () => {\n\
       const now = placeNow();\n\
+      if (r.places[r.i] === now) return;\n\
       for (let k = r.i - 1; k >= 0; k--) if (r.places[k] === now) return step(k);\n\
     };\n\
 \n\
@@ -138660,11 +138147,10 @@ window.FabTraffic = {\n\
   async function copySpec(r, btn) {\n\
     const pre = btn.closest('[data-look=\"spec\"],[data-look-report]')?.querySelector('pre');\n\
     if (!pre) return;\n\
-    try {\n\
-      await navigator.clipboard.writeText(pre.textContent);\n\
+    if (await window.copy.text(pre.textContent)) {\n\
       btn.replaceChildren(icon('ph-check'));\n\
       setTimeout(() => { if (btn.isConnected) btn.replaceChildren(icon('ph-copy')); }, 1500);\n\
-    } catch {\n\
+    } else {\n\
       const range = document.createRange();\n\
       range.selectNodeContents(pre);\n\
       const sel = getSelection();\n\
@@ -138759,6 +138245,7 @@ window.FabTraffic = {\n\
     const token = r.token = {};\n\
     r.i = i;\n\
     r.open = false;\n\
+    r.onNext = !!document.activeElement?.closest?.('[data-look=\"dock\"] [data-go]');\n\
     clearStep(r);\n\
     const s = r.steps[i];\n\
  \n\
@@ -138813,6 +138300,7 @@ window.FabTraffic = {\n\
       log(`step ${i + 1} of ${n}: found after ${secs(sought)} s, ${s.at}`);\n\
     }\n\
     const hand = dockBody(r.dock, s, i, n, el, r.hidden, nav, r);\n\
+    if (r.onNext) r.dock.querySelector('[data-go=\"1\"]')?.focus({ preventScroll: true });\n\
     dispatchEvent(new CustomEvent('look:step', { detail: { i, n } }));\n\
     const lone = r.steps.length === 1 && !s.say && !s.miss;\n\
     r.dock.style.display = lone && el ? 'none' : '';\n\
@@ -138879,10 +138367,6 @@ window.FabTraffic = {\n\
       doc.addEventListener('click', onTap, true);\n\
       r.unbind = () => doc.removeEventListener('click', onTap, true);\n\
     } else {\n\
-\n\
-\n\
- \n\
-\n\
  \n\
 \n\
  \n\
@@ -139070,7 +138554,8 @@ window.FabTraffic = {\n\
         if (t.i + 1 < r.steps.length) { r.via[t.i + 1] = t; step(t.i + 1); }\n\
       }\n\
     }\n\
-    if (r.el && !r.el.isConnected) {\n\
+    if (r.el && !r.el.isConnected && !r.done && Date.now() - (r.lookedAt || 0) >= COVER_EVERY) {\n\
+      r.lookedAt = Date.now();\n\
       const again = find(r.steps[r.i].at);\n\
       if (again) { r.el = again; r.clips = clipsOf(again); }\n\
     }\n\
@@ -139155,16 +138640,15 @@ window.FabTraffic = {\n\
     const p = own(hash);\n\
     const at = Number(p.get(STOP));\n\
     const from = at >= 1 ? Math.floor(at) - 1 : 0;\n\
-\n\
-\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
+    const id = storedId(p);\n\
+    if (id) {\n\
       if (ancestorRunning()) { log('a kit in a window above this one is running a walkthrough; this one stands down'); return false; }\n\
-      const id = norm(p.get('look')), ask = ++asking;\n\
+      const ask = ++asking;\n\
       wanted = id;\n\
       resolveHash(hash).then(rec => {\n\
         if (ask !== asking) return;\n\
         wanted = '';\n\
-        start(rec.steps, { link: true, from, look: rec.look, source: rec.source });\n\
+        start(rec.steps, { link: true, from, look: rec.look, source: rec.source, stored: rec.stored });\n\
       });\n\
       return true;\n\
     }\n\
@@ -139207,10 +138691,8 @@ window.FabTraffic = {\n\
   let booted = false, wanted = '', later = 0;\n\
   const running = (hash) => {\n\
     const p = own(hash);\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
-      const id = norm(p.get('look'));\n\
-      return wanted === id || !!(run && run.look === id);\n\
-    }\n\
+    const id = storedId(p);\n\
+    if (id) return wanted === id || !!(run && run.look === id);\n\
     const steps = run && fromHash(hash);\n\
     return !!steps && JSON.stringify(spec(steps)) === JSON.stringify(spec(run.steps));\n\
   };\n\
@@ -141521,17 +141003,11 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
 \n\
  \n\
-\n\
-\n\
  \n\
-\n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -141539,16 +141015,22 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
  \n\
 \n\
  \n\
  \n\
 \n\
- \n\
 \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -141620,15 +141102,23 @@ window.FabTraffic = {\n\
   let diffAsked = null;\n\
   function needDiff() {\n\
     if (window.Diff) return Promise.resolve(window.Diff);\n\
-    if (diffAsked) return diffAsked;\n\
-    diffAsked = new Promise((done) => {\n\
+    return diffAsked ||= new Promise((done, fail) => {\n\
       const sc = document.createElement('script');\n\
       sc.src = DIFF_JS;\n\
       sc.onload = () => done(window.Diff);\n\
-      sc.onerror = () => done(null);\n\
+\n\
+      sc.onerror = () => { diffAsked = null; sc.remove(); fail(new Error('jsdiff did not load (' + DIFF_JS + ')')); };\n\
       document.head.append(sc);\n\
     });\n\
-    return diffAsked;\n\
+  }\n\
+\n\
+ \n\
+\n\
+  async function need(deck) {\n\
+    const load = (n, have) => (have || !window.gh ? null : window.gh.load(n));\n\
+    await Promise.all([needDiff(), load('kits/guide-render.js', window.GuideRender),\n\
+      load('kits/md-doc.js', window.mdDoc), deck && load('kits/swipe-deck.js', window.swipeDeck)]);\n\
+    await window.GuideRender.needMarked?.();\n\
   }\n\
 \n\
 \n\
@@ -141834,23 +141324,10 @@ window.FabTraffic = {\n\
     return events.map(({ kind, old, new: nw, oi, ni, at }) => ({ kind, old, new: nw, oi, ni, at }));\n\
   }\n\
 \n\
- \n\
 \n\
 \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
 \n\
  \n\
  \n\
@@ -142107,7 +141584,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
- \n\
   const PILL = 'absolute -top-2 z-10 flex items-center rounded-full border '\n\
              + 'border-base-300 bg-base-100/90 backdrop-blur text-[10px] '\n\
              + 'leading-none select-none';\n\
@@ -142247,33 +141723,27 @@ window.FabTraffic = {\n\
     return n;\n\
   };\n\
 \n\
- \n\
- \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-  let bodySize = null;\n\
-  let menuFor = null;\n\
-  let noteFor = null;\n\
-  let actionsFor = null;\n\
-  let signFor = null;\n\
  \n\
 \n\
-  function renderMd(md, o = {}) {\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  function renderMd(md, ctx, o = {}) {\n\
 \n\
 \n\
-    const box = el('div', window.GuideRender.bodyClass(o.size || bodySize) + ' min-w-0');\n\
+    const box = el('div', window.GuideRender.bodyClass(ctx.size) + ' min-w-0');\n\
     if (o.front) return fieldsInto(box, md);\n\
     box.innerHTML = window.GuideRender.render(String(md || ''), {}).html;\n\
+    return o.contain === false ? box : finish(box, ctx, o.which);\n\
+  }\n\
 \n\
- \n\
-    if (o.contain !== false) {\n\
-      if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(box, { wrap: true });\n\
-      dress(box, o.which);\n\
-    }\n\
-    return box;\n\
+  function finish(box, ctx, which) {\n\
+    window.mdDoc?.contain?.(box, { wrap: true });\n\
+    return dress(box, ctx, which);\n\
   }\n\
 \n\
  \n\
@@ -142288,26 +141758,22 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
 \n\
 \n\
-  let headsFor = null;\n\
+\n\
   const RANK_SIZE = { 1: '!text-[1.35em]', 2: '!text-[1.2em]', 3: '!text-[1.08em]', 4: '!text-[1em]', 5: '!text-[1em]', 6: '!text-[1em]' };\n\
   const RANK_WORD = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];\n\
   const loose = (s) => String(s || '').toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, '');\n\
-  function sectionFor(depth, title, which) {\n\
-    if (!headsFor) return null;\n\
-    const want = loose(title);\n\
-    return (headsFor[which === 'old' ? 'old' : 'new'] || []).find((s) => s.depth === depth && loose(s.title) === want) || null;\n\
-  }\n\
-  function dress(box, which = 'new') {\n\
+  function dress(box, ctx, which = 'new') {\n\
+    const heads = (ctx.heads && ctx.heads[which]) || [];\n\
     for (const h of box.querySelectorAll('h1,h2,h3,h4,h5,h6')) {\n\
       if (h.hasAttribute('data-md-rank')) continue;\n\
       const depth = Number(h.tagName[1]);\n\
       h.dataset.mdRank = String(depth);\n\
       h.classList.add(RANK_SIZE[depth]);\n\
-      const sec = sectionFor(depth, h.textContent, which);\n\
+      const title = loose(h.textContent);\n\
+      const sec = heads.find((x) => x.depth === depth && loose(x.title) === title);\n\
 \n\
  \n\
       const tools = el('span', 'md-head-tools not-prose inline-flex items-center gap-0.5 ml-1.5 align-middle font-normal');\n\
@@ -142318,23 +141784,16 @@ window.FabTraffic = {\n\
       tag.dataset.titleTip = tip;\n\
       tag.setAttribute('aria-label', tip);\n\
       tools.append(tag);\n\
-      if (sec && window.mdDoc && window.mdDoc.payload) {\n\
+      if (sec) {\n\
         const b = el('button', 'md-head-copy inline-flex items-center justify-center size-6 pointer-coarse:size-7 rounded-field '\n\
                              + 'text-base-content/35 hover:text-base-content/80 hover:bg-base-200 cursor-pointer transition-colors');\n\
         b.type = 'button';\n\
         b.dataset.titleTip = 'Copy this section (' + (which === 'old' ? 'before' : 'after') + ')';\n\
         b.setAttribute('aria-label', b.dataset.titleTip);\n\
         b.innerHTML = '<i class=\"ph ph-copy text-sm\"></i>';\n\
-        b.addEventListener('click', async (e) => {\n\
+        b.addEventListener('click', (e) => {\n\
           e.preventDefault(); e.stopPropagation();\n\
-          const text = window.mdDoc.payload(sec, headsFor.addr || {});\n\
-          const glyph = b.firstElementChild;\n\
-          try {\n\
-            if (window.io && window.io.copy) await window.io.copy(text);\n\
-            else await navigator.clipboard.writeText(text);\n\
-            glyph.className = 'ph ph-check text-sm text-success';\n\
-          } catch { glyph.className = 'ph ph-warning text-sm text-warning'; }\n\
-          setTimeout(() => { glyph.className = 'ph ph-copy text-sm'; }, 1400);\n\
+          copyText(window.mdDoc.payload(sec, ctx.doc.addr), b.firstElementChild);\n\
         });\n\
         tools.append(b);\n\
       }\n\
@@ -142354,12 +141813,11 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-  let docFor = null;\n\
+\n\
+\n\
   const lineOf = (text, off) => String(text || '').slice(0, off).split('\\n').length;\n\
-  function hunkHead(chg) {\n\
-    const d = docFor || {};\n\
+  function hunkHead(chg, ctx) {\n\
+    const d = ctx.doc || {};\n\
     const span = (side) => {\n\
       const body = chg[side] || '', r = chg[side + 'Range'];\n\
       const n = body ? body.split('\\n').length : 0;\n\
@@ -142369,18 +141827,15 @@ window.FabTraffic = {\n\
       return { at: after ? lineOf(d[side], d[side].slice(0, after).trimEnd().length) : 0, n: 0 };\n\
     };\n\
     const o = span('old'), w = span('new');\n\
-    const near = docFor ? headingAt(w.n ? w.at : o.at, w.n ? 'new' : 'old') : '';\n\
+\n\
+    const [line, which] = w.n ? [w.at, 'new'] : [o.at, 'old'];\n\
+    const sec = ((ctx.heads && ctx.heads[which]) || []).findLast((x) => x.startLine && x.startLine <= line);\n\
+    const near = sec ? '#'.repeat(sec.depth) + ' ' + sec.title : '';\n\
     const num = (x) => x.n === 1 ? String(x.at) : x.at + ',' + x.n;\n\
     return '@@ -' + num(o) + ' +' + num(w) + ' @@' + (near ? ' ' + near : '');\n\
   }\n\
-  function headingAt(line, which) {\n\
-    const secs = (headsFor && headsFor[which]) || [];\n\
-    let best = null;\n\
-    for (const sec of secs) if (sec.startLine && sec.startLine <= line) best = sec;\n\
-    return best ? '#'.repeat(best.depth) + ' ' + best.title : '';\n\
-  }\n\
-  function envelope(chg, i, total) {\n\
-    const a = (docFor && docFor.addr) || {};\n\
+  function envelope(chg, i, total, ctx) {\n\
+    const a = (ctx.doc && ctx.doc.addr) || {};\n\
     const path = a.path || 'document.md';\n\
     const where = a.repo ? a.repo + (a.ref ? '@' + a.ref : '') + ':' + path : path;\n\
     const of = total > 1 ? `, change ${i + 1} of ${total}` : '';\n\
@@ -142392,7 +141847,7 @@ window.FabTraffic = {\n\
       '```diff',\n\
       `--- a/${path}${a.base ? '\\t' + a.base : ''}`,\n\
       `+++ b/${path}${a.ref ? '\\t' + a.ref : ''}`,\n\
-      hunkHead(chg),\n\
+      hunkHead(chg, ctx),\n\
       ...lines(chg.old || '', '-'),\n\
       ...lines(chg.new || '', '+'),\n\
       '```',\n\
@@ -142400,26 +141855,25 @@ window.FabTraffic = {\n\
       'To propose another version, send this block back with its + lines rewritten.',\n\
     ].join('\\n');\n\
   }\n\
-  async function copyText(text, glyph, idle) {\n\
-    try {\n\
-      if (window.io && window.io.copy) await window.io.copy(text);\n\
-      else await navigator.clipboard.writeText(text);\n\
-      if (glyph) glyph.className = 'ph ph-check text-success';\n\
-    } catch { if (glyph) glyph.className = 'ph ph-warning text-warning'; }\n\
-    if (glyph) setTimeout(() => { glyph.className = idle; }, 1400);\n\
+ \n\
+  async function copyText(text, glyph) {\n\
+    const ok = await window.copy.text(text);\n\
+    if (glyph) {\n\
+      const idle = glyph.dataset.idle ||= glyph.className;\n\
+      glyph.className = 'ph text-sm ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
+      setTimeout(() => { glyph.className = idle; }, 1400);\n\
+    }\n\
+    return ok;\n\
   }\n\
 \n\
 \n\
 \n\
  \n\
-\n\
-\n\
-  const inlineView = (chg) => {\n\
-    const box = renderMd(chg.new, { contain: false, size: chg.size, front: isFront(chg, 'new') });\n\
+  const inlineView = (chg, ctx) => {\n\
+    const box = renderMd(chg.new, ctx, { contain: false, front: isFront(chg, 'new') });\n\
     if (chg.kind !== 'added') try { mark(box, runs(textOf(chg.old, isFront(chg, 'old')), box.textContent)); }\n\
     catch {   }\n\
-    if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(box, { wrap: true });\n\
-    return dress(box, 'new');\n\
+    return finish(box, ctx);\n\
   };\n\
 \n\
 \n\
@@ -142488,8 +141942,8 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
-  const goneView = (c) => {\n\
-    const box = renderMd(c.old, { size: c.size, front: isFront(c, 'old'), which: 'old' });\n\
+  const goneView = (c, ctx) => {\n\
+    const box = renderMd(c.old, ctx, { front: isFront(c, 'old'), which: 'old' });\n\
     box.classList.add('bg-error/20', 'rounded-[3px]');\n\
     return box;\n\
   };\n\
@@ -142514,8 +141968,8 @@ window.FabTraffic = {\n\
   const VIEWS = {\n\
     inline: inlineView,\n\
     gone: goneView,\n\
-    new: (c) => renderMd(c.new, { size: c.size, front: isFront(c, 'new') }),\n\
-    old: (c) => renderMd(c.old, { size: c.size, front: isFront(c, 'old'), which: 'old' }),\n\
+    new: (c, ctx) => renderMd(c.new, ctx, { front: isFront(c, 'new') }),\n\
+    old: (c, ctx) => renderMd(c.old, ctx, { front: isFront(c, 'old'), which: 'old' }),\n\
   };\n\
 \n\
  \n\
@@ -142525,12 +141979,8 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
  \n\
 \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -142547,7 +141997,7 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
-  function container(chg, i, total) {\n\
+  function container(chg, i, total, ctx) {\n\
     const box = el('section', 'md-diff-change relative grid grid-cols-[minmax(0,1fr)] '\n\
                             + 'rounded-[4px] px-2 -mx-2 py-1 transition-colors duration-200');\n\
     box.dataset.mdDiffChange = String(i);\n\
@@ -142557,13 +142007,8 @@ window.FabTraffic = {\n\
     const front = frontDrawn(chg);\n\
     if (front) box.classList.add('mt-2');\n\
 \n\
- \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
     const modes = chg.kind === 'added' ? ['inline']\n\
                 : chg.kind === 'removed' ? ['gone']\n\
                 : ['old', 'inline', 'new'];\n\
@@ -142680,14 +142125,18 @@ window.FabTraffic = {\n\
     more.innerHTML = '<i class=\"ph ph-dots-three\"></i>';\n\
     more.addEventListener('click', async (ev) => {\n\
       ev.stopPropagation();\n\
+      const copy = (text) => copyText(text).then((ok) => (ok ? 'Copied' : 'Copy failed'));\n\
+      const diff = envelope(chg, i, total, ctx);\n\
       const items = [\n\
-        { icon: 'ph-git-diff', label: 'Copy change as diff', run: () => { copyText(envelope(chg, i, total)); return 'Copied'; } },\n\
-        ...(chg.new ? [{ icon: 'ph-copy', label: 'Copy new text', run: () => { copyText(chg.new); return 'Copied'; } }] : []),\n\
+        { icon: 'ph-git-diff', label: 'Copy change as diff', run: () => copy(diff) },\n\
+        ...(chg.new ? [{ icon: 'ph-copy', label: 'Copy new text', run: () => copy(chg.new) }] : []),\n\
       ];\n\
-      if (!window.rowMenu && window.gh) await window.gh.load('kits/row-menu.js').catch(() => {});\n\
+      if (!window.rowMenu && window.gh) {\n\
+        await window.gh.load('kits/row-menu.js').catch((e) => window.__note?.(e, { where: 'A change\\'s menu', why: 'the diff is copied without it' }));\n\
+      }\n\
       const r = more.getBoundingClientRect();\n\
       if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, items });\n\
-      else copyText(envelope(chg, i, total));\n\
+      else copyText(diff, more.firstElementChild);\n\
     });\n\
     box.append(more);\n\
 \n\
@@ -142699,9 +142148,9 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-    const said = noteFor ? noteFor(chg, i) : null;\n\
-    const acts = actionsFor ? (actionsFor(chg, i) || []) : [];\n\
-    const signed = signFor ? signFor(chg, i) : null;\n\
+    const said = ctx.note ? ctx.note(chg, i) : null;\n\
+    const acts = (ctx.actions && ctx.actions(chg, i)) || [];\n\
+    const signed = ctx.sign ? ctx.sign(chg, i) : null;\n\
     let note = null, bar = null, sign = null;\n\
     if (said || acts.length || signed) box.classList.add('group/chg');\n\
     if (said) {\n\
@@ -142772,20 +142221,7 @@ window.FabTraffic = {\n\
     let live = false;\n\
     const mine = () => live && box.dispatchEvent(\n\
       new CustomEvent('md-diff:here', { bubbles: true, detail: { at: i } }));\n\
- \n\
-\n\
-\n\
-    idx.onclick = (ev) => {\n\
-      live = true; mine();\n\
-      const items = menuFor ? menuFor(chg, i) : null;\n\
-      if (items && items.length && window.rowMenu) {\n\
-        ev.stopPropagation();\n\
-        const r = idx.getBoundingClientRect();\n\
-        window.rowMenu.open({ x: r.left, y: r.bottom + 4, items });\n\
-      }\n\
-    };\n\
- \n\
-\n\
+    idx.onclick = () => { live = true; mine(); };\n\
 \n\
 \n\
     box.addEventListener('pointerdown', () => { live = true; mine(); });\n\
@@ -142824,7 +142260,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
       deck = window.swipeDeck.core(modes.length, (n, slide) => {\n\
-        slide.append(VIEWS[modes[n]](chg));\n\
+        slide.append(VIEWS[modes[n]](chg, ctx));\n\
       }, { slideScroll: false, innerClass: 'w-full', slideClass: '',\n\
 \n\
  \n\
@@ -142839,25 +142275,8 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
  \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
  \n\
 \n\
@@ -142947,12 +142366,9 @@ window.FabTraffic = {\n\
       for (const [which, md] of cols) {\n\
         const col = el('div', 'min-w-0 rounded-[3px] px-1.5 py-1 ring-1 '\n\
                             + (which === 'old' ? RING.old : RING.new));\n\
-        const body = renderMd(md, { contain: false, size: chg.size, front: isFront(chg, which) });\n\
- \n\
- \n\
+        const body = renderMd(md, ctx, { contain: false, front: isFront(chg, which) });\n\
         if (pair) { try { mark(body, pair, which); } catch {   } }\n\
-        if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(body, { wrap: true });\n\
-        dress(body, which);\n\
+        finish(body, ctx, which);\n\
  \n\
  \n\
         col.append(el('div', 'text-[10px] leading-none opacity-40 pb-1 text-right', which), body);\n\
@@ -142999,27 +142415,21 @@ window.FabTraffic = {\n\
 \n\
 \n\
   async function render(host, oldMd, newMd, opts = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.swipeDeck) await load('kits/swipe-deck.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
+    await need(true);\n\
+    const doc = { old: String(oldMd || ''), new: String(newMd || ''), addr: opts.addr || {} };\n\
+    const { split: cut } = window.mdDoc || {};\n\
+    const ctx = { size: opts.size, note: opts.note, actions: opts.actions, sign: opts.sign, doc,\n\
+                  heads: cut && !opts.rows ? { new: cut(doc.new), old: cut(doc.old) } : null };\n\
 \n\
-    bodySize = opts.size || null;\n\
-    menuFor = typeof opts.menu === 'function' ? opts.menu : null;\n\
-    noteFor = typeof opts.note === 'function' ? opts.note : null;\n\
-    actionsFor = typeof opts.actions === 'function' ? opts.actions : null;\n\
-    signFor = typeof opts.sign === 'function' ? opts.sign : null;\n\
-    headsFor = window.mdDoc && window.mdDoc.split && !opts.rows\n\
-      ? { new: window.mdDoc.split(String(newMd || '')), old: window.mdDoc.split(String(oldMd || '')), addr: opts.addr || {} }\n\
-      : null;\n\
+    host.__mdDiffOff?.abort();\n\
+    host.__mdDiffOff = new window.AbortController();\n\
+    const { signal } = host.__mdDiffOff;\n\
  \n\
 \n\
     const split = opts.rows ? { rows: true } : {};\n\
-    const seq = opts.group ? groups(oldMd, newMd, split).map((s) => (Array.isArray(s) ? merged(s) : s)) : align(oldMd, newMd, split);\n\
+    const seq = opts.group ? groups(doc.old, doc.new, split).map((s) => (Array.isArray(s) ? merged(s, doc.old, doc.new) : s))\n\
+      : align(doc.old, doc.new, split);\n\
     const changed = seq.filter((s) => s.kind !== 'same');\n\
-    docFor = { old: String(oldMd || ''), new: String(newMd || ''), addr: opts.addr || {} };\n\
 \n\
  \n\
     { let o = 0, w = 0;\n\
@@ -143032,12 +142442,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -143069,20 +142473,10 @@ window.FabTraffic = {\n\
 \n\
  \n\
     const controls = el('div', 'flex items-center gap-2 text-[11px] leading-none select-none');\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
+ \n\
     const where = el('span', 'opacity-40 tabular-nums text-right shrink-0');\n\
  \n\
  \n\
@@ -143099,14 +142493,7 @@ window.FabTraffic = {\n\
     });\n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
-\n\
     const step = el('button', 'btn btn-ghost btn-xs btn-circle shrink-0 -ml-1');\n\
     step.innerHTML = '<i class=\"ph ph-arrow-down text-sm\"></i>';\n\
     step.dataset.titleTip = 'Next change';\n\
@@ -143114,7 +142501,7 @@ window.FabTraffic = {\n\
     step.addEventListener('click', () => goto(ci + 1));\n\
     if (changed.length) controls.append(step);\n\
     if (changed.length) where.style.minWidth = (String(changed.length).length * 2 + 3) + 'ch';\n\
-    if (opts.readout !== false) controls.append(where);\n\
+    controls.append(where);\n\
 \n\
  \n\
  \n\
@@ -143123,9 +142510,6 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -143135,12 +142519,13 @@ window.FabTraffic = {\n\
     spot.dataset.titleTip = 'Highlight every change';\n\
     spot.setAttribute('aria-label', 'Highlight every change');\n\
     spot.setAttribute('aria-pressed', 'false');\n\
-    const relight = () => {\n\
-      for (const b of boxes) b.el.classList.toggle(SEL, lit || boxes.indexOf(b) === ci);\n\
+    const paintSelection = () => boxes.forEach((b, n) => b.el.classList.toggle(SEL, lit || n === ci));\n\
+    spot.addEventListener('click', () => {\n\
+      lit = !lit;\n\
+      paintSelection();\n\
       spot.classList.toggle('btn-active', lit);\n\
       spot.setAttribute('aria-pressed', String(lit));\n\
-    };\n\
-    spot.addEventListener('click', () => { lit = !lit; relight(); });\n\
+    });\n\
     if (changed.length) controls.append(spot);\n\
     controls.append(lay);\n\
 \n\
@@ -143148,30 +142533,18 @@ window.FabTraffic = {\n\
  \n\
 \n\
     const movers = [];\n\
-    const onMove = (cb) => { movers.push(cb); cb(position()); return () => {}; };\n\
+    const onMove = (cb) => { movers.push(cb); cb(position()); };\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
-\n\
 \n\
     if (changed.length && opts.controls) {\n\
       opts.controls.append(controls);\n\
     } else if (changed.length && opts.strip !== false) {\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -143194,13 +142567,13 @@ window.FabTraffic = {\n\
       band.append(node);\n\
     };\n\
     for (const s of seq) {\n\
-      if (s.kind === 'same') { put(renderMd(s.new, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
-      const c = container(s, boxes.length, changed.length);\n\
+      if (s.kind === 'same') { put(renderMd(s.new, ctx, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
+      const c = container(s, boxes.length, changed.length, ctx);\n\
       boxes.push(c);\n\
       put(c.el, frontDrawn(s));\n\
     }\n\
 \n\
-    let layout = opts.layout === 'side' ? 'side' : 'swipe';\n\
+    let layout;\n\
     const setLayout = (k) => {\n\
       layout = k;\n\
       layBtns.forEach((b) => {\n\
@@ -143237,9 +142610,9 @@ window.FabTraffic = {\n\
  \n\
     const SEL = 'bg-[color-mix(in_oklab,var(--color-warning)_8%,transparent)]';\n\
     let ci = -1;\n\
-    const mark = () => {\n\
+    const showSelection = () => {\n\
+      paintSelection();\n\
       boxes.forEach((b, n) => {\n\
-        b.el.classList.toggle(SEL, lit || n === ci);\n\
 \n\
  \n\
 \n\
@@ -143253,29 +142626,14 @@ window.FabTraffic = {\n\
     };\n\
     host.addEventListener('md-diff:here', (e) => {\n\
       const at = e.detail && e.detail.at;\n\
-      if (typeof at === 'number' && at !== ci) { ci = at; mark(); }\n\
-    });\n\
+      if (typeof at === 'number' && at !== ci) { ci = at; showSelection(); }\n\
+    }, { signal });\n\
     const goto = (i) => {\n\
       if (!boxes.length) return;\n\
       ci = (i + boxes.length) % boxes.length;\n\
-      mark();\n\
+      showSelection();\n\
       boxes[ci].el.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\
     };\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-    host.addEventListener('md-diff:jump', (e) => {\n\
-      const d = (e.detail && e.detail.d) || 1;\n\
-      goto(ci + (d < 0 ? -1 : 1));\n\
-    });\n\
 \n\
  \n\
 \n\
@@ -143289,37 +142647,13 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
       if (!host.contains(e.target)) return;\n\
       if (e.target.closest('.md-diff-change') || controls.contains(e.target)) return;\n\
       ci = -1;\n\
-      mark();\n\
+      showSelection();\n\
     };\n\
-    document.addEventListener('pointerdown', away, true);\n\
+    document.addEventListener('pointerdown', away, { capture: true, signal });\n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
  \n\
  \n\
 \n\
@@ -143369,10 +142703,10 @@ window.FabTraffic = {\n\
       e.stopPropagation();\n\
       boxes[ci].step(d);\n\
     };\n\
-    document.addEventListener('keydown', keys, true);\n\
+    document.addEventListener('keydown', keys, { capture: true, signal });\n\
 \n\
-    setLayout(layout);\n\
-    mark();\n\
+    setLayout('swipe');\n\
+    showSelection();\n\
 \n\
     return { count: changed.length, goto, next: () => goto(ci + 1), prev: () => goto(ci - 1),\n\
              controls, onMove, get position() { return position(); },\n\
@@ -143384,19 +142718,10 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
-  async function inline(oldMd, newMd, o = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-    const before = bodySize, heads = headsFor, doc = docFor;\n\
-    docFor = null;\n\
-    bodySize = o.size || null;\n\
+  async function inline(oldMd, newMd) {\n\
+    await need();\n\
 \n\
-    headsFor = null;\n\
-    try { return inlineView({ old: String(oldMd || ''), new: String(newMd || '') }); }\n\
-    finally { bodySize = before; headsFor = heads; docFor = doc; }\n\
+    return inlineView({ old: String(oldMd || ''), new: String(newMd || '') }, {});\n\
   }\n\
 \n\
 \n\
@@ -143407,30 +142732,15 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
-  async function one(oldMd, newMd, o = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-    if (!window.GuideRender) await load('kits/guide-render.js');\n\
-    if (!window.swipeDeck) await load('kits/swipe-deck.js');\n\
-    if (!window.mdDoc) await load('kits/md-doc.js');\n\
-    if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-    const held = [menuFor, noteFor, actionsFor, signFor, docFor];\n\
-    docFor = null;\n\
- \n\
- \n\
-\n\
-    headsFor = null;\n\
-    menuFor = noteFor = actionsFor = signFor = null;\n\
-    try {\n\
-      const c = container({ kind: 'changed', old: String(oldMd || ''), new: String(newMd || ''),\n\
-                            size: o.size || null }, 0, 1);\n\
-      c.build('swipe');\n\
-      c.el.querySelector('.md-diff-idx')?.classList.add('hidden');\n\
+  async function one(oldMd, newMd) {\n\
+    await need(true);\n\
+    const c = container({ kind: 'changed', old: String(oldMd || ''), new: String(newMd || '') }, 0, 1, {});\n\
+    c.build('swipe');\n\
+    c.el.querySelector('.md-diff-idx').classList.add('hidden');\n\
 \n\
  \n\
-      c.el.__mdDiff = c;\n\
-      return c.el;\n\
-    } finally { [menuFor, noteFor, actionsFor, signFor, docFor] = held; }\n\
+    c.el.__mdDiff = c;\n\
+    return c.el;\n\
   }\n\
 \n\
 \n\
@@ -143517,14 +142827,8 @@ window.FabTraffic = {\n\
   };\n\
 \n\
   async function redline(host, oldMd, newMd, opts = {}) {\n\
-    if (!window.Diff) await needDiff();\n\
-    let html = typeof opts.html === 'function' ? opts.html : null;\n\
-    if (!html) {\n\
-      const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
-      if (!window.GuideRender) await load('kits/guide-render.js');\n\
-      if (window.GuideRender && window.GuideRender.needMarked) await window.GuideRender.needMarked();\n\
-      html = (md) => window.GuideRender.render(md, {}).html;\n\
-    }\n\
+    const html = opts.html || ((md) => window.GuideRender.render(md, {}).html);\n\
+    await (opts.html ? needDiff() : need());\n\
     const doc = host.ownerDocument || document;\n\
     const view = doc.defaultView || window;\n\
  \n\
@@ -143711,7 +143015,7 @@ window.FabTraffic = {\n\
 \n\
     const first = host.firstElementChild;\n\
     if (first && first.dataset.mdRedline && first.tagName === 'DIV') first.classList.add('[&>:first-child]:mt-0!');\n\
-    if (window.mdDoc && window.mdDoc.contain) window.mdDoc.contain(host);\n\
+    window.mdDoc?.contain?.(host);\n\
 \n\
 \n\
  \n\
@@ -143889,16 +143193,22 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-  const merged = (g) => {\n\
+ \n\
+  const merged = (g, a, b) => {\n\
     if (g.length === 1) return g[0];\n\
     const olds = g.filter((e) => e.oldRange).sort((x, y) => x.oldRange.start - y.oldRange.start);\n\
     const news = g.filter((e) => e.newRange);\n\
+    const stretch = (side, list, whole) => {\n\
+      if (!list.length) return { [side]: '' };\n\
+      const { start } = list[0][side + 'Range'], last = list[list.length - 1][side + 'Range'];\n\
+      return { [side]: whole.slice(start, last.end).replace(/\\s+$/, ''), [side + 'Range']: { ...last, start } };\n\
+    };\n\
 \n\
 \n\
     const front = { old: !!olds.length && olds.every((e) => isFront(e, 'old')),\n\
                     new: !!news.length && news.every((e) => isFront(e, 'new')) };\n\
     return { kind: !olds.length ? 'added' : !news.length ? 'removed' : 'changed',\n\
-             old: olds.map((e) => e.old).join('\\n\\n'), new: news.map((e) => e.new).join('\\n\\n'), entries: g,\n\
+             ...stretch('old', olds, a), ...stretch('new', news, b), entries: g,\n\
              ...(front.old || front.new ? { front } : {}) };\n\
   };\n\
 \n\
@@ -143949,6 +143259,9 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
+\n\
 \n\
 \n\
 \n\
@@ -143962,14 +143275,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -143983,10 +143288,16 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
  \n\
@@ -144074,7 +143385,8 @@ window.FabTraffic = {\n\
         } catch (e) {   }\n\
         done(window.Prism);\n\
       };\n\
-      sc.onerror = () => done(null);\n\
+ \n\
+      sc.onerror = () => { prismAsked = null; sc.remove(); done(null); };\n\
       document.head.append(sc);\n\
     });\n\
     return prismAsked;\n\
@@ -144135,12 +143447,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -144189,10 +143496,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-\n\
- \n\
-  const CONTAIN_OPTS = (o) => ({ wrap: o.wrap });\n\
-\n\
   function contain(root, o = {}) {\n\
     if (!root) return root;\n\
     for (const t of root.querySelectorAll('table')) {\n\
@@ -144371,13 +143674,14 @@ window.FabTraffic = {\n\
     const relative = [...root.querySelectorAll('a[href]')]\n\
       .some((a) => !/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(a.getAttribute('href')));\n\
     if (!relative) return 0;\n\
-    let paths, folders;\n\
-    try {\n\
-      const gh = new window.GH({ token: window.TOKEN, repo, ref });\n\
-      const res = await gh.req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
-      paths = new Set((res.tree || []).map((t) => t.path));\n\
-      folders = new Set((res.tree || []).filter((t) => t.type === 'tree').map((t) => t.path));\n\
-    } catch { return 0; }\n\
+    const read = () => new window.GH({ token: window.TOKEN, repo, ref }).req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
+    const kept = (e) => window.__note?.(e, { where: 'kits/md-doc.js', why: 'Links to files the list of ' + repo + ' did not show stay as written' });\n\
+    let tree;\n\
+    try { tree = await (window.__job ? window.__job('Document: find its links', { cause: 'arrival' }, read) : read()); }\n\
+    catch (e) { kept(e); return 0; }\n\
+    if (tree.truncated) kept(new Error('GitHub cut the list of files short'));\n\
+    const paths = new Set(tree.tree.map((t) => t.path));\n\
+    const folders = new Set(tree.tree.filter((t) => t.type === 'tree').map((t) => t.path));\n\
     if (!root.isConnected) return 0;\n\
     const at = (p) => repo + '@' + ref + ':' + p;\n\
     linkRepoFiles(root, {\n\
@@ -144399,10 +143703,12 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
+ \n\
   const slugify = (s) => String(s || '').trim().toLowerCase()\n\
-    .replace(/[^\\w\\- ]+/g, '').replace(/\\s+/g, '-');\n\
+    .replace(/[^\\p{L}\\p{N}\\s_-]/gu, '').replace(/\\s/g, '-');\n\
+\n\
+  const plain = (toks) => toks.map((t) => (t.type === 'html' ? '' : t.tokens ? plain(t.tokens) : t.text || '')).join('');\n\
 \n\
  \n\
  \n\
@@ -144430,7 +143736,7 @@ window.FabTraffic = {\n\
       const start = i >= 0 ? i : at;\n\
       if (i >= 0) at = i + raw.length;\n\
       else at = at + raw.length;\n\
-      if (t.type === 'heading') out.push({ depth: t.depth, title: String(t.text || '').trim(), start });\n\
+      if (t.type === 'heading') out.push({ depth: t.depth, title: String(t.text || '').trim(), slug: slugify(plain(t.tokens || [t])), start });\n\
     }\n\
     return out;\n\
   }\n\
@@ -144454,6 +143760,14 @@ window.FabTraffic = {\n\
     const heads = headings(src);\n\
     if (!heads.length) return [];\n\
     const lineAt = lineIndex(src);\n\
+ \n\
+    const used = new Map();\n\
+    const once = (slug) => {\n\
+      let out = slug;\n\
+      while (used.has(out)) { used.set(slug, used.get(slug) + 1); out = slug + '-' + used.get(slug); }\n\
+      used.set(out, 0);\n\
+      return out;\n\
+    };\n\
     return heads.map((h, k) => {\n\
  \n\
  \n\
@@ -144468,7 +143782,7 @@ window.FabTraffic = {\n\
         index: k,\n\
         depth: h.depth,\n\
         title: h.title,\n\
-        slug: slugify(h.title),\n\
+        slug: once(h.slug),\n\
         raw,\n\
         start: h.start,\n\
         end: h.start + raw.length,\n\
@@ -144518,14 +143832,13 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
-\n\
 \n\
  \n\
  \n\
 \n\
  \n\
   const FRONTMATTER = /^---[ \\t]*\\r?\\n([A-Za-z0-9_.-]+:[\\s\\S]*?)\\r?\\n---[ \\t]*(?:\\r?\\n|$)/;\n\
+  const withoutFront = (source) => String(source ?? '').replace(FRONTMATTER, '');\n\
  \n\
   const fenced = (source) => String(source ?? '').replace(FRONTMATTER, (_, yaml) => '```\\n' + yaml + '\\n```\\n');\n\
   const markYaml = (box, src) => {\n\
@@ -144544,36 +143857,17 @@ window.FabTraffic = {\n\
     const bare = o.proseClass === '' || o.proseClass === null;\n\
     const box = el('div', { class: bare ? null : (o.proseClass || PROSE), html: out });\n\
     markYaml(box, source);\n\
-    contain(box, CONTAIN_OPTS(o));\n\
+    contain(box, o);\n\
     return bare ? box.innerHTML : box.outerHTML;\n\
   }\n\
 \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
   const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
-  if (!window.io && ghRef) ghRef.load('kits/io.js').catch(() => {});\n\
-\n\
+ \n\
 \n\
 \n\
  \n\
  \n\
   if (!window.srcDoc && ghRef) ghRef.load('kits/src-doc.js').catch(() => {});\n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
 \n\
 \n\
  \n\
@@ -144594,13 +143888,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -144686,12 +143973,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -144761,8 +144042,6 @@ window.FabTraffic = {\n\
   }\n\
 \n\
 \n\
- \n\
- \n\
 \n\
   const TOOL = 'md-sec-tool inline-flex items-center justify-center size-7 pointer-coarse:size-8 '\n\
              + 'rounded-field text-base-content/40 hover:text-base-content/80 hover:bg-base-200 '\n\
@@ -144811,20 +144090,18 @@ window.FabTraffic = {\n\
       pen.dataset.mdPinned = '';\n\
     }\n\
     tool('copy', 'ph-copy', 'Copy this section', async (b) => {\n\
-      const text = payload(sec, addr);\n\
-      const ok = await copyText(text);\n\
+      const ok = await window.copy.text(payload(sec, addr));\n\
       flash(b, ok ? 'ph-check' : 'ph-warning', ok ? 'text-success' : 'text-warning');\n\
-      if (ok && typeof o.onCopy === 'function') o.onCopy(text, sec);\n\
     });\n\
     if (window.Annotate && window.Annotate.noteSection) {\n\
       tool('note', 'ph-note-pencil', 'Note this section', (b) => {\n\
 \n\
+ \n\
 \n\
 \n\
- \n\
- \n\
+\n\
         try {\n\
-          if (!window.Annotate.enabled) window.Annotate.enable({ doc: headEl.ownerDocument });\n\
+          if (!window.Annotate.enabled || window.Annotate.parked) window.Annotate.enable({ doc: headEl.ownerDocument });\n\
           if (!window.Annotate.noteSection(headEl)) flash(b, 'ph-warning', 'text-warning');\n\
         } catch { flash(b, 'ph-warning', 'text-warning'); }\n\
       });\n\
@@ -144849,10 +144126,12 @@ window.FabTraffic = {\n\
   function enhance(box, source, o = {}) {\n\
     if (!box) return { box: null, sections: [] };\n\
     const src = String(source ?? '');\n\
-    contain(box, CONTAIN_OPTS(o));\n\
+    contain(box, o);\n\
+    const full = String(o.full ?? o.edit?.full ?? src);\n\
+    const above = full.endsWith(src) ? full.slice(0, full.length - src.length).split('\\n').length - 1 : 0;\n\
     let sections = [];\n\
     if (o.sections !== false) {\n\
-      sections = split(src);\n\
+      sections = split(src).map((x) => ({ ...x, startLine: x.startLine + above, endLine: x.endLine + above }));\n\
 \n\
 \n\
  \n\
@@ -144865,13 +144144,11 @@ window.FabTraffic = {\n\
         if (heads[i].hasAttribute('data-md-section')) continue;\n\
         heads[i].setAttribute('data-md-section', String(i));\n\
         heads[i].id = heads[i].id || sec.slug;\n\
-        if (o.copy !== false) heads[i].append(sectionControl(sec, heads[i], o));\n\
+        heads[i].append(sectionControl(sec, heads[i], o));\n\
       }\n\
     }\n\
  \n\
 \n\
-\n\
- \n\
     declare(box, { addr: o.addr || {}, sections, source: src });\n\
     return { box, sections };\n\
   }\n\
@@ -144890,8 +144167,6 @@ window.FabTraffic = {\n\
     markYaml(box, source);\n\
  \n\
  \n\
- \n\
-\n\
  \n\
 \n\
  \n\
@@ -144979,7 +144254,7 @@ window.FabTraffic = {\n\
   }\n\
 \n\
   window.mdDoc = {\n\
-    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef,\n\
+    KIND, split, reference, payload, html, render, enhance, contain, declare, declaredIn, locate, sourceRef, withoutFront,\n\
                    linkRepoFiles, linkInRepo, repoPath, chain, children, stats, headOf, _slugify: slugify };\n\
 })();\n\
 ",
@@ -145033,7 +144308,6 @@ window.FabTraffic = {\n\
   const VARIANTS = window.mdEditVariants;\n\
   if (VARIANTS.studio) return;\n\
 \n\
-  const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
 \n\
   const el = (tag, attrs = {}, ...kids) => {\n\
     const n = document.createElement(tag);\n\
@@ -145278,7 +144552,6 @@ window.FabTraffic = {\n\
     };\n\
  \n\
  \n\
-\n\
 \n\
  \n\
     const fabWas = bd.style.getPropertyValue('--fab-bottom');\n\
@@ -145769,8 +145042,9 @@ window.FabTraffic = {\n\
     }\n\
 \n\
     function buildSheet() {\n\
-      cancelBtn = el('button', { type: 'button', class: 'btn btn-ghost px-2.5', 'data-md-edit-cancel': '',\n\
-                                 'aria-label': 'Cancel', 'data-title-tip': 'Cancel' }, icon('ph-x', 'text-xl'));\n\
+\n\
+      cancelBtn = el('button', { type: 'button', class: 'btn btn-ghost px-2.5', 'data-md-edit-cancel': '' },\n\
+        icon('ph-x', 'text-xl'), el('span', { class: 'sr-only' }, 'Cancel'));\n\
       publishBtn = el('button', { type: 'button', class: 'btn btn-primary px-4', 'data-md-edit-publish': '' }, 'Publish');\n\
       const where = [String(api.addr.path || '').split('/').pop(), api.addr.ref].filter(Boolean).join(' · ');\n\
       whereEl = where ? el('div', { class: 'truncate font-mono text-xs leading-tight text-base-content/60', text: where }) : null;\n\
@@ -146205,9 +145479,6 @@ window.FabTraffic = {\n\
  \n\
   const SHA_REF = /^[0-9a-f]{7,40}$/i;\n\
   const editableRef = (ref) => !!ref && !SHA_REF.test(ref);\n\
-  const slugify = (s) => (window.mdDoc && window.mdDoc._slugify)\n\
-    ? window.mdDoc._slugify(s)\n\
-    : String(s || '').trim().toLowerCase().replace(/[^\\w\\- ]+/g, '').replace(/\\s+/g, '-');\n\
   const token = () => {\n\
     try { return (window.ghAuth && window.ghAuth.resolve && window.ghAuth.resolve()) || ''; }\n\
     catch { return ''; }\n\
@@ -146233,8 +145504,11 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
+\n\
+  const lf = (s) => String(s ?? '').replace(/\\r\\n/g, '\\n');\n\
+  const asIn = (file, s) => /\\r\\n/.test(file) ? lf(s).replace(/\\n/g, '\\r\\n') : s;\n\
   function splice(text, a, b, next) {\n\
-    const n = String(next ?? '').replace(/\\s+$/, '');\n\
+    const n = asIn(text, String(next ?? '').replace(/\\s+$/, ''));\n\
     if (!n) return text.slice(0, a) + text.slice(b).replace(/^\\s+/, '');\n\
     return text.slice(0, a) + n + text.slice(b);\n\
   }\n\
@@ -146242,12 +145516,14 @@ window.FabTraffic = {\n\
   const place = (full, at, sec, next) => splice(full, at + sec.start, at + sec.end, next);\n\
 \n\
 \n\
- \n\
+\n\
   function rebase(current, sec, next) {\n\
-    const raw = sec.raw;\n\
-    const i = current.indexOf(raw);\n\
-    if (i < 0) return { conflict: 'changed' };\n\
-    if (current.indexOf(raw, i + 1) >= 0) return { conflict: 'ambiguous' };\n\
+    const raw = asIn(current, sec.raw), at = [];\n\
+    for (let i = current.indexOf(raw); i >= 0; i = current.indexOf(raw, i + 1)) {\n\
+      if ((!i || current[i - 1] === '\\n') && /^[ \\t]*(?:\\r?\\n|$)/.test(current.slice(i + raw.length))) at.push(i);\n\
+    }\n\
+    if (at.length !== 1) return { conflict: at.length ? 'ambiguous' : 'changed' };\n\
+    const [i] = at;\n\
     return { text: splice(current, i, i + raw.length, next) };\n\
   }\n\
 \n\
@@ -146268,10 +145544,10 @@ window.FabTraffic = {\n\
  \n\
   function addedLines(before, next) {\n\
     const pool = new Map();\n\
-    for (const l of String(before ?? '').split('\\n')) pool.set(l, (pool.get(l) || 0) + 1);\n\
+    for (const l of lf(before).split('\\n')) pool.set(l, (pool.get(l) || 0) + 1);\n\
     const out = [];\n\
     let fence = false;\n\
-    String(next ?? '').split('\\n').forEach((l, i) => {\n\
+    lf(next).split('\\n').forEach((l, i) => {\n\
       const isFence = /^\\s{0,3}(```|~~~)/.test(l);\n\
       const left = pool.get(l) || 0;\n\
       if (left) pool.set(l, left - 1);\n\
@@ -146305,8 +145581,9 @@ window.FabTraffic = {\n\
         out.push({ id: 'level', level: 'warn', at: [0],\n\
                    text: 'Heading level ' + '#'.repeat(was.depth) + ' becomes ' + '#'.repeat(now.depth) });\n\
       }\n\
-      const from = slugify(was.title), to = slugify(now.title);\n\
-      if (from !== to) {\n\
+      const slugOf = (t) => window.mdDoc.split(t)[0]?.slug || '';\n\
+      const from = sec.slug, to = slugOf(next);\n\
+      if (slugOf(before) !== to) {\n\
         out.push({ id: 'anchor', level: 'warn', slug: from, at: [0],\n\
                    text: 'Anchor #' + from + ' becomes #' + to });\n\
         const n = o.body ? countAnchor(o.body, from) : 0;\n\
@@ -146347,30 +145624,7 @@ window.FabTraffic = {\n\
  \n\
   const GEN_MARK = /(?<![a-z])generated(?![a-z])[^\\n]{0,200}?do not (?:hand[- ]?)?edit|do not (?:hand[- ]?)?edit[^\\n]{0,200}?(?<![a-z])generated(?![a-z])/i;\n\
 \n\
-  function parseCsv(text) {\n\
-    const rows = []; let row = [], cell = '', q = false;\n\
-    const s = String(text ?? '');\n\
-    for (let i = 0; i < s.length; i++) {\n\
-      const c = s[i];\n\
-      if (q) {\n\
-        if (c === '\"' && s[i + 1] === '\"') { cell += '\"'; i++; }\n\
-        else if (c === '\"') q = false;\n\
-        else cell += c;\n\
-      } else if (c === '\"') q = true;\n\
-      else if (c === ',') { row.push(cell); cell = ''; }\n\
-      else if (c === '\\n' || c === '\\r') {\n\
-        if (c === '\\r' && s[i + 1] === '\\n') i++;\n\
-        row.push(cell); cell = '';\n\
-        if (row.length > 1 || row[0]) rows.push(row);\n\
-        row = [];\n\
-      } else cell += c;\n\
-    }\n\
-    if (cell || row.length) { row.push(cell); rows.push(row); }\n\
-    const [head, ...body] = rows;\n\
-    return head ? body.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? '']))) : [];\n\
-  }\n\
-\n\
-  const list = (s) => String(s || '').split(';').map(x => x.trim()).filter(Boolean);\n\
+  const list = (s) => window.Csv.list(s);\n\
 \n\
 \n\
 \n\
@@ -146453,11 +145707,6 @@ window.FabTraffic = {\n\
   const icon = (name, cls = '') => el('i', { class: 'ph ' + name + ' ' + cls });\n\
   const spin = () => el('span', { class: 'loading loading-spinner loading-xs' });\n\
 \n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
-\n\
 \n\
  \n\
  \n\
@@ -146480,30 +145729,37 @@ window.FabTraffic = {\n\
     drop(k) { try { localStorage.removeItem(k); } catch {   } },\n\
   };\n\
 \n\
+  const job = (name, fn, cause = 'tap') => (window.__job ? window.__job(name, { cause }, fn) : fn());\n\
 \n\
+ \n\
+ \n\
+ \n\
   const cache = new Map();\n\
+  window.addEventListener?.('web-tools:token-changed', () => cache.clear());\n\
   function preflight(addr) {\n\
     const key = addr.repo + '@' + addr.ref;\n\
-    if (!cache.has(key)) {\n\
+    if (!cache.has(key)) cache.set(key, job('Check what an edit may change', async () => {\n\
       const G = client(addr.repo, addr.ref);\n\
-      cache.set(key, Promise.all([\n\
-        G.req('').catch(() => null),\n\
-        G.get('docs/commit-rules.csv', { ref: addr.ref }).then(r => parseCsv(r.text)).catch(() => null),\n\
-      ]).then(([meta, rules]) => ({ meta, rules })));\n\
-    }\n\
+      if (!window.Csv) await ghRef.load('kits/csv.js');\n\
+      const { got: [meta = null, rules = null], unread } = await window.GH.readEach(['repository', 'docs/commit-rules.csv'],\n\
+        (id) => id === 'repository' ? G.req('')\n\
+          : window.GH.found(G.get(id, { ref: addr.ref })).then(r => r ? window.Csv.rows(r.text) : []),\n\
+        { where: 'kits/md-edit.js' });\n\
+      if (unread.length) cache.delete(key);\n\
+      return { meta, rules, unread };\n\
+    }));\n\
     return cache.get(key);\n\
   }\n\
 \n\
   function open({ sec, head, edit, rerender }) {\n\
     const loc = window.mdDoc && window.mdDoc.locate(head);\n\
     if (!loc || !loc.box || !sec) return null;\n\
-    const box = loc.box;\n\
-    let addr = loc.addr || {};\n\
+    const box = loc.box, addr = loc.addr || {};\n\
+    sec = { ...sec, raw: lf(sec.raw) };\n\
     if (box.__mdEditing) { box.__mdEditing.scrollIntoView({ block: 'start', behavior: 'smooth' }); return null; }\n\
     const body = String((box.__srcDoc && box.__srcDoc.source) ?? '');\n\
     const full = String((edit && edit.full) ?? body);\n\
     const at = offsetOf(full, body);\n\
-    const fileLine = (at > 0 ? full.slice(0, at).split('\\n').length - 1 : 0) + sec.startLine;\n\
 \n\
 \n\
  \n\
@@ -146534,16 +145790,36 @@ window.FabTraffic = {\n\
     const letGo = () => document.querySelectorAll('[data-md-edit-hold]').forEach(n => n.remove());\n\
 \n\
     if (at < 0) { letGo(); refuse('This view is not the file as stored, so it cannot be saved back'); return panel; }\n\
-    if (!editableRef(addr.ref) && !addr.branch) { letGo(); refuse('Pinned to a commit: open the branch to edit'); return panel; }\n\
+    if (!editableRef(addr.ref)) { letGo(); refuse('Pinned to a commit: open the branch to edit'); return panel; }\n\
 \n\
-    const proceed = () => preflight(addr).then(({ meta, rules }) => {\n\
+    const button = (text, click, cls = '') => el('button', { type: 'button', class: 'btn btn-sm ' + cls, text, on: { click } });\n\
+    const proceed = () => preflight(addr).then(({ meta, rules, unread }) => {\n\
       if (!panel.isConnected) return;\n\
       if (meta && meta.permissions && meta.permissions.push === false) {\n\
         letGo(); refuse('No write access to ' + addr.repo); return;\n\
       }\n\
       const gen = generated(full, addr.path, rules);\n\
       if (gen) { letGo(); refuse('Generated file. ' + gen.why); return; }\n\
-      mount({ sec, addr, full, at, body, fileLine, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
+      const write = () => {\n\
+        content.replaceChildren(spin());\n\
+        mount({ sec, addr, full, at, body, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
+      };\n\
+\n\
+ \n\
+      const older = () => {\n\
+        const key = draftKey(addr, sec), aside = key + ':earlier', saved = drafts.get(key);\n\
+        if (saved && saved.base !== sec.raw && saved.raw !== sec.raw) { drafts.put(aside, saved); drafts.drop(key); }\n\
+        const kept = drafts.get(aside);\n\
+        if (!kept) return write();\n\
+        letGo();\n\
+        const copy = button('Copy it', async () => { copy.textContent = await window.copy.text(kept.raw) ? 'Copied' : 'Not copied'; });\n\
+        say('ph-clock-counter-clockwise', 'A draft of an earlier version of this section is kept', copy,\n\
+          button('Discard it', () => { drafts.drop(aside); write(); }), button('Edit the current text', write, 'btn-primary'));\n\
+      };\n\
+      if (!unread.length) return older();\n\
+      letGo();\n\
+      say('ph-warning', window.GH.leftOut(unread).text + ', so a generated file or a repository you cannot write to would not be refused here',\n\
+        button('Try again', () => { content.replaceChildren(spin()); proceed(); }), button('Edit anyway', older));\n\
     });\n\
 \n\
  \n\
@@ -146629,17 +145905,13 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
+ \n\
   async function changesInto(host, before, next) {\n\
-    let marked = false;\n\
-    try {\n\
-      await needMdDiff();\n\
-      await window.mdDiff.needDiff();\n\
-      const was = preview(el('div'), before);\n\
-      preview(host, next);\n\
-      window.mdDiff.mark(host, window.mdDiff.runs(was.textContent, host.textContent));\n\
-      marked = true;\n\
-    } catch {   }\n\
-    if (!marked) preview(host, next);\n\
+    await needMdDiff();\n\
+    await window.mdDiff.needDiff();\n\
+    const was = preview(el('div'), before);\n\
+    preview(host, next);\n\
+    window.mdDiff.mark(host, window.mdDiff.runs(was.textContent, host.textContent));\n\
     for (const n of host.querySelectorAll('ins, del')) {\n\
       if (n.textContent.trim()) continue;\n\
       if (n.tagName === 'DEL') n.remove(); else n.replaceWith(...n.childNodes);\n\
@@ -146649,7 +145921,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-  function format(ta, kind, o = {}) {\n\
+  function format(ta, kind) {\n\
     const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, sel = v.slice(a, b);\n\
     const put = (text, from, to, s0, s1) => {\n\
       ta.focus();\n\
@@ -146661,17 +145933,7 @@ window.FabTraffic = {\n\
     const wrap = (l, r, ph) => { const t = sel || ph; put(l + t + r, a, b, l.length, l.length + t.length); };\n\
     if (kind === 'bold') return wrap('**', '**', 'bold text');\n\
     if (kind === 'italic') return wrap('_', '_', 'italic text');\n\
-    if (kind === 'code') return wrap('`', '`', 'code');\n\
     if (kind === 'link') { const t = sel || 'link text'; return put('[' + t + '](url)', a, b, t.length + 3, t.length + 6); }\n\
-    const pre = { heading: '#'.repeat(Math.min(6, (o.depth || 2) + 1)) + ' ', list: '- ', numbered: '1. ', quote: '> ' }[kind];\n\
-    if (!pre) return;\n\
-    const ls = v.lastIndexOf('\\n', a - 1) + 1;\n\
-    const nl = v.indexOf('\\n', Math.max(a, b - 1));\n\
-    const le = nl < 0 ? v.length : nl;\n\
-    const lines = v.slice(ls, le).split('\\n');\n\
-    const on = lines.every(l => l.startsWith(pre));\n\
-    const out = lines.map(l => on ? l.slice(pre.length) : pre + l).join('\\n');\n\
-    put(out, ls, le, 0, out.length);\n\
   }\n\
 \n\
  \n\
@@ -146748,7 +146010,7 @@ window.FabTraffic = {\n\
     const bodyAfter = (text) => place(s.body, 0, sec, text);\n\
     const api = {\n\
       name: V === BASIC ? 'basic' : name,\n\
-      sec, addr, title: sec.title, depth: sec.depth, fileLine: s.fileLine,\n\
+      sec, addr, title: sec.title, depth: sec.depth, fileLine: sec.startLine,\n\
       original: sec.raw, initial, restored, panel, content,\n\
  \n\
  \n\
@@ -146760,13 +146022,13 @@ window.FabTraffic = {\n\
           else drafts.put(key, { raw: text, base: sec.raw, at: Date.now() });\n\
         }, 400);\n\
       },\n\
-      check: (text) => checks(sec, text, { body: bodyAfter(text), line: s.fileLine }),\n\
+      check: (text) => checks(sec, text, { body: bodyAfter(text), line: sec.startLine }),\n\
 \n\
       checkAsync: (text) => Promise.all(asyncJobs(s, text, bodyAfter(text), api.check(text)).map(j => j.done)),\n\
       changed: (text) => changedLines(sec.raw, text),\n\
       preview: (host, text) => preview(host, text),\n\
       changes: (host, text) => changesInto(host, sec.raw, text),\n\
-      format: (ta, kind) => format(ta, kind, { depth: sec.depth }),\n\
+      format,\n\
       publish: () => publishSheet(s, handle, api),\n\
  \n\
  \n\
@@ -146779,7 +146041,7 @@ window.FabTraffic = {\n\
         button.classList.add('text-error');\n\
         setTimeout(() => { delete button.dataset.armed; button.innerHTML = label; button.classList.remove('text-error'); }, 3000);\n\
       },\n\
-      cancel: () => { if (handle) handle.unmount(); drafts.drop(key); close(); },\n\
+      cancel: () => { clearTimeout(t); if (handle) handle.unmount(); drafts.drop(key); close(); },\n\
       compareSwitch: () => query('editor') == null ? null : switcher(api.name, async (to) => {\n\
         const text = handle.text();\n\
         handle.unmount();\n\
@@ -146791,7 +146053,7 @@ window.FabTraffic = {\n\
     content.replaceChildren();\n\
     const free = capZoom();\n\
     const v = V.mount(api) || { text: () => sec.raw, unmount() {} };\n\
-    handle = { text: () => v.text(), unmount() { free(); v.unmount(); } };\n\
+    handle = { text: () => v.text(), unmount() { clearTimeout(t); free(); v.unmount(); } };\n\
     s.handle = handle;\n\
   }\n\
 \n\
@@ -146812,7 +146074,7 @@ window.FabTraffic = {\n\
     if (document.querySelector('dialog[data-md-edit-sheet]')) return;\n\
     const next = handle.text();\n\
     const newBody = place(s.body, 0, sec, next);\n\
-    const found = checks(sec, next, { body: newBody, line: s.fileLine });\n\
+    const found = checks(sec, next, { body: newBody, line: sec.startLine });\n\
     const same = found.some(c => c.id === 'same');\n\
     const delta = changedLines(sec.raw, next);\n\
 \n\
@@ -146839,13 +146101,18 @@ window.FabTraffic = {\n\
     const copy = el('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square', 'aria-label': 'Copy for review',\n\
                                 'data-title-tip': 'Copy for review' }, icon('ph-copy'));\n\
 \n\
+    const shut = el('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square', 'aria-label': 'Close',\n\
+                                on: { click: () => dlg.close() } }, icon('ph-x'));\n\
+ \n\
+    let out = false;\n\
+    const busy = (on) => { out = on; for (const b of [save, back, shut]) b.disabled = on; };\n\
+\n\
     boxEl.append(\n\
       el('div', { class: 'flex items-start gap-2' },\n\
         el('div', { class: 'min-w-0 grow' },\n\
           el('div', { class: 'font-semibold', text: 'Publish changes' }),\n\
           el('div', { class: 'font-mono text-xs opacity-60 break-all', text: addr.repo + ' · ' + addr.ref + ' · ' + addr.path })),\n\
-        el('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square', 'aria-label': 'Close',\n\
-                       on: { click: () => dlg.close() } }, icon('ph-x'))),\n\
+        shut),\n\
       el('div', { class: 'mt-3 flex items-baseline gap-2 text-sm' },\n\
         el('span', { class: 'font-medium', text: '§ ' + sec.title }),\n\
         el('span', { class: 'font-mono text-xs text-success', text: '+' + delta.added }),\n\
@@ -146859,10 +146126,11 @@ window.FabTraffic = {\n\
       el('div', { class: 'mt-3 flex items-center gap-2' }, copy, el('div', { class: 'grow' }), back, save));\n\
     dlg.append(boxEl, el('form', { method: 'dialog', class: 'modal-backdrop' }, el('button', { text: 'close' })));\n\
     document.body.append(dlg);\n\
+    for (const ev of ['cancel', 'submit']) dlg.addEventListener(ev, (e) => { if (out) e.preventDefault(); });\n\
     dlg.addEventListener('close', () => dlg.remove());\n\
     back.addEventListener('click', () => dlg.close());\n\
     copy.addEventListener('click', async () => {\n\
-      const ok = await copyText(reviewText(sec, next, addr));\n\
+      const ok = await window.copy.text(reviewText(sec, next, addr));\n\
       copy.firstElementChild.className = 'ph ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
     });\n\
 \n\
@@ -146874,29 +146142,29 @@ window.FabTraffic = {\n\
     dlg.showModal();\n\
 \n\
     save.addEventListener('click', async () => {\n\
-      save.disabled = true; back.disabled = true;\n\
+      busy(true);\n\
       status.replaceChildren(el('span', { class: 'flex items-center gap-2' }, spin(), el('span', { text: 'Publishing' })));\n\
       const message = (msg.value.trim() || ('Edit ' + addr.path)) + (desc.value.trim() ? '\\n\\n' + desc.value.trim() : '');\n\
-      let out;\n\
-      try { out = await commit(s, next, message, mode); }\n\
-      catch (e) { out = { error: e }; }\n\
-      if (out.conflict) {\n\
-        status.replaceChildren(conflictView(s, next, out));\n\
-        back.disabled = false;\n\
-        return;\n\
-      }\n\
-      if (out.error) {\n\
-        const e = out.error;\n\
+      let res;\n\
+      try { res = await job('Publish the edit', () => commit(s, next, message, mode)); }\n\
+      catch (e) { res = { error: e }; }\n\
+      busy(false);\n\
+      if (res.error) {\n\
+        const e = res.error;\n\
+        window.__note?.(e, { where: 'kits/md-edit.js', why: 'The edit to ' + addr.path + ' was not published' });\n\
         status.replaceChildren(el('span', { class: 'text-error', text:\n\
           (e.status === 403 || e.status === 404 ? 'GitHub refused the write (' + e.status + ')' : 'Publish failed') + ': ' + (e.message || e) }));\n\
-        save.disabled = false; back.disabled = false;\n\
         return;\n\
       }\n\
-      if (out.unchanged) { status.replaceChildren(el('span', { text: 'The file already says this' })); back.disabled = false; return; }\n\
-      drafts.drop(s.key);\n\
+      if (res.conflict || res.unchanged) {\n\
+        save.disabled = true;\n\
+        status.replaceChildren(res.conflict ? conflictView(s, next, res) : el('span', { text: 'The file already says this' }));\n\
+        return;\n\
+      }\n\
       dlg.close();\n\
       handle.unmount();\n\
-      await landed(s, next, out);\n\
+      drafts.drop(s.key);\n\
+      await landed(s, res);\n\
     });\n\
   }\n\
 \n\
@@ -146910,10 +146178,9 @@ window.FabTraffic = {\n\
     const links = newLinks(sec.raw, next);\n\
     if (links.length) {\n\
       const row = { id: 'links', level: 'wait', text: 'Checking ' + links.length + (links.length === 1 ? ' new link' : ' new links') };\n\
-      jobs.push({ row, done: (async () => {\n\
+      jobs.push({ row, done: job('Check the new links', async () => {\n\
         const slugs = new Set((window.mdDoc.split(newBody) || []).map(x => x.slug));\n\
-        const head = (await G.req('commits?sha=' + encodeURIComponent(addr.ref) + '&per_page=1'))[0];\n\
-        const tree = await G.req('git/trees/' + head.commit.tree.sha + '?recursive=1');\n\
+        const tree = await G.req('git/trees/' + encodeURIComponent(addr.ref) + '?recursive=1');\n\
         const paths = new Set((tree.tree || []).map(t => t.path));\n\
         const missing = links.filter(h => {\n\
           const tgt = window.mdDoc.repoPath(addr.path, h);\n\
@@ -146921,10 +146188,12 @@ window.FabTraffic = {\n\
           if (tgt.path === addr.path && tgt.hash) return !slugs.has(tgt.hash.slice(1));\n\
           return !paths.has(tgt.path);\n\
         });\n\
-        return Object.assign(row, missing.length\n\
-          ? { level: 'warn', text: 'Nothing at ' + missing.join(', '), targets: missing }\n\
-          : { level: 'ok', text: tree.truncated ? 'New links: the tree was too large to check them all' : 'New links resolve' });\n\
-      })().catch(() => Object.assign(row, { level: 'info', text: 'Could not check the new links' })) });\n\
+ \n\
+        const sure = missing.filter(h => !tree.truncated || window.mdDoc.repoPath(addr.path, h).path === addr.path);\n\
+        return Object.assign(row, sure.length ? { level: 'warn', text: 'Nothing at ' + sure.join(', '), targets: sure }\n\
+          : missing.length ? { level: 'info', text: 'Not checked, since the list of files was cut short: ' + missing.join(', ') }\n\
+          : { level: 'ok', text: 'New links resolve' });\n\
+      }).catch(() => Object.assign(row, { level: 'info', text: 'Could not check the new links' })) });\n\
     }\n\
 \n\
 \n\
@@ -146934,7 +146203,7 @@ window.FabTraffic = {\n\
     const renamed = (found || []).find(r => r.id === 'anchor');\n\
     if (renamed) {\n\
       const row = { id: 'anchor-elsewhere', level: 'wait', text: 'Looking for links to #' + renamed.slug + ' in other files' };\n\
-      jobs.push({ row, done: (async () => {\n\
+      jobs.push({ row, done: job('Look for links to a renamed heading', async () => {\n\
         const base = addr.path.split('/').pop();\n\
  \n\
         if (!window.SessionIndex) await window.gh.load('kits/session-index.js');\n\
@@ -146945,17 +146214,13 @@ window.FabTraffic = {\n\
 \n\
         const res = await window.EstateSearch.contents({ q: base + ' ' + renamed.slug, repos: [addr.repo], registry, token: token(), kinds: ['md'] });\n\
         if (!res.indexed || res.missing.length || res.unread.length) throw new Error('not indexed');\n\
-        const hits = res.hits.map(h => h.path).filter(p => p !== addr.path).slice(0, 8);\n\
         const re = new RegExp(escRe(base) + '#' + escRe(renamed.slug) + '(?![\\\\w-])');\n\
-        const from = [];\n\
-        for (const p of hits) {\n\
-          const t = await G.get(p, { ref: addr.ref }).then(r => r.text).catch(() => '');\n\
-          if (re.test(t)) from.push(p);\n\
-        }\n\
-        return Object.assign(row, from.length\n\
-          ? { level: 'warn', text: 'Linked from ' + from.join(', ') }\n\
-          : { level: 'ok', text: 'No other file found linking to #' + renamed.slug });\n\
-      })().catch(() => Object.assign(row, { level: 'info', text: 'Could not search other files for #' + renamed.slug })) });\n\
+        const { got, unread } = await window.GH.readEach(res.hits.map(h => h.path).filter(p => p !== addr.path),\n\
+          async (p) => re.test((await G.get(p, { ref: addr.ref })).text) && p, { where: 'kits/md-edit.js' });\n\
+        const from = got.filter(Boolean), also = unread.length ? '; ' + window.GH.leftOut(unread, 'file').text : '';\n\
+        return Object.assign(row, from.length ? { level: 'warn', text: 'Linked from ' + from.join(', ') + also }\n\
+          : { level: also ? 'info' : 'ok', text: 'No other file found linking to #' + renamed.slug + also });\n\
+      }).catch(() => Object.assign(row, { level: 'info', text: 'Could not search other files for #' + renamed.slug })) });\n\
     }\n\
     return jobs;\n\
   }\n\
@@ -146964,7 +146229,10 @@ window.FabTraffic = {\n\
     const { addr } = s;\n\
     const url = hub() ? hub().blob(addr.repo, addr.ref, addr.path) : '#';\n\
     const copyMine = el('button', { type: 'button', class: 'btn btn-sm' }, icon('ph-copy'), el('span', { text: 'Copy my section' }));\n\
-    copyMine.addEventListener('click', async () => { await copyText(next); copyMine.firstElementChild.className = 'ph ph-check text-success'; });\n\
+    copyMine.addEventListener('click', async () => {\n\
+      const ok = await window.copy.text(next);\n\
+      copyMine.firstElementChild.className = 'ph ' + (ok ? 'ph-check text-success' : 'ph-warning text-warning');\n\
+    });\n\
     return el('div', { class: 'rounded-box border border-warning/40 bg-warning/10 p-2' },\n\
       el('div', { class: 'flex items-start gap-2' }, icon('ph-git-diff', 'text-warning mt-0.5'),\n\
         el('span', { text: out.conflict === 'busy'\n\
@@ -146980,19 +146248,13 @@ window.FabTraffic = {\n\
     const { sec, addr, full, at } = s;\n\
     await needStore();\n\
     const G = client(addr.repo, addr.ref);\n\
+    if (mode === 'pr') await needTransfer();\n\
     let target = G, branch = null;\n\
-    if (mode === 'pr') {\n\
-      await needTransfer();\n\
-      const stamp = new Date().toISOString().slice(0, 16).replace(/\\D/g, '');\n\
-      branch = 'edit/' + addr.path.split('/').pop().replace(/\\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + stamp;\n\
-      await G.createRef(branch, addr.ref);\n\
-      target = client(addr.repo, branch);\n\
-    }\n\
     for (let round = 0; round < 3; round++) {\n\
  \n\
 \n\
 \n\
-      const cur = await G.get(addr.path, { ...FRESH(), ref: addr.ref });\n\
+      const cur = await G.get(addr.path, { ...FRESH(), ref: branch || addr.ref });\n\
       let text, merged = false;\n\
       if (cur.text === full) text = place(full, at, sec, next);\n\
       else {\n\
@@ -147001,21 +146263,34 @@ window.FabTraffic = {\n\
         text = r.text; merged = true;\n\
       }\n\
       if (text === cur.text) return { unchanged: true };\n\
-      try {\n\
-        const res = await target.save(addr.path, text, message, { sha: cur.sha, strict: true });\n\
-        let pr = null;\n\
-        if (branch) {\n\
-          pr = await target.createPull({ title: message, head: branch, base: addr.ref,\n\
-            body: (window.mdDoc.reference(sec, addr)[0] || '') + '\\n\\nEdited in Web Tools.' });\n\
-        } else {\n\
-\n\
-\n\
-          G.get(addr.path, { ref: addr.ref, cache: 'reload' }).catch(() => {});\n\
-        }\n\
-        return { res, text, merged, branch, pr };\n\
-      } catch (e) {\n\
+      if (mode === 'pr' && !branch) {\n\
+        const stamp = new Date().toISOString().slice(0, 19).replace(/\\D/g, '');\n\
+        branch = 'edit/' + addr.path.split('/').pop().replace(/\\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + stamp;\n\
+        await G.createRef(branch, addr.ref);\n\
+        target = client(addr.repo, branch);\n\
+      }\n\
+      let res;\n\
+      try { res = await target.save(addr.path, text, message, { sha: cur.sha, strict: true }); }\n\
+      catch (e) {\n\
         if (e.status === 409 || e.status === 422) continue;\n\
         throw e;\n\
+      }\n\
+      if (!branch) {\n\
+\n\
+\n\
+        G.get(addr.path, { ref: addr.ref, cache: 'reload' }).catch(() => {});\n\
+        return { res, text, merged, branch, pr: null };\n\
+      }\n\
+\n\
+ \n\
+      const [title, ...rest] = message.split('\\n');\n\
+      try {\n\
+        const pr = await target.createPull({ title: title.slice(0, 256), head: branch, base: addr.ref,\n\
+          body: [rest.join('\\n').trim(), window.mdDoc.reference(sec, addr)[0], 'Edited in Web Tools.'].filter(Boolean).join('\\n\\n') });\n\
+        return { res, text, merged, branch, pr };\n\
+      } catch (e) {\n\
+        window.__note?.(e, { where: 'kits/md-edit.js', why: 'The edit is on ' + branch + ', with no pull request' });\n\
+        return { res, text, merged, branch, pr: null, prError: e.message || String(e) };\n\
       }\n\
     }\n\
     return { conflict: 'busy' };\n\
@@ -147023,19 +146298,18 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-  async function landed(s, next, out) {\n\
+  async function landed(s, out) {\n\
     const { sec, addr, at, edit, rerender, close } = s;\n\
     close();\n\
     if (edit && !out.branch) edit.full = out.text;\n\
-    const FM = /^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n/;\n\
-    const newBody = at > 0 ? out.text.replace(FM, '') : out.text;\n\
+    const newBody = at > 0 ? window.mdDoc.withoutFront(out.text) : out.text;\n\
     let shown = false;\n\
     if (edit && typeof edit.onSaved === 'function' && !out.branch) {\n\
       try { shown = !!(await edit.onSaved(out.text, { sha: out.res.content.sha, commit: out.res.commit })); }\n\
       catch { shown = false; }\n\
     }\n\
     if (!shown && !out.branch && typeof rerender === 'function') rerender(newBody);\n\
-    const slug = slugify(heading(next)?.title || sec.title);\n\
+    const slug = (window.mdDoc.split(newBody)[sec.index] || sec).slug;\n\
     setTimeout(() => {\n\
       const h = document.getElementById(slug);\n\
       if (h) h.scrollIntoView({ block: 'start' });\n\
@@ -147073,10 +146347,12 @@ window.FabTraffic = {\n\
     const row = (lvl, ...kids) => el('li', { class: 'flex items-start gap-2' },\n\
       lvl === 'wait' ? spin() : icon((CHECK_ICON[lvl] || CHECK_ICON.info)[0], (CHECK_ICON[lvl] || CHECK_ICON.info)[1] + ' mt-0.5'),\n\
       el('span', {}, ...kids));\n\
-    const state = { checks: null, repair: null, repairChecks: null };\n\
+    const state = { checks: null, repair: null, repairChecks: null, over: false };\n\
     const checksRow = (sum, at, of = 'Checks') => {\n\
       const href = hub() ? hub().commit(addr.repo, at) : '#';\n\
-      if (!sum || sum.state === 'pending') return row('wait', 'Waiting for ' + of.toLowerCase());\n\
+      if (state.over && sum?.state === 'error') return row('warn', link(href, 'Could not read the ' + of.toLowerCase()), ': ' + sum.why);\n\
+      if (state.over && (!sum || /^(pending|running)$/.test(sum.state))) return row('info', link(href, of + ' not finished after 5 minutes'));\n\
+      if (!sum || sum.state === 'pending' || sum.state === 'error') return row('wait', 'Waiting for ' + of.toLowerCase());\n\
       if (sum.state === 'none') return row('info', of + ': none reported');\n\
       if (sum.state === 'running') return row('wait', link(href, of + ' running (' + sum.open + ' of ' + sum.total + ')'));\n\
       if (sum.state === 'failed') return row('bad', link(href, of + ' failed: ' + sum.names.join(', ')));\n\
@@ -147085,6 +146361,7 @@ window.FabTraffic = {\n\
     const paint = () => {\n\
       const kids = [row('ok', link(out.res.commit.html_url, 'Committed ' + sha7), ' to ' + ref + (out.merged ? ', merged with a newer version' : ''))];\n\
       if (out.pr && out.pr.html_url) kids.push(row('ok', link(out.pr.html_url, 'Draft PR #' + out.pr.number)));\n\
+      if (out.prError) kids.push(row('warn', link(hub() ? hub().compare(addr.repo, addr.ref, out.branch) : '#', 'The pull request was not opened'), ': ' + out.prError));\n\
       kids.push(checksRow(state.checks, sha));\n\
       if (outputs.length) {\n\
  \n\
@@ -147093,6 +146370,7 @@ window.FabTraffic = {\n\
         if (repairs) {\n\
           kids.push(state.repair\n\
             ? row('ok', link(state.repair.html_url, 'Repair ' + state.repair.sha.slice(0, 7)), ' on ' + addr.ref)\n\
+            : state.over ? row('info', 'No repair on ' + addr.ref + ' after 5 minutes, for ' + outputs.join(', '))\n\
             : row('wait', 'Repair on ' + addr.ref + ' may refresh ' + outputs.join(', ')));\n\
           if (state.repair) kids.push(checksRow(state.repairChecks, state.repair.sha, 'Repair checks'));\n\
         } else {\n\
@@ -147105,7 +146383,7 @@ window.FabTraffic = {\n\
 \n\
     const G = client(addr.repo, ref);\n\
     const runs = (at) => G.req('commits/' + at + '/check-runs?per_page=50', FRESH())\n\
-      .then(r => summarize(r && r.check_runs)).catch(() => null);\n\
+      .then(r => summarize(r && r.check_runs)).catch(e => ({ state: 'error', why: window.GH.why(e) }));\n\
     const t0 = Date.now();\n\
     const tick = async () => {\n\
       if (stopped || !card.isConnected) return;\n\
@@ -147120,19 +146398,21 @@ window.FabTraffic = {\n\
         if (hit) state.repair = { sha: hit.sha, html_url: hit.html_url };\n\
       }\n\
       if (state.repair) state.repairChecks = await runs(state.repair.sha);\n\
-      paint();\n\
       const settled = (x) => x && (x.state === 'passed' || x.state === 'failed' || x.state === 'none');\n\
       const done = settled(state.checks) && (!repairs || (state.repair && settled(state.repairChecks)));\n\
-      if (!done && age < 300_000) setTimeout(tick, age < 60_000 ? 8_000 : 15_000);\n\
+      state.over = !done && age >= 300_000;\n\
+      paint();\n\
+      if (!done && !state.over) next(age < 60_000 ? 8_000 : 15_000);\n\
     };\n\
-    setTimeout(tick, 4_000);\n\
+    const next = (ms) => setTimeout(() => job('Read the checks', tick, 'timer'), ms);\n\
+    next(4_000);\n\
   }\n\
 \n\
   window.mdEdit = {\n\
     open,\n\
 \n\
     offsetOf, splice, place, rebase, heading, checks, addedLines, newLinks,\n\
-    parseCsv, matches, generated, rulesFor, outputsOf, reviewText, summarize, editableRef,\n\
+    matches, generated, rulesFor, outputsOf, reviewText, summarize, editableRef,\n\
     REVIEW, changedLines, format, pickVariant,\n\
     _commit: commit, _asyncJobs: asyncJobs,\n\
   };\n\
@@ -147150,15 +146430,11 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -147180,9 +146456,9 @@ window.FabTraffic = {\n\
 \n\
   const HOME = { repo: 'mehrlander/home' };\n\
   const LAB = 'https://mehrlander.github.io/web-tools/pages/text-lab.html';\n\
-  const LIMIT = 20;\n\
+  const LIMIT = 20, MOST = 100;\n\
+  const AHEAD = 5;\n\
   const flat = (s) => String(s ?? '').replace(/\\s+/g, ' ').trim();\n\
-  const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
   const el = (tag, cls, text) => {\n\
     const e = document.createElement(tag);\n\
     if (cls) e.className = cls;\n\
@@ -147191,32 +146467,17 @@ window.FabTraffic = {\n\
   };\n\
 \n\
  \n\
- \n\
 \n\
  \n\
- \n\
-  function gitSource(gh, repo) {\n\
-    if (!gh || typeof gh.req !== 'function') throw new Error('mdHistory.gitSource needs a GH client');\n\
-    const decode = (b64) => window.GH.decode(b64);\n\
+  const gitSource = (repo) => {\n\
+    const at = (ref) => new window.GH({ repo, ref });\n\
     return {\n\
       repo,\n\
-      async commits(path, ref, n) {\n\
-        const rows = await gh.req(`/repos/${repo}/commits?path=${encodeURIComponent(path)}&sha=${encodeURIComponent(ref)}&per_page=${n}`);\n\
-        return (Array.isArray(rows) ? rows : []).map(c => ({\n\
-          sha: c.sha,\n\
-          date: String(c.commit?.committer?.date || c.commit?.author?.date || '').slice(0, 10),\n\
-          message: String(c.commit?.message || '').split('\\n')[0],\n\
-          url: c.html_url || window.RepoAddress.github.commit(repo, c.sha),\n\
-        }));\n\
-      },\n\
-      async read(path, sha) {\n\
-        const data = await gh.req(`/repos/${repo}/contents/${path}?ref=${encodeURIComponent(sha)}`);\n\
-        if (Array.isArray(data)) throw new Error(`${path} is a directory at ${sha.slice(0, 7)}`);\n\
-        const b64 = data.content || (await gh.req(`/repos/${repo}/git/blobs/${data.sha}`)).content;\n\
-        return decode(b64 || '');\n\
-      },\n\
+      commits: async (path, ref, n) => (await at(ref).history(path, n)).map((c) => (\n\
+        { sha: c.sha, date: c.date.slice(0, 10), message: c.msg, url: window.RepoAddress.github.commit(repo, c.sha) })),\n\
+      read: async (path, sha) => (await at(sha).get(path)).text,\n\
     };\n\
-  }\n\
+  };\n\
 \n\
 \n\
 \n\
@@ -147228,8 +146489,18 @@ window.FabTraffic = {\n\
 \n\
     if (!window.Diff) await window.mdDiff.needDiff();\n\
     ref = ref || window.GH?.refFor?.(source.repo, path) || 'main';\n\
+    limit = Math.min(limit, MOST);\n\
     const commits = await source.commits(path, ref, limit);\n\
     const exhausted = commits.length < limit;\n\
+ \n\
+    const versions = [];\n\
+    const versionAt = (i) => {\n\
+      for (let k = i; k < Math.min(i + AHEAD, commits.length); k++) if (!versions[k]) {\n\
+        versions[k] = window.GH.found(source.read(path, commits[k].sha), '');\n\
+        versions[k].catch(() => {});\n\
+      }\n\
+      return versions[i];\n\
+    };\n\
     const blocks = window.mdDiff.blocks(md);\n\
     const chains = blocks.map(b => ({ steps: [{ text: b.text, revision: null }], cursor: flat(b.text), origin: null, done: false }));\n\
     let newer = String(md ?? '').replace(/\\r\\n?/g, '\\n');\n\
@@ -147243,7 +146514,7 @@ window.FabTraffic = {\n\
         if (exhausted) for (const c of chains) if (!c.done) { c.origin = commit; c.done = true; }\n\
         break;\n\
       }\n\
-      const older = String(await source.read(path, commits[i + 1].sha)).replace(/\\r\\n?/g, '\\n');\n\
+      const older = String(await versionAt(i + 1)).replace(/\\r\\n?/g, '\\n');\n\
       read++;\n\
       const changed = new Map();\n\
       for (const e of window.mdDiff.align(older, newer)) {\n\
@@ -147260,7 +146531,7 @@ window.FabTraffic = {\n\
       newer = older;\n\
     }\n\
     for (const c of chains) delete c.cursor;\n\
-    return { blocks, chains, commits, read, exhausted, truncated: chains.some(c => !c.done) };\n\
+    return { blocks, chains, commits, ref, read, exhausted, truncated: commits.length > 0 && chains.some(c => !c.done) };\n\
   }\n\
 \n\
  \n\
@@ -147364,10 +146635,10 @@ window.FabTraffic = {\n\
     const line = el('div', 'md-history-bound mt-4 flex flex-wrap items-center gap-x-2 text-xs opacity-70');\n\
     const n = walked.read + 1;\n\
     const open = walked.chains.filter(c => !c.done).length;\n\
-    line.append(el('span', '', walked.truncated\n\
+    line.append(el('span', '', !walked.commits.length ? `Git lists no commit for this file on ${walked.ref}.` : walked.truncated\n\
       ? `Read ${n} commit${n === 1 ? '' : 's'} back; ${open} block${open === 1 ? '' : 's'} older than that.`\n\
       : `Read ${n} commit${n === 1 ? '' : 's'} back, to where every block was first written.`));\n\
-    if (walked.truncated && typeof onMore === 'function') {\n\
+    if (walked.truncated && walked.commits.length < MOST && typeof onMore === 'function') {\n\
       const more = el('button', 'btn btn-xs btn-ghost', `Read ${LIMIT} more`);\n\
       more.type = 'button';\n\
       more.addEventListener('click', () => onMore(walked.commits.length + LIMIT));\n\
@@ -147382,8 +146653,7 @@ window.FabTraffic = {\n\
  \n\
  \n\
   async function render(host, md, opts = {}) {\n\
-    if (!window.mdDiff) await load('kits/md-diff.js');\n\
-    if (!window.mdDiff) throw new Error('mdHistory.render: md-diff is unavailable');\n\
+    if (!window.mdDiff) await window.gh.load('kits/md-diff.js');\n\
     const walked = await walk(md, opts);\n\
     const planned = plan(md, walked);\n\
     let index = opts.index === false ? null : opts.index || null;\n\
@@ -147404,12 +146674,9 @@ window.FabTraffic = {\n\
   }\n\
 \n\
   async function index({ token, fresh = false, quiet = true } = {}) {\n\
-    if (!window.TextCollection) await load('kits/text-collection.js');\n\
-    if (!window.TextCollection) throw new Error('the collection kit is unavailable');\n\
-    if (typeof window.GH !== 'function') throw new Error('no GH client on this page');\n\
-    const saved = token ?? (window.ghAuth?.resolve?.() || '');\n\
-    const embedded = window.TOKEN && !String(window.TOKEN).includes('🎟') ? window.TOKEN : '';\n\
-    const home = new window.GH({ token: saved || embedded, repo: HOME.repo });\n\
+    if (!window.TextCollection) await window.gh.load('kits/text-collection.js');\n\
+ \n\
+    const home = new window.GH({ token: token ?? window.TOKEN, repo: HOME.repo });\n\
     return window.TextCollection.load(home, { fresh, quiet });\n\
   }\n\
 \n\
@@ -147438,15 +146705,10 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
- \n\
 \n\
 \n\
 \n\
- \n\
 \n\
- \n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -147789,6 +147051,11 @@ window.FabTraffic = {\n\
     }\n\
     return out;\n\
   };\n\
+\n\
+\n\
+  const marked = (draw) => {\n\
+    try { draw(); } catch (e) { window.__note?.(e, { where: 'kits/md-surface.js', why: 'A card shows its words without all its marks' }); }\n\
+  };\n\
   const renderTracked = (host, text, base, actions) => {\n\
     const doc = host.ownerDocument;\n\
     const readings = host.__readings || (host.__readings = {});\n\
@@ -147913,7 +147180,7 @@ window.FabTraffic = {\n\
       const newHtml = nws.map(htmlOf), newTexts = newHtml.map(plain);\n\
       let B = { closed: [], opened: [] };\n\
       if (olds.length && nws.length) {\n\
-        try { B = breaksOf(olds.map((e) => textOf(e.old)), newTexts); } catch {}\n\
+        marked(() => { B = breaksOf(olds.map((e) => textOf(e.old)), newTexts); });\n\
       }\n\
       for (const m of modes) {\n\
         const live = m === mode;\n\
@@ -147927,14 +147194,14 @@ window.FabTraffic = {\n\
             body.innerHTML = blockHtml(e.old, base, e.oldRange && e.oldRange.start);\n\
             return body;\n\
           });\n\
-          for (const { ok, on } of B.opened) { try { seamAt(bodies[ok], on, 'opened'); } catch {} }\n\
+          for (const { ok, on } of B.opened) marked(() => seamAt(bodies[ok], on, 'opened'));\n\
           layer.dataset.mdGhost = '';\n\
           layer.classList.add('opacity-70');\n\
         } else if (m === 'new') {\n\
           nws.forEach((e, k) => {\n\
             const body = layer.appendChild(doc.createElement('div'));\n\
             body.innerHTML = newHtml[k];\n\
-            for (const c of B.closed) if (c.k === k) { try { seamAt(body, c.n + 1); } catch {} }\n\
+            for (const c of B.closed) if (c.k === k) marked(() => seamAt(body, c.n + 1));\n\
             if (live) map(body, text, e.newRange.start, '[data-md-ui]');\n\
           });\n\
         } else if (!nws.length) {\n\
@@ -147958,8 +147225,8 @@ window.FabTraffic = {\n\
             return body;\n\
           });\n\
           const was = olds.map((e) => e.old).join('\\n\\n');\n\
-          try { window.mdDiff.mark(layer, window.mdDiff.runs(was ? textOf(was) : '', layer.textContent)); } catch {}\n\
-          for (const c of B.closed) { try { seamAt(bodies[c.k], c.n + 1, 'closed'); } catch {} }\n\
+          marked(() => window.mdDiff.mark(layer, window.mdDiff.runs(was ? textOf(was) : '', layer.textContent)));\n\
+          for (const c of B.closed) marked(() => seamAt(bodies[c.k], c.n + 1, 'closed'));\n\
           if (live) bodies.forEach((body, k) => map(body, text, nws[k].newRange.start, 'del, [data-md-ui]'));\n\
         }\n\
       }\n\
@@ -148173,81 +147440,6 @@ window.FabTraffic = {\n\
     }\n\
     return { ins, del };\n\
   };\n\
-  const changesFor = (host, base, text) => {\n\
-    if (host.__chgText !== text || host.__chgBase !== base) {\n\
-      host.__chg = changes(base, text);\n\
-      host.__chgText = text; host.__chgBase = base;\n\
-    }\n\
-    return host.__chg;\n\
-  };\n\
-\n\
-\n\
- \n\
-  const BLOCK = 'p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, td, th, dt, dd';\n\
-  const blockAt = (host, at) => {\n\
-    const p = pointAt(host, at);\n\
-    const el = p && p.node.parentElement && p.node.parentElement.closest(BLOCK);\n\
-    return el && host.contains(el) ? el : null;\n\
-  };\n\
-\n\
- \n\
- \n\
- \n\
-  const INS = 'color-mix(in oklab, var(--color-success, #16a34a) 22%, transparent)';\n\
-  const DEL = 'var(--color-error, #dc2626)';\n\
-  const NEW = 'var(--color-success, #16a34a)';\n\
-  const MOD = 'var(--color-warning, #d97706)';\n\
-  const paintMarks = (host, chg, mk, at, visible, lb, box) => {\n\
-\n\
- \n\
- \n\
-    const top = offsetAt(host, box.left + 24, box.top + 4);\n\
-    const bot = offsetAt(host, box.right - 24, box.bottom - 4);\n\
-    const vs = (top ?? 0) - 400, ve = (bot ?? host.__mdText.length) + 400;\n\
-    chg = { ins: chg.ins.filter(([a, b]) => b >= vs && a <= ve), del: chg.del.filter((d) => d.at >= vs && d.at <= ve) };\n\
-    for (const [a, b] of chg.ins) {\n\
-      if (!host.__mdText.slice(a, b).trim()) continue;\n\
-      for (const x of rangeRects(host, a, b)) {\n\
-        if (!visible(x)) continue;\n\
-        mk('ins', at(x) + 'width:' + Math.round(x.width) + 'px;height:' + Math.round(x.height) + 'px;'\n\
-          + 'background:' + INS + ';border-radius:2px;');\n\
-      }\n\
-    }\n\
-\n\
-    const blocks = new Map();\n\
-    const note = (el, fresh) => { if (el) blocks.set(el, (blocks.get(el) ?? true) && fresh); };\n\
-    for (const [a, b] of chg.ins) {\n\
-      const el = blockAt(host, a);\n\
-      if (!el) continue;\n\
-      const own = [...el.querySelectorAll('[data-src]')];\n\
-      const fresh = own.every((sp) => { const s0 = +sp.dataset.src, s1 = s0 + sp.firstChild.length;\n\
-        return !sp.textContent.trim() || chg.ins.some(([x, y]) => x <= s0 && s1 <= y); });\n\
-      note(el, fresh);\n\
-      const tail = blockAt(host, Math.max(a, b - 1));\n\
-      if (tail && tail !== el) note(tail, false);\n\
-    }\n\
-    const all = host.__chg ? host.__chg.del : chg.del;\n\
-    chg.del.forEach((d) => {\n\
-      const i = all.indexOf(d);\n\
-      note(blockAt(host, d.at), false);\n\
-      const c = caretRect(host, d.at);\n\
-      if (!c || !visible(c)) return;\n\
- \n\
-      const w = mk('del', 'left:' + Math.round(c.left - lb.left - 7) + 'px;top:' + Math.round(c.top - lb.top - 3) + 'px;'\n\
-        + 'width:14px;height:' + Math.round(c.height + 6) + 'px;pointer-events:auto;cursor:pointer;z-index:2;');\n\
-      w.setAttribute('data-md-del', i);\n\
-      w.setAttribute('data-title-tip', 'Removed: ' + d.text.trim().slice(0, 80));\n\
-      w.innerHTML = '<div style=\"position:absolute;left:6px;top:3px;width:2px;bottom:3px;background:' + DEL + ';border-radius:1px\"></div>'\n\
-        + '<div style=\"position:absolute;left:3px;top:0;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid ' + DEL + '\"></div>';\n\
-    });\n\
-    for (const [el, fresh] of blocks) {\n\
-      const x = el.getBoundingClientRect();\n\
-      if (!visible(x)) continue;\n\
-      mk('bar', 'left:' + Math.round(box.left - lb.left + 4) + 'px;top:' + Math.round(x.top - lb.top) + 'px;'\n\
-        + 'width:3px;height:' + Math.round(x.height) + 'px;border-radius:2px;background:' + (fresh ? NEW : MOD) + ';');\n\
-    }\n\
-  };\n\
-\n\
   const paint = (host, o = {}) => {\n\
     const doc = host.ownerDocument;\n\
     const text = o.text || '';\n\
@@ -148293,8 +147485,6 @@ window.FabTraffic = {\n\
       return n;\n\
     };\n\
     const at = (x) => 'left:' + Math.round(x.left - lb.left) + 'px;top:' + Math.round(x.top - lb.top) + 'px;';\n\
-\n\
-    if (o.marks) paintMarks(host, changesFor(host, o.base, text), mk, at, visible, lb, box);\n\
 \n\
  \n\
     const sel = r && r.start !== r.end && o.selection !== false ? rangeRects(host, r.start, r.end) : [];\n\
@@ -148361,10 +147551,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
   const offsetAt = (host, x, y) => {\n\
-    const doc = host.ownerDocument;\n\
-    let node = null, off = 0;\n\
-    if (doc.caretRangeFromPoint) { const r = doc.caretRangeFromPoint(x, y); if (r) { node = r.startContainer; off = r.startOffset; } }\n\
-    else if (doc.caretPositionFromPoint) { const p = doc.caretPositionFromPoint(x, y); if (p) { node = p.offsetNode; off = p.offset; } }\n\
+    let { node, off } = window.Standoff.caretFrom(host.ownerDocument, x, y);\n\
     if (!node || !host.contains(node)) return null;\n\
     if (node.nodeType === 3) {\n\
       const sp = node.parentElement && node.parentElement.closest('[data-src]');\n\
@@ -148423,9 +147610,7 @@ window.FabTraffic = {\n\
  \n\
  \n\
   const hitsText = (host, x, y) => {\n\
-    const doc = host.ownerDocument;\n\
-    const r = doc.caretRangeFromPoint ? doc.caretRangeFromPoint(x, y) : null;\n\
-    const node = r ? r.startContainer : null;\n\
+    const doc = host.ownerDocument, { node } = window.Standoff.caretFrom(doc, x, y);\n\
     if (!node || node.nodeType !== 3 || !host.contains(node)) return false;\n\
     const el = node.parentElement;\n\
     const lead = parseFloat(getComputedStyle(el).lineHeight) || 0;\n\
@@ -148464,24 +147649,48 @@ window.FabTraffic = {\n\
   };\n\
 \n\
 \n\
+\n\
  \n\
   const MARKER = /^(\\s*)(#{1,6}\\s+|[-*+]\\s+|\\d{1,9}[.)]\\s+|>\\s?)/;\n\
   const lineAt = (text, c) => {\n\
     const ls = text.lastIndexOf('\\n', c - 1) + 1;\n\
     let le = text.indexOf('\\n', c);\n\
     if (le < 0) le = text.length;\n\
-    const m = MARKER.exec(text.slice(ls, le));\n\
-    return { ls, le, line: text.slice(ls, le), marker: m ? m[0] : '', indent: m ? m[1] : '' };\n\
+    const line = text.slice(ls, le), kind = fenceAt(text, ls) ? 'fence' : rowAt(text, ls, le) ? 'table' : '';\n\
+    const m = kind === 'fence' ? null : MARKER.exec(line);\n\
+    return { ls, le, line, kind, marker: m ? m[0] : '', indent: m ? m[1] : '' };\n\
+  };\n\
+  const FENCE = /^[ \\t]*(?:>[ \\t]?|[-*+][ \\t]+|\\d{1,9}[.)][ \\t]+)*(`{3,}|~{3,})(.*)$/;\n\
+ \n\
+  const fenceAt = (text, ls) => {\n\
+    let open = '';\n\
+    for (const l of text.slice(0, ls).split('\\n').slice(0, -1)) {\n\
+      const f = FENCE.exec(l);\n\
+      if (!f) continue;\n\
+      if (!open) open = f[1];\n\
+      else if (f[1][0] === open[0] && f[1].length >= open.length && !f[2].trim()) open = '';\n\
+    }\n\
+    return open;\n\
+  };\n\
+\n\
+  const DELIM = /^ {0,3}\\|?[ \\t]*:?-+:?[ \\t]*(?:\\|[ \\t]*:?-+:?[ \\t]*)*\\|?[ \\t]*$/;\n\
+  const rowAt = (text, ls, le) => {\n\
+    if (!text.slice(ls, le).includes('|')) return false;\n\
+    const a = text.lastIndexOf('\\n\\n', ls), b = text.indexOf('\\n\\n', le);\n\
+    return text.slice(a < 0 ? 0 : a + 2, b < 0 ? text.length : b).split('\\n').some((l) => l.includes('|') && DELIM.test(l));\n\
   };\n\
 \n\
 \n\
 \n\
  \n\
- \n\
 \n\
  \n\
+\n\
+\n\
   const backspace = (text, c) => {\n\
-    const L = lineAt(text, c);\n\
+    const L = lineAt(text, c), still = { text, caret: c };\n\
+    if (L.kind === 'fence') return c > L.ls ? null : fenceAt(text, lineAt(text, c - 1).ls) ? { text: text.slice(0, c - 1) + text.slice(c), caret: c - 1 } : still;\n\
+    if (L.kind === 'table' && /^$|\\|[ \\t]*$/.test(text.slice(L.ls, c))) return still;\n\
     if (L.marker && c === L.ls + L.marker.length) {\n\
       return { text: text.slice(0, L.ls) + text.slice(L.ls + L.marker.length), caret: L.ls };\n\
     }\n\
@@ -148497,8 +147706,17 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
+\n\
+\n\
   const enter = (text, a, b = a) => {\n\
-    const L = lineAt(text, a);\n\
+    const L = lineAt(text, a), put = (ins) => ({ text: text.slice(0, a) + ins + text.slice(b), caret: a + ins.length });\n\
+    if (L.kind === 'table') return put('');\n\
+ \n\
+\n\
+    if (L.kind ? a === L.ls || !FENCE.test(L.line) : a > L.ls && FENCE.test(L.line)) return put('\\n');\n\
+    if (/^\\s*#/.test(L.marker) && a <= L.ls + L.marker.length) {\n\
+      return { text: text.slice(0, L.ls) + '\\n\\n' + text.slice(L.ls, a) + text.slice(b), caret: L.ls };\n\
+    }\n\
     const item = /^(\\s*)([-*+]|(\\d{1,9})([.)]))\\s+/.exec(L.line);\n\
     if (item) {\n\
  \n\
@@ -148507,10 +147725,9 @@ window.FabTraffic = {\n\
         return { text: text.slice(0, L.ls) + '\\n' + text.slice(L.le), caret: L.ls + 1 };\n\
       }\n\
       const next = item[3] ? (+item[3] + 1) + item[4] : item[2];\n\
-      const ins = '\\n' + item[1] + next + ' ';\n\
-      return { text: text.slice(0, a) + ins + text.slice(b), caret: a + ins.length };\n\
+      return put('\\n' + item[1] + next + ' ');\n\
     }\n\
-    return { text: text.slice(0, a) + '\\n\\n' + text.slice(b), caret: a + 2 };\n\
+    return put('\\n\\n');\n\
   };\n\
 \n\
  \n\
@@ -148523,9 +147740,9 @@ window.FabTraffic = {\n\
     return 'diff --git a/' + path + ' b/' + path + '\\n' + body;\n\
   };\n\
 \n\
-  const removals = (host) => (host.__chg ? host.__chg.del : []);\n\
- \n\
+\n\
   const cardModes = (host, i) => ((host.__cards || [])[i] ? modesOf(host.__cards[i]) : []);\n\
+ \n\
   const setReading = (host, i, mode) => {\n\
     const modes = cardModes(host, i);\n\
     if (!modes.includes(mode)) return;\n\
@@ -148586,7 +147803,7 @@ window.FabTraffic = {\n\
     }\n\
     return out;\n\
   };\n\
-  window.MdSurface = { paint, offsetAt, offsetOf, domPoint, rects: rangeRects, hitsText, step, rectAt: caretRect, tidy, backspace, enter, lineAt, changes, removals, setReading, showReading, readingOf, cardModes, cards, units, unitsOf, blocks, seams,\n\
+  window.MdSurface = { paint, offsetAt, offsetOf, domPoint, rects: rangeRects, hitsText, step, rectAt: caretRect, tidy, backspace, enter, lineAt, changes, setReading, showReading, readingOf, cardModes, cards, units, unitsOf, blocks, seams,\n\
                        patch, _pointAt: pointAt };\n\
 })();\n\
 ",
@@ -148740,9 +147957,7 @@ window.FabTraffic = {\n\
     catch { if (!ok) console.warn('[md-track] ' + msg); }\n\
   };\n\
   const copy = async (text, what) => {\n\
-    let ok = true;\n\
-    try { if (window.io && window.io.copy) ok = await window.io.copy(text); else await navigator.clipboard.writeText(text); }\n\
-    catch { ok = false; }\n\
+    const ok = await window.copy.text(text);\n\
     say(ok ? 'clipboard-text' : 'warning', ok ? 'Copied the ' + what : 'The browser refused the clipboard', ok);\n\
   };\n\
 \n\
@@ -148755,7 +147970,7 @@ window.FabTraffic = {\n\
     if (warned) return;\n\
     warned = true;\n\
     window.addEventListener('beforeunload', (e) => {\n\
-      for (const d of drafts.values()) if (d.text !== d.base) { e.preventDefault(); e.returnValue = ''; return; }\n\
+      for (const d of drafts.values()) if (d.text !== d.base || d.old) { e.preventDefault(); e.returnValue = ''; return; }\n\
     });\n\
   };\n\
 \n\
@@ -148764,15 +147979,17 @@ window.FabTraffic = {\n\
     if (box.__mdTrack) box.__mdTrack.detach();\n\
     const doc = box.ownerDocument, win = doc.defaultView || window;\n\
     const base = String(opts.base || ''), file = opts.file || null, html = opts.html;\n\
-    const key = file && file.repo && file.path ? file.repo + '@' + (file.ref || '') + ':' + file.path : null;\n\
+\n\
+    const key = !file?.path ? null : file.repo ? file.repo + '@' + (file.ref || '') + ':' + file.path : file.path + '\\n' + base;\n\
     const kept = key && drafts.get(key);\n\
     const st = {\n\
       text: kept && kept.base === base ? kept.text : base,\n\
       undo: kept && kept.base === base ? kept.undo : [], redo: kept && kept.base === base ? kept.redo : [],\n\
       tracked: false, editing: false, sel: null, placed: null, pending: 0, drawn: 0, comp: null,\n\
       rl: null, bar: null, pill: null, last: null, live: true,\n\
+      old: (kept && kept.old) || '',\n\
     };\n\
-    const keep = () => { if (key) { drafts.set(key, { base, text: st.text, undo: st.undo, redo: st.redo }); warnOnLeave(); } };\n\
+    const keep = () => { if (key) { drafts.set(key, { base, text: st.text, undo: st.undo, redo: st.redo, old: st.old }); warnOnLeave(); } };\n\
     const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };\n\
 \n\
 \n\
@@ -148859,9 +148076,15 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
+ \n\
+    let waiting = null;\n\
     const begin = async (r, op, type) => {\n\
+      if (waiting) { waiting.push(op); return; }\n\
+      waiting = [op];\n\
       const pts = [r.startContainer, r.startOffset, r.endContainer, r.endOffset];\n\
+      let ops;\n\
       try { await need(); } catch (e) { say('warning', 'The edit kits did not load: ' + ((e && e.message) || e), false); return; }\n\
+      finally { ops = waiting; waiting = null; }\n\
       if (!st.live) return;\n\
       if (!st.tracked) stamp(base, false);\n\
       const rr = doc.createRange();\n\
@@ -148871,7 +148094,7 @@ window.FabTraffic = {\n\
       st.sel = sel;\n\
       st.tracked = true;\n\
       if (type) startEditing();\n\
-      commit(edit(st.text, sel, op), op.type);\n\
+      for (const o of ops) commit(edit(st.text, st.sel, o), o.type);\n\
       if (!st.pending) schedule();\n\
     };\n\
     const startEditing = () => {\n\
@@ -148915,12 +148138,13 @@ window.FabTraffic = {\n\
       }\n\
       if (e.defaultPrevented || e.isComposing) return;\n\
       const del = (e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.metaKey && !e.altKey;\n\
-      if (!del && !isTyping(e)) return;\n\
+      const held = waiting && { ' ': { type: 'insert', data: ' ' }, Enter: { type: 'paragraph' } }[e.key];\n\
+      if (!del && !held && !isTyping(e)) return;\n\
       if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable=\"true\"], [contenteditable=\"\"]')) return;\n\
       const r = selRange();\n\
       if (!r || r.collapsed) return;\n\
       e.preventDefault();\n\
-      begin(r.cloneRange(), del ? { type: e.key === 'Delete' ? 'forward' : 'backward' } : { type: 'insert', data: e.key }, true);\n\
+      begin(r.cloneRange(), held || (del ? { type: e.key === 'Delete' ? 'forward' : 'backward' } : { type: 'insert', data: e.key }), true);\n\
     };\n\
     const KIND = {\n\
       insertText: 'insert', insertReplacementText: 'insert', insertFromPaste: 'insert', insertFromDrop: 'insert',\n\
@@ -149050,6 +148274,7 @@ window.FabTraffic = {\n\
         if (!p) { say('info', 'Nothing has changed'); return; }\n\
         copy(p, 'patch');\n\
       }), path, ticket);\n\
+      if (st.old) menu.append(menuItem('ph-clock-counter-clockwise', 'Copy the earlier edits', 'Typed on an earlier version of this file, as a patch', () => copy(st.old, 'earlier edits')));\n\
       bar.__menu = menu;\n\
       bar.__sheet = buildSheet();\n\
       const send = btn('ph-dots-three-vertical', 'Copy the patch or the address, or submit a ticket', () => {\n\
@@ -149210,6 +148435,7 @@ window.FabTraffic = {\n\
     function detach() {\n\
       if (!st.live) return;\n\
       st.live = false;\n\
+      clearTimeout(selTimer);\n\
       doc.removeEventListener('keydown', onKey, true);\n\
       doc.removeEventListener('selectionchange', onSel);\n\
       doc.removeEventListener('pointerdown', onDocDown, true);\n\
@@ -149231,9 +148457,25 @@ window.FabTraffic = {\n\
     };\n\
     box.__mdTrack = handle;\n\
  \n\
+ \n\
     if (st.text !== base) {\n\
       st.tracked = true;\n\
       need().then(() => st.live && draw()).catch((e) => fail(e));\n\
+    } else if (kept && kept.base !== base && kept.text !== kept.base) {\n\
+      need().then(() => {\n\
+        if (!st.live || st.tracked) return;\n\
+        st.tracked = true;\n\
+        const placed = window.Diff.applyPatch(base, window.Diff.createPatch('', kept.base, kept.text));\n\
+        if (placed === false) {\n\
+          st.old = patchOf(file, kept.base, kept.text);\n\
+          say('warning', 'The file changed and your edits no longer fit it. The menu copies them as a patch', false);\n\
+        } else {\n\
+          st.undo = [{ text: base, caret: 0 }];\n\
+          st.text = placed;\n\
+          keep();\n\
+        }\n\
+        return draw();\n\
+      }).catch((e) => fail(e));\n\
     }\n\
     return handle;\n\
   }\n\
@@ -149549,17 +148791,10 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-  const tokenOf = (token) => {\n\
-    const saved = token ?? (window.ghAuth?.resolve?.() || '');\n\
-    const embedded = window.TOKEN && !String(window.TOKEN).includes('🎟') ? window.TOKEN : '';\n\
-    return saved || embedded;\n\
-  };\n\
   async function index({ token, fresh = false, quiet = true } = {}) {\n\
-    if (!window.TextCollection) await load('kits/text-collection.js');\n\
-    if (!window.TextCollection) throw new Error('the collection kit is unavailable');\n\
-    if (typeof window.GH !== 'function') throw new Error('no GH client on this page');\n\
-    const gh = new window.GH({ token: tokenOf(token), repo: HOME.repo });\n\
-    return window.TextCollection.load(gh, { fresh, quiet });\n\
+    if (!window.TextCollection) await window.gh.load('kits/text-collection.js');\n\
+ \n\
+    return window.TextCollection.load(new window.GH({ token: token ?? window.TOKEN, repo: HOME.repo }), { fresh, quiet });\n\
   }\n\
 \n\
  \n\
@@ -155543,12 +154778,9 @@ ${body.outerHTML}\n\
  \n\
 \n\
 (() => {\n\
-  const colOf = (letters) => [...letters].reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0) - 1;\n\
-  const colLetter = (c) => {\n\
-    let s = '';\n\
-    for (let n = c + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;\n\
-    return s;\n\
-  };\n\
+\n\
+  const colOf = (letters) => window.xlsxKit.colIndex(letters);\n\
+  const colLetter = (c) => window.xlsxKit.colLetter(c);\n\
   const CELL = /^([A-Z]{1,3})(\\d+)$/;\n\
 \n\
  \n\
@@ -156689,19 +155921,13 @@ ${body.outerHTML}\n\
     return v.trim() ? v : `Record ${i + 1}`;\n\
   };\n\
 \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-  const canCopy = () => !!(navigator.clipboard && navigator.clipboard.writeText);\n\
   const wireCopy = (el, text) => {\n\
-    if (!canCopy() || !text) return;\n\
+    if (!text) return;\n\
     el.classList.add('cursor-pointer');\n\
     el.setAttribute('data-title-tip', 'Tap to copy this value');\n\
     el.addEventListener('click', async () => {\n\
-      try { await navigator.clipboard.writeText(text); } catch { return; }\n\
-      const flag = h('span', { class: 'ml-2 align-middle text-xs text-success', text: 'copied' });\n\
+      const ok = await window.copy.text(text);\n\
+      const flag = h('span', { class: 'ml-2 align-middle text-xs ' + (ok ? 'text-success' : 'text-error'), text: ok ? 'copied' : 'not copied' });\n\
       el.append(flag);\n\
       setTimeout(() => flag.remove(), 1200);\n\
     });\n\
@@ -156787,13 +156013,16 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-    const actions = canCopy() ? [{\n\
+    const actions = [{\n\
       icon: 'ph-copy', title: 'Copy this record as JSON',\n\
-      onClick: (deck) => {\n\
-        const row = rows[deck.active()];\n\
-        if (row) navigator.clipboard.writeText(JSON.stringify(row, null, 2)).catch(() => {});\n\
+      onClick: async (deck, btn) => {\n\
+        const row = rows[deck.active()], icon = btn.firstElementChild;\n\
+        if (!row) return;\n\
+        const ok = await window.copy.text(JSON.stringify(row, null, 2));\n\
+        icon.className = `ph ${ok ? 'ph-check text-success' : 'ph-warning-circle text-error'} text-base`;\n\
+        setTimeout(() => { icon.className = 'ph ph-copy text-base'; }, 1200);\n\
       },\n\
-    }] : [];\n\
+    }];\n\
 \n\
     const shared = {\n\
       count: rows.length, start,\n\
@@ -167346,10 +166575,10 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+ \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -167369,19 +166598,13 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
- \n\
-  const toB64 = (bytes) => window.GH.toBase64(bytes);\n\
-  const fromB64 = (s) => window.GH.decodeBytes(s);\n\
-\n\
- \n\
- \n\
 \n\
   const pack = async (fl) => {\n\
     if (!fl || !fl.type) return null;\n\
     if (fl.kind === 'blob' && fl.blob) {\n\
       const buf = await fl.blob.arrayBuffer();\n\
       return { kind: 'blob', type: fl.type, size: fl.size || buf.byteLength,\n\
-               b64: toB64(new Uint8Array(buf)) };\n\
+               b64: window.GH.toBase64(new Uint8Array(buf)) };\n\
     }\n\
     if (typeof fl.text === 'string') return { kind: 'text', type: fl.type, text: fl.text };\n\
     return null;\n\
@@ -167425,7 +166648,7 @@ ${body.outerHTML}\n\
       if (Date.now() - o.at > TTL_MS) return [];\n\
       return o.items.map(it => it.kind === 'blob' && it.b64\n\
         ? { kind: 'blob', type: it.type, size: it.size,\n\
-            blob: new Blob([fromB64(it.b64)], { type: it.type }) }\n\
+            blob: new Blob([window.GH.decodeBytes(it.b64)], { type: it.type }) }\n\
         : (typeof it.text === 'string'\n\
             ? { kind: 'text', type: it.type || 'text/plain', text: it.text }\n\
             : null)).filter(Boolean);\n\
@@ -168072,11 +167295,17 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
+  function caretFrom(doc, x, y) {\n\
+    if (doc.caretRangeFromPoint) { const r = doc.caretRangeFromPoint(x, y); return { node: r && r.startContainer, off: r ? r.startOffset : 0 }; }\n\
+    const p = doc.caretPositionFromPoint?.(x, y);\n\
+    return { node: p ? p.offsetNode : null, off: p ? p.offset : 0 };\n\
+  }\n\
+\n\
+\n\
+ \n\
  \n\
   function offsetAt(doc, x, y) {\n\
-    let node = null, off = 0;\n\
-    if (doc.caretRangeFromPoint) { const r = doc.caretRangeFromPoint(x, y); if (r) { node = r.startContainer; off = r.startOffset; } }\n\
-    else if (doc.caretPositionFromPoint) { const p = doc.caretPositionFromPoint(x, y); if (p) { node = p.offsetNode; off = p.offset; } }\n\
+    const { node, off } = caretFrom(doc, x, y);\n\
     if (!node || node.nodeType !== 3) return null;\n\
     const span = node.parentElement?.closest('[data-src]');\n\
     if (!span || span.firstChild !== node || span.dataset.atomic) return null;\n\
@@ -168098,7 +167327,7 @@ ${body.outerHTML}\n\
 \n\
   window.Standoff = { check, ops, apply, serialize, saveTarget, describe, isSha,\n\
                       materialize,\n\
-                      mapText, offsetAt, nodeAt, kindOf,\n\
+                      mapText, caretFrom, offsetAt, nodeAt, kindOf,\n\
                       adopt, emit, emitPatch };\n\
 })();\n\
 ",
@@ -168396,24 +167625,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
@@ -168421,8 +167634,24 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
  \n\
 \n\
 \n\
@@ -168559,10 +167788,13 @@ ${body.outerHTML}\n\
     const r = el.getBoundingClientRect();\n\
     return r.width > 0 && r.right > 0 && r.left < (window.innerWidth || Infinity);\n\
   };\n\
+ \n\
+ \n\
+  const stepOf = e => e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || typingIn(e.target) ? 0\n\
+    : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
   function onKeyedKey(e) {\n\
-    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
-    if (!d || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;\n\
-    if (typingIn(e.target)) return;\n\
+    const d = stepOf(e);\n\
+    if (!d) return;\n\
     const top = STACK[STACK.length - 1];\n\
     let hit = null;\n\
     for (const [host, k] of KEYED) {\n\
@@ -168792,6 +168024,9 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
+\n\
 \n\
       if (o.snapStop) section.style.scrollSnapStop = 'always';\n\
       track.append(section);\n\
@@ -168799,7 +168034,13 @@ ${body.outerHTML}\n\
     const build = i => {\n\
       if (gone || i < 0 || i >= count || built[i]) return;\n\
       built[i] = true;\n\
-      render(i, slides[i]);\n\
+      try { render(i, slides[i]); }\n\
+      catch (e) {\n\
+ \n\
+        built[i] = false;\n\
+        slides[i].replaceChildren(h('p', { class: 'p-4 text-sm text-error break-words' }, 'This slide did not draw: ' + (e?.message || e)));\n\
+        window.__note?.(e, { where: 'kits/swipe-deck.js', why: `Slide ${i + 1} did not draw` });\n\
+      }\n\
     };\n\
  \n\
 \n\
@@ -168894,27 +168135,10 @@ ${body.outerHTML}\n\
 \n\
     const onMoved = (e) => { if (!gone && e.target === track) place(); };\n\
     track.addEventListener('animationstart', onMoved);\n\
- \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
 \n\
     const listeners = [];\n\
-    let raf = 0;\n\
+    let raf = 0, told = want;\n\
     const onScroll = () => {\n\
       if (gone) return;\n\
       clearTimeout(quiet);\n\
@@ -168925,6 +168149,8 @@ ${body.outerHTML}\n\
         if (gone || blind()) return;\n\
         const a = active();\n\
         if (aim == null) want = a;\n\
+        if (a === told) return;\n\
+        told = a;\n\
         buildAround(a);\n\
         prune(a);\n\
         listeners.forEach(cb => cb(a));\n\
@@ -168937,7 +168163,8 @@ ${body.outerHTML}\n\
       const start = Math.max(0, Math.min(count - 1, o.start || 0));\n\
       buildAround(start);\n\
     });\n\
-    const offKeys = o.keys ? keys(o.keys === true ? track : o.keys, d => go((aim ?? active()) + d), () => count) : null;\n\
+    const step = d => go((aim ?? active()) + d);\n\
+    const offKeys = o.keys ? keys(o.keys === true ? track : o.keys, step, () => count) : null;\n\
     const destroy = () => {\n\
       if (gone) return;\n\
       gone = true;\n\
@@ -168956,7 +168183,7 @@ ${body.outerHTML}\n\
       slides.length = 0;\n\
       track.remove();\n\
     };\n\
-    return { track, go, active, count, onSlide: cb => gone ? 0 : listeners.push(cb), build, drop, destroy,\n\
+    return { track, go, step, active, count, onSlide: cb => gone ? 0 : listeners.push(cb), build, drop, destroy,\n\
              get builtCount(){ return built.filter(Boolean).length; } };\n\
   }\n\
 \n\
@@ -169023,6 +168250,7 @@ ${body.outerHTML}\n\
       inner.go(k, b);\n\
       if (Math.abs(track.scrollLeft - k * (track.clientWidth || 1)) < 1) { aim = null; land(to); }\n\
     };\n\
+    const step = d => go((aim ?? at) + d);\n\
  \n\
     let x0 = null, y0 = 0;\n\
     const onTouchStart = e => {\n\
@@ -169057,11 +168285,11 @@ ${body.outerHTML}\n\
       if (x0 == null) return;\n\
       const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;\n\
       x0 = null;\n\
-      if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy)) go((aim ?? at) + (dx < 0 ? 1 : -1));\n\
+      if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1);\n\
     };\n\
     track.addEventListener('touchend', onTouchEnd, { passive: true });\n\
     hold();\n\
-    const offKeys = o.keys ? keys(host, d => go((aim ?? at) + d), () => count) : null;\n\
+    const offKeys = o.keys ? keys(host, step, () => count) : null;\n\
     const destroy = () => {\n\
       if (gone) return;\n\
       gone = true;\n\
@@ -169077,7 +168305,7 @@ ${body.outerHTML}\n\
       shown.clear();\n\
     };\n\
     const inRange = f => i => { if (!gone && i >= 0 && i < count) f(of[i]); };\n\
-    return { track, go, active: () => at, count, onSlide: cb => gone ? 0 : listeners.push(cb), destroy,\n\
+    return { track, go, step, active: () => at, count, onSlide: cb => gone ? 0 : listeners.push(cb), destroy,\n\
              build: inRange(inner.build), drop: inRange(inner.drop),\n\
              get builtCount(){ return inner.builtCount; } };\n\
   }\n\
@@ -169112,20 +168340,35 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
+\n\
+ \n\
+\n\
+  let openMenu = null;\n\
+  const closeMenu = () => {\n\
+    const was = openMenu?.box.isConnected ? openMenu : null;\n\
+    openMenu?.close();\n\
+    return was;\n\
+  };\n\
   function headerMenu(under, btn, rows, o2 = {}) {\n\
-    document.querySelectorAll('.sd-hdr-menu').forEach(m => m.remove());\n\
-    if (!rows || !rows.length) return;\n\
+    if (closeMenu()?.btn === btn || !rows || !rows.length) return;\n\
  \n\
  \n\
 \n\
     const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n\
                                + (o2.width || 'w-52')\n\
                                + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n\
+    const away = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) close(); };\n\
+    const close = () => {\n\
+      box.remove();\n\
+      document.removeEventListener('click', away, true);\n\
+      if (openMenu?.box === box) openMenu = null;\n\
+    };\n\
+    openMenu = { box, btn, close };\n\
     for (const r of rows) {\n\
       if (r.options && r.options.length) {\n\
         const opts = r.options.map(o => {\n\
           const b = h('button', { class: 'btn btn-ghost btn-xs', 'data-title-tip': o.title || '' }, o.label || '');\n\
-          b.addEventListener('click', (e) => { e.stopPropagation(); box.remove(); if (o.onClick) o.onClick(); });\n\
+          b.addEventListener('click', (e) => { e.stopPropagation(); close(); if (o.onClick) o.onClick(); });\n\
           return b;\n\
         });\n\
         box.append(h('li', {}, h('div', { class: 'flex items-center gap-2' },\n\
@@ -169136,7 +168379,7 @@ ${body.outerHTML}\n\
       const a = h(r.href ? 'a' : 'button', { class: r.active ? 'menu-active active' : '' },\n\
         h('i', { class: 'ph ' + (r.icon || 'ph-dot') }), h('span', {}, r.label || ''));\n\
       if (r.href) { a.href = r.href; a.target = '_blank'; a.rel = 'noopener'; }\n\
-      a.addEventListener('click', () => { box.remove(); if (r.onClick) r.onClick(); });\n\
+      a.addEventListener('click', () => { close(); if (r.onClick) r.onClick(); });\n\
       box.append(h('li', {}, a));\n\
     }\n\
  \n\
@@ -169199,13 +168442,7 @@ ${body.outerHTML}\n\
     };\n\
     place();\n\
     requestAnimationFrame(place);\n\
-    setTimeout(() => {\n\
-      const away = (e) => {\n\
-        if (box.contains(e.target) || btn.contains(e.target)) return;\n\
-        box.remove(); document.removeEventListener('click', away, true);\n\
-      };\n\
-      document.addEventListener('click', away, true);\n\
-    }, 0);\n\
+    setTimeout(() => { if (openMenu?.box === box) document.addEventListener('click', away, true); }, 0);\n\
   }\n\
 \n\
  \n\
@@ -169275,7 +168512,6 @@ ${body.outerHTML}\n\
       return true;\n\
     };\n\
     const dockAllowed = () => claimHolds(window.__deckPane);\n\
-    const canDock = dockAllowed;\n\
     const applyLock = () => {\n\
       document.documentElement.style.overflow = paneOf() === 'dock' ? prevOverflow : 'hidden';\n\
     };\n\
@@ -169291,9 +168527,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -169350,10 +168583,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
+ \n\
 \n\
- \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -169478,14 +168709,16 @@ ${body.outerHTML}\n\
         }\n\
         dlIcon.className = 'ph ph-download-simple text-base';\n\
       } catch (e) {\n\
- \n\
- \n\
-        dlIcon.className = 'ph ph-warning-circle text-base text-error';\n\
-        dlBtn.dataset.titleTip = `Download failed: ${(e && e.message) || e}`;\n\
-        setTimeout(() => {\n\
-          dlIcon.className = 'ph ph-download-simple text-base';\n\
-          if (dlSrc === src) dlBtn.dataset.titleTip = dlTitle(src);\n\
-        }, 4000);\n\
+\n\
+          const why = `Download failed: ${(e && e.message) || e}`;\n\
+          window.__note?.(e, { where: 'kits/swipe-deck.js', why });\n\
+          dlIcon.className = 'ph ph-warning-circle text-base text-error';\n\
+          const line = failed = h('span', { class: 'text-error', 'data-sd-failed': '1' }, why);\n\
+          paintChrome();\n\
+          setTimeout(() => {\n\
+            dlIcon.className = 'ph ph-download-simple text-base';\n\
+            if (failed === line) { failed = null; paintChrome(); }\n\
+          }, 4000);\n\
       } finally { dlBusy = false; }\n\
     });\n\
     setDownload(o.download);\n\
@@ -169522,7 +168755,7 @@ ${body.outerHTML}\n\
     const paneIcon = h('i', { class: 'ph ph-square-split-horizontal text-base' });\n\
     const paneBtn = h('button', { class: 'btn btn-ghost btn-sm btn-circle shrink-0' }, paneIcon);\n\
     const syncPane = () => {\n\
-      if (!canDock()) { paneBtn.style.display = 'none'; return; }\n\
+      if (!dockAllowed()) { paneBtn.style.display = 'none'; return; }\n\
       const docked = paneOf() === 'dock';\n\
       paneBtn.style.display = '';\n\
       paneBtn.dataset.titleTip = docked ? 'Fill the pane' : 'Dock beside the list';\n\
@@ -169629,6 +168862,7 @@ ${body.outerHTML}\n\
       closeBtn, mark,\n\
       h('div', { class: 'min-w-0 flex-1' }, titleEl, subEl, headSlot),\n\
       h('div', { class: 'flex shrink-0 items-center gap-1' }, paneBtn, slideActs, actionWrap, dlBtn, linkBtn, pill));\n\
+    let failed = null;\n\
 \n\
 \n\
 \n\
@@ -169636,7 +168870,7 @@ ${body.outerHTML}\n\
     paintChrome = () => {\n\
       const c = chrome[deck.active()] || null;\n\
       const el = (k) => (c && c[k] instanceof Element ? c[k] : null);\n\
-      const note = el('note'), sub = el('sub'), head = el('head');\n\
+      const note = el('note'), sub = failed || el('sub'), head = failed ? null : el('head');\n\
       const sep = note && subText.textContent ? [h('span', { class: 'opacity-60' }, ' · ')] : [];\n\
       slideNote.replaceChildren(...(note ? [note, ...sep] : []));\n\
 \n\
@@ -169656,14 +168890,14 @@ ${body.outerHTML}\n\
  \n\
     deck.menu = menu;\n\
 \n\
-    const circle = (icon, onClick) => {\n\
-      const b = h('button', { class: 'btn btn-circle btn-sm border-base-300 bg-base-100 shadow-none', 'aria-label': icon },\n\
+    const circle = (icon, label, onClick) => {\n\
+      const b = h('button', { class: 'btn btn-circle btn-sm border-base-300 bg-base-100 shadow-none', 'aria-label': label },\n\
         h('i', { class: `ph ${icon} text-base` }));\n\
       b.addEventListener('click', onClick);\n\
       return b;\n\
     };\n\
-    const prevB = circle('ph-arrow-left', () => deck.go(deck.active() - 1));\n\
-    const nextB = circle('ph-arrow-right', () => deck.go(deck.active() + 1));\n\
+    const prevB = circle('ph-arrow-left', 'Previous', () => deck.step(-1));\n\
+    const nextB = circle('ph-arrow-right', 'Next', () => deck.step(1));\n\
     const center = h('div', { class: 'flex items-center justify-center gap-2' });\n\
     const useDots = total <= 25;\n\
     const dots = [];\n\
@@ -170110,7 +169344,7 @@ ${body.outerHTML}\n\
       if (o.onSlide) o.onSlide(cur);\n\
     };\n\
     deck.onSlide(sync);\n\
-    sync(0);\n\
+    sync(Math.max(0, Math.min(total - 1, o.start || 0)));\n\
 \n\
  \n\
 \n\
@@ -170136,6 +169370,8 @@ ${body.outerHTML}\n\
     const onTop = () => STACK[STACK.length - 1] === handle;\n\
     const cleanup = () => {\n\
       if (closed) return; closed = true;\n\
+      const focused = overlay.contains(document.activeElement);\n\
+      closeMenu();\n\
       closeIndex(false);\n\
       const at = STACK.indexOf(handle);\n\
       if (at >= 0) STACK.splice(at, 1);\n\
@@ -170144,16 +169380,19 @@ ${body.outerHTML}\n\
       removeEventListener('popstate', onPop);\n\
       document.documentElement.style.overflow = prevOverflow;\n\
       paneWatch.disconnect();\n\
-      if (splitter) { splitter.destroy(); splitter = null; }\n\
-      deck.destroy();\n\
+      if (splitter) { splitter.destroy(); splitter = null; splitEl.remove(); }\n\
 \n\
  \n\
  \n\
+      const end = () => { deck.destroy(); overlay.remove(); };\n\
       if (o.back && overlay.isConnected) {\n\
         overlay.style.transition = 'transform .2s cubic-bezier(.32,.72,0,1)';\n\
         overlay.style.transform = 'translateX(100%)';\n\
-        setTimeout(() => overlay.remove(), 240);\n\
-      } else overlay.remove();\n\
+        setTimeout(end, 240);\n\
+      } else end();\n\
+ \n\
+\n\
+      if (focused && opener?.isConnected && !typingIn(opener)) opener.focus?.({ preventScroll: true });\n\
       dockWatch.splice(0).forEach(off => { try { off(); } catch {} });\n\
       if (o.onClose) o.onClose();\n\
     };\n\
@@ -170192,23 +169431,18 @@ ${body.outerHTML}\n\
 \n\
  \n\
       if (indexOpen) { if (e.key === 'Escape') closeIndex(); return; }\n\
-      if (e.key === 'Escape') { dismiss(); return; }\n\
-      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
+      if (e.key === 'Escape') { if (!closeMenu()) dismiss(); return; }\n\
+      const d = stepOf(e);\n\
 \n\
 \n\
  \n\
 \n\
-      if (!d || typingIn(e.target)) return;\n\
+      if (!d) return;\n\
       e.preventDefault();\n\
-      deck.go(deck.active() + d);\n\
+      deck.step(d);\n\
     };\n\
     closeBtn.addEventListener('click', dismiss);\n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
     overlay.addEventListener('click', (e) => { if (e.target === overlay && onTop()) dismiss(); });\n\
     addEventListener('popstate', onPop);\n\
     addEventListener('keydown', onKey);\n\
@@ -170220,6 +169454,15 @@ ${body.outerHTML}\n\
     history[o.replace ? 'replaceState' : 'pushState']({ __sdDeck: 1 }, '', location.href);\n\
     applyLock();\n\
     document.body.append(overlay);\n\
+\n\
+ \n\
+    const opener = document.activeElement;\n\
+    if (paneOf() !== 'dock') {\n\
+      Object.entries({ role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title || 'Deck', tabindex: '-1' })\n\
+        .forEach(([k, v]) => panel.setAttribute(k, v));\n\
+      panel.style.outline = 'none';\n\
+      if (!overlay.contains(opener)) panel.focus({ preventScroll: true });\n\
+    }\n\
  \n\
 \n\
  \n\
@@ -170266,7 +169509,6 @@ ${body.outerHTML}\n\
       setSubheader: fillSub,\n\
       setLink,\n\
       setDownload,\n\
-      get depth(){ return STACK.indexOf(handle); },\n\
       get onTop(){ return onTop(); },\n\
 \n\
  \n\
@@ -171151,8 +170393,9 @@ ${body.outerHTML}\n\
             data: rows,\n\
 \n\
 \n\
+\n\
             columns: (columns || profile.columns.map(c => ({ field: c.name, title: c.title }))).map(c => ({\n\
-              ...c, title: esc(c.title ?? c.field),\n\
+              ...c, title: esc(c.title ?? c.field), ...(rows.some(r => r?.[c.field] && typeof r[c.field] === 'object') && { sorter: 'string' }),\n\
               headerFilter: 'input', headerFilterPlaceholder: 'Filter...', headerFilterFunc: headerMatch(c.field),\n\
             })),\n\
             nestedFieldSeparator: false,\n\
@@ -176425,7 +175668,7 @@ ${body.outerHTML}\n\
     const read = (v) => resolve(m, v).then(() => { if (!gone) repaint(); });\n\
     list.innerHTML = rows();\n\
     swiper = window.linkedSwiper.attach({\n\
-      root, list, card: cardEl, key: 'view', noun: 'card', listMax: 'max-h-[22vh]',\n\
+      root, list, detail: cardEl, key: 'view', noun: 'card', listMax: 'max-h-[22vh]',\n\
       ids: () => items.map((v) => v.key),\n\
       sel: () => items[at]?.key,\n\
       head: ({ i, n, tight }) => head(i, n, tight),\n\
@@ -178921,16 +178164,25 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
-\n\
+ \n\
+ \n\
   const autoColor = (chart, i) => {\n\
     const palette = chart.autoColors?.length ? chart.autoColors : EXCEL_PALETTE;\n\
     return palette[i % palette.length];\n\
   };\n\
   const seriesColor = (chart, s, i) => s.color || autoColor(chart, s.index ?? i);\n\
-  const variesByPoint = chart => !!chart.varyColors && chart.series.length === 1;\n\
+  const isPie = chart => ['pie', 'doughnut'].includes(chart.subType);\n\
+  const variesByPoint = chart => !!chart.varyColors && (isPie(chart) || chart.series.length === 1);\n\
   const pointColor = (chart, s, i, c) => s.pointColors?.[c] ||\n\
     (variesByPoint(chart) ? autoColor(chart, c) : seriesColor(chart, s, i));\n\
+\n\
+\n\
+\n\
+  function categoriesOf(chart) {\n\
+    const named = chart.series[0]?.categories || [];\n\
+    const n = Math.max(named.length, ...chart.series.map(s => s.values.length));\n\
+    return Array.from({ length: n }, (_, c) => named[c] || (named.length ? '' : String(c + 1)));\n\
+  }\n\
 \n\
  \n\
  \n\
@@ -178938,7 +178190,7 @@ ${body.outerHTML}\n\
   function legendItems(chart) {\n\
     const first = chart.series[0];\n\
     if (variesByPoint(chart)) {\n\
-      return (first.categories || []).map((cat, c) => ({ label: cat ?? '', color: pointColor(chart, first, 0, c) }));\n\
+      return categoriesOf(chart).map((label, c) => ({ label, color: pointColor(chart, first, 0, c) }));\n\
     }\n\
     return chart.series.map((s, i) => ({\n\
       label: s.name, color: seriesColor(chart, s, i),\n\
@@ -179084,47 +178336,59 @@ ${body.outerHTML}\n\
     return { min, max };\n\
   }\n\
 \n\
-  function renderSvg(chart, width = 480, height = 280, opts = {}) {\n\
+\n\
+\n\
+\n\
+  function axes(chart, width, height, m, legend, horizontal = false) {\n\
+    const { min, max } = valueExtent(chart);\n\
+    const scale = axisTicks(chart.valueAxis, min, max);\n\
+    if (!scale) return null;\n\
+    const { left, top } = m, pw = width - left - m.right, ph = height - top - m.bottom;\n\
+    const flip = horizontal === !!chart.valueAxis?.reversed;\n\
+    const at = (v) => (horizontal ? left : top)\n\
+      + (flip ? scale.max - v : v - scale.min) / (scale.max - scale.min) * (horizontal ? pw : ph);\n\
+    const zero = Math.round(at(Math.max(scale.min, Math.min(scale.max, 0))));\n\
+    const across = (p, stroke) => `<line ${horizontal ? `x1=\"${p}\" y1=\"${top}\" x2=\"${p}\" y2=\"${top + ph}\"`\n\
+      : `x1=\"${left}\" y1=\"${p}\" x2=\"${left + pw}\" y2=\"${p}\"`} stroke=\"${stroke}\" stroke-width=\"1\" />`;\n\
+    const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
+    const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
+    scale.ticks.forEach(t => {\n\
+      const p = Math.round(at(t));\n\
+      if (chart.valueAxis?.gridlines !== false) parts.push(across(p, '#bfbfbf'));\n\
+      parts.push(`<text ${horizontal ? `x=\"${p}\" y=\"${top + ph + 16}\" text-anchor=\"middle\"` : `x=\"${left - 8}\" y=\"${p + 4}\" text-anchor=\"end\"`} font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
+    });\n\
+    parts.push(across(zero, '#808080'));\n\
+    const end = () => [...parts, legend.draw(top, ph, height), axisTitles(chart, left, top, pw, ph, horizontal, legend.left), '</svg>'].join('\\n');\n\
+    return { parts, at, zero, pw, ph, end };\n\
+  }\n\
+\n\
+  function renderSvg(chart, width = 480, height = 280) {\n\
     const reason = chart?.unsupported?.[0] ||\n\
       (chart?.grouping && !['standard', 'clustered'].includes(chart.grouping) &&\n\
         !(stacked(chart) && ['bar', 'column'].includes(chart.subType)) ? `${chart.grouping} grouping` : '') ||\n\
-      (chart && !['column', 'bar', 'line', 'pie', 'doughnut'].includes(chart.subType) ? `${chart.subType} charts` : '');\n\
+      (chart && !['column', 'bar', 'line'].includes(chart.subType) && !isPie(chart) ? `${chart.subType} charts` : '');\n\
     if (reason) return unavailable(chart, width, height, reason);\n\
     if (!chart || !chart.series?.length) {\n\
       return `<svg class=\"xl-chart\" data-diagram=\"viewer-xlsx-chart\" viewBox=\"0 0 ${width} ${height}\" width=\"${width}\" height=\"${height}\" xmlns=\"http://www.w3.org/2000/svg\"><text x=\"${width/2}\" y=\"${height/2}\" text-anchor=\"middle\" font-size=\"12\" fill=\"#666\">No chart data</text></svg>`;\n\
     }\n\
 \n\
-    const categories = chart.series[0]?.categories || [];\n\
+    const categories = categoriesOf(chart);\n\
     const N = categories.length;\n\
     const titleHeight = titleHeightOf(chart);\n\
     const legend = legendLayout(chart, width, titleHeight);\n\
 \n\
+    const badAxis = () => unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
+\n\
 \n\
     if (chart.subType === 'column') {\n\
-      const { min, max } = valueExtent(chart);\n\
-      const scale = axisTicks(chart.valueAxis, min, max);\n\
-      if (!scale) return unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
       const leftMargin = (chart.valueAxis?.title ? 80 : 60) + legend.left;\n\
       const rightMargin = 20 + legend.right;\n\
       const bottomMargin = (chart.categoryAxis?.title ? 67 : 45) + legend.bottom;\n\
       const topMargin = titleHeight + 10 + legend.top + Math.min(outsideRoom(chart, N, false), height * 0.2);\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
-\n\
-      const y = (val) => topMargin + (chart.valueAxis?.reversed ? val - scale.min : scale.max - val) / (scale.max - scale.min) * ph;\n\
-      const yZero = y(Math.max(scale.min, Math.min(scale.max, 0)));\n\
-\n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
-\n\
-      const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
-      scale.ticks.forEach(t => {\n\
-        const py = Math.round(y(t));\n\
-        if (chart.valueAxis?.gridlines !== false) parts.push(`<line x1=\"${leftMargin}\" y1=\"${py}\" x2=\"${leftMargin + pw}\" y2=\"${py}\" stroke=\"#bfbfbf\" stroke-width=\"1\" />`);\n\
-        parts.push(`<text x=\"${leftMargin - 8}\" y=\"${py + 4}\" text-anchor=\"end\" font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
-      });\n\
-\n\
-      parts.push(`<line x1=\"${leftMargin}\" y1=\"${Math.round(yZero)}\" x2=\"${leftMargin + pw}\" y2=\"${Math.round(yZero)}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+      const plot = axes(chart, width, height, { left: leftMargin, right: rightMargin, top: topMargin, bottom: bottomMargin }, legend);\n\
+      if (!plot) return badAxis();\n\
+      const { parts, at: y, zero: yZero, pw, ph } = plot;\n\
 \n\
       const S = chart.series.length;\n\
       const slotW = pw / (N || 1);\n\
@@ -179152,7 +178416,7 @@ ${body.outerHTML}\n\
         });\n\
 \n\
         const labelX = leftMargin + ((chart.categoryAxis?.reversed ? N - 1 - c : c) + 0.5) * slotW;\n\
-        const catText = categories[c] || '';\n\
+        const catText = categories[c];\n\
         const words = catText.split(' ');\n\
         if (words.length >= 2 && (catText.length > 10 || slotW < 90)) {\n\
           const mid = Math.ceil(words.length / 2);\n\
@@ -179163,43 +178427,24 @@ ${body.outerHTML}\n\
         } else {\n\
           parts.push(`<text x=\"${labelX}\" y=\"${height - bottomMargin + 16}\" text-anchor=\"middle\" font-size=\"10\" fill=\"#333333\">${esc(catText)}</text>`);\n\
         }\n\
-        parts.push(`<line x1=\"${labelX}\" y1=\"${Math.round(yZero)}\" x2=\"${labelX}\" y2=\"${Math.round(yZero) + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+        parts.push(`<line x1=\"${labelX}\" y1=\"${yZero}\" x2=\"${labelX}\" y2=\"${yZero + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
       }\n\
 \n\
       parts.push(...labels);\n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(axisTitles(chart, leftMargin, topMargin, pw, ph, false, legend.left));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
+      return plot.end();\n\
     }\n\
 \n\
 \n\
     if (chart.subType === 'bar') {\n\
-      const { min, max } = valueExtent(chart);\n\
-      const scale = axisTicks(chart.valueAxis, min, max);\n\
-      if (!scale) return unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
-      const maxCatLen = Math.max(...categories.map(c => String(c || '').length), 5);\n\
+      const maxCatLen = Math.max(...categories.map(c => c.length), 5);\n\
       const leftMargin = Math.max(90, Math.min(160, maxCatLen * 6.8 + 16)) + (chart.categoryAxis?.title ? 22 : 0) + legend.left;\n\
       const rightMargin = 20 + legend.right + Math.min(outsideRoom(chart, N, true), width * 0.3);\n\
       const bottomMargin = (chart.valueAxis?.title ? 62 : 40) + legend.bottom;\n\
       const topMargin = titleHeight + 10 + legend.top;\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
-\n\
-      const x = (val) => leftMargin + (chart.valueAxis?.reversed ? scale.max - val : val - scale.min) / (scale.max - scale.min) * pw;\n\
-      const xZero = x(Math.max(scale.min, Math.min(scale.max, 0)));\n\
-\n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
-\n\
-      const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
-      scale.ticks.forEach(t => {\n\
-        const px = Math.round(x(t));\n\
-        if (chart.valueAxis?.gridlines !== false) parts.push(`<line x1=\"${px}\" y1=\"${topMargin}\" x2=\"${px}\" y2=\"${topMargin + ph}\" stroke=\"#bfbfbf\" stroke-width=\"1\" />`);\n\
-        parts.push(`<text x=\"${px}\" y=\"${topMargin + ph + 16}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
-      });\n\
-\n\
-      parts.push(`<line x1=\"${Math.round(xZero)}\" y1=\"${topMargin}\" x2=\"${Math.round(xZero)}\" y2=\"${topMargin + ph}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+      const plot = axes(chart, width, height, { left: leftMargin, right: rightMargin, top: topMargin, bottom: bottomMargin }, legend, true);\n\
+      if (!plot) return badAxis();\n\
+      const { parts, at: x, pw, ph } = plot;\n\
 \n\
       const S = chart.series.length;\n\
       const slotH = ph / (N || 1);\n\
@@ -179229,55 +178474,36 @@ ${body.outerHTML}\n\
         });\n\
 \n\
         const labelY = topMargin + (renderIdx + 0.5) * slotH;\n\
-        const catText = categories[c] || '';\n\
+        const catText = categories[c];\n\
         parts.push(`<text x=\"${leftMargin - 8}\" y=\"${labelY + 4}\" text-anchor=\"end\" font-size=\"11\" fill=\"#333333\">${esc(catText)}</text>`);\n\
         parts.push(`<line x1=\"${leftMargin - 4}\" y1=\"${labelY}\" x2=\"${leftMargin}\" y2=\"${labelY}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
       }\n\
 \n\
       parts.push(...labels);\n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(axisTitles(chart, leftMargin, topMargin, pw, ph, true, legend.left));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
+      return plot.end();\n\
     }\n\
 \n\
  \n\
     if (chart.subType === 'line') {\n\
-      const { min, max } = valueExtent(chart);\n\
-      const scale = axisTicks(chart.valueAxis, min, max);\n\
-      if (!scale) return unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
       const leftMargin = (chart.valueAxis?.title ? 80 : 60) + legend.left;\n\
       const rightMargin = 20 + legend.right;\n\
       const bottomMargin = (chart.categoryAxis?.title ? 57 : 35) + legend.bottom;\n\
       const topMargin = titleHeight + 10 + legend.top;\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
-\n\
-      const y = (val) => topMargin + (chart.valueAxis?.reversed ? val - scale.min : scale.max - val) / (scale.max - scale.min) * ph;\n\
-      const yZero = y(Math.max(scale.min, Math.min(scale.max, 0)));\n\
-\n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
-\n\
-      const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
-      scale.ticks.forEach(t => {\n\
-        const py = Math.round(y(t));\n\
-        if (chart.valueAxis?.gridlines !== false) parts.push(`<line x1=\"${leftMargin}\" y1=\"${py}\" x2=\"${leftMargin + pw}\" y2=\"${py}\" stroke=\"#bfbfbf\" stroke-width=\"1\" />`);\n\
-        parts.push(`<text x=\"${leftMargin - 8}\" y=\"${py + 4}\" text-anchor=\"end\" font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
-      });\n\
-\n\
-      parts.push(`<line x1=\"${leftMargin}\" y1=\"${Math.round(yZero)}\" x2=\"${leftMargin + pw}\" y2=\"${Math.round(yZero)}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+      const plot = axes(chart, width, height, { left: leftMargin, right: rightMargin, top: topMargin, bottom: bottomMargin }, legend);\n\
+      if (!plot) return badAxis();\n\
+      const { parts, at: y, zero: yZero, pw, ph } = plot;\n\
 \n\
       const slotW = pw / (N || 1);\n\
       for (let c = 0; c < N; c++) {\n\
         const lx = leftMargin + ((chart.categoryAxis?.reversed ? N - 1 - c : c) + 0.5) * slotW;\n\
-        parts.push(`<text x=\"${lx}\" y=\"${height - bottomMargin + 16}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#333333\">${esc(categories[c] || '')}</text>`);\n\
-        parts.push(`<line x1=\"${lx}\" y1=\"${Math.round(yZero)}\" x2=\"${lx}\" y2=\"${Math.round(yZero) + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+        parts.push(`<text x=\"${lx}\" y=\"${height - bottomMargin + 16}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#333333\">${esc(categories[c])}</text>`);\n\
+        parts.push(`<line x1=\"${lx}\" y1=\"${yZero}\" x2=\"${lx}\" y2=\"${yZero + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
       }\n\
 \n\
       chart.series.forEach((s, sIdx) => {\n\
         const color = seriesColor(chart, s, sIdx);\n\
-        const pts = [], commands = [];\n\
+        const pts = [], commands = [], labels = [];\n\
         let segmentStart = true;\n\
         for (let c = 0; c < N; c++) {\n\
           let value = s.values[c];\n\
@@ -179288,89 +178514,64 @@ ${body.outerHTML}\n\
           const px = leftMargin + ((chart.categoryAxis?.reversed ? N - 1 - c : c) + 0.5) * slotW;\n\
           const py = y(value);\n\
           pts.push({ x: px, y: py });\n\
+          const text = labelText(s, c);\n\
+          if (text) labels.push(labelSvg(text, px, py - labelSize(text).h / 2 - 6, 'middle'));\n\
           commands.push(`${segmentStart ? 'M' : 'L'} ${px} ${py}`);\n\
           segmentStart = false;\n\
         }\n\
         const line = s.noLine ? '' : `<path data-chart-series=\"${sIdx}\" d=\"${commands.join(' ')}\" fill=\"none\" stroke=\"${color}\" stroke-width=\"${s.lineWidth ?? 3}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />`;\n\
         const markers = pts.map(p => markerSvg(s.marker, sIdx, p.x, p.y, color)).join('');\n\
-        parts.push(plotMark(line + markers, leftMargin, topMargin, pw, ph));\n\
+        parts.push(plotMark(line + markers, leftMargin, topMargin, pw, ph), ...labels);\n\
       });\n\
 \n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(axisTitles(chart, leftMargin, topMargin, pw, ph, false, legend.left));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
+      return plot.end();\n\
     }\n\
 \n\
  \n\
-    if (chart.subType === 'pie' || chart.subType === 'doughnut') {\n\
-      const series = chart.series[0];\n\
-      const values = series?.values || [];\n\
-      const total = values.reduce((a, b) => a + b, 0) || 1;\n\
-      const isDoughnut = chart.subType === 'doughnut';\n\
+    const topMargin = titleHeight + 10 + legend.top;\n\
+    const bottomMargin = 20 + legend.bottom;\n\
+    const leftMargin = 20 + legend.left;\n\
+    const rightMargin = 20 + legend.right;\n\
 \n\
-      const topMargin = titleHeight + 10 + legend.top;\n\
-      const bottomMargin = 20 + legend.bottom;\n\
-      const leftMargin = 20 + legend.left;\n\
-      const rightMargin = 20 + legend.right;\n\
+    const pw = width - leftMargin - rightMargin;\n\
+    const ph = height - topMargin - bottomMargin;\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
+    const cx = leftMargin + pw / 2;\n\
+    const cy = topMargin + ph / 2;\n\
+    const r = Math.min(pw, ph) / 2 * 0.9;\n\
+    const hole = chart.subType === 'doughnut' ? r * 0.55 : 0;\n\
+    const parts = [openSvg(width, height), titleSvg(chart, width)], labels = [];\n\
 \n\
-      const cx = leftMargin + pw / 2;\n\
-      const cy = topMargin + ph / 2;\n\
-      const r = Math.min(pw, ph) / 2 * 0.9;\n\
-      const rInner = isDoughnut ? r * 0.55 : 0;\n\
 \n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
 \n\
-      let currentAngle = -Math.PI / 2;\n\
-      values.forEach((v, idx) => {\n\
-        const sliceAngle = (v / total) * (Math.PI * 2);\n\
-        const startAngle = currentAngle;\n\
-        const endAngle = currentAngle + sliceAngle;\n\
-        currentAngle = endAngle;\n\
-\n\
-        const x1 = cx + r * Math.cos(startAngle);\n\
-        const y1 = cy + r * Math.sin(startAngle);\n\
-        const x2 = cx + r * Math.cos(endAngle);\n\
-        const y2 = cy + r * Math.sin(endAngle);\n\
-        const largeArc = sliceAngle > Math.PI ? 1 : 0;\n\
-\n\
-        let d;\n\
-        if (isDoughnut) {\n\
-          const ix1 = cx + rInner * Math.cos(startAngle);\n\
-          const iy1 = cy + rInner * Math.sin(startAngle);\n\
-          const ix2 = cx + rInner * Math.cos(endAngle);\n\
-          const iy2 = cy + rInner * Math.sin(endAngle);\n\
-          d = `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix2} ${iy2} A ${rInner} ${rInner} 0 ${largeArc} 0 ${ix1} ${iy1} Z`;\n\
-        } else {\n\
-          d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;\n\
-        }\n\
-        parts.push(`<path d=\"${d}\" fill=\"${pointColor(chart, series, 0, idx)}\" stroke=\"#ffffff\" stroke-width=\"1\" />`);\n\
+ \n\
+    const point = (rad, a) => `${cx + rad * Math.cos(a)} ${cy + rad * Math.sin(a)}`;\n\
+    const arc = (rad, a, b) => [(a + b) / 2, b].map(to => `A ${rad} ${rad} 0 0 ${b > a ? 1 : 0} ${point(rad, to)}`).join(' ');\n\
+    const rings = hole ? chart.series : chart.series.slice(0, 1);\n\
+    const band = (r - hole) / rings.length;\n\
+    rings.forEach((series, i) => {\n\
+      const inner = hole + i * band, outer = inner + band;\n\
+      const values = series.values.map(v => Math.max(0, v || 0));\n\
+      const total = values.reduce((a, b) => a + b, 0);\n\
+      let from = -Math.PI / 2;\n\
+      values.forEach((v, c) => {\n\
+        if (!v) return;\n\
+        const a = from, b = from += v / total * Math.PI * 2;\n\
+        const d = `M ${point(outer, a)} ${arc(outer, a, b)} L ${inner ? `${point(inner, b)} ${arc(inner, b, a)}` : `${cx} ${cy}`} Z`;\n\
+        const color = pointColor(chart, series, i, c);\n\
+        parts.push(`<path d=\"${d}\" fill=\"${color}\" stroke=\"#ffffff\" stroke-width=\"1\" />`);\n\
+        const text = labelText(series, c), rad = inner ? (inner + outer) / 2 : outer * 0.7;\n\
+        if (text) labels.push(labelSvg(text, cx + rad * Math.cos((a + b) / 2), cy + rad * Math.sin((a + b) / 2), 'middle', ink(color)));\n\
       });\n\
+    });\n\
 \n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
-    }\n\
-\n\
-    return `<svg class=\"xl-chart\" data-diagram=\"viewer-xlsx-chart\" viewBox=\"0 0 ${width} ${height}\" width=\"${width}\" height=\"${height}\" xmlns=\"http://www.w3.org/2000/svg\"><text x=\"${width/2}\" y=\"${height/2}\" text-anchor=\"middle\">Unsupported Chart</text></svg>`;\n\
+    parts.push(...labels);\n\
+    parts.push(legend.draw(topMargin, ph, height));\n\
+    parts.push(`</svg>`);\n\
+    return parts.join('\\n');\n\
   }\n\
 \n\
-  const api = {\n\
-    EXCEL_PALETTE,\n\
-    niceTicks,\n\
-    formatValue,\n\
-    renderSvg,\n\
-  };\n\
-\n\
-  if (typeof window !== 'undefined') {\n\
-    window.xlsxChartKit = api;\n\
-  }\n\
-  if (typeof module !== 'undefined' && module.exports) {\n\
-    module.exports = api;\n\
-  }\n\
+  window.xlsxChartKit = { EXCEL_PALETTE, niceTicks, formatValue, renderSvg };\n\
 })();\n\
 ",
   "lib/kits/xlsx-extract.js": " \n\
@@ -179417,7 +178618,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
  \n\
  \n\
  \n\
@@ -179440,9 +178640,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
-  const sheetsOf = (xl) => Object.entries(xl?.sheets || {})\n\
-    .map(([key, s]) => ({ key, s, name: s.name || key }))\n\
-    .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || a.key.localeCompare(b.key));\n\
+  const sheetsOf = (xl) => kit().sheetsInOrder(xl).map(({ key, s }) => ({ key, s, name: s.name || key }));\n\
 \n\
 \n\
 \n\
@@ -179471,12 +178669,7 @@ ${body.outerHTML}\n\
     for (const r of s.rows || []) {\n\
       for (const [idx, v] of Object.entries(r.cells || {})) {\n\
         const col = Number(idx);\n\
-        const f = r.formulas?.[idx];\n\
-        const si = r.shared?.[idx];\n\
-        let formula = '';\n\
-        if (typeof f === 'string') formula = '=' + f;\n\
-        else if (f === true) formula = si != null ? `=[fill ${si}] ${s.sharedFormulas?.[si] ?? ''}`.trimEnd() : '=';\n\
-        cells.push({ Address: at(col, r.row), Formula: formula, Value: v == null ? '' : String(v) });\n\
+        cells.push({ Address: at(col, r.row), Formula: kit().formulaText(s, r, idx), Value: v == null ? '' : String(v) });\n\
         if (r.row < r1) r1 = r.row;\n\
         if (r.row > r2) r2 = r.row;\n\
         if (col < c1) c1 = col;\n\
@@ -179493,11 +178686,11 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
-  const rowCells = (r) => r?.cells || {};\n\
-\n\
-  const notesFor = (xl, name, want) => kit().workbookNotes(xl)\n\
-    .filter(n => n.sheet === name && (want === 'comment' ? n.kind === 'comment' : n.kind !== 'comment'));\n\
+  const notesMemo = new WeakMap();\n\
+  const notesFor = (xl, name, want) => {\n\
+    if (!notesMemo.has(xl)) notesMemo.set(xl, kit().workbookNotes(xl));\n\
+    return notesMemo.get(xl).filter(n => n.sheet === name && (n.kind === 'comment') === (want === 'comment'));\n\
+  };\n\
 \n\
  \n\
  \n\
@@ -179606,7 +178799,7 @@ ${body.outerHTML}\n\
               Row: r.row,\n\
               Column: kit().colLetter(col),\n\
               Formula: typeof f === 'string' ? f : '',\n\
-              Value: rowCells(r)[idx] ?? null,\n\
+              Value: r.cells?.[idx] ?? null,\n\
             });\n\
           }\n\
         }\n\
@@ -179668,7 +178861,7 @@ ${body.outerHTML}\n\
             Anchor: at(m.c1, m.r1),\n\
             Rows: m.r2 - m.r1 + 1,\n\
             Columns: m.c2 - m.c1 + 1,\n\
-            Value: anchor ? (rowCells(anchor)[m.c1] ?? null) : null,\n\
+            Value: anchor?.cells?.[m.c1] ?? null,\n\
           };\n\
         }),\n\
       }],\n\
@@ -179735,7 +178928,7 @@ ${body.outerHTML}\n\
         return cols.size;\n\
       },\n\
       parts: ({ s, xl, headerRow }) => [{\n\
-        rows: profileRows(s, xl, headerRow),\n\
+        rows: kit().profileRows(s, xl, headerRow),\n\
       }],\n\
     },\n\
     {\n\
@@ -179748,7 +178941,7 @@ ${body.outerHTML}\n\
       id: 'records', label: 'Pivot records', scope: 'workbook', view: 'table',\n\
       gloss: 'the rows behind a pivot, one table per cache',\n\
       count: (result) => caches(result.xl)\n\
-        .reduce((n, part) => n + (kit().pivotRecords(result.xl, part)?.total || 0), 0),\n\
+        .reduce((n, part) => n + recordsOf(result.xl, part).total, 0),\n\
       parts: ({ result, maxRows }) => caches(result.xl).map(part => {\n\
         const got = kit().pivotRecords(result.xl, part, { limit: maxRows });\n\
         const src = result.xl.pivotCaches[part]?.source;\n\
@@ -179789,27 +178982,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-  const caches = (xl) => Object.keys(xl.pivotCaches || {}).filter(p => kit().pivotRecords(xl, p));\n\
-\n\
- \n\
- \n\
-\n\
-  function profileRows(sheet, xl, headerRow) {\n\
-    const hr = headerRow === undefined ? 1 : headerRow;\n\
-    return kit().profileColumns(sheet, xl, { headerRow: hr || null }).map(c => ({\n\
-      Column: c.letter,\n\
-      Header: c.header,\n\
-      Role: c.role,\n\
-      Kind: c.kind,\n\
-      Filled: c.filled,\n\
-      Blank: c.blank,\n\
-      Computed: c.computed,\n\
-      Distinct: c.distinct,\n\
-      Min: c.min ?? '',\n\
-      Max: c.max ?? '',\n\
-      'Most common': c.top.slice(0, 4).map(t => `${t.value} (${t.count})`).join(', '),\n\
-    }));\n\
-  }\n\
+  const recordsOf = (xl, part) => xl.pivotRecords?.[xl.pivotCaches[part].recordsPart];\n\
+  const caches = (xl) => Object.keys(xl.pivotCaches || {}).filter(p => recordsOf(xl, p));\n\
 \n\
  \n\
 \n\
@@ -180210,7 +179384,7 @@ ${body.outerHTML}\n\
     return { dest: fill(r?.dest), file: fill(r?.file) || `${stemName}.extract.json` };\n\
   }\n\
 \n\
-  window.XlsxExtract = { KIND, SELECTED_KIND, KINDS, survey, catalog, extract, extractSelected, profileRows,\n\
+  window.XlsxExtract = { KIND, SELECTED_KIND, KINDS, survey, catalog, extract, extractSelected,\n\
                          sheetTables, receptions, receptionTarget };\n\
 })();\n\
 ",
@@ -180245,9 +179419,7 @@ ${body.outerHTML}\n\
  \n\
   const colLetter = (n) => window.xlsxKit.colLetter(n);\n\
 \n\
-  const sheetsOf = (xl) => Object.entries(xl?.sheets || {})\n\
-    .map(([key, s]) => ({ key, s, name: s.name || key }))\n\
-    .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || a.key.localeCompare(b.key));\n\
+  const sheetsOf = (xl) => window.xlsxKit.sheetsInOrder(xl).map(({ key, s }) => ({ key, s, name: s.name || key }));\n\
 \n\
   const fileName = (path) => decodeURIComponent(String(path || '').split(/[\\\\/]/).pop() || path || '');\n\
   const lower = (s) => String(s || '').toLowerCase();\n\
@@ -180592,7 +179764,7 @@ ${body.outerHTML}\n\
         rows: rows.length, cols: width, shape,\n\
         headerRow: hdr, header, labels, records: below,\n\
         formulas: s.formulas || 0,\n\
-        comments: (s.comments || xl.comments?.[key] || []).length,\n\
+        comments: (s.comments || []).length,\n\
         validations: (s.validations || []).length,\n\
         merges: (s.merges || []).length,\n\
 \n\
@@ -180706,11 +179878,12 @@ ${body.outerHTML}\n\
 \n\
   let listsP = null;\n\
 \n\
-  const loadLists = () => listsP ??= Promise.all(SOURCES.map(group => Promise.all(group.map(p =>\n\
+  const readLists = () => Promise.all(SOURCES.map(group => Promise.all(group.map(p =>\n\
     fetch(AT + p).then(r => {\n\
       if (!r.ok) throw new Error(`name lists: HTTP ${r.status} for ${p}`);\n\
       return r.json();\n\
-    })))))\n\
+    })))));\n\
+  const loadLists = () => listsP ??= (window.__job ? window.__job('Load the name lists', { cause: 'tap' }, readLists) : readLists())\n\
     .then(([first, surnames, words]) => makeLists(first.flat(), surnames.flat(), words.flat()))\n\
     .catch(e => { listsP = null; throw e; });\n\
 \n\
@@ -180736,26 +179909,30 @@ ${body.outerHTML}\n\
  \n\
   const COMMON = 1000;\n\
 \n\
-\n\
-\n\
+ \n\
  \n\
   const tokens = (text) => {\n\
     const out = [];\n\
-    for (const m of text.matchAll(/([A-Za-z][A-Za-z'’-]*)(\\.)?|(,)|[^\\sA-Za-z,]/g)) {\n\
-      if (m[1]) out.push(m[2] ? (m[1].length === 1 ? m[1] + '.' : '|') : m[1]);\n\
-      else out.push(m[3] ? ',' : '|');\n\
+    for (const m of text.normalize('NFC').matchAll(/(\\p{L}[\\p{L}'’-]*)(\\.)?|(,)|[^\\s\\p{L},]/gu)) {\n\
+      if (!m[1]) out.push(m[3] ? ',' : '|');\n\
+      else if (m[2] && m[1].length > 1) out.push(m[1], '|');\n\
+      else out.push(m[1] + (m[2] || ''));\n\
     }\n\
     return out;\n\
   };\n\
 \n\
+ \n\
+  const plain = (w) => w && w.normalize('NFD').replace(/\\p{M}/gu, '');\n\
+\n\
   function namesIn(value, lists) {\n\
     const text = String(value ?? '');\n\
     const out = [...new Set(text.match(EMAIL) || [])];\n\
-    if (!lists || !/[A-Za-z]{2}/.test(text)) return out;\n\
+    if (!lists || !/\\p{L}{2}/u.test(text)) return out;\n\
     const parts = (w) => w.toLowerCase().replace(/['’]/g, '').split('-');\n\
     const word = (w) => parts(w).every(p => lists.words.has(p));\n\
     const usable = (w) => w && w.length >= 2 && TOKEN.test(w) && !/['’]s$/i.test(w) && !STOP.has(w.toLowerCase());\n\
-    const pair = (f, l) => {\n\
+    const pair = (first, last) => {\n\
+      const f = plain(first), l = plain(last);\n\
       if (!usable(f) || !usable(l) || NOT_FIRST.has(f.toLowerCase())) return false;\n\
       if ((f === f.toUpperCase()) !== (l === l.toUpperCase())) return false;\n\
  \n\
@@ -180796,6 +179973,7 @@ ${body.outerHTML}\n\
  \n\
   const GROUP = 3;\n\
 \n\
+ \n\
   const KEEP = 50;\n\
 \n\
   function columnHits(values, look) {\n\
@@ -180851,9 +180029,7 @@ ${body.outerHTML}\n\
       return seen.get(s);\n\
     };\n\
     const findings = [];\n\
-    const sheets = Object.entries(xl.sheets || {})\n\
-      .map(([key, s]) => ({ key, s, name: s.name || key }))\n\
-      .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9));\n\
+    const sheets = K.sheetsInOrder(xl).map(({ key, s }) => ({ key, s, name: s.name || key }));\n\
 \n\
     for (const { s, name } of sheets) {\n\
       for (const c of sheetColumns(s, look)) {\n\
@@ -180862,7 +180038,7 @@ ${body.outerHTML}\n\
           const names = distinct(hits);\n\
           findings.push({ id: `column:${name}:${c.letter}`, kind: 'column', sheet: name, object: null,\n\
                           col: c.letter, cell: null, header: c.header, label: '', evidence: evidenceOf(names),\n\
-                          count: hits.length, filled, names: names.slice(0, KEEP) });\n\
+                          count: hits.length, filled, total: names.length, names: names.slice(0, KEEP) });\n\
         } else for (const h of hits) {\n\
           const ref = c.letter + h.row;\n\
           findings.push({ id: `cell:${name}:${ref}`, kind: 'cell', sheet: name, object: null, col: null,\n\
@@ -180883,7 +180059,7 @@ ${body.outerHTML}\n\
         const names = distinct(hits);\n\
         findings.push({ id: `records:${part}:${field}`, kind: 'column', sheet: src?.sheet || null,\n\
                         object: `records:${part}`, col: field, cell: null, header: field, label: '',\n\
-                        evidence: evidenceOf(names), count: hits.length, filled, names: names.slice(0, KEEP) });\n\
+                        evidence: evidenceOf(names), count: hits.length, filled, total: names.length, names: names.slice(0, KEEP) });\n\
       }\n\
     }\n\
 \n\
@@ -180908,7 +180084,7 @@ ${body.outerHTML}\n\
       const kind = n.kind === 'comment' ? 'comment' : 'validation';\n\
       findings.push({ id: `${kind}:${n.sheet}:${n.cell || i}`, kind, sheet: n.sheet, object: null, col: null, cell: n.cell || n.span,\n\
                       header: '', label: kind === 'comment' ? 'comment text' : 'validation text', evidence: evidenceOf(names),\n\
-                      filled: 1, count: 1, names: names.slice(0, KEEP) });\n\
+                      filled: 1, count: 1, total: names.length, names: names.slice(0, KEEP) });\n\
     });\n\
  \n\
 \n\
@@ -180965,7 +180141,7 @@ ${body.outerHTML}\n\
       Field: f.header || f.label || '',\n\
       Evidence: f.evidence.join(', '),\n\
       Count: f.kind === 'column' ? `${f.count} of ${f.filled}` : String(f.count),\n\
-      Names: f.names.join('; '),\n\
+      Names: f.names.join('; ') + ((f.total || 0) > f.names.length ? ` and ${f.total - f.names.length} more` : ''),\n\
     }));\n\
   }\n\
 \n\

@@ -430,7 +430,7 @@
             return window.BranchBrief.readAuthored(await window.GzPayload.decodeJson(gz));
           }
           if (src) {
-            const spec = window.DataPayload?.parseSpec?.(src);
+            const spec = window.RepoAddress.parse(src);
             // No @ref in src: the read follows the link's selection, else main.
             const g = new window.GH({ token: window.TOKEN, repo: spec?.repo || 'mehrlander/web-tools',
                                       ...(spec?.ref ? { ref: spec.ref } : {}) });

@@ -201,3 +201,19 @@ test('rows() puts each finding where a reader would look for it', () => {
       Names: 'Lopez, Maria; Chen, David; Okafor, Grace; Novak, Peter' });
   assert.equal(rows.find(r => r.Field === 'creator').Where, 'file');
 });
+
+test('an accented name is found and reported as written, and so is one that ends a sentence', () => {
+  const names = (t) => XlsxPeople.namesIn(t, LISTS);
+  assert.deepEqual(names('María López'), ['María López']);
+  assert.deepEqual(names('Prepared by Maria Lopez. See the file'), ['Maria Lopez']);
+  assert.deepEqual(names('Maria. Lopez'), [], 'a period between two words still parts them');
+});
+
+test('a column naming more people than are kept says how many more', () => {
+  const lists = XlsxPeople.makeLists(['maria'], Array.from({ length: 60 }, (_, i) => 'Zed' + String.fromCharCode(97 + i % 26) + (i < 26 ? 'x' : i < 52 ? 'y' : 'z')), []);
+  const surnames = [...lists.surnames.keys()].map(s => s[0].toUpperCase() + s.slice(1));
+  const r = xlsxKit.analyze([['xl/worksheets/sheet1.xml', sheet(surnames.map((s, i) => row(i + 1, [str(`A${i + 1}`, 'Maria ' + s)])))]]);
+  const found = XlsxPeople.scan(r, { lists });
+  assert.equal(found.findings[0].names.length, 50);
+  assert.match(XlsxPeople.rows(found)[0].Names, / and 10 more$/);
+});

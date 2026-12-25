@@ -77,13 +77,32 @@ test('text with nothing to join comes back byte for byte', () => {
   assert.deepEqual(unwrap(s), { text: s, joined: 0 });
 });
 
+test('what an item holds is told apart as outside one, and renders the same', () => {
+  for (const kept of [
+    '1. step\n   ~~~\n   cd x\n   make\n   ~~~\n   after',
+    '- a\n\n      code one\n      code two\n\n- b',
+    '- a\n  > q1\n  > q2',
+    '1. x\n   - y\n     ```\n     a\n     b\n     ```',
+    '- ```\n  a\n  b\n  ```',
+    '- a\n\n  ## Head\n  | a | b |\n  | - | - |\n  | 1 | 2 |',
+    '- a\n  ***\n- - b\n  - c',
+    '- ```\n  a\nout\n',
+  ]) {
+    assert.deepEqual(unwrap(kept), { text: kept, joined: 0 });
+  }
+  assert.equal(text('1. one\n   two\n\n   three\n   four\n   - five\n     six\nseven'),
+    '1. one two\n\n   three four\n   - five six seven', 'a lazy line belongs to the item above it');
+  assert.equal(text('- a\n  b\n\nout\nside'), '- a b\n\nout side');
+});
+
 // Every markdown file in the repo, rendered before and after. Whitespace runs
 // are collapsed first, since a soft break renders as a newline where the joined
 // text has a space, and HTML treats the two alike.
 const files = execFileSync('git', ['ls-files', '*.md', ':!dist'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n');
 
 test('every markdown file in the repo renders the same after unwrapping', () => {
-  const norm = (h) => h.replace(/\s+/g, ' ').replace(/> </g, '><').trim();
+  // The text of code is compared as written: its line breaks are the code.
+  const norm = (h) => h.replace(/<code[^>]*>[\s\S]*?<\/code>/g, (c) => c.replace(/\n/g, '\u2028')).replace(/[^\S\u2028]+/g, ' ').replace(/> </g, '><').trim();
   const broken = [];
   let joined = 0;
   for (const f of files) {

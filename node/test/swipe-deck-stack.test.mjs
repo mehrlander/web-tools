@@ -226,3 +226,126 @@ test('only the topmost deck answers a click on the ground', async () => {
 
   over.drop(); under.drop();
 });
+
+// ── What an open deck does with the keyboard, the header and a bad slide ─────
+
+const press = (k, on = window.document.body, mods = {}) => {
+  const e = new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...mods });
+  on.dispatchEvent(e);
+  return e;
+};
+
+test('two quick steps land two slides on, by key and by button', async () => {
+  const d = deck('quick', 6);
+  await frame(); await frame();
+  // The scroll the step starts has not arrived.
+  const at = d.deck.track.scrollTo;
+  let asked = 0;
+  d.deck.track.scrollTo = (o) => { asked = o.left; };
+  press('ArrowRight'); press('ArrowRight');
+  assert.equal(asked, 2 * 400);
+  const next = d.el.querySelector('[aria-label="Next"]');
+  next.click();
+  assert.equal(asked, 3 * 400);
+  assert.ok(d.el.querySelector('[aria-label="Previous"]'), 'the two are named in words');
+  d.deck.track.scrollTo = at;
+  d.drop();
+});
+
+test('an arrow with a modifier is the browser\'s', () => {
+  const d = deck('mods');
+  assert.equal(press('ArrowLeft', undefined, { altKey: true }).defaultPrevented, false);
+  assert.equal(press('ArrowLeft').defaultPrevented, true);
+  d.drop();
+});
+
+test('a deck opened on a later slide reports that slide and no other', async () => {
+  const seen = [];
+  const d = deck('late', 5, { start: 3, onSlide: (i) => seen.push(i) });
+  await frame(); await frame(); await frame();
+  assert.deepEqual([...new Set(seen)], [3]);
+  assert.match(d.el.querySelector('[data-sd-count]').textContent, /^4\/5$/);
+  d.drop();
+});
+
+test('a slide is reported once, however many frames the scroll takes', async () => {
+  const seen = [];
+  const d = deck('frames', 4, { onSlide: (i) => seen.push(i) });
+  await frame(); await frame();
+  seen.length = 0;
+  for (const x of [80, 160, 240, 320, 400]) {
+    d.deck.track.scrollLeft = x;
+    d.deck.track.dispatchEvent(new window.Event('scroll'));
+    await frame();
+  }
+  assert.deepEqual(seen, [1]);
+  d.drop();
+});
+
+test('a slide that throws says so and is drawn again; the rest of the deck goes on', async () => {
+  let bad = true;
+  const notes = [], seen = [];
+  window.__note = (e, at) => notes.push(at.why);
+  const d = sd.open({ count: 4, title: 'bad', onSlide: (i) => seen.push(i),
+    render: (i, el) => { if (i === 2 && bad) throw new Error('no'); el.textContent = 'slide ' + i; } });
+  await frame(); await frame();
+  const to = async (i) => { d.deck.track.scrollLeft = i * 400; d.deck.track.dispatchEvent(new window.Event('scroll')); await frame(); };
+  await to(1);
+  assert.deepEqual(seen.at(-1), 1, 'the header and the host heard of the slide before it');
+  await to(2);
+  assert.match(d.deck.track.children[2].textContent, /This slide did not draw: no/);
+  assert.ok(notes.includes('Slide 3 did not draw'));
+  bad = false;
+  await to(3); await to(2);
+  assert.equal(d.deck.track.children[2].textContent, 'slide 2');
+  d.drop();
+});
+
+test('a header menu closes on its own button and on Escape, and the deck stays', async () => {
+  const d = deck('menus', 2, { actions: [{ icon: 'ph-dots-three', title: 'More', onClick: (k, b) => k.menu(b, [{ label: 'One' }]) }] });
+  const more = d.el.querySelector('[aria-label="More"]'), menus = () => d.el.querySelectorAll('.sd-hdr-menu').length;
+  more.click(); assert.equal(menus(), 1);
+  more.click(); assert.equal(menus(), 0, 'the same button closes it');
+  more.click();
+  press('Escape');
+  assert.deepEqual([menus(), sd.stack.length], [0, 1]);
+  d.drop();
+});
+
+test('a deck takes the keyboard and gives it back', () => {
+  const door = window.document.createElement('button'), field = window.document.createElement('input');
+  window.document.body.append(door, field);
+  for (const [from, back] of [[door, door], [field, window.document.body]]) {
+    from.focus();
+    const d = deck('focus');
+    const dialog = d.el.querySelector('[role="dialog"][aria-modal="true"]');
+    assert.equal(dialog.getAttribute('aria-label'), 'focus');
+    assert.equal(window.document.activeElement, dialog);
+    d.drop();
+    assert.equal(window.document.activeElement, back, 'a field is not focused again: a phone would raise its keyboard');
+  }
+  door.remove(); field.remove();
+});
+
+test('going back from a drilled deck slides its content out with it', async () => {
+  const under = deck('under');
+  const over = sd.drill(under, { count: 2, title: 'over', render: (i, el) => { el.textContent = 'inner ' + i; } });
+  await frame(); await frame();
+  over.drop();
+  assert.match(over.el.textContent, /inner 0/, 'still there as it leaves');
+  await until(() => !over.el.isConnected, 'the panel to go');
+  assert.equal(over.deck.builtCount, 0, 'and then let go');
+  under.drop();
+});
+
+test('a docked deck leaves no handle behind', () => {
+  const attach = () => { let gone = false; return { refresh() {}, destroy() { gone = true; }, get gone() { return gone; } }; };
+  window.dragSplitter = { attach };
+  window.__deckPane = () => {}; window.__deckWidth = () => 50;
+  window.document.documentElement.dataset.deckPane = 'dock';
+  const before = window.document.body.children.length;
+  for (let k = 0; k < 3; k++) deck('docked').drop();
+  assert.equal(window.document.body.children.length, before);
+  delete window.dragSplitter; delete window.__deckPane; delete window.__deckWidth;
+  delete window.document.documentElement.dataset.deckPane;
+});

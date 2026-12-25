@@ -116,7 +116,46 @@ test('Enter continues a list, ends it on an empty item, and otherwise makes a pa
   assert.deepEqual(M().enter('para', 2), { text: 'pa\n\nra', caret: 4 });
 });
 
-// What the change marks draw. jsdiff is the same library md-diff loads from the
+test('code keeps its lines, a heading keeps its words, and a table its rows', () => {
+  const at = (text) => [text.replace('^', ''), text.indexOf('^')];
+  const back = (r) => (r ? r.text.slice(0, r.caret) + '^' + r.text.slice(r.caret) : null);
+  const enter = (text) => back(M().enter(...at(text))), del = (text) => back(M().backspace(...at(text)));
+  for (const [was, now] of [
+    ['```js\na();^\nb();\n```\n', '```js\na();\n^\nb();\n```\n'],
+    ['```yaml\n- one^\n```\n', '```yaml\n- one\n^\n```\n'],
+    ['```js^\na();\n```\n', '```js\n^\na();\n```\n'],
+    ['~~~\n```\nx^\n~~~\n', '~~~\n```\nx\n^\n~~~\n'],
+    ['```js\na();\n```^\n', '```js\na();\n```\n\n^\n'],
+    ['Above.\n\n## ^Setup\n', 'Above.\n\n^\n\n## Setup\n'],
+    ['## Set^up\n', '## Set\n\n^up\n'],
+    ['| a | b |\n| - | - |\n| one | tw^o |\n', '| a | b |\n| - | - |\n| one | tw^o |\n'],
+    ['a or b | c^\n', 'a or b | c\n\n^\n'],
+  ]) assert.equal(enter(was), now, 'Enter in ' + JSON.stringify(was));
+  for (const [was, now] of [
+    ['```yaml\n- one\n^- two\n```\n', '```yaml\n- one^- two\n```\n'],
+    ['```yaml\n^- one\n```\n', '```yaml\n^- one\n```\n'],
+    ['```yaml\n- ^one\n```\n', null],
+    ['| a | b |\n| - | - |\n| ^one | two |\n', '| a | b |\n| - | - |\n| ^one | two |\n'],
+    ['| a | b |\n| - | - |\n| o^ne | two |\n', null],
+  ]) assert.equal(del(was), now, 'Backspace in ' + JSON.stringify(was));
+});
+
+test('a point resolves by whichever call the browser has', () => {
+  const doc = window.document, host = doc.body.appendChild(doc.createElement('div'));
+  host.innerHTML = '<p><span data-src="3">words</span></p>';
+  const node = host.querySelector('span').firstChild;
+  const boxes = window.Range.prototype.getClientRects;
+  // own way: one line box for the words, which the hit test reads
+  window.Range.prototype.getClientRects = () => [{ left: 0, right: 50, top: 0, bottom: 10, height: 10 }];
+  doc.caretPositionFromPoint = () => ({ offsetNode: node, offset: 2 });
+  try {
+    assert.equal(M().offsetAt(host, 5, 5), 5);
+    assert.equal(M().hitsText(host, 5, 5), true);
+  // own way: put back
+  } finally { delete doc.caretPositionFromPoint; window.Range.prototype.getClientRects = boxes; host.remove(); }
+});
+
+// jsdiff is the same library md-diff loads from the
 // CDN; the vendored copy stands in for it here.
 test('changes are inserted runs and removal points, with a replacement paired', () => {
   const base = 'the only output channel, shipped beside it and here';

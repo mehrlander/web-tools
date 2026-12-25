@@ -195,6 +195,7 @@ test('the panel and the Stage view copy one set as the same block', async () => 
   Object.assign(window, { StageIntake, StageLink });
   window.__app = { estateRepos: [], estateConfigs: {} };
   Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { clips.push(t); } } });
+  window.copy.text = async (t) => { clips.push(t); return true; };
   const { host, d } = await mount();
   if (!Alpine.store('toast')) Alpine.store('toast', () => {});
   const bench = doc.createElement('div');

@@ -765,14 +765,14 @@ test('the file deck reads one file per slide, edits into a browser draft, and wr
   assert.equal(editor.readOnlyOn, false, 'Edit unlocks the editor');
   assert.equal(deck.deck.track.style.overflowX, 'hidden', 'and pauses the swipe');
   assert.ok(button('Undo') && button('Redo') && button('Done editing'), 'the header carries the editing actions');
-  const moves = [], go = deck.deck.go; deck.deck.go = i => { moves.push(i); return go(i); };
+  const moves = [], step = deck.deck.step; deck.deck.step = d => { moves.push(d); return step(d); };
   editor.host.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   editor.host.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight' }));
   await tick(2);
-  assert.deepEqual(moves.length, 1, 'arrow keys and Escape inside the editor stay with the editor; outside, the deck steps');
+  assert.deepEqual(moves, [1], 'arrow keys and Escape inside the editor stay with the editor; outside, the deck steps');
   assert.equal(window.swipeDeck.stack.at(-1), deck, 'Escape inside the editor does not dismiss the deck');
-  deck.deck.go = go;
+  deck.deck.step = step;
   button('Undo').click();
   assert.deepEqual(editor.commands, ['undo']);
   editor.cfg.onChange(original + '$x = $a ? 1 : 2\n');
