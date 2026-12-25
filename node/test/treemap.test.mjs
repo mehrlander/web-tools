@@ -253,9 +253,11 @@ test('layout: asLeaf caps the depth, drawing a group as one tile', () => {
 test('layout: a group too small for a header is one zoom target', () => {
   const root = treemap.buildTree(ENTRIES, 'repo');
   const sc = treemap.layout(root, 0, 0, 60, 40, DIR_ADAPTER);
-  for (const g of sc.groups) {
-    const op = sc.ops.find(o => o.node === g.node);
-    if (!op.header) assert.deepEqual([g.x, g.y, g.w, g.h], [op.x, op.y, op.w, op.h]);
+  const bare = sc.ops.filter(o => o.kind === 'group' && !o.header && o.node !== root);
+  assert.ok(bare.length > 0);
+  for (const op of bare) {
+    const g = sc.groups.find(g => g.node === op.node);
+    assert.deepEqual([g?.x, g?.y, g?.w, g?.h], [op.x, op.y, op.w, op.h]);
   }
 });
 
@@ -274,6 +276,12 @@ test('hitTest: a leaf wins over the group under it; the deepest group header win
   assert.equal(kHit.node, kits, 'the nested header, not lib');
   const lz = sc.groups.find(g => g.node === lib);
   assert.equal(treemap.hitTest(sc, lz.x + 2, lz.y + 2).node, lib);
+  // Too small for headers, lib's whole box is its target and holds kits's; the
+  // corner of kits's frame is in both.
+  const small = treemap.layout(root, 0, 0, 60, 40, DIR_ADAPTER);
+  const [lib2, kits2] = [lib, kits].map(n => small.groups.find(g => g.node === n));
+  assert.ok(kits2.x > lib2.x && kits2.x < lib2.x + lib2.w && kits2.y > lib2.y && kits2.y < lib2.y + lib2.h);
+  assert.equal(treemap.hitTest(small, kits2.x + 0.1, kits2.y + 0.1).node, kits);
   // Edges are half-open: x + w is outside.
   const edge = treemap.hitTest(sc, f.x + f.w, f.y + 1);
   assert.notEqual(edge?.node, f.node);

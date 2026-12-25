@@ -4614,7 +4614,7 @@
    "family": "alpineComponents/stage",
    "lines": 640,
    "bytes": 24000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -5828,7 +5828,7 @@
    "family": "alpineComponents/stage",
    "lines": 590,
    "bytes": 32000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "lib": {
      "raw": 25000,
@@ -6853,7 +6853,7 @@
    "family": "kits/wsl-*",
    "lines": 400,
    "bytes": 17000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "lib": {
      "raw": 15000,

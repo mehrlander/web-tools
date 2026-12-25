@@ -126299,6 +126299,8 @@
 "  - the probe tells a Tailwind class and a daisyUI class from a Phosphor one."
 ],[],[]],
 
+["comment","The class names a stylesheet's selectors hold, escaped as written there.",[],[]],
+
 ["comment","Whether Tailwind compiles each candidate: its CSS, or null for one it does not know.",[],[]],
 
 ["comment",[
@@ -130297,6 +130299,11 @@
 "structure, and lives in gh-boot.js's declared BOOT manifest."
 ],["docs/code-layers.md"],[]],
 
+["comment",[
+"Kits the scan sees no window namespace on (git-change.js and wsl-core.js name",
+"the global through a variable), and one that carries its own component."
+],[],[]],
+
 ["comment","gh-api.js defines GH; entry.js imports it",[],[]],
 
 ["comment","A root file may also register a namespace (gh-auth.js), but never only that.",[],[]],
@@ -130927,7 +130934,9 @@
 "TMPDIR pointed at a scratch folder so each test keeps its own band marks."
 ],[],[]],
 
-["comment","One model response, split across the three input counters the hook adds up.",[],[]]
+["comment","One model response, split across the three input counters the hook adds up.",[],[]],
+
+["comment","A transcript the hook would speak on, so the missing session id is what keeps it silent.",[],[]]
 ]],
 ["node/test/context-sources.test.mjs",[
 ["header",[
@@ -131793,7 +131802,9 @@
 ["comment",[
 "Python writes default/__pycache__/ when a hook imports cite_kinds.py. Its",
 "bytes differ between two copies of one source, and one copy may lack it."
-],[],[]]
+],[],[]],
+
+["comment","The JSON array is no payload at all, so the hook raises on it.",[],[]]
 ]],
 ["node/test/derived-csv-merge.test.mjs",[
 ["header",[
@@ -134351,8 +134362,8 @@
 "environment's setup script, saved and run by the first of two lines in",
 "claude.ai's environment settings, and the startup hook that reports which",
 "version of it built the container. The script's own contract (it records",
-"itself to ~/.claude/environment-setup.ran) is held by reading it; running it",
-"would install a plugin. The hook is run against a temporary HOME."
+"itself to ~/.claude/environment-setup.ran) is held by running it with stand-ins",
+"for `claude` and `git`. Both run against a temporary HOME."
 ],[],[]]
 ]],
 ["node/test/errands.test.mjs",[
@@ -142726,6 +142737,8 @@
 
 ["comment","Node's gzip, as stage-link.mjs and the build scripts mint it.",[],[]],
 
+["comment","random, so gzip leaves it large",[],[]],
+
 ["comment",[
 "The files that keep a gzip stream of their own, each for a reason the codec",
 "cannot answer. A new one fails here."
@@ -143521,8 +143534,9 @@
 "skills/hooks/invocation.py: the UserPromptSubmit hook that adds an",
 "invocation's entry, and its skill's text, to the session's context when the",
 "owner's prompt says it. Driven as a subprocess over a scratch session root",
-"holding a web-tools-private checkout with an Invocations list; the skills",
-"it reads are this repository's own, beside the hook."
+"holding a web-tools-private checkout with an Invocations list; the hook",
+"runs from a scratch plugin whose two skills are one short enough to add whole",
+"and one too long."
 ],[],[]],
 
 ["comment",[
@@ -145218,8 +145232,8 @@
 "Map, then in the app's shell. A member that moves between files, or a call",
 "into another part, breaks silently: the tab that needed it draws wrong the",
 "first time someone opens it. This reads every file's code and markup and",
-"fails on a name that only another part defines, and on a member of the Map",
-"read by nothing in reach."
+"fails on a name that only another part defines, and on a member of `this`",
+"that no Map file defines."
 ],[],[]],
 
 ["comment","The bare names of the Alpine expressions in a piece of markup.",[],[]],
@@ -145231,7 +145245,10 @@
 
 ["comment","The kits' members are the Map's own (map.js, mix).",[],[]],
 
-["comment","figureFrame's markup, for one, reads FIG_INDENT and FIG_DOT.",[],[]]
+["comment",[
+"figureFrame's markup, for one, reads FIG_INDENT and FIG_DOT.",
+"README is part of a file name in a link, not a constant."
+],[],[]]
 ]],
 ["node/test/map-openers.test.mjs",[
 ["header",[
@@ -151775,6 +151792,8 @@
 "into a successful one whose body is an error."
 ],[],[]],
 
+["comment","Each object that carries an answer's type and body, under the name its resolveCdn call gave it.",[],[]],
+
 ["comment",[
 "fulfilled here: skipped",
 "already answered: skipped"
@@ -155984,6 +156003,8 @@
 "A checkout can sit on a branch that declares the store but predates its",
 "tooling. That is an ordinary state, not a failure to report."
 ],[],[]],
+
+["comment","The search goes on to a later checkout that has one.",[],[]],
 
 ["comment","The escape hatch for a layout the bounded search would not reach.",[],[]],
 
@@ -162986,6 +163007,8 @@
 "load-bearing rather than stylistic, so it gets its own assertion."
 ],[],[]],
 
+["comment","gh-boot run in a page's head, and the style element it leaves there.",[],[]],
+
 ["comment",[
 "79 pages load Tailwind and daisyUI, and almost every dead class lives in a",
 "component that renders into whichever page hosts it. One boot step reaches",
@@ -164481,6 +164504,11 @@
 ["comment","Every leaf sits inside its group's box.",[],[]],
 
 ["comment","Zero-weight files are left out.",[],[]],
+
+["comment",[
+"Too small for headers, lib's whole box is its target and holds kits's; the",
+"corner of kits's frame is in both."
+],[],[]],
 
 ["comment","Edges are half-open: x + w is outside.",[],[]],
 
@@ -167835,7 +167863,8 @@
 ["comment",[
 "The surnames run most common first, as the Census list does; the filler",
 "puts Class and Start past the 1,000 most common, where an ordinary word",
-"beside an ordinary first name stops reading as a person."
+"beside an ordinary first name stops reading as a person. Period stands for a",
+"surname that is also a workbook word, which only the kit's stop list refuses."
 ],[],[]],
 
 ["comment","Cover is a form; Staff a table; Totals carries the near-misses.",[],[]],
