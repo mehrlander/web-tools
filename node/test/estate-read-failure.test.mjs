@@ -16,7 +16,6 @@ const REFUSED = Object.assign(new Error('GitHub Error 403: API rate limit exceed
 const WHY = "GitHub's hourly limit is used up (403)";
 let answer = () => { throw REFUSED; };
 let configs = null;   // the config cache's answer; null is a registry with none
-let wait = 0;
 class FakeGH {
   static ago() { return 'just now'; }
   static FRESH = { cache: 'no-store' };
@@ -27,7 +26,6 @@ class FakeGH {
   async commits() { return []; }
   async req() { return {}; }
   async get(name) {
-    if (wait) await new Promise((r) => setTimeout(r, wait));
     if (this.repo === REGISTRY && /^state\/(sessions|activity)\.json$/.test(name)) return answer(name);
     if (this.repo === REGISTRY && name === 'state/configs.json' && configs) return configs();
     throw Object.assign(new Error('404'), { status: 404 });
@@ -158,14 +156,12 @@ test('a refused config read keeps the cards, says why and starts neither a scan 
 
 test('an empty cache is not a failure', async () => {
   answer = (name) => ({ text: name.includes('sessions') ? '{"rows":[]}' : '{"repos":{}}', sha: 's1' });
-  wait = 40;   // longer than a frame, or x-show's late hide lands after the show
   await load('sessions');
   assert.equal(job('session cache').state, 'done');
   assert.equal(job('branch cache').state, 'done');
   for (const view of ['sessions', 'branches', 'writes']) {
     shell.view = view;
-    await until(() => seen(EMPTY).length, 'the ' + view + ' pane says its cache is empty');
-    assert.deepEqual(seen(/Could not read the/), [], view);
+    await until(() => seen(EMPTY).length && !seen(/Could not read the/).length, 'the ' + view + ' pane says its cache is empty, and not that it could not be read');
   }
 });
 

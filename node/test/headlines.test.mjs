@@ -198,7 +198,8 @@ test('the New page lists the search\'s merged pull requests, cited or not, one r
     d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-01T00:00:00Z')) / 86400000) + 1;
     d.openFloor('new');
     await until(() => d.pagesAt && !d.pagesLoading, 'the first read');
-    await d._pagesFill(); await tick(3);
+    await d._pagesFill();
+    await until(() => host.querySelectorAll('[data-fab-page-row]').length === d.pageRows.length, 'a row drawn for each change');
     assert.equal(searched.length, 2, 'one search per repo the activity cache covers');
     assert.match(searched[0], /^is:pr is:merged merged:>=\d{4}-\d{2}-\d{2} repo:mehrlander\/web-tools$/);
     assert.equal(d.landedNow.older, 0, 'one short page holds every merged pull request, so none is left out');
