@@ -662,7 +662,7 @@
    "family": "pages:loader",
    "lines": 2205,
    "bytes": 122874,
-   "tests": 61,
+   "tests": 62,
    "boot": "loader",
    "routes": [
     "app"
@@ -726,7 +726,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 291,
-   "bytes": 15026,
+   "bytes": 15023,
    "tests": 0,
    "boot": "loader"
   },
@@ -736,7 +736,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21103,
-   "tests": 125,
+   "tests": 126,
    "bundle": {
     "app": {
      "raw": 12987,
@@ -1709,17 +1709,17 @@
    "path": "lib/alpineComponents/map-context.js",
    "layer": "component",
    "family": "alpineComponents/map-context",
-   "lines": 708,
-   "bytes": 50484,
+   "lines": 707,
+   "bytes": 50420,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 47190,
-     "gz": 11320
+     "raw": 47123,
+     "gz": 11325
     },
     "lib": {
-     "raw": 47190,
-     "gz": 11320
+     "raw": 47123,
+     "gz": 11325
     }
    },
    "reads": [
@@ -1825,17 +1825,17 @@
    "path": "lib/alpineComponents/map-kits.js",
    "layer": "component",
    "family": "alpineComponents/map-kits",
-   "lines": 195,
-   "bytes": 14892,
+   "lines": 191,
+   "bytes": 14850,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 14110,
-     "gz": 4496
+     "raw": 14056,
+     "gz": 4498
     },
     "lib": {
-     "raw": 14110,
-     "gz": 4496
+     "raw": 14056,
+     "gz": 4498
     }
    }
   },
@@ -2023,16 +2023,16 @@
    "layer": "component",
    "family": "alpineComponents/map-relations",
    "lines": 190,
-   "bytes": 15453,
+   "bytes": 15448,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 13114,
-     "gz": 4268
+     "raw": 13109,
+     "gz": 4272
     },
     "lib": {
-     "raw": 13114,
-     "gz": 4268
+     "raw": 13109,
+     "gz": 4272
     }
    }
   },
@@ -2088,16 +2088,16 @@
    "layer": "component",
    "family": "alpineComponents/map-skills",
    "lines": 1282,
-   "bytes": 90521,
+   "bytes": 90606,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 76236,
-     "gz": 19374
+     "raw": 76321,
+     "gz": 19419
     },
     "lib": {
-     "raw": 76236,
-     "gz": 19374
+     "raw": 76321,
+     "gz": 19419
     }
    },
    "reads": [
@@ -2206,17 +2206,17 @@
    "path": "lib/alpineComponents/map-units.js",
    "layer": "component",
    "family": "alpineComponents/map-units",
-   "lines": 1461,
-   "bytes": 108387,
+   "lines": 1465,
+   "bytes": 108618,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 89063,
-     "gz": 21292
+     "raw": 89195,
+     "gz": 21353
     },
     "lib": {
-     "raw": 89063,
-     "gz": 21292
+     "raw": 89195,
+     "gz": 21353
     }
    },
    "reads": [
@@ -2913,26 +2913,21 @@
    "path": "lib/alpineComponents/viewer.js",
    "layer": "component",
    "family": "alpineComponents/viewer",
-   "lines": 6410,
-   "bytes": 365784,
-   "tests": 23,
+   "lines": 1846,
+   "bytes": 104848,
+   "tests": 24,
    "bundle": {
     "app": {
-     "raw": 244536,
-     "gz": 60371
+     "raw": 61055,
+     "gz": 15994
     },
     "lib": {
-     "raw": 244536,
-     "gz": 60371
+     "raw": 61055,
+     "gz": 15994
     }
    },
    "emits": [
-    "sheet-select",
     "viewer:tree-change"
-   ],
-   "hears": [
-    "notes:changed",
-    "sheet-select"
    ]
   },
   {
@@ -3937,7 +3932,7 @@
    "family": "alpineComponents/viewer",
    "lines": 508,
    "bytes": 24455,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 15181,
@@ -5488,7 +5483,7 @@
    "family": "shared:both",
    "lines": 2400,
    "bytes": 119509,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "lib": {
      "raw": 73766,
@@ -6803,6 +6798,168 @@
    }
   },
   {
+   "path": "lib/kits/viewer-docx.js",
+   "layer": "kit",
+   "family": "alpineComponents/viewer",
+   "lines": 555,
+   "bytes": 29700,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 19621,
+     "gz": 5753
+    },
+    "lib": {
+     "raw": 19621,
+     "gz": 5753
+    }
+   }
+  },
+  {
+   "path": "lib/kits/viewer-grid.js",
+   "layer": "kit",
+   "family": "alpineComponents/viewer",
+   "lines": 170,
+   "bytes": 8951,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 5980,
+     "gz": 2022
+    },
+    "lib": {
+     "raw": 5980,
+     "gz": 2022
+    }
+   }
+  },
+  {
+   "path": "lib/kits/viewer-pdf.js",
+   "layer": "kit",
+   "family": "alpineComponents/viewer",
+   "lines": 457,
+   "bytes": 25391,
+   "tests": 0,
+   "bundle": {
+    "app": {
+     "raw": 14432,
+     "gz": 3715
+    },
+    "lib": {
+     "raw": 14432,
+     "gz": 3715
+    }
+   }
+  },
+  {
+   "path": "lib/kits/viewer-pptx.js",
+   "layer": "kit",
+   "family": "alpineComponents/viewer",
+   "lines": 123,
+   "bytes": 6049,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 4196,
+     "gz": 1566
+    },
+    "lib": {
+     "raw": 4196,
+     "gz": 1566
+    }
+   }
+  },
+  {
+   "path": "lib/kits/viewer-sheet-draw.js",
+   "layer": "kit",
+   "family": "alpineComponents/viewer",
+   "lines": 568,
+   "bytes": 34953,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 22986,
+     "gz": 6778
+    },
+    "lib": {
+     "raw": 22986,
+     "gz": 6778
+    }
+   }
+  },
+  {
+   "path": "lib/kits/viewer-sheet-select.js",
+   "layer": "kit",
+   "family": "alpineComponents/viewer",
+   "lines": 726,
+   "bytes": 38900,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 28265,
+     "gz": 7803
+    },
+    "lib": {
+     "raw": 28265,
+     "gz": 7803
+    }
+   }
+  },
+  {
+   "path": "lib/kits/viewer-sheet.js",
+   "layer": "kit",
+   "family": "alpineComponents/viewer",
+   "lines": 588,
+   "bytes": 31326,
+   "tests": 2,
+   "bundle": {
+    "app": {
+     "raw": 23855,
+     "gz": 6894
+    },
+    "lib": {
+     "raw": 23855,
+     "gz": 6894
+    }
+   }
+  },
+  {
+   "path": "lib/kits/viewer-structure.js",
+   "layer": "kit",
+   "family": "alpineComponents/viewer",
+   "lines": 1192,
+   "bytes": 73531,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 58896,
+     "gz": 14602
+    },
+    "lib": {
+     "raw": 58896,
+     "gz": 14602
+    }
+   }
+  },
+  {
+   "path": "lib/kits/viewer-workbook.js",
+   "layer": "kit",
+   "family": "alpineComponents/viewer",
+   "lines": 230,
+   "bytes": 11973,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 8016,
+     "gz": 2888
+    },
+    "lib": {
+     "raw": 8016,
+     "gz": 2888
+    }
+   }
+  },
+  {
    "path": "lib/kits/watch-feed.js",
    "layer": "kit",
    "family": "shared:both",
@@ -7043,7 +7200,7 @@
    "family": "loader",
    "lines": 348,
    "bytes": 16560,
-   "tests": 133,
+   "tests": 134,
    "bundle": {
     "app": {
      "raw": 10158,
@@ -7599,8 +7756,8 @@
    "path": "node/build/tests-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 236,
-   "bytes": 12390,
+   "lines": 237,
+   "bytes": 12413,
    "tests": 1,
    "invocation": "npm:tests-index"
   },
@@ -10261,6 +10418,15 @@
     "lib/kits/range-notes.js",
     "lib/kits/table-stats.js",
     "lib/kits/tabular-explorer.js",
+    "lib/kits/viewer-docx.js",
+    "lib/kits/viewer-grid.js",
+    "lib/kits/viewer-pdf.js",
+    "lib/kits/viewer-pptx.js",
+    "lib/kits/viewer-sheet-draw.js",
+    "lib/kits/viewer-sheet-select.js",
+    "lib/kits/viewer-sheet.js",
+    "lib/kits/viewer-structure.js",
+    "lib/kits/viewer-workbook.js",
     "lib/kits/xlsx-chart.js",
     "lib/kits/xlsx-map.js",
     "lib/kits/xlsx-people.js"
@@ -13781,17 +13947,7 @@
   },
   {
    "from": "lib/alpineComponents/viewer.js",
-   "to": "lib/kits/gz-payload.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/viewer.js",
    "to": "lib/kits/held-edits.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/viewer.js",
-   "to": "lib/kits/io.js",
    "kind": "loads"
   },
   {
@@ -13826,17 +13982,7 @@
   },
   {
    "from": "lib/alpineComponents/viewer.js",
-   "to": "lib/kits/notes.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/viewer.js",
    "to": "lib/kits/pdf.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/viewer.js",
-   "to": "lib/kits/range-notes.js",
    "kind": "loads"
   },
   {
@@ -13876,27 +14022,52 @@
   },
   {
    "from": "lib/alpineComponents/viewer.js",
-   "to": "lib/kits/title-tip.js",
+   "to": "lib/kits/viewer-docx.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/viewer.js",
+   "to": "lib/kits/viewer-grid.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/viewer.js",
+   "to": "lib/kits/viewer-pdf.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/viewer.js",
+   "to": "lib/kits/viewer-pptx.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/viewer.js",
+   "to": "lib/kits/viewer-sheet-draw.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/viewer.js",
+   "to": "lib/kits/viewer-sheet-select.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/viewer.js",
+   "to": "lib/kits/viewer-sheet.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/viewer.js",
+   "to": "lib/kits/viewer-structure.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/viewer.js",
+   "to": "lib/kits/viewer-workbook.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/viewer.js",
    "to": "lib/kits/xlsx-chart.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/viewer.js",
-   "to": "lib/kits/xlsx-extract.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/viewer.js",
-   "to": "lib/kits/xlsx-map.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/viewer.js",
-   "to": "lib/kits/xlsx-people.js",
    "kind": "loads"
   },
   {
@@ -15017,6 +15188,76 @@
   {
    "from": "lib/kits/user-calls.js",
    "to": "lib/kits/md-variants.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-docx.js",
+   "to": "lib/kits/docx.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-grid.js",
+   "to": "lib/kits/row-menu.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-pdf.js",
+   "to": "lib/kits/pdf.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-sheet-select.js",
+   "to": "lib/kits/row-menu.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-sheet.js",
+   "to": "lib/kits/notes.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-sheet.js",
+   "to": "lib/kits/range-notes.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-structure.js",
+   "to": "lib/kits/gz-payload.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-structure.js",
+   "to": "lib/kits/io.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-structure.js",
+   "to": "lib/kits/xlsx-extract.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-structure.js",
+   "to": "lib/kits/xlsx-map.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-structure.js",
+   "to": "lib/kits/xlsx-people.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-workbook.js",
+   "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-workbook.js",
+   "to": "lib/kits/xlsx-chart.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-workbook.js",
+   "to": "lib/kits/xlsx.js",
    "kind": "loads"
   },
   {
