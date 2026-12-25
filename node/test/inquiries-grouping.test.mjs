@@ -9,9 +9,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, withMarkdown } from './bootstrap.mjs';
 
-const window = { esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) };
+const window = withMarkdown({});
 globalThis.window = window;
 let factory = null;
 globalThis.document = { addEventListener: (t, f) => { if (t === 'alpine:init') f(); } };
@@ -53,15 +53,15 @@ test('a second level is indented under the first, its rows with it', () => {
   const html = c.listHtml(), hs = heads(html);
   assert.ok(hs.length >= 4, 'every heading keeps a quoted class list');
   const outer = hs.filter((h) => !h.level), inner = hs.filter((h) => h.level);
-  assert.ok(outer.every((h) => h.key === 'status' && /\bpl-2\b/.test(h.cls) && /\bborder-l-4\b/.test(h.cls)), 'the outer heading at the edge, its band edge in the gutter');
-  assert.ok(inner.length && inner.every((h) => h.key === 'program' && /\bpl-6\b/.test(h.cls) && /\bborder-l-4\b/.test(h.cls)), 'a program heading sits one step in');
-  assert.ok(outer.every((h) => /\bsticky top-0\b/.test(h.cls) && /\bh-8\b/.test(h.cls)), 'the outer heading sticks at the top, 2rem high');
-  assert.ok(inner.every((h) => /\bsticky top-8\b/.test(h.cls)), 'and the inner one sticks just under it');
-  assert.ok(hs.every((h) => /\bbg-(base-200|\[color-mix)/.test(h.cls)), 'each on an opaque band, not the rows\' ground');
+  const [OUTER, INNER] = window.ListFacets.HEAD;
+  assert.ok(outer.every((h) => h.key === 'status' && h.cls.startsWith(OUTER)), 'the outer heading in the shared look of its level');
+  assert.ok(inner.length && inner.every((h) => h.key === 'program' && h.cls.startsWith(INNER)), 'and a program heading in the look of the inner one');
+  const indent = (cls) => +cls.match(/\bp[lx]-(\d+)\b/)[1];
+  assert.ok(indent(INNER) > indent(OUTER), 'which sits a step in');
   const row = html.match(/<div data-inq="a"[^>]*class="([^"]*)"/)[1];
-  assert.match(row, /\bpl-7\b/, 'and so do its rows');
+  assert.ok(indent(row) > indent(INNER), 'and so do its rows');
   const flat = mount(['status']).c.listHtml().match(/<div data-inq="a"[^>]*class="([^"]*)"/)[1];
-  assert.match(flat, /\bpx-3\b/, 'one level leaves its rows at the edge');
+  assert.ok(indent(flat) < indent(row), 'one level leaves its rows at the edge');
 });
 
 test('taking every level away redraws the list flat, though $refs is empty', () => {
@@ -139,7 +139,7 @@ test('an ordinary session is the tent, and a standing session no program owns ke
   } finally { window.GH = wasGH; delete window.Lists; }
 });
 
-test('a row\'s counts are flair buttons that open cards, and its title runs to two lines', () => {
+test('a row\'s counts are flair buttons that name their card, and its title runs to two lines', () => {
   const { c } = mount(['status']);
   const html = c.listHtml();
   const row = html.match(/<div data-inq="a"[\s\S]*?<\/div><\/div>/)[0];

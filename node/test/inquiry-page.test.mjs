@@ -1,6 +1,6 @@
 // pages/inquiry.html and what it reads: InquiryRecords.read, which splits a
 // record's sections into the page's parts, questionState, actors and inline
-// in kits/inquiry-records.js; the page's own wiring to inquiry-brief.js; and
+// in kits/inquiry-records.js; the page itself, drawn once over RECORD; and
 // the Inquiries view's link to the page. Browser-free: the render is
 // node/render/scenarios/inquiry-page.mjs.
 
@@ -8,13 +8,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { makeWindow, startAlpine, runLib, mount, until, tick, repoRoot } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
 
-const window = { esc: (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]) };
-globalThis.window = window;
-new Function(readFileSync(path.join(repoRoot, 'lib/kits/inquiry-records.js'), 'utf8'))();
-const R = window.InquiryRecords;
 const src = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
 
 const RECORD = `---
@@ -65,6 +62,29 @@ Some background, with [a sibling](other-def456.md).
 - 2026-12-03 19:57Z: Logged the go-ahead. Next: the owner signs off the wording, then a worker merges web-tools#1761.
 - 2026-12-04: Linked a record. Next: unchanged.
 `;
+
+const STORE = 'mehrlander/web-tools-private';
+const CALL = { id: 'c0ffee02-mats', session: 'c0ffee02', kind: 'decision', question: 'Ship it?', brief: 'Ready.', recommend: 'Ship it',
+  materials: ['inquiries', 'tracker/inquiries'].map((d) => ({ kind: 'file', ref: `${STORE}@abc1234:${d}/sample-abc123.md` })) };
+const gh = fakeGH({
+  files: {
+    [STORE + ':inquiries/sample-abc123.md']: RECORD.replace('Logged the go-ahead.', 'Logged the go-ahead ([0badcafe](https://mehrlander.github.io/web-tools/pages/session.html#id=0badcafe)).'),
+    [STORE + ':user-calls/c0ffee02-mats.json']: CALL,
+    [STORE + ':state/sessions.json']: { rows: [{ id: '0badcafe', agent: 'session_0Badcafe', started: '2026-12-02T07:15:00Z', ask: 'You are a worker. Goal: read the search logs.' }] },
+  },
+  answers: { 'pulls/1746': { number: 1746, state: 'closed', merged_at: '2026-12-03T00:00:00Z' }, 'pulls/1761': { number: 1761, state: 'open' }, '/user': { login: 'owner' } },
+});
+const PAGE = 'https://mehrlander.github.io/web-tools/pages/inquiry.html';
+const { window } = makeWindow({ html: src('pages/inquiry.html'), url: PAGE + '#id=sample-abc123&q=1&pane=timeline' });
+window.localStorage.setItem('ghToken', 't');
+window.TOKEN = 't';
+window.ResizeObserver = class { observe() {} disconnect() {} };
+window.GH = gh.GH;
+window.gh = { load: async (p) => { runLib(window, 'lib/' + p); } };
+await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpineComponents/inquiry-brief.js']);
+// Run in this realm, so its lists compare with the ones written here.
+new Function('window', src('lib/kits/inquiry-records.js'))(window);
+const R = window.InquiryRecords;
 
 test('read splits the sections into the page\'s parts', () => {
   const r = R.read(RECORD, { programs: ['Sessions', 'Content'] });
@@ -147,68 +167,103 @@ test('every record on disk reads whole, and each open one names a Next', { skip:
   }
 });
 
-test('the page owns the address and mounts inquiryBrief behind its ready gate', () => {
-  const page = src('pages/inquiry.html');
-  assert.match(page, /window\.__depsReady = new Promise/);
-  assert.match(page, /await window\.__depsReady/);
-  assert.match(page, /gh\.load\('kits\/inquiry-records\.js'\)/);
-  assert.match(page, /inquiryBrief\(window\.__inquiryTarget\)/);
-  for (const k of ['id', 'gh', 'gz', 'q', 'pane']) assert.match(page, new RegExp("pick\\('" + k + "'\\)"), k);
-  const brief = src('lib/alpineComponents/inquiry-brief.js');
-  assert.match(brief, /Alpine\.data\('inquiryBrief'/);
-  for (const part of ['head', 'next', 'questions', 'decisions', 'landing', 'related', 'sessions', 'timeline', 'record']) {
-    assert.match(brief, new RegExp('data-part="' + part + '"'), part);
+const { document } = window;
+const $ = (q, el = document) => el.querySelector(q);
+const part = (name) => $(`[data-part="${name}"]`);
+const words = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+
+test('the page owns the address and mounts inquiryBrief behind its ready gate', async () => {
+  assert.equal(gh.requests.length, 0, 'nothing is read before the gate opens');
+  window.__depsDone();
+  await until(() => part('timeline'), 'the timeline');
+  for (const name of ['head', 'next', 'questions', 'timeline']) assert.ok(part(name), name);
+  assert.equal(document.title, 'A sample inquiry · Inquiry');
+  assert.equal($('[data-row="q1"]').getAttribute('aria-current'), 'true', 'the question the address names');
+  const page = window.Alpine.$data($('[x-data="inquiryPage"], [x-data="inquiryPage()"]'));
+  const at = (address) => { window.history.replaceState(null, '', PAGE + address); return structuredClone(page.resolve()); };
+  assert.deepEqual(at('#gh=o/r@b:x/y.md&q=3&pane=record'), { kind: 'path', spec: 'o/r@b:x/y.md', label: 'o/r@b:x/y.md', at: { q: '3', pane: 'record' } });
+  assert.deepEqual(at('?gz=abc&pane=nonsense'), { kind: 'gz', gz: 'abc', at: { q: '', pane: '' } });
+  assert.deepEqual(at('?id=sample-abc123.md'), { kind: 'id', id: 'sample-abc123', label: 'sample-abc123', at: { q: '', pane: '' } });
+  at('#id=sample-abc123&q=1&pane=timeline');
+  const brief = window.Alpine.$data(document.getElementById('mount'));
+  for (const name of ['decisions', 'landing', 'related']) {
+    brief.part = name; brief.q = null;
+    assert.ok(await until(() => part(name)), name);
+  }
+  for (const name of ['sessions', 'record']) {
+    brief.pane = name;
+    assert.ok(await until(() => part(name).style.display !== 'none'), name);
+  }
+  brief.pane = 'timeline'; brief.part = ''; brief.q = 1;
+  await until(() => part('options'), 'question 1');
+});
+
+// The Inquiries view's own component, its rows given and its list not drawn.
+let view;
+const Stand = { data: (_, f) => { view = f; } };
+new Function('window', 'document', 'Alpine', src('lib/alpineComponents/inquiries.js'))(window, { addEventListener: (_, f) => f(), createElement: (t) => document.createElement(t) }, Stand);
+const inquiries = (rows) => Object.assign(view(), { rows, by: [], shut: {}, status: '', loading: false });
+const ROW = { id: 'sample-abc123', name: 'sample-abc123', title: 'A sample inquiry', status: 'open', program: '', questions: 4, opened: '2026-12-01', latest: { date: '2026-12-04' }, file: 'inquiries/sample-abc123.md' };
+
+test('the Inquiries view links each row and card to the page', () => {
+  const c = inquiries([ROW]);
+  for (const [html, what] of [[c.rowHtml(ROW, false), 'the row'], [c.briefOpts(ROW).headHtml, 'the card']]) {
+    const el = document.createElement('div');
+    el.innerHTML = html;
+    assert.equal($('a[data-inquiry-page="sample-abc123"]', el)?.href, PAGE + '#id=sample-abc123', what);
   }
 });
 
-test('the Inquiries view links each row and card to the page', () => {
-  const view = src('lib/alpineComponents/inquiries.js');
-  assert.match(view, /pages\/inquiry\.html#id=/);
-  assert.match(view, /\$\{this\.pageLink\(r\)\}<\/div>/, 'the row');
-  assert.match(view, /this\.pageLink\(r, true\)/, 'the card');
+test('a strip card, a call\'s record material and the timeline reach the page', async () => {
+  const card = document.createElement('div');
+  document.body.append(card);
+  inquiries([ROW]).fill('sample-abc123', card);
+  await until(() => $('[data-part="questions"]', card), 'the inquiry page on a strip card');
+  assert.ok($('a[data-inquiry-page="sample-abc123"]', card), 'with its link to the page');
+  card.remove();
+  runLib(window, 'lib/alpine-bundle.js', 'lib/alpineComponents/user-call-form.js');
+  const form = await mount(window, 'userCallForm', { props: { src: STORE + ':user-calls/c0ffee02-mats.json' } });
+  await until(() => form.data.c && form.data.mats.length, "the call's materials");
+  for (const m of form.data.mats) assert.equal(m.href, PAGE + '#id=sample-abc123', m.label);
+  assert.equal(form.data.mats.length, 2, 'at either folder');
+  form.done();
+  const brief = briefOf(R.read(gh.files[STORE + ':inquiries/sample-abc123.md']));
+  await brief.loadSessions();
+  assert.deepEqual(brief.events().filter((e) => e.kind === 'session').map((e) => [e.time, e.chip.label, e.html.replace(/<[^>]*>/g, '')]),
+    [['07:15', '0badcafe', 'started: read the search logs.']], 'a taking-part session\'s start joins the timeline');
 });
 
-test('a strip card, a call\'s record material and the timeline reach the page', () => {
-  const view = src('lib/alpineComponents/inquiries.js');
-  assert.match(view, /slot\.__inquiryOpts = \{ \.\.\.this\.briefOpts\(r\), titled: true \}/, 'a strip card is the inquiry page');
-  assert.doesNotMatch(view, /swipeDeck\.open\(/, 'the strip has no takeover');
-  assert.match(view, /x-data', 'inquiryBrief\(\$el\.__inquiryOpts\)'/);
-  const call = src('lib/alpineComponents/user-call-form.js');
-  assert.match(call, /\(\?:tracker\\\/\)\?inquiries\\\/\(\[\\w-\]\+-\[0-9a-z\]\{6\}\)\\\.md\$/, 'an inquiry record material opens its page, at either folder');
-  assert.match(call, /pages\/inquiry\.html#id=' \+ inq\[1\]/);
-  const brief = src('lib/alpineComponents/inquiry-brief.js');
-  assert.match(brief, /kind: 'session', chip: p/, 'a taking-part session\'s start joins the timeline');
-});
-
-test('the timeline marks untimed entries, drops a brief\'s preamble, and a tap marks a session', () => {
-  const brief = src('lib/alpineComponents/inquiry-brief.js');
-  assert.match(brief, /\{ kind: 'day', date: d\.date \}/, 'untimed entries sit under "during the day"');
-  assert.match(brief, />during the day</);
-  assert.match(brief, /x-text="e\.time \+ 'Z'"/, 'a time is marked UTC, as the page\'s other record times are');
-  const m = brief.match(/askOf\(ask\) \{([\s\S]*?)\n {4}\},/);
-  const askOf = new Function('ask', m[1]);
+test('the timeline marks untimed entries, drops a brief\'s preamble, and a tap marks a session', async () => {
+  assert.match(words(part('timeline')), /08:50Z.*during the day.*Search standing.*took a position/, 'untimed entries sit under "during the day", a time is marked UTC');
+  const { askOf } = briefOf(R.read(RECORD));
   assert.equal(askOf('You are a worker session started by the lead. Build pages/inquiry.html from the record, as the session page is built.'),
                'Build pages/inquiry.html from the record, as the session page is built.');
   assert.equal(askOf('You are a worker session started by the lead. Ground rules: invoke /portable:def'), '', 'a cut fragment is dropped');
   assert.equal(askOf('You are a worker. Goal: one page per inquiry.'), 'one page per inquiry.');
   assert.equal(askOf('Okay, a plain ask.'), 'Okay, a plain ask.');
-  assert.match(brief, /addEventListener\('click'[\s\S]{0,200}closest\('\[data-who\]'\)/, 'a tap marks a session on touch screens');
-  assert.doesNotMatch(brief, /relative h-2 rounded-full bg-base-200" :data-title-tip/, 'the span dates are text, not a tip');
+  const brief = window.Alpine.$data(document.getElementById('mount'));
+  const entry = [...part('timeline').querySelectorAll('li')].find((li) => li.dataset.who);
+  entry.click();
+  assert.equal(brief.hot, entry.dataset.who, 'a tap marks a session on touch screens');
+  entry.click();
+  assert.equal(brief.hot, '', 'and a second tap clears it');
+  assert.ok(![...part('sessions').querySelectorAll('.h-2')].some((el) => el.dataset.titleTip), 'the span dates are text, not a tip');
 });
 
 // Owner, 2026-12-24: "scrolling is held inside the container. I think each
 // question needs a tighter height budget."
 test('the frame has a measured height, and the list and the open question each scroll inside it', () => {
-  const brief = src('lib/alpineComponents/inquiry-brief.js');
-  assert.match(brief, /:style="fit \? 'height:' \+ fit \+ 'px' : ''" data-part="frame"/);
-  assert.match(brief, /<div class="[^"]*@3xl:overflow-y-auto[^"]*" data-part="lines"/, 'the list scrolls by itself');
-  const row = brief.slice(brief.indexOf('data-part="lines"'), brief.indexOf('data-part="parts"'));
-  assert.match(row, /truncate[^>]*x-html="plainTitle\(qu\)"/, 'a question is one line in the list');
-  assert.ok(brief.indexOf('data-part="next"') > brief.indexOf('</aside>'), 'Next stands at the foot, outside what scrolls');
-  const open = brief.slice(brief.indexOf('data-part="detail"'), brief.indexOf('</article>'));
-  const at = open.indexOf('data-part="detail-body"');
-  assert.ok(at > 0 && open.indexOf('data-part="numbers"') < at && open.indexOf('<h2') < at, 'every question\'s number, and the title, stay above what scrolls');
-  for (const part of ['at().qu.stem', 'data-part="options"', 'rec.decisions.filter', 'prsFor(at().qu.n)', 'data-part="position"']) assert.ok(open.indexOf(part) > at, part + ' scrolls');
+  const brief = window.Alpine.$data(document.getElementById('mount'));
+  assert.ok(brief.fit > 0);
+  assert.equal(part('frame').style.height, brief.fit + 'px');
+  assert.ok(part('lines').classList.contains('@3xl:overflow-y-auto'), 'the list scrolls by itself');
+  const title = [...$('[data-row="q1"]').children].find((el) => words(el) === 'First');
+  assert.ok(title.classList.contains('truncate'), 'a question is one line in the list');
+  const after = (a, b) => Boolean(a.compareDocumentPosition(b) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(after($('[data-part="frame"] aside'), part('next')) && !part('next').closest('aside, main, article'), 'Next stands at the foot, outside what scrolls');
+  const open = part('detail'), body = part('detail-body');
+  for (const el of [part('numbers'), $('h2', open)]) assert.ok(after(el, body) && !body.contains(el), 'every question\'s number, and the title, stay above what scrolls');
+  for (const el of [part('options'), part('position'), ...[/Which one/, /Please proceed/].map((re) => [...open.querySelectorAll('*')].findLast((x) => re.test(x.textContent)))]) assert.ok(body.contains(el));
 });
 
 const withPositions = (qs, positions, decisions = '') => R.read(`---
@@ -431,13 +486,13 @@ test('each written form of a pick marks its option, in the chips and in Compare'
 
 // A seed has no questions: its card opened on nothing until 2026-12-25, since
 // its text stands under Prior discussion, which no part of the card drew.
-test('a record with no questions opens on its text', () => {
-  const seed = R.read('---\nid: s-abc123\ntitle: S\nstatus: seed\nopened: 2026-12-24\n---\n# S\n\n## Prior discussion\n\nOwner: "An idea."\n\nA second paragraph.\n');
+test('a record with no questions opens on its text', async () => {
+  const SEED = '---\nid: s-abc123\ntitle: S\nstatus: seed\nopened: 2026-12-24\n---\n# S\n\n## Prior discussion\n\nOwner: "An idea."\n\nA second paragraph.\n';
+  const seed = R.read(SEED);
   assert.equal(seed.prior, 'Owner: "An idea."\n\nA second paragraph.', 'prose as well as list items, whole');
-  const brief = src('lib/alpineComponents/inquiry-brief.js');
-  const method = (name, args = '') => new Function('return function(' + args + ') {' + new RegExp('\\n    ' + name + '\\(' + args + '\\) \\{([\\s\\S]*?)\\n    \\},').exec(brief)[1] + '}')();
-  const card = (rec) => ({ rec, part: '', q: null, wide: false, backlinks: null, callList: () => [], unplaced: () => [], solo() { return !this.rec.questions.length; }, parts: method('parts'), at: method('at') });
-  assert.equal(card(seed).at().key, 'prior', 'on a phone too');
-  assert.equal(card(R.read(RECORD)).at().key, '', 'a record with questions opens a phone on its list');
-  assert.match(brief, /data-part="prior" x-html="md\(rec\.prior\)"/);
+  assert.equal(briefOf(seed).at().key, 'prior', 'on a phone too');
+  assert.equal(briefOf(R.read(RECORD)).at().key, '', 'a record with questions opens a phone on its list');
+  const { el, done } = await mount(window, 'inquiryBrief', { props: { text: SEED, inView: true } });
+  assert.match(words(await until(() => $('[data-part="prior"]', el), 'its text')), /An idea.*A second paragraph/);
+  done();
 });

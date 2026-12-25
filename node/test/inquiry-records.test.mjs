@@ -2,8 +2,8 @@
 // against the records on disk and two made-up ones: every record parses to a
 // row, the questions and the latest progress entry are read from their
 // sections, a row's short name comes from name: or the id, its linked user
-// calls are read from both link forms, and the list order runs draft, open,
-// closed, dropped, then by program, a row with a call waiting first.
+// calls are read from both link forms, and the list order runs seed, draft,
+// open, closed, dropped, the latest action first inside each.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,7 +50,8 @@ test('list and get read inquiries/, and fall back to tracker/inquiries/ only whe
   const listed = await R.list(old);
   assert.equal(listed.dir, 'tracker/inquiries');
   assert.deepEqual(listed.entries.map((e) => e.name), ['a-111111.md']);
-  const broken = { ls: async () => { throw new Error('rate limited'); }, get: async () => { throw new Error('rate limited'); } };
+  const refused = (read) => async (p) => { if (p.startsWith('inquiries')) throw new Error('rate limited'); return read(p); };
+  const broken = { ls: refused(old.ls), get: refused(old.get) };
   await assert.rejects(R.list(broken), /rate limited/);
   await assert.rejects(R.get(broken, 'a-111111'), /rate limited/);
   assert.equal(R.parse('a-111111.md', '---\nid: a-111111\n---\n', R.OLD_DIR).file, 'tracker/inquiries/a-111111.md');
