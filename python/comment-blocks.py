@@ -19,22 +19,25 @@ basename only one tracked file has). A name that resolves nowhere is kept
 apart as `gone`.
 
 The payload holds the code files sorted by path, and each file's blocks in
-line order, one block per line as [kind, text, refs, gone]:
+line order as [kind, text, refs, gone], a text of several lines as a list:
 
     {"files": [
     ["lib/kits/look.js", [
-    ["header", "look markers: ...", ["docs/..."], []],
+    ["header", [
+    "look markers: ...",
+    "..."
+    ], ["docs/..."], []],
 
     ["comment", "...", [], []]
     ]],
     ...
     ]}
 
-One block per line, a blank line between two, and no line numbers: Git then
-merges two branches that edit one file here as it merges the file. It would not
-merge two changed lines that touch, and a line number would move for every
-block below an edit. No reader needs one, since kits/comment-view.js finds the
-blocks in the file itself.
+Each line of a comment is a line here, a blank line parts two blocks, and no
+line number is kept: Git then merges two branches that edit one file here as it
+merges the file. It does not merge two changed lines that touch, and a line
+number would move for every block below an edit. No reader needs one, since
+kits/comment-view.js finds the blocks in the file itself.
 
 Generated files and the paths content.csv marks supplied or mechanical are
 left out, as embedded-prose.py leaves them out.
@@ -285,7 +288,14 @@ def _all_tracked(root):
 def render(files):
     def dump(value):
         return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-    body = ",\n".join("[" + dump(rel) + ",[\n" + ",\n\n".join(map(dump, rows)) + "\n]]" for rel, rows in files)
+
+    def block(row):
+        kind, text, *rest = row
+        if "\n" not in text:
+            return dump(row)
+        held = ",\n".join(map(dump, text.split("\n")))
+        return "[" + dump(kind) + ",[\n" + held + "\n]," + ",".join(map(dump, rest)) + "]"
+    body = ",\n".join("[" + dump(rel) + ",[\n" + ",\n\n".join(map(block, rows)) + "\n]]" for rel, rows in files)
     return '{"files":[\n' + body + "\n]}\n"
 
 

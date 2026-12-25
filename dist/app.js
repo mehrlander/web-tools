@@ -42574,8 +42574,9 @@ function registerMapComments() {
           files.push(f);
           for (const row of rows) {
  
-
-            const [kind, text, refs = [], gone = []] = typeof row[0] === 'number' ? row.slice(1) : row;
+ 
+            const [kind, lines, refs = [], gone = []] = typeof row[0] === 'number' ? row.slice(1) : row;
+            const text = [].concat(lines).join('\\n');
             const b = { i: blocks.length, f: fi, kind, text, refs, gone, low: text.toLowerCase().replace(/\\s+/g, ' '),
                         words: (text.match(/[A-Za-z][\\w'’-]*/g) || []).length };
             blocks.push(b); f.blocks.push(b.i);

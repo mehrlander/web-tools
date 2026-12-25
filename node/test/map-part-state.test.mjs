@@ -49,13 +49,13 @@ test('a link to Comments or to Growth keeps what it names, though the part mount
   g.close();
 });
 
-test('Comments reads a payload of one block a line, and an older one that puts the line number first', async () => {
+test('Comments reads a payload that lists a comment\'s lines, and an older one that puts the line number first', async () => {
   const c = await mount("{ host: 'docs' }", { docsTab: 'comments' });
   const of = rows => { const d = c.part('comments').cmtIndex({ files: [['lib/x.js', rows]] }, 'o/r', 'main'); return JSON.parse(JSON.stringify({ blocks: d.blocks, docs: [...d.docs.keys()] })); };
-  const now = of([['header', 'Read docs/x.md first', ['docs/x.md'], []], ['comment', 'then this', [], []]]);
-  assert.deepEqual(now.blocks.map(b => [b.kind, b.text, b.refs]), [['header', 'Read docs/x.md first', ['docs/x.md']], ['comment', 'then this', []]]);
+  const now = of([['header', ['Read docs/x.md', 'first'], ['docs/x.md'], []], ['comment', 'then this', [], []]]);
+  assert.deepEqual(now.blocks.map(b => [b.kind, b.text, b.refs]), [['header', 'Read docs/x.md\nfirst', ['docs/x.md']], ['comment', 'then this', []]]);
   assert.deepEqual(now.docs, ['docs/x.md']);
-  assert.deepEqual(of([[1, 'header', 'Read docs/x.md first', ['docs/x.md'], []], [40, 'comment', 'then this', [], []]]), now);
+  assert.deepEqual(of([[1, 'header', 'Read docs/x.md\nfirst', ['docs/x.md'], []], [40, 'comment', 'then this', [], []]]), now);
   c.close();
 });
 

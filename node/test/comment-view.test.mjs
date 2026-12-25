@@ -73,7 +73,7 @@ test('the kit finds the blocks the payload holds, in every file it covers', () =
   for (const [file, rows] of payload.files) {
     const src = readFileSync(path.join(repoRoot, file), 'utf8'), lines = src.split('\n');
     const got = CV.blocks(src, file.split('.').pop());
-    const want = rows.map((r) => r[0] + ':' + WORDS(r[1])).join('\n');
+    const want = rows.map((r) => r[0] + ':' + WORDS([].concat(r[1]).join('\n'))).join('\n');
     if (got.map((b) => b.kind + ':' + WORDS(b.text)).join('\n') !== want) off.push(file);
     // The payload holds no line numbers, so the kit's own are held to the source.
     for (const b of got) if (!lines.slice(b.line - 1, b.end).join('\n').includes(WORDS(b.text).split(' ')[0])) astray.push(file + ':' + b.line);

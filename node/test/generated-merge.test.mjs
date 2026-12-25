@@ -99,10 +99,12 @@ test('the app bundle\'s heading states no number of files, which every added fil
 test('two edits far apart in one file merge cleanly in the comments payload', (t) => {
   const dir = box(t), say = (n) => `// Comment ${n} says why the code below it is there, in a dozen words or more, as they do.`;
   const code = (extra = {}) => Array.from({ length: 12 }, (_, n) => [extra[n] || say(n), `const c${n} = ${n};`, ...(extra['code' + n] || []), '']).flat().join('\n');
-  // Each side adds lines, which moves every comment below them, and one rewrites a comment.
-  // Comments 7 and 8 are neighbours, one rewritten on each side.
-  const sides = [{}, { 2: say('2, now longer, on two lines') + '\n' + say('2b'), code4: ['let left = 1;', 'left++;'], 7: say('7, rewritten') },
-    { 8: say('8, rewritten'), code8: ['let right = 1;'], 10: say('10, rewritten') }];
+  // Each side adds lines, which moves every comment below them. Comments 7 and
+  // 8 are neighbours, one rewritten on each side, and both sides edit the long
+  // comment 5, one near its top and one near its end.
+  const long = (...edits) => Array.from({ length: 9 }, (_, n) => say('5, line ' + n) + (edits.includes(n) ? ' Edited.' : '')).join('\n');
+  const sides = [{ 5: long() }, { 2: say('2, now longer, on two lines') + '\n' + say('2b'), code4: ['let left = 1;', 'left++;'], 5: long(1), 7: say('7, rewritten') },
+    { 5: long(7), 8: say('8, rewritten'), code8: ['let right = 1;'], 10: say('10, rewritten') }];
   const program = `
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location('comments', 'python/comment-blocks.py')
@@ -114,7 +116,7 @@ for src in json.load(sys.stdin):
 print(json.dumps(out))
 `;
   const r = spawnSync('python3', ['-X', 'utf8', '-c', program], { cwd: repoRoot, encoding: 'utf8',
-    input: JSON.stringify([...sides, { ...sides[1], ...sides[2] }].map(code)) });
+    input: JSON.stringify([...sides, { ...sides[1], ...sides[2], 5: long(1, 7) }].map(code)) });
   assert.equal(r.status, 0, r.stderr || r.error?.message);
   const [base, left, right, both] = JSON.parse(r.stdout);
   assert.equal(JSON.parse(base).files[0][1].length, 12);
@@ -123,11 +125,18 @@ print(json.dumps(out))
   assert.equal(merged.text, both);
 });
 
-test('the committed comments payload has one block on a line, and no line number', () => {
+test('the committed comments payload has each line of a comment on a line, a blank line between blocks, and no line number', () => {
   const text = read('data/comments/web-tools.json'), { files } = JSON.parse(text);
-  for (const [file, rows] of files) for (const row of rows) assert.deepEqual(row.map(c => Array.isArray(c) ? 'list' : typeof c), ['string', 'string', 'list', 'list'], file);
-  const blocks = files.reduce((n, f) => n + f[1].length, 0);
-  assert.equal(text.split('\n').length, 3 + files.length * 2 + blocks + (blocks - files.length), 'and a blank line between two blocks');
+  let lines = 3;
+  for (const [file, rows] of files) {
+    lines += 2 + rows.length - 1;
+    for (const [kind, said, ...rest] of rows) {
+      assert.ok(typeof kind === 'string' && rest.length === 2 && rest.every(Array.isArray), file);
+      for (const l of [].concat(said)) assert.ok(typeof l === 'string' && !l.includes('\n'), file);
+      lines += Array.isArray(said) ? said.length + 2 : 1;
+    }
+  }
+  assert.equal(text.split('\n').length, lines);
 });
 
 // ── Counts ──────────────────────────────────────────────────────────────────
