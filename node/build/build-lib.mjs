@@ -57,7 +57,7 @@ for (const rel of allJs) cache['lib/' + rel] = sourceText(path.join(libDir, rel)
 // alpine:init, which runs every component's registration handler).
 //
 // kits/url-params.js and kits/repo-address.js go FIRST, ahead of the
-// components. They are the kits a component reads at init: stage.js delegates
+// components. They are the kits a component reads at init: kits/stage-link.js delegates
 // the fragment-first param read to one and the owner/repo[@ref]:path grammar to
 // the other, and a page's own gh.load chain runs AFTER this import, so a
 // component that read a stage link during init would find them undefined.

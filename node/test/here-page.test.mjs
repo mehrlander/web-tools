@@ -1,6 +1,6 @@
 // alpineComponents/here-view.js: This browser's Page tab, which lists what the
 // page a courier bookmark opened this window from keeps in its own storage.
-// The courier link (window.__courier, stage.js courierLink) is stood in for by
+// The courier link (window.__courier, kits/stage-errands.js courierLink) is stood in for by
 // running the code it is handed against this window's own storage, exactly as
 // the bookmark would run it on the page: so the list below is filled by the
 // real kits/page-storage.js, and only the postMessage hop is skipped.

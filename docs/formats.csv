@@ -34,7 +34,7 @@ session-record,mehrlander/web-tools-private:sessions/README.md,none,no,schema,me
 sessions-crawl-result/1,node/sessions-crawl.mjs,none,no,schema,node/sessions-crawl.mjs,no,,,"one bounded session cache pass: source reads, deferred work, completion and the relative paths written for publication"
 sharded/1,mehrlander/web-tools-private:sessions/tools/shards.py,none,no,format,mehrlander/web-tools-private:sessions/tools/shards.py,no,,,"a session record stored as a head at its path plus immutable row shards under sessions/shards/, which every reader assembles to the whole record's exact bytes"
 shorter/1,docs/envelopes/shorter.md,none,no,schema,pages/audit-render.html,yes,shorter,,"a document and, optionally, a shortening of it to adjudicate against it"
-stage,docs/stage.md,none,no,none,lib/alpineComponents/stage.js,yes,,,"a fileset in transit as a #stage= link, with local text items carried as gzipped JSON"
+stage,docs/stage.md,none,no,none,lib/kits/stage-link.js,yes,,,"a fileset in transit as a #stage= link, with local text items carried as gzipped JSON"
 stage/1,docs/envelopes/surface.md,none,no,profile,none,no,,,"a saved stage as a surface, each item a target; nothing writes one"
 standoff/1,docs/envelopes/audit.md,none,no,kind,python/annotate/audit-payload.py,yes,audit,,"a document's units as offsets, each with a label and a verdict, held to the document's digest"
 surface/2,docs/envelopes/surface.md,docs/envelopes/schemas/surface-v2.schema.json,no,schema,mehrlander/home:projects/text/runs/2026-10-22-doc-survey/build-walkthrough.py,yes,,,"a curated, annotated set of cross-repo items presented for a reason"

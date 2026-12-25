@@ -33065,7 +33065,7 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
  \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -103926,7 +103926,7 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
+\n\
 \n\
   const b64urlEnc = (s) => window.GH.toBase64url(s);\n\
 \n\
@@ -125157,7 +125157,7 @@ window.FabStage = {\n\
  \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
       stageOpen: '', stageTexts: {}, stageErr: '', stageBusy: false, stageDone: '',\n\
@@ -128840,7 +128840,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -174522,7 +174522,7 @@ window.StageErrands = {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -175566,7 +175566,7 @@ window.StageLink = (() => {\n\
 \n\
   const read = (loc) => {\n\
     const l = loc || (typeof location !== 'undefined' ? location : {});\n\
-    if (!window.UrlParams) throw new Error('stage.js requires window.UrlParams (load url-params.js first)');\n\
+    if (!window.UrlParams) throw new Error('kits/stage-link.js requires window.UrlParams (load url-params.js first)');\n\
     if (window.UrlParams.source('stage', l) === 'search') {\n\
       return parseLink(String(l.search || '').replace(/^\\?/, '#'));\n\
     }\n\
