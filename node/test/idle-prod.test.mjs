@@ -20,6 +20,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, appendFileSync, ex
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/idle-prod.py');
 const GUARD = path.join(repoRoot, 'skills/hooks/send-later-guard.sh');
@@ -198,14 +199,11 @@ print(json.dumps(hook.decide("A", "A", 55, 0, "NEW", float(sys.argv[2]))))
 // code looks up and the file lacks fails here by name, and a row no code looks
 // up is wording no session can receive.
 test('every key the hook looks up is a row of idle-prod-strings.csv with text, and every row is looked up', () => {
-  const [keys, rows] = JSON.parse(execFileSync('python3', ['-c', `
-import importlib.util, json, re, sys
-spec = importlib.util.spec_from_file_location("idle_prod", sys.argv[1])
-hook = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(hook)
-source = open(sys.argv[1], encoding="utf-8").read()
-print(json.dumps([sorted(set(re.findall(r'wording\\("(\\w+)"\\)', source))), hook.TEXT]))
-`, HOOK], { encoding: 'utf8' }));
+  const [keys, rows] = py('skills/hooks/idle-prod.py', `
+import re
+source = open(m.__file__, encoding="utf-8").read()
+[sorted(set(re.findall(r'wording\\("(\\w+)"\\)', source))), m.TEXT]
+`);
   for (const key of keys) assert.ok(rows[key], `idle-prod-strings.csv has text under ${key}`);
   assert.deepEqual(Object.keys(rows).sort(), keys, 'every row is one the hook looks up');
 });
