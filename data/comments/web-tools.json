@@ -30799,7 +30799,8 @@
 ["comment",[
 "The card's footer: at its lower edge under short content",
 "(mt-auto), and held there while long content scrolls",
-"(sticky), so it is in one place on every card."
+"(sticky), so it is in one place on every card. pr-16",
+"is the FAB's corner, which would cover the send."
 ],[],[]],
 
 ["comment",[
@@ -30859,8 +30860,9 @@
 ],[],[]],
 
 ["comment",[
-"── The tabs: the built-in lists, a hairline, the created",
-"lists, and + for a new one. Ping wears the daemon's",
+"── The tabs: the built-in lists, the created lists, a",
+"hairline, the lists a scheduled run writes, and + for a new",
+"one. Ping wears the daemon's",
 "status dot in place of a count, so a stalled daemon shows",
 "from any list.",
 "",
@@ -31298,6 +31300,12 @@
 ],[],[]],
 
 ["comment",[
+"--ls-list is the list's width until the reader drags the line",
+"(kits/linked-swiper.js): a snag's name runs past the kit's own",
+"340px, which cut most of them."
+],[],[]],
+
+["comment",[
 "The repo the new snag belongs to: a pill showing its",
 "mark, opening the list of repos by mark and name."
 ],[],[]],
@@ -31316,13 +31324,18 @@
 ],[],[]],
 
 ["comment",[
+"The hub's own snags are most of the list, so",
+"its mark is left off and the others show."
+],[],[]],
+
+["comment",[
 "── Created lists: the open set ───────────────────────────",
 "Every titled file in the registry's or the hub's lists/",
 "folder that is not one of the three built-ins: a list made here with the",
 "+ pill, about anything. kits/lists.js owns the file shape,",
 "the capability vocabulary and every write.",
 "",
-"Each one is a tab after the hairline in the row above, its",
+"Each one is a tab after the built-in ones in the row above, its",
 "pill wearing the list's own icon, which its file names.",
 "The row's + opens the new-list form here in place of the",
 "open list; a created list's tab opens this section on it.",
@@ -31665,6 +31678,12 @@
 ["comment",[
 "A list whose header says \"edit\": \"propose\" takes changes as proposals",
 "from sessions; the owner edits it here as any other list."
+],[],[]],
+
+["comment",[
+"A list a scheduled run writes, by what its file's header says: `window`",
+"(the run keeps a capped window of rows) or `repeats_by` (the run that",
+"finds an item again)."
 ],[],[]],
 
 ["comment",[
@@ -32449,7 +32468,9 @@
 "One tab per list: the icon and title its section used to head with,",
 "and the count that sat beside them. Snag's reads \"3 of 168\" while the",
 "add box filters it; To-do's turns red while any item is hot; Note's",
-"counts the notes its list holds, a reply being in its note's card."
+"counts the notes its list holds, a reply being in its note's card.",
+"The lists a scheduled run writes come last, after the hairline. A",
+"created list that checks off counts its open items, as To-do does."
 ],[],[]],
 
 ["comment",[
@@ -135476,7 +135497,7 @@
 ],[],[]],
 
 ["comment",[
-"Beside its text a row carries only its menu, unless it has a date or a flag to show.",
+"Beside its text a row carries its age and its menu, unless it has a date or a flag to show.",
 "The text and its chips share one wrapping line, a div with no part of its own."
 ],[],[]],
 

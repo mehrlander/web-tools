@@ -37896,8 +37896,9 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
+\n\
                   <form @submit.prevent=\"addSnagNote(it, $event.target)\"\n\
-                        class=\"sticky bottom-0 z-10 mt-auto flex gap-2 border-t border-base-200 bg-base-100 py-2\">\n\
+                        class=\"sticky bottom-0 z-10 mt-auto flex gap-2 border-t border-base-200 bg-base-100 py-2 pr-16\">\n\
                     <input x-model=\"snagNoteDrafts[it.id]\" placeholder=\"Note…\" autocomplete=\"off\" aria-label=\"A note about this snag\"\n\
                            @keydown.escape.prevent.stop=\"$el.blur()\" @keydown.left.stop @keydown.right.stop\n\
                            class=\"input input-bordered input-sm text-base flex-1 min-w-0\">\n\
@@ -37976,7 +37977,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </div>\n\
 \n\
                   <form @submit.prevent=\"addItemNote(JOT_PATH, it)\"\n\
-                        class=\"sticky bottom-0 z-10 mt-auto flex gap-2 border-t border-base-200 bg-base-100 py-2\">\n\
+                        class=\"sticky bottom-0 z-10 mt-auto flex gap-2 border-t border-base-200 bg-base-100 py-2 pr-16\">\n\
                     <input x-model=\"itemNoteDrafts[itemAbout(JOT_PATH, it)]\" placeholder=\"Note…\" autocomplete=\"off\" aria-label=\"A note about this jot\"\n\
                            @keydown.escape.prevent.stop=\"$el.blur()\" @keydown.left.stop @keydown.right.stop\n\
                            class=\"input input-bordered input-sm text-base flex-1 min-w-0\">\n\
@@ -38107,11 +38108,12 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
+\n\
             <div class=\"mb-2.5 shrink-0\">\n\
-              <div class=\"flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 w-fit max-w-full flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto\"\n\
+              <div class=\"flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 w-fit max-w-full flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pr-6 max-sm:no-scrollbar max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]\"\n\
                    role=\"tablist\" data-slot=\"frame:tabs\">\n\
                 <template x-for=\"l in listTabs\" :key=\"l.key\">\n\
-                  <div class=\"contents\">\n\
+                  <div :class=\"l.first ? 'flex items-center shrink-0' : 'contents'\">\n\
                     <span x-show=\"l.first\" class=\"mx-1 h-5 w-px shrink-0 bg-base-300\"></span>\n\
 \n\
 \n\
@@ -38121,9 +38123,9 @@ document.addEventListener('alpine:init', function() {\n\
                     <button role=\"tab\" type=\"button\" @click=\"goList(l.key)\"\n\
                             :aria-selected=\"tabOn(l.key)\"\n\
                             x-init=\"$watch(() => tabOn(l.key), on => on && revealTab($el)); tabOn(l.key) && $nextTick(() => revealTab($el))\"\n\
-                            class=\"flex items-center gap-1.5 px-2 py-1 rounded-md text-base font-medium whitespace-nowrap shrink-0 transition-colors\"\n\
+                            class=\"flex items-center gap-1.5 px-2 py-1 rounded-md text-base font-medium whitespace-nowrap shrink-0 max-sm:scroll-mr-6 transition-colors\"\n\
                             :class=\"tabOn(l.key) ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                      <i class=\"ph text-lg\" :class=\"'ph-' + l.icon + (l.key === 'ping' ? ' text-secondary' : '')\"></i><span\n\
+                      <i class=\"ph text-lg\" :class=\"'ph-' + l.icon\"></i><span\n\
                          x-text=\"l.title\" :data-title-tip=\"listTip(l).text || null\" :data-title-tip-lead=\"listTip(l).lead || null\" :data-title-tip-lead-icon=\"listTip(l).icon || null\"></span><span\n\
                          x-show=\"l.dot\" class=\"status status-sm\" :class=\"l.dot\"></span><span\n\
                          x-show=\"l.count\" class=\"font-mono text-sm\" :class=\"l.hot ? 'text-error' : 'opacity-60'\" x-text=\"l.count\"></span></button>\n\
@@ -38554,6 +38556,8 @@ document.addEventListener('alpine:init', function() {\n\
                                 data-title-tip=\"Notes about this item\"><i class=\"ph ph-chat-circle-text\"></i><span class=\"font-mono text-xs\" x-text=\"itemNotes(TODO_PATH, it).length\"></span></button>\n\
                        </div>\n\
                       </template>\n\
+                      <span x-show=\"editId !== it.id\" class=\"${rowMeta} shrink-0\" data-part=\"meta\">\n\
+                        <span class=\"${rowAge}\" :data-title-tip=\"'Added ' + (it.created_at || '').slice(0, 10)\" x-text=\"agoShort(it.created_at)\"></span></span>\n\
 \n\
 \n\
 \n\
@@ -38728,7 +38732,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-            <section x-show=\"listOpen === 'snag' && !createdNew\" class=\"flex-1 min-h-0 flex flex-col\">\n\
+\n\
+\n\
+\n\
+            <section x-show=\"listOpen === 'snag' && !createdNew\" class=\"flex-1 min-h-0 flex flex-col [--ls-list:42%]\">\n\
               <div class=\"flex items-center gap-x-2 gap-y-1.5 flex-wrap mb-2\">\n\
                 <form @submit.prevent=\"addSnag()\"\n\
                       class=\"flex items-center gap-x-2 gap-y-1 flex-wrap min-w-[14rem] flex-1 max-w-xl\">\n\
@@ -38800,9 +38807,11 @@ document.addEventListener('alpine:init', function() {\n\
                                 </span>\n\
                               </template>\n\
                             </span>\n\
+\n\
+\n\
                             <span class=\"flex w-6 justify-center\" x-show=\"snagRepos.length > 1\"\n\
-                                  x-html=\"repoMarkHtml(it.repo || '', { cls: 'text-lg' })\"\n\
-                                  :data-title-tip=\"repoShort(it.repo || '')\"></span>\n\
+                                  x-html=\"snagElsewhere(it) ? repoMarkHtml(it.repo, { cls: 'text-lg' }) : ''\"\n\
+                                  :data-title-tip=\"snagElsewhere(it) ? repoShort(it.repo) : null\"></span>\n\
                           </span>\n\
                         </div>\n\
                       </div>\n\
@@ -39706,6 +39715,10 @@ document.addEventListener('alpine:init', function() {\n\
       listProposed(list){ return list?.header?.edit === 'propose'; },\n\
 \n\
 \n\
+\n\
+      listIsLog(list){ return !!(list?.header?.window || list?.header?.repeats_by); },\n\
+\n\
+\n\
  \n\
 \n\
 \n\
@@ -40512,6 +40525,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (window.__app?.DEFAULT_REPO) set.add(window.__app.DEFAULT_REPO);\n\
         return [...set].sort();\n\
       },\n\
+      snagElsewhere(it){ return !!it.repo && it.repo !== window.__app?.DEFAULT_REPO; },\n\
  \n\
  \n\
       snagName(it){ return window.Lists ? window.Lists.itemName(it) : String(it.id); },\n\
@@ -41351,7 +41365,10 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
+\n\
+ \n\
       get listTabs(){\n\
+        const created = [...this.createdLists.filter(l => !this.listIsLog(l)), ...this.createdLists.filter(l => this.listIsLog(l))];\n\
         return [\n\
           { key: 'to-do', title: 'To-do', icon: 'list-checks', count: this.todoOpen.length, hot: this.todoHot.length },\n\
           { key: 'jot', title: 'Jot', icon: 'lightbulb', count: this.jotItems.length },\n\
@@ -41360,9 +41377,10 @@ document.addEventListener('alpine:init', function() {\n\
             count: this.snagDraft.trim() && this.snagItems.length ? this.snagRows.length + ' of ' + this.snagItems.length : this.snagItems.length },\n\
           { key: 'ping', title: 'Ping', icon: 'sparkle', dot: this.daemonDot },\n\
           { key: 'note', title: 'Note', icon: 'chat-circle-text', count: this.noteThreads.length },\n\
-          ...this.createdLists.map((l, i) => ({ key: this.listKey(l.path), title: l.title, icon: l.icon,\n\
-                                                count: l === this.boardList && window.Board ? window.Board.posts(l.items).length : l.items.length,\n\
-                                                first: i === 0 })),\n\
+          ...created.map((l, i) => ({ key: this.listKey(l.path), title: l.title, icon: l.icon,\n\
+                                      count: l === this.boardList && window.Board ? window.Board.posts(l.items).length\n\
+                                        : this.createdHas(l, 'done') ? l.items.filter(it => !it.done).length : l.items.length,\n\
+                                      first: this.listIsLog(l) && !this.listIsLog(created[i - 1]) })),\n\
         ];\n\
       },\n\
       get createdPick(){ return this.createdLists.find(l => this.listKey(l.path) === this.listOpen)?.path || ''; },\n\
