@@ -41,7 +41,8 @@ import { launch as launchChromium } from '../render/chromium.mjs';
 
 const PAGE = 'pages/shorter.html';
 const WIDTH = 390;           // an iPhone's CSS width, where the strip is tightest
-const TABS = ['render', 'inspect', 'traffic', 'text'];   // About folded under Render's guide on 2026-12-13
+// The drawer's own strip: the floor panel has tabs of its own (2cf955d6b).
+const STRIP = 'header [role="tab"][\\@click="setTab(t.key)"]';
 
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'}  ${msg}`); if (!ok) fails.push(msg); };
@@ -79,7 +80,21 @@ try {
   await page.click('[aria-label="Web-tools panel"]');
   await page.waitForTimeout(800);
 
-  const layouts = [];
+  // The tabs come from the drawer itself, so a new one is measured from the day
+  // it is added.
+  const TABS = await page.evaluate(() => {
+    const el = [...document.querySelectorAll('[x-data]')]
+      .find(e => (e.getAttribute('x-data') || '').startsWith('fab'));
+    return window.Alpine.$data(el).TABS.map(t => t.key);
+  });
+  check(TABS.length >= 4 && ['render', 'inspect', 'traffic', 'text'].every(t => TABS.includes(t)),
+    `the drawer names its tabs (${TABS.join(', ')})`);
+
+  // Beside the coordinates, the room each state leaves: the strip has to still
+  // FIT, since a stable layout that overflows has only traded one failure for a
+  // quieter one. A tab's own controls stand at the right of the header only
+  // while it is selected, so every state is measured rather than the last.
+  const layouts = [], rooms = [];
   for (const tab of TABS) {
     await page.evaluate((t) => {
       const el = [...document.querySelectorAll('[x-data]')]
@@ -87,9 +102,17 @@ try {
       window.Alpine.$data(el).setTab(t);
     }, tab);
     await page.waitForTimeout(250);
-    layouts.push(await page.evaluate(() =>
-      [...document.querySelectorAll('[role="tab"]')]
-        .map(b => Math.round(b.getBoundingClientRect().x))));
+    const now = await page.evaluate((sel) => {
+      const tabs = [...document.querySelectorAll(sel)], header = tabs[0].closest('header');
+      const ctrl = [...header.querySelectorAll('.btn-square')]
+        .filter(b => b.checkVisibility()).map(b => b.getBoundingClientRect().x);
+      return { xs: tabs.map(b => Math.round(b.getBoundingClientRect().x)),
+               lastRight: Math.round(tabs.at(-1).getBoundingClientRect().right),
+               header: Math.round(header.getBoundingClientRect().right),
+               firstControl: ctrl.length ? Math.round(Math.min(...ctrl)) : null };
+    }, STRIP);
+    layouts.push(now.xs);
+    rooms.push({ tab, ...now });
   }
 
   check(layouts.every(l => l.length === TABS.length),
@@ -105,22 +128,12 @@ try {
     console.log(`        furthest travel: ${worst}px`);
   }
 
-  // The strip has to still FIT, since a stable layout that overflows has only
-  // traded one failure for a quieter one. The last tab's right edge must clear
-  // the controls parked at the right of the header.
-  const room = await page.evaluate(() => {
-    const tabs = [...document.querySelectorAll('[role="tab"]')];
-    const last = tabs[tabs.length - 1].getBoundingClientRect();
-    const header = tabs[0].closest('header').getBoundingClientRect();
-    const ctrl = [...document.querySelectorAll('header .btn-square')]
-      .map(b => b.getBoundingClientRect().x).filter(x => x > 0);
-    return { lastRight: Math.round(last.right), header: Math.round(header.right),
-             firstControl: ctrl.length ? Math.round(Math.min(...ctrl)) : null };
-  });
-  check(room.firstControl == null || room.lastRight < room.firstControl,
-    `the last tab clears the header controls (tab ends ${room.lastRight}, controls start ${room.firstControl})`);
-  check(room.lastRight <= room.header,
-    `no tab is pushed past the drawer's right edge (${room.lastRight} of ${room.header})`);
+  const controlled = rooms.filter(r => r.firstControl != null);
+  check(controlled.length > 0, 'some tab puts a control at the right, so the next claim has teeth');
+  check(controlled.every(r => r.lastRight < r.firstControl),
+    `the last tab clears the header controls (${controlled.map(r => `${r.tab}: tab ends ${r.lastRight}, controls start ${r.firstControl}`).join('; ')})`);
+  check(rooms.every(r => r.lastRight <= r.header),
+    `no tab is pushed past the drawer's right edge (${Math.max(...rooms.map(r => r.lastRight))} of ${rooms[0].header})`);
 } finally {
   await browser.close();
   await new Promise(r => server.close(r));

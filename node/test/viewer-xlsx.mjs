@@ -44,6 +44,7 @@
 
 import http from 'node:http';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { readFile, mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import JSZip from 'jszip';
@@ -72,7 +73,8 @@ const shotPath = (name) => path.join(root, 'node', '.preview', `viewer-xlsx-${na
 
 // The separator every figure line is joined with. A NO-BREAK SPACE before the
 // middle dot keeps the dot with the word on its left, so a line that wraps
-// never starts with one.
+// never starts with one. Written once here rather than pasted into each regex,
+// because the two that did paste it both broke when the space became no-break.
 const SEP = '\u00a0\u00b7 ';
 
 const failures = [];
@@ -239,6 +241,10 @@ await page.route('**/*', route => {
 await page.addInitScript({ content: JSZIP_UMD });
 page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
 
+// The size a header line ends in, held to the file's own byte count: a tenth
+// of a KB under ten, whole KB above it (Traffic.fmtBytes in kits/traffic.js).
+const sizeOf = (bytes) => { const kb = bytes / 1024; return `${kb < 9.95 ? kb.toFixed(1) : Math.round(kb)} KB`; };
+
 const state = () => page.evaluate(() => {
   const host = document.getElementById('dv-viewer');
   const v = host && Alpine.$data(host);
@@ -352,17 +358,13 @@ try {
   };
 
   console.log('a workbook carried as a data URI:');
-  await page.goto(`${origin}/pages/data-view.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(400);
-  await page.evaluate(async (payload) => {
-    const bytes = new TextEncoder().encode(payload);
-    const gz = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
-    const buf = new Uint8Array(await new Response(gz).arrayBuffer());
-    let str = ''; for (const b of buf) str += String.fromCharCode(b);
-    location.hash = 'gz=' + btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    location.reload();
-  }, JSON.stringify(env));
-  await page.waitForTimeout(4500);
+  // The payload rides in the address the page is opened at. data-view.html is
+  // a redirect into toss-render.html since 2198cc4e5, so a hash set after
+  // opening it bare lands on the renderer, which does not read it.
+  const gz = gzipSync(JSON.stringify(env)).toString('base64url');
+  await page.goto(`${origin}/pages/data-view.html#gz=${gz}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.Alpine && document.getElementById('dv-viewer') && Alpine.$data(document.getElementById('dv-viewer')).mode === 'sheet', null, { timeout: 30000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('[data-sheet="stage"] table'), null, { timeout: 30000 }).catch(() => {});
 
   const opened = await state();
   ok('the grid is available', (opened.modes || []).includes('xlsx'), JSON.stringify(opened.modes));
@@ -393,11 +395,9 @@ try {
      s.cells.includes('2023-03-15') && !s.cells.includes('45000'), JSON.stringify(s.cells));
   ok('nothing rendered as replacement characters', !s.cells.some(c => c.includes('�')),
      JSON.stringify(s.cells.filter(c => c.includes('�'))));
-  // SEP is the separator these figure lines are joined with: a no-break space
-  // then a middle dot then a space, so a wrapped line never opens with a bare
-  // dot. Written once here rather than pasted into each regex, because the two
-  // that did paste it both broke silently when the space became no-break.
-  ok('the header states sheets and bytes', new RegExp(`^2 sheets${SEP}\\d+\\.\\d KB$`).test(s.stats), s.stats);
+  // No sheet count: the tabs are the sheets, as the mode's report says in
+  // alpineComponents/viewer.js.
+  ok('the header states the file\'s size', s.stats === sizeOf(Buffer.from(b64, 'base64').length), s.stats);
 
   console.log('switching to the second sheet:');
   await page.evaluate(() => document.querySelectorAll('[data-xlsx="tabs"] button')[1]?.click());
@@ -667,17 +667,26 @@ try {
   // The figure line does not wrap, inside a block that used to size to its
   // content, so four figures ran underneath the icon buttons rather than
   // giving way. Measured before the fix: stats at x 8-382, buttons at x 258-382.
-  const chrome = await page.evaluate(() => {
+  // No mode reports four figures any more (a workbook's header is its size and
+  // its queries), so the line that made the fault is put there the way a mode
+  // puts one, as the viewer's meta. The buttons are found by the mode-controls
+  // slot in their row: the row's last child is now its location line.
+  const chrome = await page.evaluate(async () => {
+    const v = Alpine.$data(document.getElementById('dv-viewer')), own = v.meta;
+    v.meta = '3 sheets\u00a0\u00b7 1 hidden\u00a0\u00b7 1 pivot\u00a0\u00b7 48.0 KB';
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const row = document.querySelector('[data-sd-chrome]');
-    const stats = row?.firstElementChild?.lastElementChild;
-    const btns = row?.lastElementChild;
+    const stats = row?.querySelector('[x-text="stats"]');
+    const btns = row?.querySelector('[data-view-controls]')?.parentElement;
     if (!stats || !btns) return null;
     const a = stats.getBoundingClientRect(), b = btns.getBoundingClientRect();
-    return { stats: stats.textContent.trim(),
-             overlaps: a.right > b.left && a.bottom > b.top && a.top < b.bottom };
+    const out = { stats: stats.textContent.trim(), wide: a.width > 0 && b.width > 0,
+                  overlaps: a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom };
+    v.meta = own;
+    return out;
   });
-  ok('the header carries all four of this workbook\'s figures, so the next claim has teeth',
-     /sheets.+hidden.+pivot.+KB/.test(chrome?.stats || ''), JSON.stringify(chrome?.stats));
+  ok('the header draws a four-figure line beside its buttons, so the next claim has teeth',
+     chrome?.wide && /sheets.+hidden.+pivot.+KB/.test(chrome.stats), JSON.stringify(chrome));
   ok('and none of them runs under the icon buttons', chrome && !chrome.overlaps,
      JSON.stringify(chrome));
 
