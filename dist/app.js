@@ -11610,7 +11610,8 @@ document.addEventListener('alpine:init', function() {\n\
           this.openSessionDetail(row, undefined, { replace: moved });\n\
         });\n\
  \n\
-        document.addEventListener('web-tools:restore-session', () => this.restoreItem('sessions'));\n\
+ \n\
+        document.addEventListener('web-tools:restore-session', () => this.$nextTick(() => this.restoreItem('sessions')));\n\
         document.addEventListener('web-tools:restore-branches', () => this.$nextTick(() => this.restoreItem('branches')));\n\
  \n\
  \n\

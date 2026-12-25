@@ -435,6 +435,21 @@ test('a session opens in a strip the same way, and its link names it', async () 
     await until(() => told.at(-1) === 'c1111111', 'the address');
     await data.copyItemLink('sessions');
     assert.match(copied[0], /view=sessions&item=c1111111/);
+    // Its full view, swiped and closed by Back: the shell reads the strip's own entry
+    // again before the deck has gone, and the strip stays where the deck left it.
+    window.history.replaceState(null, '', '/?view=sessions&item=c1111111');
+    window.addEventListener('popstate', () => doc.dispatchEvent(new window.CustomEvent('web-tools:restore-session')), { once: true });
+    const slide = await until(() => strip('session').querySelector('[data-ls="body"] [x-data]'), 'a slide');
+    strip('session').querySelector('[data-swipe-cards]').click();
+    await until(() => data.decks.sessions, 'the full view');
+    data.onDeckSlide('sessions', 0);
+    shell.setSession = (id) => { told.push(id); window.history.replaceState(null, '', '/?view=sessions&item=' + id); };
+    window.history.back();
+    await until(() => !data.decks.sessions, 'the deck to go');
+    // own way: that nothing moves it back
+    await tick(6);
+    assert.deepEqual(lit('session'), ['b8fae678']);
+    assert.ok(slide.isConnected, 'and is not built again');
     doc.querySelector('[data-at="session-strip-close"]').click();
     await until(() => !up('session') && told.at(-1) === '', 'the list again');
   });
