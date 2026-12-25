@@ -103,8 +103,8 @@ export function verdict({ files, body, manifest = routeManifest() }) {
 }
 
 function changedFiles(base) {
-  const out = execFileSync('git', ['diff', '--name-only', '--diff-filter=d', base, 'HEAD'], { cwd: repoRoot, encoding: 'utf8' });
-  return out.split('\n').map(s => s.trim()).filter(Boolean);
+  const out = execFileSync('git', ['diff', '--name-only', '-z', '--diff-filter=d', base, 'HEAD'], { cwd: repoRoot, encoding: 'utf8' });
+  return out.split('\0').filter(Boolean);
 }
 
 // Annotation text: GitHub's workflow commands end a message at a newline and

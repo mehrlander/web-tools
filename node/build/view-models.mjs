@@ -55,7 +55,18 @@ export const KINDS = ['file', 'endpoint', 'browser'];
 export const ROLES = ['base', 'joined'];
 
 const OPEN = '/* view-model */', CLOSE = '/* /view-model */';
-const newlines = (s) => '\n'.repeat(s.split('\n').length - 1);
+// What a line left out of a bundle becomes: empty, or one space, by a sum over
+// its text. Were it always empty, a comment of forty lines would be one line
+// repeated, and Git would put every line added anywhere in it at the end of the
+// run: two branches that edit different lines of one comment then conflict in
+// the bundle and not in the source.
+export const blankFor = (line) => {
+  let sum = 7;
+  for (const ch of line.trim()) sum = (sum * 31 + ch.charCodeAt(0)) | 0;
+  return (sum >>> 8) % 2 ? ' ' : '';
+};
+// The line breaks of a text left out, and a blank for each whole line of it.
+const lineBreaks = (s) => s.split('\n').map((l, i, all) => (i && i < all.length - 1 ? blankFor(l) : '')).join('\n');
 // A file's text without its view-model literals and its FLOOR_ANATOMY. Both
 // name the paths a view reads, so a scan for read sites (code-map.mjs,
 // cache-readers.mjs, the check in view-models.test.mjs) drops them first, or
@@ -67,10 +78,10 @@ export const stripModels = (src) => {
   for (let a = src.indexOf('model: ' + OPEN); a >= 0; a = src.indexOf('model: ' + OPEN, at)) {
     const b = src.indexOf(CLOSE, a);
     if (b < 0) break;
-    out += src.slice(at, a) + 'model: {}' + newlines(src.slice(a, b));
+    out += src.slice(at, a) + 'model: {}' + lineBreaks(src.slice(a, b));
     at = b + CLOSE.length;
   }
-  return (out + src.slice(at)).replace(/^const FLOOR_ANATOMY = \{\n[\s\S]*?\n\}; \/\/ FLOOR_ANATOMY end\n/gm, newlines);
+  return (out + src.slice(at)).replace(/^const FLOOR_ANATOMY = \{\n[\s\S]*?\n\}; \/\/ FLOOR_ANATOMY end\n/gm, lineBreaks);
 };
 const CALL = /ViewDeclarations\?\.declare\?\.\(\s*'((?:page\/)?[\w-]+)'\s*,\s*\{\s*model:\s*$/;
 

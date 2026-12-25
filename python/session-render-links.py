@@ -336,7 +336,7 @@ def main():
         f.pop("head")
         f["unpushed"] = unpushed(checkout, f["branch"])
         f["lines"], f["notes"] = showing(checkout)
-        f["pages"] = bool(git(checkout, "diff", "--name-only", "--diff-filter=d", "origin/main...HEAD",
+        f["pages"] = bool(git(checkout, "diff", "--name-only", "-z", "--diff-filter=d", "origin/main...HEAD",
                               "--", "*.html"))
 
     if a.json:

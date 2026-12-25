@@ -14,7 +14,7 @@ import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', width: 1280 });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/repo-address.js', 'lib/kits/doc-kinds.js',
-  'lib/kits/recent-renders.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/panel-tip.js',
+  'lib/kits/recent-renders.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
   ...['prompts', 'finds', 'questions', 'threads', 'matters', 'standing'].map(k => `lib/alpineComponents/floor-${k}.js`),
 ]);
@@ -132,8 +132,17 @@ const LISTS = {
   'lists/questions.json': { header: {}, items: Array.from({ length: N }, (_, i) => ({ id: 'q' + i, session: short(i), created_at: at(i), text: 'Question ' + i, hits: [] })) },
   'lists/finds.json': { header: {}, items: Array.from({ length: N }, (_, i) => ({ id: 'f' + i, session: short(i), created_at: at(i), text: 'Find ' + i, hits: [] })) },
 };
+// The Prompts tab reads each file's bytes (kits/kept-files.js, nothing kept), the others through Lists.read.
 const reads = (lists = LISTS, wait = {}) => {
-  window.GH = class { constructor(o) { Object.assign(this, o); } };
+  window.GH = class {
+    constructor(o) { Object.assign(this, o); }
+    readRef() { return this.ref; }
+    async bytes(path) {
+      await wait[path];
+      const bytes = new TextEncoder().encode(JSON.stringify({ ...lists[path].header, items: lists[path].items }));
+      return { bytes, size: bytes.length, sha: path };
+    }
+  };
   window.GH.ago = () => '1h ago';
   window.Lists.read = async (reg, path) => { await wait[path]; return lists[path]; };
 };
@@ -154,14 +163,19 @@ for (const [tab, row] of [['prompts', '[data-fab-prompt]'], ['questions', '[data
       await until(() => host.querySelectorAll(row).length === d.FLOOR_FINDS && !d.floorLoading, 'the rows');
       assert.ok(built <= 3 * d.FLOOR_FINDS, `${built} rows were built to show ${d.FLOOR_FINDS}`);
       assert.equal(made, 0, 'a date was formatted without the shared formatter');
-      if (tab !== 'prompts') return;
-      const page = host.querySelector('[data-fab-prompts]');
-      assert.match(page.querySelector('[data-fab-prompts-foot]').textContent, new RegExp('Showing 20 of ' + N), 'the count is of every prompt');
+      const page = host.querySelector(`[data-fab-floor-list="${tab}"]`), foot = page.querySelector(`[data-fab-${tab}-foot]`);
+      assert.match(foot.textContent, new RegExp('Showing 20 of ' + N), 'the count is of every one');
       const first = page.querySelector(row);
-      page.querySelector('[data-fab-prompts-more]').click(); await tick(3);
-      assert.equal(page.querySelectorAll(row).length, 2 * d.FLOOR_FINDS, 'Show more adds as many again');
+      page.querySelector(`[data-fab-${tab}-more]`).click();
+      await until(() => page.querySelectorAll(row).length === 2 * d.FLOOR_FINDS, 'Show more adds as many again');
+      assert.match(foot.textContent, new RegExp('Showing 40 of ' + N));
       assert.equal(page.querySelector(row), first, 'under the rows already there');
-      assert.equal(part('prompts').floorPrompts.length, 2 * d.FLOOR_FINDS);
+      if (tab === 'prompts') return assert.equal(part('prompts').floorPrompts.length, 2 * d.FLOOR_FINDS);
+      // Read again, the panel keeps as many; with no more than it shows, it offers none.
+      d.floorRefresh(); await until(() => !d.floorLoading && page.querySelectorAll(row).length === 2 * d.FLOOR_FINDS, 'the same rows');
+      reads({ ...LISTS, [`lists/${tab}.json`]: { items: LISTS[`lists/${tab}.json`].items.slice(0, 40) } });
+      d.floorRefresh(); await until(() => !d.floorLoading && foot.style.display === 'none', 'no foot under a whole list');
+      assert.equal(page.querySelectorAll(row).length, 40);
     } finally { window.Date.prototype.toLocaleString = own; Date.prototype.toLocaleString = node; host.remove(); }
   });
 }

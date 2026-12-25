@@ -255,9 +255,10 @@
       get short() { return String(this.record?.short || this.want?.id || '').replace(/^\d{4}-\d{2}-\d{2}-/, ''); },
       get owner() { return STORE.split('/')[0]; },
       get title() {
-        const r = this.record || {};
-        return (r.repos || []).map((x) => x.name).filter(Boolean).slice(0, 2).join(', ') + ' · ' + this.short
-          + (this.turn?.from ? ' · ' + this.turn.from.slice(5, 16).replace('T', ' ') : '');
+        const r = this.record || {}, from = new Date(this.turn?.from || NaN);
+        return [(r.repos || []).map((x) => x.name).filter(Boolean).slice(0, 2).join(', '), this.short,
+          isNaN(from) ? '' : from.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })]
+          .filter(Boolean).join(' · ');
       },
       get ask() {
         // A wake's prompt is the harness's envelope; its first line names it.

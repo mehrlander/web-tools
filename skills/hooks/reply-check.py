@@ -22,9 +22,9 @@ lead is a link opens with `[`, so the check reads past it.
 THE TWO CHECKS.
   Recommendation: the reply's last line starts with ⚖️ or 🆚, or with a link
   whose text does, and has no "Recommended:" clause.
-  Render link: a commit made since the owner's last message, on the current
-  branch of the working directory's checkout or of a checkout one level below
-  it, added or changed an .html file, and neither the reply nor any reply
+  Render link: a commit of this session's, made since the owner's last message,
+  on the current branch of the working directory's checkout or of a checkout one
+  level below it, added or changed an .html file, and neither the reply nor any reply
   written after the newest such commit has one of 🥏, 🔷, 📦,
   "No render link".
 
@@ -35,6 +35,14 @@ THE TWO CHECKS.
   was sent back for a link the reply before it had already given (web-tools
   #1036, 2026-10-21). Read back to the newest page commit, a link already
   given counts, and a wake that commits to a page again still owes a new one.
+
+  Whose commit. A pull brings in other sessions' commits, and on 2026-12-24
+  this check twice sent a reply back for pages other sessions had committed to
+  web-tools-private's main. The Claude-Session trailer names a commit's
+  session, and CLAUDE_CODE_REMOTE_SESSION_ID names this one. Where either is
+  missing, a commit counts when this checkout's reflog shows it was made here
+  and not fetched. A subagent's commits carry its parent's trailer, so they
+  count in a checkout this check reads.
 
 WHAT PASSES. A reply this hook already sent back in the same turn
 (stop_hook_active), and any run where something fails.
@@ -136,21 +144,48 @@ def checkouts(cwd):
     return list(dict.fromkeys(found))
 
 
-def pages_changed(cwd, since):
-    """The pages changed since `since`, and the commit time of the newest
-    commit that changed one, in epoch seconds."""
+TRAILER = re.compile(r'^Claude-Session:.*?(?:session_|cse_)([A-Za-z0-9]+)\s*$', re.M)
+MADE_HERE = re.compile(r'^(?:commit|cherry-pick|revert|am)\b|\((?:pick|reword|edit|squash|fixup|continue)\)')
+
+
+def running_session(environ=None):
+    """This session's claude.ai id, less its cse_ or session_ prefix, or ""."""
+    raw = str((os.environ if environ is None else environ).get('CLAUDE_CODE_REMOTE_SESSION_ID') or '')
+    return re.sub(r'^(?:cse_|session_)', '', raw.strip())
+
+
+def made_here(repo):
+    """The commits this checkout made, by its reflog: not one a pull, fetch or
+    checkout brought in."""
+    out = subprocess.run(['git', '-C', str(repo), 'reflog', 'show', '--format=%H%x1f%gs', 'HEAD'],
+                         capture_output=True, text=True, timeout=10).stdout
+    return {sha for sha, _, what in (line.partition('\x1f') for line in out.splitlines()) if MADE_HERE.search(what)}
+
+
+def pages_changed(cwd, since, session=None):
+    """The pages this session's commits changed since `since`, and the commit
+    time of the newest that changed one, in epoch seconds."""
+    session = running_session() if session is None else session
     pages, newest = [], 0
     for repo in checkouts(cwd):
         out = subprocess.run(['git', '-C', str(repo), 'log', '--first-parent', '--no-merges', '--diff-filter=d',
-                              f'--since={since}', '--name-only', '--format=@%ct', 'HEAD'],
+                              f'--since={since}', '--name-only', '-z', '--format=%x1e%ct%x1f%H%x1f%B%x1f', 'HEAD'],
                              capture_output=True, text=True, timeout=10).stdout
-        at = 0
-        for line in out.splitlines():
-            if line.startswith('@'):
-                at = int(line[1:])
-            elif line.endswith('.html'):
-                pages.append(f'{repo.name}/{line}')
-                newest = max(newest, at)
+        here = None
+        for entry in out.split('\x1e')[1:]:
+            at, sha, message, names = entry.split('\x1f')
+            changed = [n for n in names.replace('\0\n', '\0', 1).split('\0') if n.endswith('.html')]
+            if not changed:
+                continue
+            named = TRAILER.findall(message)
+            if named and session:
+                mine = session in named
+            else:
+                here = made_here(repo) if here is None else here
+                mine = sha in here
+            if mine:
+                pages += [f'{repo.name}/{n}' for n in changed]
+                newest = max(newest, int(at))
     return sorted(set(pages)), newest
 
 
@@ -184,7 +219,7 @@ def main():
     if since and not any(m in reply for m in RENDER):
         pages, newest = pages_changed(hook.get('cwd') or os.getcwd(), since)
         if pages and not linked_since(hook['transcript_path'], newest):
-            reasons.append(f'Commits since the owner\'s last message changed {", ".join(pages)}, and the reply has '
+            reasons.append(f'This session\'s commits since the owner\'s last message changed {", ".join(pages)}, and the reply has '
                            'no render link. Give the session-render-links output for them, or a "No render link:" line saying why '
                            'none reaches them.')
     last = lines[-1].lstrip().lstrip('[')
