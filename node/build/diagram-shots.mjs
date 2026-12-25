@@ -102,7 +102,7 @@ const RECIPES = {
   // first match: only the addressed part keeps the mark.
   'session-series-part': { act: `(() => { const e = [...document.querySelectorAll('[data-diagram="session-series-part"]')]; for (const x of e) if (x.dataset.seriesCard !== 'threads-3') delete x.dataset.diagram; return !!e.length; })()` },
   // The estate's repositories come from the config cache, a live read.
-  'map-reach-compact': { width: 400, live: true },
+  'map-reach-routes': { live: true },
   'program-figure-lanes': { query: 'view=map&tab=lenovo' },
   'program-figure-stages': { query: 'view=map&tab=session-processing&lane=record' },
   // A skill's process is in the card of a picked skill.

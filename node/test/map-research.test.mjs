@@ -132,11 +132,9 @@ test('auth arrival includes declared member research and preserves the live hub'
 // Tracker tasks were retired on 2026-12-09. A `tracker` key another repo's
 // .web-tools.json still carries is ignored, not an error.
 test('a leftover tracker key is ignored, and research belongs to the nearest project', () => {
-  const group = data.workProjectGroups.find(g => g.repo === home);
-  assert.deepEqual([...group.projects.map(p => 'tracker' in p)], [false, false, false]);
-  assert.ok(!('tracker' in group));
-  assert.equal(group.projects[0].researchCount, 2);
-  assert.equal(group.projects[1].researchCount, 1);
+  const rows = data.workRows.filter(r => r.repo === home);
+  assert.deepEqual([...rows.map(r => 'tracker' in r)], [false, false, false, false]);
+  assert.deepEqual([...rows.slice(1, 3).map(r => r.probes + r.explorations)], [2, 1]);
 });
 
 test('a folder account lists the files beside its write-up by kind', async () => {
@@ -170,36 +168,39 @@ test('a repository on the registry hidden list leaves research, its strip and pr
     assert.deepEqual([...data.workSources.map(s => s.repo)], [hub, home, priv], 'the read is unchanged');
     assert.deepEqual([...data.researchAccounts.map(r => r.repo)], [hub]);
     assert.ok(!data.researchRepoItems.some(i => i.key === home));
-    assert.ok(!data.workProjectGroups.some(g => g.repo === home));
+    assert.ok(!data.workRows.some(r => r.repo === home));
   } finally { window.__app.estateHidden = []; }
   await tick();
   assert.equal(data.researchAccounts.length, 5);
 });
 
-test('project research chooses the populated tab and filters without moving files', () => {
-  data.showProjectResearch(data.workProjectGroups.find(g => g.repo === home).projects[2]);
+test('an exploration count opens the Exploration tab on that project, and filters without moving files', () => {
+  data.showProjectResearch(data.workRows.filter(r => r.repo === home && r.kind === 'project')[2], 'exploration');
   assert.equal(data.mapTab, 'exploration');
   assert.deepEqual([...data.researchRows.map(r => r.label)], ['Outside reports']);
   data.researchQ = 'absent'; assert.equal(data.researchRows.length, 0);
   data.researchQ = ''; data.researchProject = ''; data.researchRepo = ''; data.setTab('research');
 });
 
-test('Projects lists each repository as a workspace with its projects on shared columns', async () => {
+test('Projects lists each repository as a workspace with its projects and the parts each has', async () => {
   const rows = data.workRows, at = key => rows.find(r => r.key === key);
   assert.deepEqual([...rows.map(r => r.kind)], ['repo', 'repo', 'project', 'project', 'project', 'repo']);
-  assert.equal(at(hub).research, 1, 'a repository counts research filed under no project');
-  assert.equal(at(home).research, 0);
-  assert.equal(at(home + ':projects/text').research, 2);
+  const held = r => r.probes + r.explorations;
+  assert.equal(held(at(home)), data.researchAccounts.filter(r => r.repo === home).length, 'a repository counts its projects\' research too');
+  assert.equal(held(at(home + ':projects/text')), 2);
+  assert.ok(rows.every(r => data.workParts(r).every(p => p.n && (p.href || p.kind || p.k === 'projects'))), 'every part but the project count opens something');
   assert.ok(rows.every(r => !('tracker' in r)), 'a leftover tracker key reaches no row');
   data.workQ = 'nested';
   assert.deepEqual([...data.workRows.map(r => r.key)], [home, home + ':projects/text/nested'], 'a match keeps its repository as heading');
   data.workQ = '';
 });
 
-test('a repository row opens the research filed under no project', () => {
-  data.showProjectResearch(data.workRows.find(r => r.key === hub));
-  assert.equal(data.researchProject, '.');
-  assert.deepEqual([...data.researchRows.map(r => r.label)], ['Excel findings']);
+test('a research count opens a list of as many accounts', () => {
+  for (const row of data.workRows) for (const [kind, n] of [['probe', row.probes], ['exploration', row.explorations]]) {
+    if (!n) continue;
+    data.showProjectResearch(row, kind);
+    assert.equal(data.researchRows.length, n, row.key + ' ' + kind);
+  }
   data.researchProject = ''; data.researchRepo = ''; data.setTab('research');
 });
 

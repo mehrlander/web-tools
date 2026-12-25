@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`):
 3 arrive in every session's context, 19 are named by CLAUDE.md,
-37 by a skill, 43 by a page or component. The remaining 57 are
+37 by a skill, 43 by a page or component. The remaining 59 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -93,7 +93,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`source-bundles.md`](source-bundles.md) *(orphan)* — the shared source-bundle convention: what a bundle is, its README frontmatter, the two tables and how a repository declares them
 - [`probes.md`](probes.md) *(orphan)* — what a probe is and how probes are filed: alone, or several in a folder with a probes.csv registry that python/probes.py checks
 - [`CONVERSATION.md`](CONVERSATION.md) — the conversation rules: the chat-handoff mechanics every reply uses
-- [`intents.csv`](intents.csv) — what you might want done, each as a path through the Set diagram from what starts it to where it lands
+- [`intents.csv`](intents.csv) — what you might want done, each as a path through the Writers tab from what starts it to where it lands
 - [`icon-families.csv`](icon-families.csv) — the icon families: each set of icons the estate has settled on, the file that declares its members, and the passage that discusses them
 - [`action-icons.csv`](action-icons.csv) — the action icons: one Phosphor glyph per action a control performs, the label words that name the action, and the glyphs it retires
 - [`fab-signals.csv`](fab-signals.csv) — what the FAB says: each tint, glyph and badge it shows, when it shows, what it means and what a tap does
@@ -104,6 +104,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`formats.csv`](formats.csv) — the JSON formats web-tools defines or renders: each one's contract, schema, id key, producer and envelope membership
 - [`apps.csv`](apps.csv) — the owner's apps the app switcher lists, one row per app: its name, its mark and the address of its home
 - [`floor-anatomy.csv`](floor-anatomy.csv) — the floor anatomy registry: each FAB floor panel tab's parts, the fields they show and each field's binding
+- [`tooltips.csv`](tooltips.csv) *(orphan)* — the tooltip table: every tooltip the app's code writes, its mechanism, its form, and its words or expression
 - [`doc-versions.csv`](doc-versions.csv) — the version number of each document sessions work under: one row per version
 - [`view-models.csv`](view-models.csv) *(orphan)* — the view models registry: each app view's declared data model, what one row is, what identifies it and the sources the rows are built from
 - [`document-kinds.csv`](document-kinds.csv) — the kinds of document: the zone each sits in and the sentence that defines it
@@ -197,3 +198,4 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`ui-concepts-ideas.json`](prototypes/ui-concepts-ideas.json) *(record, orphan)* — the idea board for a diagram of the UI concepts: eight ways to draw how Alpine components, kits, units, patterns, parts and slots relate, and the selection
 - [`agent-name-ideas.json`](prototypes/agent-name-ideas.json) *(record, orphan)* — the idea board for the names of the Opus and Fable generalist agents: ten candidates, with Bach and Scheherazade selected
 - [`new-badge-ideas.json`](prototypes/new-badge-ideas.json) *(record, orphan)* — the idea board for the New badge: eight placements for a mark on merged app material, and the chip on the element with a dot on its parents, selected with three grafts
+- [`types-tab-ideas.json`](prototypes/types-tab-ideas.json) *(record, orphan)* — the idea board for the Types tab: eight ways to show what kinds of documents the repositories hold, and a grid of types by repository selected with two grafts
