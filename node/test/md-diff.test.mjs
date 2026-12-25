@@ -20,9 +20,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { loadKit, makeWindow, until } from './bootstrap.mjs';
 import { marked } from 'marked';
 import * as Diff from 'diff';
 import createDOMPurify from 'dompurify';
@@ -38,10 +36,9 @@ global.DOMParser = window.DOMParser;
 // and a container is a deck. The kit is framework-free and does not mind jsdom;
 // what it cannot do there is lay anything out, which is why the assertions ask
 // which readings a block offers rather than where they sit.
-for (const kit of ['guide-render.js', 'md-doc.js', 'swipe-deck.js', 'md-diff.js']) {
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
-}
+for (const kit of ['guide-render', 'md-doc', 'swipe-deck', 'md-diff']) loadKit(kit, { window });
 const mdDiff = window.mdDiff;
+const mountHost = () => window.document.body.appendChild(window.document.createElement('div'));
 
 // Render the way the kit's inline view does, so the text the diff measures and
 // the text the walker walks come from one tree.
@@ -158,8 +155,7 @@ test('adding or removing a property reverts exactly, with or without `items`', (
 });
 
 test('frontmatter renders as one band of fields, each key beside its value without quotes, and the word diff marks the value', async () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   const next = FRONT.replace('$94.1M, and DRS spent it.', '$94.1M. DRS spent it all.');
   await mdDiff.render(host, FRONT, next, { group: true });
   assert.equal(host.querySelector('hr'), null, 'no fence renders as a rule');
@@ -192,8 +188,7 @@ test('frontmatter renders as one band of fields, each key beside its value witho
 });
 
 test('a document without frontmatter draws no band', async () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   await mdDiff.render(host, '# H\n\ntitle: "T"\n\nBody.\n', '# H\n\ntitle: "U"\n\nBody.\n');
   assert.equal(host.querySelector('[data-md-front-band], [data-md-front]'), null);
   host.remove();
@@ -202,8 +197,7 @@ test('a document without frontmatter draws no band', async () => {
 // A heading in the diff says its rank and copies its section, so a reader
 // can tell it from a paragraph that opens on a bold lead.
 test('a heading carries its rank and copies its own section; a bold lead does not', async () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   const before = '# Doc\n\n## Part\n\n**Lead.** Old words.\n\n### Sub\n\nTail.\n';
   const after = '# Doc\n\n## Part\n\n**Lead.** New words.\n\n### Sub\n\nTail.\n';
   await mdDiff.render(host, before, after);
@@ -221,8 +215,7 @@ test('a heading carries its rank and copies its own section; a bold lead does no
 });
 
 test('a change copies out as a self-contained diff with its address, lines and heading', async () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   const before = '# Doc\n\n## Part\n\nThe words stand here.\n\nTail.\n';
   const after = '# Doc\n\n## Part\n\nThe words stand here,\non two lines.\n\nAdded.\n\nTail.\n';
   await mdDiff.render(host, before, after, { addr: { repo: 'o/r', ref: 'b', base: 'main', path: 'd.md' } });
@@ -269,6 +262,11 @@ test('a reworded block is one changed entry carrying both sides', () => {
   assert.equal(chg[0].kind, 'changed');
   assert.equal(chg[0].old, 'Beta follows.');
   assert.equal(chg[0].new, 'Beta follows Alpha closely.');
+});
+
+test('blocks that share no words are not paired', () => {
+  const ks = mdDiff.changes('Alpha opens here.\n\nBeta follows it.\n', 'Nothing in common.\n');
+  assert.deepEqual(ks.map((c) => c.kind).sort(), ['added', 'removed', 'removed']);
 });
 
 test('an inserted block is an addition, a dropped one a removal', () => {
@@ -437,8 +435,7 @@ test('a wholly new block has one reading, as a wholly removed one does', () => {
   // reading is the paragraph washed green and the other is the paragraph. A
   // reader met three such blocks and asked what the second stop was for, which
   // is the question a control earns when it changes nothing.
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   const stops = (kind) => [...host.querySelectorAll('.md-diff-change')]
     .map((b) => [...b.querySelectorAll('button')].map((x) => x.textContent.trim())
       .filter((t) => /^(old|inline|new|added|removed)$/.test(t)));
@@ -456,8 +453,7 @@ test('a wholly new block has one reading, as a wholly removed one does', () => {
 });
 
 test('a wholly removed block still has its one reading', () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   return mdDiff.render(host,
     'Keep this paragraph.\n\nA paragraph that goes away.\n\nAnd keep this one too.\n',
     'Keep this paragraph.\n\nAnd keep this one too.\n',
@@ -481,8 +477,9 @@ test('with `group`, a stretch of new paragraphs is one container, and reverting 
   assert.deepEqual(gs.map((g) => g.map((e) => e.kind)), [['added', 'added', 'added'], ['changed']],
     'the three added paragraphs are one group, the reworded one its own');
   assert.equal(mdDiff.revert(base, next, gs[0]), 'One.\n\nTwo, reworded here.\n');
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  assert.deepEqual(mdDiff.changes('Budget totals moved twice.\n\nOld closing words.\n', 'Totals arrive every other Monday morning.\n\nFresh ending.\n').map((e) => e.kind).sort(),
+    ['added', 'added', 'removed', 'removed'], 'one shared word does not pair two paragraphs');
+  const host = mountHost();
   return mdDiff.render(host, base, next, { group: true }).then((h) => {
     assert.equal(host.querySelectorAll('.md-diff-change').length, 2);
     const box = host.querySelector('.md-diff-change');
@@ -510,8 +507,7 @@ test('a change carries a note and actions that show only while it is selected', 
   // The host's explanation of a change (a proposal's reason, a call's why) and
   // what can be done about it, shown with the selection the way Dictate's
   // cards show theirs, so an unselected document stays a document.
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   const ran = [];
   return mdDiff.render(host,
     'Keep this.\n\nThe old wording of a sentence.\n',
@@ -536,8 +532,7 @@ test('a change carries a note and actions that show only while it is selected', 
 });
 
 test('a signature takes the right-hand corner, moves the actions left, and shows with the selection', () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   return mdDiff.render(host, 'One.\n\nOld text here.\n', 'One.\n\nNew text here.\n', {
     actions: () => [{ label: 'Apply', run() {} }, { label: 'Close', icon: 'ph-x', run() {} }],
     sign: () => Object.assign(window.document.createElement('button'), { textContent: 'Sep 27' }),
@@ -558,8 +553,7 @@ test('a signature takes the right-hand corner, moves the actions left, and shows
 });
 
 test('without a note or actions a container adds neither', () => {
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
+  const host = mountHost();
   return mdDiff.render(host, 'One.\n\nOld text here.\n', 'One.\n\nNew text here.\n').then(() => {
     const box = host.querySelector('.md-diff-change');
     assert.equal(box.querySelector('.md-diff-note, .md-diff-actions, .md-diff-sign'), null);
@@ -582,7 +576,7 @@ test('one draws a single change as its container, three stops, and installs noth
   assert.ok(box.querySelector('.md-diff-idx').classList.contains('hidden'), 'the index is the host\'s to name');
   assert.deepEqual(added, [], 'no keydown or pointerdown on the document, unlike render()');
   window.document.body.append(box);
-  await new Promise((r) => setTimeout(r, 30));
+  await until(() => box.querySelector('.guide-body'), 'the deck draws its slides');
   assert.match(box.querySelector('.guide-body').className, /guide-body-sm/, 'the size reaches slides drawn after the call returned');
   box.remove();
 });

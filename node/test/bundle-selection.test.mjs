@@ -12,22 +12,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { loadKit } from '../build/kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 const read = p => readFileSync(path.join(repoRoot, p), 'utf8');
 const WT = 'mehrlander/web-tools';
+const { buildKit } = loadKit(repoRoot, 'lib/build.js');
 
-// lib/build.js is a browser script that installs window.buildKit.
-function buildKit() {
-  const w = {};
-  new Function('window', read('lib/build.js'))(w);
-  return w.buildKit;
-}
+// A build that booted sets window; the next case starts without one.
+test.afterEach(() => { delete globalThis.window; });
 
 // Emit a bundle holding one cached file and a trivial gh-boot, and import it.
 // `win` is the window the bundle's module sees at evaluation, or none.
 async function importBundle(win, { servedFrom } = {}) {
-  let src = buildKit().emit({
+  let src = buildKit.emit({
     ghApiSrc: read('lib/gh-api.js'),
     cache: { 'lib/x.js': 'FROM THE BUILD', 'lib/gh-boot.js': '/* boot */' },
     repo: WT, defaultRef: 'main',
@@ -35,8 +33,7 @@ async function importBundle(win, { servedFrom } = {}) {
   // A data: import has no https URL of its own; stand the module where a page
   // would have fetched it from.
   if (servedFrom) src = src.split('import.meta.url').join(JSON.stringify(servedFrom));
-  if (win) globalThis.window = win; else delete globalThis.window;
-  if (win) globalThis.location = win.location;
+  if (win) Object.assign(globalThis, { window: win, location: win.location });
   try {
     const mod = await import('data:text/javascript;base64,' + Buffer.from(src + '\n//' + Math.random()).toString('base64'));
     return mod.default;
@@ -85,7 +82,6 @@ test('a build loaded at a ref serves the clients that resolve there, and only th
   assert.equal((await follows.gh.get('lib/x.js')).text, 'FROM THE BUILD', 'the selection says x, the build is x');
   const main = client(GH, { repo: WT, ref: 'main' });
   assert.equal((await main.gh.get('lib/x.js')).text, 'FROM THE NETWORK', 'a client pinned to main is not served x');
-  delete globalThis.window;
 });
 
 test('a path entry sends that one file to its own ref, over an unchanged build', async () => {
@@ -95,7 +91,6 @@ test('a path entry sends that one file to its own ref, over an unchanged build',
   assert.equal((await boot.gh.get('lib/x.js')).text, 'FROM THE NETWORK');
   assert.deepEqual(boot.net, ['contents/lib/x.js?ref=fix-br']);
   assert.equal((await boot.gh.get('lib/gh-boot.js')).text, '/* boot */', 'the rest stays the build');
-  delete globalThis.window;
 });
 
 test('a build GitHub Pages served is main\'s, whatever was asked (an importer\'s fallback)', async () => {
@@ -109,7 +104,6 @@ test('a build GitHub Pages served is main\'s, whatever was asked (an importer\'s
   assert.equal((await follows.gh.get('lib/x.js')).text, 'FROM THE NETWORK', 'the selection says x; the build is main, so x is read');
   const main = client(GH, { repo: WT, ref: 'main' });
   assert.equal((await main.gh.get('lib/x.js')).text, 'FROM THE BUILD');
-  delete globalThis.window;
 });
 
 test('the committed builds carry the rule', () => {

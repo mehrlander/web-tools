@@ -10,10 +10,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const read = f => readFileSync(path.join(repoRoot, f), 'utf8');
-const src = read('lib/alpineComponents/code-map.js');
-const withTotals = new Function(src.slice(src.indexOf('  const reacher = data'), src.indexOf('  // The settled force layout')) + '; return withTotals;')();
+const withTotals = new Function(lift(read('lib/alpineComponents/code-map.js'), 'reacher', 'viewFiles', 'withTotals') + 'return withTotals;')();
 
 test('the committed map holds no sum that every change in lib/ would move', () => {
   const map = JSON.parse(read('data/code-map/web-tools.json'));

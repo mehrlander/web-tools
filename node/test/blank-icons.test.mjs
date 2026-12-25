@@ -31,32 +31,23 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const script = path.join(repoRoot, 'python', 'blank-icons.py');
 const sheet = path.join(repoRoot, 'node_modules', '@phosphor-icons', 'web', 'src', 'regular', 'style.css');
 
 // Returns { code, out }. The script exits 1 under --check when it finds
 // anything, so a non-zero exit is an outcome here rather than a failure.
-function run(args) {
-  try {
-    const out = execFileSync('python3', [script, ...args], { cwd: repoRoot, encoding: 'utf8' });
-    return { code: 0, out };
-  } catch (e) {
-    return { code: e.status, out: (e.stdout || '') + (e.stderr || '') };
-  }
-}
+const run = (args, cwd = repoRoot) => {
+  const r = spawnSync('python3', [script, ...args], { cwd, encoding: 'utf8' });
+  return { code: r.status, out: r.stdout + r.stderr };
+};
 
-function withFile(contents, fn) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'blank-icons-'));
-  const file = path.join(dir, 'probe.html');
-  writeFileSync(file, contents);
-  try { return fn(file); } finally { rmSync(dir, { recursive: true, force: true }); }
-}
+const withFile = (contents, fn) => fn(path.join(put(scratch('blank-icons-'), { 'probe.html': contents }), 'probe.html'));
 
 test('a name the font does not carry is reported', () => {
   withFile('<i class="ph ph-faucet"></i>', (f) => {
@@ -116,7 +107,7 @@ test('a name is read from an Alpine :class expression, not only a class attribut
 
 test('the valid set is the installed font, counted off its own stylesheet', () => {
   const carried = new Set([...readFileSync(sheet, 'utf8').matchAll(/\.ph\.ph-([a-z0-9-]+)/g)].map(m => m[1]));
-  const { out } = run([]);
+  const { out } = withFile('<i class="ph ph-syringe"></i>', (f) => run([f]));
   const reported = Number(out.match(/\((\d+) names\)/)[1]);
   assert.equal(reported, carried.size);
   assert.ok(carried.has('syringe') && !carried.has('faucet'),
@@ -124,14 +115,9 @@ test('the valid set is the installed font, counted off its own stylesheet', () =
 });
 
 test('no icon set installed skips rather than flagging every name in the tree', () => {
-  const empty = mkdtempSync(path.join(tmpdir(), 'blank-icons-bare-'));
-  try {
-    const { code, out } = run(['--check', '--repo-root', empty, 'lib']);
-    assert.equal(code, 0);
-    assert.match(out, /skipped; no icon set/);
-  } finally {
-    rmSync(empty, { recursive: true, force: true });
-  }
+  const { code, out } = run(['--check', '--repo-root', scratch('blank-icons-bare-'), 'lib']);
+  assert.equal(code, 0);
+  assert.match(out, /skipped; no icon set/);
 });
 
 test('--check exits non-zero on a finding and zero on a clean tree', () => {
@@ -151,21 +137,10 @@ test('lib, pages, app and the skill demos carry no icon name the installed font 
 });
 
 test('with no paths given, the default roots lib, pages, app and the skill demos are all scanned', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'blank-icons-roots-'));
-  try {
-    const files = ['lib/a.js', 'pages/a.html', 'app/index.html', 'skills/demo/demo.html'];
-    for (const f of files) {
-      mkdirSync(path.join(dir, path.dirname(f)), { recursive: true });
-      writeFileSync(path.join(dir, f), '<i class="ph ph-faucetx"></i>');
-    }
-    let code = 0, out = '';
-    try {
-      out = execFileSync('python3', [script, '--check', '--repo-root', repoRoot], { cwd: dir, encoding: 'utf8' });
-    } catch (e) { code = e.status; out = (e.stdout || '') + (e.stderr || ''); }
-    assert.equal(code, 1, out);
-    for (const f of files) assert.ok(out.includes(path.normalize(f)), `${f} is scanned: ${out}`);
-    assert.match(out, /4 in 4 file\(s\)/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const files = ['lib/a.js', 'pages/a.html', 'app/index.html', 'skills/demo/demo.html'];
+  const dir = put(scratch('blank-icons-roots-'), Object.fromEntries(files.map((f) => [f, '<i class="ph ph-faucetx"></i>'])));
+  const { code, out } = run(['--check', '--repo-root', repoRoot], dir);
+  assert.equal(code, 1, out);
+  for (const f of files) assert.ok(out.includes(path.normalize(f)), `${f} is scanned: ${out}`);
+  assert.match(out, /4 in 4 file\(s\)/);
 });
