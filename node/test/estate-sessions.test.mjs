@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot, runLib, startAlpine, tick as settle, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // Alpine hands back reactive proxies, which are structurally equal to a plain
@@ -98,10 +99,11 @@ const Alpine = await startAlpine(window, [
   // rule.
   'lib/kits/branch-status.js',
   'lib/kits/session-record.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // A pane mounts on its first visit. The shell here is a plain object, so setting
 // its view wakes no watcher; the list panes are opened by hand.
 Object.assign(data.openedPanes, { sessions: true, branches: true });

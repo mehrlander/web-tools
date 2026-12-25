@@ -22,6 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, deckGeometry, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({
@@ -46,7 +47,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/swipe-deck.js',
   'lib/kits/subject-channel.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 
 // The slide, as a name plus the one contract under test: it keeps the options
@@ -59,6 +60,7 @@ Alpine.data('branchBrief', (opts) => ({
 }));
 
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // The history entry the deck took is handed back before it is gone.
 const close = () => { data.closeDetail(); return until(() => !data._deck && !data._bChan, 'the deck closes'); };
 

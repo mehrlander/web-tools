@@ -6,17 +6,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ESTATE_FILES } from './estate-source.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
-const estateSrc = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
+const estateSrc = ESTATE_FILES.map(f => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n');
 const branchBriefSrc = readFileSync(path.join(repoRoot, 'lib/alpineComponents/branch-brief.js'), 'utf8');
 const sessionBriefSrc = readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8');
 
-test('estate.js branchRowBody renders frisbee dropdown button and omits staging button', () => {
+test('the branch row renders frisbee dropdown button and omits staging button', () => {
   // Extract branchRowBody definition
-  const startMatch = estateSrc.match(/const branchRowBody = \(panel = false\) => `([\s\S]*?)`;\s*return {/);
-  assert.ok(startMatch, 'branchRowBody function found in estate.js');
+  const startMatch = estateSrc.match(/const branchRowBody = \(panel = false\) => `([\s\S]*?)`;\s*return branchRowBody;/);
+  assert.ok(startMatch, 'branchRowBody found in the estate\'s files');
   const body = startMatch[1];
 
   // 1. Toss render pages frisbee button
@@ -39,15 +40,15 @@ test('estate.js branchRowBody renders frisbee dropdown button and omits staging 
   );
   assert.ok(
     estateSrc.includes("rowCard.kind === 'renders'"),
-    'estate.js contains panel card support for renders kind'
+    'the card draws the renders kind'
   );
   assert.ok(
     !estateSrc.includes('Pages this branch changed, rendered via toss.'),
-    'estate.js dispenses with redundant subtitle paragraph in renders card'
+    'the card dispenses with redundant subtitle paragraph in renders card'
   );
   assert.ok(
     !estateSrc.includes('btn btn-xs btn-primary gap-1 font-mono shrink-0 normal-case'),
-    'estate.js dispenses with bulky blue button in renders card'
+    'the card dispenses with bulky blue button in renders card'
   );
   assert.ok(
     !estateSrc.includes('x-show="row.failures" @click.stop="openSessionCard(row, \'tools\', $event)"'),

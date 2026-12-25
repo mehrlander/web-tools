@@ -19,7 +19,7 @@
 // back. Those are the two rows below.
 //
 // SHOT=drawer opens the sidebar for the pixels.
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
 
 export default async function (page, ctx) {
   await openList(page, ctx);

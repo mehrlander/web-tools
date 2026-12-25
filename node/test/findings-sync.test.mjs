@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const ROOT = { id: 'nf', at: '2026-10-01T00:00:00Z', author: 'claude/tend', about: 'acme/widget@claude/env-check',
@@ -24,9 +25,10 @@ window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLi
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', 'lib/kits/branch-status.js', 'lib/kits/surface.js',
   'lib/kits/notes.js', 'lib/kits/findings.js',
-  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js', 'lib/alpineComponents/tending.js',
+  ...ESTATE_FILES, 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js', 'lib/alpineComponents/tending.js',
 ]);
 const activity = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(activity);
 // The Repos grid is its own component, mounted inside the estate.
 const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 const tending = Alpine.$data(window.document.getElementById('t'));

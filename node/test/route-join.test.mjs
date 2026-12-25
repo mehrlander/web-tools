@@ -28,6 +28,7 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { MAP_FILES, mapScope } from './map-source.mjs';
 import { makeShell } from './shell.mjs';
@@ -134,10 +135,11 @@ const Alpine = await startAlpine(window, [
   'lib/kits/branch-status.js',
   'lib/kits/pulls.js',
   'lib/kits/route-join.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
   ...MAP_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 const view = await mapScope(window.document.getElementById('mp'), Alpine, tick);
 
 // Values cross the jsdom realm boundary, so deepEqual would fail on prototype
