@@ -360,6 +360,7 @@ node/test/map-tabs.test.mjs,behavior,"the Map view's tab strip: that it is gener
 node/test/map-test-execution.test.mjs,behavior,"Workflow explanations follow repository revisions, report missing sources, and remove private content on sign-out without accepting stale responses."
 node/test/map-test-lenovo-jobs.test.mjs,behavior,"The Lenovo's checking jobs show the result their record states, a result nobody could read never looks like a pass, and a reader without private access sees neither a job nor an error."
 node/test/map-test-observations.test.mjs,behavior,Observed dependencies and private costs retain their actual source and venue; path lookup and late authentication or revision changes cannot present stale observations as current verification.
+node/test/map-types.test.mjs,behavior,
 node/test/map-view-use-ref.test.mjs,behavior,"Map manifests are fetched at the ?use= ref rather than main, so a preview shows the branch."
 node/test/map-view.test.mjs,behavior,"The Map view mounts, loads the public set, and reports adoption without startup warnings, and its open tab stays addressable: the shell validates ?tab= and stamps every tab but the default, and the component renders and loads whichever tab it is handed, by URL or by tap."
 node/test/map-watch.test.mjs,behavior,"The Watch tab groups trigger paths by docs/machines.csv's keys, in its order and under its labels, so the private registry cannot spell a machine its own way without the stray showing as a group of its own."

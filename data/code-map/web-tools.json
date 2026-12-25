@@ -2195,20 +2195,21 @@
    "path": "lib/alpineComponents/map-types.js",
    "layer": "component",
    "family": "alpineComponents/map-types",
-   "lines": 220,
-   "bytes": 16000,
-   "tests": 0,
+   "lines": 390,
+   "bytes": 30000,
+   "tests": 1,
    "bundle": {
     "app": {
-     "raw": 15000,
-     "gz": 4600
+     "raw": 29000,
+     "gz": 7400
     },
     "lib": {
-     "raw": 15000,
-     "gz": 4600
+     "raw": 29000,
+     "gz": 7400
     }
    },
    "reads": [
+    "data/documents/paths.csv",
     "data/documents/tree.json",
     "docs/document-kinds.csv",
     "docs/document-types.csv",
@@ -5914,7 +5915,7 @@
   {
    "path": "lib/kits/repo-mark.js",
    "layer": "kit",
-   "family": "alpineComponents/fab",
+   "family": "kits/repo-*",
    "lines": 220,
    "bytes": 12000,
    "tests": 6,
@@ -9349,7 +9350,6 @@
     "lib/kits/headlines.js",
     "lib/kits/new-material.js",
     "lib/kits/recent-renders.js",
-    "lib/kits/repo-mark.js",
     "lib/kits/session-marks.js"
    ],
    "head": "lib/alpineComponents/fab.js"
@@ -10428,6 +10428,7 @@
     "lib/kits/repo-address.js",
     "lib/kits/repo-checks.js",
     "lib/kits/repo-config-cache.js",
+    "lib/kits/repo-mark.js",
     "lib/kits/repo-sessions-cache.js"
    ],
    "head": ""
@@ -12781,6 +12782,11 @@
   {
    "from": "lib/alpineComponents/map-tools.js",
    "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-types.js",
+   "to": "lib/kits/repo-mark.js",
    "kind": "loads"
   },
   {
