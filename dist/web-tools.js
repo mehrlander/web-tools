@@ -62437,18 +62437,11 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
- \n\
- \n\
- \n\
+\n\
+\n\
+\n\
 \n\
 \n\
  \n\
@@ -62467,6 +62460,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 const registerPathPicker = function() {\n\
   Alpine.data('pathPicker', function(opts) {\n\
     const cfg = opts || {};\n\
+    const job = (what, fn) => window.__job ? window.__job('Paths: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/path-picker.js', why });\n\
     return {\n\
       mode: cfg.mode === 'dir' ? 'dir' : 'file',\n\
  \n\
@@ -62487,7 +62482,6 @@ const registerPathPicker = function() {\n\
       picked: '',\n\
       tree: [],\n\
       loading: false,\n\
-      truncated: false,\n\
       error: '',\n\
       query: '',\n\
 \n\
@@ -62524,7 +62518,6 @@ const registerPathPicker = function() {\n\
             </span>\n\
             <span x-show=\"!label\" class=\"min-w-0 truncate font-mono text-sm opacity-50\"\n\
                   x-text=\"placeholder\"></span>\n\
-\n\
 \n\
 \n\
             <i x-show=\"!open\" class=\"ph ph-caret-down ml-auto shrink-0 opacity-40\"></i>\n\
@@ -62604,10 +62597,11 @@ const registerPathPicker = function() {\n\
                 <span x-text=\"query ? ('Nothing here matches \\u201c' + query + '\\u201d.') : 'Empty.'\"></span>\n\
               </div>\n\
             </div>\n\
-            <div x-show=\"truncated\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm text-warning\">\n\
+            <div x-show=\"scope[0]?.truncated\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm text-warning\">\n\
               Tree truncated by GitHub; deep paths may be missing.\n\
             </div>\n\
-            <div x-show=\"error\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm text-error\" x-text=\"error\"></div>\n\
+            <div :class=\"error ? '' : 'hidden'\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm text-error\"><span x-text=\"error\"></span>\n\
+              <button type=\"button\" class=\"link\" @click=\"again()\">Read again</button></div>\n\
 \n\
 \n\
             <div x-show=\"query !== ''\" class=\"shrink-0 border-t border-base-300 px-3 py-1 text-sm opacity-50\">\n\
@@ -62636,15 +62630,18 @@ const registerPathPicker = function() {\n\
  \n\
  \n\
       async ensureTree() {\n\
-        if (this._loaded) return;\n\
-        this._loaded = true;\n\
-        let roots = [];\n\
+        if (this._loaded || this.loading) return;\n\
         const base = typeof cfg.base === 'function' ? cfg.base() : cfg.base;\n\
+        this.loading = true; this.error = '';\n\
+        let roots = [];\n\
         try {\n\
           roots = base?.repo ? [{ repo: base.repo, ref: base.ref || '' }]\n\
             : (await (typeof cfg.roots === 'function' ? cfg.roots() : cfg.roots)) || [];\n\
-        } catch (e) { this.error = 'Could not list repositories: ' + (e.message || e); }\n\
+        } catch (e) { this.error = 'Could not list repositories: ' + (e.message || e); note(e, 'no repository is offered'); }\n\
+        this.loading = false;\n\
+\n\
         if (!this.gh || !roots.length) return;\n\
+        this._loaded = true;\n\
         this.tree = roots.map(raw => {\n\
           const r = typeof raw === 'string' ? { repo: raw, ref: '' } : raw;\n\
           return {\n\
@@ -62659,6 +62656,10 @@ const registerPathPicker = function() {\n\
           const node = this.tree.find(n => n.repo === startRepo);\n\
           if (node) await this.choose(node);\n\
         }\n\
+      },\n\
+      again() {\n\
+        this._loaded = false; this.scope = []; this.floor = 0;\n\
+        return this.ensureTree();\n\
       },\n\
  \n\
 \n\
@@ -62705,13 +62706,14 @@ const registerPathPicker = function() {\n\
  \n\
           const at = node.ref || base.constructor.refFor?.(node.repo) || '';\n\
           const inst = new base.constructor({ token: base.token, repo: node.repo, ...(at ? { ref: at } : {}) });\n\
-          const res = await inst.req('git/trees/' + encodeURIComponent(at || 'HEAD') + '?recursive=1');\n\
-          if (res.truncated) this.truncated = true;\n\
+          const res = await job('files of ' + node.repo, () => inst.req('git/trees/' + encodeURIComponent(at || 'HEAD') + '?recursive=1'));\n\
+          node.truncated = !!res.truncated;\n\
           node.children = this.buildTree(res.tree || []);\n\
         } catch (e) {\n\
           node.children = [];\n\
           node.unread = true;\n\
           this.error = 'Could not read ' + node.repo + ': ' + (e.message || e);\n\
+          note(e, 'the files of ' + node.repo + ' are not listed');\n\
         }\n\
         this.loading = false;\n\
       },\n\
@@ -62813,7 +62815,6 @@ const registerPathPicker = function() {\n\
         const row = box && box.querySelector('[data-index=\"' + this.active + '\"]');\n\
         if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });\n\
       },\n\
-      path(nodes = this.scope) { return nodes.map(node => node.name).join('/'); },\n\
 \n\
  \n\
 \n\
@@ -62838,18 +62839,18 @@ const registerPathPicker = function() {\n\
       },\n\
 \n\
       async choose(node) {\n\
-        if (!node) return;\n\
+\n\
+        if (!node || this.loading) return;\n\
 \n\
 \n\
-\n\
-\n\
-        const root = this.$root;\n\
+        const root = this.$root, scope = this.scope;\n\
  \n\
  \n\
 \n\
  \n\
         if (node.kind === 'repo') this.error = '';\n\
         if (node.kind === 'repo' && (node.unread || !Array.isArray(node.children))) await this.loadRepo(node);\n\
+        if (this.scope !== scope) return;\n\
         if (node.children) {\n\
           this.scope = [...this.scope, node];\n\
  \n\
@@ -62889,6 +62890,7 @@ const registerPathPicker = function() {\n\
 \n\
       jump(depth) {\n\
         this.scope = this.scope.slice(0, Math.max(depth, this.floor));\n\
+        if (!this.scope.length) this.error = '';\n\
         this.query = '';\n\
         this.active = 0;\n\
         this.resetScroll();\n\
@@ -72034,12 +72036,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
- \n\
- \n\
-\n\
 \n\
  \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -72057,8 +72056,9 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
+ \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -72115,6 +72115,8 @@ document.addEventListener('alpine:init', function () {\n\
   document.addEventListener('alpine:init', function () {\n\
     Alpine.data('refSwitch', function (opts) {\n\
       const cfg = opts || {};\n\
+      const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/ref-switch.js', why });\n\
+      let reading = null;\n\
       return {\n\
         description: 'Header control for the ref the PAGE is running at (not the repo it is browsing). An always-present text box takes a pasted branch, tag or sha and goes on Enter; the same box holds the current ref as its value, goes warning-tinted off the default branch, and gains a house button back to the live page. A caret opens the branch list (typing filters it), and a lightning button jumps to the most recently committed branch, hiding itself when that is the default branch. Switches by navigating to the toss renderer with the page addressed at the ref (#gh=…@<ref>, which also pins the page\\'s lib; the renderer\\'s own query carries no ?use=, since that pin kills Safari\\'s web process on an iPhone), carrying the host page\\'s current deep link so the switch lands on the same screen. Branch list loads on hover or focus, once, and degrades to an undated list without a token',\n\
 \n\
@@ -72130,20 +72132,6 @@ document.addEventListener('alpine:init', function () {\n\
               <i class=\"ph text-lg leading-none\"\n\
                  :class=\"loading ? 'ph-circle-notch animate-spin' : 'ph-lightning'\"></i>\n\
             </button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -72232,42 +72220,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                 <div class=\"sm:hidden shrink-0 flex items-center justify-end h-6 min-w-[5rem]\">\n\
                   <span x-show=\"loading\" class=\"loading loading-spinner loading-xs text-base-content/30\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -72338,20 +72292,6 @@ document.addEventListener('alpine:init', function () {\n\
               <div x-show=\"!loading && loaded\"\n\
                    class=\"hidden sm:block max-h-72 overflow-y-auto border-t border-base-300 py-1\">\n\
                 <template x-for=\"b in matches\" :key=\"b.name\">\n\
-                  <div>\n\
-\n\
-\n\
-                  <template x-if=\"b.fold\">\n\
-                    <button type=\"button\" @click=\"showUnsanctioned = !showUnsanctioned\" data-unsanctioned-toggle\n\
-                            :aria-expanded=\"showUnsanctioned\"\n\
-                            data-title-tip=\"Branches carrying another copy of this document that no open review holds. Not the live text.\"\n\
-                            class=\"w-full min-h-8 flex items-center gap-2 px-3 text-left text-sm border-t border-base-300 text-base-content/60 hover:bg-base-200\">\n\
-                      <i class=\"ph text-xs\" :class=\"showUnsanctioned ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
-                      <i class=\"ph ph-warning text-warning/80\"></i>\n\
-                      <span x-text=\"'Unsanctioned copies (' + b.n + ')'\"></span>\n\
-                    </button>\n\
-                  </template>\n\
-                  <template x-if=\"!b.fold\">\n\
                   <button type=\"button\" @click=\"go(b.name)\"\n\
                           class=\"w-full min-h-9 flex items-center gap-2 px-3 text-left transition-colors hover:bg-base-200 active:bg-base-300\">\n\
 \n\
@@ -72375,14 +72315,8 @@ document.addEventListener('alpine:init', function () {\n\
                     </span>\n\
                     <span x-show=\"b.name === defaultRef\"\n\
                           class=\"shrink-0 text-sm text-base-content/30\">default</span>\n\
-                    <span x-show=\"copyOf(b) === 'holder'\" class=\"shrink-0 text-sm text-info\"\n\
-                          :data-title-tip=\"'Held for review: ' + ((docCopies && docCopies.holders[b.name]) || '')\">in review</span>\n\
-                    <span x-show=\"copyOf(b) === 'unsanctioned'\" class=\"shrink-0 text-sm text-base-content/30\"\n\
-                          data-title-tip=\"No open review holds this copy\">unsanctioned</span>\n\
                     <span class=\"shrink-0 text-sm text-base-content/30 tabular-nums\" x-text=\"b.ago\"></span>\n\
                   </button>\n\
-                  </template>\n\
-                  </div>\n\
                 </template>\n\
                 <p x-show=\"!matches.length\" class=\"px-3 py-2 text-sm text-base-content/50\">\n\
                   No branch matches. Enter still takes a tag or a sha.\n\
@@ -72412,16 +72346,6 @@ document.addEventListener('alpine:init', function () {\n\
         error: '',\n\
         note: '',\n\
         defaultRef: cfg.defaultRef || 'main',\n\
-\n\
-\n\
-        docCopies: null,\n\
-        showUnsanctioned: false,\n\
-        get docCtx() {\n\
-          const d = this.docCopies;\n\
-          return d && d.doc ? { doc: d.doc, holders: d.holders, defaultBranch: this.defaultRef } : null;\n\
-        },\n\
-        copyOf(b) { return this.docCtx && window.DocCopies ? window.DocCopies.copyOf(b, this.docCtx) : ''; },\n\
-\n\
         get repo() { return cfg.repo || (window.gh && window.gh.repo) || 'mehrlander/web-tools'; },\n\
         get path() { return cfg.path || ''; },\n\
 \n\
@@ -72453,17 +72377,9 @@ document.addEventListener('alpine:init', function () {\n\
             'Paste a branch, tag, or sha and press Enter to run ' + this.path + ' from it.';\n\
         },\n\
 \n\
-\n\
-        get newest() {\n\
-          return window.RefSwitch.newestBranch(this.rows.filter(b => this.copyOf(b) !== 'unsanctioned'), this.defaultRef);\n\
-        },\n\
+        get newest() { return window.RefSwitch.newestBranch(this.rows, this.defaultRef); },\n\
  \n\
  \n\
-\n\
- \n\
- \n\
- \n\
-\n\
 \n\
         get showNewest() {\n\
           if (!this.loaded) return true;\n\
@@ -72491,15 +72407,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
         get matches() {\n\
           const q = this.dirty ? this.typed.trim().toLowerCase() : '';\n\
-          const rows = q ? this.rows.filter(b => b.name.toLowerCase().includes(q)) : this.rows;\n\
-          const ctx = this.docCtx;\n\
-          if (!ctx || !window.DocCopies) return rows;\n\
-\n\
- \n\
-          const { sanctioned, unsanctioned, rest } = window.DocCopies.partition(rows, ctx);\n\
-          if (!unsanctioned.length) return [...sanctioned, ...rest];\n\
-          return [...sanctioned, { name: '__unsanctioned', fold: true, n: unsanctioned.length },\n\
-                  ...(this.showUnsanctioned ? unsanctioned : []), ...rest];\n\
+          return q ? this.rows.filter(b => b.name.toLowerCase().includes(q)) : this.rows;\n\
         },\n\
 \n\
         get pageQuery() {\n\
@@ -72546,15 +72454,20 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
-        async load() {\n\
-          if (this.loaded || this.loading) return;\n\
+\n\
+        load(cause = 'tap') {\n\
+          if (this.loaded) return Promise.resolve();\n\
+          const name = 'Branches of this page';\n\
+          return reading ||= (window.__job ? window.__job(name, { cause }, () => this.read()) : this.read()).finally(() => { reading = null; });\n\
+        },\n\
+        async read() {\n\
           if (!window.GH) { this.error = 'window.GH not available on this page'; return; }\n\
           this.loading = true;\n\
           this.error = ''; this.note = '';\n\
           const token = window.ghAuth?.resolve() || '';\n\
           try {\n\
             const gh = new window.GH({ repo: this.repo, token });\n\
-            let rows = null;\n\
+            let rows = null, why = null;\n\
  \n\
  \n\
  \n\
@@ -72569,13 +72482,13 @@ document.addEventListener('alpine:init', function () {\n\
                         : !b.fileOid ? 'missing'\n\
                         : b.fileOid === r.defaultOid ? 'same' : 'differs'\n\
                 }));\n\
-              } catch (e) {   }\n\
+              } catch (e) { why = e; note(e, 'the branches are listed without what each changes'); }\n\
             }\n\
             if (!rows && typeof gh.branchesDated === 'function') {\n\
               try {\n\
                 this.note = 'No per-page comparison: showing every branch.';\n\
                 rows = (await gh.branchesDated()).map(b => ({ ...b, status: 'unknown' }));\n\
-              } catch (e) {   }\n\
+              } catch (e) { why = e; note(e, 'the branches are listed without their dates'); }\n\
             }\n\
 \n\
  \n\
@@ -72583,28 +72496,17 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
             if (!rows) {\n\
-              this.note = 'Undated list (branch dates need a token): pick by name.';\n\
               rows = (await gh.branches()).map(b => ({ name: b.name, date: '', ago: '', status: 'unknown' }));\n\
+              this.note = 'Undated list (' + (token ? 'the dates could not be read: ' + ((why && why.message) || why) : 'branch dates need a token') + ')'\n\
+                + (rows.length >= 100 ? ' of the first 100' : '') + ': pick by name.';\n\
             }\n\
             this.rows = rows;\n\
- \n\
- \n\
-            if (/\\.md$/.test(this.path)) await this.loadDocCopies(gh, token);\n\
             this.loaded = true;\n\
           } catch (e) {\n\
             this.error = 'Branches: ' + ((e && e.message) || String(e));\n\
+            note(e, 'no branch is listed');\n\
           }\n\
           this.loading = false;\n\
-        },\n\
-\n\
- \n\
-\n\
-        async loadDocCopies(gh, token) {\n\
-          try {\n\
-            if (!window.DocCopies) await window.gh?.load?.('kits/doc-copies.js');\n\
-            if (!window.DocCopies) return;\n\
-            this.docCopies = await window.DocCopies.read({ gh, repo: this.repo, path: this.path, token, rows: this.rows });\n\
-          } catch (e) {   }\n\
         },\n\
 \n\
  \n\
@@ -72635,17 +72537,9 @@ document.addEventListener('alpine:init', function () {\n\
         goTyped() { this.go(this.typed); },\n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
         async goNewest() {\n\
           await this.load();\n\
           const n = this.newest;\n\
@@ -72674,20 +72568,10 @@ document.addEventListener('alpine:init', function () {\n\
           this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
-\n\
-\n\
- \n\
- \n\
-\n\
           if (this.riding) {\n\
-            const kick = () => this.load();\n\
+            const kick = () => this.load('arrival');\n\
             if (typeof requestIdleCallback === 'function') requestIdleCallback(kick, { timeout: 4000 });\n\
             else setTimeout(kick, 1200);\n\
           }\n\

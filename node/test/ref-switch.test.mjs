@@ -107,6 +107,11 @@ test('with no token it degrades to the undated REST list and retires the newest 
   assert.equal(data.error, '', 'a token-free viewer gets a list, not an error');
   assert.deepEqual(data.rows.map(b => b.name), ['main', 'claude/thing']);
   assert.match(data.note, /need a token/);
+  window.ghAuth = { resolve: () => 'ghp_x' };
+  const signed = (await mount()).data;
+  await signed.load();
+  delete window.ghAuth;
+  assert.match(signed.note, /the dates could not be read: GitHub GraphQL Error 401/, 'with a token the reason is the reason');
   assert.equal(data.newest, null);
   assert.equal(data.showNewest, false);
 
@@ -241,6 +246,20 @@ test('going somewhere carries the page query, and the default branch means going
     assert.equal(went.pop(), RENDERER +
       '#gh=' + REPO + '@claude/newest-thing:' + PATH + '?view=stage');
   } finally { setSearch(''); }
+});
+
+test('the newest button tapped while the list is being read waits for it', async () => {
+  let go;
+  stubGH();
+  const read = window.GH.prototype.branchesForPath;
+  window.GH.prototype.branchesForPath = async function () { await new Promise((r) => { go = r; }); return read.call(this); };
+  const { data } = await mount(), went = [];
+  data._go = (u) => went.push(u);
+  data.load();                         // what a hover starts
+  const tap = data.goNewest();
+  go(); await tap;
+  assert.equal(data.error, '');
+  assert.match(went[0], /@claude\/newest-thing:/);
 });
 
 test('with no branch but the default one, the newest button retires itself', async () => {
