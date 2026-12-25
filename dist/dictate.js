@@ -789,6 +789,10 @@ class GH {
   }
   static atLeast(n, unread) { return !unread || unread.length === 0 ? n : n ? n + '+' : '?'; }
 
+  // A pull request's state in one word, from GitHub's own object: 'merged',
+  // 'closed', 'draft' or 'open', '' for none.
+  static prState(p) { return !p ? '' : p.merged_at ? 'merged' : p.state === 'closed' ? 'closed' : p.draft ? 'draft' : 'open'; }
+
   // ONE READ FOR ALL WHO ASK, under `key` in the caller's own Map, for `ttl` ms
   // or else for the visit; `fresh` reads again. The promise is kept, so a
   // second caller joins a read still under way. A read that fails is forgotten,
@@ -2489,6 +2493,13 @@ return (async () => {\n\
     return cur ? cur.sha : null;\n\
   }\n\
 \n\
+  // The blob sha of a file that holds this content, '' where it holds another or\n\
+  // cannot be read, and then the save's own failure is what the caller hears.\n\
+  async function holds(gh, path, content) {\n\
+    try { const f = await gh.bytes(path, { ...FRESH(), ref: gh.ref }); return bytesToBase64(f.bytes) === content ? f.sha : ''; }\n\
+    catch (e) { window.__note?.(e, { where: 'gh-store.js', why: 'Whether ' + path + ' was saved could not be checked' }); return ''; }\n\
+  }\n\
+\n\
   const PUT_TRIES = 6;\n\
   const TOLD = 1e6;   // the longest text kits/last-write.js is given to hold\n\
   const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
@@ -2501,7 +2512,8 @@ return (async () => {\n\
     gh._shas ||= {};\n\
     // An explicit sha wins over anything cached: the caller passing one is\n\
     // telling this function the answer a read would only guess at.\n\
-    if (opts.sha) gh._shas[path] = opts.sha;\n\
+    // A strict caller passing none read that there is no such file.\n\
+    if (opts.sha) gh._shas[path] = opts.sha; else if (opts.strict) delete gh._shas[path];\n\
     let was = null;\n\
     const put = () => {\n\
       const body = { message: msg, content };\n\
@@ -2509,13 +2521,20 @@ return (async () => {\n\
       if (gh.ref) body.branch = gh.ref;\n\
       return gh.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) });\n\
     };\n\
+    const saved = (res) => {\n\
+      gh._shas[path] = res.content.sha;\n\
+      window.LastWrite?.wrote(gh.repo, path, { was, sha: res.content.sha, text: opts.text }, gh.ref);\n\
+      return res;\n\
+    };\n\
     for (let attempt = 1; ; attempt++) {\n\
-      try {\n\
-        const res = await put();\n\
-        gh._shas[path] = res.content.sha;\n\
-        window.LastWrite?.wrote(gh.repo, path, { was, sha: res.content.sha, text: opts.text }, gh.ref);\n\
-        return res;\n\
-      } catch (e) {\n\
+      try { return saved(await put()); }\n\
+      catch (e) {\n\
+        // No status: GitHub's answer never came, and the save may have landed.\n\
+        // It did if the file now holds what was sent.\n\
+        if (!e?.status) {\n\
+          const sha = await holds(gh, path, content);\n\
+          if (sha) return saved({ content: { sha, path } });\n\
+        }\n\
         // 409 = write race (stale SHA, or the branch advanced mid-commit).\n\
         // 422 = file exists but no SHA in body. Both recover the same way:\n\
         // refetch the current SHA and put again.\n\
@@ -2546,6 +2565,28 @@ return (async () => {\n\
   window.GH.prototype.save = function(path, value, message, opts = {}) {\n\
     const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);\n\
     return putContent(this, path, utf8ToBase64(text), message, { ...opts, text: text.length < TOLD ? text : null });\n\
+  };\n\
+\n\
+  // ADD TO A FILE THAT OTHERS ALSO ADD TO, a log of JSON lines above all.\n\
+  // `make(text)` gives the whole new text from the file's own ('' for none) and\n\
+  // is asked again for each try, so what landed in between is kept. `message`\n\
+  // may be a function, read once `make` has run. Resolves to the new text.\n\
+  const APPEND_TRIES = 6;\n\
+  window.GH.prototype.append = async function(path, make, message) {\n\
+    if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+    for (let attempt = 1; ; attempt++) {\n\
+      const f = await window.GH.found(this.get(path, { ...FRESH(), ref: this.ref }));\n\
+      // An answer that lags behind this page's last write gives way to it.\n\
+      const mine = window.LastWrite?.ours(this.repo, path, f?.sha, this.ref), cur = mine?.text != null ? mine : f;\n\
+      const text = make(cur?.text || '');\n\
+      try {\n\
+        await putContent(this, path, utf8ToBase64(text), typeof message === 'function' ? message() : message, { sha: cur?.sha, strict: true, text });\n\
+        return text;\n\
+      } catch (e) {\n\
+        if ((e?.status !== 409 && e?.status !== 422) || attempt >= APPEND_TRIES) throw e;\n\
+        await new Promise(r => setTimeout(r, 300 * attempt * attempt + Math.random() * 250));\n\
+      }\n\
+    }\n\
   };\n\
 \n\
   // Raw bytes (Uint8Array/ArrayBuffer): the binary-safe sibling of save(), for\n\
@@ -23268,6 +23309,10 @@ export default class GH {\n\
   }\n\
   static atLeast(n, unread) { return !unread || unread.length === 0 ? n : n ? n + '+' : '?'; }\n\
 \n\
+  // A pull request's state in one word, from GitHub's own object: 'merged',\n\
+  // 'closed', 'draft' or 'open', '' for none.\n\
+  static prState(p) { return !p ? '' : p.merged_at ? 'merged' : p.state === 'closed' ? 'closed' : p.draft ? 'draft' : 'open'; }\n\
+\n\
   // ONE READ FOR ALL WHO ASK, under `key` in the caller's own Map, for `ttl` ms\n\
   // or else for the visit; `fresh` reads again. The promise is kept, so a\n\
   // second caller joins a read still under way. A read that fails is forgotten,\n\
@@ -27549,11 +27594,8 @@ if (boot) {\n\
 // skills/notes/ (SKILL.md, note.py); this is the browser's half, and the\n\
 // two agree on the record, the locator grammar and the store.\n\
 //\n\
-// APPEND IS A COMPARE-AND-SWAP. gh-store's save() answers a 409 by fetching the\n\
-// current sha and putting the SAME bytes again, which for a whole-document\n\
-// writer is right and for an append is a lost note: whatever landed in between\n\
-// is overwritten. So append() re-reads the file and re-appends on every\n\
-// conflict, and each PUT carries the sha of the exact bytes it extended.\n\
+// append() goes through gh-store.js's, which adds to the file as it stands at\n\
+// each try, so a note that landed in between is kept.\n\
 //\n\
 // A read seconds after a write can be served the version that write replaced,\n\
 // and kits/last-write.js then gives the one append() wrote.\n\
@@ -27673,7 +27715,6 @@ if (boot) {\n\
     return clip(s.slice(0, end).replace(/([^.])[.。।]$/, '$1'), max);\n\
   }\n\
 \n\
-  const TRIES = 6;\n\
   const VOTES = ['up', 'down'];\n\
   const KINDS_OF_NOTE = ['run'];\n\
   const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
@@ -27764,23 +27805,11 @@ if (boot) {\n\
   async function append(gh, note) {\n\
     const list = Array.isArray(note) ? note : [note];\n\
     if (!list.length) return load(gh);\n\
+    if (typeof gh.append !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');\n\
     const message = list.length === 1 ? `note: ${list[0].about}\\n\\n${list[0].text.slice(0, 200)}`\n\
       : `notes: ${list.length}\\n\\n` + list.map(n => `${n.about}: ${n.text.split('\\n')[0].slice(0, 80)}`).join('\\n');\n\
-    for (let attempt = 1; ; attempt++) {\n\
-      const cur = await read(gh);\n\
-      const text = (cur.text && !cur.text.endsWith('\\n') ? cur.text + '\\n' : cur.text) + list.map(n => JSON.stringify(n) + '\\n').join('');\n\
-      const body = { message, content: window.GH.toBase64(text) };\n\
-      if (cur.sha) body.sha = cur.sha;\n\
-      if (gh.ref) body.branch = gh.ref;\n\
-      try {\n\
-        const res = await gh.req('contents/' + PATH, { method: 'PUT', body: JSON.stringify(body) });\n\
-        (await last())?.wrote(gh.repo, PATH, { was: cur.sha, sha: res.content.sha, text }, gh.ref);\n\
-        return publish(gh, parse(text));\n\
-      } catch (e) {\n\
-        if ((e.status !== 409 && e.status !== 422) || attempt >= TRIES) throw e;\n\
-        await new Promise(r => setTimeout(r, 300 * attempt * attempt + Math.random() * 250));\n\
-      }\n\
-    }\n\
+    const text = await gh.append(PATH, (was) => (was && !was.endsWith('\\n') ? was + '\\n' : was) + list.map(n => JSON.stringify(n) + '\\n').join(''), message);\n\
+    return publish(gh, parse(text));\n\
   }\n\
 \n\
   // The signed-in login, asked once per page.\n\

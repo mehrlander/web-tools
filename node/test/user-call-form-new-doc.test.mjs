@@ -47,11 +47,10 @@ window.mdDiff = { render: async (host, a, b, opts) => {
 } };
 window.Diff = {};
 window.MdSurface = { patch: (p, a, b) => 'PATCH ' + p + ' ' + JSON.stringify(b) };
-const heads = [];
-window.__form = { src: STORE + ':user-calls/c0ffee01-doc.json', onHead: (hd) => heads.push(hd) };
+window.__form = { src: STORE + ':user-calls/c0ffee01-doc.json', hosted: true };
 
 const Alpine = await startAlpine(window, ['lib/kits/call-answer.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
-  'lib/alpineComponents/user-call-form.js']);
+  'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
 await until(() => data().doc.ready, 'the document to be read');

@@ -84,10 +84,16 @@ export const withBase64 = (fake) => {
 // What the page's GH makes of a failed read (gh-api.js, "Found, absent or
 // unread"), given to any GH put on window `w`: a fake says what GitHub answers,
 // and the real code reads it. A note goes to `w.__note`.
-const READS = ['found', 'why', 'readEach', 'leftOut', 'atLeast', 'once'];
+const READS = ['found', 'why', 'readEach', 'leftOut', 'atLeast', 'once', 'prState'];
 export function withReads(w) {
+  w.__job ??= (name, opts, fn) => fn();   // gh-boot.js gives every page one
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
-  const give = (gh) => { if (gh) for (const k of READS) gh[k] ??= own[k]; return gh; };
+  // gh-store.js's append, over whatever reads and writes the test's client has.
+  const page = Object.create(w, { GH: { value: class {}, configurable: true } });
+  new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
+  const { append } = page.GH.prototype;
+  delete page.GH;
+  const give = (gh) => { if (gh) for (const k of READS) gh[k] ??= own[k]; if (gh?.prototype) gh.prototype.append ??= append; return gh; };
   let gh = give(w.GH);
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;

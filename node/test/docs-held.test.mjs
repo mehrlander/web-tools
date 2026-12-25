@@ -28,7 +28,7 @@ window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 // The Docs view's held items are doc-release records (kits/doc-releases.js).
 window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 const released = [], answered = [];
-window.UserCallForm = { releaseCall: async (c) => {
+window.CallAnswer = { releaseCall: async (c) => {
   released.push(c.id);
   if (c.id === 'c7') throw new Error('the file moved');
   return { answer: '1 confirmed' };

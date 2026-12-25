@@ -33,7 +33,7 @@ window.DOMPurify = { sanitize: (h) => h };
 window.__form = { src: STORE + ':user-calls/c0ffee02-mats.json' };
 
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
-  'lib/alpineComponents/user-call-form.js']);
+  'lib/kits/call-answer.js', 'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
 await until(() => data().c && data().mats.length, 'the materials');

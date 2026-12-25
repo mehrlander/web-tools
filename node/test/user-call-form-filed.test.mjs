@@ -57,7 +57,7 @@ window.MdSurface = { patch: () => '' };
 window.__form = { src: STORE + ':user-calls/c0ffee02-doc.json' };
 
 const Alpine = await startAlpine(window, ['lib/kits/call-marks.js', 'lib/kits/call-answer.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
-  'lib/alpineComponents/user-call-form.js']);
+  'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
 // Drawn and painted: the edits' containers, and the head's "As filed", which

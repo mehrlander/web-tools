@@ -34,7 +34,8 @@ window.GH = class {
     return new TextEncoder().encode(FILES[f]);
   }
 };
-window.UserCallForm = { prOf: () => null, linkOf: (l) => ({ href: l.ref, label: l.ref, icon: 'ph-link' }) };
+window.CallAnswer = { prOf: () => null };
+window.UserCallForm = { linkOf: (l) => ({ href: l.ref, label: l.ref, icon: 'ph-link' }) };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
   'lib/kits/swipe-deck.js', 'lib/kits/notes.js',
   'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/kits/kept-files.js', 'lib/alpineComponents/waiting.js']);

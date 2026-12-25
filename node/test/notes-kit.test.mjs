@@ -8,35 +8,31 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { RealGH, repoRoot } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
 
-const win = { GH: { FRESH: { cache: 'no-store' }, toBase64: s => Buffer.from(s).toString('base64') } };
+const win = globalThis.window = { GH: RealGH };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
 for (const kit of ['last-write', 'notes']) new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))(win);
 const N = win.Notes;
 
-// A registry holding one file, with a blob sha per version. `interfere` runs
-// once, between the append's read and its PUT, as another writer would.
+// A registry holding the notes file. `interfere` runs once, between the
+// append's read and its PUT, as another writer would; `drop` puts the file and
+// then answers nothing, as a connection cut on the way back does.
 let registries = 0;
-function registry({ interfere } = {}) {
-  const S = { text: null, sha: null, v: 0, puts: 0, history: [] };
-  const commit = (text) => { S.history.push({ text: S.text, sha: S.sha }); S.text = text; S.sha = 's' + ++S.v; };
-  return {
-    S, commit, repo: 'me/registry' + ++registries, ref: 'main',
-    async get() {
-      if (S.text == null) throw Object.assign(new Error('404'), { status: 404 });
-      return { text: S.text, sha: S.sha };
-    },
-    async req(p, opts) {
-      assert.equal(p, 'contents/' + N.PATH);
-      const body = JSON.parse(opts.body);
-      if (interfere) { const f = interfere; interfere = null; f(); }
+function registry({ interfere, drop } = {}) {
+  const repo = 'me/registry' + ++registries, at = repo + '@main:' + N.PATH, S = { puts: 0 };
+  const commit = (text) => { S.was = fake.files[at]; fake.files[at] = text; };
+  const fake = fakeGH({ answers: {
+    'PUT contents/**': (r) => {
       S.puts++;
-      if ((body.sha || null) !== S.sha) throw Object.assign(new Error('409'), { status: 409 });
-      commit(Buffer.from(body.content, 'base64').toString());
-      return { content: { sha: S.sha } };
+      if (interfere) { const f = interfere; interfere = null; f(); }
+      S.was = fake.files[at];
+      if (drop) { drop = false; commit(Buffer.from(r.body.content, 'base64').toString()); return 0; }
     },
-  };
+    'GET contents/**': () => S.lag && { sha: blobSha(S.was), size: S.was.length, encoding: 'base64', content: Buffer.from(S.was).toString('base64') },
+  } });
+  return Object.assign(new fake.GH({ repo, ref: 'main', token: 't' }), { S, commit, text: () => fake.files[at] });
 }
 
 const note = (about, text) => N.make({ about, text, author: 'me' });
@@ -77,11 +73,11 @@ test('append writes to an empty store, then extends it', async () => {
   await N.append(gh, note('a/b', 'first'));
   const all = await N.append(gh, note('a/b', 'second'));
   assert.deepEqual(all.map(n => n.text), ['first', 'second']);
-  assert.equal(gh.S.text.split('\n').length, 3, 'two lines and a trailing newline');
+  assert.equal(gh.text().split('\n').length, 3, 'two lines and a trailing newline');
 });
 
 test('several notes append as one write, and survive a write between the read and the PUT', async () => {
-  const gh = registry({ interfere: () => gh.commit(gh.S.text + JSON.stringify(note('a/b', 'theirs')) + '\n') });
+  const gh = registry({ interfere: () => gh.commit(gh.text() + JSON.stringify(note('a/b', 'theirs')) + '\n') });
   gh.commit(JSON.stringify(note('a/b', 'mine')) + '\n');
   const all = await N.append(gh, [note('a/b', 'x'), note('a/b:p', 'y'), note('a/b', 'z')]);
   assert.deepEqual(all.map(n => n.text), ['mine', 'theirs', 'x', 'y', 'z']);
@@ -89,7 +85,7 @@ test('several notes append as one write, and survive a write between the read an
 });
 
 test('a note written between the read and the write survives the append', async () => {
-  const gh = registry({ interfere: () => gh.commit(gh.S.text + JSON.stringify(note('a/b', 'theirs')) + '\n') });
+  const gh = registry({ interfere: () => gh.commit(gh.text() + JSON.stringify(note('a/b', 'theirs')) + '\n') });
   gh.commit(JSON.stringify(note('a/b', 'mine')) + '\n');
   const all = await N.append(gh, note('a/b', 'later'));
   assert.deepEqual(all.map(n => n.text), ['mine', 'theirs', 'later']);
@@ -100,11 +96,16 @@ test('a read served the copy this page just replaced is read as the copy it wrot
   const gh = registry();
   await N.append(gh, note('a/b', 'one'));
   await N.append(gh, note('a/b', 'two'));
-  const lagging = { ...gh, get: async () => gh.S.history.at(-1) };
-  gh.S.puts = 0;
-  const all = await N.append(lagging, note('a/b', 'three'));
+  gh.S.puts = 0; gh.S.lag = true;
+  const all = await N.append(gh, note('a/b', 'three'));
   assert.deepEqual(all.map(n => n.text), ['one', 'two', 'three']);
   assert.equal(gh.S.puts, 1, 'no conflict: the remembered copy supplied the current sha');
+});
+
+test('a note whose write landed but was never answered is written once', async () => {
+  const gh = registry({ drop: true });
+  const all = await N.append(gh, note('a/b', 'one'));
+  assert.deepEqual([all.map(n => n.text), gh.text().trim().split('\n').length], [['one'], 1]);
 });
 
 test('threads nests replies under the note they answer, newest subject first', () => {
