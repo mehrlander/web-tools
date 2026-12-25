@@ -665,7 +665,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 2174,
-   "bytes": 120879,
+   "bytes": 121047,
    "tests": 58,
    "boot": "loader",
    "routes": [

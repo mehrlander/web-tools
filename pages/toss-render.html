@@ -2160,10 +2160,10 @@ document.addEventListener('click',function(e){
   if (framed) document.querySelector('body > [x-data^="fab"]')?.remove();
   if (!window.__tossTopMode) try {
     await import('https://mehrlander.github.io/web-tools/lib/entry.js?ref=main');
-    if (!framed) {
-      await gh.load('alpineComponents/fab.js');
-      await gh.load('alpine-bundle.js');
-    }
+    if (!framed) await gh.load('alpineComponents/fab.js');
+    // Tossed by another renderer (__fabHosted), this one still needs Alpine:
+    // that renderer's drawer reads the tossRender actions through it.
+    if (!framed || window.__fabHosted) await gh.load('alpine-bundle.js');
   } catch (e) {
     console.warn('FAB toolbox failed to load; rendering still works.', e);
   }
