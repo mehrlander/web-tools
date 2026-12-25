@@ -7984,9 +7984,9 @@
    "path": "node/render/walkthrough-run.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 540,
-   "bytes": 29760,
-   "tests": 2,
+   "lines": 553,
+   "bytes": 30498,
+   "tests": 1,
    "invocation": "imported"
   },
   {
@@ -8094,7 +8094,7 @@
    "family": "scripts:node/testing",
    "lines": 262,
    "bytes": 14494,
-   "tests": 3,
+   "tests": 2,
    "invocation": "npm:test:observe"
   },
   {
@@ -17486,6 +17486,11 @@
   {
    "from": "node/render/walkthrough-run.mjs",
    "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/walkthrough-run.mjs",
+   "to": "node/render/live-budget.mjs",
    "kind": "calls"
   },
   {

@@ -28,9 +28,6 @@ const OUTSIDE = {
   'skills/user-calls/call_buster.py': ['1 per pull request a call names', 'is it still open'],
   'python/progress-digest.py': ['2 per pull request of the period', 'runs in Actions'],
   'node/render/scenarios/rendered.mjs': ['61', 'the last 60 merges, by hand only'],
-  // Renders the published site. The first to guard, at its start: seven runs an
-  // hour are the whole shared allowance.
-  'node/render/walkthrough-run.mjs': ['about 500', 'a read refused midway would fail a good stop'],
   // Reads or writes one file on main, where a checkout may be absent or old.
   'python/cite.py': ['1', 'a checkout answers when GitHub does not'],
   'python/look-link.py': ['1 or 2', 'a walkthrough record, where no checkout holds it'],
@@ -43,7 +40,7 @@ const OUTSIDE = {
   'node/testing/publish.mjs': ['about 10 per push to main', 'publishes the test record'],
   'python/scheduled-tasks.py': ['a few an hour', 'reads and writes its own state'],
 };
-const ROWS = 19;
+const ROWS = 18;
 
 const CODE = /\.(mjs|js|cjs|ts|py|sh|ps1)$/;
 // Comments and docstrings name the API without calling it.
@@ -82,8 +79,8 @@ test('the finder sees each way a script here calls the API, and not a stub, a co
 });
 
 test('every script that calls the API outside the guard is in the table, and the table does not grow', () => {
-  const files = execFileSync('git', ['-C', repoRoot, 'ls-files', '-co', '--exclude-standard', '--', 'node', 'python', 'skills'], { encoding: 'utf8', maxBuffer: 64 << 20 })
-    .split('\n').filter(f => CODE.test(f) && !f.endsWith('.test.mjs'));
+  const files = execFileSync('git', ['-C', repoRoot, 'ls-files', '-z', '-co', '--exclude-standard', '--', 'node', 'python', 'skills'], { encoding: 'utf8', maxBuffer: 64 << 20 })
+    .split('\0').filter(f => CODE.test(f) && !f.endsWith('.test.mjs'));
   assert.ok(files.length > 300, 'the scan finds the scripts');
   const found = [];
   for (const f of files) {
