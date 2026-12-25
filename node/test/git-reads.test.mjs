@@ -73,3 +73,13 @@ test('404 is said only for a path the commit lacks; what git cannot settle is le
   assert.equal(await read('https://api.github.com/repos/someone/thing/contents/a.txt', ''), null, 'another owner is another repository');
   assert.equal(await read('https://api.github.com/user', ''), null);
 });
+
+test('reading the default branch leaves a shallow checkout the history it had', async () => {
+  const kept = path.join(dir, 'shallow', 'thing'), from = 'file://' + origin;
+  execFileSync('git', ['clone', '-q', '--depth', '2', from, kept]);
+  git(kept, 'remote', 'set-head', 'origin', '--delete');
+  const held = git(kept, 'rev-parse', 'origin/main~1');
+  const shallow = gitReader({ own: kept });
+  assert.equal((await shallow('https://api.github.com/repos/mehrlander/thing/contents/docs/new.md', 'application/vnd.github.raw')).body.toString(), '# new\n');
+  assert.equal(git(kept, 'rev-parse', 'origin/main~1'), held, 'the commit before main\'s newest is still there');
+});
