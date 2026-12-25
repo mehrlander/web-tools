@@ -906,7 +906,8 @@ const mountTopics = async (doc, repo, facts) => {
   await until(() => gh.reads.includes(`${repo}@background:${TOPICS_PATH}`) && (!doc || data.topics), 'the topics file to be read');
   await tick(3);
   return data;
-};const TOPICS_DOC = {
+};
+const TOPICS_DOC = {
   format: 6, title: 'Gemini title', summary: 'What Gemini made of it.', topics: ['The thing'],
   agenda: [{ topic: 'The thing', kind: 'new', turns: [0, 0], at: record.prompts[0].at }],
   turns: [{ turn: 0, summary: 'The owner asked for the thing, and got it.', headline: 'The thing' }],
@@ -926,6 +927,14 @@ test('a session with no topics file reads as it did before there were any', asyn
   assert.equal(data.topics, null);
   assert.equal(data.turnNotes(), null);
   assert.equal(data.gist.summary, '');
+});
+
+test('a topics file GitHub refuses is said to be unread, not absent', async () => {
+  gh.files[`me/topics-refused@background:${TOPICS_PATH}`] = 403;
+  const data = await mountTopics(null, 'me/topics-refused');
+  assert.equal(data.gemini.tip, "Gemini's summaries for this session could not be read");
+  delete gh.files[`me/topics-refused@background:${TOPICS_PATH}`];
+  assert.equal((await mountTopics(null, 'me/topics-none')).gemini.tip, 'Gemini has not summarized this session');
 });
 
 test('an old record whose turn count disagrees gets no notes, rather than notes on the wrong rows', async () => {

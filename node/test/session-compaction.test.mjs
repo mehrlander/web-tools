@@ -13,7 +13,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import createDOMPurify from 'dompurify';
-import { loadKit, makeWindow, runLib } from './bootstrap.mjs';
+import { loadKit, makeWindow, mount, runLib, startAlpine, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { turns, groups, blocks, outline, find, compactions, summaryRuns, compactionLabel, clockOf } = loadKit('session-render.js').sessionRender;
 
@@ -188,4 +189,16 @@ test('the outline row of that exchange carries one quiet line, and its panel hol
   const body = window.document.querySelector('[data-compaction-body]');
   assert.ok(body, 'the panel opened on the summary');
   assert.match(body.textContent, /Primary Request and Intent:\n {3}- Initial/);
+});
+
+test('summaries GitHub refuses to list are said to be unread, not absent', async (t) => {
+  window.GH = fakeGH({ files: { 'sessions/compactions': 403, 'sessions/usage': 403 } }).GH;
+  await startAlpine(window, ['lib/kits/title-tip.js', 'lib/kits/drag-splitter.js', 'lib/kits/linked-swiper.js', 'lib/kits/traffic.js', 'lib/alpineComponents/compactions.js']);
+  const { el, data, done } = await mount(window, 'compactions', { props: {} });
+  t.after(done);
+  await until(() => !data.loading, 'the list to be read');
+  const said = el.querySelector('.alert-error');
+  assert.equal(said.style.display, '');
+  assert.match(said.textContent, /sessions\/compactions: .*403/);
+  assert.doesNotMatch(said.textContent, /No compaction summaries/);
 });
