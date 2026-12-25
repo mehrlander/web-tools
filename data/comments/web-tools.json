@@ -142363,6 +142363,12 @@
 
 ["comment","Where the caption hook's clock cannot load the zone, the times are UTC with a Z.",[],[]],
 
+["comment",[
+"The hook's wording is the rows of idle-prod-strings.csv beside it. A key the",
+"code looks up and the file lacks fails here by name, and a row no code looks",
+"up is wording no session can receive."
+],[],[]],
+
 ["comment","── Transcript entries, in the shapes the harness writes ───────────────────",[],[]],
 
 ["comment",[
@@ -191339,6 +191345,17 @@
 "model may add when it copies the clock, then the id and its full stop.",
 "`check-in` is the old mark."
 ],[],[]],
+
+["comment",[
+"Every word the hook sends a session is a row of idle-prod-strings.csv, beside",
+"this file, under a key; wording(key) returns it. A blank in braces is filled by",
+"the code below. The file is read once, at import; where it cannot be read the",
+"table is empty, and the KeyError the first lookup raises leaves the hook",
+"silent, as any failure does. Under the tests a missing key fails the case and",
+"names the key."
+],[],[]],
+
+["docstring","The rows of `path` as {key: text}, or {} where it cannot be read.",[],[]],
 
 ["docstring",[
 "Whether an environment is a cloud session's, the one kind that has a",
