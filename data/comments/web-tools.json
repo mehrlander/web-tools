@@ -1064,7 +1064,15 @@
 "GitHub, it would otherwise resolve against this page."
 ],[],[]],
 
-["comment","The views that draw rows of their own from this device (kits/kept-files.js).",[],[]],
+["comment",[
+"The crawl files the addressed view draws from, asked for while the library is",
+"still loading, so that what this device keeps of them (kits/state-files.js) is at",
+"hand as the page is built. Whoever reads them next is given the same read."
+],[],[]],
+
+["comment","A moment in which what has arrived is handled.",[],[]],
+
+["comment","The views whose rows a reader waits for (rowsUp).",[],[]],
 
 ["comment","A config -> what it declares, by Programs' name for it (declaredIn).",[],[]],
 
@@ -1355,7 +1363,13 @@
 "the count follows the FAB's state."
 ],[],[]],
 
-["comment","Behind the view's own rows, since this device may hold the files of both.",[],[]],
+["comment",[
+"Settled once the open view has drawn its first rows, or is one with none, or has",
+"taken five seconds. What the reader did not come for waits for it, since this",
+"device may hold the files of both and would work out both at once."
+],[],[]],
+
+["comment","twice, so that a frame has drawn them",[],[]],
 
 ["comment",[
 "Read before anything paints, so the shell never flashes its full self on",
@@ -1583,9 +1597,8 @@
 ],[],[]],
 
 ["comment",[
-"A view whose own rows this device also keeps shows them first: they owe",
-"nothing to the sidebar, and working both out at once holds the rows back.",
-"Seen twice, so a frame has drawn them."
+"Whether the sidebar's lists, some 600 elements, are on the page: at once where it",
+"starts open, else from its first opening or once the view has drawn its first rows."
 ],[],[]],
 
 ["comment","No cache yet (404) is an estate nothing has crawled.",[],[]],
@@ -3517,7 +3530,11 @@
 "and up alone."
 ],[],[]],
 
-["comment","Measured too: a sidebar that is closed, or below lg, is 0.",[],[]],
+["comment",[
+"A sidebar that is closed, or below lg, is 0. Both are measured before either",
+"is written, and only one that differs is: a property of the root restyles",
+"every element on the page."
+],[],[]],
 
 ["comment",[
 "The deck's dock toggle calls this with what it wants, 'dock' or 'pane'; which",
@@ -11278,6 +11295,8 @@
 "holds about 15,000 documents across the estate."
 ],[],[]],
 
+["comment","one object, as `queried` asks whether it is the same",[],[]],
+
 ["comment",[
 "The landed mark: the merged pull request's icon and tone (prHead), since",
 "it says the same thing about an edit."
@@ -11342,6 +11361,8 @@
 ["comment","A folder's staging branch, as doc-route.py names it: '' is the root.",[],[]],
 
 ["comment","Words out and in by one edit, kept: a matter's head asks on every redraw.",[],[]],
+
+["comment","Whether two values built apart say the same, down to what each was built from.",[],[]],
 
 ["comment","A link target in an edit's new text, as a path in the document's repo.",[],[]],
 
@@ -11485,6 +11506,13 @@
 ],[],[]],
 
 ["comment",[
+"The groups as last drawn, by key. One that comes out the same is given back as",
+"it was, and so is a row (queried): a new object has everything it shows drawn over."
+],[],[]],
+
+["comment","What a matter's edits say of a call, kept while the matters stand.",[],[]],
+
+["comment",[
 "The programs that watch each repository, { repo: [{ name, watches }] }, and",
 "the matters by id and by release: outside Alpine, since a list asks for",
 "each row's."
@@ -11494,7 +11522,8 @@
 
 ["comment",[
 "repo, program, author",
-"the rows drawn; Show more adds a page",
+"the rows drawn: a screenful, then the page (growRows); Show more adds another",
+"settles once the matters are read, or given as last read",
 "the grouping in force, outer level first (ListFacets)",
 "the pill drags' scope (kits/pill-drag.js)"
 ],[],[]],
@@ -11585,9 +11614,12 @@
 
 ["comment","A JSON file of the registry, {} where there is none.",[],[]],
 
+["comment","the list as last read, once it is drawn",[],[]],
+
 ["comment",[
 "wordDelta",
-"The held list shows at once as this device last read it."
+"The held list shows at once as this device last read it.",
+"The groups it is drawn in are the matters, kept beside it."
 ],[],[]],
 
 ["comment","The holds as read (DocReleases.list), where they are not those on screen.",[],[]],
@@ -11604,6 +11636,8 @@
 "`leftOut` says so."
 ],[],[]],
 
+["comment","The page's rows after the first screenful, twice as many at each step.",[],[]],
+
 ["comment","When the list was last known current, while it may not be.",[],[]],
 
 ["comment",[
@@ -11616,6 +11650,8 @@
 "A part is \"n of m\" (owner, 2026-12-16: \"the layout should be more",
 "just the facts\")."
 ],[],[]],
+
+["comment","worked out when the edits are opened",[],[]],
 
 ["comment",[
 "A matter's words added less its words removed, over the edits it covers",
@@ -12253,7 +12289,8 @@
 ["comment",[
 "A getter's last answer, kept while each of its inputs is the same value",
 "or the same object. The inputs are read on every call, so Alpine still",
-"knows what the getter depends on."
+"knows what the getter depends on.",
+"a phone's screenful and more (growRows)"
 ],[],[]],
 
 ["comment",[
@@ -14778,6 +14815,8 @@
 "the lists back to their first page."
 ],[],[]],
 
+["comment","The first page is drawn a screenful at a time, once its pane has rows.",[],[]],
+
 ["comment",[
 "The token that load ran with: the auth watcher below reloads only",
 "when a token ARRIVED, since a stored one is all the read needs and",
@@ -15049,6 +15088,11 @@
 ],[],[]],
 
 ["comment","Gives { error } where the read failed, so its job ends failed.",[],[]],
+
+["comment",[
+"The shell's programs and hidden repositories decide which rows a list",
+"has, so one drawn ahead of them would be drawn twice."
+],[],[]],
 
 ["comment",[
 "What a pane says of a cache that did not read: over rows it goes on",
@@ -20457,6 +20501,11 @@
 "floorWhen's formatter",
 "`was` brought up to `now` in place, a list by position: only a value that",
 "differs is written, so only what reads it is drawn again."
+],[],[]],
+
+["comment",[
+"The window's width, read as this file runs and again after a resize. Read while",
+"the page is being built, innerWidth has it all laid out on the spot."
 ],[],[]],
 
 ["comment",[
@@ -53677,6 +53726,11 @@
 ],[],[]],
 
 ["comment",[
+"In the time the browser has to spare, and the rest at its next: on a page",
+"still being drawn a whole pass would hold up what the reader is waiting for."
+],[],[]],
+
+["comment",[
 "One read, however many passes wait for it, and one more try where it",
 "failed."
 ],[],[]],
@@ -66894,6 +66948,11 @@
 ["comment",[
 "Does a finding concern this branch row? By the branch itself, or by a pull",
 "request it heads (the open one or the last one in the index)."
+],[],[]],
+
+["comment",[
+"The same question for many rows over one list of findings: each is looked up by",
+"what it names. Gives (repo, branch, prNumbers) => the findings, in the list's order."
 ],[],[]],
 
 ["comment",[
@@ -125493,6 +125552,8 @@
 "independently of the open call and its filing session."
 ],[],[]],
 
+["comment","A screenful first, the rest of the page after it (growRows).",[],[]],
+
 ["comment","past the largest group, so every group is drawn",[],[]],
 
 ["comment","what is drawn is not this case's, and 250 rows take jsdom seconds",[],[]]
@@ -135536,6 +135597,8 @@
 "A visit: a view mounted, the kits forgetting what this page has read and the",
 "store of what the device keeps left as it is."
 ],[],[]],
+
+["comment","The rows any element of which is built again.",[],[]],
 
 ["comment","The Inquiries component's object, without mounting its view.",[],[]]
 ]],
@@ -149087,6 +149150,8 @@
 
 ["comment","main's manifest promotes the same page; the address names another ref.",[],[]],
 
+["comment","The sidebar's lists are in a template of their own.",[],[]],
+
 ["comment",[
 "A stand-in for the headless repo component (lib/alpineComponents/repo.js),",
 "recording what the shell asks of it. Its pick() points the shared client at",
@@ -149574,7 +149639,11 @@
 ["comment",[
 "The pane draws session rows AND a branch tile under each, so arriving on it",
 "with a cold branch cache would draw current sessions over stale branches."
-],[],[]]
+],[],[]],
+
+["comment","── What the page does ahead of the view, and after it ───────────────────",[],[]],
+
+["comment","own way: that nothing happens, over the real wait",[],[]]
 ]],
 ["node/test/shell-powershell-intake.test.mjs",[
 ["header",[
