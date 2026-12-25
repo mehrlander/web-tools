@@ -17,7 +17,7 @@ const REFUSED = Object.assign(new Error('GitHub Error 403: API rate limit exceed
 const WHY = "GitHub's hourly limit is used up (403)";
 const [SESSIONS, ACTIVITY, CONFIGS] = ['sessions', 'activity', 'configs'].map((k) => 'state/' + k + '.json');
 const gh = fakeGH({ files: { [SESSIONS]: REFUSED, [ACTIVITY]: REFUSED },
-  answers: { '/user/repos': () => { accounts++; return []; }, 'contents/state/session-topics.json': 404, 'contents/docs/assistant-branches.csv': 404, '/repos/*/*': {}, 'commits': [] } });
+  answers: { '/user/repos': () => { accounts++; return []; }, 'contents/docs/assistant-branches.csv': 404, '/repos/*/*': {}, 'commits': [] } });
 let accounts = 0;   // how often the account's repositories were listed
 // What the registry holds, a value a file (fake-gh.mjs), and the page's copies dropped.
 const holds = (files) => { Object.assign(gh.files, files); forgetFiles(window); };
@@ -41,7 +41,7 @@ window.__app = { REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: 
 window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', ...STATE_FILES, 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js', 'lib/kits/write-kinds.js',
-  'lib/kits/surface.js', 'lib/alpineComponents/estate.js',
+  'lib/kits/surface.js', 'lib/kits/dated-store.js', 'lib/alpineComponents/compactions.js', 'lib/alpineComponents/estate.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
 const shell = window.__app;
@@ -92,14 +92,37 @@ test('the standing rows do not say a session has no record when none could be re
   shell.sidebarPrograms = [];
 });
 
-test('a registry this token cannot see is a failure that says so, and one without the file is an empty list', async () => {
-  holds({ [SESSIONS]: 404, [ACTIVITY]: 404 });
-  await load('sessions');
-  assert.equal(data.sessionsReadError, 'GitHub has no such file, or this token cannot see it (404)');
-  assert.equal(job('session cache').state, 'failed');
-  holds({ 'state/calls.json': {} });
-  await load('sessions');
-  assert.deepEqual([data.sessionsReadError, data.sessionRows_.length, job('session cache').state], ['', 0, 'done']);
+test('the Areas and Topics tabs say the topics could not be read, rather than that there are none', async () => {
+  gh.files['state/session-topics.json'] = 500;
+  shell.view = 'sessions';
+  await data.loadSessionTopics();
+  for (const tab of ['topics', 'topic-map']) {
+    data.sessionTab = tab;
+    await until(() => seen(/^\s*Could not read the session topics: GitHub .*500/).length === 1, 'the reason on ' + tab);
+    assert.deepEqual(seen(/^\s*No (areas|topics) in this scope/), []);
+  }
+  gh.files['state/session-topics.json'] = { sessions: {} };
+  await data.loadSessionTopics();
+  await until(() => seen(/^\s*No topics in this scope/).length === 1, 'the empty line, once they are read');
+});
+
+test('the Compactions tab says its listing could not be read', async () => {
+  gh.answers['git/trees/main:sessions/compactions'] = 500;
+  Object.assign(shell, { view: 'sessions', compactionsSeen: true });
+  data.sessionTab = 'compactions';
+  try {
+    await until(() => seen(/^\s*sessions\/compactions: .*500/).length === 1, 'the reason on the tab');
+    assert.deepEqual(seen(/No compaction summaries/), []);
+  } finally { data.sessionTab = 'list'; }
+});
+
+test('a missing file and a private one the token cannot see are one answer, and it says both', async () => {
+  for (const others of [{}, { 'state/calls.json': {} }]) {
+    holds({ [SESSIONS]: 404, [ACTIVITY]: 404, ...others });
+    await load('sessions');
+    assert.equal(data.sessionsReadError, 'GitHub has no such file, or this token cannot see it (404)');
+    assert.equal(job('session cache').state, 'failed');
+  }
 });
 
 test('a failed read is tried again by the next check, though the file has not moved', async () => {
@@ -122,6 +145,7 @@ test('a failed refresh leaves the copy on screen, and says how old it is', async
   assert.deepEqual(Object.keys(data.activity), ['me/a']);
   for (const [view, text] of [['sessions', 'sessions'], ['branches', 'branch']]) {
     shell.view = view;
+    await tick(4);
     await until(() => seen(/^\s*Could not/)[0]?.includes(text + ' cache'));
     assert.deepEqual(seen(/^\s*Could not/), [`Could not refresh the ${text} cache, shown as of just now: ${WHY}`]);
   }

@@ -3,13 +3,14 @@
 // config (estate:true, group, order), read from the registry's crawled config
 // cache (state/configs.json); the view is one section per group (groupSections),
 // groups and members ordered by each repo's `order`. A `-private` companion
-// follows its parent's card in its parent's group (applyNesting). Driven over a fake GH and a stubbed shell; no network, no
+// follows its parent's card in its parent's group (applyNesting). Driven over a fake GitHub and a stubbed shell; no network, no
 // pixels. (The estate moved to this shape after PR #236; this suite tracks it,
 // closing the estate-rows-tests-stale task.)
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 // The config cache each load() reads (the registry's state/configs.json). Tests
 // swap it between loads via loadWith(); asCache wraps a flat name→config map in
@@ -19,19 +20,10 @@ const asCache = (map) => ({
   repos: Object.fromEntries(Object.entries(map).map(([name, config]) => [name, { config }])),
 });
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async get(name) {
-    if (name === 'state/configs.json') return { text: JSON.stringify(CONFIGS) };
-    throw new Error('404');                          // no surfaces / todos / activity files
-  }
-  async ls() { throw new Error('404'); }             // no surfaces dir
-  async req(path) {
-    if (path.startsWith('/repos/')) return { default_branch: 'main', description: '', private: true, pushed_at: '' };
-    throw new Error('unexpected ' + path);
-  }
-}
+const gh = fakeGH({
+  files: { 'state/configs.json': () => CONFIGS },
+  answers: { '/user/repos': [], '': { default_branch: 'main', description: '', private: true, pushed_at: '' } },
+});
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -39,7 +31,7 @@ const { window, problems } = makeWindow({
   </body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.__app = {
   REGISTRY_REPO: 'me/registry',
   DEFAULT_REPO: 'me/tools',
@@ -66,15 +58,16 @@ const loadWith = async (map) => { CONFIGS = asCache(map); forgetFiles(window); a
 
 // Membership + fields as each repo's own config would carry them. me/skip opts
 // out (estate:false); me/tools-private rides inside me/tools by naming.
+// The keys stand in no order the page shows, so what puts them in order is the page.
 const CONFIG_MAP = {
-  'me/home':          { estate: true,  group: 'core',     order: 0 },
-  'me/tools':         { estate: true,  group: 'core',     order: 1 },
-  'me/tools-private': { estate: true,  group: 'core',     order: 2 },
-  'me/archive':       { estate: true,  group: 'archives', order: 3 },
-  'me/data-b':        { estate: true,  group: 'data',     order: 4 },
-  'me/data-a':        { estate: true,  group: 'data',     order: 5 },
   'me/gadgets':       { estate: true,  group: 'tools',    order: 6 },
+  'me/data-a':        { estate: true,  group: 'data',     order: 5 },
+  'me/tools-private': { estate: true,  group: 'core',     order: 2 },
+  'me/data-b':        { estate: true,  group: 'data',     order: 4 },
   'me/skip':          { estate: false, group: 'core',     order: 0 },
+  'me/archive':       { estate: true,  group: 'archives', order: 3 },
+  'me/tools':         { estate: true,  group: 'core',     order: 1 },
+  'me/home':          { estate: true,  group: 'core',     order: 0 },
 };
 
 test('mounts with no startup warnings or errors', () => {
@@ -94,9 +87,9 @@ test('groupSections: a section per group, groups and members ordered by each rep
 
 test('groupSections: a group ranks by its lowest member order, not its highest', async () => {
   await loadWith({
-    'me/a1': { estate: true, group: 'A', order: 1 },
-    'me/a9': { estate: true, group: 'A', order: 9 },
     'me/b5': { estate: true, group: 'B', order: 5 },
+    'me/a9': { estate: true, group: 'A', order: 9 },
+    'me/a1': { estate: true, group: 'A', order: 1 },
   });
   assert.deepEqual(sections(), [['A', ['me/a1', 'me/a9']], ['B', ['me/b5']]]);
 });

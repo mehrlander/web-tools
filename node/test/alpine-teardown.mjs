@@ -57,7 +57,7 @@ docs/,hybrid-authored,exclude,The docs
 dist/,mechanical,exclude,The pre-build
 `;
 
-const libs = ['lib/kits/csv.js','lib/kits/branch-status.js','lib/kits/branch-brief.js','lib/kits/content-registry.js',
+const libs = ['lib/kits/repo-address.js','lib/kits/traffic.js','lib/kits/csv.js','lib/kits/branch-status.js','lib/kits/branch-brief.js','lib/kits/content-registry.js',
               'lib/alpineComponents/file-review.js','lib/alpineComponents/branch-brief.js'];
 const GUARD = 'this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });';
 const BARE  = 'this.$nextTick(() => Alpine.initTree(this.$el));';
@@ -73,15 +73,18 @@ let sources = await read5(true);
 
 const HTML = `<!doctype html><html><body>
 <div id="m" x-data="branchBrief({ repo: 'me/tools', branch: 'feat/x', base: 'main' })"></div>
-<script>
-class FakeGH { constructor(c={}){this.repo=c.repo||'';this.ref=c.ref||'';}
-  async compare(){ return ${JSON.stringify(compare)}; }
-  async req(){ return []; }
+<script type="module">
+// The real client, so the page finds every helper it calls; only its reads are answered here.
+import GH from '/lib/gh-api.js';
+window.GH = GH;
+Object.assign(GH.prototype, {
+  async compare(){ return ${JSON.stringify(compare)}; },
+  async req(){ return []; },
   async get(p){ if(p==='data/design/content.csv') return { text: ${JSON.stringify(CSV)} };
-                throw Object.assign(new Error('404'), {status:404}); } }
-window.GH = FakeGH; window.TOKEN = 'tkn';
+                throw Object.assign(new Error('404'), {status:404}); } });
+window.TOKEN = 'tkn';
 </script>
-${libs.map(f => `<script src="/src/${encodeURIComponent(f)}"></script>`).join('\n')}
+${libs.map(f => `<script src="/src/${encodeURIComponent(f)}" defer></script>`).join('\n')}
 <script src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js" defer></script>
 </body></html>`;
 
@@ -122,7 +125,7 @@ const ok = (name, cond, detail = '') => {
 // count is not one card's accident.
 const cycle = async () => {
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(3000);
+  await page.waitForFunction(() => window.Alpine?.$data(document.getElementById('m')).listFiles?.length, null, { timeout: 20000 });
   errs.length = 0;                      // only what the drop produces
   await page.evaluate(() => {
     const d = Alpine.$data(document.getElementById('m'));

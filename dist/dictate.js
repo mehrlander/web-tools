@@ -26664,10 +26664,11 @@ if (boot) {\n\
 //\n\
 //   read    `gh` is a client on the registry at main. Resolves once the page's\n\
 //           copy is current: as it is, if GitHub named it current within RECENT\n\
-//           and has not failed to since, else as GitHub lists it now. `fresh` asks whatever its age. `doc` is\n\
-//           null where there is no such file. Rejects when any of that failed,\n\
-//           with `why`, the reason in words (GH.why), and the copy still held:\n\
-//           `doc`, null for none, and `at`, when that was last current, or 0.\n\
+//           and has not failed to since, else as GitHub lists it now. `fresh`\n\
+//           asks whatever its age. Rejects when any of that failed, a file that\n\
+//           is not there (404) included, with `why`, the reason in words\n\
+//           (GH.why), and the copy still held: `doc`, null for none, and `at`,\n\
+//           when that was last current, or 0.\n\
 //   draw    draw(doc, { at, kept }), for a reader that shows something while it\n\
 //           waits: called at once with the copy the page or the device holds,\n\
 //           `kept` true while GitHub has not named it current, and again if the\n\
@@ -26688,17 +26689,17 @@ if (boot) {\n\
 // next read here (kits/last-write.js).\n\
 (() => {\n\
   const RECENT = 60000;\n\
-  const files = new Map();   // repository, token and path -> { path, doc, at, kept, feed, draws, says, end }, `doc` undefined until one is drawn\n\
+  const files = new Map();   // repository, token and path -> { path, doc, at, kept, gone, feed, draws, says, end }\n\
   // A copy goes with the token that read it, and so does every watch.\n\
   window.addEventListener?.('web-tools:token-changed', () => files.clear());\n\
 \n\
   function file(gh, path) {\n\
     const id = [gh.repo, String(gh.token || '').slice(-4), path].join(' ');\n\
-    return files.get(id) || files.set(id, { path, doc: undefined, at: 0, draws: new Set(), says: new Set() }).get(id);\n\
+    return files.get(id) || files.set(id, { path, doc: null, at: 0, draws: new Set(), says: new Set() }).get(id);\n\
   }\n\
   // One view's fault is not another's, nor the copy's.\n\
   const show = async (f, draw) => {\n\
-    try { await draw(f.doc, { at: Math.max(f.at, f.feed?.at || 0), kept: f.kept }); }\n\
+    try { await draw(f.doc, { at: f.at, kept: f.kept }); }\n\
     catch (e) { window.__note?.(e, { where: 'kits/state-files.js', why: 'A view did not draw ' + f.path }); }\n\
   };\n\
   const frozen = (doc) => { for (const part of [doc?.repos, doc?.rows, doc]) if (part) Object.freeze(part); return doc; };\n\
@@ -26706,7 +26707,7 @@ if (boot) {\n\
   function watch(gh, path, draw, say) {\n\
     const f = file(gh, path);\n\
     f.draws.add(draw);\n\
-    if (f.doc !== undefined) show(f, draw);\n\
+    if (f.doc) show(f, draw);\n\
     if (say) { f.says.add(say); if (f.end) say(f.end); }\n\
     return () => { f.draws.delete(draw); f.says.delete(say); };\n\
   }\n\
@@ -26718,19 +26719,23 @@ if (boot) {\n\
     f.feed ||= window.KeptFiles.feed([path], (got, { at, kept }) => {\n\
       if (!got.size) return;\n\
       const text = got.get(path);\n\
-      Object.assign(f, { doc: text == null ? null : frozen(JSON.parse(text)), at, kept });\n\
+      f.gone = text == null;\n\
+      if (f.gone) return;\n\
+      Object.assign(f, { doc: frozen(JSON.parse(text)), at, kept });\n\
       for (const d of [...f.draws]) show(f, d);\n\
     }, { job: 'Read ' + path.split('/').pop() });\n\
     try {\n\
-      if (fresh || f.doc === undefined || f.kept || f.end?.why || Date.now() - f.feed.at >= RECENT) {\n\
+      if (fresh || !f.doc || f.kept || f.end?.why || Date.now() - f.at >= RECENT) {\n\
         await f.feed.read(gh, { cause });\n\
-        f.kept = false;\n\
-        ended(f, { at: f.feed.at, why: '' });\n\
+        if (f.gone) throw Object.assign(new Error('Not Found'), { status: 404 });\n\
+        Object.assign(f, { kept: false, at: f.feed.at });\n\
+        ended(f, { at: f.at, why: '' });\n\
       }\n\
-      return { doc: f.doc ?? null, at: f.feed.at };\n\
+      return { doc: f.doc, at: f.at };\n\
     } catch (e) {\n\
-      ended(f, { at: f.doc === undefined ? 0 : f.feed.at, why: window.GH.why(e), status: e.status });\n\
-      throw Object.assign(e, { at: f.end.at, doc: f.doc ?? null });\n\
+      const why = window.GH.why(e);\n\
+      ended(f, { at: f.at, why, status: e.status });\n\
+      throw Object.assign(e, { why, at: f.at, doc: f.doc });\n\
     } finally { stop?.(); }\n\
   }\n\
 \n\

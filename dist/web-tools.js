@@ -10339,7 +10339,7 @@ ${ROWS('h')}\n\
         if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
         const reg = new window.GH({ token: this.token, repo: this.cfg.registry(), ref: 'main' });\n\
         const take = (doc) => { this.activity = doc?.repos || null; };\n\
-        take((await window.StateFiles.read(reg, 'state/activity.json', { fresh: !!fresh, draw: take })).doc);\n\
+        take((await window.GH.found(window.StateFiles.read(reg, 'state/activity.json', { fresh: !!fresh, draw: take })))?.doc);\n\
       });\n\
     },\n\
 \n\
@@ -140573,7 +140573,7 @@ window.FabTraffic = {\n\
     if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
     const S = window.RepoSessionsCache;\n\
     const { got, unread } = await window.GH.readEach([\n\
-      ['state/sessions.json', async (path) => ({ rows: (await window.StateFiles.read(at('main'), path, { fresh })).doc?.rows || [] })],\n\
+      ['state/sessions.json', async (path) => ({ rows: (await window.GH.found(window.StateFiles.read(at('main'), path, { fresh })))?.doc.rows || [] })],\n\
       [S.TOPICS_PATH, async () => ({ topics: (await window.GH.found(S.readSlimTopics(at(S.TOPICS_REF))))?.doc?.sessions || {} })],\n\
     ], ([path, read]) => read(path), { where: 'kits/inquiry-records.js', what: 'names of sessions in', id: ([path]) => path });\n\
     const { rows = [], topics = {} } = Object.assign({}, ...got), known = {}, index = {}, titles = {};\n\
@@ -182528,9 +182528,10 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
+\n\
+\n\
  \n\
-\n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -182557,11 +182558,11 @@ ${body.outerHTML}\n\
 \n\
   function file(gh, path) {\n\
     const id = [gh.repo, String(gh.token || '').slice(-4), path].join(' ');\n\
-    return files.get(id) || files.set(id, { path, doc: undefined, at: 0, draws: new Set(), says: new Set() }).get(id);\n\
+    return files.get(id) || files.set(id, { path, doc: null, at: 0, draws: new Set(), says: new Set() }).get(id);\n\
   }\n\
  \n\
   const show = async (f, draw) => {\n\
-    try { await draw(f.doc, { at: Math.max(f.at, f.feed?.at || 0), kept: f.kept }); }\n\
+    try { await draw(f.doc, { at: f.at, kept: f.kept }); }\n\
     catch (e) { window.__note?.(e, { where: 'kits/state-files.js', why: 'A view did not draw ' + f.path }); }\n\
   };\n\
   const frozen = (doc) => { for (const part of [doc?.repos, doc?.rows, doc]) if (part) Object.freeze(part); return doc; };\n\
@@ -182569,7 +182570,7 @@ ${body.outerHTML}\n\
   function watch(gh, path, draw, say) {\n\
     const f = file(gh, path);\n\
     f.draws.add(draw);\n\
-    if (f.doc !== undefined) show(f, draw);\n\
+    if (f.doc) show(f, draw);\n\
     if (say) { f.says.add(say); if (f.end) say(f.end); }\n\
     return () => { f.draws.delete(draw); f.says.delete(say); };\n\
   }\n\
@@ -182581,19 +182582,23 @@ ${body.outerHTML}\n\
     f.feed ||= window.KeptFiles.feed([path], (got, { at, kept }) => {\n\
       if (!got.size) return;\n\
       const text = got.get(path);\n\
-      Object.assign(f, { doc: text == null ? null : frozen(JSON.parse(text)), at, kept });\n\
+      f.gone = text == null;\n\
+      if (f.gone) return;\n\
+      Object.assign(f, { doc: frozen(JSON.parse(text)), at, kept });\n\
       for (const d of [...f.draws]) show(f, d);\n\
     }, { job: 'Read ' + path.split('/').pop() });\n\
     try {\n\
-      if (fresh || f.doc === undefined || f.kept || f.end?.why || Date.now() - f.feed.at >= RECENT) {\n\
+      if (fresh || !f.doc || f.kept || f.end?.why || Date.now() - f.at >= RECENT) {\n\
         await f.feed.read(gh, { cause });\n\
-        f.kept = false;\n\
-        ended(f, { at: f.feed.at, why: '' });\n\
+        if (f.gone) throw Object.assign(new Error('Not Found'), { status: 404 });\n\
+        Object.assign(f, { kept: false, at: f.feed.at });\n\
+        ended(f, { at: f.at, why: '' });\n\
       }\n\
-      return { doc: f.doc ?? null, at: f.feed.at };\n\
+      return { doc: f.doc, at: f.at };\n\
     } catch (e) {\n\
-      ended(f, { at: f.doc === undefined ? 0 : f.feed.at, why: window.GH.why(e), status: e.status });\n\
-      throw Object.assign(e, { at: f.end.at, doc: f.doc ?? null });\n\
+      const why = window.GH.why(e);\n\
+      ended(f, { at: f.at, why, status: e.status });\n\
+      throw Object.assign(e, { why, at: f.at, doc: f.doc });\n\
     } finally { stop?.(); }\n\
   }\n\
 \n\
@@ -193835,7 +193840,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -193866,7 +193871,7 @@ ${body.outerHTML}\n\
   async function readConfigsCache(registry, token, force, draw) {\n\
     if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
     const reg = new window.GH({ token, repo: registry, ref: 'main' });\n\
-    return (await window.StateFiles.read(reg, 'state/configs.json', { fresh: !!force, draw })).doc || {};\n\
+    return (await window.StateFiles.read(reg, 'state/configs.json', { fresh: !!force, draw })).doc;\n\
   }\n\
  \n\
  \n\

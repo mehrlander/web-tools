@@ -10,9 +10,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const step = (at, read, write) => ({ at, model: 'claude-opus-5-5',
   usage: { input_tokens: 1, cache_read_input_tokens: read, cache_creation_input_tokens: write, output_tokens: 50 } });
@@ -33,18 +32,12 @@ const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
   <div id="cost" x-data="sessionBrief(window.__cost)"></div>
   <div id="old" x-data="sessionBrief(window.__old)"></div>
   <div id="empty" x-data="sessionBrief(window.__empty)"></div></body></html>` });
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-  async req() { return []; }
-}
-window.GH = FakeGH;
+window.GH = fakeGH().GH;
 window.TOKEN = 'tkn';
 const loads = [];
 window.gh = { load: async (k) => {
   loads.push(k);
-  if (k === 'kits/session-usage.js' || k === 'kits/usage-chart.js' || k === 'kits/panel-tip.js') new window.Function('window', readFileSync(path.join(repoRoot, 'lib', k), 'utf8'))(window);
-} };
+  if (/session-usage|usage-chart|panel-tip/.test(k)) runLib(window, 'lib/' + k);} };
 window.claudeMark = { svg: () => '<svg></svg>' };
 window.sessionRender = { describe: (r) => ({ title: r.short, subtitle: '' }), turns: (r) => r.replies || [], groups: (t) => t.map((x) => [x]),
                          open: async () => ({ close(){} }) };
@@ -55,19 +48,9 @@ window.__cost = { id: 'c0517ab1', repo: 'me/private', framed: true, record, pane
 window.__old = { id: 'feed0002', repo: 'me/private', framed: true, record: old, pane: 'cost' };
 window.__empty = { id: 'feed0003', repo: 'me/private', framed: true, record: { ...record, short: 'feed0003', responses: [] }, pane: 'cost' };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
-}
-for (const p of ['lib/alpine-bundle.js', 'lib/kits/session-record.js', 'lib/alpineComponents/session-brief.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js', 'lib/alpine-bundle.js', 'lib/kits/session-record.js', 'lib/alpineComponents/session-brief.js']);
 const el = (id) => window.document.getElementById(id);
 const data = (id) => Alpine.$data(el(id));
-const until = async (ok) => { for (let i = 0; i < 60 && !ok(); i++) await tick(2); return ok(); };
 await until(() => data('cost').usage);
 
 test('mounting is quiet', () => assert.deepEqual(problems, []));
@@ -89,7 +72,7 @@ test('pane=cost lands on the Overview, reads the record through the kit, and ope
 test('the cost line: the cost, the prompts, the peak and the compactions, the cost opening its panel', () => {
   const line = el('cost').querySelector('[data-cost-line]');
   const parts = [...line.children].map((n) => n.textContent.replace(/\s+/g, ' ').trim());
-  assert.deepEqual(parts.slice(1), ['2 prompts', 'context peak 205k', '1 compaction']);
+  assert.deepEqual(parts, ['$4.60', '2 prompts', 'context peak 205k', '1 compaction']);
   const btn = line.querySelector('[data-at="cost"]');
   assert.ok(btn.hasAttribute('data-fact-btn'), 'the figure is a control, as the head\'s counts are');
   assert.match(btn.querySelector('i').className, /ph-coins/, 'the icon beside the figure (house style rule 10)');
@@ -147,8 +130,13 @@ test('a tap goes to that prompt\'s turn, by its place in record.prompts', async 
   d._costHost = host;
   const jumps = [];
   d.goTurn = (i) => jumps.push(i);
-  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
-  host.querySelectorAll('rect[data-k="1"]')[0].dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-  await tick(2);
-  assert.deepEqual(jumps, [2], 'the second owner prompt is record.prompts[2]');
+  let hover = true;
+  window.matchMedia = () => ({ matches: hover, addEventListener() {}, removeEventListener() {} });
+  const tap = async (k) => { host.querySelector(`rect[data-k="${k}"]`).dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await tick(2); return [d.costPick, ...jumps]; };
+  assert.deepEqual(await tap(1), [-1, 2], 'the second owner prompt is record.prompts[2]');
+  // A finger cannot hover: the first tap marks the prompt, and the second goes.
+  hover = false;
+  assert.deepEqual(await tap(0), [0, 2]);
+  assert.deepEqual(await tap(1), [1, 2]);
+  assert.deepEqual(await tap(1), [-1, 2, 2]);
 });

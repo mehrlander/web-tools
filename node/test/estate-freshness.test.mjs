@@ -12,11 +12,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, STATE_FILES } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
-const [SESSIONS, ACTIVITY, CONFIGS] = ['sessions', 'activity', 'configs'].map((k) => 'state/' + k + '.json');
+const [SESSIONS, CONFIGS] = ['sessions', 'configs'].map((k) => 'state/' + k + '.json');
 const gh = fakeGH({ files: {}, answers: { '/user/repos': [], 'contents/state/session-topics.json': 404, 'contents/notes/**': 404, '/repos/*/*': {} } });
 
 const { window } = makeWindow({
@@ -27,7 +27,7 @@ window.GH = gh.GH;
 window.gh = { load: async () => {} };
 const shell = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
-  hasToken: () => true, _authState: 'auth', view: 'calls',
+  hasToken: () => true, _authState: 'auth', view: 'sessions',
   clock: Date.now(),
   crawlChecking: { configs: false, activity: false, sessions: false },
   cacheCheck: { configs: { at: 0, tried: 0, failed: '' },
@@ -93,10 +93,14 @@ test('a pill over two caches reports the older confirmation', () => {
 });
 
 test('the pills carry no native title, only a title-tip', async () => {
-  const src = await import('node:fs').then(fs => fs.readFileSync(new URL('../../lib/alpineComponents/estate.js', import.meta.url), 'utf8'));
-  const pill = src.slice(src.indexOf('const agePill = '), src.indexOf('</button>`;', src.indexOf('const agePill = ')));
-  assert.doesNotMatch(pill, /:title=|\stitle=/);
-  assert.match(pill, /:data-title-tip=/);
+  const pills = await until(() => {
+    const all = [...window.document.querySelectorAll('#es button')].filter((b) => /^checked|^check|^not/.test(b.textContent.trim()));
+    return all.length && all;
+  }, 'a drawn pill');
+  for (const b of pills) {
+    assert.equal(b.hasAttribute('title'), false);
+    assert.match(b.getAttribute('data-title-tip'), /^Sessions and branches: \S/);
+  }
 });
 
 // ── The copy ────────────────────────────────────────────────────────────────
@@ -115,12 +119,10 @@ test('a copy the page has just read is drawn without asking, and one confirmed u
   assert.notEqual(rows, null);
 });
 
-test('another copy is drawn, whichever reader of the page brought it, and a pane not opened yet takes none', async () => {
-  Object.assign(gh.files, { [SESSIONS]: { rows: [{ id: 'later' }] }, [ACTIVITY]: { repos: { 'me/a': {} } } });
+test('another copy is drawn, whichever reader of the page brought it', async () => {
+  gh.files[SESSIONS] = { rows: [{ id: 'later' }] };
   await window.StateFiles.read(data.regGH(), 'state/sessions.json', { fresh: true });
   assert.equal(data.sessionRows_[0].id, 'later');
-  await window.StateFiles.read(data.regGH(), 'state/activity.json');
-  assert.deepEqual(Object.keys(data.activity), [], 'no pane that draws it has been opened');
 });
 
 // The cards are the config cache's alone, so another copy of it leaves the

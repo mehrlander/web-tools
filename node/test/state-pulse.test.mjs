@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, repoRoot, STATE_FILES, forgetFiles } from './bootstrap.mjs';
+import { makeWindow, startAlpine, repoRoot, tick, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const HOUR = 3600 * 1000;
@@ -57,7 +57,14 @@ const Alpine = await startAlpine(window, [
 ]);
 const data = Alpine.$data(window.document.getElementById('sv'));
 const row = (key) => data.rows.find(r => r.key === key);
-await data.loadPulse();
+// A row's rail for one span, as drawn: { label, box }, `box` holding the
+// workday, the marks and the cursor.
+const rail = (key, span) => {
+  const label = [...window.document.querySelectorAll(`#state-${key} [data-part="body"] span`)].find(s => s.textContent === data.spanLabel(span));
+  return { label, box: label.nextElementSibling };
+};
+const marksOf = (key, span) => [...rail(key, span).box.children].filter(m => m.classList.contains(data.tone(row(key)).tick));
+await until(() => !data.loading && data.pulse.sessions && marksOf('activity', 24).length, 'the rails');
 
 test('only a row with a truthful stream gets a strip', () => {
   // Repo configs stores one timestamp per history entry and it is the CRAWL's
@@ -93,19 +100,13 @@ test('a tick is placed by time alone, left is older', () => {
 test('every tick is identical, so density is the only other variable', () => {
   // The strip encodes time and count. A per-event magnitude would need a second
   // variable, and no event here carries one: a commit is not bigger than
-  // another commit. Held in the template, since that is where a height or a
-  // heat scale would have to appear.
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const tick = src.slice(src.indexOf('x-for="(t, i) in (pulse['), src.indexOf('</template>', src.indexOf('x-for="(t, i) in (pulse[')));
-  assert.match(tick, /w-px h-3/, 'a fixed width and height');
-  // The colour is bound from the row's stream and not written per tick, so what
-  // this asserts here is that nothing VARIES within a rail: one class for every
-  // mark on it, resolved once from the row.
-  assert.match(tick, /:class="tone\(\S+?\)\.tick"/, 'one class for every tick on a rail');
-  assert.doesNotMatch(tick, /height:|opacity:|scale/, 'nothing may vary per event');
-  // The alpha is on the tick itself so overlapping marks compound, which is how
-  // a dense hour gets darker without anything computing a density.
-  assert.match(tick, /:style="'left:' \+ t \+ '%'"/, 'position is the only bound style');
+  // another commit.
+  const marks = marksOf('activity', 24);
+  assert.equal(marks.length, 3);
+  // own way: the case is that every tick looks the same
+  assert.equal(new Set(marks.map(m => m.className)).size, 1, 'one class for every tick on a rail');
+  assert.deepEqual(marks.map(m => m.getAttribute('style')), [...data.pulse.activity[24].ticks].map(t => `left:${t}%`),
+    'position is the only bound style');
 });
 
 test('a stream owns a colour, and the pair is locked', () => {
@@ -169,15 +170,15 @@ test('last change is the newest SOURCE event, not the cache commit', () => {
   // The whole point. The cache file could have been committed a minute ago over
   // a day-old commit, or hold a fresh commit and not have been rebuilt since.
   const r = { ...row('activity'), builtAt: 'x' };
-  assert.equal(data.changeAgo(r), 'a while ago');
+  assert.equal(data.changeAgo(r), window.GH.ago(iso(1)));
   assert.match(data.changeTitle(r), /when the source last moved/);
   assert.equal(data.pulse.activity[168].newest, iso(1));
 });
 
 test('a row with no stream still says when the cache was rebuilt', () => {
   // `updated` remains exact for what it names. Two readings, two words.
-  const r = { ...row('configs'), builtAt: 'x' };
-  assert.equal(data.changeAgo(r), 'a while ago');
+  const r = { ...row('configs'), builtAt: iso(3) };
+  assert.equal(data.changeAgo(r), window.GH.ago(iso(3)));
   assert.match(data.changeTitle(r), /when this cache file was last committed/i);
 });
 
@@ -202,8 +203,16 @@ test('a list that runs out inside the window says so', () => {
   assert.match(data.pulseTitle({ key: 'probe', stream: 'commits' }, 24), /unknown rather than quiet/);
 });
 
-test('teardown clears the tick and the listeners', () => {
+test('teardown clears the tick and the listeners', async () => {
+  const say = () => window.document.dispatchEvent(new window.CustomEvent('web-tools:cache-checked', { detail: { settled: true } }));
+  const asked = gh.requests.length;
+  say();
+  await until(() => gh.requests.length > asked && !data.loading, 'the view to read again after a crawl');
   data.destroy();
+  const then = gh.requests.length;
+  say();
+  await tick();
+  assert.equal(gh.requests.length, then, 'and not once it has gone');
 });
 
 test('every rail says its own span, and says it once', () => {
@@ -215,11 +224,8 @@ test('every rail says its own span, and says it once', () => {
   assert.deepEqual([...data.SPANS], [168, 24], 'context on top, detail beneath');
   assert.equal(data.spanLabel(168), '7d');
   assert.equal(data.spanLabel(24), '24h');
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const rail = src.slice(src.indexOf('const TICKS ='), src.indexOf('const PROGRESS ='));
-  assert.match(rail, /x-text="spanLabel\(s\)"/, 'the label reads the span it draws');
-  assert.doesNotMatch(rail, />24h<|>7d</, 'no typed copy of a span');
-});
+  for (const key of ['activity', 'sessions'])
+    assert.deepEqual([...window.document.querySelectorAll(`#state-${key} [data-part="body"] span`)].map(s => s.textContent).filter(s => /^\d+[dh]$/.test(s)), ['7d', '24h'], key);});
 
 test('a session still running counts as active now, not at its start', () => {
   // THE BUG THIS FILE EXISTS TO PREVENT REPEATING. `started` is pinned at
@@ -284,16 +290,9 @@ test('the rails are tied by the calendar, not by a second fill', () => {
   assert.equal(week[0].letter, day[0].letter, 'and today is today on both');
   assert.equal(week[0].k, 0);
   // One fill in the fill channel, and it is the workday.
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const tmpl = src.slice(src.indexOf('const TICKS ='), src.indexOf('const PROGRESS ='));
-  // The rail box alone: the lane below it draws capsules the same way, and they
-  // are a different channel, which is the whole point of putting them there.
-  const rail = tmpl.slice(0, tmpl.indexOf('One capsule a day'));
-  assert.equal([...rail.matchAll(/absolute inset-y-0/g)].length, 1,
-    'exactly one full-height fill behind the marks, and it is the workday');
-  assert.match(rail, /workSpans\(s\)/, 'that one');
-  assert.doesNotMatch(tmpl, /zoomPct/, 'and no band left to draw');
-});
+  for (const s of data.SPANS)
+    assert.equal(rail('activity', s).box.querySelectorAll('.inset-y-0').length, data.workSpans(s).length,
+      'the only full-height fills behind the marks are the workdays');});
 
 // ── The tick under the pointer ─────────────────────────────────────────────
 
@@ -352,11 +351,11 @@ test('a crawl\'s new document draws the strip, and only the file that moved is r
 });
 
 test('the rail uses data-rail-cursor and no native title attribute', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const rail = src.slice(src.indexOf('const TICKS ='), src.indexOf('const PROGRESS ='));
-  assert.doesNotMatch(rail, /:title=/, 'the rail must not use native title tooltips');
-  assert.match(rail, /<span data-rail-cursor\b/, 'the rail carries a note cursor');
-});
+  for (const s of data.SPANS) {
+    const { box } = rail('activity', s);
+    assert.equal(box.querySelectorAll('[title]').length, 0, 'the rail must not use native title tooltips');
+    assert.equal(box.querySelectorAll('[data-rail-cursor]').length, 1, 'the rail carries a note cursor');
+  }});
 
 test('tickNote formats the responsible repo, detail, branch, and relative time', () => {
   const t = Date.parse('2026-09-17T12:00:00Z');

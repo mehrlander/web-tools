@@ -21,7 +21,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import nodePath from 'node:path';
-import { makeWindow, startAlpine, repoRoot, STATE_FILES, forgetFiles } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, startAlpine, repoRoot, tick, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // The route manifest, which carries the authored side of who reads what.
@@ -47,18 +47,15 @@ const SESSIONS = {
   ],
 };
 
-const gh = fakeGH({
-  files: { 'state/sessions.json': SESSIONS, 'state/activity.json': { repos: {} }, 'docs/app-routes.csv': ROUTES_CSV },
-  answers: { commits: [] }, methods: { ago: (iso) => 'aged:' + iso },
-});
-gh.GH.ago = (iso) => 'aged:' + iso;
-
+const gh = fakeGH({ files: { 'state/sessions.json': SESSIONS, 'state/activity.json': { repos: {} }, 'docs/app-routes.csv': ROUTES_CSV },
+  answers: { commits: [] } });
+const card = (key) => window.document.getElementById('state-' + key);
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="stateView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = gh.GH;
-window.Element.prototype.scrollIntoView = function(){};   // jsdom has none
+const { shown } = fakeLayout(window);
 window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
 
 const Alpine = await startAlpine(window, [
@@ -69,9 +66,9 @@ const Alpine = await startAlpine(window, [
   'lib/alpineComponents/state-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('sv'));
-await data.loadPulse();
+await until(() => !data.loading && data.titles?.total, 'the titles');
 
-test('the row exists before anything is read', () => {
+test('the row exists before anything is read', async () => {
   // The other rows render their shape immediately and fill in ages after; a row
   // that appeared only once a fetch landed would flicker into a list whose
   // whole subject is what the estate holds.
@@ -79,6 +76,24 @@ test('the row exists before anything is read', () => {
   assert.equal(fresh.total, 0);
   assert.equal(fresh.named, 0);
   assert.equal(fresh.iso, '', 'no export read means no age claimed');
+
+  const held = data.titles;
+  data.titles = null;
+  await until(() => !card('titles'), 'no card for no row');
+  let answer;
+  const answered = new Promise(r => { answer = r; });
+  gh.files['state/sessions.json'] = async () => { await answered; return SESSIONS; };
+  forgetFiles(window);
+  const reading = data.load();
+  try {
+    await until(() => card('titles'), 'the card while the file is still being read');
+    assert.match(card('titles').textContent, /reading/);
+  } finally {
+    answer();
+    await reading;
+    gh.files['state/sessions.json'] = SESSIONS;
+  }
+  assert.deepEqual(data.titles, held);
 });
 
 test('the export states its own date, not the moment it was read', () => {
@@ -89,8 +104,8 @@ test('the export states its own date, not the moment it was read', () => {
   // view guessing on the source's behalf.
   assert.equal(data.titles.at, SESSIONS.titlesAt);
   assert.equal(data.titles.from, SESSIONS.titlesFrom);
-  assert.equal(data.ago(data.titles.iso), 'aged:' + SESSIONS.titlesAt + 'T00:00:00Z',
-    'the age is taken off the export date, not off the read');
+  assert.equal(data.titles.iso, SESSIONS.titlesAt + 'T00:00:00Z', 'the age is taken off the export date, not off the read');
+  assert.ok(card('titles').textContent.includes(window.GH.ago(data.titles.iso)));
 });
 
 test('coverage counts the column, and the tooltip carries the floor', () => {
@@ -140,10 +155,9 @@ test('the reading rides the read the strip already makes', async () => {
   // Two reads for two caches. The view refuses a 1.5 MB fetch for four
   // timestamps elsewhere on this screen, so buying a second one here for four
   // numbers already inside a file it holds would be the same trade it refused.
-  forgetFiles(window);
-  const before = gh.reads.length;
+  gh.reads.length = 0; forgetFiles(window);
   await data.loadPulse();
-  assert.deepEqual(gh.reads.slice(before).map((r) => r.split(':').pop()).sort(), ['state/activity.json', 'state/sessions.json'], 'no read of its own');
+  assert.deepEqual(gh.reads.sort(), ['me/registry@main:state/activity.json', 'me/registry@main:state/sessions.json'], 'no read of its own');
 });
 
 test('the row links the export where it lives, not into the registry', () => {
@@ -164,30 +178,15 @@ test('titles seen in the records name their own file, in the registry', () => {
   assert.equal(data.titles.verb, undefined, 'an export keeps the word exported');
 });
 
-test('the row sits with Sessions, which is where the hand-off lands', async () => {
+test('the row sits with Sessions, which is where the hand-off lands', () => {
   // THE ROUTE THIS ORDER EXISTS FOR. The Sessions pane no longer carries the
   // export's date; it carries an age pill that calls goState('sessions'), and
   // aim() scrolls that card to the middle of the screen. So the titles reading
   // has to be in the screen the pill lands in, which means directly under the
   // Sessions card rather than past a cache about something else.
   //
-  // Held on the rendered order rather than on a constant, because the order a
-  // reader gets is the order the template emits, and the two rows are written
-  // as separate blocks with nothing but their position tying them together.
-  const { readFileSync } = await import('node:fs');
-  const path = (await import('node:path')).default;
-  const { repoRoot } = await import('./bootstrap.mjs');
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const groups = src.indexOf('x-for="g in rowGroups"');
-  const titles = src.indexOf('${TITLES_CARD}');
-  // The offline card is a const (OFFLINE_CARD, also the strip's detail
-  // since 2026-12-18); where the list template places it is the order.
-  const offline = src.indexOf('${OFFLINE_CARD}');
-  assert.ok(groups > -1 && titles > -1 && offline > -1, 'all three blocks render');
-  assert.ok(groups < titles, 'the crawled rows come first; Sessions is the last of them');
-  assert.ok(titles < offline,
-    'the titles row must follow Sessions directly: the pane aims at sessions and ' +
-    'the export reading has to be in that screen, not past the entity index');
+  const cards = [...window.document.querySelectorAll('[data-part="item"][id^="state-"]')].map(c => c.id.slice(6));
+  assert.equal(cards[cards.indexOf('sessions') + 1], 'titles', cards.join(' '));
 });
 
 test('it says who reads it, and answers to the deep link like any row', async () => {
@@ -198,6 +197,9 @@ test('it says who reads it, and answers to the deep link like any row', async ()
   await data.loadRouteReads();
   assert.equal(data.feedsOf('titles').join(' '), 'sessions');
   data.aim('titles');
-  assert.equal(data.item, 'titles');
+  await until(() => shown.includes(card('titles')), 'the card to come into view');
+  await tick();
+  // own way: the border is all that marks the card the address names
+  assert.ok(card('titles').classList.contains('border-primary'), 'and it is tinted');
   data.destroy();
 });

@@ -106,10 +106,16 @@ for (const [name, status, says] of [['a dropped connection', 0, /did not answer/
   });
 }
 
-test('a file that is not there is no document, and a registry this token cannot see is a failure', async () => {
+test('a file that is not there is a 404, as is a registry this token cannot see, and one that went leaves what was shown', async () => {
+  const p = page(), draw = drawing(), was = gh.files[ACT];
   delete gh.files[ACT];
-  const p = page();
-  assert.equal((await p.read(ACT)).doc, null);
+  const none = await p.read(ACT, { draw }).catch((e) => e);
+  assert.deepEqual([none.status, none.doc, none.at, draw.got], [404, null, 0, []]);
+  gh.files[ACT] = was;
+  assert.deepEqual(Object.keys((await p.read(ACT)).doc.repos), ['me/a'], 'and read once it is there');
+  delete gh.files[ACT];
+  const gone = await p.read(ACT, { fresh: true, draw }).catch((e) => e);
+  assert.deepEqual([gone.status, Object.keys(gone.doc.repos), gone.at > 0], [404, ['me/a'], true]);
   delete gh.files[SES];
   assert.equal((await page().read(SES).catch((e) => e)).status, 404);
   gh.unanswered.splice(0);

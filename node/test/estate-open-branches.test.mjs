@@ -12,30 +12,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, deckGeometry, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-class FakeGH {
-  // The views call the static GH.ago (gh-fetch.js); it answers with this
-  // fake's own formatter below.
-  static ago(d) { return FakeGH.prototype.ago.call(null, d); }
-  constructor(conf = {}) { this.repo = conf.repo || ''; }
-  // The relative-time source behind agoOf/agoShort. Fixed "now" so the
-  // lifespan labels below are deterministic.
-  ago(iso) {
-    const h = Math.round((Date.parse('2026-07-20T00:00:00Z') - Date.parse(iso)) / 3600000);
-    if (h < 1) return 'just now';
-    if (h < 24) return h + ' hours ago';
-    return Math.round(h / 24) + ' days ago';
-  }
-  async get() { throw new Error('404'); }
-  async ls() { throw new Error('404'); }
-  async req() { throw new Error('404'); }
-}
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
+// The relative-time source behind agoOf/agoShort, from a fixed "now" so the
+// lifespan labels below are deterministic.
+gh.GH.ago = (iso) => {
+  const h = Math.round((Date.parse('2026-07-20T00:00:00Z') - Date.parse(iso)) / 3600000);
+  if (h < 1) return 'just now';
+  if (h < 24) return h + ' hours ago';
+  return Math.round(h / 24) + ' days ago';
+};
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 const opened = [];
 window.open = (url) => { opened.push(url); return null; };
 window.__app = {
@@ -68,7 +61,6 @@ const Alpine = await startAlpine(window, [
 // suites. Here the deck's bookkeeping is the subject, so a slide is a name.
 Alpine.data('branchBrief', (opts) => ({ opts, init(){ this.$el.textContent = opts.branch; } }));
 const data = Alpine.$data(window.document.getElementById('es'));
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
 
 // A cache entry: `branches` are scan rows, `prs` are open pull requests.
 const entry = (branches, prs, def = 'main') => ({
@@ -109,13 +101,12 @@ seed();
 const plain_ = (v) => JSON.parse(JSON.stringify(v));
 const names = (rows) => plain_(rows.map(r => r.repo + '/' + r.name));
 
-// The component's own default, captured before the baseline below overrides it.
-// Recorded rather than assumed: these tests share one `data`, so a test that
-// inherits a default is really asserting the previous test's leftovers.
 const DEFAULT_SCOPE = data.branchScope;
-// Most of this file was written against Open and reads its semantics, so the
-// baseline is stated once here instead of riding on whatever the default
-// happens to be. Tests that need another scope set it and restore it.
+test('the pane opens on the active branches', () => assert.equal(DEFAULT_SCOPE, 'active'));
+
+// Most of this file reads Open's semantics, so the baseline is stated once here
+// instead of riding on the default. Tests that need another scope set it and
+// restore it.
 data.branchScope = 'open';
 
 test('openBranches: open PRs and stranded branches only, freshest first', () => {
@@ -213,7 +204,7 @@ test('branchMenuItems: a PR row offers its tabs, a bare branch offers New PR', (
 });
 
 // The menu is GitHub DESTINATIONS. Staging sends files to this app's own Stage,
-// so it left on 2026-08-18 for a control on the row's action line; `copyName` is
+// so it is not here; `copyName` is
 // the one row that stays without opening github.com, because a branch name is
 // the ADDRESS of what every other row opens and there is no address bar here to
 // lift it from. A new row that is neither belongs somewhere else.
@@ -272,7 +263,7 @@ test('filesTitle appends the scan verdict where there is one, and claims no spli
   assert.equal(bare, '9 files changed against main\nOpen the files on this branch.');
 });
 
-test('the GitHub menu holds GitHub destinations, and one documented exception', () => {
+test('the GitHub menu marks each row as leaving for GitHub, but for one documented exception', () => {
   for (const row of [data.openBranches[0], data.openBranches[1]]) {
     data.menuBranch = row;
     for (const item of plain_(data.branchMenuItems)) {
@@ -283,11 +274,11 @@ test('the GitHub menu holds GitHub destinations, and one documented exception', 
   }
 });
 
-test('staging is a row control, not a menu row', () => {
+test('the branch menu does not stage', () => {
   data.menuBranch = data.openBranches[0];
   assert.ok(!plain_(data.branchMenuItems.map(i => i.key)).includes('stageDiff'));
   // And the key is gone from the RUNNER too, rather than left as a branch that
-  // nothing dispatches: the row's button calls stageBranchDiff directly.
+  // nothing dispatches.
   const calls = [];
   const real = data.stageBranchDiff;
   data.stageBranchDiff = (...a) => { calls.push(a); };
@@ -328,7 +319,7 @@ const openCard = (cls) => {
 test('the card opens on the crawl digest before any file name is read', () => {
   openCard('added');
   data.rowCardRead = null;
-  assert.deepEqual(plain_(data.rowCard.shape.exts), [['.md', 2]]);
+  assert.deepEqual(plain_(data.rowCardShape.exts), [['.md', 2]]);
   assert.deepEqual(plain_(data.rowCardSummary), { count: 2, lines: '' },
     'the count is the crawl-s, and no line total is claimed before the diff lands');
   assert.deepEqual(plain_(data.rowCardList), [], 'no names yet, and none invented');
@@ -588,9 +579,9 @@ test('a compare that did not read says why on the commits card too', async () =>
   await withDeck(async () => { throw new Error('GitHub Error 403'); }, async () => {
     data.openRowCard(data.allBranchRows.find(r => r.name === 'feat/a'), 'ahead', { currentTarget: {} });
     await until(() => data.rowCardMine?.error, 'the reason');
-    await tick();
     assert.equal(data.rowCardSummary.count, 4, 'over the crawl-s count');
-    const said = [...window.document.querySelectorAll('[x-text="rowCardMine?.error"]')].filter((n) => n.style.display !== 'none');
+    const drawn = () => [...window.document.querySelectorAll('[x-text="rowCardMine?.error"]')].filter((n) => n.style.display !== 'none');
+    const said = await until(() => drawn()[0]?.textContent && drawn(), 'the reason on the card');
     assert.deepEqual(said.map((n) => n.textContent), ['Could not read the compare: GitHub Error 403']);
   });
 });
@@ -641,14 +632,13 @@ test('runBranchMenu builds the GitHub destinations', () => {
   assert.equal(urlFor('prFiles', row), 'https://github.com/me/tools/pull/12/files');
   assert.equal(urlFor('prChecks', row), 'https://github.com/me/tools/pull/12/checks');
   assert.equal(urlFor('newPr', bare), 'https://github.com/me/tools/compare/main...feat/b?expand=1');
+  // GitHub's new-file form ON the branch, the filename prefilled in the inbox
+  // the repo declares, else dump/, so pasted content is committed there.
+  assert.match(urlFor('dropFile', row), /^https:\/\/github\.com\/me\/tools\/new\/feat\/a\?filename=dump/);
+  window.__app.estateConfigs = { 'me/tools': { inbox: 'inbox' } };
+  assert.match(urlFor('dropFile', row), /\?filename=inbox/);
+  delete window.__app.estateConfigs;
 });
-
-// ── Drop a file here ─────────────────────────────────────────────────────
-// The branch menu's one write-shaped destination: GitHub's new-file form
-// opened ON the branch with the filename prefilled, so pasted content commits
-// to the branch without riding through chat. The branch keeps its slashes raw
-// (the form GitHub's own UI emits); the filename lands in the repo's declared
-// inbox, else dump/, date-stamped.
 
 // ── The branch deck ─────────────────────────────────────────────────────
 // Tapping a branch name opens the list as a swipe-deck, one slide per row.
@@ -657,25 +647,24 @@ test('runBranchMenu builds the GitHub destinations', () => {
 // iframe plumbing went with the change.
 
 const deckOf = () => data._deck;
+const openDeck = async (row) => { data.openBranchDetail(row); await until(() => deckOf()?.el.querySelector('h1')?.textContent, 'the deck'); };
+const closeDeck = async () => { data.closeDetail(); await until(() => !window.swipeDeck.stack.length && !window.document.querySelector('.sd-header'), 'the deck to close'); };
 
 test('tapping a row takes over: the frozen list is the deck, opened at the row', async () => {
   seed();
   const row = data.openBranches[1];
-  data.openBranchDetail(row);
-  await tick(4);
+  await openDeck(row);
   assert.equal(data.detail.i, 1);
   assert.equal(data.detail.rows.length, 3, 'the list as tapped is the sequence');
   assert.equal(data.detailRow.name, row.name);
   assert.ok(deckOf(), 'and it is a deck, not markup');
   assert.equal(deckOf().deck.count, 3, 'one slide per row');
-  data.closeDetail();
-  await tick(4);
+  await closeDeck();
 });
 
 test('the header names the branch, its repo and an open PR', async () => {
   seed();
-  data.openBranchDetail(data.openBranches[0]);      // feat/a, PR #12 draft
-  await tick(4);
+  await openDeck(data.openBranches[0]);      // feat/a, PR #12 draft
   const el = deckOf().el;
   // The last segment, the way the file deck titles a file by its filename: a
   // header at phone width has room for one of the two, and the slug is the
@@ -685,15 +674,13 @@ test('the header names the branch, its repo and an open PR', async () => {
   assert.match(el.querySelector('h1 + p').textContent, /#12/);
   const link = el.querySelector('a[href*="/pull/12"]');
   assert.ok(link, 'the PR is the header exit');
-  data.closeDetail();
-  await tick(4);
+  await closeDeck();
 });
 
 test('a merged PR reaches the header from the slide, since the cache never saw it', async () => {
   seed();
   const row = data.openBranches.find(r => r.name === 'feat/b');   // no PR in openPRs
-  data.openBranchDetail(row);
-  await tick(4);
+  await openDeck(row);
   assert.equal(data.detailPrNumber, 0, 'the crawl asks for open pull requests only');
   assert.ok(!deckOf().el.querySelector('a[href*="/pull/"]'), 'so the header has no exit yet');
 
@@ -702,69 +689,60 @@ test('a merged PR reaches the header from the slide, since the cache never saw i
   assert.match(deckOf().el.querySelector('h1 + p').textContent, /#409/);
   assert.match(deckOf().el.querySelector('h1 + p').textContent, /merged/);
   assert.ok(deckOf().el.querySelector('a[href*="/pull/409"]'));
-  data.closeDetail();
-  await tick(4);
+  await closeDeck();
 });
 
 test('a slide that settles while the reader is elsewhere waits its turn', async () => {
   seed();
-  data.openBranchDetail(data.openBranches[0]);
-  await tick(4);
+  await openDeck(data.openBranches[0]);
   const before = deckOf().el.querySelector('h1 + p').textContent;
   data.onSlideMeta(1, { repo: 'me/tools', branch: 'feat/b', pr: 999, prState: 'merged' });
   assert.equal(deckOf().el.querySelector('h1 + p').textContent, before,
     'a neighbour finishing its read does not rewrite the header of the slide in view');
   data.onDeckSlide(1);
   assert.match(deckOf().el.querySelector('h1 + p').textContent, /#999 · merged/, 'and heads its own when swiped to');
-  data.closeDetail();
-  await tick(4);
+  await closeDeck();
 });
 
 test('the header follows the reader from slide to slide', async () => {
   seed();
-  data.openBranchDetail(data.openBranches[0]);
-  await tick(4);
+  await openDeck(data.openBranches[0]);
   data.onDeckSlide(2);                              // me/home/fresh, PR #7
   assert.equal(deckOf().el.querySelector('h1').textContent, 'fresh',
     'a branch with no slash is its own last segment');
   assert.match(deckOf().el.querySelector('h1 + p').textContent, /home/);
   assert.match(deckOf().el.querySelector('h1 + p').textContent, /#7/);
-  data.closeDetail();
-  await tick(4);
+  await closeDeck();
 });
 
 test('the mark lists the whole set, each branch named the way the header names one', async () => {
   seed();
-  data.openBranchDetail(data.openBranches[0]);
-  await tick(4);
+  await openDeck(data.openBranches[0]);
   const mark = deckOf().el.querySelector('.sd-header').children[1];
   assert.equal(mark.tagName, 'BUTTON', 'a list behind the mark makes it a button');
   mark.click();
-  await tick(4);
-  const listed = [...deckOf().el.querySelector('.sd-index').children];
+  const listed = await until(() => { const rows = deckOf().el.querySelector('.sd-index')?.children; return rows?.length && [...rows]; }, 'the list');
   assert.equal(listed.length, 3, 'one row per branch in the deck');
   assert.match(listed[2].textContent, /fresh/, 'the slug, as the header shows it');
   assert.match(listed[2].textContent, /home/);
   assert.match(listed[2].textContent, /#7/, 'and the repo and PR its subtitle carries');
+  // The list has a history entry of its own, and the deck closes once that is gone.
+  const back = new Promise((r) => window.addEventListener('popstate', r, { once: true }));
   mark.click();
-  await tick(4);
-  data.closeDetail();
-  await tick(6);
+  await back;
+  await closeDeck();
 });
 
 test('opening while one is open replaces it rather than stacking a second', async () => {
   seed();
-  data.openBranchDetail(data.openBranches[0]);
-  await tick(4);
+  await openDeck(data.openBranches[0]);
   const first = data._deck;
   data.openBranchDetail(data.openBranches[1]);
-  await tick(6);
-  assert.notEqual(data._deck, first, 'a new deck');
+  await until(() => data._deck && data._deck !== first && window.swipeDeck.stack.length === 1, 'a new deck');
   assert.equal(window.swipeDeck.stack.length, 1,
     'and only one: two branch decks is the same level twice, not a level down');
   assert.equal(data.detailRow.name, 'feat/b');
-  data.closeDetail();
-  await tick(6);
+  await closeDeck();
 });
 
 test('two opens while the kits load leave one deck, which one close clears', async () => {
@@ -797,12 +775,11 @@ test('a deck whose kit does not load says so and leaves the address', async () =
 
 test('closing clears the shell at once, whatever the deck does next', async () => {
   seed();
-  data.openBranchDetail(data.openBranches[0]);
-  await tick(4);
+  await openDeck(data.openBranches[0]);
   data.closeDetail();
   assert.equal(data.detail, null, 'synchronously, so a caller can open something else');
   assert.equal(data._deck, null);
-  await tick(6);
+  await closeDeck();
 });
 
 // ── The SESSION row's cards ──────────────────────────────────────────────
@@ -927,6 +904,8 @@ test('a list card is complete on open: no read can sharpen it', () => {
   data.openSessionCard(row, 'tools', null);
   const before = plain_(data.rowCardSummary);
   data.rowCardRead = { key: 'anything', loading: true, error: '', files: [] };
+  assert.deepEqual(before, { count: 431, lines: '' }, "the record's own count");
+  data.rowCardRead = { key: data.rowCardKey(data.rowCard.repo, data.rowCard.name, data.rowCard.base), loading: false, error: '', files: CARD_FILES };
   assert.deepEqual(plain_(data.rowCardSummary), before,
     'the branch cards wait on a compare; this one never does');
 });
