@@ -100002,7 +100002,7 @@ ${LIST_STATE('tabCalls')}\n\
                         <button type=\"button\" @click=\"showAnswered = !showAnswered\" data-waiting-answered-toggle\n\
                                 class=\"self-start flex cursor-pointer items-center gap-1.5 px-2 py-1.5 text-sm text-base-content/60 hover:text-primary\">\n\
                           <i class=\"ph\" :class=\"showAnswered ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
-                          <span x-text=\"(answered.length > tabAnswered.length ? tabAnswered.length + ' of ' : '') + answered.length + ' answered'\"></span></button>\n\
+                          <span x-text=\"(allAnswered.length > tabAnswered.length ? tabAnswered.length + ' of ' : '') + allAnswered.length + ' answered'\"></span></button>\n\
                         <template x-if=\"showAnswered\">\n\
                           <div class=\"flex flex-col\">\n\
                             <template x-for=\"c in tabAnswered\" :key=\"c.id\">\n\
@@ -100428,7 +100428,7 @@ ${CARD}\n\
       },\n\
       get tabCalls() { return this.callsOf(this.tab, this.listCalls); },\n\
       get tabSettled() { return this.callsOf(this.tab, this.settledCalls); },\n\
-      get answered() { return this.callsOf(this.tab, this.answeredCalls); },\n\
+      get allAnswered() { return this.callsOf(this.tab, this.answeredCalls); },\n\
       get tabAnswered() { return this.answeredOf(this.tab); },\n\
  \n\
       answeredOf(t) {\n\
