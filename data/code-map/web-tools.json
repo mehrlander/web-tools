@@ -5893,7 +5893,7 @@
    "family": "kits/repo-*",
    "lines": 270,
    "bytes": 12000,
-   "tests": 2,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 7200,

@@ -25,7 +25,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { RealGH } from './bootstrap.mjs';
+import { RealGH, loadKit } from './bootstrap.mjs';
 
 const shellSrc = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
 const runnerSrc = readFileSync(path.join(repoRoot, 'node', 'activity-crawl.mjs'), 'utf8');
@@ -310,7 +310,7 @@ test('activity-crawl supports --git-repo and activity-cache passes the checked-o
 // One repository with one of everything the crawl reads, and one read refused at
 // a time. What the pass could not read is what it must not change.
 
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-checks.js'), 'utf8'))(win);
+win.RepoChecks = loadKit('repo-checks').RepoChecks;
 win.GH = RealGH;
 const AT = Date.parse('2026-12-17T01:00:00Z');
 const REPO = 'mehrlander/widget';

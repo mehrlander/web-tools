@@ -16,14 +16,13 @@ import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 import { parseCsv, splitList } from '../build/registries-load.mjs';
 import { lift } from './lift.mjs';
 import { makeShell, page } from './shell.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/route-activity.js'), 'utf8');
 const window = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(window);
-new Function('window', src)(window);
+loadKit('route-activity', { window });
 const R = window.routeActivity;
 
 // Assembled from two CSVs since 2026-08-16, and through the FOLD'S OWN builder

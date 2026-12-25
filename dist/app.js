@@ -70880,7 +70880,7 @@ document.addEventListener('alpine:init', function () {\n\
           const { hits, note, noteTip } = await window.EstateSearch.sessions(\n\
             { q, registry: S.REGISTRY_REPO, token: window.TOKEN, hidden: S.estateHidden });\n\
           this.sess_ = { q, hits, loading: false, note, noteTip };\n\
-        } catch (e) { this.sess_ = { q, hits: [], loading: false, note: 'Session search failed: ' + window.GH.why(e) }; }\n\
+        } catch (e) { this.sess_ = { q, hits: [], loading: false, error: window.GH.why(e) }; }\n\
         this.rev_++;\n\
  \n\
 \n\
@@ -71130,6 +71130,8 @@ document.addEventListener('alpine:init', function () {\n\
             const slot = this.sess_?.q === frag ? this.sess_ : null;\n\
             if (slot?.loading || (!slot && frag.length >= 3 && S.hasToken?.())) {\n\
               rows.push({ key: 'vs:load', icon: 'ph-circle-notch', kind: 'noop', spin: true, dim: true, label: 'Searching sessions…' });\n\
+            } else if (slot?.error) {\n\
+              rows.push({ key: 'vs:err', icon: 'ph-warning', kind: 'noop', label: 'Session search failed', note: slot.error });\n\
             } else if (slot) {\n\
               rows.push(...slot.hits.slice(0, FILES_MORE).map(h => ({\n\
                 key: 's:' + h.id, icon: 'ph-chat-circle-text',\n\
@@ -71313,6 +71315,7 @@ document.addEventListener('alpine:init', function () {\n\
                 sub: h.day, note: h.frag,\n\
                 kind: 'session', id: h.id, day: h.day, find: slot.q,\n\
               })),\n\
+              ...this.leftRow('sess:left', slot.note, slot.noteTip),\n\
             ], slot.hits.length);\n\
           }\n\
         } else {\n\
