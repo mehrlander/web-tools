@@ -1,5 +1,5 @@
 path,dropped
-app/index.html,23
+app/index.html,3
 lib/alpineComponents/app-switch.js,2
 lib/alpineComponents/compactions.js,2
 lib/alpineComponents/config.js,1
@@ -20,11 +20,7 @@ lib/alpineComponents/stage.js,3
 lib/alpineComponents/tools.js,2
 lib/alpineComponents/viewer.js,1
 lib/alpineComponents/waiting.js,2
-lib/build.js,1
-lib/gh-api.js,1
 lib/gh-boot.js,2
-lib/gh-fetch.js,1
-lib/gh-transfer.js,1
 lib/kits/activity-crawl.js,7
 lib/kits/annotate.js,1
 lib/kits/content-index.js,1

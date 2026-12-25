@@ -1,5 +1,5 @@
 path,namespace,gloss,lines,boot,demo,users,used_by,tested
-lib/kits/activity-crawl.js,ActivityCrawl,"One repo's activity crawl: the GitHub reads that fill a single entry of state/activity.json, lifted out of the app on 2026-09-19 so the browser and a headless…",357,no,no,1,app/index.html,yes
+lib/kits/activity-crawl.js,ActivityCrawl,"One repo's activity crawl: the GitHub reads that fill a single entry of state/activity.json, lifted out of the app on 2026-09-19 so the browser and a headless…",361,no,no,1,app/index.html,yes
 lib/kits/annotate.js,Annotate,"notes pinned to pieces of a page: select text (or pick an element, or drag a rectangle), write a note, and carry the set out as markdown for a chat model, as…",4843,no,yes,7,app/index.html;lib/kits/brief.js;lib/kits/demos/annotate.html;lib/kits/demos/index.html;lib/kits/fab-notes.js;pages/annotate.html;pages/approve.html,yes
 lib/kits/app-css-probe.js,AppCssProbe,"the app's prebuilt stylesheet (dist/app.css), watched for a Tailwind class it does not hold; on the first one, the browser compiler is loaded as a fallback.",236,no,no,12,app/index.html;lib/gh-boot.js;pages/bench.html;pages/delivery.html;pages/doc-growth.html;pages/launcher.html;pages/pip-steps.html;pages/pivot-concepts.html;pages/pivot-table.html;pages/shortcut-edit.html;pages/shortcut-run.html;pages/transform.html,yes
 lib/kits/app-views.js,AppViews,the app's view declarations: each view's search.,75,no,no,1,app/index.html,yes
@@ -23,7 +23,7 @@ lib/kits/code-doc.js,codeDoc,"SOURCE CODE AS A DECLARED RENDER: the second kind,
 lib/kits/comment-view.js,commentView,"a code file read through its comments: each docstring and comment block laid out as prose in file order, with the code between them folded to one-line bars.",481,no,no,2,lib/alpineComponents/map-comments.js;lib/alpineComponents/viewer.js,yes
 lib/kits/compression.js,compression,Brotli/Gzip/Acorn wrappers + bookmarklet packer.,305,no,yes,5,lib/kits/demos/compression.html;lib/kits/demos/index.html;pages/compression-helper.html;pages/guides/code-layers.html;pages/scratch/base64-render-engine.html,yes
 lib/kits/connection-index.js,ConnectionIndex,ConnectionIndex: Map's grouped graph and the references behind each item.,252,no,no,1,lib/alpineComponents/connections-map.js,yes
-lib/kits/console.js,consoleKit,console retention + subscribe layer.,114,yes,no,7,lib/alpineComponents/console.js;lib/alpineComponents/demos/console.html;lib/alpineComponents/fab.js;lib/gh-boot.js;lib/kits/brief.js;pages/demos/console-kit-demo.html;pages/guides/code-layers.html,yes
+lib/kits/console.js,consoleKit,console retention + subscribe layer.,100,yes,no,7,lib/alpineComponents/console.js;lib/alpineComponents/demos/console.html;lib/alpineComponents/fab.js;lib/gh-boot.js;lib/kits/brief.js;pages/demos/console-kit-demo.html;pages/guides/code-layers.html,yes
 lib/kits/content-index.js,ContentIndex,"a word index over the estate's text files (Markdown, pages, scripts and data), so the floor panel's Search (Files group) answers inside the app.",375,no,no,3,lib/kits/estate-search.js;lib/kits/fab-search.js;lib/kits/md-edit.js,yes
 lib/kits/content-registry.js,ContentRegistry,"the epistemic content registry, read in the browser.",89,no,no,3,lib/alpineComponents/branch-brief.js;lib/alpineComponents/user-call-form.js;pages/branch.html,yes
 lib/kits/crawl-runs.js,CrawlRuns,The `runs` ring: the few facts about a crawl that its output cannot show.,89,no,no,1,app/index.html,yes
@@ -70,7 +70,7 @@ lib/kits/fab-refs.js,FabRefs,"the head of the sidebar's Render tab, the reposito
 lib/kits/fab-ring.js,FabRing,the ring of circles a long press on the launcher opens (window.FabRing).,666,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-search.js,FabSearch,"the floor panel's Files tab, a search over the estate and the folders it covers (window.FabSearch).",823,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-stage.js,FabStage,"the floor panel's Stage tab, the staged set (window.FabStage).",580,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-take.js,FabTake,taking a page away (window.FabTake).,607,no,no,1,lib/alpineComponents/fab.js,no
+lib/kits/fab-take.js,FabTake,taking a page away (window.FabTake).,608,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-text.js,FabText,"the sidebar's Text tab, what a page or a passage says (window.FabText).",806,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-token.js,FabToken,"the card that takes a GitHub token, and the way to Shortcuts for one (window.FabToken).",270,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-traffic.js,FabTraffic,"the sidebar's Traffic tab, what a page load and its calls cost (window.FabTraffic).",450,no,no,1,lib/alpineComponents/fab.js,yes
@@ -145,7 +145,7 @@ lib/kits/pulls.js,Pulls,"what a merged pull request changed and which one brough
 lib/kits/range-notes.js,RangeNotes,"Range notes: a note in the notes store (kits/notes.js) about a range of cells in a file, read and written by the workbook viewer.",110,no,no,1,lib/alpineComponents/viewer.js,yes
 lib/kits/reach-figures.js,ReachFigures,"figures for a Search dashboard of what a search reaches, as SVG strings; no app surface draws them yet.",224,no,no,0,,yes
 lib/kits/read-aloud.js,readAloud,"markdown reduced to what is worth hearing, and a player that speaks it.",412,no,yes,4,lib/alpineComponents/session-brief.js;lib/kits/demos/index.html;lib/kits/demos/read-aloud.html;pages/skill-lab.html,yes
-lib/kits/recent-renders.js,RecentRenders,"the FAB floor panel's New list, as data.",496,no,no,4,lib/alpineComponents/looks.js;lib/kits/fab-guide.js;lib/kits/fab-new.js;lib/kits/fab-page.js,yes
+lib/kits/recent-renders.js,RecentRenders,"the FAB floor panel's New list, as data.",496,no,no,5,app/index.html;lib/alpineComponents/looks.js;lib/kits/fab-guide.js;lib/kits/fab-new.js;lib/kits/fab-page.js,yes
 lib/kits/record-deck.js,recordDeck,"a table's records, read one at a time.",329,no,no,4,lib/alpineComponents/viewer.js;lib/kits/demos/row-menu.html;lib/kits/json-explorer.js;lib/kits/tabular-explorer.js,yes
 lib/kits/redact.js,Redact,"cover parts of an image with labelled boxes, crop it, and prove the covered pixels are gone before it is copied out.",583,no,no,2,app/index.html;lib/alpineComponents/stage.js,yes
 lib/kits/repo-activity-cache.js,RepoActivityCache,Activity aggregate for the web-tools ecosystem.,296,no,no,2,app/index.html;lib/kits/fab-page.js,yes
@@ -169,7 +169,7 @@ lib/kits/session-marks.js,sessionMarks,a branch's sessions as one Claude mark.,1
 lib/kits/session-record.js,SessionRecord,"A session record, whole however it is stored.",307,no,no,4,lib/alpineComponents/estate.js;lib/alpineComponents/session-brief.js;lib/kits/estate-search.js;lib/kits/sessions-crawl.js,yes
 lib/kits/session-render.js,sessionRender,a session record as a readable conversation.,1530,no,no,5,lib/alpineComponents/estate.js;lib/alpineComponents/session-brief.js;pages/session.html;pages/standing.html;pages/turn.html,yes
 lib/kits/session-usage.js,SessionUsage,a session record as what each prompt cost and how much context it left behind.,260,no,no,3,lib/alpineComponents/compactions.js;lib/alpineComponents/session-brief.js;lib/alpineComponents/token-usage.js,yes
-lib/kits/sessions-crawl.js,SessionsCrawl,"The sessions crawl as a kit: the pass that folds the per-session records under sessions/ in the private registry into state/sessions.json, its phone copy…",468,no,no,1,app/index.html,yes
+lib/kits/sessions-crawl.js,SessionsCrawl,"The sessions crawl as a kit: the pass that folds the per-session records under sessions/ in the private registry into state/sessions.json, its phone copy…",463,no,no,1,app/index.html,yes
 lib/kits/shortcut-evidence.js,ShortcutEvidence,the device's return channel read as outpost evidence.,176,no,no,2,pages/shortcut-log.html;pages/shortcuts.html,yes
 lib/kits/shorter-payload.js,ShorterPayload,Reading a shorter toss.,65,no,no,1,pages/shorter.html,yes
 lib/kits/skill-outputs.js,SkillOutputs,pure helpers for private skill-output bundles stored in mehrlander/web-tools-private under skill-outputs/<skill>/<folder>/.,137,no,no,1,lib/alpineComponents/map-skills.js,no
