@@ -215,6 +215,8 @@
   // The tip on an authored label: its kind, then who wrote it and from where
   // (window.AuthoredTip).
   await gh.load('kits/authored-tip.js');
+  // The screenshots the registry keeps of the pages (window.PageThumbs), for the page cards.
+  await gh.load('kits/page-thumbs.js');
   // Ctrl+F inside a deck: find in the slide on screen (window.DeckFind).
   await gh.load('kits/deck-find.js');
   // A filter for a declared list with no box of its own (window.ListFilter),
@@ -1835,54 +1837,6 @@ function selectionEntries(refs, skip){
   return out;
 }
 
-// Where a `pages` entry points, { repo, ref, path }: a path in the repository that
-// declares it, or `owner/repo[@ref]:path` for a page that lives in another.
-function resolveCatalogPath(rawPath, declRepo, declRef){
-  return window.RepoAddress.parse(rawPath) || { repo: declRepo, ref: declRef || '', path: rawPath };
-}
-
-// A catalog page's file in the private thumb cache (web-tools-private), written
-// by node/build/repo-pages-shots.mjs, which mirrors this: the page's path with
-// .png for .html, and a `query` folded into the name, so each route into an app
-// has its own shot. Keep the two in step.
-function catalogThumbPath(repo, path, query){
-  const slug = String(query || '').replace(/^\?/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  return 'thumbs/' + repo + '/' + String(path).replace(/\.html?$/, '') + (slug ? '@' + slug : '') + '.png';
-}
-
-// A page's shot as a data URL, '' where there is none. One read of the registry's
-// thumbs/ tree names every shot and its blob sha, and this browser keeps each
-// image under its sha (UserCalls.shaStore), so only a new one is fetched.
-const ThumbCache = (() => {
-  const LIST = new Map(), kept = () => window.UserCalls.shaStore('web-tools-thumbs-2');
-  const reg = () => new window.GH({ token: window.TOKEN, repo: 'mehrlander/web-tools-private', ref: 'main' });
-  const shas = () => window.GH.once(LIST, 'thumbs', async () => {
-    const tree = (await reg().req('git/trees/main:thumbs?recursive=1'))?.tree || [];
-    const m = new Map(tree.filter(e => e.type === 'blob').map(e => ['thumbs/' + e.path, e.sha]));
-    kept().keep(new Set(m.values())).catch(() => {});   // a store that does not open only costs a fetch
-    try { indexedDB.deleteDatabase('web-tools-thumbs'); } catch {}   // the store used until 2026-12-25
-    return m;
-  });
-  async function src(rel){
-    const sha = (await shas()).get(rel);
-    if (!sha) return '';
-    const hit = (await kept().getMany([sha]).catch(() => null))?.get(sha);
-    if (hit) return hit;
-    const b = await reg().req('git/blobs/' + sha);
-    const url = b?.content ? 'data:image/png;base64,' + b.content.replace(/\s/g, '') : '';
-    if (url) kept().putMany([[sha, url]]).catch(() => {});
-    return url;
-  }
-  // Run `fn` once `el` is on screen: a gallery behind x-show never intersects,
-  // so a hidden one reads nothing until it is opened.
-  function whenShown(el, fn){
-    if (!el || typeof IntersectionObserver === 'undefined') return fn();
-    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); fn(); } });
-    io.observe(el);
-  }
-  return { src, whenShown };
-})();
-
 // A tab opened hidden holds the shell's own background reads until it is first shown.
 // fn runs at once in a visible tab; in a hidden one the latest fn per key runs when the
 // tab is shown. A promise of its result, null for one that a later fn replaced.
@@ -1901,15 +1855,6 @@ const afterShown = (key, fn) => {
   SHOWN.get(key)?.resolve(null);
   return new Promise((resolve, reject) => SHOWN.set(key, { fn, resolve, reject }));
 };
-// Project icon files already asked for, so a render that wants one asks once
-// (projectIconSrc). Outside the shell's data because it is bookkeeping no view
-// draws, and a reactive copy would re-run every binding that consulted it.
-const PROJECT_ICONS_ASKED = new Set();
-// The same bookkeeping for the hub's drawn marks (hubMarkSrc), and for the
-// mark files repoMarkHtml reads, by file.
-const HUB_MARKS_ASKED = new Set();
-const REPO_MARKS_ASKED = new Set();
-
 // The icon of each kind of links board item. `snippet` is absent on purpose: a
 // javascript: or data: URL is something to copy, not somewhere to go, so the rail drops
 // it.
@@ -2096,10 +2041,6 @@ const namesFullApp = ({ app, appRepo, appPath }) => {
 const isEditable = el => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '') || !!el.isContentEditable);
 // A Phosphor icon by its class, whether a manifest wrote the ph- or not.
 const phIcon = name => name.startsWith('ph-') ? name : 'ph-' + name;
-
-// A page of a repository drawn by toss-render, which reads it with the saved token.
-const tossAddress = ({ repo, ref, path }, query = '') =>
-  '../pages/toss-render.html#gh=' + repo + (ref ? '@' + ref : '') + ':' + path + (query ? '?' + query.replace(/^\?/, '') : '');
 
 // ── Documents the shell draws itself: a README, a project's documents ───────
 // The names a README goes by, in the order they are asked for.
@@ -2808,13 +2749,13 @@ function app(){ searchViewRedirect(); return {
         // framing it. The flag marks the page at that path, whichever of
         // its entries carries it, so route entries need not repeat it.
         if (pg && pg.fullApp === true && pg.path) {
-          const f = resolveCatalogPath(pg.path, repo, '');
+          const f = window.RepoAddress.from(pg.path, repo, '');
           fullApps.push(f.repo + ':' + f.path);
         }
         if (pg && pg.appView === true && pg.path) {
           // The render target may be a cross-repo page (owner/repo[@ref]:path):
           // home promotes the news view whose renderer lives in web-tools.
-          const t = resolveCatalogPath(pg.path, repo, '');
+          const t = window.RepoAddress.from(pg.path, repo, '');
           views.push({
             repo: t.repo, ref: t.ref, path: t.path,
             // Whose manifest promotes it, which is not where the page lives: home
@@ -2919,7 +2860,7 @@ function app(){ searchViewRedirect(); return {
   async loadRail(configs){
     const decls = [];
     for (const [repo, cfg] of Object.entries(configs || {})) {
-      if (cfg && cfg.links) decls.push(resolveCatalogPath(cfg.links, repo, ''));
+      if (cfg && cfg.links) decls.push(window.RepoAddress.from(cfg.links, repo, ''));
     }
     if (!decls.length) { this.rail = []; return; }
     const out = [];
@@ -3695,9 +3636,6 @@ function app(){ searchViewRedirect(); return {
   projectTab: 'overview',   // 'overview' | 'app' | 'outpost' | 'pages' | 'files' | 'docs' (Files' Docs mode)
   powershellOutpostItem: '', // the PowerShell outpost view's selected file (repo path), stamped as &item=
   powershellOutpostTab: '',  // that file's tab, where a link or a click names one, stamped as &itemtab=
-  projectIcons: {},         // repo@ref:file -> the project icon as a data URL ('' until read, or when the read failed)
-  hubMarks: {},             // hub path -> a drawn mark as a data URL ('' until read, or when the hub has no such file)
-  repoMarks: {},            // repo@ref:path of a mark file -> its read (RepoMark.load's svg: drawable, or null); absent until read
   projectAppRoute: '',      // the App tab's page query, a route into the app (?view=…), stamped as &item=
   projectPageThumbs: {},    // a route card's cached shot by thumb path, as a data URL ('' when the cache has none)
   projectDocs: null,        // grouped listing; null = not loaded (or the tree read failed)
@@ -3789,47 +3727,29 @@ function app(){ searchViewRedirect(); return {
     if (this.projectTab === 'docs') { this.loadProjectDocs(); this.loadProjectDoc(); }
     else if (this.projectPane === 'overview') this.loadProjectReadme();
   },
-  // A project's icon as a data URL, through which an SVG's scripts never run, read once
-  // per repo@ref, the ref its project list came from. '' is the stock glyph
-  // (projectGlyph): none declared, not read yet, or the read failed. The read starts
-  // outside the render that asked, and its key is taken first, so a failed one is not
-  // repeated.
+  // A project's icon as a data URL, through which an SVG's scripts never run, at the
+  // ref its project list came from. '' is the stock glyph (projectGlyph): none
+  // declared, not read yet, or no drawing.
   projectIconSrc(repo, p){
-    const f = p?.icon;
+    const f = p?.icon, s = Alpine.store('browser');
     if (!repo || !f || f.startsWith('ph-')) return '';
-    const s = Alpine.store('browser');
-    const ref = repo === s.repo ? (s.ref || '') : '';
-    const key = repo + '@' + ref + ':' + f;
-    if (!PROJECT_ICONS_ASKED.has(key)) {
-      PROJECT_ICONS_ASKED.add(key);
-      queueMicrotask(() => this.loadSvg(this.projectIcons, key, repo, ref, f));
-    }
-    return this.projectIcons[key] || '';
+    return this.svgSrc({ repo, ref: repo === s.repo ? s.ref || '' : '', path: f });
   },
+  // One SVG file as RepoMark reads it, '' until it is in and where there is none.
+  svgSrc(file){ return window.RepoMark?.svg(file)?.src || ''; },
   // The glyph drawn while there is no picture: a declared `ph-` glyph, else the
   // kanban, which is what every project drew before icons were declared.
   projectGlyph(p){ return p?.icon?.startsWith('ph-') ? p.icon : 'ph-kanban'; },
-  // A mark the hub draws (docs/favicons/README.md, "Drawn marks"), read once at the
-  // hub's selected ref, so a preview shows its branch's. Painted as a mask in the text
+  // A mark the hub draws (docs/favicons/README.md, "Drawn marks"), read at the hub's
+  // selected ref, so a preview shows its branch's. Painted as a mask in the text
   // color (markStyle): the marks are filled with currentColor, which an <img> draws
   // black. '' where there is none, and the caller draws its glyph.
-  hubMarkSrc(path){
-    if (!path) return '';
-    if (!HUB_MARKS_ASKED.has(path)) {
-      HUB_MARKS_ASKED.add(path);
-      queueMicrotask(() => this.loadSvg(this.hubMarks, path, this.DEFAULT_REPO, window.GH?.refFor?.(this.DEFAULT_REPO) || 'main', path));
-    }
-    return this.hubMarks[path] || '';
-  },
-  // A repository's mark: the file the hub draws for it, named for the
-  // repository, in docs/favicons/repos/. The hub itself wears the hex nut, the
-  // app's own favicon, painted in the text colour like the rest; a repository
-  // of another owner shares no names with these files.
+  hubMarkSrc(path){ return path ? this.svgSrc({ repo: this.DEFAULT_REPO, ref: '', path }) : ''; },
+  // The file the hub draws for a repository (RepoMark.spec), its own favicon for
+  // itself, painted in the text colour like the rest.
   repoMarkSrc(repo){
-    const [owner, name] = String(repo || '').split('/');
-    if (repo === this.DEFAULT_REPO) return this.hubMarkSrc('lib/favicon.svg');
-    if (!name || owner !== this.DEFAULT_REPO.split('/')[0]) return '';
-    return this.hubMarkSrc('docs/favicons/repos/' + name + '.svg');
+    const { mark } = window.RepoMark?.spec(null, repo) || {};
+    return mark ? this.svgSrc(mark) : '';
   },
   markStyle(src){ return src ? { '--mark': 'url("' + src + '")' } : {}; },
   // A repository's mark in the sidebar and the switchers (lib/kits/repo-mark.js): the
@@ -3838,27 +3758,8 @@ function app(){ searchViewRedirect(); return {
   repoMarkHtml(r, o){
     const M = window.RepoMark;
     if (!M || !r) return '';
-    const s = M.spec(r, r.repo);
-    if (!s.mark) return M.html(s, o);
-    // Only the file's read is kept, by file, so a manifest change to a glyph
-    // or a tone shows without a reload.
-    const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;
-    if (!REPO_MARKS_ASKED.has(key)) {
-      REPO_MARKS_ASKED.add(key);
-      queueMicrotask(() => M.load(s).then((l) => { this.repoMarks[key] = l.svg; }));
-    }
-    return M.html(key in this.repoMarks ? { ...s, svg: this.repoMarks[key] } : s, o);
-  },
-  // One SVG file as a data URL in into[key]. Without it the caller draws a glyph,
-  // which is also what a repository with no such file (404) shows.
-  async loadSvg(into, key, repo, ref, path){
-    const s = Alpine.store('browser');
-    try {
-      const gh = s.gh && repo === s.repo && ref === (s.ref || '') ? s.gh
-        : new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo, ...(ref ? { ref } : {}) });
-      const file = await window.GH.job('Icons and marks', 'arrival', () => gh.get(path));
-      into[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(file.text);
-    } catch (e) { if (e?.status !== 404) window.__note?.(e, { where: 'app/index.html', why: 'The mark ' + path + ' of ' + repo + ' is drawn as a glyph' }); }
+    const s = M.spec(r, r.repo), svg = s.mark && M.svg(s.mark);
+    return M.html(svg === undefined ? s : { ...s, svg }, o);
   },
   // The project's landing page through toss-render, at the browsed ref, or at its own
   // where the landing is in another repository (`owner/repo[@ref]:path`).
@@ -3866,7 +3767,7 @@ function app(){ searchViewRedirect(); return {
     const p = this.project;
     if (!p || !p.landing) return null;
     const s = Alpine.store('browser');
-    return resolveCatalogPath(p.landing, s.repo, s.ref && s.ref !== s.defaultRef ? s.ref : '');
+    return window.RepoAddress.from(p.landing, s.repo, s.ref && s.ref !== s.defaultRef ? s.ref : '');
   },
   get projectLandingFull(){
     const t = this.projectLandingTarget;
@@ -3875,7 +3776,7 @@ function app(){ searchViewRedirect(); return {
   get projectLandingUrl(){
     const t = this.projectLandingTarget;
     if (!t) return '';
-    return tossAddress(t, this.projectAppRoute);
+    return window.RepoAddress.toss(t, this.projectAppRoute);
   },
   // The project's pages: the entries of the repository's catalog under its folder, or
   // that name it with a `project` key.
@@ -3892,15 +3793,15 @@ function app(){ searchViewRedirect(); return {
     const out = [];
     for (const e of s.config.pages){
       if (!e || !e.path) continue;
-      const t = resolveCatalogPath(e.path, s.repo, declRef);
+      const t = window.RepoAddress.from(e.path, s.repo, declRef);
       const claimed = e.project === p.path;
       const inFolder = t.repo === s.repo && t.path.startsWith(p.path + '/');
       if (!claimed && !inFolder) continue;
       const q = typeof e.query === 'string' ? e.query.replace(/^\?/, '') : '';
-      const land = p.landing ? resolveCatalogPath(p.landing, s.repo, declRef) : null;
+      const land = p.landing ? window.RepoAddress.from(p.landing, s.repo, declRef) : null;
       const app = !!land && t.repo === land.repo && t.path === land.path;
       if (app && !q) continue;
-      const url = tossAddress(t, q);
+      const url = window.RepoAddress.toss(t, q);
       const blobRef = t.ref || (t.repo === s.repo ? (s.defaultRef || 'main') : 'main');
       out.push({
         key: t.repo + ':' + t.path + (q ? '?' + q : ''),
@@ -3909,12 +3810,12 @@ function app(){ searchViewRedirect(); return {
         live: url,
         code: window.RepoAddress.github.blob(t.repo, blobRef, t.path),
         route: app ? q : null,
-        thumb: app ? catalogThumbPath(t.repo, t.path, q) : '',
+        thumb: app ? window.PageThumbs.pathOf(t.repo, t.path, q) : '',
       });
     }
     return out;
   },
-  // The route cards' cached shots (ThumbCache). An x-effect on the pane calls this,
+  // The route cards' cached shots (kits/page-thumbs.js). An x-effect on the pane calls this,
   // again when the manifest arrives after a cold link; the key is set before the read,
   // which stops it repeating.
   loadProjectPageThumbs(){
@@ -3923,7 +3824,7 @@ function app(){ searchViewRedirect(); return {
     if (!want.length || !this.hasToken() || !window.GH) return;
     for (const pg of want) {
       this.projectPageThumbs[pg.thumb] = '';
-      window.GH.job('Page screenshots', 'arrival', () => ThumbCache.src(pg.thumb)).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; })
+      window.GH.job('Page screenshots', 'arrival', () => window.PageThumbs.src(pg.thumb)).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; })
         .catch(e => window.__note?.(e, { where: 'app/index.html', why: 'A page card has no screenshot' }));
     }
   },
@@ -4091,7 +3992,7 @@ function app(){ searchViewRedirect(); return {
     if (!path) return '';
     const s = Alpine.store('browser');
     const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';
-    return tossAddress(resolveCatalogPath(path, s.repo, declRef), this.landingAppRoute);
+    return window.RepoAddress.toss(window.RepoAddress.from(path, s.repo, declRef), this.landingAppRoute);
   },
   get repoPagesCount(){
     const s = Alpine.store('browser');
@@ -7067,7 +6968,7 @@ function app(){ searchViewRedirect(); return {
     const pages = s.repo && Array.isArray(s.config?.pages) ? s.config.pages : [];
     return pages.some(pg => {
       if (!pg || pg.fullApp !== true || !pg.path) return false;
-      const t = resolveCatalogPath(pg.path, s.repo, '');
+      const t = window.RepoAddress.from(pg.path, s.repo, '');
       return t.repo + ':' + t.path === key;
     });
   },
@@ -7707,13 +7608,11 @@ function app(){ searchViewRedirect(); return {
     this.dockPct = pct >= 20 && pct <= 80 ? pct : this.DOCK_PCT;
     const at = (q.get('dockat') || '').trim();
     this._dockMedia();
-    // A docked frame is this page too; it opens no dock of its own.
-    let framed = false;
-    try { framed = !!window.top && window.self !== window.top; } catch { framed = true; }
     const query = new URLSearchParams();
     for (const [k, v] of q) if (k.startsWith('dock.') && k.length > 5) query.append(k.slice(5), v);
     const qs = this.DOCKS[key] ? '' : query.toString();
-    this.dock = !framed && this.dockDefOf(key, qs) ? key : '';
+    // A docked frame is this page too; it opens no dock of its own.
+    this.dock = !framedWindow() && this.dockDefOf(key, qs) ? key : '';
     this.dockQuery = this.dock ? qs : '';
     this.dockAt = this.dock && this.DOCK_ATS.includes(at) ? at : '';
     this.dockTabLabel = '';
@@ -8273,13 +8172,13 @@ function gallery({ framed = true } = {}){
         // landing is a whole app and never opens live (projectPages says why).
         const landings = new Set((window.__app?.repoProjects(repo) || [])
           .filter(pr => pr.landing).map(pr => {
-            const t = resolveCatalogPath(pr.landing, repo, '');
+            const t = window.RepoAddress.from(pr.landing, repo, '');
             return t.repo + ':' + t.path;
           }));
         const items = declared.map(p => {
-          const t = resolveCatalogPath(p.path, repo, declRef);
+          const t = window.RepoAddress.from(p.path, repo, declRef);
           const q = typeof p.query === 'string' ? p.query.replace(/^\?/, '') : '';
-          const url = tossAddress(t, q);
+          const url = window.RepoAddress.toss(t, q);
           const blobRef = t.ref || (t.repo === repo ? (s.defaultRef || 'main') : 'main');
           const app = landings.has(t.repo + ':' + t.path);
           return {
@@ -8298,17 +8197,17 @@ function gallery({ framed = true } = {}){
       this.loaded = true;
     },
 
-    // Each card's cached screenshot (ThumbCache), which it opens on where there is one,
+    // Each card's cached screenshot (kits/page-thumbs.js), which it opens on where there is one,
     // unless the reader has picked a face. Read with the token as a data URL, since an
     // <img src> cannot carry one.
     async loadThumbs(items){
       const shell = window.__app;
       if (!shell?.hasToken?.() || !window.GH) { for (const it of items) it.shotWhy = 'token'; return; }
-      // Read once this gallery is on screen (ThumbCache.whenShown), and through
+      // Read once this gallery is on screen (PageThumbs.whenShown), and through
       // the shared cache: one tree read, then only the images not yet stored.
-      ThumbCache.whenShown(this.$el, () => window.GH.job('Page screenshots', 'arrival', () => Promise.all(items.map(async it => {
+      window.PageThumbs.whenShown(this.$el, () => window.GH.job('Page screenshots', 'arrival', () => Promise.all(items.map(async it => {
         try {
-          const url = await ThumbCache.src(it.shot || catalogThumbPath(it.repo, it.path, it.query));
+          const url = await window.PageThumbs.src(it.shot || window.PageThumbs.pathOf(it.repo, it.path, it.query));
           if (!url) { it.shotWhy = 'none'; return; }
           it.thumb = url; it.home = 'shot'; it.shotMissing = false;
           if (!it.picked) it.view = 'shot';

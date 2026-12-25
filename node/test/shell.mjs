@@ -69,6 +69,10 @@ export function makeShell({ browserStore, search = '', win = {}, dom } = {}) {
   // The search groups and the retired Search view's redirect
   // (kits/search-groups.js), which the shell's load chain runs before boot.
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/search-groups.js'), 'utf8'))(win);
+  // A repository's mark and a project's icon (kits/repo-mark.js), which takes a file
+  // only where it parses as an SVG, and the page cards' screenshots.
+  win.DOMParser ??= class { parseFromString(t) { return { documentElement: { localName: /^\s*<svg\b/.test(t) ? 'svg' : 'html' }, getElementsByTagName: () => [] }; } };
+  runLib(win, 'lib/kits/repo-mark.js', 'lib/kits/page-thumbs.js');
   // And the byte-count rule every size on screen goes through (kits/traffic.js).
   withReads(withMarkdown(withTraffic(win)));
   // The registry's three crawl caches, one copy of each for the page, over the

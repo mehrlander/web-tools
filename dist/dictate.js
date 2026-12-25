@@ -15007,6 +15007,10 @@ window.copy.text = (text) => {\n\
     return best;\n\
   }\n\
 \n\
+  // What a manifest's path names: the address it is, for a page kept in another\n\
+  // repository, or a file of the repository that wrote it.\n\
+  const from = (raw, repo, ref = '') => parse(raw) || { repo, ref, path: raw };\n\
+\n\
   // The link-building boundary: the only place a fallback is legitimate. Pass\n\
   // the repo's real default branch when it is known (the shell scans it), and\n\
   // 'main' only as a last resort.\n\
@@ -15174,6 +15178,9 @@ window.copy.text = (text) => {\n\
   const HUB = 'mehrlander/web-tools', SITE = 'https://mehrlander.github.io/web-tools/';\n\
   const running = () => { const at = window.GH?.refFor?.(HUB); return at && at !== 'main' ? at : ''; };\n\
   const page = (name, tail = '') => SITE + 'pages/' + (running() ? 'toss-render.html#gh=' + HUB + '@' + running() + ':pages/' : '') + name + tail;\n\
+  // A page of any repository, drawn by toss-render, which reads it with the saved token:\n\
+  // from this site as it is served, for the app to frame or link to.\n\
+  const toss = (addr, query = '') => '../pages/toss-render.html#gh=' + fmt(addr) + (query ? '?' + query.replace(/^\\?/, '') : '');\n\
   const app = (query) => SITE + 'app/?' + (running() ? 'use=' + enc(running()) + '&' : '')\n\
     + Object.entries(query).map(([k, v]) => k + '=' + enc(v).replace(/%3A/g, ':').replace(/%40/g, '@')).join('&');\n\
 \n\
@@ -15190,7 +15197,7 @@ window.copy.text = (text) => {\n\
   // A repo-relative path: no scheme, drive, query or climb.\n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, toss, from, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "// What kind of document a path names, in one place.\n\
@@ -17884,6 +17891,9 @@ window.copy.text = (text) => {\n\
 //\n\
 //   RepoMark.spec(cfg, repo)   -> mark spec, from manifest fields; no reads\n\
 //   RepoMark.load(spec)        -> Promise of the spec with its SVG read\n\
+//   RepoMark.svg(file)         -> { src, ink } of one SVG file, for a render to ask:\n\
+//                                 undefined while its read is out, null where\n\
+//                                 there is no drawing\n\
 //   RepoMark.of(repo)          -> Promise of a loaded spec from the repository's\n\
 //                                 own manifest, or null where it declares no\n\
 //                                 glyph and no file draws\n\
@@ -17982,6 +17992,20 @@ window.copy.text = (text) => {\n\
     const root = doc.documentElement;\n\
     if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;\n\
     return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t), ink: /currentColor/i.test(t) };\n\
+  }\n\
+\n\
+  // One reactive map for the page, so what was drawn without a file draws again when it\n\
+  // is in. Read outside the render that asked, and asked for once.\n\
+  let drawings;\n\
+  const wanted = new Set();\n\
+  function svg({ repo, ref = '', path }) {\n\
+    drawings ||= window.Alpine?.reactive?.({}) || {};\n\
+    const key = repo + '@' + ref + ':' + path;\n\
+    if (!wanted.has(key)) {\n\
+      wanted.add(key);\n\
+      queueMicrotask(() => window.GH.job('Icons and marks', 'arrival', () => readSvg({ repo, ref, path })).then((s) => { drawings[key] = s; }));\n\
+    }\n\
+    return drawings[key];\n\
   }\n\
 \n\
   async function load(s) {\n\
@@ -18096,7 +18120,7 @@ window.copy.text = (text) => {\n\
     };\n\
   }\n\
 \n\
-  window.RepoMark = { spec, load, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
+  window.RepoMark = { spec, load, svg, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
 })();\n\
 ",
   "lib/kits/console.js": "// kits/console.js — console retention + subscribe layer.\n\

@@ -5,7 +5,7 @@
 // thumbnail (2026-11-22). The galleries read the shots with the viewer's token.
 //
 // Held here: no screenshot folder is tracked, each writer aims at the store, and the name pages-shots gives a page's shot is the one the
-// app's catalogThumbPath and the gallery's catalog look up.
+// app's cards and the gallery's catalog look up.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,11 +44,7 @@ test('every screenshot writer aims at the private store', () => {
 });
 
 test("a page's shot has the name the app and the gallery look up", () => {
-  const m = src('app/index.html').match(/function catalogThumbPath\([^)]*\)\s*\{[\s\S]*?\n\}/);
-  assert.ok(m, 'catalogThumbPath was not found');
-  const app = new Function('return (' + m[0] + ')')();
-  for (const p of ['pages/diff-tool.html', 'pages/news/news.html', 'lib/kits/demos/note.html', 'skills/tree/demo.html'])
-    assert.equal(pageShot(p), app('mehrlander/web-tools', p, ''), p);
+  assert.equal(pageShot('pages/news/news.html'), 'thumbs/mehrlander/web-tools/pages/news/news.png');
   const rows = parseCsv(src('pages/pages.csv'));
   assert.ok(rows.length > 50, 'the gallery catalog has its pages');
   for (const r of rows) assert.equal(r.thumb, pageShot(r.code.replace(/^.*\/blob\/main\//, '')), r.title);

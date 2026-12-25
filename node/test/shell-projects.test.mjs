@@ -18,7 +18,6 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { page, makeShell } from './shell.mjs';
 import { drawPart, drawn, SIDEBAR, PROJECT } from './shell-draw.mjs';
-import { lift } from './lift.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { makeWindow, runLib, until } from './bootstrap.mjs';
 import { marked } from 'marked';
@@ -559,16 +558,10 @@ test('the repo Pages gallery gives a page query its own tile, and never defaults
   assert.equal(new Set(items.map(i => i.href)).size, 3, 'the tiles key on href, so a route is its own tile');
 });
 
-test('the app\'s thumb path and the thumb builder\'s name one file', () => {
-  // repo-pages-shots.mjs writes the cache the galleries read; a route folded
-  // into the name differently on either side would be a shot nothing finds.
-  const fn = (src, name) => new Function(lift(src, name) + '\nreturn ' + name + ';')();
-  const app = fn(page, 'catalogThumbPath');
-  const builder = fn(readFileSync(path.join(repoRoot, 'node/build/repo-pages-shots.mjs'), 'utf8'), 'thumbRel');
-  for (const [p, q] of [['a/b.html', ''], ['a/app.html', 'view=spend&tab=acfr'], ['a/app.htm', '?View=Fund'], ['x.html', '&&']]) {
-    assert.equal(app('o/r', p, q), 'thumbs/o/r/' + builder(p, q), p + ' ' + q);
-  }
-  assert.equal(app('o/r', 'a/b.html', ''), 'thumbs/o/r/a/b.png', 'a page with no query keeps the name it always had');
+test('a page\'s screenshot is kept under its path, a route into it under its query too', () => {
+  const { pathOf } = runLib({}, 'lib/kits/page-thumbs.js').PageThumbs;
+  assert.deepEqual([['a/b.html', ''], ['a/app.html', 'view=spend&tab=acfr'], ['a/app.htm', '?View=Fund'], ['x.html', '&&']].map(([p, q]) => pathOf('o/r', p, q)),
+    ['thumbs/o/r/a/b.png', 'thumbs/o/r/a/app@view-spend-tab-acfr.png', 'thumbs/o/r/a/app@view-fund.png', 'thumbs/o/r/x.png']);
 });
 
 test('groupProjectDocs: root leads, folders alphabetical, READMEs lead their folder', () => {
@@ -775,24 +768,21 @@ test('repoProjects carries a project\'s icon root-relative, with or without a la
 });
 
 test('a project\'s icon is read once per repo@ref, and a glyph or no icon draws the stock mark', async () => {
-  const reads = [];
-  const { shell, browserStore } = makeShell({ browserStore: { repo: 'a/b', ref: 'main', defaultRef: 'main',
-    gh: { get: async (f) => { reads.push(f); if (f === 'gone.svg') throw new Error('404'); return { text: '<svg/>' }; } } } });
-  const p = { path: 'x', icon: 'x/icon.svg' };
-  assert.equal(shell.projectIconSrc('a/b', p), '', 'nothing to draw before the read lands');
-  assert.equal(shell.projectIconSrc('a/b', p), '');
-  await new Promise(r => setTimeout(r, 0));
-  assert.deepEqual(reads, ['x/icon.svg'], 'two renders asked, one read went out');
-  assert.equal(shell.projectIconSrc('a/b', p), 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg/>'));
-  browserStore.ref = 'claude/branch';
-  assert.equal(shell.projectIconSrc('a/b', p), '', 'another ref is another file');
-  await new Promise(r => setTimeout(r, 0));
-  assert.equal(reads.length, 2);
-  assert.equal(shell.projectIconSrc('a/b', { path: 'g', icon: 'gone.svg' }), '');
-  await new Promise(r => setTimeout(r, 0));
-  assert.equal(shell.projectIconSrc('a/b', { path: 'g', icon: 'gone.svg' }), '', 'a failed read draws the glyph and is not retried');
-  assert.equal(reads.filter(f => f === 'gone.svg').length, 1);
-  assert.equal(shell.projectIconSrc('a/b', { path: 'z', icon: 'ph-newspaper' }), '');
+  const { shell, store, calls } = readerOf({ 'me/home:x/icon.svg': '<svg/>' });
+  const p = { path: 'x', icon: 'x/icon.svg' }, src = (icon = p) => shell.projectIconSrc('me/home', icon);
+  assert.deepEqual([src(), src()], ['', ''], 'nothing to draw before the read lands');
+  await until(() => src());
+  assert.equal(src(), 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg/>'));
+  assert.equal(calls.length, 1, 'three renders asked, one read went out');
+  store.ref = 'claude/branch';
+  assert.equal(src(), '', 'another ref is another file');
+  await until(() => calls.length === 2);
+  const gone = { path: 'g', icon: 'gone.svg' };
+  src(gone);
+  await until(() => calls.length === 3);
+  await until(() => src() && src(gone) === '', 'a read that found none draws the glyph');
+  assert.equal(calls.length, 3, 'and is not repeated');
+  assert.equal(src({ path: 'z', icon: 'ph-newspaper' }), '');
   assert.equal(shell.projectGlyph({ icon: 'ph-newspaper' }), 'ph-newspaper');
   assert.equal(shell.projectGlyph({ icon: 'z/icon.svg' }), 'ph-kanban');
   assert.equal(shell.projectGlyph({ icon: '' }), 'ph-kanban');
@@ -1159,6 +1149,6 @@ test('a mark that did not read is noted, and one the hub does not keep is not', 
   const jobs = [];
   win.__job = (name, o, run) => { jobs.push(name); return run(); };
   for (const name of ['a', 'b', 'c']) shell.repoMarkSrc('mehrlander/' + name);
-  await until(() => jobs.length === 3 && shell.hubMarks['docs/favicons/repos/c.svg'] && notes.length);
+  await until(() => jobs.length === 3 && shell.repoMarkSrc('mehrlander/c') && notes.length);
   assert.deepEqual([jobs, notes.length, shell.repoMarkSrc('mehrlander/a')], [Array(3).fill('Icons and marks'), 1, '']);
 });

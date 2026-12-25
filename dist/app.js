@@ -78286,7 +78286,7 @@ document.addEventListener('alpine:init', function() {\n\
             return shell.appViewAddress({ repo, ref, path, query }, { hub: shell.DEFAULT_REPO || HUB, refs: window.__refs || {} });\n\
           }\n\
         } catch {}\n\
-        return '../pages/toss-render.html#gh=' + repo + (ref ? '@' + ref : '') + ':' + path + (query ? '?' + query : '');\n\
+        return window.RepoAddress.toss({ repo, ref, path }, query);\n\
       },\n\
       row(repo, cfg, mark, t, pg, listed = false){\n\
         const title = pg.title || pg.viewLabel || t.path.split('/').pop().replace(/\\.html?$/, '');\n\
@@ -78348,7 +78348,7 @@ document.addEventListener('alpine:init', function() {\n\
           if (hidden.has(repo) || !Array.isArray(cfg?.pages)) continue;\n\
           for (const pg of cfg.pages) {\n\
             if (!pg?.path) continue;\n\
-            const t = window.RepoAddress.parse(pg.path) || { repo, ref: '', path: pg.path };\n\
+            const t = window.RepoAddress.from(pg.path, repo);\n\
             add(this.row(repo, cfg, marks[repo], t, pg));\n\
           }\n\
         }\n\
@@ -137832,6 +137832,59 @@ window.PageStorage = {\n\
   },\n\
 };\n\
 ",
+  "lib/kits/page-thumbs.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+(() => {\n\
+  const LIST = new Map(), kept = () => window.UserCalls.shaStore('web-tools-thumbs-2');\n\
+  const reg = () => new window.GH({ token: window.TOKEN, repo: 'mehrlander/web-tools-private', ref: 'main' });\n\
+\n\
+ \n\
+ \n\
+  function pathOf(repo, path, query) {\n\
+    const slug = String(query || '').replace(/^\\?/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');\n\
+    return 'thumbs/' + repo + '/' + String(path).replace(/\\.html?$/, '') + (slug ? '@' + slug : '') + '.png';\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+  const shas = () => window.GH.once(LIST, 'thumbs', async () => {\n\
+    const tree = (await reg().req('git/trees/main:thumbs?recursive=1'))?.tree || [];\n\
+    const m = new Map(tree.filter(e => e.type === 'blob').map(e => ['thumbs/' + e.path, e.sha]));\n\
+    kept().keep(new Set(m.values())).catch(() => {});\n\
+    try { indexedDB.deleteDatabase('web-tools-thumbs'); } catch {}\n\
+    return m;\n\
+  });\n\
+  async function src(rel) {\n\
+    const sha = (await shas()).get(rel);\n\
+    if (!sha) return '';\n\
+    const hit = (await kept().getMany([sha]).catch(() => null))?.get(sha);\n\
+    if (hit) return hit;\n\
+    const b = await reg().req('git/blobs/' + sha);\n\
+    const url = b?.content ? 'data:image/png;base64,' + b.content.replace(/\\s/g, '') : '';\n\
+    if (url) kept().putMany([[sha, url]]).catch(() => {});\n\
+    return url;\n\
+  }\n\
+\n\
+\n\
+ \n\
+  function whenShown(el, fn) {\n\
+    if (!el || typeof IntersectionObserver === 'undefined') return fn();\n\
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); fn(); } });\n\
+    io.observe(el);\n\
+  }\n\
+\n\
+  window.PageThumbs = { pathOf, src, whenShown };\n\
+})();\n\
+",
   "lib/kits/panel-tip.js": "\n\
 \n\
 \n\
@@ -147524,6 +147577,10 @@ window.ProgramTalk = {\n\
     return best;\n\
   }\n\
 \n\
+ \n\
+\n\
+  const from = (raw, repo, ref = '') => parse(raw) || { repo, ref, path: raw };\n\
+\n\
 \n\
  \n\
 \n\
@@ -147691,6 +147748,9 @@ window.ProgramTalk = {\n\
   const HUB = 'mehrlander/web-tools', SITE = 'https://mehrlander.github.io/web-tools/';\n\
   const running = () => { const at = window.GH?.refFor?.(HUB); return at && at !== 'main' ? at : ''; };\n\
   const page = (name, tail = '') => SITE + 'pages/' + (running() ? 'toss-render.html#gh=' + HUB + '@' + running() + ':pages/' : '') + name + tail;\n\
+ \n\
+\n\
+  const toss = (addr, query = '') => '../pages/toss-render.html#gh=' + fmt(addr) + (query ? '?' + query.replace(/^\\?/, '') : '');\n\
   const app = (query) => SITE + 'app/?' + (running() ? 'use=' + enc(running()) + '&' : '')\n\
     + Object.entries(query).map(([k, v]) => k + '=' + enc(v).replace(/%3A/g, ':').replace(/%40/g, '@')).join('&');\n\
 \n\
@@ -147707,7 +147767,7 @@ window.ProgramTalk = {\n\
 \n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, toss, from, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/repo-checks.js": " \n\
@@ -148261,6 +148321,9 @@ window.ProgramTalk = {\n\
 \n\
 \n\
 \n\
+\n\
+ \n\
+\n\
  \n\
 \n\
 \n\
@@ -148358,6 +148421,20 @@ window.ProgramTalk = {\n\
     const root = doc.documentElement;\n\
     if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;\n\
     return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t), ink: /currentColor/i.test(t) };\n\
+  }\n\
+\n\
+\n\
+\n\
+  let drawings;\n\
+  const wanted = new Set();\n\
+  function svg({ repo, ref = '', path }) {\n\
+    drawings ||= window.Alpine?.reactive?.({}) || {};\n\
+    const key = repo + '@' + ref + ':' + path;\n\
+    if (!wanted.has(key)) {\n\
+      wanted.add(key);\n\
+      queueMicrotask(() => window.GH.job('Icons and marks', 'arrival', () => readSvg({ repo, ref, path })).then((s) => { drawings[key] = s; }));\n\
+    }\n\
+    return drawings[key];\n\
   }\n\
 \n\
   async function load(s) {\n\
@@ -148472,7 +148549,7 @@ window.ProgramTalk = {\n\
     };\n\
   }\n\
 \n\
-  window.RepoMark = { spec, load, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
+  window.RepoMark = { spec, load, svg, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
 })();\n\
 ",
   "lib/kits/repo-sessions-cache.js": " \n\
@@ -180718,6 +180795,7 @@ const __DEFER = {
   "lib/kits/link-referent.js": [["LinkReferent"],[]],
   "lib/kits/findings.js": [["Findings"],[]],
   "lib/kits/authored-tip.js": [["AuthoredTip"],[]],
+  "lib/kits/page-thumbs.js": [["PageThumbs"],[]],
   "lib/kits/deck-find.js": [["DeckFind"],[]],
   "lib/kits/list-filter.js": [["ListFilter"],[]],
   "lib/kits/persistence.js": [["persistence"],[]],
