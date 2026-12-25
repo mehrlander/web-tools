@@ -12,13 +12,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit, repoRoot } from './bootstrap.mjs';
 
 const w = {};
-for (const kit of ['repo-address', 'assistant-mark', 'link-route'])
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))(w);
-const LR = w.LinkRoute;
-const Csv = (() => { const x = {}; new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))(x); return x.Csv; })();
+for (const kit of ['repo-address', 'assistant-mark', 'link-route', 'csv']) loadKit(kit, { window: w });
+const { LinkRoute: LR, Csv } = w;
 
 const ORIGIN = 'https://mehrlander.github.io';
 const APP = '/web-tools/app/';

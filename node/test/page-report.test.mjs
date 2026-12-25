@@ -13,7 +13,7 @@ const src = readFileSync(path.join(repoRoot, 'lib/kits/page-report.js'), 'utf8')
 
 // The kit reads a browser it must never assume is well formed, so the stub is
 // deliberately thin: anything it does not provide should be handled, not thrown.
-function load({ storage = {}, search = '', GH } = {}) {
+function load({ storage = {}, search = '', GH, bare = false } = {}) {
   const window = {};
   const sandbox = {
     window,
@@ -29,6 +29,7 @@ function load({ storage = {}, search = '', GH } = {}) {
     innerWidth: 430, innerHeight: 900, devicePixelRatio: 3,
     GH,
   };
+  if (bare) for (const k of Object.keys(sandbox)) if (k !== 'window' && k !== 'GH') sandbox[k] = undefined;
   new Function(...Object.keys(sandbox), src)(...Object.values(sandbox));
   return { P: window.PageReport, storage };
 }
@@ -128,6 +129,9 @@ test('nothing throws, including the send with no browser under it', async () => 
   const res = await P.send({});
   assert.equal(res.ok, false);
   assert.equal(res.why, 'no GH');
+  // The whole send, with every browser object missing and the write refused.
+  const refused = class { token = 't'; async save() { throw new Error('Not Found'); } };
+  assert.deepEqual(await load({ GH: refused, bare: true }).P.send({ faults: [{ line: 'x' }] }), { ok: false, why: 'Not Found' });
 });
 
 test('the report carries what a screenshot cannot', () => {

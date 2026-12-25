@@ -8,7 +8,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, loadKit } from './bootstrap.mjs';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { makeWindow, loadKit, repoRoot } from './bootstrap.mjs';
+import { lift } from './lift.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -62,6 +65,18 @@ test('a short list owes no filter; a long one gets a hidden stand-in box before 
   assert.equal(box.placeholder, 'Filter these cards');
   assert.equal(LF.boxFor(long.root), box, 'asked again, the same box');
   long.root.remove();
+});
+
+test("the find pill takes a long list's box where the view has none of its own", () => {
+  const findPill = new window.Function(lift(readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8'), 'findPill') + 'return findPill;')();
+  const { root } = list(LF.LONG), short = list(LF.LONG - 1), pill = findPill();
+  pill.find();
+  assert.equal(pill.has, true);
+  assert.equal(pill.placeholder, LF.boxFor(root).placeholder);
+  root.remove();
+  pill.find();
+  assert.equal(pill.has, false, 'a short list owes none');
+  short.root.remove();
 });
 
 test('typing hides the rows that lack a word, and the groups left empty; reset shows all', async () => {

@@ -16,7 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount, until, tick, repoRoot } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
@@ -32,6 +32,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/json-explorer.js',
   'lib/alpineComponents/viewer.js',
   'lib/alpineComponents/console.js',
+  'lib/alpineComponents/transform-workbench.js',
 ]);
 
 const VR = window.ViewRegistry;
@@ -40,6 +41,7 @@ const VR = window.ViewRegistry;
 // and hands back the onChange the viewer wired, for the round trip.
 let editorLoads = 0;
 const made = [];
+const editLoader = String(VR.loadEditor);
 VR.loadEditor = async () => {
   editorLoads++;
   return {
@@ -144,6 +146,16 @@ test("the console's object row draws the native tree", async () => {
   assert.equal(typeof c._editors.get(9001)?.destroy, 'function');
 });
 
+test("the workbench's Tree panel draws the native tree", async () => {
+  editorLoads = 0;
+  const { el, data, done } = await mount(window, '<div id="tf-workbench" x-data="tfViewer()"></div>');
+  await data.show('out.json', '', { level: 'warn' }, 'tree');
+  const explorer = await until(() => el.querySelector('.tf-json-tree .json-explorer'), 'the explorer');
+  assert.match(explorer.textContent, /level/);
+  assert.equal(editorLoads, 0, 'the output reached for vanilla-jsoneditor');
+  done();
+});
+
 // ── where the editor can be imported from ───────────────────────────────────
 
 const VJE = 'vanilla-jsoneditor/standalone.js';
@@ -159,9 +171,7 @@ test('lib/ imports vanilla-jsoneditor in one place, the edit loader', () => {
   assert.deepEqual(hits, ['lib/alpineComponents/viewer.js']);
   const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/viewer.js'), 'utf8');
   assert.equal(src.split(VJE).length - 1, 1);
-  const at = src.indexOf(VJE);
-  assert.ok(src.lastIndexOf('async loadEditor()', at) > src.lastIndexOf('\n  },', at),
-    'the import is no longer inside ViewRegistry.loadEditor');
+  assert.ok(editLoader.includes(VJE), 'the import is no longer inside ViewRegistry.loadEditor');
 });
 
 test('the pre-build carries that one import and no other', () => {
