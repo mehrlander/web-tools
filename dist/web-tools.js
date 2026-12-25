@@ -53349,7 +53349,7 @@ function registerMapTests() {\n\
   const CHECKING_AT_LOAD = (() => {\n\
     try { return new URLSearchParams(location.search).get(CHECKING_KEY) || ''; } catch { return ''; }\n\
   })();\n\
-  const testYaml = async () => window.jsyaml || (await window.MapUi.script('https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js'), window.jsyaml);\n\
+  const testYaml = async () => window.jsyaml || (await window.loadAsset('https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js'), window.jsyaml);\n\
   Alpine.data('mapTests', function () {\n\
     const {\n\
       useRef, TESTS_MANIFEST, readConfigsCache, selRef, PROPS_VOCAB, mapPillStrip, mapStickGroup,\n\
@@ -94382,7 +94382,7 @@ const PRISM = [\n\
   'https://cdn.jsdelivr.net/combine/npm/prismjs/themes/prism.min.css',\n\
   'https://cdn.jsdelivr.net/combine/npm/prismjs/prism.min.js,npm/prismjs/plugins/autoloader/prism-autoloader.min.js'\n\
 ];\n\
-const MARKDOWN = ['https://cdn.jsdelivr.net/combine/npm/marked/marked.min.js,npm/dompurify/dist/purify.min.js'];\n\
+const MARKDOWN = ['markdown'];\n\
  \n\
 const PRISM_NAME = {\n\
   ...Object.fromEntries('js jsx ts py sh html md json yml yaml css rb go java cpp c sql xml'.split(' ').map(x => [x, x])),\n\
@@ -94396,25 +94396,13 @@ const plainTip = (e, cell) => {\n\
   return el;\n\
 };\n\
 const ViewRegistry = {\n\
- \n\
- \n\
 \n\
-  _assets: new Map(),\n\
+\n\
   _jseMod: null, _deckPainter: null, _measure: undefined,\n\
   loadAsset(url) {\n\
-    const here = url === PRISM[1] ? window.Prism?.plugins?.autoloader\n\
-      : url === TABULATOR[1] ? window.Tabulator : url === MARKDOWN[0] ? window.markdownHtml?.ready() : null;\n\
-    if (here) return Promise.resolve();\n\
-    if (!this._assets.has(url)) this._assets.set(url, new Promise((resolve, reject) => {\n\
-      const isCSS = url.includes('.css');\n\
-      const el = document.createElement(isCSS ? 'link' : 'script');\n\
-      if (isCSS) Object.assign(el, { rel: 'stylesheet', href: url });\n\
-      else Object.assign(el, { src: url, async: true });\n\
-      el.onload = () => { this.prismLanguages(); resolve(); };\n\
-      el.onerror = () => { this._assets.delete(url); el.remove(); reject(new Error(url.split('/').pop() + ' did not load')); };\n\
-      document.head.appendChild(el);\n\
-    }));\n\
-    return this._assets.get(url);\n\
+    if (url === MARKDOWN[0]) return window.markdownHtml.load();\n\
+    const here = url === PRISM[1] ? window.Prism?.plugins?.autoloader : url === TABULATOR[1] ? window.Tabulator : null;\n\
+    return here ? Promise.resolve() : window.loadAsset(url).then(() => this.prismLanguages());\n\
   },\n\
  \n\
  \n\
@@ -114071,34 +114059,15 @@ return (async () => {\n\
   const h = (...a) => window.h(...a), esc = (s) => window.esc(s);\n\
 \n\
  \n\
-  const loadedAssets = new Set();\n\
-  const loadAsset = url => {\n\
-    if (loadedAssets.has(url)) return Promise.resolve();\n\
-    return new Promise((resolve, reject) => {\n\
-      const isCSS = url.endsWith('.css');\n\
-      const el = document.createElement(isCSS ? 'link' : 'script');\n\
-      if (isCSS) Object.assign(el, { rel: 'stylesheet', href: url });\n\
-      else Object.assign(el, { src: url });\n\
-      el.onload = () => { loadedAssets.add(url); resolve(); };\n\
-      el.onerror = () => reject(new Error(`Load failed: ${url}`));\n\
-      document.head.appendChild(el);\n\
-    });\n\
-  };\n\
-\n\
-  let readyPromise = null;\n\
-  const ready = () => readyPromise || (readyPromise =\n\
-    Promise.all([\n\
-      window.marked || loadAsset('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
-      window.DOMPurify || loadAsset('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-    ]).catch((e) => { readyPromise = null; throw e; }));\n\
+  const ready = () => window.markdownHtml.load();\n\
 \n\
   const needCm6 = async () => {\n\
     if (!window.cm6 && ghRef) await ghRef.load('kits/cm6.js');\n\
     if (!window.cm6) throw new Error('kits/cm6.js not available');\n\
   };\n\
   const needTabulator = async () => {\n\
-    await loadAsset('https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css');\n\
-    await loadAsset('https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js');\n\
+    await window.loadAsset('https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css');\n\
+    await window.loadAsset('https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js');\n\
   };\n\
 \n\
  \n\
@@ -122590,12 +122559,7 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
   const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';\n\
   const W14 = 'http://schemas.microsoft.com/office/word/2010/wordml';\n\
 \n\
-  let jszipMod;\n\
-  const loadZip = async () => {\n\
-    if (typeof JSZip !== 'undefined') return JSZip;\n\
-    jszipMod ??= await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm').then(m => m.default);\n\
-    return jszipMod;\n\
-  };\n\
+  const loadZip = async () => window.JSZip ?? (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;\n\
 \n\
   const parseXml = (s) => new DOMParser().parseFromString(String(s), 'application/xml');\n\
  \n\
@@ -139622,20 +139586,9 @@ window.FabTraffic = {\n\
   }\n\
 \n\
 \n\
+  const needMarked = () => window.markdownHtml.load();\n\
 \n\
-  let markedP = null;\n\
-  const script = (src) => new Promise((res, rej) => {\n\
-    const s = document.createElement('script');\n\
-    s.src = src;\n\
-    s.onload = res; s.onerror = () => rej(new Error(src + ' failed to load'));\n\
-    document.head.appendChild(s);\n\
-  });\n\
-  const needMarked = () => markedP ||= Promise.all([\n\
-    window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
-    window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]).catch((e) => { markedP = null; throw e; });\n\
-\n\
-  window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, script, needMarked };\n\
+  window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, needMarked };\n\
 })();\n\
 ",
   "lib/kits/gz-payload.js": " \n\
@@ -141179,13 +141132,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
 (() => {\n\
-  let jszipMod;\n\
-\n\
-  const loadZip = async () => {\n\
-    if (typeof JSZip !== 'undefined') return JSZip;\n\
-    jszipMod ??= await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm').then(m => m.default);\n\
-    return jszipMod;\n\
-  };\n\
+  const loadZip = async () => window.JSZip ?? (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;\n\
 \n\
   const triggerDownload = (blob, filename) => {\n\
     const a = document.createElement('a');\n\
@@ -150424,10 +150371,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-  const guideRender = async () => { if (!window.GuideRender) await window.gh.load('kits/guide-render.js'); return window.GuideRender; };\n\
-  const sheetMarked = async () => (await guideRender()).needMarked();\n\
+  const sheetMarked = () => window.markdownHtml.load();\n\
  \n\
  \n\
  \n\
@@ -150446,8 +150390,6 @@ window.FabTraffic = {\n\
     for (const c of d.querySelectorAll('code')) plain && c.closest('a') ? c.replaceWith(c.textContent) : (c.className = 'font-mono');\n\
     return d.innerHTML;\n\
   };\n\
- \n\
-  const script = async src => (await guideRender()).script(src);\n\
 \n\
  \n\
   const sheetMdDoc = async () => {\n\
@@ -151002,7 +150944,7 @@ window.FabTraffic = {\n\
     ROUTES_KINDS, SUBJECTS, ROUTES_PASTE, DOCS_MANIFEST, THEMES_GRAPH, CONV_DOC, TESTS_MANIFEST,\n\
     AGENTS_MANIFEST, TOOLS_MANIFEST, SKILLS_MANIFEST, SKILL_ARCHIVE, KITS_MANIFEST, COMPONENTS_MANIFEST,\n\
     OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST, OUTPOSTS_DOC, CTX_MANIFEST, CTX_TOPICS, LT_DATA, esc,\n\
-    sheetMarked, script, inlineMd, csvToMarkdown, renderDoc, tally, UI_CODES, UI_UNITS, UI_CODED, UI_PARTS, UI_DIMS,\n\
+    sheetMarked, inlineMd, csvToMarkdown, renderDoc, tally, UI_CODES, UI_UNITS, UI_CODED, UI_PARTS, UI_DIMS,\n\
     UI_INSTANCES, UI_CODEBOOK, UI_PRIVATE, UI_THUMBS, UI_THUMBS_PRIVATE, readConfigsCache, selRef, PROPS_VOCAB,\n\
     mapPillStrip, mapStick, mapStickGroup, treeOpener, LIT, mapToolbar, PEEVES_LIST, PROPS_MANIFEST, PROPS_DECLS,\n\
     PAGES_CATALOG, mapChip, mapChipOn, mapChipOff, mapChipNone, repoStrip, segBars, squareRows, swatch, GROWTH_READS,\n\
@@ -151767,17 +151709,9 @@ window.FabTraffic = {\n\
   const DIFF_JS = 'https://cdn.jsdelivr.net/npm/diff@5.2.0/dist/diff.min.js';\n\
   const ABSORB = 4;\n\
 \n\
-  let diffAsked = null;\n\
-  function needDiff() {\n\
-    if (window.Diff) return Promise.resolve(window.Diff);\n\
-    return diffAsked ||= new Promise((done, fail) => {\n\
-      const sc = document.createElement('script');\n\
-      sc.src = DIFF_JS;\n\
-      sc.onload = () => done(window.Diff);\n\
-\n\
-      sc.onerror = () => { diffAsked = null; sc.remove(); fail(new Error('jsdiff did not load (' + DIFF_JS + ')')); };\n\
-      document.head.append(sc);\n\
-    });\n\
+  async function needDiff() {\n\
+    if (!window.Diff) await window.loadAsset(DIFF_JS);\n\
+    return window.Diff;\n\
   }\n\
 \n\
  \n\
@@ -154034,30 +153968,19 @@ window.FabTraffic = {\n\
   const PRISM_JS =\n\
     'https://cdn.jsdelivr.net/combine/npm/prismjs/prism.min.js,npm/prismjs/plugins/autoloader/prism-autoloader.min.js';\n\
 \n\
-  let prismAsked = null;\n\
-  function needPrism() {\n\
-    if (window.Prism) return Promise.resolve(window.Prism);\n\
-    if (prismAsked) return prismAsked;\n\
-    prismAsked = new Promise((done) => {\n\
-      const sc = document.createElement('script');\n\
-      sc.src = PRISM_JS;\n\
-      sc.onload = () => {\n\
+ \n\
+\n\
+  async function needPrism() {\n\
+    if (window.Prism) return window.Prism;\n\
+    try { await window.loadAsset(PRISM_JS); } catch { return null; }\n\
 \n\
 \n\
 \n\
  \n\
  \n\
-        try {\n\
-          window.Prism.plugins.autoloader.languages_path =\n\
-            'https://cdn.jsdelivr.net/npm/prismjs/components/';\n\
-        } catch (e) {   }\n\
-        done(window.Prism);\n\
-      };\n\
- \n\
-      sc.onerror = () => { prismAsked = null; sc.remove(); done(null); };\n\
-      document.head.append(sc);\n\
-    });\n\
-    return prismAsked;\n\
+    try { window.Prism.plugins.autoloader.languages_path = 'https://cdn.jsdelivr.net/npm/prismjs/components/'; }\n\
+    catch (e) {   }\n\
+    return window.Prism;\n\
   }\n\
 \n\
   const LANG_NAME = {\n\
@@ -162022,11 +161945,6 @@ window.PageStorage = {\n\
 \n\
  \n\
 \n\
-  const script = (src) => new Promise((res, rej) => {\n\
-    Object.assign(document.head.appendChild(document.createElement('script')),\n\
-      { src, onload: res, onerror: () => rej(new Error(src + ' did not load')) });\n\
-  });\n\
-\n\
  \n\
  \n\
  \n\
@@ -162041,7 +161959,7 @@ window.PageStorage = {\n\
     return () => ready ??= load().catch(e => { ready = null; throw e; });\n\
   };\n\
   const loadPdfjs = kept(async () => {\n\
-    if (!window.pdfjsLib) await script(CDN.pdfjs);\n\
+    if (!window.pdfjsLib) await window.loadAsset(CDN.pdfjs);\n\
 \n\
  \n\
  \n\
@@ -162051,7 +161969,7 @@ window.PageStorage = {\n\
   });\n\
 \n\
   const loadPdfLib = kept(async () => {\n\
-    if (!window.PDFLib) await script(CDN.pdfLib);\n\
+    if (!window.PDFLib) await window.loadAsset(CDN.pdfLib);\n\
   });\n\
 \n\
   const loadLibs = async () => { await Promise.all([loadPdfjs(), loadPdfLib()]); };\n\
@@ -180940,21 +180858,10 @@ ${body.outerHTML}\n\
     return window.markdownHtml(text);\n\
   }\n\
 \n\
- \n\
 \n\
- \n\
 \n\
-  let markedP = null;\n\
-  const script = (src) => new Promise((res, rej) => {\n\
-    const s = document.createElement('script');\n\
-    s.src = src;\n\
-    s.onload = res; s.onerror = () => rej(new Error(src + ' failed to load'));\n\
-    document.head.appendChild(s);\n\
-  });\n\
-  const needMarked = () => markedP ||= Promise.all([\n\
-    window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
-    window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]).catch((e) => { markedP = null; window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
+  const needMarked = () => window.markdownHtml.load()\n\
+    .catch((e) => { window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
 \n\
 \n\
 \n\
@@ -180964,13 +180871,7 @@ ${body.outerHTML}\n\
                      'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'];\n\
   let gridP = null;\n\
   const needGrid = () => gridP ||= (async () => {\n\
-    if (!window.Tabulator) await Promise.all(TABULATOR.map(url => new Promise((res, rej) => {\n\
-      const css = url.endsWith('.css');\n\
-      const el = document.createElement(css ? 'link' : 'script');\n\
-      if (css) Object.assign(el, { rel: 'stylesheet', href: url }); else el.src = url;\n\
-      el.onload = res; el.onerror = () => rej(new Error('Tabulator failed to load'));\n\
-      document.head.appendChild(el);\n\
-    })));\n\
+    if (!window.Tabulator) await Promise.all(TABULATOR.map(window.loadAsset));\n\
     if (!window.rowMenu) await window.gh?.load?.('kits/row-menu.js')?.catch?.(() => {});\n\
     if (!window.Land) await window.gh?.load?.('kits/land.js')?.catch?.(() => {});\n\
     if (!window.Tabulator) throw new Error('Tabulator is not on the page');\n\
@@ -203094,11 +202995,26 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
   view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
 }\n\
 \n\
+\n\
  \n\
+\n\
+const assets = new Map()\n\
+window.loadAsset = (url) => {\n\
+  if (!assets.has(url)) assets.set(url, new Promise((done, fail) => {\n\
+    const css = url.includes('.css'), el = document.createElement(css ? 'link' : 'script')\n\
+    Object.assign(el, css ? { rel: 'stylesheet', href: url } : { src: url })\n\
+    el.onload = () => done()\n\
+    el.onerror = () => { assets.delete(url); el.remove(); fail(new Error(url.split('/').pop() + ' did not load')) }\n\
+    document.head.appendChild(el)\n\
+  }))\n\
+  return assets.get(url)\n\
+}\n\
 \n\
  \n\
 \n\
  \n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -203106,6 +203022,7 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 \n\
 \n\
  \n\
+\n\
 \n\
  \n\
 \n\
@@ -203122,6 +203039,10 @@ window.markdownHtml = (src, o = {}) => {\n\
   return purify.sanitize(html, o.config || {})\n\
 }\n\
 window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
+window.markdownHtml.load = () => Promise.all([\n\
+  window.marked || window.loadAsset('https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js'),\n\
+  window.DOMPurify || window.loadAsset('https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js'),\n\
+])\n\
 \n\
  \n\
 \n\

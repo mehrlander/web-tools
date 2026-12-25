@@ -6763,30 +6763,19 @@ return (async () => {\n\
   const PRISM_JS =\n\
     'https://cdn.jsdelivr.net/combine/npm/prismjs/prism.min.js,npm/prismjs/plugins/autoloader/prism-autoloader.min.js';\n\
 \n\
-  let prismAsked = null;\n\
-  function needPrism() {\n\
-    if (window.Prism) return Promise.resolve(window.Prism);\n\
-    if (prismAsked) return prismAsked;\n\
-    prismAsked = new Promise((done) => {\n\
-      const sc = document.createElement('script');\n\
-      sc.src = PRISM_JS;\n\
-      sc.onload = () => {\n\
-        // The same package the core came from, and a VERSIONED path. viewer.js\n\
-        // learned this the hard way: an unversioned components path 404s, so\n\
-        // every language the autoloader asked for failed and only Prism's four\n\
-        // bundled grammars highlighted. Pointing at npm/prismjs keeps the two\n\
-        // halves on one version.\n\
-        try {\n\
-          window.Prism.plugins.autoloader.languages_path =\n\
-            'https://cdn.jsdelivr.net/npm/prismjs/components/';\n\
-        } catch (e) { /* no autoloader is still a working core */ }\n\
-        done(window.Prism);\n\
-      };\n\
-      // Unhighlighted, never broken, and asked again by the next document.\n\
-      sc.onerror = () => { prismAsked = null; sc.remove(); done(null); };\n\
-      document.head.append(sc);\n\
-    });\n\
-    return prismAsked;\n\
+  // Unhighlighted where it does not load, never broken, and asked again by the\n\
+  // next document.\n\
+  async function needPrism() {\n\
+    if (window.Prism) return window.Prism;\n\
+    try { await window.loadAsset(PRISM_JS); } catch { return null; }\n\
+    // The same package the core came from, and a VERSIONED path. viewer.js\n\
+    // learned this the hard way: an unversioned components path 404s, so\n\
+    // every language the autoloader asked for failed and only Prism's four\n\
+    // bundled grammars highlighted. Pointing at npm/prismjs keeps the two\n\
+    // halves on one version.\n\
+    try { window.Prism.plugins.autoloader.languages_path = 'https://cdn.jsdelivr.net/npm/prismjs/components/'; }\n\
+    catch (e) { /* no autoloader is still a working core */ }\n\
+    return window.Prism;\n\
   }\n\
 \n\
   const LANG_NAME = {\n\
@@ -8030,21 +8019,10 @@ return (async () => {\n\
     return { html: doc.body.innerHTML, targets, byAddr };\n\
   }\n\
 \n\
-  // marked and DOMPurify, lazily and once per page. DOMPurify is not optional:\n\
-  // see render's note.\n\
-  let markedP = null;\n\
-  const script = (src) => new Promise((res, rej) => {\n\
-    const s = document.createElement('script');\n\
-    s.src = src;\n\
-    s.onload = res; s.onerror = () => rej(new Error(src + ' failed to load'));\n\
-    document.head.appendChild(s);\n\
-  });\n\
-  const needMarked = () => markedP ||= Promise.all([\n\
-    window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
-    window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]).catch((e) => { markedP = null; throw e; });   // the next guide tries again\n\
+  // DOMPurify is not optional: see render's note.\n\
+  const needMarked = () => window.markdownHtml.load();\n\
 \n\
-  window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, script, needMarked };\n\
+  window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, needMarked };\n\
 })();\n\
 ",
   "lib/kits/standoff.js": "// The standoff annotation: its invariants, the edits it admits, and the\n\
@@ -9963,17 +9941,9 @@ return (async () => {\n\
   const DIFF_JS = 'https://cdn.jsdelivr.net/npm/diff@5.2.0/dist/diff.min.js';\n\
   const ABSORB = 4;        // an equal run this short between two changes is noise\n\
 \n\
-  let diffAsked = null;\n\
-  function needDiff() {\n\
-    if (window.Diff) return Promise.resolve(window.Diff);\n\
-    return diffAsked ||= new Promise((done, fail) => {\n\
-      const sc = document.createElement('script');\n\
-      sc.src = DIFF_JS;\n\
-      sc.onload = () => done(window.Diff);\n\
-      // The next caller asks again.\n\
-      sc.onerror = () => { diffAsked = null; sc.remove(); fail(new Error('jsdiff did not load (' + DIFF_JS + ')')); };\n\
-      document.head.append(sc);\n\
-    });\n\
+  async function needDiff() {\n\
+    if (!window.Diff) await window.loadAsset(DIFF_JS);\n\
+    return window.Diff;\n\
   }\n\
 \n\
   // What a drawing needs; `deck` for one with containers. A script that does\n\
@@ -14055,6 +14025,21 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
   view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
 }\n\
 \n\
+// ── loadAsset: a library's script or stylesheet, by its address ──\n\
+// One request however many ask, and another after a failure. It settles once a\n\
+// script has run, and rejects with the file's name.\n\
+const assets = new Map()\n\
+window.loadAsset = (url) => {\n\
+  if (!assets.has(url)) assets.set(url, new Promise((done, fail) => {\n\
+    const css = url.includes('.css'), el = document.createElement(css ? 'link' : 'script')\n\
+    Object.assign(el, css ? { rel: 'stylesheet', href: url } : { src: url })\n\
+    el.onload = () => done()\n\
+    el.onerror = () => { assets.delete(url); el.remove(); fail(new Error(url.split('/').pop() + ' did not load')) }\n\
+    document.head.appendChild(el)\n\
+  }))\n\
+  return assets.get(url)\n\
+}\n\
+\n\
 // ── markdownHtml: Markdown on its way into markup ──\n\
 // The one route from Markdown to HTML on a page. marked passes inline HTML\n\
 // through, so an <img onerror> or a javascript: link in a repo file, a PR body\n\
@@ -14067,10 +14052,11 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 //   markdownHtml(src)                    -> blocks\n\
 //   markdownHtml(src, { inline: true })  -> a sentence, with no <p> around it\n\
 //   markdownHtml.ready()                 -> whether both libraries are loaded\n\
+//   await markdownHtml.load()            -> loads them, where they are not\n\
 //\n\
 // `src` is text, or an array of marked's own tokens. `config` is DOMPurify's.\n\
 // `marked` and `DOMPurify` are for a caller outside a page. The libraries are\n\
-// the caller's to load: they are large, and few pages render Markdown.\n\
+// large and few pages render Markdown, so the caller asks for them.\n\
 window.markdownHtml = (src, o = {}) => {\n\
   const marked = o.marked || window.marked, purify = o.DOMPurify || window.DOMPurify\n\
   const tokens = Array.isArray(src)\n\
@@ -14083,6 +14069,10 @@ window.markdownHtml = (src, o = {}) => {\n\
   return purify.sanitize(html, o.config || {})\n\
 }\n\
 window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
+window.markdownHtml.load = () => Promise.all([\n\
+  window.marked || window.loadAsset('https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js'),\n\
+  window.DOMPurify || window.loadAsset('https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js'),\n\
+])\n\
 \n\
 // ── branded HTML: a string value fill places as markup, not text ──\n\
 // html(markup) tags a String wrapper with a module-local symbol. It coerces to\n\
@@ -16096,21 +16086,10 @@ window.copy.text = (text) => {\n\
     return window.markdownHtml(text);\n\
   }\n\
 \n\
-  // marked and DOMPurify, once a markdown peek is opened, from the addresses the\n\
-  // other readers of Markdown use, so a browser fetches one pair. A failed load\n\
-  // is forgotten, so a later peek tries again. DOMPurify is not optional: see\n\
+  // Asked for once a Markdown peek is opened. DOMPurify is not optional: see\n\
   // markdownHtml's note.\n\
-  let markedP = null;\n\
-  const script = (src) => new Promise((res, rej) => {\n\
-    const s = document.createElement('script');\n\
-    s.src = src;\n\
-    s.onload = res; s.onerror = () => rej(new Error(src + ' failed to load'));\n\
-    document.head.appendChild(s);\n\
-  });\n\
-  const needMarked = () => markedP ||= Promise.all([\n\
-    window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
-    window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]).catch((e) => { markedP = null; window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
+  const needMarked = () => window.markdownHtml.load()\n\
+    .catch((e) => { window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
 \n\
   // Tabulator and kits/row-menu.js, lazily and once, only when a table peek is\n\
   // opened: the build the viewer's Table mode and chat-render.js load, so the\n\
@@ -16120,13 +16099,7 @@ window.copy.text = (text) => {\n\
                      'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'];\n\
   let gridP = null;\n\
   const needGrid = () => gridP ||= (async () => {\n\
-    if (!window.Tabulator) await Promise.all(TABULATOR.map(url => new Promise((res, rej) => {\n\
-      const css = url.endsWith('.css');\n\
-      const el = document.createElement(css ? 'link' : 'script');\n\
-      if (css) Object.assign(el, { rel: 'stylesheet', href: url }); else el.src = url;\n\
-      el.onload = res; el.onerror = () => rej(new Error('Tabulator failed to load'));\n\
-      document.head.appendChild(el);\n\
-    })));\n\
+    if (!window.Tabulator) await Promise.all(TABULATOR.map(window.loadAsset));\n\
     if (!window.rowMenu) await window.gh?.load?.('kits/row-menu.js')?.catch?.(() => {});\n\
     if (!window.Land) await window.gh?.load?.('kits/land.js')?.catch?.(() => {});\n\
     if (!window.Tabulator) throw new Error('Tabulator is not on the page');\n\

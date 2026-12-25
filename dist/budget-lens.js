@@ -2218,11 +2218,26 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
   view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
 }\n\
 \n\
+\n\
  \n\
+\n\
+const assets = new Map()\n\
+window.loadAsset = (url) => {\n\
+  if (!assets.has(url)) assets.set(url, new Promise((done, fail) => {\n\
+    const css = url.includes('.css'), el = document.createElement(css ? 'link' : 'script')\n\
+    Object.assign(el, css ? { rel: 'stylesheet', href: url } : { src: url })\n\
+    el.onload = () => done()\n\
+    el.onerror = () => { assets.delete(url); el.remove(); fail(new Error(url.split('/').pop() + ' did not load')) }\n\
+    document.head.appendChild(el)\n\
+  }))\n\
+  return assets.get(url)\n\
+}\n\
 \n\
  \n\
 \n\
  \n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -2230,6 +2245,7 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 \n\
 \n\
  \n\
+\n\
 \n\
  \n\
 \n\
@@ -2246,6 +2262,10 @@ window.markdownHtml = (src, o = {}) => {\n\
   return purify.sanitize(html, o.config || {})\n\
 }\n\
 window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
+window.markdownHtml.load = () => Promise.all([\n\
+  window.marked || window.loadAsset('https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js'),\n\
+  window.DOMPurify || window.loadAsset('https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js'),\n\
+])\n\
 \n\
  \n\
 \n\
@@ -4564,21 +4584,10 @@ window.copy.text = (text) => {\n\
     return window.markdownHtml(text);\n\
   }\n\
 \n\
- \n\
 \n\
- \n\
 \n\
-  let markedP = null;\n\
-  const script = (src) => new Promise((res, rej) => {\n\
-    const s = document.createElement('script');\n\
-    s.src = src;\n\
-    s.onload = res; s.onerror = () => rej(new Error(src + ' failed to load'));\n\
-    document.head.appendChild(s);\n\
-  });\n\
-  const needMarked = () => markedP ||= Promise.all([\n\
-    window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
-    window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]).catch((e) => { markedP = null; window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
+  const needMarked = () => window.markdownHtml.load()\n\
+    .catch((e) => { window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
 \n\
 \n\
 \n\
@@ -4588,13 +4597,7 @@ window.copy.text = (text) => {\n\
                      'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'];\n\
   let gridP = null;\n\
   const needGrid = () => gridP ||= (async () => {\n\
-    if (!window.Tabulator) await Promise.all(TABULATOR.map(url => new Promise((res, rej) => {\n\
-      const css = url.endsWith('.css');\n\
-      const el = document.createElement(css ? 'link' : 'script');\n\
-      if (css) Object.assign(el, { rel: 'stylesheet', href: url }); else el.src = url;\n\
-      el.onload = res; el.onerror = () => rej(new Error('Tabulator failed to load'));\n\
-      document.head.appendChild(el);\n\
-    })));\n\
+    if (!window.Tabulator) await Promise.all(TABULATOR.map(window.loadAsset));\n\
     if (!window.rowMenu) await window.gh?.load?.('kits/row-menu.js')?.catch?.(() => {});\n\
     if (!window.Land) await window.gh?.load?.('kits/land.js')?.catch?.(() => {});\n\
     if (!window.Tabulator) throw new Error('Tabulator is not on the page');\n\
@@ -13400,11 +13403,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
-  const script = (src) => new Promise((res, rej) => {\n\
-    Object.assign(document.head.appendChild(document.createElement('script')),\n\
-      { src, onload: res, onerror: () => rej(new Error(src + ' did not load')) });\n\
-  });\n\
-\n\
  \n\
  \n\
  \n\
@@ -13419,7 +13417,7 @@ document.addEventListener('alpine:init', function () {\n\
     return () => ready ??= load().catch(e => { ready = null; throw e; });\n\
   };\n\
   const loadPdfjs = kept(async () => {\n\
-    if (!window.pdfjsLib) await script(CDN.pdfjs);\n\
+    if (!window.pdfjsLib) await window.loadAsset(CDN.pdfjs);\n\
 \n\
  \n\
  \n\
@@ -13429,7 +13427,7 @@ document.addEventListener('alpine:init', function () {\n\
   });\n\
 \n\
   const loadPdfLib = kept(async () => {\n\
-    if (!window.PDFLib) await script(CDN.pdfLib);\n\
+    if (!window.PDFLib) await window.loadAsset(CDN.pdfLib);\n\
   });\n\
 \n\
   const loadLibs = async () => { await Promise.all([loadPdfjs(), loadPdfLib()]); };\n\

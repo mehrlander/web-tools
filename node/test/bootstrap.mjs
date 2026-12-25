@@ -183,7 +183,8 @@ export function withTraffic(w) {
 // window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,
 // window.esc, its one way to escape text, window.h, its element builder,
 // window.mountTemplate, which places a component's markup, window.plural, a count
-// and its noun, and window.copy, which every page has before its first kit. Only those are given:
+// and its noun, window.loadAsset, a library by its address, and window.copy,
+// which every page has before its first kit. Only those are given:
 // a test that needs another of the bundle's helpers runs the bundle. The bundle runs
 // on a stand-in that reads through to `w`, so marked and DOMPurify are the
 // ones `w` has at call time.
@@ -193,7 +194,7 @@ export function withMarkdown(w) {
   const own = Object.create(w, { __vanilla_bundle_loaded: { value: false, writable: true } });
   new Function('window', 'document', readFileSync(VANILLA, 'utf8'))(own, w.document);
   w.markdownHtml = own.markdownHtml;
-  for (const k of ['esc', 'plural', 'h', 'copy', 'mountTemplate']) w[k] ??= own[k];
+  for (const k of ['esc', 'plural', 'h', 'copy', 'mountTemplate', 'loadAsset']) w[k] ??= own[k];
   return w;
 }
 
