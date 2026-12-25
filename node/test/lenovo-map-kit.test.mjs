@@ -127,6 +127,12 @@ test('the series kit draws marks only, and the last card of a deck names the nex
   assert.match(D.cardHtml(SERIES, SERIES.decks[0], 1), /data-series-next="threads"/);
   assert.doesNotMatch(D.cardHtml(SERIES, SERIES.decks[0], 0), /data-series-next|data-series-fault/);
   assert.match(D.cardHtml(SERIES, SERIES.decks[1], 0), /data-series-fault/);
+  const [deck] = SERIES.decks.slice(1), faultAfterDrawing = below => {
+    const html = D.cardHtml(SERIES, { ...deck, cards: [{ ...deck.cards[0], fault: { ...deck.cards[0].fault, below } }] }, 0);
+    return html.indexOf('data-series-fault') > html.indexOf('<svg');
+  };
+  assert.equal(faultAfterDrawing(false), false);
+  assert.equal(faultAfterDrawing(true), true);
 });
 
 test('a tab whose diagram names a series opens on its overview; a row opens its deck, and an address naming a lane opens the lanes', async () => {
