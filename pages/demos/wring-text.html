@@ -117,7 +117,7 @@
         <!-- ── Stats Bar ──────────────────────────────────────────────────── -->
         <div class="flex flex-wrap gap-4 font-mono text-[10px] uppercase tracking-widest font-bold px-1">
             <span>Tokens: <span class="text-primary" x-text="tokenCount"></span></span>
-            <span>Rules: <span class="text-primary" x-text="ruleCount"></span></span>
+            <span x-show="ruleCount">Rules: <span class="text-primary" x-text="ruleCount"></span></span>
             <span>Records: <span class="text-accent" x-text="recordCount"></span>
                 <span class="text-base-content/40 normal-case" x-text="'(' + usedStrategy + ')'"></span></span>
             <span>Grouped: <span class="text-secondary" x-text="groupedCount"></span></span>
@@ -170,7 +170,7 @@
                                             <td class="font-mono text-[10px] text-base-content/40" x-text="mi + 1"></td>
                                             <template x-for="(s, si) in m.slots" :key="si">
                                                 <td class="font-mono text-[11px] text-secondary font-bold"
-                                                    x-text="s === '' ? '(empty)' : s"></td>
+                                                    x-text="s || '(empty)'"></td>
                                             </template>
                                             <td class="font-mono text-[9px] text-base-content/40 max-w-xs truncate"
                                                 x-text="m.original"></td>
@@ -306,44 +306,14 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            // Stage 1 + 2: tokenize, then induce a grammar of exact repeats.
-            const tokens = G.tokenize(text, this.tokens);
-            const grammar = G.induceGrammar(tokens);
-            this.tokenCount = tokens.length;
-            this.ruleCount = grammar.rules.size;
-
-            // Bridge: carve the token stream into records.
-            let records, usedStrategy = this.records;
-            if (this.records === 'anchor') {
-                records = G.recordsByAnchor(grammar);
-                if (!records || records.length < 2) {
-                    records = G.recordsByLines(tokens);
-                    usedStrategy = 'lines (anchor fallback)';
-                }
-            } else {
-                records = G.recordsByLines(tokens);
-            }
-            this.recordCount = records.length;
-            this.usedStrategy = usedStrategy;
-
-            // Stage 3: group, with a reconstruction check on the raw result.
-            let result, recon;
-            if (this.group === 'align') {
-                result = G.groupByAlignment(records, {
-                    threshold: this.threshold,
-                    minGroupSize: this.minGroupSize,
-                });
-                recon = this.verify(result, (t, s) => G.reconstructAlign(t, s));
-            } else {
-                const recordStrings = records.map((r) => r.join(NUL));
-                result = G.groupByTemplate(recordStrings, {
-                    maxSlots: this.maxSlots,
-                    strategy: this.strategy,
-                    minGroupSize: this.minGroupSize,
-                    delimiter: NUL,
-                });
-                recon = this.verify(result, (t, s) => G.reconstruct(t, s, NUL));
-            }
+            const run = G.induce(text, { tokens: this.tokens, records: this.records, group: this.group,
+                threshold: this.threshold, maxSlots: this.maxSlots, strategy: this.strategy, minGroupSize: this.minGroupSize });
+            const { result, fidelity } = run;
+            this.tokenCount = run.tokens.length;
+            // The grammar is only made where the records are found by it.
+            this.ruleCount = this.records === 'anchor' ? run.grammar.rules.size : 0;
+            this.recordCount = run.records.length;
+            this.usedStrategy = run.strategy;
 
             // Display: strip the internal NUL delimiter and make newlines visible.
             this.groups = result.groups.map((g) => ({
@@ -351,26 +321,15 @@ document.addEventListener('alpine:init', () => {
                 score: g.score,
                 members: g.members.map((m) => ({
                     original: pretty(m.original),
-                    slots: m.slots.map(pretty),
+                    slots: m.slots.map((s) => s && pretty(s)),
                 })),
                 expanded: false,
             }));
             this.ungrouped = result.ungrouped.map(pretty);
-            this.recon = recon;
-        },
-
-        // Verify reconstruction on the raw (un-prettied) result.
-        verify(result, rebuildFn) {
-            let pass = 0, fail = 0;
-            const failures = [];
-            for (const g of result.groups) {
-                for (const m of g.members) {
-                    const rebuilt = rebuildFn(g.template, m.slots);
-                    if (rebuilt === m.original) { pass++; }
-                    else { fail++; failures.push({ original: pretty(m.original), rebuilt: pretty(rebuilt) }); }
-                }
-            }
-            return { pass, fail, failures };
+            this.recon = {
+                pass: fidelity.pass, fail: fidelity.failures.length,
+                failures: fidelity.failures.map((f) => ({ original: pretty(f.original), rebuilt: pretty(f.rebuilt) })),
+            };
         },
     }));
 });

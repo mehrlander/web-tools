@@ -7919,7 +7919,8 @@ document.addEventListener('alpine:init', () => {\n\
           }\n\
           const mod = await import('https://cdn.jsdelivr.net/npm/tabulator-tables@6/+esm');\n\
           const Tabulator = mod.TabulatorFull || mod.Tabulator || mod.default;\n\
-          const { data, columns } = e.table || { data: e.args[0] };\n\
+          if (!e.args) throw new Error('what was logged could not be copied');\n\
+          const [data, columns] = e.args;\n\
 \n\
           const rows = Array.isArray(data)\n\
             ? data\n\
@@ -18766,7 +18767,6 @@ ${panel ? '' : `\n\
           await this.readRecord(row);\n\
           this.sessionDetail = this._records[row.id];\n\
           if (!window.sessionRender){\n\
-            await gh.load('kits/proof.js');\n\
             await gh.load('kits/swipe-deck.js');\n\
             await gh.load('kits/chat-render.js');\n\
             await gh.load('kits/session-render.js');\n\
@@ -31515,6 +31515,7 @@ function registerFloorMatters() {\n\
       const lines = [(it.n ? 'Proposition ' + it.n + ': ' : '') + it.title, this.mattersPage(it)];\n\
       for (const d of it.documents || [])\n\
         lines.push('- ' + (d.repo ? d.repo + ':' : '') + d.path + (d.new ? ' (new document)' : '') + (d.id ? ' · ' + d.id : '') + (d.href ? ' · ' + d.href : ''));\n\
+      if (!it.documents?.length && !this.mattersLive) lines.push('- Its documents are not listed: its held edits had not been read yet.');\n\
       return lines.filter(Boolean).join('\\n');\n\
     },\n\
     mattersCopy(it) {\n\
@@ -41610,7 +41611,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
   function pageRows(R, index, pulls, looks) {\n\
     const prs = (pulls || []).map((p) => {\n\
-      const g = R.guideEntry(p.body), sha = String(p.merge_commit_sha || '').slice(0, 12);\n\
+      const g = window.RecentRenders.readGuide(p.body), sha = String(p.merge_commit_sha || '').slice(0, 12);\n\
       return { number: p.number, title: p.title || '', merged: p.merged_at || '', files: p.files || [],\n\
         sentence: g.sentence, look: g.look, sha, session: sessionHref(g.session) };\n\
     });\n\
@@ -41805,6 +41806,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     async deps() {\n\
       if (!window.PageReach) await gh.load('kits/page-reach.js');\n\
+      if (!window.RecentRenders) await gh.load('kits/recent-renders.js');\n\
+      if (!window.Csv) await gh.load('kits/csv.js');\n\
       if (!window.Pulls) await gh.load('kits/pulls.js');\n\
       if (!window.TitleTip) await gh.load('kits/title-tip.js');\n\
       if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
@@ -41825,7 +41828,7 @@ document.addEventListener('alpine:init', function() {\n\
           hub.get('docs/components.csv'), hub.get('docs/kits.csv'),\n\
           hub.req('pulls?state=closed&sort=updated&direction=desc&per_page=100'),\n\
         ]);\n\
-        const index = R.index(R.csv(comp.text), R.csv(kits.text));\n\
+        const index = R.index(window.Csv.rows(comp.text), window.Csv.rows(kits.text));\n\
         const merged = (closed || []).filter((p) => p.merged_at)\n\
           .sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, MERGED);\n\
         const idOf = (p) => ({ repo: HUB, number: p.number, nodeId: p.node_id });\n\
@@ -57724,6 +57727,8 @@ function registerMapViews() {\n\
               </button>\n\
             </div>\n\
 \n\
+            <p x-show=\"viewsLeft && !viewsError\" class=\"text-sm text-error mb-3\" x-text=\"viewsLeft?.text\" :data-title-tip=\"viewsLeft?.tip || null\"></p>\n\
+\n\
 \n\
 \n\
 \n\
@@ -57798,7 +57803,7 @@ function registerMapViews() {\n\
       viewTouches: {},\n\
       viewsBusy: false,\n\
       viewsLoadedAt: '',\n\
-      viewsError: '',\n\
+      viewsError: '', viewsLeft: null,\n\
       viewSel: '',\n\
 \n\
  \n\
@@ -57876,6 +57881,7 @@ function registerMapViews() {\n\
         if (!this.authedHub || this.viewsBusy || (this.viewsLoadedAt && !force)) return;\n\
         this.viewsBusy = true;\n\
         this.viewsError = '';\n\
+        this.viewsLeft = null;\n\
         try {\n\
  \n\
           if (!window.routeActivity) await window.gh.load('kits/route-activity.js', { retry: true });\n\
@@ -57896,10 +57902,10 @@ function registerMapViews() {\n\
 \n\
 \n\
           const paths = window.routeActivity.pathsToRead(manifest);\n\
-          this.viewTouches = await window.RouteJoin.dates(gh, paths, ref);\n\
-\n\
-\n\
-          if (paths.length && !Object.keys(this.viewTouches).length) throw new Error('GitHub gave no date for any of ' + paths.length + ' files at ' + ref);\n\
+          const { touches, unread } = await window.RouteJoin.dates(gh, paths, ref);\n\
+          this.viewTouches = touches;\n\
+          this.viewsLeft = window.GH.leftOut(unread, 'file');\n\
+          if (paths.length && !Object.keys(touches).length) throw new Error('GitHub gave no date for any of ' + paths.length + ' files at ' + ref);\n\
           this.viewsLoadedAt = new Date().toISOString();\n\
         } catch (e) {\n\
           this.viewsError = (e.at ? e.at + ': ' : '') + window.GH.why(e);\n\
@@ -68902,7 +68908,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -69532,7 +69538,7 @@ document.addEventListener('alpine:init', function () {\n\
             }\n\
           }\n\
           rows.push({ key: 'vp:' + v.id, icon: 'ph-arrow-right', kind: 'view-seed', dim: rows.length > 0, vp: v, frag,\n\
-                      label: frag ? (v.seeds ? 'Search for \"' + frag + '\"' : 'Filter ' + v.title + ' for \"' + frag + '\"') : 'Open ' + v.title,\n\
+                      label: frag ? 'Filter ' + v.title + ' for \"' + frag + '\"' : 'Open ' + v.title,\n\
                       sub: (v.sub ? v.sub + ' ' : '') + '→' });\n\
           sec('view-' + v.id, v.title, rows, rows.filter(r => r.kind === 'session').length || rows.length);\n\
           return secs;\n\
@@ -69915,7 +69921,7 @@ document.addEventListener('alpine:init', function () {\n\
         else if (r.kind === 'view' || r.kind === 'go') r.go?.();\n\
         else if (r.kind === 'policy') S?.goPolicy?.(r.id);\n\
         else if (r.kind === 'policies-tab') { S?.goMap?.('policy'); if (r.frag) this.seedView(r.frag); }\n\
-        else if (r.kind === 'view-seed') { r.vp.go(S, r.frag); if (r.frag && !r.vp.seeds) this.seedView(r.frag); }\n\
+        else if (r.kind === 'view-seed') { r.vp.go(S); if (r.frag) this.seedView(r.frag); }\n\
         else if (r.kind === 'list') S?.goLists?.(r.tab);\n\
         else if (r.kind === 'branch') {\n\
           document.dispatchEvent(new CustomEvent('web-tools:open-branch-detail',\n\
@@ -75004,7 +75010,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
       costSvg(u, W, ph = 48) {\n\
-        return window.UsageChart.svg(u, W, { ph, costPh: 0 });\n\
+        return window.UsageChart.svg(u, W, { ph });\n\
       },\n\
 \n\
 \n\
@@ -75616,7 +75622,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (window.sessionRender && window.sessionExport && window.readAloud\n\
             && window.TitleTip && window.ClosingState) return;\n\
         if (!window.gh?.load) return;\n\
-        for (const k of ['kits/proof.js', 'kits/swipe-deck.js', 'kits/chat-render.js',\n\
+        for (const k of ['kits/swipe-deck.js', 'kits/chat-render.js',\n\
                          'kits/session-render.js', 'kits/session-export.js', 'kits/read-aloud.js',\n\
                          'kits/title-tip.js', 'kits/closing-state.js']) {\n\
           await window.gh.load(k);\n\
@@ -88602,10 +88608,7 @@ function registerTrafficView() {\n\
         return n.toLocaleString() + (n === 1 ? ' call' : ' calls') + ' · ' + this.callers.length + (this.callers.length === 1 ? ' caller' : ' callers');\n\
       },\n\
       readFlags() {\n\
-        let f = [];\n\
-        try { f = JSON.parse(localStorage.getItem('traffic:flags') || '[]') || []; } catch (e) {}\n\
-        const now = Date.now();\n\
-        this.flags = f.filter(x => x && now - x.t < 24 * 3600000).sort((a, b) => b.t - a.t);\n\
+        this.flags = (window.TrafficLog?.flags() || []).sort((a, b) => b.t - a.t);\n\
       },\n\
       tripwireRules() { return Object.entries(T()?.TRIPWIRES || {}).map(([kind, w]) => ({ kind, label: w.label })); },\n\
       flagIcon(k) { return { repeat: 'ph-repeat', failing: 'ph-warning-octagon', burst: 'ph-lightning' }[k] || 'ph-flag'; },\n\
@@ -88705,7 +88708,7 @@ function registerTrafficView() {\n\
         return 'left:' + x + '%;transform:translateX(-' + x + '%)';\n\
       },\n\
       markLabel(m) {\n\
-        const as = { hour: { hour: 'numeric' }, weekday: { weekday: 'short' }, date: { month: 'short', day: 'numeric' } }[m.label];\n\
+        const as = { hour: { hour: 'numeric' }, weekday: { weekday: 'short' } }[m.label];\n\
         try { return m.label === 'hour' ? new Date(m.t).toLocaleTimeString([], as) : new Date(m.t).toLocaleDateString([], as); } catch (e) { return ''; }\n\
       },\n\
 \n\
@@ -90827,7 +90830,7 @@ window.__trafficViewRegistered = true;\n\
             measureLabel: this.pvAgg === \"count\" ? \"count\" : this.pvAgg + \"(\" + this.pvMeasure + \")\",\n\
             order: this.rpOrder,\n\
           });\n\
-          this.rpHtml = window.ReportLayout.render(this.rpModel, {});\n\
+          this.rpHtml = window.ReportLayout.render(this.rpModel, { format: { decimals: this.pvFnCfg().dec } });\n\
         },\n\
         rpTsv() { return this.rpModel ? window.ReportLayout.tsv(this.rpModel) : \"\"; },\n\
         pvDraw() {\n\
@@ -104797,6 +104800,9 @@ return (async () => {\n\
  \n\
     window.__trafficTotals = { calls: 0, wire: 0, unknown: 0, errors: 0, ms: 0, trimmed: 0, writes: 0, sent: 0 };\n\
     const CAP = 400;\n\
+\n\
+\n\
+    const isFailed = (row) => !!row.error || (row.status >= 400 && row.status !== 404);\n\
     let rate = null;\n\
     let rateAt = 0;\n\
 \n\
@@ -104988,7 +104994,7 @@ return (async () => {\n\
               if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n\
             }\n\
           }\n\
-          if (r.status >= 400) { totals.errors++; if (job) job.errors++; }\n\
+          if (isFailed(r)) { totals.errors++; if (job) job.errors++; }\n\
         } catch (e) {}\n\
         window.__trafficRate = rate;\n\
         window.__trafficRateAt = rateAt;\n\
@@ -105018,7 +105024,7 @@ return (async () => {\n\
       if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
       if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n\
       if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       totals.ms += row.ms || 0;\n\
       fireTraffic();\n\
     };\n\
@@ -105032,7 +105038,7 @@ return (async () => {\n\
       T.push(row);\n\
       totals.calls++;\n\
       row.n = totals.calls;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       if (row.wire == null && !row.error) totals.unknown++;\n\
       totals.ms += row.ms || 0;\n\
     }\n\
@@ -105399,6 +105405,7 @@ return (async () => {\n\
  \n\
  \n\
  \n\
+  const SLOTS = Array.from({ length: 20 }, (_, i) => i);\n\
   const QUERIES = {\n\
  \n\
  \n\
@@ -105484,8 +105491,26 @@ return (async () => {\n\
         entries { name oid object { ... on Blob { text isTruncated } } }\n\
       } } }\n\
     }`,\n\
+ \n\
+ \n\
+    lastCommits: `query LastCommits($owner:String!, $name:String!, $at:String!, ${SLOTS.map(i => `$p${i}:String`).join(', ')}) {\n\
+      repository(owner:$owner, name:$name) { object(expression:$at) { ... on Commit {\n\
+        ${SLOTS.map(i => `f${i}: history(first:1, path:$p${i}) { nodes { oid committedDate messageHeadline url author { name user { login } } } }`).join('\\n        ')}\n\
+      } } }\n\
+    }`,\n\
   };\n\
   window.GH.queries = QUERIES;\n\
+\n\
+\n\
+\n\
+ \n\
+  proto.lastCommits = async function(paths, ref) {\n\
+    const [owner, name] = this.repo.split('/');\n\
+    const data = await this.graphql(QUERIES.lastCommits, { owner, name, at: ref, ...Object.fromEntries(paths.slice(0, SLOTS.length).map((p, i) => ['p' + i, p])) });\n\
+    const at = data?.repository?.object;\n\
+    if (!at) throw new Error('No commit at ' + ref);\n\
+    return new Map(paths.map((p, i) => [p, at['f' + i]?.nodes?.[0]]).filter(([, c]) => c));\n\
+  };\n\
 \n\
 \n\
 \n\
@@ -105552,8 +105577,8 @@ return (async () => {\n\
     });\n\
   };\n\
 \n\
-  proto.branches = async function(per = 100) {\n\
-    return this.req(`branches?per_page=${per}`);\n\
+  proto.branches = async function(per = 100, page = 1) {\n\
+    return this.req(`branches?per_page=${per}` + (page > 1 ? '&page=' + page : ''));\n\
   };\n\
 \n\
 \n\
@@ -106244,10 +106269,11 @@ return (async () => {\n\
  \n\
 \n\
  \n\
- \n\
-  window.GH.prototype.del = async function(path, message) {\n\
-    let sha = null;\n\
-    try {\n\
+\n\
+\n\
+  window.GH.prototype.del = async function(path, message, opts = {}) {\n\
+    let sha = opts.sha || null;\n\
+    if (!sha) try {\n\
       const meta = await this.req('contents/' + path + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
       sha = Array.isArray(meta) ? null : meta.sha;\n\
     } catch (e) {\n\
@@ -107100,7 +107126,7 @@ return (async () => {\n\
     vocabUrl = vocabUrl || link.getAttribute('data-app-css');\n\
     const missing = window.__appCssMissing = [];\n\
     const seen = new Set(), unknown = new Set();\n\
-    let built = null, vocab = null, reading = null, elsewhere = null, queue = [document.documentElement], timer = 0, done = false;\n\
+    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [document.documentElement], timer = 0, done = false;\n\
     const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));\n\
     const schedule = () => { if (!timer && !done) timer = idle(drain); };\n\
     const note = (el) => {\n\
@@ -107134,6 +107160,15 @@ return (async () => {\n\
         document.head.appendChild(s);\n\
       }\n\
     };\n\
+    const readVocab = () => {\n\
+      const run = async () => {\n\
+        const r = await fetch(vocabUrl);\n\
+        if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });\n\
+        const j = await r.json();\n\
+        return { static: new Set(j.static), functional: new Set(j.functional), variants: new Set(j.variants), daisy: new Set(j.daisy || []) };\n\
+      };\n\
+      return window.__job ? window.__job('stylesheet class check', { cause: 'arrival' }, run) : run();\n\
+    };\n\
     async function drain() {\n\
       timer = 0;\n\
       const batch = queue; queue = [];\n\
@@ -107145,11 +107180,16 @@ return (async () => {\n\
       if (!unknown.size || done) return;\n\
       if (!vocab) {\n\
 \n\
-        reading ||= fetch(vocabUrl).then((r) => r.json());\n\
-        try {\n\
-          const j = await reading;\n\
-          vocab ||= { static: new Set(j.static), functional: new Set(j.functional), variants: new Set(j.variants), daisy: new Set(j.daisy || []) };\n\
-        } catch (e) { reading = null; return; }\n\
+\n\
+        if (refused > 1) return;\n\
+        const asked = reading ||= readVocab();\n\
+        try { vocab = await asked; } catch (e) {\n\
+          if (reading === asked) {\n\
+            reading = null; refused++;\n\
+            window.__note?.(e, { where: 'kits/app-css-probe.js', why: 'classes missing from the stylesheet are not reported' });\n\
+          }\n\
+          return;\n\
+        }\n\
       }\n\
       const shaped = [...unknown].filter((t) => isTailwind(t, vocab) || isDaisy(t, vocab));\n\
       unknown.clear();\n\
@@ -107201,7 +107241,6 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -107253,11 +107292,6 @@ return (async () => {\n\
         sub: context ? 'Context' : 'Map', go: (S) => tab === 'list' ? S.goDocs?.('list') : S.goMap?.(tab) };\n\
     }),\n\
   ];\n\
-  const declare = () => {\n\
-    for (const { id, ...search } of ROWS) {\n\
-      window.ViewDeclarations.declare(id, { search: { kind: 'filter', ...search } });\n\
-    }\n\
-  };\n\
  \n\
  \n\
 \n\
@@ -107269,23 +107303,17 @@ return (async () => {\n\
     rendered: 'ph-eye', waiting: 'ph-clock-countdown', search: 'ph-magnifying-glass', context: 'ph-book-open-text',\n\
   };\n\
   window.AppViews = { ROWS, ICONS };\n\
-  if (window.ViewDeclarations) declare();\n\
-  else (window.__viewDeclarationQueue = window.__viewDeclarationQueue || [])\n\
-    .push(...ROWS.map(({ id, ...search }) => [id, { search: { kind: 'filter', ...search } }]));\n\
+  for (const { id, ...search } of ROWS) window.ViewDeclarations.declare(id, { search: { kind: 'filter', ...search } });\n\
 })();\n\
 ",
   "lib/kits/assistant-mark.js": " \n\
 \n\
 \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
  \n\
  \n\
-\n\
  \n\
 \n\
 \n\
@@ -107315,67 +107343,6 @@ return (async () => {\n\
     copilot: 'Copilot',\n\
   };\n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-  function codexBlossomPath({\n\
-    h = 3.146,\n\
-    d = 6.523,\n\
-    R = 5.273,\n\
-    yT = -5.930,\n\
-    scale = 0.87,\n\
-    rotDeg = 0,\n\
-    cx = 12,\n\
-    cy = 12,\n\
-  } = {}) {\n\
-    const rot = ([x, y], deg) => {\n\
-      const rad = (deg * Math.PI) / 180;\n\
-      const c = Math.cos(rad);\n\
-      const s = Math.sin(rad);\n\
-      return [x * c - y * s, x * s + y * c];\n\
-    };\n\
-    const s3 = Math.sqrt(3);\n\
-    const C0 = [-d + R, yT];\n\
-    const C1 = rot(C0, 60);\n\
-    const dx = C1[0] - C0[0];\n\
-    const dy = C1[1] - C0[1];\n\
-    const dist = Math.hypot(dx, dy);\n\
-    const mx = (C0[0] + C1[0]) / 2;\n\
-    const my = (C0[1] + C1[1]) / 2;\n\
-    const hPerp = Math.sqrt(Math.max(0, R * R - (dist / 2) ** 2));\n\
-    const candA = [mx + hPerp * (dy / dist), my - hPerp * (dx / dist)];\n\
-    const candB = [mx - hPerp * (dy / dist), my + hPerp * (dx / dist)];\n\
-    const P0 = Math.hypot(...candA) >= Math.hypot(...candB) ? candA : candB;\n\
-\n\
-    const T0 = [-d, yT];\n\
-    const B0 = [-d, (h - 0.5 * d) / (s3 / 2)];\n\
-    const V0 = [0, (2 * h) / s3];\n\
-\n\
-    let ccw = Math.atan2(P0[1] - C0[1], P0[0] - C0[0]) - Math.atan2(T0[1] - C0[1], T0[0] - C0[0]);\n\
-    while (ccw < 0) ccw += Math.PI * 2;\n\
-    const largeArc = ccw > Math.PI ? 1 : 0;\n\
-\n\
-    const Rs = R * scale;\n\
-    const toAbs = (pt, deg) => {\n\
-      const [rx, ry] = rot(pt, deg);\n\
-      return [cx + rx * scale, cy + ry * scale];\n\
-    };\n\
-    const fmt = ([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`;\n\
-\n\
-    const arms = [];\n\
-    for (let k = 0; k < 6; k++) {\n\
-      const deg = rotDeg + k * 60;\n\
-      const Pk = toAbs(P0, deg);\n\
-      const Tk = toAbs(T0, deg);\n\
-      const Bk = toAbs(B0, deg);\n\
-      const Vk = toAbs(V0, deg);\n\
-      arms.push(`M${fmt(Pk)} A${Rs.toFixed(2)},${Rs.toFixed(2)} 0 ${largeArc},0 ${fmt(Tk)} L${fmt(Bk)} L${fmt(Vk)}`);\n\
-    }\n\
-    return arms.join(' ');\n\
-  }\n\
-\n\
 \n\
  \n\
   const PATH = {\n\
@@ -107384,7 +107351,9 @@ return (async () => {\n\
 \n\
     antigravity: 'M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 M2.6,16.5 A10.5,3.8 -28 1,0 21.4,7.5 A10.5,3.8 -28 1,0 2.6,16.5',\n\
 \n\
-    codex: codexBlossomPath(),\n\
+    codex: 'M14.58,4.09 A4.59,4.59 0 0,0 6.32,6.84 L6.32,11.88 L12.00,15.16 M20.14,10.28 A4.59,4.59 0 0,0 13.63,4.51 L9.26,7.03 L9.26,13.58 '\n\
+      + 'M17.56,18.19 A4.59,4.59 0 0,0 19.31,9.66 L14.94,7.14 L9.26,10.42 M9.42,19.91 A4.59,4.59 0 0,0 17.68,17.16 L17.68,12.12 L12.00,8.84 '\n\
+      + 'M3.86,13.72 A4.59,4.59 0 0,0 10.37,19.49 L14.74,16.97 L14.74,10.42 M6.44,5.81 A4.59,4.59 0 0,0 4.69,14.34 L9.06,16.86 L14.74,13.58',\n\
 \n\
     grok: 'M7,20 L17,4 M4.5,20 L9.5,20 M14.5,4 L19.5,4',\n\
  \n\
@@ -107393,26 +107362,32 @@ return (async () => {\n\
     unknown: 'M9,9 A3,3 0 1,1 12,12 L12,14.5 M12,18.5 L12,18.6',\n\
   };\n\
 \n\
+ \n\
 \n\
  \n\
  \n\
-\n\
-  const DECLARED = new Map();\n\
+  const DECLARED = new Map(), ANYWHERE = new Map();\n\
   function declare(rows) {\n\
-    DECLARED.clear();\n\
+    DECLARED.clear(); ANYWHERE.clear();\n\
     for (const r of rows || []) {\n\
       const branch = (r.branch || '').trim(), who = (r.assistant || '').trim();\n\
       if (!branch || !who) continue;\n\
       const repo = (r.repo || '').trim();\n\
-      if (repo) DECLARED.set(repo + '@' + branch, who);\n\
+      if (repo) DECLARED.set(repo + '@' + branch, who); else ANYWHERE.set(branch, who);\n\
       if (!DECLARED.has(branch)) DECLARED.set(branch, who);\n\
     }\n\
     return DECLARED.size;\n\
   }\n\
   function declared(name, repo) {\n\
     if (!name) return '';\n\
-    return (repo && DECLARED.get(repo + '@' + name)) || DECLARED.get(name) || '';\n\
+    return (repo ? DECLARED.get(repo + '@' + name) || ANYWHERE.get(name) : DECLARED.get(name)) || '';\n\
   }\n\
+\n\
+ \n\
+\n\
+ \n\
+  const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\\//i;\n\
+  const WHO = { chatgpt: 'codex', antigravity: 'gemini', agent: '' };\n\
 \n\
   const SESSION_RE = /https:\\/\\/claude\\.ai\\/code\\/session_[A-Za-z0-9]+/;\n\
 \n\
@@ -107439,35 +107414,12 @@ return (async () => {\n\
     const name = typeof item === 'string' ? item : (item.name || item.head || '');\n\
     const repo = typeof item === 'object' ? (item.repo || '') : '';\n\
     const session = typeof item === 'object' ? (item.session || '') : '';\n\
-    const subject = typeof item === 'object' ? (item.subject || item.title || item.message || '') : '';\n\
-    const trailer = typeof item === 'object' ? (item.trailer || '') : '';\n\
-\n\
  \n\
+\n\
     const row = declared(name, repo);\n\
     if (row) return row;\n\
-\n\
-\n\
- \n\
-\n\
-    if (name.startsWith('gemini/') || name.startsWith('antigravity/')\n\
-        || trailer.includes('Co-Authored-By: Gemini')\n\
-        || trailer.includes('Gemini')) {\n\
-      return 'gemini';\n\
-    }\n\
-    if (name.startsWith('codex/') || name.startsWith('chatgpt/')) {\n\
-      return 'codex';\n\
-    }\n\
-    if (name.startsWith('grok/') || name.endsWith('-grok') || subject.includes('Grok') || trailer.includes('Grok')) {\n\
-      return 'grok';\n\
-    }\n\
-    if (name.startsWith('copilot/')) {\n\
-      return 'copilot';\n\
-    }\n\
-    if (name.startsWith('claude/') || SESSION_RE.test(session) || trailer.includes('Claude-Session')) {\n\
-      return 'claude';\n\
-    }\n\
-    if (contributors(trailer).includes('codex')) return 'codex';\n\
-    return 'unknown';\n\
+    const prefix = (PREFIX_RE.exec(name)?.[0] || '').slice(0, -1).toLowerCase();\n\
+    return (WHO[prefix] ?? prefix) || (SESSION_RE.test(session) ? 'claude' : contributors(item)[0]) || 'unknown';\n\
   }\n\
 \n\
   function svg(assistant, { cls = 'w-4 h-4 shrink-0', color, showHuman = false } = {}) {\n\
@@ -107495,12 +107447,7 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
-\n\
  \n\
- \n\
- \n\
-\n\
-  const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\\//i;\n\
   function shortBranch(name) {\n\
     const s = String(name || '');\n\
     return s.replace(PREFIX_RE, '').replace(/-grok$/i, '') || s;\n\
@@ -107511,7 +107458,6 @@ return (async () => {\n\
     LABEL,\n\
     PATH,\n\
     PREFIX_RE,\n\
-    codexBlossomPath,\n\
     classify,\n\
     contributors,\n\
     shortBranch,\n\
@@ -107565,9 +107511,12 @@ return (async () => {\n\
   };\n\
 \n\
 \n\
+\n\
   const when = (iso) => {\n\
-    const m = /^(\\d{4}-\\d{2}-\\d{2})T(\\d{2}:\\d{2})/.exec(String(iso || ''));\n\
-    return m ? m[1] + ' ' + m[2] + 'Z' : String(iso || '');\n\
+    const s = String(iso || '');\n\
+    if (!/T\\d/.test(s)) return s;\n\
+    const t = new Date(/(Z|[+-]\\d{2}:?\\d{2})$/i.test(s) ? s : s + 'Z');\n\
+    return Number.isNaN(t.getTime()) ? s : t.toISOString().slice(0, 16).replace('T', ' ') + 'Z';\n\
   };\n\
 \n\
  \n\
@@ -107595,7 +107544,7 @@ return (async () => {\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -108712,7 +108661,6 @@ return (async () => {\n\
  \n\
 \n\
  \n\
- \n\
 \n\
 (() => {\n\
 \n\
@@ -108726,7 +108674,7 @@ return (async () => {\n\
     'alpineComponents/fab.js':      'The floating action button: render/inspect drawer, branch scan, export.',\n\
     'alpineComponents/console.js':  'Console panel rendered inside the FAB drawer.',\n\
     'alpine-bundle.js':             'Loads Alpine + plugins from the CDN and starts it.',\n\
-    'vanilla-bundle.js':            'Loads the framework-free helper bundle from the CDN.',\n\
+    'vanilla-bundle.js':            'Framework-free DOM helpers: ids, ui, esc, h, copy.',\n\
   };\n\
 \n\
  \n\
@@ -108742,8 +108690,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
  \n\
   const BRIEF_CAP = 120000;\n\
 \n\
@@ -108770,12 +108716,12 @@ return (async () => {\n\
     } catch { return [String(u)]; }\n\
   };\n\
 \n\
-  const vendors = () => {\n\
-    const out = new Set();\n\
-    for (const n of document.querySelectorAll('script[src], link[rel=stylesheet]')) {\n\
+  const vendors = (doc) => {\n\
+    const out = new Set(), own = [doc.defaultView?.location?.origin, 'https://mehrlander.github.io'];\n\
+    for (const n of doc.querySelectorAll('script[src], link[rel=stylesheet]')) {\n\
       const u = n.src || n.href || '';\n\
       if (!/^https?:/i.test(u)) continue;\n\
-      if (u.includes('/mehrlander/')) continue;\n\
+      if (u.includes('/mehrlander/') || own.includes(new URL(u).origin)) continue;\n\
       for (const v of vendorNames(u)) out.add(v);\n\
     }\n\
  \n\
@@ -108787,7 +108733,7 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
  \n\
   const plan = (opts = {}) => {\n\
     const gh = opts.gh || window.gh;\n\
@@ -108814,17 +108760,10 @@ return (async () => {\n\
       repo: (gh && gh.repo) || 'mehrlander/web-tools',\n\
       ref: (gh && gh.ref) || window.__bundleRef || 'main',\n\
       own, floor, reads,\n\
-      vendor: vendors(),\n\
+      vendor: vendors(opts.document || document),\n\
       bytes, tokens: est, cap: BRIEF_CAP,\n\
       wholeLib: est > BRIEF_CAP,\n\
     };\n\
-  };\n\
-\n\
-\n\
- \n\
-  const getModule = async (gh, p) => {\n\
-    const { text } = await gh.get('lib/' + p);\n\
-    return text;\n\
   };\n\
 \n\
 \n\
@@ -108839,12 +108778,11 @@ return (async () => {\n\
         + Math.round(BRIEF_CAP / 1000) + 'K cap. Pick a Region instead (the FAB\\'s take grid), or pass force.');\n\
     }\n\
 \n\
-    const pageSrc = (await gh.get(p.path)).text;\n\
-    const mods = [];\n\
-    for (const m of p.own) {\n\
-      try { mods.push({ path: 'lib/' + m.path, src: await getModule(gh, m.path), by: m.by }); }\n\
-      catch (e) { mods.push({ path: 'lib/' + m.path, src: null, err: (e && e.message) || String(e) }); }\n\
-    }\n\
+ \n\
+    const [{ text: pageSrc }, ...mods] = await Promise.all([gh.get(p.path), ...p.own.map(async ({ path, by }) => {\n\
+      try { return { path: 'lib/' + path, src: (await gh.get('lib/' + path)).text, by }; }\n\
+      catch (e) { return { path: 'lib/' + path, src: null, err: (e && e.message) || String(e) }; }\n\
+    })]);\n\
 \n\
     const L = [];\n\
     if (opts.ask) L.push(opts.ask.trim(), '');\n\
@@ -108881,21 +108819,6 @@ return (async () => {\n\
     return { text, bytes: text.length, tokens: tokens(text.length), path: p.path, modules: mods.length, plan: p };\n\
   };\n\
 \n\
-  const ensureIo = async () => {\n\
-    if (window.io?.copy) return;\n\
-    if (window.gh?.load) { try { await window.gh.load('kits/io.js'); } catch (e) {} }\n\
-    if (!window.io?.copy) throw new Error('io.copy unavailable (kits/io.js failed to load)');\n\
-  };\n\
-\n\
-\n\
-\n\
-  const copy = async (opts = {}) => {\n\
-    await ensureIo();\n\
-    const b = await assemble(opts);\n\
-    await window.io.copy(b.text);\n\
-    return b;\n\
-  };\n\
-\n\
 \n\
  \n\
  \n\
@@ -108917,7 +108840,7 @@ return (async () => {\n\
     return u;\n\
   };\n\
 \n\
-  window.brief = { plan, assemble, copy, stageUrl, FLOOR, BRIEF_CAP };\n\
+  window.brief = { plan, assemble, stageUrl, FLOOR, BRIEF_CAP };\n\
 })();\n\
 ",
   "lib/kits/browser-kind.js": " \n\
@@ -108933,7 +108856,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -108947,7 +108870,7 @@ return (async () => {\n\
     try { standalone = !!nav.standalone || mm('(display-mode: standalone)'); } catch (e) {}\n\
     try { touch = (nav.maxTouchPoints || 0) > 1; } catch (e) {}\n\
     const ua = String(nav.userAgent || '');\n\
-    const browser = /Edg\\//.test(ua) ? 'Edge'\n\
+    const browser = /Edg(iOS|A)?\\//.test(ua) ? 'Edge'\n\
       : /CriOS\\//.test(ua) ? 'Chrome'\n\
       : /FxiOS\\/|Firefox\\//.test(ua) ? 'Firefox'\n\
       : /Chrome\\//.test(ua) ? 'Chrome'\n\
@@ -109017,15 +108940,16 @@ return (async () => {\n\
     if (!v.length) return null;\n\
     return v[Math.min(v.length - 1, Math.ceil(p / 100 * v.length) - 1)];\n\
   };\n\
-\n\
+ \n\
  \n\
   function fileOf(url) {\n\
     const s = String(url || '').replace(/[?#].*$/, '');\n\
     if (!s) return '';\n\
     const lib = /(?:^|\\/)lib\\/(.+\\.js)$/.exec(s);\n\
     if (lib) return lib[1];\n\
-    const dist = /(?:^|\\/)(dist\\/(?:app|web-tools|[a-z-]+-page)\\.js)$/.exec(s);\n\
-    if (dist) return dist[1];\n\
+    const host = /^https?:\\/\\/([^/]+)/i.exec(s)?.[1];\n\
+    const dist = /(?:^|\\/)(dist\\/[\\w-]+\\.js)$/.exec(s);\n\
+    if (dist && (!host || host === window.location?.host || host === 'mehrlander.github.io')) return dist[1];\n\
     const page = /(?:^|\\/)((?:pages|app)\\/.+\\.html)$/.exec(s);\n\
     if (page) return page[1];\n\
     try { return new URL(s).host || s; } catch (e) { return s.slice(0, 60); }\n\
@@ -109462,15 +109386,13 @@ return (async () => {\n\
   window.CallMarks = { KINDS: Object.keys(PATHS), LABEL, GLOSS, svg };\n\
 })();\n\
 ",
-  "lib/kits/chat-archive.js": "\n\
+  "lib/kits/chat-archive.js": " \n\
 \n\
 \n\
  \n\
  \n\
  \n\
- \n\
- \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -109478,13 +109400,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -109801,7 +109716,7 @@ return (async () => {\n\
   };\n\
 })();\n\
 ",
-  "lib/kits/chat-render.js": " \n\
+  "lib/kits/chat-render.js": "\n\
  \n\
 \n\
  \n\
@@ -109810,13 +109725,11 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
  \n\
 \n\
+\n\
  \n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -109826,13 +109739,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
  \n\
 \n\
@@ -109860,10 +109766,8 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
 \n\
- \n\
 \n\
  \n\
 \n\
@@ -109884,40 +109788,8 @@ return (async () => {\n\
 (() => {\n\
   const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
 \n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const n = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (k === 'class') n.className = v;\n\
-      else if (k === 'html') n.innerHTML = v;\n\
-      else n.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids) n.append(k);\n\
-    return n;\n\
-  };\n\
- \n\
- \n\
 \n\
-\n\
-  const esc = s => window.esc(s);\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-  if (!window.io && ghRef) ghRef.load('kits/io.js').catch(() => {});\n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
+  const h = (...a) => window.h(...a), esc = (s) => window.esc(s);\n\
 \n\
  \n\
   const loadedAssets = new Set();\n\
@@ -109960,7 +109832,7 @@ return (async () => {\n\
     return b;\n\
   };\n\
   const copyBtn = getText => iconBtn('ph-copy', 'Copy', async ({ ic, tx }) => {\n\
-    const ok = await copyText(getText());\n\
+    const ok = await window.copy.text(getText());\n\
     ic.className = 'ph ' + (ok ? 'ph-check' : 'ph-warning') + ' text-[13px]'; tx.textContent = ok ? 'Copied' : 'Not copied';\n\
     setTimeout(() => { ic.className = 'ph ph-copy text-[13px]'; tx.textContent = 'Copy'; }, 1300);\n\
   });\n\
@@ -109979,9 +109851,6 @@ return (async () => {\n\
 \n\
  \n\
   const proseClass = 'prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content';\n\
- \n\
-\n\
- \n\
 \n\
   const DENSE_PX = 13;\n\
 \n\
@@ -110011,14 +109880,6 @@ return (async () => {\n\
  \n\
 \n\
  \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -110150,16 +110011,30 @@ return (async () => {\n\
     catch { return null; }\n\
   };\n\
 \n\
+ \n\
+ \n\
+  let frames = null;\n\
+  const sized = frame => {\n\
+    if (!frames) {\n\
+      frames = new WeakMap();\n\
+      addEventListener('message', e => {\n\
+        const f = frames.get(e.source);\n\
+        if (f && typeof e.data?.__h === 'number') f.style.height = Math.min(720, Math.max(40, e.data.__h + 2)) + 'px';\n\
+      });\n\
+    }\n\
+    frames.set(frame.contentWindow, frame);\n\
+  };\n\
+\n\
   const blockViews = [\n\
     {\n\
       id: 'render', label: 'Render', icon: 'ph-eye',\n\
       test: b => ['html', 'svg', 'xml'].includes(b.lang),\n\
-      build(host, getCode, o) {\n\
+      async build(host, getCode, o) {\n\
+        if (!window.proof && ghRef) await ghRef.load('kits/proof.js');\n\
+        const proof = window.proof;\n\
+        if (!proof) throw new Error('kits/proof.js not available');\n\
         const frame = h('iframe', { class: 'w-full block bg-base-100 rounded-box border border-base-300', sandbox: 'allow-scripts', style: 'height:48px' });\n\
-        addEventListener('message', e => {\n\
-          if (e.source === frame.contentWindow && e.data && typeof e.data.__h === 'number')\n\
-            frame.style.height = Math.min(720, Math.max(40, e.data.__h + 2)) + 'px';\n\
-        });\n\
+        frame.addEventListener('load', () => sized(frame));\n\
         const build = () => {\n\
           const c = getCode();\n\
           if (isFullDoc(c)) {\n\
@@ -110185,8 +110060,11 @@ return (async () => {\n\
         host.append(target);\n\
         const rows = jsonRows(getCode());\n\
         if (!rows) { target.replaceWith(h('div', { class: 'text-xs opacity-60 p-2' }, 'Not a JSON array of objects.')); return; }\n\
+ \n\
+\n\
+        const keys = [...new Set(rows.flatMap(r => Object.keys(r || {})))];\n\
         new Tabulator(target, {\n\
-          data: rows, autoColumns: true, layout: 'fitDataFill',\n\
+          data: rows, columns: keys.map(k => ({ field: k, title: esc(k) })), nestedFieldSeparator: false, layout: 'fitDataFill',\n\
           height: Math.min(420, 40 + rows.length * 32) + 'px',\n\
         });\n\
       },\n\
@@ -110258,7 +110136,11 @@ return (async () => {\n\
         });\n\
         codeHost.replaceChildren(host);\n\
         editBtn.remove();\n\
-      } catch (e) { tx.textContent = 'Edit'; console.warn('[chat-render] editor unavailable:', e.message); }\n\
+      } catch (e) {\n\
+        tx.textContent = 'No editor';\n\
+        editBtn.setAttribute('data-title-tip', 'The editor did not load: ' + (e?.message || e) + '. Tap to try again.');\n\
+        window.__note?.(e, { where: 'kits/chat-render.js', why: 'A block cannot be edited' });\n\
+      }\n\
     });\n\
 \n\
  \n\
@@ -110291,7 +110173,12 @@ return (async () => {\n\
         const pane = h('div', { class: 'p-2 bg-base-200/40 space-y-1' + (fill ? ' grow min-h-0 overflow-auto' : '') });\n\
         panes[id] = pane;\n\
         body.append(pane);\n\
-        await v.build(pane, getCode, o);\n\
+        try { await v.build(pane, getCode, o); }\n\
+        catch (e) {\n\
+          builtVersion[id] = -1;\n\
+          pane.replaceChildren(h('div', { class: 'text-xs text-error p-2' }, v.label + ' did not load: ' + (e?.message || e)));\n\
+          window.__note?.(e, { where: 'kits/chat-render.js', why: 'A block has no ' + v.label + ' view' });\n\
+        }\n\
       }\n\
       for (const [pid, el] of Object.entries(panes)) el.style.display = pid === id ? '' : 'none';\n\
     };\n\
@@ -110467,22 +110354,19 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
+\n\
+\n\
+\n\
 \n\
  \n\
 \n\
 \n\
- \n\
 \n\
-\n\
-\n\
-  const CLAY = '#d97757';\n\
   const ROLES = {\n\
     user:      { label: 'You',       icon: 'ph-user',       edge: 'border-primary/50',\n\
-                 tint: 'var(--color-primary, currentColor)', band: 'bg-primary/10' },\n\
+                 tint: 'var(--color-primary, currentColor)' },\n\
     assistant: { label: 'Assistant', icon: 'ph-sparkle',    edge: 'border-base-content/20',\n\
-                 tint: CLAY },\n\
+                 tint: window.claudeMark?.CLAY },\n\
     system:    { label: 'System',    icon: 'ph-gear',       edge: 'border-warning/40' },\n\
     tool:      { label: 'Tool',      icon: 'ph-wrench',     edge: 'border-info/40' },\n\
     meta:      { label: 'Note',      icon: 'ph-note',       edge: 'border-base-300' },\n\
@@ -110497,7 +110381,7 @@ return (async () => {\n\
     if (/^(assistant|ai|claude|chatgpt|gpt|gemini|kimi|model|bot)/.test(s)) return 'assistant';\n\
     if (/^system/.test(s)) return 'system';\n\
     if (/^tool/.test(s)) return 'tool';\n\
-    return s in ROLES ? s : 'meta';\n\
+    return 'meta';\n\
   };\n\
 \n\
  \n\
@@ -110510,28 +110394,18 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
- \n\
 \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
  \n\
- \n\
-\n\
-\n\
-\n\
  \n\
   const denseHead = (m, meta, role) => {\n\
     const showWord = m.label || (role !== 'user' && role !== 'assistant');\n\
@@ -110544,7 +110418,6 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
     const lead = h('span', { class: 'inline-flex items-baseline gap-1 mr-1.5 align-baseline',\n\
                              style: 'text-indent:0' }, icon);\n\
     if (showWord) lead.append(h('span',\n\
@@ -110560,7 +110433,6 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
 \n\
  \n\
@@ -110645,10 +110517,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
     const userFill = dense && role === 'user';\n\
     if (userFill) {\n\
       bodyHost.style.marginLeft = USER_FILL_X + 'px';\n\
@@ -110662,11 +110530,7 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -110683,23 +110547,6 @@ return (async () => {\n\
       bodyHost.style.paddingLeft = LEAD_INDENT;\n\
       leadAt.style.textIndent = '-' + LEAD_INDENT;\n\
     }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -110737,20 +110584,9 @@ return (async () => {\n\
 \n\
     if (o.tap) {\n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
       el.classList.add('cursor-pointer', 'rounded', 'transition-colors',\n\
                        'hover:bg-base-200');\n\
       el.addEventListener('click', (ev) => {\n\
@@ -110760,83 +110596,6 @@ return (async () => {\n\
       });\n\
     }\n\
     return el;\n\
-  }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-  function scrollList(msgs, o = {}) {\n\
-    const wrap = h('div', {});\n\
-    const list = h('div', { class: 'space-y-4' });\n\
-    wrap.append(list);\n\
-\n\
-    const chunk = o.chunk === undefined ? 12 : o.chunk;\n\
-    let next = 0;\n\
-    const renderBatch = n => {\n\
-      const end = n ? Math.min(next + n, msgs.length) : msgs.length;\n\
-      for (; next < end; next++) list.append(message({ anchor: `msg-${next + 1}`, ...msgs[next] }, o));\n\
-    };\n\
-    renderBatch(chunk || msgs.length);\n\
-\n\
-    if (next < msgs.length) {\n\
-      const moreBar = h('div', { class: 'pt-1' });\n\
-      const btn = h('button', { class: 'btn btn-sm btn-block btn-ghost bg-base-100 border border-base-300 font-mono text-[11px] gap-2' },\n\
-        h('i', { class: 'ph ph-caret-double-down text-[14px]' }), h('span', {}, `Show ${msgs.length - next} more turns`));\n\
-      btn.addEventListener('click', () => {\n\
-        btn.replaceChildren(h('span', { class: 'loading loading-spinner loading-xs' }), h('span', {}, 'Rendering…'));\n\
-        const step = () => {\n\
-          renderBatch(chunk);\n\
-          if (next < msgs.length) requestAnimationFrame(step);\n\
-          else moreBar.remove();\n\
-        };\n\
-        requestAnimationFrame(step);\n\
-      });\n\
-      moreBar.append(btn);\n\
-      wrap.append(moreBar);\n\
-    }\n\
-    return wrap;\n\
-  }\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-  const isHandheld = () => {\n\
-    try { return matchMedia('(max-width: 640px)').matches || matchMedia('(pointer: coarse)').matches; }\n\
-    catch { return false; }\n\
-  };\n\
-  function transcript(messages, o = {}) {\n\
-    const msgs = typeof messages === 'string' ? parse(messages) : (messages || []);\n\
-    const wrap = h('div', {});\n\
-    const seg = h('div', { class: 'join' });\n\
-    const label = h('p', { class: 'font-mono text-[9.5px] tracking-widest uppercase opacity-40' },\n\
-      `Full transcript · ${msgs.length} message${msgs.length === 1 ? '' : 's'}`);\n\
-    const bar = h('div', { class: 'flex items-center justify-between gap-2 mb-2' }, label, seg);\n\
-    const body = h('div', {});\n\
-\n\
-    const built = {};\n\
-    let mode = (o.mode === 'cards' || o.mode === 'scroll') ? o.mode : (isHandheld() ? 'cards' : 'scroll');\n\
-    const render = () => {\n\
-      if (!built[mode]) built[mode] = mode === 'cards' ? deck(msgs, o) : scrollList(msgs, o);\n\
-      body.replaceChildren(built[mode]);\n\
-      for (const b of seg.children)\n\
-        b.className = 'btn btn-xs join-item font-mono text-[10px]' +\n\
-          (b.dataset.mode === mode ? ' btn-neutral' : ' btn-ghost bg-base-100 border border-base-300');\n\
-    };\n\
-    for (const [k, v, icon] of [['cards', 'Cards', 'ph-cards-three'], ['scroll', 'Scroll', 'ph-list']]) {\n\
-      const b = h('button', { 'data-mode': k, html: `<i class=\"ph ${icon} text-[12px]\"></i> ${v}` });\n\
-      b.addEventListener('click', () => { mode = k; render(); });\n\
-      seg.append(b);\n\
-    }\n\
-    wrap.append(bar, body);\n\
-    render();\n\
-    return wrap;\n\
   }\n\
 \n\
 \n\
@@ -110882,46 +110641,12 @@ return (async () => {\n\
     }, header, body);\n\
   }\n\
 \n\
-\n\
  \n\
 \n\
   const sd = () => {\n\
     if (!window.swipeDeck) throw new Error('chat-render: load swipe-deck.js first');\n\
     return window.swipeDeck;\n\
   };\n\
-  function deckCore(msgs, o = {}) {\n\
-    const groups = exchanges(msgs);\n\
-    return sd().core(groups.length,\n\
-      (i, slide) => groups[i].forEach(m => slide.append(turnCard({ ...m, _o: o }))),\n\
-      { innerClass: 'mx-auto space-y-5' });\n\
-  }\n\
-\n\
- \n\
- \n\
-  function deck(messages, o = {}) {\n\
-    const msgs = typeof messages === 'string' ? parse(messages) : (messages || []);\n\
-    const core = deckCore(msgs, o);\n\
-    const wrap = h('div', { class: o.fill ? 'flex flex-col h-full min-h-0' : '' });\n\
-    const holder = h('div', { class: o.fill ? 'grow min-h-0' : '', style: o.fill ? '' : `height:${o.height || 'min(72vh, 640px)'}` }, core.track);\n\
-    wrap.append(holder);\n\
-    if (core.count > 1) {\n\
-      const navBtn = (icon, onClick) => {\n\
-        const b = h('button', { class: 'btn btn-sm btn-circle btn-ghost border border-base-300' }, h('i', { class: `ph ${icon} text-[15px]` }));\n\
-        b.addEventListener('click', onClick);\n\
-        return b;\n\
-      };\n\
-      const prevB = navBtn('ph-caret-left', () => core.go(core.active() - 1));\n\
-      const nextB = navBtn('ph-caret-right', () => core.go(core.active() + 1));\n\
-      const counter = h('span', { class: 'font-mono text-[11px] opacity-60 tabular-nums min-w-16 text-center' }, `1 / ${core.count}`);\n\
-      wrap.append(h('div', { class: 'flex items-center justify-center gap-3 pt-2.5' + (o.fill ? ' pb-1 shrink-0' : '') }, prevB, counter, nextB));\n\
-      core.onSlide(a => {\n\
-        counter.textContent = `${a + 1} / ${core.count}`;\n\
-        prevB.disabled = a <= 0; nextB.disabled = a >= core.count - 1;\n\
-      });\n\
-    }\n\
-    return wrap;\n\
-  }\n\
-\n\
 \n\
 \n\
 \n\
@@ -110981,13 +110706,15 @@ return (async () => {\n\
   }\n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
 \n\
  \n\
-  const MARKER = /^(?:#{1,6}\\s+(?:\\*\\*)?|\\*\\*|-{3,}\\s*)\\s*(user|human|you|me|assistant|ai|claude|chatgpt|gpt|gemini|kimi|model|bot|system|tool)\\b[^\\n]*$/i;\n\
+ \n\
+\n\
+  const NAME = String.raw`\\s*(user|human|you|me|assistant|ai|claude|chatgpt|gpt|gemini|kimi|model|bot|system|tool)(?:\\s+said)?\\s*(?:\\([^)]*\\)\\s*)?`;\n\
+  const MARKER = new RegExp(String.raw`^(?:#{1,6}\\s+(?:\\*\\*)?|-{3,})${NAME}:?\\s*(?:\\*\\*)?:?\\s*-*\\s*$`, 'i');\n\
+  const LEAD_IN = new RegExp(String.raw`^\\*\\*${NAME}(?:\\*\\*\\s*$|(?::\\s*\\*\\*|\\*\\*\\s*:)(.*)$)`, 'i');\n\
   function parse(md) {\n\
     const lines = String(md ?? '').split('\\n');\n\
     const out = [];\n\
@@ -110997,8 +110724,8 @@ return (async () => {\n\
     for (const line of lines) {\n\
       const f = line.match(/^\\s*(```+|~~~+)/);\n\
       if (f) fence = fence && f[1][0] === fence[0] && f[1].length >= fence.length ? null : (fence || f[1]);\n\
-      const m = !fence && line.match(MARKER);\n\
-      if (m) { push(); cur = { role: normRole(m[1]), md: '' }; continue; }\n\
+      const m = !fence && (line.match(MARKER) || line.match(LEAD_IN));\n\
+      if (m) { push(); cur = { role: normRole(m[1]), md: m[2] ? m[2].trim() + '\\n' : '' }; continue; }\n\
       if (!cur) cur = { role: 'meta', md: '' };\n\
       cur.md += line + '\\n';\n\
     }\n\
@@ -111006,7 +110733,7 @@ return (async () => {\n\
     return out;\n\
   }\n\
 \n\
-  window.chatRender = { ready, parse, exchanges, markdown, block, message, transcript, deck, openTranscript, blockViews, moreChip, ROLES };\n\
+  window.chatRender = { ready, parse, exchanges, markdown, block, message, openTranscript, moreChip, ROLES };\n\
 })();\n\
 ",
   "lib/kits/claude-mark.js": "\n\
@@ -111016,11 +110743,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -111079,15 +110801,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
  \n\
@@ -111104,68 +110817,48 @@ return (async () => {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
 \n\
-\n\
-\n\
- \n\
 \n\
 (() => {\n\
-  const RE = /^[ \\t>]*\\[?(🟢|❇️?|🟡|🪧|⚖️?|🆚|🛵|👁\\uFE0F?\\u200D🗨\\uFE0F?|⌨\\uFE0F?|✍️?|✴️?|🟠|⚪️?|🟣|🔴|🔵|⚫)\\]?(?:\\([^)\\s]*\\))?[ \\t]*\\*\\*/gm;\n\
 \n\
-  const MARK = {\n\
-    '🟢': 'ready', '❇️': 'assess', '❇': 'assess', '🟡': 'pending',\n\
-    '🪧': 'direction', '⚖️': 'choice', '⚖': 'choice', '🆚': 'choice',\n\
-    '🛵': 'needs', '✴️': 'needs', '✴': 'needs', '🟠': 'attention',\n\
-    '👁️‍🗨️': 'look', '👁‍🗨️': 'look', '👁️‍🗨': 'look', '👁‍🗨': 'look',\n\
-    '⌨️': 'take', '⌨': 'take',\n\
-    '✍️': 'signoff', '✍': 'signoff',\n\
-    '⚪️': 'standby', '⚪': 'standby', '🟣': 'merged', '🔴': 'closed',\n\
-    '🔵': 'short', '⚫': 'clean',\n\
+ \n\
+ \n\
+ \n\
+  const STATES = {\n\
+    ready:     { glyph: '🟢', gloss: 'Ready to continue: work was named and available on \"go\"' },\n\
+    assess:    { glyph: '❇️', gloss: 'Ready to assess: a question was named, ready to investigate' },\n\
+    pending:   { glyph: '🟡', gloss: 'Pending: something was waiting on another action or an answer' },\n\
+    direction: { glyph: '🪧', gloss: 'Direction needed: next steps appeared to diverge, and the session offered to take direction or assess' },\n\
+    choice:    { glyph: '⚖️', also: ['🆚'], gloss: 'Choice needed: a call was put to the reader, after an assessment, with a recommendation' },\n\
+    needs:     { glyph: '🛵', also: ['✴️'], gloss: 'Needs you: something only you can supply blocked the next step' },\n\
+    look:      { glyph: '👁️‍🗨️', also: ['👁️‍🗨', '👁‍🗨️'], gloss: 'Have a look: something was shown for your judgment' },\n\
+    take:      { glyph: '⌨️', gloss: 'Take this: content was given for your use' },\n\
+    signoff:   { glyph: '✍️', gloss: 'Sign-off needed: documentation wording waited on your approval' },\n\
+    attention: { glyph: '🟠', gloss: 'Attention: a concrete problem to address before going further' },\n\
+    standby:   { glyph: '⚪', also: ['⚪️'], gloss: 'Standing by: no work had been requested or implied yet' },\n\
+    merged:    { glyph: '🟣', gloss: 'Merged: the branch this session was working merged' },\n\
+    closed:    { glyph: '🔴', gloss: 'Closed: the branch this session was working closed unmerged' },\n\
+    short:     { glyph: '🔵', gloss: 'Short answer: answered, with no work proposed' },\n\
+    clean:     { glyph: '⚫', gloss: 'Clean exit: the session\\'s work was complete, with every workstream merged or closed' },\n\
   };\n\
+  const each = (fn) => Object.fromEntries(Object.entries(STATES).map(([k, s]) => [k, fn(s)]));\n\
+  const GLYPH = each(s => s.glyph), GLOSS = each(s => s.gloss);\n\
+  const MARK = {};\n\
+  for (const [k, s] of Object.entries(STATES))\n\
+    for (const g of [s.glyph, ...(s.also || [])]) { MARK[g] = k; MARK[g.replaceAll('\\uFE0F', '')] = k; }\n\
 \n\
-  const GLYPH = {\n\
-    ready: '🟢', assess: '❇️', pending: '🟡', direction: '🪧', choice: '⚖️',\n\
-    needs: '🛵', look: '👁️‍🗨️', take: '⌨️', signoff: '✍️', attention: '🟠', standby: '⚪', merged: '🟣', closed: '🔴',\n\
-    short: '🔵', clean: '⚫',\n\
-  };\n\
+  const anyMark = Object.keys(MARK).sort((a, b) => b.length - a.length).join('|');\n\
+  const RE = new RegExp('^[ \\\\t>]*\\\\[?(' + anyMark + ')\\\\]?(?:\\\\([^)\\\\s]*\\\\))?[ \\\\t]*\\\\*\\\\*', 'gm');\n\
 \n\
-  const GLOSS = {\n\
-    ready:     'Ready to continue: work was named and available on \"go\"',\n\
-    assess:    'Ready to assess: a question was named, ready to investigate',\n\
-    pending:   'Pending: something was waiting on another action or an answer',\n\
-    direction: 'Direction needed: next steps appeared to diverge, and the session offered to take direction or assess',\n\
-    choice:    'Choice needed: a call was put to the reader, after an assessment, with a recommendation',\n\
-    needs:     'Needs you: something only you can supply blocked the next step',\n\
-    look:      'Have a look: something was shown for your judgment',\n\
-    take:      'Take this: content was given for your use',\n\
-    signoff:   'Sign-off needed: documentation wording waited on your approval',\n\
-    attention: 'Attention: a concrete problem to address before going further',\n\
-    standby:   'Standing by: no work had been requested or implied yet',\n\
-    merged:    'Merged: the branch this session was working merged',\n\
-    closed:    'Closed: the branch this session was working closed unmerged',\n\
-    short:     'Short answer: answered, with no work proposed',\n\
-    clean:     'Clean exit: the session\\'s work was complete, with every workstream merged or closed',\n\
-  };\n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
 \n\
  \n\
  \n\
- \n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
+\n\
 \n\
  \n\
  \n\
@@ -111254,16 +110947,9 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
 (() => {\n\
-  let modsPromise = null;\n\
 \n\
  \n\
- \n\
- \n\
- \n\
-\n\
-\n\
   const URLS = {\n\
     merge: 'https://esm.sh/@codemirror/merge',\n\
     cm:    'https://esm.sh/codemirror',\n\
@@ -111276,36 +110962,12 @@ return (async () => {\n\
     md:    'https://esm.sh/@codemirror/lang-markdown',\n\
   };\n\
 \n\
-  const MAX_ATTEMPTS = 3;\n\
-  const RETRY_BASE_MS = 300;\n\
-  const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
 \n\
-  const mods = () => modsPromise || (modsPromise = (async () => {\n\
-    const keys = Object.keys(URLS);\n\
-\n\
-    const loadOne = async (key) => {\n\
-      let lastErr;\n\
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {\n\
-        try { return await import(URLS[key]); }\n\
-        catch (e) {\n\
-          lastErr = e;\n\
-          if (attempt < MAX_ATTEMPTS) await sleep(RETRY_BASE_MS * attempt + Math.random() * 150);\n\
-        }\n\
-      }\n\
-      throw lastErr;\n\
-    };\n\
-\n\
-    const settled = await Promise.allSettled(keys.map(loadOne));\n\
-    const got = {};\n\
-    const failed = [];\n\
-    settled.forEach((r, i) => {\n\
-      if (r.status === 'fulfilled') got[keys[i]] = r.value;\n\
-      else failed.push(URLS[keys[i]]);\n\
-    });\n\
-    if (failed.length) {\n\
-      throw new Error(`cm6-merge: ${failed.length}/${keys.length} module imports failed: ${failed.join(', ')}`);\n\
-    }\n\
-\n\
+  let going = null;\n\
+  const mods = () => going ||= load().catch(e => { going = null; throw e; });\n\
+  async function load() {\n\
+    if (!window.cm6) await window.gh.load('kits/cm6.js');\n\
+    const got = await window.cm6.load(URLS);\n\
     return {\n\
       MergeView: got.merge.MergeView,\n\
       unifiedMergeView: got.merge.unifiedMergeView,\n\
@@ -111321,7 +110983,7 @@ return (async () => {\n\
         md:   () => got.md.markdown({ extensions: FRONTMATTER }),\n\
       },\n\
     };\n\
-  })());\n\
+  }\n\
 \n\
  \n\
  \n\
@@ -111409,38 +111071,35 @@ return (async () => {\n\
     return { view, destroy: () => view.destroy() };\n\
   }\n\
 \n\
-  window.cm6Merge = { split, unified, langFor, preload: mods };\n\
+  window.cm6Merge = { split, unified, langFor };\n\
 })();\n\
 ",
   "lib/kits/cm6.js": "\n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
 \n\
  \n\
-\n\
  \n\
  \n\
  \n\
 \n\
 \n\
  \n\
+\n\
  \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
 \n\
  \n\
  \n\
@@ -111448,10 +111107,10 @@ return (async () => {\n\
 \n\
  \n\
  \n\
+\n\
+\n\
 \n\
 (() => {\n\
-  let modsPromise = null;\n\
-\n\
  \n\
 \n\
  \n\
@@ -111481,68 +111140,46 @@ return (async () => {\n\
   const RETRY_BASE_MS = 300;\n\
   const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
 \n\
-  const mods = () => modsPromise || (modsPromise = (async () => {\n\
-    const keys = Object.keys(CM6_URLS);\n\
-    const t0 = performance.now();\n\
-    loadStartedAt = Date.now();\n\
-\n\
-\n\
-\n\
  \n\
 \n\
  \n\
-    const params = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;\n\
-    const stallParam = params && params.get('cm6stall');\n\
-    const stalled = stallParam ? new Set(stallParam === 'all' ? keys : stallParam.split(',').map(s => s.trim())) : null;\n\
-    const forceFail = new Map();\n\
-    if (params && params.get('cm6fail')) params.get('cm6fail').split(',').forEach(s => {\n\
-      const [k, n] = s.split(':');\n\
-      forceFail.set(k.trim(), n === undefined ? Infinity : Number(n));\n\
-    });\n\
 \n\
+  async function load(urls, status = {}) {\n\
+    const keys = Object.keys(urls), t0 = performance.now(), ms = () => Math.round(performance.now() - t0);\n\
     const loadOne = async (key) => {\n\
-      const url = CM6_URLS[key];\n\
-      let lastErr;\n\
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {\n\
-        loadStatus[key] = { url, state: 'pending', attempt };\n\
+      const url = urls[key];\n\
+      for (let attempt = 1; ; attempt++) {\n\
+        status[key] = { url, state: 'pending', attempt };\n\
         try {\n\
-          if (forceFail.has(key) && attempt <= forceFail.get(key)) throw new Error(`cm6fail: forced (attempt ${attempt})`);\n\
           const m = await import(url);\n\
-          loadStatus[key] = { url, state: 'fulfilled', ms: Math.round(performance.now() - t0), attempt };\n\
+          status[key] = { url, state: 'fulfilled', ms: ms(), attempt };\n\
           return m;\n\
         } catch (e) {\n\
-          lastErr = e;\n\
-          const exhausted = attempt >= MAX_ATTEMPTS;\n\
-          loadStatus[key] = { url, state: exhausted ? 'rejected' : 'retrying', ms: Math.round(performance.now() - t0), attempt, reason: String((e && e.message) || e) };\n\
-          if (!exhausted) await sleep(RETRY_BASE_MS * attempt + Math.random() * 150);\n\
+          const last = attempt >= MAX_ATTEMPTS;\n\
+          status[key] = { url, state: last ? 'rejected' : 'retrying', ms: ms(), attempt, reason: String((e && e.message) || e) };\n\
+          if (last) throw e;\n\
+          await sleep(RETRY_BASE_MS * attempt + Math.random() * 150);\n\
         }\n\
       }\n\
-      throw lastErr;\n\
     };\n\
-\n\
-    keys.forEach(k => { loadStatus[k] = { url: CM6_URLS[k], state: 'pending' }; });\n\
-    const settled = await Promise.allSettled(keys.map(k =>\n\
-      stalled && stalled.has(k)\n\
-        ? new Promise(() => {})\n\
-        : loadOne(k)\n\
-    ));\n\
-    const durationMs = Math.round(performance.now() - t0);\n\
-\n\
-    const got = {};\n\
-    const failedImports = [];\n\
-    settled.forEach((r, i) => {\n\
-      const key = keys[i];\n\
-      if (r.status === 'fulfilled') got[key] = r.value;\n\
-      else failedImports.push({ key, url: CM6_URLS[key], reason: String((r.reason && r.reason.message) || r.reason) });\n\
-    });\n\
+    const settled = await Promise.allSettled(keys.map(loadOne));\n\
+    const failedImports = keys.filter((k, i) => settled[i].status === 'rejected').map(key => ({ key, url: urls[key], reason: status[key].reason }));\n\
     if (failedImports.length) {\n\
-      const err = new Error(`cm6: ${failedImports.length}/${keys.length} module imports failed (${durationMs}ms): ${failedImports.map(f => f.url).join(', ')}`);\n\
-      err.failedImports = failedImports;\n\
-      err.durationMs = durationMs;\n\
-      throw err;\n\
+      throw Object.assign(new Error(`cm6: ${failedImports.length}/${keys.length} module imports failed (${ms()}ms): ${failedImports.map(f => f.url).join(', ')}`),\n\
+        { failedImports, durationMs: ms() });\n\
     }\n\
+    return Object.fromEntries(keys.map((k, i) => [k, settled[i].value]));\n\
+  }\n\
 \n\
-    const { cm, state, view, commands, js, html } = got;\n\
+ \n\
+  const once = (fn) => {\n\
+    let going = null;\n\
+    return () => going ||= fn().catch(e => { going = null; throw e; });\n\
+  };\n\
+\n\
+  const mods = once(async () => {\n\
+    loadStartedAt = Date.now();\n\
+    const { cm, state, view, commands, js, html } = await load(CM6_URLS, loadStatus);\n\
     return {\n\
       EditorView: cm.EditorView,\n\
       minimalSetup: cm.minimalSetup,\n\
@@ -111556,7 +111193,7 @@ return (async () => {\n\
       javascript: js.javascript,\n\
       htmlLang: html.html,\n\
     };\n\
-  })());\n\
+  });\n\
 \n\
   const langExt = (m, lang) =>\n\
     lang === 'js' ? m.javascript() : lang === 'html' ? m.htmlLang() : [];\n\
@@ -111638,7 +111275,7 @@ return (async () => {\n\
   }\n\
 \n\
   window.cm6 = {\n\
-    create,\n\
+    create, load,\n\
     preload: mods,\n\
     loadStatus: () => ({\n\
       startedAt: loadStartedAt,\n\
@@ -111683,7 +111320,9 @@ return (async () => {\n\
 \n\
  \n\
   function declare(box, o) {\n\
-    const source = String((o && o.source) ?? '');\n\
+ \n\
+ \n\
+    const source = String((o && o.source) ?? '').replace(/\\r\\n/g, '\\n');\n\
     if (!window.srcDoc) return box;\n\
     return window.srcDoc.declare(box, {\n\
       kind: KIND, addr: (o && o.addr) || {}, source,\n\
@@ -111819,16 +111458,34 @@ return (async () => {\n\
     }\n\
     return j + 1;\n\
   }\n\
+  const regexAt = (src, i) => !(PREV_OPERAND.test(tail(src, i)) && !KEYWORD_BEFORE_REGEX.test(tail(src, i)));\n\
   function skipTemplate(src, i, n) {\n\
-    let j = i + 1, depth = 0;\n\
-    while (j < n) {\n\
-      if (src[j] === '\\\\') { j += 2; continue; }\n\
-      if (src[j] === '$' && j + 1 < n && src[j + 1] === '{') { depth++; j += 2; continue; }\n\
-      if (depth && src[j] === '}') depth--;\n\
-      else if (src[j] === '`' && !depth) break;\n\
-      j++;\n\
+    let j = i + 1;\n\
+    while (j < n && src[j] !== '`') {\n\
+      if (src[j] === '\\\\') j += 2;\n\
+      else if (src[j] === '$' && src[j + 1] === '{') j = skipInterpolation(src, j + 2, n);\n\
+      else j++;\n\
     }\n\
     return j + 1;\n\
+  }\n\
+\n\
+\n\
+  function skipInterpolation(src, j, n) {\n\
+    let depth = 1;\n\
+    while (j < n) {\n\
+      const c = src[j], next = src[j + 1];\n\
+      if (c === '\"' || c === \"'\") j = skipQuoted(src, j, n, c);\n\
+      else if (c === '`') j = skipTemplate(src, j, n);\n\
+      else if (c === '/' && next === '/') { const e = src.indexOf('\\n', j); j = e < 0 ? n : e; }\n\
+      else if (c === '/' && next === '*') { const e = src.indexOf('*/', j + 2); j = e < 0 ? n : e + 2; }\n\
+      else if (c === '/' && regexAt(src, j)) j = skipRegex(src, j, n);\n\
+      else {\n\
+        j++;\n\
+        if (c === '{') depth++;\n\
+        else if (c === '}' && !--depth) return j;\n\
+      }\n\
+    }\n\
+    return j;\n\
   }\n\
 \n\
   function jsComments(src, base) {\n\
@@ -111847,7 +111504,7 @@ return (async () => {\n\
         out.push([line, 'block', body, i, j + 2, !src.slice(src.lastIndexOf('\\n', i - 1) + 1, i).trim()]);\n\
         line += (body.match(/\\n/g) || []).length;\n\
         i = j + 2;\n\
-      } else if (c === '/' && !(PREV_OPERAND.test(tail(src, i)) && !KEYWORD_BEFORE_REGEX.test(tail(src, i)))) {\n\
+      } else if (c === '/' && regexAt(src, i)) {\n\
         i = skipRegex(src, i, n);\n\
       } else if (c === '\"' || c === \"'\") {\n\
         const j = i; i = skipQuoted(src, i, n, c); line += (src.slice(j, i).match(/\\n/g) || []).length;\n\
@@ -111901,16 +111558,11 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-  function docKind(src, at, spans) {\n\
+\n\
+  function docKind(code, at) {\n\
     let start = at;\n\
-    while (start > 0 && /[rRbBuUfF]/.test(src[start - 1])) start--;\n\
-    let before = src.slice(0, start);\n\
-    for (let k = spans.length - 1; k >= 0; k--) {\n\
-      const [a, z, kind] = spans[k];\n\
-      if (z > start || kind !== 'comment') continue;\n\
-      before = before.slice(0, a) + ' '.repeat(z - a) + before.slice(z);\n\
-    }\n\
-    const trimmed = before.trimEnd();\n\
+    while (start > 0 && /[rRbBuUfF]/.test(code[start - 1])) start--;\n\
+    const trimmed = code.slice(0, start).trimEnd();\n\
     if (!trimmed.trim()) return 'header';\n\
     if (!trimmed.endsWith(':')) return '';\n\
     const heads = [...trimmed.matchAll(/(^|\\n)[ \\t]*(async[ \\t]+)?(def|class)\\b/g)];\n\
@@ -111940,11 +111592,14 @@ return (async () => {\n\
       if (!own) flush();\n\
     }\n\
     flush();\n\
+    let code = '', from = 0;\n\
+    for (const [a, z, kind] of spans) if (kind === 'comment') { code += src.slice(from, a) + ' '.repeat(z - a); from = z; }\n\
+    code += src.slice(from);\n\
     for (const [a, z, kind] of spans) {\n\
       if (kind !== 'string' || !['\"\"\"', \"'''\"].includes(src.slice(a, a + 3))) continue;\n\
       const body = src.slice(a + 3, z - 3);\n\
       if (words(body) < 12) continue;\n\
-      const k = docKind(src, a, spans);\n\
+      const k = docKind(code, a);\n\
       if (!k) continue;\n\
       const line = lineOf(src, a);\n\
       found.push({ line, end: line + (src.slice(a, z).match(/\\n/g) || []).length, body, kind: k, own: true, doc: true });\n\
@@ -112473,7 +112128,6 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
  \n\
  \n\
@@ -112533,7 +112187,7 @@ return (async () => {\n\
   const downstreamTable = console.table || console.log;\n\
   console.table = (data, columns) => {\n\
     const args = columns === undefined ? [data] : [data, columns];\n\
-    record('table', args, { kind: 'table', table: { data, columns } });\n\
+    record('table', args, { kind: 'table' });\n\
     return downstreamTable.apply(console, args);\n\
   };\n\
 \n\
@@ -112565,19 +112219,11 @@ return (async () => {\n\
     return () => subs.delete(fn);\n\
   };\n\
 \n\
-  console.filter = ({ level, text } = {}) => {\n\
-    const t = text ? text.toLowerCase() : '';\n\
-    return history.filter(e =>\n\
-      (!level || e.level === level) &&\n\
-      (!t || (e.msg || '').toLowerCase().includes(t)));\n\
-  };\n\
-\n\
   Object.defineProperty(console, 'history', { get: () => history, configurable: true });\n\
 \n\
   window.consoleKit = {\n\
     history,\n\
     subscribe: console.subscribe,\n\
-    filter: console.filter,\n\
     cap: CAP,\n\
     get truncated() { return truncated; }\n\
   };\n\
@@ -112772,13 +112418,8 @@ return (async () => {\n\
  \n\
   const termsOf = (kind, text) => window.SessionIndex.tokens(kind === 'html' ? htmlText(text) : text);\n\
 \n\
-  const fnv = (s) => {\n\
-    let h = 0x811c9dc5;\n\
-    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
-    return h >>> 0;\n\
-  };\n\
   const bucketsFor = (docs, postings = 0) => Math.max(1, Math.ceil(docs / BUCKET_DOCS), Math.ceil(postings / BUCKET_POSTINGS));\n\
-  const bucketOf = (path, n) => fnv(path) % n;\n\
+  const bucketOf = (path, n) => window.SessionIndex.wordHash(path) % n;\n\
   const shardPath = (repo, k, group = 'prose') => SHARD_DIR + '/' + String(repo).replace('/', '.') + '.' + group + '.' + k + '.json';\n\
 \n\
   const groupOfShard = (p) => (/\\.(prose|code|data)\\.\\d+\\.json$/.exec(String(p || '')) || [])[1] || '';\n\
@@ -113829,9 +113470,6 @@ return (async () => {\n\
 })();\n\
 ",
   "lib/kits/diagram.js": " \n\
- \n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -114118,8 +113756,9 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
+\n\
+ \n\
  \n\
  \n\
 \n\
@@ -114309,7 +113948,7 @@ return (async () => {\n\
   const chain = (nodes, opts = {}) => {\n\
     const o = { width: 600, min: 96, gap: 18, rowGap: 18, pad: 2, sel: '', then: '', ...opts };\n\
 \n\
-    const arrow = (d, tip) => edge(d, { tip: o.then }, tip);\n\
+    const arrow = (d, end) => edge(d, { tip: o.then }, end);\n\
     const n = nodes.length, inner = o.width - 2 * o.pad;\n\
     if (!n) return { svg: '', w: o.width, h: 0, per: 0 };\n\
     const fit = Math.max(1, Math.floor((inner + o.gap) / (o.min + o.gap)));\n\
@@ -115917,22 +115556,23 @@ return (async () => {\n\
   const sectPrs = (doc) => byNs(doc, 'sectPr').filter(s => ['pPr', 'body'].includes(tag(s.parentNode)));\n\
 \n\
 \n\
-\n\
  \n\
 \n\
- \n\
+\n\
+\n\
   function fixHeaderRefs(doc, settingsXml) {\n\
     let n = 0;\n\
-    let prev = { headerReference: [], footerReference: [] };\n\
+    const held = { headerReference: new Map(), footerReference: new Map() };\n\
+    const typeOf = (ref) => attrW(ref, 'type') || 'default';\n\
     for (const sect of sectPrs(doc)) {\n\
-      for (const kind of ['headerReference', 'footerReference']) {\n\
-        const own = kidsNamed(sect, kind);\n\
-        if (own.length) { prev[kind] = own; continue; }\n\
-        if (!prev[kind].length) continue;\n\
+      for (const [kind, last] of Object.entries(held)) {\n\
+        const own = kidsNamed(sect, kind), named = new Set(own.map(typeOf));\n\
+ \n\
 \n\
-\n\
-        const before = kind === 'footerReference' ? (kidsNamed(sect, 'headerReference').pop()?.nextSibling ?? sect.firstChild) : sect.firstChild;\n\
-        for (const ref of prev[kind]) { sect.insertBefore(ref.cloneNode(true), before); n++; }\n\
+        const lead = own.at(-1) || (kind === 'footerReference' && kidsNamed(sect, 'headerReference').at(-1));\n\
+        const before = lead ? lead.nextSibling : sect.firstChild;\n\
+        for (const [type, ref] of last) if (!named.has(type)) { sect.insertBefore(ref.cloneNode(true), before); n++; }\n\
+        for (const ref of own) last.set(typeOf(ref), ref);\n\
       }\n\
     }\n\
     const evenOdd = /<w:evenAndOddHeaders\\b(?![^>]*w:val=\"(?:0|false)\")/.test(String(settingsXml || ''));\n\
@@ -116138,7 +115778,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
  \n\
 \n\
@@ -116163,9 +115802,9 @@ return (async () => {\n\
       script.onload = () => w.modernScreenshot?.domToCanvas\n\
         ? resolve(w.modernScreenshot)\n\
         : reject(new Error('modern-screenshot did not load'));\n\
-      script.onerror = () => reject(new Error('modern-screenshot could not be loaded'));\n\
+      script.onerror = () => { script.remove(); reject(new Error('modern-screenshot could not be loaded')); };\n\
       (w.document.head || w.document.documentElement).appendChild(script);\n\
-    }));\n\
+    }).catch((e) => { rendererPromises.delete(w); throw e; }));\n\
     return rendererPromises.get(w);\n\
   };\n\
 \n\
@@ -116338,14 +115977,7 @@ return (async () => {\n\
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);\n\
   };\n\
 \n\
-  const save = async (node, o = {}) => {\n\
-    const result = await capture(node, o);\n\
-    result.filename = o.filename || filename(node, result.mode);\n\
-    download(result.blob, result.filename, o.downloadDocument || document);\n\
-    return result;\n\
-  };\n\
-\n\
-  window.DomShot = { capture, save, download, assess, filename, version: VERSION };\n\
+  window.DomShot = { capture, download, assess, filename, version: VERSION };\n\
 })();\n\
 ",
   "lib/kits/drag-splitter.js": "\n\
@@ -116371,30 +116003,16 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
 (() => {\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
   const CSS = `\n\
 /* exempt-all(kit): the drag-splitter draws inside whatever host lays out the split, with or without Tailwind, and the host owns only the grid track */\n\
 .drag-splitter{position:relative;touch-action:none;\n\
@@ -116408,16 +116026,6 @@ return (async () => {\n\
 .drag-splitter:hover,.drag-splitter:focus-visible{--drag-splitter-line:var(--color-primary)}\n\
 .drag-splitter:hover::before,.drag-splitter:focus-visible::before{border-color:var(--color-primary)}\n\
 .drag-splitter:focus-visible{outline:none}\n\
-/* The grip. A hairline is not something a finger believes it can take hold of,\n\
-   so the line carries a pill at its middle: small, rounded, and the only part\n\
-   that looks like a physical control. It grows while dragging.\n\
-   base-100 fill so the line does not show through it, and a shadow so it sits ON\n\
-   the rule rather than reading as a thickening OF it. Its border is base-content\n\
-   at 22% rather than the line's own base-300, and that is not a preference: a 1px\n\
-   base-300 capsule on a base-300 rule is invisible, and the handle is the whole\n\
-   reason the rule is allowed to be 1px. The first port of this kit used\n\
-   var(--drag-splitter-line) for the border and lost the grip at rest, which is the one\n\
-   defect a screenshot of a mid-drag state cannot show. */\n\
 .drag-splitter::before{content:\"\";flex:none;border-radius:999px;\n\
   background:var(--color-base-100);\n\
   border:1px solid color-mix(in srgb,var(--color-base-content) 22%,transparent);\n\
@@ -116425,8 +116033,6 @@ return (async () => {\n\
   transition:border-color .12s,background-color .12s,width .12s,height .12s}\n\
 .drag-splitter.is-col::before{width:8px;height:40px}\n\
 .drag-splitter.is-row::before{height:8px;width:40px}\n\
-/* The hit area, which is the difference between a control and a target you\n\
-   miss. Bigger than the track in the axis that matters, and invisible. */\n\
 .drag-splitter::after{content:\"\";position:absolute;top:0;left:0;right:0;bottom:0}\n\
 .drag-splitter.is-col::after{left:-15px;right:-15px}\n\
 .drag-splitter.is-row::after{top:-15px;bottom:-15px}\n\
@@ -116434,9 +116040,6 @@ return (async () => {\n\
 .drag-splitter.is-dragging::before{background:var(--color-primary);border-color:var(--color-primary)}\n\
 .drag-splitter.is-col.is-dragging::before{width:8px;height:60px}\n\
 .drag-splitter.is-row.is-dragging::before{height:8px;width:60px}\n\
-/* The readout floats out of the track over the panes, which is why the handle\n\
-   raises its z-index while dragging. A pill with a lifted shadow, matching the\n\
-   grip it belongs to, rather than a plain rounded box. */\n\
 .drag-splitter-readout{position:absolute;pointer-events:none;white-space:nowrap;\n\
   font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;\n\
   padding:2px 7px;border-radius:999px;\n\
@@ -116446,16 +116049,6 @@ return (async () => {\n\
 .drag-splitter.is-dragging .drag-splitter-readout{opacity:1}\n\
 .drag-splitter.is-col .drag-splitter-readout{left:50%;transform:translateX(-50%);top:calc(50% - 96px)}\n\
 .drag-splitter.is-row .drag-splitter-readout{top:50%;transform:translateY(-50%);left:calc(50% - 108px)}\n\
-/* Centred on the line is the default. The after option remains for a caller\n\
-   whose own frame cannot let the readout straddle its edge; swipe-deck no longer\n\
-   needs it because its drag-splitter is a sibling of the clipping overlay. (No backticks\n\
-   in here: this comment lives INSIDE a template literal, and a stray pair ends\n\
-   the string and turns the rest of the stylesheet into JavaScript.) */\n\
-.drag-splitter.is-col .drag-splitter-readout.at-after{left:10px;transform:none}\n\
-.drag-splitter.is-row .drag-splitter-readout.at-after{top:10px;transform:none;left:calc(50% - 108px)}\n\
-/* Document-wide while a drag is live: the pointer routinely leaves the track,\n\
-   and without these it flickers back to a text caret and starts selecting the\n\
-   page it is dragging over. */\n\
 html.drag-splitter-dragging *{user-select:none !important;-webkit-user-select:none !important}\n\
 html.drag-splitter-dragging-col *{cursor:col-resize !important}\n\
 html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
@@ -116470,11 +116063,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     document.head.appendChild(el);\n\
     styled = true;\n\
   }\n\
-\n\
-\n\
-\n\
-\n\
-  const LEGACY = 'dk-split';\n\
 \n\
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));\n\
 \n\
@@ -116502,7 +116090,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const from = o.from === 'start' ? 'start' : 'end';\n\
     const read = () => clamp(Number(o.value ? o.value() : 50) || 0, minOf(), maxOf());\n\
 \n\
-    handle.classList.add('drag-splitter', LEGACY, vert ? 'is-col' : 'is-row');\n\
+    handle.classList.add('drag-splitter', vert ? 'is-col' : 'is-row');\n\
 \n\
 \n\
     const was = ['role', 'tabindex', 'aria-orientation', 'aria-label', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax']\n\
@@ -116513,7 +116101,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     if (o.label && !handle.getAttribute('aria-label')) handle.setAttribute('aria-label', o.label);\n\
 \n\
     const readout = document.createElement('span');\n\
-    readout.className = 'drag-splitter-readout' + (o.readout === 'after' ? ' at-after' : '');\n\
+    readout.className = 'drag-splitter-readout';\n\
     handle.appendChild(readout);\n\
 \n\
  \n\
@@ -116552,7 +116140,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       try { handle.setPointerCapture(ev.pointerId); } catch {}\n\
       ev.preventDefault();\n\
       handle.classList.add('is-dragging');\n\
-      document.documentElement.classList.add('drag-splitter-dragging', 'dk-dragging', vert ? 'drag-splitter-dragging-col' : 'drag-splitter-dragging-row');\n\
+      document.documentElement.classList.add('drag-splitter-dragging', vert ? 'drag-splitter-dragging-col' : 'drag-splitter-dragging-row');\n\
       let last = read();\n\
       const move = (e) => {\n\
         const r = o.bounds ? o.bounds() : document.documentElement.getBoundingClientRect();\n\
@@ -116569,7 +116157,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         window.removeEventListener('pointerup', up);\n\
         window.removeEventListener('pointercancel', up);\n\
         handle.classList.remove('is-dragging');\n\
-        document.documentElement.classList.remove('drag-splitter-dragging', 'dk-dragging', 'drag-splitter-dragging-col', 'drag-splitter-dragging-row');\n\
+        document.documentElement.classList.remove('drag-splitter-dragging', 'drag-splitter-dragging-col', 'drag-splitter-dragging-row');\n\
         o.onCommit?.(last);\n\
       };\n\
       window.addEventListener('pointermove', move);\n\
@@ -116577,7 +116165,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       window.addEventListener('pointercancel', up);\n\
     }\n\
 \n\
-\n\
+ \n\
 \n\
  \n\
     function onKeyDown(ev) {\n\
@@ -116615,7 +116203,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         handle.removeEventListener('touchmove', swallow);\n\
         readout.remove();\n\
         for (const [name, v] of was) v == null ? handle.removeAttribute(name) : handle.setAttribute(name, v);\n\
-        handle.classList.remove('drag-splitter', LEGACY, 'is-col', 'is-row', 'is-dragging');\n\
+        handle.classList.remove('drag-splitter', 'is-col', 'is-row', 'is-dragging');\n\
       },\n\
     };\n\
   }\n\
@@ -116636,16 +116224,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
-\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -117016,7 +116597,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
  \n\
-  async function fulfill(e, { GH, token, now }) {\n\
+  const fulfill = (e, o) => (window.__job ? window.__job('Errand: ' + e.id, { cause: 'tap' }, () => read(e, o)) : read(e, o));\n\
+  async function read(e, { GH, token, now }) {\n\
  \n\
     const ref = e.ref || 'main';\n\
     const base = { id: e.id, action: e.action, repo: e.repo, ref, ranAt: now || new Date().toISOString() };\n\
@@ -117033,14 +116615,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         } };\n\
       }\n\
       if (e.action === 'branches') {\n\
-        const b = await gh.branches();\n\
+        const b = [];\n\
+        for (let page = 1; b.length === (page - 1) * 100; page++) b.push(...await gh.branches(100, page));\n\
         return { ...base, ok: true, data: { branches: b.map(x => ({ name: x.name, sha: x.commit?.sha })) } };\n\
       }\n\
-      const files = [];\n\
-      for (const p of e.paths) {\n\
-        try { const f = await gh.get(p); files.push({ path: p, ok: true, size: f.size, text: f.text }); }\n\
-        catch (err) { files.push({ path: p, ok: false, error: String(err?.message || err) }); }\n\
-      }\n\
+      const files = await Promise.all(e.paths.map(async (path) => {\n\
+        try { const f = await gh.get(path); return { path, ok: true, size: f.size, text: f.text }; }\n\
+        catch (err) { return { path, ok: false, error: String(err?.message || err) }; }\n\
+      }));\n\
       return { ...base, ok: true, data: { files } };\n\
     } catch (err) {\n\
       return { ...base, ok: false, error: String(err?.message || err) };\n\
@@ -117056,19 +116638,26 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   const PING_NAME = /^daemon-\\d{4}-\\d{2}-\\d{2}-ping-[a-z0-9]+\\.json$/;\n\
   const DAEMON_RUNNER = 'mehrlander/web-tools-private@main:sessions/tools/errand_runner.py';\n\
 \n\
-  function pingRequest({ prompt, registry, now }) {\n\
+ \n\
+\n\
+  function filed(prefix, kind, { registry, now }) {\n\
     const at = now ? new Date(now) : new Date();\n\
-    const id = 'daemon-' + at.toISOString().slice(0, 10) + '-ping-' + at.getTime().toString(36);\n\
+    return {\n\
+      id: prefix + '-' + at.toISOString().slice(0, 10) + '-' + kind + at.getTime().toString(36),\n\
+      dest: (registry || 'mehrlander/web-tools-private') + '@' + BRANCH + ':' + DIR.res,\n\
+      createdAt: at.toISOString().replace(/\\.\\d{3}Z$/, 'Z'),\n\
+    };\n\
+  }\n\
+\n\
+  function pingRequest({ prompt, ...o }) {\n\
     const lead = String(prompt || '').replace(/\\s+/g, ' ').trim();\n\
     const title = 'Ping Gemini: ' + (lead.length > 60 ? lead.slice(0, 60) + '...' : lead);\n\
     return {\n\
-      id, title,\n\
+      ...filed('daemon', 'ping-', o), title,\n\
       note: title + '. The Gemini Lenovo daemon answers it. Nothing to do here. Decline to cancel.',\n\
       purpose: 'get-data',\n\
       run: { method: 'lenovo-daemon', venue: 'lenovo', script: DAEMON_RUNNER,\n\
              op: 'ping', args: { prompt: String(prompt || '') } },\n\
-      dest: (registry || 'mehrlander/web-tools-private') + '@' + BRANCH + ':' + DIR.res,\n\
-      createdAt: at.toISOString().replace(/\\.\\d{3}Z$/, 'Z'),\n\
     };\n\
   }\n\
 \n\
@@ -117079,22 +116668,17 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
 \n\
-  function callCheckRequest({ call, evidence, question, title, registry, now }) {\n\
-    const at = now ? new Date(now) : new Date();\n\
-    const id = 'daemon-' + at.toISOString().slice(0, 10) + '-call-check-' + at.getTime().toString(36);\n\
+  function callCheckRequest({ call, evidence, question, title, ...o }) {\n\
     const q = String(question || '').trim().slice(0, 1000);\n\
     const name = (q ? 'Gemini question: ' : 'Gemini check: ') + String(title || call || '').replace(/\\s+/g, ' ').trim().slice(0, 60);\n\
-    const reg = registry || 'mehrlander/web-tools-private';\n\
     const args = { call: String(call || ''), evidence: String(evidence || '').slice(0, 60000) };\n\
     if (q) args.question = q;\n\
     return {\n\
-      id, title: name,\n\
+      ...filed('daemon', 'call-check-', o), title: name,\n\
       note: name + '. The Gemini Lenovo daemon answers it with a note on the call. Nothing to do here. Decline to cancel.',\n\
       purpose: 'get-data',\n\
       run: { method: 'lenovo-daemon', venue: 'lenovo', script: DAEMON_RUNNER,\n\
              op: 'call-check', args },\n\
-      dest: reg + '@' + BRANCH + ':' + DIR.res,\n\
-      createdAt: at.toISOString().replace(/\\.\\d{3}Z$/, 'Z'),\n\
     };\n\
   }\n\
 \n\
@@ -117106,7 +116690,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
   const AGENT_ERRAND = 'mehrlander/web-tools-private@main:sessions/tools/agent_errand.py';\n\
   const TICKET_AGENTS = ['gemini', 'claude', 'codex'];\n\
-  function ticketRequest({ title, prompt, openTo, subject, note, registry, now }) {\n\
+  function ticketRequest({ title, prompt, openTo, subject, note, ...o }) {\n\
     const task = String(prompt || '').trim(), name = String(title || '').replace(/\\s+/g, ' ').trim();\n\
     if (!task) throw new Error('a ticket needs a prompt');\n\
     if (!name) throw new Error('a ticket needs a title');\n\
@@ -117116,15 +116700,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const args = { prompt: task };\n\
     if (named.length) args.open_to = named;\n\
     if (String(subject || '').trim()) args.subject = String(subject).trim();\n\
-    const at = now ? new Date(now) : new Date();\n\
     return {\n\
-      id: 'ticket-' + at.toISOString().slice(0, 10) + '-' + at.getTime().toString(36),\n\
-      title: name,\n\
+      ...filed('ticket', '', o), title: name,\n\
       note: String(note || '').trim() || name + '. A ticket open to ' + (named.length ? named.join(', ') : 'any assistant') + '. Decline to cancel.',\n\
       purpose: 'get-data',\n\
       run: { method: 'agent-ticket', script: AGENT_ERRAND, args },\n\
-      dest: (registry || 'mehrlander/web-tools-private') + '@' + BRANCH + ':' + DIR.res,\n\
-      createdAt: at.toISOString().replace(/\\.\\d{3}Z$/, 'Z'),\n\
     };\n\
   }\n\
 \n\
@@ -117146,16 +116726,12 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
-  function statusRequest({ registry, now }) {\n\
-    const at = now ? new Date(now) : new Date();\n\
-    const id = 'daemon-' + at.toISOString().slice(0, 10) + '-status-' + at.getTime().toString(36);\n\
+  function statusRequest(o) {\n\
     return {\n\
-      id, title: 'Check that the Gemini Lenovo daemon is running',\n\
+      ...filed('daemon', 'status-', o), title: 'Check that the Gemini Lenovo daemon is running',\n\
       note: 'Check that the Gemini Lenovo daemon is running. Nothing to do here. Decline to cancel.',\n\
       purpose: 'test-script',\n\
       run: { method: 'lenovo-daemon', venue: 'lenovo', script: DAEMON_RUNNER, op: 'status', args: {} },\n\
-      dest: (registry || 'mehrlander/web-tools-private') + '@' + BRANCH + ':' + DIR.res,\n\
-      createdAt: at.toISOString().replace(/\\.\\d{3}Z$/, 'Z'),\n\
     };\n\
   }\n\
 \n\
@@ -118095,23 +117671,38 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
   const ownPath = () => document.querySelector('[data-path]')?.dataset.path || '';\n\
 \n\
-  const ensureIo = async () => {\n\
-    if (window.io?.saveZip) return;\n\
-    if (window.gh?.load) { try { await window.gh.load('kits/io.js'); } catch (e) {} }\n\
-    if (!window.io?.saveZip) throw new Error('io.saveZip unavailable (kits/io.js failed to load)');\n\
+\n\
+\n\
+  const need = async (path, here) => {\n\
+    if (!here()) await window.gh.load(path);\n\
+    if (!here()) throw new Error(path + ' loaded but did not start');\n\
   };\n\
 \n\
-  const ensureBuildKit = async () => {\n\
-    if (window.buildKit) return;\n\
-    if (window.gh?.load) { try { await window.gh.load('build.js'); } catch (e) {} }\n\
-    if (!window.buildKit) throw new Error('buildKit unavailable (build.js failed to load)');\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+  const gather = async (opts) => {\n\
+    const gh = opts.gh || window.gh;\n\
+    if (!gh?.get) throw new Error('window.gh required (gh.get fetches the pristine page source)');\n\
+    const path = opts.path || ownPath();\n\
+    if (!path) throw new Error('No page path: pass opts.path or set a [data-path] element (the FAB carries it)');\n\
+    const reads = [], dropped = [];\n\
+    for (const { path: p, value } of opts.reads || window.__reads || []) {\n\
+      try { JSON.parse(JSON.stringify(value)); reads.push({ path: p, value }); }\n\
+      catch (e) { dropped.push(p); }\n\
+    }\n\
+    return { gh, path, base: path.split('/').pop(), text: (await gh.get(path)).text, reads, dropped };\n\
   };\n\
 \n\
 \n\
  \n\
- \n\
+\n\
+\n\
   const bakeHtml = async (gh, html, opts = {}) => {\n\
-    await ensureBuildKit();\n\
+    await need('build.js', () => window.buildKit);\n\
     if (!window.buildKit.bakeable(html)) return { html, codeFiles: 0, chainless: true };\n\
     const { ghApiSrc, cache, bare } = await window.buildKit.collectCache(gh, { scripts: opts.scripts });\n\
     const buildJs = window.buildKit.emit({\n\
@@ -118146,36 +117737,20 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     relRefs,\n\
 \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
     async build(opts = {}) {\n\
-      const gh = opts.gh || window.gh;\n\
-      if (!gh?.get) throw new Error('window.gh required (gh.get fetches the pristine page source)');\n\
-\n\
-      const path = opts.path || ownPath();\n\
-      if (!path) throw new Error('No page path: pass opts.path or set a [data-path] element (the FAB carries it)');\n\
-\n\
- \n\
-      const reads = opts.reads\n\
-        || (window.__reads ? window.__reads.map(r => ({ path: r.path, value: r.value })) : []);\n\
-      const scripts = opts.scripts || undefined;\n\
-\n\
- \n\
-\n\
-\n\
-      const { text } = await gh.get(path);\n\
-      const base = path.split('/').pop();\n\
-\n\
+      const { gh, path, base, text, reads, dropped } = await gather(opts);\n\
       let html = text, codeFiles = 0;\n\
-      if (opts.offline) ({ html, codeFiles } = await bakeHtml(gh, text, { scripts }));\n\
+      if (opts.offline) ({ html, codeFiles } = await bakeHtml(gh, text, { scripts: opts.scripts }));\n\
 \n\
       const files = [{ path: base, data: html }];\n\
       for (const { path: p, value } of reads) files.push({ path: p, data: localForm(p, value) });\n\
 \n\
       const suffix = opts.offline ? '-offline.zip' : '-export.zip';\n\
       const filename = opts.filename || base.replace(/\\.html?$/i, '') + suffix;\n\
-      return { path, base, filename, offline: !!opts.offline, codeFiles, reads: reads.map(r => r.path), files };\n\
+      return { path, base, filename, offline: !!opts.offline, codeFiles, reads: reads.map(r => r.path), dropped, files };\n\
     },\n\
 \n\
 \n\
@@ -118188,28 +117763,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
     async renderCopy(opts = {}) {\n\
-      const gh = opts.gh || window.gh;\n\
-      if (!gh?.get) throw new Error('window.gh required (gh.get fetches the pristine page source)');\n\
-\n\
-      const path = opts.path || ownPath();\n\
-      if (!path) throw new Error('No page path: pass opts.path or set a [data-path] element (the FAB carries it)');\n\
-\n\
-      const reads = opts.reads\n\
-        || (window.__reads ? window.__reads.map(r => ({ path: r.path, value: r.value })) : []);\n\
-\n\
-\n\
-\n\
-\n\
-      const data = {}, dropped = [];\n\
-      for (const { path: rp, value } of reads) {\n\
-        try { JSON.parse(JSON.stringify(value)); data[rp] = value; }\n\
-        catch (e) { dropped.push(rp); }\n\
-      }\n\
-\n\
-      const { text } = await gh.get(path);\n\
+      const { gh, path, base, text, reads, dropped } = await gather(opts);\n\
+      const data = Object.fromEntries(reads.map(r => [r.path, r.value]));\n\
       const baked = await bakeHtml(gh, text, { scripts: opts.scripts, data });\n\
       return {\n\
-        html: baked.html, path, base: path.split('/').pop(),\n\
+        html: baked.html, path, base,\n\
         codeFiles: baked.codeFiles, chainless: !!baked.chainless,\n\
         reads: Object.keys(data), dropped, bytes: baked.html.length,\n\
         cdnRefs: cdnRefs(baked.html),\n\
@@ -118221,10 +117779,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
     async page(opts = {}) {\n\
-      await ensureIo();\n\
+      await need('kits/io.js', () => window.io?.saveZip);\n\
       const b = await exporter.build(opts);\n\
       await window.io.saveZip(b.files, b.filename);\n\
-      return { path: b.path, base: b.base, filename: b.filename, offline: b.offline, codeFiles: b.codeFiles, reads: b.reads };\n\
+      return { path: b.path, base: b.base, filename: b.filename, offline: b.offline, codeFiles: b.codeFiles, reads: b.reads, dropped: b.dropped };\n\
     }\n\
   };\n\
 \n\
@@ -120582,11 +120140,12 @@ window.FabGuide = {\n\
         if (!this.hasToken) { this.pageChangesNote = 'Save a GitHub token to list this page\\'s merged changes.'; return; }\n\
         this.pageChangesBusy = true;\n\
         try {\n\
-          const [R, P] = await Promise.all([this._need('kits/page-reach.js', 'PageReach'), this._need('kits/pulls.js', 'Pulls')]);\n\
+          const [R, P, G, C] = await Promise.all([this._need('kits/page-reach.js', 'PageReach'), this._need('kits/pulls.js', 'Pulls'),\n\
+            this._need('kits/recent-renders.js', 'RecentRenders'), this._need('kits/csv.js', 'Csv')]);\n\
           const token = this._savedToken(), hub = new window.GH({ repo, ref: base, token }), where = 'kits/fab-guide.js';\n\
           const [comp, kits] = await Promise.all(['docs/components.csv', 'docs/kits.csv'].map(f => hub.get(f)));\n\
           const target = page ? 'web-tools:' + path : R.target('web-tools:view/' + view);\n\
-          const files = R.ownFiles(R.index(R.csv(comp.text), R.csv(kits.text)), target).slice(0, 8);\n\
+          const files = R.ownFiles(R.index(C.rows(comp.text), C.rows(kits.text)), target).slice(0, 8);\n\
           const { got: lists, unread } = await window.GH.readEach(files, f => hub.req('commits?path=' + encodeURIComponent(f) + '&sha=' + encodeURIComponent(base) + '&per_page=8', { quiet: true }), { where, what: 'history of' });\n\
           const seen = new Set(), when = c => String(c.commit?.committer?.date || '');\n\
           const commits = lists.flat().filter(c => c && c.sha && !seen.has(c.sha) && seen.add(c.sha))\n\
@@ -120595,7 +120154,7 @@ window.FabGuide = {\n\
           if (this._changesFor !== key) return;\n\
           const prs = new Map(got.flat().filter(p => p.base === base).map(p => [p.number, p]));\n\
           this.pageChanges = [...prs.values()].filter(p => p.sha).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8).map(p => {\n\
-            const g = R.guideEntry(p.body), sha = p.sha.slice(0, 12);\n\
+            const g = G.readGuide(p.body), sha = p.sha.slice(0, 12);\n\
             return {\n\
               number: p.number, title: p.title, sentence: g.sentence, sha, ref: base + '@' + sha,\n\
               ago: this._ago(p.at),\n\
@@ -127589,7 +127148,7 @@ window.FabStage = {\n\
       async _stageShow(r) {\n\
         this.stageErr = '';\n\
         try { await this._stageRead(r); }\n\
-        catch (e) { this.stageErr = 'Could not read ' + r.label + ': ' + (e?.message || e); }\n\
+        catch (e) { if (this.stageOpen === r.key) this.stageErr = 'Could not read ' + r.label + ': ' + (e?.message || e); }\n\
       },\n\
       async _stageClip(text, msg) {\n\
         const toast = Alpine.store('toast');\n\
@@ -127767,14 +127326,15 @@ window.FabTake = {\n\
         }\n\
 \n\
 \n\
-        let files = null;\n\
+        let files = null, page = null;\n\
         const surface = this._subjectSurface();\n\
-        try { files = surface?.win.__ghFiles || null; } catch (e) {}\n\
+        try { files = surface?.win.__ghFiles || null; page = surface?.win.document || null; } catch (e) {}\n\
         return {\n\
           gh: surface?.gh || gh,\n\
           scripts: this.subjectScripts || [],\n\
           reads: this.subjectReads || [],\n\
           files,\n\
+          document: page,\n\
           path: this.takePath,\n\
           reachable: this.subjectReached,\n\
         };\n\
@@ -127787,8 +127347,7 @@ window.FabTake = {\n\
 \n\
       get takePlan() {\n\
         if (!this.briefReady || !window.brief) return null;\n\
-        const t = this.takeTarget;\n\
-        try { return window.brief.plan({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads, files: t.files }); }\n\
+        try { return window.brief.plan(this.takeTarget); }\n\
         catch (e) { return null; }\n\
       },\n\
 \n\
@@ -128053,8 +127612,7 @@ window.FabTake = {\n\
           }\n\
           if (a.key === 'brief') {\n\
             await this._need('kits/brief.js', 'brief');\n\
-            const result = await window.brief.assemble({ path: t.path, gh: t.gh, scripts: t.scripts,\n\
-                                                         reads: t.reads, files: t.files });\n\
+            const result = await window.brief.assemble(t);\n\
             return asText(result.text, '~' + result.tokens.toLocaleString() + ' tokens');\n\
           }\n\
           if (a.key === 'stage') {\n\
@@ -128184,9 +127742,7 @@ window.FabTake = {\n\
  \n\
       async openStage() {\n\
         await this._need('kits/brief.js', 'brief');\n\
-        const t = this.takeTarget;\n\
-        const u = window.brief.stageUrl({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads,\n\
-                                          prompts: BRIEF_PROMPTS });\n\
+        const u = window.brief.stageUrl({ ...this.takeTarget, prompts: BRIEF_PROMPTS });\n\
         if (!u) throw new Error('No page path to stage');\n\
         window.open(u, '_blank', 'noopener');\n\
         this.outMsg = 'Opened on the stage';\n\
@@ -129992,15 +129548,14 @@ window.FabTraffic = {\n\
       for (const s of l.steps) for (const r of s.rows) visit(r, l);\n\
       for (const r of l.boxes) visit(r, l);\n\
     }\n\
-    const all = rows;\n\
     const legend = {\n\
-      call: Object.keys(FACETS.call).filter(k => all.some(r => clean(r.call) === k)),\n\
-      writes_to: [...new Set(all.flatMap(r => list(r.writes_to)))],\n\
-      gate: all.some(r => clean(r.gate)),\n\
-      cron: all.some(r => clean(r.cron)),\n\
-      dashed: all.some(r => no(r.confirmed)),\n\
+      call: Object.keys(FACETS.call).filter(k => rows.some(r => clean(r.call) === k)),\n\
+      writes_to: [...new Set(rows.flatMap(r => list(r.writes_to)))],\n\
+      gate: rows.some(r => clean(r.gate)),\n\
+      cron: rows.some(r => clean(r.cron)),\n\
+      dashed: rows.some(r => no(r.confirmed)),\n\
     };\n\
-    return { lanes, order, legend, inside, runs, edges, byId: new Map(rows.map(r => [r.id, r])), laneOf: new Map(order.map(o => [o.id, o.group])) };\n\
+    return { lanes, order, legend, inside, runs, edges, byId: new Map(rows.map(r => [r.id, r])) };\n\
   };\n\
 \n\
   const legendHtml = (lg, extra = '') => {\n\
@@ -130594,7 +130149,8 @@ window.FabTraffic = {\n\
     e.pendingSaved = pendingSaved;\n\
     return e;\n\
   };\n\
-  const open = async ({ target, text, name = '', source = 'paste', record = true,\n\
+  const open = (opts) => window.__job ? window.__job('file comparison', { cause: 'tap' }, () => compare(opts)) : compare(opts);\n\
+  const compare = async ({ target, text, name = '', source = 'paste', record = true,\n\
     revision = '', pendingRecord = null }) => {\n\
     if (!applies(target)) throw new Error('Choose a repository PowerShell or XAML file first.');\n\
     if (typeof text !== 'string' || !text.length) throw new Error('No text was supplied for comparison.');\n\
@@ -131296,10 +130852,10 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-  async function crawlRepo(repo, headSha, { makeGH, prev = null, ref = 'HEAD', cap = FOLDER_CAP } = {}) {\n\
+  async function crawlRepo(repo, headSha, { makeGH, prev = null, cap = FOLDER_CAP } = {}) {\n\
     if (!headSha) return prev ? { ...prev, carried: true } : null;\n\
     if (prev?.sha === headSha) return { ...prev, carried: true };\n\
-    const t = await readTree(makeGH(repo), headSha || ref);\n\
+    const t = await readTree(makeGH(repo), headSha);\n\
     const { dirs, files, collapsed } = encode(t.paths, cap);\n\
     return { sha: headSha, at: new Date().toISOString(), files, collapsed,\n\
              truncated: t.truncated, calls: t.calls, dirs };\n\
@@ -131422,28 +130978,17 @@ window.FabTraffic = {\n\
   const byAt = (a, b) => String(a.at).localeCompare(String(b.at));\n\
 \n\
  \n\
+ \n\
+ \n\
+\n\
   function parse(loc) {\n\
-    const s = String(loc || '');\n\
-    if (s.startsWith('note:')) return { type: 'note', id: s.slice(5) };\n\
-    let m = s.match(/^([\\w.-]+\\/[\\w.-]+)#(\\d+)$/);\n\
-    if (m) return { type: 'pr', repo: m[1], number: +m[2] };\n\
-\n\
-\n\
-    const unknown = { type: 'unknown', raw: s };\n\
-    if (/\\s/.test(s)) return unknown;\n\
-    const bare = window.RepoAddress.parseRepo(s);\n\
-    if (bare) return bare.ref ? { type: 'branch', repo: bare.repo, ref: bare.ref } : { type: 'repo', repo: bare.repo };\n\
-    const a = window.RepoAddress.parse(s);\n\
-    const cut = a ? a.path.indexOf('#') : -1;\n\
-    const path = a ? (cut < 0 ? a.path : a.path.slice(0, cut)) : '';\n\
-    if (!path) return unknown;\n\
-    const { repo, ref } = a, fragment = cut < 0 ? '' : a.path.slice(cut + 1);\n\
-    const type = /^sessions\\/\\d{4}\\/\\d{2}\\/[\\w-]+\\.json$/.test(path) ? 'session'\n\
-      : /^user-calls\\/(?:closed\\/)?[\\w.-]+\\.json$/.test(path) ? 'call'\n\
-      : (path === 'lists/snag.json' || /(^|\\/)SNAGS\\.md$/.test(path)) && fragment ? 'snag'\n\
-      : /(^|\\/)tracker\\/tasks\\/[^/]+\\.md$/.test(path) ? 'task'\n\
-      : 'file';\n\
-    return { type, repo, ref, path, fragment };\n\
+    const { kind, list, ...at } = window.Notes.subject(loc);\n\
+    if (!kind) return { type: 'unknown', raw: String(loc || '') };\n\
+    const type = kind === 'pull' ? 'pr'\n\
+      : kind === 'list' ? (list === 'snag' ? 'snag' : 'file')\n\
+      : kind === 'file' && /(^|\\/)tracker\\/tasks\\/[^/]+\\.md$/.test(at.path) ? 'task'\n\
+      : kind;\n\
+    return { type, ...at };\n\
   }\n\
   const repoOf = (loc) => parse(loc).repo || '';\n\
 \n\
@@ -131538,7 +131083,6 @@ window.FabTraffic = {\n\
 })();\n\
 ",
   "lib/kits/format-id.js": " \n\
-\n\
 \n\
 \n\
 (() => {\n\
@@ -131637,8 +131181,9 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
+\n\
   function bracket(p, i) {\n\
-    let j = i + 1, out = '[';\n\
+    let j = i + 1, out = '(?!/)[';\n\
     if (p[j] === '!' || p[j] === '^') { out += '^'; j++; }\n\
     if (p[j] === ']') { out += '\\\\]'; j++; }\n\
     for (; j < p.length; j++) {\n\
@@ -131669,7 +131214,8 @@ window.FabTraffic = {\n\
       } else if (c === '?') re += '[^/]';\n\
       else if (c === '[') {\n\
         const b = bracket(p, i);\n\
-        if (b) { re += b[0]; i = b[1]; } else re += '\\\\[';\n\
+        if (!b) return '(?!)';\n\
+        re += b[0]; i = b[1];\n\
       } else if (c === '\\\\' && i + 1 < p.length) re += esc(p[++i]);\n\
       else re += esc(c);\n\
     }\n\
@@ -131683,8 +131229,12 @@ window.FabTraffic = {\n\
     for (; i < s.length && s[i] !== '\"'; i++) {\n\
       if (s[i] !== '\\\\') { out += s[i]; continue; }\n\
       const n = s[++i];\n\
-      if (/[0-7]/.test(n)) { out += String.fromCharCode(parseInt(s.slice(i, i + 3), 8)); i += 2; }\n\
-      else out += ESC[n] ?? n;\n\
+      if (/^[0-7]{3}/.test(s.slice(i))) {\n\
+ \n\
+        const [run] = s.slice(i - 1).match(/^(?:\\\\[0-7]{3})+/);\n\
+        out += new TextDecoder().decode(Uint8Array.from(run.slice(1).split('\\\\'), o => parseInt(o, 8)));\n\
+        i += run.length - 2;\n\
+      } else out += ESC[n] ?? n;\n\
     }\n\
     return [out, s.slice(i + 1)];\n\
   }\n\
@@ -131710,7 +131260,9 @@ window.FabTraffic = {\n\
       if (pattern.startsWith('[attr]')) { if (!dir) macros[pattern.slice(6)] = attrs; return; }\n\
       if (pattern[0] === '!' || pattern.endsWith('/')) return;\n\
       const noDir = !pattern.includes('/');\n\
-      const re = new RegExp('^' + globSource(noDir ? pattern : pattern.replace(/^\\//, '')) + '$');\n\
+      let re;\n\
+      try { re = new RegExp('^' + globSource(noDir ? pattern : pattern.replace(/^\\//, '')) + '$'); }\n\
+      catch (e) { return;   }\n\
       const base = dir ? dir + '/' : '';\n\
       const match = noDir\n\
         ? (path) => re.test(path.slice(path.lastIndexOf('/') + 1))\n\
@@ -131770,7 +131322,7 @@ window.FabTraffic = {\n\
   window.GitAttributes = { parse, compile, word, BUILT_IN };\n\
 })();\n\
 ",
-  "lib/kits/git-change.js": "\n\
+  "lib/kits/git-change.js": " \n\
  \n\
 \n\
 \n\
@@ -131812,22 +131364,9 @@ window.FabTraffic = {\n\
 \n\
   let pakoMod;\n\
   const loadPako = async () => {\n\
-    if (pakoMod) return pakoMod;\n\
-    if (typeof window !== 'undefined' && window.pako) return (pakoMod = window.pako);\n\
-    if (typeof globalThis !== 'undefined' && globalThis.pako) return (pakoMod = globalThis.pako);\n\
-    if (typeof window !== 'undefined' && window.__testImport) {\n\
-      try {\n\
-        const mod = await window.__testImport('https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm');\n\
-        return (pakoMod = mod?.default ?? mod);\n\
-      } catch {}\n\
-    }\n\
-    try {\n\
-      const mod = await import('https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm');\n\
-      return (pakoMod = mod?.default ?? mod);\n\
-    } catch {\n\
-      const mod = await import('pako');\n\
-      return (pakoMod = mod?.default ?? mod);\n\
-    }\n\
+    if (pakoMod || window.pako) return pakoMod ||= window.pako;\n\
+    const mod = await import('https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm');\n\
+    return pakoMod = mod?.default ?? mod;\n\
   };\n\
 \n\
  \n\
@@ -131854,24 +131393,9 @@ window.FabTraffic = {\n\
   const fromBase64 = (b64) => window.GH.decodeBytes(b64 || '');\n\
   const toBase64 = (bytes) => window.GH.toBase64(bytes);\n\
 \n\
-  const getSubtleCrypto = () => {\n\
-    if (typeof window !== 'undefined' && window.crypto?.subtle) return window.crypto.subtle;\n\
-    if (typeof globalThis !== 'undefined' && globalThis.crypto?.subtle) return globalThis.crypto.subtle;\n\
-    if (typeof crypto !== 'undefined' && crypto.subtle) return crypto.subtle;\n\
-    throw new Error('Web Crypto API (crypto.subtle) is required for hash operations');\n\
-  };\n\
-\n\
-  const sha256Hex = async (bytes) => {\n\
-    const subtle = getSubtleCrypto();\n\
-    const digest = await subtle.digest('SHA-256', bytes);\n\
-    return toHex(new Uint8Array(digest));\n\
-  };\n\
-\n\
-  const sha1Hex = async (bytes) => {\n\
-    const subtle = getSubtleCrypto();\n\
-    const digest = await subtle.digest('SHA-1', bytes);\n\
-    return toHex(new Uint8Array(digest));\n\
-  };\n\
+  const digestHex = async (algorithm, bytes) => toHex(new Uint8Array(await crypto.subtle.digest(algorithm, bytes)));\n\
+  const sha256Hex = (bytes) => digestHex('SHA-256', bytes);\n\
+  const sha1Hex = (bytes) => digestHex('SHA-1', bytes);\n\
 \n\
 \n\
   const hashGitObject = async (type, data) => {\n\
@@ -132185,11 +131709,11 @@ window.FabTraffic = {\n\
       }\n\
     }\n\
 \n\
+\n\
  \n\
     if (offset + 20 > packBytes.length) {\n\
       throw new Error('Packfile missing 20-byte trailer checksum');\n\
     }\n\
-    const packChecksum = toHex(packBytes.subarray(offset, offset + 20));\n\
 \n\
 \n\
 \n\
@@ -132259,7 +131783,6 @@ window.FabTraffic = {\n\
 \n\
     return {\n\
       objects: resolvedObjects,\n\
-      packChecksum,\n\
       totalCount: numObjects,\n\
     };\n\
   };\n\
@@ -132416,10 +131939,9 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-  const exported = {\n\
+  window.GitChange = {\n\
     SCHEMA,\n\
     toHex,\n\
-    fromHex,\n\
     toBase64,\n\
     fromBase64,\n\
     sha1Hex,\n\
@@ -132433,20 +131955,10 @@ window.FabTraffic = {\n\
     parseTree,\n\
     inspectChange,\n\
   };\n\
-\n\
- \n\
-  const root = typeof window !== 'undefined' ? window : globalThis;\n\
-  root.GitChange = exported;\n\
-  if (root !== globalThis) globalThis.GitChange = exported;\n\
-  if (typeof module !== 'undefined' && module.exports) module.exports = exported;\n\
 })();\n\
 ",
   "lib/kits/github-links.js": " \n\
 \n\
- \n\
-\n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -132557,9 +132069,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
@@ -132584,19 +132093,13 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
 \n\
 \n\
  \n\
 \n\
 \n\
-\n\
+ \n\
   const STYLE_ID = 'guide-render-style';\n\
   const CSS = `\n\
 /* exempt-all(kit): rendered Markdown can land on any page, and a utility reaching the DOM after the page's Tailwind scan, or a theme colour the browser build cannot compile, renders nothing; the reason is stated in full above */\n\
@@ -132608,7 +132111,7 @@ window.FabTraffic = {\n\
 .guide-body ol{padding-left:1.25rem;list-style:decimal}\n\
 .guide-body li{margin:.125rem 0}\n\
 .guide-body li::marker{color:color-mix(in oklab,currentColor 40%,transparent)}\n\
-/* The typography plugin jsDelivr serves draws its own li::before dot, and it reaches a guide body inside a prose one (pages/annotate.html met it first), so a list here wore two bullets */\n\
+/* the typography plugin's own dot, where this sits inside a prose body */\n\
 .guide-body ul>li::before,.guide-body ol>li::before{content:none;display:none}\n\
 .guide-body a{color:var(--color-primary);text-decoration:underline;text-underline-offset:2px;\n\
   text-decoration-color:color-mix(in oklab,var(--color-primary) 40%,transparent)}\n\
@@ -132619,65 +132122,25 @@ window.FabTraffic = {\n\
 .guide-body h2,.guide-body h3{font-size:.875rem}\n\
 .guide-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.75rem;\n\
   background:color-mix(in oklab,var(--color-base-300) 50%,transparent);padding:0 .25rem;border-radius:.25rem}\n\
-/* The text colour too: a host's .prose pre (light text for a dark ground)\n\
-   otherwise keeps its colour on this light ground, and a fenced block in a\n\
-   held edit read near-white on white (doc release 537f7a2a, 2026-12-16). */\n\
+/* the text colour too: a host's .prose pre is light text for a dark ground */\n\
 .guide-body pre{background:color-mix(in oklab,var(--color-base-300) 40%,transparent);color:var(--color-base-content);\n\
   padding:.5rem;border-radius:.25rem;overflow-x:auto;font-size:.75rem;margin:.5rem 0}\n\
 .guide-body pre code{background:transparent;padding:0}\n\
 .guide-body blockquote{border-left:2px solid var(--color-base-300);padding-left:.5rem;opacity:.8}\n\
-/* A wide table scrolls rather than widening the body. display:block is the\n\
-   one-rule way to do it and it costs something: the table no longer fills the\n\
-   width, so a narrow one hugs its content instead of stretching. Where\n\
-   kits/md-doc.js has been over this markup it has already put the table in a\n\
-   scroller of its own, which keeps width:100% and so keeps a narrow table\n\
-   stretched, so that case opts back out. One owner per table, decided by which\n\
-   one got there.\n\
-   DEFAULT PLUS EXCEPTION, not a :not() on the parent. The parent form was\n\
-   \".guide-body :not([data-md-scroll])>table\", which needs an element BETWEEN\n\
-   the body and the table, so a table at the top level of a document was the\n\
-   one shape it never matched, which is most of them. Measured 2026-09-06 at\n\
-   390px: a SNAGS.md table 398px wide in a 358px pane, the pane scrolling\n\
-   sideways, and that scroll eating the horizontal gesture meant for the strip\n\
-   the pane now sits in.\n\
-   (No backticks in here: this block lives inside a template literal.) */\n\
+/* a wide table scrolls itself; one kits/md-doc.js has boxed keeps the full width */\n\
 .guide-body table{display:block;overflow-x:auto;font-size:.75rem;border-collapse:collapse}\n\
 .guide-body [data-md-scroll]>table{display:table;overflow-x:visible}\n\
-/* Cells were never ruled. border-collapse:collapse above is the tell: it was\n\
-   set for borders that no rule ever drew, so every table in every guide body\n\
-   rendered as loose columns of text with nothing separating a header from its\n\
-   rows. Reported 2026-09-16 on a skill file's two-row table, which read as one\n\
-   run-on line. Hairlines rather than a grid: a table in prose wants to be\n\
-   readable, not boxed. */\n\
-.guide-body th,.guide-body td{padding:.25rem .5rem;text-align:left;vertical-align:top;\n\
+.guide-body th,.guide-body td{padding:.25rem .75rem .25rem .5rem;text-align:left;vertical-align:top;\n\
   border-bottom:1px solid color-mix(in oklab,var(--color-base-300) 70%,transparent)}\n\
 .guide-body thead th{font-weight:600;border-bottom-width:2px}\n\
 .guide-body tbody tr:last-child td{border-bottom:0}\n\
-/* Fenced code: the language, and the colours. kits/md-doc.js hangs the label\n\
-   and runs Prism; the palette lives here because it has to answer to the THEME.\n\
-   Prism's own stylesheet paints a fixed light background and fixed token\n\
-   colours, which is why it is deliberately not loaded: these are daisyUI's\n\
-   variables, so a highlighted block reads the same way in every theme and\n\
-   stays legible in a dark one. Five roles is the whole set worth having in\n\
-   prose; anything finer is an editor's job, not a document's. */\n\
-/* A labelled fence reserves a strip for its label rather than letting the two\n\
-   share a line of code, which is what they did: at the top right the label ran\n\
-   y4 to y14 while the code began at y11, so every line long enough to reach the\n\
-   right edge had the language sitting on it. Measured at 390px, where most\n\
-   lines are.\n\
-   AND THE STRIP IS AT THE BOTTOM, which is the corner nothing else claims. A\n\
-   host may hang its own chrome over a block's top edge, and kits/md-diff.js\n\
-   does: a change carries an index badge at the top left and its readings at the\n\
-   top right, both lifted 8px above the block, so they reach 12px past its top\n\
-   while a fence's own top is only 12px down. Measured on a change whose whole\n\
-   content is a fence: the label landed inside the readings pill, overlapping it\n\
-   by 4px vertically and across its full width, and top left was no better,\n\
-   ending exactly where the index badge began. The bottom right was clear by\n\
-   30px. A label reads as a caption there, which is what it is. */\n\
+/* md-doc.js hangs the label and runs Prism. The strip under the code is the\n\
+   label's own: a change in kits/md-diff.js has chrome on both top corners. */\n\
 .guide-body pre.md-fence{padding-bottom:1.15rem}\n\
 .guide-body pre .md-fence-lang{position:absolute;bottom:.3rem;right:.5rem;\n\
   font-size:.625rem;line-height:1;letter-spacing:.02em;text-transform:lowercase;\n\
   opacity:.5;user-select:none;pointer-events:none}\n\
+/* Prism's roles in the theme's colours: its own sheet is a fixed light one */\n\
 .guide-body pre .token.comment,.guide-body pre .token.prolog,\n\
 .guide-body pre .token.doctype,.guide-body pre .token.cdata{opacity:.6;font-style:italic}\n\
 .guide-body pre .token.string,.guide-body pre .token.attr-value,\n\
@@ -132689,14 +132152,6 @@ window.FabTraffic = {\n\
 .guide-body pre .token.function,.guide-body pre .token.class-name,\n\
 .guide-body pre .token.tag,.guide-body pre .token.property{color:var(--color-primary)}\n\
 .guide-body pre .token.punctuation,.guide-body pre .token.operator{opacity:.7}\n\
-/* The roles above were written for general-purpose code and reached none of\n\
-   MARKDOWN's token names, which is the one language a documentation surface is\n\
-   guaranteed to quote: a fence of markdown highlighted into tokens Prism\n\
-   emitted and this palette had no colour for, so it rendered as plain text\n\
-   twice over. Measured 2026-09-17 by counting tokens per fence: the markdown\n\
-   blocks carried bold, blockquote, content and punctuation, and only the last\n\
-   was coloured. Grouped by ROLE rather than by language, so the next grammar\n\
-   lands in a role that already exists. */\n\
 .guide-body pre .token.title,.guide-body pre .token.selector .token.class,\n\
 .guide-body pre .token.namespace{color:var(--color-primary);font-weight:600}\n\
 .guide-body pre .token.bold{font-weight:700}\n\
@@ -132708,24 +132163,16 @@ window.FabTraffic = {\n\
 .guide-body pre .token.code-snippet,.guide-body pre .token.code{color:var(--color-success)}\n\
 .guide-body pre .token.variable,.guide-body pre .token.parameter{color:var(--color-accent)}\n\
 .guide-body pre .token.function-name,.guide-body pre .token.builtin{color:var(--color-primary)}\n\
-.guide-body th{text-align:left;padding-right:.75rem}\n\
-.guide-body td{padding-right:.75rem}\n\
 .guide-body hr{margin:.5rem 0;border-color:var(--color-base-300)}\n\
 .guide-body img{max-width:100%}\n\
-/* A file path found in prose (stylePaths) reads as code but at the prose's own\n\
-   scale: the fixed code size would make the most-scanned tokens the smallest\n\
-   text on the screen. */\n\
+/* a path found in prose (stylePaths) keeps the prose's own scale */\n\
 .guide-body code.guide-path{font-size:.9em}\n\
 .guide-body-sm{font-size:.8125rem}\n\
 .guide-body-sm p,.guide-body-sm ul,.guide-body-sm ol{margin:.375rem 0}\n\
 .guide-body-sm ul,.guide-body-sm ol{padding-left:1rem}\n\
 .guide-body-sm code,.guide-body-sm pre,.guide-body-sm table{font-size:.6875rem}\n\
 .guide-body-sm h1,.guide-body-sm h2,.guide-body-sm h3{font-size:.8125rem}\n\
-/* A phone reads the guide at body size, not caption size: the 14px scale that\n\
-   suits a desktop card beside other panes is the whole screen in the branch\n\
-   takeover, and it read small (measured twice; 1rem still read small in the\n\
-   takeover, so the scale sits above the platform default). The drawer modifier\n\
-   stays put, since the FAB drawer is a desktop surface. */\n\
+/* on a phone this is the whole screen, so it reads at body size */\n\
 @media (max-width:640px){\n\
   .guide-body:not(.guide-body-sm){font-size:1.0625rem;line-height:1.6}\n\
   .guide-body:not(.guide-body-sm) code,.guide-body:not(.guide-body-sm) pre,\n\
@@ -132929,7 +132376,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
 \n\
 \n\
@@ -132966,7 +132412,7 @@ window.FabTraffic = {\n\
       a.setAttribute('data-title-tip', t.title);\n\
       a.setAttribute('data-render-addr', t.addr);\n\
       byAddr[t.addr] = t;\n\
-      const key = t.kind + '|' + t.path;\n\
+      const key = [t.kind, t.repo, t.path].join('|');\n\
       const held = byFile.get(key);\n\
       if (!held) { byFile.set(key, t); targets.push(t); continue; }\n\
       if (o.preferRef && held.ref !== o.preferRef && t.ref === o.preferRef) {\n\
@@ -132980,7 +132426,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
- \n\
   let markedP = null;\n\
   const script = (src) => new Promise((res, rej) => {\n\
     const s = document.createElement('script');\n\
@@ -133066,7 +132511,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -133169,7 +132613,8 @@ window.FabTraffic = {\n\
     } catch (e) { if (e && e.status === 404) return []; throw e; }\n\
     names.sort().reverse();\n\
     const docs = await Promise.all(names.slice(0, weeks).map(async n => {\n\
-      try { return JSON.parse((await gh.get(DIR + '/' + n, FRESH)).text); } catch { return null; }\n\
+      try { return JSON.parse((await gh.get(DIR + '/' + n, FRESH)).text); }\n\
+      catch (e) { window.__note?.(e, { where: 'kits/headlines.js', why: n + ' is left out of the headlines' }); return null; }\n\
     }));\n\
     return flatten(docs.filter(Boolean));\n\
   }\n\
@@ -133637,16 +133082,12 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
  \n\
  \n\
- \n\
 \n\
+ \n\
  \n\
 \n\
  \n\
@@ -133705,19 +133146,9 @@ window.FabTraffic = {\n\
 \n\
 (() => {\n\
   const DIR = 'inquiries';\n\
-  const OLD_DIR = 'tracker/inquiries';\n\
-  const missing = (e) => /404|Not Found/.test(String(e?.message || e));\n\
 \n\
- \n\
- \n\
-  async function list(gh, opt) {\n\
-    try { return { dir: DIR, entries: await gh.ls(DIR, opt) }; }\n\
-    catch (e) { if (!missing(e)) throw e; return { dir: OLD_DIR, entries: await gh.ls(OLD_DIR, opt) }; }\n\
-  }\n\
-  async function get(gh, id, opt) {\n\
-    try { const path = DIR + '/' + id + '.md'; return { path, text: (await gh.get(path, opt)).text }; }\n\
-    catch (e) { if (!missing(e)) throw e; const path = OLD_DIR + '/' + id + '.md'; return { path, text: (await gh.get(path, opt)).text }; }\n\
-  }\n\
+  const list = async (gh, opt) => ({ dir: DIR, entries: await gh.ls(DIR, opt) });\n\
+  async function get(gh, id, opt) { const path = DIR + '/' + id + '.md'; return { path, text: (await gh.get(path, opt)).text }; }\n\
 \n\
 \n\
 \n\
@@ -133739,7 +133170,7 @@ window.FabTraffic = {\n\
     if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
     const K = window.KeptFiles, key = gh.repo, st = store || window.UserCalls?.shaStore?.(STORE_DB) || null;\n\
 \n\
-    const records = async (dir, entries, text) => {\n\
+    const records = async (entries, text) => {\n\
       const files = (entries || []).filter((e) => e.type === 'blob' && /\\.md$/.test(e.path));\n\
       let have = new Map();\n\
       try { if (st) have = await st.getMany(files.map((f) => f.sha)); } catch {}\n\
@@ -133757,28 +133188,29 @@ window.FabTraffic = {\n\
         try { if (st && fetched.length) await st.putMany(fetched); } catch {}\n\
         try { if (st) await st.keep(new Set(files.map((f) => f.sha))); } catch {}\n\
       }\n\
-      return { dir, records: got, unread, rev: [...files.map((f) => f.path + f.sha), ...unread.map((u) => u.id)].join() };\n\
+      return { dir: DIR, records: got, unread, rev: [...files.map((f) => f.path + f.sha), ...unread.map((u) => u.id)].join() };\n\
     };\n\
     const read = async () => {\n\
-      let dir = DIR, tree = await K.tree(gh, dir);\n\
-      if (!tree.entries) { dir = OLD_DIR; tree = await K.tree(gh, dir); }\n\
+      const tree = await K.tree(gh, DIR);\n\
       if (!tree.entries) throw Object.assign(new Error('GitHub Error 404: ' + gh.repo + ' holds no ' + DIR), { status: 404 });\n\
-      const got = await records(dir, tree.entries, (sha) => K.text(gh, sha));\n\
-      if (dir === DIR) K.keepTree(gh, dir, tree);\n\
+      const got = await records(tree.entries, (sha) => K.text(gh, sha));\n\
+      K.keepTree(gh, DIR, tree);\n\
       return got;\n\
     };\n\
     if (fresh || !all.has(key)) {\n\
  \n\
  \n\
 \n\
+\n\
       let p = null;\n\
       p = (async () => {\n\
-        try { return await K.whole(gh, [DIR], read); } catch (e) { if (all.get(key) === p) all.delete(key); throw e; }\n\
+        let got = null;\n\
+        try { return got = await K.whole(gh, [DIR], read); } finally { if (!got || got.unread.length) if (all.get(key) === p) all.delete(key); }\n\
       })();\n\
       all.set(key, p);\n\
     }\n\
     const now = all.get(key);\n\
-    return kept ? K.first(now, async () => { const was = await K.lastTree(gh, DIR); return was && [await records(DIR, was.entries), was.at]; }, kept) : now;\n\
+    return kept ? K.first(now, async () => { const was = await K.lastTree(gh, DIR); return was && [await records(was.entries), was.at]; }, kept) : now;\n\
   }\n\
   const STATUS = ['seed', 'draft', 'open', 'closed', 'dropped'];\n\
 \n\
@@ -133888,14 +133320,14 @@ window.FabTraffic = {\n\
     const out = [];\n\
     for (const line of String(body || '').split('\\n')) {\n\
       if (/^(?:[-*]|\\d+\\.)\\s+/.test(line)) out.push([line]);\n\
-      else if (out.length && (line.trim() === '' || /^\\s/.test(line))) out.at(-1).push(line);\n\
-      else if (out.length && line.trim()) out.at(-1).push(line);\n\
+      else if (out.length) out.at(-1).push(line);\n\
     }\n\
     return out.map((ls) => { while (ls.length && !ls.at(-1).trim()) ls.pop(); return ls; });\n\
   };\n\
   const head = (line) => String(line).replace(/^(?:[-*]|\\d+\\.)\\s+/, '');\n\
   const DATE = /\\d{4}-\\d{2}-\\d{2}/;\n\
   const TIME = /\\b(\\d{1,2}:\\d{2})Z\\b/;\n\
+  const hhmm = (t) => (t ? t.padStart(5, '0') : '');\n\
 \n\
 \n\
 \n\
@@ -134151,7 +133583,7 @@ window.FabTraffic = {\n\
       if (!by.includes(id)) by.push(id);\n\
     }\n\
     const all = lines.join('\\n');\n\
-    return { qs: Object.keys(answers).map(Number), who, note, by, date: d ? d[1] : '', time: d?.[2] || '',\n\
+    return { qs: Object.keys(answers).map(Number), who, note, by, date: d ? d[1] : '', time: hhmm(d?.[2]),\n\
              intro: general.join('\\n\\n'), body, parts, general, answers, sessions: sessionRefs(all), text: all };\n\
   }\n\
 \n\
@@ -134245,12 +133677,14 @@ window.FabTraffic = {\n\
   function logEntry(lines, labels) {\n\
     const t = joined(lines);\n\
     const m = /^(\\d{4}-\\d{2}-\\d{2})(?:[ T,]+(\\d{1,2}:\\d{2})Z?)?\\s*:?\\s*(.*)$/s.exec(t);\n\
-    const date = m ? m[1] : '', time = m?.[2] || '', body = m ? m[3] : t;\n\
+    const date = m ? m[1] : '', time = hhmm(m?.[2]), body = m ? m[3] : t;\n\
     const nx = /\\bNext:\\s*(.*)$/s.exec(body);\n\
     const next = nx ? nx[1].trim() : '';\n\
     return { date, time, text: nx ? body.slice(0, nx.index).trim() : body, next, same: /^(?:unchanged|as above|the same)\\b/i.test(next),\n\
              actors: next ? actors(next, labels) : [], sessions: sessionRefs(body), prs: prRefs(body), qs: questionRefs(body) };\n\
   }\n\
+\n\
+  const lastNext = (log) => log.findLastIndex((e) => e.next && !e.same);\n\
 \n\
  \n\
   function read(text, o = {}) {\n\
@@ -134278,7 +133712,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
       const pending = calls.length > 0 && /(?:^|[\\s(:;.,*])open(?=[\\s,.;:)*]|$)/i.test(plain(body)) && !/\\b(?:closed|answered|superseded|replaced)\\b/i.test(body);\n\
-      return { date: d ? d[0] : '', time: (TIME.exec(body) || [])[1] || '', text: body, qs: questionRefs(body), calls, pending, sessions: sessionRefs(body) };\n\
+      return { date: d ? d[0] : '', time: hhmm(TIME.exec(body)?.[1]), text: body, qs: questionRefs(body), calls, pending, sessions: sessionRefs(body) };\n\
     });\n\
     const landing = blocks(s.Landing).map((ls) => {\n\
       const body = joined(ls);\n\
@@ -134291,8 +133725,7 @@ window.FabTraffic = {\n\
       return { id, label: m ? plain(m[1]) : '', href: m ? m[2] : '', note: body.replace(/^\\[[^\\]]*\\]\\([^)]*\\)\\s*:?\\s*/, '') };\n\
     });\n\
     const log = blocks(s['Progress log']).map((ls) => logEntry(ls, o.programs || []));\n\
-    let next = null;\n\
-    for (let i = log.length - 1; i >= 0 && !next; i--) if (log[i].next && !log[i].same) next = { ...log[i], at: i, last: log.at(-1)?.date || log[i].date };\n\
+    const at = lastNext(log), next = at < 0 ? null : { ...log[at], at, last: log.at(-1).date || log[at].date };\n\
     const standing = pick(/^Where things stand/);\n\
     return {\n\
       front: k, id: k.id || '', title: k.title || k.id || '', status: k.status || '', goal, intro,\n\
@@ -134444,19 +133877,16 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
+ \n\
 \n\
- \n\
- \n\
+\n\
  \n\
   function thread(name, text, dir = DIR) {\n\
     const r = parse(name, text, dir);\n\
     if (!r || r.status !== 'open') return null;\n\
-    const log = items(sections(text)['Progress log']).at(-1);\n\
-    const entry = log ? log.join(' ') : '';\n\
-    const m = /^(\\d{4}-\\d{2}-\\d{2})(?:[ T](\\d{2}:\\d{2})Z?)?/.exec(entry);\n\
-    const at = m ? m[1] + 'T' + (m[2] || '00:00') + ':00Z' : '';\n\
-    const n = entry.lastIndexOf('Next:');\n\
-    return { id: r.id, title: r.title, program: r.program, at, next: n < 0 ? '' : plain(entry.slice(n + 5).trim()) };\n\
+    const log = blocks(sections(text)['Progress log']).map((ls) => logEntry(ls, [])), last = log.at(-1);\n\
+    return { id: r.id, title: r.title, program: r.program,\n\
+             at: last?.date ? last.date + 'T' + (last.time || '00:00') + ':00Z' : '', next: plain(log[lastNext(log)]?.next).replace(/\\s+/g, ' ') };\n\
   }\n\
 \n\
  \n\
@@ -134487,13 +133917,17 @@ window.FabTraffic = {\n\
       };\n\
     }).sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
   }\n\
-  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, OLD_DIR, list, get, readAll, STATUS, QSTATE, front, sections, parse, order, byAction, acted, statusRank, subject, siblingId, callIds,\n\
+  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, QSTATE, front, sections, parse, order, byAction, acted, statusRank, subject, siblingId, callIds,\n\
     read, addressed, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
 })();\n\
 ",
   "lib/kits/io.js": " \n\
- \n\
- \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
 \n\
 \n\
 \n\
@@ -134501,17 +133935,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -134534,40 +133958,28 @@ window.FabTraffic = {\n\
     setTimeout(() => URL.revokeObjectURL(a.href), 150);\n\
   };\n\
 \n\
-  const pickFile = (accept) => new Promise((resolve, reject) => {\n\
-    const f = Object.assign(document.createElement('input'), { type: 'file', accept });\n\
-    f.onchange = () => f.files[0] ? resolve(f.files[0]) : reject(new Error('No file selected'));\n\
-    f.oncancel = () => reject(new Error('Cancelled'));\n\
-    f.click();\n\
-  });\n\
-\n\
-  const pendingClick = { copy: null, paste: null };\n\
-  const cancelClick = (kind) => {\n\
-    const pending = pendingClick[kind];\n\
+  let pendingClick = null;\n\
+  const cancelClick = () => {\n\
+    const pending = pendingClick;\n\
     if (!pending) return;\n\
-    pendingClick[kind] = null;\n\
+    pendingClick = null;\n\
     pending.controller.abort();\n\
-    if (kind === 'copy') pending.resolve(false);\n\
-    else pending.reject(new DOMException('Paste superseded by a newer request', 'AbortError'));\n\
+    pending.reject(new DOMException('Paste superseded by a newer request', 'AbortError'));\n\
   };\n\
 \n\
-  const afterClick = (kind, run) => new Promise((resolve, reject) => {\n\
+  const afterClick = (run) => new Promise((resolve, reject) => {\n\
     const controller = new AbortController();\n\
     const pending = { controller, resolve, reject };\n\
-    pendingClick[kind] = pending;\n\
+    pendingClick = pending;\n\
     document.addEventListener('click', () => {\n\
-      if (pendingClick[kind] !== pending) return;\n\
-      pendingClick[kind] = null;\n\
+      if (pendingClick !== pending) return;\n\
+      pendingClick = null;\n\
       controller.abort();\n\
  \n\
  \n\
       try { resolve(run()); } catch (err) { reject(err); }\n\
     }, { once: true, signal: controller.signal });\n\
   });\n\
-\n\
-\n\
- \n\
-  const fallbackCopy = (text) => window.copy.legacy(text);\n\
 \n\
  \n\
 \n\
@@ -134604,10 +134016,6 @@ window.FabTraffic = {\n\
   });\n\
 \n\
   const io = {\n\
-    pick: async (accept = '*/*') => (await pickFile(accept)).arrayBuffer(),\n\
-\n\
-    pickText: async (accept = '.txt,.json,.csv') => (await pickFile(accept)).text(),\n\
-\n\
     save: (data, filename = 'download.bin', type = 'application/octet-stream') => {\n\
       const blob = data instanceof Blob ? data : new Blob([data], { type });\n\
       triggerDownload(blob, filename);\n\
@@ -134622,49 +134030,17 @@ window.FabTraffic = {\n\
       const JSZip = await loadZip();\n\
       const zip = new JSZip();\n\
 \n\
-      const resolved = await Promise.all(files.map(async ({ path, data, url }) => ({\n\
-        path,\n\
-        content: data ?? await fetch(url).then(r => r.blob())\n\
-      })));\n\
-      for (const { path, content } of resolved) zip.file(path, content);\n\
-\n\
+      for (const { path, data } of files) zip.file(path, data);\n\
       triggerDownload(await zip.generateAsync({ type: 'blob' }), filename);\n\
     },\n\
 \n\
-    show: (data, type = 'application/pdf') => {\n\
-      const blob = data instanceof Blob ? data : new Blob([data], { type });\n\
-      window.open(URL.createObjectURL(blob), '_blank', 'width=1000,height=800,resizable');\n\
-    },\n\
-\n\
-    copy: async (text) => {\n\
-      cancelClick('copy');\n\
-      if (!document.hasFocus()) {\n\
-        console.log(\"%c🖱️ Click the page document to copy...\", \"color: orange; font-weight: bold;\");\n\
-        return afterClick('copy', () => io.copy(text));\n\
-      }\n\
-\n\
-      if (navigator.clipboard && window.isSecureContext) {\n\
-        try {\n\
-          await navigator.clipboard.writeText(text);\n\
-          console.log(\"%c✅ Copied via Navigator API\", \"color: green; font-weight: bold;\");\n\
-          return true;\n\
-        } catch (err) {}\n\
-      }\n\
-\n\
-      if (fallbackCopy(text)) {\n\
-        console.log(\"%c✅ Copied via Legacy DOM\", \"color: green; font-weight: bold;\");\n\
-        return true;\n\
-      } else {\n\
-        console.error(\"❌ Copy failed.\");\n\
-        return false;\n\
-      }\n\
-    },\n\
+    copy: (text) => window.copy.text(text),\n\
 \n\
     paste: async () => {\n\
-      cancelClick('paste');\n\
+      cancelClick();\n\
       if (!document.hasFocus()) {\n\
         console.log(\"%c🖱️ Click the page document to paste...\", \"color: orange; font-weight: bold;\");\n\
-        return afterClick('paste', () => io.paste());\n\
+        return afterClick(() => io.paste());\n\
       }\n\
 \n\
       if (navigator.clipboard?.readText && window.isSecureContext) {\n\
@@ -134697,7 +134073,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
     pasteItems: async () => {\n\
-      cancelClick('paste');\n\
+      cancelClick();\n\
       if (navigator.clipboard?.read && window.isSecureContext) {\n\
         try {\n\
           const items = await navigator.clipboard.read();\n\
@@ -134758,65 +134134,14 @@ window.FabTraffic = {\n\
 \n\
  \n\
 (function () {\n\
- \n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const el = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (v == null || v === false) continue;\n\
-      if (k === 'text') el.textContent = v;\n\
-      else if (k === 'html') el.innerHTML = v;\n\
-      else if (k === 'class') el.className = v;\n\
-      else if (k.startsWith('on') && typeof v === 'function') {\n\
-        el.addEventListener(k.slice(2).toLowerCase(), v);\n\
-      } else el.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids.flat(Infinity)) {\n\
-      if (k != null && k !== false) el.append(k);\n\
-    }\n\
-    return el;\n\
-  };\n\
-\n\
- \n\
-\n\
-  const esc = (s) => window.esc(s);\n\
-\n\
- \n\
- \n\
- \n\
-  const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
-  if (!window.io && ghRef) ghRef.load('kits/io.js').catch(() => {});\n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
+  const { h } = window;\n\
 \n\
   const fmtBytes = (n) => window.Traffic.fmtBytes(n, '');\n\
 \n\
   const ISO_DATE_RE = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})$/;\n\
 \n\
-  const formatIsoDate = (str) => {\n\
-    if (!ISO_DATE_RE.test(str)) return null;\n\
-    const ms = Date.parse(str);\n\
-    if (isNaN(ms)) return null;\n\
-    const d = new Date(ms);\n\
-    const now = Date.now();\n\
-    const diff = now - ms;\n\
-    let rel = '';\n\
-    if (diff >= 0) {\n\
-      const s = Math.floor(diff / 1000);\n\
-      if (s < 60) rel = 'just now';\n\
-      else if (s < 3600) rel = `${Math.floor(s / 60)}m ago`;\n\
-      else if (s < 86400) rel = `${Math.floor(s / 3600)}h ago`;\n\
-      else rel = `${Math.floor(s / 86400)}d ago`;\n\
-    } else {\n\
-      const s = Math.floor(-diff / 1000);\n\
-      if (s < 60) rel = 'in a few seconds';\n\
-      else if (s < 3600) rel = `in ${Math.floor(s / 60)}m`;\n\
-      else rel = `in ${Math.floor(s / 3600)}h`;\n\
-    }\n\
-    const isoUtc = d.toISOString().replace('.000Z', 'Z').replace('T', ' ');\n\
-    return { rel, full: isoUtc };\n\
-  };\n\
+\n\
+  const agoOf = (s) => (ISO_DATE_RE.test(s) && Date.parse(s) <= Date.now() ? window.GH.ago(s) : '');\n\
 \n\
 \n\
   const JsonProfile = {\n\
@@ -134846,9 +134171,6 @@ window.FabTraffic = {\n\
       };\n\
 \n\
       walk(data, 0);\n\
-\n\
-      const jsonStr = typeof data === 'string' ? data : JSON.stringify(data, null, 2);\n\
-      const byteSize = new Blob([jsonStr]).size;\n\
 \n\
  \n\
       const rootEntries = [];\n\
@@ -134896,7 +134218,6 @@ window.FabTraffic = {\n\
       }\n\
 \n\
       return {\n\
-        byteSize,\n\
         nodeCount,\n\
         maxDepth,\n\
         typeCounts,\n\
@@ -134919,25 +134240,9 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
   const JsonExplorer = {\n\
     mount(container, options = {}) {\n\
       let rawData = options.data;\n\
@@ -134961,7 +134266,9 @@ window.FabTraffic = {\n\
       let searchTimer = 0;\n\
 \n\
  \n\
-      const openKeys = new Set();\n\
+\n\
+ \n\
+      const openKeys = new Set(), shutKeys = new Set();\n\
 \n\
 \n\
 \n\
@@ -134997,13 +134304,6 @@ window.FabTraffic = {\n\
           cur = cur[seg];\n\
         }\n\
         return cur;\n\
-      };\n\
-      const pathToProp = (path) => {\n\
-        if (!path.length) return 'root';\n\
-        return path.map((seg, i) => {\n\
-          if (typeof seg === 'number' || /^\\d+$/.test(seg)) return `[${seg}]`;\n\
-          return i === 0 ? seg : `.${seg}`;\n\
-        }).join('');\n\
       };\n\
       const isColl = (v) => v !== null && typeof v === 'object';\n\
       const entriesOf = (v) => (Array.isArray(v) ? v.map((x, i) => [i, x]) : Object.entries(v));\n\
@@ -135071,6 +134371,7 @@ window.FabTraffic = {\n\
 \n\
       const collapseBtn = iconBtn('ph-arrows-in-line-vertical', 'Collapse to the top level', () => {\n\
         openKeys.clear();\n\
+        shutKeys.clear();\n\
         shownCount.clear();\n\
         render();\n\
       });\n\
@@ -135078,27 +134379,22 @@ window.FabTraffic = {\n\
         const rows = getChunkData(focusedPath);\n\
         const title = name + (focusedPath.length ? ` › ${focusedPath.join(' › ')}` : '');\n\
         try {\n\
-          if (!window.recordDeck && window.gh?.load) await window.gh.load('kits/record-deck.js');\n\
-          window.recordDeck?.open?.({ rows, title });\n\
-        } catch (e) { console.warn(e); }\n\
+          if (!window.swipeDeck) await window.gh.load('kits/swipe-deck.js');\n\
+          if (!window.recordDeck) await window.gh.load('kits/record-deck.js');\n\
+          window.recordDeck.open({ rows, title });\n\
+        } catch (e) { flash(cardsBtn, false); window.__note?.(e, { where: 'kits/json-explorer.js', why: 'The records did not open as cards' }); }\n\
       });\n\
-      const flash = (btn, icon) => {\n\
-        const i = btn.querySelector('i');\n\
-        i.className = 'ph ph-check text-base text-success';\n\
-        setTimeout(() => { i.className = `ph ${icon} text-base`; }, 1200);\n\
+\n\
+      const flash = (btn, ok) => {\n\
+        const i = btn.querySelector('i'), was = i.dataset.icon ??= i.className;\n\
+        i.className = was.replace(/ph-\\S+/, ok ? 'ph-check' : 'ph-x') + (ok ? ' text-success' : ' text-error');\n\
+        setTimeout(() => { i.className = was; }, 1200);\n\
       };\n\
-      const copyBtn = iconBtn('ph-copy', 'Copy as JSON', async () => {\n\
-        await copyText(JSON.stringify(getChunkData(focusedPath), null, 2));\n\
-        flash(copyBtn, 'ph-copy');\n\
-      });\n\
-      const downloadBtn = iconBtn('ph-download-simple', `Download ${name}`, () => {\n\
-        const blob = new Blob([JSON.stringify(rawData, null, 2)], { type: 'application/json' });\n\
-        const url = URL.createObjectURL(blob);\n\
-        const a = document.createElement('a');\n\
-        a.href = url;\n\
-        a.download = name;\n\
-        a.click();\n\
-        URL.revokeObjectURL(url);\n\
+      const copyBtn = iconBtn('ph-copy', 'Copy as JSON', async () =>\n\
+        flash(copyBtn, await window.copy.text(JSON.stringify(getChunkData(focusedPath), null, 2))));\n\
+      const downloadBtn = iconBtn('ph-download-simple', `Download ${name}`, async () => {\n\
+        if (!window.io) await window.gh.load('kits/io.js');\n\
+        window.io.saveJson(rawData, name);\n\
       });\n\
       const tools = h('div', { class: 'order-2 ml-auto flex shrink-0 items-center sm:order-3 sm:ml-0' },\n\
         collapseBtn, cardsBtn, copyBtn, downloadBtn);\n\
@@ -135126,10 +134422,7 @@ window.FabTraffic = {\n\
           onClick: async () => {\n\
             const text = get();\n\
             if (text == null) return;\n\
-            const ok = await copyText(text);\n\
-            const i = b.querySelector('i');\n\
-            i.className = ok ? 'ph ph-check text-sm text-success' : 'ph ph-x text-sm text-error';\n\
-            setTimeout(() => { i.className = 'ph ph-copy text-sm'; }, 1200);\n\
+            flash(b, await window.copy.text(text));\n\
           },\n\
         }, h('i', { class: 'ph ph-copy text-sm' }));\n\
         return b;\n\
@@ -135203,7 +134496,7 @@ window.FabTraffic = {\n\
       };\n\
       if (docked) {\n\
         if (window.dragSplitter) queueMicrotask(attachSplit);\n\
-        else if (ghRef) ghRef.load('kits/drag-splitter.js').then(attachSplit).catch(() => {});\n\
+        else window.gh?.load('kits/drag-splitter.js').then(attachSplit).catch(() => {});\n\
       }\n\
       const frame = h('div', { class: 'flex min-h-0 min-w-0 flex-1 flex-col' }, body, handle, footer);\n\
 \n\
@@ -135217,6 +134510,7 @@ window.FabTraffic = {\n\
         searchQuery = (query || '').trim().toLowerCase();\n\
         searchMatches.clear();\n\
         searchAncestors.clear();\n\
+        shutKeys.clear();\n\
         if (searchQuery) {\n\
           const base = focusedPath.length;\n\
           const scan = (val, path) => {\n\
@@ -135224,8 +134518,8 @@ window.FabTraffic = {\n\
             let hit = key.toLowerCase().includes(searchQuery);\n\
             if (!hit && !isColl(val) && val !== null) hit = String(val).toLowerCase().includes(searchQuery);\n\
             if (hit && path.length > base) {\n\
-              searchMatches.add(pathToProp(path));\n\
-              for (let i = base; i < path.length; i++) searchAncestors.add(pathToProp(path.slice(0, i)));\n\
+              searchMatches.add(copyPathOf(path));\n\
+              for (let i = base; i < path.length; i++) searchAncestors.add(copyPathOf(path.slice(0, i)));\n\
             }\n\
             if (isColl(val)) for (const [k, v] of entriesOf(val)) scan(v, [...path, k]);\n\
           };\n\
@@ -135235,8 +134529,8 @@ window.FabTraffic = {\n\
         render();\n\
       };\n\
       const isOpen = (path) => {\n\
-        const pk = pathToProp(path);\n\
-        return openKeys.has(pk) || (!!searchQuery && searchAncestors.has(pk));\n\
+        const pk = copyPathOf(path);\n\
+        return openKeys.has(pk) || (!!searchQuery && searchAncestors.has(pk) && !shutKeys.has(pk));\n\
       };\n\
 \n\
 \n\
@@ -135250,11 +134544,8 @@ window.FabTraffic = {\n\
             onClick: (e) => e.stopPropagation(),\n\
           }, s);\n\
         }\n\
-        const date = formatIsoDate(s);\n\
-        if (date) {\n\
-          return h('span', { class: 'min-w-0 flex-1' }, s,\n\
-            h('span', { class: 'ml-2 font-sans text-xs text-base-content/45' }, date.rel));\n\
-        }\n\
+        const ago = agoOf(s);\n\
+        if (ago) return h('span', { class: 'min-w-0 flex-1' }, s, h('span', { class: 'ml-2 font-sans text-xs text-base-content/45' }, ago));\n\
  \n\
 \n\
         const long = s.length > 140 || s.includes('\\n');\n\
@@ -135336,10 +134627,10 @@ window.FabTraffic = {\n\
         if (typeof v === 'string' && /^https?:\\/\\/\\S+$/i.test(v)) {\n\
           return h('a', { href: v, target: '_blank', rel: 'noopener', class: 'link block px-2.5 py-1.5 text-sm [overflow-wrap:anywhere]' }, v);\n\
         }\n\
-        const date = typeof v === 'string' ? formatIsoDate(v) : null;\n\
+        const ago = typeof v === 'string' && agoOf(v);\n\
         return h('div', { class: 'whitespace-pre-wrap px-2.5 py-1.5 [overflow-wrap:anywhere] text-sm leading-6' + (typeof v === 'string' ? '' : ' tabular-nums') },\n\
           v === null ? 'null' : String(v),\n\
-          date ? h('span', { class: 'ml-2 text-xs text-base-content/45' }, date.rel) : null);\n\
+          ago && h('span', { class: 'ml-2 text-xs text-base-content/45' }, ago));\n\
       };\n\
  \n\
       const panelTarget = () => selected\n\
@@ -135348,11 +134639,11 @@ window.FabTraffic = {\n\
  \n\
 \n\
       const JSON_CAP = 200000;\n\
-      const jsonView = (v) => {\n\
+      const jsonView = (v, cls = 'whitespace-pre-wrap px-2.5 py-1.5 [overflow-wrap:anywhere]') => {\n\
         const text = JSON.stringify(v, null, 2);\n\
         const cut = text.length > JSON_CAP;\n\
         return h('div', {},\n\
-          h('pre', { class: 'whitespace-pre-wrap px-2.5 py-1.5 [overflow-wrap:anywhere] font-mono text-xs leading-5' }, cut ? text.slice(0, JSON_CAP) : text),\n\
+          h('pre', { class: cls + ' font-mono text-xs leading-5' }, cut ? text.slice(0, JSON_CAP) : text),\n\
           cut ? h('div', { class: 'px-2.5 pb-1.5 text-xs text-base-content/50' }, `The first ${fmtBytes(JSON_CAP)} of ${fmtBytes(text.length)}`) : null);\n\
       };\n\
       const syncFooter = () => {\n\
@@ -135404,14 +134695,14 @@ window.FabTraffic = {\n\
         return !!(sel && !sel.isCollapsed && rowEl.contains(sel.anchorNode));\n\
       };\n\
 \n\
-      let budget = 0;\n\
+      let rowCount = 0;\n\
  \n\
  \n\
  \n\
       const KEY_CAP = 20;\n\
       const keyWidth = (keys) => Math.min(KEY_CAP, Math.max(0, ...keys.map(k => String(k).length)));\n\
       const row = (key, val, path, depth, kw = 0) => {\n\
-        const pk = pathToProp(path);\n\
+        const pk = copyPathOf(path);\n\
         const coll = isColl(val);\n\
         const n = coll ? countOf(val) : 0;\n\
         const open = coll && n > 0 && isOpen(path);\n\
@@ -135458,7 +134749,8 @@ window.FabTraffic = {\n\
           el.setAttribute('tabindex', '0');\n\
           el.setAttribute('aria-expanded', open ? 'true' : 'false');\n\
           const toggle = () => {\n\
-            if (openKeys.has(pk)) openKeys.delete(pk); else openKeys.add(pk);\n\
+            openKeys.delete(pk); shutKeys.delete(pk);\n\
+            (open ? shutKeys : openKeys).add(pk);\n\
             selected = { path, pk, val };\n\
             render();\n\
           };\n\
@@ -135473,38 +134765,35 @@ window.FabTraffic = {\n\
         class: 'py-1 font-sans text-sm text-base-content/50',\n\
         style: `padding-left:${0.5 + depth * INDENT + 1.25}rem`,\n\
       }, text);\n\
-      const addChildren = (into, val, path, depth) => {\n\
+      const more = (limit, n, key, style) => h('button', {\n\
+        type: 'button', class: 'btn btn-ghost btn-xs my-0.5 font-sans font-normal text-base-content/60', style,\n\
+        onClick: () => { shownCount.set(key, limit + PAGE); render(); },\n\
+      }, `Show ${Math.min(PAGE, n - limit)} more of ${n.toLocaleString()}`);\n\
+ \n\
+ \n\
+      const addChildren = (into, val, path, depth, whole = false) => {\n\
         const all = entriesOf(val);\n\
-        const pk = pathToProp(path);\n\
+        const pk = copyPathOf(path);\n\
         const limit = searchQuery ? all.length : (shownCount.get(pk) || PAGE);\n\
         const kw = keyWidth(all.slice(0, limit).map(([k]) => k));\n\
         for (const [k, v] of all.slice(0, limit)) {\n\
-          if (budget >= ROW_CAP) return;\n\
           const p = [...path, k];\n\
-          const ck = pathToProp(p);\n\
-          if (searchQuery && !searchMatches.has(ck) && !searchAncestors.has(ck)) continue;\n\
-          budget++;\n\
-          into.append(row(k, v, p, depth, kw));\n\
-          if (isColl(v) && countOf(v) && isOpen(p)) addChildren(into, v, p, depth + 1);\n\
+          const ck = copyPathOf(p);\n\
+          if (searchQuery && !whole && !searchMatches.has(ck) && !searchAncestors.has(ck)) continue;\n\
+          if (++rowCount <= ROW_CAP) into.append(row(k, v, p, depth, kw));\n\
+          if (isColl(v) && countOf(v) && isOpen(p)) addChildren(into, v, p, depth + 1, whole || (searchMatches.has(ck) && openKeys.has(ck)));\n\
         }\n\
-        if (all.length > limit) {\n\
-          into.append(h('button', {\n\
-            type: 'button',\n\
-            class: 'btn btn-ghost btn-xs my-0.5 font-sans font-normal text-base-content/60',\n\
-            style: `margin-left:${0.5 + depth * INDENT + 1.25}rem`,\n\
-            onClick: () => { shownCount.set(pk, limit + PAGE); render(); },\n\
-          }, `Show ${Math.min(PAGE, all.length - limit)} more of ${all.length.toLocaleString()}`));\n\
-        }\n\
+        if (all.length > limit && rowCount <= ROW_CAP) into.append(more(limit, all.length, pk, `margin-left:${0.5 + depth * INDENT + 1.25}rem`));\n\
       };\n\
       const renderTree = () => {\n\
         const data = getChunkData(focusedPath);\n\
-        if (data === undefined) { body.append(quiet(`Nothing at ${pathToProp(focusedPath)}`)); return; }\n\
+        if (data === undefined) { body.append(quiet(`Nothing at ${copyPathOf(focusedPath)}`)); return; }\n\
         const list = h('div', { class: 'min-w-0 py-1 text-sm leading-5 select-text' });\n\
-        budget = 0;\n\
+        rowCount = 0;\n\
         if (isColl(data)) addChildren(list, data, focusedPath, 0);\n\
         else list.append(row(null, data, focusedPath, 0));\n\
         if (!list.childNodes.length) list.append(quiet(searchQuery ? 'No matches' : describe(data)));\n\
-        if (budget >= ROW_CAP) list.append(quiet(`The first ${ROW_CAP.toLocaleString()} rows`));\n\
+        if (rowCount > ROW_CAP) list.append(quiet(`The first ${ROW_CAP.toLocaleString()} of ${rowCount.toLocaleString()} rows`));\n\
         body.append(list);\n\
       };\n\
 \n\
@@ -135525,7 +134814,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
         if (wrapped && !p.collections.some(c => c.isRecordArray)) {\n\
-          wrap.append(h('pre', { class: 'whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-xs leading-5' }, JSON.stringify(val, null, 2)));\n\
+          wrap.append(jsonView(val, 'whitespace-pre-wrap [overflow-wrap:anywhere]'));\n\
         }\n\
         if (p.rootEntries.length && !wrapped) {\n\
           const tbody = h('tbody', {});\n\
@@ -135543,7 +134832,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-          const n = p.collections.length;\n\
           wrap.append(h('div', { class: 'flex flex-col gap-1' },\n\
             label('Fields'),\n\
             h('table', { class: 'table table-sm' },\n\
@@ -135552,10 +134840,10 @@ window.FabTraffic = {\n\
                 h('th', { class: 'text-right' }, 'Items'), h('th', { class: 'text-right' }, 'Size'))),\n\
               tbody,\n\
               h('tfoot', { 'data-schema-total': '' }, h('tr', { class: 'font-normal text-base-content/55' },\n\
-                h('td', { title: `${n} ${n === 1 ? 'collection' : 'collections'} at any depth` }, 'All'),\n\
+                h('td', {}, 'All'),\n\
                 h('td', { class: 'font-mono' }, `depth ${p.maxDepth}`),\n\
                 h('td', { class: 'text-right tabular-nums' }, `${p.nodeCount.toLocaleString()} nodes`),\n\
-                h('td', { class: 'text-right tabular-nums' }, fmtBytes(p.byteSize)))))));\n\
+                h('td', { class: 'text-right tabular-nums' }, fmtBytes(bytesOf(val))))))));\n\
         }\n\
 \n\
         const recordArrays = p.collections.filter(c => c.isRecordArray);\n\
@@ -135600,19 +134888,21 @@ window.FabTraffic = {\n\
         const colSet = new Set();\n\
         for (const r of data) if (isColl(r)) for (const k in r) colSet.add(k);\n\
         const cols = [...colSet];\n\
+        const cellText = (v) => (v === undefined ? '' : isColl(v) ? JSON.stringify(v) : String(v));\n\
         const shown = searchQuery\n\
-          ? data.filter(r => isColl(r) && cols.some(c => String(r[c] ?? '').toLowerCase().includes(searchQuery)))\n\
+          ? data.filter(r => isColl(r) && cols.some(c => cellText(r[c]).toLowerCase().includes(searchQuery)))\n\
           : data;\n\
+        const limit = shownCount.get('(table)') || PAGE;\n\
         const tbody = h('tbody', {});\n\
         if (!shown.length) {\n\
           tbody.append(h('tr', {}, h('td', { colspan: cols.length + 1, class: 'py-6 text-center text-base-content/50' }, 'No matches')));\n\
         }\n\
-        shown.forEach((r, i) => {\n\
+        shown.slice(0, limit).forEach((r, i) => {\n\
           tbody.append(h('tr', { class: 'hover:bg-base-200/40' },\n\
             h('td', { class: 'text-right tabular-nums text-base-content/40' }, String(i + 1)),\n\
             ...cols.map(c => {\n\
               const v = (r || {})[c];\n\
-              const text = v === undefined ? '' : isColl(v) ? JSON.stringify(v) : String(v);\n\
+              const text = cellText(v);\n\
               return h('td', {\n\
                 class: 'max-w-xs truncate font-mono ' + (v === null || isColl(v) ? 'text-base-content/50' : ''),\n\
                 'data-title-tip': text,\n\
@@ -135624,15 +134914,13 @@ window.FabTraffic = {\n\
             h('thead', {}, h('tr', { class: 'bg-base-100 text-base-content/55' },\n\
               h('th', { class: 'w-10' }, '#'),\n\
               ...cols.map(c => h('th', { class: 'font-mono font-medium' }, c)))),\n\
-            tbody)));\n\
+            tbody),\n\
+          shown.length > limit && more(limit, shown.length, '(table)')));\n\
       };\n\
 \n\
 \n\
       const renderRaw = () => {\n\
-        body.append(h('pre', {\n\
-          class: 'px-3 py-2 font-mono text-xs leading-5 select-text',\n\
-          text: JSON.stringify(getChunkData(focusedPath), null, 2),\n\
-        }));\n\
+        body.append(jsonView(getChunkData(focusedPath), 'px-3 py-2 select-text'));\n\
       };\n\
 \n\
 \n\
@@ -135719,12 +135007,13 @@ window.FabTraffic = {\n\
         if (typeof options.onView === 'function') options.onView(currentView);\n\
       };\n\
       const focusChunk = (path) => {\n\
+        const matched = searchMatches.has(copyPathOf(path || []));\n\
         focusedPath = Array.isArray(path) ? path : [];\n\
         if (selected && !focusedPath.every((seg, i) => selected.path[i] === seg)) selected = null;\n\
         openKeys.clear();\n\
         shownCount.clear();\n\
  \n\
-        if (searchQuery) updateSearch(searchQuery); else render();\n\
+        if (searchQuery) updateSearch(matched ? '' : searchQuery); else render();\n\
         body.scrollTop = 0;\n\
       };\n\
 \n\
@@ -135737,7 +135026,7 @@ window.FabTraffic = {\n\
         updateSearch,\n\
  \n\
  \n\
-        copy: () => copyText(JSON.stringify(getChunkData(focusedPath), null, 2)),\n\
+        copy: () => window.copy.text(JSON.stringify(getChunkData(focusedPath), null, 2)),\n\
         destroy: () => {\n\
           clearTimeout(searchTimer);\n\
           root.remove();\n\
@@ -135961,8 +135250,12 @@ window.FabTraffic = {\n\
         shown.set(p, { sha, at: asked }); changed.push(p);\n\
         got.set(keyOf(p), { sha, at: asked, text });\n\
       };\n\
-      const alone = (p) => attempt([p], async () => {\n\
-        const f = await gh.bytes(p, how), text = textOf(f.bytes, f.size);\n\
+ \n\
+\n\
+      const alone = (ref, dir, p) => attempt([p], async () => {\n\
+        const f = await window.GH.found(gh.bytes(p, how));\n\
+        if (!f) return folder(ref, dir, [p]);\n\
+        const text = textOf(f.bytes, f.size);\n\
         await kept;\n\
         await give(new Map([[p, text]]), { at: asked, kept: false });\n\
         drew(p, f.sha, text);\n\
@@ -135992,7 +135285,7 @@ window.FabTraffic = {\n\
         const ref = gh.readRef(p), dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '', k = ref + ':' + dir;\n\
         (folders.get(k) || folders.set(k, { ref, dir, ps: [] }).get(k)).ps.push(p);\n\
       }\n\
-      await Promise.all([...folders.values()].map(({ ref, dir, ps }) => ps.some(held) ? folder(ref, dir, ps) : Promise.all(ps.map(alone))));\n\
+      await Promise.all([...folders.values()].map(({ ref, dir, ps }) => ps.some(held) ? folder(ref, dir, ps) : Promise.all(ps.map((p) => alone(ref, dir, p)))));\n\
       await kept;\n\
  \n\
       if (mine === era && got.size) keep(me, got).catch(unkept);\n\
@@ -136027,17 +135320,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -136049,33 +135331,11 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
 \n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -136085,9 +135345,9 @@ window.FabTraffic = {\n\
 (() => {\n\
 \n\
 \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
  \n\
 \n\
@@ -136098,21 +135358,11 @@ window.FabTraffic = {\n\
   const DWELL = 4000;\n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
+\n\
+ \n\
 \n\
   const MARK = ['bg-warning/30'];\n\
   const MARK_REST = ['bg-warning/10'];\n\
@@ -136122,7 +135372,18 @@ window.FabTraffic = {\n\
  \n\
   const FADE = ['transition-colors', 'duration-1000', 'ease-out'];\n\
 \n\
-  const timers = new WeakMap();\n\
+ \n\
+ \n\
+ \n\
+  const marks = new Map();\n\
+  function unmark(el) {\n\
+    const m = marks.get(el);\n\
+    if (!m) return;\n\
+    clearTimeout(m.timer);\n\
+    marks.delete(el);\n\
+    el.classList.remove(...m.on);\n\
+    el.classList.add(...m.had);\n\
+  }\n\
 \n\
  \n\
 \n\
@@ -136171,11 +135432,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
   function clear(root) {\n\
-    const sel = [...MARK, ...MARK_REST].map(c => '.' + c.replace('/', '\\\\/')).join(',');\n\
-    for (const el of (root || document).querySelectorAll(sel)) {\n\
-      clearTimeout(timers.get(el));\n\
-      el.classList.remove(...MARK, ...MARK_REST);\n\
-    }\n\
+    for (const el of [...marks.keys()]) if (!root || root.contains(el)) unmark(el);\n\
     if (landed && (!root || root.contains(landed.el))) landed = null;\n\
   }\n\
 \n\
@@ -136250,14 +135507,9 @@ window.FabTraffic = {\n\
           };\n\
           let asked = target();\n\
           box.scrollTo({ top: asked, behavior });\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
+\n\
 \n\
 \n\
 \n\
@@ -136279,35 +135531,23 @@ window.FabTraffic = {\n\
     if (o.tint === false) return true;\n\
 \n\
 \n\
-\n\
  \n\
+    unmark(el);\n\
     const on = o.current === false ? MARK_REST : MARK;\n\
-    clearTimeout(timers.get(el));\n\
-    el.classList.remove(...MARK, ...MARK_REST);\n\
+    const had = [...MARK, ...MARK_REST].filter(c => el.classList.contains(c));\n\
+    el.classList.remove(...had);\n\
     el.classList.add(...FADE, ...on);\n\
-    timers.set(el, setTimeout(() => el.classList.remove(...on), o.dwell ?? DWELL));\n\
+    marks.set(el, { on, had, timer: setTimeout(() => unmark(el), o.dwell ?? DWELL) });\n\
     return true;\n\
   }\n\
 \n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
 \n\
-\n\
-\n\
-\n\
+ \n\
   const OVERLAY = 'position:absolute;pointer-events:none;border-radius:2px;mix-blend-mode:multiply;';\n\
-\n\
- \n\
- \n\
- \n\
-\n\
   const tint = (pct) => `color-mix(in oklab, var(--color-warning) ${pct}%, transparent)`;\n\
   const FLOW = { current: 30, rest: 10 };\n\
   const PAGE = { current: 45, rest: 25 };\n\
@@ -136319,23 +135559,10 @@ window.FabTraffic = {\n\
   "lib/kits/last-write.js": "\n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -136343,8 +135570,8 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
- \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -136397,12 +135624,11 @@ window.FabTraffic = {\n\
  \n\
     text(sha) { for (const own of by.values()) if (own.sha === sha && own.text != null) return own.text; return null; },\n\
 \n\
- \n\
- \n\
 \n\
-    note(repo, path, doc, sha, stampField = 'generatedAt') {\n\
+ \n\
+    note(repo, path, doc, sha) {\n\
       const k = KEY(repo, path);\n\
-      by.set(k, { ...by.get(k), doc, sha, stamp: doc?.[stampField] || '' });\n\
+      by.set(k, { ...by.get(k), doc, sha });\n\
       return this;\n\
     },\n\
 \n\
@@ -136411,23 +135637,13 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-    reconcile(repo, path, read, opts = {}) {\n\
-      const mine = by.get(KEY(repo, path));\n\
-      if (!mine?.doc) return read;\n\
-      const stamp = opts.stampField || 'generatedAt';\n\
-      const theirs = read?.doc?.[stamp] || '';\n\
-      if (read && theirs && mine.stamp && theirs >= mine.stamp) return read;\n\
-\n\
-\n\
-      if (read && !mine.stamp) return read;\n\
-      return { doc: mine.doc, sha: mine.sha, ours: true };\n\
+    reconcile(repo, path, read) {\n\
+      const own = by.get(KEY(repo, path));\n\
+      const behind = own?.doc && (!read || lags(own, read.sha) || read.doc?.generatedAt < own.doc.generatedAt);\n\
+      return behind ? { doc: own.doc, sha: own.sha, ours: true } : read;\n\
     },\n\
 \n\
 \n\
- \n\
 \n\
     forget(repo, path, ref) { by.delete(KEY(repo, path, ref)); return this; },\n\
   };\n\
@@ -136488,12 +135704,11 @@ window.FabTraffic = {\n\
     const href = reading?.opens && /^[/h]/.test(reading.opens) ? reading.opens.replace(/ \\(in the build it names\\)$/, '') : '';\n\
     return urlOf(href ? new URL(href, 'https://x.invalid').href : '') || urlOf(uri);\n\
   }\n\
- \n\
 \n\
-  const VIEW_KEYS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
+ \n\
   function viewKey(u) {\n\
     const v = u?.searchParams.get('view') || '';\n\
-    return VIEW_KEYS[v] || v;\n\
+    return window.LinkRoute.viewKey(v);\n\
   }\n\
  \n\
 \n\
@@ -136563,7 +135778,9 @@ window.FabTraffic = {\n\
       return { ...out, title: id || 'Session', sub: /^session_/.test(id) ? 'claude.ai' : 'session record' };\n\
     }\n\
     if (raw && /^https?:$/.test(raw.protocol)) {\n\
-      const path = decodeURIComponent(raw.pathname).replace(/\\/$/, '');\n\
+      let path = raw.pathname;\n\
+      try { path = decodeURIComponent(path); } catch (e) {   }\n\
+      path = path.replace(/\\/$/, '');\n\
       return { ...out, noun: 'Web page', icon: 'ph-globe', img: raw.origin + '/favicon.ico', title: raw.host.replace(/^www\\./, ''), sub: clip(path, 80) };\n\
     }\n\
     return { ...out, noun: 'Text', icon: 'ph-text-aa', title: clip(uri, 80) };\n\
@@ -136632,39 +135849,48 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-  async function resolve(uri, reading, env = {}) {\n\
+ \n\
+  const resolve = (uri, reading, env = {}) => {\n\
+    const run = () => read(uri, reading, env);\n\
+    return window.__job ? window.__job('dropped link', { cause: 'drop' }, run) : run();\n\
+  };\n\
+  async function read(uri, reading, env) {\n\
     const r = reading || { kind: 'other' }, k = r.kind || 'other';\n\
     const base = sketch(uri, r, env), raw = urlOf(uri);\n\
     const hub = env.hub || HUB, registry = env.registry || REGISTRY;\n\
-    const safe = async (fn, fallback) => { try { return (await fn()) ?? fallback; } catch (e) { return fallback; } };\n\
+    const missed = (e, why) => { window.__note?.(e, { where: 'kits/link-referent.js', why }); };\n\
+    const safe = async (fn) => {\n\
+      try { return await fn(); }\n\
+      catch (e) { missed(e, 'the card shows only what the address says'); return { ...base, state: { label: 'Not read', tone: 'warning' } }; }\n\
+    };\n\
     if (k === 'app address' || k === 'page') {\n\
       const u = appUrl(r, uri), key = viewKey(u), look = lookIdOf(raw) || lookIdOf(u), rec = recordOf(raw) || recordOf(u);\n\
-      const rows = await safe(() => env.routes?.(), []) || [];\n\
+      const rows = await Promise.resolve().then(() => env.routes?.()).catch(e => missed(e, 'the view is named by its key')) || [];\n\
       const row = key ? rows.find(x => x.key === key) : null;\n\
       if (row && base.chips[0] && base.noun !== 'View') base.chips[0] = { ...base.chips[0], label: row.label + ' view' };\n\
-      if (look && env.look) return safe(async () => fromLook(await env.look(look), base), base);\n\
+      if (look && env.look) return safe(async () => fromLook(await env.look(look), base));\n\
       if (rec?.kind === 'inquiry') {\n\
         const gh = env.gh?.(registry, 'main');\n\
-        return gh ? safe(async () => fromInquiry((await gh.get('inquiries/' + rec.id + '.md')).text, base), base) : base;\n\
+        return gh ? safe(async () => fromInquiry((await gh.get('inquiries/' + rec.id + '.md')).text, base)) : base;\n\
       }\n\
       if (rec?.kind === 'call') {\n\
         const gh = env.gh?.(registry, 'main');\n\
-        const read = async (p) => JSON.parse((await gh.get(p)).text);\n\
-        return gh ? safe(async () => fromCall(await read('user-calls/' + rec.id + '.json').catch(() => read('user-calls/closed/' + rec.id + '.json')), base), base) : base;\n\
+        const json = async (p) => JSON.parse((await gh.get(p)).text);\n\
+        return gh ? safe(async () => fromCall(await json('user-calls/' + rec.id + '.json').catch(() => json('user-calls/closed/' + rec.id + '.json')), base)) : base;\n\
       }\n\
       return fromView(row, base);\n\
     }\n\
     if (k === 'pull request' && r.repo && r.pr) {\n\
       const gh = env.gh?.(r.repo);\n\
-      return gh ? safe(async () => fromPull(await gh.req('pulls/' + r.pr), base), base) : base;\n\
+      return gh ? safe(async () => fromPull(await gh.req('pulls/' + r.pr), base)) : base;\n\
     }\n\
     if (k === 'repository file' && r.repo && r.path && !/\\.(png|jpe?g|gif|webp|pdf|zip|ico|woff2?)$/i.test(r.path)) {\n\
       const gh = env.gh?.(r.repo, r.ref || undefined);\n\
-      return gh ? safe(async () => fromFile(r.path, (await gh.get(r.path)).text, base), base) : base;\n\
+      return gh ? safe(async () => fromFile(r.path, (await gh.get(r.path)).text, base)) : base;\n\
     }\n\
     if (k === 'repository' && r.repo && !r.path) {\n\
       const gh = env.gh?.(r.repo);\n\
-      return gh ? safe(async () => fromRepo(await gh.req('/repos/' + r.repo), base), base) : base;\n\
+      return gh ? safe(async () => fromRepo(await gh.req('/repos/' + r.repo), base)) : base;\n\
     }\n\
     return base;\n\
   }\n\
@@ -136692,7 +135918,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -136721,20 +135947,19 @@ window.FabTraffic = {\n\
 (() => {\n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
+ \n\
   const RULES = [\n\
-    { id: 'document', gesture: 'both', label: 'App link: repository document' },\n\
-    { id: 'app-address', gesture: 'both', label: 'App link: app address' },\n\
-    { id: 'repo-page', gesture: 'both', label: 'App link: Web Tools page' },\n\
-    { id: 'toss-link', gesture: 'both', label: 'App link: toss link' },\n\
-    { id: 'repo-address', gesture: 'both', label: 'App link: repo address' },\n\
-    { id: 'github', gesture: 'both', label: 'App link: GitHub URL' },\n\
-    { id: 'session', gesture: 'both', label: 'App link: Claude session' },\n\
-    { id: 'branch', gesture: 'both', label: 'App link: branch address' },\n\
-    { id: 'short-id', gesture: 'both', label: 'App link: bare short id' },\n\
+    { id: 'document', label: 'App link: repository document' },\n\
+    { id: 'app-address', label: 'App link: app address' },\n\
+    { id: 'repo-page', label: 'App link: Web Tools page' },\n\
+    { id: 'toss-link', label: 'App link: toss link' },\n\
+    { id: 'repo-address', label: 'App link: repo address' },\n\
+    { id: 'github', label: 'App link: GitHub URL' },\n\
+    { id: 'session', label: 'App link: Claude session' },\n\
+    { id: 'branch', label: 'App link: branch address' },\n\
+    { id: 'short-id', label: 'App link: bare short id' },\n\
   ];\n\
 \n\
  \n\
@@ -136881,6 +136106,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
   const OWNER = 'mehrlander';\n\
+  const ours = (repo, ctx) => repo.split('/')[0] === OWNER || (ctx.estate || []).includes(repo);\n\
 \n\
  \n\
 \n\
@@ -136912,7 +136138,7 @@ window.FabTraffic = {\n\
     const segs = u.pathname.split('/').filter(Boolean);\n\
     if (segs.length < 2) return null;\n\
     const repo = segs[0] + '/' + segs[1];\n\
-    if (segs[0] !== OWNER && !(ctx.estate || []).includes(repo)) return null;\n\
+    if (!ours(repo, ctx)) return null;\n\
     const appHref = (q, frag = '') => {\n\
       const search = '?' + bare(new URLSearchParams(q));\n\
       return { kind: 'app', href: dirs(loc).appDir + search + (frag ? '#' + frag : ''), here: pin(search) === pin(loc.search) };\n\
@@ -137123,12 +136349,15 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
+ \n\
 \n\
-  function branch(text) {\n\
+ \n\
+  function branch(text, ctx = null) {\n\
     const s = String(text || '').trim();\n\
     if (!s || /[\\r\\n]/.test(s)) return null;\n\
     const gm = s.match(/^https?:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/tree\\/(.+)$/i);\n\
-    if (gm) return { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
+    if (gm) return ctx && !ours(gm[1], ctx) ? null\n\
+      : { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
     const em = s.match(/^([\\w.-]+(?:\\/[\\w.-]+)?)@([^:]+)$/);\n\
     if (em) {\n\
       const name = em[2].replace(/[?#].*$/, '').replace(/\\/$/, '');\n\
@@ -137164,11 +136393,10 @@ window.FabTraffic = {\n\
       'repo-address': () => repoAddress(text),\n\
       'github': () => u ? github(u, loc, c) : null,\n\
       'session': () => session(text),\n\
-      'branch': () => branch(text),\n\
+      'branch': () => branch(text, c),\n\
       'short-id': () => shortId(text),\n\
     };\n\
     for (const r of RULES) {\n\
-      if (r.gesture !== 'both' && r.gesture !== c.gesture) continue;\n\
       const got = read[r.id]();\n\
       if (got) return { rule: r.id, ...got };\n\
     }\n\
@@ -137194,13 +136422,13 @@ window.FabTraffic = {\n\
  \n\
   const KIND_OF_RULE = { 'app-address': 'app address', 'repo-page': 'page', 'toss-link': 'page', 'document': 'repository file' };\n\
 \n\
-  const VIEW_NAMES = {\n\
-    inquiries: 'Inquiries', tasks: 'Tasks', sessions: 'Sessions', branches: 'Branches', writes: 'Writes', chats: 'Chats',\n\
-    rendered: 'Rendered', 'token-usage': 'Token usage', state: 'State', tending: 'Tending', calls: 'Calls',\n\
-    docs: 'Context', context: 'Context', lists: 'Lists', repos: 'Repos', stage: 'Stage', tools: 'Content', search: 'Search',\n\
-    map: 'Map', program: 'Program', code: 'Code', pages: 'Pages', atlas: 'Atlas', config: 'Config', project: 'Project',\n\
-    here: 'This browser', public: 'Public', files: 'Files',\n\
-  };\n\
+\n\
+\n\
+  const VIEW_NAMES = { app: 'App view', docs: 'Context', here: 'This browser', public: 'Public browse', tools: 'Content', 'token-usage': 'Token usage' };\n\
+\n\
+\n\
+  const OLD_VIEWS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
+  const viewKey = (v) => OLD_VIEWS[v] || v || '';\n\
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
  \n\
  \n\
@@ -137223,7 +136451,7 @@ window.FabTraffic = {\n\
       if (page === 'pages/branch.html' && f.get('gh')) return say(name + ' page', f.get('gh'));\n\
       return say(page.includes('/') ? name + ' page' : 'App view ' + name);\n\
     }\n\
-    const v = q.get('view') || '';\n\
+    const v = viewKey(q.get('view'));\n\
     if (!v) return q.get('repo') ? { where: 'Repository page, ' + q.get('repo'), view: 'Repository page' } : { where: 'Web Tools landing', view: '' };\n\
     const name = (VIEW_NAMES[v] || cap(v)) + ' view';\n\
     if (v === 'program') return say(name, cap(q.get('program')));\n\
@@ -137306,7 +136534,7 @@ window.FabTraffic = {\n\
     return a.openLinkRoute(r);\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch };\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey };\n\
 })();\n\
 ",
   "lib/kits/linked-swiper.js": " \n\
@@ -138067,8 +137295,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
  \n\
 (() => {\n\
@@ -138203,19 +137429,9 @@ window.FabTraffic = {\n\
     return rows.filter((r) => hit(r) && fs.every((f) => passes(r, f, picks[f.key])));\n\
   }\n\
 \n\
-  function counts(rows, facets, picks = {}, hit = () => true) {\n\
-    const fs = facets.filter((f) => f.filter), active = facets.filter((f) => f.filter || isFiltered(picks[f.key])), out = {};\n\
-    for (const f of fs) {\n\
-      const by = new Map();\n\
-      for (const r of rows) {\n\
-        if (!hit(r) || !active.every((o) => o === f || passes(r, o, picks[o.key]))) continue;\n\
-        for (const v of vals(f, r)) by.set(v, (by.get(v) || 0) + 1);\n\
-      }\n\
-      for (const v of parsePick(picks[f.key]).values) if (!by.has(v)) by.set(v, 0);\n\
-      out[f.key] = [...by];\n\
-    }\n\
-    return out;\n\
-  }\n\
+ \n\
+  const counts = (rows, facets, picks = {}, hit = () => true) =>\n\
+    Object.fromEntries(facets.filter((f) => f.filter).map((f) => [f.key, facetCounts(rows, facets, f.key, picks, hit)]));\n\
 \n\
   const cmp = (f) => (a, b) => {\n\
     if ((a === NONE) !== (b === NONE)) return a === NONE ? 1 : -1;\n\
@@ -138323,7 +137539,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-  const LABEL = 'data-pill-from=\"row\" :data-pill-scope=\"dragScope\"';\n\
   const PILL = 'select-none [-webkit-touch-callout:none]';\n\
 \n\
  \n\
@@ -138339,9 +137554,10 @@ window.FabTraffic = {\n\
     'sticky top-8 z-[1] flex h-7 items-center gap-1.5 border-b border-l-4 border-base-300 border-l-[color-mix(in_oklab,var(--color-primary)_45%,transparent)] bg-base-200 pl-6 pr-3 text-sm font-medium text-base-content/80',\n\
   ];\n\
 \n\
- \n\
-  const ON_HINT = 'Tap to ungroup; drag to reorder or remove; right-click or tap caret to filter';\n\
-  const OFF_DRAG = 'drag between the levels to set its level; right-click or tap caret to filter';\n\
+\n\
+\n\
+  const ON_HINT = 'Tap to ungroup; drag to reorder or remove';\n\
+  const OFF_DRAG = 'drag between the levels to set its level';\n\
 \n\
  \n\
   const FILTERABLE_EXPR = \"(typeof facetFilterable === 'function' && facetFilterable(k))\";\n\
@@ -138417,7 +137633,7 @@ window.FabTraffic = {\n\
               <span class=\"inline-flex items-stretch overflow-hidden rounded hover:bg-base-200/70\">\n\
                 <button type=\"button\" class=\"flex cursor-pointer items-center gap-1 px-1.5 py-0.5 font-medium text-base-content hover:bg-base-200 ${PILL}\" :data-crumb=\"k\"\n\
                         :data-pill-drag=\"k\" data-pill-from=\"group\" :data-pill-scope=\"dragScope\"\n\
-                        :data-facet-peek=\"k\" data-facet-peek-hint=\"Tap to change; drag to reorder or remove; right-click to filter\"\n\
+                        :data-facet-peek=\"k\" data-facet-peek-hint=\"Tap to change; drag to reorder or remove\"\n\
                         :aria-label=\"'Grouped by ' + facetLabel(k).toLowerCase() + ': tap to change'\"\n\
                         @click=\"open = !open\">\n\
                   <i x-show=\"facetIcon(k)\" class=\"ph text-xs\" :class=\"facetIcon(k)\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(k)\"></span><i class=\"ph ph-caret-down text-xs text-base-content/40\" aria-hidden=\"true\"></i></button>\n\
@@ -138514,7 +137730,7 @@ window.FabTraffic = {\n\
         + `<input type=\"checkbox\" class=\"checkbox checkbox-xs flex-none\" data-facet-check=\"${idx}\" ${checked ? 'checked' : ''}>`\n\
         + `<span class=\"flex min-w-0 flex-1 items-center gap-1.5 truncate${checked ? '' : ' opacity-45 line-through'}\">${body}</span>`\n\
         + `</label>`\n\
-        + `<button type=\"button\" data-facet-only=\"${idx}\" class=\"hidden flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary hover:bg-primary/10 group-hover:inline-flex focus:inline-flex\">Only</button>`\n\
+        + `<button type=\"button\" data-facet-only=\"${idx}\" class=\"flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary opacity-0 hover:bg-primary/10 focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-60\">Only</button>`\n\
         + `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\">${x.n}</span></li>`;\n\
     }).join('') + `</ul>`;\n\
     const foot = el?.dataset?.facetPeekHint && !filterable\n\
@@ -138651,7 +137867,7 @@ window.FabTraffic = {\n\
     NONE, DEPTH,\n\
     parsePick, formatPick, isFiltered, isValueIncluded, toggleValue, excludeValue, onlyValue, filterSummary, readPick, stampPick,\n\
     passes, filter, counts, facetCounts, values, place, group, toggle, read, stamp, drop, tag, swap,\n\
-    groupRow, crumbs, peekOn, peek, unpeek, HEAD, LABEL, PILL,\n\
+    groupRow, crumbs, peekOn, peek, unpeek, HEAD,\n\
   };\n\
 })();\n\
 ",
@@ -138703,17 +137919,23 @@ window.FabTraffic = {\n\
     const terms = String(box.value || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
     const items = own(list, 'item');\n\
     let shown = 0;\n\
-    box.__applying = true;\n\
     for (const it of items) {\n\
       const hit = !terms.length || terms.every(t => it.textContent.toLowerCase().includes(t));\n\
       if (it.hidden === hit) it.hidden = !hit;\n\
       if (hit) shown++;\n\
     }\n\
-    for (const g of own(list, 'group')) {\n\
-      const any = !terms.length || own(list, 'item').some(it => g.contains(it) && !it.hidden);\n\
+    const groups = own(list, 'group'), after = (a, b) => !!(a.compareDocumentPosition(b) & 4);\n\
+    groups.forEach((g, i) => {\n\
+\n\
+\n\
+ \n\
+      let at = g;\n\
+      while (at !== list && !items.some(it => at.contains(it))) at = at.parentElement;\n\
+      const next = groups[i + 1];\n\
+      const of = at === list ? (it) => after(g, it) && !(next && after(next, it)) : (it) => at.contains(it);\n\
+      const any = !terms.length || items.some(it => !it.hidden && of(it));\n\
       if (g.hidden === any) g.hidden = !any;\n\
-    }\n\
-    box.__applying = false;\n\
+    });\n\
     box.dataset.findCount = String(shown);\n\
  \n\
 \n\
@@ -138741,8 +137963,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-    box.__watch = new MutationObserver(() => apply(box));\n\
-    box.__watch.observe(list, { childList: true, subtree: true });\n\
+    new MutationObserver(() => apply(box)).observe(list, { childList: true, subtree: true });\n\
     list.before(box, box.__empty);\n\
     apply(box);\n\
     return box;\n\
@@ -138844,10 +138065,10 @@ window.FabTraffic = {\n\
   const OPEN = ['done', 'kind'];\n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
-\n\
-\n\
-  const ELSEWHERE = { 'lists/finds.json': 'floor:finds' };\n\
+  const ELSEWHERE = { 'lists/finds.json': 'floor:finds', 'lists/questions.json': 'floor:questions', 'lists/prompts.json': 'floor:prompts' };\n\
 \n\
  \n\
 \n\
@@ -139155,31 +138376,40 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
-\n\
+ \n\
   async function store(reg, path, was, value, message) {\n\
     if (typeof reg.save !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
     const res = await reg.save(path, value, message, { sha: was || undefined, strict: true });\n\
-    const sha = res && res.content && res.content.sha;\n\
-    if (sha) (await last())?.wrote(reg.repo, path, { was, sha, text: JSON.stringify(value, null, 2) }, reg.ref);\n\
+    return res?.content?.sha || null;\n\
   }\n\
 \n\
-\n\
-\n\
  \n\
+\n\
 \n\
  \n\
   const CONFLICT_TRIES = 3;\n\
   const conflict = (e) => e && (e.status === 409 || e.status === 422);\n\
-  function mutate(reg, path, change, message) {\n\
-    return serial(reg, path, async () => {\n\
-      for (let attempt = 1; ; attempt++) {\n\
-        const cur = await read(reg, path);\n\
-        const res = apply(cur, change);\n\
-        try { await store(reg, path, cur.sha, res.value, message); return res; }\n\
-        catch (e) { if (!conflict(e) || attempt >= CONFLICT_TRIES) throw e; }\n\
-      }\n\
-    });\n\
+  async function retrying(reg, path, once) {\n\
+    for (let attempt = 1; ; attempt++) {\n\
+      try { return await once(); }\n\
+      catch (e) { if (!conflict(e) || attempt >= CONFLICT_TRIES) throw e; }\n\
+      (await last())?.forget(reg.repo, path, reg.ref);\n\
+    }\n\
   }\n\
+\n\
+ \n\
+\n\
+  const moved = new Map();\n\
+\n\
+\n\
+\n\
+  const mutate = (reg, path, change, message) => serial(reg, path, () => retrying(reg, path, async () => {\n\
+    let at = path, cur;\n\
+    while ((cur = await read(reg, at)).sha === null && moved.has(key(reg, at))) at = moved.get(key(reg, at));\n\
+    const res = apply(cur, change);\n\
+    await store(reg, at, cur.sha, res.value, message);\n\
+    return res;\n\
+  }));\n\
   const append = (reg, path, item, message) => mutate(reg, path, items => [...items, item], message);\n\
 \n\
  \n\
@@ -139241,32 +138471,35 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-  function move(reg, path, to, change, message) {\n\
-    return serial(reg, path, async () => {\n\
-      if (isBuiltIn(path) || isBuiltIn(to)) throw new Error('a built-in list does not move');\n\
-      if (await fetchFile(reg, to)) throw new Error('a list is already stored at ' + to);\n\
-      const cur = await read(reg, path);\n\
-      const res = apply(cur, change);\n\
-      await store(reg, to, null, res.value, message);\n\
-      await reg.del(path, message);\n\
-      (await last())?.wrote(reg.repo, path, { was: cur.sha }, reg.ref);\n\
-      return { path: to, ...res };\n\
-    });\n\
-  }\n\
-\n\
  \n\
 \n\
-  async function remove(reg, path, message) {\n\
+\n\
+\n\
+  const move = (reg, path, to, change, message) => serial(reg, path, async () => {\n\
+    if (isBuiltIn(path) || isBuiltIn(to)) throw new Error('a built-in list does not move');\n\
+    if (await fetchFile(reg, to)) throw new Error('a list is already stored at ' + to);\n\
+    let made = null;\n\
+    return retrying(reg, path, async () => {\n\
+      const cur = await read(reg, path);\n\
+      const res = apply(cur, change);\n\
+      made = await store(reg, to, made, res.value, message);\n\
+      await reg.del(path, message, { sha: cur.sha });\n\
+      moved.delete(key(reg, to));\n\
+      moved.set(key(reg, path), to);\n\
+      return { path: to, ...res };\n\
+    });\n\
+  });\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const remove = (reg, path, message) => serial(reg, path, () => retrying(reg, path, async () => {\n\
     if (isBuiltIn(path)) throw new Error(path + ' is a built-in list');\n\
     const cur = await read(reg, path);\n\
     if (cur.items.length) throw new Error('only an empty list can be deleted');\n\
     if (typeof reg.del !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
-    const gone = await reg.del(path, message);\n\
-    (await last())?.wrote(reg.repo, path, { was: cur.sha }, reg.ref);\n\
-    return gone;\n\
-  }\n\
+    return reg.del(path, message, { sha: cur.sha });\n\
+  }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
                    newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
@@ -139443,11 +138676,6 @@ window.FabTraffic = {\n\
   window.LoadTiming = {\n\
     BUCKETS, PAINTS, stat, addStat, mergeStat, quantile, brief,\n\
     read, rows, addTiming, digest,\n\
- \n\
- \n\
-\n\
-    ready(view, kind) { return window.__loadReady ? window.__loadReady(view, kind) : null; },\n\
-    ask(view) { if (window.__loadAsk) window.__loadAsk(view); },\n\
   };\n\
 })();\n\
 ",
@@ -144472,7 +143700,8 @@ window.FabTraffic = {\n\
     return {\n\
       condition: m.condition || row.condition || m.why || '',\n\
       spot: Array.isArray(m.spot) ? m.spot.join(' | ') : (m.spot || row.passages || ''),\n\
-      state: row.state || 'unplaced',\n\
+\n\
+      state: STATES.some((s) => s.key === row.state) ? row.state : 'unplaced',\n\
       order: Number.isFinite(order) && order > 0 ? order : Infinity,\n\
       waits: row.blocked_by_or_duplicate_of || '',\n\
       documents: list(row.documents).map((f) => docRef(f)),\n\
@@ -144482,15 +143711,6 @@ window.FabTraffic = {\n\
   }\n\
 \n\
 \n\
- \n\
-\n\
- \n\
-  const docName = (file) => {\n\
-    const parts = pathOf(file).split('/').filter(Boolean), base = parts.pop() || '';\n\
-    if (/^SKILL\\.md$/i.test(base) && parts.length) return parts.pop();\n\
-    if (/^README\\.md$/i.test(base) && parts.length) return parts.pop() + '/' + base;\n\
-    return base;\n\
-  };\n\
   const held = (m, rels) => (m.releases || []).map((x) => x.id).filter((id) => rels.get(id)?.status === 'held');\n\
 \n\
  \n\
@@ -144555,7 +143775,7 @@ window.FabTraffic = {\n\
     for (const members of groups.values()) {\n\
       members.sort(cmp);\n\
       const shared = [...new Set(members.flatMap((it) => it.holds))].filter((h) => members.filter((it) => it.holds.includes(h)).length > 1);\n\
-      const sharedRefs = shared.map((id) => { const r = rels?.get(id); return { id, href: r ? window.DocReleases?.href?.(r) || '' : '', doc: r ? docName(r.file) : '' }; });\n\
+      const sharedRefs = shared.map((id) => { const r = rels?.get(id); return { id, href: r ? window.DocReleases?.href?.(r) || '' : '', doc: r ? window.DocKinds.label(pathOf(r.file)) : '' }; });\n\
       const docs = [...new Set(sharedRefs.map((h) => h.doc).filter(Boolean))];\n\
       const home = members.some((it) => DEFAULT_DOCS.some((d) => onDoc(it, d.path))) ? 'default' : members[0].state;\n\
       out.find((s) => s.key === home)?.groups.push({ key: members[0].id, items: members, shared: sharedRefs, docs });\n\
@@ -152906,20 +152126,21 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
+ \n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
  \n\
 \n\
 \n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -152951,24 +152172,31 @@ window.FabTraffic = {\n\
       };\n\
     }\n\
     const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
+ \n\
+\n\
     const read = async () => {\n\
-      try { return (JSON.parse((await gh.get(PATH, FRESH())).text) || {}).reviewed || {}; }\n\
-      catch (e) { if (e && e.status === 404) return {}; throw e; }\n\
+      let got = null;\n\
+      try { got = await gh.get(PATH, FRESH()); } catch (e) { if (e?.status !== 404) throw e; }\n\
+      if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+      const mine = window.LastWrite?.ours(gh.repo, PATH, got && got.sha, gh.ref);\n\
+      if (mine?.text != null) got = mine;\n\
+      return { sha: got?.sha, reviewed: (got && JSON.parse(got.text)?.reviewed) || {} };\n\
     };\n\
- \n\
- \n\
-    let last = Promise.resolve(), mine = {};\n\
+    const TRIES = 3;\n\
+    let last = Promise.resolve();\n\
     const add = async (ids) => {\n\
-      const cur = { ...mine, ...await read() }, at = new Date().toISOString();\n\
-      for (const id of ids) cur[id] ||= at;\n\
       if (typeof gh.save !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
-      const n = ids.length;\n\
-      await gh.save(PATH, { reviewed: cur }, n === 1 ? `New badge: reviewed ${ids[0]}` : `New badge: reviewed ${n} items`);\n\
-      return (mine = cur);\n\
+      const n = ids.length, message = n === 1 ? `New badge: reviewed ${ids[0]}` : `New badge: reviewed ${n} items`;\n\
+      for (let tries = 1; ; tries++) {\n\
+        const { sha, reviewed } = await read(), at = new Date().toISOString();\n\
+        for (const id of ids) reviewed[id] ||= at;\n\
+        try { await gh.save(PATH, { reviewed }, message, { sha, strict: true }); return reviewed; }\n\
+        catch (e) { if (![409, 422].includes(e?.status) || tries >= TRIES) throw e; }\n\
+      }\n\
     };\n\
     return {\n\
       kind: 'shared',\n\
-      load: read,\n\
+      load: async () => (await read()).reviewed,\n\
       add(ids) { return (last = last.catch(() => {}).then(() => add(ids))); },\n\
     };\n\
   }\n\
@@ -153353,37 +152581,7 @@ window.FabTraffic = {\n\
     }\n\
     return [...out].sort();\n\
   }\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-  function guideEntry(body) {\n\
-    const all = String(body || '');\n\
-    const cut = /\\[\\/\\/\\]: # \\(guide\\)([\\s\\S]*?)\\[\\/\\/\\]: # \\(\\/guide\\)/.exec(all);\n\
-    const text = cut ? cut[1] : all;\n\
-    const line = /^##\\s*What this PR does[ \\t]*\\r?\\n\\s*([^\\n#][^\\n]*)/mi.exec(text);\n\
-    const look = /[#&?]look=([\\w-]+)/.exec(text);\n\
-    const session = /claude\\.ai\\/code\\/(session_\\w+)/.exec(all);\n\
-    return { sentence: line ? line[1].trim() : '', look: look ? look[1] : '', session: session ? session[1] : '' };\n\
-  }\n\
-\n\
-  function csv(text) {\n\
-    const out = [];\n\
-    let row = [], cell = '', q = false;\n\
-    for (let i = 0; i < text.length; i++) {\n\
-      const ch = text[i];\n\
-      if (q) { if (ch === '\"' && text[i + 1] === '\"') { cell += '\"'; i++; } else if (ch === '\"') q = false; else cell += ch; }\n\
-      else if (ch === '\"') q = true;\n\
-      else if (ch === ',') { row.push(cell); cell = ''; }\n\
-      else if (ch === '\\n') { row.push(cell); out.push(row); row = []; cell = ''; }\n\
-      else if (ch !== '\\r') cell += ch;\n\
-    }\n\
-    if (cell || row.length) { row.push(cell); out.push(row); }\n\
-    const [head, ...body] = out;\n\
-    return body.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((k, i) => [k, r[i] ?? ''])));\n\
-  }\n\
-  window.PageReach = { index, of, change, target, ofPage, targets, ownFiles, guideEntry, csv };\n\
+  window.PageReach = { index, of, change, target, ofPage, targets, ownFiles };\n\
 })();\n\
 ",
   "lib/kits/page-report.js": " \n\
@@ -153397,16 +152595,10 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -153423,10 +152615,8 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -153553,12 +152743,8 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
-\n\
+ \n\
     async send(extra = {}, o = {}) {\n\
       const c = { ...this.config, ...o };\n\
       if (typeof GH !== 'function') return { ok: false, why: 'no GH' };\n\
@@ -153567,14 +152753,10 @@ window.FabTraffic = {\n\
       const t = doc.at.slice(11, 19).replace(/:/g, '');\n\
       const tag = Math.random().toString(36).slice(2, 6);\n\
       const path = `${c.dir}/${d}/${doc.page}-${t}-${tag}.json`;\n\
+      let tried = false;\n\
       try {\n\
         const gh = new GH({ repo: c.repo, ref: '' });\n\
- \n\
- \n\
 \n\
-\n\
-\n\
- \n\
  \n\
         const token = gh.token || window.ghAuth?.resolve() || '';\n\
         if (!token) return { ok: false, why: 'no token' };\n\
@@ -153582,17 +152764,11 @@ window.FabTraffic = {\n\
           if (typeof window.gh?.load === 'function') await window.gh.load('gh-store.js');\n\
           if (typeof gh.save !== 'function') return { ok: false, why: 'gh-store.js not loaded' };\n\
         }\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-        this._filed = (this._filed || 0) + 1;\n\
-        remember(signature(extra), c.quietMinutes);\n\
+        tried = true;\n\
         await gh.save(path, doc, `page report: ${doc.page}`);\n\
-        return { ok: true, path, repo: c.repo };\n\
+        return { ok: true, tried, path, repo: c.repo };\n\
       } catch (e) {\n\
-        return { ok: false, why: String(e && e.message || e).slice(0, 200) };\n\
+        return { ok: false, tried, why: String(e && e.message || e).slice(0, 200) };\n\
       }\n\
     },\n\
 \n\
@@ -153608,7 +152784,13 @@ window.FabTraffic = {\n\
       const sig = signature(extra);\n\
       const last = seen()[sig];\n\
       if (last && now() - last < c.quietMinutes * 60000) return { ok: false, why: 'already filed' };\n\
-      return this.send(extra, o);\n\
+ \n\
+\n\
+      this._filed = (this._filed || 0) + 1;\n\
+      remember(sig, c.quietMinutes);\n\
+      const r = await this.send(extra, o);\n\
+      if (!r.tried) { this._filed--; const all = seen(); delete all[sig]; set(SEEN_KEY, JSON.stringify(all)); }\n\
+      return r;\n\
     },\n\
 \n\
  \n\
@@ -154962,44 +154144,36 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
 \n\
-    const adopt = (db) => {\n\
-      db.onversionchange = () => { db.close(); dbp = null; };\n\
-      return db;\n\
-    };\n\
-\n\
-    const ensureDb = () => new Promise((resolve, reject) => {\n\
-      const req = indexedDB.open(dbName);\n\
+    const open = (version) => new Promise((resolve, reject) => {\n\
+      const req = indexedDB.open(dbName, version);\n\
       req.onerror = () => reject(req.error);\n\
       req.onblocked = () => reject(new Error(`persistence: open blocked for \"${dbName}\"`));\n\
       req.onupgradeneeded = () => {\n\
- \n\
-        req.result.createObjectStore(storeName);\n\
+        if (!req.result.objectStoreNames.contains(storeName)) req.result.createObjectStore(storeName);\n\
       };\n\
       req.onsuccess = () => {\n\
-        const db = req.result;\n\
-        if (db.objectStoreNames.contains(storeName)) { resolve(adopt(db)); return; }\n\
-\n\
-\n\
-        const v = db.version;\n\
-        db.close();\n\
-        const up = indexedDB.open(dbName, v + 1);\n\
-        up.onerror = () => reject(up.error);\n\
-        up.onblocked = () => reject(new Error(`persistence: upgrade blocked for \"${dbName}\"`));\n\
-        up.onupgradeneeded = () => {\n\
-          const db2 = up.result;\n\
-          if (!db2.objectStoreNames.contains(storeName)) db2.createObjectStore(storeName);\n\
-        };\n\
-        up.onsuccess = () => resolve(adopt(up.result));\n\
+        req.result.onversionchange = () => { req.result.close(); dbp = null; };\n\
+        resolve(req.result);\n\
       };\n\
     });\n\
+\n\
+ \n\
+\n\
+    const ensureDb = async () => {\n\
+      for (let version; ;) {\n\
+        const db = await open(version).catch(e => { if (e?.name !== 'VersionError') throw e; });\n\
+        if (db?.objectStoreNames.contains(storeName)) return db;\n\
+        version = db && db.version + 1;\n\
+        db?.close();\n\
+      }\n\
+    };\n\
 \n\
     return (txMode, callback) => {\n\
 \n\
  \n\
       const run = (attempt) => {\n\
-        dbp ??= ensureDb();\n\
+        dbp ??= ensureDb().catch((e) => { dbp = null; throw e; });\n\
         return dbp.then((db) => {\n\
           try {\n\
             return callback(db.transaction(storeName, txMode).objectStore(storeName));\n\
@@ -155119,12 +154293,25 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-  const openDb = (dbName) => new Promise((resolve, reject) => {\n\
-    const req = indexedDB.open(dbName);\n\
-    req.onsuccess = () => resolve(req.result);\n\
-    req.onerror = () => reject(req.error);\n\
-    req.onblocked = () => reject(new Error(`idb: open blocked for \"${dbName}\"`));\n\
-  });\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const withDb = async (dbName, none, fn) => {\n\
+    const db = await new Promise((resolve, reject) => {\n\
+      const req = indexedDB.open(dbName);\n\
+      let absent = false;\n\
+      req.onupgradeneeded = () => { absent = true; req.transaction.abort(); };\n\
+      req.onsuccess = () => resolve(req.result);\n\
+      req.onerror = () => absent ? resolve(null) : reject(req.error);\n\
+      req.onblocked = () => reject(new Error(`idb: open blocked for \"${dbName}\"`));\n\
+    });\n\
+    if (!db) return none;\n\
+    try { return await fn(db); } finally { db.close(); }\n\
+  };\n\
+\n\
+  const withStore = (dbName, storeName, none, fn) => withDb(dbName, none, (db) =>\n\
+    db.objectStoreNames.contains(storeName) ? fn(db.transaction(storeName, 'readonly').objectStore(storeName)) : none);\n\
 \n\
   const reqPromise = (r) => new Promise((res, rej) => {\n\
     r.onsuccess = () => res(r.result);\n\
@@ -155132,70 +154319,30 @@ ${body.outerHTML}\n\
   });\n\
 \n\
   const idb = {\n\
-    async databases() {\n\
-\n\
-\n\
  \n\
-      if (typeof indexedDB.databases !== 'function') return [];\n\
-      try { return await indexedDB.databases(); }\n\
-      catch { return []; }\n\
-    },\n\
-    async stores(dbName) {\n\
-      const db = await openDb(dbName);\n\
-      const names = Array.from(db.objectStoreNames);\n\
-      db.close();\n\
-      return names;\n\
-    },\n\
+\n\
+    databases: async () => typeof indexedDB.databases === 'function' ? indexedDB.databases() : [],\n\
+    stores: (dbName) => withDb(dbName, [], (db) => Array.from(db.objectStoreNames)),\n\
 \n\
  \n\
 \n\
-    async storesDetail(dbName) {\n\
-      const db = await openDb(dbName);\n\
-      const names = Array.from(db.objectStoreNames);\n\
+    storesDetail: (dbName) => withDb(dbName, [], async (db) => {\n\
       const out = [];\n\
-      for (const sn of names) {\n\
-        const s = db.transaction(sn, 'readonly').objectStore(sn);\n\
-        const count = await reqPromise(s.count());\n\
-        out.push({\n\
-          name: sn,\n\
-          count,\n\
-          keyPath: s.keyPath || '(key)',\n\
-          autoIncrement: s.autoIncrement\n\
-        });\n\
+      for (const name of db.objectStoreNames) {\n\
+        const s = db.transaction(name, 'readonly').objectStore(name);\n\
+        out.push({ name, count: await reqPromise(s.count()), keyPath: s.keyPath || '(key)', autoIncrement: s.autoIncrement });\n\
       }\n\
-      db.close();\n\
       return out;\n\
-    },\n\
-    async count(dbName, storeName) {\n\
-      const db = await openDb(dbName);\n\
-      if (!db.objectStoreNames.contains(storeName)) { db.close(); return 0; }\n\
-      return new Promise((resolve, reject) => {\n\
-        const req = db.transaction(storeName, 'readonly').objectStore(storeName).count();\n\
-        req.onsuccess = () => { db.close(); resolve(req.result); };\n\
-        req.onerror = () => { db.close(); reject(req.error); };\n\
-      });\n\
-    },\n\
+    }),\n\
+    count: (dbName, storeName) => withStore(dbName, storeName, 0, (s) => reqPromise(s.count())),\n\
+    readAll: (dbName, storeName) => withStore(dbName, storeName, [], (s) => reqPromise(s.getAll())),\n\
 \n\
 \n\
  \n\
-    async readEntries(dbName, storeName) {\n\
-      const db = await openDb(dbName);\n\
-      if (!db.objectStoreNames.contains(storeName)) { db.close(); return []; }\n\
-      const s = db.transaction(storeName, 'readonly').objectStore(storeName);\n\
-      try {\n\
-        const [keys, values] = await Promise.all([reqPromise(s.getAllKeys()), reqPromise(s.getAll())]);\n\
-        return keys.map((key, i) => ({ key, value: values[i] }));\n\
-      } finally { db.close(); }\n\
-    },\n\
-    async readAll(dbName, storeName) {\n\
-      const db = await openDb(dbName);\n\
-      if (!db.objectStoreNames.contains(storeName)) { db.close(); return []; }\n\
-      return new Promise((resolve, reject) => {\n\
-        const req = db.transaction(storeName, 'readonly').objectStore(storeName).getAll();\n\
-        req.onsuccess = () => { db.close(); resolve(req.result); };\n\
-        req.onerror = () => { db.close(); reject(req.error); };\n\
-      });\n\
-    },\n\
+    readEntries: (dbName, storeName) => withStore(dbName, storeName, [], async (s) => {\n\
+      const [keys, values] = await Promise.all([reqPromise(s.getAllKeys()), reqPromise(s.getAll())]);\n\
+      return keys.map((key, i) => ({ key, value: values[i] }));\n\
+    }),\n\
 \n\
 \n\
 \n\
@@ -155204,17 +154351,12 @@ ${body.outerHTML}\n\
  \n\
  \n\
     admin: {\n\
-      async clearStore(dbName, storeName) {\n\
-        const db = await openDb(dbName);\n\
-        if (!db.objectStoreNames.contains(storeName)) { db.close(); return; }\n\
-        try {\n\
-          await reqPromise(db.transaction(storeName, 'readwrite').objectStore(storeName).clear());\n\
-        } finally { db.close(); }\n\
-      },\n\
+      clearStore: (dbName, storeName) => withDb(dbName, undefined, async (db) => {\n\
+        if (db.objectStoreNames.contains(storeName)) await reqPromise(db.transaction(storeName, 'readwrite').objectStore(storeName).clear());\n\
+      }),\n\
       async deleteStore(dbName, storeName) {\n\
-        const probe = await openDb(dbName);\n\
-        const nextVer = probe.version + 1;\n\
-        probe.close();\n\
+        const nextVer = await withDb(dbName, 0, (db) => db.version + 1);\n\
+        if (!nextVer) return;\n\
         await new Promise((resolve, reject) => {\n\
           const r = indexedDB.open(dbName, nextVer);\n\
           r.onupgradeneeded = e => {\n\
@@ -155234,38 +154376,32 @@ ${body.outerHTML}\n\
           r.onblocked = () => reject(new Error(`idb: delete database blocked for \"${dbName}\"`));\n\
         });\n\
       },\n\
-      async replaceAll(dbName, storeName, records) {\n\
-        const db = await openDb(dbName);\n\
-        if (!db.objectStoreNames.contains(storeName)) {\n\
-          db.close();\n\
-          throw new Error(`idb: store \"${storeName}\" not in \"${dbName}\"`);\n\
-        }\n\
+      replaceAll: (dbName, storeName, records) => withDb(dbName, null, async (db) => {\n\
+        if (!db.objectStoreNames.contains(storeName)) throw new Error(`idb: store \"${storeName}\" not in \"${dbName}\"`);\n\
  \n\
  \n\
  \n\
  \n\
  \n\
-        try {\n\
-          const plain = JSON.parse(JSON.stringify(records));\n\
-          await new Promise((resolve, reject) => {\n\
-            const tx = db.transaction(storeName, 'readwrite');\n\
-            let writeError;\n\
-            tx.oncomplete = () => resolve();\n\
-            tx.onabort = () => reject(writeError || tx.error ||\n\
-              new DOMException('IndexedDB replacement aborted', 'AbortError'));\n\
-            try {\n\
-              const store = tx.objectStore(storeName);\n\
-              store.clear();\n\
-              for (const rec of plain) store.put(rec);\n\
-            } catch (e) {\n\
+        const plain = JSON.parse(JSON.stringify(records));\n\
+        await new Promise((resolve, reject) => {\n\
+          const tx = db.transaction(storeName, 'readwrite');\n\
+          let writeError;\n\
+          tx.oncomplete = () => resolve();\n\
+          tx.onabort = () => reject(writeError || tx.error ||\n\
+            new DOMException('IndexedDB replacement aborted', 'AbortError'));\n\
+          try {\n\
+            const store = tx.objectStore(storeName);\n\
+            store.clear();\n\
+            for (const rec of plain) store.put(rec);\n\
+          } catch (e) {\n\
 \n\
 \n\
-              writeError = e;\n\
-              tx.abort();\n\
-            }\n\
-          });\n\
-        } finally { db.close(); }\n\
-      }\n\
+            writeError = e;\n\
+            tx.abort();\n\
+          }\n\
+        });\n\
+      }),\n\
     }\n\
   };\n\
 \n\
@@ -155446,7 +154582,13 @@ ${body.outerHTML}\n\
     try { drop?.(d); } catch (err) { console.error(err); }\n\
   });\n\
   window.addEventListener('pointercancel', (e) => { if (g && e.pointerId === g.id) end(); });\n\
-  document.addEventListener('keydown', (e) => { quiet = false; if (e.key === 'Escape' && g?.up) end(); });\n\
+  document.addEventListener('keydown', (e) => {\n\
+    if (e.repeat) return;\n\
+    quiet = false;\n\
+\n\
+ \n\
+    if (e.key === 'Escape' && g?.up) { end(); quiet = true; }\n\
+  });\n\
   document.addEventListener('touchmove', (e) => { if (g?.up) e.preventDefault(); }, { passive: false });\n\
 \n\
   document.addEventListener('contextmenu', (e) => { if (e.target?.closest?.('[data-pill-drag]')) e.preventDefault(); });\n\
@@ -155469,9 +154611,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
-\n\
  \n\
+\n\
 \n\
 (() => {\n\
   const HUB = 'mehrlander/web-tools';\n\
@@ -157591,15 +156732,11 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
  \n\
 \n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -157743,7 +156880,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
   const idle = () => ({\n\
-    on: false, id: ID, nav, snapshot: snap, memo: setMemo,\n\
+    on: false, id: ID, nav, snapshot, memo: setMemo,\n\
     log() {}, watch() {}, unwatch() {}, file() { return Promise.resolve({ ok: false, why: 'probe off' }); },\n\
     state() { return {}; }, trace() { return []; }, stop() { return false; }, host() { return false; }, unhost() { return false; },\n\
     arm(opts) { return start(opts); },\n\
@@ -157815,6 +156952,10 @@ ${body.outerHTML}\n\
  \n\
 \n\
   const watchers = new Map();\n\
+ \n\
+  const readWatchers = () => Object.fromEntries([...watchers].map(([name, fn]) => {\n\
+    try { return [name, String(fn())]; } catch (e) { return [name, '!' + (e && e.message)]; }\n\
+  }));\n\
   const t0 = performance.now();\n\
   const stamp = () => (performance.now() - t0) / 1000;\n\
 \n\
@@ -157823,7 +156964,7 @@ ${body.outerHTML}\n\
   let lastUnder = '';\n\
 \n\
 \n\
- \n\
+\n\
  \n\
   function log(tag, detail) {\n\
  \n\
@@ -157834,9 +156975,7 @@ ${body.outerHTML}\n\
     const t = stamp();\n\
     const last = trace.length ? trace[trace.length - 1] : null;\n\
     const tg = String(tag), dt = detail == null ? '' : String(detail);\n\
- \n\
 \n\
- \n\
  \n\
 \n\
     if (last && last.tag === tg && last.detail === dt) {\n\
@@ -157886,8 +157025,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
-\n\
-\n\
+ \n\
 \n\
  \n\
  \n\
@@ -157906,11 +157044,8 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
+ \n\
 \n\
-\n\
- \n\
- \n\
- \n\
 \n\
   let sawCard = false;\n\
   const hookable = () => {\n\
@@ -157996,11 +157131,7 @@ ${body.outerHTML}\n\
                       span('wt-p-dim', '  coarse '), yn(e.coarse),\n\
                       span('wt-p-dim', '  touch ' + e.touch + '  ' + e.w + '\\u00d7' + e.h)));\n\
 \n\
-    for (const [name, fn] of watchers) {\n\
-      let v;\n\
-      try { v = fn(); } catch (err) { v = '!' + (err && err.message); }\n\
-      f.appendChild(row(span('wt-p-dim', name + ' '), span('', v)));\n\
-    }\n\
+    for (const [name, v] of Object.entries(readWatchers())) f.appendChild(row(span('wt-p-dim', name + ' '), span('', v)));\n\
     f.appendChild(row(span('wt-p-dim', 'under '), span('', lastUnder || '(no pointer yet)')));\n\
     renderNav(f);\n\
     f.appendChild(rule());\n\
@@ -158033,7 +157164,15 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
+\n\
+ \n\
+  let navRows = null, navKey = '';\n\
   function renderNav(f) {\n\
+    const T = window.__trafficTotals || {}, key = [memo, T.calls, T.wire, T.errors, (window.__traffic || []).length, window.__trafficRate, document.readyState].join('|');\n\
+    if (!navRows || key !== navKey) { navKey = key; navRows = row(); drawNav(navRows); }\n\
+    f.appendChild(navRows);\n\
+  }\n\
+  function drawNav(f) {\n\
     const gs = nav.groups();\n\
     const g = gs[gs.length - 1] || [];\n\
     let t = '';\n\
@@ -158080,7 +157219,9 @@ ${body.outerHTML}\n\
  \n\
 \n\
       const tail = hostEl && box.querySelector('.wt-p-tail');\n\
-      if (tail) while (tail.childElementCount > 1 && tail.scrollHeight > tail.clientHeight) tail.removeChild(tail.firstElementChild);\n\
+\n\
+      const n = tail ? tail.childElementCount : 0, over = n > 1 ? tail.scrollHeight - tail.clientHeight : 0;\n\
+      if (over > 0) for (let i = Math.min(n - 1, Math.ceil(over / (tail.scrollHeight / n))); i > 0; i--) tail.firstElementChild.remove();\n\
     });\n\
   }\n\
 \n\
@@ -158095,22 +157236,10 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
- \n\
 \n\
 \n\
- \n\
 \n\
 \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
 \n\
   let win = null, winWatch = null;\n\
  \n\
@@ -158125,28 +157254,16 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
  \n\
   function view() {\n\
     const e = env();\n\
     const cfg = (window.PageReport && window.PageReport.config) || {};\n\
-    const live = {};\n\
-    for (const [name, fn] of watchers) {\n\
-      try { live[name] = String(fn()); } catch (err) { live[name] = '!' + (err && err.message); }\n\
-    }\n\
     return {\n\
       id: ID,\n\
       title: (() => { try { return document.title || ''; } catch (x) { return ''; } })().slice(0, 60),\n\
       at: stamp(),\n\
-      live,\n\
+      live: readWatchers(),\n\
       under: lastUnder || '(no pointer yet)',\n\
       held, filing,\n\
       note: fileNote,\n\
@@ -158164,11 +157281,10 @@ ${body.outerHTML}\n\
         { k: '', v: e.w + '\\u00d7' + e.h, bad: false },\n\
       ],\n\
       dest: (cfg.repo || 'mehrlander/web-tools-private') + '  \\u203a  '\n\
-        + (cfg.dir || 'logs/page') + '/' + new Date().toISOString().slice(0, 10)\n\
-        + '/\\u2039page\\u203a-\\u2039time\\u203a-' + ID + '.json',\n\
+        + (cfg.dir || 'logs/page') + '/' + new Date().toISOString().slice(0, 10) + '/',\n\
       holds: 'conditions \\u00b7 decisions (' + trace.length + ') \\u00b7 panels \\u00b7 pointer'\n\
         + ' \\u00b7 browser \\u00b7 network \\u00b7 address',\n\
-      omits: 'token \\u00b7 cookies \\u00b7 storage \\u00b7 form values \\u00b7 page text',\n\
+      omits: 'token \\u00b7 cookies \\u00b7 storage \\u00b7 form values \\u00b7 page text outside open cards',\n\
     };\n\
   }\n\
 \n\
@@ -158185,20 +157301,21 @@ ${body.outerHTML}\n\
 \n\
 \n\
   let winSrc = null, winAsked = false;\n\
-  const prefetchWin = () => (async () => {\n\
-    if (winAsked) return;\n\
+  const prefetchWin = async () => {\n\
+    const e = env();\n\
+    if (winAsked || !window.gh?.get || (e.coarse && !e.hover)) return;\n\
     winAsked = true;\n\
+    const read = () => window.gh.get('pages/probe-window.html');\n\
     try {\n\
-      if (window.gh && typeof window.gh.get === 'function') {\n\
-        const f = await window.gh.get('pages/probe-window.html');\n\
-        winSrc = URL.createObjectURL(new Blob([f.text], { type: 'text/html;charset=utf-8' }));\n\
-      }\n\
-    } catch (e) { winSrc = null; winAsked = false; }\n\
-  })();\n\
+      const f = await (window.__job ? window.__job('Probe window page', { cause: 'arm' }, read) : read());\n\
+      winSrc = URL.createObjectURL(new Blob([f.text], { type: 'text/html;charset=utf-8' }));\n\
+    } catch (err) { winAsked = false; window.__note?.(err, { where: 'kits/probe.js', why: 'The probe window has no page to open' }); }\n\
+  };\n\
 \n\
   function openWindow() {\n\
     if (winAlive()) { try { win.focus(); } catch (e) {} return true; }\n\
     if (!winSrc) {\n\
+      prefetchWin();\n\
       note(window.gh ? 'the window page has not arrived yet, try again' : 'no gh on this page', 6000);\n\
       return false;\n\
     }\n\
@@ -158242,11 +157359,7 @@ ${body.outerHTML}\n\
     setTimeout(() => { if (fileNote === s) { fileNote = ''; draw(); } }, ms);\n\
   }\n\
 \n\
-  function snapshot() {\n\
-    const live = {};\n\
-    for (const [name, fn] of watchers) {\n\
-      try { live[name] = String(fn()); } catch (e) { live[name] = '!' + (e && e.message); }\n\
-    }\n\
+  function state() {\n\
  \n\
 \n\
  \n\
@@ -158264,14 +157377,10 @@ ${body.outerHTML}\n\
       }\n\
     } catch (e) {}\n\
     return {\n\
- \n\
 \n\
- \n\
-\n\
- \n\
 \n\
       probeId: ID, probe: param('probe'), probeAt: stamp(),\n\
-      environment: env(), live, pointer: { x: px, y: py, under: lastUnder },\n\
+      conditions: env(), live: readWatchers(), pointer: { x: px, y: py, under: lastUnder },\n\
       panels, trace: trace.slice(),\n\
     };\n\
   }\n\
@@ -158334,9 +157443,9 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-  function snap(opts) {\n\
+  function snapshot(opts) {\n\
     const o = opts || {};\n\
-    const doc = snapshot();\n\
+    const doc = state();\n\
     doc.note = String(o.note != null ? o.note : memo).slice(0, 300);\n\
     if (o.errand) doc.errand = String(o.errand).slice(0, 80);\n\
     doc.chain = nav.chain();\n\
@@ -158348,7 +157457,7 @@ ${body.outerHTML}\n\
   async function file(reason, built) {\n\
     if (filing) return { ok: false, why: 'already filing' };\n\
     filing = true;\n\
-    try { return await fileNow(reason, built && built.probeId ? built : snap(built).doc); } finally { filing = false; draw(); }\n\
+    try { return await fileNow(reason, built && built.probeId ? built : snapshot(built).doc); } finally { filing = false; draw(); }\n\
   }\n\
 \n\
   async function fileNow(reason, doc) {\n\
@@ -158367,7 +157476,6 @@ ${body.outerHTML}\n\
       return { ok: false, why };\n\
     }\n\
     try {\n\
-      window.PageReport.watch();\n\
       const res = await window.PageReport.send(doc);\n\
       note(res.ok ? 'filed ' + String(res.path).split('/').pop() : 'not filed: ' + res.why, 8000);\n\
       return res;\n\
@@ -158415,14 +157523,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
   const onErr = (ev) => {\n\
     let m = '';\n\
     try { m = String((ev && (ev.message || (ev.error && ev.error.message))) || ev); } catch (e) { m = '?'; }\n\
@@ -158431,12 +157531,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
  \n\
  \n\
@@ -158476,7 +157572,7 @@ ${body.outerHTML}\n\
     on: true,\n\
     id: ID,\n\
     nav,\n\
-    snapshot: snap,\n\
+    snapshot,\n\
     memo: setMemo,\n\
     log,\n\
 \n\
@@ -158492,7 +157588,7 @@ ${body.outerHTML}\n\
     get hosted() { return !!hostEl; },\n\
     get windowOpen() { return winAlive(); },\n\
     get held() { return held; },\n\
-    state: snapshot,\n\
+    state,\n\
     trace() { return trace.slice(); },\n\
     describe,\n\
     adopt,\n\
@@ -158502,7 +157598,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
   function start(opts) {\n\
     if (live) return api;\n\
     live = true;\n\
@@ -158634,7 +157729,7 @@ ${body.outerHTML}\n\
 \n\
   const docs = {\n\
     render: (code, o) => `${htmlOpen(o)}<head>${head(o)}</head><body>${code}${reporter}</body></html>`,\n\
-    context: (code, o) => `${htmlOpen(o)}<head>${head(o)}</head><body>${String(o.context || '{{slot}}').replace('{{slot}}', code)}${reporter}</body></html>`,\n\
+    context: (code, o) => `${htmlOpen(o)}<head>${head(o)}</head><body>${String(o.context || '{{slot}}').replace('{{slot}}', () => code)}${reporter}</body></html>`,\n\
 \n\
 \n\
     jsrender: (code, o) => `${htmlOpen(o)}<head>${head(o)}</head><body>${reporter}<scr`+`ipt>(async()=>{try{${guard(code)}}catch(e){document.body.append(Object.assign(document.createElement('pre'),{textContent:e.message,style:'color:#dc2626;font:12px ui-monospace,monospace'}))}})()<\\/script></body></html>`,\n\
@@ -158859,12 +157954,13 @@ ${body.outerHTML}\n\
     return was && [(early = await stateOf(was.entries)), was.at];\n\
   }\n\
 \n\
+ \n\
 \n\
   async function one(ref, { token } = {}) {\n\
-    if (got) return got;\n\
+    if (got && resolve(ref, got).length) return got;\n\
     const g = client(token), texts = [];\n\
     const file = (name) => {\n\
-      if (!single.has(name)) single.set(name, g.get(DIR + '/' + name).then((f) => f.text, (e) => { if (e?.status === 404) return null; single.delete(name); throw e; }));\n\
+      if (!single.has(name)) single.set(name, g.get(DIR + '/' + name).then((f) => f.text, (e) => { single.delete(name); if (e?.status === 404) return null; throw e; }));\n\
       return single.get(name);\n\
     };\n\
     const add = async (name) => { const text = await file(name); if (text != null) texts.push([name, text]); };\n\
@@ -159036,6 +158132,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
+ \n\
 \n\
  \n\
 \n\
@@ -159064,7 +158161,7 @@ ${body.outerHTML}\n\
 \n\
   function subject({ repo, path, sheet, address }) {\n\
     if (!repo || !path || !sheet || !address) throw new Error('a range note needs a repo, a path, a sheet and an address');\n\
-    return fileKey(repo, path) + encodeURIComponent(sheet) + '!' + address;\n\
+    return fileKey(repo, path) + encodeURIComponent(sheet).replace(/!/g, '%21') + '!' + address;\n\
   }\n\
 \n\
 \n\
@@ -159188,9 +158285,6 @@ ${body.outerHTML}\n\
 \n\
 (() => {\n\
   const synth = () => (typeof speechSynthesis === 'undefined' ? null : speechSynthesis);\n\
-\n\
- \n\
- \n\
   const supported = typeof speechSynthesis !== 'undefined'\n\
                  && typeof SpeechSynthesisUtterance !== 'undefined';\n\
 \n\
@@ -159259,10 +158353,12 @@ ${body.outerHTML}\n\
 \n\
     s = s.replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, ' ');\n\
     s = s.replace(/\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1');\n\
-    s = s.replace(/`([^`]*)`/g, (_, c) => codeSpan(c));\n\
+    s = s.replace(/`([^`]*)`/g, (_, c) => codeSpan(c).replace(/_/g, '\\0'));\n\
     s = s.replace(/<[^<>\\s][^<>]*>/g, ' ');\n\
     s = s.replace(/\\b(?:https?:\\/\\/|www\\.)\\S+/gi, ' ');\n\
-    s = s.replace(/(\\*\\*\\*|___|\\*\\*|__|~~|\\*|_)(?=\\S)([\\s\\S]*?\\S)\\1/g, '$2');\n\
+    s = s.replace(/(\\*\\*\\*|\\*\\*|~~|\\*)(?=\\S)([\\s\\S]*?\\S)\\1/g, '$2');\n\
+ \n\
+    s = s.replace(/(?<![\\p{L}\\p{N}_])(_{1,3})(?=[^\\s_])([\\s\\S]*?[^\\s_])\\1(?![\\p{L}\\p{N}_])/gu, '$2').replace(/\\0/g, '_');\n\
     s = s.replace(EMOJI, ' ');\n\
     s = s.replace(/[·•]/g, ', ')\n\
          .replace(/[→⇒]/g, ' to ')\n\
@@ -159285,12 +158381,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
   function chunks(text, max = 180) {\n\
     const pieces = [];\n\
@@ -159389,6 +158479,7 @@ ${body.outerHTML}\n\
         if (mine !== gen) return;\n\
         if (e && /interrupt|cancel/i.test(e.error || '')) return;\n\
         st.state = 'idle'; emit();\n\
+        window.__note?.(new Error(e?.error || 'speech failed'), { where: 'kits/read-aloud.js', why: 'Reading aloud stopped' });\n\
       };\n\
       st.state = 'speaking';\n\
       emit();\n\
@@ -159436,23 +158527,24 @@ ${body.outerHTML}\n\
 \n\
     function step(d) {\n\
       if (!st.items.length) return;\n\
-      const was = st.state;\n\
-      gen++;\n\
-      if (s) s.cancel();\n\
-      prepare(Math.max(0, Math.min(st.i + d, st.items.length - 1)));\n\
-      if (was === 'speaking') speak();\n\
-      else { st.state = was === 'done' ? 'paused' : was; emit(); }\n\
+      point(Math.max(0, Math.min(st.i + d, st.items.length - 1)));\n\
     }\n\
 \n\
  \n\
  \n\
-    function seek(i) {\n\
-      if (!st.items.length || i === st.i) return;\n\
+\n\
+    function point(i) {\n\
+      const was = st.state;\n\
       gen++;\n\
       if (s) s.cancel();\n\
-      const was = st.state;\n\
       prepare(i);\n\
-      if (was === 'speaking') speak(); else emit();\n\
+      if (was === 'speaking') speak(); else { st.state = 'paused'; emit(); }\n\
+    }\n\
+\n\
+ \n\
+    function seek(i) {\n\
+      if (!st.items.length || i === st.i) return;\n\
+      point(i);\n\
     }\n\
 \n\
     function setRate(r) {\n\
@@ -159524,7 +158616,6 @@ ${body.outerHTML}\n\
     };\n\
 \n\
     const player0 = (deck) => window.readAloud.player({\n\
-      rate: rememberedRate(),\n\
       onState: (s) => {\n\
         paint(s.state);\n\
         if (s.state !== 'idle' && deck.active() !== s.i) deck.go(s.i);\n\
@@ -159545,13 +158636,6 @@ ${body.outerHTML}\n\
       adopt: (el) => { if (el) btnEl = el; },\n\
     };\n\
   }\n\
-\n\
- \n\
- \n\
-\n\
-  const rememberedRate = () => {\n\
-    try { return Number(localStorage.getItem('wt:readRate')) || 1; } catch { return 1; }\n\
-  };\n\
 \n\
  \n\
  \n\
@@ -159590,8 +158674,6 @@ ${body.outerHTML}\n\
  \n\
 (() => {\n\
  \n\
-\n\
-\n\
   const VIEWABLE = /\\.(html?|md|markdown|csv|tsv|json|txt|ya?ml)$/i;\n\
  \n\
  \n\
@@ -159715,37 +158797,30 @@ ${body.outerHTML}\n\
     return out;\n\
   }\n\
 \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
  \n\
 \n\
  \n\
  \n\
-  function walkthrough(body) {\n\
-    const text = String(body || '');\n\
-    const a = text.indexOf('[//]: # (guide)'), b = text.indexOf('[//]: # (/guide)');\n\
-    const guide = a >= 0 && b > a ? text.slice(a, b) : text;\n\
-    const m = /\\[Walkthrough\\]\\((\\S+?[#&?]look=[^)\\s]+)\\)/.exec(guide);\n\
-    return m ? m[1] : '';\n\
+  function readGuide(body) {\n\
+    const all = String(body || ''), open = '[//]: # (guide)';\n\
+    const a = all.indexOf(open), b = all.indexOf('[//]: # (/guide)');\n\
+    const text = (a >= 0 && b > a ? all.slice(a + open.length, b) : all).trim();\n\
+    const lines = text.split(/\\r?\\n/).map(l => l.trim());\n\
+    const h = lines.findIndex(l => /^#{1,6}\\s*What this PR does$/i.test(l));\n\
+    const first = h < 0 ? '' : lines.slice(h + 1).find(l => l && !/\\[Walkthrough\\]\\(/.test(l)) || '';\n\
+    return { text,\n\
+      sentence: /^(#{1,6}\\s|---+$)/.test(first) ? '' : first.replace(/\\*\\*([^*]+)\\*\\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g, '$1'),\n\
+      walk: /\\[Walkthrough\\]\\((\\S+?[#&?]look=[^)\\s]+)\\)/.exec(text)?.[1] || '',\n\
+      look: /[#&?]look=([\\w-]+)/.exec(text)?.[1] || '',\n\
+      session: /claude\\.ai\\/code\\/(session_\\w+)/.exec(all)?.[1] || '' };\n\
   }\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-  function summary(body) {\n\
-    const text = String(body || '');\n\
-    const a = text.indexOf('[//]: # (guide)'), b = text.indexOf('[//]: # (/guide)');\n\
-    const guide = a >= 0 && b > a ? text.slice(a, b) : text;\n\
-    const lines = guide.split(/\\r?\\n/);\n\
-    const h = lines.findIndex(l => /^#{1,6}\\s*What this PR does\\s*$/i.test(l.trim()));\n\
-    if (h < 0) return '';\n\
-    for (const l of lines.slice(h + 1)) {\n\
-      const t = l.trim();\n\
-      if (!t || /\\[Walkthrough\\]\\(/.test(t)) continue;\n\
-      if (/^#{1,6}\\s/.test(t) || /^---+$/.test(t)) return '';\n\
-      return t.replace(/\\*\\*([^*]+)\\*\\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g, '$1');\n\
-    }\n\
-    return '';\n\
-  }\n\
+  const walkthrough = (body) => readGuide(body).walk, summary = (body) => readGuide(body).sentence;\n\
 \n\
 \n\
  \n\
@@ -160063,7 +159138,7 @@ ${body.outerHTML}\n\
   const walkWords = shape => !shape ? '' : shape.steps + (shape.steps === 1 ? ' step' : ' steps')\n\
     + (shape.kinds.length ? ': ' + shape.kinds.map(k => k.n + ' ' + (k.n === 1 ? k.one : k.many)).join(', ') : '');\n\
 \n\
-  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, rows, cards, targets, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, sessionShort, label,\n\
+  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, rows, cards, targets, readGuide, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, sessionShort, label,\n\
     WALK_KINDS, walkShape, walkRef, walkPath, walkWords, walkKindWords, walkPlaceLabel, walkHref, APP_CODE };\n\
 })();\n\
 ",
@@ -160854,7 +159929,9 @@ ${body.outerHTML}\n\
       const seg = u.hash.replace(/^#/, '').split('&')[0];\n\
       const at = seg.indexOf('=');\n\
       if (at < 1) return null;\n\
-      addr = parse(decodeURIComponent(seg.slice(at + 1)));\n\
+      let named = seg.slice(at + 1);\n\
+      try { named = decodeURIComponent(named); } catch (e) {   }\n\
+      addr = parse(named);\n\
     }\n\
     if (!addr) return null;\n\
     const q = addr.path.indexOf('?');\n\
@@ -160886,8 +159963,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -160966,11 +160042,10 @@ ${body.outerHTML}\n\
 ",
   "lib/kits/repo-checks.js": " \n\
 \n\
-\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -161051,7 +160126,7 @@ ${body.outerHTML}\n\
     for (let i = 0; i < s.length; i++) {\n\
       const c = s[i];\n\
       if (c === '*') {\n\
-        if (s[i + 1] === '*') { out += '.*'; i++; if (s[i + 1] === '/') i++; }\n\
+        if (s[i + 1] === '*') { i++; if (s[i + 1] === '/') { out += '(?:.*/)?'; i++; } else out += '.*'; }\n\
         else out += '[^/]*';\n\
       } else if ('\\\\^$.|?+()[]{}'.includes(c)) out += '\\\\' + c;\n\
       else out += c;\n\
@@ -161087,6 +160162,16 @@ ${body.outerHTML}\n\
   const HIT_CAP = 10;\n\
 \n\
  \n\
+ \n\
+ \n\
+  async function gone(paths, reader) {\n\
+    const tree = await Promise.resolve(reader.tree()).catch(() => null);\n\
+    if (!tree) return [];\n\
+    const all = tree.map(f => String(f && f.path != null ? f.path : f));\n\
+    return paths.filter(p => { const at = String(p).replace(/\\/+$/, ''); return !all.some(x => x === at || x.startsWith(at + '/')); });\n\
+  }\n\
+\n\
+ \n\
   async function probeOne(c, reader) {\n\
     const out = { check: c || {}, fact: null, error: null };\n\
     if (!c || !KINDS.includes(c.kind)) {\n\
@@ -161106,6 +160191,11 @@ ${body.outerHTML}\n\
       return out;\n\
     }\n\
 \n\
+    if (c.kind === 'file-age' || c.kind === 'newer-than') {\n\
+      const lost = await gone([c.path, ...(Array.isArray(c.sources) ? c.sources : [])], reader);\n\
+      if (lost.length) { out.error = `${lost.join(', ')} not found`; return out; }\n\
+    }\n\
+\n\
     if (c.kind === 'file-age') {\n\
       const iso = await reader.lastCommitDate(c.path);\n\
       if (iso == null) { out.error = `no commit found for ${c.path}`; return out; }\n\
@@ -161119,8 +160209,9 @@ ${body.outerHTML}\n\
       if (!parseDate(ownISO)) { out.error = `no commit found for ${c.path}`; return out; }\n\
       const srcs = Array.isArray(c.sources) ? c.sources : [];\n\
       if (!srcs.length) { out.error = 'no sources declared'; return out; }\n\
-      const isos = (await Promise.all(srcs.map(s => reader.lastCommitDate(s)))).filter(s => parseDate(s));\n\
-      if (!isos.length) { out.error = 'no commits found for any source'; return out; }\n\
+      const isos = await Promise.all(srcs.map(s => reader.lastCommitDate(s)));\n\
+      const undated = srcs.filter((s, i) => !parseDate(isos[i]));\n\
+      if (undated.length) { out.error = `no commit found for ${undated.join(', ')}`; return out; }\n\
       const newest = isos.reduce((a, b) => (parseDate(a) > parseDate(b) ? a : b));\n\
       out.fact = { own: ownISO, newest };\n\
       return out;\n\
@@ -161170,6 +160261,7 @@ ${body.outerHTML}\n\
       const d = parseDate(f.date);\n\
       if (!d) return res(c, null, `\"${f.date}\" is not a date`);\n\
       const age = days(d, now), limit = c.staleAfterDays;\n\
+      if (!Number.isFinite(limit)) return res(c, null, 'no staleAfterDays declared');\n\
       const over = age > limit;\n\
       return res(c, !over, c.kind === 'content-date'\n\
         ? `${age}d since ${f.date}${over ? `, over ${limit}d` : ''}`\n\
@@ -161480,24 +160572,24 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
+\n\
  \n\
-  const FILES = new Map();\n\
-  function readSvg(ref) {\n\
-    const key = ref.repo + '@' + ref.ref + ':' + ref.path;\n\
-    if (!FILES.has(key)) {\n\
-      FILES.set(key, (async () => {\n\
-        try {\n\
-          if (!window.GH) return null;\n\
+  let missed = 0;\n\
+  async function once(map, key, { repo, ref, path }, make, why) {\n\
+    if (!window.GH) return null;\n\
+    try {\n\
+      return await window.GH.once(map, key, async () => {\n\
 \n\
 \n\
 \n\
-          const g = new window.GH({ token: window.TOKEN || '', repo: ref.repo, ...(ref.ref ? { ref: ref.ref } : {}) });\n\
-          return drawable((await g.get(ref.path)).text);\n\
-        } catch { return null; }\n\
-      })());\n\
-    }\n\
-    return FILES.get(key);\n\
+        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path));\n\
+        return file && make(file.text);\n\
+      });\n\
+    } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
   }\n\
+\n\
+  const FILES = new Map();\n\
+  const readSvg = (ref) => once(FILES, ref.repo + '@' + ref.ref + ':' + ref.path, ref, drawable, ref.repo + ':' + ref.path + ' is not drawn');\n\
 \n\
  \n\
   function drawable(text) {\n\
@@ -161519,26 +160611,20 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-  const MANIFESTS = new Map(), CONFIGS = new Map();\n\
 \n\
 \n\
-  async function manifest(repo) {\n\
-    try {\n\
-      return await window.GH.once(CONFIGS, repo, async () => {\n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo }).get('.web-tools.json'));\n\
-        return file && JSON.parse(file.text);\n\
-      });\n\
-    } catch (e) { window.__note?.(e, { where: 'kits/repo-mark.js', why: repo + ' is drawn without its manifest' }); return null; }\n\
-  }\n\
+  const MARKS = new Map(), CONFIGS = new Map(), RETRY_MS = 60000;\n\
+  const manifest = (repo) => once(CONFIGS, repo, { repo, path: '.web-tools.json' }, JSON.parse, repo + ' is drawn without its manifest');\n\
   function of(repo) {\n\
-    if (!MANIFESTS.has(repo)) {\n\
-      MANIFESTS.set(repo, (async () => {\n\
-        const cfg = await manifest(repo);\n\
-        const l = await load(spec(cfg, repo));\n\
-        return l.declared || l.svg ? l : null;\n\
-      })());\n\
-    }\n\
-    return MANIFESTS.get(repo);\n\
+    const hit = MARKS.get(repo);\n\
+    if (hit && Date.now() < hit.until) return hit.p;\n\
+    const own = { until: Infinity }, before = missed;\n\
+    MARKS.set(repo, own);\n\
+    return own.p = (async () => {\n\
+      const l = await load(spec(await manifest(repo), repo));\n\
+      if (missed > before) own.until = Date.now() + RETRY_MS;\n\
+      return l.declared || l.svg ? l : null;\n\
+    })();\n\
   }\n\
 \n\
   function html(s, o = {}) {\n\
@@ -163892,10 +162978,6 @@ ${body.outerHTML}\n\
   "lib/kits/research-parts.js": "\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
@@ -163943,9 +163025,12 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
+\n\
 \n\
 \n\
  \n\
@@ -163959,7 +163044,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
 (() => {\n\
-  const enc = (s) => String(s).split('/').map(encodeURIComponent).join('/');\n\
+  const enc = (s) => window.RepoAddress.github.enc(s);\n\
   const dec = (s) => {\n\
     try { return String(s).split('/').map(decodeURIComponent).join('/'); }\n\
     catch { return String(s); }\n\
@@ -164000,10 +163085,15 @@ ${body.outerHTML}\n\
     if (verb === 'tree' && tail.length) {\n\
       return { kind: 'ref', repo, ref: tail.join('/') };\n\
     }\n\
-    if (verb === 'commits' && tail.length) {\n\
-      return { kind: 'ref', repo, ref: tail.join('/') };\n\
+    if (verb === 'commit' && /^[0-9a-f]{7,40}$/i.test(tail[0] || '')) {\n\
+      return { kind: 'ref', repo, ref: tail[0], base: tail[0] + '^' };\n\
     }\n\
-    return { kind: 'ref', repo };\n\
+    if (verb === 'commits' && tail.length) {\n\
+      return tail.length > 1 && /\\.[a-z]\\w*$/i.test(tail[tail.length - 1])\n\
+        ? { kind: 'ref', repo, ref: tail[0], path: tail.slice(1).join('/') }\n\
+        : { kind: 'ref', repo, ref: tail.join('/') };\n\
+    }\n\
+    return verb === 'commits' ? { kind: 'ref', repo } : null;\n\
   }\n\
 \n\
   function parse(input) {\n\
@@ -164522,7 +163612,7 @@ ${body.outerHTML}\n\
                            pathsToRead };\n\
 })();\n\
 ",
-  "lib/kits/route-join.js": " \n\
+  "lib/kits/route-join.js": "\n\
 \n\
 \n\
  \n\
@@ -164532,18 +163622,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
 \n\
  \n\
  \n\
-\n\
-\n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
@@ -164558,39 +163639,14 @@ ${body.outerHTML}\n\
   const MANIFEST = 'docs/app-routes.csv';\n\
   const VOCAB = 'docs/vocabularies.csv';\n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-  async function pool(items, worker, size = 6) {\n\
-    const out = new Array(items.length);\n\
-    let i = 0;\n\
-    const run = async () => {\n\
-      while (i < items.length) {\n\
-        const idx = i++;\n\
-        try { out[idx] = await worker(items[idx], idx); } catch { out[idx] = null; }\n\
-      }\n\
-    };\n\
-    await Promise.all(Array.from({ length: Math.min(size, items.length) }, run));\n\
-    return out;\n\
-  }\n\
-\n\
- \n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
-\n\
- \n\
- \n\
   async function manifest(gh) {\n\
     try {\n\
       const [routesText, vocabText] = await Promise.all([\n\
         gh.get(MANIFEST).then(r => r.text),\n\
-        gh.get(VOCAB).then(r => r.text).catch(() => ''),\n\
+        gh.get(VOCAB).then(r => r.text).catch(e => { window.__note?.(e, { where: 'kits/route-join.js', why: 'App views show no group' }); return ''; }),\n\
       ]);\n\
       return window.routeActivity.manifest(\n\
         window.Csv.rows(routesText).map(r => ({\n\
@@ -164620,30 +163676,28 @@ ${body.outerHTML}\n\
     }\n\
   }\n\
 \n\
- \n\
 \n\
- \n\
 \n\
+\n\
+  const TOGETHER = 20;\n\
   async function dates(gh, paths, ref) {\n\
-    const rows = await pool(paths, async (p) => {\n\
-      const commits = await gh.req('commits?path=' + encodeURIComponent(p)\n\
-                                   + '&sha=' + encodeURIComponent(ref) + '&per_page=1');\n\
-      const c = commits && commits[0];\n\
-      if (!c) return null;\n\
-      return { path: p, touch: {\n\
-        date: c.commit?.committer?.date || c.commit?.author?.date || '',\n\
-        sha: c.sha, shortSha: (c.sha || '').slice(0, 7),\n\
-        subject: (c.commit?.message || '').split('\\n')[0],\n\
-        author: c.author?.login || c.commit?.author?.name || '',\n\
-        url: c.html_url || '',\n\
-      } };\n\
-    });\n\
-    const touches = {};\n\
-    for (const r of rows) if (r) touches[r.path] = r.touch;\n\
-    return touches;\n\
+    const lots = Array.from({ length: Math.ceil(paths.length / TOGETHER) }, (_, i) => paths.slice(i * TOGETHER, (i + 1) * TOGETHER));\n\
+    const touches = {}, unread = [];\n\
+    await Promise.all(lots.map(async (lot) => {\n\
+      try {\n\
+        for (const [path, c] of await gh.lastCommits(lot, ref)) touches[path] = {\n\
+          date: c.committedDate, sha: c.oid, shortSha: c.oid.slice(0, 7), subject: c.messageHeadline,\n\
+          author: c.author?.user?.login || c.author?.name || '', url: c.url,\n\
+        };\n\
+      } catch (e) {\n\
+        unread.push(...lot.map((id) => ({ id, error: window.GH.why(e) })));\n\
+        window.__note?.(e, { where: 'kits/route-join.js', why: 'App files show no date' });\n\
+      }\n\
+    }));\n\
+    return { touches, unread };\n\
   }\n\
 \n\
-  window.RouteJoin = { MANIFEST, VOCAB, pool, manifest, branchFiles, dates };\n\
+  window.RouteJoin = { MANIFEST, VOCAB, manifest, branchFiles, dates };\n\
 })();\n\
 ",
   "lib/kits/row-menu.js": "\n\
@@ -164685,32 +163739,13 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
+\n\
+\n\
  \n\
- \n\
- \n\
- \n\
+\n\
 (() => {\n\
-\n\
- \n\
- \n\
-\n\
-  const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
-  if (!window.io && ghRef) ghRef.load('kits/io.js').catch(() => {});\n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
-\n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const el = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (v == null || v === false) continue;\n\
-      if (k === 'text') el.textContent = v;\n\
-      else el.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids.flat()) if (k) el.append(k);\n\
-    return el;\n\
-  };\n\
+  const { h } = window;\n\
+  const copyItem = (label, icon, text) => ({ icon, label, run: () => window.copy.text(text()).then(ok => ok ? 'Copied' : 'Copy failed') });\n\
 \n\
  \n\
  \n\
@@ -164728,6 +163763,11 @@ ${body.outerHTML}\n\
     ...rows.map(r => columns.map(c => cell(r[c.field]))),\n\
   ].map(r => r.join('\\t')).join('\\n');\n\
 \n\
+ \n\
+\n\
+  const titleOf = (c) => c.getElement?.()?.querySelector('.tabulator-col-title')?.textContent.trim()\n\
+    || String(c.getDefinition()?.title || c.getField() || '').replace(/<[^>]*>/g, '');\n\
+\n\
 \n\
  \n\
  \n\
@@ -164735,7 +163775,7 @@ ${body.outerHTML}\n\
     try {\n\
       return table.getColumns()\n\
         .filter(c => c.getField && c.getField() && (!c.isVisible || c.isVisible()))\n\
-        .map(c => ({ field: c.getField(), title: (c.getDefinition() || {}).title || c.getField() }));\n\
+        .map(c => ({ field: c.getField(), title: titleOf(c) }));\n\
     } catch { return []; }\n\
   };\n\
   const activeRows = (table) => {\n\
@@ -164818,8 +163858,9 @@ ${body.outerHTML}\n\
              + ' flex w-full items-center gap-2 text-left ' + (dense ? 'max-sm:min-h-8' : 'max-sm:min-h-11') + ' hover:bg-base-200',\n\
       }, it.icon ? h('i', { class: 'ph ' + it.icon + ' shrink-0 text-base opacity-70' }) : null, label);\n\
       row.addEventListener('click', () => {\n\
+        const failed = (e) => { window.__note?.(e, { where: 'kits/row-menu.js', why: 'The menu item \"' + it.label + '\" failed' }); return 'Failed'; };\n\
         let said;\n\
-        try { said = it.run && it.run(); } catch (e) { said = 'Failed'; }\n\
+        try { said = it.run && it.run(); } catch (e) { said = failed(e); }\n\
         const settle = (t) => {\n\
           if (!t || live?.el !== el) return;\n\
           label.textContent = t;\n\
@@ -164827,7 +163868,7 @@ ${body.outerHTML}\n\
  \n\
           if (!it.keep) setTimeout(() => { if (live?.el === el) close(); }, 700);\n\
         };\n\
-        if (said && typeof said.then === 'function') said.then(settle, () => settle('Failed'));\n\
+        if (said && typeof said.then === 'function') said.catch(failed).then(settle);\n\
         else if (typeof said === 'string') settle(said);\n\
         else if (!it.keep) close();\n\
       });\n\
@@ -164865,7 +163906,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
 \n\
 \n\
 \n\
@@ -164975,12 +164015,7 @@ ${body.outerHTML}\n\
         run: () => { window.recordDeck.fromGrid(table, { ...(opts.deck || {}), startRow: data }); },\n\
       });\n\
     }\n\
-    if (opts.copy !== false && cols.length) {\n\
-      items.push({\n\
-        icon: 'ph-copy', label: 'Copy this ' + noun,\n\
-        run: () => copyText(tsv(cols, [data])).then(ok => ok ? 'Copied' : 'Copy failed'),\n\
-      });\n\
-    }\n\
+    if (opts.copy !== false && cols.length) items.push(copyItem('Copy this ' + noun, 'ph-copy', () => tsv(cols, [data])));\n\
     for (const it of (opts.items || [])) {\n\
       items.push({ ...it, run: () => it.run && it.run({ row, data, table }) });\n\
     }\n\
@@ -164989,17 +164024,17 @@ ${body.outerHTML}\n\
 \n\
   function attach(table, opts = {}) {\n\
     if (!table || typeof table.on !== 'function') return () => {};\n\
+ \n\
     const onRow = (e, row) => {\n\
       if (e && e.target && e.target.closest && e.target.closest(INTERACTIVE)) return;\n\
-      if (opts.skip && opts.skip(e)) return;\n\
 \n\
       if (opts.on !== 'context' && String(window.getSelection?.() || '')) return;\n\
       const items = rowItems(table, row, opts);\n\
       if (!items.length) return;\n\
       if (opts.on === 'context' && e && e.cancelable) e.preventDefault();\n\
       const el = row.getElement && row.getElement();\n\
-      swallowRelease(e);\n\
       open({ ...at(e, el), items, mark: el });\n\
+      return true;\n\
     };\n\
 \n\
  \n\
@@ -165017,7 +164052,7 @@ ${body.outerHTML}\n\
       if (!rowEl) return;\n\
       let row = null;\n\
       try { row = table.getRows('visible').find(r => r.getElement() === rowEl); } catch {   }\n\
-      if (row) onRow(e, row);\n\
+      if (row && onRow(e, row)) swallowRelease(e);\n\
     }) : () => {};\n\
     return () => {\n\
       close();\n\
@@ -165071,10 +164106,8 @@ ${body.outerHTML}\n\
   function copyTableItem(table) {\n\
     const n = activeRows(table).length;\n\
     if (!n || !copyColumns(table).length) return null;\n\
-    return {\n\
-      icon: 'ph-table', label: n === 1 ? 'Copy 1 row' : 'Copy ' + n.toLocaleString() + ' rows',\n\
-      run: () => copyText(tsv(copyColumns(table), activeRows(table))).then(ok => ok ? 'Copied' : 'Copy failed'),\n\
-    };\n\
+    return copyItem(n === 1 ? 'Copy 1 row' : 'Copy ' + n.toLocaleString() + ' rows', 'ph-table',\n\
+      () => tsv(copyColumns(table), activeRows(table)));\n\
   }\n\
 \n\
  \n\
@@ -165115,12 +164148,12 @@ ${body.outerHTML}\n\
     const shown = columnsOf(table);\n\
     const grouped = groupFields(table)\n\
       .filter(f => !shown.some(c => c.field === f))\n\
-      .map(f => ({ field: f, title: titleOf(table, f) }));\n\
+      .map(f => ({ field: f, title: nameOf(table, f) }));\n\
     return [...grouped, ...shown];\n\
   };\n\
-  const titleOf = (table, field) => {\n\
+  const nameOf = (table, field) => {\n\
     const c = table.getColumns().find(x => x.getField() === field);\n\
-    return String(c?.getDefinition()?.title || field).replace(/<[^>]*>/g, '');\n\
+    return c ? titleOf(c) : field;\n\
   };\n\
 \n\
 \n\
@@ -165131,27 +164164,25 @@ ${body.outerHTML}\n\
 \n\
   function headerItems(table, column, opts) {\n\
     const field = column.getField();\n\
-    const name = column.getElement()?.querySelector('.tabulator-col-title')?.textContent?.trim() || field || 'Column';\n\
+    const name = titleOf(column) || 'Column';\n\
     const cols = table.getColumns().filter(c => c.getField());\n\
     const shown = cols.filter(c => c.isVisible());\n\
     const values = () => activeRows(table);\n\
     const items = [];\n\
-    const rest = tableItems(table, opts, column);\n\
-    if (rest.length) items.push({ heading: opts.tableHeading || 'Table' }, ...rest);\n\
+    const rest = tableItems(table, opts);\n\
+    if (rest.length) items.push({ heading: 'Table' }, ...rest);\n\
     const own = [];\n\
 \n\
     const by = groupFields(table);\n\
-    if (field && opts.group !== false && !by.includes(field) && distinctKeysUnder(values(), [...by, field], GROUP_MAX)) {\n\
+    if (field && !by.includes(field) && distinctKeysUnder(values(), [...by, field], GROUP_MAX)) {\n\
       own.push(by.length\n\
         ? { icon: 'ph-list-plus', label: 'Add to grouping', run: () => setGrouping(table, [...by, field]) }\n\
         : { icon: 'ph-list-dashes', label: 'Group by this column', run: () => setGrouping(table, [field]) });\n\
     }\n\
     if (field && opts.copy !== false) {\n\
       const n = values().length;\n\
-      if (n) own.push({\n\
-        icon: 'ph-copy', label: n === 1 ? 'Copy 1 value' : 'Copy ' + n.toLocaleString() + ' values',\n\
-        run: () => copyText(tsv([{ field, title: name }], values())).then(ok => ok ? 'Copied' : 'Copy failed'),\n\
-      });\n\
+      if (n) own.push(copyItem(n === 1 ? 'Copy 1 value' : 'Copy ' + n.toLocaleString() + ' values', 'ph-copy',\n\
+        () => tsv([{ field, title: name }], values())));\n\
     }\n\
     if (shown.length > 1) own.push({\n\
       icon: 'ph-eye-slash', label: 'Hide column',\n\
@@ -165163,16 +164194,15 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
-  function tableItems(table, opts = {}, column = null) {\n\
+  function tableItems(table, opts = {}) {\n\
     const cols = table.getColumns().filter(c => c.getField());\n\
     const filterable = cols.some(c => c.getDefinition()?.headerFilter);\n\
     const items = [];\n\
     const by = groupFields(table);\n\
     if (by.length) {\n\
-      items.push({ icon: 'ph-list', label: 'Ungroup (' + by.map(f => titleOf(table, f)).join(' | ') + ')', run: () => setGrouping(table, []) });\n\
+      items.push({ icon: 'ph-list', label: 'Ungroup (' + by.map(f => nameOf(table, f)).join(' | ') + ')', run: () => setGrouping(table, []) });\n\
       if (by.length > 1) for (const f of by) items.push({\n\
-        icon: 'ph-minus', label: 'Stop grouping by ' + titleOf(table, f),\n\
+        icon: 'ph-minus', label: 'Stop grouping by ' + nameOf(table, f),\n\
         run: () => setGrouping(table, by.filter(x => x !== f)),\n\
       });\n\
     }\n\
@@ -165193,7 +164223,6 @@ ${body.outerHTML}\n\
       const it = copyTableItem(table);\n\
       if (it) items.push(it);\n\
     }\n\
-    for (const it of (opts.tableItems || [])) items.push({ ...it, run: () => it.run && it.run({ table, column }) });\n\
     return items;\n\
   }\n\
 \n\
@@ -165242,9 +164271,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
- \n\
- \n\
+\n\
+\n\
   function grid(el, config = {}, opts = {}) {\n\
     const table = new window.Tabulator(el, {\n\
       ...config,\n\
@@ -167014,12 +166042,14 @@ ${body.outerHTML}\n\
  \n\
 \n\
   const cutPrint = (h) => h >>> (32 - PRINTS.BITS);\n\
+\n\
+  const wordHash = (w) => {\n\
+    let h = 0x811c9dc5;\n\
+    for (let i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
+    return h >>> 0;\n\
+  };\n\
   function printRuns(words) {\n\
-    const wh = words.map((w) => {\n\
-      let h = 0x811c9dc5;\n\
-      for (let i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 0x01000193); }\n\
-      return h >>> 0;\n\
-    });\n\
+    const wh = words.map(wordHash);\n\
     const out = [];\n\
     for (let i = 0; i + PRINTS.K <= wh.length; i++) {\n\
       let h = 0;\n\
@@ -167138,7 +166168,7 @@ ${body.outerHTML}\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
+    tokens, wordHash, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -169117,6 +168147,8 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -169293,15 +168325,17 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
   function sumsCost(model, m) {\n\
     const p = PRICES[model];\n\
     if (!p) return null;\n\
     const v = (k) => num(m && m[k]);\n\
-    const cost = (v('input') * p.input + v('cache_read') * p.cacheRead + v('output') * p.output) / 1e6\n\
-      + (v('cache_write_1h') * p.input * WRITE_1H + v('cache_write_5m') * p.input * WRITE_5M) / 1e6;\n\
-    const reload = (v('reload_write_1h') * p.input * WRITE_1H + v('reload_write_5m') * p.input * WRITE_5M) / 1e6\n\
-      - v('reload_written') * p.cacheRead / 1e6;\n\
-    return { cost, reload };\n\
+    const wrote = (h1, m5) => (v(h1) * p.input * WRITE_1H + v(m5) * p.input * WRITE_5M) / 1e6;\n\
+    const read = (v('input') * p.input + v('cache_read') * p.cacheRead) / 1e6, output = v('output') * p.output / 1e6;\n\
+    const write = wrote('cache_write_1h', 'cache_write_5m'), reloadWrite = wrote('reload_write_1h', 'reload_write_5m');\n\
+    return { cost: read + write + output, read, write, output, reloadWrite, reload: reloadWrite - v('reload_written') * p.cacheRead / 1e6 };\n\
   }\n\
 \n\
   function fromExtract(extract) {\n\
@@ -169360,7 +168394,7 @@ ${body.outerHTML}\n\
     };\n\
   }\n\
 \n\
-  window.SessionUsage = { PRICES, WRITE_1H, WRITE_5M, IDLE_CONTEXT, isOwnerPrompt, stepCost, compactionName, read, fromExtract };\n\
+  window.SessionUsage = { PRICES, WRITE_1H, WRITE_5M, IDLE_CONTEXT, isOwnerPrompt, stepCost, sumsCost, compactionName, read, fromExtract };\n\
 })();\n\
 ",
   "lib/kits/sessions-crawl.js": " \n\
@@ -169842,7 +168876,6 @@ ${body.outerHTML}\n\
  \n\
 (() => {\n\
   const ROOT = 'skill-outputs';\n\
-  const SCHEMA = 'skill-output/1';\n\
   const MANIFEST = 'output.json';\n\
   const FALLBACK_ENTRIES = ['index.html', 'diff.html'];\n\
 \n\
@@ -169925,7 +168958,7 @@ ${body.outerHTML}\n\
       .map(i => ({ addr: i.addr.trim(), note: typeof i.note === 'string' ? i.note : '' }));\n\
 \n\
     return {\n\
-      schema: typeof parsed?.schema === 'string' ? parsed.schema : (hasManifest ? '' : ''),\n\
+      schema: typeof parsed?.schema === 'string' ? parsed.schema : '',\n\
       skill: (typeof parsed?.skill === 'string' && parsed.skill) || skill,\n\
       folder,\n\
       dir,\n\
@@ -169960,7 +168993,6 @@ ${body.outerHTML}\n\
 \n\
   window.SkillOutputs = {\n\
     ROOT,\n\
-    SCHEMA,\n\
     MANIFEST,\n\
     isRunDirName,\n\
     sortRunDirs,\n\
@@ -170696,11 +169728,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -170920,7 +169947,7 @@ ${body.outerHTML}\n\
   };\n\
 })();\n\
 ",
-  "lib/kits/standoff.js": "\n\
+  "lib/kits/standoff.js": " \n\
 \n\
 \n\
  \n\
@@ -170946,7 +169973,9 @@ ${body.outerHTML}\n\
 (() => {\n\
   const sorted = (so) => [...so.units].sort((a, b) => a.start - b.start);\n\
   const words = (text, a, b) => text.slice(a, b).split(/\\s+/).filter(Boolean).length;\n\
-  const at = (so, uid) => sorted(so).findIndex(u => u.uid === uid);\n\
+ \n\
+ \n\
+  const at = (so, uid) => { const units = sorted(so); return { units, i: units.findIndex(u => u.uid === uid) }; };\n\
  \n\
 \n\
   const bytes = (s) => new TextEncoder().encode(s).length;\n\
@@ -171034,14 +170063,15 @@ ${body.outerHTML}\n\
 \n\
 \n\
     split(so, text, o) {\n\
-      const i = at(so, o.uid), u = so.units[i];\n\
+      const { units, i } = at(so, o.uid), u = units[i];\n\
       if (!u || !(u.start < o.at && o.at < u.end)) return null;\n\
       if (!text.slice(u.start, o.at).trim() || !text.slice(o.at, u.end).trim()) return null;\n\
       const half = (a, b, suf) => ({ ...u, uid: u.uid + suf, start: a, end: b,\n\
         words: words(text, a, b), from: 'split:' + u.uid,\n\
         ...(o.why ? { why: o.why } : {}) });\n\
-      so.units.splice(i, 1, half(u.start, o.at, 'a'), half(o.at, u.end, 'b'));\n\
-      for (const h of so.units.slice(i, i + 2)) h.kind = kindOf(text, h.start, h.end);\n\
+      units.splice(i, 1, half(u.start, o.at, 'a'), half(o.at, u.end, 'b'));\n\
+      so.units = units;\n\
+      for (const h of units.slice(i, i + 2)) h.kind = kindOf(text, h.start, h.end);\n\
 \n\
  \n\
 \n\
@@ -171050,7 +170080,7 @@ ${body.outerHTML}\n\
       return o.uid + 'a';\n\
     },\n\
     merge(so, text, o) {\n\
-      const i = at(so, o.uid), u = so.units[i], n = so.units[i + 1];\n\
+      const { units, i } = at(so, o.uid), u = units[i], n = units[i + 1];\n\
       if (!u || !n) return null;\n\
 \n\
 \n\
@@ -171069,10 +170099,14 @@ ${body.outerHTML}\n\
 \n\
 \n\
       const heir = o.keep === 'right' ? n : u;\n\
-      so.units.splice(i, 2, { ...heir, start: u.start, end: n.end,\n\
+      units.splice(i, 2, { ...heir, start: u.start, end: n.end,\n\
         kind: kindOf(text, u.start, n.end),\n\
         words: words(text, u.start, n.end), from: `merge:${u.uid}+${n.uid}`,\n\
         ...(o.why ? { why: o.why } : {}) });\n\
+      so.units = units;\n\
+\n\
+\n\
+      for (const ins of so.insertions || []) if (ins.after === n.uid) ins.after = heir.uid;\n\
       return heir.uid;\n\
     },\n\
 \n\
@@ -171085,7 +170119,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
     shift(so, text, o) {\n\
-      const i = at(so, o.after), u = so.units[i], n = so.units[i + 1];\n\
+      const { units, i } = at(so, o.after), u = units[i], n = units[i + 1];\n\
       if (!u || !n) return null;\n\
       if (!(u.start < o.to && o.to < n.end)) return null;\n\
       if (!text.slice(u.start, o.to).trim() || !text.slice(o.to, n.end).trim()) return null;\n\
@@ -171165,10 +170199,11 @@ ${body.outerHTML}\n\
     for (let n = 0; n < patch.length; n++) {\n\
       const op = patch[n], run = ops[op.op];\n\
       if (!run) return { so: base, complaints: [`op ${n + 1}: unknown operation ${JSON.stringify(op.op)}`] };\n\
+      const name = `${op.op} ${op.uid ?? boundary(op.after)}`;\n\
       if (run(so, text, op) === null)\n\
-        return { so: base, complaints: [`op ${n + 1}: ${op.op} ${op.uid} was refused`] };\n\
+        return { so: base, complaints: [`op ${n + 1}: ${name} was refused`] };\n\
       const bad = check(so, text);\n\
-      if (bad.length) return { so: base, complaints: bad.map(b => `op ${n + 1} (${op.op} ${op.uid}): ${b}`) };\n\
+      if (bad.length) return { so: base, complaints: bad.map(b => `op ${n + 1} (${name}): ${b}`) };\n\
     }\n\
     return { so, complaints: [] };\n\
   }\n\
@@ -171691,6 +170726,7 @@ ${body.outerHTML}\n\
     const set = (name, value) => { for (const w of windows) w[name] = value; };\n\
 \n\
     const release = () => {\n\
+      if (!held.length) return;\n\
       for (const b of bridged.splice(0)) b.w.removeEventListener('web-tools:compare-ref', b.on);\n\
       if (o.bridge) window.__compareRef = null;\n\
       for (const h of held) {\n\
@@ -173858,7 +172894,7 @@ ${body.outerHTML}\n\
     differs: 'ph-fill ph-warning-circle text-error',\n\
     none: 'ph ph-minus-circle text-base-content/40',\n\
   };\n\
-  window.SyncStatus = { ICON, TONES: Object.keys(ICON) };\n\
+  window.SyncStatus = { ICON };\n\
 })();\n\
 ",
   "lib/kits/table-stats.js": "\n\
@@ -173870,16 +172906,15 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
-\n\
- \n\
  \n\
 \n\
  \n\
+ \n\
 \n\
+ \n\
 \n\
  \n\
- \n\
- \n\
+\n\
  \n\
 \n\
  \n\
@@ -173905,199 +172940,195 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
 \n\
- \n\
   const DISTINCT_CAP = 2000;\n\
-  const DataProfile = {\n\
-    parseNum,\n\
-    analyze(rows, opts = {}) {\n\
-      const N = rows.length;\n\
+  function profile(rows, opts = {}) {\n\
+    const N = rows.length;\n\
 \n\
 \n\
-      const titles = new Map((opts.columns || []).map(c => [c.field, String(c.title ?? c.field)]));\n\
-      const colSet = new Set(titles.keys());\n\
-      for (const r of rows) for (const k in r) colSet.add(k);\n\
-      const colNames = [...colSet];\n\
+    const titles = new Map((opts.columns || []).map(c => [c.field, String(c.title ?? c.field)]));\n\
+    const colSet = new Set(titles.keys());\n\
+    for (const r of rows) for (const k in r) colSet.add(k);\n\
+    const colNames = [...colSet];\n\
 \n\
-      let totalFilledCells = 0;\n\
-      const typeCounts = { numeric: 0, categorical: 0, text: 0, temporal: 0, empty: 0 };\n\
+    let totalFilledCells = 0;\n\
+    const typeCounts = { numeric: 0, categorical: 0, text: 0, temporal: 0, empty: 0 };\n\
 \n\
-      const columns = colNames.map((name, colIdx) => {\n\
-        let nulls = 0;\n\
-        let numParsed = 0;\n\
-        let numSum = 0;\n\
-        let numMin = Infinity;\n\
-        let numMax = -Infinity;\n\
-        let numZeros = 0;\n\
-        let numNegs = 0;\n\
-        const numVals = [];\n\
+    const columns = colNames.map((name, colIdx) => {\n\
+      let nulls = 0;\n\
+      let numParsed = 0;\n\
+      let numSum = 0;\n\
+      let numMin = Infinity;\n\
+      let numMax = -Infinity;\n\
+      let numZeros = 0;\n\
+      let numNegs = 0;\n\
+      const numVals = [];\n\
 \n\
-        let temporalMatches = 0;\n\
-        let textLenSum = 0;\n\
-        const valCounts = new Map();\n\
+      let temporalMatches = 0;\n\
+      let textLenSum = 0;\n\
+      const valCounts = new Map();\n\
 \n\
-        for (let i = 0; i < N; i++) {\n\
-          const val = rows[i][name];\n\
-          if (val == null || val === '' || (typeof val === 'string' && val.trim() === '')) {\n\
-            nulls++;\n\
-            continue;\n\
-          }\n\
-\n\
-          totalFilledCells++;\n\
-          const strVal = String(val).trim();\n\
-          textLenSum += strVal.length;\n\
-\n\
- \n\
-          if (valCounts.size < DISTINCT_CAP || valCounts.has(strVal)) {\n\
-            valCounts.set(strVal, (valCounts.get(strVal) || 0) + 1);\n\
-          }\n\
-\n\
-\n\
-          const num = parseNum(val);\n\
-          if (num !== null) {\n\
-            numParsed++;\n\
-            numSum += num;\n\
-            if (num < numMin) numMin = num;\n\
-            if (num > numMax) numMax = num;\n\
-            if (num === 0) numZeros++;\n\
-            if (num < 0) numNegs++;\n\
-            numVals.push(num);\n\
-          }\n\
-\n\
- \n\
-          if (/^\\d{4}(-\\d{2}(-\\d{2})?)?$/.test(strVal)) {\n\
-            temporalMatches++;\n\
-          }\n\
+      for (let i = 0; i < N; i++) {\n\
+        const val = rows[i][name];\n\
+        if (val == null || val === '' || (typeof val === 'string' && val.trim() === '')) {\n\
+          nulls++;\n\
+          continue;\n\
         }\n\
 \n\
-        const filled = N - nulls;\n\
-        const fillRate = N > 0 ? filled / N : 0;\n\
-        const distinctCount = valCounts.size;\n\
-\n\
-\n\
-        let type = 'categorical';\n\
-        let icon = 'ph-tag';\n\
-        let color = 'text-primary';\n\
-\n\
-        if (filled === 0) {\n\
-          type = 'empty';\n\
-          icon = 'ph-prohibit';\n\
-          color = 'text-base-content/30';\n\
-          typeCounts.empty++;\n\
-        } else if (numParsed === filled && filled > 0 && !(temporalMatches === filled && numMin >= 1900 && numMax <= 2100)) {\n\
-          type = 'numeric';\n\
-          icon = 'ph-hash';\n\
-          color = 'text-success';\n\
-          typeCounts.numeric++;\n\
-        } else if (temporalMatches >= filled * 0.9 && filled > 0) {\n\
-          type = 'temporal';\n\
-          icon = 'ph-calendar';\n\
-          color = 'text-secondary';\n\
-          typeCounts.temporal++;\n\
-        } else if (textLenSum / filled > 60 || (distinctCount > 50 && distinctCount >= filled * 0.85)) {\n\
-          type = 'text';\n\
-          icon = 'ph-article';\n\
-          color = 'text-accent';\n\
-          typeCounts.text++;\n\
-        } else {\n\
-          type = 'categorical';\n\
-          icon = 'ph-tag';\n\
-          color = 'text-primary';\n\
-          typeCounts.categorical++;\n\
-        }\n\
+        totalFilledCells++;\n\
+        const strVal = String(val).trim();\n\
+        textLenSum += strVal.length;\n\
 \n\
  \n\
-        let numStats = null;\n\
-        if (type === 'numeric' && numVals.length) {\n\
-          numVals.sort((a, b) => a - b);\n\
-          const p25 = numVals[Math.floor(numVals.length * 0.25)];\n\
-          const median = numVals[Math.floor(numVals.length * 0.5)];\n\
-          const p75 = numVals[Math.floor(numVals.length * 0.75)];\n\
-          const mean = numSum / numVals.length;\n\
-\n\
- \n\
-          const bins = [];\n\
-          const binCount = 10;\n\
-          const range = numMax - numMin;\n\
-          const step = range > 0 ? range / binCount : 1;\n\
-          for (let b = 0; b < binCount; b++) {\n\
-            bins.push({\n\
-              from: numMin + b * step,\n\
-              to: numMin + (b + 1) * step,\n\
-              count: 0,\n\
-            });\n\
-          }\n\
-          for (const v of numVals) {\n\
-            let idx = range > 0 ? Math.floor((v - numMin) / step) : 0;\n\
-            if (idx >= binCount) idx = binCount - 1;\n\
-            bins[idx].count++;\n\
-          }\n\
-          const maxBin = Math.max(1, ...bins.map(b => b.count));\n\
-          for (const b of bins) b.pct = b.count / maxBin;\n\
-\n\
-          numStats = {\n\
-            min: numMin, max: numMax, sum: numSum, mean, median, p25, p75,\n\
-            zeros: numZeros, negatives: numNegs, bins,\n\
-          };\n\
+        if (valCounts.size < DISTINCT_CAP || valCounts.has(strVal)) {\n\
+          valCounts.set(strVal, (valCounts.get(strVal) || 0) + 1);\n\
         }\n\
 \n\
 \n\
-        const topValues = [];\n\
-        if (valCounts.size > 0 && type !== 'empty') {\n\
-          const sorted = [...valCounts.entries()].sort((a, b) => b[1] - a[1]);\n\
-          for (let i = 0; i < Math.min(6, sorted.length); i++) {\n\
-            const [val, cnt] = sorted[i];\n\
-            topValues.push({\n\
-              value: val,\n\
-              count: cnt,\n\
-              pct: cnt / filled,\n\
-            });\n\
-          }\n\
+        const num = parseNum(val);\n\
+        if (num !== null) {\n\
+          numParsed++;\n\
+          numSum += num;\n\
+          if (num < numMin) numMin = num;\n\
+          if (num > numMax) numMax = num;\n\
+          if (num === 0) numZeros++;\n\
+          if (num < 0) numNegs++;\n\
+          numVals.push(num);\n\
         }\n\
 \n\
-        return {\n\
-          index: colIdx,\n\
-          name,\n\
-          title: titles.get(name) ?? name,\n\
-          type,\n\
-          icon,\n\
-          color,\n\
-          nulls,\n\
-          filled,\n\
-          fillRate,\n\
-          distinctCount,\n\
  \n\
+        if (/^\\d{4}(-\\d{2}(-\\d{2})?)?$/.test(strVal)) {\n\
+          temporalMatches++;\n\
+        }\n\
+      }\n\
 \n\
-          distinctCapped: distinctCount >= DISTINCT_CAP,\n\
-          numStats,\n\
-          topValues,\n\
-          avgLen: filled > 0 ? Math.round(textLenSum / filled) : 0,\n\
+      const filled = N - nulls;\n\
+      const fillRate = N > 0 ? filled / N : 0;\n\
+      const distinctCount = valCounts.size;\n\
+\n\
+\n\
+      let type = 'categorical';\n\
+      let icon = 'ph-tag';\n\
+      let color = 'text-primary';\n\
+\n\
+      if (filled === 0) {\n\
+        type = 'empty';\n\
+        icon = 'ph-prohibit';\n\
+        color = 'text-base-content/30';\n\
+        typeCounts.empty++;\n\
+      } else if (numParsed === filled && filled > 0 && !(temporalMatches === filled && numMin >= 1900 && numMax <= 2100)) {\n\
+        type = 'numeric';\n\
+        icon = 'ph-hash';\n\
+        color = 'text-success';\n\
+        typeCounts.numeric++;\n\
+      } else if (temporalMatches >= filled * 0.9 && filled > 0) {\n\
+        type = 'temporal';\n\
+        icon = 'ph-calendar';\n\
+        color = 'text-secondary';\n\
+        typeCounts.temporal++;\n\
+      } else if (textLenSum / filled > 60 || (distinctCount > 50 && distinctCount >= filled * 0.85)) {\n\
+        type = 'text';\n\
+        icon = 'ph-article';\n\
+        color = 'text-accent';\n\
+        typeCounts.text++;\n\
+      } else {\n\
+        type = 'categorical';\n\
+        icon = 'ph-tag';\n\
+        color = 'text-primary';\n\
+        typeCounts.categorical++;\n\
+      }\n\
+\n\
+ \n\
+      let numStats = null;\n\
+      if (type === 'numeric' && numVals.length) {\n\
+        numVals.sort((a, b) => a - b);\n\
+        const p25 = numVals[Math.floor(numVals.length * 0.25)];\n\
+\n\
+        const mid = numVals.length >> 1;\n\
+        const median = numVals.length % 2 ? numVals[mid] : (numVals[mid - 1] + numVals[mid]) / 2;\n\
+        const p75 = numVals[Math.floor(numVals.length * 0.75)];\n\
+        const mean = numSum / numVals.length;\n\
+\n\
+ \n\
+        const bins = [];\n\
+        const binCount = 10;\n\
+        const range = numMax - numMin;\n\
+        const step = range > 0 ? range / binCount : 1;\n\
+        for (let b = 0; b < binCount; b++) {\n\
+          bins.push({\n\
+            from: numMin + b * step,\n\
+            to: numMin + (b + 1) * step,\n\
+            count: 0,\n\
+          });\n\
+        }\n\
+        for (const v of numVals) {\n\
+          let idx = range > 0 ? Math.floor((v - numMin) / step) : 0;\n\
+          if (idx >= binCount) idx = binCount - 1;\n\
+          bins[idx].count++;\n\
+        }\n\
+        const maxBin = Math.max(1, ...bins.map(b => b.count));\n\
+        for (const b of bins) b.pct = b.count / maxBin;\n\
+\n\
+        numStats = {\n\
+          min: numMin, max: numMax, sum: numSum, mean, median, p25, p75,\n\
+          zeros: numZeros, negatives: numNegs, bins,\n\
         };\n\
-      });\n\
+      }\n\
 \n\
-      const cellCount = N * colNames.length;\n\
-      const overallFillRate = cellCount > 0 ? totalFilledCells / cellCount : 0;\n\
+\n\
+      const topValues = [];\n\
+      if (valCounts.size > 0 && type !== 'empty') {\n\
+        const sorted = [...valCounts.entries()].sort((a, b) => b[1] - a[1]);\n\
+        for (let i = 0; i < Math.min(6, sorted.length); i++) {\n\
+          const [val, cnt] = sorted[i];\n\
+          topValues.push({\n\
+            value: val,\n\
+            count: cnt,\n\
+            pct: cnt / filled,\n\
+          });\n\
+        }\n\
+      }\n\
 \n\
       return {\n\
-        rowCount: N,\n\
-        colCount: colNames.length,\n\
-        cellCount,\n\
-        fillRate: overallFillRate,\n\
-        typeCounts,\n\
-        columns,\n\
+        index: colIdx,\n\
+        name,\n\
+        title: titles.get(name) ?? name,\n\
+        type,\n\
+        icon,\n\
+        color,\n\
+        nulls,\n\
+        filled,\n\
+        fillRate,\n\
+        distinctCount,\n\
+ \n\
+\n\
+        distinctCapped: distinctCount >= DISTINCT_CAP,\n\
+        numStats,\n\
+        topValues,\n\
+        avgLen: filled > 0 ? Math.round(textLenSum / filled) : 0,\n\
       };\n\
-    },\n\
-  };\n\
+    });\n\
+\n\
+    const cellCount = N * colNames.length;\n\
+    const overallFillRate = cellCount > 0 ? totalFilledCells / cellCount : 0;\n\
+\n\
+    return {\n\
+      rowCount: N,\n\
+      colCount: colNames.length,\n\
+      cellCount,\n\
+      fillRate: overallFillRate,\n\
+      typeCounts,\n\
+      columns,\n\
+    };\n\
+  }\n\
 \n\
 \n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
   const blank = (x) => x == null || x === '' ? '(blank)' : String(x);\n\
 \n\
@@ -174114,7 +173145,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
   function scan(rows) {\n\
-    const cols = [...new Set(rows.slice(0, 500).flatMap(r => Object.keys(r)))];\n\
+    const seenCols = new Set();\n\
+    for (const r of rows) for (const k in r) seenCols.add(k);\n\
+    const cols = [...seenCols];\n\
     const distinct = {}, isNum = {}, dec = {};\n\
     for (const c of cols) {\n\
       const seen = new Set();\n\
@@ -174248,38 +173281,45 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+  function names(res, cfg) {\n\
+    const keys = res.colKeys || [];\n\
+    const taken = new Set(cfg.rows || []);\n\
+    const free = (n) => { while (taken.has(n)) n = 'pivot ' + n; taken.add(n); return n; };\n\
+    return { cells: keys.map(free), level: free('level'), rows: free('rows'), value: free(keys.length ? 'total' : label(cfg)) };\n\
+  }\n\
+\n\
+ \n\
+\n\
  \n\
   function flat(res, cfg) {\n\
     const dims = cfg.rows || [], keys = res.colKeys || [];\n\
-    const mcol = label(cfg);\n\
+    const n = names(res, cfg);\n\
     const out = [];\n\
     const walk = (node, path) => {\n\
-      const row = { level: path.length };\n\
+      const row = { [n.level]: path.length };\n\
       dims.forEach((d, i) => { row[d] = i < path.length ? path[i] : ''; });\n\
-      row.rows = node.n;\n\
+      row[n.rows] = node.n;\n\
  \n\
 \n\
-      for (const k of keys) row[k] = k in node.cells ? node.cells[k] : '';\n\
-      row[keys.length ? 'total' : mcol] = node.value;\n\
+      keys.forEach((k, i) => { row[n.cells[i]] = k in node.cells ? node.cells[k] : ''; });\n\
+      row[n.value] = node.value;\n\
       out.push(row);\n\
-      for (const k of node.children) walk(k, [...path, k.label]);\n\
+      for (const kid of node.children) walk(kid, [...path, kid.label]);\n\
     };\n\
     walk(res.tree, []);\n\
     return out;\n\
   }\n\
 \n\
-  const TableStats = {\n\
+  window.TableStats = {\n\
     parseNum,\n\
-    profile: (rows, opts) => DataProfile.analyze(rows, opts),\n\
-    pivot: { scan, defaults, tree, flat, label, round, decFor },\n\
+    profile,\n\
+    pivot: { scan, defaults, tree, flat, names, label, round, decFor },\n\
   };\n\
-  window.TableStats = TableStats;\n\
-\n\
- \n\
-  window.DataProfile = DataProfile;\n\
 })();\n\
 ",
-  "lib/kits/tabular-explorer.js": " \n\
+  "lib/kits/tabular-explorer.js": "\n\
  \n\
 \n\
 \n\
@@ -174313,24 +173353,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
 (() => {\n\
- \n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const el = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (v == null || v === false) continue;\n\
-      if (k === 'text') el.textContent = v;\n\
-      else if (k === 'html') el.innerHTML = v;\n\
-      else if (k.startsWith('on') && typeof v === 'function') {\n\
-        el.addEventListener(k.slice(2).toLowerCase(), v);\n\
-      } else el.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids.flat()) if (k != null && k !== false) el.append(k);\n\
-    return el;\n\
-  };\n\
-\n\
- \n\
-\n\
-  const esc = (s) => window.esc(s);\n\
+  const h = (...a) => window.h(...a), esc = (s) => window.esc(s);\n\
 \n\
  \n\
 \n\
@@ -174349,6 +173372,8 @@ ${body.outerHTML}\n\
   };\n\
 \n\
   const fmtPct = (p) => `${Math.round(p * 100)}%`;\n\
+ \n\
+  const fmtDistinct = (col, less = 0) => (col.distinctCount - less).toLocaleString() + (col.distinctCapped ? '+' : '');\n\
 \n\
 \n\
 \n\
@@ -174571,9 +173596,7 @@ ${body.outerHTML}\n\
       navGroup.setAttribute('data-pill-scope', tabScope);\n\
       navGroup.classList.add('data-[pill-armed]:outline-2', 'data-[pill-armed]:outline-dashed', 'data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)]', 'data-[pill-over]:outline-solid', 'data-[pill-over]:outline-[var(--color-primary)]');\n\
 \n\
-\n\
       function setView(view) {\n\
-        if (view === 'profile') view = 'columns';\n\
         activeView = view;\n\
 \n\
         tabData.classList.toggle('tab-active', view === 'data');\n\
@@ -174621,23 +173644,25 @@ ${body.outerHTML}\n\
       let tabulatorInstance = null;\n\
       let headerFiltersVisible = true;\n\
       const emptyColNames = profile.columns.filter(c => c.type === 'empty').map(c => c.name);\n\
+ \n\
+ \n\
+      const tapped = new Map();\n\
+      const headerMatch = (field) => (want, v) => {\n\
+        const has = String(v ?? '');\n\
+        return tapped.get(field) === want ? has.trim() === want : has.toLowerCase().includes(String(want).toLowerCase());\n\
+      };\n\
 \n\
       if (typeof Tabulator !== 'undefined') {\n\
         try {\n\
           const config = {\n\
             data: rows,\n\
-            ...(columns ? {\n\
-              columns: columns.map(c => ({\n\
-                ...c, title: esc(c.title ?? c.field),\n\
-                headerFilter: 'input', headerFilterPlaceholder: 'Filter...',\n\
-              })),\n\
-              nestedFieldSeparator: false,\n\
-            } : {\n\
-              autoColumns: true,\n\
-              autoColumnsDefinitions: (defs) => defs.map(d => ({\n\
-                ...d, headerFilter: 'input', headerFilterPlaceholder: 'Filter...',\n\
-              })),\n\
-            }),\n\
+\n\
+\n\
+            columns: (columns || profile.columns.map(c => ({ field: c.name, title: c.title }))).map(c => ({\n\
+              ...c, title: esc(c.title ?? c.field),\n\
+              headerFilter: 'input', headerFilterPlaceholder: 'Filter...', headerFilterFunc: headerMatch(c.field),\n\
+            })),\n\
+            nestedFieldSeparator: false,\n\
             ...(opts.filter?.col && opts.filter?.find ? {\n\
               initialHeaderFilter: [{ field: String(opts.filter.col), value: String(opts.filter.find) }],\n\
             } : {}),\n\
@@ -174696,6 +173721,8 @@ ${body.outerHTML}\n\
  \n\
         if (!headerFiltersVisible) setHeaderFilters(true);\n\
         tabulatorInstance.clearFilter(true);\n\
+        tapped.clear();\n\
+        tapped.set(colName, value);\n\
         tabulatorInstance.setHeaderFilterValue(colName, value);\n\
       }\n\
 \n\
@@ -174798,20 +173825,12 @@ ${body.outerHTML}\n\
         const itemDownload = h('li', {},\n\
           h('a', {\n\
             class: 'flex items-center gap-2',\n\
-            onClick: (e) => {\n\
+            onClick: async () => {\n\
               menuDetails.removeAttribute('open');\n\
-              const fields = profile.columns.map(c => c.title);\n\
-              const values = rows.map(r => profile.columns.map(c => r[c.name] ?? ''));\n\
-              const csv = typeof Papa !== 'undefined'\n\
-                ? Papa.unparse({ fields, data: values })\n\
-                : [fields, ...values].map(row => row.map(v => `\"${String(v).replace(/\"/g, '\"\"')}\"`).join(',')).join('\\n');\n\
-              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });\n\
-              const url = URL.createObjectURL(blob);\n\
-              const a = document.createElement('a');\n\
-              a.href = url;\n\
-              a.download = name;\n\
-              a.click();\n\
-              URL.revokeObjectURL(url);\n\
+              if (!window.Csv) await ghRef?.load('kits/csv.js');\n\
+              if (!window.io) await ghRef?.load('kits/io.js');\n\
+              const lines = [profile.columns.map(c => c.title), ...rows.map(r => profile.columns.map(c => r[c.name]))];\n\
+              window.io.save(lines.map(window.Csv.line).join('\\n'), name.replace(/\\.[^./]*$/, '') + '.csv', 'text/csv;charset=utf-8');\n\
             },\n\
           },\n\
             h('i', { class: 'ph ph-download-simple' }),\n\
@@ -174917,12 +173936,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
-\n\
 \n\
 \n\
  \n\
-\n\
         const listPane = h('div', { class: 'max-md:shrink-0 max-md:max-h-[45%] md:flex-1 min-h-0 overflow-y-auto bg-base-100 border-b md:border-b-0 md:border-r border-base-300' });\n\
  \n\
         const detailPane = h('div', { class: 'max-md:flex-1 w-full md:w-80 lg:w-96 md:shrink-0 min-h-0 overflow-y-auto bg-base-200/40 p-3.5' });\n\
@@ -175025,7 +174041,7 @@ ${body.outerHTML}\n\
                   col.nulls > 0 ? h('span', { class: 'text-warning/80', text: `(${col.nulls})` }) : null\n\
                 )\n\
               ),\n\
-              h('td', { class: 'text-right font-mono text-xs text-base-content/70', text: col.distinctCount.toLocaleString() }),\n\
+              h('td', { class: 'text-right font-mono text-xs text-base-content/70', text: fmtDistinct(col) }),\n\
               h('td', { class: 'align-middle' }, summaryNode)\n\
             );\n\
             tbody.append(tr);\n\
@@ -175124,7 +174140,7 @@ ${body.outerHTML}\n\
  \n\
           if (col.topValues && col.topValues.length && col.type !== 'empty') {\n\
             const freqTitle = h('div', { class: 'flex items-center justify-between text-[11px] font-mono text-base-content/70 mt-1' },\n\
-              h('span', { text: `Values (${col.distinctCount.toLocaleString()} distinct):` }),\n\
+              h('span', { text: `Values (${fmtDistinct(col)} distinct):` }),\n\
               h('span', { class: 'text-[10px] opacity-60', text: 'Tap to filter' })\n\
             );\n\
             panel.append(freqTitle);\n\
@@ -175160,9 +174176,6 @@ ${body.outerHTML}\n\
 \n\
         updateSplitView();\n\
       }\n\
-\n\
-\n\
-      const renderProfileView = renderColumnsView;\n\
 \n\
 \n\
 \n\
@@ -175244,15 +174257,13 @@ ${body.outerHTML}\n\
 \n\
       async function copyPivotOf(out) {\n\
         if (!out) return false;\n\
-        const { cfg, flat } = out;\n\
+        const { cfg, flat, names } = out;\n\
         const cols = [...cfg.rows.map(d => ({ field: d, title: columnTitle(d) })),\n\
-          { field: 'rows', title: 'rows' },\n\
-          ...Object.keys(flat[0] || {}).filter(k => k !== 'level' && k !== 'rows' && !cfg.rows.includes(k)).map(k => ({ field: k, title: k }))];\n\
+          ...[names.rows, ...names.cells, names.value].map(k => ({ field: k, title: k }))];\n\
         const clean = (v) => v == null ? '' : String(v).replace(/[\\t\\r\\n]+/g, ' ');\n\
         const text = [cols.map(c => clean(c.title)), ...flat.map(r => cols.map(c => clean(r[c.field])))]\n\
           .map(r => r.join('\\t')).join('\\n');\n\
-        try { if (window.io?.copy) return await window.io.copy(text); await navigator.clipboard.writeText(text); return true; }\n\
-        catch { return false; }\n\
+        return window.copy.text(text);\n\
       }\n\
 \n\
  \n\
@@ -175260,13 +174271,14 @@ ${body.outerHTML}\n\
       function pivotTable(rowsIn, cfg) {\n\
         const res = P().tree(rowsIn, cfg);\n\
         const flat = P().flat(res, cfg);\n\
-        const keys = res.colKeys;\n\
-        const valueCol = keys.length ? 'total' : P().label(cfg);\n\
+        const keys = res.colKeys, names = P().names(res, cfg);\n\
+        const valueCol = names.value;\n\
         const counting = cfg.agg === 'count';\n\
         const head = counting ? 'Rows' : `${cfg.agg.toUpperCase()} of ${columnTitle(cfg.measure)}`;\n\
-        const leaves = flat.filter(r => r.level === cfg.rows.length);\n\
+        const leaves = flat.filter(r => r[names.level] === cfg.rows.length);\n\
         const total = flat[0];\n\
-        const maxAbs = Math.max(1, ...leaves.map(r => Math.abs(r[valueCol] || 0)));\n\
+        const maxAbs = Math.max(...leaves.map(r => Math.abs(r[valueCol] || 0))) || 1;\n\
+        const fig = (n) => n === '' ? '' : fmtNum(n, Math.max(2, cfg.dec || 0));\n\
 \n\
         const table = h('table', { class: 'table table-xs table-pin-rows w-full border border-base-300' });\n\
         table.append(h('thead', {},\n\
@@ -175285,11 +174297,11 @@ ${body.outerHTML}\n\
           const pct = Math.min(100, Math.round((Math.abs(v) / maxAbs) * 100));\n\
           tbody.append(h('tr', { class: 'hover:bg-base-200/50 transition-colors' },\n\
             ...cfg.rows.map((d, i) => h('td', { class: i ? 'text-base-content/70' : 'font-medium', text: r[d] })),\n\
-            counting ? null : h('td', { class: 'text-right font-mono text-base-content/60', text: r.rows.toLocaleString() }),\n\
-            ...keys.map(k => h('td', { class: 'text-right font-mono tabular-nums', text: r[k] === '' ? '' : fmtNum(r[k]) })),\n\
+            counting ? null : h('td', { class: 'text-right font-mono text-base-content/60', text: r[names.rows].toLocaleString() }),\n\
+            ...names.cells.map(k => h('td', { class: 'text-right font-mono tabular-nums', text: fig(r[k]) })),\n\
             h('td', { class: 'text-right font-mono tabular-nums relative p-0 overflow-hidden' },\n\
               h('div', { class: 'absolute inset-y-0 right-0 bg-primary/15 rounded-l', style: `width: ${pct}%` }),\n\
-              h('span', { class: `relative px-3 py-1.5 block font-semibold ${v < 0 ? 'text-warning' : 'text-base-content'}`, text: fmtNum(v) })\n\
+              h('span', { class: `relative px-3 py-1.5 block font-semibold ${v < 0 ? 'text-warning' : 'text-base-content'}`, text: fig(v) })\n\
             )\n\
           ));\n\
         }\n\
@@ -175298,12 +174310,12 @@ ${body.outerHTML}\n\
           h('tr', { class: 'bg-base-200/80 font-bold border-t-2 border-base-300 text-xs' },\n\
             h('td', { text: 'Grand Total' }),\n\
             ...cfg.rows.slice(1).map((_, i) => h('td', { class: 'font-normal text-base-content/60', text: i === 0 ? note : '' })),\n\
-            counting ? null : h('td', { class: 'text-right font-mono', text: total.rows.toLocaleString() }),\n\
-            ...keys.map(k => h('td', { class: 'text-right font-mono', text: total[k] === '' ? '' : fmtNum(total[k]) })),\n\
-            h('td', { class: 'text-right font-mono text-primary px-3 py-1.5', text: fmtNum(total[valueCol]) })\n\
+            counting ? null : h('td', { class: 'text-right font-mono', text: total[names.rows].toLocaleString() }),\n\
+            ...names.cells.map(k => h('td', { class: 'text-right font-mono', text: fig(total[k]) })),\n\
+            h('td', { class: 'text-right font-mono text-primary px-3 py-1.5', text: fig(total[valueCol]) })\n\
           )\n\
         ));\n\
-        return { node: table, flat, cfg, skipped: res.skipped, note };\n\
+        return { node: table, flat, names, cfg, skipped: res.skipped, note };\n\
       }\n\
 \n\
  \n\
@@ -175400,7 +174412,7 @@ ${body.outerHTML}\n\
             h('span', { class: 'flex-1 min-w-0 truncate font-bold', 'data-title-tip': col.title, text: col.title }),\n\
             h('span', { class: `badge badge-xs shrink-0 uppercase text-[10px] ${col.color}`, text: col.type })),\n\
           h('div', { class: 'flex justify-between gap-2 text-base-content/70' },\n\
-            h('span', { text: `${fmtPct(col.fillRate)} · ${col.distinctCount.toLocaleString()} distinct` }),\n\
+            h('span', { text: `${fmtPct(col.fillRate)} · ${fmtDistinct(col)} distinct` }),\n\
             col.nulls ? h('span', { class: 'text-warning', text: `${col.nulls.toLocaleString()} null` }) : null));\n\
         if (col.type === 'numeric' && col.numStats) {\n\
           const st = col.numStats;\n\
@@ -175417,7 +174429,7 @@ ${body.outerHTML}\n\
             onClick: () => filterByColumnValue(col.name, tv.value),\n\
           }, h('span', { class: 'flex-1 min-w-0 truncate', text: tv.value }),\n\
              h('span', { class: 'shrink-0 tabular-nums text-base-content/60', text: tv.count.toLocaleString() })))));\n\
-          if (col.distinctCount > top.length) card.append(h('span', { class: 'text-base-content/50', text: `+${(col.distinctCount - top.length).toLocaleString()} more` }));\n\
+          if (col.distinctCount > top.length) card.append(h('span', { class: 'text-base-content/50', text: `+${fmtDistinct(col, top.length)} more` }));\n\
         }\n\
         return card;\n\
       }\n\
@@ -175432,11 +174444,17 @@ ${body.outerHTML}\n\
         if (filterCard) filterCard.classList.add('hidden');\n\
         filterCardField = null;\n\
       };\n\
+\n\
+      const counts = new Map();\n\
       const valueCountsOf = (f) => {\n\
-        const m = new Map();\n\
-        for (const r of rows) { const v = String(r[f] ?? ''); m.set(v, (m.get(v) || 0) + 1); }\n\
-        return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], undefined, { numeric: true })).slice(0, 500);\n\
+        if (!counts.has(f)) {\n\
+          const m = new Map();\n\
+          for (const r of rows) { const v = String(r[f] ?? ''); m.set(v, (m.get(v) || 0) + 1); }\n\
+          counts.set(f, [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], undefined, { numeric: true })));\n\
+        }\n\
+        return counts.get(f);\n\
       };\n\
+      const VALUES_DRAWN = 500;\n\
       const allValsOf = (f) => valueCountsOf(f).map(([v]) => v);\n\
       const isValKept = (f, v) => {\n\
         if (pv.pick?.[f] != null) return v === pv.pick[f];\n\
@@ -175459,7 +174477,7 @@ ${body.outerHTML}\n\
         const g = pv.ranges?.[field] || {};\n\
         const head = h('div', { class: 'flex items-center justify-between gap-2 px-3 pb-1.5 font-medium text-xs border-b border-base-200' },\n\
           h('span', { class: 'font-mono font-semibold truncate', text: columnTitle(field) }),\n\
-          h('span', { class: 'text-base-content/50 whitespace-nowrap', text: numeric ? 'number' : `${vals.length} values` }));\n\
+          h('span', { class: 'text-base-content/50 whitespace-nowrap', text: numeric ? 'number' : `${vals.length.toLocaleString()} values` }));\n\
         const parts = [head];\n\
         if (numeric) {\n\
           const mkBound = (k, ph) => h('input', {\n\
@@ -175489,7 +174507,7 @@ ${body.outerHTML}\n\
               onClick: () => { setPivot(PivotFields.setExcluded(pv, field, allVals)); renderFilterCardBody(field); },\n\
             }, 'None')));\n\
           const ul = h('ul', { class: 'min-h-0 flex-1 overflow-y-auto border-t border-base-200 py-0.5 max-h-56' });\n\
-          for (const [v, n] of vals) {\n\
+          for (const [v, n] of vals.slice(0, VALUES_DRAWN)) {\n\
             const kept = isValKept(field, v);\n\
             const cb = h('input', {\n\
               type: 'checkbox', class: 'checkbox checkbox-xs flex-none', 'data-pivot-check': v,\n\
@@ -175506,7 +174524,7 @@ ${body.outerHTML}\n\
             });\n\
             const onlyBtn = h('button', {\n\
               type: 'button', 'data-pivot-only': v,\n\
-              class: 'hidden flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary hover:bg-primary/10 group-hover:inline-flex focus:inline-flex',\n\
+              class: 'flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary opacity-0 hover:bg-primary/10 focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-60',\n\
               onClick: (e) => {\n\
                 e.preventDefault();\n\
                 setPivot(PivotFields.setExcluded(pv, field, allVals.filter((x) => x !== v)));\n\
@@ -175522,6 +174540,7 @@ ${body.outerHTML}\n\
               onlyBtn,\n\
               h('span', { class: 'flex-none font-mono text-[11px] tabular-nums text-base-content/60', text: String(n) })));\n\
           }\n\
+          if (vals.length > VALUES_DRAWN) ul.append(h('li', { class: 'px-2.5 py-1 text-xs text-base-content/60', text: `${(vals.length - VALUES_DRAWN).toLocaleString()} rarer values not listed` }));\n\
           parts.push(ul);\n\
         }\n\
         filterCard.replaceChildren(...parts);\n\
@@ -175554,8 +174573,8 @@ ${body.outerHTML}\n\
           onChange: (e) => onChange(e.target.value),\n\
         }, ...options.map(([k, l]) => h('option', { value: k, selected: k === value, text: l })));\n\
         const pill = (f, zone) => {\n\
-          const badge = PivotFields.filterBadge(pv, f, allValsOf(f));\n\
           const active = PivotFields.isFiltered(pv, f);\n\
+          const badge = active ? PivotFields.filterBadge(pv, f, allValsOf(f)) : '';\n\
           const filterBtn = h('button', {\n\
             type: 'button', 'data-pivot-filter': f,\n\
             class: `inline-flex cursor-pointer items-center gap-0.5 self-stretch border-l border-base-content/15 px-1.5 text-[11px] leading-none hover:bg-base-300/60 ${active ? 'bg-warning/30 font-semibold text-base-content' : 'text-base-content/55'}`,\n\
@@ -175786,8 +174805,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -175809,7 +174827,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
 (() => {\n\
-  const SCHEMA = 'text-collection/v1';\n\
   const PATHS = {\n\
     passages: 'projects/text/passages.jsonl',\n\
     variants: 'projects/text/variants.jsonl',\n\
@@ -175821,6 +174838,7 @@ ${body.outerHTML}\n\
   const PURPOSE_COLUMNS = ['purpose', 'kind', 'prompt', 'gloss'];\n\
   const SCOPE_WARNING = 'Retained variants are prior work on the same string, not recommendations for this selection.';\n\
   const loads = new Map();\n\
+  let nthLoad = 0;\n\
   const authScopes = new Map();\n\
   let nextAuthScope = 1;\n\
 \n\
@@ -175889,37 +174907,10 @@ ${body.outerHTML}\n\
   }\n\
 \n\
 \n\
- \n\
-  function parseCsv(text) {\n\
-    const rows = [];\n\
-    let row = [], field = '', quoted = false;\n\
-    const s = String(text ?? '');\n\
-    for (let i = 0; i < s.length; i++) {\n\
-      const c = s[i];\n\
-      if (quoted) {\n\
-        if (c === '\"' && s[i + 1] === '\"') { field += '\"'; i++; }\n\
-        else if (c === '\"') quoted = false;\n\
-        else field += c;\n\
-      }\n\
-      else if (c === '\"') quoted = true;\n\
-      else if (c === ',') { row.push(field); field = ''; }\n\
-      else if (c === '\\n' || c === '\\r') {\n\
-        if (c === '\\r' && s[i + 1] === '\\n') i++;\n\
-        row.push(field); field = '';\n\
-        if (row.some(v => v !== '')) rows.push(row);\n\
-        row = [];\n\
-      }\n\
-      else field += c;\n\
-    }\n\
-    row.push(field);\n\
-    if (row.some(v => v !== '')) rows.push(row);\n\
-    return rows;\n\
-  }\n\
-\n\
-\n\
 \n\
   function parsePurposes(text, warnings) {\n\
-    const [header, ...rows] = parseCsv(text);\n\
+    if (!window.Csv) { warnings.push('kits/csv.js did not load; no definitions are shown'); return {}; }\n\
+    const [header, ...rows] = window.Csv.cells(text);\n\
     if (!header || PURPOSE_COLUMNS.some((col, i) => header[i] !== col)) {\n\
       warnings.push(`${PATHS.purposes}: the header is not ${PURPOSE_COLUMNS.join(',')}; no definitions are shown`);\n\
       return {};\n\
@@ -175936,15 +174927,10 @@ ${body.outerHTML}\n\
     return out;\n\
   }\n\
 \n\
-  const fileMeta = (meta = {}, path) => ({\n\
-    path, sha: String(meta.sha || ''), size: Number.isFinite(meta.size) ? meta.size : null, url: meta.url || '',\n\
-  });\n\
-\n\
- \n\
  \n\
 \n\
- \n\
-  async function build({ files, metadata = {}, repo = '', ref = 'main', warnings: carried = [] }) {\n\
+\n\
+  async function build({ files, warnings: carried = [] }) {\n\
     const warnings = [...carried];\n\
     for (const role of ['passages', 'variants']) {\n\
       if (typeof files?.[role] !== 'string') throw new Error(`TextCollection is missing ${role}: ${PATHS[role]}`);\n\
@@ -175959,20 +174945,19 @@ ${body.outerHTML}\n\
       if (row.id in passages) throw new Error(`${PATHS.passages} repeats passage ${row.id}`);\n\
       passages[row.id] = row.text;\n\
     }\n\
-    const variantPath = metadata.variants?.path || PATHS.variants;\n\
     const variants = [];\n\
     const seen = new Set();\n\
     const byAuthor = {};\n\
     const byPurpose = {};\n\
-    for (const row of parseJsonl(files.variants, variantPath)) {\n\
+    for (const row of parseJsonl(files.variants, PATHS.variants)) {\n\
       const { from, to, author, purpose } = row || {};\n\
-      if (!(from in passages) || !(to in passages)) throw new Error(`${variantPath} names a passage the collection does not hold`);\n\
-      if (from === to) throw new Error(`${variantPath} offers a passage as its own variant`);\n\
+      if (!(from in passages) || !(to in passages)) throw new Error(`${PATHS.variants} names a passage the collection does not hold`);\n\
+      if (from === to) throw new Error(`${PATHS.variants} offers a passage as its own variant`);\n\
       if (typeof author !== 'string' || !author || typeof purpose !== 'string' || !purpose) {\n\
-        throw new Error(`${variantPath} has a variant without an author or a purpose`);\n\
+        throw new Error(`${PATHS.variants} has a variant without an author or a purpose`);\n\
       }\n\
       const variant = { id: await variantId({ from, to, author, purpose }), from, to, author, purpose };\n\
-      if (seen.has(variant.id)) throw new Error(`${variantPath} repeats variant ${variant.id}`);\n\
+      if (seen.has(variant.id)) throw new Error(`${PATHS.variants} repeats variant ${variant.id}`);\n\
       seen.add(variant.id);\n\
       variants.push(variant);\n\
       byAuthor[author] = (byAuthor[author] || 0) + 1;\n\
@@ -176019,27 +175004,20 @@ ${body.outerHTML}\n\
     }\n\
  \n\
 \n\
-    let occurrences = null, occurrenceCommits = {};\n\
+    let occurrences = null;\n\
     if (typeof files.occurrences === 'string') {\n\
       try {\n\
         const snap = JSON.parse(files.occurrences);\n\
         occurrences = snap && typeof snap.at === 'object' ? snap.at : {};\n\
-        occurrenceCommits = snap?.commits || {};\n\
       } catch (error) { warnings.push(`${PATHS.occurrences} is not JSON; no occurrences are shown`); }\n\
     }\n\
     return {\n\
-      schema: SCHEMA,\n\
-      repo,\n\
-      ref,\n\
-      sources: Object.fromEntries(Object.keys(PATHS).map(role =>\n\
-        [role, fileMeta(metadata[role], metadata[role]?.path || PATHS[role])])),\n\
       passages,\n\
       variants,\n\
       proposals,\n\
       purposes,\n\
       reviews,\n\
       occurrences,\n\
-      occurrenceCommits,\n\
       warnings,\n\
       summary: {\n\
         passages: Object.keys(passages).length,\n\
@@ -176196,8 +175174,7 @@ ${body.outerHTML}\n\
     if (!gh || typeof gh.get !== 'function') throw new Error('TextCollection.load requires a GH client');\n\
     const key = loadKey(gh, quiet);\n\
     const held = loads.get(key);\n\
-    if (fresh) loads.delete(key);\n\
-    else if (held) {\n\
+    if (held && !fresh) {\n\
 \n\
 \n\
  \n\
@@ -176225,43 +175202,34 @@ ${body.outerHTML}\n\
       wrapped.cause = error;\n\
       return wrapped;\n\
     };\n\
-    const promise = (async () => {\n\
-      const read = (path) => gh.get(path, readOptions).catch(error => { throw unavailable(error); });\n\
- \n\
+    const read = (path) => gh.get(path, readOptions).catch(error => { throw unavailable(error); });\n\
+    const run = async () => {\n\
  \n\
 \n\
-      const soft = (path) => read(path).then(file => ({ file }), error => ({ error }));\n\
-      const [passages, variants, proposalRead, purposeRead, reviewRead, occurrenceRead] = await Promise.all([\n\
-        read(PATHS.passages), read(PATHS.variants), soft(PATHS.proposals), soft(PATHS.purposes),\n\
-        soft(PATHS.reviews), soft(PATHS.occurrences),\n\
+      const files = {}, warnings = [];\n\
+      const soft = async (role, shown) => {\n\
+        try { files[role] = (await read(PATHS[role])).text; }\n\
+        catch (error) { if (error.status !== 404) warnings.push(`${PATHS[role]} could not be read (${error.message}); no ${shown} are shown`); }\n\
+      };\n\
+      await Promise.all([\n\
+        ...['passages', 'variants'].map(async (role) => { files[role] = (await read(PATHS[role])).text; }),\n\
+        soft('proposals', 'proposals'), soft('purposes', 'definitions'), soft('reviews', 'reviews'), soft('occurrences', 'occurrences'),\n\
+        !window.Csv && Promise.resolve(window.gh?.load?.('kits/csv.js')).catch(() => {}),\n\
       ]);\n\
-      const proposals = proposalRead.file || null;\n\
-      const files = { passages: passages.text, variants: variants.text };\n\
-      const metadata = { passages, variants };\n\
-      const warnings = [];\n\
-      if (proposals) { files.proposals = proposals.text; metadata.proposals = proposals; }\n\
-      else if (proposalRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.proposals} could not be read (${proposalRead.error?.message || 'unknown error'}); no proposals are shown`);\n\
-      }\n\
+      const index = await build({ files, warnings });\n\
+      for (const w of index.warnings) window.__note?.(new Error(w), { where: 'kits/text-collection.js', why: 'Part of the Text collection is not shown' });\n\
+      return index;\n\
+    };\n\
+    const promise = window.__job ? window.__job('Text collection', { cause: 'arrival' }, run) : run();\n\
+\n\
  \n\
-      if (purposeRead.file) { files.purposes = purposeRead.file.text; metadata.purposes = purposeRead.file; }\n\
-      else if (purposeRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.purposes} could not be read (${purposeRead.error?.message || 'unknown error'}); no definitions are shown`);\n\
-      }\n\
-      if (reviewRead.file) { files.reviews = reviewRead.file.text; metadata.reviews = reviewRead.file; }\n\
-      else if (reviewRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.reviews} could not be read (${reviewRead.error?.message || 'unknown error'}); no reviews are shown`);\n\
-      }\n\
-      if (occurrenceRead.file) { files.occurrences = occurrenceRead.file.text; metadata.occurrences = occurrenceRead.file; }\n\
-      else if (occurrenceRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.occurrences} could not be read (${occurrenceRead.error?.message || 'unknown error'}); no occurrences are shown`);\n\
-      }\n\
-      return build({ files, metadata, repo: gh.repo || '', ref: refOf(gh), warnings });\n\
-    })();\n\
-    const entry = { promise, failedAt: 0 };\n\
-    loads.set(key, entry);\n\
-    try { return await promise; }\n\
-    catch (error) {\n\
+    const entry = { promise, failedAt: 0, n: ++nthLoad };\n\
+    if (!held || held.failedAt) loads.set(key, entry);\n\
+    try {\n\
+      const index = await promise;\n\
+      if (!(loads.get(key)?.n > entry.n)) loads.set(key, entry);\n\
+      return index;\n\
+    } catch (error) {\n\
       if (loads.get(key) === entry) entry.failedAt = Date.now();\n\
       throw error;\n\
     }\n\
@@ -176280,7 +175248,6 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   const api = {\n\
-    SCHEMA,\n\
     PATHS,\n\
     SCOPE_WARNING,\n\
  \n\
@@ -176665,7 +175632,7 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
  \n\
@@ -176760,57 +175727,43 @@ ${body.outerHTML}\n\
   const dead = (ctl) => !!ctl && (ctl.disabled || ctl.getAttribute('aria-disabled') === 'true'\n\
     || (ctl.tagName === 'LABEL' && !!ctl.control && ctl.control.disabled));\n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
   const CSS = `\n\
 /* exempt-all(kit): the focus ring and the panel draw on any page that loads the kit, including baked pages whose pruned Tailwind never saw these classes */\n\
-/* The keyboard's focus ring is the trigger's only mark. The :not() skips a\n\
-   bound title-tip whose expression resolved to '', which keeps the attribute\n\
-   and opens nothing. */\n\
 [data-title-tip]:not([data-title-tip=\"\"]):focus-visible{outline:2px solid var(--color-primary,#4f8ef7);\n\
   outline-offset:2px}\n\
-/* Text decoration stays off a control that carries a title-tip, and off anything in it. */\n\
 :is(${CONTROL})[data-title-tip],:is(${CONTROL}) [data-title-tip]{text-decoration:none}\n\
-\n\
-/* The top of the stack: the launcher and its menu sit at 2147482900 and the\n\
-   notes card at 2147482600, and a title-tip under them opened unseen. */\n\
 #wt-title-tip{position:fixed;z-index:2147483647;max-width:34ch;\n\
-  /* Uninterceptable where the pointer can hover: nothing in a title-tip is tapped,\n\
-     and the box must never sit between the pointer and the control. */\n\
   pointer-events:none;\n\
-  /* And it never scrolls. A box that scrolls takes the pointer, and a box that\n\
-     takes the pointer is a panel-tip; see the header. */\n\
   max-height:calc(${LINES} * 1.45em + 14px);overflow:hidden;\n\
   padding:7px 10px;border-radius:7px;\n\
   font-size:12px;line-height:1.45;font-weight:400;text-align:left;\n\
   text-transform:none;letter-spacing:normal;\n\
-  /* pre-line, not normal: a caller that wrote a blank line between two\n\
-     parts of a title-tip (who left a comment, then what the cell stores) meant\n\
-     the break. Runs of spaces still collapse and the text still wraps. */\n\
   white-space:pre-line;\n\
-  /* A hash, a path or a URL has no break point, and the box clips rather than\n\
-     scrolls, so an unbroken run longer than 34ch lost its tail. */\n\
   overflow-wrap:anywhere;\n\
   background:var(--color-base-100,#fff);color:var(--color-base-content,#1c1e21);\n\
   border:1px solid var(--color-base-300,#d9dee3);\n\
   box-shadow:0 6px 20px -6px rgb(0 0 0/.28),0 2px 5px -2px rgb(0 0 0/.16);\n\
   opacity:0;transition:opacity 90ms ease}\n\
 #wt-title-tip[data-open]{opacity:1}\n\
-/* On a screen with no hover the open title-tip takes its own tap and closes on it,\n\
-   so dismissing never depends on finding a tap-safe spot around it. */\n\
 @media (hover:none){#wt-title-tip[data-open]{pointer-events:auto}}\n\
-/* The plain look: the browser's own tooltip, redrawn so it survives a\n\
-   screenshot and keeps the theme. For a few words. */\n\
 #wt-title-tip[data-look=\"plain\"]{border-radius:2px;box-shadow:none;padding:2px 6px;\n\
   font-size:11px;line-height:1.35;\n\
   border-color:color-mix(in srgb,var(--color-base-content,#1c1e21) 35%,transparent)}\n\
-/* The lead line sits on its own row above the title-tip; a title-tip with none is\n\
-   unchanged, since the element is not created at all. */\n\
 #wt-title-tip .wt-title-tip-lead{display:block;font-weight:600}\n\
-/* A pill lead sits in the line, and the text runs on after it. */\n\
 #wt-title-tip .wt-title-tip-lead[data-pill]{display:inline-flex;align-items:center;gap:3px;margin-right:6px;vertical-align:1px;\n\
   padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);line-height:1.5}\n\
-/* A repository's mark, in the line before the path it owns. */\n\
 #wt-title-tip .wt-title-tip-repo{display:inline-flex;font-size:14px;margin-right:5px;vertical-align:-2px}\n\
-/* Pills in place of the text: one row, wrapping, each the lead's pill look. */\n\
 #wt-title-tip .wt-title-tip-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}\n\
 #wt-title-tip .wt-title-tip-pills>span{padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);\n\
   line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}\n\
@@ -176969,9 +175922,10 @@ ${body.outerHTML}\n\
     px = e.clientX; py = e.clientY;\n\
     if (!FINE()) return;\n\
     const el = trigger(e.target);\n\
-    if (!el || el === current) return;\n\
+    if (!el) return;\n\
     clearTimeout(openT);\n\
-    openT = setTimeout(() => open(el), OPEN_MS);\n\
+    if (el === current) clearTimeout(closeT);\n\
+    else openT = setTimeout(() => open(el), OPEN_MS);\n\
   });\n\
 \n\
   document.addEventListener('pointerout', (e) => {\n\
@@ -176987,12 +175941,12 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
+  let swallowed = false;\n\
   document.addEventListener('pointerdown', (e) => {\n\
  \n\
  \n\
-    if (panel && current && panel.contains(e.target)) {\n\
-      close(); e.preventDefault(); e.stopPropagation(); return;\n\
-    }\n\
+    swallowed = !!(panel && current && panel.contains(e.target));\n\
+    if (swallowed) { close(); e.preventDefault(); e.stopPropagation(); return; }\n\
     const el = trigger(e.target);\n\
 \n\
  \n\
@@ -177009,9 +175963,10 @@ ${body.outerHTML}\n\
     if (current) close();\n\
   }, true);\n\
 \n\
-\n\
+ \n\
   document.addEventListener('click', (e) => {\n\
-    if (panel && panel.contains(e.target)) { e.preventDefault(); e.stopPropagation(); }\n\
+    if (swallowed || (panel && panel.contains(e.target))) { e.preventDefault(); e.stopPropagation(); }\n\
+    swallowed = false;\n\
   }, true);\n\
 \n\
 \n\
@@ -177031,7 +175986,7 @@ ${body.outerHTML}\n\
     if (trigger(e.target) === current && current) close();\n\
   });\n\
 \n\
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) close(); });\n\
+  document.addEventListener('keydown', (e) => { swallowed = false; if (e.key === 'Escape' && current) close(); });\n\
 \n\
 \n\
  \n\
@@ -177088,38 +176043,35 @@ ${body.outerHTML}\n\
  \n\
  \n\
   const checked = new WeakSet();\n\
+  function tabStop(el) {\n\
+    if (!text(el) || el.hasAttribute('tabindex') || /^(?:a|button|input|select|textarea|summary)$/i.test(el.tagName)) return;\n\
+    if (!el.closest(CONTROL)) el.tabIndex = 0;\n\
+  }\n\
   function refresh(root = document) {\n\
     root.querySelectorAll('[data-title-tip]').forEach((el) => {\n\
       if (checked.has(el)) return;\n\
       checked.add(el);\n\
       name(el);\n\
     });\n\
-    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach((el) => {\n\
-      const n = el.tagName.toLowerCase();\n\
-      if (n === 'a' || n === 'button' || n === 'input' || n === 'select'\n\
-          || n === 'textarea' || n === 'summary') return;\n\
-      if (el.closest(CONTROL)) return;\n\
-      el.tabIndex = 0;\n\
-    });\n\
+    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach(tabStop);\n\
   }\n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
  \n\
   let pending = 0;\n\
   const observer = new MutationObserver((records) => {\n\
+    if (current && !current.isConnected) close();\n\
     for (const r of records) {\n\
       if (r.type === 'attributes') {\n\
-        if (r.oldValue !== r.target.getAttribute('data-title-tip')) name(r.target);\n\
+        if (r.oldValue !== r.target.getAttribute('data-title-tip')) { name(r.target); tabStop(r.target); }\n\
       } else if (named.has(r.target)) name(r.target);\n\
     }\n\
     if (pending) return;\n\
@@ -177178,8 +176130,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -177213,10 +176163,19 @@ ${body.outerHTML}\n\
   const CFG = { repo: 'mehrlander/web-tools-private', everyMs: 5 * 60000 };\n\
   const OFF_KEY = 'trafficLog:off';\n\
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };\n\
-  const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };\n\
+\n\
+  const refused = new Set();\n\
+  const set = (k, v) => {\n\
+    try { localStorage.setItem(k, v); }\n\
+    catch (e) { if (!refused.has(k)) { refused.add(k); note(e, 'localStorage ' + k + ' is not kept'); } }\n\
+  };\n\
   const drop = (k) => { try { localStorage.removeItem(k); } catch (e) {} };\n\
   const off = () => get(OFF_KEY) === '1' || /[?&]report=off\\b/.test(location.search);\n\
   const tab = Math.random().toString(36).slice(2, 8);\n\
+  const note = (e, why) => window.__note?.(e, { where: 'kits/traffic-log.js', why });\n\
+  const job = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
+\n\
+  const reader = () => { let at; return () => (at = window.Traffic.settled(window.__traffic, at, Date.now())).rows; };\n\
 \n\
   let timer = null;\n\
 \n\
@@ -177239,7 +176198,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
   const STORES = { quarters: { key: 'traffic:quarters', step: 15 }, hours: { key: 'traffic:hours', step: 60 } };\n\
-  let storedN = 0, timedN = 0, pageTimed = false;\n\
+  const toStore = reader();\n\
+  let timedN = 0, pageTimed = false;\n\
 \n\
  \n\
   function timingRows() {\n\
@@ -177260,14 +176220,13 @@ ${body.outerHTML}\n\
       try { out[name] = JSON.parse(get(s.key) || '{}') || {}; } catch (e) { out[name] = {}; }\n\
     }\n\
     if (!T) return out;\n\
-    const rows = (window.__traffic || []).filter(e => e.n > storedN);\n\
+    const rows = toStore();\n\
     const timed = timingRows();\n\
     if (!rows.length && !timed.length) return out;\n\
-    storedN = rows.reduce((m, e) => Math.max(m, e.n), storedN);\n\
     for (const [name, s] of Object.entries(STORES)) {\n\
       T.addBins(out[name], rows, { step: s.step, offset: tz(), owner });\n\
       if (timed.length) window.LoadTiming.addTiming(out[name], timed, { step: s.step, offset: tz(), bin: T.emptyBin });\n\
-      T.pruneBins(out[name], Date.now(), { step: s.step, offset: tz(), keep: T.keepFor(name), callersKeep: T.CALLERS_KEEP });\n\
+      T.pruneBins(out[name], Date.now(), { step: s.step, offset: tz(), keep: T.keepFor(name) });\n\
       set(s.key, JSON.stringify(out[name]));\n\
     }\n\
     return out;\n\
@@ -177312,30 +176271,28 @@ ${body.outerHTML}\n\
           offset: tz(), ...d,\n\
         };\n\
         const path = `${TIMING.dir}/${d.day}/${doc.browserId}.json`;\n\
-        const write = () => gh.save(path, doc, 'Log load timing (logs/load-timing)');\n\
-        await (window.__job ? window.__job('Load timing log', { cause: 'timer' }, write) : write());\n\
+        await job('Load timing log', 'timer', () => gh.save(path, doc, 'Log load timing (logs/load-timing)'));\n\
         paths.push(path);\n\
       }\n\
-      return (TrafficLog.lastTiming = { ok: true, paths, at: now });\n\
+      return { ok: true, paths, at: now };\n\
     } catch (e) {\n\
+      note(e, 'A day of load timing is not filed yet');\n\
  \n\
       const missed = due[paths.length];\n\
       if (missed) set(TIMING.filedKey, localDay(Date.parse(missed.day + 'T12:00:00') - 86400000));\n\
-      return (TrafficLog.lastTiming = { ok: false, why: String(e && e.message || e).slice(0, 200), paths, at: now });\n\
+      return { ok: false, why: why(e), paths, at: now };\n\
     }\n\
   }\n\
 \n\
 \n\
-\n\
- \n\
- \n\
  \n\
  \n\
  \n\
  \n\
 \n\
   const COUNTER = { key: 'traffic:counter', keepMs: 24 * 3600000, everyMs: 50000 };\n\
-  let counterN = 0, counting = false;\n\
+  const toCount = reader();\n\
+  let counting = false;\n\
   const counterStore = () => { try { return JSON.parse(get(COUNTER.key) || '{}') || {}; } catch (e) { return {}; } };\n\
   async function counter() {\n\
     const T = window.Traffic;\n\
@@ -177345,25 +176302,19 @@ ${body.outerHTML}\n\
       const now = Date.now();\n\
       let sample = null;\n\
       const latestAt = (c) => Object.values(c).reduce((m, v) => Math.max(m, v.at || 0), 0);\n\
-      if (now - latestAt(counterStore()) >= COUNTER.everyMs) {\n\
-        if (!off()) {\n\
-          const tok = window.ghAuth?.resolve() || window.TOKEN || '';\n\
-          if (tok) {\n\
-            try {\n\
-              const r = await fetch('https://api.github.com/rate_limit', { cache: 'no-store', headers: { Authorization: 'token ' + tok } });\n\
-              if (r.ok) { const c = (await r.json()).resources.core; sample = { used: c.used, limit: c.limit, reset: c.reset, at: Date.now() }; }\n\
-            } catch (e) {}\n\
-          }\n\
+      if (now - latestAt(counterStore()) >= COUNTER.everyMs && !off() && typeof GH === 'function') {\n\
+        const gh = new GH({ repo: CFG.repo, ref: '' });\n\
+        if (token(gh)) {\n\
+          try {\n\
+            const c = (await job('Traffic counter', 'timer', () => gh.req('/rate_limit', GH.FRESH))).resources.core;\n\
+            sample = { used: c.used, limit: c.limit, reset: c.reset, at: Date.now() };\n\
+          } catch (e) { note(e, 'A minute has no reading of the call counter'); }\n\
         }\n\
       }\n\
  \n\
 \n\
       const c = counterStore();\n\
-      const rows = window.__traffic || [];\n\
-      for (const e of rows) {\n\
-        if (!(e.n > counterN)) continue;\n\
-        if (!e.status && !e.error) break;\n\
-        counterN = e.n;\n\
+      for (const e of toCount()) {\n\
         if (!T.isCoreCall(e)) continue;\n\
         const k = T.counterKey(e.t);\n\
         (c[k] ||= {}).mine = (c[k].mine || 0) + 1;\n\
@@ -177385,7 +176336,11 @@ ${body.outerHTML}\n\
 \n\
 \n\
   const FLAGS = { key: 'traffic:flags', keepMs: 24 * 3600000, cap: 50, everyMs: 2000, quietMs: 10 * 60000 };\n\
-  const flagStore = () => { try { return JSON.parse(get(FLAGS.key) || '[]') || []; } catch (e) { return []; } };\n\
+  const flagStore = (now = Date.now()) => {\n\
+    let f = [];\n\
+    try { f = JSON.parse(get(FLAGS.key) || '[]') || []; } catch (e) {   }\n\
+    return f.filter(x => x && now - x.t < FLAGS.keepMs);\n\
+  };\n\
   let watchedAt = 0;\n\
   function watch(now = Date.now()) {\n\
     const T = window.Traffic;\n\
@@ -177393,7 +176348,7 @@ ${body.outerHTML}\n\
     watchedAt = now;\n\
     const found = T.tripwires(window.__traffic || [], now, { baseline: T.counterBaseline(counterStore(), now), owner });\n\
     if (!found.length) return [];\n\
-    const flags = flagStore().filter(f => now - f.t < FLAGS.keepMs);\n\
+    const flags = flagStore(now);\n\
     const fresh = found.filter(f => !flags.some(x => x.key === f.key && now - x.t < FLAGS.quietMs));\n\
     for (const f of fresh) {\n\
       try { console.warn('[traffic tripwire] ' + f.kind + ': ' + f.detail + ' · caller ' + f.caller); } catch (e) {}\n\
@@ -177447,7 +176402,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-  let keptN = 0, keptPending = [], keptLost = 0, keptMinute = 0, keeping = null;\n\
+  let keptN = 0, keptPending = [], keptLost = 0, keptMinute = 0, keeping = null, keepFailed = '';\n\
   function keep() {\n\
     if (keeping) return keeping;\n\
     keeping = (async () => {\n\
@@ -177470,22 +176425,32 @@ ${body.outerHTML}\n\
       keptPending = pending;\n\
       keptLost += lost;\n\
       if (mins.length) keptMinute = mins[mins.length - 1].t;\n\
+      keepFailed = '';\n\
       return { ok: true, calls: rows.length, minutes: mins.length, lost: keptLost };\n\
-    })().catch(e => ({ ok: false, why: why(e) })).finally(() => { keeping = null; });\n\
+    })().catch(e => {\n\
+\n\
+      if (keepFailed !== why(e)) { keepFailed = why(e); note(e, 'Calls are not kept for the 7 days'); }\n\
+      return { ok: false, why: why(e) };\n\
+    }).finally(() => { keeping = null; });\n\
     return keeping;\n\
   }\n\
 \n\
 \n\
 \n\
- \n\
-  async function unstored(d, last) {\n\
-    const tx = d.transaction(['calls', 'minutes'], 'readonly');\n\
-    const calls = tx.objectStore('calls'), minutes = tx.objectStore('minutes');\n\
+\n\
+  async function afterLast(calls, last) {\n\
     const top = await answer(calls.openCursor(null, 'prev'));\n\
     const maxSeq = top ? top.value.seq : 0;\n\
-    const bySeq = last && last.seq <= maxSeq;\n\
-    const rows = await answer(bySeq ? calls.getAll(IDBKeyRange.lowerBound(last.seq, true))\n\
-      : last ? calls.index('t').getAll(IDBKeyRange.lowerBound(Date.parse(last.to), true)) : calls.getAll());\n\
+    const past = (at) => IDBKeyRange.lowerBound(at, true);\n\
+    return !last ? { from: calls, range: null, maxSeq }\n\
+      : last.seq <= maxSeq ? { from: calls, range: past(last.seq), maxSeq }\n\
+      : { from: calls.index('t'), range: past(Date.parse(last.to)), maxSeq };\n\
+  }\n\
+  async function unstored(d, last) {\n\
+    const tx = d.transaction(['calls', 'minutes'], 'readonly');\n\
+    const minutes = tx.objectStore('minutes');\n\
+    const { from, range, maxSeq } = await afterLast(tx.objectStore('calls'), last);\n\
+    const rows = await answer(from.getAll(range));\n\
     const mins = await answer(minutes.getAll(last && last.minuteTo != null ? IDBKeyRange.lowerBound(last.minuteTo, true) : null));\n\
     return { rows: rows.sort((a, b) => a.seq - b.seq), mins, maxSeq };\n\
   }\n\
@@ -177501,14 +176466,13 @@ ${body.outerHTML}\n\
       await keep();\n\
       const h = history(), last = h[h.length - 1] || null;\n\
       const { rows, mins, maxSeq } = await unstored(await db(), last);\n\
-      if (!rows.length && !mins.length) return (TrafficLog.lastStore = { ok: false, why: 'nothing new' });\n\
+      if (!rows.length && !mins.length) return { ok: false, why: 'nothing new' };\n\
       const gh = new GH({ repo: CFG.repo, ref: '' });\n\
-      if (!token(gh)) return (TrafficLog.lastStore = { ok: false, why: 'no token' });\n\
+      if (!token(gh)) return { ok: false, why: 'no token' };\n\
       const doc = S.encode(rows, mins, { browser: browserName(), browserKind: window.BrowserKind ? window.BrowserKind.kind() : null, now: Date.now() });\n\
       const body = S.text(doc);\n\
       const path = STORE.dir + '/' + S.fileName(doc);\n\
-      const write = () => gh.save(path, body, 'Store traffic (logs/traffic-store)');\n\
-      await (window.__job ? window.__job('Traffic store', { cause: 'tap' }, write) : write());\n\
+      await job('Traffic store', 'tap', () => gh.save(path, body, 'Store traffic (logs/traffic-store)'));\n\
       const entry = {\n\
         at: new Date().toISOString(), from: doc.from, to: doc.to, path,\n\
         seq: rows.length ? rows[rows.length - 1].seq : (last ? Math.min(last.seq, maxSeq) : maxSeq),\n\
@@ -177516,9 +176480,9 @@ ${body.outerHTML}\n\
         calls: rows.length, minutes: mins.length, bytes: new TextEncoder().encode(body).length,\n\
       };\n\
       set(STORE.historyKey, JSON.stringify([...h, entry].slice(-STORE.keepHistory)));\n\
-      return (TrafficLog.lastStore = { ok: true, ...entry });\n\
+      return { ok: true, ...entry };\n\
     } catch (e) {\n\
-      return (TrafficLog.lastStore = { ok: false, why: why(e) });\n\
+      return { ok: false, why: why(e) };\n\
     } finally {\n\
       storing = false;\n\
     }\n\
@@ -177531,8 +176495,8 @@ ${body.outerHTML}\n\
     try {\n\
       const d = await db();\n\
       const tx = d.transaction('calls', 'readonly'), calls = tx.objectStore('calls');\n\
-      const range = last ? IDBKeyRange.lowerBound(last.seq, true) : null;\n\
-      const [count, total, first] = await Promise.all([answer(calls.count(range)), answer(calls.count()), answer(calls.index('t').openCursor())]);\n\
+      const { from, range } = await afterLast(calls, last);\n\
+      const [count, total, first] = await Promise.all([answer(from.count(range)), answer(calls.count()), answer(calls.index('t').openCursor())]);\n\
       const oldest = first ? first.value.t : null;\n\
       return { ok: true, history: h, unstored: count, total, oldest, unstoredFrom: last ? Date.parse(last.to) : oldest };\n\
     } catch (e) {\n\
@@ -177549,7 +176513,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
   const READ = { cache: 'web-tools-traffic-store' };\n\
-  const job = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   async function storedList() {\n\
     const S = window.TrafficStore;\n\
     if (!S || typeof GH !== 'function') return { ok: false, why: 'not running', files: [] };\n\
@@ -177557,7 +176520,10 @@ ${body.outerHTML}\n\
     if (!token(gh)) return { ok: false, why: 'no token', files: [] };\n\
     try {\n\
       const tree = await job('Traffic: list stored', 'arrival', () => gh.req('git/trees/main:' + STORE.dir, GH.FRESH));\n\
-      return { ok: true, files: S.files(tree && tree.tree, STORE.dir) };\n\
+      const files = S.files(tree && tree.tree, STORE.dir);\n\
+\n\
+      if (window.UserCalls) Promise.resolve(window.UserCalls.shaStore(READ.cache).keep(new Set(files.map(f => f.sha)))).catch(e => note(e, 'Old stored files stay in this browser'));\n\
+      return { ok: true, files };\n\
     } catch (e) {\n\
       if (e && e.status === 404) return { ok: true, files: [] };\n\
       return { ok: false, why: why(e), files: [] };\n\
@@ -177580,8 +176546,7 @@ ${body.outerHTML}\n\
     return S.decode(text);\n\
   }\n\
 \n\
-  const TrafficLog = {\n\
-    lastTiming: null,\n\
+  window.TrafficLog = {\n\
     start() {\n\
       if (timer) return this;\n\
       timer = setInterval(() => fileTiming('timer'), CFG.everyMs);\n\
@@ -177618,11 +176583,9 @@ ${body.outerHTML}\n\
     held,\n\
     storedList,\n\
     storedFile,\n\
-    lastStore: null,\n\
     disable() { set(OFF_KEY, '1'); return this; },\n\
     enable() { drop(OFF_KEY); return this; },\n\
   };\n\
-  window.TrafficLog = TrafficLog;\n\
 })();\n\
 ",
   "lib/kits/traffic-store.js": "\n\
@@ -177706,7 +176669,8 @@ ${body.outerHTML}\n\
     if (ref != null) u.searchParams.delete('ref');\n\
     const q = u.searchParams.toString();\n\
     const tail = (ref ? '@' + ref : '') + (q ? '?' + q : '');\n\
-    const path = decodeURIComponent(u.pathname);\n\
+    let path = u.pathname;\n\
+    try { path = decodeURIComponent(path); } catch (e) {   }\n\
     if (u.hostname === 'api.github.com') {\n\
       if (/^\\/graphql\\/?$/.test(path)) return 'gh:graphql' + (op ? ':' + op : '');\n\
       const m = /^\\/repos\\/([^/]+\\/[^/]+)\\/?(.*)$/.exec(path);\n\
@@ -177724,37 +176688,23 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
  \n\
   function keepRows(ledger, after, ctx) {\n\
-    const out = [], pending = [];\n\
-    const waiting = new Set(ctx.pending || []);\n\
-    let last = after;\n\
-    const stale = ctx.stale ?? 120000;\n\
-    const list = ledger || [];\n\
-    const lost = list.length && list[0].n > after + 1 ? list[0].n - after - 1 : 0;\n\
-    for (const e of list) {\n\
-      if (!(e.n > after) && !waiting.has(e.n)) continue;\n\
-      if (e.n > last) last = e.n;\n\
-      if (!e.status && !e.error && ctx.now - e.t < stale) { pending.push(e.n); continue; }\n\
+    const at = window.Traffic.settled(ledger, { after, pending: ctx.pending }, ctx.now, ctx.stale);\n\
+    const rows = at.rows.map((e) => {\n\
       let job = null;\n\
       if (e.frame) job = e.jobName ? jobCaller(e.jobName) : null;\n\
       else if (e.job != null) { const j = ctx.job ? ctx.job(e.job) : null; job = j ? jobCaller(j.name, j.cause) : 'job:#' + e.job; }\n\
       const err = e.error || (e.status >= 400 && e.msg) || null;\n\
-      out.push({\n\
+      return {\n\
         t: e.t, tab: ctx.tab, page: ctx.page, opened: ctx.opened,\n\
         addr: addr(e.url, e.op, ctx.base), method: methodCode(e.method), status: e.status || 0, ms: e.ms || 0,\n\
         in: typeof e.wire === 'number' ? e.wire : -1, out: typeof e.sent === 'number' ? e.sent : -1,\n\
         hidden: !!e.hidden, via: !!e.via, job, view: viewCaller(e), code: e.caller || null,\n\
         ...(err ? { err: String(err).slice(0, 300) } : {}),\n\
-      });\n\
-    }\n\
-    return { rows: out, after: last, pending, lost };\n\
+      };\n\
+    });\n\
+    return { ...at, rows };\n\
   }\n\
 \n\
  \n\
@@ -177807,15 +176757,6 @@ ${body.outerHTML}\n\
 \n\
   const stamp = (t) => new Date(t).toISOString().slice(0, 16).replace(/[-:]/g, '') + 'Z';\n\
   const fileName = (doc) => stamp(Date.parse(doc.from)) + '--' + stamp(Date.parse(doc.to)) + '-' + (doc.browser || 'browser') + '.json';\n\
-\n\
- \n\
-\n\
- \n\
-  function coverage(history, held = {}) {\n\
-    const last = (history || []).length ? history[history.length - 1] : null;\n\
-    const unstoredFrom = held.unstoredFrom ?? (last ? last.to : held.oldest ?? null);\n\
-    return { last, unstoredFrom, unstored: held.unstored || 0 };\n\
-  }\n\
 \n\
 \n\
 \n\
@@ -177916,7 +176857,7 @@ ${body.outerHTML}\n\
              minutes: dec.minutes.filter(inside).sort((a, b) => b.t - a.t) };\n\
   }\n\
 \n\
-  window.TrafficStore = { KEEP_MS, COLS, MIN_COLS, METHODS, addr, methodCode, jobCaller, viewCaller, keepRows, minuteRows, encode, text, fileName, coverage, laneMarks,\n\
+  window.TrafficStore = { KEEP_MS, COLS, MIN_COLS, METHODS, addr, methodCode, jobCaller, viewCaller, keepRows, minuteRows, encode, text, fileName, laneMarks,\n\
     parseName, files, covering, decode, within };\n\
 })();\n\
 ",
@@ -177993,17 +176934,11 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -178042,9 +176977,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
- \n\
- \n\
-\n\
   function repoOf(url) {\n\
     const s = String(url || '');\n\
     let m = s.match(/api\\.github\\.com\\/repos\\/([^/?#]+)\\/([^/?#]+)/);\n\
@@ -178056,6 +176988,9 @@ ${body.outerHTML}\n\
     return null;\n\
   }\n\
 \n\
+ \n\
+\n\
+ \n\
   function classify(url, entry) {\n\
  \n\
 \n\
@@ -178204,7 +177139,7 @@ ${body.outerHTML}\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
       g.ms += num(e.ms);\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (e.status === 304) g.cached++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(c.group, g);\n\
@@ -178224,7 +177159,7 @@ ${body.outerHTML}\n\
       const g = by.get(key) || { repo: key, named: !!repo, calls: 0, wire: 0, unknown: 0, writes: 0, errors: 0 };\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(key, g);\n\
     }\n\
@@ -178242,7 +177177,7 @@ ${body.outerHTML}\n\
       wire: known.reduce((s, e) => s + e.wire, 0),\n\
       unknown: list.length - known.length,\n\
       ms: list.reduce((s, e) => s + num(e.ms), 0),\n\
-      errors: list.filter(e => e.error || (e.status && e.status >= 400)).length,\n\
+      errors: list.filter(isFailed).length,\n\
       writes: list.filter(isWrite).length,\n\
       slowest: list.reduce((m, e) => Math.max(m, num(e.ms)), 0),\n\
     };\n\
@@ -178309,7 +177244,7 @@ ${body.outerHTML}\n\
     g.calls++;\n\
     if (isWrite(e)) g.writes++;\n\
     if (e.hidden) g.hiddenCalls++;\n\
-    if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+    if (isFailed(e)) g.errors++;\n\
     if (typeof e.wire === 'number') { g.wire += e.wire; if (e.hidden) g.hiddenWire += e.wire; } else g.unknown++;\n\
   }\n\
 \n\
@@ -178448,16 +177383,10 @@ ${body.outerHTML}\n\
     }\n\
     return bins;\n\
   }\n\
-\n\
  \n\
-\n\
   function pruneBins(bins, now, o = {}) {\n\
     const oldest = binKey(now - o.keep, o.step, o.offset);\n\
     for (const k of Object.keys(bins)) if (k < oldest) delete bins[k];\n\
-    if (o.callersKeep) {\n\
-      const cut = binKey(now - o.callersKeep, o.step, o.offset);\n\
-      for (const k of Object.keys(bins)) if (k < cut && bins[k].callers) delete bins[k].callers;\n\
-    }\n\
     return bins;\n\
   }\n\
  \n\
@@ -178468,7 +177397,6 @@ ${body.outerHTML}\n\
     { key: 'week', label: '7 days', store: 'hours', step: 60, minutes: 7 * 24 * 60 },\n\
     { key: 'hour', label: '1 hour', store: 'quarters', step: 15, minutes: 60 },\n\
   ];\n\
-  const CALLERS_KEEP = (7 * 24 + 1) * 60 * MIN;\n\
 \n\
   function callerRows(bins, now, rangeKey, offset = 0) {\n\
     const r = CALLER_RANGES.find(x => x.key === rangeKey) || CALLER_RANGES[0];\n\
@@ -178521,13 +177449,15 @@ ${body.outerHTML}\n\
       out.push({ kind: 'failing', key: 'failing ' + first.n, n: streak, caller: callers.join(', '),\n\
         detail: streak + ' failed in a row, last ' + (last.error ? 'no answer' : last.status) });\n\
     }\n\
-    const base = o.baseline || 0;\n\
-    if (recent.length >= TRIPWIRES.burst.n && recent.length >= TRIPWIRES.burst.times * base) {\n\
+\n\
+\n\
+    const base = o.baseline || 0, core = recent.filter(isCoreCall);\n\
+    if (core.length >= TRIPWIRES.burst.n && core.length >= TRIPWIRES.burst.times * base) {\n\
       const tally = {};\n\
-      for (const e of recent) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
+      for (const e of core) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
       const top = Object.entries(tally).sort((a, b) => b[1] - a[1]);\n\
-      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: recent.length, caller: top[0][0],\n\
-        detail: recent.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
+      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: core.length, caller: top[0][0],\n\
+        detail: core.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
           top.slice(0, 3).map(([c, n]) => c + ' ' + n).join(', ') });\n\
     }\n\
     return out;\n\
@@ -178588,7 +177518,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
   function axisMarks(bars, range, every = 3) {\n\
     const marks = [];\n\
     bars.forEach((b, i) => {\n\
@@ -178596,13 +177525,28 @@ ${body.outerHTML}\n\
       const midnight = h === 0 && m === 0;\n\
       if (range.key === 'day') {\n\
         if (m === 0 && h % every === 0) marks.push({ i, t: b.t0, line: midnight, label: 'hour' });\n\
-      } else if (range.key === 'week') {\n\
-        if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
-      } else if (midnight && d.getDay() === 1) {\n\
-        marks.push({ i, t: b.t0, line: true, label: 'date' });\n\
-      }\n\
+      } else if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
     });\n\
     return marks;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  function settled(ledger, at, now, stale = 120000) {\n\
+    const { after = 0, pending = [] } = at || {}, list = ledger || [];\n\
+    const waiting = new Set(pending), rows = [], left = [];\n\
+    let last = after;\n\
+    for (const e of list) {\n\
+      if (!(e.n > after) && !waiting.has(e.n)) continue;\n\
+      last = Math.max(last, e.n);\n\
+      if (!e.status && !e.error && now - e.t < stale) left.push(e.n); else rows.push(e);\n\
+    }\n\
+    return { rows, after: last, pending: left, lost: list.length && list[0].n > after + 1 ? list[0].n - after - 1 : 0 };\n\
   }\n\
 \n\
 \n\
@@ -178618,8 +177562,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
  \n\
   function isNotFound(e) { return !e.error && e.status === 404; }\n\
   function isFailed(e) { return !!e.error || (e.status >= 400 && e.status !== 404); }\n\
@@ -178753,9 +177697,9 @@ ${body.outerHTML}\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
     summary, storageRows,\n\
-    jobOutcome, jobRows, rowCalls, tabTotals, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
+    jobOutcome, jobRows, rowCalls, tabTotals, settled, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
-    CALLER_CAP, CALLER_RANGES, CALLERS_KEEP, isApi, callerOf, callerRows,\n\
+    CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
     counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
 \n\
@@ -180430,8 +179374,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -180444,9 +179386,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
 \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -180488,11 +179429,10 @@ ${body.outerHTML}\n\
  \n\
 \n\
     const free = rows.length > 0 && rows.every(r => r.unpriced && !r.cost);\n\
-    const cost = !free && (one || o.costPh !== 0);\n\
-    const L = 46, R = one && cost ? 38 : 6, FS = 12;\n\
- \n\
-    const t1 = one ? 18 : 22, h1 = ph, t2 = one ? t1 : t1 + h1 + 44, h2 = one ? h1 : cost ? (o.costPh || ph) : 0;\n\
-    const foot = cost ? t2 + h2 : t1 + h1, xrow = one ? 16 : 24, H = foot + xrow;\n\
+    const cost = one && !free;\n\
+    const L = 46, R = cost ? 38 : 6, FS = 12;\n\
+    const t1 = one ? 18 : 22, h1 = ph;\n\
+    const foot = t1 + h1, xrow = one ? 16 : 24, H = foot + xrow;\n\
     const pw = W - L - R, band = pw / n;\n\
     const X = (k) => L + band * (k + 0.5);\n\
     const f = (v) => Math.round(v * 10) / 10;\n\
@@ -180516,9 +179456,9 @@ ${body.outerHTML}\n\
     const ctxMax = Math.max(1, ...rows.map(r => r.context || 0), ...u.compactions.map(c => c.before || 0));\n\
     const t1s = one ? halves(ctxMax) : ticks(ctxMax, h1), y1max = t1s[t1s.length - 1];\n\
     const costMax = Math.max(0.01, ...rows.map(r => r.cost));\n\
-    const t2s = !cost ? [] : one ? halves(costMax) : ticks(costMax, h2), y2max = t2s[t2s.length - 1], step2 = t2s[1] - t2s[0];\n\
+    const t2s = cost ? halves(costMax) : [], y2max = t2s[t2s.length - 1], step2 = t2s[1] - t2s[0];\n\
     const Y1 = (v) => t1 + h1 - (v / y1max) * h1;\n\
-    const Y2 = (v) => t2 + h2 - (v / y2max) * h2;\n\
+    const Y2 = (v) => foot - (v / y2max) * h1;\n\
     const ink = 'fill=\"currentColor\"';\n\
     const S = [];\n\
     S.push(`<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${W}\" height=\"${H}\" viewBox=\"0 0 ${W} ${H}\" class=\"block select-none\" font-size=\"${FS}\" role=\"img\" aria-label=\"${cost ? 'Context and cost of each prompt' : 'Context after each prompt'}\">`);\n\
@@ -180546,29 +179486,12 @@ ${body.outerHTML}\n\
         lx += 16 + label.length * 6 + 10;\n\
       }\n\
     }\n\
-\n\
+ \n\
     if (!one) S.push(`<text x=\"0\" y=\"${t1 - 10}\" ${ink} fill-opacity=\".75\" font-weight=\"600\">Context after each prompt</text>`);\n\
-    if (o.link && !one) S.push(`<a href=\"${attr(o.link.href)}\" data-usage-link><text x=\"${W - R}\" y=\"${t1 - 10}\" text-anchor=\"end\" class=\"fill-primary underline-offset-2 hover:underline\">${attr(o.link.label)}</text></a>`);\n\
-    if (cost && !one) {\n\
-      S.push(`<text x=\"0\" y=\"${t2 - 12}\" ${ink} fill-opacity=\".75\" font-weight=\"600\">Cost of each prompt</text>`);\n\
-      const leg = [['idle re-load', hue.b], ['normal cost', hue.a]];\n\
-      let lx = W - R;\n\
-      for (const [label, c] of leg) {\n\
-        const tw = label.length * 6.4;\n\
-        lx -= tw;\n\
-        S.push(`<text x=\"${f(lx)}\" y=\"${t2 - 12}\" ${ink} fill-opacity=\".7\">${label}</text>`);\n\
-        lx -= 14;\n\
-        S.push(`<rect x=\"${f(lx)}\" y=\"${t2 - 21}\" width=\"10\" height=\"10\" rx=\"2\" fill=\"${c}\"/>`);\n\
-        lx -= 12;\n\
-      }\n\
-    }\n\
 \n\
     for (const v of t1s) S.push(`<line x1=\"${L}\" x2=\"${W - R}\" y1=\"${f(Y1(v))}\" y2=\"${f(Y1(v))}\" stroke=\"currentColor\" stroke-opacity=\".12\"/>`\n\
       + `<text x=\"${L - 6}\" y=\"${f(Y1(v) + 4)}\" text-anchor=\"end\" ${one ? `fill=\"${hue.a}\"` : `${ink} fill-opacity=\".55\"`}>${tok(v)}</text>`);\n\
-    for (const v of t2s) S.push(one\n\
-      ? `<text data-usage-right x=\"${W - R + 6}\" y=\"${f(Y2(v) + 4)}\" ${ink} fill-opacity=\".55\">${usd(v, step2)}</text>`\n\
-      : `<line x1=\"${L}\" x2=\"${W - R}\" y1=\"${f(Y2(v))}\" y2=\"${f(Y2(v))}\" stroke=\"currentColor\" stroke-opacity=\".12\"/>`\n\
-        + `<text x=\"${L - 6}\" y=\"${f(Y2(v) + 4)}\" text-anchor=\"end\" ${ink} fill-opacity=\".55\">${usd(v, step2)}</text>`);\n\
+    for (const v of t2s) S.push(`<text data-usage-right x=\"${W - R + 6}\" y=\"${f(Y2(v) + 4)}\" ${ink} fill-opacity=\".55\">${usd(v, step2)}</text>`);\n\
 \n\
  \n\
 \n\
@@ -180578,15 +179501,15 @@ ${body.outerHTML}\n\
       const pw2 = Math.max(band, 8);\n\
       S.push(`<rect data-usage-pick x=\"${f(X(pk) - pw2 / 2)}\" y=\"${t1}\" width=\"${f(pw2)}\" height=\"${h1}\" fill=\"${hue.a}\" fill-opacity=\".16\" pointer-events=\"none\"/>`);\n\
     }\n\
-\n\
+ \n\
     S.push(`<rect data-cost-band x=\"0\" y=\"${t1}\" width=\"${f(Math.max(band, 2))}\" height=\"${foot - t1}\" fill=\"currentColor\" fill-opacity=\".08\" visibility=\"hidden\" pointer-events=\"none\"/>`);\n\
  \n\
     if (cost) {\n\
       const bw = band >= 4 ? band - Math.max(1, band * 0.25) : band * 0.85;\n\
       rows.forEach((r, k) => {\n\
-        const x = f(X(k) - bw / 2), base = t2 + h2;\n\
-        const hr = (r.rest / y2max) * h2, hl = (r.reload / y2max) * h2;\n\
-        if (hr > 0) S.push(`<rect data-usage-bar x=\"${x}\" y=\"${f(base - hr)}\" width=\"${f(bw)}\" height=\"${f(hr)}\" ${one ? `${ink} fill-opacity=\".3\"` : `fill=\"${hue.a}\"`}/>`);\n\
+        const x = f(X(k) - bw / 2), base = foot;\n\
+        const hr = (r.rest / y2max) * h1, hl = (r.reload / y2max) * h1;\n\
+        if (hr > 0) S.push(`<rect data-usage-bar x=\"${x}\" y=\"${f(base - hr)}\" width=\"${f(bw)}\" height=\"${f(hr)}\" ${ink} fill-opacity=\".3\"/>`);\n\
         if (hl > 0) {\n\
           const gap = hl > 3 && bw > 3 ? 1 : 0;\n\
           S.push(`<rect x=\"${x}\" y=\"${f(base - hr - hl)}\" width=\"${f(bw)}\" height=\"${f(Math.max(0, hl - gap))}\" fill=\"${hue.b}\"/>`);\n\
@@ -180638,8 +179561,7 @@ ${body.outerHTML}\n\
                      + (r.unpriced ? ' (partly unpriced)' : ''),\n\
                    r.compaction ? 'compacted' : ''].filter(Boolean).join(' · ');\n\
       const a = `data-k=\"${k}\" data-title-tip=\"${tip}\" data-title-tip-lead=\"Prompt ${r.n}\" fill=\"transparent\" class=\"cursor-pointer outline-none\"`;\n\
-      S.push(`<rect ${a} x=\"${f(L + band * k)}\" y=\"${t1}\" width=\"${f(band)}\" height=\"${h1}\"/>`\n\
-        + (cost && !one ? `<rect ${a} x=\"${f(L + band * k)}\" y=\"${t2}\" width=\"${f(band)}\" height=\"${h2}\"/>` : ''));\n\
+      S.push(`<rect ${a} x=\"${f(L + band * k)}\" y=\"${t1}\" width=\"${f(band)}\" height=\"${h1}\"/>`);\n\
     });\n\
 \n\
  \n\
@@ -180662,7 +179584,7 @@ ${body.outerHTML}\n\
     return S.join('');\n\
   }\n\
 \n\
-\n\
+ \n\
   function mark(host, u, k) {\n\
     const svg = host?.querySelector('svg');\n\
     if (!svg) return;\n\
@@ -180779,13 +179701,12 @@ ${body.outerHTML}\n\
       calls += num(b.steps);\n\
       reloadCount += num(b.reloads);\n\
       for (const [model, m] of Object.entries(b.models || {})) {\n\
-        const p = rates(model);\n\
-        if (!p) { unpriced.add(model || '(no model)'); continue; }\n\
-        const reload = wrote(p, m.reload_write_1h, m.reload_write_5m);\n\
-        parts.read += (num(m.cache_read) * p.read + num(m.input) * p.input) / 1e6;\n\
-        parts.reload += reload;\n\
-        parts.write += wrote(p, m.cache_write_1h, m.cache_write_5m) - reload;\n\
-        parts.output += num(m.output) * p.output / 1e6;\n\
+        const c = window.SessionUsage.sumsCost(model, m);\n\
+        if (!c) { unpriced.add(model || '(no model)'); continue; }\n\
+        parts.read += c.read;\n\
+        parts.reload += c.reloadWrite;\n\
+        parts.write += c.write - c.reloadWrite;\n\
+        parts.output += c.output;\n\
       }\n\
     }\n\
     const model = e.last_step_model || lastModel(buckets);\n\
@@ -181426,23 +180347,17 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -181451,6 +180366,12 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
 \n\
  \n\
  \n\
@@ -181483,10 +180404,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
 \n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -181757,14 +180675,20 @@ ${body.outerHTML}\n\
     loadModels(read, { retry = false } = {}) {\n\
       if (built || (failed && !retry)) return Promise.resolve(false);\n\
       if (loading) return loading;\n\
-      read = read || ((p) => window.gh.get(p, { quiet: true }).then(r => r.text));\n\
+      read = read || (async (p) => (await window.gh.get(p, { quiet: true })).text);\n\
       failed = false;\n\
-      return (loading = Promise.resolve().then(() => read(MODELS)).then((text) => {\n\
+      const fetchText = async () => await read(MODELS);\n\
+      const text = window.__job ? window.__job('View models', { cause: 'the Data tab opened' }, fetchText) : fetchText();\n\
+      return (loading = text.then((text) => {\n\
         const all = JSON.parse(text), out = {};\n\
         for (const id of Object.keys(all)) { const m = normModel(all[id]); if (m) out[id] = m; }\n\
         built = out; loading = null; emit();\n\
         return true;\n\
-      }).catch(() => { loading = null; failed = true; return false; }));\n\
+      }).catch((e) => {\n\
+        window.__note?.(e, { where: 'view-declarations', why: 'the view models did not load' });\n\
+        loading = null; failed = true;\n\
+        return false;\n\
+      }));\n\
     },\n\
     fetchOf, sourceTest, told,\n\
 \n\
@@ -181781,7 +180705,10 @@ ${body.outerHTML}\n\
     async run(r) {\n\
       if (!r) return;\n\
       r.busy = true; emit();\n\
+\n\
+\n\
       try { return await r.run(); }\n\
+      catch (e) { window.__note?.(e, { where: 'view-declarations', why: 'the refresh \"' + (r.label || 'Read again') + '\" failed' }); }\n\
       finally { r.busy = false; r.lastRun = Date.now(); emit(); }\n\
     },\n\
 \n\
@@ -181807,12 +180734,6 @@ ${body.outerHTML}\n\
   };\n\
 \n\
   window.ViewDeclarations = api;\n\
-  try {\n\
-    document.addEventListener('web-tools:declare-view', (e) => {\n\
-      const d = e.detail || {};\n\
-      api.declare(d.id, d.entry || {});\n\
-    });\n\
-  } catch {}\n\
  \n\
  \n\
 \n\
@@ -182009,7 +180930,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
+ \n\
+ \n\
  \n\
   function standing(rows) {\n\
     const bySession = new Map((rows || []).map((r) => [String(r?.agent || '').split('/').pop(), r]));\n\
@@ -182020,9 +180942,10 @@ ${body.outerHTML}\n\
     return spawned.map(([id, title, tags, at]) => {\n\
       const row = bySession.get(id) || null;\n\
       const m = String(title || '').match(/^(\\S+)\\s+(.*)$/) || [];\n\
-      const branches = new Set(row?.branches || []);\n\
-      for (const w of row?.spawned || []) for (const b of bySession.get(w[0])?.branches || []) branches.add(b);\n\
-      return { id, icon: m[1] || '', name: m[2] || String(title || ''),\n\
+      const workers = (row?.spawned || []).map(([wid, wtitle, , wat]) =>\n\
+        ({ id: wid, title: String(wtitle || ''), at: wat || '', row: bySession.get(wid) || null }));\n\
+      const branches = new Set([row, ...workers.map((w) => w.row)].flatMap((r) => r?.branches || []));\n\
+      return { id, title: String(title || ''), at: at || '', row, workers, icon: m[1] || '', name: m[2] || String(title || ''),\n\
                program: ((tags || []).find((t) => String(t).startsWith('program:')) || '').slice(8),\n\
                short: row?.id || '', day: row?.day || '', state: row?.state || '', ended: row?.ended || row?.started || at || '',\n\
                branches: [...branches] };\n\
@@ -182150,11 +181073,6 @@ ${body.outerHTML}\n\
 })();\n\
 ",
   "lib/kits/work-declarations.js": "\n\
-\n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -182316,29 +181234,26 @@ ${body.outerHTML}\n\
 \n\
  \n\
 (() => {\n\
- \n\
-\n\
- \n\
 \n\
 \n\
- \n\
- \n\
 \n\
  \n\
-  const CRAWL = /^(Update (config|activity|sessions) cache \\(state\\/[a-z]+\\.json\\)|Update activity cache \\(state\\/activity\\/\\)|Update session menu index \\(state\\/session-menu\\.json\\)|Update reply prints \\(state\\/reply-prints\\.json\\)|Update search reach \\(state\\/search-reach\\.json\\)|Update session search index \\(state\\/sessions-index\\/[\\w.-]+\\.json\\)|Update (file|doc) index \\(state\\/[a-z]+\\.json\\)|Update content index \\(state\\/content-index(\\.json|\\/[\\w.-]+\\.json)\\)|Log .+ crawl calls \\(state\\/calls\\.json\\)|Log tab traffic \\(logs\\/traffic\\)|Store traffic \\(logs\\/traffic-store\\))/;\n\
+  const CRAWL = /^(Update|Log|Store) .+ \\((state|logs)\\/[\\w./-]*\\)( via show-repo)?$/;\n\
 \n\
  \n\
  \n\
-\n\
  \n\
-\n\
+ \n\
+ \n\
   const RUN = / via Actions$/;\n\
 \n\
 \n\
 \n\
  \n\
 \n\
-  const DAEMON = / via Gemini daemon$/;\n\
+\n\
+\n\
+  const DAEMON = / via Gemini daemon$|^(Capture|Backfill) local (conversations|session evidence)$/;\n\
  \n\
  \n\
  \n\
@@ -182364,7 +181279,7 @@ ${body.outerHTML}\n\
     { key: 'workflow', label: 'Workflow', icon: 'ph-gear-six',         state: true,  sure: true,\n\
       what: \"a GitHub Actions run writing with the owner's token: the hourly cache pass, the scheduled-tasks workflow's state and findings\" },\n\
     { key: 'daemon',   label: 'Daemon',   icon: 'ph-laptop',           state: true,  sure: true,\n\
-      what: 'the Gemini daemon on the Lenovo: on main, the sessions cache, call-check notes and scheduled runs; its topic summaries and errand records are on the background branch' },\n\
+      what: 'the Gemini daemon on the Lenovo: on main, the sessions cache, call-check notes and scheduled runs; its topic summaries and errand records are on the background branch. Also the capture of local conversations there' },\n\
     { key: 'session',  label: 'Session',  icon: 'ph-terminal-window',  state: false, sure: true,\n\
       what: 'a Claude session, by the author the platform sets' },\n\
     { key: 'merge',    label: 'Merge',    icon: 'ph-git-merge',        state: false, sure: true,\n\
@@ -184620,6 +183535,24 @@ window.grab = (root = document) => Object.fromEntries(\n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+window.h = (tag, attrs = {}, ...kids) => {\n\
+  const n = document.createElement(tag)\n\
+  for (const [k, v] of Object.entries(attrs)) {\n\
+    if (v == null || v === false) continue\n\
+    if (k === 'text') n.textContent = v\n\
+    else if (k === 'html') n.innerHTML = v\n\
+    else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v)\n\
+    else n.setAttribute(k, v)\n\
+  }\n\
+  n.append(...kids.flat(Infinity).filter(x => x != null && x !== false))\n\
+  return n\n\
+}\n\
+\n\
  \n\
 \n\
  \n\
@@ -184776,9 +183709,6 @@ window.route = (root, type, routes) =>\n\
 \n\
  \n\
  \n\
-\n\
- \n\
- \n\
 const copyLegacy = (text) => {\n\
   const t = document.createElement('textarea')\n\
   t.value = text\n\
@@ -184815,6 +183745,31 @@ window.copy = (v) => {\n\
   return text\n\
 }\n\
 window.copy.legacy = copyLegacy\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+let waiting = null\n\
+const write = async (text) => {\n\
+  const { clipboard } = window.navigator\n\
+  if (clipboard && window.isSecureContext) {\n\
+    try { await clipboard.writeText(text); return true } catch (e) {   }\n\
+  }\n\
+  return copyLegacy(text)\n\
+}\n\
+window.copy.text = (text) => {\n\
+  waiting?.(false)\n\
+  waiting = null\n\
+  if (document.hasFocus()) return write(text)\n\
+  console.log('Click the page to copy')\n\
+  return new Promise((done) => {\n\
+    const listening = new AbortController()\n\
+    waiting = (answer) => { listening.abort(); done(answer) }\n\
+    document.addEventListener('click', () => { const answer = waiting; waiting = null; answer(write(text)) },\n\
+      { once: true, signal: listening.signal })\n\
+  })\n\
+}\n\
 }\n\
 ",
 };
@@ -184924,7 +183879,6 @@ const __DEFER = {
   "lib/kits/file-index.js": [["FileIndex"],[]],
   "lib/kits/doc-index.js": [["DocIndex"],[]],
   "lib/kits/write-kinds.js": [["WriteKinds"],[]],
-  "lib/kits/closing-state.js": [["ClosingState"],[]],
   "lib/kits/call-marks.js": [["CallMarks"],[]],
   "lib/kits/repo-sessions-cache.js": [["RepoSessionsCache"],[]],
   "lib/kits/sessions-crawl.js": [["SessionsCrawl"],[]],

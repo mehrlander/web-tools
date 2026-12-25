@@ -463,31 +463,30 @@ machine-paths.test.mjs
 machines.test.mjs
   github 1
 map-configs-share.test.mjs
-  alpine 1, github 1, load 1, wait 2
+  wait 2
 map-context.test.mjs
   alpine 2, wait 5
 map-data-census.test.mjs
-  alpine 1, github 1, load 1, wait 1
+  github 1, wait 1
 map-federated.test.mjs
-  github 2, source 2
+  source 2
 map-part-state.test.mjs
-  alpine 1, load 2, source 1, wait 9
+  alpine 1, load 2, source 1, wait 4
 map-research.test.mjs
-  alpine 1, github 1, load 1, wait 2
+  github 1, wait 2
 map-tabs.test.mjs
   source 2, wait 2
 map-test-execution.test.mjs
-  alpine 1, github 1, load 1, wait 4
+  github 1, wait 4
 map-test-lenovo-jobs.test.mjs
   alpine 1, github 1, load 1, wait 1
 map-test-observations.test.mjs
-  alpine 1, github 1, load 1, wait 6
+  github 1, wait 6
 map-view-use-ref.test.mjs
   github 1
 map-view.test.mjs
-  alpine 8, github 3, load 3, source 4, wait 5
+  github 3, load 3, source 4, wait 1
 map-watch.test.mjs
-  alpine 1, github 1, load 1
 mark-pad.test.mjs
   load 1, style 1
 markdown-sanitize.test.mjs

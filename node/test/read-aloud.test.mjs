@@ -71,6 +71,12 @@ test('markers go: headings, list bullets, emphasis, rules, emoji', () => {
   assert.equal(R.speechText(md), 'Heading\n\none thing\ntwo\n\nReady to continue: go.');
 });
 
+test('an underscore inside a name is part of the name', () => {
+  assert.equal(R.speechText('Set max_line_length and `window.__job`, not _this one_ or __that__.'),
+    'Set max_line_length and window.__job, not this one or that.');
+  assert.equal(R.speechText('snake_case_and *stars*'), 'snake_case_and stars');
+});
+
 test('a paragraph break survives and every other run of space collapses', () => {
   assert.equal(R.speechText('a\n\n\n\nb   c\nd'), 'a\n\nb c\nd');
 });

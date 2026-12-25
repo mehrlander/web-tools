@@ -15,8 +15,9 @@ const load = (file, env) => {
   new Function(...Object.keys(env), src)(...Object.values(env));
 };
 const w0 = {};
+load('lib/kits/traffic.js', { window: w0 });
 load('lib/kits/traffic-store.js', { window: w0 });
-const S = w0.TrafficStore;
+const S = w0.TrafficStore, T = w0.Traffic;
 const MIN = 60000, DAY = 1440 * MIN;
 
 test('an address is readable and carries no credential', () => {
@@ -25,6 +26,7 @@ test('an address is readable and carries no credential', () => {
   assert.equal(S.addr('https://api.github.com/rate_limit'), 'gh:rate_limit');
   assert.equal(S.addr('https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js'), 'jsdelivr:npm/alpinejs@3/dist/cdn.min.js');
   assert.equal(S.addr('https://api.github.com/repos/o/r/commits?per_page=1&access_token=x'), 'gh:o/r:commits?per_page=1');
+  assert.equal(S.addr('https://cdn.jsdelivr.net/npm/50%off?v=1'), 'jsdelivr:npm/50%off?v=1', 'an address that does not decode stays as it is');
   assert.equal(S.addr('../pages/pages.csv', null, 'https://h.io/web-tools/app/index.html'), 'site:/web-tools/pages/pages.csv');
 });
 
@@ -80,9 +82,9 @@ test('the lane marks each store and the stretch not stored', () => {
 
 async function boot({ now = 30 * DAY } = {}) {
   const store = {}, saves = [];
-  let clock = now;
+  let clock = now, full = false;
   const w = {
-    TrafficStore: S, Traffic: { counterKey: t => new Date(Math.floor(t / MIN) * MIN).toISOString().slice(0, 16) },
+    TrafficStore: S, Traffic: { ...T },
     __traffic: [], __jobs: [{ id: 1, name: 'Poll', cause: 'timer' }],
     BrowserKind: { kind: () => 'Mac Chrome', note: () => '' },
     ghAuth: { resolve: () => store.ghToken || '' },
@@ -90,19 +92,22 @@ async function boot({ now = 30 * DAY } = {}) {
   };
   const env = {
     window: w,
-    localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+    localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { if (full) throw new Error('full'); store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     location: { pathname: '/app/', search: '?view=traffic' },
     document: { hidden: false, addEventListener() {} },
     performance: { timeOrigin: now - MIN },
     matchMedia: () => ({ matches: false }),
     indexedDB: new IDBFactory(), IDBKeyRange,
     Date: class extends Date { constructor(...a) { a.length ? super(...a) : super(clock); } static now() { return clock; } },
-    GH: function () { this.save = async (p, body, msg) => { saves.push({ p, body, msg }); }; },
+    GH: function () {
+      this.save = async (p, body, msg) => { saves.push({ p, body, msg }); };
+      this.req = async (p) => w.answer(p);
+    },
   };
   load('lib/kits/traffic-log.js', env);
   let n = 0;
   const call = (o = {}) => { n++; w.__traffic.push({ n, t: clock - 1000, url: 'https://api.github.com/repos/o/r/contents/x', method: 'GET', status: 200, ms: 3, wire: 10, job: 1, ...o }); };
-  return { w, U: w.TrafficLog, store, saves, call, tick: ms => { clock += ms; }, at: () => clock };
+  return { w, U: w.TrafficLog, store, saves, call, tick: ms => { clock += ms; }, at: () => clock, refuse: () => { full = true; } };
 }
 
 test('the log keeps calls, prunes past 7 days, and files each call once on a tap', async () => {
@@ -141,6 +146,62 @@ test('the log keeps calls, prunes past 7 days, and files each call once on a tap
 
   U.disable();
   assert.equal((await U.store()).why, 'off');
+});
+
+test('with the kept calls cleared, what is unstored is what a store files', async () => {
+  const { U, store, saves, call, tick } = await boot();
+  store.ghToken = 'secret-tok';
+  store['trafficStore:history'] = JSON.stringify([{ at: '', from: '', to: new Date(30 * DAY - 5 * MIN).toISOString(), path: 'p', seq: 900, minuteTo: null, calls: 900 }]);
+  call(); call();
+  await U.keep();
+  assert.equal((await U.held()).unstored, 2);
+  assert.equal((await U.store()).ok, true);
+  assert.equal(JSON.parse(saves[0].body).rows.length, 2);
+  tick(MIN);
+  assert.equal((await U.held()).unstored, 0);
+});
+
+test('a call in flight is added to the stores once, when it has settled', async () => {
+  const { U, store, call, w } = await boot();
+  call({ status: 0, ms: 0, wire: null, job: null });
+  call({ job: null });
+  const calls = () => Object.values(U.stores().quarters).reduce((n, b) => [n[0] + b.calls, n[1] + b.wire], [0, 0]);
+  assert.deepEqual(calls(), [1, 10], 'the call still out is passed over');
+  Object.assign(w.__traffic[0], { status: 200, wire: 500 });
+  assert.deepEqual(calls(), [2, 510]);
+  assert.deepEqual(calls(), [2, 510]);
+  assert.ok(store['traffic:quarters']);
+});
+
+test('the counter is read as a job through the client, and a failed read is noted', async () => {
+  const { U, store, call, w, tick } = await boot();
+  const notes = [];
+  w.__note = (e, about) => notes.push([e.message, about.why]);
+  store.ghToken = 'secret-tok';
+  w.answer = (p) => { assert.equal(p, '/rate_limit'); return { resources: { core: { used: 7, limit: 5000, reset: 9 } } }; };
+  call({ status: 0 }); call();
+  await U.counter();
+  assert.deepEqual(w.jobRuns, [['Traffic counter', 'timer']]);
+  const minutes = Object.values(U.counterStore());
+  assert.deepEqual([minutes.find(m => m.used)?.used, minutes.reduce((n, m) => n + (m.mine || 0), 0)], [7, 1], 'a call still out is not counted yet');
+  tick(MIN);
+  w.answer = () => { throw new Error('offline'); };
+  await U.counter();
+  assert.deepEqual(notes, [['offline', 'A minute has no reading of the call counter']]);
+});
+
+test('a refused write and a failed keep are noted once', async () => {
+  const { U, w, call, refuse } = await boot();
+  const notes = [];
+  w.__note = (e, about) => notes.push(about.why);
+  refuse();
+  call({ job: null });
+  U.stores(); call({ job: null }); U.stores();
+  assert.deepEqual(notes, ['localStorage traffic:quarters is not kept', 'localStorage traffic:hours is not kept']);
+  w.TrafficStore = { ...S, keepRows() { throw new Error('broken'); } };
+  assert.equal((await U.keep()).why, 'broken');
+  await U.keep();
+  assert.deepEqual(notes.slice(2), ['Calls are not kept for the 7 days']);
 });
 
 // Reading stored files back. The fixture is hand-written from the format in

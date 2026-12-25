@@ -15,7 +15,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeClock, makeWindow, loadKit } from './bootstrap.mjs';
+import { fakeClock, makeWindow, loadKit, until } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 const doc = window.document;
@@ -53,6 +53,7 @@ function stubTable({ rows = ROWS, cols = COLS, shown = rows } = {}) {
         getField: () => c.field,
         isVisible: () => c.field !== 'hidden',
         getDefinition: () => ({ title: c.title }),
+        getElement: () => Object.assign(doc.createElement('div'), { innerHTML: `<span class="tabulator-col-title">${c.title}</span>` }),
       }));
     },
     getRows(which) {
@@ -60,8 +61,8 @@ function stubTable({ rows = ROWS, cols = COLS, shown = rows } = {}) {
       return (which === 'active' ? shown : rows).map((r, i) => ({ getData: () => r, getElement: () => els[i], getCells: () => [] }));
     },
     // Drive a row tap the way Tabulator does: the native event, then the row.
-    tap(i, target) {
-      const e = new window.MouseEvent('click', { bubbles: true, clientX: 40, clientY: 60 });
+    tap(i, target, pointerType) {
+      const e = Object.assign(new window.MouseEvent('click', { bubbles: true, clientX: 40, clientY: 60 }), pointerType && { pointerType });
       Object.defineProperty(e, 'target', { value: target || els[i] });
       for (const fn of handlers.rowClick || []) {
         fn(e, { getData: () => rows[i], getElement: () => els[i] });
@@ -89,7 +90,7 @@ const clickItem = (text) => {
   b.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   return b;
 };
-const reset = () => { RM.close(); delete window.recordDeck; delete window.io; };
+const reset = () => { RM.close(); delete window.recordDeck; };
 
 test('tsv leads with headers and keeps one row on one line', () => {
   const out = RM.tsv([{ field: 'a', title: 'A' }, { field: 'b', title: 'B' }],
@@ -174,15 +175,15 @@ test('the table copy counts what the filters show, and copies that', async () =>
   assert.equal(RM.copyTableItem(stubTable({ rows: [] })), null, 'an empty grid offered a copy of nothing');
 
   const wrote = [];
-  window.io = { copy: (text) => { wrote.push(text); return Promise.resolve(true); } };
+  window.copy = { text: (text) => { wrote.push(text); return Promise.resolve(true); } };
   assert.equal(await RM.copyTableItem(few).run(), 'Copied');
   assert.deepEqual(wrote[0].split('\n'), ['Item\tAmount', 'b-2\t', 'c-3\ttwo lines here']);
 });
 
-test('copy delegates to io.copy and reports what it got back', async () => {
+test('a copy reports what the clipboard answered', async () => {
   reset();
   const wrote = [];
-  window.io = { copy: (text) => { wrote.push(text); return Promise.resolve(true); } };
+  window.copy = { text: (text) => { wrote.push(text); return Promise.resolve(true); } };
   const t = stubTable();
   const off = RM.attach(t);
 
@@ -195,7 +196,7 @@ test('copy delegates to io.copy and reports what it got back', async () => {
 
 
   // A refused write says so rather than claiming success.
-  window.io = { copy: () => Promise.resolve(false) };
+  window.copy = { text: () => Promise.resolve(false) };
   RM.close();
   t.tap(0);
   const b2 = clickItem('Copy this record');
@@ -257,7 +258,7 @@ test('the kit touches only the Tabulator members it declares', () => {
     return typeof o[k] === 'function' ? o[k].bind(o) : o[k];
   } });
   window.recordDeck = { fromGrid: () => {} };
-  window.io = { copy: () => Promise.resolve(true) };
+  window.copy = { text: () => Promise.resolve(true) };
   const off = RM.attach(watched, { deck: {} });
   t.tap(0);
   clickItem('Read from here');
@@ -319,6 +320,39 @@ test('on: context opens on a right-click or a held finger, and a tap stays a tap
   press(t.rowEl(0));
   await wait(550);
   assert.equal(menu(), null, 'detach left a gesture wired');
+});
+
+test('on a phone, a menu a tap opened answers the first tap on its items', (ctx) => {
+  reset();
+  fakeClock(ctx, window);
+  const t = stubTable(), off = RM.attach(t);
+  t.tap(0, undefined, 'touch');
+  let ran = 0;
+  window.recordDeck = { fromGrid: () => { ran++; } };
+  RM.close();
+  t.tap(0, undefined, 'touch');
+  clickItem('Read from here');
+  assert.equal(ran, 1, 'the first tap was eaten as the release of a hold');
+  off();
+});
+
+test('a copy carries the titles as the header shows them, not as the markup a host wrote', () => {
+  const t = stubTable({ cols: [{ field: 'item_id', title: 'R&amp;D' }, { field: 'amount', title: '<b>Owner&#39;s</b>' }] });
+  assert.deepEqual(RM.columnsOf(t).map((c) => c.title), ['R&D', "Owner's"]);
+});
+
+test('a menu item that fails says so and the reason is noted', async () => {
+  reset();
+  const notes = [];
+  window.__note = (e, about) => notes.push(e.message + ' | ' + about.why);
+  RM.open({ items: [{ label: 'Throws', run() { throw new Error('one'); } }, { label: 'Rejects', run: async () => { throw new Error('two'); } }] });
+  const [a, b] = menu().querySelectorAll('[role="menuitem"]');
+  a.click(); b.click();
+  await until(() => b.textContent === 'Failed', 'the refusal');
+  assert.equal(a.textContent, 'Failed');
+  assert.deepEqual(notes, ['one | The menu item "Throws" failed', 'two | The menu item "Rejects" failed']);
+  delete window.__note;
+  reset();
 });
 
 // ── the header menu ─────────────────────────────────────────────────────────
@@ -393,7 +427,7 @@ test('grouping hides the column, a second one joins the name, and ungrouping bri
 
   // Both grouped columns are hidden, so the table section is the way back.
   const wrote = [];
-  window.io = { copy: (t) => { wrote.push(t); return Promise.resolve(true); } };
+  window.copy = { text: (t) => { wrote.push(t); return Promise.resolve(true); } };
   RM.tableButton(table).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   assert.deepEqual(labels().slice(0, 3), ['Ungroup (Item | Amount)', 'Stop grouping by Item', 'Stop grouping by Amount']);
   clickItem('Copy 3 rows');
@@ -416,7 +450,7 @@ test('a column copies its values as TSV', async () => {
   reset();
   const { cols } = stubGrid();
   const wrote = [];
-  window.io = { copy: (t) => { wrote.push(t); return Promise.resolve(true); } };
+  window.copy = { text: (t) => { wrote.push(t); return Promise.resolve(true); } };
   openHeader(cols[0]);
   clickItem('Copy 3 values');
   await new Promise(r => setTimeout(r, 0));

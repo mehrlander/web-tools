@@ -43,8 +43,10 @@ test('classify reads declarations and abstains when there are none', () => {
 
   // Grok
   assert.equal(assistantMark.classify({ name: 'grok/paragraph-rewrites' }), 'grok');
-  assert.equal(assistantMark.classify({ name: 'agent/paragraph-rewrites-grok' }), 'grok');
-  assert.equal(assistantMark.classify({ name: 'docs-edit', subject: 'docs: paragraph rewrite proposals (Chief of Staff / Grok)' }), 'grok');
+  assert.equal(assistantMark.classify({ name: 'Grok/x' }), 'grok', 'in any case, as shortBranch reads it');
+  // The word in a subject or at the end of a name declares nothing.
+  assert.equal(assistantMark.classify({ name: 'claude/ask-grok', subject: 'Compare with Grok' }), 'claude');
+  assert.equal(assistantMark.classify({ name: 'docs-edit', subject: 'What Grok said', session: 'https://claude.ai/code/session_abc123' }), 'claude');
 
   // Copilot
   assert.equal(assistantMark.classify({ name: 'copilot/look-at-trackers' }), 'copilot');
@@ -70,6 +72,8 @@ test('a declared row outranks every inference, and a repo-scoped row wins over a
   assert.equal(assistantMark.classify({ name: 'agent/shared-name', repo: 'me/tools' }), 'codex');
   assert.equal(assistantMark.classify({ name: 'agent/shared-name', repo: 'me/home' }), 'claude');
   assert.equal(assistantMark.classify({ name: 'agent/shared-name' }), 'codex');
+  assert.equal(assistantMark.classify({ name: 'agent/shared-name', repo: 'me/third' }), 'unknown', 'a row about one repository says nothing of another');
+  assert.equal(assistantMark.classify({ name: 'hand-edit', repo: 'me/third' }), 'human', 'a row that names none speaks for all');
   assert.equal(assistantMark.classify({ name: 'hand-edit' }), 'human');
   // A row outranks a session URL inherited from an ancestor commit
   assert.equal(assistantMark.classify({ name: 'hand-edit', session: 'https://claude.ai/code/session_x' }), 'human');
@@ -127,10 +131,6 @@ test('svg renders distinct marks with appropriate stroke colors', () => {
   for (const loop of codexLoops) {
     assert.match(loop, /\bA\d+\.\d+,\d+\.\d+\b.*\bL\d+\.\d+,\d+\.\d+\b.*\bL\d+\.\d+,\d+\.\d+/, 'each loop carries arc and 120-deg elbow');
   }
-  assert.equal(assistantMark.codexBlossomPath(), assistantMark.PATH.codex, 'default codexBlossomPath matches PATH.codex');
-  const fullScale = assistantMark.codexBlossomPath({ scale: 1 });
-  assert.notEqual(fullScale, assistantMark.PATH.codex, 'custom parameters vary the generated path');
-  assert.equal(fullScale.split('M').filter(Boolean).length, 6, 'custom parameters still yield 6 loops');
   const launcherSrc = readFileSync(path.join(repoRoot, 'userscripts/lib/launcher.js'), 'utf8');
   assert.ok(launcherSrc.includes(assistantMark.PATH.codex), 'userscripts launcher carries PATH.codex verbatim');
 
