@@ -127085,12 +127085,11 @@
 "this file is the wiring the kit cannot see, and one measurement that is the",
 "entire reason the split exists rather than a reserved-name convention.",
 "",
-"Source assertions rather than a mounted shell, following app-routes.test.mjs:",
-"the shell's component is a 3,000-line inline literal with no export, and the",
-"logic worth executing has been moved to the kit where it can be."
+"The cases run the shell itself (makeShell, node/test/shell.mjs). Two read its",
+"source: how init() holds the sidebar read, and which keys it writes."
 ],[],[]],
 
-["comment","The `app` row of the VIEWS table, sliced from its key to the next row's.",[],[]],
+["comment","The shell at an address, with the kit that reads the fragment.",[],[]],
 
 ["comment",[
 "`when` is the gate: both spellings have to pass it, or one of them is a",
@@ -127108,32 +127107,21 @@
 "only thing naming the route and dropping it would make the link inert."
 ],[],[]],
 
-["comment",[
-"The landing row carries `self: true` and predates this; the app row is the",
-"first conditional one. A reader of the table must handle both or one of",
-"the two silently stops naming itself."
-],[],[]],
+["comment","The landing row carries `self: true`; the app row's is a function.",[],[]],
 
 ["comment",[
-"routeFromUrl keys on url.view. A short address names no view, so parseUrl",
-"supplies it; without this the whole form is inert and lands on the estate.",
-"?app= wins over a view= beside it, which is the view's own (appQueryOn)."
+"routeFromUrl keys on url.view, and a short address names no view. ?app=",
+"wins over a view= beside it, which is the view's own (appQueryOn)."
 ],[],[]],
-
-["comment","And the gate that decides an address is an address at all.",[],[]],
 
 ["comment",[
 "A slug carries no repo and no path, so the collected list is the only thing",
-"that knows where the page is, and that list is a crawl. The wait is inside",
-"the slug branch on purpose: every other address still routes at first",
-"paint. A test that only checked \"await appViewsReady appears somewhere\"",
-"would pass if the wait were hoisted to the top and slowed every open."
+"that knows where the page is. Every other address routes at first paint."
 ],[],[]],
 
-["comment",[
-"And the promise has to be held, not dropped, or the await never settles",
-"against anything real."
-],[],[]],
+["comment","settled before init, so an early caller waits for nothing",[],[]],
+
+["comment","init() is too large to run here; it has to keep the promise it waits on.",[],[]],
 
 ["comment",[
 "A link that silently resolves to an empty frame is worse than one that",
@@ -127146,51 +127134,31 @@
 ],[],[]],
 
 ["comment",[
-"v.query holds what was captured when the address arrived. A LIVE read here",
-"would hand the next app view the fragment belonging to the one before it,",
-"which is bug two below."
+"v.query holds what was captured when the address arrived. A live read",
+"would hand the next app view the fragment belonging to the one before it."
 ],[],[]],
 
 ["comment",[
-"── Two bugs a browser found after every source assertion above passed ───────",
-"",
-"Both were invisible to this file's own method, which is worth saying plainly:",
-"the wiring read correctly and did the wrong thing. They are pinned here so",
-"they cannot come back, and the drive that caught them is the reason to reach",
-"for a browser on an address change rather than trusting a grep."
+"By the time the app route opens, two unrelated syncUrl writes have run, and",
+"each deletes every VIEW_KEY it does not stamp, `on` among them. parseUrl's",
+"snapshot is taken before any of that. The fragment is carried through, so",
+"it is read live and wins."
 ],[],[]],
 
 ["comment",[
-"BUG ONE. By the time the app route opens, two unrelated syncUrl writes have",
-"run (ensureBrowser moves the browsed ref; the ref watcher stamps), and each",
-"deletes every VIEW_KEY it does not stamp. `on` is a VIEW_KEY, so a live",
-"read found it already gone and the fallback delivered nothing, silently.",
-"parseUrl's snapshot is taken before any of that, so the value comes from",
-"there. The fragment needs no such thread, since syncUrl carries it through."
+"Left in place, switching from a deep-linked view to another would hand the",
+"second one the first one's params and leave an address that lies."
 ],[],[]],
 
 ["comment",[
-"BUG TWO. The fragment is one view's address. Left in place, switching from",
-"a deep-linked budget-drs to News handed News the params that belonged to",
-"budget-drs, and left an address that lied about what was on screen. The",
-"shell's own three keys survive the switch, since a stage link is nobody's",
-"view."
+"Held to what StageLink reads there, so the exception cannot drift into a",
+"general-purpose reservation."
 ],[],[]],
 
 ["comment",[
-"And syncUrl has to honour it exactly once, or every later write would",
-"re-apply a stale fragment."
-],[],[]],
-
-["comment",[
-"Held to what StageLink actually reads there, so the exception cannot drift",
-"into a general-purpose reservation."
-],[],[]],
-
-["comment",[
-"The fallback exists for a context that eats the '#'. It is inbound only:",
-"being in VIEW_KEYS means the next stamp drops it, and the fragment form is",
-"what the reader ends up holding."
+"The fallback exists for a context that eats the '#'. Being in VIEW_KEYS",
+"means the next stamp drops it, and the fragment form is what the reader",
+"ends up holding."
 ],[],[]],
 
 ["comment",[
@@ -127237,8 +127205,6 @@
 "keys do not conflict; under one namespace they would."
 ],[],[]],
 
-["comment","appViewFromUrl's body, for the branch assertions above.",[],[]],
-
 ["comment",[
 "── A missed slug is a stale cache far more often than a dead link ──────────",
 "",
@@ -127254,6 +127220,8 @@
 "one forced refresh and one retry before the fallback, and this pins all three",
 "halves: the retry, the guard that bounds it, and the fallback it precedes."
 ],[],[]],
+
+["comment","A refresh already running is waited out: refreshConfigs() returns at once then.",[],[]],
 
 ["comment","── A remembered view is seated before the boot's reads ──────────────────────",[],[]],
 
@@ -130936,7 +130904,7 @@
 
 ["comment","One model response, split across the three input counters the hook adds up.",[],[]],
 
-["comment","A transcript the hook would speak on, so the missing session id is what keeps it silent.",[],[]]
+["comment","A transcript the hook would speak on, so the session id is what keeps the last two silent.",[],[]]
 ]],
 ["node/test/context-sources.test.mjs",[
 ["header",[
@@ -144385,16 +144353,11 @@
 "     it, honours --look-dock-floor (DOCK_BOTTOM);",
 "  2. the FAB writes --look-dock-floor on every same-origin document holding",
 "     a dock, from the panel's drawn box, whenever the panel opens or closes.",
-"The render is checked by hand in the PR (before and after screenshots)."
+"jsdom has no layout, so the boxes below are given and frames are stepped by",
+"hand. The render is checked by hand in the PR."
 ],[],[]],
 
-["comment","No other place puts the dock's foot back at a fixed inset.",[],[]],
-
-["comment",[
-"An open panel with no dock anywhere schedules no frames: an endless loop",
-"kept the jsdom suite's fab-menu test from exiting (2026-12-08). A",
-"walkthrough opening announces itself, and the loop starts again."
-],[],[]]
+["comment","Frames are stepped by hand, and the panel stands 368 px tall in a 768 px window.",[],[]]
 ]],
 ["node/test/look-framed.test.mjs",[
 ["header",[
@@ -149578,30 +149541,29 @@
 ],[],[]],
 
 ["comment",[
-"The vendored copies. The plugin ships CONVENTIONS.md and CONVERSATION.md inside",
-"the default skill so loading them costs no fetch; docs/ is the",
+"The vendored copies. The plugin ships the VENDORED docs below inside the",
+"default skill so loading them costs no fetch; docs/ is the",
 "authoritative and these are copies by design. They have drifted",
 "before and were resynced by hand (2b785b2), which is exactly the failure",
 "mode of an ungated copy."
-],["docs/CONVERSATION.md"],["CONVENTIONS.md"]],
+],[],[]],
 
 ["comment",[
 "A traveling doc's links have to resolve where it lands, not only where it is",
-"written. These two ship inside the plugin and are also fetched into a",
+"written. These ship inside the plugin and are also fetched into a",
 "consumer session's context, so a relative link is dead in both places unless",
-"its target travels with them. CONVENTIONS.md and CONVERSATION.md ship together,",
+"its target travels with them. The vendored docs ship together,",
 "so their mutual links stay relative; everything else in docs/ does not, and",
 "is written as an absolute hub URL. Thirteen such links were dead in the",
 "vendored copies until 2026-08-05 (dead-links.py found them); this is the",
-"gate that keeps the next one from shipping."
-],["docs/CONVERSATION.md"],["CONVENTIONS.md"]],
-
-["comment",[
-"Both docs quote link TEMPLATES ([branch-name](url), the caption's",
-"(…) stand-ins). Only a target shaped like a repo path is a real link."
+"gate that keeps the next one from shipping.",
+"The list mirrors VENDORED in node/build/vendor-docs.mjs, which writes files when imported."
 ],[],[]],
 
-["comment","The list mirrors VENDORED in node/build/vendor-docs.mjs, which writes files when imported.",[],[]]
+["comment",[
+"The docs quote link TEMPLATES ([branch-name](url), the caption's",
+"(…) stand-ins). Only a target shaped like a repo path is a real link."
+],[],[]]
 ]],
 ["node/test/powershell-file-browser.mjs",[
 ["header",[
@@ -153370,6 +153332,8 @@
 "what a reader actually sees."
 ],[],[]],
 
+["comment","The parameters the page's code reads, its comment lines left out.",[],[]],
+
 ["comment",[
 "Pull the TOSS_ROUTES literal out of the page source. Deliberately strict",
 "about the one-line-per-route shape: if the literal is reformatted past what",
@@ -153380,6 +153344,11 @@
 ["comment",[
 "the route keys, covered above",
 "the renderer side, not a toss-render param"
+],[],[]],
+
+["comment",[
+"And the other way: a parameter the table leaves out is one the fab would",
+"read as a route key. `w` sets the frame's width and delivers nothing."
 ],[],[]],
 
 ["comment",[
@@ -153492,11 +153461,6 @@
 ],["docs/routes-kinds.csv"],[]],
 
 ["comment",[
-"The KIND_VIEW literal, read the same strict way as TOSS_ROUTES: a shape this",
-"cannot parse comes back short and fails loudly rather than passing on half."
-],[],[]],
-
-["comment",[
 "Every kind KIND() can return. Collected from its `return '...'` literals,",
 "which is what makes \"the classifier answers something the table does not",
 "carry\" a failure rather than a surprise in the app."
@@ -153553,7 +153517,9 @@
 "pages/data-view.html) went on disagreeing until 2026-08-31: unknown",
 "extensions, the JSON table test, and the size guard all differed. A private",
 "re-implementation is what this forbids, by name."
-],[],[]]
+],[],[]],
+
+["comment","The file host opens each file in whatever mode the policy answers.",[],[]]
 ]],
 ["node/test/row-menu.test.mjs",[
 ["header",[
@@ -154694,8 +154660,8 @@
 ],[],[]],
 
 ["comment",[
-"repoA is found as a child of ws; ws is found as a sibling of itself via",
-"the parent scan. Deduping is what keeps that from doubling every note."
+"ws is the project root, and the parent scan finds it again as a sibling",
+"of itself. Deduping is what keeps that from doubling every note."
 ],[],[]],
 
 ["comment",[
@@ -159108,7 +159074,9 @@
 "recorded the first bite, in estate.js. Write such a byte as an escape."
 ],[],[]],
 
-["comment","Binary formats that legitimately hold NUL bytes; every other tracked file is text.",[],[]]
+["comment","Binary formats that legitimately hold NUL bytes; every other tracked file is text.",[],[]],
+
+["comment","deleted in the working tree",[],[]]
 ]],
 ["node/test/source-peek.test.mjs",[
 ["header",[
@@ -167364,7 +167332,7 @@
 ]],
 ["node/test/word-counts.test.mjs",[
 ["header",[
-"kits/word-counts.js against Python difflib, by the rule in the kit's",
+"kits/word-counts.js against doc-hold.py's word_counts, by the rule in the kit's",
 "header. The fixed pairs run everywhere. A second check covers every edit in",
 "the doc-hold records of a web-tools-private checkout beside this one,",
 "and skips with its reason when there is none or it is behind its main."
@@ -167929,7 +167897,8 @@
 
 ["comment",[
 "The browser's own inflate against JSZip's, on every committed workbook:",
-"the same parts in, so the same read out, media included."
+"the same parts in, so the same read out, media included. JSZip's opener is",
+"off during the native read, which would otherwise fall back to it unseen."
 ],[],[]],
 
 ["comment",[
