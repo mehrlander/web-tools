@@ -3196,16 +3196,19 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
  \n\
-  window.GH.ago = function(date) {\n\
+ \n\
+  window.GH.ago = function(date, now = Date.now()) {\n\
     const t = date instanceof Date ? date.getTime() : typeof date === 'number' ? date : Date.parse(date);\n\
     if (date == null || date === '' || !Number.isFinite(t)) return '';\n\
-    const s = (Date.now() - t) / 1000;\n\
+    const s = (now - t) / 1000;\n\
     for (const [unit, v] of [['y', 31536000], ['mo', 2592000], ['d', 86400], ['h', 3600], ['m', 60]]) {\n\
       if (s >= v) return `${Math.floor(s / v)}${unit} ago`;\n\
     }\n\
     return 'just now';\n\
   };\n\
   proto.ago = function(date) { return window.GH.ago(date); };\n\
+\n\
+  window.GH.agoShort = (date, now) => window.GH.ago(date, now).replace(' ago', '').replace('just now', 'now');\n\
 \n\
   proto.parseUrl = function(url) {\n\
     const m = url.match(/github\\.com\\/([^\\/]+)\\/([^\\/]+)(?:\\/(?:tree|blob)\\/([^\\/]+))?(?:\\/(.+))?/);\n\
@@ -5012,6 +5015,13 @@ window.copy.text = (text) => {\n\
     return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + 's';\n\
   }\n\
 \n\
+ \n\
+ \n\
+  function fmtSpan(mins) {\n\
+    const m = Math.round(mins) || 0, h = Math.floor(m / 60), two = (a, u, b, v) => a + u + (b ? ' ' + b + v : '');\n\
+    return m <= 0 ? '' : m < 60 ? m + 'm' : h < 48 ? two(h, 'h', m % 60, 'm') : two(Math.floor(h / 24), 'd', h % 24, 'h');\n\
+  }\n\
+\n\
   function fmtCount(n) {\n\
     if (n == null || !isFinite(n)) return '?';\n\
     if (n < 1000) return String(n);\n\
@@ -5784,7 +5794,7 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
   window.Traffic = {\n\
-    fmtBytes, fmtMs, fmtCount, clock,\n\
+    fmtBytes, fmtMs, fmtSpan, fmtCount, clock,\n\
     classify, label, hostOf, isWrite, repoOf, repoGroups,\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\

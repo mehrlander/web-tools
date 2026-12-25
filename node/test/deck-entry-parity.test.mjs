@@ -53,11 +53,11 @@ const DOORS = [
   // floor off this door; `size` is how that stays a declaration by one surface
   // instead of a change to the shared class, which is what it was for a day.
   { what: 'Branch detail', file: 'lib/alpineComponents/branch-brief.js',
-    anchor: 'openFileDeck(0)', noun: 'file', count: "plural(swipeFiles.length, 'file')",
+    anchor: 'openFileDeck(0)', noun: 'file', count: "window.plural(swipeFiles.length, 'file')",
     size: 'tight' },
   // Tight, so its three buttons fit beside the tabs, as the branch detail's do.
   { what: 'Session brief', file: 'lib/alpineComponents/session-brief.js',
-    anchor: 'openDeck()', noun: 'card', count: "plural(cards, 'card')", size: 'tight' },
+    anchor: 'openDeck()', noun: 'card', count: "window.plural(cards, 'card')", size: 'tight' },
   // The one door counted in something other than files. `noun` is the kit's
   // parameter for exactly this: the Tests tab's collection is checks, and
   // "Read 233 files one at a time" would name the wrong thing on the one tab
@@ -85,7 +85,7 @@ const DOORS = [
   // detail's, whose swiper header it copies: the owner found the 44px phone
   // floor made that header too tall.
   { what: 'Files browser', file: 'lib/alpineComponents/file-browser.js',
-    anchor: 'openDeck()', noun: 'file', count: "plural(folderFiles.length, 'file')",
+    anchor: 'openDeck()', noun: 'file', count: "window.plural(folderFiles.length, 'file')",
     pending: false, size: 'tight' },
   // The tenth, 2026-10-04: the Map's Patterns tab, over the units one code
   // covers. Counted in pages, the tab's own name for what the census codes; ghost,

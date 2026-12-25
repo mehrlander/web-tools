@@ -8781,7 +8781,6 @@ document.addEventListener('alpine:init', () => {\n\
     }\n\
     return [...out];\n\
   }\n\
-  const ago = (iso) => window.GH.ago(iso).replace(' ago', '').replace('just now', 'now');\n\
 \n\
 \n\
   const ADDED = new Map();\n\
@@ -9838,7 +9837,7 @@ ${ROWS('h')}\n\
           matterIds: (this.matterIdx.byRelease.get(c.id) || []).map((x) => x.matter.id),\n\
           program: this.programOf(f.repo, f.path), words: mainWords ?? null, ...this.contributorsOf(f.repo, f.path, f.ref || 'main'),\n\
           top: f.repo.split('/')[1] + ':' + (f.path.includes('/') ? f.path.split('/')[0] + '/' : '/'),\n\
-          question: c.question || '', filed: c.created ? 'Filed ' + String(c.created).slice(0, 10) + ', ' + ago(c.created) + ' ago' : '', flags, verdict, delta, landed: own.landed,\n\
+          question: c.question || '', filed: c.created ? 'Filed ' + String(c.created).slice(0, 10) + ', ' + window.GH.ago(c.created) : '', flags, verdict, delta, landed: own.landed,\n\
           sessions,\n\
           sessTip: sessions.length === 1 ? 'Held by ' + sessions[0].who + ' session ' + (sessions[0].short || '(none named)')\n\
             : 'Held by ' + sessions.length + ' sessions: ' + sessions.map((x) => x.who + ' ' + (x.short || '?')).join(', '),\n\
@@ -10223,7 +10222,7 @@ ${ROWS('h')}\n\
         return { branch: true, ref: '', label: 'Held (no branch)',\n\
                  repoShort: r0.repo === 'mehrlander/web-tools' ? '' : r0.repo.split('/')[1],\n\
                  tip: r0.repo + ' in ' + holdDir(r0.call) + '/', pr: null, check: null, drift: '',\n\
-                 age: since ? ago(since) : '', branchHref: '' };\n\
+                 age: since ? window.GH.agoShort(since) : '', branchHref: '' };\n\
       }\n\
       const p = this.prOf(r0.repo, r0.ref);\n\
       const since = p.open?.firstDate || list.map((r) => r.call.created).sort()[0];\n\
@@ -10232,7 +10231,7 @@ ${ROWS('h')}\n\
                pr: this.prHead(r0.repo, p), check: p.open ? this.check(this.checks[r0.repo + '@' + r0.ref] || 'unread') : null,\n\
                checkOf: { repo: r0.repo, head: r0.ref },\n\
                drift: p.open && (p.open.aheadBy != null) ? '↑' + p.open.aheadBy + ' ↓' + (p.open.behindBy ?? '?') : '',\n\
-               age: since ? ago(since) : '',\n\
+               age: since ? window.GH.agoShort(since) : '',\n\
                branchHref: PAGES + 'branch.html#gh=' + r0.repo + (p.open ? '&pr=' + p.open.number : '@' + r0.ref) };\n\
     },\n\
 \n\
@@ -10248,7 +10247,7 @@ ${ROWS('h')}\n\
                pr: this.prHead(r0.repo, p), check: onHome && p.open ? this.check(this.checks[r0.repo + '@' + home] || 'unread') : null,\n\
                checkOf: { repo: r0.repo, head: home },\n\
                drift: p.open && (p.open.aheadBy != null) ? '↑' + p.open.aheadBy + ' ↓' + (p.open.behindBy ?? '?') : '',\n\
-               age: since ? ago(since) : '', sortAt: since || '',\n\
+               age: since ? window.GH.agoShort(since) : '', sortAt: since || '',\n\
                branchHref: onHome ? PAGES + 'branch.html#gh=' + r0.repo + (p.open ? '&pr=' + p.open.number : '@' + home) : '' };\n\
     },\n\
  \n\
@@ -10885,7 +10884,7 @@ document.addEventListener('alpine:init', function () {\n\
                           <i class=\"ph ph-arrow-right text-xs opacity-70\"></i>\n\
                         </span>\n\
                       </template>\n\
-                      <span class=\"text-base-content/50\" x-text=\"agoShort(${last})\"></span>\n\
+                      <span class=\"text-base-content/50\" x-text=\"window.GH.agoShort(${last})\"></span>\n\
                     </span>`;\n\
     const branchLifespan = lifespan('branchStart(row)', 'row.date', 'branchSpanTitle(row)', 'row.date');\n\
  \n\
@@ -11713,7 +11712,7 @@ ${panel ? '' : `\n\
                               :class=\"r.status.owner ? 'bg-primary/10 text-primary font-medium' : r.status.ask === 'working' ? 'bg-base-200 text-base-content/70' : 'text-base-content/50'\"\n\
                               :data-title-tip=\"r.status.note\" data-part=\"meta\">\n\
                           <span x-show=\"r.status.mark\" class=\"leading-none\" x-text=\"r.status.mark\"></span><span x-show=\"r.status.label\" x-text=\"r.status.label\"></span></span></span>\n\
-                        <span x-show=\"r.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/50\" :data-title-tip=\"'Last activity ' + whenAgo(r.at)\" x-text=\"agoShort(r.at)\"></span>\n\
+                        <span x-show=\"r.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/50\" :data-title-tip=\"'Last activity ' + whenAgo(r.at)\" x-text=\"window.GH.agoShort(r.at)\"></span>\n\
                         <a :href=\"r.url\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"Open on claude.ai\" aria-label=\"Open on claude.ai\"\n\
                            class=\"shrink-0 inline-flex items-center text-base-content/50 hover:text-primary\" :class=\"r.at ? '' : 'ml-auto'\"><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
                       </div>\n\
@@ -11749,14 +11748,14 @@ ${panel ? '' : `\n\
                             <template x-if=\"standingUse(r)\">\n\
                               <span class=\"contents\">\n\
                                 <span class=\"inline-flex items-center gap-1\" data-standing-context\n\
-                                      :data-title-tip=\"'Context now: ' + standingUse(r).context.toLocaleString() + ' tokens, at the last step ' + agoOf(standingUse(r).at)\">\n\
+                                      :data-title-tip=\"'Context now: ' + standingUse(r).context.toLocaleString() + ' tokens, at the last step ' + window.GH.ago(standingUse(r).at)\">\n\
                                   <i class=\"ph ph-stack text-base text-base-content/40\"></i><span x-text=\"Math.round(standingUse(r).context / 1000) + 'k'\"></span></span>\n\
                                 <a x-show=\"standingUse(r).last\" :href=\"'?view=sessions&tab=compactions&item=' + encodeURIComponent(standingUse(r).last?.id || '')\" data-standing-compactions\n\
                                    @click=\"if (!$event.metaKey && !$event.ctrlKey && !$event.shiftKey) { $event.preventDefault(); window.__app?.goCompactions?.({ item: standingUse(r).last.id }) }\"\n\
                                    :data-title-tip=\"'Open the last compaction summary, ' + Math.round((standingUse(r).last?.before || 0) / 1000) + 'k before'\"\n\
                                    class=\"inline-flex items-center gap-1 hover:text-primary\">\n\
                                   <i class=\"ph ph-arrows-in-line-vertical text-base text-base-content/40\"></i>\n\
-                                  <span x-text=\"window.plural(standingUse(r).count, 'compaction') + ', last ' + agoShort(standingUse(r).last?.at)\"></span></a>\n\
+                                  <span x-text=\"window.plural(standingUse(r).count, 'compaction') + ', last ' + window.GH.agoShort(standingUse(r).last?.at)\"></span></a>\n\
                               </span>\n\
                             </template>\n\
                             <template x-for=\"w in r.waits.filter(w => w.w !== 'owner')\" :key=\"w.w\">\n\
@@ -12176,7 +12175,7 @@ ${panel ? '' : `\n\
                     <i x-show=\"!n.head.p\" class=\"ph ph-dots-three-circle w-5 shrink-0 text-center text-lg text-base-content/40\"></i>\n\
                     <span class=\"min-w-0 truncate font-medium\" x-text=\"sessionGroupLabel(n.head)\"></span>\n\
                     <span class=\"shrink-0 text-sm tabular-nums text-base-content/50\"><span class=\"font-mono\" x-text=\"n.head.nodes.length\"></span><span x-show=\"n.head.p\" class=\"hidden sm:inline\"> started</span></span>\n\
-                    <span x-show=\"n.head.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/40\" :data-title-tip=\"'Latest activity among these sessions, ' + whenAgo(n.head.at)\" x-text=\"agoShort(n.head.at)\"></span>\n\
+                    <span x-show=\"n.head.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/40\" :data-title-tip=\"'Latest activity among these sessions, ' + whenAgo(n.head.at)\" x-text=\"window.GH.agoShort(n.head.at)\"></span>\n\
                   </button>\n\
                 </template>\n\
                 <template x-if=\"n.more\">\n\
@@ -12933,7 +12932,7 @@ ${panel ? '' : `\n\
                          :class=\"sessionStripAccent[r.id] || 'border-base-300 bg-base-100'\" :data-title-tip=\"sessionLabel(r) || r.id\">\n\
                       <div class=\"flex items-center gap-1.5 min-w-0\">\n\
                         <span class=\"text-sm font-semibold truncate\" x-text=\"sessionLabel(r) || r.id\"></span>\n\
-                        <span class=\"ml-auto flex-none font-mono text-xs text-base-content/60 tabular-nums\" x-text=\"agoShort(sessionLastAt(r))\"></span>\n\
+                        <span class=\"ml-auto flex-none font-mono text-xs text-base-content/60 tabular-nums\" x-text=\"window.GH.agoShort(sessionLastAt(r))\"></span>\n\
                       </div>\n\
                       <div class=\"flex items-center gap-1 min-w-0 font-mono text-xs text-base-content/50\">\n\
                         <span x-show=\"sessionStripRepo(r)\" class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(sessionStripRepo(r))\"></span>\n\
@@ -13061,7 +13060,7 @@ ${panel ? '' : `\n\
                         <span class=\"flex shrink-0 items-center gap-2\">\n\
                           <span class=\"hidden sm:flex items-center gap-1\" data-at=\"gemini-repos\">\n\
                             <template x-for=\"r in geminiRepos(s)\" :key=\"r\"><span class=\"inline-flex text-base leading-none\" :data-title-tip=\"r\" x-html=\"repoMarkHtml(r)\"></span></template></span>\n\
-                          <span class=\"w-10 text-right font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"agoShort(geminiAt(s))\" :data-title-tip=\"'Last turn read ' + whenAgo(geminiAt(s)) + '. Summarized ' + whenAgo(s.at)\"></span>\n\
+                          <span class=\"w-10 text-right font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"window.GH.agoShort(geminiAt(s))\" :data-title-tip=\"'Last turn read ' + whenAgo(geminiAt(s)) + '. Summarized ' + whenAgo(s.at)\"></span>\n\
                         </span>\n\
                       </a>\n\
                     </li>\n\
@@ -14177,7 +14176,7 @@ ${panel ? '' : `\n\
                                 x-text=\"c.sha.slice(0, 7)\"></span>\n\
                         </span>\n\
                         <span class=\"flex items-baseline gap-2 text-[10px] text-base-content/40\">\n\
-                          <span x-text=\"agoShort(c.date)\"></span>\n\
+                          <span x-text=\"window.GH.agoShort(c.date)\"></span>\n\
                           <span x-show=\"c.author\" class=\"truncate\" x-text=\"c.author\"></span>\n\
                         </span>\n\
                       </a>\n\
@@ -14954,7 +14953,7 @@ ${panel ? '' : `\n\
             kind: K.classify(c),\n\
             short: repo.split('/').pop(),\n\
             msg: String(c.msg || '').split('\\n')[0],\n\
-            when: this.agoShort(c.date),\n\
+            when: window.GH.agoShort(c.date),\n\
           });\n\
         };\n\
  \n\
@@ -15403,7 +15402,7 @@ ${panel ? '' : `\n\
       get geminiBadge(){\n\
         const h = this.gemini.health;\n\
         if (!h) return this.gemini.loading ? '…' : '–';\n\
-        return h.last ? this.agoShort(h.last) + ' ago' : 'none';\n\
+        return window.GH.ago(h.last) || 'none';\n\
       },\n\
  \n\
 \n\
@@ -15446,7 +15445,7 @@ ${panel ? '' : `\n\
       whenAgo(iso){\n\
         const at = Date.parse(iso || '');\n\
         if (!Number.isFinite(at)) return 'an unknown time';\n\
-        const ago = this.agoShort(iso);\n\
+        const ago = window.GH.agoShort(iso);\n\
         return clockAt(at, otherDay(at, Date.now())) + (ago ? ' (' + ago + ')' : '');\n\
       },\n\
       geminiAt(s){ return s.headlines[0]?.at || s.at || ''; },\n\
@@ -18008,14 +18007,8 @@ ${panel ? '' : `\n\
         const S = window.RepoSessionsCache;\n\
         if (!S?.pointerOf) return;\n\
         return this.copyText(\n\
-          S.pointerOf(row, { store: this.registry(), dur: this.durLabel(row.mins) }),\n\
+          S.pointerOf(row, { store: this.registry(), dur: window.Traffic.fmtSpan(row.mins) }),\n\
           'Session pointer copied');\n\
-      },\n\
-      durLabel(mins){\n\
-        if (!mins) return '';\n\
-        const h = Math.floor(mins / 60);\n\
-        return mins < 60 ? mins + 'm' : h < 24 ? h + 'h' + (mins % 60 ? (mins % 60) + 'm' : '')\n\
-          : Math.floor(h / 24) + 'd' + (h % 24 ? (h % 24) + 'h' : '');\n\
       },\n\
 \n\
  \n\
@@ -18024,12 +18017,12 @@ ${panel ? '' : `\n\
  \n\
       sessionStartAgo(row){\n\
         return window.BranchStatus.lifespanStart(row.started, this.sessionLastAt(row),\n\
-                                                 iso => this.agoShort(iso));\n\
+                                                 window.GH.agoShort);\n\
       },\n\
  \n\
  \n\
       sessionSpanTitle(row){\n\
-        const dur = this.durLabel(row.mins), [a, b] = [Date.parse(row.started), Date.parse(row.ended)];\n\
+        const dur = window.Traffic.fmtSpan(row.mins), [a, b] = [Date.parse(row.started), Date.parse(row.ended)];\n\
         return clockAt(a, true) + ' → ' + clockAt(b, otherDay(a, b))\n\
              + (dur ? ' · ' + dur : '') + ' (as of the last recorded turn)';\n\
       },\n\
@@ -19542,7 +19535,7 @@ ${panel ? '' : `\n\
         const s = this.SESSION_STATE[cur.key], ask = W ? W.ask(cur.key, cur.lead) : '';\n\
         return { ask, label: cur.lead || (s ? s[1].split(':')[0] : ''), line: cur.line, at: cur.at,\n\
                  owner: ['answer', 'look', 'merge'].includes(ask), mark: s ? s[0] : '',\n\
-                 note: s ? s[1] + (cur.at ? '. Said ' + this.agoOf(cur.at) : '') : 'No closing state recorded' };\n\
+                 note: s ? s[1] + (cur.at ? '. Said ' + window.GH.ago(cur.at) : '') : 'No closing state recorded' };\n\
       },\n\
       standingKits: !!window.WatchFeed,\n\
 \n\
@@ -19966,8 +19959,8 @@ ${panel ? '' : `\n\
  \n\
  \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
  \n\
 \n\
       durUnit(mins){\n\
@@ -23116,9 +23109,7 @@ ${panel ? '' : `\n\
 \n\
       repoShort(repo){ return (repo || '').split('/')[1] || repo; },\n\
  \n\
-      agoOf(iso){ return window.GH?.ago?.(iso) || ''; },\n\
  \n\
-      agoShort(iso){ return this.agoOf(iso).replace(' ago', '').replace('just now', 'now'); },\n\
 \n\
 \n\
  \n\
@@ -23140,17 +23131,16 @@ ${panel ? '' : `\n\
           at: ats.includes(0) ? 0 : Math.min(...ats),\n\
         };\n\
       },\n\
-      pillAgo(at){ return at ? this.agoShort(new Date(at).toISOString()) : ''; },\n\
       pillText(keys){\n\
         const r = this.pillRead(keys);\n\
         if (r.checking) return 'checking…';\n\
 \n\
  \n\
-        if (r.failed) return r.at ? 'failed · ' + this.pillAgo(r.at) : 'check failed';\n\
+        if (r.failed) return r.at ? 'failed · ' + window.GH.agoShort(r.at) : 'check failed';\n\
 \n\
  \n\
  \n\
-        return r.at ? 'checked ' + this.pillAgo(r.at) : 'checking…';\n\
+        return r.at ? 'checked ' + window.GH.agoShort(r.at) : 'checking…';\n\
       },\n\
       pillTip(keys, tail){\n\
         const r = this.pillRead(keys);\n\
@@ -23164,10 +23154,10 @@ ${panel ? '' : `\n\
  \n\
 \n\
       branchStart(row){\n\
-        return window.BranchStatus.lifespanStart(row.first, row.date, iso => this.agoShort(iso));\n\
+        return window.BranchStatus.lifespanStart(row.first, row.date, window.GH.agoShort);\n\
       },\n\
       branchSpanTitle(row){\n\
-        return window.BranchStatus.lifespanTitle(row.first, row.date, iso => this.agoOf(iso));\n\
+        return window.BranchStatus.lifespanTitle(row.first, row.date, window.GH.ago);\n\
       },\n\
 \n\
 \n\
@@ -27386,9 +27376,8 @@ const registerFab = function() {\n\
         else this.consoleLogs = [];\n\
       },\n\
 \n\
-      _ago(dateStr) { return window.GH?.ago?.(dateStr) || ''; },\n\
- \n\
-      _age(dateStr) { const a = this._ago(dateStr); return a === 'just now' ? 'now' : a.replace(/ ago$/, ''); },\n\
+\n\
+      _age(at) { return window.GH.agoShort(at); },\n\
 \n\
 \n\
 \n\
@@ -30617,7 +30606,7 @@ function registerFloorFinds() {\n\
             ask: String(it.ask || '').trim(), backfill: it.backfill === true,\n\
             all: L.hitRows(it, true).rows.map(hit),\n\
             cueHtml: esc(cue).replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>'), cuePlain: cue.replace(/\\*\\*/g, ''),\n\
-            age: at ? this._age(new Date(at).toISOString()) : '',\n\
+            age: at ? window.GH.agoShort(at) : '',\n\
             when: this.floorWhen(at),\n\
             hits: rows.map(hit),\n\
           };\n\
@@ -31137,7 +31126,7 @@ function registerFloorMatters() {\n\
                               </span>\n\
                               <span class=\"min-w-0 truncate text-sm text-base-content/70\" x-text=\"it.condition\" :data-title-tip=\"it.condition\" data-fab-matter-condition></span>\n\
                             </button>\n\
-                            <span x-show=\"it.matter.created\" class=\"shrink-0 pt-px font-mono text-xs tabular-nums text-base-content/50\" x-text=\"_age(it.matter.created)\" :data-title-tip=\"'Opened ' + it.matter.created\"></span>\n\
+                            <span x-show=\"it.matter.created\" class=\"shrink-0 pt-px font-mono text-xs tabular-nums text-base-content/50\" x-text=\"window.GH.agoShort(it.matter.created)\" :data-title-tip=\"'Opened ' + it.matter.created\"></span>\n\
                           </div>\n\
                           <div class=\"flex items-center gap-2.5 min-w-0 pl-[1.625rem] pr-1 pb-1.5 pt-0.5 text-sm tabular-nums text-base-content/70\" data-fab-matter-flair>\n\
                             <button type=\"button\" x-show=\"it.state === 'blocked'\" data-fab-matters-tipper data-fab-matter-waits @click=\"mattersTipToggle('waits', it, $el)\"\n\
@@ -31443,7 +31432,7 @@ function registerFloorPrompts() {\n\
           return { key: String(q.id), label: String(q.cue || q.text || '').trim(), href: turn ? turn.url : SITE + page };\n\
         });\n\
         return { id, short, at, created: String(p.created_at), text: String(p.text || '').trim(),\n\
-                 page, age: at ? this._age(new Date(at).toISOString()) : '', when: this.floorWhen(at),\n\
+                 page, age: at ? window.GH.agoShort(at) : '', when: this.floorWhen(at),\n\
                  emoji: seats ? (seats.bySession || {})[short] || this._sessionEmoji(short) : '', name: nameOf(short),\n\
                  sessionHref: SITE + 'pages/session.html#id=' + encodeURIComponent(short),\n\
                  questions: qs, finds: [] };\n\
@@ -31453,7 +31442,7 @@ function registerFloorPrompts() {\n\
       (finds || []).filter(f => f && f.id && f.session && f.created_at && bySession.has(String(f.session))).forEach(f => {\n\
         const t = Date.parse(f.created_at) || 0;\n\
         const near = byId.get(bySession.get(String(f.session)).find(x => x.at <= t)?.id);\n\
-        if (near) near.finds.push({ key: String(f.id), label: String(f.cue || f.text || '').replace(/\\*\\*/g, '').trim(), age: this._age(new Date(t).toISOString()) });\n\
+        if (near) near.finds.push({ key: String(f.id), label: String(f.cue || f.text || '').replace(/\\*\\*/g, '').trim(), age: window.GH.agoShort(t) });\n\
       });\n\
       return rows;\n\
     },\n\
@@ -32007,7 +31996,7 @@ function registerFloorThreads() {\n\
           <div x-show=\"!floorThreadsError &amp;&amp; !floorThreadsLoading &amp;&amp; floorThreadsAt &amp;&amp; !floorThreads.length &amp;&amp; !floorThreadsLeft\" class=\"text-sm text-base-content/50 px-1 py-2\">No inquiry is open.</div>\n\
           <div x-show=\"floorThreads.length\" class=\"flex items-baseline gap-2 px-1 pb-1 text-xs text-base-content/60\" data-fab-threads-head>\n\
             <span class=\"tabular-nums\" x-text=\"floorThreads.length + (floorThreadsSource === 'workthreads' ? (floorThreads.length === 1 ? ' workthread' : ' workthreads') : (floorThreads.length === 1 ? ' open inquiry' : ' open inquiries'))\"></span>\n\
-            <span x-show=\"floorThreadsMade\" class=\"font-mono tabular-nums text-base-content/50\" x-text=\"'listed ' + _age(floorThreadsMade)\" :data-title-tip=\"'Listed ' + floorThreadsMade + (floorThreadsEngine ? ' by ' + floorThreadsEngine : '')\" data-fab-threads-made></span>\n\
+            <span x-show=\"floorThreadsMade\" class=\"font-mono tabular-nums text-base-content/50\" x-text=\"'listed ' + window.GH.agoShort(floorThreadsMade)\" :data-title-tip=\"'Listed ' + floorThreadsMade + (floorThreadsEngine ? ' by ' + floorThreadsEngine : '')\" data-fab-threads-made></span>\n\
           </div>\n\
           <ul x-show=\"floorThreads.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Threads\">\n\
             <template x-for=\"t in floorThreads.slice(0, FLOOR_FINDS + floorThreadsMore)\" :key=\"t.id\">\n\
@@ -32017,7 +32006,7 @@ function registerFloorThreads() {\n\
                   <a :href=\"threadHref(t)\" @click.prevent=\"threadGo(t)\" data-fab-thread-link\n\
                      class=\"min-w-0 flex-1 truncate text-sm font-medium cursor-pointer hover:text-primary\" x-text=\"t.title\" :data-title-tip=\"t.title\"></a>\n\
                   <span x-show=\"t.program\" class=\"shrink-0 text-xs text-base-content/60\" x-text=\"t.program\" data-fab-thread-program></span>\n\
-                  <span x-show=\"t.at\" class=\"shrink-0 font-mono text-xs tabular-nums text-base-content/50\" x-text=\"_age(t.at)\" :data-title-tip=\"'Last activity ' + t.at\" data-fab-thread-age></span>\n\
+                  <span x-show=\"t.at\" class=\"shrink-0 font-mono text-xs tabular-nums text-base-content/50\" x-text=\"window.GH.agoShort(t.at)\" :data-title-tip=\"'Last activity ' + t.at\" data-fab-thread-age></span>\n\
                 </div>\n\
                 <div x-show=\"t.next\" class=\"flex items-start gap-1.5 text-xs text-base-content/70 min-w-0\" data-fab-thread-next>\n\
                   <i class=\"ph ph-arrow-bend-down-right text-sm shrink-0\" aria-label=\"Next\"></i>\n\
@@ -36577,7 +36566,7 @@ document.addEventListener('alpine:init', function() {\n\
                 <a x-show=\"s.href\" :href=\"s.href\" target=\"_blank\" rel=\"noopener\" class=\"font-semibold text-base-content/80 hover:underline truncate min-w-0\" x-text=\"s.name\"></a>\n\
                 <span x-show=\"!s.href\" class=\"font-semibold text-base-content/80 truncate min-w-0\" x-text=\"s.name\"></span>\n\
                 <span x-show=\"s.kindLabel\" class=\"shrink-0 text-base-content/50\" x-text=\"'· ' + s.kindLabel\"></span>\n\
-                <span class=\"shrink-0 tabular-nums text-base-content/50\" :data-title-tip=\"s.at\" x-text=\"'· ' + (agoShort(s.at) || (s.at || '').slice(0, 10))\"></span></div>`;\n\
+                <span class=\"shrink-0 tabular-nums text-base-content/50\" :data-title-tip=\"s.at\" x-text=\"'· ' + (window.GH.agoShort(s.at) || (s.at || '').slice(0, 10))\"></span></div>`;\n\
 \n\
  \n\
     const boardPic = (cls) => `<div>\n\
@@ -37132,7 +37121,7 @@ document.addEventListener('alpine:init', function() {\n\
                        </div>\n\
                       </template>\n\
                       <span x-show=\"editId !== it.id\" class=\"${rowMeta} shrink-0\" data-part=\"meta\">\n\
-                        <span class=\"${rowAge}\" :data-title-tip=\"'Added ' + (it.created_at || '').slice(0, 10)\" x-text=\"agoShort(it.created_at)\"></span></span>\n\
+                        <span class=\"${rowAge}\" :data-title-tip=\"'Added ' + (it.created_at || '').slice(0, 10)\" x-text=\"window.GH.agoShort(it.created_at)\"></span></span>\n\
 \n\
 \n\
 \n\
@@ -37260,7 +37249,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <div class=\"${rowMeta} shrink-0\" data-part=\"meta\">\n\
                           <span x-show=\"itemNotes(JOT_PATH, it).length\" class=\"flex items-center gap-0.5 tabular-nums\">\n\
                             <i class=\"ph ph-chat-circle-text\"></i><span x-text=\"itemNotes(JOT_PATH, it).length || ''\"></span></span>\n\
-                          <span class=\"${rowAge}\" :data-title-tip=\"it.created_at\" x-text=\"agoShort(it.created_at)\"></span>\n\
+                          <span class=\"${rowAge}\" :data-title-tip=\"it.created_at\" x-text=\"window.GH.agoShort(it.created_at)\"></span>\n\
                         </div>\n\
                       </div>\n\
                     </div>\n\
@@ -37353,7 +37342,7 @@ document.addEventListener('alpine:init', function() {\n\
                                 x-text=\"(it.seen || []).length > 1 ? '×' + it.seen.length : ''\"></span>\n\
                           <span x-show=\"itemNotes(SNAG_PATH, it).length\" class=\"flex items-center gap-0.5 tabular-nums\">\n\
                             <i class=\"ph ph-chat-circle-text\"></i><span x-text=\"itemNotes(SNAG_PATH, it).length || ''\"></span></span>\n\
-                          <span class=\"${rowAge}\" :data-title-tip=\"'Bit ' + snagSeenLabel(it)\" x-text=\"agoShort(snagLast(it))\"></span>\n\
+                          <span class=\"${rowAge}\" :data-title-tip=\"'Bit ' + snagSeenLabel(it)\" x-text=\"window.GH.agoShort(snagLast(it))\"></span>\n\
                           <span class=\"flex items-center text-lg text-base-content/60\" data-flair>\n\
                             <span class=\"flex w-12 justify-end\">\n\
                               <template x-for=\"f in snagFlair(it)\" :key=\"f.facet\">\n\
@@ -37671,7 +37660,7 @@ document.addEventListener('alpine:init', function() {\n\
                     <div class=\"flex items-start gap-2.5\">\n\
                       <i class=\"ph ph-chat-circle-dots text-base-content/30 mt-1 shrink-0\"></i>\n\
                       <span class=\"text-base flex-1 min-w-0 whitespace-pre-wrap break-words\" x-text=\"p.prompt\"></span>\n\
-                      <span class=\"text-sm text-base-content/30 mt-0.5 shrink-0\" :data-title-tip=\"p.createdAt\" x-text=\"agoShort(p.createdAt)\"></span>\n\
+                      <span class=\"text-sm text-base-content/30 mt-0.5 shrink-0\" :data-title-tip=\"p.createdAt\" x-text=\"window.GH.agoShort(p.createdAt)\"></span>\n\
                     </div>\n\
                     <div class=\"pl-7 mt-1\">\n\
                       <div x-show=\"p.stage === 'sent' || p.stage === 'thinking'\" class=\"flex items-center gap-2 text-sm text-secondary\">\n\
@@ -37685,7 +37674,7 @@ document.addEventListener('alpine:init', function() {\n\
                           <i class=\"ph\" :class=\"p.outcome === 'declined' ? 'ph-prohibit text-base-content/60' : p.ok === false ? 'ph-warning-circle text-error' : 'ph-sparkle'\"></i>\n\
                           <span x-text=\"p.stage === 'reply' ? 'Reply arriving' : p.outcome === 'declined' ? 'Declined' : p.ok === false ? 'Gemini could not answer' : 'Gemini answered'\"></span>\n\
                           <span x-show=\"p.stage === 'reply'\" class=\"loading loading-dots loading-xs\"></span>\n\
-                          <span class=\"text-base-content/40\" x-show=\"p.at\" x-text=\"agoShort(p.at)\"></span>\n\
+                          <span class=\"text-base-content/40\" x-show=\"p.at\" x-text=\"window.GH.agoShort(p.at)\"></span>\n\
                           <i class=\"ph text-xs\" :class=\"p.open ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
                         </button>\n\
                         <div x-show=\"p.open\" x-transition.opacity.duration.500ms\n\
@@ -37780,7 +37769,7 @@ document.addEventListener('alpine:init', function() {\n\
                         </template>\n\
                         <span class=\"${rowCount}\">\n\
                           <i x-show=\"n.replies.length\" class=\"ph ph-chat-circle-text\"></i><span x-text=\"noteReplies(n) || ''\"></span></span>\n\
-                        <span class=\"${rowAge}\" x-text=\"agoShort(n.at)\"></span>\n\
+                        <span class=\"${rowAge}\" x-text=\"window.GH.agoShort(n.at)\"></span>\n\
                       </div>\n\
                     </div>\n\
                   </template>\n\
@@ -37952,8 +37941,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
       defaultRepo(){ return window.__app?.DEFAULT_REPO || 'mehrlander/web-tools'; },\n\
-      agoOf(iso){ return window.GH?.ago?.(iso) || ''; },\n\
-      agoShort(iso){ return this.agoOf(iso).replace(' ago', '').replace('just now', 'now'); },\n\
       repoShort(repo){ return (repo || '').split('/')[1] || repo; },\n\
       branchShort(name){\n\
         const s = String(name || '');\n\
@@ -39188,7 +39175,7 @@ document.addEventListener('alpine:init', function() {\n\
       get daemonText(){\n\
         const h = this.daemonHealth;\n\
         if (!h) return '';\n\
-        const ago = h.at ? this.agoShort(h.at) : '';\n\
+        const ago = h.at ? window.GH.agoShort(h.at) : '';\n\
         if (h.level === 'checking') return 'Checking the daemon';\n\
         if (h.level === 'up') return ago === 'now' ? 'Daemon active just now' : 'Daemon active ' + ago + ' ago';\n\
         if (h.level === 'quiet') return 'Daemon quiet for ' + ago;\n\
@@ -56237,7 +56224,7 @@ function registerMapViews() {\n\
                     :data-title-tip=\"'read at ' + viewsRef\">\n\
                 <i class=\"ph ph-git-branch\"></i><span x-text=\"viewsRef\"></span></span>\n\
               <span class=\"ml-auto font-mono text-sm text-base-content/40\"\n\
-                    x-show=\"viewsLoadedAt\" x-text=\"'read ' + (agoShort(viewsLoadedAt) === 'now' ? 'just now' : agoShort(viewsLoadedAt) + ' ago')\"></span>\n\
+                    x-show=\"viewsLoadedAt\" x-text=\"'read ' + window.GH.ago(viewsLoadedAt)\"></span>\n\
             </div>`)}\n\
             <p x-show=\"!authedHub\" class=\"text-base text-base-content/60\">\n\
               Views are read from the hub's own history. Add a token on Repos to see them.\n\
@@ -56312,7 +56299,7 @@ function registerMapViews() {\n\
                   <span class=\"text-sm text-base-content/60 whitespace-nowrap\" x-text=\"'in all ' + viewShellRow.routes\"></span>\n\
                   <template x-if=\"viewShellRow.touch\">\n\
                     <a :href=\"viewShellRow.touch.url\" target=\"_blank\" rel=\"noopener\" class=\"ml-auto shrink-0 text-sm tabular-nums text-base-content/70 hover:text-primary\"\n\
-                       :data-title-tip=\"viewShellRow.touch.subject\" x-text=\"agoShort(viewShellRow.touch.date)\"></a>\n\
+                       :data-title-tip=\"viewShellRow.touch.subject\" x-text=\"window.GH.agoShort(viewShellRow.touch.date)\"></a>\n\
                   </template>\n\
                 </div>\n\
               </template>\n\
@@ -56334,7 +56321,6 @@ function registerMapViews() {\n\
       get routeJoinRef(){ return window.__app?.routeJoinRef || ''; },\n\
       get viewsRef(){ return window.__app?.routesRef || 'main'; },\n\
       get authedHub(){ return this.hasToken(); },\n\
-      agoShort(iso){ return this.agoOf(iso).replace(' ago', '').replace('just now', 'now'); },\n\
       viewTouches: {},\n\
       viewsBusy: false,\n\
       viewsLoadedAt: '',\n\
@@ -56382,7 +56368,7 @@ function registerMapViews() {\n\
 \n\
       viewWhen(r){\n\
         if (!r.lastTouch) return r.hasOwnCode ? 'no date' : 'no own file';\n\
-        return this.agoShort(r.lastTouch.date) + (r.borrowed ? ', shared file' : '');\n\
+        return window.GH.agoShort(r.lastTouch.date) + (r.borrowed ? ', shared file' : '');\n\
       },\n\
  \n\
  \n\
@@ -56394,10 +56380,10 @@ function registerMapViews() {\n\
         return '<article class=\"flex flex-col gap-4 text-base leading-relaxed\" data-view-card=\"' + esc(r.key) + '\"><p>' + esc(r.what) + '</p>'\n\
           + '<div class=\"flex flex-wrap items-center gap-3\">' + (this.viewIsOpenable(r) ? '<button type=\"button\" class=\"btn btn-sm btn-primary btn-soft\" data-view-open=\"' + esc(r.key) + '\">Go to ' + esc(r.label) + '<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>' : '')\n\
           + '<code class=\"font-mono text-sm text-base-content/60 break-all\">' + esc(r.address) + '</code><span class=\"text-sm text-base-content/60\">' + esc(this.viewGroupLabel(r.group)) + '</span></div>'\n\
-          + block('Last change', r.lastTouch ? [row(link(r.lastTouch.url, r.lastTouch.subject), esc(this.agoShort(r.lastTouch.date)))] : [])\n\
+          + block('Last change', r.lastTouch ? [row(link(r.lastTouch.url, r.lastTouch.subject), esc(window.GH.agoShort(r.lastTouch.date)))] : [])\n\
           + block('Open pull requests', r.branches.map(pr)) + block('Open on a shared file', r.nearBranches.map(pr))\n\
           + (r.files.length ? block('Files', r.files.map(f => row(link(window.RepoAddress.github.blob(window.__app?.ROUTES_REPO || this.hub(), this.viewsRef, f.path), f.path),\n\
-              [f.shared && 'in ' + this.plural(f.routes, 'view'), f.touch ? this.agoShort(f.touch.date) : 'no date'].filter(Boolean).join(' · '))))\n\
+              [f.shared && 'in ' + this.plural(f.routes, 'view'), f.touch ? window.GH.agoShort(f.touch.date) : 'no date'].filter(Boolean).join(' · '))))\n\
             : block('Files', ['<p>None of its own. Drawn in ' + '<code class=\"font-mono text-sm\">app/index.html</code></p>']))\n\
           + (r.tabs?.length ? block('Tabs', ['<div class=\"flex flex-wrap gap-1.5\">' + r.tabs.map(t => '<span class=\"badge badge-ghost\">' + esc(t) + '</span>').join('') + '</div>']) : '') + '</article>';\n\
       },\n\
@@ -63792,7 +63778,7 @@ document.addEventListener('alpine:init', function() {\n\
                           <div class=\"flex items-center gap-2 flex-wrap mt-0.5 text-xs text-base-content/50\">\n\
                             <a x-blob=\"measurePeek(m)\" class=\"font-mono hover:text-primary\" data-measure-source x-text=\"measureName(m)\"></a>\n\
                             <span x-show=\"measureView(m)?.generated\"\n\
-                                  x-text=\"(measureView(m)?.generatedVerb || 'written') + ' ' + agoOf(measureView(m)?.generated || '')\"></span>\n\
+                                  x-text=\"(measureView(m)?.generatedVerb || 'written') + ' ' + window.GH.ago(measureView(m)?.generated || '')\"></span>\n\
                             <button type=\"button\" x-show=\"measureView(m)?.caveats.length\" data-chart-tip\n\
                                     @click=\"toggleChartTip('notes:' + m, $el, measureNotes(m))\"\n\
                                     class=\"text-base-content/40 hover:text-primary\" aria-label=\"How to read this measure\">\n\
@@ -63881,7 +63867,7 @@ document.addEventListener('alpine:init', function() {\n\
                               <div class=\"mt-5 flex flex-col gap-2\" data-measure-latest>\n\
                                 <div class=\"flex items-baseline gap-2 flex-wrap text-sm\">\n\
                                   <a x-blob=\"measureLatestPeek(m)\" class=\"font-medium hover:text-primary\" x-text=\"measureView(m).latest.title\"></a>\n\
-                                  <span x-show=\"measureView(m).latest.at\" class=\"text-base-content/40\" x-text=\"agoOf(measureView(m).latest.at)\"></span>\n\
+                                  <span x-show=\"measureView(m).latest.at\" class=\"text-base-content/40\" x-text=\"window.GH.ago(measureView(m).latest.at)\"></span>\n\
                                 </div>\n\
                                 <dl class=\"flex gap-x-5 gap-y-1 flex-wrap text-sm\">\n\
                                   <template x-for=\"r in measureView(m).latest.rows\" :key=\"r[0]\">\n\
@@ -65189,7 +65175,6 @@ ${sessionSearchResults}\n\
         void window.__app?._authState;\n\
         return !!window.__app?.hasToken?.();\n\
       },\n\
-      agoOf(iso){ return window.GH?.ago?.(iso) || ''; },\n\
       ghAt(repo, ref){ return new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo, ref }); },\n\
 \n\
  \n\
@@ -66617,7 +66602,7 @@ ${sessionSearchResults}\n\
       },\n\
       measureNotes(m){\n\
         const v = this.measureView(m);\n\
-        return { title: this.measureName(m), sub: v?.generated ? (v?.generatedVerb === 'checked' ? 'Checked ' : 'Written ') + this.agoOf(v.generated) : '', notes: v?.caveats || [] };\n\
+        return { title: this.measureName(m), sub: v?.generated ? (v?.generatedVerb === 'checked' ? 'Checked ' : 'Written ') + window.GH.ago(v.generated) : '', notes: v?.caveats || [] };\n\
       },\n\
       weekLabel,\n\
 \n\
@@ -70823,7 +70808,7 @@ document.addEventListener('alpine:init', function() {\n\
       async enrichMeta(){\n\
         const byName = new Map((await this.accountRepos()).map(r => [r.full_name, r]));\n\
         const gh = new window.GH({ token: this.authed ? window.TOKEN : '' });\n\
-        const meta = (r) => ({ desc: r.description || '', priv: !!r.private, ago: (r.pushed_at && gh.ago) ? gh.ago(r.pushed_at) : '' });\n\
+        const meta = (r) => ({ desc: r.description || '', priv: !!r.private, ago: window.GH.ago(r.pushed_at) });\n\
         await Promise.all(this.entries.map(async (en) => {\n\
           if (byName.has(en.repo)) en.meta = meta(byName.get(en.repo));\n\
           else if (!en.meta) try { en.meta = meta(await gh.req('/repos/' + en.repo)); } catch (e) { en.err = true; }\n\
@@ -71052,7 +71037,7 @@ document.addEventListener('alpine:init', function() {\n\
           archived: !!r.archived,\n\
           lang: r.language || '',\n\
           pushedAt: r.pushed_at || '',\n\
-          ago: (r.pushed_at && gh.ago) ? gh.ago(r.pushed_at) : '',\n\
+          ago: window.GH.ago(r.pushed_at),\n\
         }));\n\
       },\n\
 \n\
@@ -72216,7 +72201,7 @@ document.addEventListener('alpine:init', function() {\n\
                   <span class=\"font-semibold\" x-text=\"nowLabel(now?.state || 'needs') + ':'\"></span>\n\
                   <span x-text=\"now?.headline || ''\"></span>\n\
                 </div>\n\
-                <span class=\"shrink-0 font-mono text-xs opacity-50 mt-0.5\" x-text=\"now?.updated ? ago(now.updated) : ''\"></span>\n\
+                <span class=\"shrink-0 font-mono text-xs opacity-50 mt-0.5\" x-text=\"now?.updated ? window.GH.ago(now.updated) : ''\"></span>\n\
                 <i class=\"ph shrink-0 mt-1 opacity-50\" :class=\"nowOpen ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
               </div>\n\
               <div x-show=\"nowStale\" class=\"text-sm text-warning flex items-center gap-1\">\n\
@@ -72241,7 +72226,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </div>\n\
                   <div x-show=\"answerFor(a) && answering?.ask !== a.id\" class=\"text-sm opacity-70 flex flex-wrap items-center gap-x-1.5\">\n\
                     <i class=\"ph ph-check-circle text-success\"></i>\n\
-                    <span x-text=\"'Answered ' + (answerFor(a)?.answer || '') + (answerFor(a)?.at ? ' · ' + ago(answerFor(a).at) : '')\"></span>\n\
+                    <span x-text=\"'Answered ' + (answerFor(a)?.answer || '') + (answerFor(a)?.at ? ' · ' + window.GH.ago(answerFor(a).at) : '')\"></span>\n\
                     <span x-show=\"answerFor(a)?.note\" class=\"italic\" x-text=\"'“' + (answerFor(a)?.note || '') + '”'\"></span>\n\
                     <a x-show=\"answerFor(a)?.comment\" :href=\"answerFor(a)?.comment\" target=\"_blank\" rel=\"noopener\" class=\"link\">comment ↗</a>\n\
                   </div>\n\
@@ -73127,15 +73112,11 @@ document.addEventListener('alpine:init', function() {\n\
         const r = this.rec;\n\
         const a = Date.parse(r.started || ''), b = Date.parse(r.ended || '');\n\
         const when = (t) => dayOf(t, { weekday: 'short' }) + ', ' + clockOf(t);\n\
-\n\
-\n\
-        const m = a && b && b >= a ? Math.round((b - a) / 60000) : -1;\n\
-        const span = m < 0 ? '' : m < 60 ? m + 'm' : m < 2880 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm'\n\
-          : Math.floor(m / 1440) + 'd ' + Math.floor((m % 1440) / 60) + 'h';\n\
+        const span = a && b && b >= a ? window.Traffic.fmtSpan((b - a) / 60000) || '0m' : '';\n\
         const prompts = Array.isArray(r.prompts) ? r.prompts : [];\n\
         const days = new Set(prompts.map((p) => p && p.at && new Date(p.at).toDateString()).filter(Boolean)).size;\n\
         return { span, started: a ? when(a) : (r.day || ''), ended: b ? when(b) : '',\n\
-                 endedAgo: b ? this.ago(new Date(b).toISOString()) : '', days, turns: prompts.length };\n\
+                 endedAgo: b ? window.GH.ago(b) : '', days, turns: prompts.length };\n\
       },\n\
 \n\
  \n\
@@ -73811,7 +73792,7 @@ document.addEventListener('alpine:init', function() {\n\
         const { unread } = await window.GH.readEach(views, async (v) => {\n\
           const c = await aside(v.slug, v.branch).req('commits?sha=' + encodeURIComponent(v.branch) + '&path=' + encodeURIComponent(v.path) + '&per_page=1');\n\
           v.at = c?.[0]?.commit?.committer?.date || '';\n\
-          v.ago = this.ago(v.at);\n\
+          v.ago = window.GH.ago(v.at);\n\
         }, { where: WHERE, id: (v) => v.path + ' date' });\n\
         w.unread.push(...unread);\n\
         const group = (v) => v.slug + '@' + v.branch, newest = {};\n\
@@ -74652,7 +74633,6 @@ document.addEventListener('alpine:init', function() {\n\
           .replace(/(^|[^\\w])`([^`]+)`/g, '$1<code class=\"font-mono text-sm\">$2</code>');\n\
       },\n\
 \n\
-      ago(iso) { return window.GH?.ago?.(iso) || ''; },\n\
 \n\
  \n\
  \n\
@@ -77902,7 +77882,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <div class=\"min-w-0 flex-1\">\n\
                           <div class=\"flex items-baseline justify-between gap-2\">\n\
                             <span class=\"truncate font-mono text-base\" x-text=\"row.label\"></span>\n\
-                            <span x-show=\"row.date\" class=\"shrink-0 text-base opacity-50\" x-text=\"ago(row.date)\"></span>\n\
+                            <span x-show=\"row.date\" class=\"shrink-0 text-base opacity-50\" x-text=\"window.GH.ago(row.date)\"></span>\n\
                           </div>\n\
                           <div x-show=\"row.sub\" class=\"truncate font-mono text-base opacity-50\"\n\
                                :data-title-tip=\"row.title\" x-text=\"row.sub\"></div>\n\
@@ -81208,7 +81188,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         const dir = it.path.includes('/') ? it.path.slice(0, it.path.lastIndexOf('/')) : '';\n\
         return repo + (dir ? ' · ' + dir : '');\n\
       },\n\
-      ago(d) { return window.GH?.ago?.(d) || ''; },\n\
 \n\
 \n\
 \n\
@@ -83490,7 +83469,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       },\n\
       tickNote(r, m) {\n\
         const when = this.stamp(new Date(m.t).toISOString());\n\
-        const ago = this.ago(new Date(m.t).toISOString());\n\
+        const ago = this.ago(m.t);\n\
         const timeLine = when ? (ago ? when + ' (' + ago + ')' : when) : ago;\n\
         const name = m.name || '';\n\
         const detail = m.detail || '';\n\
@@ -83512,7 +83491,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
           key: r.key, span, left: best.left, name: best.name, detail: best.detail,\n\
           branch: best.branch, title: best.title, msg: best.msg,\n\
           when: this.stamp(new Date(best.t).toISOString()),\n\
-          ago: this.ago(new Date(best.t).toISOString()),\n\
+          ago: this.ago(best.t),\n\
         };\n\
         const cur = ev.currentTarget?.querySelector?.('[data-rail-cursor]');\n\
         if (cur) {\n\
@@ -83841,11 +83820,11 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       },\n\
 \n\
  \n\
-      ago(iso) { void this.now; return window.GH?.ago?.(iso) || ''; },\n\
+      ago(at) { return window.GH.ago(at, this.now); },\n\
       checkedAgo(key) {\n\
         try {\n\
           const t = +localStorage.getItem(key) || 0;\n\
-          return t ? this.ago(new Date(t).toISOString()) : '';\n\
+          return t ? this.ago(t) : '';\n\
         } catch { return ''; }\n\
       },\n\
 \n\
@@ -83868,13 +83847,13 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       },\n\
       searchClearedAgo() {\n\
         const t = this.searchStats().clearedAt;\n\
-        return t ? this.ago(new Date(t).toISOString()) : 'never';\n\
+        return t ? this.ago(t) : 'never';\n\
       },\n\
       clearSearch() { window.EstateSearch?.reset?.(); this.now = Date.now(); },\n\
 \n\
       loadedAgo() {\n\
         const t = performance.timeOrigin || (Date.now() - performance.now());\n\
-        return this.ago(new Date(t).toISOString());\n\
+        return this.ago(t);\n\
       },\n\
  \n\
       libRef() {\n\
@@ -83951,7 +83930,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
                     <template x-if=\"f.status === 'resolved'\"><span class=\"text-base-content/40\">· handled</span></template>\n\
                     <div class=\"grow\"></div>\n\
                     <span class=\"font-mono text-base-content/40\" :data-title-tip=\"'Found ' + f.at.slice(0, 10) + ' by ' + f.author + (f.assessedAt !== f.at ? '; last assessed ' + f.assessedAt.slice(0, 10) : '')\"\n\
-                          x-text=\"ago(f.assessedAt)\"></span>\n\
+                          x-text=\"window.GH.ago(f.assessedAt)\"></span>\n\
                     <i class=\"ph text-base text-base-content/40\" :class=\"open[f.id] ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
                   </div>\n\
                   <h3 class=\"text-base font-semibold leading-snug\" x-text=\"f.title\" data-part=\"title\"></h3>\n\
@@ -84132,7 +84111,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         return { found: 'Found', advanced: 'Advanced', settled: 'Settled', resolved: 'Handled',\n\
                  reopened: 'Reopened', comment: 'Comment' }[h.type] || h.type;\n\
       },\n\
-      ago(iso) { return window.GH?.ago?.(iso) || ''; },\n\
       short(repo) { return String(repo || '').split('/')[1] || repo; },\n\
       subjectLabel(s) {\n\
         const p = window.Findings?.parse(s) || {};\n\
@@ -84760,10 +84738,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     pct(v) { const x = v * 100; return (x >= 9.95 || x === 0 ? Math.round(x) : x.toFixed(1)) + '%'; },\n\
     width(v, max) { return max > 0 ? Math.max(0, Math.min(100, (100 * v) / max)).toFixed(2) : 0; },\n\
     bin(b) { return b.hi === b.lo ? String(b.lo) : Number.isFinite(b.hi) ? b.lo + '-' + b.hi : b.lo + '+'; },\n\
-    ago(t) {\n\
-      const m = Math.max(0, (this.r.now - t) / 60000);\n\
-      return m < 60 ? Math.round(m) + 'm' : m < 2880 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd';\n\
-    },\n\
     gap(ms) {\n\
       const h = ms / 3600000;\n\
       return h < 1 ? Math.round(ms / 60000) + ' min' : h < 48 ? +h.toFixed(1) + ' h' : +(h / 24).toFixed(1) + ' d';\n\
@@ -84866,7 +84840,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       return this.continueRows.map((s) => {\n\
         const c = s.continue, cost = c.cost == null ? 'no price' : this.money(c.cost);\n\
         return rowOf('session', s.id, CONT, s.id === row,\n\
-          [span(WHEN, this.ago(c.t)), this.who(s, this.sessionHref(s), 'Open the session', span(WHEN + ' ml-auto shrink-0', this.tok(c.context))),\n\
+          [span(WHEN, window.GH.agoShort(c.t, this.r.now)), this.who(s, this.sessionHref(s), 'Open the session', span(WHEN + ' ml-auto shrink-0', this.tok(c.context))),\n\
             `<span class=\"${BAR} @2xl:col-start-4\">${this.continueBar(s)}</span>`, span(FIG + ' @2xl:col-start-5' + (c.cost == null ? ' text-base-content/50' : ''), cost),\n\
             this.warm(s) && `<span class=\"col-span-full whitespace-nowrap text-right text-base tabular-nums text-base-content/70 @2xl:col-span-1 @2xl:col-start-3 @2xl:row-start-1\" data-usage-ahead>${esc(this.ahead(s))}</span>`]);\n\
       }).join('');\n\
@@ -90297,7 +90271,7 @@ window.__trafficViewRegistered = true;\n\
               <template x-for=\"a in answers\" :key=\"a.at\">\n\
                 <div class=\"flex flex-wrap items-center gap-x-1.5\">\n\
                   <i class=\"ph ph-check-circle text-success\"></i>\n\
-                  <span x-text=\"'Answered ' + a.answer + (a.then ? ', then ' + (a.then === 'go' ? 'go' : 'come back') : '') + ' · ' + ago(a.at)\"></span>\n\
+                  <span x-text=\"'Answered ' + a.answer + (a.then ? ', then ' + (a.then === 'go' ? 'go' : 'come back') : '') + ' · ' + window.GH.ago(a.at)\"></span>\n\
                   <span x-show=\"a.note\" class=\"italic\" x-text=\"'“' + a.note + '”'\"></span>\n\
                   <a x-show=\"a.comment\" :href=\"a.comment\" target=\"_blank\" rel=\"noopener\" class=\"link\">comment ↗</a>\n\
                 </div>\n\
@@ -90345,7 +90319,7 @@ window.__trafficViewRegistered = true;\n\
                 <span class=\"truncate min-w-0\" x-text=\"shortBranch()\"></span>\n\
                 <span class=\"shrink-0 whitespace-nowrap\"\n\
                       x-text=\"[facts?.commits != null ? '· ' + facts.commits + ' commits' : '', facts?.files != null ? '· ' + facts.files + ' files' : '',\n\
-                               facts?.updated ? '· ' + ago(facts.updated) : ''].filter(Boolean).join(' ')\"></span>\n\
+                               facts?.updated ? '· ' + window.GH.ago(facts.updated) : ''].filter(Boolean).join(' ')\"></span>\n\
               </div>\n\
               <div x-show=\"blocker\" class=\"text-warning flex items-center gap-1\"><i class=\"ph ph-warning-circle\"></i><span x-text=\"blocker\"></span></div>\n\
             </div>\n\
@@ -90926,7 +90900,6 @@ window.__trafficViewRegistered = true;\n\
           return '';\n\
         },\n\
         fill(p) { fillPeek(p); },\n\
-        ago(iso) { return window.GH?.ago?.(iso) || ''; },\n\
 \n\
         init() {\n\
           this._root = this.$el;\n\
@@ -98845,7 +98818,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                            <span x-show=\"!!mergeIcon(c)\" :data-title-tip=\"mergeTip(c)\" :class=\"mergeTone(c)\"><i class=\"ph\" :class=\"mergeIcon(c)\"></i></span>\n\
                          </span>\n\
                          <span class=\"shrink-0 font-mono text-xs leading-6 tabular-nums text-base-content/50\" data-part=\"meta\"\n\
-                               x-text=\"ago(c.created)\" :data-title-tip=\"whoTip(c)\"></span>\n\
+                               x-text=\"window.GH.ago(c.created)\" :data-title-tip=\"whoTip(c)\"></span>\n\
                        </span>\n\
                        <span x-show=\"!!rowLine(c)\" class=\"text-sm leading-snug text-base-content/70 line-clamp-2\" data-waiting-line data-part=\"summary\" x-html=\"rowHtml(c)\"></span>\n\
                      </span>\n\
@@ -99154,7 +99127,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                               <i class=\"ph mt-1 shrink-0 text-base-content/50\" :class=\"x.n.finding ? 'ph-magnifying-glass' : x.d ? 'ph-arrow-bend-down-right' : 'ph-note'\"></i>\n\
                               <div class=\"min-w-0 flex flex-col gap-0.5\">\n\
                                 <div class=\"flex items-center gap-1.5 flex-wrap text-sm text-base-content/50\">\n\
-                                  <span x-text=\"whoOf(x.n.author)\"></span><span x-text=\"'· ' + ago(x.n.at)\"></span>\n\
+                                  <span x-text=\"whoOf(x.n.author)\"></span><span x-text=\"'· ' + window.GH.ago(x.n.at)\"></span>\n\
                                   <span x-show=\"!!VOTE[x.n.vote]\" class=\"badge badge-sm border-0 gap-1\" :class=\"VOTE[x.n.vote]?.[3]\">\n\
                                     <i class=\"ph\" :class=\"VOTE[x.n.vote]?.[2]\"></i><span x-text=\"VOTE[x.n.vote]?.[0]\"></span></span>\n\
                                   <span x-show=\"!!x.n.finding\" class=\"badge badge-sm badge-ghost\" x-text=\"'Finding' + (x.n.finding?.status && x.n.finding.status !== 'open' ? ', ' + x.n.finding.status : '')\"></span>\n\
@@ -99270,7 +99243,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
             </div>\n\
 \n\
             <div x-show=\"!docsOnly\" class=\"flex min-w-0 max-w-full\" x-html=\"groupRowHtml\"></div>\n\
-            <span x-show=\"callsAsOf && !docsOnly\" class=\"ml-auto shrink-0 text-xs text-base-content/50\" data-waiting-asof x-text=\"callsAsOf ? 'as of ' + ago(callsAsOf) : ''\"></span>\n\
+            <span x-show=\"callsAsOf && !docsOnly\" class=\"ml-auto shrink-0 text-xs text-base-content/50\" data-waiting-asof x-text=\"callsAsOf ? 'as of ' + window.GH.ago(callsAsOf) : ''\"></span>\n\
 \n\
 \n\
             <span x-show=\"!!session\" x-cloak data-waiting-session-chip\n\
@@ -99831,7 +99804,7 @@ ${CARD}\n\
         if (!await cardKit(el, 'UserCallForm', 'alpineComponents/user-call-form.js')) return;\n\
         const strip = { ...this.stripOf(c.id), agent: () => this.agentHref({ kind: 'call', c }),\n\
 \n\
-          notes: () => this.noteRows(c).map((x) => ({ ...x, who: this.whoOf(x.n.author) + ' · ' + this.ago(x.n.at) })),\n\
+          notes: () => this.noteRows(c).map((x) => ({ ...x, who: this.whoOf(x.n.author) + ' · ' + window.GH.ago(x.n.at) })),\n\
           note: async (t) => { await this.saveNote(c, t); return this.sendErr[c.id] || ''; } };\n\
  \n\
  \n\
@@ -100212,10 +100185,10 @@ ${CARD}\n\
         const k = this.checks[c?.id];\n\
         if (!k) return 'Gemini, on the Lenovo, reads this call and what GitHub shows now, and answers your question or says whether the call still holds, in a note. A few minutes, while the Lenovo is awake.';\n\
         if (k.stage === 'gathering') return 'Reading GitHub for the evidence.';\n\
-        if (k.stage === 'sent') return 'Filed ' + this.ago(k.at) + '. The Lenovo picks it up within a few minutes while it is awake.';\n\
+        if (k.stage === 'sent') return 'Filed ' + window.GH.ago(k.at) + '. The Lenovo picks it up within a few minutes while it is awake.';\n\
         if (k.stage === 'thinking') return 'Gemini is reading it.';\n\
         if (k.stage === 'failed') return 'The last check did not finish: ' + k.message;\n\
-        return 'Checked ' + this.ago(k.at) + ': ' + k.message + ' Ask again to check anew.';\n\
+        return 'Checked ' + window.GH.ago(k.at) + ': ' + k.message + ' Ask again to check anew.';\n\
       },\n\
       askGemini(c, question = '') { return c && !this.geminiBusy(c) ? asJob('ask Gemini', () => this.fileCheck(c, String(question || '').trim()), 'tap') : undefined; },\n\
       async fileCheck(c, q) {\n\
@@ -100586,7 +100559,7 @@ ${CARD}\n\
         if (s.shut) parts.push(of(s.shut, 'was closed or merged', 'were closed or merged'));\n\
         if (s.changed) parts.push(s.changed + ' of ' + window.plural(s.files, 'file') + ' changed');\n\
         const standing = s.open ? of(s.open, 'is still open', 'are still open') : '', cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);\n\
-        return [parts.length && 'Since it was filed ' + this.ago(c.created) + ': ' + parts.join('; ') + '.', standing && cap(standing) + '.',\n\
+        return [parts.length && 'Since it was filed ' + window.GH.ago(c.created) + ': ' + parts.join('; ') + '.', standing && cap(standing) + '.',\n\
                 s.left && 'Not all of what changed since could be checked. ' + (s.left.tip || s.left.text)].filter(Boolean).join(' ');\n\
       },\n\
  \n\
@@ -100704,10 +100677,10 @@ ${CARD}\n\
       callLine(c) {\n\
         const n = (c.edits || []).length, asks = !['merge', 'documentation'].includes(c.kind) && c.recommend;\n\
         return [c.consultation ? 'RfC' : '', [c.session && 'Filed by session ' + c.session, asks && 'recommends ' + asks].filter(Boolean).join(' '), this.settledAs(c).toLowerCase().replace('github', 'GitHub'),\n\
-          c.kind === 'documentation' && n ? window.plural(n, 'edit') : '', this.ago(c.created), ...this.votedOn(c)].filter(Boolean).join(' · ');\n\
+          c.kind === 'documentation' && n ? window.plural(n, 'edit') : '', window.GH.ago(c.created), ...this.votedOn(c)].filter(Boolean).join(' · ');\n\
       },\n\
       settledAs(c) { return !this.settled(c) ? '' : this.facts[c.id].state === 'merged' ? 'Merged on GitHub' : 'Closed on GitHub'; },\n\
-      votedOn(c) { return this.votesOf(c).map((x) => this.whoOf(x.author) + ' ' + this.VOTE[x.vote][1] + ' ' + this.ago(x.at)); },\n\
+      votedOn(c) { return this.votesOf(c).map((x) => this.whoOf(x.author) + ' ' + this.VOTE[x.vote][1] + ' ' + window.GH.ago(x.at)); },\n\
  \n\
       whoTip(c) {\n\
         if (!c?.session) return '';\n\
@@ -100721,8 +100694,7 @@ ${CARD}\n\
       lastOf(c) { const as = c.answers || []; return as[as.length - 1] || null; },\n\
       lastAnswer(c) { const a = this.lastOf(c); return a ? a.answer : (c.status === 'closed' ? 'closed' : ''); },\n\
       lastNote(c) { return this.lastOf(c)?.note || ''; },\n\
-      answerBy(c) { const a = this.lastOf(c); return a ? [a.by, this.ago(a.at)].filter(Boolean).join(' · ') : ''; },\n\
-      ago(at) { return window.GH?.ago?.(at) || ''; },\n\
+      answerBy(c) { const a = this.lastOf(c); return a ? [a.by, window.GH.ago(a.at)].filter(Boolean).join(' · ') : ''; },\n\
     };\n\
   });\n\
 });\n\
@@ -102714,16 +102686,19 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-  window.GH.ago = function(date) {\n\
+ \n\
+  window.GH.ago = function(date, now = Date.now()) {\n\
     const t = date instanceof Date ? date.getTime() : typeof date === 'number' ? date : Date.parse(date);\n\
     if (date == null || date === '' || !Number.isFinite(t)) return '';\n\
-    const s = (Date.now() - t) / 1000;\n\
+    const s = (now - t) / 1000;\n\
     for (const [unit, v] of [['y', 31536000], ['mo', 2592000], ['d', 86400], ['h', 3600], ['m', 60]]) {\n\
       if (s >= v) return `${Math.floor(s / v)}${unit} ago`;\n\
     }\n\
     return 'just now';\n\
   };\n\
   proto.ago = function(date) { return window.GH.ago(date); };\n\
+\n\
+  window.GH.agoShort = (date, now) => window.GH.ago(date, now).replace(' ago', '').replace('just now', 'now');\n\
 \n\
   proto.parseUrl = function(url) {\n\
     const m = url.match(/github\\.com\\/([^\\/]+)\\/([^\\/]+)(?:\\/(?:tree|blob)\\/([^\\/]+))?(?:\\/(.+))?/);\n\
@@ -115942,7 +115917,7 @@ ${FIND_TIP}` }),\n\
  \n\
       _listNote(name) {\n\
         const at = this['floor' + name + 'AsOf'];\n\
-        return this['floor' + name].length ? [at && this.clockNow && 'as of ' + this._ago(at), this['floor' + name + 'Error']].filter(Boolean).join('. ') : '';\n\
+        return this['floor' + name].length ? [at && this.clockNow && 'as of ' + window.GH.ago(at), this['floor' + name + 'Error']].filter(Boolean).join('. ') : '';\n\
       },\n\
  \n\
 \n\
@@ -116813,7 +116788,7 @@ window.FabGuide = {\n\
               prTitle: merge ? (lines(merge)[1] || '').slice(0, 80) : '',\n\
               prUrl: pr ? window.RepoAddress.github.pull(repo, pr) : '',\n\
               since: Math.max(0, mergeIdx),\n\
-              ago: dated ? this._ago(dated.commit.committer.date) : ''\n\
+              ago: dated ? window.GH.ago(dated.commit.committer.date) : ''\n\
             };\n\
             this.verLoaded = true;\n\
           } catch (e) {\n\
@@ -116891,7 +116866,7 @@ window.FabGuide = {\n\
           if (c) last = {\n\
             sha: String(c.sha || '').slice(0, 7), url: c.html_url || '',\n\
             subject: String(c.commit?.message || '').split('\\n')[0].slice(0, 100),\n\
-            ago: this._ago(c.commit?.committer?.date || c.commit?.author?.date || ''),\n\
+            ago: window.GH.ago(c.commit?.committer?.date || c.commit?.author?.date || ''),\n\
           };\n\
         } catch (e) { window.__note?.(e, { where: 'kits/fab-guide.js', why: 'When ' + path + ' last changed is not shown' }); }\n\
         if (this._pageKey() + '@' + this.viewingRef === key) this.pageLast = last;\n\
@@ -116931,7 +116906,7 @@ window.FabGuide = {\n\
             const g = G.readGuide(p.body), sha = p.sha.slice(0, 12);\n\
             return {\n\
               number: p.number, title: p.title, sentence: g.sentence, sha, ref: base + '@' + sha,\n\
-              ago: this._ago(p.at),\n\
+              ago: window.GH.ago(p.at),\n\
               walk: g.look ? this.SITE + 'pages/toss-render.html?top&gh=' + repo + '@' + base + '@' + sha + ':' + path\n\
                 + (page ? '' : '&view=' + encodeURIComponent(view)) + '#look=' + encodeURIComponent(g.look) : '',\n\
             };\n\
@@ -119938,7 +119913,7 @@ window.FabPage = {\n\
               const { touch, near, unread: more } = await this._floorTouchOf(repo, path, token, pulls,\n\
                 (act?.scan?.branches || []).filter(b => b && b.name), this.FLOOR_RECENT_DAYS);\n\
               if (this._pageKey() !== key) return;\n\
-              const row = (name, date, sha) => touch[name]?.touches ? [{ name, status: 'differs', date: date || '', ago: date ? this._ago(date) : '', sha: sha || '' }] : [];\n\
+              const row = (name, date, sha) => touch[name]?.touches ? [{ name, status: 'differs', date: date || '', ago: date ? window.GH.ago(date) : '', sha: sha || '' }] : [];\n\
               this._floorTouchKeep(key, pulls, touch);\n\
               this.floorFirst = [...pulls.flatMap(p => row(p.head, p.updatedAt, p.headSha)), ...near.flatMap(b => row(b.name, b.date, b.sha))];\n\
               this.floorFirstFor = key;\n\
@@ -121456,7 +121431,7 @@ window.FabRefs = {\n\
           if (this._commitsFor !== key) return;\n\
           this.branchCommits = (Array.isArray(list) ? list : []).map(c => {\n\
             const date = c.commit?.committer?.date || c.commit?.author?.date || '';\n\
-            return { sha: String(c.sha || ''), short: String(c.sha || '').slice(0, 7), date, ago: this._ago(date),\n\
+            return { sha: String(c.sha || ''), short: String(c.sha || '').slice(0, 7), date, ago: window.GH.ago(date),\n\
                      subject: String(c.commit?.message || '').split('\\n')[0].slice(0, 120) };\n\
           });\n\
           if (!this.branchCommits.length) this.branchCommitsNote = 'No commits found on ' + line + '.';\n\
@@ -123134,7 +123109,7 @@ window.FabSearch = {\n\
 \n\
       _fsAge(...isos) {\n\
         const t = isos.map(i => Date.parse(i || '')).filter(Number.isFinite);\n\
-        return t.length ? 'indexed ' + this._age(new Date(Math.min(...t)).toISOString()) + ' ago' : '';\n\
+        return t.length ? 'indexed ' + window.GH.ago(Math.min(...t)) : '';\n\
       },\n\
  \n\
 \n\
@@ -164200,9 +164175,7 @@ ${body.outerHTML}\n\
     const repos = (r.repos || []).map(x => x.name).join(', ');\n\
     const mins = (() => {\n\
       const a = Date.parse(r.started), b = Date.parse(r.ended);\n\
-      if (!a || !b || b < a) return '';\n\
-      const m = Math.round((b - a) / 60000);\n\
-      return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm';\n\
+      return a && b && b >= a ? window.Traffic.fmtSpan((b - a) / 60000) || '0m' : '';\n\
     })();\n\
  \n\
  \n\
@@ -173532,6 +173505,13 @@ ${body.outerHTML}\n\
     return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + 's';\n\
   }\n\
 \n\
+ \n\
+ \n\
+  function fmtSpan(mins) {\n\
+    const m = Math.round(mins) || 0, h = Math.floor(m / 60), two = (a, u, b, v) => a + u + (b ? ' ' + b + v : '');\n\
+    return m <= 0 ? '' : m < 60 ? m + 'm' : h < 48 ? two(h, 'h', m % 60, 'm') : two(Math.floor(h / 24), 'd', h % 24, 'h');\n\
+  }\n\
+\n\
   function fmtCount(n) {\n\
     if (n == null || !isFinite(n)) return '?';\n\
     if (n < 1000) return String(n);\n\
@@ -174304,7 +174284,7 @@ ${body.outerHTML}\n\
   };\n\
 \n\
   window.Traffic = {\n\
-    fmtBytes, fmtMs, fmtCount, clock,\n\
+    fmtBytes, fmtMs, fmtSpan, fmtCount, clock,\n\
     classify, label, hostOf, isWrite, repoOf, repoGroups,\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\

@@ -84,6 +84,7 @@ export const withBase64 = (fake) => {
 // What the page's GH makes of a failed read (gh-api.js, "Found, absent or
 // unread"), given to any GH put on window `w`: a fake says what GitHub answers,
 // and the real code reads it. A note goes to `w.__note`.
+const AGES = new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-fetch.js'), 'utf8'));
 const READS = ['path', 'job', 'failure', 'found', 'why', 'readEach', 'leftOut', 'atLeast', 'prState', 'once'];
 export function withReads(w) {
   w.__job ??= (name, opts, fn = opts) => fn();   // gh-boot.js gives every page one
@@ -93,8 +94,12 @@ export function withReads(w) {
   new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
   const { append } = page.GH.prototype;
   delete page.GH;
-  const give = (gh) => { if (gh) { for (const k of READS) if (!gh[k] || gh[k] === RealGH[k]) gh[k] = own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) gh.prototype.append ??= append; return gh; };
-  let gh = give(w.GH ?? {});   // every page has one before its first kit
+  // gh-fetch.js's ages; the short one is made from whatever long one the test has.
+  const fetched = Object.create(w, { GH: { value: class {} } });
+  AGES(fetched);
+  const { ago } = fetched.GH, agoShort = (d, now) => w.GH.ago(d, now).replace(' ago', '').replace('just now', 'now');
+  const give = (gh) => { if (gh) { gh.ago ??= ago; gh.agoShort ??= agoShort; for (const k of READS) if (!gh[k] || gh[k] === RealGH[k]) gh[k] = own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) gh.prototype.append ??= append; return gh; };
+  let gh = give(w.GH);
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;
 }

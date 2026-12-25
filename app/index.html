@@ -4041,7 +4041,7 @@ function app(){ searchViewRedirect(); return {
   get repoPushed(){
     const s = Alpine.store('browser');
     const p = s.repoObj?.pushed_at;
-    return (s.gh && p && s.gh.ago) ? s.gh.ago(p) : '';
+    return s.gh ? window.GH.ago(p) : '';
   },
   get landingPane(){
     const t = this.landingTab;

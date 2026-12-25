@@ -170,7 +170,7 @@ test('a lent row renders the strip and the title without waiting on the record',
   assert.equal(s.calls, 40);
   assert.equal(lent().strip.find(f => f.k === 'calls').t, 'tool calls, 1 failed',
     'the one failure rides the wrench');
-  assert.equal(lent().timeFacts.span, '3h 0m', 'how long it ran is the time panel\'s');
+  assert.equal(lent().timeFacts.span, '3h', 'how long it ran is the time panel\'s');
   assert.equal(s.repos, 'web-tools');
   // Short and friendly (owner, 2026-10-22), with the year only past a year
   // ago, so this holds whichever side of that line the suite runs on.

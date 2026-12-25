@@ -82,7 +82,7 @@
     <div class="px-4 py-2 flex items-center gap-3">
       <span class="text-lg">🎙️</span>
       <h1 class="font-semibold">Standing sessions</h1>
-      <span class="hidden sm:inline text-xs opacity-60 tabular-nums" x-show="indexAt" x-text="'index ' + ago(indexAt)"></span>
+      <span class="hidden sm:inline text-xs opacity-60 tabular-nums" x-show="indexAt" x-text="'index ' + window.GH.ago(indexAt, now)"></span>
       <span class="grow"></span>
       <button class="btn btn-ghost btn-sm cursor-pointer" @click="load(true)" :disabled="busy" aria-label="Read again">
         <i class="ph ph-arrows-clockwise text-lg" :class="busy && 'animate-spin'"></i>
@@ -129,7 +129,7 @@
             </div>
             <div class="text-xs opacity-70 tabular-nums flex items-center gap-1">
               <span x-text="glyph(p.row?.state)"></span>
-              <span x-text="p.row ? ago(p.row.ended) : 'no record'"></span>
+              <span x-text="p.row ? window.GH.ago(p.row.ended, now) : 'no record'"></span>
               <span class="font-mono opacity-70" x-text="p.short"></span>
             </div>
           </div>
@@ -174,7 +174,7 @@
               <i class="ph mt-1" :class="KIND[w.kind].icon + (w.kind === 'checkin' ? ' text-amber-600' : ' opacity-60')"></i>
               <span class="truncate" x-text="w.label"></span>
               <span class="ml-auto shrink-0 text-xs opacity-70 tabular-nums mt-0.5"
-                    x-text="w.row ? glyph(w.row.state) + ' ' + ago(w.row.ended) : '◌ ' + ago(w.at)"></span>
+                    x-text="w.row ? glyph(w.row.state) + ' ' + window.GH.ago(w.row.ended, now) : '◌ ' + window.GH.ago(w.at, now)"></span>
             </a>
           </template>
           <span x-show="p.workers.length" class="text-xs opacity-60 pl-6 tabular-nums" x-text="tally(p.workers)"></span>
@@ -383,14 +383,6 @@
         return m ? { glyph: m[1], lead: m[2], rest: m[3] } : { glyph: '', lead: '', rest: String(line || '') };
       },
       mins(iso) { const t = Date.parse(iso || ''); return Number.isFinite(t) ? (this.now - t) / 60000 : Infinity; },
-      ago(iso) {
-        const m = this.mins(iso);
-        if (!Number.isFinite(m)) return '';
-        if (m < 1) return 'now';
-        if (m < 60) return Math.round(m) + 'm ago';
-        if (m < 48 * 60) return Math.round(m / 60) + 'h ago';
-        return Math.round(m / 1440) + 'd ago';
-      },
       clock(iso) {
         const t = new Date(iso || '');
         return isNaN(t) ? '' : t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
