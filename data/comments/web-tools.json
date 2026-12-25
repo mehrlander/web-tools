@@ -37171,8 +37171,6 @@
 "in hand and it is born with the right range."
 ],[],[]],
 
-["comment","A phone has the list and the card first, and the folders under them.",[],[]],
-
 ["comment",[
 "The list and the strip: linkedSwiper (kits/linked-swiper.js)",
 "lays them out, beside each other in a wide pane and the list",
@@ -37261,7 +37259,8 @@
 "number in the list; each group is drawn once, so the totals add up. The",
 "slider makes the groups, so it redraws the bars.",
 "Pairs similar only in wording have a cosine and no shared run, so they",
-"are left out. Phone behaviour: unchanged, a row a set, under the list and card."
+"are left out. Phone behaviour: two sets to a row, so the list and the",
+"card below keep the room."
 ],[],[]],
 
 ["comment","The rows with a label heading each measure, as the list draws them.",[],[]],
@@ -84228,7 +84227,8 @@
 "Labelled horizontal bars for an opener: a row per group, the bar as",
 "long as the row's total against the largest, split into segments that",
 "each answer a tap (data-node). rows: [{ label, tip, total, count, segs:",
-"[{ key, n, tone, aria }] }]; legend is markup drawn above."
+"[{ key, n, tone, aria }] }]; legend is markup drawn above. `wide` gives",
+"the labels more room and sets the rows in two columns on a phone."
 ],[],[]],
 
 ["comment",[

@@ -6901,6 +6901,9 @@
   .grid-cols-\[4\.5rem_minmax\(0\,1fr\)\] {
     grid-template-columns: 4.5rem minmax(0,1fr);
   }
+  .grid-cols-\[4\.5rem_minmax\(0\,1fr\)_1\.75rem_4\.5rem_minmax\(0\,1fr\)_1\.75rem\] {
+    grid-template-columns: 4.5rem minmax(0,1fr) 1.75rem 4.5rem minmax(0,1fr) 1.75rem;
+  }
   .grid-cols-\[4rem_minmax\(0\,1fr\)\] {
     grid-template-columns: 4rem minmax(0,1fr);
   }
@@ -13430,9 +13433,6 @@
     }
     .max-sm\:mt-2 {
       margin-top: calc(var(--spacing) * 2);
-    }
-    .max-sm\:mt-4 {
-      margin-top: calc(var(--spacing) * 4);
     }
     .max-sm\:mr-auto {
       margin-right: auto;

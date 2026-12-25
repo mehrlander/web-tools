@@ -57805,8 +57805,7 @@ function registerMapThemes() {\n\
                              aria-label=\"Shortest identical passage that groups files, in words\"/>\n\
                     </div>\n\
                   </template>`)}\n\
-\n\
-            <div class=\"max-sm:order-last max-sm:mt-4\" data-at=\"diagram-map-themes-folders\">${treeOpener('map-themes-folders', 'themeFoldersHtml', 'themeFoldersTap')}</div>\n\
+            <div data-at=\"diagram-map-themes-folders\">${treeOpener('map-themes-folders', 'themeFoldersHtml', 'themeFoldersTap')}</div>\n\
 \n\
             <div x-show=\"themesLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
@@ -58033,6 +58032,7 @@ function registerMapThemes() {\n\
  \n\
 \n\
 \n\
+ \n\
       themeTop(p){ return p.includes('/') ? p.split('/')[0] : 'top level'; },\n\
       get themeFoldersHtml(){\n\
         const groups = this.themeRows.filter(r => r.kind === 'g'), tops = r => [...new Set(r.files.map(f => this.themeTop(f)))].sort().join(' + ');\n\
@@ -158641,10 +158641,11 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
+\n\
   const segBars = ({ rows, legend = '', label, wide = false }) => {\n\
     const esc = window.esc, max = Math.max(1, ...rows.map(r => r.total));\n\
     return (legend ? `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 text-sm\" data-part=\"legend\">${legend}</div>` : '')\n\
-      + `<div class=\"grid ${wide ? 'grid-cols-[6.5rem_minmax(0,1fr)_2.25rem] sm:grid-cols-[12rem_minmax(0,1fr)_2.25rem]' : 'grid-cols-[6.5rem_minmax(0,1fr)_2.25rem]'} gap-x-2 gap-y-0.5 items-center\" role=\"group\" aria-label=\"${esc(label)}\">`\n\
+      + `<div class=\"grid ${wide ? 'grid-cols-[4.5rem_minmax(0,1fr)_1.75rem_4.5rem_minmax(0,1fr)_1.75rem] sm:grid-cols-[12rem_minmax(0,1fr)_2.25rem]' : 'grid-cols-[6.5rem_minmax(0,1fr)_2.25rem]'} gap-x-2 gap-y-0.5 items-center\" role=\"group\" aria-label=\"${esc(label)}\">`\n\
       + rows.map(r => `<span class=\"text-sm truncate\"${r.tip ? ` data-title-tip=\"${esc(r.tip)}\"` : ''}>${esc(r.label)}</span>`\n\
         + `<span class=\"flex h-6 items-center min-w-0\"><span class=\"flex h-4 gap-px min-w-0\" style=\"width:${(r.total / max * 100).toFixed(2)}%\">`\n\
         + r.segs.map(g => `<button type=\"button\" data-node=\"${esc(g.key)}\" aria-label=\"${esc(g.aria)}\" class=\"relative h-full min-w-[3px] rounded-[1px] cursor-pointer hover:opacity-75 ${LIT} ${g.tone}\" style=\"flex:${g.n} 1 0\"></button>`).join('')\n\
