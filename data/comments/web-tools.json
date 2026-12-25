@@ -13722,13 +13722,24 @@
 ],[],[]],
 
 ["comment",[
-"Coverage's opening diagram: two bars per repository the index read. The",
-"first is its files of the kinds the index checks for isolation, as long as",
-"that count against the longest: the linked, then the unlinked by kind. The",
-"second is its unresolved references, on a scale of its own. Read from the",
-"index's nodes, isolated list and missing references. Phone behaviour:",
-"unchanged, a block a repository."
+"Coverage's opening diagram: a bar per repository the index read, as long",
+"as its files of the kinds the index checks for isolation against the",
+"longest: the linked, then the unlinked by kind, JSON last and pale since",
+"most of it is written by scripts. Its unresolved references are a count on",
+"the name's line, since they are references and the bar is files."
 ],[],[]],
+
+["comment","The sources that are no repository's file, such as notes and finds.",[],[]],
+
+["comment","An address only an unresolved reference names is no file.",[],[]],
+
+["comment",[
+"The builder names a link by the record that states it and the place in it:",
+"\"registry harness.callers\", \"code-map loads\", \"inquiry ## Related\". The",
+"first word sorts the links; the rest is read out in words."
+],[],[]],
+
+["comment","A user call names an inquiry's clause by its number alone.",[],[]],
 
 ["comment",[
 "A segment narrows the list below to its files, or to the references its",
@@ -13740,7 +13751,11 @@
 "into view. Look it up first: the redraw can remove the tapped row."
 ],[],[]],
 
-["comment","A picked segment goes when the menu turns to the other half of the list.",[],[]]
+["comment","A picked segment goes when the menu turns to the other half of the list.",[],[]],
+
+["comment","Each choice counts its own whole list, so neither hides the other's size.",[],[]],
+
+["comment","One entry a missing target, the most cited first, its sources under it.",[],[]]
 ]],
 ["lib/alpineComponents/console.js",[
 ["header",[
@@ -34115,9 +34130,8 @@
 ],["docs/icon-families.csv"],[]],
 
 ["comment",[
-"The family and the passage that discusses its icons,",
-"as a peek; where each icon is declared is in its",
-"own tip."
+"The family, the file that declares its icons, and the",
+"passage that discusses them behind the book."
 ],[],[]],
 
 ["comment",[
@@ -34206,6 +34220,19 @@
 ["comment","How many members use each glyph, for the badge on each of them.",[],[]],
 
 ["comment",[
+"What the reader knows a member by, where its source holds a file name",
+"or a prefix every member shares: a Map mark by the tab that wears it,",
+"an outpost's by the outpost, an agent without its plugin."
+],[],[]],
+
+["comment",[
+"A repository has a drawn mark, a glyph in its manifest, or both: one",
+"entry a repository, the two side by side, so a missing mark is a gap."
+],[],[]],
+
+["comment","Each glyph two or more members use, the most used first.",[],[]],
+
+["comment",[
 "A CSV family whose icon column has declared values in",
 "docs/vocabularies.csv shows one member per value, named by its label",
 "and glossed by its gloss, with the rows that use it: the toss and the",
@@ -34287,28 +34314,18 @@
 
 ["comment",[
 "── Kits ───────────────────────────────────────────────────────",
-"The kit shelf. Every column is derived, so the strip carries",
-"the warning states as counts rather than leaving them to the",
-"row tone alone. A kit's page opens in-app, as an app view."
+"The kit shelf as a list beside the picked kit's card. Every",
+"column is derived, so the strip carries the warning states as",
+"counts. A kit's demo opens in-app, as an app view."
 ],[],[]],
 
 ["comment",[
-"Declared a List with named parts (data/ui-units/codebook.md,",
-"\"Declaring a pattern in markup\"); nothing at runtime reads the",
-"attributes. The chip strip above is the frame's filter,",
-"not part of the list."
-],["data/ui-units/codebook.md"],[]],
-
-["comment",[
-"Loads and lines as marks: an arrow in for the files that load",
-"the kit, a list for the file's length; the tips say each."
-],[],[]],
-
-["comment",[
+"a pressed bar: `<folder>|boot` or `<folder>|rest`, folder '' for none",
 "Kits (map-kits-loaders): a bar per folder that loads kits, as long as",
 "the kits a file there loads, from `used_by`; a kit loaded from two",
 "folders counts in both. Split by `boot`. The last row is the kits",
-"nothing loads."
+"nothing loads. It draws the kits the search and the pill leave, and a",
+"pressed segment narrows the list to its kits."
 ],[],[]],
 
 ["comment",[
@@ -34319,10 +34336,20 @@
 ],[],[]],
 
 ["comment",[
+"The kits the search and the pill leave, which the chart draws; the list",
+"takes a pressed segment as well."
+],[],[]],
+
+["comment",[
 "The demo opens as an APP VIEW of this app rather than as a bare page:",
 "the frame stack then reads app over renderer over page in the FAB's",
 "layer strip, and every take the drawer offers aims at the demo. The",
 "same door a promoted page gets; a kit demo is one this repo promotes."
+],[],[]],
+
+["comment",[
+"One kit: what it is, what it answers to, its demo and source, and the",
+"files that load it, by folder."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-lifetimes.js",[
@@ -34849,6 +34876,15 @@
 ],[],[]],
 
 ["comment",[
+"The areas in the chart's order, the most sessions first, over the whole",
+"list: a search narrows an area's rows and leaves the order alone."
+],[],[]],
+
+["comment","The registry's session counts are orders of magnitude (docs/properties.csv).",["docs/properties.csv"],[]],
+
+["comment","A reader checks nearly all of them, so only another check is named.",[],[]],
+
+["comment",[
 "Stamped on a pick only, so a bare ?tab=peeves is not rewritten with the",
 "first row the mount selects."
 ],[],[]],
@@ -34865,7 +34901,8 @@
 "Peeves (map-peeves-areas): a bar per `area`, a segment per peeve in",
 "the list, as wide as the sessions the registry counts for it. The",
 "registry calls that count an order of magnitude, so the picture is",
-"for which areas draw the most correction, not for close comparison."
+"for which areas draw the most correction, not for close comparison.",
+"The list below runs in the same order, so a segment is its row."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-policy.js",[
@@ -37217,9 +37254,9 @@
 ],["docs/vocabularies.csv"],[]],
 
 ["comment",[
-"How far a date can be trusted, as a mark before it: = the day it",
-"shipped, ≤ an upper bound (a later mention, or our first call), ~ an",
-"inferred release."
+"How far a date can be trusted, as a mark before it: ≤ an upper bound (a",
+"later mention), ~ an inferred release. A date that is only our first call",
+"wears the call's icon in the list and an outlined bar in the chart."
 ],[],[]],
 
 ["comment",[
@@ -37244,9 +37281,13 @@
 ["comment",[
 "Tools (map-tools-arrivals): a lane per harness over the months the",
 "registry dates an arrival in; a bar is as tall as the tools that",
-"arrived that month, against the fullest month of any lane. Undated",
-"tools are counted in the lane's label, not drawn."
+"arrived that month, against the fullest month of any lane shown, solid",
+"for a release and outlined for a tool dated only by our first call. It",
+"draws the tools the list shows, over the whole registry's months, so a",
+"filter moves no month. Undated tools are counted in the lane's label."
 ],[],[]],
+
+["comment","The list runs newest first, so the month's first row is its latest arrival.",[],[]],
 
 ["comment",[
 "The rows the kind, the search and the family pick, before the harness",
@@ -37259,6 +37300,11 @@
 ],[],[]],
 
 ["comment","A tool's name split at its server, `claude-code-remote:add_repo`.",[],[]],
+
+["comment",[
+"A row named `server:*` stands for all of that server's tools; the count",
+"its summary ends on moves beside the name, where the tool's would be."
+],[],[]],
 
 ["comment",[
 "A pick opens the rows in view as a deck, one row per slide: its",
@@ -37737,13 +37783,6 @@
 ],[],[]],
 
 ["comment",[
-"The census, in one line. Three figures, and the second is the",
-"one worth the pane: how many destinations have no code that is",
-"theirs alone. It is a reading of the app's shape, not a to-do,",
-"which is why it states the number and stops."
-],[],[]],
-
-["comment",[
 "RANKED, THEN FOLDED INTO NAV STOPS. Two earlier shapes were",
 "both wrong and in opposite directions. A section per manifest",
 "group cost the pane its headline: an hour-old route sat below",
@@ -37773,78 +37812,12 @@
 ],[],[]],
 
 ["comment",[
-"Declared a List with named parts (data/ui-units/codebook.md,",
-"\"Declaring a pattern in markup\"); nothing at runtime reads the",
-"attributes. A nav stop's line is a group; the caret's",
-"expansion is the item's body."
-],["data/ui-units/codebook.md"],[]],
-
-["comment",[
-"The stop's own line, only where it owns more than one",
-"route. It carries no date of its own: the freshest row is",
-"directly below it and would be saying the same thing",
-"twice, which is the noise a heading is supposed to save."
+"The list and the picked view's card (kits/linked-swiper.js).",
+"A nav stop's line is a group. What a view stands on, its files",
+"with their dates and the pull requests on them, is the card's."
 ],[],[]],
 
-["comment",[
-"nowrap: inside a badge a two-word label breaks across",
-"two lines and the pill's own border reads as a strike",
-"through the text. Measured at 390 px."
-],[],[]],
-
-["comment",[
-"The row proper. The label opens the route where the",
-"address can be honoured, and is plain text where it",
-"cannot: an address carrying a placeholder has no",
-"single destination, so offering a tap would be",
-"offering a guess."
-],[],[]],
-
-["comment",[
-"The placeholders are trimmed off; the ellipsis says",
-"so and the tooltip carries the full shape."
-],[],[]],
-
-["comment",[
-"The stop line already names the group for a folded",
-"stop, so the row only says it when it stands alone."
-],[],[]],
-
-["comment",[
-"A PR whose only hit is a file several routes share",
-"is NEAR this route, not on it. Shown, because it",
-"may well be the work; ghosted and uncounted,",
-"because nothing here can tell."
-],[],[]],
-
-["comment",[
-"The date, and the caveat attached to it rather",
-"than filed somewhere else. \"shared\" means the row",
-"is standing on a file several routes carry, so the",
-"date is the truest available and not a claim about",
-"this route in particular."
-],[],[]],
-
-["comment",[
-"Expanded: what the row is standing on. Every declared",
-"file with its own date and how many routes it",
-"carries, then the open PRs that touch it and which",
-"file each one hit. This is where the coarseness",
-"becomes legible instead of merely disclosed."
-],[],[]],
-
-["comment",[
-"The full address, where the row trimmed it. Here",
-"rather than on the row because it is a shape to",
-"read once, not a label to scan."
-],[],[]],
-
-["comment",[
-"The shell, on its own row, because it is every route's file",
-"and therefore no route's signal. Excluding it silently would",
-"leave a reader wondering why the busiest file in the app never",
-"dates anything."
-],[],[]],
+["comment","The shell is every view's file and so no view's date.",[],[]],
 
 ["comment",[
 "── Views: the app's own destinations, dated ──────────────────────────",
@@ -37875,7 +37848,7 @@
 
 ["comment","attempt-once guard; guards the attempt, not success",[],[]],
 
-["comment","the expanded row's key; one at a time",[],[]],
+["comment","the picked row's key, whose card shows",[],[]],
 
 ["comment",[
 "── Routes: the app's own destinations, dated ────────────────────────",
@@ -37883,12 +37856,6 @@
 "lazily, so an expression that",
 "short-circuits on `window.routeActivity?` registers no dependency on",
 "the state the loader writes and the pane never re-renders."
-],[],[]],
-
-["comment",[
-"The group survives as a per-row label rather than as a section, so the",
-"one thing it must do is name itself. Kept off the row data because the",
-"manifest already holds it and the kit should not copy it forward."
 ],[],[]],
 
 ["comment",[
@@ -37905,24 +37872,19 @@
 ],[],[]],
 
 ["comment",[
-"The shell group is not a screen this app draws (a promoted page, a",
-"tokenless read of someone else's repo), so it reads in the muted tone",
-"rather than announcing itself in the same weight as a real destination."
-],[],[]],
-
-["comment",[
-"How many routes are sub-tabs wearing a top-level key. Stated ONCE, as a",
-"figure beside the pane's other aggregates, rather than as a sentence",
-"repeated on each folded stop: the sentence was identical three times",
-"and cost two lines apiece on a phone, while the indent already says a",
-"stop owns its rows. What the indent cannot say is how much of the list",
-"this accounts for, so that is the part worth a number."
-],[],[]],
-
-["comment",[
 "How many routes have no file of their own. The pane's one aggregate,",
 "and the reason it is here rather than in the kit: it is a reading of",
 "the app, and it belongs where the reading is shown."
+],[],[]],
+
+["comment",[
+"A row's age, or why it has none: it is drawn in the shell's own file,",
+"or GitHub gave its files no date."
+],[],[]],
+
+["comment",[
+"One view: what it shows, the pull requests and files it stands on with",
+"their dates, its tabs, and its address in full."
 ],[],[]],
 
 ["comment",[
@@ -37958,6 +37920,11 @@
 ],[],[]],
 
 ["comment",[
+"A read that fails leaves its file undated (RouteJoin.pool), so all",
+"of them undated is a failure and not a reading."
+],[],[]],
+
+["comment",[
 "Open a route from its row, through the shell's own dispatcher, so it is",
 "the same navigation a header tab performs: no reload, one history",
 "entry, and the URL stamped by the view's own rule.",
@@ -37972,7 +37939,7 @@
 ]],
 ["lib/alpineComponents/map-watch.js",[
 ["header",[
-"map-watch.js: the Map's Triggers, Public and Names tabs (map.js, MAP_PARTS), in a file of their own.",
+"map-watch.js: the Map's Triggers, Public and Emails tabs (map.js, MAP_PARTS), in a file of their own.",
 "What a push to a public repository would show: the watch list's triggers and",
 "the last scan's findings.",
 "",
@@ -37994,14 +37961,14 @@
 
 ["comment","── Watch: Public, every file of the public repo and its marks ──",[],[]],
 
-["comment","── Watch: Names, email addresses in every checkout, by domain ──",[],[]],
+["comment","── Watch: Emails, the addresses in every checkout, by domain ──",[],[]],
 
 ["comment",[
 "── Watch: what to keep an eye on ───────────────────────────────────────",
 "Triggers is one row per path by which something other than the owner",
 "can make a machine run code, grouped by the machine it reaches. Public",
 "is every file of the public repo with the marks the scan found in it;",
-"Names is the email addresses in every checkout, grouped by domain. All",
+"Emails (keyed `names`) is the addresses in every checkout, grouped by domain. All",
 "of it is read from the registry repo, at main unless ?regref= names",
 "another ref."
 ],[],[]],
@@ -38015,7 +37982,33 @@
 "One group per machine, in docs/machines.csv's order and under its",
 "label; then any value the registry lacks, under its own text, so a",
 "stray spelling shows; then the paths that reach no one machine."
-],["docs/machines.csv"],[]]
+],["docs/machines.csv"],[]],
+
+["comment","The commit the scan read. A line number holds there, and main has moved on.",[],[]],
+
+["comment","The path under its folder's heading, which names the first folder.",[],[]],
+
+["comment",[
+"What a file's mark matched: each different text once, the repository",
+"owner left off, and how many more the scan kept."
+],[],[]],
+
+["comment",[
+"A mark at 0 stays: it says the check ran and found nothing.",
+"The first set that is not a mark starts a new stretch of the strip."
+],[],[]],
+
+["comment",[
+"Emails counts addresses, each once whatever its case and however many",
+"places hold it. The scan reads its own output, so that file is left out."
+],[],[]],
+
+["comment","The files holding one address, a public repository's first, each with its lines.",[],[]],
+
+["comment",[
+"A domain's files the scan stopped partway through (watch_scan.py, CAP),",
+"with the total where the scan kept one: more addresses may be there."
+],[],[]]
 ]],
 ["lib/alpineComponents/map-zoning.js",[
 ["header",[
@@ -65366,7 +65359,7 @@
 ]],
 ["lib/kits/branch-brief.js",[
 ["header",[
-"kits/branch-brief.js — a branch as a subject, not a row.",
+"kits/branch-brief.js — the model behind the page for one branch (pages/branch.html).",
 "",
 "Every branch surface in this repo is a LIST: the estate's Open view, the",
 "per-repo Branches view, the FAB's render tab. Each one ends in a link out to",
@@ -66216,7 +66209,7 @@
 ]],
 ["lib/kits/browser-kind.js",[
 ["header",[
-"── browser-kind: what kind of browser this is, and what the reader calls it ─",
+"── browser-kind: what kind of browser this is, and what the reader calls it.",
 "",
 "Browser storage is kept per browser, per profile and, on iOS, per home-screen",
 "app, so anything the app keeps locally is true of one browser only. Where the",
@@ -66246,7 +66239,7 @@
 ]],
 ["lib/kits/browser-perf.js",[
 ["header",[
-"── browser-perf: is this page making the browser sluggish, and what ──────",
+"── browser-perf: is this page making the browser sluggish, and which script does it.",
 "",
 "The Traffic page's Browser pill (alpineComponents/traffic-view.js) reads",
 "what this kit keeps: the slow input events of the page (Event Timing,",
@@ -80527,7 +80520,7 @@
 ]],
 ["lib/kits/last-write.js",[
 ["header",[
-"── last-write: the copy this page just committed, for the next fold ───────",
+"── last-write: the copy this page just committed, kept for the next read of that file.",
 "",
 "A crawl reads a committed JSON file, folds new facts into it, and writes it",
 "back. That is safe exactly as long as the read answers with the current file.",
@@ -88255,7 +88248,7 @@
 ]],
 ["lib/kits/page-report.js",[
 ["header",[
-"── page-report: the page files its own bug report ─────────────────────────",
+"── page-report: a page files a report of its own faults, loads and build.",
 "",
 "A page on a phone can see far more about its own failure than the person",
 "holding the phone can relay. It knows every fault it caught, what it loaded",
@@ -102265,7 +102258,7 @@
 ]],
 ["lib/kits/table-stats.js",[
 ["header",[
-"── table-stats: a table's profile and its pivot, computed once for the estate",
+"── table-stats: a table's profile and its pivot, computed once for the estate.",
 "",
 "  TableStats.parseNum(v)              -> number | null",
 "  TableStats.profile(rows, { columns }) -> { rowCount, colCount, …, columns: [...] }",
@@ -111498,8 +111491,10 @@
 "  boot       yes when gh-boot.js's BOOT manifest or FAB_BOOT loads it on",
 "             every chain-boot page: a fact about cost, not about the folder",
 "  demo       yes when lib/kits/demos/<name>.html exists",
-"  users      how many other files under lib/, pages/ and app/ name the kit",
-"             by its load path (kits/<name>.js); the demo counts, the kit",
+"  users      how many other files under lib/, pages/ and app/ load the kit:",
+"             their code names its load path (kits/<name>.js, or",
+"             ../<name>.js in a demo) outside a comment, or the app's",
+"             bundle lists it (build-app.mjs); the demo counts, the kit",
 "             itself does not",
 "  used_by    those files, `;`-joined, so a reader can tell which pages",
 "             and components a kit reaches (lib/kits/page-reach.js)",
@@ -111557,6 +111552,13 @@
 "Derive every row.",
 "@param {string} repoRoot",
 "@returns {object[]} rows, sorted by path"
+],[],[]],
+
+["comment","A comment that names a kit loads nothing. A demo loads its kit beside it.",[],[]],
+
+["comment",[
+"The app's bundle carries the kits build-app.mjs lists, so the page that",
+"loads the bundle loads them, with no path of its own to say so."
 ],[],[]],
 
 ["comment","── CLI: restamp (or --check) docs/kits.csv ────────────────────────────────",["docs/kits.csv"],[]],
@@ -114362,6 +114364,11 @@
 "The cache's `head` is the branch name; a read naming the PR's branch",
 "(the Waiting view's link to Activity's takeover) needs it as GitHub",
 "shapes it. No sha: the cache keeps none, so a check-run read misses."
+],[],[]],
+
+["comment",[
+"The raw media type answers the file itself, as GitHub does and as the",
+"sibling route in resolve() does."
 ],[],[]],
 
 ["comment","The contents API's answer for a path that is not there.",[],[]],
@@ -126864,7 +126871,8 @@
 "15 to 16 on 2026-12-01: Harness's Tools, which finds tools and limits by name or text.",
 "16 to 17 on 2026-12-02: Comments' document lookup, the one Map tab whose",
 "box was unmarked, so Ctrl+F there fell through to the browser's find.",
-"16 to 17 on 2026-12-22: Diagrams, which finds a diagram by name, gloss or place."
+"16 to 17 on 2026-12-22: Diagrams, which finds a diagram by name, gloss or place.",
+"18 to 19 on 2026-12-25: Kits, which finds a kit by name, namespace or gloss."
 ],[],[]],
 
 ["comment",[
@@ -130562,6 +130570,8 @@
 ]],
 ["node/test/connected-web.test.mjs",[
 ["header","The index's folder tier: a derived edge, never mixed with the references people wrote.",[],[]],
+
+["comment","`files` are home's, `priv` web-tools-private's.",[],[]],
 
 ["comment","A README is under its parent folder's README, not its own.",[],[]],
 
@@ -185134,6 +185144,8 @@
 ],[],[]],
 
 ["comment","an image embeds; it is not a link",[],[]],
+
+["comment","\"id#3,4,5\" names three clauses of one inquiry.",[],[]],
 
 ["comment","The note's text is each edge's clause, so the label names the note instead.",[],[]],
 
