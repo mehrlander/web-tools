@@ -909,11 +909,11 @@
    "bundle": {
     "app": {
      "raw": 39000,
-     "gz": 7900
+     "gz": 9000
     },
     "lib": {
      "raw": 39000,
-     "gz": 7900
+     "gz": 9000
     }
    },
    "reads": [
@@ -11637,6 +11637,11 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/config.js",
+   "to": "lib/kits/panel-tip.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/connections-map.js",
    "to": "lib/kits/connection-index.js",
    "kind": "loads"
@@ -12185,6 +12190,11 @@
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/traffic.js",
    "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/file-browser.js",
+   "to": "lib/alpineComponents/drag-splitter.js",
+   "kind": "mounts"
   },
   {
    "from": "lib/alpineComponents/file-browser.js",

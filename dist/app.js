@@ -3766,38 +3766,30 @@ document.addEventListener('alpine:init', function() {\n\
               <div class=\"flex items-center flex-wrap gap-x-3 gap-y-1 text-base\">\n\
                 <i class=\"ph text-lg\" :class=\"chatBanner.due ? 'ph-warning-circle text-warning' : 'ph-archive opacity-60'\"></i>\n\
                 <span>Every provider archived through\n\
-                  <span class=\"font-mono font-semibold\" x-text=\"chatBanner.archivedThrough\"></span></span>\n\
+                  <span class=\"font-mono whitespace-nowrap font-semibold\" x-text=\"chatBanner.archivedThrough\"></span></span>\n\
                 <span class=\"text-base-content/50\" x-text=\"'· ' + chatBanner.behind + ' days back'\"></span>\n\
                 <span class=\"ml-auto font-mono text-base-content/40 tabular-nums\"\n\
                       x-text=\"chatBanner.chats.toLocaleString() + ' chats'\"></span>\n\
               </div>\n\
               <div class=\"mt-2 flex flex-col gap-1\">\n\
                 <template x-for=\"p in chatBanner.rows\" :key=\"p.key\">\n\
-                  <div class=\"flex items-center gap-2 text-sm\">\n\
-                    <span class=\"w-20 shrink-0\" :class=\"p.due ? 'text-warning font-medium' : 'text-base-content/70'\"\n\
+                  <div class=\"flex items-center gap-x-2 text-sm max-sm:flex-wrap\">\n\
+                    <span class=\"w-20 shrink-0\" :class=\"p.due ? 'text-warning-content font-semibold' : 'text-base-content/70'\"\n\
                           x-text=\"p.label\"></span>\n\
-                    <span class=\"font-mono tabular-nums text-base-content/60\" x-text=\"p.frontier || '---'\"></span>\n\
+                    <span class=\"font-mono whitespace-nowrap tabular-nums text-base-content/60\" x-text=\"p.frontier || '---'\"></span>\n\
                     <span class=\"font-mono tabular-nums\"\n\
-                          :class=\"p.due ? 'text-warning' : 'text-base-content/40'\"\n\
+                          :class=\"p.due ? 'text-warning-content font-semibold' : 'text-base-content/60'\"\n\
                           x-text=\"p.behind == null ? '' : p.behind + 'd'\"></span>\n\
-                    <span class=\"text-base-content/30 truncate min-w-0\"\n\
+                    <span class=\"text-base-content/60 truncate min-w-0 max-sm:order-last max-sm:w-full max-sm:pl-22\"\n\
                           :data-title-tip=\"p.snapshots.join(', ')\"\n\
                           x-text=\"p.cadence.longest == null\n\
                                     ? 'one export, no cadence yet'\n\
                                     : p.cadence.count + ' exports, longest gap ' + p.cadence.longest + 'd'\"></span>\n\
-                    <span class=\"ml-auto font-mono text-base-content/30 tabular-nums shrink-0\"\n\
+                    <span class=\"ml-auto font-mono text-base-content/60 tabular-nums shrink-0\"\n\
                           x-text=\"p.chats.toLocaleString()\"></span>\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
-\n\
-\n\
-\n\
-              <p class=\"mt-2 text-sm text-base-content/40\">\n\
-                The archive can say when it last heard, never how much it is missing: a\n\
-                windowed export filters by creation date only, so revivals and deletions\n\
-                are invisible to one.\n\
-              </p>\n\
             </div>\n\
           </template>\n\
 \n\
@@ -3817,24 +3809,29 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           <div x-show=\"authed && chatRows.length\" class=\"flex items-center gap-2 mb-2 flex-wrap\">\n\
             <button @click=\"openChatSearch()\"\n\
-                    data-title-tip=\"Search every month the archive names, about 10 MB of catalog shards, on the Files view's Chats lane. It matches each chat's title, tags and summary, which is what a summary SAYS ABOUT a chat rather than what was said in it.\"\n\
-                    class=\"btn btn-ghost btn-sm gap-1.5 text-base text-base-content/60 shrink-0\">\n\
-              <i class=\"ph ph-magnifying-glass-plus\"></i>Search the archive</button>\n\
+                    data-title-tip=\"Matches titles, tags and summaries, in the search panel at the bottom\"\n\
+                    class=\"btn btn-outline btn-sm gap-1.5 text-base font-normal border-base-300 shrink-0\">\n\
+              <i class=\"ph ph-magnifying-glass-plus\"></i><span x-text=\"'Search all ' + chatMonths.length + ' months'\"></span></button>\n\
           </div>\n\
+\n\
+\n\
 \n\
 \n\
 \n\
 \n\
           <div x-show=\"authed && chatRows.length\" data-slot=\"frame:count-chips\"\n\
                class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
-            <button @click=\"chatProvider = ''\"\n\
+            <span class=\"shrink-0 pr-1 text-sm text-base-content/60 whitespace-nowrap tabular-nums\"\n\
+                  x-text=\"chatLoadedSpan\"></span>\n\
+            <button @click=\"clearChatChips()\"\n\
                     class=\"${estatePill} transition-colors\"\n\
-                    :class=\"!chatProvider ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                    :class=\"!chatChipFiltered ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
               All<span class=\"font-mono opacity-60\" x-text=\"queriedChatRows.length\"></span></button>\n\
             <template x-for=\"p in chatProviders\" :key=\"p.key\">\n\
               <button @click=\"chatProvider = (chatProvider === p.key ? '' : p.key)\"\n\
                       class=\"${estatePill} transition-colors\"\n\
                       :class=\"chatProvider === p.key ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                <span class=\"flex shrink-0\" x-html=\"chatMark(p.key)\"></span>\n\
                 <span x-text=\"p.label\"></span>\n\
                 <span class=\"font-mono opacity-60\" x-text=\"p.count\"></span></button>\n\
             </template>\n\
@@ -3843,11 +3840,14 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
             <button @click=\"chatHandOnly = !chatHandOnly\"\n\
-                    :data-title-tip=\"'Only chats carrying a hand-written catalog entry'\"\n\
+                    data-title-tip=\"Only chats whose summary was written by hand\"\n\
                     class=\"${estatePill} transition-colors\"\n\
                     :class=\"chatHandOnly ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
-              <i class=\"ph ph-hand-pointing text-base\"></i>Hand\n\
+              <i class=\"ph ph-pen-nib text-base\"></i>Hand-written\n\
               <span class=\"font-mono opacity-60\" x-text=\"chatHandCount\"></span></button>\n\
+            <button x-show=\"chatTag\" @click=\"chatTag = ''\" aria-label=\"Clear the tag\"\n\
+                    class=\"${estatePill} transition-colors bg-primary/10 text-primary\">\n\
+              <span class=\"font-mono\" x-text=\"chatTag\"></span><i class=\"ph ph-x text-sm\"></i></button>\n\
           </div>\n\
 \n\
           <div x-show=\"authed && chatsBusy && !chatRows.length\" class=\"flex justify-center py-16\">\n\
@@ -3859,13 +3859,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
           <div x-show=\"authed && chatRows.length\" class=\"flex flex-col gap-2\"\n\
                data-pattern=\"list\" data-part=\"list\">\n\
             <template x-for=\"row in visibleChatRows\" :key=\"row.url\">\n\
-              <div class=\"rounded-lg border-l-4 pl-3 pr-3 py-2 transition-colors hover:brightness-[1.02]\"\n\
-                   :class=\"row.hand ? 'border-primary/50 bg-primary/10' : 'border-base-300 bg-base-100'\" data-part=\"item\">\n\
-                <div class=\"flex items-center gap-2 min-w-0\">\n\
+              <div class=\"rounded-lg border border-base-300 bg-base-100 px-3 py-2\" data-part=\"item\">\n\
+                <div class=\"flex items-center gap-x-2 min-w-0 max-sm:flex-wrap\">\n\
+                  <span class=\"flex shrink-0\" role=\"img\" :aria-label=\"chatLabel(row.provider)\" :data-title-tip=\"chatLabel(row.provider)\"\n\
+                        x-html=\"chatMark(row.provider)\"></span>\n\
                   <span class=\"font-mono text-base text-base-content/50 shrink-0 tabular-nums\" data-part=\"meta\"\n\
                         x-text=\"row.date\"></span>\n\
 \n\
@@ -3873,16 +3873,16 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
                   <a x-show=\"row.open\" :href=\"row.open\" target=\"_blank\" rel=\"noopener\"\n\
-                     class=\"font-medium hover:text-primary transition-colors truncate min-w-0\" data-part=\"title\"\n\
-                     :data-title-tip=\"row.title\" x-text=\"row.title\"></a>\n\
-                  <span x-show=\"!row.open\" class=\"font-medium text-base-content/70 truncate min-w-0\" data-part=\"title\"\n\
+                     class=\"flex items-center gap-1.5 font-medium hover:text-primary transition-colors min-w-0 max-sm:basis-full\" data-part=\"title\"\n\
+                     :data-title-tip=\"row.title\"><span class=\"sm:truncate\" x-text=\"row.title\"></span><i\n\
+                     class=\"ph ph-arrow-square-out text-base-content/40 shrink-0\"></i></a>\n\
+                  <span x-show=\"!row.open\" class=\"font-medium sm:truncate min-w-0 max-sm:basis-full\" data-part=\"title\"\n\
                         :data-title-tip=\"row.title + ' (Gemini sessions have no per-chat address)'\"\n\
                         x-text=\"row.title\"></span>\n\
-                  <span x-show=\"row.hand\" class=\"badge badge-primary badge-sm shrink-0\" data-part=\"meta\"\n\
-                        data-title-tip=\"Hand-written catalog entry, the archive's precious layer\">hand</span>\n\
                 </div>\n\
                 <p x-show=\"row.summary\" class=\"text-base text-base-content/60 line-clamp-2 mt-0.5\" data-part=\"summary\"\n\
-                   :data-title-tip=\"row.summary\" x-text=\"row.summary\"></p>\n\
+                   :data-title-tip=\"row.summary\"><i x-show=\"row.hand\" class=\"ph ph-pen-nib mr-1\" role=\"img\" aria-label=\"Hand-written summary\"\n\
+                   data-title-tip=\"Hand-written summary\"></i><span x-text=\"row.summary\"></span></p>\n\
                 <div x-show=\"row.tags.length\" class=\"flex items-center flex-wrap gap-1.5 mt-1.5\" data-part=\"links\">\n\
                   <template x-for=\"t in row.tags.slice(0, 6)\" :key=\"t\">\n\
 \n\
@@ -3913,7 +3913,7 @@ document.addEventListener('alpine:init', function() {\n\
             <span class=\"text-sm text-base-content/40\"\n\
                   x-text=\"chatLoadedMonths.length + ' of ' + chatMonths.length + ' months loaded'\n\
                           + (chatFiltered ? ' · ' + visibleChatRows.length + ' of ' + chatRows.length + ' shown' : '')\"></span>\n\
-            <button x-show=\"chatChipFiltered\" @click=\"chatProvider = ''; chatTag = ''; chatHandOnly = false\"\n\
+            <button x-show=\"chatChipFiltered\" @click=\"clearChatChips()\"\n\
                     class=\"text-sm text-base-content/50 hover:text-primary\">clear filters</button>\n\
           </div>\n\
         </div>`,\n\
@@ -3964,6 +3964,7 @@ document.addEventListener('alpine:init', function() {\n\
       chatHandOnly: false,\n\
       chatsBusy: false,\n\
       chatsErr: '',\n\
+      chatsFailedMonth: '',\n\
  \n\
  \n\
  \n\
@@ -4017,6 +4018,16 @@ document.addEventListener('alpine:init', function() {\n\
         return Object.entries(counts)\n\
           .sort((a, b) => b[1] - a[1])\n\
           .map(([key, count]) => ({ key, count, label: labels[key] || key }));\n\
+      },\n\
+      chatLabel(key){ return (window.chatArchive?.PROVIDERS || []).find(p => p.key === key)?.label || key; },\n\
+      chatMark(key){ return window.assistantMark?.svg?.(key === 'chatgpt' ? 'codex' : key, { cls: 'w-4 h-4 shrink-0' }) || ''; },\n\
+ \n\
+      get chatLoadedSpan(){\n\
+        const ms = this.chatLoadedMonths;\n\
+        if (!ms.length) return '';\n\
+        const f = (m, year) => new Date(m + '-15').toLocaleDateString('en-US', { month: 'short', ...(year ? { year: 'numeric' } : {}) });\n\
+        const to = ms[0], from = ms[ms.length - 1];\n\
+        return to === from ? f(to, 1) : f(from, from.slice(0, 4) !== to.slice(0, 4)) + ' to ' + f(to, 1);\n\
       },\n\
       get chatHandCount(){ return this.queriedChatRows.filter(r => r.hand).length; },\n\
 \n\
@@ -4075,7 +4086,7 @@ document.addEventListener('alpine:init', function() {\n\
           if (!window.chatArchive) await window.gh.load('kits/chat-archive.js');\n\
           const repo = this.chatsRepo(), token = window.TOKEN;\n\
           this.chatFrontier = await window.chatArchive.loadFrontier({ repo, token });\n\
-          await this._loadChatMonth(this.chatMonths[0]);\n\
+          await this._loadChatMonth(this.chatsFailedMonth || this.chatMonths[0]);\n\
         } catch(e){\n\
           this.chatsErr = e?.message || String(e);\n\
         } finally { this.chatsBusy = false; }\n\
@@ -4093,6 +4104,8 @@ document.addEventListener('alpine:init', function() {\n\
       async loadMoreChats(){\n\
         if (this.chatsBusy || !this.chatMoreAvailable) return;\n\
         this.chatsBusy = true;\n\
+        this.chatsErr = '';\n\
+        window.chatArchive?.forget?.();\n\
         try { await this._loadChatMonth(this.chatMonths[this.chatLoadedMonths.length]); }\n\
         catch(e){ this.chatsErr = 'Could not read that month: ' + (e?.message || e); }\n\
         finally { this.chatsBusy = false; }\n\
@@ -4107,8 +4120,9 @@ document.addEventListener('alpine:init', function() {\n\
           rows = await window.chatArchive.loadMonth({\n\
             repo: this.chatsRepo(), token: window.TOKEN, month });\n\
         } catch(e){\n\
-          if (!/no shard/.test(e?.message || '')) throw e;\n\
+          if (!e?.noShard) { this.chatsFailedMonth = month; throw e; }\n\
         }\n\
+        this.chatsFailedMonth = '';\n\
         this.chatRowsByMonth = { ...this.chatRowsByMonth, [month]: rows };\n\
         this.chatLoadedMonths = [...this.chatLoadedMonths, month];\n\
       },\n\
@@ -5895,7 +5909,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
     const TEMPLATE = { icon: '', estate: false, group: '', note: '', order: 0,\n\
-                       quickLink: false, landing: '', pins: [],\n\
+                       landing: '', pins: [],\n\
                        stage: { files: [], targets: [] } };\n\
     const DOCS_URL = 'https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md';\n\
 \n\
@@ -5917,7 +5931,6 @@ document.addEventListener('alpine:init', () => {\n\
         if (!c[k] || !String(c[k]).trim()) delete c[k]; else c[k] = String(c[k]).trim();\n\
       }\n\
       if (c.estate !== true) delete c.estate;\n\
-      if (c.quickLink !== true) delete c.quickLink;\n\
       if (!c.order) delete c.order; else c.order = Number(c.order);\n\
       if (Array.isArray(c.pins) && !c.pins.length) delete c.pins;\n\
  \n\
@@ -5961,6 +5974,12 @@ document.addEventListener('alpine:init', () => {\n\
       }\n\
       return c;\n\
     };\n\
+\n\
+\n\
+ \n\
+    const fieldTip = (key) => `<span role=\"button\" tabindex=\"0\" data-field-tip aria-label=\"What ${key} sets\"\n\
+      @click.prevent.stop=\"openTip('${key}', $el)\" @keydown.enter.prevent=\"openTip('${key}', $el)\"\n\
+      class=\"inline-flex cursor-pointer text-base-content/40 hover:text-primary\"><i class=\"ph ph-info text-base leading-none\"></i></span>`;\n\
 \n\
     return {\n\
       description: 'Per-repo .web-tools.json editor as a full view: a Settings form and a raw JSON pane over the open repo\\'s config, kept in sync (tabbed on mobile, side by side on desktop), saving through GH with the config-saved event the shell reloads on. The roomy counterpart to the shared repo dialog\\'s config tabs.',\n\
@@ -6022,89 +6041,79 @@ document.addEventListener('alpine:init', () => {\n\
                   <span class=\"text-sm font-medium text-base-content/60\">General</span>\n\
                 </div>\n\
                 <div class=\"rounded-lg border border-base-300 p-3 grid gap-3 @md:grid-cols-6\">\n\
-                  <div class=\"flex items-center gap-6 flex-wrap @md:col-span-6\">\n\
+                  <div class=\"flex items-center gap-1.5 @md:col-span-6\">\n\
                     <label class=\"flex items-center gap-2 cursor-pointer\">\n\
                       <input type=\"checkbox\" class=\"checkbox checkbox-sm\" x-model=\"obj.estate\">\n\
                       <span class=\"font-medium\">On dashboard</span>\n\
-                      <span class=\"text-sm text-base-content/40\">(estate)</span>\n\
-                    </label>\n\
-                    <label class=\"flex items-center gap-2 cursor-pointer\"\n\
-                           data-title-tip=\"Adds this repo to the header quick-link seed, ordered by Order.\">\n\
-                      <input type=\"checkbox\" class=\"checkbox checkbox-sm\" x-model=\"obj.quickLink\">\n\
-                      <span class=\"font-medium\">Quick-link</span>\n\
-                    </label>\n\
+                    </label>${fieldTip('estate')}\n\
                   </div>\n\
-                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-2\">\n\
-                    <span class=\"text-sm font-medium text-base-content/60 flex items-center gap-1.5\">\n\
-                      <span class=\"inline-flex\" x-html=\"markPreview(obj)\"></span>Icon</span>\n\
-                    <input x-model=\"obj.icon\" placeholder=\"ph-bookmark-simple\"\n\
-                           autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
-                           class=\"input input-bordered input-sm font-mono text-base w-full\">\n\
-                  </label>\n\
-                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-2\">\n\
-                    <span class=\"text-sm font-medium text-base-content/60\">Group</span>\n\
-                    <input x-model=\"obj.group\" placeholder=\"core, data, …\"\n\
-                           autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
+\n\
+\n\
+\n\
+\n\
+                  <div class=\"flex items-start gap-3 @md:col-span-6\">\n\
+                    <span class=\"size-14 shrink-0 rounded-lg border border-base-300 flex items-center justify-center\" x-html=\"mark\"></span>\n\
+                    <div class=\"grid grow min-w-0 gap-3 @md:grid-cols-2 @2xl:grid-cols-4\">\n\
+                      <label class=\"flex flex-col gap-1 min-w-0\">\n\
+                        <span class=\"text-sm font-medium text-base-content/60 flex items-center gap-1.5\">Icon${fieldTip('icon')}</span>\n\
+                        <input x-model=\"obj.icon\" placeholder=\"ph-bookmark-simple\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
+                               class=\"input input-bordered input-sm font-mono text-base w-full\">\n\
+                      </label>\n\
+                      <label class=\"flex flex-col gap-1 min-w-0\">\n\
+                        <span class=\"text-sm font-medium text-base-content/60 flex items-center gap-1.5\">Mark${fieldTip('mark')}</span>\n\
+                        <input x-model=\"obj.mark\" placeholder=\"an .svg path\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
+                               class=\"input input-bordered input-sm font-mono text-base w-full\">\n\
+                      </label>\n\
+                      <label class=\"flex flex-col gap-1 min-w-0\">\n\
+                        <span class=\"text-sm font-medium text-base-content/60 flex items-center gap-1.5\">Tone${fieldTip('tone')}</span>\n\
+                        <select x-model=\"obj.tone\" class=\"select select-bordered select-sm text-base w-full\">\n\
+                          <option value=\"\">none</option>\n\
+                          <template x-for=\"t in markTones\" :key=\"t\"><option :value=\"t\" x-text=\"t\"></option></template>\n\
+                        </select>\n\
+                      </label>\n\
+                      <label class=\"flex flex-col gap-1 min-w-0\">\n\
+                        <span class=\"text-sm font-medium text-base-content/60 flex items-center gap-1.5\">Weight${fieldTip('weight')}</span>\n\
+                        <select x-model=\"obj.weight\" class=\"select select-bordered select-sm text-base w-full\">\n\
+                          <option value=\"\">default</option>\n\
+                          <template x-for=\"w in markWeights\" :key=\"w\"><option :value=\"w\" x-text=\"w\"></option></template>\n\
+                        </select>\n\
+                      </label>\n\
+                    </div>\n\
+                  </div>\n\
+                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-3\">\n\
+                    <span class=\"text-sm font-medium text-base-content/60 flex items-center gap-1.5\">Group${fieldTip('group')}</span>\n\
+                    <input x-model=\"obj.group\" placeholder=\"core, data, …\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
                            class=\"input input-bordered input-sm text-base w-full\">\n\
                   </label>\n\
-                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-2\">\n\
-                    <span class=\"text-sm font-medium text-base-content/60\">Order</span>\n\
+                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-3\">\n\
+                    <span class=\"text-sm font-medium text-base-content/60 flex items-center gap-1.5\">Order${fieldTip('order')}</span>\n\
                     <input type=\"number\" x-model.number=\"obj.order\" placeholder=\"0\"\n\
                            class=\"input input-bordered input-sm text-base w-full\">\n\
                   </label>\n\
 \n\
 \n\
-\n\
-\n\
-                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-2\">\n\
-                    <span class=\"text-sm font-medium text-base-content/60\">Mark</span>\n\
-                    <input x-model=\"obj.mark\" placeholder=\"an .svg path (optional)\"\n\
-                           autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
-                           class=\"input input-bordered input-sm font-mono text-base w-full\">\n\
-                  </label>\n\
-                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-2\">\n\
-                    <span class=\"text-sm font-medium text-base-content/60\">Tone</span>\n\
-                    <select x-model=\"obj.tone\" class=\"select select-bordered select-sm text-base w-full\">\n\
-                      <option value=\"\">none</option>\n\
-                      <template x-for=\"t in markTones\" :key=\"t\"><option :value=\"t\" x-text=\"t\"></option></template>\n\
-                    </select>\n\
-                  </label>\n\
-                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-2\">\n\
-                    <span class=\"text-sm font-medium text-base-content/60\">Weight</span>\n\
-                    <select x-model=\"obj.weight\" class=\"select select-bordered select-sm text-base w-full\">\n\
-                      <option value=\"\">default</option>\n\
-                      <template x-for=\"w in markWeights\" :key=\"w\"><option :value=\"w\" x-text=\"w\"></option></template>\n\
-                    </select>\n\
+                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-6\">\n\
+                    <span class=\"text-sm font-medium text-base-content/60 flex items-center gap-1.5\">Note <span class=\"font-normal text-base-content/50\">on the repository card</span>${fieldTip('note')}</span>\n\
+                    <textarea x-model=\"obj.note\" rows=\"2\" placeholder=\"GitHub's description\"\n\
+                              class=\"textarea textarea-bordered field-sizing-content min-h-0 text-base leading-snug w-full\"></textarea>\n\
                   </label>\n\
                   <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-6\">\n\
-                    <span class=\"text-sm font-medium text-base-content/60\">Landing</span>\n\
-                    <input x-model=\"obj.landing\" placeholder=\"pages/landing.html (blank = Pages gallery, else an overview)\"\n\
-                           autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
-                           class=\"input input-bordered input-sm font-mono text-base w-full\">\n\
-                  </label>\n\
-\n\
-\n\
-\n\
-                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-6\">\n\
-                    <span class=\"text-sm font-medium text-base-content/60\">Note</span>\n\
-                    <textarea x-model=\"obj.note\" rows=\"3\" placeholder=\"one-line description (overrides GitHub's)\"\n\
-                              class=\"textarea textarea-bordered text-base leading-snug w-full\"></textarea>\n\
-                  </label>\n\
-                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-6\">\n\
-                    <span class=\"text-sm font-medium text-base-content/60\">Pins (one per line)</span>\n\
-                    <textarea x-model=\"pinsText\" rows=\"3\" spellcheck=\"false\"\n\
-                              placeholder=\"pages&#10;docs/CONVENTIONS.md\"\n\
-                              class=\"textarea textarea-bordered font-mono text-base leading-snug w-full\"></textarea>\n\
-                  </label>\n\
-\n\
-\n\
-\n\
-                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-6\">\n\
-                    <span class=\"text-sm font-medium text-base-content/60\">Scope</span>\n\
-                    <textarea x-model=\"obj.scope\" rows=\"3\"\n\
-                              placeholder=\"what this repo holds and why — or a path like docs/SCOPE.md\"\n\
-                              class=\"textarea textarea-bordered text-base leading-snug w-full\"\n\
+                    <span class=\"text-sm font-medium text-base-content/60 flex items-center gap-1.5\">Scope <span class=\"font-normal text-base-content/50\">behind the card's scope button</span>${fieldTip('scope')}</span>\n\
+                    <textarea x-model=\"obj.scope\" rows=\"2\"\n\
+                              placeholder=\"what this repo holds and why, or a path like docs/SCOPE.md\"\n\
+                              class=\"textarea textarea-bordered field-sizing-content min-h-0 text-base leading-snug w-full\"\n\
                               :class=\"scopeIsPath && 'font-mono'\"></textarea>\n\
+                  </label>\n\
+                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-6\">\n\
+                    <span class=\"text-sm font-medium text-base-content/60 flex items-center gap-1.5\">Pins <span class=\"font-normal text-base-content/50\">one per line</span>${fieldTip('pins')}</span>\n\
+                    <textarea x-model=\"pinsText\" :rows=\"lines(pinsText)\" spellcheck=\"false\"\n\
+                              placeholder=\"pages&#10;docs/CONVENTIONS.md\"\n\
+                              class=\"textarea textarea-bordered field-sizing-content min-h-0 text-base leading-snug w-full font-mono\"></textarea>\n\
+                  </label>\n\
+                  <label class=\"flex flex-col gap-1 min-w-0 @md:col-span-6\">\n\
+                    <span class=\"text-sm font-medium text-base-content/60 flex items-center gap-1.5\">Landing</span>\n\
+                    <input x-model=\"obj.landing\" placeholder=\"pages/landing.html\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
+                           class=\"input input-bordered input-sm font-mono text-base w-full\">\n\
                   </label>\n\
                 </div>\n\
               </section>\n\
@@ -6112,7 +6121,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
               <section class=\"flex flex-col gap-2\">\n\
                 <div class=\"flex items-center gap-2 flex-wrap\">\n\
-                  <span class=\"text-sm font-medium text-base-content/60\">Projects</span>\n\
+                  <span class=\"text-sm font-medium text-base-content/60\">Projects</span>${fieldTip('projects')}\n\
                   <span class=\"text-sm text-base-content/40\" x-text=\"projectCount\"></span>\n\
                 </div>\n\
 \n\
@@ -6157,9 +6166,9 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
               <section class=\"flex flex-col gap-2\">\n\
                 <div class=\"flex items-center gap-2 flex-wrap\">\n\
-                  <span class=\"text-sm font-medium text-base-content/60\">Pages</span>\n\
+                  <span class=\"text-sm font-medium text-base-content/60\">Pages</span>${fieldTip('pages')}\n\
                   <span class=\"text-sm text-base-content/40\"\n\
-                        x-text=\"pageRows.length ? pageRows.length + ' in the catalog' : 'none'\"></span>\n\
+                        x-text=\"pageRows.length ? pageRows.length + ' declared' : 'none'\"></span>\n\
                 </div>\n\
                 <template x-for=\"(row, i) in pageRows\" :key=\"i + ':' + row.path\">\n\
                   <div class=\"rounded-lg border border-base-300 p-2.5 flex flex-col gap-2\">\n\
@@ -6215,20 +6224,20 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
               <section class=\"flex flex-col gap-2\">\n\
                 <div class=\"flex items-center gap-2 flex-wrap\">\n\
-                  <span class=\"text-sm font-medium text-base-content/60\">Stage</span>\n\
+                  <span class=\"text-sm font-medium text-base-content/60\">Stage</span>${fieldTip('stage')}\n\
                 </div>\n\
                 <div class=\"rounded-lg border border-base-300 p-3 grid gap-3\">\n\
                   <label class=\"flex flex-col gap-1 min-w-0\">\n\
                     <span class=\"text-sm text-base-content/50\">Files (one per line)</span>\n\
-                    <textarea x-model=\"stageFilesText\" rows=\"3\" spellcheck=\"false\"\n\
+                    <textarea x-model=\"stageFilesText\" :rows=\"lines(stageFilesText)\" spellcheck=\"false\"\n\
                               placeholder=\"docs/CONVENTIONS.md&#10;owner/repo:path/file.md\"\n\
-                              class=\"textarea textarea-bordered font-mono text-base leading-snug w-full\"></textarea>\n\
+                              class=\"textarea textarea-bordered field-sizing-content min-h-0 text-base leading-snug w-full font-mono\"></textarea>\n\
                   </label>\n\
                   <label class=\"flex flex-col gap-1 min-w-0\">\n\
                     <span class=\"text-sm text-base-content/50\">Targets (one per line)</span>\n\
-                    <textarea x-model=\"stageTargetsText\" rows=\"3\" spellcheck=\"false\"\n\
+                    <textarea x-model=\"stageTargetsText\" :rows=\"lines(stageTargetsText)\" spellcheck=\"false\"\n\
                               placeholder=\"owner/repo:docs\"\n\
-                              class=\"textarea textarea-bordered font-mono text-base leading-snug w-full\"></textarea>\n\
+                              class=\"textarea textarea-bordered field-sizing-content min-h-0 text-base leading-snug w-full font-mono\"></textarea>\n\
                   </label>\n\
                 </div>\n\
               </section>\n\
@@ -6324,14 +6333,46 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-show=\"!loading\"\n\
                class=\"flex items-center gap-2 sticky bottom-0 -mx-1 px-1 py-3\n\
                       bg-base-100 border-t border-base-200\">\n\
-            <button @click=\"save()\" :disabled=\"!!err || saving || !authed\"\n\
-                    class=\"btn btn-primary gap-1.5\">\n\
+            <button @click=\"save()\" :disabled=\"!!err || saving || !authed || !dirty\"\n\
+                    class=\"btn gap-1.5\" :class=\"dirty ? 'btn-primary' : 'btn-ghost'\">\n\
               <span x-show=\"saving\" class=\"loading loading-spinner loading-sm\"></span>\n\
               <span x-text=\"saving ? 'Saving…' : 'Save config'\"></span>\n\
             </button>\n\
+            <span class=\"flex items-center gap-1 min-w-0 text-base text-base-content/60\">\n\
+              <i class=\"ph ph-git-branch shrink-0\"></i><span class=\"font-mono truncate\" x-text=\"ref\"></span></span>\n\
+            <button x-show=\"dirty && connected\" @click=\"discard()\" class=\"btn btn-ghost btn-sm text-base\">Discard edits</button>\n\
             <span x-show=\"!authed\" class=\"text-sm text-base-content/50\">needs a token (Repos)</span>\n\
           </div>\n\
+\n\
+          <div x-ref=\"fieldTip\" x-show=\"tip\" x-cloak role=\"dialog\" aria-label=\"What this field sets\"\n\
+               class=\"fixed z-50 overflow-y-auto rounded-lg border border-base-300 bg-base-100 p-3 shadow-lg text-base leading-snug\"\n\
+               :style=\"tip ? 'left:' + tip.x + 'px;top:' + tip.y + 'px;width:' + tip.w + 'px;max-height:' + tip.mh + 'px' : ''\">\n\
+            <span class=\"font-mono font-semibold\" x-text=\"tip?.key\"></span>\n\
+            <span class=\"text-sm text-base-content/50\" x-text=\"tipField?.type\"></span>\n\
+            <p class=\"mt-1\" x-text=\"fieldsLoading ? 'Loading…' : (tipField?.summary || 'The field reference could not be read.')\"></p>\n\
+          </div>\n\
         </div>`,\n\
+\n\
+\n\
+ \n\
+      tip: null,\n\
+      get tipField(){ return (this.fields || []).find(f => f.key === this.tip?.key); },\n\
+      async openTip(key, el){\n\
+        if (this.tip?.key === key) { this.tip = null; return; }\n\
+        this.tip = { key, x: -9999, y: -9999, w: 340, mh: 400 };\n\
+        await window.gh?.load?.('kits/panel-tip.js');\n\
+        await this.loadFields();\n\
+        const box = this.$refs.fieldTip;\n\
+        if (!window.PanelTip || !box) return;\n\
+        if (!this._tipWired) {\n\
+          this._tipWired = true;\n\
+          window.PanelTip.wire(box, { onClose: () => { this.tip = null; }, except: ['[data-field-tip]'], stale: 'geometry' });\n\
+        }\n\
+        await this.$nextTick();\n\
+        const p = window.PanelTip.place(el, box, { width: 340 });\n\
+        if (this.tip?.key === key) this.tip = { key, x: p.left, y: p.top, w: p.width, mh: p.maxHeight };\n\
+      },\n\
+      lines(t){ return Math.max(2, String(t || '').split('\\n').length); },\n\
 \n\
       tab: 'settings',\n\
 \n\
@@ -6376,6 +6417,8 @@ document.addEventListener('alpine:init', () => {\n\
       obj: {},\n\
       draft: '{}',\n\
       _key: '',\n\
+      base: null,\n\
+      _held: {},\n\
       _suppressForm: false,\n\
  \n\
 \n\
@@ -6388,7 +6431,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
 \n\
-        this.$watch(() => [this.obj.estate, this.obj.quickLink, this.obj.icon,\n\
+        this.$watch(() => [this.obj.estate, this.obj.icon,\n\
                            this.obj.mark, this.obj.tone, this.obj.weight,\n\
                            this.obj.group, this.obj.order, this.obj.note, this.obj.landing,\n\
                            this.obj.scope,\n\
@@ -6397,6 +6440,8 @@ document.addEventListener('alpine:init', () => {\n\
                            JSON.stringify(this.obj.pages || []),\n\
                            JSON.stringify(this.obj.stage || {})].join('\\x1f'),\n\
           () => { if (!this._suppressForm) this.formEdited(); });\n\
+        this.$watch(() => [this.repo, this.obj.icon, this.obj.mark, this.obj.tone, this.obj.weight].join('\\x1f'),\n\
+          () => this.drawMark());\n\
 \n\
  \n\
         this.$watch(() => Alpine.store('browser').repo + '@' + Alpine.store('browser').ref, () => this.load());\n\
@@ -6410,10 +6455,19 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
       hasToken(){ return !!window.__app?.hasToken?.(); },\n\
       get authed(){ return window.__app?._authState === 'auth'; },\n\
- \n\
 \n\
  \n\
-      markPreview(o){ return window.RepoMark?.html(window.RepoMark.spec({ ...o, mark: '' })) || ''; },\n\
+ \n\
+      mark: '',\n\
+      async drawMark(){\n\
+        const R = window.RepoMark;\n\
+        if (!R) return;\n\
+        const s = R.spec(this.obj, this.repo), o = { cls: 'text-4xl' };\n\
+        const n = this._drawn = (this._drawn || 0) + 1;\n\
+        this.mark = R.html(s, o);\n\
+        const read = await R.load(s);\n\
+        if (this._drawn === n) this.mark = R.html(read, o);\n\
+      },\n\
       get markTones(){ return Object.keys(window.RepoMark?.TONES || {}); },\n\
       get markWeights(){ return Object.keys(window.RepoMark?.WEIGHTS || {}); },\n\
       get blobUrl(){\n\
@@ -6428,6 +6482,14 @@ document.addEventListener('alpine:init', () => {\n\
         if (v === null || typeof v !== 'object' || Array.isArray(v)) return 'Top-level value must be an object';\n\
         return '';\n\
       },\n\
+\n\
+ \n\
+      get dirty(){\n\
+        if (this.base === null) return true;\n\
+        try { return JSON.stringify(JSON.parse(this.draft)) !== JSON.stringify(JSON.parse(this.base)); }\n\
+        catch { return true; }\n\
+      },\n\
+      async discard(){ this.base = this.draft; await this.load(); },\n\
       get pinsText(){ return (this.obj.pins || []).join('\\n'); },\n\
       set pinsText(v){ this.setList('pins', v); },\n\
  \n\
@@ -6575,6 +6637,13 @@ document.addEventListener('alpine:init', () => {\n\
       async load(){\n\
         const s = Alpine.store('browser');\n\
         const key = s.repo + '@' + s.ref;\n\
+ \n\
+ \n\
+\n\
+        if (this._key && !this.loading && this.connected && this.dirty) {\n\
+          this._held[this._key] = { draft: this.draft, sha: this.sha };\n\
+          if (this._key !== key) Alpine.store('toast')?.('floppy-disk', 'Unsaved edits to ' + this.repo + ' are kept until you return', 'alert-info', 5000);\n\
+        }\n\
         this._key = key;\n\
         this.repo = s.repo || '';\n\
         this.ref = s.ref || s.defaultRef || 'main';\n\
@@ -6602,6 +6671,9 @@ document.addEventListener('alpine:init', () => {\n\
         this.connected = !!cfg;\n\
         this.obj = JSON.parse(JSON.stringify(cfg || TEMPLATE));\n\
         this.draft = JSON.stringify(clean(this.obj), null, 2);\n\
+        this.base = cfg ? this.draft : null;\n\
+        const held = this._held[key];\n\
+        if (held && cfg) { delete this._held[key]; this.draft = held.draft; this.sha = held.sha; this.jsonEdited(); }\n\
         this.tab = 'settings';\n\
         this.loading = false;\n\
       },\n\
@@ -6628,7 +6700,7 @@ document.addEventListener('alpine:init', () => {\n\
           this.configName = '.web-tools.json';\n\
           this.connected = true;\n\
           this.obj = JSON.parse(JSON.stringify(obj));\n\
-          this.draft = JSON.stringify(clean(this.obj), null, 2);\n\
+          this.base = this.draft = JSON.stringify(clean(this.obj), null, 2);\n\
 \n\
 \n\
  \n\
@@ -6636,7 +6708,7 @@ document.addEventListener('alpine:init', () => {\n\
         } catch (e) {\n\
           const conflict = e?.status === 409 || e?.status === 422;\n\
           if (toast) toast('warning', conflict\n\
-            ? 'Not saved: .web-tools.json changed on GitHub after it was loaded. Reload to see that change, then save again.'\n\
+            ? 'Not saved: .web-tools.json changed on GitHub after it was loaded. Discard these edits to see that change.'\n\
             : 'Save failed: ' + (e?.message || e), 'alert-error', 8000);\n\
         } finally {\n\
           this.saving = false;\n\
@@ -29066,6 +29138,11 @@ const registerFileBrowser = function() {\n\
     let root = null, stripFiles = [], mounted = new Set(), keyHandler = null, offKeys = null;\n\
  \n\
     let sd = null;\n\
+\n\
+ \n\
+\n\
+    let auto = false;\n\
+    const README = /^readme(\\.(md|markdown|txt))?$/i;\n\
     const short = p => String(p || '').split('/').pop();\n\
     const dirOf = p => { const s = String(p || ''); const j = s.lastIndexOf('/'); return j < 0 ? '' : s.slice(0, j); };\n\
     return {\n\
@@ -29083,10 +29160,13 @@ const registerFileBrowser = function() {\n\
       template: `\n\
         <div class=\"h-full min-h-0 flex flex-col gap-2\" data-file-browser>\n\
 \n\
-          <div class=\"min-h-0\" :class=\"folderFiles.length ? 'basis-2/5 shrink-0' : 'flex-1'\" @path-pick=\"pick($event.detail.path)\"\n\
+          <div class=\"min-h-0\" :class=\"folderFiles.length ? 'h-[var(--fb-tree,40%)] shrink-0' : 'flex-1'\" @path-pick=\"pick($event.detail.path)\"\n\
                x-ref=\"tree\" @pointerenter=\"treeHovered = true\" @pointerleave=\"treeHovered = false\">\n\
             <div class=\"h-full\" x-data=\"pathPicker({ inline: true, trigger: false, base: { repo: fbRepo, ref: fbRef, dir: fbDir }, start: fbStart })\"></div>\n\
           </div>\n\
+\n\
+\n\
+          <div x-show=\"folderFiles.length\" class=\"shrink-0 -my-2\" x-data=\"dragSplitter({ axis: 'row', unit: '%', sets: '--fb-tree', store: 'fileBrowserTree', min: 15, max: 80, label: 'Resize the folder list' })\"></div>\n\
 \n\
 \n\
 \n\
@@ -29162,7 +29242,9 @@ const registerFileBrowser = function() {\n\
           this.markInTree();\n\
           this.revealInTree();\n\
         });\n\
+        for (const t of ['pointerdown', 'wheel']) root.addEventListener(t, () => { auto = false; }, { capture: true, passive: true });\n\
         keyHandler = (e) => {\n\
+          auto = false;\n\
           if (this.at < 0 || !root?.isConnected) return;\n\
           if (e.target && /^(INPUT|TEXTAREA|SELECT)$/i.test(e.target.tagName)) return;\n\
  \n\
@@ -29211,10 +29293,11 @@ const registerFileBrowser = function() {\n\
           return slide;\n\
         }));\n\
         this.place(true);\n\
- \n\
- \n\
+\n\
+\n\
         if (!stripFiles.length && this.picker) this.picker.active = -1;\n\
       },\n\
+ \n\
  \n\
 \n\
 \n\
@@ -29222,7 +29305,10 @@ const registerFileBrowser = function() {\n\
         const i = stripFiles.indexOf(this.sel);\n\
         if (i >= 0) return this.go(i, jump);\n\
         this.at = -1;\n\
-        if (stripFiles.length) this.sel = stripFiles[0];\n\
+        if (stripFiles.length) {\n\
+          auto = true;\n\
+          this.sel = stripFiles.find(p => README.test(short(p))) || stripFiles[0];\n\
+        }\n\
       },\n\
 \n\
 \n\
@@ -29268,7 +29354,6 @@ const registerFileBrowser = function() {\n\
  \n\
  \n\
  \n\
- \n\
       markInTree() {\n\
         const p = this.picker;\n\
         if (!p) return;\n\
@@ -29278,7 +29363,7 @@ const registerFileBrowser = function() {\n\
       },\n\
 \n\
       revealInTree() {\n\
-        if (this.at < 0) return;\n\
+        if (this.at < 0 || auto) return;\n\
         this.$nextTick(() => this.treeRow()?.scrollIntoView?.({ block: 'nearest' }));\n\
       },\n\
  \n\
@@ -29349,7 +29434,7 @@ const registerFileBrowser = function() {\n\
               if (!h || !path) return;\n\
               const c = this._deckChrome(i);\n\
               h.setTitle(c.title); h.setSubtitle(c.subtitle); h.setIcon(c.icon); h.setLink(c.link);\n\
-              if (path !== this.sel) this.sel = path;\n\
+              if (path !== this.sel) { auto = false; this.sel = path; }\n\
             },\n\
             onClose: () => { this._deck = null; this._deckFiles = null; },\n\
           };\n\
@@ -62417,12 +62502,16 @@ const registerPathPicker = function() {\n\
                 <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
               </div>\n\
               <template x-for=\"(node, index) in (loading ? [] : matches())\" :key=\"index + ':' + node.name\">\n\
-                <button type=\"button\" role=\"option\" :data-index=\"index\" :aria-selected=\"active === index\" :data-part=\"inline ? 'item' : null\"\n\
+\n\
+\n\
+\n\
+\n\
+                <button type=\"button\" role=\"option\" :data-index=\"index\" :aria-selected=\"inline ? !!picked && picked === pathOf(node) : active === index\" :data-part=\"inline ? 'item' : null\"\n\
                         :data-title-tip=\"node.name\"\n\
-                        class=\"flex w-full touch-manipulation items-center rounded-field text-left transition-colors\"\n\
-                        :class=\"[active === index || (picked && picked === pathOf(node)) ? 'bg-primary/10 text-primary' : 'hover:bg-base-200',\n\
+                        class=\"flex w-full touch-manipulation items-center rounded-field text-left transition-colors scroll-my-20\"\n\
+                        :class=\"[(!inline && active === index) || (picked && picked === pathOf(node)) ? 'bg-primary/10 text-primary' : 'hover:bg-base-200',\n\
                                  dense ? 'min-h-8 gap-2 px-2 py-0.5' : 'min-h-10 gap-2.5 px-2.5 py-1.5']\"\n\
-                        @mouseenter=\"active = index\" @click=\"choose(node)\">\n\
+                        @mouseenter=\"inline || (active = index)\" @click=\"choose(node)\">\n\
                   <i class=\"ph shrink-0\" :class=\"[dense && 'text-sm',\n\
                      node.kind === 'repo' ? 'ph-git-branch text-primary' : node.children ? 'ph-folder text-warning' : 'ph-file text-info']\"></i>\n\
                   <span class=\"min-w-0 flex-1 truncate font-mono\" :class=\"dense ? 'text-sm' : 'text-base'\"\n\
@@ -72718,13 +72807,13 @@ document.addEventListener('alpine:init', function () {\n\
                 <div x-show=\"!repos.length\" class=\"text-sm opacity-40 px-3 py-2\">No repositories loaded.</div>\n\
               </div>`;\n\
 \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
 \n\
     const CFG_TEMPLATE = { icon: '', estate: false, group: '', note: '', order: 0,\n\
-                           quickLink: false, landing: '', pins: [],\n\
+                           landing: '', pins: [],\n\
                            stage: { files: [], targets: [] } };\n\
     const CFG_DOCS_URL = 'https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md';\n\
 \n\
@@ -72874,11 +72963,6 @@ document.addEventListener('alpine:init', function () {\n\
                   <label class=\"flex items-center gap-2 text-sm cursor-pointer\">\n\
                     <input type=\"checkbox\" class=\"checkbox checkbox-xs\" x-model=\"dlg.obj.estate\">\n\
                     <span class=\"font-semibold\">On dashboard</span>\n\
-                  </label>\n\
-                  <label class=\"flex items-center gap-2 text-sm cursor-pointer\"\n\
-                         data-title-tip=\"Adds this repo to the header quick-link row, ordered by Order.\">\n\
-                    <input type=\"checkbox\" class=\"checkbox checkbox-xs\" x-model=\"dlg.obj.quickLink\">\n\
-                    <span class=\"font-semibold\">Quick-link</span>\n\
                   </label>\n\
                 </div>\n\
                 <div class=\"flex gap-2\">\n\
@@ -73174,7 +73258,6 @@ document.addEventListener('alpine:init', function () {\n\
           if (!c[k] || !String(c[k]).trim()) delete c[k]; else c[k] = String(c[k]).trim();\n\
         }\n\
         if (c.estate !== true) delete c.estate;\n\
-        if (c.quickLink !== true) delete c.quickLink;\n\
         if (!c.order) delete c.order; else c.order = Number(c.order);\n\
         if (Array.isArray(c.pins) && !c.pins.length) delete c.pins;\n\
         if (c.stage && typeof c.stage === 'object') {\n\
@@ -112468,9 +112551,14 @@ return (async () => {\n\
   const inFlight = {};\n\
   const failedAt = {};\n\
 \n\
+ \n\
+ \n\
+ \n\
   async function readJson(gh, path) {\n\
-    try { return JSON.parse((await gh.get(path)).text); }\n\
-    catch { return null; }\n\
+    let text;\n\
+    try { ({ text } = await gh.get(path)); }\n\
+    catch (e) { if (e?.status === 404) return null; throw e; }\n\
+    return JSON.parse(text);\n\
   }\n\
 \n\
   function dedupe(key, run) {\n\
@@ -112496,9 +112584,8 @@ return (async () => {\n\
       const gh = new window.GH({ token, repo, ...(ref ? { ref } : {}) });\n\
       const data = await readJson(gh, FRONTIER_PATH);\n\
  \n\
-\n\
  \n\
-\n\
+ \n\
       if (!data) {\n\
         throw new Error(\n\
           repo + '@' + (gh.readRef?.(FRONTIER_PATH) || gh.ref) + ' has no ' + FRONTIER_PATH\n\
@@ -112521,7 +112608,7 @@ return (async () => {\n\
         readJson(gh, SUMMARIES_DIR + '/' + month + '.json'),\n\
         readJson(gh, CATALOG_DIR + '/' + month + '.json'),\n\
       ]);\n\
-      if (!summaries && !catalog) throw new Error('no shard for ' + month + ' in ' + repo);\n\
+      if (!summaries && !catalog) throw Object.assign(new Error('no shard for ' + month + ' in ' + repo), { noShard: true });\n\
       months[key] = mergeMonth({\n\
         summaries: summaries || [], catalog: catalog || [], month });\n\
       return months[key];\n\
@@ -129705,7 +129792,7 @@ window.FabSearch = {\n\
         });\n\
         if (!current()) return { rows: [], total: 0 };\n\
         const rows = res.hits.slice(0, cap).map(h => ({\n\
-          key: 'h:' + h.url, kind: 'chat', url: h.url, open: h.open, icon: h.hand ? 'ph-hand-pointing' : 'ph-chats-circle', tint: h.hand ? 'text-primary' : 'text-accent',\n\
+          key: 'h:' + h.url, kind: 'chat', url: h.url, open: h.open, icon: h.hand ? 'ph-pen-nib' : 'ph-chats-circle', tint: h.hand ? 'text-primary' : 'text-accent',\n\
           label: h.title || h.url, sub: [h.date, h.provider].filter(Boolean).join(' · '), note: h.frag || '',\n\
           tip: h.open ? 'Opens on the provider\\'s site, in a new tab' : 'A Gemini session has no per-chat address',\n\
         }));\n\
@@ -178433,6 +178520,7 @@ ${body.outerHTML}\n\
         columnsStage.classList.toggle('hidden', view !== 'columns');\n\
         pivotStage.classList.toggle('hidden', view !== 'pivot');\n\
 \n\
+        dockBtn.classList.toggle('hidden', narrow || view !== 'columns');\n\
         renderHeaderActions();\n\
         if (view === 'columns') renderColumnsView();\n\
         else if (view === 'pivot') renderPivotView();\n\
@@ -178551,10 +178639,10 @@ ${body.outerHTML}\n\
       function renderHeaderActions() {\n\
         actionGroup.replaceChildren();\n\
 \n\
-\n\
+ \n\
         const btnRecords = h('button', {\n\
           type: 'button',\n\
-          class: 'btn btn-xs btn-ghost btn-square text-base-content/80 hover:text-base-content',\n\
+          class: 'btn btn-xs btn-ghost gap-1 px-1.5 font-normal text-base-content/80 hover:text-base-content',\n\
           'data-title-tip': `Browse ${profile.rowCount.toLocaleString()} rows as cards`,\n\
           'aria-label': `Browse ${profile.rowCount.toLocaleString()} rows as cards`,\n\
           onClick: async () => {\n\
@@ -178567,7 +178655,8 @@ ${body.outerHTML}\n\
               } catch (e) { console.warn(e); }\n\
             }\n\
           },\n\
-        }, h('i', { class: 'ph ph-cards-three text-sm' }));\n\
+        }, h('i', { class: 'ph ph-cards-three text-sm' }),\n\
+           h('span', { class: 'tabular-nums max-sm:hidden', text: `${profile.rowCount.toLocaleString()} ${profile.rowCount === 1 ? 'row' : 'rows'}` }));\n\
         actionGroup.append(btnRecords);\n\
 \n\
  \n\
@@ -179182,7 +179271,9 @@ ${body.outerHTML}\n\
         sidePane.style.width = `${dockPct}%`;\n\
         sideSplit.classList.toggle('hidden', !d);\n\
         tabCols.classList.toggle('hidden', d);\n\
-        dockBtn.classList.toggle('hidden', narrow);\n\
+\n\
+ \n\
+        dockBtn.classList.toggle('hidden', narrow || activeView !== 'columns');\n\
         if (narrow) tabCols.removeAttribute('data-pill-drag');\n\
         else tabCols.setAttribute('data-pill-drag', 'columns');\n\
         if (open) openZone.removeAttribute('data-pill-zone');\n\
