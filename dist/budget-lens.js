@@ -7239,10 +7239,8 @@ window.copy.text = (text) => {\n\
   if (Array.isArray(queued)) for (const [id, entry] of queued.splice(0)) api.declare(id, entry);\n\
 })();\n\
 ",
-  "lib/kits/dock-split.js": " \n\
+  "lib/kits/dock-split.js": "\n\
  \n\
-\n\
-\n\
  \n\
 return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js'))\n\
   .then(() => {\n\
@@ -7272,30 +7270,16 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
 (() => {\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
   const CSS = `\n\
 /* exempt-all(kit): the drag-splitter draws inside whatever host lays out the split, with or without Tailwind, and the host owns only the grid track */\n\
 .drag-splitter{position:relative;touch-action:none;\n\
@@ -7309,16 +7293,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 .drag-splitter:hover,.drag-splitter:focus-visible{--drag-splitter-line:var(--color-primary)}\n\
 .drag-splitter:hover::before,.drag-splitter:focus-visible::before{border-color:var(--color-primary)}\n\
 .drag-splitter:focus-visible{outline:none}\n\
-/* The grip. A hairline is not something a finger believes it can take hold of,\n\
-   so the line carries a pill at its middle: small, rounded, and the only part\n\
-   that looks like a physical control. It grows while dragging.\n\
-   base-100 fill so the line does not show through it, and a shadow so it sits ON\n\
-   the rule rather than reading as a thickening OF it. Its border is base-content\n\
-   at 22% rather than the line's own base-300, and that is not a preference: a 1px\n\
-   base-300 capsule on a base-300 rule is invisible, and the handle is the whole\n\
-   reason the rule is allowed to be 1px. The first port of this kit used\n\
-   var(--drag-splitter-line) for the border and lost the grip at rest, which is the one\n\
-   defect a screenshot of a mid-drag state cannot show. */\n\
 .drag-splitter::before{content:\"\";flex:none;border-radius:999px;\n\
   background:var(--color-base-100);\n\
   border:1px solid color-mix(in srgb,var(--color-base-content) 22%,transparent);\n\
@@ -7326,8 +7300,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
   transition:border-color .12s,background-color .12s,width .12s,height .12s}\n\
 .drag-splitter.is-col::before{width:8px;height:40px}\n\
 .drag-splitter.is-row::before{height:8px;width:40px}\n\
-/* The hit area, which is the difference between a control and a target you\n\
-   miss. Bigger than the track in the axis that matters, and invisible. */\n\
 .drag-splitter::after{content:\"\";position:absolute;top:0;left:0;right:0;bottom:0}\n\
 .drag-splitter.is-col::after{left:-15px;right:-15px}\n\
 .drag-splitter.is-row::after{top:-15px;bottom:-15px}\n\
@@ -7335,9 +7307,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 .drag-splitter.is-dragging::before{background:var(--color-primary);border-color:var(--color-primary)}\n\
 .drag-splitter.is-col.is-dragging::before{width:8px;height:60px}\n\
 .drag-splitter.is-row.is-dragging::before{height:8px;width:60px}\n\
-/* The readout floats out of the track over the panes, which is why the handle\n\
-   raises its z-index while dragging. A pill with a lifted shadow, matching the\n\
-   grip it belongs to, rather than a plain rounded box. */\n\
 .drag-splitter-readout{position:absolute;pointer-events:none;white-space:nowrap;\n\
   font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;\n\
   padding:2px 7px;border-radius:999px;\n\
@@ -7347,16 +7316,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 .drag-splitter.is-dragging .drag-splitter-readout{opacity:1}\n\
 .drag-splitter.is-col .drag-splitter-readout{left:50%;transform:translateX(-50%);top:calc(50% - 96px)}\n\
 .drag-splitter.is-row .drag-splitter-readout{top:50%;transform:translateY(-50%);left:calc(50% - 108px)}\n\
-/* Centred on the line is the default. The after option remains for a caller\n\
-   whose own frame cannot let the readout straddle its edge; swipe-deck no longer\n\
-   needs it because its drag-splitter is a sibling of the clipping overlay. (No backticks\n\
-   in here: this comment lives INSIDE a template literal, and a stray pair ends\n\
-   the string and turns the rest of the stylesheet into JavaScript.) */\n\
-.drag-splitter.is-col .drag-splitter-readout.at-after{left:10px;transform:none}\n\
-.drag-splitter.is-row .drag-splitter-readout.at-after{top:10px;transform:none;left:calc(50% - 108px)}\n\
-/* Document-wide while a drag is live: the pointer routinely leaves the track,\n\
-   and without these it flickers back to a text caret and starts selecting the\n\
-   page it is dragging over. */\n\
 html.drag-splitter-dragging *{user-select:none !important;-webkit-user-select:none !important}\n\
 html.drag-splitter-dragging-col *{cursor:col-resize !important}\n\
 html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
@@ -7371,11 +7330,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     document.head.appendChild(el);\n\
     styled = true;\n\
   }\n\
-\n\
-\n\
-\n\
-\n\
-  const LEGACY = 'dk-split';\n\
 \n\
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));\n\
 \n\
@@ -7403,7 +7357,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const from = o.from === 'start' ? 'start' : 'end';\n\
     const read = () => clamp(Number(o.value ? o.value() : 50) || 0, minOf(), maxOf());\n\
 \n\
-    handle.classList.add('drag-splitter', LEGACY, vert ? 'is-col' : 'is-row');\n\
+    handle.classList.add('drag-splitter', vert ? 'is-col' : 'is-row');\n\
 \n\
 \n\
     const was = ['role', 'tabindex', 'aria-orientation', 'aria-label', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax']\n\
@@ -7414,7 +7368,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     if (o.label && !handle.getAttribute('aria-label')) handle.setAttribute('aria-label', o.label);\n\
 \n\
     const readout = document.createElement('span');\n\
-    readout.className = 'drag-splitter-readout' + (o.readout === 'after' ? ' at-after' : '');\n\
+    readout.className = 'drag-splitter-readout';\n\
     handle.appendChild(readout);\n\
 \n\
  \n\
@@ -7453,7 +7407,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       try { handle.setPointerCapture(ev.pointerId); } catch {}\n\
       ev.preventDefault();\n\
       handle.classList.add('is-dragging');\n\
-      document.documentElement.classList.add('drag-splitter-dragging', 'dk-dragging', vert ? 'drag-splitter-dragging-col' : 'drag-splitter-dragging-row');\n\
+      document.documentElement.classList.add('drag-splitter-dragging', vert ? 'drag-splitter-dragging-col' : 'drag-splitter-dragging-row');\n\
       let last = read();\n\
       const move = (e) => {\n\
         const r = o.bounds ? o.bounds() : document.documentElement.getBoundingClientRect();\n\
@@ -7470,7 +7424,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         window.removeEventListener('pointerup', up);\n\
         window.removeEventListener('pointercancel', up);\n\
         handle.classList.remove('is-dragging');\n\
-        document.documentElement.classList.remove('drag-splitter-dragging', 'dk-dragging', 'drag-splitter-dragging-col', 'drag-splitter-dragging-row');\n\
+        document.documentElement.classList.remove('drag-splitter-dragging', 'drag-splitter-dragging-col', 'drag-splitter-dragging-row');\n\
         o.onCommit?.(last);\n\
       };\n\
       window.addEventListener('pointermove', move);\n\
@@ -7478,7 +7432,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       window.addEventListener('pointercancel', up);\n\
     }\n\
 \n\
-\n\
+ \n\
 \n\
  \n\
     function onKeyDown(ev) {\n\
@@ -7516,7 +7470,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         handle.removeEventListener('touchmove', swallow);\n\
         readout.remove();\n\
         for (const [name, v] of was) v == null ? handle.removeAttribute(name) : handle.setAttribute(name, v);\n\
-        handle.classList.remove('drag-splitter', LEGACY, 'is-col', 'is-row', 'is-dragging');\n\
+        handle.classList.remove('drag-splitter', 'is-col', 'is-row', 'is-dragging');\n\
       },\n\
     };\n\
   }\n\
@@ -10307,7 +10261,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
  \n\
@@ -10402,57 +10356,43 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   const dead = (ctl) => !!ctl && (ctl.disabled || ctl.getAttribute('aria-disabled') === 'true'\n\
     || (ctl.tagName === 'LABEL' && !!ctl.control && ctl.control.disabled));\n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
   const CSS = `\n\
 /* exempt-all(kit): the focus ring and the panel draw on any page that loads the kit, including baked pages whose pruned Tailwind never saw these classes */\n\
-/* The keyboard's focus ring is the trigger's only mark. The :not() skips a\n\
-   bound title-tip whose expression resolved to '', which keeps the attribute\n\
-   and opens nothing. */\n\
 [data-title-tip]:not([data-title-tip=\"\"]):focus-visible{outline:2px solid var(--color-primary,#4f8ef7);\n\
   outline-offset:2px}\n\
-/* Text decoration stays off a control that carries a title-tip, and off anything in it. */\n\
 :is(${CONTROL})[data-title-tip],:is(${CONTROL}) [data-title-tip]{text-decoration:none}\n\
-\n\
-/* The top of the stack: the launcher and its menu sit at 2147482900 and the\n\
-   notes card at 2147482600, and a title-tip under them opened unseen. */\n\
 #wt-title-tip{position:fixed;z-index:2147483647;max-width:34ch;\n\
-  /* Uninterceptable where the pointer can hover: nothing in a title-tip is tapped,\n\
-     and the box must never sit between the pointer and the control. */\n\
   pointer-events:none;\n\
-  /* And it never scrolls. A box that scrolls takes the pointer, and a box that\n\
-     takes the pointer is a panel-tip; see the header. */\n\
   max-height:calc(${LINES} * 1.45em + 14px);overflow:hidden;\n\
   padding:7px 10px;border-radius:7px;\n\
   font-size:12px;line-height:1.45;font-weight:400;text-align:left;\n\
   text-transform:none;letter-spacing:normal;\n\
-  /* pre-line, not normal: a caller that wrote a blank line between two\n\
-     parts of a title-tip (who left a comment, then what the cell stores) meant\n\
-     the break. Runs of spaces still collapse and the text still wraps. */\n\
   white-space:pre-line;\n\
-  /* A hash, a path or a URL has no break point, and the box clips rather than\n\
-     scrolls, so an unbroken run longer than 34ch lost its tail. */\n\
   overflow-wrap:anywhere;\n\
   background:var(--color-base-100,#fff);color:var(--color-base-content,#1c1e21);\n\
   border:1px solid var(--color-base-300,#d9dee3);\n\
   box-shadow:0 6px 20px -6px rgb(0 0 0/.28),0 2px 5px -2px rgb(0 0 0/.16);\n\
   opacity:0;transition:opacity 90ms ease}\n\
 #wt-title-tip[data-open]{opacity:1}\n\
-/* On a screen with no hover the open title-tip takes its own tap and closes on it,\n\
-   so dismissing never depends on finding a tap-safe spot around it. */\n\
 @media (hover:none){#wt-title-tip[data-open]{pointer-events:auto}}\n\
-/* The plain look: the browser's own tooltip, redrawn so it survives a\n\
-   screenshot and keeps the theme. For a few words. */\n\
 #wt-title-tip[data-look=\"plain\"]{border-radius:2px;box-shadow:none;padding:2px 6px;\n\
   font-size:11px;line-height:1.35;\n\
   border-color:color-mix(in srgb,var(--color-base-content,#1c1e21) 35%,transparent)}\n\
-/* The lead line sits on its own row above the title-tip; a title-tip with none is\n\
-   unchanged, since the element is not created at all. */\n\
 #wt-title-tip .wt-title-tip-lead{display:block;font-weight:600}\n\
-/* A pill lead sits in the line, and the text runs on after it. */\n\
 #wt-title-tip .wt-title-tip-lead[data-pill]{display:inline-flex;align-items:center;gap:3px;margin-right:6px;vertical-align:1px;\n\
   padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);line-height:1.5}\n\
-/* A repository's mark, in the line before the path it owns. */\n\
 #wt-title-tip .wt-title-tip-repo{display:inline-flex;font-size:14px;margin-right:5px;vertical-align:-2px}\n\
-/* Pills in place of the text: one row, wrapping, each the lead's pill look. */\n\
 #wt-title-tip .wt-title-tip-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}\n\
 #wt-title-tip .wt-title-tip-pills>span{padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);\n\
   line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}\n\
@@ -10611,9 +10551,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     px = e.clientX; py = e.clientY;\n\
     if (!FINE()) return;\n\
     const el = trigger(e.target);\n\
-    if (!el || el === current) return;\n\
+    if (!el) return;\n\
     clearTimeout(openT);\n\
-    openT = setTimeout(() => open(el), OPEN_MS);\n\
+    if (el === current) clearTimeout(closeT);\n\
+    else openT = setTimeout(() => open(el), OPEN_MS);\n\
   });\n\
 \n\
   document.addEventListener('pointerout', (e) => {\n\
@@ -10629,12 +10570,12 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
+  let swallowed = false;\n\
   document.addEventListener('pointerdown', (e) => {\n\
  \n\
  \n\
-    if (panel && current && panel.contains(e.target)) {\n\
-      close(); e.preventDefault(); e.stopPropagation(); return;\n\
-    }\n\
+    swallowed = !!(panel && current && panel.contains(e.target));\n\
+    if (swallowed) { close(); e.preventDefault(); e.stopPropagation(); return; }\n\
     const el = trigger(e.target);\n\
 \n\
  \n\
@@ -10651,9 +10592,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     if (current) close();\n\
   }, true);\n\
 \n\
-\n\
+ \n\
   document.addEventListener('click', (e) => {\n\
-    if (panel && panel.contains(e.target)) { e.preventDefault(); e.stopPropagation(); }\n\
+    if (swallowed || (panel && panel.contains(e.target))) { e.preventDefault(); e.stopPropagation(); }\n\
+    swallowed = false;\n\
   }, true);\n\
 \n\
 \n\
@@ -10673,7 +10615,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     if (trigger(e.target) === current && current) close();\n\
   });\n\
 \n\
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) close(); });\n\
+  document.addEventListener('keydown', (e) => { swallowed = false; if (e.key === 'Escape' && current) close(); });\n\
 \n\
 \n\
  \n\
@@ -10730,38 +10672,35 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
   const checked = new WeakSet();\n\
+  function tabStop(el) {\n\
+    if (!text(el) || el.hasAttribute('tabindex') || /^(?:a|button|input|select|textarea|summary)$/i.test(el.tagName)) return;\n\
+    if (!el.closest(CONTROL)) el.tabIndex = 0;\n\
+  }\n\
   function refresh(root = document) {\n\
     root.querySelectorAll('[data-title-tip]').forEach((el) => {\n\
       if (checked.has(el)) return;\n\
       checked.add(el);\n\
       name(el);\n\
     });\n\
-    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach((el) => {\n\
-      const n = el.tagName.toLowerCase();\n\
-      if (n === 'a' || n === 'button' || n === 'input' || n === 'select'\n\
-          || n === 'textarea' || n === 'summary') return;\n\
-      if (el.closest(CONTROL)) return;\n\
-      el.tabIndex = 0;\n\
-    });\n\
+    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach(tabStop);\n\
   }\n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
  \n\
   let pending = 0;\n\
   const observer = new MutationObserver((records) => {\n\
+    if (current && !current.isConnected) close();\n\
     for (const r of records) {\n\
       if (r.type === 'attributes') {\n\
-        if (r.oldValue !== r.target.getAttribute('data-title-tip')) name(r.target);\n\
+        if (r.oldValue !== r.target.getAttribute('data-title-tip')) { name(r.target); tabStop(r.target); }\n\
       } else if (named.has(r.target)) name(r.target);\n\
     }\n\
     if (pending) return;\n\

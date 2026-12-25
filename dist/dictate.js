@@ -5881,7 +5881,7 @@ return (async () => {\n\
 //\n\
 //   <span data-title-tip=\"Fetched from the repo when opened.\">EXTERNAL</span>\n\
 //\n\
-// Three optional attributes ride beside it, none of them required:\n\
+// Optional attributes ride beside it:\n\
 //\n\
 //   data-title-tip-lead  a lead line above the tip: what it is ABOUT, where\n\
 //                        `data-title-tip` is what it says. A comment's author, a\n\
@@ -5976,57 +5976,43 @@ return (async () => {\n\
   const dead = (ctl) => !!ctl && (ctl.disabled || ctl.getAttribute('aria-disabled') === 'true'\n\
     || (ctl.tagName === 'LABEL' && !!ctl.control && ctl.control.disabled));\n\
 \n\
+  // The sheet's reasons, in its order, kept out of the text a page carries.\n\
+  // - The keyboard's focus ring is a trigger's only mark; :not() skips a bound\n\
+  //   tip whose expression resolved to ''.\n\
+  // - z-index is the top of the stack, over the launcher's menu and the notes\n\
+  //   card, or a tip under them opens unseen.\n\
+  // - pointer-events:none where the pointer can hover: the box never sits between\n\
+  //   it and the control. Without hover the open tip takes its own tap.\n\
+  // - It never scrolls, since a box that scrolls takes the pointer.\n\
+  // - pre-line keeps a blank line a caller wrote between two parts of a tip.\n\
+  // - overflow-wrap: a hash or a path has no break point, and the box clips.\n\
+  // - The plain look is the browser's own tooltip redrawn, for a few words.\n\
   const CSS = `\n\
 /* exempt-all(kit): the focus ring and the panel draw on any page that loads the kit, including baked pages whose pruned Tailwind never saw these classes */\n\
-/* The keyboard's focus ring is the trigger's only mark. The :not() skips a\n\
-   bound title-tip whose expression resolved to '', which keeps the attribute\n\
-   and opens nothing. */\n\
 [data-title-tip]:not([data-title-tip=\"\"]):focus-visible{outline:2px solid var(--color-primary,#4f8ef7);\n\
   outline-offset:2px}\n\
-/* Text decoration stays off a control that carries a title-tip, and off anything in it. */\n\
 :is(${CONTROL})[data-title-tip],:is(${CONTROL}) [data-title-tip]{text-decoration:none}\n\
-\n\
-/* The top of the stack: the launcher and its menu sit at 2147482900 and the\n\
-   notes card at 2147482600, and a title-tip under them opened unseen. */\n\
 #wt-title-tip{position:fixed;z-index:2147483647;max-width:34ch;\n\
-  /* Uninterceptable where the pointer can hover: nothing in a title-tip is tapped,\n\
-     and the box must never sit between the pointer and the control. */\n\
   pointer-events:none;\n\
-  /* And it never scrolls. A box that scrolls takes the pointer, and a box that\n\
-     takes the pointer is a panel-tip; see the header. */\n\
   max-height:calc(${LINES} * 1.45em + 14px);overflow:hidden;\n\
   padding:7px 10px;border-radius:7px;\n\
   font-size:12px;line-height:1.45;font-weight:400;text-align:left;\n\
   text-transform:none;letter-spacing:normal;\n\
-  /* pre-line, not normal: a caller that wrote a blank line between two\n\
-     parts of a title-tip (who left a comment, then what the cell stores) meant\n\
-     the break. Runs of spaces still collapse and the text still wraps. */\n\
   white-space:pre-line;\n\
-  /* A hash, a path or a URL has no break point, and the box clips rather than\n\
-     scrolls, so an unbroken run longer than 34ch lost its tail. */\n\
   overflow-wrap:anywhere;\n\
   background:var(--color-base-100,#fff);color:var(--color-base-content,#1c1e21);\n\
   border:1px solid var(--color-base-300,#d9dee3);\n\
   box-shadow:0 6px 20px -6px rgb(0 0 0/.28),0 2px 5px -2px rgb(0 0 0/.16);\n\
   opacity:0;transition:opacity 90ms ease}\n\
 #wt-title-tip[data-open]{opacity:1}\n\
-/* On a screen with no hover the open title-tip takes its own tap and closes on it,\n\
-   so dismissing never depends on finding a tap-safe spot around it. */\n\
 @media (hover:none){#wt-title-tip[data-open]{pointer-events:auto}}\n\
-/* The plain look: the browser's own tooltip, redrawn so it survives a\n\
-   screenshot and keeps the theme. For a few words. */\n\
 #wt-title-tip[data-look=\"plain\"]{border-radius:2px;box-shadow:none;padding:2px 6px;\n\
   font-size:11px;line-height:1.35;\n\
   border-color:color-mix(in srgb,var(--color-base-content,#1c1e21) 35%,transparent)}\n\
-/* The lead line sits on its own row above the title-tip; a title-tip with none is\n\
-   unchanged, since the element is not created at all. */\n\
 #wt-title-tip .wt-title-tip-lead{display:block;font-weight:600}\n\
-/* A pill lead sits in the line, and the text runs on after it. */\n\
 #wt-title-tip .wt-title-tip-lead[data-pill]{display:inline-flex;align-items:center;gap:3px;margin-right:6px;vertical-align:1px;\n\
   padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);line-height:1.5}\n\
-/* A repository's mark, in the line before the path it owns. */\n\
 #wt-title-tip .wt-title-tip-repo{display:inline-flex;font-size:14px;margin-right:5px;vertical-align:-2px}\n\
-/* Pills in place of the text: one row, wrapping, each the lead's pill look. */\n\
 #wt-title-tip .wt-title-tip-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}\n\
 #wt-title-tip .wt-title-tip-pills>span{padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);\n\
   line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}\n\
@@ -6185,9 +6171,10 @@ return (async () => {\n\
     px = e.clientX; py = e.clientY;\n\
     if (!FINE()) return;\n\
     const el = trigger(e.target);\n\
-    if (!el || el === current) return;\n\
+    if (!el) return;\n\
     clearTimeout(openT);\n\
-    openT = setTimeout(() => open(el), OPEN_MS);\n\
+    if (el === current) clearTimeout(closeT);   // back on it inside the grace\n\
+    else openT = setTimeout(() => open(el), OPEN_MS);\n\
   });\n\
 \n\
   document.addEventListener('pointerout', (e) => {\n\
@@ -6203,12 +6190,12 @@ return (async () => {\n\
   // Tap toggles. Capture phase, because a title-tip often sits inside a control\n\
   // whose own handler stops propagation, and a bubble-phase listener would\n\
   // never see the tap that is meant to close it.\n\
+  let swallowed = false;   // the press closed the tip, so its click is spent\n\
   document.addEventListener('pointerdown', (e) => {\n\
     // The title-tip's own tap: close, and swallow it, so nothing under the panel\n\
     // acts. Only reachable where the panel takes the pointer (hover: none).\n\
-    if (panel && current && panel.contains(e.target)) {\n\
-      close(); e.preventDefault(); e.stopPropagation(); return;\n\
-    }\n\
+    swallowed = !!(panel && current && panel.contains(e.target));\n\
+    if (swallowed) { close(); e.preventDefault(); e.stopPropagation(); return; }\n\
     const el = trigger(e.target);\n\
     // A touch tap on a live control is the control's (see the header). A mouse\n\
     // press still toggles, as a title's tooltip hides when its control is pressed.\n\
@@ -6224,10 +6211,11 @@ return (async () => {\n\
     if (el) { isOpen(el) ? close() : open(el); return; }\n\
     if (current) close();                        // a tap anywhere else dismisses\n\
   }, true);\n\
-  // The synthesized click that follows a swallowed pointerdown still fires on\n\
-  // the panel's target; stop it too, or an <a> under the title-tip navigates.\n\
+  // The click that follows a swallowed press lands on whatever the closed tip\n\
+  // covered, since the panel no longer takes the pointer; stop it too.\n\
   document.addEventListener('click', (e) => {\n\
-    if (panel && panel.contains(e.target)) { e.preventDefault(); e.stopPropagation(); }\n\
+    if (swallowed || (panel && panel.contains(e.target))) { e.preventDefault(); e.stopPropagation(); }\n\
+    swallowed = false;\n\
   }, true);\n\
 \n\
   // Focus is how a keyboard and a screen reader reach a title-tip at all.\n\
@@ -6247,7 +6235,7 @@ return (async () => {\n\
     if (trigger(e.target) === current && current) close();\n\
   });\n\
 \n\
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) close(); });\n\
+  document.addEventListener('keydown', (e) => { swallowed = false; if (e.key === 'Escape' && current) close(); });\n\
 \n\
   // A title-tip anchored to a scrolled-away trigger is worse than no title-tip, and\n\
   // repositioning mid-scroll is not worth the frame budget. Blur is the third\n\
@@ -6304,38 +6292,35 @@ return (async () => {\n\
   // the observer below, as an attribute change or, for a name this kit set,\n\
   // a change to the element itself.\n\
   const checked = new WeakSet();\n\
+  function tabStop(el) {\n\
+    if (!text(el) || el.hasAttribute('tabindex') || /^(?:a|button|input|select|textarea|summary)$/i.test(el.tagName)) return;\n\
+    if (!el.closest(CONTROL)) el.tabIndex = 0;   // inside a control, the control is the tab stop\n\
+  }\n\
   function refresh(root = document) {\n\
     root.querySelectorAll('[data-title-tip]').forEach((el) => {\n\
       if (checked.has(el)) return;\n\
       checked.add(el);\n\
       name(el);\n\
     });\n\
-    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach((el) => {\n\
-      const n = el.tagName.toLowerCase();\n\
-      if (n === 'a' || n === 'button' || n === 'input' || n === 'select'\n\
-          || n === 'textarea' || n === 'summary') return;\n\
-      if (el.closest(CONTROL)) return;            // the control is the tab stop\n\
-      el.tabIndex = 0;\n\
-    });\n\
+    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach(tabStop);\n\
   }\n\
 \n\
-  // A one-shot pass at load is not enough, and the way it fails is quiet: hover\n\
-  // and tap work, so the title-tip looks fine, and only the keyboard and the screen\n\
-  // reader are shut out. Measured in the budget-drs app, where every tab row\n\
-  // is written by its view's own render long after load. So watch instead. The\n\
-  // scan is one selector over `[data-title-tip]:not([tabindex])`, coalesced to at\n\
-  // most one run per 100 ms, and skipped entirely for a mutation that added no\n\
-  // element, which is most of them in a text-updating app.\n\
+  // A pass at load is not enough: a view writes its rows long after it, and then\n\
+  // hover and tap work while the keyboard and the screen reader are shut out. So\n\
+  // watch. The scan is one selector, run at most once per 100 ms and only for a\n\
+  // mutation that added an element.\n\
   // A bound `:data-title-tip` that changes, or a named element whose content\n\
-  // changes, is renamed at once: one element per record, no scan. A binding\n\
+  // changes, is renamed at once and given its tab stop: one element per record,\n\
+  // no scan. A tip whose trigger was redrawn away closes. A binding\n\
   // rewritten with the value it already had is skipped: a render rewrites\n\
   // every bound tip it holds, and the app's hidden Activity pane holds\n\
   // hundreds, so each search re-checked them all (profiled 2026-11-18).\n\
   let pending = 0;\n\
   const observer = new MutationObserver((records) => {\n\
+    if (current && !current.isConnected) close();\n\
     for (const r of records) {\n\
       if (r.type === 'attributes') {\n\
-        if (r.oldValue !== r.target.getAttribute('data-title-tip')) name(r.target);\n\
+        if (r.oldValue !== r.target.getAttribute('data-title-tip')) { name(r.target); tabStop(r.target); }\n\
       } else if (named.has(r.target)) name(r.target);\n\
     }\n\
     if (pending) return;\n\
@@ -7817,11 +7802,8 @@ return (async () => {\n\
 // definition of what a link is (the parser's), so a link written inline, as a\n\
 // reference, or as an autolink all get the same treatment.\n\
 //\n\
-// Extracted from alpineComponents/fab.js on 2026-08-06, where it had been the\n\
-// drawer's alone. It moved because the FAB is not the only surface that shows a\n\
-// guide: pages/branch.html renders the same body under the same rules, and the\n\
-// estate's branch takeover renders that page full-viewport. One renderer, three\n\
-// places it appears.\n\
+// The FAB's panel, pages/branch.html and the estate's branch takeover (which\n\
+// renders that page full-viewport) show a guide through this one renderer.\n\
 //\n\
 // Pure but for `render`, which needs a DOM parser (the browser's, or jsdom's in\n\
 // a test). No fetch, no Alpine, no `this`. Attaches to window.GuideRender.\n\
@@ -7842,21 +7824,15 @@ return (async () => {\n\
 \n\
   // How a rendered body is styled: one injected stylesheet, not utility classes.\n\
   //\n\
-  // It was utility classes, in the arbitrary-variant form (`[&_a]:text-primary`,\n\
-  // `[&_ul]:list-disc`), and half of them silently produced nothing. daisyUI\n\
-  // ships its color utilities PREBUILT in its own stylesheet, so a bare\n\
-  // `text-primary` works while `[&_a]:text-primary` has to be generated by the\n\
-  // Tailwind browser build, which has no knowledge of daisyUI's theme tokens\n\
-  // and emits no rule at all. Core utilities in the same string (`underline`,\n\
-  // `list-disc`) generated fine, so a guide rendered with bullets and\n\
-  // underlines and never once with a blue link, in the FAB since PR #295 and\n\
-  // here since the day this kit was extracted, with nothing in any console.\n\
+  // A rendered body reaches the DOM after the page's Tailwind scan, and the\n\
+  // browser build knows none of daisyUI's colours, so `[&_a]:text-primary` here\n\
+  // emits no rule and says nothing. daisyUI's variables are read at paint time,\n\
+  // so a theme swap still follows. The two sizes are one base class plus a\n\
+  // modifier, since only the type scale and the spacing differ between a\n\
+  // full-width page and the FAB's drawer.\n\
   //\n\
-  // Real CSS removes the whole class of failure: no generation step, no\n\
-  // dependency on when a class reaches the DOM relative to a scan, and the\n\
-  // daisyUI variables are read at paint time so a theme swap still follows.\n\
-  // The two sizes are one base class plus a modifier, since only the type scale\n\
-  // and the spacing differ between a full-width page and the FAB's drawer.\n\
+  // The comments inside the sheet ship with it, so each is one short line. No\n\
+  // backticks in there: it is a template literal.\n\
   const STYLE_ID = 'guide-render-style';\n\
   const CSS = `\n\
 /* exempt-all(kit): rendered Markdown can land on any page, and a utility reaching the DOM after the page's Tailwind scan, or a theme colour the browser build cannot compile, renders nothing; the reason is stated in full above */\n\
@@ -7868,7 +7844,7 @@ return (async () => {\n\
 .guide-body ol{padding-left:1.25rem;list-style:decimal}\n\
 .guide-body li{margin:.125rem 0}\n\
 .guide-body li::marker{color:color-mix(in oklab,currentColor 40%,transparent)}\n\
-/* The typography plugin jsDelivr serves draws its own li::before dot, and it reaches a guide body inside a prose one (pages/annotate.html met it first), so a list here wore two bullets */\n\
+/* the typography plugin's own dot, where this sits inside a prose body */\n\
 .guide-body ul>li::before,.guide-body ol>li::before{content:none;display:none}\n\
 .guide-body a{color:var(--color-primary);text-decoration:underline;text-underline-offset:2px;\n\
   text-decoration-color:color-mix(in oklab,var(--color-primary) 40%,transparent)}\n\
@@ -7879,65 +7855,25 @@ return (async () => {\n\
 .guide-body h2,.guide-body h3{font-size:.875rem}\n\
 .guide-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.75rem;\n\
   background:color-mix(in oklab,var(--color-base-300) 50%,transparent);padding:0 .25rem;border-radius:.25rem}\n\
-/* The text colour too: a host's .prose pre (light text for a dark ground)\n\
-   otherwise keeps its colour on this light ground, and a fenced block in a\n\
-   held edit read near-white on white (doc release 537f7a2a, 2026-12-16). */\n\
+/* the text colour too: a host's .prose pre is light text for a dark ground */\n\
 .guide-body pre{background:color-mix(in oklab,var(--color-base-300) 40%,transparent);color:var(--color-base-content);\n\
   padding:.5rem;border-radius:.25rem;overflow-x:auto;font-size:.75rem;margin:.5rem 0}\n\
 .guide-body pre code{background:transparent;padding:0}\n\
 .guide-body blockquote{border-left:2px solid var(--color-base-300);padding-left:.5rem;opacity:.8}\n\
-/* A wide table scrolls rather than widening the body. display:block is the\n\
-   one-rule way to do it and it costs something: the table no longer fills the\n\
-   width, so a narrow one hugs its content instead of stretching. Where\n\
-   kits/md-doc.js has been over this markup it has already put the table in a\n\
-   scroller of its own, which keeps width:100% and so keeps a narrow table\n\
-   stretched, so that case opts back out. One owner per table, decided by which\n\
-   one got there.\n\
-   DEFAULT PLUS EXCEPTION, not a :not() on the parent. The parent form was\n\
-   \".guide-body :not([data-md-scroll])>table\", which needs an element BETWEEN\n\
-   the body and the table, so a table at the top level of a document was the\n\
-   one shape it never matched, which is most of them. Measured 2026-09-06 at\n\
-   390px: a SNAGS.md table 398px wide in a 358px pane, the pane scrolling\n\
-   sideways, and that scroll eating the horizontal gesture meant for the strip\n\
-   the pane now sits in.\n\
-   (No backticks in here: this block lives inside a template literal.) */\n\
+/* a wide table scrolls itself; one kits/md-doc.js has boxed keeps the full width */\n\
 .guide-body table{display:block;overflow-x:auto;font-size:.75rem;border-collapse:collapse}\n\
 .guide-body [data-md-scroll]>table{display:table;overflow-x:visible}\n\
-/* Cells were never ruled. border-collapse:collapse above is the tell: it was\n\
-   set for borders that no rule ever drew, so every table in every guide body\n\
-   rendered as loose columns of text with nothing separating a header from its\n\
-   rows. Reported 2026-09-16 on a skill file's two-row table, which read as one\n\
-   run-on line. Hairlines rather than a grid: a table in prose wants to be\n\
-   readable, not boxed. */\n\
-.guide-body th,.guide-body td{padding:.25rem .5rem;text-align:left;vertical-align:top;\n\
+.guide-body th,.guide-body td{padding:.25rem .75rem .25rem .5rem;text-align:left;vertical-align:top;\n\
   border-bottom:1px solid color-mix(in oklab,var(--color-base-300) 70%,transparent)}\n\
 .guide-body thead th{font-weight:600;border-bottom-width:2px}\n\
 .guide-body tbody tr:last-child td{border-bottom:0}\n\
-/* Fenced code: the language, and the colours. kits/md-doc.js hangs the label\n\
-   and runs Prism; the palette lives here because it has to answer to the THEME.\n\
-   Prism's own stylesheet paints a fixed light background and fixed token\n\
-   colours, which is why it is deliberately not loaded: these are daisyUI's\n\
-   variables, so a highlighted block reads the same way in every theme and\n\
-   stays legible in a dark one. Five roles is the whole set worth having in\n\
-   prose; anything finer is an editor's job, not a document's. */\n\
-/* A labelled fence reserves a strip for its label rather than letting the two\n\
-   share a line of code, which is what they did: at the top right the label ran\n\
-   y4 to y14 while the code began at y11, so every line long enough to reach the\n\
-   right edge had the language sitting on it. Measured at 390px, where most\n\
-   lines are.\n\
-   AND THE STRIP IS AT THE BOTTOM, which is the corner nothing else claims. A\n\
-   host may hang its own chrome over a block's top edge, and kits/md-diff.js\n\
-   does: a change carries an index badge at the top left and its readings at the\n\
-   top right, both lifted 8px above the block, so they reach 12px past its top\n\
-   while a fence's own top is only 12px down. Measured on a change whose whole\n\
-   content is a fence: the label landed inside the readings pill, overlapping it\n\
-   by 4px vertically and across its full width, and top left was no better,\n\
-   ending exactly where the index badge began. The bottom right was clear by\n\
-   30px. A label reads as a caption there, which is what it is. */\n\
+/* md-doc.js hangs the label and runs Prism. The strip under the code is the\n\
+   label's own: a change in kits/md-diff.js has chrome on both top corners. */\n\
 .guide-body pre.md-fence{padding-bottom:1.15rem}\n\
 .guide-body pre .md-fence-lang{position:absolute;bottom:.3rem;right:.5rem;\n\
   font-size:.625rem;line-height:1;letter-spacing:.02em;text-transform:lowercase;\n\
   opacity:.5;user-select:none;pointer-events:none}\n\
+/* Prism's roles in the theme's colours: its own sheet is a fixed light one */\n\
 .guide-body pre .token.comment,.guide-body pre .token.prolog,\n\
 .guide-body pre .token.doctype,.guide-body pre .token.cdata{opacity:.6;font-style:italic}\n\
 .guide-body pre .token.string,.guide-body pre .token.attr-value,\n\
@@ -7949,14 +7885,6 @@ return (async () => {\n\
 .guide-body pre .token.function,.guide-body pre .token.class-name,\n\
 .guide-body pre .token.tag,.guide-body pre .token.property{color:var(--color-primary)}\n\
 .guide-body pre .token.punctuation,.guide-body pre .token.operator{opacity:.7}\n\
-/* The roles above were written for general-purpose code and reached none of\n\
-   MARKDOWN's token names, which is the one language a documentation surface is\n\
-   guaranteed to quote: a fence of markdown highlighted into tokens Prism\n\
-   emitted and this palette had no colour for, so it rendered as plain text\n\
-   twice over. Measured 2026-09-17 by counting tokens per fence: the markdown\n\
-   blocks carried bold, blockquote, content and punctuation, and only the last\n\
-   was coloured. Grouped by ROLE rather than by language, so the next grammar\n\
-   lands in a role that already exists. */\n\
 .guide-body pre .token.title,.guide-body pre .token.selector .token.class,\n\
 .guide-body pre .token.namespace{color:var(--color-primary);font-weight:600}\n\
 .guide-body pre .token.bold{font-weight:700}\n\
@@ -7968,24 +7896,16 @@ return (async () => {\n\
 .guide-body pre .token.code-snippet,.guide-body pre .token.code{color:var(--color-success)}\n\
 .guide-body pre .token.variable,.guide-body pre .token.parameter{color:var(--color-accent)}\n\
 .guide-body pre .token.function-name,.guide-body pre .token.builtin{color:var(--color-primary)}\n\
-.guide-body th{text-align:left;padding-right:.75rem}\n\
-.guide-body td{padding-right:.75rem}\n\
 .guide-body hr{margin:.5rem 0;border-color:var(--color-base-300)}\n\
 .guide-body img{max-width:100%}\n\
-/* A file path found in prose (stylePaths) reads as code but at the prose's own\n\
-   scale: the fixed code size would make the most-scanned tokens the smallest\n\
-   text on the screen. */\n\
+/* a path found in prose (stylePaths) keeps the prose's own scale */\n\
 .guide-body code.guide-path{font-size:.9em}\n\
 .guide-body-sm{font-size:.8125rem}\n\
 .guide-body-sm p,.guide-body-sm ul,.guide-body-sm ol{margin:.375rem 0}\n\
 .guide-body-sm ul,.guide-body-sm ol{padding-left:1rem}\n\
 .guide-body-sm code,.guide-body-sm pre,.guide-body-sm table{font-size:.6875rem}\n\
 .guide-body-sm h1,.guide-body-sm h2,.guide-body-sm h3{font-size:.8125rem}\n\
-/* A phone reads the guide at body size, not caption size: the 14px scale that\n\
-   suits a desktop card beside other panes is the whole screen in the branch\n\
-   takeover, and it read small (measured twice; 1rem still read small in the\n\
-   takeover, so the scale sits above the platform default). The drawer modifier\n\
-   stays put, since the FAB drawer is a desktop surface. */\n\
+/* on a phone this is the whole screen, so it reads at body size */\n\
 @media (max-width:640px){\n\
   .guide-body:not(.guide-body-sm){font-size:1.0625rem;line-height:1.6}\n\
   .guide-body:not(.guide-body-sm) code,.guide-body:not(.guide-body-sm) pre,\n\
@@ -8189,9 +8109,8 @@ return (async () => {\n\
   // against `knownRefs`. `preferRef` breaks a dedupe tie, which is not a detail:\n\
   // a guide names each changed file three times by convention, [new] and [main]\n\
   // and [diff], and the first two are the same file at two refs. Deduping on\n\
-  // the ADDRESS gave a strip listing index.html twice, which reads as a bug\n\
-  // and is useless as a menu. Keyed by kind and path, the ref the reader is\n\
-  // looking at wins. The PROSE keeps every link re-aimed individually, since\n\
+  // the ADDRESS would list index.html twice. Keyed by kind, repo and path, the\n\
+  // ref the reader is looking at wins. The PROSE keeps every link re-aimed individually, since\n\
   // there both refs are meaningful: the sentence around them says which is\n\
   // which.\n\
   function render(markdown, opts) {\n\
@@ -8226,7 +8145,7 @@ return (async () => {\n\
       a.setAttribute('data-title-tip', t.title);\n\
       a.setAttribute('data-render-addr', t.addr);\n\
       byAddr[t.addr] = t;\n\
-      const key = t.kind + '|' + t.path;\n\
+      const key = [t.kind, t.repo, t.path].join('|');\n\
       const held = byFile.get(key);\n\
       if (!held) { byFile.set(key, t); targets.push(t); continue; }\n\
       if (o.preferRef && held.ref !== o.preferRef && t.ref === o.preferRef) {\n\
@@ -8238,9 +8157,8 @@ return (async () => {\n\
     return { html: doc.body.innerHTML, targets, byAddr };\n\
   }\n\
 \n\
-  // marked and DOMPurify, lazily and once per page. The same URLs\n\
-  // source-peek.js, guide-render.js and chat-render.js use, so the three share\n\
-  // one cached pair. DOMPurify is not optional: see render's note.\n\
+  // marked and DOMPurify, lazily and once per page. DOMPurify is not optional:\n\
+  // see render's note.\n\
   let markedP = null;\n\
   const script = (src) => new Promise((res, rej) => {\n\
     const s = document.createElement('script');\n\

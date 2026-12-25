@@ -126210,10 +126210,8 @@ return (async () => {\n\
   };\n\
 })();\n\
 ",
-  "lib/kits/dock-split.js": " \n\
+  "lib/kits/dock-split.js": "\n\
  \n\
-\n\
-\n\
  \n\
 return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js'))\n\
   .then(() => {\n\
@@ -126979,30 +126977,16 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
 (() => {\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
   const CSS = `\n\
 /* exempt-all(kit): the drag-splitter draws inside whatever host lays out the split, with or without Tailwind, and the host owns only the grid track */\n\
 .drag-splitter{position:relative;touch-action:none;\n\
@@ -127016,16 +127000,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 .drag-splitter:hover,.drag-splitter:focus-visible{--drag-splitter-line:var(--color-primary)}\n\
 .drag-splitter:hover::before,.drag-splitter:focus-visible::before{border-color:var(--color-primary)}\n\
 .drag-splitter:focus-visible{outline:none}\n\
-/* The grip. A hairline is not something a finger believes it can take hold of,\n\
-   so the line carries a pill at its middle: small, rounded, and the only part\n\
-   that looks like a physical control. It grows while dragging.\n\
-   base-100 fill so the line does not show through it, and a shadow so it sits ON\n\
-   the rule rather than reading as a thickening OF it. Its border is base-content\n\
-   at 22% rather than the line's own base-300, and that is not a preference: a 1px\n\
-   base-300 capsule on a base-300 rule is invisible, and the handle is the whole\n\
-   reason the rule is allowed to be 1px. The first port of this kit used\n\
-   var(--drag-splitter-line) for the border and lost the grip at rest, which is the one\n\
-   defect a screenshot of a mid-drag state cannot show. */\n\
 .drag-splitter::before{content:\"\";flex:none;border-radius:999px;\n\
   background:var(--color-base-100);\n\
   border:1px solid color-mix(in srgb,var(--color-base-content) 22%,transparent);\n\
@@ -127033,8 +127007,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
   transition:border-color .12s,background-color .12s,width .12s,height .12s}\n\
 .drag-splitter.is-col::before{width:8px;height:40px}\n\
 .drag-splitter.is-row::before{height:8px;width:40px}\n\
-/* The hit area, which is the difference between a control and a target you\n\
-   miss. Bigger than the track in the axis that matters, and invisible. */\n\
 .drag-splitter::after{content:\"\";position:absolute;top:0;left:0;right:0;bottom:0}\n\
 .drag-splitter.is-col::after{left:-15px;right:-15px}\n\
 .drag-splitter.is-row::after{top:-15px;bottom:-15px}\n\
@@ -127042,9 +127014,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 .drag-splitter.is-dragging::before{background:var(--color-primary);border-color:var(--color-primary)}\n\
 .drag-splitter.is-col.is-dragging::before{width:8px;height:60px}\n\
 .drag-splitter.is-row.is-dragging::before{height:8px;width:60px}\n\
-/* The readout floats out of the track over the panes, which is why the handle\n\
-   raises its z-index while dragging. A pill with a lifted shadow, matching the\n\
-   grip it belongs to, rather than a plain rounded box. */\n\
 .drag-splitter-readout{position:absolute;pointer-events:none;white-space:nowrap;\n\
   font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;\n\
   padding:2px 7px;border-radius:999px;\n\
@@ -127054,16 +127023,6 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 .drag-splitter.is-dragging .drag-splitter-readout{opacity:1}\n\
 .drag-splitter.is-col .drag-splitter-readout{left:50%;transform:translateX(-50%);top:calc(50% - 96px)}\n\
 .drag-splitter.is-row .drag-splitter-readout{top:50%;transform:translateY(-50%);left:calc(50% - 108px)}\n\
-/* Centred on the line is the default. The after option remains for a caller\n\
-   whose own frame cannot let the readout straddle its edge; swipe-deck no longer\n\
-   needs it because its drag-splitter is a sibling of the clipping overlay. (No backticks\n\
-   in here: this comment lives INSIDE a template literal, and a stray pair ends\n\
-   the string and turns the rest of the stylesheet into JavaScript.) */\n\
-.drag-splitter.is-col .drag-splitter-readout.at-after{left:10px;transform:none}\n\
-.drag-splitter.is-row .drag-splitter-readout.at-after{top:10px;transform:none;left:calc(50% - 108px)}\n\
-/* Document-wide while a drag is live: the pointer routinely leaves the track,\n\
-   and without these it flickers back to a text caret and starts selecting the\n\
-   page it is dragging over. */\n\
 html.drag-splitter-dragging *{user-select:none !important;-webkit-user-select:none !important}\n\
 html.drag-splitter-dragging-col *{cursor:col-resize !important}\n\
 html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
@@ -127078,11 +127037,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     document.head.appendChild(el);\n\
     styled = true;\n\
   }\n\
-\n\
-\n\
-\n\
-\n\
-  const LEGACY = 'dk-split';\n\
 \n\
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));\n\
 \n\
@@ -127110,7 +127064,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const from = o.from === 'start' ? 'start' : 'end';\n\
     const read = () => clamp(Number(o.value ? o.value() : 50) || 0, minOf(), maxOf());\n\
 \n\
-    handle.classList.add('drag-splitter', LEGACY, vert ? 'is-col' : 'is-row');\n\
+    handle.classList.add('drag-splitter', vert ? 'is-col' : 'is-row');\n\
 \n\
 \n\
     const was = ['role', 'tabindex', 'aria-orientation', 'aria-label', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax']\n\
@@ -127121,7 +127075,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     if (o.label && !handle.getAttribute('aria-label')) handle.setAttribute('aria-label', o.label);\n\
 \n\
     const readout = document.createElement('span');\n\
-    readout.className = 'drag-splitter-readout' + (o.readout === 'after' ? ' at-after' : '');\n\
+    readout.className = 'drag-splitter-readout';\n\
     handle.appendChild(readout);\n\
 \n\
  \n\
@@ -127160,7 +127114,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       try { handle.setPointerCapture(ev.pointerId); } catch {}\n\
       ev.preventDefault();\n\
       handle.classList.add('is-dragging');\n\
-      document.documentElement.classList.add('drag-splitter-dragging', 'dk-dragging', vert ? 'drag-splitter-dragging-col' : 'drag-splitter-dragging-row');\n\
+      document.documentElement.classList.add('drag-splitter-dragging', vert ? 'drag-splitter-dragging-col' : 'drag-splitter-dragging-row');\n\
       let last = read();\n\
       const move = (e) => {\n\
         const r = o.bounds ? o.bounds() : document.documentElement.getBoundingClientRect();\n\
@@ -127177,7 +127131,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         window.removeEventListener('pointerup', up);\n\
         window.removeEventListener('pointercancel', up);\n\
         handle.classList.remove('is-dragging');\n\
-        document.documentElement.classList.remove('drag-splitter-dragging', 'dk-dragging', 'drag-splitter-dragging-col', 'drag-splitter-dragging-row');\n\
+        document.documentElement.classList.remove('drag-splitter-dragging', 'drag-splitter-dragging-col', 'drag-splitter-dragging-row');\n\
         o.onCommit?.(last);\n\
       };\n\
       window.addEventListener('pointermove', move);\n\
@@ -127185,7 +127139,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       window.addEventListener('pointercancel', up);\n\
     }\n\
 \n\
-\n\
+ \n\
 \n\
  \n\
     function onKeyDown(ev) {\n\
@@ -127223,7 +127177,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         handle.removeEventListener('touchmove', swallow);\n\
         readout.remove();\n\
         for (const [name, v] of was) v == null ? handle.removeAttribute(name) : handle.setAttribute(name, v);\n\
-        handle.classList.remove('drag-splitter', LEGACY, 'is-col', 'is-row', 'is-dragging');\n\
+        handle.classList.remove('drag-splitter', 'is-col', 'is-row', 'is-dragging');\n\
       },\n\
     };\n\
   }\n\
@@ -143165,9 +143119,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
@@ -143192,19 +143143,13 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
 \n\
 \n\
  \n\
 \n\
 \n\
-\n\
+ \n\
   const STYLE_ID = 'guide-render-style';\n\
   const CSS = `\n\
 /* exempt-all(kit): rendered Markdown can land on any page, and a utility reaching the DOM after the page's Tailwind scan, or a theme colour the browser build cannot compile, renders nothing; the reason is stated in full above */\n\
@@ -143216,7 +143161,7 @@ window.FabTraffic = {\n\
 .guide-body ol{padding-left:1.25rem;list-style:decimal}\n\
 .guide-body li{margin:.125rem 0}\n\
 .guide-body li::marker{color:color-mix(in oklab,currentColor 40%,transparent)}\n\
-/* The typography plugin jsDelivr serves draws its own li::before dot, and it reaches a guide body inside a prose one (pages/annotate.html met it first), so a list here wore two bullets */\n\
+/* the typography plugin's own dot, where this sits inside a prose body */\n\
 .guide-body ul>li::before,.guide-body ol>li::before{content:none;display:none}\n\
 .guide-body a{color:var(--color-primary);text-decoration:underline;text-underline-offset:2px;\n\
   text-decoration-color:color-mix(in oklab,var(--color-primary) 40%,transparent)}\n\
@@ -143227,65 +143172,25 @@ window.FabTraffic = {\n\
 .guide-body h2,.guide-body h3{font-size:.875rem}\n\
 .guide-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.75rem;\n\
   background:color-mix(in oklab,var(--color-base-300) 50%,transparent);padding:0 .25rem;border-radius:.25rem}\n\
-/* The text colour too: a host's .prose pre (light text for a dark ground)\n\
-   otherwise keeps its colour on this light ground, and a fenced block in a\n\
-   held edit read near-white on white (doc release 537f7a2a, 2026-12-16). */\n\
+/* the text colour too: a host's .prose pre is light text for a dark ground */\n\
 .guide-body pre{background:color-mix(in oklab,var(--color-base-300) 40%,transparent);color:var(--color-base-content);\n\
   padding:.5rem;border-radius:.25rem;overflow-x:auto;font-size:.75rem;margin:.5rem 0}\n\
 .guide-body pre code{background:transparent;padding:0}\n\
 .guide-body blockquote{border-left:2px solid var(--color-base-300);padding-left:.5rem;opacity:.8}\n\
-/* A wide table scrolls rather than widening the body. display:block is the\n\
-   one-rule way to do it and it costs something: the table no longer fills the\n\
-   width, so a narrow one hugs its content instead of stretching. Where\n\
-   kits/md-doc.js has been over this markup it has already put the table in a\n\
-   scroller of its own, which keeps width:100% and so keeps a narrow table\n\
-   stretched, so that case opts back out. One owner per table, decided by which\n\
-   one got there.\n\
-   DEFAULT PLUS EXCEPTION, not a :not() on the parent. The parent form was\n\
-   \".guide-body :not([data-md-scroll])>table\", which needs an element BETWEEN\n\
-   the body and the table, so a table at the top level of a document was the\n\
-   one shape it never matched, which is most of them. Measured 2026-09-06 at\n\
-   390px: a SNAGS.md table 398px wide in a 358px pane, the pane scrolling\n\
-   sideways, and that scroll eating the horizontal gesture meant for the strip\n\
-   the pane now sits in.\n\
-   (No backticks in here: this block lives inside a template literal.) */\n\
+/* a wide table scrolls itself; one kits/md-doc.js has boxed keeps the full width */\n\
 .guide-body table{display:block;overflow-x:auto;font-size:.75rem;border-collapse:collapse}\n\
 .guide-body [data-md-scroll]>table{display:table;overflow-x:visible}\n\
-/* Cells were never ruled. border-collapse:collapse above is the tell: it was\n\
-   set for borders that no rule ever drew, so every table in every guide body\n\
-   rendered as loose columns of text with nothing separating a header from its\n\
-   rows. Reported 2026-09-16 on a skill file's two-row table, which read as one\n\
-   run-on line. Hairlines rather than a grid: a table in prose wants to be\n\
-   readable, not boxed. */\n\
-.guide-body th,.guide-body td{padding:.25rem .5rem;text-align:left;vertical-align:top;\n\
+.guide-body th,.guide-body td{padding:.25rem .75rem .25rem .5rem;text-align:left;vertical-align:top;\n\
   border-bottom:1px solid color-mix(in oklab,var(--color-base-300) 70%,transparent)}\n\
 .guide-body thead th{font-weight:600;border-bottom-width:2px}\n\
 .guide-body tbody tr:last-child td{border-bottom:0}\n\
-/* Fenced code: the language, and the colours. kits/md-doc.js hangs the label\n\
-   and runs Prism; the palette lives here because it has to answer to the THEME.\n\
-   Prism's own stylesheet paints a fixed light background and fixed token\n\
-   colours, which is why it is deliberately not loaded: these are daisyUI's\n\
-   variables, so a highlighted block reads the same way in every theme and\n\
-   stays legible in a dark one. Five roles is the whole set worth having in\n\
-   prose; anything finer is an editor's job, not a document's. */\n\
-/* A labelled fence reserves a strip for its label rather than letting the two\n\
-   share a line of code, which is what they did: at the top right the label ran\n\
-   y4 to y14 while the code began at y11, so every line long enough to reach the\n\
-   right edge had the language sitting on it. Measured at 390px, where most\n\
-   lines are.\n\
-   AND THE STRIP IS AT THE BOTTOM, which is the corner nothing else claims. A\n\
-   host may hang its own chrome over a block's top edge, and kits/md-diff.js\n\
-   does: a change carries an index badge at the top left and its readings at the\n\
-   top right, both lifted 8px above the block, so they reach 12px past its top\n\
-   while a fence's own top is only 12px down. Measured on a change whose whole\n\
-   content is a fence: the label landed inside the readings pill, overlapping it\n\
-   by 4px vertically and across its full width, and top left was no better,\n\
-   ending exactly where the index badge began. The bottom right was clear by\n\
-   30px. A label reads as a caption there, which is what it is. */\n\
+/* md-doc.js hangs the label and runs Prism. The strip under the code is the\n\
+   label's own: a change in kits/md-diff.js has chrome on both top corners. */\n\
 .guide-body pre.md-fence{padding-bottom:1.15rem}\n\
 .guide-body pre .md-fence-lang{position:absolute;bottom:.3rem;right:.5rem;\n\
   font-size:.625rem;line-height:1;letter-spacing:.02em;text-transform:lowercase;\n\
   opacity:.5;user-select:none;pointer-events:none}\n\
+/* Prism's roles in the theme's colours: its own sheet is a fixed light one */\n\
 .guide-body pre .token.comment,.guide-body pre .token.prolog,\n\
 .guide-body pre .token.doctype,.guide-body pre .token.cdata{opacity:.6;font-style:italic}\n\
 .guide-body pre .token.string,.guide-body pre .token.attr-value,\n\
@@ -143297,14 +143202,6 @@ window.FabTraffic = {\n\
 .guide-body pre .token.function,.guide-body pre .token.class-name,\n\
 .guide-body pre .token.tag,.guide-body pre .token.property{color:var(--color-primary)}\n\
 .guide-body pre .token.punctuation,.guide-body pre .token.operator{opacity:.7}\n\
-/* The roles above were written for general-purpose code and reached none of\n\
-   MARKDOWN's token names, which is the one language a documentation surface is\n\
-   guaranteed to quote: a fence of markdown highlighted into tokens Prism\n\
-   emitted and this palette had no colour for, so it rendered as plain text\n\
-   twice over. Measured 2026-09-17 by counting tokens per fence: the markdown\n\
-   blocks carried bold, blockquote, content and punctuation, and only the last\n\
-   was coloured. Grouped by ROLE rather than by language, so the next grammar\n\
-   lands in a role that already exists. */\n\
 .guide-body pre .token.title,.guide-body pre .token.selector .token.class,\n\
 .guide-body pre .token.namespace{color:var(--color-primary);font-weight:600}\n\
 .guide-body pre .token.bold{font-weight:700}\n\
@@ -143316,24 +143213,16 @@ window.FabTraffic = {\n\
 .guide-body pre .token.code-snippet,.guide-body pre .token.code{color:var(--color-success)}\n\
 .guide-body pre .token.variable,.guide-body pre .token.parameter{color:var(--color-accent)}\n\
 .guide-body pre .token.function-name,.guide-body pre .token.builtin{color:var(--color-primary)}\n\
-.guide-body th{text-align:left;padding-right:.75rem}\n\
-.guide-body td{padding-right:.75rem}\n\
 .guide-body hr{margin:.5rem 0;border-color:var(--color-base-300)}\n\
 .guide-body img{max-width:100%}\n\
-/* A file path found in prose (stylePaths) reads as code but at the prose's own\n\
-   scale: the fixed code size would make the most-scanned tokens the smallest\n\
-   text on the screen. */\n\
+/* a path found in prose (stylePaths) keeps the prose's own scale */\n\
 .guide-body code.guide-path{font-size:.9em}\n\
 .guide-body-sm{font-size:.8125rem}\n\
 .guide-body-sm p,.guide-body-sm ul,.guide-body-sm ol{margin:.375rem 0}\n\
 .guide-body-sm ul,.guide-body-sm ol{padding-left:1rem}\n\
 .guide-body-sm code,.guide-body-sm pre,.guide-body-sm table{font-size:.6875rem}\n\
 .guide-body-sm h1,.guide-body-sm h2,.guide-body-sm h3{font-size:.8125rem}\n\
-/* A phone reads the guide at body size, not caption size: the 14px scale that\n\
-   suits a desktop card beside other panes is the whole screen in the branch\n\
-   takeover, and it read small (measured twice; 1rem still read small in the\n\
-   takeover, so the scale sits above the platform default). The drawer modifier\n\
-   stays put, since the FAB drawer is a desktop surface. */\n\
+/* on a phone this is the whole screen, so it reads at body size */\n\
 @media (max-width:640px){\n\
   .guide-body:not(.guide-body-sm){font-size:1.0625rem;line-height:1.6}\n\
   .guide-body:not(.guide-body-sm) code,.guide-body:not(.guide-body-sm) pre,\n\
@@ -143537,7 +143426,6 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
 \n\
 \n\
@@ -143574,7 +143462,7 @@ window.FabTraffic = {\n\
       a.setAttribute('data-title-tip', t.title);\n\
       a.setAttribute('data-render-addr', t.addr);\n\
       byAddr[t.addr] = t;\n\
-      const key = t.kind + '|' + t.path;\n\
+      const key = [t.kind, t.repo, t.path].join('|');\n\
       const held = byFile.get(key);\n\
       if (!held) { byFile.set(key, t); targets.push(t); continue; }\n\
       if (o.preferRef && held.ref !== o.preferRef && t.ref === o.preferRef) {\n\
@@ -143588,7 +143476,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
- \n\
   let markedP = null;\n\
   const script = (src) => new Promise((res, rej) => {\n\
     const s = document.createElement('script');\n\
@@ -144245,16 +144132,12 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
  \n\
  \n\
- \n\
 \n\
+ \n\
  \n\
 \n\
  \n\
@@ -144313,19 +144196,9 @@ window.FabTraffic = {\n\
 \n\
 (() => {\n\
   const DIR = 'inquiries';\n\
-  const OLD_DIR = 'tracker/inquiries';\n\
-  const missing = (e) => /404|Not Found/.test(String(e?.message || e));\n\
 \n\
- \n\
- \n\
-  async function list(gh, opt) {\n\
-    try { return { dir: DIR, entries: await gh.ls(DIR, opt) }; }\n\
-    catch (e) { if (!missing(e)) throw e; return { dir: OLD_DIR, entries: await gh.ls(OLD_DIR, opt) }; }\n\
-  }\n\
-  async function get(gh, id, opt) {\n\
-    try { const path = DIR + '/' + id + '.md'; return { path, text: (await gh.get(path, opt)).text }; }\n\
-    catch (e) { if (!missing(e)) throw e; const path = OLD_DIR + '/' + id + '.md'; return { path, text: (await gh.get(path, opt)).text }; }\n\
-  }\n\
+  const list = async (gh, opt) => ({ dir: DIR, entries: await gh.ls(DIR, opt) });\n\
+  async function get(gh, id, opt) { const path = DIR + '/' + id + '.md'; return { path, text: (await gh.get(path, opt)).text }; }\n\
 \n\
 \n\
 \n\
@@ -144347,7 +144220,7 @@ window.FabTraffic = {\n\
     if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
     const K = window.KeptFiles, key = gh.repo, st = store || window.UserCalls?.shaStore?.(STORE_DB) || null;\n\
 \n\
-    const records = async (dir, entries, text) => {\n\
+    const records = async (entries, text) => {\n\
       const files = (entries || []).filter((e) => e.type === 'blob' && /\\.md$/.test(e.path));\n\
       let have = new Map();\n\
       try { if (st) have = await st.getMany(files.map((f) => f.sha)); } catch {}\n\
@@ -144365,28 +144238,29 @@ window.FabTraffic = {\n\
         try { if (st && fetched.length) await st.putMany(fetched); } catch {}\n\
         try { if (st) await st.keep(new Set(files.map((f) => f.sha))); } catch {}\n\
       }\n\
-      return { dir, records: got, unread, rev: [...files.map((f) => f.path + f.sha), ...unread.map((u) => u.id)].join() };\n\
+      return { dir: DIR, records: got, unread, rev: [...files.map((f) => f.path + f.sha), ...unread.map((u) => u.id)].join() };\n\
     };\n\
     const read = async () => {\n\
-      let dir = DIR, tree = await K.tree(gh, dir);\n\
-      if (!tree.entries) { dir = OLD_DIR; tree = await K.tree(gh, dir); }\n\
+      const tree = await K.tree(gh, DIR);\n\
       if (!tree.entries) throw Object.assign(new Error('GitHub Error 404: ' + gh.repo + ' holds no ' + DIR), { status: 404 });\n\
-      const got = await records(dir, tree.entries, (sha) => K.text(gh, sha));\n\
-      if (dir === DIR) K.keepTree(gh, dir, tree);\n\
+      const got = await records(tree.entries, (sha) => K.text(gh, sha));\n\
+      K.keepTree(gh, DIR, tree);\n\
       return got;\n\
     };\n\
     if (fresh || !all.has(key)) {\n\
  \n\
  \n\
 \n\
+\n\
       let p = null;\n\
       p = (async () => {\n\
-        try { return await K.whole(gh, [DIR], read); } catch (e) { if (all.get(key) === p) all.delete(key); throw e; }\n\
+        let got = null;\n\
+        try { return got = await K.whole(gh, [DIR], read); } finally { if (!got || got.unread.length) if (all.get(key) === p) all.delete(key); }\n\
       })();\n\
       all.set(key, p);\n\
     }\n\
     const now = all.get(key);\n\
-    return kept ? K.first(now, async () => { const was = await K.lastTree(gh, DIR); return was && [await records(DIR, was.entries), was.at]; }, kept) : now;\n\
+    return kept ? K.first(now, async () => { const was = await K.lastTree(gh, DIR); return was && [await records(was.entries), was.at]; }, kept) : now;\n\
   }\n\
   const STATUS = ['seed', 'draft', 'open', 'closed', 'dropped'];\n\
 \n\
@@ -144496,14 +144370,14 @@ window.FabTraffic = {\n\
     const out = [];\n\
     for (const line of String(body || '').split('\\n')) {\n\
       if (/^(?:[-*]|\\d+\\.)\\s+/.test(line)) out.push([line]);\n\
-      else if (out.length && (line.trim() === '' || /^\\s/.test(line))) out.at(-1).push(line);\n\
-      else if (out.length && line.trim()) out.at(-1).push(line);\n\
+      else if (out.length) out.at(-1).push(line);\n\
     }\n\
     return out.map((ls) => { while (ls.length && !ls.at(-1).trim()) ls.pop(); return ls; });\n\
   };\n\
   const head = (line) => String(line).replace(/^(?:[-*]|\\d+\\.)\\s+/, '');\n\
   const DATE = /\\d{4}-\\d{2}-\\d{2}/;\n\
   const TIME = /\\b(\\d{1,2}:\\d{2})Z\\b/;\n\
+  const hhmm = (t) => (t ? t.padStart(5, '0') : '');\n\
 \n\
 \n\
 \n\
@@ -144759,7 +144633,7 @@ window.FabTraffic = {\n\
       if (!by.includes(id)) by.push(id);\n\
     }\n\
     const all = lines.join('\\n');\n\
-    return { qs: Object.keys(answers).map(Number), who, note, by, date: d ? d[1] : '', time: d?.[2] || '',\n\
+    return { qs: Object.keys(answers).map(Number), who, note, by, date: d ? d[1] : '', time: hhmm(d?.[2]),\n\
              intro: general.join('\\n\\n'), body, parts, general, answers, sessions: sessionRefs(all), text: all };\n\
   }\n\
 \n\
@@ -144853,12 +144727,14 @@ window.FabTraffic = {\n\
   function logEntry(lines, labels) {\n\
     const t = joined(lines);\n\
     const m = /^(\\d{4}-\\d{2}-\\d{2})(?:[ T,]+(\\d{1,2}:\\d{2})Z?)?\\s*:?\\s*(.*)$/s.exec(t);\n\
-    const date = m ? m[1] : '', time = m?.[2] || '', body = m ? m[3] : t;\n\
+    const date = m ? m[1] : '', time = hhmm(m?.[2]), body = m ? m[3] : t;\n\
     const nx = /\\bNext:\\s*(.*)$/s.exec(body);\n\
     const next = nx ? nx[1].trim() : '';\n\
     return { date, time, text: nx ? body.slice(0, nx.index).trim() : body, next, same: /^(?:unchanged|as above|the same)\\b/i.test(next),\n\
              actors: next ? actors(next, labels) : [], sessions: sessionRefs(body), prs: prRefs(body), qs: questionRefs(body) };\n\
   }\n\
+\n\
+  const lastNext = (log) => log.findLastIndex((e) => e.next && !e.same);\n\
 \n\
  \n\
   function read(text, o = {}) {\n\
@@ -144886,7 +144762,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
       const pending = calls.length > 0 && /(?:^|[\\s(:;.,*])open(?=[\\s,.;:)*]|$)/i.test(plain(body)) && !/\\b(?:closed|answered|superseded|replaced)\\b/i.test(body);\n\
-      return { date: d ? d[0] : '', time: (TIME.exec(body) || [])[1] || '', text: body, qs: questionRefs(body), calls, pending, sessions: sessionRefs(body) };\n\
+      return { date: d ? d[0] : '', time: hhmm(TIME.exec(body)?.[1]), text: body, qs: questionRefs(body), calls, pending, sessions: sessionRefs(body) };\n\
     });\n\
     const landing = blocks(s.Landing).map((ls) => {\n\
       const body = joined(ls);\n\
@@ -144899,8 +144775,7 @@ window.FabTraffic = {\n\
       return { id, label: m ? plain(m[1]) : '', href: m ? m[2] : '', note: body.replace(/^\\[[^\\]]*\\]\\([^)]*\\)\\s*:?\\s*/, '') };\n\
     });\n\
     const log = blocks(s['Progress log']).map((ls) => logEntry(ls, o.programs || []));\n\
-    let next = null;\n\
-    for (let i = log.length - 1; i >= 0 && !next; i--) if (log[i].next && !log[i].same) next = { ...log[i], at: i, last: log.at(-1)?.date || log[i].date };\n\
+    const at = lastNext(log), next = at < 0 ? null : { ...log[at], at, last: log.at(-1).date || log[at].date };\n\
     const standing = pick(/^Where things stand/);\n\
     return {\n\
       front: k, id: k.id || '', title: k.title || k.id || '', status: k.status || '', goal, intro,\n\
@@ -145052,19 +144927,16 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
+ \n\
 \n\
- \n\
- \n\
+\n\
  \n\
   function thread(name, text, dir = DIR) {\n\
     const r = parse(name, text, dir);\n\
     if (!r || r.status !== 'open') return null;\n\
-    const log = items(sections(text)['Progress log']).at(-1);\n\
-    const entry = log ? log.join(' ') : '';\n\
-    const m = /^(\\d{4}-\\d{2}-\\d{2})(?:[ T](\\d{2}:\\d{2})Z?)?/.exec(entry);\n\
-    const at = m ? m[1] + 'T' + (m[2] || '00:00') + ':00Z' : '';\n\
-    const n = entry.lastIndexOf('Next:');\n\
-    return { id: r.id, title: r.title, program: r.program, at, next: n < 0 ? '' : plain(entry.slice(n + 5).trim()) };\n\
+    const log = blocks(sections(text)['Progress log']).map((ls) => logEntry(ls, [])), last = log.at(-1);\n\
+    return { id: r.id, title: r.title, program: r.program,\n\
+             at: last?.date ? last.date + 'T' + (last.time || '00:00') + ':00Z' : '', next: plain(log[lastNext(log)]?.next).replace(/\\s+/g, ' ') };\n\
   }\n\
 \n\
  \n\
@@ -145095,7 +144967,7 @@ window.FabTraffic = {\n\
       };\n\
     }).sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
   }\n\
-  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, OLD_DIR, list, get, readAll, STATUS, QSTATE, front, sections, parse, order, byAction, acted, statusRank, subject, siblingId, callIds,\n\
+  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, QSTATE, front, sections, parse, order, byAction, acted, statusRank, subject, siblingId, callIds,\n\
     read, addressed, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
 })();\n\
 ",
@@ -191870,7 +191742,7 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
  \n\
@@ -191965,57 +191837,43 @@ ${body.outerHTML}\n\
   const dead = (ctl) => !!ctl && (ctl.disabled || ctl.getAttribute('aria-disabled') === 'true'\n\
     || (ctl.tagName === 'LABEL' && !!ctl.control && ctl.control.disabled));\n\
 \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
   const CSS = `\n\
 /* exempt-all(kit): the focus ring and the panel draw on any page that loads the kit, including baked pages whose pruned Tailwind never saw these classes */\n\
-/* The keyboard's focus ring is the trigger's only mark. The :not() skips a\n\
-   bound title-tip whose expression resolved to '', which keeps the attribute\n\
-   and opens nothing. */\n\
 [data-title-tip]:not([data-title-tip=\"\"]):focus-visible{outline:2px solid var(--color-primary,#4f8ef7);\n\
   outline-offset:2px}\n\
-/* Text decoration stays off a control that carries a title-tip, and off anything in it. */\n\
 :is(${CONTROL})[data-title-tip],:is(${CONTROL}) [data-title-tip]{text-decoration:none}\n\
-\n\
-/* The top of the stack: the launcher and its menu sit at 2147482900 and the\n\
-   notes card at 2147482600, and a title-tip under them opened unseen. */\n\
 #wt-title-tip{position:fixed;z-index:2147483647;max-width:34ch;\n\
-  /* Uninterceptable where the pointer can hover: nothing in a title-tip is tapped,\n\
-     and the box must never sit between the pointer and the control. */\n\
   pointer-events:none;\n\
-  /* And it never scrolls. A box that scrolls takes the pointer, and a box that\n\
-     takes the pointer is a panel-tip; see the header. */\n\
   max-height:calc(${LINES} * 1.45em + 14px);overflow:hidden;\n\
   padding:7px 10px;border-radius:7px;\n\
   font-size:12px;line-height:1.45;font-weight:400;text-align:left;\n\
   text-transform:none;letter-spacing:normal;\n\
-  /* pre-line, not normal: a caller that wrote a blank line between two\n\
-     parts of a title-tip (who left a comment, then what the cell stores) meant\n\
-     the break. Runs of spaces still collapse and the text still wraps. */\n\
   white-space:pre-line;\n\
-  /* A hash, a path or a URL has no break point, and the box clips rather than\n\
-     scrolls, so an unbroken run longer than 34ch lost its tail. */\n\
   overflow-wrap:anywhere;\n\
   background:var(--color-base-100,#fff);color:var(--color-base-content,#1c1e21);\n\
   border:1px solid var(--color-base-300,#d9dee3);\n\
   box-shadow:0 6px 20px -6px rgb(0 0 0/.28),0 2px 5px -2px rgb(0 0 0/.16);\n\
   opacity:0;transition:opacity 90ms ease}\n\
 #wt-title-tip[data-open]{opacity:1}\n\
-/* On a screen with no hover the open title-tip takes its own tap and closes on it,\n\
-   so dismissing never depends on finding a tap-safe spot around it. */\n\
 @media (hover:none){#wt-title-tip[data-open]{pointer-events:auto}}\n\
-/* The plain look: the browser's own tooltip, redrawn so it survives a\n\
-   screenshot and keeps the theme. For a few words. */\n\
 #wt-title-tip[data-look=\"plain\"]{border-radius:2px;box-shadow:none;padding:2px 6px;\n\
   font-size:11px;line-height:1.35;\n\
   border-color:color-mix(in srgb,var(--color-base-content,#1c1e21) 35%,transparent)}\n\
-/* The lead line sits on its own row above the title-tip; a title-tip with none is\n\
-   unchanged, since the element is not created at all. */\n\
 #wt-title-tip .wt-title-tip-lead{display:block;font-weight:600}\n\
-/* A pill lead sits in the line, and the text runs on after it. */\n\
 #wt-title-tip .wt-title-tip-lead[data-pill]{display:inline-flex;align-items:center;gap:3px;margin-right:6px;vertical-align:1px;\n\
   padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);line-height:1.5}\n\
-/* A repository's mark, in the line before the path it owns. */\n\
 #wt-title-tip .wt-title-tip-repo{display:inline-flex;font-size:14px;margin-right:5px;vertical-align:-2px}\n\
-/* Pills in place of the text: one row, wrapping, each the lead's pill look. */\n\
 #wt-title-tip .wt-title-tip-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}\n\
 #wt-title-tip .wt-title-tip-pills>span{padding:0 6px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);\n\
   line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}\n\
@@ -192174,9 +192032,10 @@ ${body.outerHTML}\n\
     px = e.clientX; py = e.clientY;\n\
     if (!FINE()) return;\n\
     const el = trigger(e.target);\n\
-    if (!el || el === current) return;\n\
+    if (!el) return;\n\
     clearTimeout(openT);\n\
-    openT = setTimeout(() => open(el), OPEN_MS);\n\
+    if (el === current) clearTimeout(closeT);\n\
+    else openT = setTimeout(() => open(el), OPEN_MS);\n\
   });\n\
 \n\
   document.addEventListener('pointerout', (e) => {\n\
@@ -192192,12 +192051,12 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
+  let swallowed = false;\n\
   document.addEventListener('pointerdown', (e) => {\n\
  \n\
  \n\
-    if (panel && current && panel.contains(e.target)) {\n\
-      close(); e.preventDefault(); e.stopPropagation(); return;\n\
-    }\n\
+    swallowed = !!(panel && current && panel.contains(e.target));\n\
+    if (swallowed) { close(); e.preventDefault(); e.stopPropagation(); return; }\n\
     const el = trigger(e.target);\n\
 \n\
  \n\
@@ -192214,9 +192073,10 @@ ${body.outerHTML}\n\
     if (current) close();\n\
   }, true);\n\
 \n\
-\n\
+ \n\
   document.addEventListener('click', (e) => {\n\
-    if (panel && panel.contains(e.target)) { e.preventDefault(); e.stopPropagation(); }\n\
+    if (swallowed || (panel && panel.contains(e.target))) { e.preventDefault(); e.stopPropagation(); }\n\
+    swallowed = false;\n\
   }, true);\n\
 \n\
 \n\
@@ -192236,7 +192096,7 @@ ${body.outerHTML}\n\
     if (trigger(e.target) === current && current) close();\n\
   });\n\
 \n\
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) close(); });\n\
+  document.addEventListener('keydown', (e) => { swallowed = false; if (e.key === 'Escape' && current) close(); });\n\
 \n\
 \n\
  \n\
@@ -192293,38 +192153,35 @@ ${body.outerHTML}\n\
  \n\
  \n\
   const checked = new WeakSet();\n\
+  function tabStop(el) {\n\
+    if (!text(el) || el.hasAttribute('tabindex') || /^(?:a|button|input|select|textarea|summary)$/i.test(el.tagName)) return;\n\
+    if (!el.closest(CONTROL)) el.tabIndex = 0;\n\
+  }\n\
   function refresh(root = document) {\n\
     root.querySelectorAll('[data-title-tip]').forEach((el) => {\n\
       if (checked.has(el)) return;\n\
       checked.add(el);\n\
       name(el);\n\
     });\n\
-    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach((el) => {\n\
-      const n = el.tagName.toLowerCase();\n\
-      if (n === 'a' || n === 'button' || n === 'input' || n === 'select'\n\
-          || n === 'textarea' || n === 'summary') return;\n\
-      if (el.closest(CONTROL)) return;\n\
-      el.tabIndex = 0;\n\
-    });\n\
+    root.querySelectorAll('[data-title-tip]:not([data-title-tip=\"\"]):not([tabindex])').forEach(tabStop);\n\
   }\n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
  \n\
   let pending = 0;\n\
   const observer = new MutationObserver((records) => {\n\
+    if (current && !current.isConnected) close();\n\
     for (const r of records) {\n\
       if (r.type === 'attributes') {\n\
-        if (r.oldValue !== r.target.getAttribute('data-title-tip')) name(r.target);\n\
+        if (r.oldValue !== r.target.getAttribute('data-title-tip')) { name(r.target); tabStop(r.target); }\n\
       } else if (named.has(r.target)) name(r.target);\n\
     }\n\
     if (pending) return;\n\
