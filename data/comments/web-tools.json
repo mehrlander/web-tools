@@ -14013,6 +14013,15 @@
 "are read with a token on main, once per page load, since a link chip needs",
 "the other diagram's rows.",
 "",
+"A diagram may name a `series`, a JSON file of drawn diagrams",
+"(kits/diagram-series.js). Its tab then opens on the series: its steps, over a",
+"panel of the selected step's diagram, whose part is held in the sub-address.",
+"A control beside the title opens the form below, as an address that names one",
+"of its boxes does.",
+"",
+"`?data=<branch>` reads the registry at that branch instead of main, to look",
+"at a change to a diagram's files before it merges.",
+"",
 "Top to bottom: the compact form, one screen tall; a strip of cards, one per",
 "box, that swipes and opens full screen (kits/linked-swiper.js over",
 "kits/swipe-deck.js); the full drawing. A wider pane stands the strip beside",
@@ -14035,6 +14044,8 @@
 
 ["comment","A diagram whose rows do not load carries its own error, so the others draw.",[],[]],
 
+["comment","A series that does not load leaves the lanes, and says why.",[],[]],
+
 ["comment","The strip and the open deck, DOM objects kept out of the reactive state.",[],[]],
 
 ["comment",[
@@ -14052,6 +14063,19 @@
 ["comment","The boxes in reading order, one card each.",[],[]],
 
 ["comment","A stage's name is too long for the head row, where a lane's letter already places it.",[],[]],
+
+["comment",[
+"── The series ─────────────────────────────────────────────────────",
+"Where an address lands: a part of the series, or one of the lanes. True",
+"when nothing is left for the lanes' strip to show."
+],[],[]],
+
+["comment",[
+"The Map's pane sets the height, so the list and the panel share one screen.",
+"On a phone the panel ends above the launcher."
+],[],[]],
+
+["comment","Again once the loading mark, which stood under it, has gone.",[],[]],
 
 ["comment","The group goes on its own line, so the head row keeps the name whole.",[],[]],
 
@@ -26073,11 +26097,17 @@
 "(data-peek-open, kits/peek.js); while that is the bottom, a launcher",
 "that would sit over the panel stands on its top edge instead",
 "(peekLift, the panel's measured height plus a gap), and one already",
-"above it stays put. yShown is the y the launcher is drawn at; the",
+"above it stays put. An open deck's footer lifts it the same way.",
+"yShown is the y the launcher is drawn at; the",
 "HOME is its home's distance from the bottom."
 ],[],[]],
 
 ["comment","a frame we may not reach",[],[]],
+
+["comment",[
+"Over a deck, it stands on the deck's own footer, whose next button",
+"is in the launcher's corner."
+],[],[]],
 
 ["comment","no observer here",[],[]],
 
@@ -26368,7 +26398,9 @@
 "sizing keeps a body sized to the window (h-dvh, h-screen) at that",
 "size, so its last row ends above the footer; a body that grows with",
 "its content gains that much scroll. The page's own padding is kept",
-"under it, and given back when the footer goes (on false)."
+"under it, and given back when the footer goes (on false). A deck",
+"(kits/swipe-deck.js) ends above the footer by the same measure, its",
+"--deck-bottom, so its own previous, dots and next stay in reach."
 ],[],[]],
 
 ["comment",[
@@ -34807,7 +34839,7 @@
 ["comment",[
 "Where a diagram lives, from its address: a Map tab under the strip",
 "stop that holds it, a Docs section under Docs, any other view under",
-"its own name, and the file viewer for ?file=."
+"its own name, the file viewer for ?file=, and Pages for a page of its own."
 ],[],[]],
 
 ["comment",[
@@ -69292,6 +69324,117 @@
 "so a standfirst lines up with the commentary under it."
 ],[],[]]
 ]],
+["lib/kits/diagram-series.js",[
+["header",[
+"diagram-series.js: a series of drawn diagrams, the steps of one process in",
+"order, as a list with a detail. The list has one numbered row per step and",
+"stays in view; the panel under it holds the selected step's diagram, whose",
+"numbered parts a strip of tabs counts and names.",
+"",
+"  usable(series)               whether every drawing holds only the marks below",
+"  find(series, id)             { deck, i } for a deck's key or a card's id, or null",
+"  listHtml(series, whole)      the rows, each a button with data-series-deck",
+"  columns(cards, W, H, o)      the wide form's columns: { cols, ws, hs, high }",
+"  cardHtml(series, deck, i, o) one part; o.next names the next step on the last",
+"  attach(root, series, opts)   the list and its panel, drawn into root",
+"                               -> { show(id), fit(), destroy() }",
+"  open(series, id, opts)       one step's parts full screen, in the Swipe Deck",
+"                               takeover; opts { onSlide(id), onClose() }",
+"",
+"attach() opts: sel, the id to start on; onPick(cardId), told of each move",
+"the reader makes; action { icon, title, onClick }, a control beside the title.",
+"",
+"Under WHOLE pixels the list stands over a strip of parts",
+"(kits/linked-swiper.js), and a swipe past a step's last part goes on to the",
+"next step. From WHOLE up the steps stand across the top and every part of",
+"the selected one shows at once, under the headings the file names (`zones`),",
+"at the largest size at which all of them fit. There are no part tabs there.",
+"The takeover opens from the panel's head, or at WHOLE from beside the title",
+"and from a click on a part. In a wide pane it draws the part as large as the",
+"height allows, with the parts before and after it at its sides.",
+"",
+"The series is a JSON file whose shape its writer states",
+"(web-tools-private:programs/background/session-diagrams.mjs): { read, zones,",
+"overview: { title, rows }, decks: [{ key, title, chips, cards }] }. A card's",
+"`zone` names the heading it stands under, and `zones` keeps their order. A",
+"row's `from` names the step whose output it reads. Each `svg` is the inside",
+"of a drawing 358 wide. Every word and count drawn comes from that file, with",
+"the date it was read beside the title."
+],[],[]],
+
+["comment","Marks only: no element that loads, links or runs, and no handler.",[],[]],
+
+["comment",[
+"The step a row reads from: a line joins their numbers where the rows",
+"stack, an arrow where they stand across. A row that reads from a step",
+"other than the one before it says so in words."
+],[],[]],
+
+["comment",[
+"The steps across the top. A line over the cards runs from a step to one",
+"further on that reads its output, and names it."
+],[],[]],
+
+["comment","o.bare leaves the title to the panel's head, which shows it under the tabs.",[],[]],
+
+["comment","`below` puts the link under the drawing, beside a line that ends it.",[],[]],
+
+["comment",[
+"One part in the takeover. In a wide pane it is drawn as large as the pane's",
+"height allows, and the parts before and after it stand at its sides, each",
+"a button that goes there. The slide is the size container these measure."
+],[],[]],
+
+["comment",[
+"A part's number, or its icon where it has none: square, since the steps'",
+"numbers are round."
+],[],[]],
+
+["comment",[
+"── The wide form ────────────────────────────────────────────────────────",
+"Tries every way of breaking the parts, in order, into columns. A column is",
+"as wide as fills the height H, within lo to hi of a drawing's own size, and",
+"the widest give way first when they pass W together. It keeps the break",
+"that covers the most of the pane or, when none fits, the one that scrolls",
+"least. o.head(i, first) is the height that stands above part i, o.over(i, w)",
+"the height of its title and link at width w, and o.zone(i) its heading."
+],[],[]],
+
+["comment","A heading that starts at a column's foot and runs on to the next.",[],[]],
+
+["comment",[
+"One step's parts under their headings, drawn into el. A part whose title is",
+"its heading's own shows the heading alone."
+],[],[]],
+
+["comment","A title grows with its drawing, so it stays the larger of the two.",[],[]],
+
+["comment","Parts that scroll can be scrolled clear of the app's launcher.",[],[]],
+
+["comment","A title's lines are estimated, so a fit is checked once drawn.",[],[]],
+
+["comment",[
+"The wide form of the selected step. A part an address or the takeover",
+"names is outlined; a step's first part stands for the step."
+],[],[]],
+
+["comment",[
+"The panel's foot fades, with a button down, while the shown part runs on",
+"below it."
+],[],[]],
+
+["comment",[
+"Closing the takeover leaves its last part selected. The Back that closes",
+"it also restores the address it opened from, so the part is set again",
+"once that has run."
+],[],[]],
+
+["comment","A click on a part of the wide form, or Enter on it, opens that part.",[],[]],
+
+["comment","`live` names the deck on screen: a deck it replaced reports nothing.",[],[]],
+
+["comment","The next deck takes this one's place, and its history entry.",[],[]]
+]],
 ["lib/kits/diagram.js",[
 ["header",[
 "diagram.js — a small SVG kit for the figures the Web Tools app generates: tones from daisyUI's colour tokens, wrapped text, boxes, orthogonal edges, and an org-chart layout and a layered flow, each with a phone variant.",
@@ -101206,6 +101349,7 @@
 "             whose content sets its own edges, which is what kits/file-deck.js",
 "             passes a tighter value for. Ignored under `slideScroll: false`,",
 "             where the slide has no padding to give.",
+"  part       string: what the count counts, so it reads \"part 1 of 6\"",
 "  subheader  Element | (deck) => Element | null",
 "                  a row under the header the caller fills and the kit only",
 "                  places. Swap it per slide with `handle.setSubheader`. NOT",
@@ -111362,7 +111506,14 @@
 "a frame, so the page itself is opened."
 ],[],[]],
 
+["comment","The app frames pages/inspection.html to show the file.",[],[]],
+
 ["comment","A phone-width window: a compact form is as wide as its tiles, not its pane.",[],[]],
+
+["comment",[
+"The strip draws the parts beside the shown one too, and the shot takes the",
+"first match: only the addressed part keeps the mark."
+],[],[]],
 
 ["comment","The estate's repositories come from the config cache, a live read.",[],[]],
 
@@ -141071,6 +141222,8 @@
 "row fails here whatever its function is called, which the Svg scan misses."
 ],["docs/figures.csv"],[]],
 
+["comment","An address of the app, or one of a page under pages/ with the file it opens.",[],[]],
+
 ["comment",[
 "Names ending in Svg that draw a part of a registered diagram, or no diagram,",
 "keyed by file and name."
@@ -144271,7 +144424,16 @@
 
 ["comment","No token below, so load() returns before it reads anything.",[],[]],
 
-["comment","── With a token: the declaration read, drawn and linked ───────────────────",[],[]]
+["comment","── With a token: the declaration read, drawn and linked ───────────────────",[],[]],
+
+["comment","── A diagram with a series: the overview, its decks and the lanes ─────────",[],[]],
+
+["comment",[
+"The same series as a wide pane reads it: headings, a step fed by another than",
+"the one before it, and a part whose title is its heading's own."
+],[],[]],
+
+["comment","The set is read once per page, so this component starts from its own copy.",[],[]]
 ]],
 ["node/test/lib-parses.test.mjs",[
 ["header",[
