@@ -7242,7 +7242,7 @@
    "family": "scripts:node",
    "lines": 431,
    "bytes": 21442,
-   "tests": 5,
+   "tests": 6,
    "invocation": "npm:activity-refresh"
   },
   {
@@ -8070,7 +8070,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 268,
+   "tests": 269,
    "invocation": "imported"
   },
   {

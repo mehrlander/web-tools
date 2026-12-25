@@ -116092,6 +116092,18 @@
 "button, a link and an action object each give the glyph with their label."
 ],[],[]]
 ]],
+["node/test/activity-crawl-run.test.mjs",[
+["header",[
+"The hourly activity pass, node/activity-crawl.mjs --all, run as the workflow",
+"runs it, over a GitHub that a preload puts in place of fetch. A repository",
+"with nothing new costs two small reads and keeps its stored entry; every",
+"other one is crawled, and one that cannot be read keeps its entry too."
+],[],[]],
+
+["comment","What each repository has moved since its entry was stored.",[],[]],
+
+["comment","before the last branch scan, so no new scan is due",[],[]]
+]],
 ["node/test/activity-crawl.test.mjs",[
 ["header",[
 "The activity crawl as a kit: lib/kits/activity-crawl.js, the per-repo pass the",
