@@ -5,7 +5,7 @@
 //
 // The images go to web-tools-private's thumbs/ (shot-store.mjs), since a
 // diagram can show private data. The app is opened as a signed-in reader
-// (SHOT_TOKEN) with the live API off (SHOT_NO_LIVE_API), so a diagram that
+// (SHOT_TOKEN) with the live API off (SHOT_LIVE_API empty), so a diagram that
 // reads web-tools-private draws from the checkout beside this one.
 //
 // Writes thumbs/mehrlander/web-tools/diagrams/<id>.png and, beside them,
@@ -75,7 +75,6 @@ const tapCall = (call, ms = 1500) => `(async () => { const e = [...document.quer
 const LIVE = 'It draws from session files the app reads through the live GitHub API, which a headless run keeps off unless it is started with SHOT_LIVE_API=proxy.';
 const LIVE_ON = process.env.SHOT_LIVE_API === 'proxy';
 const RECIPES = {
-  'map-growth-scatter': { why: 'It is inside the panel-tip of one file in the Growth list, and a scripted click on the file\'s trigger did not open that panel in a headless run.' },
   // One box draws all three; a reader's last choice is kept, so each is tapped.
   'map-themes-ribbons': { act: tap('[data-theme-view="ribbons"]') },
   'map-themes-bars': { act: tap('[data-theme-view="bars"]') },
@@ -83,24 +82,31 @@ const RECIPES = {
   // The hub's folders: its tree is the one a headless run answers locally.
   // Its card's folder button is the one whose card names web-tools alone.
   'map-repos-radial': { act: `(async () => { const e = [...document.querySelectorAll('button[aria-pressed]')].find(x => (x.getAttribute('@click.stop') || '').includes('folderRepo') && /(^|\\n)\\s*web-tools\\s*(\\n|$)/.test(x.parentElement.parentElement.innerText)); if (e) e.click(); ${sleep(5000)} return !!e; })()` },
+  // The toolbar's Parts of a registry opens the card, and the tabs' flow is
+  // drawn for a picked tab.
+  'map-registry-card': { act: tap('[data-at="registry-figure-toggle"]') },
+  'floor-anatomy': { query: 'view=map&tab=anatomy&floortab=new' },
   'map-context-paths': { act: tap('[data-context-question]', 2500) },
   'viewer-xlsx-chart': { query: 'repo=mehrlander/web-tools&file=docs/examples/demonstration-charts.xlsx', wait: 12000 },
   // The app frames pages/repo-atlas.html, and a selector does not reach into
   // a frame, so the page itself is opened.
   'atlas-treemap': { page: 'pages/repo-atlas.html', query: 'repo=mehrlander/web-tools', wait: 12000 },
+  // The app frames pages/inspection.html to show the file.
+  'bakeoff-process': { page: 'pages/inspection.html', query: 'src=mehrlander/web-tools:pages/demos/inspection-bakeoff.json&how=1' },
   'viewer-tabular-histogram': { why: 'It is drawn inside the file viewer after a reader opens a delimited file, switches to Columns and picks a numeric column; no address holds those steps.' },
-  // Both program diagrams are shot on the Map's Lenovo tab, which draws them
-  // on the page; the Program view holds each in a pane that scrolls, and a
-  // shot there is cut at the pane's height.
-  // A phone-width window: the compact form is as wide as its tiles, not its pane.
+  // A phone-width window: a compact form is as wide as its tiles, not its pane.
   'program-figure-compact': { query: 'view=map&tab=lenovo', width: 400 },
+  'program-figure-stages-compact': { query: 'view=map&tab=session-processing&lane=record', width: 400 },
+  'session-series': { query: 'view=map&tab=session-processing', width: 400 },
+  // The strip draws the parts beside the shown one too, and the shot takes the
+  // first match: only the addressed part keeps the mark.
+  'session-series-part': { act: `(() => { const e = [...document.querySelectorAll('[data-diagram="session-series-part"]')]; for (const x of e) if (x.dataset.seriesCard !== 'threads-3') delete x.dataset.diagram; return !!e.length; })()` },
   // The estate's repositories come from the config cache, a live read.
   'map-reach-compact': { width: 400, live: true },
   'program-figure-lanes': { query: 'view=map&tab=lenovo' },
-  'program-figure-stages': { query: 'view=map&tab=lenovo', act: tap('[data-lenovo-map] [data-part="figure-tabs"] [data-figure="session-flow"]', 2500) },
+  'program-figure-stages': { query: 'view=map&tab=session-processing&lane=record' },
   // A skill's process is in the card of a picked skill.
   'map-skill-process': { query: 'view=map&tab=skills&skill=facets', wait: 11000 },
-  'program-figure-flow': { why: 'It draws a program diagram declared without a lanes layout, and both declared diagrams name one.' },
   // Four diagrams draw from files the app reads through the live GitHub API.
   // A run with SHOT_LIVE_API=proxy shoots them; any other run keeps the
   // picture the store has, or records LIVE where it has none.
@@ -155,7 +161,7 @@ const shootOne = async (r) => {
     if (!rec.page && !process.env.UI_WORKTREE) a.push('--ref', head);
     a.push('--eval', `(async () => { ${rec.act ? 'await ' + rec.act + ';' : ''} return ${clearChrome(r.id)}; })()`);
     const env = rec.live ? { ...process.env, SHOT_LIVE_API: 'proxy', SHOT_SIBLINGS: 'none', SHOT_TOKEN: '1' }
-      : { ...process.env, SHOT_LIVE_API: '', SHOT_NO_LIVE_API: '1', SHOT_TOKEN: '1' };
+      : { ...process.env, SHOT_LIVE_API: '', SHOT_TOKEN: '1' };
     await run(a, env);
     if (!existsSync(png)) await run(a, env);
     if (!existsSync(png)) { rmSync(to, { force: true }); return null; }

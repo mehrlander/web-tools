@@ -13,12 +13,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow } from './bootstrap.mjs';
-import { repoRoot } from '../repo-root.mjs';
-
-const src = readFileSync(path.join(repoRoot, 'lib/kits/drag-splitter.js'), 'utf8');
+import { loadKit, makeWindow } from './bootstrap.mjs';
 
 function mount() {
   const { window } = makeWindow({
@@ -27,7 +22,7 @@ function mount() {
   // jsdom has no PointerEvent and no capture; the kit guards both, which is
   // exactly what this stands in for.
   window.requestAnimationFrame = (fn) => { fn(); return 1; };
-  new Function('window', 'document', src)(window, window.document);
+  loadKit('drag-splitter', { window });
   return window;
 }
 
@@ -61,6 +56,10 @@ function movePointer(window, x, y = 400) {
 }
 function release(window) {
   window.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
+}
+
+function key(window, handle, k) {
+  handle.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 }
 
 test('the handle announces itself as an operable separator, keyboard included', () => {
@@ -131,18 +130,14 @@ test('pointercancel ends the drag as cleanly as pointerup, and clears the docume
 test('the arrows move the seam, and the direction follows which end is measured', () => {
   const window = mount();
   const w = wire(window);
-  const key = (k) => {
-    const e = new window.Event('keydown', { bubbles: true, cancelable: true });
-    Object.assign(e, { key: k, preventDefault(){} });
-    w.handle.dispatchEvent(e);
-  };
+  const press = (k) => key(window, w.handle, k);
   // Measuring from the end: Left grows the pane, since the pane is on the right.
-  key('ArrowLeft');  assert.equal(w.pct, 32);
-  key('ArrowRight'); assert.equal(w.pct, 30);
-  key('PageUp');     assert.equal(w.pct, 40);
-  key('Home');       assert.equal(w.pct, 80);
-  key('End');        assert.equal(w.pct, 20);
-  key('ArrowRight'); assert.equal(w.pct, 20, 'and the clamp holds for keys too');
+  press('ArrowLeft');  assert.equal(w.pct, 32);
+  press('ArrowRight'); assert.equal(w.pct, 30);
+  press('PageUp');     assert.equal(w.pct, 40);
+  press('Home');       assert.equal(w.pct, 80);
+  press('End');        assert.equal(w.pct, 20);
+  press('ArrowRight'); assert.equal(w.pct, 20, 'and the clamp holds for keys too');
   assert.equal(w.handle.getAttribute('aria-valuenow'), '20');
   // Every key press is a commit: there is no release to wait for.
   assert.equal(w.seen.commit.length, 6);
@@ -157,6 +152,12 @@ test('a row split measures the other axis and takes the other arrows', () => {
   movePointer(window, 500, 600);       // 200px from the bottom of 800 = 25%
   assert.equal(w.pct, 25);
   release(window);
+  key(window, w.handle, 'ArrowUp');
+  assert.equal(w.pct, 27, 'up grows a pane measured from the bottom');
+  key(window, w.handle, 'ArrowDown');
+  assert.equal(w.pct, 25);
+  key(window, w.handle, 'ArrowLeft');
+  assert.equal(w.pct, 25, 'and the other axis\'s arrows do nothing');
 });
 
 test('destroy leaves the handle as it found it', () => {
@@ -167,5 +168,19 @@ test('destroy leaves the handle as it found it', () => {
   assert.equal(w.handle.querySelector('.drag-splitter-readout'), null);
   press(window, w.handle, 700);
   movePointer(window, 600);
-  assert.equal(w.pct, 30, 'a destroyed splitter drags nothing');
+  key(window, w.handle, 'ArrowLeft');
+  assert.equal(w.pct, 30, 'a destroyed splitter answers neither a drag nor a key');
+  for (const name of ['role', 'tabindex', 'aria-orientation', 'aria-label', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax'])
+    assert.equal(w.handle.getAttribute(name), null, name + ' would still announce a control');
+});
+
+test('destroy puts back the attributes the handle came with', () => {
+  const window = mount();
+  const handle = window.document.createElement('div');
+  handle.setAttribute('role', 'presentation');
+  handle.setAttribute('tabindex', '-1');
+  handle.setAttribute('aria-label', 'Edge');
+  window.document.body.append(handle);
+  window.dragSplitter.attach(handle, { label: 'Resize' }).destroy();
+  assert.deepEqual(['role', 'tabindex', 'aria-label', 'aria-valuenow'].map((n) => handle.getAttribute(n)), ['presentation', '-1', 'Edge', null]);
 });

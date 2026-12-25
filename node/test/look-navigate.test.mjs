@@ -13,62 +13,34 @@
 // loads the kit for an ask that arrives by pushState, since the app's bundle
 // does not carry it.
 
-import test, { afterEach } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TextEncoder, TextDecoder } from 'node:util';
 import path from 'node:path';
-import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { lift } from './lift.mjs';
+import { lookPage, card, said, loaded, wait } from './look-realm.mjs';
 
 // Node's own, before makeWindow points the global at jsdom's.
 const NodeEvent = Event;
-const KIT = readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8');
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
-
-const open = [];
-afterEach(() => { for (const w of open.splice(0)) { try { w.Look?.stop(); } catch {} w.close(); } });
 
 const ID = '261208-iy0dmd';
 const PATH = 'looks/2026/12/261208-iy0dmd.json';
 const STEPS = [{ at: 'a', say: 'First' }, { at: 'b', say: 'Second' }];
 const BODY = '<p data-at="a">A</p><p data-at="b">B</p>';
 
-// The registry as look-store.test.mjs stubs it: every read is counted, so a
-// second start of a stored walkthrough shows as a second read.
-function fakeGH(files, reads) {
-  function GH(conf) { Object.assign(this, conf); }
-  GH.prototype.get = async function (p) {
-    reads.push(p);
-    if (!(p in files)) { const e = new Error('GitHub Error 404: Not Found'); e.status = 404; throw e; }
-    return { text: JSON.stringify(files[p]) };
-  };
-  return withBase64(GH);
-}
-
 // The app's address as the observed drop left it: a query naming a file, and
-// a page that starts with no look keys at all.
+// a page that starts with no look keys at all. Every read of the registry is
+// counted, so a second start of a stored walkthrough shows as a second read.
 async function realm(hash = '', at = 'https://localhost/app/?repo=o/r&view=files') {
-  const reads = [];
-  const { window } = makeWindow({
-    html: `<!doctype html><html><head></head><body>${BODY}</body></html>`,
-    url: at + (hash ? '#' + hash : ''),
-  });
-  window.Element.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
-  window.Element.prototype.animate = function () { return { cancel() {} }; };
-  window.scrollTo = () => {};
-  window.TextEncoder = TextEncoder;
-  window.TextDecoder = TextDecoder;
-  window.GH = fakeGH({ [PATH]: { id: ID, intro: '', steps: STEPS } }, reads);
-  window.TOKEN = 't0ken';
-  new window.Function(KIT)();
-  open.push(window);
-  await new Promise(r => window.document.readyState === 'complete' ? r() : window.addEventListener('load', () => r()));
+  const { GH, reads } = fakeGH({ files: { [PATH]: { id: ID, intro: '', steps: STEPS } } });
+  const w = lookPage(BODY, { hash, at, gh: GH, token: 't0ken' });
+  await loaded(w);
   await wait(20);
-  return { w: window, reads };
+  return { w, reads };
 }
 
-const card = (w) => w.document.querySelector('[data-look="dock"]');
-const said = (w) => card(w)?.querySelector('[data-say]')?.textContent;
 const DROPPED = '/app/?repo=o/r&view=files&path=session&file=session/bill-workbook.xlsx#look=' + ID;
 
 test('a link the app routes with pushState starts its walkthrough at stop 1', async () => {
@@ -150,23 +122,47 @@ test('a route that carries the running walkthrough to its next stop is not a sec
   assert.equal(card(w), before, 'the same dock, so the run was not replaced');
 });
 
+test('steps the link carries win over a stored id beside them, and the same address again is not a second start', async () => {
+  const own = [{ at: 'b', say: 'From the link' }];
+  const hash = 'look=' + ID + '&steps=' + Buffer.from(JSON.stringify(own)).toString('base64url');
+  const { w, reads } = await realm(hash);
+  await wait(20);
+  assert.equal(said(w), 'From the link');
+  const before = card(w);
+  w.Look.arrive();
+  await wait(40);
+  assert.equal(card(w), before, 'the same run');
+  assert.equal((await w.Look.resolveHash('#' + hash)).steps.map(s => s.say).join(), 'From the link', 'read without a run, the same answer');
+  assert.equal(reads.length, 0, 'and the store is never asked');
+});
+
+test('a changed stop= in the fragment moves the running walkthrough there', async () => {
+  // A stop on another record of the same page arrives this way: the same
+  // steps, with only the page's own keys and the stop changed (2026-11-27).
+  const { w } = await realm('id=one&steps=' + Buffer.from(JSON.stringify(STEPS)).toString('base64url'));
+  await wait(20);
+  assert.equal(said(w), 'First');
+  w.location.hash = w.location.hash.replace('id=one', 'id=two').replace(/&stop=1$/, '') + '&stop=2';
+  await wait(60);
+  assert.equal(said(w), 'Second');
+});
+
 test('a page rewriting its own keys with replaceState is not an ask', async () => {
   const { w } = await realm('tab=x');
   w.history.replaceState(null, '', '/app/?view=files#tab=y');
   await wait(40);
   assert.equal(card(w), null);
+  // Nor while a finished walkthrough's keys stand beside its own.
+  w.history.pushState(null, '', '/app/?view=files#tab=y&look=' + ID);
+  await wait(40);
+  w.Look.stop();
+  w.history.replaceState(null, '', '/app/?view=files#tab=z&look=' + ID);
+  await wait(40);
+  assert.equal(card(w), null);
 });
 
 // gh-boot.js, lifted out as gh-boot-look.test.mjs lifts it.
-const SRC = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-const decl = SRC.match(/const LOOK_BOOT = \[[^\]]*\];/);
-const from = SRC.indexOf('function lookOnDemand(');
-let depth = 0, end = -1;
-for (let j = SRC.indexOf('{', SRC.indexOf(')', from)); j < SRC.length; j++) {
-  if (SRC[j] === '{') depth++;
-  else if (SRC[j] === '}' && --depth === 0) { end = j + 1; break; }
-}
-const lookOnDemand = new Function(`${decl[0]}\n${SRC.slice(from, end)}\nreturn lookOnDemand;`)();
+const lookOnDemand = new Function(lift(readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8'), 'LOOK_BOOT', 'lookOnDemand') + 'return lookOnDemand;')();
 
 test('gh-boot loads the kit for a look key that arrives by pushState or popstate, once', async () => {
   for (const how of ['pushState', 'replaceState', 'popstate']) {

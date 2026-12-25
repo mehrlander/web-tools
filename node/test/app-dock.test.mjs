@@ -7,6 +7,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+import { until } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 
 test('deepLinkParams writes ?dock= while a dock is open, and ?dockpct= only at a non-default size', () => {
@@ -49,9 +51,8 @@ test('setDock calls history.replaceState and never pushState', () => {
 
 test('the app contributes no launcher row: a dock opens by its address or a drag, and closes from its header', () => {
   const { shell } = makeShell();
+  // kits/fab-ring.js draws a row for each entry of a component's `menu`.
   assert.equal(shell.menu, undefined, 'no menu contribution, so no Dock row');
-  assert.equal(shell.dockMenuRow, undefined);
-  assert.equal(shell.dockShowing, undefined);
   shell.readDockParams(new URLSearchParams('dock=recent&dockat=below'));
   assert.equal(shell.dock, 'recent', 'the New page docks by ?dock=recent');
   assert.equal(shell.dockAt, 'below');
@@ -64,7 +65,6 @@ test('the app contributes no launcher row: a dock opens by its address or a drag
 // (the owner: "we can retire the dock version"). Its address opens that tab
 // rather than a dock, with the dock's keys dropped from the address.
 test('?dock=front opens the Sessions view on the Gemini tab, not a dock', () => {
-  assert.equal(makeShell().shell.DOCKS.front, undefined, 'no Front row');
   const { shell, history } = makeShell({ search: '?dock=front&dockpct=40&dockat=below' });
   const replaced = [];
   history.replaceState = (...a) => replaced.push(a[2]);
@@ -77,6 +77,7 @@ test('?dock=front opens the Sessions view on the Gemini tab, not a dock', () => 
   assert.doesNotMatch(replaced[0], /dock/);
   shell.readDockParams(new URLSearchParams('dock=front'));
   assert.equal(shell.dock, '', 'front is no dock key');
+  assert.equal(shell.dockDefOf('front'), null, 'nor a view that docks');
 });
 
 test('under sm a dock addressed beside shows below', () => {
@@ -153,6 +154,27 @@ test('a tab of a view\'s own strip docks the view as it stands and carries the t
   assert.deepEqual({ ...shell._dockReplay }, { strip: 0, label: 'Reach' }, 'held for the frame\'s load');
 });
 
+// The window of a docked frame, with a strip of tabs in each place named.
+const strip = (slot, on = 'Files') => `<div data-slot="frame:${slot}">${[['Files', 'Files'], ['Reach', 'Reach <span class="badge">3</span>']]
+  .map(([name, html]) => `<button role="tab" aria-selected="${name === on}">${html}</button>`).join('')}</div>`;
+const frameOf = (html) => {
+  const { window } = new JSDOM(`<main>${html}</main>`);
+  // jsdom lays nothing out, so every element answers with one box.
+  window.Element.prototype.getClientRects = () => [{}];
+  return window;
+};
+
+test('the docked frame presses the replayed tab in the strip it was dragged from', async () => {
+  const { shell } = makeShell();
+  const window = frameOf(strip('tabs') + strip('subtabs'));
+  const pressed = [];
+  window.document.querySelectorAll('[role="tab"]').forEach((t, i) => t.addEventListener('click', () => pressed.push(i)));
+  shell._dockReplay = { strip: 1, label: 'Reach' };
+  await shell._dockRunReplay(window);
+  assert.deepEqual(pressed, [3], 'Reach of the second strip, its badge left out of its name');
+  assert.equal(shell._dockReplay, null, 'and only once');
+});
+
 test('?dock.<key>= carries the docked view\'s keys into the frame and back out of the address', () => {
   const { shell } = makeShell();
   shell.readDockParams(new URLSearchParams('dock=map&dock.tab=reach&dockat=side'));
@@ -167,22 +189,23 @@ test('?dock.<key>= carries the docked view\'s keys into the frame and back out o
   assert.equal(shell.dockQuery, '');
   shell.readDockParams(new URLSearchParams('dock=program&dock.program=surfacing'));
   assert.equal(shell.dock, 'program');
+  assert.equal(shell.dockQuery, 'program=surfacing');
   shell.readDockParams(new URLSearchParams('dock=recent&dock.tab=x'));
   assert.equal(shell.dockQuery, '', 'a DOCKS row carries no keys');
   assert.equal(shell.deepLinkParams(new URLSearchParams()).has('dock.tab'), false);
 });
 
-test('the frame\'s own moves re-address the dock without reloading it, and the header names the tab', () => {
+test('the frame\'s own moves re-address the dock without reloading it, and the header names the tab', async () => {
   const { shell } = makeShell();
   shell.setDock('map', 'side', 'tab=overview');
   const src = shell._dockSrc;
-  shell.dockFrameMoved({ location: { search: '?view=map&tab=reach&header=0&sidebar=0' }, document: { querySelectorAll: () => [] } });
+  shell.dockFrameMoved({ location: { search: '?view=map&tab=reach&header=0&sidebar=0' }, document: frameOf(strip('tabs', 'Reach') + strip('subtabs')).document });
   assert.equal(shell.dockQuery, 'tab=reach');
   assert.equal(shell._dockSrc, src, 'the iframe\'s src is untouched');
   assert.equal(shell.deepLinkParams(new URLSearchParams()).get('dock.tab'), 'reach');
   shell.dockFrameMoved({ location: { search: '?view=app&app=x' } });
   assert.equal(shell.dock, 'map', 'a move to a view that cannot dock is not followed');
-  shell.dockTabLabel = 'Reach';
+  await until(() => shell.dockTabLabel, 'the label of the tab selected in the frame');
   assert.equal(shell.dockLabel, 'Map \u00b7 Reach');
   shell.setDock('lists');
   assert.equal(shell.dockQuery, '', 'a new key opens bare');

@@ -8,7 +8,8 @@ Modelled on budget-drs's data/design/catalog/tools/build-tooltips.py, with its
 columns unchanged: placement, file, line, mechanism, form, text, expression,
 words, source.
 
-No commit rule runs this yet; see the trial's pull request.
+The commit rule `tooltips` in docs/commit-rules.csv runs it whenever a staged file
+under lib/, app/, pages/ or userscripts/ changes.
 
 Scope: every tracked .html, .js and .mjs file under lib/, app/, pages/ and
 userscripts/, less vendored code and the outputs docs/commit-rules.csv declares

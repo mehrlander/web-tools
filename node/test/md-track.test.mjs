@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { repoRoot, makeWindow, until } from './bootstrap.mjs';
 import * as Diff from 'diff';
 
 const { window } = makeWindow();
@@ -56,6 +56,7 @@ test('a collapsed deletion takes the platform range when there is one, else one 
   assert.equal(T.edit('abc', at(0), { type: 'backward' }), null, 'nothing before the start');
   assert.equal(T.edit('abc', at(3), { type: 'forward' }), null, 'nothing after the end');
   assert.deepEqual(T.edit('a😀b', at(3), { type: 'backward' }), { text: 'ab', caret: 1 }, 'an emoji goes whole');
+  assert.deepEqual(T.edit('😀b', at(2), { type: 'backward' }), { text: 'b', caret: 0 }, 'at the start too');
 });
 
 test('Enter makes a paragraph, or the next list item', () => {
@@ -93,4 +94,25 @@ test("ticketRequest writes the record agent_errand.py files for --agent ticket",
   assert.equal(E.ticketRequest({ title: 't', prompt: 'p' }).run.args.open_to, undefined, 'none picked is anyone');
   assert.throws(() => E.ticketRequest({ title: 't', prompt: ' ' }), /needs a prompt/);
   assert.throws(() => E.ticketRequest({ title: 't', prompt: 'p', openTo: ['grok'] }), /not grok/);
+});
+
+test('the menu says a copy was refused rather than made', async () => {
+  const said = [];
+  Object.assign(window, { Alpine: { store: () => (icon, msg, tone) => said.push([msg, tone]) }, gh: { load: async () => {} },
+    mdDiff: { redline: async () => ({ count: 1, next() {}, prev() {} }) }, Standoff: { mapText() {}, offsetOf: () => null, domPoint: () => null } });
+  const box = window.document.body.appendChild(window.document.createElement('div')), file = { repo: 'me/x', ref: 'main', path: 'a.md' };
+  T._drafts.set('me/x@main:a.md', { base: 'One.\n', text: 'Two.\n', undo: [], redo: [] });
+  const track = T.attach(box, { base: 'One.\n', html: (s) => s, file });
+  const item = (label) => [...window.document.querySelectorAll('.menu button')].find((b) => b.textContent.includes(label));
+  assert.ok(await until(() => item('Copy the patch')), 'the bar is up');
+  for (const [made, patch, address] of [[true, 'Copied the patch', 'Copied the address'], [false, 'The browser refused the clipboard', 'The browser refused the clipboard']]) {
+    window.io = { copy: async () => made };
+    for (const [label, says] of [['Copy the patch', patch], ['Copy the address', address]]) {
+      said.length = 0;
+      item(label).click();
+      await until(() => said.length);
+      assert.deepEqual(said, [[says, made ? 'alert-success' : 'alert-error']]);
+    }
+  }
+  track.detach(); T._drafts.clear();
 });

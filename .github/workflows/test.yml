@@ -131,6 +131,11 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
+      # doc-overlap.test.mjs skips its scoring test where numpy is missing.
+      - name: Install numpy
+        run: |
+          python3 -m pip install --break-system-packages --only-binary=:all: numpy
+
       - name: Run the suite
         # The reporter is the spec one, set in the npm script rather than here so
         # a contributor and the runner see the same output. It matters most
@@ -266,3 +271,12 @@ jobs:
         # every commit the branch adds, so a commit made with --no-verify or
         # through the API is held too.
         run: python3 skills/hooks/check-edit-policy.py --range
+
+      - name: Hold each landing of approved wording to a version row
+        # The suite's shallow checkout has no commits to compare, so the check
+        # skips there. This job has the history, and the variable makes a
+        # checkout without it fail here.
+        if: ${{ !cancelled() }}
+        run: node --test node/test/doc-versions.test.mjs
+        env:
+          DOC_VERSIONS_HISTORY: required

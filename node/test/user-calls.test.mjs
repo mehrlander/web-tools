@@ -88,15 +88,15 @@ class FakeGH {
   }
   async get(p) {
     READS.push('get ' + this.repo + ':' + p);
-    const t = FILES[this.repo + ':' + p];
-    if (t == null) throw Object.assign(new Error('404'), { status: 404 });
+    const t = FILES[this.repo + ':' + p] ?? 404;   // a number is a read that fails
+    if (typeof t === 'number') throw Object.assign(new Error(String(t)), { status: t });
     return { text: t, sha: sha(t), size: t.length, path: p };
   }
 }
 const { window } = makeWindow();
 if (!window.crypto?.subtle) Object.defineProperty(window, 'crypto', { value: webcrypto });
 Object.assign(window, { GH: FakeGH, TOKEN: 't' });
-for (const kit of ['csv.js', 'text-collection.js', 'md-diff.js', 'md-variants.js', 'user-calls.js'])
+for (const kit of ['csv.js', 'text-collection.js', 'md-diff.js', 'md-variants.js', 'user-calls.js', 'kept-files.js'])
   new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
 const U = window.UserCalls;
 
@@ -126,6 +126,20 @@ test('a proposal counts only as Dictate would stage it: one block the file still
   assert.equal(missing.staged, 0, 'a file main no longer holds stages nothing');
   assert.deepEqual(missing.unstaged, []);
   assert.deepEqual(missing.moot.map((u) => [u.from, u.to, u.reason]), [['Anything.', 'Else.', 'file']], 'its proposals are moot, and say why');
+});
+
+test('proposals that did not read are not "no proposals", and are asked for again', async () => {
+  const kept = { ...FILES }, passages = 'mehrlander/home:projects/text/passages.jsonl';
+  U.clear();
+  try {
+    FILES[passages] = 403;
+    await assert.rejects(U.pendingEdits({ fresh: true }), /403/);
+    Object.assign(FILES, kept, { 'mehrlander/web-tools:docs/x.md': 403 });
+    const some = await U.pendingEdits({ fresh: true });
+    assert.deepEqual(some.unread, [{ id: 'mehrlander/web-tools:docs/x.md', error: 'GitHub refused the read (403)' }]);
+    assert.equal(some.has('mehrlander/web-tools:docs/missing.md'), true);
+  } finally { Object.assign(FILES, kept); }
+  assert.equal((await U.pendingEdits({ fresh: true })).unread, undefined);
 });
 
 test('a pair whose proposed text is in the file has been applied, and is not counted as unstageable', async () => {
@@ -210,4 +224,57 @@ test('readAt and closedPath: a call address falls back to closed/ on a 404 only'
   assert.equal((await U.readAt(g, 'user-calls/a1-merge.json')).path, 'user-calls/a1-merge.json');
   await assert.rejects(U.readAt(g, 'user-calls/a1-nowhere.json'), (e) => e.status === 404);
   await assert.rejects(U.readAt(g, 'doc-releases/none.json'), (e) => e.status === 404);
+  const live = STORE + ':user-calls/a1-gone.json';
+  FILES[live] = 403; READS.length = 0;
+  try {
+    await assert.rejects(U.readAt(g, 'user-calls/a1-gone.json'), (e) => e.status === 403);
+    assert.deepEqual(READS, ['get ' + live]);
+  } finally { delete FILES[live]; }
+});
+
+test('a manual invitation preserves the live record, guards concurrent changes and produces a signed note request', async () => {
+  const before = window.GH;
+  const c = { ...CALLS['a1-open.json'], _repo: STORE, _path: 'user-calls/a1-open.json', open: true };
+  const writes = [];
+  window.GH = class {
+    async get() { return { text: JSON.stringify({ ...CALLS['a1-open.json'], brief: 'Latest' }), sha: 'abc' }; }
+    async save(path, body, message, opts) { writes.push({ path, record: JSON.parse(body), opts }); }
+  };
+  try {
+    await assert.rejects(U.addInvite(c, ' ', 'Review?'));
+    c.consultation = await U.addInvite(c, 'Code', 'Review?');
+    assert.equal(writes.length, 1);
+    const [{ path, record, opts }] = writes;
+    assert.equal(path, c._path);
+    assert.equal(opts.sha, 'abc');
+    assert.equal(opts.strict, true);
+    assert.equal(record.brief, 'Latest');
+    assert.equal(record.status, 'open');
+    assert.equal(record.purpose, undefined);
+    const text = U.invitation(c, c.consultation.invitees[0]);
+    assert.ok(text.includes('Code') && text.includes('Review?') && text.includes('signed comment'));
+    assert.ok(text.includes(STORE + ':' + path) && text.includes('tab=comment&item=a1-open'));
+  } finally { window.GH = before; }
+});
+
+test('a consultation appears under its lead and related inquiries without an owner badge', async () => {
+  let factory;
+  const doc = { addEventListener: (event, fn) => { if (event === 'alpine:init') fn(); } };
+  const source = readFileSync(path.join(repoRoot, 'lib/alpineComponents/inquiries.js'), 'utf8');
+  const review = { id: 'a1-review', open: true, purpose: 'consultation', inquiry_record: 'lead-abc123#3',
+    related_inquiries: ['other-def456'], consultation: { request: 'Review?' } };
+  const owner = { id: 'a1-decision', open: true, inquiry_record: 'lead-abc123' };
+  const host = { esc: String, UserCalls: { ...U, list: async () => [review, owner] } };
+  new Function('window', 'document', 'Alpine', source)(host, doc, { data: (_, create) => { factory = create; } });
+  const view = factory();
+  const lead = { id: 'lead-abc123', status: 'open', calls: [review.id] };
+  const other = { id: 'other-def456', status: 'closed' };
+  view.rows = [lead, other];
+  await view.loadNaming();
+  view.markWaiting();
+  assert.deepEqual(lead.waiting, [owner.id]);
+  assert.deepEqual(other.waiting, []);
+  assert.deepEqual(view.callIdsOf(other), [review.id]);
+  assert.match(view.callsPanel(other), /Requests for comment/);
+  assert.match(view.callsPanel(lead), /tab=comment/);
 });

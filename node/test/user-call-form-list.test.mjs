@@ -8,9 +8,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const STORE = 'me/private';
 const LIST = { title: 'Useful', items: [
@@ -26,31 +25,17 @@ const CALL = { id: 'c0ffee03-useful', session: 'c0ffee03', kind: 'documentation'
       to: { text: 'Two-way door', note: 'A decision that can be reversed cheaply.' }, why: 'the plain word' },
     { item: 'fact-strip', from: { text: 'Fact strip' }, to: { text: 'Fact row' }, why: 'the shorter name' },
   ] };
-const puts = [];
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  async get(p) {
-    if (this.repo === STORE && p === 'lists/useful.json' && this.ref === 'claude/x') return { text: JSONTEXT };
-    if (this.repo === STORE && p === 'user-calls/c0ffee03-useful.json') return { text: JSON.stringify(CALL) };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(p, o = {}) {
-    if (p === '/user') return { login: 'owner' };
-    if (o.method === 'PUT') { puts.push({ path: p, body: JSON.parse(o.body) }); return {}; }
-    return {};
-  }
-  static FRESH = { cache: 'no-store' };
-  static toBase64 = (s) => Buffer.from(s, 'utf8').toString('base64');
-}
+const gh = fakeGH({
+  files: { [STORE + '@claude/x:lists/useful.json']: JSONTEXT, [STORE + ':user-calls/c0ffee03-useful.json']: CALL },
+  answers: { '/user': { login: 'owner' } },
+});
 
 const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
   <div id="form" x-data="userCallForm(window.__form)"></div></body></html>` });
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.Element.prototype.scrollIntoView = function () {};
 window.TOKEN = 'tkn';
 window.gh = { load: async () => {} };
-window.eval(readFileSync(new URL('../../lib/kits/call-marks.js', import.meta.url), 'utf8'));
-window.AssistantMark = { shortBranch: (b) => String(b || '') };
 const drawn = [];
 window.mdDiff = { render: async (host, a, b, opts) => {
   drawn.push({ a, b });
@@ -73,20 +58,11 @@ window.Diff = {};
 window.MdSurface = { patch: (p, a, b) => JSON.stringify([p, a, b]) };
 window.__form = { src: STORE + ':user-calls/c0ffee03-useful.json' };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/call-answer.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
-}
-for (const p of ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/alpineComponents/user-call-form.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/kits/call-marks.js', 'lib/kits/call-answer.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
+  'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
-const until = async (ok) => { for (let i = 0; i < 80 && !ok(); i++) await tick(2); return ok(); };
-await until(() => data().doc.ready && root().querySelectorAll('[data-md-diff-change]').length === 2);
+await until(() => data().doc.ready && root().querySelectorAll('[data-md-diff-change]').length === 2, 'the two changes to be drawn');
 const box = (n) => root().querySelector(`[data-doc-mark][data-doc-edit="${n}"]`)?.closest('[data-md-diff-change]');
 
 test('mounting is quiet', () => assert.deepEqual(problems, []));
@@ -108,8 +84,8 @@ test("the answer's patch is the list with the kept entry set and the discarded o
   box(2).querySelector('[data-act="Discard"]').click();
   await tick(2);
   root().querySelector('[data-doc-send]').click();
-  await until(() => puts.length === 1);
-  const line = JSON.parse(Buffer.from(puts[0].body.content, 'base64').toString('utf8').trim());
+  await until(() => gh.writes.length === 1, 'the answer to be written');
+  const line = JSON.parse(gh.writes[0].text);
   assert.equal(line.answer, '1 confirmed, 1 discarded');
   assert.equal(line.file, 'me/private:lists/useful.json');
   assert.equal(line.apply, 'session');

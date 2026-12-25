@@ -5,7 +5,7 @@
 // tab's own controls.
 //
 // "First" is read from source, since the suite runs no browser. A tab's
-// markup is its <section> in map.js, or, where that section only mounts a
+// markup is its <section> in map.js or its part's file (map-source.mjs), or, where that section only mounts a
 // component, that component's file. A diagram is marked there by
 // data-diagram="<id>", written out or through map.js's opener() and
 // treeOpener() helpers. Before the tag that carries the opener's mark the
@@ -23,6 +23,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { mapSource } from './map-source.mjs';
 
 const read = p => readFileSync(path.join(repoRoot, p), 'utf8');
 const TABS = parseCsv(read('docs/map-tabs.csv'));
@@ -31,11 +32,12 @@ const FIGURES = new Set(FIGURE_ROWS.map(r => r.id));
 // Tabs whose section passes its parts to a layout helper as named slots.
 const SLOTTED = new Set(['model']);
 const COMPONENTS = 'lib/alpineComponents';
-const src = read(COMPONENTS + '/map.js');
+const src = mapSource();
 
-// Each <section> of the Map's template, to the start of the next.
+// Each <section> of the Map's template, to the start of the next or the template's end.
 const starts = [...src.matchAll(/<section\b[^>]*x-show="([^"]*)"/g)].map(m => ({ at: m.index, show: m[1] }));
-const sections = starts.map((s, i) => ({ show: s.show, text: src.slice(s.at, starts[i + 1]?.at ?? src.length) }));
+// A file's last section ends with its template.
+const sections = starts.map((s, i) => { const end = src.indexOf('\n      `,', s.at); return { show: s.show, text: src.slice(s.at, Math.min(starts[i + 1]?.at ?? src.length, end < 0 ? src.length : end)) }; });
 const sectionOf = tab => sections.find(s => new RegExp(`mapTab\\s*===\\s*'${tab}'`).test(s.show)
   || new RegExp(`\\[[^\\]]*'${tab}'[^\\]]*\\]\\.includes\\(mapTab\\)`).test(s.show));
 const componentFile = name => readdirSync(path.join(repoRoot, COMPONENTS)).filter(f => f.endsWith('.js'))
@@ -51,7 +53,7 @@ const markupOf = tab => {
   const s = sectionOf(tab);
   if (!s) return null;
   if (marks(s.text).length) return { where: 'map.js', text: s.text };
-  const name = s.text.match(/x-data="(\w+)\(\)"/)?.[1];
+  const name = s.text.match(/x-data="(\w+)\([^"]*\)"/)?.[1];
   const file = name && componentFile(name);
   return file ? { where: file, text: read(COMPONENTS + '/' + file) } : { where: 'map.js', text: s.text };
 };
@@ -61,7 +63,7 @@ const OPENERS = TABS.filter(r => r.opener);
 test('map-tabs.csv has the opener column, and each opener is a registered diagram', () => {
   assert.ok('opener' in TABS[0], 'docs/map-tabs.csv has no opener column');
   assert.ok(OPENERS.length >= 10, 'openers parsed short: ' + OPENERS.length);
-  for (const r of OPENERS) assert.ok(FIGURES.has(r.opener), `${r.tab}: opener ${r.opener} has no row in docs/figures.csv`);
+  for (const r of OPENERS) assert.ok(FIGURES.has(r.opener), `${r.tab}: opener ${r.opener} has no row in docs/figures.csv; docs/diagrams.md says how a diagram is registered and how a tab opens with one`);
 });
 
 test('each opener comes first in its tab\'s markup', t => {
@@ -79,8 +81,10 @@ test('each opener comes first in its tab\'s markup', t => {
     }
     if (SLOTTED.has(r.tab)) { unchecked.push(`${r.tab} (slots)`); continue; }
     // Up to the start of the tag that carries the mark: the diagram's own
-    // element may itself be a list part.
-    const before = m.text.slice(0, m.text.lastIndexOf('<', own.at)).match(CONTENT);
+    // element may itself be a list part, and the list of the list-detail
+    // whose opening tag stands directly before it (Lifetimes).
+    const before = m.text.slice(0, m.text.lastIndexOf('<', own.at))
+      .replace(/<div[^>]*data-pattern="list-detail"[^>]*>\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)*$/, '').match(CONTENT);
     assert.equal(before, null, `${r.tab}: ${before?.[0]} precedes the opener ${r.opener} in ${m.where}`);
     checked++;
   }

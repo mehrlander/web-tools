@@ -34,10 +34,15 @@ git(['init', '-q', '-b', 'main']);
 writeFileSync(path.join(site, 'old.html'), '<p>before');
 git(['add', '.']); git(['commit', '-q', '-m', 'before the message'], '2026-10-20T11:30:00Z');
 
-function run(hook) {
+// The session the hook runs in: MINE, unless a test says otherwise. Set for
+// every run, so the session running the suite never stands in for it.
+const MINE = '01MineMineMineMineMineMine';
+const OTHER = '01OtherOtherOtherOtherOthe';
+const by = (id) => `\n\nCo-Authored-By: t <t@t>\nClaude-Session: https://claude.ai/code/session_${id}`;
+function run(hook, session = 'cse_' + MINE) {
   const stdout = execFileSync('python3', [HOOK], {
     input: typeof hook === 'string' ? hook : JSON.stringify({ transcript_path: transcript, cwd: work, ...hook }),
-    encoding: 'utf8',
+    encoding: 'utf8', env: { ...process.env, CLAUDE_CODE_REMOTE_SESSION_ID: session },
   }).trim();
   return stdout ? JSON.parse(stdout) : null;
 }
@@ -86,6 +91,11 @@ test('the limits: a second stop in one turn passes, and so does input it cannot 
 });
 
 test('a page committed since the owner\'s last message needs a render link', () => {
+  // Between the message at 12:00 and the injected note and tool result after
+  // it, neither of which is the owner's.
+  writeFileSync(path.join(site, 'early.html'), '<p>soon after');
+  git(['add', '.']); git(['commit', '-q', '-m', 'before the note'], '2026-10-20T12:02:00Z');
+  assert.match(run({ last_assistant_message: 'Changed it.' }).reason, /site\/early\.html/);
   writeFileSync(path.join(site, 'new.html'), '<p>after');
   git(['add', '.']); git(['commit', '-q', '-m', 'after the message'], '2026-10-20T12:10:00Z');
   const reply = 'Changed the page.\n\n🟢 **Ready to continue:** next is the test.';
@@ -99,7 +109,8 @@ test('a page committed since the owner\'s last message needs a render link', () 
 
 test('a link given after the newest page commit counts, so a wake\'s one-line reply passes', () => {
   // The owner's message at 12:00 and the page commit at 12:10 come from the
-  // tests above. A wake's entry is not the owner's, so the window stays open.
+  // tests above. A wake's entry is not the owner's, so a page committed before
+  // it at 12:17 still owes a link.
   const woken = path.join(tmp, 'woken.jsonl');
   writeFileSync(woken, readFileSync(transcript, 'utf8') + [
     { type: 'assistant', timestamp: '2026-10-20T12:15:00.000Z',
@@ -109,10 +120,79 @@ test('a link given after the newest page commit counts, so a wake\'s one-line re
   ].map(r => JSON.stringify(r)).join('\n') + '\n');
   const wake = 'CI passed on the PR.';
   assert.equal(run({ transcript_path: woken, last_assistant_message: wake }), null);
-  writeFileSync(path.join(site, 'new.html'), '<p>fixed on the wake');
-  git(['add', '.']); git(['commit', '-q', '-m', 'a fix on the wake'], '2026-10-20T12:25:00Z');
+  writeFileSync(path.join(site, 'new.html'), '<p>fixed');
+  git(['add', '.']); git(['commit', '-q', '-m', 'a fix after the link'], '2026-10-20T12:17:00Z');
   assert.equal(run({ transcript_path: woken, last_assistant_message: wake }).decision, 'block',
                'a page committed after the link owes a new one');
+});
+
+test('a look link counts, in the reply or in one before a wake', () => {
+  // The fix at 12:17 above is the newest page commit.
+  const look = '👁️‍🗨️ [See it](https://example.test/web-tools/app/?app=site@b@1234abcd#view=x&tab=y&look=261225-abc123)';
+  const close = '\n\n🟢 **Ready to continue:** x';
+  assert.equal(run({ last_assistant_message: 'Changed it.\n' + look + close }), null);
+  assert.equal(run({ last_assistant_message: 'Changed it.\n[See it](https://example.test/p.html#steps=W10)' + close }), null);
+  assert.equal(run({ last_assistant_message: 'Changed it.\n👁️‍🗨️ [See it](https://example.test/p.html)' + close }).decision, 'block',
+               'the glyph on a link with no look in its address');
+  const woken = path.join(tmp, 'woken-look.jsonl');
+  writeFileSync(woken, readFileSync(transcript, 'utf8') + JSON.stringify({ type: 'assistant', timestamp: '2026-10-20T12:18:00.000Z',
+    message: { content: [{ type: 'text', text: look }] } }) + '\n');
+  assert.equal(run({ transcript_path: woken, last_assistant_message: 'CI passed on the PR.' }), null);
+});
+
+test('only this session\'s own page commits count, by the trailer and then by where the commit was made', () => {
+  // A clone per case, so each checkout's reflog holds only its own history.
+  // `origin` stands in for the shared main another session commits to.
+  const origin = path.join(tmp, 'origin');
+  mkdirSync(origin);
+  const at = (cwd, args, date = '2026-10-20T12:30:00Z') => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
+    { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
+  at(origin, ['init', '-q', '-b', 'main']);
+  at(origin, ['commit', '-q', '--allow-empty', '-m', 'start'], '2026-10-20T11:00:00Z');
+  const commit = (cwd, file, message) => {
+    writeFileSync(path.join(cwd, file), '<p>' + file);
+    at(cwd, ['add', '.']); at(cwd, ['commit', '-q', '-m', message]);
+  };
+  const reply = { last_assistant_message: 'Pulled.\n\n🟢 **Ready to continue:** next.' };
+  let n = 0;
+  const checkout = () => {
+    const dir = path.join(tmp, 'case-' + ++n);
+    mkdirSync(dir);
+    at(dir, ['clone', '-q', origin, 'repo']);
+    return { cwd: dir, repo: path.join(dir, 'repo') };
+  };
+
+  const pulled = checkout();
+  commit(origin, 'theirs.html', 'another session' + by(OTHER));
+  commit(origin, 'bot.html', 'no trailer');
+  at(pulled.repo, ['pull', '-q', '--ff-only']);
+  assert.equal(run({ ...reply, cwd: pulled.cwd }), null, 'pulled, another session\'s or nobody\'s, owes no link');
+  assert.equal(run({ ...reply, cwd: pulled.cwd }, ''), null, 'nor where the running session has no claude.ai id');
+
+  commit(pulled.repo, 'mine.html', 'mine' + by(MINE));
+  const d = run({ ...reply, cwd: pulled.cwd });
+  assert.match(d.reason, /repo\/mine\.html/);
+  assert.doesNotMatch(d.reason, /theirs|bot/, 'the others are not named beside it');
+  assert.match(run({ ...reply, cwd: pulled.cwd }, '').reason, /mine\.html/, 'with no id to compare, made here is enough');
+
+  const shared = checkout();
+  commit(shared.repo, 'neighbour.html', 'another session in this checkout' + by(OTHER));
+  assert.equal(run({ ...reply, cwd: shared.cwd }), null, 'the trailer outranks where it was made');
+  commit(shared.repo, 'plain.html', 'made here with no trailer');
+  assert.match(run({ ...reply, cwd: shared.cwd }).reason, /changed repo\/plain\.html,/);
+
+  const fetched = checkout();
+  commit(origin, 'elsewhere.html', 'mine, from my other checkout' + by(MINE));
+  at(fetched.repo, ['pull', '-q', '--ff-only']);
+  assert.match(run({ ...reply, cwd: fetched.cwd }).reason, /elsewhere\.html/, 'mine wherever it was made');
+
+  const rebased = checkout();
+  commit(rebased.repo, 'local.html', 'made here, no trailer, then rebased');
+  commit(origin, 'later.html', 'a later pull');
+  at(rebased.repo, ['pull', '-q', '--rebase']);
+  const moved = run({ ...reply, cwd: rebased.cwd }).reason;
+  assert.match(moved, /local\.html/, 'a rebase keeps it this checkout\'s own');
+  assert.doesNotMatch(moved, /later\.html/);
 });
 
 test('it is registered once, at Stop, through the plugin root', () => {

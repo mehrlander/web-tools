@@ -14,8 +14,8 @@
 //      one, and otherwise miss rather than reaching the network (see the
 //      sibling branch), as are a sibling's one-directory git tree and its
 //      blobs by sha (the sibling git branch). Nothing else: another repo's
-//      metadata and recursive trees match no branch here, so they still pass
-//      through and fail in the sandbox. Identity endpoints (/user, /user/repos) are NOT
+//      metadata and recursive trees match no branch here, so they are refused
+//      (LIVE GITHUB API READS, below). Identity endpoints (/user, /user/repos) are NOT
 //      impersonated, since "who am I" has no local answer; pages must keep
 //      first paint off them (see testing.md).
 //   3. Third-party libs — Tailwind/daisyUI/Phosphor/Alpine/etc. from jsDelivr +
@@ -29,8 +29,28 @@
 //   { kind:'empty',   contentType }        a known-but-unvendored dep: serve
 //                                          nothing (don't break on it), and the
 //                                          `tag` says what was skipped
-//   { kind:'continue' }                    an allowed host (fonts, APIs): let it
-//                                          go to the network unchanged
+//   { kind:'continue' }                    an allowed host (fonts; the GitHub API
+//                                          under SHOT_LIVE_API): let it go to
+//                                          the network unchanged
+//
+// LIVE GITHUB API READS are refused unless the run asks for them. An
+// api.github.com request no rule here answers gets a local 404 (`refused: true`
+// on the result, `api off <path>` as its tag), because a live one spends an
+// hourly allowance other sessions and the owner's jobs also use. SHOT_LIVE_API
+// is the one switch, read here for every caller:
+//   unset   refused, as is any value not listed here.
+//   1       passed on as the page sent it, with no budget guard. It spends
+//           the page's own token, or GitHub's anonymous allowance of sixty
+//           calls an hour for an address. Chromium uses HTTPS_PROXY where it
+//           is set, so in a cloud session the request leaves through the agent
+//           proxy, which may add its own credential and spend the allowance
+//           live-budget.mjs guards.
+//   proxy   passed on to a caller that relays reads through the agent proxy,
+//           with its credential, behind live-budget.mjs's guard. Such a caller
+//           says so (relayLiveReads): screenshot.mjs and route-audit.mjs do.
+//           Anywhere else it is refused, since nothing would guard the read.
+// A script that needs live reads sets the variable itself. The run's
+// `render-api:` line (api-tally.mjs) says how many requests were refused.
 //
 // Used by node/render/screenshot.mjs (pixels) and node/render/netlog.mjs
 // (request counts), both on the Playwright route, and reusable by any future
@@ -44,7 +64,7 @@ import { readFileSync, existsSync, statSync, lstatSync, readdirSync } from 'node
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { armTally, noteApi } from './api-tally.mjs';
+import { armTally, noteApi, noteRefused } from './api-tally.mjs';
 
 export const REPO = 'mehrlander/web-tools';
 
@@ -114,13 +134,17 @@ function refAt(root, ref) {
 // Where a sibling checkout named `name` sits: beside this one, or, in the
 // Lenovo's layout (each repository a folder holding `main` and `worktrees/`),
 // `<repo>/main` beside this checkout's repository folder, so web-tools/main
-// reads web-tools-private/main. Returns the beside path when neither holds a
-// checkout, so a caller's own existence check still answers the miss.
+// and web-tools/worktrees/<name> both read web-tools-private/main. Returns the
+// beside path when neither holds a checkout, so a caller's own existence check
+// still answers the miss.
 export function siblingRoot(repoRoot, name) {
   const beside = path.resolve(repoRoot, '..', name);
   if (existsSync(path.join(beside, '.git'))) return beside;
-  if (path.basename(path.resolve(repoRoot)) === 'main') {
-    const alt = path.resolve(repoRoot, '..', '..', name, 'main');
+  const here = path.resolve(repoRoot), parent = path.dirname(here);
+  const repoDir = path.basename(here) === 'main' ? parent
+    : path.basename(parent) === 'worktrees' ? path.dirname(parent) : null;
+  if (repoDir) {
+    const alt = path.resolve(repoDir, '..', name, 'main');
     if (existsSync(path.join(alt, '.git'))) return alt;
   }
   return beside;
@@ -181,6 +205,18 @@ function nodeFile(repoRoot, pkg, sub, esm, cdn) {
     } catch {}
   }
   return path.join(dir, 'index.js');
+}
+
+// The files of a `git --numstat -z` output. With -z a rename leaves the path
+// empty and gives the old and the new one after it; the file is the new one.
+export function numstat(out) {
+  const files = [], fields = out.split('\0');
+  for (let i = 0; i < fields.length; i++) {
+    const m = /^(\S+)\t(\S+)\t(.*)$/s.exec(fields[i]);
+    if (!m) continue;
+    files.push({ path: m[3] || fields[i += 2], additions: +m[1] || 0, deletions: +m[2] || 0 });
+  }
+  return files;
 }
 
 // Parse a jsDelivr `npm/<pkg>[@ver]/<sub>` or unpkg `<pkg>[@ver]/<sub>` spec
@@ -380,11 +416,9 @@ function localCommits(u, root, accept = '') {
       return { kind: 'fulfill', status: 200, contentType: 'application/vnd.github.sha; charset=utf-8',
                tag: `api commit ${one[1].slice(0, 7)} (sha)`, body: r.stdout.split('\x1f')[0].trim() };
     }
-    const num = git('show', '--numstat', '--format=', rev(decodeURIComponent(one[1]))).stdout.trim();
-    const files = num ? num.split('\n').map(l => {
-      const [a, d, filename] = l.split('\t');
-      return { filename, status: 'modified', additions: +a || 0, deletions: +d || 0, changes: (+a || 0) + (+d || 0) };
-    }) : [];
+    const files = numstat(git('show', '--numstat', '-z', '--format=', rev(decodeURIComponent(one[1]))).stdout)
+      .map(({ path: filename, additions, deletions }) =>
+        ({ filename, status: 'modified', additions, deletions, changes: additions + deletions }));
     return json(200, commitJson(r.stdout.replace(/\x1e\s*$/, '').split('\x1f'), files), `api commit ${one[1].slice(0, 7)}`);
   }
   const q = u.searchParams, per = Math.min(100, +q.get('per_page') || 30), page = Math.max(1, +q.get('page') || 1);
@@ -398,9 +432,37 @@ function localCommits(u, root, accept = '') {
   return json(200, list, `api commits${q.get('path') ? ' ' + q.get('path') : ''}`);
 }
 
+// One git process reads an object's id, type and bytes together. A read used to
+// start four, each blocking every other answer, and on Windows, where starting
+// a process is slow, a page's reads queued past the sweep's cap. `at` is a full
+// commit id, so what it names never changes and is kept for later pages.
+const objects = new Map();
+let objectBytes = 0;
+export function readObject(root, at, rel) {
+  const spec = rel ? `${at}:${rel}` : `${at}^{tree}`;
+  if (/[\r\n]/.test(spec)) return null;
+  const key = root + '\0' + spec;
+  if (objects.has(key)) return objects.get(key);
+  const out = spawnSync('git', ['-C', root, 'cat-file', '--batch'], { input: spec + '\n', maxBuffer: 256 << 20 }).stdout;
+  const end = out ? out.indexOf(10) : -1;
+  const m = end > 0 && /^([0-9a-f]{40,64}) (\w+) (\d+)$/.exec(out.subarray(0, end).toString());
+  if (!m) return null;
+  const bytes = out.subarray(end + 1, end + 1 + +m[3]);
+  if (bytes.length !== +m[3]) return null;
+  if ((objectBytes += bytes.length) > 128 << 20) { objects.clear(); objectBytes = bytes.length; }
+  const found = { sha: m[1], type: m[2], bytes };
+  objects.set(key, found);
+  return found;
+}
+
+// A page asks for the same ref many times in a burst, so its commit is kept
+// briefly. A ref git does not know is asked again each time.
+const COMMIT_KEPT_MS = 5000;
+const commits = new Map();
+
 // SHOT_GIT_API's answers (see its call in resolveCdn). Returns null for a
 // request it does not own, so every other rule still applies.
-function gitEvidence(u, repoRoot) {
+function gitEvidence(u, repoRoot, headers = {}) {
   const m = /^\/repos\/([^/]+)\/([^/]+)\/(branches|compare|pulls|contents|commits)(?:\/(.*))?$/.exec(u.pathname);
   if (!m) return null;
   const [, owner, name, what, rest = ''] = m;
@@ -411,9 +473,14 @@ function gitEvidence(u, repoRoot) {
                                               tag: 'git-api ' + tag, body: JSON.stringify(body) });
   const missing = (tag) => json({ message: 'Not Found' }, 'MISS ' + tag, 404);
   const commitOf = (ref) => {
+    const key = root + '\0' + ref, known = commits.get(key);
+    if (known && Date.now() - known.t < COMMIT_KEPT_MS) return known.sha;
     for (const c of [`refs/remotes/origin/${ref}`, ref]) {
       const r = git('rev-parse', '--verify', '-q', `${c}^{commit}`);
-      if (r.status === 0) return r.stdout.trim();
+      if (r.status !== 0) continue;
+      const sha = r.stdout.trim();
+      commits.set(key, { sha, t: Date.now() });
+      return sha;
     }
     return '';
   };
@@ -432,11 +499,13 @@ function gitEvidence(u, repoRoot) {
     // The merge base and the files that differ from it, as GitHub's compare
     // gives them. The viewer's Changes mode reads both.
     const mb = git('merge-base', b, h).stdout.trim();
-    const files = !mb ? [] : git('diff', '--name-status', '-M', mb, h).stdout.split('\n').filter(Boolean).map((line) => {
-      const [st, from, to] = line.split('\t');
-      return st[0] === 'R' ? { filename: to, previous_filename: from, status: 'renamed' }
-        : { filename: from, status: st[0] === 'A' ? 'added' : st[0] === 'D' ? 'removed' : 'modified' };
-    });
+    // With -z: status, path, and for a rename a second path, the new one.
+    const files = [], changed = mb ? git('diff', '--name-status', '-z', '-M', mb, h).stdout.split('\0') : [];
+    for (let i = 0; i + 1 < changed.length;) {
+      const st = changed[i++], from = changed[i++];
+      files.push(st[0] === 'R' ? { filename: changed[i++], previous_filename: from, status: 'renamed' }
+        : { filename: from, status: st[0] === 'A' ? 'added' : st[0] === 'D' ? 'removed' : 'modified' });
+    }
     return json({ status, ahead_by: ahead, behind_by: behind, ...(mb ? { merge_base_commit: { sha: mb } } : {}), files },
                 `${name} compare ${status}`);
   }
@@ -467,20 +536,22 @@ function gitEvidence(u, repoRoot) {
   if (!at) return null;
   if (what === 'contents') {
     const rel = dec(rest).replace(/\/$/, '');
-    const spec = rel ? `${at}:${rel}` : `${at}^{tree}`;
-    const type = git('cat-file', '-t', spec).stdout.trim();
-    if (type === 'tree') {
-      const entries = git('ls-tree', spec).stdout.split('\n').filter(Boolean).map(line => {
-        const [meta, nm] = line.split('\t');
+    const found = readObject(root, at, rel);
+    if (found?.type === 'tree') {
+      const entries = git('ls-tree', '-z', found.sha).stdout.split('\0').filter(Boolean).map(line => {
+        const tab = line.indexOf('\t'), meta = line.slice(0, tab), nm = line.slice(tab + 1);
         const [, kind, sha] = meta.split(' ');
         return { name: nm, path: rel ? `${rel}/${nm}` : nm, type: kind === 'tree' ? 'dir' : 'file', sha, size: 0 };
       });
       return json(entries, `${name} dir ${rel || '/'} @${ref}`);
     }
-    if (type === 'blob') {
-      const bytes = spawnSync('git', ['-C', root, 'show', spec], { maxBuffer: 64 << 20 }).stdout;
-      return json({ content: bytes.toString('base64'), encoding: 'base64', sha: git('rev-parse', spec).stdout.trim(),
-                    size: bytes.length }, `${name} ${rel} @${ref}`);
+    if (found?.type === 'blob') {
+      // The raw media type answers the file itself, as GitHub does and as the
+      // sibling route in resolve() does.
+      if (/vnd\.github\.raw/.test(String(headers.accept || headers.Accept || '')))
+        return { kind: 'fulfill', contentType: 'application/vnd.github.raw; charset=utf-8', tag: `git-api ${name} ${rel} @${ref} (raw)`, body: found.bytes };
+      return json({ content: found.bytes.toString('base64'), encoding: 'base64', sha: found.sha,
+                    size: found.bytes.length }, `${name} ${rel} @${ref}`);
     }
     return missing(`${name} ${rel} @${ref}`);
   }
@@ -503,14 +574,19 @@ function gitEvidence(u, repoRoot) {
 const notFound = (tag) => ({ kind: 'fulfill', status: 404, contentType: 'application/json; charset=utf-8',
                              body: '{"message":"Not Found"}', tag });
 
+// Whether this run's caller relays live reads behind the budget guard.
+let relayed = false;
+export function relayLiveReads() { relayed = true; }
+
 // Every resolution is also counted for the render's GitHub API tally
 // (api-tally.mjs): a pass-through as live-anon, which live-proxy.mjs moves to
-// live-proxy when it relays the request, an API-off 404 as blocked, and any
+// live-proxy when it relays the request, a refused request as blocked, and any
 // other answer as local.
 export function resolveCdn(rawUrl, repoRoot, ref, headers = {}) {
   armTally();
   const r = resolve(rawUrl, repoRoot, ref, headers);
-  noteApi(rawUrl, r.kind === 'continue' ? 'live-anon' : /^api off /.test(r.tag || '') ? 'blocked' : 'local');
+  if (r.refused) noteRefused(rawUrl);
+  else noteApi(rawUrl, r.kind === 'continue' ? 'live-anon' : 'local');
   return r;
 }
 
@@ -594,7 +670,7 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   // this checkout's uncommitted code still runs.
   if (host === 'api.github.com' && process.env.SHOT_GIT_API) {
     const own = u.pathname === `/repos/${REPO}` || u.pathname.startsWith(`/repos/${REPO}/`);
-    const hit = process.env.SHOT_GIT_API === 'siblings' && own ? null : gitEvidence(u, repoRoot);
+    const hit = process.env.SHOT_GIT_API === 'siblings' && own ? null : gitEvidence(u, repoRoot, headers);
     if (hit) return hit;
   }
 
@@ -701,10 +777,10 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   // Icons tab).
   const gitTree = (root, ref, rel) => {
     if (!ref || CODE.test(rel)) return null;
-    const r = spawnSync('git', ['-C', root, 'ls-tree', `${refAt(root, ref)}:${rel}`], { encoding: 'utf8' });
+    const r = spawnSync('git', ['-C', root, 'ls-tree', '-z', `${refAt(root, ref)}:${rel}`], { encoding: 'utf8' });
     if (r.status !== 0) return null;
-    return r.stdout.split('\n').filter(Boolean).map(line => {
-      const [meta, name] = line.split('\t'), [, type, sha] = meta.split(' ');
+    return r.stdout.split('\0').filter(Boolean).map(line => {
+      const tab = line.indexOf('\t'), name = line.slice(tab + 1), [, type, sha] = line.slice(0, tab).split(' ');
       return { name, path: rel ? `${rel}/${name}` : name, type: type === 'tree' ? 'dir' : 'file',
                sha, size: 0, html_url: '', download_url: '' };
     });
@@ -900,16 +976,16 @@ function resolve(rawUrl, repoRoot, ref, headers) {
     return { kind: 'empty', contentType: 'application/javascript; charset=utf-8', tag: `skip ${host}${u.pathname}` };
   }
 
-  // --- The live GitHub API, off on request ---------------------------------
-  // SHOT_NO_LIVE_API=1 answers every api.github.com call no rule above did with
-  // a local 404, instead of passing it on. The app shell spends about seventy
-  // unauthenticated calls per load (open pull requests, branch comparisons,
-  // GraphQL) whatever the view, against GitHub's sixty an hour, and past that
-  // limit a 403 makes it swap the view for its token prompt. A 404 reads as
-  // missing data instead, so a batch of shots no longer depends on which run
-  // crossed the limit. Off by default; node/build/ui-recipes.mjs sets it.
-  if (host === 'api.github.com' && process.env.SHOT_NO_LIVE_API) {
-    return { kind: 'fulfill', status: 404, contentType: 'application/json; charset=utf-8',
+  // --- The live GitHub API, off unless SHOT_LIVE_API asks for it -----------
+  // The header says what each value does. A 404 and not a 403: the app shell
+  // makes about seventy calls per load (open pull requests, branch comparisons,
+  // GraphQL) whatever the view, against the sixty an hour GitHub allows without
+  // a token, and past that limit a 403 makes it swap the view for its token
+  // prompt. A 404 reads as missing data instead, so a shot does not depend on
+  // which run crossed the limit.
+  const live = process.env.SHOT_LIVE_API;
+  if (host === 'api.github.com' && live !== '1' && !(live === 'proxy' && relayed)) {
+    return { kind: 'fulfill', status: 404, refused: true, contentType: 'application/json; charset=utf-8',
              body: '{"message":"Not Found (local render: live API off)"}', tag: `api off ${u.pathname}` };
   }
 

@@ -3,9 +3,9 @@
 // IndexedDB to list, including a legacy shelf. The scenario then opens the Map's
 // Skills tab, whose manifest read fails with 401, so the shot shows the app
 // routing the failure to ?view=here rather than the gh-auth takeover.
-// Run with SHOT_NO_LIVE_API=1 so no live call is spent or answered.
+// Run without SHOT_LIVE_API, so no live call is spent or answered.
 //
-//   SHOT_NO_LIVE_API=1 npm run shot -- app/index.html --full \
+//   npm run shot -- app/index.html --full \
 //     --script node/render/scenarios/here-expired-token.mjs
 
 // Stand-in storage for a This browser shot: a token GitHub now rejects, its

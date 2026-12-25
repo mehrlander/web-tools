@@ -20,10 +20,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import { repoRoot } from '../repo-root.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/invoke-default.sh');
 const SURFACING = readFileSync(path.join(repoRoot, 'docs/CONVERSATION.md'), 'utf8');
@@ -38,16 +38,10 @@ const BOTH = { 'CLAUDE.md': '@docs/CONVERSATION.md\n@docs/QUALIFIED-WRITING.md\n
 // candidate. Found the first time this was exercised by hand: 42 scratch
 // clones left by python/showing.py, each carrying a .web-tools.json, turned
 // up in the output.
-const tmp = mkdtempSync(path.join(os.tmpdir(), 'invoke-default-'));
+const tmp = scratch('invoke-default-');
 const build = (name, repos) => {
   const root = path.join(tmp, name);
-  for (const [repo, files] of Object.entries(repos)) {
-    for (const [rel, body] of Object.entries(files)) {
-      const full = path.join(root, repo, rel);
-      mkdirSync(path.dirname(full), { recursive: true });
-      writeFileSync(full, body);
-    }
-  }
+  for (const [repo, files] of Object.entries(repos)) put(path.join(root, repo), files);
   return root;
 };
 
@@ -154,7 +148,7 @@ test('the plugin registers it as its OWN SessionStart entries, not inside the di
   }
   // The directive at startup and resume; after a compaction, which drops the
   // conventions from context with nothing on disk changed, the text itself, one
-  // entry per part. topic-context, inquiry-pending and standing-sessions also fire again on compact.
+  // entry per part. topic-context, inquiry-pending and standing-sessions also fire again on compact, and standing-context only then.
   const directive = mine.filter(e => !/--part/.test(e.hooks[0].command));
   assert.equal(directive.length, 1, 'the directive is registered exactly once');
   assert.equal(directive[0].matcher, 'startup|resume');
@@ -162,15 +156,15 @@ test('the plugin registers it as its OWN SessionStart entries, not inside the di
   assert.deepEqual(parts.map(e => e.hooks[0].command.match(/--part (\d+)$/)[1]), ['1', '2', '3'],
     'one entry per part, numbered from 1, matching PARTS in the script');
   for (const e of parts) assert.equal(e.matcher, 'compact', 'the parts fire only after a compaction');
-  const again = entries.filter(e => e.hooks.some(h => /(topic-context|inquiry-pending|standing-sessions)\.py/.test(h.command)));
+  const again = entries.filter(e => e.hooks.some(h => /(topic-context|inquiry-pending|standing-sessions|standing-context)\.py/.test(h.command)));
   for (const e of entries.filter(e => !mine.includes(e) && !again.includes(e))) assert.equal(e.matcher, 'startup|resume', 'the other session-start hooks fire on the same two events');
 });
 
-// After a compaction the parts reprint the three files the default skill
+// After a compaction the parts reprint the four files the default skill
 // loads. Each part must stay under the hooks reference's 10,000-character cap,
 // past which the harness passes a file path and a 2,000-character preview, and
-// the parts together must carry every line of the three files in order.
-const PLUGIN_FILES = ['skills/default/CONVERSATION.md', 'skills/default/QUALIFIED-WRITING.md', 'skills/documentation/SKILL.md'];
+// the parts together must carry every line of the four files in order.
+const PLUGIN_FILES = ['skills/default/CONVERSATION.md', 'skills/default/QUALIFIED-WRITING.md', 'skills/documentation/SKILL.md', 'skills/default/WORKING-MANDATE.md'];
 const PARTS = 3;
 
 test('after a compaction the parts carry the whole text, each under the cap', () => {
@@ -186,7 +180,7 @@ test('after a compaction the parts carry the whole text, each under the cap', ()
   }
   const body = printed.join('\n').split('\n').filter(l => !/^(The plugin's conventions, part|===== )/.test(l) && l.trim());
   const want = PLUGIN_FILES.flatMap(f => readFileSync(path.join(repoRoot, f), 'utf8').split('\n')).filter(l => l.trim());
-  assert.deepEqual(body, want, 'every non-blank line of the three files, in order, and nothing else');
+  assert.deepEqual(body, want, 'every non-blank line of the four files, in order, and nothing else');
   assert.doesNotMatch(printed.join('\n'), /Invoke \/portable:default/, 'the text replaces the directive');
 });
 
@@ -210,5 +204,3 @@ test('the directive fits the preview a truncated hook payload leaves', () => {
   assert.ok(Buffer.byteLength(run(root)) < 500,
     'a directive is one instruction and its reason, not a summary of the conventions');
 });
-
-process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));

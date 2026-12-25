@@ -24,7 +24,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -139,10 +139,22 @@ test('the repo carries no dead colour utility', { skip: !installed && 'daisyUI n
   assert.equal(code, 0, out);
 });
 
-test('the supported set is DERIVED, so it tracks the installed daisyUI', { skip: !installed && 'daisyUI not installed' }, () => {
+test('the installed daisyUI yields a supported set of a plausible size', { skip: !installed && 'daisyUI not installed' }, () => {
   const { out } = run(['--check', '/dev/null']);
   const m = out.match(/(\d+) classes shipped by the installed daisyUI across (\d+) families/);
   assert.ok(m, 'the run reports what it derived: ' + out.trim());
   assert.ok(Number(m[1]) > 100, 'a plausible class count, not an empty parse: ' + m[1]);
   assert.ok(Number(m[2]) > 10, 'and a plausible family count: ' + m[2]);
+});
+
+// A colour with a hyphen of its own (base-200, primary-content) is one colour,
+// so bg-base-200 is in family bg and not in a family bg-base.
+test('a family is counted once, whatever its colours are called', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'dead-family-'));
+  try {
+    mkdirSync(path.join(dir, 'node_modules/daisyui'), { recursive: true });
+    writeFileSync(path.join(dir, 'node_modules/daisyui/daisyui.css'),
+      '.bg-primary{}.bg-base-200{}.bg-primary-content{}.bg-base-content{}.btn-primary{}');
+    assert.match(run(['--root', dir, '/dev/null']).out, /5 classes shipped by the installed daisyUI across 2 families/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

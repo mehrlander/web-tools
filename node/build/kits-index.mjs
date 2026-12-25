@@ -19,12 +19,14 @@
 //              shelf's shape rule makes the public handle (README, rule 3)
 //   gloss      the first sentence of the leading comment block, the kit's own
 //              filename prefix stripped; blank where the file opens with code
-//   lines      file length
+//   lines      file length, about (counts.mjs)
 //   boot       yes when gh-boot.js's BOOT manifest or FAB_BOOT loads it on
 //              every chain-boot page: a fact about cost, not about the folder
 //   demo       yes when lib/kits/demos/<name>.html exists
-//   users      how many other files under lib/, pages/ and app/ name the kit
-//              by its load path (kits/<name>.js); the demo counts, the kit
+//   users      how many other files under lib/, pages/ and app/ load the kit:
+//              their code names its load path (kits/<name>.js, or
+//              ../<name>.js in a demo) outside a comment, or the app's
+//              bundle lists it (build-app.mjs); the demo counts, the kit
 //              itself does not
 //   used_by    those files, `;`-joined, so a reader can tell which pages
 //              and components a kit reaches (lib/kits/page-reach.js)
@@ -36,8 +38,10 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeCsv } from './registries-load.mjs';
+import { parseCsv, writeCsv } from './registries-load.mjs';
+import { keepCounts, TENTH, QUARTER } from './counts.mjs';
 import { matcher } from './needles.mjs';
+import { stripComments } from './docs-reach.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
@@ -46,8 +50,8 @@ export const KITS_COLS = ['path', 'namespace', 'gloss', 'lines', 'boot', 'demo',
 const HEADLINE_MAX = 160;
 
 function tracked(repoRoot) {
-  return execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8' })
-    .split('\n').filter(Boolean);
+  return execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' })
+    .split('\0').filter(Boolean);
 }
 
 const read = (repoRoot, rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
@@ -72,7 +76,7 @@ function leadingComment(src) {
  * rule stripped. `kits/peek.js — what is under the pointer, and what contains
  * it.` reads `what is under the pointer, and what contains it.`
  */
-export function headlineOf(src, base) {
+export function headlineOf(src, base, max = HEADLINE_MAX) {
   let text = leadingComment(src);
   if (!text) return '';
   text = text.replace(/^[─\-=\s]+/, '').replace(/[─]{3,}.*$/, '').trim();
@@ -88,13 +92,19 @@ export function headlineOf(src, base) {
   // by a space, so it survives.
   const m = text.match(/^(.*?[.!?])(?:\s|$)/);
   let first = (m ? m[1] : text).trim();
-  if (first.length > HEADLINE_MAX) first = first.slice(0, HEADLINE_MAX - 1).replace(/\s+\S*$/, '') + '…';
+  if (first.length > max) first = first.slice(0, max - 1).replace(/\s+\S*$/, '') + '…';
   return first;
 }
 
-/** The public namespace: the last top-level `window.<name> =` in the file. */
+/**
+ * The public namespace: the last top-level `window.<name> =` in the file. A file
+ * with no wrapper function writes it at the line's start; in one with a wrapper,
+ * the last at any indent is read.
+ */
 export function namespaceOf(src) {
   let last = '';
+  for (const m of src.matchAll(/^window\.([A-Za-z_$][\w$]*)\s*=[^=]/gm)) last = m[1];
+  if (last) return last;
   for (const m of src.matchAll(/^\s*(?:window|globalThis|root)\.([A-Za-z_$][\w$]*)\s*=[^=]/gm)) last = m[1];
   return last;
 }
@@ -129,14 +139,19 @@ export function deriveKits(repoRoot) {
     /\.(html|js|mjs)$/.test(f));
   const sources = new Map(readers.map(f => [f, read(repoRoot, f)]));
   const names = [...sources.keys()];
-  const holders = matcher(kits.map(rel => 'kits/' + path.posix.basename(rel))).within([...sources.values()]);
+  // A comment that names a kit loads nothing. A demo loads its kit beside it.
+  const code = names.map(f => stripComments(f.startsWith('lib/kits/demos/') ? sources.get(f).replace(/(["'])\.\.\/([\w-]+\.js)/g, '$1kits/$2') : sources.get(f)));
+  const holders = matcher(kits.map(rel => 'kits/' + path.posix.basename(rel))).within(code);
+  // The app's bundle carries the kits build-app.mjs lists, so the page that
+  // loads the bundle loads them, with no path of its own to say so.
+  const bundled = new Set([...read(repoRoot, 'node/build/build-app.mjs').matchAll(/['"](kits\/[\w-]+\.js)['"]/g)].map(m => m[1]));
   const inTests = matcher(kits.map(rel => path.posix.basename(rel))).present(tests);
 
   return kits.map(rel => {
     const src = sources.get(rel) ?? read(repoRoot, rel);
     const base = path.posix.basename(rel);
     const load = 'kits/' + base;
-    const usedBy = holders.get(load).filter(i => names[i] !== rel).map(i => names[i]).sort();
+    const usedBy = [...new Set([...holders.get(load).filter(i => names[i] !== rel).map(i => names[i]), ...(bundled.has(load) ? ['app/index.html'] : [])])].sort();
     const users = usedBy.length;
     return {
       path: rel,
@@ -157,11 +172,11 @@ export function deriveKits(repoRoot) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const file = path.join(repoRoot, 'docs', 'kits.csv');
   const checkOnly = process.argv.includes('--check');
-  const rows = deriveKits(repoRoot);
+  let current = '';
+  try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
+  const rows = keepCounts(deriveKits(repoRoot), parseCsv(current), ['lines'], checkOnly ? QUARTER : TENTH);
   const bytes = writeCsv(rows, KITS_COLS);
   if (checkOnly) {
-    let current = null;
-    try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
     if (current !== bytes) {
       console.error('docs/kits.csv is behind its sources; run: npm run kits-index');
       process.exit(1);

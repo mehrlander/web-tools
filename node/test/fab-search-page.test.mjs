@@ -127,7 +127,8 @@ test('a scope naming a branch asks the names alone, and says why', async () => {
     await until(() => !d.floorSearchBusy);
     assert.deepEqual(CALLS.map(c => c.mode), ['names']);
     assert.equal(CALLS[0].repo, 'me/a'); assert.equal(CALLS[0].ref, 'dev');
-    assert.match(host.querySelector('[data-fab-search-covers]').textContent, /content index holds default branches only/);
+    const covers = await until(() => host.querySelector('[data-fab-search-covers]'), 'the page');
+    assert.match(covers.textContent, /content index holds default branches only/);
     assert.notEqual(host.querySelector('[data-fab-search-scope]').style.display, 'none', 'the scope row shows while scoped');
   } finally { host.remove(); }
 });
@@ -267,6 +268,71 @@ test('Sessions, Chats and Policies answer under their own pills', async () => {
   } finally { host.remove(); }
 });
 
+test('Lists: a list or a folder of them that does not read is named above the results, and an empty answer is not "none found"', async () => {
+  reset();
+  (0, window.Function)(readFileSync(new URL('../../lib/kits/lists.js', import.meta.url), 'utf8'))();
+  const { host, d } = await mount(), GH = window.GH;
+  const files = { 'lists/jot.json': { items: [{ id: 'j1', text: 'a floor plan' }] }, 'lists/a.json': { title: 'Floors', items: [] }, 'lists/b.json': { title: 'Bricks', items: [] } };
+  let refuse = (p) => p === 'lists/b.json';
+  window.GH = class {
+    constructor(o) { this.repo = o.repo; }
+    async get(p) {
+      if (refuse(p)) throw Object.assign(new Error('403: API rate limit exceeded'), { status: 403 });
+      if (this.repo !== 'mehrlander/web-tools' && files[p]) return { text: JSON.stringify(files[p]), sha: p };
+      throw Object.assign(new Error('404'), { status: 404 });
+    }
+    async req(p) {
+      if (refuse(p)) throw new TypeError('Load failed');
+      if (this.repo === 'mehrlander/web-tools') throw Object.assign(new Error('404'), { status: 404 });
+      return ['a.json', 'b.json'].map(name => ({ type: 'file', name }));
+    }
+  };
+  const note = () => host.querySelector('[data-fab-search-note]'), labels = () => plain(d.floorSearchHits.map(h => h.label));
+  try {
+    await d.floorSearchOpen({ q: 'floor', group: 'lists' });
+    await until(() => note()?.textContent);
+    assert.deepEqual(labels(), ['Floors', 'a floor plan']);
+    assert.equal(note().textContent, 'Could not be read: b.json');
+    assert.equal(note().dataset.titleTip, 'lists/b.json: GitHub refused the read (403)');
+    refuse = (p) => p === 'contents/lists';
+    d._floorListsAt = 0;
+    await d.floorSearchOpen({ q: 'brick', group: 'lists' });
+    await until(() => d.floorSearchRan && !d.floorSearchBusy && d.floorSearchRanQ === 'brick' && /lists in/.test(note().textContent));
+    assert.match(note().textContent, /^Could not be read: lists in \S+, lists in web-tools$/);
+    assert.equal(host.querySelector('[data-fab-search-empty]').style.display, 'none');
+    refuse = () => false;
+    d._floorListsAt = 0;
+    await d.floorSearchOpen({ q: 'bricks', group: 'lists' });
+    await until(() => d.floorSearchRan && !d.floorSearchBusy && d.floorSearchRanQ === 'bricks' && !note().textContent);
+    assert.deepEqual([labels(), note().textContent, note().hasAttribute('data-title-tip')], [['Bricks'], '', false]);
+  } finally { window.GH = GH; host.remove(); }
+});
+
+test('a Sessions search hands over the hidden repositories, from the app or the registry\'s config', async () => {
+  reset();
+  const { host, d } = await mount();
+  const gh = window.GH, notes = [];
+  try {
+    window.__app = { estateHiddenReady: true, estateHidden: ['me/veiled'] };
+    await d.floorSearchOpen({ q: 'floor', group: 'sessions' });
+    await until(() => CALLS.length);
+    assert.deepEqual(plain(await CALLS[0].sessions.hidden), ['me/veiled']);
+    // Off the app, or before it has read its list: the config, read once.
+    window.__app = undefined;
+    const reads = [];
+    window.GH = class { async get(p) { reads.push(p); return { text: '{"hidden":["me/other"]}' }; } };
+    assert.deepEqual(plain(await d._fsHidden('tkn')), ['me/other']);
+    assert.deepEqual(plain(await d._fsHidden('tkn')), ['me/other']);
+    assert.deepEqual(reads, ['.web-tools.json']);
+    // A config that does not read costs the search nothing, and is on record.
+    d._fsHiddenRead = null;
+    window.__note = (e, about) => notes.push(about.why);
+    window.GH = class { async get() { throw Object.assign(new Error('no'), { status: 0 }); } };
+    assert.deepEqual(plain(await d._fsHidden('tkn')), []);
+    assert.equal(notes.length, 1);
+  } finally { window.GH = gh; delete window.__app; delete window.__note; host.remove(); }
+});
+
 test('the address keys follow the ran search', async () => {
   reset();
   const { host, d } = await mount();
@@ -306,7 +372,8 @@ test('words are searched in prose first, and in code and data once asked', async
     await until(() => !d.floorSearchBusy);
     const first = CALLS.find(c => c.mode === 'contents');
     assert.equal(JSON.stringify(first.kinds), JSON.stringify(['md', 'txt']));
-    assert.match(host.querySelector('[data-fab-search-covers]').textContent, /words in Markdown and plain text files \(code and data not yet searched\)/);
+    const covers = await until(() => host.querySelector('[data-fab-search-covers]'), 'the page');
+    assert.match(covers.textContent, /words in Markdown and plain text files \(code and data not yet searched\)/);
     assert.equal(d.floorSearchWiden, 'Search the words in code and data files too');
     await until(() => host.querySelector('[data-fab-search-widen]').style.display !== 'none', 'the widen row shows');
     const widen = host.querySelector('[data-fab-search-widen]');

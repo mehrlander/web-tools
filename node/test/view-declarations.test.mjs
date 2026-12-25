@@ -4,7 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
+import { makeWindow } from './bootstrap.mjs';
+import { fabSource } from './fab-source.mjs';
+import { makeShell } from './shell.mjs';
 
 const root = new URL('../../', import.meta.url);
 const src = (p) => readFileSync(new URL(p, root), 'utf8');
@@ -22,12 +26,30 @@ function boot(...files) {
   return { window, document, CustomEvent };
 }
 
+// One component's data object, off the page: its element is never attached, so
+// no template is drawn, and every method but init and destroy only records its
+// name. What is left is what the component declares, and what it calls on a re-read.
+function component(file, name, kits = []) {
+  const { window } = makeWindow();
+  const factories = {}, calls = [];
+  window.Alpine = global.Alpine = { data: (n, f) => { factories[n] = f; }, $data: () => null, store: () => ({}) };
+  window.gh = { load: async () => {} };
+  for (const f of ['kits/view-declarations.js', ...kits.map(k => 'kits/' + k + '.js'), 'alpineComponents/' + file]) window.eval(src('lib/' + f));
+  window.document.dispatchEvent(new window.Event('alpine:init'));
+  const c = factories[name](), own = Object.getOwnPropertyDescriptors(c);
+  for (const [k, d] of Object.entries(own))
+    if (typeof d.value === 'function' && !['init', 'destroy'].includes(k)) c[k] = (...a) => { calls.push(k); return a[0]; };
+  c.$el = c.$root = window.document.createElement('div');
+  c.$nextTick = c.$watch = () => {};
+  return { c, own, calls, window, D: window.ViewDeclarations };
+}
+
 // The prefixes quick-find's VIEW_PREFIXES held on main before the move, less
 // search:, which left with the Search view (2026-12-15): Search is the floor
 // panel's, reached by Enter on any plain query.
 const BEFORE = {
   sessions: ['session', 'sessions'], branches: ['branch', 'branches'],
-  writes: ['write', 'writes', 'commit', 'commits'], chats: ['chat', 'chats'], local: ['local'],
+  writes: ['write', 'writes', 'commit', 'commits'], props: ['prop', 'props'], chats: ['chat', 'chats'], local: ['local'],
   pages: ['page', 'pages'], contents: ['contents', 'map'], icons: ['icon', 'icons'],
   projects: ['project', 'projects'], distribution: ['distribution'], checkouts: ['checkout', 'checkouts'],
   research: ['research'], exploration: ['exploration'], 'map-tools': ['tool', 'tools'],
@@ -36,11 +58,14 @@ const BEFORE = {
   attributes: ['attribute', 'attributes'], public: ['public'], names: ['name', 'names'],
 };
 
-test('the app table declares every former view prefix, unchanged and in order', () => {
+test('every former view prefix still opens its view, in the same order, and no two views share one', () => {
   const { window } = boot('lib/kits/view-declarations.js', 'lib/kits/app-views.js');
   const got = window.ViewDeclarations.prefixed();
-  assert.deepEqual([...got.map(v => v.id)], Object.keys(BEFORE));
-  for (const v of got) assert.deepEqual([...v.search.prefix], BEFORE[v.id], v.id);
+  assert.deepEqual([...got.map(v => v.id)].filter(id => BEFORE[id]), Object.keys(BEFORE));
+  for (const [id, words] of Object.entries(BEFORE))
+    for (const w of words) assert.equal(window.ViewDeclarations.byPrefix(w)?.id, id, w);
+  const all = [...got.flatMap(v => [...v.search.prefix])];
+  assert.deepEqual(all.filter((w, i) => all.indexOf(w) !== i), []);
   assert.equal(window.ViewDeclarations.byPrefix('commit').id, 'writes');
   assert.equal(window.ViewDeclarations.get('search'), null, 'Search is no view');
   assert.equal(window.ViewDeclarations.get('sessions').search.kind, 'filter');
@@ -48,21 +73,26 @@ test('the app table declares every former view prefix, unchanged and in order', 
   assert.equal(window.ViewDeclarations.get('icons').search.sub, 'Map');
 });
 
-test('quick-find keeps no table of its own', () => {
-  const qf = src('lib/alpineComponents/quick-find.js');
-  assert.ok(!/VIEW_PREFIXES\s*=/.test(qf));
-  assert.match(qf, /ViewDeclarations\?\.prefixed\(\)/);
+test('quick-find opens exactly the views the registry declares, and holds no table of its own', () => {
+  const { own, D } = component('quick-find.js', 'quickFind', ['doc-kinds']);
+  const find = q => own.viewPrefix.value(q, {})?.v.id;
+  assert.equal(find('pages:x'), undefined, 'nothing is declared yet');
+  D.declare('new-view', { search: { kind: 'filter', prefix: ['zz'] } });
+  assert.equal(find('zz:x'), 'new-view');
 });
 
 test('the app table declared before the registry loads is queued, not lost', () => {
   const { window } = boot('lib/kits/app-views.js', 'lib/kits/view-declarations.js');
-  assert.equal(window.ViewDeclarations.prefixed().length, Object.keys(BEFORE).length);
+  const usual = boot('lib/kits/view-declarations.js', 'lib/kits/app-views.js').window;
+  const ids = w => [...w.ViewDeclarations.prefixed().map(v => v.id)];
+  assert.ok(ids(window).length);
+  assert.deepEqual(ids(window), ids(usual));
 });
 
 test('a second declare merges search and refresh; a second load keeps both', () => {
   const { window, document, CustomEvent } = boot('lib/kits/view-declarations.js');
   const D = window.ViewDeclarations;
-  window.__shell.declareView('calls', { search: { kind: 'filter', prefix: ['Call'] } });
+  window.ViewDeclarations.declare('calls', { search: { kind: 'filter', prefix: ['Call'] } });
   D.declare('calls', { refresh: [{ label: 'Read again', kind: 're-read', run: () => 1 }] });
   D.declare('calls', { refresh: [{ label: 'Read again', kind: 're-read', run: () => 2 }] });
   document.dispatchEvent(new CustomEvent('web-tools:declare-view',
@@ -101,36 +131,40 @@ test('Ctrl+R runs the default re-read once, then leaves the key to the browser',
 // The next slice (inquiry refresh-shortcut-k8qopw): the buttons the
 // declarations cover are retired, and each view with a re-read declares it.
 test('State marks its ages re-read as the default, after the shell has declared its cache re-read', () => {
-  const { window } = boot('lib/kits/view-declarations.js');
-  const D = window.ViewDeclarations;
+  const { c, D } = component('state-view.js', 'stateView');
   D.declare('state', { refresh: [{ label: 'Re-read the caches', kind: 're-read', run: () => {} }] });
-  const sv = src('lib/alpineComponents/state-view.js');
-  assert.match(sv, /label: 'Re-read the ages', kind: 're-read', default: true/);
-  D.declare('state', { refresh: [{ label: 'Re-read the ages', kind: 're-read', default: true, run: () => {} }] });
+  c.init();
   D.current = () => 'state';
   assert.equal(D.defaultRefresh().label, 'Re-read the ages');
-  assert.ok(!/Re-read the ages \(does not run any crawl\)/.test(sv), 'the Derived heading\'s Ages button is retired');
+  assert.ok(!/Re-read the ages \(does not run any crawl\)/.test(src('lib/alpineComponents/state-view.js')), 'the Derived heading\'s Ages button is retired');
 });
 
 test('the FAB header keeps no hard-refresh button; the Refresh section holds it', () => {
-  const fab = src('lib/alpineComponents/fab.js');
+  const fab = fabSource();
   assert.ok(!fab.includes('data-title-tip="Hard refresh: reload bypassing the browser cache"'));
   assert.match(fab, /data-fab-refresh[\s\S]*?@click="hardRefresh\(\)" aria-label="Hard refresh"/);
 });
 
-test('each view with a re-read button declares it, and a view that unmounts forgets it', () => {
-  const views = {
-    'tending.js': 'tending', 'program.js': 'program', 'token-usage.js': 'token-usage',
-    'powershell-outpost-view.js': 'project', 'chats-view.js': 'chats', 'stage.js': 'stage',
-  };
-  for (const [file, id] of Object.entries(views)) {
-    const s = src('lib/alpineComponents/' + file);
-    assert.match(s, new RegExp(`declareView\\?\\.\\('${id}'`), file + ' declares on ' + id);
-    if (file !== 'stage.js') assert.match(s, new RegExp(`ViewDeclarations\\?\\.forget\\('${id}'`), file + ' forgets on destroy');
-  }
-  const lw = src('lib/alpineComponents/local-work.js');
-  assert.match(lw, /declareView\?\.\(this\._declaredOn/);
-  assert.match(lw, /forget\(this\._declaredOn/);
+// [file, its Alpine.data name, the view it declares on, the method its re-read runs]
+for (const [file, name, id, method] of [
+  ['tending.js', 'tending', 'tending', 'load'],
+  ['program.js', 'program', 'program', 'refresh'],
+  ['token-usage.js', 'tokenUsage', 'token-usage', 'refresh'],
+  ['powershell-outpost-view.js', 'powershellOutpostView', 'project', 'reload'],
+  ['chats-view.js', 'chatsView', 'chats', 'retryChats'],
+  ['stage.js', 'stager', 'stage', 'rebuild'],
+  ['local-work.js', 'localWork', 'page', 'load'],
+]) test(file + ' declares its re-read on mount' + (name === 'stager' ? '' : ' and forgets it on unmount'), async () => {
+  const { c, calls, D } = component(file, name, ['sync-status']);
+  await c.init();
+  const [r, ...more] = D.get(id).refresh;
+  assert.deepEqual([r.kind, more.length], ['re-read', 0]);
+  calls.length = 0;
+  await r.run();
+  assert.deepEqual(calls, [method]);
+  if (name === 'stager') return;  // the bench stays mounted once opened
+  c.destroy();
+  assert.equal(D.get(id).refresh.length, 0);
 });
 
 // The shortcut on pages outside the app (inquiry refresh-shortcut-k8qopw): the
@@ -162,13 +196,47 @@ test('the kit takes Ctrl or Cmd+R on any page that declares a re-read, and leave
   assert.equal(press({}).prevented, false, 'a deck in front keeps the key');
   delete window.swipeDeck;
   assert.equal(press({ defaultPrevented: true }).prevented, false, 'a key another handler took is left alone');
-  const app = src('app/index.html');
-  assert.ok(!/wireViewRefresh\(\)\{[\s\S]*?addEventListener\('keydown'[\s\S]*?\n  \},/.test(app.slice(app.indexOf('wireViewRefresh(){'), app.indexOf('wireAppTypeahead(){'))), 'the app adds no listener of its own');
 });
 
-test('the Map declares a re-read that remounts it with fresh reads', () => {
-  const map = src('lib/alpineComponents/map.js');
-  assert.match(map, /declareView\?\.\('map', \{ refresh: \[\{\s*label: 'Re-read this tab', kind: 're-read', default: true,\s*run: \(\) => window\.__app\?\.remountMap\?\.\(\)/);
-  const app = src('app/index.html');
-  assert.match(app, /async remountMap\(\)\{[\s\S]*?window\.GH\?\.freshFor\?\.\(8000\);[\s\S]*?this\.mapSeen = false;[\s\S]*?this\.mapSeen = true;/);
+test('the app\'s own key handling leaves Ctrl or Cmd+R to the kit', () => {
+  const { shell, win, listeners, doc } = makeShell();
+  win.ViewDeclarations = { declare: () => {} };
+  shell.wireViewRefresh();
+  assert.deepEqual([listeners.window.keydown, listeners.document.keydown], [undefined, undefined]);
+  shell.wireAppTypeahead();
+  assert.equal(listeners.window.keydown.length, 1);
+  const target = { tagName: 'BODY', closest: () => null };
+  Object.assign(doc, { body: target, activeElement: target, querySelector: () => null, querySelectorAll: () => [] });
+  for (const mod of ['ctrlKey', 'metaKey']) {
+    const e = { key: 'r', target, [mod]: true, preventDefault: () => assert.fail('the app took the key') };
+    listeners.window.keydown[0](e);
+  }
+});
+
+test('the Map declares a re-read that remounts it with fresh reads', async (t) => {
+  const { c, D, window } = component('map.js', 'map', ['map-ui', 'map-deck', 'map-patterns']);
+  const { shell, win } = makeShell();
+  const steps = [];
+  let seen = true;
+  Object.defineProperty(shell, 'mapSeen', { get: () => seen, set: v => { seen = v; steps.push(v); } });
+  const frame = global.requestAnimationFrame;
+  t.after(() => { global.requestAnimationFrame = frame; });
+  global.requestAnimationFrame = f => { steps.push('frame'); return frame(f); };
+  win.GH = { freshFor: ms => steps.push(ms > 0 && 'fresh') };
+  window.__app = shell;
+  c.init();
+  D.current = () => 'map';
+  assert.equal(D.defaultRefresh().label, 'Re-read this tab');
+  await D.defaultRefresh().run();
+  assert.deepEqual(steps, ['fresh', false, 'frame', true]);
+});
+
+test('no code file calls the app a shell on window', () => {
+  // `shell` named six things here; the app's own object is window.__app and a
+  // view declares through window.ViewDeclarations. The name is split so this
+  // file passes its own check.
+  const name = '__' + 'shell';
+  const files = execFileSync('git', ['ls-files', '*.js', '*.mjs', '*.html', '*.py', ':!dist'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
+  assert.ok(files.length > 100, 'the file list is empty or cut');
+  assert.deepEqual(files.filter(f => src(f).includes(name)), []);
 });

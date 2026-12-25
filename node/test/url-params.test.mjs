@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const win = { URLSearchParams };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/url-params.js'), 'utf8')).call(win, win);
@@ -86,7 +87,8 @@ test('withKey leaves every other segment byte for byte', () => {
   // The reason this is string surgery and not a URLSearchParams round-trip: a
   // data-view fragment carries the gzipped payload beside the view key, and a
   // re-serialize would rewrite tens of kilobytes to edit four bytes.
-  const payload = 'H4sIAAAAAAAA_ytJLS7RLcvPTEnVBQCbY-mQCwAAAA';
+  // Its slash and padding are what a round trip would escape.
+  const payload = 'H4sIAAAAAAAA/ytJLS7RLcvPTEnVBQCbY/mQCwAAAA==';
   const before = '#gz=' + payload + '&item=a';
   const after = withKey(before, 'item', 'b');
   assert.equal(after, '#gz=' + payload + '&item=b');
@@ -105,15 +107,24 @@ test('withKey round-trips a value through get(), escaping included', () => {
   }
 });
 
-test('the chat renderer reads its inputs through the helper', () => {
-  for (const p of ['pages/chat-results.html']) {
-    const src = readFileSync(path.join(repoRoot, p), 'utf8');
-    assert.match(src, /gh\.load\('kits\/url-params\.js'\)/, p + ': loads the helper');
-    assert.match(src, /UrlParams\.get\('gz'\)/, p + ': reads gz through it');
-    assert.match(src, /UrlParams\.get\('src'\)/, p + ': reads src through it');
-    assert.doesNotMatch(src, /new URLSearchParams\(location\.(hash|search)\)[^)]*\.get\('(gz|src)'\)/,
-      p + ': no inline param read left behind');
-  }
+test('the chat renderer draws the results its address carries: a packed payload before a file, a fragment before a query', async () => {
+  const page = readFileSync(path.join(repoRoot, 'pages/chat-results.html'), 'utf8');
+  // own way: the page's boot needs a network, so its load line is read as text
+  assert.match(page, /gh\.load\('kits\/url-params\.js'\)/, 'the page loads the helper');
+  const chatRender = { ready() {} };
+  const drawn = async (hash, search) => {
+    const window = { chatRender, DEMO_ENVELOPE: { query: 'demo' }, GzPayload: { decode: async s => JSON.stringify({ query: 'gz ' + s }) }, RepoAddress: { parse: () => null } };
+    const UrlParams = { get: key => get(key, loc(hash, search)) };
+    new Function('window', 'chatRender', 'UrlParams', 'document', 'gh', lift(page, 'gunzipB64url', 'fetchText', 'PROVIDERS', 'window.app'))(
+      window, chatRender, UrlParams, {}, { get: async p => ({ text: JSON.stringify({ query: 'file ' + p }) }) });
+    const app = window.app();
+    await app.init();
+    return app.env?.query ?? app.error;
+  };
+  assert.equal(await drawn('#gz=A', '?gz=B&src=c.json'), 'gz A');
+  assert.equal(await drawn('', '?gz=B&src=c.json'), 'gz B');
+  assert.equal(await drawn('#src=d.json', '?src=c.json'), 'file d.json');
+  assert.equal(await drawn('', ''), 'demo');
 });
 
 test('legacy Data View forwards fragment-first payload and item inputs without booting a renderer', () => {
@@ -209,8 +220,8 @@ test('subject: an empty reserved set withholds nothing', () => {
 
 test('subject: a payload segment is not re-encoded on the way through', () => {
   // The reason this returns a param STRING rather than a URLSearchParams: a
-  // round trip would re-encode a base64url payload and rewrite tens of
+  // round trip would re-encode a payload's slashes and rewrite tens of
   // kilobytes, the same reason withKey() does string surgery.
-  const gz = 'H4sIAAAAA-_AAAA__w';
+  const gz = 'H4sIAAAAA//AAAA/w==';
   assert.equal(subject(SHELL, loc('#gz=' + gz + '&view=data')), 'gz=' + gz + '&view=data');
 });

@@ -5,26 +5,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow, startAlpine } from './bootstrap.mjs';
+import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
 
-const T = mkdtempSync(path.join(tmpdir(), 'tending-life-'));
-// The same git everywhere: a machine's global push.negotiate makes a local push
-// print a protocol error, and commit signing needs a key a test does not have.
-const GIT = { GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'push.negotiate', GIT_CONFIG_VALUE_0: 'false',
-              GIT_CONFIG_KEY_1: 'commit.gpgsign', GIT_CONFIG_VALUE_1: 'false',
-              GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
-const sh = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', env: { ...process.env, ...GIT } }).trim();
-const repo = (name, files) => {
-  const bare = path.join(T, name + '.git'), work = path.join(T, name);
-  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare], { env: { ...process.env, ...GIT } });
-  execFileSync('git', ['init', '-q', '-b', 'main', work], { env: { ...process.env, ...GIT } });
-  for (const [f, text] of Object.entries(files)) { mkdirSync(path.dirname(path.join(work, f)), { recursive: true }); writeFileSync(path.join(work, f), text); }
-  sh(work, 'add', '-A'); sh(work, 'commit', '-qm', 'seed'); sh(work, 'remote', 'add', 'origin', bare); sh(work, 'push', '-q', 'origin', 'main');
-  return work;
-};
 const activity = { repos: { 'acme/evidence': {
   prReach: '2026-01-01T00:00:00Z',
   openPRs: [{ number: 7, head: 'claude/x', updatedAt: '2026-09-01T00:00:00Z', body: '', draft: true }],
@@ -33,27 +18,25 @@ const activity = { repos: { 'acme/evidence': {
 } } };
 const SID = 'mehrlander/web-tools-private:sessions/2026/09/2026-09-29-abcd1234.json';
 const sessions = { rows: [{ id: 'abcd1234', day: '2026-09-29', state: 'clean', repos: [{ name: 'evidence', branch: 'claude/x', lines: 5 }] }] };
-const store = repo('store', { '.web-tools.json': '{"notes":"notes"}\n', 'notes/.keep': '',
-  'state/activity.json': JSON.stringify(activity), 'state/sessions.json': JSON.stringify(sessions) });
-const evidence = repo('evidence', { 'docs/a.md': 'first\n' });
-const env = { ...process.env, ...GIT, FINDINGS_CHECKOUTS: JSON.stringify({ 'acme/evidence': evidence }) };
-const py = (...a) => execFileSync('python3', [path.join(repoRoot, 'skills/tend/findings.py'), '--store', path.join(store, 'notes'), '--author', 'claude/tend', ...a], { encoding: 'utf8', env, cwd: store });
-const note = (...a) => execFileSync('python3', [path.join(repoRoot, 'skills/notes/note.py'), '--store', path.join(store, 'notes'), ...a], { encoding: 'utf8', env, cwd: store });
+const T = scratch('tending-life-');
+const store = scratchRepo({ origin: true, at: path.join(T, 'store'), files: { '.web-tools.json': { notes: 'notes' }, 'notes/.keep': '',
+  'state/activity.json': activity, 'state/sessions.json': sessions } });
+const evidence = scratchRepo({ origin: true, at: path.join(T, 'evidence'), files: { 'docs/a.md': 'first\n' } });
+const env = { ...GIT_ENV, FINDINGS_CHECKOUTS: JSON.stringify({ 'acme/evidence': evidence.dir }) };
+const py = (...a) => execFileSync('python3', [path.join(repoRoot, 'skills/tend/findings.py'), '--store', path.join(store.dir, 'notes'), '--author', 'claude/tend', ...a], { encoding: 'utf8', env, cwd: store.dir });
+const note = (...a) => execFileSync('python3', [path.join(repoRoot, 'skills/notes/note.py'), '--store', path.join(store.dir, 'notes'), ...a], { encoding: 'utf8', env, cwd: store.dir });
 const jfile = (obj) => { const f = path.join(T, 'u' + Math.random().toString(36).slice(2) + '.json'); writeFileSync(f, JSON.stringify(obj)); return f; };
-// Times are whole seconds, and a commit in the second a finding was assessed
-// is not after it: wait out the second before committing.
-const tick = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1100);
-const edit = (text, msg) => { tick(); writeFileSync(path.join(evidence, 'docs/a.md'), text); sh(evidence, 'commit', '-qam', msg); sh(evidence, 'push', '-q', 'origin', 'main'); };
+const edit = (text, msg, date) => { evidence.commit(msg, { 'docs/a.md': text }, date); evidence.git('push', '-q', 'origin', 'main'); };
 const commitState = (file, data, msg) => {
-  sh(store, 'pull', '-q', '--rebase', 'origin', 'main');
-  writeFileSync(path.join(store, 'state', file), JSON.stringify(data));
-  sh(store, 'commit', '-qam', msg); sh(store, 'push', '-q', 'origin', 'main');
+  store.git('pull', '-q', '--rebase', 'origin', 'main');
+  store.commit(msg, { ['state/' + file]: data });
+  store.git('push', '-q', 'origin', 'main');
 };
 const setActivity = (change, msg) => { change(activity.repos['acme/evidence']); commitState('activity.json', activity, msg); };
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/notes.js', 'lib/kits/findings.js']);
-const storeNotes = () => sh(store, 'show', 'origin/main:notes/notes.jsonl').split('\n').filter(Boolean).map(l => JSON.parse(l));
+const storeNotes = () => store.git('show', 'origin/main:notes/notes.jsonl').split('\n').filter(Boolean).map(l => JSON.parse(l));
 const both = (id) => {
   const cli = JSON.parse(py('list', '--all', '--json')).find(f => f.id === id);
   const kit = window.Findings.fold(storeNotes()).find(f => f.id === id);
@@ -70,7 +53,7 @@ let id;
 const viewWrites = (n) => execFileSync('python3', ['-c', `
 import sys, json; sys.path.insert(0, ${JSON.stringify(path.join(repoRoot, 'skills/notes'))})
 import note
-note.append(${JSON.stringify(store)}, 'notes', json.loads(sys.argv[1]))`, JSON.stringify(n)], { env });
+note.append(${JSON.stringify(store.dir)}, 'notes', json.loads(sys.argv[1]))`, JSON.stringify(n)], { env });
 const refused = (u) => {
   try { py('update', id, jfile(u)); } catch (e) { return String(e.stderr || e.message); }
   assert.fail('the update was written');
@@ -99,6 +82,11 @@ test('a comment changes nothing', () => {
 });
 
 test('a file the finding names is committed to, check names it, and a confirmation clears it', () => {
+  // Times are whole seconds, and a commit in the second a finding was assessed
+  // is not after it. The confirmation below comes after the commit, so the
+  // commit cannot carry a later date either: wait out the second.
+  const assessed = Date.parse(both(id).assessedAt);
+  while (Date.now() < assessed + 1000) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   edit('first\nsecond\n', 'docs: add a second line');
   assert.deepEqual(moved(id), [DOC]);
   py('update', id, jfile({ text: 'The second line is unrelated; the finding stands.', finding: {} }));
@@ -135,7 +123,7 @@ test('settled once nothing remains, and check reads open findings only', () => {
 });
 
 test('a settled finding comes back through candidates when the branch it names is pushed', () => {
-  edit('first\nrewritten\n', 'docs: rewrite the second line');
+  edit('first\nrewritten\n', 'docs: rewrite the second line', '2099-01-01T00:00:00Z');
   assert.equal(candidate().moved, '', 'a change to a file alone raises no candidate');
   setActivity(e => { e.scan.branches[0].date = '2099-01-01T00:00:00Z'; }, 'the branch moved');
   assert.equal(candidate().covered, id);

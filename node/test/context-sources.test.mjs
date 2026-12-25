@@ -87,9 +87,12 @@ test('every hook the plugin registers has a row', () => {
   const claimed = new Set(rows.map(r => r.path));
   // Registered .py hooks that have no row yet: a known gap, not a license.
   // Delete an entry when its row lands; a new hook gets a row, not an entry.
-  const unrowed = new Set(['session-activity.py', 'check-in.py', 'session-detail-caption.py'].map(n => 'skills/hooks/' + n));
+  const unrowed = new Set(['session-activity.py', 'idle-prod.py', 'session-detail-caption.py'].map(n => 'skills/hooks/' + n));
   for (const s of [...scripts].filter(s => !unrowed.has(s))) assert.ok(claimed.has(s), s + ' enters sessions but has no row in docs/context-sources.csv');
 });
+
+// Topics no public row names, because the rows that do are in the private half.
+const privateOnly = new Set();
 
 test('every topic a row names is declared, and every declared topic is used', () => {
   const used = new Set();
@@ -99,9 +102,8 @@ test('every topic a row names is declared, and every declared topic is used', ()
       used.add(k);
     }
   for (const k of topicKeys) {
-    // A topic spoken to only by private rows is legitimate; without the
-    // private half this direction cannot be decided.
-    if (!privText && !rows.some(r => String(r.topics).includes(k))) continue;
+    // Without the private half, a topic only its rows name has to be known here.
+    if (!privText && privateOnly.has(k)) continue;
     assert.ok(used.has(k), 'topic "' + k + '" is declared and no row speaks to it');
   }
 });

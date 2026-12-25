@@ -11,16 +11,16 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { fakeClock, makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 const REGISTRY = 'me/registry';
 
 let FILES = {};    // "<path>" -> parsed JSON served from the registry
 let SAVES = [];    // every save call: { repo, path, value, message }
 let TREES = {};    // "<repo>" -> [blob paths] served from git/trees
-let TEXTS = {};
+let TEXTS = {};    // "<repo>:<path>" -> raw text served from any repo
 let LISTINGS = {}; // "<repo>" -> [file names] served from contents/lists
-let COMMITS = {};  // "<repo>" -> { name: { sha, commit: { message, author } } } served from commits/<sha>    // "<repo>:<path>" -> raw text served from any repo
+let COMMITS = {};  // "<repo>" -> { name: { sha, commit: { message, author } } } served from commits/<sha>
 
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
@@ -108,6 +108,9 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const data = Alpine.$data(window.document.getElementById('qf'));
+// The rows acted on here type into no box: its own case has the real one.
+const { seedView } = data;
+data.seedView = () => {};
 
 // Alpine data lives in the jsdom realm, so its arrays fail deepEqual's
 // prototype check against node-realm literals; round-trip before comparing.
@@ -464,7 +467,7 @@ test('the finder store says when results show, so the sidebar list can step asid
   assert.equal(Alpine.store('finder').open, false);
 });
 
-// ── Recognized kinds: policies, skills, tasks ──────────────────────────────
+// ── Recognized kinds: policies, skills, inquiries ──────────────────────────────
 // The hub is the finder's default, mehrlander/web-tools, made an estate member
 // for these tests so the index scope admits it.
 
@@ -476,8 +479,9 @@ const POLICY_DOC = [
   '## Showing', '', '### Showing · `h:show`', '',
 ].join('\n');
 
+const OWN = shell.estateRepos;
 async function armPolicies() {
-  shell.estateRepos.push({ repo: HUB, icon: 'ph-wrench' }, { repo: REGISTRY, icon: 'ph-shield' });
+  shell.estateRepos = OWN.concat({ repo: HUB, icon: 'ph-wrench' }, { repo: REGISTRY, icon: 'ph-shield' });
   TEXTS[HUB + ':docs/house-policies.md'] = POLICY_DOC;
   await armIndex({
     [HUB]: { sha: '1', dirs: {
@@ -527,18 +531,19 @@ test('h: with a name that matches nothing still offers the Policy tab', () => {
   assert.deepEqual(j(shell._went), ['map:policy']);
 });
 
-test('a plain name answers under Policies, Skills, Tasks and Files, each hit under one heading', () => {
+test('a plain name answers under Policies, Skills and Files, each hit under one heading', () => {
   data.q = 'salt';
   const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
   assert.deepEqual(j(data.sections.map(s => s.id)),
-    ['floor', 'policies', 'agents', 'skills', 'inquiries', 'tasks', 'calls', 'files', 'further', 'jot', 'about']);
+    ['floor', 'policies', 'agents', 'skills', 'inquiries', 'calls', 'files', 'further', 'jot', 'about']);
   assert.deepEqual(j(by.policies.rows.map(r => r.label)), ['h:salt']);
   // The policy's generated skill file is the policy, so no other heading lists it.
   assert.deepEqual(j(by.skills.rows.map(r => [r.label, r.path])), [['salt-water', 'skills/salt-water/SKILL.md']]);
-  assert.deepEqual(j(by.tasks.rows.map(r => r.label)), ['salt-the-roads-ab12cd']);
-  assert.deepEqual(j(by.files.rows.map(r => r.path)),
-    ['docs/salted.md', 'tracker/inquiries/materials/salt-notes.md', 'skills/salt-water/notes.md']);
-  assert.equal(by.files.total, 3);
+  // A leftover task file has no heading of its own: it is a file like any other.
+  assert.equal(by.tasks, undefined);
+  assert.deepEqual(j(by.files.rows.map(r => r.path)).sort(),
+    ['docs/salted.md', 'skills/salt-water/notes.md', 'tracker/inquiries/materials/salt-notes.md', 'tracker/tasks/salt-the-roads-ab12cd.md']);
+  assert.equal(by.files.total, 4);
   // A hub skill opens its card on the Map's Skills tab, not the file.
   assert.equal(by.skills.rows[0].kind, 'go');
 });
@@ -561,7 +566,6 @@ test('an address-shaped query that names nothing is read as plain text', () => {
   assert.equal(data.rows.some(r => r.kind === 'addr'), false);
   assert.ok(data.rows.some(r => r.kind === 'code-gate'));
   assert.ok(data.rows.some(r => r.kind === 'jot'));
-  shell.estateRepos.pop();
 });
 
 test('with no index the lane falls back to cached trees and the tap gate', async () => {
@@ -592,7 +596,7 @@ test('agents, inquiries and user calls get their own headings; an inquiry opens 
   assert.deepEqual(j(went), [{ item: 'salt-or-sand-x1y2z3' }]);
 });
 
-test('each kind opens where it is kept: a hub agent or skill on its Map tab, a call in Calls, a task as its file', async () => {
+test('each kind opens where it is kept: a hub agent or skill on its Map tab, a call in Calls', async () => {
   await armPolicies();
   const went = [];
   shell.goMapItem = (tab, id) => went.push(['map', tab, id]);
@@ -605,8 +609,6 @@ test('each kind opens where it is kept: a hub agent or skill on its Map tab, a c
   }
   assert.deepEqual(j(went), [['map', 'agents', 'salt-critic'], ['map', 'skills', 'salt-water'],
                              ['calls', 'ab12cd34-salt-wording']]);
-  // No view shows one task, so a task is a file row.
-  assert.equal(by.tasks.rows[0].kind, 'file');
 });
 
 test('a skill or agent another repo commits, which no Map roster may hold, opens as its file', async () => {
@@ -666,7 +668,7 @@ test('? lists the lanes and the search groups from the tables that drive the box
   assert.deepEqual(j(data.sections.map(s => s.id)), ['guide-lanes', 'guide-views', 'guide-kinds', 'guide-keys', 'guide-further']);
   assert.equal(data.sections.find(s => s.id === 'guide-kinds').title, 'Search groups');
   const kinds = data.sections.find(s => s.id === 'guide-kinds').rows.map(r => r.label);
-  assert.deepEqual(j(kinds), ['Repos', 'Views', 'Lists', 'Policies', 'Agents', 'Skills', 'Inquiries', 'Tasks', 'User calls', 'Files', 'Pull requests']);
+  assert.deepEqual(j(kinds), ['Repos', 'Views', 'Lists', 'Policies', 'Agents', 'Skills', 'Inquiries', 'User calls', 'Files', 'Pull requests']);
   assert.ok(data.sections.find(s => s.id === 'guide-lanes').rows.some(r => r.label === 'list:'));
   // A short lane row types its prefix, so the guide is also a launcher.
   data.act(data.rows.find(r => r.label === 'h:'));
@@ -699,7 +701,8 @@ test('an id-shaped query names its session: short id, Codex thread prefix, claud
   window.document.removeEventListener('web-tools:open-session', on);
   assert.deepEqual(j(went.map(d => [d.id, d.day])), [['3485aecb', '2026-11-30']]);
   // Bare digits stay the PR lane's.
-  data.q = '20261130';
+  data.q = '20261130'; data.onInput();
+  assert.notEqual(data.sid_?.q, '20261130', 'and look up no session');
   assert.notEqual(data.sections[0]?.id, 'session-ids');
 });
 
@@ -780,7 +783,7 @@ async function armLists() {
   LISTINGS[HUB] = ['peeves.json'];
   TEXTS[HUB + ':lists/peeves.json'] = JSON.stringify({ title: 'Peeves', icon: 'prohibit',
     items: [{ id: 'P01', text: 'Documentation bloat' }, { id: 'P02', text: 'Hedging' }] });
-  data._listsAsked = false;
+  data._listsNext = 0;
   await data.ensureLists();
 }
 
@@ -817,6 +820,35 @@ test('list: names every list, list:frag narrows by title then items, and offers 
   assert.deepEqual(j(data.sections.find(s => s.id === 'lists').rows.map(r => r.label)), ['Aphorisms', 'All lists']);
   data.q = 'list:hedg';
   assert.deepEqual(j(data.rows.map(r => r.label)), ['Hedging', 'All lists']);
+});
+
+test('a list that does not read is named among the results, and read again a minute on', async () => {
+  const { now } = window.Date;
+  const get = FakeGH.prototype.get, req = FakeGH.prototype.req, limit = () => Object.assign(new Error('403: API rate limit exceeded'), { status: 403 });
+  const rows = () => j(data.sections.find(s => s.id === 'lists').rows.map(r => [r.label, r.tip || '']));
+  try {
+    FakeGH.prototype.get = async function (p) { if (p === 'lists/aphorisms.json' || p === 'lists/to-do.json') throw limit(); return get.call(this, p); };
+    await armLists();
+    data.q = 'peeves';
+    assert.deepEqual(rows(), [['Peeves', ''], ['Could not be read: to-do.json, aphorisms.json', 'lists/to-do.json: GitHub refused the read (403)\nlists/aphorisms.json: GitHub refused the read (403)']]);
+    data.q = 'list:';
+    assert.deepEqual(rows().map(r => r[0]), ['Jot', 'Pin', 'Snag', 'Peeves', 'Could not be read: to-do.json, aphorisms.json', 'All lists']);
+    FakeGH.prototype.get = get;
+    await data.ensureLists();
+    assert.match(rows()[4][0], /could not be read/i, 'not asked again at the next key');
+    window.Date.now = () => now() + 60001;
+    await data.ensureLists();
+    assert.doesNotMatch(JSON.stringify(rows()), /could not be read/i);
+    // A dropped connection has no status; the folder read goes with it.
+    FakeGH.prototype.req = async function (p) { if (p === 'contents/lists' && this.repo !== REGISTRY) throw new TypeError('Load failed'); return req.call(this, p); };
+    await armLists();
+    data.q = 'peeves';
+    assert.deepEqual(rows(), [['Peeves are cheap; fixes are dear', ''], ['renew the peeves page', ''], ['Could not be read: lists in web-tools', 'lists in web-tools: the answer was cut short']]);
+  } finally { FakeGH.prototype.get = get; FakeGH.prototype.req = req; window.Date.now = now; }
+  await armLists();
+  data.q = 'peeves';
+  assert.equal(rows().length, 3);
+  assert.doesNotMatch(JSON.stringify(rows()), /could not be read/i);
 });
 
 test('the jot row says what it does, under no Keep heading', async () => {
@@ -863,8 +895,11 @@ test('a view prefix opens that view and types the rest into its filter', () => {
 });
 
 test('search: is no view prefix: Search is the floor panel\'s, and the row heading a plain query opens it', () => {
-  data.q = 'search wayback';
-  assert.equal(data.rows[0].kind, 'floor');
+  for (const q of ['search wayback', 'search:wayback']) {
+    data.q = q;
+    assert.equal(data.rows[0].kind, 'floor', q);
+    assert.ok(!data.rows.some(r => r.kind === 'view-seed'), q);
+  }
 });
 
 test('a prefix that is also an estate repo short name stays an address', () => {
@@ -894,6 +929,21 @@ test('session: lists matching sessions in place, above the row that opens Sessio
   assert.ok(data.rows.some(r => r.label === 'No session holds it'));
 });
 
+test('a session search that cannot read its index says it failed, not that no session holds the words', async () => {
+  const { rawText } = FakeGH.prototype;
+  window.EstateSearch.reset();
+  FakeGH.prototype.rawText = async () => { throw Object.assign(new Error('GitHub refused the read'), { status: 403 }); };
+  try {
+    await until(() => !data.sess_?.loading, 'the last search to end');
+    for (const q of ['archive prefix', 'session:archive prefix']) {
+      data.q = q;
+      await data.searchSessions('archive prefix');
+      const row = data.rows.find(r => r.label === 'Session search failed');
+      assert.match(row?.note || '', /refused/, q);
+    }
+  } finally { if (rawText) FakeGH.prototype.rawText = rawText; else delete FakeGH.prototype.rawText; window.EstateSearch.reset(); }
+});
+
 test('an "All" row of a kind lane seeds its tab with the words typed', () => {
   const spy = spySeed();
   try {
@@ -908,20 +958,22 @@ test('an "All" row of a kind lane seeds its tab with the words typed', () => {
   } finally { spy.restore(); }
 });
 
-test('seedView types into the view box on screen and dispatches input', async () => {
+test('seedView types into the view box on screen and dispatches input', async (t) => {
   const doc = window.document;
-  const box = doc.createElement('input');
-  box.setAttribute('data-find-input', '');
-  box.getClientRects = () => [{}];
+  const [hidden, box] = [[], [{}]].map((rects) => {
+    const el = doc.createElement('input');
+    el.setAttribute('data-find-input', '');
+    el.getClientRects = () => rects;
+    return el;
+  });
   let inputs = 0;
   box.addEventListener('input', () => inputs++);
-  // Earlier cases acted on rows that seed for real; let their retries lapse.
-  await new Promise(r => setTimeout(r, 2600));
-  doc.body.append(box);
+  const time = fakeClock(t, window);
+  doc.body.append(hidden, box);
   try {
-    data.seedView('hero');
-    await new Promise(r => setTimeout(r, 150));
-    assert.equal(box.value, 'hero');
+    seedView.call(data, 'hero');
+    await time.advance(100);
+    assert.deepEqual([hidden.value, box.value], ['', 'hero'], 'not into another view\'s, which is hidden');
     assert.equal(inputs, 1);
-  } finally { box.remove(); }
+  } finally { hidden.remove(); box.remove(); }
 });

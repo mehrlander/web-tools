@@ -22,11 +22,13 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { atEnd } from './at-end.mjs';
 
 const require = createRequire(import.meta.url);
+// Held before a test can fake the clock, so tick() and until() go on working.
+const realTimeout = setTimeout;
 
 // jsdom loads on the first makeWindow() call, not with this file: about a
 // tenth of the files importing it need no window, and a warm import of jsdom
@@ -55,6 +57,8 @@ function loadJsdom() {
 // this file's other imports.
 import { repoRoot } from '../repo-root.mjs';
 export { repoRoot };
+import { FRAME, KIT_FILES } from './fab-source.mjs';
+export { deckGeometry, fakeLayout, fakeSpeech, fakeClock } from './fake-browser.mjs';
 
 // gh-api.js's base64 statics, the real ones. The kits read them off window.GH
 // (GH.toBase64, GH.toBase64url, GH.decode, GH.decodeBytes), which is on every
@@ -63,9 +67,10 @@ export { repoRoot };
 // it boots only where a page has set window.__ghBlobBoot. It is imported as a
 // data: module, which Node reads as ESM without the "module type not specified"
 // warning a plain import prints, since that warning would land in every test
-// that asserts a quiet startup.
-const { default: RealGH } = await import('data:text/javascript;base64,'
-  + Buffer.from(readFileSync(path.join(repoRoot, 'lib/gh-api.js'), 'utf8')).toString('base64'));
+// that asserts a quiet startup. The sourceURL is what a stack trace shows in
+// place of the encoded file.
+export const { default: RealGH } = await import('data:text/javascript;base64,'
+  + Buffer.from(readFileSync(path.join(repoRoot, 'lib/gh-api.js'), 'utf8') + '\n//# sourceURL=lib/gh-api.js').toString('base64'));
 export const GH_BASE64 = {
   toBase64: RealGH.toBase64, toBase64url: RealGH.toBase64url,
   decode: RealGH.decode, decodeBytes: RealGH.decodeBytes,
@@ -75,6 +80,18 @@ export const withBase64 = (fake) => {
   for (const [k, v] of Object.entries(GH_BASE64)) if (!(k in fake)) fake[k] = v;
   return fake;
 };
+
+// What the page's GH makes of a failed read (gh-api.js, "Found, absent or
+// unread"), given to any GH put on window `w`: a fake says what GitHub answers,
+// and the real code reads it. A note goes to `w.__note`.
+const READS = ['found', 'why', 'readEach', 'leftOut', 'atLeast', 'once'];
+export function withReads(w) {
+  const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
+  const give = (gh) => { if (gh) for (const k of READS) gh[k] ??= own[k]; return gh; };
+  let gh = give(w.GH);
+  Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
+  return w;
+}
 
 // CDN url → vendored loader. Each must return what the kit's `await import()`
 // would have resolved to (a module-namespace-like object).
@@ -111,27 +128,6 @@ export const KIT_IMPORTS = {
 // kit that wraps console methods (kits/console.js) can't touch the real one.
 // An async kit body (gh.load shape: `return (async () => …)()`) finishes
 // registering after its awaits; callers await `w.__kitReturn` for that.
-// jsdom has no layout and no Element.scrollTo, and kits/swipe-deck.js counts
-// slides in units of its track's width and pages by scrolling. Give every
-// element a scrollLeft that sticks and a scrollTo that fires the event the deck
-// listens on. The deck's width probe falls back to 1 when clientWidth is 0, so
-// a slide index and a pixel offset coincide and go(2) lands on slide 2, which
-// is all a logic test needs; the real geometry is covered by the headless
-// scenarios under node/render.
-export function deckGeometry(window) {
-  const at = new WeakMap();
-  Object.defineProperty(window.Element.prototype, 'scrollLeft', {
-    configurable: true,
-    get() { return at.get(this) || 0; },
-    set(v) { at.set(this, v); },
-  });
-  window.Element.prototype.scrollTo = function ({ left } = {}) {
-    at.set(this, left || 0);
-    this.dispatchEvent(new window.Event('scroll'));
-  };
-  return window;
-}
-
 export function loadKit(name, { window: w = {}, imports = KIT_IMPORTS, console: cons = console } = {}) {
   const file = path.join(repoRoot, 'lib', 'kits', name.endsWith('.js') ? name : `${name}.js`);
   let src = readFileSync(file, 'utf8');
@@ -155,6 +151,8 @@ export function loadKit(name, { window: w = {}, imports = KIT_IMPORTS, console: 
   if (!w.RepoAddress && file !== ADDRESS_KIT) new Function('window', readFileSync(ADDRESS_KIT, 'utf8'))(w);
   if (!w.DocKinds && file !== DOC_KINDS_KIT) new Function('window', readFileSync(DOC_KINDS_KIT, 'utf8'))(w);
   if (file !== TRAFFIC_KIT) withTraffic(w);
+  withReads(w);
+  withMarkdown(w);
   withBase64(w.GH ??= {});
   w.__kitReturn = new Function('window', 'console', src)(w, cons);
   return w;
@@ -170,6 +168,53 @@ export function withTraffic(w) {
   if (!w.Traffic) new Function('window', readFileSync(TRAFFIC_KIT, 'utf8'))(w);
   return w;
 }
+
+// window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,
+// and window.esc, its one way to escape text, which every page has before its
+// first kit. Only those are given: a test that needs another of the bundle's
+// helpers runs the bundle. The bundle runs
+// on a stand-in that reads through to `w`, so marked and DOMPurify are the
+// ones `w` has at call time.
+const VANILLA = path.join(repoRoot, 'lib', 'vanilla-bundle.js');
+export function withMarkdown(w) {
+  if (w.markdownHtml) return w;
+  const own = Object.create(w, { __vanilla_bundle_loaded: { value: false, writable: true } });
+  new Function('window', 'document', readFileSync(VANILLA, 'utf8'))(own, w.document);
+  w.markdownHtml = own.markdownHtml;
+  w.esc ??= own.esc;
+  return w;
+}
+
+// Once the file's last test has ended, every window makeWindow() handed out is
+// checked and closed. A timer still pending in an open window (a toast's 8 s, a
+// poll's 15 s) would keep the process alive until it fired, with nothing left
+// to test. An error raised after the last test is reported as before, except
+// one inside a page timer the close cancelled, which no longer runs. The list
+// is weak: a pending timer holds its own window, and a window nothing holds
+// needs no closing.
+//
+// The check: a binding that throws leaves its part of the page blank, and a test
+// that asserts on another part stays green. So an Alpine expression error still
+// in `problems` fails the file. A case that means to cause one takes it out,
+// with problems.splice(0), and asserts on what it took.
+// jsdom-window-close.test.mjs checks both.
+const windows = [], printed = [];
+atEnd(async () => {
+  // Work the last test left in flight (a $nextTick, a faked read) finishes on
+  // the page as it was.
+  await new Promise((r) => realTimeout(r, 20));
+  await tick(3);
+  // A file with two windows has the error in both lists; out of one is taken.
+  const errors = [...new Set(printed.flatMap(({ all }) => [...all]))].filter((text) => text.startsWith('Alpine Expression Error')
+    && printed.every(({ all, problems }) => !all.has(text) || problems.some((p) => p[1] === text)));
+  const open = windows.map((ref) => ref.deref()).filter((w) => w?.document);
+  // Empty the page first, so components run destroy() while it has a document.
+  for (const w of open) w.document.body?.replaceChildren();
+  await tick(1);
+  for (const w of open) w.close();
+  if (errors.length) assert.fail(`Alpine printed ${errors.length} different expression error(s) that no case looked at. Give the page what it `
+    + 'reads, or, where the error is what a case is about, take it out with problems.splice(0).\n' + errors.slice(0, 5).map((e) => e.replace(/\s+/g, ' ').trim()).join('\n'));
+});
 
 // jsdom window prepared for the real Alpine runtime. Returns:
 //   window   — the jsdom window (runScripts: 'dangerously')
@@ -189,6 +234,7 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
     url,
   });
   const { window } = dom;
+  windows.push(new WeakRef(window));
 
   // Node ships its own global Event/CustomEvent; Alpine (imported in the Node
   // realm) mints events with them and dispatches on jsdom nodes, which throws
@@ -253,16 +299,17 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
 
   // Startup warning/error capture: window console (component code) AND the
   // Node-global console (Alpine itself runs in the Node realm).
-  const problems = [];
+  const problems = [], all = new Set();
+  printed.push({ problems, all });
   window.addEventListener('error', (e) => problems.push(['error', e.error?.message ?? e.message]));
   for (const cons of [window.console, console]) {
     for (const level of ['warn', 'error']) {
       const orig = cons[level].bind(cons);
-      cons[level] = (...args) => { problems.push([level, args.map(String).join(' ')]); orig(...args); };
+      cons[level] = (...args) => { const text = args.map(String).join(' '); all.add(text); problems.push([level, text]); orig(...args); };
     }
   }
 
-  withTraffic(window);
+  withReads(withMarkdown(withTraffic(window)));
   return { dom, window, setMedia, problems };
 }
 
@@ -316,7 +363,8 @@ const STANDING = ['lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits
 // in the window realm (they hook 'alpine:init'), start Alpine, and let the
 // first effects flush. Component paths are repo-relative; the standing
 // equipment above is prepended, exactly as gh-boot orders it.
-export async function startAlpine(window, componentPaths = []) {
+// `plugins` names Alpine plugins a page registers itself: ['collapse'].
+export async function startAlpine(window, componentPaths = [], { kits = true, plugins = [] } = {}) {
   // The ESM file, not the package root: the package has no `exports` map, so
   // bare 'alpinejs' resolves to the CJS build, whose default export arrives
   // double-wrapped under Node's interop (and it news a MutationObserver at
@@ -324,18 +372,55 @@ export async function startAlpine(window, componentPaths = []) {
   const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
   captureAlpineErrors(Alpine);
   window.Alpine = Alpine;
-  for (const p of [...STANDING, ...componentPaths]) {
-    const src = readFileSync(path.join(repoRoot, p), 'utf8');
-    new window.Function(src)();
-  }
+  // The launcher's parts run ahead of it, so one under test holds them all from
+  // the start; `kits: false` leaves them to be loaded on first use, as a page does.
+  const parts = kits && componentPaths.includes(FRAME) ? KIT_FILES.filter(f => !componentPaths.includes(f)) : [];
+  for (const p of plugins) Alpine.plugin((await import(`@alpinejs/${p}/dist/module.esm.js`)).default);
+  runLib(window, ...STANDING, ...parts, ...componentPaths);
   Alpine.start();
   await tick(3);
   return Alpine;
 }
 
+// Run files of this repository in the window, in the order given, as a page's
+// loader does: runLib(window, 'lib/kits/csv.js', 'lib/vanilla-bundle.js'). For a
+// lib/kits file that imports a library from a CDN, use loadKit. A plain object
+// will do for a window, for a file that touches no document.
+export function runLib(window, ...paths) {
+  const F = window.Function ?? Function;
+  for (const p of paths) new F('window', readFileSync(path.join(repoRoot, p), 'utf8'))(window);
+  return window;
+}
+
+// Mount a component on the page startAlpine() started, and return its element,
+// its data, and done(), which destroys and removes it. `what` is markup whose
+// first element is the component, or the x-data expression alone:
+//   await mount(window, '<div x-data="fab()" data-path="pages/index.html"></div>')
+//   await mount(window, 'viewer()')
+//   await mount(window, 'sessionBrief', { props: { repo, record } })   its argument
+//   await mount(window, 'branchBrief', { props, parent: host })        inside `host`
+// Its first drawing is done by then; `until` whatever it still has to read.
+export async function mount(window, what, { props, parent = window.document.body } = {}) {
+  const { Alpine, document } = window;
+  let el;
+  if (what.trim().startsWith('<')) {
+    const t = document.createElement('template');
+    t.innerHTML = what;
+    el = document.importNode(t.content.firstElementChild, true);
+  } else {
+    el = document.createElement('div');
+    const n = props === undefined ? 0 : (window.__props ??= []).push(props);
+    el.setAttribute('x-data', n ? `${what}(window.__props[${n - 1}])` : what);
+  }
+  parent.append(el);
+  Alpine.initTree(el);
+  await tick(3);
+  return { el, data: Alpine.$data(el), done() { Alpine.destroyTree(el); el.remove(); } };
+}
+
 // Let queued microtasks / $nextTick callbacks flush before asserting.
 export const tick = async (n = 2) => {
-  for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < n; i++) await new Promise((r) => realTimeout(r, 0));
 };
 
 // Wait for a CONDITION, not a count. tick(n) guesses how many flushes a chain
@@ -348,15 +433,48 @@ export const tick = async (n = 2) => {
 // timeout fails here instead, naming what never arrived. A read that throws
 // (the element is not drawn yet) counts as not yet, except the last one.
 export async function until(read, what, ms = 8000) {
-  const t0 = Date.now();
+  const t0 = performance.now();
   for (;;) {
-    if (Date.now() - t0 > ms) {
+    if (performance.now() - t0 > ms) {
       if (what) assert.fail('timed out waiting for ' + what);
       return read();
     }
     let v;
     try { v = read(); } catch { v = undefined; }
     if (v) return v;
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => realTimeout(r, 10));
   }
+}
+
+// What a reader can see of a mounted element, for a test that asks whether two
+// states can be told apart: the text of everything not hidden by x-show,
+// `hidden` or the `hidden` class, with each tip and label. Two states that read
+// the same here look the same on the page, whatever the component knows.
+export function readerSees(el) {
+  const out = [];
+  const walk = (n) => {
+    if (n.nodeType === 3) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) out.push(t); return; }
+    if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE)$/.test(n.tagName)) return;
+    if (n.style?.display === 'none' || n.hidden || n.classList.contains('hidden')) return;
+    for (const a of ['data-title-tip', 'aria-label', 'title', 'placeholder']) {
+      const v = n.getAttribute(a);
+      if (v) out.push('[' + v.replace(/\s+/g, ' ').trim() + ']');
+    }
+    n.childNodes.forEach(walk);
+  };
+  walk(el);
+  return out.join('\n');
+}
+
+// The same once the element has stopped changing: x-show and the lazy parts of
+// a view land some frames after the data does, so a fixed pause would compare
+// one state half drawn with another finished.
+export async function readerSettles(el, { quiet = 200, most = 4000 } = {}) {
+  let was = readerSees(el), since = Date.now();
+  for (const end = since + most; Date.now() < end && Date.now() - since < quiet;) {
+    await new Promise((r) => setTimeout(r, 20));
+    const now = readerSees(el);
+    if (now !== was) { was = now; since = Date.now(); }
+  }
+  return was;
 }

@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { repoRoot, makeWindow, startAlpine, tick, until, mount } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 
 const kit = {};
@@ -104,18 +104,13 @@ test('the launcher: floorAddress opens New narrowed to the session, from one com
   }
   FakeGH.FRESH = { cache: 'no-store' };
   window.GH = FakeGH;
-  const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
+  await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
     'lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js',
     'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   window.GH = FakeGH;
   const told = [];
   window.__app = { floorMoved: () => told.push(1) };
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+  const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   // The open source and the page labels are other tests'; here the cache
   // holds the repos above, and a merged pull request's files are FILES.
   d._savedToken = () => 'tok';
@@ -128,7 +123,7 @@ test('the launcher: floorAddress opens New narrowed to the session, from one com
   d._hubPageTitles = async () => ({});
   d._repoPageTitles = async () => ({});
   d._repoTone = async () => '';
-  const read = async () => { for (let i = 0; i < 50 && !(d.pagesAt && !d.pagesLoading); i++) await new Promise(r => window.setTimeout(r, 10)); await tick(3); };
+  const read = async () => { await until(() => d.pagesAt && !d.pagesLoading, 'the pages to be read'); await tick(3); };
   try {
     d.floorAddress({ session: URL_ });
     await read();
@@ -170,7 +165,8 @@ test('the launcher: floorAddress opens New narrowed to the session, from one com
     await until(() => strip.style.display === 'none', 'the strip goes with the filter');
     assert.ok(d.pageItems.some(r => r.path === 'pages/other.html'), 'every session\'s open pull requests list again');
     assert.ok(calls.some(c => c.includes('/search/issues')), 'and the merged search is read again');
-    assert.equal(d.FLOOR_ALIAS.renders, 'new', 'floor=renders names the Pages list');
+    d.closeFloor(); d.floorAddress({ tab: 'renders' }); await tick(2);
+    assert.equal(d.bottom, 'new', 'floor=renders opens the Pages list');
   } finally { delete window.__app; d.closeFloor(); }
 });
 
@@ -218,7 +214,7 @@ test('the shell: ?floor= is read beside the view, kept by every stamp, and moved
   assert.equal(p.has('floor') || p.has('floor.session'), false, 'a panel put away clears its keys');
   assert.equal(new URLSearchParams(shell._dockKeys('view=pages&floor=new&floor.session=x')).toString(), '', 'a dropped address keeps no floor keys for the dock');
 
-  // A reload a New row caused (fab.js _floorCarry) names the row it left
+  // A reload a New row caused (kits/fab-links.js _floorCarry) names the row it left
   // from: handed to the launcher once, then taken out of the address.
   calls.length = 0;
   await shell.readFloorParams(new URLSearchParams('floor=new&floor.at=k1'));
@@ -227,6 +223,7 @@ test('the shell: ?floor= is read beside the view, kept by every stamp, and moved
   assert.ok(calls.length && calls.every(c => !/floor\.at/.test(c[1])), 'the address drops floor.at');
   p = shell.deepLinkParams(new URLSearchParams('floor=new&floor.at=k1'));
   assert.equal(p.has('floor.at'), false, 'and no stamp carries it on');
+  assert.equal(shell.floorParams(new URLSearchParams('floor=new&floor.at=k1')).has('floor.at'), false, 'nor does a move of the panel');
 });
 
 

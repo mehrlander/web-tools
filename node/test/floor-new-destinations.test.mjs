@@ -1,7 +1,7 @@
 // The floor panel's New list says where each row opens and opens it above
 // the panel in place (inquiry floor-consolidation-i43015, question 5, the
 // owner's message of 2026-12-10): a destination chip on every row
-// (PAGES_BODY in lib/alpineComponents/fab.js), a walkthrough's stops as
+// (PAGES_BODY in lib/kits/fab-new.js), a walkthrough's stops as
 // buttons, an open pull request's page framed at its branch rather than the
 // whole app reloaded at it (kits/recent-renders.js walkHref), and the
 // panel's place carried across any reload that remains (_floorCarry,
@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { repoRoot, makeWindow, startAlpine, tick, until, mount } from './bootstrap.mjs';
 
 const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
@@ -94,7 +94,7 @@ test('the New list says where each row opens, expands a walkthrough into stops, 
   }
   FakeGH.FRESH = { cache: 'no-store' };
   window.GH = FakeGH;
-  const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
+  await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
     'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   window.GH = FakeGH;
   new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8'))();
@@ -102,12 +102,7 @@ test('the New list says where each row opens, expands a walkthrough into stops, 
   window.__app = { DEFAULT_REPO: HUB, restoreFromUrl() {},
     linkRoute(text, gesture) { return window.LinkRoute.resolve(text, { loc: window.location, hub: HUB, appViews: [], estate: [], branches: {}, gesture }); },
     async openLinkRoute(r) { opened.push(r); return true; } };
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+  const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   try {
     d.loadPages = async () => {};
     d._go = (u) => went.push(u);

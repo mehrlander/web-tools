@@ -8,19 +8,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
     <div id="tools" x-data="tools()"></div>
   </body></html>`,
 });
-
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
 
 // The hub's utilities, docs/tools.csv's { path, icon } shape: one hub page, one
 // cross-repo page, and one a manifest below already declares.
@@ -66,7 +60,7 @@ window.__app = {
   DEFAULT_REPO: 'mehrlander/web-tools',
   estateConfigs: {
     'example/registry': { hidden: ['example/secret'] },
-    'mehrlander/web-tools': { pages: [{ path: 'pages/doc-growth.html', title: 'Growth', icon: 'ph-chart-line' }] },
+    'mehrlander/web-tools': { pages: [{ path: 'pages/doc-growth.html', title: 'Growth', query: 'view=words', icon: 'ph-chart-line' }] },
     'example/budget': { icon: 'ph-scales', group: 'data', pages: [
       { path: 'app/view/app.html', title: 'Budget', query: 'route=home', order: 1 },
       { path: 'app/view/app.html', title: 'Spend', query: '?route=spend', order: 2 },
@@ -80,10 +74,7 @@ window.__app = {
   appViewAddress(v) { return 'frame:' + v.repo + (v.ref ? '@' + v.ref : '') + ':' + v.path + (v.query ? '?' + v.query : ''); },
 };
 
-new window.Function('window', readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))(window);
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/tools.js'), 'utf8'))();
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/alpineComponents/tools.js']);
 await tick(4);
 
 const el = window.document.getElementById('tools');

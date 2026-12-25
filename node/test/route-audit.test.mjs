@@ -81,19 +81,23 @@ test('processing counts long frames past 50 ms and their blocking time; input de
 test('the summary gives each width a median and the three heaviest routes per figure, skipping failures', () => {
   const r = (key, width, elements) => ({ key, width, dom: { elements } });
   const s = summarize([r('a', 'desktop', 10), r('b', 'desktop', 30), r('c', 'desktop', 20), r('d', 'desktop', 5),
-    { key: 'e', width: 'desktop', error: 'x' }, r('a', 'phone', 7)]);
+    { key: 'e', width: 'desktop', dom: { elements: 99 }, error: 'x' }, r('a', 'phone', 7)]);
   assert.deepEqual(s.desktop.elements, { median: 15, heaviest: [['b', 30], ['c', 20], ['a', 10]] });
   assert.deepEqual(s.phone.elements, { median: 7, heaviest: [['a', 7]] });
   assert.deepEqual(s.desktop.bytes, { median: null, heaviest: [] });
 });
 
-test('the machine token comes from GH_TOKEN, GITHUB_TOKEN, then gh; live mode auto falls back in that order', () => {
+test('the machine token comes from GH_TOKEN, GITHUB_TOKEN, then gh; live mode auto takes the proxy, then a token, then off', () => {
   const none = () => ({ status: 1, stdout: '' });
   assert.deepEqual(machineToken({ GH_TOKEN: ' a ' }, none), { token: 'a', from: 'GH_TOKEN' });
   assert.deepEqual(machineToken({ GITHUB_TOKEN: 'b' }, none), { token: 'b', from: 'GITHUB_TOKEN' });
   assert.deepEqual(machineToken({}, () => ({ status: 0, stdout: 'c\n' })), { token: 'c', from: 'gh auth token' });
+  const gh = () => ({ status: 0, stdout: 'c' });
+  assert.equal(machineToken({ GITHUB_TOKEN: 'b', GH_TOKEN: 'a' }, gh).token, 'a');
+  assert.equal(machineToken({ GITHUB_TOKEN: 'b' }, gh).token, 'b');
   assert.equal(machineToken({}, none), null);
   assert.equal(liveMode('off'), 'off');
+  assert.equal(liveMode('auto', { env: { HTTPS_PROXY: 'x' }, ca: repoRoot, token: () => ({ token: 't' }) }), 'proxy');
   assert.equal(liveMode('auto', { env: {}, token: () => ({ token: 't' }) }), 'token');
   assert.equal(liveMode('auto', { env: { HTTPS_PROXY: 'x' }, ca: '/no/such/file', token: () => null }), 'off');
 });
@@ -106,6 +110,8 @@ test('siblingRoot finds a sibling beside the checkout, or in the Lenovo layout <
     assert.equal(siblingRoot(flat, 'web-tools-private'), flatSib);
     const lenovo = mk('lenovo', 'web-tools', 'main'), lenovoSib = mk('lenovo', 'web-tools-private', 'main');
     assert.equal(siblingRoot(lenovo, 'web-tools-private'), lenovoSib);
+    const tree = mk('lenovo', 'web-tools', 'worktrees', 'trial');
+    assert.equal(siblingRoot(tree, 'web-tools-private'), lenovoSib, 'a linked worktree reads the same sibling');
     assert.equal(siblingRoot(lenovo, 'absent'), path.join(box, 'lenovo', 'web-tools', 'absent'), 'a miss returns the beside path');
   } finally { rmSync(box, { recursive: true, force: true }); }
 });

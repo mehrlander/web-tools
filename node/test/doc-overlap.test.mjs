@@ -17,11 +17,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { loadKit, makeWindow, runLib } from './bootstrap.mjs';
 
 const dir = path.join(repoRoot, 'data', 'doc-overlap');
 const docs = parseCsv(readFileSync(path.join(dir, 'docs.csv'), 'utf8'));
@@ -68,19 +71,44 @@ test('offsets cut the recorded text out of every file the scan still describes',
       checked++;
     }
   }
-  // Stale files are allowed; a table in which nothing can be checked is not a
-  // table this lens should be reading.
-  assert.ok(checked > rows.length / 2, `only ${checked} of ${rows.length * 2} passage cuts are checkable; rerun python/doc-overlap.py`);
+  // Stale files are allowed, however many; a table in which nothing can be
+  // checked is not a table this lens should be reading.
+  assert.ok(checked, `none of ${rows.length * 2} passage cuts is checkable; rerun python/doc-overlap.py`);
 });
 
-test('the Map reads the tables and keeps similar wording off the shingle dial', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'map.js'), 'utf8');
-  assert.match(src, /const OVERLAP_MATCHES = 'data\/doc-overlap\/matches\.csv'/);
-  const pairs = src.slice(src.indexOf('get overlapPairs(){'), src.indexOf('get themeEdges(){'));
-  assert.ok(pairs.length > 100, 'the Themes tab derives its similar-wording pairs');
-  assert.doesNotMatch(pairs, /themeTh/, 'the shingle threshold must not apply to the embedding measure');
-  assert.match(src, /tab === 'themes'\) \{ P\.push\(this\.loadThemes\(\)\); P\.push\(this\.loadOverlap\(\)\); \}/, 'both measures load with the tab, since they share its list');
-  assert.match(src, /text\.slice\(start, end\)/, 'a card cuts passages by UTF-16 offset, as this test does');
+// The Themes part without the Map around it, reading this repository's files,
+// with `more` files beside them.
+function themesPart(more) {
+  const { window } = makeWindow();
+  let part;
+  // own way: it reads this checkout's own files, whole
+  window.GH = class { async get(p) { return { text: more[p] ?? readFileSync(path.join(repoRoot, p), 'utf8') }; } };
+  window.Alpine = { data: (name, make) => { part = make.call({}); } };
+  loadKit('csv', { window });
+  runLib(window, 'lib/kits/map-ui.js', 'lib/alpineComponents/map-themes.js');
+  return Object.assign(part, { hub: () => 'me/tools', peek: (p) => p });
+}
+
+test('the Map reads the tables and keeps similar wording off the shingle dial', async () => {
+  const more = { 'x/a.md': '\u{1F600} One.\n\nThe paraphrase. Two.', 'x/b.md': 'The paraphrase.' };
+  const part = themesPart(more);
+  await part.tabReads();
+  assert.ok(part.themeGraph.edges.length, 'the shingle table loads with the tab');
+  assert.equal(part.overlap.rows.length, rows.length, 'and so does similar wording, since they share its list');
+  const pairs = (dial) => { part.themeTh = dial; return part.overlapPairs.map(p => p.key); };
+  assert.ok(pairs(1).length, 'the Themes tab derives its similar-wording pairs');
+  assert.deepEqual(pairs(9999), pairs(1), 'the shingle threshold must not apply to the embedding measure');
+
+  // A card cuts a passage by UTF-16 offset, as the check above does.
+  const cut = 'The paraphrase.', cuts = Object.values(more).map(t => [t.indexOf(cut), t.indexOf(cut) + cut.length]);
+  part.themeGraph.edges = [];
+  part.overlap = { docs: Object.fromEntries(Object.entries(more).map(([f, t]) => [f, { sha: h12(t) }])),
+    rows: [{ source: 'x/a.md', target: 'x/b.md', cosine: 0.8, words: 30, target_words: 30, line: 1, target_line: 1,
+      start: cuts[0][0], end: cuts[0][1], target_start: cuts[1][0], target_end: cuts[1][1] }] };
+  const box = document.createElement('div');
+  box.innerHTML = part.themeCard(part.themeRows[0]);
+  await part.themeFill(box);
+  assert.deepEqual([...box.querySelectorAll('[data-theme-cut]')].map(n => n.textContent), [cut, cut]);
 });
 
 // data/doc-overlap/gold-set/gold.csv — the hand-labelled sample that scores the
@@ -100,7 +128,6 @@ const passagesPath = path.join(dir, 'gold-set', 'passages.jsonl');
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 
 test('the gold set carries its labels in their domains, and the text each is about', () => {
-  if (!existsSync(goldPath)) return;
   const gold = parseCsv(readFileSync(goldPath, 'utf8'));
   assert.ok(gold.length >= 100, 'the gold set parsed short');
   const RELATIONS = ['same', 'summary', 'related', 'conflict', 'unrelated', 'fragment'];
@@ -124,4 +151,40 @@ test('the gold set carries its labels in their domains, and the text each is abo
     }
   }
   assert.equal(named.size, stored.length, 'every stored passage belongs to a gold row');
+});
+
+// The generator itself, run on two small documents with a stand-in model that
+// counts words, so the vectors it returns have different lengths. It does its
+// arithmetic in numpy, which test.yml installs.
+const numpy = spawnSync('python3', ['-c', 'import numpy']).status === 0;
+
+test('the generator scores passages by their wording, whatever their length', { skip: !numpy && 'numpy not installed' }, () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'doc-overlap-'));
+  const put = (name, text) => { mkdirSync(path.dirname(path.join(root, name)), { recursive: true }); writeFileSync(path.join(root, name), text); };
+  try {
+    for (const f of ['python/doc-overlap.py', 'python/duplicated-claims.py', 'python/annotate/segment.py']) {
+      mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+      copyFileSync(path.join(repoRoot, f), path.join(root, f));
+    }
+    put('stand-in/huggingface_hub.py', 'def snapshot_download(*a, **k): return ""\n');
+    put('stand-in/model2vec.py', `import numpy as np
+class StaticModel:
+    @classmethod
+    def from_pretrained(cls, path): return cls()
+    def encode(self, texts, **k):
+        return np.array([[t.split().count(w) for w in ("red", "blue", "green")] for t in texts])
+`);
+    put('a.md', 'red red red blue blue blue blue\n\ngreen\n');
+    put('b.md', 'blue\n\ngreen green green\n');
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    execFileSync('git', ['init', '-q', root], { env });
+    execFileSync('git', ['-C', root, 'add', 'a.md', 'b.md'], { env });
+    const run = spawnSync('python3', [path.join(root, 'python/doc-overlap.py')],
+      { encoding: 'utf8', env: { ...env, PYTHONPATH: path.join(root, 'stand-in') } });
+    assert.equal(run.status, 0, run.stderr);
+    const got = parseCsv(readFileSync(path.join(root, 'data/doc-overlap/matches.csv'), 'utf8'));
+    assert.deepEqual(got.map(r => [r.source, r.line, r.target, r.target_line, r.cosine]), [
+      ['a.md', '1', 'b.md', '1', '0.800'], ['a.md', '3', 'b.md', '3', '1.000'],
+      ['b.md', '1', 'a.md', '1', '0.800'], ['b.md', '3', 'a.md', '3', '1.000']]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

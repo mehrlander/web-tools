@@ -18,6 +18,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import createDOMPurify from 'dompurify';
 
 // Replace a method and record its calls. The assertion is the point: stubbing
@@ -195,6 +196,10 @@ test('the arrows walk every PR the branch has had, newest first', async () => {
   // better account of what the branch did.
   d.pageBranches = [{ name: 'claude/thing', pr: { number: 333, title: 'open one', body: 'newer' } }];
   assert.equal(d.guideCount, 1, 'before the read, the open PR stands alone');
+  // A refused lookup is not a branch without a pull request.
+  window.GH = fakeGH({ answers: { pulls: 502 } }).GH;
+  await d.loadBranchPrs();
+  assert.match(d.noPrSaid, /^The pull requests of claude\/thing could not be read: GitHub Error 502/);
 
   window.GH = class {
     constructor(o) { this.repo = o.repo; }
@@ -209,7 +214,8 @@ test('the arrows walk every PR the branch has had, newest first', async () => {
   await d.loadBranchPrs();
   await tick(2);
 
-  assert.equal(d.guideCount, 2);
+  assert.equal(d.guideCount, 2, 'the read is made again');
+  assert.equal(d.noPrSaid, 'No pull request on claude/thing');
   assert.equal(d.guideIdx, 0);
   assert.equal(d.guidePr.number, 333, 'newest first');
 

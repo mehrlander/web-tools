@@ -4,13 +4,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { loadKit } from '../build/kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
-const w0 = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/browser-perf.js'), 'utf8'))(w0);
-const B = w0.BrowserPerf;
+const B = loadKit(repoRoot, 'lib/kits/browser-perf.js').BrowserPerf;
 const MIN = 60e3, NOW = 1_800_000_000_000;
 
 test('element counts include hidden nested documents, distinguish blocked frames and refresh on removal', () => {

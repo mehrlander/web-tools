@@ -45,6 +45,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { makeWindow, startAlpine } from './bootstrap.mjs';
 import { parseCsv, splitList } from '../build/registries-load.mjs';
 import { readSources, deriveReaders } from '../build/cache-readers.mjs';
 
@@ -65,8 +66,6 @@ const routes = parseCsv(readFileSync(path.join(repoRoot, 'docs/app-routes.csv'),
 const carried = new Map();
 for (const r of routes) for (const f of r.files) carried.set(f, (carried.get(f) || 0) + 1);
 
-const stateView = readFileSync(path.join(repoRoot, 'lib/alpineComponents/state-view.js'), 'utf8');
-
 test('the parses hold, so a pass is not an empty read', () => {
   assert.ok(sources.length >= 5, `only ${sources.length} state sources parsed out of state-view.js`);
   assert.ok(routes.length > 15, `docs/app-routes.csv parsed suspiciously short: ${routes.length}`);
@@ -80,8 +79,12 @@ test('the parses hold, so a pass is not an empty read', () => {
   }
 });
 
-test('feeds is no longer authored on the row', () => {
-  assert.doesNotMatch(stateView, /\bfeeds:/,
+test('feeds is no longer authored on the row', async () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body><div x-data="stateView()"></div></body></html>' });
+  const Alpine = await startAlpine(window, ['lib/alpineComponents/state-view.js']);
+  const { rows, offline, scheduled, titles } = Alpine.$data(window.document.querySelector('[x-data]'));
+  assert.ok(rows.length);
+  assert.deepEqual([...rows, offline, scheduled, titles].filter(r => 'feeds' in r).map(r => r.key), [],
     'a `feeds` array is back on a state row. The consumers are composed from `reads` on ' +
     'docs/app-routes.csv; a second authored side is the drift this replaced.');
 });
@@ -123,30 +126,22 @@ test('no view claims a read that no file of its own makes', () => {
 
 // ── The lower bound ────────────────────────────────────────────────────────
 
+// The rows of `list` that owe a read, by each of the two rules.
+const kitGaps = (list) => list.flatMap(r => sources
+  .filter(s => s.declarer && r.files.includes(s.declarer) && !r.reads.includes(s.key))
+  .map(s => `${r.key} lists ${s.declarer} but does not read ${s.key}`));
+const loneGaps = (list) => sources.flatMap(s => (readers.get(s.key) || []).filter(f => carried.get(f) === 1).flatMap(f => list
+  .filter(r => r.files.includes(f) && !r.reads.includes(s.key))
+  .map(r => `${r.key}: ${f} reads ${s.path} and backs no other route`)));
+
 test('a row listing a cache\'s own kit declares that cache', () => {
-  const missing = [];
-  for (const r of routes) {
-    for (const s of sources) {
-      if (s.declarer && r.files.includes(s.declarer) && !r.reads.includes(s.key))
-        missing.push(`${r.key} lists ${s.declarer} but does not read ${s.key}`);
-    }
-  }
-  assert.deepEqual(missing, [],
+  assert.deepEqual(kitGaps(routes), [],
     'listing a cache kit among the files that render a view is a claim that the view uses the ' +
     'cache; `reads` has to say so too, or the chips will not show the view.');
 });
 
 test('a reading file that backs one route forces that route to declare it', () => {
-  const missing = [];
-  for (const s of sources) {
-    for (const f of readers.get(s.key) || []) {
-      if (carried.get(f) !== 1) continue;
-      const only = routes.find(r => r.files.includes(f));
-      if (!only.reads.includes(s.key))
-        missing.push(`${only.key}: ${f} reads ${s.path} and backs no other route`);
-    }
-  }
-  assert.deepEqual(missing, [],
+  assert.deepEqual(loneGaps(routes), [],
     'a file backing exactly one route reads a cache the route does not declare. There is no ' +
     'other view the read could belong to, so the row is simply behind its own code.');
 });
@@ -160,11 +155,11 @@ const viewsReading = (key) => routes.filter(r => r.reads.includes(key)).map(r =>
 // here: a file of the shell's search reads it.
 const shellRow = parseCsv(readFileSync(path.join(repoRoot, 'docs/app-routes.csv'), 'utf8')).find(r => r.key === 'shell');
 const shellReads = splitList(shellRow?.reads || '').filter(Boolean);
-const SHELL_SEARCH = ['lib/kits/estate-search.js', 'lib/alpineComponents/quick-find.js', 'lib/alpineComponents/fab.js'];
+const SHELL_SEARCH = ['lib/kits/estate-search.js', 'lib/alpineComponents/quick-find.js', 'lib/kits/fab-search.js'];
 
 test('a cache the shell\'s search reads is read by a file of that search', () => {
   for (const k of shellReads) {
-    assert.ok((readers.get(k) || []).some(f => SHELL_SEARCH.includes(f)) || byKey.get(k)?.declarer,
+    assert.ok((readers.get(k) || []).some(f => SHELL_SEARCH.includes(f)),
       `shell reads ${k}, which no file of the finder or the floor panel reads`);
   }
 });
@@ -203,6 +198,9 @@ test('the checks reject what they exist to catch', () => {
   // Lower: the declaring kit on a row is support on its own.
   assert.equal(support({ key: 'x', files: [sessions.declarer], reads: [] }, 'sessions'),
                'declaring kit on the row');
+  // Lower: both rules name a row that drops the reads its files owe.
+  assert.equal(kitGaps([{ key: 'x', files: [sessions.declarer], reads: [] }]).length, 1);
+  assert.ok(loneGaps(routes.map(r => ({ ...r, reads: [] }))).length > 0);
   // And a source nobody reads is not silently fine.
   assert.deepEqual(viewsReading('no-such-source'), []);
 });

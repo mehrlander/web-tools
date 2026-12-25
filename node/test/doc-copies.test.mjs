@@ -5,7 +5,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
 import { loadKit } from './bootstrap.mjs';
+import { py } from './python.mjs';
 
 const { DocCopies: D } = loadKit('doc-copies');
 const REPO = 'mehrlander/web-tools';
@@ -22,23 +24,31 @@ const rows = [
 ];
 const call = (over) => ({ id: 'c1', kind: 'documentation', open: true, file: `${REPO}@claude/held-call:${PATH}`, ...over });
 
+// What the Python originals answer for the same paths: whether each is
+// documentation, with no checkout to read, and its folder's staging branch.
+const python = (paths) => py('skills/hooks/doc-route.py', `g = load('skills/hooks/governing-docs.py')
+[[bool(g.documentation('', p)), m.folder_branch(p)] for p in args]`, { args: paths, cwd: tmpdir() });
+
 test('basis follows governing-docs.py on path alone', () => {
-  for (const p of ['docs/CONVERSATION.md', 'README.md', 'skills/x/SKILL.md', 'lib/kits/CLAUDE.md',
-                   '.claude/agents/critic.md', 'NOTES.md', 'skills/x/references/y.md']) {
-    assert.ok(D.basis(p), p);
-  }
-  for (const p of ['lib/kits/doc-copies.js', 'tracker/tasks/a.md', 'chron/2026.md', 'x/dump/a.md', 'pages/a/notes.md']) {
-    assert.equal(D.basis(p), null, p);
-  }
+  const yes = ['docs/CONVERSATION.md', 'README.md', 'skills/x/SKILL.md', 'lib/kits/CLAUDE.md',
+               '.claude/agents/critic.md', 'NOTES.md', 'skills/x/references/y.md'];
+  const no = ['lib/kits/doc-copies.js', 'tracker/tasks/a.md', 'chron/2026.md', 'chron/CLAUDE.md', 'x/dump/CLAUDE.md', 'tracker/tasks/SKILL.md', 'pages/a/notes.md'];
+  for (const p of yes) assert.ok(D.basis(p), p);
+  for (const p of no) assert.equal(D.basis(p), null, p);
+  assert.deepEqual(python([...yes, ...no]).map(([doc]) => doc), [...yes.map(() => true), ...no.map(() => false)]);
   assert.ok(D.basis('node/README.md', ['node/**/*.md']));
   assert.equal(D.basis('node/README.md'), null);
 });
 
 test('folderBranch names the staging branch as doc-route.py does', () => {
-  assert.equal(D.folderBranch('docs/CONVERSATION.md'), 'docs/docs');
-  assert.equal(D.folderBranch('README.md'), 'docs/root');
-  assert.equal(D.folderBranch('docs/environment/testing.md'), 'docs/docs.environment');
-  assert.equal(D.folderBranch('.claude/agents/x.md'), 'docs/claude.agents');
+  const want = {
+    'docs/CONVERSATION.md': 'docs/docs',
+    'README.md': 'docs/root',
+    'docs/environment/testing.md': 'docs/docs.environment',
+    '.claude/agents/x.md': 'docs/claude.agents',
+  };
+  for (const [p, branch] of Object.entries(want)) assert.equal(D.folderBranch(p), branch);
+  assert.deepEqual(python(Object.keys(want)).map(([, branch]) => branch), Object.values(want));
 });
 
 test('holders: an open documentation call, and the staging branch with an open PR', () => {
@@ -62,7 +72,8 @@ test('the staging branch does not hold without an open PR or without changing th
 test('partition: main then the holder are sanctioned; other differing copies are not', () => {
   const holders = D.holders({ repo: REPO, path: PATH, calls: [call()], rows, openHeads: [] });
   const ctx = { doc: D.basis(PATH), holders, defaultBranch: 'main' };
-  const { sanctioned, unsanctioned, rest } = D.partition(rows, ctx);
+  // The holder comes before main in the scan, so the order is partition's own.
+  const { sanctioned, unsanctioned, rest } = D.partition([rows[4], ...rows.filter((r) => r !== rows[4])], ctx);
   assert.deepEqual(sanctioned.map((r) => r.name), ['main', 'claude/held-call']);
   assert.deepEqual(unsanctioned.map((r) => r.name), ['claude/old-feature', 'docs/docs', 'claude/abandoned-pr']);
   assert.deepEqual(rest.map((r) => r.name), ['claude/untouched', 'claude/no-file']);

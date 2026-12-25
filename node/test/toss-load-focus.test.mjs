@@ -1,0 +1,53 @@
+// toss-load-focus.test.mjs — what the toss shell does with focus when the
+// framed page finishes loading.
+//
+// jsdom cannot say whether a frame hears a key; toss-frame-focus.mjs asks a
+// browser that. What it can hold is the shell's side: the frame still being the
+// active element at load, it must be let go and focused again, and a control
+// the reader has reached since the reveal must not lose the focus. The shipped
+// functions are lifted out of pages/toss-render.html.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { JSDOM } from 'jsdom';
+
+const SRC = fs.readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
+const from = SRC.indexOf('  function reveal() {'), to = SRC.indexOf('  // ── Forced frame width', from);
+assert.ok(from > 0 && to > from, 'reveal() or the forced-width section moved in toss-render.html');
+
+function shell() {
+  const { window } = new JSDOM('<div id="empty"></div><iframe id="frame"></iframe><button id="b">b</button>');
+  const { document } = window;
+  const frame = document.getElementById('frame');
+  // A payload page is sealed: the shell cannot read its document.
+  Object.defineProperty(frame, 'contentDocument', { value: null });
+  const reveal = new Function('window', 'document', 'frame', 'empty', 'clearDataView', 'applyWidth',
+    SRC.slice(from, to) + '\nreturn reveal;')(window, document, frame, document.getElementById('empty'), () => {}, () => {});
+  const log = [];
+  for (const type of ['blur', 'focus']) frame.addEventListener(type, () => log.push(type));
+  reveal();
+  log.length = 0;
+  return { window, document, frame, log, load: () => frame.dispatchEvent(new window.Event('load')) };
+}
+
+test('at load the frame is let go and focused again', () => {
+  const { document, frame, log, load } = shell();
+  assert.equal(document.activeElement, frame, 'the reveal focused the frame');
+  load();
+  assert.deepEqual(log, ['blur', 'focus']);
+  assert.equal(document.activeElement, frame);
+});
+
+test('a button the reader reached while the page loaded keeps the focus', () => {
+  const { document, load } = shell();
+  document.getElementById('b').focus();
+  load();
+  assert.equal(document.activeElement.id, 'b');
+});
+
+test('a frame the reader has clicked into is left alone', () => {
+  const { window, log, load } = shell();
+  window.dispatchEvent(new window.Event('blur'));
+  load();
+  assert.deepEqual(log, []);
+});

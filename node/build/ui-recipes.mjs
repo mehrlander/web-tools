@@ -28,11 +28,11 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from './registries-load.mjs';
 import { forwardTally } from '../render/api-tally.mjs';
 
-export const HUB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const HUB = repoRoot;
 export const ESTATE = path.resolve(HUB, '..');
 export const HOME = path.join(ESTATE, 'home');
 export const BUDGET_DRS = path.join(ESTATE, 'budget-drs');
@@ -317,10 +317,11 @@ export function toolCall(r, size, touch, out, evalJs, env = {}) {
     if (r.script) a.push('--script', path.resolve(HUB, r.script));
     if (evalJs) a.push('--eval', evalJs);
     if (touch) a.push('--touch');
-    // The live GitHub API off (node/render/cdn.mjs, SHOT_NO_LIVE_API): the
+    // The live GitHub API off, whatever the shell has (node/render/cdn.mjs,
+    // SHOT_LIVE_API): the
     // app's own reads are answered locally, and the rest would spend GitHub's
     // hourly allowance within one load and put a token prompt in the shot.
-    return { argv: a, cwd: HUB, env: { ...process.env, SHOT_NO_LIVE_API: '1', ...env } };
+    return { argv: a, cwd: HUB, env: { ...process.env, SHOT_LIVE_API: '', ...env } };
   }
   // home's tool and budget-drs's take the same arguments, each run in its own
   // checkout, where the page path resolves.

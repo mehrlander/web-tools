@@ -27,10 +27,11 @@
 // GH_TOKEN (or GITHUB_TOKEN). GH_TOKEN also reads the session-titles export in
 // mehrlander/chat-histories; a token that cannot see it leaves every title as
 // the cache already had it, which is the kit's rule for any failed titles read.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { GIT_BIN, createGitBatch } from './git-gh.mjs';
 import { installTrafficMeter } from './gh-traffic.mjs';
 import { repoRoot as root } from './repo-root.mjs';
 
@@ -64,7 +65,7 @@ if (resultPath) {
   // A failed invocation must not leave an earlier completion signal behind.
   rmSync(resultPath, { force: true });
 }
-const CACHE_OUTPUT = /^state\/(?:sessions\.json|session-menu\.json|reply-prints\.json|search-reach\.json|sessions-index\/\d{4}-(?:0[1-9]|1[0-2])\.json)$/;
+const CACHE_OUTPUT = /^state\/(?:sessions\.json|session-menu\.json|session-titles\.json|reply-prints\.json|search-reach\.json|sessions-index\/\d{4}-(?:0[1-9]|1[0-2])\.json)$/;
 const maxFetchArg = getArg('--max-fetch');
 const hasMaxFetch = args.some(arg => arg === '--max-fetch' || arg.startsWith('--max-fetch='));
 if (hasMaxFetch && (!/^[1-9]\d*$/.test(maxFetchArg || '') || !Number.isSafeInteger(Number(maxFetchArg))))
@@ -95,10 +96,6 @@ if (gitPath && !outDir && !dryRun && !writeToken) {
   process.exit(1);
 }
 
-// On Windows, `git` on PATH goes through cmd/git.exe, adding ~3.5s per spawn.
-const MINGW_GIT = 'C:\\Program Files\\Git\\mingw64\\bin\\git.exe';
-const GIT_BIN = process.platform === 'win32' && existsSync(MINGW_GIT) ? MINGW_GIT : 'git';
-
 function git(cmdArgs, input) {
   return execFileSync(GIT_BIN, ['-c', 'core.protectNTFS=false', ...cmdArgs], {
     cwd: gitPath,
@@ -111,122 +108,6 @@ function git(cmdArgs, input) {
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe'],
   });
-}
-
-function createGitBatch(cwd) {
-  let proc = null;
-  let exitPromise = null;
-  let stderr = '';
-  let chunks = [];
-  let totalLen = 0;
-  let current = null;
-  let pending = null;
-  let closed = false;
-  const queue = [];
-
-  const failAll = (err) => {
-    const waiters = [];
-    if (current) { waiters.push(current); current = null; }
-    while (queue.length) waiters.push(queue.shift());
-    pending = null;
-    for (const w of waiters) w.reject(err);
-  };
-
-  const pump = () => {
-    if (current || !queue.length || !proc || closed) return;
-    current = queue.shift();
-    proc.stdin.write(current.spec + '\n');
-  };
-
-  const drain = () => {
-    while (current) {
-      if (!pending) {
-        const hasNl = chunks.some(c => c.includes(0x0a));
-        if (!hasNl) break;
-        const buf = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, totalLen);
-        const nl = buf.indexOf(0x0a);
-        const header = buf.subarray(0, nl).toString('utf8');
-        const rest = buf.subarray(nl + 1);
-        chunks = rest.length ? [rest.length < 4096 && buf.length > 65536 ? Buffer.from(rest) : rest] : [];
-        totalLen = rest.length;
-        if (header.endsWith(' missing')) {
-          const done = current;
-          current = null;
-          done.resolve(null);
-          pump();
-          continue;
-        }
-        const parts = header.split(' ');
-        const size = Number(parts[2]);
-        if (parts.length !== 3 || !Number.isInteger(size) || size < 0) {
-          const err = new Error(`Unexpected git cat-file --batch header: ${header}`);
-          failAll(err);
-          proc.kill();
-          return;
-        }
-        pending = { sha: parts[0], type: parts[1], size };
-      }
-      if (totalLen < pending.size + 1) break;
-      const full = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, totalLen);
-      const content = full.subarray(0, pending.size).toString('utf8');
-      const rest = full.subarray(pending.size + 1);
-      chunks = rest.length ? [rest.length < 4096 && full.length > 65536 ? Buffer.from(rest) : rest] : [];
-      totalLen = rest.length;
-      const done = current;
-      const info = pending;
-      current = null;
-      pending = null;
-      done.resolve({ sha: info.sha, type: info.type, content });
-      pump();
-    }
-  };
-
-  const ensureProc = () => {
-    if (proc) return;
-    proc = spawn(GIT_BIN, ['-c', 'core.protectNTFS=false', 'cat-file', '--batch'], {
-      cwd,
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    let resolveExit;
-    exitPromise = new Promise((resolve) => { resolveExit = resolve; });
-    proc.on('close', (code, signal) => {
-      if (!closed || current || queue.length) {
-        const detail = stderr.trim();
-        const msg = `git cat-file --batch exited (${code ?? signal})${detail ? ': ' + detail : ''}`;
-        failAll(new Error(msg));
-      }
-      resolveExit();
-    });
-    proc.on('error', (err) => { failAll(err); resolveExit(); });
-    proc.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
-    proc.stdout.on('data', (chunk) => {
-      chunks.push(chunk);
-      totalLen += chunk.length;
-      drain();
-    });
-  };
-
-  return {
-    read(spec) {
-      if (closed) return Promise.reject(new Error('git batch reader closed'));
-      if (!spec || /[\r\n]/.test(spec)) return Promise.reject(new Error(`Invalid git object spec: ${spec}`));
-      ensureProc();
-      return new Promise((resolve, reject) => {
-        queue.push({ spec, resolve, reject });
-        pump();
-      });
-    },
-    async close() {
-      closed = true;
-      if (!proc) return;
-      try { proc.stdin.end(); } catch {}
-      await Promise.race([
-        exitPromise,
-        new Promise((resolve) => setTimeout(() => { try { proc.kill(); } catch {} resolve(); }, 2000)),
-      ]);
-    },
-  };
 }
 
 const gitBatch = gitPath ? createGitBatch(gitPath) : null;

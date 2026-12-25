@@ -2,8 +2,8 @@
 // against the records on disk and two made-up ones: every record parses to a
 // row, the questions and the latest progress entry are read from their
 // sections, a row's short name comes from name: or the id, its linked user
-// calls are read from both link forms, and the list order runs draft, open,
-// closed, dropped, then by program, a row with a call waiting first.
+// calls are read from both link forms, and the list order runs seed, draft,
+// open, closed, dropped, the latest action first inside each.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,7 +50,8 @@ test('list and get read inquiries/, and fall back to tracker/inquiries/ only whe
   const listed = await R.list(old);
   assert.equal(listed.dir, 'tracker/inquiries');
   assert.deepEqual(listed.entries.map((e) => e.name), ['a-111111.md']);
-  const broken = { ls: async () => { throw new Error('rate limited'); }, get: async () => { throw new Error('rate limited'); } };
+  const refused = (read) => async (p) => { if (p.startsWith('inquiries')) throw new Error('rate limited'); return read(p); };
+  const broken = { ls: refused(old.ls), get: refused(old.get) };
   await assert.rejects(R.list(broken), /rate limited/);
   await assert.rejects(R.get(broken, 'a-111111'), /rate limited/);
   assert.equal(R.parse('a-111111.md', '---\nid: a-111111\n---\n', R.OLD_DIR).file, 'tracker/inquiries/a-111111.md');
@@ -68,15 +69,15 @@ test('questions and the latest progress entry come from their sections', () => {
   assert.equal(R.parse('x.md', rec('x', 'open', '', '## Progress log\n')).questions, null);
 });
 
-test('order puts drafts first, then open, closed and dropped', () => {
+test('order puts seeds first, then draft, open, closed and dropped', () => {
   const rows = [
     R.parse('a.md', rec('a', 'dropped', 'p', '')), R.parse('b.md', rec('b', 'open', '', '')),
     R.parse('c.md', rec('c', 'closed', 'q', '')), R.parse('d.md', rec('d', 'open', 'p', '')),
-    R.parse('e.md', rec('e', 'draft', 'p', '')),
+    R.parse('e.md', rec('e', 'draft', 'p', '')), R.parse('f.md', rec('f', 'seed', '', '')),
   ];
   const g = R.order(rows);
-  assert.deepEqual(g.map((x) => x.status), ['draft', 'open', 'closed', 'dropped']);
-  assert.deepEqual(g[1].rows.map((r) => r.id).sort(), ['b', 'd']);
+  assert.deepEqual(g.map((x) => x.status), ['seed', 'draft', 'open', 'closed', 'dropped']);
+  assert.deepEqual(g[2].rows.map((r) => r.id).sort(), ['b', 'd']);
   assert.equal(R.siblingId('inquiries/b-222222.md'), 'b-222222');
   assert.equal(R.siblingId('tracker/inquiries/b-222222.md'), 'b-222222');
   assert.equal(R.siblingId('inquiries/materials/b-222222.md'), '');
@@ -141,4 +142,12 @@ test('workthreads() reads sessions/workthreads/current.json as Threads rows, new
   assert.equal(rows[1].href, 'https://github.com/mehrlander/web-tools/pull/12');
   assert.deepEqual(R.workthreads(null), []);
   assert.equal(R.WORKTHREADS, 'sessions/workthreads/current.json');
+});
+
+test('a title quoted for YAML reads without its quotes, and a quoted word inside one stays', () => {
+  const title = (v) => R.parse('a.md', `---\nid: a\ntitle: ${v}\n---\n`).title;
+  assert.equal(title('"Tabs: New, Threads and Matters"'), 'Tabs: New, Threads and Matters');
+  assert.equal(title("'The panel''s header: a footer'"), "The panel's header: a footer");
+  assert.equal(title('A "New" badge on app material'), 'A "New" badge on app material');
+  assert.equal(title('"New" and "Old"'), '"New" and "Old"');
 });

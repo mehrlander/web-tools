@@ -15,6 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { JSDOM } from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
 
 const PAGE = 'pages/toss-render.html';
@@ -96,12 +97,20 @@ test('address mode keeps fragment-only links on the rendered blob', () => {
   const shim = hashNavigationShim();
   assert.match(src, /prelude \+= hashNavigationShim\(\)/,
     'addressHtml must install the fragment-link shim');
-  assert.match(shim, /getAttribute\('href'\)/,
-    'the shim must inspect the raw href before <base> resolves it');
-  assert.doesNotMatch(shim, /\ba\.href\b/,
-    'the resolved href would already point at the GitHub Pages base');
-  assert.match(shim, /location\.hash=h/,
-    'fragment navigation must target the blob document itself');
+  // The page's <base> is the deployed page, so a resolved href would leave the blob.
+  const { window: w } = new JSDOM(`<base href="https://x.github.io/p/">${shim}<a id="in" href="#part">a</a><a id="out" href="b.html">b</a>`,
+    { url: 'https://blob.test/doc', runScripts: 'dangerously' });
+  const click = (id) => {
+    const e = new w.MouseEvent('click', { bubbles: true, cancelable: true });
+    let handled;
+    w.addEventListener('click', () => { handled = e.defaultPrevented; e.preventDefault(); }, { once: true });
+    w.document.getElementById(id).dispatchEvent(e);
+    return handled;
+  };
+  assert.equal(click('out'), false, 'a link to a page is left to the browser');
+  assert.equal(w.location.href, 'https://blob.test/doc');
+  assert.equal(click('in'), true);
+  assert.equal(w.location.href, 'https://blob.test/doc#part', 'a fragment link moves the blob document itself');
 });
 
 const tokenHrefBlock = src.match(/\r?\n {2}function tokenHref\(\) \{[\s\S]*?\r?\n {2}\}\r?\n/);
@@ -159,4 +168,19 @@ test('explainAddressFailure distinguishes no token, rejected token, missing repo
   })(res404);
   assert.equal(real404.tokenHint, false);
   assert.match(real404.why, /saved token …XV4W has repo access; check the repository, ref, or path/);
+});
+
+test("a walkthrough's keys joined with & are the address's fragment, not its path", () => {
+  assert.deepEqual(readFragment('#data=o/r@main:docs/a.md&look=261224-plefzc'), ['data', 'o/r@main:docs/a.md#look=261224-plefzc']);
+  assert.deepEqual(readFragment('#gh=o/r:docs/a.md&steps=W3siYXQi&stop=2'), ['gh', 'o/r:docs/a.md#steps=W3siYXQi&stop=2']);
+  assert.deepEqual(readFragment('#data=o/r:a.md&stop=2#look=261224-plefzc'), ['data', 'o/r:a.md#stop=2&look=261224-plefzc'], 'a stop written before the nested fragment joins it');
+  assert.deepEqual(readFragment('#gh=o/r:a.md&show=x&say=a%20%26%20b'), ['gh', 'o/r:a.md#show=x&say=a%20%26%20b'], "a message's own & stays escaped");
+  assert.deepEqual(readFragment('#gh=o/r:p.html?view=a&tab=b&look=261224-plefzc'), ['gh', 'o/r:p.html?view=a&tab=b#look=261224-plefzc']);
+});
+
+test("a page query's own keys stay in it, whatever they are called", () => {
+  for (const a of ['o/r:p.html?q=1&show=all', 'o/r:p.html?look=back&steps=3', 'o/r:p.html?a=1&look=back'])
+    assert.deepEqual(readFragment('#gh=' + a), ['gh', a]);
+  const nested = 'o/r:p.html#src=o/r:x.json&look=261224-plefzc';
+  assert.deepEqual(readFragment('#gh=' + nested), ['gh', nested], "a nested fragment's keys are already in place");
 });

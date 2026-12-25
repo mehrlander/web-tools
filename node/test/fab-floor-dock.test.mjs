@@ -5,22 +5,20 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, mount } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+window.GH = fakeGH().GH;
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
   'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js',
-  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-threads.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  ...['threads', 'matters', 'standing', 'prompts', 'finds', 'questions'].map(k => `lib/alpineComponents/floor-${k}.js`),
 ]);
 
-const mount = async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+const mountFab = async () => {
+  const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   // No network: every subject's reader is a no-op here.
   for (const k of ['loadPages', 'loadFloorThreads', 'loadStanding', 'loadRecent', 'loadFloorFinds', 'loadFloorBranches']) d[k] = async () => {};
   return { host, d };
@@ -33,7 +31,7 @@ const pointer = (type, y, x = 100) => {
 const keysOn = (el) => [...el.querySelectorAll(':scope > [data-fab-floor-page]')].map(k => k.dataset.fabFloorPage);
 
 test('a pill pulled down into the body docks its page beside the track, and the undock puts it back in order', async () => {
-  const { host, d } = await mount();
+  const { host, d } = await mountFab();
   try {
     try { window.localStorage.clear(); } catch (e) {}
     d.openFloor('new'); await tick(4);
@@ -43,7 +41,6 @@ test('a pill pulled down into the body docks its page beside the track, and the 
     const dockHost = host.querySelector('[data-fab-floor-dock-host]');
     const branches = head.querySelector('[data-floor-key="branches"]');
     const branchesPage = host.querySelector('[data-fab-floor-page="branches"]');
-    branchesPage.dataset.marker = 'same-element';
     // Pulled down but released on the header: no dock, and the cue goes.
     branches.dispatchEvent(pointer('pointerdown', 510));
     branches.dispatchEvent(pointer('pointermove', 518));
@@ -66,7 +63,7 @@ test('a pill pulled down into the body docks its page beside the track, and the 
     assert.equal(d.floorDock, 'branches');
     assert.equal(window.localStorage.getItem('fab-floor-dock'), 'branches', 'kept in this browser');
     assert.deepEqual(keysOn(dockHost), ['branches'], 'the page moved into the column');
-    assert.equal(dockHost.firstElementChild.dataset.marker, 'same-element', 'the same element, not a copy');
+    assert.ok(dockHost.firstElementChild === branchesPage, 'the same element, not a copy');
     assert.ok(!keysOn(track).includes('branches'), 'and off the track');
     assert.deepEqual([...d._floorKeys()], keysOn(track), 'the strip reads the track it has');
     assert.equal(host.querySelector('[data-fab-floor-dock-label]').textContent, 'index.html', 'the docked page pill\'s column is named for the page, as its pill is');
@@ -91,14 +88,15 @@ test('a pill pulled down into the body docks its page beside the track, and the 
 });
 
 test('a pill tap lands the track at once, and the ring is the refresh', async () => {
-  const { host, d } = await mount();
+  const { host, d } = await mountFab();
   try {
     d.openFloor('new'); await tick(4);
     const track = host.querySelector('[data-fab-floor-track]');
     const asked = [];
-    track.scrollTo = (o) => asked.push(o.behavior);
+    // The track moves as it is told to, and its pages with it.
+    track.scrollTo = (o) => { asked.push(o.behavior); track.scrollLeft = o.left; };
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300 });
-    [...track.children].forEach((k, i) => { k.getBoundingClientRect = () => ({ left: i * 400, top: 0, width: 400, height: 300, right: (i + 1) * 400, bottom: 300 }); });
+    [...track.children].forEach((k, i) => { k.getBoundingClientRect = () => { const left = i * 400 - track.scrollLeft; return { left, top: 0, width: 400, height: 300, right: left + 400, bottom: 300 }; }; });
     d.openFloor('threads'); await tick(6);
     assert.ok(asked.length, 'the pill moves the track');
     assert.ok(asked.every(behavior => behavior === 'instant'), 'initial jump retries and the pill both avoid smooth travel');
@@ -110,4 +108,45 @@ test('a pill tap lands the track at once, and the ring is the refresh', async ()
     assert.equal(reads, 1, 'a tap on the ring reads the page in view again');
     assert.equal(d.bottom, 'threads', 'and does not close the panel');
   } finally { host.remove(); }
+});
+
+// A page docked before a reload is on screen with no pill tapped, so what it
+// reads on coming into view is read there too. With no token each says so,
+// which is the first thing its read finds.
+for (const key of ['matters', 'threads', 'standing', 'prompts']) {
+  test(`${key}: docked, the page reads as the panel opens, and as it is docked`, async () => {
+    window.localStorage.setItem('fab-floor-dock', key);
+    const { host, d } = await mountFab();
+    d._savedToken = () => '';
+    const dock = () => host.querySelector('[data-fab-floor-dock-host]'), says = () => /Save a GitHub token to read the/.test(dock()?.textContent || '');
+    try {
+      d.openFloor('branches');
+      await until(says, 'the docked page to read');
+      assert.deepEqual(keysOn(dock()), [key]);
+      assert.equal(d.bottom, 'branches');
+    } finally { host.remove(); window.localStorage.clear(); await tick(2); }
+    const live = await mountFab();
+    live.d._savedToken = () => '';
+    try {
+      live.d.openFloor('branches'); await tick(4);
+      live.d.floorDockSet(key);
+      await until(() => /Save a GitHub token to read the/.test(live.host.querySelector('[data-fab-floor-dock-host]').textContent), 'the page to read as it is docked');
+    } finally { live.host.remove(); window.localStorage.clear(); await tick(2); }
+  });
+}
+
+test('a matter opened from the docked Matters page shows, and goes with the dock', async () => {
+  window.localStorage.setItem('fab-floor-dock', 'matters');
+  const { host, d } = await mountFab();
+  d._savedToken = () => '';
+  try {
+    d.openFloor('branches');
+    await until(() => window.document.querySelector('[data-fab-matter-overlay]'), 'the docked Matters page');
+    const over = window.document.querySelector('[data-fab-matter-overlay]'), shows = () => over.style.display !== 'none';
+    assert.equal(shows(), false);
+    Alpine.$data(over).floorMatter = 'aaaa1111-one';
+    await until(shows, 'the matter over the view, its row tapped in the dock');
+    d.floorUndock();
+    await until(() => !shows(), 'the matter to close, its page out of view');
+  } finally { host.remove(); window.localStorage.clear(); await tick(2); }
 });

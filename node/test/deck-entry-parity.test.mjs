@@ -38,6 +38,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { mapSource } from './map-source.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))();
@@ -87,24 +88,25 @@ const DOORS = [
     anchor: 'openDeck()', noun: 'file', count: "plural(folderFiles.length, 'file')",
     pending: false, size: 'tight' },
   // The tenth, 2026-10-04: the Map's Patterns tab, over the units one code
-  // covers. Counted in units, since a unit is what the census codes; ghost,
+  // covers. Counted in pages, the tab's own name for what the census codes; ghost,
   // like every Map door, because the rows are the subject and the deck is one
   // way of reading them.
   { what: 'Map / Patterns', file: 'lib/alpineComponents/map.js',
-    anchor: 'openPatternDeck(g.units, 0, g.name)', noun: 'unit',
-    count: "plural(g.units.length, 'unit')", pending: false, tone: 'ghost' },
+    anchor: 'openPatternDeck(g.units, 0, g.name)', noun: 'page',
+    count: "plural(g.units.length, 'page')", pending: false, tone: 'ghost' },
 ];
 
-const src = (d) => readFileSync(path.join(repoRoot, d.file), 'utf8');
-
-// The deck button's own class attribute, found by the handler that makes it the
-// deck button. Anchoring on the handler rather than on the class string is the
+// The deck button's own markup, found by the handler that makes it the deck
+// button. Anchoring on the handler rather than on a class or a glyph is the
 // point: a test that grepped for the string could only ever confirm itself.
-const deckBtnClasses = (d) => {
-  const text = src(d);
-  const at = text.indexOf(d.anchor);
+const src = (d) => {
+  const text = d.file.endsWith('/map.js') ? mapSource() : readFileSync(path.join(repoRoot, d.file), 'utf8');
+  const at = text.search(new RegExp('@click(\\.\\w+)*="' + d.anchor.replace(/[()[\]$.]/g, '\\$&')));
   assert.ok(at > 0, `${d.file} no longer has a button calling ${d.anchor}`);
-  const m = /class="([^"]+)"/.exec(text.slice(at, at + 600));
+  return text.slice(text.lastIndexOf('<button', at), text.indexOf('</button>', at));
+};
+const deckBtnClasses = (d) => {
+  const m = /[^:]class="([^"]+)"/.exec(src(d));
   assert.ok(m, 'the deck button has no literal class attribute');
   return m[1].split(/\s+/).filter(Boolean).sort().join(' ');
 };

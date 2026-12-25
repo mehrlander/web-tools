@@ -13,12 +13,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, runLib, withReads } from './bootstrap.mjs';
+import { py } from './python.mjs';
 
-const win = { GH: { FRESH: { cache: 'no-store' } } };
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/lists.js'), 'utf8'))(win);
+const win = runLib(withReads({ GH: { FRESH: { cache: 'no-store' } } }), 'lib/kits/last-write.js', 'lib/kits/lists.js');
 const L = win.Lists;
 
 const notFound = () => Object.assign(new Error('404'), { status: 404 });
@@ -87,6 +86,22 @@ test('discover finds titled files only, leaves out the built-ins and the lists r
   assert.equal(found[1].items.length, 1);
   assert.equal(found[1].icon, 'book-open-text');
   assert.ok(found[1].text.includes('appurtenance'), 'carries the bytes it read, for the peek');
+  assert.deepEqual([...found.unread].map(u => u.id), ['lists/broken.json'], 'and the file that did not parse is named beside the lists');
+  assert.match(found.unread[0].error, /could not be parsed/);
+});
+
+test('a list file that cannot be read is named with its reason and noted, and a folder that reads whole names none', async () => {
+  const files = { 'lists/a.json': json({ title: 'A', items: [] }), 'lists/b.json': json({ title: 'B', items: [] }) };
+  const noted = [];
+  win.__note = (e, at) => noted.push([e.message, at.where, at.why]);
+  try {
+    const found = await L.discover(registry(files, { fail: new Set(['lists/b.json']) }));
+    assert.deepEqual(found.map(l => l.title), ['A']);
+    assert.deepEqual(found.unread, [{ id: 'lists/b.json', error: 'GitHub did not answer' }]);
+    assert.deepEqual(noted, [['Load failed', 'kits/lists.js', 'The list lists/b.json is left out']]);
+    assert.equal((await L.discover(registry(files))).unread, undefined);
+    assert.equal(noted.length, 1);
+  } finally { delete win.__note; }
 });
 
 test('a folder that does not exist yet is no lists, not an error', async () => {
@@ -214,6 +229,49 @@ test('two quick writes both land: they queue, and a read that lags behind this p
   assert.deepEqual(res.items.map(i => i.id), ['tX', 't4']);
 });
 
+// A registry that answers the way GitHub and gh-store do: a save under a sha
+// that is no longer current is a 409 when strict, and without a sha gh-store
+// fetches the newest one and puts over it. `between` runs once, after the
+// first read: a write from elsewhere landing between this read and this save.
+function contended(files, between) {
+  const reg = registry(files);
+  const shas = {};
+  let n = 0, armed = true;
+  const get = reg.get, save = reg.save;
+  reg.opts = [];
+  reg.get = async (p, o) => {
+    try { const r = await get(p, o); return { ...r, sha: shas[p] || 'base-' + p }; }
+    finally { if (armed) { armed = false; between(reg); } }
+  };
+  reg.save = async (p, value, message, o = {}) => {
+    reg.opts.push(o);
+    const now = p in reg.S.files ? (shas[p] || 'base-' + p) : undefined;
+    if (o.strict && o.sha !== now) throw Object.assign(new Error('conflict'), { status: now && !o.sha ? 422 : 409 });
+    await save(p, value, message);
+    shas[p] = 'sha' + (++n);
+    return { content: { sha: shas[p] } };
+  };
+  reg.elsewhere = (p, text) => { reg.S.files[p] = text; shas[p] = 'other' + (++n); };
+  return reg;
+}
+
+test('a write that lands between the read and the save is kept: the save is strict, and a conflict reads again', async () => {
+  const P = 'lists/jot.json';
+  const reg = contended({ [P]: json({ items: [{ id: 'j1', text: 'a' }] }) },
+    (r) => r.elsewhere(P, json({ items: [{ id: 'j1', text: 'a' }, { id: 'jX', text: 'from a phone' }] })));
+  const res = await L.append(reg, P, { id: 'j2', text: 'b' }, 'msg');
+  assert.deepEqual(JSON.parse(reg.S.files[P]).items.map(i => i.id), ['j1', 'jX', 'j2']);
+  assert.deepEqual(res.items.map(i => i.id), ['j1', 'jX', 'j2']);
+  assert.deepEqual(reg.opts[0], { sha: 'base-' + P, strict: true }, 'saved under the sha it read');
+});
+
+test('creating a list over a file that appeared after the check fails rather than replacing it', async () => {
+  const P = 'lists/sayings.json';
+  const reg = contended({}, (r) => r.elsewhere(P, json({ title: 'Sayings', items: [{ id: 's1', text: 'mine' }] })));
+  await assert.rejects(L.create(reg, { title: 'Sayings' }, 'msg'), (e) => e.status === 422);
+  assert.deepEqual(JSON.parse(reg.S.files[P]).items.map(i => i.id), ['s1']);
+});
+
 test("an item's flair is one icon for each facet value the table marks, and nothing for the rest", () => {
   assert.deepEqual(L.flair({ id: 'a', kind: 'technical', origin: 'owner' }).map(f => [f.facet, f.icon]),
     [['kind', 'ph-bug'], ['origin', 'ph-user']]);
@@ -244,7 +302,8 @@ test("a name Gemini gave is used only for the text it was written for, and an it
   assert.equal(L.givenName({ lists: { jot: { j1: { name: 7, key: L.textKey(it.text) } } } }, 'jot', it), '', 'a name that is not text');
 });
 
-test('an ask is drawn by the floor panel\'s Finds page, and where its answer stood is no longer read (the owner, 2026-12-15)', () => {
+// fab-finds-page.test.mjs has the page itself.
+test('the Lists pane leaves asks to the floor panel\'s Finds page, and no field says where an answer stands', () => {
   assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the floor panel draws Finds');
   assert.equal(L.ELSEWHERE['lists/finds.json'], 'floor:finds');
   assert.equal('FOUND' in L, false);
@@ -288,6 +347,8 @@ test('a hit is drawn by its kind: an id where one names it, a glyph where a titl
   assert.equal(s.session, '39b6c9ca');
   assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for ⛺");
   assert.equal(s.pane, 'session');
+  const local = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=efdf18ae4d2d6504', title: 'Codex' });
+  assert.deepEqual([local.session, local.pane], ['efdf18ae4d2d6504', s.pane], 'a Codex or Antigravity short is sixteen characters');
   assert.equal(L.hitOf({ kind: 'session', url: 'https://example.com/s' }).pane, 'link', 'a session with no id links out');
   assert.equal(L.hitOf({ kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' }).glyph, '🔷');
   assert.equal(L.hitOf({ kind: 'thread', url: 'https://x.y' }), null, 'an unknown kind draws nothing');
@@ -321,21 +382,19 @@ test("a find's hit rows match finds.py's block, glyph by kind, five then +N more
     { kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' },
   ];
   const md = (r) => (r.glyph ? r.glyph + ' ' : '') + '[' + (r.code ? '`' + r.label + '`' : r.label) + '](' + r.href + ')' + (r.after ? ' ' + r.after : '');
-  const py = spawnSync('python3', ['-I', '-X', 'utf8', '-c',
-    'import json,sys,importlib.util as u;s=u.spec_from_file_location("f",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);' +
-    'print(json.dumps([m.row(h) for h in json.loads(sys.stdin.read())], ensure_ascii=False))',
-    path.join(repoRoot, 'skills/find-session/finds.py')], { input: JSON.stringify(hits), encoding: 'utf8' });
-  assert.equal(py.status, 0, py.stderr);
+  const [printed, block] = py('skills/find-session/finds.py', '[[m.row(h) for h in args], m.block({"text": "t", "hits": args})]', { args: hits });
   const all = L.hitRows({ hits }, true);
   // The one row that may differ: a session with no glyph of its own is ⛺ in
   // the app, and finds.py prints 💬 until web-tools#2310 merges.
-  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout).map(l => l.replace(/^💬 /, '⛺ ')));
+  assert.deepEqual(all.rows.map(md), printed.map(l => l.replace(/^💬 /, '⛺ ')));
   assert.equal(all.more, 0);
   assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '⛺', '🏷️', '🎫', '🎫', '🌿', '', '', '', '🔷']);
 
   const closed = L.hitRows({ hits });
-  assert.equal(closed.rows.length, L.HIT_CAP);
-  assert.equal(closed.more, hits.length - L.HIT_CAP);
+  assert.equal(closed.rows.length, 5);
+  const lines = block.split('\n').slice(1);
+  assert.equal(lines.length, 6, 'the reply shows as many, then the count of the rest');
+  assert.ok(lines[5].startsWith(`- +${closed.more} more in `), lines[5]);
   assert.deepEqual(L.hitRows({ note: 'older entry' }), { rows: [], more: 0 }, 'an entry without hits draws none');
   assert.equal(L.hitRows({ hits: [{ kind: 'pr', url: 'javascript:alert(1)' }] }).rows.length, 0, 'only https links are drawn');
 });

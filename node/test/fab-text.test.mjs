@@ -16,18 +16,10 @@
 //   started as x-show and threw on a null scan because x-show evaluates the
 //   children it hides.
 
-import { test } from 'node:test';
+import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
-
-// The template is a string in the component file, so the pane-coverage and
-// x-if claims are read from the source rather than from the rendered tree:
-// a pane only renders once its tab is opened, and the claim is about all five.
-const SRC = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
-const REPO_SRC = readFileSync(path.join(repoRoot, 'lib/alpineComponents/repo.js'), 'utf8');
-const AUTH_SRC = readFileSync(path.join(repoRoot, 'lib/gh-auth.js'), 'utf8');
+import { makeWindow, startAlpine, tick, until, mount, runLib, RealGH } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body></body></html>`,
@@ -38,16 +30,20 @@ const Alpine = await startAlpine(window, [
   // it, the same way the pre-build's boot list supplies it on a real page.
   'lib/kits/csv.js',
   'lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/alpineComponents/repo.js',
 ]);
 
+// One launcher a case, taken down after it: one left mounted hears every event
+// a later case sends.
+let mounted = [];
+afterEach(() => { for (const m of mounted) m.done(); mounted = []; });
 async function mountFab() {
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/shorter.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return Alpine.$data(host.firstElementChild);
+  const m = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/shorter.html"></div>');
+  mounted.push(m);
+  return m.data;
 }
+// The part of the drawer that fills it on one tab, once it is on screen.
+const pane = (d, key) => [...d.$root.querySelectorAll(`.flex-1[x-show="activeTab === '${key}'"]`)].find(e => e.style.display !== 'none');
 
 // A document to read: one paragraph of real sentences, in its own detached
 // tree so the drawer's own markup never counts toward the figures.
@@ -72,15 +68,15 @@ test('the strip is data, and every tab in it has a pane', async () => {
   // Joined rather than deep-compared: Alpine hands back a reactive Proxy, and
   // deepEqual checks the prototype before it checks the contents.
   const keys = [...d.TABS].map(t => t.key);
-  assert.equal(keys.join(','), 'render,inspect,traffic,text',
+  assert.equal(keys.join(','), 'render,inspect,data,traffic,text',
     'Render leads, with About this page under its guide; the remaining tabs describe delivery and text');
 
-  // The pane list lives in the template, so read it from the source the
-  // component was built from rather than from a second list here.
+  d.open = true;
   for (const k of keys) {
-    assert.ok(SRC.includes(`activeTab === '${k}'`),
-      `tab ${k} has no pane: a tab with no pane is a dead button, and under the ` +
+    d.activeTab = k;
+    await until(() => pane(d, k), `tab ${k} to show a pane: without one it is a dead button, and under the ` +
       'active-label rule it carries no name to explain itself');
+    assert.deepEqual(keys.filter(o => o !== k && pane(d, o)), [], `${k} alone shows`);
   }
 
   // Every tab names an opening side effect that exists, since setTab calls it
@@ -152,18 +148,6 @@ test('the strip’s one label names the selected tab, and is derived', async () 
     d.activeTab = t.key;
     assert.equal(d.tabLabel, t.label, `the slot names ${t.key}`);
   }
-
-  // A getter, not stored state. The label sits in its own slot away from the
-  // buttons, so a copy that drifted would name one tab while another was
-  // highlighted, and nothing on screen would resolve the disagreement.
-  //
-  // Asserted against the source, because the shape is not reachable at runtime:
-  // Alpine's reactive proxy reports no descriptor for an accessor at all, own
-  // or inherited, and Alpine.raw returns the same proxy through this harness.
-  // So a runtime check here cannot tell a getter from a stored value, which is
-  // exactly the distinction being made.
-  assert.match(SRC, /get tabLabel\(\)/,
-    'tabLabel must be derived from activeTab, not stored beside it');
 
   d.activeTab = 'nonesuch';
   assert.equal(d.tabLabel, '', 'an unknown tab empties the slot rather than throwing');
@@ -258,17 +242,9 @@ test('the app gate reads words per run, which is the signal that separates', asy
 });
 
 test('the app banner and the House rules block both switch at six words per run', async () => {
-  // The template's literal is the gate the 'app gate' test measures against.
-  assert.equal(SRC.match(/textStats\.perRun < 6/g)?.length, 2, 'banner and withheld line gate at six');
-  assert.equal(SRC.match(/textStats\.perRun >= 6/g)?.length, 1, 'House rules gate at six');
   // A fresh drawer per read: the gates are read once the pane first renders.
   const render = async (html) => {
-    const host = doc.createElement('div');
-    host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/shorter.html"></div>';
-    doc.body.appendChild(host);
-    Alpine.initTree(host);
-    await tick(3);
-    const d = Alpine.$data(host.firstElementChild);
+    const d = await mountFab(), host = d.$root;
     d.open = true; d.activeTab = 'text';
     d.textStats = d._textRead(docWith(html));
     await tick(8);
@@ -287,6 +263,14 @@ test('the app banner and the House rules block both switch at six words per run'
   assert.ok(app.perRun >= 3 && app.perRun < 6, `fixture is app-shaped: ${app.perRun}`);
   assert.deepEqual([app.banner, app.rules, app.withheld], [true, false, true],
     'under six: the banner, the withheld line, and no House rules');
+
+  // Either side of the line: runs of five and six words, and of six alone.
+  const under = await render('<p>one two three four five</p><p>one two three four five six</p>');
+  assert.equal(under.perRun, 5.5);
+  assert.deepEqual([under.banner, under.rules, under.withheld], [true, false, true], 'just under six is an app');
+  const six = await render('<p>one two three four five six</p><p>one two three four five six</p>');
+  assert.equal(six.perRun, 6);
+  assert.deepEqual([six.banner, six.rules, six.withheld], [false, true, false], 'six is a document');
 
   const prose = await render(PROSE);
   assert.ok(prose.perRun >= 6);
@@ -639,19 +623,20 @@ test('a collection failure is isolated from the local text read', async () => {
   assert.equal(d.textStats.words, stats.words);
 });
 
-test('a token change clears private collection state before the next account read', async () => {
-  assert.match(AUTH_SRC, /window\.TOKEN = token/,
-    'the app-wide credential follows the centralized account control');
-  assert.match(AUTH_SRC, /window\.GH\.memoClear\?\.\(\)/,
-    'GitHub response memoization cannot cross the account boundary');
-  assert.match(AUTH_SRC, /window\.TextCollection\?\.clear\?\.\(\)/,
-    'the private collection cannot cross the account boundary');
-  assert.match(AUTH_SRC, /new CustomEvent\('web-tools:token-changed'\)/,
-    'mounted private-data surfaces are told to discard their view');
-  assert.match(REPO_SRC, /window\.ghAuth\.save\(t\)[\s\S]*?location\.reload\(\)/,
-    'saving an account reloads every private-data component atomically');
-  assert.match(REPO_SRC, /window\.ghAuth\.clear\(\)[\s\S]*?location\.reload\(\)/,
-    'signing out reloads every private-data component atomically');
+test('a token change clears private collection state before the next account read', async (t) => {
+  // gh-auth.js and the account control (repo.js) run here as on a page. jsdom
+  // answers a reload with one recorded problem.
+  let memo = 0, collection = 0;
+  window.GH = fakeGH({ files: {}, answers: { '': { default_branch: 'main' }, pulls: [], commits: [] } }).GH;
+  // gh-auth.js looks for the getter on the class itself.
+  Object.defineProperty(window.GH.prototype, 'headers', Object.getOwnPropertyDescriptor(RealGH.prototype, 'headers'));
+  t.mock.method(window.GH, 'memoClear', () => { memo++; });
+  window.TextCollection = { clear() { collection++; } };
+  runLib(window, 'lib/gh-auth.js');
+  Alpine.store('browser', { branches: [], branchesLoading: false });
+  const account = await mount(window, 'repo()');
+  mounted.push(account);
+  const reloads = () => problems.filter(([, m]) => /navigation to another Document/.test(String(m))).length;
 
   const d = await mountFab();
   d.activeTab = 'render';
@@ -659,26 +644,39 @@ test('a token change clears private collection state before the next account rea
   d.textPriorState = 'done';
   d.textPriorError = 'old error';
   const before = d._textPriorEpoch;
-  window.dispatchEvent(new window.CustomEvent('web-tools:token-changed'));
+  account.data.tokenInput = 'new-account';
+  await account.data.saveToken();
   await tick(1);
+  assert.equal(window.TOKEN, 'new-account', 'the app-wide credential follows the account control');
+  assert.deepEqual([memo, collection], [1, 1], 'neither GitHub\'s remembered answers nor the collection cross the boundary');
+  assert.equal(reloads(), 1, 'saving an account reloads every private-data component at once');
   assert.equal(d.textPrior, null);
   assert.equal(d.textPriorState, 'idle');
   assert.equal(d.textPriorError, '');
   assert.equal(d._textPriorEpoch, before + 1,
     'an old in-flight lookup can no longer repaint the drawer');
+  await account.data.clearToken();
+  assert.equal(window.TOKEN, '');
+  assert.deepEqual([memo, collection, reloads()], [2, 2, 2], 'and signing out does the same');
 });
 
-test('the retained-variant pane is inspect-only and routes collection browsing to Text Lab', () => {
-  const start = SRC.indexOf('Retained variants');
-  const end = SRC.indexOf('>Body</div>', start);
-  const pane = SRC.slice(start, end);
-  assert.ok(start > 0 && end > start, 'the retained-variant block leads the Body figures');
-  assert.match(SRC, /Exact source text/);
-  assert.doesNotMatch(SRC, /Same string found/, 'containment was a third match rule and is gone');
-  assert.match(SRC, /text-lab\.html\?pane=variants/);
-  assert.match(pane, /x-text="p\.author"/, 'the pane names who wrote it');
-  assert.doesNotMatch(pane, /historical patient|catalog source/, 'no provenance block: the collection records none');
-  assert.doesNotMatch(pane, /@click="[^"]*apply/i, 'the drawer inspects variants but cannot apply them');
+test('the retained-variant pane is inspect-only and routes collection browsing to Text Lab', async () => {
+  const d = await mountFab();
+  d.textScan = () => {};
+  d.open = true; d.setTab('text');
+  d.textStats = d._textRead(docWith(PROSE));
+  d.textPrior = { selection: { text: 'families' }, exact: [variantView('exact', 'families', 'bill-section families')],
+    contained: [variantView('part', 'some families', 'a few families')], warnings: [] };
+  d.textPriorState = 'done';
+  const text = () => pane(d, 'text')?.textContent.replace(/\s+/g, ' ') || '';
+  await until(() => /Exact source text/.test(text()), 'the retained variants');
+  const rows = [...pane(d, 'text').querySelectorAll('article')];
+  assert.equal(rows.length, 1, 'the exact match alone: containment is no match');
+  assert.match(rows[0].textContent, /guarded editorial pass/, 'the pane names who wrote it');
+  assert.equal(rows[0].querySelector('button, a, input, [role="button"]'), null, 'the drawer inspects variants but cannot apply them');
+  assert.ok(text().indexOf('Retained variants') < text().indexOf('Body'), 'the block leads the Body figures');
+  assert.doesNotMatch(text(), /historical patient|catalog source/, 'no provenance block: the collection records none');
+  assert.ok(pane(d, 'text').querySelector('a[href$="text-lab.html?pane=variants"]'), 'browsing is Text Lab\'s');
 });
 
 test('an unreadable document is a null, not a throw', async () => {
@@ -686,17 +684,13 @@ test('an unreadable document is a null, not a throw', async () => {
   assert.equal(d._textRead(null), null);
   assert.equal(d._textRead({}), null);
 
-  // The recurring shape, generalized after it was made twice. x-show only
-  // toggles display: an x-text on the same element, and every expression in
-  // the subtree beneath it, still evaluates. So a guard written as x-show does
-  // not protect what it appears to guard, and a nullable dereferenced beside
-  // it throws on every mount that never opens this tab. Both instances were
-  // found by the suite rather than by reading, one as a thrown test and one as
-  // stderr noise that failed the file while every subtest passed.
-  const guarded = [...SRC.matchAll(/<[a-z]+\b[^>]*?x-show="([^"]*)"[^>]*?x-text="([^"]*)"[^>]*>/gs)]
-    .filter(([, , text]) => /(?:\btext(?:Match|Stats)|\bo\.relocation)\./.test(text)
-      && !/(?:\btext(?:Match|Stats)|\bo\.relocation)\?\./.test(text));
-  assert.equal(guarded.length, 0,
-    'x-show does not stop the x-text beside it from evaluating; use template x-if ' +
-    `(offender: ${guarded[0]?.[2] || ''})`);
+  // x-show hides an element and still evaluates it and all under it, so an
+  // expression that reads the scan has to be behind x-if. Every tab is opened
+  // on a page that gives no scan.
+  const was = problems.length;
+  d._textRead = () => null;
+  d.open = true;
+  for (const t of [...d.TABS]) { d.setTab(t.key); await until(() => pane(d, t.key), t.key + ' to open'); }
+  assert.match(pane(d, 'text').textContent, /Nothing readable on this page/);
+  assert.deepEqual(problems.slice(was), [], 'nothing reads the scan that is not there');
 });

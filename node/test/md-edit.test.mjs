@@ -7,21 +7,22 @@
 // browser against a stubbed GitHub.
 //
 // md-doc's half is pinned too: the Edit row appears only where the host opted
-// in with the file as read, at a branch, with a token to write with.
+// in with the file as read, at a branch.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { repoRoot, loadKit, makeWindow, runLib } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 const { window } = makeWindow();
 window.marked = marked;
-const run = (file) => new Function('window', 'document', readFileSync(path.join(repoRoot, file), 'utf8'))(window, window.document);
-run('lib/kits/src-doc.js');
-run('lib/kits/md-doc.js');
-run('lib/kits/md-edit.js');
+// kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
+window.DOMPurify = createDOMPurify(window);
+for (const kit of ['src-doc', 'md-doc', 'md-edit']) loadKit(kit, { window });
 const { mdDoc, mdEdit } = window;
 
 const FM = '---\nstatus: draft\n---\n';
@@ -96,76 +97,68 @@ test('a section whose text now occurs twice is a conflict too', () => {
 
 // ── The save, against a fake GitHub ─────────────────────────────────────────
 
-function fakeGH(files, { failPuts = 0 } = {}) {
-  const puts = [], refs = [], pulls = [];
-  let failed = 0;
-  class GH {
-    constructor(c) { this.repo = c.repo; this.ref = c.ref; }
-    async get(p, o = {}) {
-      const f = files[(o.ref || this.ref) + ':' + p];
-      if (!f) throw Object.assign(new Error('404'), { status: 404 });
-      return { text: f.text, sha: f.sha };
-    }
-    async save(p, text, message, o) {
-      puts.push({ ref: this.ref, path: p, text, message, ...o });
-      if (failed < failPuts) { failed++; throw Object.assign(new Error('conflict'), { status: 409 }); }
-      files[this.ref + ':' + p] = { text, sha: 'sha' + puts.length };
-      return { content: { sha: 'sha' + puts.length }, commit: { sha: 'c'.repeat(40), html_url: 'u' } };
-    }
-    async createRef(b, from) { refs.push({ b, from }); files[b + ':docs/x.md'] = files[from + ':docs/x.md']; return { branch: b }; }
-    async createPull(o) { pulls.push(o); return { number: 7, html_url: 'pr' }; }
-    async req() { return {}; }
-  }
-  GH.FRESH = { cache: 'no-store' };
-  window.GH = GH;
+// docs/x.md on a GitHub that can branch and open a pull request.
+const PULL = { number: 7, html_url: 'pr' };
+const onGitHub = (file) => {
+  const gh = fakeGH({ files: { 'docs/x.md': file }, answers: {
+    'git/ref/heads/main': { object: { sha: 'tip' } }, 'POST git/refs': {}, 'POST pulls': PULL } });
+  window.GH = gh.GH;
+  runLib(window, 'lib/gh-transfer.js');
   window.ghAuth = { resolve: () => 'tok' };
-  return { puts, refs, pulls };
-}
+  return gh;
+};
+const posted = (gh, p) => gh.requests.find(r => r.method === 'POST' && r.path === p)?.body;
 
 const S = (over = {}) => ({ sec: sec('Second'), addr: { repo: 'o/r', ref: 'main', path: 'docs/x.md' },
                             full: FULL, at: FM.length, ...over });
 
 test('a save reads the file fresh, writes strictly, and names the sha it read', async () => {
-  const { puts } = fakeGH({ 'main:docs/x.md': { text: FULL, sha: 'read1' } });
+  const gh = onGitHub(FULL);
   const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'm', 'direct');
-  assert.equal(puts.length, 1);
-  assert.equal(puts[0].sha, 'read1');
-  assert.equal(puts[0].strict, true, 'a conflict must come back, not be retried over');
+  const [read, put] = gh.requests;
+  assert.equal(read.cache, 'no-store', 'the read is past the browser\'s cache');
+  assert.equal(put.method, 'PUT');
+  assert.equal(put.body.sha, blobSha(FULL));
+  assert.equal(gh.writes.length, 1);
   assert.equal(out.merged, false);
   assert.match(out.text, /Mine\./);
   assert.match(out.text, /^---\nstatus: draft\n---\n/, 'the frontmatter is written back');
 });
 
 test('a save onto a file that moved elsewhere merges, and says so', async () => {
-  const { puts } = fakeGH({ 'main:docs/x.md': { text: FULL.replace('Opening.', 'Theirs.'), sha: 'newer' } });
+  const gh = onGitHub(FULL.replace('Opening.', 'Theirs.'));
   const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'm', 'direct');
   assert.equal(out.merged, true);
-  assert.equal(puts[0].sha, 'newer');
-  assert.match(puts[0].text, /Theirs\.[\s\S]*Mine\./);
+  assert.match(gh.writes[0].text, /Theirs\.[\s\S]*Mine\./);
 });
 
 test('a save onto a section someone else changed writes nothing', async () => {
-  const { puts } = fakeGH({ 'main:docs/x.md': { text: FULL.replace('Closing words.', 'Theirs.'), sha: 'newer' } });
+  const gh = onGitHub(FULL.replace('Closing words.', 'Theirs.'));
   const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'm', 'direct');
   assert.equal(out.conflict, 'changed');
-  assert.equal(puts.length, 0);
+  assert.equal(gh.writes.length, 0);
 });
 
 test('a race between the read and the write is re-read, not overwritten', async () => {
-  const { puts } = fakeGH({ 'main:docs/x.md': { text: FULL, sha: 'read1' } }, { failPuts: 1 });
+  // Another writer lands between the first read and the write.
+  const seen = [FULL], theirs = FULL.replace('Opening.', 'Theirs.');
+  const gh = onGitHub(() => seen.shift() ?? theirs);
   const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'm', 'direct');
-  assert.equal(puts.length, 2);
+  assert.deepEqual(gh.requests.filter(r => r.method === 'PUT').map(r => r.body.sha), [blobSha(FULL), blobSha(theirs)]);
   assert.ok(out.res, 'the second round landed');
+  assert.match(gh.writes[0].text, /Theirs\.[\s\S]*Mine\./, 'on what the other writer saved');
 });
 
 test('the branch mode writes to a new branch and opens a draft pull request', async () => {
-  const { puts, refs, pulls } = fakeGH({ 'main:docs/x.md': { text: FULL, sha: 'read1' } });
+  const gh = onGitHub(FULL);
   const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'Edit it', 'pr');
-  assert.match(refs[0].b, /^edit\/x-\d{12}$/);
-  assert.equal(refs[0].from, 'main');
-  assert.equal(puts[0].ref, refs[0].b, 'the write lands on the new branch');
-  assert.equal(pulls[0].base, 'main');
-  assert.equal(pulls[0].head, refs[0].b);
+  const branch = posted(gh, 'git/refs'), pull = posted(gh, 'pulls');
+  assert.match(branch.ref, /^refs\/heads\/edit\/x-\d{12}$/);
+  assert.equal(branch.sha, 'tip', 'cut from main');
+  assert.equal(gh.writes[0].branch, branch.ref.slice(11), 'the write lands on the new branch');
+  assert.equal(pull.base, 'main');
+  assert.equal(pull.head, gh.writes[0].branch);
+  assert.equal(pull.draft, true);
   assert.equal(out.pr.number, 7);
 });
 
@@ -193,7 +186,9 @@ test('a renamed heading names both anchors and the links here that break', () =>
   const out = mdEdit.checks(s, next, { body: mdEdit.place(BODY, 0, s, next) });
   const anchor = out.find(c => c.id === 'anchor');
   assert.equal(anchor.text, 'Anchor #second becomes #final');
-  assert.equal(out.find(c => c.id === 'anchor-here').text, '1 link in this file point at #second');
+  assert.equal(out.find(c => c.id === 'anchor-here').text, '1 link in this file points at #second');
+  const twice = mdEdit.checks(s, next, { body: '[a](#second) and [b](#second)' });
+  assert.equal(twice.find(c => c.id === 'anchor-here').text, '2 links in this file point at #second');
 });
 
 test('links from other files to a renamed anchor come from the content index, confirmed by reading', async () => {
@@ -204,8 +199,7 @@ test('links from other files to a renamed anchor come from the content index, co
     asked.push(a);
     return { indexed: true, missing: [], hits: ['docs/x.md', 'docs/y.md', 'docs/z.md'].map(path => ({ repo: 'o/r', path })) };
   } };
-  const texts = { 'docs/y.md': 'See [it](x.md#second).', 'docs/z.md': 'x.md and second, but no link to x.md#second-hand.' };
-  window.GH = class { constructor() {} async get(p) { return { text: texts[p] || '' }; } async req() { return {}; } };
+  window.GH = fakeGH({ files: { 'docs/y.md': 'See [it](x.md#second).', 'docs/z.md': 'x.md and second, but no link to x.md#second-hand.' } }).GH;
   const s = sec('Second');
   const next = '## Final\n\nClosing words.';
   const body = mdEdit.place(BODY, 0, s, next);
@@ -237,7 +231,13 @@ test('only links that are new and inside the repository are checked', () => {
 
 // ── Files it will not edit, and what an edit sets off ───────────────────────
 
-const rules = mdEdit.parseCsv(readFileSync(path.join(repoRoot, 'docs/commit-rules.csv'), 'utf8'));
+const rules = mdEdit.parseCsv(`order,rule,kind,sources,command,outputs,repair,description
+1,bundle,write,lib/,npm run bundle,dist/app.js,,The pre-build
+2,copies,write,docs/CONVERSATION.md,npm run copies,skills/default/CONVERSATION.md,,"The plugin's copies"
+3,catalog,write,*.md;docs/themes-authored.csv,npm run catalog,docs/docs.csv;docs/README.md,,The catalog
+4,themes,write,docs/;lib/,npm run themes,docs/themes.csv,,The graph
+5,links,check,*.md,npm run links,docs/links.csv,,A check writes nothing
+`);
 
 test('generated files are refused by their own marker line', () => {
   for (const f of ['docs/README.md', 'docs/house-policies.md', 'pages/README.md']) {
@@ -251,15 +251,16 @@ test('generated files are refused by their own marker line', () => {
 test('a file the commit hook writes is refused even without a marker', () => {
   const g = mdEdit.generated('# Conversation\n', 'skills/default/CONVERSATION.md', rules);
   assert.ok(g);
-  assert.match(g.why, /plugin-copies/);
+  assert.match(g.why, /copies: npm run copies/);
+  // The repository's own table reads the same way.
+  const live = mdEdit.parseCsv(readFileSync(path.join(repoRoot, 'docs/commit-rules.csv'), 'utf8'));
+  assert.ok(mdEdit.generated('', 'docs/README.md', live) && !mdEdit.generated('', 'docs/APP.md', live));
 });
 
 test('a doc edit names the generated files it sets off', () => {
-  const touched = mdEdit.rulesFor('docs/stage.md', rules).map(r => r.rule);
-  for (const rule of ['docs-reach', 'themes-graph', 'harness-census']) assert.ok(touched.includes(rule), rule);
-  assert.ok(!touched.includes('pre-build'), 'lib/ rules are not set off by a doc');
-  const outputs = mdEdit.outputsOf(mdEdit.rulesFor('docs/stage.md', rules));
-  assert.ok(outputs.includes('docs/docs.csv') && outputs.includes('docs/themes.csv'));
+  const touched = mdEdit.rulesFor('docs/stage.md', rules);
+  assert.deepEqual(touched.map(r => r.rule), ['catalog', 'themes'], 'not lib/, another doc\'s, or a check');
+  assert.deepEqual(mdEdit.outputsOf(touched), ['docs/docs.csv', 'docs/README.md', 'docs/themes.csv']);
 });
 
 test('source patterns: a bare glob matches any folder, a folder matches below it', () => {

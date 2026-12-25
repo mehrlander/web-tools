@@ -5,15 +5,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import path from 'node:path';
-import { repoRoot as root } from '../repo-root.mjs';
+import { RealGH, runLib } from './bootstrap.mjs';
 
-// GH.decode, as gh-api.js answers it: the contents API's base64 as UTF-8.
-const win = { GH: { decode: (s) => Buffer.from(String(s), 'base64').toString('utf8') } };
-for (const f of ['lib/kits/file-index.js', 'lib/kits/doc-index.js'])
-  new Function('window', readFileSync(path.join(root, f), 'utf8'))(win);
+const win = runLib({ GH: RealGH }, 'lib/kits/file-index.js', 'lib/kits/doc-index.js');
 const D = win.DocIndex;
 
 test('authorship survives a content refresh and author-only updates are material at an unchanged tip', async () => {
@@ -49,10 +44,11 @@ function fakeRepo(files) {
 }
 
 test('only Markdown is indexed, grouped by folder, with whitespace word counts', async () => {
-  const r = fakeRepo({ 'README.md': 'one two three', 'docs/a.md': 'café au lait', 'lib/x.js': 'not a doc' });
+  const r = fakeRepo({ 'README.md': 'one two three', 'docs/a.md': 'déjà-vu au lait', 'lib/x.js': 'not a doc' });
   const e = await D.crawlRepo('o/r', 'c1', { makeGH: r.makeGH });
   assert.deepEqual(Object.keys(e.dirs), ['', 'docs']);
   assert.equal(e.dirs[''][ 'README.md'][0], 3);
+  // Read as Latin-1, the second byte of à is a no-break space and splits the word.
   assert.equal(e.dirs.docs['a.md'][0], 3, 'UTF-8 decoded before splitting');
   assert.equal(e.docs, 2);
   assert.equal(e.words, 6);

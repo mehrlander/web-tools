@@ -196,7 +196,11 @@ def line(it):
 # checkout. A push that loses a race starts again from the new tip.
 
 def git(repo, *args, check=True, input=None):
-    r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8", input=input)
+    # Bytes in, so Windows does not turn LF into CRLF on the way to hash-object or
+    # mktree; the output is decoded as text mode would, line endings included.
+    r = subprocess.run(["git", "-C", repo, *args], capture_output=True,
+                       input=None if input is None else input.encode("utf-8"))
+    r.stdout, r.stderr = (b.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n") for b in (r.stdout, r.stderr))
     if check and r.returncode:
         raise SystemExit(f"board.py: git {' '.join(args)} failed: {r.stderr.strip()[:300]}")
     return r
@@ -223,7 +227,7 @@ def read_main(repo, path, ref="origin/main"):
 
 def put(repo, tree, parts, blob):
     """The tree `tree` with the blob at path `parts` replaced, built by mktree."""
-    rows = git(repo, "ls-tree", tree).stdout.splitlines() if tree else []
+    rows = [r for r in git(repo, "ls-tree", "-z", tree).stdout.split("\0") if r] if tree else []
     entries = {}
     for row in rows:
         meta, name = row.split("\t", 1)
@@ -235,8 +239,8 @@ def put(repo, tree, parts, blob):
         sub = entries.get(head, "").split()
         inner = sub[2] if len(sub) == 3 and sub[1] == "tree" else None
         entries[head] = f"040000 tree {put(repo, inner, parts[1:], blob)}"
-    listing = "".join(f"{meta}\t{name}\n" for name, meta in entries.items())
-    return git(repo, "mktree", "--missing", input=listing).stdout.strip()
+    listing = "".join(f"{meta}\t{name}\0" for name, meta in entries.items())
+    return git(repo, "mktree", "-z", "--missing", input=listing).stdout.strip()
 
 
 def commit(repo, path, change, message, attempts=5, files=None):

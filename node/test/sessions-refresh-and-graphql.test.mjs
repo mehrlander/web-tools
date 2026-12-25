@@ -229,5 +229,10 @@ test('State view GraphQL Activity Discovery inspector state, methods, and layout
   assert.ok(sv.graphQLReposList.includes('mehrlander/web-tools'));
   assert.ok(sv.graphQLReposList.includes('mehrlander/other-repo'));
   assert.ok(sv.graphQLReposList.includes('mehrlander/web-tools-private'));
-  sv.destroy();
+
+  window.__app.estateRepos.push('mehrlander/by-name', { repo: 'no-owner' }, {});
+  const offered = Array.from(sv.graphQLReposList);
+  sv.destroy();   // first: a failure below would leave its timers holding the run open
+  assert.deepEqual(offered, ['all', 'mehrlander/web-tools', 'mehrlander/other-repo',
+    'mehrlander/by-name', 'mehrlander/web-tools-private'], 'an entry with no owner cannot be queried, so the menu leaves it out');
 });

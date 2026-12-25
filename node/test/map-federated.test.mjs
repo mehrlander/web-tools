@@ -17,17 +17,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { MAP_FILES, mapScope, mapSource } from './map-source.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
     <div id="map" x-data="map()"></div>
   </body></html>`,
 });
-
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
 
 // The crawl's cache, in the shape lib/kits/repo-config-cache.js writes: one
 // entry per repo, each carrying that repo's whole manifest under `config`. A
@@ -88,16 +85,10 @@ window.GH = class {
   }
 };
 
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/work-declarations.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8'))();
-Alpine.start();
-await tick(3);
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES]);
 
 const el = window.document.getElementById('map');
-const data = Alpine.$data(el);
+const data = await mapScope(el, Alpine, tick);
 
 test('mounts with a token and no startup warnings', () => {
   assert.deepEqual(problems, []);
@@ -162,6 +153,28 @@ test('the payload source follows the selection rather than always naming the hub
   } finally { data.mapTab = tab; }
 });
 
+test('the chart loads the selected repo\'s payload, not the hub\'s', async () => {
+  const Real = window.GH, was = window.DocGrowth;
+  window.DocGrowth = { join() {}, rank: () => [], KINDS: [] };
+  window.GH = class extends Real {
+    async get(p) {
+      if (!/doc-growth/.test(p)) return super.get(p);
+      asked.push({ repo: this.opts.repo, path: p });
+      return { text: JSON.stringify({ frames: ['2026-01-01'], peak: 1 }) };
+    }
+  };
+  // The drawing is doc-growth's own subject; what is loaded is this one's.
+  const draw = data.growthDraw;
+  data.growthDraw = () => {};
+  try {
+    data.growthRepo = 'mehrlander/home';
+    await data.loadGrowth();
+    assert.equal(data.growthErr, '');
+    assert.equal(data.growthData._repo, 'mehrlander/home');
+    assert.ok(asked.some(a => a.repo === 'mehrlander/home' && a.path === 'data/doc-growth.json'));
+  } finally { window.GH = Real; window.DocGrowth = was; data.growthDraw = draw; data.growthRepo = ''; }
+});
+
 test('a selection naming a repo the cache no longer carries falls back to the hub', () => {
   data.growthRepo = 'mehrlander/departed';
   assert.equal(data.growthSubject.repo, 'mehrlander/web-tools');
@@ -172,6 +185,9 @@ test('a selection naming a repo the cache no longer carries falls back to the hu
 // ── Skills ───────────────────────────────────────────────────────────────────
 
 test('the estate skills half reads each repo\'s own declaration, and skips the hub', async () => {
+  // The hub declares skills here, so leaving it out is a choice and not an
+  // empty row.
+  configs.repos['mehrlander/web-tools'].config.skills = ['tasks'];
   await data.loadEstateSkills();
   assert.deepEqual([...data.estateSkills.map(g => g.repo)], ['mehrlander/home'],
     "the hub's committed set IS the plugin, so counting it here would double it");
@@ -196,7 +212,7 @@ test('the three sets are one population, and All counts each skill once', async 
   assert.equal(counts.yours, data.skillsReg.length,
     'the plugin index joins the roster; it does not add a second row per skill');
   assert.ok(data.yoursAll.every(r => r.plugin), 'every roster skill finds its plugin row');
-  assert.equal(data.skillCommand(data.yoursAll.find(r => r.name === 'tasks')), '/portable:tasks');
+  assert.equal(data.skillCommand(data.yoursAll.find(r => r.name === 'in-flight')), '/portable:in-flight');
   assert.equal(counts.estate, 3, 'the estate is the aggregate above');
   const outside = window.Csv.rows(upstreamCsv).filter(r => !['adapted', 'vendored'].includes(r.status));
   assert.equal(counts.outside, outside.length, 'a copy that ships in skills/ is one of Yours, not a third party');
@@ -242,9 +258,11 @@ test('the subject axis reaches every set that declares one, and each axis counts
 
   data.skillSet = 'outside';
   try {
-    const g = Object.fromEntries(data.skillGroupCounts.map(c => [c.key, c.n]));
+    const g = Object.fromEntries(data.skillSections.map(s => [s.key, s.rows.length]));
     assert.equal(g.documents, 1, 'the subject strip counts under the set');
-    assert.equal(data.skillGroupAll, data.skillShown.length);
+    data.skillGroup = 'documents';
+    assert.ok(data.skillsUseHtml.includes('data-pick="session"'), 'a picked subject leaves the others to pick');
+    data.skillGroup = '';
     assert.equal(g._none, undefined, 'Unsorted shows only while something in view lacks a subject');
     assert.deepEqual([...data.retiredRows], [], 'Retired belongs to Yours');
   } finally { data.skillSet = 'all'; }
@@ -252,7 +270,7 @@ test('the subject axis reaches every set that declares one, and each axis counts
     'the archive renders at the foot, with where its guidance went');
 });
 
-test('a dashed card is one no session loads', () => {
+test('a dashed square is one no session loads', () => {
   const by = Object.fromEntries(data.skillRowsAll.map(r => [r.name, r]));
   assert.equal(by['tasks'].loaded, true);
   assert.equal(by['anthropics/xlsx'].loaded, true, 'the host supplies a referenced skill');
@@ -276,7 +294,7 @@ test('each set states its own rule, and the tab carries no paragraph doing it in
   for (const key of data.skillSetOrder) {
     assert.ok(data.skillSetGloss(key).length > 40, key + ': the set says what it costs');
   }
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8');
+  const src = mapSource();
   assert.ok(!src.includes('Two sets, one search'),
     'the explanatory paragraph is replaced by the control it was describing');
   assert.ok(!src.includes("peek('archive/skills/README.md')"),

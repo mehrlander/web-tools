@@ -3,7 +3,7 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [✍️1](https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [✍️1](https://mehrlander.github.io/web-tools/app/?view=props&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
     `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
@@ -64,8 +64,8 @@ CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
 link carries, which a /clear does not change. The declarations are read from
 the plugin marketplace's clone of web-tools, which tracks main, so a declaration
 reaches every session without a pull; WEB_TOOLS_PROGRAMS names another file, for
-the tests. standing() below is the lookup, and check-in.py loads it to arm no
-check-in in such a session.
+the tests. standing() below is the lookup, and idle-prod.py loads it to arm no
+idle prod in such a session.
 
 THE SIGN-OFF is read from the session's held doc releases in the archive
 checkout, `doc-holds/<short>-<slug>.json` or `doc-releases/<short>-<slug>.json` (docs/envelopes/doc-release.md
@@ -75,9 +75,12 @@ while that release is `held`, signed off once it is not. ✍️ counts the paths
 whose latest release is held, whether or not the test above takes the path for
 documentation, and the changed documents no release names; documents with the
 same text in one checkout count once, so a copy the commit hook writes from its
-source goes with it. The ✍️ links the first held release in the Docs view's
-Held tab, `app/?view=docs&session=<short>&item=<short>-<slug>`, or with none
-held that view without `item`. Without the archive there is no ✍️.
+source goes with it. The ✍️ links the first held release in the Props view's
+Held tab, `app/?view=props&session=<short>&item=<short>-<slug>`, or with none
+held that view without `item`. In a converted store a release is a document of
+a proposition (`propositions/<n>.json`, skills/documentation/propositions.py):
+`propositions/ids.json` names those holding `<short>-<slug>`, and the item
+stays that id, which the Props view resolves. Without the archive there is no ✍️.
 
 NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
 part of the caption, names each of the session's calls that gained an answer
@@ -362,7 +365,7 @@ def changed(repos):
     for repo in repos:
         try:
             runs.append(subprocess.Popen(
-                ["git", "-C", repo, "diff", "origin/main...HEAD", "--name-only"],
+                ["git", "-C", repo, "diff", "origin/main...HEAD", "--name-only", "-z"],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL))
         except OSError:
             runs.append(None)
@@ -373,7 +376,7 @@ def changed(repos):
             try:
                 out, _ = run.communicate(timeout=4)
                 if run.returncode == 0:
-                    found = out.decode("utf-8", "replace").splitlines()
+                    found = [p for p in out.decode("utf-8", "replace").split("\0") if p]
             except subprocess.TimeoutExpired:
                 run.kill()
         names.append(found)
@@ -628,7 +631,29 @@ def awaiting(repos, names, store, short):
     held = {}
     for folder in ("doc-releases", "doc-holds"):  # doc-holds/ wins on a shared slug
         held.update({r["slug"]: r for r in _read_folder_json(os.path.join(store, folder), short)})
+    held.update(proposed(store, short))
     return waiting(list(held.values()), repos, names, short)
+
+
+def _load_json(*path):
+    try:
+        with open(os.path.join(*path), encoding="utf-8") as fh:
+            obj = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return obj if isinstance(obj, dict) else {}
+
+
+def proposed(store, short):
+    """The session's proposition documents in the archive checkout, keyed and
+    named as its holds were; {} before the store is converted."""
+    folder, out = os.path.join(store, "propositions"), {}
+    ids = {k: v for k, v in _load_json(folder, "ids.json").items() if k.startswith(short + "-")}
+    for n in sorted({n for v in ids.values() for n in (v if isinstance(v, list) else [v])}):
+        for i, d in enumerate(_load_json(folder, f"{n}.json").get("documents") or [], 1):
+            if isinstance(d, dict) and d.get("session") == short:
+                out[f"{n}-{i}"] = {**d, "id": f"{short}-{d.get('slug')}"}
+    return out
 
 
 def waiting(releases, repos, names, short):
@@ -692,13 +717,19 @@ def heard(store, short, state, now):
                              start_new_session=True)
         except OSError:
             pass
-    listed = git("ls-tree", "--name-only", "origin/main", "user-calls/", "doc-releases/", "doc-holds/").decode("utf-8", "replace").split()
+    listed = git("ls-tree", "-z", "--name-only", "origin/main", "user-calls/", "doc-releases/", "doc-holds/", "propositions/").decode("utf-8", "replace").split("\0")
     mine_calls = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
                   and not p.endswith(".answers.json")]
     # A doc hold lies in doc-holds/ or doc-releases/; doc-holds/ wins on a shared id.
     home = {}
     for folder in ("doc-releases", "doc-holds"):
         home.update({p[len(folder) + 1:-5]: folder for p in listed if p.startswith(f"{folder}/{short}-") and p.endswith(".json")})
+    # The propositions holding this session's documents, by number.
+    try:
+        ids = json.loads(git("cat-file", "blob", "origin/main:propositions/ids.json") or b"{}") if "propositions/ids.json" in listed else {}
+    except ValueError:
+        ids = {}
+    home.update({str(n): "propositions" for k, v in ids.items() if k.startswith(short + "-") for n in (v if isinstance(v, list) else [v])})
     mine_rels = sorted(home)
     if not mine_calls and not mine_rels:
         return ""
@@ -724,7 +755,7 @@ def heard(store, short, state, now):
     rel_counts = {n: [sum(1 for l in blobs.get(f"origin/main:{home[n]}/{n}.decisions.jsonl", "").splitlines() if l.strip()), 0]
                   for n in mine_rels}
     for line in blobs.get("origin/main:notes/notes.jsonl", "").splitlines():
-        about = re.search(r'"about":\s*"[^"]*:(user-calls|doc-releases|doc-holds)/(' + re.escape(short) + r'-[^"]+)\.json"', line)
+        about = re.search(r'"about":\s*"[^"]*:(user-calls|doc-releases|doc-holds|propositions)/(' + re.escape(short) + r'-[^"]+|\d+)\.json"', line)
         if not about:
             continue
         author = (re.search(r'"author":\s*"([^"]*)"', line) or [None, ""])[1]
@@ -806,7 +837,7 @@ def landed(repos, cloud):
             runs.append((repo, subprocess.Popen(
                 ["git", "-C", repo, "log", "origin/main", f"--since={LANDED_SINCE}", "-F",
                  f"--grep=Claude-Session: https://claude.ai/code/session_{cloud}",
-                 "--diff-filter=AMR", "--name-only", "--format="],
+                 "--diff-filter=AMR", "--name-only", "-z", "--format="],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)))
         except OSError:
             pass
@@ -819,16 +850,16 @@ def landed(repos, cloud):
             continue
         if run.returncode != 0:
             continue
-        pages = sorted({p for p in out.decode("utf-8", "replace").splitlines()
+        pages = sorted({p for p in out.decode("utf-8", "replace").split("\0")
                         if p.endswith((".html", ".htm")) and p != "pages/index.html"})
         if not pages:
             continue
         try:
-            there = subprocess.run(["git", "-C", repo, "ls-tree", "--name-only", "origin/main", "--", *pages],
+            there = subprocess.run(["git", "-C", repo, "ls-tree", "-z", "--name-only", "origin/main", "--", *pages],
                                    capture_output=True, text=True, timeout=4)
         except (OSError, subprocess.SubprocessError):
             continue
-        found += [(repo, p) for p in there.stdout.splitlines() if p]
+        found += [(repo, p) for p in there.stdout.split("\0") if p]
     return found
 
 
@@ -901,15 +932,28 @@ def elapsed(seconds):
     return f"{hours // 24}{DAY} {hours % 24}{HOUR}"
 
 
-def clock(now, zone=OWNER_TZ):
-    """The time `now` as month/day hour:minute in the owner's zone, or in UTC
-    with a Z when the zone cannot be loaded."""
+def local(now, zone=OWNER_TZ):
+    """The time `now` in the owner's zone and True, or in UTC and False when
+    the zone cannot be loaded."""
     from datetime import datetime, timezone
     try:
         from zoneinfo import ZoneInfo
-        at = datetime.fromtimestamp(now, ZoneInfo(zone))
+        return datetime.fromtimestamp(now, ZoneInfo(zone)), True
     except Exception:
-        at = datetime.fromtimestamp(now, timezone.utc)
+        return datetime.fromtimestamp(now, timezone.utc), False
+
+
+def day(now, zone=OWNER_TZ):
+    """The owner's date at the time `now`, as YYYY-MM-DD; standing-pass.py
+    writes it where the owner reads a date."""
+    return local(now, zone)[0].strftime("%Y-%m-%d")
+
+
+def clock(now, zone=OWNER_TZ):
+    """The time `now` as month/day hour:minute in the owner's zone, or in UTC
+    with a Z when the zone cannot be loaded."""
+    at, zoned = local(now, zone)
+    if not zoned:
         return f"{at.month}/{at.day} {at.hour}:{at.minute:02d}Z"
     marker = "am" if at.hour < 12 else "pm"
     return f"{at.month}/{at.day} {(at.hour + 11) % 12 + 1}:{at.minute:02d}{marker}"

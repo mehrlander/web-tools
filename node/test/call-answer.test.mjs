@@ -1,12 +1,10 @@
-// kits/call-answer.js — answering a documentation user call, for Dictate and
-// the Docs tab of the Map view alike.
+// kits/call-answer.js: answering a held documentation release, for the Docs
+// view's Held tab and the viewer's Preview alike.
 //
 // What can go wrong is an answer line that says something other than what the
 // owner decided: an edit staged in the wrong place or twice, a patch carrying
 // an edit that was discarded, a summary that miscounts, or the line written
-// somewhere user-call.py's `answers` does not look. The page halves (how each
-// surface arrives at a decision) are covered by node/test/dictate-page.mjs
-// and node/test/map-view.test.mjs.
+// somewhere doc-release.py's `decisions` does not look.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -75,7 +73,7 @@ test('the summary counts each decision in one fixed order', () => {
   assert.equal(A.summary([]), '');
 });
 
-test('the answer line has the shape user-call.py reads, notes only when there are some', () => {
+test('the answer line holds the summary, the decisions and what was passed with them, notes only when there are some', () => {
   const { A } = load();
   const e = A.entry({ decisions: [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'discarded', note: 'too strong' }],
                       note: '  thanks  ', call: 'o/r:user-calls/x.json', file: 'o/r:docs/a.md', patch: 'diff', apply: 'session' });
@@ -94,7 +92,7 @@ test("a call's document is read where its address says, at main when it names no
   assert.equal(A.fileOf({ file: 'nonsense' }), null);
 });
 
-test('the line goes beside the call, and on its PR only when asked', async () => {
+test('the line goes beside the call or the release, and on its PR only when asked', async () => {
   const posted = [];
   const UserCallForm = { prOf: (s) => (s ? { slug: 'o/r', n: 7 } : null), postAnswer: async (o) => { posted.push(o); return o.entry; } };
   const { A } = load({ UserCallForm });
@@ -102,7 +100,9 @@ test('the line goes beside the call, and on its PR only when asked', async () =>
   const entry = { answer: '1 confirmed', note: '', patch: 'diff' };
   await A.record({ where: { repo: 'o/store', ref: '', path: 'user-calls/x-call.json' }, call, entry, token: 't', from: 'the Docs tab' });
   await A.record({ where: { repo: 'o/store', ref: 'main', path: 'user-calls/x-call.json' }, call, entry, token: 't', comment: true, from: 'the Docs tab' });
+  await A.record({ where: { repo: 'o/store', path: 'doc-releases/x.json' }, call: { id: 'x' }, entry, token: 't' });
   assert.equal(posted[0].path, 'user-calls/x-call.answers.jsonl');
+  assert.equal(posted[2].path, 'doc-releases/x.decisions.jsonl', "where doc-release.py reads a release's decisions");
   assert.equal(posted[0].ref, undefined, 'no ref is the store\'s default branch');
   assert.equal(posted[0].pr, null, 'not on the PR unless asked');
   assert.deepEqual(posted[1].pr, { slug: 'o/r', n: 7 });

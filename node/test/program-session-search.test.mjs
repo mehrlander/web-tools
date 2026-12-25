@@ -11,10 +11,9 @@
 // EstateSearch is stubbed: its own suite (estate-search.test.mjs) covers it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, tick, until, runLib, captureAlpineErrors } from './bootstrap.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 const { window, problems } = makeWindow({ html: '<div id="program" x-data="program()"></div>' });
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
@@ -30,6 +29,7 @@ window.__app = Alpine.reactive({
 });
 window.TOKEN = 'fixture-token';
 window.marked = marked;
+window.DOMPurify = createDOMPurify(window);
 const hub = 'mehrlander/web-tools';
 const manifest = { programs: [
   { name: 'sessions', label: 'Sessions', icon: 'ph-microphone', path: 'programs/sessions', session: 'session_01SEATsessions',
@@ -80,12 +80,11 @@ window.EstateSearch = {
     return sha === 'abcdef1' ? [{ repo: hub, sha: 'abcdef1234', subject: 'Add the Release button', session: { id: 'eeee5555', day: '2026-11-28', title: 'Release work' } }] : [];
   },
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/vanilla-bundle.js', 'lib/alpineComponents/program.js'])
-  new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
+runLib(window, 'lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/vanilla-bundle.js', 'lib/alpineComponents/program.js');
 Alpine.start();
 const el = window.document.getElementById('program'), data = Alpine.$data(el);
 const shown = n => !!n && n.style.display !== 'none';
-for (let i = 0; i < 40 && (data.loading || !data.page); i++) await tick();
+await until(() => !data.loading && data.page, 'the program page');
 await tick(3);
 // Values made in the page's realm compare by shape, not by prototype.
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -110,9 +109,9 @@ test('queryKind tells an id, a link, a page address and a sha from words', () =>
 
 test('rankSessions puts a named session over one where the words were only said, newer first on a tie', () => {
   const r = window.Programs.rankSessions([
+    { id: 'said-old', day: '2026-11-01', where: [{ in: 'said' }] },
     { id: 'said-new', day: '2026-11-30', where: [{ in: 'said' }] },
     { id: 'title-old', day: '2026-01-01', where: [{ in: 'title' }, { in: 'title' }] },
-    { id: 'said-old', day: '2026-11-01', where: [{ in: 'said' }] },
   ]);
   same(r.map(h => h.id), ['title-old', 'said-new', 'said-old']);
   assert.equal(r[0].score, 8, 'a kind of field counts once');
@@ -200,10 +199,16 @@ test('a tab tapped over the answer clears the box and shows the tab', async () =
 });
 
 test('clearing the box returns the tab, and a stale answer is dropped', async () => {
+  // The second search answers first, and the first one's answer lands on it.
+  const real = window.EstateSearch.sessions, answer = {};
+  window.EstateSearch.sessions = ({ q }) => new Promise(r => { answer[q] = () => r({ indexed: 1, hits: [{ id: q, day: '2026-11-30', title: q, where: [{ in: 'title', text: q }] }] }); });
   data.sfQ = 'first'; const a = data.sfRun(true);
   data.sfQ = 'second'; const b = data.sfRun(true);
-  await Promise.all([a, b]); await settle();
+  await until(() => answer.first && answer.second, 'both searches asked');
+  answer.second(); await b; answer.first(); await a; await settle();
+  window.EstateSearch.sessions = real;
   assert.equal(data.sf.q, 'second');
+  same([...el.querySelectorAll('[data-search-hit]')].map(h => h.dataset.id), ['second']);
   data.sfClear();
   await settle();
   assert.equal(shown(el.querySelector('[data-program-search-results]')), false);

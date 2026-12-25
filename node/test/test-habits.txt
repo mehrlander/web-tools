@@ -1,0 +1,974 @@
+# What each test file still does its own way; may only fall. See node/testing/habits.mjs.
+action-icons.test.mjs
+activity-crawl.test.mjs
+  github 1, load 4, source 5
+activity-watermark-gate.test.mjs
+  github 1, load 3, source 16
+alpine-load.test.mjs
+  source 1
+anchors.test.mjs
+annotate.test.mjs
+  github 2, layout 1, wait 3
+app-dock.test.mjs
+  layout 1
+app-look-address.test.mjs
+  load 1
+app-new-count.test.mjs
+  source 1
+app-routes.test.mjs
+  load 1, source 1
+app-view-address.test.mjs
+  github 1, source 1
+app-view-inherit.test.mjs
+assistant-mark.test.mjs
+  load 1, source 2
+bake-injection.test.mjs
+  load 1, temp 1
+blank-icons.test.mjs
+blobless-store-writes.test.mjs
+  python 1, repo 2, temp 2
+board-kit.test.mjs
+  load 1
+bound-boolean-attrs.test.mjs
+branch-brief-address.test.mjs
+  wait 2
+branch-brief-cards.test.mjs
+branch-brief-groups.test.mjs
+  style 5
+branch-brief-hosted.test.mjs
+  alpine 1, github 2, style 5
+branch-brief-notes.test.mjs
+branch-brief-subject.test.mjs
+  wait 4
+branch-brief.test.mjs
+  github 14, wait 1
+branch-status.test.mjs
+  github 7
+branch-strip-markup.test.mjs
+  source 20
+branches-dated-sessions.test.mjs
+  load 1
+browser-kind.test.mjs
+  load 1
+browser-perf.test.mjs
+bundle-comments.test.mjs
+  temp 1
+bundle-defer.test.mjs
+  source 1
+bundle-selection.test.mjs
+call-answer.test.mjs
+  load 2
+call-answers-unread.test.mjs
+  load 1
+call-buster.test.mjs
+calls-context.test.mjs
+  github 2, wait 1
+cdn-esm-mirror.test.mjs
+cdn-raw-ref.test.mjs
+  repo 1, temp 1
+cdn-ref-newest.test.mjs
+chat-archive.test.mjs
+  load 1
+chat-render-dense.test.mjs
+  style 9
+chat-render-exchanges.test.mjs
+  load 1
+chat-render-raw-turns.test.mjs
+chat-render-wide-table.test.mjs
+  style 2
+checkout-setup.test.mjs
+  repo 1, temp 1
+cite-links.test.mjs
+  temp 3
+claude-mark.test.mjs
+  source 1
+clipboard-one-owner.test.mjs
+  load 1, source 2
+closing-state.test.mjs
+  load 1
+code-map-totals.test.mjs
+comment-view.test.mjs
+  python 2
+commit-consent.test.mjs
+compactions-store.test.mjs
+  github 1, style 2
+compactions-usage-chart.test.mjs
+  github 1, wait 2
+concept-index.test.mjs
+  repo 1
+config-form.test.mjs
+config-strict-save.test.mjs
+  github 1, load 1
+connected-web.test.mjs
+  repo 1, temp 1
+connection-index.test.mjs
+  load 1
+console-scan.test.mjs
+  wait 2
+console-suite.test.mjs
+  wait 1
+content-index.test.mjs
+  github 1, load 1
+content-registry.test.mjs
+  load 2
+context-size-hint.test.mjs
+  temp 1
+crawl-motion-gate.test.mjs
+  github 1, source 8
+crawl-runs.test.mjs
+  load 1
+crosswalk.test.mjs
+  load 1
+css-blocks.test.mjs
+  repo 2, temp 1
+csv-census.test.mjs
+  repo 1, temp 1
+data-payload.test.mjs
+  load 1
+dead-family.test.mjs
+  temp 2
+dead-links-captures.test.mjs
+  repo 1, temp 1
+dead-links-skills.test.mjs
+  repo 1, temp 1
+dead-opacity.test.mjs
+  temp 1
+deck-entry-parity.test.mjs
+  load 1
+deck-find.test.mjs
+  layout 3
+deck-host.test.mjs
+  source 3
+default-bundle.test.mjs
+  source 3
+default-files-hint.test.mjs
+  temp 1
+derived-csv-merge.test.mjs
+  temp 1
+diagram-kit.test.mjs
+  load 1
+dictate-handoff.test.mjs
+  load 1
+dictate-offer.test.mjs
+  load 1
+dictate-record.test.mjs
+  load 1
+dictate.test.mjs
+  wait 4
+diff-tool-engine.test.mjs
+  temp 1
+doc-authors.test.mjs
+  github 4
+doc-catalog.test.mjs
+  repo 1, temp 1
+doc-copies.test.mjs
+doc-growth-kit.test.mjs
+  load 1
+doc-hold-script.test.mjs
+  python 2, temp 3
+doc-index.test.mjs
+  github 1
+doc-overlap.test.mjs
+  repo 1, temp 1
+doc-reads-keep.test.mjs
+doc-releases-kit.test.mjs
+  github 3
+doc-route.test.mjs
+doc-versions.test.mjs
+docs-held-marks.test.mjs
+  github 1, wait 2
+docs-held.test.mjs
+  alpine 2, github 2, style 1, wait 2
+docs-unified.test.mjs
+  github 1, wait 2
+dome-loop.test.mjs
+  repo 1
+drag-splitter-component.test.mjs
+  layout 1, load 1
+drag-splitter.test.mjs
+environment-report.test.mjs
+  temp 1
+errands.test.mjs
+  github 1
+estate-activity-progress.test.mjs
+  github 1
+estate-adoption.test.mjs
+  github 1
+estate-branch-pr-state.test.mjs
+  github 2, load 2
+estate-branch-reach.test.mjs
+  github 1
+estate-branch-sessions.test.mjs
+  github 4, load 2
+estate-chats-retry.test.mjs
+  github 1
+estate-created-lists.test.mjs
+  github 1, style 3, wait 2
+estate-deck-subject.test.mjs
+  github 1, source 1, wait 8
+estate-default-files.test.mjs
+  github 1, wait 1
+estate-detail-address.test.mjs
+  github 1, wait 7
+estate-findings.test.mjs
+  github 1
+estate-freshness.test.mjs
+  github 1, source 2
+estate-hub-lists.test.mjs
+  github 2
+estate-jot-promote.test.mjs
+  github 1
+estate-jots.test.mjs
+  github 1
+estate-lazy-panes.test.mjs
+  github 1, wait 5
+estate-list-detail.test.mjs
+  github 4, layout 2, style 7
+estate-list-edit.test.mjs
+  github 1, wait 4
+estate-lists-tabs.test.mjs
+  github 1, load 1, source 2
+estate-notes.test.mjs
+  github 2
+estate-open-branches.test.mjs
+  github 1, wait 21
+estate-open-row.test.mjs
+  github 1, style 7, wait 6
+estate-pane-search.test.mjs
+  github 1
+estate-pins.test.mjs
+  github 1, wait 1
+estate-read-failure.test.mjs
+  github 1, load 1, wait 3
+estate-rows.test.mjs
+  github 1
+estate-screen-words.test.mjs
+  github 1, source 1, wait 1
+estate-search.test.mjs
+  github 1
+estate-session-discussion.test.mjs
+  github 1, load 1
+estate-session-hidden.test.mjs
+  github 1
+estate-session-list.test.mjs
+  github 1
+estate-session-rail.test.mjs
+  github 1
+estate-session-scope.test.mjs
+  github 1
+estate-session-table.test.mjs
+  github 1, wait 2
+estate-session-tree.test.mjs
+  github 1
+estate-sessions.test.mjs
+  github 2, load 1, style 3, wait 6
+estate-snags.test.mjs
+  github 1
+estate-standing-sessions.test.mjs
+  github 1
+estate-todo-checkoff.test.mjs
+  github 1, wait 2
+estate-unfiled.test.mjs
+  github 1
+fab-bindings.test.mjs
+  load 2
+fab-bottom.test.mjs
+  alpine 1, style 6, wait 25
+fab-capture.test.mjs
+  alpine 2
+fab-clock-idle.test.mjs
+  alpine 1, github 1, load 1, wait 2
+fab-components.test.mjs
+  github 1, wait 2
+fab-finds-page.test.mjs
+  alpine 1, wait 15
+fab-floor-body.test.mjs
+  wait 5
+fab-floor-branches.test.mjs
+  github 7, wait 6
+fab-floor-dock.test.mjs
+  style 1, wait 9
+fab-floor-lists.test.mjs
+  alpine 1, layout 2, style 1, wait 14
+fab-guide.test.mjs
+  alpine 2, github 6, wait 7
+fab-inline-surface.test.mjs
+  alpine 1, style 1
+fab-kits.test.mjs
+  alpine 2, load 3, wait 6
+fab-layers.test.mjs
+  wait 2
+fab-link-drop.test.mjs
+  style 8, wait 5
+fab-look-loops.test.mjs
+fab-menu.test.mjs
+  alpine 1, github 1, source 4, style 3, wait 13
+fab-newer.test.mjs
+  github 1, wait 2
+fab-pad.test.mjs
+  style 1, wait 5
+fab-page-pill.test.mjs
+  wait 5
+fab-pages-review.test.mjs
+  github 1, load 3, wait 3
+fab-prompts-page.test.mjs
+  alpine 1, wait 12
+fab-questions-page.test.mjs
+  alpine 1, style 1, wait 11
+fab-radial.test.mjs
+  alpine 1, style 5, wait 1
+fab-search-page.test.mjs
+  alpine 1, github 3, wait 2
+fab-select.test.mjs
+  alpine 2, github 1, layout 1, style 1, wait 7
+fab-signals.test.mjs
+  style 1, wait 1
+fab-stage-page.test.mjs
+  alpine 2, github 3, wait 1
+fab-subject-actions.test.mjs
+  alpine 3, wait 1
+fab-text.test.mjs
+  alpine 4, github 1, wait 1
+fab-threads-page.test.mjs
+  github 1, wait 12
+fab-top-mode.test.mjs
+  alpine 1, wait 1
+fab-toss.test.mjs
+  github 1, wait 2
+fab-tuck.test.mjs
+  style 3, wait 2
+failed-read-writes.test.mjs
+  load 1
+failure-notes.test.mjs
+  load 1, wait 2
+figure-lanes.test.mjs
+  load 1
+file-correspondence.test.mjs
+  github 1, load 1, temp 1
+file-deck.test.mjs
+  layout 2, load 1, style 1, wait 37
+file-index.test.mjs
+  github 1
+file-review-card.test.mjs
+  alpine 4, github 1, load 1, style 9, wait 19
+findings-answered-call.test.mjs
+findings-shallow.test.mjs
+findings-sync.test.mjs
+finds.test.mjs
+  repo 2, temp 1
+floor-matter-address.test.mjs
+  alpine 1, github 2, load 1, wait 5
+floor-new-destinations.test.mjs
+  github 1, load 4, style 2, wait 3
+floor-parts.test.mjs
+  alpine 1, github 4, wait 15
+floor-session.test.mjs
+  github 1, load 1, wait 2
+generated-merge.test.mjs
+  python 2, source 1, temp 1
+gh-ago.test.mjs
+  github 1, load 1
+gh-api.test.mjs
+  github 1, wait 3
+gh-auth.test.mjs
+  github 1
+gh-blob-inflight.test.mjs
+  wait 2
+gh-boot-look.test.mjs
+  wait 1
+gh-boot-page-loads.test.mjs
+  github 1, load 1
+gh-boot-pageboot.test.mjs
+  load 1, source 2
+gh-graphql-partial.test.mjs
+  github 1, load 1
+gh-store.test.mjs
+  github 1, load 1
+gh-traffic.test.mjs
+  temp 1
+gh-transfer.test.mjs
+  github 1, load 1
+git-attributes-kit.test.mjs
+  repo 1, temp 1
+git-change.test.mjs
+git-gh.test.mjs
+  load 1, repo 4, temp 6
+git-reads.test.mjs
+  repo 1, temp 1
+gitattributes.test.mjs
+  repo 1, temp 1
+github-links.test.mjs
+  load 2
+graphql-schema.test.mjs
+  load 1
+guide-render.test.mjs
+  load 1
+harness-features.test.mjs
+  load 1
+headlines.test.mjs
+  alpine 1, github 4, load 3, style 1, wait 6
+held-doc.test.mjs
+  alpine 1, github 1, wait 2
+held-edits-span.test.mjs
+  load 1
+held-records-unread.test.mjs
+  alpine 1, github 1, wait 1
+here-page.test.mjs
+  load 1, wait 1
+here-stored-size.test.mjs
+  wait 1
+hook-word-stamp-order.test.mjs
+  repo 1, temp 1
+hub-lists.test.mjs
+  load 1
+idle-prod.test.mjs
+  python 2, repo 1, temp 1
+in-flight.test.mjs
+  repo 1
+inquiries-grouping.test.mjs
+  github 1, load 1
+inquiry-check.test.mjs
+  repo 2
+inquiry-page.test.mjs
+  load 3
+inquiry-pending-hook.test.mjs
+inquiry-records-read-all.test.mjs
+  github 1
+inquiry-records.test.mjs
+  github 1, load 1
+invocation.test.mjs
+  temp 2
+invoke-default.test.mjs
+invoke-session-logging.test.mjs
+json-explorer.test.mjs
+  load 1, style 2, wait 1
+json-lens.test.mjs
+  layout 1, wait 1
+json-tree-view.test.mjs
+  source 1, wait 1
+kept-files.test.mjs
+  load 2, wait 1
+land-parity.test.mjs
+  source 1
+land.test.mjs
+last-write.test.mjs
+  load 1
+lenovo-map-kit.test.mjs
+  alpine 2, github 2, layout 1, wait 12
+link-referent.test.mjs
+link-route.test.mjs
+linked-swiper.test.mjs
+  layout 1, style 3, wait 28
+list-facets.test.mjs
+list-filter.test.mjs
+  layout 1
+lists-kit.test.mjs
+live-reads-kept.test.mjs
+  temp 1
+load-timing.test.mjs
+  load 3
+local-merge-refresh.test.mjs
+  repo 1, temp 1
+local-work.test.mjs
+  github 6, load 1, wait 7
+look-covered-target.test.mjs
+look-dock-floor.test.mjs
+  alpine 1, layout 2, load 1, wait 1
+look-framed.test.mjs
+look-link.test.mjs
+  temp 2
+look-navigate.test.mjs
+look-report.test.mjs
+look-source.test.mjs
+look-store.test.mjs
+  python 1
+look.test.mjs
+  github 1, layout 20
+machine-paths.test.mjs
+machines.test.mjs
+  github 1
+map-configs-share.test.mjs
+  alpine 1, github 1, load 1, wait 2
+map-context.test.mjs
+  alpine 2, wait 5
+map-data-census.test.mjs
+  alpine 1, github 1, load 1, wait 1
+map-federated.test.mjs
+  github 2, source 2
+map-part-state.test.mjs
+  alpine 1, load 2, source 1, wait 9
+map-research.test.mjs
+  alpine 1, github 1, load 1, wait 2
+map-tabs.test.mjs
+  source 2, wait 2
+map-test-execution.test.mjs
+  alpine 1, github 1, load 1, wait 4
+map-test-lenovo-jobs.test.mjs
+  alpine 1, github 1, load 1, wait 1
+map-test-observations.test.mjs
+  alpine 1, github 1, load 1, wait 6
+map-view-use-ref.test.mjs
+  github 1
+map-view.test.mjs
+  alpine 8, github 3, load 3, source 5, wait 5
+map-watch.test.mjs
+  alpine 1, github 1, load 1
+mark-pad.test.mjs
+  load 1, style 1
+markdown-sanitize.test.mjs
+  load 2
+matter-brief.test.mjs
+  alpine 1, wait 1
+matter-docket.test.mjs
+  github 2
+matter-shared-release.test.mjs
+matters-store.test.mjs
+  source 2
+md-diff.test.mjs
+  layout 1, style 4
+md-doc.test.mjs
+  load 2, style 4
+md-edit.test.mjs
+md-history.test.mjs
+  github 1
+md-redline.test.mjs
+  style 7
+md-surface.test.mjs
+  layout 2
+md-track.test.mjs
+  load 1
+md-tracked-items.test.mjs
+  layout 2, style 2
+md-tracked-matrix.test.mjs
+  layout 2
+md-unwrap.test.mjs
+  load 1
+md-variants.test.mjs
+  style 1
+mention.test.mjs
+  github 1, wait 1
+merge-gate.test.mjs
+new-material.test.mjs
+  load 1, wait 1
+notes-kit.test.mjs
+  load 3
+notes.test.mjs
+  repo 3, temp 1
+now-file.test.mjs
+  temp 1
+one-escape-helper.test.mjs
+  load 1
+one-fab-per-window.test.mjs
+  load 2, wait 1
+ops.test.mjs
+  load 1
+outposts.test.mjs
+  python 1, temp 1
+page-chain.test.mjs
+  load 3
+page-design-loop.test.mjs
+  python 1, temp 1
+page-reach.test.mjs
+  load 1, source 1
+page-report.test.mjs
+  github 1, load 1
+page-targets.test.mjs
+  github 1, load 1
+passage-reading-check.test.mjs
+  temp 3
+paste-session-branch.test.mjs
+  github 1
+path-picker.test.mjs
+  alpine 1, github 3, wait 1
+pivot.test.mjs
+  load 2
+plugin-setup-hooks.test.mjs
+  temp 2
+portable-align.test.mjs
+  load 1
+powershell-language.test.mjs
+  load 1
+powershell-outpost-view.test.mjs
+  alpine 1, github 1, layout 2, style 1, wait 2
+powershell-outpost.test.mjs
+  github 1
+powershell-workspace.test.mjs
+  github 1
+pr-cache.test.mjs
+pr-conflict-hint.test.mjs
+pr-wait.test.mjs
+  temp 2
+probe-kit.test.mjs
+  load 2, source 6
+probes.test.mjs
+  temp 1
+program-files.test.mjs
+  repo 1, temp 3
+program-report.test.mjs
+program-session-search.test.mjs
+  alpine 1, github 1, wait 6
+program-view.test.mjs
+  alpine 1, github 2, load 1, style 17, wait 18
+progress-digest.test.mjs
+prompt-link.test.mjs
+proposition-caption.test.mjs
+propositions.test.mjs
+  github 1, load 2, python 3, source 1, temp 1
+public-browse.test.mjs
+  github 1, wait 4
+python-ls-files-z.test.mjs
+  python 1, repo 1, temp 1
+quick-find.test.mjs
+  github 4
+range-notes-kit.test.mjs
+  load 1
+reach-figures.test.mjs
+read-aloud-deck.test.mjs
+  wait 1
+read-aloud.test.mjs
+  load 1
+reading-column.test.mjs
+recent-renders.test.mjs
+  style 2, wait 8
+reception-link.test.mjs
+  temp 1
+record-deck.test.mjs
+  style 3
+ref-picker.test.mjs
+  github 1
+ref-switch.test.mjs
+  alpine 1, github 2, wait 1
+refs-select.test.mjs
+  load 3
+render-chromium.test.mjs
+  temp 1
+reply-check.test.mjs
+  repo 2, temp 1
+repo-activity-cache.test.mjs
+repo-address-python.test.mjs
+repo-address.test.mjs
+repo-checks.test.mjs
+repo-config-cache.test.mjs
+repo-mark.test.mjs
+  github 1, load 2, source 1
+repo-sessions-cache.test.mjs
+  github 1
+report-layout.test.mjs
+review-page.test.mjs
+  wait 4
+route-audit.test.mjs
+  temp 1
+route-join.test.mjs
+  wait 1
+routes-manifest.test.mjs
+  source 1
+row-menu.test.mjs
+  style 6
+run-methods.test.mjs
+  load 1
+scanner-changed.test.mjs
+  repo 1, temp 1
+scheduled-tasks.test.mjs
+  temp 1
+session-archive.test.mjs
+  alpine 2, load 3, wait 2
+session-board-cli.test.mjs
+  temp 1
+session-branch-address.test.mjs
+  alpine 1, github 1, load 1, wait 3
+session-brief.test.mjs
+  alpine 23, github 1, load 3, source 21, style 2, wait 18
+session-call-redirect.test.mjs
+  alpine 2, github 1, load 2, wait 2
+session-calls-tab.test.mjs
+  alpine 1, github 1, load 3, style 3, wait 1
+session-compaction.test.mjs
+  load 2
+session-cost.test.mjs
+  alpine 1, github 1, load 3, wait 1
+session-detail-caption.test.mjs
+  repo 3, temp 1
+session-dispatch.test.mjs
+  temp 1
+session-evidence.test.mjs
+  load 1
+session-export-open.test.mjs
+  layout 1, load 1, source 6, style 20, wait 3
+session-export.test.mjs
+  load 1
+session-files.test.mjs
+  alpine 1, github 1, layout 2, load 3, wait 5
+session-find.test.mjs
+  alpine 2, github 2, layout 1, load 2, wait 5
+session-head.test.mjs
+  alpine 1, layout 2, load 3, wait 7
+session-index.test.mjs
+  load 1
+session-lump-card.test.mjs
+  load 2
+session-marks.test.mjs
+  source 1
+session-overflow-search.test.mjs
+  load 2
+session-place.test.mjs
+  alpine 1, layout 2, load 3, wait 5
+session-record-hook.test.mjs
+  temp 1
+session-record.test.mjs
+  load 2, repo 1, temp 1
+session-render-links.test.mjs
+  repo 1, temp 1
+session-render.test.mjs
+  load 8, style 1
+session-repos.test.mjs
+  load 1
+session-search-routing.test.mjs
+  load 2
+session-survey-page.test.mjs
+  alpine 1, github 1, layout 2, load 1, wait 1
+session-turns.test.mjs
+  alpine 1, layout 2, load 3, wait 7
+session-views.test.mjs
+  alpine 1, github 1, layout 2, load 3, wait 5
+sessions-crawl.test.mjs
+  github 2, load 1, repo 2, source 6, temp 2
+sessions-refresh-and-graphql.test.mjs
+  github 2, load 1, source 2
+sheet-modal.test.mjs
+  load 1, style 2
+shell-app-view-identity.test.mjs
+shell-app-view-mark.test.mjs
+  source 1
+shell-branch-addresses.test.mjs
+  github 1
+shell-errands.test.mjs
+  source 2
+shell-freshness.test.mjs
+  github 1
+shell-full-app.test.mjs
+shell-hidden.test.mjs
+shell-intake.test.mjs
+  github 1
+shell-leave.test.mjs
+  source 2
+shell-panes.test.mjs
+  load 2
+shell-powershell-intake.test.mjs
+  alpine 2, load 3
+shell-projects.test.mjs
+  load 3, source 55
+shell-repos.test.mjs
+  github 2, source 12
+shell-routing.test.mjs
+  source 2
+shell-satellites.test.mjs
+  github 2, source 7
+shortcut-evidence.test.mjs
+  load 1
+shorter-payload.test.mjs
+shot-git-evidence.test.mjs
+shot-store.test.mjs
+  load 1
+showing-pick.test.mjs
+  repo 2, temp 3
+sibling-checkout.test.mjs
+  repo 2, temp 1
+skill-lab-exemplars.test.mjs
+  load 1, source 15, style 6
+skill-output-cli.test.mjs
+  repo 2, source 4, temp 1
+source-bundles.test.mjs
+  repo 1, temp 1
+source-peek.test.mjs
+stage-courier.test.mjs
+  github 1, wait 1
+stage.test.mjs
+  github 8, layout 1, load 1, temp 2, wait 15
+standing-compact-window.test.mjs
+standing-context.test.mjs
+  temp 1
+standing-pass.test.mjs
+standing-sessions-hook.test.mjs
+  temp 2
+standoff-kit.test.mjs
+  temp 2
+standoff-map.test.mjs
+stat-cards.test.mjs
+  temp 1
+state-history.test.mjs
+  github 1
+state-pulse.test.mjs
+  github 1, source 14
+state-the-rule.test.mjs
+  load 1, temp 11
+state-titles.test.mjs
+  github 1, layout 1
+state-view-groups.test.mjs
+  github 1, source 6
+state-view-progress.test.mjs
+  github 1
+state-workday.test.mjs
+  github 1, source 3
+stranded-titles.test.mjs
+stranded-triage.test.mjs
+subject-channel.test.mjs
+  load 1
+surface.test.mjs
+  load 2
+swipe-deck-count.test.mjs
+  layout 2, load 1
+swipe-deck-download.test.mjs
+  layout 2, load 1, wait 2
+swipe-deck-immersive-taps.test.mjs
+  layout 2, load 1, wait 3
+swipe-deck-index.test.mjs
+  layout 2, load 1, wait 9
+swipe-deck-keys.test.mjs
+  layout 2, load 1, wait 2
+swipe-deck-slide-chrome.test.mjs
+  layout 2, load 1, wait 2
+swipe-deck-stack.test.mjs
+  layout 1, load 1, wait 29
+swipe-deck-start.test.mjs
+  layout 3, load 1, wait 1
+swipe-deck-strip.test.mjs
+  load 1, wait 2
+swipe-deck-subheader.test.mjs
+  layout 2, load 1, wait 4
+swipe-deck-width.test.mjs
+  style 4
+table-stats.test.mjs
+  load 1
+tabular-explorer.test.mjs
+  load 3
+temp-folder.test.mjs
+  temp 2
+tend-branches.test.mjs
+tending-lifecycle.test.mjs
+tending-view.test.mjs
+term-marks.test.mjs
+  load 1
+test-observer.test.mjs
+  temp 1
+test-run-records.test.mjs
+  repo 1, temp 2
+test-selection.test.mjs
+text-collection.test.mjs
+  github 1
+text-lab-variants.test.mjs
+  load 1, source 15
+text-vocabulary-conformance.test.mjs
+  repo 1, temp 1
+theme-registration.test.mjs
+  load 1
+title-tip-kit.test.mjs
+  wait 1
+token-usage-view.test.mjs
+  github 1, load 1, style 9, wait 1
+tools-view.test.mjs
+  github 1, wait 1
+topic-context.test.mjs
+  repo 2
+toss-address-guard.test.mjs
+toss-blob-url.test.mjs
+toss-fragment.test.mjs
+  load 4, source 4
+toss-inline-deps.test.mjs
+toss-inline-viewer.test.mjs
+  layout 2, load 1, wait 2
+toss-lib-ref.test.mjs
+toss-load-focus.test.mjs
+  load 1
+toss-look.test.mjs
+toss-ref-channels.test.mjs
+toss-top-launcher.test.mjs
+  load 2
+toss-top-mode.test.mjs
+  load 1, wait 1
+traffic-callers.test.mjs
+  github 1, load 3
+traffic.test.mjs
+  github 2, load 2, wait 2
+ui-units-budget-drs.test.mjs
+url-params.test.mjs
+  load 2, source 1
+usage-readings.test.mjs
+  source 1
+use-boot-block.test.mjs
+  load 1
+user-call-answered.test.mjs
+user-call-form-base.test.mjs
+  wait 1
+user-call-form-doc.test.mjs
+  alpine 1, layout 1, style 12
+user-call-form-filed.test.mjs
+  style 1
+user-call-form-list.test.mjs
+  layout 1
+user-call-form-new-doc.test.mjs
+  style 4, wait 1
+user-call-form-review.test.mjs
+  style 1
+user-call-form-threads.test.mjs
+  style 2
+user-call-inquiry-record.test.mjs
+user-call-list.test.mjs
+  load 1
+user-call-materials.test.mjs
+  wait 2
+user-call-review.test.mjs
+user-call-script.test.mjs
+  load 1
+user-call-tree.test.mjs
+user-calls-sha-cache.test.mjs
+  github 1, load 1
+user-calls-unread.test.mjs
+  github 1, load 1, wait 1
+user-calls.test.mjs
+  github 2, load 2
+userscript-stubs.test.mjs
+  layout 2, source 6, wait 5
+vanilla-demo.test.mjs
+  layout 1, style 4, wait 1
+vba-project.test.mjs
+  python 1, temp 1
+view-declarations.test.mjs
+  repo 1, source 3
+view-jobs.test.mjs
+  github 1, load 2, wait 2
+view-models.test.mjs
+  load 1, source 7
+viewer-flush.test.mjs
+  style 1
+viewer-host-modules.test.mjs
+  wait 1
+viewer-location.test.mjs
+  github 1, style 1
+viewer-mount.test.mjs
+  github 2, load 2, wait 7
+viewer-ported.test.mjs
+  load 3, source 10, style 1
+viewer-table-controls.test.mjs
+  load 2
+viewer.test.mjs
+  alpine 1, github 1, style 6
+waiting-answer.test.mjs
+  wait 11
+walkthrough-run.test.mjs
+  python 1
+warn-governing-docs.test.mjs
+  repo 2, temp 2
+watch-feed.test.mjs
+  load 2
+word-counts.test.mjs
+  python 1
+workbench-storage.test.mjs
+  load 1
+workspace-paths.test.mjs
+  temp 1
+write-kinds.test.mjs
+  load 1
+x-blob.test.mjs
+  alpine 4, load 1
+xlsx-chart.test.mjs
+  load 1

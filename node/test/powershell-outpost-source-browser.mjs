@@ -119,7 +119,7 @@ const openPage = async ({ width, height, withoutEsm = false, withoutParser = fal
     if (withoutEsm && url.startsWith('https://esm.sh/')) return route.abort();
     if (withoutParser && /\/(web-tree-sitter|tree-sitter-powershell)@/.test(url)) return route.abort();
     const resolved = resolveCdn(url, repoRoot);
-    if (resolved.kind === 'fulfill') return route.fulfill({ status: 200, contentType: resolved.contentType, body: resolved.body });
+    if (resolved.kind === 'fulfill') return route.fulfill({ status: resolved.status || 200, contentType: resolved.contentType, body: resolved.body });
     blocked.push(url); return route.abort();
   });
   const page = await context.newPage();

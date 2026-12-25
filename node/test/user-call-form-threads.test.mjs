@@ -12,9 +12,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const STORE = 'me/private';
 const T = (peeve, o) => ({ peeve, where: 'w', clause: 'Why it trips.', ...o });
@@ -58,24 +57,17 @@ const PILOT = { id: 'c0ffee04-pilot', session: 'c0ffee04', kind: 'documentation'
 const CALLS = { 'user-calls/c0ffee04-tagged.json': TAGGED, 'user-calls/c0ffee04-pilot.json': PILOT };
 const PEEVES = 'id,name,area,peeve\nP03,Unexplained jargon,writing,x\nP04,Thin,writing,x\nP05,Vague writing,writing,x\nP06,Loose referent,writing,x\n'
   + 'P08,Say a thing once,writing,x\nP12,One name,writing,x\nP24,Link what you mention,writing,x\nP74,Two claims,writing,x\n';
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
-  async get(p) {
-    if (this.repo === STORE && CALLS[p]) return { text: JSON.stringify(CALLS[p]) };
-    if (this.repo === 'mehrlander/web-tools' && p === 'skills/peeves/peeves.csv') return { text: PEEVES };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req() { return {}; }
-  static FRESH = { cache: 'no-store' };
-}
+const gh = fakeGH({ files: {
+  [STORE + ':user-calls/c0ffee04-tagged.json']: TAGGED, [STORE + ':user-calls/c0ffee04-pilot.json']: PILOT,
+  'mehrlander/web-tools:skills/peeves/peeves.csv': PEEVES,
+} });
 
 const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
   <div id="tagged" x-data="userCallForm(window.__tagged)"></div>
   <div id="pilot" x-data="userCallForm(window.__pilot)"></div></body></html>` });
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
 window.gh = { load: async () => {} };
-window.AssistantMark = { shortBranch: (b) => String(b || '') };
 const inlined = [];
 window.mdDiff = {
   render: async () => ({ goto: () => {}, onMove: (cb) => cb({ at: -1 }) }),
@@ -86,26 +78,17 @@ window.MdSurface = { patch: () => '' };
 window.__tagged = { src: STORE + ':user-calls/c0ffee04-tagged.json' };
 window.__pilot = { src: STORE + ':user-calls/c0ffee04-pilot.json' };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/call-answer.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
-}
-for (const p of ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/user-call-form.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
-const until = async (ok) => { for (let i = 0; i < 80 && !ok(); i++) await tick(2); return ok(); };
+const Alpine = await startAlpine(window, ['lib/kits/call-answer.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
+  'lib/kits/csv.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/user-call-form.js']);
 const form = (id) => {
   const root = window.document.getElementById(id);
   return { root, data: () => Alpine.$data(root), $: (s) => root.querySelector(s), $$: (s) => [...root.querySelectorAll(s)] };
 };
 const A = form('tagged'), B = form('pilot');
 for (const f of [A, B]) {
-  await until(() => f.data().doc.ready && f.$('[data-doc-view="critic"]'));
+  await until(() => f.data().doc.ready && f.$('[data-doc-view="critic"]'), 'the Critic view');
   f.$('[data-doc-view="critic"]').click();
-  await until(() => f.$('[data-thread-card]'));
+  await until(() => f.$('[data-thread-card]'), 'the threads to be drawn');
 }
 const pills = (row) => [...row.querySelectorAll('[data-run-peeve]')].map((p) => p.textContent);
 const items = (card) => [...card.querySelectorAll('[data-run-trip], [data-thread-change], [data-thread-run]')]
@@ -113,7 +96,7 @@ const items = (card) => [...card.querySelectorAll('[data-run-trip], [data-thread
     : x.querySelector('.badge.font-mono').textContent);
 const show = async (f, key) => {
   f.$(`[data-thread-list] [data-thread="${key}"]`).click();
-  await until(() => f.$(`[data-thread-card="${key}"]`));
+  await until(() => f.$(`[data-thread-card="${key}"]`), 'thread ' + key);
   return f.$(`[data-thread-card="${key}"]`);
 };
 

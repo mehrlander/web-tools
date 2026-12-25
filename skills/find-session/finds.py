@@ -117,8 +117,10 @@ def write(repo, change, message, attempts=5):
         doc = json.loads(git(repo, "show", f"{tip}:{LIST}").stdout)
         result = change(doc)
         body = json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
-        blob = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=body,
-                              capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
+        # Bytes, not text: a text pipe on Windows turns each LF into CRLF, and
+        # hash-object --stdin applies no .gitattributes conversion.
+        blob = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=body.encode("utf-8"),
+                              capture_output=True, check=True).stdout.decode().strip()
         with tempfile.TemporaryDirectory() as tmp:
             env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
             git(repo, "read-tree", tip, env=env)
@@ -230,7 +232,7 @@ FIND_PATTERNS = [
 ]
 FIND_RE = re.compile("|".join(f"(?:{p})" for p in FIND_PATTERNS), re.I | re.S)
 TRIM = 300
-NOISE = re.compile(r"`?Stop hook|Quiet check-in|\*\*Recap\b", re.I)
+NOISE = re.compile(r"`?Stop hook|Quiet (?:idle prod|check-in)|\*\*Recap\b", re.I)
 ENDED = re.compile(r'"ended":\s*"([^"]+)"')
 
 
@@ -282,6 +284,23 @@ def is_owner(prompt):
     return not str(prompt.get("text") or "").lstrip().startswith("<")
 
 
+# Antigravity stores what the owner typed inside this tag, with IDE metadata
+# after it, so its prompts would read as system turns.
+USER_REQUEST = re.compile(r"\s*<USER_REQUEST>(.*?)</USER_REQUEST>", re.S)
+
+
+def owner_prompts(rec):
+    """The prompts the owner typed, as typed, that carry a time. A Codex or
+    Antigravity run whose `kind` is not `user` is a helper's and has none."""
+    if str(rec.get("format") or "").startswith("local-conversation/") and (rec.get("kind") or "user") != "user":
+        return []
+    prompts = rec.get("prompts") or []
+    if rec.get("engine") == "antigravity":
+        prompts = [{**p, "text": m.group(1).strip()} if (m := USER_REQUEST.match(str(p.get("text") or ""))) else p
+                   for p in prompts]
+    return [p for p in prompts if is_owner(p) and p.get("at")]
+
+
 def seats(*roots):
     """Standing sessions' seats, by claude.ai session key, from .web-tools.json."""
     out = {}
@@ -321,7 +340,7 @@ def records(repo, since):
 def answer(prompt, prompts, replies):
     """The session's reply to a prompt: of its replies before the owner's next
     prompt, the longest, since a turn's answer outweighs its progress lines and
-    the Stop-hook and check-in notes that can follow it."""
+    the Stop-hook and idle-prod notes that can follow it."""
     at = prompt["at"]
     nxt = min((p["at"] for p in prompts if p["at"] > at), default="\uffff")
     turn = [str(r.get("text") or "").strip() for r in replies if at < str(r.get("at") or "") < nxt]
@@ -350,9 +369,10 @@ def harvest(repo, since, items):
         short = str(rec.get("short") or rec.get("session_id") or "")[:16]
         key = (re.search(r"session_([A-Za-z0-9]+)", str(rec.get("agent_session") or "")) or [None, ""])[1]
         standing = seat_of.get(key, "")
+        prompts = owner_prompts(rec)
+        opening = prompts[0]["text"] if prompts and rec.get("engine") == "antigravity" else rec.get("opening_ask")
         name = (f"{standing} standing session" if standing
-                else trim(rec.get("title") or rec.get("opening_ask") or "Session " + short, 70))
-        prompts = [p for p in rec.get("prompts") or [] if is_owner(p) and p.get("at")]
+                else trim(rec.get("title") or opening or "Session " + short, 70))
         replies = rec.get("replies") or []
         for p in prompts:
             text = str(p.get("text") or "")

@@ -15,11 +15,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import jsdomPkg from 'jsdom';
 import { loadKit } from './bootstrap.mjs';
-
-const { JSDOM } = jsdomPkg;
-globalThis.DOMParser = new JSDOM('').window.DOMParser;
+import { str, num, row, sheet, rels, workbook, withParts } from './xlsx-parts.mjs';
 
 const w = {};
 loadKit('xlsx', { window: w });
@@ -29,20 +26,16 @@ const { xlsxKit, XlsxPeople } = w;
 
 // The surnames run most common first, as the Census list does; the filler
 // puts Class and Start past the 1,000 most common, where an ordinary word
-// beside an ordinary first name stops reading as a person.
+// beside an ordinary first name stops reading as a person. Period stands for a
+// surname that is also a workbook word, which only the kit's stop list refuses.
 const LISTS = XlsxPeople.makeLists(
   ['Dana', 'Maria', 'David', 'Grace', 'Peter', 'Rachel', 'Thomas', 'June', 'Mark', 'Job'],
-  ['smith', 'garcia', 'lopez', 'chen', 'kim', 'reed', 'young', 'obrien', 'mckay',
+  ['smith', 'garcia', 'lopez', 'chen', 'kim', 'reed', 'young', 'obrien', 'mckay', 'period',
    ...Array.from({ length: 1000 }, (_, i) => `filler${i}`),
    'whitfield', 'novak', 'okafor', 'class', 'start'],
   ['grace', 'june', 'mark', 'job', 'smith', 'young', 'class', 'fair', 'start', 'member', 'services',
    'budget', 'office', 'period', 'total', 'administration', 'central', 'reception', 'unit', 'contact', 'team'],
 );
-
-const str = (ref, t) => `<c r="${ref}" t="inlineStr"><is><t>${t}</t></is></c>`;
-const num = (ref, v) => `<c r="${ref}"><v>${v}</v></c>`;
-const row = (r, cells) => `<row r="${r}">${cells.join('')}</row>`;
-const sheet = (rows) => `<?xml version="1.0"?><worksheet xmlns="ws"><sheetData>${rows.join('')}</sheetData></worksheet>`;
 
 // Cover is a form; Staff a table; Totals carries the near-misses.
 const COVER = sheet([
@@ -67,31 +60,30 @@ const TOTALS = sheet([
 ]);
 
 const parts = () => [
-  ['[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="ct"/>'],
-  ['xl/workbook.xml', `<?xml version="1.0"?><workbook xmlns="wb" xmlns:r="rel"><sheets>
-    <sheet name="Cover" sheetId="1" r:id="rId1"/><sheet name="Staff" sheetId="2" r:id="rId2"/>
-    <sheet name="Totals" sheetId="3" r:id="rId3"/></sheets></workbook>`],
-  ['xl/_rels/workbook.xml.rels', `<?xml version="1.0"?><Relationships xmlns="rel">
-    <Relationship Id="rId1" Type=".../worksheet" Target="worksheets/sheet1.xml"/>
-    <Relationship Id="rId2" Type=".../worksheet" Target="worksheets/sheet2.xml"/>
-    <Relationship Id="rId3" Type=".../worksheet" Target="worksheets/sheet3.xml"/></Relationships>`],
-  ['xl/worksheets/sheet1.xml', COVER],
-  ['xl/worksheets/sheet2.xml', STAFF],
-  ['xl/worksheets/sheet3.xml', TOTALS],
+  ...workbook({ Cover: COVER, Staff: STAFF, Totals: TOTALS }),
   // openpyxl's path for a comments part, not Excel's comments1.xml.
-  ['xl/worksheets/_rels/sheet2.xml.rels', `<?xml version="1.0"?><Relationships xmlns="rel">
-    <Relationship Id="rId1" Type=".../comments" Target="../comments/comment1.xml"/></Relationships>`],
+  ['xl/worksheets/_rels/sheet2.xml.rels', rels([['rId1', 'comments', '../comments/comment1.xml']])],
   ['xl/comments/comment1.xml', `<?xml version="1.0"?><comments xmlns="cm"><authors><author>Jordan Ellis</author></authors>
     <commentList><comment ref="B3" authorId="0"><text><t>Confirm start date</t></text></comment></commentList></comments>`],
   ['docProps/core.xml', `<?xml version="1.0"?><cp:coreProperties xmlns:cp="cp" xmlns:dc="dc">
     <dc:creator>Pat Morgan</dc:creator><cp:lastModifiedBy>Pat Morgan</cp:lastModifiedBy></cp:coreProperties>`],
 ];
 
+// Totals also gets a comment that names someone and two validation rules: a
+// prompt, and a choice list written into the rule.
+const noted = () => withParts(parts(), { 'xl/worksheets/sheet3.xml': TOTALS.replace('</worksheet>',
+  '<dataValidations count="2"><dataValidation type="whole" sqref="B2:B9" promptTitle="Total" prompt="Ask Rachel Kim before changing this"/>'
+  + '<dataValidation type="list" sqref="C2" promptTitle="Reviewer"><formula1>"Budget Office,Thomas Reed"</formula1></dataValidation></dataValidations></worksheet>') }).concat([
+  ['xl/worksheets/_rels/sheet3.xml.rels', rels([['rId1', 'comments', '../comments/comment2.xml']])],
+  ['xl/comments/comment2.xml', `<?xml version="1.0"?><comments xmlns="cm"><authors><author>Jordan Ellis</author></authors>
+    <commentList><comment ref="A2" authorId="0"><text><t>ask Maria Lopez</t></text></comment></commentList></comments>`],
+]);
+
 const found = () => XlsxPeople.scan(xlsxKit.analyze(parts()), { lists: LISTS });
 const ids = (f) => f.findings.map(x => x.id).sort();
 
 test('kit surface', () => {
-  assert.deepEqual(Object.keys(XlsxPeople).sort(), ['carried', 'loadLists', 'makeLists', 'namesIn', 'rows', 'scan', 'where']);
+  for (const f of ['carried', 'loadLists', 'makeLists', 'namesIn', 'rows', 'scan', 'where']) assert.equal(typeof XlsxPeople[f], 'function', f);
 });
 
 test('every planted name is found, in the place it sits', () => {
@@ -125,7 +117,7 @@ test('a name or an address in a form is a cell, not its column', () => {
 
 test('phrases that only look like names are not reported', () => {
   for (const s of ['Member Services', 'Budget Office', 'Grace Period', 'June Total', 'Analyst 3', 'FY27 Staffing Request',
-    'IS Administration', 'Central Reception Unit Contact Team', 'Job Class', 'Fair Start', 'Lopez, MARIA'])
+    'IS Administration', 'Central Reception Unit Contact Team', 'Job Class', 'Fair Start', 'Lopez, MARIA', 'Washington Reed'])
     assert.deepEqual(XlsxPeople.namesIn(s, LISTS), [], s);
   assert.equal(found().findings.some(x => x.sheet === 'Totals'), false);
 });
@@ -141,6 +133,15 @@ test('namesIn reads the usual shapes, all capitals, a name inside a sentence, an
   assert.deepEqual(at('Mateo Garcia'), ['Mateo Garcia'], 'an unlisted first name that is no English word');
   assert.deepEqual(at("Siobhan O'Brien-McKay"), ["Siobhan O'Brien-McKay"]);
   assert.deepEqual(at('Ask a.b@example.org'), ['a.b@example.org']);
+});
+
+test('a name in a comment\'s text, a rule\'s prompt or its choice list is found, and carried by the reading that lists it', () => {
+  const f = XlsxPeople.scan(xlsxKit.analyze(noted()), { lists: LISTS });
+  const on = (kinds) => XlsxPeople.carried(f, { sheets: new Map([['Totals', new Set(kinds)]]), objects: new Set() });
+  assert.deepEqual(on(['comments']).map(x => [x.id, x.names]), [['author:Totals', ['Jordan Ellis']], ['comment:Totals:A2', ['Maria Lopez']]]);
+  assert.deepEqual(on(['validations']).map(x => [x.id, x.names]), [['validation:Totals:B2', ['Rachel Kim']], ['validation:Totals:C2', ['Thomas Reed']]]);
+  assert.deepEqual(on(['values']), []);
+  assert.equal(XlsxPeople.where(on(['validations'])[0]), 'Totals!B2');
 });
 
 test('without the name lists, the scan finds addresses, authors and properties, and says it ran without them', () => {

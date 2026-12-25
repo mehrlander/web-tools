@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { MAP_FILES, mapScope } from './map-source.mjs';
 
 const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
@@ -47,13 +48,14 @@ window.GH = class {
       if (this.opts.repo === member && failMember) throw new Error('Workflow temporarily unavailable');
       return { text: workflow };
     }
+    if (file === 'data/design/scheduled-tasks.csv') return { text: '' };
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', 'lib/alpineComponents/map.js'])
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
-const el = window.document.getElementById('map'), data = Alpine.$data(el);
+const el = window.document.getElementById('map'), data = await mapScope(el, Alpine, tick);
 async function settled(){
   await tick(2);
   for (let i = 0; data.testExecutionLoading && i < 30; i++) await tick();
@@ -70,11 +72,73 @@ test('workflow facts come from YAML at the selected public revision', () => {
   assert.equal(row.machine, 'GitHub-hosted machine: windows-latest');
   assert.equal(row.triggers, 'pull_request, workflow_dispatch');
   assert.match(row.conditions, /data\/\*\*/);
+  assert.match(row.conditions, /^pull_request: paths data\/\*\*/, 'an event filter reads as words');
+  assert.equal(data.eventFilters({ branches: ['main'], 'paths-ignore': ['a/**'], inputs: { why: { description: 'Reason' } } }),
+    'branches main; paths-ignore a/**', "a dispatch's inputs are parameters, not conditions");
+  assert.equal(data.eventFilters([{ cron: '0 3 * * *' }]), 'cron 0 3 * * *');
   assert.match(row.conditions, /job: github.event_name/);
   assert.match(row.conditions, /step: success/);
   assert.equal(el.querySelector('[data-test-execution] b'), null);
   assert.ok(!asked.some(a => a.file === 'state/configs.json'));
   assert.ok(asked.filter(a => a.file === declaration.workflow).every(a => a.ref === group.ref));
+});
+
+test("a run's limits open from its card, in the tab's panel-tip, and Escape gives focus back", async () => {
+  const card = el.querySelector('[data-test-run]'), info = card.querySelector('[data-test-tip-trigger]');
+  assert.doesNotMatch(card.textContent, /Only the named checks/);
+  assert.match(info.getAttribute('aria-label'), /^What .* does not show$/);
+  info.click(); await tick(3);
+  const panel = el.querySelector('[data-test-tip-panel]');
+  assert.equal(panel.querySelector('[data-test-run-limits]').textContent, 'Only the named checks.');
+  assert.equal(info.getAttribute('aria-expanded'), 'true');
+  assert.equal(panel.getAttribute('aria-label'), info.getAttribute('aria-label'));
+  panel.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick(3);
+  assert.equal(data.testTip, null);
+  assert.ok(window.document.activeElement === info, 'focus is back on the control');
+});
+
+test('two runs of one workflow keep their pop-ups apart', async () => {
+  const [run] = data.testExecutionGroups[0].runs, other = { ...run };
+  await data.showTestTip('run', run, el.querySelector('[data-test-run] [data-test-tip-trigger]'), true);
+  assert.equal(data.testTipIs('run', run), true);
+  assert.equal(data.testTipIs('run', other), false);
+  data.closeTestTip(); await tick();
+});
+
+test('the chart, the filters and the list come before what runs the checks, and the toolbar leads there', async () => {
+  const at = sel => el.querySelector(sel), order = ['[data-diagram="map-tests-kinds"]', '[data-test-filters]', '[data-test-row]',
+    '[data-test-execution]', '[data-test-observations]'];
+  for (let i = 1; i < order.length; i++)
+    assert.ok(at(order[i - 1]).compareDocumentPosition(at(order[i])) & window.Node.DOCUMENT_POSITION_FOLLOWING, order[i] + ' follows ' + order[i - 1]);
+  for (const [ref, sel] of [['testRuns', order[3]], ['testReachHead', order[4]]]) {
+    at(`[data-test-jump="${ref}"]`).click(); await tick();
+    assert.ok(window.document.activeElement === at(sel + ' h3'), sel + ' has the focus');
+    at(sel + ' [data-test-top]').click(); await tick();
+    assert.ok(window.document.activeElement === at(`[data-test-jump="${ref}"]`), 'Top goes back to the link that led there');
+  }
+});
+
+test('the chart reads the same before and after the workflow files land', () => {
+  const groups = data.testExecutionGroups, drawn = data.testsKindsHtml;
+  assert.ok(groups.length);
+  try { data.testExecutionGroups = []; assert.equal(data.testsKindsHtml, drawn); } finally { data.testExecutionGroups = groups; }
+});
+
+test('a picked chip dims the bars outside it', async () => {
+  const bars = () => { const box = window.document.createElement('div'); box.innerHTML = data.testsKindsHtml;
+    return [...box.querySelectorAll('[data-node]')].flatMap(cell => [...cell.firstElementChild.children]
+      .map(bar => ({ cell: cell.dataset.node, gate: bar.classList.contains(data.kindDot('gate')), dim: bar.classList.contains('opacity-25') }))); };
+  try {
+    assert.ok(bars().length && bars().every(b => !b.dim));
+    data.toggleDim('kind', 'gate'); assert.ok(bars().every(b => b.dim === !b.gate));
+    data.clearDims(); const method = bars()[0].cell.split('|')[0];
+    data.toggleDim('method', method); assert.ok(bars().every(b => b.dim === !b.cell.startsWith(method + '|')));
+  } finally { data.clearDims(); await tick(); }
+});
+
+test('a kind wears no verdict colour', () => {
+  for (const kind of ['gate', 'behavior']) assert.doesNotMatch(data.kindDot(kind), /success|error|warning/, kind);
+  assert.notEqual(data.kindDot('gate'), data.kindDot('behavior'));
 });
 
 test('runner expressions and self-hosted labels are not presented as GitHub machines', () => {

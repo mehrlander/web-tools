@@ -8,8 +8,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until, withTraffic } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+window.GH = fakeGH({ answers: { '': { default_branch: 'main' }, commits: [], pulls: [] } }).GH;
 const doc = window.document;
 withTraffic(window);
 const Alpine = await startAlpine(window, [
@@ -78,7 +80,7 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'index.html,New,Files,Threads,Matters,Standing,Finds,Questions,Stage,Traffic', 'the page pill, named for the page in view, then the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'index.html,New,Files,Threads,Matters,Standing,Prompts,Stage,Traffic', 'the page pill, named for the page in view, then the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -132,14 +134,14 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
 test('the subjects are pages of one sideways snap track, each scrolling on its own, and a settled swipe names its page', async () => {
   const { d, host } = await mountFab();
   try {
-    // Matters mounts its list once shown (fab.js, FLOOR_PARTS): show it first.
+    // A page is drawn once shown (fab.js, floorDrawn): show both that scroll a list inside.
     d.openFloor('matters'); await tick(4);
-    d.openFloor('search'); await tick(3);
+    d.openFloor('search'); await until(() => host.querySelector('[data-fab-search-list]'), 'the Files page');
     const track = host.querySelector('[data-fab-floor-track]');
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'branches,new,search,threads,matters,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order, the page\'s own first');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'branches,new,search,threads,matters,standing,prompts,stage,traffic', 'one page per pill, in the bar\'s order, the page\'s own first');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
@@ -154,26 +156,24 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     // jsdom lays nothing out and keeps scrollLeft at 0: give the track a
     // width and a scroll position of its own, and each page a box where that
     // scroll puts it, as the strip driver (kits/swipe-deck.js) measures.
-    await new Promise(r => window.setTimeout(r, 30));
     let left = 0;
     Object.defineProperty(track, 'clientWidth', { value: 390, configurable: true });
     Object.defineProperty(track, 'scrollLeft', { get: () => left, set: (v) => { left = v; }, configurable: true });
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 300, right: 390, bottom: 300 });
     pages.forEach((p, i) => { p.getBoundingClientRect = () => ({ left: i * 390 - left, top: 0, width: 390, height: 300, right: (i + 1) * 390 - left, bottom: 300 }); });
-    const settle = async () => { track.dispatchEvent(new window.Event('scroll')); await new Promise(r => window.setTimeout(r, 60)); await tick(2); };
+    const settle = async (key) => { track.dispatchEvent(new window.Event('scroll')); await until(() => d.bottom === key, key + ' to be the page named'); await tick(2); };
     // Opening Search asked the strip to jump to its page, and the strip
     // retries until the track has a width (kits/swipe-deck.js, jump). Wait
     // for that jump to land, or on a slow runner it lands mid-swipe and
     // scrolls the track back to Search.
     await until(() => left === 2 * 390, 'the opening jump to Search');
-    left = 3 * 390; await settle();
-    assert.equal(d.bottom, 'threads', 'a swipe that settles on the fourth page names Threads');
+    // A swipe that settles on the fourth page names Threads.
+    left = 3 * 390; await settle('threads');
     assert.equal(head(host).querySelector('[data-fab-bottom-threads]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
-    left = 4 * 390 - 40; await settle();
-    assert.equal(d.bottom, 'matters', 'the page nearest the track\'s edge is the one named');
-    d.openFloor('console'); await tick(2);
-    await new Promise(r => window.setTimeout(r, 20));
-    assert.equal(track.style.display, 'none', 'a tool hides the track');
+    // The page nearest the track's edge is the one named.
+    left = 4 * 390 - 40; await settle('matters');
+    d.openFloor('console');
+    await until(() => track.style.display === 'none', 'the track to hide behind a tool');
   } finally { host.remove(); }
 });
 const head = (host) => host.querySelector('[data-fab-bottom-head]');
@@ -228,28 +228,30 @@ test('the launcher keeps its place over the panel, which runs to the edge, and t
 
 test('the panel opens at its default height for the width, and keeps a height the reader set', async () => {
   const { d, host } = await mountFab();
+  let restore = () => {};
   try {
     try { window.localStorage.clear(); } catch (e) {}
     d.openFloor('console'); await tick(3);
     assert.equal(d.bottomPct, 38, 'a phone keeps 38%');
     assert.equal(host.querySelector('[data-fab-bottom]').style.height, '38%');
     d.closeFloor(); await tick(2);
-    let restore = wide(true);
+    restore = wide(true);
     d.openFloor('console'); await tick(3);
     assert.equal(d.bottomPct, 28, 'a wide screen opens lower');
     d.closeFloor(); await tick(2);
     window.localStorage.setItem('wt:fab-bottom-height:wide', '50');
     d.openFloor('console'); await tick(3);
     assert.equal(d.bottomPct, 50, 'a height kept in this browser wins');
-    restore();
-  } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
+  } finally { restore(); try { window.localStorage.clear(); } catch (e) {} host.remove(); }
 });
 
 // A pointer event jsdom can dispatch: it has no PointerEvent, so a
-// MouseEvent carries the pointer's id and the timestamp is the event's own.
-const pointer = (type, y, x = 100) => {
+// MouseEvent carries the pointer's id. `at` sets its time in ms, for a drag whose
+// speed matters.
+const pointer = (type, y, x = 100, at) => {
   const e = new window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
   Object.defineProperty(e, 'pointerId', { value: 1 });
+  if (at !== undefined) Object.defineProperty(e, 'timeStamp', { value: at });
   return e;
 };
 
@@ -283,12 +285,21 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     assert.equal(d.bottom, 'threads', 'the click a drag ends with does not switch views');
     assert.equal(window.localStorage.getItem('wt:fab-bottom-height:narrow'), '58', 'and the height is kept');
     // Dragged under 15%, the panel goes away and the kept height stands.
-    head.dispatchEvent(pointer('pointerdown', 400));
-    head.dispatchEvent(pointer('pointermove', 950));
-    head.dispatchEvent(pointer('pointerup', 950)); await tick(2);
-    assert.equal(d.bottom, '', 'a drag to the floor puts it away');
+    const drag = (from, to, ms) => {
+      head.dispatchEvent(pointer('pointerdown', from, 100, 0));
+      head.dispatchEvent(pointer('pointermove', to, 100, ms));
+      head.dispatchEvent(pointer('pointerup', to, 100, ms + 50));
+    };
+    drag(400, 950, 1000); await tick(2);
+    assert.equal(d.bottom, '', 'a slow drag to the floor puts it away');
     d.openFloor('branches'); await tick(2);
     assert.equal(d.bottomPct, 58, 'and it comes back at the kept height');
+    drag(400, 500, 1000); await tick(2);
+    assert.equal(d.bottom, 'branches', 'a slow drag that stops at 48% only resizes');
+    drag(400, 500, 20); await tick(2);
+    assert.equal(d.bottom, '', 'a fling down puts it away from any height');
+    window.localStorage.setItem('wt:fab-bottom-height:narrow', '58');
+    d.openFloor('branches'); await tick(2);
     // The grip takes the arrow keys, and draws nothing until keyboard focus.
     const grip = head.querySelector('[data-fab-floor-grip]');
     assert.match(grip.className, /(^|\s)opacity-0(\s|$)/, 'no handle shows on the header');
@@ -322,6 +333,7 @@ test('put away, the header stands as the footer: a tap or a drag up opens the pa
     assert.equal(panel.getAttribute('aria-hidden'), 'false');
     assert.match(doc.body.style.paddingBottom, /safe-area-inset-bottom/, 'the page is padded by the footer and the safe area');
     assert.ok(d.footerLift > 0, 'and the launcher rests above it');
+    assert.equal(doc.documentElement.style.getPropertyValue('--deck-bottom'), d.footerLift + 'px', 'a deck ends above it');
     assert.equal(d.clockOn, true, 'the clock runs in the footer');
     assert.ok(head.querySelector('[data-fab-footer-tool="console"]'), 'the console tool stands at the right');
     assert.ok(head.querySelector('[data-fab-footer-tool="notes"]'), 'as does notes');
@@ -337,9 +349,10 @@ test('put away, the header stands as the footer: a tap or a drag up opens the pa
     // A drag up pulls it open from the footer's height; a drag down does nothing.
     const vp = host.querySelector('[data-fab-bottom-viewport]');
     vp.getBoundingClientRect = () => ({ top: 0, left: 0, width: 400, height: 1000, right: 400, bottom: 1000 });
-    head.dispatchEvent(pointer('pointerdown', 990)); head.dispatchEvent(pointer('pointermove', 1000)); head.dispatchEvent(pointer('pointerup', 1000));
-    await tick(2);
+    head.dispatchEvent(pointer('pointerdown', 990)); head.dispatchEvent(pointer('pointermove', 1000));
     assert.equal(d.bottom, '', 'a drag down on the footer opens nothing');
+    head.dispatchEvent(pointer('pointerup', 1000)); await tick(2);
+    assert.equal(d.bottom, '');
     head.dispatchEvent(pointer('pointerdown', 990));
     head.dispatchEvent(pointer('pointermove', 980));
     head.dispatchEvent(pointer('pointermove', 600));
@@ -351,6 +364,7 @@ test('put away, the header stands as the footer: a tap or a drag up opens the pa
     d._footerPad(false);
     assert.equal(doc.body.style.paddingBottom, '', 'going, the footer gives the page its padding back');
     assert.equal(d.footerLift, 0);
+    assert.equal(doc.documentElement.style.getPropertyValue('--deck-bottom'), '');
   } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
 });
 
@@ -376,7 +390,7 @@ test('the menu\'s Peek reads into the panel, which stays on the bottom edge what
     assert.equal(doc.body.querySelectorAll(':scope > [data-peek-panel]').length, 0, 'and Peek drew no band of its own');
     assert.equal(doc.documentElement.hasAttribute('data-peek-open'), false, 'nor announced one');
     window.Peek.select(doc.body); await tick(1);
-    host.querySelector('[data-peek-act="dock"]')?.click(); await tick(2);
+    host.querySelector('[data-peek-act="dock"]').click(); await tick(2);
     const panel = host.querySelector('[data-fab-bottom]');
     assert.match(panel.className, /\bbottom-0\b/, 'Peek\'s request for the other edge leaves the panel on the bottom');
     assert.doesNotMatch(panel.className, /\btop-0\b/);
@@ -452,7 +466,8 @@ test('retired floor Calls links and saved state recover on New without a Calls p
 test('the Standing tab has no count badge or section head, lists in two columns, and scrolls its list', async () => {
   const { d, host } = await mountFab();
   try {
-    d.openFloor('standing'); await tick(4); await new Promise(r => setTimeout(r, 20)); await tick(3);
+    d.openFloor('standing');
+    await until(() => host.querySelector('[data-fab-standing-workers]'), 'the Standing page');
     const pill = host.querySelector('[data-fab-bottom-standing]');
     assert.equal(pill.querySelector('.tabular-nums'), null, 'no count on the Standing pill');
     const page = host.querySelector('[data-fab-floor-page="standing"]');

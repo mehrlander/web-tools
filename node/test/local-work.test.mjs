@@ -10,6 +10,7 @@ const W = window.LocalWork;
 test('stale and missing observations never claim live state', () => {
   const now = Date.parse('2026-11-11T12:00:00Z');
   assert.equal(W.freshness({observedAt:'2026-11-11T11:00:00Z'}, now), 'Last observation');
+  assert.equal(W.freshness({observedAt:'2026-11-11T11:55:00Z'}, now), 'Recent observation');
   assert.equal(W.freshness({}, now), 'Last observation');
   assert.equal(W.freshness({observedAt:'2026-11-11T12:10:00Z'}, now), 'Last observation');
 });
@@ -116,8 +117,8 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
   assert.equal(host.querySelectorAll('article').length, 1);
   assert.equal(data.stateOf(data.visible[0]).key, 'changes', 'working-file changes set the row\'s state');
   assert.ok(host.querySelector('[role=img][aria-label=Changes]'), 'the row draws its state glyph');
-  assert.match(host.textContent, /Committed content pushed/);
-  assert.match(host.textContent, /1 changed · 0 untracked/);
+  assert.equal(host.querySelector('[data-part=changes]').textContent, '1 uncommitted change', 'only the counts that are not zero are said');
+  assert.doesNotMatch(host.textContent, /Committed content/, 'a checkout that is as it should be is not described');
   fail = true;
   await data.load();
   assert.equal(data.snapshot.checkouts.length, 1);
@@ -129,7 +130,7 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
   browser.close();
 });
 
-test('groups collapse secondary worktrees by default, expand on toggle or filter, and omit Standalone', async () => {
+test('groups collapse secondary worktrees by default, and expand on toggle or filter', async () => {
   const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork()"></div>'});
   const payload = {
     schema: 1,
@@ -185,7 +186,7 @@ test('groups collapse secondary worktrees by default, expand on toggle or filter
   const worktreesContainer = host.querySelector('[data-slot="worktrees"]');
   assert.ok(worktreesContainer);
   assert.equal(worktreesContainer.style.display, 'none', 'secondary worktrees start collapsed');
-  assert.match(host.textContent, /Automatic update held: folder has local changes/);
+  assert.ok(host.querySelector('[data-part=update-held][aria-label="Automatic update held: folder has local changes"]'), 'a held update is a mark that names its reason');
   assert.ok(host.querySelector('a[href="https://github.com/fixture/alpha/pull/42"]'), 'valid PR URL renders as link');
   assert.equal(host.querySelector('a[href^="javascript:"]'), null, 'invalid PR URL is rejected');
 
@@ -203,6 +204,7 @@ test('groups collapse secondary worktrees by default, expand on toggle or filter
   data.stateFilter = 'changes';
   await tick(2);
   assert.equal(data.groups[0].primary.path, 'alpha/worktrees/feat');
+  assert.equal(host.querySelector('button[aria-expanded]').style.display, 'none', 'a filter holds groups open, so the fold button is gone');
   data.stateFilter = '';
   data.activityQuery = 'alpha';
   await tick(2);
@@ -228,5 +230,61 @@ test('a host names the pane: the Sessions view mounts the conversations, with no
   assert.equal(host.querySelector('section').getAttribute('aria-label'), 'Local conversations');
   assert.ok(!host.querySelector('[role=tablist]'), 'the pane draws no tab row of its own');
   assert.match(host.textContent, /Captured talk/);
+  browser.close();
+});
+
+test('the conversations open on the ones the owner ran, newest first, under the query, each row a link', async () => {
+  const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork(\'conversations\')"></div>'});
+  const talk = (id, kind, title, ended, more = {}) => ({id, kind, title, provider:'codex', ended, parent:null, capture:{state:'partial',source:'rollout'}, ...more});
+  browser.GH = class { async get() { return {text:JSON.stringify({schema:1,observedAt:'2026-12-09T12:00:00Z',
+    coverage:{complete:true,sessions:[{captured:1,examined:2,providers:[{provider:'codex',captured:1,examined:2,catalog:9,unavailable:0}]}]},
+    stores:[],standalone:[],checkouts:[],sessions:[
+      talk('aa11bb22','user','Older talk','2026-12-01T10:00:00.123456Z'), talk('bb11bb22','guardian_review','Guardian review','2026-12-03T10:00:00Z',{parent:{short:'aa11bb22'}}),
+      talk('cc11bb22','user','','2026-12-02T10:00:00Z')]})}; } };
+  browser.__app = {REGISTRY_REPO:'fixture/private'};
+  const Alpine = await startAlpine(browser, ['lib/kits/repo-address.js','lib/kits/local-work.js','lib/alpineComponents/local-work.js']);
+  await tick(5);
+  const host = browser.document.getElementById('local'), data = Alpine.$data(host);
+  assert.deepEqual(Array.from(data.shownTalks, s => s.id), ['cc11bb22','aa11bb22']);
+  assert.deepEqual(Array.from(data.kinds, k => [k.key,k.count]), [['user',2],['guardian_review',1]]);
+  assert.equal(host.querySelectorAll('a[data-part="item"]').length, 2, 'an untitled conversation is a link too');
+  assert.doesNotMatch(host.textContent, /123456Z/);
+  assert.match(data.coverageNote, /codex: 1 captured of 2 examined/);
+  data.kindFilter = '';
+  await tick(2);
+  assert.equal(host.querySelectorAll('a[data-part="item"]').length, 3);
+  assert.equal(data.talkNote(data.talks[0]), 'from Older talk');
+  data.activityQuery = 'older'; data.kindFilter = 'user';
+  await tick(2);
+  assert.deepEqual(Array.from(data.shownTalks, s => s.id), ['aa11bb22']);
+  browser.close();
+});
+
+test('a checkout says how far behind it is, what is unconfirmed and which conversations ran in it', async () => {
+  const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork()"></div>'});
+  const row = (id, more) => ({ id, path: id + '/main', scope: 'repositories', branch: 'main', repo: 'fixture/' + id, publication: 'pushed',
+    integration: 'incorporated', changed: 0, untracked: 0, ignored: 0, state: 'ready', checkedAt: '2026-12-08T11:50:00Z', main: { branch: 'main', state: 'current', ahead: 0, behind: 0 }, ...more });
+  browser.GH = class { async get() { return { text: JSON.stringify({ schema: 1, observedAt: '2026-12-08T12:00:00Z', coverage: { complete: true, sessions: [] }, stores: [], sessions: [], checkouts: [
+    row('late', { main: { branch: 'main', state: 'behind', ahead: 0, behind: 492 } }),
+    row('partial', { integration: 'unknown', main: { branch: 'main', state: 'incomplete-history', ahead: null, behind: null }, checkedAt: '2026-12-06T12:00:00Z' }),
+    row('talked', { sessions: [{ id: 'abcdef12', provider: 'codex', title: 'Codex session', ended: '2026-12-01T12:00:00Z' }, { id: 'abcdef13', provider: 'codex', title: 'Studio', ended: '' }] }),
+  ] }) }; } };
+  browser.__app = { REGISTRY_REPO: 'fixture/private' };
+  const Alpine = await startAlpine(browser, ['lib/kits/repo-address.js', 'lib/kits/panel-tip.js', 'lib/kits/local-work.js', 'lib/alpineComponents/local-work.js']);
+  await tick(5);
+  const host = browser.document.getElementById('local'), data = Alpine.$data(host);
+  const [late, partial, talked] = data.groups.map(g => g.primary);
+  assert.equal(host.querySelector('[data-part=behind]').textContent, '492');
+  assert.equal(data.stateOf(partial).key, 'unconfirmed', 'incomplete history is not called current');
+  assert.deepEqual(Array.from(data.exceptions(partial)), ['Default-branch incorporation not established']);
+  assert.deepEqual([data.lateCheck(late), /^GitHub checked /.test(data.lateCheck(partial))], ['', true]);
+  assert.deepEqual(Array.from(data.exceptions(talked)), []);
+  const button = [...host.querySelectorAll('[data-checkout-sessions]')].find(b => b.style.display !== 'none');
+  button.click();
+  await tick(5);
+  assert.deepEqual([...host.querySelectorAll('[data-slot="checkout-sessions"] a')].map(a => a.firstElementChild.textContent), ['Untitled', 'Studio']);
+  button.click();
+  await tick(2);
+  assert.equal(data.talk, null, 'a second press closes it');
   browser.close();
 });

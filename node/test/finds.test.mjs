@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -67,7 +67,7 @@ test('add writes one entry to main and prints the block, rows drawn by kind', ()
   assert.equal(e.hits.length, 5);
   assert.match(e.note, /web-tools#1705/, 'the list row keeps a note until it draws hits itself');
   assert.equal(git(reg, 'branch', '--show-current').trim(), 'claude/elsewhere');
-  assert.equal(existsSync(path.join(reg, 'lists', 'finds.json')), true);
+  assert.equal(git(reg, 'status', '--porcelain', 'lists'), '', 'and its files are as they were');
 });
 
 test('a find with no hits says nothing found and records no state', () => {
@@ -88,11 +88,14 @@ test('a find with hits records no found state either', () => {
 });
 
 test('again dates a repeat ask, adds new hits once, and says Updated', () => {
-  const r = run('again', 'f-dropping-links-onto-the', '--hit', 'pr', PR, '--hit', 'branch',
+  run('add', 'A find asked for twice', '--ask', 'Where was it?', '--hit', 'pr', PR, '--hit', 'commit', COMMIT,
+    '--hit', 'file', FILE, '--hit', 'session', SESSION, '--hit', 'inquiry', INQUIRY);
+  const { id } = onMain()[0];
+  const r = run('again', id, '--hit', 'pr', PR, '--hit', 'branch',
     'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/app-link-drop');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^📌 \[Updated Finds\]/);
-  const e = onMain().find((x) => x.id === 'f-dropping-links-onto-the');
+  const e = onMain().find((x) => x.id === id);
   assert.equal(e.again.length, 1);
   assert.equal(e.hits.length, 6, 'the known PR is not added twice');
   assert.match(r.stdout, /- \+1 more in \[Finds\]/, 'rows cap at five');
@@ -194,6 +197,13 @@ writeFileSync(path.join(reg, shard), JSON.stringify({ format: 'sharded/1', seq: 
   replies: [{ at: 0, del: 0, rows: [say('2026-12-02T10:00:09Z', 'Yes, it merged.'), say('2026-12-02T11:00:09Z', 'Not yet.')] }],
 } }));
 
+// Local records, as the Lenovo captures them: a Codex one, an Antigravity one
+// whose prompts are wrapped, and a Codex helper run, whose prompts are not the
+// owner's. They start before --since and end after it.
+const localRecord = (short, engine, kind, prompts, more = {}) => writeFileSync(
+  path.join(reg, 'sessions', '2026', '11', '2026-11-25-' + short + '.json'), JSON.stringify({
+    format: 'local-conversation/2', engine, kind, short, ended: '2026-12-01T05:00:00Z', title: '', prompts,
+    opening_ask: prompts[0]?.text || '', replies: [say('2026-12-01T04:30:00Z', 'Here it is.')], ...more }));
 const harvest = (...args) => {
   const r = run('harvest', '--since', '2026-12-01', '--json', ...args);
   assert.equal(r.status, 0, r.stderr);
@@ -214,7 +224,8 @@ test('harvest lists find-shaped owner asks since the date, sharded records inclu
 });
 
 test('add --session --at records the asking session and time, and harvest then skips it', () => {
-  const r = run('add', 'The sharded loader', '--ask', 'Did the sharded loader land?', '--session', 'bbbbbbbb',
+  // Its own words, so only the session and the time can tie it to the ask.
+  const r = run('add', 'The sharded loader', '--ask', 'Is the loader in?', '--session', 'bbbbbbbb',
     '--at', '2026-12-02T10:00:00Z', '--standing', 'Sessions');
   assert.equal(r.status, 0, r.stderr);
   const e = onMain()[0];
@@ -227,6 +238,19 @@ test('add --session --at records the asking session and time, and harvest then s
   const text = run('harvest', '--since', '2026-12-01');
   assert.match(text.stdout, /^3 find-shaped asks since 2026-12-01, 1 already in Finds; showing the 2 not logged/);
   assert.match(text.stdout, /--session aaaaaaaa --at 2026-12-01T01:00:00\.000Z/);
+});
+
+test('harvest reads Codex and Antigravity asks, and no helper run\'s', () => {
+  const typed = (at, text, kind) => ({ at, text, provenance: { kind } });
+  localRecord('c0dec0dec0dec0de', 'codex', 'user', [typed('2026-12-01T03:00:00Z', 'Which session named the dock?', 'user')], { title: 'Dock names' });
+  localRecord('9e319e319e319e31', 'antigravity', 'user', [typed('2026-12-01T04:00:00Z',
+    '<USER_REQUEST>\nWhere did we file the <b>menu</b> page?\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nnoon\n</ADDITIONAL_METADATA>', 'human')]);
+  localRecord('6a6a6a6a6a6a6a6a', 'codex', 'subagent', [typed('2026-12-01T03:30:00Z', 'Which session is this?', 'user')]);
+  const c = harvest('--all').filter((x) => x.session.length === 16);
+  assert.deepEqual(c.map((x) => [x.session, x.name, x.ask]), [
+    ['c0dec0dec0dec0de', 'Dock names', 'Which session named the dock?'],
+    ['9e319e319e319e31', 'Where did we file the <b>menu</b> page?', 'Where did we file the <b>menu</b> page?']]);
+  assert.equal(c[1].reply, 'Here it is.');
 });
 
 test('harvest refuses a bad date without a traceback', () => {

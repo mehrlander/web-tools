@@ -2,45 +2,38 @@
 // role's title, and the manifest keeps the earlier holders. The manifest is
 // node/test/fixtures/standing-manifest.json, and the registry it is pushed to
 // is a bare repository made here; nothing reads or writes GitHub.
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
+import { GIT_ENV, git, put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills/hooks/standing-pass.py');
 const FIXTURE = readFileSync(path.join(repoRoot, 'node/test/fixtures/standing-manifest.json'), 'utf8');
-const tmp = mkdtempSync(path.join(os.tmpdir(), 'standing-pass-'));
-after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const NEW = 'session_01NewSession0001';
 const WHEN = '2026-12-22T18:40:00Z';
-const GIT_ENV = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't',
-  GIT_COMMITTER_EMAIL: 't@example.invalid', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
-const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: { ...process.env, ...GIT_ENV } });
+// The zone session-detail-caption.py reads, set to one where it is about noon
+// now, so no run straddles the owner's midnight; and the date there.
+const offset = new Date().getUTCHours() - 12;
+const OWNER_TZ = `Etc/GMT${offset < 0 ? offset : '+' + offset}`;
+const ownerDay = () => new Date().toLocaleDateString('en-CA', { timeZone: OWNER_TZ });
 
 // The script's functions, called in one Python process: [name, args] each.
 function call(calls) {
-  return JSON.parse(execFileSync('python3', ['-c', `
-import importlib.util, json, sys
-def load(name, file):
-    spec = importlib.util.spec_from_file_location(name, file)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-sp = load("standing_pass", sys.argv[1])
-ss = sp.sessions_module()
+  return py('skills/hooks/standing-pass.py', `
+ss = m.sessions_module()
 out = []
-for name, args, *more in json.loads(sys.argv[2]):
+for name, given, *more in args:
     try:
-        got = getattr(ss, name)(*args) if name == "same_title" else getattr(sp, name)(*args, ss, **(more[0] if more else {}))
-        out.append(got)
-    except sp.Refused as why:
+        out.append(getattr(ss, name)(*given) if name == "same_title" else getattr(m, name)(*given, ss, **(more[0] if more else {})))
+    except m.Refused as why:
         out.append({"refused": str(why)})
-print(json.dumps(out))
-`, SCRIPT, JSON.stringify(calls)], { encoding: 'utf8' }));
+out
+`, { args: calls });
 }
 const passed = (name, title, session = NEW, more = {}) => ['passed', [FIXTURE, name, session, title, WHEN], more];
 
@@ -127,31 +120,20 @@ test('a session that is not newer than the holder is refused unless the owner\'s
 // ── The write, against a bare repository ────────────────────────────────────
 
 function registry(name) {
-  const bare = path.join(tmp, name, 'registry.git');
-  const root = path.join(tmp, name, 'root');
-  const store = path.join(root, 'web-tools-private');
-  mkdirSync(bare, { recursive: true });
-  git(bare, 'init', '-q', '--bare', '-b', 'main');
-  mkdirSync(path.join(store, 'sessions', 'tools'), { recursive: true });
-  git(store, 'init', '-q', '-b', 'main');
-  git(store, 'remote', 'add', 'origin', bare);
-  writeFileSync(path.join(store, 'sessions', 'tools', 'on-stop.sh'), '');
-  writeFileSync(path.join(store, '.web-tools.json'), FIXTURE);
-  git(store, 'add', '-A');
-  git(store, 'commit', '-q', '-m', 'the fixture');
-  git(store, 'push', '-q', 'origin', 'main');
-  const manifest = () => git(bare, 'show', 'main:.web-tools.json');
-  const bin = path.join(tmp, name, 'bin');
-  mkdirSync(bin);
-  writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const dir = scratch(`standing-${name}-`), root = path.join(dir, 'root'), bin = path.join(dir, 'bin');
+  const { dir: store, origin: bare } = scratchRepo({ origin: true, at: path.join(root, 'web-tools-private'),
+    files: { 'sessions/tools/on-stop.sh': '', '.web-tools.json': FIXTURE } });
+  const manifest = () => git(bare, 'show', 'main:.web-tools.json') + '\n';
+  put(dir, { 'bin/gh': '#!/bin/sh\nexit 1\n' });
+  chmodSync(path.join(bin, 'gh'), 0o755);
   const run = (args, session = 'cse_01NewSession0001') => {
-    const env = { ...process.env, ...GIT_ENV, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: session,
-      TMPDIR: path.join(tmp, name), PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+    const env = { ...GIT_ENV, OWNER_TZ, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: session,
+      TMPDIR: dir, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
     delete env.SESSIONS_STORE;
     if (session === null) delete env.CLAUDE_CODE_REMOTE_SESSION_ID;
     return spawnSync('python3', [SCRIPT, ...args], { encoding: 'utf8', env });
   };
-  return { bare, store, manifest, run, dir: path.join(tmp, name) };
+  return { bare, store, manifest, run, dir, bin };
 }
 
 test('a dry run prints the change with this session\'s id and writes nothing', () => {
@@ -168,21 +150,21 @@ test('a take commits the change to main and prints the handover steps', () => {
   const r = registry('take');
   const out = r.run(['take', 'feneon', '--title', '✂️ Fénéon']);
   assert.equal(out.status, 0, out.stderr);
-  const day = new Date().toISOString().slice(0, 10);
+  const day = ownerDay();
   assert.match(out.stdout, /^session_01NewSession0001 now holds ✂️ Fénéon, taken from session_01HolderFeneon01\./);
   assert.ok(out.stdout.includes('1. Read the previous holder\'s title: get_session, session_id session_01HolderFeneon01. If it is still "✂️ Fénéon", ' +
-    `accents and case aside, rename it: set_session_title, title "✂️ Fénéon - retired ${day}". If the owner has already changed it, leave it as it is.`), out.stdout);
+    `accents and case aside, rename it: set_session_title, title "✂️ Fénéon - retired ${day}". If it carries another title, as after its own hand-off or an owner's rename, leave it as it is.`), out.stdout);
   assert.match(out.stdout, /\nWhat the role is: the manifest gives this role no description and no charter\./);
   const kept = JSON.parse(readFileSync(path.join(r.store, '.git', 'standing-declarations.json'), 'utf8'));
   assert.equal(kept.standing[1].session, 'session_01NewSession0001', 'the hooks that read the checkout see the new holder at once');
-  assert.match(out.stdout, /\n2\. Ask it for a brief: send_message, session_id session_01HolderFeneon01, /);
+  assert.match(out.stdout, /\n2\. If this session's first message carried the previous holder's brief, read that and ask for none\. Otherwise ask for one: send_message, session_id session_01HolderFeneon01, /);
   assert.doesNotMatch(out.stdout, /Set this session's own title/, 'a session already under the exact title is not told to set it');
   const feneon = JSON.parse(r.manifest()).standing[1];
   assert.equal(feneon.session, 'session_01NewSession0001');
   assert.deepEqual(feneon.past.map(p => p.session), ['session_01HolderFeneon01']);
   assert.equal(feneon.past[0].to, feneon.since);
   assert.match(git(r.bare, 'log', '-1', '--format=%B', 'main'),
-    /^standing: feneon passes to session_01NewSession0001\n\nClaude-Session: https:\/\/claude\.ai\/code\/session_01NewSession0001\n/);
+    /^standing: feneon passes to session_01NewSession0001\n\nClaude-Session: https:\/\/claude\.ai\/code\/session_01NewSession0001$/);
   assert.equal(git(r.bare, 'diff', '--name-only', 'main~1', 'main').trim(), '.web-tools.json');
 
   const again = r.run(['take', 'feneon', '--title', '✂️ Fénéon']);
@@ -207,7 +189,7 @@ test('a take under the title typed without its accents sets the session\'s own t
   assert.ok(out.stdout.includes('1. Set this session\'s own title to the role\'s exact one, which a sender\'s session_name must equal: ' +
     'set_session_title, session_id session_01NewSession0001, title "✂️ Fénéon".'), out.stdout);
   assert.match(out.stdout, /\n2\. Read the previous holder's title: /);
-  assert.match(out.stdout, /\n3\. Ask it for a brief: /);
+  assert.match(out.stdout, /\n3\. If this session's first message carried the previous holder's brief, /);
   assert.equal(JSON.parse(r.manifest()).standing[1].session, 'session_01NewSession0001');
 });
 
@@ -249,13 +231,10 @@ test('check saves the title check, takes the role a parentless session\'s title 
 test('a take that loses the push to another edit of the manifest keeps that edit', () => {
   const r = registry('race');
   // While the take holds the text it read, another writer adds a key to main.
-  const out = execFileSync('python3', ['-c', `
-import importlib.util, json, subprocess, sys
-spec = importlib.util.spec_from_file_location("standing_pass", sys.argv[1])
-sp = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sp)
-ss = sp.sessions_module()
-bare, store = sys.argv[2], sys.argv[3]
+  const calls = py('skills/hooks/standing-pass.py', `
+import subprocess
+ss = m.sessions_module()
+bare, store = args
 calls = []
 def edit(text):
     calls.append(text)
@@ -264,24 +243,104 @@ def edit(text):
             fh.write(text.replace('"sessions": "sessions",', '"sessions": "sessions",\\n  "note": "added meanwhile",'))
         subprocess.run(["git", "-C", store, "commit", "-qam", "another edit"], check=True)
         subprocess.run(["git", "-C", store, "push", "-q", "origin", "main"], check=True)
-    return sp.passed(text, "feneon", "session_01NewSession0001", "✂️ Fénéon", "2026-12-22T18:40:00Z", ss)[0]
-sp.time.sleep = lambda s: None
-sp.publish(bare, {}, edit, "standing: feneon passes")
-print(json.dumps(["added meanwhile" in c for c in calls]))
-`, SCRIPT, r.bare, r.store], { encoding: 'utf8', env: { ...process.env, ...GIT_ENV } });
-  assert.deepEqual(JSON.parse(out), [false, true], 'the second attempt edits the text the other writer left');
+    return m.passed(text, "feneon", "session_01NewSession0001", "✂️ Fénéon", "2026-12-22T18:40:00Z", ss)[0]
+m.time.sleep = lambda s: None
+m.publish(bare, {}, edit, "standing: feneon passes")
+["added meanwhile" in c for c in calls]
+`, { args: [r.bare, r.store], env: GIT_ENV });
+  assert.deepEqual(calls, [false, true], 'the second attempt edits the text the other writer left');
   const landed = JSON.parse(r.manifest());
   assert.equal(landed.note, 'added meanwhile');
   assert.equal(landed.standing[1].session, 'session_01NewSession0001');
   assert.equal(git(r.bare, 'rev-list', '--count', 'main').trim(), '3');
 });
 
+test('hand-off has the holder write a brief, composes the prompt from it, and marks the session until a take', () => {
+  const r = registry('hand-off');
+  const gh = path.join(r.dir, 'bin', 'gh');
+  const HOLDER = 'cse_01HolderCode0001';
+  const off = (args = [], session = HOLDER) => r.run(['hand-off', ...args], session);
+  const unread = off();
+  assert.deepEqual([unread.status, unread.stdout], [1, ''], 'without GitHub\'s main it names no role, whatever the checkout says');
+  writeFileSync(gh, `#!/bin/sh\nexec git -C '${r.bare}' show main:.web-tools.json\n`, { mode: 0o755 });
+
+  const none = off([], 'cse_01SomeWorker0001'), past = off([], 'cse_01EarlierBach001');
+  assert.deepEqual([none.status, none.stdout, past.status, past.stdout], [2, '', 2, '']);
+  assert.match(none.stderr, /session_01SomeWorker0001 holds no standing role$/m);
+  assert.match(past.stderr, /holds no standing role; it passed 🎼 Bach to session_01HolderBach0001/);
+
+  const first = off();
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /^session_01HolderCode0001 holds ⚙️ Code\. To hand it off:\n1\. Write a brief /);
+  assert.ok(first.stdout.includes(`python3 ${SCRIPT} hand-off --brief <that file>`), first.stdout);
+
+  const brief = path.join(r.dir, 'brief.md'), day = ownerDay();
+  const prompt = path.join(r.dir, `hand-off-code-${day}.md`), mark = path.join(r.dir, 'standing-title', '01HolderCode0001.json');
+  writeFileSync(brief, ' \n');
+  assert.equal(off(['--brief', brief]).status, 2, 'an empty brief is refused');
+  const BRIEF = 'Draft #12 waits on {the owner}.\n```\ncode\n```';
+  writeFileSync(brief, BRIEF + '\n');
+  const dry = off(['--brief', brief, '--dry-run']);
+  assert.match(dry.stdout, /^Dry run: nothing was written\./);
+  assert.ok(!existsSync(prompt) && !existsSync(mark));
+
+  const out = off(['--brief', brief]);
+  assert.equal(out.status, 0, out.stderr);
+  const text = readFileSync(prompt, 'utf8');
+  assert.ok(dry.stdout.includes(text), 'the dry run prints the prompt the real run writes');
+  assert.ok(text.endsWith(`# Brief from the retired session, ${day}\n\n${BRIEF}\n`), text);
+  const order = ['Set this session\'s own title to exactly "⚙️ Code"', 'take code --title "⚙️ Code" --created <created_at>',
+    'Read what take prints', 'Read the brief below. Do not ask the retired session',
+    'recreate each one so that it fires into this session', 'send session_01HolderCode0001 one message naming the tasks recreated', '# Brief from'].map(s => text.indexOf(s));
+  assert.ok(order[0] > 0 && order.every((at, i) => !i || at > order[i - 1]), `${order}`);
+  assert.ok(out.stdout.includes(`1. Rename this session: set_session_title, session_id session_01HolderCode0001, title "⚙️ Code - retired ${day}".`), out.stdout);
+  assert.ok(out.stdout.includes(`npm run -s stage-link -- ${prompt}`));
+  assert.match(first.stdout, /scheduled tasks that fire into this session, other than its own idle prod, each with its trigger id, prompt and schedule/);
+  assert.match(out.stdout, /\n3\. Give the owner the prompt .*the repositories, the environment, the model and the effort\. get_session with no id gives them \(sources, environment_id, model and effort_level\)/);
+  assert.match(out.stdout, /\n4\. Leave the scheduled tasks the brief lists running, .*until the new session reports that it has recreated them\. Then disable each one here \(update_trigger, enabled false\)/);
+  assert.deepEqual([JSON.parse(readFileSync(mark, 'utf8')).title, JSON.parse(readFileSync(mark, 'utf8')).prompt], [`⚙️ Code - retired ${day}`, prompt]);
+  assert.equal(r.manifest(), FIXTURE, 'the manifest is the new holder\'s to write');
+
+  const kept = r.run(['take', 'code', '--title', '⚙️ Code'], HOLDER);
+  assert.match(kept.stdout, /already holds ⚙️ Code/);
+  const now = JSON.parse(readFileSync(mark, 'utf8'));
+  assert.deepEqual([now.title, now.prompt], ['⚙️ Code', undefined], 'the holder that keeps the role is no longer marked');
+});
+
+test('a day a person reads is the owner\'s, and a stored time stays in UTC', () => {
+  const r = registry('day');
+  writeFileSync(path.join(r.dir, 'bin', 'gh'), `#!/bin/sh\nexec git -C '${r.bare}' show main:.web-tools.json\n`, { mode: 0o755 });
+  const brief = path.join(r.dir, 'brief.md');
+  writeFileSync(brief, 'The brief.\n');
+  // 03:00 UTC on 2 January, which is 19:00 on 1 January in Los Angeles. The
+  // year is ahead of the run, since take stamps no earlier than the clock.
+  const at = (zone) => py('skills/hooks/standing-pass.py', `
+import argparse
+now, out = m.instant("2099-01-02T03:00:00Z"), []
+env = {**os.environ, "CLAUDE_CODE_REMOTE_SESSION_ID": "cse_01HolderCode0001"}
+m.hand_off(argparse.Namespace(brief=args, dry_run=False), env, now, out.append)
+off = "\\n".join(out)
+out.clear()
+env["CLAUDE_CODE_REMOTE_SESSION_ID"] = "cse_01NewSession0001"
+m.take(argparse.Namespace(name="code", title="⚙️ Code", created="", override=False, dry_run=True), env, now, out.append)
+[off, "\\n".join(out)]
+`, { args: brief, env: { ...GIT_ENV, OWNER_TZ: zone, TMPDIR: r.dir, SESSIONS_STORE: '',
+    CLAUDE_PROJECT_DIR: path.dirname(r.store), PATH: `${r.bin}${path.delimiter}${process.env.PATH}` } });
+  for (const [zone, day] of [['America/Los_Angeles', '2099-01-01'], ['', '2099-01-01'], ['Nowhere/Atlantis', '2099-01-02']]) {
+    const [off, took] = at(zone);
+    const file = path.join(r.dir, `hand-off-code-${day}.md`);
+    assert.ok(off.includes(`title "⚙️ Code - retired ${day}"`) && off.includes(file), off);
+    assert.match(readFileSync(file, 'utf8'), new RegExp(`^# Brief from the retired session, ${day}$`, 'm'));
+    assert.ok(took.includes(`title "⚙️ Code - retired ${day}"`), took);
+    assert.match(took, /"since": "2099-01-02T03:00:00Z"/);
+    assert.match(took, /"to": "2099-01-02T03:00:00Z"/);
+    assert.equal(JSON.parse(readFileSync(path.join(r.dir, 'standing-title', '01HolderCode0001.json'), 'utf8')).at, '2099-01-02T03:00:00Z');
+  }
+});
+
 test('status lists each role with its holder, since and earlier holders', () => {
   const r = registry('status');
-  const bin = mkdtempSync(path.join(tmp, 'bin-'));
-  writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
-  const out = spawnSync('python3', [SCRIPT, 'status'], { encoding: 'utf8',
-    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, CLAUDE_PROJECT_DIR: path.dirname(r.store), SESSIONS_STORE: '' } });
+  const out = r.run(['status'], null);
   assert.equal(out.status, 0, out.stderr);
   assert.deepEqual(out.stdout.trim().split('\n'), [
     '🎼 Bach (bach): session_01HolderBach0001, since 2026-12-01T09:00:00Z',

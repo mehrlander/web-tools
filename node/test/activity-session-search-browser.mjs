@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Real Activity -> Search -> embedded reader, using shipping bundles and a
-// wholly synthetic private-registry fixture. No external reads or writes.
+// Real Activity -> Enter -> the floor panel's Sessions results -> the session's
+// own reader, using shipping bundles and a wholly synthetic private-registry
+// fixture. No external reads or writes. The Search view that once held the
+// results, with a reader beside them, is gone (4512e2706).
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
@@ -45,9 +47,6 @@ const notification = record('a0000007', 'Captured notification fixture', 'Ghostt
 notification.prompts[1].origin = 'peer';
 notification.replies[1].text = 'The reader excludes the peer notification from captured user discussion.';
 scoped.push(notification);
-const bulk = Array.from({ length: 67 }, (_, i) => record(
-  'b' + i.toString(16).padStart(7, '0'), 'Result ' + String(i + 1).padStart(2, '0'),
-  'Manymatch source number ' + (i + 1) + '.', 0, i));
 
 function fixture(records, { metadata = false, fail = [], hold = [] } = {}) {
   const rows = records.map(r => kit.RepoSessionsCache.summarize(r, r.short));
@@ -106,8 +105,9 @@ let browser, debugPage, checks = 0;
 const errors = [], fixtures = [];
 const check = (name, value) => { assert.ok(value, name); checks++; console.log('ok   ' + name); };
 const routeUrl = params => origin + '/app/index.html?' + new URLSearchParams(params);
-const selected = page => page.locator('[data-session-result][aria-selected="true"]').getAttribute('data-session-result');
-const resultIds = page => page.locator('[data-session-result]').evaluateAll(els => els.map(el => el.getAttribute('data-session-result')));
+const HIT = '[data-fab-search-hit]';
+const resultIds = page => page.locator(HIT).evaluateAll(els => els.map(el => el.dataset.key.replace(/^s:/, '')));
+const hit = (page, id) => page.locator('[data-fab-search-hit][data-key="s:' + id + '"]');
 const params = page => new URL(page.url()).searchParams;
 async function within(promise, label) {
   let timer;
@@ -120,7 +120,7 @@ async function within(promise, label) {
 
 async function openPage(f, viewport, address) {
   fixtures.push(f);
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, permissions: ['clipboard-read', 'clipboard-write'] });
   await context.addInitScript(() => {
     window.__fixtureHistory = [];
     for (const name of ['pushState', 'replaceState']) {
@@ -174,7 +174,7 @@ async function openPage(f, viewport, address) {
       return json({ message: 'Not found' }, 404);
     }
     const resolved = resolveCdn(url.href, repoRoot);
-    if (resolved.kind === 'fulfill') return route.fulfill({ status: 200, contentType: resolved.contentType, body: resolved.body });
+    if (resolved.kind === 'fulfill') return route.fulfill({ status: resolved.status || 200, contentType: resolved.contentType, body: resolved.body });
     return route.abort();
   });
   const page = await context.newPage();
@@ -186,7 +186,7 @@ async function openPage(f, viewport, address) {
 
 // The Activity filter is the header's find pill: the pane's own box is hidden
 // (data-find-hoist), so the term is typed where a reader types it. Blurring
-// closes the bar without pressing Enter, which now opens the results page.
+// closes the bar without pressing Enter, which opens the results in the floor.
 async function filterActivity(page, text) {
   const box = page.locator('#find-pill-box');
   await page.waitForFunction(() => { const el = window.Alpine && document.querySelector('[x-data^="findPill"]'); return el && Alpine.$data(el).has; });
@@ -195,42 +195,34 @@ async function filterActivity(page, text) {
   return box;
 }
 
-async function readyResults(page, count) {
-  await page.waitForFunction(n => document.querySelectorAll('[data-session-result]').length === n, count, { timeout: 45000 });
-  await page.locator('[data-session-reader]').waitFor({ state: 'visible' });
+// The floor panel's Sessions answer to a query, settled, with that many rows.
+async function readyResults(page, query, count) {
+  await page.waitForFunction(({ query, count, HIT }) => {
+    const p = new URLSearchParams(location.search);
+    return p.get('floor') === 'search' && p.get('floor.group') === 'sessions' && p.get('floor.q') === query
+      && document.querySelector('[data-fab-search-list]')?.checkVisibility()
+      && document.querySelectorAll(HIT).length === count;
+  }, { query, count, HIT }, { timeout: 45000 });
 }
-
+async function ask(page, query, count) {
+  const box = page.locator('[data-fab-search-head] input').filter({ visible: true }).first();
+  await box.fill(query);
+  await box.press('Enter');
+  await readyResults(page, query, count);
+}
+// The session's reader over the floor, with its record read or refused.
 async function readyRecord(page, id, error = false) {
-  await page.waitForFunction(({ id, error }) => [...document.querySelectorAll('[data-session-reader] [x-data^="sessionBrief("]')]
-    .some(el => { const d = Alpine.$data(el); return d.shortId === id && (error ? !!d.err : !!d.record); }),
+  await page.waitForFunction(({ id, error }) => new URLSearchParams(location.search).get('item') === id
+    && [...document.querySelectorAll('[x-data^="sessionBrief("]')].some(el => {
+      const d = Alpine.$data(el); return d.shortId === id && (error ? !!d.err : !!d.record) && el.checkVisibility(); }),
   { id, error }, { timeout: 45000 });
 }
-
-async function briefText(page, id) {
-  return page.locator('[data-session-reader] [x-data^="sessionBrief("]').evaluateAll((els, id) =>
-    els.find(el => Alpine.$data(el).shortId === id)?.textContent || '', id);
-}
-async function briefFor(page, id) {
-  const els = page.locator('[data-session-reader] [x-data^="sessionBrief("]');
-  for (let i = 0; i < await els.count(); i++) {
-    const el = els.nth(i);
-    if (await el.evaluate(el => Alpine.$data(el).shortId) === id) return el;
-  }
-  throw new Error('No mounted reader for ' + id);
-}
-async function openExpandedSource(page) {
-  await page.waitForFunction(() => {
-    const h = window.swipeDeck.top();
-    const el = h?.deck.track.children[h.deck.active()]?.querySelector('[x-data^="sessionBrief("]');
-    return el && !!Alpine.$data(el).record;
-  });
-  await page.evaluate(() => {
-    const h = window.swipeDeck.top();
-    h.deck.track.children[h.deck.active()].querySelector('[x-data^="sessionBrief("]').setAttribute('data-browser-active-brief', '');
-  });
-  await page.locator('[data-browser-active-brief]').getByRole('button', { name: 'Open session', exact: true }).click();
-  await page.waitForFunction(() => window.swipeDeck.stack.length === 2);
-}
+const reader = (page, id) => page.evaluate(id => {
+  const el = [...document.querySelectorAll('[x-data^="sessionBrief("]')].find(e => Alpine.$data(e).shortId === id && e.checkVisibility());
+  const d = Alpine.$data(el);
+  return { query: d.findQuery, hits: d.findResult.hits.map(h => h.card), pane: d.pane, text: el.innerText,
+    images: el.querySelectorAll('img[src="x"]').length };
+}, id);
 
 async function activityScenario(viewport) {
   const f = fixture(scoped, { metadata: true, fail: ['a0000006'] });
@@ -258,171 +250,122 @@ async function activityScenario(viewport) {
     await page.screenshot({ path: path.join(process.env.SHOTS, 'activity-discussion-' + viewport.width + '.png') });
   }
   await page.locator('#find-pill-box').press('Enter');
-  await readyResults(page, 4);
-  check('Enter keeps the query and scoped result set', params(page).get('sq') === 'cobalt' && params(page).get('smode') === 'sessions'
-    && params(page).get('sscope') === 'week' && params(page).has('sset'));
-  check('the held scope shows as a chip', /Activity · Week/.test(await page.locator('[data-session-scope-chip]').textContent())
-    && await page.locator('[data-session-scope-chip]').isVisible());
+  await readyResults(page, 'cobalt', 4);
+  check('Enter keeps Activity in place and hands its query to the floor', params(page).get('view') === 'sessions'
+    && params(page).get('aq') === 'cobalt' && params(page).get('floor.sscope') === 'Week' && params(page).has('floor.sset'));
+  const marker = page.locator('[data-fab-search-session-scope]');
+  check('the held scope is marked over the list', await marker.isVisible() && /Activity · Week/.test(await marker.textContent()));
   assert.deepEqual(new Set(await resultIds(page)), new Set(['a0000001', 'a0000002', 'a0000003', 'a0000006'])); checks++;
-  check('opening results stays embedded', await page.evaluate(() => !window.swipeDeck?.stack.length));
-  await page.locator('[data-session-result="a0000002"]').click();
-  await readyRecord(page, 'a0000002');
-  await page.waitForFunction(() => [...document.querySelectorAll('[data-session-reader] [x-data^="sessionBrief("]')]
-    .some(el => { const d = Alpine.$data(el); return d.shortId === 'a0000002' && d.findQuery === 'cobalt' && !d.findResult.hits.length; }));
-  const metadata = await briefText(page, 'a0000002');
-  check('metadata-only result explains the absence of prose matches', /metadata|session details|no captured|no matching/i.test(metadata));
+  check('each row says where it matched', /said in the conversation/.test(await hit(page, 'a0000001').innerText())
+    && /title: Cobalt metadata only/.test(await hit(page, 'a0000002').innerText()));
+  check('the results still read no full record', !f.reads.some(p => p.startsWith('sessions/')));
   await page.reload();
-  await readyResults(page, 4);
-  await readyRecord(page, 'a0000002');
-  check('reloading preserves the selected session and Activity result scope', await selected(page) === 'a0000002' && params(page).get('sq') === 'cobalt');
-  await page.locator('[data-session-result="a0000001"]').click();
+  await readyResults(page, 'cobalt', 4);
+  check('reloading keeps the query, its scope and its rows', await marker.isVisible() && params(page).get('floor.sscope') === 'Week');
+  await hit(page, 'a0000006').locator('button').first().click();
+  await readyRecord(page, 'a0000006', true);
+  check('a record that cannot be read says so and keeps its identity', params(page).get('item') === 'a0000006'
+    && /unavailable|could not|failed|503/i.test((await reader(page, 'a0000006')).text));
+  await page.goBack();
+  await page.waitForFunction(() => !new URLSearchParams(location.search).has('item'));
+  await readyResults(page, 'cobalt', 4);
+  check('Back returns to Activity over the same results', params(page).get('aq') === 'cobalt' && params(page).get('ascope') === 'week');
+  await hit(page, 'a0000001').locator('button').first().click();
   await readyRecord(page, 'a0000001');
-  await (await briefFor(page, 'a0000001')).getByRole('button', { name: 'Open session', exact: true }).click();
+  await page.waitForFunction(() => new URLSearchParams(location.search).get('find') === 'cobalt');
+  const passage = page.locator('[data-session-match="1"]').filter({ visible: true });
+  await passage.waitFor({ timeout: 15000 });
+  // On a phone the panel covers the passages, so it is put away to read them.
+  if (viewport.width < 640) await page.getByRole('button', { name: 'Put the floor panel away', exact: true }).click();
+  const matched = await reader(page, 'a0000001');
+  check('a result opens its session on the passages the query matched', matched.query === 'cobalt'
+    && JSON.stringify(matched.hits) === '[1]' && /The cobalt discussion is in the second/.test(await passage.innerText()));
+  await passage.getByRole('button', { name: 'Copy link to exchange 2', exact: true }).click();
+  await passage.getByRole('button', { name: 'Exchange link copied', exact: true }).waitFor();
+  const copied = new URLSearchParams(new URL(await page.evaluate(() => navigator.clipboard.readText())).hash.slice(1));
+  check('the copied link names the record, the exchange and the query', copied.get('card') === '1'
+    && copied.get('find') === 'cobalt' && copied.get('gh')?.endsWith('-a0000001.json'));
+  await passage.getByRole('button', { name: 'Read exchange 2', exact: true }).click();
   await page.waitForFunction(() => window.swipeDeck.stack.length === 1);
-  check('Open session starts at the matching original exchange', await page.evaluate(() => window.swipeDeck.top().deck.active()) === 1);
+  check('a passage opens its actual exchange', await page.evaluate(() => window.swipeDeck.top().deck.active()) === 1);
   await page.goBack();
   await page.waitForFunction(() => window.swipeDeck.stack.length === 0);
-  check('source Back returns to the same embedded result', await selected(page) === 'a0000001');
-  await page.locator('[data-session-result="a0000006"]').click();
-  await readyRecord(page, 'a0000006', true);
-  check('an unreadable selected record keeps its identity', await selected(page) === 'a0000006' && params(page).get('sitem') === 'a0000006');
-  check('record failure is visible', /unavailable|could not|failed|503/i.test(await briefText(page, 'a0000006')));
-  await page.goBack();
-  await page.waitForFunction(() => new URLSearchParams(location.search).get('view') === 'sessions');
-  check('Back restores Activity query and Week', params(page).get('aq') === 'cobalt' && params(page).get('ascope') === 'week');
+  check('Back from the exchange returns to the same session', params(page).get('item') === 'a0000001');
   await context.close();
 }
 
-// Enter in the Activity filter: the pane's scope, held as a chip; cleared, every
-// session at every scope, on its row and its conversation, with where each matched.
+// Widened, every session at every scope, on its row and its conversation.
 async function resultsScenario(viewport) {
   const f = fixture(scoped, { metadata: true });
   const { page, context } = await openPage(f, viewport, routeUrl({ view: 'sessions' }));
   const label = 'results ' + viewport.width;
-  const count = facet => page.locator('[data-session-facet] [data-facet="' + facet + '"]').evaluate(el => +el.lastElementChild.textContent);
-  const box = await filterActivity(page, 'cobalt');
-  check(label + ' the filter bar offers the results page', await page.locator('[data-find-submit-button]').isVisible());
-  await box.press('Enter');
-  await readyResults(page, 3);
-  check(label + ' Enter opens the results page with the term', params(page).get('view') === 'search'
-    && params(page).get('smode') === 'sessions' && params(page).get('sq') === 'cobalt');
-  check(label + ' the results are held to the Activity scope', params(page).get('sscope') === 'day' && params(page).has('sset'));
-  await page.locator('[data-session-scope-chip]').click();
-  await readyResults(page, 5);
-  check(label + ' clearing the chip searches every session', !params(page).has('sset') && !params(page).has('sscope'));
+  await (await filterActivity(page, 'cobalt')).press('Enter');
+  await readyResults(page, 'cobalt', 3);
+  check(label + ' the results are held to the Activity scope', params(page).get('floor.sscope') === 'Day');
+  await page.locator('[data-fab-search-session-widen]').click();
+  await readyResults(page, 'cobalt', 5);
+  check(label + ' widening searches every session', !params(page).has('floor.sset') && !params(page).has('floor.sscope')
+    && !(await page.locator('[data-fab-search-session-scope]').isVisible()));
   assert.deepEqual(new Set(await resultIds(page)), new Set(['a0000001', 'a0000002', 'a0000003', 'a0000004', 'a0000006'])); checks++;
-  check(label + ' the In row counts each kind of field, a zero included',
-    await count('title') === 2 && await count('said') === 3 && await count('summary') === 0);
-  check(label + ' a kind nothing matched is disabled', await page.locator('[data-facet="summary"]').isDisabled());
-  check(label + ' a title match marks the term in the row\'s name',
-    await page.locator('[data-session-result="a0000002"] [data-match-label] .bg-warning\\/30').textContent() === 'Cobalt');
-  check(label + ' the answer is every session, with no time facet', await page.locator('[data-session-facet="when"]').count() === 0);
-  await page.locator('[data-facet="said"]').click();
-  await readyResults(page, 3);
-  assert.deepEqual(new Set(await resultIds(page)), new Set(['a0000001', 'a0000003', 'a0000004'])); checks++;
-  check(label + ' the tally says what the facet left', /3 of 5 sessions/.test(await page.locator('[data-pane="search"] [role="status"]').first().textContent()));
-  await page.locator('[data-facet="said"]').click();
-  await readyResults(page, 5);
   check(label + ' has no horizontal overflow', await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 1);
   if (process.env.SHOTS) {
     mkdirSync(process.env.SHOTS, { recursive: true });
     await page.screenshot({ path: path.join(process.env.SHOTS, 'results-' + viewport.width + '.png') });
   }
   // The rollup: a summary on a cached row, and a session the cache dropped.
-  const search = page.locator('[data-pane="search"]');
-  await search.locator('[data-find-input]').fill('viridian');
-  await search.locator('form').evaluate(form => form.requestSubmit());
-  await readyResults(page, 2);
+  await ask(page, 'viridian', 2);
   assert.deepEqual(new Set(await resultIds(page)), new Set(['a0000003', 'e0000001'])); checks++;
-  check(label + ' a summary answers, and is quoted', /viridian/.test(await page.locator('[data-session-result="a0000003"] [data-match-in="summary"]').textContent()));
-  check(label + ' a session outside the cache is listed by its rollup title', /Outside the cache/.test(await page.locator('[data-session-result="e0000001"]').textContent()));
-  check(label + ' the reach chip names the oldest month read', (await page.locator('[data-session-reach]').textContent()).includes(new Date(NOW - 9 * DAY).toISOString().slice(0, 7)));
-  // The registry's hidden list holds here as it does on the Sessions pane.
-  await search.locator('[data-find-input]').fill('discussion');
-  await search.locator('form').evaluate(form => form.requestSubmit());
-  await page.waitForFunction(() => new URLSearchParams(location.search).get('sq') === 'discussion');
-  await readyResults(page, 4);
-  check(label + ' a session that worked in a hidden repo stays out, with no control to show it',
-    !(await resultIds(page)).includes('a0000008') && !(await page.locator('[data-session-facets]').textContent()).includes('veiled')
-    && await page.locator('[data-session-hidden]').count() === 0);
-  // Back walks the two searches, the cleared chip and the scoped answer.
-  for (let i = 0; i < 4; i++) await page.goBack();
-  await page.waitForFunction(() => new URLSearchParams(location.search).get('view') === 'sessions');
+  check(label + ' a summary answers, and is quoted', /summary: A summary naming viridian/.test(await hit(page, 'a0000003').innerText()));
+  check(label + ' a session outside the cache is listed by its rollup title', /Outside the cache/.test(await hit(page, 'e0000001').innerText()));
+  // Literal text: another script, and characters a pattern would read.
+  await ask(page, '東京', 1);
+  check(label + ' a Unicode query finds its session', (await resultIds(page))[0] === 'a0000005');
+  await ask(page, 'regex[a]', 1);
+  check(label + ' query metacharacters stay literal', (await resultIds(page))[0] === 'a0000005');
+  await hit(page, 'a0000005').locator('button').first().click();
+  await readyRecord(page, 'a0000005');
+  const literal = await reader(page, 'a0000005');
+  check(label + ' the reader finds the same literal text', literal.query === 'regex[a]' && JSON.stringify(literal.hits) === '[1]');
+  check(label + ' captured HTML cannot inject an element', !literal.images && await page.evaluate(() => !window.fixtureInjected));
+  await page.goBack();
+  await page.waitForFunction(() => !new URLSearchParams(location.search).has('item'));
+  await readyResults(page, 'regex[a]', 1);
   check(label + ' Back returns to Activity with its filter', params(page).get('aq') === 'cobalt');
   await context.close();
 }
 
-async function readerScenario(viewport, label, records = bulk) {
-  const began = performance.now();
-  const f = fixture(records), count = records.length;
-  const last = records.at(-1).short;
-  const { page, context } = await openPage(f, viewport, routeUrl({ view: 'search', smode: 'sessions', sq: 'manymatch', sitem: last }));
-  await readyResults(page, count);
-  await readyRecord(page, last);
-  await page.waitForFunction(id => document.querySelector('[data-session-result="' + id + '"]')?.textContent.includes('2 occurrences'), last);
-  check(label + ' cold selected id survives the first 60 results', await selected(page) === last && params(page).get('sitem') === last);
-  check(label + ' full results are in one list', new Set(await resultIds(page)).size === count
-    && await page.locator('[data-session-results]').getAttribute('data-total') === String(count));
-  check(label + ' the selected list row shows measured occurrence counts', /2 occurrences.*1 exchange/.test(await page.locator('[data-session-result="' + last + '"]').textContent()));
-  // Records only: a reader also reads its session's small topics file
-  // (sessions/topics/), which is not a record read.
-  const initialReads = f.reads.filter(p => /^sessions\/\d{4}\//.test(p)).length;
-  const mounted = await page.locator('[data-session-reader] [x-data^="sessionBrief("]').count();
-  console.log('info ' + label + ' cold ' + count + ' results: ' + Math.round(performance.now() - began)
-    + ' ms; ' + initialReads + ' records requested; ' + mounted + ' readers mounted');
-  check(label + ' embedded reader uses bounded record reads and mounts', initialReads <= 3 && mounted <= 3);
-  await page.getByRole('button', { name: 'Previous session result', exact: true }).click();
-  await page.waitForFunction(id => new URLSearchParams(location.search).get('sitem') === id, records.at(-2).short);
-  check(label + ' previous synchronizes list and address', await selected(page) === records.at(-2).short);
-  await page.getByRole('button', { name: 'Next session result', exact: true }).click();
-  await page.waitForFunction(id => new URLSearchParams(location.search).get('sitem') === id, last);
-  await page.locator('[data-session-reader] .sd-track').evaluate((el, at) => el.scrollTo({ left: at * el.clientWidth, behavior: 'instant' }), count - 2);
-  await page.waitForFunction(id => new URLSearchParams(location.search).get('sitem') === id, records.at(-2).short);
-  check(label + ' inline swipe scrolling synchronizes the selected list row', await selected(page) === records.at(-2).short);
-  await page.getByRole('button', { name: 'Next session result', exact: true }).click();
-  await page.waitForFunction(id => new URLSearchParams(location.search).get('sitem') === id, last);
-  await page.getByRole('button', { name: 'Expand session results', exact: true }).click();
-  await page.waitForFunction(() => window.swipeDeck.stack.length === 1);
-  const deckState = await page.evaluate(() => ({ count: window.swipeDeck.top().deck.count, active: window.swipeDeck.top().deck.active() }));
-  check(label + ' fullscreen opens the current result over the complete set', deckState.count === count && deckState.active === count - 1);
-  await page.evaluate(() => window.swipeDeck.top().deck.go(0));
-  await page.waitForFunction(id => new URLSearchParams(location.search).get('sitem') === id, records[0].short);
-  await openExpandedSource(page);
-  check(label + ' expanded source opens the matching exchange as a child', await page.evaluate(() => window.swipeDeck.top().deck.active()) === 1);
-  await page.goBack();
-  await page.waitForFunction(() => window.swipeDeck.stack.length === 1);
-  check(label + ' source Back retains the expanded results parent', await selected(page) === records[0].short);
-  await page.goBack();
-  await page.waitForFunction(() => window.swipeDeck.stack.length === 0);
-  check(label + ' closing fullscreen retains its selection', await selected(page) === records[0].short);
-  await page.locator('[data-session-result="' + last + '"]').click();
-  await page.waitForFunction(id => new URLSearchParams(location.search).get('sitem') === id, last);
-  check(label + ' row tap repositions embedded reading', await selected(page) === last);
-  const historyLength = await page.evaluate(() => history.length);
-  await page.getByRole('button', { name: 'Previous session result', exact: true }).click();
-  await page.waitForFunction(id => new URLSearchParams(location.search).get('sitem') === id, records.at(-2).short);
-  check(label + ' result changes replace rather than flood history', await page.evaluate(() => history.length) === historyLength);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  check(label + ' has no horizontal overflow', overflow <= 1);
-  if (process.env.SHOTS) {
-    mkdirSync(process.env.SHOTS, { recursive: true });
-    await page.screenshot({ path: path.join(process.env.SHOTS, 'activity-session-search-' + label + '.png') });
-  }
+// A record that arrives late must not take the place of the session picked since.
+async function staleRecordScenario() {
+  const f = fixture(scoped, { metadata: true, hold: ['a0000001'] });
+  const { page, context } = await openPage(f, { width: 1280, height: 900 },
+    routeUrl({ view: 'sessions', aq: 'cobalt', floor: 'search', 'floor.q': 'cobalt', 'floor.group': 'sessions' }));
+  await readyResults(page, 'cobalt', 5);
+  await hit(page, 'a0000001').locator('button').first().click();
+  await within(f.gates.get('a0000001').started, 'the held first record request');
+  await hit(page, 'a0000003').locator('button').first().click();
+  await readyRecord(page, 'a0000003');
+  f.gates.get('a0000001').release();
+  await within(f.gates.get('a0000001').done, 'the old record completion');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await readyRecord(page, 'a0000003');
+  check('late record completion cannot replace the picked session', params(page).get('item') === 'a0000003');
   await context.close();
 }
 
-async function staleRecordScenario() {
-  const f = fixture(bulk.slice(0, 3), { hold: [bulk[0].short] });
-  const { page, context } = await openPage(f, { width: 1280, height: 900 },
-    routeUrl({ view: 'search', smode: 'sessions', sq: 'manymatch', sitem: bulk[0].short }));
-  await readyResults(page, 3);
-  await within(f.gates.get(bulk[0].short).started, 'the held first record request');
-  await page.locator('[data-session-result="' + bulk[2].short + '"]').click();
-  await readyRecord(page, bulk[2].short);
-  f.gates.get(bulk[0].short).release();
-  await within(f.gates.get(bulk[0].short).done, 'the old record completion');
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  check('late record completion cannot replace the selected result', await selected(page) === bulk[2].short && params(page).get('sitem') === bulk[2].short);
+// The registry's hidden list holds here as it does on the Sessions pane. Last,
+// so a failure in it leaves every other claim read.
+async function hiddenScenario() {
+  const f = fixture(scoped, { metadata: true });
+  const { page, context } = await openPage(f, { width: 1280, height: 900 }, routeUrl({ view: 'sessions', aq: 'ochre', ascope: 'all' }));
+  await page.waitForFunction(() => { const el = document.querySelector('[x-data="estate()"]');
+    const d = el && Alpine.$data(el); return d && d.activityQuery === 'ochre' && !d.sessionSearchPending && d.allSessionRows.length; }, null, { timeout: 45000 });
+  check('the Sessions pane leaves out a session that worked in a hidden repo',
+    await page.locator('[x-data="estate()"]').evaluate(el => !Alpine.$data(el).sessionNodes.some(n => n.id === 'a0000008')));
+  await page.evaluate(q => { const u = new URL(location.href); u.searchParams.set('floor', 'search'); u.searchParams.set('floor.q', q);
+    u.searchParams.set('floor.group', 'sessions'); location.href = u.href; }, 'discussion');
+  await page.waitForFunction(HIT => document.querySelectorAll(HIT).length >= 4, HIT, { timeout: 45000 });
+  await hit(page, 'a0000004').waitFor();
+  check('and so do the floor\'s results', !(await resultIds(page)).includes('a0000008'));
   await context.close();
 }
 
@@ -447,51 +390,6 @@ async function staleQueryScenario() {
   check('a settled search clears the busy mark', !(await page.locator('[x-data="estate()"] [data-find-input][data-find-busy]').count()));
   check('a retired discussion=1 link opens and is not written back', !params(page).has('discussion'));
   check('cold query replacement does not read every record', !f.reads.some(p => p.startsWith('sessions/')));
-  await context.close();
-}
-
-async function literalScenario() {
-  const f = fixture(scoped);
-  const { page, context } = await openPage(f, { width: 390, height: 844 },
-    routeUrl({ view: 'search', smode: 'sessions', sq: '東京', sitem: 'a0000005' }));
-  await readyResults(page, 1);
-  await readyRecord(page, 'a0000005');
-  check('Unicode query reaches its original prose', /東京/.test(await briefText(page, 'a0000005')) && params(page).get('sq') === '東京');
-  const search = page.locator('[x-data="searchView()"]');
-  await search.locator('[data-find-input]').fill('regex[a]');
-  await search.locator('form').evaluate(form => form.requestSubmit());
-  await readyResults(page, 1);
-  await page.waitForFunction(() => new URLSearchParams(location.search).get('sq') === 'regex[a]');
-  check('query metacharacters stay literal', (await resultIds(page))[0] === 'a0000005');
-  check('captured HTML cannot inject an element', await page.evaluate(() => !window.fixtureInjected && !document.querySelector('[data-session-reader] img[src="x"]')));
-  await search.locator('[data-find-input]').fill('ghostterm');
-  await search.locator('form').evaluate(form => form.requestSubmit());
-  await page.waitForFunction(() => new URLSearchParams(location.search).get('sq') === 'ghostterm');
-  await readyResults(page, 1);
-  await readyRecord(page, 'a0000007');
-  await page.waitForFunction(() => document.querySelector('[data-session-result="a0000007"]')?.textContent.includes('No matching discussion'));
-  check('an index-only notification hit is not mislabeled as metadata', /No matching discussion/.test(await page.locator('[data-session-result="a0000007"]').textContent()));
-  await context.close();
-}
-
-async function queryHistoryScenario() {
-  const f = fixture(scoped, { metadata: true });
-  const { page, context } = await openPage(f, { width: 1280, height: 900 },
-    routeUrl({ view: 'search', smode: 'sessions', sq: 'cobalt', sitem: 'a0000001' }));
-  await readyResults(page, 5);
-  const search = page.locator('[x-data="searchView()"]');
-  await search.locator('[data-find-input]').fill('regex[a]');
-  await search.locator('form').evaluate(form => form.requestSubmit());
-  await page.waitForFunction(() => new URLSearchParams(location.search).get('sq') === 'regex[a]');
-  await readyResults(page, 1);
-  await page.goBack();
-  await page.waitForFunction(() => new URLSearchParams(location.search).get('sq') === 'cobalt');
-  await readyResults(page, 5);
-  check('Back restores the previous executed query and selected result', await selected(page) === 'a0000001');
-  await page.goForward();
-  await page.waitForFunction(() => new URLSearchParams(location.search).get('sq') === 'regex[a]');
-  await readyResults(page, 1);
-  check('Forward restores the next executed query and its reader', await selected(page) === 'a0000005');
   await context.close();
 }
 
@@ -550,33 +448,24 @@ try {
   if (part !== 'search' && part !== 'overflow') {
     await activityScenario({ width: 1280, height: 900 });
     await activityScenario({ width: 390, height: 844 });
-    await resultsScenario({ width: 1280, height: 900 });
-    await resultsScenario({ width: 390, height: 844 });
+    await staleQueryScenario();
   }
   if (part !== 'activity' && part !== 'overflow') {
-    await readerScenario({ width: 1280, height: 900 }, 'desktop');
-    await readerScenario({ width: 390, height: 844 }, 'phone');
-    await readerScenario({ width: 320, height: 760 }, 'narrow');
+    await resultsScenario({ width: 1280, height: 900 });
+    await resultsScenario({ width: 390, height: 844 });
     await staleRecordScenario();
-    await literalScenario();
-    await queryHistoryScenario();
-    const scale = Number(process.env.ACTIVITY_SEARCH_SCALE);
-    if (Number.isInteger(scale) && scale > 67) await readerScenario({ width: 1280, height: 900 }, 'scale-' + scale,
-      Array.from({ length: scale }, (_, i) => record('c' + i.toString(16).padStart(7, '0'),
-        'Scale result ' + String(i + 1), 'Manymatch source number ' + (i + 1) + '.', 0, i)));
+    await hiddenScenario();
   }
-  if (part !== 'search' && part !== 'overflow') await staleQueryScenario();
   assert.deepEqual(fixtures.flatMap(f => f.writes), [], 'the browser made no writes');
   assert.deepEqual(errors, [], 'the browser emitted no runtime errors');
   console.log('CHECK OK activity-session-search-browser (' + checks + ' checks)');
 } catch (error) {
   if (debugPage && !debugPage.isClosed()) console.error(await debugPage.evaluate(() => ({
     url: location.href, text: document.body.innerText.slice(-4500),
-    results: [...document.querySelectorAll('[data-session-result]')].map(el => [el.dataset.sessionResult, el.getAttribute('aria-selected')]),
-    readers: [...document.querySelectorAll('[data-session-reader] [x-data^="sessionBrief("]')].map(el => {
+    results: [...document.querySelectorAll('[data-fab-search-hit]')].map(el => el.innerText),
+    readers: [...document.querySelectorAll('[x-data^="sessionBrief("]')].map(el => {
       const d = Alpine.$data(el); return { id: d.shortId, query: d.findQuery, loaded: !!d.record, err: d.err, hits: d.findResult?.hits.length };
     }),
-    readerHtml: document.querySelector('[data-session-reader]')?.outerHTML.slice(-3500),
     history: window.__fixtureHistory,
   })));
   console.error(errors);

@@ -6,9 +6,10 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { parseCsv } from '../build/registries-load.mjs';
 
 const TABLE = path.join(repoRoot, 'skills', 'default', 'cite-kinds.csv');
 
@@ -18,7 +19,7 @@ const scratch = mkdtempSync(path.join(tmpdir(), 'cite-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 function citeBeside(name, files = {}) {
   const at = path.join(scratch, name, 'repos');
-  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py']) {
+  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py', 'skills/documentation/propositions.py']) {
     cpSync(path.join(repoRoot, f), path.join(at, 'web-tools', f));
   }
   for (const [f, data] of Object.entries(files)) {
@@ -29,25 +30,6 @@ function citeBeside(name, files = {}) {
   return path.join(at, 'web-tools', 'python', 'cite.py');
 }
 const CITE = citeBeside('alone');
-
-function parseCsv(text) {
-  const rows = [];
-  let row = [], cell = '', quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else cell += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
-    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else if (c !== '\r') cell += c;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  const [head, ...body] = rows;
-  return body.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
-}
 
 const rows = parseCsv(readFileSync(TABLE, 'utf8'));
 const byKind = new Map(rows.map(r => [r.kind, r]));
@@ -99,12 +81,46 @@ test('every glyph the CONVERSATION.md Glyphs line names has a row with a templat
     assert.ok(byKind.has(named), `${named}: CONVERSATION.md cites it in a named form, and it has no row`);
 });
 
+// A `gh` that answers from a folder of records, or fails where there is none.
+function gh(dir, records) {
+  const bin = path.join(dir, 'bin');
+  mkdirSync(bin, { recursive: true });
+  for (const [f, text] of Object.entries(records)) {
+    mkdirSync(path.dirname(path.join(dir, 'main', f)), { recursive: true });
+    writeFileSync(path.join(dir, 'main', f), text);
+  }
+  writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\nf="\${2#repos/*/*/contents/}"; cat "${dir}/main/\${f%%\\?*}" 2>/dev/null || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }\n`, { mode: 0o755 });
+  return { ...process.env, PATH: bin + path.delimiter + process.env.PATH };
+}
+const NO_GITHUB = gh(mkdtempSync(path.join(scratch, 'gh-')), {});
+
+test('cite.py cites an inquiry and a user call by glyph and italic name, both in the link', () => {
+  const env = gh(mkdtempSync(path.join(scratch, 'names-')), {
+    'inquiries/names-abc123.md': '---\nid: names-abc123\ntitle: "Which [name] wins"\nstatus: open\n---\n# Another heading\n',
+    'inquiries/untitled-abc123.md': '---\nid: untitled-abc123\n---\n',
+    'user-calls/one.json': JSON.stringify({ question: 'Merge `a_b` now?' }),
+  });
+  const cite = (...args) => spawnSync('python3', [CITE, ...args], { encoding: 'utf8', env });
+  const url = (kind, fields) => fill(byKind.get(kind).template, fields);
+  const inquiry = (id) => url('inquiry', { id }), call = url('user-call', { repo: 'mehrlander/web-tools-private', path: 'user-calls/one.json' });
+  assert.equal(cite('inquiry', 'names-abc123').stdout, `[🎫 *Which \\[name\\] wins*](${inquiry('names-abc123')})\n`);
+  assert.equal(cite('user-call', 'user-calls/one.json').stdout, `[⚖️ *Merge \`a_b\` now?*](${call})\n`);
+  assert.equal(cite('inquiry', 'names-abc123', '--text', 'Given').stdout, `[🎫 *Given*](${inquiry('names-abc123')})\n`);
+  for (const [id, why] of [['gone-abc123', /Not Found/], ['untitled-abc123', /states no title/]]) {
+    const r = cite('inquiry', id);
+    assert.deepEqual([r.status, r.stdout], [0, `[🎫](${inquiry(id)})\n`]);
+    assert.match(r.stderr, why);
+  }
+});
+
 test('cite.py prints each kind\'s template filled from its example', () => {
-  for (const r of rows) {
+  // A proposition's caption is made from its record, not from its row alone:
+  // node/test/proposition-caption.test.mjs.
+  for (const r of rows.filter((x) => x.kind !== 'proposition')) {
     const fields = fieldsOf(r, r.example);
     const url = fill(r.template, fields);
     const text = r.text ? fill(r.text, fields) : r.glyph;
-    const out = JSON.parse(execFileSync('python3', [CITE, r.kind, r.example, '--json'], { encoding: 'utf8' }));
+    const out = JSON.parse(execFileSync('python3', [CITE, r.kind, r.example, '--json'], { encoding: 'utf8', env: NO_GITHUB, stdio: ['ignore', 'pipe', 'ignore'] }));
     assert.equal(out.url, url, `${r.kind}: url`);
     assert.equal(out.link, `[${text}](${url})`, `${r.kind}: the in-sentence link`);
     const caption = execFileSync('python3', [CITE, r.kind, r.example, '--text', 'a caption'], { encoding: 'utf8' }).trim();

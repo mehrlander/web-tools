@@ -19,7 +19,7 @@ export default async function (page) {
   await page.waitForSelector('[data-fab-question]', { state: 'visible', timeout: 15000 });
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => {
-    const p = document.querySelector('[data-fab-floor-page="questions"]');
+    const p = document.querySelector('[data-fab-floor-list="questions"]');
     const rows = [...p.querySelectorAll('[data-fab-question]')];
     return { questions: rows.length, repeated: rows.filter(r => +r.dataset.times > 1).length,
       marks: p.querySelectorAll('[data-fab-question-session]').length,

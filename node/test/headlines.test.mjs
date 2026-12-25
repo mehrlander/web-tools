@@ -2,10 +2,10 @@
 // questions 6 and 7): kits/headlines.js checks a week file, groups lines by
 // program and keeps acknowledged lines out of the open set. The FAB's floor
 // panel leads with a New page whose unit is a page (PAGES_BODY in
-// lib/alpineComponents/fab.js): its merged source is GitHub's search, never
+// lib/kits/fab-new.js): its merged source is GitHub's search, never
 // these lines; a line only rides under a page a pull request it cites
-// changed, the pill counts the shown lines not yet acknowledged, and a
-// right-click acknowledges through the New badge's review store. The week files live in
+// changed, the pill shows no count of them, and a right-click acknowledges
+// through the New badge's review store. The week files live in
 // web-tools-private; where a checkout sits beside this one, each is checked
 // too.
 
@@ -15,7 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const win = { esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]) };
@@ -41,9 +41,11 @@ test('a sound week file has no problems, and each kind of fault is named', () =>
     { id: 'dash', program: 'content', date: '2026-12-01', line: 'One idea — then another.', prs: ['mehrlander/web-tools#1'] },
     { id: 'nopr', program: 'content', date: '2026-12-01', line: 'No pull request', prs: [] },
     { id: 'nopr', program: 'content', date: '2026-12-01', line: 'Twice.', prs: ['web-tools 12'] },
+    { id: 'odd', program: 'My program', date: 'December', line: 'Fine.', prs: ['mehrlander/web-tools#1'], look: 'http://example.org/' },
   ] });
   for (const want of ['Bad Id: id is not a slug', 'late: date is outside the week', 'dash: line has an em dash',
-    'nopr: line is not one sentence', 'nopr: no pull request', 'nopr: duplicate id', 'web-tools 12 is not owner/repo#n'])
+    'nopr: line is not one sentence', 'nopr: no pull request', 'nopr: duplicate id', 'web-tools 12 is not owner/repo#n',
+    'odd: program is not a key', 'odd: date is not a date', 'odd: look is not an address'])
     assert.ok(bad.some(b => b.includes(want)), `names "${want}" in ${JSON.stringify(bad)}`);
   assert.ok(H.check({}).length >= 3, 'an empty object fails schema, week and dates');
 });
@@ -53,7 +55,6 @@ test('lines flatten with their week and key, group by program in the declared or
   assert.equal(list.length, 4);
   assert.equal(list[0].key, 'headline 2026-W49/docs-view');
   assert.equal(list[0].from + ' ' + list[0].to, '2026-11-30 2026-12-06', 'each line carries its week\'s bounds');
-  assert.ok(!/^[\w.-]+\/[\w.-]+#\d+ /.test(list[0].key), 'a key cannot collide with a New badge row\'s "<pr> <unit>"');
   const groups = H.byProgram(list);
   assert.deepEqual(groups.map(g => g.program), ['content', 'sessions', 'zeta']);
   assert.equal(groups[0].label, 'Content');
@@ -218,7 +219,6 @@ test('the New page lists the search\'s merged pull requests, cited or not, one r
       'one row per merged pull request, cited or not; a page two changed is a pill under each; a change with no page, with or without a walkthrough, is a row with no pills');
     assert.equal(rows.length, 6);
     assert.ok(!d.pageItems.some(r => r.path === 'docs/fab.md' || r.path === 'dist/app.js'), 'renderables only: no document or data pill');
-    assert.equal(d.pagesLeft, undefined, 'nothing is left out, so nothing counts what was');
     assert.deepEqual(rows.map(r => r.dataset.state), ['main', 'main', 'main', 'main', 'main', 'main']);
     // A row with no walkthrough says it opens its diff; #1743 and #1, with
     // neither a page nor a walkthrough, list as rows with no pills.
@@ -260,14 +260,11 @@ test('the New page lists the search\'s merged pull requests, cited or not, one r
     assert.equal(rows[0].querySelector('[data-fab-page-walk]').dataset.titleTip, 'Opens its walkthrough', 'a walkthrough that could not be read is not counted');
     assert.equal(state.looksRead, 1);
     assert.ok(window.localStorage.getItem('fab.walkShape.261203-dg1abc'), 'a stored walkthrough is kept by id');
-    assert.equal(page.querySelectorAll('[data-fab-news-row], [data-fab-news-program]').length, 0, 'no headline is a row any more');
     const pill = host.querySelector('[data-fab-bottom-new]');
     assert.equal(pill.getAttribute('aria-selected'), 'true');
-    assert.equal(host.querySelector('[data-fab-bottom-recent]'), null, 'Renders has no pill of its own');
-    assert.equal(pill.querySelector('[data-fab-news-count]'), null, 'the pill counts no headlines');
-    assert.equal(d.newsOpen, undefined, 'and nothing keeps that count');
+    assert.doesNotMatch(pill.textContent, /\d/, 'the pill counts no headlines');
     rows[1].dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await tick(3);
-    await new Promise(r => window.setTimeout(r, 10)); await tick(2);
+    await until(() => state.saved.length, 'the acknowledgement saved');
     assert.equal(state.saved.length, 1);
     assert.equal(state.saved[0].p, 'reviews/new-material.json');
     assert.equal(state.saved[0].o.repo, 'mehrlander/web-tools-private');
@@ -462,7 +459,7 @@ test('a tap on a view row routes the app to it in place, and a page on main open
   const push = window.history.pushState.bind(window.history);
   window.history.pushState = (s, t, href) => { pushed.push(href); };
   let restored = 0;
-  const rowsOpened = [];
+  const rowsOpened = [], plans = [];
   window.__app = { restoreFromUrl() { restored++; }, linkRoute() { return null; }, async openLinkRoute() {} };
   try {
     stubMerged(d);
@@ -473,14 +470,17 @@ test('a tap on a view row routes the app to it in place, and a page on main open
     d.recentAt = Date.now();
     await d._mergedLoad('tok');
     d.openFloor('new'); await tick(3);
-    d.openRecentRow = async (r, plan) => { rowsOpened.push(r); };
+    d.openRecentRow = async (r, plan) => { rowsOpened.push(r); plans.push(plan?.href); };
     const view = d.pageItems.find(r => r.kind === 'view');
     await d.pagesGo(view);
     assert.match(pushed[0], /\?view=docs$/);
     assert.equal(restored, 1);
     assert.equal(d.bottom, 'new', 'the panel stays up on its page');
-    await d.pagesGo(d.pageItems.find(r => r.path === 'pages/branch.html'));
+    const branch = d.pageItems.find(r => r.path === 'pages/branch.html');
+    d.recentPlans[branch.key] = { href: 'its plan' };
+    await d.pagesGo(branch);
     assert.deepEqual(rowsOpened.map(r => r.branch + ':' + r.path), ['main:pages/branch.html']);
+    assert.deepEqual(plans, ['its plan']);
     // A row with no walkthrough opens its pull request's diff on the branch
     // page, not its first page; with no route from the app, the address
     // itself, written against this page's site.
@@ -497,9 +497,9 @@ test('without a token the New page says why it is empty', async () => {
   try {
     d._savedToken = () => '';
     d.openFloor('new');
-    await d.loadPages(true); await tick(2);
+    await d.loadPages(true);
     assert.match(d.pagesError, /Save a GitHub token/);
-    assert.match(host.querySelector('[data-fab-floor-page="new"]').textContent, /Save a GitHub token/);
+    await until(() => /Save a GitHub token/.test(host.querySelector('[data-fab-floor-page="new"]').textContent), 'the reason on the page');
   } finally { host.remove(); }
 });
 
@@ -546,7 +546,7 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     const held = await plan('mehrlander/web-tools', 'docs/fab.md', 'docs/docs');
     assert.equal(held.open, 'docs');
     assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its release');
-    assert.match(held.where, /held reader/);
+    assert.match(held.where, /Activity's Props/);
     const listed = await plan('mehrlander/web-tools', 'docs/APP.md');
     assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed release or another kind does not hold it');
     assert.equal(listed.where, 'the Docs view, read only');
@@ -560,7 +560,7 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     // or the main document, above the retained panel.
     d.openFloor('new'); await tick(3);
     await d.openRecentRow({ key: 'held', repo: 'mehrlander/web-tools', branch: 'docs/docs', path: 'docs/fab.md' }, held);
-    assert.match(pushed.at(-1), /\?view=docs&item=8263d4f0-fab-new-page-search$/);
+    assert.match(pushed.at(-1), /\?view=props&item=8263d4f0-fab-new-page-search$/);
     assert.equal(restored, 1);
     assert.equal(d.bottom, 'new', 'the panel stays up on New');
     await d.openRecentRow({ key: 'listed', repo: 'mehrlander/web-tools', branch: 'main', path: 'docs/APP.md' }, listed);

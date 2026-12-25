@@ -32,22 +32,7 @@ def words(text):
 # hook, so the chart leaves them out.
 GENERATED = [r'(^|/)tracker/board\.md$', r'^trackers\.md$', r'^full-picture\.md$',
              r'^chron/(blog/)?index\.md$', r'^pages/README\.md$', r'^docs/README\.md$',
-             r'^skills/default/(CONVERSATION|QUALIFIED-WRITING)\.md$']
-
-
-def renamed(field):
-    """(old, new) from a numstat path field, which spells a rename as
-    `old => new` or `pre/{old => new}/post`; (field, field) otherwise."""
-    if ' => ' not in field:
-        return field, field
-    if '{' in field:
-        pre, rest = field.split('{', 1)
-        mid, post = rest.split('}', 1)
-        old, new = mid.split(' => ')
-        clean = lambda s: (pre + s + post).replace('//', '/')
-        return clean(old), clean(new)
-    old, new = field.split(' => ')
-    return old, new
+             r'^skills/default/(CONVERSATION|QUALIFIED-WRITING|WORKING-MANDATE)\.md$']
 
 
 def group_of(path, containers):
@@ -92,14 +77,18 @@ def main():
     touched = defaultdict(list)          # current path -> [commit time]
     alias = {}
     commits, rows = [], None
-    for line in git(repo, 'log', '--numstat', '-M', '--format=C|%ct',
-                    a.branch).split('\n'):
+    fields = iter(git(repo, 'log', '--numstat', '-z', '-M', '--format=C|%ct',
+                      a.branch).split('\0'))
+    for line in fields:
+        line = line.removeprefix('\n')      # git's break after a commit's line
         if line.startswith('C|'):
             rows = []
             commits.append((int(line[2:]), rows))
         elif line and rows is not None:
-            field = line.split('\t')[2]
-            old, new = renamed(field)
+            # With -z a rename leaves the path empty and gives old, then new.
+            old = new = line.split('\t', 2)[2]
+            if not new:
+                old, new = next(fields), next(fields)
             if not new.endswith(a.ext):
                 continue
             cur = alias.get(new, new)
@@ -117,7 +106,7 @@ def main():
         sha = git(repo, 'rev-list', '-1', f'--before=@{min(t, last)}', a.branch).strip()
         if sha:
             snap = {}
-            for row in git(repo, 'ls-tree', '-r', '-l', sha).split('\n'):
+            for row in git(repo, 'ls-tree', '-r', '-l', '-z', sha).split('\0'):
                 if not row:
                     continue
                 meta, path = row.split('\t', 1)

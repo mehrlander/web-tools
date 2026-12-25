@@ -83,6 +83,10 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+// A pane mounts on its first visit. The shell here is a plain object, so setting
+// its view wakes no watcher; the list panes are opened by hand.
+Object.assign(data.openedPanes, { sessions: true, branches: true });
+await tick(4);
 // Which table stands follows the view: Branches draws the branch grain, and
 // Sessions the session or pair grain its control names.
 // The view is the shell's (estate's `tab` reads window.__app.view).
@@ -397,8 +401,8 @@ test('a repo is a glyph it declares, and the tap that names it is not a navigati
   // mountTable's rowClick skips a tap landing on [data-title-tip] for this reason.
   // The note carries the state too, so this matches the identity half only:
   // what must hold is that every glyph names its repo on tap.
-  assert.match(cell, /data-title-tip="web-tools —/);
-  assert.match(cell, /data-title-tip="home —/);
+  assert.match(cell, /data-title-tip="web-tools:/);
+  assert.match(cell, /data-title-tip="home:/);
   assert.equal(data.repoIconCell(''), '<span class="text-base-content/30">–</span>');
 });
 
@@ -419,7 +423,7 @@ test('a repo\'s tone colours its mark, and the table\'s state colour replaces it
   const cell = data.repoIconCell('shortcut-tools');
   assert.match(cell, /ph-lightning/);
   assert.ok(!cell.includes('text-yellow-500'), 'the state is the colour in a table cell');
-  assert.match(cell, /data-title-tip="shortcut-tools —/, 'and the tap still names the repo');
+  assert.match(cell, /data-title-tip="shortcut-tools:/, 'and the tap still names the repo');
   assert.match(data.repoMarkHtml('shortcut-tools', { tint: 'text-base-content/25' }), /text-base-content\/25/,
     'an idle repo on a Sessions row is drawn faint, whatever its tone');
   assert.equal(data.repoIcon('shortcut-tools'), 'ph-lightning', 'the glyph alone, for a header that takes a class');
@@ -494,7 +498,7 @@ test('a repo glyph takes its state from branchState, and absence is never a conf
   assert.equal(st('claude/never', '2026-09-01T00:00:00Z'), 'nopr', 'newer than the horizon');
   assert.equal(st('claude/never', '2026-08-01T00:00:00Z'), 'unknown', 'older than it, and it says so');
   assert.equal(data.repoEntryState('not-crawled', 'claude/x', '2026-09-01T00:00:00Z'), 'unknown');
-  assert.equal(st(''), 'unknown', 'a repo entry with no branch claims nothing');
+  assert.equal(st(''), 'nobranch', 'a repo entry with no branch says that none was recorded, not that the index falls short');
   // Put the shared fixture back: the branch-grain tests below read data.activity
   // and data.entries, and a test that leaves its own scratch behind fails the
   // next one for a reason that has nothing to do with either.
@@ -728,4 +732,37 @@ test('a stub is a marked row, and a record counts the branches its node joins', 
 test('the repo and state chips show above the Table', () => {
   const src = window.document.querySelectorAll('[data-slot="frame:count-chips"][x-show*="sessionLayoutTab"]');
   assert.equal(src.length, 2, 'the repo row and the state row both name the layout tab');
+});
+
+test('a Guardian review sits in the node of the session it checked, and one whose session is absent keeps its own', () => {
+  const row = (id, more = {}) => ({ id, day: '2026-12-20', ended: '2026-12-20T10:00:00Z', repos: [], assistant: 'codex', kind: 'user', ...more });
+  data.sessionRows_ = [...SESSIONS, row('aa11'),
+    row('bb22', { kind: 'guardian_review', parent: { short: 'aa11' } }),
+    row('cc33', { kind: 'guardian_review', parent: { short: 'gone' } })];
+  const records = data.sessionTree.nodes.filter(n => ['aa11', 'bb22', 'cc33'].includes(n.id));
+  assert.deepEqual([...records.map(n => n.id).sort()], ['aa11', 'cc33']);
+  assert.deepEqual([...records.find(n => n.id === 'aa11').reviews.map(r => r.id)], ['bb22']);
+  data.sessionRows_ = SESSIONS;
+});
+
+test('a Lenovo record draws one mark per repo and no branch count, since it names no branch', () => {
+  const x = { name: 'me/web-tools', branch: '', lines: 0 };
+  const d = data.recordGrainRow({ row: { id: 'aa11', assistant: 'codex', repos: [x, x, { ...x, name: 'home' }] }, children: [] });
+  assert.equal(d.repos, 'web-tools home');
+  assert.equal(d.branches, null);
+  assert.equal(data.recordGrainRow({ row: { id: 'bb22', repos: [x] }, children: [] }).branches, 0);
+});
+
+test('a Gemini summary drops an ask to merge once its pull requests are settled in the index', () => {
+  data.activity = { 'me/web-tools': { openPRs: [{ number: 3, head: 'c' }],
+    branchPRs: [{ number: 1, state: 'merged' }, { number: 2, state: 'closed' }, { number: 3, state: 'open' }] } };
+  const s = (prs, waiting) => ({ prs, waiting: [{ topic: 'Dock', waitsOn: 'owner', waiting }], headlines: [] });
+  const ask = "owner's review and merge of the draft pull request";
+  assert.equal(data.geminiOwnerWait(s(['web-tools#1', 'web-tools#2'], ask)), '');
+  assert.equal(data.geminiOwnerWait(s(['web-tools#1', 'web-tools#3'], ask)), 'Dock: ' + ask, 'one is still open');
+  assert.equal(data.geminiOwnerWait(s(['web-tools#1', 'web-tools#9'], ask)), 'Dock: ' + ask, 'one the index does not hold is not settled');
+  assert.equal(data.geminiOwnerWait(s([], ask)), 'Dock: ' + ask);
+  assert.equal(data.geminiOwnerWait(s(['web-tools#1'], 'a choice of name')), 'Dock: a choice of name', 'another ask stands');
+  assert.equal(data.geminiOwnerWait(s(['web-tools#1'], '')), 'Waits on you');
+  data.activity = ACTIVITY;
 });

@@ -1,7 +1,6 @@
 // skills/inquiries/inquiry_check.py, the inquiries skill's check script, run
-// against the records on disk without GitHub: it must parse every record, and
-// `related` must rank a record by a PR its Landing names. Against a fixture
-// tree, `state` lists draft records with their program and log age, and
+// over fixture trees, without GitHub: `state` names each fault of an open
+// record, `related` ranks a record by a PR its Landing names, `state` lists draft records with their program and log age, and
 // `pending` names the drafts a given session keeps as its program's standing
 // session, whichever spelling of its id, and the open records whose current
 // Next: names it.
@@ -9,10 +8,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch } from './scratch-git.mjs';
 
 const script = path.join(repoRoot, 'skills', 'inquiries', 'inquiry_check.py');
 
@@ -32,7 +31,7 @@ ${landing ? `\n## Landing\n\n- ${landing}\n` : ''}
 `;
 const PROGRAMS = [{ name: 'lead', session: 'session_01Lead' }, { name: 'else', session: 'session_02Else' }];
 const fixture = () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'inquiry-check-'));
+  const root = scratch('inquiry-check-');
   const d = path.join(root, 'inquiries');
   mkdirSync(d, { recursive: true });
   const put = (id, ...a) => writeFileSync(path.join(d, `${id}.md`), record(id, ...a));
@@ -42,10 +41,10 @@ const fixture = () => {
   put('taken-cccccc', 'open', 'lead', '2026-11-30', 'Landed in [web-tools#1564](https://github.com/mehrlander/web-tools/pull/1564).');
   return root;
 };
-const at = (root, ...args) => execFileSync('python3', [script, '--root', root, ...args], { encoding: 'utf8' }).replace(/\r\n/g, '\n');
+const at = (root, ...args) => execFileSync('python3', [script, '--root', root, ...args], { encoding: 'utf8', env: { ...process.env, WEB_TOOLS_PROGRAMS: '' } }).replace(/\r\n/g, '\n');
 
 test('implicit CLI discovery agrees with the hook from container roots, main and task checkouts', () => {
-  const estate = mkdtempSync(path.join(os.tmpdir(), 'inquiry-check-layout-'));
+  const estate = scratch('inquiry-check-layout-');
   const store = path.join(estate, 'web-tools-private', 'main');
   const dir = path.join(store, 'tracker', 'inquiries');
   mkdirSync(dir, { recursive: true });
@@ -70,7 +69,7 @@ test('implicit CLI discovery agrees with the hook from container roots, main and
 });
 
 test('current private program sessions take precedence over stale public declarations', () => {
-  const estate = mkdtempSync(path.join(os.tmpdir(), 'inquiry-check-program-move-'));
+  const estate = scratch('inquiry-check-program-move-');
   const publicRoot = path.join(estate, 'web-tools');
   const checker = path.join(publicRoot, 'skills', 'inquiries', 'inquiry_check.py');
   mkdirSync(path.dirname(checker), { recursive: true });
@@ -92,17 +91,28 @@ test('current private program sessions take precedence over stale public declara
   assert.deepEqual(read('cse_02Retired').next, [], 'a program omitted from the current collection stays retired');
 });
 
-test('state --offline reads every record and names only known records', () => {
+test('state --offline reads every record and names each fault of an open one', () => {
   const root = fixture();
-  const report = JSON.parse(at(root, '--json', 'state', '--offline', '--today', '2026-12-01')).problems;
-  const ids = new Set(readdirSync(path.join(root, 'inquiries')).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, '')));
-  for (const id of Object.keys(report)) assert.ok(ids.has(id), `${id} is not a record`);
+  writeFileSync(path.join(root, 'inquiries', 'faulty-dddddd.md'), record('faulty-dddddd', 'open', 'lead', '2026-11-20')
+    .replace('Goal: a test record.', 'See [mine](mine-aaaaaa.md) and [gone](gone-zzzzzz.md).\n\n## Related\n\n- [mine](mine-aaaaaa.md)\n\n## Musings')
+    .replace(/ Next: .*/, ''));
+  assert.deepEqual(JSON.parse(at(root, '--json', 'state', '--offline', '--today', '2026-12-01')).problems, { 'faulty-dddddd': [
+    "goal: no 'Goal:' above the first section",
+    "heading: '## Musings' is not one of the skill's sections",
+    'link: gone-zzzzzz.md is not among the inquiry records',
+    "next: the last log entry has no 'Next:'",
+    'reciprocal: mine-aaaaaa does not link back',
+    'stale: last log entry 2026-11-20, over 3 days ago',
+  ] });
+  assert.match(at(root, 'state', '--offline', '--today', '2026-12-01'), /^2 open records, 1 with problems/);
 });
 
 test('related ranks a record whose Landing names the PR', () => {
   const root = fixture();
+  // Earlier by id, and names the pull request only in its goal.
+  writeFileSync(path.join(root, 'inquiries', 'again-dddddd.md'), record('again-dddddd', 'open', 'lead', '2026-11-30').replace('a test record', 'follow web-tools#1564'));
   const rows = JSON.parse(at(root, '--json', 'related', '1564'));
-  assert.equal(rows[0]?.id, 'taken-cccccc');
+  assert.deepEqual(rows.map((r) => [r.id, r.score]), [['taken-cccccc', 3], ['again-dddddd', 1]]);
 });
 
 test('mint prints a fresh <slug>-<6 random [a-z0-9]> id', () => {
@@ -120,6 +130,18 @@ test('state lists each draft record with its program and the age of its last log
   const text = at(root, 'state', '--offline', '--today', '2026-12-02');
   assert.match(text, /2 draft records/);
   assert.match(text, /mine-aaaaaa\n  program: lead; last log entry 2026-11-28, 4 days ago/);
+});
+
+test('state lists each seed apart, and neither queue nor pending reads one', () => {
+  const root = fixture();
+  writeFileSync(path.join(root, 'inquiries', 'idea-dddddd.md'), record('idea-dddddd', 'seed', 'lead', '2026-11-30'));
+  const out = JSON.parse(at(root, '--json', 'state', '--offline', '--today', '2026-12-02'));
+  assert.deepEqual(out.seeds.map((r) => [r.id, r.age]), [['idea-dddddd', 2]]);
+  assert.deepEqual(out.drafts.map((r) => r.id), ['mine-aaaaaa', 'other-bbbbbb']);
+  assert.ok(!('idea-dddddd' in out.problems), 'a seed is not checked as an open record');
+  assert.match(at(root, 'state', '--offline', '--today', '2026-12-02'), /1 seed, ideas not yet inquiries\nidea-dddddd: Question idea-dddddd\n/);
+  assert.doesNotMatch(at(root, 'queue') + at(root, 'pending', 'session_01Lead'), /idea-dddddd/);
+  assert.match(at(root, 'related', 'idea'), /idea-dddddd  \[seed\]/, 'and a session opening a record finds it');
 });
 
 test('pending names the drafts its program keeps and the open records whose Next: names it, under either id prefix', () => {
@@ -154,7 +176,7 @@ test('pending resolves a Next: that names a session by id, by link, or as its pr
 });
 
 test('queue groups open records by the actor their last Next: names, following "unchanged" back', () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'inquiry-queue-'));
+  const root = scratch('inquiry-queue-');
   const d = path.join(root, 'inquiries');
   mkdirSync(d, { recursive: true });
   const put = (id, log) => writeFileSync(path.join(d, `${id}.md`),

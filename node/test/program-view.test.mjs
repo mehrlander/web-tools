@@ -27,6 +27,8 @@ import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
+import { MAP_FILES } from './map-source.mjs';
 
 const { window, problems } = makeWindow({ html: '<div id="program" x-data="program()"></div>' });
 // A declaration outside web-tools-private is ignored with one console warning
@@ -50,6 +52,7 @@ window.__app = Alpine.reactive({
 window.history.replaceState({}, '', '?view=program&program=surfacing&use=codex/program-preview');
 window.TOKEN = 'fixture-token';
 window.marked = marked;
+window.DOMPurify = createDOMPurify(window);
 // Every program is declared in web-tools-private (Programs.HOME); the site's
 // own manifest declares none.
 const hub = 'mehrlander/web-tools-private', site = 'mehrlander/web-tools', home = 'mehrlander/home';
@@ -94,6 +97,8 @@ const commits = {
   // the weekday and past a fortnight, and one older than the grid.
   'docs/forms': [commit('a1a1a1a1a1', ago(1), 'Forms and envelopes'), commit('a2a2a2a2a2', ago(3), 'A form'),
     commit('a4a4a4a4a4', ago(20), 'Three weeks back'), commit('a3a3a3a3a3', ago(60), 'Long ago')],
+  // One file the Reply area links, touched inside the grid's weeks.
+  'docs/portable.md': [commit('a5a5a5a5a5', ago(2), 'What the plugin carries')],
   'docs/envelopes/README.md': [commit('a1a1a1a1a1', ago(1), 'Forms and envelopes')],
   // A busy file, past a page of a hundred inside the grid's weeks: the last
   // twenty days, which the four weeks hold whatever the weekday.
@@ -231,8 +236,8 @@ window.GH = class {
   }
 };
 // map.js publishes window.MapTabs, which names a program's Map views.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/inquiry-records.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js',
-  'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/inquiry-records.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js',
+  'lib/alpineComponents/program.js', ...MAP_FILES])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
 const el = window.document.getElementById('program'), data = Alpine.$data(el);
@@ -261,7 +266,7 @@ test('Programs reads every named declaration in web-tools-private alone, as the 
   assert.equal(p.charter, 'programs/surfacing/README.md');
   assert.equal(p.path, 'programs/surfacing');
   assert.equal(p.icon, 'ph-megaphone');
-  assert.equal(p.root.tracker, 'tracker/board.md');
+  assert.ok(!('root' in p), 'a leftover tracker key reaches no program');
   assert.equal(window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', icon: 'programs/x/icon.svg', path: '../up' }] } }])[0].charter, '',
     'a path that climbs names no charter');
   assert.equal(window.Programs.measureName(p.measures[0]), 'closings.json');
@@ -438,7 +443,9 @@ test('the comparison exposes scope, watched paths, measures, reviewers and inqui
     assert.match(row.textContent, /replies and render links/);
     const tap = async key => { row.querySelector('[data-compare-metric="' + key + '"]').click(); await frame(); };
     await tap('watches');
-    assert.deepEqual([...row.querySelectorAll('[x-blob]')].map(a => a.textContent.split('/').pop()), ['CONVERSATION.md', 'showing.py']);
+    assert.deepEqual([...row.querySelectorAll('[data-compare-folder]')].map(f => f.dataset.folder.split(':').pop() + ' ' + [...f.querySelectorAll('a')].map(a => a.textContent)),
+      ['docs/ CONVERSATION.md', 'python/ showing.py'], 'each folder named once, its paths beside it');
+    assert.equal(row.querySelector('[data-compare-folder] a').getAttribute('href'), 'https://github.com/' + hub + '/blob/codex/program-preview/docs/CONVERSATION.md');
     await tap('reviewers');
     assert.match(row.querySelector('[data-compare-detail]').textContent, /owner-proxy/);
     await tap('measures');
@@ -728,8 +735,9 @@ test('Areas draws a tile an area: its icon and files, its declared panels, its w
   const grid = page.querySelector('[data-program-tiles]');
   assert.doesNotMatch(grid.className, /dense/);
   assert.ok(grid.classList.contains('items-start'));
-  assert.deepEqual(['Reply', 'Showing', 'Forms'].map(k => tile(k).classList.contains('self-stretch')), [false, false, false],
-    'Reply draws its measure, and is still its own height');
+  for (const k of ['Reply', 'Showing', 'Forms'])
+    // own way: the classes that stretch a tile are all that shows its height here, with no layout
+    assert.doesNotMatch(tile(k).className, /(^| )(self-stretch|h-full)( |$)/, k + ' is its own height, whatever it draws');
   assert.equal(page.querySelector('[data-program-tiles]').dataset.cols, '1', 'a pane jsdom gives no width holds one column');
   const spansNow = () => [...page.querySelectorAll('[data-program-area]')].map(t => t.dataset.area + ':' + t.dataset.span);
   data.areaCols = 2; await frame();
@@ -789,8 +797,7 @@ test('Areas draws a tile an area: its icon and files, its declared panels, its w
   assert.match(heat.dataset.titleTip, /^[A-Z][a-z]+ \d+ → ([A-Z][a-z]+ )?\d+ · 3 commits$/, 'its span and count in a title-tip');
   assert.equal(data.areaDays(p, c.areas[1]), null, 'an area that links no file has no grid');
   assert.equal(tile('Showing').querySelector('[data-area-heat]'), null);
-  assert.equal(data.areaDays(p, c.areas[0]).count,
-    commits['docs/CONVERSATION.md'].filter(x => x.commit.committer.date >= data.areaDays(p, c.areas[0]).days[0].day).length);
+  assert.equal(data.areaDays(p, c.areas[0]).count, 1, 'Reply\'s one commit inside the four weeks');
   yesterday.click(); await tick(3); await frame();
   assert.deepEqual([...(data.chartTip?.body?.rows || []).map(r => r.label)], ['Forms and envelopes'], 'a day opens its commits');
   assert.equal(heat.hasAttribute('data-title-tip'), false, 'and the span\'s title-tip stands aside while it is open');
@@ -958,12 +965,19 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
     'a commit only the tiles read still links its commit');
   assert.equal(file.textContent, 'envelopes/README.md', 'the file before the folder, named as a tile names it');
   assert.equal(file.dataset.titleTip, 'docs/envelopes/README.md');
-  assert.equal(file.getAttribute('x-blob'), 'peek(p, c.paths[0])', 'which peeks that file');
+  assert.equal(file.getAttribute('href'), 'https://github.com/' + hub + '/blob/codex/program-preview/docs/envelopes/README.md', 'which opens that file');
+  // A watched path is often another repository's: its file opens there, and a
+  // folder opens as a folder, which no preview can draw.
+  const far = { repo: 'mehrlander/web-tools' };
+  assert.equal(data.commitHref(p, far, 'docs/kits.csv'), 'https://github.com/mehrlander/web-tools/blob/main/docs/kits.csv');
+  assert.equal(data.commitHref(p, far, 'docs/forms/'), 'https://github.com/mehrlander/web-tools/tree/main/docs/forms');
+  assert.equal(data.commitPeek(p, far, 'docs/forms/'), null);
+  assert.equal(data.commitsOf(p).rows[0].repo, hub, 'a commit row keeps the repository it was read from');
   assert.match(a1.textContent, /\+1/, 'and how many more it touched');
 
   // The open and draft inquiries, open first, and the talk threads on the charter, as their tabs list them.
   assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['open Draft the page', 'draft A']);
-  assert.ok(rail.querySelector('[data-rail-task] i').classList.contains('ph-circle-half'), 'a status icon');
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-task] i')].map(i => i.style.display), ['none', ''], 'a mark on the draft alone');
   assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads, not the run notes');
   assert.ok(rail.querySelector('[data-rail-thread] p').classList.contains('line-clamp-2'));
   assert.deepEqual(unexpected(), []);
@@ -1081,20 +1095,22 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
     return [b.dataset.programTab, n && n.style.display !== 'none' ? n.textContent.trim() : null];
   }));
   assert.equal(badges.tasks, '2', 'the open inquiries');
-  assert.equal(badges.changes, data.recent(p) ? String(data.recent(p)) : null, 'the commits of the last fortnight, none drawn at nought');
+  assert.equal(badges.changes, '4', 'the commits of the last four weeks, each once');
   assert.equal(badges.talk, '2', 'the talk threads');
   assert.equal(badges.areas, null, 'a tab with no count has no badge');
   assert.equal(badges.measures, null);
-  assert.match(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, /^Commits in the last 14 days, among the latest read from 2 watched paths$/,
-    'the one count whose window its tab does not say');
+  assert.equal(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, data.railTip(p),
+    'the one count whose window its tab does not say, as the side panel says it');
 
   page.querySelector('[data-program-tab="changes"]').click(); await frame();
   assert.equal(window.__app.programTab, 'changes', 'the tab is the shell\'s, so the address carries it');
   assert.ok(shown('[data-program-commits]'));
   assert.equal(shown('[data-program-areas]'), false);
   const shas = [...page.querySelectorAll('[data-program-commit]')].map(li => li.dataset.sha);
-  assert.deepEqual(shas, ['c3c3c3c3c3', 'c2c2c2c2c2', 'c1c1c1c1c1'], 'joined by sha, newest first');
-  const top = page.querySelector('[data-program-commit]');
+  assert.deepEqual(shas, [...data.changesShown(p).days.flatMap(d => d.commits).map(c => c.sha)], 'joined by sha, newest first');
+  assert.deepEqual(shas.filter(s => s.startsWith('c')), ['c3c3c3c3c3', 'c2c2c2c2c2', 'c1c1c1c1c1'], 'the older ones the read found, past the badge\'s four weeks');
+  assert.deepEqual([...page.querySelectorAll('[data-program-day]')].map(d => d.dataset.day), [...data.changesShown(p).days.map(d => d.day)], 'a day a heading');
+  const top = page.querySelector('[data-program-commit][data-sha="c3c3c3c3c3"]');
   assert.match(top.textContent, /Both files at once/);
   assert.doesNotMatch(top.textContent, /Body/, 'the subject line only');
   assert.equal(top.querySelector('a').getAttribute('href'), 'https://github.com/' + hub + '/commit/c3c3c3c3c3');
@@ -1109,10 +1125,10 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.ok(shown('[data-program-tasks]'));
   assert.equal(shown('[data-program-commits]'), false);
   const tasks = [...page.querySelectorAll('[data-program-task]')];
-  assert.deepEqual(tasks.map(t => t.textContent.trim()), ['Draft the page', 'A'], 'titles, open first');
+  assert.deepEqual(tasks.map(t => t.querySelector('a').textContent), ['Draft the page', 'A'], 'titles, open first');
   assert.deepEqual(tasks.map(t => t.dataset.status), ['open', 'draft']);
   assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/e.md'], ['mehrlander/web-tools-private', 'inquiries/a.md']]);
-  assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'), '?view=inquiries');
+  assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'), '?view=inquiries&program=surfacing');
 
   page.querySelector('[data-program-tab="talk"]').click(); await frame();
   assert.ok(shown('[data-program-talk]'));
@@ -1125,8 +1141,6 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.ok(threads[0].querySelectorAll('[data-talk-reply] i')[0].classList.contains('ph-user-circle'), 'the owner is marked');
   assert.ok(threads[1].querySelector('i').classList.contains('ph-robot'), 'and a session');
   assert.equal(threads[1].querySelector('[data-talk-section]').textContent, '§ Measures', 'a section by its charter heading');
-  assert.equal(threads[1].querySelector('[data-talk-noreply]').style.display, '', 'an unanswered thread is marked');
-  assert.equal(threads[0].querySelector('[data-talk-noreply]').style.display, 'none');
   page.querySelector('[data-talk-sub="log"]').click(); await frame();
   assert.deepEqual([...page.querySelectorAll('[data-talk-run]')].map(r => r.querySelector('p').textContent),
     ['Run of 2026-11-07: nothing moved.', 'The report showed two commits.'], 'run notes, by kind or by opening, under Log');
@@ -1165,11 +1179,12 @@ test('a charter without a Plots table gives its first paragraph, and a tab a pro
   window.__app.programTab = '';
 });
 
-test('signed in, the estate repositories add their programs, except a hidden one and a non-member', async () => {
+test('signed in, the estate repositories add no programs, and a hidden one and a non-member are not read', async () => {
   window.__app.estateConfigs = { [home]: manifests[home], 'mehrlander/hidden': manifests['mehrlander/hidden'],
     'mehrlander/outside': manifests['mehrlander/outside'], [hub]: { programs: [{ name: 'stale', label: 'Stale' }] } };
   window.__app.estateHidden = ['mehrlander/hidden'];
   await tick(3);
+  assert.deepEqual([...data.estateRepos()], [home]);
   assert.deepEqual([...data.rows.map(p => p.key)], [hub + ':surfacing', hub + ':plain'],
     'web-tools-private at its selected revision, not the cache\'s copy, and no other repository\'s declarations');
   window.__app.programName = 'budget';
@@ -1282,7 +1297,6 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   await data.post(p); await frame();
   const reply = store.text.trim().split('\n').map(l => JSON.parse(l)).find(n => n.text === 'A first answer.');
   assert.equal(reply.about, 'note:' + mine.id);
-  assert.equal(page.querySelector('[data-talk-thread] [data-talk-noreply]').style.display, 'none', 'answered now');
 
   const prompt = data.invitePrompt(p);
   assert.match(prompt, /Surfacing program/);
@@ -1340,6 +1354,11 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
   assert.deepEqual(plain(data.measureWeeks(m).map(w => w.n)), [4], 'runs count by week, both days in one');
   assert.deepEqual(plain(data.measureDays(m).map(d => [d.day, d.n, d.pct])),
     [['2026-11-23', 400, 100], ['2026-11-24', null, 0], ['2026-11-25', 200, 50]], 'every day, a missing one empty');
+  assert.deepEqual(plain(data.measureDays(m).map(d => [d.mon, d.date])), [['Nov', '23'], ['', ''], ['', '']], 'only a Monday is dated');
+  const held = data.measureData[m];
+  data.measureData[m] = { ...held, data: { ...plain(held.data), days: [{ day: '2026-11-28', runs: { passed: 1 }, values: { wall_s: 1, files: 1 } }] } };
+  assert.deepEqual(plain(data.measureDays(m).map(d => [d.mon, d.date])), [['Nov', '28']], 'a span with no Monday dates its first day');
+  data.measureData[m] = held;
   data.measureValue[m] = 'files';
   assert.equal(data.measureDays(m)[2].label, '480');
   assert.equal(data.measureDayLast(m, 'wall_s'), '200');
@@ -1409,46 +1428,19 @@ test('a weekly rate measure and a file snapshot measure draw their shapes with f
   }
 });
 
-// A figure tab (programs[].figures): parsed with the declaration, a tab of its
-// own after Measures, and its rows read as Diagram.flow takes them.
-test('a declared figure is a tab, and its rows become a flow with owners, tones and dashes', () => {
-  const [p] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', path: 'programs/x', icon: 'ph-gauge', figures: [
-    { key: 'gemini', label: 'Gemini', nodes: 'programs/x/jobs.csv', edges: 'programs/x/edges.csv', caption: 'One line.' },
-    { key: 'areas', nodes: 'a.csv', edges: 'b.csv' }, { key: 'bad', nodes: '../up.csv', edges: 'b.csv' }] }] } }]);
-  assert.deepEqual(p.figures.map(f => [f.key, f.label, f.icon]), [['gemini', 'Gemini', 'ph-flow-arrow']], 'a built-in key and a climbing path are dropped');
-  const f = window.Programs.flowOf([
-    { id: 'a', label: 'A', script: 'o/r:tools/a.py', trigger: 'by hand', engine: 'none', owner: 'sessions', confirmed: 'no' },
-    { id: 'b', label: 'B', script: 'o/r:tools/b.py', engine: 'gemini', owner: 'discovery', confirmed: 'yes' },
-    { id: '', label: 'no id' }],
-    [{ from: 'a', to: 'b', via: 'records', confirmed: 'no' }, { from: 'b', to: '' }], { sessions: 'Sessions', discovery: 'Discovery' }, 'sessions');
-  assert.deepEqual(f.nodes.map(n => [n.key, n.sub, n.tone, n.lines.join('|')]),
-    [['a', 'a.py', 'ghost', 'by hand'], ['b', 'b.py', 'primary', 'Owner: Discovery']], 'the owner is named only where it is another program');
-  assert.equal(JSON.stringify(f.edges), JSON.stringify([{ from: 'a', to: 'b', dashed: true }]));
-});
-
 test('a program declared outside web-tools-private is ignored with one console warning per repository', () => {
-  const warned = problems.filter(strayWarning).map(([, msg]) => msg.split(' ')[1]);
-  assert.ok(warned.length > 0, 'the fixture\'s stray declarations are warned about');
-  assert.deepEqual([...new Set(warned)].sort(), ['mehrlander/web-tools', 'mehrlander/home', 'mehrlander/hidden', 'mehrlander/outside'].filter(r => warned.includes(r)).sort());
-  const before = problems.length;
-  window.Programs.rows([{ repo: 'mehrlander/home', config: { programs: [{ name: 'again' }] } }]);
-  assert.equal(problems.length, before, 'a repository already warned about is not warned about again');
-  assert.ok(warned.every(r => ['mehrlander/web-tools', 'mehrlander/home', 'mehrlander/hidden', 'mehrlander/outside'].includes(r)), 'only repositories other than web-tools-private');
+  const names = from => problems.slice(from).filter(strayWarning).map(([, msg]) => msg.split(' ')[1]);
+  const at = problems.length, stray = repo => ({ repo, config: { programs: [{ name: 'x' }] } });
+  const read = () => [...window.Programs.rows([stray('acme/one'), stray('acme/two'), stray(hub)]).map(p => p.key)];
+  assert.deepEqual(read(), [hub + ':x']);
+  assert.deepEqual([...new Set(names(at))], ['acme/one', 'acme/two']);
+  const said = problems.length;
+  read();
+  assert.equal(problems.length, said, 'nor again for either');
 });
 
-// A figure's bands: parsed from the declaration, and with them each node
-// takes its band from the named column and its host from `within`.
-test('a figure with bands passes each node its band and host', () => {
-  const [p] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', path: 'programs/x', figures: [
-    { key: 'gemini', nodes: 'j.csv', edges: 'e.csv', bands: { by: 'level', rows: [{ key: 'turn', label: 'One turn', note: 'n' }, { label: 'no key' }] } },
-    { key: 'plain', nodes: 'j.csv', edges: 'e.csv', bands: { by: 'Bad Col', rows: [{ key: 'turn' }] } }] }] } }]);
-  assert.equal(JSON.stringify(p.figures.map(f => f.bands)), JSON.stringify([{ by: 'level', rows: [{ key: 'turn', label: 'One turn', note: 'n' }] }, null]), 'a row without a key and a malformed column are dropped');
-  const f = window.Programs.flowOf([{ id: 'a', label: 'A', level: 'turn' }, { id: 'b', label: 'B', level: 'turn', within: 'a' }], [], {}, '', p.figures[0].bands);
-  assert.equal(JSON.stringify(f.nodes.map(n => [n.key, n.band, n.within])), JSON.stringify([['a', 'turn', ''], ['b', 'turn', 'a']]));
-  assert.ok(!('band' in window.Programs.flowOf([{ id: 'a', label: 'A', level: 'turn' }], []).nodes[0]), 'without bands a node has none');
-});
-
-test('a figure carries agent, model, clickable prompt, told and resources details', () => {
+// Programs.detailOf: a jobs diagram's row as the card the Map's Lenovo tab shows.
+test('a job\'s card carries its agent, model, clickable prompt, told and resources', () => {
   const bands = { by: 'level', rows: [{ key: 'turn', label: 'One turn' }] };
   const rows = [
     { id: 'plumb', label: 'Poller', level: 'none', engine: 'none', agent: 'ignored', model: 'ignored' },
@@ -1465,14 +1457,7 @@ test('a figure carries agent, model, clickable prompt, told and resources detail
       agent: 'same call as Step 1', model: 'gemini-4-hydrogen-low',
     },
   ];
-  const f = window.Programs.flowOf(rows, [], { sessions: 'Sessions' }, 'sessions', bands);
   const plain = x => JSON.parse(JSON.stringify(x));
-  assert.deepEqual(plain(f.nodes.map(n => [n.key, n.lines])), [
-    ['plumb', []],
-    ['step1', ['text-only worker · 4-hydrogen-low', 'poller pass']],
-    ['flags', []],
-  ], 'only top-level model boxes show the short agent · model line');
-
   const d = window.Programs.detailOf(rows[1], rows, [{ from: 'plumb', to: 'step1', via: 'tick', confirmed: 'yes' }], { sessions: 'Sessions' }, bands);
   assert.equal(d.title, 'Step 1');
   assert.deepEqual(plain(d.rows.find(r => r.k === 'Prompt')), {
@@ -1488,55 +1473,18 @@ test('a figure carries agent, model, clickable prompt, told and resources detail
   ]);
 });
 
-test('Programs.figureList orders rows by band and nests within children under hosts', () => {
-  const bands = { by: 'level', rows: [{ key: 'none', label: 'Plumbing' }, { key: 'turn', label: 'One turn' }] };
-  const rows = [
-    { id: 'flags', label: 'Preference flags', level: 'turn', within: 'step1', script: 'mehrlander/web-tools-private:sessions/tools/gemini_followup.py', engine: 'gemini', agent: 'same call as Step 1', model: 'gemini-4-hydrogen-low', confirmed: 'yes' },
-    { id: 'step1', label: 'Step 1', level: 'turn', script: 'mehrlander/web-tools-private:sessions/tools/gemini_followup.py', engine: 'gemini', agent: 'text-only worker (no tools)', model: 'gemini-4-hydrogen-low', confirmed: 'yes' },
-    { id: 'poller', label: 'Poller', level: 'none', script: 'mehrlander/web-tools-private:sessions/tools/poll_followup.py', engine: 'none', confirmed: 'yes' },
-    { id: 'unconfirmed', label: 'Import', level: 'none', script: 'import_antigravity.py', engine: 'none', confirmed: 'no' },
-  ];
+test('a job\'s card names its schedule and the condition it runs on', () => {
   const plain = x => JSON.parse(JSON.stringify(x));
-  const banded = window.Programs.figureList(rows, [], {}, 'sessions', bands);
-  assert.deepEqual(plain(banded.groups.map(g => [g.key, g.label, g.items.map(i => [i.id, i.depth, i.tone, i.sub])])), [
-    ['none', 'Plumbing', [
-      ['poller', 0, 'plain', 'poll_followup.py'],
-      ['unconfirmed', 0, 'ghost', 'import_antigravity.py'],
-    ]],
-    ['turn', 'One turn', [
-      ['step1', 0, 'primary', 'text-only worker · 4-hydrogen-low'],
-      ['flags', 1, 'primary', 'gemini_followup.py'],
-    ]],
-  ]);
-  assert.deepEqual(plain(banded.items.map(i => i.id)), ['poller', 'unconfirmed', 'step1', 'flags']);
-
-  const unbanded = window.Programs.figureList(rows, [], {}, 'sessions', null);
-  assert.equal(unbanded.groups.length, 1);
-  assert.deepEqual(plain(unbanded.items.map(i => [i.id, i.depth])), [
-    ['step1', 0],
-    ['flags', 1],
-    ['poller', 0],
-    ['unconfirmed', 0],
-  ]);
-});
-
-// A figure's lanes layout (kits/figure-lanes.js): parsed with the
-// declaration, a value outside lanes and stages dropped, and the job card
-// gains the schedule and the condition a job runs on.
-test('a figure declares a lanes or stages layout, and the card names its schedule and condition', () => {
-  const [p] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', path: 'programs/x', figures: [
-    { key: 'jobs', nodes: 'j.csv', edges: 'e.csv', layout: 'lanes', lanes: { by: 'starts', rows: [{ key: 'tick', label: 'Each tick', icon: 'ph-arrows-clockwise' }, { label: 'no key' }] } },
-    { key: 'flow', nodes: 'f.csv', edges: 'g.csv', layout: 'stages', stages: { by: 'stage', rows: [{ key: 'sources', label: 'Sources', cols: ['From', 'Step', 'Writes', 'Goes to'] }] } },
-    { key: 'odd', nodes: 'j.csv', edges: 'e.csv', layout: 'spiral' }] }] } }]);
-  const plain = x => JSON.parse(JSON.stringify(x));
-  assert.deepEqual(plain(p.figures.map(f => [f.key, f.layout])), [['jobs', 'lanes'], ['flow', 'stages'], ['odd', '']]);
-  assert.deepEqual(plain(p.figures[0].lanes), { by: 'starts', rows: [{ key: 'tick', label: 'Each tick', icon: 'ph-arrows-clockwise', note: '' }] });
-  assert.deepEqual(plain(p.figures[1].stages.rows[0].cols), ['From', 'Step', 'Writes', 'Goes to']);
-  assert.equal(p.figures[2].lanes, null);
   const r = { id: 'q', label: 'Owner questions', trigger: 'daemon row', cron: 'hourly at :50', gate: 'prompts changed', starts: 'schedule' };
   const d = window.Programs.detailOf(r, [r], []);
   assert.deepEqual(plain(d.rows.filter(x => ['Runs', 'Schedule', 'Only if'].includes(x.k))),
     [{ k: 'Runs', v: 'daemon row' }, { k: 'Schedule', v: 'hourly at :50' }, { k: 'Only if', v: 'prompts changed' }]);
+});
+
+test('a declaration\'s own diagrams add no tab: the Map draws them', () => {
+  const own = { name: 'x', path: 'programs/x' }, diagrams = [{ key: 'gemini', nodes: 'a.csv', edges: 'b.csv' }];
+  const [some, none] = [{ ...own, diagrams }, own].map(d => data.tabs(window.Programs.rows([{ repo: hub, config: { programs: [d] } }])[0]).map(t => t.k));
+  assert.deepEqual(some, none);
 });
 
 // ── Per-path reads kept between opens ───────────────────────────────────────

@@ -58,7 +58,7 @@ test('a tap on a box selects it, and a second tap edits its label in the box', a
   assert.equal(ed.sel, null, 'with the tools off the image is only shown: a tap selects nothing');
   ed.active = true;
   tap(ed, 80, 80);
-  assert.equal(ed.sel, null, 'a tap off every box clears the selection and ends any edit');
+  assert.equal(ed.sel, null, 'a tap off every box selects nothing');
   assert.equal(ed.editing, null);
   tap(ed, 30, 20);
   assert.equal(ed.sel, id, 'a tap on the box selects it');
@@ -69,4 +69,8 @@ test('a tap on a box selects it, and a second tap edits its label in the box', a
   ed.selLabel = '[Name removed]';
   ed.endEdit(false);
   assert.equal(ed.selBox.label, '[removed]', 'Escape restores the label the edit opened with');
+  tap(ed, 30, 20);
+  assert.equal(ed.editing?.id, id);
+  tap(ed, 80, 80);
+  assert.deepEqual([ed.sel, ed.editing], [null, null], 'a tap off every box clears the selection and ends the edit');
 });

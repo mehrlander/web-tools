@@ -9,7 +9,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { makeWindow, repoRoot, startAlpine, tick as settle } from './bootstrap.mjs';
 
 // Alpine hands back reactive proxies, which are structurally equal to a plain
 // object but never reference-equal. Compare the plain shape.
@@ -126,6 +128,10 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+// A pane mounts on its first visit. The shell here is a plain object, so setting
+// its view wakes no watcher; the list panes are opened by hand.
+Object.assign(data.openedPanes, { sessions: true, branches: true });
+await settle(4);
 const reg = () => new FakeGH({ repo: REGISTRY });
 
 const DAY = 864e5;
@@ -201,13 +207,13 @@ test('the repo filter lapses back to All when the scope no longer holds that rep
   ]);
   data.sessionRepoFilter = 'budget-wa';
   assert.equal(data.activeSessionRepo, 'budget-wa');
-  assert.deepEqual(data.sessionRows.map(r => r.id), ['bbb']);
+  assert.deepEqual(plain(data.sessionRows.map(r => r.id)), ['bbb']);
 
   // Narrow the scope so budget-wa has nothing in it. The pane must not sit
   // empty with a chip lit that explains nothing.
   data.sessionScope = 'week';
   assert.equal(data.activeSessionRepo, '');
-  assert.deepEqual(data.sessionRows.map(r => r.id), ['aaa']);
+  assert.deepEqual(plain(data.sessionRows.map(r => r.id)), ['aaa']);
 });
 
 test('repo chips come off the scoped list, busiest first, with no zero rows', () => {
@@ -1439,6 +1445,31 @@ test('a lean row opens on the ask, reads the record once, and fills the card', a
   assert.equal(GETS.filter(g => g === S.pathOf(row)).length, 1, 'still one read');
 });
 
+test('a row whose record left main opens the archived one', async () => {
+  const S = window.RepoSessionsCache;
+  const old = rec({ short: '0a0b0c0d', session_id: '0a0b0c0d-0000-0000-0000-000000000000' });
+  const row = S.leanRow(S.summarize(old, 'gone1'));
+  const source = 'claude-code/' + S.pathOf(row).replace(/^sessions\//, '');
+  const { req } = FakeGH.prototype;
+  const asked = [];
+  new window.Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8'))(window);
+  FakeGH.prototype.req = async function (p) {
+    if (!/^git\/trees\/main/.test(p)) return req.call(this, p);
+    asked.push(this.repo);
+    return { tree: this.repo === 'mehrlander/session-histories' ? [{ type: 'blob', path: source, sha: 'a'.repeat(40), size: 9 }] : [] };
+  };
+  FakeGH.prototype._blobBytes = async function () { asked.push(this.repo + ' blob'); return Buffer.from(JSON.stringify(old)); };
+  // The archive is this one store's, which the file's stand-in registry is not.
+  const store = 'mehrlander/web-tools-private';
+  window.__app.REGISTRY_REPO = store;
+  try {
+    const got = await data.readRecord(row);
+    assert.equal(got.short, '0a0b0c0d');
+    assert.equal(got._archive.source, source);
+    assert.deepEqual(asked, [store, 'mehrlander/session-histories', 'mehrlander/session-histories blob']);
+  } finally { FakeGH.prototype.req = req; delete FakeGH.prototype._blobBytes; window.__app.REGISTRY_REPO = REGISTRY; }
+});
+
 // ── Where the reader is, and one turn opened ───────────────────────────────
 // Two questions a scrolling transcript could not answer: which exchange am I
 // in, and what does the rest of this turn say. The first is arithmetic on the
@@ -1602,8 +1633,21 @@ test('the clock is the reader\'s, and names the date only across one', () => {
 });
 
 test('a turn with no instant still prints something rather than nothing', () => {
-  assert.equal(data.localClock(0, '13:51:08'), '13:51:08', 'the row\'s own string is the floor');
+  assert.equal(data.localClock(0, '13:51:08'), '13:51:08 UTC', 'the row\'s own string is the floor, and says its zone');
   assert.equal(data.localClock(0, ''), '');
+});
+
+test('the time in a turn\'s tip is the reader\'s clock, not a UTC one with nothing to say so', () => {
+  const tz = process.env.TZ, had = window.chatRender, drawn = [];
+  process.env.TZ = 'America/Phoenix';   // seven hours behind UTC all year
+  window.chatRender = { message: (m) => { drawn.push(m.ts); return window.document.createElement('div'); } };
+  try {
+    data.drawCardTurn({ role: 'user', md: 'hello', ts: '15:02:11', atMs: Date.parse('2026-08-05T15:02:11Z'), at: ['turn', 0] });
+    data.drawCardTurn({ role: 'user', md: 'hello', ts: '15:02:11', atMs: 0, at: ['turn', 0] });
+    data.drawCardTurn({ role: 'user', md: 'hello', ts: '', atMs: 0, at: ['turn', 0] });
+  } finally { window.chatRender = had; if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+  assert.match(drawn[0], /^8:02\sAM$/);
+  assert.deepEqual(drawn.slice(1), ['15:02:11 UTC', '']);
 });
 
 // ── A tap opens the session's deck, at the exchange that was tapped ────────
@@ -1928,7 +1972,7 @@ test('the launched filter shows only them or leaves them out, on every tab', asy
   const ids = () => plain(data.sessionNodes.map(n => n.kind === 'stub' ? 'stub' : n.id).sort());
   const reposRows = () => plain(data.sessionReposCfg.rows().map(r => r.id).sort());
   try {
-    assert.deepEqual(plain(data.sessionLaunchedCounts), { all: 5, launched: 3, rest: 2 });
+    assert.deepEqual(plain(data.sessionLaunchedCounts), { all: 6, launched: 3, rest: 3 }, 'the stub is a row, so it counts');
     assert.equal(data.showLaunchedChips, true);
     const allKey = data.sessionReposCfg.key();
     assert.equal(reposRows().length, 5);
@@ -1940,12 +1984,12 @@ test('the launched filter shows only them or leaves them out, on every tab', asy
     assert.notEqual(data.sessionReposCfg.key(), allKey, 'and refolds when the filter moves');
     assert.equal(data.countsClosingStates.total, 3, 'Counts follows');
     assert.equal(data.countsBranchesPerSession.reduce((n, b) => n + b.n, 0), 3);
-    assert.deepEqual(plain(data.sessionLaunchedCounts), { all: 5, launched: 3, rest: 2 },
+    assert.deepEqual(plain(data.sessionLaunchedCounts), { all: 6, launched: 3, rest: 3 },
       'its own chips count what each would leave, so they do not move under it');
 
     data.sessionLaunched = 'hide';
     assert.deepEqual(ids(), ['own00001', 'own00002', 'stub'], 'a stub stays when launched sessions are left out');
-    assert.deepEqual(plain(data.sessionRepos), [{ repo: 'web-tools', count: 2 }]);
+    assert.deepEqual(plain(data.sessionRepos), [{ repo: 'web-tools', count: 2 }, { repo: 'widget', count: 1 }]);
     assert.deepEqual(reposRows(), ['own00001', 'own00002'], 'home no longer counts the batches');
     assert.equal(data.countsClosingStates.total, 2);
 

@@ -34,15 +34,34 @@ Per repository and file, `opened` and `context` each hold one day per session,
 as days after `from`, the first record's day: the day the session first opened
 the file, or the session's day for context. `via` counts the opening sessions by
 route and `basis` the context sessions by how the record knows (`receipt` or
-`reconstructed`). Paths are POSIX throughout, since the records are, whatever
+`reconstructed`).
+
+Records are archived out of the store, so counting its records alone lowers the
+past. With `--keep REF`, the run reads its last output at that ref, and beside
+it `measure-sessions/doc-reads.json`, which holds:
+
+    sessions   what each session opened and had in context. A session still in
+               the store is recounted; one that has left keeps its last entry
+    totals     whole outputs written before `sessions` existed. Their counts
+               name no session, so a file's day takes the larger of the total
+               and the recount, never their sum
+
+A file that takes a day from a total carries `kept`, and its counts are floors:
+a session recorded after the total was written may be missing. Where a total
+cannot say how such a file's sessions opened it, `via` counts them as `unknown`.
+The output's own `kept` says how much of it rests on totals. The updated
+`measure-sessions/doc-reads.json` is written beside the output. `--restore
+COMMIT` adds the output at COMMIT to `totals` and rewrites both files from what
+they hold, reading no records; without `--repo`, a file renamed since stays
+under both names until the next run. Paths are POSIX throughout, since the records are, whatever
 platform runs this. The output is private by construction, since it is derived
 from the records, so it belongs in the store, never in a public repo; the
 Lenovo daemon refreshes it there daily (web-tools-private
 sessions/tools/doc_reads.py).
 """
 import argparse, hashlib, json, os, posixpath, re, shlex, shutil, subprocess, sys, threading, time
-from collections import defaultdict
-from datetime import date
+from collections import Counter, defaultdict
+from datetime import date, timedelta
 
 RECORD = re.compile(r'^sessions/\d{4}/\d{2}/[^/]+\.json$')
 READERS = {'cat', 'head', 'tail', 'sed', 'awk', 'less', 'more', 'nl', 'grep', 'egrep', 'rg', 'diff', 'bat'}
@@ -118,16 +137,19 @@ class Repo:
         # Newest first, as python/doc-growth.py reads it: a rename is met
         # before the commits that used the old path, so `alias` maps every
         # earlier path to the file's current one.
-        for line in git(clone, 'log', '--format=', '--name-status', '-M', branch).split('\n'):
-            parts = line.split('\t')
-            if len(parts) == 3 and parts[0].startswith('R'):
-                old, new = parts[1], parts[2]
+        fields = iter(git(clone, 'log', '--format=', '--name-status', '-z', '-M', branch).split('\0'))
+        for how in fields:
+            if not how:
+                continue
+            old = new = next(fields)
+            if how.startswith('R'):
+                new = next(fields)
                 if new.endswith('.md'):
                     self.alias[old] = self.alias.get(new, new)
                     self.ever.update((old, new))
-            elif len(parts) == 2 and parts[1].endswith('.md'):
-                self.ever.add(parts[1])
-        self.ever.update(p for p in git(clone, 'ls-tree', '-r', '--name-only', branch).split('\n')
+            elif new.endswith('.md'):
+                self.ever.add(new)
+        self.ever.update(p for p in git(clone, 'ls-tree', '-r', '-z', '--name-only', branch).split('\0')
                          if p.endswith('.md'))
         self.copies = {}
         vendored = shown(clone, branch, 'node/build/vendor-docs.mjs') or ''
@@ -373,7 +395,7 @@ def shard_reader(store, ref):
 
 
 def records(store, ref):
-    paths = [p for p in git(store, 'ls-tree', '-r', '--name-only', ref, 'sessions').split('\n')
+    paths = [p for p in git(store, 'ls-tree', '-r', '-z', '--name-only', ref, 'sessions').split('\0')
              if RECORD.match(p)]
     proc = subprocess.Popen([*GIT_PREFIX, '-C', store, 'cat-file', '--batch'],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, **_SUBPROCESS_KW)
@@ -399,58 +421,170 @@ def records(store, ref):
     shards.close()
 
 
+OUTPUT, LEDGER = 'state/doc-reads.json', 'state/measure-sessions/doc-reads.json'
+
+
+def kept_at(store, ref):
+    """The sessions and totals kept at `ref`. A store that has no
+    measure-sessions file yet has its last output as the one total."""
+    has = git(store, 'ls-tree', '-z', '--name-only', ref, '--', OUTPUT, LEDGER).split('\0')
+    if LEDGER in has:
+        return json.loads(git(store, 'show', f'{ref}:{LEDGER}'))
+    return {'sessions': {}, 'totals': [json.loads(git(store, 'show', f'{ref}:{OUTPUT}'))] if OUTPUT in has else []}
+
+
+def contribution(repos, rec, day):
+    """What one session adds: {day, opened: {repo:path: [day, route]},
+    context: {repo:path: basis}}."""
+    return {'day': day,
+            'opened': {f'{r.full}:{p}': [d, how] for (r, p), (how, d) in opened(repos, rec).items()},
+            'context': {f'{r.full}:{p}': basis for (r, p), basis in in_context(repos, rec).items()}}
+
+
+def merge_sessions(now, before, counted):
+    """(every session, how many have left the store). A session's files in a
+    repo this run does not count stay as they were."""
+    gone = {k: v for k, v in before.items() if k not in now}
+    for sid in now.keys() & before.keys():
+        for part in ('opened', 'context'):
+            for key, v in before[sid][part].items():
+                if key.split(':', 1)[0] not in counted:
+                    now[sid][part].setdefault(key, v)
+    return {**gone, **now}, len(gone)
+
+
+class Tally:
+    """One file's sessions by day: `known` by route or basis, `bare` those taken
+    from a total, whose routes `pool` holds without their days."""
+
+    def __init__(self):
+        self.known, self.bare, self.pool, self.kept = defaultdict(Counter), Counter(), Counter(), False
+
+    def days(self):
+        return Counter({d: sum(c.values()) for d, c in self.known.items()}) + self.bare
+
+    def raise_to(self, was, pool, as_of):
+        """Take the larger count of each day up to `as_of`, when the total `was`
+        is larger on any."""
+        mine = self.days()
+        if all(mine[d] >= n for d, n in was.items()):
+            return
+        for d in {d for d in mine if d <= as_of} | set(was):
+            self.known.pop(d, None)
+            self.bare[d] = max(mine[d], was[d])
+        self.pool, self.kept = Counter(pool), True
+
+    def routes(self):
+        out = sum(self.known.values(), Counter()) + self.pool
+        out['unknown'] += sum(self.bare.values()) - sum(self.pool.values())
+        return {k: n for k, n in sorted(out.items()) if n > 0}
+
+
+def output(repos, sessions, totals, gone):
+    """The data file, from each session's entry and the totals. `repos` maps
+    each repo's name to its Repo, or to None where only a total knows it."""
+    def place(full, p):
+        return full, repos[full] and repos[full].canon(p) or p
+
+    files = defaultdict(lambda: {'opened': Tally(), 'context': Tally()})
+    for each in sessions.values():
+        seen = defaultdict(dict)
+        for part in ('opened', 'context'):
+            for key, v in each[part].items():
+                full, p = key.split(':', 1)
+                if full in repos:
+                    seen[part].setdefault(place(full, p), v)
+        for key, (d, how) in seen['opened'].items():
+            files[key]['opened'].known[d][how] += 1
+        for key, basis in seen['context'].items():
+            files[key]['context'].known[each['day']][basis] += 1
+
+    # Sessions by day, and the largest total standing in for those before it.
+    by_day, base = Counter(each['day'] for each in sessions.values()), 0
+    for t in sorted(totals, key=lambda t: t['generated'], reverse=True):
+        as_of = max(t['generated'], t['to'])
+        day = lambda n: (date.fromisoformat(t['from']) + timedelta(days=n)).isoformat()
+        for full, rows in t['repos'].items():
+            if full not in repos:
+                continue
+            for p, row in rows.items():
+                for part, how in (('opened', 'via'), ('context', 'basis')):
+                    files[place(full, p)][part].raise_to(Counter(map(day, row[part])), row.get(how) or {}, as_of)
+        if base + sum(n for d, n in by_day.items() if d <= as_of) < t['sessions']:
+            base = t['sessions']
+            by_day = Counter({d: n for d, n in by_day.items() if d > as_of})
+
+    first = min([t['from'] for t in totals] + [each['day'] for each in sessions.values()])
+    last = max([t['to'] for t in totals] + [each['day'] for each in sessions.values()])
+    off = lambda c: sorted((date.fromisoformat(d) - date.fromisoformat(first)).days for d in c.elements())
+    out, held = {full: {} for full in repos}, 0
+    for (full, p), f in sorted(files.items()):
+        row = {part: off(f[part].days()) for part in ('opened', 'context')}
+        if not any(row.values()):
+            continue
+        for part, how in (('opened', 'via'), ('context', 'basis')):
+            if row[part]:
+                row[how] = f[part].routes()
+        if f['opened'].kept or f['context'].kept:
+            row['kept'] = True
+            held += 1
+        out[full][p] = row
+    doc = {'generated': time.strftime('%Y-%m-%d'), 'from': first, 'to': last,
+           'sessions': base + sum(by_day.values()), 'repos': out}
+    if held or base or gone:
+        doc['kept'] = {'sessions_off_main': gone, 'files': held, 'sessions_exact': not base,
+                       'as_of': sorted({t['generated'] for t in totals}) if held or base else []}
+    return doc
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('store', help='a checkout of the session store')
     ap.add_argument('--ref', default='HEAD', help='the store ref to read records at')
-    ap.add_argument('--repo', action='append', required=True, metavar='OWNER/NAME=CLONE')
+    ap.add_argument('--repo', action='append', default=[], metavar='OWNER/NAME=CLONE')
     ap.add_argument('--branch', default='main', help='the branch each clone is read at')
     ap.add_argument('-o', '--out', required=True)
+    ap.add_argument('--keep', metavar='REF', help='the store ref holding the last output, whose past this run keeps')
+    ap.add_argument('--restore', metavar='COMMIT', help='with --keep, bring back the past of the output at COMMIT')
     a = ap.parse_args()
+    if a.restore and not a.keep:
+        ap.error('--restore needs --keep')
+    if not a.repo and not a.restore:
+        ap.error('--repo is required')
     repos = [Repo(full, clone, a.branch) for full, clone in (x.split('=', 1) for x in a.repo)]
 
-    opens = defaultdict(dict)        # (repo, path) -> {session: (channel, day)}
-    ctx = defaultdict(dict)          # (repo, path) -> {session: day}
-    days, n = [], 0
-    for rec in records(a.store, a.ref):
-        sid = rec.get('session_id') or rec.get('short')
-        day = rec.get('day') or (rec.get('started') or '')[:10]
-        if not sid or not day:
-            continue
-        n += 1
-        days.append(day)
-        for key, hit in opened(repos, rec).items():
-            opens[key].setdefault(sid, hit)
-        for key, basis in in_context(repos, rec).items():
-            ctx[key].setdefault(sid, (day, basis))
-
-    first = min(days)
-    off = lambda d: (date.fromisoformat(d) - date.fromisoformat(first)).days
-    out = {r.full: {} for r in repos}
-    for key in sorted(set(opens) | set(ctx), key=lambda k: (k[0].full, k[1])):
-        r, p = key
-        row = {'opened': sorted(off(d) for _, d in opens[key].values()),
-               'context': sorted(off(d) for d, _ in ctx[key].values())}
-        via, basis = defaultdict(int), defaultdict(int)
-        for how, _ in opens[key].values():
-            via[how] += 1
-        for _, b in ctx[key].values():
-            basis[b] += 1
-        if via:
-            row['via'] = dict(sorted(via.items()))
-        if basis:
-            row['basis'] = dict(sorted(basis.items()))
-        out[r.full][p] = row
-    doc = {'generated': time.strftime('%Y-%m-%d'), 'from': first, 'to': max(days),
-           'sessions': n, 'repos': out}
+    past = kept_at(a.store, a.keep) if a.keep else {'sessions': {}, 'totals': []}
+    if a.restore:
+        old = json.loads(git(a.store, 'show', f'{a.restore}:{OUTPUT}'))
+        past['totals'] = [old] + [t for t in past['totals'] if t != old]
+        sessions, gone = past['sessions'], 0
+        names = list(dict.fromkeys([*(r for t in past['totals'] for r in t['repos']), *(r.full for r in repos)]))
+    else:
+        now = {}
+        for rec in records(a.store, a.ref):
+            sid = rec.get('session_id') or rec.get('short')
+            day = rec.get('day') or (rec.get('started') or '')[:10]
+            if sid and day and sid not in now:
+                now[sid] = contribution(repos, rec, day)
+        if not now:
+            sys.exit(f'no session records at {a.ref} in {a.store}, so nothing is written')
+        sessions, gone = merge_sessions(now, past['sessions'], {r.full for r in repos})
+        names = [r.full for r in repos]
+    doc = output({r: next((x for x in repos if x.full == r), None) for r in names}, sessions, past['totals'], gone)
     with open(a.out, 'w') as f:
         json.dump(doc, f, separators=(',', ':'))
         f.write('\n')
-    for r in repos:
-        rows = out[r.full]
-        print(f'{r.full}: {sum(1 for v in rows.values() if v["opened"])} files opened, '
+    if a.keep:
+        beside = os.path.join(os.path.dirname(os.path.abspath(a.out)), 'measure-sessions', 'doc-reads.json')
+        os.makedirs(os.path.dirname(beside), exist_ok=True)
+        with open(beside, 'w') as f:
+            json.dump({'generated': doc['generated'], 'totals': past['totals'],
+                       'sessions': {k: sessions[k] for k in sorted(sessions)}}, f, separators=(',', ':'))
+            f.write('\n')
+    for full, rows in doc['repos'].items():
+        print(f'{full}: {sum(1 for v in rows.values() if v["opened"])} files opened, '
               f'{sum(1 for v in rows.values() if v["context"])} in context')
-    print(f'{a.out}: {n} sessions, {first}..{max(days)}')
+    print(f"{a.out}: {doc['sessions']} sessions, {doc['from']}..{doc['to']}")
 
 
 if __name__ == '__main__':

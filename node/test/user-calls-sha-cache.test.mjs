@@ -13,6 +13,7 @@ import path from 'node:path';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 
 const { window } = makeWindow();
+window.GH = {};
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/user-calls.js'), 'utf8'))(window, window.document);
 const U = window.UserCalls;
 
@@ -59,6 +60,7 @@ test('a blob that fails to fetch drops its call, is not stored, and is asked for
   const T = tree({ 'c1.json': 's1', 'c9.json': 'missing' });
   const out = await U.fromTree(T, { text: remote(BLOBS).text, store });
   assert.deepEqual(out.map((c) => c.id), ['c1']);
+  assert.deepEqual(out.unread, [{ id: 'c9', error: '404 missing' }], 'and is named beside the list');
   assert.ok(!store.map.has('missing'));
   const r = remote(BLOBS);
   await U.fromTree(T, { text: r.text, store });
@@ -79,4 +81,30 @@ test('two files with one sha are fetched once', async () => {
   const out = await U.fromTree(tree({ 'c1.json': 's1', 'copy.json': 's1' }), { text: r.text, store: U.memStore() });
   assert.deepEqual(r.asked, ['s1']);
   assert.equal(out.length, 2);
+});
+
+// Taken as no answer, an answers file that did not read would put a question
+// back to the owner that they have already answered.
+test('a call whose answers cannot be read is neither open nor answered: it is named as unread', async () => {
+  const T = tree({ 'c1.json': 's1', 'c2.json': 's2', 'c2.answers.jsonl': 'a9' });
+  const refused = await U.fromTree(T, { text: remote(BLOBS).text, store: U.memStore() });
+  assert.deepEqual(refused.map((c) => [c.id, c.open]), [['c1', true]]);
+  assert.deepEqual(refused.unread, [{ id: 'c2', error: '404 a9' }]);
+  const torn = await U.fromTree(T, { text: remote({ ...BLOBS, a9: '{"answer": "ye' }).text, store: U.memStore() });
+  assert.deepEqual(torn.unread, [{ id: 'c2', error: 'the answers file is not JSON' }]);
+  const empty = await U.fromTree(T, { text: remote({ ...BLOBS, a9: '\n' }).text, store: U.memStore() });
+  assert.deepEqual(empty.map((c) => [c.id, c.open]), [['c2', true], ['c1', true]], 'an empty file is no answer yet');
+});
+
+test('one call asked for by id: a missing answers file is no answer, and a refused one is a failure', async () => {
+  let answers = () => { throw Object.assign(new Error('404'), { status: 404 }); };
+  window.GH = class {
+    static FRESH = { cache: 'no-store' };
+    async get(p) { return { text: p.endsWith('.answers.jsonl') ? answers() : BLOBS.s1 }; }
+  };
+  assert.equal((await U.get('c1', { fresh: true })).open, true);
+  answers = () => { throw Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); };
+  await assert.rejects(() => U.get('c1', { fresh: true }), /rate limit/);
+  answers = () => BLOBS.a2;
+  assert.equal((await U.get('c1', { fresh: true })).open, false);
 });
