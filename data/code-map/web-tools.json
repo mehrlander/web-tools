@@ -1795,15 +1795,15 @@
    "layer": "component",
    "family": "alpineComponents/map-harness",
    "lines": 1200,
-   "bytes": 84000,
+   "bytes": 95000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 75000,
+     "raw": 84000,
      "gz": 19000
     },
     "lib": {
-     "raw": 75000,
+     "raw": 84000,
      "gz": 19000
     }
    },
@@ -1864,11 +1864,11 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 25000,
+     "raw": 28000,
      "gz": 6000
     },
     "lib": {
-     "raw": 25000,
+     "raw": 28000,
      "gz": 6000
     }
    },
@@ -2083,7 +2083,7 @@
    "family": "alpineComponents/map-showing",
    "lines": 400,
    "bytes": 27000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 24000,
@@ -8799,7 +8799,7 @@
    "family": "scripts:skills/hooks",
    "lines": 330,
    "bytes": 15000,
-   "tests": 3,
+   "tests": 4,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -8871,7 +8871,7 @@
    "family": "scripts:skills/hooks",
    "lines": 300,
    "bytes": 12000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -12743,6 +12743,11 @@
   },
   {
    "from": "lib/alpineComponents/map-showing.js",
+   "to": "lib/alpineComponents/fab.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map-showing.js",
    "to": "lib/kits/drag-splitter.js",
    "kind": "loads"
   },
@@ -13354,6 +13359,11 @@
   {
    "from": "lib/alpineComponents/repos-view.js",
    "to": "lib/gh-store.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/repos-view.js",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {

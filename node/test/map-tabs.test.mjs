@@ -283,7 +283,7 @@ test('Distribution is a searchable delivery crosswalk, not a second artifact inv
   assert.match(section, /x-for="sec in setSections"/,
     'delivery-mode groups come from the component rather than duplicated markup');
   assert.match(section, /kindLabel\(it\)/,
-    'each cross-kind row says whether it is a skill, document, directory, or standalone tool');
+    'each cross-kind row says whether it is a skill, document, directory, or script');
   assert.match(section, /openSetOwner\(it\)/,
     'a row can cross-reference the owning Skills, Docs, or Automation inventory');
 });
