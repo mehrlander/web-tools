@@ -45909,8 +45909,9 @@ function registerMapHarness() {\n\
                                     <li class=\"flex gap-2 min-w-0 break-inside-avoid mb-1.5 @max-2xl:whitespace-nowrap\">\n\
                                       <span class=\"w-5 shrink-0 text-right tabular-nums text-base-content/50\" x-text=\"r.order\"></span>\n\
                                       <span class=\"min-w-0\">\n\
-                                        <span class=\"font-medium\" :data-title-tip=\"r.kind + ' rule; ' + (r.sources.length ? 'runs when ' + r.sources.join(', ') + ' changes' : 'runs on every commit') + '; runs ' + r.command + (r.outputs.length ? '; writes ' + r.outputs.join(', ') : '')\" x-text=\"r.rule\"></span>\n\
+                                        <span class=\"font-medium\" :data-title-tip=\"r.kind + ' rule; ' + (r.written === 'main' ? 'runs on main after each push' : r.sources.length ? 'runs when ' + r.sources.join(', ') + ' changes' : 'runs on every commit') + '; runs ' + r.command + (r.outputs.length ? '; writes ' + r.outputs.join(', ') : '')\" x-text=\"r.rule\"></span>\n\
                                         <span x-show=\"r.kind === 'check'\" class=\"badge badge-xs badge-ghost\" data-title-tip=\"prints a warning and writes nothing\">check</span>\n\
+                                        <span x-show=\"r.written === 'main'\" class=\"badge badge-xs badge-ghost\" data-title-tip=\"refresh-derived.yml writes it on main; a commit runs it only when it changes the script itself\">main only</span>\n\
                                         <span x-show=\"r.repair === 'no'\" class=\"badge badge-xs badge-warning badge-outline\" data-title-tip=\"npm run artifacts:refresh skips this rule, so the repair on main does not run it\">not in repair</span>\n\
                                         <span class=\"text-base-content/60\" x-text=\"' · ' + r.description\"></span>\n\
                                       </span>\n\
@@ -55726,11 +55727,12 @@ function registerMapTests() {\n\
         return this.readOnce('testsReg', 'tests', 'Test registry', async gh => {\n\
           const [raw, rawAuthored, vocab] = await Promise.all([gh.get(TESTS_MANIFEST).then(r => r.text), gh.get(TESTS_AUTHORED).then(r => r.text),\n\
             gh.get(PROPS_VOCAB).then(r => window.Csv.rows(r.text)).catch(e => { this.noteOf(e, 'The kinds show without their meanings'); return []; })]);\n\
-          const purpose = new Map(window.Csv.rows(rawAuthored).map(a => [a.path, a]));\n\
-          const tests = window.Csv.rows(raw).map(t => ({\n\
+          const derived = new Map(window.Csv.rows(raw).map(t => [t.path, t]));\n\
+\n\
+ \n\
+ \n\
+          const tests = window.Csv.rows(rawAuthored).map(a => ({ test_count: '', method: '', runner: '', ...derived.get(a.path), ...a })).map(t => ({\n\
             ...t,\n\
-            kind: purpose.get(t.path)?.kind || '',\n\
-            protects: purpose.get(t.path)?.protects || '',\n\
  \n\
             test_count: t.test_count === '' ? null : +t.test_count,\n\
             boot_smoke: t.test_count === '' ? null : window.Csv.list(t.boot_smoke).map(Number),\n\
@@ -152946,7 +152948,7 @@ window.FabTraffic = {\n\
     }\n\
     for (const r of rules || []) {\n\
       if (r.kind !== 'check' && list(r.outputs).some(o => matches(o, path))) {\n\
-        return { why: 'Written by the commit hook (' + r.rule + ': ' + r.command + ')', rule: r };\n\
+        return { why: 'Written ' + (r.written === 'main' ? 'on main' : 'by the commit hook') + ' (' + r.rule + ': ' + r.command + ')', rule: r };\n\
       }\n\
     }\n\
     return null;\n\
@@ -153601,7 +153603,8 @@ window.FabTraffic = {\n\
     const sha = out.res.commit.sha, sha7 = sha.slice(0, 7);\n\
     const ref = out.branch || addr.ref;\n\
     const isDefault = !out.branch && (meta ? meta.default_branch === addr.ref : /^(main|master)$/.test(addr.ref));\n\
-    const touched = rulesFor(addr.path, rules);\n\
+\n\
+    const touched = rulesFor(addr.path, rules).filter(r => isDefault || r.written !== 'main');\n\
     const outputs = outputsOf(touched).filter(p => p !== addr.path);\n\
     const repairs = isDefault && touched.some(r => r.repair === 'yes');\n\
 \n\
@@ -156467,8 +156470,8 @@ window.FabTraffic = {\n\
 ",
   "lib/kits/page-reach.js": "\n\
  \n\
- \n\
- \n\
+\n\
+\n\
 \n\
 \n\
  \n\
@@ -162789,7 +162792,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -167675,7 +167677,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
 \n\

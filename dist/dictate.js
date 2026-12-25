@@ -24691,7 +24691,7 @@ if (boot) {\n\
     }\n\
     for (const r of rules || []) {\n\
       if (r.kind !== 'check' && list(r.outputs).some(o => matches(o, path))) {\n\
-        return { why: 'Written by the commit hook (' + r.rule + ': ' + r.command + ')', rule: r };\n\
+        return { why: 'Written ' + (r.written === 'main' ? 'on main' : 'by the commit hook') + ' (' + r.rule + ': ' + r.command + ')', rule: r };\n\
       }\n\
     }\n\
     return null;\n\
@@ -25346,7 +25346,8 @@ if (boot) {\n\
     const sha = out.res.commit.sha, sha7 = sha.slice(0, 7);\n\
     const ref = out.branch || addr.ref;\n\
     const isDefault = !out.branch && (meta ? meta.default_branch === addr.ref : /^(main|master)$/.test(addr.ref));\n\
-    const touched = rulesFor(addr.path, rules);\n\
+    // A main-only file (docs/commit-rules.csv, `written`) is not the branch's to regenerate.\n\
+    const touched = rulesFor(addr.path, rules).filter(r => isDefault || r.written !== 'main');\n\
     const outputs = outputsOf(touched).filter(p => p !== addr.path);\n\
     const repairs = isDefault && touched.some(r => r.repair === 'yes');\n\
 \n\
