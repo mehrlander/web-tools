@@ -10,52 +10,20 @@
 // that a message from a URL never becomes markup, and that a fragment is read
 // the same way whether a page declared the walkthrough or the link carried it.
 
-import test, { afterEach } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { TextEncoder, TextDecoder } from 'node:util';
-import path from 'node:path';
-import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
+import { withBase64 } from './bootstrap.mjs';
+import { lookPage, KIT, card, said, loaded, wait } from './look-realm.mjs';
 
-const KIT = readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8');
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
-
-// One realm per test, since the kit holds a single run per page. jsdom has no
-// layout, so getClientRects answers empty for everything; here an element
-// shows unless it or an ancestor carries `hidden`, which is the only hiding
-// these fixtures use. jsdom also has no Web Animations and no scrolling, and
-// the kit calls both unguarded, as a browser would answer them.
-// A running marker re-places itself every frame, and jsdom's frames keep the
-// process alive, so every realm is stopped and closed after its test.
-const open = [];
-afterEach(() => { for (const w of open.splice(0)) { try { w.Look?.stop(); } catch {} w.close(); } });
-
-function realm(body, hash = '', at = 'https://localhost/test/', { gh = true, before } = {}) {
-  const { window } = makeWindow({
-    html: `<!doctype html><html><head></head><body>${body}</body></html>`,
-    url: at + (hash ? '#' + hash : ''),
-  });
-  window.Element.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
-  window.Element.prototype.animate = function () { return { cancel() {} }; };
-  window.scrollTo = () => {};
-  // Nor pseudo-elements, which the kit reads to tell whether the page already
-  // draws Phosphor. Answered as "no icon font", which is what a bare page
-  // gets, so the kit adds Phosphor's stylesheets.
-  const style = window.getComputedStyle.bind(window);
-  window.getComputedStyle = (el) => style(el);
-  window.TextEncoder = TextEncoder;
-  window.TextDecoder = TextDecoder;
-  // The steps ride as base64url through gh-api.js's GH, which every page boots.
-  if (gh) window.GH = withBase64({});
-  if (before) before(window);
-  new window.Function(KIT)();
-  open.push(window);
-  return window;
-}
-
-const card = (w) => w.document.querySelector('[data-look="dock"]');
-const said = (w) => card(w)?.querySelector('[data-say]')?.textContent;
-const loaded = (w) => new Promise(r => w.document.readyState === 'complete' ? r() : w.addEventListener('load', () => r()));
+// Pseudo-elements read as "no icon font", which is what a bare page gets, so
+// the kit adds Phosphor's stylesheets. jsdom has none and says so on each read.
+const realm = (body, hash = '', at, { gh = true, before } = {}) => lookPage(body, { hash, at, kit: false, before(w) {
+  const style = w.getComputedStyle.bind(w);
+  w.getComputedStyle = (el) => style(el);
+  if (gh) w.GH = withBase64({});
+  before?.(w);
+  new w.Function(KIT)();
+} });
 
 test('a link that says something lands, and the message stays text', async () => {
   // The message arrives from a URL. Set as HTML, `say=<img onerror=…>` would
@@ -764,11 +732,15 @@ test('a missing target after a tap that was done names the target, not the tap',
   assert.match(said(w), /^This step didn't work: the walkthrough couldn't find the gone\.$/);
 });
 
-test('the mark is a fixed highlighter yellow, not the theme\'s warning colour', () => {
+test('the mark is a fixed highlighter yellow, not the theme\'s warning colour', async () => {
   // daisyUI's light theme makes --color-warning an amber, which tinted to 30%
   // read as peach on the app (2026-10-16).
-  assert.match(KIT, /const WARN = '#[0-9a-f]{6}';/);
-  assert.match(KIT, /color-mix\(in oklab, #[0-9a-f]{6} \$\{pct\}%, transparent\)/);
+  const w = realm('<p data-at="a">a</p>');
+  w.Look.start([{ at: 'a', say: 'here' }]);
+  await wait(30);
+  const { border, backgroundColor } = w.document.querySelector('[data-look="halo"]').style;
+  assert.equal(border, '3px solid rgb(250, 204, 21)');
+  assert.equal(backgroundColor, 'color-mix(in oklab, rgb(253, 224, 71) 30%, transparent)');
 });
 
 test('Escape takes the marker down', async () => {
@@ -1202,10 +1174,13 @@ test('the layer clips nothing, and a mark at the right edge stays inside the pag
   // A zero-height layer that clipped sideways drew nothing on an iPhone: the
   // tint and the step's number were gone and only the fixed dock showed. With
   // no clip, the page's width is kept by clamping each mark to it instead.
-  const w = realm('<button data-at="edge">Edge</button>');
+  // The hand is 30 px wide and its label brings it to 90.
+  const w = realm('<button data-at="edge">Edge</button>', '', undefined, { before(w) {
+    Object.defineProperty(w.HTMLElement.prototype, 'offsetWidth', { get() { return this.dataset.look === 'pointer' ? 90 : 30; } });
+  } });
   const vw = w.innerWidth;
   w.document.querySelector('[data-at="edge"]').getBoundingClientRect =
-    () => ({ top: 100, bottom: 130, left: vw - 60, right: vw, width: 60, height: 30 });
+    () => ({ top: 100, bottom: 130, left: vw - 5, right: vw, width: 5, height: 30 });
   w.Look.start([{ at: 'edge', tap: true, say: 'here' }, { at: 'edge', say: 'again' }]);
   await wait(60);
   const q = (k) => w.document.querySelector(`[data-look="${k}"]`);
@@ -1214,7 +1189,8 @@ test('the layer clips nothing, and a mark at the right edge stays inside the pag
   const right = (el) => parseFloat(el.style.left) + parseFloat(el.style.width || el.offsetWidth || 0);
   assert.ok(right(q('halo')) <= vw, `halo ends at ${right(q('halo'))}, inside ${vw}`);
   assert.ok(parseFloat(q('num').style.left) + 24 <= vw, 'the number too');
-  assert.ok(parseFloat(q('pointer').style.left) >= 0, 'and the hand');
+  assert.equal(parseFloat(q('pointer').style.left), vw - 90, 'and the hand');
+  assert.equal(q('pointer').style.flexDirection, 'row-reverse', 'its label on the left, where there is room');
 });
 
 test('skipping a do step passes over what its tap would have made, and so does Back', async () => {
@@ -1976,9 +1952,7 @@ test('the look for a missed target ends after a minute, and says so once', async
   const lines = lookLines(w);
   w.Look.start([{ at: 'nowhere', say: 'unused' }], { wait: 60, search: 0 });
   await wait(150);
-  const now = w.Date.now;
-  w.Date.now = () => now() + 61_000;
-  await wait(1000);
+  await wait(62_000);
   assert.equal(lines.filter(l => /stopped looking/.test(l)).length, 1, lines.join('\n'));
   w.document.querySelector('main').innerHTML = '<p data-at="nowhere">here</p>';
   await wait(400);

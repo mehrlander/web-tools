@@ -6,29 +6,15 @@
 // so the suite needs no network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, symlinkSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
+import { join } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
 
 const GATE = join(repoRoot, 'skills/hooks/merge-gate.py');
-const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't',
-              GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null' };
 const DOC = 'docs/guide.md';
 const BRANCH = 'claude/feature';
-
-function git(cwd, ...args) {
-  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: ENV });
-  if (r.status) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
-  return r.stdout;
-}
-function put(root, files) {
-  for (const [p, body] of Object.entries(files)) {
-    mkdirSync(join(root, dirname(p)), { recursive: true });
-    writeFileSync(join(root, p), body);
-  }
-}
 
 // A fake gh: `gh api <endpoint>` prints the JSON stored for that endpoint
 // (query string dropped; a page past the first is empty), or fails.
@@ -45,33 +31,15 @@ print(json.dumps([] if "page=" in query and "page=1" not in query.split("&") els
 /** `files`: [{filename, status, sha?}]; `messages`: the PR's commit messages;
  *  `releases`: doc-release records in the store. */
 function sandbox({ files = [{ filename: DOC, status: 'modified' }], messages = ['edit'], releases = [], gh = true } = {}) {
-  const box = mkdtempSync(join(tmpdir(), 'merge-gate-'));
-  const origin = join(box, 'o', 'r.git');
-  const work = join(box, 'work');
-  mkdirSync(origin, { recursive: true });
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  git(box, 'clone', '-q', origin, work);
-  git(work, 'checkout', '-q', '-b', 'main');
-  put(work, { 'README.md': 'x\n', [DOC]: 'x\n', 'src/a.js': 'x\n' });
-  git(work, 'add', '-A');
-  git(work, 'commit', '-qm', 'seed');
-  git(work, 'push', '-q', 'origin', 'main');
-  git(work, 'fetch', '-q', 'origin');
-  const sorigin = join(box, 's', 'store.git');
-  const store = join(box, 'store');
-  mkdirSync(sorigin, { recursive: true });
-  git(sorigin, 'init', '-q', '--bare', '-b', 'main');
-  git(box, 'clone', '-q', sorigin, store);
-  git(store, 'checkout', '-q', '-b', 'main');
-  put(store, { '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls', 'doc-releases': 'doc-releases' }),
-               'doc-releases/.keep': '' });
-  for (const r of releases) put(store, { [`doc-releases/${r.id}.json`]: JSON.stringify(r) });
-  git(store, 'add', '-A');
-  git(store, 'commit', '-qm', 'releases');
-  git(store, 'push', '-q', 'origin', 'main');
-  git(store, 'fetch', '-q', 'origin');
+  const box = scratch('merge-gate-');
+  const work = scratchRepo({ origin: true, at: join(box, 'o', 'r'), files: { 'README.md': 'x\n', [DOC]: 'x\n', 'src/a.js': 'x\n' } }).dir;
+  scratchRepo({ origin: true, at: join(box, 'o', 'store'), files: {
+    '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls', 'doc-releases': 'doc-releases' }), 'doc-releases/.keep': '',
+    ...Object.fromEntries(releases.map(r => [`doc-releases/${r.id}.json`, JSON.stringify(r)])) } });
+  // The gate's whole PATH, so with no fake gh in it the case has none at all.
   const bin = join(box, 'bin');
   mkdirSync(bin);
+  for (const tool of ['python3', 'git']) symlinkSync(execFileSync('which', [tool], { encoding: 'utf8' }).trim(), join(bin, tool));
   if (gh) {
     writeFileSync(join(bin, 'gh'), FAKE_GH);
     chmodSync(join(bin, 'gh'), 0o755);
@@ -81,8 +49,7 @@ function sandbox({ files = [{ filename: DOC, status: 'modified' }], messages = [
     'repos/o/r/pulls/5/files': files.map(f => ({ sha: f.filename, ...f })),
     'repos/o/r/pulls/5/commits': messages.map(message => ({ commit: { message } })),
   }));
-  const env = { ...ENV, CLAUDE_PROJECT_DIR: work, FAKE_GH: join(box, 'gh.json'),
-                PATH: gh ? `${bin}:${process.env.PATH}` : '/usr/bin:/bin' };
+  const env = { ...GIT_ENV, CLAUDE_PROJECT_DIR: work, FAKE_GH: join(box, 'gh.json'), PATH: bin };
   const run = payload => {
     const r = spawnSync('python3', [GATE, '--hook'], { cwd: work, encoding: 'utf8', env, input: JSON.stringify(payload) });
     return { status: r.status, out: r.stdout, err: r.stderr,
