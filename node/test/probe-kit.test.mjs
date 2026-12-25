@@ -62,6 +62,15 @@ test('silent unless the address asks for it, and a no-op shape when silent', () 
   assert.equal(boot({ search: '?probe=off' }).Probe.on, false);
 });
 
+test('the picture leads with what the page had loaded and the note that names it', () => {
+  const w = boot({ search: '?probe=1' });
+  const shown = () => { w.Probe.log('tap', 'now'); return w.document.getElementById('wt-probe').textContent.replace(/\s+/g, ' '); };
+  assert.match(shown(), /snapshot \(no note\)/);
+  w.Probe.memo('after the back gesture');
+  assert.match(shown(), /snapshot after the back gesture/);
+  assert.match(shown(), /chain \d+ loads? in this tap/);
+});
+
 test('a caller can arm it with no address, and take it off again whole', () => {
   // The fab's launcher menu is the caller this exists for: a reader already
   // looking at the fault instruments it without retyping the URL on a phone.

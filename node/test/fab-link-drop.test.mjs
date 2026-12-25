@@ -449,6 +449,17 @@ test('off the app, a link drag over the page or a same-origin frame lights the l
   } finally { frame.remove(); host.remove(); await tick(2); }
 });
 
+test('a drag off the app fetches the link reader once, and not when it is there', async () => {
+  const { host, c } = await mountOff(), was = window.gh, reader = window.LinkRoute, asked = [];
+  delete window.LinkRoute;
+  window.gh = { ...was, load: async (p) => { asked.push(p); window.LinkRoute = {}; } };
+  const drag = async () => { doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a')); await tick(5); c._recvEnd(); await tick(2); };
+  try {
+    await drag(); await drag();
+    assert.deepEqual(asked, ['kits/link-route.js']);
+  } finally { window.gh = was; window.LinkRoute = reader; host.remove(); await tick(2); }
+});
+
 test('off the app, a drop on an ear is taken by the launcher; in the app it stands aside', async () => {
   const { host, c } = await mountOff();
   const went = [];

@@ -6,7 +6,7 @@
 
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until, mount } from './bootstrap.mjs';
+import { makeWindow, runLib, startAlpine, tick, until, mount } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 await startAlpine(window, [
@@ -229,6 +229,39 @@ test('the scan leaves sessions and ahead/behind to the ref menu, and one compare
     assert.equal(row().div.ahead, 2);
     assert.deepEqual(asked.compare, ['claude/x'], 'one compare for the pair');
   } finally { window.GH = prev; d.refMenu = false; }
+});
+
+test('the ref menu marks which copy of a document is live and which is held, and folds the rest', async () => {
+  const { host, d } = await mountFab();
+  const prev = window.GH, NAMES = ['main', 'claude/held', 'claude/old'];
+  window.GH = class {
+    constructor(o) { this.repo = o.repo; }
+    async get() { throw Object.assign(new Error('404'), { status: 404 }); }
+    async branches() { return []; }
+    async branchesForPath() { return { defaultBranch: 'main', defaultOid: 'o0', branches: NAMES.map((name, i) => ({ name, fileOid: 'o' + i, date: iso(i), sha: 's' + i })) }; }
+    async pulls() { return []; }
+    async branchesDatedSessions() { return { sessions: {} }; }
+    async compare() { return { ahead_by: 0, behind_by: 0, files: [] }; }
+    async req() { return []; }
+  };
+  runLib(window, 'lib/kits/doc-copies.js');
+  window.DocReleases = { list: async () => [{ id: 'h1', open: true, status: 'held', file: 'o/r@claude/held:docs/guide.md' }] };
+  try {
+    window.sessionStorage.clear();
+    d.path = 'docs/guide.md';
+    await d.loadPageBranches(true);
+    await until(() => d.docCtx, 'which copy is held');
+    d.open = true; d.activeTab = 'render';
+    (await until(() => host.querySelector('[data-ref-toggle]'), 'the branch menu\'s button')).click();
+    const menu = () => [...host.querySelectorAll('span')].filter((s) => ['live', 'in review'].includes(s.textContent) && s.style.display !== 'none').map((s) => [s.textContent, s.parentElement.querySelector('.truncate').textContent]);
+    await until(() => menu().length === 2, 'the marks');
+    assert.deepEqual(menu(), [['live', 'main'], ['in review', 'claude/held']]);
+    const names = () => [...host.querySelectorAll('.truncate')].map((s) => s.textContent).filter((t) => NAMES.includes(t));
+    const fold = host.querySelector('[data-unsanctioned-toggle]');
+    assert.ok(!names().includes('claude/old'));
+    fold.click();
+    await until(() => names().includes('claude/old'), 'the copy no review holds, on asking');
+  } finally { window.GH = prev; delete window.DocReleases; d.refMenu = false; d.open = false; }
 });
 
 test('opened on Branches, the panel holds the other subjects\' read until the reader moves on', async () => {
