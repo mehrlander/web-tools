@@ -355,7 +355,7 @@ for (const [k, by] of listed) {
 // fund balance's standalone page), and a page no commit holds is no address.
 const walk = (repo, dir) => {
   let out = [];
-  try { out = execFileSync('git', ['-C', checkout(repo), 'ls-files', '--', dir]).toString().split('\n'); }
+  try { out = execFileSync('git', ['-C', checkout(repo), 'ls-files', '-z', '--', dir]).toString().split('\0'); }
   catch { return []; }
   return out.filter(p => p.endsWith('.html') && !/node_modules|thumbs|renditions|source-docs|\/data\/source/.test(p));
 };

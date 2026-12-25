@@ -2102,6 +2102,35 @@ window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
  \n\
 \n\
  \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+window.markdownHtml = (src, o = {}) => {\n\
+  const marked = o.marked || window.marked, purify = o.DOMPurify || window.DOMPurify\n\
+  const tokens = Array.isArray(src)\n\
+  if (!marked?.parse || !purify?.sanitize) {\n\
+    const text = window.esc(tokens ? src.map(t => t.raw).join('') : src)\n\
+    return o.inline ? text : '<pre class=\"whitespace-pre-wrap\">' + text + '</pre>'\n\
+  }\n\
+  const text = tokens ? '' : String(src ?? '')\n\
+  const html = tokens ? marked.parser(src) : o.inline ? marked.parseInline(text) : marked.parse(text)\n\
+  return purify.sanitize(html, o.config || {})\n\
+}\n\
+window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
+\n\
+ \n\
+\n\
+ \n\
  \n\
 \n\
 \n\
@@ -2967,7 +2996,7 @@ window.copy.legacy = copyLegacy\n\
     const [owner, name] = (this.repo || '').split('/');\n\
     const out = [];\n\
     const sessions = {};\n\
-    let cursor = null, ordered = false, lastData = null;\n\
+    let cursor = null, ordered = false, lastData = null, more = false;\n\
     while (out.length < max) {\n\
       const page = await this.orderedRefs(\n\
         QUERIES.branchesDatedSessions,\n\
@@ -2982,7 +3011,8 @@ window.copy.legacy = copyLegacy\n\
         const s = lineSession(n.target);\n\
         if (s) sessions[n.name] = s;\n\
       }\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
+      more = !!refs.pageInfo?.hasNextPage;\n\
+      if (!more) break;\n\
       cursor = refs.pageInfo.endCursor;\n\
     }\n\
     const branches = out\n\
@@ -2996,7 +3026,7 @@ window.copy.legacy = copyLegacy\n\
  \n\
 \n\
  \n\
-    const res = { branches, sessions, ordered, capped: out.length >= max };\n\
+    const res = { branches, sessions, ordered, capped: more };\n\
     try {\n\
       if (typeof window !== 'undefined') {\n\
         const duration = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);\n\
@@ -4610,10 +4640,10 @@ window.copy.legacy = copyLegacy\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
   function markdownHtml(text) {\n\
     if (!window.DOMPurify) throw new Error('DOMPurify is not loaded');\n\
-    return window.DOMPurify.sanitize(window.marked.parse(text));\n\
+    return window.markdownHtml(text);\n\
   }\n\
 \n\
 \n\
@@ -7260,6 +7290,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const read = () => clamp(Number(o.value ? o.value() : 50) || 0, minOf(), maxOf());\n\
 \n\
     handle.classList.add('drag-splitter', LEGACY, vert ? 'is-col' : 'is-row');\n\
+\n\
+\n\
+    const was = ['role', 'tabindex', 'aria-orientation', 'aria-label', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax']\n\
+      .map((name) => [name, handle.getAttribute(name)]);\n\
     handle.setAttribute('role', 'separator');\n\
     handle.setAttribute('aria-orientation', vert ? 'vertical' : 'horizontal');\n\
     if (!handle.hasAttribute('tabindex')) handle.setAttribute('tabindex', '0');\n\
@@ -7367,6 +7401,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         handle.removeEventListener('touchstart', swallow);\n\
         handle.removeEventListener('touchmove', swallow);\n\
         readout.remove();\n\
+        for (const [name, v] of was) v == null ? handle.removeAttribute(name) : handle.setAttribute(name, v);\n\
         handle.classList.remove('drag-splitter', LEGACY, 'is-col', 'is-row', 'is-dragging');\n\
       },\n\
     };\n\
@@ -9552,13 +9587,16 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
  \n\
 \n\
  \n\
 \n\
  \n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -9567,28 +9605,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -9596,7 +9612,31 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
 \n\
+\n\
  \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
 \n\
 \n\
  \n\
@@ -9662,7 +9702,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         : esc(name.title))\n\
       + `</h2>`\n\
       + (n > 1 ? `<div class=\"flex flex-none items-center\">${arrow(-1, 'ph-caret-left', `Previous ${noun}`)}`\n\
-        + `<span class=\"px-1 font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\">${i + 1}/${n}</span>`\n\
+        + `<span class=\"px-1 font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\">${(name.count ? name.count.i : i) + 1}/${name.count ? name.count.n : n}</span>`\n\
         + `${arrow(1, 'ph-caret-right', `Next ${noun}`)}</div>` : '')\n\
       + door;\n\
   }\n\
@@ -9750,7 +9790,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const paint = () => {\n\
       const n = cards.length, c = cards[at];\n\
       let name = n && o.name ? o.name(c.id, c.sub) : null;\n\
-      if (name && c.n > 1 && (name.pill == null || name.pill === '')) name = { ...name, pill: tabOf(c).label };\n\
+      if (name && !name.count && c.n > 1 && (name.pill == null || name.pill === '')) name = { ...name, pill: tabOf(c).label };\n\
       headEl.innerHTML = o.head ? o.head({ i: at, n, tight, id: c && c.id, sub: c && c.sub })\n\
         : head(name, at, n, noun, { deck: !!o.deck, tight, slim: !!o.slim });\n\
 \n\
@@ -10070,7 +10110,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         const t = focusable(el) ? el : list;\n\
         if (focusable(t) && t.focus) t.focus({ preventScroll: true });\n\
       };\n\
-      const subAt = (e, r) => { const t = e.target.closest && e.target.closest('[data-ls-sub]'); return t && r.contains(t) ? t.getAttribute('data-ls-sub') : undefined; };\n\
+      const subAt = (e, r) => { const t = e.target.closest && e.target.closest('[data-ls-sub]'); return t && r.contains(t) ? t.getAttribute('data-ls-sub') : o.rowSub ? o.rowSub(r.getAttribute('data-' + key)) : undefined; };\n\
       const onClick = e => {\n\
         if (e.defaultPrevented) return;\n\
         const r = rowOf(e);\n\

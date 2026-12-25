@@ -31,6 +31,17 @@ test('a sheet name with a space is encoded, and read back whole', () => {
   assert.deepEqual(R.parse(s), { ...file, sheet: 'Fee Detail', address: 'B2', r1: 2, r2: 2, c1: 1, c2: 1 });
 });
 
+test('a path with a space, a # or a % is encoded, read back whole, and its notes are found', () => {
+  for (const p of ['forms/Fee Schedule.xlsx', 'forms/fee #2.xlsx', 'forms/50%.xlsx', 'forms/a%20b.xlsx']) {
+    const s = R.subject({ repo: file.repo, path: p, sheet: 'Sheet1', address: 'B2' });
+    assert.ok(N.isLocator(s), s);
+    assert.equal(R.parse(s).path, p);
+    const note = N.make({ about: s, text: 'x', author: 'me' });
+    assert.equal(R.onFile([note], file.repo, p).length, 1);
+    assert.equal(R.onFile([note], file.repo, 'forms/other.xlsx').length, 0);
+  }
+});
+
 test('a range is read back with its corners in order, columns from 0', () => {
   const p = R.parse('me/books:forms/fee.xlsx#Sheet1!AA10:B3');
   assert.deepEqual([p.r1, p.r2, p.c1, p.c2], [3, 10, 1, 26]);

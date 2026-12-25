@@ -157,6 +157,7 @@ export function loadKit(name, { window: w = {}, imports = KIT_IMPORTS, console: 
   if (!w.RepoAddress && file !== ADDRESS_KIT) new Function('window', readFileSync(ADDRESS_KIT, 'utf8'))(w);
   if (!w.DocKinds && file !== DOC_KINDS_KIT) new Function('window', readFileSync(DOC_KINDS_KIT, 'utf8'))(w);
   if (file !== TRAFFIC_KIT) withTraffic(w);
+  withMarkdown(w);
   withBase64(w.GH ??= {});
   w.__kitReturn = new Function('window', 'console', src)(w, cons);
   return w;
@@ -170,6 +171,20 @@ const TRAFFIC_KIT = path.join(repoRoot, 'lib', 'kits', 'traffic.js');
 // loadKit call it; a test that builds its own bare window calls it on that.
 export function withTraffic(w) {
   if (!w.Traffic) new Function('window', readFileSync(TRAFFIC_KIT, 'utf8'))(w);
+  return w;
+}
+
+// window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,
+// which every page has before its first kit. Only that name is given: a test
+// that needs another of the bundle's helpers runs the bundle. The bundle runs
+// on a stand-in that reads through to `w`, so marked and DOMPurify are the
+// ones `w` has at call time.
+const VANILLA = path.join(repoRoot, 'lib', 'vanilla-bundle.js');
+export function withMarkdown(w) {
+  if (w.markdownHtml) return w;
+  const own = Object.create(w, { __vanilla_bundle_loaded: { value: false, writable: true } });
+  new Function('window', 'document', readFileSync(VANILLA, 'utf8'))(own, w.document);
+  w.markdownHtml = own.markdownHtml;
   return w;
 }
 
@@ -296,7 +311,7 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
     }
   }
 
-  withTraffic(window);
+  withMarkdown(withTraffic(window));
   return { dom, window, setMedia, problems };
 }
 
