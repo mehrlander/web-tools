@@ -42233,8 +42233,9 @@ else document.addEventListener('alpine:init', registerMapComments);\n\
 function registerMapComponents() {\n\
   Alpine.data('mapComponents', function () {\n\
     const {\n\
-      COMPONENTS_MANIFEST, esc, mapPillStrip, mapChip, mapChipOn, mapChipOff,\n\
+      COMPONENTS_MANIFEST, esc, mapPillStrip, mapChip, mapChipOn, mapChipOff, memo,\n\
     } = window.MapUi;\n\
+    const ofKind = memo(), rowsOf = memo();\n\
 \n\
     const COMPONENTS_BUILDER = 'node/build/components-index.mjs';\n\
     const CODE_LAYERS = 'docs/code-layers.md';\n\
@@ -42412,8 +42413,8 @@ function registerMapComponents() {\n\
         return this.COMPONENT_KINDS.map(d => ({ ...d, n: rows.filter(d.hit).length }));\n\
       },\n\
       get componentOfKind(){\n\
-        const k = this.COMPONENT_KINDS.find(x => x.key === this.componentKind);\n\
-        return (this.componentsReg || []).filter(c => !k || k.hit(c));\n\
+        const all = this.componentsReg, key = this.componentKind;\n\
+        return ofKind([all, key], () => { const k = this.COMPONENT_KINDS.find(x => x.key === key); return (all || []).filter(c => !k || k.hit(c)); });\n\
       },\n\
 \n\
 \n\
@@ -42430,8 +42431,8 @@ function registerMapComponents() {\n\
         return defs.map(d => ({ ...d, n: rows.filter(d.hit).length })).filter(d => d.n);\n\
       },\n\
       get componentRows(){\n\
-        const d = this.componentFilterCounts.find(x => x.key === this.componentFilter);\n\
-        return this.componentOfKind.filter(c => !d || d.hit(c));\n\
+        const rows = this.componentOfKind, key = this.componentFilter;\n\
+        return rowsOf([rows, key], () => { const d = key && this.componentFilterCounts.find(x => x.key === key); return rows.filter(c => !d || d.hit(c)); });\n\
       },\n\
       get componentMaxLines(){ return Math.max(1, ...(this.componentsReg || []).map(c => c.lines)); },\n\
  \n\
@@ -48083,8 +48084,9 @@ else document.addEventListener('alpine:init', registerMapOverview);\n\
 function registerMapPeeves() {\n\
   Alpine.data('mapPeeves', function () {\n\
     const {\n\
-      useRef, tally, treeOpener, mapToolbar, PEEVES_LIST, segBars,\n\
+      useRef, tally, treeOpener, mapToolbar, PEEVES_LIST, segBars, memo,\n\
     } = window.MapUi;\n\
+    const rowsOf = memo();\n\
 \n\
     const PEEVES_SOURCE = 'lists/peeves.json';\n\
     const PEEVES_EVIDENCE = 'sessions/peeves/evidence.csv';\n\
@@ -48190,10 +48192,13 @@ function registerMapPeeves() {\n\
         return [...new Set(this.peeveSources(p).map(r => r.owner).filter(Boolean))].join('; ');\n\
       },\n\
       get peeveRows(){\n\
-        const hit = window.hasWords(this.peeveQ);\n\
-        return (this.peevesReg || []).filter(p => !p.merged_into && p.status === 'active'\n\
-          && this.peeveSources(p).some(r => hit(r.id, r.name, r.area, r.peeve, r.look_for, r.owner)))\n\
-          .sort((a, b) => this.peeveAreas.indexOf(a.area) - this.peeveAreas.indexOf(b.area) || b.n - a.n || a.name.localeCompare(b.name));\n\
+        const all = this.peevesReg, q = this.peeveQ;\n\
+        return rowsOf([all, q], () => {\n\
+          const hit = window.hasWords(q), areas = this.peeveAreas;\n\
+          return (all || []).filter(p => !p.merged_into && p.status === 'active'\n\
+            && this.peeveSources(p).some(r => hit(r.id, r.name, r.area, r.peeve, r.look_for, r.owner)))\n\
+            .sort((a, b) => areas.indexOf(a.area) - areas.indexOf(b.area) || b.n - a.n || a.name.localeCompare(b.name));\n\
+        });\n\
       },\n\
 \n\
  \n\
@@ -51733,8 +51738,9 @@ function registerMapSkills() {\n\
     const {\n\
       useRef, SET_MANIFEST, AGENTS_MANIFEST, SKILLS_MANIFEST, SKILL_ARCHIVE, esc, renderDoc, tally,\n\
       mapPillStrip, treeOpener, mapToolbar, PAGES_CATALOG, mapChip, mapChipOn, mapChipOff, mapChipNone,\n\
-      squareRows, swatch, weekOf, weekRange, weekParts, weekLabel,\n\
+      squareRows, swatch, weekOf, weekRange, weekParts, weekLabel, memo,\n\
     } = window.MapUi;\n\
+    const rowsOf = memo(), itemsOf = memo();\n\
 \n\
 \n\
  \n\
@@ -52376,7 +52382,12 @@ function registerMapSkills() {\n\
         const m = String(r.upstream || '').match(/^([\\w.-]+\\/[\\w.-]+):(.+)$/);\n\
         return m ? (window.SourcePeek?.addr(m[1], r.pinned || '', m[2] + '/SKILL.md') || null) : null;\n\
       },\n\
+\n\
+\n\
       get skillRowsAll(){\n\
+        return rowsOf([this.manifest, this.harnessRoles, this.agentRoles, this.skillsReg, this.estateSkills, this.upstreams, this.propsReg], () => this.skillsNow());\n\
+      },\n\
+      skillsNow(){\n\
         const rows = this.yoursAll.map(r => ({\n\
           set: 'yours', key: 'yours:' + r.name, name: r.name, group: r.group || '',\n\
           summary: this.skillRole(r), peek: this.peek('skills/' + r.name + '/SKILL.md'),\n\
@@ -52525,6 +52536,9 @@ function registerMapSkills() {\n\
               row?.click(); row?.closest('[data-harness-root]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } });\n\
       },\n\
       get skillItems(){\n\
+        return itemsOf([this.skillRowsAll, this.skillSet, this.skillGroup, this.skillQ, this.skillUses, this.docReadsSessions, this.skillExtras, this.propsReg], () => this.skillItemsNow());\n\
+      },\n\
+      skillItemsNow(){\n\
         const out = [];\n\
         for (const sec of this.skillSections) {\n\
           out.push({ id: 'g:' + sec.key, label: sec.label, n: sec.rows.length, gloss: sec.gloss });\n\
@@ -54301,7 +54315,7 @@ function registerMapTests() {\n\
       testRowLit(list){\n\
         const path = this.testTip?.kind === 'file' ? this.testTip.file.path : '';\n\
         list.querySelector('[data-test-count][aria-expanded=\"true\"]')?.setAttribute('aria-expanded', 'false');\n\
-        if (path) list.querySelector(`[data-test-count=\"${CSS.escape(path)}\"]`)?.setAttribute('aria-expanded', 'true');\n\
+        if (path) [...list.querySelectorAll('[data-test-count]')].find(b => b.dataset.testCount === path)?.setAttribute('aria-expanded', 'true');\n\
       },\n\
       testTitle(t){ return t.path.replace('node/test/', '').replace(/\\.(test\\.)?mjs$/, ''); },\n\
  \n\
@@ -55315,7 +55329,8 @@ else document.addEventListener('alpine:init', registerMapTools);\n\
 \n\
 function registerMapTypes() {\n\
   Alpine.data('mapTypes', function () {\n\
-    const { mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff } = window.MapUi;\n\
+    const { mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff, memo } = window.MapUi;\n\
+    const hitsOf = memo(), tallyOf = memo();\n\
 \n\
     const KINDS = 'docs/document-kinds.csv', TYPES = 'docs/document-types.csv', VOCAB = 'docs/vocabularies.csv';\n\
 \n\
@@ -55559,12 +55574,18 @@ function registerMapTypes() {\n\
       get dtPicked(){\n\
         return this.dtAt ? this.dtTypesOf(this.dtAt) : this.dtTree.flatMap(z => z.kinds.flatMap(k => k.types.map(t => t.type)));\n\
       },\n\
+\n\
       dtHits(type){\n\
-        const docs = this.placed?.types[type]?.docs || [], hit = window.hasWords(this.dtQ);\n\
-        return docs.filter(d => hit(d.text));\n\
+        const types = this.placed?.types, q = this.dtQ;\n\
+        return hitsOf([types, q], () => {\n\
+          const hit = window.hasWords(q);\n\
+          return Object.fromEntries(Object.entries(types || {}).map(([t, b]) => [t, b.docs.filter(d => hit(d.text))]));\n\
+        })[type] || [];\n\
       },\n\
  \n\
-      get dtTally(){\n\
+\n\
+      get dtTally(){ return tallyOf([this.placed, this.dtQ], () => this.dtCounted()); },\n\
+      dtCounted(){\n\
         const out = {};\n\
         for (const type of Object.keys(this.placed?.types || {})) {\n\
           const at = out[type] = { live: 0, old: 0, repo: {} };\n\
@@ -55657,8 +55678,9 @@ function registerMapUnits() {\n\
     const {\n\
       useRef, SUBJECTS, esc, sheetMarked, inlineMd, tally, UI_CODES, UI_UNITS, UI_CODED, UI_PARTS, UI_DIMS,\n\
       UI_INSTANCES, UI_CODEBOOK, UI_PRIVATE, UI_THUMBS, UI_THUMBS_PRIVATE, selRef, mapPillStrip,\n\
-      mapStickGroup, mapToolbar, mapChip, mapChipOn, mapChipOff, mapChipNone, sk, openDetail, closeDetail,\n\
+      mapStickGroup, mapToolbar, mapChip, mapChipOn, mapChipOff, mapChipNone, sk, openDetail, closeDetail, memo,\n\
     } = window.MapUi;\n\
+    const patRowsOf = memo();\n\
 \n\
 \n\
 \n\
@@ -56575,8 +56597,11 @@ function registerMapUnits() {\n\
           && (!gallery || this.patMatch(u))).length;\n\
       },\n\
       get patRows(){\n\
-        const d = this.patScopes.find(x => x.key === this.patScope);\n\
-        return (this.patReg?.rows || []).filter(u => (!d || d.hit(u)) && (!this.patOnly.hand || u.hand_evidence));\n\
+        const reg = this.patReg, scope = this.patScope, { hand } = this.patOnly;\n\
+        return patRowsOf([reg, scope, hand], () => {\n\
+          const d = this.patScopes.find(x => x.key === scope);\n\
+          return (reg?.rows || []).filter(u => (!d || d.hit(u)) && (!hand || u.hand_evidence));\n\
+        });\n\
       },\n\
  \n\
 \n\
