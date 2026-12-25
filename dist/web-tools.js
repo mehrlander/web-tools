@@ -72038,7 +72038,7 @@ document.addEventListener('alpine:init', function () {\n\
                       x-text=\"dlg.repo + '/.web-tools.json'\"></span>\n\
                 <span x-show=\"!dlg.sha && !dlg.readErr\" data-config-new class=\"badge badge-ghost badge-xs shrink-0\">new</span>\n\
                 <div class=\"grow\"></div>\n\
-                <a href=\"${window.RepoAddress.github.blob('mehrlander/web-tools', 'main', 'docs/manifest.md')}\" target=\"_blank\" rel=\"noopener\"\n\
+                <a :href=\"window.RepoAddress.github.blob('mehrlander/web-tools', 'main', 'docs/manifest.md')\" target=\"_blank\" rel=\"noopener\"\n\
                    class=\"text-base-content/40 hover:text-primary transition-colors shrink-0\"\n\
                    data-title-tip=\"Config format &amp; fields\"><i class=\"ph ph-info text-base leading-none\"></i></a>\n\
               </div>\n\
