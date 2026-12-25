@@ -11689,18 +11689,25 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
-    const agePill = (item, keys, what, fresh, action, tip) => `\n\
+\n\
+\n\
+\n\
+\n\
+    const agePill = (item, keys, what, fresh, action, tip, door) => `\n\
       <button @click=\"${action || `window.__app?.goState('${item}')`}\"\n\
               class=\"flex items-center gap-1.5 text-base px-2 py-1 rounded-lg transition-colors\n\
                      hover:text-primary hover:bg-base-200\"\n\
               :class=\"pillRead(${keys}).failed && !pillRead(${keys}).checking ? 'bg-warning/10 text-base-content/70' : 'text-base-content/50'\"\n\
               :data-title-tip=\"'${what}: ' + pillTip(${keys}, '${tip || 'tap for its State row: what builds it, what it costs, and Refresh'}')\n\
-                      + (${fresh || 0} ? '. ' + ${fresh || 0} + ' row(s) re-read since, from a file card opened on them' : '')\">\n\
-        <i class=\"ph text-base\" :class=\"pillRead(${keys}).checking ? 'ph-circle-notch animate-spin'\n\
+                      + (${fresh || 0} ? '. ' + ${fresh || 0} + ' row(s) re-read since, from a file card opened on them' : '')${door ? ` + (branchReach.any ? '. ' + branchReachNote : '')\"\n\
+              :aria-label=\"pillText(${keys}) + (branchReach.any ? ', ' + branchReachNote : '') + '. Open State'\"` : '\"'}>${door ? `\n\
+        <span x-show=\"branchReach.unscanned\" class=\"tabular-nums pr-1\" data-at=\"branch-unscanned\" x-text=\"branchReach.unscanned + ' unscanned'\"></span>` : ''}\n\
+        <i class=\"ph text-base\"${door ? ` x-show=\"pillRead(${keys}).checking || pillRead(${keys}).failed\"` : ''} :class=\"pillRead(${keys}).checking ? 'ph-circle-notch animate-spin'\n\
                                       : pillRead(${keys}).failed ? 'ph-warning text-warning'\n\
                                       : '${action ? 'ph-arrow-clockwise' : 'ph-stack-simple'}'\"></i>\n\
         <span x-text=\"pillText(${keys})\"></span>\n\
-        <span x-show=\"${fresh || 0}\" class=\"w-1.5 h-1.5 rounded-full bg-success/60 shrink-0\"></span>\n\
+        <span x-show=\"${fresh || 0}\" class=\"w-1.5 h-1.5 rounded-full bg-success/60 shrink-0\"></span>${door ? `\n\
+        <i class=\"ph ph-arrow-right text-base\"></i>` : ''}\n\
       </button>`;\n\
 \n\
  \n\
@@ -11784,8 +11791,10 @@ document.addEventListener('alpine:init', function() {\n\
                             :aria-label=\"'Repo menu: ' + row.repo\"\n\
                             class=\"cursor-pointer flex items-center gap-1.5 shrink-0 font-mono text-base text-base-content/50 hover:text-primary transition-colors\">\n\
                       <span class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(row.repo)\"></span>\n\
-                      <span x-text=\"repoShort(row.repo)\"></span></button>\n\
-                    <span class=\"text-base-content/30 shrink-0\">/</span>\n\
+\n\
+\n\
+                      <span class=\"max-sm:hidden\" x-text=\"repoShort(row.repo)\"></span></button>\n\
+                    <span class=\"max-sm:hidden text-base-content/30 shrink-0\">/</span>\n\
 \n\
 \n\
 \n\
@@ -11888,7 +11897,7 @@ document.addEventListener('alpine:init', function() {\n\
                      class=\"${opts.panel ? 'break-words' : 'truncate'} mt-0.5\"\n\
                      :class=\"branchLine(row)?.pr\n\
                                ? 'text-base text-base-content/60'\n\
-                               : 'font-mono text-sm text-base-content/40'\"\n\
+                               : 'font-mono text-sm text-base-content/60'\"\n\
                      :data-title-tip=\"branchLineTitle(row)\"\n\
                      x-text=\"branchLine(row)?.text\"></p>\n\
 \n\
@@ -12072,6 +12081,10 @@ ${opts.nested ? '' : `\n\
                         <i class=\"ph ph-files text-lg opacity-60\"></i>\n\
                         <span x-show=\"fileParts(row)?.lead\" x-text=\"fileParts(row)?.lead\"\n\
                               class=\"hover:underline underline-offset-2\"></span>\n\
+\n\
+\n\
+                        <span x-show=\"!fileParts(row)\" class=\"text-base-content/40\"\n\
+                              data-title-tip=\"The crawl has not counted these files\">?</span>\n\
                       </button>\n\
                       <template x-if=\"fileParts(row)?.added\">\n\
                         <button @click.stop=\"openRowCard(row, 'added', $event)\"\n\
@@ -14371,7 +14384,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-            <div x-show=\"authed\" class=\"flex items-center gap-2 mb-2\">\n\
+            <div x-show=\"authed\" class=\"flex items-center gap-2 mb-2 max-sm:flex-wrap\">\n\
 \n\
 \n\
 \n\
@@ -14388,15 +14401,24 @@ ${opts.nested ? '' : `\n\
                     <i class=\"ph text-lg\" :class=\"v.icon\"></i><span class=\"hidden sm:inline\" x-text=\"v.label\"></span></button>\n\
                 </template>\n\
               </div>\n\
-              <div x-show=\"!activityLoading\" data-slot=\"frame:count-chips\"\n\
-                   class=\"flex items-center gap-1.5 min-w-0 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
-                <template x-for=\"s in branchScopes\" :key=\"s.key\">\n\
-                  <button @click=\"branchScope = s.key\" :data-title-tip=\"s.note\"\n\
-                          class=\"${estatePill} transition-colors\"\n\
-                          :class=\"branchScope === s.key ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
-                    <i class=\"ph text-base\" :class=\"s.icon\"></i>\n\
-                    <span x-text=\"s.label\"></span>\n\
-                    <span class=\"font-mono opacity-60\" x-text=\"s.count\"></span></button>\n\
+\n\
+\n\
+              <div x-show=\"!activityLoading\" data-slot=\"frame:count-chips\" data-at=\"branch-scopes\"\n\
+                   class=\"flex items-center gap-1.5 min-w-0 -mx-1 px-1 pb-0.5 overflow-x-auto max-sm:order-last max-sm:w-full\">\n\
+                <template x-for=\"g in branchScopeGroups\" :key=\"g.key\">\n\
+\n\
+\n\
+                  <span class=\"shrink-0 flex items-center gap-1.5 rounded-full\" :class=\"g.lead ? 'bg-base-200/50 pl-2.5' : ''\" role=\"group\" :aria-label=\"g.lead || null\">\n\
+                    <span x-show=\"g.lead\" class=\"text-sm text-base-content/60\" x-text=\"g.lead\"></span>\n\
+                    <template x-for=\"s in g.scopes\" :key=\"s.key\">\n\
+                      <button @click=\"branchScope = s.key\" :data-title-tip=\"s.note\"\n\
+                              class=\"${estatePill} transition-colors\"\n\
+                              :class=\"branchScope === s.key ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                        <i class=\"ph text-base\" :class=\"s.icon\"></i>\n\
+                        <span x-text=\"s.label\"></span>\n\
+                        <span class=\"font-mono opacity-60\" x-text=\"s.count ?? '…'\"></span></button>\n\
+                    </template>\n\
+                  </span>\n\
                 </template>\n\
               </div>\n\
 \n\
@@ -14405,7 +14427,7 @@ ${opts.nested ? '' : `\n\
 \n\
               <div class=\"ml-auto shrink-0 flex items-center gap-2\">\n\
                 ${crawlLine('activity', 'activityBusy')}\n\
-                ${agePill('activity', \"['activity']\", 'Branches', 'freshCount')}\n\
+                ${agePill('activity', \"['activity']\", 'Branches', 'freshCount', '', '', true)}\n\
               </div>\n\
             </div>\n\
 \n\
@@ -14414,34 +14436,24 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-            <p x-show=\"authed && !activityLoading && branchReach.any\"\n\
-               class=\"text-sm text-base-content/40 mb-2\"\n\
-               :data-title-tip=\"'A branch with no row is not a branch with no content: it is one this crawl has not reached. The budget derives ' + (window.__app?.ACTIVITY_SCAN_CAP || 30) + ' verdicts per repo per pass, never-scanned branches first, so coverage grows until this line goes quiet.'\"\n\
-               x-text=\"'Not covered here: ' + branchReachNote + '.'\"></p>\n\
 \n\
 \n\
 \n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && branchScope === 'active'\" data-slot=\"frame:filter-switch\"\n\
+            <div x-show=\"authed && branchScope === 'active'\" data-slot=\"frame:filter-switch\" data-at=\"branch-window\"\n\
                  class=\"flex items-center gap-1.5 mb-2 text-sm\">\n\
-              <span class=\"text-base-content/40 shrink-0\">within</span>\n\
+              <span class=\"text-base-content/50 shrink-0 sm:w-16\">within</span>\n\
               <div class=\"flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\
                 <template x-for=\"d in [1/24, 1, 3, 7]\" :key=\"d\">\n\
                   <button @click=\"setBranchWindow(d)\"\n\
                           class=\"px-2 py-0.5 rounded-md font-medium transition-colors\"\n\
                           :class=\"branchWindow === d ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"\n\
-                          x-text=\"windowLabel(d)\"></button>\n\
+                          ><span x-text=\"windowLabel(d)\"></span>\n\
+                    <span class=\"font-mono opacity-60\" x-text=\"windowCount(d)\"></span></button>\n\
                 </template>\n\
               </div>\n\
-              <span class=\"text-base-content/40 font-mono\" x-text=\"windowCoverage\"></span>\n\
             </div>\n\
 \n\
 \n\
@@ -14457,10 +14469,11 @@ ${opts.nested ? '' : `\n\
 \n\
             <div x-show=\"authed && !activityLoading && openAssistants.length > 1\" data-slot=\"frame:count-chips\"\n\
                  class=\"flex items-center gap-1.5 mb-2 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
+              <span class=\"shrink-0 text-sm text-base-content/50 sm:w-16\">assistant</span>\n\
               <button @click=\"openAssistantFilter = ''\"\n\
                       class=\"${estatePill} transition-colors\"\n\
                       :class=\"!activeAssistantFilter ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
-                All<span class=\"font-mono opacity-60\" x-text=\"openBranches.length\"></span></button>\n\
+                All</button>\n\
               <template x-for=\"a in openAssistants\" :key=\"a.key\">\n\
                 <button @click=\"openAssistantFilter = (activeAssistantFilter === a.key ? '' : a.key)\" :data-title-tip=\"a.label\"\n\
                         class=\"${estatePill} transition-colors\"\n\
@@ -14472,10 +14485,11 @@ ${opts.nested ? '' : `\n\
             </div>\n\
             <div x-show=\"authed && !activityLoading && openRepos.length > 1\" data-slot=\"frame:count-chips\"\n\
                  class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
+              <span class=\"shrink-0 text-sm text-base-content/50 sm:w-16\">repo</span>\n\
               <button @click=\"openRepoFilter = ''\"\n\
                       class=\"${estatePill} transition-colors\"\n\
                       :class=\"!activeRepoFilter ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
-                All<span class=\"font-mono opacity-60\" x-text=\"openBranches.length\"></span></button>\n\
+                All</button>\n\
               <template x-for=\"r in openRepos\" :key=\"r.repo\">\n\
                 <button @click=\"openRepoFilter = (activeRepoFilter === r.repo ? '' : r.repo)\" :data-title-tip=\"r.repo\"\n\
                         class=\"${estatePill} transition-colors\"\n\
@@ -14566,7 +14580,9 @@ ${opts.nested ? '' : `\n\
                          :class=\"branchAccent(r)\" :data-title-tip=\"r.repo + ' / ' + r.name\">\n\
                       <div class=\"flex items-center gap-1.5 min-w-0\">\n\
                         <span class=\"font-mono text-sm font-semibold truncate\" x-text=\"branchShort(r.name)\"></span>\n\
-                        <span x-show=\"r.pr?.number\" class=\"ml-auto flex-none font-mono text-xs text-base-content/60\" x-text=\"'#' + r.pr?.number\"></span>\n\
+                        <span x-show=\"rowPR(r)\" class=\"ml-auto flex-none flex items-center gap-1 font-mono text-xs text-base-content/60\">\n\
+                          <i x-show=\"branchLineMark(r)\" class=\"ph\" :class=\"branchLineMark(r) ? branchLineMark(r).icon + ' ' + branchLineMark(r).cls : ''\"></i>\n\
+                          <span x-text=\"'#' + rowPR(r)?.number\"></span></span>\n\
                       </div>\n\
                       <div class=\"flex items-center gap-1 min-w-0 font-mono text-xs text-base-content/50\">\n\
                         <span class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(r.repo)\"></span>\n\
@@ -15723,6 +15739,7 @@ ${opts.nested ? '' : `\n\
 \n\
       noteItems: [],\n\
       noteLoading: false,\n\
+      notesRead: false,\n\
       noteErr: '',\n\
 \n\
 \n\
@@ -20440,56 +20457,34 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
  \n\
  \n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
       BRANCH_SCOPES: [\n\
- \n\
 \n\
  \n\
         { key: 'active', label: 'Recent', icon: 'ph-pulse',\n\
-          note: 'Committed inside the window below. Date-only, never scanned, so judge nothing from it yet.' },\n\
-        { key: 'open', label: 'Open', icon: 'ph-git-pull-request',\n\
+          note: 'Committed inside the window below, whatever became of it.' },\n\
+ \n\
+ \n\
+ \n\
+        { key: 'open', label: 'In flight', icon: 'ph-circle-half',\n\
           note: 'Work in flight at ANY age: an open PR, or content the scan found nowhere on the default branch. The window does not narrow this, since an open PR from three months ago is still open work.' },\n\
-        { key: 'stranded', label: 'Stranded', icon: 'ph-warning-circle',\n\
+        { key: 'stranded', label: 'Stranded', icon: 'ph-warning-circle', lead: 'older',\n\
           note: 'Older branches holding content that exists nowhere on the default branch.' },\n\
-        { key: 'landed', label: 'Landed', icon: 'ph-check-circle',\n\
+        { key: 'landed', label: 'Landed', icon: 'ph-check-circle', lead: 'older',\n\
           note: 'Older branches whose content is on the default branch. Likely history, and the set a cleanup pass deletes.' },\n\
  \n\
-\n\
  \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
         { key: 'abandoned', label: 'Abandoned', icon: 'ph-x-circle',\n\
           note: 'Branches whose pull request was closed without merging: work that was decided against, still sitting in the branch list.' },\n\
  \n\
  \n\
- \n\
 \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-        { key: 'unrecorded', label: 'Unrecorded', icon: 'ph-clock-counter-clockwise',\n\
+        { key: 'unrecorded', label: 'No session record', icon: 'ph-clock-counter-clockwise',\n\
           note: 'No session record stands behind these. The Sessions pane can name them and cannot describe them, so this row is the only account of what they are.' },\n\
-\n\
-\n\
         { key: 'found', label: 'Findings', icon: 'ph-plant',\n\
           note: 'Branches an open tending finding concerns, by the branch or the pull request it heads. Each row says what was found; the Tending view is where it is read and handled.' },\n\
         { key: 'all', label: 'All', icon: 'ph-list-bullets',\n\
@@ -20525,12 +20520,10 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
       windowLabel(d){ return d < 1 ? Math.round(d * 24) + 'h' : d + 'd'; },\n\
+ \n\
 \n\
- \n\
- \n\
-      get windowCoverage(){\n\
-        const all = this.allBranchRows.filter(r => r.group === 'active');\n\
-        return all.filter(r => this.inWindow(r)).length + ' of ' + all.length;\n\
+      windowCount(d){\n\
+        return this.queriedBranchRows.filter(r => r.group === 'active' && this.daysOf(r) <= d).length;\n\
       },\n\
  \n\
 \n\
@@ -20618,13 +20611,14 @@ ${opts.nested ? '' : `\n\
 \n\
           if (sc.listCapped && sc.listOrdered === false) byName.push(this.repoShort(repo));\n\
         }\n\
-        for (const r of this.allBranchRows) if (r.state === 'unscanned') unscanned++;\n\
+        for (const r of this.allBranchRows) if (!r.group) unscanned++;\n\
         return { pending, horizon, unscanned, byName,\n\
-                 any: !!(pending || horizon || byName.length) };\n\
+                 any: !!(unscanned || pending || horizon || byName.length) };\n\
       },\n\
       get branchReachNote(){\n\
         const r = this.branchReach;\n\
         const parts = [];\n\
+        if (r.unscanned) parts.push(r.unscanned + ' without a verdict');\n\
         if (r.pending) parts.push(r.pending + ' waiting on the next crawl');\n\
         if (r.horizon) parts.push(r.horizon + ' past the stored horizon');\n\
         if (r.byName.length) parts.push('and in ' + r.byName.join(', ')\n\
@@ -20651,7 +20645,21 @@ ${opts.nested ? '' : `\n\
       },\n\
       get branchScopes(){\n\
         const all = this.queriedBranchRows, reach = this.sessionReach;\n\
-        return this.BRANCH_SCOPES.map(s => ({ ...s, count: all.filter(r => this.inScope(r, s.key, reach)).length }));\n\
+ \n\
+ \n\
+        const owed = { unrecorded: !this.sessionRows_.length,\n\
+                       found: !this.notesRead && !this.noteItems.length };\n\
+        return this.BRANCH_SCOPES.map(s => ({ ...s,\n\
+          count: owed[s.key] ? null : all.filter(r => this.inScope(r, s.key, reach)).length }));\n\
+      },\n\
+      get branchScopeGroups(){\n\
+        const out = [];\n\
+        for (const s of this.branchScopes) {\n\
+          const last = out.at(-1);\n\
+          if (s.lead && last?.lead === s.lead) last.scopes.push(s);\n\
+          else out.push({ key: s.key, lead: s.lead || '', scopes: [s] });\n\
+        }\n\
+        return out;\n\
       },\n\
       get scopeMeta(){ return this.BRANCH_SCOPES.find(s => s.key === this.branchScope) || this.BRANCH_SCOPES[0]; },\n\
 \n\
@@ -21723,16 +21731,18 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
               days: b.first && b.date\n\
-                ? Math.max(0, Math.round((Date.parse(b.date) - Date.parse(b.first)) / 864e5)) : 0,\n\
+                ? Math.max(0, Math.round((Date.parse(b.date) - Date.parse(b.first)) / 864e5)) : null,\n\
               pr: pr?.number || 0,\n\
-              prState: pr ? (pr.draft ? 'draft' : (pr.state || 'open')) : '',\n\
-              ahead: b.ahead ?? 0,\n\
-              behind: b.behind ?? 0,\n\
-              adds: st2.additions || 0,\n\
-              dels: st2.deletions || 0,\n\
-              files: st2.n || b.nFiles || 0,\n\
+              prState: this.PR_WORD[this.branchState(b)] || '',\n\
+\n\
+\n\
+              ahead: b.ahead ?? null,\n\
+              behind: b.behind ?? null,\n\
+              adds: st2.additions ?? null,\n\
+              dels: st2.deletions ?? null,\n\
+              files: st2.n ?? b.nFiles ?? null,\n\
               sessions: (b.sessions || []).length,\n\
-              subject: b.subject || '',\n\
+              subject: this.branchLine(b)?.text || '',\n\
             };\n\
           });\n\
         }\n\
@@ -21856,6 +21866,11 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
  \n\
+ \n\
+      PR_WORD: { ready: 'open', draft: 'draft', merged: 'merged', closed: 'closed', nopr: 'no PR', unknown: 'PR ?' },\n\
+\n\
+\n\
+      UNREAD_CELL: '<span class=\"text-base-content/40\" role=\"img\" aria-label=\"Not read yet\">?</span>',\n\
       STUB_CELL: '<span class=\"text-base-content/30\" data-title-tip=\"No record: nothing to count\">–</span>',\n\
       NUM_FILTER: { headerFilter: 'number', headerFilterPlaceholder: '≥',\n\
                     headerFilterFunc: (term, value) => !String(term ?? '').trim()\n\
@@ -21868,6 +21883,7 @@ ${opts.nested ? '' : `\n\
           formatter: (c) => c.getRow().getData()._row?.light\n\
             ? '<span class=\"text-base-content/40\" data-title-tip=\"Session details unavailable\">?</span>'\n\
             : c.getRow().getData().stub && c.getValue() == null ? this.STUB_CELL\n\
+            : G === 'branch' && c.getValue() == null ? this.UNREAD_CELL\n\
             : extra?.formatter ? extra.formatter(c)\n\
               : '<span class=\"tabular-nums\">' + this.shortNum(c.getValue()) + '</span>',\n\
         });\n\
@@ -21905,47 +21921,64 @@ ${opts.nested ? '' : `\n\
         });\n\
 \n\
         if (G === 'branch') {\n\
+          const narrow = (window.innerWidth || 1280) < 640;\n\
           return [\n\
+\n\
+ \n\
+\n\
             { title: 'Repo', field: 'repo', width: 72, headerFilter: 'list',\n\
               headerFilterParams: { valuesLookup: true, clearable: true },\n\
-              formatter: (c) => this.repoIconCell(c.getValue(), c.getRow().getData()), dflt: true },\n\
-            { ...text('Branch', 'name', 180),\n\
-              formatter: (c) => '<span class=\"block truncate font-mono\">' + window.esc(c.getValue() || '') + '</span>',\n\
+              formatter: (c) => '<span class=\"inline-flex\" role=\"img\" aria-label=\"' + window.esc(c.getValue()) + '\" data-title-tip=\"' + window.esc(c.getValue()) + '\">'\n\
+                + this.repoMarkHtml(c.getValue(), { pending: 'glyph' }) + '</span>', dflt: true },\n\
+            { ...text('Branch', 'name', narrow ? 130 : 180), ...(narrow ? { maxWidth: 140 } : {}),\n\
+              formatter: (c) => '<span class=\"block truncate font-mono\">' + window.esc(narrow ? this.branchShort(c.getValue()) : c.getValue() || '') + '</span>',\n\
               dflt: true },\n\
-            { title: 'State', field: 'group', width: 96, headerFilter: 'list',\n\
-              headerFilterParams: { valuesLookup: true, clearable: true },\n\
-              formatter: (c) => this.chipCell(c.getValue()), dflt: true },\n\
+ \n\
 \n\
-            { ...dateCol('First', 'first'), dflt: true },\n\
-            { ...dateCol('Last', 'at'), dflt: true },\n\
-            { ...this.NUM_FILTER, title: 'Open', field: 'days', sorter: 'number',\n\
-              formatter: (c) => c.getValue()\n\
-                ? '<span class=\"tabular-nums\">' + c.getValue() + 'd</span>'\n\
-                : '<span class=\"tabular-nums text-base-content/40\">same day</span>', dflt: true },\n\
-            { title: 'PR', field: 'pr', width: 88, sorter: 'number', headerFilter: 'input',\n\
+            { title: 'PR', field: 'pr', width: narrow ? 84 : 144, sorter: 'number',\n\
+              headerFilter: 'input', headerFilterPlaceholder: narrow ? '#' : '# or state',\n\
+              headerFilterFunc: (term, value, d) => ('#' + value + ' ' + d.prState).toLowerCase()\n\
+                .includes(String(term || '').trim().toLowerCase()),\n\
               formatter: (c) => {\n\
-                const v = c.getValue(), st = c.getRow().getData().prState;\n\
-                if (!v) return '<span class=\"text-base-content/30\">–</span>';\n\
-                return '<span class=\"tabular-nums\">#' + v + '</span>'\n\
-                     + (st ? ' <span class=\"badge badge-xs badge-ghost font-normal\">' + window.esc(st) + '</span>' : '');\n\
-              }, dflt: false },\n\
+                const v = c.getValue(), d = c.getRow().getData(), m = d._row && this.branchLineMark(d._row);\n\
+                if (!v) return '<span class=\"text-base-content/40\">' + window.esc(d.prState) + '</span>';\n\
+                return '<span class=\"flex items-center gap-1.5\"><span class=\"tabular-nums\">#' + v + '</span>'\n\
+                  + (m ? '<i class=\"ph ' + m.icon + ' ' + m.cls + '\" role=\"img\" aria-label=\"' + window.esc(d.prState) + '\"></i>' : '')\n\
+                  + (narrow ? '' : '<span>' + window.esc(d.prState) + '</span>') + '</span>';\n\
+              }, dflt: true },\n\
             { title: 'PR state', field: 'prState', width: 96, headerFilter: 'list',\n\
               headerFilterParams: { valuesLookup: true, clearable: true },\n\
+              formatter: (c) => '<span>' + window.esc(c.getValue() || '') + '</span>', dflt: false },\n\
+ \n\
+            { title: 'State', field: 'group', width: 96, headerFilter: 'list',\n\
+              headerFilterParams: { valuesLookup: true, clearable: true },\n\
               formatter: (c) => this.chipCell(c.getValue()), dflt: false },\n\
+\n\
+\n\
+            { ...dateCol('First', 'first'),\n\
+              formatter: (c) => c.getValue() ? '<span class=\"tabular-nums text-base-content/60\">'\n\
+                + window.esc(this.shortDate(c.getValue())) + '</span>' : this.UNREAD_CELL, dflt: !narrow },\n\
+            { ...dateCol('Last', 'at'), dflt: true },\n\
+            { ...this.NUM_FILTER, title: 'Span', field: 'days', sorter: 'number',\n\
+              formatter: (c) => c.getValue() == null ? this.UNREAD_CELL\n\
+                : c.getValue() ? '<span class=\"tabular-nums\">' + c.getValue() + 'd</span>'\n\
+                : '<span class=\"tabular-nums text-base-content/40\">same day</span>', dflt: false },\n\
             num('Ahead', 'ahead', { dflt: false }),\n\
             num('Behind', 'behind', { dflt: false }),\n\
 \n\
 \n\
  \n\
             num('+', 'adds', { dflt: true, width: 72,\n\
-              formatter: (c) => '<span class=\"tabular-nums text-success\">'\n\
-                              + (c.getValue() ? '+' + this.shortNum(c.getValue()) : '') + '</span>' }),\n\
+              formatter: (c) => '<span class=\"tabular-nums text-success\">+' + this.shortNum(c.getValue()) + '</span>' }),\n\
             num('−', 'dels', { dflt: true, width: 72,\n\
-              formatter: (c) => '<span class=\"tabular-nums text-error/70\">'\n\
-                              + (c.getValue() ? '−' + this.shortNum(c.getValue()) : '') + '</span>' }),\n\
+              formatter: (c) => '<span class=\"tabular-nums text-error/70\">−' + this.shortNum(c.getValue()) + '</span>' }),\n\
             num('Files', 'files', { dflt: false }),\n\
             num('Sessions', 'sessions', { dflt: false }),\n\
-            { ...text('Subject', 'subject', 200), dflt: true },\n\
+\n\
+ \n\
+            { ...text('Subject', 'subject', 200),\n\
+              formatter: (c) => '<span class=\"block truncate' + (this.branchLine(c.getRow().getData()._row || {})?.pr ? '' : ' font-mono text-sm text-base-content/60')\n\
+                + '\">' + window.esc(c.getValue() || '') + '</span>', dflt: true },\n\
           ];\n\
         }\n\
 \n\
@@ -22591,7 +22624,10 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
-             : s === 'merged' ? 'border-secondary/40 bg-secondary/10'\n\
+\n\
+\n\
+\n\
+             : s === 'merged' ? 'border-secondary/40 bg-base-100'\n\
              : s === 'closed' ? 'border-error/40 bg-error/10'\n\
 \n\
 \n\
@@ -22720,7 +22756,7 @@ ${opts.nested ? '' : `\n\
       BRANCH_STATE_MARK: {\n\
         merged: { icon: 'ph-git-merge', cls: 'text-secondary/70' },\n\
         closed: { icon: 'ph-x-circle', cls: 'text-error/70' },\n\
-        draft: { icon: 'ph-git-pull-request', cls: 'text-warning' },\n\
+        draft: { icon: 'ph-git-pull-request', cls: 'text-amber-500' },\n\
       },\n\
       branchStateMark(row){ return this.BRANCH_STATE_MARK[this.branchState(row)] || null; },\n\
  \n\
@@ -24834,6 +24870,7 @@ ${opts.nested ? '' : `\n\
         try {\n\
           if (!window.Notes && window.gh?.load) await window.gh.load('kits/notes.js');\n\
           this.noteItems = await window.Notes.load(reg);\n\
+          this.notesRead = true;\n\
         } catch (e) {\n\
           this.noteItems = [];\n\
           this.noteErr = 'Load failed: ' + (e?.message || e);\n\

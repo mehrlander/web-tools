@@ -15939,6 +15939,9 @@
     .sm\:w-1\/4 {
       width: calc(1 / 4 * 100%);
     }
+    .sm\:w-16 {
+      width: calc(var(--spacing) * 16);
+    }
     .sm\:w-20 {
       width: calc(var(--spacing) * 20);
     }

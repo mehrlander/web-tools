@@ -15511,7 +15511,11 @@
 "card re-reads that branch live and writes the answer back, so some rows",
 "are newer than the one age this pill states. Marked with a dot and named",
 "in the title-tip rather than restating the age, since \"checked 1m,",
-"except four rows\" is not a time."
+"except four rows\" is not a time.",
+"",
+"`door` draws the pill as the link to State that it is: the unscanned",
+"count before the reading, and go-to's arrow after it in place of the",
+"stack."
 ],[],[]],
 
 ["comment",[
@@ -15583,6 +15587,11 @@
 "before the name is read, which is the whole point of a",
 "repo owning one. Left-aligned panel: this trigger leads",
 "its row."
+],[],[]],
+
+["comment",[
+"The mark alone on a phone: the name beside it is",
+"what opens the branch, and needs the width."
 ],[],[]],
 
 ["comment",[
@@ -15827,6 +15836,11 @@
 ],[],[]],
 
 ["comment",[
+"Not read is not none: the button still opens the",
+"files, read live."
+],[],[]],
+
+["comment",[
 "Words, not an asterisk. It was one amber character",
 "whose whole meaning sat in a title, and what it says",
 "is that every number beside it measures something",
@@ -16017,7 +16031,7 @@
 "one tap deeper and nothing was lost. What that missed is",
 "that the two panes",
 "answer different questions and only one of them is about",
-"sessions: the branch scopes (Open, Stranded, Landed,",
+"sessions: the branch scopes (In flight, Stranded, Landed,",
 "Abandoned) are a cleanup pass over the estate's branches,",
 "and a tab inside a session list is the wrong place to run",
 "it. ?view=branches is its own address."
@@ -17330,6 +17344,16 @@
 ],[],[]],
 
 ["comment",[
+"A row of its own on a phone, where the reading beside it left",
+"room for one chip of the eight."
+],[],[]],
+
+["comment",[
+"Chips that share a condition share a tray, with the word",
+"for it at its head."
+],[],[]],
+
+["comment",[
 "The branch cache's age, at the end of its own reach row. The",
 "crawl's determinate bar stays above the list, where the",
 "reader watching it is watching the list fill; this is the",
@@ -17337,17 +17361,9 @@
 ],[],[]],
 
 ["comment",[
-"── What this reading does not cover ──────────────────────────",
-"Under the chips rather than in a tooltip, because it qualifies",
-"every count on the row above and a caveat only a hover reaches",
-"is one a phone never reads. Silent when coverage is complete,",
-"which is the state to aim at rather than a permanent apology."
-],[],[]],
-
-["comment",[
 "── The window, on Recent only ────────────────────────────────",
 "Recent is the one scope that asks a question about TIME, so it",
-"is the one that gets a window. Open is a state (an open PR, or",
+"is the one that gets a window. In flight is a state (an open PR, or",
 "content found nowhere on the default branch), and an open PR",
 "from three months ago is still open work, so narrowing it by",
 "age would hide the rows it exists to show.",
@@ -21018,57 +21034,35 @@
 
 ["comment",[
 "── Scope: which `group`s the list shows ─────────────────────────────",
-"The second axis, beside the repo filter. `open` is the default and the",
-"old behavior: work in flight, which is not the same as recent, since a",
-"branch merged by a merge commit is an ancestor of the default (nothing",
-"ahead of it, nothing to stage) while its commit date still reads fresh.",
-"So a bare 'active' branch does not qualify on recency alone; it needs",
-"an open PR (an auto draft opens on first push, so genuinely-open work",
-"almost always has one) or a STRANDED classification, the scan's",
-"honest \"its content is nowhere on the default branch\".",
-"",
-"The other scopes are the scan's own three groups, plus All. Landed is",
-"the one the reconcile pass is about, and until this existed it had no",
-"route in the estate at all: the per-repo branch review was the only",
-"place a landed branch appeared, one repo at a time."
+"The second axis, beside the repo filter.",
+"`lead` is the condition neighbouring chips share, drawn once at the head",
+"of their tray. Stranded and Landed are the scan's verdict, which",
+"only branches older than the crawl's recent line get. Without the word,",
+"Landed read as the place for the merged branches the cards show, most",
+"of which are recent and so have no verdict at all."
 ],[],[]],
 
 ["comment",[
-"Recent leads and is the default. The pane's question is \"what am I",
-"working on\", and the window control renders under Recent alone, so",
-"landing anywhere else opened the pane with its one parameter hidden."
+"Recent leads and is the default: the view's question is \"what am I",
+"working on\", and the window control renders under Recent alone."
 ],[],[]],
 
 ["comment",[
-"The one scope that reads the PR index rather than the scan's",
-"groups, and the reason it earns a chip of its own: a closed-unmerged",
-"branch is abandoned work someone decided against, which the content",
-"scan cannot see (its verdict is landed-or-not, and abandoned work",
-"is landed nowhere, so it hides among the stranded). Until the index",
-"existed there was nothing to key this on; now it is one filter.",
-"",
-"Appended rather than slotted beside Stranded, which reads better and",
-"costs more: the row scrolls sideways on a phone, so inserting a chip",
-"mid-row pushes Landed and All off the screen and moves every chip a",
-"reader had learned the position of."
+"Named for both halves of what it holds. As \"Open\" under the pull",
+"request's icon, it read as a count of open pull requests, and most",
+"of what it holds is stranded work with none."
 ],[],[]],
 
 ["comment",[
-"THE CONTRAST WITH THE SESSIONS PANE, and the one scope that is about",
-"the other pane rather than about the branch. A branch here is not",
-"sessionless: 126 of the 139 this selects name a session in their",
-"commit trailer that the recorder's store no longer holds. The store",
-"reaches back a month and the branch scan reaches back eight, so the",
-"gap is structural and grows with every crawl.",
-"",
-"Measured 2026-08-31 over the committed crawl: 139 of 441 branches",
-"(31%) have no record behind them, and for 132 of those a PR title is",
-"already cached, which is what the row's second line now says."
+"A closed-unmerged branch is work someone decided against, which the",
+"content scan cannot see: abandoned work is landed nowhere, so there",
+"it hides among the stranded."
 ],[],[]],
 
 ["comment",[
-"Appended before All for the reason Abandoned was: a chip inserted",
-"mid-row moves every chip a reader had learned the place of."
+"The one scope about the other pane's reach. Most of these name a",
+"session in their commit trailer that the recorder's store never",
+"held, so the branch row is the only account of the work."
 ],[],[]],
 
 ["comment",[
@@ -21098,9 +21092,8 @@
 ],[],[]],
 
 ["comment",[
-"Shown beside the pill: what the window keeps, over what the crawl",
-"classified as recent. The denominator is the honest one, since it is",
-"the ceiling this filter can ever reach."
+"How many recent branches each window step would keep, on the step",
+"itself, so a reader sees what a wider one adds before choosing it."
 ],[],[]],
 
 ["comment",[
@@ -21181,6 +21174,11 @@
 "reader most often has in hand is the name off a session link, which is",
 "why this pane needed a query at all. Outermost, like the other panes,",
 "so the chips below recount against what it leaves."
+],[],[]],
+
+["comment",[
+"Two counts wait on a store of their own, and before it lands every",
+"branch reads as unrecorded and none as found. Null shows as an ellipsis."
 ],[],[]],
 
 ["comment","What the view shows: the full list narrowed to the chosen scope.",[],[]],
@@ -21908,6 +21906,11 @@
 ],[],[]],
 
 ["comment",[
+"Null where the crawl has not compared the branch, which the",
+"cell prints as \"?\" and a 0 would state as a measurement."
+],[],[]],
+
+["comment",[
 "The pair grain: the session's own account of what it committed where,",
 "joined to the branch row for the classification the record cannot",
 "know (whether the branch landed). A pair with no branch row is kept",
@@ -21971,7 +21974,13 @@
 "what the rows are, and a row that cannot answer it does not belong in",
 "the answer, the rule the cards' state chip applies to stubs. The count",
 "beside the table says how many rows a filter hides. Branches is the",
-"exception, being a count a stub does have."
+"exception, being a count a stub does have.",
+"The pull request's state in the words the cards use."
+],[],[]],
+
+["comment",[
+"What the crawl has not read. No title-tip: the row's tap skips a cell",
+"that has one, and these fill most of a merged row."
 ],[],[]],
 
 ["comment",[
@@ -21997,12 +22006,33 @@
 "nothing at all about a session that opened in July."
 ],[],[]],
 
-["comment","The branch side of the same pair: its first commit and its last.",[],[]],
+["comment",[
+"The repository's own mark in its own colour. The pull request's",
+"state has the PR column, and tinting this one made one",
+"repository read as three."
+],[],[]],
+
+["comment",[
+"Number, mark and word, as the card prints them, and its filter",
+"takes either half."
+],[],[]],
+
+["comment","The scan's verdict, which is `active` on every row of Recent.",[],[]],
+
+["comment",[
+"The branch side of the same pair: its first commit and its last.",
+"A phone keeps the last, which is the sort, in sight."
+],[],[]],
 
 ["comment",[
 "Two columns, not one signed number: a branch that adds 400 lines",
 "and one that removes 400 are opposite events, and a net of zero",
 "is the shape a refactor and an empty branch share."
+],[],[]],
+
+["comment",[
+"The cards' second line: the pull request's title, or the newest",
+"commit's subject, set as a commit line, where there is none."
 ],[],[]],
 
 ["comment",[
@@ -22435,7 +22465,10 @@
 "disagreeing, and it disagreed with its own detail view too",
 "(branch-brief's prStateClass has always said badge-secondary).",
 "Moving it also frees blue, which in a row otherwise means",
-"\"interactive\": the route chips, every hover, the lit filter."
+"\"interactive\": the route chips, every hover, the lit filter.",
+"The hue stays on the rail and leaves the fill, as on the tile",
+"below: a day's list is mostly merged, and filled violet it",
+"outweighed the open work."
 ],[],[]],
 
 ["comment",[
@@ -22554,6 +22587,8 @@
 "rest. GitHub's own vocabulary for the glyphs, so the marks read",
 "without a legend."
 ],[],[]],
+
+["comment","see BRANCH_LINE_MARK",[],[]],
 
 ["comment",[
 "The half of a branch name that distinguishes it. One definition, shared",
@@ -134699,7 +134734,15 @@
 "It used to call a shell method that retired with the per-repo branch",
 "review, so the tap threw instead of navigating. Nothing caught it, which is",
 "what a dead call in a click handler looks like from the outside."
-],[],[]]
+],[],[]],
+
+["comment",[
+"The Branches Table's cells. A blank or a zero there stated what nobody had",
+"measured: a branch whose first commit is unknown read \"same day\", and a",
+"merged branch the crawl had not compared read as one that changed nothing."
+],[],[]],
+
+["comment","A row's tap skips a cell that carries a title-tip, so these carry none.",[],[]]
 ]],
 ["node/test/estate-branch-reach.test.mjs",[
 ["header",[
@@ -134729,7 +134772,12 @@
 "and the line has to name the repo rather than add to a total."
 ],[],[]],
 
-["comment","listOrdered null is \"we do not know\", which must not read as \"cut by name\".",[],[]]
+["comment","listOrdered null is \"we do not know\", which must not read as \"cut by name\".",[],[]],
+
+["comment",[
+"The line said \"966 waiting\" over a store where 349 rows had no verdict and",
+"the rest had one that was due another look."
+],[],[]]
 ]],
 ["node/test/estate-branch-sessions.test.mjs",[
 ["header",[

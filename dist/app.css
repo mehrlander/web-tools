@@ -13692,6 +13692,9 @@
     .sm\:h-\[15rem\] {
       height: 15rem;
     }
+    .sm\:w-16 {
+      width: calc(var(--spacing) * 16);
+    }
     .sm\:w-20 {
       width: calc(var(--spacing) * 20);
     }
