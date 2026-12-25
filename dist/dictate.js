@@ -5,12 +5,17 @@
 if (typeof window !== 'undefined' && !window.__consoleLogs) {
   // What was logged, as one line of text: an Error by its message and stack,
   // which JSON would print as {}. kits/console.js uses the same one.
+  // An element by its opening tag: Alpine hands one to console.warn with each expression
+  // that fails, and keeps on it the scope it runs in, which JSON would follow through
+  // everything the page holds.
+  const node = window.__logNode = (key, v) => (v && v.nodeType ? (v.nodeType === 1 ? v.cloneNode(false).outerHTML.replace(/<\/[^<]*>$/, '') : v.nodeName) : v);
   const text = window.__logText = (args) => args.map((a) => {
+    if (a && a.nodeType) return node('', a);
     if (a instanceof Error || (a && typeof a.stack === 'string' && 'message' in a)) {
       const says = `${a.name || 'Error'}: ${a.message}`;
       return !a.stack || a.stack.includes(says) ? a.stack || says : says + '\n' + a.stack;
     }
-    try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }
+    try { return typeof a === 'object' && a !== null ? JSON.stringify(a, node) : String(a); }
     catch (e) { return String(a); }
   }).join(' ');
   const keep = (level, msg, uncaught) => {
@@ -14072,11 +14077,13 @@ window.h = (tag, attrs = {}, ...kids) => {\n\
 //   init() { mountTemplate(this, html, () => …) }     `then` runs on the drawn page\n\
 // Alpine starts the markup on the next tick, once init() has returned. An\n\
 // element gone by then is left alone: its scope is popped, and every expression\n\
-// in the markup would throw.\n\
+// in the markup would throw. Until it starts the markup is out of sight, since it holds\n\
+// every state of the view at once.\n\
 window.mountTemplate = (view, html = view.template, then) => {\n\
   const el = view.$el\n\
   el.innerHTML = html\n\
-  view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
+  el.style.visibility = 'hidden'\n\
+  view.$nextTick(() => { el.style.visibility = ''; if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
 }\n\
 \n\
 // ── viewParts: a component's parts in files of their own ──\n\
@@ -15027,6 +15034,10 @@ window.copy.text = (text) => {\n\
     return best;\n\
   }\n\
 \n\
+  // What a manifest's path names: the address it is, for a page kept in another\n\
+  // repository, or a file of the repository that wrote it.\n\
+  const from = (raw, repo, ref = '') => parse(raw) || { repo, ref, path: raw };\n\
+\n\
   // The link-building boundary: the only place a fallback is legitimate. Pass\n\
   // the repo's real default branch when it is known (the shell scans it), and\n\
   // 'main' only as a last resort.\n\
@@ -15194,6 +15205,16 @@ window.copy.text = (text) => {\n\
   const HUB = 'mehrlander/web-tools', SITE = 'https://mehrlander.github.io/web-tools/';\n\
   const running = () => { const at = window.GH?.refFor?.(HUB); return at && at !== 'main' ? at : ''; };\n\
   const page = (name, tail = '') => SITE + 'pages/' + (running() ? 'toss-render.html#gh=' + HUB + '@' + running() + ':pages/' : '') + name + tail;\n\
+  // A page of any repository, drawn by toss-render, which reads it with the saved token:\n\
+  // from this site as it is served, for the app to frame or link to.\n\
+  const toss = (addr, query = '') => '../pages/toss-render.html#gh=' + fmt(addr) + (query ? '?' + query.replace(/^\\?/, '') : '');\n\
+  // A page as a manifest declares it, { path, query }: its address, its query without the\n\
+  // mark, where toss-render draws it and its source on GitHub. A path with no repository\n\
+  // is the declaring one's, `at` as the app has it open, { repo, ref, defaultRef }.\n\
+  const declared = (e, { repo, ref, defaultRef }) => {\n\
+    const t = from(e.path, repo, ref && ref !== defaultRef ? ref : ''), query = typeof e.query === 'string' ? e.query.replace(/^\\?/, '') : '';\n\
+    return { ...t, query, url: toss(t, query), code: github.blob(t.repo, t.ref || (t.repo === repo && defaultRef) || 'main', t.path) };\n\
+  };\n\
   const app = (query) => SITE + 'app/?' + (running() ? 'use=' + enc(running()) + '&' : '')\n\
     + Object.entries(query).map(([k, v]) => k + '=' + enc(v).replace(/%3A/g, ':').replace(/%40/g, '@')).join('&');\n\
 \n\
@@ -15210,7 +15231,7 @@ window.copy.text = (text) => {\n\
   // A repo-relative path: no scheme, drive, query or climb.\n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "// What kind of document a path names, in one place.\n\
@@ -17904,6 +17925,9 @@ window.copy.text = (text) => {\n\
 //\n\
 //   RepoMark.spec(cfg, repo)   -> mark spec, from manifest fields; no reads\n\
 //   RepoMark.load(spec)        -> Promise of the spec with its SVG read\n\
+//   RepoMark.svg(file)         -> { src, ink } of one SVG file, for a render to ask:\n\
+//                                 undefined while its read is out, null where\n\
+//                                 there is no drawing\n\
 //   RepoMark.of(repo)          -> Promise of a loaded spec from the repository's\n\
 //                                 own manifest, or null where it declares no\n\
 //                                 glyph and no file draws\n\
@@ -18002,6 +18026,20 @@ window.copy.text = (text) => {\n\
     const root = doc.documentElement;\n\
     if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;\n\
     return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t), ink: /currentColor/i.test(t) };\n\
+  }\n\
+\n\
+  // One reactive map for the page, so what was drawn without a file draws again when it\n\
+  // is in. Read outside the render that asked, and asked for once.\n\
+  let drawings;\n\
+  const wanted = new Set();\n\
+  function svg({ repo, ref = '', path }) {\n\
+    drawings ||= window.Alpine?.reactive?.({}) || {};\n\
+    const key = repo + '@' + ref + ':' + path;\n\
+    if (!wanted.has(key)) {\n\
+      wanted.add(key);\n\
+      queueMicrotask(() => window.GH.job('Icons and marks', 'arrival', () => readSvg({ repo, ref, path })).then((s) => { drawings[key] = s; }));\n\
+    }\n\
+    return drawings[key];\n\
   }\n\
 \n\
   async function load(s) {\n\
@@ -18116,7 +18154,7 @@ window.copy.text = (text) => {\n\
     };\n\
   }\n\
 \n\
-  window.RepoMark = { spec, load, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
+  window.RepoMark = { spec, load, svg, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
 })();\n\
 ",
   "lib/kits/console.js": "// kits/console.js — console retention + subscribe layer.\n\
@@ -18161,7 +18199,7 @@ window.copy.text = (text) => {\n\
   const snapshot = args => {\n\
     try { return structuredClone(args); }\n\
     catch (e) {\n\
-      try { return JSON.parse(JSON.stringify(args)); }\n\
+      try { return JSON.parse(JSON.stringify(args, window.__logNode)); }\n\
       catch (e2) { return null; }\n\
     }\n\
   };\n\
@@ -21858,7 +21896,7 @@ window.copy.text = (text) => {\n\
   // AN ADDRESS ALSO CHANGES WITHOUT A HASHCHANGE. history.pushState and\n\
   // replaceState fire no event, and Back or Forward between entries whose\n\
   // path or query differ fires popstate alone. The app routes a dropped or\n\
-  // pasted link with pushState (app/index.html, openLinkRoute), so a\n\
+  // pasted link with pushState (kits/shell-intake.js, openLinkRoute), so a\n\
   // walkthrough link dropped on it kept #look= and never started\n\
   // (2026-12-08). So the kit follows those too, once the call or event has\n\
   // run and the page has finished rewriting its address, and only when the\n\
@@ -21904,12 +21942,17 @@ window.copy.text = (text) => {\n\
   "lib/gh-api.js": "if (typeof window !== 'undefined' && !window.__consoleLogs) {\n\
   // What was logged, as one line of text: an Error by its message and stack,\n\
   // which JSON would print as {}. kits/console.js uses the same one.\n\
+  // An element by its opening tag: Alpine hands one to console.warn with each expression\n\
+  // that fails, and keeps on it the scope it runs in, which JSON would follow through\n\
+  // everything the page holds.\n\
+  const node = window.__logNode = (key, v) => (v && v.nodeType ? (v.nodeType === 1 ? v.cloneNode(false).outerHTML.replace(/<\\/[^<]*>$/, '') : v.nodeName) : v);\n\
   const text = window.__logText = (args) => args.map((a) => {\n\
+    if (a && a.nodeType) return node('', a);\n\
     if (a instanceof Error || (a && typeof a.stack === 'string' && 'message' in a)) {\n\
       const says = `${a.name || 'Error'}: ${a.message}`;\n\
       return !a.stack || a.stack.includes(says) ? a.stack || says : says + '\\n' + a.stack;\n\
     }\n\
-    try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }\n\
+    try { return typeof a === 'object' && a !== null ? JSON.stringify(a, node) : String(a); }\n\
     catch (e) { return String(a); }\n\
   }).join(' ');\n\
   const keep = (level, msg, uncaught) => {\n\
@@ -26965,7 +27008,7 @@ if (boot) {\n\
 // through a proxy.\n\
 //\n\
 // FOR DRAWING, NEVER FOR WRITING, as kept-files.js says. A crawl folds onto a\n\
-// fresh read of its own (app/index.html, saveFold), and its save is drawn by the\n\
+// fresh read of its own (kits/shell-crawls.js, saveFold), and its save is drawn by the\n\
 // next read here (kits/last-write.js).\n\
 (() => {\n\
   const RECENT = 60000;\n\

@@ -45,7 +45,7 @@ const HELPERS = [
     seen: ['a.download = name;'], others: { 'lib/kits/swipe-deck.js': 'the Lenovo\'s phone pages load it with no bundle', 'lib/kits/io.js': 'a page outside the app loads it alone' } },
   { call: 'window.hasWords(q)(...texts)', home: VANILLA, shape: /(terms|words)\.every\(\(?\w+\)? => .*includes\(|\.toLowerCase\(\)\.includes\(q\)/,
     seen: ['return terms.every(t => hay.includes(t));', "(!q || [k.name, k.gloss].some(v => String(v || '').toLowerCase().includes(q)))"],
-    others: { 'app/index.html': PATHS, 'lib/alpineComponents/map-attributes.js': PATHS, 'lib/alpineComponents/public-browse.js': PATHS,
+    others: { 'lib/alpineComponents/project-view.js': PATHS, 'lib/alpineComponents/map-attributes.js': PATHS, 'lib/alpineComponents/public-browse.js': PATHS,
       'lib/alpineComponents/stage.js': PATHS, 'lib/alpineComponents/ref-picker.js': PATHS, 'lib/alpineComponents/ref-switch.js': PATHS,
       'lib/alpineComponents/connections-map.js': 'reads its text once for every box and pair',
       'lib/alpineComponents/map-comments.js': 'a phrase in quotes counts as one word',
@@ -101,18 +101,18 @@ test('a row is found by every word typed, in any of its texts, any order and eit
   assert.deepEqual(['', '  ', 'search', 'find SESSION', 'session  a.js', undefined].map(found), [3, 3, 2, 1, 0, 3]);
 });
 
-test('mountTemplate starts the markup on the next tick, and not for an element gone by then', () => {
+test('mountTemplate starts the markup on the next tick, out of sight until then, and not for an element gone by then', () => {
   const started = [], ticks = [], w = { Alpine: { initTree: (el) => started.push(el) } };
   runLib(w, VANILLA);
-  const view = (isConnected) => ({ template: '<p></p>', $el: { isConnected }, $nextTick: (f) => ticks.push(f) });
+  const view = (isConnected) => ({ template: '<p></p>', $el: { isConnected, style: {} }, $nextTick: (f) => ticks.push(f) });
   const here = view(true), gone = view(true);
   let drawn = 0;
   w.mountTemplate(here, undefined, () => drawn++);
   w.mountTemplate(gone, '<b></b>', () => drawn++);
-  assert.deepEqual([here.$el.innerHTML, gone.$el.innerHTML, started.length], ['<p></p>', '<b></b>', 0]);
+  assert.deepEqual([here.$el.innerHTML, gone.$el.innerHTML, started.length, here.$el.style.visibility], ['<p></p>', '<b></b>', 0, 'hidden']);
   gone.$el.isConnected = false;
   for (const f of ticks) f();
-  assert.deepEqual([started, drawn], [[here.$el], 1]);
+  assert.deepEqual([started, drawn, here.$el.style.visibility], [[here.$el], 1, '']);
 });
 
 test('the token a request may carry is the page\'s, else the saved one, and never the text a signed-out page holds', () => {

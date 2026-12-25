@@ -1,4 +1,4 @@
-// The dock's drag (app/index.html, viewDragStart), staged with real drag
+// The dock's drag (kits/shell-dock.js, viewDragStart), staged with real drag
 // events on the header's tabs, and the launcher's long-press menu, which has
 // carried no Dock row since 2026-12-08.
 //
@@ -30,6 +30,9 @@ export default async (page) => {
     return;
   }
 
+  // The mouse comes over the tab first, which brings the drag's file.
+  await page.hover('[data-nav="map"]');
+  await page.waitForFunction(() => window.__app.VIEW_DRAG);
   const zone = STATE === 'below' ? 'below' : 'side';
   await page.evaluate(async (zone) => {
     const dt = new DataTransfer();

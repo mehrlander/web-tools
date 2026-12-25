@@ -91,7 +91,7 @@ function app() { return {
         if (status === 401) notify('GitHub rejected the token (401). Paste a new one.');
         else if (status === 403) notify('GitHub rate-limited this IP (403). A token raises the limit.');
         else notify('Could not load repos: ' + (e?.message || e));
-        try { document.getElementById('repoModal').showModal(); } catch {}
+        repoEl.__repo.openDialog();
       }
     }
   }

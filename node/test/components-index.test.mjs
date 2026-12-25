@@ -34,15 +34,10 @@ test('the index covers library, shell, and page components with closed source va
   assert.ok(fab.pages.length > 10, 'fab.js reaches many pages');
 });
 
-test('inline shell components in app/index.html are indexed with #fragment locators', () => {
-  const expected = ['app/index.html#app', 'app/index.html#findPill', 'app/index.html#gallery'];
-  for (const key of expected) {
-    const row = byPath.get(key);
-    assert.ok(row, `${key} should be indexed`);
-    assert.equal(row.source, 'shell', `${key} has source shell`);
-    assert.ok(Number(row.lines) > 0, `${key} reports a positive line count`);
-    assert.ok(row.pages.length > 0, `${key} resolves to app view pages`);
-  }
+test('the shell, the one component written in app/index.html, is indexed with a #fragment locator', () => {
+  const [row, ...more] = rows.filter((r) => r.path.startsWith('app/index.html#'));
+  assert.deepEqual([row.path, row.source, more], ['app/index.html#app', 'shell', []]);
+  assert.ok(Number(row.lines) > 0 && row.pages.length > 0, 'with its lines and the views it draws');
 });
 
 test('standalone pages/*.html inline components are indexed as source page with empty leads', () => {

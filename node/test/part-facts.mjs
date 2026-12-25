@@ -7,7 +7,8 @@
 //   - the table and the files name the same parts, and each door, tap and rest is a
 //     method of its part;
 //   - a library the component loads for one of them is that part's: `loads` are the
-//     files the component may load itself, and it opens no deck.
+//     files the component may load itself, and `theirs` is what only a part may call,
+//     such as the deck.
 //   - no name is defined twice, and a name one file reads or sets is there when it
 //     does: its own, the component's, that of a part it needs, or a door, a tap or a rest.
 //     `uncalled` are members nothing but a test calls, so no part is opened for them.
@@ -17,7 +18,8 @@
 // where the code is ready for nothing), and `twice` a member it defines twice. `find`
 // is given the file's syntax tree and answers the object literal that holds the
 // members: ownObject for a component's `const own = {…}`, partObject(ns) for a part's
-// window[ns] = { members() { return {…} } }.
+// window[ns] = { members() { return {…} } }. A page's own component is read from its
+// script and its markup: facts('app/index.html', ownObject).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -54,7 +56,8 @@ export const markupReads = (html) => {
   return out;
 };
 export function facts(file, find, uncalled = []) {
-  const src = read(file), ast = acorn.parse(src, { ecmaVersion: 'latest' });
+  const text = read(file), page = file.endsWith('.html');
+  const src = page ? /<script>\r?\n(window\.TOKEN[^]*?)<\/script>/.exec(text)[1] : text, ast = acorn.parse(src, { ecmaVersion: 'latest' });
   const obj = find(ast), defs = new Map(), sets = new Set(), reads = new Map(), twice = [];
   for (const p of obj.properties) {
     const k = nameOf(p); if (!k) continue;
@@ -63,6 +66,7 @@ export function facts(file, find, uncalled = []) {
     if (kind !== 'set') defs.set(k, kind);
   }
   const say = (name, at, soft) => { if (!reads.has(name)) reads.set(name, { at, soft }); else if (!soft) reads.get(name).soft = false; };
+  if (page) for (const name of markupReads(text.replace(/<script[^]*?<\/script>/g, ' '))) say(name, 0, false);
   walk(ast, (n, p) => {
     if (p === obj && uncalled.includes(nameOf(n))) return false;
     if (n.type === 'MemberExpression' && n.object.type === 'ThisExpression' && !n.computed) {
@@ -92,7 +96,7 @@ export const partObject = (ns) => (ast) => {
   return out;
 };
 
-export function holdParts(test, { component, table, kits, loads = [], uncalled = [] }) {
+export function holdParts(test, { component, table, kits, loads = [], theirs = /swipeDeck(?!\?\.top)|loadAsset|loadLib/, uncalled = [] }) {
   const file = path.basename(component), partFile = (key) => 'lib/' + table[key].path;
   const core = facts(component, ownObject, uncalled);
   const parts = Object.fromEntries(Object.entries(table).map(([key, p]) => [key, facts(partFile(key), partObject(p.ns), uncalled)]));
@@ -106,10 +110,10 @@ export function holdParts(test, { component, table, kits, loads = [], uncalled =
   });
 
   test(`an overlay, and a library loaded for one, is a part's and not ${file}'s`, () => {
-    const src = read(component).replace(/^const \w+_PARTS = \{[^]*?\n\};/m, '').replace(/^\s*\/\/.*$/gm, '');
+    const src = core.src.replace(/^const \w+_PARTS = \{[^]*?\n\};/m, '').replace(/^\s*\/\/.*$/gm, '');
     assert.deepEqual([...src.matchAll(/load\('([^']+)'/g)].map(m => m[1]), loads,
       `a new part gets a file of its own: add it to the table in ${file}, with the library under \`ahead\``);
-    assert.doesNotMatch(src, /swipeDeck(?!\?\.top)|loadAsset|loadLib/);
+    assert.doesNotMatch(src, theirs);
   });
 
   test('no name is defined twice', () => {

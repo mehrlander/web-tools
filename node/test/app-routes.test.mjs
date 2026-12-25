@@ -18,7 +18,9 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { loadKit } from './bootstrap.mjs';
 import { parseCsv, splitList } from '../build/registries-load.mjs';
+import * as acorn from 'acorn';
 import { lift } from './lift.mjs';
+import { walk } from './part-facts.mjs';
 import { makeShell, page } from './shell.mjs';
 
 const window = {};
@@ -64,9 +66,18 @@ const kept = (keys) => {
 };
 
 test('every key a VIEWS row stamps is cleared before the next stamp', () => {
-  const stamped = [...new Set(shell.VIEWS.flatMap(v => [...String(v.stamp || '').matchAll(/p\.set\('([a-zA-Z]+)'/g)].map(m => m[1])))];
-  assert.ok(stamped.length > 15, 'the stamps were read suspiciously short: ' + stamped.length);
-  assert.deepEqual(kept(stamped), [], 'a key VIEW_KEYS does not clear rides onto every later screen');
+  // What a stamp writes: p.set('key', …), and the names in what it hands put(p, { … }).
+  const stamped = new Set(), named = (o) => { for (const k of o.properties || []) {
+    if (k.type === 'Property') (k.computed ? [k.key.consequent, k.key.alternate].map((x) => x.value) : [k.key.name]).forEach((x) => stamped.add(x));
+    else walk(k.argument, (n) => { if (n.type === 'ObjectExpression') named(n); });
+  } };
+  for (const v of shell.VIEWS) if (v.stamp) walk(acorn.parse('({' + v.stamp + '})', { ecmaVersion: 'latest' }), (n) => {
+    if (n.type !== 'CallExpression') return;
+    if (n.callee.name === 'put') named(n.arguments[1]);
+    else if (n.callee.property?.name === 'set' && n.arguments[0].type === 'Literal') stamped.add(n.arguments[0].value);
+  });
+  assert.ok(stamped.size > 30, 'the stamps were read suspiciously short: ' + stamped.size);
+  assert.deepEqual(kept([...stamped]), [], 'a key VIEW_KEYS does not clear rides onto every later screen');
 });
 
 // The map and docs rows stamp their keys out of a table, which the read above

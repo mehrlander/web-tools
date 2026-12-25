@@ -156,7 +156,7 @@ function free(ast) {
 // own, and the libraries a page loads.
 const PAGE = new Set(`
   addEventListener cancelAnimationFrame caches ClipboardItem createImageBitmap CSS dispatchEvent IDBKeyRange indexedDB
-  IntersectionObserver matchMedia removeEventListener requestAnimationFrame requestIdleCallback ResizeObserver
+  Highlight IntersectionObserver matchMedia removeEventListener requestAnimationFrame requestIdleCallback ResizeObserver
   speechSynthesis SpeechSynthesisUtterance Worker
   __CPEmbed Alpine ClipboardJS DOMPurify JSZip marked Papa Prism Tabulator
 `.trim().split(/\s+/));

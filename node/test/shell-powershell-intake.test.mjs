@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, runLib, tick } from './bootstrap.mjs';
-import { shellScript } from './shell.mjs';
+import { capture, partFiles, shellScript } from './shell.mjs';
 
 const REPO = 'example/estate', REF = 'review/powershell';
 const A = 'projects/wps/app/Forms/Report.ps1', B = 'projects/wps/app/Modules/Utility.psm1';
@@ -14,7 +14,7 @@ const defer = () => { let resolve; const promise = new Promise(r => { resolve = 
 const plain = text => [{ kind: 'text', type: 'text/plain', text }];
 const { window, problems } = makeWindow();
 window.TextDecoder = TextDecoder;
-const Alpine = await startAlpine(window, ['csv', 'file-correspondence', 'link-route'].map(name => `lib/kits/${name}.js`));
+const Alpine = await startAlpine(window, [...['csv', 'file-correspondence', 'link-route'].map(name => `lib/kits/${name}.js`), ...partFiles()]);
 const correspondence = window.FileCorrespondence, address = window.RepoAddress;
 const app = new window.Function(shellScript() + '\nreturn app;')();
 let mounted;
@@ -51,7 +51,7 @@ function fixture({ active = A, busy = false } = {}) {
     comparisons.push(opts); return { record: { observation: 'Compared' }, saved: true };
   } };
   window.RepoAddress = address;
-  window.StageIntake = { capture: (dt) => dt,
+  window.StageIntake = { capture,
     takePaste: async (value, options) => { staged.push({ kind: 'paste', value, options }); return { added: [{ name: 'copy' }] }; },
     takeDrop: async value => { staged.push({ kind: 'drop', value }); return [{ name: 'copy' }]; },
     takeFlavors: async value => { staged.push({ kind: 'flavors', value }); return { added: [{ name: 'copy' }] }; },
@@ -180,6 +180,7 @@ test('app Paste read after the selection changes still lands on the file selecte
 test('app Paste follows explicit single-line addresses before code intake', async () => {
   const h = fixture();
   const opened = [];
+  await h.shell.openPart('intake');
   h.shell.openAddress = async target => { opened.push(target); return true; };
   const destination = REPO + '@' + REF + ':' + B;
   window.io.pasteItems = async () => plain(destination);

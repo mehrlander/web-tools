@@ -1,5 +1,5 @@
 // A link received by the launcher's disc or its Go ear (lib/alpineComponents/
-// fab.js, THE RECEPTION CARD; app/index.html, dropLookup). The drop is handed
+// fab.js, THE RECEPTION CARD; kits/shell-intake.js, dropLookup). The drop is handed
 // to the app's own takeAppDrop with a stand-in DataTransfer, so the card is
 // the one a real drop opens; app-link-drop.mjs drives the real drag. The
 // sessions cache is stubbed with one record, since a headless page has no

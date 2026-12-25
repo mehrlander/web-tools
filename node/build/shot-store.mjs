@@ -5,13 +5,14 @@
 // the Map view's units.
 //
 // pages-shots.mjs, ui-recipes.mjs (for ui-shots.mjs) and component-shots.mjs
-// write here; pages-index.mjs names each page's shot with pageShot, which
-// must agree with app/index.html's catalogThumbPath.
+// write here; pages-index.mjs names each page's shot with pageShot, by the rule
+// the app's cards read by (lib/kits/page-thumbs.js, pathOf).
 
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { repoRoot } from '../repo-root.mjs';
 import { findRepositoryCheckout } from '../workspace-paths.mjs';
+import { loadKit } from './kit-shim.mjs';
 
 export const SHOT_REPO = 'mehrlander/web-tools-private';
 export const STORE_ROOT = findRepositoryCheckout(repoRoot, 'web-tools-private')
@@ -19,8 +20,8 @@ export const STORE_ROOT = findRepositoryCheckout(repoRoot, 'web-tools-private')
 
 // A gallery page's shot, as a path in the store: the page's source path with
 // .html swapped for .png, under thumbs/mehrlander/web-tools/.
-export const pageShot = (src) =>
-  `thumbs/mehrlander/web-tools/${String(src).replace(/\\/g, '/').replace(/\.html$/, '.png')}`;
+const { PageThumbs } = loadKit(repoRoot, 'lib/kits/page-thumbs.js');
+export const pageShot = (src) => PageThumbs.pathOf('mehrlander/web-tools', String(src).replace(/\\/g, '/'));
 
 // The folder of web-tools' UI-unit and component shots, in the store.
 export const UNIT_SHOTS = 'thumbs/mehrlander/web-tools/ui-units';

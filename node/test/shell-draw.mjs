@@ -1,7 +1,8 @@
 // Draw one part of app/index.html, its sidebar or one of its panes, over the
 // real app() that makeShell() hands back, so a test can press the page's own
-// controls. The components mounted inside the part are left empty and undrawn:
-// what each one was mounted with is in `args`.
+// controls. A project and a repository's front page are drawn from their own files,
+// over the members makeShell laid on the shell. Any other component mounted inside the
+// part is left empty and undrawn: what each one was mounted with is in `args`.
 //
 //   const { shell, browserStore } = makeShell({ browserStore: { repo: 'me/home' } });
 //   const { $, $$, press, args } = await drawPart('aside', { shell, browserStore });
@@ -12,7 +13,7 @@
 
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, readerSees } from './bootstrap.mjs';
-import { page } from './shell.mjs';
+import { page, viewTemplates } from './shell.mjs';
 
 export const SIDEBAR = 'aside.fixed';
 export const LANDING = `[x-show="view==='landing'"]`;
@@ -22,6 +23,7 @@ const { window } = makeWindow();
 const Alpine = await startAlpine(window);
 const source = new window.DOMParser().parseFromString(page, 'text/html');
 let args = {};
+const VIEWS = viewTemplates();
 
 // Every element under `root`, inside its templates as well.
 const within = (root) => [...root.querySelectorAll('*')]
@@ -37,13 +39,23 @@ export async function drawPart(selector, { shell, browserStore }) {
   const found = source.querySelector(selector);
   assert.ok(found, 'app/index.html has no ' + selector);
   const part = source.importNode(found, true);
-  for (const el of within(part)) {
-    const [, name] = (el.getAttribute('x-data') || '').match(/^(\w+)\(/) || [];
-    if (!name) continue;
-    el.replaceChildren();
-    for (const a of [...el.attributes]) if (/^(x-(effect|init)|[:@])/.test(a.name)) el.removeAttribute(a.name);
-    Alpine.data(name, (given) => { args[name] = given; return {}; });
-  }
+  const stand = (root) => {
+    for (const el of within(root)) {
+      const [, name] = (el.getAttribute('x-data') || '').match(/^(\w+)\(/) || [];
+      if (!name) continue;
+      if (VIEWS[name]) {
+        const box = source.createElement('div');
+        box.innerHTML = VIEWS[name];
+        stand(box);
+        Alpine.data(name, () => ({ template: box.innerHTML, init() { window.mountTemplate(this); } }));
+        continue;
+      }
+      el.replaceChildren();
+      for (const a of [...el.attributes]) if (/^(x-(effect|init)|[:@])/.test(a.name)) el.removeAttribute(a.name);
+      Alpine.data(name, (given) => { args[name] = given; return {}; });
+    }
+  };
+  stand(part);
   args = {};
   Alpine.store('browser', browserStore);
   // The shell is put in scope rather than given as x-data, which would run its

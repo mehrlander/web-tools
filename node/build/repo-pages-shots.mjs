@@ -18,8 +18,8 @@
 // so the gallery's cache lookup is a pure function of repo + page path. An
 // entry's `query` is the address the page is shot at and is folded into the
 // name, <page-path>@<query-slug>.png, so each route into an app (one page, many
-// entries) has its own shot; app/index.html's catalogThumbPath computes the
-// same name, and the two must stay in step. Only
+// entries) has its own shot. The name is lib/kits/page-thumbs.js's (pathOf), which
+// the cards read by. Only
 // catalog entries whose target resolves to --repo are shot; a cross-repo entry
 // (owner/repo:path pointing elsewhere) belongs to that repo's own shoot and is
 // logged and skipped here.
@@ -59,20 +59,10 @@ function parseArgs(argv) {
   return o;
 }
 
-// The cache file for an entry, below <out>/<owner>/<repo>/: the mirror of the
-// app's catalogThumbPath, without its thumbs/<owner>/<repo>/ prefix.
-function thumbRel(pagePath, query) {
-  const slug = String(query || '').replace(/^\?/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  return pagePath.replace(/\.html?$/, '') + (slug ? '@' + slug : '') + '.png';
-}
-
-// Mirror of the app's resolveCatalogPath: an entry path is either a bare
-// in-repo path or an `owner/repo[@ref]:path` cross-repo address, read by the
-// same lib/kits/repo-address.js the app reads it with.
 const { RepoAddress } = loadKit(webToolsRoot, 'lib/kits/repo-address.js');
-function resolveCatalogPath(rawPath, declRepo) {
-  return RepoAddress.parse(rawPath) || { repo: declRepo, ref: '', path: rawPath };
-}
+const { PageThumbs } = loadKit(webToolsRoot, 'lib/kits/page-thumbs.js');
+// The cache file for an entry, below <out>/<owner>/<repo>/.
+const thumbRel = (repo, pagePath, query) => PageThumbs.pathOf(repo, pagePath, query).slice(('thumbs/' + repo + '/').length);
 
 const opts = parseArgs(process.argv.slice(2));
 if (!opts.repo || !opts.root || !opts.out) {
@@ -98,7 +88,7 @@ if (!catalog.length) {
 const targets = [];
 for (const entry of catalog) {
   if (!entry || !entry.path) continue;
-  const t = resolveCatalogPath(entry.path, opts.repo);
+  const t = RepoAddress.from(entry.path, opts.repo);
   if (t.repo !== opts.repo) { console.log(`skip (cross-repo) ${entry.path}`); continue; }
   const query = typeof entry.query === 'string' ? entry.query.replace(/^\?/, '') : '';
   const named = query ? t.path + '?' + query : t.path;
@@ -130,7 +120,7 @@ const browser = await launch({ args: ['--no-sandbox', '--ignore-certificate-erro
 const results = [];
 for (const t of targets) {
   const [owner, name] = opts.repo.split('/');
-  const out = path.join(outRoot, owner, name, thumbRel(t.path, t.query));
+  const out = path.join(outRoot, owner, name, thumbRel(opts.repo, t.path, t.query));
   await mkdir(path.dirname(out), { recursive: true });
   process.stdout.write(`shooting ${opts.repo}:${t.named} ... `);
 

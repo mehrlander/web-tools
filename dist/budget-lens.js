@@ -2,12 +2,17 @@
 if (typeof window !== 'undefined' && !window.__consoleLogs) {
  
 
+ 
+ 
+
+  const node = window.__logNode = (key, v) => (v && v.nodeType ? (v.nodeType === 1 ? v.cloneNode(false).outerHTML.replace(/<\/[^<]*>$/, '') : v.nodeName) : v);
   const text = window.__logText = (args) => args.map((a) => {
+    if (a && a.nodeType) return node('', a);
     if (a instanceof Error || (a && typeof a.stack === 'string' && 'message' in a)) {
       const says = `${a.name || 'Error'}: ${a.message}`;
       return !a.stack || a.stack.includes(says) ? a.stack || says : says + '\n' + a.stack;
     }
-    try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }
+    try { return typeof a === 'object' && a !== null ? JSON.stringify(a, node) : String(a); }
     catch (e) { return String(a); }
   }).join(' ');
   const keep = (level, msg, uncaught) => {
@@ -2235,10 +2240,12 @@ window.h = (tag, attrs = {}, ...kids) => {\n\
 \n\
 \n\
 \n\
+\n\
 window.mountTemplate = (view, html = view.template, then) => {\n\
   const el = view.$el\n\
   el.innerHTML = html\n\
-  view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
+  el.style.visibility = 'hidden'\n\
+  view.$nextTick(() => { el.style.visibility = ''; if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
 }\n\
 \n\
  \n\
@@ -3498,6 +3505,10 @@ window.copy.text = (text) => {\n\
     return best;\n\
   }\n\
 \n\
+ \n\
+\n\
+  const from = (raw, repo, ref = '') => parse(raw) || { repo, ref, path: raw };\n\
+\n\
 \n\
  \n\
 \n\
@@ -3665,6 +3676,16 @@ window.copy.text = (text) => {\n\
   const HUB = 'mehrlander/web-tools', SITE = 'https://mehrlander.github.io/web-tools/';\n\
   const running = () => { const at = window.GH?.refFor?.(HUB); return at && at !== 'main' ? at : ''; };\n\
   const page = (name, tail = '') => SITE + 'pages/' + (running() ? 'toss-render.html#gh=' + HUB + '@' + running() + ':pages/' : '') + name + tail;\n\
+ \n\
+\n\
+  const toss = (addr, query = '') => '../pages/toss-render.html#gh=' + fmt(addr) + (query ? '?' + query.replace(/^\\?/, '') : '');\n\
+\n\
+ \n\
+\n\
+  const declared = (e, { repo, ref, defaultRef }) => {\n\
+    const t = from(e.path, repo, ref && ref !== defaultRef ? ref : ''), query = typeof e.query === 'string' ? e.query.replace(/^\\?/, '') : '';\n\
+    return { ...t, query, url: toss(t, query), code: github.blob(t.repo, t.ref || (t.repo === repo && defaultRef) || 'main', t.path) };\n\
+  };\n\
   const app = (query) => SITE + 'app/?' + (running() ? 'use=' + enc(running()) + '&' : '')\n\
     + Object.entries(query).map(([k, v]) => k + '=' + enc(v).replace(/%3A/g, ':').replace(/%40/g, '@')).join('&');\n\
 \n\
@@ -3681,7 +3702,7 @@ window.copy.text = (text) => {\n\
 \n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "\n\
@@ -6376,6 +6397,9 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
 \n\
+\n\
+ \n\
+\n\
  \n\
 \n\
 \n\
@@ -6473,6 +6497,20 @@ window.copy.text = (text) => {\n\
     const root = doc.documentElement;\n\
     if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;\n\
     return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t), ink: /currentColor/i.test(t) };\n\
+  }\n\
+\n\
+\n\
+\n\
+  let drawings;\n\
+  const wanted = new Set();\n\
+  function svg({ repo, ref = '', path }) {\n\
+    drawings ||= window.Alpine?.reactive?.({}) || {};\n\
+    const key = repo + '@' + ref + ':' + path;\n\
+    if (!wanted.has(key)) {\n\
+      wanted.add(key);\n\
+      queueMicrotask(() => window.GH.job('Icons and marks', 'arrival', () => readSvg({ repo, ref, path })).then((s) => { drawings[key] = s; }));\n\
+    }\n\
+    return drawings[key];\n\
   }\n\
 \n\
   async function load(s) {\n\
@@ -6587,7 +6625,7 @@ window.copy.text = (text) => {\n\
     };\n\
   }\n\
 \n\
-  window.RepoMark = { spec, load, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
+  window.RepoMark = { spec, load, svg, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
 })();\n\
 ",
   "lib/kits/console.js": "\n\
@@ -6632,7 +6670,7 @@ window.copy.text = (text) => {\n\
   const snapshot = args => {\n\
     try { return structuredClone(args); }\n\
     catch (e) {\n\
-      try { return JSON.parse(JSON.stringify(args)); }\n\
+      try { return JSON.parse(JSON.stringify(args, window.__logNode)); }\n\
       catch (e2) { return null; }\n\
     }\n\
   };\n\

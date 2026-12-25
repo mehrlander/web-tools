@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { parse } from 'acorn';
 import { bundleText } from '../build/bundle-text.mjs';
 import { registers, heldBack, manifest } from '../build/registrations.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
@@ -102,6 +103,24 @@ test('the app holds back every file it loads at start that only registers, and s
   assert.ok(!/window\.gh\.load\("alpineComponents\/floor-prompts\.js"\)/.test(app), 'a part its host loads is not booted');
 });
 
+// Alpine's own files run as soon as the page's script waits for anything but a microtask,
+// and app() with them. A kit that came after such a wait would be missing as the first view
+// is drawn.
+test('the app waits for nothing between its bundle and the last kit it loads', () => {
+  const block = /<script type="module">([^]*?)<\/script>/.exec(readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8'))[1];
+  const { body } = parse(block, { ecmaVersion: 'latest', sourceType: 'module' }), from = body.findIndex(n => n.type === 'TryStatement') + 1;
+  const waits = body.slice(from).filter(n => n.type === 'ExpressionStatement' && n.expression.type === 'AwaitExpression').map(n => block.slice(n.start, n.end));
+  const paths = waits.map(w => /^await gh\.load\('([\w./-]+)'\);$/.exec(w)?.[1]);
+  assert.deepEqual(waits.filter((w, i) => !paths[i]), [], 'only loads are waited for');
+  assert.ok(from > 0 && paths.length > 40, paths.length + ' loads');
+  assert.equal(paths[0], 'kits/search-groups.js', 'which app() reads the address by');
+  const app = readFileSync(path.join(repoRoot, 'dist/app.js'), 'utf8');
+  // own way: which files the built bundle carries
+  assert.deepEqual(paths.filter(f => !app.includes('  "lib/' + f + '": ')), [], 'each is in the bundle, so none goes to the network');
+  // own way: the page's boot block runs only in a browser, and the wait it may not hold is one of its lines
+  for (const n of body.slice(from)) if (n.type !== 'ExpressionStatement') assert.doesNotMatch(block.slice(n.start, n.end), /\bawait\b/);
+});
+
 // ── A built bundle, imported ────────────────────────────────────────────────
 
 const FILES = {
@@ -145,6 +164,17 @@ test('a held file runs at the first use of a name it sets, once', async () => {
     window.Tally.n = 2;
     assert.equal(window.Tally.n, 2, 'a plain property from then on');
     assert.deepEqual(p.ran(), ['tally']);
+  } finally { p.close(); }
+});
+
+test('a run of loads from the bundle is in before any other task runs', async () => {
+  const p = await page();
+  try {
+    let other = false;
+    setImmediate(() => { other = true; });
+    for (const f of Object.keys(FILES)) await p.gh.load(f);
+    assert.equal(other, false, 'the loads waited for microtasks alone');
+    assert.ok('Tally' in window && window.Early.up);
   } finally { p.close(); }
 });
 

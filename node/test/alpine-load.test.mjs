@@ -45,3 +45,8 @@ test('the app shell preloads exactly the addresses the bundle inserts', () => {
   assert.ok(urls.length);
   for (const u of urls) assert.ok(shell.includes(`<link rel="preload" as="script" href="${u}">`), 'no preload for ' + u);
 });
+
+test('the app shell preloads its bundle at the address it imports', () => {
+  const at = [...shell.matchAll(/(?:href: |import\()'(\.\.\/dist\/app\.js[^']*)'/g)].map(m => m[1]);
+  assert.deepEqual([at.length, at[0]], [2, at[1]]);
+});

@@ -1,16 +1,4 @@
 {
- "app/index.html": [
-  "mehrlander/web-tools-private:state/configs.json",
-  "{board repo}:{board path}.md",
-  "{repo}:.web-tools.json",
-  "{repo}:{applications file}",
-  "{repo}:{board path}.md",
-  "{repo}:{loads file}",
-  "{repo}:{path}",
-  "{repo}:{project}/docs/README.md",
-  "{repo}:{project}/{path}",
-  "{target repo}:{page path}"
- ],
  "lib/alpineComponents/chats-view.js": [
   "mehrlander/chat-histories:annotations/catalog/frontier.json",
   "mehrlander/web-tools-private:state/configs.json",
@@ -74,6 +62,10 @@
   "mehrlander/web-tools-private:progress/index.json",
   "mehrlander/web-tools-private:state/sessions.json",
   "{owner}/{repo}:{board}.json"
+ ],
+ "lib/alpineComponents/project-view.js": [
+  "{repo}:docs/README.md",
+  "{repo}:DOCS.md"
  ],
  "lib/alpineComponents/public-browse.js": [
   "{owner}/{repo}:{path}"

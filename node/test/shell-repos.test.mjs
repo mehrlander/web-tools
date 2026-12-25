@@ -7,7 +7,7 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeGH } from './fake-gh.mjs';
 import { runLib, until } from './bootstrap.mjs';
-import { page, makeShell } from './shell.mjs';
+import { makeShell } from './shell.mjs';
 import { drawPart, drawn, SIDEBAR, LANDING } from './shell-draw.mjs';
 
 test('repoGlyph: resolves from estateRepos or config icon, falls back to ph-folder-simple', () => {
@@ -250,7 +250,7 @@ test('the repo masthead and every tab can be pressed, and draw what they name', 
   for (const name of ['App', 'Pages', 'Files', 'Overview']) {
     await press(tab(name));
     assert.equal(tab(name).getAttribute('aria-selected'), 'true');
-    panes.push([shell.landingPane, seen('iframe, [x-data]').map((el) => el.getAttribute('src') || el.getAttribute('x-data').split('(')[0])]);
+    panes.push([shell.landingPane, seen('iframe, [x-data] [x-data]').map((el) => el.getAttribute('src') || el.getAttribute('x-data').split('(')[0])]);
   }
   assert.deepEqual(panes, [['app', [shell.repoLandingUrl]], ['pages', ['gallery']], ['files', ['fileBrowser']], ['overview', []]]);
 
@@ -258,7 +258,8 @@ test('the repo masthead and every tab can be pressed, and draw what they name', 
   assert.deepEqual({ ...args.fileBrowser }, { repo: 'mehrlander/home', ref: 'claude/x', dir: '' });
 
   // 4. The README has !max-w-none (reading column house style).
-  assert.match(page, /class="prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200/);
+  // own way: the reading column is a style, and nothing else says it
+  assert.match($('article').className, /^prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200/);
 });
 
 // ── A repository's manifest and its recent files ─────────────────────────────
@@ -366,7 +367,7 @@ test('the sidebar and the repo menu both say the read failed, and a good read ta
   shell.view = 'docs';
   const { app, text } = await drawPart(SIDEBAR, failed);
   assert.equal(text().split(said).length - 1, 1, 'the sidebar draws it');
-  app.crumbMenu = true;
+  app.toggleCrumbMenu('', true);
   await drawn();
   assert.equal(text().split(said).length - 1, 2, 'and so does the menu');
   assert.doesNotMatch(text(), /No other repositories loaded/);

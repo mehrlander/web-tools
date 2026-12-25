@@ -51,6 +51,9 @@ const DECLS = declarations();
 const FLOOR = floorDeclarations();
 const ROUTES = routeIds();
 const SHELL = 'app/index.html';
+// What any view may draw with, from no file of its route: the shell, and the kit that
+// draws a repository's mark.
+const COMMON = [SHELL, 'lib/kits/repo-mark.js'];
 // A view drawn in another route's file: the Writes pane is in the estate
 // component's template, which docs/app-routes.csv lists under Branches and
 // Sessions.
@@ -166,7 +169,7 @@ test('a declared file source with a fixed path matches the code the view reaches
   for (const d of [...DECLS, ...FLOOR]) {
     const files = reach(FLOOR.includes(d) ? floorFiles() : [...ownFiles(d), d.file, ...(READS_THROUGH[d.id] || [])].filter(f => f !== SHELL));
     const reads = new Set([...files, SHELL].flatMap(f => byPath.get(f)?.reads || []));
-    const text = [...files, SHELL].map(code).join('\n');
+    const text = [...files, ...COMMON].map(code).join('\n');
     for (const s of sources(d).filter(s => s.kind === 'file')) {
       const p = pathOf(s), at = `${d.id}${s.tab ? '/' + s.tab : ''}: ${s.source}`;
       if (!/[{*]/.test(p) && !p.endsWith('/')) {
@@ -203,7 +206,7 @@ test('a path listed outside the model is still named by the code its views reach
   for (const [f, list] of Object.entries(OUTSIDE)) {
     assert.ok(DECLS.some(d => d.file === f), `view-reads-outside-model.json lists ${f}, which declares no model`);
     const starts = DECLS.filter(d => d.file === f).flatMap(d => [...ownFiles(d), ...(READS_THROUGH[d.id] || [])]);
-    const text = [...reach([...starts, f].filter(x => x !== SHELL)), SHELL].map(code).join('\n');
+    const text = [...reach([...starts, f].filter(x => x !== SHELL)), ...COMMON].map(code).join('\n');
     for (const src of list) {
       const p = src.slice(src.indexOf(':') + 1);
       const lead = /[{*]/.test(p) || p.endsWith('/') ? p.split(/[{*]/)[0].replace(/\/$/, '') : p.split('/').pop();
