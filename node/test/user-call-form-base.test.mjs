@@ -97,6 +97,13 @@ test('a documentation call has no deck below: the document card takes the full h
   assert.ok(root().querySelector('[data-call-card] [data-pr-chip]'), 'the PR stays a chip in the brief');
 });
 
+test('the PR card links the branch page at the PR\'s own branch', async () => {
+  await until(() => data().facts?.branch);
+  await tick(2);
+  const link = root().querySelector('[data-title-tip="Open the branch page"]');
+  assert.match(link.getAttribute('href'), /\/pages\/branch\.html#gh=me\/widget@feature\b/);
+});
+
 test('Diff draws the whole file as one unified diff, and leaves when another view is chosen', async () => {
   const view = (v) => root().querySelector(`[data-doc-view="${v}"]`).click();
   view('diff');

@@ -12,7 +12,8 @@ const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/new-material.js'), 'utf8'))(win);
 const N = win.NewMaterial;
 
-test('the browser store adds reviews and keeps earlier ones', async () => {
+test('the browser store adds reviews and keeps earlier ones', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) });
   const mem = {};
   globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); } };
   try {
@@ -20,10 +21,12 @@ test('the browser store adds reviews and keeps earlier ones', async () => {
     assert.equal(s.kind, 'browser');
     await s.add(['x 1']);
     const first = (await s.load())['x 1'];
-    await s.add(['x 1', 'y 2']);
+    t.mock.timers.tick(60000);
+    await s.add(['y 2']);
+    await s.add(['x 1']);
     const got = await s.load();
     assert.deepEqual(Object.keys(got).sort(), ['x 1', 'y 2']);
-    assert.equal(got['x 1'], first);
+    assert.equal(got['x 1'], first, 'a second review keeps the first one\'s time');
   } finally { delete globalThis.localStorage; }
 });
 
