@@ -13112,9 +13112,6 @@
   .outline-\[var\(--color-primary\)\] {
     outline-color: var(--color-primary);
   }
-  .outline-primary {
-    outline-color: var(--color-primary);
-  }
   .outline-warning {
     outline-color: var(--color-warning);
   }
