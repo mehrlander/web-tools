@@ -588,6 +588,13 @@ class GH {
 
 
  
+
+ 
+  static token() {
+    const t = String(window.TOKEN || '');
+    return t && !t.includes('🎟') ? t : window.ghAuth?.resolve?.() || '';
+  }
+
   static path(p) { return String(p ?? '').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/'); }
 
  

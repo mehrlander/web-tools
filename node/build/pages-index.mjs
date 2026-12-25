@@ -379,7 +379,6 @@ function index(){
   // with the viewer's token; with no token, or no shot, it keeps its placeholder.
   // The client stays outside Alpine's reactive state, which would wrap it.
   let store = null;
-  const token = () => { try { return window.TOKEN || window.ghAuth?.resolve?.() || ''; } catch { return ''; } };
   return {
     filter: 'main',
     q: '',
@@ -435,7 +434,7 @@ function index(){
         .filter(g => g.items.length);
     },
     watchShot(el, p){
-      if (p.img || !p.thumb || !window.GH || !token()) return;
+      if (p.img || !p.thumb || !window.GH?.token()) return;
       const io = new IntersectionObserver((seen) => {
         if (!seen.some(e => e.isIntersecting)) return;
         io.disconnect();
@@ -445,7 +444,7 @@ function index(){
     },
     async loadShot(p){
       try {
-        store ||= new window.GH({ token: token(), repo: '${SHOT_REPO}', ref: 'main' });
+        store ||= new window.GH({ token: window.GH.token(), repo: '${SHOT_REPO}', ref: 'main' });
         const d = await store.req('contents/' + p.thumb + '?ref=main');
         if (d && d.content) p.img = 'data:image/png;base64,' + d.content.replace(/\\s/g, '');
       } catch { /* no shot: the card keeps its placeholder */ }

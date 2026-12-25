@@ -591,6 +591,13 @@ class GH {
 
   // A file's path as part of an address, each part encoded: a # or ? in a name
   // would end the address there.
+  // The token a request may carry: the page's own, unless that is still the text
+  // a signed-out page holds in its place, else the saved one. '' for none.
+  static token() {
+    const t = String(window.TOKEN || '');
+    return t && !t.includes('🎟') ? t : window.ghAuth?.resolve?.() || '';
+  }
+
   static path(p) { return String(p ?? '').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/'); }
 
   // The bytes, undecoded. `get` is this plus UTF-8, which loses anything that is
@@ -22310,6 +22317,13 @@ export default class GH {\n\
 \n\
   // A file's path as part of an address, each part encoded: a # or ? in a name\n\
   // would end the address there.\n\
+  // The token a request may carry: the page's own, unless that is still the text\n\
+  // a signed-out page holds in its place, else the saved one. '' for none.\n\
+  static token() {\n\
+    const t = String(window.TOKEN || '');\n\
+    return t && !t.includes('🎟') ? t : window.ghAuth?.resolve?.() || '';\n\
+  }\n\
+\n\
   static path(p) { return String(p ?? '').replace(/^\\/+/, '').split('/').map(encodeURIComponent).join('/'); }\n\
 \n\
   // The bytes, undecoded. `get` is this plus UTF-8, which loses anything that is\n\

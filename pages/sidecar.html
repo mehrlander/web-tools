@@ -84,7 +84,7 @@
         document.addEventListener('visibilitychange', () => { if (!document.hidden) this.poll(); });
       },
 
-      token() { return window.TOKEN || window.ghAuth?.resolve?.() || ''; },
+      token() { return window.GH.token(); },
       gh(ref) { return new window.GH({ token: this.token(), repo: STORE, ref }); },
       async json(path, ref, fresh) {
         return JSON.parse((await this.gh(ref).get(path, fresh ? window.GH.FRESH : {})).text);

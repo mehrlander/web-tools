@@ -50,6 +50,11 @@ const HELPERS = [
     seen: ["'contents/' + path.split('/').map(encodeURIComponent).join('/')"],
     others: { 'lib/kits/repo-address.js': 'the same rule for a link, on a page with no GH', 'lib/kits/doc-authors.js': 'node/doc-authors-seed.mjs runs it with no GH' } },
   { call: 'window.GH.FRESH', home: 'lib/gh-api.js', shape: /FRESH\)? \|\| \{ ?cache/, seen: ["const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };"] },
+  { call: 'window.GH.token()', home: 'lib/gh-api.js', shape: /window\.TOKEN \|\| window\.ghAuth|includes\('🎟|TOKEN !== '🎟/,
+    seen: ["const token = () => window.TOKEN || window.ghAuth?.resolve() || '';", "tokenOk(){ const t = window.TOKEN; return !!t && !String(t).includes('🎟'); },"],
+    others: { 'lib/gh-auth.js': 'gives a client the saved one in its place', 'lib/kits/fab-text.js': 'the saved one first, since an account switch comes ahead of the page\'s',
+      'app/index.html': 'the page that holds the text, asked before GH is in', 'pages/repo-atlas.html': 'as app/index.html',
+      'pages/toss-render.html': 'reads the saved one before any library', 'pages/demos/repo-drag.html': 'a page with no library', 'pages/scratch/toss-top-probe.html': 'as toss-render.html' } },
   { call: 'window.RepoAddress.branch(repo, branch, pr)', home: 'lib/kits/repo-address.js', shape: /pages\/branch\.html#gh=['"`$]/, seen: ["  const branchUrl = (b) => 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=' + b.slug"],
     others: { 'lib/kits/look.js': 'the Lenovo\'s phone pages load it with no RepoAddress', 'lib/kits/recent-renders.js': 'node/walkthrough-check.mjs runs it alone',
       'lib/kits/fab-links.js': 'a path the floor panel opens in the app', 'lib/alpineComponents/floor-matters.js': 'as fab-links.js' } },
@@ -102,4 +107,13 @@ test('mountTemplate starts the markup on the next tick, and not for an element g
   gone.$el.isConnected = false;
   for (const f of ticks) f();
   assert.deepEqual([started, drawn], [[here.$el], 1]);
+});
+
+test('the token a request may carry is the page\'s, else the saved one, and never the text a signed-out page holds', () => {
+  const had = globalThis.window, ask = (TOKEN, saved) => { globalThis.window = { TOKEN, ghAuth: { resolve: () => saved } }; return RealGH.token(); };
+  try {
+    assert.deepEqual([ask('page', 'kept'), ask(undefined, 'kept'), ask('🎟️GitHubToken', 'kept'), ask('🎟️GitHubToken', ''), ask('', '')], ['page', 'kept', 'kept', '', '']);
+    globalThis.window = {};
+    assert.equal(RealGH.token(), '');
+  } finally { globalThis.window = had; }
 });

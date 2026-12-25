@@ -598,6 +598,13 @@ class GH {
 
 
  
+
+ 
+  static token() {
+    const t = String(window.TOKEN || '');
+    return t && !t.includes('🎟') ? t : window.ghAuth?.resolve?.() || '';
+  }
+
   static path(p) { return String(p ?? '').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/'); }
 
  
@@ -5140,7 +5147,7 @@ document.addEventListener('alpine:init', () => {\n\
     _keys: null, _onScroll: null, _sec: 0, _secFrame: 0,\n\
     get standalone() { return !this.cfg; },\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-    get token() { return [window.TOKEN, window.ghAuth?.resolve()].find((t) => t && !t.includes('🎟')) || ''; },\n\
+    get token() { return window.GH.token(); },\n\
 \n\
     template: `\n\
       <template x-if=\"standalone\">\n\
@@ -9128,7 +9135,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
     copiedMatter: '',\n\
 \n\
     editsOpen: '',\n\
-    get token() { return window.TOKEN || window.ghAuth?.resolve?.() || ''; },\n\
+    get token() { return window.GH.token(); },\n\
 \n\
     template() { return `\n\
       <div class=\"@container flex min-w-0 flex-col gap-2\" data-docs-held>\n\
@@ -33360,7 +33367,7 @@ document.addEventListener('alpine:init', function () {\n\
     .replace(/\\*\\*([^*]+)\\*\\*/g, '<strong class=\"font-semibold\">$1</strong>')\n\
     .replace(/`([^`]+)`/g, '<code class=\"rounded bg-base-200 px-1 font-mono text-[0.9em]\">$1</code>')\n\
     .replace(/\\n/g, '<br>') + '</p>').join('');\n\
-  const tokenNow = () => window.TOKEN || window.ghAuth?.resolve() || '';\n\
+  const tokenNow = () => window.GH.token();\n\
 \n\
   const locParam = k => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);\n\
  \n\
@@ -33955,7 +33962,7 @@ document.addEventListener('alpine:init', function () {\n\
     destroy() { this._swiper?.destroy(); this._offDrag?.(); this._offPeek?.(); this._rowCard?.remove(); },\n\
     el(name) { return this._host?.querySelector('[x-ref=\"' + name + '\"]') || null; },\n\
 \n\
-    hasToken() { return !!window.__app?.hasToken?.() || !!window.TOKEN; },\n\
+    hasToken() { return !!window.GH.token(); },\n\
     registry() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
 \n\
     async start() {\n\
@@ -34988,9 +34995,7 @@ document.addEventListener('alpine:init', function () {\n\
     merged: ['merge', 'merges'], pr: ['pull request opened', 'pull requests opened'], prclosed: ['pull request closed', 'pull requests closed'], closed: ['closed', 'closed'],\n\
   };\n\
 \n\
-\n\
-\n\
-  const token = () => { try { return window.TOKEN || window.ghAuth?.resolve?.() || ''; } catch { return window.TOKEN || ''; } };\n\
+  const token = () => window.GH.token();\n\
   const hasToken = () => !!token();\n\
   const shortDate = (d) => { const m = /^\\d{4}-(\\d{2})-(\\d{2})/.exec(d || ''); return m ? +m[1] + '/' + m[2] : ''; };\n\
 \n\
@@ -40060,8 +40065,7 @@ document.addEventListener('alpine:init', function() {\n\
       ];\n\
     },\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-\n\
-    get token() { return window.__app?.hasToken?.() === false ? '' : window.TOKEN || window.ghAuth?.resolve() || ''; },\n\
+    get token() { return window.GH.token(); },\n\
 \n\
     template: `\n\
       <div class=\"flex min-h-0 min-w-0 flex-1 flex-col gap-2\" data-looks>\n\
@@ -58748,7 +58752,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 (() => {\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const esc = (s) => window.esc(String(s ?? ''));\n\
-  const token = () => window.TOKEN || window.ghAuth?.resolve() || '', WHERE = 'alpineComponents/matter-brief.js';\n\
+  const token = () => window.GH.token(), WHERE = 'alpineComponents/matter-brief.js';\n\
 \n\
 \n\
 \n\
@@ -62781,7 +62785,7 @@ ${DIFF_ROWS}\n\
     get repoHref() { return this.addr ? window.RepoAddress.github.tree(this.addr.repo, this.addr.ref, this.dir.replace(/\\/$/, '')) : ''; },\n\
     get blobHref() { return this.addr ? window.RepoAddress.github.blob(this.addr.repo, this.addr.ref, this.addr.path) : ''; },\n\
 \n\
-    token() { try { return window.TOKEN || window.ghAuth?.resolve?.() || ''; } catch { return window.TOKEN || ''; } },\n\
+    token() { return window.GH.token(); },\n\
 \n\
     async load(src) {\n\
       const run = ++this._run;\n\
@@ -84240,7 +84244,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
     pane: 'spend', scope: 'all', r: null, readAt: 0,\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-    get token() { return [window.TOKEN, window.ghAuth?.resolve()].find((t) => t && !t.includes('🎟')) || ''; },\n\
+    get token() { return window.GH.token(); },\n\
 \n\
     template: `\n\
       <div class=\"@container flex min-w-0 flex-col gap-3\" data-usage>\n\
@@ -97002,7 +97006,7 @@ const ViewRegistry = {\n\
     } catch (e) { failed('Could not load the range notes', e); return null; }\n\
     if (stale()) return null;\n\
     const R = window.RangeNotes, N = window.Notes;\n\
-    const token = () => !!window.TOKEN && window.TOKEN !== '🎟️GitHubToken';\n\
+    const token = () => !!window.GH.token();\n\
     const REG = () => window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
     const reg = () => new window.GH({ token: window.TOKEN, repo: REG(), ref: 'main' });\n\
     const file = { repo: f.repo, path: f.name };\n\
@@ -129111,7 +129115,7 @@ window.FabTraffic = {\n\
   const flat = (s) => String(s || '').replace(/\\s+/g, ' ').trim();\n\
   const esc = (s) => window.esc(s);\n\
   const load = (p) => window.gh?.load?.(p);\n\
-  const tokenOf = (t) => { const v = t ?? (window.TOKEN || window.ghAuth?.resolve?.()); return v && !String(v).includes('🎟') ? v : ''; };\n\
+  const tokenOf = (t) => t ?? window.GH.token();\n\
   const toast = (...a) => window.Alpine?.store?.('toast')?.(...a);\n\
 \n\
   const on = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };\n\
@@ -129589,7 +129593,7 @@ window.FabTraffic = {\n\
  \n\
   const SESSIONS = new Map();\n\
   const sessions = (repo, { fresh = false } = {}) => window.GH.once(SESSIONS, repo, async () => {\n\
-    const at = (ref) => new window.GH({ token: window.TOKEN || window.ghAuth?.resolve?.(), repo, ref });\n\
+    const at = (ref) => new window.GH({ token: window.GH.token(), repo, ref });\n\
     if (!window.RepoSessionsCache) await window.gh.load('kits/repo-sessions-cache.js');\n\
     const S = window.RepoSessionsCache;\n\
     const { got, unread } = await window.GH.readEach([\n\
@@ -138292,8 +138296,7 @@ window.FabTraffic = {\n\
  \n\
         async loadDocPending(){\n\
           if (this.docPending || this._docPendingRun) return;\n\
-          const t = window.TOKEN;\n\
-          if (!t || String(t).includes('🎟')) return;\n\
+          if (!window.GH.token()) return;\n\
           this._docPendingRun = true;\n\
           try {\n\
             if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js');\n\
@@ -138625,7 +138628,7 @@ window.FabTraffic = {\n\
           note.append(form);\n\
           ta.focus();\n\
         },\n\
-        tokenOk(){ const t = window.TOKEN; return !!t && !String(t).includes('🎟'); },\n\
+        tokenOk(){ return !!window.GH.token(); },\n\
         b64(text){ return window.GH.toBase64(text); },\n\
 \n\
  \n\

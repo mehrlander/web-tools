@@ -333,7 +333,7 @@
       return r.text();
     },
     async read(a, spec) {
-      const token = window.TOKEN || window.ghAuth?.resolve() || '';
+      const token = window.GH.token();
       try { return (await new GH({ token, repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text; }
       catch (e) { throw new Error(`Could not read ${spec}${token ? '' : ' without a stored GitHub token'}: ${e.message}`); }
     },
