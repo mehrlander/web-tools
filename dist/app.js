@@ -10550,7 +10550,7 @@ document.addEventListener('alpine:init', function () {\n\
         const ready = window.dragSplitter ? Promise.resolve()\n\
           : (window.gh?.load ? window.gh.load('kits/drag-splitter.js') : Promise.resolve());\n\
         ready.then(() => this._mount(el)).catch(e => window.__note?.(e, {\n\
-          where: 'alpineComponents/drag-splitter.js', why: 'no divider; the layout keeps its own size' }));\n\
+          where: 'alpineComponents/drag-splitter.js', why: 'there is no line to drag, and the layout keeps its own size' }));\n\
       },\n\
 \n\
       _mount(el) {\n\
