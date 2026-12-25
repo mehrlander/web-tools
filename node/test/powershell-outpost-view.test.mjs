@@ -1110,7 +1110,12 @@ test('a pending update opens on Changes, a card per block; a pasted copy reads a
     assert.deepEqual(q('[data-change-row]').map(b => b.textContent.replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ')), ['1 A', '2 D'], 'the list holds every change, numbered');
     q('[data-change-row]')[1].click(); await settle();
     assert.equal(data.changeAt, 1); assert.match(el.querySelector('[data-change-head]').textContent, /2 · D/, 'a pick in the list moves the strip and the header follows');
-    data.goChange(0); await settle();
+    // Left steps the strip once focus is on the panel, and not from elsewhere.
+    const panel = el.querySelector('[data-unit-review]'), left = () => document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    const rect = panel.getBoundingClientRect; panel.getBoundingClientRect = () => ({ width: 400, left: 0, right: 400 });
+    document.activeElement.blur(); left(); assert.equal(data.changeAt, 1);
+    panel.focus(); left(); assert.equal(data.changeAt, 0);
+    panel.getBoundingClientRect = rect; panel.blur(); await settle();
     assert.match(el.querySelector('[data-unit-base]').textContent, /^Work set \(ccccccc\) → shipped \(/);
     assert.deepEqual([...data.detailTabs.map(t => t.key)], ['changes', 'adopted', 'code', 'diff', 'problems', 'outline']);
     data.setDetailTab('adopted'); await settle();

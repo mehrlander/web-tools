@@ -68,6 +68,7 @@ test('a tap focuses the control and opens nothing; the keyboard opens it', async
   assert.equal(gh.reads.length, 0);
   link.matches = (s) => s === ':focus-visible' || window.Element.prototype.matches.call(link, s);
   link.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+  await until(open, 'the card');
   await until(() => /const a/.test(card().textContent), 'the file');
 });
 

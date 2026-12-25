@@ -5,9 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { until } from './bootstrap.mjs';
-import { committed, mapPage } from './map-page.mjs';
+import { committed, HUB, mapPage } from './map-page.mjs';
 
-const { Alpine, open } = await mapPage();
+const { Alpine, open, window } = await mapPage();
 const UI = committed(...['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map((n) => 'data/ui-units/' + n + '.csv'));
 
 // Counts the calls to one of a part's functions.
@@ -23,6 +23,8 @@ test('Dimensions marks the picked code, and a pick does not build the blocks aga
     const rows = () => [...m.el.querySelectorAll('[data-at^="dim-"][aria-pressed]')], pressed = () => rows().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.at);
     await until(() => rows().length > 20 && pressed().length, 'the codes');
     assert.deepEqual(pressed(), [rows()[0].dataset.at], 'the first is shown until one is picked');
+    const heads = Object.fromEntries([...m.el.querySelectorAll('[data-map-sticky="group"] > [data-title-tip]')].map((h) => [h.textContent, h.dataset.titleTip]));
+    for (const d of window.Csv.rows(UI[HUB + ':data/ui-units/dimensions.csv'])) assert.equal(heads[d.name]?.toLowerCase(), d.holds.toLowerCase() + '.', 'what ' + d.name + ' holds, on its heading');
     const built = counted(m.part, 'patGroupsOf'), last = rows().at(-1);
     last.click();
     await until(() => pressed().join() === last.dataset.at, 'the pick');

@@ -178,6 +178,9 @@ window.TurnViews = { before: (r, iso) => Date.parse(r.ended) < Date.parse(iso), 
   of: (r, n) => (n === 1 ? { n: 1, total: 1, files: [] } : null) };
 async function turn(want) {
   const p = Object.assign(make(), { want: { n: 0, at: '', card: -1, ...want }, $nextTick: () => {} });
+  // Each line the page shows while it reads.
+  p.lines = [];
+  Object.defineProperty(p, 'archiving', { get: () => p.lines.at(-1), set: (v) => p.lines.push(v) });
   await p.open();
   return p;
 }
@@ -186,6 +189,7 @@ test('turn.html opens an archived turn by its instant, and never calls one pendi
   fresh();
   const p = await turn({ id: 'e102d803247a688c', at: '2026-10-01T10:00:00Z' });
   assert.deepEqual([p.pending, p.err, p.turn?.n], [false, '', 1]);
+  assert.match(p.lines.join('|'), /^\|Reading from the archive, \d+ B\|$/, 'said while it reads, and gone after');
   const late = await turn({ id: 'e102d803247a688c', at: '2026-10-02T10:00:00Z' });
   assert.equal(late.pending, false);
   assert.match(late.err, /archived, and it ends before this turn/);
