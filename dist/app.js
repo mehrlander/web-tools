@@ -102942,7 +102942,9 @@ return (async () => {\n\
   }\n\
 \n\
   const PUT_TRIES = 6;\n\
-  const TOLD = 1e6;\n\
+\n\
+\n\
+  const told = (text) => text.length < 4e6 ? text : null;\n\
   const FRESH = () => window.GH.FRESH;\n\
   async function putContent(gh, path, content, message, opts = {}) {\n\
     const msg = message || `update ${path}`;\n\
@@ -103008,29 +103010,43 @@ return (async () => {\n\
 \n\
   window.GH.prototype.save = function(path, value, message, opts = {}) {\n\
     const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);\n\
-    return putContent(this, path, utf8ToBase64(text), message, { ...opts, text: text.length < TOLD ? text : null });\n\
+    return putContent(this, path, utf8ToBase64(text), message, { ...opts, text: told(text) });\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+  const FOLD_TRIES = 6;\n\
+  window.GH.prototype.fold = async function(path, read, make, message) {\n\
+    for (let attempt = 1; ; attempt++) {\n\
+      const held = await read(), text = make(held);\n\
+      if (text == null) return { held, text: null, sha: held?.sha || '' };\n\
+      try {\n\
+        const res = await putContent(this, path, utf8ToBase64(text), typeof message === 'function' ? message() : message, { sha: held?.sha, strict: true, text: told(text) });\n\
+        return { held, text, sha: res.content.sha };\n\
+      } catch (e) {\n\
+        if ((e?.status !== 409 && e?.status !== 422) || attempt >= FOLD_TRIES) throw e;\n\
+        await new Promise(r => setTimeout(r, 300 * attempt * attempt + Math.random() * 250));\n\
+      }\n\
+    }\n\
   };\n\
 \n\
  \n\
 \n\
 \n\
- \n\
-  const APPEND_TRIES = 6;\n\
   window.GH.prototype.append = async function(path, make, message) {\n\
     if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
-    for (let attempt = 1; ; attempt++) {\n\
-      const f = await window.GH.found(this.get(path, { ...FRESH(), ref: this.ref }));\n\
 \n\
-      const mine = window.LastWrite?.ours(this.repo, path, f?.sha, this.ref), cur = mine?.text != null ? mine : f;\n\
-      const text = make(cur?.text || '');\n\
-      try {\n\
-        await putContent(this, path, utf8ToBase64(text), typeof message === 'function' ? message() : message, { sha: cur?.sha, strict: true, text });\n\
-        return text;\n\
-      } catch (e) {\n\
-        if ((e?.status !== 409 && e?.status !== 422) || attempt >= APPEND_TRIES) throw e;\n\
-        await new Promise(r => setTimeout(r, 300 * attempt * attempt + Math.random() * 250));\n\
-      }\n\
-    }\n\
+    const read = async () => {\n\
+      const f = await window.GH.found(this.get(path, { ...FRESH(), ref: this.ref }));\n\
+      const mine = window.LastWrite?.ours(this.repo, path, f?.sha, this.ref);\n\
+      return mine?.text != null ? mine : f;\n\
+    };\n\
+    return (await window.GH.prototype.fold.call(this, path, read, (f) => make(f?.text || ''), message)).text;\n\
   };\n\
 \n\
 \n\
@@ -165138,9 +165154,11 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+\n\
  \n\
 \n\
 \n\
+ \n\
 \n\
  \n\
  \n\
@@ -165309,11 +165327,14 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-  async function saveMonth({ X, month, c, starts, readFold, saveFold }) {\n\
-    const path = X.shardPath(month), base = await readFold(path), held = asDoc(base?.doc);\n\
-    const shard = X.mergeShard(held, c.terms, starts && keptIds(held, starts, month), c.counts), text = X.shardText(shard);\n\
-    if (X.shardChanged(held, shard))\n\
-      await saveFold(path, text, 'Update session search index (' + path + ')', base);\n\
+  async function saveMonth({ X, month, c, starts, saveFold }) {\n\
+    const path = X.shardPath(month);\n\
+    let shard, text;\n\
+    await saveFold(path, (doc) => {\n\
+      const held = asDoc(doc);\n\
+      shard = X.mergeShard(held, c.terms, starts && keptIds(held, starts, month), c.counts); text = X.shardText(shard);\n\
+      return X.shardChanged(held, shard) ? text : null;\n\
+    }, 'Update session search index (' + path + ')');\n\
     return { shard, bytes: text.length };\n\
   }\n\
 \n\
@@ -165331,10 +165352,8 @@ ${body.outerHTML}\n\
     const nowISO = new Date().toISOString();\n\
 \n\
  \n\
-\n\
  \n\
-    const base = await readFold(S.CACHE_PATH);\n\
-    const prev = base?.doc || null;\n\
+    const prev = (await readFold(S.CACHE_PATH))?.doc || null;\n\
 \n\
 \n\
  \n\
@@ -165380,9 +165399,12 @@ ${body.outerHTML}\n\
 \n\
     let titles = exported;\n\
     try {\n\
-      const tbase = await readFold(S.SEEN_PATH);\n\
-      const had = asDoc(tbase?.doc), seen = S.mergeSeen(had, Object.values(sightings));\n\
-      if (seen !== had) await saveFold(S.SEEN_PATH, seen, 'Update session titles (' + S.SEEN_PATH + ')', tbase);\n\
+      let seen;\n\
+      await saveFold(S.SEEN_PATH, (doc) => {\n\
+        const had = asDoc(doc);\n\
+        seen = S.mergeSeen(had, Object.values(sightings));\n\
+        return seen === had ? null : seen;\n\
+      }, 'Update session titles (' + S.SEEN_PATH + ')');\n\
       titles = S.joinTitles(exported, seen);\n\
     } catch (e) {\n\
       for (const [path, seen] of Object.entries(sightings)) if (Object.keys(seen).length) again.add(path);\n\
@@ -165409,7 +165431,7 @@ ${body.outerHTML}\n\
       }\n\
     }\n\
     for (const [month, c] of Object.entries(byMonth)) {\n\
-      try { written[month] = await saveMonth({ X, month, c, starts: readAll ? starts : null, readFold, saveFold }); }\n\
+      try { written[month] = await saveMonth({ X, month, c, starts: readAll ? starts : null, saveFold }); }\n\
       catch (e) {\n\
         for (const path of c.paths) again.add(path);\n\
         onFailure({ phase: 'search', error: e }); warn('session search index:', e?.message || e);\n\
@@ -165421,35 +165443,36 @@ ${body.outerHTML}\n\
 \n\
 \n\
     await recordKit();\n\
-    const next = S.buildCache(prev, fetched, listing.map(e => e.path), nowISO, titles);\n\
 \n\
 \n\
     const complete = readAll && !again.size;\n\
+    let next, committed;\n\
 \n\
-    const changed = S.cacheChanged(prev, next);\n\
+    const { sha } = await saveFold(S.CACHE_PATH, (held) => {\n\
+      next = S.buildCache(held, fetched, listing.map(e => e.path), nowISO, titles);\n\
+      const changed = S.cacheChanged(held, next);\n\
  \n\
 \n\
 \n\
 \n\
-    const checkpointed = !changed && (Object.keys(fetched).some(path => owed.has(path) && fetched[path].sha)\n\
-      || (checkpointProgress && !complete && S.stalePaths(next, listing).length < stale.length));\n\
-\n\
-\n\
-    let sha = base?.sha || '';\n\
-    if (changed || checkpointed) {\n\
-      next.runs = runs?.push(prev?.runs, {\n\
+      const checkpointed = !changed && (Object.keys(fetched).some(path => owed.has(path) && fetched[path].sha)\n\
+        || (checkpointProgress && !complete && S.stalePaths(next, listing).length < stale.length));\n\
+      committed = { changed, checkpointed };\n\
+      if (!changed && !checkpointed) return null;\n\
+      next.runs = runs?.push(held?.runs, {\n\
         at: new Date().toISOString(), ms: Date.now() - t0,\n\
         checked: listing.length, read: Object.keys(fetched).length, deferred,\n\
         ...(via ? { via } : {}),\n\
-      }) ?? prev?.runs;\n\
-      sha = (await saveFold(S.CACHE_PATH, next, 'Update sessions cache (state/sessions.json)', base))?.content?.sha || sha;\n\
+      }) ?? held?.runs;\n\
+      return next;\n\
+    }, 'Update sessions cache (state/sessions.json)');\n\
+    const { changed, checkpointed } = committed;\n\
 \n\
 \n\
+    if (changed || checkpointed) {\n\
       try {\n\
         const menu = S.buildMenuIndex(next);\n\
-        const mbase = await readFold(S.MENU_PATH);\n\
-        if (S.menuChanged(mbase?.doc || null, menu))\n\
-          await saveFold(S.MENU_PATH, menu, 'Update session menu index (state/session-menu.json)', mbase);\n\
+        await saveFold(S.MENU_PATH, (held) => S.menuChanged(held, menu) ? menu : null, 'Update session menu index (state/session-menu.json)');\n\
       } catch (e) { onFailure({ phase: 'menu', error: e }); warn('session menu index:', e?.message || e); }\n\
     }\n\
 \n\
@@ -165467,8 +165490,7 @@ ${body.outerHTML}\n\
 \n\
     try {\n\
       const order = S.buildMenuIndex(next).recent.map(e => e[0]);\n\
-      const pbase = await readFold(X.PRINTS.PATH);\n\
-      const kept = X.readPrints(pbase?.doc || null);\n\
+      const kept = X.readPrints((await readFold(X.PRINTS.PATH))?.doc || null);\n\
       const read = {};\n\
       for (const [path, hit] of Object.entries(fetched)) if (hit?.record) read[idOf(path)] = hit.record;\n\
       const byId = {};\n\
@@ -165481,8 +165503,7 @@ ${body.outerHTML}\n\
         catch (err) { onFailure({ phase: 'reply-prints', error: err, path: e.path }); warn('reply prints', e.path, err?.message || err); }\n\
       }\n\
       const prints = X.buildPrints(order, byId);\n\
-      if (X.printsChanged(pbase?.doc || null, prints))\n\
-        await saveFold(X.PRINTS.PATH, prints, 'Update reply prints (' + X.PRINTS.PATH + ')', pbase);\n\
+      await saveFold(X.PRINTS.PATH, (held) => X.printsChanged(held, prints) ? prints : null, 'Update reply prints (' + X.PRINTS.PATH + ')');\n\
     } catch (e) { onFailure({ phase: 'reply-prints', error: e }); warn('reply prints:', e?.message || e); }\n\
 \n\
 \n\
@@ -165506,8 +165527,7 @@ ${body.outerHTML}\n\
   async function writeReach({ X, listing, written = {}, readFold, saveFold, readChats = null, nowISO, rebuilt = false, onFailure = () => {}, warn = console.warn }) {\n\
     try {\n\
       const sizes = listing.stateSizes || new Map();\n\
-      const rbase = await readFold(X.REACH.PATH);\n\
-      const prevReach = asDoc(rbase?.doc);\n\
+      const prevReach = asDoc((await readFold(X.REACH.PATH))?.doc);\n\
       const prevMonths = (!rebuilt && prevReach?.v === X.REACH.V && prevReach.lanes?.sessions?.months) || {};\n\
       const shardMonths = new Set(Object.keys(written));\n\
       for (const p of sizes.keys()) { const m = p.match(/^state\\/sessions-index\\/(\\d{4}-\\d{2})\\.json$/); if (m) shardMonths.add(m[1]); }\n\
@@ -165536,9 +165556,10 @@ ${body.outerHTML}\n\
       } catch (e) { warn('content reach:', e?.message || e); }\n\
       if (sizes.has('state/files.json')) lanes.names = { bytes: sizes.get('state/files.json') };\n\
       lanes.chats = readChats ? await readChats(prevReach?.lanes?.chats || null) : null;\n\
-      const reach = X.buildReach(prevReach, lanes, nowISO);\n\
-      if (X.reachChanged(prevReach, reach))\n\
-        await saveFold(X.REACH.PATH, reach, 'Update search reach (' + X.REACH.PATH + ')', rbase);\n\
+      await saveFold(X.REACH.PATH, (doc) => {\n\
+        const held = asDoc(doc), reach = X.buildReach(held, lanes, nowISO);\n\
+        return X.reachChanged(held, reach) ? reach : null;\n\
+      }, 'Update search reach (' + X.REACH.PATH + ')');\n\
     } catch (e) { onFailure({ phase: 'reach', error: e }); warn('search reach:', e?.message || e); }\n\
   }\n\
 \n\
@@ -165577,7 +165598,7 @@ ${body.outerHTML}\n\
     const written = {};\n\
     const starts = startsOf(listing);\n\
     for (const m of Object.keys(byMonth).sort())\n\
-      written[m] = await saveMonth({ X, month: m, c: byMonth[m], starts, readFold, saveFold });\n\
+      written[m] = await saveMonth({ X, month: m, c: byMonth[m], starts, saveFold });\n\
     const stale = [...(listing.stateSizes || new Map()).keys()]\n\
       .map(p => (p.match(/^state\\/sessions-index\\/(\\d{4}-\\d{2})\\.json$/) || [])[1]).filter(m => m && !written[m]);\n\
     await writeReach({ X, listing, written, readFold, saveFold, readChats, nowISO, rebuilt: true, onFailure, warn });\n\

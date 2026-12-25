@@ -3043,15 +3043,16 @@ function app(){ searchViewRedirect(); return {
 
     // Folded onto the file as it is now, not as it was before the reads. Every
     // repository it already holds is carried, seen by this token or not.
-    const base = await this.readForFold(reg, R.CACHE_PATH), prev = base?.doc || null;
-    const next = R.buildCache(prev, Object.fromEntries(got), new Date().toISOString(), R.HISTORY_CAP, Object.keys(prev?.repos || {}));
+    let changed;
+    const { saved } = await this.saveFold(reg, R.CACHE_PATH, (prev) => {
+      const next = R.buildCache(prev, Object.fromEntries(got), new Date().toISOString(), R.HISTORY_CAP, Object.keys(prev?.repos || {}));
+      changed = R.changedRepos(prev, next).length;
+      if (!changed) return null;
+      next.runs = this.runRecord(prev, t0, { checked: repos.length, changed, skipped: repos.length - due.length, failed: unread.length });
+      return next;
+    }, 'Update config cache (state/configs.json)');
     this.stampCheck(this._cacheCheckKey);
-    const changed = R.changedRepos(prev, next);
-    if (changed.length) {
-      next.runs = this.runRecord(prev, t0, { checked: repos.length, changed: changed.length, skipped: repos.length - due.length, failed: unread.length });
-      await this.saveFold(reg, R.CACHE_PATH, next, 'Update config cache (state/configs.json)', base);
-    }
-    return { committed: changed.length > 0, changed: changed.length, checked: repos.length, failed: unread.length };
+    return { committed: saved, changed, checked: repos.length, failed: unread.length };
   },
   // One repository's manifest and its alignment grade. A file that is not there is
   // none; a read that failed, or a manifest that is not JSON, throws, and the
@@ -3102,7 +3103,7 @@ function app(){ searchViewRedirect(); return {
     // scanned and main is taken for the default.
     const metaOf = new Map((await new window.GH({ token: window.TOKEN }).repos()
       .catch(e => { window.__note?.(e, { where: 'app/index.html', why: 'The activity crawl takes main for every default branch' }); return []; })).map(r => [r.full_name, r]));
-    let base = await this.readForFold(reg, A.CACHE_PATH), prev = base?.doc || null;
+    let prev = (await this.readForFold(reg, A.CACHE_PATH))?.doc || null;
 
     const fetched = {}, failed = [], active = [], queue = [...members];
     let done = 0;
@@ -3126,15 +3127,16 @@ function app(){ searchViewRedirect(); return {
 
     // Folded onto the file as it is now, not as it was before the reads. One that
     // failed keeps its entry, since `members` says who is carried.
-    base = await this.readForFold(reg, A.CACHE_PATH); prev = base?.doc || null;
-    const next = A.buildCache(prev, fetched, new Date(now).toISOString(), A.COMMIT_CAP, members);
-    this.stampCheck(this._activityCheckKey);
-    const changed = A.changedRepos(prev, next);
-    let sha = base?.sha || '';
-    if (changed.length) {
+    let next, changed;
+    const { sha, saved } = await this.saveFold(reg, A.CACHE_PATH, (held) => {
+      prev = held;
+      next = A.buildCache(prev, fetched, new Date(now).toISOString(), A.COMMIT_CAP, members);
+      changed = A.changedRepos(prev, next);
+      if (!changed.length) return null;
       next.runs = this.runRecord(prev, t0, { checked: members.length, changed: changed.length, failed: failed.length, pass: 'scan' });
-      sha = (await this.saveFold(reg, A.CACHE_PATH, next, 'Update activity cache (state/activity.json)', base))?.content?.sha || sha;
-    }
+      return next;
+    }, 'Update activity cache (state/activity.json)');
+    this.stampCheck(this._activityCheckKey);
     // The file a repository, for a reader of one (RepoActivityCache.saveShards).
     try {
       if (!reg.commitFiles) await window.gh?.load?.('gh-transfer.js');
@@ -3142,7 +3144,7 @@ function app(){ searchViewRedirect(); return {
     } catch (e) { this.crawlMissed([], 'activity by repository', e); }
     // Changed or not: this index has a mark of its own, each repository's tip.
     await this._crawlFiles(members, next).catch(e => this.crawlMissed([], 'the file index', e));
-    return { total: members.length, changed, failed, committed: changed.length > 0, doc: next, sha };
+    return { total: members.length, changed, failed, committed: saved, doc: next, sha };
   },
 
   // ── File names: state/files.json (kits/file-index.js) ─────────────────────
@@ -3152,8 +3154,7 @@ function app(){ searchViewRedirect(); return {
     const F = window.FileIndex;
     if (!F || !members?.length) return null;
     const t0 = Date.now(), reg = this.registry();
-    let base = await this.readForFold(reg, F.CACHE_PATH);
-    const prev = base?.doc || null, fetched = {}, failed = [], queue = [...members];
+    const before = (await this.readForFold(reg, F.CACHE_PATH))?.doc || null, fetched = {}, failed = [], queue = [...members];
     let calls = 0;
     const worker = async () => {
       for (let repo; (repo = queue.shift());) {
@@ -3162,21 +3163,22 @@ function app(){ searchViewRedirect(); return {
         const commits = act?.repos?.[repo]?.recentCommits;
         const head = window.RepoActivityCache?.contentHead?.(commits) || commits?.[0]?.sha || '';
         try {
-          const e = await F.crawlRepo(repo, head, { makeGH: (r) => new window.GH({ token: window.TOKEN, repo: r }), prev: prev?.repos?.[repo] || null });
+          const e = await F.crawlRepo(repo, head, { makeGH: (r) => new window.GH({ token: window.TOKEN, repo: r }), prev: before?.repos?.[repo] || null });
           if (e) { fetched[repo] = e; calls += e.carried ? 0 : (e.calls || 0); }
         } catch (e) { this.crawlMissed(failed, repo, e); }
       }
     };
     await Promise.all(Array.from({ length: this.ACTIVITY_REPO_POOL }, worker));
-    const next = F.buildIndex(prev, fetched, members, new Date().toISOString()), changed = F.changedRepos(prev, next);
-    if (!changed.length) return { changed, failed, doc: prev };
-    next.runs = this.runRecord(prev, t0, { checked: members.length, changed: changed.length, failed: failed.length, calls });
-    base = await this.readForFold(reg, F.CACHE_PATH);
-    // Saved as its own text, a line a folder, and remembered as the document.
-    const res = await reg.save(F.CACHE_PATH, F.serialize(next), 'Update file index (state/files.json)', { sha: base?.sha });
-    window.LastWrite?.note(this.REGISTRY_REPO, F.CACHE_PATH, next, res?.content?.sha);
-    window.EstateSearch?.setFileIndex?.(next);
-    return { changed, failed, doc: next };
+    let changed;
+    const { doc, saved } = await this.saveFold(reg, F.CACHE_PATH, (prev) => {
+      const next = F.buildIndex(prev, fetched, members, new Date().toISOString());
+      changed = F.changedRepos(prev, next);
+      if (!changed.length) return null;
+      next.runs = this.runRecord(prev, t0, { checked: members.length, changed: changed.length, failed: failed.length, calls });
+      return next;
+    }, 'Update file index (state/files.json)', F.serialize);
+    if (saved) window.EstateSearch?.setFileIndex?.(doc);
+    return { changed, failed, doc };
   },
 
   // ── Sessions: state/sessions.json ─────────────────────────────────────────
@@ -3201,7 +3203,7 @@ function app(){ searchViewRedirect(); return {
     return await C.fold({
       reg, S, listing, runs: window.CrawlRuns,
       readFold: (path) => this.readForFold(reg, path),
-      saveFold: (path, doc, message, base) => this.saveFold(reg, path, doc, message, base),
+      saveFold: (path, make, message) => this.saveFold(reg, path, make, message),
       // The export store at the page's selection, where the link names one.
       readTitles: () => window.SessionsCrawl.readTitles(new window.GH({ token: window.TOKEN, repo: S.TITLES_REPO }), S),
       loadIndex: async () => {
@@ -3299,10 +3301,19 @@ function app(){ searchViewRedirect(); return {
     const r = await window.GH.found(reg.get(path, window.GH.FRESH)), read = r && { doc: JSON.parse(r.text), sha: r.sha };
     return window.LastWrite?.reconcile(this.REGISTRY_REPO, path, read) || read;
   },
-  async saveFold(reg, path, doc, message, base){
-    const res = await reg.save(path, doc, message, { sha: base?.sha });
-    window.LastWrite?.note(this.REGISTRY_REPO, path, doc, res?.content?.sha);
-    return res;
+  // Saves what `make` folds onto that file, null for nothing to save, and folds
+  // again onto a fresh read where another write got in first (gh-store.js, fold).
+  // A copy of this page's that GitHub refused is no longer read for the file.
+  // Gives { doc, sha, saved }, `doc` the file as it then stands.
+  async saveFold(reg, path, make, message, text = (d) => JSON.stringify(d, null, 2)){
+    let doc = null, tried = false;
+    const read = () => { if (tried) window.LastWrite?.forget(this.REGISTRY_REPO, path); tried = true; return this.readForFold(reg, path); };
+    const { held, text: saved, sha } = await reg.fold(path, read, (base) => {
+      doc = make(base?.doc ?? null);
+      return doc == null || typeof doc === 'string' ? doc : text(doc);
+    }, message);
+    if (saved != null) window.LastWrite?.note(this.REGISTRY_REPO, path, doc, sha);
+    return { doc: saved == null ? held?.doc ?? null : doc, sha, saved: saved != null };
   },
   // A run's record rides the commit it was making anyway (kits/crawl-runs.js).
   runRecord(prev, t0, figures){
@@ -3344,9 +3355,8 @@ function app(){ searchViewRedirect(); return {
     const run = { at: new Date(slot.t0).toISOString(), ms: Date.now() - slot.t0, verb: slot.verb, unit: slot.unit,
       calls: rows.length + lost, rows, truncated: lost > 0,
       failed: rows.filter(r => r.s >= 400).length, rateLow: rates.length ? Math.min(...rates) : null };
-    const reg = this.registry(), base = await this.readForFold(reg, this.CALLS_PATH);
-    await this.saveFold(reg, this.CALLS_PATH, { generatedAt: new Date().toISOString(), runs: { ...(base?.doc?.runs || {}), [key]: run } },
-      'Log ' + key + ' crawl calls (state/calls.json)', base);
+    await this.saveFold(this.registry(), this.CALLS_PATH, (held) => ({ generatedAt: new Date().toISOString(), runs: { ...held?.runs, [key]: run } }),
+      'Log ' + key + ' crawl calls (state/calls.json)');
   },
 
   // The app's routes and the files each open pull request touches

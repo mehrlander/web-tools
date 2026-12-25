@@ -116,29 +116,32 @@ function store(records) {
     decode: (b64) => Buffer.from(b64, 'base64').toString('utf8'),
   };
   let w = 0;
+  // `make` gives the new document from the one stored, or null for none to save.
+  const save = (p, make) => {
+    const doc = make(files[p]?.doc || null);
+    if (doc == null) return { sha: files[p]?.sha || '', saved: false };
+    writes.push(p);
+    if (refused.has(p)) throw Object.assign(new Error('503'), { status: 503 });
+    // A shard is saved as its compact text; a later read parses it.
+    files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)), sha: 'w' + (++w) };
+    return { sha: files[p].sha, saved: true };
+  };
   const pass = async (opts = {}) => {
     reads.length = 0; writes.length = 0;
-    const order = [];
     const listing = await C.listRecords(reg, S);
     const r = await C.fold({
       reg, S, listing,
       readFold: async (p) => files[p] || null,
-      saveFold: async (p, doc, message) => {
-        order.push('save ' + p); writes.push(p);
-        if (refused.has(p)) throw Object.assign(new Error('503'), { status: 503 });
-        // A shard is saved as its compact text; a later read parses it.
-        files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)), sha: 'w' + (++w) };
-        return { content: { sha: files[p].sha } };
-      },
+      saveFold: async (p, make) => save(p, make),
       readTitles: async () => null, loadIndex: async () => X, runs: CrawlRuns, warn: () => {},
       ...opts,
     });
-    return { ...r, reads: reads.length, writes: [...writes], order };
+    return { ...r, reads: reads.length, writes: [...writes], order: writes.map((p) => 'save ' + p) };
   };
   const reindex = async () => C.reindex({
     reg, listing: await C.listRecords(reg, S), loadIndex: async () => X, warn: () => {},
     readFold: async (p) => files[p] || null,
-    saveFold: async (p, doc) => { files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)), sha: 'w' + (++w) }; return {}; },
+    saveFold: async (p, make) => save(p, make),
   });
   return { put, pass, reindex, files, tree, unavailable, refused, reg };
 }
@@ -506,7 +509,7 @@ test('reindex merges two records that share a short id instead of keeping the la
                 decode: (c) => Buffer.from(c, 'base64').toString('utf8') };
   const ri = await C.reindex({ reg, listing, loadIndex: async () => X, warn: () => {},
     readFold: async (p) => files[p] || null,
-    saveFold: async (p, doc) => { files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)) }; return {}; } });
+    saveFold: async (p, make) => { const doc = make(files[p]?.doc || null); if (doc != null) files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)) }; return {}; } });
   assert.deepEqual(ri.months, ['2026-07']);
   const shard = files['state/sessions-index/2026-07.json'].doc;
   assert.deepEqual([...X.search([shard], 'amber')], ['00000000']);

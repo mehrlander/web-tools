@@ -2491,7 +2491,9 @@ return (async () => {\n\
   }\n\
 \n\
   const PUT_TRIES = 6;\n\
-  const TOLD = 1e6;   // the longest text kits/last-write.js is given to hold\n\
+  // The text kits/last-write.js is given to hold, null for one longer than any\n\
+  // file a page draws (state/activity.json, 2.9 million characters).\n\
+  const told = (text) => text.length < 4e6 ? text : null;\n\
   const FRESH = () => window.GH.FRESH;\n\
   async function putContent(gh, path, content, message, opts = {}) {\n\
     const msg = message || `update ${path}`;\n\
@@ -2557,29 +2559,43 @@ return (async () => {\n\
   // rather than a retry over the newer version (see putContent).\n\
   window.GH.prototype.save = function(path, value, message, opts = {}) {\n\
     const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);\n\
-    return putContent(this, path, utf8ToBase64(text), message, { ...opts, text: text.length < TOLD ? text : null });\n\
+    return putContent(this, path, utf8ToBase64(text), message, { ...opts, text: told(text) });\n\
   };\n\
 \n\
-  // ADD TO A FILE THAT OTHERS ALSO ADD TO, a log of JSON lines above all.\n\
-  // `make(text)` gives the whole new text from the file's own ('' for none) and\n\
-  // is asked again for each try, so what landed in between is kept. `message`\n\
-  // may be a function, read once `make` has run. Resolves to the new text.\n\
-  const APPEND_TRIES = 6;\n\
-  window.GH.prototype.append = async function(path, make, message) {\n\
-    if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+  // SAVE A WHOLE FILE THAT OTHERS ALSO WRITE. `read()` gives the file as it is\n\
+  // now, null for none, and `make(held)` the new text from what it gave, or null\n\
+  // for nothing to save. Another write in between refuses the save, and then both\n\
+  // run again, so no save goes over a version it was not made from, and a read\n\
+  // that fails ends it with nothing saved. `message` may be a function, read once\n\
+  // `make` has run. Resolves to { held, text, sha }, `text` null where nothing\n\
+  // was saved.\n\
+  const FOLD_TRIES = 6;\n\
+  window.GH.prototype.fold = async function(path, read, make, message) {\n\
     for (let attempt = 1; ; attempt++) {\n\
-      const f = await window.GH.found(this.get(path, { ...FRESH(), ref: this.ref }));\n\
-      // An answer that lags behind this page's last write gives way to it.\n\
-      const mine = window.LastWrite?.ours(this.repo, path, f?.sha, this.ref), cur = mine?.text != null ? mine : f;\n\
-      const text = make(cur?.text || '');\n\
+      const held = await read(), text = make(held);\n\
+      if (text == null) return { held, text: null, sha: held?.sha || '' };\n\
       try {\n\
-        await putContent(this, path, utf8ToBase64(text), typeof message === 'function' ? message() : message, { sha: cur?.sha, strict: true, text });\n\
-        return text;\n\
+        const res = await putContent(this, path, utf8ToBase64(text), typeof message === 'function' ? message() : message, { sha: held?.sha, strict: true, text: told(text) });\n\
+        return { held, text, sha: res.content.sha };\n\
       } catch (e) {\n\
-        if ((e?.status !== 409 && e?.status !== 422) || attempt >= APPEND_TRIES) throw e;\n\
+        if ((e?.status !== 409 && e?.status !== 422) || attempt >= FOLD_TRIES) throw e;\n\
         await new Promise(r => setTimeout(r, 300 * attempt * attempt + Math.random() * 250));\n\
       }\n\
     }\n\
+  };\n\
+\n\
+  // ADD TO A FILE THAT OTHERS ALSO ADD TO, a log of JSON lines above all.\n\
+  // `make(text)` gives the whole new text from the file's own ('' for none).\n\
+  // Resolves to the new text.\n\
+  window.GH.prototype.append = async function(path, make, message) {\n\
+    if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
+    // An answer that lags behind this page's last write gives way to it.\n\
+    const read = async () => {\n\
+      const f = await window.GH.found(this.get(path, { ...FRESH(), ref: this.ref }));\n\
+      const mine = window.LastWrite?.ours(this.repo, path, f?.sha, this.ref);\n\
+      return mine?.text != null ? mine : f;\n\
+    };\n\
+    return (await window.GH.prototype.fold.call(this, path, read, (f) => make(f?.text || ''), message)).text;\n\
   };\n\
 \n\
   // Raw bytes (Uint8Array/ArrayBuffer): the binary-safe sibling of save(), for\n\

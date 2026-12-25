@@ -88,12 +88,12 @@ const READS = ['path', 'job', 'failure', 'found', 'why', 'readEach', 'leftOut', 
 export function withReads(w) {
   w.__job ??= (name, opts, fn = opts) => fn();   // gh-boot.js gives every page one
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
-  // gh-store.js's append, over whatever reads and writes the test's client has.
+  // gh-store.js's append and fold, over whatever reads and writes the test's client has.
   const page = Object.create(w, { GH: { value: class {}, configurable: true } });
   new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
-  const { append } = page.GH.prototype;
+  const { append, fold } = page.GH.prototype;
   delete page.GH;
-  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) gh.prototype.append ??= append; return gh; };
+  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) { gh.prototype.append ??= append; gh.prototype.fold ??= fold; } return gh; };
   let gh = give(w.GH);
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;
