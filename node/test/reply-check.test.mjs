@@ -91,6 +91,11 @@ test('the limits: a second stop in one turn passes, and so does input it cannot 
 });
 
 test('a page committed since the owner\'s last message needs a render link', () => {
+  // Between the message at 12:00 and the injected note and tool result after
+  // it, neither of which is the owner's.
+  writeFileSync(path.join(site, 'early.html'), '<p>soon after');
+  git(['add', '.']); git(['commit', '-q', '-m', 'before the note'], '2026-10-20T12:02:00Z');
+  assert.match(run({ last_assistant_message: 'Changed it.' }).reason, /site\/early\.html/);
   writeFileSync(path.join(site, 'new.html'), '<p>after');
   git(['add', '.']); git(['commit', '-q', '-m', 'after the message'], '2026-10-20T12:10:00Z');
   const reply = 'Changed the page.\n\n🟢 **Ready to continue:** next is the test.';
@@ -104,7 +109,8 @@ test('a page committed since the owner\'s last message needs a render link', () 
 
 test('a link given after the newest page commit counts, so a wake\'s one-line reply passes', () => {
   // The owner's message at 12:00 and the page commit at 12:10 come from the
-  // tests above. A wake's entry is not the owner's, so the window stays open.
+  // tests above. A wake's entry is not the owner's, so a page committed before
+  // it at 12:17 still owes a link.
   const woken = path.join(tmp, 'woken.jsonl');
   writeFileSync(woken, readFileSync(transcript, 'utf8') + [
     { type: 'assistant', timestamp: '2026-10-20T12:15:00.000Z',
@@ -114,8 +120,8 @@ test('a link given after the newest page commit counts, so a wake\'s one-line re
   ].map(r => JSON.stringify(r)).join('\n') + '\n');
   const wake = 'CI passed on the PR.';
   assert.equal(run({ transcript_path: woken, last_assistant_message: wake }), null);
-  writeFileSync(path.join(site, 'new.html'), '<p>fixed on the wake');
-  git(['add', '.']); git(['commit', '-q', '-m', 'a fix on the wake'], '2026-10-20T12:25:00Z');
+  writeFileSync(path.join(site, 'new.html'), '<p>fixed');
+  git(['add', '.']); git(['commit', '-q', '-m', 'a fix after the link'], '2026-10-20T12:17:00Z');
   assert.equal(run({ transcript_path: woken, last_assistant_message: wake }).decision, 'block',
                'a page committed after the link owes a new one');
 });

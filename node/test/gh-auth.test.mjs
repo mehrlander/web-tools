@@ -31,11 +31,13 @@ function harness() {
     }
   }
   window.GH = FakeGH;
+  const deleted = [];
+  window.indexedDB = { deleteDatabase(name) { deleted.push(name); } };
   window.TextCollection = { clear() { textClears++; } };
   const events = [];
   window.addEventListener('web-tools:token-changed', event => events.push(event));
   window.eval(SRC);
-  return { window, events, memoClears: () => memoClears, textClears: () => textClears, reloads, failWith: f => { fail = f; } };
+  return { window, events, deleted, memoClears: () => memoClears, textClears: () => textClears, reloads, failWith: f => { fail = f; } };
 }
 
 test('save updates the shared token, clears request state, and emits no credential', () => {
@@ -51,7 +53,10 @@ test('save updates the shared token, clears request state, and emits no credenti
 test('clear removes the saved and shared token through the same boundary', () => {
   const h = harness();
   h.window.ghAuth.save('account-a');
+  assert.deepEqual(h.deleted, [], 'a new token leaves the kept private texts');
   h.window.ghAuth.clear();
+  // The whole list is held in kept-files.test.mjs.
+  for (const n of ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs']) assert.ok(h.deleted.includes('web-tools-' + n), n);
   assert.equal(h.window.localStorage.getItem('ghToken'), null);
   assert.equal(h.window.TOKEN, '');
   assert.equal(h.memoClears(), 2);

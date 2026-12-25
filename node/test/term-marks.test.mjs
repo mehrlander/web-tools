@@ -21,7 +21,7 @@ const TEXT = `<div>
 test('mark marks each entity once, longest term first, draws nothing, and leaves glue alone', () => {
   const el = window.document.createElement('div');
   el.innerHTML = TEXT;
-  assert.equal(T.mark(el, [{ id: 'follow-up', terms: ['topic follow-up'] }, { id: 'topic', terms: ['topic'] }, { id: 'key', terms: ['the key'] }]), el);
+  assert.equal(T.mark(el, [{ id: 'topic', terms: ['topic'] }, { id: 'follow-up', terms: ['topic follow-up'] }, { id: 'key', terms: ['the key'] }]), el);
   const marks = [...el.querySelectorAll('[data-entity]')].map((n) => [n.dataset.entity, n.textContent]);
   assert.deepEqual(marks, [['follow-up', 'topic follow-up'], ['topic', 'topic'], ['key', 'the key']]);
   assert.equal(el.querySelector('[data-glue] [data-entity]'), null, 'a connective is not marked');
@@ -29,10 +29,10 @@ test('mark marks each entity once, longest term first, draws nothing, and leaves
   assert.equal(el.querySelector('[data-field="size"]').textContent, 'How big is a topic?', 'the words read the same');
 });
 
-test('an entity with several terms is marked once: the first matching term only', () => {
+test('an entity with several terms is marked once: its longest matching term', () => {
   const el = window.document.createElement('div');
-  el.innerHTML = '<p>alpha and beta</p>';
-  T.mark(el, [{ id: 'x', terms: ['alpha', 'beta'] }]);
+  el.innerHTML = '<p>beta and alpha</p>';
+  T.mark(el, [{ id: 'x', terms: ['beta', 'alpha'] }]);
   assert.equal(el.querySelectorAll('[data-entity="x"]').length, 1);
   assert.equal(el.querySelector('[data-entity="x"]').textContent, 'alpha');
 });

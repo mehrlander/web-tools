@@ -4,7 +4,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const ROOTS = [
   { id: 'na', at: '2026-10-01T00:00:00Z', author: 'claude/tend', about: 'acme/widget@claude/env-check',
@@ -30,35 +31,21 @@ const ROOTS = [
     finding: { kind: 'superseded', subjects: ['acme/widget#9'], why: 'w', evidence: ['e'] } },
 ];
 
-let store = ROOTS.map(n => JSON.stringify(n)).join('\n') + '\n';
-const puts = [], asked = [];
-class StubGH {
-  static toBase64(s) { return Buffer.from(s, 'utf8').toString('base64'); }
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  async get() { return { text: store, sha: 's' + store.length }; }
-  async req(path, opts = {}) {
-    if (path === '/user') return { login: 'mehrlander' };
-    if (opts.method === 'PUT') {
-      const body = JSON.parse(opts.body);
-      store = Buffer.from(body.content, 'base64').toString('utf8');
-      puts.push(store.trim().split('\n').at(-1));
-      return { content: { sha: 's' + store.length } };
-    }
-    asked.push(path);
-    throw Object.assign(new Error('unexpected ' + path), { status: 404 });
-  }
-}
+const gh = fakeGH({
+  files: { 'me/registry:notes/notes.jsonl': ROOTS.map(n => JSON.stringify(n)).join('\n') + '\n' },
+  answers: { '/user': { login: 'mehrlander' } },
+});
+const lastNote = () => JSON.parse(gh.writes.at(-1).text.trim().split('\n').at(-1));
 
 const { window } = makeWindow({ html: `<!doctype html><html><body><div id="t" x-data="tending()"></div></body></html>` });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = gh.GH;
 window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, tendingTab: '', tendingItem: '', tendingRepo: '',
                    goTending(o = {}) { this.tendingTab = o.tab || ''; } };
 const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/alpineComponents/tending.js']);
 const el = window.document.getElementById('t');
 const data = Alpine.$data(el);
-const settle = async () => { for (let i = 0; i < 40 && data.loading; i++) await new Promise(r => setTimeout(r, 5)); await new Promise(r => setTimeout(r, 20)); };
-await settle();
+await until(() => !data.loading && data.findings.length === 6 && el.querySelector('article'), 'the findings');
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const ids = (fs) => plain(fs.map(f => f.id));
 
@@ -66,7 +53,8 @@ test('Open holds the open findings; Settled holds the rest', () => {
   assert.equal(data.attention[0].id, 'nb', 'a decision waiting in a user call leads, by kind');
   assert.deepEqual(ids(data.attention).sort(), ['na', 'nb', 'nc']);
   assert.deepEqual(ids(data.settled).sort(), ['nd', 'ne', 'nf']);
-  assert.doesNotMatch(el.textContent, /Your call/, 'the view asks nothing itself');
+  const controls = [...el.querySelectorAll('button:not([aria-expanded]), input, select, textarea')].map(b => b.textContent.trim());
+  assert.deepEqual(controls, ['Open3', 'Settled3', ''], 'the view asks nothing itself: two tabs and Reload');
   const call = [...el.querySelectorAll('a')].find(a => a.textContent.includes('user call close-735'));
   assert.equal(call.getAttribute('href'), '../pages/user-call.html#src=me/registry:user-calls/5f95d663-close-735.json');
 });
@@ -80,7 +68,8 @@ test('an overtaken finding with a step left shows the step on the row, unopened'
 });
 
 test('the view reads nothing from GitHub but the store', () => {
-  assert.deepEqual(asked, []);
+  assert.deepEqual([...new Set(gh.reads)], ['me/registry@main:notes/notes.jsonl']);
+  assert.deepEqual(gh.requests.filter(r => !r.path.includes('notes/notes.jsonl')), []);
   const [d] = data.settled.filter(f => f.id === 'nd');
   assert.equal('witnesses' in d, false);
   assert.equal(data.closedLine(d), 'Nothing left to do');
@@ -90,7 +79,7 @@ test('Comment writes a reply without finding, and the finding stays open', async
   const [a] = data.attention.filter(f => f.id === 'na');
   data.draft.na = 'Worth a look this week';
   await data.comment(a);
-  const last = JSON.parse(puts.at(-1));
+  const last = lastNote();
   assert.equal(last.about, 'note:na');
   assert.equal('finding' in last, false);
   assert.ok(data.attention.some(f => f.id === 'na'));
@@ -100,7 +89,7 @@ test('Handled writes a resolution, and the finding moves to Settled with the own
   const [c] = data.attention.filter(f => f.id === 'nc');
   data.draft.nc = 'Closed 758';
   await data.resolve(c);
-  const last = JSON.parse(puts.at(-1));
+  const last = lastNote();
   assert.deepEqual(last.finding, { status: 'resolved' });
   assert.equal(data.attention.some(f => f.id === 'nc'), false);
   const [s] = data.settled.filter(f => f.id === 'nc');
@@ -114,9 +103,9 @@ test('Reopen brings a handled finding back', async () => {
 });
 
 test('a reopening written elsewhere on the page reaches the view without a reload', async () => {
-  assert.ok(data.settled.some(f => f.id === 'nc') || data.attention.some(f => f.id === 'nc'));
+  assert.ok(data.attention.some(f => f.id === 'nc'));
   await data.resolve(data.findings.find(f => f.id === 'nc'));
   assert.ok(data.settled.some(f => f.id === 'nc'));
-  await window.Notes.append(new StubGH({ repo: 'me/registry' }), window.Findings.reopening('nc', 'Not yet', 'mehrlander'));
+  await window.Notes.append(new gh.GH({ repo: 'me/registry' }), window.Findings.reopening('nc', 'Not yet', 'mehrlander'));
   assert.ok(data.attention.some(f => f.id === 'nc'));
 });

@@ -6,9 +6,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const STORE = 'me/private';
 const OWN = 'c0ffee03-own';
@@ -29,44 +28,28 @@ const CALL = { id: OWN, session: 'c0ffee03', kind: 'decision', status: 'open', q
 const GLOSSARY = { entities: [{ id: 'widget', terms: ['widget'], asks: 'What is it?', aside: 'The part being shipped.', home: 'here' }] };
 const OTHER = { id: 'c0ffee03-other', session: 'c0ffee03', kind: 'decision', status: 'closed', question: 'Paint it blue?' };
 const MOVED = { id: 'c0ffee03-moved', session: 'c0ffee03', kind: 'decision', status: 'closed', question: 'Paint it grey?' };
-const reads = [];
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
-  async get(p) {
-    reads.push(this.repo + '@' + this.ref + ':' + p);
-    if (this.repo !== STORE) throw Object.assign(new Error('404'), { status: 404 });
-    if (p === 'user-calls/' + OWN + '.json') return { text: JSON.stringify(CALL) };
-    if (p === 'user-calls/c0ffee03-other.json') return { text: JSON.stringify(OTHER) };
-    if (p === 'user-calls/closed/c0ffee03-moved.json') return { text: JSON.stringify(MOVED) };
-    if (p === 'glossary.json') return { text: JSON.stringify(GLOSSARY) };
-    if (p === 'trees/widget.json') return { text: JSON.stringify(TREE) };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(p) { return p === '/user' ? { login: 'owner' } : {}; }
-  static FRESH = { cache: 'no-store' };
-}
+const gh = fakeGH({
+  files: {
+    [STORE + ':user-calls/' + OWN + '.json']: CALL,
+    [STORE + ':user-calls/c0ffee03-other.json']: OTHER,
+    [STORE + ':user-calls/closed/c0ffee03-moved.json']: MOVED,
+    [STORE + ':glossary.json']: GLOSSARY,
+    [STORE + ':trees/widget.json']: TREE,
+  },
+  answers: { '/user': { login: 'owner' } },
+});
 
 const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
   <div id="form" x-data="userCallForm(window.__form)"></div></body></html>` });
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
 window.gh = { load: async () => {} };
-window.AssistantMark = { shortBranch: (b) => String(b || '') };
 window.__form = { src: STORE + ':user-calls/' + OWN + '.json' };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/term-marks.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
-}
-for (const p of ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/alpineComponents/user-call-form.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/kits/term-marks.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
+  'lib/alpineComponents/user-call-form.js']);
 const data = () => Alpine.$data(window.document.getElementById('form'));
-const until = async (ok) => { for (let i = 0; i < 80 && !ok(); i++) await tick(2); return ok(); };
-await until(() => data().chainHTML || data().chainErr);
+await until(() => data().chainHTML || data().chainErr, 'the tree to be drawn');
 
 // Whether the drawn tree shows a decision closed: a closed decision's pill
 // takes the muted ground, an open one its kind's tint.
@@ -94,7 +77,7 @@ test("this call's own decision is drawn by this call's state, not the tree's", (
 
 test("another call's decision is drawn by that call's state, read beside this call", () => {
   assert.equal(closed('other'), true);
-  assert.ok(reads.includes(STORE + '@main:user-calls/c0ffee03-other.json'));
+  assert.ok(gh.reads.includes(STORE + '@main:user-calls/c0ffee03-other.json'));
 });
 
 test("a call whose file has moved to user-calls/closed/ is read there", () => {

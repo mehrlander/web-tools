@@ -24,8 +24,9 @@ const ENV = { ...process.env, GIT_ATTR_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/n
  *  or for one attribute (value 'unspecified' where none is given). */
 function attributes(name) {
   const files = spawnSync('git', ['ls-files', '-z'], { cwd: repoRoot }).stdout;
-  const out = spawnSync('git', ['check-attr', '--stdin', '-z', name || '--all'], { cwd: repoRoot, env: ENV, input: files })
-    .stdout.toString().split('\0');
+  const r = spawnSync('git', ['check-attr', '--stdin', '-z', name || '--all'], { cwd: repoRoot, env: ENV, input: files, maxBuffer: 1 << 28 });
+  assert.equal(r.status, 0, r.stderr.toString());
+  const out = r.stdout.toString().split('\0');
   const found = [];
   for (let i = 0; i + 2 < out.length; i += 3) found.push([out[i], out[i + 1], out[i + 2]]);
   return found;

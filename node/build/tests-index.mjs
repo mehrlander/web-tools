@@ -103,7 +103,25 @@ const TEST_DIR = 'node/test';
 // a check the suite never runs is exactly the kind of thing that goes quietly
 // stale. The CommonJS preload only normalizes host command spellings before
 // those inventoried tests load.
-export const NOT_A_TEST = new Set(['bootstrap.mjs', 'shell.mjs', 'one-home.mjs', 'map-fixture.mjs', 'map-source.mjs', 'fab-source.mjs', 'at-end.mjs', 'fake-browser.mjs', 'fake-gh.mjs', 'lists-github.mjs', 'scratch-git.mjs', 'python.mjs', 'lift.mjs', 'look-realm.mjs', 'runtime-command.cjs']);
+// One name a line, in order, so two branches adding a helper seldom conflict.
+export const NOT_A_TEST = new Set([
+  'at-end.mjs',
+  'bootstrap.mjs',
+  'fab-source.mjs',
+  'fake-browser.mjs',
+  'fake-gh.mjs',
+  'lift.mjs',
+  'lists-github.mjs',
+  'look-realm.mjs',
+  'map-fixture.mjs',
+  'map-source.mjs',
+  'one-home.mjs',
+  'python.mjs',
+  'runtime-command.cjs',
+  'scratch-git.mjs',
+  'shell.mjs',
+  'xlsx-parts.mjs',
+]);
 
 // A boot smoke assertion proves one thing: the component mounted and logged
 // nothing. Two things changed here on 2026-08-10, and both are about level.
