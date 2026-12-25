@@ -12482,12 +12482,6 @@
 ],[],[]],
 
 ["comment",[
-"The limit, stated where the number is read. Every consumer",
-"of the frontier repeats this because the number invites",
-"exactly the wrong inference."
-],[],[]],
-
-["comment",[
 "── The query's reach here ────────────────────────────────────",
 "The Activity query, above the pills, FILTERS THE LOADED MONTHS",
 "AND NOTHING ELSE on this pane, which is the same bargain the",
@@ -12495,8 +12489,8 @@
 "below exists. This pane pages one month at a time on purpose",
 "(two small requests a tap), so a query that quietly read all 41",
 "shards would undo the pane's whole economy the first time",
-"anyone typed. Searching the archive is the Files view's Chats",
-"lane, which reads every month and says how far along it is;",
+"anyone typed. Searching the archive is the floor panel's Chats",
+"group, which reads every month and says how far along it is;",
 "the query here is the cheap narrowing of what is in hand.",
 "",
 "The count line under the paging control says which of the two",
@@ -12506,8 +12500,10 @@
 
 ["comment",[
 "Provider chips, the same contract as the session scopes: counts",
-"off the loaded set, so the row doubles as the census of what is",
-"on screen rather than of the corpus."
+"off the loaded set, not the corpus. The months those counts",
+"cover lead the row, since the banner above totals the archive.",
+"A picked tag joins the row as a lit chip, so All is never lit",
+"over a narrowed list."
 ],[],[]],
 
 ["comment",[
@@ -12518,9 +12514,8 @@
 ],[],[]],
 
 ["comment",[
-"One row per chat. Left rail marks the hand catalog, which is the",
-"only per-row distinction worth a colour here: everything else",
-"about a chat is in its title and its tags."
+"One row per chat, led by its provider's mark. A pen on the",
+"summary marks a hand-written one."
 ],[],[]],
 
 ["comment",[
@@ -12583,6 +12578,7 @@
 ],[],[]],
 
 ["comment",[
+"the month whose read failed, which Retry asks for again",
 "Whether the opening load has been ATTEMPTED, which is not the same as",
 "whether it succeeded, and the difference is the whole reason this field",
 "exists rather than guarding on chatFrontier.",
@@ -12618,6 +12614,8 @@
 "every render: a month is internally sorted by the kit and months never",
 "interleave."
 ],[],[]],
+
+["comment","The loaded months as a span: \"Jul 2026\", then \"May to Jul 2026\".",[],[]],
 
 ["comment",[
 "The Activity query, over the LOADED months only.",
@@ -13386,6 +13384,11 @@
 ["comment","Pages: same rules as projects one field over, and the same reason.",[],[]],
 
 ["comment",[
+"The door to a field's tip. A span, because a button inside a label would",
+"be the control that label names."
+],[],[]],
+
+["comment",[
 "Header: the config path, a new-file badge, the file on GitHub, and",
 "the format docs."
 ],[],[]],
@@ -13412,22 +13415,15 @@
 ],[],[]],
 
 ["comment",[
-"The rest of the repository's mark (lib/kits/repo-mark.js):",
-"a drawn SVG in place of the glyph, a palette tone, and",
-"the glyph's weight. The preview above draws the glyph as",
-"these set it."
+"The repository's mark and the four keys that draw it",
+"(lib/kits/repo-mark.js). The box holds the mark the repo",
+"wears everywhere else: a declared SVG, else the hub's",
+"drawing, else the glyph."
 ],[],[]],
 
 ["comment",[
-"Note and Pins take a full line at every width. They were",
-"paired, which halved both for no gain: a textarea is the",
-"one control here that keeps earning width."
-],[],[]],
-
-["comment",[
-"Scope is prose ABOUT the repo, so it sits with Note",
-"rather than in a section of its own. Either form is",
-"valid: inline text, or a path to a .md the Map reads."
+"Note and Scope both describe the repo, so each says where it",
+"shows. Scope is inline text or a path to a .md."
 ],[],[]],
 
 ["comment",[
@@ -13487,6 +13483,13 @@
 "a save button at the far end of that is a scroll each time."
 ],[],[]],
 
+["comment","What one field sets: its row of docs/manifest-fields.csv.",["docs/manifest-fields.csv"],[]],
+
+["comment",[
+"One panel-tip for every field label (kits/panel-tip.js); the anchor",
+"stays off the reactive object."
+],[],[]],
+
 ["comment",[
 "the narrow-screen pane; ignored from @3xl (both show)",
 "The field reference. Fetched from the hub on first open of the details,",
@@ -13510,6 +13513,8 @@
 ],[],[]],
 
 ["comment",[
+"the draft as the file reads; null where no file exists yet",
+"unsaved drafts by repo@ref, kept while another repo is open",
 "set while a JSON edit rewrites obj, so the form",
 "watch doesn't re-clean the raw text being typed"
 ],[],[]],
@@ -13533,14 +13538,21 @@
 ],[],[]],
 
 ["comment",[
-"The Icon field's preview: the glyph as tone and weight set it, drawn by",
-"the kit that draws it everywhere else. A declared SVG is not read here;",
-"the file is named, not edited, in this form."
+"The mark this repo wears, as the draft has it, drawn by the kit that",
+"draws it everywhere else. Drawn twice when a file is behind it: once",
+"while the read is out, once with the file."
 ],[],[]],
+
+["comment","a later draw supersedes a slower read",[],[]],
 
 ["comment",[
 "The draft is the authoritative save serialization, so it is always the",
 "validity check (both panes can be on screen at once on desktop)."
+],[],[]],
+
+["comment",[
+"Whether Save would write anything. Compared as parsed, so reformatting",
+"the JSON is not an edit. A file that does not exist yet is one."
 ],[],[]],
 
 ["comment",[
@@ -13600,6 +13612,12 @@
 ["comment",[
 "Writing obj trips the form watch; suppress it so the raw draft the",
 "user is typing is not re-serialized under them."
+],[],[]],
+
+["comment",[
+"Opening another repo keeps this one's unsaved draft for the return,",
+"under the sha it was read at, so a commit made meanwhile still fails",
+"the strict save."
 ],[],[]],
 
 ["comment",[
@@ -27085,6 +27103,12 @@
 ["comment","The strip's driver (swipeDeck.strip), outside Alpine's reactive state.",[],[]],
 
 ["comment",[
+"Whether the file in view is this view's own pick, until the reader taps,",
+"scrolls or presses a key. The tree is not scrolled to such a pick: the",
+"reader came to the folder to choose from it."
+],[],[]],
+
+["comment",[
 "Prefixed, not bare: an x-data expression resolves a bare name against",
 "every registered component first, and `repo` is one (repo.js), so",
 "`base: { repo: repo }` handed the picker a function. fab.js hit the same."
@@ -27098,6 +27122,8 @@
 ],[],[]],
 
 ["comment","The tree: the top part, scrolling on its own.",[],[]],
+
+["comment","The line between them, dragged to give either part more room.",[],[]],
 
 ["comment",[
 "The swiper: one header row, then the strip. Hidden for a folder",
@@ -27139,14 +27165,15 @@
 ["comment","The files directly in the folder the tree is showing, as repo paths.",[],[]],
 
 ["comment",[
-"A folder with no files has no selection, yet the picker starts its",
-"cursor on the top row, lit like one. Clear it; a hover still sets it."
+"A folder with no files has no selection, so the picker's cursor,",
+"which starts on the top row, is cleared too."
 ],[],[]],
 
 ["comment",[
 "Put the strip on the selection, or mark it absent from this folder.",
-"A folder entered without a selection in it opens on its first file,",
-"so the lower half is never an empty box beside a list of files."
+"A folder entered without a selection in it opens on its README, else on",
+"its first file, so the lower half is never an empty box beside a list of",
+"files."
 ],[],[]],
 
 ["comment",[
@@ -27163,10 +27190,9 @@
 ],[],[]],
 
 ["comment",[
-"The picker lights two rows the same way: `picked`, the file shown, and",
-"`active`, its keyboard and hover cursor. A tap leaves `active` on the",
-"tapped row, so a swipe that moved only `picked` left two rows lit.",
-"Both follow the position."
+"The picker holds two rows: `picked`, the file shown, which it lights,",
+"and `active`, its cursor, which treeRow() reads. Both follow the",
+"position."
 ],[],[]],
 
 ["comment","The tree's row for the selection, kept in view as the swiper moves.",[],[]],
@@ -39487,6 +39513,13 @@
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
+"Inline, the band marks the file being read and nothing",
+"else: a pointer passing over a row takes the hover tint and",
+"leaves the cursor where the host put it. scroll-my-20 keeps",
+"about two rows showing past the one scrolled to."
+],[],[]],
+
+["comment",[
 "The count needs a loaded array; the caret only needs the",
 "row to be enterable, which a repo is before it loads."
 ],[],[]],
@@ -43378,7 +43411,7 @@
 
 ["comment",[
 "Fields a repo may self-declare, edited on the dialog (Settings form or raw",
-"JSON). estate/group/note/order/quickLink are the estate placement (the",
+"JSON). estate/group/note/order are the estate placement (the",
 "repo owns how it appears on the estate); icon/landing/pins/stage are the",
 "rest of its web-tools config. All inert until set, so saving the template",
 "as-is is harmless. Seeded for a repo that has no config yet. (Nesting is by",
@@ -66839,7 +66872,11 @@
 "\"repo:YYYY-MM\" -> rows[]"
 ],[],[]],
 
-["comment","absent shard: a month one layer never covered",[],[]],
+["comment",[
+"null means GitHub answered 404 and nothing else: an absent shard, a month",
+"one layer never covered. A refused or dropped read throws, so it reaches",
+"the reader as a failure and never as an empty month."
+],[],[]],
 
 ["comment",[
 "frontier.json, once per repo per session. It is a few kilobytes and it is",
@@ -66849,10 +66886,9 @@
 ],[],[]],
 
 ["comment",[
-"Naming the generator is the difference between a dead end and an",
-"instruction. The frontier is written by a tool in the archive repo, so",
-"the honest failure is \"that repo has not generated one yet\", which is",
-"the state of any clone where the change has not landed."
+"Only a 404 gets here. The frontier is written by a tool in the archive",
+"repo, so name the generator: a clone where that change has not landed",
+"has no file yet."
 ],[],[]],
 
 ["comment",[
@@ -102749,7 +102785,7 @@
 "a hidden one would narrow the grid with nothing saying why."
 ],[],[]],
 
-["comment","1. Icon-only Card button for browsing records as cards",[],[]],
+["comment","1. Card button for browsing records as cards, with its row count",[],[]],
 
 ["comment","2. Three-dot dropdown menu for secondary options",[],[]],
 
@@ -102844,6 +102880,11 @@
 ],[],[]],
 
 ["comment","Show what the state says. The tab and the pane never show at once.",[],[]],
+
+["comment",[
+"On the open tab only: a tab at rest has no edge, so its button read",
+"as a tab of its own. Dragging the tab docks it from anywhere."
+],[],[]],
 
 ["comment",[
 "A table still building has no renderer to redraw, and draws at this",
@@ -134794,6 +134835,8 @@
 
 ["comment","Every frontier read, so the test can count attempts rather than infer them.",[],[]],
 
+["comment","every month shard answers 403",[],[]],
+
 ["comment",[
 "A runaway loader starves the test rather than failing it: the mounted",
 "x-effect spins in the microtask queue and nothing else gets to run, so",
@@ -162619,7 +162662,7 @@
 ],[],[]]
 ]],
 ["node/test/tabular-explorer.test.mjs",[
-["comment","Card button is icon-only (no text label)",[],[]],
+["comment","The card button carries the row count, the set it browses",[],[]],
 
 ["comment","Three-dot menu exists for options",[],[]],
 

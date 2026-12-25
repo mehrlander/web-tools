@@ -5352,6 +5352,9 @@
   .\[field-sizing\:content\] {
     field-sizing: content;
   }
+  .field-sizing-content {
+    field-sizing: content;
+  }
   .aspect-\[3\/2\] {
     aspect-ratio: 3/2;
   }
@@ -5706,6 +5709,9 @@
   }
   .h-\[min\(36rem\,70vh\)\] {
     height: min(36rem, 70vh);
+  }
+  .h-\[var\(--fb-tree\,40\%\)\] {
+    height: var(--fb-tree,40%);
   }
   .h-auto {
     height: auto;
@@ -6531,9 +6537,6 @@
   .basis-1\/2 {
     flex-basis: calc(1 / 2 * 100%);
   }
-  .basis-2\/5 {
-    flex-basis: calc(2 / 5 * 100%);
-  }
   .basis-24 {
     flex-basis: calc(var(--spacing) * 24);
   }
@@ -6762,6 +6765,9 @@
   }
   .snap-always {
     scroll-snap-stop: always;
+  }
+  .scroll-my-20 {
+    scroll-margin-block: calc(var(--spacing) * 20);
   }
   .scroll-mt-4 {
     scroll-margin-top: calc(var(--spacing) * 4);
@@ -13449,6 +13455,9 @@
     .max-sm\:w-11 {
       width: calc(var(--spacing) * 11);
     }
+    .max-sm\:w-full {
+      width: 100%;
+    }
     .max-sm\:basis-full {
       flex-basis: 100%;
     }
@@ -13553,6 +13562,9 @@
     }
     .max-sm\:pl-1 {
       padding-left: var(--spacing);
+    }
+    .max-sm\:pl-22 {
+      padding-left: calc(var(--spacing) * 22);
     }
     .max-sm\:text-lg {
       font-size: var(--text-lg);
@@ -13823,6 +13835,11 @@
     }
     .sm\:gap-y-3 {
       row-gap: calc(var(--spacing) * 3);
+    }
+    .sm\:truncate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .sm\:border-l {
       border-left-style: var(--tw-border-style);
@@ -14286,8 +14303,8 @@
     }
   }
   @container (width >= 28rem) {
-    .\@md\:col-span-2 {
-      grid-column: span 2 / span 2;
+    .\@md\:col-span-3 {
+      grid-column: span 3 / span 3;
     }
     .\@md\:col-span-6 {
       grid-column: span 6 / span 6;
@@ -14312,6 +14329,9 @@
     }
     .\@md\:w-20 {
       width: calc(var(--spacing) * 20);
+    }
+    .\@md\:grid-cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .\@md\:grid-cols-6 {
       grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -14532,6 +14552,9 @@
     }
     .\@2xl\:grid-cols-3 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .\@2xl\:grid-cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     .\@2xl\:grid-cols-\[0\.875rem_minmax\(0\,1fr\)_4\.5rem_4\.5rem_3rem_minmax\(0\,6rem\)_3rem_5rem_5\.5rem\] {
       grid-template-columns: 0.875rem minmax(0,1fr) 4.5rem 4.5rem 3rem minmax(0,6rem) 3rem 5rem 5.5rem;
