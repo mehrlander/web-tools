@@ -64,7 +64,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 12107,
-   "bytes": 728459,
+   "bytes": 728479,
    "tests": 119,
    "reads": [
     "docs/README.md",
@@ -2956,8 +2956,8 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2270,
-   "bytes": 161423,
+   "lines": 2275,
+   "bytes": 160745,
    "tests": 6,
    "bundle": {
     "app": {
@@ -13921,12 +13921,22 @@
   },
   {
    "from": "lib/alpineComponents/waiting.js",
+   "to": "lib/kits/list-facets.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/waiting.js",
    "to": "lib/kits/md-diff.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/waiting.js",
    "to": "lib/kits/notes.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/waiting.js",
+   "to": "lib/kits/pill-drag.js",
    "kind": "loads"
   },
   {
