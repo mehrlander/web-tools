@@ -22584,6 +22584,15 @@ if (boot) {\n\
   // blob shas its writes replaced (null for no file), and a crawl's `doc`.\n\
   const by = new Map();\n\
   let writes = 0;\n\
+  // The shas are also held for this tab, so a page loaded again inside the lag\n\
+  // is not shown the older copy. They go with the token.\n\
+  const STORE = 'wt:lastWrite';\n\
+  try { for (const [k, { was, ...own }] of JSON.parse(sessionStorage.getItem(STORE)) || []) { by.set(k, { ...own, was: new Set(was) }); writes = Math.max(writes, own.n); } } catch { /* no store: the page's own memory serves */ }\n\
+  const hold = () => {\n\
+    const rows = [...by].filter(([, own]) => own.was && Date.now() - own.at < LAG).map(([k, { was, sha, at, n }]) => [k, { was: [...was], sha, at, n }]);\n\
+    try { if (rows.length) sessionStorage.setItem(STORE, JSON.stringify(rows)); else sessionStorage.removeItem(STORE); } catch { /* as above */ }\n\
+  };\n\
+  window.addEventListener?.('web-tools:token-changed', () => { by.clear(); hold(); });\n\
   const lags = (own, sha) => !!own?.was?.has(sha || null) && Date.now() - own.at < LAG;\n\
 \n\
   window.LastWrite = {\n\
@@ -22595,6 +22604,7 @@ if (boot) {\n\
       const k = KEY(repo, path, ref), own = by.get(k), replaced = own?.was && own.sha === was ? own.was : new Set();\n\
       replaced.add(was); replaced.delete(sha);\n\
       by.set(k, { was: replaced, sha, text, at: Date.now(), n: ++writes });\n\
+      hold();\n\
       return this;\n\
     },\n\
     // A number that rises with each write this page makes under a folder.\n\
@@ -22643,7 +22653,7 @@ if (boot) {\n\
 \n\
     // Drop what is known about a path, for a caller that has learned its copy\n\
     // is not what GitHub holds: a save under it was refused (kits/lists.js).\n\
-    forget(repo, path, ref) { by.delete(KEY(repo, path, ref)); return this; },\n\
+    forget(repo, path, ref) { by.delete(KEY(repo, path, ref)); hold(); return this; },\n\
   };\n\
 })();\n\
 ",

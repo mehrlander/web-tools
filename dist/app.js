@@ -132030,12 +132030,15 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
- \n\
+\n\
+\n\
+\n\
 \n\
  \n\
 \n\
 \n\
  \n\
+\n\
  \n\
 \n\
 \n\
@@ -132118,7 +132121,7 @@ window.FabTraffic = {\n\
   }\n\
   const keepTree = (gh, dir, { at, entries }) => remember(gh, [['tree:' + dir, { at, entries: entries && entries.map(({ path, type, sha }) => ({ path, type, sha })) }]]);\n\
   const lastTree = async (gh, dir) => (await recall(gh, ['tree:' + dir])).get('tree:' + dir) || null;\n\
-  const text = async (gh, sha) => window.LastWrite?.text(sha) ?? new TextDecoder().decode(await gh._blobBytes(sha));\n\
+  const text = async (gh, sha, opts, size) => window.LastWrite?.text(sha) ?? textOf(await gh._blobBytes(sha, opts), size);\n\
   async function whole(gh, dirs, read) {\n\
     const saves = () => dirs.map((d) => window.LastWrite?.count(gh.repo, d) || 0).join();\n\
     for (let again = false; ; again = true) {\n\
@@ -132185,16 +132188,17 @@ window.FabTraffic = {\n\
  \n\
 \n\
       const alone = (ref, dir, p) => attempt([p], async () => {\n\
-        const f = await window.GH.found(gh.bytes(p, how));\n\
-        if (!f) return folder(ref, dir, [p]);\n\
-        const text = textOf(f.bytes, f.size);\n\
+        const f = await window.GH.found(gh.bytes(p, how)), ours = window.LastWrite?.ours(gh.repo, p, f?.sha, ref), sha = (ours || f)?.sha;\n\
+        if (ours ? !sha : !f) return folder(ref, dir, [p]);\n\
+        const read = ours ? await text(gh, sha, { quiet }) : textOf(f.bytes, f.size);\n\
         await kept;\n\
-        await give(new Map([[p, text]]), { at: asked, kept: false });\n\
-        drew(p, f.sha, text);\n\
+        await give(new Map([[p, read]]), { at: asked, kept: false });\n\
+        drew(p, sha, read);\n\
       });\n\
       const folder = (ref, dir, ps) => attempt(ps, async () => {\n\
         const tree = await gh.req('git/trees/' + encodeURIComponent(ref) + (dir && ':' + encodeURI(dir)), how);\n\
-        const named = new Map((tree?.tree || []).filter((e) => e.type === 'blob').map((e) => [dir ? dir + '/' + e.path : e.path, e]));\n\
+        const entries = window.LastWrite?.tree(gh.repo, dir, tree?.tree, ref) || tree?.tree || [];\n\
+        const named = new Map(entries.filter((e) => e.type === 'blob').map((e) => [dir ? dir + '/' + e.path : e.path, e]));\n\
         await kept;\n\
         const moved = ps.filter((p) => !shown.has(p) || shown.get(p).sha !== (named.get(p)?.sha || null)), texts = new Map();\n\
         for (const p of ps) if (!moved.includes(p)) {\n\
@@ -132203,7 +132207,7 @@ window.FabTraffic = {\n\
         }\n\
         await Promise.all(moved.map((p) => attempt([p], async () => {\n\
           const e = named.get(p);\n\
-          texts.set(p, e ? textOf(await gh._blobBytes(e.sha, { quiet }), e.size) : null);\n\
+          texts.set(p, e ? await text(gh, e.sha, { quiet }, e.size) : null);\n\
         })));\n\
         const files = new Map(moved.filter((p) => texts.has(p)).map((p) => [p, texts.get(p)]));\n\
         if (files.size) await attempt([...files.keys()], async () => {\n\
@@ -132229,11 +132233,20 @@ window.FabTraffic = {\n\
       return { at: asked, changed };\n\
     }\n\
 \n\
+    const dirs = [...new Set(paths.map((p) => p.slice(0, Math.max(0, p.lastIndexOf('/')))))];\n\
+    const settle = async (gh) => {\n\
+      const drew = new Set(), { at } = await whole(gh, dirs, async () => {\n\
+        const got = await run(gh);\n\
+        for (const p of got.changed) drew.add(p);\n\
+        return got;\n\
+      });\n\
+      return { at, changed: [...drew] };\n\
+    };\n\
     return {\n\
       get at() { return shown.size ? Math.min(...[...shown.values()].map((s) => s.at)) : 0; },\n\
       read(gh, { cause = 'arrival' } = {}) {\n\
         running ||= (async () => {\n\
-          try { return await (window.__job ? window.__job(job, { cause }, () => run(gh)) : run(gh)); } finally { running = null; }\n\
+          try { return await (window.__job ? window.__job(job, { cause }, () => settle(gh)) : settle(gh)); } finally { running = null; }\n\
         })();\n\
         return running;\n\
       },\n\
@@ -132518,6 +132531,15 @@ window.FabTraffic = {\n\
  \n\
   const by = new Map();\n\
   let writes = 0;\n\
+\n\
+ \n\
+  const STORE = 'wt:lastWrite';\n\
+  try { for (const [k, { was, ...own }] of JSON.parse(sessionStorage.getItem(STORE)) || []) { by.set(k, { ...own, was: new Set(was) }); writes = Math.max(writes, own.n); } } catch {   }\n\
+  const hold = () => {\n\
+    const rows = [...by].filter(([, own]) => own.was && Date.now() - own.at < LAG).map(([k, { was, sha, at, n }]) => [k, { was: [...was], sha, at, n }]);\n\
+    try { if (rows.length) sessionStorage.setItem(STORE, JSON.stringify(rows)); else sessionStorage.removeItem(STORE); } catch {   }\n\
+  };\n\
+  window.addEventListener?.('web-tools:token-changed', () => { by.clear(); hold(); });\n\
   const lags = (own, sha) => !!own?.was?.has(sha || null) && Date.now() - own.at < LAG;\n\
 \n\
   window.LastWrite = {\n\
@@ -132529,6 +132551,7 @@ window.FabTraffic = {\n\
       const k = KEY(repo, path, ref), own = by.get(k), replaced = own?.was && own.sha === was ? own.was : new Set();\n\
       replaced.add(was); replaced.delete(sha);\n\
       by.set(k, { was: replaced, sha, text, at: Date.now(), n: ++writes });\n\
+      hold();\n\
       return this;\n\
     },\n\
 \n\
@@ -132577,7 +132600,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-    forget(repo, path, ref) { by.delete(KEY(repo, path, ref)); return this; },\n\
+    forget(repo, path, ref) { by.delete(KEY(repo, path, ref)); hold(); return this; },\n\
   };\n\
 })();\n\
 ",
@@ -180539,7 +180562,6 @@ const __DEFER = {
   "lib/kits/traffic-store.js": [["TrafficStore"],[]],
   "lib/kits/load-timing.js": [["LoadTiming"],[]],
   "lib/kits/browser-kind.js": [["BrowserKind"],[]],
-  "lib/kits/last-write.js": [["LastWrite"],[]],
   "lib/kits/repo-config-cache.js": [["RepoConfigCache"],[]],
   "lib/kits/branch-status.js": [["BranchStatus"],[]],
   "lib/kits/repo-activity-cache.js": [["RepoActivityCache"],[]],
