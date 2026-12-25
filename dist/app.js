@@ -58972,7 +58972,7 @@ function registerMapViews() {\n\
           if (paths.length && !Object.keys(this.viewTouches).length) throw new Error('GitHub gave no date for any of ' + paths.length + ' files at ' + ref);\n\
           this.viewsLoadedAt = new Date().toISOString();\n\
         } catch (e) {\n\
-          this.viewsError = window.GH.why(e);\n\
+          this.viewsError = (e.at ? e.at + ': ' : '') + window.GH.why(e);\n\
           this.noteOf(e, 'The views show no dates');\n\
         } finally { this.viewsBusy = false; }\n\
       },\n\
@@ -167879,7 +167879,8 @@ ${body.outerHTML}\n\
         })),\n\
         window.Csv.rows(vocabText));\n\
     } catch (e) {\n\
-      e.message = (gh.repo || '') + '@' + (gh.ref || '') + ':' + MANIFEST + ' — ' + (e.message || e);\n\
+      e.at = (gh.repo || '') + '@' + (gh.ref || '') + ':' + MANIFEST;\n\
+      e.message = e.at + ': ' + (e.message || e);\n\
       throw e;\n\
     }\n\
   }\n\
