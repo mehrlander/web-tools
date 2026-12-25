@@ -33357,8 +33357,7 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
           const lines = /\\.csv$/i.test(this.d.path) ? String(got?.text ?? '').split(/\\r?\\n/).filter((l) => l.trim()) : [];\n\
           if (lines.length > 1 && lines.length <= 2000) {\n\
             if (!window.Csv) await load('kits/csv.js');\n\
-            const esc = (t) => { const s = document.createElement('span'); s.textContent = t; return s.innerHTML; };\n\
-            const row = (l, tag, cls) => '<tr>' + window.Csv.parseLine(l).map((v) => `<${tag} class=\"${cls}\">${esc(v)}</${tag}>`).join('') + '</tr>';\n\
+            const row = (l, tag, cls) => '<tr>' + window.Csv.parseLine(l).map((v) => `<${tag} class=\"${cls}\">${window.esc(v)}</${tag}>`).join('') + '</tr>';\n\
             box.innerHTML = '<div class=\"not-prose overflow-x-auto\"><table class=\"table table-sm w-auto\" data-held-doc-table><thead>' + row(lines[0], 'th', 'whitespace-nowrap')\n\
               + '</thead><tbody>' + lines.slice(1).map((l) => row(l, 'td', 'min-w-16 max-w-xl align-top text-base')).join('') + '</tbody></table></div>';\n\
             this.state = 'ready';\n\
@@ -49677,7 +49676,7 @@ function registerMapPolicy() {\n\
         });\n\
         svg += '</svg>';\n\
  \n\
-        const rows = rules.map((r, i) => (r.sec === rules[i - 1]?.sec ? '' : '<li class=\"px-1 pt-2 font-semibold @md:hidden\" style=\"color:' + (head[r.sec] || '#334155') + '\">' + esc(sections[r.sec]) + '</li>') + '<li data-qw=\"' + r.n + '\" class=\"flex items-baseline gap-3 rounded px-1 py-0.5\">'\n\
+        const rows = rules.map((r, i) => (r.sec === rules[i - 1]?.sec ? '' : '<li class=\"px-1 pt-2 font-semibold @md:hidden ' + (['text-blue-900', 'text-violet-800', 'text-amber-800'][r.sec] || 'text-slate-700') + '\">' + esc(sections[r.sec]) + '</li>') + '<li data-qw=\"' + r.n + '\" class=\"flex items-baseline gap-3 rounded px-1 py-0.5\">'\n\
           + '<span class=\"flex-none inline-flex size-6 items-center justify-center rounded-full text-sm font-bold text-white\" style=\"background:' + ink(r.sec) + '\">' + r.n + '</span>'\n\
           + '<span><b>' + esc(r.name) + '.</b> ' + esc(r.first) + '</span></li>').join('');\n\
         return '<div data-diagram=\"map-qw-venn\" class=\"grid gap-3 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @xl:items-start\">'\n\
@@ -54241,13 +54240,15 @@ function registerMapSkills() {\n\
  \n\
  \n\
 \n\
+\n\
+ \n\
       SKILL_USE: [\n\
         { k: 'often', min: 10, n: '10 or more', tone: 'bg-primary border-primary' },\n\
-        { k: 'some', min: 2, n: '2 to 9', tone: 'bg-primary/50 border-transparent' },\n\
-        { k: 'once', min: 1, n: '1', tone: 'bg-primary/20 border-transparent' },\n\
+        { k: 'some', min: 2, n: '2 to 9', tone: 'bg-[color-mix(in_oklab,var(--color-primary)_50%,var(--color-base-100))] border-transparent' },\n\
+        { k: 'once', min: 1, n: '1', tone: 'bg-[color-mix(in_oklab,var(--color-primary)_20%,var(--color-base-100))] border-transparent' },\n\
         { k: 'never', min: 0, n: 'none', tone: 'bg-base-100 border-base-content/30' },\n\
 \n\
-        { k: 'carried', n: 'read with default', tone: 'bg-accent/40 border-accent' },\n\
+        { k: 'carried', n: 'read with default', tone: 'bg-[color-mix(in_oklab,var(--color-accent)_40%,var(--color-base-100))] border-accent' },\n\
         { k: 'off', n: 'not loadable', tone: 'bg-base-100 border-dashed border-base-content/40' },\n\
       ],\n\
       skillBand(s){\n\

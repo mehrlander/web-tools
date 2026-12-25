@@ -36475,7 +36475,9 @@
 "The rows are skillSections, the list's own, so the Source filter and the",
 "search narrow both. A row's label is its subject's filter: the rows not",
 "picked stay, dimmed. With no token the use is unread and every square is",
-"blank, which the legend says. Phone behaviour: a row's squares wrap."
+"blank, which the legend says. Phone behaviour: a row's squares wrap.",
+"The part tones are mixed with the page, not transparent, so a dimmed row",
+"fades them evenly."
 ],[],[]],
 
 ["comment","Not a count of calls: read by the default skill, and no session loads it.",[],[]],

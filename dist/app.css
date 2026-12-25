@@ -8437,6 +8437,12 @@
       background-color: color-mix(in oklab,var(--color-accent) 30%,var(--color-base-100));
     }
   }
+  .bg-\[color-mix\(in_oklab\,var\(--color-accent\)_40\%\,var\(--color-base-100\)\)\] {
+    background-color: var(--color-accent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab,var(--color-accent) 40%,var(--color-base-100));
+    }
+  }
   .bg-\[color-mix\(in_oklab\,var\(--color-base-content\)_20\%\,transparent\)\] {
     background-color: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
@@ -8509,6 +8515,12 @@
       background-color: color-mix(in oklab,var(--color-primary) 16%,var(--color-base-200));
     }
   }
+  .bg-\[color-mix\(in_oklab\,var\(--color-primary\)_20\%\,var\(--color-base-100\)\)\] {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab,var(--color-primary) 20%,var(--color-base-100));
+    }
+  }
   .bg-\[color-mix\(in_oklab\,var\(--color-primary\)_22\%\,var\(--color-base-100\)\)\] {
     background-color: var(--color-primary);
     @supports (color: color-mix(in lab, red, red)) {
@@ -8519,6 +8531,12 @@
     background-color: var(--color-primary);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab,var(--color-primary) 30%,var(--color-base-100));
+    }
+  }
+  .bg-\[color-mix\(in_oklab\,var\(--color-primary\)_50\%\,var\(--color-base-100\)\)\] {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab,var(--color-primary) 50%,var(--color-base-100));
     }
   }
   .bg-\[color-mix\(in_oklab\,var\(--color-primary\)_70\%\,var\(--color-base-100\)\)\] {
@@ -8633,12 +8651,6 @@
     background-color: var(--color-accent);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-accent) 25%, transparent);
-    }
-  }
-  .bg-accent\/40 {
-    background-color: var(--color-accent);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--color-accent) 40%, transparent);
     }
   }
   .bg-accent\/60 {
@@ -10779,6 +10791,9 @@
   }
   .text-amber-700 {
     color: var(--color-amber-700);
+  }
+  .text-amber-800 {
+    color: var(--color-amber-800);
   }
   .text-amber-900 {
     color: var(--color-amber-900);
