@@ -1001,6 +1001,8 @@
 "custom landing embeds. Full-bleed, beside Repos / Stage."
 ],[],[]],
 
+["comment","What is coming, until the page it names has drawn something.",[],[]],
+
 ["comment",[
 "Keyed on the address, so a new address is a new frame rather than a",
 "navigation of this one: a loaded frame's navigation adds a history",
@@ -1037,6 +1039,8 @@
 "frame's, so the declaration holds the groups alone."
 ],["data/ui-units/codebook.md"],[]],
 
+["comment","One line that scrolls sideways on a phone, wrapping above it.",[],[]],
+
 ["comment",[
 "data-find-input: the Pages view's own filter, so a bare",
 "keystroke narrows this list instead of opening the",
@@ -1063,6 +1067,8 @@
 ],[],[]],
 
 ["comment","App: live toss-render iframe",[],[]],
+
+["comment","Atlas: the same frame ?view=atlas fills the window with",[],[]],
 
 ["comment","Files: fileBrowser component",[],[]],
 
@@ -1750,6 +1756,7 @@
 "the stored item open in its detail (&item=): ls:<key> | idb:<database>/<store>",
 "the host of the page a courier bookmark opened this window from, once it has spoken (stage.js)",
 "the gh-auth failure record that sent the reader to This browser, if one did",
+"the app view's page has drawn something (watchAppFrame)",
 "bumped to reload the app view's frame at the same address (reloadAppFrame)",
 "boot routing has finished; an earlier auth failure waits for it (see init)",
 "true while restoring state from a popstate (see syncUrl)",
@@ -3779,6 +3786,12 @@
 ],[],[]],
 
 ["comment",[
+"A link into the same document scrolls the pane to that heading. The slug",
+"is matched here rather than written as an id, since a README's heading",
+"may be called what an element of this shell is."
+],[],[]],
+
+["comment",[
 "Resolve a relative href against a base folder into a repo-root path,",
 "folding ./ and ../ and dropping any query or fragment. Pure, so the",
 "resolution rules are testable. Returns '' for a hop that escapes the root."
@@ -4877,6 +4890,11 @@
 "Every route change passes through here, so this is the one place that",
 "reliably sees an app view being LEFT. A watcher on `view` would miss the",
 "boot case, where the shell arrives on a route without ever changing it."
+],[],[]],
+
+["comment",[
+"The open view's tab, brought into sight when the row is wider than the",
+"window. The arguments are what the calling effect re-runs on."
 ],[],[]],
 
 ["comment",[
@@ -6481,6 +6499,12 @@
 ],[],[]],
 
 ["comment",[
+"toss-render's own load comes before the page it fetches, so the frame stays",
+"clear until that page has a body, or toss-render shows something of its own",
+"(an error, a data file). Whatever happens, it shows within ten seconds."
+],[],[]],
+
+["comment",[
 "Run by an x-effect on <main>, which also catches a cold link whose",
 "manifest arrives after the route. The top window, as the FAB's bust-out",
 "does: when this app is itself tossed, its own location is the frame."
@@ -7353,7 +7377,8 @@
 "read token-gated as a data URL, since a private repo's thumb has no plain",
 "URL and an <img src> cannot carry auth. A tile with a cached shot defaults",
 "to it (a fast, clickable link); one without keeps its default, live for a",
-"page and the missing-shot face for an app. No token, no cache read."
+"page and the missing-shot face for an app. No token, no cache read.",
+"A face the reader has already picked stays; only a card at rest moves."
 ],[],[]],
 
 ["comment",[
@@ -7362,6 +7387,18 @@
 ],[],[]],
 
 ["comment","unreadable: keep the live default",[],[]],
+
+["comment",[
+"The pages directly in the folder, so named by what it matches:",
+"pages/ alone reads as the parent of the folders after it."
+],[],[]],
+
+["comment","Why a card has no picture, so a wait never reads as an absence.",[],[]],
+
+["comment",[
+"A card is named by what the page calls itself. Its file name stands",
+"beside that only where the two say different things."
+],[],[]],
 
 ["comment",[
 "A catalog page carries its own target repo/path, so read it through",
@@ -7514,6 +7551,11 @@
 "README, so fetching one would have been work nothing rendered. The",
 "landing is the README everywhere now, and the gallery is its own view, so",
 "the carve-out has nothing left to protect."
+],[],[]],
+
+["comment",[
+"The masthead just above names the repo, so a first heading that only",
+"repeats it goes, as it does on a project's Overview."
 ],[],[]]
 ]],
 ["console/base.js",[
@@ -12439,12 +12481,6 @@
 ],[],[]],
 
 ["comment",[
-"The limit, stated where the number is read. Every consumer",
-"of the frontier repeats this because the number invites",
-"exactly the wrong inference."
-],[],[]],
-
-["comment",[
 "── The query's reach here ────────────────────────────────────",
 "The Activity query, above the pills, FILTERS THE LOADED MONTHS",
 "AND NOTHING ELSE on this pane, which is the same bargain the",
@@ -12452,8 +12488,8 @@
 "below exists. This pane pages one month at a time on purpose",
 "(two small requests a tap), so a query that quietly read all 41",
 "shards would undo the pane's whole economy the first time",
-"anyone typed. Searching the archive is the Files view's Chats",
-"lane, which reads every month and says how far along it is;",
+"anyone typed. Searching the archive is the floor panel's Chats",
+"group, which reads every month and says how far along it is;",
 "the query here is the cheap narrowing of what is in hand.",
 "",
 "The count line under the paging control says which of the two",
@@ -12463,8 +12499,10 @@
 
 ["comment",[
 "Provider chips, the same contract as the session scopes: counts",
-"off the loaded set, so the row doubles as the census of what is",
-"on screen rather than of the corpus."
+"off the loaded set, not the corpus. The months those counts",
+"cover lead the row, since the banner above totals the archive.",
+"A picked tag joins the row as a lit chip, so All is never lit",
+"over a narrowed list."
 ],[],[]],
 
 ["comment",[
@@ -12475,9 +12513,8 @@
 ],[],[]],
 
 ["comment",[
-"One row per chat. Left rail marks the hand catalog, which is the",
-"only per-row distinction worth a colour here: everything else",
-"about a chat is in its title and its tags."
+"One row per chat, led by its provider's mark. A pen on the",
+"summary marks a hand-written one."
 ],[],[]],
 
 ["comment",[
@@ -12540,6 +12577,7 @@
 ],[],[]],
 
 ["comment",[
+"the month whose read failed, which Retry asks for again",
 "Whether the opening load has been ATTEMPTED, which is not the same as",
 "whether it succeeded, and the difference is the whole reason this field",
 "exists rather than guarding on chatFrontier.",
@@ -12575,6 +12613,8 @@
 "every render: a month is internally sorted by the kit and months never",
 "interleave."
 ],[],[]],
+
+["comment","The loaded months as a span: \"Jul 2026\", then \"May to Jul 2026\".",[],[]],
 
 ["comment",[
 "The Activity query, over the LOADED months only.",
@@ -13343,6 +13383,11 @@
 ["comment","Pages: same rules as projects one field over, and the same reason.",[],[]],
 
 ["comment",[
+"The door to a field's tip. A span, because a button inside a label would",
+"be the control that label names."
+],[],[]],
+
+["comment",[
 "Header: the config path, a new-file badge, the file on GitHub, and",
 "the format docs."
 ],[],[]],
@@ -13369,22 +13414,15 @@
 ],[],[]],
 
 ["comment",[
-"The rest of the repository's mark (lib/kits/repo-mark.js):",
-"a drawn SVG in place of the glyph, a palette tone, and",
-"the glyph's weight. The preview above draws the glyph as",
-"these set it."
+"The repository's mark and the four keys that draw it",
+"(lib/kits/repo-mark.js). The box holds the mark the repo",
+"wears everywhere else: a declared SVG, else the hub's",
+"drawing, else the glyph."
 ],[],[]],
 
 ["comment",[
-"Note and Pins take a full line at every width. They were",
-"paired, which halved both for no gain: a textarea is the",
-"one control here that keeps earning width."
-],[],[]],
-
-["comment",[
-"Scope is prose ABOUT the repo, so it sits with Note",
-"rather than in a section of its own. Either form is",
-"valid: inline text, or a path to a .md the Map reads."
+"Note and Scope both describe the repo, so each says where it",
+"shows. Scope is inline text or a path to a .md."
 ],[],[]],
 
 ["comment",[
@@ -13444,6 +13482,13 @@
 "a save button at the far end of that is a scroll each time."
 ],[],[]],
 
+["comment","What one field sets: its row of docs/manifest-fields.csv.",["docs/manifest-fields.csv"],[]],
+
+["comment",[
+"One panel-tip for every field label (kits/panel-tip.js); the anchor",
+"stays off the reactive object."
+],[],[]],
+
 ["comment",[
 "the narrow-screen pane; ignored from @3xl (both show)",
 "The field reference. Fetched from the hub on first open of the details,",
@@ -13467,6 +13512,8 @@
 ],[],[]],
 
 ["comment",[
+"the draft as the file reads; null where no file exists yet",
+"unsaved drafts by repo@ref, kept while another repo is open",
 "set while a JSON edit rewrites obj, so the form",
 "watch doesn't re-clean the raw text being typed"
 ],[],[]],
@@ -13490,14 +13537,21 @@
 ],[],[]],
 
 ["comment",[
-"The Icon field's preview: the glyph as tone and weight set it, drawn by",
-"the kit that draws it everywhere else. A declared SVG is not read here;",
-"the file is named, not edited, in this form."
+"The mark this repo wears, as the draft has it, drawn by the kit that",
+"draws it everywhere else. Drawn twice when a file is behind it: once",
+"while the read is out, once with the file."
 ],[],[]],
+
+["comment","a later draw supersedes a slower read",[],[]],
 
 ["comment",[
 "The draft is the authoritative save serialization, so it is always the",
 "validity check (both panes can be on screen at once on desktop)."
+],[],[]],
+
+["comment",[
+"Whether Save would write anything. Compared as parsed, so reformatting",
+"the JSON is not an edit. A file that does not exist yet is one."
 ],[],[]],
 
 ["comment",[
@@ -13557,6 +13611,12 @@
 ["comment",[
 "Writing obj trips the form watch; suppress it so the raw draft the",
 "user is typing is not re-serialized under them."
+],[],[]],
+
+["comment",[
+"Opening another repo keeps this one's unsaved draft for the return,",
+"under the sha it was read at, so a commit made meanwhile still fails",
+"the strict save."
 ],[],[]],
 
 ["comment",[
@@ -15450,7 +15510,11 @@
 "card re-reads that branch live and writes the answer back, so some rows",
 "are newer than the one age this pill states. Marked with a dot and named",
 "in the title-tip rather than restating the age, since \"checked 1m,",
-"except four rows\" is not a time."
+"except four rows\" is not a time.",
+"",
+"`door` draws the pill as the link to State that it is: the unscanned",
+"count before the reading, and go-to's arrow after it in place of the",
+"stack."
 ],[],[]],
 
 ["comment",[
@@ -15522,6 +15586,11 @@
 "before the name is read, which is the whole point of a",
 "repo owning one. Left-aligned panel: this trigger leads",
 "its row."
+],[],[]],
+
+["comment",[
+"The mark alone on a phone: the name beside it is",
+"what opens the branch, and needs the width."
 ],[],[]],
 
 ["comment",[
@@ -15766,6 +15835,11 @@
 ],[],[]],
 
 ["comment",[
+"Not read is not none: the button still opens the",
+"files, read live."
+],[],[]],
+
+["comment",[
 "Words, not an asterisk. It was one amber character",
 "whose whole meaning sat in a title, and what it says",
 "is that every number beside it measures something",
@@ -15956,7 +16030,7 @@
 "one tap deeper and nothing was lost. What that missed is",
 "that the two panes",
 "answer different questions and only one of them is about",
-"sessions: the branch scopes (Open, Stranded, Landed,",
+"sessions: the branch scopes (In flight, Stranded, Landed,",
 "Abandoned) are a cleanup pass over the estate's branches,",
 "and a tab inside a session list is the wrong place to run",
 "it. ?view=branches is its own address."
@@ -17269,6 +17343,16 @@
 ],[],[]],
 
 ["comment",[
+"A row of its own on a phone, where the reading beside it left",
+"room for one chip of the eight."
+],[],[]],
+
+["comment",[
+"Chips that share a condition share a tray, with the word",
+"for it at its head."
+],[],[]],
+
+["comment",[
 "The branch cache's age, at the end of its own reach row. The",
 "crawl's determinate bar stays above the list, where the",
 "reader watching it is watching the list fill; this is the",
@@ -17276,17 +17360,9 @@
 ],[],[]],
 
 ["comment",[
-"── What this reading does not cover ──────────────────────────",
-"Under the chips rather than in a tooltip, because it qualifies",
-"every count on the row above and a caveat only a hover reaches",
-"is one a phone never reads. Silent when coverage is complete,",
-"which is the state to aim at rather than a permanent apology."
-],[],[]],
-
-["comment",[
 "── The window, on Recent only ────────────────────────────────",
 "Recent is the one scope that asks a question about TIME, so it",
-"is the one that gets a window. Open is a state (an open PR, or",
+"is the one that gets a window. In flight is a state (an open PR, or",
 "content found nowhere on the default branch), and an open PR",
 "from three months ago is still open work, so narrowing it by",
 "age would hide the rows it exists to show.",
@@ -20956,57 +21032,35 @@
 
 ["comment",[
 "── Scope: which `group`s the list shows ─────────────────────────────",
-"The second axis, beside the repo filter. `open` is the default and the",
-"old behavior: work in flight, which is not the same as recent, since a",
-"branch merged by a merge commit is an ancestor of the default (nothing",
-"ahead of it, nothing to stage) while its commit date still reads fresh.",
-"So a bare 'active' branch does not qualify on recency alone; it needs",
-"an open PR (an auto draft opens on first push, so genuinely-open work",
-"almost always has one) or a STRANDED classification, the scan's",
-"honest \"its content is nowhere on the default branch\".",
-"",
-"The other scopes are the scan's own three groups, plus All. Landed is",
-"the one the reconcile pass is about, and until this existed it had no",
-"route in the estate at all: the per-repo branch review was the only",
-"place a landed branch appeared, one repo at a time."
+"The second axis, beside the repo filter.",
+"`lead` is the condition neighbouring chips share, drawn once at the head",
+"of their tray. Stranded and Landed are the scan's verdict, which",
+"only branches older than the crawl's recent line get. Without the word,",
+"Landed read as the place for the merged branches the cards show, most",
+"of which are recent and so have no verdict at all."
 ],[],[]],
 
 ["comment",[
-"Recent leads and is the default. The pane's question is \"what am I",
-"working on\", and the window control renders under Recent alone, so",
-"landing anywhere else opened the pane with its one parameter hidden."
+"Recent leads and is the default: the view's question is \"what am I",
+"working on\", and the window control renders under Recent alone."
 ],[],[]],
 
 ["comment",[
-"The one scope that reads the PR index rather than the scan's",
-"groups, and the reason it earns a chip of its own: a closed-unmerged",
-"branch is abandoned work someone decided against, which the content",
-"scan cannot see (its verdict is landed-or-not, and abandoned work",
-"is landed nowhere, so it hides among the stranded). Until the index",
-"existed there was nothing to key this on; now it is one filter.",
-"",
-"Appended rather than slotted beside Stranded, which reads better and",
-"costs more: the row scrolls sideways on a phone, so inserting a chip",
-"mid-row pushes Landed and All off the screen and moves every chip a",
-"reader had learned the position of."
+"Named for both halves of what it holds. As \"Open\" under the pull",
+"request's icon, it read as a count of open pull requests, and most",
+"of what it holds is stranded work with none."
 ],[],[]],
 
 ["comment",[
-"THE CONTRAST WITH THE SESSIONS PANE, and the one scope that is about",
-"the other pane rather than about the branch. A branch here is not",
-"sessionless: 126 of the 139 this selects name a session in their",
-"commit trailer that the recorder's store no longer holds. The store",
-"reaches back a month and the branch scan reaches back eight, so the",
-"gap is structural and grows with every crawl.",
-"",
-"Measured 2026-08-31 over the committed crawl: 139 of 441 branches",
-"(31%) have no record behind them, and for 132 of those a PR title is",
-"already cached, which is what the row's second line now says."
+"A closed-unmerged branch is work someone decided against, which the",
+"content scan cannot see: abandoned work is landed nowhere, so there",
+"it hides among the stranded."
 ],[],[]],
 
 ["comment",[
-"Appended before All for the reason Abandoned was: a chip inserted",
-"mid-row moves every chip a reader had learned the place of."
+"The one scope about the other pane's reach. Most of these name a",
+"session in their commit trailer that the recorder's store never",
+"held, so the branch row is the only account of the work."
 ],[],[]],
 
 ["comment",[
@@ -21036,9 +21090,8 @@
 ],[],[]],
 
 ["comment",[
-"Shown beside the pill: what the window keeps, over what the crawl",
-"classified as recent. The denominator is the honest one, since it is",
-"the ceiling this filter can ever reach."
+"How many recent branches each window step would keep, on the step",
+"itself, so a reader sees what a wider one adds before choosing it."
 ],[],[]],
 
 ["comment",[
@@ -21119,6 +21172,11 @@
 "reader most often has in hand is the name off a session link, which is",
 "why this pane needed a query at all. Outermost, like the other panes,",
 "so the chips below recount against what it leaves."
+],[],[]],
+
+["comment",[
+"Two counts wait on a store of their own, and before it lands every",
+"branch reads as unrecorded and none as found. Null shows as an ellipsis."
 ],[],[]],
 
 ["comment","What the view shows: the full list narrowed to the chosen scope.",[],[]],
@@ -21846,6 +21904,11 @@
 ],[],[]],
 
 ["comment",[
+"Null where the crawl has not compared the branch, which the",
+"cell prints as \"?\" and a 0 would state as a measurement."
+],[],[]],
+
+["comment",[
 "The pair grain: the session's own account of what it committed where,",
 "joined to the branch row for the classification the record cannot",
 "know (whether the branch landed). A pair with no branch row is kept",
@@ -21909,7 +21972,13 @@
 "what the rows are, and a row that cannot answer it does not belong in",
 "the answer, the rule the cards' state chip applies to stubs. The count",
 "beside the table says how many rows a filter hides. Branches is the",
-"exception, being a count a stub does have."
+"exception, being a count a stub does have.",
+"The pull request's state in the words the cards use."
+],[],[]],
+
+["comment",[
+"What the crawl has not read. No title-tip: the row's tap skips a cell",
+"that has one, and these fill most of a merged row."
 ],[],[]],
 
 ["comment",[
@@ -21935,12 +22004,33 @@
 "nothing at all about a session that opened in July."
 ],[],[]],
 
-["comment","The branch side of the same pair: its first commit and its last.",[],[]],
+["comment",[
+"The repository's own mark in its own colour. The pull request's",
+"state has the PR column, and tinting this one made one",
+"repository read as three."
+],[],[]],
+
+["comment",[
+"Number, mark and word, as the card prints them, and its filter",
+"takes either half."
+],[],[]],
+
+["comment","The scan's verdict, which is `active` on every row of Recent.",[],[]],
+
+["comment",[
+"The branch side of the same pair: its first commit and its last.",
+"A phone keeps the last, which is the sort, in sight."
+],[],[]],
 
 ["comment",[
 "Two columns, not one signed number: a branch that adds 400 lines",
 "and one that removes 400 are opposite events, and a net of zero",
 "is the shape a refactor and an empty branch share."
+],[],[]],
+
+["comment",[
+"The cards' second line: the pull request's title, or the newest",
+"commit's subject, set as a commit line, where there is none."
 ],[],[]],
 
 ["comment",[
@@ -22373,7 +22463,10 @@
 "disagreeing, and it disagreed with its own detail view too",
 "(branch-brief's prStateClass has always said badge-secondary).",
 "Moving it also frees blue, which in a row otherwise means",
-"\"interactive\": the route chips, every hover, the lit filter."
+"\"interactive\": the route chips, every hover, the lit filter.",
+"The hue stays on the rail and leaves the fill, as on the tile",
+"below: a day's list is mostly merged, and filled violet it",
+"outweighed the open work."
 ],[],[]],
 
 ["comment",[
@@ -22492,6 +22585,8 @@
 "rest. GitHub's own vocabulary for the glyphs, so the marks read",
 "without a legend."
 ],[],[]],
+
+["comment","see BRANCH_LINE_MARK",[],[]],
 
 ["comment",[
 "The half of a branch name that distinguishes it. One definition, shared",
@@ -27041,6 +27136,12 @@
 ["comment","The strip's driver (swipeDeck.strip), outside Alpine's reactive state.",[],[]],
 
 ["comment",[
+"Whether the file in view is this view's own pick, until the reader taps,",
+"scrolls or presses a key. The tree is not scrolled to such a pick: the",
+"reader came to the folder to choose from it."
+],[],[]],
+
+["comment",[
 "Prefixed, not bare: an x-data expression resolves a bare name against",
 "every registered component first, and `repo` is one (repo.js), so",
 "`base: { repo: repo }` handed the picker a function. fab.js hit the same."
@@ -27054,6 +27155,8 @@
 ],[],[]],
 
 ["comment","The tree: the top part, scrolling on its own.",[],[]],
+
+["comment","The line between them, dragged to give either part more room.",[],[]],
 
 ["comment",[
 "The swiper: one header row, then the strip. Hidden for a folder",
@@ -27095,14 +27198,15 @@
 ["comment","The files directly in the folder the tree is showing, as repo paths.",[],[]],
 
 ["comment",[
-"A folder with no files has no selection, yet the picker starts its",
-"cursor on the top row, lit like one. Clear it; a hover still sets it."
+"A folder with no files has no selection, so the picker's cursor,",
+"which starts on the top row, is cleared too."
 ],[],[]],
 
 ["comment",[
 "Put the strip on the selection, or mark it absent from this folder.",
-"A folder entered without a selection in it opens on its first file,",
-"so the lower half is never an empty box beside a list of files."
+"A folder entered without a selection in it opens on its README, else on",
+"its first file, so the lower half is never an empty box beside a list of",
+"files."
 ],[],[]],
 
 ["comment",[
@@ -27119,10 +27223,9 @@
 ],[],[]],
 
 ["comment",[
-"The picker lights two rows the same way: `picked`, the file shown, and",
-"`active`, its keyboard and hover cursor. A tap leaves `active` on the",
-"tapped row, so a swipe that moved only `picked` left two rows lit.",
-"Both follow the position."
+"The picker holds two rows: `picked`, the file shown, which it lights,",
+"and `active`, its cursor, which treeRow() reads. Both follow the",
+"position."
 ],[],[]],
 
 ["comment","The tree's row for the selection, kept in view as the swiper moves.",[],[]],
@@ -28424,12 +28527,12 @@
 "node/test/floor-anatomy.test.mjs holds to the code. Nothing here is",
 "authored: an edit to a tab edits its declaration beside it.",
 "",
-"Two figures, both through the shared kit (kits/diagram.js flow): with no tab",
-"picked, every tab beside every source it reads, each source drawn once so",
-"tabs reading the same file meet at one box; with a tab picked, its",
-"template, its parts with their fields listed inside, and an edge from each",
-"part to each source its fields bind to. &floortab= holds the pick through the",
-"shell's setMapCtx, so a link names one tab. Under 48rem the figure draws as",
+"With no tab picked, a table: a row per source, grouped by kind with the",
+"shared ones first, a column per tab, and a mark where the tab reads the",
+"source. With a tab picked, its flow (kits/diagram.js): its template, its",
+"parts with their fields listed inside, and an edge from each part to each",
+"source its fields bind to. &floortab= holds the pick through the",
+"shell's setMapCtx, so a link names one tab. Under 48rem the flow draws as",
 "the kit's indented tree, and the field table below it carries the detail."
 ],["data/ui-units/codebook.md","docs/floor-anatomy.csv"],[]],
 
@@ -28443,23 +28546,26 @@
 ],[],[]],
 
 ["comment",[
-"The compact form (floor-anatomy-sources): a row per tab, a",
-"square per source it reads. Capped so the kit's tiles stay",
-"in their compact form at every width.",
-"reading-column-ok: the cap holds a figure, not copy."
+"Every tab's sources (floor-anatomy-sources): a source a row,",
+"a tab a column, side by side by kind where the pane is wide."
 ],[],[]],
-
-["comment","The tabs in FLOOR_VIEWS order (the CSV keeps it), each with its field count.",[],[]],
 
 ["comment",[
-"The compact form: every tab as a row and every source it reads as a",
-"square, toned by the binding's kind. A file's mark says whose",
-"repository holds it, the part of `from` before the colon; a source two",
-"or more tabs read carries that number as its mark, and picking it rings",
-"each of its squares. Derived fields have no source and are not drawn."
+"The tabs in FLOOR_VIEWS order (the CSV keeps it), each with its counts of",
+"fields and of the distinct sources they read."
 ],[],[]],
 
-["comment","The figure, as SVG markup for x-html.",[],[]]
+["comment",[
+"Each source once, with the tabs that read it and the fields each binds",
+"to it. Derived fields have no source and are not listed."
+],[],[]],
+
+["comment",[
+"A file with a fixed path in a named repository opens on GitHub; one with",
+"a {placeholder} in it names no single file."
+],[],[]],
+
+["comment","The picked tab's flow, as SVG markup for x-html.",[],[]]
 ]],
 ["lib/alpineComponents/floor-finds.js",[
 ["header",[
@@ -30812,7 +30918,8 @@
 ["comment",[
 "The card's footer: at its lower edge under short content",
 "(mt-auto), and held there while long content scrolls",
-"(sticky), so it is in one place on every card."
+"(sticky), so it is in one place on every card. pr-16",
+"is the FAB's corner, which would cover the send."
 ],[],[]],
 
 ["comment",[
@@ -30872,8 +30979,9 @@
 ],[],[]],
 
 ["comment",[
-"── The tabs: the built-in lists, a hairline, the created",
-"lists, and + for a new one. Ping wears the daemon's",
+"── The tabs: the built-in lists, the created lists, a",
+"hairline, the lists a scheduled run writes, and + for a new",
+"one. Ping wears the daemon's",
 "status dot in place of a count, so a stalled daemon shows",
 "from any list.",
 "",
@@ -31311,6 +31419,12 @@
 ],[],[]],
 
 ["comment",[
+"--ls-list is the list's width until the reader drags the line",
+"(kits/linked-swiper.js): a snag's name runs past the kit's own",
+"340px, which cut most of them."
+],[],[]],
+
+["comment",[
 "The repo the new snag belongs to: a pill showing its",
 "mark, opening the list of repos by mark and name."
 ],[],[]],
@@ -31329,13 +31443,18 @@
 ],[],[]],
 
 ["comment",[
+"The hub's own snags are most of the list, so",
+"its mark is left off and the others show."
+],[],[]],
+
+["comment",[
 "── Created lists: the open set ───────────────────────────",
 "Every titled file in the registry's or the hub's lists/",
 "folder that is not one of the three built-ins: a list made here with the",
 "+ pill, about anything. kits/lists.js owns the file shape,",
 "the capability vocabulary and every write.",
 "",
-"Each one is a tab after the hairline in the row above, its",
+"Each one is a tab after the built-in ones in the row above, its",
 "pill wearing the list's own icon, which its file names.",
 "The row's + opens the new-list form here in place of the",
 "open list; a created list's tab opens this section on it.",
@@ -31678,6 +31797,12 @@
 ["comment",[
 "A list whose header says \"edit\": \"propose\" takes changes as proposals",
 "from sessions; the owner edits it here as any other list."
+],[],[]],
+
+["comment",[
+"A list a scheduled run writes, by what its file's header says: `window`",
+"(the run keeps a capped window of rows) or `repeats_by` (the run that",
+"finds an item again)."
 ],[],[]],
 
 ["comment",[
@@ -32462,7 +32587,9 @@
 "One tab per list: the icon and title its section used to head with,",
 "and the count that sat beside them. Snag's reads \"3 of 168\" while the",
 "add box filters it; To-do's turns red while any item is hot; Note's",
-"counts the notes its list holds, a reply being in its note's card."
+"counts the notes its list holds, a reply being in its note's card.",
+"The lists a scheduled run writes come last, after the hairline. A",
+"created list that checks off counts its open items, as To-do does."
 ],[],[]],
 
 ["comment",[
@@ -32786,6 +32913,22 @@
 ],[],[]],
 
 ["comment",[
+"The inquiries that name an initiative, by status. The",
+"picked status lists each initiative's records under it."
+],[],[]],
+
+["comment",[
+"The inquiry records that name an initiative, from the private",
+"registry: read with a token, through the store the Inquiries view",
+"keeps, and left out without one."
+],[],[]],
+
+["comment",[
+"Counted over the initiatives this page lists, so a pill's number is",
+"the number of records it shows."
+],[],[]],
+
+["comment",[
 "Markdown from the manifest, not from the DOM: the page is one rendering",
 "of docs/aims.json and this is another, so both move when the file does."
 ],[],[]]
@@ -32812,8 +32955,10 @@
 "block per attribute, its heading naming who defines it: git or",
 "GitHub, linked to their documentation, or docs/vocabularies.csv",
 "for the estate's own. A row per value, with its definition where",
-"the estate gives one and the files that carry it. A row opens to",
-"the lines that assign the value and its files."
+"the estate gives one and the files that carry it. A picked row's",
+"detail lists its files under the line that assigns each, beside",
+"the values where the pane is wide and in their place, with a",
+"Back control, where it is not."
 ],["docs/vocabularies.csv"],[]],
 
 ["comment",[
@@ -32822,10 +32967,22 @@
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
+"The other values some of these files carry and some do not,",
+"each with both counts, to list either part."
+],[],[]],
+
+["comment",[
+"Each line of .gitattributes over the files that take the value",
+"from it; a line naming one file is that file's row."
+],[],[]],
+
+["comment",[
 "── Attributes ────────────────────────────────────────────────────────",
 "One repository's tree and its .gitattributes, resolved once per load",
 "into attribute -> value -> { files, rules }, so the search only filters."
 ],[],[]],
+
+["comment","a value the picked files are narrowed by: '+key' has it, '-key' lacks it",[],[]],
 
 ["comment",[
 "The tree's files, its .gitattributes, and their resolver, once per",
@@ -32836,7 +32993,24 @@
 "Attributes and values in docs/vocabularies.csv's order, then any it",
 "does not define, by name. An attribute git or GitHub acts on carries",
 "the link to its documentation, and its values need no definition here."
-],["docs/vocabularies.csv"],[]]
+],["docs/vocabularies.csv"],[]],
+
+["comment",[
+"git's and GitHub's attributes have no order of their own here, so",
+"the values fewest files carry, the exceptions, come first."
+],[],[]],
+
+["comment",[
+"A definition's first statement; the detail holds the rest of one that",
+"goes on after a colon."
+],[],[]],
+
+["comment",[
+"The picked value, or until one is picked the first attribute's value",
+"fewest files carry, which a wide pane shows beside the list and a",
+"narrow one does not: its files under the line that decides each, and the",
+"values that divide them, those some of the files carry and some lack."
+],[],[]]
 ]],
 ["lib/alpineComponents/map-comments.js",[
 ["header",[
@@ -34848,9 +35022,18 @@
 "reads (route, group, stop, fab, work)."
 ],["docs/app-routes.csv"],[]],
 
-["comment","A stop that gathers several views is a box of its own.",[],[]],
+["comment",[
+"The stops run as the app's header does. One that gathers several",
+"views is a box of its own."
+],[],[]],
 
 ["comment","Projects and research, from the declarations the Projects tab reads.",[],[]],
+
+["comment",[
+"Beside the chart, the detail opens on the view the reader is in: the",
+"Map. Once, in place of the entry, and only where the two fit side by",
+"side (figW is the chart's column, 0 while the list stands in for it)."
+],[],[]],
 
 ["comment",[
 "Drawn at the width its column has, so a box's type stays at its",
@@ -34858,13 +35041,8 @@
 ],[],[]],
 
 ["comment",[
-"The phone's diagram, above its list: the same tree as a compact tile",
-"tree (Diagram.tiles), a row per group and a square per view or FAB",
-"part under it, stops and the projects under the Project view folded",
-"into their view. A square carries its node's key, so a tap selects",
-"what the chart's box selects (figTap) and the detail names it. A",
-"view's mark is the one the app's header or finder draws for it",
-"(viewIconOf); the FAB parts' marks are literals here."
+"A row's mark in the phone's list: a view's is the one the app's header",
+"or finder draws for it (viewIconOf); the FAB parts' are literals here."
 ],[],[]],
 
 ["comment",[
@@ -35572,7 +35750,7 @@
 ],[],[]],
 
 ["comment",[
-"What a registry is, as a legend for the list below: the list's",
+"What a registry is, drawn from the toolbar's Parts of a registry: the list's",
 "own table object for docs/docs.csv, drawn with the list's marks",
 "and opening its definition panel, with numbered parts named",
 "in a legend, then the model's two other rules as tabs.",
@@ -35625,6 +35803,11 @@
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
+"Beside the name, what holds the table and what draws it, in",
+"two places every row keeps, so a gap shows going down."
+],[],[]],
+
+["comment",[
 "One panel for a table or one of its columns, so the list keeps",
 "its geometry while a definition is read. kits/panel-tip.js",
 "owns the way out."
@@ -35633,6 +35816,11 @@
 ["comment",[
 "The anatomy card's state: its tab, the part a tap pinned, the part",
 "or column under the pointer (regLit, regColLit)."
+],[],[]],
+
+["comment",[
+"The Registries tab's two gaps, each a chip that narrows the list to",
+"the registries with it."
 ],[],[]],
 
 ["comment",[
@@ -35685,7 +35873,7 @@
 
 ["comment",[
 "A compound key (task+tag) is no one column: it is listed as the",
-"registry declares it, and each of its parts is drawn as a key."
+"registry declares it, and the Tables list draws its parts."
 ],[],[]],
 
 ["comment",[
@@ -35696,6 +35884,11 @@
 "declared column the header lacks follows the header, outlined."
 ],[],[]],
 
+["comment",[
+"`joint` is the compound key a column is one part of: the parts are",
+"drawn as keys, and the joined name, which no header holds, is not."
+],[],[]],
+
 ["comment","A header can repeat a name, so a column is told apart by place.",[],[]],
 
 ["comment",[
@@ -35703,6 +35896,8 @@
 "first screen under All shows marks rather than the grey of tables",
 "nothing declares (owner, 2026-10-24)."
 ],[],[]],
+
+["comment","Registries whose file name another registry's repeats.",[],[]],
 
 ["comment",[
 "Narrowed by the Registries chip, the repository and the query, not by",
@@ -35714,6 +35909,11 @@
 "is, under docs/vocabularies.csv's rows for key_primitive, locators",
 "first, since a reader looking for a file's registry starts there."
 ],["docs/vocabularies.csv"],[]],
+
+["comment",[
+"A table its repository's census was read and does not list. A census",
+"that failed to load says nothing of its tables."
+],[],[]],
 
 ["comment",[
 "── The Data tab's panel-tip ──────────────────────────────────────────",
@@ -35850,31 +36050,16 @@
 ],["docs/registries.csv","docs/properties.csv"],[]],
 
 ["comment",[
-"── Data: every table the estate declares, one line each ───────",
-"A line joins three reads: the CSVs each repository's census",
-"lists (data.census), the hub's registry pair, and the column",
-"registries another repository declares (data.columns). Each",
-"column is a chip in its primitive's mark and colour, grey where",
-"nothing declares it. A table's name or a chip opens the",
-"panel-tip; ?tab=registries narrows the list to the hub's",
-"registries, grouped by what their keys are."
-],[],[]],
-
-["comment",[
-"Relations: the registries that hold one another's keys, drawn from",
-"the references column of docs/properties.csv, which the properties",
-"gate holds, by kits/diagram.js's flow (relationsSvg). A box per",
-"registry lists its key and its referencing columns; an arrow",
-"runs from a referencing registry to the one it names, so a",
-"registry sits left of the ones it references. Below 640px of",
-"pane the flow is one indented stack. A tap opens the file."
+"Relations: the registries that hold one another's keys, from the",
+"references column of docs/properties.csv, which the properties",
+"gate holds. The matrix shows every reference; beside it, or",
+"under it where the pane is narrow, the picked registry among",
+"the registries it joins, drawn by kits/diagram.js's flow."
 ],["docs/properties.csv"],[]],
 
 ["comment",[
-"Every registry and every reference on one screen: a row for a",
-"registry that holds keys, a column for one whose keys are held.",
-"A tapped mark is named in the caption, and its registry's box",
-"below comes into view."
+"A row for a registry that holds keys, a column for one whose",
+"keys are held. The tab opens with a mark picked."
 ],[],[]],
 
 ["comment",[
@@ -35889,7 +36074,7 @@
 "640px of pane): flow's indented stack, each join named in its box."
 ],["docs/properties.csv"],[]],
 
-["comment","One SVG string a group, drawn at the pane's width.",[],[]],
+["comment","The picked registry's group as one SVG string, at its column's width.",[],[]],
 
 ["comment","A box is as wide as a column allows, but no wider than a card needs.",[],[]],
 
@@ -35900,26 +36085,23 @@
 "each registry another references, most referenced first; and a last",
 "column, Itself, for a registry that references its own keys. A cell",
 "holds a mark where the row's registry has a column naming the column's",
-"registry, and the count where it has more than one. So a full column",
-"is a registry many others name, a full row one that names many, and a",
-"row marked only under Itself stands alone. Every coordinate is",
+"registry, and the count where it has more than one. A row's name",
+"carries the number of registries it names, the order the rows run in. Every coordinate is",
 "computed here, so the figure is the same size at every pane width.",
 "relationsPick is 'r:<registry>' or 'e:<from>:<to>' ('e:<id>:<id>' for",
-"a self-reference)."
+"a self-reference); before a tap it is the first mark."
 ],[],[]],
 
+["comment","its own keys are marked under Itself",[],[]],
+
+["comment","Where the names meet: the rows point across and up to the columns.",[],[]],
+
 ["comment",[
-"A tapped name or mark is named in the caption, and the registry's box",
-"in the long drawing is ringed and scrolled into view (a mark's is the",
-"registry that holds the column)."
+"A tapped name or mark is named in the caption, and its registry drawn",
+"among those it joins (a mark's is the registry that holds the column)."
 ],[],[]],
 
-["comment","The long drawing redraws with the ring first; its new box is the one to show.",[],[]],
-
-["comment",[
-"A tap on a registry's box opens its file on GitHub, as the card's",
-"icon did before the figure moved onto the kit."
-],[],[]]
+["comment","A tap on a registry's box opens its file on GitHub.",[],[]]
 ]],
 ["lib/alpineComponents/map-set.js",[
 ["header",[
@@ -37595,8 +37777,7 @@
 ["comment",[
 "Which shot the cards show, and the count, held together",
 "so a phone keeps them on one line under the scope",
-"chips. The count drops the hand-built figure there,",
-"since the hand-built chip carries it."
+"chips."
 ],[],[]],
 
 ["comment",[
@@ -37662,10 +37843,10 @@
 "starts it over."
 ],[],[]],
 
-["comment","The two apps, one at a time.",[],[]],
+["comment","The repositories the pages belong to, one at a time, most pages first.",[],[]],
 
 ["comment",[
-"A repository chip's count: its units under the hand-built chip and,",
+"A repository chip's count: its pages under the repeats-a-kit chip and,",
 "in the Gallery, under every other filter as well."
 ],[],[]],
 
@@ -37707,6 +37888,11 @@
 ],[],[]],
 
 ["comment",[
+"The picked code with its dimension: the first code until one is picked,",
+"which a wide pane shows beside the bars and a narrow one does not."
+],[],[]],
+
+["comment",[
 "How a dimension is decided, from its basis in dimensions.csv",
 "(data/ui-units/codebook.md, \"Fields\"), so a reader's judgment is",
 "labelled as one."
@@ -37732,8 +37918,13 @@
 ],[],[]],
 
 ["comment",[
-"What a unit's markup declares and how the check came out, for a card's",
-"mark: holds, fails (a broken promise, a missing part, or a code the",
+"The parts a check found that the code does not name. The checker also",
+"writes here that a code names no parts, which is no fault of the page."
+],[],[]],
+
+["comment",[
+"What a unit's markup declares and how the check came out, for its",
+"record; a card marks only a failure: holds, fails (a broken promise, a missing part, or a code the",
 "reader did not give), unchecked (hidden or empty at its address), or",
 "contains (a declared pattern that is not the unit's body); null where",
 "the unit declares nothing."
@@ -37750,7 +37941,7 @@
 "declaration states the body and nothing is checked against it."
 ],[],[]],
 
-["comment","What follows the units' tally on Dimensions and Gallery.",[],[]],
+["comment","Wrap cost and Squeeze are what a page without a phone layout does.",[],[]],
 
 ["comment",[
 "Whether a unit passes every filter but `skip`'s, so a row's counts",
@@ -39575,6 +39766,13 @@
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
+"Inline, the band marks the file being read and nothing",
+"else: a pointer passing over a row takes the hover tint and",
+"leaves the cursor where the host put it. scroll-my-20 keeps",
+"about two rows showing past the one scrolled to."
+],[],[]],
+
+["comment",[
 "The count needs a loaded array; the caret only needs the",
 "row to be enterable, which a repo is before it loads."
 ],[],[]],
@@ -41286,6 +41484,7 @@
 "the columns the tile grid holds at the pane's width",
 "area|path: a file a tile names, under the pointer",
 "whether the side panel shows beside the tiles (the pane's container query)",
+"the Changes tab's, likewise",
 "the side panel's commits drawn, whole days at a time",
 "a tile under the pointer, by its area's key",
 "a side panel commit under the pointer",
@@ -41356,6 +41555,11 @@
 ["comment",[
 "Measures mount with their tab, so a chart scrolls to its",
 "newest week at a width it can measure."
+],[],[]],
+
+["comment",[
+"The side panel's list at the page's size: the same commits",
+"under the same day headings, then any older ones read."
 ],[],[]],
 
 ["comment",[
@@ -41445,12 +41649,19 @@
 ],[],[]],
 
 ["comment",[
-"A tab's count, drawn on it as a badge: the open inquiries, the commits of",
-"the last PROGRAM_RECENT_DAYS days among those read, the talk threads on",
+"A tab's count, drawn on it as a badge: the open inquiries, the commits",
+"the side panel counts (railAll), the talk threads on",
 "the charter. Nought or unread draws none, as the header's Waiting badge."
 ],[],[]],
 
 ["comment","The one count whose window its tab does not say.",[],[]],
+
+["comment",[
+"The watched paths under their top folders, each folder named once, with",
+"its repository where the program watches more than one."
+],[],[]],
+
+["comment","A reviewer's own row in the Map's Agents tab.",[],[]],
 
 ["comment",[
 "── The Sessions program's search ────────────────────────────────────",
@@ -41486,6 +41697,11 @@
 ["comment",[
 "A file's peek address: the hub at the revision its declaration was read",
 "at, another repository at its own."
+],[],[]],
+
+["comment",[
+"The same for a file a commit touched, in the repository the commit was",
+"read from, which for a watched path is often not the declaring one."
 ],[],[]],
 
 ["comment",[
@@ -41574,7 +41790,17 @@
 "is private), so a missing store reads as no tab rather than an empty one."
 ],[],[]],
 
-["comment","The Inquiries view, where every program's records are listed.",[],[]],
+["comment",[
+"Its tab stands while the records are read, so an address that asks for",
+"it opens on it, and goes where the store cannot be read."
+],[],[]],
+
+["comment","Latest action first inside a status, as the Inquiries view runs them.",[],[]],
+
+["comment",[
+"The Inquiries view on this program's records, closed ones included; its",
+"own pills widen it to every program."
+],[],[]],
 
 ["comment",[
 "── The changes ──────────────────────────────────────────────────────",
@@ -41584,11 +41810,6 @@
 "Signed out, the first PROGRAM_PUBLIC_PATHS paths only: an",
 "unauthenticated reader has 60 API calls an hour, and Sessions",
 "watches nearly thirty paths."
-],[],[]],
-
-["comment",[
-"Over every commit read, not the PROGRAM_COMMITS the tab lists, which",
-"a busy fortnight runs past."
 ],[],[]],
 
 ["comment","Each repository's watched paths through one kept read (pathReads).",[],[]],
@@ -41794,6 +42015,11 @@
 ],[],[]],
 
 ["comment",[
+"The Changes tab's: the four weeks its badge counts, and past them any",
+"older commit read, so a quiet program still lists its last ones."
+],[],[]],
+
+["comment",[
 "Loading while either read is and nothing is there to draw; an error",
 "only where both failed."
 ],[],[]],
@@ -41942,7 +42168,9 @@
 
 ["comment",[
 "The categories or rate series the weeks use, each with its share of the",
-"last column drawn, so the marked chip and the figure over that column agree."
+"last column drawn, so the marked chip and the figure over that column agree.",
+"The week the pills' shares are of: the last whole one with a count,",
+"else the last with any."
 ],[],[]],
 
 ["comment",[
@@ -43466,7 +43694,7 @@
 
 ["comment",[
 "Fields a repo may self-declare, edited on the dialog (Settings form or raw",
-"JSON). estate/group/note/order/quickLink are the estate placement (the",
+"JSON). estate/group/note/order are the estate placement (the",
 "repo owns how it appears on the estate); icon/landing/pins/stage are the",
 "rest of its web-tools config. All inert until set, so saving the template",
 "as-is is harmless. Seeded for a repo that has no config yet. (Nesting is by",
@@ -66915,7 +67143,11 @@
 "\"repo:YYYY-MM\" -> rows[]"
 ],[],[]],
 
-["comment","absent shard: a month one layer never covered",[],[]],
+["comment",[
+"null means GitHub answered 404 and nothing else: an absent shard, a month",
+"one layer never covered. A refused or dropped read throws, so it reaches",
+"the reader as a failure and never as an empty month."
+],[],[]],
 
 ["comment",[
 "frontier.json, once per repo per session. It is a few kilobytes and it is",
@@ -66925,10 +67157,9 @@
 ],[],[]],
 
 ["comment",[
-"Naming the generator is the difference between a dead end and an",
-"instruction. The frontier is written by a tool in the archive repo, so",
-"the honest failure is \"that repo has not generated one yet\", which is",
-"the state of any clone where the change has not landed."
+"Only a 404 gets here. The frontier is written by a tool in the archive",
+"repo, so name the generator: a clone where that change has not landed",
+"has no file yet."
 ],[],[]],
 
 ["comment",[
@@ -69471,6 +69702,8 @@
 "a control, so it takes the focus and answers a hover."
 ],[],[]],
 
+["comment","`still` draws a figure nothing answers a tap on, so no box is a control.",[],[]],
+
 ["comment",[
 "The tip is a title-tip (kits/title-tip.js), in the DOM where a phone",
 "and a screenshot reach it. A box that selects or routes keeps its tap,",
@@ -69536,7 +69769,8 @@
 "columns it passes, and otherwise drops to its own lane below them. With `columns: false` (the phone variant) the",
 "flow is one indented stack: each node under its first source, joined by",
 "a rail, and an edge from any other source named in a line of its box.",
-"An edge is { from, to, dashed?, tip? }.",
+"An edge is { from, to, dashed?, tip? }. `still: true` draws the boxes as",
+"plain marks, for a flow no tap acts on.",
 "",
 "With `bands` ([{ key, label, note? }], top to bottom) the flow is also",
 "banded: each node's `band` names its row, and a box keeps its column,",
@@ -79937,6 +80171,11 @@
 ],[],[]],
 
 ["comment",[
+"A value quoted whole, as YAML asks of a title holding a colon, without its",
+"quotes; one that only holds a quoted word stands as written."
+],[],[]],
+
+["comment",[
 "Top-level list items: a line that starts at the margin with `-`, `*` or",
 "`1.`. A continuation line or a nested item belongs to the item above."
 ],[],[]],
@@ -83812,9 +84051,9 @@
 ],[],[]],
 
 ["comment",[
-"Two yes-or-no chips beside the repositories: hand-built, which is no",
+"Two yes-or-no chips beside the repositories: repeats a kit, which is no",
 "dimension and so narrows Dimensions too (patRows), and whether a unit",
-"has a layout of its own below 640 pixels (anything but Same)."
+"has a layout of its own below 640 pixels (patOwnPhone)."
 ],[],[]],
 
 ["comment","Leaving Respond drops its answer pick, and the sections by Answer.",[],[]],
@@ -84303,6 +84542,13 @@
 ],[],[]],
 
 ["comment",[
+"A detail that takes its list's place in a narrow pane: openDetail, called",
+"as a row is picked, puts the detail's head in view where the list has gone,",
+"and closeDetail returns the pane to the row it was picked from. Beside a",
+"list that stays, neither moves the pane."
+],[],[]],
+
+["comment",[
 "A list of questions, each answered by picking it. The Context tab's",
 "questions and the Set tab's how-to questions are one form."
 ],[],[]],
@@ -84327,7 +84573,8 @@
 "their place (house style, list and detail): a tap opens the detail with",
 "a Back control, and Back returns to the list where it was scrolled.",
 "`rows` is an expression for the list's rows ({ key, depth, title, sub,",
-"tone, kids, pic }, `pic` a small drawing in the dot's place), `title` one for the detail's heading, `detail` the",
+"tone, kids, icon?, pic? }), an icon's class or a small drawing in place of the",
+"tone's dot, `title` one for the detail's heading, `detail` the",
 "detail's markup, drawn in both places."
 ],[],[]],
 
@@ -86226,6 +86473,11 @@
 "The class is on the pre rather than a `:has()` selector because",
 "`data-md-fence` is also set for a fence with no language, which gets no",
 "label and so needs no strip."
+],[],[]],
+
+["comment",[
+"The utilities place it in a box that is not a .guide-body, whose own",
+"rules (guide-render.js) outrank them where they reach."
 ],[],[]],
 
 ["comment",[
@@ -102833,7 +103085,7 @@
 "a hidden one would narrow the grid with nothing saying why."
 ],[],[]],
 
-["comment","1. Icon-only Card button for browsing records as cards",[],[]],
+["comment","1. Card button for browsing records as cards, with its row count",[],[]],
 
 ["comment","2. Three-dot dropdown menu for secondary options",[],[]],
 
@@ -102928,6 +103180,11 @@
 ],[],[]],
 
 ["comment","Show what the state says. The tab and the pane never show at once.",[],[]],
+
+["comment",[
+"On the open tab only: a tab at rest has no edge, so its button read",
+"as a tab of its own. Dragging the tab docks it from anywhere."
+],[],[]],
 
 ["comment",[
 "A table still building has no renderer to redraw, and draws at this",
@@ -111307,6 +111564,11 @@
 ["comment",[
 "The hub's folders: its tree is the one a headless run answers locally.",
 "Its card's folder button is the one whose card names web-tools alone."
+],[],[]],
+
+["comment",[
+"The toolbar's Parts of a registry opens the card, and the tabs' flow is",
+"drawn for a picked tab."
 ],[],[]],
 
 ["comment",[
@@ -131814,7 +132076,7 @@
 
 ["comment",[
 "The tenth, 2026-10-04: the Map's Patterns tab, over the units one code",
-"covers. Counted in units, since a unit is what the census codes; ghost,",
+"covers. Counted in pages, the tab's own name for what the census codes; ghost,",
 "like every Map door, because the rows are the subject and the deck is one",
 "way of reading them."
 ],[],[]],
@@ -134742,7 +135004,15 @@
 "It used to call a shell method that retired with the per-repo branch",
 "review, so the tap threw instead of navigating. Nothing caught it, which is",
 "what a dead call in a click handler looks like from the outside."
-],[],[]]
+],[],[]],
+
+["comment",[
+"The Branches Table's cells. A blank or a zero there stated what nobody had",
+"measured: a branch whose first commit is unknown read \"same day\", and a",
+"merged branch the crawl had not compared read as one that changed nothing."
+],[],[]],
+
+["comment","A row's tap skips a cell that carries a title-tip, so these carry none.",[],[]]
 ]],
 ["node/test/estate-branch-reach.test.mjs",[
 ["header",[
@@ -134772,7 +135042,12 @@
 "and the line has to name the repo rather than add to a total."
 ],[],[]],
 
-["comment","listOrdered null is \"we do not know\", which must not read as \"cut by name\".",[],[]]
+["comment","listOrdered null is \"we do not know\", which must not read as \"cut by name\".",[],[]],
+
+["comment",[
+"The line said \"966 waiting\" over a store where 349 rows had no verdict and",
+"the rest had one that was due another look."
+],[],[]]
 ]],
 ["node/test/estate-branch-sessions.test.mjs",[
 ["header",[
@@ -134877,6 +135152,8 @@
 ],[],[]],
 
 ["comment","Every frontier read, so the test can count attempts rather than infer them.",[],[]],
+
+["comment","every month shard answers 403",[],[]],
 
 ["comment",[
 "A runaway loader starves the test rather than failing it: the mounted",
@@ -135643,7 +135920,7 @@
 ],[],[]],
 
 ["comment",[
-"Beside its text a row carries only its menu, unless it has a date or a flag to show.",
+"Beside its text a row carries its age and its menu, unless it has a date or a flag to show.",
 "The text and its chips share one wrapping line, a div with no part of its own."
 ],[],[]],
 
@@ -146196,6 +146473,16 @@
 ],[],[]],
 
 ["comment",[
+"A key made of several columns is drawn as its parts, each a key; the joined",
+"name is no column of any file, so it is neither drawn nor counted."
+],[],[]],
+
+["comment",[
+"The checker writes \"is not a code with parts\" as a stray where nothing was",
+"checked, and a page's own seal is a warning only where a check failed."
+],[],[]],
+
+["comment",[
 "── The CSV rendition ────────────────────────────────────────────────────",
 "The deck's markdown path renders a registry as a table, and the risk in that",
 "conversion is not layout: it is a cell being READ as markdown. docs/ holds a",
@@ -150636,6 +150923,11 @@
 ["comment",[
 "A commit: its areas' icons in a gutter of their own, its subject at",
 "content size, then its short sha and the file it touched as labels."
+],[],[]],
+
+["comment",[
+"A watched path is often another repository's: its file opens there, and a",
+"folder opens as a folder, which no preview can draw."
 ],[],[]],
 
 ["comment","The open and draft inquiries, open first, and the talk threads on the charter, as their tabs list them.",[],[]],
@@ -162720,7 +163012,7 @@
 ],[],[]]
 ]],
 ["node/test/tabular-explorer.test.mjs",[
-["comment","Card button is icon-only (no text label)",[],[]],
+["comment","The card button carries the row count, the set it browses",[],[]],
 
 ["comment","Three-dot menu exists for options",[],[]],
 
@@ -178733,6 +179025,18 @@
 ["comment","Lit while a file drag is over the map (dropHot, below).",[],[]],
 
 ["comment",[
+"The phone's selection strip: what a tap picked, else the folder in view.",
+"Always here, so a tap does not resize the map under the finger."
+],[],[]],
+
+["comment",[
+"The first paint names what is coming: the wait for the shared code can be",
+"seconds, and an empty map says nothing. Same rule the boot uses to pick a mode."
+],[],[]],
+
+["comment","the app around it names the view",[],[]],
+
+["comment",[
 "── Categories ───────────────────────────────────────────────────────────────",
 "Taxonomy + kernels come from kits/treemap.js (window.treemap). Colors are",
 "this page's choice: the six light categorical slots of the dataviz reference",
@@ -178776,6 +179080,13 @@
 
 ["comment","category key under the pointer in the sidebar (paint-level preview)",[],[]],
 
+["comment","A node's figure in the measure the tiles are sized by.",[],[]],
+
+["comment",[
+"The folders holding the most files of their own: the list that answers",
+"\"largest\" when a tile's area is a file count, since every file counts one."
+],[],[]],
+
 ["comment","bounded insertion instead of collect-all + sort: one walk, k-length array",[],[]],
 
 ["comment",[
@@ -178804,7 +179115,19 @@
 "its chip stays inert."
 ],[],[]],
 
+["comment","At a repo's root the header already holds these figures.",[],[]],
+
+["comment",[
+"Each row names its folder on the page, muted, since a name alone (README.md)",
+"can be a dozen files."
+],["pages/README.md"],[]],
+
 ["comment","locate on hover: ride the hover ring the map already paints",[],[]],
+
+["comment",[
+"The selection has one panel: at the foot of the rail on a wide window, in the",
+"strip under the map on a phone, where the rail is folded away."
+],[],[]],
 
 ["comment",[
 "A drill is a history entry, so Back steps up a level (?path= carries the",
@@ -181876,6 +182199,8 @@
 "list the loudest thing in the coverage grid."
 ],[],[]],
 
+["comment","One icon per probe property, on the Group by strip, the rows and the card.",[],[]],
+
 ["comment",[
 "A filter is a labelled row of chips, as the Map view draws them",
 "(map.js mapChip, mapChipOn, mapChipOff): rounded, the chosen one",
@@ -181934,6 +182259,11 @@
 "A probe's card: the question as its headline, what was found, the",
 "badges, then the particulars, each named by a label beside its icon. Its run and that run's other probes close it,",
 "so the reader can step sideways without going back to the list."
+],[],[]],
+
+["comment",[
+"A badge filters the list, so it is drawn as the page's filter chips are,",
+"lit while its filter is on. A run card's plain chips do nothing."
 ],[],[]],
 
 ["comment",[
