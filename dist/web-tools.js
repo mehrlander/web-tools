@@ -7428,7 +7428,7 @@ document.addEventListener('alpine:init', () => {\n\
                       </div>\n\
                     </template>\n\
                     <div x-show=\"!unlinked\" class=\"min-w-0 break-words\">\n\
-                      <span x-text=\"fieldWords(r.field)\"></span> <span class=\"badge badge-sm\" x-show=\"stateWords[r.resolution]\" :class=\"r.resolution==='missing' && 'badge-warning'\" x-text=\"stateWords[r.resolution]\"></span>\n\
+                      <span x-text=\"r.field && fieldWords(r.field)\"></span> <span class=\"badge badge-sm\" x-show=\"stateWords[r.resolution]\" :class=\"r.resolution==='missing' && 'badge-warning'\" x-text=\"stateWords[r.resolution]\"></span>\n\
                       <div class=\"text-base-content/75 mt-1\" x-show=\"r.why\" x-text=\"whyWords(r.why)\"></div>\n\
                     </div>\n\
                   </div>\n\
@@ -7561,8 +7561,9 @@ document.addEventListener('alpine:init', () => {\n\
         if (id !== null && index.overlap.pairs[id]) this.openPair(index.overlap.pairs[id]);\n\
       },\n\
       showResults() {\n\
+        const root = this.$root;\n\
         this.$nextTick(() => {\n\
-          const panel = this.$root.querySelector('[data-overlap-results]');\n\
+          const panel = root.querySelector('[data-overlap-results]');\n\
           if (panel && (panel.getBoundingClientRect().top > window.innerHeight*.6 || panel.getBoundingClientRect().top < 0))\n\
             panel.scrollIntoView({block:'center'});\n\
         });\n\
@@ -7738,9 +7739,9 @@ document.addEventListener('alpine:init', () => {\n\
       openLinks() { window.__app.goMapTab('links'); },\n\
       turn(step) { this.refresh(this.page+step); if (this.showOverlaps) return this.showResults(); this.$root.scrollIntoView({block:'nearest'}); },\n\
       ends(r) {\n\
-        if (this.unlinked) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
+        if (!('field' in r)) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
         const both = [{side:this.focused ? 'Linked from' : 'From',node:r.a},{side:this.focused ? 'Links to' : 'To',node:r.b,missing:r.resolution==='missing'}];\n\
-        return this.focused ? [both[r.a===index.byKey.get(this.focusKey) ? 1 : 0]] : both;\n\
+        return this.focused ? [both[r.a.key===this.focusKey ? 1 : 0]] : both;\n\
       },\n\
       refresh(page=0) {\n\
         if (!index) return;\n\
@@ -7768,7 +7769,7 @@ document.addEventListener('alpine:init', () => {\n\
           this.page = Math.max(0, Math.min(page, this.pages-1));\n\
           const slice = list.slice(this.page*size,(this.page+1)*size);\n\
           if (this.mode === 'connections') this.neighbors = slice;\n\
-          else this.rows = slice;\n\
+          else if (this.mode !== 'coverage' || this.unlinked) this.rows = slice;\n\
           return slice;\n\
         };\n\
  \n\
@@ -44628,9 +44629,10 @@ function registerMapSkills() {\n\
       },\n\
       harnessProgramChip(p){\n\
         if (!p) return '';\n\
-        const img = this.programImg(p);\n\
+\n\
+        const at = JSON.stringify({ repo: p.repo, ref: p.ref, iconFile: p.iconFile, label: p.label }), img = `programImg(${esc(at)})`;\n\
         return `<button type=\"button\" data-harness-program=\"${esc(p.name)}\" aria-label=\"${esc('Open the ' + p.label + ' program')}\" class=\"inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-primary\">`\n\
-          + (img ? `<img src=\"${esc(img)}\" alt=\"\" class=\"size-4\">` : `<i class=\"ph ${esc(p.icon || 'ph-gauge')}\" aria-hidden=\"true\"></i>`)\n\
+          + `<img x-show=\"${img}\" :src=\"${img}\" alt=\"\" class=\"size-4\"><i x-show=\"!${img}\" class=\"ph ${esc(p.icon || 'ph-gauge')}\" aria-hidden=\"true\"></i>`\n\
           + `<span>${esc(p.label)}</span></button>`;\n\
       },\n\
       skillCardHtml(it){\n\
