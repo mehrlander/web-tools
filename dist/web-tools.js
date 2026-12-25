@@ -56138,7 +56138,7 @@ function registerMapUnits() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"formsErr || patErr\" class=\"text-base text-error font-mono\" x-text=\"formsErr || patErr\"></div>\n\
-            <p x-show=\"patNote && formRows.length\" class=\"text-sm text-warning/80 mb-2\" x-text=\"patNote\"></p>\n\
+            <p x-show=\"patNote\" class=\"text-sm text-warning/80 mb-2\" x-text=\"patNote\"></p>\n\
             <div x-show=\"formRows.length\" data-form-root data-pattern=\"linked-swiper\" data-at=\"form-strip\"\n\
                  x-effect=\"mapTab === 'forms' && formIds && (patThumbs, patShot, patMarks, $nextTick(() => formsMount($el)))\">\n\
               <div data-form-list role=\"listbox\" aria-label=\"Forms\" data-slot=\"list\" data-part=\"list\">\n\
