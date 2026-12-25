@@ -25,7 +25,7 @@ const INLINE = ['raw', 'code', 'comments', 'preview', 'history', 'changes', 'tab
 
 const { window, problems } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const asked = [], noted = [];
-let load = async (p) => { runLib(window, 'lib/' + p); };
+let load = async (p) => { if (p.startsWith('kits/viewer-')) runLib(window, 'lib/' + p); };   // the readers of the files stay out
 window.gh = { load: (p, o) => { asked.push([p, o]); return load(p); } };
 window.__note = (e, at) => noted.push([e.message, at.where]);
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', VIEWER]);
@@ -144,6 +144,24 @@ test('a workbook\'s modes share what opened it: each asks only for what is its o
     assert.deepEqual(kitsAsked(), ['kits/viewer-structure.js']);
     assert.match(pane(v).textContent, /did not open as a workbook/);
   } finally { delete window.xlsxKit; v.done(); }
+});
+
+test('the library a mode reads its file by is asked for beside its kit, and once it failed, again', async () => {
+  const v = await viewer(), was = load; asked.length = noted.length = 0;
+  let arrive; const held = new Promise(r => { arrive = r; });
+  load = async (p) => { if (p === 'kits/pdf.js') throw new Error('offline'); };
+  const redo = R.joinKit; R.joinKit = async (k) => { await held; return redo.call(R, k); };
+  try {
+    const slow = v.data.show('a.pdf', 'data:application/pdf;base64,UEs=', { local: true });
+    await until(() => asked.some(([p]) => p === 'kits/pdf.js'), 'the PDF reader to be asked for');
+    assert.equal(v.data.viewLoading, true, 'while its kit is still on the way');
+    arrive(); await slow;
+    assert.match(pane(v).textContent, /Could not read the PDF: offline/);
+    assert.equal(noted.length, 1, 'the mode\'s own ask says it, once');
+    load = async (p) => { if (p === 'kits/pdf.js') window.pdf = { firstLook: async () => { throw new Error('two bytes are no PDF'); } }; };
+    await v.data.switchMode('pdf');
+    assert.match(pane(v).textContent, /two bytes are no PDF/, 'the reader is there now');
+  } finally { load = was; R.joinKit = redo; delete window.pdf; v.done(); }
 });
 
 // A page can hold two viewers at two refs (pages/toss-render.html). Each is given

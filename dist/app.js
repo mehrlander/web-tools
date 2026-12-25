@@ -92041,7 +92041,9 @@ const PRISM_NAME = {\n\
 \n\
 \n\
 \n\
+ \n\
 \n\
+ \n\
  \n\
 const VIEW_KITS = {\n\
   pdf: { path: 'kits/viewer-pdf.js', ns: 'ViewerPdf' },\n\
@@ -92054,6 +92056,7 @@ const VIEW_KITS = {\n\
   grid: { path: 'kits/viewer-grid.js', ns: 'ViewerGrid' },\n\
   structure: { path: 'kits/viewer-structure.js', ns: 'ViewerStructure' },\n\
 };\n\
+const WORKBOOK = ['kits/xlsx.js', 'kits/xlsx-chart.js'];\n\
 const joined = new Map();\n\
 const ViewRegistry = {\n\
 \n\
@@ -92904,19 +92907,19 @@ const ViewRegistry = {\n\
       }\n\
     },\n\
     {\n\
-      id: 'pdf', label: 'PDF', icon: 'ph-file-pdf', kits: ['pdf'],\n\
+      id: 'pdf', label: 'PDF', icon: 'ph-file-pdf', kits: ['pdf'], ahead: ['kits/pdf.js'],\n\
       exclusive: true, binary: true,\n\
       test: (f) => ViewRegistry.isPdf(f.ext),\n\
     },\n\
     {\n\
-      id: 'sheet', label: 'Sheet', icon: 'ph-microsoft-excel-logo', kits: ['workbook', 'sheet', 'sheetDraw', 'sheetSelect'],\n\
+      id: 'sheet', label: 'Sheet', icon: 'ph-microsoft-excel-logo', kits: ['workbook', 'sheet', 'sheetDraw', 'sheetSelect'], ahead: WORKBOOK,\n\
       exclusive: true,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
     },\n\
     {\n\
  \n\
 \n\
-      id: 'xlsx', label: 'Grid', icon: 'ph-table', kits: ['workbook', 'grid'],\n\
+      id: 'xlsx', label: 'Grid', icon: 'ph-table', kits: ['workbook', 'grid'], ahead: WORKBOOK,\n\
       assets: TABULATOR,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
 \n\
@@ -92925,12 +92928,12 @@ const ViewRegistry = {\n\
       claims: (f, opts) => ViewRegistry.isWorkbook(f.ext) && !!(opts?.filter?.col && opts?.filter?.find),\n\
     },\n\
     {\n\
-      id: 'xlsx-structure', label: 'Structure', icon: 'ph-tree-structure', kits: ['workbook', 'structure'],\n\
+      id: 'xlsx-structure', label: 'Structure', icon: 'ph-tree-structure', kits: ['workbook', 'structure'], ahead: WORKBOOK,\n\
       assets: TABULATOR,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
     },\n\
     {\n\
-      id: 'page', label: 'Page', icon: 'ph-microsoft-word-logo', kits: ['docx'],\n\
+      id: 'page', label: 'Page', icon: 'ph-microsoft-word-logo', kits: ['docx'], ahead: ['kits/docx.js'],\n\
       exclusive: true,\n\
       test: (f) => ViewRegistry.isDocument(f.ext),\n\
     },\n\
@@ -93043,9 +93046,9 @@ const ViewRegistry = {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
   async loadLib(path) {\n\
-    try { return await viewerGh().load(path); }\n\
+    try { return await viewerGh().load(path, { retry: true }); }\n\
     catch (e) { window.__note?.(e, { where: 'alpineComponents/viewer.js', why: path + ' did not load' }); throw e; }\n\
   },\n\
 \n\
@@ -93272,8 +93275,10 @@ const ViewRegistry = {\n\
   },\n\
 \n\
  \n\
+ \n\
   async prepare(moduleId) {\n\
     const mod = this.modules.find(m => m.id === moduleId);\n\
+    for (const path of mod?.ahead || []) (async () => viewerGh().load(path))().catch(() => {});\n\
     await Promise.all([...(mod?.assets || []).map(asset => this.loadAsset(asset)), ...(mod?.kits || []).map(key => this.joinKit(key))]);\n\
     return mod;\n\
   }\n\
