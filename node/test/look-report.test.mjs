@@ -15,13 +15,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lookPage, equip, card, said, wait } from './look-realm.mjs';
 
-// A realm whose clipboard and window.open are recorded. `refuse` makes the
-// clipboard reject, as Safari does outside a tap.
+// A realm whose copies and window.open are recorded. `refuse` has the browser
+// refuse a copy, as Safari does outside a tap.
 function realm(body = '<main></main>', { refuse = false } = {}) {
   const seen = { copied: null, opened: [] };
   const w = lookPage(body, { at: 'https://localhost/app/?app=budget-drs' });
-  Object.defineProperty(w.navigator, 'clipboard', { configurable: true, value: {
-    writeText: (t) => refuse ? Promise.reject(new Error('NotAllowedError')) : (seen.copied = t, Promise.resolve()) } });
+  w.copy.text = async (t) => { if (!refuse) seen.copied = t; return !refuse; };
   w.open = (...a) => { seen.opened.push(a); return null; };
   return { w, seen };
 }

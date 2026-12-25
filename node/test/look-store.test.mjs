@@ -149,6 +149,46 @@ test('a page that routes in place is still offered a stop on its own path for a 
   assert.equal(new URLSearchParams(u.hash.slice(1)).get('look'), ID);
 });
 
+// A record that answers when the case says.
+const heldRealm = async (t, body) => {
+  const { w } = realm(body, 'look=' + ID, { files: { [PATH]: record([{ at: 'a', say: 'Stored' }]) } });
+  const get = w.GH.prototype.get;
+  let go;
+  const held = new Promise(r => { go = r; });
+  w.GH.prototype.get = async function (...a) { await held; return get.apply(this, a); };
+  await loaded(w);
+  await wait(30);
+  return { w, go };
+};
+
+test('stop() ends a walkthrough that is still being read', async (t) => {
+  const { w, go } = await heldRealm(t, '<p data-at="a">A</p>');
+  assert.equal(w.Look.active(), true);
+  w.Look.stop();
+  assert.equal(w.Look.active(), false);
+  go();
+  await wait(60);
+  assert.equal(card(w), null);
+});
+
+test('a walkthrough a page starts meanwhile is not replaced when the stored one arrives', async (t) => {
+  const { w, go } = await heldRealm(t, '<p data-at="a">A</p><p data-at="b">B</p>');
+  w.Look.start([{ at: 'b', say: 'mine' }]);
+  go();
+  await wait(60);
+  assert.equal(said(w), 'mine');
+});
+
+test('an intro of the link\'s own travels with it to the next page', async () => {
+  const steps = [{ at: 'a', say: 'First' }, { at: 'other.html!b', say: 'Second' }];
+  const { w } = realm('<p data-at="a">A</p>', 'look=' + ID + '&intro=Hi&stop=3', { files: { [PATH]: record(steps) } });
+  await loaded(w);
+  await wait(60);
+  const go = [...card(w).querySelectorAll('a[href]')].find(a => /other\.html/.test(a.href));
+  const at = w.Look.fromHash(new URL(go.href).hash);
+  assert.deepEqual([...at].map(s => s.say), ['Hi', 'First', 'Second'], 'as many cards as stop=3 counts');
+});
+
 test('look-link.py save --dry-run prints the short link, then the long one, and commits nothing', () => {
   const steps = [{ at: 'text:Files', say: 'The files' }, { say: 'Done' }];
   const [status, out, days] = py('python/look-link.py', `
@@ -312,7 +352,7 @@ function mountedList(GH) {
   let looks;
   w.Alpine = { data: (name, make) => { looks = make(); } };
   Object.assign(w, { GH, TOKEN: 't0ken' });
-  runLib(w, 'lib/alpineComponents/looks.js');
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/user-calls.js', 'lib/alpineComponents/looks.js');
   w.document.dispatchEvent(new w.Event('alpine:init'));
   return looks;
 }
@@ -326,7 +366,7 @@ test('the Walkthroughs list reads the folder newest first, each row opening its 
   await list.start();
   const { rows } = list;
   assert.equal(list.error, '');
-  assert.equal(list.missed, 1, 'a file that does not parse is counted, not drawn');
+  assert.equal(list.left.text, '1 walkthrough could not be read: 261202-dddddd.json', 'a file that does not parse is named, not drawn');
   assert.deepEqual([...rows].map(r => r.id), ['261201-bbbbbb', '261201-cccccc', '261130-aaaaaa']);
   assert.equal(rows[0].title, 'The new pill');
   assert.equal(rows[0].href, 'https://mehrlander.github.io/web-tools/app/?view=rendered#look=261201-bbbbbb');
@@ -335,12 +375,12 @@ test('the Walkthroughs list reads the folder newest first, each row opening its 
   assert.equal(rows[0].steps, 2);
   assert.equal(rows[1].session, '', 'no session, no link');
   assert.equal(rows[2].title, 'Only a note', 'no intro: the first message');
-  assert.equal(rows[2].session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=01Ug8CX8');
+  assert.equal(rows[2].session, 'https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP', 'a claude.ai id opens on claude.ai');
 });
 
 test('Rendered\'s By page rows link each change to its PR, the target at the merge, its walkthrough there and its session', async () => {
   const { window: w } = makeWindow({ url: 'https://localhost/app/' });
-  runLib(w, 'lib/kits/page-reach.js', 'lib/kits/recent-renders.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/looks.js');
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/page-reach.js', 'lib/kits/recent-renders.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/looks.js');
   const L = w.Looks, R = w.PageReach;
   const index = R.index([
     { path: 'lib/alpineComponents/local-work.js', pages: 'web-tools:view/local', kits: '' },
@@ -358,7 +398,7 @@ test('Rendered\'s By page rows link each change to its PR, the target at the mer
   assert.equal(c.href, 'https://github.com/mehrlander/web-tools/pull/9');
   assert.equal(c.pinned, 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@abcdef123456:app/index.html&view=local');
   assert.equal(c.walk, c.pinned + '#look=261204-abc');
-  assert.equal(c.session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=01AbCdEf');
+  assert.equal(c.session, 'https://claude.ai/code/session_01AbCdEfGh');
   assert.deepEqual([...local.shared.map(s => s.number)], [8], 'a shared change sits apart under a row that exists');
   assert.equal(local.shared[0].pinned, 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@111111111111:app/index.html&view=local');
   assert.equal(branch.changes.length, 0);

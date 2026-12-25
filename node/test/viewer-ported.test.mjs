@@ -133,7 +133,7 @@ async function workbookIn(id) {
   R.loadLib = async () => {};
   R.openWorkbook = async () => ({ xl: {}, sheets, size: 1 });
   window.xlsxKit = { sheetRows: (s) => [{ Row: 1, A: s.name }], sheetLayout: () => layoutWith({}), workbookNotes: () => [],
-    colLetter: (n) => String.fromCharCode(65 + n), cellStyle: () => null, formulaFor: () => '', formulaText: () => '', cellFormat: () => null };
+    colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65, cellStyle: () => null, formulaFor: () => '', formulaText: () => '', cellFormat: () => null };
   window.Tabulator = class {
     constructor(el, { data }) { this.rows = data.map((d) => ({ getData: () => d, scrollTo() {}, getElement: () => el })); }
     on(ev, fn) { fn(); }
@@ -178,7 +178,7 @@ const layoutWith = (cell, extra = {}) => ({
     { col: 1, text: 'B', numeric: false, style: null, raw: null, cf: null,
       colSpan: 1, rowSpan: 1, spillLeft: 0, spillRight: 0, ...cell },
   ] }],
-  maxCol: 1, freeze: null, truncated: null, images: [], cfSkipped: 0, empty: false,
+  maxCol: 1, freeze: null, truncated: null, drawings: [], cfSkipped: 0, empty: false,
   ...extra,
 });
 
@@ -186,7 +186,7 @@ const drawWith = (layout, kit = {}) => {
   const prev = window.xlsxKit;
   window.xlsxKit = {
     sheetLayout: () => layout,
-    colLetter: (n) => String.fromCharCode(65 + n),
+    colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65,
     cellStyle: () => null,
     dxfStyle: () => ({ bold: true, color: '#ffffff', fill: '#ff0000' }),
     ...kit,
@@ -202,7 +202,7 @@ const centredRow = (text, left, right) => ({
   rows: [{ row: 1, height: 20, cells: [0, 1, 2, 3, 4].map(col => ({
     col, text: col === 2 ? text : '', numeric: false, style: col === 2 ? 7 : null, raw: null, cf: null,
     colSpan: 1, rowSpan: 1, spillLeft: col === 2 ? left : 0, spillRight: col === 2 ? right : 0 })) }],
-  maxCol: 4, freeze: null, truncated: null, images: [], cfSkipped: 0, empty: false,
+  maxCol: 4, freeze: null, truncated: null, drawings: [], cfSkipped: 0, empty: false,
 });
 const centred = { cellStyle: (xl, s) => (String(s) === '7' ? { align: 'center' } : null) };
 
@@ -228,12 +228,12 @@ test('a row group draws a +/- box on its summary row and folds its rows in place
     { col: 0, text: String(n), numeric: false, style: null, raw: null, cf: null,
       colSpan: 1, rowSpan: 1, spillLeft: 0, spillRight: 0 }] });
   const layout = {
-    cols: [{ index: 0, width: 60 }], maxCol: 0, freeze: null, truncated: null, images: [], cfSkipped: 0, empty: false,
+    cols: [{ index: 0, width: 60 }], maxCol: 0, freeze: null, truncated: null, drawings: [], cfSkipped: 0, empty: false,
     rows: [row(1, 0, false), row(2, 1, true), row(3, 1, true), row(4, 0, false)],
     outline: { levels: 1, summaryBelow: true, groups: [{ level: 1, r1: 2, r2: 3, summary: 4, collapsed: true }] },
   };
   const prev = window.xlsxKit;
-  window.xlsxKit = { sheetLayout: () => layout, colLetter: (n) => String.fromCharCode(65 + n), cellStyle: () => null };
+  window.xlsxKit = { sheetLayout: () => layout, colLetter: (n) => String.fromCharCode(65 + n), colIndex: (a) => a.charCodeAt(0) - 65, cellStyle: () => null };
   let el;
   try { el = R.drawSheet({ name: 'S', merges: [] }, {}, 'sheet1'); } finally { window.xlsxKit = prev; }
   const hidden = () => [...el.querySelectorAll('tbody tr.xl-ol-hid')].map(tr => tr.querySelector('th').dataset.r);
@@ -329,7 +329,7 @@ test('a fact never rides in a title attribute', () => {
 
 test('a picture is drawn inside its own cell, positioned by its offsets', () => {
   const html = drawWith(layoutWith({}, {
-    images: [{ row: 1, col: 1, dx: 4, dy: 6, width: 120, height: 40,
+    drawings: [{ row: 1, col: 1, dx: 4, dy: 6, width: 120, height: 40,
                src: 'data:image/png;base64,AAAA', name: 'Logo' }],
   }));
   assert.match(html, /class="img"/, 'the host cell is the positioning context');

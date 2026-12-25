@@ -11,7 +11,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const win = { GH: {} };
-for (const f of ['repo-address.js', 'notes.js', 'range-notes.js'])
+for (const f of ['repo-address.js', 'notes.js', 'xlsx.js', 'range-notes.js'])
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', f), 'utf8'))(win);
 const R = win.RangeNotes, N = win.Notes;
 const file = { repo: 'me/books', path: 'forms/fee.xlsx' };

@@ -479,7 +479,7 @@
           d.card.innerHTML = d.body(d.sel());
         } else if (!this.swipers[kind]) {
           this.swipers[kind] = kit.attach({
-            root: d.box, list: d.list, card: d.card, key: d.key, noun: d.noun,
+            root: d.box, list: d.list, detail: d.card, key: d.key, noun: d.noun,
             ids: d.ids, sel: d.sel, body: d.body, name: d.name,
             listMax: 'max-h-[36vh]', wide: 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
             empty: `<p class="p-4 text-base-content/70">${d.empty}</p>`,

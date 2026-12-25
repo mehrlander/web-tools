@@ -130,16 +130,16 @@ test('a standing session shows its seat\'s emoji, and the tooltip says whose sea
   assert.match(a.dataset.titleTip, /^Standing session of the Testing program\nSaved Dec [89], 2026/);
 });
 
-test('with no topics companion, the title is the one the session that started it gave it', async () => {
+test('with no topics companion, the title is the one the crawl last saw for it', async () => {
   const rec = { ...base, session: 'aaaa1111', agent: 'session_01Ug8CX9BPJnvJay1vQHeMLF' };
-  const cache = { rows: [{ id: 'bbbb2222', spawned: [['session_01Ug8CX9BPJnvJay1vQHeMLF', 'Diagrams tab: gallery (Bach worker)', ['worker'], '2026-12-08']] }] };
+  const seen = { titles: { session_01Ug8CX9BPJnvJay1vQHeMLF: ['Diagrams tab: gallery (Bach worker)', '2026-12-08'] } };
   const at = async (hover) => {
-    const w = realm({ [PATH]: rec, 'state/sessions.json': cache }, { hover });
+    const w = realm({ [PATH]: rec, 'state/session-titles.json': seen }, { hover });
     await loaded(w);
     await wait(80);
     return line(w).querySelector('[data-source-session]');
   };
-  assert.match((await at(false)).title, /^Session aaaa1111\n/, 'a screen that cannot hover does not read the cache for it');
+  assert.match((await at(false)).title, /^Session aaaa1111\n/, 'a screen that cannot hover does not read the titles for it');
   const a = await at(true);
   assert.equal(a.textContent, '⛺');
   assert.match(a.title, /^Diagrams tab: gallery \(Bach worker\)\nSaved /);
@@ -206,4 +206,22 @@ test('save takes a local or a claude.ai id, and keeps this session\'s local id b
   assert.deepEqual(bare, here, 'the bare form too');
   assert.deepEqual(other, ['session_01Ug8CX8pNWnUqVDjwo1PrRi', 'session_01Ug8CX8pNWnUqVDjwo1PrRi'], 'another session\'s stays as given');
   assert.deepEqual(local, ['32929c1e-2eb6', ''], 'another session\'s local id has no claude.ai id here');
+});
+
+test('a read that fails is noted, and asked for again by the next walkthrough', async () => {
+  const rec = { ...base, session: '537f7a2a-0276-593e-8473-30334e52eba9', agent: 'session_01Ug8CX8pNWnUqVDjwo1PrRi' };
+  const notes = [], w = realm({ [PATH]: rec, [CONFIG]: programs });
+  w.__note = (e, at) => notes.push(at.why);
+  const get = w.GH.prototype.get;
+  let down = true;
+  w.GH.prototype.get = function (p, o) { return down && p === '.web-tools.json' ? Promise.reject(Object.assign(new Error('503'), { status: 503 })) : get.call(this, p, o); };
+  await loaded(w);
+  await wait(80);
+  assert.match(notes.join(), /^\.web-tools\.json was not read/);
+  down = false;
+  w.Look.stop();
+  w.location.hash = 'look=' + ID + '&stop=1';
+  w.Look.fromLocation();
+  await wait(80);
+  assert.equal(line(w).querySelector('[data-source-session]').textContent, '🛡️');
 });

@@ -115,3 +115,17 @@ test('the session reader and a slide that took the key keep it', () => {
   assert.equal(press({ ctrlKey: false }).took, false);
   p.remove();
 });
+
+test('a count that stopped at its limit says so on every step', async () => {
+  const el = deck();
+  el.querySelector('[data-front]').textContent = 'ab '.repeat(2100);
+  press();
+  const input = el.querySelector('[data-deck-find] input'), count = () => el.querySelector('[aria-live]').textContent;
+  input.value = 'ab';
+  input.dispatchEvent(new window.Event('input'));
+  await until(() => count() === '1/2000+', 'the first count');
+  input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }));
+  assert.equal(count(), '2/2000+');
+  DF.close?.();
+  el.remove();
+});

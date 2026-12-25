@@ -127,7 +127,7 @@ test('a track moved in the document goes back to its slide', async () => {
   assert.deepEqual(deck.track.__moves.at(-1), { left: 400, behavior: 'instant' }, 'put back on slide 1');
   await frame();
   assert.equal(deck.active(), 1);
-  assert.deepEqual(seen, [1, 1], 'and it reports the slide it is on');
+  assert.deepEqual(seen, [1], 'and says nothing, since the reader did not move');
 });
 
 test('a nested deck\'s animationstart does not move the deck around it', () => {

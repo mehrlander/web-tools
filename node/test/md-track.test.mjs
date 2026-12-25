@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow, until } from './bootstrap.mjs';
+import { repoRoot, makeWindow, runLib, until } from './bootstrap.mjs';
 import * as Diff from 'diff';
 
 const { window } = makeWindow();
@@ -106,7 +106,7 @@ test('the menu says a copy was refused rather than made', async () => {
   const item = (label) => [...window.document.querySelectorAll('.menu button')].find((b) => b.textContent.includes(label));
   assert.ok(await until(() => item('Copy the patch')), 'the bar is up');
   for (const [made, patch, address] of [[true, 'Copied the patch', 'Copied the address'], [false, 'The browser refused the clipboard', 'The browser refused the clipboard']]) {
-    window.io = { copy: async () => made };
+    window.copy = { text: async () => made };
     for (const [label, says] of [['Copy the patch', patch], ['Copy the address', address]]) {
       said.length = 0;
       item(label).click();
@@ -115,4 +115,66 @@ test('the menu says a copy was refused rather than made', async () => {
     }
   }
   track.detach(); T._drafts.clear();
+});
+
+// A document with the kits standing in for the drawing, and the map kept whole:
+// one text node, whose offsets are the source's.
+const typed = (t, { kit = T, base = 'The quick brown fox jumps.', file = { repo: 'me/x', ref: 'main', path: 'a.md' }, load = async () => {} } = {}) => {
+  const said = [], doc = window.document;
+  Object.assign(window, { Alpine: { store: () => (icon, msg) => said.push(msg) }, gh: { load },
+    mdDiff: { redline: async (box, was, now) => { box.textContent = now; return { count: 1, next() {}, prev() {} }; } },
+    Standoff: { mapText(box) { const n = box.firstChild, s = doc.createElement('span'); s.dataset.src = '0'; n.replaceWith(s); s.append(n); } } });
+  const box = doc.body.appendChild(doc.createElement('div'));
+  box.textContent = base;
+  const track = kit.attach(box, { base, html: (s) => s, file });
+  const select = (a, b) => { const r = doc.createRange(), n = box.firstChild.firstChild || box.firstChild; r.setStart(n, a); r.setEnd(n, b); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); };
+  const key = (k) => box.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const done = () => { track.detach(); box.remove(); doc.querySelectorAll('[data-md-track-ui]').forEach((n) => n.remove()); };
+  t.after(() => { done(); T._drafts.clear(); });
+  return { box, track, said, select, key, done };
+};
+
+test('keys pressed while the edit kits load are all typed, in order', async (t) => {
+  let ready;
+  const wait = new Promise((r) => { ready = r; }), M = window.MdSurface;
+  delete window.MdSurface; delete window.mdTrack;
+  runLib(window, 'lib/kits/md-track.js');   // one that has loaded nothing yet
+  const p = typed(t, { kit: window.mdTrack, load: async () => { await wait; window.MdSurface = M; } });
+  p.select(10, 15);
+  for (const k of ['r', 'e', 'd', ' ', 'h', 'o', 't']) p.key(k);
+  ready();
+  await until(() => p.track.tracked, 'the edit begins');
+  assert.equal(p.track.text, 'The quick red hot fox jumps.');
+});
+
+test('a draft follows its file to a newer version, and one that no longer fits is kept as a patch', async (t) => {
+  const old = '# T\n\nOne.\n\nTwo.\n\nThree.\n\nFour.\n\nFive.\n';
+  T._drafts.set('me/x@main:a.md', { base: old, text: old.replace('Two.', 'Zwei.'), undo: [], redo: [] });
+  const a = typed(t, { base: old.replace('Five.', 'Five, and a new end.') });
+  await until(() => a.track.dirty, 'the draft is placed');
+  assert.match(a.track.text, /Zwei\.[\s\S]*new end/);
+  a.track.undo();
+  assert.equal(a.track.dirty, false, 'and undone in one step');
+  a.done();
+  T._drafts.set('me/x@main:a.md', { base: old, text: old.replace('Two.', 'Zwei.'), undo: [], redo: [] });
+  const b = typed(t, { base: 'All of it is new.\n' });
+  await until(() => b.said.length, 'the reader is told');
+  assert.match(b.said[0], /no longer fit/);
+  const copied = [];
+  window.copy = { text: async (text) => { copied.push(text); return true; } };
+  await until(() => [...window.document.querySelectorAll('.menu button')].find((x) => /earlier edits/.test(x.textContent)), 'the menu offers them').then((x) => x.click());
+  await until(() => copied.length);
+  assert.match(copied[0], /-Two\.\n\+Zwei\./);
+  delete window.copy;
+});
+
+test('a dropped file keeps its edits while the page is open', async (t) => {
+  const file = { repo: '', path: 'notes.md' };
+  const p = typed(t, { file });
+  p.select(0, 3);
+  p.key('A');
+  await until(() => p.track.dirty);
+  p.done();
+  assert.equal(typed(t, { file }).track.text, 'A quick brown fox jumps.');
+  assert.equal(typed(t, { file, base: 'Another file of that name.' }).track.dirty, false);
 });

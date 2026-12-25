@@ -2485,7 +2485,7 @@ window.copy.text = (text) => {\n\
  \n\
  \n\
   const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
-    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'looks', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
   const dropPrivate = async () => {\n\
@@ -3487,10 +3487,6 @@ window.copy.text = (text) => {\n\
   "lib/kits/doc-kinds.js": "\n\
 \n\
 \n\
-\n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -7255,24 +7251,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
@@ -7280,8 +7260,24 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
  \n\
 \n\
 \n\
@@ -7418,10 +7414,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const r = el.getBoundingClientRect();\n\
     return r.width > 0 && r.right > 0 && r.left < (window.innerWidth || Infinity);\n\
   };\n\
+ \n\
+ \n\
+  const stepOf = e => e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || typingIn(e.target) ? 0\n\
+    : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
   function onKeyedKey(e) {\n\
-    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
-    if (!d || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;\n\
-    if (typingIn(e.target)) return;\n\
+    const d = stepOf(e);\n\
+    if (!d) return;\n\
     const top = STACK[STACK.length - 1];\n\
     let hit = null;\n\
     for (const [host, k] of KEYED) {\n\
@@ -7651,6 +7650,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
+\n\
 \n\
       if (o.snapStop) section.style.scrollSnapStop = 'always';\n\
       track.append(section);\n\
@@ -7658,7 +7660,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const build = i => {\n\
       if (gone || i < 0 || i >= count || built[i]) return;\n\
       built[i] = true;\n\
-      render(i, slides[i]);\n\
+      try { render(i, slides[i]); }\n\
+      catch (e) {\n\
+ \n\
+        built[i] = false;\n\
+        slides[i].replaceChildren(h('p', { class: 'p-4 text-sm text-error break-words' }, 'This slide did not draw: ' + (e?.message || e)));\n\
+        window.__note?.(e, { where: 'kits/swipe-deck.js', why: `Slide ${i + 1} did not draw` });\n\
+      }\n\
     };\n\
  \n\
 \n\
@@ -7753,27 +7761,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
     const onMoved = (e) => { if (!gone && e.target === track) place(); };\n\
     track.addEventListener('animationstart', onMoved);\n\
- \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
 \n\
     const listeners = [];\n\
-    let raf = 0;\n\
+    let raf = 0, told = want;\n\
     const onScroll = () => {\n\
       if (gone) return;\n\
       clearTimeout(quiet);\n\
@@ -7784,6 +7775,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         if (gone || blind()) return;\n\
         const a = active();\n\
         if (aim == null) want = a;\n\
+        if (a === told) return;\n\
+        told = a;\n\
         buildAround(a);\n\
         prune(a);\n\
         listeners.forEach(cb => cb(a));\n\
@@ -7796,7 +7789,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       const start = Math.max(0, Math.min(count - 1, o.start || 0));\n\
       buildAround(start);\n\
     });\n\
-    const offKeys = o.keys ? keys(o.keys === true ? track : o.keys, d => go((aim ?? active()) + d), () => count) : null;\n\
+    const step = d => go((aim ?? active()) + d);\n\
+    const offKeys = o.keys ? keys(o.keys === true ? track : o.keys, step, () => count) : null;\n\
     const destroy = () => {\n\
       if (gone) return;\n\
       gone = true;\n\
@@ -7815,7 +7809,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       slides.length = 0;\n\
       track.remove();\n\
     };\n\
-    return { track, go, active, count, onSlide: cb => gone ? 0 : listeners.push(cb), build, drop, destroy,\n\
+    return { track, go, step, active, count, onSlide: cb => gone ? 0 : listeners.push(cb), build, drop, destroy,\n\
              get builtCount(){ return built.filter(Boolean).length; } };\n\
   }\n\
 \n\
@@ -7882,6 +7876,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       inner.go(k, b);\n\
       if (Math.abs(track.scrollLeft - k * (track.clientWidth || 1)) < 1) { aim = null; land(to); }\n\
     };\n\
+    const step = d => go((aim ?? at) + d);\n\
  \n\
     let x0 = null, y0 = 0;\n\
     const onTouchStart = e => {\n\
@@ -7916,11 +7911,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       if (x0 == null) return;\n\
       const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;\n\
       x0 = null;\n\
-      if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy)) go((aim ?? at) + (dx < 0 ? 1 : -1));\n\
+      if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1);\n\
     };\n\
     track.addEventListener('touchend', onTouchEnd, { passive: true });\n\
     hold();\n\
-    const offKeys = o.keys ? keys(host, d => go((aim ?? at) + d), () => count) : null;\n\
+    const offKeys = o.keys ? keys(host, step, () => count) : null;\n\
     const destroy = () => {\n\
       if (gone) return;\n\
       gone = true;\n\
@@ -7936,7 +7931,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       shown.clear();\n\
     };\n\
     const inRange = f => i => { if (!gone && i >= 0 && i < count) f(of[i]); };\n\
-    return { track, go, active: () => at, count, onSlide: cb => gone ? 0 : listeners.push(cb), destroy,\n\
+    return { track, go, step, active: () => at, count, onSlide: cb => gone ? 0 : listeners.push(cb), destroy,\n\
              build: inRange(inner.build), drop: inRange(inner.drop),\n\
              get builtCount(){ return inner.builtCount; } };\n\
   }\n\
@@ -7971,20 +7966,35 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
 \n\
+\n\
+ \n\
+\n\
+  let openMenu = null;\n\
+  const closeMenu = () => {\n\
+    const was = openMenu?.box.isConnected ? openMenu : null;\n\
+    openMenu?.close();\n\
+    return was;\n\
+  };\n\
   function headerMenu(under, btn, rows, o2 = {}) {\n\
-    document.querySelectorAll('.sd-hdr-menu').forEach(m => m.remove());\n\
-    if (!rows || !rows.length) return;\n\
+    if (closeMenu()?.btn === btn || !rows || !rows.length) return;\n\
  \n\
  \n\
 \n\
     const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n\
                                + (o2.width || 'w-52')\n\
                                + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n\
+    const away = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) close(); };\n\
+    const close = () => {\n\
+      box.remove();\n\
+      document.removeEventListener('click', away, true);\n\
+      if (openMenu?.box === box) openMenu = null;\n\
+    };\n\
+    openMenu = { box, btn, close };\n\
     for (const r of rows) {\n\
       if (r.options && r.options.length) {\n\
         const opts = r.options.map(o => {\n\
           const b = h('button', { class: 'btn btn-ghost btn-xs', 'data-title-tip': o.title || '' }, o.label || '');\n\
-          b.addEventListener('click', (e) => { e.stopPropagation(); box.remove(); if (o.onClick) o.onClick(); });\n\
+          b.addEventListener('click', (e) => { e.stopPropagation(); close(); if (o.onClick) o.onClick(); });\n\
           return b;\n\
         });\n\
         box.append(h('li', {}, h('div', { class: 'flex items-center gap-2' },\n\
@@ -7995,7 +8005,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       const a = h(r.href ? 'a' : 'button', { class: r.active ? 'menu-active active' : '' },\n\
         h('i', { class: 'ph ' + (r.icon || 'ph-dot') }), h('span', {}, r.label || ''));\n\
       if (r.href) { a.href = r.href; a.target = '_blank'; a.rel = 'noopener'; }\n\
-      a.addEventListener('click', () => { box.remove(); if (r.onClick) r.onClick(); });\n\
+      a.addEventListener('click', () => { close(); if (r.onClick) r.onClick(); });\n\
       box.append(h('li', {}, a));\n\
     }\n\
  \n\
@@ -8058,13 +8068,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     };\n\
     place();\n\
     requestAnimationFrame(place);\n\
-    setTimeout(() => {\n\
-      const away = (e) => {\n\
-        if (box.contains(e.target) || btn.contains(e.target)) return;\n\
-        box.remove(); document.removeEventListener('click', away, true);\n\
-      };\n\
-      document.addEventListener('click', away, true);\n\
-    }, 0);\n\
+    setTimeout(() => { if (openMenu?.box === box) document.addEventListener('click', away, true); }, 0);\n\
   }\n\
 \n\
  \n\
@@ -8134,7 +8138,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       return true;\n\
     };\n\
     const dockAllowed = () => claimHolds(window.__deckPane);\n\
-    const canDock = dockAllowed;\n\
     const applyLock = () => {\n\
       document.documentElement.style.overflow = paneOf() === 'dock' ? prevOverflow : 'hidden';\n\
     };\n\
@@ -8150,9 +8153,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -8209,10 +8209,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
+ \n\
 \n\
- \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -8337,14 +8335,16 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         }\n\
         dlIcon.className = 'ph ph-download-simple text-base';\n\
       } catch (e) {\n\
- \n\
- \n\
-        dlIcon.className = 'ph ph-warning-circle text-base text-error';\n\
-        dlBtn.dataset.titleTip = `Download failed: ${(e && e.message) || e}`;\n\
-        setTimeout(() => {\n\
-          dlIcon.className = 'ph ph-download-simple text-base';\n\
-          if (dlSrc === src) dlBtn.dataset.titleTip = dlTitle(src);\n\
-        }, 4000);\n\
+\n\
+          const why = `Download failed: ${(e && e.message) || e}`;\n\
+          window.__note?.(e, { where: 'kits/swipe-deck.js', why });\n\
+          dlIcon.className = 'ph ph-warning-circle text-base text-error';\n\
+          const line = failed = h('span', { class: 'text-error', 'data-sd-failed': '1' }, why);\n\
+          paintChrome();\n\
+          setTimeout(() => {\n\
+            dlIcon.className = 'ph ph-download-simple text-base';\n\
+            if (failed === line) { failed = null; paintChrome(); }\n\
+          }, 4000);\n\
       } finally { dlBusy = false; }\n\
     });\n\
     setDownload(o.download);\n\
@@ -8381,7 +8381,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const paneIcon = h('i', { class: 'ph ph-square-split-horizontal text-base' });\n\
     const paneBtn = h('button', { class: 'btn btn-ghost btn-sm btn-circle shrink-0' }, paneIcon);\n\
     const syncPane = () => {\n\
-      if (!canDock()) { paneBtn.style.display = 'none'; return; }\n\
+      if (!dockAllowed()) { paneBtn.style.display = 'none'; return; }\n\
       const docked = paneOf() === 'dock';\n\
       paneBtn.style.display = '';\n\
       paneBtn.dataset.titleTip = docked ? 'Fill the pane' : 'Dock beside the list';\n\
@@ -8488,6 +8488,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       closeBtn, mark,\n\
       h('div', { class: 'min-w-0 flex-1' }, titleEl, subEl, headSlot),\n\
       h('div', { class: 'flex shrink-0 items-center gap-1' }, paneBtn, slideActs, actionWrap, dlBtn, linkBtn, pill));\n\
+    let failed = null;\n\
 \n\
 \n\
 \n\
@@ -8495,7 +8496,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     paintChrome = () => {\n\
       const c = chrome[deck.active()] || null;\n\
       const el = (k) => (c && c[k] instanceof Element ? c[k] : null);\n\
-      const note = el('note'), sub = el('sub'), head = el('head');\n\
+      const note = el('note'), sub = failed || el('sub'), head = failed ? null : el('head');\n\
       const sep = note && subText.textContent ? [h('span', { class: 'opacity-60' }, ' · ')] : [];\n\
       slideNote.replaceChildren(...(note ? [note, ...sep] : []));\n\
 \n\
@@ -8515,14 +8516,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
     deck.menu = menu;\n\
 \n\
-    const circle = (icon, onClick) => {\n\
-      const b = h('button', { class: 'btn btn-circle btn-sm border-base-300 bg-base-100 shadow-none', 'aria-label': icon },\n\
+    const circle = (icon, label, onClick) => {\n\
+      const b = h('button', { class: 'btn btn-circle btn-sm border-base-300 bg-base-100 shadow-none', 'aria-label': label },\n\
         h('i', { class: `ph ${icon} text-base` }));\n\
       b.addEventListener('click', onClick);\n\
       return b;\n\
     };\n\
-    const prevB = circle('ph-arrow-left', () => deck.go(deck.active() - 1));\n\
-    const nextB = circle('ph-arrow-right', () => deck.go(deck.active() + 1));\n\
+    const prevB = circle('ph-arrow-left', 'Previous', () => deck.step(-1));\n\
+    const nextB = circle('ph-arrow-right', 'Next', () => deck.step(1));\n\
     const center = h('div', { class: 'flex items-center justify-center gap-2' });\n\
     const useDots = total <= 25;\n\
     const dots = [];\n\
@@ -8969,7 +8970,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       if (o.onSlide) o.onSlide(cur);\n\
     };\n\
     deck.onSlide(sync);\n\
-    sync(0);\n\
+    sync(Math.max(0, Math.min(total - 1, o.start || 0)));\n\
 \n\
  \n\
 \n\
@@ -8995,6 +8996,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const onTop = () => STACK[STACK.length - 1] === handle;\n\
     const cleanup = () => {\n\
       if (closed) return; closed = true;\n\
+      const focused = overlay.contains(document.activeElement);\n\
+      closeMenu();\n\
       closeIndex(false);\n\
       const at = STACK.indexOf(handle);\n\
       if (at >= 0) STACK.splice(at, 1);\n\
@@ -9003,16 +9006,19 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       removeEventListener('popstate', onPop);\n\
       document.documentElement.style.overflow = prevOverflow;\n\
       paneWatch.disconnect();\n\
-      if (splitter) { splitter.destroy(); splitter = null; }\n\
-      deck.destroy();\n\
+      if (splitter) { splitter.destroy(); splitter = null; splitEl.remove(); }\n\
 \n\
  \n\
  \n\
+      const end = () => { deck.destroy(); overlay.remove(); };\n\
       if (o.back && overlay.isConnected) {\n\
         overlay.style.transition = 'transform .2s cubic-bezier(.32,.72,0,1)';\n\
         overlay.style.transform = 'translateX(100%)';\n\
-        setTimeout(() => overlay.remove(), 240);\n\
-      } else overlay.remove();\n\
+        setTimeout(end, 240);\n\
+      } else end();\n\
+ \n\
+\n\
+      if (focused && opener?.isConnected && !typingIn(opener)) opener.focus?.({ preventScroll: true });\n\
       dockWatch.splice(0).forEach(off => { try { off(); } catch {} });\n\
       if (o.onClose) o.onClose();\n\
     };\n\
@@ -9051,23 +9057,18 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
       if (indexOpen) { if (e.key === 'Escape') closeIndex(); return; }\n\
-      if (e.key === 'Escape') { dismiss(); return; }\n\
-      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
+      if (e.key === 'Escape') { if (!closeMenu()) dismiss(); return; }\n\
+      const d = stepOf(e);\n\
 \n\
 \n\
  \n\
 \n\
-      if (!d || typingIn(e.target)) return;\n\
+      if (!d) return;\n\
       e.preventDefault();\n\
-      deck.go(deck.active() + d);\n\
+      deck.step(d);\n\
     };\n\
     closeBtn.addEventListener('click', dismiss);\n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
     overlay.addEventListener('click', (e) => { if (e.target === overlay && onTop()) dismiss(); });\n\
     addEventListener('popstate', onPop);\n\
     addEventListener('keydown', onKey);\n\
@@ -9079,6 +9080,15 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     history[o.replace ? 'replaceState' : 'pushState']({ __sdDeck: 1 }, '', location.href);\n\
     applyLock();\n\
     document.body.append(overlay);\n\
+\n\
+ \n\
+    const opener = document.activeElement;\n\
+    if (paneOf() !== 'dock') {\n\
+      Object.entries({ role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title || 'Deck', tabindex: '-1' })\n\
+        .forEach(([k, v]) => panel.setAttribute(k, v));\n\
+      panel.style.outline = 'none';\n\
+      if (!overlay.contains(opener)) panel.focus({ preventScroll: true });\n\
+    }\n\
  \n\
 \n\
  \n\
@@ -9125,7 +9135,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       setSubheader: fillSub,\n\
       setLink,\n\
       setDownload,\n\
-      get depth(){ return STACK.indexOf(handle); },\n\
       get onTop(){ return onTop(); },\n\
 \n\
  \n\
@@ -9622,6 +9631,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
     const keyOf = c => String(c.id) + '\\u0000' + String(c.sub);\n\
+    let moved = false;\n\
     function harvest() {\n\
       const m = new Map();\n\
       if (!core) return m;\n\
@@ -9633,13 +9643,15 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     }\n\
 \n\
     function mount() {\n\
-      const prev = o.keepDrawn ? harvest() : null;\n\
+      const prev = o.keepDrawn ? harvest() : null, old = core;\n\
+      if (!prev) old?.destroy();\n\
+      core = null;\n\
       cards = cardsOf();\n\
       at = Math.max(0, indexOf(o.sel(), o.selSub && o.selSub()));\n\
       drawTabs();\n\
       paint();\n\
       markAt();\n\
-      if (!kit || !cards.length) { core = null; still(); return; }\n\
+      if (!kit || !cards.length) { still(); return; }\n\
       core = kit.core(cards.length, (i, slide) => {\n\
         const was = prev && prev.get(keyOf(cards[i]));\n\
         if (!was) return draw(cards[i], slide);\n\
@@ -9648,6 +9660,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       }, {\n\
         innerClass: o.innerClass || 'w-full', slidePad: o.slidePad || C.pad, keys: detail,\n\
         release: (i, el) => {\n\
+          if (moved) return;\n\
           if (cards[i] && chrome.delete(keyOf(cards[i])) && i === at) paint();\n\
           if (o.release) o.release(i, el);\n\
         },\n\
@@ -9682,6 +9695,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       if (prev) {\n\
         for (const [k, { slide, i }] of prev) { chrome.delete(k); try { if (o.release) o.release(i, slide); } catch {} slide.replaceChildren(); }\n\
         prev.clear();\n\
+        moved = true;\n\
+        old?.destroy();\n\
+        moved = false;\n\
       }\n\
       jump();\n\
     }\n\
@@ -9864,6 +9880,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       slides: () => cards.map(c => ({ ...c })),\n\
       destroy() {\n\
         offs.forEach(f => f());\n\
+        core?.destroy();\n\
+        core = null;\n\
         if (split) split.destroy();\n\
         if (splitEl) splitEl.remove();\n\
       },\n\
@@ -11778,6 +11796,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
             stageFocus: '',\n\
  \n\
+            stageErrand: '',\n\
+ \n\
  \n\
 \n\
  \n\
@@ -12193,7 +12213,6 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 \n\
-\n\
  \n\
 \n\
 (() => {\n\
@@ -12251,6 +12270,18 @@ document.addEventListener('alpine:init', function () {\n\
       for (const v of g) map.set(v, mean);\n\
     }\n\
     return v => map.get(v) ?? Math.round(v * factor) / factor;\n\
+  };\n\
+\n\
+\n\
+ \n\
+  const nearFirst = (values, tol) => {\n\
+    const map = new Map();\n\
+    let first = -Infinity;\n\
+    for (const v of uniq(values).toSorted((a, b) => a - b)) {\n\
+      if (v - first > tol) first = v;\n\
+      map.set(v, first);\n\
+    }\n\
+    return v => map.get(v);\n\
   };\n\
 \n\
  \n\
@@ -12369,19 +12400,21 @@ document.addEventListener('alpine:init', function () {\n\
     items = textOnly(items, opts);\n\
     const tol = opts.tol ?? config.rowTol;\n\
     if (!items.length) return [];\n\
-    const snap = snapRound(items.map(i => i.base), tol, 2);\n\
-    const groups = Map.groupBy(items, i => `${i.page}:${snap(i.base)}`);\n\
-    return [...groups.values()]\n\
-      .map(g => {\n\
-        const sorted = g.toSorted((a, b) => a.x1 - b.x1);\n\
-        return {\n\
-          page: sorted[0].page,\n\
-          base: num(snap(sorted[0].base)),\n\
-          x1: Math.min(...sorted.map(i => i.x1)),\n\
-          x2: Math.max(...sorted.map(i => i.x2)),\n\
-          items: sorted,\n\
-          str: sorted.map(i => i.str).join(' ').replace(/\\s+/g, ' ').trim(),\n\
-        };\n\
+ \n\
+    return [...Map.groupBy(items, i => i.page).values()]\n\
+      .flatMap(page => {\n\
+        const snap = snapRound(page.map(i => i.base), tol, 2);\n\
+        return [...Map.groupBy(page, i => snap(i.base))].map(([base, g]) => {\n\
+          const sorted = g.toSorted((a, b) => a.x1 - b.x1);\n\
+          return {\n\
+            page: sorted[0].page,\n\
+            base: num(base),\n\
+            x1: Math.min(...sorted.map(i => i.x1)),\n\
+            x2: Math.max(...sorted.map(i => i.x2)),\n\
+            items: sorted,\n\
+            str: sorted.map(i => i.str).join(' ').replace(/\\s+/g, ' ').trim(),\n\
+          };\n\
+        });\n\
       })\n\
       .toSorted((a, b) => a.page - b.page || b.base - a.base);\n\
   };\n\
@@ -12576,8 +12609,8 @@ document.addEventListener('alpine:init', function () {\n\
     const pageCount = opts.pages ?? uniq(list.map(i => i.page)).length;\n\
     if (!pageCount) return [];\n\
 \n\
-    const snapX = snapRound(list.map(i => i.x1), tol, 1);\n\
-    const snapY = snapRound(list.map(i => i.base), tol, 1);\n\
+    const snapX = nearFirst(list.map(i => i.x1), tol);\n\
+    const snapY = nearFirst(list.map(i => i.base), tol);\n\
     const groups = Map.groupBy(list, i => `${snapX(i.x1)}|${snapY(i.base)}`);\n\
 \n\
     return [...groups.values()]\n\
@@ -13205,11 +13238,12 @@ document.addEventListener('alpine:init', function () {\n\
     const push = (c, item, glyph) => {\n\
       if (c === ' ') { if (prevSpace) return; prevSpace = true; }\n\
       else prevSpace = false;\n\
-      s += c; map.push({ item, glyph });\n\
+      s += c;\n\
+      for (let k = 0; k < c.length; k++) map.push({ item, glyph });\n\
     };\n\
     items.forEach((it, ii) => {\n\
       const str = it.str || '';\n\
-      const glyphs = it.glyphs && it.glyphs.length === str.length ? it.glyphs : null;\n\
+      const glyphs = it.glyphs && it.glyphs.length === [...str].length ? it.glyphs : null;\n\
       let gi = 0;\n\
       for (const raw of str) {\n\
         const f = foldChar(raw);\n\
@@ -13226,9 +13260,7 @@ document.addEventListener('alpine:init', function () {\n\
   };\n\
 \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
   const glyphSpan = (it, glyphIndex) => {\n\
     if (glyphIndex >= 0 && it.glyphs && it.glyphs[glyphIndex]) {\n\
       const g = it.glyphs[glyphIndex];\n\
@@ -13276,7 +13308,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
+ \n\
   const search = (items, query, opts = {}) => {\n\
     const caseSensitive = !!opts.caseSensitive;\n\
     const limit = opts.limit ?? 2000;\n\
@@ -13299,7 +13332,7 @@ document.addEventListener('alpine:init', function () {\n\
           const s = Math.max(0, at - 12), e = Math.min(flat.text.length, at + needle.length + 12);\n\
           hits.push({ page, rects, snippet: flat.text.slice(s, e).trim() });\n\
         }\n\
-        if (hits.length >= limit) return finish(hits, needle);\n\
+        if (hits.length >= limit) return { ...finish(hits, needle), capped: true };\n\
         at = flat.text.indexOf(needle, at + needle.length);\n\
       }\n\
     }\n\
@@ -13321,7 +13354,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
   const script = (src) => new Promise((res, rej) => {\n\
     Object.assign(document.head.appendChild(document.createElement('script')),\n\
-      { src, onload: res, onerror: rej });\n\
+      { src, onload: res, onerror: () => rej(new Error(src + ' did not load')) });\n\
   });\n\
 \n\
  \n\
@@ -13332,8 +13365,12 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
  \n\
-  let pdfjsReady = null;\n\
-  const loadPdfjs = async () => pdfjsReady ??= (async () => {\n\
+\n\
+  const kept = (load) => {\n\
+    let ready = null;\n\
+    return () => ready ??= load().catch(e => { ready = null; throw e; });\n\
+  };\n\
+  const loadPdfjs = kept(async () => {\n\
     if (!window.pdfjsLib) await script(CDN.pdfjs);\n\
 \n\
  \n\
@@ -13341,12 +13378,11 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
     const opts = window.pdfjsLib.GlobalWorkerOptions;\n\
     if (!opts.workerSrc) opts.workerSrc = CDN.worker;\n\
-  })();\n\
+  });\n\
 \n\
-  let pdfLibReady = null;\n\
-  const loadPdfLib = async () => pdfLibReady ??= (async () => {\n\
+  const loadPdfLib = kept(async () => {\n\
     if (!window.PDFLib) await script(CDN.pdfLib);\n\
-  })();\n\
+  });\n\
 \n\
   const loadLibs = async () => { await Promise.all([loadPdfjs(), loadPdfLib()]); };\n\
 \n\
@@ -13374,6 +13410,13 @@ document.addEventListener('alpine:init', function () {\n\
   };\n\
 \n\
  \n\
+  const glyphBoxes = (str, x, width, fontFamily, mode) => {\n\
+    const widths = advances(str, width, fontFamily, mode);\n\
+    let run = x;\n\
+    return [...str].map((char, i) => ({ char, x1: run, x2: run += widths[i] }));\n\
+  };\n\
+\n\
+ \n\
 \n\
  \n\
 \n\
@@ -13389,69 +13432,85 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
- \n\
 \n\
 \n\
 \n\
- \n\
+\n\
+\n\
+\n\
   const extractPaths = (opList, pageNum, opsReverse) => {\n\
     const h = [], v = [];\n\
-    const stack = [[1, 0, 0, 1, 0, 0]];\n\
-    const cur = () => stack.at(-1);\n\
-    let gs = { stroke: '#000000', fill: '#000000', lineWidth: 1 };\n\
-    let id = 0;\n\
 \n\
-    const addLine = (x1, y1, x2, y2, origin) => {\n\
-      const [px1, py1] = apply(cur(), x1, y1);\n\
-      const [px2, py2] = apply(cur(), x2, y2);\n\
-      const dx = Math.abs(px1 - px2), dy = Math.abs(py1 - py2);\n\
-      const isH = dy < 0.5 && dx > 0.5, isV = dx < 0.5 && dy > 0.5;\n\
-      if (!isH && !isV) return;\n\
-      const color = origin.includes('rect') ? gs.fill : gs.stroke;\n\
-      const base = { id: id++, page: pageNum, origin, color, width: gs.lineWidth };\n\
-      if (isH) h.push({ ...base, y: num(py1), x1: num(Math.min(px1, px2)), x2: num(Math.max(px1, px2)) });\n\
-      else v.push({ ...base, x: num(px1), y1: num(Math.min(py1, py2)), y2: num(Math.max(py1, py2)) });\n\
-    };\n\
+    let gs = { m: [1, 0, 0, 1, 0, 0], stroke: '#000000', fill: '#000000', lineWidth: 1 };\n\
+    const saved = [];\n\
+    let path = [], id = 0;\n\
+\n\
+    const addLine = (x1, y1, x2, y2, origin) =>\n\
+      path.push({ a: apply(gs.m, x1, y1), b: apply(gs.m, x2, y2), origin });\n\
 \n\
 \n\
 \n\
 \n\
-    const addRect = (x, y, w, hh, origin) => {\n\
+    const addRect = (x, y, w, hh) => {\n\
       const thinW = Math.abs(w) <= 1, thinH = Math.abs(hh) <= 1;\n\
       if (thinW && !thinH) addLine(x + w / 2, y, x + w / 2, y + hh, 'sliver');\n\
       else if (thinH && !thinW) addLine(x, y + hh / 2, x + w, y + hh / 2, 'sliver');\n\
       else if (!thinW && !thinH) {\n\
-        addLine(x, y, x + w, y, origin); addLine(x, y + hh, x + w, y + hh, origin);\n\
-        addLine(x, y, x, y + hh, origin); addLine(x + w, y, x + w, y + hh, origin);\n\
+        addLine(x, y, x + w, y, 'rect'); addLine(x, y + hh, x + w, y + hh, 'rect');\n\
+        addLine(x, y, x, y + hh, 'rect'); addLine(x + w, y, x + w, y + hh, 'rect');\n\
       }\n\
     };\n\
 \n\
+    const paint = (color) => {\n\
+      for (const { a: [ax, ay], b: [bx, by], origin } of path) {\n\
+        const dx = Math.abs(ax - bx), dy = Math.abs(ay - by);\n\
+        const base = { id, page: pageNum, origin, color, width: gs.lineWidth };\n\
+        if (dy < 0.5 && dx > 0.5) h.push({ ...base, y: num(ay), x1: num(Math.min(ax, bx)), x2: num(Math.max(ax, bx)) });\n\
+        else if (dx < 0.5 && dy > 0.5) v.push({ ...base, x: num(ax), y1: num(Math.min(ay, by)), y2: num(Math.max(ay, by)) });\n\
+        else continue;\n\
+        id++;\n\
+      }\n\
+      path = [];\n\
+    };\n\
+\n\
+    let at = [0, 0], from = [0, 0];\n\
+    const close = () => { if (at[0] !== from[0] || at[1] !== from[1]) addLine(...at, ...from, 'path'); at = from; };\n\
+    const gray = (g) => toHex([g * 255, g * 255, g * 255]);\n\
+    const save = () => saved.push({ ...gs }), restore = () => { gs = saved.pop() ?? gs; };\n\
+\n\
     opList.fnArray.forEach((code, i) => {\n\
       const op = opsReverse[code] ?? code, args = opList.argsArray[i];\n\
-      if (op === 'save') return void stack.push([...cur()]);\n\
-      if (op === 'restore') return void (stack.length > 1 && stack.pop());\n\
-      if (op === 'transform') return void stack.push(mul(cur(), args));\n\
-      if (op === 'setLineWidth') gs.lineWidth = args[0];\n\
+      if (op === 'save') save();\n\
+      else if (op === 'restore' || op === 'paintFormXObjectEnd') restore();\n\
+      else if (op === 'transform') gs.m = mul(gs.m, args);\n\
+ \n\
+      else if (op === 'paintFormXObjectBegin') { save(); if (args?.[0]) gs.m = mul(gs.m, args[0]); }\n\
+      else if (op === 'setLineWidth') gs.lineWidth = args[0];\n\
       else if (op === 'setStrokeRGBColor' || op === 'setStrokeColorRGB') gs.stroke = toHex(args);\n\
       else if (op === 'setFillRGBColor' || op === 'setFillColorRGB') gs.fill = toHex(args);\n\
-      else if (op === 'setStrokeGray') { const g = args[0] * 255; gs.stroke = toHex([g, g, g]); }\n\
-      else if (op === 'setFillGray') { const g = args[0] * 255; gs.fill = toHex([g, g, g]); }\n\
+      else if (op === 'setStrokeGray') gs.stroke = gray(args[0]);\n\
+      else if (op === 'setFillGray') gs.fill = gray(args[0]);\n\
+      else if (op === 'rectangle') addRect(...args);\n\
       else if (op === 'constructPath') {\n\
         const [pathOps, coords] = args;\n\
-        let ci = 0, lx = 0, ly = 0;\n\
+        let ci = 0;\n\
         for (const p of pathOps) {\n\
           const n = opsReverse[p];\n\
-          if (n === 'moveTo') { lx = coords[ci++]; ly = coords[ci++]; }\n\
+          if (n === 'moveTo') at = from = [coords[ci++], coords[ci++]];\n\
           else if (n === 'lineTo') {\n\
-            const tx = coords[ci++], ty = coords[ci++];\n\
-            addLine(lx, ly, tx, ty, 'path'); lx = tx; ly = ty;\n\
+            const to = [coords[ci++], coords[ci++]];\n\
+            addLine(...at, ...to, 'path'); at = to;\n\
           } else if (n === 'rectangle') {\n\
-            const [rx, ry, rw, rh] = [coords[ci++], coords[ci++], coords[ci++], coords[ci++]];\n\
-            addRect(rx, ry, rw, rh, 'path_rect'); lx = rx; ly = ry;\n\
-          } else if (n === 'curveTo') ci += 6;\n\
-          else if (n === 'curveTo2' || n === 'curveTo3') ci += 4;\n\
+            const r = coords.slice(ci, ci += 4);\n\
+            addRect(...r); at = from = [r[0], r[1]];\n\
+          } else if (n === 'closePath') close();\n\
+          else if (n === 'curveTo') { ci += 6; at = [coords[ci - 2], coords[ci - 1]]; }\n\
+          else if (n === 'curveTo2' || n === 'curveTo3') { ci += 4; at = [coords[ci - 2], coords[ci - 1]]; }\n\
         }\n\
-      } else if (op === 'rectangle') addRect(args[0], args[1], args[2], args[3], 'rect');\n\
+      } else if (op === 'endPath') path = [];\n\
+      else if (/^close.*Stroke$/.test(op)) { close(); paint(gs.stroke); }\n\
+      else if (/stroke$/i.test(op)) paint(gs.stroke);\n\
+      else if (op === 'fill' || op === 'eoFill') paint(gs.fill);\n\
     });\n\
     return { h, v };\n\
   };\n\
@@ -13461,17 +13520,14 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
   const decorate = (item, pageH) => {\n\
-    const { base, fontSize } = item;\n\
+    const { base, fontSize } = item, strikeY = base + fontSize * 0.3;\n\
+\n\
+    const below = pageH.filter(l => base - l.y > 0 && base - l.y < 3).toSorted((a, b) => b.y - a.y);\n\
+    const through = pageH.filter(l => Math.abs(l.y - strikeY) < 2)\n\
+      .toSorted((a, b) => Math.abs(a.y - strikeY) - Math.abs(b.y - strikeY));\n\
     for (const g of item.glyphs) {\n\
-      const gx1 = g.x1 - 0.5, gx2 = g.x2 + 0.5;\n\
-      const spans = l => l.x1 <= gx2 && l.x2 >= gx1;\n\
-      const under = pageH\n\
-        .filter(l => base - l.y > 0 && base - l.y < 3 && spans(l))\n\
-        .toSorted((a, b) => (base - a.y) - (base - b.y))[0];\n\
-      const strikeY = base + fontSize * 0.3;\n\
-      const strike = under ? null : pageH\n\
-        .filter(l => Math.abs(l.y - strikeY) < 2 && spans(l))\n\
-        .toSorted((a, b) => Math.abs(a.y - strikeY) - Math.abs(b.y - strikeY))[0];\n\
+      const spans = l => l.x1 <= g.x2 + 0.5 && l.x2 >= g.x1 - 0.5;\n\
+      const under = below.find(spans), strike = under ? null : through.find(spans);\n\
       g.underline = !!under; g.strikethrough = !!strike;\n\
       if (under) under.role ??= 'underline';\n\
       if (strike) strike.role ??= 'strikethrough';\n\
@@ -13487,10 +13543,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
   class PdfDocument {\n\
     constructor(opts = {}) {\n\
- \n\
 \n\
-\n\
- \n\
       this.opts = { measure: 'canvas', ...opts };\n\
       this.pdfDoc = null;\n\
       this.pages = [];\n\
@@ -13498,8 +13551,6 @@ document.addEventListener('alpine:init', function () {\n\
       this.paths = { h: [], v: [] };\n\
       this.fonts = {};\n\
       this.bytes = null;\n\
-      this.info = {};\n\
-      this.outline = [];\n\
     }\n\
 \n\
     get numPages() { return this.pdfDoc?.numPages ?? 0; }\n\
@@ -13524,11 +13575,9 @@ document.addEventListener('alpine:init', function () {\n\
       this.paths = { h: [], v: [] };\n\
       for (let i = 0; i < this.pages.length; i++) {\n\
         const { h, v } = extractPaths(ops[i], i + 1, opsReverse);\n\
-        this.paths.h.push(...h);\n\
-        this.paths.v.push(...v);\n\
+        this.paths.h.push(...geom.dedupe(h, 'h'));\n\
+        this.paths.v.push(...geom.dedupe(v, 'v'));\n\
       }\n\
-      this.paths.h = geom.dedupe(this.paths.h, 'h');\n\
-      this.paths.v = geom.dedupe(this.paths.v, 'v');\n\
 \n\
       this.fonts = {};\n\
       for (let i = 0; i < this.pages.length; i++) {\n\
@@ -13551,20 +13600,14 @@ document.addEventListener('alpine:init', function () {\n\
         .filter(it => it.str !== undefined)\n\
         .map(it => ({ ...it, page: i + 1 })));\n\
 \n\
-      const snapX = snapRound(raw.map(it => it.transform[4]), this.opts.snap ?? config.snap, 2);\n\
       const hByPage = Map.groupBy(this.paths.h, l => l.page);\n\
 \n\
       this.items = raw.map((it, i) => {\n\
         const [fontSize, , , , rx, ry] = it.transform;\n\
         const font = this.fonts[it.fontName] ?? {};\n\
-        const x1 = num(snapX(rx)), w = num(it.width), h = num(it.height);\n\
-        const widths = advances(it.str, w, font.fontFamily, this.opts.measure);\n\
-        let run = x1;\n\
-        const glyphs = [...it.str].map((char, gi) => {\n\
-          const g = { char, x1: num(run), x2: num(run + widths[gi]), underline: false, strikethrough: false };\n\
-          run += widths[gi];\n\
-          return g;\n\
-        });\n\
+        const x1 = num(rx), w = num(it.width), h = num(it.height);\n\
+        const glyphs = glyphBoxes(it.str, x1, w, font.fontFamily, this.opts.measure)\n\
+          .map(g => ({ char: g.char, x1: num(g.x1), x2: num(g.x2), underline: false, strikethrough: false }));\n\
         const item = {\n\
           i, page: it.page, str: it.str,\n\
           x1, x2: num(x1 + w), y1: num(ry), y2: num(ry + h), base: num(ry),\n\
@@ -13577,7 +13620,6 @@ document.addEventListener('alpine:init', function () {\n\
         return item;\n\
       });\n\
 \n\
-      [this.outline, this.info] = await Promise.all([this.loadOutline(), this.loadInfo()]);\n\
       return this;\n\
     }\n\
 \n\
@@ -13610,9 +13652,10 @@ document.addEventListener('alpine:init', function () {\n\
       return { h: this.paths.h.filter(l => l.page === n), v: this.paths.v.filter(l => l.page === n) };\n\
     }\n\
 \n\
+\n\
     grids(n, o) {\n\
-      const paths = n ? this.linesOn(n) : this.paths;\n\
-      return lattice.grids(paths, n ? this.page(n) : this.items, { ...this.opts, ...o });\n\
+      if (!n) return this.pages.flatMap((_, i) => this.grids(i + 1, o));\n\
+      return lattice.grids(this.linesOn(n), this.page(n), { ...this.opts, ...o });\n\
     }\n\
 \n\
     text(delim = '\\n') {\n\
@@ -13626,25 +13669,8 @@ document.addEventListener('alpine:init', function () {\n\
     search(query, o) {\n\
       return find.search(this.items, query, o);\n\
     }\n\
-\n\
-    async loadOutline(items = null, depth = 0) {\n\
-      if (!this.pdfDoc) return [];\n\
-      items ??= (await this.pdfDoc.getOutline()) || [];\n\
-      return (await Promise.all(items.map(async it => {\n\
-        const p = it.dest ? (await this.pdfDoc.getPageIndex(it.dest[0]).catch(() => -2)) + 1 : null;\n\
-        return [{ title: it.title, page: p > 0 ? p : null, depth },\n\
-                ...await this.loadOutline(it.items || [], depth + 1)];\n\
-      }))).flat();\n\
-    }\n\
-\n\
-    async loadInfo() {\n\
-      if (!this.pdfDoc) return {};\n\
-      const { info, metadata } = await this.pdfDoc.getMetadata();\n\
-      return { ...info, ...(metadata?.getAll?.() || {}) };\n\
-    }\n\
   }\n\
 \n\
- \n\
  \n\
 \n\
  \n\
@@ -13700,13 +13726,7 @@ document.addEventListener('alpine:init', function () {\n\
         const styles = content.styles || {};\n\
         const items = content.items.filter(it => it.str !== undefined).map((it) => {\n\
           const x1 = it.transform[4], base = it.transform[5], w = it.width, h = it.height;\n\
-          const widths = advances(it.str, w, styles[it.fontName]?.fontFamily, 'canvas');\n\
-          let run = x1;\n\
-          const glyphs = [...it.str].map((char, i) => {\n\
-            const g = { char, x1: run, x2: run + widths[i] };\n\
-            run += widths[i];\n\
-            return g;\n\
-          });\n\
+          const glyphs = glyphBoxes(it.str, x1, w, styles[it.fontName]?.fontFamily, 'canvas');\n\
           return { page: n, str: it.str, x1, x2: x1 + w, y1: base, y2: base + h, base, w, h, glyphs };\n\
         });\n\
         textCache.set(n, items);\n\
@@ -13776,6 +13796,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
+\n\
   const flow = async (look, host, opts = {}) => {\n\
     const pages = look.pages;\n\
     const alive = opts.alive || (() => true);\n\
@@ -13952,7 +13973,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
-      const token = new Array(pages).fill(0);\n\
+      const token = new Array(pages).fill(0), failures = new Array(pages).fill(0);\n\
       const paint = (i) => {\n\
         const slot = slots[i];\n\
  \n\
@@ -13988,7 +14009,15 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
             if (findHits.length) drawFind(i);\n\
-          } catch (e) {   }\n\
+          } catch (e) {\n\
+\n\
+ \n\
+            if (dead() || token[i] !== mine) return;\n\
+            window.__note?.(e, { where: 'kits/pdf.js', why: `Page ${i + 1} did not draw` });\n\
+            if (++failures[i] < 2) return drop(i);\n\
+            canvas.className = '';\n\
+            canvas.replaceWith(`Page ${i + 1} did not draw.`);\n\
+          }\n\
         })();\n\
       };\n\
       const drop = (i) => {\n\
@@ -14009,17 +14038,10 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
       let findHits = [], findActive = -1;\n\
       const scaleOf = (i) => drawnW(i) / (units[i] || 1);\n\
- \n\
-\n\
- \n\
- \n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
       const HL = 'position:absolute;pointer-events:none;border-radius:2px;mix-blend-mode:multiply;';\n\
       const tint = (pct) => `color-mix(in oklab, var(--color-warning) ${pct}%, transparent)`;\n\
       const drawFind = async (i) => {\n\
@@ -14077,13 +14099,16 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
         const h = box.clientHeight;\n\
         if (!h || !box.clientWidth) { last = 0; return; }\n\
-        const top = box.scrollTop;\n\
+\n\
+ \n\
+\n\
+        const top = seek === null ? box.scrollTop : seekTo;\n\
         const near = [top - h * 0.5, top + h * 1.5];\n\
         const far = [top - h * 2, top + h * 3];\n\
         for (let i = 0; i < pages; i++) {\n\
           const a = offsets[i], b = a + slots[i].offsetHeight;\n\
           if (b >= near[0] && a <= near[1]) paint(i);\n\
-          else if (b < far[0] || a > far[1]) drop(i);\n\
+          else if (seek === null && (b < far[0] || a > far[1])) drop(i);\n\
         }\n\
       };\n\
 \n\
@@ -14099,8 +14124,16 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 \n\
-      let seek = null, seekAt = 0;\n\
+      let seek = null, seekAt = 0, seekTo = 0;\n\
       const arrive = () => { seek = null; };\n\
+      const setOff = (i, y = offsets[i]) => {\n\
+        pending = null;\n\
+        seek = i; seekAt = performance.now();\n\
+        const most = box.scrollHeight - box.clientHeight;\n\
+        seekTo = Math.max(0, most > 0 ? Math.min(y, most) : y);\n\
+        box.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });\n\
+        ensure();\n\
+      };\n\
  \n\
 \n\
  \n\
@@ -14124,7 +14157,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
       let pending = start;\n\
-      const takeOver = () => { arrive(); pending = null; };\n\
+      const takeOver = () => { const going = seek !== null; arrive(); pending = null; if (going) ensure(); };\n\
 \n\
 \n\
  \n\
@@ -14142,7 +14175,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
-          if (seek !== null && (Math.abs(box.scrollTop - offsets[seek]) <= 4\n\
+          if (seek !== null && (Math.abs(box.scrollTop - seekTo) <= 4\n\
                                 || performance.now() - seekAt > 1200)) arrive();\n\
           if (seek === null && pending !== null && Math.abs(box.scrollTop - wrote) > 4) pending = null;\n\
           if (seek === null) {\n\
@@ -14320,10 +14353,8 @@ document.addEventListener('alpine:init', function () {\n\
           const i = Math.max(0, Math.min(n, pages - 1));\n\
  \n\
 \n\
-          at = i; announce(at); ensure();\n\
-          pending = null;\n\
-          seek = i; seekAt = performance.now();\n\
-          box.scrollTo({ top: offsets[i], behavior: 'smooth' });\n\
+          at = i; announce(at);\n\
+          setOff(i);\n\
         },\n\
         built: () => slots.filter(s => s.firstChild).length,\n\
 \n\
@@ -14344,16 +14375,10 @@ document.addEventListener('alpine:init', function () {\n\
         },\n\
  \n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
-\n\
  \n\
+\n\
         findGo: (k) => {\n\
           if (!findHits.length) return null;\n\
           const n = findHits.length;\n\
@@ -14361,7 +14386,8 @@ document.addEventListener('alpine:init', function () {\n\
           const hit = findHits[findActive];\n\
           const pi = hit.page - 1;\n\
           at = pi; announce(at);\n\
-          seek = pi; seekAt = performance.now();\n\
+          pending = null;\n\
+          seek = pi; seekAt = performance.now(); seekTo = offsets[pi];\n\
           (async () => {\n\
             let topWithin = 0;\n\
             try {\n\
@@ -14370,9 +14396,8 @@ document.addEventListener('alpine:init', function () {\n\
               topWithin = vp.convertToViewportPoint(r.x, r.y + r.h)[1];\n\
             } catch {   }\n\
             if (dead() || !box.isConnected) return;\n\
-            const target = Math.max(0, offsets[pi] + topWithin - box.clientHeight * 0.28);\n\
-            box.scrollTo({ top: target, behavior: 'smooth' });\n\
-            ensure(); wake(); redrawFind();\n\
+            setOff(pi, offsets[pi] + topWithin - box.clientHeight * 0.28);\n\
+            wake(); redrawFind();\n\
           })();\n\
           return hit;\n\
         },\n\
@@ -14403,14 +14428,6 @@ document.addEventListener('alpine:init', function () {\n\
         },\n\
         destroy: () => {\n\
           ro.disconnect();\n\
-          box.removeEventListener('scroll', onScroll);\n\
-          for (const ev of ['wheel', 'touchstart', 'pointerdown']) box.removeEventListener(ev, arrive);\n\
-          box.removeEventListener('wheel', onWheel);\n\
-          box.removeEventListener('pointerdown', onDown);\n\
-          box.removeEventListener('pointermove', onMove);\n\
-          for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {\n\
-            box.removeEventListener(ev, onUp);\n\
-          }\n\
           box.remove();\n\
         },\n\
       };\n\
@@ -14520,26 +14537,6 @@ document.addEventListener('alpine:init', function () {\n\
       const idx = Array.from({ length: end - start + 1 }, (_, i) => start - 1 + i)\n\
         .filter(i => i >= 0 && i < from.getPageCount());\n\
       for (const p of await out.copyPages(from, idx)) out.addPage(p);\n\
-      return out.save();\n\
-    },\n\
-\n\
-    async pages(src, list) {\n\
-      await loadPdfLib();\n\
-      const from = await window.PDFLib.PDFDocument.load(asBytes(src));\n\
-      const out = await window.PDFLib.PDFDocument.create();\n\
-      const idx = list.map(n => n - 1).filter(i => i >= 0 && i < from.getPageCount());\n\
-      for (const p of await out.copyPages(from, idx)) out.addPage(p);\n\
-      return out.save();\n\
-    },\n\
-\n\
-    async merge(sources) {\n\
-      await loadPdfLib();\n\
-      const out = await window.PDFLib.PDFDocument.create();\n\
-      for (const s of sources) {\n\
-        const from = await window.PDFLib.PDFDocument.load(asBytes(s));\n\
-        const idx = from.getPageIndices();\n\
-        for (const p of await out.copyPages(from, idx)) out.addPage(p);\n\
-      }\n\
       return out.save();\n\
     },\n\
 \n\
