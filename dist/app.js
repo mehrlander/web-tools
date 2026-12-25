@@ -183470,10 +183470,12 @@ window.h = (tag, attrs = {}, ...kids) => {\n\
 \n\
 \n\
 \n\
+\n\
 window.mountTemplate = (view, html = view.template, then) => {\n\
   const el = view.$el\n\
   el.innerHTML = html\n\
-  view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
+  el.style.visibility = 'hidden'\n\
+  view.$nextTick(() => { el.style.visibility = ''; if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
 }\n\
 \n\
  \n\

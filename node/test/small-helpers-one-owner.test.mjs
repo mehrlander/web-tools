@@ -101,18 +101,18 @@ test('a row is found by every word typed, in any of its texts, any order and eit
   assert.deepEqual(['', '  ', 'search', 'find SESSION', 'session  a.js', undefined].map(found), [3, 3, 2, 1, 0, 3]);
 });
 
-test('mountTemplate starts the markup on the next tick, and not for an element gone by then', () => {
+test('mountTemplate starts the markup on the next tick, out of sight until then, and not for an element gone by then', () => {
   const started = [], ticks = [], w = { Alpine: { initTree: (el) => started.push(el) } };
   runLib(w, VANILLA);
-  const view = (isConnected) => ({ template: '<p></p>', $el: { isConnected }, $nextTick: (f) => ticks.push(f) });
+  const view = (isConnected) => ({ template: '<p></p>', $el: { isConnected, style: {} }, $nextTick: (f) => ticks.push(f) });
   const here = view(true), gone = view(true);
   let drawn = 0;
   w.mountTemplate(here, undefined, () => drawn++);
   w.mountTemplate(gone, '<b></b>', () => drawn++);
-  assert.deepEqual([here.$el.innerHTML, gone.$el.innerHTML, started.length], ['<p></p>', '<b></b>', 0]);
+  assert.deepEqual([here.$el.innerHTML, gone.$el.innerHTML, started.length, here.$el.style.visibility], ['<p></p>', '<b></b>', 0, 'hidden']);
   gone.$el.isConnected = false;
   for (const f of ticks) f();
-  assert.deepEqual([started, drawn], [[here.$el], 1]);
+  assert.deepEqual([started, drawn, here.$el.style.visibility], [[here.$el], 1, '']);
 });
 
 test('the token a request may carry is the page\'s, else the saved one, and never the text a signed-out page holds', () => {

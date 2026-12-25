@@ -14061,11 +14061,13 @@ window.h = (tag, attrs = {}, ...kids) => {\n\
 //   init() { mountTemplate(this, html, () => …) }     `then` runs on the drawn page\n\
 // Alpine starts the markup on the next tick, once init() has returned. An\n\
 // element gone by then is left alone: its scope is popped, and every expression\n\
-// in the markup would throw.\n\
+// in the markup would throw. Until it starts the markup is out of sight, since it holds\n\
+// every state of the view at once.\n\
 window.mountTemplate = (view, html = view.template, then) => {\n\
   const el = view.$el\n\
   el.innerHTML = html\n\
-  view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
+  el.style.visibility = 'hidden'\n\
+  view.$nextTick(() => { el.style.visibility = ''; if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
 }\n\
 \n\
 // ── viewParts: a component's parts in files of their own ──\n\
