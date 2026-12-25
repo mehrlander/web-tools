@@ -172808,6 +172808,7 @@ window.ViewerDocx = (ViewRegistry) => ({\n\
                     : {}))),\n\
             }));\n\
           } catch (e) {\n\
+            window.__note?.(e, { where: 'kits/viewer-docx.js', why: f.name + ' did not open as a document' });\n\
             return fail('That file did not open as a document. A .docx is a ZIP, so a truncated or renamed file fails here.');\n\
           }\n\
           if (stale()) return;\n\
