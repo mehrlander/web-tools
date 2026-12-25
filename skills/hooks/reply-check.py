@@ -26,7 +26,10 @@ THE TWO CHECKS.
   on the current branch of the working directory's checkout or of a checkout one
   level below it, added or changed an .html file, and neither the reply nor any reply
   written after the newest such commit has one of 🥏, 🔷, 📦,
-  "No render link".
+  "No render link", or a look link, known by its address (`look=`, `steps=`,
+  `show=`, `tap=` or `walkthrough=` in the fragment). Until 2026-12-25 a look
+  link did not count, though CONVERSATION.md asks for one, and a session that
+  gave only those was sent back on every wake for a link already given.
 
   Why after the newest commit, not this reply alone. A PR event or a finished
   job wakes the session with an entry that is not the owner's, so the window
@@ -59,6 +62,12 @@ from pathlib import Path
 RECOMMENDED = re.compile(r'\bRecommended:', re.I)
 CALLS = ('⚖', '🆚')
 RENDER = ('🥏', '🔷', '📦', 'No render link')
+LOOK_LINK = re.compile(r'https?://[^\s)]*[#&](?:look|steps|show|tap|walkthrough)=')
+
+
+def has_link(text):
+    """Whether a reply gives a render link, a look link, or says there is none."""
+    return any(m in text for m in RENDER) or bool(LOOK_LINK.search(text))
 
 
 def turn_start(transcript):
@@ -203,7 +212,7 @@ def linked_since(transcript, epoch):
                 continue
             text = ' '.join(b.get('text', '') for b in (r.get('message') or {}).get('content') or []
                             if isinstance(b, dict) and b.get('type') == 'text')
-            if any(m in text for m in RENDER):
+            if has_link(text):
                 return True
     return False
 
@@ -216,7 +225,7 @@ def main():
         return
     reasons = []
     since = hook.get('transcript_path') and turn_start(hook['transcript_path'])
-    if since and not any(m in reply for m in RENDER):
+    if since and not has_link(reply):
         pages, newest = pages_changed(hook.get('cwd') or os.getcwd(), since)
         if pages and not linked_since(hook['transcript_path'], newest):
             reasons.append(f'This session\'s commits since the owner\'s last message changed {", ".join(pages)}, and the reply has '
