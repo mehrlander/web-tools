@@ -29,7 +29,7 @@ const estateSrc = readFileSync(
 
 // The estate's sub-views share one container, so they all name it; every other
 // stop names itself.
-const ESTATE_VIEWS = ['branches', 'activity', 'lists', 'stage'];
+const ESTATE_VIEWS = ['branches', 'lists', 'stage'];
 
 // Literal attributes only: the pager's own lookup builds the selector from a
 // template, and matching that string back would be circular.

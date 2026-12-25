@@ -377,6 +377,24 @@ test('the sidebar and the repo menu both say the read failed, and a good read ta
 
 // The app views the last good read stored are what a slug link opens before the
 // sidebar has read (seatAppView), so a failed read must not store none.
+test('a later read that fails keeps what the sidebar shows, under the error', async () => {
+  const { shell, win } = await sidebarAfter(() => ESTATE), shown = shell.estateRepos.map((r) => r.repo);
+  win.GH = fakeGH({ files: { 'me/registry:state/configs.json': 403 } }).GH;
+  await shell.loadEstateSidebar();
+  assert.deepEqual([shell.estateRepos.map((r) => r.repo), shell.appViews.length], [shown, 1]);
+  assert.match(shell.estateReposErr, /403/);
+});
+
+test('the count on Activity leaves out a hidden repository\'s calls, as Calls does', async () => {
+  const { shell, win } = makeShell({ browserStore: { repo: '' } });
+  win.TOKEN = 'tkn';
+  win.UserCalls = { list: async () => Object.assign(['me/a:x.md', 'me/b:y.md'].map((file) => ({ open: true, file })), { unread: [] }) };
+  win.GH = fakeGH({}).GH;
+  shell.appViewsReady = Promise.resolve().then(() => { shell.estateHidden = ['me/b']; });
+  await shell.loadWaitingCount();
+  assert.equal(shell.waitingCount, 1);
+});
+
 test('a failed read leaves the stored app views alone, and is noted', async () => {
   const stored = [], noted = [];
   const fails = async (read) => {
