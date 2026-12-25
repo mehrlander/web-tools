@@ -18,6 +18,7 @@ test('every route in docs/app-routes.csv resolves to a query, placeholders by th
   for (const x of t) assert.doesNotMatch(x.query, /[<>[\]|]/, x.key);
   assert.equal(t.find(x => x.key === 'shell').query, '', 'the shell renders as the bare app');
   assert.equal(t.find(x => x.key === 'pages').query, 'view=pages');
+  assert.deepEqual(t.filter(x => x.sample).map(x => x.key).sort(), ['app', 'landing', 'program', 'project'], 'each route that opens on something has a sample');
   for (const k of Object.keys(SAMPLES)) assert.ok(rows.some(r => r.key === k), `sample ${k} names a route that exists`);
 });
 

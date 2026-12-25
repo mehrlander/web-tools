@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const at = (m) => '2026-10-01T10:' + String(m).padStart(2, '0') + ':00Z';
 const record = {
@@ -22,6 +23,7 @@ const record = {
 const { window, problems } = makeWindow({ html: '<html><body><div id="t" x-data="sessionBrief(window.__t)"></div></body></html>' });
 window.claudeMark = { svg: () => '<svg></svg>' };
 window.gh = { load: async () => {} };
+window.GH = fakeGH().GH;
 window.readAloud = {};
 window.TitleTip = {};
 window.ClosingState = {};
@@ -41,7 +43,7 @@ const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 window.Alpine = Alpine;
 captureAlpineErrors(Alpine);
 new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
+new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8') + readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
 Alpine.start();
 const el = window.document.getElementById('t');
 const d = Alpine.$data(el);

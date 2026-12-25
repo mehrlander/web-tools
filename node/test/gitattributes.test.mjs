@@ -14,6 +14,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot, loadKit } from './bootstrap.mjs';
+import { py } from './python.mjs';
 import { privateRoot, privateSkip } from '../private-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
@@ -55,6 +56,7 @@ test("the edit-policy engine's own cases pass", () => {
   const r = spawnSync('python3', [path.join(repoRoot, 'skills/hooks/check-edit-policy.py'), '--self-test'],
     { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+  assert.equal(py('skills/hooks/check-edit-policy.py', 'm.judge("append-only", "M", b"a", b"new, then a")'), 'changed before its end', 'nor may text go in ahead of an append-only file');
 });
 
 test("every value of the estate's own attributes has a definition in docs/vocabularies.csv", () => {

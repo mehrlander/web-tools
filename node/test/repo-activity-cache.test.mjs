@@ -382,5 +382,12 @@ test('saveShards lands every write and deletion as one commit, and nothing when 
   assert.equal(commit.list[1].sha, null);
   const level = fakeReg({ 'state/activity/o__a.json': '{}' });
   assert.equal(await A.saveShards(level, next, next), null);
-  assert.deepEqual(await A.saveShards(fakeReg({}), next, next, { dryRun: true }), { write: ['o/a'], remove: [] });
+  const dry = [];
+  assert.deepEqual(await A.saveShards(fakeReg({}, dry), next, next, { dryRun: true }), { write: ['o/a'], remove: [] });
+  assert.deepEqual(dry, [], 'a dry run writes nothing');
+});
+
+test('any part of a check\'s declaration is material', () => {
+  const entry = (check) => ({ checks: [{ check: { kind: 'tracker', path: 'a', ...check }, fact: { n: 1 } }] });
+  assert.notEqual(A.hashEntry(entry({ awaitingOver: 5 })), A.hashEntry(entry({ awaitingOver: 6 })));
 });

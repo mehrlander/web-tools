@@ -121,7 +121,7 @@ test('tree: depth cap reports the children it stopped at', () => {
   const w = boot();
   const outer = w.document.querySelector('ul.lst');
   const capped = w.Peek.tree(outer, { depth: 1 });
-  assert.match(capped, /… \d+ more/);
+  assert.match(capped, /… [1-9]\d* more/);
   assert.ok(w.Peek.tree(outer, { depth: 9 }).split('\n').length
           > capped.split('\n').length);
 });

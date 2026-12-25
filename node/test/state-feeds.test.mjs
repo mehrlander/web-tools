@@ -46,6 +46,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { parseCsv, splitList } from '../build/registries-load.mjs';
 import { readSources, deriveReaders } from '../build/cache-readers.mjs';
 
@@ -81,6 +82,7 @@ test('the parses hold, so a pass is not an empty read', () => {
 
 test('feeds is no longer authored on the row', async () => {
   const { window } = makeWindow({ html: '<!doctype html><html><body><div x-data="stateView()"></div></body></html>' });
+  window.GH = fakeGH().GH;
   const Alpine = await startAlpine(window, ['lib/alpineComponents/state-view.js']);
   const { rows, offline, scheduled, titles } = Alpine.$data(window.document.querySelector('[x-data]'));
   assert.ok(rows.length);

@@ -88,6 +88,8 @@ test('the stamp field is nameable, for a store that dates itself differently', (
   LW.note(REPO, 'state/x.json', { at: '2026-08-16T10:05:00Z' }, 'mine', 'at');
   const stale = { doc: { at: '2026-08-16T10:00:00Z' }, sha: 'old' };
   assert.equal(LW.reconcile(REPO, 'state/x.json', stale, { stampField: 'at' }).ours, true);
+  const newer = { doc: { at: '2026-08-16T10:06:00Z' }, sha: 'new' };
+  assert.equal(LW.reconcile(REPO, 'state/x.json', newer, { stampField: 'at' }), newer, 'a later write by the same field wins');
 });
 
 // ── By the blob sha a read gave ─────────────────────────────────────────────
