@@ -124,7 +124,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   if (args[0] === '--lower') {
     // With no table, every count is written as it is: for a change to what the
     // scan finds.
-    const was = existsSync(path.join(repoRoot, TABLE)) ? allowed() : null;
+    const at = path.join(repoRoot, TABLE), was = existsSync(at) && readFileSync(at, 'utf8') ? allowed() : null;
     const rows = [...all()].map(([f, d]) => [f, was ? Math.min(d.length, was.get(f) ?? 0) : d.length]).filter(([, n]) => n);
     writeFileSync(path.join(repoRoot, TABLE), 'path,dropped\n' + rows.map((r) => r.join(',') + '\n').join(''));
   } else {

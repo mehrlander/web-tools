@@ -5,17 +5,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, repoRoot } from './bootstrap.mjs';
+import { COMPONENTS_COLS, deriveComponents } from '../build/components-index.mjs';
+import { writeCsv } from '../build/registries-load.mjs';
 
-// docs/components.csv in small: a library file whose component has another
-// name, one that leads a view, and `app` in both the shell and a page.
-const csvText = `path,names,source,leads,mounted_by,pages
-app/index.html#app,app,shell,,app/index.html,web-tools:view/shell
-lib/alpineComponents/map.js,map,library,map,app/index.html,web-tools:map/agents;web-tools:map/aims
-lib/alpineComponents/quick-find.js,quickFind,library,,app/index.html,web-tools:view/landing
-pages/chat-results.html,app,page,,pages/chat-results.html,web-tools:pages/chat-results.html
-pages/dictate.html,dictate,page,,pages/dictate.html,web-tools:pages/dictate.html
-`;
+const csvText = writeCsv(deriveComponents(repoRoot), COMPONENTS_COLS);
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
