@@ -105,7 +105,7 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
     assert.equal(clips.length, clipped, 'nothing was copied');
     assert.match(toasts.pop(), /^Could not read .*docs\/fab\.md: GitHub Error 403$/);
     await d.stageCopyAll();
-    assert.doesNotMatch(clips.pop(), /fab\.md|403/);
+    assert.match(clips.pop(), /=== mehrlander\/web-tools:docs\/fab\.md ===\n\/\/ Could not read .*: GitHub Error 403$/, 'under its own header, as the Stage view writes it');
     assert.deepEqual(toasts.splice(0), ['Copied 2 files as text', 'Could not be read: fab.md']);
     d.stageToggle(staged1);
     await until(() => /Could not read .*403/.test(preview().textContent), 'the reason in the preview');

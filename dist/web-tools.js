@@ -140892,9 +140892,14 @@ window.FabStage = {\n\
         if (!rows.length || this.stageBusy) return;\n\
         this.stageBusy = true;\n\
         try {\n\
-          const { got, unread } = await window.GH.readEach(rows, async r => '// === ' + (r.local ? '(local) ' + r.name : r.label) + ' ===\\n'\n\
-            + (r.binary ? '// (binary, ' + r.size + ', staged for copy)' : await this._stageRead(r)), { where: 'kits/fab-stage.js', what: 'staged file', id: r => r.label });\n\
-          if (got.length && await this._stageClip(got.join('\\n\\n'), 'Copied ' + got.length + (got.length === 1 ? ' file' : ' files') + ' as text')) this._stageMark('copy');\n\
+          const unread = [];\n\
+          const parts = await Promise.all(rows.map(async r => '// === ' + (r.local ? '(local) ' + r.name : r.label) + ' ===\\n'\n\
+            + (r.binary ? '// (binary, ' + r.size + ', staged for copy)' : await this._stageRead(r).catch((e) => {\n\
+              unread.push({ id: r.label, error: e?.message || String(e) });\n\
+              return '// Could not read ' + r.label + ': ' + (e?.message || e);\n\
+            }))));\n\
+          const n = rows.length - unread.length;\n\
+          if (n && await this._stageClip(parts.join('\\n\\n'), 'Copied ' + n + (n === 1 ? ' file' : ' files') + ' as text')) this._stageMark('copy');\n\
           if (unread.length) Alpine.store('toast')?.('warning', window.GH.leftOut(unread).text, 'alert-error', 5000);\n\
         } finally { this.stageBusy = false; }\n\
       },\n\

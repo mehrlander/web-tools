@@ -76750,7 +76750,7 @@
 ["comment",[
 "The set as one block, in the bench's own format (ensureBundle): each",
 "file under a `// === key ===` header, a binary as a note. A file that",
-"did not read is left out and named."
+"did not read has the reason under its header, and is named."
 ],[],[]],
 
 ["comment",[
