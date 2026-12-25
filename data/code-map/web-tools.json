@@ -3616,7 +3616,7 @@
    "family": "shared:app",
    "lines": 89,
    "bytes": 4300,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 1500,
@@ -5916,7 +5916,7 @@
    "family": "kits/repo-*",
    "lines": 120,
    "bytes": 6600,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 2500,
@@ -6141,7 +6141,7 @@
    "family": "kits/session-*",
    "lines": 1600,
    "bytes": 93000,
-   "tests": 9,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 36000,
@@ -7313,7 +7313,7 @@
    "family": "scripts:node/build",
    "lines": 180,
    "bytes": 8800,
-   "tests": 5,
+   "tests": 6,
    "invocation": "npm:artifacts:refresh"
   },
   {
@@ -7439,7 +7439,7 @@
    "family": "scripts:node/build",
    "lines": 19,
    "bytes": 820,
-   "tests": 9,
+   "tests": 11,
    "invocation": "imported"
   },
   {

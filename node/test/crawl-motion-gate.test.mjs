@@ -13,12 +13,9 @@
 // work on whether its source moved, which is evidence rather than a guess, and
 // what remains of the clock is one shared debounce nothing renders.
 //
-// The gates are read out of source rather than executed, for the same reason
-// activity-watermark-gate.test.mjs reads its own: they live in the shell's
-// inline script and need a live GitHub to run. What can be held here is the
-// SHAPE, and the shape is where the bugs are. Every clause below is a way a gate
-// could be wrong that would look right on screen, and the worst of them fail by
-// serving stale data rather than by throwing.
+// The gates run here through the shell harness, over fake-gh.mjs's GitHub. Each
+// clause is a way a gate could be wrong that would look right on screen, and the
+// worst of them fail by serving stale data rather than by throwing.
 //
 // No network, no pixels.
 
@@ -27,10 +24,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 
 const shellSrc = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
 const viewSrc = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
+
+// This browser's storage, one for the file: each case that crawls starts it empty.
+const ls = new Map();
+globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)) };
+test.beforeEach(() => ls.clear());
 
 // ── The clock is a debounce now, not a policy ──────────────────────────────
 
@@ -43,16 +47,27 @@ test('one floor, shared, and no per-cache interval left to drift', () => {
   assert.match(shellSrc, /^ {2}CRAWL_FLOOR_MS: 60 \* 1000,$/m);
 });
 
-test('every crawl reads the floor, and nothing else reads a clock', () => {
-  const floors = shellSrc.match(/Date\.now\(\) - last < this\.CRAWL_FLOOR_MS/g) || [];
-  // One, not three: since 2026-12-07 the sessions crawl and since 2026-12-14
-  // the activity crawl run only on a forced Refresh (an arrival reads the
-  // committed cache), so only configs debounces an unforced pass.
-  assert.equal(floors.length, 1, 'configs debounces; activity and sessions skip unforced');
-  assert.match(shellSrc, /if \(!force\)\{\r?\n\s+try \{ localStorage\.setItem\(this\._activityCheckKey[^\n]*\r?\n\s+return \{ skipped: true/,
-    'an unforced activity pass stamps the check and returns without crawling');
-  assert.match(shellSrc, /if \(!force\)\{\r?\n\s+try \{ localStorage\.setItem\(this\._sessionsCheckKey[^\n]*\r?\n\s+return \{ skipped: true/,
-    'an unforced sessions pass stamps the check and returns without crawling');
+test('an unforced config pass inside the floor asks GitHub nothing, and an unforced activity or sessions pass never does', async () => {
+  const h = configShell({ 'me/a': 't1' });
+  const asked = () => h.gh.requests.splice(0).length;
+  await h.shell.refreshConfigCache(false);
+  assert.ok(asked() > 0, 'the first pass crawls');
+  const last = () => Number(ls.get(h.shell._cacheCheckKey));
+  assert.ok(last() > 0, 'and stamps when it looked');
+  assert.equal((await h.shell.refreshConfigCache(false)).skipped, true);
+  assert.equal(asked(), 0);
+  await h.shell.refreshConfigCache(true);
+  assert.ok(asked() > 0, 'a Refresh crawls inside the floor');
+  ls.set(h.shell._cacheCheckKey, String(Date.now() - h.shell.CRAWL_FLOOR_MS - 1));
+  await h.shell.refreshConfigCache(false);
+  assert.ok(asked() > 0, 'and so does an arrival after it');
+
+  Object.assign(h.win, { RepoActivityCache: {}, BranchStatus: {}, RepoSessionsCache: {} });
+  for (const [pass, key] of [['refreshActivityCache', h.shell._activityCheckKey], ['refreshSessionsCache', h.shell._sessionsCheckKey]]) {
+    assert.equal((await h.shell[pass](false)).skipped, true, pass);
+    assert.ok(Number(ls.get(key)) > 0, pass + ' stamps the check');
+  }
+  assert.equal(asked(), 0);
 });
 
 test('refreshActivityCache skips _crawlActivity on unforced passes and runs it on manual Refresh', async () => {
@@ -60,22 +75,14 @@ test('refreshActivityCache skips _crawlActivity on unforced passes and runs it o
   h.shell.hasToken = () => true;
   h.win.RepoActivityCache = {};
   h.win.BranchStatus = {};
-  const ls = new Map();
-  const prevLs = globalThis.localStorage;
-  globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)) };
   const calls = [];
   h.shell._crawlActivity = async (deep, force) => { calls.push([deep, force]); return { committed: false }; };
-  try {
-    const skipped = await h.shell.refreshActivityCache(false, { deep: false });
-    assert.equal(skipped.skipped, true);
-    assert.deepEqual(calls, []);
-    assert.ok(Number(ls.get(h.shell._activityCheckKey)) > 0, 'unforced pass stamps _activityCheckKey');
-    await h.shell.refreshActivityCache(true, { deep: true });
-    assert.deepEqual(calls, [[true, true]], 'manual Refresh still crawls');
-  } finally {
-    if (prevLs === undefined) delete globalThis.localStorage;
-    else globalThis.localStorage = prevLs;
-  }
+  const skipped = await h.shell.refreshActivityCache(false, { deep: false });
+  assert.equal(skipped.skipped, true);
+  assert.deepEqual(calls, []);
+  assert.ok(Number(ls.get(h.shell._activityCheckKey)) > 0, 'unforced pass stamps _activityCheckKey');
+  await h.shell.refreshActivityCache(true, { deep: true });
+  assert.deepEqual(calls, [[true, true]], 'manual Refresh still crawls');
 });
 
 test('the view names no schedule, since naming one is what went wrong', () => {
@@ -91,120 +98,150 @@ test('the view names no schedule, since naming one is what went wrong', () => {
 
 // ── The config gate: a repo that cannot have moved is not read ─────────────
 
-const cfgGate = shellSrc.slice(shellSrc.indexOf('const cquiet = (repo) =>'),
-                               shellSrc.indexOf('const cskipped = []'));
+// A shell over an account of repositories and when each was last pushed. The
+// second pass of these cases is the one a gate can decline part of.
+function configShell(pushed, cached = {}) {
+  const h = makeShell();
+  h.shell.hasToken = () => true;
+  h.pushed = pushed;
+  h.gh = fakeGH({
+    files: { '.web-tools.json': { estate: true }, 'state/configs.json': { generatedAt: '', repos: cached } },
+    answers: { '/user/repos': () => Object.entries(h.pushed).map(([full_name, pushed_at]) => ({ full_name, pushed_at })) },
+  });
+  h.win.GH = h.gh.GH;
+  h.win.TOKEN = 'tkn';
+  runLib(h.win, 'lib/kits/repo-config-cache.js', 'lib/kits/crawl-runs.js');
+  // One crawl past the floor: the repositories whose manifest it read.
+  h.crawl = async (force = false) => {
+    h.gh.reads.length = 0;
+    await h.shell._crawlConfigs(force, ls.delete(h.shell._cacheCheckKey));
+    return h.gh.reads.filter(r => r.endsWith(':.web-tools.json')).map(r => r.split('@')[0]).sort();
+  };
+  h.marks = () => h.shell._marks(h.shell._configMarkKey);
+  return h;
+}
 
-test('the config gate reads pushed_at off the enumeration it already makes', () => {
-  // One listing, two jobs. Paying a second call to learn what the first one
-  // returned is what would make per-repo gating not worth having.
-  assert.match(shellSrc, /pushedAt = new Map\(all\.map\(r => \[r\.full_name, r\.pushed_at \|\| ''\]\)\)/);
+test('the config gate reads pushed_at off the enumeration it already makes', async () => {
+  const h = configShell({ 'me/a': 't1', 'me/b': 't1' });
+  assert.deepEqual(await h.crawl(), ['me/a', 'me/b']);
+  h.pushed['me/b'] = 't2';
+  h.gh.requests.length = 0;
+  assert.deepEqual(await h.crawl(), ['me/b'], 'only the repository pushed since is read');
+  assert.equal(h.gh.requests.filter(r => r.full === '/user/repos').length, 1, 'one listing');
+  assert.deepEqual(h.gh.requests.filter(r => r.repo === 'me/a'), [], 'and nothing asked of a quiet one');
 });
 
-test('a forced config pass is never quiet, or Refresh means nothing', () => {
-  assert.match(cfgGate, /if \(force\) return false;/);
+test('a forced config pass is never quiet, or Refresh means nothing', async () => {
+  const h = configShell({ 'me/a': 't1' });
+  await h.crawl();
+  assert.deepEqual(await h.crawl(), []);
+  assert.deepEqual(await h.crawl(true), ['me/a']);
 });
 
-test('nothing to carry forward is never quiet', () => {
+test('nothing to carry forward is never quiet', async () => {
   // A skip serves the stored entry through buildCache's `carry`. A repo with
   // no stored entry has nothing to serve, however unmoved it is.
-  assert.match(cfgGate, /if \(!cachedRepos\.has\(repo\)\) return false;/);
+  const h = configShell({ 'me/a': 't1' });
+  await h.crawl();
+  h.gh.files['state/configs.json'] = { generatedAt: '', repos: {} };
+  assert.deepEqual(await h.crawl(), ['me/a']);
 });
 
-test('an unreadable pushed_at is never quiet', () => {
+test('an unreadable pushed_at is never quiet', async () => {
   // The fallback enumeration (this.estateRepos, when the listing throws) fills
   // no pushed_at at all, so a crawl that lost the listing must read every repo
   // rather than trust an empty map. Gating on a guess is worse than the calls
   // it saves.
-  assert.match(cfgGate, /if \(!pushed\) return false;/);
-  assert.match(cfgGate, /return cmarks\[repo\] === pushed;/);
+  const h = configShell({ 'me/a': 't1' });
+  await h.crawl();
+  h.gh.answers['/user/repos'] = 500;
+  Object.defineProperty(h.shell, 'estateRepos', { value: [{ repo: 'me/a' }] });
+  assert.deepEqual(await h.crawl(), ['me/a']);
 });
 
-test('a mark is stamped only for a repo this pass actually read', () => {
-  // Stamping one for a repo whose read threw would make the failure permanent:
-  // the next pass would call it quiet and carry forward an entry nothing
-  // refreshed. The stamp sits after the fetch, beside it in `fetched`.
-  const body = shellSrc.slice(shellSrc.indexOf('const cskipped = []'),
-                              shellSrc.indexOf('const moved = window.RepoConfigCache.changedRepos'));
-  assert.match(body, /fetched\[repo\] = entry;\r?\n\s*\/\/[\s\S]{0,400}?if \(pushedAt\.get\(repo\)\) cmarks\[repo\] = pushedAt\.get\(repo\);/);
+test('a mark is stamped only for a repo this pass actually read', async () => {
+  const h = configShell({ 'me/a': 't1', 'me/b': '' });
+  await h.crawl();
+  assert.deepEqual(h.marks(), { 'me/a': 't1' }, 'no mark for a push time the listing did not carry');
+  delete h.pushed['me/a'];
+  await h.crawl();
+  assert.deepEqual(h.marks(), {}, 'and none kept for a repo that left the account');
 });
 
 // ── The sessions gate: the listing is the evidence ─────────────────────────
 
 // The gate is the shell's; the fold behind it is lib/kits/sessions-crawl.js,
-// shared with the headless runner since 2026-10-05.
-const sesGate = shellSrc.slice(shellSrc.indexOf('const fingerprint = listing.map'),
-                               shellSrc.indexOf("// The fold is the kit's (lib/kits/sessions-crawl.js)"));
-const sesKit = readFileSync(path.join(repoRoot, 'lib', 'kits', 'sessions-crawl.js'), 'utf8');
-
-test('the fingerprint covers path AND sha, or a rewrite reads as quiet', () => {
-  // A record edited in place keeps its path and changes its blob sha. Paths
-  // alone would gate that out and the cache would hold the old body forever.
-  assert.match(sesGate, /listing\.map\(e => e\.path \+ ':' \+ e\.sha\)/);
-});
-
-test('the gate sits ABOVE the cache read, which is its whole value', () => {
-  // Reading state/sessions.json to discover nothing moved costs 371 KB on every
-  // arrival, which is the expense the fifteen-minute clock was buying off.
-  // The cache is read inside the kit's fold, so the gate has to return before
-  // the shell calls it.
-  assert.ok(sesGate.length > 0, 'the gate is found');
-  assert.ok(shellSrc.indexOf('const fingerprint = listing.map')
-          < shellSrc.indexOf('return await C.fold({'),
-    'the fingerprint must be compared before the fold reads the cache');
-  assert.match(sesKit, /const base = await readFold\(S\.CACHE_PATH\);/);
-});
-
-test('a forced sessions pass never gates', () => {
-  assert.match(sesGate, /if \(!force && smarks\.listing === fingerprint\)/);
-  assert.match(shellSrc, /this\._sessionsCrawl = this\._crawlSessions\(force\)/, 'force is passed');
-  assert.match(shellSrc, /async _crawlSessions\(force = false\)/, 'force is received');
-});
-
-test('a gated pass still stamps `checked`, because it did check', () => {
-  // The floor above is a debounce; this is the reading it debounces. Leaving it
-  // unstamped would make "checked" mean "last committed", which is exactly the
-  // conflation the State view's two ages exist to keep apart.
-  assert.match(sesGate, /localStorage\.setItem\(this\._sessionsCheckKey/);
-});
-
-test('an incomplete fold leaves the store looking moved, which it is', () => {
-  // THE CLAUSE THIS GATE IS WRONG WITHOUT. `stale` can exceed SESSIONS_MAX_FETCH
-  // and a record whose blob read threw is not in `fetched` either; both stay
-  // stale for the next pass. Stamping the fingerprint anyway would tell that
-  // pass the store had not moved, and those records would never be read again:
-  // the cache would sit permanently short with every reading on screen saying
-  // it was current.
-  // The kit decides what complete means; the shell marks only on it.
-  assert.match(sesKit, /const deferred = Math\.max\(0, stale\.length - take\.length\);/);
-  assert.match(sesKit, /const complete = !deferred && Object\.keys\(fetched\)\.length === take\.length;/);
-  assert.match(shellSrc, /onBuilt: \(\{ complete \}\) => \{[\s\S]{0,200}?if \(complete\) this\._setMarks\(this\._sessionsMarkKey/);
-});
-
-// Executed: a Refresh has to go and look, and an arrival reads the committed
-// cache and never crawls (2026-12-07).
-test('a Refresh folds the sessions again even when no record has moved', async () => {
+// held by sessions-crawl.test.mjs. The gate declines an unforced pass, which
+// only _crawlSessions can be asked for: refreshSessionsCache returns first.
+function sessionsShell({ complete = true } = {}) {
   const h = makeShell();
   h.shell.hasToken = () => true;
   h.win.RepoSessionsCache = {};
   h.win.GH = class {};
-  let folds = 0;
+  h.listing = [{ path: 'sessions/a.json', sha: 's1' }];
+  h.folds = 0;
   h.win.SessionsCrawl = {
-    listRecords: async () => [{ path: 'sessions/a.json', sha: 's1' }],
-    fold: async ({ listing, onBuilt }) => { folds++; assert.equal(listing.length, 1); onBuilt({ complete: true }); return { committed: false }; },
+    listRecords: async () => h.listing,
+    fold: async ({ listing, onBuilt }) => { h.folds++; assert.equal(listing, h.listing); onBuilt({ complete }); return { committed: false }; },
   };
-  const ls = new Map(), prevLs = globalThis.localStorage;
-  globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)) };
-  try {
-    await h.shell.refreshSessionsCache(true);
-    assert.ok(Number(ls.get(h.shell._sessionsCheckKey)) > 0, 'the pass stamps `checked`');
-    await h.shell.refreshSessionsCache(true);
-    assert.equal(folds, 2, 'the same listing is folded again');
-    assert.equal((await h.shell.refreshSessionsCache(false)).skipped, true);
-    assert.equal(folds, 2, 'an arrival does not crawl');
-  } finally {
-    if (prevLs === undefined) delete globalThis.localStorage;
-    else globalThis.localStorage = prevLs;
-  }
+  return h;
+}
+
+test('the fingerprint covers path AND sha, or a rewrite reads as quiet', async () => {
+  const h = sessionsShell();
+  await h.shell._crawlSessions(false);
+  h.listing = [{ path: 'sessions/a.json', sha: 's2' }];
+  await h.shell._crawlSessions(false);
+  assert.equal(h.folds, 2, 'a record rewritten in place is folded');
+  h.listing = [{ path: 'sessions/b.json', sha: 's2' }];
+  await h.shell._crawlSessions(false);
+  assert.equal(h.folds, 3, 'and so is one under another path');
+});
+
+test('the gate sits ABOVE the cache read, which is its whole value', async () => {
+  // The cache is read inside the kit's fold, so the gate has to return before
+  // the shell calls it.
+  const h = sessionsShell();
+  await h.shell._crawlSessions(false);
+  assert.equal((await h.shell._crawlSessions(false)).skipped, true);
+  assert.equal(h.folds, 1);
+});
+
+test('a forced sessions pass never gates', async () => {
+  const h = sessionsShell();
+  await h.shell._crawlSessions(false);
+  await h.shell._crawlSessions(true);
+  assert.equal(h.folds, 2);
+});
+
+test('a gated pass still stamps `checked`, because it did check', async () => {
+  const h = sessionsShell();
+  await h.shell._crawlSessions(false);
+  ls.delete(h.shell._sessionsCheckKey);
+  await h.shell._crawlSessions(false);
+  assert.ok(Number(ls.get(h.shell._sessionsCheckKey)) > 0);
+});
+
+test('an incomplete fold leaves the store looking moved, which it is', async () => {
+  // A capped pass, or one whose blob read threw, leaves records for the next
+  // pass. Stamping the fingerprint anyway would tell that pass the store had not
+  // moved, and those records would never be read again.
+  const h = sessionsShell({ complete: false });
+  await h.shell._crawlSessions(false);
+  await h.shell._crawlSessions(false);
+  assert.equal(h.folds, 2);
+});
+
+// A Refresh has to go and look, and an arrival reads the committed cache and
+// never crawls.
+test('a Refresh folds the sessions again even when no record has moved', async () => {
+  const h = sessionsShell();
+  await h.shell.refreshSessionsCache(true);
+  assert.ok(Number(ls.get(h.shell._sessionsCheckKey)) > 0, 'the pass stamps `checked`');
+  await h.shell.refreshSessionsCache(true);
+  assert.equal(h.folds, 2, 'the same listing is folded again');
+  assert.equal((await h.shell.refreshSessionsCache(false)).skipped, true);
+  assert.equal(h.folds, 2, 'an arrival does not crawl');
 });
 
 // ── Arrival ────────────────────────────────────────────────────────────────
@@ -226,13 +263,8 @@ function stateShell() {
 }
 const drain = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
 
-test('opening State runs all three crawls', async () => {
-  // It used to run none, on the argument that a view whose subject is age must
-  // not answer its own question before you read it. That held while a crawl
-  // cost a full pass; with the gates inside, a look that finds nothing costs
-  // about one call each, and the view someone opens BECAUSE they suspect a lag
-  // should not be the one view that declines to fix it. Unlike the freshness
-  // rule, it checks all three whatever their age: arriving here is asking.
+test('opening State checks all three caches', async () => {
+  // Unlike the freshness rule, whatever their age: arriving here is asking.
   const h = stateShell();
   h.shell.goState('sessions');
   await drain();
@@ -282,21 +314,44 @@ test('goState announces the activity and sessions documents it was handed', asyn
   assert.equal(h.events.filter(e => e.type === 'web-tools:sessions-refreshed').length, 1);
 });
 
+// The view's own listeners, over a document of its own, counting its re-reads.
+function stateListener() {
+  let make = null;
+  const document = new EventTarget(), shown = new EventTarget();
+  document.addEventListener('alpine:init', () => {}, { once: true });
+  const win = { addEventListener: shown.addEventListener.bind(shown), removeEventListener: shown.removeEventListener.bind(shown) };
+  // own way: a bare document and Alpine, since the case reads the listeners the view adds
+  new Function('window', 'document', 'Alpine', viewSrc)(win, document, { data: (name, f) => { if (name === 'stateView') make = f; } });
+  document.dispatchEvent(new Event('alpine:init'));
+  const view = make();
+  let loads = 0;
+  Object.assign(view, { $el: {}, $nextTick() {}, load: async () => { loads++; }, loadRouteReads: async () => {}, aim: () => {} });
+  view.init();
+  loads = 0;
+  return { view, send: (type, detail) => { document.dispatchEvent(new CustomEvent('web-tools:' + type, { detail })); return loads; } };
+}
+
 test('the view listens for it, and cleans the listener up', () => {
-  assert.match(viewSrc, /document\.addEventListener\('web-tools:cache-checked', this\._checked\)/);
-  assert.match(viewSrc, /document\.removeEventListener\('web-tools:cache-checked', this\._checked\)/);
+  const { view, send } = stateListener();
+  view.rows = [{ key: 'configs', checkedKey: 'k', checkedAgo: '' }];
+  view.checkedAgo = (k) => 'just now by ' + k;
   // The cheap pass reads localStorage only. Calling load() on every kick would
   // put three five-call reads on every visit to the view.
-  assert.match(viewSrc, /if \(e\.detail\?\.settled\) \{ this\.load\(\); return; \}/);
-  assert.match(viewSrc, /checkedAgo: this\.checkedAgo\(r\.checkedKey\)/);
+  assert.equal(send('cache-checked', { key: 'configs' }), 0);
+  assert.equal(view.rows[0].checkedAgo, 'just now by k');
+  assert.equal(send('cache-checked', { settled: true }), 1, 'the settled pass reads everything once');
+  view.destroy();
+  assert.equal(send('cache-checked', { settled: true }), 1, 'nothing is heard after the view goes');
 });
 
 test('the manual events are still separate, since they mean something else', () => {
   // `*-refreshed` says a crawl the USER forced has finished and the panes it
   // feeds should re-read. Folding the arrival kicks into it would put a full
   // estate reload behind every visit to this view.
-  for (const ev of ['configs-refreshed', 'activity-refreshed', 'sessions-refreshed'])
-    assert.ok(viewSrc.includes(ev), `${ev} should still be listened for`);
+  const { view, send } = stateListener();
+  ['configs-refreshed', 'activity-refreshed', 'sessions-refreshed'].forEach((ev, i) => assert.equal(send(ev), i + 1, ev));
+  view.destroy();
+  assert.equal(send('configs-refreshed'), 3);
 });
 
 // ── Saying it is checking, while it checks ─────────────────────────────────

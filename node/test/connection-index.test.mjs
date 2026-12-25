@@ -58,7 +58,7 @@ test('Subjects can share a source. Expansion takes one step, independent of refe
     ['home:gone.md','file:md','Gone'],
     ['find:s','find','Evidence'],
     ['home:user-calls/one.json','user-call','Choose']],
-    links:[[3,5,1,'find','direct'],[2,3,2,'Markdown link','direct'],[0,2,2,'thread manifest link','direct'],
+    links:[[2,3,2,'Markdown link','direct'],[3,5,1,'find','direct'],[0,2,2,'thread manifest link','direct'],
       [1,2,2,'thread manifest link','direct'],[0,4,2,'thread manifest link','missing'],[6,3,1,'decision','direct']],isolated:[]});
   const [a,b,c,d,e,f,g] = m.nodes;
   assert.equal(m.membership.get(c).length,2);

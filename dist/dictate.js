@@ -8482,9 +8482,8 @@ return (async () => {\n\
 \n\
   // The bytes. python/annotate/audit-payload.py writes the same file with\n\
   // Python's json.dumps(indent=1, ensure_ascii=False) plus a trailing newline,\n\
-  // and the two agree character for character; a test holds them there,\n\
-  // because a disagreement makes every real change arrive inside a whole-file\n\
-  // reformat.\n\
+  // and the two must agree character for character, or every real change\n\
+  // arrives inside a whole-file reformat. No test compares them.\n\
   const serialize = (so) => JSON.stringify(so, null, 1) + '\\n';\n\
 \n\
   // Where an edit may land. A commit is not a branch (the contents API's PUT\n\
@@ -17262,10 +17261,9 @@ window.copy.legacy = copyLegacy\n\
   // Caller attribution needs the callers to tag themselves, and since\n\
   // 2026-10-15 the work a page starts on its own does: it runs inside\n\
   // window.__job (gh-boot.js), and a row that job made carries its id (jobRows\n\
-  // below). What is still NOT possible is inferring a caller from nothing: the\n\
-  // scripts registry refused stack sniffing because gh-api.js runs loaded files\n\
-  // as anonymous Function bodies, where a stack names nobody, and a row no job\n\
-  // claims is reported by the view it went out under, not by a guessed owner.\n\
+  // below). gh-boot.js also names the file that asked, from the stack, which\n\
+  // works because gh-api.js gives each loaded file a sourceURL. A row with\n\
+  // neither is reported by the view it went out under, not by a guessed owner.\n\
   //\n\
   // The method column is the axis that does separate something real, and it\n\
   // separates the thing that matters most: a write from a read.\n\
