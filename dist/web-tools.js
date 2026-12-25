@@ -77657,7 +77657,7 @@ const STAGE_PARTS = {\n\
  \n\
 const PART_SEAT = (seat, key = '', again = '') => `<div class=\"contents\" x-html=\"partSeats.${seat} || ''\"></div>${key && `\n\
                 <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-stage-part-error>\n\
-                  <span x-text=\"'${STAGE_PARTS[key].what} did not load: ' + partErr.${key}\"></span>\n\
+                  <span x-text=\"partErr.${key} &amp;&amp; '${STAGE_PARTS[key].what} did not load: ' + partErr.${key}\"></span>\n\
                   <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`;\n\
 \n\
 document.addEventListener('alpine:init', function() {\n\
