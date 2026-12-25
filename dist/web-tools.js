@@ -49956,8 +49956,8 @@ function registerMapOverview() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"figuresErr\" class=\"text-base text-error font-mono\" x-text=\"figuresErr\"></div>\n\
-            <p x-show=\"diagramShotsErr\" class=\"text-sm text-error\" x-text=\"diagramShotsErr\"></p>\n\
             <div data-at=\"diagram-map-diagrams-tree\">${treeOpener('map-diagrams-tree', 'diagramsTreeHtml', 'diagramsTreeTap')}</div>\n\
+            <p x-show=\"diagramShotsErr\" class=\"text-sm text-error\" x-text=\"diagramShotsErr\"></p>\n\
             <template x-if=\"figuresReg\">\n\
               <div class=\"flex flex-col gap-6\" data-pattern=\"card-grid\" data-map-figures>\n\
                 <template x-for=\"g in diagramGroups\" :key=\"g.key\">\n\
