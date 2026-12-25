@@ -224,6 +224,12 @@ test('readAt and closedPath: a call address falls back to closed/ on a 404 only'
   assert.equal((await U.readAt(g, 'user-calls/a1-merge.json')).path, 'user-calls/a1-merge.json');
   await assert.rejects(U.readAt(g, 'user-calls/a1-nowhere.json'), (e) => e.status === 404);
   await assert.rejects(U.readAt(g, 'doc-releases/none.json'), (e) => e.status === 404);
+  const live = STORE + ':user-calls/a1-gone.json';
+  FILES[live] = 403; READS.length = 0;
+  try {
+    await assert.rejects(U.readAt(g, 'user-calls/a1-gone.json'), (e) => e.status === 403);
+    assert.deepEqual(READS, ['get ' + live]);
+  } finally { delete FILES[live]; }
 });
 
 test('a manual invitation preserves the live record, guards concurrent changes and produces a signed note request', async () => {

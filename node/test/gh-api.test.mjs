@@ -1,7 +1,8 @@
-// gh-api.test.mjs — unit tests for GH.recentFiles(): the batched-parallel
-// walk that feeds the app's sidebar Recent panel. gh-api.js is a plain ES
-// module whose window-only paths (console capture, jsDelivr bootstrap) are
-// guarded, so Node imports it directly; req() is stubbed with canned data.
+// The GitHub client, lib/gh-api.js: recentFiles, and the walk that feeds the
+// app's Recent panel; req and its retries, its minute memo and its ETags; file
+// and blob reads; and what a read that failed is called. gh-api.js is a plain
+// ES module whose window-only paths are guarded, so Node imports it directly.
+// No case reaches the network: req or fetch is replaced.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -480,16 +481,13 @@ test('a read pinned to a commit sha keeps no ETag; a status, PR, or branch-compa
 });
 
 test('writes invalidate only the written repo memo and written URL validator while keeping other ETags intact', async () => {
-  const { default: GH } = await import('../../lib/gh-api.js');
   GH.memoClear();
-  const savedFetch = globalThis.fetch;
   const calls = [];
-  globalThis.fetch = async (url, init = {}) => {
+  await withFetch(async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method || 'GET', inm: init.headers?.['If-None-Match'] || null });
     if (init.method === 'PUT') return new Response('{}', { status: 200 });
     return new Response(JSON.stringify({ url }), { status: 200, headers: { ETag: '"e-' + calls.length + '"' } });
-  };
-  try {
+  }, async () => {
     const a = new GH({ token: 'tok-1', repo: 'o/r1' });
     const b = new GH({ token: 'tok-1', repo: 'o/r2' });
     await a.req('contents/one.json?ref=main');
@@ -504,23 +502,18 @@ test('writes invalidate only the written repo memo and written URL validator whi
 
     await b.req('contents/two.json?ref=main', GH.FRESH);
     assert.equal(calls.at(-1).inm, '"e-2"', 'preserved ETag is sent as If-None-Match on subsequent fresh read');
-  } finally {
-    globalThis.fetch = savedFetch;
-    GH.memoClear();
-  }
+  });
+  GH.memoClear();
 });
 
 test('concurrent GH.FRESH calls with matching identity share one network request', async () => {
-  const { default: GH } = await import('../../lib/gh-api.js');
   GH.memoClear();
-  const savedFetch = globalThis.fetch;
   let hits = 0;
-  globalThis.fetch = async () => {
+  await withFetch(async () => {
     const n = ++hits;
     await new Promise((r) => setTimeout(r, 15));
     return new Response(JSON.stringify({ hits: n }), { status: 200 });
-  };
-  try {
+  }, async () => {
     const ghA = new GH({ token: 'tok-1', repo: 'o/r' });
     const ghB = new GH({ token: 'tok-2', repo: 'o/r' });
     const [r1, r2, r3] = await Promise.all([
@@ -534,17 +527,17 @@ test('concurrent GH.FRESH calls with matching identity share one network request
 
     await ghA.req('contents/a.json', GH.FRESH);
     assert.equal(hits, 3, 'a subsequent FRESH read after completion hits the network again');
-  } finally {
-    globalThis.fetch = savedFetch;
-    GH.memoClear();
-  }
+  });
+  GH.memoClear();
 });
 
 // A re-read window (GH.freshFor): every read in it is a FRESH one, past the
 // shared minute memo and with no-store, unless the caller named a cache of
 // its own; after it, reads share the memo again. The Map's declared re-read
 // opens one (inquiry refresh-shortcut-k8qopw).
-test('GH.freshFor makes the reads inside its window fresh, and only those', async () => {
+test('GH.freshFor makes the reads inside its window fresh, and only those', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  t.after(() => { GH._freshUntil = 0; });
   GH._memo.clear();
   const gh = new GH({ repo: 'o/fresh' });
   const caches = [];
@@ -555,7 +548,7 @@ test('GH.freshFor makes the reads inside its window fresh, and only those', asyn
     GH.freshFor(1000);
     await gh.req('contents/a.json');
     await gh.req('contents/a.json', { cache: 'reload' });
-    GH._freshUntil = 0;
+    t.mock.timers.tick(1001);
     await gh.req('contents/a.json');
   });
   assert.deepEqual(caches, ['', 'no-store', 'reload'], 'fresh inside the window, the caller\'s own option kept, and the memo after it');
