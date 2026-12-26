@@ -7414,17 +7414,17 @@
    "path": "lib/kits/told.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 94,
-   "bytes": 8015,
+   "lines": 103,
+   "bytes": 9056,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 6981,
-     "gz": 2560
+     "raw": 7696,
+     "gz": 2776
     },
     "lib": {
-     "raw": 6981,
-     "gz": 2560
+     "raw": 7696,
+     "gz": 2776
     }
    }
   },

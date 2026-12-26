@@ -92343,9 +92343,13 @@
 "html() opts: at, the id of the stage to show; data, the repository and ref",
 "that hold the cases, as owner/repo@ref.",
 "",
-"A stage is { id, title, icon, model, api?, file, text, slots: { name: {",
-"label, icon } }, limits: [{ icon, label, value, unit? }], also?: [{ when,",
-"text }], cases?, trial? }, and `⟦name⟧` in a text marks a slot. The writer is",
+"A stage is { id, title, icon, model, routes?: [{ route, model, when, used?,",
+"said? }], file, text, slots: { name: { label, icon } }, limits: [{ icon,",
+"label, value, unit?, route? }], also?: [{ when, text }], cases?, trial? }, and",
+"`⟦name⟧` in a text marks a slot. `routes` are the ways to a model, `api` or",
+"`worker`, with what picks each; the one the published answers record is",
+"`used`, and `said` counts them. A limit with a `route` holds on that route",
+"alone, and is drawn faint where another is in use. The writer is",
 "web-tools-private:programs/background/gemini_told.py. `cases` is the path of",
 "an inspection/1 payload, `trial` the model that answered them when they are a",
 "trial, drawn by pages/inspection.html in a frame, beside",
@@ -92359,6 +92363,8 @@
 "The words as they are, Markdown marks included; a heading line is bold.",
 "A line broken only to keep the script narrow runs on here."
 ],[],[]],
+
+["comment","One line to a route, the one in use first and strong.",[],[]],
 
 ["comment",[
 "The page that draws the cases, from this page's own site, on the same ref",
