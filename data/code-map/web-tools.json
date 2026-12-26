@@ -1750,17 +1750,17 @@
    "path": "lib/alpineComponents/map-glossary.js",
    "layer": "component",
    "family": "alpineComponents/map-glossary",
-   "lines": 171,
-   "bytes": 11540,
+   "lines": 172,
+   "bytes": 11602,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 10982,
-     "gz": 3552
+     "raw": 11047,
+     "gz": 3560
     },
     "lib": {
-     "raw": 10982,
-     "gz": 3552
+     "raw": 11047,
+     "gz": 3560
     }
    },
    "reads": [
@@ -2128,17 +2128,17 @@
    "path": "lib/alpineComponents/map-tests.js",
    "layer": "component",
    "family": "alpineComponents/map-tests",
-   "lines": 1320,
-   "bytes": 96701,
+   "lines": 1321,
+   "bytes": 97010,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 91695,
-     "gz": 21417
+     "raw": 92007,
+     "gz": 21502
     },
     "lib": {
-     "raw": 91695,
-     "gz": 21417
+     "raw": 92007,
+     "gz": 21502
     }
    },
    "reads": [
@@ -5371,16 +5371,16 @@
    "layer": "kit",
    "family": "kits/map-*",
    "lines": 694,
-   "bytes": 48191,
+   "bytes": 48200,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 32539,
-     "gz": 10076
+     "raw": 32548,
+     "gz": 10083
     },
     "lib": {
-     "raw": 32539,
-     "gz": 10076
+     "raw": 32548,
+     "gz": 10083
     }
    },
    "reads": [
