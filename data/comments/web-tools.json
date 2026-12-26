@@ -155976,6 +155976,8 @@
 "question: not what the shell received, but what the frame did."
 ],[],[]],
 
+["comment","The shell gives the frame the keyboard 300 ms after its load.",[],[]],
+
 ["comment",[
 "?w= lays the frame out at a set width inside a scrollable shell, which is",
 "the one arrangement here where the frame is not already the whole viewport."
@@ -175141,7 +175143,11 @@
 ["comment",[
 "Again once the document is in, since swapping src or srcdoc lands focus",
 "back on the top document. Twice rather than once because the element is",
-"focusable before its content arrives and the two moments are different."
+"focusable before its content arrives and the two moments are different.",
+"A moment after the load, not at it: focus given in the same instant can leave",
+"the browser sending keys nowhere, with the frame said to have the focus, until a",
+"click. In Chromium that was 17 of 600 openings of a payload page at the load,",
+"and none of 600 from 100 ms on."
 ],[],[]],
 
 ["comment",[
