@@ -3057,8 +3057,8 @@
    "path": "lib/gh-api.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 957,
-   "bytes": 49088,
+   "lines": 977,
+   "bytes": 50110,
    "tests": 53
   },
   {
@@ -3067,7 +3067,7 @@
    "family": "loader",
    "lines": 309,
    "bytes": 15130,
-   "tests": 12,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 9848,

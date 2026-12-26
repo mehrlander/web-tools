@@ -39606,6 +39606,14 @@
 ],[],[]],
 
 ["comment",[
+"A library file GitHub's API refused, because the hour's calls are spent or",
+"too many came at once. raw.githubusercontent.com is not under those limits,",
+"though a branch's file there can be five minutes old. Where it cannot help,",
+"the file is asked for again as any read is, and gh-auth.js then says on the",
+"page what was refused."
+],[],[]],
+
+["comment",[
 "The half of load() that runs the text, apart so that a pre-build can hold",
 "a file back until something it registers is asked for (lib/build.js,",
 "`defer`)."
@@ -39866,6 +39874,11 @@
 "`run: true` says the caller will run the text rather than show it. Here it",
 "changes nothing; under a pre-build it is what lets the build answer from",
 "its own copy, which carries no comments (lib/build.js, `bare`)."
+],[],[]],
+
+["comment",[
+"A read made to run a file has another way to it (_refused), so gh-auth.js",
+"does not take the page over a first refusal."
 ],[],[]],
 
 ["comment",[
@@ -133582,7 +133595,11 @@
 "opens one (inquiry refresh-shortcut-k8qopw)."
 ],[],[]],
 
-["comment","Found, absent or unread: what the shared reads make of each answer.",[],[]]
+["comment","Found, absent or unread: what the shared reads make of each answer.",[],[]],
+
+["comment","── A library file the API refuses ──────────────────────────────────────────",[],[]],
+
+["comment","What load() asked, in order: 'api quiet', 'api', or the raw address.",[],[]]
 ]],
 ["node/test/gh-auth.test.mjs",[
 ["header",[
