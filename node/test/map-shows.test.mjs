@@ -506,7 +506,7 @@ test('Skills stand under their subjects, and a source, a subject or a word leave
   await m.reads('4 skills ... Web [moth] [zebra] 2 ... Device [ant] 1 ... Session [default] 1 ... Web 2 moth zebra');
   assert.match(m.about(), /^Created or adapted here, one folder each under skills\//);
   m.type('stripes');
-  await m.reads('1 of 4 skill ... Web 1 zebra');
+  await m.reads('1 of 4 skills ... Web 1 zebra');
   await m.done();
 });
 
