@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, mount } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, mount, until } from './bootstrap.mjs';
 
 async function mountFab() {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/web-tools/app/' });
@@ -53,12 +53,9 @@ test('a launcher removed between its idle work and that work\'s last step does n
   const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   const put = () => mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   const run = () => { for (const fn of idle.splice(0)) fn(); };
-  const stays = await put();
-  run(); await tick(3);
-  assert.equal(stays.data._classesPrimed, true, 'one that stays primes its classes');
-  const goes = await put();
+  const goes = await put(), stays = await put();
   run();
   Alpine.destroyTree(goes.el);
-  await tick(3);
+  await until(() => stays.data._classesPrimed, 'the one that stays to prime its classes');
   assert.equal(goes.data._classesPrimed, false);
 });
