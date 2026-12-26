@@ -20,9 +20,13 @@ files['k/box.js'] = () => { window.Box = {
   members: (shared) => ({ note: 'from the file', shared, get double() { return this.n * 2; }, async say(...a) { this.said = a; return 'said'; }, async tap(e) { this.tapped = e; return 'tapped'; }, pat() { return 'patted'; }, leave() {} }),
   seats: () => ({ box: '<p data-box x-init="hit(\'box \' + n)" x-text="note + \' \' + double"></p>' }) }; };
 files['k/lid.js'] = () => { window.Lid = { members: () => ({ lid: 'on' }) }; };
+files['k/left.js'] = () => { window.Left = { members: () => ({ left() { return 'left of ' + this.right(); } }) }; };
+files['k/right.js'] = () => { window.Right = { members: () => ({ right: () => 'right' }) }; };
 const TABLE = {
   box: { path: 'k/box.js', ns: 'Box', what: 'The box', doors: ['say'], taps: ['tap', 'pat'], rests: ['leave'], ahead: ['k/later.js'] },
   lid: { path: 'k/lid.js', ns: 'Lid', what: 'The lid', needs: ['box'], doors: ['shut'] },
+  left: { path: 'k/left.js', ns: 'Left', what: 'The left', needs: ['right'], doors: ['left'] },
+  right: { path: 'k/right.js', ns: 'Right', what: 'The right', needs: ['left'] },
 };
 // One component, with a line that reads the part's `note` from the start.
 let own;
@@ -77,6 +81,15 @@ test('a call and a tap open their part first, and the tap keeps what it was', as
   const { v: left } = await view(), dropped = left.tap(event);
   left.leave();
   assert.deepEqual([await dropped, left.tapped], [undefined, null]);
+});
+
+test('two parts that need each other open together, and one whose file has run joins without a wait', async () => {
+  const { v } = await view();
+  assert.equal(v.joinPart('left'), false, 'its file has not run');
+  assert.equal(await v.left(), 'left of right');
+  assert.deepEqual([{ ...v.partIn }, asked.toSorted()], [{ left: true, right: true }, ['k/left.js', 'k/right.js']]);
+  const { v: next } = await view();
+  assert.deepEqual([next.joinPart('right'), next.left(), asked], [true, 'left of right', []]);
 });
 
 test('a file asked for ahead that does not load is left for the part to say', async () => {

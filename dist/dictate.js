@@ -14152,8 +14152,7 @@ window.viewParts = (own, where, table, shared, { load, failed, joined } = {}) =>
     const [mine, ...up] = await Promise.all(reach(key).map(k => once(files, k, bring)))\n\
     if (mine && up.includes(false)) throw new Error('a part it needs did not load')\n\
     if (!mine || !own.joinPart(key)) { asks.delete(key); return false }\n\
-    await null   // Alpine drew the part in the microtask its joining queued\n\
-    return true\n\
+    return true   // drawn before a caller hears it: joining queued Alpine's drawing first\n\
   }\n\
   own.partIn = {}\n\
   own.partSeats = {}\n\
