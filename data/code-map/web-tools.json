@@ -681,7 +681,7 @@
    "family": "pages:prebuild",
    "lines": 372,
    "bytes": 21935,
-   "tests": 14,
+   "tests": 15,
    "boot": "prebuild"
   },
   {
@@ -3567,17 +3567,17 @@
    "path": "lib/kits/connection-index.js",
    "layer": "kit",
    "family": "alpineComponents/connections-map",
-   "lines": 251,
-   "bytes": 14081,
+   "lines": 254,
+   "bytes": 14294,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 13177,
-     "gz": 4513
+     "raw": 13334,
+     "gz": 4575
     },
     "lib": {
-     "raw": 13177,
-     "gz": 4513
+     "raw": 13334,
+     "gz": 4575
     }
    }
   },
@@ -9445,8 +9445,8 @@
    "path": "python/connected-web.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 541,
-   "bytes": 31407,
+   "lines": 564,
+   "bytes": 32724,
    "tests": 1,
    "invocation": "imported"
   },

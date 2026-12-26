@@ -47723,6 +47723,8 @@
 "or the charter that declares it."
 ],[],[]],
 
+["comment","The index assigns chat: keys to Claude conversation links.",[],[]],
+
 ["comment",[
 "A folder README describes the unlinked files under it. Nobody wrote that",
 "reference, so it stays out of the links, their counts and the graph."
@@ -178376,9 +178378,16 @@
 
 ["comment","an image embeds; it is not a link",[],[]],
 
+["comment",[
+"Thread authors name chats. A turn label describes only",
+"that reference, not every topic of the session."
+],[],[]],
+
 ["comment","\"id#3,4,5\" names three clauses of one inquiry.",[],[]],
 
 ["comment","The note's text is each edge's clause, so the label names the note instead.",[],[]],
+
+["comment","A catalog entry can name an existing node. It adds no membership.",[],[]],
 
 ["docstring","The files of the five indexed classes that no edge has at either end.",[],[]],
 
