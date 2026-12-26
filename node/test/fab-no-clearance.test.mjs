@@ -6,12 +6,16 @@
 // layout for the sake of the FAB."
 //
 // The test reads every .js and .html file under lib/, app/ and pages/ and
-// fails on three signs of such room:
+// fails on four signs of such room:
 //   1. a padding, margin or scroll-margin class or style computed from --fab-bottom;
 //   2. a constant or function named for the launcher's room (FAB_ROOM, fabRoom);
 //   3. a comment line that names the launcher (FAB, launcher, floater,
 //      floating panel button) and, on the same line, padding, margin or a
-//      gutter, or a spacing class (pb-20, pr-16, mr-16 and the like).
+//      gutter, or a spacing class (pb-20, pr-16, mr-16 and the like);
+//   4. a comment that names the launcher, with 40px or more of padding or margin
+//      on the right or bottom, as a class or a style, in one of the two lines
+//      of code after it. The launcher is 56px wide and stands at the lower
+//      right, so a smaller space, or one on another side, is not room for it.
 // Room that says nothing of what it is for, such as a bare pb-24, is not seen.
 // Setting --fab-bottom itself moves the launcher, not the page, and passes.
 
@@ -38,24 +42,55 @@ const RULE_FROM_FAB = /\b(?:scroll-?)?(?:padding|margin)[\w-]*['"]?\s*[:=][^;}]*
 const ROOM_NAME = /\b(?:FAB_ROOM|fabRoom|LAUNCHER_ROOM|launcherRoom)\b/;
 const NAMES_LAUNCHER = /\b(?:FAB|fab|launcher|floater|floating (?:panel )?button)\b/i;
 const NAMES_ROOM = /\b(?:padding|margin|gutter)\b|\b(?:p|m)[trblxyse]-(?:\d+|\[[^\]]+\])/;
+const REACH = 2, ROOM = 40;
+const px = (n, unit) => Math.abs(n) * (unit === 'px' ? 1 : unit ? 16 : 4);
+// The widest right or bottom padding or margin a line of code sets, in px.
+const room = line => Math.max(0,
+  ...[...line.matchAll(/(?<![\w-])(?:scroll-)?[pm][rbe]-(?:(\d+(?:\.\d+)?)(?![\w.])|\[(\d*\.?\d+)(px|rem)\])/g)].map(m => px(m[1] ?? m[2], m[3])),
+  ...[...line.matchAll(/(?:padding|margin)-?(?:right|bottom|inline-?end|block-?end)['"]?\s*[:=](?!=)([^;}]*)/gi)]
+    .flatMap(m => [...m[1].matchAll(/(?<![\w.-])(\d*\.?\d+)(px|rem)/g)].map(n => px(n[1], n[2]))));
+
+// The hits of one file's text, each `<line> <what>`.
+function scan(text) {
+  const hits = [];
+  let inHtmlComment = false, inComment = false, named = '', left = 0;
+  text.split('\n').forEach((line, i) => {
+    const said = why => hits.push(`${i + 1} ${why}: ${line.trim().slice(0, 120)}`);
+    if (SPACING_FROM_FAB.test(line) || RULE_FROM_FAB.test(line)) said('spacing from --fab-bottom');
+    if (ROOM_NAME.test(line)) said("a name for the launcher's room");
+    const opens = line.includes('<!--'), closes = line.includes('-->');
+    const whole = inHtmlComment || opens || /^\s*(?:\/\/|\/?\*)/.test(line);
+    if (opens && !closes) inHtmlComment = true;
+    if (closes) inHtmlComment = false;
+    if ((whole || /\/\/ /.test(line)) && NAMES_LAUNCHER.test(line) && NAMES_ROOM.test(line)) said('a comment pairs the launcher with room');
+    if (whole) {
+      if (!inComment) named = '';
+      if (NAMES_LAUNCHER.test(line)) named = line.trim();
+      left = named ? REACH : 0;
+    } else if (line.trim() && left) {
+      left--;
+      if (room(line) >= ROOM) said(`room under a comment that names the launcher ("${named.slice(0, 80)}")`);
+    }
+    inComment = whole;
+  });
+  return hits;
+}
+
+test('room under a comment that names the launcher is seen, and other spacing is not', () => {
+  const seen = text => scan(text).length;
+  assert.equal(seen("// On a phone the panel ends above the launcher.\nconst size = () => {\n  el.style.marginBottom = wide ? '' : '3.5rem';"), 1, 'a style, one line on');
+  assert.equal(seen("// Parts can be scrolled clear of the app's launcher.\nel.innerHTML = `<div class=\"flex ${high ? 'pb-14 ' : ''}\">`;"), 1, 'a class');
+  assert.equal(seen('<!-- On a phone, clear of the FAB,\n     where the owner answers. -->\n<div class="py-2 pr-20 pl-4">'), 1, 'a comment of two lines');
+  assert.equal(seen('<!-- Over the FAB, under the peek. -->\n<div class="fixed z-[82] p-4 py-10 pl-14 pr-2">'), 0, 'small, or on another side');
+  assert.equal(seen('// The launcher mounts here.\na();\nb();\nel.innerHTML = `<p class="pb-14">`;'), 0, 'past the reach');
+});
 
 test('no page names or computes padding, margin or a gutter it keeps for the launcher (owner, 2026-12-07)', () => {
   const hits = [];
   for (const d of DIRS) {
     for (const f of files(path.join(ROOT, d))) {
       const rel = path.relative(ROOT, f);
-      let inHtmlComment = false;
-      fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
-        const at = rel + ':' + (i + 1);
-        if (SPACING_FROM_FAB.test(line) || RULE_FROM_FAB.test(line)) hits.push(at + ' spacing from --fab-bottom: ' + line.trim().slice(0, 120));
-        if (ROOM_NAME.test(line)) hits.push(at + ' a name for the launcher\'s room: ' + line.trim().slice(0, 120));
-        const opens = line.includes('<!--'), closes = line.includes('-->');
-        const comment = inHtmlComment || opens || /^\s*(?:\/\/|\/?\*)/.test(line) || /\/\/ /.test(line);
-        if (opens && !closes) inHtmlComment = true;
-        if (closes) inHtmlComment = false;
-        if (comment && NAMES_LAUNCHER.test(line) && NAMES_ROOM.test(line))
-          hits.push(at + ' a comment pairs the launcher with room: ' + line.trim().slice(0, 120));
-      });
+      for (const hit of scan(fs.readFileSync(f, 'utf8'))) hits.push(rel + ':' + hit);
     }
   }
   assert.deepEqual(hits, [], 'Room kept for the launcher. The owner\'s rule (2026-12-07): the launcher may cover a page; the reader drags it. Remove the room:\n' + hits.join('\n'));
