@@ -67,6 +67,18 @@ test('a document\'s address holds its walkthrough before the shell\'s files are 
   await shown;
 });
 
+test('a read refused after the document is up leaves it there, and one before it does not', async () => {
+  const h = harness();
+  let keeps = () => false;
+  h.win.ghAuth = { onFail: (fn) => { keeps = fn; } };
+  const shown = h.showFile('other/repo:readme.md');
+  assert.equal(keeps(), false, 'the document itself still asks for a token');
+  await shown;
+  assert.equal(keeps(), true);
+  h.clearDataView();
+  assert.equal(keeps(), false, 'nor does the next document inherit it');
+});
+
 test('an inline envelope item remains local and pasted links stay distinct from HTML gz links', async () => {
   const h = harness({ name: 'inline.md', spec: null });
   await h.showData('# Local');

@@ -33,7 +33,7 @@ const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29"><g
 const OWN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="4.5 4.5 23 23"><path fill="#2563eb" d="M5 5 H27 V27 Z"/></svg>';
 
 const { window } = makeWindow();
-const reads = [], refused = new Set();   // a path in `refused` answers 502
+const reads = [], loud = [], refused = new Set();   // a path in `refused` answers 502
 const files = {
   'me/a:.web-tools.json': JSON.stringify({ icon: 'ph-house', mark: 'icon.svg', tone: 'orange' }),
   'me/a:icon.svg': INK,
@@ -46,7 +46,8 @@ const files = {
 };
 window.GH = class {
   constructor(conf = {}) { this.repo = conf.repo; this.conf = conf; }
-  async get(p) {
+  async get(p, o) {
+    if (!o?.quiet) loud.push(p);
     reads.push(this.repo + ':' + p + ('ref' in this.conf ? '@' + this.conf.ref : ''));
     if (refused.has(p)) throw Object.assign(new Error('502'), { status: 502 });
     const t = files[this.repo + ':' + p];
@@ -225,4 +226,9 @@ test('a manifest or a file that could not be read is noted, stands for a minute,
   refused.clear();
   assert.ok((await M.of('me/late')).svg.ink);
   assert.equal(reads.filter(r => r === 'me/late:.web-tools.json').length, 2, 'the manifest that was read is kept');
+});
+
+test('no mark is read in a way that hands the page to the token form when it is refused', () => {
+  assert.ok(reads.some((r) => r.includes('.web-tools.json')) && reads.some((r) => r.includes('.svg')));
+  assert.deepEqual(loud, []);
 });

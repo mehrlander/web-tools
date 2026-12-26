@@ -18064,7 +18064,8 @@ window.copy.text = (text) => {\n\
         // No ref named means the page's selection decides (refs=, ?use= for\n\
         // the hub), and main where it names none, so a preview link can pin\n\
         // the branch that changes a mark.\n\
-        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path));\n\
+        // Quiet: a mark refused for want of a token is not worth the page (gh-auth.js).\n\
+        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }).get(path, { quiet: true }));\n\
         return file && make(file.text);\n\
       });\n\
     } catch (e) { missed++; window.__note?.(e, { where: 'kits/repo-mark.js', why }); return null; }\n\
