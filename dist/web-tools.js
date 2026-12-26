@@ -7120,13 +7120,14 @@ document.addEventListener('alpine:init', () => {\n\
         <div x-show=\"mode==='connections' && !selected\" class=\"flex flex-wrap items-center gap-2 mb-2\">\n\
           <label class=\"flex gap-2 items-center text-sm\">\n\
             <span>View by</span>\n\
-            <select class=\"select select-sm select-bordered w-32\" aria-label=\"View by\" :value=\"lens\" @change=\"changeLens($event.target.value)\">\n\
-              <option value=\"program\">Program</option><option value=\"items\">Most linked</option><option value=\"subject\">Subject</option>\n\
-              <option value=\"type\">Type</option><option value=\"project\">Project</option><option value=\"repo\">Repository</option><option value=\"role\">Role</option>\n\
+            <select class=\"select select-sm select-bordered w-36\" aria-label=\"View by\" :value=\"lens\" @change=\"changeLens($event.target.value)\">\n\
+              <option value=\"program\">Program</option><option value=\"items\">Most linked</option><option value=\"subject\">Home threads</option>\n\
+              <option value=\"type\">Type</option><option value=\"project\">Project</option><option value=\"repo\">Repository</option>\n\
+              <template x-if=\"lens==='role'\"><option value=\"role\" selected>Role (legacy)</option></template>\n\
             </select>\n\
           </label>\n\
-          <select aria-label=\"Choose a subject\" class=\"select select-sm select-bordered min-w-0 flex-1 max-w-sm\" @change=\"lens==='subject' ? compare($event.target.value) : chooseSubject($event.target.value)\">\n\
-            <option value=\"\" :selected=\"!subjectKey && !term\">All subjects</option>\n\
+          <select aria-label=\"Choose a Home thread\" class=\"select select-sm select-bordered min-w-0 flex-1 max-w-sm\" @change=\"lens==='subject' ? compare($event.target.value) : chooseSubject($event.target.value)\">\n\
+            <option value=\"\" :selected=\"!subjectKey && !term\">All Home threads</option>\n\
             <template x-if=\"term\"><option value=\"match\" selected x-text=\"term\"></option></template>\n\
             <template x-for=\"t in subjects\" :key=\"t.key\"><option :value=\"t.key\" :selected=\"subjectKey===t.key\" x-text=\"t.name\"></option></template>\n\
           </select>\n\
@@ -7139,7 +7140,7 @@ document.addEventListener('alpine:init', () => {\n\
           <div class=\"flex flex-wrap gap-2 items-center\">\n\
             <strong class=\"text-base break-words min-w-0\" x-text=\"scopeName\"></strong>\n\
             <a class=\"link link-primary\" x-show=\"threadUrl\" :href=\"threadUrl\">Open thread</a>\n\
-            <button class=\"btn btn-ghost btn-xs ml-auto\" type=\"button\" @click=\"chooseSubject('')\">Clear subject</button>\n\
+            <button class=\"btn btn-ghost btn-xs ml-auto\" type=\"button\" @click=\"chooseSubject('')\" x-text=\"term ? 'Clear search' : 'Clear thread'\"></button>\n\
           </div>\n\
           <p class=\"mt-1 break-words\" x-show=\"summary\" x-text=\"summary\"></p>\n\
           <div class=\"flex flex-wrap gap-x-4 gap-y-1 items-center mt-1\">\n\
@@ -7154,7 +7155,7 @@ document.addEventListener('alpine:init', () => {\n\
                 <span x-text=\"o.name\"></span><span x-text=\"number(o.count)\"></span>\n\
               </button>\n\
             </template>\n\
-            <p x-show=\"!options.length\" class=\"text-base-content/70\" x-text=\"lens==='project' ? 'No matching project paths. Try grouping by role.' : 'No items in this grouping.'\"></p>\n\
+            <p x-show=\"!options.length\" class=\"text-base-content/70\" x-text=\"lens==='project' ? 'No matching project paths. Try grouping by repository.' : 'No items in this grouping.'\"></p>\n\
           </div>\n\
         </div>\n\
         <div class=\"flex flex-wrap gap-2 items-center mb-3 min-w-0\" data-slot=\"frame:toolbar\">\n\
@@ -7187,7 +7188,7 @@ document.addEventListener('alpine:init', () => {\n\
             <p class=\"text-sm mt-1\" x-text=\"selected?.type\"></p>\n\
             <template x-for=\"t in memberships\" :key=\"t.key\"><button type=\"button\" class=\"btn btn-xs mt-1 mr-1\" @click=\"chooseSubject(t.key)\" x-text=\"t.name\"></button></template>\n\
           </div>\n\
-          <a x-show=\"address\" :href=\"address\" class=\"btn btn-sm btn-outline shrink-0\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-up-right\"></i></a>\n\
+          <a x-show=\"address\" :href=\"address\" rel=\"noreferrer\" class=\"btn btn-sm btn-outline shrink-0\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-up-right\"></i></a>\n\
         </div>\n\
         <template x-if=\"showOverlaps\">\n\
           <section data-at=\"subject-overlap\" class=\"grid gap-4 min-w-0 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]\">\n\
@@ -7196,10 +7197,10 @@ document.addEventListener('alpine:init', () => {\n\
                 <h2 class=\"font-semibold text-base\" x-text=\"networkTotals\"></h2>\n\
                 <button x-show=\"subjectKey || groupName\" type=\"button\" class=\"btn btn-xs btn-ghost text-primary\" @click=\"compare()\">Show all</button>\n\
               </div>\n\
-              <p class=\"text-sm text-base-content/70 mb-2\">Thicker lines mean more shared items. Choose a subject to highlight its connections, or a line to see the shared items.</p>\n\
+              <p class=\"text-sm text-base-content/70 mb-2\">Each dot is a reading list in Home. Choose a thread to see its connections or a line to see what two threads share.</p>\n\
               <button type=\"button\" x-show=\"firstSubject && !secondSubject\" class=\"btn btn-sm btn-soft btn-primary w-full mb-2 @4xl:hidden\"\n\
                       @click=\"$el.closest('section').querySelector('[data-overlap-results]').scrollIntoView({block:'center'})\"\n\
-                      x-text=\"'See related subjects ('+pairCount+') and shared items ('+itemCount+')'\"></button>\n\
+                      x-text=\"'See related threads ('+pairCount+') and shared items ('+itemCount+')'\"></button>\n\
               <div class=\"relative rounded-xl bg-base-200/30 border border-base-300 px-1 text-sm\" data-pattern=\"figure\" data-diagram=\"map-subject-overlap\">\n\
                 <div class=\"relative\" :style=\"{height:networkHeight+'px'}\">\n\
                   <div class=\"absolute inset-y-0 left-[31%] right-[31%] text-primary\" x-html=\"networkSvg\" aria-hidden=\"true\"\n\
@@ -7219,17 +7220,17 @@ document.addEventListener('alpine:init', () => {\n\
                   </template>\n\
                 </div>\n\
               </div>\n\
-              <p class=\"mt-2 text-xs text-base-content/70\">Each subject includes its thread page and the distinct items the thread links to. A shared item can connect several pairs. A gray dot with no lines has no overlap.</p>\n\
+              <p class=\"mt-2 text-xs text-base-content/70\">Thicker lines mean more shared items. Each list includes its own thread page and counts each linked item once.</p>\n\
             </div>\n\
             <div class=\"min-w-0 scroll-mt-4\" :class=\"secondSubject && 'order-first @4xl:order-last'\" data-overlap-results>\n\
               <div x-show=\"firstSubject\" class=\"pb-2 mb-2 border-b border-base-300\">\n\
                 <button type=\"button\" class=\"btn btn-xs btn-ghost mb-1\" @click=\"compare(secondSubject ? subjectKey : '')\">\n\
-                  <i aria-hidden=\"true\" class=\"ph ph-arrow-left\"></i><span x-text=\"secondSubject ? 'Related subjects' : 'All subjects'\"></span>\n\
+                  <i aria-hidden=\"true\" class=\"ph ph-arrow-left\"></i><span x-text=\"secondSubject ? 'Related threads' : 'All Home threads'\"></span>\n\
                 </button>\n\
                 <h3 class=\"text-lg font-semibold leading-tight break-words\" x-text=\"pairTitle\"></h3>\n\
                 <div class=\"flex flex-wrap gap-2 mt-2\">\n\
-                  <button type=\"button\" class=\"btn btn-xs\" @click=\"chooseSubject(subjectKey)\" x-text=\"secondSubject ? 'Explore first subject' : 'Explore subject'\"></button>\n\
-                  <button type=\"button\" class=\"btn btn-xs\" x-show=\"secondSubject\" @click=\"chooseSubject(groupName)\">Explore second subject</button>\n\
+                  <button type=\"button\" class=\"btn btn-xs\" @click=\"chooseSubject(subjectKey)\" x-text=\"secondSubject ? 'Explore first thread' : 'Explore thread'\"></button>\n\
+                  <button type=\"button\" class=\"btn btn-xs\" x-show=\"secondSubject\" @click=\"chooseSubject(groupName)\">Explore second thread</button>\n\
                   <button type=\"button\" class=\"btn btn-xs\" x-show=\"secondSubject\" @click=\"openLinks()\">View source links</button>\n\
                 </div>\n\
               </div>\n\
@@ -7283,7 +7284,7 @@ document.addEventListener('alpine:init', () => {\n\
                 <template x-for=\"t in memberships\" :key=\"t.key\"><button type=\"button\" class=\"btn btn-xs h-auto py-1\" @click=\"chooseSubject(t.key)\"><i aria-hidden=\"true\" class=\"ph\" :class=\"icon('Threads')\"></i><span x-text=\"t.name\"></span></button></template>\n\
               </div>\n\
               <div class=\"flex flex-wrap gap-2 mt-3\">\n\
-                <a x-show=\"address\" :href=\"address\" class=\"btn btn-sm btn-primary\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-square-out\"></i></a>\n\
+                <a x-show=\"address\" :href=\"address\" rel=\"noreferrer\" class=\"btn btn-sm btn-primary\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-square-out\"></i></a>\n\
                 <button type=\"button\" @click=\"openLinks()\" class=\"btn btn-sm\" x-text=\"'All '+number(selected.count)+' references'\"></button>\n\
               </div>\n\
               <p class=\"flex flex-wrap items-center gap-x-3 text-sm mt-3 pt-3 border-t border-base-300\"><strong class=\"font-semibold\" x-text=\"number(selected.linked)+(selected.linked===1 ? ' linked item' : ' linked items')\"></strong>\n\
@@ -7611,7 +7612,7 @@ document.addEventListener('alpine:init', () => {\n\
         this.firstSubject = a?.name || '';\n\
         this.secondSubject = b?.name || '';\n\
         this.pairTitle = b ? this.firstSubject+' × '+b.name : this.firstSubject;\n\
-        this.networkTotals = number(subjects.size)+' subjects · '+number(pairs.length)+' pairs · '+number(shared.length)+' shared items';\n\
+        this.networkTotals = number(subjects.size)+' threads · '+number(pairs.length)+' pairs · '+number(shared.length)+' shared items';\n\
         const match = p => !q || p.a.text.includes(q) || p.b.text.includes(q) || p.items.some(i => i.node.text.includes(q));\n\
         const options = invalid ? [] : (a ? a.pairs : pairs).filter(match);\n\
         const items = invalid ? [] : (b ? pair?.items || [] : a ? a.items : shared).filter(i => i.text.includes(q));\n\
@@ -7663,8 +7664,8 @@ document.addEventListener('alpine:init', () => {\n\
       get expanded() { return this.ctx.nearby === '1'; },\n\
       get hint() {\n\
         if (this.mode !== 'connections') return 'Search references, paths and reasons';\n\
-        if (this.selected) return 'Filter linked items';\n\
-        if (this.lens === 'subject') return 'Search subjects or shared items';\n\
+        if (this.selected) return 'Filter linked items and descriptions';\n\
+        if (this.lens === 'subject') return 'Search threads or shared items';\n\
         return 'Find a record or file';\n\
       },\n\
       get place() { return JSON.stringify([this.mode,this.lens,this.subjectKey,this.term,this.expanded,this.groupName]); },\n\
@@ -7786,7 +7787,7 @@ document.addEventListener('alpine:init', () => {\n\
         if (id !== scopeId) {\n\
           scope = index.scope(this.subjectKey,this.term,this.expanded);\n\
           scopeId = id;\n\
-          this.scopeName = scope.missing ? 'Subject unavailable' : scope.thread?.name || this.term;\n\
+          this.scopeName = scope.missing ? 'Home thread unavailable' : scope.thread?.name || this.term;\n\
           this.summary = scope.thread?.summary || '';\n\
           this.threadUrl = scope.thread ? window.ConnectionIndex.url(scope.thread.key,scope.thread.kind) : '';\n\
           this.scopeDetail = number(scope.direct) + (scope.thread ? ' items including the thread' : ' name or address matches') +\n\
@@ -7883,18 +7884,25 @@ document.addEventListener('alpine:init', () => {\n\
         this.itemTypes = Object.entries(types).map(([name,count]) => ({name,count})).sort((a,b) => b.count-a.count);\n\
  \n\
         const other = this.itemType === 'Other';\n\
-        const kept = near.filter(r => r.node.text.includes(q) && (!this.itemType || (other ? !COLUMNS.includes(r.node.type) : r.node.type===this.itemType)));\n\
+        const kept = near.filter(r => !this.itemType || (other ? !COLUMNS.includes(r.node.type) : r.node.type===this.itemType));\n\
         this.pages = this.page = 0;\n\
-        const side = (id,label,rows) => {\n\
+        const side = (id,label,direction) => {\n\
+          const reason = r => {\n\
+            const labels = r.reasons?.[direction] || [];\n\
+\n\
+            return this.plain((q && labels.find(s => this.plain(s).toLowerCase().includes(q))) || labels[0] || '');\n\
+          };\n\
+          const rows = kept.filter(r => r[direction] && (r.node.text.includes(q) || reason(r).toLowerCase().includes(q)));\n\
           const shown = this.more[id] ? rows : rows.slice(0,12), name = called(shown.map(r => r.node));\n\
           return {id,label,total:rows.length,rows:shown.map(r => {\n\
 \n\
-            const link = index.edges.find(e => e.resolution!=='missing' && e.why && (id==='in' ? e.a===r.node && e.b===focus : e.a===focus && e.b===r.node));\n\
+            const why = reason(r), title = name(r.node);\n\
             const program = records?.get(r.node.key)?.program;\n\
-            return {node:r.node,title:name(r.node),both:r.incoming && r.outgoing,program:program ? this.programOf(program) : null,why:!link ? '' : id==='in' ? '“'+this.plain(link.why)+'”' : this.plain(link.why)};\n\
+            return {node:r.node,title,both:r.incoming && r.outgoing,program:program ? this.programOf(program) : null,\n\
+              why:!why || why===title || why===r.node.key ? '' : id==='in' ? '“'+why+'”' : why};\n\
           })};\n\
         };\n\
-        this.sides = [side('in','Links here',kept.filter(r => r.incoming)),side('out','It links to',kept.filter(r => r.outgoing))];\n\
+        this.sides = [side('in','Links here','incoming'),side('out','It links to','outgoing')];\n\
       },\n\
       plain(text) { return window.InquiryRecords?.plain ? window.InquiryRecords.plain(text) : text; },\n\
 \n\
@@ -95388,7 +95396,7 @@ return (async () => {\n\
       const words = (term || '').split('|').map(normalize).filter(Boolean);\n\
       const matched = new Map();\n\
       if (thread) {\n\
-        for (const n of manifests.get(subject)) matched.set(n, n === thread ? 'Subject thread' : 'Listed in the thread');\n\
+        for (const n of manifests.get(subject)) matched.set(n, n === thread ? 'Home thread' : 'Listed in the thread');\n\
       } else if (words.length) {\n\
         for (const n of ranked) {\n\
           const hit = words.find(w => n.terms.includes(w));\n\
@@ -95454,6 +95462,15 @@ return (async () => {\n\
   function url(key, kind) {\n\
     const site = 'https://mehrlander.github.io/web-tools/';\n\
     const enc = encodeURIComponent;\n\
+\n\
+\n\
+    if (kind === 'external') {\n\
+      if (key.length >= 120 || !/^https:\\/\\/[^/\\\\\\s]/i.test(key) || /[\\s\\\\\\x00-\\x1f\\x7f]/.test(key)) return '';\n\
+      try {\n\
+        const u = new URL(key);\n\
+        return u.protocol === 'https:' && !u.username && !u.password ? u.href : '';\n\
+      } catch { return ''; }\n\
+    }\n\
     const file = key.match(/^([\\w.-]+):(.+)$/);\n\
     if (kind === 'inquiry' && file) return site + 'app/?view=inquiries&item=' + enc(file[2].split('/').pop().replace(/\\.md$/, ''));\n\
     if (kind === 'user-call' && file) return site + 'pages/user-call.html#src=mehrlander/' + file[1] + ':' + window.GH.path(file[2]);\n\
@@ -95515,7 +95532,9 @@ return (async () => {\n\
         const other = e.a === n ? e.b : e.a;\n\
         if (!seen.has(other)) seen.set(other, { node: other, incoming: 0, outgoing: 0, first: e });\n\
         const row = seen.get(other);\n\
-        row[e.a === n ? 'outgoing' : 'incoming']++;\n\
+        const direction = e.a === n ? 'outgoing' : 'incoming';\n\
+        row[direction]++;\n\
+        if (e.why) ((row.reasons ||= {})[direction] ||= []).push(e.why);\n\
       }\n\
       if (n.folder && !seen.has(n.folder)) seen.set(n.folder, { node: n.folder, incoming: 1, outgoing: 0,\n\
         first: { a: n.folder, b: n, tier: 4, field: 'folder README', resolution: 'direct', why: '' } });\n\

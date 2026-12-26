@@ -189,9 +189,7 @@ test('View by counts the references between two groups, and a group picked is th
   await choose('project', 'Project');
   assert.deepEqual(grid(), [['den', '1'], ['lab', '1']]);
   assert.deepEqual(m.list(), ['den/README.md', 'lab/README.md'], 'two of one name each have their folder');
-  await choose('role', 'Role');
-  const knowledge = m.root.querySelector('[data-group="Knowledge"]').closest('th');
-  assert.deepEqual([...knowledge.querySelectorAll('[data-title-tip]')].map((i) => i.dataset.titleTip), ['Markdown', 'Threads'], 'what a role holds, most first');
+  assert.equal(m.root.querySelector('option[value="role"]'), null, 'no inferred roles in the menu');
   m.set('View by', 'items');
   await m.tap('Sessions 1');
   await until(() => m.list().join() === 'Session cc5a0f', 'the one session, by the end of its id');
@@ -205,6 +203,33 @@ test('View by counts the references between two groups, and a group picked is th
   await m.tap('Back');
   await m.tap('All');
   assert.equal(window.__app.mapCtx.bucket, '');
+  m.done();
+});
+
+test('Saved Role links retain the chosen group until the reader changes views', async () => {
+  const m = await connections({ctx:{groupby:'role', bucket:'Knowledge'}});
+  await m.shows(/in Knowledge/);
+  const select = m.root.querySelector('[aria-label="View by"]');
+  assert.equal(select.value, 'role');
+  const knowledge = m.root.querySelector('[data-group="Knowledge"]').closest('th');
+  assert.deepEqual([...knowledge.querySelectorAll('[data-title-tip]')].map((i) => i.dataset.titleTip), ['Markdown', 'Threads']);
+  m.set('View by','subject');
+  await m.shows(/3 threads/);
+  assert.equal(select.value, 'subject');
+  assert.equal(select.querySelector('[value="role"]'), null);
+  assert.equal(words(select.querySelector('[value="subject"]')), 'Home threads');
+  assert.equal(window.__app.mapCtx.bucket, '');
+  m.done();
+});
+
+test('An item can be filtered by the description on its own source link', async () => {
+  const files = {[INDEX]:{...SNAPSHOT, links:[...LINKS,link(alpha,beta,'Markdown link','the cost estimate')]}};
+  const m = await connections({ctx:{focus:alpha},files});
+  m.search('cost estimate');
+  await until(() => m.all('[data-side="out"] [data-neighbor]').length === 1, 'one matching source');
+  assert.deepEqual(m.list(), ['Beta question']);
+  assert.match(words(m.all('[data-side="out"] [data-neighbor]')[0]),/the cost estimate/);
+  assert.equal(m.all('[data-side="in"] [data-neighbor]').length, 0, 'the incoming link has a different description');
   m.done();
 });
 
@@ -228,7 +253,7 @@ test('Subjects show what they share: a subject, a line and an item each open the
   const node = (k) => m.root.querySelector(`[data-subject-node="${k}"]`);
   const pairs = () => m.all('[data-overlap-pair]').map(words);
   await until(() => pairs().length === 2, 'the pairs');
-  await m.shows(/3 subjects · 2 pairs · 3 shared items/);
+  await m.shows(/3 threads · 2 pairs · 3 shared items/);
   const bars = () => m.all('[data-overlap-pair] [style*="width"]').map((b) => b.style.width);
   assert.deepEqual(bars(), ['100%', '50%'], 'a bar as long as what the pair shares');
   assert.match(pairs()[0], /2$/); assert.match(pairs()[0], /Tools/); assert.match(pairs()[0], /Other/);
@@ -270,7 +295,7 @@ test('Subjects show what they share: a subject, a line and an item each open the
   await until(() => m.root.querySelector('[data-at="connection-links"]'), 'the links');
   await m.shows(/^4 thread links for shared items, including repeated citations$/m);
   window.__app.mapTab = 'connections';
-  await m.tap('Related subjects');
+  await m.tap('Related threads');
   await until(() => pairs().length === 2, 'back to the one subject');
   toThird().dispatchEvent(new window.Event('click', { bubbles: true }));
   await until(() => items().join() === 'a.js', 'the line tapped from one of its ends');
@@ -282,23 +307,23 @@ test('Subjects show what they share: a subject, a line and an item each open the
   await until(() => m.root.querySelector('[data-subject-card]'), 'its subject');
   await m.shows(/^Third$/m);
 
-  assert.deepEqual([...m.root.querySelector('[aria-label="Choose a subject"]').options].map(words).slice(-3), ['Other', 'Third', 'Tools'], 'the subjects by name');
-  m.set('Choose a subject', tools);
+  assert.deepEqual([...m.root.querySelector('[aria-label="Choose a Home thread"]').options].map(words).slice(-3), ['Other', 'Third', 'Tools'], 'the subjects by name');
+  m.set('Choose a Home thread', tools);
   await m.shows(/^What the tools do$/m); await m.shows(/^5 items including the thread$/m);
   assert.match(m.root.querySelector('[data-subject-card] a').href, /file=chron%2Fthreads%2Ftools\.md$/);
   m.root.querySelector('.checkbox').dispatchEvent(new window.Event('change'));
   await m.shows(/^5 items including the thread · 4 one step away$/m);
   await m.shows(/^Linked from README\.md$|^Linked from a\.js$/m, 'why each is there');
-  m.set('View by', 'role');
+  m.set('View by', 'type');
   // Its list stands under the screen, so the pick brings it up.
   const list = m.root.querySelector('[data-results]');
   list.getBoundingClientRect = () => ({ top: 5000 });
   shown.length = 0;
-  await m.tap('Knowledge 5');
-  await until(() => window.__app.mapCtx.bucket === 'Knowledge', 'the group in the card');
+  await m.tap('Threads 3');
+  await until(() => window.__app.mapCtx.bucket === 'Threads', 'the group in the card');
   await until(() => shown.includes(list), 'its list');
   delete list.getBoundingClientRect;
-  await m.tap('Clear subject');
+  await m.tap('Clear thread');
   await until(() => !visible(m.root.querySelector('[data-subject-card]')), 'no subject');
   m.search('readme');
   await m.tap('Map matches');

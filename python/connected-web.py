@@ -299,7 +299,13 @@ class Estate:
                             if tgt[1] == 'session' and m[2].strip():
                                 reason, clause = 'context', m[2].strip()
                         elif skind == 'task': field, reason = 'task body link', 'context'
-                        else: field, reason = 'Markdown link', 'context'
+                        else:
+                            field, reason = 'Markdown link', 'context'
+                            # The author's words describe the link from this page.
+                            # A different page may cite the same item for another reason.
+                            label = m[2].strip()
+                            if label and label not in (m[3], tgt[0], posixpath.basename(tgt[0])):
+                                clause = label
                         self.edge(field, src, skind, tgt, reason, clause)
 
     def user_calls(self):
