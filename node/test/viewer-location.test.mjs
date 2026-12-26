@@ -29,6 +29,7 @@ const lookups = [], realOf = window.RepoMark.of;
 window.RepoMark.of = (repo) => { lookups.push(repo); return realOf(repo); };
 const show = (id, file, origin) => Object.assign(Alpine.$data(window.document.getElementById(id)), { file, content: '# T\n', mode: 'raw', origin });
 const row = (id = 'asks') => window.document.querySelector('#' + id + ' [data-viewer-location]');
+const address = () => row().querySelector('[data-viewer-address]');
 const mark = (id = 'asks') => row(id).querySelector('[data-viewer-repo-mark]');
 
 test('the line draws the repository mark and folder while metadata retains the branch and commit', async () => {
@@ -37,16 +38,16 @@ test('the line draws the repository mark and folder while metadata retains the b
   assert.equal(mark().getAttribute('role'), 'img');
   assert.equal(mark().getAttribute('aria-label'), 'mehrlander/budget-drs');
   assert.equal(mark().getAttribute('data-title-tip'), 'mehrlander/budget-drs');
-  assert.equal(row().lastElementChild.textContent, 'app/reversions');
+  assert.equal(address().lastElementChild.textContent, 'app/reversions');
   assert.equal(d.locationLine, 'app/reversions');
   assert.equal(d.fullAddress, 'mehrlander/budget-drs@codex/fund-reversions@d9706d517712:app/reversions/README.md');
-  assert.equal(row().getAttribute('data-title-tip'), d.fullAddress);
+  assert.equal(address().getAttribute('data-title-tip'), d.fullAddress);
   assert.equal(d.fileContext.branch, 'codex/fund-reversions');
   assert.equal(d.fileContext.ref, 'd9706d517712');
   d.origin = { repo: 'mehrlander/budget-drs', ref: 'main' };
   assert.equal(d.locationLine, 'app/reversions', 'changing the version preserves the visible location');
   assert.equal(d.fullAddress, 'mehrlander/budget-drs@main:app/reversions/README.md');
-  await until(() => row().getAttribute('data-title-tip') === d.fullAddress, 'the updated full-address tooltip');
+  await until(() => address().getAttribute('data-title-tip') === d.fullAddress, 'the updated full-address tooltip');
   assert.equal(lookups.filter((repo) => repo === 'mehrlander/budget-drs').length, 1, 'a ref change reuses the repository mark');
 });
 
@@ -56,7 +57,7 @@ test('a root file keeps its repository identity when no mark resolves', async ()
   await until(() => row().style.display !== 'none', 'the row shown');
   assert.equal(mark().getAttribute('aria-label'), 'mehrlander/home');
   assert.equal(d.locationLine, '');
-  assert.equal(row().lastElementChild.textContent, '');
+  assert.equal(address().lastElementChild.textContent, '');
   assert.equal(d.fullAddress, 'mehrlander/home@main:README.md');
 });
 
@@ -81,7 +82,7 @@ test('a missing mark kit keeps the repository name and folder visible', async ()
   window.RepoMark = undefined;
   try {
     const d = show('asks', 'docs/a.md', { repo: 'other/without-kit', ref: 'main' });
-    await until(() => mark().textContent.trim() === 'without-kit' && row().lastElementChild.textContent === 'docs', 'the fallback without the mark kit');
+    await until(() => mark().textContent.trim() === 'without-kit' && address().lastElementChild.textContent === 'docs', 'the fallback without the mark kit');
     assert.equal(d.repoMarkHtml, '');
     assert.equal(mark().getAttribute('aria-label'), 'other/without-kit');
     assert.equal(lookups.length, before);
@@ -111,4 +112,15 @@ test('the line is the header row\'s last child, under the name and the buttons',
   const row = window.document.querySelector('#asks [data-sd-chrome]');
   assert.equal(row.lastElementChild.getAttribute('data-viewer-location'), '');
   assert.match(row.className, /flex-wrap/);
+});
+
+test('the figures and the Map link share the line, and a local file keeps its figures by the name', async () => {
+  const d = show('asks', 'docs/a.xlsx', { repo: 'mehrlander/home', ref: 'main' });
+  d.meta = '1 query · 48 KB';
+  const shown = () => [...window.document.querySelectorAll('#asks [x-text="stats"]')].filter(e => e.style.display !== 'none').map(e => !!e.closest('[data-viewer-location]'));
+  await until(() => shown().join() === 'true', 'the figures on the location line only');
+  assert.equal(row().querySelector('[data-map-link]').style.display, 'none', 'no Map link from a host that names none');
+  d.origin = { local: true };
+  await until(() => shown().includes(false), 'the figures beside a local file\'s name');
+  d.meta = '';
 });
