@@ -175095,7 +175095,11 @@
 "that can be read says so. For a sealed one this window's own focus says it:",
 "lost to the frame at the reveal, back when the new document replaces the old,",
 "and lost again when the reader clicks in. A click that comes quickly after the",
-"new document leaves it lost throughout."
+"new document leaves it lost throughout.",
+"",
+"That focus event can come just after the load it belongs to. The frame then",
+"seemed to have the keyboard at load and was passed over, so it is given it when",
+"the event comes. Only within a second, since a later one is the reader's own."
 ],[],[]],
 
 ["comment",[
