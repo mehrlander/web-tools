@@ -52,11 +52,14 @@ async function okScripts(logPath) {
 console.log(`[1/3] building dist/${baseName}.js`);
 run('node', ['node/build/build.mjs', pagePath]);
 
+// One start time for both: a page that shows a clock would differ when a minute
+// passes between the pictures.
+const NOW = ['--now', '2026-01-02T03:04:00Z'];
 console.log(`[2/3] rendering live`);
-run('node', ['node/render/screenshot.mjs', pagePath]);
+run('node', ['node/render/screenshot.mjs', pagePath, ...NOW]);
 
 console.log(`[3/3] rendering via build`);
-run('node', ['node/render/screenshot.mjs', pagePath, '--build']);
+run('node', ['node/render/screenshot.mjs', pagePath, '--build', ...NOW]);
 
 const livePng = path.join(repoRoot, 'node/.preview', `${baseName}.png`);
 const builtPng = path.join(repoRoot, 'node/.preview', `${baseName}.build.png`);

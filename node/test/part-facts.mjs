@@ -1,17 +1,20 @@
 // What the files of a component split in parts define and read, for the checks that
-// hold them together (fab-kits.test.mjs, stage-parts.test.mjs,
-// program-parts.test.mjs).
+// hold them together (fab-kits.test.mjs and the *-parts.test.mjs of the views).
 //
 // holdParts(test, …) is those checks for a component that opens its parts with
 // window.viewParts: no line limit applies, and
 //   - the table and the files name the same parts, and each door, tap and rest is a
-//     method of its part;
+//     method of its part. The launcher's `opens` are doors too, and one of them may
+//     have a stand-in of its own in fab.js;
 //   - a library the component loads for one of them is that part's: `loads` are the
 //     files the component may load itself, and `theirs` is what only a part may call,
 //     such as the deck.
 //   - no name is defined twice, and a name one file reads or sets is there when it
 //     does: its own, the component's, that of a part it needs, or a door, a tap or a rest.
 //     `uncalled` are members nothing but a test calls, so no part is opened for them.
+// It answers what it read, for a check of the component's own: `core` and `parts` (facts),
+// `owner` (a part's member -> the part), `stubs` (the doors, taps and rests) and `reach`
+// (a part and those it needs).
 //
 // facts(file, find) reads one file: `defs` its members, by kind, `sets` and `reads`
 // the names it writes and reads through `this` or in its markup (a read is `soft`
@@ -101,12 +104,16 @@ export function holdParts(test, { component, table, kits, loads = [], theirs = /
   const core = facts(component, ownObject, uncalled);
   const parts = Object.fromEntries(Object.entries(table).map(([key, p]) => [key, facts(partFile(key), partObject(p.ns), uncalled)]));
   const owner = new Map(Object.entries(parts).flatMap(([key, f]) => [...f.defs.keys()].map(n => [n, key])));
-  const offered = (p) => [...p.doors || [], ...p.taps || [], ...p.rests || []], stubs = new Set(Object.values(table).flatMap(offered));
-  const reach = (key) => [key, ...(table[key]?.needs || []).flatMap(reach)];
+  const opens = Object.values(table).flatMap(p => Object.keys(p.opens || {}));
+  const offered = (p) => [...p.doors || [], ...p.taps || [], ...Object.keys(p.opens || {}), ...p.rests || []], stubs = new Set(Object.values(table).flatMap(offered));
+  const reach = (key, out = []) => { if (!out.includes(key)) { out.push(key); for (const k of table[key].needs || []) reach(k, out); } return out; };
 
   test('the table and the files name the same parts, and each door, tap and rest is a method of its part', () => {
     assert.deepEqual(Object.keys(parts).map(partFile).sort(), kits.sort());
-    for (const [key, p] of Object.entries(table)) for (const n of offered(p)) assert.equal(parts[key].defs.get(n), 'method', `${key} offers ${n}`);
+    for (const [key, p] of Object.entries(table)) {
+      for (const n of offered(p)) assert.equal(parts[key].defs.get(n), 'method', `${key} offers ${n}`);
+      for (const n of p.needs || []) assert.ok(table[n], `${key} needs ${n}, which is no part`);
+    }
   });
 
   test(`an overlay, and a library loaded for one, is a part's and not ${file}'s`, () => {
@@ -120,7 +127,7 @@ export function holdParts(test, { component, table, kits, loads = [], theirs = /
     const seen = new Map(), bad = [];
     for (const [at, f] of [[file, core], ...Object.entries(parts)]) {
       bad.push(...f.twice.map(n => `${n} twice in ${at}`));
-      for (const n of f.defs.keys()) { if (seen.has(n)) bad.push(`${n} in ${seen.get(n)} and ${at}`); seen.set(n, at); }
+      for (const n of f.defs.keys()) { if (seen.has(n) && !(seen.get(n) === file && opens.includes(n))) bad.push(`${n} in ${seen.get(n)} and ${at}`); seen.set(n, at); }
     }
     assert.deepEqual(bad, []);
   });
@@ -133,4 +140,5 @@ export function holdParts(test, { component, table, kits, loads = [], theirs = /
     for (const n of f.sets) if (strays(n)) bad.push(`${n}, set, of ${owner.get(n)}`);
     assert.deepEqual(bad, [], `give the reader the part in \`needs\`, make the name a door, a tap or a rest, or keep it in ${file}`);
   });
+  return { core, parts, owner, stubs, reach };
 }

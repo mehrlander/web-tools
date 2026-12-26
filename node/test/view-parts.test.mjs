@@ -20,9 +20,13 @@ files['k/box.js'] = () => { window.Box = {
   members: (shared) => ({ note: 'from the file', shared, get double() { return this.n * 2; }, async say(...a) { this.said = a; return 'said'; }, async tap(e) { this.tapped = e; return 'tapped'; }, pat() { return 'patted'; }, leave() {} }),
   seats: () => ({ box: '<p data-box x-init="hit(\'box \' + n)" x-text="note + \' \' + double"></p>' }) }; };
 files['k/lid.js'] = () => { window.Lid = { members: () => ({ lid: 'on' }) }; };
+files['k/left.js'] = () => { window.Left = { members: () => ({ left() { return 'left of ' + this.right(); } }) }; };
+files['k/right.js'] = () => { window.Right = { members: () => ({ right: () => 'right' }) }; };
 const TABLE = {
   box: { path: 'k/box.js', ns: 'Box', what: 'The box', doors: ['say'], taps: ['tap', 'pat'], rests: ['leave'], ahead: ['k/later.js'] },
   lid: { path: 'k/lid.js', ns: 'Lid', what: 'The lid', needs: ['box'], doors: ['shut'] },
+  left: { path: 'k/left.js', ns: 'Left', what: 'The left', needs: ['right'], doors: ['left'] },
+  right: { path: 'k/right.js', ns: 'Right', what: 'The right', needs: ['left'] },
 };
 // One component, with a line that reads the part's `note` from the start.
 let own;
@@ -48,19 +52,17 @@ test('a part opens once: what read a name it adds draws again, and its place is 
   assert.deepEqual(inits, ['box 2'], 'its markup started once, and a value it read there draws nothing again');
 });
 
-test('a place draws once however often it is asked, and one gone by then is left alone', async () => {
-  const { v, el } = await view();
-  const place = () => el.appendChild(window.document.createElement('div'));
-  const html = '<i x-init="hit(\'drawn\')"></i>', here = place(), gone = place();
+test('a place draws once, after itself, however often it is asked, and one gone by the time its part is in draws nothing', async () => {
+  const { v, el, at } = await view();
+  const here = el.appendChild(window.document.createElement('template')), html = '<i x-init="hit(\'drawn \' + n)"></i>';
+  v.drawPart(here, ''); assert.deepEqual(inits, [], 'nothing to draw yet');
   v.drawPart(here, html); v.drawPart(here, html);
-  v.drawPart(gone, html); gone.remove();
-  // Places draw in the order they ask, so once a later one is drawn the earlier have had their turn.
-  const later = async (what) => { v.drawPart(place(), `<i x-init="hit('${what}')"></i>`); await until(() => inits.includes(what), what); };
-  await later('second');
-  v.drawPart(here, html);
-  await later('third');
-  assert.deepEqual(inits, ['drawn', 'second', 'third']);
-  assert.deepEqual([here.children.length, gone.children.length], [1, 0]);
+  v.n = 3; await tick();   // read as it started
+  assert.deepEqual([inits, here.nextElementSibling?.tagName, here.childNodes.length], [['drawn 2'], 'I', 0]);
+  const open = v.openPart('box');
+  at('[data-part-seat]').remove();
+  assert.equal(await open, true);
+  assert.deepEqual([inits, at('[data-box]')], [['drawn 2'], null]);
 });
 
 test('a call and a tap open their part first, and the tap keeps what it was', async () => {
@@ -79,6 +81,15 @@ test('a call and a tap open their part first, and the tap keeps what it was', as
   const { v: left } = await view(), dropped = left.tap(event);
   left.leave();
   assert.deepEqual([await dropped, left.tapped], [undefined, null]);
+});
+
+test('two parts that need each other open together, and one whose file has run joins without a wait', async () => {
+  const { v } = await view();
+  assert.equal(v.joinPart('left'), false, 'its file has not run');
+  assert.equal(await v.left(), 'left of right');
+  assert.deepEqual([{ ...v.partIn }, asked.toSorted()], [{ left: true, right: true }, ['k/left.js', 'k/right.js']]);
+  const { v: next } = await view();
+  assert.deepEqual([next.joinPart('right'), next.left(), asked], [true, 'left of right', []]);
 });
 
 test('a file asked for ahead that does not load is left for the part to say', async () => {
