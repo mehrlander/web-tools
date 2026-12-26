@@ -1,3 +1,4 @@
+// test:browser: app/index.html
 // screenshot.mjs interaction scenario: the PROJECT VIEW's Docs pill — the
 // workspace's markdown surfaced from one recursive tree read, root files first,
 // then one group per folder, with the curated DOCS.md lead and the path filter.
@@ -70,7 +71,7 @@ export default async function (page) {
   await page.waitForFunction(
     () => document.body.innerText.includes('Budget WA: reading order')
        && document.body.innerText.includes('biennium-crosswalk')
-       && document.body.innerText.includes('10 files'),
+       && document.querySelector('[data-files-mode] [aria-pressed="true"]')?.innerText.replace(/\s+/g, ' ').trim() === 'Docs 10',
     { timeout: 20000 });
   await page.waitForTimeout(400);
 }
