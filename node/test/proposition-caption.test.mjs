@@ -79,7 +79,9 @@ test('the tags: policy, new and fix from the categories, bulk from the net words
 });
 
 test('a tool is one answer in the caption and in the app: a cut first, none for new or mostly added text, then by size', () => {
-  const W = new Function('window', readFileSync(new URL('../../lib/kits/word-counts.js', import.meta.url), 'utf8') + '; return window.WordCounts;')({});
+  const { window } = makeWindow();
+  runLib(window, 'lib/kits/word-counts.js');
+  const W = window.WordCounts;
   const w = (n, x) => Array.from({ length: n }, (_, i) => x + i).join(' ');
   const cases = [
     [[doc('a.md', [{ from: w(40, 'a'), to: w(20, 'b') }])], '🪓'],
