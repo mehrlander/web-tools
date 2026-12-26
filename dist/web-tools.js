@@ -33509,6 +33509,7 @@ function registerMapGlossary() {\n\
       glossTone(g){ return this.GLOSS_GENERAL_TONE[g] || 'bg-base-200'; },\n\
       glossRetired(t){ return t.senses.length > 0 && t.senses.every(s => s.status === 'retired'); },\n\
       glossSortValue(t){\n\
+        if (!t.stats || this.glossSort === 'term') return '';\n\
         const v = t.stats[this.glossSort];\n\
         return this.glossSort === 'importance' ? v.toFixed(1) : this.plural(v, this.glossSort === 'uses' ? 'use' : 'folder');\n\
       },\n\
@@ -42787,6 +42788,7 @@ function registerMapTests() {\n\
       spawn: 'run as a process, output asserted',\n\
       read: 'the file is read and asserted on',\n\
       pure: 'the function is called directly',\n\
+      new: 'measured once the file is on main',\n\
     };\n\
     const METHOD_ORDER = ['kit', 'alpine', 'spawn', 'read', 'pure'];\n\
     const RUNNER_HINT = {\n\
@@ -42824,12 +42826,12 @@ function registerMapTests() {\n\
       tabAbout() {\n\
         if (!this.testExplain) return this.testExplainErr ? { notes: [this.testExplainErr] } : undefined;\n\
         const t = this.testExplainTotals, changed = this.testExplainChanged?.size || 0;\n\
-        return { notes: [[`${t.attached} comparison explanations across ${t.files} files`,\n\
+        return { notes: [[`${this.plural(t.attached, 'comparison explanation')} across ${this.plural(t.files, 'file')}`,\n\
           this.testExplainAsOf && `read ${this.testExplainAsOf}`,\n\
-          changed && `${changed} explained files changed since`,\n\
+          changed && `${this.plural(changed, 'explained file')} changed since`,\n\
           !this.testExplainChanged && 'which files changed since was not read',\n\
-          `${t.unexplained} files not yet explained`,\n\
-          t.rows !== t.attached && `${t.rows - t.attached} rows name no registry file`].filter(Boolean).join(' · ')] };\n\
+          `${this.plural(t.unexplained, 'file')} not yet explained`,\n\
+          t.rows !== t.attached && `${this.plural(t.rows - t.attached, 'row names', 'rows name')} no registry file`].filter(Boolean).join(' · ')] };\n\
       },\n\
 \n\
       tabReads() {\n\
@@ -42949,11 +42951,11 @@ function registerMapTests() {\n\
                   <template x-for=\"t in (testTip?.kind === 'file' ? [testTip.file] : [])\" :key=\"t.path\">\n\
                     <div class=\"flex flex-col gap-3 min-w-0\">\n\
                       <div class=\"flex items-center gap-2\">\n\
-                        <i class=\"ph text-lg\" :class=\"t.test_count === null ? 'ph-browser' : 'ph-flask'\" aria-hidden=\"true\"></i>\n\
+                        <i class=\"ph text-lg\" :class=\"t.runner === 'suite' ? 'ph-flask' : 'ph-browser'\" aria-hidden=\"true\"></i>\n\
                         <span class=\"font-medium\" x-text=\"testCountLabel(t)\"></span>\n\
                         <span class=\"badge badge-sm badge-ghost gap-1.5\"><span class=\"size-2 rounded-full\" :class=\"kindDot(t.kind)\"></span><span x-text=\"t.kind\"></span></span>\n\
                       </div>\n\
-                      <p x-show=\"t.test_count === null\" class=\"text-base-content/75\">This browser check uses its own harness. A comparable test count is unavailable.</p>\n\
+                      <p x-show=\"t.runner !== 'suite'\" class=\"text-base-content/75\">This browser check uses its own harness. A comparable test count is unavailable.</p>\n\
                               <div x-show=\"t.test_names?.length\" class=\"mt-2 border-l border-base-300 pl-3\">\n\
                                 <h4 class=\"text-sm font-medium mb-1.5\">Test names</h4>\n\
                               <ul data-part=\"body\" data-test-names class=\"flex flex-col gap-1 list-none\">\n\
@@ -43086,11 +43088,11 @@ function registerMapTests() {\n\
                         <template x-if=\"!g.err\">\n\
                           <div class=\"flex flex-col gap-4\">\n\
                             <p class=\"text-sm text-base-content/75\"\n\
-                               x-text=\"checkingView(g).comparisons + ' comparisons under ' + checkingView(g).explained.length + ' files'\n\
-                                       + (!g.filesRead ? ' · its list of files was not read' : g.files.length ? ' · ' + g.files.length + ' files in its reading' : '')\n\
+                               x-text=\"plural(checkingView(g).comparisons, 'comparison') + ' under ' + plural(checkingView(g).explained.length, 'file')\n\
+                                       + (!g.filesRead ? ' · its list of files was not read' : g.files.length ? ' · ' + plural(g.files.length, 'file') + ' in its reading' : '')\n\
                                        + ' · unit: ' + (checkingView(g).units.join(', ') || 'unstated')\n\
                                        + (g.asOf ? ' · read ' + g.asOf : ' · read date undeclared')\n\
-                                       + (g.changed && g.changed.size ? ' · ' + g.changed.size + ' explained files changed since' : '')\"></p>\n\
+                                       + (g.changed && g.changed.size ? ' · ' + plural(g.changed.size, 'explained file') + ' changed since' : '')\"></p>\n\
                             <div class=\"flex flex-col gap-1\">\n\
                               <template x-for=\"f in checkingView(g).explained\" :key=\"f.path\">\n\
                                 <div class=\"px-2 py-1.5 rounded-lg hover:bg-base-200/60 group\">\n\
@@ -43122,9 +43124,9 @@ function registerMapTests() {\n\
                             </div>\n\
 \n\
                             <p class=\"text-sm text-base-content/75\" x-show=\"checkingView(g).unexplained.length\"\n\
-                               x-text=\"checkingView(g).unexplained.length + ' files in the reading have no comparison rows yet'\"></p>\n\
+                               x-text=\"plural(checkingView(g).unexplained.length, 'file in the reading has', 'files in the reading have') + ' no comparison rows yet'\"></p>\n\
                             <p class=\"text-sm text-base-content/75\" x-show=\"checkingView(g).noCheck.length\">\n\
-                              <span x-text=\"checkingView(g).noCheck.length + ' files stop nowhere, so there is nothing to compare: '\"></span>\n\
+                              <span x-text=\"plural(checkingView(g).noCheck.length, 'file stops', 'files stop') + ' nowhere, so there is nothing to compare: '\"></span>\n\
                               <span class=\"font-mono\" x-text=\"checkingView(g).noCheck.map(x => x.path.split('/').pop()).join(', ')\"></span>\n\
                             </p>\n\
                           </div>\n\
@@ -43651,7 +43653,7 @@ function registerMapTests() {\n\
 \n\
  \n\
  \n\
-          const tests = window.Csv.rows(rawAuthored).map(a => ({ test_count: '', method: '', runner: '', ...derived.get(a.path), ...a })).map(t => ({\n\
+          const tests = window.Csv.rows(rawAuthored).map(a => ({ test_count: '', method: 'new', runner: a.path.endsWith('.test.mjs') ? 'suite' : '', ...derived.get(a.path), ...a })).map(t => ({\n\
             ...t,\n\
  \n\
             test_count: t.test_count === '' ? null : +t.test_count,\n\
@@ -43833,7 +43835,7 @@ function registerMapTests() {\n\
         return {\n\
           files: rows.length,\n\
           test_count: rows.reduce((s, t) => s + (t.test_count || 0), 0),\n\
-          browser: rows.filter(t => t.test_count === null).length,\n\
+          browser: rows.filter(t => t.runner !== 'suite').length,\n\
         };\n\
       },\n\
 \n\
@@ -43872,7 +43874,7 @@ function registerMapTests() {\n\
         if (!rows.length) return '';\n\
         const esc = window.esc, runnerOf = DIMENSIONS.find(d => d.key === 'runner').of;\n\
         const cols = ['suite', 'browser'].filter(c => rows.some(t => runnerOf(t) === c));\n\
-        const methods = METHOD_ORDER.filter(m => rows.some(t => t.method === m));\n\
+        const methods = [...METHOD_ORDER, 'new'].filter(m => rows.some(t => t.method === m));\n\
         const cell = (m, c) => rows.filter(t => t.method === m && runnerOf(t) === c);\n\
         const max = Math.max(1, ...methods.flatMap(m => cols.map(c => cell(m, c).length)));\n\
         const scripts = new Set(rows.filter(t => runnerOf(t) === 'browser').map(t => t.runner)).size;\n\
@@ -43887,7 +43889,7 @@ function registerMapTests() {\n\
           if (!hit.length) return '<span></span>';\n\
           const seg = KIND_ORDER.map(k => { const n = hit.filter(t => t.kind === k).length;\n\
             return n ? `<span class=\"h-full ${tone(k)}${lit(k) ? '' : ' opacity-25'}\" style=\"width:${(n / max * 100).toFixed(2)}%\"></span>` : ''; }).join('');\n\
-          return `<button type=\"button\" data-node=\"${esc(m + '|' + c)}\" aria-pressed=\"${on}\" aria-label=\"${esc(hit.length + ' ' + m + ' files run by ' + c)}\"`\n\
+          return `<button type=\"button\" data-node=\"${esc(m + '|' + c)}\" aria-pressed=\"${on}\" aria-label=\"${esc(this.plural(hit.length, m + ' file') + ' run by ' + c)}\"`\n\
             + ` class=\"flex items-center gap-1.5 min-w-0 h-7 rounded px-1 cursor-pointer hover:bg-base-200${on ? ' ring-2 ring-[var(--color-primary)]' : ''}\">`\n\
             + `<span class=\"flex h-3 flex-1 min-w-0 gap-px\">${seg}</span><span class=\"text-sm tabular-nums text-base-content/70 w-7 text-right shrink-0\">${hit.length}</span></button>`; }).join('')).join('');\n\
         const key = KIND_ORDER.filter(k => rows.some(t => t.kind === k)).map(k =>\n\
@@ -43949,7 +43951,7 @@ function registerMapTests() {\n\
           if (!groups.has(t.method)) groups.set(t.method, []);\n\
           groups.get(t.method).push(t);\n\
         }\n\
-        return METHOD_ORDER.filter(m => groups.has(m))\n\
+        return [...METHOD_ORDER, 'new'].filter(m => groups.has(m))\n\
           .map(method => Object.freeze({ method, hint: METHOD_HINT[method] || '', tests: groups.get(method) }));\n\
       },\n\
 \n\
@@ -43964,7 +43966,7 @@ function registerMapTests() {\n\
           + `</div>`\n\
           + `<button type=\"button\" data-test-count=\"${path}\" data-test-tip-trigger aria-haspopup=\"dialog\" aria-controls=\"map-test-tip\" aria-expanded=\"false\" aria-label=\"${esc(this.testCountLabel(t) + ' in ' + this.testTitle(t) + ': view details')}\"`\n\
           + ` class=\"inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 min-h-8 max-sm:min-h-11 shrink-0 text-sm tabular-nums text-base-content/75 hover:bg-base-200 hover:text-primary aria-expanded:bg-primary/10 aria-expanded:text-primary\">`\n\
-          + `<i class=\"ph text-base ${t.test_count === null ? 'ph-browser' : 'ph-flask'}\" aria-hidden=\"true\"></i><span>${t.test_count === null ? '—' : t.test_count.toLocaleString()}</span></button>`\n\
+          + `<i class=\"ph text-base ${t.runner === 'suite' ? 'ph-flask' : 'ph-browser'}\" aria-hidden=\"true\"></i><span>${t.test_count === null ? '—' : t.test_count.toLocaleString()}</span></button>`\n\
           + `<p class=\"basis-full text-base text-base-content/75 break-words\" data-part=\"summary\">${esc(t.protects)}</p>`\n\
           + (t.runner !== 'suite' ? `<p class=\"basis-full text-sm text-base-content/75\" data-part=\"meta\"><code>${esc(t.runner)}</code></p>` : '') + `</div>`;\n\
       },\n\
@@ -139392,7 +139394,7 @@ window.FabTuck = {\n\
       + `<i class=\"${icon} text-lg self-center text-base-content/50\" aria-hidden=\"true\"></i>`\n\
       + `<span class=\"text-base font-medium text-base-content\" x-text=\"Number(${n} || 0).toLocaleString()\"></span>`\n\
       + (total ? `<span x-show=\"Number(${n} || 0) !== Number(${total} || 0)\" x-text=\"'of ' + Number(${total} || 0).toLocaleString()\"></span>` : '')\n\
-      + `<span${named ? '' : ' class=\"max-sm:sr-only\"'} x-text=\"Number(${n} || 0) === 1 ? '${one}' : '${many}'\"></span></span>`;\n\
+      + `<span${named ? '' : ' class=\"max-sm:sr-only\"'} x-text=\"Number(${total || n} || 0) === 1 ? '${one}' : '${many}'\"></span></span>`;\n\
   };\n\
 \n\
 \n\

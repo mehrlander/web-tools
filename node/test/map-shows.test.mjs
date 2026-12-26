@@ -367,13 +367,13 @@ test('Policies stand under their groups with what backs each, and a group recoun
   await m.button('Words');
   await m.reads('3 of 4 policies ... Every session 1 ... Check 0 ... Peeve 1 ... Document 0 ... None 1 ... Plain words h:plain ... Short words h:short ... Kept words h:kept');
   await m.button('None');
-  await m.reads('1 of 4 policy ... Short words h:short ... Say less.');
+  await m.reads('1 of 4 policies ... Short words h:short ... Say less.');
   await m.button('None');
   await m.reads('3 of 4 policies ... Short words ... /3');
   await m.button('All');
   await m.reads('4 policies ... Short words ... /4');
   m.type('h:edge');
-  await m.reads('1 of 4 policy ... Sharp tools');
+  await m.reads('1 of 4 policies ... Sharp tools');
   m.type('');
   await m.reads('4 policies ... /4');
   await m.tap('[data-row="kept"]');
@@ -563,7 +563,7 @@ test('Tools lists what each harness offers, the latest first, with where its dat
     [Built-in] [Read Bash here] Bash Runs a command [First called 2026-01-01 in session aaaa1111] ... [Changelog 1.0: A Claude Code changelog line announces the tool; dated by that release's npm publish.] 2025-03-01
     Codex 1 [Built-in] [Read shell here] shell Runs one there`);
   await m.button('Codex');
-  await m.reads('1 of 3 tool ... Codex 1 ... shell');
+  await m.reads('1 of 3 tools ... Codex 1 ... shell');
   await m.button('Codex');
   await m.button('Environment limits');
   await m.reads('2 limits ... big-output');
@@ -692,7 +692,7 @@ const testRows = (m, ...names) => m.rows(names.map((n) => `[Read node/test/${n}$
 test('Tests counts its files, and a filter or a tap on the chart leaves its rows', async () => {
   const m = await see('tests', TESTS), list = (...names) => testRows(m, ...names);
   await m.reads(`5 files [1,210 tests: about this count] 1,210 tests ... gate 2 [ ... behavior 3 files, by method and runner ... suite 4 npm test ... browser 1 1 npm script
-    ... kit [1 kit files run by suite] 1 ... read [2 read files run by suite] 2 [1 read files run by browser] 1 ... pure [1 pure files run by suite] 1
+    ... kit [1 kit file run by suite] 1 ... read [2 read files run by suite] 2 [1 read file run by browser] 1 ... pure [1 pure file run by suite] 1
     ... runner ... suite [4 files] files: 4 [1210 test declarations] tests: 1,210 ... browser [1 files] files: 1 tests: — ... method kit
     ... An elm runs. ... method read ... [1,200 tests in oak: view details] 1,200 An oak is counted. ... [Test count unavailable in view: view details] — A page is drawn. npm run view ... 1 smoke [3 tests in pine: view details] 3 A pine tree stands.`);
   await list('elm', 'oak', 'view', 'fig', 'pine');
@@ -712,6 +712,16 @@ test('Tests counts its files, and a filter or a tap on the chart leaves its rows
   await list('view');
   await m.tap('[data-node="read|browser"]');
   await list('elm', 'oak', 'view', 'fig', 'pine');
+  await m.done();
+});
+
+test('Tests lists a test file whose counts are not measured yet, as a suite file', async () => {
+  const added = 'node/test/yew.test.mjs|behavior|A yew is evergreen.', key = Object.keys(TESTS).find((k) => k.includes('tests-authored.csv'));
+  const m = await see('tests', { ...TESTS, [key]: TESTS[key] + table('path|kind|protects\n' + added).split('\n').slice(1).join('\n') });
+  await m.reads('6 files ... suite 5 npm test ... browser 1 1 npm script ... new [1 new file run by suite] 1 ... method new ... [Test count unavailable in yew: view details] — A yew is evergreen.');
+  await testRows(m, 'elm', 'oak', 'view', 'fig', 'pine', 'yew');
+  await m.tap('[data-test-metric="files"]');
+  await m.reads('6 files ... 5 Suite files 1 Browser checks', () => m.el.querySelector('[data-test-tip-panel]'));
   await m.done();
 });
 
@@ -757,7 +767,7 @@ tools/box.py|parity|same|One box|a|run|b|run|c|d|stop site`),
       '.github/workflows/grow.yml': 'name: Grow\non: push\njobs:\n  one:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Grow\n        run: npm run grow\n' }) }, { token: true });
   await m.reads(`In the estate home 3 comparisons under 2 files · 3 files in its reading · unit: stop site · read 2026-12-03
     ash.py tools a list every row the save 3 stop sites [2 comparisons for tools/ash.py: view details] 2 comparisons ... box.py tools not in this repo's reading ... 1 comparison
-    1 files in the reading have no comparison rows yet ... 1 files stop nowhere, so there is nothing to compare: fir.py
+    1 file in the reading has no comparison rows yet ... 1 file stops nowhere, so there is nothing to compare: fir.py
     How checks run ... Grow / one ... Grows it. ... Triggers: push npm run grow leaf.py : a leaf`);
   const link = (text) => m.all('a').find((a) => words(a) === text)?.href;
   assert.equal(link('Results on GitHub'), 'https://github.com/mehrlander/web-tools/actions/workflows/grow.yml');
@@ -999,7 +1009,7 @@ test('a bar is as long as what it counts against the longest, and split by what 
   const k = await see('kits', KITS);
   await k.reads(`On every page 1 On request 3 ... Pages [1 kit loaded on every page, Pages] [1 kit loaded on request, Pages] 2 ... Components [1 kit loaded on request, Components] 1 ... App shell ... 1 ... Other kits ... 1 Nothing`);
   await mark(k, 'map-kits-loaders', 'lib/alpineComponents/|rest');
-  await k.reads('1 of 4 kit ... Loaded by Components, on request');
+  await k.reads('1 of 4 kits ... Loaded by Components, on request');
   await mark(k, 'map-kits-loaders', 'lib/alpineComponents/|rest');
   await until(() => !/Loaded by Components, on request/.test(words(k.el)), 'the pick let go');
   await k.done();
@@ -1013,6 +1023,15 @@ snow|yes|||`), 'docs/glossary/stats.csv': 'term,uses,files,areas,marked,importan
   assert.deepEqual(g.all('[data-diagram="map-glossary-beside"] [role="group"] > div').map(words), ['kiln clay bowl', 'rain snow'], 'the terms of one group together');
   assert.match(await scrollsTo(() => mark(g, 'map-glossary-beside', 'clay')), /clay .*wet earth/);
   await g.done();
+});
+
+test('Glossary shows a term nobody has counted yet, last when terms stand by use', async () => {
+  const key = HUB + ':docs/glossary/stats.csv';
+  const m = await see('glossary', { ...GLOSS, [key]: GLOSS[key].replace(/^clay,.*\n/m, '') });
+  await m.reads('clay');
+  m.choose('select', 'uses');
+  await m.reads('kiln ... 12 uses ... bowl ... 2 uses ... clay');
+  await m.done();
 });
 
 test('Relations draws the group of the pick, counts two joins of one pair, and a box opens its registry', async (t) => {
