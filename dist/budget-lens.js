@@ -249,8 +249,10 @@ class GH {
   async _refused(path, e) {
     if (![401, 403, 429].includes(e.status)) throw e;
     if (e.status !== 401) {
-      const res = await fetch(this.rawUrl(path), { cache: 'no-store' }).catch(() => null);
-      if (res?.ok) return { text: await res.text() };
+      try {
+        const res = await fetch(this.rawUrl(path), { cache: 'no-store' });
+        if (res.ok) return { text: await res.text() };
+      } catch (last) { globalThis.__note?.(last, { where: 'gh-api.js', why: path + ' is asked for again' }); }
     }
     return this.get(path);
   }
