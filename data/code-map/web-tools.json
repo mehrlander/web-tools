@@ -336,7 +336,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 1239,
-   "bytes": 86847,
+   "bytes": 86841,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -1526,17 +1526,17 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 1307,
-   "bytes": 92705,
+   "lines": 1306,
+   "bytes": 92648,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 80453,
-     "gz": 19875
+     "raw": 80437,
+     "gz": 19866
     },
     "lib": {
-     "raw": 80453,
-     "gz": 19875
+     "raw": 80437,
+     "gz": 19866
     }
    },
    "reads": [
@@ -1568,17 +1568,17 @@
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
-   "lines": 3377,
-   "bytes": 227143,
+   "lines": 3376,
+   "bytes": 227053,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 173109,
-     "gz": 35092
+     "raw": 173093,
+     "gz": 35085
     },
     "lib": {
-     "raw": 173109,
-     "gz": 35092
+     "raw": 173093,
+     "gz": 35085
     }
    },
    "reads": [

@@ -18325,7 +18325,7 @@
 
 ["comment","LINKED FROM: the connected web's backlinks, tier 1 then tier 2",[],[]],
 
-["comment","On a phone, where the owner answers, clear of the FAB",[],[]],
+["comment","On a phone, where the owner answers",[],[]],
 
 ["comment","THE PANEL a flair in the head opens, over the questions",[],[]],
 
@@ -18333,8 +18333,7 @@
 
 ["comment",[
 "NEXT: the step the record waits on, who holds it and where the owner",
-"answers, in two lines at the foot, clear of the FAB. Longer text",
-"scrolls inside it."
+"answers, in two lines at the foot. Longer text scrolls inside it."
 ],[],[]],
 
 ["comment",[
@@ -18803,8 +18802,7 @@
 ["comment",[
 "The card's footer: at its lower edge under short content",
 "(mt-auto), and held there while long content scrolls",
-"(sticky), so it is in one place on every card. pr-16",
-"is the FAB's corner, which would cover the send."
+"(sticky), so it is in one place on every card."
 ],[],[]],
 
 ["comment",[
@@ -130923,15 +130921,23 @@
 "layout for the sake of the FAB.\"",
 "",
 "The test reads every .js and .html file under lib/, app/ and pages/ and",
-"fails on three signs of such room:",
+"fails on four signs of such room:",
 "  1. a padding, margin or scroll-margin class or style computed from --fab-bottom;",
 "  2. a constant or function named for the launcher's room (FAB_ROOM, fabRoom);",
 "  3. a comment line that names the launcher (FAB, launcher, floater,",
 "     floating panel button) and, on the same line, padding, margin or a",
-"     gutter, or a spacing class (pb-20, pr-16, mr-16 and the like).",
+"     gutter, or a spacing class (pb-20, pr-16, mr-16 and the like);",
+"  4. a comment that names the launcher, with 40px or more of padding or margin",
+"     on the right or bottom, as a class or a style, in one of the two lines",
+"     of code after it. The launcher is 56px wide and stands at the lower",
+"     right, so a smaller space, or one on another side, is not room for it.",
 "Room that says nothing of what it is for, such as a bare pb-24, is not seen.",
 "Setting --fab-bottom itself moves the launcher, not the page, and passes."
-],[],[]]
+],[],[]],
+
+["comment","The widest right or bottom padding or margin a line of code sets, in px.",[],[]],
+
+["comment","The hits of one file's text, each `<line> <what>`.",[],[]]
 ]],
 ["node/test/fab-pad.test.mjs",[
 ["header",[
