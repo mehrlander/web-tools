@@ -4,9 +4,8 @@
 // Inquiries views from a fake GitHub, each view opened as its link opens it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, readerSees, readerSettles, repoRoot, runLib, startAlpine, tick, until, STATE_FILES } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, readerSettles, runLib, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { py } from './python.mjs';
 import { scratchRepo } from './scratch-git.mjs';
 
@@ -45,38 +44,24 @@ const counted = py('skills/hooks/session-detail-caption.py',
 const { window } = makeWindow({ url: 'https://localhost/web-tools/app/?view=props' });
 window.TOKEN = 'tkn';
 window.CSS = globalThis.CSS = { escape: (x) => String(x).replace(/["\\]/g, '\\$&') };
-window.GH = class {
-  static FRESH = { cache: 'no-store' };
-  static ago() { return '1d ago'; }
-  constructor({ repo } = {}) { this.repo = repo; }
-  async get(p) { if (p in FILES) return { text: FILES[p] }; throw Object.assign(new Error('404'), { status: 404 }); }
-  async req(p) {
-    const dir = p.replace('git/trees/main:', ''), tree = Object.keys(FILES).filter((f) => f.startsWith(dir + '/'));
-    if (!tree.length) throw Object.assign(new Error('404'), { status: 404 });
-    return { tree: tree.map((f) => ({ path: f.slice(dir.length + 1), type: 'blob', sha: f })) };
-  }
-  async _blobBytes(sha) { return new TextEncoder().encode(FILES[sha]); }
-};
+window.GH = fakeGH({ files: Object.fromEntries(Object.entries(FILES).map(([p, t]) => ['mehrlander/web-tools-private:' + p, t])), answers: { 'POST /graphql': 403 } }).GH;
+window.gh = { load: async (file) => runLib(window, 'lib/' + file) };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
   'lib/kits/swipe-deck.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js',
   'lib/kits/repo-address.js', 'lib/kits/matter-docket.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/word-counts.js',
-  'lib/kits/user-calls.js', ...STATE_FILES, 'lib/kits/call-answer.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js']);
+  'lib/kits/user-calls.js', ...STATE_FILES, 'lib/kits/call-answer.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js',
+  'lib/alpineComponents/inquiries.js']);
 Alpine.data('heldDoc', () => ({}));
 runLib(window, 'lib/kits/matters.js', 'lib/kits/propositions.js', 'lib/kits/doc-releases.js');
 
 async function props({ session = '', role = '' }) {
   window.__app = Alpine.reactive({ propsCount: 0, propsGroup: 'matter', propsSession: session, propsRole: role, syncUrl() {}, isRepoHidden: (r) => r === 'acme/hidden' });
-  const el = window.document.createElement('div');
-  el.innerHTML = `<div x-data="waiting({ mode: 'props' })"></div>`;
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(3);
-  const d = Alpine.$data(el.firstElementChild);
+  const { el, data: d, done } = await mount(window, `<div x-data="waiting({ mode: 'props' })"></div>`);
   await until(() => { const l = el.querySelector('[data-docs-held]')?.parentElement; return l && !Alpine.$data(l).loading && !d.loadingCalls; }, 'the view to be read');
   await readerSettles(window.document.body);
   const seen = (sel) => [...el.querySelectorAll(sel)].filter((x) => x.closest('[x-cloak]') === null && !x.closest('[style*="display: none"]'));
-  return { d, el, seen, listed: () => [...new Set([...readerSees(el).matchAll(/\(Proposition (\d+), open\)/g)].map((m) => +m[1]))].sort((a, b) => a - b),
-    async shut() { Alpine.destroyTree(el); el.remove(); await tick(2); } };
+  return { seen, listed: () => [...new Set([...readerSees(el).matchAll(/\(Proposition (\d+), open\)/g)].map((m) => +m[1]))].sort((a, b) => a - b),
+    shut: done };
 }
 
 test('🗳️ is the propositions the Props view lists for the role or the session', async () => {
@@ -88,7 +73,7 @@ test('🗳️ is the propositions the Props view lists for the role or the sessi
     const chip = v.seen(at.role ? '[data-waiting-role-chip]' : '[data-waiting-session-chip]');
     assert.equal(chip.length, 1, name + ': the filter is on the page');
     assert.match(chip[0].textContent, new RegExp(`(^|\\D)${n} proposition${n === 1 ? '' : 's'}\\b`), name + ': with the count');
-    await v.shut();
+    v.shut();
   }
 });
 
@@ -98,25 +83,17 @@ test('the role filter names its role, and its x shows every proposition', async 
   v.seen('[data-waiting-role-clear]')[0].click();
   await until(() => v.listed().length === 6 && !v.seen('[data-waiting-role-chip]').length, 'every waiting proposition, and no filter');
   assert.deepEqual([v.listed(), window.__app.propsRole], [[1, 2, 3, 5, 6, 9], '']);
-  await v.shut();
+  v.shut();
 });
 
 test('🎫 is the records the Inquiries view lists for the program with status open', async () => {
   assert.deepEqual(Object.fromEntries(Object.entries(counted).map(([k, [, i]]) => [k, i])),
     { words: ['a-aaaaaa', 'b-aaaaaa'], bach: [], nobody: [], aaaa1111: [], bbbb2222: [] });
-  runLib(window, 'lib/kits/inquiry-records.js');
-  let make = null;
-  const data = window.Alpine.data;
-  window.Alpine.data = (name, f) => { if (name === 'inquiries') make = f; };
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/inquiries.js'), 'utf8');
-  new window.Function(src)();
-  window.document.dispatchEvent(new window.CustomEvent('alpine:init'));
-  window.Alpine.data = data;
-  const R = window.InquiryRecords, c = Object.assign(make(), { loading: false, $refs: {}, $nextTick: (f) => f(), redraw() {},
-    rows: Object.entries(FILES).filter(([p]) => p.startsWith('inquiries/')).map(([p, t]) => R.parse(p.slice(10), t)) });
   for (const program of ['words', 'bach']) {
-    window.__app = { inquiriesPicks: { status: 'open', program, subject: '' }, setInquiriesPicks() {} };
-    c.readPicks();
-    assert.deepEqual(Array.from(c.shown, (r) => r.id).sort(), counted[program][1], program);
+    window.__app = Alpine.reactive({ inquiriesPicks: { status: 'open', program, subject: '' }, setInquiriesPicks() {}, setInquiriesGroup() {}, syncUrl() {} });
+    const v = await mount(window, 'inquiries()');
+    await until(() => v.data.rows.length === 4, 'the records to be read');
+    assert.deepEqual(Array.from(v.data.shown, (r) => r.id).sort(), counted[program][1], program);
+    v.done();
   }
 });
