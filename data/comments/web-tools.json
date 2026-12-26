@@ -37995,6 +37995,11 @@
 ],[],[]],
 
 ["comment",[
+"With a location line the name keeps two fifths of the row, so a",
+"pill of held edits sends the buttons to a row of their own."
+],[],[]],
+
+["comment",[
 "Truncating a PATH from the right drops the one part that",
 "identifies it: at phone width this read \"docs/…\" for a file",
 "whose name was the whole point. So the DIRECTORY gives way",
@@ -38087,9 +38092,9 @@
 ],[],[]],
 
 ["comment",[
-"The location line: basis-full puts it on a row of its own, and",
-"the negative margin takes back the buttons' height under the",
-"name."
+"What the file is, on one row of its own under the name: its",
+"folder, its figures and its page in the Map. It takes no negative",
+"margin, which printed it over the figures."
 ],[],[]],
 
 ["comment",[
@@ -38130,6 +38135,8 @@
 "Host option: the file name is larger, with a location line under it",
 "(the repository's mark and relative folder), as a swipe deck titles a file."
 ],[],[]],
+
+["comment","The file's page in the app's Map, { href, label }, when the host knows it.",[],[]],
 
 ["comment",[
 "WHETHER THIS VIEWER NAMES ITS OWN FILE. True everywhere it is the only",
