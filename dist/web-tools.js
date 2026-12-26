@@ -83579,6 +83579,11 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+\n\
+ \n\
+  if (typeof window !== 'undefined') window.fab = () => ({});\n\
+\n\
+ \n\
  \n\
 \n\
 \n\
@@ -112590,6 +112595,10 @@ window.FabDock = {\n\
       _readSkin() {\n\
         try {\n\
           const cs = getComputedStyle(this.$root.querySelector('[data-fab-wrap] > [role=button]'));\n\
+\n\
+ \n\
+ \n\
+          if (/(\\/|rgba\\(.*,)\\s*0?(\\.\\d+)?\\)$/.test(cs.backgroundColor)) return this._skin;\n\
 \n\
  \n\
           return { edge: cs.borderTopColor, face: cs.backgroundColor,\n\
