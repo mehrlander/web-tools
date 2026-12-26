@@ -8149,8 +8149,8 @@
    "path": ".github/workflows/connected-web.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 89,
-   "bytes": 3101,
+   "lines": 90,
+   "bytes": 3138,
    "tests": 0,
    "invocation": "ci:workflow_dispatch"
   },
