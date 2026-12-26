@@ -71,6 +71,7 @@ test('the tags: policy, new and fix from the categories, cut and bulk from the n
   assert.deepEqual(tags([], net(-CUT + 5), net(-5, 'b.md')), ['cut'], 'summed over the documents');
   assert.deepEqual(tags([], net(BULK), net(-BULK, 'b.md')), []);
   assert.deepEqual(tags([], { ...doc('n.md'), edits: undefined, new: true, content: words(BULK) }), ['bulk'], 'a new document is all added');
+  assert.deepEqual([tags(['prescriptive-new'], net(BULK)), tags(['prescriptive-new'], net(-CUT))], [['rule', 'new'], ['rule', 'new', 'cut']], 'new goes without bulk, not without cut');
   assert.deepEqual(tags([], doc('lists/x.json', [{ item: 'i', from: { text: 'T', note: words(CUT + 1) }, to: { text: 'T', note: 'word' } }])), ['cut'], 'a list entry');
   assert.deepEqual(tags([], net(1), { ...net(-CUT, 'b.md'), status: 'closed', closed: shut('Moved') }), [], 'a document moved away does not count');
 });
