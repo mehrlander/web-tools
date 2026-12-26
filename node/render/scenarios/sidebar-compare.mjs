@@ -1,3 +1,4 @@
+// test:browser: app/index.html --width 430 --height 932
 // The sidebar owns the second ref, and the file surface does what it is told.
 //
 //   node node/render/screenshot.mjs app/index.html \
@@ -63,6 +64,9 @@ export default async function (page, ctx) {
 
     const es = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     es.openBranchDetail(es.openRows[0]);
+    // A row opens a strip beside its list, whose head opens the deck.
+    for (let i = 0; i < 120 && !es.strips.branches?.swiper; i++) await wait(50);
+    es.openFull('branches');
     for (let i = 0; i < 120 && !es.decks.branches; i++) await wait(50);
     await wait(1200);
 
@@ -87,7 +91,7 @@ export default async function (page, ctx) {
 
     const announced = { base: fab.subjectBase, name: fab.compareName,
                         path: fab.path, ref: fab.ref };
-    const opened = { strip: strip(), tab: card().tab, base: card().base,
+    const opened = { strip: strip(), tab: card().tab, path: card().path, base: card().base,
                      baseName: card().baseName, patch: !!card().patch };
 
     // The drawer, over the slide, with the compare bar in it.
@@ -136,25 +140,15 @@ export default async function (page, ctx) {
       crumb: window.swipeDeck.top()?.el.querySelector('h1 + p')?.textContent || '',
     };
 
-    // DOES THE ROW STILL FIT with that name in it? The card's picker draws the
-    // ref beside its glyph only on the diff pane, so that is where to look.
-    // jsdom holds the four classes that make this work; only a browser can say
-    // whether they do (file-review-card, "the compare picker shrinks").
+    // Does the deck's header still fit with the comparison on that name?
     fab.compareWith(LONG);
     await wait(1200);
     fab.open = false;
-    const c2 = card();
-    c2.setTab('diff');
+    card().setTab('diff');
     await wait(900);
-    const d2 = window.swipeDeck.top();
-    const el2 = d2.deck.track.children[d2.deck.active()].querySelector('[x-data^="fileReview"]');
-    const row = [...el2.querySelectorAll('div')].find(e =>
-      /\bflex items-center gap-1\b/.test(e.className || '') && e.querySelector('details[x-ref="ghMenu"]'));
-    const rw = row.getBoundingClientRect();
-    const past = [...row.children].filter(k => k.style.display !== 'none')
-      .filter(k => k.getBoundingClientRect().right - rw.right > 0.5).length;
-    const fits = { width: Math.round(rw.width), content: row.scrollWidth,
-                   controlsPastTheEdge: past };
+    const controls = [...window.swipeDeck.top().el.querySelectorAll('button, summary')].map(k => k.getBoundingClientRect())
+      .filter(r => r.width && r.top < 60);
+    const fits = { controls: controls.length, pastTheEdge: controls.filter(r => r.left < 0 || r.right > innerWidth).length };
 
     return { announced, opened, barText, picked, off, back, reref, fits };
   });
@@ -169,6 +163,18 @@ export default async function (page, ctx) {
   console.log('   after picking a ref     : ' + JSON.stringify(out.reref));
   console.log('   a long ref still fits   : ' + JSON.stringify(out.fits));
   console.log('─'.repeat(60) + '\n');
+
+  const { announced, opened, picked, off, back, reref, fits } = out;
+  const wrong = [
+    [announced.base === 'main' && /vs main/.test(out.barText), 'the compare bar does not name the announced base'],
+    [/Compare/.test(opened.strip) && opened.baseName === 'main' && opened.patch, 'the slide did not open on the pair announced'],
+    [/^claude\/bookmarklets/.test(picked.base) && !picked.patch && picked.fetched.length, 'the slide did not take the branch picked'],
+    [!/Compare/.test(off.strip), 'the slide still compares with the comparison off'],
+    [/Compare/.test(back.strip) && back.baseName === 'main', 'the slide did not go back to the merge base'],
+    [reref.stillOpen && !reref.navigated && reref.ref === 'main' && reref.path === opened.path, 'a picked ref left the slide'],
+    [fits.controls && !fits.pastTheEdge, 'a long ref pushes a control off the header'],
+  ].filter(([ok]) => !ok).map(([, why]) => why);
+  if (wrong.length) throw new Error(wrong.join('; '));
 
   // Where the shot is pointed. Default is the bar in place under the ref bar;
   // SHOT=menu opens the picker, SHOT=card closes the drawer and leaves the
