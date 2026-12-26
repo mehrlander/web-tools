@@ -11,9 +11,9 @@ import { repoRoot } from '../repo-root.mjs';
 
 test('Alpine meets the launcher\'s mount before its file, says nothing, and the file starts it', async () => {
   const { window, problems } = makeWindow({ html: '<!doctype html><html><body><div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/toss-render.html"></div></body></html>' });
-  // The boot file is network-bound, so its one line is lifted out and run. Alpine
-  // is Node's own here, and looks a name up in Node's global as it would in a page's.
   const line = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8').match(/^.*window\.fab = .*$/m)[0];
+  // Alpine is Node's own here, and looks a name up in Node's global as it would in a page's.
+  // own way: the boot file starts by reading the network, so its one line is lifted out and run
   new Function('window', line)(globalThis);
   const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js'], { kits: false });
   const mount = window.document.querySelector('[x-data]');
