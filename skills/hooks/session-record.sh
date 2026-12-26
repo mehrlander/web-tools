@@ -98,5 +98,78 @@ for manifest in sys.argv[1:]:
 PY
 )
 
-[ -n "$STORE" ] && delegate "$STORE"
+[ -n "$STORE" ] || exit 0
+
+# A checkout keeps the tools it was cloned with, so a session older than a
+# repair would record without it for as long as it lives. The tools therefore run
+# from a copy of main's, kept in the checkout's own git directory as
+# sessions-tools/<tree id>/, and the checkout itself is never written. The copy
+# is made in the background after a Stop, for the next one. Without a copy that
+# knows SESSIONS_CHECKOUT, the checkout's own tools run.
+TOP=$(git -C "$STORE" rev-parse --show-toplevel 2>/dev/null)
+GITDIR=$(cd "$STORE" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd)
+if [ -z "$TOP" ] || [ -z "$GITDIR" ] || [ ! -d "$GITDIR/objects" ]; then
+  delegate "$STORE"
+  exit 0
+fi
+COPIES=$GITDIR/sessions-tools
+SUB=$(git -C "$STORE" rev-parse --show-prefix 2>/dev/null)
+SUB=${SUB%/}
+
+# The copy the last refresh named, or nothing.
+CURRENT=$(cat "$COPIES/current" 2>/dev/null)
+if [ -n "$CURRENT" ] && grep -q SESSIONS_CHECKOUT "$COPIES/$CURRENT/$SUB/tools/on-stop.sh" 2>/dev/null; then
+  export SESSIONS_CHECKOUT=$TOP
+  delegate "$COPIES/$CURRENT/$SUB"
+  unset SESSIONS_CHECKOUT
+else
+  delegate "$STORE"
+fi
+
+# Fetch main's tools at most every ten minutes (SESSIONS_TOOLS_SECS; 0 turns the
+# copy off), into a bare repository of their own: one commit, and only the blobs
+# the tools need, asked for in one request rather than one at a time.
+refresh() {
+  local every=${SESSIONS_TOOLS_SECS:-600} now last repo url tree tmp
+  [ "$every" -gt 0 ] 2>/dev/null || return 0
+  mkdir -p "$COPIES" || return 0
+  now=$(date +%s)
+  last=$(cat "$COPIES/checked" 2>/dev/null || echo 0)
+  [ $((now - last)) -ge "$every" ] || return 0
+  # One refresh at a time; a lock left by a killed container expires.
+  [ -n "$(find "$COPIES/lock" -maxdepth 0 -mmin +10 2>/dev/null)" ] && rmdir "$COPIES/lock"
+  mkdir "$COPIES/lock" 2>/dev/null || return 0
+  trap 'rmdir "$COPIES/lock" 2>/dev/null' EXIT
+  echo "$now" > "$COPIES/checked"
+  url=$(git -C "$TOP" remote get-url origin 2>/dev/null) || return 0
+  case "$url" in /*) url="file://$url" ;; esac
+  repo=$COPIES/main.git
+  if ! git --git-dir="$repo" fetch -q --depth=1 origin +refs/heads/main:refs/heads/main 2>/dev/null; then
+    rm -rf "$repo"
+    git clone -q --bare --depth=1 --filter=blob:none --single-branch --branch main "$url" "$repo" || return 0
+  fi
+  tree=$(git --git-dir="$repo" rev-parse -q --verify "refs/heads/main:$SUB/tools") || return 0
+  if [ "$tree" != "$CURRENT" ] || [ ! -f "$COPIES/$tree/$SUB/tools/on-stop.sh" ]; then
+    git --git-dir="$repo" ls-tree -r "$tree" | awk '$2 == "blob" {print $3}' | sort -u |
+      git --git-dir="$repo" -c fetch.negotiationAlgorithm=noop fetch -q --no-tags \
+        --no-write-fetch-head --filter=blob:none --stdin origin || return 0
+    tmp=$(mktemp -d "$COPIES/new.XXXXXX") || return 0
+    # The tree alone, and no lazy fetch: archiving the commit reads the root
+    # .gitattributes, and fetching that one blob brought history with it for four
+    # minutes (measured 2026-12-26).
+    if GIT_NO_LAZY_FETCH=1 git --git-dir="$repo" archive --prefix="$SUB/tools/" "$tree" | tar -x -C "$tmp" &&
+       [ -f "$tmp/$SUB/tools/on-stop.sh" ]; then
+      rm -rf "${COPIES:?}/$tree"
+      mv "$tmp" "$COPIES/$tree" && printf '%s\n' "$tree" > "$COPIES/current.new" &&
+        mv "$COPIES/current.new" "$COPIES/current"
+      # A publish from the previous copy can still be running, so an older copy
+      # goes a day after it was made.
+      find "$COPIES" -mindepth 1 -maxdepth 1 -type d ! -name main.git ! -name lock \
+        ! -name "$tree" -mmin +1440 -exec rm -rf {} +
+    else
+      rm -rf "$tmp"
+    fi
+  fi
+}
+( refresh ) >/dev/null 2>&1 </dev/null &
 exit 0

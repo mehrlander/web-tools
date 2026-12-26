@@ -32,7 +32,7 @@ $('main').append(document.importNode($(`main [x-show="view==='pages'"]`, parsed)
 const opened = [];
 document.addEventListener('alpine:init', () => {
   window.Alpine.store('browser', { repo: 'mehrlander/web-tools', ref: 'main', defaultRef: 'main' });
-  window.__app = { view: 'pages', configErr: '', hasToken: () => false, ensureBrowser: async (r) => opened.push(r), openFile: async (p) => opened.push(p) };
+  window.__app = { view: 'pages', configErr: '', hasToken: () => false, ensureBrowser: async (r) => { await Promise.resolve(); opened.push(r); }, openFile: async (p) => opened.push(p) };
 });
 await startAlpine(window, ['lib/kits/url-params.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/page-thumbs.js', 'lib/alpineComponents/gallery.js', 'lib/alpineComponents/find-pill.js']);
 await until(() => $('#find-pill-box'), 'the bar');
@@ -73,9 +73,7 @@ test('what was looked for is offered again in the open, empty field, newest firs
   bar.focus();
   const again = () => [...document.querySelectorAll('#find-bar button')].filter((b) => !b.getAttribute('aria-label') && !b.hasAttribute('data-find-submit-button')).map((b) => b.textContent);
   await until(() => again().join() === 'green', 'the term kept with Enter');
-  type('red');
-  key('Enter');
-  bar.focus();
+  for (const twice of ['red', 'red']) { type(twice); key('Enter'); bar.focus(); }
   key('Escape');
   bar.focus();
   await until(() => again().join() === 'red,green', 'both terms');
@@ -86,6 +84,18 @@ test('what was looked for is offered again in the open, empty field, newest firs
   assert.deepEqual(JSON.parse(localStorage.getItem('findPill:pages')), ['red', 'green'], 'kept for this view');
 });
 
+test('the open field offers the view\'s other panes that hold what was typed, and none that hold nothing', async () => {
+  const box = $('[data-find-input]', view), says = () => readerSees(document.getElementById('find-bar'));
+  bar.focus();
+  type('green');
+  box.dataset.findAlso = JSON.stringify([{ go: 'tab', arg: 'a', n: 2, noun: 'route' }, { go: 'tab', arg: 'b', n: 0, noun: 'script' }]);
+  await until(() => /2 routes/.test(says()), 'the pane with matches');
+  assert.doesNotMatch(says(), /script/);
+  delete box.dataset.findAlso;
+  key('Escape');
+  await listed('Blue page', 'Red page', 'Green page');
+});
+
 test('a folder chip shows its folder with its count, All shows every one, and the address says which', async () => {
   assert.deepEqual([...view.querySelectorAll('[data-slot="frame:count-chips"] button')].map((b) => b.textContent.replace(/\s+/g, '')),
     ['All5', 'pages/*.html3', 'pages/probes/1', 'lib/kits/demos/1']);
@@ -94,6 +104,7 @@ test('a folder chip shows its folder with its count, All shows every one, and th
   await until(() => /filter=probes/.test(address()), 'the folder in the address');
   chip('All').click();
   await listed('Blue page', 'Red page', 'Green page', 'Blue probe', 'Demo');
+  await until(() => /filter=all/.test(address()), 'every folder in the address');
   chip('pages/*').click();
   await listed('Blue page', 'Red page', 'Green page');
   await until(() => !/filter=/.test(address()), 'the default folder to leave the address');
@@ -114,4 +125,21 @@ test('a card says why it has no picture, runs its page, shows its source, and op
   face('Open in Files').click();
   await until(() => opened.length === 2, 'the file');
   assert.deepEqual(opened, ['mehrlander/web-tools', 'pages/one.html']);
+});
+
+test('screenshots that arrive late go on the cards nobody has turned, and leave the face a reader picked', async () => {
+  const [one, two] = view.querySelectorAll('[data-part="item"]'), had = window.PageThumbs.src;
+  let arrive;
+  const late = new Promise((r) => { arrive = r; });
+  window.PageThumbs.src = () => late;
+  window.__app.hasToken = () => true;
+  window.TOKEN = 't';
+  const gallery = window.Alpine.$data($('[x-data^="gallery("]'));
+  gallery.loadThumbs(gallery.groups.flatMap((g) => g.items));
+  $('[aria-label="Live preview"]', one).click();
+  await until(() => $('iframe', one), 'the page the reader asked for');
+  arrive('data:image/png;base64,AA==');
+  await until(() => $('img', two)?.getAttribute('src') === 'data:image/png;base64,AA==', 'the picture on the card beside it');
+  assert.ok($('iframe', one), 'the card still runs its page');
+  window.PageThumbs.src = had;
 });

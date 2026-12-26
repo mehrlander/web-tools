@@ -168,9 +168,28 @@ test('a pointer over a header tab asks for the dock\'s drags once, and a drag wr
   s.viewDragStart({ dataTransfer: transfer(data), preventDefault() {} }, 'lists');
   assert.equal(data['application/x-web-tools-view'], 'lists');
   await until(() => pads.el.querySelectorAll('[data-dock-zone]').length === 2, 'two pads');
+  const zones = pads.el.querySelector('[data-dock-zones]');
+  await until(() => zones.style.display !== 'none', 'the pads to show for the drag');
   s.viewDragEnd();
-  assert.equal(s.dockZonesOn, false);
+  await until(() => zones.style.display === 'none', 'the pads to go once it ends');
   pads.done();
+});
+
+test('a tab dropped on the dock that already holds its view is pressed there, with no load to wait for', async () => {
+  const s = shell(here), frame = document.createElement('iframe');
+  await s.openPart('dock');
+  s.setDock('map', 'side', 'tab=overview');
+  frame.setAttribute('data-dock-frame', '');
+  document.body.append(frame);
+  const doc = frame.contentDocument, pressed = [];
+  doc.body.innerHTML = '<main><div data-slot="frame:tabs"><button role="tab" aria-selected="true">Overview</button><button role="tab">Reach</button></div></main>';
+  for (const t of doc.querySelectorAll('*')) { t.getClientRects = () => [{}]; if (t.localName === 'button') t.onclick = () => pressed.push(t.textContent); }
+  s._tabDrag = { key: 'map', query: 'tab=overview', replay: { strip: 0, label: 'Reach' } };
+  s.dockZoneDrop({ dataTransfer: transfer({ [s.VIEW_DRAG]: 'map' }), preventDefault() {} }, 'side');
+  await until(() => pressed.length, 'the press in the docked frame');
+  assert.deepEqual(pressed, ['Reach']);
+  s.setDock('');
+  frame.remove();
 });
 
 test('a tab dragged with no file in docks nothing, holds up no later drop and asks for the file again', async () => {
@@ -204,6 +223,19 @@ test('a menu opens on its trigger though the tap is over by the time the file is
   s.toggleRepoMenu('me/a', { currentTarget: trigger }, 'github');
   assert.equal(s.repoMenuAt, null);
   assert.deepEqual(asked, ['menu']);
+  // The branch being read is the open repository's; another one's links open it at its own.
+  const open = Alpine.store('browser'), was = open.repo, gone = [];
+  window.open = (url) => gone.push(url);
+  const home = async (repo) => {
+    s.toggleRepoMenu(repo, { currentTarget: trigger }, 'github');
+    (await until(() => s.repoMenuAt && [...menu.el.querySelectorAll('button')].find((b) => /^\s*Repository/.test(b.textContent)), 'its rows')).click();
+    await settled();
+    return gone.at(-1);
+  };
+  Object.assign(open, { repo: 'me/b', ref: 'claude/x', defaultRef: 'main' });
+  assert.equal(await home('me/a'), 'https://github.com/me/a');
+  assert.equal(await home('me/b'), 'https://github.com/me/b/tree/claude/x');
+  Object.assign(open, { repo: was, ref: 'main' });
   menu.done();
 });
 
@@ -227,9 +259,15 @@ test('a swipe moves nothing until its file is in, and then steps to the next vie
   swipe();
   assert.deepEqual([s.view, main.firstChild.getAttribute('style')], ['code', null]);
   await s.openPart('swipe');
-  const next = s.swipeStops[s.swipeStops.findIndex((n) => n.view === 'code') + 1].view;
+  const at0 = s.swipeStops.findIndex((n) => n.view === 'code'), pane = main.firstChild;
   swipe();
-  await until(() => s.view === next, 'the next view');
+  await until(() => s.view === s.swipeStops[at0 + 1].view, 'the next view');
+  // The view it stepped to stands in the same pane, and takes a swipe of its own once still.
+  pane.dataset.pane = s._paneKey;
+  await until(() => pane.style.transform === 'translateX(0)', 'the pane to come in');
+  await until(() => !pane.style.transform, 'the pane to stand still');
+  swipe();
+  await until(() => s.view === s.swipeStops[at0 + 2].view, 'the view after that');
   main.remove();
 });
 

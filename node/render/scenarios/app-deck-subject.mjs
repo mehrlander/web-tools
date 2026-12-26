@@ -1,3 +1,4 @@
+// test:browser: app/index.html --width 390 --height 844
 // The app's branch deck saying which document is being read, and the sidebar
 // hearing it two levels down.
 //
@@ -52,6 +53,9 @@ export default async function (page, ctx) {
 
     const es = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     es.openBranchDetail(es.openRows[0]);
+    // A row opens a strip beside its list, whose head opens the deck.
+    for (let i = 0; i < 120 && !es.strips.branches?.swiper; i++) await wait(50);
+    es.openFull('branches');
     for (let i = 0; i < 120 && !es.decks.branches; i++) await wait(50);
     await wait(1500);
     const bdeck = window.swipeDeck.top();
@@ -108,6 +112,11 @@ export default async function (page, ctx) {
   p('after a swipe', out.moved.subject);
   p('drilled', 'depth ' + out.drilled.depth + '  ' + out.drilled.subject);
   p('back out', 'depth ' + out.back.depth + '  ' + out.back.subject);
+  const [first, second] = out.onStrip.docs, on = (at, doc) => !!doc && (at.subject || '').includes(':' + doc + ' ') && at.fabPath === doc;
+  if (!on(out.onStrip, first) || out.onStrip.fabBase !== 'main') throw new Error('the sidebar is not on the document the strip shows');
+  if (!on(out.moved, second)) throw new Error('the sidebar did not follow the strip to its next document');
+  if (out.drilled.depth !== 2 || !on(out.drilled, first)) throw new Error('the file deck did not take the subject');
+  if (out.back.depth !== 1 || !on(out.back, second)) throw new Error('the subject did not come back from the file deck');
   if (process.env.SHOT === 'drawer') p('compare bar', out.bar + '   (viewport ' + out.width + 'px)');
   console.log('─'.repeat(60) + '\n');
   await page.waitForTimeout(300);
