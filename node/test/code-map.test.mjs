@@ -176,6 +176,34 @@ test('Bands, Radial and Force draw every family, one tapped opens, and a layer n
   v.data.layer = '';
 });
 
+test('a file picked marks its family in Bands, Radial and Force, and a view picked fades nothing', async () => {
+  const circle = (family) => v.el.querySelector(`circle[data-node="${family}"]`);
+  v.data.choose('file:lib/kits/draw.js', true); await until(() => v.data.tipOpen && text(panel()).includes('draw.js'), 'the file in the panel');
+  button('Force').click();
+  await until(() => circle('draw') && v.data.form === 'force', 'Force');
+  assert.deepEqual(['draw', 'list', 'save'].map((f) => circle(f).getAttribute('opacity')), ['0.85', '0.85', '0.18'], 'the family and what it touches stay, the rest fades');
+  assert.ok(v.el.querySelectorAll('line').length, 'its links are drawn');
+  button('Radial').click();
+  await until(() => v.data.form === 'radial' && v.el.querySelector('svg[aria-label*="radial"]'), 'Radial');
+  assert.ok(v.el.querySelectorAll('svg[aria-label*="radial"] g path').length, 'its files\' links are drawn');
+  v.data.choose('route:lists', true); await opened('View: lists');
+  button('Force').click();
+  await until(() => circle('draw') && v.data.form === 'force', 'Force');
+  assert.deepEqual([...new Set([...v.el.querySelectorAll('circle[data-node]')].map((c) => c.getAttribute('opacity')))], ['0.85']);
+  v.data.choose('');
+});
+
+test('a second tap closes a panel, and a tap on a tile whose panel was closed opens it again', async () => {
+  v.data.choose('list'); await opened('list');
+  v.data.choose('list');
+  assert.equal(v.data.tipOpen, false);
+  assert.equal(v.data.sel, '');
+  v.data.choose('list'); await opened('list');
+  v.data.tipOpen = false;   // what ✕ and Escape do
+  v.data.choose('list'); await opened('list');
+  v.data.choose('');
+});
+
 test('Force sizes by what this page read, joins families, and leaves out a kind of link', async () => {
   window.__traffic = [{ url: 'https://x/lib/kits/draw.js' }, { url: 'https://x/lib/kits/draw.js?x' }];
   button('Force').click(); button('Families').click();
