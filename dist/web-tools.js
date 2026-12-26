@@ -16059,7 +16059,7 @@ const registerFab = function() {\n\
 \n\
         whenIdle(() => {\n\
           if (gone || !this.footerOn) return;\n\
-          this.$nextTick(() => this._primeClasses());\n\
+          this.$nextTick(() => { if (!gone) this._primeClasses(); });\n\
           if (window.__ghFiles?.['lib/alpineComponents/fab.js']?.inlined === false) this.openPart('floor');\n\
         });\n\
         on(window, 'resize', () => { this.winH = window.innerHeight || 0; if (this._padWas != null) this._footerPad(); });\n\
@@ -107209,7 +107209,7 @@ window.EstateGemini = {\n\
                 </template>\n\
               </div>\n\
             </template>\n\
-            <p x-show=\"!gemini.health\" class=\"px-3 py-2.5 text-sm text-base-content/60\" x-text=\"gemini.error || 'Reading the topic writes…'\"></p>\n\
+            <p x-show=\"!gemini.health\" class=\"px-3 py-2.5 text-sm text-base-content/60\" x-text=\"gemini.error || (gemini.loading || !gemini.at ? 'Reading the topic writes…' : 'Could not read the commits this is worked out from')\"></p>\n\
           </div>`,\n\
     };\n\
   },\n\
@@ -107641,7 +107641,7 @@ window.EstateRail = {\n\
         const rows = this.sessionNodes.filter(n => n.kind === 'record' && n.row);\n\
         const behind = rows.filter(n => !Array.isArray(n.row.beats)).length;\n\
         const n = this.sessionRailAll.reduce((a, m) => a + m.n, 0);\n\
-        return n + ' user turns from ' + rows.length + ' sessions, across '\n\
+        return window.plural(n, 'user turn') + ' from ' + window.plural(rows.length, 'session') + ', across '\n\
              + this.sessionRailWord + '. Tap a mark to reach its session.'\n\
              + (behind ? ' ' + window.plural(behind, 'row predates turn times and adds', 'rows predate turn times and add')\n\
                        + ' nothing here.' : '');\n\
@@ -111697,6 +111697,9 @@ window.EstateTable = {\n\
 \n\
  \n\
  \n\
+\n\
+\n\
+ \n\
         const count = () => { this.tableShown = this.tabulator?.getDataCount('active') ?? 0; };\n\
  \n\
 \n\
@@ -111713,7 +111716,7 @@ window.EstateTable = {\n\
 \n\
           this._tableGrain = this.tableGrain;\n\
         });\n\
-        this.tabulator.on('dataFiltered', count);\n\
+        this.tabulator.on('dataFiltered', () => queueMicrotask(count));\n\
         this.watchTableHeight();\n\
       },\n\
 \n\

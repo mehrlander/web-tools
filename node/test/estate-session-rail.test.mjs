@@ -284,11 +284,16 @@ test('a turn the rows drop is dropped here too, so the two lanes agree', () => {
   assert.ok(strip.every((m) => m.p > 0), 'and nothing piled on the origin');
 });
 
+test('the note counts one turn and one session in the singular', () => {
+  listRows('week', [liveRow(10, 2, [0])]);
+  assert.match(data.sessionRailAllNote, /^1 user turn from 1 session, /);
+});
+
 test('a row with no turn times contributes nothing, and the note says so', () => {
   listRows('week', [liveRow(20, 4), liveRow(10, 2, [0, 30])]);
   assert.equal(plain(data.sessionRailAll).reduce((a, m) => a + m.n, 0), 2,
     'the version-22 row adds no marks');
-  assert.match(data.sessionRailAllNote, /1 row predates turn times/);
+  assert.match(data.sessionRailAllNote, /^2 user turns from 2 sessions, .*1 row predates turn times/);
   // And the note stays inside the title-tip kit's six-line box. At 34ch a line that
   // is about 200 characters; the first draft ran to 260 and the kit clipped it
   // and said so in the console, which is the failure this guards.

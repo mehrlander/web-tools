@@ -57,6 +57,9 @@ test('a list or a summary that did not read is not an empty one', async () => {
   await data.loadGemini(true);
   await tick();
   assert.match(badge(), /bg-base-content/, 'grey: how many sessions wait is not known');
+  await data.openGeminiTip(doc.querySelector('[data-at="gemini-health"]'), true);
+  await until(() => /^Could not read the commits/.test(doc.querySelector('[data-gemini-tip]')?.querySelector('p')?.textContent.trim()), 'the badge\'s tip says so');
+  doc.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
   assert.match(doc.querySelector('[data-at="gemini-latest"]').textContent, /1 topic file could not be read: 2026-12-01-aaaaaaaa/);
 });
 

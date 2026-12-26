@@ -912,8 +912,9 @@ test('each table draws its rows in words, and a tap on a row, a count or a badge
 class LiveTable extends DrawnTable {
   constructor(host, opts) { super(host, opts); LiveTable.last = this; LiveTable.building++; setTimeout(() => LiveTable.building--); this.typed = {}; this.left = opts.data; }
   redrawn() {
+    const left = this.opts.data.filter((d) => this.opts.columns.every((c) => !this.typed[c.field] || c.headerFilterFunc(this.typed[c.field], d[c.field], d)));
     this.on_.dataFiltered?.();
-    this.left = this.opts.data.filter((d) => this.opts.columns.every((c) => !this.typed[c.field] || c.headerFilterFunc(this.typed[c.field], d[c.field], d)));
+    this.left = left;
     new DrawnTable(this.host, { ...this.opts, data: this.left }).on_ = { rowClick: this.on_.rowClick };
   }
   type(field, term) { this.typed[field] = term; this.redrawn(); }
@@ -964,6 +965,7 @@ test('the count beside the table follows rows that land, and a tap lists what a 
     await counts('3 sessions');
     table.type('failures', '3');
     assert.equal(rows().length, 1);
+    await counts('1 of 3 sessions');
     rows()[0].click();
     assert.deepEqual(opened, ['session bbb22222 of bbb22222']);
   }));
