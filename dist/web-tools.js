@@ -9279,7 +9279,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 (() => {\n\
   const FOLDER = 'docs/';\n\
@@ -10746,11 +10746,12 @@ ${ROWS('h')}\n\
  \n\
 \n\
     get queried() {\n\
-      const k = [this.calls, this.docRows, this.docIndex, this.branchHas, this.activity, this.programsAt, window.__app?.propsSession || '',\n\
+      const kept = [window.__app?.propsSession, window.__app?.propsRole].filter(Boolean).join();\n\
+      const k = [this.calls, this.docRows, this.docIndex, this.branchHas, this.activity, this.programsAt, kept,\n\
                  this.landed, this.sessionIndex, this.allCalls, this.authorsIndex, this.authorsAt, this.matters];\n\
       if (memo.q && k.every((x, i) => x === memo.k[i])) return memo.q;\n\
 \n\
-      const keep = PROPS && this.cfg.keep && window.__app?.propsSession ? this.cfg.keep : null;\n\
+      const keep = PROPS && this.cfg.keep && kept ? this.cfg.keep : null;\n\
       const rows = this.rows.filter((r) => !window.__app?.isRepoHidden?.(r.repo) && (!keep || (r.held && keep(r.call))));\n\
       const was = new Map(rows.length && memo.q ? memo.q.filter((r) => r.held).map((r) => [r.id, r]) : []);\n\
       memo.k = k; memo.q = rows.map((r) => { const w = was.get(r.id); return w && same(w, r) ? w : r; });\n\
@@ -79605,7 +79606,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
 \n\
     const PROPS = opts.mode === 'props', DOCS = PROPS || opts.mode === 'docs';\n\
     const K = PROPS\n\
-      ? { view: 'props', call: 'propsCall', group: 'propsGroup', session: 'propsSession', tab: '', ev: 'web-tools:props-' }\n\
+      ? { view: 'props', call: 'propsCall', group: 'propsGroup', session: 'propsSession', role: 'propsRole', tab: '', ev: 'web-tools:props-' }\n\
       : DOCS\n\
       ? { view: 'docs', call: 'docsCall', group: 'docsGroup', session: '', tab: '', ev: 'web-tools:docs-' }\n\
       : { view: 'calls', call: 'waitingCall', group: 'waitingGroup', session: 'waitingSession', tab: 'waitingTab', ev: 'web-tools:waiting-' };\n\
@@ -80128,6 +80129,8 @@ else document.addEventListener('alpine:init', registerViewer);\n\
       inqTitles: {},\n\
       inquiryContext: {},\n\
       callPrograms: null,\n\
+      role: '',\n\
+      roles: [],\n\
       session: '',\n\
       docsSeen: false,\n\
       docsCfg: null,\n\
@@ -80179,8 +80182,18 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                 <i class=\"ph ph-chats-circle shrink-0 text-base\"></i>\n\
                 <span class=\"shrink-0 font-mono\" x-text=\"session\"></span>\n\
                 <span x-show=\"!!sessIdx[session]?.ask\" class=\"min-w-0 truncate text-base-content/60\" x-text=\"sessIdx[session]?.ask\"></span>\n\
+                <span x-show=\"!!keptText\" class=\"shrink-0 text-base-content/60\" data-waiting-kept-count x-text=\"keptText\"></span>\n\
               </a>\n\
-              <button type=\"button\" @click=\"clearSession()\" data-waiting-session-clear aria-label=\"Show every session's calls\"\n\
+              <button type=\"button\" @click=\"clearKept('session')\" data-waiting-session-clear aria-label=\"Show every session's calls\"\n\
+                      class=\"btn btn-ghost btn-xs btn-circle shrink-0 cursor-pointer hover:text-primary\"><i class=\"ph ph-x\"></i></button>\n\
+            </span>\n\
+\n\
+\n\
+            <span x-show=\"!!role\" x-cloak data-waiting-role-chip\n\
+                  class=\"flex min-w-0 max-w-full items-center gap-1 rounded-full border border-base-300 bg-base-100 py-0.5 pr-1 pl-2.5 text-sm\">\n\
+              <span class=\"min-w-0 truncate\" data-waiting-role x-text=\"roleTitle\"></span>\n\
+              <span x-show=\"!!keptText\" class=\"shrink-0 text-base-content/60\" data-waiting-kept-count x-text=\"keptText\"></span>\n\
+              <button type=\"button\" @click=\"clearKept('role')\" data-waiting-role-clear aria-label=\"Show every role's propositions\"\n\
                       class=\"btn btn-ghost btn-xs btn-circle shrink-0 cursor-pointer hover:text-primary\"><i class=\"ph ph-x\"></i></button>\n\
             </span>\n\
           </div>\n\
@@ -80358,7 +80371,7 @@ ${CARD}\n\
  \n\
  });\n\
         this.docsCfg = { list: K.view, bar: '[data-waiting-docs-bar=' + K.view + ']', query: () => '', registry: () => this.store,\n\
-                         keep: (c) => this.inSession(c),\n\
+                         keep: (c) => this.inKept(c),\n\
                          select: (id) => this.pickRow(id), selected: () => (this.lk === 'docs' ? this._wantDoc || this.picked.docs : ''),\n\
                          onRows: (ids, total) => { this.docOrder = ids; this.docTotal = total ?? null; },\n\
 \n\
@@ -80369,6 +80382,11 @@ ${CARD}\n\
                          onAnswer: (id, entry) => this.answered({ id }, entry) };\n\
         this.session = window.__app?.[K.session] || '';\n\
         on(document, K.ev + 'session', (e) => { this.session = e.detail?.session || ''; this.ensurePick(); });\n\
+        if (K.role) {\n\
+          const role = (name) => { this.role = name || ''; if (this.role && !this.roles.length) asJob('roles', () => this.loadCallPrograms()); };\n\
+          role(window.__app?.[K.role]);\n\
+          on(document, K.ev + 'role', (e) => { role(e.detail?.role); this.ensurePick(); });\n\
+        }\n\
         const want = K.tab ? window.__app?.[K.tab] : '';\n\
         if (TABS.includes(want)) { this.tab = want; this.tabChosen = true; }\n\
         if (this.tab === 'docs') this.docsSeen = true;\n\
@@ -80590,6 +80608,8 @@ ${CARD}\n\
           try {\n\
             const cfg = JSON.parse((await client(this.store, 'main').get('.web-tools.json', fresh ? window.GH.FRESH : undefined)).text);\n\
             this.callPrograms = Array.isArray(cfg.programs) ? cfg.programs.filter((p) => p?.name) : [];\n\
+            this.roles = [cfg.standing, cfg.programs].flatMap((l) => (Array.isArray(l) ? l : [])).filter((p) => p?.name)\n\
+              .map((p) => ({ name: p.name, label: p.label || p.name, emoji: p.emoji || '' }));\n\
           } catch (e) { window.__note?.(e, { where: WHERE, why: 'The programs the calls belong to are not named' }); }\n\
         })().finally(() => { programRead = null; });\n\
       },\n\
@@ -80858,7 +80878,7 @@ ${CARD}\n\
  \n\
  \n\
         if (DOCS && (!c || this.tabOf(c) === 'docs')) {\n\
-          if (c && !this.inSession(c)) this.clearSession();\n\
+          if (c && !this.inKept(c)) this.clearKept();\n\
           this._wantDoc = id;\n\
           if (!this.moved) { this.moved = true; this.stampCall(id); }\n\
           this.ensurePick();\n\
@@ -80866,7 +80886,7 @@ ${CARD}\n\
         }\n\
         if (!c) return this.loadingCalls ? undefined : this.findCall(id);\n\
 \n\
-        if (!this.inSession(c)) this.clearSession();\n\
+        if (!this.inKept(c)) this.clearKept();\n\
         const t = this.callsOf(this.tab, [c]).length ? this.tab : this.tabOf(c);\n\
  \n\
 \n\
@@ -80981,14 +81001,34 @@ ${CARD}\n\
  \n\
  \n\
       inSession(c) { return !this.session || c?.session === this.session || String(c?.id || '').startsWith(this.session + '-'); },\n\
-      clearSession() {\n\
-        this.session = '';\n\
+\n\
+ \n\
+      inRole(c) { return !this.role || c?.proposition?.role === this.role; },\n\
+      inKept(c) { return this.inSession(c) && this.inRole(c); },\n\
+      get roleTitle() { const r = this.roles.find((x) => x.name === this.role); return r ? (r.emoji + ' ' + r.label).trim() : this.role; },\n\
+\n\
+ \n\
+ \n\
+      get keptText() {\n\
+        if (!PROPS || !(this.session || this.role) || this.loadingCalls && !this.calls.length) return '';\n\
+        const n = new Set(this.calls.filter((c) => (c.open || c.undecided?.length) && c.proposition && this.inKept(c)\n\
+          && !window.__app?.isRepoHidden?.(this.repoOfCall(c))).map((c) => c.proposition.n)).size;\n\
+        return this.atLeast(n) + (n === 1 ? ' proposition' : ' propositions');\n\
+      },\n\
+ \n\
+      clearKept(which = '') {\n\
         const s = window.__app;\n\
-        if (s && s[K.session]) { s[K.session] = ''; s.syncUrl?.(); }\n\
+        let was = false;\n\
+        for (const k of ['session', 'role']) {\n\
+          if (which && k !== which) continue;\n\
+          this[k] = '';\n\
+          if (s && K[k] && s[K[k]]) { s[K[k]] = ''; was = true; }\n\
+        }\n\
+        if (was) s.syncUrl?.();\n\
         this.ensurePick();\n\
       },\n\
       inKindScope(c) { return !DOCS || c?.kind === 'documentation'; },\n\
-      get openCalls() { return this.liveCalls.filter((c) => this.inKindScope(c) && this.inSession(c)); },\n\
+      get openCalls() { return this.liveCalls.filter((c) => this.inKindScope(c) && this.inKept(c)); },\n\
 \n\
 \n\
 \n\
@@ -81266,7 +81306,7 @@ ${CARD}\n\
               tone: 'badge-ghost', tip: this.depsTip(c) });\n\
         return out;\n\
       },\n\
-      get answeredCalls() { return this.calls.filter((c) => !c.open && this.inKindScope(c) && this.inSession(c) && !window.__app?.isRepoHidden?.(this.repoOfCall(c))); },\n\
+      get answeredCalls() { return this.calls.filter((c) => !c.open && this.inKindScope(c) && this.inKept(c) && !window.__app?.isRepoHidden?.(this.repoOfCall(c))); },\n\
 \n\
       get tabs() {\n\
         if (DOCS) return [];\n\
@@ -159680,7 +159720,7 @@ window.ProgramTalk = {\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -159696,6 +159736,7 @@ window.ProgramTalk = {\n\
   const DOC_STATUSES = ['held', 'released', 'closed'];\n\
 \n\
   const ANIMAL = /^[\\u{1F400}-\\u{1F43C}\\u{1F43F}\\u{1F980}-\\u{1F9A9}\\u{1F9AB}-\\u{1F9AD}\\u{1FAB0}-\\u{1FAB3}\\u{1FABC}\\u{1FABF}]$/u;\n\
+  const ROLE = /^[a-z0-9]+(-[a-z0-9]+)*$/;\n\
   const NOT_DOC = ['schema', 'id', 'matters', 'proposition'];\n\
   const MATTER_KEYS = ['title', 'why', 'status', 'created', 'updated', 'sessions', 'drafted', 'links', 'condition', 'spot', 'placements', 'note', 'pairs'];\n\
   let cached = null, got = null;\n\
@@ -159712,7 +159753,7 @@ window.ProgramTalk = {\n\
     return (p?.documents || []).map((d, i) => {\n\
       const document = i + 1, n = p.n;\n\
       const r = { schema: 'doc-release/1', ...Object.fromEntries(Object.entries(d).filter(([k]) => !NOT_DOC.includes(k))), id: n + '-' + document,\n\
-        proposition: { n, title: p.title, document, draft: d.draft } };\n\
+        proposition: { n, title: p.title, document, draft: d.draft, ...(p.role ? { role: p.role } : {}) } };\n\
       if (d.edits && !d.new) r.matters = [{ id: String(n), title: p.title, covers: d.edits.map((_, k) => ({ edit: k + 1 })) }];\n\
       return { ...r, decisions: lines(rows, document, d.draft) };\n\
     });\n\
@@ -159735,6 +159776,7 @@ window.ProgramTalk = {\n\
     if (p.schema !== SCHEMA) errs.push(`schema must be ${SCHEMA}`);\n\
     if (!isNum(p.n)) return [...errs, 'n is a whole number from 1'];\n\
     if ('animal' in p && !(typeof p.animal === 'string' && ANIMAL.test(p.animal))) errs.push('animal is one animal emoji');\n\
+    if ('role' in p && !(typeof p.role === 'string' && ROLE.test(p.role))) errs.push('role is the name of one standing role');\n\
     if (!Array.isArray(p.pairs) || p.pairs.some((x) => !PAIRS.includes(x)) || new Set(p.pairs).size !== p.pairs.length)\n\
       errs.push(`pairs is a list from ${PAIRS.join(', ')}, each once, the main one first`);\n\
     if (!Array.isArray(p.documents) || p.documents.some((d) => !d || typeof d !== 'object' || Array.isArray(d)))\n\

@@ -1,7 +1,7 @@
 // A user call's inquiry_record, the inquiry record and questions it answers:
 // the form user-call.py's `check` holds it to, `add` refusing a record or a
 // question the store's inquiries/ does not hold, `brief` grouping open
-// calls by record with the caption hook's ✍️ figure, and inquiry_check.py
+// calls by record with the caption hook's 🗳️ figure, and inquiry_check.py
 // `state` naming an open call its record's Decisions section does not list.
 
 import test from 'node:test';
@@ -181,20 +181,23 @@ test('legacy ungrounded calls remain readable and can be closed without a new as
   assert.equal(closed.status, 0, closed.stderr);
 });
 
-test('brief prints one block per record, then the calls naming none, after the ✍️ figure', () => {
+test('brief prints one block per record, then the calls naming none, after the 🗳️ figure', () => {
   const dir = store({
     listed: call('listed', { inquiry_record: `${RID}#1` }),
     loose: call('loose'),
     doc: { ...call('doc', { kind: 'documentation' }), file: 'o/r@claude/x:docs/b.md' },
     done: { ...call('done', { inquiry_record: RID }), status: 'closed' },
   });
-  // The ✍️ figure counts held doc releases; a documentation call in the
-  // user-call store is listed as a call but not counted.
-  put(dir, { 'doc-releases/a710e806-doc.json': { schema: 'doc-release/1', id: 'a710e806-doc', status: 'held', file: 'o/r:docs/a.md', created: '2026-12-02T00:00:00Z' } });
+  // The 🗳️ figure counts the propositions on the store's origin/main; a
+  // documentation call in the user-call store is listed but not counted.
+  put(dir, { 'propositions/1.json': { schema: 'proposition/1', n: 1, title: 'T', why: 'W', pairs: [], status: 'open', documents: [
+    { status: 'held', draft: 1, session: 'a710e806', slug: 'doc', file: 'o/r:docs/a.md', edits: [{ from: 'a', to: 'b' }] }] } });
+  const git = (...a) => execFileSync('git', a, { cwd: dir, env: GIT_ENV });
+  git('add', '-A'); git('commit', '-q', '-m', 'file'); git('push', '-q', 'origin', 'HEAD:main'); git('fetch', '-q', 'origin');
   const r = run(dir, ['brief', 'a710e806']);
   assert.equal(r.status, 0, r.stderr);
   const out = r.stdout.trim().split('\n');
-  assert.equal(out[0], '✍️ 1 document waiting on sign-off');
+  assert.equal(out[0], '🗳️ 1 proposition waiting on the owner');
   const record = out.findIndex((l) => l.startsWith(`**[${RID}]`));
   const none = out.indexOf('**No inquiry**');
   assert.ok(record > 0 && none > record, r.stdout);

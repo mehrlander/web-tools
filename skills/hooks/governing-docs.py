@@ -2,10 +2,8 @@
 """governing-docs.py: the one test for whether a file is documentation, the
 governing prose an edit needs the owner's permission for. doc-route.py asks it
 of a file before its first edit, at a commit (through commit-consent.py, which
-also asks it of each file a commit stages) and in CI; session-detail-caption.py
-asks it of each file a session changed, to count the edits still waiting on the
-owner's sign-off. Each loads it by path, since the hyphenated name cannot be
-imported.
+also asks it of each file a commit stages) and in CI. Each loads it by path,
+since the hyphenated name cannot be imported.
 
 This docstring is the scope the documentation skill's Review section points to. A file is
 documentation when it is Markdown and one of these holds:
