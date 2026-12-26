@@ -11151,6 +11151,12 @@
   .text-error-content {
     color: var(--color-error-content);
   }
+  .text-error\/60 {
+    color: var(--color-error);
+    @supports (color: color-mix(in lab, red, red)) {
+      color: color-mix(in oklab, var(--color-error) 60%, transparent);
+    }
+  }
   .text-error\/70 {
     color: var(--color-error);
     @supports (color: color-mix(in lab, red, red)) {
