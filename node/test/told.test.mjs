@@ -8,7 +8,7 @@ import { makeWindow, runLib } from './bootstrap.mjs';
 
 const mark = '<rect x="0" y="0" width="9" height="9"/>';
 const STAGES = [
-  { id: 'turns', step: 'record', title: 'Each turn', icon: 'ph-chat-text', model: 'small', api: 'big', file: 'a.md', text: '## Turns\n\n⟦turns⟧\n\nSay <b>what</b> happened.',
+  { id: 'turns', step: 'record', title: 'Each turn', icon: 'ph-chat-text', model: 'small', file: 'a.md', text: '## Turns\n\n⟦turns⟧\n\nSay <b>what</b> happened.',
     slots: { turns: { icon: 'ph-chats', label: 'the turns' } }, limits: [{ icon: 'ph-chat-text', label: 'one turn', value: 12000, unit: 'characters' }], cases: 'p/told/turns.json' },
   { id: 'day', step: 'record', title: 'A day', icon: 'ph-calendar', model: 'small', file: 'b.py', text: 'Write a day.', slots: {}, limits: [],
     also: [{ when: 'A second try adds', text: 'Leave the number out.' }], cases: 'p/told/day.json', trial: 'huge' },
@@ -31,6 +31,14 @@ test('the instruction is shown as written, with its slots named and its markup i
   assert.match(x.textContent, /12,000 characters/);
   assert.match(x.querySelector('[data-told-stage="day"]').textContent, /A second try adds[\s\S]*Leave the number out/);
   assert.equal(w.Told.usable([{ id: 'a', title: 'A' }]), false);
+});
+
+test('the route the answers record stands first, and the other keeps what picks it', () => {
+  const w = page(), x = w.document.getElementById('x');
+  x.innerHTML = w.Told.html([{ ...STAGES[1], routes: [{ route: 'api', model: 'big', when: 'a key is set', used: true, said: '74 accounts' }, { route: 'worker', model: 'small', when: 'no key is set' }] }]);
+  const [used, other] = [...x.querySelectorAll('[data-told-route]')].map(e => e.textContent.replace(/\s+/g, ' ').trim());
+  assert.equal(used, 'bigAPI, a key is set in use: 74 accounts');
+  assert.equal(other, 'smalltext worker, no key is set');
 });
 
 test('a name shows its stage, and the door opens that stage\'s cases on the data ref', () => {
