@@ -137208,7 +137208,31 @@
 
 ["comment","The lanes in the order given, and only a link past the seed one stands between two of them.",[],[]],
 
-["comment","own way: a step off the path is dimmed, and nothing else on the row says so.",[],[]]
+["comment","own way: a step off the path is dimmed, and nothing else on the row says so.",[],[]],
+
+["comment","The inventory's four files, one a browser check without a count, and what explains two of them.",[],[]],
+
+["comment","A row's name also says which file it opens.",[],[]],
+
+["comment","A branch the reader names in the address, its file opened on that branch.",[],[]],
+
+["comment","Six families of icons over three groups: one that does not read, a glyph three families share, a drawn mark with two others in its folder.",[],[]],
+
+["comment","Thirty-one lists beside the coded units, two of them out of the alphabet's order.",[],[]],
+
+["comment","The phone's list of the same marks, each with its sketch.",[],[]],
+
+["comment","The panel a tapped mark opens, and a tap on the mark of that key in a chart.",[],[]],
+
+["comment","What the page scrolls to for `act`.",[],[]],
+
+["comment","Some charts are drawn once their column has a width.",[],[]],
+
+["comment","How far along its row a mark or a label stands.",[],[]],
+
+["comment","This reader's hours are three behind UTC: 6 there is 3 here, 18 is 15.",[],[]],
+
+["comment","One file on two tools of an event, beside a command of its own.",[],[]]
 ]],
 ["node/test/map-skills.test.mjs",[
 ["header","The Map's Skills and Agents tabs over a small library: a card says how a skill is used and how its process runs, and a link on a card opens what it names.",[],[]],
@@ -137256,6 +137280,8 @@
 ["comment","The page previews and saves what python/scheduled-tasks.py then runs.",[],[]],
 
 ["comment","seven hours behind UTC all year",[],[]],
+
+["comment","The two folders of one zone.",[],[]],
 
 ["comment","── Records and Code, components of their own ──────────────────────────────",[],[]],
 
