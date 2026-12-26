@@ -701,3 +701,59 @@ test('a refusal says which limit it met: the hour, or too many requests at once'
   assert.match(GH.why(no('You have exceeded a secondary rate limit. Please wait a few minutes before you try again.', 3012)), /^too many requests at once/);
   assert.equal(GH.why(no('Resource not accessible by integration', 3012)), 'GitHub refused the read (403)');
 });
+
+// ── A library file the API refuses ──────────────────────────────────────────
+
+// What load() asked, in order: 'api quiet', 'api', or the raw address.
+function refusing(statuses, raw) {
+  const gh = new GH({ repo: 'o/r', loadBase: 'lib/' }), asked = [], ran = [];
+  gh.req = async (path, opts = {}) => {
+    asked.push(opts.quiet ? 'api quiet' : 'api');
+    const s = statuses.shift();
+    if (s) throw Object.assign(new Error('GitHub Error ' + s), { status: s });
+    return { content: GH.toBase64('from the API'), size: 12, sha: 'x' };
+  };
+  gh.run = (path, text) => { ran.push([path, text]); };
+  const load = async (t) => {
+    t.mock.method(globalThis, 'fetch', async (url) => { asked.push(String(url)); return raw ? new Response(raw) : new Response('', { status: 429 }); });
+    await gh.load('kits/x.js');
+  };
+  return { asked, ran, load };
+}
+const RAW_X = 'https://raw.githubusercontent.com/o/r/main/lib/kits/x.js';
+
+test('a library file the API gives is one read', async (t) => {
+  const g = refusing([], 'from raw');
+  await g.load(t);
+  assert.deepEqual(g.asked, ['api quiet']);
+  assert.deepEqual(g.ran, [['kits/x.js', 'from the API']]);
+});
+
+for (const s of [403, 429]) test(`a library file the API refuses (${s}) is read from raw.githubusercontent, and nothing else is told`, async (t) => {
+  const g = refusing([s], 'from raw');
+  await g.load(t);
+  assert.deepEqual(g.asked, ['api quiet', RAW_X]);
+  assert.deepEqual(g.ran, [['kits/x.js', 'from raw']]);
+});
+
+test('where raw refuses too, the file is asked for once more as any read, and the error names it', async (t) => {
+  const g = refusing([403, 403], '');
+  await assert.rejects(g.load(t), (e) => e.loading === 'lib/kits/x.js' && /Failed to load script lib\/kits\/x\.js: GitHub Error 403/.test(e.message));
+  assert.deepEqual(g.asked, ['api quiet', RAW_X, 'api']);
+  assert.deepEqual(g.ran, []);
+});
+
+test('a refused token is not tried on raw, and the second read tells gh-auth.js', async (t) => {
+  const g = refusing([401, 401], 'from raw');
+  await assert.rejects(g.load(t), /GitHub Error 401/);
+  assert.deepEqual(g.asked, ['api quiet', 'api']);
+});
+
+test('a library file that is not there, or a dropped connection, is one read', async (t) => {
+  for (const s of [404, 500]) {
+    const g = refusing([s], 'from raw');
+    await assert.rejects(g.load(t), new RegExp('GitHub Error ' + s));
+    assert.deepEqual(g.asked, ['api quiet']);
+    t.mock.restoreAll();
+  }
+});
