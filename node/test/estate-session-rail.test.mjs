@@ -30,7 +30,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, until } from './bootstrap.mjs';
 import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
@@ -596,4 +596,39 @@ test('a clock names a turn only within one day', () => {
   const turns = data.railTurns(r);
   assert.equal(data.railTurnNote(r, turns[0]).note, 'Opening ask');
   assert.match(data.railTurnNote(r, turns[2]).note, /^No text for this turn/);
+});
+
+// The pane itself, which the shell's view would open.
+const drawPane = () => { data.sessionTab = 'list'; data.openedPanes.sessions = true; };
+
+test('the timeline opens on a clock time over a day and on a date over longer', async () => {
+  drawPane();
+  const lane = () => window.document.querySelector('[data-title-tip$="Tap a mark to reach its session."]');
+  listRows('day', [liveRow(12, 2, [0, 30])]);
+  await until(() => lane() && /^\d+\s[AP]M\nnow$/m.test(readerSees(lane())), 'a time');
+  listRows('week', [liveRow(12, 2, [0, 30])]);
+  await until(() => /^[A-Z][a-z]{2} \d+\nnow$/m.test(readerSees(lane())), 'a date');
+});
+
+test('a mark shared by many sessions names three and counts the others', () => {
+  listRows('day', ['one', 'two', 'three', 'four', 'five'].map((id) => ({ ...liveRow(12, 2, [0]), id })));
+  const [mark] = plain(data.sessionRailAll);
+  assert.match(mark.note, /^5 user turns here, from \w+, \w+, \w+ and 2 more\. Tap to scroll to/);
+});
+
+test('Enter on a mark whose card is past the page drawn draws the card and scrolls to it', async () => {
+  drawPane();
+  const doc = window.document, pane = doc.getElementById('es'), scrolled = [];
+  pane.dataset.pane = 'estate';   // the shell's own wrapper, which scrolls
+  pane.scrollBy = (o) => scrolled.push(o.behavior);
+  const rows = Array.from({ length: 70 }, (_, i) => ({ ...liveRow(1 + i / 4, 1 + i / 4, [0]), id: 's' + i }));
+  listRows('day', rows);
+  const card = (id) => doc.querySelector('[data-session-node="r:' + id + '"]');
+  await until(() => card('s0'), 'the list');
+  assert.ok(!card('s69'), 'the oldest is not drawn yet');
+  const strip = doc.querySelector('[role="group"][aria-label$="Tap a mark to reach its session."]');
+  data.railHover = null;
+  for (const key of ['ArrowRight', 'Enter']) strip.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }));
+  await until(() => card('s69') && scrolled.length, 'the oldest card, scrolled to');
+  delete pane.dataset.pane;
 });

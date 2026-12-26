@@ -446,3 +446,21 @@ test('the memoised lists still move when their inputs do', () => {
   assert.equal(data.sessionTree.nodes.length, 1, 'new rows rebuild the tree');
   assert.deepEqual([...data.sessionNodes.map(n => n.id)], ['aaaaaaaa']);
 });
+
+test('Writes says the span it covers, and names the repo a deeper read could not reach', async () => {
+  seedSessions();
+  const doc = window.document, kinds = window.WriteKinds, commit = (sha, date) => ({ sha, msg: sha, date });
+  window.WriteKinds = { classify: () => ({ key: 'dev', label: 'Dev' }), tally: () => ({}), KINDS: [] };
+  data.openedPanes.writes = true;
+  data.activity = { 'me/web-tools': { recentCommits: [commit('abc1234', '2026-08-09T10:00:00Z'), commit('def5678', '2026-08-02T10:00:00Z')] },
+                    'me/home': { recentCommits: [commit('fed9876', '2026-08-05T10:00:00Z')] } };
+  const shown = (words) => until(() => [...doc.querySelectorAll('span')].find((s) => s.textContent === words && s.style.display !== 'none'), words);
+  await shown('2026-08-02 … 2026-08-09');
+  gh.answers.commits = (r) => (r.repo === 'me/home' ? 403 : []);
+  const deeper = [...doc.querySelectorAll('button')].find((b) => /Read 100 per repo/.test(b.textContent));
+  deeper.click();
+  await shown('1 repo could not be read: home');
+  gh.answers.commits = [];
+  data.activity = {};
+  window.WriteKinds = kinds;
+});

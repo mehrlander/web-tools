@@ -11,7 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeLayout, makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, readerSees, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
@@ -474,13 +474,13 @@ test('a session an address opened before its row came is named by the row once i
   const leave = await openSessions();
   data.sessionRows_ = [];
   await withStrip(async () => {
-    const old = window.RepoSessionsCache.summarize(rec({ session_id: 'd2222222-x', short: 'd2222222', day: '2025-01-04', started: '2025-01-04T13:00:00Z', ended: '2025-01-04T16:00:00Z', agent_session: '', repos: [{ name: 'tools', branch: 'claude/old-question', lines: 0 }] }), 'sha3');
+    const old = window.RepoSessionsCache.summarize(rec({ session_id: 'd2222222-x', short: 'd2222222', day: '2025-01-04', started: '2025-01-04T13:00:00Z', ended: '2025-01-04T16:00:00Z', agent_session: '', repos: [{ name: 'home', branch: 'main', lines: 0 }, { name: 'tools', branch: 'claude/old-question', lines: 0 }] }), 'sha3');
     data.sessionScope = 'day';
     const s = await arrive('sessions', 'sessions', 'd2222222', () => { data.sessionRows_ = [old]; });
     assert.equal(data.sessionNodes.length, 0, 'the list on screen does not hold it');
     await until(() => /old-question/.test(s.text()), 'its name in the list');
     assert.match(s.head(), /old-question/);
-    assert.match(s.text(), /tools/, 'and its repository');
+    assert.match(s.text(), /tools/, 'and the repository it branched in, not the first it checked out');
     assert.ok(strip('session').querySelector('[data-ls="body"] [x-data]') === s.slide, 'the session open is not drawn again');
     await leaveStrip('sessions');
   });
@@ -560,4 +560,60 @@ test('a strip a link opened, scrolled into view, leaves the page where it stood'
 
 test('nothing reported a console error along the way', () => {
   assert.deepEqual(problems, []);
+});
+
+// ── The Branches rows, read as drawn ─────────────────────────────────────────
+const rowOf = (name) => branchRows().find((r) => named(r, name));
+
+test('a branch row counts its head\'s other pull requests, its missing files, and a true 0 ahead', async () => {
+  seed();
+  const entry = data.activity['me/tools'];
+  Object.assign(entry.scan.branches[1], { aheadBy: 0, behindBy: 2, nUnique: 5, nLanded: 3, nDiffers: 0, nMissing: 2, missing: ['a.md', 'b.md'] });
+  entry.branchPRs = [{ number: 9, title: 'work a, again', head: 'feat/a', state: 'merged', count: 3 }];
+  data.activity = { 'me/tools': { ...entry } };
+  data.branchScope = 'all';
+  const says = (name, words) => until(() => rowOf(name) && words.test(readerSees(rowOf(name))), name + ' ' + words);
+  await says('feat/a', /^#9\n\+2$/m);   // the two besides the one shown
+  await says('feat/b', /^\[Commits this branch has that main does not\]\n0$/m);
+  const missing = [...rowOf('feat/b').querySelectorAll('button')].find((x) => x.textContent === '2 missing');
+  missing.click();
+  const head = await until(() => doc.querySelector('[data-card-head]'), 'the card');
+  await until(() => /^2\nmissing$/m.test(readerSees(head)), 'the missing files\' card');
+  data.closeRowCard();
+});
+
+test('the repo menu narrows the list to its repo, and offers every repo back', async () => {
+  seed();
+  data.activity = { ...data.activity, 'me/home': { defaultBranch: 'main', openPRs: [], scan: { branches: [
+    { name: 'feat/h', sha: 'h1', group: 'stranded', date: '2026-07-19T00:00:00Z', firstDate: '2026-07-18T00:00:00Z', subject: 'work h', aheadBy: 1, behindBy: 0 }] } } };
+  let menu = null;
+  shell.toggleRepoMenu = (repo, ev, at, opts) => { menu = opts.extra; };
+  const pick = async (label, names) => {
+    rowOf('feat/a').querySelector('[aria-label="Repo menu: me/tools"]').click();
+    menu.find((m) => m.label === label).run();
+    await until(() => branchRows().map((r) => ['feat/a', 'feat/b', 'feat/h'].find((n) => named(r, n))).sort().join() === names, names);
+  };
+  await until(() => rowOf('feat/h'), 'both repos');
+  try {
+    await pick('Show tools branches only', 'feat/a,feat/b');
+    await pick('Show all repos', 'feat/a,feat/b,feat/h');
+  } finally { delete shell.toggleRepoMenu; seed(); }
+});
+
+test('the guide peek shows the guide of the pull request its row names, and says when that one has none', async () => {
+  const saved = { BranchBrief: window.BranchBrief, GuideRender: window.GuideRender }, el = doc.body.appendChild(doc.createElement('button'));
+  const row = { repo: 'me/tools', name: 'feat/a', pr: { number: 7, title: 't' } };
+  let bodies;
+  window.BranchBrief = { readGuide: async () => ({ pulls: bodies }) };
+  window.GuideRender = { needMarked: async () => {}, bodyClass: () => '', render: (md) => ({ html: '<p>' + md + '</p>', targets: [] }) };
+  const says = async (words, pulls) => {
+    bodies = pulls;
+    data.showBranchTip(row, [], el, true, 'guide');
+    await until(() => { const p = doc.querySelector('[data-guide-peek]'); return p && readerSees(p).endsWith(words); }, words);
+    data.closeBranchTip();
+  };
+  try {
+    await says('The older one.', [{ number: 9, body: 'The newer one.' }, { number: 7, body: 'The older one.' }]);
+    await says('This pull request has no guide.', [{ number: 7, body: '' }]);
+  } finally { Object.assign(window, saved); el.remove(); }
 });

@@ -90,6 +90,7 @@ test('By topic lays the topics out by area and month, and a pick narrows every l
 
   await tap(pane.querySelector('[data-at="topic-grid"]'), 'Maps');
   await sees('[data-at="topic-lists"]', /Topics 2 Threads 1 Recurring 0 Inquiries 1 Maps Map tiles .*Tile cache/);
+  await sees('[data-at="topic-kinds"]', /All 2 New 1 Improved 0 Fixed 1 Explored 0/);   // counted within the area
   await tap(pane.querySelector('[data-at="topic-kinds"]'), 'Fixed');
   await sees('[data-at="topic-lists"]', /^(?!.*Map tiles)/);
   await tap(pane.querySelector('[data-at="topic-lists"]'), 'Threads');
@@ -122,4 +123,20 @@ test('By area lists each area with its topics by kind, and a tap opens the Table
   const chip = [...doc.querySelectorAll('button')].find((b) => b.querySelector('.ph-tag') && /Maps/.test(b.textContent) && b.querySelector('.ph-x'));
   chip.click();
   assert.equal(window.__app.sessionTopicSpec, '');
+});
+
+test('the topic status chip on the Table names the status and who it waits on', async () => {
+  const chip = () => [...doc.querySelectorAll('[data-title-tip^="Showing only sessions"]')].map(readerSees).join();
+  window.__app.sessionTab = 'table';
+  window.__app.sessionTopicSpec = 'status:open:owner';
+  await until(() => /^open · you$/m.test(chip()), 'the status with its party');
+  window.__app.sessionTopicSpec = 'status:open';
+  await until(() => /^open$/m.test(chip()), 'the status alone');
+  window.__app.sessionTopicSpec = '';
+});
+
+test('By area says how many of the sessions have one', async () => {
+  const seg = (topic, area) => ({ topic, area, kind: 'new', prs: [], turns: 1, start: 1 }), day = '2026-12-05';
+  data.sessionRows_ = [[seg('Map tiles', 'Maps')], [seg('Speed')], []].map((topicAgenda, i) => ({ id: 'cccccc0' + i, day, started: day + 'T08:00:00Z', repos: [], branches: [], topicAgenda }));
+  await until(() => [...doc.querySelectorAll('p')].some((p) => p.textContent === '1 of 3 sessions have areas'), 'the coverage, without the topic that has no area');
 });
