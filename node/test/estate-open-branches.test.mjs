@@ -11,7 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, deckGeometry, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, deckGeometry, readerSees, runLib, until } from './bootstrap.mjs';
 import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
@@ -925,4 +925,41 @@ test('each pair keys its own card, so hovering along the strip re-anchors', () =
   data.openSessionCard(row, 'files', null);
   assert.notEqual(data.rowCard.key, first);
   assert.match(data.rowCard.key, /^session:s1:/);
+});
+
+test('a commits card says which list ran short, and its last line opens that side\'s commits', async () => {
+  const card = () => window.document.querySelector('[data-card-head]')?.parentElement;
+  const says = (want) => until(() => card() && readerSees(card()).replace(/\n/g, ' ').includes(want), want);
+  const all = () => [...card().querySelectorAll('a')].find((a) => /^All commits on/.test(readerSees(a)));
+  commitCard('behind', 9);
+  data.rowCardRead = commitRead({ behindBy: 9 });
+  await says('4 more, past what the crawl keeps');
+  await until(() => readerSees(all()).endsWith('main'), 'the default branch named');
+  assert.equal(all().getAttribute('href'), 'https://github.com/me/tools/commits/main');
+  commitCard('ahead', 9);
+  data.rowCardRead = commitRead({ aheadBy: 9, commits: MAIN_LOG });
+  await says('4 more, past what GitHub lists');
+  await until(() => readerSees(all()).endsWith('feat/a'), 'the branch named');
+  assert.equal(all().getAttribute('href'), 'https://github.com/me/tools/commits/feat/a');
+  data.rowCard = null; data.rowCardRead = null; seed();
+});
+
+test('Recent\'s windows name their span and count the recent branches alone, and a lit assistant chip lets go', async () => {
+  const doc = window.document, scope = data.branchScope, ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const branch = (name, h, group = 'active') => ({ name, sha: name, group, date: ago(h), firstDate: ago(h), subject: 's', aheadBy: 1, behindBy: 0 });
+  runLib(window, 'lib/kits/assistant-mark.js');   // it tells a branch's assistant by its name
+  data.openedPanes.branches = true;
+  data.branchScope = 'active';
+  data.activity = { 'me/tools': entry([branch('claude/now', 0.5), branch('codex/day', 20), branch('claude/three', 60), branch('claude/old', 2, 'landed')], []) };
+  const windows = () => [...doc.querySelectorAll('[data-at="branch-window"] button')].map((b) => readerSees(b).replace(/\n/g, ' ')).join(', ');
+  await until(() => windows() === '1h 1, 1d 2, 3d 3, 7d 3', 'the windows');
+  const chip = () => [...doc.querySelectorAll('button')].find((b) => /^ChatGPT\n1$/.test(readerSees(b).split('\n').slice(-2).join('\n')));
+  const names = () => [...doc.querySelectorAll('[data-pattern="list"] > [data-part="item"]')].map((r) => /Open (\S+) here/.exec(readerSees(r))?.[1]).join();
+  await until(() => chip() && names().split(',').length === 3, 'the three rows and the assistants');
+  chip().click();
+  await until(() => names() === 'codex/day', 'ChatGPT alone');
+  chip().click();
+  await until(() => names().split(',').length === 3, 'all three again');
+  data.branchScope = scope;
+  seed();
 });

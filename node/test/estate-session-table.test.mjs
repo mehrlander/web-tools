@@ -28,7 +28,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, readerSees, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
@@ -904,4 +904,92 @@ test('each table draws its rows in words, and a tap on a row, a count or a badge
     Object.assign(data, open, { sessionRows_: was, activity: ACTIVITY, tabulator: null, _tableGrain: '', sessionTab: 'list', branchTab: 'cards' });
     useGrain('session');
   }
+});
+
+// DrawnTable with the three things a reader changes in Tabulator: which columns
+// show, what a header filter leaves, and the rows themselves. Like Tabulator it
+// sends dataFiltered while the rows the last pass left are still the active ones.
+class LiveTable extends DrawnTable {
+  constructor(host, opts) { super(host, opts); LiveTable.last = this; LiveTable.building++; setTimeout(() => LiveTable.building--); this.typed = {}; this.left = opts.data; }
+  redrawn() {
+    this.on_.dataFiltered?.();
+    this.left = this.opts.data.filter((d) => this.opts.columns.every((c) => !this.typed[c.field] || c.headerFilterFunc(this.typed[c.field], d[c.field], d)));
+    new DrawnTable(this.host, { ...this.opts, data: this.left }).on_ = { rowClick: this.on_.rowClick };
+  }
+  type(field, term) { this.typed[field] = term; this.redrawn(); }
+  show(field, on) { const c = this.opts.columns.find((x) => x.field === field); if (!c) throw new Error('no column ' + field); c.visible = on; this.redrawn(); }
+  showColumn(field) { this.show(field, true); }
+  hideColumn(field) { this.show(field, false); }
+  getData(which) { return which === 'active' ? this.left : this.opts.data; }
+  getDataCount(which) { return this.getData(which).length; }
+  async replaceData(rows) { this.opts.data = rows; this.redrawn(); }
+}
+const onLiveTable = async (grain, rows, body) => {
+  const doc = window.document, was = data.sessionRows_, opened = [];
+  const open = { openSessionDetail: data.openSessionDetail, openBranchDetail: data.openBranchDetail };
+  window.Tabulator = LiveTable;
+  LiveTable.building = 0;
+  data.openSessionDetail = (row, of) => opened.push('session ' + row.id + ' of ' + (of ? [...of].map((r) => r.id) : 'one'));
+  data.openBranchDetail = (row) => opened.push('branch ' + row.name);
+  try {
+    data.sessionRows_ = rows;
+    useGrain(grain);
+    Object.assign(data, { tableCols_: null, _tableGrain: '' });
+    data.setSessionTab('table');
+    await until(() => data._tableGrain === grain && !LiveTable.building, 'the table');
+    const host = data.tableHostEl(), controls = doc.querySelector('[data-at="table-controls"]');
+    await body({ opened, host, controls, table: LiveTable.last, rows: () => [...host.querySelectorAll('.row')] });
+  } finally {
+    delete window.Tabulator;
+    Object.assign(data, open, { sessionRows_: was, activity: ACTIVITY, tabulator: null, _tableGrain: '', tableCols_: null, sessionTab: 'list' });
+    useGrain('session');
+  }
+};
+
+test('a column ticked in the menu shows, and unticked goes', () => onLiveTable('session', SESSIONS, async ({ controls, rows }) => {
+  const turns = () => rows().map((r) => r.querySelector('[data-field="exchanges"]')?.textContent ?? '');
+  const item = await until(() => [...controls.querySelectorAll('li button')].find((b) => b.textContent.trim() === 'Turns'), 'the menu');
+  assert.deepEqual(turns(), ['', '']);
+  item.click();
+  assert.deepEqual(turns(), ['8', '2']);
+  item.click();
+  assert.deepEqual(turns(), ['', '']);
+}));
+
+test('the count beside the table follows rows that land, and a tap lists what a filter left', () =>
+  onLiveTable('session', SESSIONS, async ({ opened, controls, table, rows }) => {
+    const counts = (words) => until(() => readerSees(controls).split('\n').at(-1) === words, words);
+    await counts('2 sessions');
+    data.sessionRows_ = [...SESSIONS, { ...SESSIONS[1], id: 'ccc33333', failures: 0 }];
+    await counts('3 sessions');
+    table.type('failures', '3');
+    assert.equal(rows().length, 1);
+    rows()[0].click();
+    assert.deepEqual(opened, ['session bbb22222 of bbb22222']);
+  }));
+
+test('the State filter offers the states on the table, a session with no record among them', () => {
+  const activity = { 'me/web-tools': { defaultBranch: 'main', openPRs: [], branchPRs: [], scan: { branches: [
+    { name: 'claude/ghost', sha: 'a', group: 'stranded', date: iso(1), sessions: ['https://claude.ai/code/session_ghost'] }] } } };
+  data.activity = activity;
+  return onLiveTable('session', SESSIONS, async ({ table }) => {
+    const offered = table.opts.columns.find((c) => c.field === 'state').headerFilterParams.valuesLookup().map((v) => v.label);
+    assert.equal(offered.length, 3, offered.join());
+    assert.equal(offered.at(-1), 'No record');
+  });
+});
+
+test('Pairs draws a branch once however many checkouts held it, and a tap opens the branch it knows', () =>
+  onLiveTable('edge', [{ ...SESSIONS[0], repos: [...SESSIONS[0].repos, { ...SESSIONS[0].repos[0], lines: 9 }] }], async ({ opened, rows }) => {
+    const words = () => rows().map((r) => r.querySelector('[data-field="repo"] [data-title-tip]').dataset.titleTip.split(':')[0] + ' ' + r.querySelector('[data-field="branch"]').textContent);
+    assert.deepEqual(words(), ['web-tools claude/deck-swipe', 'home claude/deck-swipe']);
+    for (const r of rows()) r.querySelector('[data-field="branch"]').click();
+    assert.deepEqual(opened, ['branch claude/deck-swipe', 'session aaa11111 of one'], 'the crawl has not reached the second');
+  }));
+
+test('work on the default branch is said to be on it, whatever that branch is called', () => {
+  data.activity = { 'me/web-tools': { ...ACTIVITY['me/web-tools'], defaultBranch: 'trunk' } };
+  return onLiveTable('session', [{ ...SESSIONS[0], repos: [{ name: 'web-tools', branch: 'trunk', lines: 3 }], branches: ['trunk'] }], async ({ host }) => {
+    assert.equal(host.querySelector('[data-field="repos"] [data-title-tip]').dataset.titleTip, 'web-tools: committed straight to the default branch');
+  });
 });

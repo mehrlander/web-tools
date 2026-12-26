@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, runLib, startAlpine, tick as settle, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
+import { makeWindow, repoRoot, readerSees, runLib, startAlpine, tick as settle, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
@@ -2034,4 +2034,134 @@ test('rows replaced by as many again redraw the panes that name sessions', () =>
   data.sessionRows_ = [{ id: 'aaaa1111', repos: [], title: 'Named since' }];
   key().forEach((k, i) => assert.notEqual(k, before[i]));
   data.sessionRows_ = was;
+});
+
+// ── What the pane and the card say, read off the page ───────────────────────
+
+const cardHead = () => window.document.querySelector('[data-card-head]');
+const cardText = () => (cardHead() ? readerSees(cardHead().parentElement) : '');
+// A renderer whose turn is its words, in place of whatever an earlier test left.
+const drawTurns = () => {
+  const was = window.chatRender;
+  window.chatRender = { ready: async () => {}, message: (m) => {
+    const el = window.document.createElement('div');
+    el.textContent = m.md;
+    return el;
+  } };
+  return () => { window.chatRender = was; data.closeRowCard(); };
+};
+
+test('an ask left cut because its record could not be read says so under the ask', async () => {
+  const S = window.RepoSessionsCache, back = drawTurns();
+  const row = S.summarize(rec({ short: 'cutask01', session_id: 'cutask01-x', opening_ask: 'Combine the four tabs. '.repeat(40) }), 'x');
+  try {
+    cardOn(row, 'ask');
+    await until(() => /The ask is cut here\. The session record could not be read: /.test(cardText()), 'the reason the ask stops short');
+    assert.match(cardText(), /Combine the four tabs/, 'under the part that is held');
+  } finally { back(); }
+});
+
+test('a press on the card\'s timeline goes to the nearest turn, and the count names it', async () => {
+  const back = drawTurns(), at = (h) => '2026-08-05T' + h + ':00:00Z';
+  const row = window.RepoSessionsCache.summarize(rec({ short: 'railjump', session_id: 'railjump-x', schema: 4, exchanges: 3, opening_ask: 'first ask',
+    prompts: [{ at: at(13), text: 'first ask' }, { at: at(14), text: 'second ask' }, { at: at(16), text: 'third ask' }],
+    replies: [{ at: at(16), text: 'the answer' }] }), 'x');
+  try {
+    cardOn(row, 'turns');
+    const turns = await until(() => { const l = [...cardHead().parentElement.querySelectorAll('div')].filter((d) => /^(first|second|third) ask$|^the answer$/.test(d.textContent) && !d.children.length); return l.length > 3 && l; }, 'the turns drawn');
+    // jsdom has no layout: each turn 100px under the last, and a 100px rail.
+    turns.forEach((el, i) => Object.defineProperties(el, { offsetTop: { value: i * 100 }, offsetHeight: { value: 90 } }));
+    const rail = cardHead().querySelector('[data-title-tip^="the session, start to end"]');
+    rail.getBoundingClientRect = () => ({ left: 0, width: 100 });
+    const pressed = (x) => {
+      for (const type of ['pointerdown', 'pointerup']) rail.dispatchEvent(new window.MouseEvent(type, { bubbles: true, clientX: x }));
+      return until(() => new RegExp('^' + { 2: 1, 30: 2, 97: 3 }[x] + '\\n/3$', 'm').test(readerSees(cardHead())), 'the count after a press at ' + x);
+    };
+    for (const x of [97, 30, 2]) await pressed(x);
+  } finally { back(); }
+});
+
+test('unattributed branches outside the window are counted for the picked repo alone', async () => {
+  const orphan = (name, date) => ({ name, group: 'active', date });
+  Object.assign(data, { sessionTab: 'list', sessionStateFilter: '', activityQuery: '', sessionScope: 'day', sessionRepoFilter: '',
+    activity: {
+      'me/web-tools': { defaultBranch: 'main', scan: { branches: [orphan('now', ago(0)), orphan('past', ago(40))] } },
+      'me/home': { defaultBranch: 'main', scan: { branches: [orphan('older', ago(41)), orphan('oldest', ago(42))] } },
+    } });
+  data.sessionRows_ = [window.RepoSessionsCache.summarize(rec({ started: ago(0), ended: ago(0) }), 'x')];
+  const line = () => { const b = [...window.document.querySelectorAll('button')].find((x) => /nattributed branches/.test(x.textContent)); return b && readerSees(b).replace(/\n/g, ' '); };
+  await until(() => line() === 'Unattributed branches (1) +3 outside it', 'every repo\'s, with none picked');
+  data.sessionRepoFilter = 'web-tools';
+  await until(() => line() === 'Unattributed branches (1) +1 outside it', 'the picked repo\'s alone');
+  Object.assign(data, { sessionRepoFilter: '', activity: {} });
+});
+
+test('file attention gives each file the sessions that opened it, and its accesses in the tip', async () => {
+  const was = data.sessionAttention;
+  data.sessionAttention = [{ path: 'web-tools/a.js', count: 41, sessions: 3, last: '2026-08-05T13:00:00Z' }];
+  const open = await until(() => [...window.document.querySelectorAll('button')].find((b) => /^File attention across/.test(b.textContent.trim())), 'the line');
+  open.click();
+  const row = await until(() => [...window.document.querySelectorAll('div')].find((d) => !d.querySelector('div') && /^\s*web-tools\/a\.js/.test(d.textContent)), 'the file');
+  assert.equal(readerSees(row), 'web-tools/a.js\n[41 accesses, last 2026-08-05]\n3 ×');
+  open.click();
+  data.sessionAttention = was;
+});
+
+test('a query nothing in the window matches says whether it matches outside the window', async () => {
+  const S = window.RepoSessionsCache;
+  Object.assign(data, { sessionTab: 'list', sessionScope: 'day', sessionRepoFilter: '', sessionStateFilter: '', activity: {} });
+  data.sessionRows_ = [S.summarize(rec({ started: ago(40), ended: ago(40) }), 'x')];
+  const { EstateSearch } = window, unread = data.sessionsReadError;
+  window.EstateSearch = { ...EstateSearch, sessions: async () => ({ hits: [], searched: 1, note: '' }) };
+  data.sessionsReadError = '';
+  const said = (query, want) => {
+    data.activityQuery = query;
+    const box = () => [...window.document.querySelectorAll('div')].find((d) => /^\s*Nothing in/.test(d.textContent) && !d.querySelector('div'));
+    return until(() => box() && readerSees(box()) === want, 'the empty list to say: ' + want);
+  };
+  try {
+    await said('do the thing', 'Nothing in Day.\n1 session matches outside this view.\nShow all');
+    await said('zebra', 'Nothing in Day.\nNo session matches "zebra".');
+  } finally {
+    window.EstateSearch = EstateSearch;
+    Object.assign(data, { activityQuery: '', sessionScope: 'all', sessionsReadError: unread });
+  }
+});
+
+test('a name says where it came from: the sidebar, Gemini, or the branch', async () => {
+  const named = async (over) => {
+    const row = { ...window.RepoSessionsCache.summarize(rec(), 'sha1'), ...over };
+    const card = await sessionRow(row), name = data.sessionLabel(row);
+    return until(() => [...card.querySelectorAll('button')].find((b) => b.textContent.trim() === name)?.getAttribute('data-title-tip'), 'the tip of ' + name);
+  };
+  assert.match(await named({ title: 'Combine the tabs' }), /sidebar/);
+  assert.match(await named({ topicTitle: 'One tab from four' }), /^A title Gemini wrote/);
+  assert.match(await named({}), /branch name/);
+});
+
+test('picking a time window puts its menu away', async () => {
+  const button = window.document.querySelector('button[aria-label^="Time scope"]');
+  const items = () => [...window.document.querySelectorAll('[role="menuitemradio"]')];
+  data.sessionScope = 'day';
+  button.click();
+  const week = await until(() => items().find((b) => /7 days/.test(readerSees(b))), 'the menu');
+  week.click();
+  await until(() => !items().length, 'the menu to go');
+  assert.equal(button.getAttribute('aria-label'), 'Time scope: Week');
+  data.sessionScope = 'all';
+});
+
+test('Counts takes a branch off main for work, and counts the branches two sessions shared', async () => {
+  const S = window.RepoSessionsCache, at = (n) => 'https://claude.ai/code/session_0' + n;
+  const row = (short, repos) => S.summarize(rec({ short, session_id: short + '-x', repos }), 'x');
+  Object.assign(data, { sessionTab: 'counts', activityQuery: '', sessionRepoFilter: '', sessionLaunched: '' });
+  data.sessionRows_ = [row('count001', [{ name: 'web-tools', branch: 'main', lines: 1 }]),
+    row('count002', [{ name: 'web-tools', branch: 'claude/x', lines: 1 }, { name: 'home', branch: 'main', lines: 1 }])];
+  const branch = (name, sessions) => ({ name, group: 'active', date: ago(1), sessions });
+  data.activity = { 'me/web-tools': { defaultBranch: 'main', scan: { branches: [branch('a', [at(1), at(2)]), branch('b', [at(1), at(2)]), branch('c', [at(1)])] } } };
+  const pane = await until(() => window.document.querySelector('[data-diagram="sessions-counts-bars"]'), 'the pane');
+  const bars = () => readerSees([...pane.querySelectorAll('h3')].find((h) => h.textContent === 'Branches per session').parentElement).split('\n').slice(-4).join(' ');
+  await until(() => bars() === '0 1 1 1', 'one session with no branch, one with one');
+  await until(() => /2 branches were worked by more than one session; each is listed once/.test(readerSees(pane)), 'the note');
+  Object.assign(data, { sessionTab: 'list', activity: {} });
 });

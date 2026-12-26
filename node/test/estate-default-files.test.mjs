@@ -6,7 +6,7 @@
 // reads answer per ref.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, until } from './bootstrap.mjs';
 import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 
 const LISTING = {
@@ -197,4 +197,13 @@ test('no more than a hundred listings are kept', async () => {
   for (let i = 0; i < 105; i++) { const at = 'kept' + String(i).padStart(8, '0'); LISTING[at] = LISTING.main; CRAFT[at] = 'd2'; data.sessionDefaultStale(row(at)); }
   await settle(); await settle(); await settle();
   assert.equal(Object.keys(JSON.parse(window.localStorage.getItem('wt:defaultFilesAt:4'))).length, 100);
+});
+
+test('the row\'s mark appears when the listing it waits on arrives', async () => {
+  LISTING.latecomer11 = { ...LISTING.main, 'SKILL.md': 's0' }; CRAFT.latecomer11 = 'd2';
+  Object.assign(data, { sessionTab: 'list', sessionScope: 'all', activity: {} });
+  data.openedPanes.sessions = true;
+  data.sessionRows_ = [{ ...row('latecomer11'), id: 'latecome', agent: 'https://claude.ai/code/session_01L', day: recent.slice(0, 10), repos: [], branches: [] }];
+  const mark = await until(() => window.document.querySelector('[data-session-node] [data-default-stale]'), 'the row');
+  await until(() => readerSees(mark).endsWith('SKILL.md has changed on main since this session loaded the default skill files at latecom. Its next prompt tells it to load them again.]\n!'), 'the mark, with nothing else changing');
 });

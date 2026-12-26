@@ -365,3 +365,14 @@ test('a copied link holds what it opens, and nothing of the view it was copied f
   assert.deepEqual(q(data.sessionListLink()), { view: 'sessions', list: 'aaaa1111,bbbb2222', use: 'claude/x' }, 'the list, not the session open beside it');
   delete window.__app.sessionListSpec;
 });
+
+test('a copied session link reopens the turn it was read at, and only from the turns', () => {
+  window.history.replaceState(null, '', '/?view=sessions');
+  const params = (place) => {
+    data.items.sessions = { rows: [{ id: 'aaaa1111' }], i: 0, find: '', finds: {}, places: { aaaa1111: place } };
+    return Object.fromEntries(new URL(data.itemLink('sessions')).searchParams);
+  };
+  assert.deepEqual(params({ tab: 'turns', at: '7' }), { view: 'sessions', item: 'aaaa1111', itemtab: 'turns', at: '7' });
+  assert.deepEqual(params({ tab: 'files', at: '7' }), { view: 'sessions', item: 'aaaa1111', itemtab: 'files' });
+  data.items.sessions = null;
+});

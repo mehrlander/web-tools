@@ -883,3 +883,17 @@ test('files: contents says what the index could not cover, and repos: null reads
   assert.equal(gap.note, 'Not indexed yet: absent.');
   serve({});
 });
+
+test('contents: a words index that failed is said, and read again by the next search', async () => {
+  const CI = window.ContentIndex, X = window.SessionIndex, AT = 'state/content-index/me.tools.0.json';
+  ES.reset();
+  serve({ [CI.MANIFEST]: { repos: { 'me/tools': { sha: 's1', docs: 1, pending: 0, shards: [AT] } } }, [AT]: 500 });
+  const ask = () => ES.files({ mode: 'contents', q: 'allotment', repos: ['me/tools'], registry: REGISTRY, token: 'tkn' });
+  const first = await ask();
+  assert.equal(first.hits.length, 0);
+  assert.match(first.note, /could not be read/);
+  FILES[AT] = CI.buildShard({ 'notes.md': { blob: 'b', terms: X.tokens('allotment note') } });
+  const second = await ask();
+  assert.deepEqual([[...second.hits.map(h => h.path)], second.note], [['notes.md'], '']);
+  serve({});
+});

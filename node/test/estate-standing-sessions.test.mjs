@@ -12,7 +12,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, readerSees, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
@@ -314,7 +314,32 @@ test('a long group draws a page of its sessions, and more on a tap', async () =>
   await until(() => cards() === data.LIST_PAGE, 'one page');
   doc.querySelector('[data-session-item="more"] button').click();
   await until(() => cards() === 71, 'the rest');
-  assert.equal(doc.querySelector('[data-session-item="more"]'), null);
+  assert.ok(!doc.querySelector('[data-session-item="more"]'), 'no button once all are drawn');
   data.sessionRows_ = ROWS;
   await until(() => cards() < 71, 'the first rows back');
+});
+
+test('a standing row counts its open workthreads and those waiting on the owner, and leaves out the stale and the landed', async () => {
+  seedGroups();
+  runLib(window, 'lib/kits/inquiry-records.js');
+  const doc = window.document, now = window.Date.now, thread = (id, state, waits_on) => ({ id, title: 'Thread ' + id, state, waits_on, sessions: ['01Standi'] });
+  const path = 'me/registry:' + window.InquiryRecords.WORKTHREADS;
+  FILES[path] = { workthreads: [thread('a', 'active', 'owner'), thread('b', 'active', 'session'), thread('c', 'stale', 'owner'), thread('d', 'landed', 'none')] };
+  window.Date.now = () => now() + 60 * 60000;   // past the last read's five minutes
+  try { await data.loadStanding(); } finally { window.Date.now = now; }
+  const count = () => { const b = doc.querySelector('[data-standing-program="sessions"] [data-standing-disclosure]'); return b && readerSees(b).split('\n').filter((l) => !l.startsWith('[')).join(' '); };
+  await until(() => count() === '1 of 2', 'the count');
+  data.standingThreads = null;
+  delete FILES[path];
+});
+
+test('standing sessions that ask the same are listed newest first', async () => {
+  seedGroups();
+  const at = (id, day, key) => record(id, day, 'https://claude.ai/code/session_01Standing' + key, { state: 'ready' });
+  const names = () => [...window.document.querySelectorAll('[data-standing-group="programs"] [data-part="title"]')].map((b) => b.textContent.trim()).join();
+  data.sessionRows_ = [at('01Standi', '2026-11-20', 'AAA'), at('01Conten', '2026-11-25', 'BBB')];
+  await until(() => names() === 'Content,Sessions', 'Content, the newer, first');
+  data.sessionRows_ = [at('01Standi', '2026-11-28', 'AAA'), at('01Conten', '2026-11-25', 'BBB')];
+  await until(() => names() === 'Sessions,Content', 'and Sessions once it is the newer');
+  data.sessionRows_ = ROWS;
 });

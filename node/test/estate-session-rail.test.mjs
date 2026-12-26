@@ -30,7 +30,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, until } from './bootstrap.mjs';
 import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
@@ -284,11 +284,16 @@ test('a turn the rows drop is dropped here too, so the two lanes agree', () => {
   assert.ok(strip.every((m) => m.p > 0), 'and nothing piled on the origin');
 });
 
+test('the note counts one turn and one session in the singular', () => {
+  listRows('week', [liveRow(10, 2, [0])]);
+  assert.match(data.sessionRailAllNote, /^1 user turn from 1 session, /);
+});
+
 test('a row with no turn times contributes nothing, and the note says so', () => {
   listRows('week', [liveRow(20, 4), liveRow(10, 2, [0, 30])]);
   assert.equal(plain(data.sessionRailAll).reduce((a, m) => a + m.n, 0), 2,
     'the version-22 row adds no marks');
-  assert.match(data.sessionRailAllNote, /1 row predates turn times/);
+  assert.match(data.sessionRailAllNote, /^2 user turns from 2 sessions, .*1 row predates turn times/);
   // And the note stays inside the title-tip kit's six-line box. At 34ch a line that
   // is about 200 characters; the first draft ran to 260 and the kit clipped it
   // and said so in the console, which is the failure this guards.
@@ -596,4 +601,39 @@ test('a clock names a turn only within one day', () => {
   const turns = data.railTurns(r);
   assert.equal(data.railTurnNote(r, turns[0]).note, 'Opening ask');
   assert.match(data.railTurnNote(r, turns[2]).note, /^No text for this turn/);
+});
+
+// The pane itself, which the shell's view would open.
+const drawPane = () => { data.sessionTab = 'list'; data.openedPanes.sessions = true; };
+
+test('the timeline opens on a clock time over a day and on a date over longer', async () => {
+  drawPane();
+  const lane = () => window.document.querySelector('[data-title-tip$="Tap a mark to reach its session."]');
+  listRows('day', [liveRow(12, 2, [0, 30])]);
+  await until(() => lane() && /^\d+\s[AP]M\nnow$/m.test(readerSees(lane())), 'a time');
+  listRows('week', [liveRow(12, 2, [0, 30])]);
+  await until(() => /^[A-Z][a-z]{2} \d+\nnow$/m.test(readerSees(lane())), 'a date');
+});
+
+test('a mark shared by many sessions names three and counts the others', () => {
+  listRows('day', ['one', 'two', 'three', 'four', 'five'].map((id) => ({ ...liveRow(12, 2, [0]), id })));
+  const [mark] = plain(data.sessionRailAll);
+  assert.match(mark.note, /^5 user turns here, from \w+, \w+, \w+ and 2 more\. Tap to scroll to/);
+});
+
+test('Enter on a mark whose card is past the page drawn draws the card and scrolls to it', async () => {
+  drawPane();
+  const doc = window.document, pane = doc.getElementById('es'), scrolled = [];
+  pane.dataset.pane = 'estate';   // the shell's own wrapper, which scrolls
+  pane.scrollBy = (o) => scrolled.push(o.behavior);
+  const rows = Array.from({ length: 70 }, (_, i) => ({ ...liveRow(1 + i / 4, 1 + i / 4, [0]), id: 's' + i }));
+  listRows('day', rows);
+  const card = (id) => doc.querySelector('[data-session-node="r:' + id + '"]');
+  await until(() => card('s0'), 'the list');
+  assert.ok(!card('s69'), 'the oldest is not drawn yet');
+  const strip = doc.querySelector('[role="group"][aria-label$="Tap a mark to reach its session."]');
+  data.railHover = null;
+  for (const key of ['ArrowRight', 'Enter']) strip.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }));
+  await until(() => card('s69') && scrolled.length, 'the oldest card, scrolled to');
+  delete pane.dataset.pane;
 });
