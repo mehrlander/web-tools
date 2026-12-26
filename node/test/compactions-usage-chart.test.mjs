@@ -77,7 +77,7 @@ function component(files) {
   const c = factory(null);
   c.gh = { get: async (p) => { reads.push(p); if (!(p in files)) throw Object.assign(new Error('404'), { status: 404 }); return { text: files[p] }; } };
   c.rows = [FIRST, SECOND, OTHER].map((id) => ({ id, path: 'p/' + id + '.json', size: 1,
-    day: id.slice(0, 10), short: id.slice(11, 19), at: new Date() }));
+    day: id.slice(0, 10), short: id.slice(11, 19), at: new Date(0) }));
   c.sel = FIRST;
   return { c, reads };
 }
