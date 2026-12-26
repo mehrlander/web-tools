@@ -218,6 +218,19 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   d.clockTick(); await tick(2);
   assert.equal(cacheReads(), reads + 1, 'and only once');
   assert.equal(filesRead(), 1, 'the cache has not moved, so its file is not read again');
+  // A due read that fails starts the wait over: the next second asks nothing.
+  const { req } = window.GH.prototype;
+  let asked = 0;
+  window.GH.prototype.req = async (path) => { if (/state/.test(path)) asked++; throw new Error('offline'); };
+  d.recentAt -= d.RECENT_EVERY; d._recentTry = 0;
+  d.clockTick();
+  await until(() => asked && !d.recentLoading, 'the read that fails');
+  const tried = asked;
+  assert.ok(+ring.querySelector('[role=progressbar]').getAttribute('aria-valuenow') > 90, 'the ring is full again');
+  d.clockTick();
+  assert.deepEqual([d.recentLoading, asked], [false, tried]);
+  window.GH.prototype.req = req;
+  d.recentAt += d.RECENT_EVERY;
   d.recentCards = d.recentCards.filter(c => c.number !== 77);
   d.closeFloor(); await tick(2);
   assert.ok(host.querySelector('[data-fab-clock-tick]'), 'and keeps ticking in the standing footer when it is put away');

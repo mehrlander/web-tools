@@ -199,6 +199,16 @@ test('pasteRoute explains a rundown id with no record, and lets a bare unknown i
   assert.equal(events.filter(e => e.type === 'web-tools:open-session').at(-1)?.detail?.id, '56f0064f');
 });
 
+test('a dropped branch link is found among the branches the activity cache lists, or said to be missing', async () => {
+  const { shell } = makeShell({ browserStore: { repo: '' } });
+  shell.branchNames = { 'me/home': ['main', 'claude/x'] };
+  const look = (name) => shell.dropLookup({ kind: 'branch', repo: 'me/home', name });
+  const found = await look('claude/x');
+  assert.equal(found.state, 'found');
+  assert.deepEqual(found.rows, [['Branch', 'claude/x']]);
+  assert.equal((await look('claude/gone')).state, 'missing');
+});
+
 test('a sessions cache that did not read is said to be unread, not to lack the session', async () => {
   const id = 'session_01UnknownSession', url = 'https://claude.ai/code/' + id;
   for (const [token, GH, why] of [['tkn', fakeGH({ files: { 'mehrlander/web-tools-private:state/sessions.json': 403 } }).GH, /could not be read: .*403/], ['', fakeGH({}).GH, /needs a GitHub token/]]) {
