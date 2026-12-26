@@ -405,7 +405,7 @@ node/render/scenarios/tending-findings.mjs,,node/render/scenarios,36,driver,,no,
 node/render/scenarios/tending-stand-in.mjs,,node/render/scenarios,48,driver,,no,no,no
 node/render/scenarios/token-usage-view.mjs,"the Activity row's Token usage tab over stand-in usage extracts, token-free",node/render/scenarios,140,driver,,no,no,no
 node/render/scenarios/toss-fragment.mjs,prove toss-render hands a trailing #frag to the rendered page in both trust postures,node/render/scenarios,96,driver,,no,no,no
-node/render/scenarios/toss-look-documents.mjs,,node/render/scenarios,45,driver,,no,no,no
+node/render/scenarios/toss-look-documents.mjs,,node/render/scenarios,58,driver,,no,no,no
 node/render/scenarios/traffic-fit-check.mjs,,node/render/scenarios,84,driver,,no,no,no
 node/render/scenarios/traffic-load-probe.mjs,,node/render/scenarios,200,driver,node/render/scenarios/traffic-fit-check.mjs,no,no,no
 node/render/scenarios/transform-layout-view.mjs,"Drives the Transform page to the Layout view on a small budget extract, through the component's own ingest, run and view switch rather than by planting a model.",node/render/scenarios,72,driver,,no,no,no

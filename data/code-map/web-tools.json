@@ -650,9 +650,9 @@
    "path": "pages/toss-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2218,
-   "bytes": 123774,
-   "tests": 64,
+   "lines": 2222,
+   "bytes": 123664,
+   "tests": 65,
    "boot": "loader",
    "routes": [
     "app"
@@ -3083,17 +3083,17 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1192,
-   "bytes": 64025,
-   "tests": 31,
+   "lines": 1197,
+   "bytes": 64363,
+   "tests": 32,
    "bundle": {
     "app": {
-     "raw": 35312,
-     "gz": 10122
+     "raw": 35395,
+     "gz": 10145
     },
     "lib": {
-     "raw": 35312,
-     "gz": 10122
+     "raw": 35395,
+     "gz": 10145
     }
    }
   },
@@ -4337,17 +4337,17 @@
    "path": "lib/kits/fab-dock.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 270,
-   "bytes": 14295,
+   "lines": 274,
+   "bytes": 14641,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 10314,
-     "gz": 2879
+     "raw": 10429,
+     "gz": 2930
     },
     "lib": {
-     "raw": 10314,
-     "gz": 2879
+     "raw": 10429,
+     "gz": 2930
     }
    }
   },
@@ -8061,7 +8061,7 @@
    "family": "loader",
    "lines": 463,
    "bytes": 22889,
-   "tests": 145,
+   "tests": 146,
    "bundle": {
     "app": {
      "raw": 14362,
@@ -9105,7 +9105,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 267,
+   "tests": 268,
    "invocation": "imported"
   },
   {

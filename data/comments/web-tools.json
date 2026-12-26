@@ -40754,6 +40754,12 @@
 ],[],[]],
 
 ["comment",[
+"Alpine can reach a page's own mount before fab.js is in: Toss starts Alpine to draw",
+"a document while its launcher is still on the way. This answers `fab()` until fab.js",
+"registers the component of that name, which comes first from then on and starts the mount."
+],[],[]],
+
+["comment",[
 "The FAB is standing equipment: every page that boots this chain gets one",
 "unless it mounts its own or opts out with data-no-fab on <html>/<body>.",
 "A page with no Alpine gets it pulled in, which is a real cost paid for a",
@@ -57980,6 +57986,12 @@
 ["comment",[
 "The launcher's own edge and face, read off the disc as drawn, so the",
 "dock wears exactly what the launcher wears in any theme."
+],[],[]],
+
+["comment",[
+"The disc fades clear as it docks and back as it leaves, and a walkthrough",
+"that restarts reads it again in that time: a colour it shows part of the way",
+"would leave the card see-through, so the last whole one serves."
 ],[],[]],
 
 ["comment",[
@@ -115331,7 +115343,8 @@
 ["header",[
 "A walkthrough across two documents on the toss renderer, its keys joined to",
 "the address with `&` as look-link.py and look.js write them: the first",
-"document draws, Next opens the second, and a reload there keeps the stop.",
+"document draws, Next opens the second, and a reload there keeps the stop. The first",
+"visit starts the walkthrough once, and a restart hands the card a solid ground.",
 "",
 "  npm run shot -- pages/toss-render.html --script node/render/scenarios/toss-look-documents.mjs",
 "",
@@ -115352,7 +115365,9 @@
 ["comment",[
 "A changed fragment makes the renderer reload itself, so start from a blank",
 "document rather than from the open page."
-],[],[]]
+],[],[]],
+
+["comment","Once the launcher stands in the card, the walkthrough is put up again.",[],[]]
 ]],
 ["node/render/scenarios/traffic-fit-check.mjs",[
 ["header",[
@@ -130621,7 +130636,12 @@
 
 ["comment","The way in is a drawing of its own; here the launcher is in the slot at once.",[],[]],
 
-["comment","A dock the look kit draws anew is found on the next frame.",[],[]]
+["comment","A dock the look kit draws anew is found on the next frame.",[],[]],
+
+["comment",[
+"A walkthrough that restarts has the launcher leave the card and join the next one",
+"while its colours are still fading back (Toss, on the owner's iPhone, 2026-12-26)."
+],[],[]]
 ]],
 ["node/test/fab-menu.test.mjs",[
 ["header",[
@@ -131122,6 +131142,8 @@
 "press as anywhere, and a drag out of it ends the walkthrough and leaves the",
 "launcher where it was dropped."
 ],[],[]],
+
+["comment","Its face is a Tailwind class, which nothing compiles here.",[],[]],
 
 ["comment","A walkthrough that ends on its own sends the launcher back.",[],[]],
 
@@ -135806,6 +135828,18 @@
 ],[],[]],
 
 ["comment","── By the blob sha a read gave ─────────────────────────────────────────────",[],[]]
+]],
+["node/test/late-launcher.test.mjs",[
+["header",[
+"A page whose launcher's file arrives after Alpine has started: the mount waits",
+"without an error, and the file starts it. Toss does this with a document",
+"address, where the renderer starts Alpine and the launcher loads beside it."
+],[],[]],
+
+["comment",[
+"Alpine is Node's own here, and looks a name up in Node's global as it would in a page's.",
+"own way: the boot file starts by reading the network, so its one line is lifted out and run"
+],[],[]]
 ]],
 ["node/test/launcher-faults.test.mjs",[
 ["header",[
@@ -156258,6 +156292,8 @@
 ["node/test/toss-inline-viewer.test.mjs",[
 ["comment","`order` is what a reader would see happen, `asked` the refs the viewer's code was loaded at.",[],[]],
 
+["comment","Beside the address, a walkthrough's keys start it once for the shell and once for the document.",[],[]],
+
 ["comment",[
 "Use the real Look resolver and the same private contents API boundary as",
 "a saved walkthrough. Only file loading and layout are fixture equipment."
@@ -176189,6 +176225,11 @@
 ["comment",[
 "kits/link-route.js again at the viewer's ref: entry.js booted main's, and",
 "the data view's Map link (mapLink, below) reads this ref's rule."
+],[],[]],
+
+["comment",[
+"Written before the shell loads: a walkthrough's keys still beside the address",
+"(`&look=`) would have the shell start it now, and the document start it again."
 ],[],[]],
 
 ["comment","A real frame preserves viewport media queries at the requested width.",[],[]],
