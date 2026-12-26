@@ -24926,7 +24926,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
           <template x-if=\"at().qu && waits(at().qu) && !short\">\n\
-            <div class=\"flex flex-none flex-wrap items-center gap-2 border-t border-base-300 bg-base-100 py-2 pr-20 pl-4 @3xl:hidden\" data-part=\"footer\">\n\
+            <div class=\"flex flex-none flex-wrap items-center gap-2 border-t border-base-300 bg-base-100 px-4 py-2 @3xl:hidden\" data-part=\"footer\">\n\
               <template x-for=\"c in callsFor(at().qu.n)\" :key=\"c.id\">\n\
                 <span class=\"contents\" x-html=\"callHtml(c)\"></span>\n\
               </template>\n\
@@ -25031,9 +25031,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
     <section x-show=\"done() ? rec.log.length : rec.next\" data-part=\"next\"\n\
-             class=\"flex flex-none items-center gap-3 border-t border-l-4 py-1.5 pr-20 pl-3 @5xl:pl-5\"\n\
+             class=\"flex flex-none items-center gap-3 border-t border-l-4 px-3 py-1.5 @5xl:px-5\"\n\
              :class=\"(done() ? 'border-base-300 bg-base-200/50' : nextTone()) + (fills() ? ' @max-3xl:hidden' : '')\">\n\
       <div class=\"max-h-18 min-w-0 flex-1 overflow-y-auto text-base leading-6 @3xl:max-h-12 [scrollbar-width:thin] [&_a]:link\" :data-title-tip=\"nextWhen()\">\n\
         <span class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"done() ? status().label + (rec.front.closed ? ' ' + rec.front.closed : '') : 'Next'\"></span>\n\
@@ -26155,9 +26154,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
                   <form @submit.prevent=\"addItemNote(SNAG_PATH, it)\"\n\
-                        class=\"sticky bottom-0 z-10 mt-auto flex gap-2 border-t border-base-200 bg-base-100 py-2 pr-16\">\n\
+                        class=\"sticky bottom-0 z-10 mt-auto flex gap-2 border-t border-base-200 bg-base-100 py-2\">\n\
                     <input x-model=\"itemNoteDrafts[itemAbout(SNAG_PATH, it)]\" placeholder=\"Note…\" autocomplete=\"off\" aria-label=\"A note about this snag\"\n\
                            @keydown.escape.prevent.stop=\"$el.blur()\" @keydown.left.stop @keydown.right.stop\n\
                            class=\"input input-bordered input-sm text-base flex-1 min-w-0\">\n\
@@ -26241,7 +26239,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </div>\n\
 \n\
                   <form @submit.prevent=\"addItemNote(JOT_PATH, it)\"\n\
-                        class=\"sticky bottom-0 z-10 mt-auto flex gap-2 border-t border-base-200 bg-base-100 py-2 pr-16\">\n\
+                        class=\"sticky bottom-0 z-10 mt-auto flex gap-2 border-t border-base-200 bg-base-100 py-2\">\n\
                     <input x-model=\"itemNoteDrafts[itemAbout(JOT_PATH, it)]\" placeholder=\"Note…\" autocomplete=\"off\" aria-label=\"A note about this jot\"\n\
                            @keydown.escape.prevent.stop=\"$el.blur()\" @keydown.left.stop @keydown.right.stop\n\
                            class=\"input input-bordered input-sm text-base flex-1 min-w-0\">\n\

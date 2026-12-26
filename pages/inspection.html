@@ -1072,7 +1072,7 @@
     // selected output, the width of the page.
     // Versions carry their controls on their cards, so no strip under both.
     $('root').innerHTML = `<div id="panes"><div id="list" role="listbox" aria-label="Runs" class="[scrollbar-gutter:stable]"></div><div id="card"></div></div>
-      ${P.versions ? '' : `<section id="out" aria-label="Output" class="@container flex-none rounded-lg border border-base-300 bg-base-100 py-2 pl-3.5 pr-20"></section>`}`;
+      ${P.versions ? '' : `<section id="out" aria-label="Output" class="@container flex-none rounded-lg border border-base-300 bg-base-100 px-3.5 py-2"></section>`}`;
     const list = $('list');
     list.innerHTML = ids().map(id => rowHTML(id === SHARED ? id : runOf(id))).join('');
     let sel = (() => { const h = window.UrlParams.get('run'); return runOf(h) ? h : ids()[0]; })();
