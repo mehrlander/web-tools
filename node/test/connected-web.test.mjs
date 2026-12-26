@@ -24,7 +24,7 @@ function build(files, priv) {
     execFileSync('python3', [path.join(repoRoot, 'python/connected-web.py'), '--repo', 'home=' + home,
       ...['web-tools', 'web-tools-private', 'budget-drs'].flatMap(r => ['--repo', r + '=' + (r === 'web-tools-private' ? privRoot : none)]), '--out', out], { stdio: 'pipe' });
     const read = f => readFileSync(path.join(out, f), 'utf8');
-    return { map: JSON.parse(read('explore.json')), summary: JSON.parse(read('summary.json')), csv: read('edges.csv') };
+    return { map: JSON.parse(read('explore.json')), summary: JSON.parse(read('summary.json')), csv: read('edges.csv'), propositions: JSON.parse(read('backlinks/proposition.json')).targets };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -89,4 +89,15 @@ test('an inquiry links to the charter of the program it names, and a blank one t
   const rows = csv.split('\n').filter(l => l.includes(',inquiry program,')).map(l => l.split(',').filter(c => /^web|direct|missing/.test(c)).join(' '));
   assert.deepEqual(rows, ['web-tools-private:inquiries/one.md web-tools-private:programs/content/README.md direct',
     'web-tools-private:inquiries/three.md web-tools-private:programs/gone/README.md missing']);
+});
+
+test('a proposition lists what links to it or names it, by its number, a document of it or an id from before it had one', () => {
+  const { propositions } = build({ 'README.md': '# Home\n' }, {
+    'propositions/40.json': '{}', 'propositions/7.json': '{}', 'propositions/ids.json': JSON.stringify({ 'e39dc56a-old-hold': [7] }),
+    'inquiries/one.md': '# One\n\nSee [the page](https://mehrlander.github.io/web-tools/pages/matter.html#id=40-2).\n',
+    'inquiries/two.md': '# Two\n\n- Proposition 40 waits, as does e39dc56a-old-hold.\n- Proposition 99 is not in the store, nor is f00dcafe-no-such-hold.\n',
+  });
+  const named = Object.fromEntries(Object.entries(propositions).map(([n, list]) => [n, list.map((b) => [b.l, b.f])]));
+  assert.deepEqual(named, { 40: [['One', 'inquiry prose link'], ['Two', 'inquiry names proposition']], 7: [['Two', 'inquiry names proposition']] });
+  assert.match(propositions[7][0].c, /^Proposition 40 waits/);
 });

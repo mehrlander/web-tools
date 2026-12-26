@@ -5903,6 +5903,9 @@
   .max-h-\[34dvh\] {
     max-height: 34dvh;
   }
+  .max-h-\[34vh\] {
+    max-height: 34vh;
+  }
   .max-h-\[36\%\] {
     max-height: 36%;
   }
@@ -10299,6 +10302,9 @@
   .pr-16 {
     padding-right: calc(var(--spacing) * 16);
   }
+  .pr-24 {
+    padding-right: calc(var(--spacing) * 24);
+  }
   .pr-px {
     padding-right: 1px;
   }
@@ -14160,6 +14166,9 @@
     .sm\:gap-y-1\.5 {
       row-gap: calc(var(--spacing) * 1.5);
     }
+    .sm\:gap-y-2 {
+      row-gap: calc(var(--spacing) * 2);
+    }
     .sm\:gap-y-3 {
       row-gap: calc(var(--spacing) * 3);
     }
@@ -14460,6 +14469,9 @@
     }
     .lg\:pb-6 {
       padding-bottom: calc(var(--spacing) * 6);
+    }
+    .lg\:pl-6 {
+      padding-left: calc(var(--spacing) * 6);
     }
     .lg\:text-2xl {
       font-size: var(--text-2xl);
