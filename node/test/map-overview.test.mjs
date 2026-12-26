@@ -113,6 +113,14 @@ test('a search in Contents fades the tiles it leaves out, and pointing at a tab 
   m.done();
 });
 
+test('a tile of Contents opens its tab', async () => {
+  const m = await open('overview', { host: '', app: { goMapTab(k) { this.mapTab = k; } } });
+  const tile = await until(() => m.el.querySelector('[data-at="diagram-map-contents-tree"] [data-node="kits"]'), 'the chart');
+  tile.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await until(() => window.__app.mapTab === 'kits', 'the tab of the tile');
+  m.done();
+});
+
 // ── Diagrams ───────────────────────────────────────────────────────────────
 const SHOTS = REGISTRY + ':thumbs/' + HUB + '/diagrams/';
 const FIGURES = 'id,file,function,view,gloss,source,layout,interactive,drawn,name,phone\n'

@@ -2,11 +2,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import jsyaml from 'js-yaml';
 import { readerSees, tick, until } from './bootstrap.mjs';
 import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
-const { window, open } = await mapPage({ answers: { '/user/repos': ['home', 'yard', 'web-tools', 'den'].map((n) => ({ full_name: 'mehrlander/' + n, private: n !== 'web-tools', pushed_at: '2026-01-02T00:00:00Z' })) } });
+const { window, open } = await mapPage({ answers: { 'actions/workflows/*/runs': { workflow_runs: [] }, '/user/repos': ['home', 'yard', 'web-tools', 'den'].map((n) => ({ full_name: 'mehrlander/' + n, private: n !== 'web-tools', pushed_at: '2026-01-02T00:00:00Z' })) } });
 const { document } = window;
+window.jsyaml = jsyaml;
 window.CSS ??= { escape: (s) => String(s).replace(/[^\w-]/g, (c) => '\\' + c) };
 window.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (t, k) => k in t ? t[k] : () => ({ width: 0, data: [0, 0, 0, 0], addColorStop() {} }) });
 const one = (s) => s.replace(/\s+/g, ' ').trim();
@@ -661,5 +663,379 @@ test('Types counts the documents of each type by repository, and a pick lists th
   await m.reads('Memo Garden · Talk ... Says one thing. ... to from ... All 3 ... web-tools 2 ... home 1');
   m.type('days');
   await m.reads('Memo Says one thing. ... 0 Log ... days [Documents] 1 [Repository] All 1 home 1 home/l/ x.md');
+  await m.done();
+});
+
+// The inventory's four files, one a browser check without a count, and what explains two of them.
+const TESTS = hub({ 'docs/tests-authored.csv': table(`path|kind|protects
+node/test/pine.test.mjs|behavior|A pine tree stands.
+node/test/oak.test.mjs|gate|An oak is counted.
+node/test/view.mjs|behavior|A page is drawn.
+node/test/elm.test.mjs|behavior|An elm runs.
+node/test/fig.test.mjs|gate|A fig is read.`),
+  'docs/tests.csv': table(`path|test_count|method|runner|boot_smoke|test_names
+node/test/pine.test.mjs|3|pure|suite|1|Grows;Mounts;Falls
+node/test/oak.test.mjs|1200|read|suite||Counts
+node/test/view.mjs||read|npm run view||
+node/test/elm.test.mjs|2|kit|suite||Runs;Stops
+node/test/fig.test.mjs|5|read|suite||Ripens`),
+  'node/test/fig.test.mjs': 'test("Ripens", () => {});\n', 'data/tests/reach.json': 404,
+  '.web-tools.json': { estate: true },
+  'data/checks-reading/explanations.csv': table(`script|kind|term|requirement|a|a_mode|b|b_mode|failure|limit|script_sha
+node/test/oak.test.mjs|parity|same|Both agree|the list|run|the folder|read|one is longer|that either is right|x
+node/test/oak.test.mjs|bound|under|It is short|the cell|read|a number|given|it grows|that it is good|x
+node/test/oak.test.mjs|parity|same|Both sort|the rows|read|the names|read|one is late|a reason|x
+node/test/pine.test.mjs|parity|same|One tree|a|run|b|run|c|d|x`) });
+// A row's name also says which file it opens.
+const testRows = (m, ...names) => m.rows(names.map((n) => `[Read node/test/${n}${n === 'view' ? '' : '.test'}.mjs here] ${n}`), '[data-test-row] [data-part="title"]');
+
+test('Tests counts its files, and a filter or a tap on the chart leaves its rows', async () => {
+  const m = await see('tests', TESTS), list = (...names) => testRows(m, ...names);
+  await m.reads(`5 files [1,210 tests: about this count] 1,210 tests ... gate 2 [ ... behavior 3 files, by method and runner ... suite 4 npm test ... browser 1 1 npm script
+    ... kit [1 kit files run by suite] 1 ... read [2 read files run by suite] 2 [1 read files run by browser] 1 ... pure [1 pure files run by suite] 1
+    ... runner ... suite [4 files] files: 4 [1210 test declarations] tests: 1,210 ... browser [1 files] files: 1 tests: — ... method kit
+    ... An elm runs. ... method read ... [1,200 tests in oak: view details] 1,200 An oak is counted. ... [Test count unavailable in view: view details] — A page is drawn. npm run view ... 1 smoke [3 tests in pine: view details] 3 A pine tree stands.`);
+  await list('elm', 'oak', 'view', 'fig', 'pine');
+  assert.equal(m.el.querySelector('[data-node="read|suite"] [style*="width"]').style.width, '100%', 'the fullest cell fills its column');
+  const clear = () => m.all('button').some((b) => one(b.textContent) === 'clear filters' && drawn(b));
+  assert.equal(clear(), false, 'nothing to clear');
+  await m.tap('[data-test-filters] button', 'gate');
+  await list('oak', 'fig');
+  await until(clear, 'a filter to clear');
+  await m.tap('[data-test-filters] button', 'behavior');
+  await m.tap('[data-test-filters] button', 'suite');
+  await list('elm', 'pine');
+  await m.reads('runner suite: globbed by node --test');
+  await m.button('clear filters');
+  await list('elm', 'oak', 'view', 'fig', 'pine');
+  await m.tap('[data-node="read|browser"]');
+  await list('view');
+  await m.tap('[data-node="read|browser"]');
+  await list('elm', 'oak', 'view', 'fig', 'pine');
+  await m.done();
+});
+
+test("Tests: a count opens what it counts, and a name opens its file among those shown", async () => {
+  const m = await see('tests', TESTS), panel = (text) => m.reads(text, () => m.el.querySelector('[data-test-tip-panel]'));
+  await until(() => m.part.testExplain, 'what is explained');
+  await m.tap('[data-test-count="node/test/pine.test.mjs"]');
+  await panel('pine 3 tests behavior ... Test names Grows Mounts [ ... smoke Falls');
+  await m.tap('[data-test-count="node/test/oak.test.mjs"]');
+  await panel('oak 1,200 tests gate ... parity same 2 comparisons Both agree ... fails when one is longer ... Both sort ... fails when one is late ... bound under It is short');
+  await m.tap('[data-test-count="node/test/view.mjs"]');
+  await panel('view Test count unavailable ... This browser');
+  await m.tap('[data-test-metric="files"]');
+  await panel('5 files ... 4 Suite files 1 Browser checks');
+  await m.tap('[data-test-files-summary] button', '1');
+  await testRows(m, 'view');
+  await m.button('clear filters');
+  await m.tap('[data-test-filters] button', 'gate');
+  await testRows(m, 'oak', 'fig');
+  await m.tap('[data-test-row] [data-part="title"]', 'fig');
+  await deckReads('2 / 2');
+  await deckReads('test("Ripens", () => {});');
+  await deckShut();
+  await m.done();
+});
+
+test("Tests lists the runs the repositories declare, and what other repositories' checks compare", async () => {
+  const none = await see('tests', { ...TESTS, [REGISTRY + ':state/configs.json']: { repos: {} } }, { token: true });
+  await none.reads('How checks run ... No workflow runs are declared in the repositories read.');
+  await none.done();
+  const m = await see('tests', { ...TESTS, [REGISTRY + '@background:data/tests/latest.json']: 404,
+    [REGISTRY + ':state/configs.json']: { repos: { 'mehrlander/home': { config: { estate: true, checking: { files: 'f.csv', comparisons: 'c.csv', as_of: '2026-12-03' } } } } },
+    'mehrlander/home:.web-tools.json': { estate: true }, 'mehrlander/home:tools/ash.py': 'x', 
+    'mehrlander/home:f.csv': table(`path|oracle|scope|blocks|stop_sites
+tools/ash.py|a list|every row|the save|3
+tools/fir.py|none|one file|nothing|0
+tools/yew.py|a sum|every file|the merge|2`),
+    'mehrlander/home:c.csv': table(`script|kind|term|requirement|a|a_mode|b|b_mode|failure|limit|unit
+tools/ash.py|parity|same|Both agree|the rows|read|the names|read|one is late|a reason|stop site
+tools/ash.py|bound|under|It is short|the cell|read|a number|given|it grows|that it is good|stop site
+tools/box.py|parity|same|One box|a|run|b|run|c|d|stop site`),
+    ...hub({ '.web-tools.json': { estate: true, checking: { execution: [{ workflow: '.github/workflows/grow.yml', job: 'one', step: 'Grow', purpose: 'Grows it.', limits: 'No fruit.', checks: [{ path: 'tools/leaf.py', purpose: 'a leaf' }] }] } },
+      '.github/workflows/grow.yml': 'name: Grow\non: push\njobs:\n  one:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Grow\n        run: npm run grow\n' }) }, { token: true });
+  await m.reads(`In the estate home 3 comparisons under 2 files · 3 files in its reading · unit: stop site · read 2026-12-03
+    ash.py tools a list every row the save 3 stop sites [2 comparisons for tools/ash.py: view details] 2 comparisons ... box.py tools not in this repo's reading ... 1 comparison
+    1 files in the reading have no comparison rows yet ... 1 files stop nowhere, so there is nothing to compare: fir.py
+    How checks run ... Grow / one ... Grows it. ... Triggers: push npm run grow leaf.py : a leaf`);
+  const link = (text) => m.all('a').find((a) => words(a) === text)?.href;
+  assert.equal(link('Results on GitHub'), 'https://github.com/mehrlander/web-tools/actions/workflows/grow.yml');
+  await m.tap('[data-estate-test-details]');
+  await m.reads('ash.py ... Both agree the rows (read) against the names (read) fails when one is late ... It is short', () => m.el.querySelector('[data-test-tip-panel]'));
+  await m.done();
+
+  // A branch the reader names in the address, its file opened on that branch.
+  const was = window.location.href;
+  window.history.replaceState({}, '', '?checking=mehrlander/yard@draft:f.csv,c.csv');
+  try {
+    const o = await see('tests', { ...TESTS, 'mehrlander/yard@draft:.web-tools.json': { estate: true }, 'mehrlander/yard@draft:f.csv': 'path,oracle,scope,blocks,stop_sites\n',
+      'mehrlander/yard@draft:c.csv': table(`script|kind|term|requirement|a|a_mode|b|b_mode|failure|limit|unit
+tools/box.py|parity|same|One box|a|run|b|run|c|d|stop site`) });
+    await o.reads('In the estate yard@draft laid over from the address, not the crawl 1 comparison');
+    assert.equal(o.all('a').find((a) => a.getAttribute('href')?.endsWith('tools/box.py'))?.getAttribute('href'), 'https://github.com/mehrlander/yard/blob/draft/tools/box.py');
+    await o.done();
+  } finally { window.history.replaceState({}, '', was); }
+});
+
+test('Tests: a lookup lists the files that read a path twelve at a time, each with its last cost', async () => {
+  const names = Array.from({ length: 30 }, (_, i) => 'node/test/t' + String(i + 1).padStart(2, '0') + '.test.mjs'), path = 'lib/kits/sap.js';
+  const run = { schema: 'web-tools-test-run/1', source: { repo: HUB, checkout_sha: 'a'.repeat(40), dirty: false }, runtime: { platform: 'linux', arch: 'x64', node: '22.0.0', concurrency: 2 },
+    mode: 'full', complete: true, exit_code: 0, finished_at: '2026-12-01T12:00:00Z', wall_ms: 90000, sum_process_wall_ms: 120000,
+    tests: names.map((p, i) => ({ path: p, elapsed_ms: 1500 + i, complete: true, exit_code: 0, files: [p, path], directories: [], missing: [], opaque: [] })) };
+  const record = 'data/tests/runs/2026-12/1-1.json';
+  const m = await see('tests', { ...TESTS, ...hub({ 'docs/tests-authored.csv': 'path,kind,protects\n' + names.map((p) => p + ',behavior,Holds.').join('\n') + '\n',
+    'docs/tests.csv': 'path,test_count,method,runner,boot_smoke,test_names\n' + names.map((p) => p + ',1,pure,suite,,One').join('\n') + '\n', 'data/tests/reach.json': run }),
+    [REGISTRY + ':state/configs.json']: { repos: {} }, [REGISTRY + '@background:data/tests/latest.json']: { schema: 'web-tools-test-measures/1', record }, [REGISTRY + '@background:' + record]: run }, { token: true });
+  const look = (text) => { const i = m.el.querySelector('[data-test-observations] input'); i.value = text; i.dispatchEvent(new window.Event('input', { bubbles: true })); };
+  const shown = (n) => until(() => m.all('[data-test-observed-row]').length === n, n + ' rows').catch(() => assert.equal(m.all('[data-test-observed-row]').length, n));
+  await m.reads('Test files in this lookup: 30');
+  look(path);
+  await m.reads('Test files in this lookup: 30 ... t01 ... 1.50 s');
+  await shown(12);
+  await m.button('Show 12 more');
+  await shown(24);
+  look('lib/kits/sap');
+  await shown(12);
+  await m.done();
+});
+
+// Six families of icons over three groups: one that does not read, a glyph three families share, a drawn mark with two others in its folder.
+const MARK = (d, fill = 'currentColor') => `<svg xmlns="http://www.w3.org/2000/svg"><desc>${d}</desc><path fill="${fill}" d="M0 0h1v1z"/></svg>`;
+const ICONS = { ...hub({ 'docs/icon-families.csv': table(`family|group|label|source|icon_column|name_column|doc
+signs|emoji|Signs|docs/signs.csv|glyph|label|docs/SIGNS.md#the-signs
+tools|phosphor|Tools|docs/tools.csv|icon|path|docs/tools.csv
+moods|phosphor|Moods|docs/moods.csv|icon|value|
+lost|phosphor|Lost ones|docs/lost.csv|icon|name|
+marks|drawn|Marks|docs/marks/|||
+projects|drawn|Projects|.web-tools.json|||`),
+  'docs/vocabularies.csv': table(`registry|property|value|label|gloss
+icon-families|group|drawn|Drawn marks|a picture
+icon-families|group|phosphor|Phosphor glyphs|a font
+icon-families|group|emoji|Emoji|a character
+signs|glyph|disc|Toss|a render of a branch
+signs|glyph|♥️|Heart|a kind word`),
+  'docs/registries.csv': 'id,path\nsigns,docs/signs.csv\n', 'docs/properties.csv': 'registry,property\n',
+  'docs/signs.csv': 'glyph,label\ndisc,Throw it\n♥️,Thank you\ndisc,Pack it\n', 'docs/SIGNS.md': '# Signs\n\n## The signs\n\nWhat each is.\n',
+  'docs/tools.csv': 'icon,path\nph-saw,pages/cut.html\nph-leaf,tools/rake.py\n♥,tools/love.py\nph-saw,tools/trim.py\n',
+  'docs/moods.csv': 'scale,value,icon\nday,calm,ph-leaf\nnight,calm,ph-moon\nday,brisk,ph-saw\n', 'docs/lost.csv': 502,
+  'pages/pages.csv': 'href,title,note\ncut.html,Cutting board,Cuts to size.\n', 'docs/outposts.csv': 'id,title\n', 'docs/CONVERSATION.md': '# C\n',
+  'docs/marks/barn.svg': MARK('A barn.'), 'docs/marks/pond.svg': MARK('A pond.', '#08f'),
+  'docs/marks/alternatives/barn.tall.svg': MARK('A taller barn.'), 'docs/marks/alternatives/barn.red.svg': MARK('A red one.', 'red'),
+  '.web-tools.json': { estate: true, projects: [{ path: 'projects/zinc', label: 'Zinc', icon: 'ph-flask' }, { path: 'projects/amber', label: 'Amber' }] } }),
+  [REGISTRY + ':state/configs.json']: { repos: {} } };
+
+test('Icons lists each family under its group, what shares a glyph first, and a search leaves the families it finds', async () => {
+  const m = await see('icons', ICONS, { token: true });
+  await m.reads(`8 icons 12 uses 3 icons with more than one use ... Cutting board Tools tools/trim.py Tools brisk Moods ... Heart Signs tools/love.py Tools ... tools/rake.py Tools calm Moods
+    Drawn marks Marks 2 marks/ barn [2 alternatives] pond Projects 1 .web-tools.json Zinc web-tools
+    Phosphor glyphs Tools 4 tools.csv ... Cutting board +2 others tools/rake.py +1 other ♥ tools/love.py +1 other tools/trim.py +2 others Moods 3 moods.csv calm day +1 other calm night brisk +2 others Lost ones 0 lost.csv Not read.
+    Emoji Signs 2 signs.csv ... Toss ... Heart +1 other`);
+  const to = (sel) => m.all(sel).map((a) => a.getAttribute('href').replace('https://github.com/mehrlander/web-tools/', ''));
+  assert.deepEqual(to('[data-icon-family-source]').slice(0, 2), ['blob/main/docs/marks', 'blob/main/.web-tools.json'], 'a folder and a file');
+  assert.ok(to('[data-icon-doc]').includes('blob/main/docs/SIGNS.md#the-signs'), 'the section that says what the signs are');
+  m.type('cut.html');
+  await m.reads('1 icon 1 use ... Phosphor glyphs Tools 1 tools.csv [About these icons: tools.csv] Cutting board +2 others');
+  assert.ok(!/Moods \d|Marks|Emoji/.test(words(m.el)), 'no family without a match: ' + words(m.el));
+  await m.done();
+});
+
+test("An icon's card says what it is, where it stands, what it is used for and what else wears it", async () => {
+  const m = await see('icons', ICONS, { token: true }), card = () => m.el.querySelector('#map-icon-tip');
+  await m.reads('barn [2 alternatives] ... Zinc web-tools ... Heart +1 other');
+  const opens = async (family, name, text) => {
+    await until(() => m.all(`[data-at="icons-${family}"] [data-part="item"]`).find((b) => words(b).includes(name)), name).then((b) => b.click());
+    await m.reads(text, card);
+    return [...card().querySelectorAll('a')].map((a) => a.getAttribute('href').replace('https://github.com/mehrlander/web-tools/blob/main/', ''));
+  };
+  await opens('signs', 'Toss', 'Toss Signs · U+1F94F a render of a branch signs.csv Used for Throw it Pack it Find in code');
+  await opens('signs', 'Heart', 'Heart Signs · U+2665 U+FE0F a kind word signs.csv Used for Thank you Also used by Tools: tools/love.py Find in code');
+  assert.deepEqual(await opens('tools', 'Cutting', 'Cutting board Tools · ph-saw Cuts to size. tools.csv Also used by Tools: tools/trim.py Moods: brisk'),
+    ['https://phosphoricons.com/?q=saw', 'docs/tools.csv']);
+  assert.ok((await opens('moods', 'brisk', 'brisk Moods · ph-saw moods.csv Also used by Tools: Cutting board Tools: tools/trim.py')).includes('docs/moods.csv?plain=1#L4'), 'the row it stands in');
+  assert.deepEqual(await opens('marks', 'barn', 'barn Marks barn.svg Alternatives tall A taller barn. red A red one.'),
+    ['docs/marks/barn.svg', 'docs/marks/alternatives/barn.tall.svg', 'docs/marks/alternatives/barn.red.svg']);
+  await opens('marks', 'pond', 'pond Marks pond.svg');
+  await until(() => [...card().querySelectorAll('img')].some((i) => drawn(i) && i.src.startsWith('data:image/svg')), 'a picture in its own colours');
+  await opens('projects', 'Zinc', 'Zinc Projects · web-tools · ph-flask .web-tools.json');
+  await m.done();
+});
+
+// Thirty-one lists beside the coded units, two of them out of the alphabet's order.
+const MANY = Array.from({ length: 30 }, (_, i) => String(30 - i).padStart(2, '0'));
+const LISTS = { ...UFILES, [HUB + ':data/ui-units/units.csv']: csv([...UNITS, ...MANY.map((n) => ['web-tools:pages/n' + n, 'aaa1111', 'web-tools', '3', '', 'page', '', 'Note ' + n, '', 'pages/n' + n + '.html'])]),
+  [HUB + ':data/ui-units/coded.csv']: csv([...CODED, ...MANY.map((n) => ['web-tools:pages/n' + n, 'tabs;lede', 'list', 'same', 'make', '', '', '', '', 'house', '', '', '', ''])]) };
+
+test('Model draws a page and what it holds, and a mark says what it is, its parts and the pages coded with it', async () => {
+  const m = await see('model', LISTS, { app: { goMapTab(t) { this.mapTab = t; } } });
+  await m.reads('Page everything inside the shell [Also called chrome: how the reader chooses what the body shows] [Frame] Frame ... Collection a run of items › [one entry of the list] [Item] Item an object');
+  // The phone's list of the same marks, each with its sketch.
+  const phone = () => m.all('[data-at="model-list"] [data-part="item"]');
+  assert.deepEqual(phone().map((r) => r.textContent.replace(/\s+/g, ' ').trim().replace(/ 0$/, '')), ['Frame', 'Body', 'Object', 'Figure', 'Document', 'Fields', 'Tool',
+    'Collection', 'List', 'Card grid', 'Grid', 'Deck page', 'Item', 'List and detail', 'Header over swiper', 'Linked list and swiper', 'Source beside claim', 'Stacked lists', 'App split', 'Host']);
+  assert.deepEqual(phone().filter((r) => !r.querySelector('svg')?.childElementCount && !r.querySelector('span[aria-hidden="true"]')).map(words), [], 'a mark without its sketch');
+  const pressed = () => [...new Set(m.all('[data-node][aria-pressed="true"]').map((e) => e.getAttribute('aria-label')))];
+  const pick = (key) => m.tap(`[data-diagram] [data-node="${key}"]`);
+  await pick('dim:frame');
+  await m.reads('Frame ... Dimension ... Tabs 32 ... Lede 31 Search box 1 Count chips 0');
+  assert.deepEqual(pressed(), ['Frame']);
+  await pick('part:item');
+  await m.reads('Part one entry of the list List 32 Card grid 0 List and detail 1 Linked list and swiper 0');
+  await pick('body:list');
+  await m.reads(`List ... Body rows or entries, read by scanning ... list the element that holds the items item one entry of the list group ... (optional) title
+    ... 32 pages and tabs coded with it Show on the Pages tab Map: Two Note 01 Note 02 Note 03 ... Note 23 and 8 more`);
+  assert.deepEqual(pressed(), ['List']);
+  await pick('body:figure');
+  await m.reads('Figure ... 0 pages and tabs coded with it');
+  await until(() => !/Show on the Pages tab/.test(words(m.el)), 'no way to pages there are none of');
+  await pick('body:list');
+  await m.button('Show on the Pages tab');
+  await m.reads('32 of 37 pages');
+  window.__app.mapTab = 'model';
+  await pick('dim:frame');
+  await m.tap('[data-at="model-code-frame:lede"]');
+  await m.button('Show on the Pages tab');
+  await m.reads('31 of 37 pages');
+  await m.done();
+});
+
+// The panel a tapped mark opens, and a tap on the mark of that key in a chart.
+const mark = (m, chart, key) => m.tap(`[data-diagram="${chart}"] [data-node="${key}"]`);
+const markTip = (m, text) => m.reads(text, () => m.el.querySelector('[data-map-node-tip]'));
+const names = (m, chart, sel = '[data-node]') => m.all(`[data-diagram="${chart}"] ${sel}`).map((e) => e.getAttribute('aria-label') || words(e));
+// What the page scrolls to for `act`.
+async function scrollsTo(act) {
+  const P = window.Element.prototype, was = P.scrollIntoView, went = [];
+  P.scrollIntoView = function () { went.push(this); };
+  try { await act(); return words(await until(() => went[0], 'the page to scroll')); } finally { P.scrollIntoView = was; }
+}
+// Some charts are drawn once their column has a width.
+const widths = (t) => {
+  globalThis.ResizeObserver = window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+  t.after(() => { delete globalThis.ResizeObserver; delete window.ResizeObserver; });
+};
+// How far along its row a mark or a label stands.
+const across = (el) => +(el.querySelector('circle, path')?.getAttribute('cx') || el.querySelector('path')?.getAttribute('d').match(/M([\d.]+)/)[1]);
+
+test('a chart in time stands each thing at its own hour or month, and a tap says what it is', async (t) => {
+  widths(t);
+  const TZ = process.env.TZ;
+  t.after(() => { if (TZ === undefined) delete process.env.TZ; else process.env.TZ = TZ; });
+  process.env.TZ = 'Etc/GMT+3';
+  const m = await see('scheduled', { [REGISTRY + ':data/design/scheduled-tasks.csv']: table(`id|keeps|watches|runner|entry|schedule|with|authority|budget|findings_to|status
+dawn|k|w|hosted|${HUB}@main:.github/workflows/test.yml|0 6 * * *||ingest||none|on
+weekly|k|w|hosted|${HUB}@main:.github/workflows/test.yml|0 18 * * 1||ingest||none|off
+often|k|w|daemon|x|30 0,12 * * *||observe||none|on
+ready|k|w|session-start|x|||observe||none|on`), [REGISTRY + ':data/design/scheduled-task-stages.csv']: 'task,order,stage\n', [REGISTRY + ':state/scheduled-tasks.json']: { tasks: {} },
+    [REGISTRY + '@background:state/scheduled-daemon.json']: {}, ...committed('.github/workflows/test.yml', 'docs/harness.csv', 'docs/commit-rules.csv') }, { token: true });
+  const chart = 'map-scheduled-day', task = (id) => m.el.querySelector(`[data-diagram="${chart}"] [data-node="task:${id}"]`);
+  await m.reads('on 3 ... off 1 every day some days ... GitHub Actions 2 [dawn] [weekly] Lenovo 1 [often] ... ready · when a session starts, if due');
+  // This reader's hours are three behind UTC: 6 there is 3 here, 18 is 15.
+  const hour = (el) => { const [six, noon] = ['6 AM', '12 PM'].map((h) => +[...m.el.querySelectorAll(`[data-diagram="${chart}"] text`)].find((t) => t.textContent === h).getAttribute('x') - 3); return Math.round(6 + (el - six) / (noon - six) * 6); };
+  assert.equal(hour(across(task('dawn'))), 3);
+  assert.equal(hour(across(task('weekly'))), 15);
+  const filled = (id) => [...task(id).querySelectorAll('circle')].at(-1).getAttribute('fill') === 'currentColor';
+  assert.deepEqual([filled('dawn'), filled('weekly')], [true, false], 'a ring where it runs on some days');
+  assert.equal(task('often').querySelectorAll('path').length, 2, 'a tick at each start');
+  await mark(m, chart, 'task:often');
+  await markTip(m, 'often ... Lenovo · on ... Show in the list');
+  await m.done();
+
+  const h = await see('tools', { ...TOOLS, ...hub({ 'docs/harness-tools.csv': table(`harness|name|family|summary|version|arrived|basis|evidence|first_use|first_use_session
+claude-code|Bash|built-in|Runs a command|1.0|2025-03-01|changelog|https://x.test/log||
+claude-code|Read|built-in|Reads a file||2025-03-09|first-use|https://x.test/s||
+claude-code|Fetch|connector|Gets a page|2.0|2026-01-05|changelog-mention|https://x.test/log||
+claude-code|Lost|built-in|Has no date||||||
+codex|shell|built-in|Runs one there||2025-06-01|first-use|https://x.test/s||`) }) });
+  await h.reads('Tools a month Released First called in a session');
+  assert.deepEqual(names(h, 'map-tools-arrivals').map((n) => n.replace(/ tools?/, '')), ['Claude Code, Mar 2025: 2, 1 by release date, 1 by first call', 'Claude Code, Jan 2026: 1, 1 by release date', 'Codex, Jun 2025: 1, 1 by first call']);
+  await h.reads('1 undated');
+  await mark(h, 'map-tools-arrivals', 'claude-code|2025-03');
+  await markTip(h, 'Claude Code · Mar 2025 2 tools Read, Bash Show in the list');
+  await h.done();
+
+  const life = LIFE[HUB + ':docs/environment/lifetimes.json'];
+  const w = await see('lifetimes', { [HUB + ':docs/environment/lifetimes.json']: { ...life, week: { ...life.week, bars: [...life.week.bars, { lane: 'github', from: 0, to: 2, label: 'rest', ev: { nap: 'kept' } }] } } });
+  await w.reads('A week in one environment ... rest');
+  const [mon, tue] = ['Mon', 'Tue'].map((d) => +w.all('[data-diagram="map-lifetimes-week"] text').find((e) => e.textContent === d).getAttribute('x'));
+  const long = (label) => +w.all('[data-diagram="map-lifetimes-week"] text').find((e) => e.textContent === label).parentElement.querySelector('rect').getAttribute('width') / (tue - mon);
+  assert.deepEqual([long('work'), long('rest')], [1, 2], 'one day and two');
+  await w.done();
+});
+
+test('a chart of the harness counts each file and session once, and a tap goes to what it names', async (t) => {
+  widths(t);
+  // One file on two tools of an event, beside a command of its own.
+  const greet = { type: 'command', command: 'python3 ${ROOT}/hooks/greet.py' };
+  const m = await see('events', { ...HARNESS, ...hub({ 'skills/hooks/hooks.json': { hooks: { SessionStart: [{ hooks: [greet] }], PreToolUse: [{ matcher: 'Bash', hooks: [greet, { type: 'command', command: 'echo hi' }] }, { matcher: 'Read', hooks: [greet] }] } } }) });
+  await m.reads('Environment build 1 file on 1 event build · 1 ... Claude Code 2 files on 2 events SessionStart · 1 PreToolUse · 2 ... Git');
+  assert.match(await scrollsTo(() => mark(m, 'map-events-chain', 'git')), /^Git .*pre-commit/);
+  await m.done();
+
+  const s = await see('skills', { ...SKILLS, [REGISTRY + ':state/sessions.json']: { count: 40, rows: [], skillAttention: [{ path: 'zebra', count: 9, sessions: 7, last: '2026-12-03T00:00:00Z' }, { path: 'ant', count: 1, sessions: 1, last: '2026-12-02T00:00:00Z' }] } }, { token: true });
+  await s.reads('sessions that invoked it, of the latest 40 10 or more 0 2 to 9 2 1 1 none 4 not loadable 1');
+  await mark(s, 'map-skills-use', 'yours:zebra');
+  await markTip(s, 'zebra Invoked in 7 of the latest 40 sessions, last 2026-12-03 stripes pages Show its card');
+  await mark(s, 'map-skills-use', 'yours:moth');
+  await markTip(s, 'moth Not invoked in the latest 40 sessions');
+  await s.tap('[data-diagram="map-skills-use"] [data-pick="device"]');
+  await s.reads('of the latest 40 10 or more 0 2 to 9 0 1 1 none 0 not loadable 1');
+  await s.done();
+
+  const c = await see('context', CTX);
+  await c.reads('When invoked [An ask]');
+  await mark(c, 'map-context-moments', 'kit');
+  await c.reads('A kit ... Sets it up.', () => c.el.querySelector('#map-ctx-tip'));
+  await c.done();
+});
+
+test('a bar is as long as what it counts against the longest, and split by what it holds', async () => {
+  const bars = (m, chart) => m.all(`[data-diagram="${chart}"] [style*="width"]`).map((e) => Math.round(parseFloat(e.style.width)));
+  const parts = (m, chart) => m.all(`[data-diagram="${chart}"] [data-node]`).map((e) => +e.getAttribute('style').match(/flex: ?(\d+)/)[1]);
+  const m = await see('peeves', PEEVES);
+  await m.reads('Pages [Loud colour, ~55 sessions] [Bare link, ~9 sessions]');
+  assert.deepEqual([bars(m, 'map-peeves-areas'), parts(m, 'map-peeves-areas')], [[100, 9], [55, 9, 3, 3]]);
+  await m.done();
+  const k = await see('kits', KITS);
+  await k.reads(`On every page 1 On request 3 ... Pages [1 kit loaded on every page, Pages] [1 kit loaded on request, Pages] 2 ... Components [1 kit loaded on request, Components] 1 ... App shell ... 1 ... Other kits ... 1 Nothing`);
+  await mark(k, 'map-kits-loaders', 'lib/alpineComponents/|rest');
+  await k.reads('1 of 4 kit ... Loaded by Components, on request');
+  await mark(k, 'map-kits-loaders', 'lib/alpineComponents/|rest');
+  await until(() => !/Loaded by Components, on request/.test(words(k.el)), 'the pick let go');
+  await k.done();
+  const g = await see('glossary', { ...GLOSS, ...hub({ 'docs/glossary/terms.csv': table(`term|general|variants|cf|note
+kiln|qualify|oven;stove|clay;bowl|Hot.
+clay|yes|||
+bowl|qualify||kiln|
+rain|yes||snow|
+snow|yes|||`), 'docs/glossary/stats.csv': 'term,uses,files,areas,marked,importance,scanned\n' + ['kiln', 'clay', 'bowl', 'rain', 'snow'].map((t) => t + ',2,1,1,0,0.4,40\n').join('') }) }, { host: 'docs' });
+  await g.reads('kiln clay bowl rain snow');
+  assert.deepEqual(g.all('[data-diagram="map-glossary-beside"] [role="group"] > div').map(words), ['kiln clay bowl', 'rain snow'], 'the terms of one group together');
+  assert.match(await scrollsTo(() => mark(g, 'map-glossary-beside', 'clay')), /clay .*wet earth/);
+  await g.done();
+});
+
+test('Relations draws the group of the pick, counts two joins of one pair, and a box opens its registry', async (t) => {
+  widths(t);
+  const m = await see('relations', hub({ 'docs/registries.csv': 'id,title,path,key\npages,Pages,p.csv,path\nkinds,Kinds,k.csv,kind\nroles,Roles,r.csv,role\nduo,Duo,d.csv,id\nmate,Mate,m.csv,id\n',
+    'docs/properties.csv': 'registry,property,references,gloss\npages,kind,kinds,\npages,role,roles,\nduo,left,mate,\nduo,right,mate,\n' }));
+  await m.reads('Duo holds keys of Mate');
+  const cells = () => m.all('[data-node], td, button').filter((e) => e.getAttribute('aria-label') === 'Duo, left → Mate; Duo, right → Mate').map((e) => e.textContent.trim());
+  assert.deepEqual(cells(), ['2']);
+  assert.deepEqual(names(m, 'map-relations'), ['Duo ↗', 'Mate ↗']);
+  const opened = [], open0 = window.open;
+  window.open = (url) => { opened.push(url); };
+  try { await mark(m, 'map-relations', 'mate'); await until(() => opened.length, 'the registry'); } finally { window.open = open0; }
+  assert.deepEqual(opened, ['https://github.com/mehrlander/web-tools/blob/main/m.csv']);
+  await m.done();
+});
+
+test('a policy backed by the writing rules draws each rule of the document in the circle of its section', async () => {
+  const text = POLICY[HUB + ':docs/house-policies.md'].replace('QUALIFIED-WRITING.md)', 'QUALIFIED-WRITING.md#reach)');
+  const m = await see('policy', { ...POLICY, [HUB + ':docs/house-policies.md']: text });
+  await m.tap('[data-part="item"]', 'Plain words');
+  const figure = () => m.el.querySelector('[data-diagram="map-qw-venn"] svg');
+  await until(figure, 'the figure');
+  assert.match(one([...figure().querySelectorAll('text')].map((e) => e.textContent).join(' ')), /Reach 1 Name it 2 Hold on Weight 3 Weigh it$/);
   await m.done();
 });
