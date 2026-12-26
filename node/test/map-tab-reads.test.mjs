@@ -263,6 +263,25 @@ test('Zoning places a file by its folder, its desk by kind or by path, and count
   await until(() => /Bo Birch/.test(m.sees()) && !/Ada Ash/.test(m.sees()), 'its desks alone');
   m.done();
 });
+test('Zoning draws a folder as large as its files are many, and a tap on one says which it is', async () => {
+  const more = { repos: { one: { log: [2, 3, 4, 5, 6].map((n) => [n + '.md', 'write-once']), people: [['x.md', 'write-once']] } } };
+  const m = await open('zoning', { token: true, files: { ...ZONING, [DIR + 'group-files.json']: more } });
+  const lot = (name) => m.el.querySelector(`[data-at="diagram-map-zoning-lots"] [data-node][aria-label^="${name}, one"]`);
+  await until(() => lot('log') && lot('skills'), 'the map');
+  assert.deepEqual([...new Set([...m.el.querySelectorAll('[data-zone-pick]')].map((b) => words(b)))].sort(), ['Garden2 files', 'Stream6 files', 'Unzoned2 files']);
+  const size = ({ style }) => parseFloat(style.width) * parseFloat(style.height);
+  const ratio = size(lot('log')) / size(lot('skills'));
+  assert.ok(ratio > 2.8 && ratio < 3.2, 'six files to two: ' + ratio);
+  const says = (text) => until(() => text.test(readerSees(m.el.querySelector('[data-map-node-tip]')).replace(/\s+/g, ' ')), 'a panel reading ' + text);
+  lot('skills').click();
+  await says(/skills one · 2 files Garden: .*tended/);
+  // The two folders of one zone.
+  lot('people').click();
+  await says(/people one · 1 file /);
+  lot('root').click();
+  await says(/root one · 1 file /);
+  m.done();
+});
 test('Zoning warns of a file marked write-once in a folder that is edited in place', async () => {
   const kept = JSON.parse(ZONING[DIR + 'group-files.json'] && JSON.stringify(ZONING[DIR + 'group-files.json']));
   kept.repos.one.skills = [['c.md', 'write-once']];
@@ -448,6 +467,8 @@ test('Icons names each mark as the app does, pairs a repository\'s mark with its
   assert.match(readerSees(family('repositories')), /bare, no drawn mark/);
   assert.deepEqual([...m.el.querySelectorAll('[data-icon-shared]')].map(r => [...r.querySelectorAll('button')].map(words).sort()),
     [['Homes Subjects', 'home Repository glyphs'], ['Flower press Tools', 'Leaves Subjects']]);
+  family('repositories').querySelector('[aria-label="home glyph"]').click();
+  await until(() => /home Repository glyphs · ph-house/.test(readerSees(document.querySelector('#map-icon-tip')).replace(/\s+/g, ' ')), "the glyph's own card");
   // The hub's own glyph is the thirteenth, and the leaf and the house are one icon each.
   await until(() => /11 icons 13 uses/.test(readerSees(m.el).replace(/\s+/g, ' ')), 'the count');
   m.done();
