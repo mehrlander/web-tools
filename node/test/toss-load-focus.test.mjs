@@ -62,3 +62,26 @@ test('a click so soon after the new document that this window never had its focu
   load();
   assert.deepEqual(log, []);
 });
+
+test('where the news of the new document comes just after its load, the frame is focused again then', () => {
+  const { say, document, frame, log, load } = shell();
+  load();
+  assert.deepEqual(log, [], 'the frame seemed to have the keyboard');
+  say('focus');
+  assert.deepEqual(log, ['blur', 'focus']);
+  assert.equal(document.activeElement, frame);
+  say('focus');
+  assert.equal(log.length, 2, 'once');
+});
+
+test('this window having its focus back later, or by way of a button, leaves the frame alone', (t) => {
+  const at = performance.now(), one = shell(), two = shell();
+  one.load();
+  one.document.getElementById('b').focus();
+  one.say('focus');
+  assert.equal(one.document.activeElement.id, 'b');
+  two.load();
+  t.mock.method(performance, 'now', () => at + 5000);
+  two.say('focus');
+  assert.deepEqual(two.log, []);
+});
