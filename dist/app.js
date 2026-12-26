@@ -8403,11 +8403,12 @@ document.addEventListener('alpine:init', () => {\n\
       async mountSeries(el) {\n\
         if (!await this.swiper(el) || this.lanes) return;\n\
  \n\
+ \n\
 \n\
         const size = () => {\n\
-          el.style.marginBottom = el.clientWidth >= 900 ? '' : '3.5rem';\n\
-\n\
-          this.paneFit?.(el, 560 + (el.clientWidth >= 900 ? 0 : 70 * Math.max(0, this.d.drawn.decks.length - 4)));\n\
+          const wide = el.clientWidth >= 900;\n\
+          el.style.marginBottom = wide ? '' : '-2rem';\n\
+          this.paneFit?.(el, wide ? 560 : 460);\n\
         };\n\
         size();\n\
         series = window.DiagramSeries.attach(el, this.d.drawn, {\n\
@@ -88714,9 +88715,10 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
-\n\
+ \n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
@@ -88766,11 +88768,11 @@ return (async () => {\n\
   const feeder = (s, i) => s.decks.findIndex(d => d.key === s.overview.rows[i]?.from);\n\
   const follows = (s, i) => i > 0 && feeder(s, i) === i - 1;\n\
   const strays = (s, i) => feeder(s, i) >= 0 && !follows(s, i);\n\
-  const stepLabel = n => `<span class=\"inline-flex items-center gap-1 whitespace-nowrap font-semibold text-sm text-primary\">from step ${n}</span>`;\n\
+  const stepLabel = (n, tone = 'text-primary') => `<span class=\"inline-flex items-center gap-1 whitespace-nowrap font-semibold text-sm ${tone}\">from step ${n}</span>`;\n\
   const listHtml = (s, whole) => whole ? acrossHtml(s) : s.overview.rows.map((r, i) => `<button type=\"button\" role=\"option\" aria-selected=\"false\" data-series-deck=\"${esc(r.deck)}\"\n\
       class=\"group relative block w-full text-left bg-white rounded-lg border border-transparent hover:bg-base-200 aria-selected:border-primary aria-selected:bg-primary/10 cursor-pointer\">\n\
       ${follows(s, i) ? '<span class=\"@3xl:hidden absolute left-[5%] -translate-x-1/2 -top-1 h-2.5 w-0.5 bg-slate-400\" aria-hidden=\"true\"></span>' : ''}${follows(s, i + 1) ? '<span class=\"@3xl:hidden absolute left-[5%] -translate-x-1/2 top-[54%] bottom-0 w-0.5 bg-slate-400\" aria-hidden=\"true\"></span>' : ''}\n\
-      ${feeder(s, i) >= 0 ? `<span data-series-from ${strays(s, i) ? 'data-series-stray ' : ''}class=\"${strays(s, i) ? 'flex' : 'hidden @3xl:flex'} items-center gap-1 pl-[7.5%] pt-2 -mb-2\"><i class=\"ph-bold ph-arrow-elbow-down-right text-primary text-sm\" aria-hidden=\"true\"></i>${stepLabel(feeder(s, i) + 1)}</span>` : ''}\n\
+      ${feeder(s, i) >= 0 ? `<span data-series-from ${strays(s, i) ? 'data-series-stray ' : ''}class=\"${strays(s, i) ? 'flex' : 'hidden @3xl:flex'} items-center gap-1 pl-[7.5%] pt-2 -mb-2\"><i class=\"ph-bold ph-arrow-elbow-down-right text-slate-600 text-sm\" aria-hidden=\"true\"></i>${stepLabel(feeder(s, i) + 1, 'text-slate-600')}</span>` : ''}\n\
       ${draw(r, r.title, 'block relative')}\n\
     </button>`).join('');\n\
 \n\
@@ -88832,19 +88834,19 @@ return (async () => {\n\
   };\n\
 \n\
  \n\
-\n\
   const partMark = (c, size) => `<span class=\"shrink-0 rounded-md bg-slate-200 text-slate-800 font-semibold grid place-items-center ${size}\">${c.n ? esc(c.n) : `<i class=\"ph ${/^ph-[a-z0-9-]+$/.test(c.icon || '') ? c.icon : 'ph-dot'} text-lg\" aria-hidden=\"true\"></i>`}</span>`;\n\
 \n\
+\n\
+\n\
+ \n\
   const headHtml = (s, deck, i) => {\n\
-    const step = s.decks.indexOf(deck) + 1, n = deck.cards.length;\n\
-    return `<div class=\"w-full min-w-0 flex flex-col gap-1.5 py-1\">\n\
-      <div class=\"flex items-center gap-2 min-w-0\">${badge(step, 'size-6 text-sm')}\n\
-        <h3 class=\"shrink-0 font-semibold text-base tabular-nums\">Part ${i + 1} of ${n}</h3>\n\
-        <span class=\"min-w-0 grow truncate text-xs text-base-content/60\">${esc(deck.chips?.[0])}</span>\n\
-        <button type=\"button\" data-swipe-cards class=\"btn btn-ghost btn-sm btn-square shrink-0\" aria-label=\"Open full screen\" data-title-tip=\"Open full screen\"><i class=\"ph ph-arrows-out text-lg\" aria-hidden=\"true\"></i></button></div>\n\
-      <div role=\"tablist\" aria-label=\"Parts of step ${step}\" class=\"flex gap-1 pr-1.5 \">${deck.cards.map((c, k) => `<button type=\"button\" role=\"tab\" data-series-part=\"${esc(c.id)}\" aria-selected=\"${k === i}\" aria-label=\"Part ${k + 1}: ${esc(c.title)}\" data-title-tip=\"${esc(c.title)}\"\n\
-        class=\"flex-1 max-w-14 h-10 justify-center min-w-0 rounded-md bg-slate-200 text-slate-800 flex items-center cursor-pointer hover:bg-slate-300 aria-selected:bg-primary aria-selected:text-primary-content\"><i class=\"ph ${/^ph-[a-z0-9-]+$/.test(c.icon || '') ? c.icon : 'ph-dot'} text-xl\" aria-hidden=\"true\"></i></button>`).join('')}</div>\n\
-      <div class=\"pt-1 pr-1.5 text-slate-700\">${titleHtml(deck.cards[i])}</div>\n\
+    const c = deck.cards[i], n = deck.cards.length;\n\
+    return `<div class=\"w-full min-w-0 flex flex-col gap-1.5 pt-1 pb-0.5\">\n\
+      <div class=\"flex items-start gap-2 min-w-0 pr-1 text-slate-700\">${partMark({ ...c, n: 0 }, 'size-7')}\n\
+        <h3 class=\"min-w-0 grow font-semibold text-lg leading-7\">${esc(c.title)}</h3>\n\
+        ${c.when ? `<span class=\"shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-sm\"><i class=\"ph ph-clock\" aria-hidden=\"true\"></i>${esc(c.when)}</span>` : ''}\n\
+        <button type=\"button\" data-swipe-cards class=\"btn btn-ghost btn-sm btn-square -my-0.5 shrink-0\" aria-label=\"Open full screen\" data-title-tip=\"Open full screen\"><i class=\"ph ${window.swipeDeck?.entry?.icon || 'ph-arrows-out'} text-lg\" aria-hidden=\"true\"></i></button></div>\n\
+      <div data-series-dots role=\"img\" aria-label=\"Part ${i + 1} of ${n}\" class=\"flex items-center justify-center gap-2 pr-1.5\">${deck.cards.map((_, k) => `<span class=\"h-1.5 rounded-full ${k === i ? 'w-7 bg-primary' : 'w-1.5 bg-base-content/20'}\"></span>`).join('')}</div>\n\
     </div>`;\n\
   };\n\
 \n\
@@ -88937,18 +88939,25 @@ return (async () => {\n\
         ${o.action ? `<button type=\"button\" data-series-action class=\"btn btn-ghost btn-sm px-0.5 @3xl:px-1.5 font-normal text-base-content/70\" aria-label=\"${esc(o.action.title)}\" data-title-tip=\"${esc(o.action.title)}\"><i class=\"ph ${esc(o.action.icon)} text-lg\" aria-hidden=\"true\"></i><span class=\"hidden @3xl:inline\">${esc(o.action.title)}</span></button>` : ''}\n\
       </div>\n\
       <div role=\"listbox\" aria-label=\"${esc(s.overview.title)}\" data-series-list></div>\n\
-      <div class=\"relative grow min-h-0\"><div data-series-panel class=\"h-full\"></div><div data-series-whole hidden tabindex=\"-1\" class=\"h-full overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] px-2 pb-2 outline-none\"></div>\n\
+      <div class=\"relative grow shrink-0 basis-56 min-h-0\"><div data-series-panel class=\"h-full\"></div><div data-series-whole hidden tabindex=\"-1\" class=\"h-full overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] px-2 pb-2 outline-none\"></div>\n\
         <div data-series-more hidden class=\"absolute inset-x-px bottom-px h-14 rounded-b-lg bg-linear-to-t from-white via-white/80 to-transparent flex items-end justify-center pointer-events-none\">\n\
           <button type=\"button\" class=\"btn btn-xs rounded-full bg-white mb-1.5 shadow pointer-events-auto\" aria-label=\"Scroll down\"><i class=\"ph-bold ph-arrow-down\" aria-hidden=\"true\"></i></button></div></div></div>`;\n\
     const list = root.querySelector('[data-series-list]'), panel = root.querySelector('[data-series-panel]'), flow = root.querySelector('[data-series-whole]');\n\
     const id = () => cur.deck.cards[cur.i].id;\n\
-    const mark = () => { root.querySelector('[data-series-read]').textContent = 'as of ' + day(cur.deck.read || s.read); for (const b of list.querySelectorAll('[data-series-deck]')) b.setAttribute('aria-selected', String(b.dataset.seriesDeck === cur.deck.key)); };\n\
+    const mark = () => { root.querySelector('[data-series-read]').textContent = 'as of ' + day(cur.deck.read || s.read); for (const b of list.querySelectorAll('[data-series-deck]')) b.setAttribute('aria-selected', String(b.dataset.seriesDeck === cur.deck.key)); if (!whole) keep(); };\n\
+\n\
+    const keep = () => {\n\
+      window.linkedSwiper.mark?.(list, 'series-deck', cur.deck.key);\n\
+      const row = list.querySelector('[aria-selected=\"true\"]'), past = row ? row.getBoundingClientRect().bottom + 24 - list.getBoundingClientRect().bottom : 0;\n\
+      if (past > 0) list.scrollTop += past;\n\
+    };\n\
     const wide = () => root.clientWidth >= WHOLE;\n\
     const strip = window.linkedSwiper.attach({\n\
       detail: panel, noun: 'part', width: () => root.clientWidth,\n\
       ids: () => s.decks.flatMap(d => d.cards.map(c => c.id)), sel: id,\n\
       head: () => headHtml(s, cur.deck, cur.i),\n\
       body: x => { const at = find(s, x); return cardHtml(s, at.deck, at.i, { bare: true, data: o.data }); },\n\
+      slidePad: 'px-3.5 pt-3 pb-24',\n\
       onPick: (x, via) => { cur = find(s, x); mark(); setTimeout(cue, 120); if (via !== 'show') o.onPick?.(id()); },\n\
       deck: () => full(),\n\
     });\n\
@@ -88974,17 +88983,17 @@ return (async () => {\n\
         if (el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;\n\
       return null;\n\
     };\n\
-    const cue = () => requestAnimationFrame(() => { const el = scroller(); more.hidden = !el || el.scrollTop + el.clientHeight > el.scrollHeight - 12; });\n\
+ \n\
+    const cue = () => requestAnimationFrame(() => { list.classList.toggle('mask-b-from-[calc(100%-1.5rem)]', !whole && list.scrollTop + list.clientHeight < list.scrollHeight - 12); const el = scroller(); more.hidden = !el || el.scrollTop + el.clientHeight > el.scrollHeight - 12; });\n\
     more.querySelector('button').addEventListener('click', () => { const el = scroller(); el?.scrollBy({ top: el.clientHeight * .7, behavior: 'smooth' }); });\n\
     panel.addEventListener('scroll', cue, true);\n\
+    list.addEventListener('scroll', cue);\n\
     flow.addEventListener('scroll', cue);\n\
     const go = (to, via) => {\n\
       const hit = find(s, to);\n\
       if (!hit) return;\n\
-      const held = panel.contains(document.activeElement) && document.activeElement.matches('[data-series-part]');\n\
       cur = hit;\n\
       if (whole) { mark(); drawWhole(); if (via !== 'show') o.onPick?.(id()); } else strip.pick(id(), via);\n\
-      if (held) panel.querySelector('[data-series-part][aria-selected=\"true\"]')?.focus({ preventScroll: true });\n\
     };\n\
  \n\
 \n\
@@ -88999,34 +89008,34 @@ return (async () => {\n\
       const hit = q => e.target.closest?.(q);\n\
       if (hit('[data-series-action]')) return void o.action.onClick();\n\
       if (hit('[data-series-full]')) return void full();\n\
-      const row = hit('[data-series-deck]')?.dataset.seriesDeck, part = hit('[data-series-part]')?.dataset.seriesPart;\n\
+      const row = hit('[data-series-deck]')?.dataset.seriesDeck;\n\
       const card = flow.contains(e.target) && !hit('a, [data-told]') && hit('[data-series-card]')?.dataset.seriesCard;\n\
       if (card) return void zoom(card);\n\
-      if (part || (row && row !== cur.deck.key)) go(part || row, 'list');\n\
+      if (row) go(row, 'list');\n\
     };\n\
     const key = e => {\n\
-      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key], tab = e.target.closest?.('[data-series-part]'), row = e.target.closest?.('[data-series-deck]');\n\
+      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key], row = e.target.closest?.('[data-series-deck]');\n\
       const card = e.target.matches?.('[data-series-whole] [data-series-card]') && e.target.dataset.seriesCard;\n\
       if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return void zoom(card); }\n\
-      if (!d || !(tab || row)) return;\n\
-      const all = tab ? cur.deck.cards.map(c => c.id) : s.decks.map(x => x.key), to = all[all.indexOf(tab ? id() : cur.deck.key) + d];\n\
+      if (!d || !row) return;\n\
+      const all = s.decks.map(x => x.key), to = all[all.indexOf(cur.deck.key) + d];\n\
       e.preventDefault(); e.stopPropagation();\n\
       if (!to) return;\n\
       go(to, 'list');\n\
-      if (row) list.querySelector('[aria-selected=\"true\"]')?.focus();\n\
+      list.querySelector('[aria-selected=\"true\"]')?.focus();\n\
     };\n\
     root.addEventListener('click', click);\n\
     root.addEventListener('keydown', key);\n\
     const fullBtn = root.querySelector('[data-series-full]');\n\
     const form = w => {\n\
       whole = w;\n\
-      list.className = 'relative shrink-0 grid ' + (w ? 'grid-flow-col auto-cols-fr gap-7 pt-6' : 'grid-cols-1 @3xl:grid-cols-2 @3xl:gap-1.5');\n\
+      list.className = 'relative grid ' + (w ? 'shrink-0 grid-flow-col auto-cols-fr gap-7 pt-6' : 'min-h-44 overflow-y-auto overscroll-contain grid-cols-1 @3xl:grid-cols-2 @3xl:gap-1.5');\n\
       list.innerHTML = listHtml(s, w);\n\
       panel.hidden = w; flow.hidden = !w; fullBtn.hidden = !w; drawn = '';\n\
       mark();\n\
       if (!w) strip.mount();\n\
     };\n\
-    const fit = () => { setTimeout(cue, 120); const w = wide(); if (root.clientWidth && w !== whole) form(w); if (whole) drawWhole(); };\n\
+    const fit = () => { setTimeout(cue, 120); const w = wide(); if (root.clientWidth && w !== whole) form(w); if (whole) drawWhole(); else keep(); };\n\
     const seen = window.ResizeObserver && new ResizeObserver(fit);\n\
     seen?.observe(root);\n\
     fit(); if (whole === null) form(false);\n\
