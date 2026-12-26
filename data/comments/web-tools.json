@@ -126263,6 +126263,8 @@
 
 ["comment","own way: that no second round follows",[],[]],
 
+["comment","counted within the area",[],[]],
+
 ["comment","a thread keeps the topics outside the pick",[],[]],
 
 ["comment","Its lit chip takes it off again.",[],[]]
@@ -127001,7 +127003,9 @@
 ["comment",[
 "62 opened, 2 listed: the head must not shrink to the list's length, which",
 "is what the branch row's cards had to be taught the hard way."
-],[],[]]
+],[],[]],
+
+["comment","it tells a branch's assistant by its name",[],[]]
 ]],
 ["node/test/estate-open-row.test.mjs",[
 ["header",[
@@ -127091,7 +127095,11 @@
 
 ["comment","as the shell stamps it",[],[]],
 
-["comment","own way: that nothing is drawn again",[],[]]
+["comment","own way: that nothing is drawn again",[],[]],
+
+["comment","── The Branches rows, read as drawn ─────────────────────────────────────────",[],[]],
+
+["comment","the two besides the one shown",[],[]]
 ]],
 ["node/test/estate-pane-search.test.mjs",[
 ["header",[
@@ -127924,7 +127932,11 @@
 
 ["comment","beats, no turns, no ask",[],[]],
 
-["comment","The same minute a day apart: the clock cannot say which of the two it is.",[],[]]
+["comment","The same minute a day apart: the clock cannot say which of the two it is.",[],[]],
+
+["comment","The pane itself, which the shell's view would open.",[],[]],
+
+["comment","the shell's own wrapper, which scrolls",[],[]]
 ]],
 ["node/test/estate-session-scope.test.mjs",[
 ["header",[
@@ -128326,7 +128338,13 @@
 
 ["comment","the columns a reader starts with",[],[]],
 
-["comment","One session's every column, with none of them switched off.",[],[]]
+["comment","One session's every column, with none of them switched off.",[],[]],
+
+["comment",[
+"DrawnTable with the three things a reader changes in Tabulator: which columns",
+"show, what a header filter leaves, and the rows themselves. Like Tabulator it",
+"sends dataFiltered while the rows the last pass left are still the active ones."
+],[],[]]
 ]],
 ["node/test/estate-session-tree.test.mjs",[
 ["header",[
@@ -129112,7 +129130,13 @@
 
 ["comment","And at the pair grain, whose rows are sessions too, the chips stay.",[],[]],
 
-["comment","A lean row holds no prose, so a card on it reads the record.",[],[]]
+["comment","A lean row holds no prose, so a card on it reads the record.",[],[]],
+
+["comment","── What the pane and the card say, read off the page ───────────────────────",[],[]],
+
+["comment","A renderer whose turn is its words, in place of whatever an earlier test left.",[],[]],
+
+["comment","jsdom has no layout: each turn 100px under the last, and a 100px rail.",[],[]]
 ]],
 ["node/test/estate-snags.test.mjs",[
 ["header",[
@@ -129183,7 +129207,9 @@
 
 ["comment","Shut: the loop draws only the heads.",[],[]],
 
-["comment","A narrowing the reader sets opens every group.",[],[]]
+["comment","A narrowing the reader sets opens every group.",[],[]],
+
+["comment","past the last read's five minutes",[],[]]
 ]],
 ["node/test/estate-todo-checkoff.test.mjs",[
 ["header",[
