@@ -95510,15 +95510,29 @@
 ],[],[]],
 
 ["comment",[
-"EXCEL'S FIELD LIST, TO READ: every field of the source, then the four areas",
-"with their fields in order. It sits beside the sheet, or under it where the",
-"viewer is narrow, and is there while the active cell is in a pivot. Closing",
-"it holds until the selection leaves that pivot; the selection's menu opens",
-"it again before then.",
+"EXCEL'S FIELD LIST, TO READ: every field of the source, ticked where it is",
+"in use, then the four areas with their fields in order. A field pressed",
+"opens its settings beside the panel: what Excel keeps in its field settings",
+"dialogs, and the items its filter shows. The panel sits beside the sheet,",
+"or under it where the viewer is narrow, and is there while the active cell",
+"is in a pivot. Closing it holds until the selection leaves that pivot; the",
+"selection's menu opens it again before then.",
 "",
 "`ctx()` is mountSheetSelect's: { s, xl }. `go(place)` takes the reader to",
 "the source, `shown()` hears that the pane changed size. The return is",
 "{ on(range), items() }: `on` takes each selection, `items` the menu's."
+],[],[]],
+
+["comment",[
+"A field that leaves something out, as Excel marks it: a funnel, filled",
+"so that it is not the outline one that stands for the Filters area."
+],[],[]],
+
+["comment","A field in an area. `data-pivot-open` is what it opens: its area and place.",[],[]],
+
+["comment",[
+"A FIELD'S SETTINGS, in a panel-tip: beside the panel, level with the field",
+"pressed, or over the field where the panel fills the width."
 ],[],[]],
 
 ["comment",[
@@ -98970,6 +98984,8 @@
 "the file writes unsigned."
 ],[],[]],
 
+["comment","The layout. The format counts these four as on where it says nothing.",[],[]],
+
 ["comment",[
 "A pivot cache can hold every row of its source, so the records are capped",
 "and the cap is REPORTED rather than silently applied: a reader comparing a",
@@ -99366,6 +99382,11 @@
 "uses for styles and types. A field with no <sharedItems> keeps an",
 "empty list, which is what a records part's <x> would then index",
 "into and miss, honestly."
+],[],[]],
+
+["comment",[
+"How a grouped field was made: by a step over the dates or numbers",
+"of field `base`, or, with no step, by hand."
 ],[],[]],
 
 ["comment","A grouped field's own items (Jan, Feb…), kept beside the shared ones.",[],[]],
@@ -100127,6 +100148,21 @@
 "A sort the author set by hand shows only as an order that is neither up",
 "nor down. Months and weekdays have an order of their own."
 ],[],[]],
+
+["comment",[
+"WHAT EXCEL'S SETTINGS DIALOGS HOLD, as [label, words] pairs, leaving out",
+"what is off or does not apply: the last field of an axis heads no group,",
+"so it has no subtotal or layout of its own."
+],[],[]],
+
+["comment","Numbers only: for dates the file's own end is the day after the last.",[],[]],
+
+["comment",[
+"The items of a field, `on` where the pivot shows them; for a field that",
+"is not placed, the values its source holds."
+],[],[]],
+
+["comment","A number format, as a number drawn in it.",[],[]],
 
 ["comment","The two reserved base items: the item before and the item after.",[],[]],
 
@@ -114298,7 +114334,11 @@
 "for a cell outside every pivot. Prints the panel's text after each step; the",
 "frame shot is the last one with the panel open. PIVOT_TOUCH=1 with the shot's",
 "--touch taps instead of clicking."
-],[],[]]
+],[],[]],
+
+["comment","PIVOT_FIELD=rows:0 leaves that field's settings open in the shot.",[],[]],
+
+["comment","The shot resizes the window, which closes a panel-tip, so this takes its own.",[],[]]
 ]],
 ["node/render/scenarios/sheet-range-notes.mjs",[
 ["header",[
@@ -149140,7 +149180,8 @@
 "the panel the Sheet mode shows while one of its cells is selected",
 "(kits/viewer-sheet-pivot.js). The workbook is written here, with an area",
 "filled in each way the reader words: filtered items, a page choice, a sort by",
-"a value, a share of a total, a calculated field and grouped dates."
+"a value, a share of a total, a calculated field, grouped dates, a renamed",
+"field, and the layout, subtotals and formats Excel keeps in its dialogs."
 ],[],[]],
 
 ["comment","As Excel ends a short one: with an <x14:pivotTableDefinition> of its own.",[],[]],

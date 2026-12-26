@@ -7734,17 +7734,17 @@
    "path": "lib/kits/viewer-sheet-pivot.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 128,
-   "bytes": 7342,
+   "lines": 213,
+   "bytes": 13986,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 6308,
-     "gz": 2359
+     "raw": 12751,
+     "gz": 4132
     },
     "lib": {
-     "raw": 6308,
-     "gz": 2359
+     "raw": 12751,
+     "gz": 4132
     }
    }
   },
@@ -8027,13 +8027,13 @@
    "path": "lib/kits/xlsx.js",
    "layer": "kit",
    "family": "kits/xlsx-*",
-   "lines": 3726,
-   "bytes": 191332,
+   "lines": 3798,
+   "bytes": 197068,
    "tests": 11,
    "bundle": {
     "lib": {
-     "raw": 138576,
-     "gz": 36874
+     "raw": 143851,
+     "gz": 38472
     }
    }
   },
@@ -16580,6 +16580,11 @@
   {
    "from": "lib/kits/viewer-pdf.js",
    "to": "lib/kits/pdf.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-sheet-pivot.js",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {
