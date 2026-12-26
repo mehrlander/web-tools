@@ -15,6 +15,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { repoRoot } from '../repo-root.mjs';
+import { git, scratch as folder, scratchRepo } from './scratch-git.mjs';
+import { until } from './bootstrap.mjs';
 
 const HOOK = join(repoRoot, 'skills/hooks/session-record.sh');
 // Without a store of this machine's own, which the hook would run.
@@ -135,6 +137,27 @@ test('passes the store report through without waiting on its background job', ()
     assert.equal(res.stdout.trim(), '{"systemMessage":"Session record: test"}');
     assert.ok(Date.now() - started < 3000, 'the hook waited on the background job');
   });
+});
+
+// A session can outlive the checkout's tools by weeks, so the hook runs a copy
+// of main's, made after one Stop for the next, and leaves the checkout alone.
+test("runs main's tools once it has a copy, and leaves an old checkout as it is", async () => {
+  const runner = (says) => ({ 'sessions/tools/on-stop.sh': `#!/usr/bin/env bash\ncat >/dev/null\necho "${says}"\n` });
+  const root = join(folder('session-hook-main-'), 'root');
+  mkdirSync(root);
+  const repo = scratchRepo({ files: { '.web-tools.json': '{"sessions": "sessions"}', ...runner('old') }, origin: true, at: join(root, 'private') });
+  git(repo.origin, 'config', 'uploadpack.allowFilter', 'true');
+  git(repo.origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+  const old = repo.git('rev-parse', 'HEAD');
+  repo.commit('new', runner('new for $SESSIONS_CHECKOUT'));
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('reset', '-q', '--hard', old);
+
+  assert.equal(run(root).stdout, 'old\n');
+  await until(() => existsSync(join(repo.dir, '.git/sessions-tools/current')), 'the copy of the tools');
+  assert.equal(run(root).stdout, `new for ${repo.dir}\n`);
+  assert.equal(repo.git('status', '--porcelain'), '');
+  assert.equal(repo.git('rev-parse', 'HEAD'), old);
 });
 
 // Everything below is the quiet path: the common case is a session with no store
