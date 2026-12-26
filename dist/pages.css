@@ -16388,9 +16388,6 @@
     .sm\:gap-y-1\.5 {
       row-gap: calc(var(--spacing) * 1.5);
     }
-    .sm\:gap-y-2 {
-      row-gap: calc(var(--spacing) * 2);
-    }
     .sm\:gap-y-3 {
       row-gap: calc(var(--spacing) * 3);
     }
@@ -16638,6 +16635,12 @@
     .lg\:top-\[var\(--deck-top\,0px\)\] {
       top: var(--deck-top,0px);
     }
+    .lg\:right-auto {
+      right: auto;
+    }
+    .lg\:left-4 {
+      left: calc(var(--spacing) * 4);
+    }
     .lg\:left-\[var\(--deck-left\,0px\)\] {
       left: var(--deck-left,0px);
     }
@@ -16700,6 +16703,9 @@
     }
     .lg\:w-\[32rem\] {
       width: 32rem;
+    }
+    .lg\:w-\[34rem\] {
+      width: 34rem;
     }
     .lg\:w-auto {
       width: auto;

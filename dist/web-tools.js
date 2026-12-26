@@ -9569,6 +9569,7 @@ document.addEventListener('alpine:init', () => {\n\
                     <a :href=\"window.Matters?.page?.({ id: ${v}.matter })\" target=\"_blank\" rel=\"noopener\" @click=\"matterLink($event, ${v}.matter)\" class=\"min-w-0 truncate cursor-pointer text-base-content hover:text-primary\"\n\
                        :class=\"${v}.level ? '' : 'font-medium'\" :data-title-tip=\"${v}.why\" :data-title-tip-lead=\"${v}.label\" :aria-label=\"${v}.label + ': open the matter page'\"\n\
                        data-docs-head-label data-docs-matter-page data-at=\"docs-matter-head\" x-text=\"${v}.label\"></a>\n\
+                    <span x-show=\"${v}.net?.tool\" class=\"shrink-0 self-center text-base leading-none\" role=\"img\" :aria-label=\"${v}.net?.tool?.key\" :data-title-tip=\"${v}.net?.tool?.tip\" x-text=\"${v}.net?.tool?.glyph\" data-docs-matter-tool></span>\n\
                     <i x-show=\"${v}.drafted\" class=\"ph ph-scribble-loop shrink-0 self-center text-base text-base-content/50\" role=\"img\" aria-label=\"Drafted\"\n\
                        data-title-tip-lead=\"Drafted\" data-title-tip=\"Drafted by a session from the release's own rationale, for the owner's review\" data-docs-matter-drafted></i>\n\
 \n\
@@ -10182,6 +10183,7 @@ ${ROWS('h')}\n\
         if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js');\n\
         if (!window.DocReleases) await window.gh?.load?.('kits/doc-releases.js');\n\
         if (!window.CallAnswer) await window.gh?.load?.('kits/call-answer.js');\n\
+        if (!window.WordCounts) await window.gh?.load?.('kits/word-counts.js');\n\
 \n\
 \n\
         const kept = PROPS && !this.allCalls.length ? (all, at) => {\n\
@@ -10283,17 +10285,20 @@ ${ROWS('h')}\n\
 \n\
     matterNet(m) {\n\
       let del = 0, add = 0, docs = 0;\n\
+      const size = { removed: 0, added: 0, isNew: false }, W = window.WordCounts;\n\
       for (const x of m.releases || []) {\n\
         const c = this.calls.find((k) => k.id === x.id);\n\
         if (!c) continue;\n\
         docs++;\n\
+        size.isNew ||= !!c.new;\n\
+        for (const e of W ? W.edits(c) : []) { size.removed += e.removed; size.added += e.added; }\n\
         if (c.new) { add += words(c.content).length; continue; }\n\
         const which = window.Matters.edits(m, x.id), edits = c.edits || [];\n\
         for (const e of which ? which.map((n) => edits[n - 1]).filter(Boolean) : edits) { const d = deltaOf(e); del += d.del; add += d.add; }\n\
       }\n\
       if (!docs) return null;\n\
       const n = add - del;\n\
-      return { n, text: n > 0 ? '+' + n : n < 0 ? '−' + -n : '±0',\n\
+      return { n, tool: W?.tool(size) || null, text: n > 0 ? '+' + n : n < 0 ? '−' + -n : '±0',\n\
                tone: n > 0 ? 'bg-success/10 text-success' : n < 0 ? 'bg-error/10 text-error' : 'bg-base-200 text-base-content/60',\n\
                tip: 'Net words: ' + del + ' out, ' + add + ' in' + (docs > 1 ? ', across ' + docs + ' documents' : '') };\n\
     },\n\
@@ -10344,6 +10349,10 @@ ${ROWS('h')}\n\
         if (this.focusMatter !== id) return;\n\
         const head = this.$el.querySelector('[data-docs-matter=\"' + id + '\"]');\n\
         if (!head) { if (tries > 0) setTimeout(() => seek(tries - 1), 200); return; }\n\
+ \n\
+\n\
+        const own = this.calls.filter((c) => window.Matters?.edits && (this.matters.find((m) => m.id === id)?.releases || []).some((x) => x.id === c.id)).map((c) => c.id);\n\
+        if (own.length && !own.includes(this.cfg.selected?.())) this.cfg.select?.(own[0]);\n\
         let list = head.parentElement;\n\
         while (list && !(list.scrollHeight > list.clientHeight && /auto|scroll/.test(getComputedStyle(list).overflowY))) list = list.parentElement;\n\
         let stop = false;\n\
@@ -49527,18 +49536,19 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
 \n\
 \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
  \n\
 \n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
 \n\
+ \n\
 \n\
  \n\
 \n\
@@ -49602,6 +49612,20 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     clash: { icon: 'ph-warning', cls: 'text-amber-600' },\n\
     off: { icon: 'ph-minus-circle', cls: 'text-base-content/40' },\n\
   };\n\
+  const FLAIRS = [\n\
+    { key: 'needs', icon: 'ph-hourglass-medium', label: 'Needs first' },\n\
+    { key: 'props', icon: 'ph-files', label: 'Other propositions on these documents' },\n\
+    { key: 'inquiry', icon: 'ph-seal-question', label: 'Inquiries' },\n\
+    { key: 'call', icon: 'ph-scales', label: 'User calls' },\n\
+    { key: 'thread', icon: 'ph-git-commit', label: 'Work threads' },\n\
+    { key: 'pr', icon: 'ph-git-pull-request', label: 'Pull requests' },\n\
+    { key: 'ref', icon: 'ph-quotes', label: 'Mentioned in' },\n\
+    { key: 'session', icon: 'ph-chat-circle', label: 'Sessions' },\n\
+    { key: 'history', icon: 'ph-clock-counter-clockwise', label: 'History' },\n\
+  ];\n\
+\n\
+  const samePassage = (a, b) => typeof a === 'string' && typeof b === 'string' && Math.min(a.length, b.length) > 20 && (a.includes(b) || b.includes(a));\n\
+\n\
 \n\
 \n\
   const docName = (path) => {\n\
@@ -49611,14 +49635,13 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     return { title: file, dir: at.join('/') };\n\
   };\n\
   const inquiryState = (s) => (/^(closed|landed)$/.test(s) ? 'done' : s === 'dropped' ? 'off' : s ? 'pending' : '');\n\
-  const cut = (t, n = 700) => { const x = String(t || '').trim(); return x.length > n ? x.slice(0, n).replace(/\\s+\\S*$/, '') + '…' : x; };\n\
 \n\
   const register = () => Alpine.data('matterBrief', (opts = {}) => ({\n\
-    description: 'Matter view: one documentation matter from matters/, a list of its documents, what it needs and the records related to it, each opening on a card beside or under the list, and the approve control at the foot.',\n\
+    description: 'Matter view: one documentation matter from matters/, its documents as a list over swipeable cards, the records related to it behind icons in the head, and the approve control at the foot.',\n\
     opts, id: String(opts.id || '').replace(/\\.json$/, ''), err: '', loading: false,\n\
     asOf: 0,\n\
     m: null, all: [], rels: new Map(), unread: new Map(), held: [], needs: [], code: [], extra: [], history: [],\n\
-    links: [], items: [], sel: '', _sw: null, _root: null, _html: '', _order: '', near: { back: [], threads: [], titles: {}, records: {}, pulls: {} }, quotes: [], quotesRead: false, quotesErr: '',\n\
+    links: [], items: [], sel: '', pane: '', _sw: null, _root: null, _html: '', _alone: null, near: { back: [], threads: [], titles: {}, records: {}, pulls: {} }, quotes: [], quotesRead: false, quotesErr: '',\n\
  \n\
     pairs: [], pairRead: null,\n\
     armed: false, busy: false, at: 0, sent: '', sendErr: '', _armT: 0,\n\
@@ -49686,14 +49709,37 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         .filter(([, p]) => p).map(([word, p]) => ({ word, tip: p.tip }));\n\
     },\n\
  \n\
-\n\
+    get tool() { const t = this.totals; return this.held.length ? window.WordCounts?.tool({ removed: t.removed, added: t.added, isNew: this.held.some((d) => d.r.new) }) : null; },\n\
+ \n\
+ \n\
+ \n\
     get standing() {\n\
-      const need = this.items.filter((x) => x.group === 'Needs'), out = need.filter((x) => x.state !== 'done');\n\
-      if (out.some((x) => !x.state)) return { icon: 'ph-circle-notch animate-spin', cls: 'text-base-content/60', text: 'Checking what it needs' };\n\
-      if (out.length) return { icon: STATE.pending.icon, cls: 'text-amber-700', go: out[0].id, text: 'Waits on ' + window.plural(out.length, 'other change') };\n\
+      const of = (list, one, many) => (list.length === 1 ? one(list[0]) : window.plural(list.length, many));\n\
+      const out = this.items.filter((x) => x.kindKey === 'needs' && x.state !== 'done' && x.state);\n\
+      if (out.length) return { icon: STATE.pending.icon, text: 'Waits on ' + of(out, (x) => x.ref || x.title, 'change'), go: () => { this.pane = 'needs'; } };\n\
       const clash = this.items.filter((x) => x.state === 'clash');\n\
-      if (clash.length) return { icon: STATE.clash.icon, cls: 'text-amber-700', go: clash[0].id, text: 'Overlaps ' + window.plural(clash.length, 'open proposition') };\n\
-      return { icon: STATE.done.icon, cls: 'text-base-content/70', text: need.length ? 'What it needs is on main' : 'Waits on nothing' };\n\
+      if (clash.length) return { icon: STATE.clash.icon, text: 'Overlaps ' + of(clash, (x) => [x.glyph, x.kind.replace(/\\D+/, '')].filter(Boolean).join(' '), 'proposition'), go: () => this.toClash() };\n\
+      return { icon: '', text: '' };\n\
+    },\n\
+    get docs() { return this.items.filter((x) => x.doc); },\n\
+    get flairs() {\n\
+      return FLAIRS.map((f) => {\n\
+        const list = this.items.filter((x) => x.kindKey === f.key);\n\
+        return { ...f, list, n: f.key === 'history' ? this.history.length + this.quotes.length : list.length,\n\
+                 warn: list.some((x) => x.state === 'clash' || (f.key === 'needs' && x.state === 'pending')) };\n\
+      }).filter((f) => f.n);\n\
+    },\n\
+    get panel() { return this.flairs.find((f) => f.key === this.pane); },\n\
+\n\
+    toClash() {\n\
+      const doc = this.docs.find((x) => x.doc.edits.some((e) => this.rivals(x.doc, e).length));\n\
+      if (!doc) return;\n\
+      this._sw?.pick(doc.id);\n\
+      setTimeout(() => {\n\
+        const at = this._root?.querySelector('[data-card=\"' + doc.id + '\"] [data-part=rival]');\n\
+        at?.scrollIntoView({ block: 'center' });\n\
+        if (at && !at.querySelector('[data-part=rival-text]')) at.querySelector('button')?.click();\n\
+      }, 120);\n\
     },\n\
     shortDate(s) { return String(s || '').slice(0, 10); },\n\
     statusTone() {\n\
@@ -49719,6 +49765,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
             <span x-show=\"m.proposition?.animal\" class=\"text-lg leading-none text-base-content\" aria-hidden=\"true\" x-text=\"m.proposition?.animal\" data-part=\"animal\"></span>\n\
             <span class=\"shrink-0 font-semibold tabular-nums\" data-part=\"kind\"><span class=\"max-sm:sr-only\" x-text=\"n ? 'Proposition' : 'Matter'\"></span> <span x-text=\"n || ''\"></span></span>\n\
             <span class=\"badge badge-sm border shrink-0\" :class=\"statusTone().pill\" x-text=\"m.status\" data-part=\"status\"></span>\n\
+            <span x-show=\"tool\" class=\"shrink-0 text-base leading-none\" role=\"img\" :aria-label=\"tool?.key\" :data-title-tip=\"tool?.tip\" x-text=\"tool?.glyph\" data-part=\"tool\"></span>\n\
             <template x-for=\"t in tags\" :key=\"t.word\">\n\
               <span class=\"badge badge-sm badge-ghost border shrink-0\" :data-title-tip=\"t.tip\" x-text=\"t.word\" data-part=\"pair\" data-at=\"matter-category\"></span>\n\
             </template>\n\
@@ -49739,11 +49786,29 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           </div>\n\
           <h1 x-show=\"!opts.titled\" class=\"mt-1 text-xl font-semibold leading-tight lg:text-2xl\" x-text=\"m.title\"></h1>\n\
           <p class=\"mt-0.5 text-base leading-6 text-base-content/75\" x-text=\"m.why\" data-part=\"why\"></p>\n\
+          <div x-show=\"flairs.length\" class=\"-mx-1 mt-1 flex items-center gap-1 overflow-x-auto text-base-content/70 [scrollbar-width:none]\" data-part=\"flairs\">\n\
+            <template x-for=\"f in flairs\" :key=\"f.key\">\n\
+              <button type=\"button\" @click.stop=\"pane = pane === f.key ? '' : f.key\" class=\"inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-field px-2 hover:text-primary\"\n\
+                      :class=\"[pane === f.key ? 'bg-base-200 text-primary' : '', f.warn ? 'text-amber-700' : '']\" :data-flair=\"f.key\" :data-title-tip=\"f.label\" :aria-label=\"f.label + ': ' + f.n\" :aria-expanded=\"pane === f.key\">\n\
+                <i class=\"ph text-lg\" :class=\"f.icon\"></i><span class=\"font-mono text-sm tabular-nums\" x-text=\"f.n\"></span></button>\n\
+            </template>\n\
+          </div>\n\
         </header>\n\
 \n\
 \n\
+        <div class=\"relative z-20\" @keydown.escape.window=\"pane = ''\">\n\
+          <template x-if=\"pane && panel\">\n\
+            <aside class=\"absolute inset-x-2 top-1 flex max-h-[60dvh] flex-col rounded-box border border-base-300 bg-base-100 shadow-lg lg:right-auto lg:left-4 lg:w-[34rem]\" data-part=\"panel\"\n\
+                   @click.outside=\"if ($event.target.isConnected && !$event.target.closest('[data-flair], [data-part=standing]')) pane = ''\">\n\
+              <div class=\"shrink-0 border-b border-base-200 px-4 py-2 font-semibold\" x-text=\"panel.label\"></div>\n\
+              <div class=\"min-h-0 overflow-y-auto overscroll-contain\" data-part=\"panel-body\" x-html=\"panelHtml(panel)\"></div>\n\
+            </aside>\n\
+          </template>\n\
+        </div>\n\
+\n\
+\n\
         <div data-part=\"list-detail\" x-init=\"$nextTick(() => syncList())\">\n\
-          <div data-part=\"rows\" role=\"listbox\" aria-label=\"Documents, needs and related records\"></div>\n\
+          <div data-part=\"rows\" role=\"listbox\" aria-label=\"Documents\"></div>\n\
           <div data-part=\"cards\"></div>\n\
         </div>\n\
 \n\
@@ -49757,7 +49822,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           </template>\n\
           <span x-show=\"approvable.length && !token\" class=\"text-sm text-base-content/60\">Save a GitHub token to approve.</span>\n\
           <span x-show=\"!approvable.length && held.length && m.status === 'open'\" class=\"text-sm text-base-content/60\">Every edit already has a recorded decision.</span>\n\
-          <button type=\"button\" x-show=\"held.length && !sent\" @click=\"standing.go && _sw?.pick(standing.go)\" :disabled=\"!standing.go\" class=\"inline-flex min-w-0 items-center gap-1.5 text-sm\" :class=\"standing.cls + (standing.go ? ' cursor-pointer hover:underline' : '')\" data-part=\"standing\"><i class=\"ph text-base\" :class=\"standing.icon\"></i><span x-text=\"standing.text\"></span></button>\n\
+          <button type=\"button\" x-show=\"held.length && !sent && standing.text\" @click=\"standing.go?.()\" class=\"inline-flex min-w-0 cursor-pointer items-center gap-1.5 text-sm text-amber-700 hover:underline\" data-part=\"standing\"><i class=\"ph text-base\" :class=\"standing.icon\"></i><span x-text=\"standing.text\"></span></button>\n\
           <span x-show=\"sent\" class=\"text-sm text-success\" x-text=\"sent\"></span>\n\
           <span x-show=\"sendErr\" class=\"text-sm text-error\" x-text=\"sendErr\"></span>\n\
         </footer>\n\
@@ -49909,65 +49974,62 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const x = by.get(id) || { id, at: '', open: false, same: [], paths: [], edits: [] };\n\
         x.open ||= r.status === 'held'; x.at = [x.at, r.closed?.at || r.created || ''].sort().at(-1);\n\
         x.paths.push(a.path);\n\
-        const froms = (r.edits || []).map((e) => e.from).filter((t) => typeof t === 'string' && t.length > 20);\n\
         if (r.status === 'held') {\n\
-          if (d.edits.some((e) => typeof e.from === 'string' && e.from.length > 20 && froms.some((t) => t.includes(e.from) || e.from.includes(t)))) x.same.push(a.path);\n\
-          x.edits.push({ path: a.path, r, edits: window.WordCounts.edits(r).map((e) => ({ ...e, diff: diffHtml(e.from, e.to) })) });\n\
+          if (d.edits.some((e) => (r.edits || []).some((o) => samePassage(e.from, o.from)))) x.same.push(a.path);\n\
+          x.edits.push({ path: a.path, repo: a.repo, r, edits: window.WordCounts.edits(r).map((e) => ({ ...e, diff: diffHtml(e.from, e.to) })) });\n\
         }\n\
         by.set(id, x);\n\
       }\n\
       const all = [...by.values()].sort((a, b) => !!b.same.length - !!a.same.length || b.open - a.open || b.at.localeCompare(a.at));\n\
       return [...all.filter((x) => x.open), ...all.filter((x) => !x.open).slice(0, 4)];\n\
     },\n\
-\n\
  \n\
+\n\
     rows(m) {\n\
       const out = [], had = new Set();\n\
-      const add = (group, x) => { if (!had.has(x.id)) { had.add(x.id); out.push({ group, ...x }); } };\n\
+      const add = (kindKey, x) => { if (!had.has(x.id)) { had.add(x.id); out.push({ kindKey, ...x }); } };\n\
       const prop = (id) => this.all.find((x) => x.id === id);\n\
       const propRow = (id, o = {}) => {\n\
         const p = prop(id);\n\
         return { id: 'prop:' + id, glyph: p?.proposition?.animal || '', icon: 'ph-target', title: p?.title || 'Proposition ' + id, kind: 'Proposition ' + id,\n\
-                 href: window.Matters.page({ id }), lines: [['Why', p?.why], ...(o.lines || [])], state: p?.status === 'released' ? 'done' : p?.status === 'dropped' ? 'off' : 'pending',\n\
+                 href: window.Matters.page({ id }), sub: p?.why || '', state: p?.status === 'released' ? 'done' : p?.status === 'dropped' ? 'off' : 'pending',\n\
                  tip: { released: 'Landed', dropped: 'Dropped', open: 'Open' }[p?.status] || '', ...o.put };\n\
       };\n\
-      for (const d of this.held) add('Documents', { id: 'doc:' + d.r.id, doc: d, ...docName(d.path), href: window.RepoAddress.github.blob(d.repo, 'main', d.path) });\n\
+      for (const d of this.held) add('doc', { id: 'doc:' + d.r.id, doc: d, ...docName(d.path), href: window.RepoAddress.github.blob(d.repo, 'main', d.path) });\n\
 \n\
-      for (const x of this.needs) add('Needs', propRow(x.id));\n\
+      for (const x of this.needs) add('needs', propRow(x.id));\n\
       const prRow = (repo, no, o = {}) => {\n\
         const p = this.near.pulls[repo + '#' + no];\n\
         return { id: 'pr:' + repo + '#' + no, icon: 'ph-git-pull-request', title: p?.title || repo.split('/').pop() + '#' + no, kind: repo.split('/').pop() + '#' + no,\n\
-                 href: window.RepoAddress.github.pull(repo, no),\n\
-                 state: !p ? '' : p.state === 'merged' ? 'done' : p.state === 'closed' ? 'off' : 'pending', tip: p?.state || '', lines: [], ...o };\n\
+                 ref: repo.split('/').pop() + '#' + no, sub: repo.split('/').pop() + '#' + no, href: window.RepoAddress.github.pull(repo, no),\n\
+                 state: !p ? '' : p.state === 'merged' ? 'done' : p.state === 'closed' ? 'off' : 'pending', tip: p?.state || '', ...o };\n\
       };\n\
       for (const c of this.code) {\n\
-        const o = { state: c.state === 'on main' ? 'done' : c.state ? 'pending' : '', tip: c.state || 'Checking', lines: [['State', c.state], ['File', c.path], ['Why', c.via]] };\n\
-        if (c.pr) add('Needs', prRow(c.pr[1], c.pr[2], o));\n\
-        else add('Needs', { id: 'code:' + c.code + c.path, icon: 'ph-git-branch', title: c.br?.[2] || c.code, kind: 'Branch', href: c.href, ...o });\n\
+        const o = { state: c.state === 'on main' ? 'done' : c.state ? 'pending' : '', tip: c.state || 'Checking', sub: [c.pr && c.pr[1].split('/').pop() + '#' + c.pr[2], c.path, c.via].filter(Boolean).join(' · ') };\n\
+        if (c.pr) add('needs', prRow(c.pr[1], c.pr[2], o));\n\
+        else add('needs', { id: 'code:' + c.code + c.path, icon: 'ph-git-branch', title: c.br?.[2] || c.code, kind: 'Branch', href: c.href, ...o });\n\
       }\n\
-      for (const x of this.extra) add('Needs', { id: 'edit:' + x.rid + '#' + x.edit, icon: 'ph-git-diff', title: 'Edit ' + x.edit + ' of ' + x.rid, kind: 'Edit', state: 'pending', lines: [['Why', 'needed by ' + x.via]] });\n\
+      for (const x of this.extra) add('needs', { id: 'edit:' + x.rid + '#' + x.edit, icon: 'ph-git-diff', title: 'Edit ' + x.edit + ' of ' + x.rid, kind: 'Edit', state: 'pending', sub: 'Needed by ' + x.via });\n\
 \n\
-      for (const o of this.all) if ((o.needs || []).includes(m.id) && o.status === 'open') add('Related', propRow(o.id, { lines: [['Waits', 'on this proposition']], put: { tip: 'Waits on this one' } }));\n\
+      for (const o of this.all) if ((o.needs || []).includes(m.id) && o.status === 'open') add('props', propRow(o.id, { put: { sub: 'Waits on this one' } }));\n\
       const L = m.links || {}, seen = this.near.back;\n\
       const inquiries = [...new Set([L.inquiry, ...seen.filter((b) => b.k === 'inquiry').map((b) => b.s.split('/').pop().replace(/\\.md$/, ''))].filter(Boolean))];\n\
       for (const id of inquiries) {\n\
         const r = this.near.records[id], b = seen.find((x) => x.s.endsWith('/' + id + '.md'));\n\
-        add('Related', { id: 'inq:' + id, icon: 'ph-seal-question', title: r?.title || b?.l || id, kind: 'Inquiry', state: inquiryState(r?.status || ''), tip: r?.status || '',\n\
-          href: window.RepoAddress.page('inquiry.html', '#id=' + encodeURIComponent(id)), lines: [['Goal', r?.goal], ['Next', r?.next], ['Named in', b?.c]] });\n\
+        add('inquiry', { id: 'inq:' + id, icon: 'ph-seal-question', title: r?.title || b?.l || id, kind: 'Inquiry', state: inquiryState(r?.status || ''), tip: r?.status || '',\n\
+          href: window.RepoAddress.page('inquiry.html', '#id=' + encodeURIComponent(id)), sub: r?.next ? 'Next: ' + r.next : r?.goal || b?.c || '' });\n\
       }\n\
-      const call = (id, title, src) => add('Related', { id: 'call:' + id, icon: 'ph-scales', title: title || id, kind: 'User call', state: /closed\\//.test(src) ? 'done' : 'pending', tip: /closed\\//.test(src) ? 'Closed' : 'Open',\n\
-        href: window.RepoAddress.page('user-call.html', '#src=' + STORE + ':' + src), lines: [] });\n\
+      const call = (id, title, src) => add('call', { id: 'call:' + id, icon: 'ph-scales', title: title || id, kind: 'User call', state: /closed\\//.test(src) ? 'done' : 'pending', tip: /closed\\//.test(src) ? 'Closed' : 'Open',\n\
+        href: window.RepoAddress.page('user-call.html', '#src=' + STORE + ':' + src) });\n\
       for (const b of seen) if (b.k === 'user-call') call(b.s.split('/').pop().replace(/\\.json$/, ''), b.l, b.s.replace(/^[\\w.-]+:/, ''));\n\
       if (L.user_call) call(L.user_call, '', 'user-calls/' + L.user_call + '.json');\n\
-      for (const t of this.near.threads) add('Related', { id: 'thr:' + t.id, icon: 'ph-git-commit', title: t.title, kind: 'Work thread', state: /^(done|closed|landed)$/.test(t.state) ? 'done' : 'pending', tip: t.state,\n\
-        href: window.RepoAddress.app({ view: 'threads', thread: t.id }), lines: [['Goal', t.goal], ['Next', t.next], ['Waits on', [t.waits_on !== 'none' && t.waits_on, t.waiting].filter(Boolean).join(': ')]] });\n\
-      for (const ref of this.pullRefs(m)) add('Related', prRow(...ref));\n\
-      for (const b of seen) if (!['inquiry', 'user-call'].includes(b.k)) add('Related', { id: 'ref:' + b.s, icon: 'ph-file-text', title: b.l || b.s.replace(/^[\\w.-]+:/, ''), kind: 'Mentioned in', href: b.u, lines: [['File', b.s], ['Says', b.c]] });\n\
-      for (const s of m.sessions || []) add('Related', { id: 'ses:' + s, icon: 'ph-chat-circle', title: this.near.titles[s] || s, kind: 'Session', href: window.RepoAddress.session(s), lines: [['Part', 'held these edits']] });\n\
-      for (const x of this.neighbors(m)) add('Same documents', propRow(x.id, { lines: [['Same passage', x.same.join(', ')], ['Same document', [...new Set(x.paths)].filter((p) => !x.same.includes(p)).join(', ')]],\n\
-        put: { edits: x.edits.sort((a, b) => x.same.includes(b.path) - x.same.includes(a.path)), ...(x.same.length ? { state: 'clash', tip: 'Edits the same passage: whichever lands second will need its text moved' } : {}) } }));\n\
+      for (const t of this.near.threads) add('thread', { id: 'thr:' + t.id, icon: 'ph-git-commit', title: t.title, kind: 'Work thread', state: /^(done|closed|landed)$/.test(t.state) ? 'done' : 'pending', tip: t.state,\n\
+        href: window.RepoAddress.app({ view: 'threads', thread: t.id }), sub: t.next ? 'Next: ' + t.next : t.goal || '' });\n\
+      for (const ref of this.pullRefs(m)) add('pr', prRow(...ref));\n\
+      for (const b of seen) if (!['inquiry', 'user-call'].includes(b.k)) add('ref', { id: 'ref:' + b.s, icon: 'ph-file-text', title: b.l || b.s.replace(/^[\\w.-]+:/, ''), kind: 'Mentioned in', href: b.u, sub: b.c || b.s });\n\
+      for (const s of m.sessions || []) add('session', { id: 'ses:' + s, icon: 'ph-chat-circle', title: this.near.titles[s] || s, kind: 'Session', href: window.RepoAddress.session(s) });\n\
+      for (const x of this.neighbors(m)) add('props', propRow(x.id, { put: { sub: [...new Set(x.paths)].map((p) => docName(p).title).join(', '), holds: x.edits, ...(x.same.length ? { state: 'clash', tip: 'Overlaps' } : {}) } }));\n\
 \n\
-      if (this.history.length) add('Record', { id: 'history', icon: 'ph-clock-counter-clockwise', title: 'History', count: this.history.length + this.quotes.length, kind: 'Record', history: true });\n\
       return out;\n\
     },\n\
 \n\
@@ -49976,98 +50038,86 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       for (const x of text.matchAll(/(?:([\\w.-]+)\\/)?\\b([a-z][\\w.-]*)#(\\d+)\\b/g)) got.set(x[2] + '#' + x[3], [(x[1] || STORE.split('/')[0]) + '/' + x[2], x[3]]);\n\
       return [...got.values()].slice(0, 6);\n\
     },\n\
+\n\
+    rivals(d, e) {\n\
+      return this.items.filter((x) => x.state === 'clash').flatMap((x) => x.holds.filter((h) => h.repo === d.repo && h.path === d.path)\n\
+        .flatMap((h) => h.edits.filter((o) => samePassage(e.from, o.from)).map((o) => ({ x, h, e: o }))));\n\
+    },\n\
     relist(m = this.m) {\n\
       if (!m) return;\n\
       this.items = this.rows(m);\n\
-      if (!this.items.some((x) => x.id === this.sel)) this.sel = this.items[0]?.id || '';\n\
+      if (!this.docs.some((x) => x.id === this.sel)) this.sel = this.docs[0]?.id || '';\n\
       this.$nextTick?.(() => this.syncList());\n\
     },\n\
     syncList() {\n\
       const root = this.$root?.querySelector?.('[data-part=list-detail]');\n\
       if (!root || !window.linkedSwiper) return;\n\
       const list = root.querySelector('[data-part=rows]'), detail = root.querySelector('[data-part=cards]');\n\
-      const item = (id) => this.items.find((x) => x.id === id);\n\
-      const html = this.listHtml();\n\
-      if (this._root === root && html === this._html) { this.redraw(); return; }\n\
-      const order = this.items.map((x) => x.id).join('\\n'), moved = this._root !== root || order !== this._order;\n\
-      this._html = html; this._order = order; list.innerHTML = html;\n\
-      if (this._root !== root) {\n\
-        this._sw?.destroy(); this._root = root;\n\
-        this._sw = window.linkedSwiper.attach({\n\
-          root, list, detail, key: 'item', noun: 'item', dragSplitter: 'matter:list', listMax: 'max-h-[34vh]', keepDrawn: true,\n\
-          ids: () => this.items.map((x) => x.id), sel: () => this.sel,\n\
-          name: (id) => { const x = item(id); return x && { code: x.doc ? x.dir : x.kind, title: x.title }; },\n\
-          body: (id, el, sub, h) => { const x = item(id); this.card(x, el); if (x) h?.setChrome?.({ actions: this.cardLinks(x) }); },\n\
-          onPick: (id) => { this.sel = id; },\n\
-        });\n\
-        this._sw.mount();\n\
-      } else if (moved) this._sw.mount();\n\
-      else { this._sw.show(this.sel); this.redraw(); }\n\
+      const item = (id) => this.items.find((x) => x.id === id), html = this.listHtml();\n\
+      if (this._root === root && html === this._html) return;\n\
+      this._html = html;\n\
+      list.innerHTML = html;\n\
+ \n\
+      const alone = this.docs.length < 2;\n\
+      if (this._root === root && this._alone === alone) { this._sw.mount(); return; }\n\
+      this._sw?.destroy(); this._root = root; this._alone = alone;\n\
+      list.hidden = alone;\n\
+      this._sw = window.linkedSwiper.attach({\n\
+        root, list: alone ? null : list, detail, key: 'item', noun: 'document', ...(alone ? { wide: 'grid-cols-1' } : { dragSplitter: 'matter:list' }), listMax: 'max-h-[34vh]',\n\
+        ids: () => this.docs.map((x) => x.id), sel: () => this.sel,\n\
+        name: (id) => { const x = item(id); return x && { code: x.dir, title: x.title }; },\n\
+        body: (id, el, sub, h) => { const x = item(id); if (!x) return ''; this.docCard(x, el); h?.setChrome?.({ actions: this.cardLinks(x) }); },\n\
+        onPick: (id) => { this.sel = id; },\n\
+      });\n\
+      if (alone) detail.classList.remove('rounded-lg', 'border', 'border-base-300');\n\
+      this._sw.mount();\n\
     },\n\
-\n\
-    redraw() {\n\
-      for (const el of this._root?.querySelectorAll('[data-card]') || []) {\n\
-        const x = this.items.find((i) => i.id === el.dataset.card);\n\
-        if (x && !x.doc && el.dataset.rev !== this.rev(x)) this.card(x, el.parentElement);\n\
-      }\n\
-    },\n\
-    rev(x) { return JSON.stringify([x.title, x.state, x.tip, x.lines, x.count]); },\n\
     listHtml() {\n\
-      let group = '', out = '';\n\
-      const words = (d) => '<span class=\"shrink-0 font-mono text-xs tabular-nums\" aria-label=\"Words removed and added\"><span class=\"text-error\">−' + d.removed + '</span> <span class=\"text-success\">+' + d.added + '</span></span>';\n\
-      for (const x of this.items) {\n\
-        if (x.group !== group) {\n\
-          group = x.group;\n\
-          out += '<div class=\"sticky top-0 z-10 border-b border-base-200 bg-base-200 px-3 py-0.5 text-xs font-medium text-base-content/60\">' + esc(group) + '</div>';\n\
-        }\n\
-        const s = STATE[x.state], decided = x.doc && !this.pending(x.doc).length;\n\
-        out += '<div data-item=\"' + esc(x.id) + '\" data-part=\"' + (x.doc ? 'doc' : 'row') + '\" role=\"option\" tabindex=\"-1\" class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 aria-selected:bg-primary/10\">'\n\
-          + (x.doc ? '<span class=\"inline-flex shrink-0 text-base\" role=\"img\" aria-label=\"' + esc(x.doc.repo) + '\">' + this.repoMark(x.doc.repo) + '</span>'\n\
-            : x.glyph ? '<span class=\"w-4 shrink-0 text-center text-base leading-none\" role=\"img\" aria-label=\"' + esc(x.kind) + '\">' + esc(x.glyph) + '</span>'\n\
-            : '<i class=\"ph ' + x.icon + ' shrink-0 text-base text-base-content/60\" role=\"img\" aria-label=\"' + esc(x.kind) + '\"></i>')\n\
+      return this.docs.map((x) => {\n\
+        const d = x.doc, clash = d.edits.some((e) => this.rivals(d, e).length), decided = !this.pending(d).length;\n\
+        return '<div data-item=\"' + esc(x.id) + '\" data-part=\"doc\" role=\"option\" tabindex=\"-1\" class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-4 py-2 last:border-0 hover:bg-base-200/60 aria-selected:bg-primary/10\">'\n\
+          + '<span class=\"inline-flex shrink-0 text-base\" role=\"img\" aria-label=\"' + esc(d.repo) + '\">' + this.repoMark(d.repo) + '</span>'\n\
           + '<span class=\"flex min-w-0 flex-1 items-baseline gap-2\"><span class=\"min-w-0 truncate text-base\">' + esc(x.title) + '</span>'\n\
           + (x.dir ? '<span class=\"min-w-0 shrink-[3] truncate text-sm text-base-content/50\">' + esc(x.dir) + '</span>' : '') + '</span>'\n\
-          + (x.doc ? (x.doc.r.new ? '<span class=\"badge badge-ghost badge-sm shrink-0\">new</span>' : '') + (decided ? '<i class=\"ph ph-gavel shrink-0 text-base text-success\" role=\"img\" aria-label=\"Decided\"></i>' : '') + words(x.doc) : '')\n\
-          + (x.count ? '<span class=\"shrink-0 font-mono text-xs tabular-nums text-base-content/60\">' + x.count + '</span>' : '')\n\
-          + (s ? '<i class=\"ph ' + s.icon + ' ' + s.cls + ' shrink-0 text-base\" role=\"img\" aria-label=\"' + esc(x.tip) + '\" data-title-tip=\"' + esc(x.tip) + '\"></i>' : '')\n\
-          + '</div>';\n\
-      }\n\
-      return out;\n\
+          + (d.r.new ? '<span class=\"badge badge-ghost badge-sm shrink-0\">new</span>' : '')\n\
+          + (clash ? '<i class=\"ph ' + STATE.clash.icon + ' ' + STATE.clash.cls + ' shrink-0 text-base\" role=\"img\" aria-label=\"Overlaps another proposition\" data-title-tip=\"Overlaps another proposition\"></i>' : '')\n\
+          + (decided ? '<i class=\"ph ph-gavel shrink-0 text-base text-emerald-600\" role=\"img\" aria-label=\"Decided\" data-title-tip=\"Decided\"></i>' : '')\n\
+          + '<span class=\"shrink-0 font-mono text-xs tabular-nums\" aria-label=\"Words removed and added\"><span class=\"text-error\">−' + d.removed + '</span> <span class=\"text-success\">+' + d.added + '</span></span></div>';\n\
+      }).join('');\n\
     },\n\
-    card(x, el) {\n\
-      if (!x) { el.innerHTML = ''; return; }\n\
-      if (x.doc) { this.docCard(x, el); return; }\n\
-      const box = document.createElement('div'), later = [];\n\
-      box.dataset.card = x.id; box.dataset.rev = this.rev(x);\n\
-      if (x.history) {\n\
-        box.innerHTML = this.quotes.map((q) => '<blockquote class=\"mb-3 border-l-4 border-primary/40 pl-3 text-base leading-7\" data-part=\"quote\">' + esc(q.text) + '</blockquote>').join('')\n\
-          + (this.quotesErr ? '<p class=\"mb-3 text-sm text-error\" data-part=\"quotes-unread\">' + esc(this.quotesErr) + '</p>' : '')\n\
-          + '<ol class=\"flex flex-col gap-2\">' + this.history.map((h) => '<li class=\"flex items-baseline gap-2\" data-part=\"event\"><span class=\"w-12 shrink-0 font-mono text-xs tabular-nums text-base-content/50\">' + esc(this.monthDay(h.at)) + '</span>'\n\
-            + '<i class=\"ph shrink-0 self-center ' + h.icon + '\"></i><span class=\"min-w-0 break-words\"><span class=\"font-mono text-sm\">' + esc(h.id) + '</span> <span class=\"text-base-content/70\">' + esc(h.text) + '</span></span></li>').join('') + '</ol>';\n\
-      } else {\n\
-        const s = STATE[x.state];\n\
-        box.innerHTML = (s ? '<p class=\"mb-2 inline-flex items-center gap-1.5 text-base ' + s.cls + '\"><i class=\"ph ' + s.icon + ' text-lg\"></i>' + esc(x.tip) + '</p>' : '')\n\
-          + '<dl class=\"grid gap-x-4 text-base leading-7 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-y-2\">'\n\
-          + (x.lines || []).filter(([, v]) => v).map(([k, v]) => '<dt class=\"text-sm leading-7 text-base-content/50\">' + esc(k) + '</dt><dd class=\"min-w-0 break-words max-sm:mb-2\">' + esc(cut(v)) + '</dd>').join('') + '</dl>';\n\
+\n\
  \n\
-        for (const d of x.edits || []) {\n\
-          const part = document.createElement('section');\n\
-          part.className = 'mt-4 border-t border-base-200 pt-2'; part.dataset.part = 'their-edits';\n\
-          part.innerHTML = '<h3 class=\"font-mono text-sm text-base-content/60\">' + this.wrapPath(d.path) + '</h3>';\n\
-          for (const e of d.edits) {\n\
-            const el = document.createElement('div');\n\
-            el.className = 'mt-1 min-w-0 text-base leading-7 break-words';\n\
-            part.append(el); later.push(() => this.drawEdit(el, d, e));\n\
-          }\n\
-          box.append(part);\n\
-        }\n\
-      }\n\
-      el.replaceChildren(box);\n\
-      for (const f of later) f();\n\
+    panelHtml(f) {\n\
+      if (f.key === 'history') return '<div class=\"px-4 py-3\">' + this.quotes.map((q) => '<blockquote class=\"mb-3 border-l-4 border-primary/40 pl-3 text-base leading-7\" data-part=\"quote\">' + esc(q.text) + '</blockquote>').join('')\n\
+        + (this.quotesErr ? '<p class=\"mb-3 text-sm text-error\" data-part=\"quotes-unread\">' + esc(this.quotesErr) + '</p>' : '')\n\
+        + '<ol class=\"flex flex-col gap-2\">' + this.history.map((h) => '<li class=\"flex items-baseline gap-2\" data-part=\"event\"><span class=\"w-12 shrink-0 font-mono text-xs tabular-nums text-base-content/50\">' + esc(this.monthDay(h.at)) + '</span>'\n\
+          + '<i class=\"ph shrink-0 self-center ' + h.icon + '\"></i><span class=\"min-w-0 break-words\"><span class=\"font-mono text-sm\">' + esc(h.id) + '</span> <span class=\"text-base-content/70\">' + esc(h.text) + '</span></span></li>').join('') + '</ol></div>';\n\
+      return f.list.map((x) => {\n\
+        const s = STATE[x.state], tag = x.href ? 'a' : 'div';\n\
+        return '<' + tag + (x.href ? ' href=\"' + esc(x.href) + '\" target=\"_blank\" rel=\"noopener\"' : '') + ' data-item=\"' + esc(x.id) + '\" data-part=\"record\" class=\"block border-b border-base-200 px-4 py-2.5 last:border-0' + (x.href ? ' cursor-pointer hover:bg-base-200/60' : '') + '\">'\n\
+          + '<span class=\"flex items-start gap-2 text-base leading-6\">' + (x.glyph ? '<span class=\"shrink-0\" aria-hidden=\"true\">' + esc(x.glyph) + '</span>' : '') + '<span class=\"min-w-0 flex-1 break-words\">' + esc(x.title) + '</span>'\n\
+          + (s ? '<span class=\"inline-flex shrink-0 items-center gap-1 text-sm leading-6 ' + s.cls + '\"><i class=\"ph ' + s.icon + ' text-base\"></i>' + esc(String(x.tip).toLowerCase()) + '</span>' : '') + '</span>'\n\
+          + (x.sub ? '<span class=\"mt-0.5 line-clamp-2 break-words text-sm leading-5 text-base-content/60\">' + esc(x.sub) + '</span>' : '') + '</' + tag + '>';\n\
+      }).join('');\n\
+    },\n\
+ \n\
+ \n\
+    rivalLine({ x, h, e }) {\n\
+      const box = document.createElement('div');\n\
+      box.dataset.part = 'rival'; box.className = 'mt-2 rounded-box bg-amber-50 px-3 py-2 text-base';\n\
+      box.innerHTML = '<div class=\"flex items-center gap-1.5 text-amber-900\"><span>Also edited by</span><a href=\"' + esc(x.href) + '\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 flex-1 cursor-pointer hover:underline\" data-title-tip=\"' + esc(x.title) + '\">' + esc([x.glyph, x.kind.replace(/\\D+/, '')].filter(Boolean).join(' ')) + '</a>'\n\
+        + '<button type=\"button\" class=\"btn btn-xs shrink-0 cursor-pointer\" aria-expanded=\"false\">Compare</button></div>';\n\
+      const b = box.querySelector('button');\n\
+      b.addEventListener('click', () => {\n\
+        const old = box.querySelector('[data-part=rival-text]');\n\
+        if (old) old.remove();\n\
+        else { const el = document.createElement('div'); el.dataset.part = 'rival-text'; el.className = 'mt-2 min-w-0 leading-7 break-words'; box.append(el); this.drawEdit(el, h, e); }\n\
+        b.textContent = old ? 'Compare' : 'Hide'; b.setAttribute('aria-expanded', String(!old));\n\
+      });\n\
+      return box;\n\
     },\n\
     cardLinks(x) {\n\
-      const links = x.doc ? [[x.doc.href, 'ph-list-checks', 'Decide edit by edit in the Props view'], [x.href, 'ph-github-logo', 'The document on GitHub']] : x.href ? [[x.href, 'ph-arrow-square-out', 'Open the ' + x.kind.toLowerCase()]] : [];\n\
-      return links.map(([href, icon, tip]) => {\n\
+      return [[x.doc.href, 'ph-list-checks', 'Decide edit by edit in the Props view'], [x.href, 'ph-github-logo', 'The document on GitHub']].map(([href, icon, tip]) => {\n\
         const a = document.createElement('a');\n\
         a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.className = 'btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary';\n\
         a.setAttribute('aria-label', tip); a.dataset.titleTip = tip; a.innerHTML = '<i class=\"ph ' + icon + ' text-lg\"></i>';\n\
@@ -50088,6 +50138,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         li.innerHTML = (d.edits.length > 1 || e.state ? '<div class=\"flex items-baseline gap-2 font-mono text-xs tabular-nums text-base-content/60\"><span class=\"font-semibold\">' + e.edit + '</span><span class=\"text-error\">−' + e.removed + '</span><span class=\"text-success\">+' + e.added + '</span>'\n\
           + (e.state ? '<span class=\"badge badge-sm border ' + (e.state === 'confirmed' ? 'badge-success badge-soft' : 'badge-ghost') + '\">' + esc(e.state) + '</span>' : '') + '</div>' : '')\n\
           + '<div class=\"mt-0.5 min-w-0 text-base leading-7 break-words\" data-part=\"edit-text\"></div>';\n\
+        for (const v of this.rivals(d, e)) li.append(this.rivalLine(v));\n\
         ol.append(li);\n\
       }\n\
       el.replaceChildren(box);\n\
@@ -196619,12 +196670,24 @@ window.ViewerWorkbook = (ViewRegistry) => ({\n\
     return { removed, added, net: added - removed };\n\
   }\n\
 \n\
+ \n\
+ \n\
+ \n\
+  const CUT = 20, SMALL = 100, MOSTLY = 0.15;\n\
+  function tool({ removed = 0, added = 0, isNew = false } = {}) {\n\
+    const n = removed + added, said = window.plural ? window.plural(n, 'word') : n + ' words';\n\
+    if (!n) return null;\n\
+    if (removed - added >= CUT) return { key: 'cut', glyph: '🪓', tip: 'Cut: ' + (removed - added) + ' fewer words' };\n\
+    if (isNew || (added > SMALL && removed < added * MOSTLY)) return null;\n\
+    return n <= SMALL ? { key: 'tweak', glyph: '🪛', tip: 'Tweak: ' + said + ' changed' } : { key: 'rebuild', glyph: '⚒️', tip: 'Rebuild: ' + said + ' changed' };\n\
+  }\n\
+\n\
   function edits(r) {\n\
     if (r?.new) return [{ edit: 1, from: '', to: String(r.content || ''), ...count('', r.content) }];\n\
     return (r?.edits || []).map((e, k) => ({ edit: k + 1, from: plain(e.from), to: plain(e.to), ...count(e.from, e.to) }));\n\
   }\n\
 \n\
-  window.WordCounts = { words, ops, count, edits };\n\
+  window.WordCounts = { tool, words, ops, count, edits };\n\
 })();\n\
 ",
   "lib/kits/work-declarations.js": "\n\

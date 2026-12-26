@@ -1,6 +1,6 @@
-// The proposition page's list (alpineComponents/matter-brief.js, rows and
-// standing): which records stand beside a proposition's documents, and in what
-// state. Fixtures only.
+// The proposition page (alpineComponents/matter-brief.js, rows, flairs and
+// standing): which records its flairs count, in what state, and what the foot
+// says is outstanding. Fixtures only.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +22,8 @@ function page(props, holds, near = {}) {
   d.build(props[0]); d.m = props[0];
   return d;
 }
-const shown = (d, group) => JSON.parse(JSON.stringify(d.items.filter((x) => x.group === group).map((x) => [x.id, x.state || ''])));
+const shown = (d, key) => JSON.parse(JSON.stringify(d.items.filter((x) => x.kindKey === key).map((x) => [x.id, x.state || ''])));
+const counts = (d) => JSON.parse(JSON.stringify(d.flairs.map((f) => [f.key, f.n, !!f.warn])));
 
 const one = hold(1, 1, 'docs/text-tools.md', [{ from: PASSAGE, to: 'Two surfaces.' }]);
 const clash = hold(2, 1, 'docs/text-tools.md', [{ from: PASSAGE + ' More.', to: 'x' }]);
@@ -33,20 +34,20 @@ const all = [prop(1, [one]), prop(2, [clash]), prop(3, [beside]), prop(4, [lande
 
 test('propositions on the same document: one that edits the same passage first, then open, then landed', () => {
   const d = page(all, [one, clash, beside, landed, elsewhere]);
-  assert.deepEqual(shown(d, 'Documents'), [['doc:1-1', '']]);
-  assert.deepEqual(shown(d, 'Same documents'), [['prop:2', 'clash'], ['prop:3', 'pending'], ['prop:4', 'done']]);
-  assert.equal(d.standing.text, 'Overlaps 1 open proposition');
-  assert.equal(d.standing.go, 'prop:2');
+  assert.deepEqual(shown(d, 'doc'), [['doc:1-1', '']]);
+  assert.deepEqual(shown(d, 'props'), [['prop:2', 'clash'], ['prop:3', 'pending'], ['prop:4', 'done']]);
+  assert.equal(d.standing.text, 'Overlaps 2');
+  assert.deepEqual(counts(d), [['props', 3, true], ['history', 2, false]].map((x) => (x[0] === 'history' ? ['history', d.history.length, false] : x)));
+  assert.equal(d.rivals(d.held[0], d.held[0].edits[0]).map((v) => v.x.id).join(), 'prop:2', 'the overlap is told at the edit it is about, and a landed one is not one');
 });
 
 test('what it needs comes before an overlap at the foot, and a landed need is done', () => {
   const waiting = page([prop(1, [one], { needs: ['3', '4'] }), ...all.slice(1)], [one, clash, beside, landed]);
-  assert.deepEqual(shown(waiting, 'Needs'), [['prop:3', 'pending'], ['prop:4', 'done']]);
-  assert.deepEqual(shown(waiting, 'Same documents'), [['prop:2', 'clash']], 'a need is not listed twice');
-  assert.equal(waiting.standing.text, 'Waits on 1 other change');
+  assert.deepEqual(shown(waiting, 'needs'), [['prop:3', 'pending'], ['prop:4', 'done']]);
+  assert.deepEqual(shown(waiting, 'props'), [['prop:2', 'clash']], 'a need is not listed twice');
+  assert.equal(waiting.standing.text, 'Waits on Title 3');
   const met = page([prop(1, [one], { needs: ['4'] }), all[3]], [one, landed]);
-  assert.equal(met.standing.text, 'What it needs is on main');
-  assert.equal(page([prop(1, [one])], [one]).standing.text, 'Waits on nothing');
+  assert.equal(met.standing.text, '', 'nothing outstanding says nothing');
 });
 
 test('related: a proposition waiting on this one, the inquiries, calls and threads that name it, and its pull requests', () => {
@@ -57,8 +58,9 @@ test('related: a proposition waiting on this one, the inquiries, calls and threa
     threads: [{ id: 'wt-1', title: 'A thread', state: 'active' }], titles: { aaaaaaaa: 'Words' },
     pulls: { 'mehrlander/web-tools#2412': { state: 'merged', title: 'Move the tab' } },
   });
-  assert.deepEqual(shown(d, 'Related'), [['prop:3', 'pending'], ['inq:shell-senses-6sb449', 'pending'], ['inq:critic-runs-fxddkn', 'done'],
-    ['call:aa-q1', 'done'], ['thr:wt-1', 'pending'], ['pr:mehrlander/web-tools#2412', 'done'], ['ses:aaaaaaaa', '']]);
+  assert.deepEqual(shown(d, 'props'), [['prop:3', 'pending']]);
+  assert.deepEqual(shown(d, 'inquiry'), [['inq:shell-senses-6sb449', 'pending'], ['inq:critic-runs-fxddkn', 'done']]);
+  assert.deepEqual(['call', 'thread', 'pr', 'session'].flatMap((k) => shown(d, k)), [['call:aa-q1', 'done'], ['thr:wt-1', 'pending'], ['pr:mehrlander/web-tools#2412', 'done'], ['ses:aaaaaaaa', '']]);
   assert.equal(d.items.find((x) => x.id === 'ses:aaaaaaaa').title, 'Words');
 });
 

@@ -49,6 +49,7 @@ view lists a document by. holds() and matter() give a proposition in the shapes 
 views were written for. tags() and caption() give its mention in a reply,
 which python/cite.py prints; neither is stored.
 """
+import difflib
 import json
 import re
 
@@ -71,10 +72,14 @@ ANIMALS = tuple(
 # What an `animal` may be: one emoji from Unicode's animals. Wider than ANIMALS,
 # so an animal taken off that list leaves its proposition valid.
 ANIMAL = re.compile("[\U0001F400-\U0001F43C\U0001F43F\U0001F980-\U0001F9A9\U0001F9AB-\U0001F9AD\U0001FAB0-\U0001FAB3\U0001FABC\U0001FABF]")
-# The net words, over a proposition's documents, from which it is tagged `cut`
-# and `bulk`. Not yet confirmed by the owner (2026-12-24).
+# The net words, over a proposition's documents, from which it is a cut (tool)
+# and is tagged `bulk`. Not yet confirmed by the owner (2026-12-24).
 CUT_WORDS = 20
 BULK_WORDS = 250
+# The words added and removed up to which it is a tweak, and the share of the
+# added words under which removed ones leave it mostly added text.
+SMALL_WORDS = 100
+MOSTLY_ADDED = 0.15
 ROLE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # The verdicts that settle an edit, as kits/doc-releases.js's DECIDED has them.
 DECIDED = ("confirmed", "discarded", "amended")
@@ -249,16 +254,38 @@ def net_words(p):
     return n
 
 
+def tool(p):
+    """The kind of work its edits to existing text are, by their size: 🪓 a cut,
+    🪛 a tweak, ⚒️ a rebuild; "" for a new document or mostly added text. As
+    lib/kits/word-counts.js tool() reads it."""
+    removed = added = 0
+    docs = standing_documents(p)
+    for d in docs:
+        for e in [{"to": d.get("content")}] if d.get("new") else d.get("edits") or []:
+            a, b = side_text(e.get("from")).split(), side_text(e.get("to")).split()
+            for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+                if op != "equal":
+                    removed += i2 - i1
+                    added += j2 - j1
+    if not removed + added:
+        return ""
+    if removed - added >= CUT_WORDS:
+        return "🪓"
+    if any(d.get("new") for d in docs) or (added > SMALL_WORDS and removed < added * MOSTLY_ADDED):
+        return ""
+    return "🪛" if removed + added <= SMALL_WORDS else "⚒️"
+
+
 def tags(p):
     """The words that say what kind of change it is, in order: `rule` where
     a category is prescriptive, `new` and `fix` for the actions new and
-    correct, then `cut` or `bulk` by its net words. `new` already says that
+    correct, then `bulk` by its net words. `new` already says that
     words are added, so a proposition tagged `new` is not tagged `bulk`."""
     axes = {k.split("-")[0] for k in p.get("pairs") or []}
     acts = {k.split("-")[1] for k in p.get("pairs") or []}
     net = net_words(p)
     return [t for t, on in (("rule", "prescriptive" in axes), ("new", "new" in acts), ("fix", "correct" in acts),
-                            ("cut", net <= -CUT_WORDS), ("bulk", net >= BULK_WORDS and "new" not in acts)) if on]
+                            ("bulk", net >= BULK_WORDS and "new" not in acts)) if on]
 
 
 def plain(name):
@@ -270,9 +297,9 @@ def plain(name):
 def caption(p, url, documents_url, mark):
     """The one Markdown caption for a proposition: its animal (`mark` where it
     has none) and its title in italics as the link to it, its document count as
-    a link, and its tags."""
+    a link, its tool and its tags."""
     count = len({d.get("file") for d in standing_documents(p)})
-    return " ".join([f"[{p.get('animal') or mark} *{plain(p['title'])}*]({url})", f"[📄{count}]({documents_url})", *(f"`{t}`" for t in tags(p))])
+    return " ".join([f"[{p.get('animal') or mark} *{plain(p['title'])}*]({url})", f"[📄{count}]({documents_url})", *filter(None, [tool(p)]), *(f"`{t}`" for t in tags(p))])
 
 
 def point(ids, old, ns):

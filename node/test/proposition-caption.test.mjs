@@ -60,25 +60,47 @@ test('no animal is a mark of the cast, a standing session, a program, an agent o
   for (const used of ['🐸']) assert.ok(!ANIMALS.includes(used), used);
 });
 
-test('the tags: policy, new and fix from the categories, cut and bulk from the net words of every document', () => {
+test('the tags: policy, new and fix from the categories, bulk from the net words of every document, and the tool from their size', () => {
   const tags = (pairs, ...docs) => py('m.tags(args)', prop(1, { pairs, documents: docs }));
   assert.deepEqual(tags([], doc('a.md', ED)), []);
   assert.deepEqual(tags(['descriptive-clarify'], doc('a.md', ED)), []);
   assert.deepEqual(tags(['prescriptive-clarify'], doc('a.md', ED)), ['rule']);
   assert.deepEqual(tags(['descriptive-correct', 'prescriptive-new'], doc('a.md', ED)), ['rule', 'new', 'fix'], 'in one order whatever the record\'s');
   const net = (n, f = 'a.md') => doc(f, [n < 0 ? { from: words(-n + 1), to: 'word' } : { from: 'word', to: words(n + 1) }]);
-  assert.deepEqual([tags([], net(1 - CUT)), tags([], net(-CUT)), tags([], net(BULK - 1)), tags([], net(BULK))], [[], ['cut'], [], ['bulk']]);
-  assert.deepEqual(tags([], net(-CUT + 5), net(-5, 'b.md')), ['cut'], 'summed over the documents');
+  assert.deepEqual([tags([], net(1 - CUT)), tags([], net(-CUT)), tags([], net(BULK - 1)), tags([], net(BULK))], [[], [], [], ['bulk']]);
+  const tool = (...docs) => py('m.tool(args)', prop(1, { pairs: [], documents: docs }));
+  assert.equal(tool(net(-CUT + 5), net(-5, 'b.md')), '🪓', 'summed over the documents');
+  assert.equal(tool(net(1 - CUT)), '🪛');
   assert.deepEqual(tags([], net(BULK), net(-BULK, 'b.md')), []);
   assert.deepEqual(tags([], { ...doc('n.md'), edits: undefined, new: true, content: words(BULK) }), ['bulk'], 'a new document is all added');
-  assert.deepEqual([tags(['prescriptive-new'], net(BULK)), tags(['prescriptive-new'], net(-CUT))], [['rule', 'new'], ['rule', 'new', 'cut']], 'new goes without bulk, not without cut');
-  assert.deepEqual(tags([], doc('lists/x.json', [{ item: 'i', from: { text: 'T', note: words(CUT + 1) }, to: { text: 'T', note: 'word' } }])), ['cut'], 'a list entry');
+  assert.deepEqual([tags(['prescriptive-new'], net(BULK)), tags(['prescriptive-new'], net(-CUT))], [['rule', 'new'], ['rule', 'new']], 'new goes without bulk');
+  assert.equal(tool(doc('lists/x.json', [{ item: 'i', from: { text: 'T', note: words(CUT + 1) }, to: { text: 'T', note: 'word' } }])), '🪓', 'a list entry');
   assert.deepEqual(tags([], net(1), { ...net(-CUT, 'b.md'), status: 'closed', closed: shut('Moved') }), [], 'a document moved away does not count');
+});
+
+test('a tool is one answer in the caption and in the app: a cut first, none for new or mostly added text, then by size', () => {
+  const W = new Function('window', readFileSync(new URL('../../lib/kits/word-counts.js', import.meta.url), 'utf8') + '; return window.WordCounts;')({});
+  const w = (n, x) => Array.from({ length: n }, (_, i) => x + i).join(' ');
+  const cases = [
+    [[doc('a.md', [{ from: w(40, 'a'), to: w(20, 'b') }])], '🪓'],
+    [[doc('a.md', [{ from: w(50, 'a'), to: w(50, 'b') }])], '🪛'],
+    [[doc('a.md', [{ from: w(50, 'a'), to: w(51, 'b') }])], '⚒️'],
+    [[doc('a.md', [{ from: 'x', to: 'x ' + w(101, 'b') }])], ''],
+    [[doc('a.md', [{ from: 'x', to: 'x ' + w(100, 'b') }])], '🪛'],
+    [[{ ...doc('n.md'), edits: undefined, new: true, content: w(5, 'n') }], ''],
+    [[doc('a.md', [{ from: w(60, 'a'), to: w(120, 'b') }])], '⚒️'],
+    [[doc('a.md', [{ from: 'x', to: 'x' }])], ''],
+  ];
+  for (const [documents, want] of cases) {
+    const sum = documents.flatMap((d) => W.edits(d)).reduce((t, e) => ({ removed: t.removed + e.removed, added: t.added + e.added }), { removed: 0, added: 0 });
+    assert.equal(W.tool({ ...sum, isNew: documents.some((d) => d.new) })?.glyph || '', want);
+    assert.equal(py('m.tool(args)', prop(1, { documents })), want);
+  }
 });
 
 test('the caption: the animal and the italic title link, its marks escaped, documents are counted once', () => {
   const cap = (p) => py('m.caption(args, "U", "D", "M")', p);
-  assert.equal(cap(prop(3, { animal: '🦉', title: 'Name `a_b` and a*b [x]', pairs: ['prescriptive-new'] })), '[🦉 *Name `a_b` and a\\*b \\[x\\]*](U) [📄1](D) `rule` `new`');
+  assert.equal(cap(prop(3, { animal: '🦉', title: 'Name `a_b` and a*b [x]', pairs: ['prescriptive-new'] })), '[🦉 *Name `a_b` and a\\*b \\[x\\]*](U) [📄1](D) 🪛 `rule` `new`');
   assert.equal(cap(prop(3, { documents: [] })), '[M *Title 3*](U) [📄0](D)');
   const gone = (f, how) => ({ ...doc(f, ED), status: 'closed', closed: shut(how) });
   assert.match(cap(prop(3, { documents: [doc('a.md', ED), doc('b.md', ED), doc('a.md', ED), gone('c.md', 'Replaced')] })), /📄2/);
@@ -209,12 +231,12 @@ test('cite.py proposition reads GitHub first, then a checkout with its date, and
   const docs = (n) => `https://mehrlander.github.io/web-tools/app/?view=props&group=matter&matter=${n}`, page = (n) => `https://mehrlander.github.io/web-tools/pages/matter.html#id=${n}`;
 
   let r = cite(beside, up, '1');
-  assert.deepEqual([r.stdout, r.stderr], [`[🦉 *Renamed today*](${page(1)}) [📄1](${docs(1)})\n`, ''], 'GitHub over the stale checkout');
+  assert.deepEqual([r.stdout, r.stderr], [`[🦉 *Renamed today*](${page(1)}) [📄1](${docs(1)}) 🪛\n`, ''], 'GitHub over the stale checkout');
   r = cite(beside, down, '1');
-  assert.equal(r.stdout, `[🦉 *Title 1*](${page(1)}) [📄1](${docs(1)}) \`rule\` \`new\`\n`);
+  assert.equal(r.stdout, `[🦉 *Title 1*](${page(1)}) [📄1](${docs(1)}) 🪛 \`rule\` \`new\`\n`);
   assert.match(r.stderr, /cite: read from .*web-tools-private as of \d{4}-\d\d-\d\dT.*, since GitHub: gh: no token/);
   assert.equal(cite(beside, down, 'aaaa1111-guide').stdout, cite(beside, down, '1').stdout, 'an old id');
-  assert.equal(cite(beside, down, '2').stdout, `[🐢 *Title 2*](${page(2)}) [📄1](${page(2)})\n`, 'a closed one, which the Props view does not list');
+  assert.equal(cite(beside, down, '2').stdout, `[🐢 *Title 2*](${page(2)}) [📄1](${page(2)}) 🪛\n`, 'a closed one, which the Props view does not list');
   r = cite(beside, down, '3', '--json');
   assert.equal(JSON.parse(r.stdout).link, `[🎯 *Title 3*](${page(3)}) [📄1](${docs(3)})`);
   assert.match(r.stderr, /proposition 3 has no animal, so 🎯 stands in/);
