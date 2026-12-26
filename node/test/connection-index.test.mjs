@@ -8,6 +8,14 @@ const win = {};
 new Function('window', readFileSync(new URL('../../lib/kits/connection-index.js', import.meta.url), 'utf8'))(win);
 const {read, url} = win.ConnectionIndex;
 
+test('only a complete chat address opens a Claude conversation', () => {
+  const id = '12345678-90ab-cdef-1234-567890abcdef';
+  assert.equal(url('chat:' + id, 'chat'), 'https://claude.ai/chat/' + id);
+  assert.equal(url('chat:' + id, 'external'), '');
+  for (const key of ['chat:?', 'chat:../settings', 'chat:' + id + '?next=oops', 'file:' + id])
+    assert.equal(url(key, 'chat'), '');
+});
+
 test('Connections keeps repeated and reciprocal references, with missing paths out of the graph', () => {
   const model = read({schema:'connected-web-map/1', nodes:[
     ['web-tools-private:inquiries/example.md','inquiry','An example'],

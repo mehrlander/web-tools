@@ -290,7 +290,14 @@ class Estate:
                             cm = re.match(r'[:—–-]\s*(\S.*)', rest)
                             reason, clause = ('clause', cm[1]) if cm and len(rest) > 3 else ('none', '')
                         elif skind == 'inquiry': field, reason = 'inquiry prose link', 'context'
-                        elif skind == 'thread': field, reason = 'thread manifest link', 'none'
+                        elif skind == 'thread':
+                            field, reason = 'thread manifest link', 'none'
+                            # Thread authors name chats. A turn label describes only
+                            # that reference, not every topic of the session.
+                            if tgt[1] == 'chat' and m[2].strip():
+                                self.labels.setdefault(tgt[0], clip(m[2]))
+                            if tgt[1] == 'session' and m[2].strip():
+                                reason, clause = 'context', m[2].strip()
                         elif skind == 'task': field, reason = 'task body link', 'context'
                         else: field, reason = 'Markdown link', 'context'
                         self.edge(field, src, skind, tgt, reason, clause)
@@ -396,9 +403,25 @@ class Estate:
                     t = t.strip().lstrip('~')
                     if t: self.edge(f'lineage {col}', s[0], s[1], self.folder_or_file('budget-drs', t), 'typed')
 
+    def name_chats(self):
+        # A catalog entry can name an existing node. It adds no membership.
+        if 'chron/chat-catalog.json' not in self.files.get('home', ()): return
+        try:
+            rows = json.loads(self.read('home', 'chron/chat-catalog.json'))
+        except ValueError:
+            return
+        if not isinstance(rows, list): return
+        wanted = {e[4] for e in self.edges if e[5] == 'chat'} - self.labels.keys()
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get('title'), str): continue
+            match = re.fullmatch(r'https://claude\.ai/chat/([\w-]+)', str(row.get('url', '')))
+            if match and 'chat:' + match[1] in wanted and row['title'].strip():
+                self.labels.setdefault('chat:' + match[1], clip(row['title']))
+
     def build(self):
         self.markdown(); self.user_calls(); self.notes(); self.finds()
         self.registries(); self.code_map(); self.lineage()
+        self.name_chats()
         self.edges.sort()
         return self.edges
 

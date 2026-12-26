@@ -95453,6 +95453,9 @@ return (async () => {\n\
     if (program) return site + 'app/?view=program&program=' + enc(program[1]);\n\
     if (kind === 'pr' && /^[\\w.-]+#\\d+$/.test(key)) return window.RepoAddress.github.pull('mehrlander/' + key.split('#')[0], key.split('#')[1]);\n\
     if (kind === 'session' && /^session:([0-9a-f]{8}|session_\\w+)$/.test(key)) return window.RepoAddress.session(key.slice(8));\n\
+\n\
+    if (kind === 'chat' && /^chat:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(key))\n\
+      return 'https://claude.ai/chat/' + key.slice(5);\n\
     if (file && (kind.startsWith('file:') || ['task', 'thread', 'folder'].includes(kind)) && !['task','branch'].includes(file[1]))\n\
       return site + 'app/?repo=mehrlander/' + enc(file[1]) + '&view=files&' + (kind === 'folder' ? 'path=' : 'file=') + enc(file[2]);\n\
     return '';\n\

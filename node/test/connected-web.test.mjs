@@ -28,6 +28,26 @@ function build(files, priv) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+test('a thread names a chat, the catalog fills gaps and a turn keeps its own context', () => {
+  const chat = id => 'https://claude.ai/chat/' + id;
+  const { map } = build({
+    'chron/chat-threads/books.md': '# Books\n\n[First reading](' + chat('a') + ')\n' +
+      '[Reading list](https://mehrlander.github.io/web-tools/pages/turn.html#id=1234abcd&at=2026-01-01)\n',
+    'notes.md': '[Chat](' + chat('b') + ')\n',
+    'chron/chat-catalog.json': JSON.stringify(['a','b','c'].map(id => ({
+      url:chat(id), title:'Catalog ' + id, tags:['books']
+    })))
+  });
+  const names = new Map(map.nodes.map(([key,,name]) => [key,name]));
+  assert.equal(names.get('chat:a'), 'First reading');
+  assert.equal(names.get('chat:b'), 'Catalog b');
+  assert.equal(names.has('chat:c'), false);
+  assert.equal(names.get('session:1234abcd'), '');
+  const links = map.links.filter(l => l[3] === 'thread manifest link');
+  assert.equal(links.length, 2);
+  assert.equal(links.find(l => map.nodes[l[1]][1] === 'session')[5], 'Reading list');
+});
+
 test('an unlinked file joins the nearest folder README, apart from the written links', () => {
   const { map, summary, csv } = build({
     'README.md': '# Root\n\n[Lab](lab/README.md)\n',
