@@ -49609,7 +49609,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     opts, id: String(opts.id || '').replace(/\\.json$/, ''), err: '', loading: false,\n\
     asOf: 0,\n\
     m: null, all: [], rels: new Map(), unread: new Map(), held: [], needs: [], code: [], extra: [], history: [],\n\
-    links: [], items: [], sel: '', near: { back: [], threads: [], titles: {}, records: {}, pulls: {} }, quotes: [], quotesRead: false, quotesErr: '',\n\
+    links: [], items: [], sel: '', _sw: null, _root: null, _html: '', _order: '', near: { back: [], threads: [], titles: {}, records: {}, pulls: {} }, quotes: [], quotesRead: false, quotesErr: '',\n\
  \n\
     pairs: [], pairRead: null,\n\
     armed: false, busy: false, at: 0, sent: '', sendErr: '', _armT: 0,\n\
@@ -49936,7 +49936,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         if (c.pr) add('Needs', prRow(c.pr[1], c.pr[2], o));\n\
         else add('Needs', { id: 'code:' + c.code + c.path, icon: 'ph-git-branch', title: c.br?.[2] || c.code, kind: 'Branch', href: c.href, ...o });\n\
       }\n\
-      for (const x of this.extra) add('Needs', { id: 'edit:' + x.rid + '#' + x.edit, icon: 'ph-link', title: 'Edit ' + x.edit + ' of ' + x.rid, kind: 'Edit', state: 'pending', lines: [['Why', 'needed by ' + x.via]] });\n\
+      for (const x of this.extra) add('Needs', { id: 'edit:' + x.rid + '#' + x.edit, icon: 'ph-git-diff', title: 'Edit ' + x.edit + ' of ' + x.rid, kind: 'Edit', state: 'pending', lines: [['Why', 'needed by ' + x.via]] });\n\
 \n\
       for (const o of this.all) if ((o.needs || []).includes(m.id) && o.status === 'open') add('Related', propRow(o.id, { lines: [['Waits', 'on this proposition']], put: { tip: 'Waits on this one' } }));\n\
       const L = m.links || {}, seen = this.near.back;\n\
