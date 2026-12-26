@@ -238,7 +238,7 @@ test('cite.py proposition reads GitHub first, then a checkout with its date, and
   assert.equal(cite(beside, down, 'aaaa1111-guide').stdout, cite(beside, down, '1').stdout, 'an old id');
   assert.equal(cite(beside, down, '2').stdout, `[🐢 *Title 2*](${page(2)}) [📄1](${page(2)}) 🪛\n`, 'a closed one, which the Props view does not list');
   r = cite(beside, down, '3', '--json');
-  assert.equal(JSON.parse(r.stdout).link, `[🎯 *Title 3*](${page(3)}) [📄1](${docs(3)})`);
+  assert.equal(JSON.parse(r.stdout).link, `[🎯 *Title 3*](${page(3)}) [📄1](${docs(3)}) 🪛`);
   assert.match(r.stderr, /proposition 3 has no animal, so 🎯 stands in/);
 
   const fails = (rx, script, b, ...a) => { const x = cite(script, b, ...a); assert.deepEqual([x.status, x.stdout], [2, '']); assert.match(x.stderr, rx); };
