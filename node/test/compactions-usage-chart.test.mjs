@@ -9,25 +9,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot } from './bootstrap.mjs';
+import { makeWindow, runLib, tick, until, repoRoot } from './bootstrap.mjs';
 
 const { window } = makeWindow();
-window.eval(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'));
-const run = (rel) => new window.Function('window', readFileSync(path.join(repoRoot, rel), 'utf8'))(window);
-run('lib/kits/session-usage.js');
-run('lib/kits/usage-chart.js');
 let factory = null;
 window.Alpine = { data: (name, f) => { if (name === 'compactions') factory = f; } };
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/compactions.js'), 'utf8'))();
+runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/session-usage.js', 'lib/kits/usage-chart.js', 'lib/alpineComponents/compactions.js');
 window.document.dispatchEvent(new window.Event('alpine:init'));
 
+window.GH = {};   // its statics, which the page's client has
 const extract = JSON.parse(readFileSync(path.join(repoRoot, 'node/test/fixtures/session-usage/extract.json'), 'utf8'));
 const u = window.SessionUsage.fromExtract(extract);
 const C = window.UsageChart;
 const FIRST = '2026-11-04-0ddba11a-20261104T120000Z', SECOND = '2026-11-04-0ddba11a-20261104T140000Z';
+const OTHER = '2026-10-01-feedbeef-20261001T100000Z';
 
 test('the context panel alone: no cost panel, no legend, its own prompt axis', () => {
-  const s = C.svg(u, 390, { ph: 96, costPh: 0 });
+  const s = C.svg(u, 390, { ph: 96 });
   assert.match(s, /Context after each prompt/);
   assert.doesNotMatch(s, />Cost of each prompt<|>normal cost<|>idle re-load</);
   assert.match(s, /height="142"/, '22 above, 96 of panel, 24 for the prompt numbers');
@@ -46,10 +44,8 @@ test('the picked compaction: a tinted column at its prompt and a filled mark, th
   assert.doesNotMatch(C.svg(u, 600, { ph: 96 }), /data-usage-pick|data-picked/, 'nothing picked by default');
 });
 
-test('a link at the panel head, drawn in the text colours, never a series hue', () => {
-  const s = C.svg(u, 600, { ph: 96, link: { href: 'session.html#id=0ddba11a&pane=cost', label: 'Cost by prompt' } });
-  assert.match(s, /<a href="session\.html#id=0ddba11a&amp;pane=cost" data-usage-link><text[^>]*class="fill-primary[^"]*">Cost by prompt</);
-  assert.doesNotMatch(s, /<text[^>]*fill="#/);
+test('the context panel alone is lettered in the text colours, never a series hue', () => {
+  assert.doesNotMatch(C.svg(u, 600, { ph: 96 }), /<text[^>]*fill="#/);
 });
 
 test('combined: one short panel, the bars behind the line, dollars on a right axis, each series named', () => {
@@ -80,8 +76,8 @@ function component(files) {
   const reads = [];
   const c = factory(null);
   c.gh = { get: async (p) => { reads.push(p); if (!(p in files)) throw Object.assign(new Error('404'), { status: 404 }); return { text: files[p] }; } };
-  c.rows = [FIRST, SECOND, '2026-10-01-feedbeef-20261001T100000Z'].map((id) => ({ id, path: 'p/' + id + '.json', size: 1,
-    day: id.slice(0, 10), short: id.slice(11, 19), at: new Date() }));
+  c.rows = [FIRST, SECOND, OTHER].map((id) => ({ id, path: 'p/' + id + '.json', size: 1,
+    day: id.slice(0, 10), short: id.slice(11, 19), at: new Date(0) }));
   c.sel = FIRST;
   return { c, reads };
 }
@@ -93,18 +89,20 @@ const card = (c, id, width = 600) => {
   box.append(host);
   return host;
 };
-const settle = async () => { for (let i = 0; i < 6; i++) await tick(2); };
 // A host draws on the next animation frame once its card is in the page.
-const drawn = async (host) => { for (let i = 0; i < 100 && !host.querySelector('svg'); i++) await new Promise((r) => setTimeout(r, 10)); };
+const drawn = (host) => until(() => host.querySelector('svg'), 'the chart');
 
 test('the extract is read once a card is current, once per session, and drawn with its summary picked', async () => {
   const { c, reads } = component({ 'sessions/usage/2026/11/2026-11-04-0ddba11a.json': JSON.stringify(extract) });
+  c.sel = OTHER;
+  const far = window.document.createElement('div');
+  window.document.body.append(far);
+  c.fill(FIRST, far, false);
+  await tick(12);
+  assert.deepEqual(reads, [], 'nothing read for a card two away from the current one');
   const host = card(c, SECOND);
-  await settle();
-  assert.deepEqual(reads.filter((p) => p.startsWith('sessions/usage/')), [], 'nothing read until a card is current');
   c.read(SECOND);
   c.read(FIRST);
-  await settle();
   await drawn(host);
   assert.deepEqual(reads.filter((p) => p.startsWith('sessions/usage/')), ['sessions/usage/2026/11/2026-11-04-0ddba11a.json']);
   const svg = host.querySelector('svg');
@@ -121,10 +119,10 @@ test('the extract is read once a card is current, once per session, and drawn wi
 
 test('a session without an extract draws nothing and says nothing', async () => {
   const { c } = component({});
-  const id = '2026-10-01-feedbeef-20261001T100000Z';
-  const host = card(c, id);
-  c.read(id);
-  await settle();
+  const host = card(c, OTHER);
+  c.read(OTHER);
+  await until(() => window.Compactions.USAGE.has('2026-10-01-feedbeef'), 'the answer that there is no extract');
+  await tick(12);
   assert.equal(host.childElementCount, 0);
   assert.equal(host.textContent, '');
   assert.match(host.className, /empty:hidden/);
@@ -136,9 +134,16 @@ test('a tap on another compaction\'s mark opens that summary\'s card', async () 
   c._swiper = { pick: (session, via, id) => picks.push(id) };
   const host = card(c, FIRST);
   c.read(FIRST);
-  await settle();
   await drawn(host);
   const other = host.querySelector(`[data-name="${SECOND}"] circle`);
   other.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
   assert.deepEqual(picks, [SECOND], 'the strip is asked to go to it');
+});
+
+test('a session on a model with no price draws its context and no dollars', () => {
+  const bare = { ...u, prompts: u.prompts.map((p) => ({ ...p, cost: 0, rest: 0, reload: 0, unpriced: true })) };
+  const s = C.svg(bare, 328, { ph: 48, combined: true });
+  assert.doesNotMatch(s, /\$|normal cost|data-usage-bar|data-usage-right/);
+  assert.match(s, /no price for its model/);
+  assert.match(s, /height="82"/, 'the panel keeps its height');
 });

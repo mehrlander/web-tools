@@ -18,20 +18,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-class StubGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async get() { throw new Error('404'); }
-  async ls() { throw new Error('404'); }
-  async req() { return { default_branch: 'main', description: '', private: true, pushed_at: '' }; }
-}
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = gh.GH;
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth' };
 
@@ -39,9 +35,10 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 
 const SESS = (id) => `https://claude.ai/code/session_${id}`;
 
@@ -132,8 +129,10 @@ test('a record whose branches are outside the crawl window still gets a row', ()
 
 test('the list holds records and stubs together, newest first', () => {
   set([branch('a', { sessions: [SESS('AAA')] }), branch('b', { sessions: [SESS('GHOST')] })],
-      [record('rec1', { agent: SESS('AAA') }), record('quiet')]);
+      [record('rec1', { agent: SESS('AAA'), day: '2026-08-08' }), record('quiet', { day: '2026-08-12' })]);
   const kinds = data.sessionNodes.map(n => n.kind).sort().join();
+  const at = data.sessionNodes.map(n => n.at);
+  assert.deepEqual([...at], [...at].sort().reverse());
   assert.equal(data.sessionNodes.length, 3);   // two records plus one stub
   assert.equal(kinds, 'record,record,stub');
 });
@@ -143,9 +142,10 @@ test('the repo chip reaches a node through its branches, not only its checkouts'
   // directory. A branch in a repo the record never chdir-ed into still belongs
   // to that repo, and the chip now says so.
   set([branch('a', { sessions: [SESS('AAA')] })],
-      [record('rec1', { agent: SESS('AAA'), repos: [{ name: 'elsewhere', branch: 'other' }] })]);
+      [record('rec1', { agent: SESS('AAA'), repos: [{ name: 'elsewhere', branch: 'other' }] }),
+       record('rec2', { repos: [{ name: 'elsewhere', branch: 'third' }] })]);
   data.sessionRepoFilter = 'widget';
-  assert.equal(data.sessionNodes.length, 1);
+  assert.equal(data.sessionNodes.map(n => n.id).join(), 'rec1');
 });
 
 test('a nested branch carries its open PR, so the row can state it', () => {

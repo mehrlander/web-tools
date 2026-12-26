@@ -30,6 +30,7 @@ import { parseCsv } from '../build/registries-load.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 
 const { RepoAddress } = loadKit(repoRoot, 'lib/kits/repo-address.js');
+const { Programs } = loadKit(repoRoot, 'lib/kits/programs.js', { RepoAddress });
 
 const SIBLINGS = ['home', 'chat-histories', 'web-tools-private', 'shortcut-tools', 'fun'];
 
@@ -58,8 +59,16 @@ function checkoutOf(repo) {
 }
 reportStale(test, SIBLINGS, 'program declarations');
 
+// The declarations for a case that checks each one; with none to read, as in
+// CI, the case skips rather than passing on nothing.
+const declared = t => {
+  const found = declarations();
+  if (!found.length) t.skip(privateSkip('.web-tools.json'));
+  return found;
+};
+
 // Every program is declared in web-tools-private (Programs.HOME in
-// lib/alpineComponents/program.js, HOME in skills/programs/program.py). The
+// lib/kits/programs.js, HOME in skills/programs/program.py). The
 // app and program.py ignore a declaration anywhere else, so one here fails
 // rather than vanishing from the sidebar.
 test('only web-tools-private declares programs', () => {
@@ -79,9 +88,9 @@ test('at least one program is declared across the estate', (t) => {
   assert.ok(found.length > 0);
 });
 
-test('every program names itself, an icon and a folder whose README.md is its charter', () => {
+test('every program names itself, an icon and a folder whose README.md is its charter', (t) => {
   const gaps = [], names = new Set();
-  for (const { repo, root, e } of declarations()) {
+  for (const { repo, root, e } of declared(t)) {
     const id = `${repo}: ${e?.name || '(unnamed)'}`;
     if (typeof e?.name !== 'string' || !/^[a-z0-9-]+$/.test(e.name)) gaps.push(`${id} needs a lowercase name`);
     else if (names.has(e.name)) gaps.push(`${id} is declared twice`);
@@ -99,9 +108,11 @@ test('every program names itself, an icon and a folder whose README.md is its ch
 test('every watched path exists, and no file is listed by two programs', (t) => {
   // An entry ending in / covers everything under it, so two entries collide
   // when one equals the other or sits inside it, in the same repository.
+  assert.equal(JSON.stringify(RepoAddress.watches({ governs: ['docs/a.md', 'o/x:b.md'] }, 'o/r')),
+    '[{"repo":"o/r","path":"docs/a.md"},{"repo":"o/x","path":"b.md"}]', 'the paths are read under either name');
   const gaps = [], seen = [], skipped = new Set();
   const inside = (a, b) => a === b || (b.endsWith('/') && a.startsWith(b));
-  for (const { repo, root, e } of declarations()) {
+  for (const { repo, root, e } of declared(t)) {
     const id = `${repo}: ${e?.name}`;
     if (e && 'watches' in e && 'governs' in e) gaps.push(`${id} declares both watches and governs; governs is the old name of watches`);
     for (const k of ['watches', 'governs']) if (e && k in e && !Array.isArray(e[k])) gaps.push(`${id}: ${k} is not a list`);
@@ -129,9 +140,9 @@ test('every watched path exists, and no file is listed by two programs', (t) => 
   assert.deepEqual(gaps, []);
 });
 
-test('reviewers are listed agents, measures are paths or locators, views are app addresses', () => {
+test('reviewers are listed agents, measures are paths or locators, views are app addresses', (t) => {
   const gaps = [];
-  for (const { repo, root, e } of declarations()) {
+  for (const { repo, root, e } of declared(t)) {
     for (const r of e?.reviewers || []) if (!agents.has(r)) gaps.push(`${repo}: ${e.name} reviewer ${r} is not in docs/agents.csv`);
     for (const m of e?.measures || []) {
       const qualified = /^[\w.-]+\/[\w.-]+(@[\w./-]+)?:[^\s]+$/.test(m);
@@ -158,9 +169,13 @@ const charterAreas = md => {
 const FONT = path.join(repoRoot, 'node_modules', '@phosphor-icons', 'web', 'src', 'regular', 'style.css');
 const glyphs = existsSync(FONT) ? new Set([...readFileSync(FONT, 'utf8').matchAll(/\.ph\.ph-([a-z0-9-]+):before/g)].map(m => 'ph-' + m[1])) : null;
 
+test('a row\'s file is read as a path here, so a machine without the private repository tries it too', () => {
+  assert.deepEqual([Programs.rowFile('docs/{id}.md', { id: 'a' }), Programs.rowFile('../{id}.md', { id: 'a' })].map(Boolean), [true, false]);
+});
+
 test('every declared area names a charter row, an icon the font carries, and panels that read real columns', async (t) => {
   const gaps = [], unread = [], KINDS = ['measure', 'breakdown', 'gallery', 'groups', 'views'];
-  for (const { repo, root, e } of declarations()) {
+  for (const { repo, root, e } of declared(t)) {
     if (!Array.isArray(e?.areas)) continue;
     const id = `${repo}: ${e.name}`, charter = path.join(root, e.path || '', 'README.md');
     const rows = existsSync(charter) ? charterAreas(readFileSync(charter, 'utf8')) : [];
@@ -193,16 +208,12 @@ test('every declared area names a charter row, an icon the font carries, and pan
         const missing = cols.filter(c => !head.has(c));
         for (const c of missing) gaps.push(`${id}: ${a.name} reads column ${c}, which ${pn.registry} does not have`);
         if (pn.kind !== 'groups' || missing.length) continue;
-        // The rows a groups panel draws, grouped as Programs.groups groups
-        // them: by `by`, or its part before `split`, where `where` lets a row in.
-        const where = Object.entries(pn.where || {}).map(([k, re]) => { try { return [k, new RegExp(re)]; } catch { return [k, /(?!)/]; } });
-        const kept = rows.filter(r => where.every(([k, re]) => re.test(String(r[k] ?? ''))));
-        const keyOf = r => { const k = String(r[pn.by] ?? '').trim(); return pn.split && k.includes(pn.split) ? k.slice(0, k.indexOf(pn.split)) : k; };
-        const drawn = Array.isArray(pn.only) && pn.only.length ? pn.only : [...new Set(kept.map(keyOf))];
-        for (const g of drawn) if (!pn.icons?.[g]) gaps.push(`${id}: ${a.name} draws group ${g || '(empty)'} of ${pn.registry} with no icon`);
-        if (pn.file) for (const r of kept.filter(r => drawn.includes(keyOf(r)))) {
-          const f = pn.file.replace(/\{([^{}]+)\}/g, (_, c) => String(r[c] ?? '').trim());
-          if (!existsSync(path.join(targetRoot, f))) gaps.push(`${id}: ${a.name} opens ${f} for a row of ${pn.registry}, which is not on disk`);
+        for (const g of Programs.groups(rows, pn).groups) {
+          if (!g.icon) gaps.push(`${id}: ${a.name} draws group ${g.key || '(empty)'} of ${pn.registry} with no icon`);
+          if (pn.file) for (const r of g.rows) {
+            const f = Programs.rowFile(pn.file, r);
+            if (!f || !existsSync(path.join(targetRoot, f))) gaps.push(`${id}: ${a.name} opens ${f || 'nothing'} for a row of ${pn.registry}, which is not on disk`);
+          }
         }
       }
     }
@@ -236,9 +247,9 @@ function relativeLinks(md) {
 
 // A charter's processes sit in the README itself, one `### ` subsection per
 // row of the table under `## Processes`.
-test('each charter Processes table matches its ### steps, and relative links in charters resolve', () => {
+test('each charter Processes table matches its ### steps, and relative links in charters resolve', (t) => {
   const gaps = [];
-  for (const { repo, root, e } of declarations()) {
+  for (const { repo, root, e } of declared(t)) {
     if (e?.status === 'proposed' || typeof e?.path !== 'string') continue;
     const dir = path.join(root, e.path);
     const charterPath = path.join(dir, 'README.md');
@@ -270,10 +281,11 @@ test('each charter Processes table matches its ### steps, and relative links in 
 test('every declared diagram reads a nodes and an edges CSV whose edges join its nodes', () => {
   const gaps = [];
   const drawn = [...readFileSync(path.join(repoRoot, 'lib/alpineComponents/diagram-map.js'), 'utf8')
-    .match(/const TABS = \{(.*)\};/)[1].matchAll(/'?([a-z-]+)'?: \{ tab:/g)].map(m => m[1]);
+    .match(/const TABS = \{([\s\S]*?)\};/)[1].matchAll(/'?([a-z-]+)'?: \{ tab:/g)].map(m => m[1]);
   assert.deepEqual(drawn, ['gemini', 'session-flow'], 'the diagrams the Map draws');
-  const roots = new Map(declarations().map(d => [d.repo, d.root]));
-  for (const [repo, root] of roots) {
+  for (const repo of ['web-tools', ...SIBLINGS].map(n => 'mehrlander/' + n)) {
+    const root = checkoutOf(repo);
+    if (!root || !existsSync(path.join(root, '.web-tools.json'))) continue;
     const manifest = JSON.parse(readFileSync(path.join(root, '.web-tools.json'), 'utf8'));
     for (const f of Array.isArray(manifest.diagrams) ? manifest.diagrams : []) {
       const id = `${repo}: diagram ${f?.key}`;

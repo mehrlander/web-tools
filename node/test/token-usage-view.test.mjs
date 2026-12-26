@@ -1,6 +1,6 @@
 // alpineComponents/token-usage.js, the Token usage tab of the app's Activity row, mounted
-// with the real Alpine over a stand-in for the session store: the listings
-// under sessions/usage, each file with its git blob sha, and a blob by that
+// with the real Alpine over a stand-in for the session store: the listing
+// of sessions/usage, each file with its git blob sha, and a blob by that
 // sha. The extracts are the made-up ones usage-readings.test.mjs works by
 // hand; here the question is what reaches the page: which files are read and
 // when, what each pane draws from a reading, and what a tap does. Nothing in
@@ -33,18 +33,16 @@ window.Date.now = () => NOW;
 const store = new Map(readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), readFileSync(path.join(DIR, f), 'utf8')]));
 const calls = [];
 const broken = new Set();
-const entry = (name) => ({ type: 'file', name: name + '.json', path: `${ROOT}/${name.slice(0, 4)}/${name.slice(5, 7)}/${name}.json`, sha: blobSha(store.get(name)), size: 1 });
-const dir = (p) => ({ type: 'dir', name: p.split('/').pop(), path: p });
+const LIST = `git/trees/main:${ROOT}?recursive=1`;
+let refused = null;
 class FakeGH {
-  async ls(p) {
-    calls.push('ls ' + p);
-    const months = [...new Set([...store.keys()].map((n) => `${ROOT}/${n.slice(0, 4)}/${n.slice(5, 7)}`))].sort();
-    if (p === ROOT) return [...new Set(months.map((m) => m.slice(0, ROOT.length + 5)))].map(dir).concat([{ type: 'file', name: 'README.md', path: ROOT + '/README.md', sha: 'x' }]);
-    if (/\/\d{4}$/.test(p)) return months.filter((m) => m.startsWith(p + '/')).map(dir);
-    return [...store.keys()].filter((n) => p === `${ROOT}/${n.slice(0, 4)}/${n.slice(5, 7)}`).sort().map(entry);
-  }
   async req(p) {
     calls.push(p);
+    if (p === LIST) {
+      if (refused) throw refused;
+      const file = (name) => ({ type: 'blob', path: `${name.slice(0, 4)}/${name.slice(5, 7)}/${name}.json`, sha: blobSha(store.get(name)), size: 1 });
+      return { truncated: false, tree: [{ type: 'blob', path: 'README.md', sha: 'x' }, { type: 'tree', path: '2026' }, ...[...store.keys()].sort().map(file)] };
+    }
     const sha = /^git\/blobs\/([0-9a-f]{40})$/.exec(p)?.[1];
     const name = [...store.keys()].find((n) => blobSha(store.get(n)) === sha);
     if (!name || broken.has(name)) throw Object.assign(new Error('GitHub Error 404'), { status: 404 });
@@ -64,13 +62,6 @@ const scrolls = [];
 for (const m of ['scrollIntoView', 'scrollTo', 'scrollBy', 'scroll']) window.Element.prototype[m] = function () { scrolls.push(m); };
 for (const m of ['scrollTo', 'scrollBy', 'scroll']) window[m] = () => { scrolls.push('window.' + m); };
 for (const k of ['scrollTop', 'scrollLeft']) Object.defineProperty(window.Element.prototype, k, { configurable: true, get() { return 0; }, set() { scrolls.push(k); } });
-// This browser's kept copies (kits/persistence.js's collection, as the pane uses it).
-const keptRows = new Map();
-window.persistence = { collection: (name) => ({
-  all: async () => { calls.push('kept ' + name); return [...keptRows.values()]; },
-  put: async (row) => { keptRows.set(row.id, row); return row; },
-  delete: async (id) => { calls.push('drop ' + id); keptRows.delete(id); },
-}) };
 // The two ways out the app offers a row: a summary opened in the Compactions
 // tab, and a session opened by the shell on this event.
 const opened = [];
@@ -85,13 +76,20 @@ window.__cfg = {
 };
 const run = (rel) => new window.Function('window', readFileSync(path.join(repoRoot, rel), 'utf8'))(window);
 run('lib/kits/session-usage.js');
+run('lib/kits/dated-store.js');
+run('lib/kits/user-calls.js');
 run('lib/kits/usage-chart.js');
 run('lib/kits/usage-readings.js');
 
+// This browser's kept copies, by sha: jsdom has no IndexedDB, so the store is a Map.
+const keptTexts = window.UserCalls.shaStore('web-tools-usage').map;
+const noted = [];
+window.__note = (e, about) => noted.push(about.why);
 const Alpine = await startAlpine(window, ['lib/alpineComponents/token-usage.js']);
 const host = window.document.getElementById('host');
 const data = Alpine.$data(host);
 const settle = async () => { for (let i = 0; i < 8; i++) await tick(2); };
+await until(() => !data.loading && data.r, 'the first reading');
 await settle();
 const $ = (sel) => host.querySelector(sel);
 const $$ = (sel) => [...host.querySelectorAll(sel)];
@@ -99,15 +97,19 @@ const text = (el) => el.textContent.replace(/\s+/g, ' ').trim();
 const widths = (el) => [...el.querySelectorAll('[data-usage-part]')].map((x) => +x.style.width.replace('%', ''));
 const blobs = () => calls.filter((c) => c.startsWith('git/blobs/'));
 // The page shows an instant as a date in the reader's zone, so what it should
-// say for one is worked out here from the runner's own zone, not written down
-// as one zone's answer. A session's day is shown as its record writes it, in
-// any zone, so those stay written out below.
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const localDay = (iso) => { const d = new Date(iso); return MONTHS[d.getMonth()] + ' ' + d.getDate(); };
+// say for one is worked out here in the runner's own zone and language. A
+// session's day is shown as its record writes it, in any zone.
+const localDay = (iso, zone) => new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric', ...zone });
+const dayOf = (day) => localDay(day, { timeZone: 'UTC' });
 const rx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // The pane keeps a clock running for Continue; without this the file never ends.
 test.after(() => { data.destroy(); window.close(); });
-const show = async (key) => { $(`[data-at="usage-tab-${key}"]`).click(); await settle(); };
+const show = async (key) => {
+  $(`[data-at="usage-tab-${key}"]`).click();
+  // x-show reveals the pane an animation frame after the tab changes.
+  await until(() => $(`[data-at="usage-${key}"]`).style.display === '', `the ${key} pane`);
+  await settle();
+};
 // A link a click would follow: one on an `a[href]` that nothing prevented.
 // jsdom cannot follow a link, so the page takes the click once the pane has
 // had it.
@@ -134,15 +136,14 @@ const tappable = (row) => [row, ...row.querySelectorAll('*')].filter((x) => !x.c
 const tracks = (el) => /(?:^|\s)grid-cols-\[([^\]]+)\]/.exec(el.className)[1].split('_').length;
 const cells = (el) => [...el.children].filter((x) => x.tagName !== 'TEMPLATE' && !/(?:^|\s)hidden(?:\s|$)/.test(x.className));
 
-test('the first visit lists the store by three levels and reads each file once, as a blob by its sha', () => {
-  assert.deepEqual(calls.filter((c) => c.startsWith('ls ')), ['ls sessions/usage', 'ls sessions/usage/2026', 'ls sessions/usage/2026/10', 'ls sessions/usage/2026/11']);
+test('the first visit lists the store in one call and reads each file once, as a blob by its sha', () => {
+  assert.deepEqual(calls.filter((c) => !c.startsWith('git/blobs/')), [LIST]);
   assert.equal(blobs().length, 5);
   assert.deepEqual(blobs().sort(), [...store.keys()].map((n) => 'git/blobs/' + blobSha(store.get(n))).sort());
   assert.equal(data.loading, false);
   assert.equal(data.error, '');
-  assert.equal(keptRows.size, 5, 'each read file is kept in this browser under its sha');
-  assert.equal(keptRows.get('2026-11-01-aaaa0001').sha, blobSha(store.get('2026-11-01-aaaa0001')));
-  assert.match(text($('[data-usage]')), new RegExp('5 sessions · Oct 20 → ' + localDay('2026-11-04T09:45:00.000Z')));
+  assert.deepEqual([...keptTexts.keys()].sort(), [...store.values()].map(blobSha).sort(), 'each read file is kept in this browser under its sha');
+  assert.match(text($('[data-usage]')), new RegExp('5 sessions · ' + rx(dayOf('2026-10-20') + ' → ' + localDay('2026-11-04T09:45:00.000Z'))));
   assert.equal(data.store, 'mehrlander/web-tools-private');
   assert.equal($('a[data-usage-source]').getAttribute('href'),
     'https://github.com/' + data.store + '/tree/main/sessions/usage', 'the view\'s jump-over to what it reads');
@@ -237,9 +238,9 @@ test('Spend: one bar of four named parts, then a one-line row per session with t
     ['2026-11-02-bbbb0002', '2026-11-01-aaaa0001', '2026-10-20-cccc0003', '2026-11-03-eeee0005'], 'dearest first; the unpriced session has no row');
   assert.ok(Math.abs(widths(rows[0]).reduce((a, b) => a + b, 0) - 100) < 0.05, 'the dearest session fills the scale');
   assert.ok(Math.abs(widths(rows[1]).reduce((a, b) => a + b, 0) - 100 * 11.104 / 26.28) < 0.05, 'the next is on the same scale');
-  assert.match(text(rows[1]), /^Nov 1 A titled session 3 prompts 1 re-load \$11\.10$/, 'named by the sessions index');
-  assert.match(text(rows[0]), /^Nov 2 A made-up session on the dearer model.* 2 prompts 2 re-loads \$26\.28$/, 'else by what it was first asked');
-  assert.match(text(rows[3]), /^Nov 3 eeee0005 0 prompts 1 re-load \$1\.50$/, 'else by its short id');
+  assert.match(text(rows[1]), new RegExp('^' + rx(dayOf('2026-11-01')) + ' A titled session 3 prompts 1 re-load \\$11\\.10$'), 'named by the sessions index');
+  assert.match(text(rows[0]), new RegExp('^' + rx(dayOf('2026-11-02')) + ' A made-up session on the dearer model.* 2 prompts 2 re-loads \\$26\\.28$'), 'else by what it was first asked');
+  assert.match(text(rows[3]), new RegExp('^' + rx(dayOf('2026-11-03')) + ' eeee0005 0 prompts 1 re-load \\$1\\.50$'), 'else by its short id');
   // One line: the bar is a cell of the row, between the name and the figure,
   // and the two counts are cells only a pane of 48rem shows.
   for (const row of rows) {
@@ -311,9 +312,8 @@ test('a tap on a session\'s row goes nowhere: it marks the row where it stands, 
     for (const el of tappable(row)) tap(el);
   }
   assert.deepEqual(moved(), [], 'a tap anywhere on a row but its arrow scrolls nothing, follows no link and opens no session');
-  for (const row of rows) for (const x of row.querySelectorAll('.opacity-25')) x.classList.remove('opacity-25');
   for (const x of pane.querySelectorAll('[data-usage-marked]')) tap(x.querySelector('span'));
-  data._part = '';
+  tap(pane.querySelector('div'));
   assert.equal(pane.querySelectorAll('[data-usage-marked]').length, 0);
   // The mark: one row at a time, where the row stands, until the next tap.
   tap(rows[1].querySelector('span'));
@@ -344,9 +344,6 @@ test('a tap on a session\'s row goes nowhere: it marks the row where it stands, 
 test('Calls: a one-line row per bin, the share of prompts over the share of calls on one scale', async () => {
   await show('calls');
   const pane = $('[data-at="usage-calls"]');
-  // x-show reveals the pane an animation frame after the tab changes (a jsdom
-  // timer), which settle()'s count of turns can beat. Wait for it.
-  await until(() => pane.style.display === '', 'the Calls pane');
   assert.equal(pane.style.display, '');
   assert.equal($('[data-at="usage-spend"]').style.display, 'none');
   assert.equal($('[data-at="usage-spend"] [data-usage-session]'), null, 'a closed pane keeps no rows on the page');
@@ -424,7 +421,7 @@ test('Continue: one line a session, an orange bar where lapsed; where warm a gre
   assert.deepEqual(chips.map(text), ['All 5', 'Warm 1', 'Lapsed 4'], 'each chip counts the rows it narrows to');
   const rows = () => [...pane.querySelectorAll('[data-usage-session]')];
   assert.deepEqual(rows().map((a) => a.getAttribute('data-usage-session').slice(11)), ['aaaa0001', 'cccc0003', 'eeee0005', 'bbbb0002', 'dddd0004']);
-  assert.match(text(rows()[0]), /^3d A titled session 400k \$3\.20$/, 'how long idle, the name, the context\'s size, the figure');
+  assert.match(text(rows()[0]), /^2d A titled session 400k \$3\.20$/, 'how long idle, the name, the context\'s size, the figure');
   assert.match(rows()[0].querySelector('span[style]').className, /bg-\[#eb6834\]/);
   const warm = rows()[3];
   assert.match(text(warm), /^15m A made-up session on the dearer model.* 500k \$0\.10 45 min → \$8\.00$/);
@@ -626,13 +623,11 @@ test('reading again fetches only what changed, and forgets a file the store drop
   await data.refresh();
   await settle();
   assert.deepEqual(blobs(), ['git/blobs/' + blobSha(store.get('2026-11-03-eeee0005'))], 'one changed file, one read');
-  assert.ok(calls.includes('drop 2026-10-20-cccc0003'), 'the dropped file leaves this browser too');
-  assert.equal(keptRows.has('2026-10-20-cccc0003'), false);
-  assert.equal(keptRows.get('2026-11-03-eeee0005').sha, blobSha(store.get('2026-11-03-eeee0005')));
+  assert.deepEqual([...keptTexts.keys()].sort(), [...store.values()].map(blobSha).sort(), 'the dropped file and the older copy leave this browser too');
   const rows = $$('[data-at="usage-spend"] [data-usage-session]');
   assert.deepEqual(rows.map((a) => a.getAttribute('data-usage-session').slice(11)), ['bbbb0002', 'eeee0005', 'aaaa0001']);
   assert.match(text(rows[1]), /\$11\.50$/, 'ten dollars of output more');
-  assert.match(text($('[data-usage]')), new RegExp('4 sessions · Nov 1 → ' + localDay('2026-11-04T09:45:00.000Z')));
+  assert.match(text($('[data-usage]')), new RegExp('4 sessions · ' + rx(dayOf('2026-11-01') + ' → ' + localDay('2026-11-04T09:45:00.000Z'))));
 });
 
 test('a copy this browser kept under the listed sha is not read again', async () => {
@@ -641,19 +636,19 @@ test('a copy this browser kept under the listed sha is not read again', async ()
   await data.refresh();
   await settle();
   assert.deepEqual(blobs(), [], 'four files, all kept');
-  assert.ok(calls.includes('kept usage.extracts'));
   assert.equal($$('[data-at="usage-spend"] [data-usage-session]').length, 3);
 });
 
 test('one file that cannot be read is left out and said so; the rest still draw', async () => {
   window.TokenUsage.EXTRACTS.clear();
-  keptRows.clear();
+  keptTexts.clear(); noted.length = 0;
   broken.add('2026-11-01-aaaa0001');
   await data.refresh();
   await settle();
   assert.equal(data.missed, 1);
   assert.equal(data.error, '');
   assert.match(text($('[data-usage]')), /1 file unread, left out/);
+  assert.deepEqual(noted, ['the usage of 2026-11-01-aaaa0001 is not up to date']);
   assert.equal($$('[data-at="usage-spend"] [data-usage-session]').length, 2);
   broken.clear();
   await data.refresh();
@@ -662,15 +657,32 @@ test('one file that cannot be read is left out and said so; the rest still draw'
   assert.equal($$('[data-at="usage-spend"] [data-usage-session]').length, 3);
 });
 
+test('a changed file that cannot be read stays as it was last read, and is said to', async () => {
+  const name = '2026-11-03-eeee0005', was = store.get(name), row = () => text($(`[data-usage-session="${name}"]`)), before = row();
+  store.set(name, was.replace('501000', '9501000')); broken.add(name);
+  await data.refresh(); await settle();
+  assert.match(text($('[data-usage-unread]')), /^1 file unread, shown as last read$/);
+  assert.equal(row(), before);
+  store.set(name, was); broken.clear();
+  await data.refresh(); await settle();
+});
+
+test('reading again after a mark leaves nothing faded, and a client of this pane is not left on the shell', async () => {
+  tap($('[data-usage-part="read"]')); assert.ok($$('.opacity-25').length);
+  $('button[aria-label="Read the usage files again"]').click();
+  await until(() => !data.loading, 'the reading'); await settle();
+  assert.equal($$('.opacity-25').length, 0);
+  assert.deepEqual(Object.keys(data).filter((k) => k.startsWith('_') || k === 'gh'), []);
+});
+
 test('a listing that fails is the pane\'s error, with what was drawn left in place', async () => {
-  const ls = FakeGH.prototype.ls;
-  FakeGH.prototype.ls = async () => { throw new Error('GitHub Error 404: Not Found'); };
+  refused = new Error('GitHub Error 404: Not Found');
   await data.refresh();
   await settle();
   assert.equal(data.error, 'sessions/usage: GitHub Error 404: Not Found');
   assert.equal(data.loading, false);
   assert.equal($$('[data-at="usage-spend"] [data-usage-session]').length, 3);
-  FakeGH.prototype.ls = ls;
+  refused = null;
   await data.refresh();
   await settle();
   assert.equal(data.error, '');
@@ -700,7 +712,7 @@ test('an instant is shown as the reader\'s local date, a session\'s day as writt
   const file = path.join(repoRoot, 'lib/alpineComponents/token-usage.js');
   const script = `const w = {}; new Function('window', 'document', require('fs').readFileSync(${JSON.stringify(file)}, 'utf8'))(w, { addEventListener() {} });`
     + `console.log(JSON.stringify(['2026-11-03', '2026-11-03T15:00:00.000Z', '2026-11-01T10:45:00.000Z'].map(w.TokenUsage.day)));`;
-  const days = (tz) => JSON.parse(execFileSync(process.execPath, ['-e', script], { env: { ...process.env, TZ: tz }, encoding: 'utf8' }));
+  const days = (tz) => JSON.parse(execFileSync(process.execPath, ['-e', script], { env: { ...process.env, TZ: tz, LC_ALL: 'en_US.UTF-8' }, encoding: 'utf8' }));
   assert.deepEqual(days('UTC'), ['Nov 3', 'Nov 3', 'Nov 1']);
   assert.deepEqual(days('Asia/Tokyo'), ['Nov 3', 'Nov 4', 'Nov 1'], 'nine hours ahead, the afternoon instant is already the next day');
   assert.deepEqual(days('Pacific/Pago_Pago'), ['Nov 3', 'Nov 3', 'Oct 31'], 'eleven hours behind, the morning instant is still the day before');

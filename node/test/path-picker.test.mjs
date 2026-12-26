@@ -54,6 +54,8 @@ test('mounts with no startup warnings or errors', () => {
 
 test('children() lists roots at the top, folders before files inside a repo', () => {
   file.scope = [];
+  // The repo as GitHub lists it, in path order.
+  file.tree[0].children = file.buildTree(['README.md', 'lib/a.js', 'lib/b.js'].map(path => ({ type: 'blob', path })));
   assert.deepEqual(plain_(file.children().map(n => n.name)), ['me/open', 'other/lib@dev']);
   file.choose(byName(file, 'me/open'));
   assert.deepEqual(plain_(file.children().map(n => n.name)), ['lib', 'README.md']);
@@ -133,15 +135,18 @@ class CountingGH {
   }
 }
 
-test('listing many roots costs no tree calls until one is entered', async () => {
+// A picker with these options, added to the page: its element and its data.
+function mountPicker(options) {
   const host = window.document.createElement('div');
-  host.setAttribute('x-data', "pathPicker({ mode: 'file', roots: () => ROOTS_MANY })");
-  globalThis.ROOTS_MANY = Array.from({ length: 40 }, (_, i) => ({ repo: 'me/r' + i, ref: '' }));
+  host.setAttribute('x-data', `pathPicker(${options})`);
   window.document.body.appendChild(host);
   Alpine.initTree(host);
-  await new Promise(r => setTimeout(r, 0));
+  return { host, d: Alpine.$data(host) };
+}
 
-  const d = Alpine.$data(host);
+test('listing many roots costs no tree calls until one is entered', async () => {
+  globalThis.ROOTS_MANY = Array.from({ length: 40 }, (_, i) => ({ repo: 'me/r' + i, ref: '' }));
+  const { d } = mountPicker("{ mode: 'file', roots: () => ROOTS_MANY }");
   Alpine.store('browser').gh = new CountingGH({ token: 't', repo: 'me/open' });
   treeCalls.length = 0;
 
@@ -162,7 +167,6 @@ test('listing many roots costs no tree calls until one is entered', async () => 
 });
 
 test('a starting repository opens lazily without locking out the repository list or resetting on reopen', async () => {
-  const host = window.document.createElement('div');
   let startReads = 0;
   globalThis.START_REPO = () => { startReads++; return 'me/current'; };
   globalThis.START_ROOTS = async () => [
@@ -171,12 +175,9 @@ test('a starting repository opens lazily without locking out the repository list
     { repo: 'me/last', ref: 'HEAD' },
   ];
   globalThis.START_GH = new CountingGH({ token: 't' });
-  host.setAttribute('x-data', "pathPicker({ trigger: false, roots: () => START_ROOTS(), gh: () => START_GH, startRepo: () => START_REPO() })");
   treeCalls.length = 0;
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
+  const { d } = mountPicker("{ trigger: false, roots: () => START_ROOTS(), gh: () => START_GH, startRepo: () => START_REPO() }");
   await tick();
-  const d = Alpine.$data(host);
   assert.equal(d.open, false);
   assert.equal(d.tree.length, 0, 'mounting the closed picker does not list or read trees');
   assert.equal(treeCalls.length, 0);
@@ -206,13 +207,9 @@ test('a starting repository opens lazily without locking out the repository list
 });
 
 test('an unmatched starting repository leaves the repository list without reading trees', async () => {
-  const host = window.document.createElement('div');
   globalThis.START_GH = new CountingGH({ token: 't' });
-  host.setAttribute('x-data', "pathPicker({ roots: () => ['me/other'], gh: () => START_GH, startRepo: 'me/missing' })");
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
+  const { d } = mountPicker("{ roots: () => ['me/other'], gh: () => START_GH, startRepo: 'me/missing' }");
   await tick();
-  const d = Alpine.$data(host);
   treeCalls.length = 0;
   d.toggle();
   await until(() => d.tree.length === 1, 'the repository list without a starting match');
@@ -223,31 +220,19 @@ test('an unmatched starting repository leaves the repository list without readin
 });
 
 test('an async roots function is awaited', async () => {
-  const host = window.document.createElement('div');
-  host.setAttribute('x-data', "pathPicker({ mode: 'file', roots: () => ROOTS_ASYNC() })");
   globalThis.ROOTS_ASYNC = async () => {
     await new Promise(r => setTimeout(r, 1));
     return ['me/from-a-promise'];
   };
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await new Promise(r => setTimeout(r, 0));
-
-  const d = Alpine.$data(host);
+  const { d } = mountPicker("{ mode: 'file', roots: () => ROOTS_ASYNC() }");
   Alpine.store('browser').gh = new CountingGH({ token: 't', repo: 'me/open' });
   await d.ensureTree();
   assert.deepEqual(plain_(d.tree.map(n => n.name)), ['me/from-a-promise']);
 });
 
 test('a roots function that throws leaves a stated error, not a blank panel', async () => {
-  const host = window.document.createElement('div');
-  host.setAttribute('x-data', "pathPicker({ mode: 'file', roots: () => ROOTS_BAD() })");
   globalThis.ROOTS_BAD = async () => { throw new Error('401 bad token'); };
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await new Promise(r => setTimeout(r, 0));
-
-  const d = Alpine.$data(host);
+  const { d } = mountPicker("{ mode: 'file', roots: () => ROOTS_BAD() }");
   Alpine.store('browser').gh = new CountingGH({ token: '', repo: 'me/open' });
   await d.ensureTree();
   assert.match(d.error, /Could not list repositories.*401 bad token/);
@@ -255,13 +240,7 @@ test('a roots function that throws leaves a stated error, not a blank panel', as
 });
 
 test('a repo whose tree fails reads as empty and says why', async () => {
-  const host = window.document.createElement('div');
-  host.setAttribute('x-data', "pathPicker({ mode: 'file', roots: () => ['me/broken'] })");
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await new Promise(r => setTimeout(r, 0));
-
-  const d = Alpine.$data(host);
+  const { d } = mountPicker("{ mode: 'file', roots: () => ['me/broken'] }");
   Alpine.store('browser').gh = new CountingGH({ token: 't', repo: 'me/open' });
   await d.ensureTree();
   await d.choose(d.tree[0]);
@@ -275,12 +254,7 @@ test('a failed repo\'s message goes when another repo is entered, and the failed
   class FlakyGH extends CountingGH {
     req(...a) { return this.repo === 'me/broken' && up ? Promise.resolve({ tree: [{ path: 'now.md', type: 'blob' }] }) : super.req(...a); }
   }
-  const host = window.document.createElement('div');
-  host.setAttribute('x-data', "pathPicker({ mode: 'file', roots: () => ['me/broken', 'me/open'] })");
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await new Promise(r => setTimeout(r, 0));
-  const d = Alpine.$data(host);
+  const { d } = mountPicker("{ mode: 'file', roots: () => ['me/broken', 'me/open'] }");
   Alpine.store('browser').gh = new FlakyGH({ token: 't', repo: 'me/open' });
   await d.ensureTree();
   const [broken, open] = d.tree;
@@ -296,6 +270,29 @@ test('a failed repo\'s message goes when another repo is entered, and the failed
   await d.choose(broken);
   assert.equal(d.error, '');
   assert.deepEqual(plain_(d.children().map(n => n.name)), ['now.md']);
+});
+
+test('a list that could not be read is asked for again, a cut-short tree is said of its own repo, and a second press enters once', async () => {
+  let up = false, go;
+  globalThis.ROOTS_LATER = async () => { if (!up) throw new Error('offline'); return ['me/big', 'me/small']; };
+  // own way: the suite's stand-in, its answer held back so a repository can be pressed twice
+  class SlowGH extends CountingGH {
+    async req(...a) { const r = await super.req(...a); if (this.repo === 'me/big') await new Promise((ok) => { go = ok; }); return { ...r, truncated: this.repo === 'me/big' }; }
+  }
+  Alpine.store('browser').gh = new SlowGH({ token: 't', repo: 'me/open' });
+  const { host, d } = mountPicker("{ roots: () => ROOTS_LATER() }");
+  const cut = () => host.querySelector('[x-show*="truncated"]').style.display !== 'none';
+  d.toggle(); await until(() => /offline/.test(d.error), 'the failure');
+  up = true;
+  d.toggle(); d.toggle(); await until(() => d.tree.length === 2, 'the list on the next opening');
+  assert.equal(d.error, '');
+  const first = d.choose(d.tree[0]);
+  await until(() => go, 'the read'); d.choose(d.tree[0]); d.commitActive();
+  go(); await first;
+  assert.deepEqual(plain_(d.scope.map((n) => n.name)), ['me/big']);
+  await until(cut, 'the warning');
+  d.up(); await d.choose(d.tree[1]);
+  await until(() => !cut(), 'no warning on the other');
 });
 
 // ---- host-driven filtering: the pieces a field drives --------------------
@@ -334,11 +331,12 @@ test('ranking is exact, then prefix, then substring, containers first', () => {
 test('a query typed as the displayed name ranks exact, and matching ignores case', () => {
   file.scope = []; file.setQuery('');
   file.choose(byName(file, 'me/open'));
+  file.children().unshift({ name: 'README.md.bak', kind: 'file' });
   file.setQuery('README.md');
-  assert.deepEqual(plain_(file.matches().map(n => n.name)), ['README.md']);
+  assert.deepEqual(plain_(file.matches().map(n => n.name)), ['README.md', 'README.md.bak']);
   file.setQuery('Readme');
   assert.ok(plain_(file.matches().map(n => n.name)).includes('README.md'));
-  file.scope = []; file.setQuery('');
+  file.tree = TREE(); file.scope = []; file.setQuery('');
 });
 
 test('move wraps in both directions and survives an empty list', () => {
@@ -436,12 +434,8 @@ class DeepGH {
 
 test('a based, inline picker opens on its folder and never climbs out of it', async () => {
   Alpine.store('browser').gh = new DeepGH({ token: 't', repo: 'me/home' });
-  const host = window.document.createElement('div');
-  host.setAttribute('x-data', "pathPicker({ inline: true, trigger: false, base: { repo: 'me/home', ref: 'dev', dir: 'projects/wps/' }, startRepo: 'me/home' })");
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  const d = Alpine.$data(host);
-  for (let i = 0; i < 20 && d.floor === 0; i++) await new Promise(r => setTimeout(r, 0));
+  const { host, d } = mountPicker("{ inline: true, trigger: false, base: { repo: 'me/home', ref: 'dev', dir: 'projects/wps/' }, startRepo: 'me/home' }");
+  await until(() => d.floor !== 0, 'the picker opens on its base');
   assert.equal(d.open, true, 'inline is open from the start, with no opener');
   assert.deepEqual(plain_(d.scope.map(n => n.name)), ['me/home@dev', 'projects', 'wps']);
   assert.equal(d.floor, 3);
@@ -455,7 +449,7 @@ test('a based, inline picker opens on its folder and never climbs out of it', as
   assert.deepEqual(picked, [{ repo: 'me/home', ref: 'dev', path: 'projects/wps/app/Profile.ps1' }]);
   assert.equal(d.picked, 'projects/wps/app/Profile.ps1', 'the picked file is marked in the list');
   assert.equal(d.pathOf({ name: 'Profile.ps1' }), 'projects/wps/app/Profile.ps1');
-  await new Promise(r => setTimeout(r, 0));
+  await tick();
   const visible = el => el.style.display === 'none' ? ''
     : el.children.length ? [...el.children].map(visible).join('') : el.textContent.trim();
   const crumbs = [...host.querySelectorAll('nav[aria-label="Current path"] > span')].map(visible).filter(Boolean);
@@ -465,22 +459,14 @@ test('a based, inline picker opens on its folder and never climbs out of it', as
 
 test('a start folder under the base opens there, with the crumbs above it walkable', async () => {
   Alpine.store('browser').gh = new DeepGH({ token: 't', repo: 'me/home' });
-  const host = window.document.createElement('div');
-  host.setAttribute('x-data', "pathPicker({ inline: true, trigger: false, base: { repo: 'me/home', dir: '' }, start: 'projects/wps/app' })");
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  const d = Alpine.$data(host);
-  for (let i = 0; i < 20 && d.scope.length < 4; i++) await new Promise(r => setTimeout(r, 0));
+  const { d } = mountPicker("{ inline: true, trigger: false, base: { repo: 'me/home', dir: '' }, start: 'projects/wps/app' }");
+  await until(() => d.scope.length === 4, 'the picker opens on its start folder');
   assert.deepEqual(plain_(d.scope.map(n => n.name)), ['me/home', 'projects', 'wps', 'app']);
   assert.equal(d.floor, 1, 'the floor is the repo root, not the start');
   d.jump(0);
   assert.deepEqual(plain_(d.scope.map(n => n.name)), ['me/home']);
   // A base folder the tree lacks says so rather than posing as the root.
-  const bad = window.document.createElement('div');
-  bad.setAttribute('x-data', "pathPicker({ inline: true, trigger: false, base: { repo: 'me/home', dir: 'projects/gone' } })");
-  window.document.body.appendChild(bad);
-  Alpine.initTree(bad);
-  const b = Alpine.$data(bad);
-  for (let i = 0; i < 20 && !b.error; i++) await new Promise(r => setTimeout(r, 0));
+  const { d: b } = mountPicker("{ inline: true, trigger: false, base: { repo: 'me/home', dir: 'projects/gone' } }");
+  await until(() => b.error, 'the missing folder is reported');
   assert.match(b.error, /No folder projects\/gone in me\/home/);
 });

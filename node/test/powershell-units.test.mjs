@@ -65,7 +65,7 @@ test('parse errors and selections that leave duplicate functions fail closed', a
   await assert.rejects(K.prepare(review, [addition.id], options), /repeated names/);
 });
 
-test('grammar limitations stay visible and blocked while a clean sibling remains selectable', async () => {
+test('a malformed region stays visible and blocked while a clean sibling remains selectable', async () => {
   const before = 'function Broken { $a = [Type]::new(1, [Flag]::A -bor [Flag]::B) }\nfunction Clean { 1 }\n';
   const after = before.replace('Clean { 1 }', 'Clean { 2 }');
   const review = await K.compare(before, after, { ...options, tolerant: true });
@@ -73,7 +73,10 @@ test('grammar limitations stay visible and blocked while a clean sibling remains
   assert.equal((await K.prepare(review, [clean.id], { ...options, tolerant: true })).text, after);
   // An actually malformed region is retained as evidence and never selected.
   const malformed = await K.compare('function A {', 'function A {}', { ...options, tolerant: true });
-  assert.ok(malformed.units.some(u => u.blocked));
+  assert.ok(malformed.units.some(u => u.blocked && u.rough));
+  assert.deepEqual(plain(malformed.unresolved), ['function A {'], 'the region is kept as evidence');
+  const after2 = await K.compare('function A {}', 'function A {', { ...options, tolerant: true });
+  assert.equal(after2.warnings.length, 1, 'and one the new text brings is warned about');
   await assert.rejects(K.prepare(malformed, malformed.units.map(u => u.id), { ...options, tolerant: true }), /parser could not read/);
 });
 test('line-ending-only changes are distinguishable without altering unchecked content', async () => {
@@ -112,7 +115,7 @@ test('edges sit outside strings, comments, here-strings and brackets, never mid-
     ['$a = "{"¦\n', 1], ['$a = "¦{"\n', 0], ["$a = '}'¦\n", 1], ['# { comment¦\n$b\n', 1],
     ['<# { #>¦\n', 1], ["@'\n{\n'@¦\n", 1], ["@'\n{¦\n'@\n", 0], ['"$(if ($x) { "}" })"¦\n', 1],
     ['"$(if ($x) {¦ "}" })"\n', 0], ['function A {¦\n}\n', 0], ['function A { }¦\n', 1],
-    ['function Show-¦Tree { }\n', 0], ['Get-X |¦\n  Sort\n', 0], ['Get-X |\n¦  Sort\n', 0], ['$a = 1;¦$b = 2\n', 1],
+    ['function Show-¦Tree { }\n', 0], ['Get-X |¦\n  Sort\n', 0], ['Get-X |\n¦  Sort\n', 0], ['Get-X A,\n¦  B\n', 0], ['Get-X `\n¦  -B\n', 0], ['$a = 1;¦$b = 2\n', 1],
   ];
   for (const [marked, expected] of cases) {
     const k = marked.indexOf('\u00a6'), text = marked.replace('\u00a6', '');
@@ -133,4 +136,9 @@ test('versions reads a pasted copy block by block against GitHub and the earlier
   const plainRead = await K.versions({ copy: 'function A { 9 }\n', github }, options);
   assert.deepEqual(plain(plainRead.rows.map(r => [r.name, r.status])), [['A', 'differs'], ['B', 'missing'], ['C', 'missing'], ['New', 'missing']]);
   assert.equal(plainRead.fragment, true, 'one block of four is a fragment, not the file');
+});
+
+test('the grammar the browser fetches is the version package.json pins and this file is tested with', async () => {
+  const pinned = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).devDependencies['tree-sitter-powershell'];
+  assert.equal((await K.inventory('1', options)).parser, 'tree-sitter-powershell@' + pinned);
 });

@@ -28,11 +28,9 @@ test('Render orders repository above version and keeps the file inside its selec
   assert.match(file.textContent, /docs\/a\.md/);
   assert.match(bar.textContent, /codex\/example/);
   assert.match(bar.textContent, /@aaaaaaa/);
-  assert.equal(el.querySelector('[x-text="subjectHead"]'), null);
-  assert.equal(el.querySelector('[x-show="subjectVia"]'), null);
-  assert.doesNotMatch(identity.textContent, /shown through|data-view\.html/);
-  const repoPicker = [...identity.querySelectorAll('button')].find(b => /toggleRepoPicker\(\)/.test(b.getAttribute('@click.stop') || ''));
-  const filePicker = [...file.querySelectorAll('button')].find(b => /togglePicker\(\)/.test(b.getAttribute('@click.stop') || ''));
+  for (const block of [identity, version]) assert.doesNotMatch(block.textContent, /shown through|toss-render\.html/, 'the page that shows the file is not named');
+  const repoPicker = identity.querySelector('[data-render-repo-toggle]');
+  const filePicker = file.querySelector('[data-render-file-toggle]');
   assert.ok(repoPicker, 'the repository has its own browse control');
   assert.ok(filePicker, 'the file opens its scoped picker');
   assert.notEqual(repoPicker, filePicker);
@@ -111,8 +109,8 @@ test('inline subjects scope Inspect, Text and Take captures to content while ret
     window.swipeDeck = {};
     fab._openDomShotPreview = () => {};
     try {
-      await fab.runTake('shot-view');
-      await fab.runTake('shot-page');
+      await fab.previewDomShot('viewport');
+      await fab.previewDomShot('page');
       assert.equal(captures.length, 2);
       assert.ok(captures.every(c => c.node === root && !c.node.contains(el)));
       assert.deepEqual(captures.map(c => c.options.mode), ['viewport', 'page']);
@@ -137,11 +135,10 @@ test('local clipboard content keeps its identity without a version block or capt
   assert.equal(fab.subjectLocal, true);
   assert.equal(fab.repo, '');
   assert.match(el.querySelector('[data-render-identity]').textContent, /Pasted markdown/);
-  const repoControl = [...el.querySelector('[data-render-identity]').querySelectorAll('button')]
-    .find(button => /toggleRepoPicker\(\)/.test(button.getAttribute('@click.stop') || ''));
-  assert.ok(repoControl);
+  const repoControl = el.querySelector('[data-render-repo-toggle]');
+  assert.equal(repoControl.disabled, true, 'local content cannot open repository browsing');
   repoControl.click();
-  assert.equal(fab.repoPickerOpen, false, 'local content cannot open repository browsing');
-  assert.equal(el.querySelector('[x-text="subjectHead"]'), null);
+  assert.equal(fab.repoPickerOpen, false);
+  assert.doesNotMatch(el.querySelector('[data-render-identity]').textContent, /toss-render\.html/);
   announce(null);
 });

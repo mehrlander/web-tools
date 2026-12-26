@@ -18,10 +18,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import createDOMPurify from 'dompurify';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 // A marked stub that emits one real table, so the wrapper has something to
@@ -32,13 +30,8 @@ const TABLE = '<p>before</p><table><thead><tr><th>a</th></tr></thead>'
 const marked = { lexer: md => [{ type: 'paragraph', text: md }], parser: () => TABLE, parse: () => TABLE };
 // chat-render runs every marked result through DOMPurify, as the page does.
 window.DOMPurify = createDOMPurify(window);
-globalThis.marked = window.marked = marked;
-for (const k of ['addEventListener', 'removeEventListener', 'history', 'location'])
-  globalThis[k] = typeof window[k] === 'function' ? window[k].bind(window) : window[k];
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))(window, window.document);
-globalThis.swipeDeck = window.swipeDeck;
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/chat-render.js'), 'utf8'))(window, window.document);
-const cr = window.chatRender;
+window.marked = marked;
+const cr = runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js').chatRender;
 
 test('a table is wrapped in its own horizontal scroll box', () => {
   const el = cr.markdown('anything');
@@ -69,8 +62,8 @@ test('the table is NOT forced to max-content', () => {
   // wrong trade for the common case. Only a table that genuinely cannot fit
   // should start scrolling.
   const t = cr.markdown('anything').querySelector('table');
-  assert.equal(t.style.minWidth, '');
-  assert.doesNotMatch(t.parentElement.className, /min-w-max|w-max/);
+  assert.equal(t.style.minWidth + t.style.width, '');
+  assert.doesNotMatch(t.className + ' ' + t.parentElement.className, /w-max/);
 });
 
 test('prose with no table is left alone', () => {

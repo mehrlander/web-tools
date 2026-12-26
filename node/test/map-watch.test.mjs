@@ -4,60 +4,89 @@
 // keeps a group of its own under its text, and a blank one reads as any machine.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
-import { MAP_FILES, mapScope } from './map-source.mjs';
+import { readerSees, until } from './bootstrap.mjs';
+import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
-const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-window.__app = Alpine.reactive({ mapTab: 'watch', _authState: 'auth', hasToken(){ return true; } });
-window.history.replaceState({}, '', '?view=map&tab=watch');
-window.TOKEN = 'fixture';
-const triggers = `id,machine,path,starts
-ping,lenovo,A ping errand,A request
-fork,actions-hosted,Pull requests from forks,A pull request
-tools,lenovo,The daemon's tools,A tick
-plugin,,The plugin's hooks,A session start
-odd,Home laptop,An old spelling,Anything
-odd2,Home laptop,Another old spelling,Anything
+const { window, problems, gh, open } = await mapPage();
+// No order of these rows, and no order of their names, is the registry's.
+const triggers = `id,machine,path,starts,response,worst
+ping,lenovo,A ping errand,A request,accepted,<b>Any command</b>
+fork,actions-hosted,Pull requests from forks,A pull request,,
+cloud,anthropic-cloud,A cloud session,A prompt,narrowed,
+tools,lenovo,The daemon's tools,A tick,to narrow,
+plugin,,The plugin's hooks,A session start,,
+odd,Home laptop,An old spelling,Anything,,
+odd2,Home laptop,Another old spelling,Anything,deferred,
 `;
-const asked = [];
-window.GH = class {
-  constructor(opts){ this.opts = opts; }
-  async get(file){
-    asked.push({ repo: this.opts.repo, file });
-    if (file === 'data/design/triggers.csv') return { text: triggers };
-    if (file === 'state/watch.json') return { text: '{"public":{"files":[]},"marks":[]}' };
-    return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
-  }
-};
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES])
-  new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
-Alpine.start();
-const el = window.document.getElementById('map'), data = await mapScope(el, Alpine, tick);
+const { el, part: data } = await open('watch', { host: '', token: true, files: { ...committed('docs/machines.csv'),
+  [REGISTRY + ':data/design/triggers.csv']: triggers, [REGISTRY + ':state/watch.json']: { public: { files: [] }, marks: [] } } });
 // The component's arrays are the window's, so they compare as plain data.
 const plain = (v) => JSON.parse(JSON.stringify(v));
-await data.loadWatch();
-await tick(2);
+const labels = Object.fromEntries(window.Csv.rows(gh.files[HUB + ':docs/machines.csv']).map(v => [v.machine, v.label]));
+const heads = () => [...el.querySelectorAll('section')].find(x => x.getAttribute('x-show') === "mapTab==='watch'").querySelectorAll('[data-part="list"] h3');
+await until(() => heads().length === 5, 'the groups on the page');
 
 test('the groups follow docs/machines.csv, under its labels, read from the hub', () => {
   assert.deepEqual(problems, []);
-  const labels = Object.fromEntries(window.Csv.rows(readFileSync(path.join(repoRoot, 'docs/machines.csv'), 'utf8')).map(v => [v.machine, v.label]));
-  const groups = data.watchGroups;
-  assert.deepEqual(plain(groups.slice(0, 2).map(g => [g.machine, g.label, g.rows.map(r => r.id)])),
-    [['lenovo', labels['lenovo'], ['ping', 'tools']], ['actions-hosted', labels['actions-hosted'], ['fork']]]);
-  assert.ok(asked.some(a => a.repo === data.hub() && a.file === 'docs/machines.csv'));
-  const watch = [...el.querySelectorAll('section')].find(x => x.getAttribute('x-show') === "mapTab==='watch'");
-  const heads = [...watch.querySelectorAll('[data-part="list"] h3')].map(h => h.textContent.trim());
-  assert.deepEqual(plain(heads), [labels['lenovo'], labels['actions-hosted'], 'Home laptop', 'Any machine']);
+  assert.deepEqual(plain(data.watchGroups.slice(0, 3).map(g => [g.machine, g.label, g.rows.map(r => r.id)])),
+    [['anthropic-cloud', labels['anthropic-cloud'], ['cloud']], ['lenovo', labels['lenovo'], ['ping', 'tools']], ['actions-hosted', labels['actions-hosted'], ['fork']]]);
+  assert.deepEqual([...heads()].map(h => h.textContent.trim()), [labels['anthropic-cloud'], labels['lenovo'], labels['actions-hosted'], 'Home laptop', 'Any machine']);
 });
 
 test('a value machines.csv lacks keeps its own group, and a blank one reads as any machine, last', () => {
   const [stray, any] = data.watchGroups.slice(-2);
   assert.deepEqual(plain([stray.machine, stray.label, stray.rows.map(r => r.id)]), ['Home laptop', 'Home laptop', ['odd', 'odd2']]);
   assert.deepEqual(plain([any.machine, any.label, any.rows.map(r => r.id)]), ['', 'Any machine', ['plugin']]);
-  assert.equal(data.watchGroups.length, 4, 'a machine with no trigger draws no group');
+  assert.equal(data.watchGroups.length, 5, 'a machine with no trigger draws no group');
+});
+
+test('a row with no response counts as undecided, first, and a response of its own keeps its text', () => {
+  assert.deepEqual(plain(data.watchDecisions.map(d => [d.label, d.n])),
+    [['All', 7], ['undecided', 3], ['to narrow', 1], ['narrowed', 1], ['accepted', 1], ['deferred', 1]]);
+  data.watchDecision = '';
+  assert.deepEqual(plain(data.watchGroups.flatMap(g => g.rows.map(r => r.id))), ['fork', 'odd', 'plugin']);
+  data.watchDecision = 'all';
+});
+
+test('a card escapes what the registry holds and labels only the fields a row has', () => {
+  const box = window.document.createElement('div');
+  box.innerHTML = data.watchCard(data.watchTriggers[0]);
+  assert.match(box.textContent, /<b>Any command<\/b>/);
+  assert.equal(box.querySelector('b'), null);
+  assert.doesNotMatch(box.textContent, /Text that reaches it|Sources/);
+});
+
+test('a set of Public counts the files it lists, and a search cuts the list alone', async () => {
+  const hit = { n: 1, hits: [[1, 'me@example.com']] }, today = new Date().toISOString();
+  const pub = await open('public', { host: '', token: true, files: { ...committed('docs/machines.csv'), [REGISTRY + ':data/design/triggers.csv']: triggers,
+    [REGISTRY + ':state/watch.json']: { marks: [{ key: 'email', label: 'Emails' }, { key: 'repo', label: 'Repositories' }], sources: {}, public: { repo: HUB, files: [
+      { path: 'a/new.md', folder: 'a', date: today, marks: { email: hit } }, { path: 'a/old.md', folder: 'a', date: '2020-01-01' }, { path: 'b/pic.png', folder: 'b', kind: 'image', date: '2020-01-02' }] } } } });
+  await until(() => pub.part.watchModes.length > 1, 'the sets');
+  const sets = plain(pub.part.watchModes.map(m => [m.key, m.n]));
+  assert.deepEqual(sets, [['marked', 1], ['email', 1], ['repo', 0], ['recent', 1], ['images', 1], ['all', 3]]);
+  for (const [key, n] of sets) { pub.part.watchMode = key; assert.equal(pub.part.watchFiles.length, n, key); }
+  pub.part.watchMode = 'all'; pub.part.watchQ = 'example';
+  assert.deepEqual(plain(pub.part.watchFiles.map(f => f.path)), ['a/new.md']);
+  assert.equal(pub.part.watchModes.at(-1).n, 3);
+  pub.done();
+});
+
+test('each tab\'s list is drawn at its first opening, and a file\'s lines when it is unfolded', async () => {
+  const hit = (text) => ({ n: 1, hits: [[7, text]] });
+  const m = await open('watch', { host: '', token: true, files: { ...committed('docs/machines.csv'), [REGISTRY + ':data/design/triggers.csv']: triggers,
+    [REGISTRY + ':state/watch.json']: { marks: [{ key: 'email', label: 'Emails' }], sources: {}, names: { home: [{ domain: 'example.com', text: 'me@example.com', path: 'a.md', line: 7 }] },
+      public: { repo: HUB, files: [{ path: 'a/new.md', folder: 'a', date: '2026-01-01', marks: { email: hit('me@example.com') } }] } } } });
+  const of = (tab) => [...m.el.querySelectorAll('section')].find(x => x.getAttribute('x-show') === `mapTab==='${tab}'`), items = (tab) => of(tab).querySelectorAll('[data-part="item"]');
+  await until(() => items('watch').length === 7, 'the ways in');
+  assert.deepEqual([items('public').length, items('names').length], [0, 0]);
+  await m.frame.setTab('public');
+  const file = await until(() => items('public')[0], 'the file');
+  assert.equal(items('names').length, 0);
+  assert.equal(file.querySelector('[data-part="body"]'), null);
+  file.querySelector('button').click();
+  assert.match(readerSees(await until(() => file.querySelector('[data-part="body"]'), 'its lines')), /Emails[\s\S]*L7[\s\S]*me@example\.com/);
+  await m.frame.setTab('names');
+  assert.match(readerSees(await until(() => items('names')[0], 'the domain')), /example\.com[\s\S]*1 address/);
+  await until(() => /me@example\.com[\s\S]*home:a\.md/.test(readerSees(of('names').querySelector('[data-part="detail"]'))), 'its card');
+  m.done();
 });

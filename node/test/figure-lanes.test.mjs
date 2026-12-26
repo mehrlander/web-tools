@@ -16,6 +16,9 @@ const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))(win);
 const { FigureLanes: L } = loadKit('figure-lanes.js', { window: { esc: win.esc } });
 
+// A UTC clock time in the rows, as the figure draws it for this machine's zone.
+const local = (h, m) => { const d = new Date(); d.setUTCHours(h, m, 0, 0); return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+
 const JOBS = [
   { id: 'capture', label: 'Local capture', script: 'o/r:desktop/worker/local_activity.py', starts: 'desktop', cron: 'every 15 min', gate: 'a conversation changed', call: 'script', writes_to: 'main;background', confirmed: 'yes' },
   { id: 'poller', label: 'Daemon poller', script: 'o/r:tools/poll_followup.py', starts: 'tick', tick_order: '0', gate: 'main moved', call: 'script', confirmed: 'yes' },
@@ -58,9 +61,9 @@ test('jobsHtml: chips, amber conditions, dashes, escaping and selection', () => 
   assert.match(html, /data-node="cache"[^>]*aria-selected="true"/);
   assert.match(html, /data-node="step1"[^>]*aria-selected="false"/);
   assert.equal((html.match(/data-part="step"/g) || []).length, 3, 'one numbered badge a step');
-  assert.match(html, /data-part="gate"[^]*?record changed/, 'a condition is an amber chip');
+  assert.match(html, /data-part="gate"><i [^>]*><\/i><span[^>]*>record changed</, 'a condition is an amber chip');
   assert.match(html, /News &lt;connections&gt;/, 'text is escaped');
-  assert.match(html, /daily 04:10 UTC/, 'a nested daemon row shows its schedule');
+  assert.ok(html.includes('daily ' + local(4, 10)), 'a nested daemon row shows its schedule, in the reader\'s time');
   assert.match(html, /data-fig-link="session-flow" data-fig-item="topics"/, 'a shared job links to the other figure');
   assert.match(html, /data-node="threads"[^>]*class="[^"]*border-dashed/, 'an unconfirmed job is dashed');
   assert.match(html, />home</, 'another repository is named on its chip');
@@ -127,7 +130,8 @@ test('compactHtml: names, what starts each job, a key, the pick and its arrow ma
   assert.match(html, /data-diagram="program-figure-compact"/);
   assert.equal((html.match(/data-part="(job|head)"/g) || []).length, 9);
   for (const name of ['Desktop app', 'Each daemon tick', 'By hand']) assert.ok(html.includes('>' + name + '<'), name + ' heads its band');
-  assert.match(row('news'), />News &lt;connections&gt;<[\s\S]*data-part="when">daily 04:10 UTC</, 'a name and a schedule, escaped');
+  assert.match(row('news'), />News &lt;connections&gt;<[\s\S]*data-part="when">daily \d/, 'a name and a schedule, escaped');
+  assert.ok(row('news').includes('daily ' + local(4, 10)), 'the schedule is in the reader\'s time');
   assert.match(row('threads'), /aria-selected="true"/);
   assert.match(row('threads'), /opacity-60/, 'a job not confirmed in code is fainter');
   assert.match(row('threads'), /data-part="trade"><span>from<\/span>[\s\S]*Title and topics/);
@@ -135,6 +139,21 @@ test('compactHtml: names, what starts each job, a key, the pick and its arrow ma
   assert.doesNotMatch(html, /<path class="text-primary"[^>]*data-from="capture"/);
   const key = html.slice(html.indexOf('data-part="compact-key"'));
   for (const w of ['Gemini text', 'Gemini agent', 'Plain script', 'run order', 'data only, starts nothing']) assert.ok(key.includes(w), 'the key names ' + w);
+});
+
+test('a box that runs part of a longer list says how many, and opens the list', () => {
+  const m = L.jobs(JOBS, EDGES, LANES), rest = { id: 'rows', total: 23, tab: 'scheduled', noun: 'scheduled jobs' };
+  assert.match(L.compactHtml(m, { rest }), /<button[^>]*data-fig-tab="scheduled"[\s\S]*?<span>All 23<\/span>/);
+  assert.match(L.jobsHtml(m, { rest }), /<button[^>]*data-fig-tab="scheduled"[\s\S]*?<span>1 of 23 scheduled jobs<\/span>/);
+  for (const html of [L.compactHtml(m), L.jobsHtml(m)]) assert.doesNotMatch(html, /data-fig-tab/, 'without the total there is no count');
+});
+
+test('the cards step in the list\'s order, under the names the list shows', () => {
+  const rows = JOBS.map(r => r.id === 'step1' ? { ...r, short: 'Summaries' } : r), m = L.jobs(rows, EDGES, LANES);
+  const at = L.order('lanes', rows, EDGES, LANES), list = L.compact(m).rows;
+  assert.deepEqual(at.map(x => x.id), list.map(t => t.id));
+  assert.equal(at.find(x => x.id === 'step1').label, 'Summaries');
+  assert.match(L.jobsHtml(m), />Summaries<\/div>/);
 });
 
 test('flow: lanes in stages, lettered, the record a card of fields', () => {
@@ -154,7 +173,8 @@ test('flowHtml: material and conditions on the arrows, links across lanes', () =
   assert.match(html, /data-part="arrow"[^]*?transcript lines[^]*?the session idles/, 'an arrow carries its material and condition');
   assert.match(html, /From A\. Cloud sessions/, 'the record shows the lane that feeds it');
   assert.match(html, /From The session record/, 'a processing lane shows the record it reads');
-  assert.match(html, /border-dashed[^>]*>[^]*?exchange text/, 'an unconfirmed arrow is dashed');
+  assert.match(html, /border-dashed"><i [^>]*><\/i><span[^>]*>exchange text</, 'an unconfirmed arrow is dashed');
+  assert.doesNotMatch(html, /border-dashed"><i [^>]*><\/i><span[^>]*>transcript lines</, 'and a confirmed one is not');
   assert.match(html, />Goes to</, 'a stage names its own columns');
   assert.match(html, /A &lt;wrapper&gt; stays/);
   assert.match(html, /data-fig-link="gemini" data-fig-item="step1"/);
@@ -206,6 +226,8 @@ test('flowCompactHtml: tiles without words, a tip per tile, the caption names th
   const none = L.flowCompactHtml(m, {}), picked = L.flowCompactHtml(m, { sel: 'a' });
   assert.match(none, /data-diagram="program-figure-stages-compact"/);
   assert.match(none, /Tap a tile/);
+  const tiles = [...none.matchAll(/<button[^>]*data-part="tile"[^>]*>(.*?)<\/button>/gs)].map(t => t[1].replace(/<[^>]*>/g, '').trim());
+  assert.deepEqual(tiles, m.order.map(() => ''));
   assert.match(none, /data-title-tip="The &lt;record&gt;"/);
   assert.match(none, /border-dashed[^>]*>(?:(?!<button).)*<\/button>/, 'an unconfirmed lane is dashed');
   assert.match(picked, /data-node="a"[^>]*aria-selected="true"/);

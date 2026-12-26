@@ -31,39 +31,24 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
-
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
+import { makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const FILES = ['docs/CONVERSATION.md', 'lib/kits/file-deck.js', 'pages/branch.html'];
 
-const calls = { compare: [] };
-
-const { window } = makeWindow({
-  html: '<!doctype html><html><body><div id="m"></div></body></html>',
-});
-
-for (const f of ['lib/kits/branch-status.js', 'lib/kits/branch-brief.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(window);
-}
-
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
-  async compare(base, head) {
-    calls.compare.push(this.repo + '@' + head);
-    return {
-      ahead_by: 3, behind_by: 0, total_commits: 3,
-      commits: [{ sha: 'c1', commit: { message: head, committer: { date: '2026-08-26T00:00:00Z' } } }],
-      files: FILES.map(f => ({ filename: f, status: 'modified', additions: 4, deletions: 1,
-                               patch: '@@ -1 +1 @@' })),
-    };
-  }
-  async req() { return [{ number: 512, title: 'A guide', state: 'open', draft: true, body: 'why' }]; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-}
-window.GH = FakeGH;
+const { window } = makeWindow();
+const gh = fakeGH({ answers: {
+  'compare/**': (r) => ({
+    ahead_by: 3, behind_by: 0, total_commits: 3,
+    commits: [{ sha: 'c1', commit: { message: r.path, committer: { date: '2026-08-26T00:00:00Z' } } }],
+    files: FILES.map(f => ({ filename: f, status: 'modified', additions: 4, deletions: 1,
+                             patch: '@@ -1 +1 @@' })),
+  }),
+  commits: [],
+  pulls: [{ number: 512, title: 'A guide', state: 'open', draft: true, body: 'why' }],
+} });
+const compares = () => gh.requests.filter(r => r.path.startsWith('compare/')).map(r => r.repo + ' ' + r.path);
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
 
 // The deck, stubbed to record rather than to render: what this file is about is
@@ -79,69 +64,50 @@ const meta = [];
 const OPTS = { repo: 'me/tools', base: 'main', framed: true, facts: FACTS,
                onMeta: (m) => meta.push(m) };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-const { default: collapse } = await import('@alpinejs/collapse/dist/module.esm.js');
-window.Alpine = Alpine;
-Alpine.plugin(collapse);
-for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/file-review.js',
-                 'lib/alpineComponents/branch-brief.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
-await tick(2);
+await startAlpine(window, ['lib/kits/branch-status.js', 'lib/kits/branch-brief.js',
+  'lib/alpine-bundle.js', 'lib/alpineComponents/file-review.js', 'lib/alpineComponents/branch-brief.js'], { plugins: ['collapse'] });
 
-let data;
-const mount = async (extra = {}) => {
-  const host = window.document.getElementById('m');
-  host.innerHTML = '';
-  window.__opts = { ...OPTS, branch: 'claude/thing', ...extra };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'branchBrief(window.__opts)');
-  host.append(el);
-  Alpine.initTree(el);
-  await tick(10);
-  data = Alpine.$data(el);
+// The view, once it has read what it opens with. An address naming the files or
+// a file spends the compare as well.
+let data, done;
+const open = async (extra = {}) => {
+  done?.();
+  ({ data, done } = await mount(window, 'branchBrief', { props: { ...OPTS, branch: 'claude/thing', ...extra } }));
+  await until(() => !data.loading && !(data.brief.pending && (extra.file || extra.pane === 'files')), 'the brief');
+  await tick(3);
   return data;
 };
 
 const reset = () => {
-  calls.compare.length = 0; opened.length = 0; meta.length = 0;
+  gh.requests.length = 0; opened.length = 0; meta.length = 0;
   window.BranchBrief.forget();
 };
 
 test('no pane and no file: nothing is singled out and the diff is not read', async () => {
   reset();
-  await mount();
+  await open();
   assert.equal(data.pane, '', 'both sections render, so an address that names none names none');
-  assert.deepEqual(calls.compare, [], 'a mount that lends facts defers the compare');
+  assert.deepEqual(compares(), [], 'a mount that lends facts defers the compare');
   assert.deepEqual(opened, []);
 });
 
 test('&pane=files asks for the file list', async () => {
   reset();
-  await mount({ pane: 'files' });
+  await open({ pane: 'files' });
   assert.equal(data.pane, 'files');
-  assert.deepEqual(calls.compare, ['me/tools@claude/thing'],
+  assert.deepEqual(compares(), ['me/tools compare/main...claude/thing'],
     'which is now the whole of what the key does at load: spend the compare');
   assert.deepEqual(opened, [], 'naming a section is not opening a deck');
 });
 
 test('&file= opens the deck on that file, and asks for the compare itself', async () => {
   reset();
-  await mount({ file: 'lib/kits/file-deck.js' });
-  assert.deepEqual(calls.compare, ['me/tools@claude/thing'],
+  await open({ file: 'lib/kits/file-deck.js' });
+  assert.deepEqual(compares(), ['me/tools compare/main...claude/thing'],
     'a file address reads the diff even though nothing else on the page asked');
   assert.equal(opened.length, 1);
-  // AN ADDRESS OUTRANKS A COLLAPSE. Since 2026-09-05 the list lifts pages and
-  // docs into their own group and starts the rest closed, and this named a file
-  // in a closed one: `deckFiles` reads only open groups, so the check that used
-  // to sit here turned a good address into silence, the page opening nothing
-  // and saying nothing. The group opens now, and stays open behind the deck.
-  assert.ok(data.deckFiles.some(f => f.path === 'lib/kits/file-deck.js'),
-    'the group holding it was opened');
-  // The index is wherever the file lands once that group joins, which the lift
-  // moved. The path is the assertion; the number is read off it.
+  assert.ok(data.swipeFiles.some(f => f.path === 'lib/kits/file-deck.js'),
+    'the strip holds it');
   assert.ok(opened[0].start > 0, 'the deck opens on the named file, not the first');
   assert.equal(opened[0].files[opened[0].start].path, 'lib/kits/file-deck.js');
   assert.equal(opened[0].repo, 'me/tools');
@@ -154,7 +120,7 @@ test('&file= opens the deck on that file, and asks for the compare itself', asyn
 // nothing and one by opening the list for no reason.
 test('&file= on a reviewable file opens the deck and leaves the list shut', async () => {
   reset();
-  await mount({ file: 'docs/CONVERSATION.md' });
+  await open({ file: 'docs/CONVERSATION.md' });
   assert.equal(opened.length, 1);
   assert.equal(opened[0].files[opened[0].start].path, 'docs/CONVERSATION.md');
   assert.equal(data.filesShown, false, 'the list was not opened to reach a file above it');
@@ -162,24 +128,24 @@ test('&file= on a reviewable file opens the deck and leaves the list shut', asyn
 
 test('&file= naming a path this branch does not touch opens nothing', async () => {
   reset();
-  await mount({ file: 'docs/NOT-ON-THIS-BRANCH.md' });
+  await open({ file: 'docs/NOT-ON-THIS-BRANCH.md' });
   assert.deepEqual(opened, [],
     'a miss is silence: index 0 would present some other file as the answer');
 });
 
 test('&file= fires once, so a dismissed deck stays dismissed', async () => {
   reset();
-  const d = await mount({ file: 'docs/CONVERSATION.md' });
+  const d = await open({ file: 'docs/CONVERSATION.md' });
   assert.equal(opened.length, 1);
   // The reader closes the deck; the view re-reads for any reason.
   await d.load();
-  await tick(10);
+  await tick(3);
   assert.equal(opened.length, 1, 'the option was consumed, not remembered');
 });
 
 test('&file= wins over the section it was not given', async () => {
   reset();
-  await mount({ pane: 'guide', file: 'pages/branch.html' });
+  await open({ pane: 'guide', file: 'pages/branch.html' });
   assert.equal(data.pane, 'guide', 'an explicit section is still honoured underneath');
   assert.equal(opened.length, 1, 'and the deck opens over it');
   assert.equal(opened[0].files[opened[0].start].path, 'pages/branch.html');
@@ -187,7 +153,7 @@ test('&file= wins over the section it was not given', async () => {
 
 test('the section rides back up through onMeta, so a host can stamp it', async () => {
   reset();
-  const d = await mount();
+  const d = await open();
   assert.equal(meta.at(-1).pane, '', 'an unasked-for opening stamps no section');
   d.setPane('files');
   assert.equal(meta.at(-1).pane, 'files',

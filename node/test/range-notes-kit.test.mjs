@@ -11,7 +11,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const win = { GH: {} };
-for (const f of ['repo-address.js', 'notes.js', 'range-notes.js'])
+for (const f of ['repo-address.js', 'notes.js', 'xlsx.js', 'range-notes.js'])
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', f), 'utf8'))(win);
 const R = win.RangeNotes, N = win.Notes;
 const file = { repo: 'me/books', path: 'forms/fee.xlsx' };
@@ -64,6 +64,7 @@ test('a note says its cells changed only when they did', () => {
   const n = { anchor: R.quote([['Fee', '12']]) };
   assert.equal(R.changed(n, [['Fee', '12']]), false);
   assert.equal(R.changed(n, [['Fee', '13']]), true);
+  assert.equal(R.changed(n, [['']]), true, 'cells cleared since are changed');
   assert.equal(R.changed({}, [['x']]), false);
 });
 
@@ -94,4 +95,11 @@ test('the notes on a file, their overlaps, and the block a reader copies', () =>
     '  Cells when written (changed since):',
     '    x\ty', '    z\tw',
   ].join('\n'));
+});
+
+test('a sheet named with a ! is encoded, read back whole, and its notes are found', () => {
+  const s = R.subject({ ...file, sheet: 'Go! 100%', address: 'B2' });
+  assert.ok(N.isLocator(s), s);
+  assert.equal(R.parse(s).sheet, 'Go! 100%');
+  assert.equal(R.onFile([N.make({ about: s, text: 'x', author: 'me' })], file.repo, file.path).length, 1);
 });

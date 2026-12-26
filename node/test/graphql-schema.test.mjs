@@ -19,7 +19,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { parse, buildSchema, validate } from 'graphql';
+import { parse, buildSchema, getVariableValues, validate } from 'graphql';
 import { repoRoot } from '../repo-root.mjs';
 
 const SCHEMA = path.join(repoRoot, 'node', 'graphql', 'github-schema.pruned.graphql');
@@ -47,9 +47,16 @@ for (const name of Object.keys(window.GH.queries || {})) {
     assert.deepEqual(errorsFor(QUERIES[name]), []);
   });
 
-  test(`${name} is the document a method sends`, () => {
-    assert.match(src, new RegExp(`QUERIES\\.${name}\\b`),
-      'a named query no method references is dead weight the check would bless');
+  test(`${name} is the document a method sends`, async () => {
+    const gh = Object.create(window.GH.prototype), sent = [];
+    Object.assign(gh, { repo: 'o/r', readRef: () => 'main', graphql: async (doc, vars) => { sent.push([doc, vars]); return {}; } });
+    // One query is read by a method of another name, which refuses an empty answer.
+    const [method, ...args] = { folderTexts: ['folderFiles', 'docs'], mergedFiles: [name, ['PR_1']], branchesForPath: [name, 'docs/a.md'], lastCommits: [name, ['docs/a.md'], 'main'] }[name] || [name];
+    await gh[method](...args).catch(() => {});
+    assert.equal(sent[0]?.[0], QUERIES[name]);
+    const declared = parse(sent[0][0]).definitions[0].variableDefinitions;
+    assert.deepEqual(Object.keys(sent[0][1]).filter(v => !declared.some(d => d.variable.name.value === v)), [], 'variables it does not declare');
+    assert.deepEqual(getVariableValues(schema, declared, sent[0][1]).errors?.map(e => e.message), undefined);
   });
 }
 

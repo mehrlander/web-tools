@@ -1,0 +1,81 @@
+name: Browser checks
+
+# Every check that drives a browser, in one run: npm run test:browser
+# (node/testing/browser.mjs). `npm test` is browser-free, so without this run a
+# fault only a browser shows waits until someone runs the command by hand.
+#
+# NO API CALL LEAVES THE RUNNER. The command gives every check a proxy that
+# refuses GitHub, and removes the tokens from its environment. A check that
+# needs live GitHub, or a checkout of web-tools-private, is listed as not run.
+# This repository's logs are public, so that checkout is never made here.
+#
+# The table of results is the run's job summary, and each check's full output
+# is in its `browser-checks` artifact. The run is red when a check fails.
+#
+# On demand only here. A schedule is a row in web-tools-private's
+# data/design/scheduled-tasks.csv, which dispatches this workflow, since
+# node/test/scheduled-tasks.test.mjs keeps every cron in that one registry.
+
+on:
+  workflow_dispatch:
+    inputs:
+      checks:
+        description: 'Checks to run, by part of the file name (space-separated); empty runs every one'
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - '.github/workflows/browser-checks.yml'
+      - 'node/testing/browser.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    # Pinned for the reason page-measures.yml gives.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # The whole history: approve-header.mjs reads a file at an old commit.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Install
+        run: npm install
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # The input reaches the shell as a variable, never as workflow text, and
+      # splits on spaces into names.
+      - name: Run the checks
+        env:
+          CHECKS: ${{ inputs.checks }}
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          set -f -o pipefail
+          node node/testing/browser.mjs $CHECKS --jobs 3 | tee "$RUNNER_TEMP/table.txt"
+
+      - name: Put the table in the summary
+        if: always()
+        run: |
+          { echo '```'; cat "$RUNNER_TEMP/table.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-checks
+          path: ${{ runner.temp }}/web-tools-browser-*/
+          if-no-files-found: ignore

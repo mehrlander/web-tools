@@ -12,33 +12,39 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { floorPartFiles } from '../build/floor-anatomy.mjs';
-import { FAB_KITS } from './fab-source.mjs';
+import { FAB_KITS, FabParts } from './fab-source.mjs';
 
 const SRC = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
 
+// A component's template as the browser has it: the file runs, and what it
+// registers is called for its markup.
 function drawerTemplate(SRC) {
-  const start = SRC.indexOf('template: `');
-  assert.notEqual(start, -1, 'the drawer template moved');
-  let i = start + 'template: `'.length;
-  const body = i;
-  while (!(SRC[i] === '`' && SRC[i - 1] !== '\\')) i++;
-  // The literal as the browser evaluates it: escapes spent, no interpolation.
-  return new Function('return `' + SRC.slice(body, i).replace(/\$\{/g, '\\${') + '`;')();
+  let make;
+  const window = Object.assign(new EventTarget(), { Alpine: { data: (_name, f) => { make = f; } }, viewParts: (own) => own });
+  new Function('window', 'Alpine', 'document', SRC)(window, window.Alpine, { querySelectorAll: () => [] });
+  return make().template;
 }
 
+// What Alpine runs as statements rather than reads as a value.
+const STATEMENTS = /^(@|x-on:|x-init$|x-effect$)/;
+const AsyncFunction = (async () => {}).constructor;
+const TEXT = { quot: '"', '#39': "'", lt: '<', gt: '>', amp: '&' };
+
 function badBindings(tpl) {
-  const re = /\s(x-text|x-show|x-if|x-html|:class|:title|:href|:disabled|:data-title-tip|:aria-label)="([^"]*)"/g;
+  // Every attribute that holds an expression: not x-ref, a name, nor x-transition's classes.
+  const re = /\s((?::|@|x-(?!ref|transition))[\w:.@-]+)="([^"]*)"/g;
   let m, n = 0;
   const bad = [];
   while ((m = re.exec(tpl))) {
     n++;
-    const expr = m[2].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-    try { new Function('return (' + expr + ')'); } catch { bad.push(`${m[1]}="${expr.slice(0, 100)}"`); }
+    let expr = m[2].replace(/&(quot|#39|lt|gt|amp);/g, (_, k) => TEXT[k]);
+    if (m[1] === 'x-for') expr = expr.replace(/^[^]*? in /, '');
+    try { new AsyncFunction(STATEMENTS.test(m[1]) ? expr : 'return (' + expr + ')'); } catch { bad.push(`${m[1]}="${expr.slice(0, 100)}"`); }
   }
   return { n, bad };
 }
 
-test('every value binding in the launcher parses as JavaScript', () => {
+test('every binding in the launcher parses as JavaScript', () => {
   const { n, bad } = badBindings(drawerTemplate(SRC));
   assert.ok(n > 60, `found only ${n} bindings; the template read is broken`);
   assert.deepEqual(bad, [], 'bindings Alpine cannot parse');
@@ -46,10 +52,10 @@ test('every value binding in the launcher parses as JavaScript', () => {
 
 // The launcher's kits (fab.js, FAB_KITS) hand their markup over already
 // evaluated, by seat.
-test('every value binding in each kit\'s markup parses as JavaScript', () => {
+test('every binding in each kit\'s markup parses as JavaScript', () => {
   let all = 0;
   for (const kit of Object.values(FAB_KITS)) {
-    const w = { FabParts: { footBtn: () => '', seat: () => '' } };
+    const w = { FabParts };
     new Function('window', readFileSync(path.join(repoRoot, 'lib', kit.path), 'utf8'))(w);
     for (const [seat, html] of Object.entries(w[kit.ns].seats?.() || {})) {
       const { n, bad } = badBindings(html);
@@ -62,7 +68,7 @@ test('every value binding in each kit\'s markup parses as JavaScript', () => {
 
 // The floor tabs moved into files of their own (fab.js, FLOOR_PARTS) carry
 // their markup the same way, in each component's `template` literal.
-test('every value binding in each FLOOR_PARTS tab parses as JavaScript', () => {
+test('every binding in each FLOOR_PARTS tab parses as JavaScript', () => {
   for (const f of floorPartFiles(SRC)) {
     const { n, bad } = badBindings(drawerTemplate(readFileSync(path.join(repoRoot, f), 'utf8')));
     assert.ok(n > 3, `${f}: found only ${n} bindings; the template read is broken`);

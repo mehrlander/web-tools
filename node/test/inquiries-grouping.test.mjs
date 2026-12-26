@@ -9,14 +9,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, withMarkdown, withReads } from './bootstrap.mjs';
 
-const window = { esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) };
+const window = withReads(withMarkdown({}));
 globalThis.window = window;
 let factory = null;
 globalThis.document = { addEventListener: (t, f) => { if (t === 'alpine:init') f(); } };
 globalThis.Alpine = { data: (name, f) => { if (name === 'inquiries') factory = f; } };
 const run = (f) => new Function(readFileSync(path.join(repoRoot, 'lib', f), 'utf8'))();
+run('kits/repo-address.js');
 run('kits/inquiry-records.js');
 delete globalThis.document;   // list-facets.js wires its panel only where a document exists
 run('kits/list-facets.js');
@@ -53,15 +54,15 @@ test('a second level is indented under the first, its rows with it', () => {
   const html = c.listHtml(), hs = heads(html);
   assert.ok(hs.length >= 4, 'every heading keeps a quoted class list');
   const outer = hs.filter((h) => !h.level), inner = hs.filter((h) => h.level);
-  assert.ok(outer.every((h) => h.key === 'status' && /\bpl-2\b/.test(h.cls) && /\bborder-l-4\b/.test(h.cls)), 'the outer heading at the edge, its band edge in the gutter');
-  assert.ok(inner.length && inner.every((h) => h.key === 'program' && /\bpl-6\b/.test(h.cls) && /\bborder-l-4\b/.test(h.cls)), 'a program heading sits one step in');
-  assert.ok(outer.every((h) => /\bsticky top-0\b/.test(h.cls) && /\bh-8\b/.test(h.cls)), 'the outer heading sticks at the top, 2rem high');
-  assert.ok(inner.every((h) => /\bsticky top-8\b/.test(h.cls)), 'and the inner one sticks just under it');
-  assert.ok(hs.every((h) => /\bbg-(base-200|\[color-mix)/.test(h.cls)), 'each on an opaque band, not the rows\' ground');
+  const [OUTER, INNER] = window.ListFacets.HEAD;
+  assert.ok(outer.every((h) => h.key === 'status' && h.cls.startsWith(OUTER)), 'the outer heading in the shared look of its level');
+  assert.ok(inner.length && inner.every((h) => h.key === 'program' && h.cls.startsWith(INNER)), 'and a program heading in the look of the inner one');
+  const indent = (cls) => +cls.match(/\bp[lx]-(\d+)\b/)[1];
+  assert.ok(indent(INNER) > indent(OUTER), 'which sits a step in');
   const row = html.match(/<div data-inq="a"[^>]*class="([^"]*)"/)[1];
-  assert.match(row, /\bpl-7\b/, 'and so do its rows');
+  assert.ok(indent(row) > indent(INNER), 'and so do its rows');
   const flat = mount(['status']).c.listHtml().match(/<div data-inq="a"[^>]*class="([^"]*)"/)[1];
-  assert.match(flat, /\bpx-3\b/, 'one level leaves its rows at the edge');
+  assert.ok(indent(flat) < indent(row), 'one level leaves its rows at the edge');
 });
 
 test('taking every level away redraws the list flat, though $refs is empty', () => {
@@ -90,7 +91,7 @@ test('a facet\'s values panel lists each value with its count, filter state, and
 });
 
 test('a row leaves off the program mark grouping by program says, and marks its connected sessions, keeper first', () => {
-  const rowOf = (c, id) => c.listHtml().match(new RegExp('<div data-inq="' + id + '"[\\s\\S]*?data-part="summary"'))[0];
+  const rowOf = (c, id) => c.listHtml().match(new RegExp('<div data-inq="' + id + '"[\\s\\S]*?(?=<div data-inq=|<div data-group-head|$)'))[0];
   const seat = (by) => {
     const m = mount(by);
     Object.assign(m.c, { seat: { session_x: 'content' }, standing: { session_x: 'Content' }, emoji: { content: '🌱' },
@@ -105,10 +106,11 @@ test('a row leaves off the program mark grouping by program says, and marks its 
   assert.match(flat, /data-title-tip="content"/, 'the program mark');
   assert.doesNotMatch(flat, /data-lead-seat|data-lead-torch|ph-flashlight/, 'no torch');
   const marks = [...flat.matchAll(/data-row-card="session" data-who="([^"]*)" aria-label="([^"]*)"/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(marks, [['aaaa1111', 'Keeps the record: Content standing session'], ['bbbb2222', 'Addressed the record: A worker session']],
-    'the standing session first, then the session Gemini found');
+  assert.deepEqual(marks, [['aaaa1111', 'Keeps the record: Content standing session']], 'a mark for the standing session');
   assert.match(flat, /data-who="aaaa1111"[^>]*>[^<]*<span[^>]*>🌱<\/span>/, 'the standing session as its program emoji');
-  assert.match(flat, /data-who="bbbb2222"[^>]*>[^<]*<i class="ph ph-terminal-window/, 'another session as the non-standing mark');
+  assert.match(flat, /data-row-card="sessions" aria-label="1 other session addressed the record"[^>]*><i class="ph ph-terminal-window[^>]*><\/i>1<\/button>/,
+    'the sessions that are not standing are one mark and their number');
+  assert.match(seat(['status']).rowCardHtml(rows[0], 'sessions', false), /A worker session/, 'whose card names them');
   const byProg = rowOf(seat(['program']), 'a');
   assert.doesNotMatch(byProg, /data-title-tip="content/, 'grouped by program, no program mark');
   const card = seat(['status']).rowCardHtml(rows[0], 'session', false, 'bbbb2222');
@@ -128,7 +130,7 @@ test('an ordinary session is the tent, and a standing session no program owns ke
     const { c } = mount(['status']);
     Object.assign(c, { registry: () => 'o/r', redraw() {}, known: { session_x: 'aaaa1111', session_s: 'cccc3333' }, titles: { bbbb2222: 'A worker session' },
       addressed: window.InquiryRecords.addressed(Object.fromEntries(['bbbb2222', 'cccc3333'].map((k) => [k, { inquiries: { a: { last: '2026-12-04T09:00:00Z' } } }]))) });
-    await c.loadStanding(new window.GH(), true, 'main');
+    await c.loadStanding();
     const got = c.sessionsOf(rows[0]);
     assert.deepEqual(Object.fromEntries(got.map((x) => [x.key, x.emoji])), { aaaa1111: '🌱', bbbb2222: '⛺', cccc3333: '🔍' });
     assert.equal(got.find((x) => x.key === 'cccc3333').title, 'Search standing session');
@@ -138,15 +140,24 @@ test('an ordinary session is the tent, and a standing session no program owns ke
   } finally { window.GH = wasGH; delete window.Lists; }
 });
 
-test('a row\'s counts are flair buttons that open cards, and its title runs to two lines', () => {
+test('a row\'s counts are flair buttons that name their card, and its title runs to two lines', () => {
   const { c } = mount(['status']);
   const html = c.listHtml();
   const row = html.match(/<div data-inq="a"[\s\S]*?<\/div><\/div>/)[0];
-  assert.match(row, /<button type="button" data-row-card="questions" aria-label="2 questions"[^>]*>[\s\S]*?ph-question[\s\S]*?2<\/button>/);
+  const dots = row.match(/<button type="button" data-row-card="questions" aria-label="2 questions"[^>]*>([\s\S]*?)<\/button>/);
+  assert.equal(dots[1].match(/rounded-full/g).length, 2, 'a dot a question');
+  assert.match(row, />12\/05<\/span>/, 'the date the list is sorted by, not the opening date');
+  assert.ok(row.indexOf('data-part="title"') < row.indexOf('data-part="summary"') && row.indexOf('data-part="summary"') < row.indexOf('data-row-card'),
+    'the marks stand under the title, so they take no room from the name');
   assert.doesNotMatch(row, /data-title-tip="2 questions"/, 'a card, not a plain tooltip');
   assert.match(row, /data-part="summary"[^>]*>A</, 'the title');
   assert.match(row.match(/<div class="([^"]*)" data-part="summary"/)[1], /\bline-clamp-2\b/, 'clamped at two lines');
   assert.doesNotMatch(html.match(/<div data-inq="c"[\s\S]*?<\/div><\/div>/)[0], /data-row-card="questions"/, 'no questions, no flair');
+  // Tapped, the button opens the card.
+  const card = { hidden: true, dataset: {}, setAttribute() {} };
+  Object.assign(c, { _rowCard: card, rowCardHtml: (r, kind) => r.id + ' ' + kind });
+  c.showRowCard({ dataset: { rowCard: 'questions' }, closest: () => ({ dataset: { inq: 'a' } }), getAttribute: () => '' }, true);
+  assert.deepEqual([card.hidden, card.innerHTML], [false, 'a questions']);
 });
 
 test('the question card lists each question: number, bold title, state', () => {
@@ -225,4 +236,27 @@ test('grouped by program then status, a manually shut closed group inside a prog
   assert.match(html, /data-group-level="1"[^>]*data-group-toggle="closed"[^>]*aria-expanded="false"/);
   assert.doesNotMatch(html, /data-inq="c"/);
   assert.deepEqual(c.ids.sort(), ['a', 'b']);
+});
+
+test('a record the address names shows through any filter; a filter set after it may hide it', () => {
+  const { c, list } = mount(['status']);
+  Object.assign(c, { program: 'domain', q: 'nothing holds this', reveal() {}, readStates() {} });
+  window.__app.inquiriesItem = 'a';
+  c.redraw();
+  assert.deepEqual([c.program, c.q, c.sel], ['', '', 'a']);
+  assert.match(list.innerHTML, /data-inq="a"/);
+  c.setFilter('program', 'domain');
+  assert.deepEqual([c.program, c.sel], ['domain', 'b'], 'the reader\'s own pick stands');
+  c.setFilter('program', '');
+  c.toggleShut('open');
+  assert.equal(c.shut.open, true, 'and so does a group they closed over it');
+});
+
+test('a call that serves a record says which questions, on its own record\'s card and no other', () => {
+  const { c } = mount(['status']);
+  const call = { id: 'k', open: true, name: 'Pick one' };
+  window.UserCalls = { href: () => 'call-page' };
+  c.namedQs = (r) => (r.id === 'a' ? [1, 4] : null);
+  assert.match(c.decisionLine(call, c.qsChip(rows[0], call)), /Q1, 4/);
+  assert.doesNotMatch(c.decisionLine(call, c.qsChip(rows[1], call)), /data-call-qs/);
 });

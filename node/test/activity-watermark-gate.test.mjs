@@ -1,19 +1,9 @@
-// The watermark gate: the activity crawl skipping a repo that cannot have moved.
+// The activity crawl on a tap, and the watermark that gates it elsewhere.
 //
-// The crawl used to pay for every estate repo on every pass. Measured
-// 2026-08-21 off its own call log, a run over ten repos spent 231 calls, and
-// only 168 of those were the branch scan the existing pushed_at gate already
-// rations. The other ~62 were four calls per repo fired unconditionally, so a
-// completely quiet estate still cost them. This gate closes that.
-//
-// The gate is read out of source rather than executed, because `_crawlActivity`
-// lives in the shell's inline script and needs a live GitHub to run. What can
-// be held here is the SHAPE, and the shape is where the bugs are: every clause
-// below is a way the gate could be wrong that would look right, and the worst
-// of them fails silently by serving stale data rather than by throwing.
-//
-// The watermark reader itself (gh.prWatermark) is exercised for real, since it
-// is an ordinary kit function.
+// In the app only Refresh crawls, and it crawls every repository of the estate:
+// Actions keeps the file, gating each repository on its pushes and on its newest
+// pull request (gh.prWatermark, node/activity-crawl.mjs), which is held below. A
+// repository that could not be read keeps what is stored for it, and is named.
 //
 // No network, no pixels.
 
@@ -22,73 +12,61 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { makeShell } from './shell.mjs';
 
-const shellSrc = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
-const gateSrc = shellSrc.slice(shellSrc.indexOf('const quiet = (repo) =>'),
-                               shellSrc.indexOf('// The scan gate itself lives in the crawl kit'));
+const REG = 'mehrlander/web-tools-private', ls = new Map();
+globalThis.localStorage = { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)) };
+// The real shell over three repositories of an estate, the crawl of one replaced.
+function activityShell(crawlRepo, files = {}) {
+  const h = makeShell(), entry = (n) => ({ hash: 'old ' + n, note: 'old ' + n });
+  h.gh = fakeGH({ files: {
+    [REG + ':state/configs.json']: { repos: { 'me/a': { config: { estate: true } }, 'me/b': { config: { estate: true } }, 'me/c': { config: { estate: true } }, 'me/other': { config: {} } } },
+    [REG + ':state/activity.json']: { repos: { 'me/a': entry('a'), 'me/b': entry('b'), 'me/c': entry('c') } }, ...files,
+  }, answers: { '/user/repos': [] } });
+  runLib(h.win, 'lib/kits/repo-config-cache.js', 'lib/kits/crawl-runs.js');
+  const notes = h.notes = [];
+  Object.assign(h.win, { GH: h.gh.GH, TOKEN: 't', __note: (e, { why }) => notes.push(why), BranchStatus: {},
+    ActivityCrawl: { needsScan: () => true, crawlRepo },
+    RepoActivityCache: { CACHE_PATH: 'state/activity.json',
+      buildCache: (prev, fetched, now, cap, members) => ({ repos: Object.fromEntries(members.map((r) => [r, fetched[r] || prev.repos[r]])) }),
+      changedRepos: (prev, next) => Object.keys(next.repos).filter((r) => next.repos[r].note !== prev.repos[r].note) } });
+  return h;
+}
 
-test('the gate requires BOTH halves, which is the clause most easily dropped', () => {
-  // pushed_at cannot see a PR opening, merging or closing, and this cache
-  // stores exactly that in openPRs, branchPRs and prReach. A gate on pushes
-  // alone would freeze every branch row's PR verdict until something pushed,
-  // and nothing on screen would look wrong.
-  assert.match(gateSrc, /pushed !== m\.pushedAt/, 'the push half');
-  assert.match(gateSrc, /prAt\[repo\] === m\.prAt/, 'the pull-request half');
+test('Refresh crawls each repository of the estate, and one that failed keeps its entry and is named', async () => {
+  const seen = [];
+  const h = activityShell(async (repo) => {
+    seen.push(repo);
+    if (repo === 'me/b') throw Object.assign(new Error('GitHub Error 502'), { status: 502 });
+    return { note: 'new', ...(repo === 'me/c' && { partial: true }) };
+  });
+  const warn = console.warn; console.warn = () => {};
+  let r;
+  try { r = await h.shell.refreshActivityCache(true); } finally { console.warn = warn; }
+  assert.deepEqual(seen.sort(), ['me/a', 'me/b', 'me/c'], 'none is skipped, and one outside the estate is not read');
+  assert.deepEqual([r.total, r.changed.sort(), r.failed.sort(), r.committed], [3, ['me/a', 'me/c'], ['me/b', 'me/c'], true]);
+  const saved = h.gh.writes.at(-1).value;
+  assert.equal(saved.repos['me/b'].note, 'old b');
+  assert.equal(saved.runs.at(-1).failed, 2);
+  assert.ok(h.notes.includes('A Refresh left me/b as it was'));
+  h.shell.reportRefresh({ activity: r });
+  assert.equal(h.toasts.at(-1).msg, 'Activity refreshed · 2 repos changed · 2 repos failed, see console');
 });
 
-test('a forced pass is never quiet, or the Refresh button means nothing', () => {
-  assert.match(gateSrc, /if \(force\) return false;/);
-  // And force has to actually arrive: the crawl took only `deep` before.
-  assert.match(shellSrc, /_crawlActivity\(deep, force\)/, 'force is passed');
-  assert.match(shellSrc, /async _crawlActivity\(deep, force = false\)/, 'force is received');
+test('a config cache that cannot be read is why the crawl stopped, not an estate with no members', async () => {
+  const h = activityShell(async () => assert.fail('nothing is crawled'), { [REG + ':state/configs.json']: 403 });
+  const warn = console.warn; console.warn = () => {};
+  try { h.shell.reportRefresh({ activity: await h.shell.refreshActivityCache(true) }); } finally { console.warn = warn; }
+  assert.match(h.toasts.at(-1).msg, /^Activity refresh failed: .*Forbidden/);
+  assert.deepEqual(h.notes, ['Not read: state/configs.json', 'The activity cache refresh stopped before it saved anything']);
 });
 
-test('nothing to carry forward is never quiet', () => {
-  // A repo with no stored entry has nothing to serve from the cache, however
-  // unmoved its watermarks are.
-  assert.match(gateSrc, /if \(!prev\?\.repos\?\.\[repo\]\) return false;/);
-  assert.match(gateSrc, /if \(!m\) return false;/, 'no recorded mark');
-});
-
-test('a reading that failed is never quiet', () => {
-  // The distinction between null and '' carries this: a repo with no pull
-  // requests reads '' and is quiet, a repo whose read threw records null and
-  // is crawled. Gating on a guess is worse than the calls it saves.
-  assert.match(gateSrc, /if \(prAt\[repo\] == null\) return false;/);
-  assert.match(gateSrc, /if \(!pushed \|\| pushed !== m\.pushedAt\) return false;/);
-  assert.match(shellSrc, /catch \{ prAt\[repo\] = null; \}/, 'a failed watermark records null');
-});
-
-test('a failed crawl records no watermark, or the failure becomes permanent', () => {
-  // Stamping a mark for a repo whose crawl threw would make the next pass call
-  // it quiet and carry forward the entry the failed pass never refreshed. The
-  // stamp therefore sits inside the success path, after the await.
-  const loop = shellSrc.slice(shellSrc.indexOf('const crawlOne = async () => {'),
-                              shellSrc.indexOf('await Promise.all(Array.from({ length: Math.min(this.ACTIVITY_REPO_POOL'));
-  const stamp = loop.indexOf('nextMarks[repo] = { pushedAt: pushed');
-  const caught = loop.indexOf('catch(e){ failed.push(repo);');
-  assert.ok(stamp > 0 && caught > 0, 'both the stamp and the catch are present');
-  assert.ok(stamp < caught, 'the stamp is inside the try, before the catch');
-});
-
-test('a skipped repo keeps its stored entry rather than losing it', () => {
-  // buildCache already had to answer "what about a repo I did not fetch", for
-  // failures; the skip takes the same path. `members` is the carry scope.
-  assert.match(shellSrc, /A\.buildCache\(prev, fetched, nowISO, A\.COMMIT_CAP, members\)/);
-  assert.match(shellSrc, /skipped\.push\(repo\);/);
-  assert.match(shellSrc, /nextMarks\[repo\] = marks\[repo\];/, 'a skip carries its mark forward');
-});
-
-test('the progress bar still counts a skipped repo', () => {
-  // The denominator is every member, so a pass that skips eight of ten must
-  // still finish its bar rather than stalling at two.
-  const loop = shellSrc.slice(shellSrc.indexOf('if (quiet(repo)) {'));
-  assert.match(loop.slice(0, 400), /done: \+\+done, total: members\.length/);
-});
-
-test('watermark reader gates dormant repos with no pushes or open PRs', () => {
-  assert.match(shellSrc, /needsPrCheck/, 'checks whether repo needs live PR watermark probe');
-  assert.match(shellSrc, /prAt\[repo\] = marks\[repo\]\?\.prAt \?\? ''/, 'reuses recorded mark for quiet repo');
+test('an arrival crawls nothing and asks GitHub nothing', async () => {
+  const h = activityShell(async () => assert.fail('nothing is crawled'));
+  assert.equal((await h.shell.refreshActivityCache(false)).skipped, true);
+  assert.deepEqual(h.gh.requests, []);
 });
 
 // ── The reader, run for real ──────────────────────────────────────────────
@@ -177,7 +155,6 @@ test('a successful deep activity scan returns its rows and coverage', async () =
     assert.equal(out.scan.pending, 3);
     assert.equal(out.scan.beyondHorizon, 4);
     assert.equal(out.scan.truncated, true);
-    assert.equal(out.scan.listOrdered, true);
     assert.equal(out.scan.listCapped, false);
     assert.deepEqual(out.scan.branches.map(b => b.name), ['codex/fresh-work']);
   }
@@ -198,12 +175,4 @@ test('a rejected deep scan stays partial instead of publishing an empty scan', a
   } finally {
     console.warn = oldWarn;
   }
-});
-
-test('a moved pull-request mark is not quiet even when the push mark matches', () => {
-  const make = new Function('force', 'prev', 'marks', 'metaByName', 'prAt', gateSrc + '; return quiet;');
-  const args = (pr) => [false, { repos: { r: {} } }, { r: { pushedAt: 'P1', prAt: 'OLD' } },
-    new Map([['r', { pushed_at: 'P1' }]]), { r: pr }];
-  assert.equal(make(...args('NEW'))('r'), false);
-  assert.equal(make(...args('OLD'))('r'), true);
 });

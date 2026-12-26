@@ -7,24 +7,21 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const win = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/errands.js'), 'utf8'))(win);
-const E = win.Errands;
+const page = loadKit('errands'), { Errands: E } = page;
 
 const RUN = { script: 'me/tools@main:ps/list.ps1', method: 'ise-f5', venue: 'work-machine', outputType: 'json' };
 
 // Stub GH whose read methods return canned data; get() throws for a missing
-// path so per-file error isolation can be exercised.
+// path so per-file error isolation can be exercised. `asked` holds what each
+// client was made with.
+const asked = [];
 function makeGH({ tree, branches, files } = {}) {
   return class GH {
-    constructor(conf) { this.conf = conf; }
+    constructor(conf) { asked.push(conf); }
     async req(p) {
-      if (p.startsWith('git/trees/')) return tree;
+      if (tree && p.startsWith('git/trees/')) return tree;
       throw new Error('unexpected req ' + p);
     }
     async branches() { return branches; }
@@ -247,8 +244,20 @@ test('fulfill performs each read against the token, and never throws', async () 
   const read = (raw, gh) => E.fulfill(E.normalize({ id: '1', note: 'n', repo: 'o/r', ...raw }), { GH: makeGH(gh), token: 't', now: 'T' });
   const tree = await read({ action: 'tree' }, { tree: { truncated: false, tree: [{ path: 'a.js', type: 'blob', size: 10, sha: 's1' }] } });
   assert.equal(tree.data.entries[0].path, 'a.js');
+  assert.deepEqual(asked.at(-1), { token: 't', repo: 'o/r', ref: 'main' });
+  const down = await read({ action: 'tree' }, {});
+  assert.deepEqual([down.ok, down.error], [false, 'unexpected req git/trees/main?recursive=1'], 'a read that fails is an answer');
   const br = await read({ action: 'branches' }, { branches: [{ name: 'main', commit: { sha: 'abc' } }] });
   assert.deepEqual(br.data.branches, [{ name: 'main', sha: 'abc' }]);
+  const names = Array.from({ length: 230 }, (_, i) => ({ name: 'b' + i, commit: { sha: 's' + i } }));
+  // own way: a client that pages, as the stub above does not
+  class Paged { async branches(per, at) { return names.slice((at - 1) * per, at * per); } }
+  const jobs = [];
+  page.__job = (name, o, fn) => { jobs.push(name); return fn(); };
+  const all = await E.fulfill(E.normalize({ id: 'many', note: 'n', repo: 'o/r', action: 'branches' }), { GH: Paged, now: 'T' });
+  delete page.__job;
+  assert.equal(all.data.branches.length, 230, 'every page of a long list');
+  assert.deepEqual(jobs, ['Errand: many']);
   const f = await read({ action: 'fetch', paths: ['a.js', 'missing.js'] }, { files: { 'a.js': { size: 3, text: 'hi\n' } } });
   assert.equal(f.data.files[0].text, 'hi\n');
   assert.equal(f.data.files[1].ok, false, 'one missing file does not sink the rest');

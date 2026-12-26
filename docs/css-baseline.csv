@@ -17,7 +17,7 @@ lib/alpineComponents/repo.js,3
 lib/alpineComponents/sheet-modal.js,2
 lib/alpineComponents/stage.js,9
 lib/alpineComponents/transform-workbench.js,3
-lib/alpineComponents/viewer.js,28
+lib/alpineComponents/viewer.js,4
 lib/kits/demos/annotate.html,4
 lib/kits/demos/drag-splitter.html,2
 lib/kits/demos/io.html,2
@@ -27,6 +27,7 @@ lib/kits/fab-drawer.js,2
 lib/kits/md-surface.js,15
 lib/kits/peek.js,24
 lib/kits/proof.js,7
+lib/kits/viewer-docx.js,24
 lib/kits/xlsx-chart.js,8
 node/build/pages-index.mjs,1
 node/render/scenarios/deck-split.mjs,4

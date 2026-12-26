@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, loadKit } from './bootstrap.mjs';
+import { makeWindow, loadKit, runLib } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -64,6 +64,21 @@ test('a short list owes no filter; a long one gets a hidden stand-in box before 
   long.root.remove();
 });
 
+test("the find pill takes a long list's box where the view has none of its own", () => {
+  let findPill;
+  window.Alpine = { data: (_, make) => { findPill = make; } };
+  runLib(window, 'lib/alpineComponents/find-pill.js');
+  doc.dispatchEvent(new window.Event('alpine:init'));
+  const { root } = list(LF.LONG), short = list(LF.LONG - 1), pill = findPill();
+  pill.find();
+  assert.equal(pill.has, true);
+  assert.equal(pill.placeholder, LF.boxFor(root).placeholder);
+  root.remove();
+  pill.find();
+  assert.equal(pill.has, false, 'a short list owes none');
+  short.root.remove();
+});
+
 test('typing hides the rows that lack a word, and the groups left empty; reset shows all', async () => {
   const { root, l, g1, g2 } = list(10, { groups: true });
   const box = LF.boxFor(root);
@@ -107,4 +122,29 @@ test('rows drawn after the box arrives are in its count, with no query typed', a
   await new Promise(r => setTimeout(r));
   assert.equal(box.dataset.findCount, String(LF.LONG + 5));
   root.remove();
+});
+
+test('a heading marked as the group stays with its shown rows, beside it in a section or in one run', () => {
+  for (const shape of ['sections', 'run']) {
+    const { root, l } = list(0), heads = [];
+    for (const name of ['Salt', 'Fresh']) {
+      const box = shape === 'run' ? l : l.appendChild(doc.createElement('section'));
+      const head = box.appendChild(doc.createElement('h3'));
+      head.setAttribute('data-part', 'group');
+      heads.push(head);
+      for (let i = 0; i < 5; i++) {
+        const row = box.appendChild(doc.createElement('div'));
+        row.setAttribute('data-part', 'item');
+        row.textContent = name + ' ' + i;
+      }
+    }
+    const box = LF.boxFor(root);
+    type(box, 'fresh 3');
+    assert.deepEqual(heads.map(h => h.hidden), [true, false], shape);
+    type(box, 'salt');
+    assert.deepEqual(heads.map(h => h.hidden), [false, true], shape);
+    LF.reset(box);
+    assert.deepEqual(heads.map(h => h.hidden), [false, false], shape);
+    root.remove();
+  }
 });

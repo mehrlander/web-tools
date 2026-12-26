@@ -5,16 +5,19 @@
 // was asked in and a count where it was asked there more than once. A mark
 // opens the shared panel-tip on that session's askings. Read on opening the
 // page, at most once a minute, again on the bar's refresh, and not at all
-// without a token.
+// without a token. A later visit shows this device's copy first, with its age
+// (kits/fab-finds.js _listRead, whose Prompts cases are in
+// fab-prompts-page.test.mjs).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
+import { files, github, later } from './lists-github.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/panel-tip.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-questions.js',
 ]);
 
@@ -43,12 +46,8 @@ const ITEMS = [
 ];
 
 const mount = async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { host, d: Alpine.$data(host.firstElementChild) };
+  const { el: host, data: d } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
+  return { host, d };
 };
 // The tab's own state lives in its component (floor-questions.js), mounted
 // in the page box once the tab is shown.
@@ -57,17 +56,15 @@ const tab = (host) => { const el = host.querySelector('[data-fab-floor-part="que
 test('the Questions page draws one row per question, its sessions as emoji flair', async () => {
   const { host, d } = await mount();
   try {
-    let reads = 0;
+    const { reads } = github(window, files({ questions: { items: ITEMS } }));
     d._savedToken = () => 'token';
-    window.GH = window.GH || function GH(o) { Object.assign(this, o); };
     d._age = () => '5m';
     d._findSeats = async () => ({ search: '🔎', content: '📚' });
-    window.Lists.read = async (reg, path) => { reads++; assert.equal(path, 'lists/questions.json'); return { header: {}, items: ITEMS }; };
     // The rollup's titles, for a session whose item stores none (q-old's).
     window.RepoSessionsCache.readSlimTopics = async (gh) => { assert.equal(gh.ref, 'background'); return { doc: { sessions: { bbbbbbbb: { title: 'Slow boot' } } } }; };
     d.openFloor('questions');
-    await tick(3); await new Promise(r => setTimeout(r, 30));
-    assert.equal(reads, 1, 'read on opening: ' + tab(host).floorQuestionsError);
+    await until(() => host.querySelector('[data-fab-question="q-old"] [aria-label="Asked in Slow boot"]') && !d.floorLoading, 'the rows, and the title the rollup holds');
+    assert.deepEqual(reads, ['lists/questions.json'], 'read on opening: ' + tab(host).floorQuestionsError);
     assert.equal(d.floorShown, 'questions', 'a list of the Prompts tab');
     const page = host.querySelector('[data-fab-floor-list="questions"]');
     const rows = [...page.querySelectorAll('[data-fab-question]')];
@@ -76,7 +73,8 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     assert.equal(link.getAttribute('href'), TURN, 'the question links to its turn');
     assert.match(link.textContent, /Did a repo move\?/);
     assert.equal(link.getAttribute('aria-label'), 'Did a repo move? Is that the problem?', 'the whole text for a screen reader');
-    assert.equal(rows[0].querySelectorAll('[data-fab-question-hit]').length, 0, 'no hit rows: the flair carries the session');
+    assert.equal(rows[0].querySelectorAll('a').length, 1, 'and nothing else in the row does: the flair carries the session');
+    assert.match(rows[2].querySelector('a').getAttribute('href'), /pages\/session\.html#id=bbbbbbbb$/, 'one whose turn is not known links to its session');
     assert.equal(page.querySelectorAll('[title]').length, 0, 'no native title on the page');
 
     const marks = (row) => [...row.querySelectorAll('[data-fab-question-session]')].map(m => {
@@ -96,10 +94,10 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     const em = sub.querySelector('[data-fab-question-session] span');
     assert.match(em.className, /text-\[13px\]/, "the emoji at the Sessions view's emoji size");
     sub.querySelector('[data-fab-question-session="aaaaaaaa"]').click();
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
+    const tip = window.document.querySelector('[data-fab-find-tip]');
+    await until(() => tip.querySelector('[data-part="ask"]'), 'the askings');
     assert.equal(d.findTip && d.findTip.list, 'questions');
     assert.equal(d.findTip.kind, 'aaaaaaaa');
-    const tip = window.document.querySelector('[data-fab-find-tip]');
     const asks = [...tip.querySelectorAll('[data-part="ask"]')];
     assert.deepEqual(asks.map(a => a.getAttribute('href')), ['s2', 's1'].map(at => turn('aaaaaaaa', at).url), "that session's askings, newest first, each to its turn");
     assert.match(asks[0].textContent, /“Where are we on sub sessions versus sub agents\?”/);
@@ -108,15 +106,14 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     assert.equal(d.findTip, null, 'a second tap closes it');
 
     sub.querySelector('[data-fab-question-session="eeeeeeee"]').click();
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
-    const head = tip.querySelector('[data-part="asks-head"]');
+    const head = await until(() => { const h = tip.querySelector('[data-part="asks-head"]'); return /House Policies/.test(h?.textContent) && h; }, 'the session\'s title');
     assert.equal(head.textContent.replace(/\s+/g, ' ').trim(), '⛺ Asked in House Policies', "a tent opens its session's title");
     assert.match(head.getAttribute('href'), /pages\/session\.html#id=eeeeeeee$/, 'which links the session');
     d.findTipShut(); await tick(2);
 
     d.findTipToggle(tab(host).floorQuestions.find(q => q.id === 'r-sub'), sub);
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
-    const who = [...tip.querySelectorAll('[data-part="ask-session"]')];
+    const named = () => [...tip.querySelectorAll('[data-part="ask-session"]')];
+    const who = await until(() => named().length === 5 && named(), 'every asking');
     assert.deepEqual(who.map(a => a.textContent.replace(/\s+/g, ' ').trim()),
       ['📚 Content', '🔎 Search', '⛺ Cross-repo cleanup', '🔎 Search', '⛺ House Policies'], 'from the words, each asking names its session');
     assert.match(who[2].getAttribute('href'), /pages\/session\.html#id=cccccccc$/, 'and links it');
@@ -124,9 +121,9 @@ test('the Questions page draws one row per question, its sessions as emoji flair
 
     d.openFloor('branches'); await tick(2);
     d.openFloor('questions'); await tick(2);
-    assert.equal(reads, 1, 'not again within the minute');
-    d.floorRefresh(); await tick(2); await new Promise(r => setTimeout(r, 10));
-    assert.equal(reads, 2, 'the refresh button reads again');
+    assert.equal(reads.length, 1, 'not again within the minute');
+    d.floorRefresh(); await until(() => reads.length > 1 && !d.floorLoading, 'the refresh');
+    assert.deepEqual(reads.slice(1), ['git/trees/main:lists'], 'the refresh button reads again');
     assert.equal(d.floorRefreshTip, 'Read the questions again');
   } finally { host.remove(); }
 });
@@ -134,12 +131,66 @@ test('the Questions page draws one row per question, its sessions as emoji flair
 test('without a token the Questions page says so and reads nothing', async () => {
   const { host, d } = await mount();
   try {
-    let reads = 0;
+    const { reads } = github(window, {});
     d._savedToken = () => '';
-    window.Lists.read = async () => { reads++; return { items: [] }; };
     d.openFloor('questions');
     await tick(3);
-    assert.equal(reads, 0);
+    assert.equal(reads.length, 0);
     assert.match(host.querySelector('[data-fab-questions]').textContent, /Save a GitHub token to read the questions: they are in a private repository\./);
   } finally { host.remove(); }
+});
+
+// ── A later visit ───────────────────────────────────────────────────────────
+const visit = async () => {
+  const { host, d } = await mount();
+  d._savedToken = () => 'token';
+  d._findSeats = async () => ({});
+  d._askedTitles = async () => false;
+  d.openFloor('questions');
+  await until(() => host.querySelector('[data-fab-floor-part="questions"]'), 'the tab');
+  return { host, d, rows: () => [...host.querySelectorAll('[data-fab-question]')],
+           note: () => { const n = host.querySelector('[data-fab-floor-note]'); return n.style.display === 'none' ? '' : n.textContent; },
+           // The read over, and the frame x-show hides the age on.
+           quiet: async () => { await tick(2); await until(() => !d.floorLoading, 'the read'); await new Promise(r => window.requestAnimationFrame(r)); await tick(1); } };
+};
+
+test('a later visit shows the questions at once with their age, and draws only the one that is new', async () => {
+  window.localStorage.clear();
+  const g = github(window, files({ questions: { items: ITEMS } })), first = await visit();
+  await first.quiet(); first.host.remove(); await tick(2);
+  const gate = later();
+  g.wait = gate.wait; g.reads.length = 0;
+  const v = await visit();
+  try {
+    await until(() => v.rows().length === 3 && v.note(), 'the kept rows');
+    assert.equal(v.note(), 'as of 2h ago');
+    assert.equal(v.d.floorLoading, true);
+    const was = v.rows();
+    was[1].querySelector('[data-fab-question-session="aaaaaaaa"]').click();
+    await until(() => v.d.findTip, 'the panel-tip');
+    g.texts['lists/questions.json'] = JSON.stringify({ items: [...ITEMS, { id: 'q-newest', text: 'A new one?', session: 'aaaaaaaa', created_at: ago(0), hits: [] }] });
+    gate.go(); await v.quiet();
+    assert.equal(v.note(), '');
+    assert.equal(v.rows()[0].dataset.fabQuestion, 'q-newest');
+    assert.deepEqual(v.rows().slice(1), was, 'the same rows under it');
+    assert.equal(v.d.findTip?.kind, 'aaaaaaaa', 'the panel-tip stays');
+    assert.deepEqual(g.reads, ['git/trees/main:lists', 'blob']);
+    v.d.findTipShut();
+    g.down = 0; v.d.floorRefresh();
+    await until(() => v.note() === 'as of 2h ago. Could not refresh: GitHub did not answer', 'the reason, with the age');
+    assert.equal(v.rows().length, 4);
+  } finally { v.host.remove(); }
+});
+
+test('a first read that fails and a list with no question do not look alike', async () => {
+  window.localStorage.clear();
+  const g = github(window, files({ questions: { items: [] } }));
+  g.down = 500;
+  const v = await visit();
+  const says = () => [...v.host.querySelectorAll('[data-fab-questions] .text-sm.px-1')].filter(e => e.style.display !== 'none').map(e => e.textContent).join();
+  try {
+    await until(() => says() === 'Could not read the questions: GitHub had a fault of its own (500)', 'the reason');
+    g.down = null; v.d.floorRefresh();
+    await until(() => says() === 'No question is logged.', 'the empty list');
+  } finally { v.host.remove(); }
 });

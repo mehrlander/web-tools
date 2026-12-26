@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import yaml from 'js-yaml';
 import { repoRoot } from '../repo-root.mjs';
 import { renderables, guideWalk, verdict, routeManifest } from '../walkthrough-check.mjs';
 
@@ -73,9 +74,9 @@ test('verdict: n/a without a renderable, ok with a placed line, a notice otherwi
 
 test('the workflow passes the body through env and never fails the PR', () => {
   const yml = readFileSync(path.join(repoRoot, '.github/workflows/walkthrough.yml'), 'utf8');
-  assert.match(yml, /PR_BODY: \$\{\{ github\.event\.pull_request\.body \}\}/);
-  const run = yml.split('\n').filter(l => /^\s+run:/.test(l)).join('\n');
-  assert.doesNotMatch(run, /\$\{\{/, 'no expression is spliced into a run line');
-  assert.match(yml, /continue-on-error: true/);
-  assert.match(yml, /node node\/walkthrough-check\.mjs/);
+  const steps = Object.values(yaml.load(yml).jobs).flatMap(job => job.steps).filter(step => step.run);
+  for (const step of steps) assert.doesNotMatch(step.run, /\$\{\{/, 'no expression is spliced into the shell');
+  const check = steps.find(step => step.run.includes('node node/walkthrough-check.mjs'));
+  assert.equal(check.env.PR_BODY, '${{ github.event.pull_request.body }}');
+  assert.equal(check['continue-on-error'], true);
 });

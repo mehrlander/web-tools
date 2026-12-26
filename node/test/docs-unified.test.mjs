@@ -5,7 +5,7 @@
 // address selects opens its repo's documents.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 const CALLS = [{ id: 'c1', kind: 'documentation', open: true, file: 'mehrlander/web-tools@docs/docs.forms:docs/forms/README.md',
   base: 'main', question: 'Apply?', created: '2026-11-30T09:00:00Z', edits: [{ from: 'a b', to: 'a b c' }] }];
@@ -20,7 +20,7 @@ const CSV = 'path,subject,words\ndocs/forms/README.md,"forms, the README",120\nd
 const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-data="docsHeld(window.cfg)"></div></body></html>` });
 window.TOKEN = 'tkn';
 let selected = '';
-window.cfg = { list: 'docs', activity: () => ({}), registry: () => 'me/store', selected: () => selected };
+window.cfg = { list: 'docs', registry: () => 'me/store', select: () => {}, selected: () => selected };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 // The held edits are doc-release records (kits/doc-releases.js).
 window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
@@ -33,6 +33,7 @@ window.DocAuthors = { resolve: (_index, repo, path) => {
 } };
 window.GH = class {
   static FRESH = {};
+  static ago = () => '1d ago';
   constructor(o) { this.repo = o.repo; }
   async get(path) {
     if (path === 'state/docs.json') return { text: JSON.stringify(INDEX) };
@@ -43,7 +44,7 @@ window.GH = class {
 };
 window.RepoAddress = { github: { pull: (r, n) => 'pr', blob: (r, ref, p) => 'https://github.com/' + r + '/blob/' + ref + '/' + p } };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
-  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/alpineComponents/docs-held.js']);
+  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/csv.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
@@ -78,7 +79,9 @@ test('a document with a held edit carries a mark that opens it in Props', async 
 
 test('the list draws a page at a time, rows by name and word count', async () => {
   assert.equal(data.shown.length, 253);
-  assert.equal(data.visible.length, 200);
+  // A screenful first, the rest of the page after it (growRows).
+  await until(() => data.order.length >= 200, 'the page is drawn');
+  assert.equal(data.order.length, 200);
   assert.equal(data.more, 53);
   const row = el.querySelector('[data-docs-row="doc:mehrlander/web-tools:docs/APP.md"]');
   assert.ok(row, 'the row is drawn');
@@ -88,19 +91,23 @@ test('the list draws a page at a time, rows by name and word count', async () =>
   assert.match(size.textContent, /1\.7k/, 'and beside it, in a few characters');
   el.querySelector('[data-docs-more]').click();
   await tick();
-  assert.equal(data.visible.length, 253);
+  assert.equal(data.order.length, 253);
   assert.equal(data.more, 0);
 });
 
 test('a document an address selects opens its repo\'s documents and is drawn', async () => {
+  data.setPick('repo', 'mehrlander/web-tools');
   data.setPick('author', 'codex');
   await tick();
   selected = 'doc:mehrlander/home:notes/n249.md';
   data.reveal();
   await tick();
-  assert.equal(data.picks.repo, '', 'no pick hid it, so none is set');
+  assert.equal(data.picks.repo, 'mehrlander/home', 'the pick moves to its repo');
   assert.equal(data.picks.author, '', 'a conflicting contributor pick cannot hide the addressed document');
-  assert.ok(data.visible.some((r) => r.id === selected), 'the selected row is drawn past the page');
+  assert.ok(data.order.includes(selected), 'the selected row is drawn past the page');
+  data.setPick('repo', '');
+  data.reveal();
+  assert.equal(data.picks.repo, '', 'where no pick hides it, none is set');
 });
 
 test('Author is independent of holders, counts overlapping membership once, and combines with the other filters', async () => {
@@ -135,10 +142,27 @@ test('Author is independent of holders, counts overlapping membership once, and 
 
 test('multi-contributor grouping repeats membership but the review strip visits every row only once', () => {
   data.setBy(['author']);
+  data.limit = 500; // past the largest group, so every group is drawn
   const app = data.rows.find((r) => r.path === 'docs/APP.md');
   const groups = data.groups.filter((g) => g.rows.some((r) => r.id === app.id));
   assert.deepEqual(Array.from(groups, (g) => g.label), ['ChatGPT', 'Gemini']);
   assert.equal(data.order.filter((id) => id === app.id).length, 1);
-  assert.equal(data.order.length, new Set(data.visible.map((r) => r.id)).size);
+  assert.equal(data.order.length, data.shown.length);
   data.setBy(['repo', 'folder']);
+});
+
+test('the documents are drawn while the held records are still being read, and only then not loading', async () => {
+  const list = window.DocReleases.list;
+  let land;
+  data.limit = 5;   // what is drawn is not this case's, and 250 rows take jsdom seconds
+  window.DocReleases.list = () => new Promise((r) => { land = () => r(CALLS); });
+  data.docRows = [];
+  try {
+    const read = data.load(true);
+    await until(() => data.docRows.length, 'the documents');
+    await until(() => !data.loading, 'the spinner to go');
+    land();
+    await read;
+    assert.equal(data.calls.length, CALLS.length);
+  } finally { window.DocReleases.list = list; }
 });

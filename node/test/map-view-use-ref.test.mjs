@@ -14,8 +14,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
-import { loadMap, mapScope } from './map-source.mjs';
+import { makeWindow, startAlpine, tick, repoRoot, STATE_FILES } from './bootstrap.mjs';
+import { MAP_FILES, mapScope } from './map-source.mjs';
 
 const BRANCH = 'claude/some-branch';
 
@@ -24,16 +24,13 @@ const { window } = makeWindow({
   url: `https://localhost/app/index.html?use=${encodeURIComponent(BRANCH)}&view=map`,
 });
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-
 // Record every (repo, ref, path) the view asks for, and answer from disk so the
 // component gets real manifests regardless of the ref it names.
 const asked = [];
 const fileFor = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 window.TOKEN = 'ignored-in-test';
 window.GH = class {
+  static refFor(){ return BRANCH; }
   constructor(opts) { this.opts = opts; }
   async get(p) {
     asked.push({ repo: this.opts.repo, ref: this.opts.ref, path: p });
@@ -43,11 +40,7 @@ window.GH = class {
 
 // The registries are CSV now, so the parse kit has to be in the window the same
 // way the pre-build puts it there.
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/work-declarations.js'), 'utf8'))();
-loadMap(window);
-Alpine.start();
-await tick(3);
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', ...STATE_FILES, 'lib/kits/work-declarations.js', ...MAP_FILES]);
 
 const data = await mapScope(window.document.getElementById('map'), Alpine, tick);
 await data.loadRoutes();
@@ -70,7 +63,7 @@ test('both manifests still load and parse at that ref', () => {
   assert.ok(data.routes && data.routes.routes.length > 0);
 });
 
-test('every request goes to the hub repo', () => {
-  assert.ok(asked.length >= 2);
-  for (const a of asked) assert.equal(a.repo, 'mehrlander/web-tools');
+test('every request goes to the hub repo, at that ref', () => {
+  assert.ok(asked.some(a => a.path === 'docs/map-tabs.csv'), 'the tabs\' descriptions among them');
+  for (const a of asked) assert.deepEqual([a.repo, a.ref], ['mehrlander/web-tools', BRANCH], a.path);
 });

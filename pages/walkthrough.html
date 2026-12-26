@@ -39,6 +39,7 @@
   const q = new URLSearchParams(location.search);
   const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
   if (ref) {
+    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
     const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
     const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
@@ -157,7 +158,7 @@ document.addEventListener('alpine:init', () => {
     lens: 'documents', sel: {}, filters: { repo: '', outcome: '' }, tab: 'host',
     _swiper: null, _deck: null, _index: new Map(),
 
-    get token() { return window.TOKEN || window.ghAuth?.resolve() || ''; },
+    get token() { return window.GH.token(); },
     gh() { return window.RepoAddress.github; },
     get ctx() { return this.env?.context || {}; },
     get docs() { return (this.env?.items || []).filter(i => i.type === 'file'); },

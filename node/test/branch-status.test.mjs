@@ -6,16 +6,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/branch-status.js'), 'utf8');
-const window = {};
-// The address kit gh-boot loads before any chain: dropFileUrl builds through it.
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(window);
-new Function('window', src)(window);
-const B = window.BranchStatus;
+const B = loadKit('branch-status').BranchStatus;
 
 const tree = (entries) => B.treeSets(entries);
 
@@ -565,4 +558,14 @@ test('beyondHorizon counts what keep itself cut, so the cap can never be silent'
   const out = await B.scanOlder(fakeGH(), { older, keep: 5, cap: 2, now: Date.now() });
   assert.equal(out.rows.length, 5);
   assert.equal(out.beyondHorizon, 3);
+});
+
+test('a tip whose file list GitHub cut short is never called landed for what it left out', async () => {
+  const S = B;
+  const tree = (list, truncated = false) => ({ truncated, tree: list.map(([path, sha]) => ({ path, sha, type: 'blob' })) });
+  // own way: one compare and one cut tree, answered by the scan's own two calls
+  const gh = { compare: async () => ({ files: [{ filename: 'a.js' }, { filename: 'b.js' }], commits: [], ahead_by: 1, behind_by: 0 }),
+    req: async () => tree([], true) };
+  const row = await S.scanBranchLive(gh, { name: 'x', sha: 'tip', date: '2020-01-01T00:00:00Z' }, S.treeSets(tree([['a.js', '1']]).tree));
+  assert.deepEqual([row.nUnique, row.nLanded, row.group], [2, 0, 'stranded']);
 });

@@ -1,60 +1,31 @@
-// lib/kits/look.js, a step that fails (the owner, 2026-12-10). Two asks:
-// a failed step should look and read as a failure with one obvious next
-// action. Report first copied and opened a session in one tap; the owner
-// then asked to see the report instead, with Copy and the Claude mark beside
-// it, and no sentence explaining either (2026-12-10).
+// lib/kits/look.js, a step that fails (the owner, 2026-12-10 and 2026-12-25).
+// A failed step should look and read as a failure, and show at once, with no
+// button to press, why it failed and what someone fixing it needs, so that one
+// screenshot takes it all. Copy and the Claude mark act on it.
 //
 // Pinned here: a miss shows as still searching first and as failed only when
 // the search gives up; the failed dock says what it could not find in the
-// step's own words, keeps the raw anchor, wears the error colour on its edge
-// and leads with Report; Report shows the report and copies or opens
-// nothing; the report's text; Copy; the session link, and its absence when
-// none is known; and a refused copy left selected.
+// step's own words, wears the error colour on its edge and shows its details
+// unasked, each once; a walkthrough made on a branch the page is not running
+// says so and offers that branch; the copied report's text; Copy; the session
+// link, and its absence when none is known; and a refused copy left selected.
 
-import test, { afterEach } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { TextEncoder, TextDecoder } from 'node:util';
-import path from 'node:path';
-import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
+import { lookPage, equip, card, said, wait } from './look-realm.mjs';
 
-const KIT = readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8');
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
-
-const open = [];
-afterEach(() => { for (const w of open.splice(0)) { try { w.Look?.stop(); } catch {} w.close(); } });
-
-function equip(w) {
-  w.Element.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
-  w.Element.prototype.animate = function () { return { cancel() {} }; };
-  w.Element.prototype.scrollIntoView = function () {};
-  w.scrollTo = () => {};
-}
-
-// A realm whose clipboard and window.open are recorded. `refuse` makes the
-// clipboard reject, as Safari does outside a tap.
-function realm(body = '<main></main>', { refuse = false } = {}) {
-  const { window } = makeWindow({
-    html: `<!doctype html><html><head></head><body>${body}</body></html>`,
-    url: 'https://localhost/app/?app=budget-drs',
-  });
-  equip(window);
-  window.TextEncoder = TextEncoder;
-  window.TextDecoder = TextDecoder;
-  window.GH = withBase64({});
+// A realm whose copies and window.open are recorded. `refuse` has the browser
+// refuse a copy, as Safari does outside a tap.
+function realm(body = '<main></main>', { refuse = false, at = 'https://localhost/app/?app=budget-drs' } = {}) {
   const seen = { copied: null, opened: [] };
-  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: {
-    writeText: (t) => refuse ? Promise.reject(new Error('NotAllowedError')) : (seen.copied = t, Promise.resolve()) } });
-  window.open = (...a) => { seen.opened.push(a); return null; };
-  window.console.info = () => {};
-  new window.Function(KIT)();
-  open.push(window);
-  return { w: window, seen };
+  const w = lookPage(body, { at });
+  w.copy.text = async (t) => { if (!refuse) seen.copied = t; return !refuse; };
+  w.open = (...a) => { seen.opened.push(a); return null; };
+  return { w, seen };
 }
 
-const card = (w) => w.document.querySelector('[data-look="dock"]');
-const said = (w) => card(w)?.querySelector('[data-say]')?.textContent;
-const next = (w) => card(w)?.querySelector('[data-look-next]')?.textContent;
+const area = (w) => card(w)?.querySelector('[data-look-report]');
+const shown = (w) => Object.fromEntries([...area(w).querySelectorAll('dt')].map(d => [d.textContent, d.nextElementSibling.textContent]));
 const AGENT = 'session_01Ug8CXCTLqQQSKDzZuXDWy6';
 const source = (agent) => ({ short: '', agent, made: '', repo: '', branch: '', pr: 0, title: '', topic: '', seat: '', emoji: '' });
 const step = { at: 'biennium-switch', say: 'Biennium switch: now the Requests tab\'s rail size.' };
@@ -65,18 +36,18 @@ test('a miss reads as searching first, and as a failure only when the search giv
   await wait(120);
   assert.equal(said(w), 'Looking for biennium switch…', 'named in the step\'s own words');
   assert.equal(card(w).hasAttribute('data-look-failed'), false);
-  assert.equal(card(w).querySelector('[data-report]'), null, 'no Report while still searching');
+  assert.equal(area(w), null, 'no details while still searching');
+  assert.equal(card(w).querySelector('[data-look-anchor]').textContent, 'biennium-switch', 'the raw anchor');
   await wait(300);
   assert.equal(said(w), 'This step didn\'t work: the walkthrough couldn\'t find biennium switch.');
   assert.ok(card(w).hasAttribute('data-look-failed'));
   assert.equal(card(w).style.getPropertyValue('--look-dock-edge'), 'var(--color-error,#dc2626)', 'the edge in daisyUI\'s error colour');
   assert.match(card(w).style.background, /--color-error/, 'and a tint of it behind');
-  assert.equal(card(w).querySelector('[data-look-anchor]').textContent, 'biennium-switch', 'the raw anchor, for the session');
-  const report = card(w).querySelector('[data-report]');
-  assert.equal(report.textContent, 'Report', 'a labelled button, not an icon alone');
-  assert.equal(report.parentElement.firstElementChild, report, 'Report leads the actions');
-  assert.ok(card(w).querySelector('[data-again]'), 'Look again stays, after it');
-  assert.equal(next(w), 'Tap Report to see what went wrong.');
+  assert.ok(area(w), 'the details, with nothing pressed');
+  assert.equal(card(w).querySelectorAll('[data-look-anchor]').length, 1, 'the anchor once');
+  assert.equal(card(w).querySelector('[data-report]'), null, 'no Report button');
+  assert.doesNotMatch(card(w).textContent, /Tap Report/);
+  assert.ok(card(w).querySelector('[data-again]'), 'Look again stays');
 });
 
 test('a found anchor clears the searching state and lands', async () => {
@@ -97,44 +68,78 @@ test('a message with no colon names the anchor instead', async () => {
   assert.equal(said(w), 'This step didn\'t work: the walkthrough couldn\'t find “Export all”.');
 });
 
-const area = (w) => card(w)?.querySelector('[data-look-report]');
-
-test('Report shows the report, with Copy and the session it came from, and acts on neither', async () => {
+test('a failure shows its details at once, and Copy takes the whole report', async () => {
   const { w, seen } = realm();
   w.Look.start([{ at: 'a', say: 'unused' }, step], { wait: 30, search: 0, look: '261210-ai1n67', source: source(AGENT), from: 1 });
   await wait(120);
-  assert.equal(next(w), 'Tap Report to see what went wrong.');
-  assert.equal(area(w), null, 'hidden until asked for');
-  card(w).querySelector('[data-report]').click();
+  assert.deepEqual(shown(w), { Walkthrough: '261210-ai1n67', Anchor: 'biennium-switch', Says: step.say, Page: 'https://localhost/app/?app=budget-drs' });
+  assert.match(card(w).querySelector('[data-list]').textContent, /^2 of 2$/, 'the step, in the row above');
   assert.deepEqual(seen.opened, [], 'no window opened');
   assert.equal(seen.copied, null, 'nothing copied');
-  assert.equal(card(w).querySelector('[data-report]').getAttribute('aria-expanded'), 'true');
-  assert.equal(next(w), undefined, 'no sentence about copying, nor the prompt it answered');
-  const lines = area(w).querySelector('pre').textContent.split('\n');
-  assert.equal(lines[0], 'A walkthrough step failed and needs fixing: the walkthrough could not show its target.');
-  const field = (k) => (lines.find(l => l.startsWith(k + ': ')) || '').slice(k.length + 2);
-  assert.equal(field('Walkthrough'), 'look=261210-ai1n67');
-  assert.equal(field('Step'), '2 of 2');
-  assert.equal(field('Anchor'), 'biennium-switch');
-  assert.equal(field('Says'), step.say);
-  assert.equal(field('Result'), 'not found');
-  assert.equal(field('Address'), 'https://localhost/app/?app=budget-drs');
-  assert.equal(field('Step\'s page'), 'none named (the page the walkthrough runs on)');
-  assert.equal(field('Searched'), 'the top window');
-  assert.match(field('Waited'), /^[\d.]+ s before the miss, then [\d.]+ s more$/);
-  assert.match(field('Screen'), /^\d+ x \d+ px; .+/);
-  assert.equal(field('Session that made it'), 'https://claude.ai/code/' + AGENT);
   const go = area(w).querySelector('a[data-look-session]');
   assert.equal(go.href, 'https://claude.ai/code/' + AGENT);
   assert.equal(go.target, '_blank');
   assert.equal(go.textContent, '', 'the mark alone, no label');
   area(w).querySelector('[data-copy]').click();
   await wait(20);
-  assert.equal(seen.copied, area(w).querySelector('pre').textContent, 'Copy copies what is shown');
   assert.ok(area(w).querySelector('[data-copy] .ph-check'), 'a check, briefly');
-  card(w).querySelector('[data-report]').click();
-  assert.equal(area(w), null, 'a second tap hides it');
-  assert.equal(next(w), 'Tap Report to see what went wrong.', 'and the prompt returns');
+  const lines = seen.copied.split('\n');
+  assert.equal(lines[0], 'A walkthrough step failed and needs fixing: the walkthrough could not show its target.');
+  const field = (k) => (lines.find(l => l.startsWith(k + ': ')) || '').slice(k.length + 2);
+  assert.equal(field('Why'), 'the walkthrough couldn\'t find biennium switch.');
+  assert.equal(field('Walkthrough'), 'look=261210-ai1n67');
+  assert.equal(field('Step'), '2 of 2');
+  assert.equal(field('Anchor'), 'biennium-switch');
+  assert.equal(field('Says'), step.say);
+  assert.equal(field('Result'), 'not found');
+  assert.match(field('Address'), /^https:\/\/localhost\/app\/\?app=budget-drs/);
+  assert.equal(field('Branch it was made on'), 'none named');
+  assert.equal(field('Step\'s page'), 'none named (the page the walkthrough runs on)');
+  assert.equal(field('Searched'), 'the top window');
+  assert.match(field('Waited'), /^[\d.]+ s before the miss, then [\d.]+ s more$/);
+  assert.match(field('Screen'), /^\d+ x \d+ px; .+/);
+  assert.equal(field('Session that made it'), 'https://claude.ai/code/' + AGENT);
+});
+
+const onBranch = { ...source(AGENT), repo: 'mehrlander/web-tools', branch: 'claude/draft' };
+const missOn = async (at, src = onBranch, body) => {
+  const { w, seen } = realm(body, { at });
+  w.Look.start([{ at: 'a', say: 'unused' }, step], { wait: 30, search: 0, look: '261210-ai1n67', source: src, from: 1 });
+  await wait(120);
+  return { w, seen, open: card(w).querySelector('[data-look-branch]') };
+};
+
+test('a walkthrough made on a branch the page is not running says so and opens it there', async () => {
+  const { w, seen, open } = await missOn('https://localhost/app/?view=map');
+  assert.equal(said(w), 'This step didn\'t work: the walkthrough couldn\'t find biennium switch; it was made on the branch claude/draft, and this page is running main.');
+  const u = new URL(open.href);
+  assert.equal(u.searchParams.get('use'), 'claude/draft');
+  assert.equal(u.searchParams.get('view'), 'map');
+  assert.equal(u.hash, '#look=261210-ai1n67&stop=2', 'the same walkthrough, at the same step');
+  area(w).querySelector('[data-copy]').click();
+  await wait(20);
+  assert.match(seen.copied, /^Why: .*made on the branch claude\/draft, and this page is running main\.$/m);
+  assert.match(seen.copied, /^Branch it was made on: claude\/draft$/m);
+});
+
+test('a hidden target on another branch is still called hidden', async () => {
+  const { w, open } = await missOn('https://localhost/app/', onBranch, '<p data-at="biennium-switch" hidden>x</p>');
+  assert.match(said(w), /found biennium switch, but it is hidden; it was made on the branch claude\/draft/);
+  assert.ok(open);
+});
+
+test('no branch is blamed where the page runs it, may run it, or cannot be pinned to it', async () => {
+  for (const [why, at, src] of [
+    ['pinned to it', 'https://localhost/app/?use=claude/draft', onBranch],
+    ['pinned to a commit', 'https://localhost/app/?use=0a1b2c3d4e', onBranch],
+    ['another repository', 'https://localhost/app/', { ...onBranch, repo: 'mehrlander/home' }],
+    ['a tossed page', 'https://localhost/pages/toss-render.html?top', onBranch],
+  ]) {
+    const { w, open } = await missOn(at, src);
+    assert.equal(said(w), 'This step didn\'t work: the walkthrough couldn\'t find biennium switch.', why);
+    assert.equal(open, null, why);
+    w.Look.stop();
+  }
 });
 
 test('the Claude mark is claude-mark.js\'s where the page has it', async () => {
@@ -142,7 +147,6 @@ test('the Claude mark is claude-mark.js\'s where the page has it', async () => {
   w.claudeMark = { el: () => { const s = w.document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.dataset.mark = 'claude'; return s; } };
   w.Look.start([step], { wait: 30, search: 0, source: source(AGENT) });
   await wait(120);
-  card(w).querySelector('[data-report]').click();
   assert.ok(area(w).querySelector('a[data-look-session] svg[data-mark="claude"]'));
 });
 
@@ -150,9 +154,11 @@ test('with no session known, the report has Copy and no link', async () => {
   const { w, seen } = realm();
   w.Look.start([step], { wait: 30, search: 0 });
   await wait(120);
-  card(w).querySelector('[data-report]').click();
   assert.deepEqual(seen.opened, []);
-  const text = area(w).querySelector('pre').textContent;
+  assert.equal(shown(w).Walkthrough, 'carried in the link');
+  area(w).querySelector('[data-copy]').click();
+  await wait(20);
+  const text = seen.copied;
   assert.match(text, /^Walkthrough: steps carried in the link$/m);
   assert.match(text, /^Session that made it: unknown$/m);
   assert.ok(area(w).querySelector('[data-copy]'));
@@ -163,19 +169,20 @@ test('a refused copy leaves the report selected', async () => {
   const { w } = realm('<main></main>', { refuse: true });
   w.Look.start([step], { wait: 30, search: 0, source: source(AGENT) });
   await wait(120);
-  card(w).querySelector('[data-report]').click();
   area(w).querySelector('[data-copy]').click();
   await wait(20);
   const sel = w.getSelection();
   assert.equal(sel.toString(), area(w).querySelector('pre').textContent, 'selected whole, for a copy by hand');
+  assert.match(sel.toString(), /^Session that made it: /m, 'the full report, not the details alone');
   assert.ok(area(w).querySelector('[data-copy] .ph-copy'), 'no check');
 });
 
 test('the report names the frames it searched', async () => {
-  const { w } = realm('<iframe id="view"></iframe>');
+  const { w, seen } = realm('<iframe id="view"></iframe>');
   equip(w.document.getElementById('view').contentWindow);
   w.Look.start([step], { wait: 30, search: 0 });
   await wait(120);
-  card(w).querySelector('[data-report]').click();
-  assert.match(area(w).querySelector('pre').textContent, /^Searched: the top window; frame 1 \(about:blank\)$/m);
+  area(w).querySelector('[data-copy]').click();
+  await wait(20);
+  assert.match(seen.copied, /^Searched: the top window; frame 1 \(about:blank\)$/m);
 });

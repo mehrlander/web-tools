@@ -6,46 +6,25 @@
 //                       things: checked N, checking…, or check failed. It read
 //                       the file's own stamp until 2026-10-05, as "as of", and
 //                       a write time keeps aging over a store nobody changed.
-//   THE CONFIRM         A check whose crawl handed back no document names
-//                       main's blob sha instead. The pane re-reads only when
-//                       that sha is not the copy it shows, and never lets a
-//                       lagging read put an older copy back.
+//   THE COPY            Each cache is the page's one copy (kits/state-files.js),
+//                       drawn by a pane from the first time it needs it on, and
+//                       again when another comes, whichever read brought it.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
-let FILES = {};
-let GETS = [];
-
-class FakeGH {
-  // The views call the static GH.ago (gh-fetch.js); it answers with this
-  // fake's own formatter below.
-  static ago(d) { return FakeGH.prototype.ago.call(null, d); }
-  static FRESH = { cache: 'no-store' };
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago(d) {
-    const s = (Date.now() - new Date(d)) / 1000;
-    for (const [unit, v] of Object.entries({ d: 86400, h: 3600, m: 60 }))
-      if (s >= v) return `${Math.floor(s / v)}${unit} ago`;
-    return 'just now';
-  }
-  async repos() { return []; }
-  async get(name, opts) {
-    GETS.push({ name, fresh: opts?.cache === 'no-store' });
-    const f = this.repo === REGISTRY && FILES[name];
-    if (f) return { text: JSON.stringify(f.doc), sha: f.sha };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req() { return {}; }
-}
+const [SESSIONS, CONFIGS] = ['sessions', 'configs'].map((k) => 'state/' + k + '.json');
+const gh = fakeGH({ files: {}, answers: { '/user/repos': [], 'contents/state/session-topics.json': 404, 'contents/notes/**': 404, '/repos/*/*': {} } });
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.gh = { load: async () => {} };
 const shell = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
@@ -60,14 +39,16 @@ const shell = {
 window.__app = shell;
 
 const Alpine = await startAlpine(window, [
-  'lib/alpine-bundle.js',
-  'lib/kits/last-write.js',
+  'lib/alpine-bundle.js', ...STATE_FILES,
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/branch-status.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
-const reg = () => new FakeGH({ repo: REGISTRY });
+await openEstateParts(data);
+// The files of the registry's that a step read, by path or by sha, and a folder it listed.
+const asked = () => gh.requests.splice(0).map((r) => r.path.replace(/(blobs\/).+/, '$1')).filter((p) => /state|blobs/.test(p) && !/topics/.test(p));
+const land = async (key, doc, opts) => { gh.files['state/' + key + '.json'] = doc; await data.readCache(key, opts); };
 const MIN = 60 * 1000;
 const set = (key, v) => { shell.cacheCheck = { ...shell.cacheCheck, [key]: { at: 0, tried: 0, failed: '', ...v } }; };
 const idle = () => { shell.crawlChecking = { configs: false, activity: false, sessions: false };
@@ -114,74 +95,61 @@ test('a pill over two caches reports the older confirmation', () => {
 });
 
 test('the pills carry no native title, only a title-tip', async () => {
-  const src = await import('node:fs').then(fs => fs.readFileSync(new URL('../../lib/alpineComponents/estate.js', import.meta.url), 'utf8'));
-  const pill = src.slice(src.indexOf('const agePill = '), src.indexOf('</button>`;', src.indexOf('const agePill = ')));
-  assert.doesNotMatch(pill, /:title=|\stitle=/);
-  assert.match(pill, /:data-title-tip=/);
+  const pills = await until(() => {
+    const all = [...window.document.querySelectorAll('#es button')].filter((b) => /^checked|^check|^not/.test(b.textContent.trim()));
+    return all.length && all;
+  }, 'a drawn pill');
+  for (const b of pills) {
+    assert.equal(b.hasAttribute('title'), false);
+    assert.match(b.getAttribute('data-title-tip'), /^Sessions and branches: \S/);
+  }
 });
 
-// ── The confirm ─────────────────────────────────────────────────────────────
+// ── The copy ────────────────────────────────────────────────────────────────
 
-test('main still holding the copy on screen costs no read', async () => {
-  FILES = { 'state/sessions.json': { doc: { generatedAt: '2026-10-05T10:00:00Z', rows: [] }, sha: 's1' } };
-  await data.loadSessions(reg());
-  assert.equal(data.cacheSha_.sessions, 's1');
-  // The topics read loadSessions starts beside it asks for the rollup's sha
-  // before its body, so its body read can land a tick later; let it settle.
-  await new Promise(r => setTimeout(r, 0));
-  GETS = [];
-  await data.confirmCache({ key: 'sessions', sha: 's1' });
-  assert.deepEqual(GETS, []);
-});
-
-test('main holding another copy re-reads it fresh, and records its sha', async () => {
-  FILES = { 'state/sessions.json': { doc: { generatedAt: '2026-10-05T10:00:00Z', rows: [] }, sha: 's1' } };
-  await data.loadSessions(reg());
-  FILES = { 'state/sessions.json': { doc: { generatedAt: '2026-10-05T17:07:50Z', rows: [] }, sha: 's2' } };
-  GETS = [];
-  await data.confirmCache({ key: 'sessions', sha: 's2' });
-  assert.deepEqual(GETS.filter(g => g.name === 'state/sessions.json'), [{ name: 'state/sessions.json', fresh: true }]);
-  assert.equal(data.sessionsGeneratedAt, '2026-10-05T17:07:50Z');
-  assert.equal(data.cacheSha_.sessions, 's2');
-});
-
-test('a document handed over by a crawl carries its sha, so the next confirm can match it', async () => {
-  await data.reloadSessions({ generatedAt: '2026-10-05T17:30:00Z', rows: [] }, 's3');
-  assert.equal(data.cacheSha_.sessions, 's3');
-  GETS = [];
-  await data.confirmCache({ key: 'sessions', sha: 's3' });
-  assert.deepEqual(GETS, []);
-});
-
-// A check over a quiet store hands back main's copy, restamped. Taking it
-// would rebuild the whole Sessions tree every five minutes over identical rows.
-test('a handed document with the sha already on screen is not taken again', async () => {
-  await data.reloadSessions({ generatedAt: '2026-10-05T17:30:00Z', rows: [] }, 's4');
+test('a copy the page has just read is drawn without asking, and one confirmed unmoved is not drawn again', async () => {
+  await land('sessions', { rows: [{ id: 'one' }] });
+  assert.equal(data.sessionRows_[0].id, 'one');
+  assert.ok(asked().length);
   const rows = data.sessionRows_;
-  await data.reloadSessions({ generatedAt: '2026-10-05T17:35:00Z', rows: [] }, 's4');
-  assert.equal(data.sessionRows_, rows, 'the same rows object: nothing re-rendered');
-  assert.equal(data.sessionsGeneratedAt, '2026-10-05T17:30:00Z');
+  await data.readCache('sessions');
+  assert.deepEqual(asked(), []);
+  const drawn = data.sessionRows_;
+  await window.StateFiles.read(data.regGH(), 'state/sessions.json', { fresh: true });
+  assert.deepEqual(asked(), ['git/trees/main:state']);
+  assert.equal(data.sessionRows_, drawn, 'the same rows: nothing drawn again');
+  assert.notEqual(rows, null);
 });
 
-test('a pane this view has not loaded is not read on its account', async () => {
-  data._loaded = { ...data._loaded, activity: false };
-  GETS = [];
-  await data.confirmCache({ key: 'activity', sha: 'a7' });
-  assert.deepEqual(GETS, []);
+test('another copy is drawn, whichever reader of the page brought it', async () => {
+  gh.files[SESSIONS] = { rows: [{ id: 'later' }] };
+  await window.StateFiles.read(data.regGH(), 'state/sessions.json', { fresh: true });
+  assert.equal(data.sessionRows_[0].id, 'later');
 });
 
-// The contents API is read-after-write eventual: seconds after this page's own
-// commit, a read can still be served the copy that commit replaced. A confirm
-// that re-read through that lag must not put the older copy back.
-test('a lagging read does not replace what this page itself just wrote', async () => {
-  const path = 'state/sessions.json';
-  const mine = { generatedAt: '2026-10-05T17:40:00Z', rows: [] };
-  window.LastWrite.note(REGISTRY, path, mine, 's5');
-  FILES = { [path]: { doc: { generatedAt: '2026-10-05T17:07:50Z', rows: [] }, sha: 's2' } };
-  data.cacheSha_ = { ...data.cacheSha_, sessions: 'x' };
-  data._loaded = { ...data._loaded, sessions: true };
-  await data.confirmCache({ key: 'sessions', sha: 's2' });
-  assert.equal(data.sessionsGeneratedAt, '2026-10-05T17:40:00Z');
-  assert.equal(data.cacheSha_.sessions, 's5');
-  window.LastWrite.forget(REGISTRY, path);
+// The cards are the config cache's alone, so another copy of it leaves the
+// megabytes of the other two on screen.
+test('another copy of the config cache draws the cards again and nothing else', async () => {
+  const configs = (names) => ({ repos: Object.fromEntries(names.map((n) => [n, { config: { estate: true } }])) });
+  gh.files[CONFIGS] = configs(['me/a']);
+  await data.load();
+  assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a']);
+  const rows = data.sessionRows_;
+  asked(); gh.files[CONFIGS] = configs(['me/a', 'me/b']);
+  await window.StateFiles.read(data.regGH(), 'state/configs.json', { fresh: true });
+  assert.deepEqual(asked(), ['git/trees/main:state', 'git/blobs/']);
+  assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a', 'me/b']);
+  assert.equal(data.sessionRows_, rows);
+});
+
+// Seconds after this page's own commit GitHub can still answer with the copy that
+// commit replaced (kits/last-write.js).
+test('an answer that lags does not replace what this page itself just wrote', async () => {
+  await land('sessions', { rows: [{ id: 'before' }] }, { fresh: true });
+  const lagging = await data.regGH().req('git/trees/main:state', window.GH.FRESH), was = await data.regGH().get(SESSIONS, window.GH.FRESH);
+  await data.regGH().save(SESSIONS, { rows: [{ id: 'mine' }] }, 'a crawl', { sha: was.sha, strict: true });
+  gh.answers['git/trees/*'] = lagging;
+  await window.StateFiles.read(data.regGH(), 'state/sessions.json', { fresh: true });
+  assert.equal(data.sessionRows_[0].id, 'mine');
+  delete gh.answers['git/trees/*'];
 });

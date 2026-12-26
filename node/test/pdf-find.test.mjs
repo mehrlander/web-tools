@@ -5,7 +5,7 @@
 // space, no pdf.js and no DOM. Hand-built items keep a failure unambiguous
 // between the extractor and the search. The pdf.js-lazy path (lookAt().find)
 // and the flow's highlight drawing need a browser and are covered by
-// node/test/viewer-pdf.mjs.
+// node/test/viewer-find.mjs.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,7 +34,7 @@ const item = (str, x1, base, w, opts = {}) => {
 };
 
 test('a line rectangle is as tall as its tallest item', () => {
-  const r = pdf.find.search([item('ab', 0, 680, 20, { h: 20 }), item('cd', 20, 680, 20)], 'ab cd');
+  const r = pdf.find.search([item('ab', 0, 680, 20), item('cd', 20, 680, 20, { h: 20 })], 'ab cd');
   assert.equal(r.hits[0].rects.length, 1);
   assert.equal(r.hits[0].rects[0].h, 20, 'a line rectangle is as tall as its tallest item');
 });
@@ -79,9 +79,9 @@ test('a hyphen at a line end joins rather than spaces', () => {
 
 test('every occurrence is returned, ordinaled in reading order', () => {
   const items = [
+    item('cost', 100, 700, 30, { page: 2 }),
     item('cost', 100, 680, 30, { page: 1 }),
     item('the cost of cost', 100, 660, 110, { page: 1 }),
-    item('cost', 100, 700, 30, { page: 2 }),
   ];
   const r = pdf.find.search(items, 'cost');
   assert.equal(r.count, 4);
@@ -124,7 +124,18 @@ test('normalizeQuery folds, collapses, and trims', () => {
 
 test('the limit caps a runaway query rather than returning everything', () => {
   const items = Array.from({ length: 50 }, (_, i) => item('a a a', 0, 700 - i, 20, { page: 1 }));
-  assert.equal(pdf.find.search(items, 'a', { limit: 10 }).count, 10);
+  const r = pdf.find.search(items, 'a', { limit: 10 });
+  assert.deepEqual([r.count, r.capped], [10, true]);
+  assert.equal(pdf.find.search(items, 'a').capped, undefined, 'all 150 fit under the usual limit');
+});
+
+test('letters outside the basic plane do not push the marks after them along', () => {
+  const at = (chars, x) => ({ str: chars.join(''), page: 1, x1: x, x2: x + chars.length * 10, base: 700, y1: 700, y2: 708, w: chars.length * 10, h: 8,
+    glyphs: chars.map((char, i) => ({ char, x1: x + i * 10, x2: x + i * 10 + 10 })) });
+  const one = pdf.find.search([at(['\u{1D400}', '\u{1D401}', ' ', 'a', 'b', 'c'], 0)], 'abc').hits[0].rects[0];
+  assert.deepEqual([one.x, one.w], [30, 30]);
+  const two = pdf.find.search([at(Array(4).fill('\u{1D400}'), 0), at(['w', 'o', 'r', 'd'], 100)], 'word');
+  assert.deepEqual([two.count, two.hits[0].rects[0].x], [1, 100]);
 });
 
 test('search returns plain structure the way the pure layers do', () => {

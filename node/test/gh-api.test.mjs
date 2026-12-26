@@ -1,7 +1,8 @@
-// gh-api.test.mjs — unit tests for GH.recentFiles(): the batched-parallel
-// walk that feeds the app's sidebar Recent panel. gh-api.js is a plain ES
-// module whose window-only paths (console capture, jsDelivr bootstrap) are
-// guarded, so Node imports it directly; req() is stubbed with canned data.
+// The GitHub client, lib/gh-api.js: recentFiles, and the walk that feeds the
+// app's Recent panel; req and its retries, its minute memo and its ETags; file
+// and blob reads; and what a read that failed is called. gh-api.js is a plain
+// ES module whose window-only paths are guarded, so Node imports it directly.
+// No case reaches the network: req or fetch is replaced.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -61,10 +62,52 @@ test('stops fetching once n paths are found', async () => {
   assert.ok(calls.details.length <= 6, `expected one batch of detail calls, saw ${calls.details.length}`);
 });
 
-test('a failed detail fetch is skipped, not fatal', async () => {
+test('a failed detail fetch is skipped, and noted', async () => {
   const { gh } = makeGh([['a'], ['b'], ['c']], { fail: [1] });
-  const out = await gh.recentFiles(3);
+  const [out, notes] = await noting(() => gh.recentFiles(3));
   assert.deepEqual(out.map(f => f.path), ['a', 'c']);
+  assert.deepEqual(notes, [['detail 1 failed', 'gh-api.js', 'The commit s1 is left out']]);
+});
+
+test('a file name with # or ? or a space is asked for whole, and a plain one as it stands', async () => {
+  const asked = [];
+  await withFetch(async (url) => { asked.push(String(url)); return ok({ content: 'aGk=', sha: 's', size: 2 }); }, async () => {
+    const gh = new GH({ repo: 'o/r', ref: 'claude/x' });
+    await gh.get('notes/C# tips?.md');
+    await gh.rawText('notes/C# tips?.md');
+    await gh.get('docs/a.b-c_d.md');
+    asked.push(gh.rawUrl('notes/C# tips?.md'), gh.rawUrl('docs/a.md'));
+  });
+  const at = 'notes/C%23%20tips%3F.md', base = 'https://api.github.com/repos/o/r/contents/';
+  assert.deepEqual(asked.filter((u) => !u.includes('media=raw')), [base + at + '?ref=claude%2Fx', base + 'docs/a.b-c_d.md?ref=claude%2Fx',
+    'https://raw.githubusercontent.com/o/r/claude/x/' + at, 'https://raw.githubusercontent.com/o/r/claude/x/docs/a.md']);
+  assert.ok(asked.includes(base + at + '?ref=claude%2Fx&media=raw'));
+});
+
+test('a file GitHub gives no bytes for is refused, and an empty one costs one read', async () => {
+  const gh = new GH({ repo: 'o/r' });
+  let asked = 0, file = { content: '', sha: 's', size: 200_000_000 };
+  await withFetch(async (url) => { asked++; return ok(/blobs/.test(url) ? { content: '', encoding: 'none' } : file); }, async () => {
+    await assert.rejects(() => gh.get('huge.bin'), /too large to read through the API \(\d+ bytes\)/);
+    file = { content: '', sha: 'e', size: 0 }; asked = 0;
+    assert.equal((await gh.get('empty.txt')).text, '');
+    assert.equal(asked, 1);
+  });
+});
+
+test('a refusal carries which field GitHub refused', async () => {
+  const no = { ok: false, status: 422, headers: { get: () => null }, json: async () => ({ message: 'Validation Failed', errors: [{ field: 'base', code: 'invalid' }] }) };
+  await withFetch(async () => no, () => assert.rejects(() => new GH({ repo: 'o/r' }).req('pulls', { method: 'POST' }),
+    (e) => e.detail === 'Validation Failed: base invalid' && e.message.includes(e.detail)));
+});
+
+test('a tree GitHub cut short says so on the list', async () => {
+  const tree = [{ type: 'blob', path: 'a', size: 1 }, { type: 'tree', path: 'd' }];
+  for (const truncated of [true, false]) {
+    const files = await withFetch(async () => ok({ tree, truncated }), () => GH.flatTree('o/r', 'main'));
+    assert.deepEqual([...files], [{ path: 'a', size: 1 }]);
+    assert.equal(files.truncated, truncated);
+  }
 });
 
 test('returns fewer than n when commits run out', async () => {
@@ -479,17 +522,14 @@ test('a read pinned to a commit sha keeps no ETag; a status, PR, or branch-compa
   GH.memoClear();
 });
 
-test('writes invalidate only the written repo memo and written URL validator while keeping other ETags intact', async () => {
-  const { default: GH } = await import('../../lib/gh-api.js');
+test('a write forgets the written repository\'s reads, and the next read of the file asks GitHub with its ETag', async () => {
   GH.memoClear();
-  const savedFetch = globalThis.fetch;
   const calls = [];
-  globalThis.fetch = async (url, init = {}) => {
+  await withFetch(async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method || 'GET', inm: init.headers?.['If-None-Match'] || null });
     if (init.method === 'PUT') return new Response('{}', { status: 200 });
     return new Response(JSON.stringify({ url }), { status: 200, headers: { ETag: '"e-' + calls.length + '"' } });
-  };
-  try {
+  }, async () => {
     const a = new GH({ token: 'tok-1', repo: 'o/r1' });
     const b = new GH({ token: 'tok-1', repo: 'o/r2' });
     await a.req('contents/one.json?ref=main');
@@ -497,30 +537,45 @@ test('writes invalidate only the written repo memo and written URL validator whi
     assert.equal(GH._etags.size, 2);
 
     await a.req('contents/one.json?ref=main', { method: 'PUT', body: '{}' });
-    assert.equal([...GH._etags.keys()].some((k) => k.includes('/repos/o/r2/')), true, 'other repo ETag survives write');
-    assert.equal([...GH._etags.keys()].some((k) => k.includes('/repos/o/r1/contents/one.json')), false, 'written path ETag dropped');
     assert.equal([...GH._memo.keys()].some((k) => k.includes('/repos/o/r2/')), true, 'other repo memo survives write');
     assert.equal([...GH._memo.keys()].some((k) => k.includes('/repos/o/r1/')), false, 'written repo memo invalidated');
 
     await b.req('contents/two.json?ref=main', GH.FRESH);
     assert.equal(calls.at(-1).inm, '"e-2"', 'preserved ETag is sent as If-None-Match on subsequent fresh read');
-  } finally {
-    globalThis.fetch = savedFetch;
-    GH.memoClear();
-  }
+    // Without an ETag the browser answers this one from its own cache, old text and all.
+    await a.req('contents/one.json?ref=main');
+    assert.equal(calls.at(-1).inm, '"e-1"', 'and on the first plain read of the file just written');
+  });
+  GH.memoClear();
+});
+
+test('a read made while a write is on its way is not kept past the write', async () => {
+  GH.memoClear();
+  let text = 'old', land;
+  await withFetch(async (_url, init = {}) => {
+    if (init.method !== 'PUT') return ok({ text });
+    await new Promise((r) => { land = r; });
+    text = 'new';
+    return ok({});
+  }, async () => {
+    const gh = new GH({ repo: 'o/r' });
+    const put = gh.req('contents/a.md', { method: 'PUT', body: '{}' });
+    assert.equal((await gh.req('contents/a.md')).text, 'old');
+    land();
+    await put;
+    assert.equal((await gh.req('contents/a.md')).text, 'new');
+  });
+  GH.memoClear();
 });
 
 test('concurrent GH.FRESH calls with matching identity share one network request', async () => {
-  const { default: GH } = await import('../../lib/gh-api.js');
   GH.memoClear();
-  const savedFetch = globalThis.fetch;
   let hits = 0;
-  globalThis.fetch = async () => {
+  await withFetch(async () => {
     const n = ++hits;
     await new Promise((r) => setTimeout(r, 15));
     return new Response(JSON.stringify({ hits: n }), { status: 200 });
-  };
-  try {
+  }, async () => {
     const ghA = new GH({ token: 'tok-1', repo: 'o/r' });
     const ghB = new GH({ token: 'tok-2', repo: 'o/r' });
     const [r1, r2, r3] = await Promise.all([
@@ -534,17 +589,17 @@ test('concurrent GH.FRESH calls with matching identity share one network request
 
     await ghA.req('contents/a.json', GH.FRESH);
     assert.equal(hits, 3, 'a subsequent FRESH read after completion hits the network again');
-  } finally {
-    globalThis.fetch = savedFetch;
-    GH.memoClear();
-  }
+  });
+  GH.memoClear();
 });
 
 // A re-read window (GH.freshFor): every read in it is a FRESH one, past the
 // shared minute memo and with no-store, unless the caller named a cache of
 // its own; after it, reads share the memo again. The Map's declared re-read
 // opens one (inquiry refresh-shortcut-k8qopw).
-test('GH.freshFor makes the reads inside its window fresh, and only those', async () => {
+test('GH.freshFor makes the reads inside its window fresh, and only those', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  t.after(() => { GH._freshUntil = 0; });
   GH._memo.clear();
   const gh = new GH({ repo: 'o/fresh' });
   const caches = [];
@@ -555,10 +610,67 @@ test('GH.freshFor makes the reads inside its window fresh, and only those', asyn
     GH.freshFor(1000);
     await gh.req('contents/a.json');
     await gh.req('contents/a.json', { cache: 'reload' });
-    GH._freshUntil = 0;
+    t.mock.timers.tick(1001);
     await gh.req('contents/a.json');
   });
   assert.deepEqual(caches, ['', 'no-store', 'reload'], 'fresh inside the window, the caller\'s own option kept, and the memo after it');
+});
+
+// Found, absent or unread: what the shared reads make of each answer.
+const refused = (status, message = 'no answer') => Object.assign(new Error(message), { status });
+const answer = (e) => Promise.reject(e);
+const noting = async (run) => {
+  const notes = [];
+  globalThis.window = { __note: (e, about) => notes.push([e.message, about.where, about.why]) };
+  try { return [await run(), notes]; } finally { delete globalThis.window; }
+};
+test('found gives what was read, null or the stand-in on a 404, and throws every other failure', async () => {
+  assert.equal(await GH.found(Promise.resolve('text')), 'text');
+  assert.equal(await GH.found(answer(refused(404))), null);
+  assert.deepEqual(await GH.found(answer(refused(404)), []), []);
+  for (const e of [refused(0), refused(403), new SyntaxError('Unexpected end of JSON input')])
+    await assert.rejects(GH.found(answer(e), []), (got) => got === e);
+});
+test('readEach keeps going, in order, and names and notes what did not read', async () => {
+  const at = { a: 'A', b: refused(403, 'limit'), c: refused(404), d: 'D', e: refused(0, 'dropped') };
+  const read = (id) => GH.found(at[id] instanceof Error ? answer(at[id]) : Promise.resolve(at[id]));
+  const [got, notes] = await noting(() => GH.readEach(Object.keys(at), read, { where: 'kits/x.js', what: 'letter' }));
+  assert.deepEqual(got, { got: ['A', 'D'], unread: [{ id: 'b', error: 'GitHub refused the read (403)' }, { id: 'e', error: 'GitHub did not answer' }] }, 'an absent one is neither');
+  assert.deepEqual(notes, [['limit', 'kits/x.js', 'The letter b is left out'], ['dropped', 'kits/x.js', 'The letter e is left out']]);
+  const [files, none] = await noting(() => GH.readEach([{ path: 'x/y.json' }], () => { throw new Error('its number is 3'); }, { id: (f) => f.path }));
+  assert.deepEqual(files, { got: [], unread: [{ id: 'x/y.json', error: 'its number is 3' }] }, 'a read that throws at once is caught too');
+  assert.deepEqual(none, [], 'a caller that gives no `where` notes nothing');
+});
+test('leftOut says what is missing, and atLeast that a count is not the whole', () => {
+  const un = (...ids) => ids.map((id) => ({ id, error: '403' }));
+  assert.equal(GH.leftOut([], 'record'), null);
+  assert.equal(GH.leftOut(undefined, 'record'), null);
+  assert.deepEqual(GH.leftOut(un('docs/a.md'), 'record'), { text: '1 record could not be read: a.md', tip: 'docs/a.md: 403' });
+  assert.equal(GH.leftOut(un('a', 'b', 'c', 'd', 'e'), 'record').text, '5 records could not be read: a, b, c and 2 more');
+  assert.equal(GH.leftOut(un('a', 'b')).text, 'Could not be read: a, b');
+  assert.deepEqual([[3], [3, []], [3, un('a')], [0, un('a')], [0, []]].map((x) => GH.atLeast(...x)), [3, 3, '3+', '?', 0]);
+});
+test('once shares one read, forgets a failed one, and keeps an incomplete one a minute', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  const map = new Map();
+  let asked = 0, give = () => 'v';
+  const get = (o) => GH.once(map, 'k', async () => { asked++; return give(); }, o);
+  give = () => { throw refused(0); };
+  await assert.rejects(Promise.all([get(), get()]));
+  assert.equal(asked, 1, 'both waited for one read');
+  give = () => ({ unread: [{ id: 'a' }] });
+  await get(); await get();
+  assert.equal(asked, 2, 'the failure was not kept');
+  t.mock.timers.tick(61_000);
+  give = () => 'whole';
+  assert.equal(await get(), 'whole');
+  t.mock.timers.tick(1e9);
+  assert.equal(await get(), 'whole');
+  assert.equal(asked, 3, 'kept for the visit');
+  await get({ fresh: true }); await get({ ttl: 5 });
+  assert.equal(asked, 4);
+  const short = new Map(), read = () => GH.once(short, 'k', async () => ++asked, { ttl: 5 });
+  assert.equal(await read(), 5); t.mock.timers.tick(6); assert.equal(await read(), 6);
 });
 
 test('a failed read is not remembered: asking again within the minute asks GitHub again', async () => {
@@ -581,4 +693,67 @@ test('a caller\'s own If-None-Match goes out alone, whatever its case', async ()
     for (let i = 0; i < 2; i++) await gh.req('pulls?state=open', { cache: 'no-store', headers: { 'if-none-match': '"mine"' } });
   });
   assert.deepEqual(seen, [[['if-none-match', '"mine"']], [['if-none-match', '"mine"']]], 'the kept validator is not added beside it');
+});
+
+test('a refusal says which limit it met: the hour, or too many requests at once', () => {
+  const no = (detail, rateRemaining) => Object.assign(new Error('GitHub Error 403: ' + detail), { status: 403, detail, rateRemaining });
+  assert.match(GH.why(no('API rate limit exceeded for user ID 1.', 0)), /hourly limit is used up/);
+  assert.match(GH.why(no('You have exceeded a secondary rate limit. Please wait a few minutes before you try again.', 3012)), /^too many requests at once/);
+  assert.equal(GH.why(no('Resource not accessible by integration', 3012)), 'GitHub refused the read (403)');
+});
+
+// ── A library file the API refuses ──────────────────────────────────────────
+
+// What load() asked, in order: 'api quiet', 'api', or the raw address.
+function refusing(statuses, raw) {
+  const gh = new GH({ repo: 'o/r', loadBase: 'lib/' }), asked = [], ran = [];
+  gh.req = async (path, opts = {}) => {
+    asked.push(opts.quiet ? 'api quiet' : 'api');
+    const s = statuses.shift();
+    if (s) throw Object.assign(new Error('GitHub Error ' + s), { status: s });
+    return { content: GH.toBase64('from the API'), size: 12, sha: 'x' };
+  };
+  gh.run = (path, text) => { ran.push([path, text]); };
+  const load = async (t) => {
+    t.mock.method(globalThis, 'fetch', async (url) => { asked.push(String(url)); return raw ? new Response(raw) : new Response('', { status: 429 }); });
+    await gh.load('kits/x.js');
+  };
+  return { asked, ran, load };
+}
+const RAW_X = 'https://raw.githubusercontent.com/o/r/main/lib/kits/x.js';
+
+test('a library file the API gives is one read', async (t) => {
+  const g = refusing([], 'from raw');
+  await g.load(t);
+  assert.deepEqual(g.asked, ['api quiet']);
+  assert.deepEqual(g.ran, [['kits/x.js', 'from the API']]);
+});
+
+for (const s of [403, 429]) test(`a library file the API refuses (${s}) is read from raw.githubusercontent, and nothing else is told`, async (t) => {
+  const g = refusing([s], 'from raw');
+  await g.load(t);
+  assert.deepEqual(g.asked, ['api quiet', RAW_X]);
+  assert.deepEqual(g.ran, [['kits/x.js', 'from raw']]);
+});
+
+test('where raw refuses too, the file is asked for once more as any read, and the error names it', async (t) => {
+  const g = refusing([403, 403], '');
+  await assert.rejects(g.load(t), (e) => e.loading === 'lib/kits/x.js' && /Failed to load script lib\/kits\/x\.js: GitHub Error 403/.test(e.message));
+  assert.deepEqual(g.asked, ['api quiet', RAW_X, 'api']);
+  assert.deepEqual(g.ran, []);
+});
+
+test('a refused token is not tried on raw, and the second read tells gh-auth.js', async (t) => {
+  const g = refusing([401, 401], 'from raw');
+  await assert.rejects(g.load(t), /GitHub Error 401/);
+  assert.deepEqual(g.asked, ['api quiet', 'api']);
+});
+
+test('a library file that is not there, or a dropped connection, is one read', async (t) => {
+  for (const s of [404, 500]) {
+    const g = refusing([s], 'from raw');
+    await assert.rejects(g.load(t), new RegExp('GitHub Error ' + s));
+    assert.deepEqual(g.asked, ['api quiet']);
+    t.mock.restoreAll();
+  }
 });

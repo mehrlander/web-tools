@@ -5,12 +5,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { loadKit, repoRoot } from './bootstrap.mjs';
+import { loadKit, runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { py } from './python.mjs';
 
-const { DocCopies: D } = loadKit('doc-copies');
+const window = loadKit('doc-copies');
+const { DocCopies: D } = window;
 const REPO = 'mehrlander/web-tools';
 const PATH = 'docs/CONVERSATION.md';
 
@@ -23,26 +24,17 @@ const rows = [
   { name: 'claude/untouched', status: 'same' },
   { name: 'claude/no-file', status: 'missing' },
 ];
-const call = (over) => ({ id: 'c1', kind: 'documentation', open: true, file: `${REPO}@claude/held-call:${PATH}`, ...over });
+const call = (over) => ({ id: 'c1', status: 'held', file: `${REPO}@claude/held-call:${PATH}`, ...over });
 
 // What the Python originals answer for the same paths: whether each is
 // documentation, with no checkout to read, and its folder's staging branch.
-function python(paths) {
-  const hooks = path.join(repoRoot, 'skills/hooks');
-  const r = spawnSync('python3', ['-B', '-c', `import importlib.util,json,sys
-def load(f):
-    s=importlib.util.spec_from_file_location(f.replace('-','_'),sys.argv[1]+'/'+f+'.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
-g,d=load('governing-docs'),load('doc-route')
-print(json.dumps([[bool(g.documentation('',p)),d.folder_branch(p)] for p in json.load(sys.stdin)]))`, hooks],
-  { cwd: tmpdir(), encoding: 'utf8', input: JSON.stringify(paths) });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout);
-}
+const python = (paths) => py('skills/hooks/doc-route.py', `g = load('skills/hooks/governing-docs.py')
+[[bool(g.documentation('', p)), m.folder_branch(p)] for p in args]`, { args: paths, cwd: tmpdir() });
 
 test('basis follows governing-docs.py on path alone', () => {
   const yes = ['docs/CONVERSATION.md', 'README.md', 'skills/x/SKILL.md', 'lib/kits/CLAUDE.md',
                '.claude/agents/critic.md', 'NOTES.md', 'skills/x/references/y.md'];
-  const no = ['lib/kits/doc-copies.js', 'tracker/tasks/a.md', 'chron/2026.md', 'chron/CLAUDE.md', 'x/dump/a.md', 'pages/a/notes.md'];
+  const no = ['lib/kits/doc-copies.js', 'tracker/tasks/a.md', 'chron/2026.md', 'chron/CLAUDE.md', 'x/dump/CLAUDE.md', 'tracker/tasks/SKILL.md', 'pages/a/notes.md'];
   for (const p of yes) assert.ok(D.basis(p), p);
   for (const p of no) assert.equal(D.basis(p), null, p);
   assert.deepEqual(python([...yes, ...no]).map(([doc]) => doc), [...yes.map(() => true), ...no.map(() => false)]);
@@ -61,14 +53,14 @@ test('folderBranch names the staging branch as doc-route.py does', () => {
   assert.deepEqual(python(Object.keys(want)).map(([, branch]) => branch), Object.values(want));
 });
 
-test('holders: an open documentation call, and the staging branch with an open PR', () => {
+test('holders: a held doc release, and the staging branch with an open PR', () => {
   const h = D.holders({ repo: REPO, path: PATH, calls: [call()], rows, openHeads: ['docs/docs', 'claude/abandoned-pr'] });
   assert.deepEqual(Object.keys(h).sort(), ['claude/held-call', 'docs/docs']);
-  assert.match(h['claude/held-call'], /user call c1/);
+  assert.match(h['claude/held-call'], /doc release c1/);
 });
 
-test('holders ignores calls that are not open, not documentation, or name another file', () => {
-  const calls = [call({ open: false }), call({ kind: 'pick' }), call({ file: `${REPO}@claude/held-call:docs/APP.md` }),
+test('holders ignores releases that have landed, or name another file', () => {
+  const calls = [call({ status: 'released' }), call({ file: `${REPO}@claude/held-call:docs/APP.md` }),
                  call({ file: `mehrlander/home@claude/held-call:${PATH}` })];
   assert.deepEqual(D.holders({ repo: REPO, path: PATH, calls, rows, openHeads: [] }), {});
 });
@@ -95,4 +87,45 @@ test('a path that is not documentation is left alone', () => {
   const ctx = { doc: D.basis('app/index.html'), holders: {}, defaultBranch: 'main' };
   assert.equal(ctx.doc, null);
   for (const r of rows) assert.equal(D.copyOf(r, ctx), '');
+});
+
+test('a hold with some of its edits decided still holds the file', () => {
+  const h = D.holders({ repo: REPO, path: PATH, calls: [call({ open: false, undecided: [2] })], rows, openHeads: [] });
+  assert.deepEqual(Object.keys(h), ['claude/held-call']);
+});
+
+// The reads behind it, through the page's client.
+const reading = async (o = {}) => {
+  const gh = fakeGH({ files: { 'skills/file-retrieval/sources.csv': 'name,glob\n"a, b",node/**/*.md\n', ...o.files }, answers: { pulls: [{ number: 1, head: { ref: 'docs/docs' } }], ...o.answers } });
+  const notes = [];
+  Object.assign(window, { GH: gh.GH, __note: (e) => notes.push(e.message), DocReleases: { list: async () => [call()], ...o.releases } });
+  runLib(window, 'lib/kits/csv.js');
+  const ask = (path = PATH, repo = o.repo || 'o/' + Math.random()) => D.read({ gh: new gh.GH({ repo }), repo, path, rows });
+  return { gh, notes, ask };
+};
+
+test('read answers with the holders and the repository\'s own documentation paths', async () => {
+  const { ask, notes } = await reading();
+  const got = await ask(PATH, REPO);
+  assert.deepEqual(Object.keys(got.holders).sort(), ['claude/held-call', 'docs/docs']);
+  assert.ok((await ask('node/README.md', REPO)).doc, 'a quoted comma does not shift the path');
+  assert.deepEqual(notes, []);
+});
+
+test('where a source did not read, no copy is called unsanctioned, and why is noted', async () => {
+  for (const o of [{ answers: { pulls: 500 } }, { releases: { list: async () => { throw new Error('502'); } } },
+                   { releases: { list: async () => Object.assign([call()], { unread: [{ id: 'c2', error: '502' }] }) } }]) {
+    const { ask, notes } = await reading(o);
+    const got = await ask();
+    assert.equal(got.doc, null);
+    assert.ok(rows.every((r) => D.copyOf(r, got) === ''));
+    assert.equal(notes.length, 1);
+  }
+});
+
+test('a repository whose document list failed once is asked again', async () => {
+  const files = { 'skills/file-retrieval/sources.csv': 503 }, { gh, ask } = await reading({ files });
+  assert.equal((await ask('node/README.md', 'o/again')).doc, null);
+  gh.files['skills/file-retrieval/sources.csv'] = 'glob\nnode/**/*.md\n';
+  assert.ok((await ask('node/README.md', 'o/again')).doc);
 });

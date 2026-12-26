@@ -13,17 +13,14 @@
 // element because a second landing elsewhere must not clear this one's mark.
 // Neither is visible in a screenshot.
 
-import test from 'node:test';
+import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, runLib, fakeClock } from './bootstrap.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+const { window } = makeWindow();
 // jsdom carries no matchMedia, and the kit guards its own call, so the default
 // realm is the "no preference" case. The reduced-motion test installs one.
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/land.js'), 'utf8'))();
-const Land = window.Land;
+const { Land } = runLib(window, 'lib/kits/land.js');
 
 // jsdom implements no scrollIntoView, and the kit calls it for a target in no
 // scroller. Stubbed here rather than guarded in the kit: the gap is the test
@@ -35,8 +32,14 @@ const el = () => {
   window.document.body.appendChild(d);
   return d;
 };
-const lit = (d) => Land.MARK.every(c => d.classList.contains(c));
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
+const wears = (d, tint) => tint.every(c => d.classList.contains(c));
+const lit = (d) => wears(d, Land.MARK);
+// Dwells and frames run on a clock the case moves.
+let wait;
+window.requestAnimationFrame = (cb) => window.setTimeout(cb, 16);
+beforeEach((t) => { wait = fakeClock(t, window).advance; });
+// A mark still up holds a timer of this case's clock.
+afterEach(() => Land.clear());
 
 test('a landing tints its target and fades the tint on its own', async () => {
   // A mark that stays turns into a claim about the document rather than an
@@ -98,6 +101,26 @@ test('clear takes down every mark under a root, timers included', async () => {
   Land.mark(b, { dwell: 5000 });
   Land.clear(box);
   assert.ok(!lit(a) && !lit(b), 'both are down before their dwell');
+});
+
+test('a tint an element wears on its own account outlives a mark on it, and a clear that never marked it', async () => {
+  const banner = el(), row = el();
+  banner.classList.add(...Land.MARK);
+  row.classList.add(...Land.MARK_REST);
+  const own = () => wears(row, Land.MARK_REST);
+  Land.clear();
+  assert.ok(lit(banner) && own(), 'a clear takes off marks, not every element of that color');
+
+  Land.mark(row, { dwell: 5000 });
+  assert.ok(lit(row) && !own(), 'the mark shows in place of its own tint');
+  Land.clear();
+  assert.ok(!lit(row) && own(), 'and its own tint is back');
+
+  Land.mark(banner, { dwell: 10 });
+  Land.mark(row, { dwell: 10 });
+  await wait(20);
+  assert.ok(!lit(row) && own(), 'as it is when the dwell is over');
+  assert.ok(lit(banner), 'the banner keeps the color it came with');
 });
 
 test('a missing element is not an error', () => {
@@ -202,8 +225,11 @@ test('a landing is re-asserted once the layout settles under it', async () => {
 
   Land.mark(d, { dwell: 20 });
   top = 300;                      // the layout moved after the first scroll
-  await wait(450);
+  await wait(20);
   assert.deepEqual(seen, [72, 272], 'scrolled once, then again to where the target went');
+  top = 400;                      // and once more after that frame
+  await wait(430);
+  assert.deepEqual(seen, [72, 272, 372], 'a slower layout is caught when it settles');
 
   seen.length = 0; top = 100;
   Land.mark(d, { dwell: 20 });

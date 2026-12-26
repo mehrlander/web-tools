@@ -8,12 +8,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { bareEstate } from './estate-source.mjs';
 
 const read = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
 
 const load = () => {
   const { window } = makeWindow();
   window.eval(read('lib/vanilla-bundle.js'));
+  window.eval(read('lib/kits/repo-address.js'));
   window.eval(read('lib/kits/claude-mark.js'));
   window.eval(read('lib/kits/session-marks.js'));
   return window;
@@ -68,8 +70,20 @@ test("a program's standing session is named by its seat", () => {
   assert.equal(e.day, '2026-11-30');
 });
 
-test('the takeover and the Activity row both draw through the kit', () => {
-  assert.match(read('lib/alpineComponents/branch-brief.js'), /window\.sessionMarks\.html\(/);
-  assert.match(read('lib/alpineComponents/estate.js'), /window\.sessionMarks\?\.html\?\.\(/);
-  assert.ok(read('lib/gh-boot.js').includes("{ path: 'kits/session-marks.js' }"));
+test('the takeover and the Activity row both draw through the kit', async () => {
+  const w = load(), made = {};
+  w.Alpine = { data: (name, fn) => { made[name] = fn; }, store() {}, directive() {}, magic() {} };
+  w.eval(read('lib/alpineComponents/branch-brief.js'));
+  w.document.dispatchEvent(new w.Event('alpine:init'));
+  const brief = made.branchBrief({ repo: 'o/r', branch: 'b', sessionRows: () => ROWS });
+  brief.brief = { sessions: URLS, sessionsExact: true };
+  const row = await bareEstate(w);
+  row.sessionRows_ = ROWS;
+  for (const out of [brief.sessionMarksHtml('btn', 'w-4'), row.branchSessionMarks({ sessions: URLS, sessionsExact: true })]) {
+    const box = w.document.createElement('div');
+    box.innerHTML = out;
+    assert.equal(box.querySelectorAll('details ul > li').length, 3, 'a menu of every session');
+    assert.match(box.textContent, /Newest <work>/, 'named from the host\'s rows');
+  }
+  assert.match(read('lib/gh-boot.js'), /^\s*\{ path: 'kits\/session-marks\.js' \}/m);
 });

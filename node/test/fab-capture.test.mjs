@@ -6,7 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
@@ -44,7 +44,8 @@ test('captureData serializes the collected state with honest fidelity', () => {
   const c = fab.captureData();
   assert.equal(c.capture, 'fab/1');
   assert.equal(c.mode, 'top-level', 'outside a toss the mode says so');
-  assert.ok(c.at && c.address !== undefined);
+  assert.ok(c.at);
+  assert.equal(c.address, window.location.href);
 
   // The console buffer rides whole, including lines from before the mount:
   // this is what lets a capture answer whether a GraphQL query rejected.
@@ -65,15 +66,9 @@ test('captureData serializes the collected state with honest fidelity', () => {
   assert.deepEqual([...(pt.actions || [])], ['Do it']);
 });
 
-test('the take grid carries Capture and runs it onto the clipboard', async () => {
-  let written = '';
-  window.navigator.clipboard = { writeText: async t => { written = t; } };
+test('the take grid carries Capture, which the deck copies whole', () => {
   const copy = [...fab.takeGroups].find(g => g.kind === 'Copy');
   assert.ok([...copy.items].some(i => i.key === 'capture'), 'Capture rides the Copy group, on the default tab');
-  await fab.runTake('capture');
-  assert.ok(written.length > 100, 'the JSON landed on the clipboard');
-  assert.equal(JSON.parse(written).capture, 'fab/1', 'and parses back');
-  assert.match(fab.outMsg, /^Copied a \d+K capture$/, 'reported on the shared output line');
 });
 
 // The takes scoped to a PART of the page are Peek's verbs on the picked
@@ -84,6 +79,8 @@ test('Peek opens with three verbs on the picked element: Note, Copy page and PNG
   assert.equal([...open.items].some(i => i.key === 'region'), false, 'no Region take in the Open group');
   const calls = [];
   window.Peek = { enabled: false, enable: (o) => calls.push(o), disable: () => {}, wrap: (el) => '<!doctype html><p>' + el.tagName + '</p>' };
+  fab.open = true;
+  fab._narrow = () => false;   // a phone's floor panel closes the drawer itself
   await fab.openPeek();
   assert.equal(calls.length, 1, 'Peek was armed once');
   assert.equal(calls[0].doc, window.document, 'aimed at this document outside a toss');
@@ -91,11 +88,13 @@ test('Peek opens with three verbs on the picked element: Note, Copy page and PNG
   assert.equal(fab.open, false, 'the drawer closes so the page can be tapped');
   let copied = '';
   const priorIo = window.io;
-  window.io = { copy: async (t) => { copied = t; } };
+  window.io = { copy: async (t) => { copied = t; return true; } };
   try {
     const msg = await calls[0].verbs.find(v => v.label === 'Copy page').run(window.document.body);
     assert.equal(copied, '<!doctype html><p>BODY</p>', 'Copy page takes the wrapped element');
     assert.equal(msg, 'Copied');
+    window.io = { copy: async () => false };
+    assert.equal(await calls[0].verbs.find(v => v.label === 'Copy page').run(window.document.body), 'Copy failed', 'a refused clipboard is said');
   } finally { window.io = priorIo; }
 });
 
@@ -143,32 +142,33 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     vendor: [], bytes: 1000, tokens: 250, cap: 100000, wholeLib: false,
   };
   const copied = [];
-  const downloaded = [];
+  let clipboardShut = false;
+  const downloaded = [], priorSave = window.saveFile;
+  window.saveFile = (blob, filename) => downloaded.push({ blob, filename });
   const revoked = [];
   window.brief = {
     plan: () => plan,
     assemble: async () => ({ text: '# raw LLM brief', tokens: 42, plan }),
   };
   window.exporter = {
-    renderCopy: async () => ({ html: '<!doctype html>\n<title>Raw output</title>', bytes: 42 }),
+    renderCopy: async () => ({ html: '<!doctype html>\n<title>Raw output</title>', bytes: 42, dropped: ['data/x.json'], cdnRefs: 2, relRefs: 0 }),
     build: async () => ({ filename: 'example-export.zip', files: [
       { path: 'pages/example.html', data: '<main>Example</main>' },
     ] }),
   };
-  window.io = { copy: async text => copied.push(text), saveZip: async () => {} };
+  window.io = { copy: async text => !clipboardShut && !!copied.push(text), saveZip: async () => {} };
   window.URL.createObjectURL = () => 'blob:take-image';
   window.URL.revokeObjectURL = url => revoked.push(url);
   window.DomShot = {
     capture: async (_node, o) => ({ blob: new window.Blob(['png']), mode: o.mode,
       width: 390, height: 844, warnings: [] }),
     filename: (_node, mode) => mode + '.png',
-    download: (blob, filename, doc) => downloaded.push({ blob, filename, doc }),
   };
   fab.briefReady = true;
   fab.open = true;
   try {
     const handle = await fab.openTakeDeck();
-    await tick(2);
+    await until(() => handle.slide.querySelector('pre'), 'the HTML');
     assert.equal(handle.options.count, fab.takeDeckItems.length);
     assert.ok(handle.options.count >= 8, 'the deck includes copy, open, image, and save outputs');
     assert.deepEqual(['Copy', 'Open', 'Image', 'Save'].map(group =>
@@ -180,9 +180,8 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     assert.equal(handle.options.slideScroll, false, 'the raw content owns its vertical scroll');
     assert.match(handle.slide.querySelector('pre').textContent, /<!doctype html>/,
       'a small HTML closure loads as the first slide without another tap');
-    assert.doesNotMatch(handle.slide.textContent, /Load HTML/);
-    assert.doesNotMatch(handle.slide.textContent, /Made when chosen|Copies to the clipboard/,
-      'the slide is no longer an explanatory card');
+    assert.equal(handle.slide.textContent, handle.slide.querySelector('[data-fab-take-notes]').textContent + handle.slide.querySelector('pre').textContent,
+      'and nothing else is on the slide but what the copy will lack');
     assert.equal(header.title, 'HTML', 'the header starts on the active output');
     assert.match(header.subtitle, /^1K HTML \u00b7 /);
     assert.equal(header.icon, 'ph-code');
@@ -191,6 +190,13 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     assert.equal(header.actions[0].title, 'Copy HTML', 'the loaded HTML is immediately copyable');
     await header.actions[0].onClick(null, null);
     assert.deepEqual(copied, ['<!doctype html>\n<title>Raw output</title>']);
+    assert.equal(handle.slide.querySelector('[data-fab-take-notes]').textContent,
+      '1 read could not be included; 2 files are still fetched from the site', 'what the copy will lack is said over it');
+    clipboardShut = true;
+    const button = window.document.createElement('button');
+    await header.actions[0].onClick(null, button);
+    assert.equal(button.dataset.titleTip, 'The clipboard refused the copy', 'a refused copy shows no check mark');
+    clipboardShut = false;
 
     const captureAt = fab.takeDeckItems.findIndex(a => a.key === 'capture');
     handle.setActive(captureAt);
@@ -198,12 +204,14 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     assert.match(header.subtitle, /^\d+K JSON \u00b7 /);
     assert.equal(header.icon, 'ph-stethoscope');
     assert.equal(header.actions[0].title, 'Copy capture');
+    await header.actions[0].onClick(null, null);
+    assert.equal(JSON.parse(copied.at(-1)).capture, 'fab/1', 'the capture is copied whole');
     const captureSlide = window.document.createElement('div');
     handle.el.append(captureSlide);
     handle.options.render(captureAt, captureSlide);
     assert.match(captureSlide.querySelector('pre').textContent, /"capture": "fab\/1"/,
       'Capture is its concrete JSON with no presentation wrapper');
-    assert.doesNotMatch(captureSlide.textContent, /Available now/);
+    assert.equal(captureSlide.textContent, captureSlide.querySelector('pre').textContent);
 
     const stageAt = fab.takeDeckItems.findIndex(a => a.key === 'stage');
     handle.setActive(stageAt);
@@ -223,7 +231,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     handle.options.render(briefAt, briefSlide);
     assert.match(briefSlide.textContent, /Load LLM brief/);
     briefSlide.querySelector('button').click();
-    await tick(2);
+    await until(() => briefSlide.querySelector('pre'), 'the brief');
     assert.equal(briefSlide.querySelector('pre').textContent, '# raw LLM brief');
     assert.equal(header.actions[0].title, 'Copy LLM brief');
 
@@ -234,7 +242,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     handle.options.render(archiveAt, archiveSlide);
     assert.match(archiveSlide.textContent, /Load Zip contents/);
     archiveSlide.querySelector('button').click();
-    await tick(2);
+    await until(() => archiveSlide.querySelector('pre'), 'the zip contents');
     assert.match(archiveSlide.querySelector('pre').textContent, /example-export\.zip/);
     assert.match(archiveSlide.textContent, /pages\/example\.html/);
     assert.match(header.actions[0].title, /^Download example-export\.zip$/);
@@ -246,7 +254,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     handle.options.render(imageAt, imageSlide);
     assert.match(imageSlide.textContent, /Render visible view/);
     imageSlide.querySelector('button').click();
-    await tick(2);
+    await until(() => imageSlide.querySelector('img'), 'the image');
     assert.equal(imageSlide.querySelector('img').src, 'blob:take-image',
       'the rendered image replaces its Load button in this slide');
     assert.equal(header.actions[0].title, 'Download PNG');
@@ -270,7 +278,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     if (priorDomShot === undefined) delete window.DomShot;
     else window.DomShot = priorDomShot;
     window.URL.createObjectURL = priorCreate;
-    window.URL.revokeObjectURL = priorRevoke;
+    window.URL.revokeObjectURL = priorRevoke; window.saveFile = priorSave;
     fab.briefReady = priorBriefReady;
   }
 });
@@ -284,6 +292,7 @@ test('the takes preview view and page DOM screenshots in the house deck, and Pee
   const captures = [];
   const previews = [];
   const downloads = [];
+  window.saveFile = (blob, filename) => downloads.push({ blob, filename });
   const revoked = [];
   window.URL.createObjectURL = () => 'blob:preview';
   window.URL.revokeObjectURL = u => revoked.push(u);
@@ -294,7 +303,6 @@ test('the takes preview view and page DOM screenshots in the house deck, and Pee
                width: 390, height: 844, warnings: [] };
     },
     filename: (_node, mode) => mode + '.png',
-    download: (blob, filename, doc) => downloads.push({ blob, filename, doc }),
   };
   window.swipeDeck = {
     open: o => {
@@ -306,8 +314,8 @@ test('the takes preview view and page DOM screenshots in the house deck, and Pee
       return handle;
     },
   };
-  await fab.runTake('shot-view');
-  await fab.runTake('shot-page');
+  await fab.previewDomShot('viewport');
+  await fab.previewDomShot('page');
   assert.deepEqual(captures.map(s => s.o.mode), ['viewport', 'page']);
   assert.ok(captures.every(s => s.node === window.document.documentElement));
   assert.deepEqual(previews.map(p => p.options.title), ['Visible view', 'Full page']);
@@ -334,10 +342,13 @@ test('the takes preview view and page DOM screenshots in the house deck, and Pee
   const png = [...calls[0].verbs].find(v => v.label === 'PNG');
   assert.ok(png, 'Peek carries the PNG verb');
   window.Peek.enabled = true;
-  await png.run(window.document.body);
+  const shown = previews.length, run = png.run(window.document.body);
+  await until(() => previews.length > shown, 'the preview');
+  await tick(1);
+  assert.equal(peekDisabled, true, 'Peek is put away as the preview opens, so the image is what the reader sees');
+  await run;
   assert.equal(captures.at(-1).o.mode, 'element', 'the picker captures the chosen element');
   assert.equal(previews.at(-1).options.title, 'Selected region');
-  assert.equal(peekDisabled, true, 'the picker gets out of the way before the takeover is shown');
 });
 
 test('Peek\'s Note quotes the element\'s text into the page note composer (fab-ring-notes-onlgdp questions 3 to 5)', async () => {

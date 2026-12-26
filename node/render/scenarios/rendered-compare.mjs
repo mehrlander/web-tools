@@ -14,7 +14,7 @@
 //
 // The fixture is a documentation edit of the shape the kit assumes: a few
 // scattered changes in a file that is mostly unchanged.
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
 
 const BEFORE = `# Reading fund 600
 
@@ -80,7 +80,7 @@ export default async function (page, ctx) {
 
     const es = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     es.openBranchDetail(es.openRows[0]);
-    for (let i = 0; i < 120 && !es._deck; i++) await wait(50);
+    for (let i = 0; i < 120 && !es.decks.branches; i++) await wait(50);
     await wait(1200);
 
     const branchDeck = window.swipeDeck.top();

@@ -15,7 +15,7 @@
   (annotate/1), or saves as one jot in the estate registry.
 
   Address a document with ?doc=<spec> (fragment #doc= works too):
-    a plain path        this repo, e.g. ?doc=docs/CONVENTIONS.md (the default)
+    a plain path        this repo, e.g. ?doc=docs/CONVERSATION.md (the default)
     owner/repo[@ref]:path   any repo the viewer's token reaches
 
   ?use=<ref> pins the lib chain to a branch/tag/sha for previewing edits.
@@ -47,22 +47,11 @@
   await gh.load('kits/src-doc.js');      // the declaration kit md-doc announces through
   await gh.load('kits/md-doc.js');      // the declared render: heading menus + section notes
   await gh.load('kits/annotate.js');
-  const { marked } = await import('https://cdn.jsdelivr.net/npm/marked@12/+esm');
-  // ON THE WINDOW, not just in scope: kits/md-doc.js lexes headings through
-  // `window.marked` and answers with NO SECTIONS when it cannot find one. A
-  // module-scoped const rendered the page perfectly and split it into nothing,
-  // so the render declared itself, the address worked, and the Section chip
-  // stayed hidden on the one page built to offer it (measured 2026-08-29).
-  window.marked = marked;
-  // window.markdownHtml sanitizes through DOMPurify, and shows the text without it.
-  if (!window.DOMPurify) await new Promise((res) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js';
-    s.onload = s.onerror = res;
-    document.head.appendChild(s);
-  });
+  // Where they do not load, markdownHtml shows the text and md-doc finds no
+  // sections.
+  await window.markdownHtml.load().catch((e) => window.__note?.(e, { where: 'pages/annotate.html', why: 'The document is shown as its source' }));
 
-  const DEFAULT_DOC = 'docs/CONVENTIONS.md';
+  const DEFAULT_DOC = 'docs/CONVERSATION.md';
 
   // owner/repo[@ref]:path (lib/kits/repo-address.js), or a plain path in this repo.
   const parseSpec = (s) => window.RepoAddress.parse(s) || { repo: '', ref: '', path: s || '' };

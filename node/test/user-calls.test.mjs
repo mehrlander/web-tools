@@ -88,15 +88,15 @@ class FakeGH {
   }
   async get(p) {
     READS.push('get ' + this.repo + ':' + p);
-    const t = FILES[this.repo + ':' + p];
-    if (t == null) throw Object.assign(new Error('404'), { status: 404 });
+    const t = FILES[this.repo + ':' + p] ?? 404;   // a number is a read that fails
+    if (typeof t === 'number') throw Object.assign(new Error(String(t)), { status: t });
     return { text: t, sha: sha(t), size: t.length, path: p };
   }
 }
 const { window } = makeWindow();
 if (!window.crypto?.subtle) Object.defineProperty(window, 'crypto', { value: webcrypto });
 Object.assign(window, { GH: FakeGH, TOKEN: 't' });
-for (const kit of ['csv.js', 'text-collection.js', 'md-diff.js', 'md-variants.js', 'user-calls.js'])
+for (const kit of ['repo-address.js', 'csv.js', 'text-collection.js', 'md-diff.js', 'md-variants.js', 'user-calls.js', 'kept-files.js'])
   new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
 const U = window.UserCalls;
 
@@ -128,6 +128,20 @@ test('a proposal counts only as Dictate would stage it: one block the file still
   assert.deepEqual(missing.moot.map((u) => [u.from, u.to, u.reason]), [['Anything.', 'Else.', 'file']], 'its proposals are moot, and say why');
 });
 
+test('proposals that did not read are not "no proposals", and are asked for again', async () => {
+  const kept = { ...FILES }, passages = 'mehrlander/home:projects/text/passages.jsonl';
+  U.clear();
+  try {
+    FILES[passages] = 403;
+    await assert.rejects(U.pendingEdits({ fresh: true }), /403/);
+    Object.assign(FILES, kept, { 'mehrlander/web-tools:docs/x.md': 403 });
+    const some = await U.pendingEdits({ fresh: true });
+    assert.deepEqual(some.unread, [{ id: 'mehrlander/web-tools:docs/x.md', error: 'GitHub refused the read (403)' }]);
+    assert.equal(some.has('mehrlander/web-tools:docs/missing.md'), true);
+  } finally { Object.assign(FILES, kept); }
+  assert.equal((await U.pendingEdits({ fresh: true })).unread, undefined);
+});
+
 test('a pair whose proposed text is in the file has been applied, and is not counted as unstageable', async () => {
   const keep = FILES['mehrlander/web-tools:docs/x.md'];
   FILES['mehrlander/web-tools:docs/x.md'] = keep.replace('Tail.', 'Tail.\n\nGone.');
@@ -151,13 +165,10 @@ test("links: a pick call answered on its board and every other call on its call 
   window.__ref = 'claude/x';
   assert.equal(U.dictateHref({ file: 'mehrlander/web-tools:docs/x.md', proposed: true }),
     'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=mehrlander/web-tools@claude/x:pages/dictate.html?file=mehrlander/web-tools:docs/x.md&proposed');
+  assert.equal(U.href({ ...pick, board: { ideas: 'me/x:b.json' } }),
+    'https://mehrlander.github.io/web-tools/app/?use=claude/x&view=program&program=content&pick=' + STORE + ':user-calls/a1-picks.json', 'an idea board in the app at that version too');
+  assert.match(U.invitation({ id: 'a1', question: 'Q?', consultation: { request: 'R' }, _repo: STORE, _path: 'p' }, { to: 'Code' }), /app\/\?use=claude\/x&view=calls&tab=comment&item=a1/);
   window.__ref = null;
-  globalThis.location = { search: '?use=claude/y' };
-  try {
-    assert.equal(U.dictateHref({ file: 'mehrlander/web-tools:docs/x.md', proposed: true }),
-      'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=mehrlander/web-tools@claude/y:pages/dictate.html?file=mehrlander/web-tools:docs/x.md&proposed',
-      'with no hub ref, the page\'s own ?use= ref carries the link');
-  } finally { delete globalThis.location; }
 });
 
 test('a down vote answered by an up vote on the same pair leaves the proposal pending', async () => {
@@ -210,6 +221,12 @@ test('readAt and closedPath: a call address falls back to closed/ on a 404 only'
   assert.equal((await U.readAt(g, 'user-calls/a1-merge.json')).path, 'user-calls/a1-merge.json');
   await assert.rejects(U.readAt(g, 'user-calls/a1-nowhere.json'), (e) => e.status === 404);
   await assert.rejects(U.readAt(g, 'doc-releases/none.json'), (e) => e.status === 404);
+  const live = STORE + ':user-calls/a1-gone.json';
+  FILES[live] = 403; READS.length = 0;
+  try {
+    await assert.rejects(U.readAt(g, 'user-calls/a1-gone.json'), (e) => e.status === 403);
+    assert.deepEqual(READS, ['get ' + live]);
+  } finally { delete FILES[live]; }
 });
 
 test('a manual invitation preserves the live record, guards concurrent changes and produces a signed note request', async () => {
@@ -244,14 +261,14 @@ test('a consultation appears under its lead and related inquiries without an own
   const review = { id: 'a1-review', open: true, purpose: 'consultation', inquiry_record: 'lead-abc123#3',
     related_inquiries: ['other-def456'], consultation: { request: 'Review?' } };
   const owner = { id: 'a1-decision', open: true, inquiry_record: 'lead-abc123' };
-  const host = { esc: String, UserCalls: { ...U, list: async () => [review, owner] } };
+  const host = { esc: String, RepoAddress: window.RepoAddress, UserCalls: { ...U, list: async () => [review, owner] } };
   new Function('window', 'document', 'Alpine', source)(host, doc, { data: (_, create) => { factory = create; } });
   const view = factory();
   const lead = { id: 'lead-abc123', status: 'open', calls: [review.id] };
   const other = { id: 'other-def456', status: 'closed' };
   view.rows = [lead, other];
-  await view.loadNaming();
-  view.markWaiting();
+  Object.assign(view, { hasToken: () => true, redraw() {} });
+  await view.loadCalls();
   assert.deepEqual(lead.waiting, [owner.id]);
   assert.deepEqual(other.waiting, []);
   assert.deepEqual(view.callIdsOf(other), [review.id]);

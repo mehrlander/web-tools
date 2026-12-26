@@ -3,15 +3,15 @@
 //
 // Loads the real IIFE against a stub window, so these assert the shipped code
 // rather than a transcription of it. `turns`, `groups` and `describe` are pure;
-// only `open`/`deck` touch chatRender or the DOM, so neither is needed here.
+// `open` hands its slides to stand-ins for the deck and the message renderer.
 //
 // The two things worth guarding, both of which pass a naive check:
 //
 //   The MERGE is by `at` at one-second granularity, and an assistant turn
 //   shares its timestamp with the tool calls it issued, since both are read
-//   from one transcript message. Sorting on `at` alone leaves that tie to
-//   concatenation order, which puts the calls above the sentence introducing
-//   them. It looks fine on any fixture whose seconds happen not to collide.
+//   from one transcript message. A tie goes by kind of turn, so a compaction
+//   summary leads the reply it resumed, and then by the order the lists are
+//   read in. It looks fine on any fixture whose seconds happen not to collide.
 //
 //   The GROUPING is one card per exchange, and what makes that readable is
 //   the FOLD, in two levels. A run of tool calls plus the short sentence that
@@ -29,12 +29,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { repoRoot, withTraffic } from './bootstrap.mjs';
+import { loadKit, repoRoot, withMarkdown, withTraffic } from './bootstrap.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/session-render.js'), 'utf8');
-const window = withTraffic({});
-const document = { createElement: () => ({ style: {}, append() {}, setAttribute() {} }) };
-new Function('window', 'document', src)(window, document);
+const window = loadKit('session-render.js');
 const { turns, groups, blocks, outline, find, describe, launchOf } = window.sessionRender;
 
 const at = s => `2026-08-07T15:00:${String(s).padStart(2, '0')}Z`;
@@ -163,8 +160,10 @@ test('the merge interleaves the three lists in transcript order', () => {
     'expected ask, reply, its two calls, reply, its call, ask');
 });
 
-test('a reply sorts above the calls that share its timestamp', () => {
-  const t = turns(REC);
+test('a reply sorts above the calls that share its timestamp, and below a summary that does', () => {
+  // The summary is read last of the four lists, so only the rank puts it here.
+  const t = turns({ ...REC, injected: [{ kind: 'compaction', at: at(5), chars: 9, body: 'What came before.' }] });
+  assert.equal(shape(t).split(',').slice(0, 4).join(), 'user,compaction,assistant,tool');
   const reply = t.findIndex(x => x.md === 'Let me look at the plugin.');
   const firstCall = t.findIndex(x => x.role === 'tool');
   assert.ok(reply < firstCall,
@@ -300,6 +299,25 @@ test('a Bash arg is fenced as bash so it reads as a command', () => {
   const t = turns(REC);
   const call = t.find(x => x.label === 'Bash');
   assert.match(call.md, /```bash\nls sessions\/\n```/);
+});
+
+test('a body holding a fence of its own stays one block', () => {
+  const md = '# Notes\n\n````md\ninner\n````\n\n```js\n1\n```';
+  const [turn] = turns({ schema: 4, calls: [{ at: at(1), name: 'Read', ok: true, body: md }] }).filter(t => t.role === 'tool');
+  assert.equal(turn.parts.body, '`````\n' + md + '\n`````');
+});
+
+test('one of a thing is counted in the singular, and a list cut short says so', () => {
+  assert.match(describe({ schema: 4, exchanges: 1, calls_total: 1, agents_total: 1 }).subtitle, /1 ask  ·  1 call  ·  1 agent$/);
+  const tools = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['Tool' + i, 12 - i]));
+  assert.match(turns({ schema: 4, tools }).at(-1).md, /`Tool9` — 3\n\n\*2 more not shown\.\*/);
+});
+
+test('in a session of several days, the first row of each day names it', () => {
+  const asks = ['2026-08-07T17:00:00Z', '2026-08-07T17:30:00Z', '2026-08-09T17:30:00Z'];
+  const days = (list) => outline({ schema: 4, prompts: list.map(t => ({ at: t, text: 'ask' })) }).map(r => r.day);
+  assert.deepEqual(days(asks), ['Aug 7', '', 'Aug 9']);
+  assert.deepEqual(days(asks.slice(0, 2)), ['', ''], 'one day needs no name');
 });
 
 test('describe carries the facts the deck header needs', () => {
@@ -438,14 +456,14 @@ test('the run summary counts repeats and keeps first-run order', () => {
 test('a long title is cut at a word boundary and marked as cut', () => {
   const long = 'The registry ' + 'names every page and every kit and every doc '.repeat(4) + 'exactly once.';
   const title = outline(answered(long, { calls: [] }))[0].title;
-  assert.ok(title.length <= 97, 'capped: ' + title.length);
-  assert.match(title, /…$/);
-  assert.doesNotMatch(title, /\s…$/, 'trailing space before the ellipsis');
+  assert.equal(title, 'The registry names every page and every kit and every doc names every page and every kit and…');
 });
 
 test('one outline row per deck card, in the same order', () => {
-  const o = outline(REC);
-  assert.equal(o.length, groups(turns(REC)).length);
+  // Its tools give it a closing summary, which no ask opened.
+  const r = { ...REC, tools: { Bash: 2, Read: 1 } }, o = outline(r);
+  assert.equal(o.length, 3);
+  assert.equal(o.length, groups(turns(r)).length);
   assert.deepEqual(o.map(c => c.i), o.map((_, i) => i));
 });
 
@@ -500,13 +518,17 @@ test('a card before the first ask is exchange 0 rather than joining the ask afte
   const o = outline({ schema: 4, tools: { Bash: 1 }, prompts: [], replies: [], calls: [] });
   assert.ok(o.length, 'the summary card is there to be numbered');
   assert.equal(o[0].exchange, 0, 'nothing has been asked yet, and the count says so');
+  // A reply captured before the first ask is a card of its own.
+  const early = outline({ schema: 4, prompts: [{ at: at(5), text: 'Anything?' }], replies: [{ at: at(0), text: 'Starting up.' }], calls: [] });
+  assert.deepEqual(early.map(c => c.exchange), [0, 1], 'and the ask after it is the first');
 });
 
+// own way: loadKit gives a kit no document, and these slides are drawn into one of the case's own.
 // Loading the shipped open() means stubbing the two kits it delegates to, which
 // is what lets a pure-function harness assert the wiring: the options object
 // swipe-deck receives is the whole contract between them.
 const load = (rel, w, doc) =>
-  new Function('window', 'document', readFileSync(path.join(repoRoot, rel), 'utf8'))(withTraffic(w), doc);
+  new Function('window', 'document', readFileSync(path.join(repoRoot, rel), 'utf8'))(withMarkdown(withTraffic(w)), doc);
 
 const deckOpts = async (record) => {
   const w = {};
@@ -657,6 +679,10 @@ test('the density is the record\'s, so a card does not switch register mid-scrol
   const rec = agentRec(8);
   const fan = foldsOf(rec).find(b => b.tools?.[0]?.agent).tools;
   assert.ok(fan.every(t => !/xxxxx/.test(t.md)), 'every agent in the run reads the same way');
+  // It is the number of agents that decides, not of calls.
+  const busy = agentRec(3);
+  busy.calls.push(...Array.from({ length: 30 }, () => ({ name: 'Bash', at: at(36), arg: 'ls', body: '' })));
+  assert.match(foldsOf(busy).find(b => b.tools?.[0]?.agent).tools[0].md, /xxxxx/);
 });
 
 // ── The header's title, when the prompt arrived with attachments ─────────────
@@ -674,10 +700,7 @@ const ATTACHED =
 
 function withCacheKit() {
   const w = { ...window };
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))(w);
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/closing-state.js'), 'utf8'))(w);
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-sessions-cache.js'), 'utf8'))(w);
-  return w.RepoSessionsCache;
+  for (const k of ['csv', 'closing-state', 'repo-sessions-cache']) loadKit(k, { window: w });  return w.RepoSessionsCache;
 }
 
 test('the title is the question, not the upload paths', () => {
@@ -732,15 +755,14 @@ test('find uses term matching, not phrase order or regular expressions', () => {
   assert.equal(find(r, 'merge guide').hits[0].allTerms, true);
   assert.equal(find(r, 'a.*b').total, 1);
   assert.equal(find(findRecord([say('axxxb', 0)]), 'a.*b').total, 0);
-  assert.equal(find(r, '"merge guide"').total, 0, 'quotes are literal, not an undocumented phrase mode');
+  assert.equal(find(r, '"merge guide"').hits[0].allTerms, true, 'quotes are no phrase mode');
 });
 
 test('find path normalization agrees with SessionIndex with and without that kit loaded', () => {
-  const w = {};
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-index.js'), 'utf8'))(w);
+  const w = loadKit('session-index.js');
   const r = findRecord([say('Read lib/kits/estate-search.js and .claude/uploads/ROW_V.', 0)]);
   const shard = w.SessionIndex.buildShard({ sample: w.SessionIndex.tokens(w.SessionIndex.docText(r)) });
-  for (const query of ['.claude/uploads/', 'SEARCH.JS', '/lib/kits/ row_v', '.js', '..', 'lib /']) {
+  for (const query of ['.claude/uploads/', 'SEARCH.JS', '/lib/kits/ row_v', '.js', '..', 'lib /', '(ROW_V),', '#estate-search']) {
     const fallback = find(r, query);
     window.SessionIndex = w.SessionIndex;
     let loaded;
@@ -752,7 +774,7 @@ test('find path normalization agrees with SessionIndex with and without that kit
 });
 
 test('empty and normalized-empty AND queries return an explicit empty result', () => {
-  for (const query of ['', ' \n\t ', null, undefined, '///', 'merge /']) {
+  for (const query of ['', ' \n\t ', null, undefined, '///', '( # )']) {
     assert.deepEqual(find(REC, query), { terms: [], hits: [], total: 0, occurrenceTotal: 0, matchedTerms: [], allTerms: false });
   }
   const none = find(REC, 'not-captured');
@@ -816,9 +838,11 @@ test('find excludes tools, subagents, metadata, injected records and technical p
 // A session the index lists has a passage to show when it opens: the two skip
 // the same prompts, and a brief another session sent is not one of them.
 test('find and the session index agree on which prompts answer a search', () => {
-  const w = {};
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-index.js'), 'utf8'))(w);
+  const w = loadKit('session-index.js');
   assert.deepEqual([...window.sessionRender.FIND_TECHNICAL], [...w.SessionIndex.TECHNICAL]);
+  const cache = readFileSync(path.join(repoRoot, 'lib/kits/repo-sessions-cache.js'), 'utf8');
+  const third = /\[('guardian_review',[^\]]*)\]\.includes\(p\?\.origin/.exec(cache)[1].match(/\w+/g);
+  assert.deepEqual(third, [...window.sessionRender.FIND_TECHNICAL]);
   for (const origin of [undefined, 'peer', 'task_notification', 'task-notification', 'system', 'developer', 'harness', 'subagent', 'guardian_review'])
     for (const as of [origin, { kind: origin }]) {
       const r = findRecord([say('A zebra brief.', 0, origin ? { origin: as } : {})], [say('Done.', 1)]);
@@ -862,7 +886,7 @@ test('literal highlight spans preserve Unicode source and agree with occurrence 
 });
 
 test('find card indices and exchange labels agree with the exporter for irregular records', () => {
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/session-export.js'), 'utf8'))(window, document);
+  loadKit('session-export.js', { window });
   const records = [
     findRecord([say('needle ask', 2)], [say('needle before ask', 1), say('needle answer', 3)],
       { schema: 3, tools: { Bash: 1 } }),
@@ -989,7 +1013,7 @@ test('source marking shares find eligibility, normalization and empty-query hand
     files: { 'needle.md': { read: 1 } },
   });
   for (const [query, start, count] of [['NEEDLE', 0, 2], ['/.claude/uploads/', 0, 1],
-    ['needle', 1, 0], ['needle', 2, 0], ['', 0, 0], ['needle /', 0, 0]]) {
+    ['needle', 1, 0], ['needle', 2, 0], ['', 0, 0], ['needle /', 0, 2], ['/', 0, 0]]) {
     const { dom, host, built } = await renderFindDeck(r, query, start);
     try {
       assert.equal(host.querySelectorAll('[data-session-prose-match]').length, count, `${query}, card ${start}`);

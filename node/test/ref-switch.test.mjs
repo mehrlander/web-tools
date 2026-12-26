@@ -35,6 +35,9 @@ const BRANCHES = [
 ];
 
 const { window } = makeWindow({ url: LIVE });
+// The scan a riding page starts when idle is held, so each case scans when it asks to.
+let idle = 0;
+globalThis.requestIdleCallback = window.requestIdleCallback = () => { idle++; };
 const Alpine = await startAlpine(window, ['lib/alpineComponents/ref-switch.js']);
 const { rideUrl, liveUrl, newestBranch, RENDERER } = window.RefSwitch;
 
@@ -104,6 +107,11 @@ test('with no token it degrades to the undated REST list and retires the newest 
   assert.equal(data.error, '', 'a token-free viewer gets a list, not an error');
   assert.deepEqual(data.rows.map(b => b.name), ['main', 'claude/thing']);
   assert.match(data.note, /need a token/);
+  window.ghAuth = { resolve: () => 'ghp_x' };
+  const signed = (await mount()).data;
+  await signed.load();
+  delete window.ghAuth;
+  assert.match(signed.note, /the dates could not be read: GitHub GraphQL Error 401/, 'with a token the reason is the reason');
   assert.equal(data.newest, null);
   assert.equal(data.showNewest, false);
 
@@ -203,12 +211,16 @@ test('loading classifies rows against the default branch and filters by substrin
   assert.equal(data.rows, before);
 });
 
-test('going somewhere leaves the top document, and the default branch means going home', async () => {
+test('going somewhere carries the page query, and the default branch means going home', async () => {
   setSearch('?use=claude/thing');
   stubGH();
   try {
     const { data } = await mount(`, query: () => 'view=stage'`);
 
+    // Inside a toss the component runs in a frame, and the page moves, not the frame.
+    const top = { location: {} }, frame = {};
+    new Function('window', 'location', `return ({ ${data._go} })._go`)({ top }, frame)('there');
+    assert.deepEqual([top.location.href, frame.href], ['there', undefined]);
     const went = [];
     data._go = (u) => went.push(u);
 
@@ -236,7 +248,21 @@ test('going somewhere leaves the top document, and the default branch means goin
   } finally { setSearch(''); }
 });
 
-test('when the newest branch is the default one, the button retires itself', async () => {
+test('the newest button tapped while the list is being read waits for it', async () => {
+  let go;
+  stubGH();
+  const read = window.GH.prototype.branchesForPath;
+  window.GH.prototype.branchesForPath = async function () { await new Promise((r) => { go = r; }); return read.call(this); };
+  const { data } = await mount(), went = [];
+  data._go = (u) => went.push(u);
+  data.load();                         // what a hover starts
+  const tap = data.goNewest();
+  go(); await tap;
+  assert.equal(data.error, '');
+  assert.match(went[0], /@claude\/newest-thing:/);
+});
+
+test('with no branch but the default one, the newest button retires itself', async () => {
   stubGH([{ name: 'main', date: '2026-08-01T00:00:00Z', ago: '1h', fileOid: 'd0' }]);
   const { data } = await mount();
 
@@ -265,7 +291,7 @@ test('when the newest branch is the one being ridden, there is nowhere to jump',
   stubGH();
   const { data } = await mount();
   assert.equal(data.riding, true);
-
+  assert.ok(idle, 'a page that rides a branch asks for its scan');
   assert.equal(data.showNewest, true, 'before the scan there is no way to know');
   assert.equal(data.onNewest, false, 'and the dot claims nothing until it does');
   await data.load();

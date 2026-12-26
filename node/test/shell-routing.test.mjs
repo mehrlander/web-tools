@@ -23,18 +23,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeShell, page } from './shell.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { shell } = makeShell({ browserStore: { repo: '' } });
 const rows = shell.VIEWS;
+const homeStore = (repo = 'mehrlander/home') => ({ repo, ref: '', defaultRef: 'main', activeFile: null, path: '' });
+const bareStore = () => homeStore('');
 
-test('the table is the only router', () => {
+test('neither routing function compares a view by name', () => {
   // A view-name literal inside the routing functions is the shape the collapse
   // removed: it is how a special case creeps back in and starts drifting again.
   for (const fn of ['routeFromUrl(url){', 'deepLinkParams(base){']) {
     const at = page.indexOf(fn);
     assert.ok(at > 0, 'routing function not found in the page source: ' + fn);
     const body = page.slice(at, page.indexOf('\n  },', at));
-    const literals = [...body.matchAll(/(?:this\.view|url\.view|\.view) === '(\w+)'/g)].map(m => m[1]);
+    const literals = [...body.matchAll(/(?:[=!]==?|case)\s*'(\w+)'|'(\w+)'\s*[=!]==?/g)].map(m => m[1] || m[2])
+      .filter(name => rows.some(r => [r.key, r.addr].includes(name)));
     assert.deepEqual(literals, [],
       `${fn} compares a view name directly (${literals}); route it through VIEWS instead`);
   }
@@ -73,8 +77,10 @@ test('rows are well formed, and keys and addresses are unique', () => {
 // The Activity nav stop opens Inquiries (owner, 2026-12-02), so a link
 // copied from it carries ?view=inquiries.
 test('the Activity nav stop opens Inquiries', () => {
-  const nav = page.match(/label: 'Activity', badge: this\.waitingCount, go: \(\) => this\.(\w+)\(\)/);
-  assert.equal(nav?.[1], 'goInquiries');
+  const { shell: s } = makeShell({ browserStore: { repo: '' } });
+  s.syncUrl = () => {};
+  s.estateNav.find(n => n.label === 'Activity').go();
+  assert.equal(s.view, 'inquiries');
 });
 
 // What each view needs on the shell before it has anything to stamp. A row
@@ -94,21 +100,21 @@ const SEED = {
 // any other repo looked fine.
 const REPOS = ['mehrlander/home', 'mehrlander/web-tools'];
 
-// What the app would open for a parsed address: routeFromUrl's resolution,
-// modelled rather than run, since running it would need the whole DOM.
-function landsOn(reopened, url) {
-  if (!url) return 'dashboard';
-  if (url.file) return 'files';
-  const r = reopened.routeFor(url.view);
-  return r && (!r.when || r.when(url)) ? r.key : 'landing';
+// What the app opens for a parsed address: the real dispatch, with each row's
+// open() and the file reader noting that they were called.
+async function landsOn(reopened, url) {
+  let at = '';
+  for (const r of reopened.VIEWS) r.open = () => { at = r.key; };
+  reopened.openFile = () => { at = 'files'; };
+  await reopened.routeFromUrl(url);
+  return at;
 }
 
-test('every view round-trips: stamped, then parsed back to itself', () => {
+test('every view round-trips: stamped, then parsed back to itself', async () => {
   for (const repo of REPOS) for (const row of rows) {
     const view = row.key;
     const where = `${view} (browsing ${repo})`;
-    const { shell: s } = makeShell({ browserStore: {
-      repo, ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+    const { shell: s } = makeShell({ browserStore: homeStore(repo) });
     s.view = view;
     SEED[view]?.(s);
     const qs = s.deepLinkParams(new URLSearchParams()).toString();
@@ -117,7 +123,7 @@ test('every view round-trips: stamped, then parsed back to itself', () => {
     const { shell: reopened } = makeShell({ search: '?' + qs, browserStore: { repo: '' } });
     const url = reopened.parseUrl();
     assert.ok(url, `${where}: its own address parses to nothing, so a cold load ignores it`);
-    assert.equal(landsOn(reopened, url), view,
+    assert.equal(await landsOn(reopened, url), view,
       `${where}: reopening its address (?${qs}) lands on a different view`);
   }
 });
@@ -147,8 +153,7 @@ test('the second key rides along, for the views that carry one', () => {
     ['program', (s) => { s.programName = 'sessions'; s.programTab = 'measures'; }, 'tab', 'measures'],
   ];
   for (const [view, seed, key, want, read] of cases) {
-    const { shell: s } = makeShell({ browserStore: {
-      repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+    const { shell: s } = makeShell({ browserStore: homeStore() });
     s.view = view;
     seed(s);
     const qs = s.deepLinkParams(new URLSearchParams()).toString();
@@ -340,15 +345,13 @@ test('the Branches layout is addressed as &tab=table, and Cards stays out of the
 // rows get for free: an address that reopens as itself, and a default that
 // never appears.
 
-const homeStore = () => ({ repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' });
-const bareStore = () => ({ repo: '', ref: '', defaultRef: 'main', activeFile: null, path: '' });
 const opened = (search, store = { repo: '' }) => {
   const { shell: s } = makeShell({ search, browserStore: store });
   s.readDisplayParams();
   return s;
 };
 
-test('header=0 round-trips, and only when it is not the default', () => {
+test('header=0 round-trips, and only when it is not the default', async () => {
   const { shell: s } = makeShell({ browserStore: homeStore() });
   s.syncUrl = () => {};
   s.view = 'map';
@@ -360,7 +363,7 @@ test('header=0 round-trips, and only when it is not the default', () => {
   assert.equal(reopened.headerOn, false, '?header=0 did not survive a cold load');
   // Reopening must still land on the view: the parameter rides beside the
   // view keys, so a collision would show up here as a lost or hijacked address.
-  assert.equal(landsOn(reopened, reopened.parseUrl()), 'map', '?header=0 disturbed the view its link also names');
+  assert.equal(await landsOn(reopened, reopened.parseUrl()), 'map', '?header=0 disturbed the view its link also names');
 
   // The default stays out, which keeps every bare link byte-identical.
   const { shell: plain } = makeShell({ browserStore: homeStore() });
@@ -453,22 +456,59 @@ test('bringing the header back keeps the sidebar start the link asked for', () =
   }
 });
 
-test('boot re-derives the sidebar after routing, since the watcher is not wired yet', () => {
-  // Source-level: init() runs against a browser this harness does not build.
-  // The claim is the ORDER. routeFromUrl settles the view before the $watch
-  // below exists, so the boot's own change is the one nothing observes.
-  const init = page.match(/await this\.routeFromUrl\(url\);[\s\S]*?this\.\$watch\('sidebarStartsOpen'/);
-  assert.ok(init, 'the boot route and the sidebarStartsOpen watcher were not found in one block');
-  assert.ok(init[0].indexOf('this.sidebarOpen = this.sidebarStartsOpen;') > 0,
-    'nothing re-derives the sidebar between the boot route and the watcher');
+// Run the boot itself, with everything it calls answering at once and the
+// address opening on `view`. `watch` holds what each watcher runs, and how the
+// sidebar stood when it was set.
+async function booted(view, set = {}) {
+  const { shell: s, win } = makeShell({ browserStore: bareStore() });
+  for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(s)))
+    if (typeof d.value === 'function' && name !== 'init') s[name] = async () => {};
+  const watch = {}, synced = [];
+  s.$watch = (what, run) => { watch[what] = { run, open: s.sidebarOpen }; };
+  s.sidebarOpen = true;
+  Object.assign(s, set);
+  s.goLink = () => ({});
+  s.parseUrl = () => ({ view });
+  s.routeFromUrl = async () => { s.view = view; };
+  s.syncDeckFrame = () => synced.push(s.sidebarOpen);
+  win.GH = fakeGH().GH;
+  const frame = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = () => {};
+  try { await s.init(); } finally { globalThis.requestAnimationFrame = frame; }
+  return { s, watch, synced };
+}
+
+test('boot re-derives the sidebar after routing, since the watcher is not wired yet', async () => {
+  // routeFromUrl settles the view before the watcher on sidebarStartsOpen
+  // exists, so the boot's own change is the one nothing observes.
+  const { s, watch } = await booted('app');
+  assert.equal(watch.sidebarStartsOpen.open, false, 'an app view opened with the sidebar standing beside it');
+  assert.equal(s.sidebarOpen, false);
 });
 
-test('the sidebar re-derives when its start changes, or it outlives the header', () => {
+test('the sidebar\'s lists are drawn with the page where it starts open, else after the view\'s rows or as it is opened', async () => {
+  let rows;
+  const _awaitRows = () => new Promise((up) => { rows = up; });
+  assert.equal((await booted('sessions', { _awaitRows, sidebarStart: '1' })).s.sidebarDrawn, true, 'open from the start');
+  const after = await booted('sessions', { _awaitRows, sidebarStart: '0' });
+  assert.equal(after.s.sidebarDrawn, false);
+  rows(); await after.s.rowsUp;
+  assert.equal(after.s.sidebarDrawn, true, 'the rows are up');
+  const opened = await booted('sessions', { _awaitRows, sidebarStart: '0' });
+  opened.watch.sidebarOpen.run(true);
+  assert.equal(opened.s.sidebarDrawn, true, 'the reader opened it');
+});
+
+test('the sidebar re-derives when its start changes, or it outlives the header', async () => {
   // The header hides by x-show, the sidebar does not: it is `sidebarOpen` that
   // puts it away. Without this the aside stays a column at lg after the header
   // has gone, which is the state nothing else in the app produces.
-  assert.match(page, /this\.\$watch\('sidebarStartsOpen', \(\) => \{\n\s+this\.sidebarOpen = this\.sidebarStartsOpen;/,
-    'a change in how the sidebar starts must re-derive it before anything reads it');
+  const { s, watch, synced } = await booted('map');
+  assert.equal(s.sidebarOpen, true);
+  s.view = 'app';
+  watch.sidebarStartsOpen.run();
+  assert.equal(s.sidebarOpen, false);
+  assert.equal(synced.at(-1), false, 'the start is re-derived before anything reads it');
 });
 
 test('an unknown value reads as absent rather than blanking the app', () => {
@@ -545,7 +585,7 @@ test('the FAB toggle contract is well formed, and its setter is the header sette
 // 2): goSearch hands every caller's request to the panel, a retired lane read
 // as its group, and the floor's search keys ride the address beside any view.
 test('goSearch opens the floor panel on the group a retired lane names, scoped', async () => {
-  const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+  const { shell } = makeShell({ browserStore: homeStore() });
   const opened = [];
   shell.floorOpen = async (spec) => { opened.push(spec); };
   await shell.goSearch({ q: 'tracker', mode: 'contents', repo: 'mehrlander/home', path: 'docs' });
@@ -564,7 +604,7 @@ test('goSearch opens the floor panel on the group a retired lane names, scoped',
 // hands over the pane's scope; the panel's Sessions group keeps it, in words
 // for its marker, and the address carries it so a reload keeps it.
 test('goSearch hands the Sessions pane\'s scope to the panel, and the address keeps it', async () => {
-  const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+  const { shell } = makeShell({ browserStore: homeStore() });
   const opened = [];
   shell.floorOpen = async (spec) => { opened.push(spec); };
   await shell.goSearch({ q: 'floor', mode: 'sessions', origin: 'activity', sessionExtraIds: ['cccc3333'],
@@ -586,7 +626,7 @@ test('goSearch hands the Sessions pane\'s scope to the panel, and the address ke
 });
 
 test('the floor\'s search keys round-trip beside a view, and a retired Search view address lands on them', () => {
-  const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+  const { shell } = makeShell({ browserStore: homeStore() });
   shell.view = 'map'; shell.mapTab = 'showing';
   shell.floorSpec = { tab: 'search', session: '', search: { q: 'tracker', group: 'files', repo: 'me/a', ref: '', path: 'docs' } };
   const qs = shell.deepLinkParams(new URLSearchParams()).toString();
@@ -701,8 +741,7 @@ test('the landing is the overview, and the gallery is its own view', () => {
 // other drops it.
 test('a row landing round-trips with its file and clears on the next open', () => {
   const addr = '?repo=mehrlander/web-tools&file=docs/map-tabs.csv&col=tab&row=harness';
-  const { shell: s } = makeShell({ search: addr, browserStore: {
-    repo: 'mehrlander/web-tools', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+  const { shell: s } = makeShell({ search: addr, browserStore: homeStore('mehrlander/web-tools') });
   const url = s.parseUrl();
   assert.equal(url.col, 'tab');
   assert.equal(url.row, 'harness');
@@ -732,7 +771,7 @@ test('a row landing round-trips with its file and clears on the next open', () =
 // landed on the plain branch list (measured headless 2026-10-06).
 test('a branch opened from another view keeps its &item= through the sync', () => {
   const { shell: s, history: h, events } = makeShell({ search: '?view=waiting',
-    browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+    browserStore: homeStore() });
   const urls = [];
   h.pushState = (_s, _t, u) => urls.push(String(u));
   h.replaceState = (_s, _t, u) => urls.push(String(u));
@@ -950,17 +989,19 @@ test('on the Sessions Repos tab, &item= stays the repo and an open session keeps
 test('no view stamps its open record under a key of its own', () => {
   const RETIRED = ['detail', 'call', 'pane'];
   // Calls and Props filter their list to a session's items by &session=.
-  const SESSION_OK = new Set(['calls', 'props', 'sessions']);
-  for (const row of shell.VIEWS) {
-    const src = String(row.stamp || '');
-    const keys = [...src.matchAll(/p\.set\(\s*(?:'([^']+)'|[^,]*\?\s*'([^']+)'\s*:\s*'([^']+)')/g)]
-      .flatMap((m) => [m[1], m[2], m[3]]).filter(Boolean);
-    for (const k of RETIRED) assert.ok(!keys.includes(k), `${row.key} stamps &${k}=; an open record rides &item=`);
-    if (keys.includes('session')) assert.ok(SESSION_OK.has(row.key), `${row.key} stamps &session=; an open session rides &item=`);
+  const SESSION_OK = ['calls', 'props', 'sessions'];
+  const { shell: s } = makeShell({ browserStore: homeStore() });
+  // Every record, filter and tab the shell can hold, held at once.
+  for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(s))) if (d.value === '') s[name] = 'held';
+  const stamped = {};
+  for (const row of s.VIEWS) {
+    s.view = row.key;
+    SEED[row.key]?.(s);
+    stamped[row.key] = [...s.deepLinkParams(new URLSearchParams()).keys()];
+    for (const k of RETIRED) assert.ok(!stamped[row.key].includes(k), `${row.key} stamps &${k}=; an open record rides &item=`);
+    if (stamped[row.key].includes('session')) assert.ok(SESSION_OK.includes(row.key), `${row.key} stamps &session=; an open session rides &item=`);
   }
-  // The pattern reads the conditional stamp, so the guard sees the Repos-tab case.
-  const sessions = shell.VIEWS.find((r) => r.key === 'sessions');
-  assert.match(String(sessions.stamp), /'session' : 'item'/);
+  for (const view of ['calls', 'props', 'sessions', 'branches', 'docs']) assert.ok(stamped[view].includes('item'), view + ' held no record');
 });
 
 test('?footer=0 rides every stamp, the ref switch\'s empty base included, and absent stays absent (floor-footer-xquzyv question 2)', () => {
@@ -981,4 +1022,140 @@ test('a key a view writes itself stays on its own address and leaves with the vi
   s.view = 'map'; s.mapTab = 'tests';
   const left = from('view=code&form=radial&family=kits');
   assert.deepEqual([left.get('form'), left.get('family')], [null, null]);
+});
+
+// ── Back and Forward: an address is the whole state ─────────────────────────
+// A shell over a history of its own, `at` the address each restore reads.
+function overHistory(first) {
+  const h = makeShell({ search: '', browserStore: homeStore('mehrlander/web-tools') });
+  const go = (qs) => { h.location.search = qs; h.location.hash = ''; return h.shell.restoreFromUrl(); };
+  const entries = [];
+  const move = (kind) => (s, t, u) => { entries.push(kind + ' ' + String(u).split('?')[1]); h.location.search = '?' + (String(u).split('?')[1] || ''); };
+  h.history.pushState = move('push'); h.history.replaceState = move('replace');
+  h.shell.ensureBrowser = async () => {};
+  h.shell.hasToken = () => false;
+  return { ...h, go, entries, now: () => h.location.search };
+}
+// A value for each key that takes only certain ones; the rest take any text.
+const VALUES = { window: '7', grain: 'edge', order: 'recent', group: 'inquiry', tab: '', view: '', file: '', project: 'projects/a', program: 'sessions',
+  session: 'aaaa1111', app: '', on: '', repo: '', ref: '', at: '2026-12-01T00:00:00Z', itemtab: 'turns', floor: '' };
+const TABS = { sessions: ['', 'table', 'repos', 'compactions', 'gemini'], map: ['set', 'skills', 'harness'], docs: ['', 'policy', 'default'], program: ['', 'areas'], lists: ['jot'], here: ['usage'], branches: ['table'] };
+
+test('Back to a view\'s bare address undoes every key the address before it carried', async () => {
+  const kept = [];
+  for (const row of rows) {
+    if (['app', 'public'].includes(row.key)) continue;
+    const bare = '?view=' + (row.addr || row.key) + (row.key === 'project' ? '&project=projects/a' : row.key === 'program' ? '&program=sessions' : '');
+    const plain = overHistory();
+    await plain.go(bare);
+    for (const tab of TABS[row.key] || ['']) {
+      const h = overHistory(), p = new URLSearchParams(bare);
+      for (const k of shell.VIEW_KEYS) if (VALUES[k] !== '' && !p.has(k)) p.set(k, VALUES[k] || 'x');
+      if (tab) p.set('tab', tab);
+      await h.go('?' + p);
+      await h.go(bare);
+      // Calls and Props always have an item in view, and stamp it.
+      const now = ['calls', 'props'].includes(row.key) ? h.now().replace('&item=x', '') : h.now();
+      if (now !== plain.now()) kept.push(row.key + (tab && ' on ' + tab) + ': ' + now);
+    }
+  }
+  assert.deepEqual(kept, [], 'read the key in the row\'s open()');
+});
+
+test('an address inside the app narrows Sessions and opens a program\'s board as a cold load does', async () => {
+  const h = overHistory();
+  for (const at of ['?view=sessions&list=aaaa1111&topic=x&tab=table', '?view=program&program=surfacing&pick=abc', '?view=program&program=surfacing&board=b1']) {
+    await h.go(at);
+    assert.equal(h.now(), at);
+  }
+});
+
+test('a filter leaves the address with the view it filters', async () => {
+  const h = overHistory();
+  await h.go('?view=docs&in=mehrlander/home&watch=x&author=claude');
+  h.shell.goLists();
+  assert.equal(h.now(), '?view=lists');
+  await h.go('?view=pages&q=draft&filter=all');
+  assert.equal(h.now(), '?q=draft&filter=all&view=pages');
+  h.shell.goLists();
+  assert.equal(h.now(), '?view=lists');
+});
+
+test('two Backs in quick succession end on the second, and a view opened during the wait stays', async () => {
+  const h = overHistory(), waits = [];
+  h.shell.ensureBrowser = () => new Promise((done) => waits.push(done));
+  const first = h.go('?view=config'), second = h.go('?view=code');
+  waits[1](); await second;
+  waits[0](); await first;
+  assert.deepEqual([h.shell.view, h.now(), h.shell._restoring], ['code', '?view=code', false]);
+  const third = h.go('?view=config');
+  h.shell.goLists();
+  waits[2](); await third;
+  assert.deepEqual([h.shell.view, h.now()], ['lists', '?view=lists']);
+  assert.ok(!h.entries.some((e) => e.startsWith('push')), 'and the entries ahead are kept: ' + h.entries);
+});
+
+test('a change within a view restamps its entry, and one that the caller names adds one', () => {
+  const h = overHistory();
+  h.shell.view = 'map'; h.shell.mapTab = 'set';
+  h.shell.setMapCtx({ setintent: 'a' });
+  h.shell.setMapCtx({ setintent: 'b' }, { push: true });
+  assert.deepEqual(h.entries.map((e) => e.split(' ')[0]), ['replace', 'push']);
+});
+
+test('a pasted session link opens the session from a view with no estate, one entry on', async () => {
+  const h = overHistory();
+  h.shell.view = 'map';
+  assert.equal(h.shell.openSessionRow({ id: '2bf8fcae', day: '2026-12-01' }), true);
+  assert.deepEqual(h.entries, ['push view=sessions&item=2bf8fcae']);
+});
+
+test('the Visited list names an open file by its name', () => {
+  const h = overHistory();
+  h.shell.goFiles('docs', 'docs/loader.md');
+  assert.match(h.shell.navLabel(), /· loader\.md$/);
+});
+
+test('a Tending link shows its finding whatever repository a card had left as the filter', async () => {
+  const h = overHistory();
+  h.shell.goTending({ repo: 'me/a' });
+  await h.go('?view=tending&item=f1');
+  assert.deepEqual([h.shell.tendingRepo, h.shell.tendingItem], ['', 'f1']);
+});
+
+test('each stop a swipe walks to lights its own entry', () => {
+  const h = overHistory();
+  for (const stop of h.shell.swipeStops) { stop.go(); assert.ok(h.shell.navActive(stop), stop.label); }
+});
+
+test('the address keeps its separators plain whoever writes it', () => {
+  const h = overHistory();
+  h.location.search = '?app=a%40claude%2Fx%3Ab';
+  h.shell._dockStamp();
+  assert.equal(h.now(), '?app=a@claude/x:b');
+});
+
+test('what is picked inside a view is in its address: opening one is an entry, moving between them is not', () => {
+  const h = overHistory(), s = h.shell;
+  s.checkCache = async () => {};
+  const walk = (...steps) => { h.entries.length = 0; steps.forEach(([name, ...given]) => s[name](...given)); return h.entries.splice(0).filter((e) => !e.endsWith('undefined')); };   // less the mark an opened row leaves on its entry
+  const push = { push: true };
+  assert.deepEqual(walk(['goBranches'], ['setDetail', 'me/a@x', push], ['setDetail', 'me/a@x'], ['setDetail', 'me/a@y'], ['setDetail', '']),
+    ['push view=branches', 'push view=branches&item=me/a@x', 'replace view=branches&item=me/a@y', 'replace view=branches']);
+  assert.deepEqual(walk(['setDeck', 'me/a@x,me/b@y'], ['setDeck', ''], ['setBranchWindow', 1 / 24], ['setBranchWindow', 1]),
+    ['push view=branches&branches=me/a@x%2Cme/b@y', 'push view=branches', 'push view=branches&window=1h', 'push view=branches']);
+  assert.deepEqual(walk(['goSessions'], ['setSessionList', 'a,b'], ['setSessionTopic', 'maps'], ['setSessionList', ''], ['setSessionTopic', '']),
+    ['push view=sessions', 'push view=sessions&list=a%2Cb', 'push view=sessions&list=a%2Cb&topic=maps', 'push view=sessions&topic=maps', 'push view=sessions']);
+  assert.deepEqual(walk(['goInquiries'], ['setInquiriesGroup', 'program'], ['setInquiriesPicks', { status: 'open' }], ['setInquiriesItem', 'q1'], ['setInquiriesPicks', {}]),
+    ['push view=inquiries', 'replace view=inquiries&group=program', 'replace view=inquiries&group=program&status=open',
+     'replace view=inquiries&group=program&status=open&item=q1', 'replace view=inquiries&group=program&item=q1']);
+  assert.deepEqual(walk(['goState'], ['setStateItem', 'pins', push], ['setStateItem', 'looks'], ['setStateItem', '']),
+    ['push view=state', 'push view=state&item=pins', 'replace view=state&item=looks', 'replace view=state']);
+  assert.deepEqual(walk(['goRendered'], ['setRendered', { item: 'view/map' }], ['setRendered', { tab: 'walkthroughs' }]),
+    ['push view=rendered', 'replace view=rendered&item=view/map', 'replace view=rendered&tab=walkthroughs']);
+  assert.deepEqual(walk(['goProgram', 'surfacing'], ['setProgramBoard', 'reach'], ['setProgramBoard']),
+    ['push view=program&program=surfacing', 'push view=program&program=surfacing&board=reach', 'push view=program&program=surfacing']);
+  // A pane off screen settling on a row leaves the address of the view that is on.
+  assert.deepEqual(walk(['goResearch'], ['setResearchItem', 'r1'], ['setInquiriesItem', 'q2'], ['setRendered', { item: 'view/lists', tab: '' }]),
+    ['push view=research', 'replace view=research&item=r1']);
 });

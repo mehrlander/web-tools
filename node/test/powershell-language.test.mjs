@@ -11,8 +11,8 @@ const { inspect, compareCompanions, compareTheme, compareStructure } = window.Po
 test('PowerShell outline masks comments, here-strings, multiline strings, and escaped quotes', () => {
   const source = [
     '<# function Fake-Comment {}',
-    '<# nested block #>',
-    'function Still-Comment {} #>',
+    '<# a second opening does not nest, so the next closing ends it #>',
+    'function Get-After {}',
     '$sample = @\'',
     'function Fake-Here {}',
     '$bad && Other-Bad',
@@ -30,8 +30,16 @@ test('PowerShell outline masks comments, here-strings, multiline strings, and es
   const result = inspect(source, 'Module.psm1');
   assert.equal(result.language, 'powershell');
   assert.equal(result.heuristic, true);
-  assert.deepEqual(result.symbols.map(s => [s.name, s.kind, s.line]), [['Get-Real', 'function', 14], ['$Name', 'parameter', 15]]);
+  assert.deepEqual(result.symbols.map(s => [s.name, s.kind, s.line]), [['Get-After', 'function', 3], ['Get-Real', 'function', 14], ['$Name', 'parameter', 15]]);
   assert.deepEqual(result.diagnostics, []);
+});
+
+test('the outline and the function list read the same parameters, wherever they are declared', () => {
+  const { functions } = window.PowerShellLanguage;
+  for (const source of ['function Get-A() { param($Path, $Name) }', 'function Get-A($Path, $Name) { 1 }', 'function Get-A { [CmdletBinding()] param($Path, $Name) }']) {
+    assert.deepEqual(functions(source).map(f => [f.name, f.params, f.start, f.end]), [['Get-A', ['$Path', '$Name'], 0, source.length]], source);
+    assert.equal(inspect(source).symbols[0].detail, '$Path, $Name', source);
+  }
 });
 
 test('nested parameter attributes and defaults do not create spurious parameters', () => {
@@ -81,6 +89,7 @@ test('module, assembly, and dot-source references retain expressions without res
     "using module './Utilities.psm1'",
     "Add-Type -AssemblyName 'PresentationFramework'",
     "Add-Type -TypeDefinition 'class Fake {}'",
+    "Add-Type 'class AlsoFake {}'",
     '# Import-Module Not-Real',
     '$example = "Import-Module Also-Not-Real"',
   ].join('\n');
@@ -125,6 +134,7 @@ test('ternary and null-coalescing observations skip the Where-Object alias, scop
     '$value = if ($ready) { 1 } else { 2 }',
     '$path = C:\\Temp\\out.txt; $script:total ??= 0',
     '$size = ($file.Length -gt 0) ? "$($file.Length) bytes" : \'empty\'',
+    'Write-Host Ready ? $script:name',
   ].join('\r\n');
   assert.deepEqual(inspect(source).diagnostics.map(d => [d.rule, d.line]), [
     ['ps51-ternary', 1], ['ps51-null-coalescing', 5], ['ps51-null-coalescing', 6], ['ps51-null-coalescing-assignment', 11], ['ps51-ternary', 12],

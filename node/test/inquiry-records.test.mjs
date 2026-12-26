@@ -2,8 +2,8 @@
 // against the records on disk and two made-up ones: every record parses to a
 // row, the questions and the latest progress entry are read from their
 // sections, a row's short name comes from name: or the id, its linked user
-// calls are read from both link forms, and the list order runs draft, open,
-// closed, dropped, then by program, a row with a call waiting first.
+// calls are read from both link forms, and the list order runs seed, draft,
+// open, closed, dropped, the latest action first inside each.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,16 +17,14 @@ globalThis.window = window;
 new Function(readFileSync(path.join(repoRoot, 'lib/kits/inquiry-records.js'), 'utf8'))();
 const R = window.InquiryRecords;
 
-// The store's records at inquiries/, or at tracker/inquiries/ until the move.
-const at = privateDir(R.DIR) ? R.DIR : privateDir(R.OLD_DIR) ? R.OLD_DIR : '';
-const dir = at && privateDir(at);
+const dir = privateDir(R.DIR);
 
 test('every record on disk parses to a row named by its file', { skip: !dir && privateSkip(R.DIR) }, () => {
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
-    const row = R.parse(f, readFileSync(path.join(dir, f), 'utf8'), at);
+    const row = R.parse(f, readFileSync(path.join(dir, f), 'utf8'));
     assert.ok(row, f);
     assert.equal(row.id + '.md', f);
-    assert.equal(row.file, at + '/' + f);
+    assert.equal(row.file, R.DIR + '/' + f);
   }
 });
 
@@ -41,19 +39,20 @@ const fakeGh = (files) => ({
   async get(p) { if (!(p in files)) throw new Error('404 Not Found'); return { text: files[p] }; },
 });
 
-test('list and get read inquiries/, and fall back to tracker/inquiries/ only where it is missing', async () => {
-  const both = fakeGh({ 'inquiries/a-111111.md': 'new', 'tracker/inquiries/a-111111.md': 'old', 'tracker/inquiries/b-222222.md': 'old b' });
-  assert.equal((await R.list(both)).dir, 'inquiries');
-  assert.deepEqual(await R.get(both, 'a-111111'), { path: 'inquiries/a-111111.md', text: 'new' });
-  assert.deepEqual(await R.get(both, 'b-222222'), { path: 'tracker/inquiries/b-222222.md', text: 'old b' });
-  const old = fakeGh({ 'tracker/inquiries/a-111111.md': 'old' });
-  const listed = await R.list(old);
-  assert.equal(listed.dir, 'tracker/inquiries');
-  assert.deepEqual(listed.entries.map((e) => e.name), ['a-111111.md']);
-  const broken = { ls: async () => { throw new Error('rate limited'); }, get: async () => { throw new Error('rate limited'); } };
-  await assert.rejects(R.list(broken), /rate limited/);
-  await assert.rejects(R.get(broken, 'a-111111'), /rate limited/);
-  assert.equal(R.parse('a-111111.md', '---\nid: a-111111\n---\n', R.OLD_DIR).file, 'tracker/inquiries/a-111111.md');
+test('list and get read inquiries/, and a failure is the caller\'s, a missing record included', async () => {
+  const gh = fakeGh({ 'inquiries/a-111111.md': 'new', 'tracker/inquiries/b-222222.md': 'old b' });
+  assert.deepEqual((await R.list(gh)).entries.map((e) => e.name), ['a-111111.md']);
+  assert.deepEqual(await R.get(gh, 'a-111111'), { path: 'inquiries/a-111111.md', text: 'new' });
+  await assert.rejects(R.get(gh, 'b-222222'), /404/);
+  const refused = async () => { throw new Error('rate limited'); };
+  await assert.rejects(R.list({ ls: refused }), /rate limited/);
+  await assert.rejects(R.get({ get: refused }, 'a-111111'), /rate limited/);
+});
+
+test('a one-digit hour is read as two, so times sort as text', () => {
+  const log = '- 2026-12-01 9:15Z: Early.\n- 2026-12-01 10:00Z: Late.';
+  const r = R.read(rec('t-111111', 'open', 'p', '## Positions\n\n- **Lead, 2026-12-01 9:15Z.** Yes.\n\n## Decisions\n\n- 2026-12-01 at 9:15Z: Yes.\n\n## Progress log\n\n' + log));
+  assert.deepEqual([r.positions[0].time, r.decisions[0].time, ...r.log.map((e) => e.time)], ['09:15', '09:15', '09:15', '10:00']);
 });
 
 const rec = (id, status, program, body) => `---\nid: ${id}\ntitle: T ${id}\nstatus: ${status}\nprogram: ${program}\nopened: 2026-12-01\n---\n# T\n${body}`;
@@ -141,4 +140,12 @@ test('workthreads() reads sessions/workthreads/current.json as Threads rows, new
   assert.equal(rows[1].href, 'https://github.com/mehrlander/web-tools/pull/12');
   assert.deepEqual(R.workthreads(null), []);
   assert.equal(R.WORKTHREADS, 'sessions/workthreads/current.json');
+});
+
+test('a title quoted for YAML reads without its quotes, and a quoted word inside one stays', () => {
+  const title = (v) => R.parse('a.md', `---\nid: a\ntitle: ${v}\n---\n`).title;
+  assert.equal(title('"Tabs: New, Threads and Matters"'), 'Tabs: New, Threads and Matters');
+  assert.equal(title("'The panel''s header: a footer'"), "The panel's header: a footer");
+  assert.equal(title('A "New" badge on app material'), 'A "New" badge on app material');
+  assert.equal(title('"New" and "Old"'), '"New" and "Old"');
 });

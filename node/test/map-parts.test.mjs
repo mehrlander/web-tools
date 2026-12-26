@@ -11,7 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
@@ -30,11 +30,13 @@ const PARTS = [...table.matchAll(/^    (\w+): \{ file: '([^']+)', data: '(\w+)',
 const TABS = parseCsv(read('docs/map-tabs.csv')).map(r => r.tab);
 // The tabs a file's markup shows: its sections' x-show.
 const drawn = src => new Set([...src.matchAll(/<section x-show="([^"]*)"/g)]
-  .flatMap(m => [...m[1].matchAll(/mapTab ?===? ?'([\w-]+)'/g)].map(t => t[1])));
+  .flatMap(m => [...m[1].matchAll(/mapTab ?===? ?'([\w-]+)'|\[([^\]]*)\]\.includes\(mapTab\)/g)]
+    .flatMap(t => t[1] ? [t[1]] : [...t[2].matchAll(/[\w-]+/g)].map(String))));
 
 test('MAP_PARTS parses, and names every part file', () => {
-  assert.ok(PARTS.length > 0, 'no part parsed from MAP_PARTS');
-  assert.deepEqual(PARTS.map(p => p.file).sort(), [...PART_FILES].sort());
+  const files = readdirSync(path.join(repoRoot, 'lib/alpineComponents')).filter(f => /^map-.*\.js$/.test(f)).map(f => 'lib/alpineComponents/' + f);
+  assert.deepEqual(PARTS.map(p => p.file).sort(), files.sort());
+  assert.deepEqual([...PART_FILES].sort(), files, 'and map-source.mjs reads the same table');
 });
 
 test('every Map address is drawn by one part, or by the frame while INLINE names it', () => {

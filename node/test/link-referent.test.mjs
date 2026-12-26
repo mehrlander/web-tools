@@ -6,13 +6,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const w = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/link-referent.js'), 'utf8'))(w);
-const R = w.LinkReferent;
+const notes = [], jobs = [];
+const w = { __note: (e, about) => notes.push([e.message, about.why]), __job: (name, opts, fn) => { jobs.push([name, opts.cause]); return fn(); } };
+loadKit('link-route', { window: w });
+const { LinkReferent: R } = loadKit('link-referent', { window: w });
 
 const APP = 'https://mehrlander.github.io/web-tools/app/';
 const LOOK = {
@@ -106,6 +105,22 @@ test('an outside page is its host with the site\'s own favicon; a failed read ke
   assert.equal(r.img, 'https://www.example.org/favicon.ico');
   const miss = await R.resolve('https://github.com/mehrlander/web-tools/pull/99', { kind: 'pull request', repo: 'mehrlander/web-tools', pr: '99' }, env);
   assert.equal(miss.title, 'web-tools#99', 'the sketch stands when the read fails');
+  assert.deepEqual(miss.state, { label: 'Not read', tone: 'warning' });
+  assert.deepEqual(notes.at(-1), ['404', 'the card shows only what the address says']);
+  assert.ok(jobs.length && jobs.every(j => j[0] === 'dropped link' && j[1] === 'drop'), 'its reads belong to a named job');
   const bare = await R.resolve('https://github.com/mehrlander/web-tools/pull/12', { kind: 'pull request', repo: 'mehrlander/web-tools', pr: '12' }, {});
   assert.equal(bare.title, 'web-tools#12', 'with no env, the sketch');
+});
+
+test('an address with a bare percent sign is drawn as written', async () => {
+  const r = await R.resolve('https://www.example.com/50%-off', { kind: 'other' }, env);
+  assert.equal(r.title, 'example.com');
+  assert.equal(r.sub, '/50%-off');
+});
+
+test('an old view key is the view the app opens for it', async () => {
+  const r = await R.resolve(APP + '?view=usage', { kind: 'app address', opens: '/web-tools/app/?view=usage', where: 'Token usage view' }, { ...env, routes: async () => { throw new Error('offline'); } });
+  assert.equal(r.title, 'Token usage view');
+  assert.deepEqual(notes.at(-1), ['offline', 'the view is named by its key']);
+  assert.equal(r.state, null, 'the thing itself was not what failed');
 });

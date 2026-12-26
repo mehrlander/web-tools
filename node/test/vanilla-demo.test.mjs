@@ -19,12 +19,17 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadKit, makeWindow } from './bootstrap.mjs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { loadKit, makeWindow, repoRoot, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow();
 // jsdom ships no Web Animations API and example() animates its entrance.
 window.Element.prototype.animate ??= function () { return { finished: Promise.resolve() }; };
 global.Element = window.Element;
+global.addEventListener = window.addEventListener.bind(window);
+global.location = window.location;
 
 // The editor the sandbox cannot load, in the shape block() consumes: a promise
 // of a handle with getValue/setValue.
@@ -47,7 +52,7 @@ global.proof = window.proof;
 loadKit('vanilla-demo', { window });
 const demo = window.demo;
 
-const tick = (ms = 12) => new Promise(r => setTimeout(r, ms));
+const later = () => new Promise(r => setTimeout(r, 40));
 
 // The rendered example, plus the handles a test needs to drive it.
 function render(cfg) {
@@ -62,7 +67,13 @@ function render(cfg) {
 
 test('the format offers a stage kind, and the legend can name it', () => {
   assert.ok(demo.PROOF_META.stage, 'stage is one of the kinds');
-  assert.ok(demo.PROOF_META.stage.label && demo.PROOF_META.stage.icon);
+  const mount = window.document.createElement('div');
+  demo.legend(mount, ['stage']);
+  assert.equal(mount.textContent, demo.PROOF_META.stage.label);
+  assert.ok(mount.querySelector('i').classList.contains(demo.PROOF_META.stage.icon));
+  mount.replaceChildren();
+  demo.legend(mount);
+  assert.ok(mount.textContent.includes(demo.PROOF_META.stage.label), 'a legend given no kinds names them all');
 });
 
 test('a stage snippet is handed an element to draw into', async () => {
@@ -72,19 +83,19 @@ test('a stage snippet is handed an element to draw into', async () => {
   });
   assert.ok(runBtn, 'a host kind runs only on Run, so the button has to be there');
   runBtn.click();
-  await tick();
-  assert.match(sec.textContent, /drawn/);
+  await until(() => sec.textContent.includes('drawn'), 'the drawing');
 });
 
 test('a second Run is a second demonstration, not a second copy', async () => {
   const { sec, runBtn } = render({
     kind: 'stage',
-    code: `stage.append(document.createElement('hr'));`,
+    code: `stage.append(document.createElement('hr')); stage.dataset.run = ++window.stageRuns;`,
   });
-  runBtn.click();
-  await tick();
-  runBtn.click();
-  await tick();
+  window.stageRuns = 0;
+  for (const run of ['1', '2']) {
+    runBtn.click();
+    await until(() => sec.querySelector(`[data-run="${run}"]`), 'run ' + run);
+  }
   assert.equal(sec.querySelectorAll('hr').length, 1, 'the stage is cleared before each run');
 });
 
@@ -97,8 +108,7 @@ test('a stage keeps the console after its run returns, since what it wired runs 
     code: `setTimeout(() => console.log('from the handler'), 0);`,
   });
   runBtn.click();
-  await tick(40);
-  assert.match(log(), /from the handler/);
+  await until(() => log().includes('from the handler'), 'the late line');
 });
 
 test('a parent snippet gives the console back when its run ends', async () => {
@@ -107,7 +117,7 @@ test('a parent snippet gives the console back when its run ends', async () => {
     code: `setTimeout(() => console.log('after the fact'), 0);`,
   });
   runBtn.click();
-  await tick(40);
+  await later();
   assert.doesNotMatch(log(), /after the fact/,
     'a parent captures its run and nothing after it');
 });
@@ -116,16 +126,14 @@ test('what a snippet logs while it runs reaches its own box either way', async (
   for (const kind of ['parent', 'stage']) {
     const { runBtn, log } = render({ kind, code: `console.log('during ${kind}');` });
     runBtn.click();
-    await tick();
-    assert.match(log(), new RegExp(`during ${kind}`), kind);
+    await until(() => log().includes(`during ${kind}`), `the ${kind} line`);
   }
 });
 
 test('a thrown snippet reports the error rather than failing silently', async () => {
   const { runBtn, log } = render({ kind: 'parent', code: `throw new Error('bang');` });
   runBtn.click();
-  await tick();
-  assert.match(log(), /bang/);
+  await until(() => log().includes('✗bang'), 'the error, marked as one');
 });
 
 // Rule 3, as a layout rather than a cap. Held here because the alternative is
@@ -149,4 +157,66 @@ test('the prose rail carries the kicker, the title and the commentary', () => {
   assert.match(rail.textContent, /1\.1/);
   assert.match(rail.textContent, /A title/);
   assert.match(rail.textContent, /commentary/);
+});
+
+test('Copy says Copied only when the text was written', async (t) => {
+  const { copy } = window;
+  t.after(() => { window.copy = copy; });
+  const { sec } = render({ kind: 'parent', code: '1;' });
+  const btn = [...sec.querySelectorAll('button')].find((b) => b.textContent.includes('Copy'));
+  for (const [answer, says] of [[false, 'Copy failed'], [true, 'Copied']]) {
+    window.copy = { text: async () => answer };
+    btn.click();
+    await until(() => btn.textContent === says, says);
+  }
+});
+
+test('a script that does not read leaves the rest of the page drawn, and its block says which', async (t) => {
+  const { GH } = fakeGH({ files: { 'lib/kits/good.js': 'window.good = 1', 'lib/kits/gone.js': 500 } });
+  const jobs = [], docs = [], was = window.GH;
+  Object.assign(window, { GH, __job: (name, o, fn) => { jobs.push(name); return fn(); } });
+  global.gh = new GH({ repo: 'me/tools', loadBase: 'lib/' });
+  window.proof.doc = (kind, code, o) => { docs.push(o.inject); return ''; };
+  t.after(() => { window.GH = was; delete window.__job; delete global.gh; window.proof.doc = () => ''; });
+  const sectionsEl = window.document.body.appendChild(window.document.createElement('div'));
+  const ex = (title, ...inject) => ({ title, lang: 'js', kind: 'console', code: '1;', inject });
+  await demo.mount({ sectionsEl, sections: [{ title: 'One', examples: [ex('a', 'kits/good.js'), ex('b', 'kits/gone.js')] }] });
+  const [a, b] = sectionsEl.querySelectorAll('section > div');
+  assert.doesNotMatch(a.textContent, /could not be read/);
+  assert.match(b.textContent, /1 script could not be read: gone\.js/);
+  assert.deepEqual(docs, [[{ code: 'window.good = 1' }], []]);
+  assert.deepEqual(jobs, ['Demo scripts']);
+});
+
+test('an editor that arrives after the notice takes its place', async (t) => {
+  const { create } = window.cm6;
+  let arrive;
+  window.cm6.create = (host) => new Promise((done) => { arrive = () => {
+    host.append(Object.assign(window.document.createElement('div'), { className: 'cm-editor', textContent: 'editor' }));
+    done({ getValue: () => '', setValue() {}, setFontSize() {}, setLineNumbers() {}, setWrap() {} });
+  }; });
+  t.after(() => { window.cm6.create = create; });
+  t.mock.method(console, 'error', () => {});
+  const { sec } = render({ kind: 'parent', code: '1;' });
+  demo.verifyEditors('timeout');
+  assert.match(sec.textContent, /Editor didn’t load/);
+  arrive();
+  await until(() => !sec.textContent.includes('Editor didn’t load'), 'the editor alone');
+  assert.ok(sec.querySelector('.cm-editor'));
+});
+
+test('a kit a demo injects into its frames reads nothing the frame does not have', () => {
+  // A proof frame holds the injected kit alone: no GH, no loader, no other kit.
+  for (const f of readdirSync(join(repoRoot, 'lib/kits/demos')).filter((f) => f.endsWith('.html'))) {
+    const page = readFileSync(join(repoRoot, 'lib/kits/demos', f), 'utf8');
+    for (const [, list] of page.matchAll(/inject(?: =|:) (\[[^\]]+\])/g))
+      for (const [, kit] of list.matchAll(/'(kits\/[\w-]+\.js)'/g))
+        assert.doesNotMatch(readFileSync(join(repoRoot, 'lib', kit), 'utf8'), /window\.(GH|gh|GzPayload)\b/, `${f} injects ${kit}`);
+  }
+});
+
+test('code put into a context template is put in as it was written', () => {
+  const code = "<b>$$5 and $& and $' and $`</b>";
+  const { proof } = loadKit('proof', { window: makeWindow().window });
+  assert.ok(proof.doc('context', code, { context: '<main>{{slot}}</main>' }).includes('<main>' + code + '</main>'));
 });

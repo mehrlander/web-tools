@@ -11,8 +11,10 @@ import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { makeWindow } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
+import { scratch, scratchRepo } from './scratch-git.mjs';
 
 const at = (...p) => join(repoRoot, ...p);
 const HOLD = at('skills/documentation/doc-hold.py'), CONVERT = at('skills/documentation/convert-propositions.py');
@@ -35,7 +37,7 @@ const ed = (w, extra = {}) => ({ from: w + ' line here.', to: w + ' line, plainl
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 window.gh = { load: async () => {} };
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/matters.js', 'lib/kits/doc-releases.js', 'lib/kits/propositions.js', 'lib/kits/call-answer.js'])
+for (const k of ['lib/kits/repo-address.js', 'lib/kits/kept-files.js', 'lib/kits/matters.js', 'lib/kits/doc-releases.js', 'lib/kits/propositions.js', 'lib/kits/call-answer.js'])
   new window.Function('window', readFileSync(at(k), 'utf8'))(window);
 const P = window.Propositions;
 
@@ -145,21 +147,20 @@ test('every proposition in the sibling web-tools-private checkout is valid, and 
   for (const [old, v] of Object.entries(read(LIVE, 'ids.json'))) for (const n of [].concat(v)) assert.ok(ns.has(n), old + ' names ' + n);
 });
 
+// The store's files, by path, as they were and once converted.
+const storeFiles = (root) => Object.fromEntries(['.web-tools.json', ...['doc-holds', 'matters', 'propositions'].flatMap((d) => existsSync(join(root, d)) ? readdirSync(join(root, d)).map((f) => d + '/' + f) : [])]
+  .map((p) => [p, readFileSync(join(root, p), 'utf8')]));
+const OLD = scratch('props-');
+put(OLD, oldStore());
+const BEFORE = storeFiles(OLD);
+assert.equal(convert(OLD, '--shared', join(OLD, 'shared.json'), '--write').status, 0);
+const CONVERTED = storeFiles(OLD);
+
 // A converted store with a remote, and the repository its documents are in.
-function sandbox(seed = null) {
-  const box = mkdtempSync(join(tmpdir(), 'props-')), init = (name, files) => {
-    const origin = join(box, 'acme', name + '.git'), work = join(box, 'acme', name);
-    mkdirSync(origin, { recursive: true }); mkdirSync(join(box, 'acme'), { recursive: true });
-    git(origin, 'init', '-q', '--bare', '-b', 'main'); git(box, 'clone', '-q', origin, work); git(work, 'checkout', '-q', '-b', 'main');
-    put(work, files);
-    return work;
-  };
-  const push = (w, m = 'seed') => { git(w, 'add', '-A'); git(w, 'commit', '-qm', m); git(w, 'push', '-q', 'origin', 'main'); git(w, 'fetch', '-q', 'origin'); };
-  const store = init('store', seed || oldStore());
-  if (!seed) assert.equal(convert(store, '--shared', join(store, 'shared.json'), '--write').status, 0);
-  push(store);
-  const repo = init('widget', { 'docs/guide.md': GUIDE, 'docs/b.md': '# B\n\nOne sentence of B.\n' });
-  push(repo);
+function sandbox(seed = CONVERTED) {
+  const box = scratch('props-'), init = (name, files) => scratchRepo({ files, origin: true, at: join(box, 'acme', name) }).dir;
+  const push = (w, m) => { git(w, 'add', '-A'); git(w, 'commit', '-qm', m); git(w, 'push', '-q', 'origin', 'main'); git(w, 'fetch', '-q', 'origin'); };
+  const store = init('store', seed), repo = init('widget', { 'docs/guide.md': GUIDE, 'docs/b.md': '# B\n\nOne sentence of B.\n' });
   const S = ['--store', join(store, 'doc-holds')];
   const run = (...a) => spawnSync('python3', ['-B', HOLD, ...a, ...S], { cwd: repo, env: ENV, encoding: 'utf8' });
   const ok = (...a) => { const r = run(...a); assert.equal(r.status, 0, a.join(' ') + '\n' + r.stderr); return r.stdout; };
@@ -434,38 +435,24 @@ print(json.dumps(n))`, HOLD], { encoding: 'utf8' }));
 });
 
 // The kits over the converted store, held in memory as GitHub serves it.
-const files = new Map();
+const STORE_AT = 'mehrlander/web-tools-private@main:';
 let conflict = null;
-class FakeGH {
-  constructor(o = {}) { this.repo = o.repo; }
-  async get(p) {
-    if (this.repo === 'acme/widget') return { text: GUIDE };
-    if (files.has(p)) return { text: files.get(p), sha: 's' + files.get(p).length };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(p, o = {}) {
-    if (p === '/user') return { login: 'owner' };
-    if (o.method === 'PUT') {
-      if (conflict) { const f = conflict; conflict = null; f(); throw Object.assign(new Error('409'), { status: 409 }); }
-      files.set(p.replace(/^contents\//, ''), Buffer.from(JSON.parse(o.body).content, 'base64').toString('utf8')); return {};
-    }
-    const dir = p.replace('git/trees/main:', '') + '/', tree = [...files.keys()].filter((k) => k.startsWith(dir) && !k.slice(dir.length).includes('/'));
-    if (!tree.length) throw Object.assign(new Error('404'), { status: 404 });
-    return { tree: tree.map((k) => ({ type: 'blob', path: k.slice(dir.length), sha: k })) };
-  }
-  async _blobBytes(sha) { return new TextEncoder().encode(files.get(sha)); }
-  static FRESH = {};
-  static toBase64 = (t) => Buffer.from(t, 'utf8').toString('base64');
-}
-window.GH = FakeGH; window.TOKEN = 't'; window.Diff = {}; window.MdSurface = { patch: () => 'PATCH' }; window.TextDecoder = TextDecoder;
-for (const k of ['lib/vanilla-bundle.js', 'lib/alpineComponents/user-call-form.js']) new window.Function(readFileSync(at(k), 'utf8'))();
+const gh = fakeGH({ files: { 'acme/widget:docs/guide.md': GUIDE }, answers: { '/user': { login: 'owner' },
+  'PUT contents/**': async () => { const f = conflict; conflict = null; f?.(); },
+  'git/trees/main:*': (r) => {
+    const dir = r.path.slice('git/trees/main:'.length) + '/', tree = files.keys().filter((k) => k.startsWith(dir) && !k.slice(dir.length).includes('/'));
+    return tree.length ? { tree: tree.map((k) => ({ type: 'blob', path: k.slice(dir.length), sha: blobSha(files.get(k)) })) } : 404;
+  } } });
+const files = {
+  keys: () => Object.keys(gh.files).filter((k) => k.startsWith(STORE_AT)).map((k) => k.slice(STORE_AT.length)),
+  get: (p) => gh.files[STORE_AT + p], set: (p, text) => { gh.files[STORE_AT + p] = text; },
+  clear: () => { for (const k of files.keys()) delete gh.files[STORE_AT + k]; },
+};
+window.GH = gh.GH; window.TOKEN = 't'; window.Diff = {}; window.MdSurface = { patch: () => 'PATCH' }; window.TextDecoder = TextDecoder;
+for (const k of ['lib/vanilla-bundle.js']) new window.Function(readFileSync(at(k), 'utf8'))();
 const load = (converted = true) => {
-  const root = mkdtempSync(join(tmpdir(), 'props-'));
-  put(root, oldStore());
-  if (converted) assert.equal(convert(root, '--shared', join(root, 'shared.json'), '--write').status, 0);
   files.clear();
-  for (const d of ['doc-holds', 'matters', 'propositions']) if (existsSync(join(root, d))) for (const f of readdirSync(join(root, d))) files.set(d + '/' + f, readFileSync(join(root, d, f), 'utf8'));
-  rmSync(root, { recursive: true, force: true });
+  for (const [p, text] of Object.entries(converted ? CONVERTED : BEFORE)) files.set(p, text);
   for (const k of ['Matters', 'DocReleases', 'Propositions']) window[k].clear();
 };
 
@@ -494,6 +481,32 @@ test('the kits give each proposition as a matter and holds, beside the closed ol
   assert.deepEqual([keys(ms.find((m) => m.id === '1')), keys(ms.find((m) => m.id === '3')), keys({ id: 'old' })], [['prescriptive-correct', 'descriptive-new'], [], ['descriptive-new']]);
 });
 
+test('one() reads what the store\'s last read does not hold: a record filed since, or left out of it', async () => {
+  load();
+  await P.read({});
+  const nine = JSON.stringify({ ...GOOD, n: 9, title: 'Filed since', needs: [], was: {} });
+  assert.equal((await P.one('9')).props.size, 0, 'not there yet');
+  files.set('propositions/9.json', nine);
+  assert.equal((await P.one('9')).props.get(9)?.title, 'Filed since');
+
+  files.set('propositions/9.json', '{ cut');
+  P.clear();
+  assert.deepEqual(J((await P.read({})).unread.map((u) => u.id)), ['9']);
+  await assert.rejects(async () => P.one('9'), /9 could not be read/, 'left out is not the same as absent');
+  files.set('propositions/9.json', nine);
+  P.clear();
+});
+
+test('a proposition that moves changes the mark the lists are known by, and a read that finds nothing new keeps it', async () => {
+  load();
+  const marks = async () => { for (const k of ['Matters', 'DocReleases', 'Propositions']) window[k].clear(); return [(await P.read({})).rev, (await window.Matters.list({})).rev, (await window.DocReleases.list({})).rev]; };
+  const was = await marks();
+  assert.deepEqual(await marks(), was);
+  files.set('propositions/1.json', JSON.stringify({ ...JSON.parse(files.get('propositions/1.json')), why: 'Another reason.' }));
+  const now = await marks();
+  for (const i of [0, 1, 2]) assert.notEqual(now[i], was[i]);
+});
+
 test('before the conversion the kits read the old stores as they did', async () => {
   load(false);
   assert.deepEqual(Array.from(await window.Matters.list({}), (m) => m.id).sort(), ['m-filed-dddddd', 'm-old-cccccc', 'm-one-aaaaaa', 'm-two-bbbbbb']);
@@ -503,7 +516,7 @@ test('before the conversion the kits read the old stores as they did', async () 
 
 test('the owner\'s approval names its document and draft, carries only that draft\'s verdicts, and doc-hold.py reads it', async () => {
   load();
-  const F = window.UserCallForm, log = () => files.get('propositions/1.decisions.jsonl')?.trim().split('\n').map((l) => JSON.parse(l)) || [];
+  const F = window.CallAnswer, log = () => files.get('propositions/1.decisions.jsonl')?.trim().split('\n').map((l) => JSON.parse(l)) || [];
   const get = async (id) => { for (const k of ['Matters', 'DocReleases', 'Propositions']) window[k].clear(); return (await window.DocReleases.list({})).find((r) => r.id === id); };
   // Another tab approves the other document first: its line does not count here.
   conflict = () => files.set('propositions/1.decisions.jsonl', JSON.stringify({ answer: 'approved', at: T0, document: 2, draft: 1, decisions: [] }) + '\n');
@@ -522,7 +535,7 @@ test('the owner\'s approval names its document and draft, carries only that draf
   await F.releaseCall(r, { token: 't' });
   assert.deepEqual(log().map((l) => [l.document, l.draft]), [[2, 1], [1, 1], [1, 2]]);
 
-  const s = sandbox({ '.web-tools.json': { 'doc-holds': 'doc-holds' }, ...Object.fromEntries(files) });
+  const s = sandbox({ '.web-tools.json': { 'doc-holds': 'doc-holds' }, ...Object.fromEntries(files.keys().map((k) => [k, files.get(k)])) });
   try {
     assert.match(s.ok('apply', '1-1', ...HERE(s)), /approved 1-1 in the Props view/);
     assert.match(s.guide(), /Alpha, otherwise\./);

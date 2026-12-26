@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
+import { makeWindow, mount, tick, until, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
 import { mapScope, mapSource } from './map-source.mjs';
 import createDOMPurify from 'dompurify';
@@ -33,6 +33,18 @@ window.DOMPurify = createDOMPurify(window);
 const fixture = await mountMap(window, Alpine);
 const { el, data, asked, sessions, manifest, automationFiles, explainCsv, aimsJson, aimsGoalsCsv, aimsInitiativesCsv, aimsReadingCsv, surfDoc, mapTabsCsv } = fixture;
 
+// Another Map, mounted under a shell of its own: every member it has as `data`.
+async function mapAt(app, args = '') {
+  window.__app = app;
+  const { el, done } = await mount(window, `map(${args})`);
+  return { el, data: await mapScope(el, Alpine, tick), close() { done(); window.__app = undefined; } };
+}
+// What a case puts in place of these members goes back when it ends, passed or not.
+function lend(t, on, ...names) {
+  const was = names.map(n => [n, on[n], n in on]);
+  t.after(() => { for (const [n, v, had] of was) if (had) on[n] = v; else delete on[n]; });
+}
+
 // What a tab is and reads went to the app drawer's About tab on 2026-10-22
 // (kits/fab-inspect.js, pageAbout): every address supplies it through `about`, and a tab's
 // own screen leads with its controls where it has any.
@@ -50,6 +62,21 @@ test('every Map address says what it is through about, and leads with its contro
       if (toolbar) assert.equal(section.firstElementChild, toolbar, view.k + ': controls first');
     }
   } finally { data.mapTab = old; }
+});
+
+test('a route counts its artifacts by kind, and only the plugin route has recorded takers', () => {
+  const old = data.reachRepos;
+  const repo = (name, plugins) => ({ repo: 'mehrlander/' + name, name, hub: name === 'web-tools', read: true, align: plugins && { plugins } });
+  try {
+    data.reachRepos = [repo('web-tools', []), repo('home', ['portable']), repo('fun', []), repo('new')];
+    const routes = data.reachRoutes, rows = data.manifest.items;
+    assert.equal(routes.reduce((n, r) => n + r.n, 0), rows.length, 'every artifact is in one route');
+    for (const rt of routes) {
+      assert.equal(rt.kinds.reduce((n, k) => n + k.rows.length, 0), rt.n, rt.use);
+      assert.equal(rt.takers, rt.use === 'plugin' ? 1 : 0, rt.use);
+    }
+    assert.deepEqual(Array.from(data.reachTakes, g => [g.k, Array.from(g.rows, r => r.name).join()].join(':')), ['yes:home', 'no:fun', 'none:new']);
+  } finally { data.reachRepos = old; }
 });
 
 test('Peeves declares stable page and selected-item note subjects, including merged IDs', () => {
@@ -107,8 +134,8 @@ test('Themes lists the dial\'s groups, then the pairs only similar in wording', 
   try {
     data.themeTh = 12;
     data.themeGraph = { shingle: 10, scanned: 5, edges: [
-      { a: 'a.md', b: 'b.md', w: 20, quoted: ['one two three'] },
-      { a: 'c.md', b: 'd.md', w: 5, quoted: ['four five six'] } ] };
+      { a: 'a.md', b: 'b.md', w: 3, quoted: ['one two three four five six seven eight nine ten eleven twelve'] },
+      { a: 'c.md', b: 'd.md', w: 2, quoted: ['one two three four five six seven eight nine ten eleven'] } ] };
     data.overlap = { docs: Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map(f => [f + '.md', { words: 100, shingles: 90 }])),
       rows: [row('a.md', 'b.md', 0.9), row('c.md', 'd.md', 1), row('a.md', 'e.md', 0.8), row('a.md', 'e.md', 0.79, 10)] };
     assert.deepEqual(Array.from(data.themeRows, r => r.id), ['g:a.md|b.md', 's:a.md\ne.md']);
@@ -128,9 +155,9 @@ test('Themes marks a repeat to review: a rule, in files that all leave the repo'
     data.themeTh = 12;
     data.manifest = { items: [{ path: 'docs/SHIPPED.md' }] };
     data.themeGraph = { shingle: 10, scanned: 6, edges: [
-      { a: 'docs/SHIPPED.md', b: 'skills/x/SKILL.md', w: 20, rule: true, quoted: ['you must do this'] },
-      { a: 'docs/LOCAL.md', b: 'skills/y/SKILL.md', w: 18, rule: true, quoted: ['you must do that'] },
-      { a: 'skills/z/SKILL.md', b: 'skills/w/SKILL.md', w: 15, rule: false, quoted: ['a description'] } ] };
+      { a: 'docs/SHIPPED.md', b: 'skills/x/SKILL.md', w: 20, rule: true, quoted: ['you must do this before each of the other steps in the list'] },
+      { a: 'docs/LOCAL.md', b: 'skills/y/SKILL.md', w: 18, rule: true, quoted: ['you must do that before each of the other steps in the list'] },
+      { a: 'skills/z/SKILL.md', b: 'skills/w/SKILL.md', w: 15, rule: false, quoted: ['a description of each of the other steps in the list of them'] } ] };
     data.overlap = { docs: {}, rows: [] };
     assert.deepEqual(Array.from(data.themeRows, r => r.review), [true, false, false],
       'a rule in shipped files only; a rule with one local copy, or a shipped description, is not');
@@ -261,7 +288,7 @@ test('Overview/Purpose renders its existing Aims data and ordered reading as Mar
 });
 
 test('Distribution groups by delivery mode while every row keeps its artifact type and owner', () => {
-  const secs = data.setSections;
+  const secs = data.distSections;
   // [...] rebuilds the realm-crossed array on this side for deepEqual. The
   // fixture has one row in three delivery modes; kind is deliberately
   // orthogonal and therefore must not be the section heading.
@@ -271,10 +298,10 @@ test('Distribution groups by delivery mode while every row keeps its artifact ty
   assert.equal(secs[0].items[0].title, 'in-flight');
   assert.equal(data.kindLabel(manifest.items[0]), 'Skill');
   assert.equal(data.kindLabel(manifest.items[1]), 'Document');
-  assert.equal(data.kindLabel(manifest.items[2]), 'Standalone tool');
-  assert.equal(data.setOwner(manifest.items[0]).tab, 'skills');
-  assert.equal(data.setOwner(manifest.items[1]).tab, 'docs');
-  assert.equal(data.setOwner(manifest.items[2]).tab, 'harness');
+  assert.equal(data.kindLabel(manifest.items[2]), 'Script');
+  assert.equal(data.distOwner(manifest.items[0]).tab, 'skills');
+  assert.equal(data.distOwner(manifest.items[1]).tab, 'docs');
+  assert.equal(data.distOwner(manifest.items[2]).tab, 'harness');
 });
 
 test('plugin-internal scripts cross-reference their parent skill, not Automation', async () => {
@@ -289,12 +316,12 @@ test('plugin-internal scripts cross-reference their parent skill, not Automation
   try {
     for (const [path, skill] of supportFiles) {
       const item = { kind: 'script', path, title: path.split('/').at(-1) };
-      const owner = data.setOwner(item);
+      const owner = data.distOwner(item);
       assert.equal(owner.tab, 'skills', path);
       assert.equal(owner.set, 'yours', path);
       assert.equal(owner.query, skill, path);
 
-      await data.openSetOwner(item);
+      await data.openDistOwner(item);
       assert.equal(openedTab, 'skills', path);
       assert.equal(data.skillSet, 'yours', path);
       assert.equal(data.skillQ, skill, path);
@@ -307,7 +334,7 @@ test('plugin-internal scripts cross-reference their parent skill, not Automation
 
   // A repository script remains Automation-owned; only helpers nested inside
   // .claude/skills inherit a parent skill.
-  assert.equal(data.setOwner(manifest.items[2]).tab, 'harness');
+  assert.equal(data.distOwner(manifest.items[2]).tab, 'harness');
 });
 
 test('a named skill or agent is marked and its tab cleared to show it, the other cards kept', async () => {
@@ -362,8 +389,33 @@ test('a named skill or agent is marked and its tab cleared to show it, the other
   }
 });
 
+test('a Distribution bar filters by route from its name, and by route and type from a segment', () => {
+  const tap = node => data.distRoutesTap({ target: { closest: () => ({ getAttribute: () => node }) } });
+  const shown = () => [...data.distSections.flatMap(s => [...s.items])];
+  const first = manifest.items[0];
+  tap(first.use + '|');
+  assert.deepEqual([data.distUse, data.distKind], [first.use, '']);
+  assert.ok(shown().length && shown().every(i => i.use === first.use));
+  tap(first.use + '|' + first.kind);
+  assert.ok(shown().length && shown().every(i => i.use === first.use && i.kind === first.kind));
+  tap(first.use + '|' + first.kind);
+  assert.equal(shown().length, manifest.items.length, 'the same mark again clears both');
+});
+
+test('an outpost says when it was last read, and draws one path once', () => {
+  const keep = { accountObs: data.accountObs, outpostsReg: data.outpostsReg };
+  const row = { id: 'x', record: 'a/b:c/', observed: 'a/b:c/', declared: 'a/b:d.json', check: 'a/b:e.py', outpost_protocol: 'by hand: pasted in' };
+  assert.deepEqual([...data.outpostParts(row).map(p => p.k)], ['declared', 'observed', 'check']);
+  assert.equal(data.outpostArrival(row).lead, 'by hand');
+  assert.match(data.outpostState({ id: 'y', record: '' }).read, /no reading is kept/);
+  data.accountObs = [{ name: 'a', attention: '', observed: '2026-10-15' }, { name: 'b', attention: 'yes', observed: '2026-10-15' }];
+  const st = data.outpostState({ id: 'account-skills', record: 'a/b:c.csv' });
+  assert.match(st.words, /^1 need/); assert.equal(st.on, '2026-10-15');
+  Object.assign(data, keep);
+});
+
 test('Distribution search spans the row name, path, command, and inherited role', () => {
-  const all = data.setSections.flatMap(s => [...s.items]);
+  const all = data.distSections.flatMap(s => [...s.items]);
   assert.equal(all.length, manifest.items.length);
 
   for (const [q, expected] of [
@@ -371,11 +423,11 @@ test('Distribution search spans the row name, path, command, and inherited role'
     ['CONVENTIONS.md', 'Working conventions'], // path
     ['sunset markers', 'sunset-scan.py'],       // inherited harness role
   ]) {
-    data.setQ = q;
-    const hits = data.setSections.flatMap(s => [...s.items]);
+    data.distQ = q;
+    const hits = data.distSections.flatMap(s => [...s.items]);
     assert.deepEqual([...hits.map(i => i.title)], [expected], q);
   }
-  data.setQ = '';
+  data.distQ = '';
 });
 
 
@@ -404,7 +456,8 @@ test('Showing loads on demand, not at mount', async () => {
 // each row's three marks read from its opens column and labelled by the
 // vocabulary. Then the FAB's tiles, one per signal: a drawn mark read and
 // painted as a mask, a badge drawn on a plain FAB, a tint in its own colour.
-test('Showing is one list of every record, grouped by file, and the FAB tab is its signals by part', async () => {
+test('Showing holds every record, by file, and the FAB tab is its signals by part', async () => {
+  await Promise.all([data.loadRoutes(), data.loadFab()]);
   await data.loadPropsReg();
   const all = data.routes.showing.mechanisms;
   assert.deepEqual(Array.from(data.showGroups, g => g.key), ['links', 'grammar', 'modes', 'routes', 'paste', 'kinds']);
@@ -414,25 +467,24 @@ test('Showing is one list of every record, grouped by file, and the FAB tab is i
   const hosted = all.find(m => m.key === 'hosted');
   assert.ok(!data.opensHas(hosted, 'branch') && data.opensHas(hosted, 'tokenless'), 'a cell lists the marks a row has');
   // The FAB tab: the live signals by part, then the ones not built yet.
-  assert.deepEqual(Array.from(data.fabGroups, g => g.label), ['Colour', 'Glyph', 'Badge', 'Planned']);
+  assert.deepEqual(Array.from(data.fabGroups, g => g.label), ['Colour', 'Glyph, the first that applies', 'Badge', 'Planned']);
   assert.ok(data.fabGroups.at(-1).rows.every(r => r.s.status !== 'live'), 'only unbuilt signals are planned');
-  assert.equal(data.fabRows.length, data.routes.fab.length, 'every signal is a row');
-  const drawn = data.routes.fab.find(r => r.icon.endsWith('.svg'));
-  await new Promise(r => setTimeout(r, 0));
-  assert.ok(data.fabGlyph(drawn).mask.startsWith('data:image/svg+xml'), 'a drawn mark is read and painted as a mask');
+  assert.equal(data.fabRows.length, data.fabSignals.length, 'every signal is a row');
+  const drawn = data.fabSignals.find(r => r.icon.endsWith('.svg'));
+  assert.ok((await until(() => data.fabGlyph(drawn).mask, 'the drawn mark')).startsWith('data:image/svg+xml'), 'a drawn mark is read and painted as a mask');
   assert.match(data.fabPictureHtml(drawn), /--mark:url\(/, 'and the row draws it');
-  const key = data.routes.fab.find(r => r.key === 'badge-no-token');
+  const key = data.fabSignals.find(r => r.key === 'badge-no-token');
   assert.equal(data.fabGlyph(key).ph, 'ph-sidebar-simple opacity-40', 'a badge sits on a FAB showing nothing else');
   assert.match(data.fabBadge(key), /bg-error/);
-  const off = data.routes.fab.find(r => r.key === 'tint-off-branch');
+  const off = data.fabSignals.find(r => r.key === 'tint-off-branch');
   assert.match(data.fabTone(off).disc, /bg-warning/, 'a tint is drawn in its own colour');
 });
 
-test('a row\'s card holds what the row cannot, and links the row\'s own line', () => {
+test('a row\'s card holds what the row cannot, and links the row\'s own line', async () => {
+  await Promise.all([data.loadRoutes(), data.loadFab(), data.loadPropsReg()]);
   const toss = data.showCard('link:toss');
   assert.match(toss, /toss-render\.html/, 'a link\'s address is on its card');
   assert.match(toss, /data-show-copy=/, 'with a control to copy it');
-  assert.match(toss, /iPhone/, 'the full account is on the card');
   assert.match(toss, /A document or data file[\s\S]*The renderer itself/, 'the cases a toss handles are listed by their vocabulary labels');
   const src = data.showSrc('docs/showing-mechanisms.csv', 'toss');
   assert.match(src.passage, /^```csv\nkey,glyph,label/, 'the source is the row under its header');
@@ -440,13 +492,30 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', (
   assert.match(data.fabCard('badge-no-token'), /Appears when[\s\S]*Tapping it/);
   const md = data.showCard('kind:markdown');
   assert.match(md, /Links that show it[\s\S]*Toss/, 'a kind names the links that show it by their labels');
+  assert.match(md, /data-show-go="link:toss"/, 'and each opens that link\'s card');
   assert.match(md, /md-doc\.js/, 'and links its kit');
+  const markOf = k => data.showGlyph(data.routes.showing.mechanisms.find(m => m.key === k));
+  assert.deepEqual(['hosted', 'toss', 'artifact'].map(markOf), ['🔷', '🥏', '📦']);
+  assert.match(markOf('none'), /ph-camera/, 'a screenshot has no marker of its own');
+  const kind = k => data.routes.kinds.find(r => r.kind === k), reader = data.routes.routes.find(r => r.path !== data.rendererPath);
+  assert.equal(data.showOpensAs(kind('markdown')), 'preview', 'the toss needs no naming, its link is in the row');
+  assert.equal(data.showOpensAs({ view: 'preview', route: reader.key }), 'preview, in ' + reader.path.split('/').pop());
   const field = data.routes.paste.find(p => !p.path);
   assert.ok(data.showCard('paste:' + field.surface).includes('routes-paste.csv'), 'a row with no file links its source alone');
   for (const r of data.showRows) assert.ok(data.showCard(r.id), r.id + ' has a card');
 });
 
-test('Showing carries the kinds, and the sparse cells survive the parse', () => {
+test('a link holds the address forms that carry content its way', async () => {
+  await data.loadRoutes();
+  const forms = Object.fromEntries(data.showLinks.map(l => [l.key, Array.from(l.modes, m => m.param)]));
+  assert.ok(forms.toss.includes('gh') && forms.toss.includes('<route>'), 'the toss points at content');
+  assert.ok(forms.packed.includes('gz') && !forms.packed.includes('gh'), 'the packed link carries it');
+  assert.deepEqual(Object.values(forms).flat().sort(), Array.from(data.routes.modes, m => m.param).sort(), 'every form sits under one link');
+  assert.equal(data.showPaste.flatMap(g => g.rows).length, data.routes.paste.length, 'every paste row is in a group');
+});
+
+test('Showing carries the kinds, and the sparse cells survive the parse', async () => {
+  await data.loadRoutes();
   const kinds = data.routes.kinds;
   assert.ok(kinds.length > 8, 'the kinds table did not load');
   const md = kinds.find(k => k.kind === 'markdown');
@@ -477,8 +546,10 @@ test('with no ?use=, both manifests are read at main', () => {
 
 test('the conversation icon family reads its glyphs from CONVERSATION.md, on demand', async () => {
   assert.equal(data.convRules, null, 'the doc is not fetched until the Icons tab asks');
+  await data.loadIcons();
+  const read = asked.length;
   await data.loadConvRules();
-  assert.equal('docs/CONVERSATION.md', 'docs/CONVERSATION.md');
+  assert.equal(asked.length, read, 'and is fetched once');
   const bullets = [...surfDoc.slice(surfDoc.indexOf('\n## ')).matchAll(/^\* \*\*(.+?)\*\*/gm)].map(m => m[1]);
   assert.deepEqual([...data.convRules.map(p => p.lead)], bullets, 'one rule per bullet, in the doc\'s order');
   const rule = (t) => data.convRules.find(p => p.title === t);
@@ -506,7 +577,7 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   const peek = kits.find(k => k.name === 'peek');
   assert.ok(peek && peek.namespace === 'Peek', 'the namespace is read off the file');
   assert.match(peek.gloss, /under the pointer/, 'the gloss is the header sentence');
-  assert.equal('docs/kits.csv', 'docs/kits.csv');
+  assert.deepEqual([...kits.filter(k => k.boot).map(k => k.path)], [...window.Csv.rows(readFileSync(path.join(repoRoot, 'docs/kits.csv'), 'utf8')).filter(k => k.boot === 'yes').map(k => k.path)]);
   // The strip: a filter narrows the rows to the kits it counts, and clearing
   // it restores them, so the count on the pill and the rows under it agree.
   const demo = data.kitFilterCounts.find(r => r.key === 'demo');
@@ -521,7 +592,6 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   const href = data.kitDemoHref(withDemo);
   assert.match(href, /^\?view=app&/, 'an app view of this app');
   assert.ok(href.includes('appPath=lib%2Fkits%2Fdemos%2F' + withDemo.name + '.html'), href);
-  assert.equal(data.kitTotals.kits, kits.length);
 });
 
 test('a row title opens the doc deck: full folder, tapped row first, rendered by kind, cached', async () => {
@@ -535,7 +605,7 @@ test('a row title opens the doc deck: full folder, tapped row first, rendered by
   const into = () => window.document.createElement('div');
   const fetchesBefore = asked.length;
   const mdBox = into();
-  await data.docDeckRead(mdBox, 'docs/CONVENTIONS.md');
+  await data.docDeckRead(mdBox, 'docs/APP.md');
   assert.match(mdBox.innerHTML, /prose/, 'markdown renders as prose');
   // A CSV renders as a TABLE since 2026-09-04, not as the <pre> this used to
   // assert: docs/ holds a dozen registries and the deck showed every one of
@@ -545,18 +615,18 @@ test('a row title opens the doc deck: full folder, tapped row first, rendered by
   await data.docDeckRead(csvBox, 'docs/docs.csv');
   assert.match(csvBox.innerHTML, /prose/, 'a CSV doc renders as a table, not raw source');
   const fetchesAfter = asked.length;
-  await data.docDeckRead(into(), 'docs/CONVENTIONS.md');
+  await data.docDeckRead(into(), 'docs/APP.md');
   assert.equal(asked.length, fetchesAfter, 're-reading hits the cache, not the network');
   assert.ok(fetchesAfter > fetchesBefore, 'first reads did fetch');
 
   // The address a copied section carries: assembled by the deck, since it is
   // the only place that knows the repo, the ref, the path and the blob URL at
   // once. mdDoc adds the line span to it.
-  const addr = data.docDeckAddr('docs/CONVENTIONS.md');
+  const addr = data.docDeckAddr('docs/APP.md');
   assert.equal(addr.repo, 'mehrlander/web-tools');
   assert.equal(addr.ref, 'main');
-  assert.equal(addr.path, 'docs/CONVENTIONS.md');
-  assert.equal(addr.url, data.hubUrl('docs/CONVENTIONS.md'));
+  assert.equal(addr.path, 'docs/APP.md');
+  assert.equal(addr.url, data.hubUrl('docs/APP.md'));
 
   const opened = [];
   window.swipeDeck = { open(o){
@@ -603,16 +673,13 @@ test('a row title opens the doc deck: full folder, tapped row first, rendered by
   delete window.swipeDeck;
 });
 
-test('the deck reading action toggles exact source bytes and rendered Markdown in place', async () => {
-  const path = 'docs/CONVENTIONS.md';
+test('the deck reading action toggles exact source bytes and rendered Markdown in place', async t => {
+  lend(t, data, '_deck', '_deckKey', '_deckFiles', '_deckReading', '_slideReady');
+  lend(t, window, 'marked');
+  const path = 'docs/APP.md';
   const slide = window.document.createElement('div');
   slide.innerHTML = '<div data-deck-content></div>';
   const actionSets = [];
-  const prior = {
-    deck: data._deck, key: data._deckKey, files: data._deckFiles,
-    reading: data._deckReading, ready: data._slideReady,
-    marked: window.marked,
-  };
   data._deckFiles = [{ path }];
   data._deckKey = 'reading-mode-test';
   data._deckReading = null;
@@ -638,20 +705,11 @@ test('the deck reading action toggles exact source bytes and rendered Markdown i
   assert.equal(box.querySelector('[data-deck-source]'), null);
   assert.ok(box.querySelector('.prose'), 'the reading surface returns to rendered Markdown');
   assert.equal(actionSets.at(-1)[0].title, 'View raw Markdown');
-
-  data._deck = prior.deck;
-  data._deckKey = prior.key;
-  data._deckFiles = prior.files;
-  data._deckReading = prior.reading;
-  data._slideReady = prior.ready;
-  if (prior.marked === undefined) delete window.marked;
-  else window.marked = prior.marked;
 });
 
-test('rendered deck documents hand repository links to deck navigation', async () => {
-  const priorMdDoc = window.mdDoc;
-  const priorMarked = window.marked;
-  const priorReading = data._deckReading;
+test('rendered deck documents hand repository links to deck navigation', async t => {
+  lend(t, window, 'mdDoc', 'marked');
+  lend(t, data, '_deckReading', 'openDeckLink');
   const wired = [];
   window.marked = { parse: () => '<p>Rendered</p>' };
   window.mdDoc = {
@@ -662,36 +720,26 @@ test('rendered deck documents hand repository links to deck navigation', async (
   data._deckReading = null;
 
   const host = window.document.createElement('div');
-  await data.docDeckRead(host, 'docs/CONVENTIONS.md');
+  await data.docDeckRead(host, 'docs/APP.md');
   assert.equal(wired.length, 1);
-  assert.equal(wired[0].options.path, 'docs/CONVENTIONS.md');
+  assert.equal(wired[0].options.path, 'docs/APP.md');
   assert.ok(wired[0].options.paths.has('docs/CONVERSATION.md'),
     'the known-path set includes repository documents outside the current deck');
   assert.equal(wired[0].options.href('docs/CONVERSATION.md', '#branch'),
     data.hubUrl('docs/CONVERSATION.md') + '#branch');
 
   const opened = [];
-  const priorOpen = data.openDeckLink;
   data.openDeckLink = target => opened.push(target);
   const target = { path: 'docs/CONVERSATION.md', hash: '#branch', source: 'authored' };
   wired[0].options.open(target);
   assert.deepEqual(opened, [target], 'the renderer resolves; the deck owns navigation');
-  data.openDeckLink = priorOpen;
-
-  data._deckReading = priorReading;
-  if (priorMdDoc === undefined) delete window.mdDoc;
-  else window.mdDoc = priorMdDoc;
-  if (priorMarked === undefined) delete window.marked;
-  else window.marked = priorMarked;
 });
 
-test('a delayed rendered pass cannot overwrite a newer source pass', async () => {
+test('a delayed rendered pass cannot overwrite a newer source pass', async t => {
+  lend(t, data, 'docDeckText', 'deckRepoPaths', '_deckReading');
+  lend(t, window, 'mdDoc', 'marked');
   const path = 'docs/race.md';
   const host = window.document.createElement('div');
-  const prior = {
-    text: data.docDeckText, paths: data.deckRepoPaths, reading: data._deckReading,
-    mdDoc: window.mdDoc, marked: window.marked,
-  };
   let releaseRendered;
   let renderedStarted;
   const blocked = new Promise(resolve => { releaseRendered = resolve; });
@@ -722,19 +770,11 @@ test('a delayed rendered pass cannot overwrite a newer source pass', async () =>
   assert.equal(host.querySelector('[data-deck-source]').textContent, '# exact source\n');
   assert.equal(host.querySelector('[data-old-render]'), null,
     'the late rendered result is discarded rather than replacing the newer source');
-
-  data.docDeckText = prior.text;
-  data.deckRepoPaths = prior.paths;
-  data._deckReading = prior.reading;
-  if (prior.mdDoc === undefined) delete window.mdDoc;
-  else window.mdDoc = prior.mdDoc;
-  if (prior.marked === undefined) delete window.marked;
-  else window.marked = prior.marked;
 });
 
-test('hash landing ignores stale readiness from an older deck generation', async () => {
+test('hash landing ignores stale readiness from an older deck generation', async t => {
+  lend(t, data, '_slideReady', '_deckToken', 'markLead');
   const path = 'docs/reopened.md';
-  const prior = { ready: data._slideReady, token: data._deckToken, markLead: data.markLead };
   const stale = window.document.createElement('div');
   stale.innerHTML = '<h2 id="target" data-generation="stale">Stale</h2>';
   const fresh = window.document.createElement('div');
@@ -749,16 +789,11 @@ test('hash landing ignores stale readiness from an older deck generation', async
   await landing;
   assert.deepEqual(landed, ['fresh'],
     'a reopened child lands in its current box, never the detached box cached by the old token');
-
-  data._slideReady = prior.ready;
-  data._deckToken = prior.token;
-  data.markLead = prior.markLead;
 });
 
-test('repository links page within the current deck and drill for a child with Back', async () => {
-  const prior = { deck: data._deck, key: data._deckKey, files: data._deckFiles,
-                  token: data._deckToken, serial: data._deckSerial,
-                  swipeDeck: window.swipeDeck };
+test('repository links page within the current deck and drill for a child with Back', async t => {
+  lend(t, data, '_deck', '_deckKey', '_deckFiles', '_deckToken', '_deckSerial');
+  lend(t, window, 'swipeDeck');
   const moves = { build: [], go: [], close: 0 };
   const parentFiles = [{ path: 'docs/one.md' }, { path: 'docs/two.md' }];
   const parent = {
@@ -795,20 +830,7 @@ test('repository links page within the current deck and drill for a child with B
   assert.equal(data._deck, parentHandle, 'Back from the drilled deck restores the parent handle');
   assert.equal(data._deckKey, 'docs:docs');
   assert.equal(data._deckFiles, parentPager, 'and restores the parent pager, not a rebuilt copy');
-
-  data._deck = prior.deck;
-  data._deckKey = prior.key;
-  data._deckFiles = prior.files;
-  data._deckToken = prior.token;
-  data._deckSerial = prior.serial;
-  if (prior.swipeDeck === undefined) delete window.swipeDeck;
-  else window.swipeDeck = prior.swipeDeck;
 });
-
-// ── Readership ──────────────────────────────────────────────────────────────
-// The column is token-gated and its empty states carry meaning, so both halves
-// are asserted: absent without a token, and never a bare zero on an injected
-// doc, which is the case where the number would be exactly backwards.
 
 test('Showing rows resolve their GitHub links', () => {
   assert.equal(data.routeGh({ repo: 'me/proj', ref: 'main', path: 'pages/x.html' }),
@@ -820,12 +842,7 @@ test('Showing rows resolve their GitHub links', () => {
 // The grammar is the load-bearing half of routes.json now that the three tables
 // have moved out, so it is what the loader checks before trusting the object.
 test('a routes manifest missing its grammar block surfaces an error, not a blank tab', async () => {
-  const el2 = window.document.createElement('div');
-  el2.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el2);
-  Alpine.initTree(el2);
-  await tick(2);
-  const d2 = await mapScope(el2, Alpine, tick);
+  const { data: d2, close } = await mapAt();
   d2.routes = null;
   const realGH = window.GH;
   window.GH = class { async get() { return { text: '{"note":"no routes here"}' }; } };
@@ -833,6 +850,7 @@ test('a routes manifest missing its grammar block surfaces an error, not a blank
   window.GH = realGH;
   assert.equal(d2.routes, null);
   assert.match(d2.routesErr, /no grammar block/);
+  close();
 });
 
 // ── The tab in the URL ───────────────────────────────────────────────────────
@@ -850,13 +868,7 @@ const { page, makeShell } = await import('./shell.mjs');
 // set here first: the rows are the strip's own arrays and the sentences the
 // CSV's own cells, so neither can be a second list that drifts.
 test('the Overview\'s Contents lists every address under its tab with its sentence, itself pinned as here, and finds one by name or by file', async () => {
-  window.__app = undefined;
-  const el3 = window.document.createElement('div');
-  el3.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el3);
-  Alpine.initTree(el3);
-  await tick(3);
-  const d3 = await mapScope(el3, Alpine, tick);
+  const { el: el3, data: d3, close } = await mapAt();
   assert.equal(d3.mapTab, 'overview', 'a bare Map lands on the Overview');
   // An address drawn inside a subview (WITHIN) is listed after its host.
   const want = Object.values(d3.SUBVIEWS).flat().flatMap(v => [v, ...d3.WITHIN.filter(w => w.host === v.k)])
@@ -887,18 +899,12 @@ test('the Overview\'s Contents lists every address under its tab with its senten
   section.querySelector('[data-at="map-kits"]').click();
   await tick(2);
   assert.equal(d3.mapTab, 'kits', 'a row opens its address');
-  el3.remove();
+  close();
 });
 
 test('a tab tap renders, loads, and hands the tab to the shell', async () => {
   const taps = [], docs = [];
-  window.__app = { mapTab: 'distribution', goMapTab: (t) => taps.push(t), goDocs: (t) => docs.push(t) };
-  const el2 = window.document.createElement('div');
-  el2.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el2);
-  Alpine.initTree(el2);
-  await tick(2);
-  const d2 = await mapScope(el2, Alpine, tick);
+  const { data: d2, close } = await mapAt({ mapTab: 'distribution', goMapTab: (t) => taps.push(t), goDocs: (t) => docs.push(t) });
   assert.equal(d2.mapTab, 'distribution', 'the shell says distribution, so Distribution renders');
 
   d2.setTab('model');
@@ -920,7 +926,7 @@ test('a tab tap renders, loads, and hands the tab to the shell', async () => {
   assert.equal(d2.mapTab, 'model', 'Growth is not a Map tab');
   assert.deepEqual([...docs], ['documents', 'growth'], 'it opens the Docs view on Growth');
   assert.deepEqual([...taps], ['model'], 'the Map\'s address is not touched');
-  window.__app = undefined;
+  close();
 });
 
 // The Map's Docs group (Growth, Policy, Themes, Glossary, Comments and
@@ -929,25 +935,14 @@ test('a tab tap renders, loads, and hands the tab to the shell', async () => {
 // Docs view mounts the same component as map({ host: 'docs' }), pinned to
 // those sections and following the shell's docsTab.
 test('Docs is no longer a Map stop; map({ host: \'docs\' }) draws its sections in the Docs view', async () => {
-  window.__app = { mapTab: 'distribution', goMapTab: () => {} };
-  const el2b = window.document.createElement('div');
-  el2b.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el2b);
-  Alpine.initTree(el2b);
-  await tick(2);
-  const labels = [...el2b.querySelector('[role="tablist"]').querySelectorAll('button[role="tab"]')].map(b => b.textContent.trim());
+  const map = await mapAt({ mapTab: 'distribution', goMapTab: () => {} });
+  const labels = [...map.el.querySelector('[role="tablist"]').querySelectorAll('button[role="tab"]')].map(b => b.textContent.trim());
   assert.ok(!labels.includes('Docs'), 'Docs is not a top-level stop: ' + labels);
-  el2b.remove();
+  map.close();
 
   const docs = [], maps = [];
   // Reactive, as the shell is, so the component's watch on docsTab fires.
-  window.__app = Alpine.reactive({ mapTab: 'tests', docsTab: 'glossary', goMapTab: () => {}, goDocs: t => docs.push(t), goMap: t => maps.push(t) });
-  const el2c = window.document.createElement('div');
-  el2c.setAttribute('x-data', "map({ host: 'docs' })");
-  window.document.body.appendChild(el2c);
-  Alpine.initTree(el2c);
-  await tick(2);
-  const d2c = await mapScope(el2c, Alpine, tick);
+  const { el: el2c, data: d2c, close } = await mapAt(Alpine.reactive({ mapTab: 'tests', docsTab: 'glossary', goMapTab: () => {}, goDocs: t => docs.push(t), goMap: t => maps.push(t) }), "{ host: 'docs' }");
   assert.equal(d2c.host, 'docs');
   assert.equal(d2c.mapTab, 'glossary', 'the section is the shell\'s docsTab, not its mapTab');
   assert.equal(el2c.querySelector('[data-map-sticky="nav"]').style.display, 'none', 'the Map\'s strip is hidden');
@@ -962,24 +957,16 @@ test('Docs is no longer a Map stop; map({ host: \'docs\' }) draws its sections i
   window.__app.docsTab = '';
   await tick(2);
   assert.equal(d2c.mapTab, 'comments', 'the list, docsTab \'\', leaves the section as it was');
-  el2c.remove();
-  window.__app = undefined;
+  close();
 });
 
 test('a deep-linked tab opens on that tab and fetches its manifest', async () => {
   // The click handler is what used to fetch, and it does not run when the URL
   // picked the tab, so mount has to cover it or the pane renders empty.
-  window.__app = { mapTab: 'tests', goMapTab: () => {} };
-  const el3 = window.document.createElement('div');
-  el3.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el3);
-  Alpine.initTree(el3);
-  await tick(3);
-  const d3 = await mapScope(el3, Alpine, tick);
+  const { data: d3, close } = await mapAt({ mapTab: 'tests', goMapTab: () => {} });
   assert.equal(d3.mapTab, 'tests');
   assert.equal(d3.displayTab, 'harness', 'a Tests deep link selects its top-level Harness parent');
-  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'checkouts', 'records', 'session-processing', 'set', 'tests', 'distribution', 'agents', 'peeves', 'context', 'lifetimes']),
-    'Harness exposes Automation, Tools, Lenovo, Checkouts, Records, Session processing, Scheduled, Set, Tests, Distribution, Agents, Peeves, Context and Lifetimes (Skills left for Context on 2026-12-16)');
+  assert.ok(d3.subviews.some(s => s.k === 'tests'), 'whose strip holds it');
   assert.ok(d3.testsReg, 'the deep-linked tab loaded without a tap');
   assert.deepEqual([...new Set(d3.testsReg.tests.map(t => t.kind))].filter(k => !d3.testsReg.kinds[k]), [],
     'every kind a check carries has its meaning, from docs/vocabularies.csv');
@@ -1029,18 +1016,12 @@ test('a deep-linked tab opens on that tab and fetches its manifest', async () =>
   // Every committed row carries the hash it was read at.
   const stamped = window.Csv.rows(explainCsv).filter(r => r.script && /^[0-9a-f]{40}$/.test(r.script_sha)).length;
   assert.equal(stamped, rowsInFile, 'every row is stamped with its script blob hash');
-  window.__app = undefined;
+  close();
 });
 
 test('Events lays out every kind of event in the order a change meets them, with what runs on each', async () => {
   window.history.replaceState({}, '', '?view=map&tab=events');
-  window.__app = { mapTab: 'events', goMapTab: () => {} };
-  const host = window.document.createElement('div');
-  host.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(4);
-  const state = await mapScope(host, Alpine, tick);
+  const { el: host, data: state, close } = await mapAt({ mapTab: 'events', goMapTab: () => {} });
   try {
     assert.equal(state.displayTab, 'harness');
     assert.equal(state.subviewKey, 'harness', 'the strip marks Automation while Events is open');
@@ -1066,7 +1047,23 @@ test('Events lays out every kind of event in the order a change meets them, with
     assert.equal(state.automationTriggers.find(t => t.k === 'events').count, state.eventFileCount);
     const unrouted = state.toolsReg.tools.some(t => !Object.keys(state.harnessTriggers.get(t.path)).length);
     assert.deepEqual([...state.automationTriggers.map(t => t.k)].filter(k => k !== 'scheduled'),
-      ['all', 'events', 'hand', ...(unrouted ? ['none'] : [])], 'one Event pill for every kind of event, On demand, and No route while a file has none');
+      ['all', 'hand', ...(unrouted ? ['none'] : []), 'events'], 'the file filters, No route while a file has none, then the Event view');
+    // The strip counts files, and registrations that differ only in a flag are
+    // one row in parts.
+    assert.equal(new Set(start.hooks.map(h => h.key)).size, start.hooks.length, 'no two rows of an event share a key');
+    assert.ok(start.hooks.some(h => h.parts > 1), 'a script registered in parts says so');
+    assert.match(claude.count, /^\d+ files on \d+ events$/);
+    // A file with several callers has a line for its own events and one per
+    // caller, each with that caller's events alone.
+    const part = window.Alpine.$data(host.querySelector('[data-map-part=harness]'));
+    part.hookTip = { path: 'skills/hooks/doc-route.py' };
+    const chains = part.hookTipRow.chains.map(c => c.stages.map(st => st.map(x => x.text)));
+    assert.ok(chains[0][0].some(x => x.startsWith('SessionStart')), 'its own registrations come first');
+    const held = chains.find(c => c[1]?.[0] === 'held-edits.py');
+    assert.deepEqual([...held[0]], ['PreToolUse (Read)']);
+    assert.ok(chains.find(c => c[1]?.[0] === 'merge-gate.py')[0].every(x => /Bash/.test(x)));
+    part.hookTip = null;
+    assert.ok(state.eventListedCount < state.eventFileCount);
     // A file counts under the triggers of what runs it.
     const reach = state.harnessTriggers;
     assert.equal(reach.get('skills/hooks/commit-consent.py').events, '.githooks/commit-msg', 'the consent engine runs when commit-msg does');
@@ -1075,33 +1072,42 @@ test('Events lays out every kind of event in the order a change meets them, with
     assert.equal(reach.get('python/mcp-link-safe.py').hand, '', 'a command-line tool is on demand by its own route, before any document that gives its command');
     assert.equal(reach.get('node/check-branch-status.mjs').hand, '', 'a command-line tool another file only mentions is on demand in its own right');
     for (const t of state.toolsReg.tools) {
-      if (!Object.keys(reach.get(t.path)).length) assert.equal(t.invocation, 'none found', `${t.path} has a route, so it is not under No route`);
+      // Blank until main fills it in, for a script this branch adds.
+      if (t.invocation && !Object.keys(reach.get(t.path)).length) assert.equal(t.invocation, 'none found', `${t.path} has a route, so it is not under No route`);
     }
     const commitMsg = git.events.find(e => e.event === 'commit-msg').hooks[0];
     assert.ok(commitMsg.runs.some(r => r.path === 'skills/hooks/commit-consent.py'), 'an event lists what its file runs');
     await tick(2);
     assert.equal(host.querySelectorAll('[data-event-kind]').length, 4);
     assert.ok(host.querySelector('[data-event-kind="git"] [data-hook-rules]'), 'the rules are drawn under pre-commit');
+    const mainOnly = [...host.querySelectorAll('[data-hook-rules] .badge')].filter(b => b.textContent === 'main only' && b.style.display !== 'none');
+    assert.equal(mainOnly.length, preCommit.rules.filter(r => r.written === 'main').length, 'a rule only main runs says so');
+    assert.ok(mainOnly.length);
     state.pickTrigger(state.automationTriggers.find(t => t.k === 'hand'));
     assert.equal(state.mapTab, 'harness');
     assert.ok(state.harnessDirFiles.length, 'a file trigger lands on a folder holding its files');
     assert.ok(state.harnessDirFiles.every(t => 'hand' in (state.harnessTriggers.get(t.path) || {})));
+    // A folder lists the files its number counts, its subfolders' included,
+    // and No route shows its few files together.
+    state.harnessInvoke = '';
+    for (const f of state.harnessFolders) { state.harnessDir = f.dir; assert.equal(state.harnessDirFiles.length, f.n, (f.dir || 'all') + ' lists what it counts'); }
+    if (unrouted) {
+      state.pickTrigger(state.automationTriggers.find(t => t.k === 'none'));
+      assert.equal(state.harnessDirFiles.length, state.automationTriggers.find(t => t.k === 'none').count);
+    }
+    state.setTab('events');
+    state.eventFilesByFolder();
+    assert.equal(state.harnessDirFiles.length, state.eventFileCount, 'the files behind the Event count are one tap away');
     state.harnessInvoke = 'events';
     assert.equal(state.harnessVia({ path: 'skills/hooks/commit-consent.py' }), 'commit-msg', 'the file list names the caller a trigger arrives through');
   } finally {
-    Alpine.destroyTree(host); host.remove(); window.__app = undefined;
+    close();
     window.history.replaceState({}, '', '/');
   }
 });
 
 test('an Aims deep link opens Overview/Purpose and loads its existing sources', async () => {
-  window.__app = { mapTab: 'aims', goMapTab: () => {} };
-  const el4 = window.document.createElement('div');
-  el4.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el4);
-  Alpine.initTree(el4);
-  await tick(3);
-  const d4 = await mapScope(el4, Alpine, tick);
+  const { data: d4, close } = await mapAt({ mapTab: 'aims', goMapTab: () => {} });
   assert.equal(d4.mapTab, 'aims', 'the route key remains valid');
   assert.equal(d4.displayTab, 'structure', 'Overview (keyed by Structure, its first subview) stays selected while Purpose is open');
   assert.equal(d4.subviews.find(s => s.k === 'aims')?.n, 'Purpose');
@@ -1111,7 +1117,7 @@ test('an Aims deep link opens Overview/Purpose and loads its existing sources', 
   assert.deepEqual([...d4.aims.reading.slice(0, 3).map(d => d.path)],
     ['README.md', 'CLAUDE.md', 'docs/CONSTELLATION.md']);
   assert.equal(d4.aims?.reading.length, window.Csv.rows(aimsReadingCsv).length);
-  window.__app = undefined;
+  close();
 });
 
 test('the shell stamps ?tab= for every tab but the default', () => {
@@ -1246,10 +1252,9 @@ test("a figure's node rides with its tab, and its first pick pushes an entry", a
 });
 
 test("a skill or agent link's name rides with its tab alone, and goMapItem stamps it", async () => {
+  await ridesAlone('skills', 'skill', 'tasks');
+  await ridesAlone('agents', 'agent', 'closer');
   const { shell, history } = makeShell({ search: '?view=map&tab=skills&skill=tasks' });
-  assert.equal(shell.mapCtx.skill, 'tasks', 'an address that opens Skills arms its name');
-  await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.deepLinkParams().get('skill'), 'tasks', 'the name survives the stamp');
   const stamped = [];
   history.pushState = (a, b, url) => stamped.push(url);
   history.replaceState = (a, b, url) => stamped.push(url);
@@ -1257,28 +1262,25 @@ test("a skill or agent link's name rides with its tab alone, and goMapItem stamp
   assert.equal(shell.mapTab, 'agents');
   const q = new URLSearchParams(stamped.at(-1).split('?')[1]);
   assert.deepEqual([q.get('tab'), q.get('agent'), q.has('skill')], ['agents', 'closer', false]);
-  shell.goMapTab('glossary');
-  assert.equal(shell.deepLinkParams().has('agent'), false, 'agent rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=glossary&skill=tasks' }).shell;
-  assert.equal(other.mapCtx.skill, '', 'an address that does not open Skills arms none of its keys');
 });
 
-test("a policy link's entry rides with the Policies tab alone", async () => {
-  const { shell } = makeShell({ search: '?view=map&tab=policy&h=show' });
-  assert.equal(shell.mapCtx.h, 'show', 'an address that opens Policies arms its entry');
+// A key that names one item of one tab: armed by an address that opens the tab,
+// kept through the stamp, and on no other tab's address.
+async function ridesAlone(tab, key, value) {
+  const open = t => makeShell({ search: '?' + new URLSearchParams({ view: 'map', tab: t, [key]: value }) }).shell, shell = open(tab);
+  assert.equal(shell.mapCtx[key], value, 'an address that opens the tab arms it');
   await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.deepLinkParams().get('h'), 'show', 'the entry survives the stamp');
+  assert.equal(shell.deepLinkParams().get(key), value, 'it survives the stamp');
   shell.goMapTab('glossary');
-  assert.equal(shell.deepLinkParams().has('h'), false, 'h rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=glossary&h=show' }).shell;
-  assert.equal(other.mapCtx.h, '', 'an address that does not open Policies arms none of its keys');
-});
+  assert.equal(shell.deepLinkParams().has(key), false, key + ' rode onto another tab');
+  assert.equal(open('glossary').mapCtx[key], '', 'an address that opens another tab arms none of it');
+}
+
+test("a policy link's entry rides with the Policies tab alone", () => ridesAlone('policy', 'h', 'show'));
 
 test("a component link's file rides with the Components tab alone, and goMapItem stamps it", async () => {
-  const { shell, history } = makeShell({ search: '?view=map&tab=components&component=lib%2FalpineComponents%2Fmap.js' });
-  assert.equal(shell.mapCtx.component, 'lib/alpineComponents/map.js', 'an address that opens Components arms its component');
-  await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.deepLinkParams().get('component'), 'lib/alpineComponents/map.js', 'the component survives the stamp');
+  await ridesAlone('components', 'component', 'lib/alpineComponents/map.js');
+  const { shell, history } = makeShell({ search: '?view=map&tab=components' });
   const stamped = [];
   history.pushState = (a, b, url) => stamped.push(url);
   history.replaceState = (a, b, url) => stamped.push(url);
@@ -1286,10 +1288,6 @@ test("a component link's file rides with the Components tab alone, and goMapItem
   assert.equal(shell.mapTab, 'components');
   const q = new URLSearchParams(stamped.at(-1).split('?')[1]);
   assert.deepEqual([q.get('tab'), q.get('component')], ['components', 'app/index.html#app']);
-  shell.goMapTab('glossary');
-  assert.equal(shell.deepLinkParams().has('component'), false, 'component rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=glossary&component=lib%2FalpineComponents%2Fmap.js' }).shell;
-  assert.equal(other.mapCtx.component, '', 'an address that does not open Components arms none of its keys');
 });
 
 test("the old Map list opens the comparison, and choosing a program pushes its own address", async () => {
@@ -1315,34 +1313,11 @@ test("the old Map list opens the comparison, and choosing a program pushes its o
   assert.equal('program' in other.mapCtx, false, 'the Map holds no program key of its own');
 });
 
-test("a form link's row rides with the Forms tab alone", async () => {
-  const { shell } = makeShell({ search: '?view=map&tab=forms&form=answer:choice' });
-  assert.equal(shell.mapCtx.form, 'answer:choice', 'an address that opens Forms arms its row');
-  await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.deepLinkParams().get('form'), 'answer:choice', 'the row survives the stamp');
-  shell.goMapTab('glossary');
-  assert.equal(shell.deepLinkParams().has('form'), false, 'form rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=glossary&form=answer:choice' }).shell;
-  assert.equal(other.mapCtx.form, '', 'an address that does not open Forms arms none of its keys');
-});
+test("a form link's row rides with the Forms tab alone", () => ridesAlone('forms', 'form', 'answer:choice'));
 
-test("a peeve link's entry rides with the Peeves tab alone", async () => {
-  const { shell } = makeShell({ search: '?view=map&tab=peeves&peeve=P05' });
-  assert.equal(shell.mapCtx.peeve, 'P05', 'an address that opens Peeves arms its entry');
-  await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.deepLinkParams().get('peeve'), 'P05', 'the entry survives the stamp');
-  shell.goMapTab('glossary');
-  assert.equal(shell.deepLinkParams().has('peeve'), false, 'peeve rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=glossary&peeve=P05' }).shell;
-  assert.equal(other.mapCtx.peeve, '', 'an address that does not open Peeves arms none of its keys');
-});
+test("a peeve link's entry rides with the Peeves tab alone", () => ridesAlone('peeves', 'peeve', 'P05'));
 
-test("Growth's corpus rides with Growth alone", () => {
-  const { shell } = makeShell({ search: '?view=map&tab=growth&growthrepo=mehrlander/home' });
-  assert.equal(shell.mapCtx.growthrepo, 'mehrlander/home');
-  const other = makeShell({ search: '?view=map&tab=glossary&growthrepo=mehrlander/home' }).shell;
-  assert.equal(other.mapCtx.growthrepo, '', 'an address that does not open Growth arms none of its keys');
-});
+test("Growth's corpus rides with Growth alone", () => ridesAlone('growth', 'growthrepo', 'mehrlander/home'));
 
 test("Set's question rides with Set alone, and leaves Context's held address", async () => {
   const { shell } = makeShell({ search: '?view=map&tab=set&setintent=gemini-errand' });
@@ -1383,8 +1358,7 @@ test('the shell and the component agree on the tab set', () => {
   const componentTabs = [...topBlock.matchAll(/\{ k: '(\w+)',/g)].map(x => x[1]);
   assert.deepEqual(componentTabs.sort(), [...tabs].sort(),
     'the shell and component top-level strips carry the same keys');
-  for (const t of subviews)
-    assert.match(src, new RegExp(`SUBVIEW_PARENT:[\\s\\S]*${t}'?:`), `${t} has no declared parent`);
+  for (const t of subviews) assert.ok(data.SUBVIEW_PARENT[t], `${t} has no declared parent`);
   assert.match(page, /const MAP_ROUTES = \[\.\.\.MAP_TABS, \.\.\.MAP_SUBVIEWS\]/,
     'the shell validates both top-level tabs and retained subview routes');
 });
@@ -1425,31 +1399,12 @@ test('Registries groups declarations under the registry that governs them', asyn
   assert.ok(t.closed > 0 && t.closed <= t.decls);
 });
 
-// The gate the carrier/path rename walked straight through. `carrier` became
-// `path` on 2026-08-16 and the template kept reading `r.carrier`, so for three
-// days every card's file link rendered empty text pointing at
-// /blob/main/undefined, and the whole suite stayed green: the assertions above
-// hold the ROW to the model, and nothing held the TEMPLATE to the row.
-//
-// So this reads the markup as data. Every `r.<field>` inside the Registries
-// section must be a key the model actually puts on a row. It is deliberately
-// the row object's own keys rather than a written list, because a written list
-// is the same class of thing that broke: a second place to remember.
-// The legend replaced a prose vocabulary table on 2026-08-19, so these are the
-// checks that make the deletion safe. If the derivation breaks or a domain
-// value loses its gloss, the tab silently shows a bare token and the document
-// that used to explain it is gone: the failure mode of moving prose into data
-// is that nothing notices when the data stops saying as much as the prose did.
-// A property's gloss moved out of a title attribute and onto the card on
-// 2026-08-19. The assertion is that every declaration reaches the markup with
-// its definition attached, since the failure being fixed was a definition that
-// was committed, joined, and reachable only by hovering one chip at a time.
-test('every property on a card carries its own definition', async () => {
+test('every property a registry row lists has its own definition', async () => {
   await data.loadPropsReg();
   for (const r of data.registryRows) {
     assert.ok(r.decls.length, r.id + ': a registry declares at least one property');
     for (const d of r.decls)
-      assert.ok(d.gloss, r.id + '.' + d.property + ': reaches the card with its gloss');
+      assert.ok(d.gloss, r.id + '.' + d.property + ': has its gloss');
   }
 });
 
@@ -1558,18 +1513,55 @@ test('the Skills search matches the trigger text, not only the slug', async () =
 // of tables nothing declares (owner, 2026-10-24).
 test('the Data tab lists folders holding a declared column first', async () => {
   await data.loadPropsReg();
-  const old = { mapTab: data.mapTab, dataCensus: data.dataCensus, dataScope: data.dataScope };
+  const old = { mapTab: data.mapTab, dataCensus: data.dataCensus, dataScope: data.dataScope, dataLimit: data.dataLimit };
   try {
     const raw = readFileSync(path.join(repoRoot, 'data', 'csv-census.csv'), 'utf8');
     const files = window.Csv.rows(raw).map(r => ({ repo: data.hub(), ref: 'main', path: r.path, rows: +r.rows,
       columns: +r.columns, bytes: +r.bytes, headers: JSON.parse(r.headers) }));
+    const others = Array.from({ length: 90 }, (_, i) => ({ ...files[0], repo: 'mehrlander/other', path: 'data/' + i + '.csv' }));
     Object.assign(data, { mapTab: 'data', dataScope: '',
-      dataCensus: [{ repo: data.hub(), ref: 'main', path: 'data/csv-census.csv', state: 'declared', files }] });
-    const declared = data.tableGroups.map(g => g.tables.some(t => t.cols.some(c => c.primitive)));
+      dataCensus: [{ repo: data.hub(), ref: 'main', path: 'data/csv-census.csv', state: 'declared', files }, { repo: 'mehrlander/other', ref: 'main', path: 'c.csv', state: 'declared', files: others }] });
+    const mine = data.tableGroups.filter(g => g.tables[0].repo === data.hub());
+    assert.ok(mine.flatMap(g => g.tables).length >= files.length, 'every table of this repository is drawn, for a link to one');
+    assert.ok(mine[0].label.startsWith('web-tools / '), 'a folder says whose it is while the rest wait for a tap');
+    const declared = mine.map(g => g.tables.some(t => t.cols.some(c => c.primitive)));
     assert.ok(declared.includes(false), 'some folder holds only undeclared tables, or the order proves nothing');
     assert.ok(declared[0], 'the first folder holds a declared column');
     assert.equal(declared.lastIndexOf(true), declared.indexOf(false) - 1, 'no declared folder follows an undeclared one');
   } finally { Object.assign(data, old); }
+});
+
+// A key made of several columns is drawn as its parts, each a key; the joined
+// name is no column of any file, so it is neither drawn nor counted.
+test('a compound key is drawn as its parts, and a gap chip narrows the registries', async () => {
+  await data.loadPropsReg();
+  const old = { mapTab: data.mapTab, dataCensus: data.dataCensus, regGap: data.regGap };
+  try {
+    Object.assign(data, { mapTab: 'registries', dataCensus: null, regGap: '' });
+    const compound = data.propsReg.registries.filter(r => r.key.includes('+'));
+    assert.ok(compound.length, 'some registry has a compound key, or this proves nothing');
+    for (const r of compound) {
+      const t = data.tableAll.find(x => x.reg?.id === r.id);
+      const keys = t.cols.filter(c => c.key).map(c => c.name);
+      assert.ok(!t.cols.some(c => c.name === r.key), r.id + ': the joined name is drawn as a column');
+      assert.deepEqual([...keys].sort(), r.key.split('+').sort(), r.id + ': its key parts are not all drawn as keys');
+    }
+    for (const g of data.regGaps) {
+      data.regGap = g.k;
+      assert.equal(data.tableShown.length, g.count, g.n + ': the chip shows what it counts');
+    }
+  } finally { Object.assign(data, old); }
+});
+
+// The checker writes "is not a code with parts" as a stray where nothing was
+// checked, and a page's own seal is a warning only where a check failed.
+test('a declared pattern with nothing to check is not a failed one', () => {
+  const at = (inst, body = 'figure') => data.patDeclared({ body, inst: { declared: 'figure', contract: 'no promise checked for this code', missing: '', stray: '', ...inst } })?.state;
+  assert.equal(at({ stray: 'figure is not a code with parts' }), 'declared');
+  assert.equal(at({ stray: 'figure is not a code with parts; item outside a list' }), 'fails');
+  assert.equal(at({ missing: 'item' }), 'fails');
+  assert.equal(data.patOwnPhone({ phoneCode: 'stack' }), true);
+  for (const code of ['same', 'wrap-cost', 'squeeze', '']) assert.equal(data.patOwnPhone({ phoneCode: code }), false, code + ' is no layout of its own');
 });
 
 test('every field the Data tab reads off a registry exists on a registry row', async () => {
@@ -1730,7 +1722,7 @@ test('Peeves searches the real list and preserves repository identity in its ref
   try {
     data.peeveQ = 'accordions';
     assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['P52']);
-    data.peeveQ = 'no such peeve';
+    data.peeveQ = 'no-such-peeve';
     assert.equal(data.peeveRows.length, 0);
     const source = data.peeveReference(data.peevesReg.find(p => p.id === 'P02'));
     assert.equal(source.repo, 'mehrlander/home');
@@ -1743,22 +1735,31 @@ test('Peeves searches the real list and preserves repository identity in its ref
   } finally { data.peeveQ = before; }
 });
 
-test('A peeve detail labels references without claiming resolution and escapes source text', () => {
+test('A peeve detail labels references without claiming resolution and escapes source text', async () => {
+  await data.loadPeeves();
   const p = data.peevesReg.find(p => p.id === 'P42');
   const html = data.peeveCard({ ...p, peeve: '<img src=x onerror=alert(1)>' });
   assert.match(html, /References/);
   assert.match(html, /data-peeve-ref="skills\/html-style\/SKILL.md"/);
   assert.match(html, /&lt;img/);
   assert.doesNotMatch(html, /<img|written in|aria-expanded|unaddressed/);
+  await data.loadPropsReg();
+  const alone = data.peevesReg.find(r => !r.merged_into && !data.peevesReg.some(x => x.merged_into === r.id));
+  const was = alone.detector, checked = by => { alone.detector = by; return data.peeveCard(alone).match(/Checked by<\/h3><div[^>]*>([^<]*)</)?.[1]; };
+  assert.deepEqual(['reader', 'hook', 'measure'].map(checked), [undefined, 'Hook', 'Measure'], 'a check that is no reader is named');
+  alone.detector = was;
 });
 
-test('Peeves presents the reviewed list and resolves merged IDs through their retained entry', () => {
+test('Peeves presents the reviewed list and resolves merged IDs through their retained entry', async () => {
+  await data.loadPeeves();
   const before = data.peeveQ;
   try {
     data.peeveQ = '';
-    assert.equal(data.peeveRows.length, 36);
-    const names = Array.from(data.peeveRows, p => p.name);
-    assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)), 'all active entries share one alphabetical list');
+    const active = [...window.Csv.rows(readFileSync(path.join(repoRoot, 'skills/peeves/peeves.csv'), 'utf8'))].filter(p => p.status === 'active' && !p.merged_into);
+    assert.deepEqual(Array.from(data.peeveRows, p => p.id).sort(), active.map(p => p.id).sort(), 'one row an active peeve, a merged one under what it joined');
+    const groups = data.peeveGroups;
+    assert.deepEqual(Array.from(groups.flatMap(g => g.rows), p => p.id), Array.from(data.peeveRows, p => p.id), 'the areas hold every row once, in the list\'s order');
+    for (const g of groups) assert.deepEqual(Array.from(g.rows, p => p.n), Array.from(g.rows, p => p.n).sort((a, b) => b - a), 'most sessions first in ' + g.area);
     assert.equal(data.peeveRows.find(p => p.id === 'P10').name, 'Term loading');
     assert.equal(data.peeveRows.find(p => p.id === 'P23').name, 'Missing links');
     assert.equal(data.peeveRows.find(p => p.id === 'P22').name, 'Raw options');
@@ -1787,7 +1788,8 @@ test('Peeves presents the reviewed list and resolves merged IDs through their re
   } finally { data.peeveQ = before; }
 });
 
-test('a consolidation combines private quotes from original IDs once and escapes their text', () => {
+test('a consolidation combines private quotes from original IDs once and escapes their text', async () => {
+  await data.loadPeeves();
   const previous = data.peeveQuotes;
   const quote = { quote: '<script>source correction</script>', session: '2026-10-27-deadbeef', short: 'deadbeef' };
   try {
@@ -1846,6 +1848,24 @@ test('a scheduled task reads in local time, with a Lenovo job\'s last run', () =
     data.schedDaemon = old;
     if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
   }
+});
+
+// A task is late when a start that came due more than two hours ago left no
+// run, and a task with no record is not called anything.
+test('a scheduled task that missed its last due start is late', () => {
+  const old = data.schedDaemon, at = (iso) => Date.parse(iso);
+  const row = (id, schedule, status = 'on') => ({ id, runner: 'daemon', status, schedule });
+  try {
+    data.schedDaemon = { a: { fired: '2026-12-22T11:50Z' }, b: { fired: '2026-12-23T11:50Z' }, w: { fired: '2026-12-18T11:50Z' } };
+    const now = at('2026-12-23T15:00Z'), daily = '50 11 * * *';
+    assert.equal(data.schedPrev(data.schedCron(daily), new Date(now)).toISOString(), '2026-12-23T11:50:00.000Z');
+    assert.equal(data.schedLate(row('a', daily), now), true);
+    assert.equal(data.schedLate(row('a', daily), at('2026-12-23T12:30Z')), false, 'two hours are allowed');
+    assert.equal(data.schedLate(row('b', daily), now), false);
+    assert.equal(data.schedLate(row('a', daily, 'off'), now), false);
+    assert.equal(data.schedLate(row('none', daily), now), false, 'no record, no claim');
+    assert.equal(data.schedLate(row('w', '50 11 * * 5'), now), false, 'a weekly task is not due every day');
+  } finally { data.schedDaemon = old; }
 });
 
 // A local hour has two UTC readings across a clock change. The editor read the

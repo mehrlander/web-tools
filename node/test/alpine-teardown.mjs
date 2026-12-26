@@ -3,10 +3,10 @@
 //
 //   node node/test/alpine-teardown.mjs
 //
-// Twenty-seven components inject their own template and defer the init:
+// window.mountTemplate (lib/vanilla-bundle.js) places a component's template and
+// starts it on the next tick, if the element is still in the page:
 //
-//     this.$el.innerHTML = this.template;
-//     this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });
+//     view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })
 //
 // Without that `isConnected`, an element removed between init() and the tick
 // it queued gets its tree initialized while detached, and Alpine evaluates
@@ -57,10 +57,9 @@ docs/,hybrid-authored,exclude,The docs
 dist/,mechanical,exclude,The pre-build
 `;
 
-const libs = ['lib/kits/csv.js','lib/kits/branch-status.js','lib/kits/branch-brief.js','lib/kits/content-registry.js',
+const libs = ['lib/vanilla-bundle.js','lib/kits/repo-address.js','lib/kits/traffic.js','lib/kits/csv.js','lib/kits/branch-status.js','lib/kits/branch-brief.js','lib/kits/content-registry.js',
               'lib/alpineComponents/file-review.js','lib/alpineComponents/branch-brief.js'];
-const GUARD = 'this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });';
-const BARE  = 'this.$nextTick(() => Alpine.initTree(this.$el));';
+const GUARD = 'if (el.isConnected) {', BARE = '{';
 const read5 = async (guarded) => {
   const out = {};
   for (const f of libs) {
@@ -73,15 +72,18 @@ let sources = await read5(true);
 
 const HTML = `<!doctype html><html><body>
 <div id="m" x-data="branchBrief({ repo: 'me/tools', branch: 'feat/x', base: 'main' })"></div>
-<script>
-class FakeGH { constructor(c={}){this.repo=c.repo||'';this.ref=c.ref||'';}
-  async compare(){ return ${JSON.stringify(compare)}; }
-  async req(){ return []; }
+<script type="module">
+// The real client, so the page finds every helper it calls; only its reads are answered here.
+import GH from '/lib/gh-api.js';
+window.GH = GH;
+Object.assign(GH.prototype, {
+  async compare(){ return ${JSON.stringify(compare)}; },
+  async req(){ return []; },
   async get(p){ if(p==='data/design/content.csv') return { text: ${JSON.stringify(CSV)} };
-                throw Object.assign(new Error('404'), {status:404}); } }
-window.GH = FakeGH; window.TOKEN = 'tkn';
+                throw Object.assign(new Error('404'), {status:404}); } });
+window.TOKEN = 'tkn';
 </script>
-${libs.map(f => `<script src="/src/${encodeURIComponent(f)}"></script>`).join('\n')}
+${libs.map(f => `<script src="/src/${encodeURIComponent(f)}" defer></script>`).join('\n')}
 <script src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js" defer></script>
 </body></html>`;
 
@@ -116,17 +118,16 @@ const ok = (name, cond, detail = '') => {
   else { console.log(`  FAIL  ${name}${detail ? ' — ' + detail : ''}`); failures.push(name); }
 };
 
-// Mount a file card with the options the branch page hands one, and drop it in
+// Mount a file card as a host does, and drop it in
 // the same task: its init() has injected the template and queued the deferred
 // initTree, and the removal lands before that turn comes. Five cards, so a
 // count is not one card's accident.
 const cycle = async () => {
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(3000);
+  await page.waitForFunction(() => window.Alpine?.$data(document.getElementById('m')).listFiles?.length, null, { timeout: 20000 });
   errs.length = 0;                      // only what the drop produces
   await page.evaluate(() => {
-    const d = Alpine.$data(document.getElementById('m'));
-    window.__card = d.cardOpts(d.listFiles[0]);
+    window.__card = { repo: 'me/tools', path: 'lib/a.js', base: 'main', ref: 'feat/x', hosted: true };
     for (let k = 0; k < 5; k++) {
       const el = document.createElement('div');
       el.setAttribute('x-data', 'fileReview(window.__card)');

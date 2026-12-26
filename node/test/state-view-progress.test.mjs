@@ -17,22 +17,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
-
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'a while ago'; }
-  async ls() { return []; }
-  async repos() { return []; }
-  async history() { return []; }
-  async get() { throw new Error('404'); }
-  async req() { throw new Error('404'); }
-}
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="stateView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = fakeGH({ answers: { commits: [] } }).GH;
 const shell = {
   REGISTRY_REPO: 'me/registry',
   hasToken: () => true,
@@ -92,7 +83,7 @@ test('mid-crawl: finished over total, in its own unit, everything in flight name
   assert.equal(data.progPct(row('activity')), 36);   // 4/11, no in-flight fraction
 });
 
-test('each row reads its own slot, and one crawl running lights one row', () => {
+test('each row reads its own slot, and a crawl lights only the rows it fills', () => {
   put('sessions', { verb: 'Reading records', unit: 'records', done: 3, total: 12,
                     active: ['sessions/2026/08/2026-08-09-aaaa1111.json'] });
   assert.equal(data.progLabel(row('sessions')), 'Reading records · 3 of 12 records');
@@ -101,6 +92,12 @@ test('each row reads its own slot, and one crawl running lights one row', () => 
   // The configs row is untouched by either.
   assert.equal(data.progLabel(row('configs')), '');
   assert.equal(data.progPct(row('configs')), 0);
+  // Nor by the Activity crawl, which File names is read by and has no slot of its own in.
+  put('activity', { verb: 'Scanning branches', unit: 'repos', done: 1, total: 2, active: [] });
+  shell.activityRefreshing = true;
+  assert.equal(data.progLabel(row('files')), '');
+  assert.deepEqual(Array.from(data.rows.filter((r) => data.busy(r)), (r) => r.key), ['activity', 'files']);
+  shell.activityRefreshing = false;
 });
 
 test('an unpooled fan-out counts without naming: the line ends after the count', () => {
@@ -120,8 +117,8 @@ test('the wire tail reads the newest GitHub call, verbatim past the host', () =>
     { url: 'https://api.github.com/repos/me/home/commits?sha=main', method: 'GET', status: 200 },
     // A font arriving mid-crawl is a true row and a misleading one: this row is
     // about the crawl, so only the API counts.
-    { url: 'https://cdn.jsdelivr.net/npm/phosphor.woff2', method: 'GET', status: 200 },
     { url: 'https://api.github.com/repos/me/home/git/trees/main?recursive=1', method: 'GET', status: 200 },
+    { url: 'https://cdn.jsdelivr.net/npm/phosphor.woff2', method: 'GET', status: 200 },
   ];
   window.__trafficTotals = { calls: 41 };
   data.wireAt = 1;                       // the traffic event's tick
@@ -215,8 +212,9 @@ test('a commit\'s time is on the reader\'s clock', () => {
   } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
 });
 
-// The view ticks a minute timer so its ages move without a reload, which would
-// hold the event loop open past the last assertion.
 test('teardown clears the tick and the listeners', () => {
+  const redrawn = () => { data.wireAt = 0; window.dispatchEvent(new window.Event('traffic')); return data.wireAt > 0; };
+  assert.equal(redrawn(), true, 'the wire line is redrawn as calls are made');
   data.destroy();
+  assert.equal(redrawn(), false);
 });

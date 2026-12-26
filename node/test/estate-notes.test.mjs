@@ -3,17 +3,20 @@
 // note key on a jot row that addresses the next note to that jot, and what the
 // tab's list, chips and cards read: a note that answers no other as a list
 // item, the kinds of thing the notes are about with their counts, a card's
-// thread, and each subject as a link. Driven over a fake GH holding
+// thread, and each subject as a link. Driven over a fake GitHub holding
 // notes/notes.jsonl in the registry; no network, no pixels.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 const NOTES = 'notes/notes.jsonl';
-let FILE = null;   // { text, sha }
-let SHA = 0;
+const JOT = { items: [{ id: 'j1', text: 'an idea', created_at: '2026-09-01T00:00:00Z' }] };
+const gh = fakeGH({ files: { 'lists/jot.json': JOT }, answers: { '/user': { login: 'me' } } });
+const store = (rows) => { gh.files[NOTES] = rows.map(line).join(''); };
+const last = () => JSON.parse(gh.files[NOTES].trim().split('\n').at(-1));
 
 const line = (o) => JSON.stringify(o) + '\n';
 const seed = [
@@ -22,40 +25,11 @@ const seed = [
   { id: 'nc', at: '2026-09-03T00:00:00Z', author: 'me', about: 'other/repo', text: 'elsewhere' },
 ];
 
-class FakeGH {
-  static FRESH = { cache: 'no-store' };
-  static toBase64 = (s) => Buffer.from(s).toString('base64');
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get(name) {
-    if (this.repo === REGISTRY && name === NOTES && FILE) return { ...FILE };
-    if (this.repo === REGISTRY && name === 'lists/jot.json')
-      return { text: JSON.stringify({ items: [{ id: 'j1', text: 'an idea', created_at: '2026-09-01T00:00:00Z' }] }) };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(path, opts) {
-    if (path === '/user') return { login: 'me' };
-    if (path === 'contents/' + NOTES && opts?.method === 'PUT') {
-      const body = JSON.parse(opts.body);
-      if ((body.sha || null) !== (FILE?.sha || null)) throw Object.assign(new Error('409'), { status: 409 });
-      FILE = { text: Buffer.from(body.content, 'base64').toString(), sha: 's' + ++SHA };
-      return { content: { sha: FILE.sha } };
-    }
-    if (typeof path === 'string' && path.startsWith('/repos/'))
-      return { default_branch: 'main', description: '', private: true, pushed_at: '' };
-    return {};
-  }
-  async save() { return {}; }
-}
-
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="listsView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
-window.scrollTo = () => {}; // jsdom has no scrolling; adopting opens the Repos form above the row.
+window.GH = gh.GH;
 window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth', refreshConfigCache() {}, refreshActivity() {},
@@ -73,23 +47,27 @@ const Alpine = await startAlpine(window, [
   'lib/alpineComponents/lists-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
-const reg = () => new FakeGH({ repo: REGISTRY });
+const reg = () => new gh.GH({ repo: REGISTRY });
+// The three notes above, read into a pane with nothing typed.
+async function open() {
+  store(seed);
+  Object.assign(data, { noteAbout: '', noteKind: '', noteDraft: '', replyTo: null, replyDrafts: {} });
+  await data.loadNotes(reg());
+}
 
 test('mounts with no startup warnings or errors', () => {
   assert.deepEqual(problems, []);
 });
 
 test('a missing store is an empty list, not an error', async () => {
-  FILE = null;
+  delete gh.files[NOTES];
   await data.loadNotes(reg());
   assert.equal(data.noteList.length, 0);
   assert.equal(data.noteErr, '');
 });
 
 test('a reply sits under its note, and the about field filters by prefix', async () => {
-  FILE = { text: seed.map(line).join(''), sha: 's0' };
-  await data.loadNotes(reg());
-  data.noteAbout = '';
+  await open();
   assert.equal(data.noteList.map(n => n.id).join(' '), 'nc na', 'the list holds the notes, newest first, and no reply');
   assert.equal(data.noteFor('na')[0].rows.map(n => n.id + n.depth).join(' '), 'na0 nb1', "the reply is in its note's card");
   data.noteAbout = 'o/r';
@@ -99,28 +77,28 @@ test('a reply sits under its note, and the about field filters by prefix', async
 });
 
 test('adding a note appends one line signed by the login, addressed by the about field', async () => {
+  await open();
   data.noteAbout = 'o/r#12';
   data.noteDraft = 'merged cleanly';
   await data.addNote();
-  const last = JSON.parse(FILE.text.trim().split('\n').at(-1));
-  assert.equal(last.about, 'o/r#12');
-  assert.equal(last.author, 'me');
-  assert.equal(FILE.text.trim().split('\n').length, 4, 'the three notes before it are kept');
+  assert.equal(last().about, 'o/r#12');
+  assert.equal(last().author, 'me');
+  assert.equal(gh.files[NOTES].trim().split('\n').length, 4, 'the three notes before it are kept');
   assert.equal(data.noteDraft, '');
 });
 
 test('a reply is a note about the note', async () => {
-  data.noteAbout = '';
+  await open();
   data.startReply({ id: 'nc' });
   data.replyDrafts.nc = 'agreed';
   await data.addReply({ id: 'nc' });
-  const last = JSON.parse(FILE.text.trim().split('\n').at(-1));
-  assert.equal(last.about, 'note:nc');
+  assert.equal(last().about, 'note:nc');
   assert.equal(data.replyTo, null);
   assert.equal(data.replyText({ id: 'nc' }), '', 'a sent reply leaves no draft');
 });
 
 test('what was typed in reply stays with its note when the form closes, and a refused save puts it back', async () => {
+  await open();
   data.startReply({ id: 'nc' });
   data.replyDrafts.nc = 'half a thought';
   data.startReply({ id: 'nc' });
@@ -131,20 +109,17 @@ test('what was typed in reply stays with its note when the form closes, and a re
   assert.equal(data.replyText({ id: 'nc' }), 'half a thought', 'and the form comes back with its text');
   assert.equal(data.replyText({ id: 'na' }), 'another', 'each note keeps its own');
 
-  const req = FakeGH.prototype.req, lines = FILE.text;
-  FakeGH.prototype.req = async function (path, opts) {
-    if (opts?.method === 'PUT') throw Object.assign(new Error('500'), { status: 500 });
-    return req.call(this, path, opts);
-  };
+  const save = 'PUT contents/' + NOTES;
+  gh.answers[save] = 500;
   await data.addReply({ id: 'nc' });
-  FakeGH.prototype.req = req;
-  assert.equal(FILE.text, lines, 'nothing was written');
+  delete gh.answers[save];
+  assert.equal(gh.files[NOTES], seed.map(line).join(''), 'nothing was written');
   assert.equal(data.replyTo, 'nc');
   assert.equal(data.replyText({ id: 'nc' }), 'half a thought');
-  delete data.replyDrafts.nc; delete data.replyDrafts.na; data.replyTo = null;
 });
 
 test('a jot row addresses the next note to that jot, and counts what is already there', async () => {
+  await open();
   await data.loadJots(reg());
   const jot = data.jotItems[0];
   data.noteOn(data.JOT_PATH, jot);
@@ -182,9 +157,10 @@ const KINDS = [
 ];
 
 async function seedKinds() {
-  FILE = { text: KINDS.map(line).join(''), sha: 's' + ++SHA };
+  await open();
+  store(KINDS);
   await data.loadNotes(reg());
-  data.noteAbout = ''; data.noteKind = '';
+  await data.loadJots(reg());
   data.snagItems = [{ id: 'a-slug', text: 'a snag title', repo: 'o/tools', seen: ['2026-10-01'] }];
 }
 
@@ -209,7 +185,6 @@ test('the About chips count the notes by the kind of thing each is about, and on
   data.noteOn(data.JOT_PATH, { id: 'j1' });
   assert.equal(data.noteKind, '', "a row's note button lets the chip go, so its notes are not hidden");
   assert.equal(data.noteList.map(n => n.id).join(' '), 'n7');
-  data.noteAbout = '';
 });
 
 test("a card reads its note with the thread as rows, and nothing for a note that is gone", async () => {
@@ -230,9 +205,9 @@ test('a subject is a link pill that opens where the thing lives', async () => {
   assert.equal(pill(REGISTRY + ':sessions/2026/10/2026-10-05-4b1d9c3e.json'),
     'ph-terminal-window | session 4b1d9c3e | https://mehrlander.github.io/web-tools/pages/session.html#id=4b1d9c3e | true');
   assert.match(pill(REGISTRY + ':user-calls/7e2c4a19-plain-row-labels.json'), /^ph-tray \| call plain-row-labels \| /);
-  assert.equal(pill(REGISTRY + ':lists/snag.json#a-slug'), 'ph-list-bullets | snag: a snag title | ?view=lists&tab=snag | false');
-  assert.equal(pill('o/tools:docs/SNAGS.md#a-slug'), 'ph-list-bullets | snag: a snag title | ?view=lists&tab=snag | false');
-  assert.equal(pill(REGISTRY + ':lists/jot.json#j1'), 'ph-list-bullets | jot: an idea | ?view=lists&tab=jot | false');
+  assert.equal(pill(REGISTRY + ':lists/snag.json#a-slug'), 'ph-list-bullets | snag: a snag title | https://mehrlander.github.io/web-tools/app/?view=lists&tab=snag | false');
+  assert.equal(pill('o/tools:docs/SNAGS.md#a-slug'), 'ph-list-bullets | snag: a snag title | https://mehrlander.github.io/web-tools/app/?view=lists&tab=snag | false');
+  assert.equal(pill(REGISTRY + ':lists/jot.json#j1'), 'ph-list-bullets | jot: an idea | https://mehrlander.github.io/web-tools/app/?view=lists&tab=jot | false');
 });
 
 // A list item's tab is this registry's. Before this check another repo's
@@ -243,7 +218,7 @@ test('a list item in another repo, or in no list here, links to its file and swi
   assert.equal(pill('o/r:lists/to-do.json#x'), 'ph-list-bullets | r to-do.json#x | https://github.com/o/r/blob/HEAD/lists/to-do.json#x | true | undefined');
   assert.equal(pill('o/r@feat/x:lists/snag.json#a-slug'), 'ph-list-bullets | r snag.json#a-slug | https://github.com/o/r/blob/feat/x/lists/snag.json#a-slug | true | undefined');
   assert.equal(pill(REGISTRY + ':lists/no-such-list.json#x'), 'ph-list-bullets | registry no-such-list.json#x | https://github.com/me/registry/blob/HEAD/lists/no-such-list.json#x | true | undefined');
-  assert.equal(pill(REGISTRY + ':lists/to-do.json#x'), 'ph-list-bullets | to-do: x | ?view=lists&tab=to-do | false | function', "this registry's own still opens its tab");
+  assert.equal(pill(REGISTRY + ':lists/to-do.json#x'), 'ph-list-bullets | to-do: x | https://mehrlander.github.io/web-tools/app/?view=lists&tab=to-do | false | function', "this registry's own still opens its tab");
   window.__app.listsTab = 'note';
   data.openListItem(window.Notes.subject('o/r:lists/to-do.json#x'));
   assert.equal(window.__app.listsTab, 'note');
@@ -266,7 +241,7 @@ test('a finding is read with its thread, and its card links every subject once',
   assert.equal(data.notePills(f1).map(p => p.label).join(' | '), 'r #12 | r / a-branch | snag: a snag title',
     'the snag named at both of its addresses is one pill');
   assert.equal(data.notePills(data.noteList[1]).map(p => p.label).join(' | '), 'r #14');
-  FILE = { text: FILE.text + line({ id: 'f2', at: '2026-10-13T00:00:00Z', author: 'me', about: 'note:f1', text: 'Handled.', finding: { status: 'resolved' } }), sha: 's' + ++SHA };
+  store([...KINDS, { id: 'f2', at: '2026-10-13T00:00:00Z', author: 'me', about: 'note:f1', text: 'Handled.', finding: { status: 'resolved' } }]);
   await data.loadNotes(reg());
   assert.equal(data.findingState(data.noteList[0]), 'handled');
 });
@@ -281,7 +256,6 @@ test('a note just added is the picked note when the chosen chip lets it into the
   data.noteAbout = 'o/r#31'; data.noteDraft = 'hidden by the chip';
   await data.addNote();
   assert.equal(data.noteOpen, 'n3');
-  data.noteAbout = ''; data.noteKind = '';
 });
 
 // The Repos add form's note once shared the name addNote with this view's
@@ -291,11 +265,11 @@ test('a note just added is the picked note when the chosen chip lets it into the
 test('a Lists note saves, and the Repos add form shares no state with the Lists view', async () => {
   assert.equal(typeof data.addNote, 'function');
   for (const k of ['openAdd', 'addRepo', 'addRepoNote', 'addName', 'adoptUnfiled']) assert.ok(!(k in data), k);
+  await open();
   data.noteAbout = 'me/new-repo';
   data.noteDraft = 'A separate Lists note';
   await data.addNote();
-  const last = JSON.parse(FILE.text.trim().split('\n').at(-1));
-  assert.equal(last.about, 'me/new-repo');
-  assert.equal(last.text, 'A separate Lists note');
+  assert.equal(last().about, 'me/new-repo');
+  assert.equal(last().text, 'A separate Lists note');
   assert.equal(data.noteDraft, '');
 });

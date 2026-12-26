@@ -27,6 +27,7 @@ const { window } = makeWindow();
 globalThis.marked = window.marked = marked;
 window.DOMPurify = createDOMPurify(window);
 const run = rel => new Function('window', 'document', readFileSync(path.join(repoRoot, rel), 'utf8'))(window, window.document);
+run('lib/vanilla-bundle.js');
 run('lib/kits/repo-address.js');
 run('lib/kits/csv.js');
 run('lib/kits/source-peek.js');
@@ -113,6 +114,17 @@ test('guide-render renders nothing without DOMPurify', () => {
   finally { window.DOMPurify = keep; }
 });
 
+// The Map's sheet draws through md-doc, and shows the source where that did not load.
+test('map-ui shows a document as its source without md-doc', async () => {
+  run('lib/kits/map-ui.js');
+  const { mdDoc } = window, host = window.document.createElement('div');
+  delete window.mdDoc;
+  try {
+    assert.equal(await window.MapUi.renderDoc(host, 'docs/a.md', HOSTILE), 'source');
+    assertInert(host.innerHTML, 'map-ui');
+  } finally { window.mdDoc = mdDoc; }
+});
+
 test('chat-render sanitizes an assistant turn', () => {
   assertInert(window.chatRender.markdown(HOSTILE).innerHTML, 'chat-render');
 });
@@ -165,8 +177,6 @@ test('md-doc takes no way around the sanitizer', () => {
 const OWNER = 'lib/vanilla-bundle.js';
 // How many such calls each exception may hold, and why it is one.
 const EXCEPT = {
-  // The Map's own drawing of a document where kits/md-doc.js did not load.
-  'lib/kits/map-ui.js': 1,
   // `md` answers with HTML that the page shows as text, and `mdplain` reads
   // text out of a parsed document in which nothing loads or runs. The page
   // boots no library.

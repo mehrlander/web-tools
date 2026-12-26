@@ -24,6 +24,8 @@
 //             tab's strip, regrouped when the matters arrive)
 //
 // Each must open on `inline`, with the lit stop naming the slide on screen.
+//
+// test:browser: lib/kits/demos/md-diff.html --width 700 --height 900
 export default async function (page) {
   await page.waitForFunction(() => window.mdDiff && window.mdDiff.one, null, { timeout: 30000 });
   await page.evaluate(async () => {

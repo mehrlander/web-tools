@@ -456,18 +456,10 @@ window.__audit = {
   // to decide whether this load was worth keeping. Quiet by having nothing to
   // say, not by friction; see the kit's header for the four gates.
   window.PageReport?.watch();
-  // md-doc's html() returns '' with no window.marked, which is a silent empty
-  // render rather than an error. Found by looking at the pixels.
-  window.marked = (await import('https://cdn.jsdelivr.net/npm/marked@12/+esm')).marked;
   // md-doc sanitizes through DOMPurify and shows the source as text without
-  // it: a #gz= payload is whatever the link's author put there. The same UMD
-  // build the kits load, and a failed load leaves the text view, not a dead page.
-  if (!window.DOMPurify) await new Promise((res) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js';
-    s.onload = s.onerror = res;
-    document.head.appendChild(s);
-  });
+  // it: a #gz= payload is whatever the link's author put there. A failed load
+  // leaves the text view, not a dead page.
+  await window.markdownHtml.load().catch((e) => window.__note?.(e, { where: 'pages/audit-render.html', why: 'The text is shown as its source' }));
 
   // One hue per label. Side decides the family; the label picks the shade.
   const HUE = { WHAT: '16,185,129', HOW: '13,148,136', WHY: '245,158,11',
@@ -783,9 +775,7 @@ window.__audit = {
     async join(got) {
       if (got.kind !== 'standoff/1') return got;
       const text = (await gh.get(got.target.path)).text;
-      const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
-        .map(b => b.toString(16).padStart(2, '0')).join('');
-      if (got.target.sha256 && digest !== got.target.sha256)
+      if (got.target.sha256 && await window.GH.sha256(text) !== got.target.sha256)
         fault(`${got.target.path} has changed since this annotation was made; its spans may point at the wrong text`);
       return { schema: 'audit/1', title: got.target.path.split('/').pop(), standoff: got, text };
     },
@@ -872,7 +862,7 @@ window.__audit = {
     noteText(k) {
       const us = this.units.filter(u => this.keyOf(u) === k);
       const w = Math.round(100 * us.reduce((n, u) => n + u.words, 0) / (this.words || 1));
-      const lines = [this.gloss(k), `${us.length} unit${us.length === 1 ? '' : 's'}, ${w}% of words`];
+      const lines = [this.gloss(k), `${window.plural(us.length, 'unit')}, ${w}% of words`];
       const sd = this.side(k);
       // A side holding only this label would repeat the line above.
       if (sd && this.vocab.filter(v => v.side === sd).length > 1) {
@@ -1257,7 +1247,7 @@ window.__audit = {
         // The patch rides in the commit message rather than in a file of its
         // own: the judgment belongs to the change that carries it, and each
         // unit already records its own `from`.
-        const head = `standoff: ${this.at} operation${this.at === 1 ? '' : 's'} `
+        const head = `standoff: ${window.plural(this.at, 'operation')} `
                    + `on ${this.so.target.path}`;
         await gh.save(this.so.self.path, Standoff.serialize(Standoff.emit(this.so, this.a.text)),
                       `${head}\n\n`

@@ -1,0 +1,88 @@
+{
+  "title": "The Types tab, eight ways",
+  "subject": "How the Context view's Types tab shows what kinds of documents the repositories hold",
+  "made": "2026-12-25",
+  "brief": {
+    "background": "A reader comes to learn what kinds of documents exist, how one kind differs from the next, and where the documents of a kind are. Today a definition is read one tap at a time, a search lists only the picked type's hits, and a repository's count cannot be opened.",
+    "methodology": "Eight concepts sketched before any was judged. Each had to place the zone, the kind, the type with its definition, its documents and their repositories, and to keep the search, the example with its near miss, and the full reader."
+  },
+  "ideas": [
+    {
+      "n": 1,
+      "title": "Tree beside documents",
+      "kind": "information structure",
+      "commentary": "The tab as it stands, repaired: zone, kind and type nest on the left and one pick fills the right, so **a place in the tree** is what the reader learns and a definition is read one at a time.",
+      "sketch": "<div class=\"grid grid-cols-2 gap-3\"><div class=\"rounded-lg border p-2\"><b class=\"text-base\">Garden</b><div class=\"flex items-center gap-2 border-b border-base-200 py-1 text-base\">Convention<span class=\"ml-auto tabular-nums text-sm\">8</span></div><div class=\"flex items-center gap-2 border-b border-base-200 py-1 text-base\">Skill<span class=\"ml-auto tabular-nums text-sm\">117</span></div></div><div><b class=\"text-base\">Skill</b><p class=\"text-base\">A folder that tells a session how to do one kind of job</p></div></div>"
+    },
+    {
+      "n": 2,
+      "title": "Types by repository",
+      "kind": "borrowed form",
+      "commentary": "A pivot table: a row per type with its definition, a column per repository. **Where a type lives** and how types differ are read by running an eye down a column, with nothing tapped.",
+      "sketch": "<table class=\"table table-sm text-base\"><tr><td>Skill</td><td class=\"bg-primary/30\">89</td><td>19</td><td>5</td></tr><tr><td>Role</td><td></td><td class=\"bg-primary/10\">6</td><td></td></tr></table>"
+    },
+    {
+      "n": 3,
+      "title": "Sorting questions",
+      "kind": "explanatory mechanism",
+      "commentary": "A short series of questions, such as whether the document is kept current, that ends at one type. It teaches **the rule behind the sorting** and answers one document at a time.",
+      "sketch": "<div class=\"flex flex-col gap-2 text-base\"><b>Is it corrected when practice changes?</b><div class=\"flex gap-2\"><span class=\"badge badge-outline\">yes</span><span class=\"badge badge-outline\">no</span></div><span>→ Garden</span></div>"
+    },
+    {
+      "n": 4,
+      "title": "Specimens",
+      "kind": "metaphor",
+      "commentary": "A card per type showing the first lines of a real document, as a herbarium sheet shows the plant. **The example is the definition**, and 30 cards ask for a long scroll.",
+      "sketch": "<div class=\"grid grid-cols-2 gap-2 text-sm\"><div class=\"rounded border p-2\"><b>Charter</b><p>Eight repositories qualify…</p></div><div class=\"rounded border p-2\"><b>Role</b><p>Name, purpose, context…</p></div></div>"
+    },
+    {
+      "n": 5,
+      "title": "Border map",
+      "kind": "information structure",
+      "commentary": "Each kind drawn beside the kinds its near misses fall into, a line per near miss. **Confusable neighbours** stand together, and the documents drop out of view.",
+      "sketch": "<div class=\"flex items-center gap-2 text-base\"><span class=\"rounded border px-2 py-1\">Policy</span><span class=\"text-error\">≠</span><span class=\"rounded border px-2 py-1\">Resources</span></div>"
+    },
+    {
+      "n": 6,
+      "title": "Life of a document",
+      "kind": "metaphor",
+      "commentary": "Zones as what happens to a document over time: corrected in place, closed by a status, left as written, or thrown away. **The zone names explain themselves**, and types inside a zone still need another form.",
+      "sketch": "<div class=\"flex flex-col gap-1 text-base\"><span><i class=\"ph ph-arrows-clockwise\"></i> Garden</span><span><i class=\"ph ph-check-circle\"></i> Managed stream</span><span><i class=\"ph ph-hourglass\"></i> Scaffold</span></div>"
+    },
+    {
+      "n": 7,
+      "title": "Tiles by count",
+      "kind": "borrowed form",
+      "commentary": "A treemap of types by documents held. **Size leads**, so 450 chron entries fill the page and nine charters vanish; the Zoning tab already draws files this way.",
+      "sketch": "<div class=\"flex h-24 gap-1 text-sm text-white\"><div class=\"w-1/2 bg-sky-600 p-1\">Chron entry 450</div><div class=\"w-1/3 bg-emerald-600 p-1\">README 214</div><div class=\"grow bg-amber-600\"></div></div>"
+    },
+    {
+      "n": 8,
+      "title": "One list, types as pills",
+      "kind": "information structure",
+      "commentary": "Every document in one list, the types as filters over it. **Search comes first**, and the Documents tab already is this list.",
+      "sketch": "<div class=\"flex gap-1 text-sm\"><span class=\"badge badge-primary\">Skill</span><span class=\"badge\">Agent</span><span class=\"badge\">Role</span></div><div class=\"flex items-center gap-2 border-b border-base-200 py-1 text-base\">skills/naming/SKILL.md</div><div class=\"flex items-center gap-2 border-b border-base-200 py-1 text-base\">skills/facets/SKILL.md</div>"
+    }
+  ],
+  "selection": {
+    "pick": [
+      2
+    ],
+    "grafts": [
+      [
+        1,
+        "the document list beside the types, with the definition, the example and the properties of the pick"
+      ],
+      [
+        5,
+        "the near miss as a link to the kind it belongs to"
+      ]
+    ],
+    "rationale": "Types by repository puts every definition and every count in view at once, so telling two types apart takes no tap. The repaired tree is built beside it as the second version, since it keeps the nesting the reader already knows and fits a phone with larger rows.",
+    "assumptions": [
+      "Does the reader come to compare types, or to look one up? The grid serves the first and the tree the second.",
+      "Is the repository the right second dimension, or would the reader rather see age or use?",
+      "On a phone the grid leaves the definitions to the pick; is that enough?"
+    ]
+  }
+}

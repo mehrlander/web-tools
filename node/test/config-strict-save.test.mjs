@@ -47,7 +47,7 @@ const stores = {
   browser: { repo: 'me/home', ref: 'main', defaultRef: 'main' },
 };
 window.Alpine = { data: (name, fn) => { factories[name] = fn; }, store: (k) => stores[k] };
-for (const f of ['lib/alpineComponents/config.js', 'lib/alpineComponents/repo.js']) {
+for (const f of ['lib/kits/repo-address.js', 'lib/kits/repo-config.js', 'lib/alpineComponents/config.js', 'lib/alpineComponents/repo.js']) {
   new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
 }
 window.document.dispatchEvent(new window.Event('alpine:init'));
@@ -146,4 +146,29 @@ test('the repo dialog refuses to save after a failed read', async () => {
   await r.dlgSave();
   assert.equal(SAVES.length, 0);
   assert.ok(TOASTS.some(t => /could not read \.web-tools\.json/.test(t.msg)));
+});
+
+test('the Config view knows an edit from the file, and keeps it across another repository', async () => {
+  reset();
+  const c = configView();
+  await c.load();
+  assert.equal(c.dirty, false, 'nothing to save on arrival');
+  c.draft = '{"estate":true,"order":4}'; c.jsonEdited();
+  assert.equal(c.dirty, true);
+  stores.browser.repo = 'me/other';
+  FILE = { text: '{"icon":"ph-x"}', sha: 'sha-other' };
+  await c.load();
+  assert.equal(c.dirty, false, 'the other repository opens clean');
+  assert.match(TOASTS.at(-1).msg, /me\/home/, 'and the kept edits are named');
+  stores.browser.repo = 'me/home';
+  FILE = { text: '{"estate":false}', sha: 'sha-newer' };
+  await c.load();
+  assert.equal(JSON.parse(c.draft).order, 4, 'the draft is back');
+  await c.save();
+  assert.equal(SAVES[0].opts.sha, 'sha-read', 'saved strictly against the file it was written over');
+  c.draft = '{"order":9}';
+  FILE = { text: '{"estate":true}', sha: 'sha-3' };
+  await c.discard();
+  assert.equal(c.dirty, false);
+  assert.equal(JSON.parse(c.draft).estate, true);
 });

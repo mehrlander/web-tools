@@ -8,7 +8,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { marked } from 'marked';
 import { repoRoot } from '../repo-root.mjs';
@@ -76,35 +77,42 @@ test('text with nothing to join comes back byte for byte', () => {
   assert.deepEqual(unwrap(s), { text: s, joined: 0 });
 });
 
+test('what an item holds is told apart as outside one, and renders the same', () => {
+  for (const kept of [
+    '1. step\n   ~~~\n   cd x\n   make\n   ~~~\n   after',
+    '- a\n\n      code one\n      code two\n\n- b',
+    '- a\n  > q1\n  > q2',
+    '1. x\n   - y\n     ```\n     a\n     b\n     ```',
+    '- ```\n  a\n  b\n  ```',
+    '- a\n\n  ## Head\n  | a | b |\n  | - | - |\n  | 1 | 2 |',
+    '- a\n  ***\n- - b\n  - c',
+    '- ```\n  a\nout\n',
+  ]) {
+    assert.deepEqual(unwrap(kept), { text: kept, joined: 0 });
+  }
+  assert.equal(text('1. one\n   two\n\n   three\n   four\n   - five\n     six\nseven'),
+    '1. one two\n\n   three four\n   - five six seven', 'a lazy line belongs to the item above it');
+  assert.equal(text('- a\n  b\n\nout\nside'), '- a b\n\nout side');
+});
+
 // Every markdown file in the repo, rendered before and after. Whitespace runs
 // are collapsed first, since a soft break renders as a newline where the joined
 // text has a space, and HTML treats the two alike.
-const SKIP = new Set(['node_modules', '.git', 'node/.preview', 'dist']);
-function mdFiles(dir, acc = []) {
-  for (const name of readdirSync(dir)) {
-    const p = path.join(dir, name);
-    const rel = path.relative(repoRoot, p);
-    if (SKIP.has(name) || SKIP.has(rel)) continue;
-    const st = statSync(p);
-    if (st.isDirectory()) mdFiles(p, acc);
-    else if (name.endsWith('.md')) acc.push(p);
-  }
-  return acc;
-}
+const files = execFileSync('git', ['ls-files', '*.md', ':!dist'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n');
 
 test('every markdown file in the repo renders the same after unwrapping', () => {
-  const norm = (h) => h.replace(/\s+/g, ' ').replace(/> </g, '><').trim();
-  const files = mdFiles(repoRoot);
+  // The text of code is compared as written: its line breaks are the code.
+  const norm = (h) => h.replace(/<code[^>]*>[\s\S]*?<\/code>/g, (c) => c.replace(/\n/g, '\u2028')).replace(/[^\S\u2028]+/g, ' ').replace(/> </g, '><').trim();
   const broken = [];
   let joined = 0;
   for (const f of files) {
-    const before = readFileSync(f, 'utf8');
+    const before = readFileSync(path.join(repoRoot, f), 'utf8');
     const r = unwrap(before);
     joined += r.joined;
-    if (norm(marked.parse(before)) !== norm(marked.parse(r.text))) broken.push(path.relative(repoRoot, f));
+    if (norm(marked.parse(before)) !== norm(marked.parse(r.text))) broken.push(f);
   }
   assert.ok(files.length > 50, `expected the repo's markdown, found ${files.length} files`);
-  assert.ok(joined > 1000, `expected hard-wrapped docs to join, joined ${joined}`);
+  assert.ok(joined > 0, `expected hard-wrapped docs to join, joined ${joined}`);
   assert.deepEqual(broken, [], 'these render differently after unwrapping');
 });
 

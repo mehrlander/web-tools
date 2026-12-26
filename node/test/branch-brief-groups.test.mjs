@@ -9,10 +9,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, captureAlpineErrors, until } from './bootstrap.mjs';
+import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
+import { makeWindow, mount, repoRoot, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REPO = 'me/tools';
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
 
 const compare = {
   status: 'ahead', ahead_by: 2, behind_by: 0,
@@ -30,41 +32,20 @@ docs/,hybrid-authored,exclude,The docs
 dist/,mechanical,exclude,The pre-build
 `;
 
-let SERVE_CSV = true;
-
-const { window } = makeWindow({
-  html: `<!doctype html><html><body><div id="m"
-           x-data="branchBrief({ repo: '${REPO}', branch: 'feat/x', base: 'main' })"></div></body></html>`,
-});
-
-for (const f of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js', 'lib/kits/content-registry.js', 'lib/kits/swipe-deck.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(window);
-}
-
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
-  async compare() { return compare; }
-  async req() { return []; }
-  async get(p) {
-    if (p === 'data/design/content.csv' && SERVE_CSV) return { text: CSV };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-}
-window.GH = FakeGH;
+const REGISTRY = 'data/design/content.csv';
+const gh = fakeGH({ files: { [REGISTRY]: CSV }, answers: { 'compare/**': () => compare, pulls: [], commits: [] } });
+const { window } = makeWindow({ url: 'https://localhost/pages/branch.html' });
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
+window.marked = marked;
+window.DOMPurify = createDOMPurify(window);
+await startAlpine(window, ['lib/kits/csv.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js', 'lib/kits/content-registry.js',
+  'lib/kits/swipe-deck.js', 'lib/kits/guide-render.js', 'lib/alpine-bundle.js', 'lib/alpineComponents/file-review.js',
+  'lib/alpineComponents/branch-brief.js'], { plugins: ['collapse'] });
+const { data } = await mount(window, `<div id="m" x-data="branchBrief({ repo: '${REPO}', branch: 'feat/x', base: 'main' })"></div>`);
+// Read the branch again, past what the page keeps of the registry.
+const reload = async () => { data.forgetRegistry(); await data.load(); };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-const { default: collapse } = await import('@alpinejs/collapse/dist/module.esm.js');
-window.Alpine = Alpine;
-Alpine.plugin(collapse);
-for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/file-review.js',
-                 'lib/alpineComponents/branch-brief.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
-
-const data = Alpine.$data(window.document.getElementById('m'));
 // The tests below read the registry's grouping and a mounted slide card without
 // waiting, so the mount waits for both rather than for a count of flushes (snag
 // tick-count-guesses-a-chain).
@@ -80,9 +61,10 @@ const withGuide = async (fn) => {
   data.brief = { ...keep, prs: [{ number: 7, title: 'A guide', state: 'open',
                                   body: 'why', updated_at: '2026-09-07T00:00:00Z' }] };
   data.topPaneAsked = 'guide';
-  await tick(6);
+  await data.renderGuide();
+  await tick();
   try { return await fn(); }
-  finally { data.brief = keep; data.topPaneAsked = null; await tick(6); }
+  finally { data.brief = keep; data.topPaneAsked = null; await data.renderGuide(); await tick(); }
 };
 const j = (x) => JSON.parse(JSON.stringify(x));
 
@@ -189,7 +171,7 @@ test('with a pull request the guide renders its body at the top', () => withGuid
   const guide = window.document.querySelector('[data-guide-section]');
   assert.match(guide.textContent, /#7/, 'the PR number');
   assert.match(guide.textContent, /A guide/, 'and its title');
-  assert.ok(guide.querySelector('[x-html="guideHtml"]'), 'the body has somewhere to render');
+  assert.equal(guide.querySelector('[x-html="guideHtml"]').innerHTML.trim(), '<p>why</p>');
 }));
 
 test('the guide and the slides scroll in place, with no clips or expander buttons', () => {
@@ -227,7 +209,7 @@ test('a slide card is hosted, and code opens on its diff', () => {
 test('cards compare against the merge base, and the menu offers main today', async () => {
   const keep = data.brief;
   data.brief = { ...keep, mergeBase: 'abc1234def5678' };
-  await tick(4);
+  await tick();
   try {
     const f = data.swipeFiles[0];
     const opts = data.slideCardOpts(f);
@@ -237,7 +219,7 @@ test('cards compare against the merge base, and the menu offers main today', asy
     assert.equal(data.subject.base, 'abc1234def5678', 'the subject names the same base');
     assert.deepEqual(j(opts.versionScope), j((data.brief.commits || []).map(c => c.sha)),
       'versions are chosen from the branch\'s own commits');
-  } finally { data.brief = keep; await tick(4); }
+  } finally { data.brief = keep; await tick(); }
   // Unread, the base branch stands in.
   assert.equal(data.slideCardOpts(data.swipeFiles[0]).base, 'main');
 });
@@ -252,8 +234,7 @@ test('the header carries the compare menu beside the view buttons', () => {
 
 // NO EXPANDER. A slide has nothing to collapse into, so no card in the swiper
 // carries the caret row, and the header is the only row of chrome.
-test('the swiper has one header row and no expander', async () => {
-  await tick(6);
+test('the swiper has one header row and no expander', () => {
   const slides = [...window.document.querySelectorAll('[data-slide]')];
   assert.ok(slides.some(k => k.querySelector('[x-data^="fileReview"]')), 'a card is mounted');
   const shown = (el) => { for (let n = el; n && n !== window.document.body; n = n.parentElement)
@@ -268,22 +249,18 @@ test('the swiper has one header row and no expander', async () => {
 });
 
 // ── The swiper ──────────────────────────────────────────────────────────────
-//
-// WAIT FOR THE STATE, NOT FOR A NUMBER: growing the strip is a chain of
-// flushes, so a fixed tick count reads a half-populated strip.
-const settle = async (ok, n = 60) => {
-  for (let i = 0; i < n && !ok(); i++) await tick(1);
-  return ok();
-};
 const withReviewable = async (fn) => {
   const keep = data.brief.files;
   try {
     data.brief = { ...data.brief, files: [...keep,
       { path: 'docs/c.md', status: 'modified', additions: 2, deletions: 0 },
       { path: 'pages/d.html', status: 'added', additions: 5, deletions: 0 }] };
-    await settle(() => data.panels().length === data.swipeFiles.length);
+    await until(() => data.panels().length === data.swipeFiles.length);
     return await fn();
-  } finally { data.brief = { ...data.brief, files: keep }; data.go(0); await tick(10); }
+  } finally {
+    data.brief = { ...data.brief, files: keep }; data.go(0);
+    await until(() => data.panels().length === data.swipeFiles.length);
+  }
 };
 
 test('the files are one swiped container, not a stack', () => withReviewable(async () => {
@@ -305,10 +282,10 @@ test('the files are one swiped container, not a stack', () => withReviewable(asy
 
 test('the header says n/m once, and the cards carry no pager of their own', () => withReviewable(async () => {
   const label = () => window.document.querySelector('[data-pager-label]')?.textContent.trim();
-  await settle(() => label() === '1/5');
+  await until(() => label() === '1/5');
   assert.equal(label(), '1/5');
   data.go(3);
-  await settle(() => label() === '4/5');
+  await until(() => label() === '4/5');
   assert.equal(label(), '4/5', 'and it follows the swiper');
   assert.equal(data.slideCardOpts(data.swipeFiles[0]).pager, undefined, 'no per-card pill');
 }));
@@ -318,7 +295,7 @@ test('with one file there is no pager', async () => {
   data.brief = { ...data.brief, files: [keep[0]] };
   try {
     const pager = window.document.querySelector('[data-pager-label]').parentElement;
-    await settle(() => pager.style.display === 'none');
+    await until(() => pager.style.display === 'none');
     assert.equal(data.swipeFiles.length, 1);
     assert.equal(pager.style.display, 'none', 'nothing to page between');
   } finally {
@@ -359,12 +336,12 @@ test('a mechanical file is never reviewable, whatever the extension', async () =
   const keep = data.brief.files;
   data.brief = { ...data.brief, files: [...keep,
     { path: 'dist/notes.md', status: 'modified', additions: 1, deletions: 0 }] };
-  await tick(2);
+  await tick();
   try {
     assert.ok(!data.reviewableFiles.some(f => f.path === 'dist/notes.md'));
     const mech = data.fileGroups.find(g => g.mode === 'mechanical');
     assert.ok(mech.files.some(f => f.path === 'dist/notes.md'));
-  } finally { data.brief = { ...data.brief, files: keep }; await tick(2); }
+  } finally { data.brief = { ...data.brief, files: keep }; await tick(); }
 });
 
 // Over 20 merged branches sampled 2026-09-05, twelve changed no .html at all
@@ -372,12 +349,12 @@ test('a mechanical file is never reviewable, whatever the extension', async () =
 test('with no page and no doc the swiper still holds every file', async () => {
   const keep = data.brief.files;
   data.brief = { ...data.brief, files: keep.filter(f => !/\.md$/.test(f.path)) };
-  await tick(2);
+  await tick();
   try {
     assert.equal(data.reviewableFiles.length, 0);
     assert.equal(data.swipeFiles.length, data.listFiles.length);
-    assert.ok(data.deckFiles.length > 0, 'and the deck still has something to page');
-  } finally { data.brief = { ...data.brief, files: keep }; await tick(2); }
+    assert.ok(data.swipeFiles.length > 0, 'and the deck still has something to page');
+  } finally { data.brief = { ...data.brief, files: keep }; await tick(); }
 });
 
 // LAZY: a card mounts when the swiper nears it, then stays. Mounting every
@@ -386,10 +363,10 @@ test('cards mount near the swiper, not all at once', () => withReviewable(async 
   const cards = () => window.document.querySelectorAll('[data-slide] [x-data^="fileReview"]').length;
   // Earlier tests in this file swiped across these slides; start clean.
   data.mounted = {}; data.go(0); data.markNear();
-  await settle(() => cards() === 2);
+  await until(() => cards() === 2);
   assert.equal(cards(), 2, 'at the first slide, it and its neighbour');
   data.go(4);
-  await settle(() => cards() === 4);
+  await until(() => cards() === 4);
   assert.equal(cards(), 4, 'a jump to the end mounts the last two and keeps the first two');
 }));
 
@@ -400,16 +377,16 @@ test('the mark drops the file list, and a row jumps there', () => withReviewable
   const list = window.document.querySelector('[data-file-list]');
   assert.equal(list.style.display, 'none', 'shut until asked');
   btn.click();
-  await settle(() => list.style.display !== 'none');
+  await until(() => list.style.display !== 'none');
   assert.notEqual(list.style.display, 'none', 'the mark opens it');
   assert.match(btn.querySelector('i').className, /ph-caret-up/, 'and the mark says it puts the list away');
   const rows = () => [...list.querySelectorAll('[data-file-row]')];
-  await settle(() => rows().length === 5);
+  await until(() => rows().length === 5);
   assert.equal(rows().length, 5, 'one row per file');
   assert.equal(rows()[0].getAttribute('aria-current'), 'true', 'the current file is marked');
   assert.match(list.textContent, /Reviewable[\s\S]*Changed/, 'and the two kinds are labeled in order');
   rows()[3].click();
-  await settle(() => list.style.display === 'none');
+  await until(() => list.style.display === 'none');
   assert.equal(data.at, 3, 'a row jumps to its file');
   assert.equal(list.style.display, 'none', 'and puts the list away');
 }));
@@ -425,10 +402,8 @@ test('without a registry the section still splits, over the flat list it always 
   // rather than needing a group label the registry alone could supply. What
   // the list itself does without a registry is exactly what it always did, one
   // flat unlabeled panel, only shorter.
-  SERVE_CSV = false;
-  data.forgetRegistry();
-  await data.load();
-  await tick(3);
+  delete gh.files[REGISTRY];
+  await reload();
   assert.equal(data.registry, null);
   assert.deepEqual(j(data.reviewableFiles.map(f => f.path)), ['docs/b.md']);
   assert.equal(data.fileGroups.length, 1);
@@ -437,10 +412,8 @@ test('without a registry the section still splits, over the flat list it always 
 });
 
 test('the GitHub exits are labeled menu rows, and the plus aims the stage at this branch', async () => {
-  SERVE_CSV = true;
-  data.forgetRegistry();
-  await data.load();
-  await tick(3);
+  gh.files[REGISTRY] = CSV;
+  await reload();
 
   // Every exit carries words, which is the whole point of the menu: a row of
   // bare glyphs read as cryptic in the field (2026-08-08).
@@ -485,8 +458,8 @@ const classes = (el) => new Set(String(el.className || '').split(/\s+/).filter(B
 const R = (u) => 'roomy:' + u;
 
 test('standalone: the document is left alone, and the lock is roomy-only', () => {
-  assert.equal(window.document.body.style.overflow, '', 'the component never locks the document itself');
-  assert.equal(window.document.body.style.height, '');
+  for (const el of [window.document.documentElement, window.document.body])
+    assert.deepEqual([el.style.overflow, el.style.height], ['', ''], 'the component never locks the document itself');
 
   const root = window.document.querySelector('#m > div');
   const sections = root.lastElementChild;
@@ -522,7 +495,7 @@ test('with no changed files the swiper says so', async () => {
     const placeholder = window.document.querySelector('[data-swipe-placeholder]');
     await until(() => placeholder.style.display !== 'none' && /no files changed/.test(placeholder.textContent),
       'the swiper to say that no files changed');
-  } finally { data.brief = { ...data.brief, files: keep }; await tick(4); }
+  } finally { data.brief = { ...data.brief, files: keep }; await tick(); }
 });
 
 // WHICH COPY OF THE PAGE IS RUNNING, stated on the page itself.
@@ -556,12 +529,9 @@ test('the head says which copy of the page is running, from the loader', () => {
   delete window.gh;
   assert.equal(data.codeRef, 'main');
 
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/branch-brief.js'), 'utf8');
-  const body = src.slice(src.indexOf('get codeRef()'), src.indexOf('get codeRefTitle()'));
-  assert.match(body, /window\.gh && window\.gh\.ref/,
-    'the marker reads what the loader booted, not what the address asked for');
-  assert.doesNotMatch(body, /location\.(search|href)|URLSearchParams/,
-    'the address bar is a different question and reporting it would be a lie on a page that ignores it');
+  window.history.replaceState(null, '', '?use=other');
+  assert.equal(data.codeRef, 'main', 'what the loader booted, not what the address asked for');
+  window.history.replaceState(null, '', '?');
 });
 
 // ONE FLAG, TWO FACTS, and the layout above is worth nothing while they are
@@ -578,17 +548,23 @@ test('the head says which copy of the page is running, from the loader', () => {
 // (measured 2026-09-04 through the toss at 1440x900). session.html shipped the
 // same defect and fixed it on 2026-09-01; branch.html still had it three days
 // later, which is why this gate covers both pages rather than one.
-test('neither page hands the brief its own iframe test', () => {
-  // Both pages show their address bar only while nothing is named. The
-  // page's own iframe test now decides whether a named branch opens in the
-  // takeover, and is still not handed to the brief.
-  for (const [file, mount, bar] of [['pages/branch.html', /framed: false,/, /x-show="!target"/],
-                                    ['pages/session.html', /framed: false,/, /x-show="!target"/]]) {
-    const src = readFileSync(path.join(repoRoot, file), 'utf8');
-    assert.match(src, mount, `${file}: the brief is handed a literal`);
-    assert.doesNotMatch(src, /framed: this\.framed/,
-      `${file}: no address form still passes the page's iframe test through`);
-    assert.match(src, bar, `${file}: the page's own chrome keeps its rule`);
+test('neither page hands the brief its own iframe test', async () => {
+  for (const [file, name, target, address] of [
+    ['pages/branch.html', 'branchPage', '__branchTarget', { repo: REPO, ref: 'feat/x', base: 'main' }],
+    ['pages/session.html', 'sessionPage', '__sessionTarget', { kind: 'id', id: 'ab12cd34' }]]) {
+    const doc = new window.DOMParser().parseFromString(readFileSync(path.join(repoRoot, file), 'utf8'), 'text/html');
+    // Run the page's own component in an iframe, down to what it mounts.
+    let page;
+    const el = { setAttribute() {}, replaceWith() {} };
+    new window.Function('document', 'Alpine', [...doc.scripts].find(s => s.text.includes(`Alpine.data('${name}'`)).text)(
+      { addEventListener: (type, run) => run(), getElementById: () => el, createElement: () => el },
+      { data: (_, make) => { page = make(); }, initTree() {} });
+    page.framed = true;
+    page.$nextTick = (run) => run();
+    await page.open(address);
+    assert.equal(window[target].framed, false, file);
+    // The address bar shows only while nothing is named.
+    assert.equal(doc.querySelector('input[x-model="input"]').closest('[x-show]').getAttribute('x-show'), '!target', file);
   }
 });
 
@@ -635,51 +611,28 @@ test('every standalone host of this component declares the roomy variant', () =>
   }
 });
 
-// ── What the file deck pages through ────────────────────────────────────────
-//
-// The reviewable files, then every file in an open list group. The group
-// toggles ARE the deck's filter, and that is the whole reason there is no
-// second control: a collapsed registry group is a reader saying the machine's
-// output is not what they came for, and quietly paging them through it anyway
-// would make the toggle a lie about one surface and not the other.
-//
-// WHICH TAB IS UP IS NOT PART OF IT, and the case that settles it is a branch
-// with a guide and nothing reviewable: gating on the visible pane emptied the
-// deck whenever the guide was up, and the deck button keys x-show on
-// deckFiles.length, so that took the page's one accented control off the
-// screen.
-test('the deck holds the reviewable files plus every open group, on either tab', async () => {
-  SERVE_CSV = true;
-  data.forgetRegistry();
-  await data.load();
-  await tick(3);
-
-  await withGuide(async () => {
-    assert.deepEqual(j(data.deckFiles.map(f => f.path)), ['docs/b.md', 'lib/a.js'],
-      'the Guide tab narrows nothing: a guide is not a file set');
-
-    data.setPane('files');
-    await tick(3);
-    assert.deepEqual(j(data.deckFiles.map(f => f.path)), ['docs/b.md', 'lib/a.js'],
-      'and the Files tab holds the same set');
-    data.toggleGroup('mechanical');
-    await tick(2);
-    assert.deepEqual(j(data.deckFiles.map(f => f.path)),
-      ['docs/b.md', 'lib/a.js', 'dist/web-tools.js'],
-      'opening a group is what widens it');
-    data.groupState = {};
-    await tick(2);
-  });
+// The deck pages the swiper's own files, whichever part of the page is up: the
+// button counts what the deck then holds.
+test('the deck holds every file the swiper does, the generated ones included', async () => {
+  gh.files[REGISTRY] = CSV;
+  await reload();
+  const kept = window.fileDeck, keptCh = window.subjectChannel, opened = [];
+  window.fileDeck = { open: (o) => { opened.push(o); } };
+  window.subjectChannel = window.subjectChannel || {};
+  try {
+    await withGuide(async () => {
+      await data.openFileDeck(0);
+      assert.deepEqual(j(opened[0].files.map(f => f.path)), ['docs/b.md', 'lib/a.js', 'dist/web-tools.js']);
+      assert.ok(window.document.querySelector('[data-title-tip="Read 3 files one at a time"]'));
+    });
+  } finally { window.fileDeck = kept; window.subjectChannel = keptCh; }
 });
 
-// The masthead's deck leaves the generated files out, and the swiper shows
-// them, so a deck opened from the swiper pages the swiper's own files.
 test('the deck opened at a generated file opens that file', async () => {
   const kept = window.fileDeck, keptCh = window.subjectChannel, opened = [];
   window.fileDeck = { open: (o) => { opened.push(o); } };
   window.subjectChannel = window.subjectChannel || {};
   try {
-    assert.ok(!data.deckFiles.some(f => f.path === 'dist/web-tools.js'));
     await data.openFileDeckAt('dist/web-tools.js');
     assert.equal(opened.length, 1);
     assert.equal(opened[0].files[opened[0].start].path, 'dist/web-tools.js');
@@ -688,28 +641,27 @@ test('the deck opened at a generated file opens that file', async () => {
   } finally { window.fileDeck = kept; window.subjectChannel = keptCh; }
 });
 
-test('with nothing reviewable and every group shut there is nothing to read', async () => {
-  // The old shape of this case: shut everything and the deck is empty and its
-  // control is gone. It needs a branch with no reviewable section now, since
-  // that section cannot be shut, which is the whole reason the deck is never
-  // empty on the branches that have one.
-  const keep = data.brief.files;
-  data.brief = { ...data.brief, files: keep.filter(f => !/\.md$/.test(f.path)) };
-  await tick(2);
+test('a branch that changed only generated files still has a deck, and one that changed none has not', async () => {
+  const keep = data.brief.files, kept = window.fileDeck, opened = [];
+  window.fileDeck = { open: (o) => opened.push(o) };
   try {
-    data.toggleGroup('hybrid-authored');    // mechanical is already collapsed
-    await tick(2);
-    assert.equal(data.deckFiles.length, 0);
-    assert.equal(await data.openFileDeck(0), undefined, 'and asking for it does nothing');
+    data.brief = { ...data.brief, files: keep.filter(f => f.path === 'dist/web-tools.js') };
+    await tick();
+    await data.openFileDeck(0);
+    assert.deepEqual(j(opened[0].files.map(f => f.path)), ['dist/web-tools.js']);
+    data.brief = { ...data.brief, files: [] };
+    await tick();
+    await data.openFileDeck(0);
+    assert.equal(opened.length, 1, 'asking for an empty one does nothing');
   } finally {
-    data.groupState = {};
+    window.fileDeck = kept;
     data.brief = { ...data.brief, files: keep };
-    await tick(2);
+    await tick();
   }
 });
 
 test('a card carries the deck action, aimed at its own path', async () => {
-  await tick(2);
+  await tick();
   const opts = data.cardOpts({ path: 'docs/b.md', status: 'added', additions: 9, deletions: 0 });
   assert.equal(opts.action.label, 'Read from here');
   assert.equal(typeof opts.action.onClick, 'function');
@@ -739,14 +691,10 @@ const wideCompare = {
 };
 
 test('past the cap the list draws its budget and offers the rest', async () => {
-  SERVE_CSV = true;
-  data.groupState = {};
   const narrow = compare.files;
   compare.files = wideCompare.files;
-  data.forgetRegistry();
   window.BranchBrief.forget();
-  await data.load();
-  await tick(4);
+  await reload();
   try {
     assert.equal(data.brief.files.length, 35);
     const authored = data.displayGroups.find(g => g.mode === 'hybrid-authored');
@@ -761,21 +709,18 @@ test('past the cap the list draws its budget and offers the rest', async () => {
     assert.equal(data.groupOpen(mech), false);
     assert.equal(mech.total, 5);
 
-    // Not a filter. The deck holds every file in an open group whether or not
-    // the cap drew its row; only the group toggles narrow what it pages.
-    assert.equal(data.deckFiles.length, 30);
+    // Not a filter: the deck holds every file, drawn or not.
+    assert.equal(data.swipeFiles.length, 35);
 
     data.showAllFiles = true;
-    await tick(2);
+    await tick();
     assert.equal(data.displayGroups.find(g => g.mode === 'hybrid-authored').files.length, 30);
     assert.equal(data.hiddenFileCount, 0, 'and nothing is left to offer');
   } finally {
     compare.files = narrow;
     data.showAllFiles = false;
     window.BranchBrief.forget();
-    data.forgetRegistry();
-    await data.load();
-    await tick(3);
+    await reload();
   }
 });
 
@@ -792,6 +737,6 @@ test('a modest branch is drawn whole, so the cap is invisible where it costs not
 test('the guide marker names the destination and the title', async () => {
   assert.equal(data.guideJumpTitle, 'Jump to the guide', 'with no PR, no number to name');
   data.brief = { ...data.brief, prs: [{ number: 42, title: 'A branch about something', draft: true, state: 'open', body: '' }] };
-  await tick(2);
+  await tick();
   assert.equal(data.guideJumpTitle, 'Jump to the guide: #42 — A branch about something');
 });

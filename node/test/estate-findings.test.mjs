@@ -3,21 +3,15 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, until } from './bootstrap.mjs';
-
-class StubGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async get() { throw new Error('404'); }
-  async ls() { throw new Error('404'); }
-  async req() { return { default_branch: 'main', description: '', private: true, pushed_at: '' }; }
-}
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div><div x-data="reposView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = fakeGH({ answers: { '/user/repos': [] } }).GH;
 const went = [];
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth',
@@ -29,9 +23,10 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/notes.js',
   'lib/kits/findings.js',
-  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
+  ...ESTATE_FILES, 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // The Repos grid is its own component, mounted inside the estate.
 const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 const plain = (x) => JSON.parse(JSON.stringify(x));
@@ -95,7 +90,7 @@ test('a plain note on the branch leaves the finding in place; a resolution remov
   assert.equal(data.rowFindings(row('claude/env-check')).length, 0);
 });
 
-test('the Findings scope, the card count and the card tap agree', () => {
+test('the Findings scope, the card count and the card tap agree', async () => {
   seed({
     branches: [{ name: 'claude/a', group: 'active', date: DATE }, { name: 'claude/b', group: 'stranded', date: DATE },
                { name: 'claude/c', group: 'landed', date: DATE }],
@@ -103,6 +98,7 @@ test('the Findings scope, the card count and the card tap agree', () => {
             finding('n7', ['acme/widget:tracker/tasks/fix-it.md'])],
   });
   assert.equal(data.branchScopes.find(s => s.key === 'found').count, 2);
+  await tick();
   // The card counts every open finding touching the repo, a task's as well as a branch's.
   assert.equal(repos.cardFindings('acme/widget'), 3);
   assert.equal(repos.cardFindings('acme/other'), 0);

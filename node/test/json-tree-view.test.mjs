@@ -16,7 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount, until, tick, repoRoot } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
@@ -32,6 +32,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/json-explorer.js',
   'lib/alpineComponents/viewer.js',
   'lib/alpineComponents/console.js',
+  'lib/alpineComponents/transform-workbench.js',
 ]);
 
 const VR = window.ViewRegistry;
@@ -40,6 +41,7 @@ const VR = window.ViewRegistry;
 // and hands back the onChange the viewer wired, for the round trip.
 let editorLoads = 0;
 const made = [];
+const editLoader = String(VR.loadEditor);
 VR.loadEditor = async () => {
   editorLoads++;
   return {
@@ -134,14 +136,75 @@ test('the edit path round-trips both shapes through viewer:tree-change', async (
 
 test("the console's object row draws the native tree", async () => {
   const c = Alpine.$data(window.document.getElementById('con'));
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
   editorLoads = 0;
-  await c._mountTree(host, { _id: 9001, args: [{ level: 'info', n: 3 }] });
-  assert.ok(host.querySelector('.json-explorer'), 'the console did not mount the explorer');
+  c.take({ level: 'log', time: 0, msg: 'x', args: [{ level: 'info', n: 3 }] });
+  const row = await until(() => window.document.querySelector('#con [data-body]'), 'the row');
+  row.previousElementSibling.click();
+  await until(() => row.querySelector('.json-explorer'), 'the console did not mount the explorer');
   assert.equal(editorLoads, 0, 'the console row reached for vanilla-jsoneditor');
-  assert.match(host.textContent, /level/);
-  assert.equal(typeof c._editors.get(9001)?.destroy, 'function');
+  assert.match(row.textContent, /level/);
+  // A filter takes the row away; back, it still shows what was opened.
+  c.search = 'nothing'; await until(() => !window.document.querySelector('#con [data-body]'), 'the filter');
+  c.search = ''; const back = await until(() => window.document.querySelector('#con [data-body] .json-explorer'), 'the tree again');
+  const { mount: open } = window.JsonExplorer; let gone = 0;
+  assert.match(back.textContent, /level/);
+  window.JsonExplorer.mount = (...a) => ({ ...open(...a), destroy() { gone++; } });
+  c.take({ level: 'log', time: 0, msg: 'y', args: [[1, 2]] });
+  const second = await until(() => window.document.querySelectorAll('#con [data-body]')[1], 'the second row');
+  second.previousElementSibling.click();
+  await until(() => second.firstChild, 'its tree');
+  window.JsonExplorer.mount = () => { throw new Error('<img src=x>'); };
+  c.take({ level: 'log', time: 0, msg: 'z', args: [{ a: 1 }] });
+  const third = await until(() => window.document.querySelectorAll('#con [data-body]')[2], 'the third row');
+  third.previousElementSibling.click();
+  await until(() => /render failed: <img src=x>/.test(third.textContent), 'the reason, as text');
+  window.JsonExplorer.mount = open;
+  c.clear();
+  assert.equal(gone, 1, 'what was drawn is let go of');
+});
+
+// Tabulator draws a column's title as HTML, so a key is escaped into it.
+const KEY = '<img src=x onerror="window.ran = 1"> R&D';
+const drawnTitle = (title) => { const th = window.document.createElement('div'); th.innerHTML = title; return [th.children.length, th.textContent]; };
+
+test('a key in a logged table, or in the workbench\'s, heads its column as text', async () => {
+  const grids = [];
+  window.Tabulator = globalThis.Tabulator = class { constructor(el, config) { grids.push(config); } on() {} destroy() {} redraw() {} };
+  const c = Alpine.$data(window.document.getElementById('con'));
+  c.clear();
+  c.take({ level: 'table', kind: 'table', time: 0, msg: 't', args: [[{ [KEY]: 1, 'a.b': 2 }]] });
+  const row = await until(() => window.document.querySelector('#con [data-body]'), 'the row');
+  row.previousElementSibling.click();
+  const logged = await until(() => grids[0], 'the logged table');
+  assert.deepEqual(drawnTitle(logged.columns[1].title), [0, KEY]);
+  assert.equal(logged.columns[1].field, KEY);
+
+  const { data, done } = await mount(window, '<div id="tf-workbench" x-data="tfViewer()"></div>');
+  data.show('out.json', '', [{ [KEY]: 1, 'a.b': 2 }], 'k'); data.switchMode('table');
+  const shown = await until(() => grids[1], 'the workbench\'s table');
+  const [col] = shown.autoColumnsDefinitions([{ field: KEY, title: KEY, sorter: 'number' }]);
+  assert.deepEqual(drawnTitle(col.title), [0, KEY]);
+  assert.deepEqual([col.field, col.sorter], [KEY, 'number']);
+  for (const g of [logged, shown]) assert.equal(g.nestedFieldSeparator, false, 'a dot in a key is part of its name');
+  done();
+});
+
+test('a table of plain values has a row for each, headed by its index', () => {
+  const c = Alpine.$data(window.document.getElementById('con'));
+  const of = (data, columns) => JSON.parse(JSON.stringify(c.tableRows({ args: [data, columns] })));
+  assert.deepEqual(of(['red', 'blue']), { rows: [{ '(index)': '0', value: 'red' }, { '(index)': '1', value: 'blue' }], keys: ['(index)', 'value'] });
+  assert.deepEqual(of([{ a: 1, b: 2 }], ['b']).keys, ['(index)', 'b']);
+  assert.deepEqual(of({ x: 3 }).rows, [{ '(index)': 'x', value: 3 }]);
+});
+
+test("the workbench's Tree panel draws the native tree", async () => {
+  editorLoads = 0;
+  const { el, data, done } = await mount(window, '<div id="tf-workbench" x-data="tfViewer()"></div>');
+  data.show('out.json', '', [{ level: 'warn' }], 'k'); data.switchMode('tree');
+  const explorer = await until(() => el.querySelector('.tf-json-tree .json-explorer'), 'the explorer');
+  assert.match(explorer.textContent, /level/);
+  assert.equal(editorLoads, 0, 'the output reached for vanilla-jsoneditor');
+  done();
 });
 
 // ── where the editor can be imported from ───────────────────────────────────
@@ -159,9 +222,7 @@ test('lib/ imports vanilla-jsoneditor in one place, the edit loader', () => {
   assert.deepEqual(hits, ['lib/alpineComponents/viewer.js']);
   const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/viewer.js'), 'utf8');
   assert.equal(src.split(VJE).length - 1, 1);
-  const at = src.indexOf(VJE);
-  assert.ok(src.lastIndexOf('async loadEditor()', at) > src.lastIndexOf('\n  },', at),
-    'the import is no longer inside ViewRegistry.loadEditor');
+  assert.ok(editLoader.includes(VJE), 'the import is no longer inside ViewRegistry.loadEditor');
 });
 
 test('the pre-build carries that one import and no other', () => {
@@ -171,5 +232,5 @@ test('the pre-build carries that one import and no other', () => {
 
 test('popups/idb-nav.html, the page that edits, asks for the editor', () => {
   const page = readFileSync(path.join(repoRoot, 'popups/idb-nav.html'), 'utf8');
-  assert.match(page, /viewer\(\{[^}]*edit: true/);
+  assert.match(page, /x-data="viewer\(\{[^}]*edit: true/);
 });

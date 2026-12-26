@@ -2,12 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, repoRoot, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body><div id="c"></div></body></html>' });
+const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/json-explorer.js'), 'utf8'))();
 
+window.GH = fakeGH({ files: {} }).GH;   // GH.ago
+const COPY = window.copy;
 const { JsonProfile, JsonExplorer } = window;
+
+// An explorer in an element of its own, gone when the case ends.
+const mount = (t, opts) => {
+  const container = window.document.body.appendChild(window.document.createElement('div'));
+  const explorer = JsonExplorer.mount(container, opts);
+  t.after(() => { explorer.destroy(); container.remove(); });
+  return { container, explorer };
+};
 
 const sampleSession = {
   schema: 4,
@@ -29,16 +40,9 @@ const sampleSession = {
 test('JsonProfile.analyze computes metrics, type counts, and collection schemas', () => {
   const profile = JsonProfile.analyze(sampleSession);
 
-  assert.ok(profile.byteSize > 100, 'byte size computed');
-  assert.ok(profile.nodeCount >= 20, 'nodes counted');
-  assert.ok(profile.maxDepth >= 3, 'max depth calculated');
-
-  assert.equal(profile.typeCounts.string >= 8, true, 'strings counted');
-  assert.equal(profile.typeCounts.number >= 1, true, 'numbers counted');
-  assert.equal(profile.typeCounts.boolean, 2, 'booleans counted');
-  assert.equal(profile.typeCounts.null, 1, 'nulls counted');
-  assert.equal(profile.typeCounts.array >= 2, true, 'arrays counted');
-  assert.equal(profile.typeCounts.object >= 5, true, 'objects counted');
+  const { nodeCount, maxDepth, typeCounts } = profile;
+  assert.deepEqual({ nodeCount, maxDepth, ...typeCounts },
+    { nodeCount: 29, maxDepth: 3, string: 17, number: 1, boolean: 2, null: 1, array: 2, object: 6 });
 
   // Root entries
   assert.equal(profile.rootEntries.length, 10);
@@ -64,9 +68,8 @@ test('JsonProfile.analyze computes metrics, type counts, and collection schemas'
   assert.equal(cmdCol.fillRate, 1 / 3, 'partial fill rate for sparse column');
 });
 
-test('JsonExplorer.mount builds the toolbar once and draws the top level as rows', () => {
-  const container = window.document.getElementById('c');
-  const explorer = JsonExplorer.mount(container, {
+test('JsonExplorer.mount builds the toolbar once and draws the top level as rows', (t) => {
+  const { container, explorer } = mount(t, {
     data: sampleSession,
     name: 'test-session.json',
   });
@@ -96,13 +99,10 @@ test('JsonExplorer.mount builds the toolbar once and draws the top level as rows
 
   // At the top level there is nothing to show in the crumb trail.
   assert.ok(container.querySelector('[data-crumbs]').classList.contains('hidden'), 'crumbs hidden at the top level');
-
-  explorer.destroy();
 });
 
-test('JsonExplorer opens a collection on a tap and offers a way back', () => {
-  const container = window.document.getElementById('c');
-  const explorer = JsonExplorer.mount(container, { data: sampleSession, name: 's.json' });
+test('JsonExplorer opens a collection on a tap and offers a way back', (t) => {
+  const { container } = mount(t, { data: sampleSession, name: 's.json' });
 
   container.querySelector('[data-path="calls"]').click();
   assert.equal(container.querySelector('[data-path="calls"]').getAttribute('aria-expanded'), 'true');
@@ -113,19 +113,16 @@ test('JsonExplorer opens a collection on a tap and offers a way back', () => {
   collapse.click();
   assert.equal(container.querySelector('[data-path="calls[0]"]'), null, 'collapse closes it again');
   assert.ok(collapse.classList.contains('hidden'), 'and hides itself');
-
-  explorer.destroy();
 });
 
-test('a docked tree keeps a panel: the schema of the opened field, or the selection with its copies', async () => {
-  const container = window.document.getElementById('c');
+test('a docked tree keeps a panel: the schema of the opened field, or the selection with its copies', async (t) => {
   const data = { repos: [{ name: 'web-tools', branch: 'main' }], 'odd-key': 7, notes: 'x'.repeat(200) };
-  const explorer = JsonExplorer.mount(container, { data, name: 'd.json' });
+  const { container } = mount(t, { data, name: 'd.json' });
   const pane = container.querySelector('[data-selection]');
   const copy = (what) => pane.querySelector(`[aria-label="Copy the ${what}"]`);
   const tick = () => new Promise(r => setTimeout(r, 0));
   let copied = null;
-  window.io = { copy: async (t) => { copied = t; return true; } };
+  window.copy = { text: async (t) => { copied = t; return true; } };
   try {
     assert.equal(container.querySelector('[data-view="schema"]'), null, 'a docked tree has no Schema tab');
     assert.ok(!pane.classList.contains('hidden'), 'with nothing selected the panel is up');
@@ -159,7 +156,7 @@ test('a docked tree keeps a panel: the schema of the opened field, or the select
     assert.equal(copied, 'web-tools');
 
     assert.ok(pane.querySelector('[role="tablist"]').classList.contains('hidden'), 'a plain value has no Value and Schema switch');
-    container.querySelector('[data-path="odd-key"]').click();
+    rowAt(container, '["odd-key"]').click();
     assert.ok(!container.querySelector('[data-path="repos[0].name"]').hasAttribute('data-selected'), 'one selection at a time');
     copy('path').click(); await tick();
     assert.equal(copied, '["odd-key"]', 'a key that is not an identifier is bracketed and quoted');
@@ -174,29 +171,22 @@ test('a docked tree keeps a panel: the schema of the opened field, or the select
     notes.click();
     assert.match(pane.textContent, /d\.json/, 'a second tap clears the selection, back to the opened file');
   } finally {
-    delete window.io;
-    explorer.destroy();
+    window.copy = COPY;
   }
 });
 
-test('an inline tree shows the panel only for a selection', () => {
-  const container = window.document.getElementById('c');
-  const explorer = JsonExplorer.mount(container, { data: { a: 1 }, name: 'i.json', fill: false });
+test('an inline tree shows the panel only for a selection', (t) => {
+  const { container } = mount(t, { data: { a: 1 }, name: 'i.json', fill: false });
   const pane = container.querySelector('[data-selection]');
-  try {
-    assert.ok(container.querySelector('[data-view="schema"]'), 'an inline tree keeps its Schema tab');
-    assert.ok(pane.classList.contains('hidden'), 'no selection, no panel');
-    container.querySelector('[data-path="a"]').click();
-    assert.ok(!pane.classList.contains('hidden'));
-    assert.match(pane.textContent, /number/);
-  } finally {
-    explorer.destroy();
-  }
+  assert.ok(container.querySelector('[data-view="schema"]'), 'an inline tree keeps its Schema tab');
+  assert.ok(pane.classList.contains('hidden'), 'no selection, no panel');
+  container.querySelector('[data-path="a"]').click();
+  assert.ok(!pane.classList.contains('hidden'));
+  assert.match(pane.textContent, /number/);
 });
 
-test('JsonExplorer chunk zooming and path navigation', () => {
-  const container = window.document.getElementById('c');
-  const explorer = JsonExplorer.mount(container, {
+test('JsonExplorer chunk zooming and path navigation', (t) => {
+  const { container, explorer } = mount(t, {
     data: sampleSession,
     chunk: ['calls'],
   });
@@ -222,8 +212,6 @@ test('JsonExplorer chunk zooming and path navigation', () => {
   // The row's arrow opens a field on its own.
   container.querySelector('[data-path="repos"] [aria-label="Open repos on its own"]').click();
   assert.deepEqual([...container.querySelectorAll('[data-crumb]')].map(b => b.textContent.trim()), ['document.json', 'repos']);
-
-  explorer.destroy();
 });
 
 test('JsonProfile counts an empty string as an unfilled cell', () => {
@@ -232,19 +220,15 @@ test('JsonProfile counts an empty string as an unfilled cell', () => {
   assert.deepEqual([...col.samples], ['x']);
 });
 
-test('JsonExplorer a crumb zooms to its own level, not the one above', () => {
-  const container = window.document.getElementById('c');
-  const explorer = JsonExplorer.mount(container, { data: { a: { b: { c: 1 } } }, chunk: ['a', 'b'] });
+test('JsonExplorer a crumb zooms to its own level, not the one above', (t) => {
+  const { container } = mount(t, { data: { a: { b: { c: 1 } } }, chunk: ['a', 'b'] });
   const names = () => [...container.querySelectorAll('[data-crumb]')].map(b => b.textContent.trim());
   assert.deepEqual(names(), ['document.json', 'a', 'b']);
   container.querySelectorAll('[data-crumb]')[1].click();
-  assert.deepEqual(names(), ['document.json', 'a']);
-  explorer.destroy();
-});
+  assert.deepEqual(names(), ['document.json', 'a']);});
 
-test('JsonExplorer search filters to matching rows and their ancestors', () => {
-  const container = window.document.getElementById('c');
-  const explorer = JsonExplorer.mount(container, {
+test('JsonExplorer search filters to matching rows and their ancestors', (t) => {
+  const { container, explorer } = mount(t, {
     data: sampleSession,
   });
 
@@ -260,26 +244,21 @@ test('JsonExplorer search filters to matching rows and their ancestors', () => {
   explorer.updateSearch('');
   assert.equal(container.querySelector('[data-match-count]').textContent, '', 'count cleared on empty search');
   assert.equal(container.querySelectorAll('[data-path]').length, Object.keys(sampleSession).length);
-
-  explorer.destroy();
 });
 
-test('JsonExplorer keeps one filter input across renders, so typing is not interrupted', () => {
-  const container = window.document.getElementById('c');
-  const explorer = JsonExplorer.mount(container, { data: sampleSession });
+test('JsonExplorer keeps one filter input across renders, so typing is not interrupted', (t) => {
+  const { container, explorer } = mount(t, { data: sampleSession });
   const input = container.querySelector('input[type="search"]');
   explorer.updateSearch('csv');
+  assert.equal(input.value, 'csv', 'the input on the page is the one the explorer writes');
   assert.equal(container.querySelector('input[type="search"]'), input,
     'the input survives a render; it was rebuilt on every keystroke and lost focus');
   explorer.setView('schema');
   explorer.setView('tree');
-  assert.equal(container.querySelector('input[type="search"]'), input);
-  explorer.destroy();
-});
+  assert.equal(container.querySelector('input[type="search"]'), input);});
 
-test('JsonExplorer Schema view totals its Fields table and renders collections', () => {
-  const container = window.document.getElementById('c');
-  const explorer = JsonExplorer.mount(container, {
+test('JsonExplorer Schema view totals its Fields table and renders collections', (t) => {
+  const { container } = mount(t, {
     data: sampleSession,
     mode: 'schema',
   });
@@ -291,13 +270,10 @@ test('JsonExplorer Schema view totals its Fields table and renders collections',
 
   const schemaTables = container.querySelectorAll('table');
   assert.ok(schemaTables.length >= 2, 'top keys and collection schema tables rendered');
-
-  explorer.destroy();
 });
 
-test('JsonExplorer Raw view renders preformatted text', () => {
-  const container = window.document.getElementById('c');
-  const explorer = JsonExplorer.mount(container, {
+test('JsonExplorer Raw view renders preformatted text', (t) => {
+  const { container } = mount(t, {
     data: sampleSession,
     mode: 'raw',
   });
@@ -305,6 +281,98 @@ test('JsonExplorer Raw view renders preformatted text', () => {
   const pre = container.querySelector('pre');
   assert.ok(pre, 'pre tag rendered');
   assert.ok(pre.textContent.includes('"schema": 4'));
+});
 
-  explorer.destroy();
+const paths = (box) => [...box.querySelectorAll('[data-path]')].map((r) => r.dataset.path);
+const rowAt = (box, p) => [...box.querySelectorAll('[data-path]')].find((r) => r.dataset.path === p);
+const button = (box, label) => box.querySelector(`[aria-label="${label}"]`);
+
+test('a key with a dot in it is a row of its own, apart from the same words as a path', (t) => {
+  const { container } = mount(t, { data: { 'a.b': { x: 1 }, a: { b: { y: 2 } } } });
+  rowAt(container, 'a').click();
+  rowAt(container, 'a.b').click();
+  assert.deepEqual(paths(container), ['["a.b"]', 'a', 'a.b', 'a.b.y'], 'opening one leaves the other shut');
+});
+
+test('a field whose own name matched the filter opens onto everything it holds, and shuts again', (t) => {
+  const { container, explorer } = mount(t, { data: { flags: { active: true, depth: { n: 1 } }, note: 'x' } });
+  explorer.updateSearch('flags');
+  assert.deepEqual(paths(container), ['flags']);
+  rowAt(container, 'flags').click();
+  assert.deepEqual(paths(container), ['flags', 'flags.active', 'flags.depth']);
+  rowAt(container, 'flags.depth').click();
+  assert.deepEqual(paths(container), ['flags', 'flags.active', 'flags.depth', 'flags.depth.n']);
+  rowAt(container, 'flags').click();
+  assert.deepEqual(paths(container), ['flags']);
+  button(container, 'Open flags on its own').click();
+  assert.deepEqual(paths(container), ['flags.active', 'flags.depth'], 'the arrow into it clears the filter');
+  assert.equal(container.querySelector('input[type="search"]').value, '');
+});
+
+test('a tap shuts a row the filter opened', (t) => {
+  const { container, explorer } = mount(t, { data: sampleSession });
+  explorer.updateSearch('run_cmd');
+  rowAt(container, 'calls').click();
+  assert.deepEqual(paths(container), ['calls']);
+  explorer.updateSearch('git status');
+  assert.deepEqual(paths(container), ['calls', 'calls[2]', 'calls[2].cmd'], 'a new filter opens the way again');
+});
+
+test('the Table filter searches what a cell shows, and long tables and trees say how much is drawn', (t) => {
+  const data = Array.from({ length: 450 }, (_, i) => ({ n: i, tags: { word: 'w' + i } }));
+  const { container, explorer } = mount(t, { data, mode: 'table' });
+  const rows = () => container.querySelectorAll('tbody tr').length;
+  assert.equal(rows(), 200);
+  const more = () => [...container.querySelectorAll('button')].find((b) => /^Show \d+ more/.test(b.textContent));
+  assert.equal(more().textContent, 'Show 200 more of 450');
+  more().click(); more().click();
+  assert.equal(rows(), 450);
+  assert.equal(more(), undefined);
+  explorer.updateSearch('w449');
+  assert.equal(rows(), 1, 'an object cell is found by its own words');
+  assert.match(container.querySelector('tbody').textContent, /449/);
+  explorer.updateSearch('object');
+  assert.match(container.textContent, /No matches/);
+
+  const tree = mount(t, { data: Object.fromEntries(Array.from({ length: 2300 }, (_, i) => ['k' + i, 1])), views: ['tree'] });
+  tree.explorer.updateSearch('k');
+  assert.equal(paths(tree.container).length, 2000);
+  assert.match(tree.container.textContent, /The first 2,000 of 2,300 rows/);
+});
+
+test('a refused copy shows a cross on the toolbar button', async (t) => {
+  const { container } = mount(t, { data: { a: 1 } });
+  window.copy = { text: async () => false };
+  t.after(() => { window.copy = COPY; });
+  const btn = button(container, 'Copy document.json as JSON');
+  btn.click();
+  await until(() => btn.querySelector('.ph-x'), 'the cross');
+  assert.equal(btn.querySelector('.ph-check'), null);
+});
+
+test('Browse as cards fetches the deck it stands on, and download goes through kits/io.js', async (t) => {
+  const { container } = mount(t, { data: [{ a: 1 }], name: 'r.json' });
+  const loads = [], opened = [];
+  window.gh = { load: async (p) => { loads.push(p); if (p === 'kits/swipe-deck.js') window.swipeDeck = {}; if (p === 'kits/record-deck.js') window.recordDeck = { open: (o) => opened.push(o.title) }; } };
+  t.after(() => { for (const k of ['gh', 'swipeDeck', 'recordDeck', 'io']) delete window[k]; });
+  button(container, 'Browse 1 record as cards').click();
+  await until(() => opened.length, 'the cards');
+  assert.deepEqual(loads, ['kits/swipe-deck.js', 'kits/record-deck.js']);
+  const saved = [];
+  window.io = { saveJson: (data, name) => saved.push([data, name]) };
+  button(container, 'Download r.json').click();
+  assert.deepEqual(saved, [[[{ a: 1 }], 'r.json']]);
+});
+
+test('ages are the estate\'s one wording, and a date to come has none', (t) => {
+  const day = 86400e3, iso = (ms) => new Date(Date.now() + ms).toISOString();
+  const { container } = mount(t, { data: { old: iso(-40 * day), next: iso(3 * day) } });
+  assert.match(rowAt(container, 'old').textContent, /1mo ago$/);
+  assert.match(rowAt(container, 'next').textContent, /Z$/);
+});
+
+test('the Schema foot is the size its rows add up to, not that of an indented print', (t) => {
+  const data = { a: 'x'.repeat(3000), b: { c: [1, 2, 3] } };
+  const { container } = mount(t, { data, mode: 'schema' });
+  assert.equal(container.querySelector('[data-schema-total] td:last-child').textContent, window.Traffic.fmtBytes(JSON.stringify(data).length, ''));
 });

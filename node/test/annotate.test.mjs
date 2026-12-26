@@ -8,10 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
-import { loadKit } from './bootstrap.mjs';
+import { fakeClock, fakeSpeech, loadKit, makeWindow, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><head><title>Sample doc</title></head><body>
@@ -26,9 +23,34 @@ const { window } = makeWindow({
 });
 const doc = window.document;
 
-loadKit('lists.js', { window });
-loadKit('annotate.js', { window });
+for (const kit of ['lists.js', 'dictate.js', 'annotate.js']) loadKit(kit, { window });
+const FakeSR = fakeSpeech(window);
 const A = window.Annotate;
+// The kit is one instance, so a case that fails must not leave its card,
+// microphone or draft to the next. The notes outlive the card, as they should.
+test.afterEach(() => A.disable());
+
+const key = (init) => {
+  const e = new window.Event('keydown', { bubbles: true, cancelable: true });
+  Object.assign(e, { key: 'a', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }, init);
+  doc.dispatchEvent(e);
+  return e;
+};
+const down = (el) => el.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+const click = (el) => el.dispatchEvent(new window.Event('click', { bubbles: true }));
+const tapAt = (el, y = 20) => el.dispatchEvent(Object.assign(new window.Event('pointerup', { bubbles: true }), { clientX: 20, clientY: y }));
+// A pointer let go over the page. The kit reads the selection 10 ms after, and
+// a timer of the same length set later fires later, however busy the machine.
+const release = () => {
+  doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
+  return new Promise((done) => setTimeout(done, 10));
+};
+// jsdom gives a range no rectangle, and a selection without one is not offered.
+const rangesDrawn = (t) => {
+  const P = window.Range.prototype, was = P.getBoundingClientRect;
+  P.getBoundingClientRect = () => ({ width: 40, height: 12, left: 10, right: 50, top: 20, bottom: 32 });
+  t.after(() => { P.getBoundingClientRect = was; });
+};
 
 // The way into the keyboard, and the only one since the pencil was retired
 // (2026-08-14): a double tap on the composer's read surface. jsdom has no
@@ -37,11 +59,10 @@ const A = window.Annotate;
 // needs it opened somewhere else taps on the text with hitsText stubbed, the
 // way the double-tap test does.
 const openKeyboard = (S) => {
-  for (let i = 0; i < 2; i++) {
-    const e = new window.Event('pointerup', { bubbles: true });
-    e.clientX = 20; e.clientY = 500;
-    S.compView.dispatchEvent(e);
-  }
+  // Both taps at one instant, so a busy machine cannot part them.
+  const { now } = Date, at = now();
+  Date.now = () => at;
+  try { tapAt(S.compView, 500); tapAt(S.compView, 500); } finally { Date.now = now; }
 };
 
 test('quote anchor round-trips through the text index', () => {
@@ -71,9 +92,6 @@ test('a duplicated exact disambiguates on prefix/suffix context', () => {
   assert.ok(q.prefix.includes('middle text'), 'context captured the second occurrence');
 
   const back = A._resolveQuote(doc.body, q);
-  const idx = A._textIndex(doc.body);
-  const at = idx.text.indexOf(back.toString(), idx.text.indexOf('middle'));
-  assert.ok(at > -1, 'resolved to the occurrence after the middle text');
   assert.equal(back.startContainer, p2, 'landed in the second paragraph text');
   assert.equal(back.startOffset, second, 'landed on the second occurrence, not the first');
 });
@@ -94,6 +112,12 @@ test('css path resolves back to the element; heading trail reads like a citation
   const li = doc.getElementById('li1');
   const sel = A._cssPath(li, doc.body);
   assert.equal(doc.querySelector(sel), li, sel);
+  const h2 = doc.querySelector('h2'), bare = doc.createElement('div');
+  bare.innerHTML = '<p>one</p><p>two</p>';
+  doc.body.append(bare);
+  assert.equal(doc.querySelector(A._cssPath(bare.lastChild, doc.body)), bare.lastChild, 'with no id, by its place among its siblings');
+  assert.equal(doc.querySelector(A._cssPath(h2, doc.body)), h2);
+  bare.remove();
   assert.equal(A._headingTrail(li), 'Doc title › Section two');
   assert.equal(A._headingTrail(doc.getElementById('p1')), 'Doc title');
 });
@@ -128,19 +152,22 @@ test('enable + add + serialize: markdown and JSON carry the set', () => {
 });
 
 test('saveJot appends one jot through fresh-read → mutate → save', async () => {
+  A.enable({ doc, subject: { title: 'docs/sample.md', url: '' } });
+  A.clear();
+  A.add({ type: 'page' }, 'a jot');
   const calls = [];
   window.TOKEN = 't0ken';
   window.GH = class {
     constructor(opts) { this.opts = opts; }
-    async get() { const e = new Error('missing'); e.status = 404; throw e; }
+    async get() { return { text: JSON.stringify({ items: [{ id: 'j0', text: 'an earlier jot' }] }), sha: 's0' }; }
     async save(path, data, message) { calls.push({ path, data, message, repo: this.opts.repo }); }
   };
   const jot = await A.saveJot();
   assert.equal(calls.length, 1);
   assert.equal(calls[0].repo, 'mehrlander/web-tools-private');
   assert.equal(calls[0].path, 'lists/jot.json');
-  assert.equal(calls[0].data.items.length, 1);
-  assert.ok(calls[0].data.items[0].text.startsWith('# Notes — docs/sample.md'));
+  assert.deepEqual(calls[0].data.items.map(i => i.id), ['j0', jot.id], 'after the jot the list already had');
+  assert.ok(calls[0].data.items[1].text.startsWith('# Notes — docs/sample.md'));
   assert.ok(calls[0].message.includes('via annotate'));
   assert.ok(jot.id.startsWith('j'));
 });
@@ -178,7 +205,10 @@ test('saveNotes writes each annotation with words as a note about the file, a qu
   assert.equal(lines[0].anchor.exact, 'the words');
   assert.equal(lines[1].anchor, undefined);
   assert.ok(puts.every(p => p === 'mehrlander/web-tools-private contents/notes/notes.jsonl'));
+  await assert.rejects(A.saveNotes(), /no unsaved annotation/, 'a second tap stores nothing twice');
+  assert.equal(puts.length, 1, 'and the set goes up in one write');
   A.subject = { title: 'x', url: 'https://example.com/elsewhere' };
+  A.add({ type: 'page' }, 'written elsewhere');
   await assert.rejects(A.saveNotes(), /no repo address/);
   A.subject = subject;
 });
@@ -208,12 +238,12 @@ test('a two-bullet selection serializes clean: edges trimmed, markers restored',
   const md = A.toMarkdown();
   assert.ok(md.includes('> - First.md — the first thing, described.'), md);
   assert.ok(md.includes('> - Second.md — the second thing, described.'));
-  assert.ok(!/^>\s*$/m.test(md.split('## 1.')[1].split('double bullets')[0].trim().split('\n')[0]),
-    'the quote does not open with a blank quoted line');
+  assert.equal(md.match(/^>.*$/m)[0], '> - First.md — the first thing, described.', 'the quote does not open with a blank line');
   A.clear();
 });
 
 test('a text target addresses a DOM path plus a character span inside it', () => {
+  A.enable({ doc });
   const p2 = doc.getElementById('p2').firstChild;
   const second = p2.data.indexOf('A repeated phrase', 10);
   const r = doc.createRange();
@@ -275,7 +305,7 @@ test('selection is state: one note is current, and update edits it in place', ()
 
   // An unknown id selects nothing rather than pointing at a ghost.
   A.select('nope');
-  assert.equal(A.selected, null);
+  assert.equal(A._state.selId, null);
 
   // Editing changes the note and leaves the anchor alone: a note is edited,
   // a passage is re-selected, and conflating them moves a pinned anchor.
@@ -290,7 +320,7 @@ test('selection is state: one note is current, and update edits it in place', ()
   // pointed at something that is gone.
   A.select(b.id);
   A.remove(b.id);
-  assert.equal(A.selected, null);
+  assert.equal(A._state.selId, null);
   A.clear();
 });
 
@@ -309,7 +339,9 @@ test('the set announces its changes, for anyone outside the card who wants to kn
   A.update(it.id, 'first, revised');
   A.select(it.id, { scroll: false });
   A.remove(it.id);
-  assert.deepEqual(seen, [1, 1, 1, 0], 'add, update, select and remove each announce');
+  A.add({ type: 'page' }, 'second');
+  A.clear();
+  assert.deepEqual(seen, [1, 1, 1, 0, 1, 0], 'add, update, select, remove and clear each announce');
   window.removeEventListener('annotate:change', onChange);
   assert.equal(typeof A.review, 'undefined', 'and Review is gone with the tab it asked for');
   A.clear();
@@ -412,20 +444,8 @@ test('remove and clear keep the list and paint state consistent', () => {
 // builds an engine from the kit when one is loaded, and it degrades to a
 // composer with no microphone when one is not, rather than throwing on a
 // window that never chained kits/dictate.js.
-class FakeSR {
-  constructor() { FakeSR.last = this; this.started = 0; }
-  start() { this.started++; }
-  stop() { this.onend && this.onend(); }
-  say(parts) {
-    const results = parts.map(p => Object.assign([{ transcript: p.t }], { isFinal: !!p.final }));
-    results.resultIndex = 0;
-    this.onresult({ resultIndex: 0, results });
-  }
-}
 
 test('the annotator builds its engine from kits/dictate.js and paints what it hears', () => {
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const d = A._state.dict;
   assert.ok(d, 'the annotator built a dictation engine');
@@ -438,7 +458,6 @@ test('the annotator builds its engine from kits/dictate.js and paints what it he
   assert.equal(d.text, 'a note by voice.',
     'including the period the pause earned, which is the kit\'s rule and not the annotator\'s');
   d.stop();
-  A.disable();
 });
 
 test('without the dictate kit the annotator still works, minus the microphone', () => {
@@ -475,8 +494,6 @@ test('the keyboard opens on the phrase that was on screen, not the one before it
   // flush has to come first. The other order lost the sentence the reader was
   // looking at when they reached for the keyboard. Found in the stage's copy of
   // the same toggle (node/test/stage.test.mjs) and fixed in both.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const d = A._state.dict;
   d.text = '';
@@ -488,7 +505,6 @@ test('the keyboard opens on the phrase that was on screen, not the one before it
   assert.equal(A._state.editing, true);
   assert.equal(A._state.compTa.value, 'the settled part. and the part still being heard.',
     'the interim rode into the textarea rather than being dropped by the stop');
-  A.disable();
 });
 
 test('the composer paints through the kit and swaps its pad for a selection', () => {
@@ -496,8 +512,6 @@ test('the composer paints through the kit and swaps its pad for a selection', ()
   // the pad's face is a reading of the kit's state rather than a second copy
   // of it. The GESTURES are not here (a long press maps a point to a node,
   // which needs a layout engine); what is asserted is everything downstream.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state, d = S.dict;
   d.text = 'the quick brown fox';
@@ -526,14 +540,13 @@ test('the composer paints through the kit and swaps its pad for a selection', ()
   assert.deepEqual(keys.slice(0, 3), ['AB', 'ab', 'Ab']);
   assert.equal(keys[3], '✕', 'and one key drops the selection, so the mode has an exit');
 
-  S.compPunct.children[0].dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  down(S.compPunct.children[0]);
   assert.equal(d.text, 'the QUICK brown fox', 'the key cased the selection');
 
-  S.compPunct.children[3].dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  down(S.compPunct.children[3]);
   assert.equal(d.hasSelection, false);
   assert.deepEqual([...S.compPunct.children].map(b => b.textContent).slice(0, 3), ['.', ',', '?'],
     'and the marks came back');
-  A.disable();
 });
 
 test('the stitch is a key of its own, in two taps, and the full stop stays a full stop', () => {
@@ -543,15 +556,12 @@ test('the stitch is a key of its own, in two taps, and the full stop stays a ful
   // The stitch has its own key in the bottom row now, ported from
   // pages/dictate.html: the first tap ARMS it, walking the caret back to the
   // newest break and painting a marker in the seam; the second commits.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   A.clear();
   A.notePage({ listen: false });
   const S = A._state;
   const face = () => [...S.compPunct.children]
     .map(b => b._icon ? b._icon.className.replace('ph ph-', '') : b.textContent);
-  const down = (b) => b.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
   const mendSpan = () => S.compBody.querySelector('[data-d="mend"]');
 
   S.dict.text = 'I went to the store. And then I came back';
@@ -579,17 +589,13 @@ test('the stitch is a key of its own, in two taps, and the full stop stays a ful
   assert.equal(S.dict.text, 'I went to the store and then I came back');
   assert.ok(!mendSpan(), 'and the marker is swept');
   assert.equal(S.dict.range, null, 'the borrowed caret went back to the end');
-  A.disable();
 });
 
 test('the armed stitch backs out on a touch of the words, and step back re-aims it', () => {
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   A.clear();
   A.notePage({ listen: false });
   const S = A._state;
-  const down = (b) => b.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
   const mendSpan = () => S.compBody.querySelector('[data-d="mend"]');
 
   S.dict.text = 'One thing. Two things. Three things';
@@ -613,6 +619,7 @@ test('the armed stitch backs out on a touch of the words, and step back re-aims 
   e.clientX = 20; e.clientY = 20; e.pointerType = 'touch';
   S.compView.dispatchEvent(e);
   assert.equal(S.compMend, false, 'a touch on the words ends a pending stitch');
+  S.compView.dispatchEvent(new window.Event('pointercancel', { bubbles: true }));   // before it reads as a long press
   assert.equal(S.dict.text, 'One thing two things. Three things');
   assert.ok(!mendSpan());
 
@@ -621,7 +628,6 @@ test('the armed stitch backs out on a touch of the words, and step back re-aims 
   assert.equal(S.compMend, true);
   S.dict.punct(',');
   assert.equal(S.compMend, false, 'a change in the text ends it');
-  A.disable();
 });
 
 test('noteSelection takes a range handed in when nothing is staged', () => {
@@ -646,7 +652,6 @@ test('noteSelection takes a range handed in when nothing is staged', () => {
   r2.selectNodeContents(S.compCap);
   S.draft = null; S.sel = null;
   assert.equal(A.noteSelection({ range: r2 }), false);
-  A.disable();
 });
 
 // ── The expand's two rooms ──────────────────────────────────────────────────
@@ -669,33 +674,21 @@ globalThis.matchMedia ??= window.matchMedia;
 globalThis.addEventListener ??= window.addEventListener.bind(window);
 globalThis.removeEventListener ??= window.removeEventListener.bind(window);
 const handoffKits = () => {
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   loadKit('dictate-handoff.js', { window });
   loadKit('swipe-deck.js', { window });
 };
 const reader = () => doc.querySelector('.sd-overlay');
-// Two things here take a turn of the loop rather than happening on the call.
-// The deck builds its slides in a requestAnimationFrame, so the frame is one
-// tick behind open(); and dismissing is a history navigation, so the overlay
-// leaves on the popstate rather than on close(). Both are the container's real
-// behaviour, so the test waits rather than reaching past them.
-const settle = () => new Promise(r => setTimeout(r, 40));
-// AND ABSENCE IS POLLED, NOT SLEPT ON. A fixed wait passed alone and failed
-// inside the full suite, where the loop is busier and the popstate lands
-// later: the assertion was measuring the scheduler rather than the teardown.
-// Bounded, so a reader that genuinely never goes still fails.
-const gone = async (get, n = 100) => {
-  for (let i = 0; i < n && get(); i++) await new Promise(r => setTimeout(r, 20));
-  return get();
-};
+// The deck builds its slides in a requestAnimationFrame, so the frame is a tick
+// behind open(), and dismissing is a history navigation, so the overlay leaves
+// on the popstate rather than on close().
+const opened = () => until(reader, 'the reader up');
+const gone = () => until(() => !reader(), 'the reader gone');
 
-test('opening a draft warms the far end, once, so the tap lands on a warm cache', async () => {
-  // The expand was fast on the second try and slow on the first, which is a
-  // cold cache rather than anything being wrong. The seconds spent dictating
-  // are free, so the document and its pre-build are fetched then.
+test('a press on the expand warms the far end, once, and opening a draft asks for nothing', async () => {
+  // The build is 1.7 MB and most drafts are saved without the expand, so it is
+  // fetched from the press on that key, not from the draft.
   // A FRESH KIT, because "once per page load" means the flag is spent by the
-  // first draft any earlier test opened. The isolated window is the same
+  // first press any earlier test made. The isolated window is the same
   // pattern the no-dictate test uses, and it restores the realm after.
   const { window: fresh } = makeWindow({
     html: `<!doctype html><html><body><p>Warm me.</p></body></html>`,
@@ -708,13 +701,16 @@ test('opening a draft warms the far end, once, so the tap lands on a warm cache'
     const W = fresh.Annotate;
     W.enable({ doc: fresh.document });
     W.notePage({ listen: false });
+    assert.equal(asked.length, 0);
+    const press = () => W._state.outBtn.dispatchEvent(new fresh.Event('pointerdown', { bubbles: true }));
+    press();
     assert.ok(asked.some(u => /pages\/dictate\.html/.test(u)), 'the page itself');
     assert.ok(asked.some(u => /dist\/dictate\.js/.test(u)),
       'and the build it imports, which is the rest of the cold cost');
     // Only those two: everything else the far end loads is already on this page.
     assert.equal(asked.length, 2);
-    W.notePage({ listen: false });
-    assert.equal(asked.length, 2, 'and once per page load, not once per draft');
+    press();
+    assert.equal(asked.length, 2, 'and once per page load');
     W.disable();
   } finally {
     globalThis.fetch = realFetch;
@@ -732,7 +728,7 @@ test('with room beside the page, the expand opens the house reader instead of le
   S.dict.text = 'a thought worth a bigger room';
 
   await A.goDictate(S.outBtn);
-  await settle();
+  await until(() => reader()?.querySelector('iframe'), 'the reader and its frame');
   // THE CONTAINER IS THE DECK, not a panel of the annotator's own: the same
   // reader the app's docs view opens, framing one thing.
   const ov = reader();
@@ -749,7 +745,7 @@ test('with room beside the page, the expand opens the house reader instead of le
   const raw = window.localStorage.getItem(window.dictateHandoff.KEY);
   assert.ok(raw && JSON.parse(raw).text.includes('a bigger room'));
   A.disable();
-  assert.equal(await gone(reader), null, 'and turning the annotator off takes the reader with it');
+  await gone();   // and turning the annotator off takes the reader with it
 });
 
 test('with no host to dock it, the kit frames the reader and gives the width back', async () => {
@@ -777,12 +773,11 @@ test('with no host to dock it, the kit frames the reader and gives the width bac
   assert.equal(root.style.getPropertyValue('--deck-bottom'), '');
 
   A._closeDock();
-  assert.equal(await gone(reader), null);
+  await gone();
   assert.equal(root.dataset.deckPane, undefined, 'every value is put back');
   assert.equal(root.style.getPropertyValue('--deck-left'), '');
   assert.equal(root.style.getPropertyValue('--deck-bottom'), '');
   assert.equal(doc.body.style.paddingRight, '');
-  A.disable();
 });
 
 test('a reader that covers the page puts the card away, and gives it back', async () => {
@@ -798,23 +793,21 @@ test('a reader that covers the page puts the card away, and gives it back', asyn
   A.notePage({ listen: false });
   A._state.dict.text = 'covered, not lost';
   await A.goDictate(A._state.outBtn);
-  await settle();
-  assert.equal(A._state.panel.style.display, 'none', 'the card is out of the way');
+  await until(() => A._state.panel.style.display === 'none', 'the card out of the way');
   A._closeDock();
-  await settle();
-  assert.equal(A._state.panel.style.display, 'flex', 'and back when the reader goes');
+  await until(() => A._state.panel.style.display === 'flex', 'the card back when the reader goes');
+  await gone();
   assert.equal(A.enabled, true, 'with the annotator still on, notes and all');
 
   // Docked, it stays: the page, the card and the notes are all still there.
   doc.documentElement.dataset.deckPane = 'dock';
   await A._dockDictate();
-  await settle();
+  await opened();
   assert.equal(A._state.panel.style.display, 'flex');
   A._closeDock();
-  await settle();
+  await gone();
   delete doc.documentElement.dataset.deckPane;
   delete window.__deckPane;
-  A.disable();
 });
 
 test('where a launcher floats at the bottom, the reader still reaches the foot', async () => {
@@ -830,11 +823,11 @@ test('where a launcher floats at the bottom, the reader still reaches the foot',
   A.notePage({ listen: false });
   A._state.dict.text = 'under a launcher';
   await A.goDictate(A._state.outBtn);
-  await settle();
+  await opened();
   assert.equal(doc.documentElement.style.getPropertyValue('--deck-bottom'), '',
     'the reader keeps no room for the launcher');
   A.disable();
-  await settle();
+  await gone();
   mount.remove();
 });
 
@@ -848,12 +841,11 @@ test('a host that docks for itself is left alone', async () => {
   const S = A._state;
   S.dict.text = 'the host owns its own pane';
   await A.goDictate(S.outBtn);
-  await settle();
-  assert.ok(reader(), 'the reader still opens');
+  await opened();
   assert.equal(doc.body.style.paddingRight, '', 'but the frame and the reflow are the host\'s');
   assert.equal(doc.documentElement.style.getPropertyValue('--deck-left'), '');
   A.disable();
-  await settle();
+  await gone();
   delete window.__deckPane;
 });
 
@@ -866,21 +858,19 @@ test('the card lets go of the draft once the far end has taken it, and not befor
   const S = A._state;
   S.dict.text = 'the words that are moving';
   await A.goDictate(S.outBtn);
-  await settle();
 
   // Still here while the handoff is still sitting unread: a carry that never
   // lands must not empty the room it left.
-  await new Promise(r => setTimeout(r, 400));
+  await new Promise(r => setTimeout(r, 200));   // past the first look, 150 ms on
   assert.ok(S.draft, 'the draft stands while the key is unread');
   assert.equal(S.dict.text, 'the words that are moving');
 
   // The far end boots and takes it, which is the only signal that means the
   // words are safe to drop here.
   window.dictateHandoff.take();
-  for (let i = 0; i < 30 && S.draft; i++) await new Promise(r => setTimeout(r, 60));
+  await until(() => !S.draft, 'this composer closed');
   assert.equal(S.draft, null, 'and then this composer closes');
   assert.equal(S.dict.text, '', 'so one room holds the words, not two');
-  A.disable();
 });
 
 test('a phone still leaves for the page, since a strip beside a reader is not a page', async () => {
@@ -891,9 +881,21 @@ test('a phone still leaves for the page, since a strip beside a reader is not a 
   A.notePage({ listen: false });
   const S = A._state;
   S.dict.text = 'spoken on a phone';
-  assert.equal(await gone(reader), null, 'nothing left standing from the test before');
-  assert.equal(await A._dockDictate(), false, 'no room, so no dock');
-  assert.equal(reader(), null);
+  await gone();   // nothing left standing from the test before
+  // The page's window, with an address the case can read: jsdom does not navigate.
+  const at = { href: 'https://e.test/p', pathname: '/p' };
+  Object.defineProperty(doc, 'defaultView', { configurable: true, value: new Proxy(window, {
+    get: (w, k) => k === 'location' ? at : typeof w[k] === 'function' && !/^[A-Z]/.test(k) ? w[k].bind(w) : w[k] }) });
+  const { put } = window.dictateHandoff;
+  try {
+    window.dictateHandoff.put = () => false;
+    await A.goDictate(S.outBtn);
+    assert.equal(at.href, 'https://e.test/p', 'words that did not fit stay on the page they are on');
+    window.dictateHandoff.put = put;
+    await A.goDictate(S.outBtn);
+    assert.match(at.href, /pages\/dictate\.html/);
+  } finally { window.dictateHandoff.put = put; delete doc.defaultView; }
+  assert.equal(reader(), null, 'no room, so no dock');
   A.disable();
   widthAt(1024);
 });
@@ -904,17 +906,15 @@ test('a second expand rebuilds the reader rather than standing a second one besi
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
   assert.equal(await A._dockDictate(), true);
-  await settle();
+  await opened();
   const first = S.dockFrame;
   // The far end takes its handoff at boot and only at boot, so a reader
   // already standing would never see a second draft. A fresh frame does.
   assert.equal(await A._dockDictate(), true);
-  await settle();
-  assert.equal(doc.querySelectorAll('.sd-overlay').length, 1, 'one reader, always');
+  await until(() => doc.querySelectorAll('.sd-overlay').length === 1, 'one reader, always');
   assert.notEqual(S.dockFrame, first, 'and it is a new load, not the old one re-pointed');
   A._closeDock();
-  assert.equal(await gone(reader), null);
-  A.disable();
+  await gone();
 });
 
 // ── Naming a target ─────────────────────────────────────────────────────────
@@ -952,7 +952,6 @@ test('one function names a target, and both surfaces say the same words', () => 
   assert.match(S.listEl.firstChild.textContent, /▤ this page/);
   A.editNote(it.id);
   assert.equal(S.compCap.textContent, 'Editing: ▤ this page');
-  A.disable();
 });
 
 test('the markdown head is a different register, not a third length', () => {
@@ -967,7 +966,6 @@ test('the markdown head is a different register, not a third length', () => {
   assert.match(md, /## 1\. the page/, 'the page, not this page, and no glyph');
   assert.match(md, /## 2\. element main > p/, 'the selector, where the UI shows an excerpt');
   assert.ok(!/▤|⌖/.test(md), 'and no glyphs anywhere in it');
-  A.disable();
 });
 
 // ── Re-aiming ───────────────────────────────────────────────────────────────
@@ -985,7 +983,7 @@ test('an aim taken while editing re-aims that note rather than starting another'
   r.setStart(p1, 4); r.setEnd(p1, 19);            // "quick brown fox"
   A.noteSelection({ range: r });
   S.dict.text = 'this phrase is the one';
-  A._state.compSave.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(A._state.compSave);
   const it = A.items[0];
   assert.equal(it.target.type, 'text');
   assert.equal(it.target.quote.exact, 'quick brown fox');
@@ -999,12 +997,11 @@ test('an aim taken while editing re-aims that note rather than starting another'
   assert.equal(S.dict.text, 'this phrase is the one', 'and the words came with it');
   assert.match(S.compCap.textContent, /^Editing: /, 'the caption still says which state this is');
 
-  S.compSave.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.compSave);
   assert.equal(A.items.length, 1, 'one note, re-aimed rather than duplicated');
   assert.equal(A.items[0].id, it.id);
   assert.equal(A.items[0].target.type, 'page', 'and the new aim survived the save');
   assert.equal(A.items[0].note, 'this phrase is the one');
-  A.disable();
 });
 
 test('opening a different note while editing one is not a re-aim', () => {
@@ -1021,10 +1018,9 @@ test('opening a different note while editing one is not a re-aim', () => {
   A.editNote(b.id);
   assert.equal(S.draft.editId, b.id, 'the second note is what is open');
   assert.equal(S.dict.text, 'the second note', 'with its own words, not the first note\'s');
-  S.compSave.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.compSave);
   assert.equal(A.items.find(i => i.id === a.id).note, 'the first note',
     'and the abandoned edit changed nothing');
-  A.disable();
 });
 
 test('a draft that was never a note still opens fresh, with no aim to carry', () => {
@@ -1040,7 +1036,6 @@ test('a draft that was never a note still opens fresh, with no aim to carry', ()
   A.noteSelection({ range: r });
   assert.equal(S.draft.editId, undefined);
   assert.equal(S.dict.text, '', 'and re-aiming a draft that is not a note starts it over');
-  A.disable();
 });
 
 // ── The expand, on the note it expands ──────────────────────────────────────
@@ -1048,8 +1043,6 @@ test('the expand sits on each note and on the draft, not on the panel header', (
   // It sat on the header row, where a control means "the panel", and it never
   // carried the panel: goDictate assembles ONE note and refuses when there is
   // none. Its behaviour was per-note and its position said per-card.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   A.clear();
   const S = A._state;
@@ -1074,7 +1067,6 @@ test('the expand sits on each note and on the draft, not on the panel header', (
   assert.equal(S.compCap.parentNode, S.outBtn.parentNode, 'on the caption row, beside what it is about');
   assert.equal(A.handoffText().split('\n').pop(), 'words being written now',
     'and with no note named it carries the draft, as it always did');
-  A.disable();
 });
 
 test('an icon key paints its glyph, which the swap alone could not', () => {
@@ -1085,13 +1077,12 @@ test('an icon key paints its glyph, which the swap alone could not', () => {
   A.clear();
   A.notePage({ listen: false });
   const S = A._state;
-  S.compShiftBtn.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  down(S.compShiftBtn);
   const para = S.compPunct.children[2];
   assert.ok(para._icon, 'the paragraph key has a face');
   assert.equal(para._icon.className, 'ph ph-paragraph');
-  S.compShiftBtn.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  down(S.compShiftBtn);
   assert.equal(S.compPunct.children[2].textContent, '?', 'and swapping back leaves no glyph behind');
-  A.disable();
 });
 
 test('the card refuses the browser its own selection, from a stylesheet', () => {
@@ -1101,8 +1092,6 @@ test('the card refuses the browser its own selection, from a stylesheet', () => 
   // `.style.foo =` on that element re-serializes the attribute from its parsed
   // declarations and drops it. The frame writes `gridColumn` on the text cell
   // as it lays out, which took the lock off silently until this test caught it.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const sheet = doc.getElementById('annotate-style');
   assert.ok(sheet, 'the kit injects one stylesheet, and the lock rides it');
@@ -1112,11 +1101,8 @@ test('the card refuses the browser its own selection, from a stylesheet', () => 
   assert.match(sheet.textContent, /textarea[^{]*\{[^}]*user-select:\s*text/,
     'and the one child that needs a real caret opts back out');
 
-  // The inline write that used to hold it happens anyway, and must not matter.
-  A._state.compView.style.gridColumn = '1 / 6';
-  assert.match(doc.getElementById('annotate-style').textContent, /-webkit-touch-callout:\s*none/,
-    'an inline write on the locked element cannot clobber a rule');
-  A.disable();
+  assert.match(sheet.textContent, /\[data-annotate-ui\] \*\s*\{[^}]*-webkit-touch-callout:\s*none/, 'over the whole card');
+  assert.ok(A._state.compView.closest('[data-annotate-ui]'), 'which the read surface is in');
 });
 
 test('a tap on the blank canvas sends the caret to the end', () => {
@@ -1126,8 +1112,6 @@ test('a tap on the blank canvas sends the caret to the end', () => {
   // on words worked, which is what hid it. jsdom has no layout, so
   // getClientRects is empty and hitsText answers false for every point, which
   // is exactly the case under test.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state, d = S.dict;
   d.text = 'the quick brown fox';
@@ -1135,15 +1119,12 @@ test('a tap on the blank canvas sends the caret to the end', () => {
   A._paintDraft();
   assert.equal(d.hasSelection, true);
 
-  const tap = new window.Event('pointerup', { bubbles: true });
-  tap.clientX = 50; tap.clientY = 500;
-  S.compView.dispatchEvent(tap);
+  tapAt(S.compView, 500);
 
   assert.equal(d.range, null, 'the caret is past the last character, so the next words append');
   assert.equal(d.hasSelection, false);
   assert.equal(d.text, 'the quick brown fox', 'and getting there wrote nothing');
   assert.ok(!S.compStack.querySelector('[data-edge]'), 'the pins went with it');
-  A.disable();
 });
 
 test('a keyboard writes into the draft, without asking for a textarea first', () => {
@@ -1152,16 +1133,8 @@ test('a keyboard writes into the draft, without asking for a textarea first', ()
   // Nothing about a physical keyboard needs asking: a printable key arriving
   // IS the device saying it has one, which beats any media query and covers a
   // keyboard paired to a phone for free.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
-  const key = (init) => {
-    const e = new window.Event('keydown', { bubbles: true, cancelable: true });
-    Object.assign(e, { key: 'a', ctrlKey: false, metaKey: false, altKey: false }, init);
-    doc.dispatchEvent(e);
-    return e;
-  };
 
   // No draft staged: the annotator is not a text editor at rest.
   key({ key: 'x' });
@@ -1201,7 +1174,6 @@ test('a keyboard writes into the draft, without asking for a textarea first', ()
   assert.equal(S.dict.text, 'hi t', 'the backspace');
   S.dict.undo();
   assert.equal(S.dict.text, '', 'and the whole typing run at once');
-  A.disable();
 });
 
 test('the card claims three shortcuts, and only three', () => {
@@ -1210,17 +1182,9 @@ test('the card claims three shortcuts, and only three', () => {
   // one operation every editor binds. Claiming them costs the platform nothing
   // here: with a draft staged there is no native editable focused, so the
   // browser's own undo has nothing to undo.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state, d = S.dict;
   A.notePage({ listen: false });
-  const key = (init) => {
-    const e = new window.Event('keydown', { bubbles: true, cancelable: true });
-    Object.assign(e, { key: 'a', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }, init);
-    doc.dispatchEvent(e);
-    return e;
-  };
 
   d.insert('one two three');
   assert.equal(d.canUndo, true);
@@ -1245,7 +1209,6 @@ test('the card claims three shortcuts, and only three', () => {
   const e = key({ key: 'p', metaKey: true });
   assert.equal(d.text, before);
   assert.equal(e.defaultPrevented, false, 'cmd-P is the browser\'s, untouched');
-  A.disable();
 });
 
 test('the card follows the input in use, not the device it thinks it is on', () => {
@@ -1254,8 +1217,6 @@ test('the card follows the input in use, not the device it thinks it is on', () 
   // and that reader would lose the affordances they are actively using. The
   // event is the evidence, which is the rule that let typing work with no
   // detection at all, and it follows a reader who switches hands mid-note.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   const realPaint = window.Dictate.paint;
   const seen = [];
   window.Dictate.paint = (host, o) => { seen.push(o); return realPaint(host, o); };
@@ -1294,6 +1255,7 @@ test('the card follows the input in use, not the device it thinks it is on', () 
     const t = new window.MouseEvent('pointerdown', { clientX: 20, clientY: 20, bubbles: true });
     t.pointerType = 'touch';
     S.compView.dispatchEvent(t);
+    S.compView.dispatchEvent(new window.Event('pointercancel', { bubbles: true }));   // before it reads as a long press
     A._paintDraft();
     assert.equal(S.precise, false);
     assert.notEqual(S.compPad.style.display, 'none');
@@ -1307,43 +1269,34 @@ test('shift extends from a fixed anchor, and anything else drops it', () => {
   // the text, so the buffer holds {start, end} and the anchor lives in the
   // card. Defaults read the buffer, so a selection made by drag or long press
   // extends from its far end the first time shift is used on it.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state, d = S.dict;
   A.notePage({ listen: false });
   d.text = 'the quick brown fox';
   d.caretAt(9);
-  const key = (k, shift) => {
-    const e = new window.Event('keydown', { bubbles: true, cancelable: true });
-    Object.assign(e, { key: k, shiftKey: !!shift });
-    doc.dispatchEvent(e);
-  };
-
-  key('ArrowRight', true);
-  key('ArrowRight', true);
+  key({ key: 'ArrowRight', shiftKey: true });
+  key({ key: 'ArrowRight', shiftKey: true });
   assert.deepEqual(d.range, { start: 9, end: 11 }, 'the anchor holds while the focus moves');
-  key('ArrowLeft', true);
+  key({ key: 'ArrowLeft', shiftKey: true });
   assert.deepEqual(d.range, { start: 9, end: 10 }, 'and comes back without swapping ends');
-  key('End', true);
+  key({ key: 'End', shiftKey: true });
   assert.deepEqual(d.range, { start: 9, end: 19 });
-  key('Home', true);
+  key({ key: 'Home', shiftKey: true });
   assert.deepEqual(d.range, { start: 0, end: 9 },
     'crossing the anchor is a selection on the other side of it, not an empty one');
 
   // A plain movement ends the extension: the next shift starts a new anchor.
-  key('ArrowLeft');
+  key({ key: 'ArrowLeft' });
   assert.equal(d.hasSelection, false);
   assert.equal(S.selAnchor, null, 'the anchor is dropped, not carried');
-  key('ArrowRight', true);
+  key({ key: 'ArrowRight', shiftKey: true });
   assert.deepEqual(d.range, { start: 0, end: 1 }, 'a fresh anchor where the caret was');
 
   // So does typing. A browser sends the capital itself, so shift plus a letter
   // arrives here as an ordinary character and must not read as a gesture.
-  key('Z', true);
+  key({ key: 'Z', shiftKey: true });
   assert.equal(d.text.includes('Z'), true, 'the capital was typed, not swallowed');
   assert.equal(S.selAnchor, null, 'and it ended the extension');
-  A.disable();
 });
 
 test('the editor grows to the same ceiling the read surface has', () => {
@@ -1353,8 +1306,6 @@ test('the editor grows to the same ceiling the read surface has', () => {
   // keyboard opened while a dictated one ran on to the read surface's cap:
   // one buffer, two behaviours. jsdom has no layout, so the two measurements
   // are stubbed and what is asserted is the arithmetic over them.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
   S.compFrame.getBoundingClientRect = () => ({ height: 188 });
@@ -1378,7 +1329,6 @@ test('the editor grows to the same ceiling the read surface has', () => {
   Object.defineProperty(S.compTa, 'scrollHeight', { value: 80, configurable: true });
   S.compTa.dispatchEvent(new window.Event('input', { bubbles: true }));
   assert.equal(S.compTa.style.height, '186px', 'no ratchet');
-  A.disable();
 });
 
 test('a mouse drag selects, and a touch drag still scrolls', () => {
@@ -1386,8 +1336,6 @@ test('a mouse drag selects, and a touch drag still scrolls', () => {
   // words it is aiming at. A pointer does not, so asking a desktop reader to
   // tap twice for what one drag has always done is the gesture model leaking
   // out of the case it was designed for.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
   S.dict.text = 'the quick brown fox';
@@ -1422,14 +1370,13 @@ test('a mouse drag selects, and a touch drag still scrolls', () => {
   } finally { delete doc.caretRangeFromPoint; }
 });
 
-test('a long press off the words opens the keyboard, and on them still takes a word', async () => {
+test('a long press off the words opens the keyboard, and on them still takes a word', async (t) => {
+  const clock = fakeClock(t, window);
   // The press had two regions and one reading, so over the canvas it did
   // nothing: a dead gesture on the largest target on the card, at the moment
   // the double tap had just become the keyboard's only door. jsdom has no
   // layout, so hitsText answers false for every point, which IS the off-text
   // case; the on-text half stubs it true, the way the double-tap test does.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   const realHits = window.Dictate.hitsText;
   try {
     A.enable({ doc, subject: { title: 'x', url: '' } });
@@ -1442,14 +1389,14 @@ test('a long press off the words opens the keyboard, and on them still takes a w
       const e = new window.Event('pointerdown', { bubbles: true });
       e.clientX = 20; e.clientY = 500;
       S.compView.dispatchEvent(e);
-      return new Promise((done) => setTimeout(done, 520));   // past LONG_MS
+      return clock.advance(520);   // past LONG_MS
     };
 
     await press();
     assert.equal(S.editing, true, 'a press on the canvas asks for the keyboard');
     assert.equal(S.compTa.selectionStart, 4,
       'and it opens on the caret the buffer was holding, collapsing nothing');
-    S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    S.compTa.dispatchEvent(new window.Event('blur'));
     assert.equal(S.editing, false);
 
     // On a word it is still a word selection: that reading is what a press
@@ -1463,7 +1410,8 @@ test('a long press off the words opens the keyboard, and on them still takes a w
   } finally { window.Dictate.hitsText = realHits; delete doc.caretRangeFromPoint; }
 });
 
-test('two taps in a run open the keyboard, with the caret where they landed', () => {
+test('two taps in a run open the keyboard, with the caret where they landed', (t) => {
+  fakeClock(t);   // both taps at one instant
   // The double took the WORD until 2026-08-13, which the long press already
   // does and does better. The quick gesture is better spent on the mode
   // switch, since reaching the pencil to fix one letter is the trip this
@@ -1474,8 +1422,6 @@ test('two taps in a run open the keyboard, with the caret where they landed', ()
   // elsewhere: hitsText needs client rects (its own geometry is in
   // dictate.test.mjs) and caret-from-point does not exist at all (the offset
   // arithmetic it feeds is Dictate.offsetAt, which is pure and tested).
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   const realHits = window.Dictate.hitsText;
   window.Dictate.hitsText = () => true;
   try {
@@ -1485,15 +1431,10 @@ test('two taps in a run open the keyboard, with the caret where they landed', ()
     A._paintDraft();
     doc.caretRangeFromPoint = () => ({ startContainer: S.compBody.firstChild, startOffset: 6 });
 
-    const tap = () => {
-      const e = new window.Event('pointerup', { bubbles: true });
-      e.clientX = 20; e.clientY = 20;
-      S.compView.dispatchEvent(e);
-    };
-    tap();
+    tapAt(S.compView);
     assert.equal(S.editing, false, 'one tap is a placement, not a mode switch');
     assert.deepEqual(d.range, { start: 6, end: 6 }, 'and it puts the caret where it landed');
-    tap();
+    tapAt(S.compView);
     assert.equal(S.editing, true, 'the second opens the keyboard');
     assert.equal(S.compTa.value, 'the quick brown fox');
     assert.equal(S.compTa.selectionStart, 6, 'at the offset that was tapped, not at the end');
@@ -1513,18 +1454,12 @@ test('two taps in a run open the keyboard, with the caret where they landed', ()
     const S2 = A._state;
     S2.dict.text = 'the quick brown fox';
     A._paintDraft();
-    tap2(S2); tap2(S2);
+    tapAt(S2.compView); tapAt(S2.compView);
     assert.equal(S2.editing, true, 'a double on the canvas opens it too');
     assert.equal(S2.compTa.selectionStart, 19, 'at the end');
     A.disable();
   } finally { window.Dictate.hitsText = realHits; delete doc.caretRangeFromPoint; }
 });
-
-function tap2(S) {
-  const e = new S.compView.ownerDocument.defaultView.Event('pointerup', { bubbles: true });
-  e.clientX = 20; e.clientY = 20;
-  S.compView.dispatchEvent(e);
-}
 
 test('a single tap places the caret, on a draft with nothing live yet', () => {
   // It used to place one only if something was already live: a selection, or a
@@ -1532,8 +1467,6 @@ test('a single tap places the caret, on a draft with nothing live yet', () => {
   // words was dead, which is how it was reported (2026-08-14). There was never
   // a competing reading to protect, and the caret is not decoration: it is
   // where the next spoken words land.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   const realHits = window.Dictate.hitsText;
   window.Dictate.hitsText = () => true;
   try {
@@ -1544,9 +1477,7 @@ test('a single tap places the caret, on a draft with nothing live yet', () => {
     assert.equal(d.range, null, 'nothing live: the caret reads as the end');
     doc.caretRangeFromPoint = () => ({ startContainer: S.compBody.firstChild, startOffset: 4 });
 
-    const e = new window.Event('pointerup', { bubbles: true });
-    e.clientX = 20; e.clientY = 20;
-    S.compView.dispatchEvent(e);
+    tapAt(S.compView);
     assert.deepEqual(d.range, { start: 4, end: 4 }, 'the tap placed it');
 
     // And what that buys, which is the point of placing one at all.
@@ -1561,8 +1492,6 @@ test('the caret is one caret: it survives the switch into the keyboard and back'
   // however carefully the red caret had been placed, and leaving it sent the
   // caret back to the end however carefully it had been moved with the
   // keyboard, so a reader crossing the boundary placed it twice.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   const realHits = window.Dictate.hitsText;
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state, d = S.dict;
@@ -1579,7 +1508,7 @@ test('the caret is one caret: it survives the switch into the keyboard and back'
 
   // Out: where the keyboard left it is where the red one is.
   S.compTa.setSelectionRange(10, 15);
-  S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  S.compTa.dispatchEvent(new window.Event('blur'));
   assert.deepEqual(d.range, { start: 10, end: 15 },
     'and a selection comes back whole rather than collapsing to the end');
 
@@ -1595,20 +1524,18 @@ test('the caret is one caret: it survives the switch into the keyboard and back'
   // An edit that shortens the text cannot leave the caret past its end.
   S.compTa.value = 'short';
   S.compTa.setSelectionRange(5, 5);
-  S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  S.compTa.dispatchEvent(new window.Event('blur'));
   assert.equal(d.text, 'short');
   assert.equal(d.range, null, 'a caret at the very end is the buffer\'s null range');
-  A.disable();
 });
 
-test('arming a pin ends a tap run', () => {
+test('arming a pin ends a tap run', (t) => {
+  fakeClock(t);   // both taps at one instant
   // pointerdown already armed or disarmed the pin, and counting the pointerup
   // as well made "tap a pin, then tap the text" a double, which now opens the
   // keyboard on the gesture that is meant to move the edge. Measured in a real
   // browser first, where a scenario's pin tap and the canvas tap 120ms later
   // came back as one double.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   const realHits = window.Dictate.hitsText;
   window.Dictate.hitsText = () => true;
   try {
@@ -1622,10 +1549,8 @@ test('arming a pin ends a tap run', () => {
 
     const p = S.compStack.querySelector('[data-edge="end"]');
     assert.ok(p, 'the pin is painted');
-    const up = new window.Event('pointerup', { bubbles: true });
-    up.clientX = 20; up.clientY = 20;
-    p.dispatchEvent(up);
-    tap2(S);
+    tapAt(p);
+    tapAt(S.compView);
     assert.equal(S.editing, false, 'the tap after a pin is a first tap, not a second');
     A.disable();
   } finally { window.Dictate.hitsText = realHits; delete doc.caretRangeFromPoint; }
@@ -1637,8 +1562,6 @@ test('undo and redo stand where the pencil stood, and say whether they can', () 
   // button could only guess at one. Retiring it paid for the pair, and the
   // pair is the one thing a voice buffer could not do, since the delete key
   // takes words where a recognizer mishears phrases.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
   assert.ok(!S.compEdit, 'no pencil left on the row');
@@ -1653,10 +1576,10 @@ test('undo and redo stand where the pencil stood, and say whether they can', () 
   A._paintDraft();
   assert.equal(S.compUndo.disabled, false, 'and a written one does');
 
-  S.compUndo.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.compUndo);
   assert.equal(S.dict.text, '', 'the key undoes the mutation');
   assert.equal(S.compRedo.disabled, false, 'and redo lights up behind it');
-  S.compRedo.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.compRedo);
   assert.equal(S.dict.text, 'a phrase');
 
   // The row grew columns (five when undo and redo arrived, seven when the
@@ -1668,7 +1591,6 @@ test('undo and redo stand where the pencil stood, and say whether they can', () 
   assert.equal(S.compJump.style.gridColumn, '4');
   assert.equal(S.compStitch.style.gridColumn, '5');
   assert.equal(S.compPad.style.gridColumn, '8');
-  A.disable();
 });
 
 test('the keyboard mode has no controls of its own, and the keyboard is the way out', () => {
@@ -1679,8 +1601,6 @@ test('the keyboard mode has no controls of its own, and the keyboard is the way 
   // punctuation, so every cell here is a duplicate or a control for the mode
   // you are not in, and the way out is the keyboard's own dismiss, which is a
   // blur and nothing else.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
   const row = () => [S.compMic, S.compUndo, S.compRedo, S.compBack, S.compSave, S.compPad];
@@ -1697,11 +1617,10 @@ test('the keyboard mode has no controls of its own, and the keyboard is the way 
   // The keyboard's own dismiss. It leaves the typed text behind, which is what
   // makes taking the blur safe: a slip costs the keyboard, never the words.
   S.compTa.value = 'typed, then dismissed';
-  S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  S.compTa.dispatchEvent(new window.Event('blur'));
   assert.equal(S.editing, false, 'putting the keyboard away leaves edit mode');
   assert.equal(S.dict.text, 'typed, then dismissed', 'with the words kept');
   assert.ok(row().every(b => b.style.display !== 'none'), 'and the row back');
-  A.disable();
 });
 
 test('the keyboard does not grow the card: the editor takes the frame it found', () => {
@@ -1710,8 +1629,6 @@ test('the keyboard does not grow the card: the editor takes the frame it found',
   // does; what it earns is the control row's height, inside the height the
   // frame already had. jsdom has no layout, so the frame's measurement is
   // stubbed and what is asserted is the arithmetic over it.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
   assert.ok(!/30vh/.test(S.compTa.getAttribute('style') || ''),
@@ -1723,7 +1640,7 @@ test('the keyboard does not grow the card: the editor takes the frame it found',
   assert.match(S.compTa.getAttribute('style'), /box-sizing:\s*border-box/,
     'or a content-box host would add the padding on top of it');
 
-  S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  S.compTa.dispatchEvent(new window.Event('blur'));
   assert.equal(S.compTa.style.height, '', 'and the pin is let go on the way out');
 
   // A frame with no layout to report leaves the static floor standing rather
@@ -1731,7 +1648,6 @@ test('the keyboard does not grow the card: the editor takes the frame it found',
   S.compFrame.getBoundingClientRect = () => ({ height: 0 });
   openKeyboard(S);
   assert.equal(S.compTa.style.height, '');
-  A.disable();
 });
 
 test('leaving the keyboard resumes dictation only if it interrupted it', () => {
@@ -1740,11 +1656,9 @@ test('leaving the keyboard resumes dictation only if it interrupted it', () => {
   // opened the keyboard and put it away came back to a live microphone they
   // never asked for. Both directions are pinned, since the resume itself is
   // wanted: it is the switching ON that was not.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
-  const dismiss = () => S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  const dismiss = () => S.compTa.dispatchEvent(new window.Event('blur'));
 
   // Live when the keyboard opens: resumed on the way out.
   S.dict.start();
@@ -1761,7 +1675,6 @@ test('leaving the keyboard resumes dictation only if it interrupted it', () => {
   dismiss();
   assert.equal(S.dict.listening, false,
     'and it does not switch the microphone on for a reader who had it off');
-  A.disable();
 });
 
 test('a page note pins to nothing, and the set says which page it means', () => {
@@ -1793,7 +1706,7 @@ test('the Page chip opens a draft outright: no gesture to make first', () => {
   A.clear();
   const S = A._state;
 
-  S.pageChip.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.pageChip);
   assert.equal(S.draft.target.type, 'page');
   assert.equal(S.compose.style.display, 'flex', 'the composer is open and listening');
   assert.match(S.compCap.textContent, /This page: pages\/thing\.html/,
@@ -1803,7 +1716,6 @@ test('the Page chip opens a draft outright: no gesture to make first', () => {
   // A page note is not a MODE: there is nothing to exit, so it leaves the two
   // that are unlit.
   assert.equal(S.mode, null);
-  A.disable();
 });
 
 // ── A quote resolves into the block it starts, not the whitespace before it ──
@@ -1832,7 +1744,6 @@ test('a quote that starts a block resolves into that block', () => {
   assert.equal(rr.startContainer, p1,
     'the start lands in the paragraph, not the whitespace text node before it');
   assert.equal(rr.startOffset, 0);
-  A.disable();
 });
 
 test('the count rides the list reading, and is empty until there is one', () => {
@@ -1852,7 +1763,6 @@ test('the count rides the list reading, and is empty until there is one', () => 
   assert.equal(S.countEl.textContent, '1', 'and follows the set down');
   A.clear();
   assert.equal(S.countEl.textContent, '', 'back to a bare glyph on an empty set');
-  A.disable();
 });
 
 // ── One card state, and the launcher owns the other one ────────────────────
@@ -1878,18 +1788,25 @@ test('there is no collapsed state left to reach', () => {
   assert.equal(S.setActs.style.display, 'flex');
   assert.match(S.panel.style.height, /^\d+px$/, 'and the card is windowed from the start');
   A.clear();
-  A.disable();
 });
 
 test('the height came down 15% to pay for the card always being windowed', () => {
   // Writing a note used to happen over a content-sized card. Every figure took
   // the same cut so the shape holds at every viewport rather than the cap
   // moving relative to the fraction.
-  const src = readFileSync(path.join(repoRoot, 'lib/kits/annotate.js'), 'utf8');
-  assert.match(src, /Math\.max\(204, Math\.min\(374, Math\.round\(vh \* 0\.47\)/,
-    'the windowed height is 204/374/0.47, which is 240/440/0.55 less 15%');
-  assert.match(src, /PANEL_MAX = 'min\(408px,60vh\)'/,
-    'and the declared fallback is 480/70vh less 15%');
+  const was = window.innerHeight;
+  try {
+    for (const [viewport, height] of [[300, 204], [600, 282], [1000, 374]]) {
+      window.innerHeight = viewport;
+      A.enable({ doc, subject: { title: 'x', url: '' } });
+      assert.equal(A._state.panel.style.height, height + 'px', `on a ${viewport}px screen`);
+      A.disable();
+    }
+  } finally { window.innerHeight = was; }
+  A.enable({ doc, subject: { title: 'x', url: '' } });
+  A.showInPlace(true);
+  assert.equal(A._state.panel.style.maxHeight, 'min(408px,60vh)', 'and the declared cap');
+  A.showInPlace(false);
 });
 
 test('the launcher-staged page draft opens idle: an offer, not a recorder', () => {
@@ -1918,7 +1835,6 @@ test('the launcher-staged page draft opens idle: an offer, not a recorder', () =
   assert.equal(S.compose.style.display, 'flex');
   S.dict.start();
   assert.match(S.compHint.textContent, /^Listening/, 'starting it repaints the hint');
-  A.disable();
 });
 
 test('the aim menu is placed inside the card, not against the viewport', () => {
@@ -1944,7 +1860,6 @@ test('the aim menu is placed inside the card, not against the viewport', () => {
     'but outside the panel, which clips for its corners');
   assert.notEqual(S.aimMenu.parentElement, doc.body,
     'never the body: that is what made its coordinates independent of the card');
-  A.disable();
 });
 
 test('an unaimed note is a page note, and the menu names the aim in force', async () => {
@@ -1969,12 +1884,12 @@ test('an unaimed note is a page note, and the menu names the aim in force', asyn
   assert.equal(S.aimBtn.dataset.titleTip, 'What the next note is about: Page');
   assert.equal(S.aimMenu.style.display, 'none', 'and the alternatives cost nothing until asked for');
 
-  S.aimBtn.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.aimBtn);
   assert.equal(S.aimMenu.style.display, 'block');
 
   // Arming an aim renames the button and lights it, so a mode is never a state
   // you have to remember being in.
-  S.modeChips.region.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.modeChips.region);
   assert.match(S.aimGlyph.className, /\bph-frame-corners\b/);
   assert.equal(S.aimBtn.dataset.titleTip, 'What the next note is about: Region');
   assert.equal(S.aimBtn.style.backgroundColor, 'rgb(250, 204, 21)');
@@ -1982,11 +1897,10 @@ test('an unaimed note is a page note, and the menu names the aim in force', asyn
 
   // AND PAGE IS THE WAY OUT. Backing out of a mode used to mean knowing to tap
   // the lit chip again, an exit with nothing on screen naming it.
-  S.pageChip.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.pageChip);
   assert.equal(S.mode, null, 'the mode is off');
   assert.match(S.aimGlyph.className, /\bph-file\b/);
   A.clear();
-  A.disable();
 });
 
 test('the card spends its whitespace evenly: an empty list is not a band', () => {
@@ -2002,14 +1916,13 @@ test('the card spends its whitespace evenly: an empty list is not a band', () =>
   A.notePage({ listen: false });
   assert.equal(S.listEl.style.paddingBottom, '0px', 'nothing filed, so no band');
 
-  A.add({ target: { type: 'page' }, note: 'one' });
+  A.add({ type: 'page' }, 'one');
   assert.equal(S.listEl.style.paddingBottom, '8px', 'and it returns with the first note');
 
   // The aim button is the header's third control and matches the two beside
   // it: a control half the height of its neighbours reads as a label that
   // happens to be tappable.
   assert.match(S.aimBtn.getAttribute('style'), /min-height:\s*30px/, 'and the aim button matches the title and the eye');
-  A.disable();
 });
 
 test('the cursor pad moves the caret and not the text', () => {
@@ -2018,13 +1931,9 @@ test('the cursor pad moves the caret and not the text', () => {
   // the one gesture for "put it between these two" hid its target and had a
   // homonym. The pad is a relative pointer, so the finger is elsewhere.
   //
-  // The DRAG is a real-browser fact (it maps a virtual point to an offset
-  // through caret-from-point, which jsdom does not implement), and is measured
-  // in node/render/scenarios/annotate-cursor-pad.mjs. What is asserted here
-  // is the wiring around it, including that a drag with no layout to read
-  // leaves the buffer exactly as it was rather than guessing.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
+  // How far a drag carries the point needs a layout, and is measured in
+  // node/render/scenarios/annotate-cursor-pad.mjs. Here the point is answered
+  // by a stub, and by nothing, which must leave the caret where it was.
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
   S.dict.text = 'the quick brown fox';
@@ -2038,8 +1947,18 @@ test('the cursor pad moves the caret and not the text', () => {
 
   const at = (type, x, y) => S.compPad.dispatchEvent(
     new window.MouseEvent(type, { clientX: x, clientY: y, bubbles: true }));
-  assert.doesNotThrow(() => { at('pointerdown', 50, 50); at('pointermove', 20, 50); at('pointerup', 20, 50); });
-  assert.deepEqual(S.dict.range, { start: 4, end: 4 }, 'no layout to read, so nothing moved');
+  const drag = () => { at('pointerdown', 50, 50); at('pointermove', 20, 50); at('pointerup', 20, 50); };
+  // A listener that throws reaches the window, not the one who dispatched.
+  const threw = [], note = (e) => { threw.push(e.message); };
+  window.addEventListener('error', note);
+  try {
+    drag();
+    assert.deepEqual(S.dict.range, { start: 4, end: 4 }, 'no layout to read, so nothing moved');
+    doc.caretRangeFromPoint = () => ({ startContainer: S.compBody.firstChild, startOffset: 2 });
+    drag();
+    assert.deepEqual(S.dict.range, { start: 2, end: 2 }, 'the caret goes to what is under the point');
+  } finally { window.removeEventListener('error', note); delete doc.caretRangeFromPoint; }
+  assert.deepEqual(threw, []);
   assert.equal(S.dict.text, 'the quick brown fox', 'and the buffer is never what the pad touches');
 
   // The keyboard brings its own caret, so the pad goes in edit mode, with the
@@ -2048,9 +1967,8 @@ test('the cursor pad moves the caret and not the text', () => {
   // whole row leaves nothing beside it for a border to jog against.
   openKeyboard(S);
   assert.equal(S.compPad.style.display, 'none');
-  S.compTa.dispatchEvent(new window.Event('blur', { bubbles: true }));
+  S.compTa.dispatchEvent(new window.Event('blur'));
   assert.equal(S.compPad.style.display, 'flex', 'and comes back with the read surface');
-  A.disable();
 });
 
 test('a pad drag makes the selection pins transparent to the caret lookup', () => {
@@ -2061,8 +1979,6 @@ test('a pad drag makes the selection pins transparent to the caret lookup', () =
   // reported a 32px dead band at each pin, and a slow drag stepped the edge
   // 13, 15, 17. The rule is CSS keyed on an attribute, because the painter
   // rebuilds every pin on every repaint and a repaint happens on every move.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
   S.dict.text = 'the quick brown fox';
@@ -2080,7 +1996,6 @@ test('a pad drag makes the selection pins transparent to the caret lookup', () =
   assert.equal(S.compStack.hasAttribute('data-annotate-pad'), true, 'set for the length of the drag');
   at('pointerup', 50, 50);
   assert.equal(S.compStack.hasAttribute('data-annotate-pad'), false, 'and a tap arms a pin again');
-  A.disable();
 });
 
 test('the card refuses the platform’s selection, and the textarea takes it back', () => {
@@ -2104,7 +2019,6 @@ test('the card refuses the platform’s selection, and the textarea takes it bac
     assert.match(style(node), /touch-action:\s*pan-y/, name + ' scrolls');
     assert.match(style(node), /overscroll-behavior:\s*contain/, name + ' keeps its overscroll');
   }
-  A.disable();
 });
 
 test('a note row carries four keys over it, and Edit reopens it in the composer', async () => {
@@ -2113,8 +2027,6 @@ test('a note row carries four keys over it, and Edit reopens it in the composer'
   // row, so the note keeps its full width and only the caption's first line
   // gives ground. Expand joined them when it left the header, where its
   // position said "the panel" and its behaviour had always been one note.
-  window.SpeechRecognition = FakeSR;
-  loadKit('dictate.js', { window });
   A.enable({ doc, subject: { title: 'x', url: '' } });
   A.clear();
   const S = A._state;
@@ -2138,7 +2050,7 @@ test('a note row carries four keys over it, and Edit reopens it in the composer'
 
   // Edit stages the SAME note: same target, its text loaded, nothing recording,
   // and saving updates rather than adding a second one.
-  keys[0].dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(keys[0]);
   assert.equal(S.draft.editId, it.id);
   assert.equal(S.draft.target, it.target, 'an edit never re-aims the anchor');
   assert.equal(S.dict.text, 'the ref bar wraps', 'the note is loaded to be revised, not retyped');
@@ -2146,7 +2058,7 @@ test('a note row carries four keys over it, and Edit reopens it in the composer'
   assert.match(S.compCap.textContent, /^Editing: /);
 
   S.dict.text = 'the ref bar wraps under 380px';
-  S.compSave.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.compSave);
   assert.equal(A.items.length, 1, 'one note, revised');
   assert.equal(A.items[0].id, it.id);
   assert.equal(A.items[0].note, 'the ref bar wraps under 380px');
@@ -2162,15 +2074,13 @@ test('a note row carries four keys over it, and Edit reopens it in the composer'
     configurable: true, value: { clipboard: { writeText: async (t) => { copied = t; } } },
   });
   const rowNow = S.listEl.firstChild;
-  [...rowNow.querySelectorAll('button')][2].dispatchEvent(new window.Event('click', { bubbles: true }));
+  click([...rowNow.querySelectorAll('button')][2]);
   await new Promise(r => setTimeout(r, 0));
   assert.equal(copied, 'the ref bar wraps under 380px');
 
   // And remove is one tap, on the row rather than through a menu.
-  [...S.listEl.firstChild.querySelectorAll('button')][3]
-    .dispatchEvent(new window.Event('click', { bubbles: true }));
+  click([...S.listEl.firstChild.querySelectorAll('button')][3]);
   assert.equal(A.items.length, 0);
-  A.disable();
 });
 
 test('a drag surface cancels the touch itself, not just its touch-action', () => {
@@ -2207,7 +2117,6 @@ test('a drag surface cancels the touch itself, not just its touch-action', () =>
   assert.equal(touch(header, 'touchstart'), true, 'the bare header cancels');
   assert.equal(touch(S.pageChip, 'touchstart'), false,
     'and a chip inside it does not, or a tap on it would never become a click');
-  A.disable();
 });
 
 test('element mode stages from a tap, with no mouse having moved first', () => {
@@ -2253,141 +2162,117 @@ test('element mode stages from a tap, with no mouse having moved first', () => {
   const btn = offer();
   assert.ok(btn, 'a tap stages the element under it and offers the note');
 
-  btn.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(btn);
   assert.equal(A._state.mode, null, 'taking the offer ends the mode');
   assert.equal(A._state.draft.target.type, 'element');
   assert.equal(A._state.draft.target.selector, '#p1');
-  A.disable();
 });
 
-test('the card recognizes a selection and offers it, and the offer outlives the tap', async () => {
+test('the card recognizes a selection and offers it, and the offer outlives the tap', async (t) => {
   // The only way to note selected text was a chip floating beside it, which on
   // a phone is where the platform puts its own callout: covered, or gone with
   // the selection the next tap collapsed. The card says what it has instead.
-  const rect = { width: 40, height: 12, left: 10, right: 50, top: 20, bottom: 32 };
-  const prev = window.Range.prototype.getBoundingClientRect;
-  window.Range.prototype.getBoundingClientRect = () => rect;   // jsdom has no layout
-  try {
-    A.enable({ doc, subject: { title: 'x', url: '' } });
-    A.clear();
-    const S = A._state;
-    assert.equal(S.selBar.style.display, 'none', 'nothing selected, nothing offered');
+  rangesDrawn(t);
+  A.enable({ doc, subject: { title: 'x', url: '' } });
+  A.clear();
+  const S = A._state;
+  assert.equal(S.selBar.style.display, 'none', 'nothing selected, nothing offered');
 
-    const p1 = doc.getElementById('p1').firstChild;
-    const r = doc.createRange();
-    r.setStart(p1, 4);
-    r.setEnd(p1, 19);                       // "quick brown fox"
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(r);
-    doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
-    await new Promise((done) => setTimeout(done, 40));   // the handler settles on a timer
+  const p1 = doc.getElementById('p1').firstChild;
+  const r = doc.createRange();
+  r.setStart(p1, 4);
+  r.setEnd(p1, 19);                       // "quick brown fox"
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+  await release();
 
-    assert.equal(S.selBar.style.display, 'flex', 'the card shows what it recognized');
-    assert.match(S.selQuote.textContent, /quick brown fox/, 'and quotes it back');
-    assert.equal(A.staged.type, 'text');
+  assert.equal(S.selBar.style.display, 'flex', 'the card shows what it recognized');
+  assert.match(S.selQuote.textContent, /quick brown fox/, 'and quotes it back');
+  assert.equal(A.staged.type, 'text');
 
-    // AND THE OTHER HALF OF THE STAGE CARRIES THE SAME WAY OUT. The floating
-    // chip beside the text is built from the same offer pair the two aims use,
-    // so its ✕ drops the passage, the bar and the chip together. Before
-    // 2026-08-31 the chip had no ✕ at all: it vanished on its own when the
-    // browser dropped the highlight while the bar kept the stage, which is one
-    // stage answering a tap two ways.
-    const chip = doc.querySelector('[data-annotate-offer]');
-    assert.ok(chip, 'the floating chip is an offer pair');
-    assert.deepEqual([...chip.querySelectorAll('button')].map(b => b.textContent),
-      ['+ note', '✕'], 'take it, or let it go');
+  // AND THE OTHER HALF OF THE STAGE CARRIES THE SAME WAY OUT. The floating
+  // chip beside the text is built from the same offer pair the two aims use,
+  // so its ✕ drops the passage, the bar and the chip together. Before
+  // 2026-08-31 the chip had no ✕ at all: it vanished on its own when the
+  // browser dropped the highlight while the bar kept the stage, which is one
+  // stage answering a tap two ways.
+  const chip = doc.querySelector('[data-annotate-offer]');
+  assert.ok(chip, 'the floating chip is an offer pair');
+  assert.deepEqual([...chip.querySelectorAll('button')].map(b => b.textContent),
+    ['+ note', '✕'], 'take it, or let it go');
 
-    // A SECOND POINTERUP OVER THE SAME LIVE SELECTION LEAVES THE CHIP ALONE.
-    // It used to tear it down and build an identical one, which is what made
-    // the tap meant to dismiss the chip rebuild it instead: iOS collapses a
-    // selection as the tap's default action, after this handler has already
-    // run, so the handler sees the passage still selected and re-offers it.
-    doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
-    await new Promise((done) => setTimeout(done, 40));
-    assert.equal(doc.querySelector('[data-annotate-offer]'), chip,
-      'the same passage must keep the same chip, not get a twin');
+  // A SECOND POINTERUP OVER THE SAME LIVE SELECTION LEAVES THE CHIP ALONE.
+  // It used to tear it down and build an identical one, which is what made
+  // the tap meant to dismiss the chip rebuild it instead: iOS collapses a
+  // selection as the tap's default action, after this handler has already
+  // run, so the handler sees the passage still selected and re-offers it.
+  await release();
+  assert.equal(doc.querySelector('[data-annotate-offer]'), chip,
+    'the same passage must keep the same chip, not get a twin');
 
-    // The tap that reaches the card is the tap most likely to have collapsed
-    // the selection, so the stage has to survive it.
-    sel.removeAllRanges();
-    doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
-    await new Promise((done) => setTimeout(done, 40));
-    assert.equal(S.selBar.style.display, 'flex', 'a collapsed selection leaves the offer standing');
+  // The tap that reaches the card is the tap most likely to have collapsed
+  // the selection, so the stage has to survive it.
+  sel.removeAllRanges();
+  await release();
+  assert.equal(S.selBar.style.display, 'flex', 'a collapsed selection leaves the offer standing');
 
-    // BUT THE CHIP GOES WITH THE SELECTION, and it does not need a pointerup to
-    // notice. A chip pointing at text that is no longer selected still refuses
-    // pointerdown, which is how it came to swallow the next tap.
-    assert.equal(doc.querySelector('[data-annotate-offer]'), null,
-      'the chip belongs to the selection, not to the stage');
+  // BUT THE CHIP GOES WITH THE SELECTION, and it does not need a pointerup to
+  // notice. A chip pointing at text that is no longer selected still refuses
+  // pointerdown, which is how it came to swallow the next tap.
+  assert.equal(doc.querySelector('[data-annotate-offer]'), null,
+    'the chip belongs to the selection, not to the stage');
 
-    const again = doc.getElementById('p1').firstChild;
-    const r2 = doc.createRange();
-    r2.setStart(again, 4); r2.setEnd(again, 19);
-    sel.removeAllRanges(); sel.addRange(r2);
-    doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
-    await new Promise((done) => setTimeout(done, 40));
-    const fresh = doc.querySelector('[data-annotate-offer]');
-    assert.ok(fresh, 'a fresh selection offers again');
+  const again = doc.getElementById('p1').firstChild;
+  const r2 = doc.createRange();
+  r2.setStart(again, 4); r2.setEnd(again, 19);
+  sel.removeAllRanges(); sel.addRange(r2);
+  await release();
+  const fresh = doc.querySelector('[data-annotate-offer]');
+  assert.ok(fresh, 'a fresh selection offers again');
 
-    // ACROSS A BLOCK BOUNDARY, which is where the first version of this guard
-    // failed: it compared the staged quote against `String(sel)`, and in a
-    // BROWSER those are not the same string, since a selection's text carries
-    // block breaks and `exact` is cut from the annotator's text index, which
-    // does not. So the guard agreed inside one paragraph and disagreed the
-    // moment a selection crossed one.
-    //
-    // AND THIS ASSERTION CANNOT SEE THAT. jsdom's Selection.toString
-    // concatenates text nodes with no block breaks at all ("First para
-    // here.HeadSecond"), so both strings agree here and the broken guard passes
-    // this test: checked by running it against the old comparison, which failed
-    // nothing. The behavioral gate is the browser scenario
-    // (node/render/scenarios/annotate-drop-stage.mjs); what holds it HERE is
-    // the structural check below, that the comparison never goes through
-    // `String(sel)` again. Kept anyway, since it holds the same-passage rule
-    // for the single-block case that jsdom can answer for.
-    const wide = doc.createRange();
-    wide.setStart(doc.getElementById('p1').firstChild, 4);
-    wide.setEnd(doc.getElementById('p2').firstChild, 20);
-    sel.removeAllRanges(); sel.addRange(wide);
-    doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
-    await new Promise((done) => setTimeout(done, 40));
-    const spanning = doc.querySelector('[data-annotate-offer]');
-    assert.ok(spanning, 'a selection across blocks is offered');
-    assert.notEqual(spanning, fresh, 'and it is a different passage, so a new chip');
-    doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
-    await new Promise((done) => setTimeout(done, 40));
-    assert.equal(doc.querySelector('[data-annotate-offer]'), spanning,
-      'a repeat pointerup over the same multi-block selection keeps its chip');
+  // ACROSS A BLOCK BOUNDARY, which is where the first version of this guard
+  // failed: it compared the staged quote against `String(sel)`, and in a
+  // BROWSER those are not the same string, since a selection's text carries
+  // block breaks and `exact` is cut from the annotator's text index, which
+  // does not. So the guard agreed inside one paragraph and disagreed the
+  // moment a selection crossed one.
+  //
+  // jsdom's selection has no such breaks; the staged-passage case below
+  // gives it some.
+  const wide = doc.createRange();
+  wide.setStart(doc.getElementById('p1').firstChild, 4);
+  wide.setEnd(doc.getElementById('p2').firstChild, 20);
+  sel.removeAllRanges(); sel.addRange(wide);
+  await release();
+  const spanning = doc.querySelector('[data-annotate-offer]');
+  assert.ok(spanning, 'a selection across blocks is offered');
+  assert.notEqual(spanning, fresh, 'and it is a different passage, so a new chip');
+  await release();
+  assert.equal(doc.querySelector('[data-annotate-offer]'), spanning,
+    'a repeat pointerup over the same multi-block selection keeps its chip');
 
-    sel.removeAllRanges(); sel.addRange(r2);
-    doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
-    await new Promise((done) => setTimeout(done, 40));
-    sel.removeAllRanges();
-    doc.dispatchEvent(new window.Event('selectionchange', { bubbles: true }));
-    assert.equal(doc.querySelector('[data-annotate-offer]'), null,
-      'selectionchange alone clears it, with no pointer event behind it');
+  sel.removeAllRanges(); sel.addRange(r2);
+  await release();
+  sel.removeAllRanges();
+  doc.dispatchEvent(new window.Event('selectionchange', { bubbles: true }));
+  assert.equal(doc.querySelector('[data-annotate-offer]'), null,
+    'selectionchange alone clears it, with no pointer event behind it');
 
-    const go = [...S.selBar.querySelectorAll('button')].find(b => b.textContent === '+ note');
-    go.dispatchEvent(new window.Event('click', { bubbles: true }));
-    assert.equal(S.draft.target.type, 'text');
-    assert.equal(S.draft.target.quote.exact, 'quick brown fox');
-    assert.equal(S.selBar.style.display, 'none', 'and the offer is spent, not repeated');
-    assert.equal(A.staged, null);
-    A.disable();
-  } finally {
-    window.Range.prototype.getBoundingClientRect = prev;
-  }
+  const go = [...S.selBar.querySelectorAll('button')].find(b => b.textContent === '+ note');
+  click(go);
+  assert.equal(S.draft.target.type, 'text');
+  assert.equal(S.draft.target.quote.exact, 'quick brown fox');
+  assert.equal(S.selBar.style.display, 'none', 'and the offer is spent, not repeated');
+  assert.equal(A.staged, null);
 });
 
-test('selecting the whole document is not offered, and takes the last chip away', async () => {
-  const prev = window.Range.prototype.getBoundingClientRect;
-  window.Range.prototype.getBoundingClientRect = () => ({ width: 40, height: 12, left: 10, right: 50, top: 20, bottom: 32 });
+test('selecting the whole document is not offered, and takes the last chip away', async (t) => {
+  rangesDrawn(t);
   const chip = async (range) => {
     const sel = window.getSelection();
     sel.removeAllRanges(); sel.addRange(range);
-    doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
-    await new Promise((done) => setTimeout(done, 40));
+    await release();
     return doc.querySelector('[data-annotate-offer]');
   };
   try {
@@ -2401,7 +2286,6 @@ test('selecting the whole document is not offered, and takes the last chip away'
   } finally {
     window.getSelection().removeAllRanges();
     A.disable();
-    window.Range.prototype.getBoundingClientRect = prev;
   }
 });
 
@@ -2426,12 +2310,11 @@ test('the set has a second reading: on the page, where a screenshot can hold it'
   assert.match(painted(), /about the page/, 'and one pinned to nothing gets the corner');
 
   // The header is the way back, which is why the card is not what folds away.
-  S.placeBtn.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.placeBtn);
   assert.equal(A.inPlace, false);
   assert.equal(S.listEl.style.display, 'flex');
   assert.equal(painted(), '', 'and the page is clean again');
   A.clear();
-  A.disable();
 });
 
 test('the card grows upward whatever it is anchored by', () => {
@@ -2464,7 +2347,6 @@ test('the card grows upward whatever it is anchored by', () => {
   assert.equal(S.readBar.style.display, 'none');
   A.showInPlace(false);
   A.clear();
-  A.disable();
 });
 
 test('three readings of one set, and a serialization is shown rather than described', () => {
@@ -2476,7 +2358,7 @@ test('three readings of one set, and a serialization is shown rather than descri
   A.add({ type: 'page' }, 'about the page');
   const S = A._state;
 
-  S.readChips.md.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.readChips.md);
   assert.equal(A.reading, 'md');
   assert.equal(S.listEl.style.display, 'none', 'the list gives up the strip of card it shares');
   assert.equal(S.serial.style.display, 'flex');
@@ -2484,7 +2366,7 @@ test('three readings of one set, and a serialization is shown rather than descri
   assert.equal(S.readChips.md.style.backgroundColor, 'rgb(250, 204, 21)', 'lit, the way a live mode chip is');
   assert.equal(S.readChips.md._icon.className, 'ph ph-markdown-logo', 'and the cell is a glyph, not the word');
 
-  S.readChips.json.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.readChips.json);
   // Everything but `at`, which is stamped at the moment of serializing and so
   // differs by a millisecond between the pane's copy and this one.
   const shape = (o) => { const { at, ...rest } = o; return rest; };
@@ -2495,11 +2377,10 @@ test('three readings of one set, and a serialization is shown rather than descri
   A.add({ type: 'page' }, 'a third');
   assert.match(S.serialPre.textContent, /a third/);
 
-  S.readChips.notes.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.readChips.notes);
   assert.equal(S.listEl.style.display, 'flex');
   assert.equal(S.serial.style.display, 'none');
   A.clear();
-  A.disable();
 });
 
 test('a serialization is of the whole set, whatever row is selected', () => {
@@ -2533,7 +2414,6 @@ test('a serialization is of the whole set, whatever row is selected', () => {
     assert.equal(A[gone], undefined, gone + ' went with it');
   }
   A.clear();
-  A.disable();
 });
 
 test('a note row\'s copy key reports too, and on itself', async () => {
@@ -2556,7 +2436,7 @@ test('a note row\'s copy key reports too, and on itself', async () => {
   const keyOf = (row) => [...row.querySelectorAll('button')][2];
   const first = keyOf(S.listEl.children[0]);
   assert.equal(first._icon.className, 'ph ph-copy');
-  first.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(first);
   await new Promise(r => setTimeout(r, 0));
   assert.equal(copied, 'the words on this note', 'the row copies its own words');
   assert.equal(first._icon.className, 'ph ph-check', 'and says so on the key that was tapped');
@@ -2567,7 +2447,7 @@ test('a note row\'s copy key reports too, and on itself', async () => {
   // An empty note is a failure to report, not a silence: nothing reaches the
   // clipboard, and unmarked the reader pastes whatever they copied last.
   const second = keyOf(S.listEl.children[1]);
-  second.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(second);
   await new Promise(r => setTimeout(r, 0));
   assert.equal(second._icon.className, 'ph ph-warning');
   assert.equal(copied, 'the words on this note', 'and nothing was written');
@@ -2575,7 +2455,6 @@ test('a note row\'s copy key reports too, and on itself', async () => {
   // Two keys mid-flash at once, which one shared timer could not have done.
   assert.equal(first._icon.className, 'ph ph-check', 'the first is still reporting');
   A.clear();
-  A.disable();
 });
 
 test('the copy key reports on itself, since the card has no status line', async () => {
@@ -2597,7 +2476,7 @@ test('the copy key reports on itself, since the card has no status line', async 
   });
 
   assert.equal(S.serialCopy._icon.className, 'ph ph-copy', 'at rest it offers the errand');
-  S.serialCopy.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.serialCopy);
   await new Promise(r => setTimeout(r, 0));
   assert.equal(copied, A.toMarkdown(), 'and it hands over the whole set');
   assert.equal(S.serialCopy._icon.className, 'ph ph-check', 'then says so');
@@ -2608,7 +2487,7 @@ test('the copy key reports on itself, since the card has no status line', async 
     configurable: true,
     value: { clipboard: { writeText: async () => { throw new Error('denied'); } } },
   });
-  S.serialCopy.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.serialCopy);
   await new Promise(r => setTimeout(r, 0));
   assert.equal(S.serialCopy._icon.className, 'ph ph-warning', 'the other answer, not silence');
 
@@ -2617,7 +2496,6 @@ test('the copy key reports on itself, since the card has no status line', async 
   assert.equal(S.serialCopy.style.border, '0px');
   assert.equal(S.serialCopy.style.backgroundColor, 'transparent');
   A.clear();
-  A.disable();
 });
 
 // ── One key shape for the whole header row ──────────────────────────────────
@@ -2658,7 +2536,6 @@ test('every key in the header row wears one shape, and states on with a fill', (
   A.startRegion();
   assert.ok(lit(S.aimBtn), 'and it lights on an armed aim, by the same pair');
   A.clear();
-  A.disable();
 });
 
 test('the set band goes when the notes go, and when the page takes them', () => {
@@ -2682,7 +2559,6 @@ test('the set band goes when the notes go, and when the page takes them', () => 
   A.clear();
   assert.equal(S.setActs.style.display, 'none', 'an empty set has no actions to offer');
   assert.equal(S.readBar.style.display, 'flex', 'but the readings stay, which is how they are ever found');
-  A.disable();
 });
 
 test('an empty set says where notes come from, rather than showing an empty one', () => {
@@ -2714,7 +2590,6 @@ test('an empty set says where notes come from, rather than showing an empty one'
   assert.match(S.serialPre.textContent, /the first one/);
   A.clear();
   assert.equal(S.empty.style.display, 'flex', 'and removing the last note brings it back');
-  A.disable();
 });
 
 test('the three readings are one window, and what does not fit scrolls inside it', () => {
@@ -2758,7 +2633,6 @@ test('the three readings are one window, and what does not fit scrolls inside it
   A.clear();
   assert.equal(S.panel.style.height, full, 'nothing filed, and the card is the same window');
   assert.equal(S.empty.style.display, 'flex');
-  A.disable();
 });
 
 test('copy rides the header beside the readings, so it needs no word at all', () => {
@@ -2794,7 +2668,6 @@ test('copy rides the header beside the readings, so it needs no word at all', ()
   assert.deepEqual(acts, ['Save jot', 'Save notes', 'Clear']);
   assert.ok(!acts.some(t => /markdown|JSON/i.test(t)), 'no format is named twice over');
   A.clear();
-  A.disable();
 });
 
 test('a note being edited is not also a row underneath it', () => {
@@ -2816,36 +2689,44 @@ test('a note being edited is not also a row underneath it', () => {
   assert.equal(S.countEl.textContent, '2', 'but the count does not move: nothing was deleted');
 
   // Saving brings it back, carrying the new words.
-  S.compSave.dispatchEvent(new window.Event('click', { bubbles: true }));
+  click(S.compSave);
   assert.equal(rows(), 2);
   assert.equal(A.items.find(i => i.id === two.id).note, 'second', 'unchanged text survives the round trip');
 
-  // And so does leaving the edit any other way: every exit runs through
-  // cancelDraft, which is why the row is put back there rather than at each
-  // call site.
+  // A new aim keeps the edit open, so the row stays away until it is saved.
   A.editNote(one.id);
   assert.equal(rows(), 1);
   A.notePage({ listen: false });
-  assert.equal(rows(), 2, 'aiming a fresh draft ends the edit, and the row returns with it');
+  assert.equal(rows(), 1, 're-aimed, it is still the draft and not also a row');
+  click(S.compSave);
+  assert.equal(rows(), 2);
 
   A.clear();
-  A.disable();
 });
 
-// The comparison the case above cannot reach. Both sides have to come from
-// targetForRange, so the strings are cut the same way; comparing a staged quote
-// against the live selection's own text is the bug, not a style choice.
-test('the staged-passage guard never compares against the raw selection string', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib/kits/annotate.js'), 'utf8');
-  // The CODE, not the paragraph above it: that paragraph names the wrong
-  // comparison in order to warn about it, and matching prose would fail on the
-  // warning rather than on the bug.
-  const guard = src.match(/\n {6}const was = S\.sel[\s\S]*?hideSelBtn\(\);/);
-  assert.ok(guard, 'the idempotence guard is gone from onSelectionEnd');
-  assert.doesNotMatch(guard[0], /String\(sel\)|sel\.toString\(\)/,
-    'a selection\'s own text carries block breaks that quote.exact does not');
-  assert.match(guard[0], /target\.quote\.exact/,
-    'compare through targetForRange on both sides');
+// A browser's selection spells the breaks between blocks and a quote does not,
+// so a chip kept by comparing the two strings is rebuilt at every pointerup
+// over two paragraphs. jsdom's selection has no breaks, so it is given some.
+test('the staged-passage guard never compares against the raw selection string', async (t) => {
+  rangesDrawn(t);
+  const sel = window.getSelection();
+  try {
+    A.enable({ doc, subject: { title: 'x', url: '' } });
+    const wide = doc.createRange();
+    wide.setStart(doc.getElementById('p1').firstChild, 4);
+    wide.setEnd(doc.getElementById('p2').firstChild, 20);
+    sel.removeAllRanges(); sel.addRange(wide);
+    sel.toString = () => 'quick brown fox\n\nSection two\n\nA repeated phrase';
+    const chip = () => doc.querySelector('[data-annotate-offer]');
+    await release();
+    const first = chip();
+    assert.ok(first);
+    await release();
+    assert.equal(chip(), first, 'the same passage keeps its chip');
+  } finally {
+    delete sel.toString;
+    sel.removeAllRanges();
+  }
 });
 
 // ── Out of the card: the handoff to pages/dictate.html ─────────────────────
@@ -2872,7 +2753,6 @@ test('the handoff leads with where, then the words', () => {
   assert.match(out, /#li1|li:nth|li\b/, 'the aim resolves to something addressable');
   assert.ok(out.trimEnd().endsWith('this heading is doing two jobs'),
     'the words are last, so a reader edits the top and speaks at the bottom');
-  A.disable();
 });
 
 test('with nothing aimed the handoff is still the words plus the page', () => {
@@ -2885,9 +2765,8 @@ test('with nothing aimed the handoff is still the words plus the page', () => {
   S.items = []; S.selId = null; S.draft = null;
 
   const out = A.handoffText();
-  assert.match(out, /just a thought/);
+  assert.match(out, /^On https?:\/\/[^]*just a thought$/);
   assert.equal(out.includes('undefined'), false, 'an unresolved aim costs the line, not the handoff');
-  A.disable();
 });
 
 test('an empty draft assembles to nothing worth carrying, and the button refuses it', async () => {
@@ -2910,7 +2789,6 @@ test('an empty draft assembles to nothing worth carrying, and the button refuses
     await A.goDictate(btn);
     assert.equal(puts.length, 1, 'words are');
   } finally { window.dictateHandoff = kept; }
-  A.disable();
 });
 
 // ── Docked in a host ────────────────────────────────────────────────────────
@@ -3047,7 +2925,7 @@ test('a text draft keeps its passage painted, since opening it clears the select
     assert.deepEqual(painted('annotate-notes-draft'), ['quick brown fox'], 'and the draft paints the passage in its place');
 
     S.dict.text = 'a note on the fox';
-    S.compSave.dispatchEvent(new window.Event('click', { bubbles: true }));
+    click(S.compSave);
     assert.equal(sets.has('annotate-notes-draft'), false, 'saved, the draft mark goes: removed, not emptied');
     assert.deepEqual([...painted('annotate-notes'), ...painted('annotate-notes-active')], ['quick brown fox'],
       'and the note\'s own highlight takes over');

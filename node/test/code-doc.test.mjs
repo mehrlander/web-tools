@@ -190,3 +190,9 @@ test('no path, no reference', () => {
   const r = rangeIn(box, 0, 5);
   assert.equal(window.codeDoc.sourceRef(r), '');
 });
+
+test('a file with Windows line ends is counted by the lines the pane shows', () => {
+  const box = mount();
+  window.codeDoc.declare(box, { source: SRC.replace(/\n/g, '\r\n'), addr: { repo: 'a/b', ref: 'main', path: 'c.js' } });
+  assert.equal(window.codeDoc.sourceRef(rangeIn(box, SRC.indexOf('  return a'))), 'c.js:4');
+});

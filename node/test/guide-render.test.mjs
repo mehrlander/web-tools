@@ -60,28 +60,18 @@ test('the body carries a link color, from the theme variable rather than a utili
 // at 390px, a SNAGS.md table 398px wide inside a 358px pane, the pane scrolling
 // sideways and eating the horizontal gesture meant for the strip around it.
 test('a table scrolls itself at every depth, and defers where md-doc wrapped it', () => {
-  const d = new JSDOM('<!doctype html><html><body>' +
+  const d = new JSDOM('<!doctype html><html><head><style>' + G.CSS + '</style></head><body>' +
     '<div class="guide-body">' +
     '  <table id="top"></table>' +
     '  <div><table id="nested"></table></div>' +
     '  <div data-md-scroll><table id="wrapped"></table></div>' +
     '</div></body></html>');
-  const $ = (id) => d.window.document.getElementById(id);
+  const drawn = (id) => { const s = d.window.getComputedStyle(d.window.document.getElementById(id)); return [s.display, s.overflowX]; };
   // The default: every table in the body is its own horizontal scroller.
-  for (const id of ['top', 'nested', 'wrapped'])
-    assert.ok($(id).matches('.guide-body table'), id + ' is reached by the default rule');
+  for (const id of ['top', 'nested']) assert.deepEqual(drawn(id), ['block', 'auto'], id);
   // The exception: one md-doc already wrapped keeps width:100% and stays a
   // table, so a narrow one still stretches. One owner per table.
-  assert.ok($('wrapped').matches('.guide-body [data-md-scroll]>table'), 'the wrapped one opts out');
-  for (const id of ['top', 'nested'])
-    assert.ok(!$(id).matches('.guide-body [data-md-scroll]>table'), id + ' does not');
-  // And the shape that failed is gone as a RULE, not merely supplemented. The
-  // regex is anchored to a line start because the comment above the rule quotes
-  // the retired selector on purpose, and a bare search finds that instead.
-  assert.ok(!/^\.guide-body :not\(\[data-md-scroll\]\)>table/m.test(G.CSS),
-    'the parent-:not() form is retired, since it is the one that missed');
-  assert.match(G.CSS, /\.guide-body table\{[^}]*overflow-x:auto/,
-    'the default carries the scroller');
+  assert.deepEqual(drawn('wrapped'), ['table', 'visible'], 'the wrapped one opts out');
 });
 
 test('bodyClass names the shared base and the drawer modifier', () => {
@@ -159,6 +149,11 @@ test('the chip strip dedupes by file, so the caption convention does not triple 
   assert.equal((out.html.match(/data-render-addr/g) || []).length, 3);
 });
 
+test('the same path in two repositories is two files', () => {
+  const at = (repo) => `[x](https://github.com/me/${repo}/blob/main/README.md)`;
+  assert.deepEqual([...render(at('a') + ' ' + at('b'), {}).targets].map((t) => t.addr), ['me/a@main:README.md', 'me/b@main:README.md']);
+});
+
 test('preferRef only breaks ties; without one the first link seen holds', () => {
   const md = '[main](' + BLOB('main', 'pages/a.html') + '), '
            + '[new](' + BLOB('claude/x', 'pages/a.html') + ')';
@@ -169,9 +164,9 @@ test('preferRef only breaks ties; without one the first link seen holds', () => 
 
 test('an empty or unparseable body renders as nothing rather than throwing', () => {
   assert.deepEqual(render('', {}), { html: '', targets: [], byAddr: {} });
-  assert.deepEqual(G.render('x', { marked, DOMParser: null }), { html: '', targets: [], byAddr: {} });
+  assert.deepEqual(render('x', { DOMParser: null }), { html: '', targets: [], byAddr: {} });
   const boom = { parse: () => { throw new Error('nope'); } };
-  assert.deepEqual(G.render('x', { marked: boom, DOMParser: dom.window.DOMParser }),
+  assert.deepEqual(render('x', { marked: boom }),
     { html: '', targets: [], byAddr: {} });
 });
 
@@ -188,8 +183,9 @@ test('prose file paths are styled as guide-path code; links, code, and non-paths
   // The link's own label is untouched (an anchor is already styled by being one).
   assert.match(out.html, /<a[^>]*>new<\/a>/);
   assert.ok(!out.html.includes('guide-path">v2.1'), 'a version number is not a path');
-  // Text already inside <code> is not double-wrapped.
-  assert.ok(!/<code>[^<]*<code/.test(out.html));
+  // Text already inside <code>, <pre> or a link is not wrapped again.
+  const held = '<p><code>docs/inline.md</code> <a href="#x">lib/x.js</a></p><pre>lib/y.js</pre>';
+  assert.ok(!render('x', { marked: { parse: () => held } }).html.includes('guide-path'));
   // The stylesheet sizes a path chip relative to its context, not at the fixed
   // code size, so the most-scanned tokens are never the smallest text.
   assert.match(G.CSS, /code\.guide-path\{font-size:\.9em\}/);

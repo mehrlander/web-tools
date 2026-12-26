@@ -4,9 +4,9 @@
 
 Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
-**Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
+**Reach** (derived by `node/build/docs-reach.mjs`):
 3 arrive in every session's context, 19 are named by CLAUDE.md,
-37 by a skill, 43 by a page or component. The remaining 56 are
+37 by a skill, 43 by a page or component. The remaining 59 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -82,17 +82,18 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`account-skills.csv`](account-skills.csv) — what the claude.ai account should hold: each skill on or off, and the plugin folder its copy should match
 - [`upstream-skills.csv`](upstream-skills.csv) — the upstream registry: skills written elsewhere that the estate watches, studies, holds or copies, each with its pin and our copy
 - [`agents.csv`](agents.csv) — the agent roster: every agent the hub ships as a definition file or spawns as a reader inside a skill, with its model, tools and preloads
-- [`commit-rules.csv`](commit-rules.csv) — the commit hook's rules: what each one's sources, command and outputs are, and whether the repair on main runs it
+- [`commit-rules.csv`](commit-rules.csv) — the commit hook's rules: what each one's sources, command and outputs are, whether a commit writes them or only main does, and whether the repair on main runs it
 - [`writers.csv`](writers.csv) — every program that commits to an estate repository: what starts it, the machine it runs on, and where and how it sets
 - [`context-links.csv`](context-links.csv) — the directed delivery connections between Context sources and the conditions on each connection
 - [`idea-board.md`](idea-board.md) — the idea board form: one design-sprint Crazy 8s board, its addresses, fields and sketch rules
 - [`house-policies.md`](house-policies.md) — the house policies: one entry per policy, each a preference with its h: name and what backs it
 - [`css-baseline.csv`](css-baseline.csv) *(measured)* — the CSS baseline: the most unexempt hand-written CSS declarations each file may carry, a ratchet on the house rule against vanilla CSS
+- [`dropped-reads.csv`](dropped-reads.csv) *(measured, orphan)* — the failed reads each file may still drop: a count per file, held by a test, which converting a file lowers
 - [`hook-events.csv`](hook-events.csv) — every event Claude Code accepts a hook on, with the summary its /hooks menu gives
 - [`source-bundles.md`](source-bundles.md) *(orphan)* — the shared source-bundle convention: what a bundle is, its README frontmatter, the two tables and how a repository declares them
 - [`probes.md`](probes.md) *(orphan)* — what a probe is and how probes are filed: alone, or several in a folder with a probes.csv registry that python/probes.py checks
 - [`CONVERSATION.md`](CONVERSATION.md) — the conversation rules: the chat-handoff mechanics every reply uses
-- [`intents.csv`](intents.csv) — what you might want done, each as a path through the Set diagram from what starts it to where it lands
+- [`intents.csv`](intents.csv) — what you might want done, each as a path through the Writers tab from what starts it to where it lands
 - [`icon-families.csv`](icon-families.csv) — the icon families: each set of icons the estate has settled on, the file that declares its members, and the passage that discusses them
 - [`action-icons.csv`](action-icons.csv) — the action icons: one Phosphor glyph per action a control performs, the label words that name the action, and the glyphs it retires
 - [`fab-signals.csv`](fab-signals.csv) — what the FAB says: each tint, glyph and badge it shows, when it shows, what it means and what a tap does
@@ -103,6 +104,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`formats.csv`](formats.csv) — the JSON formats web-tools defines or renders: each one's contract, schema, id key, producer and envelope membership
 - [`apps.csv`](apps.csv) — the owner's apps the app switcher lists, one row per app: its name, its mark and the address of its home
 - [`floor-anatomy.csv`](floor-anatomy.csv) — the floor anatomy registry: each FAB floor panel tab's parts, the fields they show and each field's binding
+- [`tooltips.csv`](tooltips.csv) *(orphan)* — the tooltip table: every tooltip the app's code writes, its mechanism, its form, and its words or expression
 - [`doc-versions.csv`](doc-versions.csv) — the version number of each document sessions work under: one row per version
 - [`view-models.csv`](view-models.csv) *(orphan)* — the view models registry: each app view's declared data model, what one row is, what identifies it and the sources the rows are built from
 - [`document-kinds.csv`](document-kinds.csv) — the kinds of document: the zone each sits in and the sentence that defines it
@@ -196,3 +198,4 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`ui-concepts-ideas.json`](prototypes/ui-concepts-ideas.json) *(record, orphan)* — the idea board for a diagram of the UI concepts: eight ways to draw how Alpine components, kits, units, patterns, parts and slots relate, and the selection
 - [`agent-name-ideas.json`](prototypes/agent-name-ideas.json) *(record, orphan)* — the idea board for the names of the Opus and Fable generalist agents: ten candidates, with Bach and Scheherazade selected
 - [`new-badge-ideas.json`](prototypes/new-badge-ideas.json) *(record, orphan)* — the idea board for the New badge: eight placements for a mark on merged app material, and the chip on the element with a dot on its parents, selected with three grafts
+- [`types-tab-ideas.json`](prototypes/types-tab-ideas.json) *(record, orphan)* — the idea board for the Types tab: eight ways to show what kinds of documents the repositories hold, and a grid of types by repository selected with two grafts

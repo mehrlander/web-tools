@@ -183,6 +183,8 @@
       probeRun: '',
       probeBy: 'date',
       runBy: 'date',
+      // One icon per probe property, on the Group by strip, the rows and the card.
+      BADGE_ICONS: { date: 'ph-calendar-blank', asks: 'ph-question', grain: 'ph-ruler', how: 'ph-user-gear' },
       PROBE_BYS: [['date', 'date'], ['asks', 'asks'], ['grain', 'grain'], ['how', 'method']],
       RUN_BYS: [['date', 'date'], ['thread', 'thread'], ['kind', 'kind'], ['method', 'method']],
       SEG: {
@@ -239,7 +241,6 @@
       framed: window.self !== window.top,
 
       async init() {
-        document.getElementById('boot')?.remove();
         gh.load('kits/panel-tip.js').then(() => {
           if (!window.PanelTip || !this.$refs?.tip) return;
           this.tipClose = window.PanelTip.closeHTML(true);
@@ -265,6 +266,7 @@
             .sort((a, b) => (b.date + b.run).localeCompare(a.date + a.run));
         } catch (_) { this.runRows = []; }
         this.loading = false;
+        document.getElementById('boot')?.remove();
         // The list-with-a-detail kit. A page that cannot load it still shows a
         // list over a card; it only loses the swipe.
         this.swipers = {};
@@ -351,18 +353,18 @@
         set('run', this.pane === 'runs' ? this.runFocus : '');
         history.replaceState(null, '', url);
       },
-      chipHtml(text, attrs = '') {
-        return `<span class="${this.CHIP}${attrs ? ' cursor-pointer hover:bg-base-300' : ''}" ${attrs}>${esc(text)}</span>`;
+      chipHtml(text) {
+        return `<span class="${this.CHIP}">${esc(text)}</span>`;
       },
       groupHtml(name, n) {
         return `<div class="sticky top-0 z-[1] flex items-baseline gap-2 bg-base-100 px-3 py-1.5 border-b border-base-200 font-mono text-xs uppercase tracking-wide text-base-content/70" data-part="group">`
           + `<span>${esc(name)}</span><span class="tabular-nums">${n}</span></div>`;
       },
       probeRowHtml(p) {
-        const line = this.probeBadges(p).map(b => this.badgeText(b.dim, b.value)).join(' · ');
+        const line = this.probeBadges(p).map(b => `<span class="inline-flex items-center gap-1 whitespace-nowrap"><i class="ph ${this.BADGE_ICONS[b.dim]}" aria-hidden="true"></i>${esc(this.badgeText(b.dim, b.value))}</span>`).join('');
         return `<div data-probe="${esc(p.id)}" role="option" tabindex="-1" data-part="item" class="flex gap-2.5 px-3 py-2.5 cursor-pointer border-b border-base-200 aria-selected:bg-base-200">`
           + `<span class="min-w-0 grid gap-0.5"><span class="text-base leading-6 font-medium" data-part="title">${esc(p.title || p.question)}</span>`
-          + `<span class="text-sm text-base-content/70 truncate" data-part="meta">${esc(line)}</span></span></div>`;
+          + `<span class="flex flex-wrap gap-x-3 text-sm text-base-content/70" data-part="meta">${line}</span></span></div>`;
       },
       probeListHtml() {
         return this.probeGroups().map(g => this.groupHtml(g.date, g.items.length) + g.items.map(p => this.probeRowHtml(p)).join('')).join('');
@@ -374,8 +376,10 @@
         const p = this.probes.find(x => x.id === id);
         if (!p) return '';
         const run = this.runOf(p);
+        // A badge filters the list, so it is drawn as the page's filter chips are,
+        // lit while its filter is on. A run card's plain chips do nothing.
         const badges = this.probeBadges(p).map(b =>
-          this.chipHtml(this.badgeText(b.dim, b.value), `role="button" data-badge="${esc(b.dim)}:${esc(b.value)}"`)).join('');
+          `<button type="button" class="${this.FILTER.chip} ${this.badgeFilter[b.dim] === b.value ? this.FILTER.on : this.FILTER.off}" data-badge="${esc(b.dim)}:${esc(b.value)}"><i class="ph ${this.BADGE_ICONS[b.dim]}" aria-hidden="true"></i>${esc(this.badgeText(b.dim, b.value))}</button>`).join('');
         const facts = this.FACTS.filter(([key]) => p[key]).map(([key, icon, label]) =>
           `<div class="flex gap-3"><i class="ph ${icon} text-lg mt-1 shrink-0 text-base-content/60" aria-hidden="true"></i>`
           + `<div class="min-w-0"><div class="text-sm font-medium text-base-content/60">${label}</div>`
@@ -392,7 +396,7 @@
           `<span role="button" data-concept="${esc(c)}" class="font-mono text-xs text-base-content/70 rounded-md border border-base-300 px-1.5 py-0.5 cursor-pointer hover:bg-base-200">${esc(c)}</span>`).join('') + `</div>`;
         const arts = !p.artifacts.length ? '' : `<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-xs">` + p.artifacts.map(a =>
           `<a class="link link-hover text-base-content/70" href="${esc(this.artifactUrl(a))}">${esc(this.artifactName(a))}</a>`).join('')
-          + `<span class="text-base-content/60">${esc(p.id)}</span></div>`;
+          + `</div>`;
         return `<div class="grid gap-4"><p class="text-xl leading-8">${esc(p.question)}</p>`
           + `<p class="text-base leading-7 font-medium">${esc(p.verdict || '')}</p>`
           + (badges ? `<div class="flex flex-wrap gap-1.5">${badges}</div>` : '')
@@ -406,7 +410,7 @@
       },
       runRowHtml(r) {
         const n = this.probesIn(r);
-        const line = [r.kind, r.thread, r.date, n ? n + (n === 1 ? ' probe' : ' probes') : ''].filter(Boolean).join(' · ');
+        const line = [r.kind, r.thread, r.date, n ? window.plural(n, 'probe') : ''].filter(Boolean).join(' · ');
         return `<div data-run="${esc(r.name)}" role="option" tabindex="-1" data-part="item" class="flex gap-2.5 px-3 py-2.5 cursor-pointer border-b border-base-200 aria-selected:bg-base-200">`
           + `<i class="ph ${r.page ? 'ph-browser' : 'ph-file-text'} text-lg mt-0.5 shrink-0 text-base-content/60"></i>`
           + `<span class="min-w-0 grid gap-0.5"><span class="text-base leading-6 font-medium" data-part="title">${esc(r.title)}</span>`
@@ -475,7 +479,7 @@
           d.card.innerHTML = d.body(d.sel());
         } else if (!this.swipers[kind]) {
           this.swipers[kind] = kit.attach({
-            root: d.box, list: d.list, card: d.card, key: d.key, noun: d.noun,
+            root: d.box, list: d.list, detail: d.card, key: d.key, noun: d.noun,
             ids: d.ids, sel: d.sel, body: d.body, name: d.name,
             listMax: 'max-h-[36vh]', wide: 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
             empty: `<p class="p-4 text-base-content/70">${d.empty}</p>`,
@@ -1256,7 +1260,7 @@
 
 <!-- Sits outside the cloaked root and is removed by init(), so the page always
      says something: booting, or which step failed. -->
-<div id="boot" class="p-6 font-mono text-sm opacity-70">loading…</div>
+<div id="boot" class="fixed inset-0 grid place-content-center p-6 font-mono text-sm"><span class="loading loading-dots loading-md opacity-60"></span></div>
 
 <div x-data="textInstruments" x-cloak class="h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
 
@@ -1341,7 +1345,7 @@
       <div :class="FILTER.strip">
         <div class="shrink-0" :class="SEG.box">
           <template x-for="[key, label] in PROBE_BYS" :key="key">
-            <button type="button" :class="[SEG.item, probeBy === key ? SEG.on : SEG.off]" @click="probeBy = key" x-text="label"></button>
+            <button type="button" :class="[SEG.item, probeBy === key ? SEG.on : SEG.off]" @click="probeBy = key"><i class="ph mr-1" :class="BADGE_ICONS[key]" aria-hidden="true"></i><span x-text="label"></span></button>
           </template>
         </div>
         <template x-for="[dim, value] in Object.entries(badgeFilter)" :key="dim">
@@ -1414,9 +1418,6 @@
    <div x-show="!listDetail" class="px-4 sm:px-6 py-5 mx-auto"
         :class="pane === 'variants' ? 'max-w-[96rem]' : 'max-w-[72rem]'">
 
-    <div x-show="pane === 'probes' && loading" class="py-24 text-center">
-      <span class="loading loading-dots loading-md opacity-60"></span>
-    </div>
     <div x-show="error && pane !== 'variants'" class="font-mono text-sm text-error py-6" x-text="error"></div>
 
     <!-- ── variants ─────────────────────────────────────────────────────

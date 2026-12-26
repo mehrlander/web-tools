@@ -7,13 +7,14 @@
 // browser against a stubbed GitHub.
 //
 // md-doc's half is pinned too: the Edit row appears only where the host opted
-// in with the file as read, at a branch, with a token to write with.
+// in with the file as read, at a branch.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { repoRoot, loadKit, makeWindow, runLib, until } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 
@@ -21,10 +22,8 @@ const { window } = makeWindow();
 window.marked = marked;
 // kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
 window.DOMPurify = createDOMPurify(window);
-const run = (file) => new Function('window', 'document', readFileSync(path.join(repoRoot, file), 'utf8'))(window, window.document);
-run('lib/kits/src-doc.js');
-run('lib/kits/md-doc.js');
-run('lib/kits/md-edit.js');
+window.gh = { load: async (p) => { throw new Error(p + ' is not in this test'); } };
+for (const kit of ['csv', 'src-doc', 'md-doc', 'md-edit']) loadKit(kit, { window });
 const { mdDoc, mdEdit } = window;
 
 const FM = '---\nstatus: draft\n---\n';
@@ -99,76 +98,68 @@ test('a section whose text now occurs twice is a conflict too', () => {
 
 // ── The save, against a fake GitHub ─────────────────────────────────────────
 
-function fakeGH(files, { failPuts = 0 } = {}) {
-  const puts = [], refs = [], pulls = [];
-  let failed = 0;
-  class GH {
-    constructor(c) { this.repo = c.repo; this.ref = c.ref; }
-    async get(p, o = {}) {
-      const f = files[(o.ref || this.ref) + ':' + p];
-      if (!f) throw Object.assign(new Error('404'), { status: 404 });
-      return { text: f.text, sha: f.sha };
-    }
-    async save(p, text, message, o) {
-      puts.push({ ref: this.ref, path: p, text, message, ...o });
-      if (failed < failPuts) { failed++; throw Object.assign(new Error('conflict'), { status: 409 }); }
-      files[this.ref + ':' + p] = { text, sha: 'sha' + puts.length };
-      return { content: { sha: 'sha' + puts.length }, commit: { sha: 'c'.repeat(40), html_url: 'u' } };
-    }
-    async createRef(b, from) { refs.push({ b, from }); files[b + ':docs/x.md'] = files[from + ':docs/x.md']; return { branch: b }; }
-    async createPull(o) { pulls.push(o); return { number: 7, html_url: 'pr' }; }
-    async req() { return {}; }
-  }
-  GH.FRESH = { cache: 'no-store' };
-  window.GH = GH;
+// docs/x.md on a GitHub that can branch and open a pull request.
+const PULL = { number: 7, html_url: 'pr' };
+const onGitHub = (file) => {
+  const gh = fakeGH({ files: { 'docs/x.md': file }, answers: {
+    'git/ref/heads/main': { object: { sha: 'tip' } }, 'POST git/refs': {}, 'POST pulls': PULL } });
+  window.GH = gh.GH;
+  runLib(window, 'lib/gh-transfer.js');
   window.ghAuth = { resolve: () => 'tok' };
-  return { puts, refs, pulls };
-}
+  return gh;
+};
+const posted = (gh, p) => gh.requests.find(r => r.method === 'POST' && r.path === p)?.body;
 
 const S = (over = {}) => ({ sec: sec('Second'), addr: { repo: 'o/r', ref: 'main', path: 'docs/x.md' },
                             full: FULL, at: FM.length, ...over });
 
 test('a save reads the file fresh, writes strictly, and names the sha it read', async () => {
-  const { puts } = fakeGH({ 'main:docs/x.md': { text: FULL, sha: 'read1' } });
+  const gh = onGitHub(FULL);
   const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'm', 'direct');
-  assert.equal(puts.length, 1);
-  assert.equal(puts[0].sha, 'read1');
-  assert.equal(puts[0].strict, true, 'a conflict must come back, not be retried over');
+  const [read, put] = gh.requests;
+  assert.equal(read.cache, 'no-store', 'the read is past the browser\'s cache');
+  assert.equal(put.method, 'PUT');
+  assert.equal(put.body.sha, blobSha(FULL));
+  assert.equal(gh.writes.length, 1);
   assert.equal(out.merged, false);
   assert.match(out.text, /Mine\./);
   assert.match(out.text, /^---\nstatus: draft\n---\n/, 'the frontmatter is written back');
 });
 
 test('a save onto a file that moved elsewhere merges, and says so', async () => {
-  const { puts } = fakeGH({ 'main:docs/x.md': { text: FULL.replace('Opening.', 'Theirs.'), sha: 'newer' } });
+  const gh = onGitHub(FULL.replace('Opening.', 'Theirs.'));
   const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'm', 'direct');
   assert.equal(out.merged, true);
-  assert.equal(puts[0].sha, 'newer');
-  assert.match(puts[0].text, /Theirs\.[\s\S]*Mine\./);
+  assert.match(gh.writes[0].text, /Theirs\.[\s\S]*Mine\./);
 });
 
 test('a save onto a section someone else changed writes nothing', async () => {
-  const { puts } = fakeGH({ 'main:docs/x.md': { text: FULL.replace('Closing words.', 'Theirs.'), sha: 'newer' } });
+  const gh = onGitHub(FULL.replace('Closing words.', 'Theirs.'));
   const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'm', 'direct');
   assert.equal(out.conflict, 'changed');
-  assert.equal(puts.length, 0);
+  assert.equal(gh.writes.length, 0);
 });
 
 test('a race between the read and the write is re-read, not overwritten', async () => {
-  const { puts } = fakeGH({ 'main:docs/x.md': { text: FULL, sha: 'read1' } }, { failPuts: 1 });
+  // Another writer lands between the first read and the write.
+  const seen = [FULL], theirs = FULL.replace('Opening.', 'Theirs.');
+  const gh = onGitHub(() => seen.shift() ?? theirs);
   const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'm', 'direct');
-  assert.equal(puts.length, 2);
+  assert.deepEqual(gh.requests.filter(r => r.method === 'PUT').map(r => r.body.sha), [blobSha(FULL), blobSha(theirs)]);
   assert.ok(out.res, 'the second round landed');
+  assert.match(gh.writes[0].text, /Theirs\.[\s\S]*Mine\./, 'on what the other writer saved');
 });
 
 test('the branch mode writes to a new branch and opens a draft pull request', async () => {
-  const { puts, refs, pulls } = fakeGH({ 'main:docs/x.md': { text: FULL, sha: 'read1' } });
+  const gh = onGitHub(FULL);
   const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'Edit it', 'pr');
-  assert.match(refs[0].b, /^edit\/x-\d{12}$/);
-  assert.equal(refs[0].from, 'main');
-  assert.equal(puts[0].ref, refs[0].b, 'the write lands on the new branch');
-  assert.equal(pulls[0].base, 'main');
-  assert.equal(pulls[0].head, refs[0].b);
+  const branch = posted(gh, 'git/refs'), pull = posted(gh, 'pulls');
+  assert.match(branch.ref, /^refs\/heads\/edit\/x-\d{14}$/);
+  assert.equal(branch.sha, 'tip', 'cut from main');
+  assert.equal(gh.writes[0].branch, branch.ref.slice(11), 'the write lands on the new branch');
+  assert.equal(pull.base, 'main');
+  assert.equal(pull.head, gh.writes[0].branch);
+  assert.equal(pull.draft, true);
   assert.equal(out.pr.number, 7);
 });
 
@@ -207,10 +198,9 @@ test('links from other files to a renamed anchor come from the content index, co
   window.SessionIndex = {}; window.ContentIndex = {};
   window.EstateSearch = { async contents(a) {
     asked.push(a);
-    return { indexed: true, missing: [], hits: ['docs/x.md', 'docs/y.md', 'docs/z.md'].map(path => ({ repo: 'o/r', path })) };
+    return { indexed: true, unread: [], missing: [], hits: ['docs/x.md', 'docs/y.md', 'docs/z.md'].map(path => ({ repo: 'o/r', path })) };
   } };
-  const texts = { 'docs/y.md': 'See [it](x.md#second).', 'docs/z.md': 'x.md and second, but no link to x.md#second-hand.' };
-  window.GH = class { constructor() {} async get(p) { return { text: texts[p] || '' }; } async req() { return {}; } };
+  window.GH = fakeGH({ files: { 'docs/y.md': 'See [it](x.md#second).', 'docs/z.md': 'x.md and second, but no link to x.md#second-hand.' } }).GH;
   const s = sec('Second');
   const next = '## Final\n\nClosing words.';
   const body = mdEdit.place(BODY, 0, s, next);
@@ -222,7 +212,7 @@ test('links from other files to a renamed anchor come from the content index, co
   assert.equal(row.level, 'warn');
   assert.equal(row.text, 'Linked from docs/y.md', 'the file itself and a longer anchor are not links to #second');
 
-  window.EstateSearch.contents = async () => ({ indexed: true, missing: ['o/r'], hits: [] });
+  window.EstateSearch.contents = async () => ({ indexed: true, unread: [], missing: ['o/r'], hits: [] });
   assert.equal((await run()).text, 'Could not search other files for #second', 'a repo the index lacks says so');
   delete window.EstateSearch; delete window.ContentIndex; delete window.SessionIndex;
 });
@@ -242,7 +232,13 @@ test('only links that are new and inside the repository are checked', () => {
 
 // ── Files it will not edit, and what an edit sets off ───────────────────────
 
-const rules = mdEdit.parseCsv(readFileSync(path.join(repoRoot, 'docs/commit-rules.csv'), 'utf8'));
+const rules = window.Csv.rows(`order,rule,kind,sources,command,outputs,repair,description
+1,bundle,write,lib/,npm run bundle,dist/app.js,,The pre-build
+2,copies,write,docs/CONVERSATION.md,npm run copies,skills/default/CONVERSATION.md,,"The plugin's copies"
+3,catalog,write,*.md;docs/themes-authored.csv,npm run catalog,docs/docs.csv;docs/README.md,,The catalog
+4,themes,write,docs/;lib/,npm run themes,docs/themes.csv,,The graph
+5,links,check,*.md,npm run links,docs/links.csv,,A check writes nothing
+`);
 
 test('generated files are refused by their own marker line', () => {
   for (const f of ['docs/README.md', 'docs/house-policies.md', 'pages/README.md']) {
@@ -256,15 +252,16 @@ test('generated files are refused by their own marker line', () => {
 test('a file the commit hook writes is refused even without a marker', () => {
   const g = mdEdit.generated('# Conversation\n', 'skills/default/CONVERSATION.md', rules);
   assert.ok(g);
-  assert.match(g.why, /plugin-copies/);
+  assert.match(g.why, /copies: npm run copies/);
+  // The repository's own table reads the same way.
+  const live = window.Csv.rows(readFileSync(path.join(repoRoot, 'docs/commit-rules.csv'), 'utf8'));
+  assert.ok(mdEdit.generated('', 'docs/README.md', live) && !mdEdit.generated('', 'docs/APP.md', live));
 });
 
 test('a doc edit names the generated files it sets off', () => {
-  const touched = mdEdit.rulesFor('docs/stage.md', rules).map(r => r.rule);
-  for (const rule of ['docs-reach', 'themes-graph', 'harness-census']) assert.ok(touched.includes(rule), rule);
-  assert.ok(!touched.includes('pre-build'), 'lib/ rules are not set off by a doc');
-  const outputs = mdEdit.outputsOf(mdEdit.rulesFor('docs/stage.md', rules));
-  assert.ok(outputs.includes('docs/docs.csv') && outputs.includes('docs/themes.csv'));
+  const touched = mdEdit.rulesFor('docs/stage.md', rules);
+  assert.deepEqual(touched.map(r => r.rule), ['catalog', 'themes'], 'not lib/, another doc\'s, or a check');
+  assert.deepEqual(mdEdit.outputsOf(touched), ['docs/docs.csv', 'docs/README.md', 'docs/themes.csv']);
 });
 
 test('source patterns: a bare glob matches any folder, a folder matches below it', () => {
@@ -323,4 +320,163 @@ test('no token still shows the pencil: the editor asks for one', () => {
   window.ghAuth = { resolve: () => '' };
   assert.deepEqual(actsFor({ addr: ADDR, edit: { full: FULL } }), ['edit', 'copy']);
   window.ghAuth = { resolve: () => 'tok' };
+});
+
+// ── A save that half succeeds, and what is said about it ────────────────────
+
+test('a pull request GitHub refuses leaves the commit, and says so', async () => {
+  for (const status of [422, 403]) {
+    const gh = fakeGH({ files: { 'docs/x.md': FULL }, answers: { 'git/ref/heads/main': { object: { sha: 'tip' } }, 'POST git/refs': {} } });
+    window.GH = gh.GH;
+    runLib(window, 'lib/gh-transfer.js');
+    window.ghAuth = { resolve: () => 'tok' };
+    window.GH.prototype.createPull = async () => { throw Object.assign(new Error('no pull'), { status }); };
+    const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'm', 'pr');
+    assert.equal(gh.writes.length, 1, 'written once');
+    assert.equal(out.branch, gh.writes[0].branch);
+    assert.equal(out.prError, 'no pull');
+    assert.equal(out.conflict, undefined);
+  }
+});
+
+test('nothing to write makes no branch', async () => {
+  for (const [file, next] of [[FULL.replace('Closing words.', 'Theirs.'), '## Second\n\nMine.'], [FULL, sec('Second').raw]]) {
+    const gh = onGitHub(file);
+    await mdEdit._commit(S(), next, 'm', 'pr');
+    assert.equal(gh.requests.filter(r => r.method === 'POST').length, 0);
+  }
+});
+
+test('the title is the message\'s first line, and the rest goes in the body', async () => {
+  const gh = onGitHub(FULL);
+  await mdEdit._commit(S(), '## Second\n\nMine.', 'x'.repeat(300) + '\n\nWhy it changed.', 'pr');
+  const pull = posted(gh, 'pulls');
+  assert.equal(pull.title, 'x'.repeat(256));
+  assert.match(pull.body, /^Why it changed\.\n\n[\s\S]*Edited in Web Tools\.$/);
+});
+
+test('words added to the section\'s last line are a conflict, not glued to the edit', () => {
+  const s = sec('Second');
+  assert.deepEqual(mdEdit.rebase(FULL.replace('Closing words.', 'Closing words. And more.'), s, '## Second\n\nMine.'), { conflict: 'changed' });
+  assert.ok(mdEdit.rebase(FULL.replace('Closing words.', 'Closing words.  '), s, '## Second\n\nMine.').text, 'spaces at the end are not a change');
+});
+
+test('a file with CRLF line ends reads as unchanged, and is written with them', () => {
+  const crlf = '# T\r\n\r\n## A\r\n\r\none\r\ntwo\r\n';
+  const s = mdDoc.split(crlf).find(x => x.title === 'A'), box = s.raw.replace(/\r\n/g, '\n');
+  assert.equal(mdEdit.changedLines(s.raw, box).added + mdEdit.changedLines(s.raw, box).removed, 0);
+  assert.equal(mdEdit.place(crlf, 0, s, box + '\nthree'), '# T\r\n\r\n## A\r\n\r\none\r\ntwo\r\nthree\r\n');
+  assert.ok(mdEdit.rebase(crlf, { ...s, raw: box }, box + '\nthree').text);
+});
+
+const jobsFor = async (next) => {
+  const s = sec('Second'), body = mdEdit.place(BODY, 0, s, next);
+  return Promise.all(mdEdit._asyncJobs(S({ sec: s }), next, body, mdEdit.checks(s, next, { body })).map(j => j.done));
+};
+
+test('a link past the end of a cut-short file list is not called broken', async () => {
+  window.GH = fakeGH({ answers: { 'git/trees/main': { tree: [], truncated: true } } }).GH;
+  const next = '## Second\n\nClosing words. See [it](real.md) and [gone](#nowhere).';
+  assert.deepEqual((await jobsFor('## Second\n\nClosing words. See [it](real.md).')).map(r => [r.level, r.text]),
+    [['info', 'Not checked, since the list of files was cut short: real.md']]);
+  assert.match((await jobsFor(next))[0].text, /^Nothing at #nowhere$/, 'an anchor in this file is still known');
+});
+
+test('every candidate for a renamed heading is read, and one that does not read is counted', async () => {
+  window.SessionIndex = {}; window.ContentIndex = {};
+  const hits = Array.from({ length: 9 }, (_, i) => `docs/n${i}.md`);
+  window.EstateSearch = { contents: async () => ({ indexed: true, missing: [], unread: [], hits: hits.map(path => ({ path })) }) };
+  const files = Object.fromEntries(hits.map((p, i) => [p, i === 8 ? 'See [it](x.md#second).' : 'nothing']));
+  const next = '## Final\n\nClosing words.';
+  const row = async () => (await jobsFor(next)).find(r => r.id === 'anchor-elsewhere');
+  window.GH = fakeGH({ files }).GH;
+  assert.equal((await row()).text, 'Linked from docs/n8.md');
+  window.GH = fakeGH({ answers: { 'contents/': Object.assign(new Error('502'), { status: 502 }) } }).GH;
+  window.GH.prototype.get = async () => { throw Object.assign(new Error('502'), { status: 502 }); };
+  const r = await row();
+  assert.equal(r.level, 'info');
+  assert.match(r.text, /^No other file found linking to #second; .*9/);
+  delete window.EstateSearch; delete window.ContentIndex; delete window.SessionIndex;
+});
+
+// ── The editor, opened from a rendered page ─────────────────────────────────
+// With no variant kit to load, the basic editor: a text box and two buttons.
+
+globalThis.localStorage = window.localStorage;
+window.HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+window.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')); };
+// own way: jsdom has none, and nothing here reads where a page scrolled
+window.Element.prototype.scrollIntoView ??= () => {};
+
+const opened = (t, { full = FULL, body = BODY, gh, title = 'Second' } = {}) => {
+  window.GH = gh ?? fakeGH({ files: { 'docs/x.md': full }, answers: { '': { permissions: { push: true } } } }).GH;
+  window.ghAuth = { resolve: () => 'tok' };
+  const host = window.document.createElement('div');
+  window.document.body.append(host);
+  t.after(() => { host.remove(); window.document.querySelectorAll('dialog').forEach(d => d.remove()); window.localStorage.clear(); });
+  mdDoc.render(host, body, { addr: ADDR, edit: { full } });
+  const s = mdDoc.split(body).find(x => x.title === title);
+  const head = [...host.querySelectorAll('h1,h2,h3')].find(h => h.textContent.includes(title));
+  const open = () => mdEdit.open({ sec: s, head, edit: { full }, rerender() {} });
+  const panel = open();
+  const press = (text) => [...panel.querySelectorAll('button')].find(b => b.textContent.trim() === text).click();
+  const box = () => until(() => panel.querySelector('textarea'), 'the text box');
+  const type = async (text) => { const ta = await box(); ta.value = text; ta.dispatchEvent(new window.Event('input', { bubbles: true })); };
+  return { panel, press, box, type, open };
+};
+const KEY = 'mdEdit:o/r@main:docs/x.md#second';
+
+test('a draft of an earlier text of the section is offered, not dropped', async (t) => {
+  window.localStorage.setItem(KEY, JSON.stringify({ raw: 'my long paragraph', base: 'what it said before' }));
+  const e = opened(t);
+  await until(() => /A draft of an earlier version of this section is kept/.test(e.panel.textContent), 'the draft to be named');
+  e.press('Edit the current text');
+  assert.equal((await e.box()).value, sec('Second').raw);
+  await e.type(sec('Second').raw + ' New.');
+  await until(() => window.localStorage.getItem(KEY), 'the new draft');
+  assert.equal(JSON.parse(window.localStorage.getItem(KEY + ':earlier')).raw, 'my long paragraph', 'beside the old one');
+});
+
+test('text thrown away does not come back as a draft', async (t) => {
+  const e = opened(t);
+  await e.type('## Second\n\nKept a moment.');
+  await until(() => window.localStorage.getItem(KEY), 'the draft');
+  await e.type('## Second\n\nThrown away.');
+  e.press('Cancel');
+  e.press('Discard changes');
+  await new Promise(r => setTimeout(r, 450));   // own way: the draft's own delay is 400 ms
+  assert.equal(window.localStorage.getItem(KEY), null);
+});
+
+test('when what the commit hook writes cannot be read, the reader is told before editing', async (t) => {
+  let down = true;
+  const { GH } = fakeGH({ files: { 'docs/x.md': FULL, 'docs/commit-rules.csv': 'order,rule,kind,sources,command,outputs\n1,d,write,lib/,npm run d,docs/x.md\n' },
+    answers: { '': { permissions: { push: true } } } });
+  const get = GH.prototype.get;
+  GH.prototype.get = function (p, o) { return down && p === 'docs/commit-rules.csv' ? Promise.reject(Object.assign(new Error('500'), { status: 500 })) : get.call(this, p, o); };
+  window.dispatchEvent(new window.Event('web-tools:token-changed'));   // forgets what was read for the cases above
+  const e = opened(t, { gh: GH });
+  await until(() => /commit-rules\.csv/.test(e.panel.textContent), 'the unread file to be named');
+  assert.equal(e.panel.querySelector('textarea'), null);
+  down = false;
+  e.press('Try again');
+  await until(() => /Generated file\./.test(e.panel.textContent), 'the refusal, once the rules read');
+  window.dispatchEvent(new window.Event('web-tools:token-changed'));
+});
+
+test('the sheet stays up while a save is out, and says what came back', async (t) => {
+  const e = opened(t);
+  let refuse;
+  runLib(window, 'lib/gh-transfer.js');
+  window.GH.prototype.save = () => new Promise((_, no) => { refuse = no; });
+  await e.type('## Second\n\nMine.');
+  e.press('Publish');
+  const sheet = window.document.querySelector('dialog[data-md-edit-sheet]');
+  sheet.querySelector('[data-md-edit-commit]').click();
+  await until(() => refuse, 'the save to be out');
+  assert.equal(sheet.querySelector('[aria-label="Close"]').disabled, true);
+  assert.equal(sheet.dispatchEvent(new window.Event('cancel', { cancelable: true })), false, 'Escape waits too');
+  refuse(Object.assign(new Error('no'), { status: 403 }));
+  await until(() => /GitHub refused the write \(403\)/.test(sheet.textContent), 'the refusal');
+  assert.equal(sheet.querySelector('[aria-label="Close"]').disabled, false);
 });

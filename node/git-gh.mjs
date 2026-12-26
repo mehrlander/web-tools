@@ -612,7 +612,7 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
         subject: r.subject,
       }))
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    return { branches, sessions, ordered: true, capped };
+    return { branches, sessions, capped };
   };
 
   const getLocal = async (filePath, opts = {}) => {

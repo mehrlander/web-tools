@@ -19,6 +19,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { page, makeShell } from './shell.mjs';
+import { makeWindow, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 // The estate component's source, for the pill-row join below. Read as text for
 // the same reason the shell is: the markup is a template string inside it, so
@@ -28,7 +30,7 @@ const estateSrc = readFileSync(
 
 // The estate's sub-views share one container, so they all name it; every other
 // stop names itself.
-const ESTATE_VIEWS = ['branches', 'activity', 'lists', 'stage'];
+const ESTATE_VIEWS = ['branches', 'lists', 'stage'];
 
 // Literal attributes only: the pager's own lookup builds the selector from a
 // template, and matching that string back would be circular.
@@ -66,45 +68,22 @@ test('a repo view is not a carousel stop', () => {
   }
 });
 
-// The same drift one level down, and it fails more quietly still. A pill is a
-// button that calls goSub('key'); goSub is a chain of `if (key === …)` arms,
-// each naming a method on the shell. Miss the arm and the pill is DEAD: it
-// renders, the `tab` getter recognizes the key, the pane is written, and the
-// tap does nothing whatever. State shipped that way on 2026-08-23 when it
-// moved from a nav stop of its own into Activity's pill row, because every
-// list naming the set was updated except the one that acts on it.
-const pillKeys = () => new Set(
-  [...estateSrc.matchAll(/goSub\('([a-z][a-z-]*)'\)/g)].map(m => m[1]));
+// The same drift one level down, and it fails more quietly still. A tab in
+// Activity's row names the shell method that opens its pane (PANES, estate.js).
+// A name the shell does not have is a dead tab: it renders and its tap does
+// nothing.
+const PANES = new Function(estateSrc.match(/const TALL = .*;/)[0] + estateSrc.match(/const PANES = \[\n[\s\S]*?\n    \];/)[0] + 'return PANES;')();
 
-// The arms, read out of goSub's own body so a `goSub('x')` written elsewhere
-// in the component cannot pass for one.
-const goSubArms = () => {
-  const m = estateSrc.match(/goSub\(key\)\{[\s\S]*?\n      \},/);
-  assert.ok(m, "goSub's body was not found");
-  return new Map([...m[0].matchAll(/key === '([a-z][a-z-]*)'\) s\.(\w+)\(/g)]
-    .map(a => [a[1], a[2]]));
-};
-
-test('every pill tap has an arm in goSub naming a method the shell defines', () => {
-  const { shell } = makeShell();
-  const arms = goSubArms();
-  for (const key of pillKeys()) {
-    const method = arms.get(key);
-    assert.ok(method, `goSub('${key}') has no arm: the pill renders and does nothing`);
-    assert.equal(typeof shell[method], 'function',
-      `goSub('${key}') calls shell.${method}(), which the shell does not define`);
-  }
-});
-
-test('every pill tap lands on its own pane, not merely on a method that exists', () => {
-  const body = estateSrc.match(/goSub\(key\)\{[\s\S]*?\n      \},/)[0];
-  for (const key of pillKeys()) {
-    const { shell, win } = makeShell();
+test('every Activity tab opens its own pane', () => {
+  assert.ok(PANES.length > 6);
+  assert.equal(new Set(PANES.map((p) => p.key)).size, PANES.length);
+  for (const { key, go, args = [] } of PANES) {
+    const { shell } = makeShell();
     shell.view = 'repos';
     shell.syncUrl = () => {}; shell.checkCache = () => {}; shell.hasToken = () => false;
-    win.__app = shell;
-    new Function('window', 'return function ' + body.replace(/,\s*$/, ''))(win)(key);
-    assert.equal(shell.view, key, `goSub('${key}') did not open the ${key} pane`);
+    assert.equal(typeof shell[go], 'function', `${key} calls shell.${go}(), which the shell does not define`);
+    shell[go](...args);
+    assert.equal(shell.view, key, `shell.${go}() did not open the ${key} pane`);
   }
 });
 
@@ -126,14 +105,10 @@ test('no pane is declared that the nav cannot reach', () => {
 });
 
 // ── The Activity group's front door ──────────────────────────────────────
-// The group opened on Branches because Branches was the pane that existed
-// first. The front door answers "what have I been doing", which is the
-// session's question, and the Sessions pane nests the Branches row itself
-// under the session that made it, so nothing is lost by arriving there.
-//
-// Every deep link into the Branches pane (a branch-detail event, a repo's
-// abandoned set, the branch-count badge) still goes there.
-test('the Activity nav and the signed-in front door both open Sessions', () => {
+// The group opens on Inquiries. Every deep link into the Branches pane (a
+// branch-detail event, a repo's abandoned set, the branch-count badge) still
+// goes there.
+test('the Activity nav and the signed-in front door both open Inquiries', () => {
   const { shell } = makeShell();
   const activity = shell.estateNav.find(v => v.label === 'Activity');
   assert.ok(activity, 'the Activity stop is still in the nav');
@@ -167,6 +142,7 @@ test('arriving at Sessions checks both caches it renders', () => {
   shell.syncUrl = () => {};
   shell.checkCache = (key) => { called.push(key); return Promise.resolve(null); };
   shell.goSessions();
+  assert.equal(shell.view, 'sessions');
   assert.deepEqual(called.sort(), ['activity', 'sessions']);
 });
 
@@ -174,6 +150,7 @@ test('arriving at Sessions checks both caches it renders', () => {
 test('the badge of open calls is not zero when they did not read', async () => {
   const { shell, win } = makeShell();
   shell.hasToken = () => true;
+  win.GH = {};
   const open = [{ id: 'a', open: true }, { id: 'b', open: false }];
   const kit = { window: { GH: { FRESH: {} } } };
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/user-calls.js'), 'utf8'))(kit.window);
@@ -187,4 +164,52 @@ test('the badge of open calls is not zero when they did not read', async () => {
   assert.deepEqual(await badge(async () => Object.assign([...open], { unread: [{ id: 'c' }] })), ['1+', 'Not every user call could be read']);
   assert.deepEqual(await badge(async () => { throw new Error('403'); }), ['?', 'Not every user call could be read']);
   assert.deepEqual(await badge(async () => []), [0, '']);
+});
+
+test('a component in <main> is mounted on the first visit to its view, not at the start', () => {
+  const doc = new (makeWindow().window.DOMParser)().parseFromString(page, 'text/html');
+  assert.deepEqual([...doc.querySelectorAll('main [x-data]')].map((el) => el.getAttribute('x-data')), [],
+    'put it in <template x-if="...Seen">: it runs and draws on every start otherwise');
+});
+
+test('a Context tab opened by its address leaves the Documents list unread until it is opened', () => {
+  const { shell } = makeShell({ browserStore: { repo: '' } });
+  for (const tab of ['glossary', 'sources', 'default']) {
+    shell.goDocs(tab);
+    assert.deepEqual([shell.docsSeen, shell.docsListSeen], [true, false], tab);
+  }
+  shell.goDocs();
+  assert.equal(shell.docsListSeen, false, 'the header button keeps the tab in view');
+  shell.goDocs('list');
+  assert.equal(shell.docsListSeen, true);
+});
+
+// ── What the page does ahead of the view, and after it ───────────────────
+test('the crawl files a view draws from are asked for before it is built, and none signed out', async () => {
+  for (const [search, token, files] of [['?view=sessions', 'tkn', ['configs', 'sessions', 'activity']], ['?view=branches', 'tkn', ['configs', 'activity']],
+    ['?view=repos', 'tkn', ['configs']], ['', 'tkn', ['configs']], ['?view=sessions', '', []]]) {
+    const { readAhead, win } = makeShell({ search });
+    const asked = [];
+    win.GH = fakeGH().GH;
+    win.GH.token = () => token;
+    win.StateFiles = { read: async (gh, file) => { asked.push(gh.repo + ' ' + file); } };
+    readAhead();
+    await until(() => asked.length >= files.length, 'the files of ' + search);
+    assert.deepEqual(asked, files.map((k) => 'mehrlander/web-tools-private state/' + k + '.json'), search + ' ' + token);
+  }
+});
+
+test('what the reader did not come for waits for the first row of a view that has rows, and for no other view', async () => {
+  let row = null;
+  const { shell, doc } = makeShell();
+  doc.querySelector = (sel) => (sel === 'main [data-part="item"]' ? row : null);
+  let up = false;
+  const waits = shell._awaitRows('sessions').then(() => { up = true; });
+  // own way: that nothing happens, over the real wait
+  await tick(4);
+  assert.equal(up, false, 'no row is drawn');
+  row = { checkVisibility: () => true };
+  await waits;
+  row = null;
+  assert.equal(await shell._awaitRows('map'), true, 'a view with none is not waited for');
 });

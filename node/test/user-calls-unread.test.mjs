@@ -25,8 +25,8 @@ window.GH = class {
   async get() { throw notFound(); }
   async req(p) {
     if (p !== 'git/trees/main:user-calls') throw notFound();
-    if (!Object.keys(FILES).length) throw notFound();
-    return { tree: Object.keys(FILES).map((f) => ({ path: f, type: 'blob', sha: f + '#' + opened })) };
+    if (!FILES) throw notFound();
+    return { tree: [{ path: 'closed', type: 'tree', sha: 'c' }, ...Object.keys(FILES).map((f) => ({ path: f, type: 'blob', sha: f + '#' + opened }))] };
   }
   async _blobBytes(sha) {
     const f = sha.split('#')[0];
@@ -34,10 +34,11 @@ window.GH = class {
     return new TextEncoder().encode(FILES[f]);
   }
 };
-window.UserCallForm = { prOf: () => null, linkOf: (l) => ({ href: l.ref, label: l.ref, icon: 'ph-link' }) };
+window.CallAnswer = { prOf: () => null };
+window.UserCallForm = { linkOf: (l) => ({ href: l.ref, label: l.ref, icon: 'ph-link' }) };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
   'lib/kits/swipe-deck.js', 'lib/kits/notes.js',
-  'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/alpineComponents/waiting.js']);
+  'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/kits/kept-files.js', 'lib/alpineComponents/waiting.js']);
 const kit = readFileSync(path.join(repoRoot, 'lib/kits/user-calls.js'), 'utf8');
 
 // Open the page over these files and take what its reader is shown and told. The
@@ -73,6 +74,13 @@ test('calls that read are listed and counted, and an empty store says none are o
   assert.deepEqual(none.said, []);
 });
 
+test('a store this token cannot see is not one with no call open', async () => {
+  const gone = await shown(null);
+  assert.equal(gone.count, '?');
+  assert.match(gone.sees, /this token cannot see it/);
+  assert.doesNotMatch(gone.sees, /None open|No user call is open/);
+});
+
 for (const [why, files, refused] of [
   ['a rate limit (403)', TWO, { 'c2.json': Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }) }],
   ['a file that is not JSON', { ...TWO, 'c2.json': TWO['c2.json'].slice(0, 40) }, {}],
@@ -92,7 +100,7 @@ test('the only call failing to read is not "None open"', async () => {
 test('the view names the call that did not read, and neither the badge nor a tab counts it as none', async () => {
   const some = await shown(TWO, { 'c2.json': new TypeError('Load failed') });
   assert.match(some.sees, /1 call could not be read: c2/);
-  assert.match(some.sees, /\[c2: Load failed\]/, 'the reason is in the tip');
+  assert.match(some.sees, /\[c2: the answer was cut short\]/, 'the reason is in the tip');
   assert.equal(some.count, '1+');
   assert.match(some.sees, /Decisions\n1\+\nMerges\n\?/, 'what did not read could be of either kind');
   const only = await shown(ONE, { 'c1.json': new TypeError('Load failed') });
@@ -113,10 +121,10 @@ test('an answered call whose answers cannot be read is not put to the reader aga
 
 test('a list that does not read at all leaves no count of none', async () => {
   const req = window.GH.prototype.req;
-  window.GH.prototype.req = async () => { throw Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); };
+  window.GH.prototype.req = async () => { throw Object.assign(new Error('403: API rate limit exceeded'), { status: 403, rateRemaining: 0 }); };
   try {
     const failed = await shown(TWO);
-    assert.match(failed.sees, /User calls could not be read: 403: API rate limit exceeded/);
+    assert.match(failed.sees, /User calls could not be read: GitHub's hourly limit is used up \(403\)/);
     assert.equal(failed.count, '?');
   } finally { window.GH.prototype.req = req; }
 });

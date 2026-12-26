@@ -60,7 +60,6 @@ async function fixture() {
   // <workbookView> at all, so patching one that is not there passes silently
   // and the trap never enters the fixture. That is what happened first.
   wb.views = [{ x: 0, y: 0, width: 20000, height: 12000, activeTab: 2, visibility: 'visible' }];
-  // Workbook order is deliberately not the order the parts will be named in.
   const data = wb.addWorksheet('Source Data');
   const notes = wb.addWorksheet('Notes', { state: 'hidden' });
   const report = wb.addWorksheet('Report');
@@ -78,16 +77,24 @@ async function fixture() {
   report.getCell('A1').value = 'Report';
   report.getCell('A3').value = 'Total';
   report.getCell('B3').value = { formula: 'SUM(\'Source Data\'!C2:C4)', result: 525 };
-  // A merge whose text sits in the SLAVE cell, which Excel does not display.
+  // A merge; the text its slave cell holds is added to the part below.
   report.mergeCells('A5:B5');
   report.getCell('A5').value = 'shown';
 
   const base = await wb.xlsx.writeBuffer();
   const z = await JSZip.loadAsync(base);
 
+  // ExcelJS names the parts in workbook order; the first and last are swapped
+  // so that a reader going by part name gets the sheets wrong.
+  const [one, three] = await Promise.all([1, 3].map(n => z.file(`xl/worksheets/sheet${n}.xml`).async('string')));
+  z.file('xl/worksheets/sheet3.xml', one);
+  // Text under the merge, which Excel does not display.
+  z.file('xl/worksheets/sheet1.xml', three.replace(/<c r="B5"[^>]*\/>/, '<c r="B5" t="inlineStr"><is><t>under</t></is></c>'));
+
   // Which part the writer gave each sheet, since it names them by internal id.
   const wbXml0 = await z.file('xl/workbook.xml').async('string');
-  const wbRels0 = await z.file('xl/_rels/workbook.xml.rels').async('string');
+  const wbRels0 = (await z.file('xl/_rels/workbook.xml.rels').async('string'))
+    .replace(/sheet([13])\.xml/g, (_, n) => `sheet${4 - n}.xml`);
   const target = (rid) => new RegExp(`Id="${rid}"[^>]*Target="([^"]+)"`).exec(wbRels0)?.[1];
   const partOf = {};
   for (const m of wbXml0.matchAll(/<sheet\b[^>]*\/>/g)) {
@@ -193,6 +200,7 @@ test('the fixture is the trap set, as kits/xlsx.js reads it', async () => {
   const r = await K.readZip(bytes);
   const names = Object.values(r.xl.sheets).sort((a, b) => a.index - b.index).map(s => s.name);
   assert.deepEqual(names, ['Source Data', 'Notes', 'Report']);
+  assert.match(await z.file('xl/worksheets/sheet1.xml').async('string'), /under/, 'Report is not in the third part, and its merge hides text');
   assert.equal(Object.values(r.xl.sheets).find(s => s.name === 'Notes').visibility, 'hidden');
   assert.equal(Object.keys(r.xl.pivotTables).length, 1);
   // The trap itself: the pivot's host and its cache's source are different sheets.
@@ -291,6 +299,9 @@ test('the indices that move when a sheet goes are all back in range', async () =
   for (const m of wbXml.matchAll(/localSheetId="(\d+)"/g)) {
     assert.ok(Number(m[1]) < sheets, `localSheetId ${m[1]} with ${sheets} sheets`);
   }
+  z.file('xl/workbook.xml', wbXml.replace('name="ReportTotal"', `$& localSheetId="${sheets}"`));
+  const { problems } = await W.verify(await z.generateAsync({ type: 'uint8array' }));
+  assert.deepEqual(problems.map(p => p.kind), ['index'], 'one past the last sheet is out of range');
 });
 
 test('the grafts land: VBA with its signature, customXml, and the pivot', async () => {
@@ -352,6 +363,10 @@ test('the manifest counts the output, not the intention', async () => {
   assert.equal(row('sheets').expect, 2);
   assert.equal(row('sheets').out, 2);
 
+  // The text under Report's merge does not come through, so the count falls by
+  // one from what the kept sheets held.
+  assert.equal(row('cellsValued').out, row('cellsValued').expect - 1);
+
   // The calc chain row is the declared drop, so it is never flagged short.
   assert.equal(row('calcChain').by, 'dropped');
   assert.equal(row('calcChain').out, 0);
@@ -369,13 +384,14 @@ test('the manifest counts the output, not the intention', async () => {
 
 test('text under a merge is counted as its own kind of loss', async () => {
   // The writer normalises a merge onto its top-left cell. The fixture's Report
-  // sheet has 'shown' at the top-left of A5:B5, so nothing is lost there; this
-  // asserts the classifier reports the category rather than a raw count.
+  // sheet has 'shown' at the top-left of A5:B5 and 'under' beneath it in B5,
+  // which Excel does not display, so its loss is not a lost value.
   const { manifest } = await W.rebuild(bytes, ['Source Data', 'Report']);
   assert.ok(manifest.cellLoss, 'the manifest should classify what the writer did not re-emit');
   assert.equal(manifest.cellLoss.valued, 0,
     'no cell holding a value should go: ' + manifest.cellLoss.samples.join('; '));
   assert.equal(manifest.cellLoss.styled, 0);
+  assert.equal(manifest.cellLoss.mergeSlaves, 1);
 });
 
 test('manifestText renders every section it claims to', async () => {
@@ -507,8 +523,11 @@ test('verify catches a package it should reject', async () => {
 // because the failure it guards is silent. Before the fix, two rebuilds a
 // second apart differed in 31 of 34 zip entries with the content of all 34
 // identical: JSZip stamps `new Date()` on every entry it is handed.
-test('two rebuilds of one workbook are byte-identical', async () => {
+test('two rebuilds of one workbook are byte-identical', async (t) => {
+  // A minute apart: a zip entry's time has a two-second step.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const a = await W.rebuild(bytes, ['Source Data', 'Report']);
+  t.mock.timers.tick(60000);
   const b = await W.rebuild(bytes, ['Source Data', 'Report']);
   assert.equal(Buffer.compare(Buffer.from(a.bytes), Buffer.from(b.bytes)), 0,
     'the rebuild is not reproducible, so its output cannot be regenerated in place of being stored');
@@ -544,4 +563,29 @@ test('verify catches a table that contradicts itself', async () => {
 
 test('rebuild refuses to write a workbook with no sheets', async () => {
   await assert.rejects(() => W.rebuild(bytes, []), /keep at least one sheet/);
+});
+
+test('two pivots on one cache name it once, and the package checks out', async () => {
+  const z = await JSZip.loadAsync(bytes);
+  const one = await z.file('xl/pivotTables/pivotTable1.xml').async('string');
+  z.file('xl/pivotTables/pivotTable2.xml', one.replace('FixturePivot', 'SecondPivot').replace('A8:C10', 'E8:G10'));
+  z.file('xl/pivotTables/_rels/pivotTable2.xml.rels', await z.file('xl/pivotTables/_rels/pivotTable1.xml.rels').async('string'));
+  const host = Object.keys(z.files).find(p => /worksheets\/_rels/.test(p) && z.files[p]._data && /sheet1/.test(p));
+  z.file(host, rels(rel('rId1', `${R}/pivotTable`, '../pivotTables/pivotTable1.xml'), rel('rId2', `${R}/pivotTable`, '../pivotTables/pivotTable2.xml')));
+  z.file('[Content_Types].xml', (await z.file('[Content_Types].xml').async('string')).replace('</Types>',
+    '<Override PartName="/xl/pivotTables/pivotTable2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml"/></Types>'));
+  const out = await W.rebuild(await z.generateAsync({ type: 'uint8array' }), ['Source Data', 'Report']);
+  assert.deepEqual(out.manifest.checks.problems, []);
+  const back = await K.readZip(out.bytes);
+  assert.deepEqual(Object.values(back.xl.pivotTables).map(p => p.name).sort(), ['FixturePivot', 'SecondPivot']);
+});
+
+test('a defined name points at a dropped sheet only when it names that sheet', async () => {
+  const r = await K.readZip(bytes);
+  const plan = (reference, drop) => W.plan({ ...r, xl: { ...r.xl, definedNames: [{ name: 'N', reference }],
+    sheets: Object.fromEntries(Object.entries(r.xl.sheets).map(([k, s]) => [k, s.name === 'Notes' ? { ...s, name: drop } : s])) } },
+    [], ['Source Data', 'Report']).definedNames[0].danglesOn;
+  assert.equal(plan('MyData!$A$1', 'Data'), null);
+  assert.equal(plan('Data!$A$1', 'Data'), 'Data');
+  assert.equal(plan("'O''Neil'!$A$1", "O'Neil"), "O'Neil");
 });

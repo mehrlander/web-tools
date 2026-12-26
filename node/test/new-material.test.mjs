@@ -7,10 +7,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
 
-const win = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/new-material.js'), 'utf8'))(win);
-const N = win.NewMaterial;
+const N = runLib({}, 'lib/kits/new-material.js').NewMaterial;
 
 test('the browser store adds reviews and keeps earlier ones', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) });
@@ -23,6 +23,7 @@ test('the browser store adds reviews and keeps earlier ones', async (t) => {
     const first = (await s.load())['x 1'];
     t.mock.timers.tick(60000);
     await s.add(['y 2']);
+    assert.equal((await s.load())['x 1'], first, 'another review leaves it as it was');
     await s.add(['x 1']);
     const got = await s.load();
     assert.deepEqual(Object.keys(got).sort(), ['x 1', 'y 2']);
@@ -30,17 +31,36 @@ test('the browser store adds reviews and keeps earlier ones', async (t) => {
   } finally { delete globalThis.localStorage; }
 });
 
-test('two reviews written together are both kept, even where the second read is the file before the first write', async () => {
-  let file = { reviewed: { 'x 0': 't' } };
-  const lagging = file, saves = [];
-  const wait = () => new Promise((r) => setTimeout(r, 5));
-  const s = N.reviews({ gh: {
-    get: async () => { await wait(); return { text: JSON.stringify(lagging) }; },
-    save: async (p, v) => { await wait(); saves.push(Object.keys(v.reviewed)); file = JSON.parse(JSON.stringify(v)); },
+const FILE = 'reviews/new-material.json';
+// The store over a GitHub holding `reviewed`, on a page that keeps its own last
+// writes; `answers` as fakeGH takes them.
+function shared(t, reviewed, answers = {}) {
+  const page = { NewMaterial: N }, was = globalThis.window;
+  page.gh = { load: async (p) => { runLib(page, 'lib/' + p); } };
+  runLib(page, 'lib/kits/new-material.js');
+  globalThis.window = page;
+  t.after(() => { globalThis.window = was; });
+  const gh = fakeGH({ files: { [FILE]: { reviewed } }, answers });
+  page.GH = gh.GH;
+  return { gh, store: page.NewMaterial.reviews({ gh: new gh.GH({ repo: 'me/reg', ref: 'main' }) }) };
+}
+
+test('two reviews written together are both kept, even where the second read is the file before the first write', async (t) => {
+  const first = { reviewed: { 'x 0': 't' } };
+  const old = { type: 'file', path: FILE, sha: blobSha(first), encoding: 'base64', content: Buffer.from(JSON.stringify(first, null, 2)).toString('base64') };
+  const { gh, store } = shared(t, first.reviewed, { ['contents/' + FILE]: () => old });
+  await Promise.all([store.add(['x 1']), store.add(['y 2'])]);
+  assert.deepEqual(gh.writes.map((w) => Object.keys(w.value.reviewed)), [['x 0', 'x 1'], ['x 0', 'x 1', 'y 2']]);
+});
+
+test('a review another device wrote between the read and the write is kept', async (t) => {
+  const { gh, store } = shared(t, { 'x 0': 't' }, { ['PUT contents/' + FILE]: () => {
+    if (!late) { late = true; gh.files[FILE] = { reviewed: { 'x 0': 't', 'phone 1': 't' } }; }
   } });
-  await Promise.all([s.add(['x 1']), s.add(['y 2'])]);
-  assert.deepEqual(saves, [['x 0', 'x 1'], ['x 0', 'x 1', 'y 2']]);
-  assert.deepEqual(Object.keys(file.reviewed), ['x 0', 'x 1', 'y 2']);
+  let late = false;
+  const got = await store.add(['x 1']);
+  assert.deepEqual(Object.keys(gh.writes.at(-1).value.reviewed), ['x 0', 'phone 1', 'x 1']);
+  assert.deepEqual(Object.keys(got), ['x 0', 'phone 1', 'x 1']);
 });
 
 test('the per-unit registry and its candidate script are retired', () => {

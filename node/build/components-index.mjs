@@ -34,10 +34,11 @@
 //              A component that leads a view draws that view whole; one a
 //              route names without leading is a piece inside it
 //   loads      how many other files under lib/, pages/ and app/ name its load
-//              path (alpineComponents/<name>.js), about (counts.mjs)
-//   mounts     how many files there mount it: a line that carries x-data and
-//              one of its names. A component that draws its own root is loaded
-//              and never mounted by name, so the two differ
+//              path (alpineComponents/<name>.js)
+//   mounts     how many files there mount it: one of its names opens an x-data
+//              value, or a parts table's row names it (mountTest). A component
+//              that draws its own root is loaded and never mounted by name, so
+//              the two differ
 //   mounted_by those files, `;`-joined
 //   pages      the UI units (data/ui-units/units.csv) that show it, `;`-joined:
 //              a unit whose files name the component, or name a page that
@@ -74,8 +75,8 @@
 //   seen_label    that block's data-seen: a few words on what the address shows
 //   tested     its basename or inline name appears in a file under node/test/
 //
-// Run `npm run components-index` to restamp; `--check` compares instead of
-// writing.
+// docs/commit-rules.csv has it written on main; `npm run components-index`
+// writes it here.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -84,13 +85,11 @@ import { fileURLToPath } from 'node:url';
 import { writeCsv, parseCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
 import { headlineOf } from './kits-index.mjs';
-import { keepCounts, TENTH, QUARTER } from './counts.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
 export const COMPONENTS_COLS = ['path', 'names', 'source', 'gloss', 'lines', 'routes', 'views', 'leads', 'loads', 'mounts', 'mounted_by', 'pages', 'patterns', 'kits', 'events', 'options', 'hears', 'codes', 'parts', 'setups', 'seen_at', 'seen_label', 'tested'];
 
-const GLOSS_MAX = 160;
 const read = (root, rel) => readFileSync(path.join(root, rel), 'utf8');
 const tracked = (root) => execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
 
@@ -101,14 +100,12 @@ export function namesOf(src) {
   return out;
 }
 
-/** First sentence capped at GLOSS_MAX. */
+/** The first sentence, whole: a row clips it on screen and its card shows all of it. */
 function firstSentence(text) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   if (!clean) return '';
   const first = clean.match(/^(.*?[.!?])(?:\s|$)/);
-  let out = (first ? first[1] : clean).trim();
-  if (out.length > GLOSS_MAX) out = out.slice(0, GLOSS_MAX - 1).replace(/\s+\S*$/, '') + '…';
-  return out;
+  return (first ? first[1] : clean).trim();
 }
 
 /**
@@ -143,7 +140,7 @@ export function glossOf(src, base) {
   }
   // No description: the leading comment, less the `alpineComponents/<file> —`
   // prefix that headlineOf, written for the kit shelf, does not know.
-  if (!text) return headlineOf(src, base).replace(/^(?:lib\/)?alpineComponents\/[\w-]+\.js\s*[—:\-]+\s*/i, '');
+  if (!text) return headlineOf(src, base, Infinity).replace(/^(?:lib\/)?alpineComponents\/[\w-]+\.js\s*[—:\-]+\s*/i, '');
   return firstSentence(text);
 }
 
@@ -190,13 +187,33 @@ export function optionsOf(src) {
   return out;
 }
 
+// A comment line of JavaScript or of a script inside a page, and an HTML comment.
+const uncommented = src => src.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).filter(l => !/^\s*(?:\/\/|\*)/.test(l)).join('\n');
+
+/**
+ * Whether a file mounts a component, given the component's names. A mount is
+ * a name that opens an x-data value: `x-data="viewer()"` in markup, or a
+ * string a script builds (`'x-data', 'sessionBrief(' + …`); or a row of a
+ * parts table (map.js MAP_PARTS, fab.js FLOOR_PARTS). The same word elsewhere
+ * is not one: in a comment, in a selector that looks the element up
+ * (`[x-data^="fab"]`), or inside another component's arguments
+ * (`x-data="pathPicker({ base: { repo } })"`).
+ */
+export function mountTest(names) {
+  if (!names.length) return () => false;
+  const any = '(?:' + names.map(n => n.replace(/[$]/g, '\\$&')).join('|') + ')(?![\\w$])';
+  const re = new RegExp('(?:x-data(?:=|[\'"]\\s*,\\s*)\\\\?[`\'"]\\s*|file: \'alpineComponents/[\\w-]+\\.js\', data: \')' + any);
+  return src => re.test(src) && re.test(uncommented(src));
+}
+
 /** The custom events a file listens for by name (a hyphen or a colon in it). */
 export function hearsOf(src) {
   const out = new Set();
   // An attribute, not a mention: the name, any modifiers, then `=` and a
   // quote, and no word before the @ (owner/repo@ref:path in a comment).
   for (const m of src.matchAll(/(?<![\w/])(?:@|x-on:)([a-z][a-z0-9]*(?:[-:][a-z0-9]+)+)(?:\.[a-z0-9.-]+)?=["'`\\]/g)) out.add(m[1]);
-  for (const m of src.matchAll(/addEventListener\(\s*['"]([a-z][a-z0-9]*(?:[-:][a-z0-9]+)+)['"]/g)) out.add(m[1]);
+  // A listener of its own, or one of a component's that all go with one signal: on(window, 'name', …).
+  for (const m of src.matchAll(/(?:addEventListener\(|\bon\(\w+,)\s*['"]([a-z][a-z0-9]*(?:[-:][a-z0-9]+)+)['"]/g)) out.add(m[1]);
   out.delete('alpine:init'); out.delete('alpine:initialized');
   return [...out].sort();
 }
@@ -219,6 +236,7 @@ export function deriveComponents(root) {
   const routes = parseCsv(read(root, 'docs/app-routes.csv'));
   const list = (cell) => String(cell || '').split(';').map(x => x.trim()).filter(Boolean);
   const units = files.includes('data/ui-units/units.csv') ? parseCsv(read(root, 'data/ui-units/units.csv')) : [];
+  const SENDS = /(?:\$dispatch|new CustomEvent)\(\s*['"`]([\w:.-]+)['"`]/g;
   const uniq = (src, re) => [...new Set([...src.matchAll(re)].map(m => m[1]))].sort();
 
   const demosOf = (base) => {
@@ -247,20 +265,11 @@ export function deriveComponents(root) {
     const src = srcOf.get(rel);
     const base = path.posix.basename(rel);
     const names = namesBy.get(rel);
-    // A mount is a line that carries x-data and one of the names as a whole
-    // word: `x-data="viewer()"` in a page, and equally a string a script
-    // builds (`'x-data', 'sessionBrief(' + …`), or a row of a parts table (map.js
-    // MAP_PARTS, fab.js FLOOR_PARTS), which a quote-anchored match
-    // would miss.
-    const mount = names.length
-      ? new RegExp('(?:x-data[^\\n]*\\b|file: \'alpineComponents/[\\w-]+\\.js\', data: \')(?:' + names.map(n => n.replace(/[$]/g, '\\$&')).join('|') + ')\\b')
-      : null;
+    const mounted = mountTest(names);
     const load = 'alpineComponents/' + base;
     const loads = holders.get(load).filter(i => paths[i] !== rel).length;
     const candidates = [...new Set(names.flatMap(n => holders.get(n)))].sort((a, b) => a - b);
-    const mounters = mount
-      ? candidates.filter(i => paths[i] !== rel && mount.test(texts[i])).map(i => paths[i])
-      : [];
+    const mounters = candidates.filter(i => paths[i] !== rel && mounted(texts[i])).map(i => paths[i]);
     const mounts = mounters.length;
     const named = routes.filter(r => list(r.files).includes(rel));
     const code = src.split(/\r?\n/).filter(l => !/^\s*\/\//.test(l)).join('\n');
@@ -283,7 +292,7 @@ export function deriveComponents(root) {
       pages: units.filter(u => list(u.files).some(f => shows.has(f))).map(u => u.unit).join(';'),
       patterns: (src.match(/\bdata-pattern=/g) || []).length,
       kits: uniq(src, /['"`]kits\/([\w-]+)\.js/g).join(';'),
-      events: uniq(src, /(?:\$dispatch|new CustomEvent)\(\s*['"`]([\w:.-]+)['"`]/g).join(';'),
+      events: uniq(src, SENDS).join(';'),
       // Read off the code alone: a usage example in a comment line names
       // the events a HOST handles and the keys a host might pass.
       options: optionsOf(code).join(';'),
@@ -327,9 +336,6 @@ export function deriveComponents(root) {
     const appSrc = sources.get('app/index.html') ?? read(root, 'app/index.html');
     const SHELL_META = {
       app: { routes: ['shell'], leads: [], pages: ['web-tools:view/shell'], test: /app\/index\.html/ },
-      findPill: { routes: [], leads: [], pages: ['web-tools:view/shell'], test: /\bfindPill\b/ },
-      overview: { routes: ['landing'], leads: ['landing'], pages: ['web-tools:view/landing', 'web-tools:view/project/overview'], test: /\boverview\b/ },
-      gallery: { routes: ['pages'], leads: ['pages'], pages: ['web-tools:view/pages', 'web-tools:view/project/pages'], test: /\bgallery\b/ },
     };
     for (const name of inlineNamesOf(appSrc)) {
       const fnSrc = extractInlineFn(appSrc, name);
@@ -353,7 +359,7 @@ export function deriveComponents(root) {
         pages: meta.pages.filter(u => unitSet.has(u)).join(';'),
         patterns: (fnSrc.match(/\bdata-pattern=/g) || []).length,
         kits: '',
-        events: uniq(fnSrc, /(?:\$dispatch|new CustomEvent)\(\s*['"`]([\w:.-]+)['"`]/g).join(';'),
+        events: uniq(fnSrc, SENDS).join(';'),
         options: '',
         hears: hearsOf(code).join(';'),
         codes: [...codes].map(([k, n]) => k + ':' + n).join(';'),
@@ -395,7 +401,7 @@ export function deriveComponents(root) {
       pages: unitSet.has(ownUnit) ? ownUnit : '',
       patterns: (src.match(/\bdata-pattern=/g) || []).length,
       kits: uniq(src, /['"`]kits\/([\w-]+)\.js/g).join(';'),
-      events: uniq(src, /(?:\$dispatch|new CustomEvent)\(\s*['"`]([\w:.-]+)['"`]/g).join(';'),
+      events: uniq(src, SENDS).join(';'),
       options: '',
       hears: hearsOf(code).join(';'),
       codes: [...codes].map(([k, n]) => k + ':' + n).join(';'),
@@ -410,25 +416,20 @@ export function deriveComponents(root) {
   return rows.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-// ── CLI: restamp (or --check) docs/components.csv ──────────────────────────
+// ── CLI: write docs/components.csv, or with --print write it to stdout ─────
+//
+// --print answers for the tree as it stands, which a branch's committed copy
+// does not: docs/components.csv is written on main (docs/commit-rules.csv).
+// python/look-link.py reads it that way.
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const file = path.join(repoRoot, 'docs', 'components.csv');
-  const checkOnly = process.argv.includes('--check');
-  let current = '';
-  try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
-  const rows = keepCounts(deriveComponents(repoRoot), parseCsv(current), ['lines', 'loads'], checkOnly ? QUARTER : TENTH);
-  const bytes = writeCsv(rows, COMPONENTS_COLS);
-  if (checkOnly) {
-    if (current !== bytes) {
-      console.error('docs/components.csv is behind its sources; run: npm run components-index');
-      process.exit(1);
-    }
-    process.exit(0);
+  const rows = deriveComponents(repoRoot), bytes = writeCsv(rows, COMPONENTS_COLS);
+  if (process.argv.includes('--print')) process.stdout.write(bytes);
+  else {
+    writeFileSync(path.join(repoRoot, 'docs', 'components.csv'), bytes);
+    console.log(`components-index: ${rows.length} components; ${rows.filter(r => r.leads).length} lead an app view, ${rows.filter(r => r.setups).length} have a setup, ${rows.filter(r => r.seen_at).length} name where the app shows them, `
+      + `${rows.filter(r => r.patterns).length} declare a pattern, ${rows.filter(r => r.tested === 'yes').length} tested`);
+    for (const r of rows.filter(r => !r.gloss)) console.log('  no gloss  ' + r.path);
+    for (const r of rows.filter(r => !r.names)) console.log('  no Alpine.data name  ' + r.path);
   }
-  writeFileSync(file, bytes);
-  console.log(`components-index: ${rows.length} components; ${rows.filter(r => r.leads).length} lead an app view, ${rows.filter(r => r.setups).length} have a setup, ${rows.filter(r => r.seen_at).length} name where the app shows them, `
-    + `${rows.filter(r => r.patterns).length} declare a pattern, ${rows.filter(r => r.tested === 'yes').length} tested`);
-  for (const r of rows.filter(r => !r.gloss)) console.log('  no gloss  ' + r.path);
-  for (const r of rows.filter(r => !r.names)) console.log('  no Alpine.data name  ' + r.path);
 }

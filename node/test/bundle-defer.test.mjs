@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { parse } from 'acorn';
 import { bundleText } from '../build/bundle-text.mjs';
 import { registers, heldBack, manifest } from '../build/registrations.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
@@ -81,19 +82,43 @@ test('each file it passes runs with the page taken away, and registers what it s
   for (const f of passed) {
     const { globals, data, part } = said.get(f), got = runAlone(f);
     for (const g of globals) assert.ok(got.set.includes(g), `${f} did not set window.${g}`);
-    for (const c of data) assert.ok(got.data.includes(c), `${f} did not register ${c}`);
+    assert.deepEqual(got.data.sort(), data, `${f}: the components it registers`);
     const own = got.set.filter(g => !globals.includes(g) && !/^__\w+Parts$/.test(g));
     for (const g of own) assert.ok([...said].some(([h, r]) => h !== f && r.globals?.includes(g)), `${f} also set window.${g}`);
     assert.equal(part, got.set.some(g => /^__\w+Parts$/.test(g)), f + ' and its host marker');
   }
+  const two = registers('document.addEventListener("alpine:init", () => { Alpine.data("two", () => ({})); Alpine.data("one", () => ({})); });');
+  assert.deepEqual(two.data, ['one', 'two'], 'a file with two components declares both');
 });
 
-test('the app holds back most of what it loads at start, and says so in its bundle', () => {
+test('the app holds back every file it loads at start that only registers, and says so in its bundle', () => {
   const app = readFileSync(path.join(repoRoot, 'dist/app.js'), 'utf8');
   const rows = [...app.slice(app.indexOf('const __DEFER = {'), app.indexOf('let __alpineUp')).matchAll(/^  "lib\/([^"]+)": (\[.*\]),$/gm)];
   assert.ok(rows.length > 60, rows.length + ' files held back');
   for (const [, f, held] of rows) assert.deepEqual(JSON.parse(held), [said.get(f).globals, said.get(f).data], f);
+  const boots = [...app.matchAll(/window\.gh\.load\("([^"]+)"\)/g)].map(m => m[1]);
+  assert.ok(boots.length > 20, boots.length + ' files booted');
+  const due = heldBack([...new Set([...manifest(text('gh-boot.js')), ...boots])], said);
+  assert.deepEqual(Object.keys(due).filter(f => !rows.some(r => 'lib/' + r[1] === f)), []);
   assert.ok(!/window\.gh\.load\("alpineComponents\/floor-prompts\.js"\)/.test(app), 'a part its host loads is not booted');
+});
+
+// Alpine's own files run as soon as the page's script waits for anything but a microtask,
+// and app() with them. A kit that came after such a wait would be missing as the first view
+// is drawn.
+test('the app waits for nothing between its bundle and the last kit it loads', () => {
+  const block = /<script type="module">([^]*?)<\/script>/.exec(readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8'))[1];
+  const { body } = parse(block, { ecmaVersion: 'latest', sourceType: 'module' }), from = body.findIndex(n => n.type === 'TryStatement') + 1;
+  const waits = body.slice(from).filter(n => n.type === 'ExpressionStatement' && n.expression.type === 'AwaitExpression').map(n => block.slice(n.start, n.end));
+  const paths = waits.map(w => /^await gh\.load\('([\w./-]+)'\);$/.exec(w)?.[1]);
+  assert.deepEqual(waits.filter((w, i) => !paths[i]), [], 'only loads are waited for');
+  assert.ok(from > 0 && paths.length > 40, paths.length + ' loads');
+  assert.equal(paths[0], 'kits/search-groups.js', 'which app() reads the address by');
+  const app = readFileSync(path.join(repoRoot, 'dist/app.js'), 'utf8');
+  // own way: which files the built bundle carries
+  assert.deepEqual(paths.filter(f => !app.includes('  "lib/' + f + '": ')), [], 'each is in the bundle, so none goes to the network');
+  // own way: the page's boot block runs only in a browser, and the wait it may not hold is one of its lines
+  for (const n of body.slice(from)) if (n.type !== 'ExpressionStatement') assert.doesNotMatch(block.slice(n.start, n.end), /\bawait\b/);
 });
 
 // ── A built bundle, imported ────────────────────────────────────────────────
@@ -139,6 +164,17 @@ test('a held file runs at the first use of a name it sets, once', async () => {
     window.Tally.n = 2;
     assert.equal(window.Tally.n, 2, 'a plain property from then on');
     assert.deepEqual(p.ran(), ['tally']);
+  } finally { p.close(); }
+});
+
+test('a run of loads from the bundle is in before any other task runs', async () => {
+  const p = await page();
+  try {
+    let other = false;
+    setImmediate(() => { other = true; });
+    for (const f of Object.keys(FILES)) await p.gh.load(f);
+    assert.equal(other, false, 'the loads waited for microtasks alone');
+    assert.ok('Tally' in window && window.Early.up);
   } finally { p.close(); }
 });
 

@@ -19,6 +19,7 @@
   //   &title=Surfacing  the board's name &group=medium       how far near-alike icons fold
   const ref = new URLSearchParams(location.search).get('use');
   if (ref) {
+    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
     const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
     const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
@@ -27,7 +28,7 @@
     await import('../dist/web-tools.js');
   }
   await gh.load('kits/repo-address.js');
-  await gh.load('alpineComponents/user-call-form.js');
+  await gh.load('kits/call-answer.js');
   await gh.load('kits/title-tip.js');
   const P = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
   const S = {
@@ -187,20 +188,18 @@
     try {
       const entry = { answer: 'Picked', picks: S.picks.map(p => ({ id: p.id, href: p.href || '' })),
                       note: S.note.trim(), at: new Date().toISOString() };
-      const pr = S.call.pr && S.post ? window.UserCallForm.prOf(S.call.pr) : null;
+      const pr = S.call.pr && S.post ? window.CallAnswer.prOf(S.call.pr) : null;
       const id = S.call.id || S.at.path.split('/').pop().replace(/\.json$/, '');
       const comment = pr ? `**User call: ${S.call.question}**\n\nAnswer: **Picked**, ${entry.picks.length}\n\n`
         + entry.picks.map(x => `- [${x.id.replace(/^\w+ /, '')}](${x.href})`).join('\n')
         + (entry.note ? '\n\n> ' + entry.note : '') + `\n\n_${id}, sent from the image board._` : '';
-      S.sent = await window.UserCallForm.postAnswer({ repo: S.at.repo, ref: S.at.ref || 'main', path: S.at.answers, entry, pr, comment });
+      S.sent = await window.CallAnswer.postAnswer({ repo: S.at.repo, ref: S.at.ref || 'main', path: S.at.answers, entry, pr, comment });
     } catch (e) { S.err = 'Not sent: ' + (e?.message || e); }
     S.sending = false; render();
   }
   const sentNow = () => S.sent && JSON.stringify((S.sent.picks || []).map(x => x.id)) === JSON.stringify(S.picks.map(p => p.id))
     && (S.sent.note || '') === S.note.trim();
   const closed = () => !!S.call && (S.call.status === 'closed' || !!S.call.closed);
-  const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000);
-    return m < 1 ? 'just now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
   const sendLabel = () => S.sending ? 'Sending' : sentNow() ? 'Sent' : S.sent ? 'Send again' : 'Send';
   const canSend = () => S.picks.length && !S.sending && !sentNow() && !closed();
   // The call form's answer button: ghost, tinted with the primary colour.
@@ -245,7 +244,7 @@
   }
 
   function render() {
-    const pr = S.call?.pr ? window.UserCallForm.prOf(S.call.pr) : null;
+    const pr = S.call?.pr ? window.CallAnswer.prOf(S.call.pr) : null;
     document.getElementById('top').innerHTML = `
       <div class="flex flex-col gap-1.5 px-4 pt-3 pb-1">
         <h1 class="text-xl font-semibold leading-snug">${esc(S.title)}</h1>
@@ -270,17 +269,17 @@
       ? `<button type="button" id="send" class="${ACT}" ${canSend() ? '' : 'disabled'}><i class="ph ph-paper-plane-tilt"></i><span>${sendLabel()}</span></button>`
       : `<button type="button" id="copy" class="${ACT}" ${S.picks.length ? '' : 'disabled'}><i class="ph ph-copy"></i><span>${S.copied === 'ok' ? 'Copied' : 'Copy'}</span></button>`;
     document.getElementById('foot').innerHTML = `
-      <div class="flex items-center gap-3 py-2.5 pl-4 pr-20">
+      <div class="flex items-center gap-3 py-2.5 px-4">
         <div class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
           <span class="shrink-0 text-sm font-medium">${S.picks.length} picked</span>
           ${S.picks.map(p => `<button type="button" data-id="${esc(p.id)}" class="shrink-0 rounded border border-base-200 bg-base-100 p-1">${thumb(p)}</button>`).join('')}
         </div>
         ${action}
       </div>
-      ${S.call ? `<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pb-2.5 pl-4 pr-20">
+      ${S.call ? `<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pb-2.5 px-4">
         <input id="note" value="${esc(S.note)}" placeholder="Note" class="input input-sm min-w-0 flex-1 max-sm:text-base" ${closed() ? 'disabled' : ''}>
         ${pr && !closed() ? `<label class="flex items-center gap-1 text-sm"><input type="checkbox" id="post" class="checkbox checkbox-xs" ${S.post ? 'checked' : ''}>Post on #${esc(pr.n)}</label>` : ''}
-        <span class="text-sm text-base-content/60">${closed() ? 'Closed' : S.sent ? `Sent ${(S.sent.picks || []).length} · ${ago(S.sent.at)}` : 'Not sent'}</span>
+        <span class="text-sm text-base-content/60">${closed() ? 'Closed' : S.sent ? `Sent ${(S.sent.picks || []).length} · ${window.GH.ago(S.sent.at)}` : 'Not sent'}</span>
         ${S.err ? `<span class="w-full text-sm text-error">${esc(S.err)}</span>` : ''}
       </div>` : ''}
       ${S.copied === 'manual' ? `<textarea id="picktext" readonly rows="3" class="textarea textarea-sm mx-4 mb-3 w-[calc(100%-2rem)] font-mono">${esc(pickText())}</textarea>` : ''}`;

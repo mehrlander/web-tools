@@ -10,9 +10,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { fakeClock, makeWindow, runLib, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>
@@ -24,9 +22,11 @@ const { window } = makeWindow({
     </tr></tbody></table>
   </body></html>`,
 });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/title-tip.js'), 'utf8'))();
+runLib(window, 'lib/kits/title-tip.js');
 const TitleTip = window.TitleTip;
 const $ = (sel) => window.document.querySelector(sel);
+// What the kit's stylesheet comes to for an element, jsdom applying the rules.
+const styleOf = (el) => window.getComputedStyle(el);
 
 test('the kit registers window.TitleTip and reads a title-tip off an element', () => {
   assert.equal(typeof TitleTip, 'object');
@@ -50,9 +50,8 @@ test('a blank line in a title-tip survives to the reader', () => {
   // A caller that joined two parts with a blank line (who left a comment, then
   // what the cell stores) meant the break. white-space:normal collapsed it and
   // ran the two parts together as one sentence.
-  assert.match(TitleTip.CSS, /white-space:pre-line/);
-  assert.doesNotMatch(TitleTip.CSS, /white-space:normal/);
   TitleTip.open('#b');
+  assert.equal(styleOf($('#wt-title-tip')).whiteSpace, 'pre-line');
   assert.equal(window.document.getElementById('wt-title-tip').textContent,
     'First line.\n\nSecond line.');
   TitleTip.close();
@@ -61,9 +60,19 @@ test('a blank line in a title-tip survives to the reader', () => {
 test('the panel holds nothing tappable and never scrolls, which is the line between a title-tip and a panel-tip', () => {
   // The moment its content needs a tap, a link or a copy button, or a
   // scrollbar, it is a panel-tip and the panel-tip half of the rule applies instead.
-  assert.match(TitleTip.CSS, /#wt-title-tip\{[^}]*pointer-events:none/s);
-  assert.match(TitleTip.CSS, /#wt-title-tip\{[^}]*overflow:hidden/s);
-  assert.match(TitleTip.CSS, new RegExp(`max-height:calc\\(${TitleTip.LINES} \\* 1\\.45em`));
+  const el = $('#c'), was = TitleTip.repoMark;
+  const extras = { 'data-title-tip-lead-icon': 'ph ph-user', 'data-title-tip-pills': '68 people|$72K', 'data-title-tip-repo': 'o/r' };
+  for (const [k, v] of Object.entries(extras)) el.setAttribute(k, v);
+  TitleTip.repoMark = () => '<svg></svg>';
+  TitleTip.open(el);
+  const panel = $('#wt-title-tip');
+  assert.ok(panel.querySelector('svg') && panel.querySelector('.wt-title-tip-pills') && panel.querySelector('.ph-user'), 'everything a title-tip can hold is in it');
+  assert.equal(panel.querySelector('a, button, input, select, textarea, summary, [tabindex], [role="button"]'), null);
+  const { pointerEvents, overflow, maxHeight } = styleOf(panel);
+  assert.deepEqual([pointerEvents, overflow, maxHeight], ['none', 'hidden', `calc(${TitleTip.LINES * 1.45}em + 14px)`]);
+  TitleTip.close();
+  TitleTip.repoMark = was;
+  for (const k of Object.keys(extras)) el.removeAttribute(k);
 });
 
 test('on a screen with no hover the open title-tip takes its own tap and closes on it', () => {
@@ -82,13 +91,19 @@ test('on a screen with no hover the open title-tip takes its own tap and closes 
   assert.equal(reached, false, 'nothing under the title-tip saw it');
 });
 
-test('a title-tip that fits says so; the overflow report is a browser measurement', () => {
-  // jsdom lays nothing out, so every title-tip fits here; what is held is the
-  // contract, that fits() reads the open panel and answers for the element
-  // asked about.
+test('a title-tip that fits says so, and one that is clipped is reported once', (t) => {
+  // jsdom lays nothing out, so every title-tip fits until the panel is given
+  // heights by hand.
   TitleTip.open('#a');
   assert.equal(TitleTip.fits($('#a')), true);
   assert.equal(TitleTip.fits($('#b')), true, 'a title-tip that is not open cannot be overflowing');
+  const panel = $('#wt-title-tip'), warn = t.mock.method(window.console, 'warn', () => {});
+  Object.defineProperties(panel, { scrollHeight: { value: 200, configurable: true }, clientHeight: { value: 118, configurable: true } });
+  TitleTip.open('#b');
+  assert.equal(TitleTip.fits($('#b')), false);
+  TitleTip.close(); TitleTip.open('#b');
+  assert.equal(warn.mock.callCount(), 1, 'said once per element');
+  delete panel.scrollHeight; delete panel.clientHeight;
   TitleTip.close();
 });
 
@@ -157,7 +172,7 @@ test('a lead line is its own bold row above the title-tip, and never markup', ()
   assert.equal(lead.tagName, 'B');
   assert.equal(panel.textContent, 'slm4303:input the hours anticipated',
     'both parts are present; the row break is CSS, not a character');
-  assert.match(TitleTip.CSS, /\.wt-title-tip-lead\{display:block;font-weight:600\}/);
+  assert.deepEqual([styleOf(lead).display, styleOf(lead).fontWeight], ['block', '600']);
   TitleTip.close();
 });
 
@@ -311,19 +326,72 @@ test('a disabled control ignores the tap, so its title-tip takes it', () => {
   TitleTip.close(); l.remove();
 });
 
+// The panel takes the pointer on a phone, and lets it through the moment it
+// closes, so the click after the press lands on what the tip covered.
+test('the tap that shuts a tip does not press what lies under it, and the next one does', () => {
+  const under = window.document.body.appendChild(window.document.createElement('button'));
+  let pressed = 0;
+  under.addEventListener('click', () => pressed++);
+  TitleTip.open('#a');
+  tap(window.document.getElementById('wt-title-tip').firstChild, 'touch');
+  assert.equal(isShown(), false);
+  under.click();
+  assert.equal(pressed, 0, 'the click of the tap that closed the tip');
+  tap(under, 'touch');
+  under.click();
+  assert.equal(pressed, 1);
+  under.remove();
+});
+
+test('a pointer back on its trigger inside the grace keeps the tip', async (ctx) => {
+  const { advance } = fakeClock(ctx, window), a = $('#a'), was = window.matchMedia;
+  window.matchMedia = () => ({ matches: true });
+  ctx.after(() => { window.matchMedia = was; });
+  const go = (type) => a.dispatchEvent(new window.MouseEvent(type, { bubbles: true, relatedTarget: window.document.body }));
+  go('pointerover');
+  await advance(200);
+  assert.equal(isShown(), true);
+  go('pointerout');
+  await advance(100);
+  go('pointerover');
+  await advance(500);
+  assert.equal(isShown(), true, 'the close was called off');
+  go('pointerout');
+  await advance(500);
+  assert.equal(isShown(), false);
+});
+
+test('a tip closes when its trigger is redrawn away', async () => {
+  const s = window.document.body.appendChild(window.document.createElement('span'));
+  s.setAttribute('data-title-tip', 'gone soon');
+  TitleTip.open(s);
+  s.remove();
+  await until(() => !isShown(), 'the close');
+});
+
+test('a tip filled in after the element is drawn gives it a tab stop', async () => {
+  const s = window.document.body.appendChild(window.document.createElement('span'));
+  s.setAttribute('data-title-tip', '');
+  TitleTip.refresh();
+  assert.equal(s.hasAttribute('tabindex'), false);
+  s.setAttribute('data-title-tip', 'filled');
+  await until(() => s.getAttribute('tabindex') === '0', 'the tab stop');
+  s.remove();
+});
+
 test('a control keeps its look, and stays the only tab stop for what it holds', () => {
-  assert.match(TitleTip.CSS, /:is\([^)]*button[^)]*\)\[data-title-tip\],:is\([^)]*button[^)]*\) \[data-title-tip\]\{text-decoration:none\}/);
   const b = window.document.createElement('button');
   b.innerHTML = '<span data-title-tip="inner label">x</span>';
   window.document.body.append(b);
   TitleTip.refresh();
   assert.equal(b.firstChild.hasAttribute('tabindex'), false, 'the button is the tab stop');
+  assert.equal(styleOf(b.firstChild).textDecoration, 'none');
   b.remove();
 });
 
 test('a second copy of the kit defers to the first', () => {
   const first = window.TitleTip;
-  new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/title-tip.js'), 'utf8'))();
+  runLib(window, 'lib/kits/title-tip.js');
   assert.equal(window.TitleTip, first);
 });
 

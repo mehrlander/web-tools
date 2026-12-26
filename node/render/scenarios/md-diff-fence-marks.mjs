@@ -20,6 +20,8 @@
 // pass a one-sided check. The demo's fence appears three times, once per
 // reading of the change, and only the INLINE reading carries marks: the other
 // two are the control and must still be coloured.
+//
+// test:browser: lib/kits/demos/md-diff.html --width 390 --height 700
 export default async function (page) {
   const seen = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('.md-diff-change pre code')].map((c) => ({

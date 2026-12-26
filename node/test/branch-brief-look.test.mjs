@@ -11,19 +11,23 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const HUB = 'mehrlander/web-tools';
 const TIP = '0123456789abcdef0123456789abcdef01234567';
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
 
 // stage.js is declared by one route, so it is narrow: a branch touching it is
 // ON Stage. repo-activity-cache.js is declared by three (WIDE in kits/route-activity.js),
-// so it is wide: a branch touching
-// only that is NEAR them. Both cases in one changeset, plus a page that renders
-// itself and a lib change with no rebuilt bundle.
+// so it is wide: a branch touching only that is NEAR them. Both cases in one
+// changeset, plus a page that renders itself and a lib change with no rebuilt
+// bundle. app-routes.test.mjs holds the real manifest.
+const ROUTES = `key,address,label,stop,group,what,files,note,tabs,reads,lands
+stage,?view=stage,Stage,Stage,estate,.,lib/alpineComponents/stage.js,,,,
+branches,?view=branches,Branches,Activity,estate,.,lib/kits/repo-activity-cache.js,,,,
+writes,?view=writes,Writes,Activity,estate,.,lib/kits/repo-activity-cache.js,,,,
+lists,?view=lists,Lists,Lists,estate,.,lib/kits/repo-activity-cache.js,,,,
+`;
 const compare = {
   status: 'ahead', ahead_by: 1, behind_by: 0,
   commits: [{ sha: TIP, commit: { author: { date: '2026-08-22T00:00:00Z' }, message: 'work' } }],
@@ -36,73 +40,53 @@ const compare = {
   ],
 };
 
-const routesCsv = readFileSync(path.join(repoRoot, 'docs/app-routes.csv'), 'utf8');
-const vocabCsv = readFileSync(path.join(repoRoot, 'docs/vocabularies.csv'), 'utf8');
-
-const { window } = makeWindow({
-  html: `<!doctype html><html><body><div id="m"
-           x-data="branchBrief({ repo: '${HUB}', branch: 'claude/x', base: 'main' })"></div></body></html>`,
+// One branch in this harness rebuilt the pre-build, which is what lets the
+// stale-bundle warning be tested in both directions off one fixture. Only the
+// deferred branch has a PR, and that is what stages the deferral: a branch with
+// no pull request lands on Files, which asks for the compare on arrival, so the
+// wait this row has to survive only exists behind a guide. An empty body keeps
+// the markdown renderer out of jsdom.
+const gh = fakeGH({
+  files: {
+    'docs/app-routes.csv': ROUTES,
+    'docs/vocabularies.csv': 'registry,property,value,label,gloss,icon\napp-routes,group,estate,Estate,.,\n',
+  },
+  answers: {
+    'compare/**': (r) => !/rebuilt/.test(r.path) ? compare : { ...compare, files: [...compare.files,
+      { filename: 'dist/app.js', status: 'modified', additions: 200, deletions: 180, patch: '@@ -1 +1 @@' }] },
+    commits: [],
+    pulls: (r) => /claude\/y/.test(r.query.head) ? [{ number: 9, title: 'deferred', draft: true, state: 'open', body: '' }] : [],
+  },
 });
-
-for (const f of ['lib/kits/csv.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js',
-                 'lib/kits/content-registry.js', 'lib/kits/route-activity.js',
-                 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(window);
-}
-
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
-  async compare(base, head) {
-    // One branch in this harness rebuilt the pre-build, which is what lets the
-    // stale-bundle warning be tested in both directions off one fixture.
-    return /rebuilt/.test(String(head) + String(base) + String(this.ref))
-      ? { ...compare, files: [...compare.files,
-          { filename: 'dist/app.js', status: 'modified',
-            additions: 200, deletions: 180, patch: '@@ -1 +1 @@' }] }
-      : compare;
-  }
-  // Only the deferred branch has a PR, and that is what stages the deferral:
-  // a branch with no pull request lands on Files, which asks for the compare on
-  // arrival, so the wait this row has to survive only exists behind a guide.
-  // An empty body keeps the markdown renderer out of jsdom.
-  async req(p) {
-    return /claude(%2F|\/)y/.test(p)
-      ? [{ number: 9, title: 'deferred', draft: true, state: 'open', body: '' }] : [];
-  }
-  async get(p) {
-    if (p === 'docs/app-routes.csv') return { text: routesCsv };
-    if (p === 'docs/vocabularies.csv') return { text: vocabCsv };
-    throw Object.assign(new Error('404'), { status: 404 });   // no content registry
-  }
-}
-window.GH = FakeGH;
+const { window } = makeWindow();
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
+await startAlpine(window, ['lib/kits/csv.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js',
+  'lib/kits/content-registry.js', 'lib/kits/route-activity.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js',
+  'lib/alpine-bundle.js', 'lib/alpineComponents/file-review.js', 'lib/alpineComponents/branch-brief.js'], { plugins: ['collapse'] });
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-const { default: collapse } = await import('@alpinejs/collapse/dist/module.esm.js');
-window.Alpine = Alpine;
-Alpine.plugin(collapse);
-for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/file-review.js',
-                 'lib/alpineComponents/branch-brief.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
-await tick(8);
+// The branch page for `branch`, once it has read what it opens with.
+const page = async (branch, opts = {}) => {
+  const m = await mount(window, 'branchBrief', { props: { repo: HUB, branch, base: 'main', ...opts } });
+  await until(() => m.data.brief && !m.data.loading, 'the brief');
+  return m;
+};
+const LENT = { facts: { ahead: 2, behind: 0 }, sha: TIP };
 
-const data = Alpine.$data(window.document.getElementById('m'));
+const { data, el: lookEl } = await page('claude/x');
+await until(() => data.routeManifest, 'the routes');
 const j = (x) => JSON.parse(JSON.stringify(x));
 
 test('the manifest is read at the BRANCH ref, so a branch that adds a route shows it', () => {
-  assert.ok(data.routeManifest, 'the hub repo gets a manifest');
-  assert.ok(data.routeManifest.routes.length > 15);
+  assert.deepEqual(j(data.routeManifest.routes.map(r => r.key)), ['stage', 'branches', 'writes', 'lists']);
+  assert.deepEqual(gh.reads.filter(r => r.endsWith(':docs/app-routes.csv')), [HUB + '@claude/x:docs/app-routes.csv']);
 });
 
 test('a narrow file puts the branch ON its route; a wide one only NEAR', () => {
   const chips = j(data.routeChips);
   assert.deepEqual(chips.on.map(c => c.key), ['stage']);
   // repo-activity-cache.js carries three routes, so it dates none of them and opens none.
-  assert.ok(chips.nearCount >= 3, 'the wide file brushes every route it is declared by');
+  assert.equal(chips.nearCount, 3, 'the wide file brushes every route it is declared by');
   assert.equal(chips.nearTitle.includes('Stage'), false, 'a route is on one side only');
   assert.ok(chips.nearTitle.includes('lib/kits/repo-activity-cache.js'),
             'the count names the file that caused it');
@@ -116,8 +100,11 @@ test('a narrow file puts the branch ON its route; a wide one only NEAR', () => {
 test('the shared routes collapse to one slot that opens nothing', () => {
   const chips = j(data.routeChips);
   assert.equal('near' in chips, false, 'no per-route rows for the shared set');
-  assert.equal(typeof chips.nearCount, 'number');
   assert.ok(chips.nearTitle.includes('cannot be said to change'));
+  const slots = [...lookEl.querySelectorAll('*')].filter(e => !e.children.length && e.textContent === '+3 shared');
+  assert.equal(slots.length, 1);
+  assert.equal(slots[0].style.display, '');
+  assert.equal(slots[0].closest('a, button'), null);
 });
 
 // The whole point. The Open list's chips walk the page you are already on to
@@ -157,12 +144,7 @@ test('a lib change with no rebuilt bundle is called out on the row', () => {
 // when the branch did rebuild, or it is noise on every honest branch and a
 // reader learns to look past it on the one branch where it is true.
 test('a branch that rebuilt the pre-build carries no warning', async () => {
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', `branchBrief({ repo: '${HUB}', branch: 'claude/rebuilt', base: 'main' })`);
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(8);
-  const d = Alpine.$data(el);
+  const { el, data: d, done } = await page('claude/rebuilt');
   assert.ok(d.brief.files.some(f => f.path === 'dist/app.js'), 'the fixture rebuilt');
   assert.ok(d.brief.files.some(f => f.path.startsWith('lib/')), 'and it changed lib');
   assert.equal(d.bundleStale, false);
@@ -177,49 +159,25 @@ test('the row has something to occupy its line with', () => {
 // the one that must not read as "this branch changes no view": in the app the
 // compare waits for a tap, so the row asks for it rather than rendering empty.
 test('a deferred compare keeps the row, as the ask for the read it needs', async () => {
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', `branchBrief({ repo: '${HUB}', branch: 'claude/y', base: 'main',
-                                           facts: { ahead: 2, behind: 0 }, sha: '${TIP}' })`);
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(8);
-  const d = Alpine.$data(el);
+  const { el, data: d, done } = await page('claude/y', { ...LENT });
   assert.equal(d.brief.pending, true,
     'a lent ahead count defers the compare, and the guide is enough to open on');
   assert.equal(d.routeChips, null, 'nothing is claimed before the diff is read');
   assert.equal(d.hasLook, true, 'and the row still holds its place');
   await d.ensureCompare();
-  await tick(3);
+  await until(() => d.routeChips, 'the chips');
   assert.deepEqual(j(d.routeChips).on.map(c => c.key), ['stage'], 'the tap fills it in');
 });
 
 test('a repo that declares no routes is answered without a request', async () => {
-  let asked = 0;
-  class Counting extends FakeGH {
-    async get(p) { if (p.startsWith('docs/app-')) asked++; return super.get(p); }
-  }
-  window.GH = Counting;
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', `branchBrief({ repo: 'me/other', branch: 'claude/z', base: 'main' })`);
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(8);
-  const d = Alpine.$data(el);
+  const { el, data: d, done } = await page('claude/z', { repo: 'me/other' });
   assert.equal(d.routeManifest, null);
   assert.equal(d.routeChips, null);
-  assert.equal(asked, 0, 'routes are one page in one repo; nobody else is asked for the CSV');
-  window.GH = FakeGH;
+  assert.deepEqual(gh.reads.filter((r) => r.startsWith('me/other') && r.includes('app-routes')), [], 'routes are one page in one repo; nobody else is asked for the CSV');
 });
 
 test('lent pages populate pageChips while brief is pending', async () => {
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', `branchBrief({ repo: '${HUB}', branch: 'claude/y', base: 'main',
-                                           facts: { ahead: 2, behind: 0 }, sha: '${TIP}',
-                                           pages: ['pages/branch.html'] })`);
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(8);
-  const d = Alpine.$data(el);
+  const { el, data: d, done } = await page('claude/y', { ...LENT, pages: ['pages/branch.html'] });
   assert.equal(d.brief.pending, true);
   assert.equal(d.pageChips.length, 1, 'lent pages populate pageChips immediately');
   assert.equal(d.pageChips[0].path, 'pages/branch.html');
@@ -234,13 +192,7 @@ const armed = (el) => {
   return sec;
 };
 test('desktop arrow keys step through the swiper while focus is in it', async () => {
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', `branchBrief({ repo: '${HUB}', branch: 'feat/arrows', base: 'main',
-                                           facts: { ahead: 2, behind: 0 }, sha: '${TIP}' })`);
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(8);
-  const d = Alpine.$data(el);
+  const { el, data: d, done } = await page('feat/arrows', { ...LENT });
   d.brief = {
     ...d.brief,
     files: [
@@ -249,7 +201,7 @@ test('desktop arrow keys step through the swiper while focus is in it', async ()
       { path: 'src/c.js', status: 'modified' },
     ],
   };
-  await tick(4);
+  await until(() => !el.querySelector('[data-swipe-section]').style.display, 'the swiper');
   assert.equal(d.swipeFiles.length, 3, 'two documents and one code file');
   assert.equal(d.at, 0, 'starts at the first file');
   const key = (k) => {
@@ -271,28 +223,23 @@ test('desktop arrow keys step through the swiper while focus is in it', async ()
   const left = key('ArrowLeft');
   assert.equal(d.at, 1, 'ArrowLeft steps back');
   assert.equal(left.defaultPrevented, true, 'and prevents default');
-  el.remove();
+  done();
 });
 
 test('arrow keys leave the page alone when neither the pointer nor focus is in the swiper', async () => {
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', `branchBrief({ repo: '${HUB}', branch: 'feat/arrows-top', base: 'main' })`);
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(8);
-  const d = Alpine.$data(el);
+  const { el, data: d, done } = await page('feat/arrows-top');
   d.brief = {
     ...d.brief,
     prs: [{ number: 10, title: 'PR 10', body: 'Guide content', state: 'open' }],
     files: [{ path: 'src/app.js', status: 'modified' }, { path: 'src/b.js', status: 'modified' }],
   };
-  await tick(4);
+  await tick();
   armed(el);
   window.document.body.focus();
   const e = new window.KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true, bubbles: true });
   window.document.body.dispatchEvent(e);
   assert.equal(d.at, 0, 'the swiper does not move');
   assert.equal(e.defaultPrevented, false, 'and the key is not taken, so the guide can scroll');
-  el.remove();
+  done();
 });
 

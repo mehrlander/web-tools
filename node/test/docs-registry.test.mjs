@@ -15,11 +15,11 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
-import { deriveReach, deriveWords, CHANNELS, stripComments } from '../build/docs-reach.mjs';
-import { keepCount, QUARTER } from '../build/counts.mjs';
+import { CHANNELS, stripComments } from '../build/docs-reach.mjs';
 
-const registry = { documents: parseCsv(readFileSync(path.join(repoRoot, 'docs', 'docs.csv'), 'utf8'))
-  .map(d => ({ ...d, words: +d.words })) };
+// `reach` and `words` are filled in on main only (docs/commit-rules.csv), so a
+// row a branch adds leaves both blank, and neither is held to the tree here.
+const registry = { documents: parseCsv(readFileSync(path.join(repoRoot, 'docs', 'docs.csv'), 'utf8')) };
 
 // `measured` was added 2026-08-05. Five rows were describing that genre in
 // their maintenance prose ("per-claim verification dates", "re-probe on a new
@@ -53,48 +53,16 @@ test('every docs/ file is claimed by exactly one document row, and every row exi
   for (const p of rowSet) assert.ok(onDisk.has(p), 'in the registry but not on disk: ' + p);
 });
 
-test('every document row is typed: subject, status, reach, words, maintenance', () => {
+test('every document row is typed: subject, status, maintenance, and reach and words where filled in', () => {
   for (const d of registry.documents) {
     assert.ok(d.subject && d.subject.length > 5, d.path + ': subject');
     assert.ok(!d.status || STATUSES.has(d.status),
       d.path + ': status must be blank or one of ' + [...STATUSES] + ', got ' + d.status);
-    assert.ok(CHANNELS.includes(d.reach),
+    assert.ok(!d.reach || CHANNELS.includes(d.reach),
       d.path + ': reach must be one of ' + CHANNELS + ', got ' + d.reach);
-    assert.ok(Number.isInteger(d.words) && d.words >= 0,
+    assert.match(d.words, /^\d*$/,
       d.path + ': words must be a non-negative integer, got ' + d.words);
     assert.ok(d.maintenance && d.maintenance.length > 5, d.path + ': maintenance');
-  }
-});
-
-// Reach is derived, never declared. The registry carries a copy so the Docs tab
-// can render it without walking the repo, and this holds the copy to the
-// derivation on every run. Add a doc, or name an existing one from a skill or a
-// page, and the field moves on its own; forget to restamp it and this fails
-// with the command that fixes it.
-test('the declared reach of every document matches the derivation', () => {
-  const derived = deriveReach(repoRoot, registry.documents.map(d => d.path));
-  for (const d of registry.documents) {
-    const { channel, via } = derived.get(d.path);
-    assert.equal(d.reach, channel,
-      `${d.path}: declared reach "${d.reach}" but derivation says "${channel}"` +
-      (via ? ` (named by ${via})` : '') + '; restamp with: npm run docs-reach');
-  }
-});
-
-// Words is the second derived field and is held the same way. It matters more
-// than it looks: reach counts files and words weighs them, and on this folder
-// the two disagree sharply. The 17 orphans are 40% of the files and 17% of the
-// words, so a registry carrying only the count points at the tail while the
-// mass sits in a handful of reachable documents.
-//
-// The count is stored as node/build/counts.mjs stores one, so a declared value
-// passes while it is within a quarter.
-test('the declared words of every document matches the derivation', () => {
-  const derived = deriveWords(repoRoot, registry.documents.map(d => d.path));
-  for (const d of registry.documents) {
-    assert.equal(d.words, keepCount(d.words, derived.get(d.path), QUARTER),
-      `${d.path}: declared ${d.words} words but the file has ${derived.get(d.path)}` +
-      '; restamp with: npm run docs-reach');
   }
 });
 

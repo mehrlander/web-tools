@@ -9,35 +9,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, until, repoRoot } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, tick, until, repoRoot, STATE_FILES } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-class StubGH {
-  static ago() { return 'just now'; }
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'just now'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async commits() { return []; }
-  async req() { return {}; }
-  async get(name) {
-    if (name === 'state/sessions.json') return { text: '{"rows":[]}', sha: 's' };
-    if (name === 'state/activity.json') return { text: '{"repos":{}}', sha: 'a' };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-}
+const gh = fakeGH({
+  files: { 'state/sessions.json': { rows: [] }, 'state/activity.json': { repos: {} } },
+  answers: { '/user/repos': [], commits: [] },
+});
 const { window } = makeWindow({ html: '<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>' });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = gh.GH;
 window.gh = { load: async () => {} };
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [], hasToken: () => true, _authState: 'auth', view: 'sessions',
                  refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {} };
 window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 const Alpine = await startAlpine(window, [
-  'lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
-  'lib/kits/branch-status.js', 'lib/kits/write-kinds.js', 'lib/kits/surface.js', 'lib/alpineComponents/estate.js',
+  'lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
+  'lib/kits/branch-status.js', 'lib/kits/write-kinds.js', 'lib/kits/surface.js', ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
-const text = () => window.document.getElementById('es').textContent.replace(/\s+/g, ' ');
+await openEstateParts(data);
+const text = () => readerSees(window.document.getElementById('es')).replace(/\s+/g, ' ');
 
 test('an empty list names a control the pane has', async () => {
   for (const [view, line] of [['sessions', /The sessions cache is empty\. Tap “checked” above/],
@@ -54,9 +47,30 @@ test('an empty list names a control the pane has', async () => {
 });
 
 test('no line in the component tells the reader to press Refresh on a pane', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
+  const src = ESTATE_FILES.map((f) => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n');
   const code = src.replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
-  assert.deepEqual(code.match(/.*(?:Press Refresh|Refresh to |Refresh this pane|a Refresh|cache is cold|h throttle).*/g) || [], []);
+  assert.deepEqual(code.match(/.*(?:(?:[Pp]ress|[Tt]ap|[Cc]lick|[Hh]it|[Uu]se) Refresh|Refresh to |Refresh this pane|a Refresh|cache is cold|h throttle).*/g) || [], []);
+});
+
+test('the search box says what the open pane is searched by', async () => {
+  const box = () => window.document.querySelector('[aria-label="Search activity"]').getAttribute('placeholder');
+  for (const [view, hint] of [['sessions', 'Sessions by ask, branch or file'], ['branches', 'Branches by name, commit or PR'], ['writes', 'Commits by message, repo or SHA']]) {
+    window.__app.view = view;
+    await until(() => box() === hint, view);
+  }
+});
+
+test('the time scope\'s button counts the sessions in it', async () => {
+  const at = (hours) => new Date(Date.now() - hours * 3600000).toISOString();
+  const session = (id, hours) => ({ id, agent: '', day: at(hours).slice(0, 10), started: at(hours), ended: at(hours), repos: [], branches: [], mins: 1, ask: 'do a thing', state: 'ready' });
+  window.__app.view = 'sessions';
+  data.sessionRows_ = [session('aaa11111', 1), session('bbb22222', 2), session('ccc33333', 90)];
+  const count = (scope) => window.document.querySelector(`[data-scope="${scope}"] span:last-child`)?.textContent;
+  data.sessionScope = 'day';
+  await until(() => count('day') === '2', 'the day');
+  data.sessionScope = 'all';
+  await until(() => count('all') === '3', 'every one');
+  data.sessionRows_ = []; data.sessionScope = 'day';
 });
 
 test('the nesting note counts what the histogram shows', async () => {

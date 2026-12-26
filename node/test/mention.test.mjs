@@ -17,6 +17,7 @@ const TREES = {
     { path: 'README.md', type: 'blob' },
   ],
   'me/dest': [
+    { path: 'README.md', type: 'blob' },
     { path: 'docs', type: 'tree' },
     { path: 'docs/guide.md', type: 'blob' },
     { path: 'src', type: 'tree' },
@@ -78,7 +79,7 @@ const plain_ = (v) => JSON.parse(JSON.stringify(v));
 
 test('mounts with no startup warnings or errors', () => {
   assert.deepEqual(problems, []);
-  assert.ok(plain.description.length > 0);
+  assert.ok(window.document.querySelector('#plain textarea'), 'the picker is drawn');
 });
 
 // ---- default single-repo mode ------------------------------------------
@@ -113,17 +114,20 @@ test('a root that fails to load still appears, empty', () => {
 });
 
 test('descending a repo shows its own tree, folders first', () => {
+  roots.jump(0);
   roots.choose(find(roots.tree, 'me/dest'));
   assert.equal(roots.scope.length, 1);
   assert.equal(roots.scope[0].repo, 'me/dest');
   const names = roots.children().map((n) => n.name);
-  assert.deepEqual(plain_(names), ['docs', 'src']); // both folders, alnum
+  assert.deepEqual(plain_(names), ['docs', 'src', 'README.md']);
 });
 
 test('picking a file emits a fully-qualified {repo, ref, path}', () => {
   const el = window.document.getElementById('roots');
   const read = capture(el);
-  // From repo root of me/dest (scope set by the previous test), go into src…
+  roots.jump(0);
+  roots.choose(find(roots.tree, 'me/dest'));
+  // From the root of me/dest go into src…
   roots.choose(find(roots.children(), 'src'));
   // …then pick the file.
   roots.choose(find(roots.children(), 'index.js'));

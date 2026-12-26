@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot } from './bootstrap.mjs';
+import { ESTATE_FILES } from './estate-source.mjs';
 
 const KIT = 'lib/kits/repo-mark.js';
 const src = readFileSync(path.join(repoRoot, KIT), 'utf8');
@@ -32,7 +33,7 @@ const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29"><g
 const OWN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="4.5 4.5 23 23"><path fill="#2563eb" d="M5 5 H27 V27 Z"/></svg>';
 
 const { window } = makeWindow();
-const reads = [];
+const reads = [], refused = new Set();   // a path in `refused` answers 502
 const files = {
   'me/a:.web-tools.json': JSON.stringify({ icon: 'ph-house', mark: 'icon.svg', tone: 'orange' }),
   'me/a:icon.svg': INK,
@@ -47,6 +48,7 @@ window.GH = class {
   constructor(conf = {}) { this.repo = conf.repo; this.conf = conf; }
   async get(p) {
     reads.push(this.repo + ':' + p + ('ref' in this.conf ? '@' + this.conf.ref : ''));
+    if (refused.has(p)) throw Object.assign(new Error('502'), { status: 502 });
     const t = files[this.repo + ':' + p];
     if (t == null) throw Object.assign(new Error('404'), { status: 404 });
     return { text: t };
@@ -141,13 +143,14 @@ test('an SVG that cannot be read, or is not an SVG, draws the glyph', async () =
 
 test('each file and each manifest is read once, at the page\'s selection', async () => {
   reads.length = 0;
-  const [a1, a2] = await Promise.all([M.of('me/a'), M.of('me/a')]);
-  await M.load(M.spec({ mark: 'icon.svg' }, 'me/a'));
+  for (const f of ['.web-tools.json', 'icon.svg']) files['me/once:' + f] = files['me/a:' + f];
+  const [a1, a2] = await Promise.all([M.of('me/once'), M.of('me/once')]);
+  await M.load(M.spec({ mark: 'icon.svg' }, 'me/once'));
+  await M.manifest('me/once');
   await tick();
   assert.equal(a1, a2);
   assert.deepEqual([a1.glyph, a1.tone, !!a1.svg.ink], ['ph-house', 'orange', true], 'the manifest, its mark read');
-  // icon.svg was read by the earlier test, which is the memo working.
-  assert.deepEqual(reads, ['me/a:.web-tools.json'], 'no ref named, so refs= and ?use= decide');
+  assert.deepEqual(reads, ['me/once:.web-tools.json', 'me/once:icon.svg'], 'no ref named, so refs= and ?use= decide');
   assert.equal(await M.of('me/c'), null, 'a manifest declaring no icon or mark is null, for the caller to count');
   assert.equal(await M.of('me/missing'), null);
   await M.load(M.spec({ mark: 'me/hub@dev:marks/b.svg' }, 'me/a'));
@@ -178,16 +181,15 @@ test('the hub\'s drawn mark is a repository\'s default, and a manifest mark repl
 });
 
 // ── The render sites ────────────────────────────────────────────────────────
-// THE GATE. Every place that draws a repository's mark goes through the kit, so
-// a new site that reaches for `class="ph" :class="<a repo's icon>"` again is
-// the drift this file exists to end. Listed by the expressions that hold a
-// repository's icon in each file; the Map (map.js) still paints the hub's drawn
-// marks itself and is outside the gate until it moves.
-test('no render site draws a repository mark around the kit', () => {
+// Every place that draws a repository's mark goes through the kit. This holds
+// the bindings four files used before it to staying out of them, and it does not
+// see a new one written another way. The Map (map.js) paints the hub's drawn
+// marks itself.
+test('no render site brings back the bindings that drew a repository mark around the kit', () => {
   const sites = {
     'lib/alpineComponents/session-brief.js': [/:class="marks\[/, /:class="g\.icon"/],
-    'lib/alpineComponents/estate.js': [/:class="repoIcon\(/, /:class="face\(e\)\.icon"/, /:class="e\.icon"/,
-                                       /'<i class="ph[^']*'\s*\+[^;]*repoIcon\(/],
+    ...Object.fromEntries(ESTATE_FILES.map((f) => [f, [/:class="repoIcon\(/, /:class="face\(e\)\.icon"/, /:class="e\.icon"/,
+                                       /'<i class="ph[^']*'\s*\+[^;]*repoIcon\(/]])),
     // The Repos cards.
     'lib/alpineComponents/repos-view.js': [/:class="repoIcon\(/, /:class="face\(e\)\.icon"/, /:class="e\.icon"/,
                                            /'<i class="ph[^']*'\s*\+[^;]*repoIcon\(/],
@@ -199,4 +201,28 @@ test('no render site draws a repository mark around the kit', () => {
     for (const re of pats) if (re.test(text)) found.push(file + ': ' + re);
   }
   assert.deepEqual(found, [], 'draw it with RepoMark.html (the component\'s markHtml or repoMarkHtml)');
+});
+
+test('a manifest or a file that could not be read is noted, stands for a minute, and is then read again', async (t) => {
+  const now0 = window.Date.now, notes = [];
+  let now = 1e12;
+  window.Date.now = () => now;   // the kit runs in the page's realm
+  window.__note = (e, about) => notes.push(about.why);
+  t.after(() => { window.Date.now = now0; delete window.__note; refused.clear(); });
+  refused.add('.web-tools.json');
+  for (const f of ['.web-tools.json', 'icon.svg']) files['me/late:' + f] = files['me/a:' + f];
+  reads.length = 0;
+  assert.equal(await M.of('me/late'), null);
+  await M.of('me/late');
+  assert.deepEqual(reads, ['me/late:.web-tools.json'], 'a redraw does not ask again');
+  assert.deepEqual(notes, ['me/late is drawn without its manifest']);
+  now += 61000;
+  refused.clear();
+  refused.add('icon.svg');
+  assert.equal((await M.of('me/late')).glyph, 'ph-house', 'the glyph, while its mark cannot be read');
+  assert.equal(notes.at(-1), 'me/late:icon.svg is not drawn');
+  now += 61000;
+  refused.clear();
+  assert.ok((await M.of('me/late')).svg.ink);
+  assert.equal(reads.filter(r => r === 'me/late:.web-tools.json').length, 2, 'the manifest that was read is kept');
 });

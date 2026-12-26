@@ -13,7 +13,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, repoRoot, tick, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const HOUR = 3600 * 1000;
 const now = Date.now();
@@ -37,41 +38,33 @@ const SESSIONS = {
   ],
 };
 
-let gets = 0;
-class FakeGH {
-  // The views call the static GH.ago (gh-fetch.js); it answers with this
-  // fake's own formatter below.
-  static ago(d) { return FakeGH.prototype.ago.call(null, d); }
-  constructor(conf = {}) { this.repo = conf.repo || ''; }
-  ago(){ return 'a while ago'; }
-  async ls(){ return []; }
-  async repos(){ return []; }
-  async history(){ return []; }
-  async req(){ throw new Error('404'); }
-  async get(p){
-    gets++;
-    if (p.endsWith('activity.json')) return { text: JSON.stringify(ACTIVITY) };
-    if (p.endsWith('sessions.json')) return { text: JSON.stringify(SESSIONS) };
-    throw new Error('404');
-  }
-}
+const gh = fakeGH({ files: { 'state/activity.json': ACTIVITY, 'state/sessions.json': SESSIONS }, answers: { commits: [] }, methods: { ago: () => 'a while ago' } });
+gh.GH.ago = () => 'a while ago';
+const filesRead = (from) => gh.reads.slice(from).map((r) => r.split('/').pop()).sort();
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="stateView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
 
 const Alpine = await startAlpine(window, [
-  'lib/alpine-bundle.js',
+  ...STATE_FILES, 'lib/alpine-bundle.js',
   'lib/kits/crawl-runs.js',
   'lib/kits/repo-activity-cache.js',
   'lib/alpineComponents/state-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('sv'));
 const row = (key) => data.rows.find(r => r.key === key);
-await data.loadPulse();
+// A row's rail for one span, as drawn: { label, box }, `box` holding the
+// workday, the marks and the cursor.
+const rail = (key, span) => {
+  const label = [...window.document.querySelectorAll(`#state-${key} [data-part="body"] span`)].find(s => s.textContent === data.spanLabel(span));
+  return { label, box: label.nextElementSibling };
+};
+const marksOf = (key, span) => [...rail(key, span).box.children].filter(m => m.classList.contains(data.tone(row(key)).tick));
+await until(() => !data.loading && data.pulse.sessions && marksOf('activity', 24).length, 'the rails');
 
 test('only a row with a truthful stream gets a strip', () => {
   // Repo configs stores one timestamp per history entry and it is the CRAWL's
@@ -107,19 +100,13 @@ test('a tick is placed by time alone, left is older', () => {
 test('every tick is identical, so density is the only other variable', () => {
   // The strip encodes time and count. A per-event magnitude would need a second
   // variable, and no event here carries one: a commit is not bigger than
-  // another commit. Held in the template, since that is where a height or a
-  // heat scale would have to appear.
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const tick = src.slice(src.indexOf('x-for="(t, i) in (pulse['), src.indexOf('</template>', src.indexOf('x-for="(t, i) in (pulse[')));
-  assert.match(tick, /w-px h-3/, 'a fixed width and height');
-  // The colour is bound from the row's stream and not written per tick, so what
-  // this asserts here is that nothing VARIES within a rail: one class for every
-  // mark on it, resolved once from the row.
-  assert.match(tick, /:class="tone\(\S+?\)\.tick"/, 'one class for every tick on a rail');
-  assert.doesNotMatch(tick, /height:|opacity:|scale/, 'nothing may vary per event');
-  // The alpha is on the tick itself so overlapping marks compound, which is how
-  // a dense hour gets darker without anything computing a density.
-  assert.match(tick, /:style="'left:' \+ t \+ '%'"/, 'position is the only bound style');
+  // another commit.
+  const marks = marksOf('activity', 24);
+  assert.equal(marks.length, 3);
+  // own way: the case is that every tick looks the same
+  assert.equal(new Set(marks.map(m => m.className)).size, 1, 'one class for every tick on a rail');
+  assert.deepEqual(marks.map(m => m.getAttribute('style')), [...data.pulse.activity[24].ticks].map(t => `left:${t}%`),
+    'position is the only bound style');
 });
 
 test('a stream owns a colour, and the pair is locked', () => {
@@ -156,11 +143,10 @@ test('a stream tone cannot reuse a colour the estate spends on branch state', ()
   // card in the Sessions pane nests those tiles, so a pair meant to travel
   // would have arrived on a colour that already meant something else there.
   //
-  // Read out of estate.js rather than listed here, so a state palette that
+  // Read out of the files that draw it rather than listed here, so a state palette that
   // grows a colour fails this instead of silently outdating a copy of it.
-  const estate = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'estate.js'), 'utf8');
-  const palette = estate.slice(estate.indexOf('branchTileAccent(row)'),
-                               estate.indexOf('branchShort(name)'));
+  const method = (file, name) => { const src = readFileSync(path.join(repoRoot, 'lib', file), 'utf8'), at = src.indexOf('      ' + name); assert.ok(at > 0, name + ' in ' + file); return src.slice(at, src.indexOf('\n      }', at)); };
+  const palette = method('kits/estate-sessions.js', 'branchTileAccent(row)') + method('kits/estate-branch-row.js', 'BRANCH_STATE_MARK:');
   const spent = new Set([...palette.matchAll(/(?:text|bg|border)-(\w+)\//g)].map(m => m[1])
     .filter(c => !['base', 'base-content', 'base-200', 'base-300'].includes(c)));
   assert.ok(spent.has('secondary'), 'the branch-state palette still spends secondary (merged)');
@@ -182,16 +168,16 @@ test('a stream tone cannot reuse a colour the estate spends on branch state', ()
 test('last change is the newest SOURCE event, not the cache commit', () => {
   // The whole point. The cache file could have been committed a minute ago over
   // a day-old commit, or hold a fresh commit and not have been rebuilt since.
-  const r = { ...row('activity'), builtAgo: 'THE CACHE COMMIT', builtAt: 'x' };
-  assert.equal(data.changeAgo(r), 'a while ago');
+  const r = { ...row('activity'), builtAt: 'x' };
+  assert.equal(data.changeAgo(r), window.GH.ago(iso(1)));
   assert.match(data.changeTitle(r), /when the source last moved/);
   assert.equal(data.pulse.activity[168].newest, iso(1));
 });
 
 test('a row with no stream still says when the cache was rebuilt', () => {
   // `updated` remains exact for what it names. Two readings, two words.
-  const r = { ...row('configs'), builtAgo: '2d ago', builtAt: 'x' };
-  assert.equal(data.changeAgo(r), '2d ago');
+  const r = { ...row('configs'), builtAt: iso(3) };
+  assert.equal(data.changeAgo(r), window.GH.ago(iso(3)));
   assert.match(data.changeTitle(r), /when this cache file was last committed/i);
 });
 
@@ -200,7 +186,9 @@ test('a quiet day reads as quiet, not as missing', () => {
                            now - 24 * HOUR, now - 40 * HOUR, 24);
   assert.equal(quiet.n, 0);
   assert.equal(quiet.partial, false, 'the list reaches past the window, so the rail is trustworthy');
-  assert.equal(data.changeAgo({ stream: 'commits', key: 'x' }), 'unknown');
+  assert.equal(data.changeAgo({ stream: 'commits', key: 'x' }), 'reading');
+  data.pulse = { ...data.pulse, still: { 168: { n: 0, newest: '' } } };
+  assert.equal(data.changeAgo({ stream: 'commits', key: 'still' }), 'none in 7d');
 });
 
 test('a list that runs out inside the window says so', () => {
@@ -214,8 +202,16 @@ test('a list that runs out inside the window says so', () => {
   assert.match(data.pulseTitle({ key: 'probe', stream: 'commits' }, 24), /unknown rather than quiet/);
 });
 
-test('teardown clears the tick and the listeners', () => {
+test('teardown clears the tick and the listeners', async () => {
+  const say = () => window.document.dispatchEvent(new window.CustomEvent('web-tools:cache-checked', { detail: { settled: true } }));
+  const asked = gh.requests.length;
+  say();
+  await until(() => gh.requests.length > asked && !data.loading, 'the view to read again after a crawl');
   data.destroy();
+  const then = gh.requests.length;
+  say();
+  await tick();
+  assert.equal(gh.requests.length, then, 'and not once it has gone');
 });
 
 test('every rail says its own span, and says it once', () => {
@@ -227,11 +223,8 @@ test('every rail says its own span, and says it once', () => {
   assert.deepEqual([...data.SPANS], [168, 24], 'context on top, detail beneath');
   assert.equal(data.spanLabel(168), '7d');
   assert.equal(data.spanLabel(24), '24h');
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const rail = src.slice(src.indexOf('const TICKS ='), src.indexOf('// THE CARD for the tick'));
-  assert.match(rail, /x-text="spanLabel\(s\)"/, 'the label reads the span it draws');
-  assert.doesNotMatch(rail, />24h<|>7d</, 'no typed copy of a span');
-});
+  for (const key of ['activity', 'sessions'])
+    assert.deepEqual([...window.document.querySelectorAll(`#state-${key} [data-part="body"] span`)].map(s => s.textContent).filter(s => /^\d+[dh]$/.test(s)), ['7d', '24h'], key);});
 
 test('a session still running counts as active now, not at its start', () => {
   // THE BUG THIS FILE EXISTS TO PREVENT REPEATING. `started` is pinned at
@@ -264,9 +257,10 @@ test('both spans come off one read of each cache', async () => {
   // The spans are two readings of events already in hand. Deriving them must
   // not cost two reads apiece: the whole reason the toggle could be retired is
   // that showing both is free once the events are loaded.
-  const before = gets;
+  forgetFiles(window);
+  const before = gh.reads.length;
   await data.loadPulse();
-  assert.equal(gets - before, 2, 'two caches, one read each, four rails');
+  assert.deepEqual(filesRead(before), ['activity.json', 'sessions.json'], 'two caches, one read each, four rails');
   const day = data.pulse.activity[24], week = data.pulse.activity[168];
   assert.ok(day && week, 'a streamed row gets a strip per span');
   // 168h reaches the 30h and 40h events the 24h span excluded.
@@ -295,16 +289,9 @@ test('the rails are tied by the calendar, not by a second fill', () => {
   assert.equal(week[0].letter, day[0].letter, 'and today is today on both');
   assert.equal(week[0].k, 0);
   // One fill in the fill channel, and it is the workday.
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const tmpl = src.slice(src.indexOf('const TICKS ='), src.indexOf('// THE CARD for the tick'));
-  // The rail box alone: the lane below it draws capsules the same way, and they
-  // are a different channel, which is the whole point of putting them there.
-  const rail = tmpl.slice(0, tmpl.indexOf('THE DAY LANE'));
-  assert.equal([...rail.matchAll(/absolute inset-y-0/g)].length, 1,
-    'exactly one full-height fill behind the marks, and it is the workday');
-  assert.match(rail, /workSpans\(s\)/, 'that one');
-  assert.doesNotMatch(tmpl, /zoomPct/, 'and no band left to draw');
-});
+  for (const s of data.SPANS)
+    assert.equal(rail('activity', s).box.querySelectorAll('.inset-y-0').length, data.workSpans(s).length,
+      'the only full-height fills behind the marks are the workdays');});
 
 // ── The tick under the pointer ─────────────────────────────────────────────
 
@@ -327,6 +314,9 @@ test('the nearest event answers, which is what makes a 1px mark reachable', () =
   assert.equal(data.peek.left, marks[0].left, 'the resolved mark is the nearest one');
   assert.ok(data.peek.ago, 'it says when');
   assert.ok(data.peek.name, 'and what');
+  // Just left of a mark is that mark, and not the one before it.
+  data.peekAt(row('activity'), 24, { ...ev, clientX: marks[1].left - 0.5 });
+  assert.equal(data.peek.left, marks[1].left);
   // Aiming at the far end resolves to the far mark, not the first one.
   data.peekAt(row('activity'), 24, { ...ev, clientX: 100 });
   assert.equal(data.peek.left, marks[marks.length - 1].left);
@@ -347,36 +337,24 @@ test('a rail with no events cannot open a card', () => {
   assert.equal(data.peek, null);
 });
 
-test('a completed crawl document wins over a cached repeat read', async () => {
-  // The crawl has already paid for and built this document. Reading the moving
-  // main URL again immediately can return the browser's pre-write response, so
-  // the event copy must feed the Branches strip while the other stream keeps
-  // its ordinary committed-file fallback.
+test('a crawl\'s new document draws the strip, and only the file that moved is read', async () => {
   const freshAt = iso(0.05);
-  const fresh = {
-    repos: { 'me/a': { recentCommits: [{ sha: 'fresh', date: freshAt }] } },
-  };
-  const before = gets;
-  await data.loadPulse({ activity: fresh });
-  assert.equal(gets - before, 1, 'only the unseeded Sessions stream is fetched');
+  gh.files['state/activity.json'] = { repos: { 'me/a': { recentCommits: [{ sha: 'fresh', date: freshAt }] } } };
+  const before = gh.reads.length;
+  // What the shell does once a crawl has saved (drawSaved), before it says so.
+  await window.StateFiles.read(data.registry(), 'state/activity.json', { fresh: true });
+  await data.loadPulse();
+  assert.deepEqual(filesRead(before), ['activity.json']);
   assert.equal(data.widest('activity').newest, freshAt,
     'last change comes from the document the crawl just produced');
-
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const done = src.slice(src.indexOf('this._done ='), src.indexOf("for (const ev of ['configs-refreshed'"));
-  assert.match(done, /e\?\.detail\?\.cache/,
-    'the refresh listener accepts the document carried by the event');
-  assert.match(done, /this\.load\(seed\)/,
-    'and threads that document into the State load');
 });
 
 test('the rail uses data-rail-cursor and no native title attribute', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const rail = src.slice(src.indexOf('const TICKS ='), src.indexOf('// THE CARD for the tick'));
-  assert.doesNotMatch(rail, /:title=/, 'the rail must not use native title tooltips');
-  assert.match(rail, /<span data-rail-cursor\b/, 'the rail carries a note cursor');
-  assert.doesNotMatch(src, /\$\{PEEK\(/, 'the inline card under the rail is removed');
-});
+  for (const s of data.SPANS) {
+    const { box } = rail('activity', s);
+    assert.equal(box.querySelectorAll('[title]').length, 0, 'the rail must not use native title tooltips');
+    assert.equal(box.querySelectorAll('[data-rail-cursor]').length, 1, 'the rail carries a note cursor');
+  }});
 
 test('tickNote formats the responsible repo, detail, branch, and relative time', () => {
   const t = Date.parse('2026-09-17T12:00:00Z');

@@ -13,30 +13,15 @@
 // now: a view's own selection wins, then an explicit one of the app's, then the
 // view's own default; an explicit main is a selection like any other.
 //
-// The method lives in the page's inline Alpine component, so it is lifted out
-// by brace matching and run as a plain function, the same tactic as the toss
-// tests.
+// The method is run detached from the shell, as a plain function.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { lift } from './lift.mjs';
+import { makeShell, page } from './shell.mjs';
 
-const SRC = fs.readFileSync(new URL('../../app/index.html', import.meta.url), 'utf8');
-
-function liftMethod(sig) {
-  const start = SRC.indexOf(sig);
-  assert.notEqual(start, -1, `${sig} not found in app/index.html`);
-  let depth = 0;
-  for (let j = SRC.indexOf('{', start + sig.length - 1); j < SRC.length; j++) {
-    if (SRC[j] === '{') depth++;
-    else if (SRC[j] === '}' && --depth === 0) return 'function ' + SRC.slice(start, j + 1);
-  }
-  throw new Error('unbalanced braces');
-}
-// selectionEntries is a plain function at module scope in the page; the method
-// calls it, so it is lifted beside it.
-const selectionEntriesSrc = liftMethod('selectionEntries(refs, skip){').replace(/^function /, 'function ');
-const appViewAddress = new Function(selectionEntriesSrc + '\n' + liftMethod('appViewAddress(v, ctx){') + '\nreturn appViewAddress;')();
+const { appViewAddress, LOOK_FRAGMENT_KEYS } = makeShell().shell;
 
 const HUB = 'mehrlander/web-tools';
 const R = '../pages/toss-render.html';
@@ -83,20 +68,23 @@ test('an app at main passes no page ref down', () => {
   assert.equal(appViewAddress(wt(), at('', '')), R + '#gh=' + HUB + ':pages/diff-tool.html', 'the deployed app has no page ref');
 });
 
+// The address the app frames the hub view at, in a window holding these globals.
+const framedAt = (win, search = '') => {
+  const { shell } = makeShell({ win, search });
+  shell.appView = wt();
+  return shell.appViewUrl;
+};
+
 test('the getter hands the method the app state: __ref and __lib tossed, a real ?use= deployed', () => {
-  const getter = SRC.slice(SRC.indexOf('get appViewUrl(){'), SRC.indexOf('get appViewUrl(){') + 600);
-  assert.match(getter, /window\.__fabHosted === true/);
-  assert.match(getter, /!!window\.__tossTop/);
-  assert.match(getter, /tossed \? \(window\.__lib \|\| ''\) : \(new URLSearchParams\(location\.search\)\.get\('use'\)/);
+  const globals = { __ref: 'page-branch', __lib: 'main' };
+  const tossed = R + '?lib=main#gh=' + HUB + '@page-branch:pages/diff-tool.html';
+  assert.equal(framedAt({ ...globals, __fabHosted: true }, '?use=lib-branch'), tossed, 'tossed, the globals and not the address');
+  assert.equal(framedAt(globals, '?use=lib-branch'), R + '?lib=lib-branch#gh=' + HUB + ':pages/diff-tool.html', 'deployed, ?use= and not the globals');
 });
 
 test('a toss-hosted app (__tossTop, not __fabHosted) hands its page ref and lib to the view', () => {
-  const src = SRC.slice(SRC.indexOf('get appViewUrl(){'));
-  const body = src.slice(0, src.indexOf('\n  },') + 4).replace(/^get appViewUrl\(\)\{/, 'function(){').replace(/\n  \},$/, '\n}');
-  const getter = new Function('window', 'location', 'selectionEntries', 'return (' + body + ');')(
-    { __tossTop: {}, __ref: 'page-branch', __lib: 'main', __refs: {} }, { search: '' }, new Function(selectionEntriesSrc + '\nreturn selectionEntries;')());
-  const self = { appView: wt(), DEFAULT_REPO: HUB, appViewAddress: appViewAddress };
-  assert.equal(getter.call(self), R + '?lib=main#gh=' + HUB + '@page-branch:pages/diff-tool.html');
+  assert.equal(framedAt({ __tossTop: {}, __ref: 'page-branch', __lib: 'main', __refs: {} }),
+    R + '?lib=main#gh=' + HUB + '@page-branch:pages/diff-tool.html');
 });
 
 // ── inside a toss, where the params shim is live ─────────────────────────────
@@ -108,19 +96,8 @@ test('a toss-hosted app (__tossTop, not __fabHosted) hands its page ref and lib 
 
 import { JSDOM } from 'jsdom';
 const TOSS = fs.readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
-function liftFn(name) {
-  const start = TOSS.indexOf(`function ${name}(`);
-  const open = TOSS.indexOf('(', start);
-  let depth = 0, after = -1;
-  for (let j = open; j < TOSS.length; j++) { if (TOSS[j] === '(') depth++; else if (TOSS[j] === ')' && --depth === 0) { after = j + 1; break; } }
-  depth = 0;
-  for (let j = TOSS.indexOf('{', after); j < TOSS.length; j++) { if (TOSS[j] === '{') depth++; else if (TOSS[j] === '}' && --depth === 0) return TOSS.slice(start, j + 1); }
-  throw new Error('unbalanced');
-}
 // addressHtml stamps the renderer's SELECTED and the resolver's source.
-const { addressHtml } = new Function('let SELECTED = {};\n' + liftFn('refForIn') + '\n' +
-  (TOSS.match(/const refForSource = [\s\S]*?;\n/) || [''])[0] +
-  ['hashNavigationShim', 'fetchShim', 'addressHtml'].map(liftFn).join('\n') + '\nreturn { addressHtml };')();
+const addressHtml = new Function('let SELECTED = {};\n' + lift(TOSS, 'refForIn', 'refForSource', 'hashNavigationShim', 'fetchShim', 'addressHtml') + 'return addressHtml;')();
 
 test('inside a toss with ?lib=main, the app still forwards main to a view with no query of its own', () => {
   // The app, tossed at page-branch with the renderer's ?lib=main.
@@ -129,8 +106,8 @@ test('inside a toss with ?lib=main, the app still forwards main to a view with n
       pageQuery: 'view=app&lib=main', lib: 'main', libAsked: 'main' });
   const { window } = new JSDOM(html, { runScripts: 'dangerously', url: 'https://mehrlander.github.io/' });
   assert.equal(window.eval("new URLSearchParams('').get('lib')"), 'main', 'the shim answers an empty parse with the page query');
-  window.eval(selectionEntriesSrc);
-  const fn = window.eval('(' + liftMethod('appViewAddress(v, ctx){') + ')');
+  window.eval(lift(page, 'selectionEntries') + '\nvar LOOK_KEYS = ' + JSON.stringify(LOOK_FRAGMENT_KEYS));
+  const fn = window.eval(`(function ${appViewAddress})`);
   const got = fn({ repo: HUB, path: 'pages/diff-tool.html' }, { hub: HUB, appRef: 'page-branch', appLib: 'main' });
   window.close();
   assert.equal(got, R + '?lib=main#gh=' + HUB + '@page-branch:pages/diff-tool.html');

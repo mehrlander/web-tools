@@ -72,15 +72,14 @@
 // A family is a reading aid computed from edges and names; it claims nothing
 // about intent, and the rule is the inquiry's to revise.
 //
-// Deterministic: sorted keys, no timestamp. Held fresh by the commit hook
-// (docs/commit-rules.csv, rule code-map) and node/test/derived-artifacts.test.mjs.
+// Deterministic: sorted keys, no timestamp. Written on main (docs/commit-rules.csv,
+// rule code-map); --print writes the map of the tree as it stands to stdout.
 import { gzipSync } from 'node:zlib';
 import { readFileSync, writeFileSync, readdirSync, statSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from './registries-load.mjs';
 import { stripModels } from './view-models.mjs';
-import { keepCount, TENTH, QUARTER } from './counts.mjs';
 import { bundleEntries } from './bundle-text.mjs';
 
 const OUT = 'data/code-map/web-tools.json';
@@ -149,7 +148,7 @@ for (const f of files) {
   if (f.startsWith('pages/')) assign.set(f, { key: 'pages:' + bootOf(f), kind: 'pages', title: BOOT_TITLE[bootOf(f)] });
   else if (L === 'entry') assign.set(f, { key: famKey(f), kind: 'entry', title: 'App shell' });
   else if (L === 'component') assign.set(f, { key: famKey(f), kind: 'household', title: base(f) });
-  else if (L === 'scaffolding') assign.set(f, { key: 'loader', kind: 'loader', title: 'Loader and boot' });
+  else if (L === 'scaffolding') assign.set(f, { key: 'loader', kind: 'loader', title: 'Scaffolding' });
   else if (L === 'op') assign.set(f, { key: 'ops', kind: 'loader', title: 'Ops' });
 }
 const shared = [];
@@ -287,20 +286,10 @@ const payload = {
   events,
   routes,
 };
-const cur = existsSync(path.join(repoRoot, OUT)) ? readFileSync(path.join(repoRoot, OUT), 'utf8') : '';
-let held = {};
-try { held = JSON.parse(cur); } catch { /* absent, or a merge left it unreadable: every count is new */ }
-const heldFiles = new Map((held.files || []).map(f => [f.path, f])), within = process.argv.includes('--check') ? QUARTER : TENTH;
-for (const f of payload.files) {
-  const was = heldFiles.get(f.path);
-  for (const k of ['lines', 'bytes', 'tests']) f[k] = keepCount(was?.[k], f[k], within);
-  for (const [b, size] of Object.entries(f.bundle || {})) for (const k of ['raw', 'gz']) size[k] = keepCount(was?.bundle?.[b]?.[k], size[k], within);
-}
 const out = JSON.stringify(payload, null, 1) + '\n';
 
-if (process.argv.includes('--check')) {
-  if (cur !== out) { console.error(`${OUT} is stale: run npm run code-map`); process.exit(1); }
-} else {
+if (process.argv.includes('--print')) process.stdout.write(out);
+else {
   mkdirSync(path.join(repoRoot, path.dirname(OUT)), { recursive: true });
   writeFileSync(path.join(repoRoot, OUT), out);
   console.log(`${OUT}: ${payload.files.length} files, ${payload.edges.length} edges, ${payload.events.length} event links, ${payload.families.length} families`);

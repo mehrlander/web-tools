@@ -7,7 +7,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, loadKit } from './bootstrap.mjs';
+import { makeWindow, loadKit, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -59,7 +59,7 @@ test('Ctrl+F in a deck opens a find bar over the slide in front', async () => {
   assert.equal(doc.activeElement, input);
   input.value = 'alpha';
   input.dispatchEvent(new window.Event('input'));
-  await new Promise(r => setTimeout(r, 220));
+  await until(() => DF.state().hits, 'the first matches');
   // Three in the front slide, case-insensitive; the neighbour's three are not counted.
   assert.equal(DF.state().hits, 3);
   input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }));
@@ -77,13 +77,31 @@ test('Ctrl+F in a deck opens a find bar over the slide in front', async () => {
   el.remove();
 });
 
+test('a match screens away is gone to at once, and a near one smoothly', async () => {
+  const el = deck(), went = [], front = el.querySelector('[data-front]');
+  front.innerHTML = '<p>delta near</p><p>delta far</p>';
+  [...front.children].forEach((p, i) => {
+    p.getBoundingClientRect = () => ({ left: 0, right: 100, width: 100, top: i * 100000 });
+    p.scrollIntoView = (o) => went.push([p.textContent, o.behavior]);
+  });
+  press();
+  const input = el.querySelector('[data-deck-find] input');
+  input.value = 'delta';
+  input.dispatchEvent(new window.Event('input'));
+  await until(() => DF.state().hits, 'the matches');
+  input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }));
+  assert.deepEqual(went, [['delta near', 'smooth'], ['delta far', 'instant']]);
+  DF.close();
+  el.remove();
+});
+
 test('a swipe to another slide runs the query again there', async () => {
   const el = deck();
   press();
   const input = el.querySelector('[data-deck-find] input');
   input.value = 'gamma';
   input.dispatchEvent(new window.Event('input'));
-  await new Promise(r => setTimeout(r, 220));
+  await until(() => DF.state().hits, 'the first match');
   assert.equal(DF.state().hits, 1);
   const track = el.firstElementChild, [front, next] = track.children;
   front.removeAttribute('data-front'); front.setAttribute('data-slide', '');
@@ -114,4 +132,18 @@ test('the session reader and a slide that took the key keep it', () => {
   assert.equal(press({ shiftKey: true }).took, false);
   assert.equal(press({ ctrlKey: false }).took, false);
   p.remove();
+});
+
+test('a count that stopped at its limit says so on every step', async () => {
+  const el = deck();
+  el.querySelector('[data-front]').textContent = 'ab '.repeat(2100);
+  press();
+  const input = el.querySelector('[data-deck-find] input'), count = () => el.querySelector('[aria-live]').textContent;
+  input.value = 'ab';
+  input.dispatchEvent(new window.Event('input'));
+  await until(() => count() === '1/2000+', 'the first count');
+  input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }));
+  assert.equal(count(), '2/2000+');
+  DF.close?.();
+  el.remove();
 });

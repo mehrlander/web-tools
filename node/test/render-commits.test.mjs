@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { resolveCdn } from '../render/cdn.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { scratchRepo } from './scratch-git.mjs';
 
 const API = 'https://api.github.com/repos/mehrlander/web-tools/commits';
 const R = (url) => resolveCdn(url, repoRoot);
@@ -24,16 +25,24 @@ test('a commit list is answered offline, main meaning the checkout', () => {
 });
 
 test('a path filter returns that file\'s last commit', () => {
-  const want = spawnSync('git', ['-C', repoRoot, 'log', '-n', '1', '--format=%H', 'HEAD', '--', 'package.json'], { encoding: 'utf8' }).stdout.trim();
-  const list = JSON.parse(R(API + '?sha=main&path=package.json&per_page=1').body);
+  // A repository of its own, since CI's checkout has one commit.
+  const repo = scratchRepo({ files: { 'a.md': '1', 'b.md': '1' } });
+  const want = repo.commit('change a', { 'a.md': '2' });
+  repo.commit('change b', { 'b.md': '2' });
+  const list = JSON.parse(resolveCdn(API + '?sha=main&path=a.md&per_page=1', repo.dir).body);
   assert.deepEqual(list.map(c => c.sha), [want]);
 });
 
 test('one commit carries its files and stats', () => {
-  const c = JSON.parse(R(API + '/' + head).body);
-  assert.equal(c.sha, head);
-  assert.ok(Array.isArray(c.files) && Array.isArray(c.parents));
+  const git = (...a) => spawnSync('git', ['-C', repoRoot, ...a], { encoding: 'utf8' }).stdout;
+  // Not a merge, whose files git names differently in each of its formats.
+  const sha = git('rev-list', '--no-merges', '-n', '1', 'HEAD').trim();
+  const c = JSON.parse(R(API + '/' + sha).body);
+  assert.equal(c.sha, sha);
+  assert.deepEqual(c.files.map(f => f.filename), git('show', '--name-only', '-z', '--format=', sha).split('\0').filter(Boolean));
+  assert.deepEqual(c.parents.map(p => p.sha), git('log', '-1', '--format=%P', sha).split(/\s+/).filter(Boolean));
   assert.equal(c.stats.total, c.stats.additions + c.stats.deletions);
+  assert.equal(c.stats.additions, c.files.reduce((n, f) => n + f.additions, 0));
 });
 
 test('an absent commit is a 404, not a pass-through', () => {

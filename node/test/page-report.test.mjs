@@ -13,8 +13,8 @@ const src = readFileSync(path.join(repoRoot, 'lib/kits/page-report.js'), 'utf8')
 
 // The kit reads a browser it must never assume is well formed, so the stub is
 // deliberately thin: anything it does not provide should be handled, not thrown.
-function load({ storage = {}, search = '', GH } = {}) {
-  const window = {};
+function load({ storage = {}, search = '', GH, gh, bare = false } = {}) {
+  const window = { gh };
   const sandbox = {
     window,
     localStorage: {
@@ -29,6 +29,7 @@ function load({ storage = {}, search = '', GH } = {}) {
     innerWidth: 430, innerHeight: 900, devicePixelRatio: 3,
     GH,
   };
+  if (bare) for (const k of Object.keys(sandbox)) if (k !== 'window' && k !== 'GH') sandbox[k] = undefined;
   new Function(...Object.keys(sandbox), src)(...Object.values(sandbox));
   return { P: window.PageReport, storage };
 }
@@ -82,6 +83,29 @@ test('the same failure is not filed twice inside the quiet window', async () => 
   assert.deepEqual(saved.map(s => s.doc.faults[0].line), ['boom', 'other']);
 });
 
+test('two triggers at one moment file one report, though the store loads first', async () => {
+  const { GH, saved } = fakeGH(), save = GH.prototype.save;
+  delete GH.prototype.save;
+  const gh = { load: async () => { GH.prototype.save = save; } };
+  const { P } = load({ GH, gh });
+  P.watch({ perLoad: 2 });
+  const fault = (line) => P.auto({ faults: [{ line }] });
+  const all = await Promise.all([fault('boom'), fault('boom'), fault('other'), fault('third')]);
+  assert.deepEqual(all.map((r) => r.why || 'filed'), ['filed', 'already filed', 'filed', 'enough for one load']);
+  assert.equal(saved.length, 2);
+});
+
+test('a report with no token to write it is not taken for filed', async () => {
+  const { GH, saved } = fakeGH();
+  const { P, storage } = load({ GH: class extends GH { token = ''; } });
+  P.watch();
+  assert.equal((await P.auto({ reason: 'x' })).why, 'no token');
+  const again = load({ GH, storage });
+  again.P.watch();
+  assert.equal((await again.P.auto({ reason: 'x' })).ok, true);
+  assert.equal(saved.length, 1);
+});
+
 test('a repeat well inside the quiet window is still dropped', async () => {
   const { P } = load({ storage: { 'pageReport:seen': JSON.stringify({ '~~boom': Date.now() - 10 * 60000 }) } });
   P.watch({ quietMinutes: 30 });
@@ -128,6 +152,9 @@ test('nothing throws, including the send with no browser under it', async () => 
   const res = await P.send({});
   assert.equal(res.ok, false);
   assert.equal(res.why, 'no GH');
+  // The whole send, with every browser object missing and the write refused.
+  const refused = class { token = 't'; async save() { throw new Error('Not Found'); } };
+  assert.deepEqual(await load({ GH: refused, bare: true }).P.send({ faults: [{ line: 'x' }] }), { ok: false, tried: true, why: 'Not Found' });
 });
 
 test('the report carries what a screenshot cannot', () => {

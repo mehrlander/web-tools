@@ -2,66 +2,37 @@
 // lib/kits/look.js, `save` in python/look-link.py, and the Rendered view's Walkthroughs tab
 // (lib/alpineComponents/looks.js).
 //
-// The registry is stubbed: the kit reads through window.GH with the reader's
-// token, so a GH whose get() answers from a table stands in for the contents
-// API. Pinned: an id starts the stored walkthrough exactly as steps= would,
+// The registry is a fake GitHub, read through the page's own client. Pinned: an id starts the stored walkthrough exactly as steps= would,
 // intro included; a failure is one line in the dock saying why; a walkthrough
 // that came from an id travels to its next page as the id and the stop, and
 // whole once its steps have changed on the way; `save --dry-run` prints the
 // short link and the long one and writes nothing; and the list's rows.
 
-import test, { afterEach } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { TextEncoder, TextDecoder } from 'node:util';
-import path from 'node:path';
-import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
-
-const KIT = readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8');
-const LIST = readFileSync(path.join(repoRoot, 'lib/alpineComponents/looks.js'), 'utf8');
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
-
-const open = [];
-afterEach(() => { for (const w of open.splice(0)) { try { w.Look?.stop(); } catch {} w.close(); } });
+import { makeWindow, repoRoot, runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { py } from './python.mjs';
+import { lookPage, KIT, card, said, loaded, wait } from './look-realm.mjs';
 
 const ID = '261201-abc123';
 const PATH = 'looks/2026/12/261201-abc123.json';
 
-// A GH stand-in: get(path) answers from `files`, a missing path a 404, and
-// every read is recorded with the client's repo, ref and token.
-function fakeGH(files, reads) {
-  function GH(conf) { Object.assign(this, conf); }
-  GH.prototype.get = async function (p, opts) {
-    reads.push({ repo: this.repo, ref: this.ref, token: this.token, path: p, cache: opts && opts.cache });
-    if (!(p in files)) { const e = new Error('GitHub Error 404: Not Found'); e.status = 404; throw e; }
-    return { text: JSON.stringify(files[p]) };
+// A page on `body`, and every read it made, with the client's repo, ref and token.
+const recorded = (files, reads) => {
+  const { GH } = fakeGH({ files }), get = GH.prototype.get;
+  GH.prototype.get = function (p, opts) {
+    reads.push({ repo: this.repo, ref: this.ref, token: this.token, path: p, cache: opts?.cache });
+    return get.call(this, p, opts);
   };
-  return withBase64(GH);
-}
-
-function realm(body, hash, { at = 'https://localhost/test/', files = {}, token = 't0ken' } = {}) {
+  return GH;
+};
+function realm(body, hash, { at, files = {}, token = 't0ken' } = {}) {
   const reads = [];
-  const { window } = makeWindow({
-    html: `<!doctype html><html><head></head><body>${body}</body></html>`,
-    url: at + (hash ? '#' + hash : ''),
-  });
-  window.Element.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
-  window.Element.prototype.animate = function () { return { cancel() {} }; };
-  window.scrollTo = () => {};
-  window.TextEncoder = TextEncoder;
-  window.TextDecoder = TextDecoder;
-  window.GH = fakeGH(files, reads);
-  if (token) window.TOKEN = token;
-  else window.ghAuth = { resolve: () => '' };
-  new window.Function(KIT)();
-  open.push(window);
-  return { w: window, reads };
+  const w = lookPage(body, { hash, at, token, gh: recorded(files, reads), before(w) { if (!token) w.ghAuth = { resolve: () => '' }; } });
+  return { w, reads };
 }
-
-const card = (w) => w.document.querySelector('[data-look="dock"]');
-const said = (w) => card(w)?.querySelector('[data-say]')?.textContent;
-const loaded = (w) => new Promise(r => w.document.readyState === 'complete' ? r() : w.addEventListener('load', () => r()));
 
 const record = (steps, intro = '') => ({ id: ID, intro, steps, page: 'test/', session: 'abcdef12-3456', made: '2026-12-01T10:00:00Z' });
 
@@ -132,21 +103,20 @@ test('a walkthrough from an id goes to another page as the id and the stop, not 
 });
 
 test('a page the toss renderer frames, with no address of its own, reads a stored walkthrough through the site above it', async () => {
-  const { window } = makeWindow({
-    html: '<!doctype html><html><head></head><body><iframe id="view"></iframe></body></html>',
-    url: 'https://mehrlander.github.io/web-tools/pages/toss-render.html',
-  });
+  const window = lookPage('<iframe id="view"></iframe>', { at: 'https://mehrlander.github.io/web-tools/pages/toss-render.html', kit: false });
   const w = window.document.getElementById('view').contentWindow, reads = [], asked = [];
   assert.equal(w.location.hostname, '', 'the frame cannot say which site it is on, as a blob: page cannot');
   w.TOKEN = 't0ken';
   w.__import = async (url) => {
     asked.push(url);
-    return { default: fakeGH({ [PATH]: { id: ID, intro: '', steps: [{ say: 'Read.' }] } }, reads) };
+    return { default: recorded({ [PATH]: { id: ID, intro: '', steps: [{ say: 'Read.' }] } }, reads) };
   };
   new w.Function(KIT.replaceAll('await import(', 'await window.__import('))();
-  open.push(w);
   const got = await w.Look.resolveHash('#look=' + ID);
-  assert.deepEqual(asked, ['https://mehrlander.github.io/web-tools/lib/gh-api.js']);
+  assert.deepEqual(asked.map(u => new URL(u).origin + new URL(u).pathname), ['https://mehrlander.github.io/web-tools/lib/gh-api.js']);
+  // One address is one module, run once. Under the page's own, the walkthrough
+  // would run it first, without the boot, and leave the page no `gh`.
+  assert.notEqual(asked[0], new URL('gh-api.js', 'https://mehrlander.github.io/web-tools/lib/entry.js').href, 'not the copy lib/entry.js boots the page with');
   assert.equal(got.steps[0].say, 'Read.');
 });
 
@@ -182,32 +152,73 @@ test('a page that routes in place is still offered a stop on its own path for a 
   assert.equal(new URLSearchParams(u.hash.slice(1)).get('look'), ID);
 });
 
+// A record that answers when the case says.
+const heldRealm = async (t, body) => {
+  const { w } = realm(body, 'look=' + ID, { files: { [PATH]: record([{ at: 'a', say: 'Stored' }]) } });
+  const get = w.GH.prototype.get;
+  let go;
+  const held = new Promise(r => { go = r; });
+  w.GH.prototype.get = async function (...a) { await held; return get.apply(this, a); };
+  await loaded(w);
+  await wait(30);
+  return { w, go };
+};
+
+test('stop() ends a walkthrough that is still being read', async (t) => {
+  const { w, go } = await heldRealm(t, '<p data-at="a">A</p>');
+  assert.equal(w.Look.active(), true);
+  w.Look.stop();
+  assert.equal(w.Look.active(), false);
+  go();
+  await wait(60);
+  assert.equal(card(w), null);
+});
+
+test('a walkthrough a page starts meanwhile is not replaced when the stored one arrives', async (t) => {
+  const { w, go } = await heldRealm(t, '<p data-at="a">A</p><p data-at="b">B</p>');
+  w.Look.start([{ at: 'b', say: 'mine' }]);
+  go();
+  await wait(60);
+  assert.equal(said(w), 'mine');
+});
+
+test('an intro of the link\'s own travels with it to the next page', async () => {
+  const steps = [{ at: 'a', say: 'First' }, { at: 'other.html!b', say: 'Second' }];
+  const { w } = realm('<p data-at="a">A</p>', 'look=' + ID + '&intro=Hi&stop=3', { files: { [PATH]: record(steps) } });
+  await loaded(w);
+  await wait(60);
+  const go = [...card(w).querySelectorAll('a[href]')].find(a => /other\.html/.test(a.href));
+  const at = w.Look.fromHash(new URL(go.href).hash);
+  assert.deepEqual([...at].map(s => s.say), ['Hi', 'First', 'Second'], 'as many cards as stop=3 counts');
+});
+
 test('look-link.py save --dry-run prints the short link, then the long one, and commits nothing', () => {
-  const steps = JSON.stringify([{ at: 'text:Files', say: 'The files' }, { say: 'Done' }]);
-  const r = spawnSync('python3', [path.join(repoRoot, 'python/look-link.py'), 'save', '-', '--page', 'pages/branch.html',
-    '--intro', 'Read this', '--session', 'abcdef12', '--dry-run'], { cwd: repoRoot, input: steps, encoding: 'utf8', env: { ...process.env, PATH: '/nonexistent' + path.delimiter + process.env.PATH } });
-  assert.equal(r.status, 0, r.stderr);
-  const [short, long, more] = r.stdout.trim().split('\n');
+  const steps = [{ at: 'text:Files', say: 'The files' }, { say: 'Done' }];
+  const [status, out, days] = py('python/look-link.py', `
+import contextlib, datetime, io
+def commit(*a): raise SystemExit('a dry run tried to store the walkthrough')
+m.commit = commit
+day = lambda: datetime.datetime.now(datetime.timezone.utc).strftime('%y%m%d')
+days, sys.stdin, out = [day()], io.StringIO(args), io.StringIO()
+with contextlib.redirect_stdout(out):
+    status = m.main(['save', '-', '--page', 'pages/branch.html', '--intro', 'Read this', '--session', 'abcdef12', '--dry-run'])
+[status, out.getvalue(), days + [day()]]`, { args: JSON.stringify(steps) });
+  assert.equal(status, 0);
+  const [short, long, more] = out.trim().split('\n');
   assert.equal(more, undefined, 'two lines');
   assert.match(short, /^https:\/\/mehrlander\.github\.io\/web-tools\/pages\/branch\.html#look=\d{6}-[a-z0-9]{6}$/);
-  const today = new Date().toISOString().slice(2, 10).replace(/-/g, '');
-  assert.equal(short.split('#look=')[1].slice(0, 6), today, 'the id opens with the day it was made, in UTC');
+  assert.ok(days.includes(short.split('#look=')[1].slice(0, 6)), 'the id opens with the day it was made, in UTC');
   assert.match(long, /^https:\/\/mehrlander\.github\.io\/web-tools\/pages\/branch\.html#intro=Read%20this&steps=/);
   const enc = new URLSearchParams(long.split('#')[1]).get('steps');
-  assert.deepEqual(JSON.parse(Buffer.from(enc.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString()), JSON.parse(steps));
+  assert.deepEqual(JSON.parse(Buffer.from(enc, 'base64url').toString()), steps);
 });
 
 test('look-link.py save keeps its module API and names the stored file by the id', () => {
-  const r = spawnSync('python3', ['-c', [
-    'import importlib.util, json, datetime',
-    `s = importlib.util.spec_from_file_location("ll", ${JSON.stringify(path.join(repoRoot, 'python/look-link.py'))})`,
-    'm = importlib.util.module_from_spec(s); s.loader.exec_module(m)',
-    'now = datetime.datetime(2026, 12, 1, 9, 5, tzinfo=datetime.timezone.utc)',
-    'rec = m.record([{"at": "a"}], "app/?view=map", intro="Hi", session="s1", look_id="261201-zz99aa", now=now)',
-    'print(json.dumps([m.encode([{"at": "a"}]), m.store_path(rec["id"]), rec, m.page_link("app/?view=map#x=1", "look=" + rec["id"])]))',
-  ].join('\n')], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  const [enc, where, rec, link] = JSON.parse(r.stdout);
+  const [enc, where, rec, link] = py('python/look-link.py', `
+import datetime
+now = datetime.datetime(2026, 12, 1, 9, 5, tzinfo=datetime.timezone.utc)
+rec = m.record([{"at": "a"}], "app/?view=map", intro="Hi", session="s1", look_id="261201-zz99aa", now=now)
+[m.encode([{"at": "a"}]), m.store_path(rec["id"]), rec, m.page_link("app/?view=map#x=1", "look=" + rec["id"])]`);
   assert.equal(enc, 'W3siYXQiOiJhIn1d');
   assert.equal(where, 'looks/2026/12/261201-zz99aa.json');
   assert.deepEqual(rec, { id: '261201-zz99aa', intro: 'Hi', steps: [{ at: 'a' }], page: 'app/?view=map', session: 's1', made: '2026-12-01T09:05:00Z' });
@@ -230,10 +241,9 @@ raise SystemExit(m.main(['save', '-', '--page', 'app/?view=map']))
 });
 
 test('registry discovery resolves migrated main and verifies the complete repository identity', () => {
-  const r = spawnSync('python3', ['-c', `
-import importlib.util as u, tempfile, pathlib, subprocess, os
+  py('python/look-link.py', `
+import tempfile, pathlib, subprocess, os
 from unittest.mock import patch
-s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
 with tempfile.TemporaryDirectory() as tmp:
     root = pathlib.Path(tmp)
     hub = root / 'web-tools/main'; hub.mkdir(parents=True)
@@ -257,14 +267,12 @@ with tempfile.TemporaryDirectory() as tmp:
     m.ROOT = scratch
     with patch.object(m.Path, 'cwd', return_value=scratch):
         assert m.checkout('example/web-tools-private') == registry, 'follow the common Git directory back to the workspace'
-`], { cwd: repoRoot, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
+`);
 });
 
 test('publication preserves the checkout, clones one commit instead of fetching into it, retries a race and refuses overwriting an id', () => {
-  const r = spawnSync('python3', ['-c', `
-import importlib.util as u, tempfile, pathlib, subprocess
-s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
+  py('python/look-link.py', `
+import tempfile, pathlib, subprocess
 with tempfile.TemporaryDirectory() as tmp:
     root = pathlib.Path(tmp); bare = root / 'remote.git'; author = root / 'author'; registry = root / 'registry'
     def run(*args):
@@ -312,15 +320,13 @@ with tempfile.TemporaryDirectory() as tmp:
     try: m.push(registry, path, 'different', 'collision')
     except RuntimeError as e: assert 'refusing to replace' in str(e)
     else: raise AssertionError('collision was overwritten')
-`], { cwd: repoRoot, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stdout + r.stderr);
+`);
 });
 
 test('publication subprocesses have timeouts and a permanent push denial is not retried', () => {
-  const r = spawnSync('python3', ['-c', `
-import importlib.util as u, subprocess
+  py('python/look-link.py', `
+import subprocess
 from unittest.mock import patch
-s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
 def timeout(*args, **kw):
     assert kw['timeout'] == 120
     raise subprocess.TimeoutExpired(args[0], kw['timeout'])
@@ -340,19 +346,31 @@ with patch.object(m, 'git', side_effect=denied):
     except RuntimeError as e: assert 'permission denied' in str(e)
     else: raise AssertionError('denial was accepted')
 assert len([a for a in calls if a[0] == 'push']) == 1
-`], { cwd: repoRoot, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stdout + r.stderr);
+`);
 });
 
+// The Walkthroughs list's component, without a page to draw on.
+function mountedList(GH) {
+  const { window: w } = makeWindow({ url: 'https://localhost/app/' });
+  let looks;
+  w.Alpine = { data: (name, make) => { looks = make(); } };
+  Object.assign(w, { GH, TOKEN: 't0ken' });
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/user-calls.js', 'lib/alpineComponents/looks.js');
+  w.document.dispatchEvent(new w.Event('alpine:init'));
+  return looks;
+}
+
 test('the Walkthroughs list reads the folder newest first, each row opening its short link', async () => {
-  const { window: w } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/app/' });
-  new w.Function(LIST)();
-  const L = w.Looks;
   const older = { id: '261130-aaaaaa', intro: '', steps: [{ say: 'Only a note' }], page: 'pages/branch.html', session: 'session_01Ug8CX8EkCAFrqStmn38YoP', made: '2026-11-30T08:00:00Z' };
   const newer = { id: '261201-bbbbbb', intro: 'The new pill', steps: [{ at: 'a' }, { at: 'b' }], page: 'app/?view=rendered', session: '39b6c9ca-9ea0', made: '2026-12-01T08:00:00Z' };
   const none = { id: '261201-cccccc', intro: 'No session', steps: [{ at: 'a' }], page: 'pages/x.html', session: '', made: '2026-12-01T07:00:00Z' };
-  const rows = [older, none, newer].sort(L.order).map(L.row);
-  assert.deepEqual(rows.map(r => r.id), ['261201-bbbbbb', '261201-cccccc', '261130-aaaaaa']);
+  const { GH } = fakeGH({ files: { 'looks/2026/11/261130-aaaaaa.json': older, 'looks/2026/12/261201-cccccc.json': none, 'looks/2026/12/261201-bbbbbb.json': newer, 'looks/2026/12/261202-dddddd.json': 'not JSON' } });
+  const list = mountedList(GH);
+  await list.start();
+  const { rows } = list;
+  assert.equal(list.error, '');
+  assert.equal(list.left.text, '1 walkthrough could not be read: 261202-dddddd.json', 'a file that does not parse is named, not drawn');
+  assert.deepEqual([...rows].map(r => r.id), ['261201-bbbbbb', '261201-cccccc', '261130-aaaaaa']);
   assert.equal(rows[0].title, 'The new pill');
   assert.equal(rows[0].href, 'https://mehrlander.github.io/web-tools/app/?view=rendered#look=261201-bbbbbb');
   assert.equal(rows[0].session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca');
@@ -360,15 +378,12 @@ test('the Walkthroughs list reads the folder newest first, each row opening its 
   assert.equal(rows[0].steps, 2);
   assert.equal(rows[1].session, '', 'no session, no link');
   assert.equal(rows[2].title, 'Only a note', 'no intro: the first message');
-  assert.equal(rows[2].session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=01Ug8CX8');
-  w.close();
+  assert.equal(rows[2].session, 'https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP', 'a claude.ai id opens on claude.ai');
 });
 
 test('Rendered\'s By page rows link each change to its PR, the target at the merge, its walkthrough there and its session', async () => {
-  const { window: w } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/app/' });
-  new w.Function(readFileSync(path.join(repoRoot, 'lib/kits/page-reach.js'), 'utf8'))();
-  new w.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
-  new w.Function(LIST)();
+  const { window: w } = makeWindow({ url: 'https://localhost/app/' });
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/page-reach.js', 'lib/kits/recent-renders.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/looks.js');
   const L = w.Looks, R = w.PageReach;
   const index = R.index([
     { path: 'lib/alpineComponents/local-work.js', pages: 'web-tools:view/local', kits: '' },
@@ -386,7 +401,7 @@ test('Rendered\'s By page rows link each change to its PR, the target at the mer
   assert.equal(c.href, 'https://github.com/mehrlander/web-tools/pull/9');
   assert.equal(c.pinned, 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@abcdef123456:app/index.html&view=local');
   assert.equal(c.walk, c.pinned + '#look=261204-abc');
-  assert.equal(c.session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=01AbCdEf');
+  assert.equal(c.session, 'https://claude.ai/code/session_01AbCdEfGh');
   assert.deepEqual([...local.shared.map(s => s.number)], [8], 'a shared change sits apart under a row that exists');
   assert.equal(local.shared[0].pinned, 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@111111111111:app/index.html&view=local');
   assert.equal(branch.changes.length, 0);

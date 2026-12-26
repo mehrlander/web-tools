@@ -17,10 +17,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 
 const urlParams = readFileSync(path.join(repoRoot, 'lib/kits/url-params.js'), 'utf8');
-const LOOK_KIT = readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8');
 
 function shellAt(search, hash = '') {
   const h = makeShell({ search, browserStore: { repo: '' } });
@@ -60,12 +60,10 @@ test('an address without ?app= is read as before', () => {
   assert.equal(u.on, '');
 });
 
-test('the shell\'s look keys are the kit\'s, and stop=', () => {
+test('the shell\'s look keys are the kit\'s, say= and stop=', () => {
   const { shell: app } = shellAt('');
-  const kit = LOOK_KIT.match(/const KEYS = \[([^\]]*)\]/);
-  assert.ok(kit, 'look.js KEYS not found');
-  const keys = kit[1].split(',').map(k => k.trim().replace(/'/g, ''));
-  assert.deepEqual([...app.LOOK_FRAGMENT_KEYS].sort(), [...keys, 'stop'].sort());
+  const { Look } = runLib(makeWindow().window, 'lib/kits/look.js');
+  assert.deepEqual([...app.LOOK_FRAGMENT_KEYS].sort(), [...Look.KEYS, 'say', 'stop'].sort());
 });
 
 test('a walkthrough\'s keys never reach the view as its query', () => {
@@ -99,9 +97,8 @@ test('a frame is never handed a walkthrough\'s keys, whoever built the view\'s q
   const at = app.appViewAddress({ repo: 'me/budget', path: 'app.html', query: 'view=session&look=261210-ai1n67&stop=2&tab=bills' },
     { hub: 'mehrlander/web-tools' });
   assert.equal(at, '../pages/toss-render.html#gh=me/budget:app.html?view=session&tab=bills');
-  const src = app.appViewAddress.toString();
-  const inline = src.match(/const LOOK = \[([^\]]*)\]/);
-  assert.ok(inline, 'the inline list was not found');
-  assert.deepEqual(inline[1].split(',').map(k => k.trim().replace(/'/g, '')).sort(), [...app.LOOK_FRAGMENT_KEYS].sort(),
-    'the inline list is LOOK_FRAGMENT_KEYS');
+  // The method keeps its own copy of the list, since it also runs detached.
+  const { appViewAddress } = app;
+  assert.equal(appViewAddress({ repo: 'me/budget', path: 'app.html', query: app.LOOK_FRAGMENT_KEYS.map(k => k + '=1').join('&') + '&tab=bills' }, {}),
+    '../pages/toss-render.html#gh=me/budget:app.html?tab=bills');
 });

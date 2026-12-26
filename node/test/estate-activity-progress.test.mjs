@@ -18,21 +18,15 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
-
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; }
-  ago() { return 'just now'; }
-  async get() { throw new Error('404'); }
-  async ls() { throw new Error('404'); }
-  async req() { throw new Error('404'); }
-}
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = fakeGH({ answers: { '/user/repos': [] } }).GH;
 const shell = {
   REGISTRY_REPO: 'me/registry',
   DEFAULT_REPO: 'me/tools',
@@ -51,9 +45,10 @@ const Alpine = await startAlpine(window, [
   // The shelf reads every surface through the shared envelope model, which
   // gh-boot loads ahead of the components for exactly this reason.
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // A slot as the shell publishes it: the quick pass's verb and unit unless a
 // test names others.
 const P = (o) => ({ verb: 'Refreshing activity', unit: 'repos', active: [], ...o });
@@ -117,10 +112,14 @@ test('the Sessions pane reads its own slot, in its own unit', () => {
   assert.equal(data.crawlLabel('activity'), '');
 });
 
-test('activityBusy tracks the shell, and the header swaps on it', () => {
-  shell.activityRefreshing = false;
-  assert.equal(data.activityBusy, false);
-  shell.activityRefreshing = true;
-  assert.equal(data.activityBusy, true);
-  shell.activityRefreshing = false;
+test('activityBusy tracks the shell, and the header swaps on it', async () => {
+  // Reactive, as the app's shell is, before the pane that reads it is drawn.
+  const live = window.__app = Alpine.reactive({ ...shell });
+  data.openedPanes.branches = true;
+  const line = await until(() => window.document.querySelector(`#es span[x-text="crawlLabel('activity')"]`), 'the Branches header');
+  for (const on of [false, true, false]) {
+    live.activityRefreshing = on;
+    assert.equal(data.activityBusy, on);
+    await until(() => (line.style.display !== 'none') === on, 'the crawl line ' + (on ? 'shown' : 'hidden'), 1000);
+  }
 });

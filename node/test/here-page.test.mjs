@@ -1,6 +1,6 @@
 // alpineComponents/here-view.js: This browser's Page tab, which lists what the
 // page a courier bookmark opened this window from keeps in its own storage.
-// The courier link (window.__courier, stage.js courierLink) is stood in for by
+// The courier link (window.__courier, kits/stage-errands.js courierLink) is stood in for by
 // running the code it is handed against this window's own storage, exactly as
 // the bookmark would run it on the page: so the list below is filled by the
 // real kits/page-storage.js, and only the postMessage hop is skipped.
@@ -8,9 +8,9 @@
 import { indexedDB as fakeIDB } from 'fake-indexeddb';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, repoRoot, until } from './bootstrap.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body><div id="h" x-data="hereView()"></div></body></html>`,
@@ -46,6 +46,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await tick(); };
 // Objects made in the window realm carry its prototypes, which strict equality
 // compares; the assertions are about values.
 const plain = (v) => JSON.parse(JSON.stringify(v));
+const listGone = () => window.document.querySelector('[x-ref="list"]').style.display === 'none';
 await settle();
 
 test('opened on the Page tab, the list is the page\'s storage, read through the courier', () => {
@@ -97,12 +98,42 @@ test('another site\'s keys never take a web-tools owner label, and same-named st
   }
 });
 
+test('a tab opened while the other is still being read keeps its own list, and a store that cannot be read says why', async () => {
+  let go; const held = new Promise((r) => { go = r; }), noted = [];
+  const idb = { databases: async () => { await held; return [{ name: 'mine' }]; }, storesDetail: async () => [{ name: 's', count: 1, keyPath: 'id' }],
+    readEntries: async () => { throw new Error('blocked'); } };
+  window.persistence = { idb }; window.__note = (e, about) => noted.push(about.why);
+  const here = data.loadStorage();
+  await data.loadPage();
+  go(); await here;
+  assert.deepEqual([data.source, ...plain(data.dbs.map((d) => d.name))], ['page', 'shop'], 'the late answer changes nothing');
+  await data.loadStorage();
+  const it = data.items.find((x) => x.id === 'idb:mine/s');
+  assert.deepEqual(plain(await data.itemContent(it)), { name: 'mine · s.txt', content: 'Not readable: blocked' });
+  assert.deepEqual(noted, ['mine · s is not shown']);
+  idb.readEntries = async () => [{ key: 1, value: { id: 1 } }];
+  assert.match((await data.itemContent(it)).content, /"id": 1/, 'and it is asked again');
+  delete window.persistence;
+  await data.loadPage(); await settle();
+});
+
+test('every database web-tools names has its line in the list of owners', () => {
+  const lib = path.join(repoRoot, 'lib'), files = readdirSync(lib, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => path.join(lib, f));
+  const text = (f) => readFileSync(f, 'utf8'), all = [...files, path.join(repoRoot, 'app/index.html')].map(text).join('\n');
+  const named = new Set([...all.matchAll(/(?:DB\w*|CACHE)\s*=\s*'(web-tools-[a-z-]+)'|(?:shaStore|open)\('(web-tools-[a-z-]+)'/g)].map((m) => m[1] || m[2]));
+  assert.ok(named.size > 5, [...named].join());
+  const owned = text(path.join(lib, 'alpineComponents/here-view.js')).split('const IDB_OWNERS')[1].split('};')[0];
+  // own way: a table of names, held against the code that opens the databases
+  assert.deepEqual([...named].filter((n) => !owned.includes("'" + n + "'")), []);
+});
+
 test('with no page on the line the tab says how to get one, and lists nothing', async () => {
   const link = window.__courier;
   delete window.__courier;
   await data.loadPage();
   assert.equal(data.items.length, 0);
   assert.match(data.pageErr, /courier bookmark/);
+  await until(listGone, 'the list goes with no page to list');
   window.__courier = link;
 });
 
@@ -119,7 +150,7 @@ test('a page whose policy refuses the reader says so, and the list claims nothin
   assert.match(data.pageErr, /^shop\.example's Content Security Policy refuses code sent to the page/);
   assert.match(data.pageErr, /The browser said: EvalError/, 'the directive the browser named is kept');
   assert.equal(data.items.length, 0);
-  assert.equal(window.document.querySelector('[x-ref="list"]').style.display, 'none', 'no section says "none"');
+  await until(listGone, 'the list goes, so no section says "none"');
   window.__courier = link;
 });
 

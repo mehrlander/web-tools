@@ -12,25 +12,21 @@
 // already had somewhere to put it. What a scope does not normally do is carry
 // an order or outrun the pane's own data, and both of those get a test below.
 //
-// Driven over the same stub GH as estate-session-tree; no network, no pixels.
+// Driven over a fake GitHub; no network, no pixels.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-class StubGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async get() { throw new Error('404'); }
-  async ls() { throw new Error('404'); }
-  async req() { return { default_branch: 'main', description: '', private: true, pushed_at: '' }; }
-}
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = gh.GH;
 // The shell holds the spec, exactly as it holds `session` and `tab`; the
 // component reads it and never writes it except through setSessionList.
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
@@ -42,9 +38,10 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 
 // Four records on four different days, so the tree's own newest-first order is
 // unambiguous and any list order that survives it is the list's doing.
@@ -179,8 +176,14 @@ test('a list is handed on as a list: the address keeps `list` and drops one open
 test('the list becomes the scope BEFORE a &session= opens, or the deck swipes the wrong list', () => {
   seed('ccc33333,aaa11111');
   data.sessionScope = 'day';                 // as a cold load would have it
-  data._listFromUrl = false;
-  data.takeSessionListFromUrl();
+  data._listFromUrl = data._fromUrl.sessions = false;
+  window.history.replaceState({}, '', '/app/?view=sessions&list=ccc33333,aaa11111&session=aaa11111');
+  const mountDeck = data.mountDeck;
+  data.mountDeck = () => {};
+  try { data.openItemFromUrl('sessions'); } finally { data.mountDeck = mountDeck; }
+  assert.equal(data.items.sessions.rows.map(r => r.id).join(), 'ccc33333,aaa11111');
+  assert.equal(data.items.sessions.i, 1);
+  data.items.sessions = null;
   assert.equal(data.sessionScope, 'list');
   // Once only: a reader who steps to another scope is not dragged back by the
   // next stamp of the address.
@@ -191,7 +194,8 @@ test('the list becomes the scope BEFORE a &session= opens, or the deck swipes th
 
 test('the branch table does not read the session list, since a branch cannot be in one', () => {
   seed('aaa11111');
-  // The branch grain moved to the Branches view on 2026-12-13, where its rows
-  // are that view's own; a session list scopes the Sessions grains only.
+  data.activity = { 'acme/widget': { defaultBranch: 'main', scan: { branches: [
+    { name: 'claude/a', group: 'active', date: new Date().toISOString(), subject: 'a', sha: 'a1' }] } } };
+  assert.equal(data.openBranches.map(r => r.name).join(), 'claude/a', 'a session list scopes the Sessions grains only');
   assert.equal(data.inBranchTableScope, undefined);
 });

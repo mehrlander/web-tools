@@ -17,8 +17,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { linesMatching } from './one-home.mjs';
 
 const BUILT = /https:\/\/github\.com\/[^'"`\s]*(?:['"`]\s*\+|\$\{)|\+\s*['"`]https:\/\/github\.com\/|['"`]https:\/\/github\.com\/?['"`]\s*,/;
+const SPLIT = /\.split\(\s*['"]@['"]/;
 const SHAPE = /@\((?!\?)[^\n]{0,30}:\(/;
 
 // The files that keep a reader of their own, each for a reason a shared module
@@ -41,17 +43,12 @@ const SKIP = /^(pages\/scratch\/|research\/|archive\/|dist\/|node\/test\/)/;
 test('only lib/kits/repo-address.js reads the owner/repo[@ref]:path grammar', () => {
   const files = execFileSync('git', ['ls-files', '*.js', '*.mjs', '*.html'], { cwd: repoRoot, encoding: 'utf8' })
     .split('\n').filter((f) => f && !SKIP.test(f) && !(f in ALLOWED));
-  const offenders = [];
-  for (const f of files) {
-    readFileSync(path.join(repoRoot, f), 'utf8').split('\n').forEach((line, i) => {
-      if (SHAPE.test(line)) offenders.push(`${f}:${i + 1}`);
-    });
-  }
+  const offenders = linesMatching((line) => SHAPE.test(line))(files);
   assert.deepEqual(offenders, [],
     'these lines parse the address with a regex of their own; use window.RepoAddress.parse (or parseRepo) instead');
 });
 
-test('nor does anything split one on its @ and its colon by hand', () => {
+test('nor does anything under lib, pages or app split one at its @ by hand', () => {
   // The same reader written without a regex: `const [addr, ...rest] =
   // src.split(':'); const [repo, ref] = addr.split('@')`. Four were found
   // after the regex sweep, which could not see them. Two pages that load no
@@ -59,12 +56,7 @@ test('nor does anything split one on its @ and its colon by hand', () => {
   const SPLIT_OK = new Set(['pages/doc-growth.html', 'pages/delivery.html', 'lib/kits/brief.js', ...Object.keys(ALLOWED)]);
   const files = execFileSync('git', ['ls-files', 'lib', 'pages', 'app'], { cwd: repoRoot, encoding: 'utf8' })
     .split('\n').filter((f) => /\.(js|html)$/.test(f) && !SKIP.test(f) && !SPLIT_OK.has(f));
-  const offenders = [];
-  for (const f of files) {
-    readFileSync(path.join(repoRoot, f), 'utf8').split('\n').forEach((line, i) => {
-      if (/\.split\(\s*['"]@['"]\s*\)/.test(line)) offenders.push(`${f}:${i + 1}`);
-    });
-  }
+  const offenders = linesMatching((line) => SPLIT.test(line))(files);
   assert.deepEqual(offenders, [], 'these split an address by hand; use window.RepoAddress.parse (or parseRepo) instead');
 });
 
@@ -77,18 +69,13 @@ test('nor does anything build a github.com URL by hand', () => {
   const URL_OK = new Set([...Object.keys(ALLOWED), 'pages/guides/code-layers.html']);
   const files = execFileSync('git', ['ls-files', 'lib', 'pages', 'app'], { cwd: repoRoot, encoding: 'utf8' })
     .split('\n').filter((f) => /\.(js|html)$/.test(f) && !SKIP.test(f) && !URL_OK.has(f) && !f.startsWith('lib/ops/'));
-  const offenders = [];
-  for (const f of files) {
-    readFileSync(path.join(repoRoot, f), 'utf8').split('\n').forEach((line, i) => {
-      if (BUILT.test(line)) offenders.push(`${f}:${i + 1}`);
-    });
-  }
+  const offenders = linesMatching((line) => BUILT.test(line))(files);
   assert.deepEqual(offenders, [], 'these build a github.com URL by hand; use window.RepoAddress.github instead');
 });
 
 test('the detector still sees the shape it was written for', () => {
   // A guard whose pattern drifted would pass by matching nothing. These are
-  // three of the copies it replaced, verbatim.
+  // copies it replaced, verbatim.
   for (const copy of [
     String.raw`/^([\w.-]+\/[\w.-]+)(?:@([\w./-]+))?:(.+)$/`,
     String.raw`/^([^/@:\s]+\/[^@:\s]+)@([^:\s]+):(\S+)$/`,
@@ -105,4 +92,9 @@ test('the URL detector sees a github.com literal joined as an array element', ()
   // `['https://github.com', repo, 'blob', ref, p].join('/')` builds the URL
   // with no `+` or `${` beside the literal, so the first two alternatives miss it.
   assert.match(`['https://github.com', repo, 'blob', ref, p].join('/')`, BUILT);
+});
+
+test('the other detectors still see their shapes', () => {
+  for (const built of ["'https://github.com/' + repo", '`https://github.com/${repo}`', "x + 'https://github.com/'"]) assert.match(built, BUILT);
+  for (const split of ["addr.split('@')", 'addr.split("@", 2)']) assert.match(split, SPLIT);
 });

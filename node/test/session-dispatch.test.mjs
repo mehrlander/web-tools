@@ -156,13 +156,15 @@ test('the project root itself is a candidate, not only its children', () => {
 
 test('a script reachable twice by the overlapping searches runs once', () => {
   const { box, ws } = workspace({
-    'repoA/.claude/hooks/session-once.sh': '#!/bin/bash\necho "once"\n'
+    '.claude/hooks/session-once.sh': '#!/bin/bash\necho "once"\n',
+    '.claude/settings.json': '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"x"}]}]}}'
   });
   try {
-    // repoA is found as a child of ws; ws is found as a sibling of itself via
-    // the parent scan. Deduping is what keeps that from doubling every note.
-    const hits = dispatch(ws).match(/once/g) || [];
-    assert.equal(hits.length, 1);
+    // ws is the project root, and the parent scan finds it again as a sibling
+    // of itself. Deduping is what keeps that from doubling every note.
+    const out = dispatch(ws);
+    assert.equal(out.match(/^once$/gm)?.length, 1);
+    assert.equal(out.match(/still declares SessionStart/g)?.length, 1, 'and its checkout is audited once');
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 

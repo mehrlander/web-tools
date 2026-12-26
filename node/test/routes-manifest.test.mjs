@@ -20,6 +20,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { fabSource } from './fab-source.mjs';
+import { loadKit, makeWindow } from './bootstrap.mjs';
 
 // An independent CSV reader, not the loader under node/build/: this file is a
 // gate on what those files hold, so borrowing the parser it checks against
@@ -53,6 +54,8 @@ manifest.modes = parseCsv(read('routes-modes.csv'));
 manifest.routes = parseCsv(read('routes-routes.csv'));
 manifest.showing.mechanisms = parseCsv(read('showing-mechanisms.csv'));
 const tossRender = readFileSync(path.join(repoRoot, manifest.renderer), 'utf8');
+// The parameters the page's code reads, its comment lines left out.
+const tossParams = new Set([...tossRender.replace(/(^|\s)\/\/.*$/gm, '').matchAll(/\bparam\('([\w-]+)'\)/g)].map(m => m[1]));
 
 // Pull the TOSS_ROUTES literal out of the page source. Deliberately strict
 // about the one-line-per-route shape: if the literal is reformatted past what
@@ -114,8 +117,12 @@ test('every described delivery mode is a parameter toss-render reads', () => {
       assert.match(tossRender, /\?src=\$\{encodeURIComponent\(env\)\}/, 'the ?src= handoff is gone');
       continue;
     }
-    assert.ok(tossRender.includes(`param('${m.param}')`), 'not read by toss-render: ' + m.param);
+    assert.ok(tossParams.has(m.param), 'not read by toss-render: ' + m.param);
   }
+  // And the other way: a parameter the table leaves out is one the fab would
+  // read as a route key. `w` sets the frame's width and delivers nothing.
+  const described = new Set([...manifest.modes.map(m => m.param), 'w']);
+  assert.deepEqual([...tossParams].filter(p => !described.has(p)), [], 'read by toss-render and in no row of docs/routes-modes.csv');
 });
 
 // The fab carries the INVERSE of the route keys: to tell a routed fragment from
@@ -148,7 +155,7 @@ test('the fab knows every delivery mode, so it never reads one as a route key', 
     'the fab reads a delivery mode docs/routes-modes.csv does not describe');
   assert.deepEqual(documented.filter(p => !modes.includes(p)), [],
     'the table describes a mode the fab would read as a route key');
-  assert.match(tossRender, /param\('url'\) \|\| param\('u'\)/, 'the u alias is gone; drop its row too');
+  assert.ok(tossParams.has('u'), 'the u alias is gone; drop its row too');
 });
 
 // ── The `showing` block ────────────────────────────────────────────────────
@@ -216,10 +223,8 @@ test('every showing mechanism names subject types that exist', () => {
 // kits/authored-tip.js carries the label and icon columns into the tip on an
 // authored label (the kind line), for the same reason SUBJECT_ICON does.
 test('the authored-label tip kinds are the subjects table, verbatim', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib/kits/authored-tip.js'), 'utf8');
-  const block = src.match(/const KIND = \{([\s\S]*?)\};/);
-  assert.ok(block, 'KIND literal not found in lib/kits/authored-tip.js');
-  const kinds = Object.fromEntries([...block[1].matchAll(/'?([\w-]+)'?:\s*\['([^']+)',\s*'([^']+)'\]/g)].map(m => [m[1], m[2] + ' ' + m[3]]));
+  const { KIND } = loadKit('authored-tip').AuthoredTip;
+  const kinds = Object.fromEntries(Object.entries(KIND).map(([k, v]) => [k, v.join(' ')]));
   const fromTable = Object.fromEntries(manifest.subjects.map(t => [t.key, t.label + ' ' + t.icon]));
   assert.deepEqual(kinds, fromTable, 'authored-tip.js KIND and docs/subjects.csv label/icon have drifted; the CSV is the owner');
 });
@@ -235,7 +240,7 @@ test('the FAB glyph literal and the repo-view list are the registries, verbatim'
   assert.ok(views, 'REPO_VIEWS literal not found');
   const listed = [...views[1].matchAll(/'([^']+)'/g)].map(m => m[1]).sort();
   const repoGroup = parseCsv(read('app-routes.csv')).filter(r => r.group === 'repo').map(r => r.key).sort();
-  assert.deepEqual(listed, repoGroup, 'fab.js REPO_VIEWS and app-routes.csv group=repo have drifted; the CSV is the owner');
+  assert.deepEqual(listed, repoGroup, 'fab-drawer.js REPO_VIEWS and app-routes.csv group=repo have drifted; the CSV is the owner');
 });
 
 // The two CLAUDE.md assertions that used to sit here moved to
@@ -307,19 +312,9 @@ test('docs/showing.md does not repeat a paragraph within itself', () => {
 manifest.kinds = parseCsv(read('routes-kinds.csv'));
 
 const viewerSrc = readFileSync(path.join(repoRoot, 'lib/alpineComponents/viewer.js'), 'utf8');
-const mdDocSrc = readFileSync(path.join(repoRoot, 'lib/kits/md-doc.js'), 'utf8');
-
-// The KIND_VIEW literal, read the same strict way as TOSS_ROUTES: a shape this
-// cannot parse comes back short and fails loudly rather than passing on half.
-function kindViews(src) {
-  const block = src.match(/KIND_VIEW: \{([\s\S]*?)\n {2}\},/);
-  assert.ok(block, 'KIND_VIEW literal not found in lib/alpineComponents/viewer.js');
-  const out = {};
-  for (const [, k, v] of block[1].matchAll(/(\w+):\s*'([^']+)'/g)) out[k] = v;
-  const declared = (block[1].match(/\w+:\s*'/g) || []).length;
-  assert.equal(Object.keys(out).length, declared, 'a KIND_VIEW pair did not parse');
-  return out;
-}
+const { window } = makeWindow();
+window.eval(viewerSrc);
+const { ViewRegistry } = window;
 
 // Every kind KIND() can return. Collected from its `return '...'` literals,
 // which is what makes "the classifier answers something the table does not
@@ -365,15 +360,15 @@ test('every kind joins to the mechanisms and routes beside it', () => {
 });
 
 test('the kinds table and the viewer classifier agree', () => {
-  const views = kindViews(viewerSrc);
   const fromTable = Object.fromEntries(
     manifest.kinds.filter(k => k.view).map(k => [k.kind, k.view]));
-  assert.deepEqual(views, fromTable,
+  assert.deepEqual(['csv', 'tsv'].map(ext => ViewRegistry.KIND({ ext })), ['delimited', 'delimited']);
+  assert.deepEqual({ ...ViewRegistry.KIND_VIEW }, fromTable,
     'docs/routes-kinds.csv and ViewRegistry.KIND_VIEW have drifted; the CSV is the owner');
 
   // Every mode a kind names has to be a module the viewer actually has, or the
   // table is promising a view that resolves to the raw fallback.
-  const modules = new Set([...viewerSrc.matchAll(/^ {6}id: '([a-z]+)',/gm)].map(m => m[1]));
+  const modules = new Set(ViewRegistry.modules.map(m => m.id));
   for (const k of manifest.kinds) {
     if (k.view) assert.ok(modules.has(k.view), `${k.kind}: no such viewer module: ${k.view}`);
   }
@@ -448,9 +443,11 @@ test('a kind names its aim completely, or carries no aim at all', () => {
 // to be in it: a kind declaring an aim, and units for that aim to hit. Split
 // across the kits it would be re-derived by every kind that ever declares.
 test('the aim test is src-doc\'s, and tests both halves', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib/kits/src-doc.js'), 'utf8');
-  assert.match(src, /st\.kind && st\.kind\.aim && st\.units > 0/,
-    'kits/src-doc.js no longer tests both the declared aim and the unit count');
+  const { srcDoc } = loadKit('src-doc');
+  const declared = (aim, units) => !!srcDoc.declaredIn({ querySelectorAll: () => [{ __srcDoc: { kind: { aim }, units } }] });
+  assert.equal(declared('section', 2), true);
+  assert.equal(declared('section', 0), false, 'an aim with nothing to hit');
+  assert.equal(declared('', 2), false, 'units with no aim');
 });
 
 // The classification policy has ONE owner, and this is the check that keeps it
@@ -459,11 +456,24 @@ test('the aim test is src-doc\'s, and tests both halves', () => {
 // pages/data-view.html) went on disagreeing until 2026-08-31: unknown
 // extensions, the JSON table test, and the size guard all differed. A private
 // re-implementation is what this forbids, by name.
-test('no page keeps a private copy of the read-mode policy', () => {
-  const dataView = readFileSync(path.join(repoRoot, 'lib/alpineComponents/data-view.js'), 'utf8');
-  assert.match(dataView, /ViewRegistry\.READ_MODE/, 'data-view no longer delegates the policy');
-  assert.doesNotMatch(dataView, /ext === 'csv'|startsWith\('\['\)/,
-    'the file host has grown its own classifier again');
+test('no page keeps a private copy of the read-mode policy', async () => {
+  // The file host opens each file in whatever mode the policy answers.
+  let make;
+  window.Alpine = { directive() {}, data: (_, f) => { make = f; } };
+  window.eval(readFileSync(path.join(repoRoot, 'lib/alpineComponents/data-view.js'), 'utf8'));
+  const viewer = { show() {} };
+  const host = Object.assign(make(), { _host: { querySelector: () => ({ __viewer: viewer }) } });
+  const names = ['a.csv', 'a.tsv', 'a.json', 'a.md', 'a.py', 'a.html'];
+  host.payload = { items: names.map(name => ({ name, content: '[{"a":1}]' })) };
+  const policy = ViewRegistry.READ_MODE;
+  ViewRegistry.READ_MODE = (f) => 'policy for ' + f.ext;
+  try {
+    for (const [i, name] of names.entries()) {
+      await host.open(i, false);
+      const ext = name.slice(2);
+      assert.equal(viewer.defaultMode({ ext, content: host.items[i].content }), 'policy for ' + ext);
+    }
+  } finally { ViewRegistry.READ_MODE = policy; }
   const legacy = readFileSync(path.join(repoRoot, 'pages/data-view.html'), 'utf8');
   assert.doesNotMatch(legacy, /ext === 'csv'|startsWith\('\['\)/, 'the compatibility entry must not classify files');
 });

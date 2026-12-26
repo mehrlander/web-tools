@@ -15,15 +15,16 @@
 // PRIVATE READS WITHOUT A TOKEN IN THE BROWSER. The page gets a placeholder
 // ghToken, which GitHub never sees: every api.github.com GET is answered here,
 // with the page's Accept header, so the real credential stays outside the
-// browser. In a cloud session live-proxy.mjs makes the read through the agent
-// proxy; anywhere else `gh api` does, at a process per read. The Props view
-// drew in 11 s the first way and 19 s the second (2026-12-25, 600 reads). A
-// request that is not a GET is aborted, whatever its host. That includes
+// browser. What a checkout here holds is answered from git at the commit GitHub
+// has (git-reads.mjs), and spends nothing. For the rest, in a cloud session
+// live-proxy.mjs makes the read through the agent proxy; anywhere else `gh api`
+// does, at a process per read. A request that is not a GET is aborted, whatever its host. That includes
 // GraphQL, so a page that prefers it is seen on its REST path. The per-file
 // `token` GitHub puts in a private file's download_url is taken out. Reads are
 // answered only while the site's own page is open. A walkthrough that opens the
-// app makes about 500 reads, so live-budget.mjs is asked once, at the start, and
-// below its floor the run does not begin. It is not asked again, since a refused
+// app still asks GitHub for about 200 answers git does not hold, so
+// live-budget.mjs is asked once, at the start, and below its floor the run does
+// not begin. It is not asked again, since a refused
 // read would fail a good stop. The last line says what was spent.
 //
 // /user AND /user/repos ALWAYS ANSWER. A cloud session's proxy refuses
@@ -57,6 +58,7 @@ import { pathToFileURL } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
 import { armTally, noteApi, noteRate } from './api-tally.mjs';
 import { budgetGuard } from './live-budget.mjs';
+import { gitReader } from './git-reads.mjs';
 import { liveFetch } from './live-proxy.mjs';
 
 export const SITE = 'https://mehrlander.github.io/web-tools/';
@@ -65,7 +67,7 @@ const PHONE = { width: 390, height: 844 };
 const QUIET = 1000;         // how long nothing may be in flight before a page counts as settled
 const STILL = 2500;         // how long its text may not change, when reads are still in flight
 const POLL = 200;
-const AT_ONCE = { proxy: 32, gh: 12 };
+const AT_ONCE = { proxy: 12, gh: 12 };   // GitHub refuses a user past 100 requests at once, and tests may run side by side
 const CACHE_UNDER = 4e6;    // an answer this large is read again rather than held
 
 export function parseArgs(argv) {
@@ -163,7 +165,7 @@ export function pageError(look) {
 
 // The kit's own lines for a link it could not read (lib/kits/look.js, `miss`),
 // drawn on an ordinary message card.
-export const UNREAD = /^This (?:link carries no steps|link\u2019s steps could not be read|page declares no walkthrough named|walkthrough could not be (?:loaded|opened))/;
+export const UNREAD = /^This (?:link carries no steps|link\u2019s steps could not be read|page declares no walkthrough named|page\u2019s walkthroughs could not be read|walkthrough could not be (?:loaded|opened))/;
 
 /**
  * One stop's verdict, from what was read off the page. `seen` holds:
@@ -295,7 +297,7 @@ function readCard() {
     go: !!dock.querySelector('[data-go-page]'),
     // The last is how a kit older than 2026-12-10 says it.
     missing: lost || /^Not on this page/.test(text('[data-say]')) || [...dock.querySelectorAll('button[data-go]')].some(b => /^Go to step/.test(b.getAttribute('aria-label') || '')),
-    hidden: /^Hidden on this page|, but it is hidden\.$/.test(text('[data-say]')),
+    hidden: /^Hidden on this page|, but it is hidden[.;]/.test(text('[data-say]')),
     searching: lost && !failed,
     marked: !!halo && halo.style.display !== 'none' && halo.style.visibility !== 'hidden' && !dock.querySelector('[data-mark]')?.dataset.away,
     away: dock.querySelector('[data-mark]')?.dataset.away || '',
@@ -340,6 +342,7 @@ function readPage() {
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 const HOW = process.env.CCR_AGENT_PROXY_ENABLED ? 'proxy' : 'gh';
+const fromGit = gitReader();
 
 /** One `gh api` read as { status, headers, body }, or null. */
 const ghRead = (url, accept) => new Promise(done => {
@@ -364,7 +367,7 @@ function reader() {
   const kept = new Map(), queue = [];
   let busy = 0;
   const read = { proxy: (url, accept) => liveFetch('GET', url, { accept }).then(r => r.refused ? { ...r, status: r.refused } : r),
-    gh: ghRead }[HOW];
+    gh: async (url, accept) => { const g = await fromGit(url, accept); if (g) noteApi(url, 'local'); return g || ghRead(url, accept); } }[HOW];
   const pump = () => {
     while (busy < AT_ONCE[HOW] && queue.length) {
       const { url, accept, done, wanted } = queue.shift();

@@ -13,10 +13,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, withMarkdown } from './bootstrap.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/chat-archive.js'), 'utf8');
-const window = {};
+const window = withMarkdown({});
 new Function('window', src)(window);
 const A = window.chatArchive;
 
@@ -40,16 +40,14 @@ test('only an http url is openable; a Gemini session id is not a dead link', () 
   assert.equal(A.openUrl({}), '');
 });
 
-test('the hand catalog wins a collision, whichever order the layers arrive in', () => {
+test('the hand catalog wins a collision', () => {
   const summaries = [{ url: CLAUDE, date: '2026-06-02', title: 'machine title', summary: 'bulk' }];
   const catalog = [{ url: CLAUDE, date: '2026-06-02', title: 'hand title', summary: 'precious' }];
   const rows = A.mergeMonth({ summaries, catalog, month: '2026-06' });
   assert.equal(rows.length, 1, 'one chat is one row, not two');
   assert.equal(rows[0].title, 'hand title');
   assert.equal(rows[0].hand, true);
-  // And the machine entry cannot clobber a hand entry already placed.
-  const flipped = A.mergeMonth({ summaries, catalog, month: '2026-06' });
-  assert.equal(flipped[0].summary, 'precious');
+  assert.equal(rows[0].summary, 'precious');
 });
 
 test('a machine-only chat still lands, marked as not hand', () => {
@@ -103,18 +101,18 @@ const FRONTIER = {
               snapshots: ['2026-05-14', '2026-06-01', '2026-07-06'] },
     ChatGPT: { frontier: '2026-07-06', chats: 8658, months: ['2026-06', '2026-07'],
                snapshots: ['2026-06-13', '2026-07-06'] },
+    // Exported a week after its newest chat.
     Gemini: { frontier: '2026-06-01', chats: 342, months: ['2026-05', '2026-06'],
-              snapshots: ['2026-06-01'] },
+              snapshots: ['2026-06-08'] },
   },
 };
 
 test('the banner measures behind-ness from the newest CHAT, not the newest export', () => {
   const b = A.banner(FRONTIER, new Date('2026-08-09T00:00:00Z'));
   const claude = b.rows.find(r => r.key === 'claude');
-  // The July export was requested 2026-07-06 and its newest chat is the same
-  // day here, but the two are independent: the row reads the frontier.
   assert.equal(claude.frontier, '2026-07-06');
   assert.equal(claude.behind, 34);
+  assert.equal(b.rows.find(r => r.key === 'gemini').behind, 69, 'from its newest chat of June 1, not its export of June 8');
   assert.equal(b.archivedThrough, '2026-06-01');
   assert.equal(b.behind, 69, 'the archive as a whole is only as current as its worst provider');
   assert.equal(b.chats, 14844);

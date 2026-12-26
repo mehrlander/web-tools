@@ -57,7 +57,7 @@
   Each step is one slide of a swipeDeck.core track (kits/swipe-deck.js); the
   map, the arrows, the keys and the dots drive the same track. The map sits
   over the step at every width, a list over its detail, so the page fits one
-  takeover; the seam between them is kits/dock-split.js, its height kept in
+  takeover; the seam between them is kits/drag-splitter.js, its height kept in
   this browser and reset by a double-click.
 -->
 <script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
@@ -65,6 +65,7 @@
   const q = new URLSearchParams(location.search);
   const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
   if (ref) {
+    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
     const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
     const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
@@ -75,7 +76,7 @@
   try {
     await gh.load('kits/gz-payload.js');   // the #gz= codec
     await gh.load('kits/swipe-deck.js');   // the track
-    await gh.load('kits/dock-split.js');   // the seam between map and step
+    await gh.load('kits/drag-splitter.js');   // the seam between map and step
     await gh.load('kits/md-diff.js');      // a changed sentence's change container
     await gh.load('kits/source-peek.js');
     await gh.load('kits/call-marks.js');   // the background mark on a change
@@ -84,7 +85,7 @@
 </script>
 <script>
 document.addEventListener('alpine:init', () => {
-  const tokenNow = () => window.TOKEN || window.ghAuth?.resolve() || '';
+  const tokenNow = () => window.GH.token();
   const hashParams = () => new URLSearchParams(location.hash.slice(1));
   const param = k => hashParams().get(k) || new URLSearchParams(location.search).get(k);
   const h = (tag, cls, text) => {
@@ -264,10 +265,10 @@ document.addEventListener('alpine:init', () => {
     seam() {
       const KEY = 'flow:map-h', main = this.$refs.main, el = this.$refs.seam;
       try { const v = +localStorage.getItem(KEY); if (v > 0) this.mapH = v; } catch (e) {}
-      if (!window.dockSplit || !el) return;
+      if (!window.dragSplitter || !el) return;
       const r = () => main.getBoundingClientRect();
       const pct = px => px / Math.max(1, r().height) * 100;
-      const split = window.dockSplit.attach(el, {
+      const split = window.dragSplitter.attach(el, {
         axis: 'row', from: 'start', label: 'Height of the map',
         bounds: r,
         value: () => pct(this.$refs.map.getBoundingClientRect().height),
@@ -310,7 +311,7 @@ document.addEventListener('alpine:init', () => {
     build() {
       this.$refs.track.replaceChildren();
       this.deck = swipeDeck.core(this.n, (i, el) => this.render(i, el), {
-        start: this.cur, behavior: 'instant', innerClass: 'w-full', slidePad: 'px-4 pt-3 pb-24',
+        start: this.cur, behavior: 'instant', innerClass: 'w-full', slidePad: 'px-4 py-3',
       });
       this.$refs.track.append(this.deck.track);
       // While a move this page made is under way, the track reports the

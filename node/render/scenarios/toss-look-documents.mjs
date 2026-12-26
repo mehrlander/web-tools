@@ -7,6 +7,8 @@
 // Prints one line per stage: the heading shown, the walkthrough's message and
 // the address's fragment. Exits by throwing where a document did not draw.
 // SHAPE=data names the documents by #data= instead of #gh=.
+//
+// test:browser: pages/toss-render.html
 const DOCS = ['docs/diagrams.md', 'docs/loader.md'];
 export default async (page) => {
   const key = process.env.SHAPE === 'data' ? 'data' : 'gh';
@@ -15,9 +17,13 @@ export default async (page) => {
   const enc = Buffer.from(JSON.stringify(steps)).toString('base64url');
   // Locators, since the document and the card each sit in a shadow root.
   const read = async (label, n) => {
-    const h1 = page.locator('h1').first(), say = page.getByText('Document ' + n, { exact: true }).first();
-    await say.waitFor({ timeout: 15000 }).catch(() => {});
-    await page.waitForTimeout(1200); // the card opens with an animation
+    const h1 = page.locator('h1:visible').first(), say = page.getByText('Document ' + n, { exact: true }).first();
+    // Next reloads the page, so a card seen once may belong to the page that is
+    // leaving: both have to be there on two looks, 600 ms apart.
+    for (let seen = 0, until = Date.now() + 15000; seen < 2 && Date.now() < until;) {
+      await page.waitForTimeout(600);
+      seen = await say.isVisible().catch(() => false) && await h1.count().catch(() => 0) ? seen + 1 : 0;
+    }
     const r = { h1: (await h1.count()) ? (await h1.innerText()).trim() : '', say: await say.isVisible(),
       error: (await page.getByText(/GitHub Error/).count()) ? (await page.getByText(/GitHub Error/).first().innerText()).split('\n')[0] : '',
       hash: (await page.evaluate(() => location.hash)).replace(/steps=[\w-]+/, 'steps=…') };

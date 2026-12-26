@@ -3,19 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { repoRoot, makeWindow, runLib } from './bootstrap.mjs';
+import { bareEstate } from './estate-source.mjs';
 
 const CLAUDE_KIT = 'lib/kits/claude-mark.js';
 const ASSISTANT_KIT = 'lib/kits/assistant-mark.js';
 
-const load = () => {
-  const { window } = makeWindow();
-  const claudeSrc = readFileSync(path.join(repoRoot, CLAUDE_KIT), 'utf8');
-  const assistantSrc = readFileSync(path.join(repoRoot, ASSISTANT_KIT), 'utf8');
-  new window.Function(claudeSrc)();
-  new window.Function(assistantSrc)();
-  return window;
-};
+const load = () => runLib(makeWindow().window, CLAUDE_KIT, ASSISTANT_KIT);
+// The estate component's own object, unmounted: its methods, before any read.
+const loadEstate = () => bareEstate(runLib(load(), 'lib/kits/repo-mark.js'));
 
 test('classify reads declarations and abstains when there are none', () => {
   const { assistantMark } = load();
@@ -42,8 +38,10 @@ test('classify reads declarations and abstains when there are none', () => {
 
   // Grok
   assert.equal(assistantMark.classify({ name: 'grok/paragraph-rewrites' }), 'grok');
-  assert.equal(assistantMark.classify({ name: 'agent/paragraph-rewrites-grok' }), 'grok');
-  assert.equal(assistantMark.classify({ name: 'docs-edit', subject: 'docs: paragraph rewrite proposals (Chief of Staff / Grok)' }), 'grok');
+  assert.equal(assistantMark.classify({ name: 'Grok/x' }), 'grok', 'in any case, as shortBranch reads it');
+  // The word in a subject or at the end of a name declares nothing.
+  assert.equal(assistantMark.classify({ name: 'claude/ask-grok', subject: 'Compare with Grok' }), 'claude');
+  assert.equal(assistantMark.classify({ name: 'docs-edit', subject: 'What Grok said', session: 'https://claude.ai/code/session_abc123' }), 'claude');
 
   // Copilot
   assert.equal(assistantMark.classify({ name: 'copilot/look-at-trackers' }), 'copilot');
@@ -69,6 +67,8 @@ test('a declared row outranks every inference, and a repo-scoped row wins over a
   assert.equal(assistantMark.classify({ name: 'agent/shared-name', repo: 'me/tools' }), 'codex');
   assert.equal(assistantMark.classify({ name: 'agent/shared-name', repo: 'me/home' }), 'claude');
   assert.equal(assistantMark.classify({ name: 'agent/shared-name' }), 'codex');
+  assert.equal(assistantMark.classify({ name: 'agent/shared-name', repo: 'me/third' }), 'unknown', 'a row about one repository says nothing of another');
+  assert.equal(assistantMark.classify({ name: 'hand-edit', repo: 'me/third' }), 'human', 'a row that names none speaks for all');
   assert.equal(assistantMark.classify({ name: 'hand-edit' }), 'human');
   // A row outranks a session URL inherited from an ancestor commit
   assert.equal(assistantMark.classify({ name: 'hand-edit', session: 'https://claude.ai/code/session_x' }), 'human');
@@ -119,16 +119,13 @@ test('svg renders distinct marks with appropriate stroke colors', () => {
   const codexSvg = assistantMark.svg('codex');
   assert.match(codexSvg, /stroke:#10a37f/);
   assert.ok(codexSvg.includes(assistantMark.PATH.codex));
+  assert.match(codexSvg, /stroke-width="1\.55"/, 'six loops at the others\' weight fill in');
   assert.ok(!assistantMark.PATH.codex.includes('A8,8'), 'codex is no longer a plain circle');
   const codexLoops = assistantMark.PATH.codex.split('M').filter(Boolean);
   assert.equal(codexLoops.length, 6, 'codex has 6 interlocked loops');
   for (const loop of codexLoops) {
     assert.match(loop, /\bA\d+\.\d+,\d+\.\d+\b.*\bL\d+\.\d+,\d+\.\d+\b.*\bL\d+\.\d+,\d+\.\d+/, 'each loop carries arc and 120-deg elbow');
   }
-  assert.equal(assistantMark.codexBlossomPath(), assistantMark.PATH.codex, 'default codexBlossomPath matches PATH.codex');
-  const fullScale = assistantMark.codexBlossomPath({ scale: 1 });
-  assert.notEqual(fullScale, assistantMark.PATH.codex, 'custom parameters vary the generated path');
-  assert.equal(fullScale.split('M').filter(Boolean).length, 6, 'custom parameters still yield 6 loops');
   const launcherSrc = readFileSync(path.join(repoRoot, 'userscripts/lib/launcher.js'), 'utf8');
   assert.ok(launcherSrc.includes(assistantMark.PATH.codex), 'userscripts launcher carries PATH.codex verbatim');
 
@@ -171,17 +168,14 @@ test('label and color provide consistent metadata', () => {
   assert.equal(assistantMark.color('human'), '#64748b');
 });
 
-test('gh-boot carries assistant-mark.js right after claude-mark.js', () => {
+test('gh-boot carries assistant-mark.js', () => {
   const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-  assert.ok(boot.includes("{ path: 'kits/assistant-mark.js' }"),
+  assert.match(boot, /^\s*\{ path: 'kits\/assistant-mark\.js'/m,
     'assistant-mark.js must be loaded in the boot chain before components mount');
 });
 
-test('branchShort strips assistant prefixes and grok suffix', () => {
-  const estateSrc = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
-  const fnMatch = estateSrc.match(/branchShort\(name\)\s*\{([\s\S]*?)\n\s*\},/);
-  assert.ok(fnMatch, 'branchShort function must be found in estate.js');
-  const branchShort = new Function('name', fnMatch[1]);
+test('branchShort strips assistant prefixes and grok suffix', async () => {
+  const estate = await loadEstate(), branchShort = (name) => estate.branchShort(name);
 
   assert.equal(branchShort('claude/feature-name'), 'feature-name');
   assert.equal(branchShort('gemini/activity-assistant-attribution'), 'activity-assistant-attribution');
@@ -195,111 +189,52 @@ test('branchShort strips assistant prefixes and grok suffix', () => {
   assert.equal(branchShort('user/feature-test'), 'feature-test');
 });
 
-test('estate integration: branch author helpers and filtering', () => {
-  const window = load();
-  const mockEstate = {
-    branchAssistant(row) {
-      return row?.assistant || window.assistantMark?.classify?.(row) || 'unknown';
-    },
-    branchAssistantMark(row) {
-      const a = this.branchAssistant(row);
-      return window.assistantMark?.svg?.(a, { cls: 'w-4 h-4 shrink-0' }) || '';
-    },
-    branchAssistantColor(row) {
-      const a = this.branchAssistant(row);
-      return window.assistantMark?.color?.(a) || window.assistantMark?.COLOR?.[a] || '#64748b';
-    },
-    branchAssistantTitle(row) {
-      const a = this.branchAssistant(row);
-      const label = window.assistantMark?.label?.(a) || window.assistantMark?.LABEL?.[a] || a;
-      const url = this.branchSessionUrl(row);
-      const count = row?.sessions?.length || 0;
-      if (url) {
-        const base = count > 1
-          ? 'Worked across ' + count + ' sessions; opens the newest'
-          : 'Open the ' + label + ' session that authored this branch';
-        return base + (row?.sessionsExact ? '' : ' (approximate: read from the branch tip)');
-      }
-      return label + ' branch';
-    },
-    branchSessionUrl(row) {
-      return row?.session || '';
-    },
-    openBranches: [
-      { name: 'claude/foo', session: 'https://claude.ai/code/session_123', repo: 'me/tools' },
-      { name: 'gemini/bar', repo: 'me/tools' },
-      { name: 'gemini/baz', repo: 'me/home' },
-      { name: 'feat/manual', repo: 'me/tools' },
-    ],
-    openAssistantFilter: '',
-    openRepoFilter: '',
-    get openAssistants() {
-      const by = new Map();
-      for (const r of this.openBranches) {
-        const a = this.branchAssistant(r);
-        by.set(a, (by.get(a) || 0) + 1);
-      }
-      return [...by.entries()]
-        .map(([key, count]) => ({
-          key,
-          count,
-          label: window.assistantMark?.label?.(key) || (key.charAt(0).toUpperCase() + key.slice(1))
-        }))
-        .sort((a, b) => (b.count - a.count) || a.label.localeCompare(b.label));
-    },
-    get activeAssistantFilter() {
-      const f = this.openAssistantFilter;
-      return f && this.openAssistants.some(a => a.key === f) ? f : '';
-    },
-    get activeRepoFilter() {
-      const f = this.openRepoFilter;
-      return f && ['me/tools', 'me/home'].includes(f) ? f : '';
-    },
-    get openRows() {
-      let rows = this.openBranches;
-      const rf = this.activeRepoFilter;
-      if (rf) rows = rows.filter(r => r.repo === rf);
-      const af = this.activeAssistantFilter;
-      if (af) rows = rows.filter(r => this.branchAssistant(r) === af);
-      return rows;
-    }
-  };
+test('estate integration: branch author helpers and filtering', async () => {
+  const estate = await loadEstate();
+  const rows = [
+    { name: 'claude/foo', session: 'https://claude.ai/code/session_123', repo: 'me/tools' },
+    { name: 'gemini/bar', repo: 'me/tools', session: 'https://claude.ai/code/session_456' },
+    { name: 'gemini/baz', repo: 'me/home' },
+    { name: 'feat/manual', repo: 'me/tools' },
+  ];
+  // The branches in the chosen scope, which the caches would give.
+  Object.defineProperty(estate, 'openBranches', { value: rows });
 
   // Branch attribution marks
-  const claudeRow = mockEstate.openBranches[0];
-  const geminiRow = mockEstate.openBranches[1];
-  const humanRow = mockEstate.openBranches[3];
+  const claudeRow = rows[0];
+  const geminiRow = rows[1];
+  const humanRow = rows[3];
 
-  assert.equal(mockEstate.branchAssistant(claudeRow), 'claude');
-  assert.ok(mockEstate.branchAssistantMark(claudeRow).includes('<svg'));
-  assert.match(mockEstate.branchAssistantTitle(claudeRow), /Open the Claude Code session/);
+  assert.equal(estate.branchAssistant(claudeRow), 'claude');
+  assert.ok(estate.branchAssistantMark(claudeRow).includes('<svg'));
+  assert.match(estate.branchAssistantTitle(claudeRow), /Open the Claude Code session/);
 
-  assert.equal(mockEstate.branchAssistant(geminiRow), 'gemini');
-  assert.ok(mockEstate.branchAssistantMark(geminiRow).includes('<svg'));
-  assert.equal(mockEstate.branchAssistantTitle(geminiRow), 'Gemini branch');
+  assert.equal(estate.branchAssistant(geminiRow), 'gemini');
+  assert.ok(estate.branchAssistantMark(geminiRow).includes('<svg'));
+  assert.equal(estate.branchAssistantTitle(geminiRow), 'Gemini branch', "another assistant's branch does not open a Claude session");
 
-  assert.equal(mockEstate.branchAssistant(humanRow), 'unknown');
-  assert.equal(mockEstate.branchAssistantMark(humanRow), '');
-  assert.equal(mockEstate.branchAssistantTitle(humanRow), 'Unclassified branch');
+  assert.equal(estate.branchAssistant(humanRow), 'unknown');
+  assert.equal(estate.branchAssistantMark(humanRow), '');
+  assert.equal(estate.branchAssistantTitle(humanRow), 'Unclassified branch');
 
   // Assistant filter chips count
-  const chips = mockEstate.openAssistants;
+  const chips = estate.openAssistants;
   assert.equal(chips.length, 3);
-  assert.deepEqual(chips.map(c => [c.key, c.count]), [
-    ['gemini', 2],
-    ['claude', 1],
-    ['unknown', 1],
+  assert.deepEqual(Array.from(chips, c => [c.key, c.count].join()), [
+    'gemini,2',
+    'claude,1',
+    'unknown,1',
   ]);
 
   // Filtering by assistant
-  mockEstate.openAssistantFilter = 'gemini';
-  assert.equal(mockEstate.openRows.length, 2);
-  assert.ok(mockEstate.openRows.every(r => r.name.startsWith('gemini/')));
+  estate.openAssistantFilter = 'gemini';
+  assert.equal(estate.openRows.length, 2);
+  assert.ok(estate.openRows.every(r => r.name.startsWith('gemini/')));
 
   // Combined repo and assistant filtering
-  mockEstate.openRepoFilter = 'me/home';
-  assert.equal(mockEstate.openRows.length, 1);
-  assert.equal(mockEstate.openRows[0].name, 'gemini/baz');
+  estate.openRepoFilter = 'me/home';
+  assert.equal(estate.openRows.length, 1);
+  assert.equal(estate.openRows[0].name, 'gemini/baz');
 });
 
 

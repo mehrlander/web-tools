@@ -117,7 +117,8 @@ const siblingAllowed = (name) => process.env.SHOT_SIBLINGS == null
 
 // A ref is read where it is newest. A session works on its own branch and never
 // moves the checkout's local `main`, which can sit days behind `origin/main`, so
-// a read at `main` takes origin's copy whenever origin's contains the local one.
+// a read at `main` takes origin's copy unless the local one contains it. Where git
+// cannot tell, as in a shallow checkout whose history of main is cut short, origin's.
 const newestRef = new Map();
 function refAt(root, ref) {
   const key = root + '\0' + ref;
@@ -125,7 +126,7 @@ function refAt(root, ref) {
     const ok = (args) => spawnSync('git', ['-C', root, ...args]).status === 0;
     const remote = 'origin/' + ref;
     const useRemote = ok(['rev-parse', '--verify', '-q', remote + '^{commit}'])
-      && (!ok(['rev-parse', '--verify', '-q', ref + '^{commit}']) || ok(['merge-base', '--is-ancestor', ref, remote]));
+      && (!ok(['rev-parse', '--verify', '-q', ref + '^{commit}']) || !ok(['merge-base', '--is-ancestor', remote, ref]));
     newestRef.set(key, useRemote ? remote : ref);
   }
   return newestRef.get(key);
@@ -462,7 +463,7 @@ const commits = new Map();
 
 // SHOT_GIT_API's answers (see its call in resolveCdn). Returns null for a
 // request it does not own, so every other rule still applies.
-function gitEvidence(u, repoRoot) {
+function gitEvidence(u, repoRoot, headers = {}) {
   const m = /^\/repos\/([^/]+)\/([^/]+)\/(branches|compare|pulls|contents|commits)(?:\/(.*))?$/.exec(u.pathname);
   if (!m) return null;
   const [, owner, name, what, rest = ''] = m;
@@ -545,7 +546,15 @@ function gitEvidence(u, repoRoot) {
       });
       return json(entries, `${name} dir ${rel || '/'} @${ref}`);
     }
+    // gh.rawText asks for the raw media type, which GitHub answers with the file itself.
+    if (found?.type === 'blob' && /\.raw\b/.test(headers.accept || '')) {
+      return { kind: 'fulfill', contentType: 'text/plain; charset=utf-8', tag: `git-api raw ${name} ${rel} @${ref}`, body: found.bytes };
+    }
     if (found?.type === 'blob') {
+      // The raw media type answers the file itself, as GitHub does and as the
+      // sibling route in resolve() does.
+      if (/vnd\.github\.raw/.test(String(headers.accept || headers.Accept || '')))
+        return { kind: 'fulfill', contentType: 'application/vnd.github.raw; charset=utf-8', tag: `git-api ${name} ${rel} @${ref} (raw)`, body: found.bytes };
       return json({ content: found.bytes.toString('base64'), encoding: 'base64', sha: found.sha,
                     size: found.bytes.length }, `${name} ${rel} @${ref}`);
     }
@@ -659,14 +668,14 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   // SHOT_GIT_API=1 answers GitHub API reads (branch tip, compare, pull
   // request state, contents at a ref with git's object shas) from origin's
   // refs in the sibling checkouts. Off by default: the rules above serve the
-  // working tree so a render shows uncommitted work. tending-findings.mjs,
-  // map-views.mjs and app-waiting.mjs set it.
+  // working tree so a render shows uncommitted work. tending-findings.mjs
+  // and map-views.mjs set it.
   //
   // SHOT_GIT_API=siblings answers them for the other repositories only, and
   // this checkout's uncommitted code still runs.
   if (host === 'api.github.com' && process.env.SHOT_GIT_API) {
     const own = u.pathname === `/repos/${REPO}` || u.pathname.startsWith(`/repos/${REPO}/`);
-    const hit = process.env.SHOT_GIT_API === 'siblings' && own ? null : gitEvidence(u, repoRoot);
+    const hit = process.env.SHOT_GIT_API === 'siblings' && own ? null : gitEvidence(u, repoRoot, headers);
     if (hit) return hit;
   }
 

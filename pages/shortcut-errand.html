@@ -39,6 +39,7 @@
   const q = new URLSearchParams(location.search);
   const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
   if (ref) {
+    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
     const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
     const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
@@ -146,7 +147,7 @@
   </div>
 </main>
 
-<footer x-show="steps.length" class="sticky bottom-0 z-30 bg-base-100 border-t border-base-300 pl-3 pr-20 py-2 flex items-center gap-2">
+<footer x-show="steps.length" class="sticky bottom-0 z-30 bg-base-100 border-t border-base-300 px-3 py-2 flex items-center gap-2">
   <button type="button" @click="go(-1)" :disabled="i === 0" aria-label="Previous step"
           class="btn btn-ghost btn-square cursor-pointer"><i class="ph ph-caret-left text-xl"></i></button>
   <div class="grow flex justify-center items-center gap-1.5 flex-wrap">
@@ -169,7 +170,7 @@
 <script>
 document.addEventListener('alpine:init', () => {
   const REGISTRY = 'mehrlander/web-tools-private';
-  const token = () => window.TOKEN || window.ghAuth?.resolve() || '';
+  const token = () => window.GH.token();
   // Hash first, then query: a context that strips fragments keeps the query.
   const param = (k) => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
   const store = {

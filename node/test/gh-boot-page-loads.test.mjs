@@ -3,9 +3,11 @@
 // against every page here that boots through lib/entry.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
+import { until } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
@@ -35,21 +37,15 @@ test('a page with no boot block gives nothing', () => {
   assert.deepEqual(pageLoads(null), []);
 });
 
-test('the boot requests them once gh-auth.js has loaded, and never waits on them', () => {
-  const at = boot.indexOf("if (step.path === 'gh-auth.js')"), block = boot.slice(at, at + 500);
-  assert.match(block, /pageLoads\(document\)/);
-  // `run`, or a pre-build whose files carry no comments would leave each to the network.
-  assert.match(block, /gh\.get\(gh\.loadBase \+ p, \{ run: true \}\)\.catch\(\(\) => \{\}\)/);
-});
-
 // The whole of gh-boot.js, run on a page whose loads and reads are recorded.
-async function bootOn(html, { load = async () => {}, fetch, extra = {} } = {}) {
+async function bootOn(html, { load = async () => {}, get = async () => ({ text: '', sha: 's', size: 0 }), fetch, extra = {} } = {}) {
   const { window: w } = new JSDOM(html, { url: 'https://localhost/web-tools/pages/x.html', runScripts: 'outside-only' });
   const log = [];
   class FakeGH {
     loadBase = 'lib/';
     async load(p) { log.push('load ' + p); return load(p, w); }
-    async get(p) { log.push('get ' + p); return { text: '', sha: 's', size: 0 }; }
+    // `run`, or a pre-build whose files carry no comments would leave each to the network.
+    async get(p, { run } = {}) { log.push((run ? 'get ' : 'get without run ') + p); return get(p); }
     async read() {}
   }
   Object.assign(w, { gh: new FakeGH(), ...extra });
@@ -57,6 +53,18 @@ async function bootOn(html, { load = async () => {}, fetch, extra = {} } = {}) {
   await new w.Function('gh', 'fetch', boot)(w.gh, fetch);
   return { w, log };
 }
+
+test('the boot requests them once gh-auth.js has loaded, and never waits on them', async () => {
+  const { log, w } = await bootOn(`<!doctype html><html data-no-fab><body><script type="module">
+  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  await gh.load('kits/own.js');
+  </script></body></html>`, { get: (p) => p.endsWith('own.js') ? Promise.reject(new Error('404')) : new Promise(() => {}) });
+  assert.ok(log.indexOf('load gh-auth.js') < log.indexOf('get lib/kits/own.js'), log.join(', '));
+  // The boot also takes look links.
+  w.location.hash = 'show=row';
+  await until(() => log.includes('load kits/look.js'), 'the look kit');
+  w.close();
+});
 
 test('a page\'s boot asks for its remaining files at once, right after sign-in, and runs them in order', async () => {
   let installs = 0;
@@ -112,4 +120,30 @@ test('every path it reads from a page here is a file under lib/', () => {
     for (const f of found) assert.ok(existsSync(path.join(repoRoot, 'lib', f)), `${p} loads ${f}`);
   }
   assert.ok(pages > 20, `${pages} pages read`);
+});
+
+// pages/branch.html read its ?src= through window.DataPayload, a kit it never
+// loads, so the address was asked for as a path in web-tools.
+test('a page that names a kit loads it, or boots with it', () => {
+  const at = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
+  const kitOf = new Map(), literals = (t) => [...t.matchAll(/['"`](?:lib\/)?(kits\/[\w-]+\.js)['"`]/g)].map((m) => m[1]);
+  for (const f of readdirSync(path.join(repoRoot, 'lib/kits'))) if (f.endsWith('.js'))
+    for (const [, name] of at('lib/kits/' + f).matchAll(/^ *window\.([A-Za-z]\w+) *= *[^=]/gm)) if (!kitOf.has(name)) kitOf.set(name, 'kits/' + f);
+  const booted = literals(boot), prebuilt = literals(/const booted = \[[^\]]*\]/.exec(at('node/build/build-lib.mjs'))[0]);
+  const reads = {                            // only where something else has loaded it
+    'app/index.html': ['swipeDeck'],         // an open deck's
+    'pages/dictate.html': ['TextCollection'],   // md-variants.js's index()
+    'pages/guides/code-layers.html': null,   // names every kit, as data
+  };
+  const pages = execFileSync('git', ['ls-files', 'app/*.html', 'pages/*.html'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n');
+  const lost = [];
+  for (const page of pages) {
+    const t = at(page);
+    if (reads[page] === null || !/gh\.load\(|lib\/entry\.js/.test(t)) continue;
+    const have = new Set([...booted, ...literals(t), ...(/dist\/[\w-]+\.js/.test(t) ? prebuilt : [])]);
+    for (const name of new Set([...t.matchAll(/window\.([A-Za-z]\w+)/g)].map((m) => m[1])))
+      if (kitOf.has(name) && !have.has(kitOf.get(name)) && !(reads[page] || []).includes(name) && !new RegExp('window\\.' + name + ' *= *[^=]').test(t)) lost.push(page + ': ' + name);
+  }
+  assert.ok(prebuilt.length > 3 && kitOf.size > 80, 'the lists were read');
+  assert.deepEqual(lost, []);
 });

@@ -12,33 +12,27 @@
 // session belongs on a detail surface where it can say what it will do. What
 // survives is the strip, and `kits/prompt-link.js` still holds the minting.
 //
-// Driven over the same fake GH as estate-sessions; no network, no pixels.
+// Driven over a fake GitHub; no network, no pixels.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'just now'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-  async req() { return { default_branch: 'main' }; }
-  async save() { return {}; }
-}
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.gh = { load: async () => {} };
 window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
-  hasToken: () => true, _authState: 'auth', view: 'activity',
+  hasToken: () => true, _authState: 'auth', view: 'branches',
   refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {},
   anchorMenu: () => ({}),
 };
@@ -50,10 +44,11 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/branch-status.js',
   'lib/kits/prompt-link.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 
 // The estate's own repo list is what turns a checkout name into a slug. Set it
 // directly rather than driving a crawl: the join is what is under test, not how
@@ -86,8 +81,7 @@ test('the scope strip keeps a repo sitting on the default branch', () => {
   assert.deepEqual(names, ['shortcut-tools', 'web-tools', 'web-tools-private']);
   // The point of the strip: `branches` drops main, `repos` does not, so a repo
   // the session only read from is visible here and nowhere else on the card.
-  assert.equal(MIXED.branches.includes('main'), false);
-  assert.ok(names.includes('web-tools'));
+  assert.equal(data.sessionRepoRows(MIXED)[1].branch, 'main');
 });
 
 test('each repo carries its branch and its share in the title', () => {

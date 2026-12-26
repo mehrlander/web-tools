@@ -38,7 +38,7 @@ export default async (page) => {
   });
   // A real browser repeats dragover while the pointer rests; headless
   // Chromium sends one only per mouse move, and the app ends a link drag
-  // 700ms after the last dragover (app/index.html, noteLinkDrag). So a hold
+  // 700ms after the last dragover (kits/shell-intake.js, noteLinkDrag). So a hold
   // nudges the pointer a pixel every 120ms.
   let at = { x: 20, y: 18 };
   const move = async (x, y, steps = 1) => { at = { x, y }; await page.mouse.move(x, y, { steps }); };

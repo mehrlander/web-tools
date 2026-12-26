@@ -8,41 +8,31 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 
-const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'call_buster.py');
-const HARNESS = `import importlib.util, json, sys, datetime
-spec = importlib.util.spec_from_file_location("call_buster", sys.argv[1])
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
-fx = json.loads(sys.argv[2])
+const SCRIPT = 'skills/user-calls/call_buster.py';
+const HARNESS = `
+import datetime
 class Fake:
-    def calls(self): return {c["id"]: c for c in fx.get("store", [])}
+    def calls(self): return {c["id"]: c for c in args.get("store", [])}
     def call(self, cid): return self.calls().get(cid)
     def call_link(self, cid): return "call:" + cid
     def pr(self, o, r, n):
-        v = fx.get("prs", {}).get(f"{o}/{r}#{n}")
+        v = args.get("prs", {}).get(f"{o}/{r}#{n}")
         if v == "fail": raise m.ReadFailed("no access")
         return v
     def errand_link(self, eid, result=False): return ("result:" if result else "errand:") + eid
-    def request_title(self, eid): return fx.get("titles", {}).get(eid, "")
-    def closed_errands(self): return fx.get("closed", [])
-    def cited_on_main(self, eid): return fx.get("cited", {}).get(eid, [])
-    def captured_urls(self): return fx.get("captured", {})
+    def request_title(self, eid): return args.get("titles", {}).get(eid, "")
+    def closed_errands(self): return args.get("closed", [])
+    def cited_on_main(self, eid): return args.get("cited", {}).get(eid, [])
+    def captured_urls(self): return args.get("captured", {})
 
 now = datetime.datetime(2026, 12, 3, tzinfo=datetime.timezone.utc)
-calls = [c for c in fx.get("store", []) if c.get("status") == "open"]
-rows = m.sweep(calls, fx.get("errands", []), Fake(), now)
-print(json.dumps({r["item"]: {"verdict": r["verdict"], "pattern": (r["best"] or {}).get("pattern"),
-                              "read": (r["best"] or {}).get("read")} for r in rows}))`;
+calls = [c for c in args.get("store", []) if c.get("status") == "open"]
+rows = m.sweep(calls, args.get("errands", []), Fake(), now)
+{r["item"]: {"verdict": r["verdict"], "pattern": (r["best"] or {}).get("pattern"), "read": (r["best"] or {}).get("read")} for r in rows}`;
 
-const sweep = (fx) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, SCRIPT, JSON.stringify(fx)], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout);
-};
+const sweep = (args) => py(SCRIPT, HARNESS, { args });
 
 const call = (id, extra) => ({ id, status: 'open', kind: 'decision', created: '2026-11-01T00:00:00+00:00', question: id, ...extra });
 test('a call that depends on another call folds into it, or clears when it is answered', () => {
@@ -66,20 +56,19 @@ test('a pick whose pull request merged weeks ago defaults to keeping what shippe
   const merged = { state: 'closed', merged: true, merged_at: '2026-11-09T00:00:00Z', url: 'pr' };
   const out = sweep({
     store: [call('eeeeeeee-pick', { kind: 'pick', pr: 'o/r#1' }),
-      call('eeeeeeee-fresh', { kind: 'pick', pr: 'o/r#1', created: '2026-12-01T00:00:00+00:00' })],
-    prs: { 'o/r#1': merged },
+      call('eeeeeeee-fresh', { kind: 'pick', pr: 'o/r#1', created: '2026-12-01T00:00:00+00:00' }),
+      call('eeeeeeee-unmerged', { kind: 'pick', pr: 'o/r#2' })],
+    prs: { 'o/r#1': merged, 'o/r#2': { state: 'open', merged: false, merged_at: '', url: 'pr' } },
   });
   assert.deepEqual(out['eeeeeeee-pick'], { verdict: 'reducible', pattern: 'shipped without the answer', read: false });
   assert.equal(out['eeeeeeee-fresh'].verdict, "owner's");
+  assert.equal(out['eeeeeeee-unmerged'].verdict, "owner's", 'nothing shipped yet');
 });
 
 test('the live reader finds a closed parent call in closed/, read on demand', () => {
   // World.call: the open calls come from the live folder; a parent that is
   // not there is read through the store, which falls back to closed/.
-  const py = `import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("call_buster", sys.argv[1])
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
+  const got = py(SCRIPT, `
 reads = []
 class Store:
     path = "user-calls"
@@ -88,10 +77,8 @@ class Store:
         reads.append(name)
         return json.dumps({"id": "bbbbbbbb-shut", "status": "closed"}) if name == "bbbbbbbb-shut.json" else None
 w = m.World(Store(), "o/r")
-print(json.dumps([w.call("aaaaaaaa-open")["status"], w.call("bbbbbbbb-shut")["status"], w.call("cccccccc-none"), reads]))`;
-  const r = spawnSync('python3', ['-B', '-c', py, SCRIPT], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout), ['open', 'closed', null, ['bbbbbbbb-shut.json', 'cccccccc-none.json']]);
+[w.call("aaaaaaaa-open")["status"], w.call("bbbbbbbb-shut")["status"], w.call("cccccccc-none"), reads]`);
+  assert.deepEqual(got, ['open', 'closed', null, ['bbbbbbbb-shut.json', 'cccccccc-none.json']]);
 });
 
 test('a failed read marks the item not checked and the sweep goes on', () => {
@@ -138,4 +125,21 @@ test('a declined sibling overtakes an errand only when it names that errand\'s o
   assert.deepEqual(out['test-2026-09-24-courier'], { verdict: 'dissolvable', pattern: 'overtaken', read: true });
   // "routes" is the declined errand's own subject, not evidence about this one
   assert.equal(out['test-2026-09-24-signed'].verdict, "owner's");
+});
+
+test('an old call over a list, a request for a credential, and an errand cited on main are proposed for a reading', () => {
+  const out = sweep({
+    store: [
+      call('dddddddd-list', { materials: ['a', 'b', 'c'] }),
+      call('dddddddd-short', { materials: ['a', 'b'] }),
+      call('dddddddd-key', { question: 'Give the script an API key?', created: '2026-12-02T00:00:00+00:00' }),
+    ],
+    errands: [{ id: 'codex-cited', title: 'Look it up' }, { id: 'codex-uncited', title: 'Look that up' }],
+    cited: { 'codex-cited': ['docs/a.md'] },
+  });
+  assert.deepEqual(out['dddddddd-list'], { verdict: 'reducible', pattern: 'partly answered by later work', read: true });
+  assert.equal(out['dddddddd-short'].verdict, "owner's");
+  assert.deepEqual(out['dddddddd-key'], { verdict: 'reducible', pattern: 'an existing resource already serves', read: true });
+  assert.deepEqual(out['codex-cited'], { verdict: 'dissolvable', pattern: 'done, not recorded', read: true });
+  assert.equal(out['codex-uncited'].verdict, "owner's");
 });

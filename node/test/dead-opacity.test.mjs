@@ -135,13 +135,15 @@ test('a stock palette colour takes any step and is never reported', () => {
 });
 
 test('a fraction is not an opacity modifier', () => {
-  withFile(BARE + '<div class="w-1/2 basis-1/3 top-1/2 aspect-16/9"></div>', (f) => {
+  // text-base/7 is a font size over a line height; base alone is no colour.
+  // context-primary/7 ends like a utility and is a class of its own.
+  withFile(BARE + '<div class="w-1/2 basis-1/3 top-1/2 aspect-16/9 text-base/7 context-primary/7"></div>', (f) => {
     assert.match(run([f]).out, /dead-opacity: none/);
   });
 });
 
 test('a path that happens to contain a slash is not a class', () => {
-  withFile(BARE + '<a href="docs/stage.md">see also lib/kits/text-diff.js</a>', (f) => {
+  withFile(BARE + '<a href="docs/stage.md">see also lib/kits/text-diff.js and docs/text-primary/notes.md</a>', (f) => {
     assert.match(run([f]).out, /dead-opacity: none/);
   });
 });

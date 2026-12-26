@@ -13,10 +13,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
-import { TextEncoder, TextDecoder } from 'node:util';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
+import { py as callPy } from './python.mjs';
+import { lookPage } from './look-realm.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'python/look-link.py');
 const dir = mkdtempSync(path.join(tmpdir(), 'look-link-'));
@@ -28,6 +30,19 @@ function page(name, html) {
 }
 
 const py = (...args) => spawnSync('python3', [SCRIPT, ...args], { cwd: repoRoot, encoding: 'utf8' });
+
+// Many command lines in one Python process: each is [arguments, stdin], and the
+// answer is each one's { status, stdout, stderr }.
+const runs = (calls, cwd = repoRoot) => callPy('python/look-link.py', `
+import contextlib, io
+def run(argv, text):
+    out, err, sys.stdin = io.StringIO(), io.StringIO(), io.StringIO(text)
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try: status = m.main(argv)
+        except SystemExit as e: status = e.code
+    return {'status': status or 0, 'stdout': out.getvalue(), 'stderr': err.getvalue()}
+[run(argv, text) for argv, text in args]`, { args: calls.map(([argv, text = '']) => [argv, text]), cwd });
+const dryRun = (page, steps) => [['save', '-', '--dry-run', '--page', page], JSON.stringify(steps)];
 
 const FIXTURE = page('fixture.html', `<!doctype html><html><head>
 <script src="../lib/kits/look.js"></script></head><body>
@@ -57,13 +72,16 @@ test('make refuses a bare CSS selector, which the kit would read as a name', () 
   // A page that declares no names passes any bare string as unchecked, so a
   // selector without css: went out and landed nowhere.
   const bare = page('bare.html', '<!doctype html><script src="../lib/kits/look.js"></script><button data-x>x</button>');
-  for (const at of ['[data-x]', 'button[aria-label="Go"]', '.btn', '#main', 'nav > a']) {
-    const r = py('make', bare, '--show', at);
-    assert.equal(r.status, 1, at + ' is refused');
-    assert.match(r.stderr, /CSS selector.*css:/, at + ' is told to take css:');
-  }
-  assert.equal(py('make', bare, '--show', 'css:[data-x]').status, 0, 'with css: it goes out');
-  assert.equal(py('make', FIXTURE, '--show', 'tab-a').status, 0, 'a name is still a name');
+  const selectors = ['[data-x]', 'button[aria-label="Go"]', '.btn', '#main', 'nav > a'];
+  const [css, name, ...refused] = runs([[bare, 'css:[data-x]'], [FIXTURE, 'tab-a'], ...selectors.map((at) => [bare, at])]
+    .map(([page, at]) => [['make', page, '--show', at]]));
+  assert.equal(refused.length, selectors.length);
+  refused.forEach((r, i) => {
+    assert.equal(r.status, 1, selectors[i] + ' is refused');
+    assert.match(r.stderr, /CSS selector.*css:/, selectors[i] + ' is told to take css:');
+  });
+  assert.equal(css.status, 0, 'with css: it goes out');
+  assert.equal(name.status, 0, 'a name is still a name');
 });
 
 test('check passes a page whose walkthroughs and openers all resolve', () => {
@@ -106,60 +124,70 @@ test('make prints the plainest fragment and exits 1 on an anchor the page lacks'
   assert.match(r.stderr, /'row-' is not an anchor/);
 });
 
+// An anchor the app has only through a component it mounts: a data-at in the
+// Estate view's file and not in the app's page, whatever it is called today.
+const mountedAnchor = () => {
+  const [own, view] = ['app/index.html', 'lib/alpineComponents/estate.js'].map((f) => readFileSync(path.join(repoRoot, f), 'utf8'));
+  return [...view.matchAll(/ data-at="([a-z]+-[a-z-]+)"/g)].map((m) => m[1]).find((at) => !own.includes(at));
+};
+
 test('make finds anchors in mounted components and accepts a page query without treating it as a filename', () => {
-  for (const at of ['skill-strip', 'session-layout']) {
-    const r = py('make', 'app/index.html?view=map', '--show', at);
-    assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout.trim(), 'show=' + at);
-  }
-  const missing = py('make', 'app/index.html', '--show', 'no-such-walkthrough-anchor');
+  const mounted = mountedAnchor();
+  const [found, missing, unrelated] = runs([['app/index.html?view=map', mounted], ['app/index.html', 'no-such-walkthrough-anchor'], [FIXTURE, mounted]]
+    .map(([page, at]) => [['make', page, '--show', at]]));
+  assert.equal(found.status, 0, found.stderr);
+  assert.equal(found.stdout.trim(), 'show=' + mounted);
   assert.equal(missing.status, 1);
   assert.equal(missing.stdout, '');
-  const unrelated = py('make', FIXTURE, '--show', 'skill-strip');
   assert.equal(unrelated.status, 1, 'anchors do not leak into unrelated pages');
 });
 
 test('make and save reject sequences the runtime would discard or silently truncate', () => {
-  for (const steps of [[], [{ at: 42 }], [{ say: ' ' }], [{ say: 'Do it', tap: true }],
-    [{ at: 'tab-a', tap: {} }], [{ say: 'x'.repeat(501) }], Array.from({ length: 51 }, () => ({ say: 'Note' }))]) {
-    const r = py('make', FIXTURE, '--steps', JSON.stringify(steps));
-    assert.equal(r.status, 2, JSON.stringify(steps));
-    assert.equal(r.stdout, '');
-  }
+  const bad = [[], [{ at: 42 }], [{ say: ' ' }], [{ say: 'Do it', tap: true }],
+    [{ at: 'total', tap: {} }], [{ say: 'x'.repeat(501) }], Array.from({ length: 51 }, () => ({ say: 'Note' }))];
+  const demo = 'lib/kits/demos/look.html';
+  const got = runs([[['make', demo, '--steps', '[{"say":"Note"}]']], dryRun(demo, [{ say: 'Note' }]),
+    ...bad.flatMap((steps) => [[['make', demo, '--steps', JSON.stringify(steps)]], dryRun(demo, steps)])]);
+  assert.deepEqual(got.splice(0, 2).map((r) => r.status), [0, 0], 'a good sequence passes both');
+  assert.equal(got.length, 2 * bad.length);
+  got.forEach((r, k) => {
+    const said = (k % 2 ? 'save ' : 'make ') + JSON.stringify(bad[k >> 1]).slice(0, 60);
+    assert.equal(r.status, 2, said);
+    assert.equal(r.stdout, '', said);
+  });
 });
 
 test('save refuses a page that carries its anchor, and gives the step to write', () => {
   const steps = [{ page: 'pages/data-view.html?src=o/r@main:SKILL.md!text:Process', say: 'What sessions use.' }];
-  const save = (s) => spawnSync('python3', [SCRIPT, 'save', '-', '--page', 'app/?view=map', '--dry-run'], { cwd: repoRoot, input: JSON.stringify(s), encoding: 'utf8' });
-  const r = save(steps);
+  const [r, at] = runs([dryRun('app/?view=map', steps), dryRun('app/?view=map', [{ at: steps[0].page, say: 'x' }])]);
   assert.equal(r.status, 2);
   assert.equal(r.stdout, '');
   assert.match(r.stderr, /step 1: `page` takes a page alone/);
   const fixed = JSON.parse(r.stderr.slice(r.stderr.indexOf('Write {') + 6));
   assert.deepEqual(fixed, { page: 'pages/data-view.html?src=o/r@main:SKILL.md', at: 'text:Process', say: 'What sessions use.' });
-  assert.equal(save([fixed]).status, 0, 'the corrected step is accepted');
-  assert.equal(save([{ at: steps[0].page, say: 'x' }]).status, 0, 'the same address in `at` stays valid');
+  assert.equal(runs([dryRun('app/?view=map', [fixed])])[0].status, 0, 'the corrected step is accepted');
+  assert.equal(at.status, 0, 'the same address in `at` stays valid');
 });
 
 test('save validates site paths against its checkout and checks cross-page destinations before storing', () => {
-  const save = (page, steps, cwd = repoRoot) => spawnSync('python3', [SCRIPT, 'save', '-', '--dry-run', '--page', page],
-    { cwd, input: JSON.stringify(steps), encoding: 'utf8' });
-  for (const page of ['pages/does-not-exist.html', 'https://example.com/app/', '../outside.html', 'pages/%2e%2e/../x']) {
-    const r = save(page, [{ say: 'Note' }]);
-    assert.notEqual(r.status, 0, page);
+  const outside = ['pages/does-not-exist.html', 'https://example.com/app/', '../outside.html', 'pages/%2e%2e/../x'].map((page) => [page, [{ say: 'Note' }]]);
+  for (const [i, r] of runs(outside.map((c) => dryRun(...c))).entries()) {
+    assert.notEqual(r.status, 0, outside[i][0]);
     assert.equal(r.stdout, '');
   }
-  for (const steps of [[], [{ at: 'no-such-walkthrough-anchor' }],
+  const mounted = mountedAnchor();
+  const wrong = [[], [{ at: 'no-such-walkthrough-anchor' }],
     [{ at: 'pages/does-not-exist.html!target' }], [{ page: 'pages/does-not-exist.html', at: 'target' }],
-    [{ at: '[data-at=skill-strip]' }]]) {
-    const r = save('app/?view=map', steps, dir);
-    assert.notEqual(r.status, 0, JSON.stringify(steps));
+    [{ at: `[data-at=${mounted}]` }]];
+  const [good, ...refused] = runs([[{ at: mounted }], ...wrong].map((steps) => dryRun('app/?view=map', steps)), dir);
+  assert.equal(refused.length, wrong.length);
+  refused.forEach((r, i) => {
+    assert.notEqual(r.status, 0, JSON.stringify(wrong[i]));
     assert.equal(r.stdout, '');
-  }
-  const good = save('app/?view=map', [{ at: 'skill-strip' }], dir);
+  });
   assert.equal(good.status, 0, good.stderr);
   assert.match(good.stdout, /app\/\?view=map#look=/);
-  const rendered = save('app/?app=budget-drs', [{ at: 'biennium-switch' }]);
+  const [rendered] = runs([dryRun('app/?app=budget-drs', [{ at: 'biennium-switch' }])]);
   assert.equal(rendered.status, 0, rendered.stderr);
   assert.match(rendered.stderr, /rendered content.*unchecked/);
 });
@@ -176,6 +204,20 @@ test('an absolute-path helper validates the caller worktree rather than another 
   });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /app\/#look=/);
+});
+
+test('a component the committed registry lacks resolves through the builder, and an anchor in it too', () => {
+  // docs/components.csv is written on main, so a branch's own component is not in it.
+  const registry = 'path,names,mounted_by\nlib/widget.js,widget,app/index.html\n';
+  const root = put(scratch('look-branch-'), {
+    'app/index.html': '<script src="../lib/gh-api.js"></script><div data-at="here"></div>',
+    'docs/components.csv': registry,
+    'lib/widget.js': '<div data-at="old"></div>', 'lib/gadget.js': '<div data-at="new"></div>',
+    'node/build/components-index.mjs': `process.stdout.write(${JSON.stringify(registry + 'lib/gadget.js,gadget,app/index.html\n')});`,
+  });
+  const make = (at) => spawnSync('python3', [SCRIPT, 'make', path.join(root, 'app/index.html'), '--show', at], { encoding: 'utf8' });
+  for (const at of ['old', 'new', 'component:gadget']) assert.equal(make(at).status, 0, at + ': ' + make(at).stderr);
+  assert.equal(make('neither').status, 1);
 });
 
 test('a page that sets data-at from script leaves a name unchecked rather than failing it', () => {
@@ -215,19 +257,12 @@ test('a stop that names this page is checked; one on another page is noted, not 
 test('steps encoded here decode to the same steps in the kit', () => {
   // The session encodes, the page decodes. Unicode and the characters base64
   // spells with + and / are the cases a mismatch would show first.
-  const steps = [{ at: 'tab-a', tap: true, say: 'Öffnen » dann ~ prüfen?/+' }, { at: 'text:Ünïcode', say: '' }];
+  const steps = [{ at: 'tab-a', tap: true, say: 'Öffnen » dann ~ prüfen?/+ ???>>>~~~' }, { at: 'text:Ünïcode', say: '' }];
   const r = py('make', FIXTURE, '--steps', JSON.stringify(steps));
   assert.equal(r.status, 0, r.stderr);
   const frag = r.stdout.trim();
   assert.match(frag, /^steps=[A-Za-z0-9_-]+$/, 'base64url, nothing a URL would rewrite');
-  const { window } = makeWindow();
-  window.TextEncoder = TextEncoder;
-  window.TextDecoder = TextDecoder;
-  window.Element.prototype.animate = function () { return { cancel() {} }; };
-  window.GH = withBase64({});
-  new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8'))();
-  const read = JSON.parse(JSON.stringify(window.Look.fromHash('#' + frag)));
-  window.close();
+  const read = JSON.parse(JSON.stringify(lookPage('').Look.fromHash('#' + frag)));
   assert.deepEqual(read, steps.map(s => ({ at: s.at, say: s.say, tap: !!s.tap })));
 });
 

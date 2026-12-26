@@ -11,9 +11,9 @@
 // The chunker's own case is the reason this file exists. Its first version
 // matched sentences rather than splitting them and dropped every line whose
 // full stops were internal, so "the fix is in read-aloud.js." reached the queue
-// as "js." and the loss was invisible to anyone not listening closely. The last
-// two tests hold the property that catches that class outright: nothing goes in
-// that does not come out.
+// as "js." and the loss was invisible to anyone not listening closely. 'chunking
+// loses no word' and the long-line case after it hold the property that catches
+// that class outright: nothing goes in that does not come out.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -69,6 +69,12 @@ test('a table becomes its cells and loses its rule', () => {
 test('markers go: headings, list bullets, emphasis, rules, emoji', () => {
   const md = '## Heading\n\n- **one** thing\n- _two_\n\n---\n\n\u{1F7E2} **Ready to continue:** go.';
   assert.equal(R.speechText(md), 'Heading\n\none thing\ntwo\n\nReady to continue: go.');
+});
+
+test('an underscore inside a name is part of the name', () => {
+  assert.equal(R.speechText('Set max_line_length and `window.__job`, not _this one_ or __that__.'),
+    'Set max_line_length and window.__job, not this one or that.');
+  assert.equal(R.speechText('snake_case_and *stars*'), 'snake_case_and stars');
 });
 
 test('a paragraph break survives and every other run of space collapses', () => {

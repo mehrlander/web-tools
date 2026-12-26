@@ -7,19 +7,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
-function build(files) {
+// `files` are home's, `priv` web-tools-private's.
+function build(files, priv) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'connected-web-'));
   try {
     const home = path.join(dir, 'home'), out = path.join(dir, 'out');
-    for (const [name, text] of Object.entries(files)) {
-      mkdirSync(path.dirname(path.join(home, name)), { recursive: true });
-      writeFileSync(path.join(home, name), text);
+    const none = path.join(dir, 'none'), privRoot = priv ? path.join(dir, 'private') : none;
+    for (const [root, set] of [[home, files], [privRoot, priv || {}]]) for (const [name, text] of Object.entries(set)) {
+      mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      writeFileSync(path.join(root, name), text);
     }
-    const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { cwd: home });
-    git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'fixture');
-    const none = path.join(dir, 'none');
+    for (const cwd of priv ? [home, privRoot] : [home]) {
+      const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { cwd });
+      git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'fixture');
+    }
     execFileSync('python3', [path.join(repoRoot, 'python/connected-web.py'), '--repo', 'home=' + home,
-      ...['web-tools', 'web-tools-private', 'budget-drs'].flatMap(r => ['--repo', r + '=' + none]), '--out', out], { stdio: 'pipe' });
+      ...['web-tools', 'web-tools-private', 'budget-drs'].flatMap(r => ['--repo', r + '=' + (r === 'web-tools-private' ? privRoot : none)]), '--out', out], { stdio: 'pipe' });
     const read = f => readFileSync(path.join(out, f), 'utf8');
     return { map: JSON.parse(read('explore.json')), summary: JSON.parse(read('summary.json')), csv: read('edges.csv') };
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -45,4 +48,25 @@ test('an unlinked file joins the nearest folder README, apart from the written l
   assert.deepEqual(map.links.map(l => [key(l[0]), key(l[1]), l[2]]), [['README.md', 'lab/README.md', 2], ['lab/README.md', 'lab/named.csv', 2]]);
   assert.deepEqual(summary.tiers, { 2: 2, 4: 4 });
   assert.equal(csv.split('\n').filter(l => l.startsWith('4,folder README,')).length, 4);
+});
+
+test('a user call that names several clauses of one inquiry links to that inquiry each time', () => {
+  const { map, csv } = build({ 'README.md': '# Home\n' }, {
+    'inquiries/2026-10-01-one.md': '# One\n',
+    'user-calls/2026-10-02-call.json': JSON.stringify({ id: '2026-10-02-call', name: 'Call', inquiry_record: '2026-10-01-one#3,4,5' }),
+  });
+  assert.equal(csv.split('\n').filter(l => l.includes('user-call inquiry_record')).length, 3);
+  assert.deepEqual(map.nodes.map(n => n[0]).filter(k => /inquiries\/\d\.md/.test(k)), [], 'no clause read as an inquiry');
+});
+
+test('an inquiry links to the charter of the program it names, and a blank one to nothing', () => {
+  const { csv } = build({ 'README.md': '# Home\n' }, {
+    'programs/content/README.md': '# Content\n',
+    'inquiries/one.md': '---\nid: one\nprogram: content\n---\n# One\n',
+    'inquiries/two.md': '---\nid: two\nprogram:\nstatus: open\n---\n# Two\n',
+    'inquiries/three.md': '---\nprogram: gone\n---\n# Three\n',
+  });
+  const rows = csv.split('\n').filter(l => l.includes(',inquiry program,')).map(l => l.split(',').filter(c => /^web|direct|missing/.test(c)).join(' '));
+  assert.deepEqual(rows, ['web-tools-private:inquiries/one.md web-tools-private:programs/content/README.md direct',
+    'web-tools-private:inquiries/three.md web-tools-private:programs/gone/README.md missing']);
 });

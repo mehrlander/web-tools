@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body><div id="surface"></div><aside id="shell">Shell</aside></body></html>' });
 window.marked = marked;
@@ -12,13 +13,10 @@ const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-b
 window.ViewRegistry.loadAsset = async () => {};
 const root = window.document.getElementById('surface');
 let mounted;
-const loader = {
-  req: async (url) => {
-    assert.match(url, /\/repos\/other\/repo\/contents\/docs\/readme\.md\?ref=content-branch/);
-    return { content: Buffer.from('# Addressed\n').toString('base64') };
-  },
-  decode: text => Buffer.from(text, 'base64').toString('utf8'),
-};
+let answer = '# Addressed\n';
+const gh = fakeGH({ files: { 'other/repo@content-branch:docs/readme.md': () => answer, 'other/repo:old/notes.md': '# Notes\n' } });
+window.GH = gh.GH;
+const loader = new gh.GH({ token: 'tok' });
 async function mount(opts) {
   mounted?.destroy();
   mounted = window.DataViewHost.mount(root, { loader, ...opts });
@@ -37,6 +35,14 @@ test('an addressed file mounts the real viewer directly and preserves its conten
   assert.equal(viewer.fileContext.ref, 'content-branch');
   assert.equal(seen[0].ref, 'content-branch');
   assert.match(root.textContent, /Addressed/);
+});
+
+test('an address that names no branch is read at the repository\'s own default one', async () => {
+  gh.requests.length = 0;
+  await mount({ src: 'other/repo:old/notes.md' });
+  assert.match(root.textContent, /Notes/);
+  const reads = gh.requests.filter(r => r.path === 'contents/old/notes.md');
+  assert.deepEqual(reads.map(r => r.query.ref), [undefined], 'GitHub picks the branch where the request names none');
 });
 
 test('an envelope retains notes, item selection, and local identity for inline items', async () => {
@@ -109,13 +115,13 @@ test('direct Markdown cannot install shell CSS and HTML preview stays sandboxed'
 
 test('a late item fetch cannot replace the selected item', async () => {
   const slow = Promise.withResolvers();
-  const pendingLoader = { ...loader, req: () => slow.promise };
+  answer = slow.promise;
   const state = await mount({ text: JSON.stringify({ kind: 'data-view/1', items: [
     { name: 'local.md', content: '# Local\n' }, { src: 'other/repo@content-branch:docs/readme.md' },
-  ] }), loader: pendingLoader });
+  ] }) });
   const pending = state.open(1);
   await state.open(0);
-  slow.resolve({ content: Buffer.from('# Late\n').toString('base64') });
+  slow.resolve('# Late\n');
   await pending;
   assert.equal(root.querySelector('#dv-viewer').__viewer.file, 'local.md');
   assert.match(root.textContent, /Local/);

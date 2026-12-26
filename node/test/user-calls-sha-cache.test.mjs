@@ -13,6 +13,7 @@ import path from 'node:path';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 
 const { window } = makeWindow();
+window.GH = {};
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/user-calls.js'), 'utf8'))(window, window.document);
 const U = window.UserCalls;
 
@@ -106,8 +107,4 @@ test('one call asked for by id: a missing answers file is no answer, and a refus
   await assert.rejects(() => U.get('c1', { fresh: true }), /rate limit/);
   answers = () => BLOBS.a2;
   assert.equal((await U.get('c1', { fresh: true })).open, false);
-});
-
-test('a badge count says when some of it did not read', () => {
-  assert.deepEqual([U.atLeast(3, false), U.atLeast(0, false), U.atLeast(3, true), U.atLeast(0, true)], [3, 0, '3+', '?']);
 });

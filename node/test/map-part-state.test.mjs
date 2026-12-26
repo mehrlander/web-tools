@@ -9,11 +9,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, tick, until, repoRoot, captureAlpineErrors, fakeLayout, runLib } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
 
 // The address as the shell leaves it: a Context section is ?view=context.
-const { window } = makeWindow({ url: 'https://localhost/app/?view=context&tab=comments&about=fab' });
+const { window } = makeWindow({ url: 'https://localhost/app/?view=context&tab=comments' });
 const { document } = window;
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
@@ -100,8 +100,7 @@ test('Context picks its usage up when a token lands after it opened', async () =
   assert.ok(!asked.some(a => a.path === 'state/sessions.json'), 'no token, no private read');
   token = true; window.TOKEN = 'ghp_test';
   m.app._authState = 'auth';
-  await tick(6);
-  assert.ok(m.data.docReads, 'the sessions cache is read');
+  await until(() => m.data.docReads, 'the sessions cache');
   assert.equal(m.data.docReadsSessions, 42);
   m.close(); token = false;
 });
@@ -112,13 +111,15 @@ test('a tab whose file fails to load says so, and tries again on Retry and on a 
   const loads = [], src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/map-peeves.js'), 'utf8');
   window.gh = { load: async (p, o) => { if (!/map-peeves/.test(p)) return; loads.push(o); if (loads.length < 3) throw new Error('offline'); new window.Function(src)(); } };
   m.app.mapTab = 'peeves';
-  await tick(4);
+  await until(() => m.data.partBroken, 'the failure');
   assert.match(m.data.partWait, /^This tab could not be loaded: offline/);
-  m.el.querySelector('[data-map-part-wait] button').click(); await tick(4);
+  m.el.querySelector('[data-map-part-wait] button').click();
+  await until(() => loads.length > 1 && m.data.partBroken, 'the second failure');
   assert.equal(loads.length, 2, 'Retry asks again');
   assert.match(m.data.partWait, /offline/);
   m.app.mapTab = 'aims'; await tick(2);
-  m.app.mapTab = 'peeves'; await tick(4);
+  m.app.mapTab = 'peeves';
+  await until(() => m.part('peeves'), 'the tab');
   assert.equal(loads.length, 3);
   assert.ok(loads.every(o => o?.retry), 'each ask is a new try, since the loader answers from its own record of the last one');
   assert.equal(m.data.partWait, '');
@@ -145,10 +146,11 @@ test('gh.load answers a failed path with the same failure, and tries it again on
 test('a Markdown library that failed to load is asked for again by the next document', async () => {
   const had = window.DOMPurify; delete window.DOMPurify; delete window.marked;
   const scripts = () => [...document.head.querySelectorAll('script[src*="marked"]')];
-  const first = window.MapUi.sheetMarked(), one = scripts().at(-1);
+  const ask = async () => { const read = window.MapUi.sheetMarked(); read.catch(() => {}); await tick(1); return [read, scripts().at(-1)]; };
+  const [first, one] = await ask();
   one.onerror();
-  await assert.rejects(first, /failed to load/);
-  const second = window.MapUi.sheetMarked(), two = scripts().at(-1);
+  await assert.rejects(first, /did not load/);
+  const [second, two] = await ask();
   assert.notEqual(two, one, 'a new request');
   for (const s of document.head.querySelectorAll('script[src*="cdn.jsdelivr.net"]')) s.onload();
   await second;
@@ -207,8 +209,63 @@ test('Scheduled fills when a token lands after it opened', async () => {
   assert.match(m.part('harness').schedErr, /only a token reads/);
   asked.length = 0;
   token = true; window.TOKEN = 'ghp_test'; m.app._authState = 'auth';
-  await tick(6);
-  assert.ok(asked.some(a => /scheduled/.test(a.path)), 'the registry is asked for');
+  await until(() => asked.some(a => /scheduled/.test(a.path)), 'the registry to be asked for');
+  await until(() => !m.part('harness').schedLoading, 'its answer');
   assert.doesNotMatch(m.part('harness').schedErr, /only a token reads/);
   m.close(); [window.TOKEN, token] = held;
+});
+
+test('Comments draws the rows a reader has reached, and its counts, keys, picks and lookup still work on every file', async () => {
+  // The list's end, in view or out of it as the test says.
+  let near = null, watching = 0;
+  window.IntersectionObserver = class {
+    constructor(tell, o) { this.tell = tell; this.o = o; }
+    observe(end) { watching++; near = () => this.tell([{ isIntersecting: true, target: end }]); assert.equal(end.parentElement, this.o.root, 'the end sits in the list that scrolls'); }
+    disconnect() {}
+  };
+  fakeLayout(window, { width: 800 });
+  runLib(window, ...['swipe-deck', 'drag-splitter', 'linked-swiper', 'comment-view'].map(k => `lib/kits/${k}.js`));
+  const c = await mount("{ host: 'docs' }", { docsTab: 'comments' }), p = c.part('comments');
+  await until(() => p.cmtData, 'the payload');
+  // 200 files, a.js first, since each holds a comment more than the next.
+  const name = i => `lib/f${String(i).padStart(3, '0')}.js`;
+  p.cmtData = Object.assign(p.cmtIndex({ files: Array.from({ length: 200 }, (_, i) => [name(i), Array.from({ length: 200 - i }, (_, k) => ['comment', i % 2 && !k ? 'an odd word' : 'words', [], []])]) }, 'o/r', 'main'), { _key: 'two hundred' });
+  const list = c.el.querySelector('[data-comments-list]'), rows = () => [...list.querySelectorAll('[data-row]')];
+  const chosen = () => rows().filter(r => r.getAttribute('aria-selected') === 'true').map(r => r.dataset.row);
+  const drawn = n => until(() => rows().length === n, `${n} rows`);
+  const key = k => document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  await drawn(40);
+  await until(() => c.data.stripAt(c.el.querySelector('[data-comments-root]')) && chosen().length, 'the strip');
+  assert.deepEqual({ ...p.cmtTally }, { rows: 200, blocks: 20100 }, 'the counts are of every file');
+  const head = () => c.el.querySelector('[data-comments-root] [data-ls="head"]').textContent;
+  assert.match(head(), /1\/200/);
+
+  const before = watching;
+  near(); await drawn(80);
+  await until(() => watching > before, 'the end to be watched again');
+
+  rows()[78].click(); await tick(2);
+  key('ArrowDown'); await drawn(119);
+  key('ArrowDown'); await tick(2);
+  assert.deepEqual(chosen(), ['file:' + name(80)]);
+  assert.equal(document.activeElement.dataset.row, 'file:' + name(80), 'the keys go on past the rows first drawn');
+
+  // The cards full screen reach any file, and the list follows.
+  c.data.stripAt(c.el.querySelector('[data-comments-root]')).pick('file:' + name(170), 'deck');
+  await until(() => chosen()[0] === 'file:' + name(170), 'the row the cards went to');
+  assert.match(head(), /171\/200/);
+
+  p.cmtQ = 'odd'; await until(() => p.cmtTally.rows === 100, 'the lookup');
+  await until(() => rows().length === 40, 'a new list to start over');
+  assert.deepEqual(chosen(), ['file:' + name(1)], 'on its first file, where the one picked is not in it');
+  for (const n of [80, 120]) { near(); await drawn(Math.min(n, 100)); }
+  near(); await tick(2);
+  assert.equal(rows().length, 100, 'and end with the last');
+  c.close();
+  delete window.IntersectionObserver;
+
+  // Without the browser's word on what is in view, every row is drawn.
+  const all = await mount("{ host: 'docs' }", { docsTab: 'comments', mapCtx: { about: '' } });
+  await until(() => all.part('comments').cmtDrawn === Infinity, 'the whole list');
+  all.close();
 });

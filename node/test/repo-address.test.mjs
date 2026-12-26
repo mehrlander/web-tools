@@ -12,9 +12,7 @@
 //      ref when a repo wants one. That is the folder-vs-branch question
 //      settled as a per-repo choice with the discoverable option as default.
 //
-// The three older copies of the grammar (StageLink.parseItem,
-// DataPayload.parseSpec, ShorterPayload.parseSpec) now DELEGATE here, keeping
-// their exported names. What is tested below is that they return this module's
+// StageLink.parseItem and DataPayload.parseSpec DELEGATE here. What is tested below is that they return this module's
 // answer rather than merely agreeing with it, including for the case where they
 // used to differ, and that every page loading one of them loads this module
 // first. That load order is the delegation's one real constraint: a component
@@ -22,12 +20,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, repoRoot, runLib } from './bootstrap.mjs';
+import { lift } from './lift.mjs';
+import { makeShell } from './shell.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
+runLib(window, 'lib/kits/repo-address.js');
 const RA = window.RepoAddress;
 
 test('an address parses into repo, ref, and path', () => {
@@ -88,11 +88,10 @@ test('a pinned address reads at its commit and names its branch', () => {
 test('the renderer splits a pinned ref as this module does', () => {
   // toss-render.html keeps a copy, since its render path loads no lib;
   // node/build/toss-inline.mjs writes it from this module at commit.
-  const src = readFileSync(path.join(repoRoot, 'pages/toss-render.html'), 'utf8');
-  const copy = src.match(/const PIN_RE = (\/.+\/);/);
-  assert.ok(copy, 'toss-render.html defines splitPin');
-  const lib = readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8').match(/const PIN_RE = (\/.+\/);/);
-  assert.equal(copy[1], lib[1]);
+  const splitPin = new Function(lift(readFileSync(path.join(repoRoot, 'pages/toss-render.html'), 'utf8'), 'PIN_RE', 'splitPin') + 'return splitPin;')();
+  assert.deepEqual(splitPin('claude/x@1014b18'), { ref: '1014b18', branch: 'claude/x' });
+  for (const ref of ['claude/x@1014b18', 'b@' + 'f'.repeat(40), 'feat@x', 'b@abc123', 'b@ABCDEF1', 'b@' + 'f'.repeat(41), 'main', '', undefined])
+    assert.deepEqual(splitPin(ref), { ...RA.splitPin(ref) }, String(ref));
 });
 
 test('a box spec is a folder by default, on the default branch', () => {
@@ -127,12 +126,9 @@ test('box() reads the field off a config, or reports nothing declared', () => {
 const CASES = ['me/proj:a.md', 'me/proj@feat/x:a/b.md', 'me.dash/a.b-c:x/y.json',
                'a/b@feat/x:p', 'bare/path.md', 'README.md', ''];
 
-test('the three entry points return this module\'s answer, not their own', () => {
-  for (const f of ['lib/kits/shorter-payload.js', 'lib/kits/data-payload.js', 'lib/alpineComponents/stage.js']) {
-    new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
-  }
+test('both entry points return this module\'s answer, not their own', () => {
+  runLib(window, 'lib/kits/data-payload.js', 'lib/kits/stage-link.js');
   const readers = {
-    'ShorterPayload.parseSpec': window.ShorterPayload.parseSpec,
     'DataPayload.parseSpec': window.DataPayload.parseSpec,
     'StageLink.parseItem': window.StageLink.parseItem,
   };
@@ -169,37 +165,36 @@ test('a stage group still splits its comma list, through the shared parser', () 
 // with the module. A page that loads a delegating module without this one gets
 // a thrown error at first parse, so the order is checked rather than trusted.
 test('every page loading a delegating module loads repo-address.js first', () => {
-  const DELEGATES = ['kits/data-payload.js', 'kits/shorter-payload.js', 'alpineComponents/stage.js'];
-  const pages = ['pages/data-view.html', 'pages/shorter.html', 'app/index.html'];
-  for (const rel of pages) {
+  const DELEGATES = ['kits/data-payload.js', 'kits/shorter-payload.js', 'kits/stage-link.js'];
+  const loading = [];
+  for (const rel of globSync(['pages/**/*.html', 'app/*.html'], { cwd: repoRoot })) {
     const src = readFileSync(path.join(repoRoot, rel), 'utf8');
     const at = needle => src.indexOf(`gh.load('${needle}')`);
     const grammar = at('kits/repo-address.js');
     for (const d of DELEGATES) {
       const use = at(d);
       if (use === -1) continue;
+      loading.push(path.basename(rel));
       assert.ok(grammar !== -1, `${rel} loads ${d} but never repo-address.js`);
       assert.ok(grammar < use, `${rel} loads ${d} before repo-address.js`);
     }
   }
+  assert.ok(loading.includes('shorter.html'), 'a page known to load one was read');
 });
 
 test('the pre-build boots url-params.js and repo-address.js before the components', () => {
   // The app takes the bundle, whose components register and start Alpine
   // during the import, before the page's own chain runs. So the bundle has to
   // carry the grammar and the param read in its boot list, not just in its
-  // source cache: stage.js reads a stage link during init through both.
-  const boot = readFileSync(path.join(repoRoot, 'node/build/build-lib.mjs'), 'utf8');
-  assert.match(boot, /booted\s*=\s*\['kits\/url-params\.js',\s*'kits\/repo-address\.js',\s*'kits\/csv\.js',\s*(?:'kits\/map-[a-z]+\.js',\s*)+\.\.\.components/);
+  // source cache: the Stage reads its link during init through both.
   // The boot list, not the source cache: the cache is alphabetical and says
   // nothing about order of execution.
   const dist = readFileSync(path.join(repoRoot, 'dist/web-tools.js'), 'utf8');
-  const at = p => dist.indexOf(`await window.gh.load("${p}")`);
-  const params = at('kits/url-params.js'), grammar = at('kits/repo-address.js'), stage = at('alpineComponents/stage.js');
-  assert.ok(params !== -1, 'the built bundle never boots url-params.js');
-  assert.ok(grammar !== -1, 'the built bundle never boots repo-address.js');
-  assert.ok(stage !== -1 && grammar < stage, 'the built bundle boots the grammar before stage.js');
-  assert.ok(params < stage, 'the built bundle boots the param read before stage.js');
+  const boots = [...dist.matchAll(/^ *await window\.gh\.load\("([^"]+)"\)/gm)].map(m => m[1]);
+  const first = boots.findIndex(p => p.startsWith('alpineComponents/'));
+  assert.deepEqual(boots.slice(0, 3), ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js'], 'the param read and the grammar come first');
+  assert.ok(first > 2 && !boots.slice(first).some(p => p.startsWith('kits/')), 'every kit before any component');
+  assert.ok(boots.indexOf('alpineComponents/stage.js') >= first, 'stage.js among them');
 });
 
 // ── fromPaste: what a pasted string names ───────────────────────────────────
@@ -250,29 +245,37 @@ test('fromPaste declines everything a caller should treat as content', () => {
     'mehrlander/home',                          // a repo names no file
     'https://github.com/example/notes/blob/main/a.md',   // not a toss
     'https://mehrlander.github.io/web-tools/app/?app=budget-drs#data=sub_packages',
+    'https://example.com/x.html#gh=me/repo:a.md',        // an address on a page that is not the renderer
     'https://mehrlander.github.io/web-tools/pages/toss-render.html#gz=H4sIA',
     'https://mehrlander.github.io/web-tools/pages/toss-render.html',
     'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=',
   ]) assert.equal(fromPaste(s), null, `should not read as an address: ${JSON.stringify(s)}`);
 });
 
-test('the shell routes a paste through fromPaste rather than its own matcher', () => {
+test('the shell routes a paste through fromPaste rather than its own matcher', async () => {
   // The recognition has one owner. A second copy in the shell is how the two
   // would come to disagree about what an address is, which presents as "the
-  // paste opened the wrong thing" and is invisible from either side.
-  // Since 2026-12-03 the shell reads a paste through kits/link-route.js, the
-  // rule list a drop shares, and that kit is where fromPaste is called.
-  const shell = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
-  const kit = readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8');
-  assert.match(kit, /window\.RepoAddress\?\.fromPaste\(text\)/,
-    'kits/link-route.js no longer reads a pasted address through RepoAddress.fromPaste');
-  assert.match(shell, /this\.openLinkRoute\(this\.linkRoute\(text, 'paste'\)\)/,
-    'pasteRoute no longer reads through the shared link rules');
-  assert.match(shell, /if \(await this\.pasteRoute\(cd\)\) return;/,
-    'the app paste handler no longer tries a route before staging');
+  // paste opened the wrong thing" and is invisible from either side. So here
+  // fromPaste knows one odd string, and the paste must go where it says.
+  const addr = { repo: 'me/r', ref: '', path: 'a.md', query: '' };
+  const { shell, win, fire } = makeShell();
+  win.RepoAddress = { ...win.RepoAddress, fromPaste: (text) => text === 'only fromPaste reads this' ? addr : null };
+  const opened = [], staged = [];
+  win.StageIntake = { capture: (dt) => dt, takePaste: async (cd) => { staged.push(cd); return { added: [], offers: [] }; } };
+  shell.openLinkRoute = async (r) => r?.kind === 'address' && !!opened.push(r.addr);
+  shell.takeCorrespondence = async () => false;
+  const clip = (text, items = [{ kind: 'string' }]) => ({ items, files: [], types: ['text/plain'], getData: () => text });
+  assert.equal(await shell.pasteRoute(clip('only fromPaste reads this')), true);
+  assert.deepEqual(opened, [addr]);
   // A file in the clipboard is content whatever text rides beside it.
-  assert.match(shell, /if \(\[\.\.\.\(cd\.items \|\| \[\]\)\]\.some\(i => i\.kind === 'file'\)\) return false;/,
-    'pasteRoute no longer yields a file-carrying clipboard to the Stage');
+  assert.equal(await shell.pasteRoute(clip('only fromPaste reads this', [{ kind: 'string' }, { kind: 'file' }])), false);
+  // The app's paste handler tries a route before it stages.
+  shell.wireAppPaste();
+  const paste = async (text) => { fire('window', 'paste', { clipboardData: clip(text), target: { tagName: 'DIV' }, preventDefault() {} }); await new Promise((r) => setTimeout(r)); };
+  await paste('only fromPaste reads this');
+  assert.deepEqual([opened.length, staged.length], [2, 0]);
+  await paste('some prose');
+  assert.deepEqual([opened.length, staged.length], [2, 1]);
 });
 
 // ── github: where an address lives on GitHub ───────────────────────────────
@@ -299,3 +302,29 @@ test('github builders encode a ref and a path per segment, and default the ref t
   assert.equal(G.of(null), '');
 });
 
+
+test('a pasted toss address with a bare percent sign is read as written', () => {
+  const got = window.RepoAddress.fromPaste('https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=me/proj:notes/50%-off.md');
+  assert.equal(got.path, 'notes/50%-off.md');
+});
+
+test('a session opens on its own page by its short id, on claude.ai by that id, and keeps to a preview', () => {
+  const { sessionId, session } = RA, id = 'session_01AbCdEf';
+  assert.equal(sessionId('Claude-Session: https://claude.ai/code/' + id + '?x=1'), id);
+  assert.deepEqual([sessionId(null), sessionId('b8fae678'), session(''), session(undefined)], ['', '', '', '']);
+  assert.equal(session('https://claude.ai/code/' + id), 'https://claude.ai/code/' + id);
+  assert.equal(session('b8fae678', '&turn=3'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=b8fae678&turn=3');
+});
+
+test('the branch page opens on a branch, a pull request or both, and keeps the slashes in the name', () => {
+  const site = 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=me/proj';
+  assert.deepEqual([RA.branch('me/proj', 'claude/a #1'), RA.branch('me/proj', '', 12), RA.branch('me/proj', 'x', 12)],
+    [site + '@claude/a%20%231', site + '&pr=12', site + '@x&pr=12']);
+});
+
+test('a declared page is read at the branch on screen, and another repository\'s page at its own', () => {
+  const at = { repo: 'me/a', ref: 'fix', defaultRef: 'trunk' }, of = (e, from) => { const d = RA.declared(e, from); return [d.repo, d.ref, d.path, d.query, d.url.split('#')[1], d.code.split('/blob/')[1]]; };
+  assert.deepEqual(of({ path: 'app/x.html', query: '?view=b' }, at), ['me/a', 'fix', 'app/x.html', 'view=b', 'gh=me/a@fix:app/x.html?view=b', 'fix/app/x.html']);
+  assert.deepEqual(of({ path: 'x.html' }, { ...at, ref: 'trunk' }), ['me/a', '', 'x.html', '', 'gh=me/a:x.html', 'trunk/x.html'], 'the default branch is not named');
+  assert.deepEqual(of({ path: 'me/b:x.html', query: 3 }, at), ['me/b', '', 'x.html', '', 'gh=me/b:x.html', 'main/x.html']);
+});

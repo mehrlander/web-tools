@@ -12,58 +12,29 @@ import { deflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { loadKit } from './bootstrap.mjs';
-import { githubOver, sourceAndRemote } from './fake-github-repo.mjs';
+import { RealGH, loadKit } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
+import { githubOver, scratchRepo, sourceAndRemote } from './scratch-git.mjs';
 
 const { GitChange } = loadKit('git-change');
+const SCRIPT = path.join(repoRoot, 'node/git-change.mjs');
 
-// Helper to create a temporary git repo with commits and generate a thin bundle
-function createTempGitBundle(t) {
-  const tempDir = mkdtempSync(path.join(tmpdir(), 'git-change-test-'));
-  const git = (args) => execFileSync('git', args.split(' '), { cwd: tempDir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
-
-  git('init --initial-branch=main');
-  git('config user.name Test');
-  git('config user.email test@example.com');
-
-  // Commit 1: Base
-  writeFileSync(path.join(tempDir, 'file1.txt'), 'Hello Base World!\nLine 2 Base\nLine 3 Base\n');
-  writeFileSync(path.join(tempDir, 'large.txt'), 'A'.repeat(5000) + '\n');
-  git('add file1.txt large.txt');
-  git('commit -m Base-commit');
-  const baseSha = git('rev-parse HEAD').trim();
-  const baseTreeSha = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { cwd: tempDir, encoding: 'utf8' }).trim();
-
-  // Commit 2: Head (adds file2, modifies large.txt slightly so it deltas against base)
-  writeFileSync(path.join(tempDir, 'file2.txt'), 'New File in Head\n');
-  writeFileSync(path.join(tempDir, 'large.txt'), 'A'.repeat(2500) + 'MODIFIED' + 'A'.repeat(2500) + '\n');
-  git('add file2.txt large.txt');
-  execFileSync('git', ['commit', '-m', 'Head commit with delta\n\nCo-Authored-By: Codex <codex@openai.com>'], { cwd: tempDir, encoding: 'utf8' });
-  const headSha = git('rev-parse HEAD').trim();
-  const headTreeSha = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { cwd: tempDir, encoding: 'utf8' }).trim();
-  const headMessage = execFileSync('git', ['log', '-1', '--format=%B', 'HEAD'], { cwd: tempDir, encoding: 'utf8' }).trim();
-
-  // Create thin bundle: base..head
-  const bundlePath = path.join(tempDir, 'change.bundle');
-  execFileSync('git', ['bundle', 'create', bundlePath, 'HEAD', `^${baseSha}`], { cwd: tempDir, encoding: 'utf8' });
-  const bundleBytes = new Uint8Array(readFileSync(bundlePath));
-
-  const cleanup = () => {
-    try { rmSync(tempDir, { recursive: true, force: true }); } catch {}
-  };
-
+// A base commit, a head commit that adds file2 and changes large.txt enough to be
+// packed as a delta, and the thin bundle between them.
+function createTempGitBundle() {
+  const { dir: tempDir, git, commit } = scratchRepo({ files: {
+    'file1.txt': 'Hello Base World!\nLine 2 Base\nLine 3 Base\n', 'large.txt': 'A'.repeat(5000) + '\n' } });
+  const baseSha = git('rev-parse', 'HEAD');
+  const headMessage = 'Head commit with delta\n\nCo-Authored-By: Codex <codex@openai.com>';
+  const headSha = commit(headMessage, { 'file2.txt': 'New File in Head\n', 'large.txt': 'A'.repeat(2500) + 'MODIFIED' + 'A'.repeat(2500) + '\n' });
+  git('bundle', 'create', 'change.bundle', 'HEAD', `^${baseSha}`);
   return {
-    tempDir,
-    baseSha,
-    baseTreeSha,
-    headSha,
-    headTreeSha,
-    headMessage,
-    bundleBytes,
-    cleanup,
+    tempDir, git, baseSha, headSha, headMessage,
+    baseTreeSha: git('rev-parse', baseSha + '^{tree}'),
+    headTreeSha: git('rev-parse', headSha + '^{tree}'),
+    bundleBytes: new Uint8Array(readFileSync(path.join(tempDir, 'change.bundle'))),
   };
 }
 
@@ -121,7 +92,7 @@ test('hashGitObject: matches standard Git SHA-1 hashing', async () => {
 test('verifyEnvelope: validates schema, size, and SHA-256 integrity', async () => {
   const bundlePayload = new Uint8Array([1, 2, 3, 4, 5]);
   const b64 = GitChange.toBase64(bundlePayload);
-  const sha256 = await GitChange.sha256Hex(bundlePayload);
+  const sha256 = await RealGH.sha256(bundlePayload);
 
   const validEnvelope = {
     schema: 'git-change/1',
@@ -163,86 +134,82 @@ test('verifyEnvelope: validates schema, size, and SHA-256 integrity', async () =
 
 test('unpackPackfile & inspectChange: round-trips a real Git thin bundle with deltas', async () => {
   const fixture = createTempGitBundle();
-  try {
-    const { baseSha, headSha, headTreeSha, bundleBytes } = fixture;
+  const { baseSha, headSha, headTreeSha, bundleBytes } = fixture;
 
-    // 1. Bundle header parsing
-    const header = GitChange.parseBundleHeader(bundleBytes);
-    assert.equal(header.version, 2);
-    assert.deepEqual(header.prerequisites, [baseSha]);
-    assert.equal(header.references.length, 1);
-    assert.equal(header.references[0].sha, headSha);
-    assert.ok(header.packOffset > 0);
+  // 1. Bundle header parsing
+  const header = GitChange.parseBundleHeader(bundleBytes);
+  assert.equal(header.version, 2);
+  assert.deepEqual(header.prerequisites, [baseSha]);
+  assert.equal(header.references.length, 1);
+  assert.equal(header.references[0].sha, headSha);
+  assert.ok(header.packOffset > 0);
 
-    // 2. Base blob fetcher mock for thin pack deltas
-    // In our test, large.txt in HEAD was deltified against large.txt in BASE.
-    // The base blob is not in the pack (thin bundle), so unpackPackfile calls fetchBaseBlob!
-    const baseLargeBlobSha = execFileSync('git', ['rev-parse', `${baseSha}:large.txt`], { cwd: fixture.tempDir, encoding: 'utf8' }).trim();
-    const baseLargeText = 'A'.repeat(5000) + '\n';
-    const baseLargeBytes = new TextEncoder().encode(baseLargeText);
+  // 2. Base blob fetcher mock for thin pack deltas
+  // In our test, large.txt in HEAD was deltified against large.txt in BASE.
+  // The base blob is not in the pack (thin bundle), so unpackPackfile calls fetchBaseBlob!
+  const baseLargeBlobSha = fixture.git('rev-parse', `${baseSha}:large.txt`);
+  const baseLargeText = 'A'.repeat(5000) + '\n';
+  const baseLargeBytes = new TextEncoder().encode(baseLargeText);
 
-    let fetchCalled = false;
-    const fetchBaseBlob = async (sha) => {
-      if (sha === baseLargeBlobSha) {
-        fetchCalled = true;
-        return { type: 'blob', data: baseLargeBytes, sha };
-      }
-      return null;
-    };
+  let fetchCalled = false;
+  const fetchBaseBlob = async (sha) => {
+    if (sha === baseLargeBlobSha) {
+      fetchCalled = true;
+      return { type: 'blob', data: baseLargeBytes, sha };
+    }
+    return null;
+  };
 
-    const sha256 = await GitChange.sha256Hex(bundleBytes);
-    const envelope = {
-      schema: 'git-change/1',
-      repository: 'test/repo',
-      proposed_branch: 'codex/test-branch',
-      base: baseSha,
-      source_head: headSha,
-      expected_tree: headTreeSha,
-      commit: {
-        subject: 'Head commit with delta',
-        message: fixture.headMessage,
-      },
-      payload: {
-        format: 'git-bundle',
-        encoding: 'base64',
-        byte_count: bundleBytes.length,
-        sha256,
-        data: GitChange.toBase64(bundleBytes),
-      },
-    };
+  const sha256 = await RealGH.sha256(bundleBytes);
+  const envelope = {
+    schema: 'git-change/1',
+    repository: 'test/repo',
+    proposed_branch: 'codex/test-branch',
+    base: baseSha,
+    source_head: headSha,
+    expected_tree: headTreeSha,
+    commit: {
+      subject: 'Head commit with delta',
+      message: fixture.headMessage,
+    },
+    payload: {
+      format: 'git-bundle',
+      encoding: 'base64',
+      byte_count: bundleBytes.length,
+      sha256,
+      data: GitChange.toBase64(bundleBytes),
+    },
+  };
 
-    const github = githubOver(fixture.tempDir);
-    const fetchBaseTree = async (sha) => (await github('git/trees/' + sha)).tree;
-    const inspected = await GitChange.inspectChange(envelope, { fetchBaseBlob, fetchBaseTree, baseTree: fixture.baseTreeSha });
-    assert.ok(inspected.valid);
-    assert.equal(inspected.headTreeSha, headTreeSha);
-    assert.equal(inspected.commit.subject, 'Head commit with delta');
-    assert.ok(fetchCalled, 'fetchBaseBlob should have been called to resolve the thin delta');
+  const github = githubOver(fixture.tempDir);
+  const fetchBaseTree = async (sha) => (await github('git/trees/' + sha)).tree;
+  const inspected = await GitChange.inspectChange(envelope, { fetchBaseBlob, fetchBaseTree, baseTree: fixture.baseTreeSha });
+  assert.ok(inspected.valid);
+  assert.equal(inspected.headTreeSha, headTreeSha);
+  assert.equal(inspected.commit.subject, 'Head commit with delta');
+  assert.ok(fetchCalled, 'fetchBaseBlob should have been called to resolve the thin delta');
 
-    // Check changed files list
-    assert.deepEqual(inspected.changedFiles.map(f => f.path).sort(), ['file2.txt', 'large.txt'], 'file1.txt did not change');
+  // Check changed files list
+  assert.deepEqual(inspected.changedFiles.map(f => f.path).sort(), ['file2.txt', 'large.txt'], 'file1.txt did not change');
 
-    // Check content of large.txt matches expected modified text
-    const largeObj = inspected.objects.get(inspected.changedFiles.find(f => f.path === 'large.txt').sha);
-    assert.ok(largeObj);
-    const expectedLargeText = 'A'.repeat(2500) + 'MODIFIED' + 'A'.repeat(2500) + '\n';
-    assert.equal(new TextDecoder().decode(largeObj.data), expectedLargeText);
-  } finally {
-    fixture.cleanup();
-  }
+  // Check content of large.txt matches expected modified text
+  const largeObj = inspected.objects.get(inspected.changedFiles.find(f => f.path === 'large.txt').sha);
+  assert.ok(largeObj);
+  const expectedLargeText = 'A'.repeat(2500) + 'MODIFIED' + 'A'.repeat(2500) + '\n';
+  assert.equal(new TextDecoder().decode(largeObj.data), expectedLargeText);
 });
 
 test('inspectChange: names a deleted path with a null sha, and a rename as a deletion and an addition', async () => {
   const { json, remote, git, baseSha } = sourceAndRemote({
     base: (dir) => { for (const f of ['keep', 'gone', 'old']) writeFileSync(path.join(dir, f + '.txt'), f + '\n'); },
-    head: (dir, git) => { git('rm', '-q', 'gone.txt'); git('mv', 'old.txt', 'new.txt'); },
+    head: (dir, git) => { git('rm', '-q', 'gone.txt'); git('mv', 'old.txt', 'new.txt'); chmodSync(path.join(dir, 'new.txt'), 0o755); },
   });
   const github = githubOver(remote);
   const read = async (sha) => (await github('git/trees/' + sha)).tree;
   const baseTree = git('rev-parse', baseSha + '^{tree}');
   const { changedFiles } = await GitChange.inspectChange(json, { baseTree, fetchBaseTree: read });
   const old = git('rev-parse', baseSha + ':old.txt');
-  assert.deepEqual(changedFiles.map(f => [f.path, f.sha]).sort(), [['gone.txt', null], ['new.txt', old], ['old.txt', null]]);
+  assert.deepEqual(changedFiles.map(f => [f.path, f.sha, f.mode]).sort(), [['gone.txt', null, '100644'], ['new.txt', old, '100755'], ['old.txt', null, '100644']]);
 
   // A list that lost an entry would read as a deletion.
   await assert.rejects(GitChange.inspectChange(json, { baseTree, fetchBaseTree: async (sha) => (await read(sha)).slice(1) }), /read incompletely/);
@@ -308,80 +275,71 @@ test('parseTree: rejects illegal path names and directory traversal', () => {
 
 test('inspectChange: rejects mismatch between commit tree and expected_tree', async () => {
   const fixture = createTempGitBundle();
-  try {
-    const { baseSha, headSha, headTreeSha, bundleBytes } = fixture;
-    const sha256 = await GitChange.sha256Hex(bundleBytes);
+  const { baseSha, headSha, headTreeSha, bundleBytes } = fixture;
+  const sha256 = await RealGH.sha256(bundleBytes);
 
-    const baseLargeBlobSha = execFileSync('git', ['rev-parse', `${baseSha}:large.txt`], { cwd: fixture.tempDir, encoding: 'utf8' }).trim();
-    const baseLargeBytes = new TextEncoder().encode('A'.repeat(5000) + '\n');
-    const fetchBaseBlob = async (sha) => sha === baseLargeBlobSha ? { type: 'blob', data: baseLargeBytes, sha } : null;
+  const baseLargeBlobSha = fixture.git('rev-parse', `${baseSha}:large.txt`);
+  const baseLargeBytes = new TextEncoder().encode('A'.repeat(5000) + '\n');
+  const fetchBaseBlob = async (sha) => sha === baseLargeBlobSha ? { type: 'blob', data: baseLargeBytes, sha } : null;
 
-    const envelope = {
-      schema: 'git-change/1',
-      repository: 'test/repo',
-      proposed_branch: 'codex/test-branch',
-      base: baseSha,
-      source_head: headSha,
-      expected_tree: '0000000000000000000000000000000000000000', // incorrect tree
-      payload: {
-        format: 'git-bundle',
-        encoding: 'base64',
-        byte_count: bundleBytes.length,
-        sha256,
-        data: GitChange.toBase64(bundleBytes),
-      },
-    };
+  const envelope = {
+    schema: 'git-change/1',
+    repository: 'test/repo',
+    proposed_branch: 'codex/test-branch',
+    base: baseSha,
+    source_head: headSha,
+    expected_tree: '0000000000000000000000000000000000000000', // incorrect tree
+    payload: {
+      format: 'git-bundle',
+      encoding: 'base64',
+      byte_count: bundleBytes.length,
+      sha256,
+      data: GitChange.toBase64(bundleBytes),
+    },
+  };
 
-    await assert.rejects(() => GitChange.inspectChange(envelope, { fetchBaseBlob }), /Tree SHA mismatch/);
+  await assert.rejects(() => GitChange.inspectChange(envelope, { fetchBaseBlob }), /Tree SHA mismatch/);
 
-    // Near miss: same 8-char prefix as the real tree, differs from char 9 on.
-    const nearMiss = headTreeSha.slice(0, 8) + (headTreeSha[8] === '0' ? '1' : '0') + '0'.repeat(31);
-    await assert.rejects(
-      () => GitChange.inspectChange({ ...envelope, expected_tree: nearMiss }, { fetchBaseBlob }),
-      /Tree SHA mismatch/,
-    );
-  } finally {
-    fixture.cleanup();
-  }
+  // Near miss: same 8-char prefix as the real tree, differs from char 9 on.
+  const nearMiss = headTreeSha.slice(0, 8) + (headTreeSha[8] === '0' ? '1' : '0') + '0'.repeat(31);
+  await assert.rejects(
+    () => GitChange.inspectChange({ ...envelope, expected_tree: nearMiss }, { fetchBaseBlob }),
+    /Tree SHA mismatch/,
+  );
 });
 
 // ── Creation Helper CLI (node/git-change.mjs) ───────────────────────────
 
 test('node/git-change.mjs: generates a valid envelope and Web Tools Stage link', () => {
   const fixture = createTempGitBundle();
-  try {
-    const { baseSha, headSha, tempDir } = fixture;
-    const scriptPath = path.resolve('node/git-change.mjs');
-    const outFile = path.join(tempDir, 'output.git-change.json');
+  const { baseSha, headSha, tempDir } = fixture;
+  const outFile = path.join(tempDir, 'output.git-change.json');
 
-    const stdout = execFileSync('node', [
-      scriptPath,
-      '--base', baseSha,
-      '--head', headSha,
-      '--branch', 'codex/test-cli-branch',
-      '--out', outFile,
-      '--repo', 'mehrlander/web-tools',
-      '--pr-base', 'main',
-      '--pr-title', 'Test PR Title',
-    ], { cwd: tempDir, encoding: 'utf8' });
+  const stdout = execFileSync('node', [
+    SCRIPT,
+    '--base', baseSha,
+    '--head', headSha,
+    '--branch', 'codex/test-cli-branch',
+    '--out', outFile,
+    '--repo', 'mehrlander/web-tools',
+    '--pr-base', 'main',
+    '--pr-title', 'Test PR Title',
+  ], { cwd: tempDir, encoding: 'utf8' });
 
-    assert.ok(stdout.includes('Created Git change package:'));
-    assert.ok(stdout.includes('Web Tools Stage Link:'));
-    assert.ok(stdout.includes('#gz='));
+  assert.ok(stdout.includes('Created Git change package:'));
+  assert.ok(stdout.includes('Web Tools Stage Link:'));
+  assert.ok(stdout.includes('#gz='));
 
-    const content = readFileSync(outFile, 'utf8');
-    const parsed = JSON.parse(content);
-    assert.equal(parsed.schema, 'git-change/1');
-    assert.equal(parsed.repository, 'mehrlander/web-tools');
-    assert.equal(parsed.proposed_branch, 'codex/test-cli-branch');
-    assert.equal(parsed.base, baseSha);
-    assert.equal(parsed.source_head, headSha);
-    assert.equal(parsed.draft_pr?.title, 'Test PR Title');
-    assert.equal(parsed.payload.format, 'git-bundle');
-    assert.ok(parsed.payload.data.length > 0);
-  } finally {
-    fixture.cleanup();
-  }
+  const content = readFileSync(outFile, 'utf8');
+  const parsed = JSON.parse(content);
+  assert.equal(parsed.schema, 'git-change/1');
+  assert.equal(parsed.repository, 'mehrlander/web-tools');
+  assert.equal(parsed.proposed_branch, 'codex/test-cli-branch');
+  assert.equal(parsed.base, baseSha);
+  assert.equal(parsed.source_head, headSha);
+  assert.equal(parsed.draft_pr?.title, 'Test PR Title');
+  assert.equal(parsed.payload.format, 'git-bundle');
+  assert.ok(parsed.payload.data.length > 0);
 });
 
 
@@ -398,59 +356,52 @@ for (const scenario of [
 ]) {
   test(`node/git-change.mjs: preserves local Git state for ${scenario.name}`, () => {
     const fixture = createTempGitBundle();
-    try {
-      const { tempDir, baseSha, headSha } = fixture;
-      const git = (...args) => execFileSync('git', args, {
-        cwd: tempDir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
-      }).trim();
-      if (scenario.target) git('branch', scenario.branch, scenario.target === 'base' ? baseSha : headSha);
-      if (scenario.failure === 'tag') git('tag', '-a', 'source-tag', '-m', 'Annotated source', headSha);
-      if (scenario.newer) {
-        writeFileSync(path.join(tempDir, 'file1.txt'), 'A newer checked-out commit\n');
-        git('add', 'file1.txt');
-        git('commit', '-m', 'Newer checked-out commit');
-      }
-      const snapshot = () => ({
-        refs: git('for-each-ref', '--format=%(refname) %(objectname) %(symref)'),
-        head: git('rev-parse', 'HEAD'),
-        branch: git('symbolic-ref', 'HEAD'),
-        index: git('ls-files', '--stage', '-z'),
-        status: git('status', '--porcelain', '-uno'),
-      });
-      const before = snapshot();
-      assert.equal(before.status, '');
-      const outFile = scenario.failure === 'output'
-        ? path.join(tempDir, 'missing-directory', 'output.git-change.json')
-        : path.join(tempDir, 'output.git-change.json');
-      const args = [path.resolve('node/git-change.mjs'), '--base', baseSha,
-        '--out', outFile, '--repo', 'test/repo'];
-      if (!scenario.defaults) args.push('--head', scenario.failure === 'tag' ? 'source-tag' : headSha, '--branch', scenario.branch);
-      const run = () => execFileSync(process.execPath, args, {
-        cwd: tempDir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
-      });
-      if (scenario.failure) {
-        const error = scenario.failure === 'output' ? /ENOENT/
-          : scenario.failure === 'tag' ? /Source head must name a commit object/ : /check-ref-format/;
-        assert.throws(run, error);
-      } else {
-        run();
-        const envelope = JSON.parse(readFileSync(outFile, 'utf8'));
-        assert.equal(envelope.source_head, headSha);
-        assert.equal(envelope.proposed_branch, scenario.branch);
-        const bytes = Buffer.from(envelope.payload.data, 'base64');
-        assert.equal(envelope.payload.byte_count, bytes.length);
-        assert.equal(envelope.payload.sha256, createHash('sha256').update(bytes).digest('hex'));
-        const bundle = path.join(tempDir, 'packaged.bundle');
-        writeFileSync(bundle, bytes);
-        const advertised = `${headSha} refs/heads/${scenario.branch}`;
-        assert.equal(git('bundle', 'list-heads', bundle), advertised);
-        git('bundle', 'verify', bundle);
-        assert.equal(git('bundle', 'unbundle', bundle), advertised);
-      }
-      assert.deepEqual(snapshot(), before, 'packaging must preserve every ref, HEAD, index and tracked working-tree status');
-    } finally {
-      fixture.cleanup();
+    const { tempDir, git, baseSha, headSha } = fixture;
+    if (scenario.target) git('branch', scenario.branch, scenario.target === 'base' ? baseSha : headSha);
+    if (scenario.failure === 'tag') git('tag', '-a', 'source-tag', '-m', 'Annotated source', headSha);
+    if (scenario.newer) {
+      writeFileSync(path.join(tempDir, 'file1.txt'), 'A newer checked-out commit\n');
+      git('add', 'file1.txt');
+      git('commit', '-m', 'Newer checked-out commit');
     }
+    const snapshot = () => ({
+      refs: git('for-each-ref', '--format=%(refname) %(objectname) %(symref)'),
+      head: git('rev-parse', 'HEAD'),
+      branch: git('symbolic-ref', 'HEAD'),
+      index: git('ls-files', '--stage', '-z'),
+      status: git('status', '--porcelain', '-uno'),
+    });
+    const before = snapshot();
+    assert.equal(before.status, '');
+    const outFile = scenario.failure === 'output'
+      ? path.join(tempDir, 'missing-directory', 'output.git-change.json')
+      : path.join(tempDir, 'output.git-change.json');
+    const args = [SCRIPT, '--base', baseSha,
+      '--out', outFile, '--repo', 'test/repo'];
+    if (!scenario.defaults) args.push('--head', scenario.failure === 'tag' ? 'source-tag' : headSha, '--branch', scenario.branch);
+    const run = () => execFileSync(process.execPath, args, {
+      cwd: tempDir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    if (scenario.failure) {
+      const error = scenario.failure === 'output' ? /ENOENT/
+        : scenario.failure === 'tag' ? /Source head must name a commit object/ : /check-ref-format/;
+      assert.throws(run, error);
+    } else {
+      run();
+      const envelope = JSON.parse(readFileSync(outFile, 'utf8'));
+      assert.equal(envelope.source_head, headSha);
+      assert.equal(envelope.proposed_branch, scenario.branch);
+      const bytes = Buffer.from(envelope.payload.data, 'base64');
+      assert.equal(envelope.payload.byte_count, bytes.length);
+      assert.equal(envelope.payload.sha256, createHash('sha256').update(bytes).digest('hex'));
+      const bundle = path.join(tempDir, 'packaged.bundle');
+      writeFileSync(bundle, bytes);
+      const advertised = `${headSha} refs/heads/${scenario.branch}`;
+      assert.equal(git('bundle', 'list-heads', bundle), advertised);
+      git('bundle', 'verify', bundle);
+      assert.equal(git('bundle', 'unbundle', bundle), advertised);
+    }
+    assert.deepEqual(snapshot(), before, 'packaging must preserve every ref, HEAD, index and tracked working-tree status');
   });
 }
 

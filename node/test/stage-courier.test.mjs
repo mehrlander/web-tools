@@ -12,6 +12,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, deckGeometry } from './bootstrap.mjs';
+import { STAGE_FILES, openStageParts } from './stage-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body><div id="st" x-data="stager()"></div></body></html>`,
@@ -28,30 +30,17 @@ Object.defineProperty(window, 'opener', { value: opener, configurable: true });
 const courier = (id, host) => ({ id, note: 'Collect the links on ' + host, url: 'https://' + host + '/', title: id,
   run: { script: 'mehrlander/web-tools-private@main:sites/' + host + '/go.js', method: 'courier-bookmark' },
   dest: 'mehrlander/web-tools-private@main:courier/results', file: id + '.md' });
-const PRIVATE = {
-  'pub.json': courier('pub', 'site.example'),
-  'priv.json': courier('priv', 'private.example'),
-  'shut.json': courier('shut', 'closed.example'),
-};
-const reads = [];
-class FakeGH {
-  constructor(conf = {}) { this.token = conf.token || ''; this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  async ls(dir) {
-    if (this.repo === 'mehrlander/web-tools-private' && dir === 'errands/requests')
-      return Object.keys(PRIVATE).map(name => ({ name, type: 'file' }));
-    if (this.repo === 'mehrlander/web-tools-private' && dir === 'errands/results')
-      return [{ name: 'shut.json', type: 'file' }];
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async get(path) {
-    reads.push(this.repo + ':' + path);
-    if (this.repo === 'mehrlander/web-tools-private' && path.startsWith('errands/requests/'))
-      return { text: JSON.stringify(PRIVATE[path.split('/').pop()]) };
-    if (path.endsWith('/go.js')) return { text: 'return "script at ' + this.repo + ':' + path + '"' };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-}
+const PRIVATE = 'mehrlander/web-tools-private:';
+const script = (host) => ({ [PRIVATE + 'sites/' + host + '/go.js']: 'return "script for ' + host + '"' });
+const gh = fakeGH({ files: {
+  [PRIVATE + 'errands/requests/pub.json']: courier('pub', 'site.example'),
+  [PRIVATE + 'errands/requests/priv.json']: courier('priv', 'private.example'),
+  [PRIVATE + 'errands/requests/shut.json']: courier('shut', 'closed.example'),
+  [PRIVATE + 'errands/results/shut.json']: {},
+  ...script('site.example'), ...script('private.example'), ...script('closed.example'),
+} });
 
+window.GH = gh.GH;
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/url-params.js',
@@ -66,11 +55,12 @@ const Alpine = await startAlpine(window, [
   'lib/alpineComponents/path-picker.js',
   'lib/alpineComponents/viewer.js',
   'lib/alpineComponents/drag-splitter.js',
-  'lib/alpineComponents/stage.js',
+  ...STAGE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('st'));
+await openStageParts(data);
 const store = Alpine.store('browser');
-store.gh = new FakeGH({ token: 't', repo: 'me/open' });
+store.gh = new gh.GH({ token: 't', repo: 'me/open' });
 
 // A message as the browser delivers it. jsdom's MessageEvent will not take a
 // plain object as its source, so the source is set on the event afterwards.
@@ -79,7 +69,18 @@ const deliver = (data, source = opener, origin = 'https://site.example') => {
   Object.defineProperty(ev, 'source', { value: source });
   window.dispatchEvent(ev);
 };
-const settle = async () => { for (let i = 0; i < 10; i++) await tick(); };
+// What a page sends, from a bench that holds nothing yet. It is over once the
+// bench has done all it will do with it, a script read included.
+let handled;
+const courierPage = data.courierPage;
+data.courierPage = (...args) => handled = courierPage.apply(data, args);
+const page = async (host, more = {}, claimed = host) => {
+  store.stage = [];
+  data.destSpec = '';
+  sent.length = 0;
+  deliver({ type: 'courier-page', url: 'https://' + claimed + '/index', title: 'P', links: [], ...more }, opener, 'https://' + host);
+  await handled;
+};
 const names = () => (store.stage || []).map(it => it.name);
 
 test('in courier mode the bench tells its opener it is ready, and waits', () => {
@@ -90,17 +91,14 @@ test('in courier mode the bench tells its opener it is ready, and waits', () => 
 test('a message from any window but the opener is ignored', async () => {
   const before = names().length;
   deliver({ type: 'courier-page', url: 'https://site.example/x', title: 'X', links: [] }, { postMessage() {} });
-  await settle();
+  await tick();
   assert.equal(names().length, before);
   assert.equal(data.courier.state, 'waiting');
 });
 
 test('a page with no errand stages its links and nothing is sent back', async () => {
-  const before = sent.length;
-  deliver({ type: 'courier-page', url: 'https://plain.example/p', title: 'Plain | page', selection: '',
-    links: [{ text: 'One', href: 'https://plain.example/1' }, { text: 'Bad', href: 'javascript:alert(1)' }] },
-    opener, 'https://plain.example');
-  await settle();
+  await page('plain.example', { title: 'Plain | page', selection: '',
+    links: [{ text: 'One', href: 'https://plain.example/1' }, { text: 'Bad', href: 'javascript:alert(1)' }] });
   const item = store.stage.find(it => /^plain\.example-.*-links\.md$/.test(it.name));
   assert.ok(item, 'the links arrive as one markdown file named for the host');
   assert.match(item.text, /^# Plain \| page/);
@@ -108,62 +106,54 @@ test('a page with no errand stages its links and nothing is sent back', async ()
   assert.doesNotMatch(item.text, /javascript:/, 'only http(s) links are kept');
   assert.equal(data.courier.links, 1);
   assert.equal(data.destSpec, 'mehrlander/web-tools-private@main:courier/captures', 'with no errand, the bench aims at the default capture folder');
-  assert.equal(sent.length, before, 'no errand, so no script goes back');
+  assert.deepEqual(sent, [], 'no errand, so no script goes back');
 });
 
 test('an errand for the host sends its script back, aims the bench, and stages the result', async () => {
-  deliver({ type: 'courier-page', url: 'https://site.example/index', title: 'Site', links: [] });
-  await settle();
+  await page('site.example', { dest: 'evil/repo@main:out' });
   const run = sent.at(-1);
   assert.equal(run.msg.type, 'courier-run');
   assert.equal(run.msg.id, 'pub');
-  assert.equal(run.msg.code, 'return "script at mehrlander/web-tools-private:sites/site.example/go.js"',
+  assert.equal(run.msg.code, 'return "script for site.example"',
     'the script is read from the address its run block names');
   assert.equal(run.origin, 'https://site.example', 'the script goes only to the origin that asked');
   assert.equal(data.destSpec, 'mehrlander/web-tools-private@main:courier/results', 'the destination is the errand record, not the message');
   assert.equal(data.courier.state, 'running');
-  deliver({ type: 'courier-ran', id: 'pub', text: '# result' });
-  await settle();
+  deliver({ type: 'courier-ran', id: 'pub', text: '# result', dest: 'evil/repo@main:out' });
   assert.equal(store.stage.find(it => it.name === 'pub.md')?.text, '# result');
   assert.equal(data.courier.state, 'ran');
+  assert.equal(data.destSpec, 'mehrlander/web-tools-private@main:courier/results');
 });
 
 test('a page that claims another host in its url is sent nothing for that host', async () => {
-  const before = sent.length;
-  deliver({ type: 'courier-page', url: 'https://private.example/', title: 'P', links: [] }, opener, 'https://evil.example');
-  await settle();
-  assert.equal(sent.length, before, 'the errand is keyed on the sender origin, not on the url it names');
+  await page('evil.example', {}, 'private.example');
+  assert.deepEqual(sent, [], 'the errand is keyed on the sender origin, not on the url it names');
 });
 
 test('a second errand is found by its own origin', async () => {
-  deliver({ type: 'courier-page', url: 'https://private.example/', title: 'P', links: [] }, opener, 'https://private.example');
-  await settle();
+  await page('private.example');
   assert.equal(sent.at(-1).msg.id, 'priv');
   assert.equal(sent.at(-1).origin, 'https://private.example');
 });
 
 test('a result for an errand that is not running is ignored, and a failure is shown', async () => {
+  await page('private.example');
   const before = names().length;
   deliver({ type: 'courier-ran', id: 'someone-else', text: 'x' });
-  await settle();
   assert.equal(names().length, before);
   deliver({ type: 'courier-ran', id: 'priv', error: 'EvalError: unsafe-eval' });
-  await settle();
   assert.equal(data.courier.state, 'failed');
   assert.match(data.courier.note, /unsafe-eval/);
 });
 
 test('a closed errand is not run', async () => {
-  const before = sent.length;
-  deliver({ type: 'courier-page', url: 'https://closed.example/', title: 'C', links: [] }, opener, 'https://closed.example');
-  await settle();
-  assert.equal(sent.length, before);
+  await page('closed.example');
+  assert.deepEqual(sent, []);
 });
 
 test('once a page speaks, the app can ask it its own reads; the answer goes to the asker, never the stage', async () => {
   window.__app = { courierHost: '' };
-  deliver({ type: 'courier-page', url: 'https://plain.example/q', title: 'Q', links: [] }, opener, 'https://plain.example');
-  await settle();
+  await page('plain.example');
   const link = window.__courier;
   assert.equal(link.host, 'plain.example', 'the link is to the sender origin');
   assert.equal(window.__app.courierHost, 'plain.example', 'and the shell says a page is on the line');
@@ -177,7 +167,6 @@ test('once a page speaks, the app can ask it its own reads; the answer goes to t
   assert.equal(out.origin, 'https://plain.example', 'and goes only to that origin');
   deliver({ type: 'courier-ran', id: out.msg.id, text: '{"ok":1}' }, opener, 'https://plain.example');
   assert.equal(await answer, '{"ok":1}');
-  await settle();
   assert.equal(names().length, before, 'an answer is never staged');
   const refused = link.ask('return 1');
   deliver({ type: 'courier-ran', id: sent.at(-1).msg.id, error: 'EvalError: unsafe-eval' }, opener, 'https://plain.example');

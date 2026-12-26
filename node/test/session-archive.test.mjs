@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loadKit, makeWindow, repoRoot } from './bootstrap.mjs';
+import { loadKit, makeWindow, repoRoot, startAlpine } from './bootstrap.mjs';
 
 const { default: GH } = await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href);
 const STORE = 'mehrlander/web-tools-private', ARCHIVE = 'mehrlander/session-histories';
@@ -87,7 +87,8 @@ test('an ambiguous prefix, a name that is no id, and another store never reach t
   const R = kit();
   assert.equal(await R.locate('cccc3333'), null);
   assert.equal(await R.locate('nosuch'), null);
-  assert.equal(await R.locate('4ffa8342', { repo: 'other/store', paths: async () => [] }), null);
+  files['other/store'] = {};
+  assert.equal(await R.locate('4ffa8342', { repo: 'other/store' }), null);
   assert.equal(await R.locate('4ffa8342', { archive: false }), null);
   assert.equal(asked(/session-histories/), 0);
 });
@@ -108,7 +109,7 @@ test('an archived record reads whole, gzipped or not, and keeps its blob id only
 test('an unreadable archive says so, and a later try asks again', async () => {
   fresh(404);
   const R = kit();
-  await assert.rejects(R.locate('4ffa8342'), (e) => e.archive === true && /session-histories, could not be read: GitHub answered 404.*token/.test(e.message));
+  await assert.rejects(R.locate('4ffa8342'), /not in mehrlander\/web-tools-private, and .*session-histories, could not be read: .*token.*404/);
   fresh();
   assert.equal((await R.locate('4ffa8342')).archived, true);
 });
@@ -121,13 +122,8 @@ Object.assign(window, { GH, TOKEN: 't', claudeMark: { svg: () => '<svg></svg>' }
   Traffic: { fmtBytes: (n) => n + ' B' } });
 window.gh = { load: async (k) => { if (/session-record|session-evidence|gz-payload|repo-sessions-cache/.test(k)) loadKit(k.replace('kits/', ''), { window }); } };
 for (const k of ['repo-address.js', 'session-record.js', 'turn-views.js']) loadKit(k, { window });
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-window.Alpine = globalThis.Alpine = Alpine;
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-// In Node's realm, where the client's fetch and bytes are. Its timers are the
-// page's, so closing the window ends them.
-new Function('window', 'document', 'location', 'setTimeout', readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))(window, window.document, window.location, window.setTimeout.bind(window));
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/alpineComponents/session-brief.js']);
+globalThis.Alpine = Alpine;
 
 let mounts = 0;
 async function panel(opts) {
@@ -170,7 +166,7 @@ test('the session panel tells an unreadable archive from a session that is nowhe
   // A page that has read the archive keeps its listing, so the failure is the record's.
   fresh(403);
   const { d } = await panel({ id: '2026-08-12-e901e06a' });
-  assert.match(d.err, /session-histories, which could not be read: GitHub answered 403/);
+  assert.match(d.err, /session-histories, which could not be read: GitHub refused the read \(403\)/);
   assert.doesNotMatch(d.err, /No record/);
 });
 
@@ -182,6 +178,9 @@ window.TurnViews = { before: (r, iso) => Date.parse(r.ended) < Date.parse(iso), 
   of: (r, n) => (n === 1 ? { n: 1, total: 1, files: [] } : null) };
 async function turn(want) {
   const p = Object.assign(make(), { want: { n: 0, at: '', card: -1, ...want }, $nextTick: () => {} });
+  // Each line the page shows while it reads.
+  p.lines = [];
+  Object.defineProperty(p, 'archiving', { get: () => p.lines.at(-1), set: (v) => p.lines.push(v) });
   await p.open();
   return p;
 }
@@ -190,6 +189,7 @@ test('turn.html opens an archived turn by its instant, and never calls one pendi
   fresh();
   const p = await turn({ id: 'e102d803247a688c', at: '2026-10-01T10:00:00Z' });
   assert.deepEqual([p.pending, p.err, p.turn?.n], [false, '', 1]);
+  assert.match(p.lines.join('|'), /^\|Reading from the archive, \d+ B\|$/, 'said while it reads, and gone after');
   const late = await turn({ id: 'e102d803247a688c', at: '2026-10-02T10:00:00Z' });
   assert.equal(late.pending, false);
   assert.match(late.err, /archived, and it ends before this turn/);
@@ -201,7 +201,8 @@ test('turn.html heads a turn with the time on the reader\'s clock', () => {
   try {
     p.record = { short: 'abc12345' };
     p.turn = { from: '2026-11-02T02:05:09Z' };
-    assert.match(p.title, /^abc12345 · Nov 1, 7:05\sPM$/);
+    // In the words of whatever language the machine is set to.
+    assert.equal(p.title, 'abc12345 · ' + new Date(p.turn.from).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }));
     p.turn = {};
     assert.equal(p.title, 'abc12345');
     p.record.repos = [{ name: 'web-tools' }];
@@ -211,7 +212,16 @@ test('turn.html heads a turn with the time on the reader\'s clock', () => {
 
 test('turn.html still offers a reload for a turn just asked, without reading the archive', async () => {
   fresh(404);
-  const p = await turn({ id: 'ffff1111', at: new Date().toISOString() });
+  // The archive holds this session, and the page has its listing already.
+  const p = await turn({ id: '4ffa8342', at: new Date().toISOString() });
   assert.deepEqual([p.pending, p.err], [true, '']);
   assert.equal(asked(/session-histories/), 0);
+});
+
+test('a list of files that GitHub cut short does not say a session has no record', async () => {
+  fresh();
+  const R = kit(), send = window.GH.prototype.req;
+  window.GH.prototype.req = async function (p, o) { const got = await send.call(this, p, o); return /recursive=1/.test(p) ? { ...got, truncated: true } : got; };
+  try { await assert.rejects(R.locate('4ffa8342'), /cut the list of files in .* short/); }
+  finally { window.GH.prototype.req = send; }
 });

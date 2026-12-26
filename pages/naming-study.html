@@ -333,7 +333,7 @@
       return r.text();
     },
     async read(a, spec) {
-      const token = window.TOKEN || window.ghAuth?.resolve() || '';
+      const token = window.GH.token();
       try { return (await new GH({ token, repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text; }
       catch (e) { throw new Error(`Could not read ${spec}${token ? '' : ' without a stored GitHub token'}: ${e.message}`); }
     },
@@ -685,10 +685,10 @@
     async renderDoc() {
       if (this.docHtml || !this.md) return;
       try {
-        if (!(window.marked && window.DOMPurify)) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/combine/npm/marked@12.0.2/marked.min.js,npm/dompurify@3.1.6/dist/purify.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('the Markdown renderer did not load')); document.head.appendChild(sc); });
+        await window.markdownHtml.load();
         const body = this.md.replace(/^---\n[\s\S]*?\n---\n/, '');
         this.docHtml = window.markdownHtml(body);
-      } catch (e) { this.src = 'md'; }
+      } catch (e) { this.src = 'md'; window.__note?.(e, { where: 'pages/naming-study.html', why: 'The study is shown as its source' }); }
     },
     open(id) {
       const it = this.L.items.find(x => x.c.id === id), d = it.dot;
@@ -717,6 +717,7 @@
   const q = new URLSearchParams(location.search);
   const ref = q.get('use');
   if (ref) {
+    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
     const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
     const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));

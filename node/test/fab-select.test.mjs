@@ -1,9 +1,9 @@
-// A selected passage reaches About with its anchor. Item and page drafts
+// A selected passage reaches the floor panel's Notes tab with its anchor. Item and page drafts
 // retain their addresses across selection changes and failed or pending saves.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, withBase64 } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, withBase64 } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: `<!doctype html><html><body>
   <article><p id="p1">The quick brown fox jumps over the lazy dog.</p>
@@ -39,15 +39,15 @@ const reg = { repo: 'mehrlander/web-tools-private', ref: 'main',
     journal = window.GH.decode(JSON.parse(options.body).content);
     return { content: { sha: 'written' } };
   },
+  append(...a) { return window.GH.prototype.append.apply(this, a); },
 };
 d._noteStore = async () => reg;
 
 
 // jsdom has no layout, so every rect is zero and the offer would read every
 // selection as detached. One stub on the prototype covers the range the fab
-// clones as well as the one the selection hands out; `rect` is what the
-// placement test varies.
-let rect = { left: 120, top: 300, right: 260, bottom: 318, width: 140, height: 18 };
+// clones as well as the one the selection hands out.
+const rect = { left: 120, top: 300, right: 260, bottom: 318, width: 140, height: 18 };
 window.Range.prototype.getBoundingClientRect = () => rect;
 
 const select = (node, a, b) => {
@@ -204,11 +204,10 @@ test('a tap on the lit launcher takes the passage, even when the press collapsed
   await settle();
   assert.equal(d.selOffer, null, 'the read cleared the offer');
   d.onUp(press());
-  // The quote and the tab are set inside the tap; the anchoring follows the
-  // kit, so this polls on time rather than on ticks.
+  // The quote and the tab are set inside the tap; the anchoring follows the kit.
   assert.equal(d.bottom, 'notes');
   assert.equal(d.noteQuote, 'quick brown fox');
-  for (const t0 = Date.now(); Date.now() - t0 < 3000 && !d.noteTarget; ) await tick(1);
+  await until(() => d.noteTarget, 'the passage to be anchored');
   assert.equal(d.noteTarget.quote.exact, 'quick brown fox');
   d.noteClear();
   assert.equal(window.Annotate._state.pending, null, 'clearing drops the mark');
@@ -289,8 +288,7 @@ test('leaving the Notes tab before saving selects the passage again, and keeps w
   // an engine repaint what it covered, and the block it sat on is nudged.
   assert.equal(mark.size, 0, 'the old mark is cleared, not just dropped');
   assert.equal(p1el.style.opacity, '0.999', 'and the passage is made to repaint');
-  await new Promise(r => setTimeout(r, 60));
-  assert.equal(p1el.style.opacity, '', 'leaving its style as it was');
+  await until(() => p1el.style.opacity === '', 'its style as it was');
   await tick(2);
   const sel = window.getSelection();
   assert.equal(sel.toString(), 'quick brown fox', 'the selection is back on the passage');
@@ -321,16 +319,17 @@ test('About\'s Write button opens the composer on the page, and Ctrl or Cmd Ente
   d.setTab('render');
   await tick(3);
   host.querySelector('[data-fab-about-write]').click();
-  await tick(3);
-  assert.equal(d.bottom, 'notes', 'the composer is in the floor panel');
+  await until(() => d.bottom === 'notes' && host.querySelector('[data-fab-note-ta]'), 'the composer in the floor panel');
   assert.equal(d.noteQuote, '');
   const ta = host.querySelector('[data-fab-note-ta]');
-  ta.value = 'a thought about the whole page';
-  ta.dispatchEvent(new window.Event('input', { bubbles: true }));
-  await tick(1);
-  ta.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
-  for (const t0 = Date.now(); Date.now() - t0 < 3000 && d.noteSaving || d.noteText; ) await tick(1);
-  assert.ok(d.notesList.some(n => n.text === 'a thought about the whole page'));
+  for (const [key, words] of [['metaKey', 'a thought'], ['ctrlKey', 'a thought about the whole page']]) {
+    ta.value = words;
+    ta.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await tick(1);
+    ta.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', [key]: true, bubbles: true }));
+    await until(() => !d.noteSaving && !d.noteText, `the save on ${key} and Enter`);
+    assert.ok(d.notesList.some(n => n.text === words));
+  }
   assert.equal(d.notesList[0].about, 'mehrlander/web-tools:app/index.html');
   window.Annotate.clear(); window.Annotate.disable();
   d.closeFloor(); d.close(); d.activeTab = 'render';

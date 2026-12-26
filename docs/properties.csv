@@ -26,19 +26,20 @@ harness,named,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label
 harness,tested,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,a file under node/test/ exercises it
 commit-rules,order,recorded,,value,column,yes,,,value,the rule's position in the run; a rule can read what an earlier rule wrote
 commit-rules,kind,recorded,,value,column,yes,build;generate;package;check,,label,"build for a bundle, generate for a catalog, registry or index, package for a copy a plugin ships, check for a warning that writes nothing"
-commit-rules,sources,recorded,,none,list,yes,,,locator,git pathspecs whose pending change runs the rule in a commit; empty for a rule that runs on every commit
+commit-rules,sources,recorded,,none,list,yes,,,locator,git pathspecs whose pending change runs the rule in a commit; empty for a rule that runs on every commit. For a main-only rule they place it after the rules whose files it reads
 commit-rules,command,recorded,,value,column,yes,,,value,"the command the rule runs, from the repository root"
 commit-rules,outputs,recorded,,none,list,yes,,,locator,the files the command writes and the rule stages when it succeeds; empty for a check
-commit-rules,repair,recorded,,value,column,yes,yes;no,,label,"whether --all runs the rule, as npm run artifacts:refresh and refresh-derived.yml on main do"
+commit-rules,written,recorded,,none,column,yes,commit;main,,label,"where the outputs are written: commit for a rule the hook runs in each commit that changes a source, main for one refresh-derived.yml runs on main after each push; empty for a check"
+commit-rules,repair,recorded,,value,column,yes,yes;no,,label,"whether --all runs the rule, as npm run artifacts:refresh and artifacts:main do in refresh-derived.yml"
 commit-rules,description,recorded,,value,column,yes,,,value,"what the outputs are, or what the check looks for"
 components,names,computed,node/build/components-index.mjs,value,column,yes,,,value,"every name the component registers with Alpine.data or defines for x-data, in file order; blank is the warning state for a file in lib/alpineComponents/ that registers nothing"
 components,source,computed,node/build/components-index.mjs,value,column,yes,library;shell;page,,label,"where the component is defined: library (lib/alpineComponents/*.js), shell (inline in app/index.html), or page (inline in pages/*.html)"
 components,gloss,computed,node/build/components-index.mjs,counted,column,yes,,,value,"the first sentence of the component's own description property, or of its leading comment where it has none. Read rather than authored; blank where neither opens with a sentence"
-components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,"file length, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
+components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,file length
 components,routes,computed,node/build/components-index.mjs,value,column,yes,,,value,how many rows of docs/app-routes.csv name the file among their files
 components,views,computed,node/build/components-index.mjs,none,column,yes,,,value,"the keys of the docs/app-routes.csv rows that name the file, in that file's order; ?view=<key> opens each"
 components,leads,computed,node/build/components-index.mjs,none,column,yes,,,value,"the app views it draws whole: the keys of the docs/app-routes.csv rows where, of the components the row names, no other mounts this one"
-components,loads,computed,node/build/components-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/ and app/ name its load path, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
+components,loads,computed,node/build/components-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/ and app/ name its load path"
 components,mounts,computed,node/build/components-index.mjs,value,column,yes,,,value,"how many other files there carry a line with x-data and one of its names; zero with zero loads is the warning state"
 components,mounted_by,computed,node/build/components-index.mjs,none,column,yes,,,value,the files that mount it by name in x-data
 components,pages,computed,node/build/components-index.mjs,none,column,yes,,,value,"the UI units that show it: a unit whose files name the component, or name a page that mounts it. A mount inside another component is not carried through to that component's units"
@@ -55,7 +56,7 @@ components,seen_label,computed,node/build/components-index.mjs,none,column,yes,,
 components,tested,computed,node/build/components-index.mjs,value,column,yes,yes;no,,label,a file under node/test/ names it
 kits,namespace,computed,node/build/kits-index.mjs,value,column,yes,,,value,"the public handle: the last window.<name> assignment in the file, which the shelf's shape rule makes the namespace. Blank is the warning state: a kit nothing can reach by name"
 kits,gloss,computed,node/build/kits-index.mjs,counted,column,yes,,,value,"the first sentence of the kit's own header comment, its filename prefix stripped. The header is the kit's authoritative doc, so this is read rather than authored; blank where the file opens with code, and blanks are counted rather than hidden"
-kits,lines,computed,node/build/kits-index.mjs,value,column,yes,,,value,"file length, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
+kits,lines,computed,node/build/kits-index.mjs,value,column,yes,,,value,file length
 kits,boot,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,gh-boot.js loads it on every chain-boot page: a fact about what a page pays to start
 kits,demo,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,lib/kits/demos/<name>.html exists
 kits,users,computed,node/build/kits-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/ and app/ name the kit by its load path; zero is the warning state"
@@ -206,6 +207,8 @@ cite-kinds,defaults,recorded,,none,column,yes,,,value,"values for groups an id m
 cite-kinds,template,recorded,,value,column,yes,,,value,"the URL, {name} filled from the id's fields and a [segment] dropped whole when a field in it is empty"
 cite-kinds,example,recorded,,value,column,yes,,,value,"an id in one of the kind's forms, which the gate fills and compares with what cite.py prints"
 cite-kinds,gloss,recorded,,value,column,yes,,,value,what the kind cites and how its id is written
+idle-prod-strings,when,recorded,,value,column,yes,,,value,the case in which the hook sends the string or the larger string it fills
+idle-prod-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that idle-prod.py fills"
 run-methods,machines,recorded,,none,list,no,,machines,value,"the machines this method's script runs on, docs/machines.csv keys, where the machine decides what the script reaches; none for a script run in a browser page. An errand's run.venue must be one when the method lists any"
 run-methods,filed_by,recorded,,value,list,no,,writers,value,"the writers that file an errand of this method, docs/writers.csv keys: a Claude session for most methods, Codex or Gemini on the Lenovo for claude-errand. The harness map draws each errand route from a filer's machine to a machine the method runs on"
 run-methods,output_return,recorded,,value,column,yes,direct-to-clipboard;courier-message;report-pasted;job-log;self-filed,,value,how the script's output comes back; filled into run.outputReturn when a record omits it
@@ -224,11 +227,11 @@ writers,mode,recorded,,value,list,no,,,value,"how it sets: replace a file, appen
 writers,write_kind,recorded,,counted,list,no,,,value,the Writes view kinds its commits read as (lib/kits/write-kinds.js); blank where not yet measured
 writers,defined_in,recorded,,value,column,yes,,,locator,"the file that defines or documents it, a path here or owner/repo@ref:path"
 writers,gloss,recorded,,value,column,yes,,,value,what it does
-machines,label,recorded,,value,column,yes,,,value,"the machine as a reader names it, as the Set tab boxes it"
+machines,label,recorded,,value,column,yes,,,value,"the machine as a reader names it, as the Writers tab boxes it"
 machines,icon,recorded,,value,column,yes,,,value,the Phosphor icon the app shows beside the label
-machines,gloss,recorded,,value,column,yes,,,value,"what the machine is, in one line, as the Set tab shows it on hover"
+machines,gloss,recorded,,value,column,yes,,,value,"what the machine is, in one line, as the Writers tab shows it on hover"
 machines,reaches,recorded,,value,column,yes,,,value,"what work there can read and change; who works there, and what starts them, are docs/writers.csv's"
-machines,runners,recorded,,none,list,no,,,value,"the runners of scheduled tasks that run on this machine, as the runner column of web-tools-private's data/design/scheduled-tasks.csv names them, semicolon-separated; blank where no scheduled task runs. The Set tab links the Scheduled tab from a machine that has one"
+machines,runners,recorded,,none,list,no,,,value,"the runners of scheduled tasks that run on this machine, as the runner column of web-tools-private's data/design/scheduled-tasks.csv names them, semicolon-separated; blank where no scheduled task runs. The Writers tab links the Scheduled tab from a machine that has one"
 credentials,label,recorded,,value,column,yes,,,value,the credential as a reader names it
 credentials,kind,recorded,,value,column,yes,,,label,"what sort of credential it is: an app installation, a personal access token, a git credential, a web session or a workflow token"
 credentials,held_at,recorded,,none,column,yes,,machines,label,"the machine that holds it, a docs/machines.csv key; blank for what a browser keeps, a token saved in it or a signed-in session, which each browser holds on its own"
@@ -239,8 +242,8 @@ direct-to-main,path_pattern,recorded,,value,list,no,,,value,"the paths the proce
 direct-to-main,writer,recorded,,value,list,no,,writers,value,"the writers that run it, by their key in docs/writers.csv"
 direct-to-main,sync_discipline,recorded,,value,column,yes,,,value,"when the process pushes, in words: on every commit, throttled, or once per run"
 direct-to-main,gloss,recorded,,value,column,yes,,,value,what the paths hold and why they skip a pull request
-intents,label,recorded,,value,column,yes,,,value,"the how-to question the row answers, as the Set tab lists it"
-intents,path,recorded,,value,list,no,,,value,"start:<what starts it>, then the writers that carry it in order by their writers key, then dest:<where it lands>; every step a line the Set diagram draws"
+intents,label,recorded,,value,column,yes,,,value,"the how-to question the row answers, as the Writers tab lists it"
+intents,path,recorded,,value,list,no,,,value,"start:<what starts it>, then the writers that carry it in order by their writers key, then dest:<where it lands>; every step a line the Writers tab draws"
 intents,caveat,recorded,,value,column,yes,,,value,"the one thing to know at the step it concerns, in a few words, shown under that step while the path is lit"
 intents,caveat_at,recorded,,value,column,yes,,,value,"the step of the path the caveat belongs to: a writer key, start:<what> or dest:<where>"
 intents,doc,recorded,,none,column,yes,,,locator,"the document that owns the route, a path in this tree"
@@ -361,6 +364,7 @@ peeves,sessions,recorded,,value,column,yes,,,value,"roughly how many recorded se
 peeves,status,recorded,,value,column,yes,active;guidance,,label,active peeves appear in one list; guidance is contextual; merged rows inherit their target status
 peeves,merged_into,recorded,,counted,column,yes,,peeves,locator,"the retained peeve ID that receives examples, references and evidence from this row; a merged row stays available by its original ID"
 css-baseline,declarations,computed,python/css-blocks.py,value,column,yes,,,value,the most unexempt hand-written declarations the file may carry; --write lowers it to the measurement and never raises it
+dropped-reads,dropped,computed,node/build/dropped-reads.mjs,value,column,yes,,,value,"the most catches that drop a failed read the file may hold; the commit hook lowers it to the count, and it is never raised"
 icon-families,group,recorded,,value,column,yes,drawn;phosphor;emoji,,label,"how the family's icons are made: an SVG drawn for the estate, a Phosphor glyph named by its class, or an emoji"
 icon-families,label,recorded,,value,column,yes,,,value,the family name a reader sees
 icon-families,source,recorded,,value,column,yes,,,locator,"the file or folder that declares the family's members: a CSV, a folder of SVG files, one SVG, the .web-tools.json that declares them, or the code holding a literal table"
@@ -453,6 +457,14 @@ floor-anatomy,note,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,va
 floor-anatomy,tab,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the floor tab's key in FLOOR_VIEWS, which openFloor takes"
 floor-anatomy,part,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook part that shows the field (data/ui-units/parts.csv names)
 floor-anatomy,field,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,one value the reader sees in the part
+tooltips,file,computed,python/build-tooltips.py,value,column,yes,,,locator,the file the tooltip is written in
+tooltips,line,computed,python/build-tooltips.py,value,column,yes,,,value,"the line its attribute, assignment or call starts on"
+tooltips,mechanism,computed,python/build-tooltips.py,value,column,yes,,,label,"how the tooltip reaches the reader: title-tip, title-tip-lead, title, data-tip, tip-prop (an object property a view hands to a tip) or panel-tip"
+tooltips,form,computed,python/build-tooltips.py,value,column,yes,literal;template;expression,,label,"whether the tooltip's words are fixed, fixed around runtime values, or computed"
+tooltips,text,computed,python/build-tooltips.py,counted,column,yes,,,value,"the fixed words, with each runtime value of a template shown as {…}; blank for an expression"
+tooltips,expression,computed,python/build-tooltips.py,counted,column,yes,,,value,the code that computes a template or an expression; blank for a literal
+tooltips,words,computed,python/build-tooltips.py,counted,column,yes,,,value,the number of words in a literal; blank otherwise
+tooltips,source,computed,python/build-tooltips.py,counted,column,yes,,,locator,"the data cell a tooltip's words come from, as path#column; blank while no data cell is listed"
 doc-versions,date,recorded,,value,column,yes,,,value,the UTC day doc-hold.py apply or the commit hook wrote the version
 doc-versions,propositions,recorded,,counted,list,yes,,,value,"the ids of the doc holds whose wording the version landed, semicolon-separated, 44-2 being the second document of proposition 44; blank on a first version and on one the commit hook added"
 view-models,view,computed,node/build/view-models.mjs,value,column,yes,,,label,"the route's key in docs/app-routes.csv, with /tab where the view's row differs by tab; floor/ and the tab's key for a tab of the FAB's floor panel, with /list where the tab draws more than one kind of row"
@@ -469,7 +481,7 @@ view-models,file,computed,node/build/view-models.mjs,value,column,yes,,,locator,
 document-kinds,zone,recorded,,value,column,yes,garden;managed;unmanaged;scaffold,,label,the upkeep promised to documents of this kind
 document-kinds,title,recorded,,value,column,yes,,,value,the kind as a reader sees it
 document-kinds,gloss,recorded,,value,column,yes,,,value,the sentence that defines the kind
-document-types,kind,recorded,,counted,column,yes,policy;resources;description;process;research;records;papers,,label,"the kind the type belongs to, a row of document-kinds.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
+document-types,kind,recorded,,counted,column,yes,policy;resources;description;process;research;records;papers,document-kinds,label,"the kind the type belongs to, a row of document-kinds.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
 document-types,zone,recorded,,none,column,yes,scaffold,,label,"the zone, only where the type has no kind to take it from"
 document-types,title,recorded,,value,column,yes,,,value,the type as a reader sees it
 document-types,gloss,recorded,,value,column,yes,,,value,"what one document of this type is, in a sentence"

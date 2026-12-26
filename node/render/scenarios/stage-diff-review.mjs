@@ -20,6 +20,7 @@ export default async (page) => {
         { label: 'Fund split', ask: 'The after adds a 70/30 fund split; is that supported?' },
       ];
       stager.outTab = 'diff';
+      await stager.openPart('compare');
       await stager.runDiff();
     }
     await new Promise(r => setTimeout(r, 200));

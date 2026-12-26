@@ -76,11 +76,20 @@ test('a fetch that failed is never blob-imported', () => {
     'a ?use= block blob-imports without checking the response');
 });
 
-// ── the chain family: one block, in lib/entry.js ────────────────────────────
-// Code lines only: the header comment quotes the import a page writes.
-const entry = readFileSync(path.join(repoRoot, 'lib/entry.js'), 'utf8')
-  .split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+test('a ref that climbs to another account is refused before its code is fetched', async () => {
+  // '../../someone/else/main' in the address resolves to their repository, and
+  // the code would run on the origin that holds the reader's token.
+  const open = pages.filter(p => [...p.src.matchAll(RAW)].some(m => m[1] === 'mehrlander/web-tools' && /^dist\//.test(m[3])
+    && !/if \(\/\\\.\\\.\|%\/\.test\(\w+\)\) throw/.test(p.src.slice(0, m.index)))).map(p => p.rel);
+  assert.deepEqual(open, []);
+  for (const use of ['../../someone/else/main', '%2e%2e/%2e%2e/someone/else/main']) {
+    const bad = await bootWith('?use=' + encodeURIComponent(use));
+    assert.match(bad.failed, /no ref of this repository/);
+    assert.deepEqual([bad.fetched, bad.imported], [[], []]);
+  }
+});
 
+// ── the chain family: one block, in lib/entry.js ────────────────────────────
 // The one page allowed its own copy: an instrument whose subject is the boot.
 // It takes entry.js's two routes apart to learn which one kills Safari's web
 // process under a toss shell (docs/showing-consolidation.md, experiment E1), so
@@ -100,42 +109,37 @@ test('no page hand-rolls the gh-api.js boot; the chain pages import lib/entry.js
     'the page the defect shipped on no longer boots through entry.js');
 });
 
-test('entry.js hands gh-api a repo and the fetched ref, before the import, and checks the response', () => {
-  const m = entry.match(/__ghBlobBoot\s*=\s*\{([^}]*)\}/);
-  assert.ok(m, 'entry.js sets no __ghBlobBoot');
-  assert.match(m[1], /\brepo\b/, 'without repo, gh-api builds /repos//contents/… and the page renders blank');
-  assert.match(m[1], /\bref\b/, 'without ref, gh-api does not know which ref it was fetched at');
-  // The fetch reads the boot ref, unless the page's selection names gh-api.js
-  // itself (or lib/) at another ref: a path entry, which previews one file over
-  // an otherwise unchanged library (docs/loader.md, "The selection").
-  assert.match(entry, /raw\.githubusercontent\.com\/\$\{repo\}\/\$\{apiRef\}\/lib\/gh-api\.js/,
-    'the fetch must read the repo the boot object names, at apiRef');
-  assert.match(entry, /const apiRef = sel\[repo \+ ':lib\/gh-api\.js'\] \|\| sel\[repo \+ ':lib\/'\] \|\| ref;/,
-    'apiRef is a path entry for gh-api.js, else the boot ref itself');
-  const set = entry.indexOf('__ghBlobBoot');
-  const imp = entry.search(/await\s+import\s*\(/);
-  assert.ok(set >= 0 && imp > set, 'gh-api reads __ghBlobBoot at module scope, so it must be set first');
-  assert.match(entry, /if\s*\(!\w+\.ok\)\s*throw/, 'a failed fetch must not be blob-imported');
-});
-
-// The text checks above hold the shape; this runs entry.js's code and holds the
-// value gh-api.js will read: the repo is web-tools itself, the ref the one the
-// selection resolved.
-async function bootWith(search) {
+// Runs entry.js's code and holds the values gh-api.js will read: the repo is
+// web-tools itself, the ref the one the selection resolved.
+async function bootWith(search, ok = true) {
   const code = readFileSync(path.join(repoRoot, 'lib/entry.js'), 'utf8');
-  const fetched = [];
-  const win = {};
+  const fetched = [], imported = [];
+  const win = { document: { body: { hidden: true, removeAttribute() { this.hidden = false; }, replaceChildren(t) { this.says = t; } } } };
   const fn = new Function('window', 'location', 'import_', 'fetch', 'URL', 'Blob', 'URLSearchParams',
     'return (async () => {' + code
       .replace(/import\.meta\.url/g, "'https://x/lib/entry.js'")
       .replace(/\bimport\(/g, 'import_(') + '})();');
   const URL_ = Object.assign(function (...a) { return new URL(...a); }, {
     createObjectURL: () => 'blob:x', revokeObjectURL: () => {} });
-  await fn(win, { search }, async () => ({}),
-    async u => { fetched.push(u); return { ok: true, text: async () => '' }; },
-    URL_, class { }, URLSearchParams);
-  return { boot: win.__ghBlobBoot, fetched };
+  const failed = await fn(win, { search }, async u => { imported.push([u, win.__ghBlobBoot?.ref]); },
+    async u => { fetched.push(u); return { ok, status: ok ? 200 : 404, text: async () => '' }; },
+    URL_, class { }, URLSearchParams).then(() => '', e => e.message);
+  return { boot: win.__ghBlobBoot, fetched, imported, failed, body: win.document.body };
 }
+
+test('entry.js hands gh-api a repo and the fetched ref, before the import, and checks the response', async () => {
+  // gh-api reads __ghBlobBoot at module scope, so it must be set first.
+  assert.deepEqual((await bootWith('')).imported, [['./gh-api.js', 'main']]);
+  assert.deepEqual((await bootWith('?use=Y')).imported, [['blob:x', 'Y']]);
+  const bad = await bootWith('?use=gone', false);
+  assert.match(bad.failed, /gh-api\.js@gone answered HTTP 404/);
+  assert.deepEqual(bad.imported, [], 'a failed fetch must not be blob-imported');
+  assert.match(bad.body.says, /did not load.*HTTP 404/, 'and the page says so');
+  assert.equal(bad.body.hidden, false);
+  // A path entry previews one file or folder over an otherwise unchanged library.
+  const folder = await bootWith('?refs=mehrlander/web-tools@Z:lib/');
+  assert.deepEqual([folder.boot.ref, folder.fetched], ['main', ['https://raw.githubusercontent.com/mehrlander/web-tools/Z/lib/gh-api.js']]);
+});
 
 test('entry.js stamps the web-tools repo and the ref the selection resolved', async () => {
   const none = await bootWith('');

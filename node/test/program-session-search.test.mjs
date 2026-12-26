@@ -11,9 +11,8 @@
 // EstateSearch is stubbed: its own suite (estate-search.test.mjs) covers it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, tick, until, runLib, captureAlpineErrors } from './bootstrap.mjs';
+import { PROGRAM_FILES } from './program-source.mjs';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 
@@ -61,10 +60,12 @@ window.GH = class {
 const calls = [];
 const seats = { session_01SEATsessions: 'aaaa1111', session_01SEATcontent: 'cccc3333' };
 window.SessionIndex = {};
+let unread = false;
 window.EstateSearch = {
   async sessions(o){
     calls.push(['sessions', o.q, o.older]);
-    return { indexed: 3, from: '2026-10', fromAll: '2026-06', hits: [
+    if (unread) return { indexed: 1, note: '1 month could not be read: 2026-08.', hits: [] };
+    return { indexed: 3, note: '', from: '2026-10', fromAll: '2026-06', hits: [
       { id: 'bbbb2222', day: '2026-11-30', title: 'Newest, said only', where: [{ in: 'said', label: 'conversation', text: '' }] },
       { id: 'aaaa1111', day: '2026-11-01', title: 'Release <b>tools</b>',
         where: [{ in: 'title', label: 'title', text: 'Release <b>tools</b>' }, { in: 'files', label: 'file', text: 'lib/release.js' }, { in: 'said', label: 'conversation', text: '' }] },
@@ -74,20 +75,21 @@ window.EstateSearch = {
   },
   async sessionsById({ id }){
     calls.push(['byId', id]);
+    if (unread) throw Object.assign(new Error('refused'), { status: 403 });
     if (seats[id]) return [{ id: seats[id], day: '2026-11-01', title: '' }];
     return id.startsWith('3485') ? [{ id: '3485aecb', day: '2026-12-01', title: 'Calls view worker' }] : [];
   },
   async commitSessions({ sha, repos }){
     calls.push(['commit', sha, repos]);
-    return sha === 'abcdef1' ? [{ repo: hub, sha: 'abcdef1234', subject: 'Add the Release button', session: { id: 'eeee5555', day: '2026-11-28', title: 'Release work' } }] : [];
+    if (unread) return { hits: [], unread: [{ id: hub, error: 'GitHub refused the read (403)' }] };
+    return { unread: [], hits: sha === 'abcdef1' ? [{ repo: hub, sha: 'abcdef1234', subject: 'Add the Release button', session: { id: 'eeee5555', day: '2026-11-28', title: 'Release work' } }] : [] };
   },
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/vanilla-bundle.js', 'lib/alpineComponents/program.js'])
-  new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
+runLib(window, 'lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/map-ui.js', 'lib/vanilla-bundle.js', ...PROGRAM_FILES);
 Alpine.start();
 const el = window.document.getElementById('program'), data = Alpine.$data(el);
 const shown = n => !!n && n.style.display !== 'none';
-for (let i = 0; i < 40 && (data.loading || !data.page); i++) await tick();
+await until(() => !data.loading && data.page, 'the program page');
 await tick(3);
 // Values made in the page's realm compare by shape, not by prototype.
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -110,11 +112,24 @@ test('queryKind tells an id, a link, a page address and a sha from words', () =>
   assert.equal(K('release button').kind, 'text');
 });
 
+test('an answer some of which could not be read is not "nothing found"', async () => {
+  const tally = () => el.querySelector('[data-search-tally]').textContent;
+  try {
+    unread = true;
+    await search('zzz words');
+    assert.equal(data.sf.err, '1 month could not be read: 2026-08.');
+    assert.equal(tally(), 'Nothing found in what was read');
+    await search('abcdef1');
+    assert.match(data.sf.err, /The list of sessions could not be read: GitHub refused the read \(403\)\./);
+    assert.match(data.sf.err, /Could not be read: web-tools\./);
+  } finally { unread = false; }
+});
+
 test('rankSessions puts a named session over one where the words were only said, newer first on a tie', () => {
   const r = window.Programs.rankSessions([
+    { id: 'said-old', day: '2026-11-01', where: [{ in: 'said' }] },
     { id: 'said-new', day: '2026-11-30', where: [{ in: 'said' }] },
     { id: 'title-old', day: '2026-01-01', where: [{ in: 'title' }, { in: 'title' }] },
-    { id: 'said-old', day: '2026-11-01', where: [{ in: 'said' }] },
   ]);
   same(r.map(h => h.id), ['title-old', 'said-new', 'said-old']);
   assert.equal(r[0].score, 8, 'a kind of field counts once');
@@ -140,6 +155,7 @@ test('the box is drawn on the Sessions program alone, as the view\'s find input'
 });
 
 test('words answer with ranked sessions named by seat or title, the match quoted, and finds, over a hidden tab body', async () => {
+  calls.length = 0;
   await search('release');
   same(calls.find(c => c[0] === 'sessions'), ['sessions', 'release', false]);
   assert.equal(calls.some(c => c[0] === 'commit'), false, 'words read no commits');
@@ -148,7 +164,7 @@ test('words answer with ranked sessions named by seat or title, the match quoted
   assert.ok(shown(res));
   const hits = [...res.querySelectorAll('[data-search-hit]')];
   same(hits.map(a => a.dataset.id), ['aaaa1111', 'dddd4444', 'bbbb2222'], 'title, then ask, then said only');
-  assert.equal(hits[0].getAttribute('href'), '../pages/session.html#id=aaaa1111&find=release', 'opens the session page at the match');
+  assert.equal(hits[0].getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=aaaa1111&find=release', 'opens the session page at the match');
   assert.equal(hits[0].querySelector('[data-search-seat]')?.textContent.trim(), 'Sessions', 'a program\'s standing session is named by its seat');
   assert.equal(hits[1].querySelector('[data-search-seat]'), null);
   assert.equal(hits[0].querySelector('[data-search-label] b'), null, 'captured text is escaped');
@@ -174,7 +190,7 @@ test('an id, a link or a sha names its session; a sha also reads the commit acro
   await search('3485aecb');
   const named = [...el.querySelectorAll('[data-search-named-hit]')];
   same(named.map(a => a.dataset.id), ['3485aecb']);
-  assert.equal(named[0].getAttribute('href'), '../pages/session.html#id=3485aecb', 'a named session opens at its start');
+  assert.equal(named[0].getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=3485aecb', 'a named session opens at its start');
   assert.match(named[0].textContent, /Calls view worker/);
   assert.ok(calls.some(c => c[0] === 'commit' && c[2].includes(hub) && c[2].includes('mehrlander/web-tools-private')));
   assert.ok(calls.some(c => c[0] === 'sessions'), 'hex may also have been said');
@@ -188,7 +204,7 @@ test('an id, a link or a sha names its session; a sha also reads the commit acro
   await search('https://claude.ai/code/session_01SEATcontent');
   assert.equal(calls.some(c => c[0] === 'sessions' || c[0] === 'commit'), false, 'a link is looked up, not searched for');
   assert.equal(el.querySelector('[data-search-named-hit]').dataset.id, 'cccc3333');
-  assert.equal(el.querySelector('[data-search-named-hit]').getAttribute('href'), '../pages/session.html#id=cccc3333', 'a link marks nothing');
+  assert.equal(el.querySelector('[data-search-named-hit]').getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=cccc3333', 'a link marks nothing');
 });
 
 test('a tab tapped over the answer clears the box and shows the tab', async () => {
@@ -202,10 +218,16 @@ test('a tab tapped over the answer clears the box and shows the tab', async () =
 });
 
 test('clearing the box returns the tab, and a stale answer is dropped', async () => {
+  // The second search answers first, and the first one's answer lands on it.
+  const real = window.EstateSearch.sessions, answer = {};
+  window.EstateSearch.sessions = ({ q }) => new Promise(r => { answer[q] = () => r({ indexed: 1, hits: [{ id: q, day: '2026-11-30', title: q, where: [{ in: 'title', text: q }] }] }); });
   data.sfQ = 'first'; const a = data.sfRun(true);
   data.sfQ = 'second'; const b = data.sfRun(true);
-  await Promise.all([a, b]); await settle();
+  await until(() => answer.first && answer.second, 'both searches asked');
+  answer.second(); await b; answer.first(); await a; await settle();
+  window.EstateSearch.sessions = real;
   assert.equal(data.sf.q, 'second');
+  same([...el.querySelectorAll('[data-search-hit]')].map(h => h.dataset.id), ['second']);
   data.sfClear();
   await settle();
   assert.equal(shown(el.querySelector('[data-program-search-results]')), false);

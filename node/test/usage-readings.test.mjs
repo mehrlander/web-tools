@@ -22,7 +22,15 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { loadKit, repoRoot } from './bootstrap.mjs';
 
-const kits = () => loadKit('usage-readings', { window: loadKit('session-usage') });
+// The two kits; `w1` and `w5` multiply the table's cache-write rates.
+const kits = (w1 = 1, w5 = 1) => {
+  const at = (s, name, by) => { const [, n] = new RegExp('const ' + name + ' = ([\\d.]+)').exec(s); return s.replace('const ' + name + ' = ' + n, 'const ' + name + ' = ' + n * by); };
+  const table = at(at(readFileSync(path.join(repoRoot, 'lib/kits/session-usage.js'), 'utf8'), 'WRITE_1H', w1), 'WRITE_5M', w5);
+  const window = {};
+  // own way: the table with its two write rates changed
+  new Function('window', table)(window);
+  return loadKit('usage-readings', { window });
+};
 const W = kits();
 const R = W.UsageReadings;
 const DIR = path.join(repoRoot, 'node/test/fixtures/usage');
@@ -62,14 +70,14 @@ test('every dollar is priced from the session-usage table: the kit holds no pric
   cheaper.SessionUsage.PRICES['claude-opus-5-5'].output /= 2;
   const half = cheaper.UsageReadings.fold(extracts, { now: NOW });
   close(r.spend.parts.output - half.spend.parts.output, (1.3 + 0.02 + 0.02) / 2, 'half the Opus output');
-  const dearer = kits();
-  dearer.SessionUsage.WRITE_1H *= 2;
+  const dearer = kits(2);
   close(dearer.UsageReadings.fold(extracts, { now: NOW }).spend.parts.reload, 2 * 11.28 + 2.0, 'the one-hour multiple doubled, the five-minute one left');
   const src = readFileSync(path.join(repoRoot, 'lib/kits/usage-readings.js'), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
   assert.doesNotMatch(src, /\b(input|output|cacheRead|read|w1|w5)\s*:\s*(?:[1-9][\d.]*|0?\.\d*[1-9]\d*)\s*[,}]/, 'a price written into the kit');
-  assert.match(src, /U\.PRICES\[model\]/);
-  assert.match(src, /U\.WRITE_1H/);
-  assert.match(src, /U\.WRITE_5M/);
+  const other = kits(2, 2), S = other.SessionUsage;
+  for (const p of Object.values(S.PRICES)) for (const k of Object.keys(p)) p[k] *= 3;
+  const { parts } = other.UsageReadings.fold(extracts, { now: NOW }).spend;
+  for (const [k, by] of Object.entries({ output: 3, reload: 6, write: 6, read: 3 })) close(parts[k], r.spend.parts[k] * by, k + ' follows the table');
 });
 
 test('the same extract prices to the same total as SessionUsage.fromExtract', () => {

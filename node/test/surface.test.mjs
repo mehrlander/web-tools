@@ -36,6 +36,7 @@ const V1 = {
     { kind: 'github_blob', title: 'by url', url: 'https://github.com/me/proj/blob/v2/lib/b.js' },
   ],
 };
+const AS_WRITTEN = JSON.stringify(V1); // before any case reads it
 
 test('a v1 document reads as v2, and says it was v1', () => {
   const s = S.read(V1);
@@ -62,19 +63,19 @@ test('kind splits into type and target.source', () => {
 });
 
 test('reading a v1 file does not rewrite it', () => {
-  const before = JSON.stringify(V1);
   S.read(V1);
-  assert.equal(JSON.stringify(V1), before, 'normalization is for display, in memory only');
+  assert.equal(JSON.stringify(V1), AS_WRITTEN, 'normalization is for display, in memory only');
 });
 
 test('a v2 document passes through', () => {
   const v2 = {
     manifest: { name: 'New', created_at: '2026-08-03T00:00:00Z', schema: { name: 'surface', version: 2 } },
-    items: [{ id: 'x', title: 'x.md', type: 'file', target: { source: { repository: 'me/proj', path: 'x.md' } } }],
+    items: [{ id: 'x', title: 'x.md', type: 'file', target: { source: { repository: 'me/proj', path: 'x.md' } } },
+      { id: 'd', title: 'docs', type: 'directory', target: { source: { repository: 'me/proj', path: 'docs' } } }],
   };
   const s = S.read(v2);
   assert.equal(s.wasV1, false);
-  assert.equal(s.items[0].id, 'x');
+  assert.deepEqual(JSON.parse(JSON.stringify(s.items)), v2.items);
 });
 
 test('a non-surface is null, distinguishing unreadable from empty', () => {

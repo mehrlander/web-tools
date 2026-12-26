@@ -2,15 +2,17 @@
 //
 // The kit finds blocks in the browser and python/comment-blocks.py finds them
 // for data/comments/web-tools.json, so the Comments tab's search and its card
-// read the same file two ways. The first test holds them to the same blocks,
-// file by file: the same kinds and words, in the same order.
+// read the same file two ways. One test holds them to the same blocks, file by
+// file: the same kinds and words, in the same order.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import * as acorn from 'acorn';
 import { makeWindow, loadKit, repoRoot } from './bootstrap.mjs';
+import { py } from './python.mjs';
 
 const { window } = makeWindow();
 window.eval(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'));
@@ -66,20 +68,51 @@ with tempfile.TemporaryDirectory(prefix='comment-paths-') as d:
   assert.equal(result.status, 0, result.stderr || result.error?.message);
 });
 
-test('the kit finds the blocks the payload holds, in every file it covers', () => {
-  const payload = JSON.parse(readFileSync(path.join(repoRoot, 'data/comments/web-tools.json'), 'utf8'));
+test('the kit finds the blocks python/comment-blocks.py finds, in every file it covers', () => {
+  const files = py('python/comment-blocks.py', 'm.build(".", [])');
+  assert.ok(files.length > 1000, `only ${files.length} files were read`);
   const off = [];
   const astray = [];
-  for (const [file, rows] of payload.files) {
+  for (const [file, rows] of files) {
     const src = readFileSync(path.join(repoRoot, file), 'utf8'), lines = src.split('\n');
     const got = CV.blocks(src, file.split('.').pop());
     const want = rows.map((r) => r[0] + ':' + WORDS([].concat(r[1]).join('\n'))).join('\n');
     if (got.map((b) => b.kind + ':' + WORDS(b.text)).join('\n') !== want) off.push(file);
-    // The payload holds no line numbers, so the kit's own are held to the source.
+    // The payload's rows hold no line numbers, so the kit's own are held to the source.
     for (const b of got) if (!lines.slice(b.line - 1, b.end).join('\n').includes(WORDS(b.text).split(' ')[0])) astray.push(file + ':' + b.line);
   }
   assert.deepEqual(off, [], 'files where the kit and python/comment-blocks.py disagree');
   assert.deepEqual(astray, [], 'blocks whose first word is not on the lines the kit gives them');
+});
+
+// The two finders above share one walk, so a file that puts both out of step
+// passes that test. A JavaScript parser is the check on the walk itself: the
+// source with everything but its comments blanked has the same blocks. What a
+// template literal holds is left out on both sides, since an HTML comment there
+// is counted by the walk and a comment inside `${ }` by the parser.
+test('the JavaScript walk finds the comments a parser finds, past templates that hold braces and templates of their own', () => {
+  const off = [];
+  let read = 0;
+  for (const dir of ['lib', 'node/build', 'node/test'])
+    for (const f of readdirSync(path.join(repoRoot, dir), { recursive: true }).map(String).filter((x) => /\.m?js$/.test(x))) {
+      const src = readFileSync(path.join(repoRoot, dir, f), 'utf8'), comments = [], templates = [];
+      const ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module', allowReturnOutsideFunction: true, onComment: (b, x, a, z) => comments.push([a, z]) });
+      (function walk(node) {
+        if (!node || typeof node !== 'object') return;
+        if (node.type === 'TemplateLiteral') { templates.push([node.start, node.end]); return; }
+        for (const v of Object.values(node)) Array.isArray(v) ? v.forEach(walk) : walk(v);
+      })(ast);
+      const blank = (s) => s.replace(/[^\n]/g, ' ');
+      let only = '', at = 0;
+      for (const [a, z] of comments) if (!templates.some(([x, y]) => a > x && z < y)) { only += blank(src.slice(at, a)) + src.slice(a, z); at = z; }
+      const ranges = (s) => CV.blocks(s, 'js').map((b) => b.line + '-' + b.end);
+      const inTemplate = new Set(templates.flatMap(([x, y]) => { const n = src.slice(0, x).split('\n').length; return src.slice(x, y).split('\n').map((_, k) => n + k); }));
+      const got = ranges(src).filter((r) => !(inTemplate.has(+r.split('-')[0]) && /<!--/.test(src.split('\n')[+r.split('-')[0] - 1])));
+      read++;
+      if (got.join() !== ranges(only + blank(src.slice(at))).join()) off.push(dir + '/' + f);
+    }
+  assert.ok(read > 1000, read + ' files read');
+  assert.deepEqual(off, []);
 });
 
 const PY = [
@@ -179,6 +212,19 @@ test('render marks the words looked up and opens a bar to its code', () => {
   bar.click();
   assert.equal(bar.getAttribute('aria-expanded'), 'true');
   assert.equal(bar.nextElementSibling.textContent, 'import csv\n');
+});
+
+test('a long file is all on the page, in panes the browser skips until they are near', () => {
+  const el = window.document.createElement('div');
+  const src = Array.from({ length: 100 }, (_, i) => `// comment number ${i} says a word\nrun(${i});`).join('\n');
+  const out = CV.render(el, src, 'js', { mark: /number 99/g });
+  assert.deepEqual([out.marks, out.blocks], [1, 100], 'a mark in the last comment is counted');
+  const panes = [...el.querySelectorAll('[data-cv-pane]')];
+  assert.ok(panes.length > 5);
+  for (const p of panes) { assert.ok(p.classList.contains('[content-visibility:auto]')); assert.match(p.style.getPropertyValue('--tall'), /^\d{3,4}px$/); }
+  assert.deepEqual([...el.querySelectorAll('[data-cv-kind]')].map((b) => +b.textContent.match(/\d+/)[0]), [...Array(100).keys()], 'in file order');
+  el.querySelectorAll('[data-cv-code]')[99].click();
+  assert.equal(el.querySelector('pre').textContent, 'run(99);');
 });
 
 test('a long triple-quoted string after a dict-key colon is not a docstring', () => {

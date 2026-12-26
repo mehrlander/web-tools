@@ -10,8 +10,8 @@ The record is web-tools-private inquiries/connected-web-0o5clv.md. Its survey
 web-tools-private, home and budget-drs; this script indexes the two tiers the record's
 Content position names, and nothing else:
 
-  tier 1  edges that state a reason or a typed relation: an inquiry's ## Related, a user
-          call's inquiry_record and materials, a note's about and finding.subjects, a find's
+  tier 1  edges that state a reason or a typed relation: an inquiry's ## Related and its
+          program, a user call's inquiry_record and materials, a note's about and finding.subjects, a find's
           session and hits, the web-tools code map, the budget-drs lineage pipeline, and the
           path columns of the registries in web-tools docs/registries.csv
   tier 2  hand-written links: Markdown links in files no generator writes, an inquiry's and
@@ -22,7 +22,7 @@ Content position names, and nothing else:
 
 Left out, as the record says: tier 3 (text-similarity rows, code-span paths), links in
 generated files, a question's links to its own session, and tracker tags. Fields the
-record assigns to no tier (front matter keys, a user call's session and pr, Markdown
+record assigns to no tier (other front matter keys, a user call's session and pr, Markdown
 images) are left out too.
 
 Each edge keeps its field, so a view can filter by it, and its resolution: `direct` (the
@@ -53,7 +53,7 @@ SITE = 'https://mehrlander.github.io/web-tools/'
 OUT_REL = 'state/connected-web'
 # Folders that moved: an address written before the move still names one file.
 MOVES = [('tracker/inquiries/', 'inquiries/'), ('user-calls/', 'user-calls/closed/')]
-TIER1 = ['inquiry ## Related', 'user-call inquiry_record', 'user-call materials', 'note about',
+TIER1 = ['inquiry ## Related', 'inquiry program', 'user-call inquiry_record', 'user-call materials', 'note about',
          'note finding.subjects', 'find session', 'find hits', 'code-map', 'lineage', 'registry']
 TIER2 = ['inquiry prose link', 'task body link', 'thread manifest link', 'Markdown link']
 FOLDER = 'folder README'                        # tier 4, derived in Estate.contained
@@ -261,6 +261,9 @@ class Estate:
                     tm = re.search(r'^title:\s*(.+)$', text[4:fm_end], re.M)
                     if tm: self.labels[src] = tm[1].strip().strip('"\'')
                     body = text[fm_end + 4:]
+                    # The program an inquiry belongs to, by the program's charter.
+                    pm = skind == 'inquiry' and re.search(r'^program:[ \t]*["\']?([\w-]+)', text[4:fm_end], re.M)
+                    if pm: self.edge('inquiry program', src, skind, self.locate(repo, f'programs/{pm[1]}/README.md'), 'none')
                 if src not in self.labels:
                     hm = re.search(r'^#\s+(.+)$', body, re.M)
                     if hm: self.labels[src] = hm[1].strip()
@@ -301,10 +304,13 @@ class Estate:
             if not isinstance(d, dict): continue
             src = f'web-tools-private:{path}'
             self.labels[src] = clip(d.get('name') or d.get('question') or d.get('id') or path, 160)
+            rid = ''
             for ir in str(d.get('inquiry_record') or '').replace(';', ',').split(','):
                 ir = ir.strip()
                 if not ir: continue
-                rid, _, frag = ir.partition('#')
+                # "id#3,4,5" names three clauses of one inquiry.
+                if rid and ir.isdigit(): frag = ir
+                else: rid, _, frag = ir.partition('#')
                 self.edge('user-call inquiry_record', src, 'user-call', self.inquiry(rid.replace('.md', '').split('/')[-1]),
                           'clause' if frag else 'none', frag)
             mats = d.get('materials') or []

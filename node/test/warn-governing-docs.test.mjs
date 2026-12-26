@@ -15,7 +15,7 @@ const HOOK = join(repoRoot, 'skills/hooks/warn-governing-docs.sh');
 // A list whose header says "critic": true: the entries a session adds or
 // changes against HEAD are named for the peeves critic, and a change to an
 // existing entry, or any edit to a list that says "edit": "propose", is
-// routed to a user call. Once per session for the same entries.
+// sent to a hold in doc-holds/. Once per session for the same entries.
 function listRepo(header, items) {
   const root = mkdtempSync(join(tmpdir(), 'warn-lists-'));
   const tmp = mkdtempSync(join(tmpdir(), 'warn-lists-tmp-'));
@@ -37,24 +37,24 @@ function listRepo(header, items) {
 }
 const A = { id: 'a', text: 'Alpha' }, B = { id: 'b', text: 'Beta', note: 'Second.' };
 
-test('a new entry in a critic list is named for the peeves critic, with no user call', () => {
+test('a new entry in a critic list is named for the peeves critic, with no hold', () => {
   const r = listRepo({ critic: true }, [A]);
   try {
     const got = r.edit([A, B]);
     assert.equal(got.status, 2);
     assert.match(got.err, /portable:peeves-critic agent on the entries this edit added or changed in lists\/l\.json \(b\)/);
-    assert.doesNotMatch(got.err, /user call/);
+    assert.doesNotMatch(got.err, /doc-holds/);
     assert.equal(r.edit([A, B]).status, 0, 'the same entries are named once a session');
     assert.equal(r.edit([A, B], 's2').status, 2, 'another session hears it');
   } finally { r.done(); }
 });
 
-test('a changed entry, or any entry in a list that says "edit": "propose", is routed to a user call', () => {
+test('a changed entry, or any entry in a list that says "edit": "propose", is held in doc-holds/', () => {
   const r = listRepo({ critic: true }, [A, B]);
   try {
-    const got = r.edit([A, { ...B, note: 'The second.' }]);
+    const got = r.edit([{ ...A, note: 'The first.' }, { ...B, note: 'The second.' }]);
     assert.equal(got.status, 2);
-    assert.match(got.err, /\(b\)/);
+    assert.match(got.err, /\(a, b\)/);
     assert.match(got.err, /This edit changes an existing entry, so hold it in doc-holds\/ with doc-hold\.py instead of committing it directly\./);
   } finally { r.done(); }
   const p = listRepo({ critic: true, edit: 'propose' }, [A]);

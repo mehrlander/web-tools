@@ -46,6 +46,7 @@
 <script type="module">
   const use = new URLSearchParams(location.search).get('use');
   if (use) {
+    if (/\.\.|%/.test(use)) throw new Error('?use= names no ref of this repository: ' + use);
     const r = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${use}/dist/web-tools.js`, { cache: 'no-store' });
     if (!r.ok) throw new Error(`?use=${use}: could not fetch the bundle (HTTP ${r.status})`);
     const url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));
@@ -59,7 +60,7 @@
   await gh.load('kits/panel-tip.js');
   await gh.load('kits/guide-render.js');
   await gh.load('kits/linked-swiper.js');
-  await gh.load('alpineComponents/user-call-form.js');
+  await gh.load('kits/call-answer.js');
 
   const esc = window.esc;
   const $ = id => document.getElementById(id);
@@ -486,8 +487,7 @@
   const blocksHTML = bs => bs.map(b => `<section class="rounded-lg bg-base-300/40 px-3.5 py-2.5">
         <p class="text-xs font-medium text-base-content/60">${esc(b.label || b.id)}</p>
         <p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(b.text)}</p></section>`).join('');
-  // The foot clears the corner button, so the last card's note is reachable.
-  const scrollHTML = (scope, big, inner) => `<div data-scope="${esc(scope)}" class="@container h-full min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-2.5 pb-20 [scrollbar-gutter:stable] ${big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8'}">
+  const scrollHTML = (scope, big, inner) => `<div data-scope="${esc(scope)}" class="@container h-full min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5 [scrollbar-gutter:stable] ${big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8'}">
       <div class="flex flex-col gap-3">${inner}</div></div>`;
   // An output's picture at the card's width, on white as an image draws, a
   // tall one capped so its words stay near; in the deck (full) at the
@@ -802,7 +802,7 @@
     const most = Math.max(1, ...wrote);
     const bars = vs.map((v, i) => { const w = 27.5 * wrote[i] / most, y = 98 + 16 * i;
       return piece(v.label, `${open.title}'s version: ${wrote[i]} words.`, [270, y - 9, 49, 16], `<rect x="273" y="${y - 2.5}" width="${w}" height="5" rx="2.5" fill="${c}" stroke="none"/>` + text(277 + w, y + 4, wrote[i], 'start', shade(65))); }).join('');
-    return `<figure class="mx-auto w-full max-w-md text-base-content"><svg viewBox="0 0 320 139" width="100%" role="group" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+    return `<figure data-diagram="bakeoff-process" class="mx-auto w-full max-w-md text-base-content"><svg viewBox="0 0 320 139" width="100%" role="group" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
       aria-label="How the versions were made: ${n} agents in ${gs.length} groups; instructions, the ${esc(lower(m.inputs?.[0]) || 'original')} and an order go in a folder, the folder to one agent alone, and two versions come out">
       ${box}${steps}${para}${slip}${arrow(186, 80, 7, true)}${folder}${arrow(207, 109, 11)}${silo}${arrow(257, 109, 11)}${bars}</svg></figure>`;
   }
@@ -1029,7 +1029,7 @@
         const [run, output] = k.split('|'), s = cur.get(k);
         return { at: s.at || at, run, output, verdict: s.verdict || null, note: (s.note || '').trim() };
       });
-      await window.UserCallForm.postAnswer({ repo: S.target.repo, ref: S.target.ref || 'main', path: S.target.path, entries });
+      await window.CallAnswer.postAnswer({ repo: S.target.repo, ref: S.target.ref || 'main', path: S.target.path, entries });
       for (const k of keys) saved.set(k, { verdict: cur.get(k).verdict || '', note: (cur.get(k).note || '').trim() });
       S.savedAt = Date.now(); S.savedN = keys.length;
       keepDraft();
@@ -1039,14 +1039,13 @@
     S.saving = false; paintHead();
   }
 
-  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + 'm ago' : Math.round(m / 60) + 'h ago'; };
   function paintHead() {
     const head = $('head');
     if (!P) { head.innerHTML = `<h1 class="text-lg font-semibold">Inspection</h1>`; return; }
     const n = dirtyKeys().length;
     const status = S.saveErr ? `<span class="min-w-0 truncate text-sm text-error" data-title-tip="${esc(S.saveErr)}">${esc(S.saveErr)}</span>`
       : !S.target ? `<span class="text-sm text-base-content/60">Kept in this browser</span>`
-      : S.savedAt && !n ? `<span class="text-sm text-base-content/60">Saved ${S.savedN} · ${ago(S.savedAt)}</span>` : '';
+      : S.savedAt && !n ? `<span class="text-sm text-base-content/60">Saved ${S.savedN} · ${window.GH.ago(S.savedAt)}</span>` : '';
     head.innerHTML = `
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <i class="ph ph-list-checks shrink-0 text-xl text-primary"></i>

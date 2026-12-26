@@ -123,6 +123,18 @@ test('the answer bridge is opt-in, and takes the choice with it when it goes', (
   reset();
 });
 
+test('a second release leaves a comparison chosen since', () => {
+  reset();
+  const chan = window.subjectChannel.open({ bridge: true });
+  chan.release();
+  const chosen = { repo: 'me/a', ref: 'dev', base: 'main' };
+  window.__compareRef = chosen;
+  chan.release();
+  assert.equal(window.__compareRef, chosen);
+  window.__compareRef = null;
+  reset();
+});
+
 test('the door opens the drawer on the tab that names the file', () => {
   reset();
   const chan = window.subjectChannel.open();
@@ -146,8 +158,10 @@ test('an unframed page is one host, not two', () => {
   const heard = [];
   const on = () => heard.push(1);
   window.addEventListener('toss-subject', on);
+  window.__fabHosted = true;   // toss-render's mark, here with the parent still this window
   const chan = window.subjectChannel.open();
   chan.announce({ repo: 'me/a', path: 'lib/x.js' });
+  delete window.__fabHosted;
   assert.equal(heard.length, 1);
   window.removeEventListener('toss-subject', on);
   chan.release();

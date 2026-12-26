@@ -74,14 +74,16 @@
 // new test gets a row with kind `behavior` and a blank `protects`, a deleted
 // one loses its row, and no value a person wrote is ever changed.
 //
-// Run `npm run tests-index` to restamp after adding or changing a test.
+// The two are written in two places (docs/commit-rules.csv). The commit hook
+// runs --rows, which writes the authored file, since a person fills its rows in
+// on the branch. docs/tests.csv is written on main, by `npm run tests-index`.
 
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { parseCsv, writeCsv, splitList } from './registries-load.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
-const TEST_COLS = ['path', 'test_count', 'method', 'runner', 'boot_smoke', 'test_names'];
+export const TEST_COLS = ['path', 'test_count', 'method', 'runner', 'boot_smoke', 'test_names'];
 const AUTHORED_COLS = ['path', 'kind', 'protects'];
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
@@ -103,7 +105,31 @@ const TEST_DIR = 'node/test';
 // a check the suite never runs is exactly the kind of thing that goes quietly
 // stale. The CommonJS preload only normalizes host command spellings before
 // those inventoried tests load.
-export const NOT_A_TEST = new Set(['bootstrap.mjs', 'shell.mjs', 'one-home.mjs', 'map-fixture.mjs', 'map-source.mjs', 'fab-source.mjs', 'fake-github-repo.mjs', 'runtime-command.cjs']);
+// One name a line, in order, so two branches adding a helper seldom conflict.
+export const NOT_A_TEST = new Set([
+  'at-end.mjs',
+  'bootstrap.mjs',
+  'estate-source.mjs',
+  'fab-source.mjs',
+  'fake-browser.mjs',
+  'fake-gh.mjs',
+  'lift.mjs',
+  'lists-github.mjs',
+  'look-realm.mjs',
+  'map-fixture.mjs',
+  'map-page.mjs',
+  'map-source.mjs',
+  'one-home.mjs',
+  'part-facts.mjs',
+  'python.mjs',
+  'runtime-command.cjs',
+  'scratch-git.mjs',
+  'shell-draw.mjs',
+  'shell.mjs',
+  'program-source.mjs', 'stage-source.mjs',
+  'viewer-source.mjs',
+  'xlsx-parts.mjs',
+]);
 
 // A boot smoke assertion proves one thing: the component mounted and logged
 // nothing. Two things changed here on 2026-08-10, and both are about level.
@@ -190,75 +216,24 @@ export function deriveTests(repoRoot) {
   return out;
 }
 
-// ── CLI: restamp docs/tests.csv, and keep the authored rows in step ─────────
+// ── CLI: write docs/tests.csv, or with --rows the rows of the authored half ──
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const file = path.join(repoRoot, 'docs', 'tests.csv');
-  const authoredFile = path.join(repoRoot, 'docs', 'tests-authored.csv');
-  const authored = parseCsv(readFileSync(authoredFile, 'utf8'));
-  const purpose = new Map(authored.map(a => [a.path, a]));
-  const registry = { tests: parseCsv(readFileSync(file, 'utf8')).map(t => ({
-    ...t,
-    // A blank means NOT ASSERTED, so it reads back as null rather than 0: a browser
-  // check reports no assertion count because test() is not its unit, which is a
-  // different claim from a suite that ran zero.
-  test_count: t.test_count === '' ? null : +t.test_count,
-    // Three states, two spellings. A blank cell cannot tell null (not applicable:
-    // test() is not this check's unit) from [] (a suite that declares none), and
-    // both write blank. They are not independent: a check with no assertion count
-    // has no assertions to smoke, so the dependency decides it. Same shape as
-    // deriver-when-computed, and the reason no token is needed here.
-    boot_smoke: t.test_count === '' ? null
-      : t.boot_smoke === '' ? [] : splitList(t.boot_smoke).map(Number),
-    test_names: t.test_count === '' ? null
-      : t.test_names === '' ? [] : splitList(t.test_names),
-  })) };
   const derived = deriveTests(repoRoot);
-
-  const byPath = new Map(registry.tests.map(t => [t.path, t]));
-  const added = [];
-  for (const [p] of derived) {
-    if (!byPath.has(p)) {
-      const row = { path: p };
-      registry.tests.push(row);
-      byPath.set(p, row);
-    }
-    // Scaffold rather than fail: a new test file gets an authored row saying
-    // plainly that nobody has said what it protects yet.
-    if (!purpose.has(p)) {
-      purpose.set(p, { path: p, kind: 'behavior', protects: '' });
-      added.push(p);
-    }
+  const paths = [...derived.keys()].sort((a, b) => a.localeCompare(b));
+  if (process.argv.includes('--rows')) {
+    const file = path.join(repoRoot, 'docs', 'tests-authored.csv');
+    const held = new Map(parseCsv(readFileSync(file, 'utf8')).map(a => [a.path, a]));
+    // Scaffold rather than fail: a new test file gets a row saying plainly that
+    // nobody has said what it protects yet.
+    const rows = paths.map(p => held.get(p) || { path: p, kind: 'behavior', protects: '' });
+    writeFileSync(file, writeCsv(rows, AUTHORED_COLS));
+    for (const p of paths) if (!held.has(p)) console.log('  added   ' + p + '  (protects is blank; say what it is for)');
+    for (const p of held.keys()) if (!derived.has(p)) console.log('  dropped ' + p);
+  } else {
+    const rows = paths.map(p => ({ path: p, ...derived.get(p) }));
+    writeFileSync(path.join(repoRoot, 'docs', 'tests.csv'), writeCsv(rows, TEST_COLS));
+    const sum = (f) => rows.reduce((s, t) => s + f(t), 0);
+    console.log(`tests-index: ${rows.length} files, ${sum(t => t.test_count || 0)} tests (${sum(t => t.boot_smoke?.length || 0)} boot smoke)`);
   }
-  const gone = registry.tests.filter(t => !derived.has(t.path)).map(t => t.path);
-  registry.tests = registry.tests.filter(t => derived.has(t.path));
-
-  for (const t of registry.tests) {
-    const d = derived.get(t.path);
-    // test_names goes last: it is the longest field by far, and a row
-    // whose scannable fields sit above it stays readable in the diff.
-    const ordered = { path: t.path,
-                      test_count: d.test_count, method: d.method,
-                      runner: d.runner, boot_smoke: d.boot_smoke,
-                      test_names: d.test_names };
-    for (const k of Object.keys(t)) delete t[k];
-    Object.assign(t, ordered);
-  }
-  registry.tests.sort((a, b) => a.path.localeCompare(b.path));
-  writeFileSync(file, writeCsv(registry.tests, TEST_COLS));
-  const purposes = [...purpose.values()].filter(a => derived.has(a.path))
-    .sort((a, b) => a.path.localeCompare(b.path));
-  writeFileSync(authoredFile, writeCsv(purposes, AUTHORED_COLS));
-  for (const t of registry.tests) Object.assign(t, { kind: purpose.get(t.path).kind, protects: purpose.get(t.path).protects });
-
-  const total = registry.tests.reduce((s, t) => s + t.test_count, 0);
-  const smoke = registry.tests.reduce((s, t) => s + (t.boot_smoke?.length || 0), 0);
-  const byKind = {};
-  for (const t of registry.tests) byKind[t.kind] = (byKind[t.kind] || 0) + t.test_count;
-  console.log(`tests-index: ${registry.tests.length} files, ${total} tests ` +
-              `(${smoke} boot smoke); ` + KINDS.map(k => `${byKind[k] || 0} ${k}`).join(', '));
-  for (const p of added) console.log('  added   ' + p + '  (protects is blank; say what it is for)');
-  for (const p of gone) console.log('  dropped ' + p);
-  const blank = registry.tests.filter(t => !t.protects).length;
-  if (blank) console.log(`  ${blank} row(s) do not say what they protect`);
 }

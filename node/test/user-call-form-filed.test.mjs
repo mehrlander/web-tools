@@ -4,17 +4,16 @@
 // call once counted 3 edits and drew none, each reading "Already in the file"
 // or "The file no longer holds this text".
 //
-// Driven over a fake GH that refuses the document, so a read of it fails the
-// test; md-diff is stubbed as in user-call-form-doc.test.mjs. The call has
+// Driven over a fake GH that records each read, so a read of the document fails
+// the test; md-diff is stubbed as in user-call-form-doc.test.mjs. The call has
 // moved to user-calls/closed/, as closing moves it, while the link still names
 // user-calls/<id>.json: the form falls back to closed/ and reads the answers
 // beside the call there.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const STORE = 'me/private';
 const CALL = { id: 'c0ffee02-doc', session: 'c0ffee02', kind: 'documentation', question: 'Apply 2 edits to docs/x.md?',
@@ -26,26 +25,16 @@ const ANSWER = { answer: '1 confirmed, 1 discarded', note: '', at: '2026-11-09T1
 // An earlier answer, filed before ANSWER, with the opposite decisions.
 const EARLIER = { answer: '1 discarded, 1 confirmed', note: '', at: '2026-11-09T18:00:00Z',
   decisions: [{ edit: 1, decision: 'discarded' }, { edit: 2, decision: 'confirmed' }] };
-const reads = [];
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; }
-  async get(p) {
-    reads.push(this.repo + ':' + p);
-    if (this.repo === STORE && p === 'user-calls/closed/c0ffee02-doc.json') return { text: JSON.stringify(CALL) };
-    if (this.repo === STORE && p === 'user-calls/closed/c0ffee02-doc.answers.jsonl') return { text: JSON.stringify(EARLIER) + '\n' + JSON.stringify(ANSWER) + '\n' };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req() { return {}; }
-  static FRESH = { cache: 'no-store' };
-}
+const gh = fakeGH({ files: {
+  [STORE + ':user-calls/closed/c0ffee02-doc.json']: CALL,
+  [STORE + ':user-calls/closed/c0ffee02-doc.answers.jsonl']: JSON.stringify(EARLIER) + '\n' + JSON.stringify(ANSWER) + '\n',
+} });
 
 const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
   <div id="form" x-data="userCallForm(window.__form)"></div></body></html>` });
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
 window.gh = { load: async () => {} };
-window.eval(readFileSync(new URL('../../lib/kits/call-marks.js', import.meta.url), 'utf8'));
-window.AssistantMark = { shortBranch: (b) => String(b || '') };
 const drawn = [];
 window.mdDiff = { render: async (host, a, b, opts) => {
   drawn.push({ a, b });
@@ -67,36 +56,27 @@ window.Diff = {};
 window.MdSurface = { patch: () => '' };
 window.__form = { src: STORE + ':user-calls/c0ffee02-doc.json' };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/call-answer.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
-}
-for (const p of ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/alpineComponents/user-call-form.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/kits/call-marks.js', 'lib/kits/call-answer.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
+  'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
-const until = async (ok) => { for (let i = 0; i < 80 && !ok(); i++) await tick(2); return ok(); };
 // Drawn and painted: the edits' containers, and the head's "As filed", which
 // Alpine shows on a later tick than the draw (a parallel run caught it hidden).
 await until(() => data().doc.ready && root().querySelectorAll('[data-md-diff-change]').length === 2
-  && root().querySelector('[data-doc-filed]')?.style.display === '');
+  && root().querySelector('[data-doc-filed]')?.style.display === '', 'the filed edits to be drawn');
 const mark = (n) => root().querySelector(`[data-doc-mark][data-doc-edit="${n}"]`);
 
 test('mounting is quiet', () => assert.deepEqual(problems, []));
 
 test('a link to the live address finds the call and its answers in closed/', () => {
   assert.equal(data().path, 'user-calls/closed/c0ffee02-doc.json');
-  assert.ok(reads.includes(STORE + ':user-calls/c0ffee02-doc.json'), 'the live address is tried first');
-  assert.ok(reads.includes(STORE + ':user-calls/closed/c0ffee02-doc.answers.jsonl'), 'the answers are read beside the call');
+  assert.ok(gh.reads.includes(STORE + '@main:user-calls/c0ffee02-doc.json'), 'the live address is tried first');
+  assert.ok(gh.reads.includes(STORE + '@main:user-calls/closed/c0ffee02-doc.answers.jsonl'), 'the answers are read beside the call');
   assert.equal(data().about.subject.about, STORE + ':user-calls/c0ffee02-doc.json', 'notes stay on the address it was filed at');
 });
 
 test('a closed call never reads its document', () => {
-  assert.deepEqual(reads.filter((r) => r.startsWith('me/widget')), []);
+  assert.deepEqual(gh.reads.filter((r) => r.startsWith('me/widget')), []);
 });
 
 test('its edits are drawn from the call, passage by passage', () => {

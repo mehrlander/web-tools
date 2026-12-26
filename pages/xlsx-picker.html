@@ -12,7 +12,7 @@
   xlsx-picker.html — open a workbook, choose which sheets to keep, get a new one.
 
   A PAGE RATHER THAN A VIEWER MODE, decided once the engine's size was known.
-  The Structure mode in alpineComponents/viewer.js already inventories a
+  The Structure mode (kits/viewer-structure.js) already inventories a
   workbook and is the obvious neighbour, and this nearly went there. Three
   things moved it out. The viewer reads and this writes a file to the reader's
   disk, which is a different kind of surface to mix into one component. The
@@ -154,7 +154,7 @@
         <!-- parts that leave with the unticked sheets -->
         <details x-show="partsLeaving.length" class="collapse collapse-arrow bg-base-100 rounded-box">
           <summary class="collapse-title min-h-0 py-2 px-3 font-medium">
-            <span x-text="`${partsLeaving.length} part${partsLeaving.length === 1 ? '' : 's'} leave${partsLeaving.length === 1 ? 's' : ''}`"></span>
+            <span x-text="`${window.plural(partsLeaving.length, 'part')} leave${partsLeaving.length === 1 ? 's' : ''}`"></span>
           </summary>
           <div class="collapse-content">
             <ul class="font-mono text-xs opacity-70 break-all">
@@ -281,6 +281,7 @@
   // run without it, which is the dependency stated rather than assumed.
   await gh.load('kits/xlsx.js');
   await gh.load('kits/xlsx-write.js');
+  await gh.load('kits/io.js');
   await gh.load('kits/title-tip.js');
   await gh.load('alpineComponents/xlsx-picker.js');
   await gh.load('alpine-bundle.js');

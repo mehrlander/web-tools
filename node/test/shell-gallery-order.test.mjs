@@ -18,7 +18,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
+
+const appStub = (over) => ({ configErr: '', hasToken: () => false, repoProjects: () => [], ...over });
 
 // Drive the declared-catalog branch of gallery.load() with no token, so the
 // thumb cache short-circuits and nothing reaches the network.
@@ -29,7 +32,8 @@ async function catalog(pages) {
     defaultRef: 'main',
     config: { pages },
   };
-  const { gallery } = makeShell({ browserStore: store });
+  const { gallery, win } = makeShell({ browserStore: store });
+  win.__app = appStub({ configAt: 'mehrlander/example@main' });
   await gallery.load();
   const group = gallery.groups[0] || { items: [] };
   return group.items.map(i => i.path);
@@ -61,9 +65,92 @@ test('entries sharing a weight keep their catalog positions, not their alphabeti
 
 test('a non-numeric order is ignored rather than poisoning the sort', async () => {
   const paths = await catalog([
-    { path: 'pages/first.html', order: 'soon' },
     { path: 'pages/second.html', order: 10 },
+    { path: 'pages/first.html', order: 'soon' },
   ]);
   assert.deepEqual(paths, ['pages/first.html', 'pages/second.html'],
     'NaN must not propagate: Number.isFinite gates the read');
+});
+
+// ── What a gallery shows is its own repository's, or why it shows none ──────
+const cards = (g) => g.groups.flatMap((x) => x.items.map((i) => i.title || i.label));
+const CSV = 'label,title,href,group,top\none,Page one,one.html,Main,main\n';
+function hubGallery({ answer, store = { repo: 'mehrlander/web-tools', ref: 'main' } }) {
+  const h = makeShell({ browserStore: store }), notes = [], asked = [];
+  h.win.__app = appStub({ configAt: 'me/b@main' });
+  h.win.__note = (e, { why }) => notes.push(why);
+  globalThis.fetch = async (url) => { asked.push(url); return answer(); };
+  return { ...h, store, notes, asked };
+}
+
+test('a catalog that did not read says so, lists nothing, and is asked for again', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  let answer = () => new Response('<!doctype html>\n<p>Not found</p>', { status: 404 });
+  const h = hubGallery({ answer: () => answer() });
+  await h.gallery.load();
+  assert.deepEqual([h.gallery.loaded, cards(h.gallery), h.notes.length], [false, [], 1]);
+  assert.match(h.gallery.err, /pages\.csv answered 404/);
+  answer = () => { throw new TypeError('Failed to fetch'); };
+  await h.gallery.load();
+  assert.match(h.gallery.err, /Failed to fetch/);
+  answer = () => new Response(CSV);
+  await h.gallery.load();
+  assert.deepEqual([h.gallery.loaded, h.gallery.err, cards(h.gallery)], [true, '', ['Page one']]);
+  await h.gallery.load();
+  assert.equal(h.asked.length, 3, 'and not again once it is here');
+});
+
+test('a catalog that arrives after the repository changed is dropped', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  let arrive;
+  const h = hubGallery({ answer: () => new Promise((r) => { arrive = () => r(new Response(CSV)); }) });
+  const first = h.gallery.load();
+  Object.assign(h.store, { repo: 'me/b', config: { pages: [{ path: 'b.html', title: 'B' }] }, defaultRef: 'main' });
+  await h.gallery.load();
+  arrive();
+  await first;
+  assert.deepEqual(cards(h.gallery), ['B']);
+});
+
+test('two galleries on one page each load, a renamed page is drawn again, and none is drawn before the manifest is read', async () => {
+  const store = { repo: 'me/b', ref: 'main', defaultRef: 'main', config: null }, h = makeShell({ browserStore: store });
+  assert.ok('_loadKey' in h.gallery, 'declared, or Alpine keeps one for both on the shell');
+  h.win.__app = appStub({ configAt: '' });
+  await h.gallery.load();
+  assert.equal(h.gallery.loaded, false, 'the manifest is still being read');
+  Object.assign(h.win.__app, { configAt: 'me/b@main', configErr: '.web-tools.json did not read' });
+  await h.gallery.load();
+  assert.deepEqual([h.gallery.loaded, h.gallery.err], [false, '.web-tools.json did not read']);
+  Object.assign(h.win.__app, { configAt: '', configErr: '' });
+  await h.gallery.load();
+  h.win.__app.configAt = 'me/b@main';
+  await h.gallery.load();
+  assert.deepEqual([h.gallery.loaded, cards(h.gallery)], [true, []], 'read, and it declares none');
+  for (const title of ['Old name', 'New name']) {
+    store.config = { pages: [{ path: 'b.html', title }] };
+    await h.gallery.load();
+    assert.deepEqual(cards(h.gallery), [title]);
+  }
+});
+
+test('a card opens its file at a branch with a slash in its name, and asks again for a source that did not come', async () => {
+  const store = { repo: 'me/b', ref: 'claude/x-1', defaultRef: 'main', config: { pages: [{ path: 'pages/b.html' }] } };
+  const h = makeShell({ browserStore: store }), opened = [];
+  h.win.__app = appStub({ configAt: 'me/b@claude/x-1', ensureBrowser: async () => {}, openFile: async (p) => opened.push(p) });
+  await h.gallery.load();
+  const [card] = h.gallery.groups[0].items;
+  await h.gallery.inspect(card);
+  await h.gallery.inspect({ repo: 'mehrlander/web-tools', path: null, code: 'https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/io.html' });
+  assert.deepEqual(opened, ['pages/b.html', 'lib/kits/demos/io.html']);
+  let answer = 403;
+  const { GH } = fakeGH({ files: { 'me/b:pages/b.html': () => answer } });
+  store.gh = new GH({ repo: 'me/b', ref: 'claude/x-1' });
+  await h.gallery.show(card, 'html');
+  assert.match(card.source, /did not read: .*403/);
+  answer = '<b>';
+  await h.gallery.show(card, 'html');
+  await h.gallery.show(card, 'html');
+  assert.equal(card.source, '<b>');
 });

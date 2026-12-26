@@ -186,9 +186,9 @@ test('theme colours resolve against the workbook theme, with Excel lightening ap
   assert.ok(parseInt(light.slice(1, 3), 16) > 0x15, `lightened accent 1 is lighter: ${light}`);
   // A series with no colour takes the workbook's accents, not a built-in guess.
   assert.deepEqual(line.autoColors.slice(0, 2), ['#4f81bd', '#c0504d'], 'the fixture carries the Office 2007 theme');
-  const auto = xlsxKit.parseChartXml(chartXml('col', lit([1, 2])), theme);
+  const auto = xlsxKit.parseChartXml(chartXml('col', lit([1, 2])), theme.with(4, '#123456'));
   const doc = new JSDOM(xlsxChartKit.renderSvg(auto, 480, 280), { contentType: 'image/svg+xml' }).window.document;
-  assert.ok([...doc.querySelectorAll('svg svg rect')].every(r => r.getAttribute('fill') === '#156082'));
+  assert.deepEqual([...doc.querySelectorAll('svg svg rect')].map(r => r.getAttribute('fill')), ['#123456', '#123456']);
 });
 
 test('a pie varies colour by point and honours a point fill', () => {
@@ -272,4 +272,38 @@ test('gridlines are drawn only when the value axis has them', () => {
   const count = xml => svg(xlsxKit.parseChartXml(xml)).querySelectorAll('line[stroke="#bfbfbf"]').length;
   assert.equal(count(plain), 0);
   assert.ok(count(gridded) > 0);
+});
+
+const drawn = (over) => new JSDOM(xlsxChartKit.renderSvg({ title: '', unsupported: [], autoColors: [], subType: 'column', varyColors: false,
+  series: [{ name: 'S', index: 0, categories: [], values: [4, 7, 5] }], ...over }, 480, 280), { contentType: 'image/svg+xml' }).window.document;
+
+test('a slice that is the whole is drawn', () => {
+  for (const subType of ['pie', 'doughnut']) {
+    const [slice, ...more] = drawn({ subType, varyColors: true, series: [{ name: 'S', index: 0, categories: ['a', 'b'], values: [5, 0] }] }).querySelectorAll('path');
+    assert.equal(more.length, 0);
+    const [start, ...ends] = [...slice.getAttribute('d').matchAll(/(?:M|0 0 1) (\S+ \S+)/g)].map(m => m[1]);
+    assert.ok(start && ends.length === 2 && ends[0] !== start, `${subType}: no arc ends where it begins`);
+  }
+});
+
+test('a chart that names no categories draws its points, numbered', () => {
+  const doc = drawn({});
+  assert.equal(doc.querySelectorAll('svg > svg > rect').length, 3);
+  assert.deepEqual([...doc.querySelectorAll('text')].slice(-3).map(t => t.textContent), ['1', '2', '3']);
+  assert.match(drawn({ subType: 'line' }).querySelector('path').getAttribute('d'), /^M .+ L .+ L /);
+});
+
+test('a doughnut draws every ring, each point in its own colour', () => {
+  const s = (index) => ({ name: 'S' + index, index, categories: ['a', 'b', 'c'], values: [1, 2, 3] });
+  const doc = drawn({ subType: 'doughnut', varyColors: true, series: [s(0), s(1)], legend: { pos: 'r' } });
+  const fills = [...doc.querySelectorAll('path')].map(p => p.getAttribute('fill'));
+  assert.equal(fills.length, 6);
+  assert.equal(new Set(fills).size, 3);
+  assert.deepEqual([...doc.querySelectorAll('[data-legend-item]')].map(g => g.textContent), ['a', 'b', 'c']);
+});
+
+test('a line and a pie show the data labels the file asks for', () => {
+  const series = [{ name: 'S', index: 0, categories: ['a', 'b'], values: [3, 9], labels: { showVal: true, points: {} } }];
+  for (const subType of ['line', 'pie'])
+    assert.deepEqual([...drawn({ subType, series }).querySelectorAll('[data-chart-label]')].map(t => t.textContent), ['3', '9'], subType);
 });

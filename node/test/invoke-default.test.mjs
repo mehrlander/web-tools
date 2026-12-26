@@ -20,10 +20,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import { repoRoot } from '../repo-root.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/invoke-default.sh');
 const SURFACING = readFileSync(path.join(repoRoot, 'docs/CONVERSATION.md'), 'utf8');
@@ -38,16 +38,10 @@ const BOTH = { 'CLAUDE.md': '@docs/CONVERSATION.md\n@docs/QUALIFIED-WRITING.md\n
 // candidate. Found the first time this was exercised by hand: 42 scratch
 // clones left by python/showing.py, each carrying a .web-tools.json, turned
 // up in the output.
-const tmp = mkdtempSync(path.join(os.tmpdir(), 'invoke-default-'));
+const tmp = scratch('invoke-default-');
 const build = (name, repos) => {
   const root = path.join(tmp, name);
-  for (const [repo, files] of Object.entries(repos)) {
-    for (const [rel, body] of Object.entries(files)) {
-      const full = path.join(root, repo, rel);
-      mkdirSync(path.dirname(full), { recursive: true });
-      writeFileSync(full, body);
-    }
-  }
+  for (const [repo, files] of Object.entries(repos)) put(path.join(root, repo), files);
   return root;
 };
 
@@ -191,7 +185,7 @@ test('after a compaction the parts carry the whole text, each under the cap', ()
 });
 
 test('a delivered checkout silences the parts too', () => {
-  const root = build('parts-imported', { 'web-tools': BOTH });
+  const root = build('parts-imported', { other: { '.web-tools.json': '{}' }, 'web-tools': BOTH });
   assert.equal(run(root, '--part', '1'), '', 'the conventions came by import, so nothing is reprinted');
 });
 
@@ -210,5 +204,3 @@ test('the directive fits the preview a truncated hook payload leaves', () => {
   assert.ok(Buffer.byteLength(run(root)) < 500,
     'a directive is one instruction and its reason, not a summary of the conventions');
 });
-
-process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));

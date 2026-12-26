@@ -32,7 +32,8 @@ rendered page, which a source read cannot see. So is any name on a page that
 sets data-at from script, where a miss here may be a name made at run time.
 A `component:<name>` anchor is unchecked for the same reason, once its name is
 one the hub's registry (docs/components.csv) lists; a name no component
-registers is a miss.
+registers is a miss. That file is written on main, so a name it lacks is looked
+for in the registry of the tree as it stands.
 
 Usage:
     look-link.py anchors PAGE              the anchors a page declares, one a line
@@ -84,6 +85,7 @@ import argparse
 import base64
 import csv
 import datetime
+import io
 import json
 import os
 import posixpath
@@ -176,7 +178,7 @@ def read_page(text, page=None):
     }
 
 
-def read_source(page):
+def read_source(page, fresh=False):
     """Read the page and the components its registry says it mounts, transitively.
 
     Component anchors are declarations too. Do not collect every component in
@@ -187,14 +189,37 @@ def read_source(page):
     info = read_page(path.read_text(encoding="utf-8"), path.as_posix())
     resolved = path.resolve()
     root = next((p for p in resolved.parents if (p / "docs/components.csv").is_file()), None)
-    if root is None:
-        return info
-    relative = resolved.relative_to(root).as_posix()
-    registry = root / "docs/components.csv"
-    with registry.open(encoding="utf-8", newline="") as f:
-        rows = list(csv.DictReader(f))
+    if root is not None:
+        info["checkout"] = (root, resolved.relative_to(root).as_posix())
+        read_mounted(info, (root / "docs/components.csv").read_text(encoding="utf-8"))
+        if fresh:
+            read_fresh(info)
+    return info
+
+
+def read_fresh(info):
+    """Read the mounted components again, from the registry of the tree as it
+    stands. docs/components.csv is written on main, so on a branch it lacks what
+    the branch adds. The builder takes about a second, so it runs once per page,
+    for a listing or an anchor the file does not account for. True if it ran."""
+    root = info.get("checkout", (None,))[0]
+    builder = root and root / "node/build/components-index.mjs"
+    if info.get("fresh") or not builder or not builder.is_file():
+        return False
+    info["fresh"] = True
+    try:
+        out = subprocess.run(["node", str(builder), "--print"], cwd=root, capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    read_mounted(info, out.decode("utf-8"))
+    return True
+
+
+def read_mounted(info, registry):
+    root, relative = info["checkout"]
+    rows = list(csv.DictReader(io.StringIO(registry, newline="")))
     if rows and not {"path", "mounted_by", "names"}.issubset(rows[0]):
-        return info
+        return
     info["components"] = {name for row in rows for name in row.get("names", "").split(";") if name}
     reached = {relative}
     pending = True
@@ -213,7 +238,6 @@ def read_source(page):
             part = read_page(candidate.read_text(encoding="utf-8"), source)
             for key in ("names", "prefixes", "ids"):
                 info[key].update(part[key])
-    return info
 
 
 # A component anchor names an Alpine component by the name x-data mounts it
@@ -236,6 +260,11 @@ def component_names():
 
 def resolve(info, at):
     """How an anchor resolves against a page's source, or None for a miss."""
+    how = resolve_in(info, at)
+    return resolve_in(info, at) if how is None and read_fresh(info) else how
+
+
+def resolve_in(info, at):
     if at.startswith(("text:", "css:")):
         return "unchecked"
     if at.startswith("component:"):
@@ -792,9 +821,10 @@ def main(argv=None):
         return save(o)
 
     if o.cmd == "anchors":
-        info = read_source(o.page)
+        info = read_source(o.page, fresh=True)
         if o.json:
-            print(json.dumps({k: sorted(v) if isinstance(v, set) else v for k, v in info.items()}, indent=2))
+            print(json.dumps({k: sorted(v) if isinstance(v, set) else v for k, v in info.items()
+                              if k not in ("checkout", "fresh")}, indent=2))
             return 0
         for n in sorted(info["names"]):
             print(f"{n}\tname")

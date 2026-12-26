@@ -7,139 +7,110 @@
 // trailer, with the PR body kept as a fallback.
 //
 // Two layers, tested separately:
-//   gh-fetch.js  branchSessions() walks each branch's recent commits and returns
+//   gh-fetch.js  branchesDatedSessions() walks each branch's recent commits and returns
 //                name -> session URL, in one GraphQL call for the whole repo.
 //   estate.js    openBranches attaches it to the row, branch trailer first.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot, makeWindow, startAlpine } from './bootstrap.mjs';
+import { loadKit, makeWindow, startAlpine } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 // ── the fetch layer ─────────────────────────────────────────────────────────
-// Loaded against a bare window stub rather than jsdom: gh-fetch.js only needs
-// window.GH to hang its prototype on, and nothing here touches the DOM.
-
-const fetchSrc = readFileSync(path.join(repoRoot, 'lib/gh-fetch.js'), 'utf8');
-
-function loadFetch() {
-  function GH() {}
-  GH.prototype = {};
-  const win = { GH };
-  new Function('window', fetchSrc)(win);
-  return win.GH;
-}
-
-const GH = loadFetch();
 const SESS = (id) => `https://claude.ai/code/session_${id}`;
 
-// A repo whose refs page as GraphQL returns them. `history` is the commit
-// bodies newest-first, each one's first parent the next, which is what
-// branchSessions walks.
-function fakeGH(pages) {
-  const gh = Object.create(GH.prototype);
-  gh.repo = 'acme/widget';
-  let call = 0;
-  gh.graphql = async () => {
-    const page = pages[call++];
-    return { repository: { refs: {
-      pageInfo: { hasNextPage: call < pages.length, endCursor: 'c' + call },
-      nodes: page.map(([name, bodies]) => ({
-        name, target: { history: { nodes: bodies.map((b, i) => ({
-          oid: `${name}-${i}`, messageBody: b, parents: { nodes: [{ oid: `${name}-${i + 1}` }] },
-        })) } },
-      })),
-    } } };
-  };
-  return gh;
-}
+// A repo whose refs page as GraphQL returns them, each page answered to the
+// cursor the one before it gave. `history` is the commit bodies newest-first,
+// each one's first parent the next, which is what branchSessions walks.
+const sessionsOf = async (pages) => (await new (fakeGH({ answers: { 'POST /graphql': ({ body }) => {
+  const at = Number(body.variables.cursor || 0);
+  return { data: { repository: { refs: {
+    pageInfo: { hasNextPage: at + 1 < pages.length, endCursor: String(at + 1) },
+    nodes: pages[at].map(([name, bodies]) => ({
+      name, target: { history: { nodes: bodies.map((b, i) => ({
+        oid: `${name}-${i}`, messageBody: b, parents: { nodes: [{ oid: `${name}-${i + 1}` }] },
+      })) } },
+    })),
+  } } } };
+} } }).GH)({ repo: 'acme/widget' }).branchesDatedSessions()).sessions;
+const { sessionIn } = fakeGH().GH;
 
 test('sessionIn pulls the trailer out of a commit or PR body', () => {
-  assert.equal(GH.sessionIn(`fix the thing\n\nClaude-Session: ${SESS('AAA')}`), SESS('AAA'));
-  assert.equal(GH.sessionIn('no session here'), '');
-  assert.equal(GH.sessionIn(null), '');
+  assert.equal(sessionIn(`fix the thing\n\nClaude-Session: ${SESS('AAA')}`), SESS('AAA'));
+  assert.equal(sessionIn('no session here'), '');
+  assert.equal(sessionIn(null), '');
 });
 
 test('sessionIn keeps the digits of a real session id, not just its leading letters', () => {
-  assert.equal(GH.sessionIn('x\n\nClaude-Session: https://claude.ai/code/session_01Ug8CX8r9RbfAqcsDoboGEg'),
+  assert.equal(sessionIn('x\n\nClaude-Session: https://claude.ai/code/session_01Ug8CX8r9RbfAqcsDoboGEg'),
     'https://claude.ai/code/session_01Ug8CX8r9RbfAqcsDoboGEg');
-  assert.equal(GH.sessionIn(`w\n\nClaude-Session: ${SESS('01AbC9xY')}`), SESS('01AbC9xY'));
+  assert.equal(sessionIn(`w\n\nClaude-Session: ${SESS('01AbC9xY')}`), SESS('01AbC9xY'));
 });
 
 test('a branch trailer with a digit-bearing id resolves whole', async () => {
-  const gh = fakeGH([[['feature', [`work\n\nClaude-Session: ${SESS('01AbC9xY')}`]]]]);
-  assert.deepEqual(await gh.branchSessions(), { feature: SESS('01AbC9xY') });
+  const got = sessionsOf([[['feature', [`work\n\nClaude-Session: ${SESS('01AbC9xY')}`]]]]);
+  assert.deepEqual(await got, { feature: SESS('01AbC9xY') });
 });
 
 test('a branch resolves to the session in its own commit trailer', async () => {
-  const gh = fakeGH([[['feature', [`work\n\nClaude-Session: ${SESS('AAA')}`]]]]);
-  assert.deepEqual(await gh.branchSessions(), { feature: SESS('AAA') });
+  const got = sessionsOf([[['feature', [`work\n\nClaude-Session: ${SESS('AAA')}`]]]]);
+  assert.deepEqual(await got, { feature: SESS('AAA') });
 });
 
 test('a merge-commit tip does not hide the session below it', async () => {
   // The common real shape: GitHub writes the merge commit, so the tip carries no
   // trailer while the commit under it does. Tip-only resolution loses a quarter
   // of branches to exactly this.
-  const gh = fakeGH([[['feature', [
+  const got = sessionsOf([[['feature', [
     'Merge pull request #287 from acme/feature',
     `real work\n\nClaude-Session: ${SESS('BBB')}`,
   ]]]]);
-  assert.deepEqual(await gh.branchSessions(), { feature: SESS('BBB') });
+  assert.deepEqual(await got, { feature: SESS('BBB') });
 });
 
 test('the newest session wins when a branch spans several', async () => {
-  const gh = fakeGH([[['feature', [
+  const got = sessionsOf([[['feature', [
     `later\n\nClaude-Session: ${SESS('NEW')}`,
     `earlier\n\nClaude-Session: ${SESS('OLD')}`,
   ]]]]);
-  assert.deepEqual(await gh.branchSessions(), { feature: SESS('NEW') });
+  assert.deepEqual(await got, { feature: SESS('NEW') });
 });
 
 test('a branch with no trailer anywhere is absent, not empty-stringed', async () => {
-  const gh = fakeGH([[['human-branch', ['hand-written commit', 'another one']]]]);
-  assert.deepEqual(await gh.branchSessions(), {});
+  const got = sessionsOf([[['human-branch', ['hand-written commit', 'another one']]]]);
+  assert.deepEqual(await got, {});
 });
 
 test('pagination covers every page of refs', async () => {
-  const gh = fakeGH([
+  const got = sessionsOf([
     [['a', [`x\n\nClaude-Session: ${SESS('A')}`]]],
     [['b', [`y\n\nClaude-Session: ${SESS('B')}`]]],
   ]);
-  assert.deepEqual(await gh.branchSessions(), { a: SESS('A'), b: SESS('B') });
+  assert.deepEqual(await got, { a: SESS('A'), b: SESS('B') });
 });
 
 test('pulls() still lifts the session from the PR body', async () => {
-  const gh = Object.create(GH.prototype);
-  gh.req = async () => [{ number: 7, title: 'T', head: { ref: 'f' }, draft: true,
-                          body: `summary\n\n${SESS('PR')}` }];
-  const [pr] = await gh.pulls();
+  const { GH } = fakeGH({ answers: { 'pulls': [{ number: 7, title: 'T', head: { ref: 'f' }, draft: true,
+                          body: `summary\n\n${SESS('PR')}` }] } });
+  const [pr] = await new GH({ repo: 'acme/widget' }).pulls();
   assert.equal(pr.session, SESS('PR'));
 });
 
 test('pulls() keeps a digit-bearing session id whole', async () => {
-  const gh = Object.create(GH.prototype);
-  gh.req = async () => [{ number: 7, title: 'T', head: { ref: 'f' }, draft: true,
-                          body: `summary\n\n${SESS('01AbC9xY')}` }];
-  const [pr] = await gh.pulls();
+  const { GH } = fakeGH({ answers: { 'pulls': [{ number: 7, title: 'T', head: { ref: 'f' }, draft: true,
+                          body: `summary\n\n${SESS('01AbC9xY')}` }] } });
+  const [pr] = await new GH({ repo: 'acme/widget' }).pulls();
   assert.equal(pr.session, SESS('01AbC9xY'));
 });
 
 // ── the row layer ───────────────────────────────────────────────────────────
 
-class StubGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async get() { throw new Error('404'); }
-  async ls() { throw new Error('404'); }
-  async req() { return { default_branch: 'main', description: '', private: true, pushed_at: '' }; }
-}
-
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = fakeGH({ answers: { '/user/repos': [] } }).GH;
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth' };
 
@@ -149,9 +120,10 @@ const Alpine = await startAlpine(window, [
   // The shelf reads every surface through the shared envelope model, which
   // gh-boot loads ahead of the components for exactly this reason.
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 
 // One repo's cached activity: a scan row per branch, plus any open PRs.
 const activity = ({ branches = [], openPRs = [] }) => ({
@@ -205,14 +177,13 @@ test('no session anywhere leaves the row falsy, so the icon stays hidden', () =>
 });
 
 // ── the exact path: sessions off the compare the crawl already runs ─────────
-// branchSessions() walks ancestors and can drift into the default branch. The
+// The walk over a branch's ancestors and can drift into the default branch. The
 // crawl's compare returns exactly the commits the branch has and the default
 // does not, so sessions read there are exact. Measured, collecting ALL sessions
 // from an ancestor walk scores 55% precision at depth 8 and 19% at depth 40;
 // off the compare it is 100% by construction.
 
-const scanSrc = readFileSync(path.join(repoRoot, 'lib/kits/branch-status.js'), 'utf8');
-const BS = (() => { const w = {}; new Function('window', scanSrc)(w); return w.BranchStatus; })();
+const BS = loadKit('branch-status').BranchStatus;
 const commit = (msg) => ({ commit: { message: msg } });
 
 test('sessionsIn reads compare order (oldest first) and returns newest first', () => {
@@ -317,11 +288,12 @@ test('past the compare cap the sessions stand but stop claiming completeness', a
 // ── the projection: one reader for every compare-derived field ──────────────
 
 test('compareFields returns both fields and the completeness flag', () => {
+  const dated = (msg, date) => ({ commit: { message: msg, committer: { date } } });
   const r = BS.compareFields({ total_commits: 2, commits: [
-    commit(`a\n\nClaude-Session: ${SESS('S1')}`), commit(`b\n\nClaude-Session: ${SESS('S2')}`)] });
+    dated(`a\n\nClaude-Session: ${SESS('S1')}`, '2026-07-01T00:00:00Z'), dated(`b\n\nClaude-Session: ${SESS('S2')}`, '2026-07-03T00:00:00Z')] });
   assert.deepEqual(r.sessions, [SESS('S2'), SESS('S1')]);
   assert.equal(r.sessionsExact, true);
-  assert.ok(r.firstDate === '' || typeof r.firstDate === 'string');
+  assert.equal(r.firstDate, '2026-07-01T00:00:00Z', 'the oldest commit, the lifespan start');
 });
 
 test('compareFields applies the cap rule per field, not uniformly', () => {

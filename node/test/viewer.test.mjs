@@ -10,10 +10,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { joinViewKits } from './viewer-source.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
     <div id="v" x-data="viewer({ defaultMode: { md: 'preview', json: 'tree', '*': 'raw' } })"></div>
+    <div id="narrowed" x-data="viewer({ modules: { xlsx: { filter: { col: 'Fund', find: '600-6' } } } })"></div>
   </body></html>`,
 });
 
@@ -24,6 +26,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpineComponents/viewer.js',
 ]);
 
+await joinViewKits(window);
 const data = Alpine.$data(window.document.getElementById('v'));
 
 // Set defaultMode + the shown file, then ask the resolver which mode wins.
@@ -294,7 +297,7 @@ test('History hands the kit the stripped Markdown and a git source for the file\
   window.gh = { req: async () => [] };
   window.mdHistory = {
     LIMIT: 20,
-    gitSource: (gh, repo) => ({ gh, repo }),
+    gitSource: (repo) => ({ repo }),
     render: async (host, markdown, opts) => {
       captured.push({ host, markdown, opts });
       return { count: 0, walked: { truncated: captured.length === 1, commits: new Array(opts.limit) } };
@@ -308,7 +311,6 @@ test('History hands the kit the stripped Markdown and a git source for the file\
     assert.equal(captured.length, 1);
     assert.equal(captured[0].markdown, '# Passage history\n\nCurrent wording.\n');
     assert.equal(captured[0].opts.source.repo, 'mehrlander/web-tools', 'the source addresses the file\'s repo');
-    assert.equal(captured[0].opts.source.gh, window.gh, 'through the page\'s client');
     assert.equal(captured[0].opts.path, 'docs/history.md');
     assert.equal(captured[0].opts.ref, 'moving-main');
     assert.equal(captured[0].opts.limit, 20);
@@ -547,6 +549,9 @@ test('a narrowed workbook reference is claimed by the grid', () => {
   assert.ok(!grid.claims(f, { filter: { col: 'Fund' } }), 'half a narrowing is not one');
   assert.ok(!grid.claims({ name: 'a.csv', ext: 'csv', content: '' }, { filter: { col: 'a', find: 'b' } }),
     'a csv is the table mode, not this one');
+  const opens = (v) => v.resolveDefaultMode(f, R.getModes(f)).id;
+  assert.equal(opens(Alpine.$data(window.document.getElementById('narrowed'))), 'xlsx', 'and the viewer opens it there');
+  assert.equal(opens(data), 'sheet');
 });
 
 // Excel's exported VBA modules (.bas, .cls, .frm) open in the Code view and
@@ -558,5 +563,5 @@ test('a VBA module opens in the Code view, marked for Prism as vba', () => {
     assert.ok(code.test(f), `${ext} is offered the Code view`);
     assert.match(code.render(f), /class="language-vba"/, `${ext} renders as language-vba`);
   }
-  assert.match(code.render({ ext: 'ps1', content: 'Write-Host 1' }), /class="language-ps1"/, 'other extensions keep their own name');
+  assert.match(code.render({ ext: 'ps1', content: 'Write-Host 1' }), /class="language-powershell"/, 'and PowerShell by Prism\'s name for it');
 });

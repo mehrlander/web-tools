@@ -1,8 +1,8 @@
-// kits/pdf.js — the pure layers, under node with synthetic fixtures.
+// kits/pdf-tables.js: the pure layers, under node with synthetic fixtures, and how
+// the file joins kits/pdf.js.
 //
-// The kit is split so that everything structural (geom, stream, lattice) takes
-// plain arrays and returns plain arrays, with no pdf.js and no DOM. That is
-// what this file exercises. The pdf.js boundary (`open`) and the pdf-lib
+// Everything structural (geom, stream, lattice) takes plain arrays and returns
+// plain arrays, with no pdf.js and no DOM. That is what this file exercises. The pdf.js boundary (`open`) and the pdf-lib
 // boundary (`doc`) need a real browser and are covered by
 // node/test/pdf-kit-browser.mjs against a generated PDF.
 //
@@ -16,11 +16,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
 
-const KIT = readFileSync(path.join(repoRoot, 'lib', 'kits', 'pdf.js'), 'utf8');
+const [SHOWN, APART] = ['pdf.js', 'pdf-tables.js'].map((f) => readFileSync(path.join(repoRoot, 'lib', 'kits', f), 'utf8'));
 
 const load = () => {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-  window.eval(KIT);
+  window.eval(SHOWN);
+  window.eval(APART);
   return window.pdf;
 };
 
@@ -43,6 +44,29 @@ const item = (str, x1, base, w, opts = {}) => ({
 
 const hline = (y, x1, x2, o = {}) => ({ id: o.id ?? 0, page: o.page ?? 1, y, x1, x2, color: o.color ?? '#000000', width: o.width ?? 1, origin: 'path' });
 const vline = (x, y1, y2, o = {}) => ({ id: o.id ?? 0, page: o.page ?? 1, x, y1, y2, color: o.color ?? '#000000', width: o.width ?? 1, origin: 'path' });
+
+// ---- the two files -------------------------------------------------------
+
+test('kits/pdf.js alone shows and searches; taking a document apart comes with the first open, and a failed load is asked for again', async () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  window.eval(SHOWN);
+  const { pdf } = window, asked = [];
+  for (const k of ['firstLook', 'lookAt', 'flow', 'zoomControl', 'loadPdfjs']) assert.equal(typeof pdf[k], 'function', k);
+  for (const k of ['geom', 'stream', 'lattice', 'view', 'PdfDocument']) assert.equal(pdf[k], undefined, k + ' waits for its file');
+  let fail = true;
+  window.gh = { load: async (p, o) => { asked.push([p, o?.retry]); if (fail) throw new Error('offline'); window.eval(APART); } };
+  await assert.rejects(pdf.open(7), /offline/);
+  fail = false;
+  await assert.rejects(pdf.open(7), /pass a url, a Blob\/File, or bytes/, 'the file\'s own open answers the call that brought it');
+  assert.equal(typeof pdf.stream.rows, 'function');
+  await assert.rejects(pdf.open(7), /pass a url/);
+  assert.deepEqual(asked, [['kits/pdf-tables.js', true], ['kits/pdf-tables.js', true]], 'and it is not loaded again');
+});
+
+test('kits/pdf-tables.js on its own says what it needs', () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  assert.throws(() => window.eval(APART), /load pdf\.js first/);
+});
 
 // ---- geom ----------------------------------------------------------------
 
@@ -122,15 +146,28 @@ test('usable honours a non-white page background', () => {
   assert.equal(pdf.geom.usable(lines, 'h', { background: '#ffffff' }).length, 1);
 });
 
-test('usable filters a white stroke handed over as a typed array', () => {
+test('a white stroke that pdf.js hands over as a typed array keeps its colour and is filtered', async () => {
   // Regression. pdf.js delivers colour operands as a Uint8ClampedArray, and
   // mapping one in place returns another typed array that coerces hex strings
   // back to numbers, so every colour silently became #000 and no white rule was
-  // ever filtered. Caught only against a real PDF; pinned here as the cheap check.
-  const hex = '#' + Array.from(new Uint8ClampedArray([255, 255, 255]))
-    .map(c => c.toString(16).padStart(2, '0')).join('');
-  assert.equal(hex, '#ffffff');
-  assert.equal(pdf.geom.usable([hline(100, 0, 300, { color: hex })], 'h').length, 0);
+  // ever filtered. A stand-in pdf.js draws one such stroke for `open` to read.
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  const page = {
+    getTextContent: async () => ({ items: [], styles: {} }),
+    getOperatorList: async () => ({
+      fnArray: [1, 2, 5],
+      argsArray: [new window.Uint8ClampedArray([255, 255, 255]), [[3, 4], [0, 100, 300, 100]], null],
+    }),
+  };
+  window.pdfjsLib = {
+    GlobalWorkerOptions: { workerSrc: 'present' },
+    OPS: { setStrokeRGBColor: 1, constructPath: 2, moveTo: 3, lineTo: 4, stroke: 5 },
+    getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => page }) }),
+  };
+  window.eval(SHOWN); window.eval(APART);
+  const { paths } = await window.pdf.open(new window.Uint8Array(1));
+  assert.deepEqual(plain(paths.h.map(l => l.color)), ['#ffffff']);
+  assert.equal(pdf.geom.usable(paths.h, 'h').length, 0);
 });
 
 test('overlapArea and centroid agree on a contained box', () => {
@@ -224,6 +261,7 @@ test('columns switches to the right edge for a right-aligned money column', () =
 test('columns can be forced onto a given edge', () => {
   const cols = pdf.stream.columns(TABLE_ITEMS, { edge: 'x2' });
   assert.ok(cols.every(c => c.edge === 'x2'));
+  assert.deepEqual(plain(cols).map(c => Math.round(c.at)), [324, 500]);
 });
 
 test('gutters finds the whitespace between columns', () => {
@@ -243,12 +281,12 @@ test('gutters is defeated by a row that spans the page, where columns is not', (
 });
 
 test('split assigns a value by where it starts, not where its centre lands', () => {
-  // "1,204,556" starts at 460 and runs past the 540 boundary. Centre-based
+  // "1,204,556" starts at 460 and runs past the 500 boundary. Centre-based
   // assignment would file it in the last column; start-based keeps it in its own.
   const rows = pdf.stream.split([
     item('Health Care Authority', 100, 660, 100),
     item('1,204,556', 460, 660, 100),
-  ], [100, 300, 460, 620]);
+  ], [100, 300, 460, 500, 620]);
   assert.equal(rows[0].cells[2], '1,204,556');
   assert.equal(rows[0].cells[3], '');
 });
@@ -315,12 +353,17 @@ test('cells returns nothing for an L of rules with no closing corner', () => {
 });
 
 test('cells rejects a three-cornered rectangle', () => {
-  // Top rule, left rule, bottom rule, but no right vertical. Three junctions
-  // exist; the fourth corner does not, so no cell may be reported.
-  const c = pdf.lattice.cells(pdf.lattice.junctions(
-    [hline(700, 100, 300, { id: 1 }), hline(660, 100, 300, { id: 2 })],
-    [vline(100, 660, 700, { id: 3 })]));
-  assert.equal(c.length, 0);
+  // Top, left and bottom rules, and a right vertical that leaves the top rule
+  // but never reaches the bottom one: three corners exist and the fourth does not.
+  const rules = [hline(700, 100, 300, { id: 1 }), hline(660, 100, 300, { id: 2 })];
+  const sides = [vline(100, 660, 700, { id: 3 }), vline(300, 690, 700, { id: 4 })];
+  const cells = v => {
+    const j = pdf.lattice.junctions(rules, v);
+    return [j.length, pdf.lattice.cells(j).length];
+  };
+  assert.deepEqual(cells(sides), [3, 0]);
+  // A second vertical below makes the fourth corner, unconnected to the one above.
+  assert.deepEqual(cells([...sides, vline(300, 640, 660, { id: 5 })]), [4, 0]);
 });
 
 test('cluster keeps one grid together and separates two tables', () => {
@@ -375,6 +418,11 @@ test('assign places text by majority overlap', () => {
   const again = pdf.lattice.anchorGrid(table);
   const jumbled = pdf.lattice.assign(again, [item('fund', 110, 682, 20), item('name', 140, 690, 20), item('Agency', 105, 690, 30)]);
   assert.equal(plain(pdf.lattice.toMatrix(jumbled))[0][0], 'Agency name fund');
+
+  // Centred 0.3pt right of the rule at 200, inside both padded cells; more of it
+  // lies in the right one.
+  const astride = pdf.lattice.assign(pdf.lattice.anchorGrid(table), [item('astride', 180.3, 685, 40)]);
+  assert.deepEqual(plain(pdf.lattice.toMatrix(astride))[0], ['', 'astride']);
 });
 
 test('assign reports text that belongs to no cell', () => {
@@ -390,14 +438,18 @@ test('assign keeps text that overruns its cell by a rounding error', () => {
   const { h, v } = gridLines();
   const table = pdf.lattice.cluster(pdf.lattice.cells(pdf.lattice.junctions(h, v)))[0];
   const grid = pdf.lattice.anchorGrid(table);
-  // Starts 0.3pt left of the 100 boundary: real coordinate bleed, not a
-  // different cell.
-  const placed = pdf.lattice.assign(grid, [item('DRS', 99.7, 665, 20)], { pad: 0.5 });
+  // One starts 0.3pt left of the 100 boundary, one ends 0.2pt short of it: real
+  // coordinate bleed, not a different cell. Only the pad reaches the second.
+  const placed = pdf.lattice.assign(grid, [item('DRS', 99.7, 665, 20), item('1', 95.8, 685, 4)], { pad: 0.5 });
   assert.equal(placed.unplaced.length, 0);
 });
 
 test('grids runs the whole pipeline through dotted rules and white strokes', () => {
-  const { h, v } = gridLines();
+  const { h: [top, , bottom], v } = gridLines();
+  // The middle rule is drawn as 6pt dashes with 2pt gaps, and has to be joined
+  // before it can divide the rows.
+  const dashed = Array.from({ length: 26 }, (_, i) => hline(680, 100 + i * 8, 106 + i * 8, { id: 300 + i }));
+  const h = [top, ...dashed, bottom];
   const noise = [
     ...Array.from({ length: 30 }, (_, i) => hline(670, 100 + i * 2, 101 + i * 2, { id: 100 + i })),
     hline(690, 100, 300, { color: '#ffffff', id: 200 }),
@@ -721,13 +773,14 @@ test('unbox recovers PDF coordinates from a dragged screen rectangle', () => {
   assert.deepEqual(plain(back), plain(pdf.geom.box(100, 640, 300, 700)));
 });
 
-test('unbox is exact under a translated viewport, where naive scaling is not', () => {
+test('point, unpoint and unbox are exact under a translated viewport', () => {
   const shifted = { width: 1224, height: 1584, transform: [2, 0, 0, -2, 40, 1584] };
   const v = pdf.view(shifted);
   const p = v.point(100, 700);
   assert.equal(p.x, 240);                 // 100*2 + 40
   assert.equal(v.unpoint(p.x, p.y).x, 100);
-  assert.notEqual(p.x / 2, 100);          // the shortcut that used to be taken
+  const box = pdf.geom.box(100, 640, 300, 700);
+  assert.deepEqual(plain(v.unbox(v.box(box))), plain(box));  // dividing by the scale gives x 120
 });
 
 test('view rejects a degenerate transform instead of returning nonsense', () => {
@@ -814,7 +867,7 @@ test('stream and lattice agree on a fully ruled table', () => {
 test('lookAt.destroy clears cached text and destroys the backing pdf.js document', async () => {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
   window.HTMLCanvasElement.prototype.getContext = () => ({ font: '', measureText: (s) => ({ width: s.length * 6 }) });
-  window.eval(KIT);
+  window.eval(SHOWN);
   let textReads = 0, destroyed = 0;
   const fakeDoc = {
     numPages: 1,
@@ -838,4 +891,94 @@ test('lookAt.destroy clears cached text and destroys the backing pdf.js document
   assert.equal(destroyed, 1);
   await look.items(1);
   assert.equal(textReads, 2, 'textCache is cleared by destroy()');
+});
+
+// ---- open, over a stand-in pdf.js ------------------------------------------
+
+const NAMES = ['save', 'restore', 'transform', 'setLineWidth', 'setStrokeRGBColor', 'setFillRGBColor', 'constructPath',
+  'moveTo', 'lineTo', 'rectangle', 'closePath', 'stroke', 'fill', 'endPath', 'clip', 'paintFormXObjectBegin', 'paintFormXObjectEnd'];
+const OPS = Object.fromEntries(NAMES.map((n, i) => [n, i + 1]));
+// A page is its operators, [name, args] each, and its words, [text, x, y].
+const opened = async (...pages) => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  window.HTMLCanvasElement.prototype.getContext = () => ({ font: '', measureText: (s) => ({ width: s.length * 6 }) });
+  window.pdfjsLib = { GlobalWorkerOptions: { workerSrc: 'present' }, OPS,
+    getDocument: () => ({ promise: Promise.resolve({ numPages: pages.length, getPage: async (n) => ({
+      getTextContent: async () => ({ styles: {}, items: (pages[n - 1].words || []).map(([str, x, y]) => ({ str, transform: [10, 0, 0, 10, x, y], width: str.length * 6, height: 8 })) }),
+      getOperatorList: async () => ({ fnArray: (pages[n - 1].ops || []).map(([op]) => OPS[op]), argsArray: (pages[n - 1].ops || []).map(([, args]) => args) }),
+    }) }) }) };
+  window.eval(SHOWN); window.eval(APART);
+  return window.pdf.open(new window.Uint8Array(1));
+};
+const line = (x1, y1, x2, y2) => ['constructPath', [[OPS.moveTo, OPS.lineTo], [x1, y1, x2, y2]]];
+const rect = (x, y, w, h) => ['constructPath', [[OPS.rectangle], [x, y, w, h]]];
+const boxed = (x, y, w, h) => [['constructPath', [[OPS.rectangle], [x, y, w, h]]], ['stroke']];
+
+test('a page of a long document reads as it would alone', async () => {
+  // The same rules on both pages, words a point further right on the second,
+  // and baselines that sit between the first page's.
+  const words = (d) => Array.from({ length: 30 }, (_, i) => ['w' + i, 100 + d + (i % 10) * 1.2 * (i + 1), 700 - i * 12 - d]);
+  const pages = [0, 1].map(d => ({ ops: [...boxed(60 + d * 40, 60, 100, 100), ['constructPath', [[OPS.moveTo, OPS.lineTo], [60, 40, 500, 40]]], ['stroke']], words: words(d) }));
+  const all = await opened(...pages);
+  for (const [i, page] of pages.entries()) {
+    const alone = await opened(page);
+    const at = (d, n) => plain({ h: d.linesOn(n).h.map(l => [l.y, l.x1, l.x2]), v: d.linesOn(n).v.map(l => [l.x, l.y1, l.y2]),
+      words: d.page(n).map(w => [w.str, w.x1, w.base]), rows: d.rows(n).map(r => r.str), grids: d.grids(n).map(g => g.cells.map(c => [c.x1, c.y1, c.x2, c.y2])) });
+    assert.deepEqual(at(all, i + 1), at(alone, 1), `page ${i + 1}`);
+    assert.equal(all.page(i + 1)[0].x1, 100 + i, 'a word sits where the file puts it');
+  }
+  assert.deepEqual(plain(all.rows().map(r => r.str)), plain([...all.rows(1), ...all.rows(2)].map(r => r.str)));
+  assert.equal(all.grids().length, all.grids(1).length + all.grids(2).length);
+});
+
+test('recurring does not chain body lines into the furniture', () => {
+  const items = [];
+  for (let p = 1; p <= 6; p++) {
+    items.push(item('Header', 72, 760, 40, { page: p }));
+    for (let i = 0; i < 50; i++) items.push(item(`p${p} line ${i}`, 72, 700 - i * 12 - p * 2, 60, { page: p }));
+  }
+  const head = pdf.stream.recurring(items).find(r => r.samples.includes('Header'));
+  assert.deepEqual([head.count, head.y2 - head.y1], [6, 8]);
+  assert.ok(pdf.stream.recurring(items).every(r => r.items.length <= 6), 'no group swallows the page');
+});
+
+test('restore takes back every transform since the save, and the colours with them', async () => {
+  const d = await opened({ ops: [
+    ['save'], ['transform', [1, 0, 0, 1, 0, 500]], ['transform', [1, 0, 0, 1, 0, 100]], ['setStrokeRGBColor', [255, 255, 255]], ['restore'],
+    line(0, 10, 100, 10), ['stroke'],
+    ['paintFormXObjectBegin', [[1, 0, 0, 1, 0, 50]]], line(0, 10, 100, 10), ['stroke'], ['paintFormXObjectEnd'],
+    line(0, 30, 100, 30), ['stroke'],
+  ] });
+  assert.deepEqual(plain(d.paths.h.map(l => [l.y, l.color])), [[10, '#000000'], [60, '#000000'], [30, '#000000']]);
+});
+
+test('a path is a rule only when it is painted, in the colour that paints it', async () => {
+  const d = await opened({ ops: [
+    rect(0, 0, 100, 100), ['clip'], ['endPath'],
+    ['setFillRGBColor', [255, 255, 255]], rect(0, 200, 100, 0.5), ['fill'],
+    ['constructPath', [[OPS.moveTo, OPS.lineTo, OPS.lineTo, OPS.lineTo, OPS.closePath], [10, 300, 110, 300, 110, 400, 10, 400]]], ['stroke'],
+  ] });
+  assert.deepEqual(plain(d.paths.h.map(l => [l.y, l.color])), [[200.25, '#ffffff'], [300, '#000000'], [400, '#000000']]);
+  assert.deepEqual(plain(d.paths.v.map(l => l.x)), [10, 110], 'the closing side is drawn');
+});
+
+test('a rule just under a line underlines the words above it, and one through a line strikes them out', async () => {
+  const d = await opened({ words: [['under', 100, 700], ['plain', 200, 700], ['struck', 100, 650], ['far', 100, 600]],
+    ops: [line(100, 698, 130, 698), ['stroke'], line(100, 653, 136, 653), ['stroke'], line(100, 590, 130, 590), ['stroke']] });
+  assert.deepEqual(plain(d.page(1).map(w => [w.str, w.underline, w.strikethrough, w.decoration.length])), [['under', true, false, 5], ['plain', false, false, 0], ['struck', false, true, 6], ['far', false, false, 0]]);
+  assert.deepEqual(plain(d.linesOn(1).h.map(l => [l.y, l.role ?? null])), [[698, 'underline'], [653, 'strikethrough'], [590, null]]);
+});
+
+test('a library that did not load is named, and asked for again', async () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><head></head><body></body></html>' });
+  window.eval(SHOWN); window.eval(APART);
+  const added = [];
+  window.document.head.appendChild = (el) => { added.push(el); return el; };
+  for (let k = 1; k <= 2; k++) {
+    const load = window.pdf.loadPdfjs();
+    await Promise.resolve();
+    added.at(-1).onerror(new window.Event('error'));
+    await assert.rejects(load, /pdf\.min\.js did not load/);
+    assert.equal(added.length, k);
+  }
 });

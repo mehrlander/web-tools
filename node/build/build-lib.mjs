@@ -57,7 +57,7 @@ for (const rel of allJs) cache['lib/' + rel] = sourceText(path.join(libDir, rel)
 // alpine:init, which runs every component's registration handler).
 //
 // kits/url-params.js and kits/repo-address.js go FIRST, ahead of the
-// components. They are the kits a component reads at init: stage.js delegates
+// components. They are the kits a component reads at init: kits/stage-link.js delegates
 // the fragment-first param read to one and the owner/repo[@ref]:path grammar to
 // the other, and a page's own gh.load chain runs AFTER this import, so a
 // component that read a stage link during init would find them undefined.
@@ -67,7 +67,7 @@ const components = allJs.filter(p => p.startsWith('alpineComponents/'));
 // registers is asked for (registrations.mjs, lib/build.js `defer`), and the
 // Map's and the floor panel's parts are left to their host, which loads each on
 // first show.
-const booted = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js'];
+const booted = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/programs.js', 'kits/stage-link.js', 'kits/stage-intake.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js'];
 const bootKits = manifest(cache['lib/gh-boot.js']);
 const reads = new Map([...bootKits, ...booted].map(rel => [rel, registers(cache['lib/' + rel])]));
 const extraBoot = booted.filter(p => !reads.get(p).part);

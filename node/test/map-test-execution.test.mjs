@@ -4,13 +4,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, repoRoot, until, STATE_FILES } from './bootstrap.mjs';
 import { MAP_FILES, mapScope } from './map-source.mjs';
 
-const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
+const { window, problems } = makeWindow();
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', ...STATE_FILES, 'lib/kits/work-declarations.js', ...MAP_FILES]);
 window.jsyaml = yaml;
 window.__app = Alpine.reactive({ mapTab: 'tests', _authState: 'public', hasToken(){ return this._authState === 'auth'; } });
 window.history.replaceState({}, '', '?view=map&tab=tests&use=codex/tests-preview');
@@ -52,14 +50,11 @@ window.GH = class {
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES])
-  new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
-Alpine.start();
-const el = window.document.getElementById('map'), data = await mapScope(el, Alpine, tick);
+const { el } = await mount(window, 'map()');
+const data = await mapScope(el, Alpine, tick);
 async function settled(){
   await tick(2);
-  for (let i = 0; data.testExecutionLoading && i < 30; i++) await tick();
-  assert.equal(data.testExecutionLoading, false);
+  await until(() => !data.testExecutionLoading, 'the workflow reads to settle');
   await tick();
 }
 await settled();
@@ -189,7 +184,7 @@ test('sign-out clears private rows on another tab and invalidates an older respo
   heldWorkflow = new Promise(resolve => { release = resolve; });
   const old = data.loadTestExecution(true);
   await tick(2);
-  data.setTab('harness');
+  data.setTab('aims');
   window.TOKEN = ''; window.__app._authState = 'public';
   await tick(3);
   assert.equal(data.testExecutionGroups.length, 0);
@@ -202,6 +197,7 @@ test('sign-out clears private rows on another tab and invalidates an older respo
 
 test('committed Web Tools execution declarations resolve to real workflow commands', () => {
   const manifest = JSON.parse(readFileSync(path.join(repoRoot, '.web-tools.json'), 'utf8'));
+  assert.ok(manifest.checking.execution.length);
   for (const d of manifest.checking.execution) {
     const row = data.executionRow(d, yaml.load(readFileSync(path.join(repoRoot, d.workflow), 'utf8')));
     assert.ok(row.command.length);

@@ -20,16 +20,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
+import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
+import { makeShell } from './shell.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const read = (...p) => readFileSync(path.join(repoRoot, ...p), 'utf8');
-const shellSrc = read('app', 'index.html');
-const runnerSrc = read('node', 'sessions-crawl.mjs');
-const workflowSrc = read('.github', 'workflows', 'activity-cache.yml');
 
 // gh-api.js's codec, which the app and the runner both have booted: the reply
 // prints are base64'd through it.
@@ -42,40 +41,43 @@ const { RepoSessionsCache: S, SessionIndex: X, CrawlRuns, SessionsCrawl: C } = w
 
 // ── One crawler, one budget ────────────────────────────────────────────────
 
-test('the shell delegates to the kit instead of holding its own copy', () => {
-  assert.match(shellSrc, /await gh\.load\('kits\/sessions-crawl\.js'\)/);
-  assert.match(shellSrc, /const listing = await C\.listRecords\(reg, S\);/);
-  assert.match(shellSrc, /return await C\.fold\(\{/);
-  assert.match(shellSrc, /window\.SessionsCrawl\.readTitles\(/);
-  // Lines from inside the moved body. Present in the shell means the lift was
-  // undone or duplicated back in.
-  assert.doesNotMatch(shellSrc, /const take = stale\.slice\(0, this\.SESSIONS_MAX_FETCH\)/);
-  assert.doesNotMatch(shellSrc, /'Update sessions cache \(state\/sessions\.json\)'/);
+// The shell's crawl over a stand-in kit: what listRecords and fold were given.
+async function shellCrawl() {
+  const { shell, win: page } = makeShell(), listing = [{ path: 'sessions/a.json', sha: 's1' }];
+  let listed, fold;
+  page.RepoSessionsCache = S;
+  page.GH = fakeGH().GH;
+  page.SessionsCrawl = { listRecords: async (reg, kit) => { listed = [reg.repo, kit === S]; return listing; },
+    fold: async (o) => { fold = o; return { committed: true }; }, readTitles: async (gh) => gh.repo };
+  return { shell, listing, answer: await shell._crawlSessions(true), listed, fold };
+}
+
+test('the shell hands its crawl to the kit instead of holding its own copy', async () => {
+  const { shell, listing, answer, listed, fold } = await shellCrawl();
+  assert.deepEqual([answer, listed], [{ committed: true }, [shell.REGISTRY_REPO, true]]);
+  assert.equal(fold.listing, listing);
+  assert.equal(await fold.readTitles(), S.TITLES_REPO);
 });
 
-test('the runner calls the kit, and the hourly Action runs the runner', () => {
-  assert.match(runnerSrc, /C\.listRecords\(reg, S\)/);
-  assert.match(runnerSrc, /await C\.fold\(\{/);
-  assert.match(runnerSrc, /via: gitArg \? 'daemon' : 'ci'/);
-  assert.match(workflowSrc, /npm run sessions-refresh/);
+test('the hourly Action runs the runner', () => {
+  const workflow = read('.github', 'workflows', 'activity-cache.yml');
+  assert.match(workflow, /npm run sessions-refresh/);
   // The hourly pass is a dispatch from the scheduled-tasks workflow (scheduled-tasks.yml).
-  assert.match(workflowSrc, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(workflow, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(JSON.parse(read('package.json')).scripts['sessions-refresh'], /node\/sessions-crawl\.mjs/);
 });
 
 // Its own copy of the reader left a 2 s timer running after every --git pass.
 test('the runner reads git through the shared batch reader', () => {
-  const runner = readFileSync(path.join(repoRoot, 'node', 'sessions-crawl.mjs'), 'utf8');
+  const runner = read('node', 'sessions-crawl.mjs');
   assert.match(runner, /import \{[^}]*createGitBatch[^}]*\} from '\.\/git-gh\.mjs'/);
   assert.doesNotMatch(runner, /function createGitBatch/);
 });
 
-test('the kit budget matches the constants the shell passes', () => {
-  const constant = (name) => {
-    const m = shellSrc.match(new RegExp(`^  ${name}: (\\d+),`, 'm'));
-    assert.ok(m, `${name} is declared in the shell`);
-    return +m[1];
-  };
-  assert.deepEqual(C.BUDGET, { maxFetch: constant('SESSIONS_MAX_FETCH'), pool: constant('SESSIONS_FETCH_POOL') });
+test('neither caller passes a budget of its own', async () => {
+  const { fold } = await shellCrawl();
+  assert.deepEqual([fold.maxFetch, fold.pool], [undefined, undefined]);
+  assert.doesNotMatch(read('node', 'sessions-crawl.mjs'), /\b(?:maxFetch|pool):/);
 });
 
 // ── An in-memory registry ──────────────────────────────────────────────────
@@ -98,7 +100,7 @@ const recordPath = (r) => `sessions/${r.day.slice(0, 4)}/${r.day.slice(5, 7)}/${
 
 function store(records) {
   const blobs = new Map(), tree = [];
-  const unavailable = new Set();
+  const unavailable = new Set(), refused = new Set();
   let shaN = 0;
   const put = (r) => {
     const sha = 'b' + (++shaN);
@@ -121,31 +123,34 @@ function store(records) {
     decode: (b64) => Buffer.from(b64, 'base64').toString('utf8'),
   };
   let w = 0;
+  // `make` gives the new document from the one stored, or null for none to save.
+  const save = (p, make) => {
+    const doc = make(files[p]?.doc || null);
+    if (doc == null) return { sha: files[p]?.sha || '', saved: false };
+    writes.push(p);
+    if (refused.has(p)) throw Object.assign(new Error('503'), { status: 503 });
+    // A shard is saved as its compact text; a later read parses it.
+    files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)), sha: 'w' + (++w) };
+    return { sha: files[p].sha, saved: true };
+  };
   const pass = async (opts = {}) => {
     reads.length = 0; writes.length = 0;
-    const order = [];
     const listing = await C.listRecords(reg, S);
     const r = await C.fold({
       reg, S, listing,
       readFold: async (p) => files[p] || null,
-      saveFold: async (p, doc, message) => {
-        order.push('save'); writes.push(p);
-        // A shard is saved as its compact text; a later read parses it.
-        files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)), sha: 'w' + (++w) };
-        return { content: { sha: files[p].sha } };
-      },
+      saveFold: async (p, make) => save(p, make),
       readTitles: async () => null, loadIndex: async () => X, runs: CrawlRuns, warn: () => {},
-      onBuilt: (b) => order.push('built:' + b.complete),
       ...opts,
     });
-    return { ...r, reads: reads.length, writes: [...writes], order };
+    return { ...r, reads: reads.length, writes: [...writes], order: writes.map((p) => 'save ' + p) };
   };
   const reindex = async () => C.reindex({
     reg, listing: await C.listRecords(reg, S), loadIndex: async () => X, warn: () => {},
     readFold: async (p) => files[p] || null,
-    saveFold: async (p, doc) => { files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)), sha: 'w' + (++w) }; return {}; },
+    saveFold: async (p, make) => save(p, make),
   });
-  return { put, pass, reindex, files, tree, unavailable };
+  return { put, pass, reindex, files, tree, unavailable, refused, reg };
 }
 
 // ── The fold ───────────────────────────────────────────────────────────────
@@ -263,13 +268,66 @@ test('a pass over an unmoved store reads nothing and writes nothing', async () =
   assert.equal(r.sha, s.files[S.CACHE_PATH].sha, 'and the sha is main\'s copy, which it matches');
 });
 
-test('a capped pass says it was not complete, before anything is written', async () => {
+test('a capped pass says it was not complete', async () => {
   const s = store(Array.from({ length: 30 }, (_, i) => record(i)));
   const r = await s.pass({ maxFetch: 10 });
   assert.equal(r.reads, 10);
   assert.equal(r.deferred, 20);
   assert.equal(r.complete, false);
-  assert.equal(r.order[0], 'built:false', 'onBuilt comes first, so a failed save cannot skip it');
+});
+
+test('a month whose shard was not saved is read again, and the pass does not call itself complete', async () => {
+  const talk = (n) => record(n, { schema: 4, prompts: [{ at: record(n).started, text: 'marmalade ' + n }] });
+  const s = store([talk(1), talk(2)]), shard = X.shardPath('2026-07');
+  const failed = [], searched = () => Object.keys(X.readShard(s.files[shard]?.doc || null)).length;
+  s.refused.add(shard);
+  const one = await s.pass({ onFailure: ({ phase }) => failed.push(phase) });
+  assert.deepEqual(failed, ['search']);
+  assert.equal(one.complete, false);
+  assert.equal(one.committed, true, 'the cache still holds its rows');
+  s.refused.clear();
+  const two = await s.pass();
+  assert.equal(two.reads, 2, 'read again, though no record moved');
+  assert.equal(searched(), 2);
+  assert.equal(two.complete, true);
+  assert.equal((await s.pass()).reads, 0, 'and then at rest');
+});
+
+test('titles seen in a record are read again when they could not be saved', async () => {
+  const s = store([record(1), record(2, { calls: [{ name: 'mcp__claude-code-remote__get_session', ok: true, at: record(2).ended,
+    body: JSON.stringify({ id: 'session_01T' + hex8(1), title: 'Pick the marmalade' }) }] })]);
+  s.refused.add(S.SEEN_PATH);
+  assert.equal((await s.pass()).complete, false);
+  s.refused.clear();
+  assert.equal((await s.pass()).reads, 1, 'the one that names a title');
+  assert.match(JSON.stringify(s.files[S.SEEN_PATH].doc), /Pick the marmalade/);
+});
+
+test('a record that cannot be read is reported with its path', async () => {
+  const s = store([record(1), record(2)]), failed = [];
+  s.unavailable.add('b2');
+  await s.pass({ onFailure: ({ phase, path }) => failed.push([phase, path]) });
+  assert.deepEqual(failed, [['records', recordPath(record(2))]]);
+});
+
+test('a file list GitHub cut short is read folder by folder, never taken as the whole', async () => {
+  const s = store([record(1), record(800)]);
+  const whole = s.tree.map((e) => ({ ...e }));
+  const dir = (path, sha) => ({ path, sha, type: 'tree' });
+  const cut = (at) => at === 'main' || at === 'sess';
+  const reg = { req: async (p) => {
+    const at = p.slice('git/trees/'.length).replace('?recursive=1', ''), all = p.endsWith('?recursive=1');
+    if (all && cut(at)) return { truncated: true, tree: whole.slice(0, 1) };
+    if (at === 'main') return { tree: [dir('inquiries', 'inq'), dir('sessions', 'sess'), dir('state', 'st')] };
+    if (at === 'sess') return { tree: [dir('2026', 'y')] };
+    if (at === 'y') return { tree: whole.map((e) => ({ ...e, path: e.path.slice('sessions/2026/'.length) })) };
+    if (at === 'st') return { tree: [{ path: 'files.json', type: 'blob', sha: 'f', size: 9 }] };
+    throw new Error('not asked for: ' + p);
+  } };
+  const listing = await C.listRecords(reg, S);
+  assert.deepEqual(listing.map((e) => e.path).sort(), whole.map((e) => e.path).sort());
+  assert.equal(listing.stateSizes.get('state/files.json'), 9);
+  await assert.rejects(C.listRecords({ req: async () => ({ truncated: true, tree: [] }) }, S), /cut the list of files short/);
 });
 
 test('a bounded caller checkpoints source-only progress and reaches a later semantic change', async () => {
@@ -458,7 +516,7 @@ test('reindex merges two records that share a short id instead of keeping the la
                 decode: (c) => Buffer.from(c, 'base64').toString('utf8') };
   const ri = await C.reindex({ reg, listing, loadIndex: async () => X, warn: () => {},
     readFold: async (p) => files[p] || null,
-    saveFold: async (p, doc) => { files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)) }; return {}; } });
+    saveFold: async (p, make) => { const doc = make(files[p]?.doc || null); if (doc != null) files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)) }; return {}; } });
   assert.deepEqual(ri.months, ['2026-07']);
   const shard = files['state/sessions-index/2026-07.json'].doc;
   assert.deepEqual([...X.search([shard], 'amber')], ['00000000']);
@@ -557,160 +615,105 @@ test('the chats lane counts each month once and rereads only a month whose layer
   assert.equal(reads.length, 0, 'unmoved months are not reread');
 });
 
-test('the runner supports --git and --out for local git reads and disk writes', () => {
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'sc-git-test-'));
-  const repo = path.join(tmp, 'repo');
-  const out1 = path.join(tmp, 'out1');
-  const out2 = path.join(tmp, 'out2');
-  const out3 = path.join(tmp, 'out3');
-  const git = (...args) => execFileSync('git', ['-c', 'core.protectNTFS=false', ...args], { cwd: repo, encoding: 'utf8' });
-  try {
-    mkdirSync(repo);
-    git('init', '-b', 'main');
-    git('config', 'user.email', 'test@example.com');
-    git('config', 'user.name', 'Tester');
-    mkdirSync(path.join(repo, 'sessions', '2026', '07'), { recursive: true });
-    for (const n of [0, 1, 2])
-      writeFileSync(path.join(repo, recordPath(record(n))), JSON.stringify(record(n)));
-    git('add', '.');
-    git('commit', '-m', 'add record');
-    git('update-ref', 'refs/remotes/origin/main', 'refs/heads/main');
+// A registry of these records on origin/main, and the runner over it, as the
+// Lenovo daemon runs it. `publish` commits what a pass wrote, by its report.
+function registry(records) {
+  const { dir, git, commit } = scratchRepo({ files: Object.fromEntries(records.map((r) => [recordPath(r), r])) });
+  const land = () => git('update-ref', 'refs/remotes/origin/main', 'refs/heads/main');
+  land();
+  const top = scratch('sc-out-'), report = path.join(top, 'result.json');
+  return { dir, report, out: (name) => path.join(top, name),
+    crawl(...args) { return execFileSync(process.execPath, [RUNNER, '--git', this.dir, ...args], { env: NO_TOKEN, encoding: 'utf8', stdio: 'pipe' }); },
+    publish(out) {
+      for (const p of json(report).written) cpSync(path.join(out, p), path.join(dir, p), { recursive: true });
+      commit('Update sessions cache');
+      land();
+    } };
+}
+const RUNNER = path.join(repoRoot, 'node', 'sessions-crawl.mjs');
+const NO_TOKEN = { ...GIT_ENV, GH_TOKEN: '', GH_WRITE_TOKEN: '', GITHUB_TOKEN: '' };
+const json = (...p) => JSON.parse(readFileSync(path.join(...p), 'utf8'));
 
-    const env = { ...process.env, GH_TOKEN: '', GH_WRITE_TOKEN: '', GITHUB_TOKEN: '' };
-    const runner = path.join(repoRoot, 'node', 'sessions-crawl.mjs');
-    const reportPath = path.join(tmp, 'result.json');
-    // --reindex rebuilds the shards and the reach summary and nothing else.
-    const out4 = path.join(tmp, 'out4');
-    const res4 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out4, '--reindex'], { env, encoding: 'utf8' });
-    assert.match(res4, /3 records reindexed into 1 months/);
-    assert.ok(!existsSync(path.join(out4, 'state', 'sessions.json')), 'a reindex leaves the cache alone');
-    const reach = JSON.parse(readFileSync(path.join(out4, 'state', 'search-reach.json'), 'utf8'));
-    assert.equal(reach.lanes.sessions.months['2026-07'].sessions, 3);
-    const shardText = readFileSync(path.join(out4, 'state', 'sessions-index', '2026-07.json'), 'utf8');
-    assert.ok(!shardText.includes('\n'), 'a shard is written compact');
-    assert.equal(reach.lanes.sessions.months['2026-07'].bytes, shardText.length);
+test('the runner supports --git and --out for local git reads and disk writes', async () => {
+  const g = registry([0, 1, 2].map((n) => record(n))), [out1, out2, out3, out4] = [1, 2, 3, 4].map((n) => g.out('out' + n));
+  // --reindex rebuilds the shards and the reach summary and nothing else.
+  const res4 = g.crawl('--out', out4, '--reindex');
+  assert.match(res4, /3 records reindexed into 1 months/);
+  assert.ok(!existsSync(path.join(out4, 'state', 'sessions.json')), 'a reindex leaves the cache alone');
+  const reach = json(out4, 'state/search-reach.json');
+  assert.equal(reach.lanes.sessions.months['2026-07'].sessions, 3);
+  const shardText = readFileSync(path.join(out4, 'state', 'sessions-index', '2026-07.json'), 'utf8');
+  assert.ok(!shardText.includes('\n'), 'a shard is written compact');
+  assert.equal(reach.lanes.sessions.months['2026-07'].bytes, shardText.length);
 
-    // A derived write can fail after the main cache was built. The shared
-    // browser fold catches that failure, but a publisher needs a failed run
-    // without a completion report, followed by a normal retry.
-    const blockedOutput = path.join(out1, 'state', 'session-menu.json');
-    mkdirSync(blockedOutput, { recursive: true });
-    writeFileSync(reportPath, JSON.stringify({ complete: true }));
-    assert.throws(() => execFileSync(process.execPath, [runner, '--git', repo, '--out', out1,
-      '--result', reportPath, '--max-fetch', '3'], { env, stdio: 'pipe' }), /Session cache outputs failed: menu/);
-    assert.ok(!existsSync(reportPath), 'a failed derived write cannot certify completion');
-    rmSync(blockedOutput, { recursive: true });
-    const res1 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out1, '--result', reportPath, '--max-fetch', '2'], { env, encoding: 'utf8' });
-    assert.match(res1, /Wrote: state\/sessions\.json/);
-    assert.ok(existsSync(path.join(out1, 'state', 'sessions.json')));
-    assert.ok(existsSync(path.join(out1, 'state', 'session-menu.json')));
-    assert.ok(existsSync(path.join(out1, 'state', 'reply-prints.json')));
-    const cacheDoc = JSON.parse(readFileSync(path.join(out1, 'state', 'sessions.json'), 'utf8'));
-    assert.equal(cacheDoc.rows.length, 2);
-    assert.equal(cacheDoc.rows[0].id, '00000002');
-    const firstReport = JSON.parse(readFileSync(reportPath, 'utf8'));
-    assert.deepEqual(firstReport, { schema: 'sessions-crawl-result/1', complete: false,
-      total: 3, requested: 2, read: 2, deferred: 1, checkpointed: false,
-      written: ['state/reply-prints.json', 'state/search-reach.json', 'state/session-menu.json', 'state/sessions-index/2026-07.json', 'state/sessions.json'] });
-    assert.ok(!existsSync(path.join(out1, 'result.json')), 'the result is outside the publishable output');
+  // A derived write can fail after the main cache was built. The shared
+  // browser fold catches that failure, but a publisher needs a failed run
+  // without a completion report, followed by a normal retry.
+  const blockedOutput = path.join(out1, 'state', 'session-menu.json');
+  mkdirSync(blockedOutput, { recursive: true });
+  writeFileSync(g.report, JSON.stringify({ complete: true }));
+  assert.throws(() => g.crawl('--out', out1, '--result', g.report, '--max-fetch', '3'), /Session cache outputs failed: menu/);
+  assert.ok(!existsSync(g.report), 'a failed derived write cannot certify completion');
+  rmSync(blockedOutput, { recursive: true });
+  const res1 = g.crawl('--out', out1, '--result', g.report, '--max-fetch', '2');
+  assert.match(res1, /Wrote: .*state\/sessions\.json/);
+  assert.ok(existsSync(path.join(out1, 'state', 'sessions.json')));
+  assert.ok(existsSync(path.join(out1, 'state', 'session-menu.json')));
+  assert.ok(existsSync(path.join(out1, 'state', 'reply-prints.json')));
+  const cacheDoc = json(out1, 'state/sessions.json');
+  assert.equal(cacheDoc.rows.length, 2);
+  assert.equal(cacheDoc.rows[0].id, '00000002');
+  const firstReport = json(g.report);
+  assert.deepEqual(firstReport, { schema: 'sessions-crawl-result/1', complete: false,
+    total: 3, requested: 2, read: 2, deferred: 1, checkpointed: false,
+    written: ['state/reply-prints.json', 'state/search-reach.json', 'state/session-menu.json', 'state/sessions-index/2026-07.json', 'state/sessions.json'] });
+  assert.ok(!existsSync(path.join(out1, 'result.json')), 'the result is outside the publishable output');
 
-    // Simulate committing the generated state back into the repo at origin/main
-    const publish = (out, report) => {
-      for (const p of report.written) {
-        mkdirSync(path.dirname(path.join(repo, p)), { recursive: true });
-        writeFileSync(path.join(repo, p), readFileSync(path.join(out, p)));
-      }
-      git('add', '.');
-      git('commit', '-m', 'Update sessions cache');
-      git('update-ref', 'refs/remotes/origin/main', 'refs/heads/main');
-    };
-    publish(out1, firstReport);
+  g.publish(out1);
 
-    // The second bounded pass reaches the deferred record. A later no-op
-    // reports complete without pretending the first bounded pass was one.
-    execFileSync(process.execPath, [runner, '--git', repo, '--out', out2, '--result', reportPath, '--max-fetch=2'], { env, encoding: 'utf8' });
-    const secondReport = JSON.parse(readFileSync(reportPath, 'utf8'));
-    assert.equal(secondReport.complete, true);
-    assert.equal(secondReport.total, 3);
-    assert.equal(secondReport.requested, 1);
-    assert.equal(secondReport.read, 1);
-    assert.equal(JSON.parse(readFileSync(path.join(out2, 'state', 'sessions.json'))).rows.length, 3);
-    publish(out2, secondReport);
-    const res3 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out3, '--result', reportPath, '--max-fetch', '2'], { env, encoding: 'utf8' });
-    assert.match(res3, /No material change; nothing to commit\./);
-    assert.ok(!existsSync(path.join(out3, 'state', 'sessions.json')));
-    assert.deepEqual(JSON.parse(readFileSync(reportPath, 'utf8')), {
-      schema: 'sessions-crawl-result/1', complete: true, total: 3, requested: 0,
-      read: 0, deferred: 0, checkpointed: false, written: [] });
+  // The second bounded pass reaches the deferred record. A later no-op
+  // reports complete without pretending the first bounded pass was one.
+  g.crawl('--out', out2, '--result', g.report, '--max-fetch=2');
+  const secondReport = json(g.report);
+  assert.equal(secondReport.complete, true);
+  assert.equal(secondReport.total, 3);
+  assert.equal(secondReport.requested, 1);
+  assert.equal(secondReport.read, 1);
+  assert.equal(json(out2, 'state/sessions.json').rows.length, 3);
+  g.publish(out2);
+  const res3 = g.crawl('--out', out3, '--result', g.report, '--max-fetch', '2');
+  assert.match(res3, /No material change; nothing to commit\./);
+  assert.ok(!existsSync(path.join(out3, 'state', 'sessions.json')));
+  assert.deepEqual(json(g.report), {
+    schema: 'sessions-crawl-result/1', complete: true, total: 3, requested: 0,
+    read: 0, deferred: 0, checkpointed: false, written: [] });
 
-    assert.throws(() => execFileSync(process.execPath, [runner, '--git', repo, '--out', out3,
-      '--max-fetch', '0'], { env, stdio: 'pipe' }), /positive integer/);
-    assert.throws(() => execFileSync(process.execPath, [runner, '--git', repo, '--out', out2,
-      '--result', path.join(out2, 'result.json')], { env, stdio: 'pipe' }), /outside the cache output/);
-    assert.throws(() => execFileSync(process.execPath, [runner, '--git', path.join(tmp, 'missing'),
-      '--out', out2, '--result', reportPath], { env, stdio: 'pipe' }));
-    assert.ok(!existsSync(reportPath), 'a failed invocation removes the stale completion report');
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
+  // Run in this process, since each stops at its arguments.
+  const refuses = async (...args) => {
+    const was = process.argv;
+    process.argv = [process.execPath, RUNNER, '--git', g.dir, ...args];
+    try { await import(pathToFileURL(RUNNER).href + '?' + args.length + args.at(-1).length); } finally { process.argv = was; }
+  };
+  await assert.rejects(refuses('--out', out3, '--max-fetch', '0'), /positive integer/);
+  await assert.rejects(refuses('--out', out2, '--result', path.join(out2, 'result.json')), /outside the cache output/);
+  g.dir = g.out('missing');
+  assert.throws(() => g.crawl('--out', out2, '--result', g.report));
+  assert.ok(!existsSync(g.report), 'a failed invocation removes the stale completion report');
 });
 
 test('the runner reads concurrent multi-byte UTF-8 records accurately over git cat-file --batch', () => {
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'sc-batch-utf8-'));
-  const repo = path.join(tmp, 'repo');
-  const out1 = path.join(tmp, 'out1');
-  const out2 = path.join(tmp, 'out2');
-  const git = (...args) => execFileSync('git', ['-c', 'core.protectNTFS=false', ...args], { cwd: repo, encoding: 'utf8' });
-  try {
-    mkdirSync(repo);
-    git('init', '-b', 'main');
-    git('config', 'user.email', 'test@example.com');
-    git('config', 'user.name', 'Tester');
-    mkdirSync(path.join(repo, 'sessions', '2026', '07'), { recursive: true });
-    // 10 records (> pool 6) with multi-byte UTF-8 characters (emojis + en dashes)
-    // so byte lengths exceed UTF-16 code unit counts.
-    const count = 10;
-    for (let n = 0; n < count; n++) {
-      const marker = `🟢 👁️‍🗨️ – record ${n} — café batchutf8-${n}`;
-      const rec = record(n, {
-        opening_ask: marker,
-        prompts: [{ text: marker }],
-        replies: [{ text: `reply ${n}: ${marker}` }],
-      });
-      writeFileSync(path.join(repo, recordPath(rec)), JSON.stringify(rec), 'utf8');
-    }
-    git('add', '.');
-    git('commit', '-m', 'add utf8 records');
-    git('update-ref', 'refs/remotes/origin/main', 'refs/heads/main');
-
-    const env = { ...process.env, GH_TOKEN: '', GH_WRITE_TOKEN: '', GITHUB_TOKEN: '' };
-    const runner = path.join(repoRoot, 'node', 'sessions-crawl.mjs');
-    const reportPath = path.join(tmp, 'result.json');
-
-    const res1 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out1, '--result', reportPath], { env, encoding: 'utf8' });
-    assert.match(res1, /10 records listed; read 10\./);
-    const cacheDoc = JSON.parse(readFileSync(path.join(out1, 'state', 'sessions.json'), 'utf8'));
-    assert.equal(cacheDoc.rows.length, count);
-    for (let n = 0; n < count; n++) {
-      const row = cacheDoc.rows.find(r => r.id === hex8(n));
-      assert.ok(row, `row ${hex8(n)} present`);
-      assert.equal(row.ask, `🟢 👁️‍🗨️ – record ${n} — café batchutf8-${n}`);
-    }
-    const shard = JSON.parse(readFileSync(path.join(out1, 'state', 'sessions-index', '2026-07.json'), 'utf8'));
-    assert.equal(X.search([shard], 'batchutf8').size, count);
-
-    for (const p of JSON.parse(readFileSync(reportPath, 'utf8')).written) {
-      mkdirSync(path.dirname(path.join(repo, p)), { recursive: true });
-      writeFileSync(path.join(repo, p), readFileSync(path.join(out1, p)));
-    }
-    git('add', '.');
-    git('commit', '-m', 'commit state');
-    git('update-ref', 'refs/remotes/origin/main', 'refs/heads/main');
-
-    // Second pass exercises readFold() against existing multi-byte UTF-8 state files.
-    const res2 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out2, '--result', reportPath], { env, encoding: 'utf8' });
-    assert.match(res2, /No material change; nothing to commit\./);
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
+  // 10 records (> pool 6) with multi-byte UTF-8 characters (emojis + en dashes)
+  // so byte lengths exceed UTF-16 code unit counts.
+  const count = 10, marker = (n) => `🟢 👁️‍🗨️ – record ${n} — café batchutf8-${n}`;
+  const g = registry(Array.from({ length: count }, (_, n) => record(n, {
+    opening_ask: marker(n), prompts: [{ text: marker(n) }], replies: [{ text: `reply ${n}: ${marker(n)}` }] })));
+  const out = g.out('out1');
+  assert.match(g.crawl('--out', out, '--result', g.report), /10 records listed; read 10\./);
+  const { rows, runs } = json(out, 'state/sessions.json');
+  assert.deepEqual(rows.map((r) => [r.id, r.ask]).sort(), Array.from({ length: count }, (_, n) => [hex8(n), marker(n)]));
+  assert.equal(runs?.at(-1)?.via, 'daemon');
+  assert.equal(X.search([json(out, 'state/sessions-index/2026-07.json')], 'batchutf8').size, count);
+  g.publish(out);
+  // Second pass exercises readFold() against existing multi-byte UTF-8 state files.
+  assert.match(g.crawl('--out', g.out('out2'), '--result', g.report), /No material change; nothing to commit\./);
 });

@@ -7,6 +7,8 @@
 //   npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-standing-page.mjs
 //
 // The script throws where the page shows no row.
+//
+// test:browser: needs=web-tools-private app/index.html --width 1280 --height 800
 
 export default async function (page) {
   await page.waitForSelector('[x-data*="fab()"]', { state: 'attached', timeout: 20000 });
