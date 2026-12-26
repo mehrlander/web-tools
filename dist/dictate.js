@@ -14152,7 +14152,7 @@ window.viewParts = (own, where, table, shared, { load, failed, joined } = {}) =>
     const [mine, ...up] = await Promise.all(reach(key).map(k => once(files, k, bring)))\n\
     if (mine && up.includes(false)) throw new Error('a part it needs did not load')\n\
     if (!mine || !own.joinPart(key)) { asks.delete(key); return false }\n\
-    await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
+    await null   // Alpine drew the part in the microtask its joining queued\n\
     return true\n\
   }\n\
   own.partIn = {}\n\
