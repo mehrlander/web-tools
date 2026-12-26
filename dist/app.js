@@ -170582,8 +170582,12 @@ window.StageTransform = {\n\
  \n\
 \n\
  \n\
+ \n\
+ \n\
 \n\
+ \n\
 \n\
+ \n\
 \n\
  \n\
  \n\
@@ -170608,13 +170612,18 @@ window.StageTransform = {\n\
 \n\
   const limitsHtml = s => {\n\
     const most = Math.max(1, ...(s.limits || []).filter(l => l.unit === 'characters').map(l => l.value));\n\
-    const key = s.api ? `<div class=\"contents\" data-title-tip=\"Answers instead where the Lenovo has a Gemini API key\"><i class=\"ph ph-key text-lg text-slate-500\" aria-hidden=\"true\"></i><span class=\"min-w-0\">with an API key</span><span class=\"hidden @sm:block\" aria-hidden=\"true\"></span><span class=\"text-right\">${esc(s.api)}</span></div>` : '';\n\
-    return key + (s.limits || []).map(l => `<div class=\"contents\"><i class=\"ph ${ph(l.icon)} text-lg text-slate-500\" aria-hidden=\"true\"></i><span class=\"min-w-0\">${esc(l.label)}</span>\n\
-      <span class=\"hidden @sm:block h-2 rounded-sm ${l.unit === 'characters' ? 'bg-slate-100' : ''}\" aria-hidden=\"true\">${l.unit === 'characters' ? `<span style=\"width:${Math.max(1, 100 * l.value / most)}%\" class=\"block h-full rounded-sm bg-slate-400\"></span>` : ''}</span>\n\
-      <span class=\"text-right tabular-nums\"><b class=\"font-semibold\">${num(l.value)}</b> ${esc(l.unit || '')}</span></div>`).join('');\n\
+    const used = s.routes?.find(r => r.used)?.route, faint = l => l.route && used && l.route !== used ? 'opacity-55' : '';\n\
+    return (s.limits || []).map(l => `<div class=\"contents\"><i class=\"ph ${ph(l.icon)} text-lg text-slate-500 ${faint(l)}\" aria-hidden=\"true\"></i><span class=\"min-w-0 ${faint(l)}\">${esc(l.label)}</span>\n\
+      <span class=\"hidden @sm:block h-2 rounded-sm ${faint(l)} ${l.unit === 'characters' ? 'bg-slate-100' : ''}\" aria-hidden=\"true\">${l.unit === 'characters' ? `<span style=\"width:${Math.max(1, 100 * l.value / most)}%\" class=\"block h-full rounded-sm bg-slate-400\"></span>` : ''}</span>\n\
+      <span class=\"text-right tabular-nums ${faint(l)}\"><b class=\"font-semibold\">${num(l.value)}</b> ${esc(l.unit || '')}</span></div>`).join('');\n\
   };\n\
-  const modelHtml = s => `<div class=\"flex flex-wrap items-center gap-x-4 gap-y-1\">\n\
-      <span class=\"inline-flex items-center gap-1.5 font-semibold text-slate-900\" data-title-tip=\"Answers on the Lenovo\"><i class=\"ph ph-robot text-xl text-primary\" aria-hidden=\"true\"></i>${esc(s.model)}</span></div>`;\n\
+  const WAYS = { api: ['ph-key', 'API'], worker: ['ph-laptop', 'text worker'] };\n\
+ \n\
+  const modelHtml = s => s.routes ? `<ul data-told-routes class=\"flex min-w-0 flex-col gap-1.5\">${s.routes.map(r => { const [icon, name] = WAYS[r.route] || ['ph-robot', r.route];\n\
+      return `<li data-told-route=\"${esc(r.route)}\" ${r.used ? 'data-used' : ''} class=\"flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm ${r.used ? 'text-slate-900' : 'text-slate-500'}\">\n\
+        <i class=\"ph ${icon} text-xl ${r.used ? 'text-primary' : ''}\" aria-hidden=\"true\"></i><span class=\"${r.used ? 'text-base font-semibold' : ''}\">${esc(r.model)}</span><span>${esc(name)}, ${esc(r.when)}</span>\n\
+        ${r.used ? `<span class=\"inline-flex items-center gap-1 rounded-md bg-emerald-100 px-1.5 font-semibold text-emerald-900\"><i class=\"ph ph-check\" aria-hidden=\"true\"></i>in use${r.said ? ': ' + esc(r.said) : ''}</span>` : ''}</li>`; }).join('')}</ul>`\n\
+    : `<div class=\"flex flex-wrap items-center gap-x-4 gap-y-1\"><span class=\"inline-flex items-center gap-1.5 font-semibold text-slate-900\"><i class=\"ph ph-robot text-xl text-primary\" aria-hidden=\"true\"></i>${esc(s.model)}</span></div>`;\n\
 \n\
   const stageHtml = (s, o, on) => `<div data-told-stage=\"${esc(s.id)}\" ${on ? '' : 'hidden'} class=\"flex flex-col gap-3\">\n\
       <div class=\"flex flex-wrap items-center justify-between gap-2\">${modelHtml(s)}\n\
