@@ -21,8 +21,9 @@ function shell() {
   const frame = document.getElementById('frame');
   // A payload page is sealed: the shell cannot read its document.
   Object.defineProperty(frame, 'contentDocument', { value: null });
-  const reveal = new Function('window', 'document', 'frame', 'empty', 'clearDataView', 'applyWidth',
-    SRC.slice(from, to) + '\nreturn reveal;')(window, document, frame, document.getElementById('empty'), () => {}, () => {});
+  const due = [];
+  const reveal = new Function('window', 'document', 'frame', 'empty', 'clearDataView', 'applyWidth', 'setTimeout',
+    SRC.slice(from, to) + '\nreturn reveal;')(window, document, frame, document.getElementById('empty'), () => {}, () => {}, (fn) => due.push(fn));
   const log = [];
   for (const type of ['blur', 'focus']) frame.addEventListener(type, () => log.push(type));
   // Focusing the frame takes this window's focus, which jsdom does not say.
@@ -30,7 +31,8 @@ function shell() {
   frame.focus = () => { focus(); say('blur'); };
   reveal();
   log.length = 0;
-  return { say, document, frame, log, load: () => frame.dispatchEvent(new window.Event('load')) };
+  const loaded = () => frame.dispatchEvent(new window.Event('load')), settle = () => due.splice(0).forEach((fn) => fn());
+  return { say, document, frame, log, loaded, settle, load: () => { loaded(); settle(); } };
 }
 
 test('at load the frame is let go and focused again', () => {
@@ -47,6 +49,16 @@ test('a button the reader reached while the page loaded keeps the focus', () => 
   document.getElementById('b').focus();
   load();
   assert.equal(document.activeElement.id, 'b');
+});
+
+test('the frame is given the keyboard a moment after its load, unless the reader has gone elsewhere by then', () => {
+  const one = shell(), two = shell();
+  for (const s of [one, two]) { s.say('focus'); s.loaded(); assert.deepEqual(s.log, [], 'not at the load itself'); }
+  one.settle();
+  assert.deepEqual(one.log, ['blur', 'focus']);
+  two.document.getElementById('b').focus();
+  two.settle();
+  assert.equal(two.document.activeElement.id, 'b');
 });
 
 test('a frame the reader has clicked into is left alone', () => {
