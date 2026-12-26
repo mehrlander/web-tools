@@ -64,7 +64,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 5417,
-   "bytes": 312876,
+   "bytes": 312926,
    "tests": 127,
    "reads": [
     "state/activity.json",
@@ -1166,17 +1166,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 2773,
-   "bytes": 162485,
+   "lines": 2687,
+   "bytes": 158782,
    "tests": 73,
    "bundle": {
     "app": {
-     "raw": 102773,
-     "gz": 27077
+     "raw": 99858,
+     "gz": 26271
     },
     "lib": {
-     "raw": 102773,
-     "gz": 27077
+     "raw": 99858,
+     "gz": 26271
     }
    },
    "hears": [
@@ -4361,11 +4361,11 @@
    "bundle": {
     "app": {
      "raw": 19495,
-     "gz": 5449
+     "gz": 5448
     },
     "lib": {
      "raw": 19495,
-     "gz": 5449
+     "gz": 5448
     }
    }
   },
@@ -4413,16 +4413,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 711,
-   "bytes": 46595,
+   "bytes": 46590,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 34578,
-     "gz": 8719
+     "raw": 34573,
+     "gz": 8715
     },
     "lib": {
-     "raw": 34578,
-     "gz": 8719
+     "raw": 34573,
+     "gz": 8715
     }
    }
   },
@@ -8023,17 +8023,17 @@
    "path": "lib/vanilla-bundle.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 433,
-   "bytes": 21523,
+   "lines": 463,
+   "bytes": 22889,
    "tests": 143,
    "bundle": {
     "app": {
-     "raw": 13295,
-     "gz": 4809
+     "raw": 14362,
+     "gz": 5129
     },
     "lib": {
-     "raw": 13295,
-     "gz": 4809
+     "raw": 14362,
+     "gz": 5129
     }
    }
   },
@@ -8653,8 +8653,8 @@
    "path": "node/build/verify-build.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 87,
-   "bytes": 3579,
+   "lines": 90,
+   "bytes": 3755,
    "tests": 0,
    "invocation": "npm:verify-build"
   },
@@ -9049,8 +9049,8 @@
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 358,
-   "bytes": 18815,
+   "lines": 367,
+   "bytes": 19520,
    "tests": 5,
    "invocation": "npm:shot"
   },
