@@ -9451,6 +9451,8 @@
 
 ["comment","Other, the table's last column, stands for every type without one of its own.",[],[]],
 
+["comment","A document can cite the same item more than once. Show the citation the reader searched for.",[],[]],
+
 ["comment","The reason this side's own link gives. An item's words about the picked one are quoted.",[],[]],
 
 ["comment","Groups against groups: the references between two, printed and shaded.",[],[]],
@@ -47737,6 +47739,11 @@
 "front matter's { program, status }, read from the records themselves: the",
 "index keeps no program. A pair is two inquiries where either one's",
 "Related section names the other, counted once, with the reason each side gave."
+],[],[]],
+
+["comment",[
+"The index clips external keys at 120 characters. An incomplete",
+"address could open a different document or drop a query parameter."
 ],[],[]],
 
 ["comment",[
@@ -178402,6 +178409,11 @@
 ["comment",[
 "Thread authors name chats. A turn label describes only",
 "that reference, not every topic of the session."
+],[],[]],
+
+["comment",[
+"The author's words describe the link from this page.",
+"A different page may cite the same item for another reason."
 ],[],[]],
 
 ["comment","\"id#3,4,5\" names three clauses of one inquiry.",[],[]],

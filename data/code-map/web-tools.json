@@ -918,17 +918,17 @@
    "path": "lib/alpineComponents/connections-map.js",
    "layer": "component",
    "family": "alpineComponents/connections-map",
-   "lines": 939,
-   "bytes": 76242,
+   "lines": 947,
+   "bytes": 76656,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 77121,
-     "gz": 19699
+     "raw": 77460,
+     "gz": 19802
     },
     "lib": {
-     "raw": 77121,
-     "gz": 19699
+     "raw": 77460,
+     "gz": 19802
     }
    },
    "reads": [
@@ -3568,17 +3568,17 @@
    "path": "lib/kits/connection-index.js",
    "layer": "kit",
    "family": "alpineComponents/connections-map",
-   "lines": 254,
-   "bytes": 14294,
+   "lines": 265,
+   "bytes": 14851,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 13334,
-     "gz": 4575
+     "raw": 13793,
+     "gz": 4748
     },
     "lib": {
-     "raw": 13334,
-     "gz": 4575
+     "raw": 13793,
+     "gz": 4748
     }
    }
   },
@@ -9446,8 +9446,8 @@
    "path": "python/connected-web.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 564,
-   "bytes": 32724,
+   "lines": 570,
+   "bytes": 33119,
    "tests": 1,
    "invocation": "imported"
   },
