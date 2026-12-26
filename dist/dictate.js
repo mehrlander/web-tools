@@ -232,7 +232,7 @@ class GH {
         try {
           file = await this.get(full, { run: true });
         } catch (e) {
-          throw notLoaded(full, e.message);
+          file = await this._refused(full, e).catch(last => { throw notLoaded(full, last.message); });
         }
         text = file.text;
       }
@@ -242,6 +242,20 @@ class GH {
       C._loading -= 1;
       C._loadQuietAt = Date.now();
     }
+  }
+
+  // A library file GitHub's API refused, because the hour's calls are spent or
+  // too many came at once. raw.githubusercontent.com is not under those limits,
+  // though a branch's file there can be five minutes old. Where it cannot help,
+  // the file is asked for again as any read is, and gh-auth.js then says on the
+  // page what was refused.
+  async _refused(path, e) {
+    if (![401, 403, 429].includes(e.status)) throw e;
+    if (e.status !== 401) {
+      const res = await fetch(this.rawUrl(path), { cache: 'no-store' }).catch(() => null);
+      if (res?.ok) return { text: await res.text() };
+    }
+    return this.get(path);
   }
 
   // The half of load() that runs the text, apart so that a pre-build can hold
@@ -742,8 +756,10 @@ class GH {
   // changes nothing; under a pre-build it is what lets the build answer from
   // its own copy, which carries no comments (lib/build.js, `bare`).
   async get(path, opts = {}) {
+    // A read made to run a file has another way to it (_refused), so gh-auth.js
+    // does not take the page over a first refusal.
     const { run, ...rest } = opts;
-    const b = await this.bytes(path, rest);
+    const b = await this.bytes(path, run ? { ...rest, quiet: true } : rest);
     return {
       text: new TextDecoder().decode(b.bytes),
       sha: b.sha,
@@ -22199,7 +22215,7 @@ export default class GH {\n\
         try {\n\
           file = await this.get(full, { run: true });\n\
         } catch (e) {\n\
-          throw notLoaded(full, e.message);\n\
+          file = await this._refused(full, e).catch(last => { throw notLoaded(full, last.message); });\n\
         }\n\
         text = file.text;\n\
       }\n\
@@ -22209,6 +22225,20 @@ export default class GH {\n\
       C._loading -= 1;\n\
       C._loadQuietAt = Date.now();\n\
     }\n\
+  }\n\
+\n\
+  // A library file GitHub's API refused, because the hour's calls are spent or\n\
+  // too many came at once. raw.githubusercontent.com is not under those limits,\n\
+  // though a branch's file there can be five minutes old. Where it cannot help,\n\
+  // the file is asked for again as any read is, and gh-auth.js then says on the\n\
+  // page what was refused.\n\
+  async _refused(path, e) {\n\
+    if (![401, 403, 429].includes(e.status)) throw e;\n\
+    if (e.status !== 401) {\n\
+      const res = await fetch(this.rawUrl(path), { cache: 'no-store' }).catch(() => null);\n\
+      if (res?.ok) return { text: await res.text() };\n\
+    }\n\
+    return this.get(path);\n\
   }\n\
 \n\
   // The half of load() that runs the text, apart so that a pre-build can hold\n\
@@ -22709,8 +22739,10 @@ export default class GH {\n\
   // changes nothing; under a pre-build it is what lets the build answer from\n\
   // its own copy, which carries no comments (lib/build.js, `bare`).\n\
   async get(path, opts = {}) {\n\
+    // A read made to run a file has another way to it (_refused), so gh-auth.js\n\
+    // does not take the page over a first refusal.\n\
     const { run, ...rest } = opts;\n\
-    const b = await this.bytes(path, rest);\n\
+    const b = await this.bytes(path, run ? { ...rest, quiet: true } : rest);\n\
     return {\n\
       text: new TextDecoder().decode(b.bytes),\n\
       sha: b.sha,\n\

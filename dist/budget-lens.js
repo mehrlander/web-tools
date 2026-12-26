@@ -229,7 +229,7 @@ class GH {
         try {
           file = await this.get(full, { run: true });
         } catch (e) {
-          throw notLoaded(full, e.message);
+          file = await this._refused(full, e).catch(last => { throw notLoaded(full, last.message); });
         }
         text = file.text;
       }
@@ -239,6 +239,20 @@ class GH {
       C._loading -= 1;
       C._loadQuietAt = Date.now();
     }
+  }
+
+
+
+ 
+
+ 
+  async _refused(path, e) {
+    if (![401, 403, 429].includes(e.status)) throw e;
+    if (e.status !== 401) {
+      const res = await fetch(this.rawUrl(path), { cache: 'no-store' }).catch(() => null);
+      if (res?.ok) return { text: await res.text() };
+    }
+    return this.get(path);
   }
 
  
@@ -739,8 +753,10 @@ class GH {
 
 
   async get(path, opts = {}) {
+ 
+ 
     const { run, ...rest } = opts;
-    const b = await this.bytes(path, rest);
+    const b = await this.bytes(path, run ? { ...rest, quiet: true } : rest);
     return {
       text: new TextDecoder().decode(b.bytes),
       sha: b.sha,
