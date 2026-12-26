@@ -554,7 +554,7 @@ ${code}`, ...a], { cwd: s.repo, env: ENV, encoding: 'utf8' }));
     assert.deepEqual(rels.map((r) => [r.id, r._dir, !!r._decision]).sort(), [['1-1', 'propositions', false], ['1-2', 'propositions', false], ['2-1', 'propositions', true], ['cccc3333-done', 'doc-holds', false]]);
     const text = spawnSync('python3', ['-B', at('skills/hooks/doc-route.py'), join(s.repo, 'docs/guide.md')], { cwd: s.repo, env: ENV, encoding: 'utf8' }).stdout;
     assert.match(text, /held in Proposition 1, m-one-aaaaaa, as 1-1:.*--replaces 1-1\)/);
-    const cap = (short) => py('print(json.dumps(load(sys.argv[1]).awaiting([], [], sys.argv[2], sys.argv[3])))', at('skills/hooks/session-detail-caption.py'), s.store, short);
-    assert.deepEqual([cap('bbbb2222'), cap('aaaa1111'), cap('cccc3333')], [[1, 'new'], [1, 'guide'], [0, '']]);
+    const cap = (short) => py('print(json.dumps(load(sys.argv[1]).open_items(sys.argv[2], sys.argv[3])[0]))', at('skills/hooks/session-detail-caption.py'), s.store, short);
+    assert.deepEqual([cap('bbbb2222'), cap('aaaa1111'), cap('cccc3333')], [[1], [1, 2], []], '2-1 has an edit its one decision left open');
   } finally { s.done(); }
 });

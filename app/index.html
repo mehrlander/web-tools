@@ -1673,11 +1673,11 @@ function app(){
   // repo), watch (a program) and author.
   docsPicks: { in: '', watch: '', author: '' },
   // Props, Activity's tab of the propositions (?view=props): the held edits
-  // by proposition, its selection, session filter, grouping, the proposition
+  // by proposition, its selection, session and role filters, grouping, the proposition
   // to bring into view and its filter picks, as the Docs list keeps its own.
   propsSeen: false,
   propsCall: recordOf(new URLSearchParams(location.search), 'props', ''),
-  propsSession: '', propsGroup: '', propsMatter: '',
+  propsSession: '', propsRole: '', propsGroup: '', propsMatter: '',
   propsPicks: { in: '', watch: '', author: '' },
   propsCount: 0,   // held documents, once the tab has read them; its count
   tendingSeen: false,
@@ -3081,12 +3081,13 @@ function app(){
         put(p, { group: this.docsGroup, item: this.docsCall, ...this.docsPicks });
       } },
     // Props: `item` the selected hold or held document, `matter` the proposition
-    // brought into view, `session` the session whose holds alone it lists, and the
+    // brought into view, `session` the session whose holds alone it lists, `role` the
+    // standing role whose propositions alone it lists, and the
     // list's `group` and picks.
-    { key: 'props', open(u){ this.goProps({ item: u.item || u.call || '', session: u.session || '', group: u.group || '', matter: u.matter || '',
+    { key: 'props', open(u){ this.goProps({ item: u.item || u.call || '', session: u.session || '', role: u.role || '', group: u.group || '', matter: u.matter || '',
                                    picks: { in: u.in, watch: u.watch, author: u.author || '' } }); },
       stamp(p){
-        put(p, { group: this.propsGroup, matter: this.propsMatter, item: this.propsCall, session: this.propsSession, ...this.propsPicks });
+        put(p, { group: this.propsGroup, matter: this.propsMatter, item: this.propsCall, session: this.propsSession, role: this.propsRole, ...this.propsPicks });
       } },
     // Inquiries: the inquiry records in inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
@@ -3165,7 +3166,7 @@ function app(){
   // view's (`sq` to `sextra`) are only read, and the next stamp drops them.
   VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'at', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
-              'session', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'order', 'find', 'hit', 'next',
+              'session', 'role', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'order', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched', 'in', 'watch', 'author', 'q', 'filter',
               ...Object.keys(MAP_CTX_TAB), 'program', 'status', 'subject', 'area', 'board', 'pick', 'family',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
@@ -3884,7 +3885,7 @@ function app(){
   },
   // Props: every held edit, by the proposition that made it. opts.item is a hold's id
   // or a held document (doc:owner/repo:path) to select; opts.session keeps one
-  // session's holds; opts.matter brings a proposition into view; opts.picks and
+  // session's holds and opts.role one standing role's propositions; opts.matter brings a proposition into view; opts.picks and
   // opts.group are goDocs's.
   goProps(opts = {}){
     this.setListPicks('props', opts.picks);
@@ -3892,6 +3893,10 @@ function app(){
     if (opts.session !== undefined) {
       this.propsSession = /^[0-9a-z]{8}$/i.test(opts.session) ? opts.session.toLowerCase() : '';
       document.dispatchEvent(new CustomEvent('web-tools:props-session', { detail: { session: this.propsSession } }));
+    }
+    if (opts.role !== undefined) {
+      this.propsRole = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(opts.role) ? opts.role : '';
+      document.dispatchEvent(new CustomEvent('web-tools:props-role', { detail: { role: this.propsRole } }));
     }
     if (opts.group !== undefined) this.setListGroup('props', opts.group);
     if (opts.matter !== undefined) {
