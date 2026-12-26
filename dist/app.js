@@ -8238,6 +8238,8 @@ document.addEventListener('alpine:init', () => {\n\
         if (s.series) try {\n\
           if (!window.DiagramSeries) await window.gh.load('kits/diagram-series.js');\n\
           drawn = JSON.parse((await gh.get(s.series)).text);\n\
+\n\
+          if (drawn.told) await kit(window.Told, 'kits/told.js', 'What Gemini is told is left out');\n\
           if (!window.DiagramSeries.usable(drawn)) throw new Error('it is not in the shape kits/diagram-series.js draws');\n\
         } catch (e) { drawn = null; seriesErr = s.series + ' did not load: ' + noted(e, s.label + ' shows its jobs in place of its series'); }\n\
         return { ...s, nodeRows, edgeRows, drawn, seriesErr };\n\
@@ -8377,11 +8379,12 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
         const size = () => {\n\
           el.style.marginBottom = el.clientWidth >= 900 ? '' : '3.5rem';\n\
-          this.paneFit?.(el, 560);\n\
+\n\
+          this.paneFit?.(el, 560 + (el.clientWidth >= 900 ? 0 : 70 * Math.max(0, this.d.drawn.decks.length - 4)));\n\
         };\n\
         size();\n\
         series = window.DiagramSeries.attach(el, this.d.drawn, {\n\
-          sel: this.asked, onPick: id => this.picked(id),\n\
+          data: registry() + '@' + dataRef(), sel: this.asked, onPick: id => this.picked(id),\n\
           action: { icon: 'ph-code', title: 'Every job, with its scripts', onClick: () => this.toggleLanes() },\n\
         });\n\
         refit = size;\n\
@@ -88782,6 +88785,14 @@ return (async () => {\n\
 \n\
  \n\
  \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
 (() => {\n\
   const WHOLE = 900;\n\
   const esc = s => window.esc(s ?? '');\n\
@@ -88789,9 +88800,19 @@ return (async () => {\n\
  \n\
   const TAGS = new Set(['g', 'path', 'rect', 'circle', 'ellipse', 'text']);\n\
   const plain = svg => typeof svg === 'string' && [...svg.matchAll(/<\\/?\\s*([^\\s/>]*)/g)].every(m => TAGS.has(m[1])) && !/\\son\\w+\\s*=|href|url\\(/i.test(svg);\n\
+ \n\
+  const adopt = s => {\n\
+    if (s.adopted || !window.Told) return s;\n\
+    s.adopted = true;\n\
+    for (const d of s.decks) {\n\
+      const told = (s.told || []).filter(x => x.step === d.key);\n\
+      if (window.Told.usable(told)) d.cards.push({ id: d.key + '-told', icon: 'ph-chat-centered-text', title: 'What Gemini is told', told });\n\
+    }\n\
+    return s;\n\
+  };\n\
   const usable = s => !!(s?.overview?.rows?.length && s.decks?.length\n\
     && s.overview.rows.every(r => plain(r.svg) && (!r.flow || plain(r.flow.svg)) && s.decks.some(d => d.key === r.deck))\n\
-    && s.decks.every(d => d.cards?.length && d.cards.every(c => plain(c.svg))));\n\
+    && s.decks.every(d => d.cards?.length && d.cards.every(c => c.told || plain(c.svg))));\n\
   const draw = (x, label, cls = '') => `<svg viewBox=\"0 0 358 ${+x.h || 100}\" class=\"${cls || 'block'} w-full h-auto overflow-visible\" role=\"img\" aria-label=\"${esc(label)}\">${x.svg}</svg>`;\n\
 \n\
   const badge = (n, cls) => `<span class=\"shrink-0 rounded-full bg-slate-900 text-white font-semibold grid place-items-center ${cls}\">${esc(n)}</span>`;\n\
@@ -88813,15 +88834,17 @@ return (async () => {\n\
 \n\
  \n\
   const waitHtml = w => `<span class=\"whitespace-nowrap inline-flex items-center gap-1 rounded-full px-2 text-sm leading-6 ${w.slow ? 'bg-amber-100 text-amber-800 border border-amber-600' : 'bg-slate-100'}\"><i class=\"ph ${/^ph-[a-z0-9-]+$/.test(w.icon || '') ? w.icon : w.slow ? 'ph-hourglass-medium' : 'ph-clock'}\" aria-hidden=\"true\"></i>${esc(w.label)}</span>`;\n\
+\n\
+  const crossed = (s, i) => s.overview.rows.filter((r, k) => k < i && strays(s, k) && k > feeder(s, i)).length;\n\
   const acrossHtml = s => { const n = s.overview.rows.length, at = i => (i + .5) / n * 100; return s.overview.rows.map((r, i) => `<button type=\"button\" role=\"option\" aria-selected=\"false\" data-series-deck=\"${esc(r.deck)}\"\n\
       class=\"relative text-left bg-white rounded-xl border-2 border-base-300 hover:border-primary/50 hover:bg-base-200 aria-selected:border-primary aria-selected:bg-primary/10 cursor-pointer px-3 py-2 flex flex-col justify-between gap-1.5 text-slate-700\">\n\
       <span class=\"flex gap-2.5 items-start\">${badge(i + 1, 'size-6 text-sm')}<span class=\"font-semibold tracking-tight text-base @[120rem]:text-lg leading-6\">${esc(r.title)}</span></span>\n\
       <span class=\"flex flex-wrap @[90rem]:flex-nowrap items-center justify-between gap-x-3 gap-y-1\">${r.flow ? `<svg viewBox=\"0 0 ${+r.flow.w} ${+r.flow.h}\" class=\"block min-w-0 w-full max-w-56 h-auto overflow-visible\" role=\"img\" aria-label=\"${esc(r.title)}\">${r.flow.svg}</svg>` : ''}${r.waits?.length ? `<span class=\"shrink-0 flex flex-wrap gap-1\">${r.waits.map(waitHtml).join('')}</span>` : ''}</span>\n\
       ${follows(s, i + 1) ? '<i class=\"ph-bold ph-arrow-right absolute top-1/2 -right-[1.5rem] -translate-y-1/2 text-lg text-slate-500\" aria-hidden=\"true\"></i>' : ''}\n\
-    </button>`).join('') + s.overview.rows.map((r, i) => strays(s, i) ? `<span data-series-from data-series-stray class=\"pointer-events-none absolute top-2.5 h-3 border-2 border-b-0 border-primary rounded-t-lg\" style=\"left:${at(feeder(s, i))}%;right:${100 - at(i)}%\"><i class=\"ph-fill ph-caret-down absolute -right-2 top-0.5 text-sm text-primary\" aria-hidden=\"true\"></i><span class=\"absolute right-8 -top-3 bg-base-100 px-2\">${stepLabel(feeder(s, i) + 1)}</span></span>` : '').join(''); };\n\
+    </button>`).join('') + s.overview.rows.map((r, i) => strays(s, i) ? `<span data-series-from data-series-stray class=\"pointer-events-none absolute border-2 border-b-0 border-primary rounded-t-lg\" style=\"top:${22 - 12 * (crossed(s, i) + 1)}px;height:${12 * (crossed(s, i) + 1)}px;left:${at(feeder(s, i))}%;right:${100 - at(i)}%\"><i class=\"ph-fill ph-caret-down absolute -right-2 -bottom-0.5 text-sm text-primary\" aria-hidden=\"true\"></i><span class=\"absolute right-8 -top-3 bg-base-100 px-2\">${stepLabel(feeder(s, i) + 1)}</span></span>` : '').join(''); };\n\
 \n\
   const find = (s, id) => {\n\
-    for (const deck of s.decks) {\n\
+    for (const deck of adopt(s).decks) {\n\
       if (deck.key === id) return { deck, i: 0 };\n\
       const i = deck.cards.findIndex(c => c.id === id);\n\
       if (i >= 0) return { deck, i };\n\
@@ -88844,7 +88867,7 @@ return (async () => {\n\
     return `<div class=\"mx-auto w-full max-w-md ${o.stage ? '@min-[900px]:max-w-none @min-[900px]:w-(--part)' : ''} flex flex-col gap-3 text-slate-700\" data-diagram=\"session-series-part\" data-series-card=\"${esc(c.id)}\">\n\
       ${o.bare ? '' : titleHtml(c)}\n\
       ${c.fault?.below ? '' : fault}\n\
-      ${draw(c, c.title)}\n\
+      ${c.told ? window.Told.html(c.told, { data: o.data }) : draw(c, c.title)}\n\
       ${c.fault?.below ? fault : ''}\n\
       ${next ? `<button type=\"button\" data-series-next=\"${esc(next.key)}\" class=\"btn btn-outline h-auto min-h-11 py-2 justify-between text-left font-normal mt-2 ${o.stage ? '@min-[900px]:hidden' : ''}\"><span>Next: ${esc(next.title)}</span><i class=\"ph ph-arrow-right text-lg shrink-0\" aria-hidden=\"true\"></i></button>` : ''}\n\
     </div>`;\n\
@@ -88852,9 +88875,12 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-  const stageHtml = (s, deck, i) => {\n\
+  const stageHtml = (s, deck, i, o = {}) => {\n\
     const c = deck.cards[i], next = i === deck.cards.length - 1 && nextOf(s, deck);\n\
-    const side = (k, cls) => { const x = deck.cards[k]; return x ? `<button type=\"button\" data-series-go=\"${k}\" aria-label=\"${esc(x.title)}\" style=\"--side:min(100%,calc(var(--part) * .8),calc((60cqh - 3rem) * ${358 / x.h}))\"\n\
+ \n\
+\n\
+    if (c.told) return `<div class=\"mx-auto w-full @min-[900px]:w-[90cqw] @min-[1200px]:[&_[data-told-words]]:columns-2 [&_[data-told-words]]:gap-10\">${titleHtml(c)}<div class=\"pt-3\">${window.Told.html(c.told, { data: o.data })}</div></div>`;\n\
+    const side = (k, cls) => { const x = deck.cards[k]; return x && !x.told ? `<button type=\"button\" data-series-go=\"${k}\" aria-label=\"${esc(x.title)}\" style=\"--side:min(100%,calc(var(--part) * .8),calc((60cqh - 3rem) * ${358 / x.h}))\"\n\
         class=\"hidden @min-[900px]:flex w-(--side) ${cls} flex-col gap-2.5 text-left text-slate-700 opacity-50 hover:opacity-100 focus-visible:opacity-100 cursor-pointer transition-opacity\">\n\
         <span class=\"flex items-start gap-2\">${partMark(x, 'size-7')}<span class=\"font-semibold text-lg leading-7\">${esc(x.title)}</span></span>${draw(x, x.title)}</button>` : ''; };\n\
     const after = next ? `<button type=\"button\" data-series-next=\"${esc(next.key)}\" class=\"btn btn-outline hidden @min-[900px]:flex h-auto min-h-14 py-3 justify-self-start gap-3 text-left text-lg font-normal\"><span>Next: ${esc(next.title)}</span><i class=\"ph ph-arrow-right shrink-0\" aria-hidden=\"true\"></i></button>` : side(i + 1, 'justify-self-start');\n\
@@ -88914,16 +88940,22 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-  const wholeInto = (el, s, deck) => {\n\
+  const wholeInto = (root, s, deck, data) => {\n\
+\n\
+    const words = deck.cards.find(c => c.told);\n\
+    root.innerHTML = `<div class=\"flex items-start gap-9 h-full\"><div data-series-drawn class=\"grow min-w-0 h-full\"></div>${words ? `<section data-series-card=\"${esc(words.id)}\" data-diagram=\"session-series-part\" aria-label=\"${esc(words.title)}\" class=\"shrink-0 w-[clamp(20rem,24%,38rem)] h-full flex flex-col outline-[var(--color-primary)] outline-offset-4 rounded-md\">\n\
+      <h3 class=\"shrink-0 h-9 mb-3 border-b-2 border-slate-800 flex items-center gap-2 whitespace-nowrap text-lg @[100rem]:text-xl @[120rem]:text-2xl font-semibold text-slate-900\"><i class=\"ph ${esc(words.icon)} text-xl\" aria-hidden=\"true\"></i>${esc(words.title)}</h3>\n\
+      <div data-series-words class=\"grow min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pr-2 pb-14\">${window.Told.html(words.told, { data })}</div></section>` : ''}</div>`;\n\
+    const el = root.querySelector('[data-series-drawn]');\n\
     const zones = s.zones?.length ? s.zones : [{ key: '', icon: 'ph-list-numbers', title: deck.title }];\n\
     const rank = c => Math.max(0, zones.findIndex(z => z.key === c.zone));\n\
-    const cards = deck.cards.slice().sort((a, b) => rank(a) - rank(b));\n\
+    const cards = deck.cards.filter(c => !c.told).sort((a, b) => rank(a) - rank(b));\n\
     const zone = i => rank(cards[i]), starts = i => !i || zone(i) !== zone(i - 1), named = c => c.title !== zones[rank(c)].title;\n\
 \n\
     const big = w => w >= 358 * 1.25;\n\
     const lines = (c, w) => Math.ceil(c.title.length * (big(w) ? 10.4 : 8.4) / (w - 30 - (c.when ? c.when.length * 7 + 40 : 0)));\n\
     const over = (i, w) => { const c = cards[i]; return (named(c) ? (big(w) ? 28 : 24) * lines(c, w) + 10 : 0) + (c.fault ? 40 : 0); };\n\
-    const W = el.clientWidth - 16;\n\
+    const W = el.clientWidth;\n\
     const paint = H => {\n\
       const a = columns(cards, W, H, { zone, over, head: (i, first) => first ? 48 : starts(i) ? 54 : 0 });\n\
       const slack = a.cols.length > 1 ? Math.floor((W - a.ws.reduce((x, w) => x + w, 0)) / (a.cols.length - 1)) : 0;\n\
@@ -88947,15 +88979,16 @@ return (async () => {\n\
       return a.high <= H + 1;\n\
     };\n\
 \n\
-    let H = el.clientHeight - 12;\n\
-    for (let k = 0; k < 4 && paint(H); k++) { const past = el.scrollHeight - el.clientHeight; if (past <= 0) break; H -= past + 2; }\n\
+    let H = root.clientHeight - 12;\n\
+    for (let k = 0; k < 4 && paint(H); k++) { const past = root.scrollHeight - root.clientHeight; if (past <= 0) break; H -= past + 2; }\n\
   };\n\
 \n\
   const attach = (root, s, o = {}) => {\n\
+    adopt(s);\n\
     let cur = find(s, o.sel) || { deck: s.decks[0], i: 0 }, shown = null, whole = null;\n\
     root.innerHTML = `<div data-diagram=\"session-series\" class=\"h-full min-w-0 min-h-0 flex flex-col gap-2\"><div class=\"flex items-center gap-1.5 min-w-0\">\n\
         <h3 class=\"min-w-0 truncate font-semibold text-base tracking-tight leading-tight\">${esc(s.overview.title)}</h3>\n\
-        <span class=\"shrink-0 text-xs text-base-content/60 whitespace-nowrap\">as of ${esc(day(s.read))}</span>\n\
+        <span data-series-read class=\"shrink-0 text-xs text-base-content/60 whitespace-nowrap\"></span>\n\
         <span class=\"grow\"></span><button type=\"button\" data-swipe-cards data-series-full hidden class=\"btn btn-ghost btn-sm px-1.5 font-normal text-base-content/70\" aria-label=\"Open full screen\"><i class=\"ph ph-arrows-out text-lg\" aria-hidden=\"true\"></i>Full screen</button>\n\
         ${o.action ? `<button type=\"button\" data-series-action class=\"btn btn-ghost btn-sm px-0.5 @3xl:px-1.5 font-normal text-base-content/70\" aria-label=\"${esc(o.action.title)}\" data-title-tip=\"${esc(o.action.title)}\"><i class=\"ph ${esc(o.action.icon)} text-lg\" aria-hidden=\"true\"></i><span class=\"hidden @3xl:inline\">${esc(o.action.title)}</span></button>` : ''}\n\
       </div>\n\
@@ -88965,13 +88998,13 @@ return (async () => {\n\
           <button type=\"button\" class=\"btn btn-xs rounded-full bg-white mb-1.5 shadow pointer-events-auto\" aria-label=\"Scroll down\"><i class=\"ph-bold ph-arrow-down\" aria-hidden=\"true\"></i></button></div></div></div>`;\n\
     const list = root.querySelector('[data-series-list]'), panel = root.querySelector('[data-series-panel]'), flow = root.querySelector('[data-series-whole]');\n\
     const id = () => cur.deck.cards[cur.i].id;\n\
-    const mark = () => { for (const b of list.querySelectorAll('[data-series-deck]')) b.setAttribute('aria-selected', String(b.dataset.seriesDeck === cur.deck.key)); };\n\
+    const mark = () => { root.querySelector('[data-series-read]').textContent = 'as of ' + day(cur.deck.read || s.read); for (const b of list.querySelectorAll('[data-series-deck]')) b.setAttribute('aria-selected', String(b.dataset.seriesDeck === cur.deck.key)); };\n\
     const wide = () => root.clientWidth >= WHOLE;\n\
     const strip = window.linkedSwiper.attach({\n\
       detail: panel, noun: 'part', width: () => root.clientWidth,\n\
       ids: () => s.decks.flatMap(d => d.cards.map(c => c.id)), sel: id,\n\
       head: () => headHtml(s, cur.deck, cur.i),\n\
-      body: x => { const at = find(s, x); return cardHtml(s, at.deck, at.i, { bare: true }); },\n\
+      body: x => { const at = find(s, x); return cardHtml(s, at.deck, at.i, { bare: true, data: o.data }); },\n\
       onPick: (x, via) => { cur = find(s, x); mark(); setTimeout(cue, 120); if (via !== 'show') o.onPick?.(id()); },\n\
       deck: () => full(),\n\
     });\n\
@@ -88980,7 +89013,7 @@ return (async () => {\n\
     let drawn = '';\n\
     const drawWhole = () => {\n\
       const key = [cur.deck.key, flow.clientWidth, flow.clientHeight].join();\n\
-      if (key !== drawn) { drawn = key; wholeInto(flow, s, cur.deck); flow.scrollTop = 0; }\n\
+      if (key !== drawn) { drawn = key; wholeInto(flow, s, cur.deck, o.data); flow.scrollTop = 0; }\n\
       for (const el of flow.querySelectorAll('[data-series-card]')) {\n\
         const on = cur.i > 0 && el.dataset.seriesCard === id();\n\
         el.classList.toggle('outline-2', on);\n\
@@ -89014,7 +89047,7 @@ return (async () => {\n\
 \n\
     const full = () => {\n\
       let last = id();\n\
-      shown ||= open(s, last, { onSlide: x => { last = x; if (x !== id()) go(x, 'deck'); }, onClose: () => { shown = null; setTimeout(() => { if (root.isConnected) go(last, 'deck'); }, 60); } });\n\
+      shown ||= open(s, last, { data: o.data, onSlide: x => { last = x; if (x !== id()) go(x, 'deck'); }, onClose: () => { shown = null; setTimeout(() => { if (root.isConnected) go(last, 'deck'); }, 60); } });\n\
     };\n\
  \n\
     const zoom = x => { if (x !== id()) go(x, 'list'); full(); };\n\
@@ -89023,7 +89056,7 @@ return (async () => {\n\
       if (hit('[data-series-action]')) return void o.action.onClick();\n\
       if (hit('[data-series-full]')) return void full();\n\
       const row = hit('[data-series-deck]')?.dataset.seriesDeck, part = hit('[data-series-part]')?.dataset.seriesPart;\n\
-      const card = flow.contains(e.target) && !hit('a') && hit('[data-series-card]')?.dataset.seriesCard;\n\
+      const card = flow.contains(e.target) && !hit('a, [data-told]') && hit('[data-series-card]')?.dataset.seriesCard;\n\
       if (card) return void zoom(card);\n\
       if (part || (row && row !== cur.deck.key)) go(part || row, 'list');\n\
     };\n\
@@ -89057,6 +89090,7 @@ return (async () => {\n\
   };\n\
 \n\
   const open = (s, id, o = {}) => {\n\
+    adopt(s);\n\
     const hit = find(s, id);\n\
     if (!hit || !window.swipeDeck) return null;\n\
  \n\
@@ -89064,7 +89098,7 @@ return (async () => {\n\
     const chips = () => {\n\
       const el = document.createElement('div');\n\
       el.className = 'flex flex-wrap gap-1.5 text-sm text-slate-600';\n\
-      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + [...(deck.chips || []), 'as of ' + day(s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
+      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + [...(deck.chips || []), 'as of ' + day(deck.read || s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
       return el;\n\
     };\n\
     const show = (d, i, replace) => {\n\
@@ -89075,7 +89109,7 @@ return (async () => {\n\
         innerClass: 'mx-auto', slideClass: '[container-type:size]',\n\
         index: k => ({ title: (d.cards[k].n ? d.cards[k].n + '. ' : '') + d.cards[k].title }),\n\
         render: (k, el) => {\n\
-          el.innerHTML = stageHtml(s, d, k);\n\
+          el.innerHTML = stageHtml(s, d, k, o);\n\
           for (const b of el.querySelectorAll('[data-series-go]')) b.addEventListener('click', () => own.deck.go(+b.dataset.seriesGo));\n\
           for (const b of el.querySelectorAll('[data-series-next]')) b.addEventListener('click', e => {\n\
             const to = find(s, e.currentTarget.dataset.seriesNext);\n\
@@ -170586,6 +170620,100 @@ window.StageTransform = {\n\
   };\n\
 \n\
   window.TitleTip = { open, close, refresh, text, fits, into, CSS, LINES, isOpen: () => !!current };\n\
+})();\n\
+",
+  "lib/kits/told.js": "\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+(() => {\n\
+  const esc = s => window.esc(s ?? '');\n\
+  const ph = v => /^ph-[a-z0-9-]+$/.test(v || '') ? v : 'ph-dot';\n\
+  const num = v => Number(v).toLocaleString('en-US');\n\
+  const BYID = new Map();\n\
+  const usable = stages => Array.isArray(stages) && stages.length > 0 && stages.every(s => s?.id && s.title && typeof s.text === 'string');\n\
+\n\
+  const slotHtml = (s, name) => { const x = s.slots?.[name] || { label: name, icon: 'ph-brackets-curly' };\n\
+    return `<span data-told-slot=\"${esc(name)}\" class=\"inline-flex max-w-full items-center gap-1 rounded-md bg-slate-200 px-1.5 font-semibold text-slate-900\"><i class=\"ph ${ph(x.icon)} shrink-0\" aria-hidden=\"true\"></i>${esc(x.label)}</span>`; };\n\
+\n\
+\n\
+  const wordsHtml = (s, text) => text.replace(/([^\\n]{60,}[\\w,.;:)])\\n(?=[A-Za-z])/g, '$1 ').split(/(⟦\\w+⟧)/).map((p, i) => i % 2 ? slotHtml(s, p.slice(1, -1))\n\
+    : esc(p).replace(/^#{1,4} .*$/gm, m => `<b class=\"font-semibold text-slate-900\">${m}</b>`)).join('');\n\
+  const WORDS = 'whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-6.5 text-slate-800';\n\
+\n\
+  const limitsHtml = s => {\n\
+    const most = Math.max(1, ...(s.limits || []).filter(l => l.unit === 'characters').map(l => l.value));\n\
+    const key = s.api ? `<div class=\"contents\" data-title-tip=\"Answers instead where the Lenovo has a Gemini API key\"><i class=\"ph ph-key text-lg text-slate-500\" aria-hidden=\"true\"></i><span class=\"min-w-0\">with an API key</span><span class=\"hidden @sm:block\" aria-hidden=\"true\"></span><span class=\"text-right\">${esc(s.api)}</span></div>` : '';\n\
+    return key + (s.limits || []).map(l => `<div class=\"contents\"><i class=\"ph ${ph(l.icon)} text-lg text-slate-500\" aria-hidden=\"true\"></i><span class=\"min-w-0\">${esc(l.label)}</span>\n\
+      <span class=\"hidden @sm:block h-2 rounded-sm ${l.unit === 'characters' ? 'bg-slate-100' : ''}\" aria-hidden=\"true\">${l.unit === 'characters' ? `<span style=\"width:${Math.max(1, 100 * l.value / most)}%\" class=\"block h-full rounded-sm bg-slate-400\"></span>` : ''}</span>\n\
+      <span class=\"text-right tabular-nums\"><b class=\"font-semibold\">${num(l.value)}</b> ${esc(l.unit || '')}</span></div>`).join('');\n\
+  };\n\
+  const modelHtml = s => `<div class=\"flex flex-wrap items-center gap-x-4 gap-y-1\">\n\
+      <span class=\"inline-flex items-center gap-1.5 font-semibold text-slate-900\" data-title-tip=\"Answers on the Lenovo\"><i class=\"ph ph-robot text-xl text-primary\" aria-hidden=\"true\"></i>${esc(s.model)}</span></div>`;\n\
+\n\
+  const stageHtml = (s, o, on) => `<div data-told-stage=\"${esc(s.id)}\" ${on ? '' : 'hidden'} class=\"flex flex-col gap-3\">\n\
+      <div class=\"flex flex-wrap items-center justify-between gap-2\">${modelHtml(s)}\n\
+        ${s.cases ? `<span class=\"flex flex-wrap items-center gap-2\">${s.trial ? `<span class=\"inline-flex items-center gap-1 text-sm text-amber-800\" data-title-tip=\"These cases are a trial on ${esc(s.trial)}, not the daemon's runs\"><i class=\"ph ph-flask text-lg\" aria-hidden=\"true\"></i>trial on ${esc(s.trial)}</span>` : ''}${o.bare ? '' : `<button type=\"button\" data-told-cases=\"${esc(s.id)}\" data-told-data=\"${esc(o.data || '')}\" class=\"btn btn-primary btn-sm max-sm:h-11 max-sm:order-first gap-1.5\"><i class=\"ph ph-columns text-lg\" aria-hidden=\"true\"></i>Real cases</button>`}</span>` : ''}</div>\n\
+      <div class=\"@container max-sm:order-last\"><div class=\"grid grid-cols-[auto_minmax(0,1fr)_auto] @sm:grid-cols-[auto_auto_minmax(2rem,1fr)_auto] items-center gap-x-2 gap-y-1 text-sm text-slate-700\">${limitsHtml(s)}</div></div>\n\
+      <div data-told-words class=\"rounded-lg border border-slate-300 bg-white px-3.5 py-3 ${WORDS}\">${wordsHtml(s, s.text)}</div>\n\
+      ${(s.also || []).map(a => `<div class=\"flex flex-col gap-1.5\"><p class=\"flex items-start gap-1.5 text-sm font-semibold text-amber-800\"><i class=\"ph ph-arrow-bend-down-right text-lg\" aria-hidden=\"true\"></i>${esc(a.when)}</p>\n\
+        <div data-told-words class=\"rounded-lg border border-amber-600 bg-white px-3.5 py-3 ${WORDS}\">${wordsHtml(s, a.text)}</div></div>`).join('')}\n\
+    </div>`;\n\
+\n\
+  const html = (stages, o = {}) => {\n\
+    for (const s of stages) BYID.set(s.id, s);\n\
+    const at = stages.some(s => s.id === o.at) ? o.at : stages[0].id;\n\
+    return `<div data-told data-diagram=\"told-stage\" class=\"flex min-w-0 flex-col gap-3 text-slate-700\">\n\
+      ${stages.length > 1 ? `<div role=\"tablist\" aria-label=\"Instructions\" class=\"flex gap-1 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:flex-wrap\">${stages.map(s => `<button type=\"button\" role=\"tab\" data-told-pick=\"${esc(s.id)}\" aria-selected=\"${s.id === at}\"\n\
+        class=\"inline-flex shrink-0 whitespace-nowrap min-h-8 max-sm:min-h-10 cursor-pointer items-center gap-1.5 rounded-md bg-slate-200 px-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-300 aria-selected:bg-slate-800 aria-selected:text-white\"><i class=\"ph ${ph(s.icon)} text-base\" aria-hidden=\"true\"></i>${esc(s.title)}</button>`).join('')}</div>` : ''}\n\
+      ${stages.map(s => stageHtml(s, o, s.id === at)).join('')}</div>`;\n\
+  };\n\
+\n\
+\n\
+ \n\
+  const frameUrl = (s, data) => {\n\
+    const u = new URL('../pages/inspection.html', location.href), use = new URLSearchParams(location.search).get('use');\n\
+    if (use) u.searchParams.set('use', use);\n\
+    u.hash = 'src=' + data + ':' + s.cases;\n\
+    return u.href;\n\
+  };\n\
+  const open = (s, o = {}) => window.swipeDeck?.open({\n\
+    count: 1, title: s.title, icon: 'ph-columns', slideScroll: false, innerClass: 'h-full w-full min-w-0', slideClass: '@container',\n\
+    render: (i, el) => {\n\
+      el.innerHTML = `<div class=\"grid h-full min-h-0 grid-cols-1 @min-[1500px]:grid-cols-[minmax(0,1fr)_minmax(0,2.6fr)]\">\n\
+        <div class=\"hidden min-h-0 overflow-y-auto border-r border-base-300 p-4 @min-[1500px]:block\">${html([s], { bare: true })}</div>\n\
+        <iframe src=\"${esc(frameUrl(s, o.data))}\" title=\"${esc(s.title)}: real cases\" class=\"block h-full w-full border-0 bg-base-200\"></iframe></div>`;\n\
+    },\n\
+  });\n\
+\n\
+  document.addEventListener('click', e => {\n\
+    const pick = e.target.closest?.('[data-told-pick]'), door = e.target.closest?.('[data-told-cases]');\n\
+    if (door) return void open(BYID.get(door.dataset.toldCases), { data: door.dataset.toldData });\n\
+    if (!pick) return;\n\
+    const root = pick.closest('[data-told]');\n\
+    for (const b of root.querySelectorAll('[data-told-pick]')) b.setAttribute('aria-selected', String(b === pick));\n\
+    for (const el of root.querySelectorAll('[data-told-stage]')) el.hidden = el.dataset.toldStage !== pick.dataset.toldPick;\n\
+  });\n\
+\n\
+  window.Told = { usable, html, open };\n\
 })();\n\
 ",
   "lib/kits/traffic-log.js": "\n\
