@@ -9868,6 +9868,8 @@
 
 ["comment","A series that does not load leaves the lanes, and says why.",[],[]],
 
+["comment","Without it the series stands, less the parts it draws.",[],[]],
+
 ["comment","The strip and the series, DOM objects kept out of the reactive state.",[],[]],
 
 ["comment",[
@@ -9896,6 +9898,8 @@
 "The Map's pane sets the height, so the list and the panel share one screen.",
 "On a phone the panel ends above the launcher."
 ],[],[]],
+
+["comment","Past four steps, a stacked list pushes the panel down by a row each.",[],[]],
 
 ["comment","Again once the loading mark, which stood under it, has gone.",[],[]],
 
@@ -48954,10 +48958,20 @@
 "`zone` names the heading it stands under, and `zones` keeps their order. A",
 "row's `from` names the step whose output it reads. Each `svg` is the inside",
 "of a drawing 358 wide. Every word and count drawn comes from that file, with",
-"the date it was read beside the title."
+"the date it was read beside the title; a deck read on another date states its",
+"own `read`.",
+"",
+"`told` holds the stages of the process where a model works (kits/told.js),",
+"each naming the `step` it belongs to. A step with one or more gets a part of",
+"text after its drawn ones, \"What Gemini is told\". Under WHOLE it is one more",
+"part of the strip; from WHOLE up it is a column of its own at the right,",
+"which scrolls by itself. attach() and open() take opts.data, the owner/repo@ref",
+"its cases are read from. Without kits/told.js the part is left out."
 ],[],[]],
 
 ["comment","Marks only: no element that loads, links or runs, and no handler.",[],[]],
+
+["comment","The part of text each step's stages make, added to the series once.",[],[]],
 
 ["comment",[
 "The step a row reads from: a line joins their numbers where the rows",
@@ -48970,6 +48984,8 @@
 "further on that reads its output, and names it."
 ],[],[]],
 
+["comment","Where two of these lines run over one another, the longer stands higher.",[],[]],
+
 ["comment","o.bare leaves the title to the panel's head, which shows it under the tabs.",[],[]],
 
 ["comment","`below` puts the link under the drawing, beside a line that ends it.",[],[]],
@@ -48978,6 +48994,11 @@
 "One part in the takeover. In a wide pane it is drawn as large as the pane's",
 "height allows, and the parts before and after it stand at its sides, each",
 "a button that goes there. The slide is the size container these measure."
+],[],[]],
+
+["comment",[
+"A part of text takes the slide, with nothing at its sides; a long text",
+"runs on in a second column."
 ],[],[]],
 
 ["comment",[
@@ -49001,6 +49022,8 @@
 "One step's parts under their headings, drawn into el. A part whose title is",
 "its heading's own shows the heading alone."
 ],[],[]],
+
+["comment","The part of text stands in a column at the right, the pane's height.",[],[]],
 
 ["comment","A title grows with its drawing, so it stays the larger of the two.",[],[]],
 
@@ -92280,6 +92303,42 @@
 ["comment","a frame whose policy refuses eval",[],[]],
 
 ["comment","cross-origin: nothing to reach",[],[]]
+]],
+["lib/kits/told.js",[
+["header",[
+"told.js: what a model is told at one or more stages of a process. For each",
+"stage: the instruction word for word, with a mark where the caller puts its",
+"material, the model that answers, the size limits, the words a second try",
+"adds, and a door to the stage's real cases.",
+"",
+"  Told.usable(stages)        whether every stage has an id, a title and a text",
+"  Told.html(stages, opts)    the stages, one shown, under a row of names",
+"  Told.open(stage, opts)     its real cases in the Swipe Deck takeover",
+"",
+"html() opts: at, the id of the stage to show; data, the repository and ref",
+"that hold the cases, as owner/repo@ref.",
+"",
+"A stage is { id, title, icon, model, api?, file, text, slots: { name: {",
+"label, icon } }, limits: [{ icon, label, value, unit? }], also?: [{ when,",
+"text }], cases?, trial? }, and `⟦name⟧` in a text marks a slot. The writer is",
+"web-tools-private:programs/background/gemini_told.py. `cases` is the path of",
+"an inspection/1 payload, `trial` the model that answered them when they are a",
+"trial, drawn by pages/inspection.html in a frame, beside",
+"the instruction where the pane is wide.",
+"",
+"One listener on the document answers the names and the door, so a caller may",
+"put the HTML anywhere, a takeover included."
+],[],[]],
+
+["comment",[
+"The words as they are, Markdown marks included; a heading line is bold.",
+"A line broken only to keep the script narrow runs on here."
+],[],[]],
+
+["comment",[
+"The page that draws the cases, from this page's own site, on the same ref",
+"of the library."
+],[],[]]
 ]],
 ["lib/kits/traffic-log.js",[
 ["header",[
@@ -155577,6 +155636,13 @@
 ["comment",[
 "Run apart, each under its own TZ: a date on the page is the reader's local",
 "date for an instant, and the day a record writes for a session's day."
+],[],[]]
+]],
+["node/test/told.test.mjs",[
+["header",[
+"Verifies kits/told.js, what a model is told at each stage, and the part",
+"kits/diagram-series.js gives it in a step: the instruction word for word with",
+"its slots named, one stage shown at a time, and the door to its real cases."
 ],[],[]]
 ]],
 ["node/test/tools-index.test.mjs",[

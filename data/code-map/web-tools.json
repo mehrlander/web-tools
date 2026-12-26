@@ -336,7 +336,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 1239,
-   "bytes": 86841,
+   "bytes": 86847,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -1053,17 +1053,17 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 338,
-   "bytes": 21653,
+   "lines": 341,
+   "bytes": 22020,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 18426,
-     "gz": 5827
+     "raw": 18654,
+     "gz": 5908
     },
     "lib": {
-     "raw": 18426,
-     "gz": 5827
+     "raw": 18654,
+     "gz": 5908
     }
    },
    "reads": [
@@ -3777,17 +3777,17 @@
    "path": "lib/kits/diagram-series.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 347,
-   "bytes": 29650,
-   "tests": 1,
+   "lines": 378,
+   "bytes": 32525,
+   "tests": 2,
    "bundle": {
     "app": {
-     "raw": 26036,
-     "gz": 8031
+     "raw": 28184,
+     "gz": 8560
     },
     "lib": {
-     "raw": 26036,
-     "gz": 8031
+     "raw": 28184,
+     "gz": 8560
     }
    }
   },
@@ -5195,7 +5195,7 @@
    "family": "shared:both",
    "lines": 664,
    "bytes": 35308,
-   "tests": 19,
+   "tests": 20,
    "bundle": {
     "app": {
      "raw": 23036,
@@ -7411,6 +7411,24 @@
    }
   },
   {
+   "path": "lib/kits/told.js",
+   "layer": "kit",
+   "family": "alpineComponents/diagram-map",
+   "lines": 94,
+   "bytes": 8015,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 6981,
+     "gz": 2560
+    },
+    "lib": {
+     "raw": 6981,
+     "gz": 2560
+    }
+   }
+  },
+  {
    "path": "lib/kits/traffic-log.js",
    "layer": "kit",
    "family": "kits/traffic-*",
@@ -8025,7 +8043,7 @@
    "family": "loader",
    "lines": 463,
    "bytes": 22889,
-   "tests": 143,
+   "tests": 144,
    "bundle": {
     "app": {
      "raw": 14362,
@@ -10359,7 +10377,8 @@
    "files": [
     "lib/alpineComponents/diagram-map.js",
     "lib/kits/diagram-series.js",
-    "lib/kits/figure-lanes.js"
+    "lib/kits/figure-lanes.js",
+    "lib/kits/told.js"
    ],
    "head": "lib/alpineComponents/diagram-map.js"
   },
@@ -12987,6 +13006,11 @@
   {
    "from": "lib/alpineComponents/diagram-map.js",
    "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/diagram-map.js",
+   "to": "lib/kits/told.js",
    "kind": "loads"
   },
   {
