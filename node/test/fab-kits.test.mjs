@@ -6,9 +6,7 @@
 //   - every tab and tool of the floor panel is drawn by a file of its own, or
 //     by fab-floor.js while INLINE still names it. INLINE only shrinks: a new
 //     tab gets a file, and a tab that moves out leaves the list.
-//   - every kit registers what the table says, and no name is defined twice.
-//   - a name one file reads or sets is there when it does: its own, fab.js's, that
-//     of a kit it needs, or a door or a rest, which stand in until the kit joins.
+//   - what holdParts (part-facts.mjs) holds of any component's parts.
 //   - a launcher that starts with no kit loads each through its doors.
 // No line limit applies: the owner declined one on 2026-12-11.
 
@@ -21,7 +19,7 @@ import { repoRoot } from '../repo-root.mjs';
 import { FAB_KITS, FLOOR_PARTS, FRAME, FabParts, KIT_FILES, PART_FILES } from './fab-source.mjs';
 import { makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
-import { facts, ownObject, partObject, property, walk } from './part-facts.mjs';
+import { facts, holdParts, property, walk } from './part-facts.mjs';
 
 // Traffic is a component of its own already (traffic-view.js), which fab-floor.js
 // mounts; Console and Peek are kits (console.js, peek.js) given a place here.
@@ -31,11 +29,8 @@ const read = f => readFileSync(path.join(repoRoot, f), 'utf8');
 const frame = read(FRAME);
 const keysOf = (name) => [...frame.slice(frame.indexOf('const ' + name + ' = ['), frame.indexOf('\n];', frame.indexOf('const ' + name + ' = ['))).matchAll(/^  \{ key: '([\w-]+)'/gm)].map(m => m[1]);
 
-// ── What each file defines and reads (part-facts.mjs) ──────────────────────
-const kitFacts = Object.fromEntries(Object.entries(FAB_KITS).map(([key, kit]) => [key, facts('lib/' + kit.path, partObject(kit.ns))]));
-const core = facts(FRAME, ownObject);
-const needsOf = (key, out = new Set([key])) => { for (const k of FAB_KITS[key].needs || []) if (!out.has(k)) { out.add(k); needsOf(k, out); } return out; };
-const stubs = new Map(Object.entries(FAB_KITS).flatMap(([key, k]) => [...(k.doors || []), ...(k.rests || [])].map(n => [n, key])));
+const { core, parts: kitFacts, owner, stubs, reach } = holdParts(test, { component: FRAME, table: FAB_KITS,
+  kits: readdirSync(path.join(repoRoot, 'lib/kits')).filter(f => /^fab-.*\.js$/.test(f)).map(f => 'lib/kits/' + f) });
 
 const kitOf = new Function('return ' + /const FLOOR_KIT = (\{[^}]*\});/.exec(frame)[1])();
 test('every floor panel tab and tool is drawn by a file of its own, or by fab-floor.js while INLINE names it', () => {
@@ -46,15 +41,6 @@ test('every floor panel tab and tool is drawn by a file of its own, or by fab-fl
   assert.deepEqual(keys.filter(k => !drawn(k).length && !INLINE.includes(k)), [],
     'a new tab of the floor panel gets a file of its own: a kit in FAB_KITS and FLOOR_KIT, or a component in FLOOR_PARTS (fab.js)');
   assert.deepEqual(INLINE.filter(k => !keys.includes(k) || drawn(k).length), [], 'these left fab-floor.js; drop them from INLINE');
-});
-
-test('the table and the files name the same kits', () => {
-  assert.deepEqual(KIT_FILES.slice().sort(), readdirSync(path.join(repoRoot, 'lib/kits')).filter(f => /^fab-.*\.js$/.test(f)).map(f => 'lib/kits/' + f).sort());
-  for (const [key, kit] of Object.entries(FAB_KITS)) {
-    assert.equal(kit.path, `kits/fab-${key}.js`);
-    for (const n of kit.needs || []) assert.ok(FAB_KITS[n], `${key} needs ${n}, which is no kit`);
-    for (const n of [...(kit.doors || []), ...(kit.rests || [])]) assert.equal(kitFacts[key].defs.get(n), 'method', `${key} offers ${n}, which is no method of ${kit.path}`);
-  }
 });
 
 test('a seat in the markup has a kit that draws it, and each kit\'s seats have a place', () => {
@@ -79,41 +65,18 @@ test('a seat closes what it opens and nothing else', () => {
   }
 });
 
-test('no member of the launcher is defined twice', () => {
-  const where = new Map(), bad = [...core.twice.map(k => k + ' twice in fab.js')];
-  for (const [name, f] of [['fab.js', core], ...Object.entries(kitFacts)]) {
-    if (name !== 'fab.js') bad.push(...f.twice.map(k => `${k} twice in ${f.file}`));
-    for (const k of f.defs.keys()) { if (where.has(k) && k !== 'openNotes') bad.push(`${k} in ${where.get(k)} and ${f.file}`); where.set(k, f.file); }
-  }
-  assert.deepEqual(bad, []);
-});
-
-for (const [name, f, reach] of [['fab.js', core, []], ...Object.entries(kitFacts).map(([k, f]) => [k, f, [...needsOf(k)]]),
-]) test(`${name}: every launcher member it reads or sets is there when it does`, () => {
-  const owner = new Map(); for (const [k, kf] of Object.entries(kitFacts)) for (const n of kf.defs.keys()) owner.set(n, k);
-  const bad = [];
-  for (const [n, { soft }] of f.reads) {
-    if (!owner.has(n) || core.defs.has(n) || reach.includes(owner.get(n)) || stubs.has(n) || soft) continue;
-    bad.push(`${n}, of ${owner.get(n)}`);
-  }
-  // A kit brings its members' starting values, so one set before it joins is lost.
-  for (const n of f.sets) if (owner.has(n) && !core.defs.has(n) && !reach.includes(owner.get(n))) bad.push(`${n}, set, of ${owner.get(n)}`);
-  assert.deepEqual(bad, [], `${name} reads members of a kit that may not have joined: give the reader the kit in \`needs\`, or make the name a door or a rest (fab.js, FAB_KITS)`);
-});
-
 test('a name the launcher\'s code reads is one it defines or sets', () => {
   const all = [core, ...Object.values(kitFacts)];
-  const known = new Set(all.flatMap(f => [...f.defs.keys(), ...f.sets, ...(f.src.match(/Object\.assign\(this, \{[^}]*\}/g) || []).join(' ').match(/\w+(?=:)/g) || []]));
+  const known = new Set(['openPart', 'joinPart', 'drawPart', 'partIn', 'partErr', 'partSeats', ...all.flatMap(f => [...f.defs.keys(), ...f.sets, ...(f.src.match(/Object\.assign\(this, \{[^}]*\}/g) || []).join(' ').match(/\w+(?=:)/g) || []])]);
   const bad = [], ours = /^(?!\$)(_|.*[a-z][A-Z]|[A-Z][A-Z_]{3,}$)/;
   for (const f of all) for (const n of f.reads.keys()) if (ours.test(n) && !known.has(n) && !stubs.has(n)) bad.push(`${n} in ${f.file}`);
   assert.deepEqual(bad, []);
 });
 
 for (const f of PART_FILES) test(`${path.basename(f)}: the launcher members it reads come with the kit it needs`, () => {
-  const key = Object.keys(FLOOR_PARTS).find(k => 'lib/' + FLOOR_PARTS[k].file === f), reach = needsOf(FLOOR_PARTS[key].needs);
-  const owner = new Map(); for (const [k, kf] of Object.entries(kitFacts)) for (const n of kf.defs.keys()) owner.set(n, k);
+  const key = Object.keys(FLOOR_PARTS).find(k => 'lib/' + FLOOR_PARTS[k].file === f), has = reach(FLOOR_PARTS[key].needs);
   const part = facts(f, (ast) => { let out = null; walk(ast, n => { if (n.type === 'ObjectExpression' && property(n, 'template')) out ??= n; }); return out; });
-  assert.deepEqual([...part.reads].filter(([n, { soft }]) => !soft && !part.defs.has(n) && !core.defs.has(n) && owner.has(n) && !reach.has(owner.get(n)) && !stubs.has(n)).map(([n]) => `${n}, of ${owner.get(n)}`), []);
+  assert.deepEqual([...part.reads].filter(([n, { soft }]) => !soft && !part.defs.has(n) && !core.defs.has(n) && owner.has(n) && !has.includes(owner.get(n)) && !stubs.has(n)).map(([n]) => `${n}, of ${owner.get(n)}`), []);
 });
 
 // ── A launcher that starts with none of them ────────────────────────────────
@@ -137,7 +100,7 @@ test('at rest it asks for no kit, and holds none of their markup', async () => {
   const { host, d, gone } = await mount();
   try {
     assert.deepEqual(kitsAsked(), []);
-    assert.deepEqual(Object.keys(d.kitIn), []);
+    assert.deepEqual(Object.keys(d.partIn), []);
     assert.equal(host.querySelector('[data-fab-radial], [data-fab-notes], [data-fab-dock], [data-fab-pad], [data-fab-floor-footer], [data-fab-floor-track], [data-fab-drag-wash], [data-fab-tab], [data-fab-newer]'), null);
     assert.equal(host.querySelectorAll('[data-fab-bottom-head] [data-floor-key]').length, keysOf('FLOOR_VIEWS').length, 'the footer names every tab');
     d.closeRadial(); d.noteViewportFit(); d.close();
@@ -153,7 +116,10 @@ test('a mount Alpine reached before the launcher\'s file was in is started by th
     assert.equal(d.openDrawer, undefined);
     runLib(window, FRAME);
     await until(() => host.querySelector('[data-web-tools-fab] [data-fab-wrap]'), 'the launcher');
-    assert.equal(typeof Alpine.$data(host.firstElementChild).openDrawer, 'function');
+    const late = Alpine.$data(host.firstElementChild);
+    late.openDrawer(); await until(() => host.querySelector('[data-fab-dock]'), 'the sidebar, on a tap');
+    assert.equal(late.layers.length > 0 && typeof late.ensurePicker, 'function');
+    await late.openRadial(); assert.equal(late.radial, true, 'and a door');
   } finally { await gone(); }
 });
 
@@ -166,9 +132,9 @@ test('the sidebar opens on the tap, says it is loading, and is drawn when its fi
     await until(() => host.querySelector('[data-fab-dock]'), 'the sidebar\'s body');
     await until(() => host.querySelector('[data-fab-drawer-wait]').style.display === 'none', 'the waiting line to go');
     assert.ok(host.querySelector('[data-render-version]'), 'the Render tab\'s head has its seat');
-    assert.equal(d.kitIn.text, undefined, 'the Text tab\'s file waits for the tab');
+    assert.equal(d.partIn.text, undefined, 'the Text tab\'s file waits for the tab');
     d.setTab('text');
-    await until(() => d.kitIn.text && d.textScanned !== undefined, 'the Text tab');
+    await until(() => d.partIn.text && d.textScanned !== undefined, 'the Text tab');
   } finally { d.close(); await gone(); }
 });
 
@@ -284,11 +250,11 @@ test('a file that would not load leaves a line that says so, and the next openin
   try {
     refuse = p => p === 'kits/fab-search.js';
     d.openFloor('search');
-    await until(() => d.kitError.search, 'the error');
+    await until(() => d.partErr.search, 'the error');
     assert.match(host.querySelector('[data-fab-floor-page="search"] [data-fab-floor-part-loading]').textContent, /could not be loaded/);
     refuse = () => false;
     d.openFloor('new'); await tick(2); d.openFloor('search');
-    await until(() => d.kitIn.search, 'the second ask');
+    await until(() => d.partIn.search, 'the second ask');
   } finally { refuse = () => false; d.closeFloor(); await gone(); }
 });
 
@@ -300,10 +266,10 @@ test('a kit that joins after the view moved under the open sidebar is told what 
     d._kitsTell('subjectChanged', { repo: false, ref: true, path: false });
     d._kitsTell('subjectChanged', { repo: false, ref: false, path: true });
     d.open = false;
-    await d._kitLoad('refs');
+    await d.openPart('refs');
     let heard = null; const was = window.FabText?.subjectChanged;
     await window.gh.load('kits/fab-text.js'); window.FabText.subjectChanged = (m) => { heard = m; };
-    await d._kitLoad('text');
+    await d.openPart('text');
     assert.deepEqual({ ...heard }, { repo: false, ref: true, path: true });
     window.FabText.subjectChanged = was;
   } finally { await gone(); }
@@ -388,8 +354,8 @@ test('a tap whose file could not be read says so', async () => {
     d.doorNote = ''; await d.openNotes();
     assert.match(d.doorNote, /could not be loaded/);
     d.doorNote = '';
-    d.openDrawer(); await until(() => d.kitIn.drawer, 'the sidebar');
-    d.setTab('text'); await until(() => d.kitError.text, 'the Text tab\'s error');
+    d.openDrawer(); await until(() => d.partIn.drawer, 'the sidebar');
+    d.setTab('text'); await until(() => d.partErr.text, 'the Text tab\'s error');
     const line = host.querySelector('[data-fab-pane-wait]');
     await until(() => line.style.display !== 'none' && /could not be loaded/.test(line.textContent), 'the line in the Text tab');
     assert.equal(d.doorNote, '', 'the tab says it in its own place');
@@ -397,7 +363,7 @@ test('a tap whose file could not be read says so', async () => {
 });
 
 test('a kit here before its launcher is told once that it joined', async () => {
-  const first = await mount(); await first.d._kitLoad('traffic'); await first.gone();
+  const first = await mount(); await first.d.openPart('traffic'); await first.gone();
   const T = window.FabTraffic, was = T.joined; let n = 0;
   T.joined = function () { n++; was.call(this); };
   const host = doc.createElement('div');
@@ -406,7 +372,7 @@ test('a kit here before its launcher is told once that it joined', async () => {
   const d = Alpine.$data(host.firstElementChild);
   try {
     assert.equal(n, 1);
-    await d._kitLoad('ring');
+    await d.openPart('ring');
     assert.equal(n, 1, 'and not again when another joins');
   } finally { host.remove(); await tick(2); T.joined = was; }
 });
@@ -414,7 +380,7 @@ test('a kit here before its launcher is told once that it joined', async () => {
 test('a kit that arrives after its launcher was taken down does not join it', async () => {
   const { host, d, gone } = await mount();
   const arrive = later('kits/fab-traffic.js');
-  const p = d._kitLoad('traffic'); Alpine.destroyTree(host); await gone();
+  const p = d.openPart('traffic'); Alpine.destroyTree(host); await gone();
   let n = 0; const add = window.addEventListener; window.addEventListener = function (t, ...a) { if (t === 'traffic') n++; return add.call(this, t, ...a); };
   try { await arrive(); assert.equal(await p, false); assert.equal(n, 0); } finally { window.addEventListener = add; }
 });
@@ -428,7 +394,7 @@ test('a kit whose first read is dropped is read again', async () => {
     if (!kept.has(p) || o?.retry) kept.set(p, reads++ ? load(p, o) : Promise.reject(new Error('dropped')));
     return kept.get(p);
   };
-  try { assert.equal(await d._kitLoad('ring'), true); assert.equal(reads, 2); } finally { window.gh.load = load; await gone(); }
+  try { assert.equal(await d.openPart('ring'), true); assert.equal(reads, 2); } finally { window.gh.load = load; await gone(); }
 });
 
 test('a floor tab whose own file cannot be read says so and is asked for again only when it is opened again', async () => {
@@ -453,7 +419,7 @@ test('an idle page that read the launcher by address reads the panel\'s file ahe
     window.__ghFiles = { 'lib/alpineComponents/fab.js': { inlined } };
     const { host, d, gone } = await mount();
     try {
-      if (!inlined) await until(() => d.kitIn.floor, 'the panel\'s file');
+      if (!inlined) await until(() => d.partIn.floor, 'the panel\'s file');
       assert.deepEqual(kitsAsked(), wanted, inlined ? 'a pre-build holds it already' : 'that one alone');
       assert.equal(host.querySelector('[data-fab-floor-track], [data-fab-floor-footer]'), null);
     } finally { await gone(); }
@@ -491,10 +457,10 @@ test('a view off the default branch, a mark pad, a deck and a walkthrough each b
   const root = doc.documentElement;
   const cases = [
     ['newer', () => { window.localStorage.setItem('ghToken', 'x'); window.history.replaceState(null, '', '?use=claude/x'); },
-      () => { window.localStorage.removeItem('ghToken'); window.history.replaceState(null, '', window.location.pathname); }, d => d.kitIn.newer],
+      () => { window.localStorage.removeItem('ghToken'); window.history.replaceState(null, '', window.location.pathname); }, d => d.partIn.newer],
     ['tuck', () => window.dispatchEvent(new window.CustomEvent('mark-pad', { detail: { shown: true } })), () => {}, d => d.tuckNow],
     ['tuck', () => root.setAttribute('data-deck-open', ''), () => root.removeAttribute('data-deck-open'), d => d.deckOpen],
-    ['dock', () => window.dispatchEvent(new window.CustomEvent('look:start')), () => {}, d => d.kitIn.dock],
+    ['dock', () => window.dispatchEvent(new window.CustomEvent('look:start')), () => {}, d => d.partIn.dock],
   ];
   for (const [key, make, undo, held] of cases) {
     if (key === 'newer') make();

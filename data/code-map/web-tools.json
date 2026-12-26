@@ -64,7 +64,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 5417,
-   "bytes": 312876,
+   "bytes": 312926,
    "tests": 127,
    "reads": [
     "state/activity.json",
@@ -336,7 +336,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 1239,
-   "bytes": 86841,
+   "bytes": 86847,
    "tests": 3,
    "boot": "prebuild"
   },
@@ -650,8 +650,8 @@
    "path": "pages/toss-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2206,
-   "bytes": 123015,
+   "lines": 2214,
+   "bytes": 123454,
    "tests": 64,
    "boot": "loader",
    "routes": [
@@ -1053,17 +1053,17 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 338,
-   "bytes": 21653,
+   "lines": 341,
+   "bytes": 22020,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 18426,
-     "gz": 5827
+     "raw": 18654,
+     "gz": 5908
     },
     "lib": {
-     "raw": 18426,
-     "gz": 5827
+     "raw": 18654,
+     "gz": 5908
     }
    },
    "reads": [
@@ -1166,17 +1166,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 2773,
-   "bytes": 162485,
+   "lines": 2687,
+   "bytes": 158782,
    "tests": 73,
    "bundle": {
     "app": {
-     "raw": 102773,
-     "gz": 27077
+     "raw": 99858,
+     "gz": 26271
     },
     "lib": {
-     "raw": 102773,
-     "gz": 27077
+     "raw": 99858,
+     "gz": 26271
     }
    },
    "hears": [
@@ -1750,17 +1750,17 @@
    "path": "lib/alpineComponents/map-glossary.js",
    "layer": "component",
    "family": "alpineComponents/map-glossary",
-   "lines": 171,
-   "bytes": 11540,
+   "lines": 172,
+   "bytes": 11602,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 10982,
-     "gz": 3552
+     "raw": 11047,
+     "gz": 3560
     },
     "lib": {
-     "raw": 10982,
-     "gz": 3552
+     "raw": 11047,
+     "gz": 3560
     }
    },
    "reads": [
@@ -2128,17 +2128,17 @@
    "path": "lib/alpineComponents/map-tests.js",
    "layer": "component",
    "family": "alpineComponents/map-tests",
-   "lines": 1320,
-   "bytes": 96701,
+   "lines": 1321,
+   "bytes": 97010,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 91695,
-     "gz": 21417
+     "raw": 92007,
+     "gz": 21502
     },
     "lib": {
-     "raw": 91695,
-     "gz": 21417
+     "raw": 92007,
+     "gz": 21502
     }
    },
    "reads": [
@@ -3057,8 +3057,8 @@
    "path": "lib/gh-api.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 957,
-   "bytes": 49088,
+   "lines": 977,
+   "bytes": 50110,
    "tests": 53
   },
   {
@@ -3067,7 +3067,7 @@
    "family": "loader",
    "lines": 309,
    "bytes": 15130,
-   "tests": 12,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 9848,
@@ -3777,17 +3777,17 @@
    "path": "lib/kits/diagram-series.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 347,
-   "bytes": 29650,
-   "tests": 1,
+   "lines": 378,
+   "bytes": 32525,
+   "tests": 2,
    "bundle": {
     "app": {
-     "raw": 26036,
-     "gz": 8031
+     "raw": 28184,
+     "gz": 8560
     },
     "lib": {
-     "raw": 26036,
-     "gz": 8031
+     "raw": 28184,
+     "gz": 8560
     }
    }
   },
@@ -4361,11 +4361,11 @@
    "bundle": {
     "app": {
      "raw": 19495,
-     "gz": 5449
+     "gz": 5448
     },
     "lib": {
      "raw": 19495,
-     "gz": 5449
+     "gz": 5448
     }
    }
   },
@@ -4413,16 +4413,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 711,
-   "bytes": 46595,
+   "bytes": 46590,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 34578,
-     "gz": 8719
+     "raw": 34573,
+     "gz": 8715
     },
     "lib": {
-     "raw": 34578,
-     "gz": 8719
+     "raw": 34573,
+     "gz": 8715
     }
    }
   },
@@ -5195,7 +5195,7 @@
    "family": "shared:both",
    "lines": 664,
    "bytes": 35308,
-   "tests": 19,
+   "tests": 20,
    "bundle": {
     "app": {
      "raw": 23036,
@@ -5371,16 +5371,16 @@
    "layer": "kit",
    "family": "kits/map-*",
    "lines": 694,
-   "bytes": 48191,
+   "bytes": 48200,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 32539,
-     "gz": 10076
+     "raw": 32548,
+     "gz": 10083
     },
     "lib": {
-     "raw": 32539,
-     "gz": 10076
+     "raw": 32548,
+     "gz": 10083
     }
    },
    "reads": [
@@ -7411,6 +7411,24 @@
    }
   },
   {
+   "path": "lib/kits/told.js",
+   "layer": "kit",
+   "family": "alpineComponents/diagram-map",
+   "lines": 94,
+   "bytes": 8015,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 6981,
+     "gz": 2560
+    },
+    "lib": {
+     "raw": 6981,
+     "gz": 2560
+    }
+   }
+  },
+  {
    "path": "lib/kits/traffic-log.js",
    "layer": "kit",
    "family": "kits/traffic-*",
@@ -8023,17 +8041,17 @@
    "path": "lib/vanilla-bundle.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 433,
-   "bytes": 21523,
-   "tests": 143,
+   "lines": 463,
+   "bytes": 22889,
+   "tests": 144,
    "bundle": {
     "app": {
-     "raw": 13295,
-     "gz": 4809
+     "raw": 14362,
+     "gz": 5129
     },
     "lib": {
-     "raw": 13295,
-     "gz": 4809
+     "raw": 14362,
+     "gz": 5129
     }
    }
   },
@@ -8653,8 +8671,8 @@
    "path": "node/build/verify-build.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 87,
-   "bytes": 3579,
+   "lines": 90,
+   "bytes": 3755,
    "tests": 0,
    "invocation": "npm:verify-build"
   },
@@ -9049,8 +9067,8 @@
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 358,
-   "bytes": 18815,
+   "lines": 367,
+   "bytes": 19520,
    "tests": 5,
    "invocation": "npm:shot"
   },
@@ -10359,7 +10377,8 @@
    "files": [
     "lib/alpineComponents/diagram-map.js",
     "lib/kits/diagram-series.js",
-    "lib/kits/figure-lanes.js"
+    "lib/kits/figure-lanes.js",
+    "lib/kits/told.js"
    ],
    "head": "lib/alpineComponents/diagram-map.js"
   },
@@ -12987,6 +13006,11 @@
   {
    "from": "lib/alpineComponents/diagram-map.js",
    "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/diagram-map.js",
+   "to": "lib/kits/told.js",
    "kind": "loads"
   },
   {

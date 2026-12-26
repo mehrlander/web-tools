@@ -9868,6 +9868,8 @@
 
 ["comment","A series that does not load leaves the lanes, and says why.",[],[]],
 
+["comment","Without it the series stands, less the parts it draws.",[],[]],
+
 ["comment","The strip and the series, DOM objects kept out of the reactive state.",[],[]],
 
 ["comment",[
@@ -9896,6 +9898,8 @@
 "The Map's pane sets the height, so the list and the panel share one screen.",
 "On a phone the panel ends above the launcher."
 ],[],[]],
+
+["comment","Past four steps, a stacked list pushes the panel down by a row each.",[],[]],
 
 ["comment","Again once the loading mark, which stood under it, has gone.",[],[]],
 
@@ -13324,15 +13328,10 @@
 
 ["comment",[
 "THE LAUNCHER'S PARTS IN FILES OF THEIR OWN. This file is the launcher at rest.",
-"Every other part is a kit: a file at `path` that registers window[ns],",
-"{ seats(), members() }, and joins this component the first time something asks",
-"for it (_kitLoad). Its members become the launcher's own, so `this` is the",
-"launcher in every file, and its markup is drawn where its seat stands",
+"Every other part is a kit, which joins this component the first time something asks",
+"for it (window.viewParts in lib/vanilla-bundle.js says how, and what the table's",
+"`needs`, `doors` and `rests` are). Its markup is drawn where its seat stands",
 "(FAB_SEAT). A page that never opens the sidebar or the panel reads none of them.",
-"  needs  the kits whose members this one reads, which load and join with it",
-"  doors  its methods another file calls first: the call loads the kit, then",
-"         reaches the method; at once when the file is already here",
-"  rests  its methods with nothing to do until it has joined",
 "  opens  the doors that answer a reader's own tap. One whose file could not",
 "         be read says so over the launcher (doorNote), since nothing opened",
 "         to say it in. What each puts up is named, so that one still waiting",
@@ -13343,7 +13342,7 @@
 "subjectChanged({ repo, ref, path }), the launcher describes another view, each",
 "true when that part of the address moved; tokenChanged(), the saved token was",
 "set or cleared; and ticked(), a second of the panel's clock has passed. A kit",
-"already in the window when the launcher is made joins then.",
+"already in the window when the launcher starts joins then.",
 "node/test/fab-kits.test.mjs holds the table to the files."
 ],[],[]],
 
@@ -13355,14 +13354,6 @@
 ["comment",[
 "Where a kit's markup goes: a marker its markup is drawn after, once (_seat).",
 "`when` is what it waits for besides the kit, a term ending in &&."
-],[],[]],
-
-["comment","A kit and every kit it needs, each once.",[],[]],
-
-["comment",[
-"The kits' members laid over the launcher's object, getters kept as getters,",
-"and then their markup, which reads any of them. Through `live`, the reactive",
-"view of that object, whatever read a name before it was there reads it again."
 ],[],[]],
 
 ["comment",[
@@ -13380,8 +13371,6 @@
 "`fn` when the browser has nothing else to do, or a moment later where it",
 "cannot say (Safari has no requestIdleCallback)."
 ],[],[]],
-
-["comment","What stands in for a kit's methods until it joins (doors and rests).",[],[]],
 
 ["comment",[
 "THE FLOOR TABS IN FILES OF THEIR OWN. A tab named here keeps its markup, state",
@@ -13425,11 +13414,10 @@
 ],[],[]],
 
 ["comment",[
-"The kits that have joined this launcher, those told so, the loads under",
-"way, and what moved under the open sidebar while some were still out",
-"(FAB_KITS). A move made while it is closed owes them nothing: opening it",
-"reads the view it is on. `turns`, the last opening asked for in each place",
-"(FAB_KITS, `opens`), and `gone`, this launcher has been taken down."
+"`missed`, what moved under the open sidebar while some kits were still out. A",
+"move made while it is closed owes them nothing: opening it reads the view it is",
+"on. `turns`, the last opening asked for in each place (FAB_KITS, `opens`), and",
+"`gone`, this launcher has been taken down."
 ],[],[]],
 
 ["comment","Every listener and observer the launcher puts on the page goes with it (destroy).",[],[]],
@@ -13967,7 +13955,9 @@
 
 ["comment","The page pill names the page in view from here on.",[],[]],
 
-["comment","The kits that joined as the component was made (FAB_KITS).",[],[]],
+["comment","those here already",[],[]],
+
+["comment","a kit still on its way joins nothing",[],[]],
 
 ["comment",[
 "Take on (or drop) the toss subject. The subject is what the viewer is",
@@ -14226,28 +14216,13 @@
 ],[],[]],
 
 ["comment",[
-"THE KITS (FAB_KITS): which have joined, which could not load, and the",
-"markup each brought, by seat."
+"A reader's own tap on a door (FAB_KITS, `opens`): the kit's own method has the",
+"name once it has joined."
 ],[],[]],
-
-["comment",[
-"Joins a kit, with those it needs, when their files are here. True once",
-"it is in."
-],[],[]],
-
-["comment",[
-"Reads a kit's file and those it needs, and joins them. Resolves to",
-"whether it is in; a file that would not load is asked for again at the",
-"next call."
-],[],[]],
-
-["comment","A door's call: the kit's own method has the name once it has joined.",[],[]],
 
 ["comment","What the launcher says of a tap it could not answer, for four seconds.",[],[]],
 
 ["comment","What a reader who has moved on since has changed.",[],[]],
-
-["comment","Draws a kit's markup after its seat, once.",[],[]],
 
 ["comment",[
 "The Notes tab while its file is on the way: the foothold takes the",
@@ -14484,7 +14459,7 @@
 "idle, every class named in a :class binding of the launcher is set on one hidden",
 "element, and the compile is paid there once. A page with a prebuilt stylesheet",
 "(marked data-app-css) runs no compiler and needs no primer. A kit's markup adds its",
-"own classes as it is drawn (_seat, which hands it over as `part`)."
+"own classes as it is drawn."
 ],[],[]],
 
 ["comment",[
@@ -14836,7 +14811,11 @@
 
 ["comment","This library's own repository and its site.",[],[]],
 
-["comment","A page's own mount that Alpine reached before this file was in holds nothing yet.",[],[]]
+["comment",[
+"A page's own mount that Alpine reached before this file was in holds nothing yet.",
+"It starts a moment after the empty one ends: started at once, Alpine would copy the",
+"launcher's members onto the empty one's object, which no kit would join."
+],[],[]]
 ]],
 ["lib/alpineComponents/file-browser.js",[
 ["header",[
@@ -39627,6 +39606,14 @@
 ],[],[]],
 
 ["comment",[
+"A library file GitHub's API refused, because the hour's calls are spent or",
+"too many came at once. raw.githubusercontent.com is not under those limits,",
+"though a branch's file there can be five minutes old. Where it cannot help,",
+"the file is asked for again as any read is, and gh-auth.js then says on the",
+"page what was refused."
+],[],[]],
+
+["comment",[
 "The half of load() that runs the text, apart so that a pre-build can hold",
 "a file back until something it registers is asked for (lib/build.js,",
 "`defer`)."
@@ -39887,6 +39874,11 @@
 "`run: true` says the caller will run the text rather than show it. Here it",
 "changes nothing; under a pre-build it is what lets the build answer from",
 "its own copy, which carries no comments (lib/build.js, `bare`)."
+],[],[]],
+
+["comment",[
+"A read made to run a file has another way to it (_refused), so gh-auth.js",
+"does not take the page over a first refusal."
 ],[],[]],
 
 ["comment",[
@@ -48979,10 +48971,20 @@
 "`zone` names the heading it stands under, and `zones` keeps their order. A",
 "row's `from` names the step whose output it reads. Each `svg` is the inside",
 "of a drawing 358 wide. Every word and count drawn comes from that file, with",
-"the date it was read beside the title."
+"the date it was read beside the title; a deck read on another date states its",
+"own `read`.",
+"",
+"`told` holds the stages of the process where a model works (kits/told.js),",
+"each naming the `step` it belongs to. A step with one or more gets a part of",
+"text after its drawn ones, \"What Gemini is told\". Under WHOLE it is one more",
+"part of the strip; from WHOLE up it is a column of its own at the right,",
+"which scrolls by itself. attach() and open() take opts.data, the owner/repo@ref",
+"its cases are read from. Without kits/told.js the part is left out."
 ],[],[]],
 
 ["comment","Marks only: no element that loads, links or runs, and no handler.",[],[]],
+
+["comment","The part of text each step's stages make, added to the series once.",[],[]],
 
 ["comment",[
 "The step a row reads from: a line joins their numbers where the rows",
@@ -48995,6 +48997,8 @@
 "further on that reads its output, and names it."
 ],[],[]],
 
+["comment","Where two of these lines run over one another, the longer stands higher.",[],[]],
+
 ["comment","o.bare leaves the title to the panel's head, which shows it under the tabs.",[],[]],
 
 ["comment","`below` puts the link under the drawing, beside a line that ends it.",[],[]],
@@ -49003,6 +49007,11 @@
 "One part in the takeover. In a wide pane it is drawn as large as the pane's",
 "height allows, and the parts before and after it stand at its sides, each",
 "a button that goes there. The slide is the size container these measure."
+],[],[]],
+
+["comment",[
+"A part of text takes the slide, with nothing at its sides; a long text",
+"runs on in a second column."
 ],[],[]],
 
 ["comment",[
@@ -49026,6 +49035,8 @@
 "One step's parts under their headings, drawn into el. A part whose title is",
 "its heading's own shows the heading alone."
 ],[],[]],
+
+["comment","The part of text stands in a column at the right, the pane's height.",[],[]],
 
 ["comment","A title grows with its drawing, so it stays the larger of the two.",[],[]],
 
@@ -92306,6 +92317,42 @@
 
 ["comment","cross-origin: nothing to reach",[],[]]
 ]],
+["lib/kits/told.js",[
+["header",[
+"told.js: what a model is told at one or more stages of a process. For each",
+"stage: the instruction word for word, with a mark where the caller puts its",
+"material, the model that answers, the size limits, the words a second try",
+"adds, and a door to the stage's real cases.",
+"",
+"  Told.usable(stages)        whether every stage has an id, a title and a text",
+"  Told.html(stages, opts)    the stages, one shown, under a row of names",
+"  Told.open(stage, opts)     its real cases in the Swipe Deck takeover",
+"",
+"html() opts: at, the id of the stage to show; data, the repository and ref",
+"that hold the cases, as owner/repo@ref.",
+"",
+"A stage is { id, title, icon, model, api?, file, text, slots: { name: {",
+"label, icon } }, limits: [{ icon, label, value, unit? }], also?: [{ when,",
+"text }], cases?, trial? }, and `⟦name⟧` in a text marks a slot. The writer is",
+"web-tools-private:programs/background/gemini_told.py. `cases` is the path of",
+"an inspection/1 payload, `trial` the model that answered them when they are a",
+"trial, drawn by pages/inspection.html in a frame, beside",
+"the instruction where the pane is wide.",
+"",
+"One listener on the document answers the names and the door, so a caller may",
+"put the HTML anywhere, a takeover included."
+],[],[]],
+
+["comment",[
+"The words as they are, Markdown marks included; a heading line is bold.",
+"A line broken only to keep the script narrow runs on here."
+],[],[]],
+
+["comment",[
+"The page that draws the cases, from this page's own site, on the same ref",
+"of the library."
+],[],[]]
+]],
 ["lib/kits/traffic-log.js",[
 ["header",[
 "── traffic-log: the app keeps its calls, and files them on a tap ───────────",
@@ -100630,18 +100677,18 @@
 "  const own = { …the component… }",
 "  return viewParts(own, 'alpineComponents/stage.js', {",
 "    reader: { path: 'kits/stage-reader.js', ns: 'StageReader', what: 'The reader', doors: ['readerAt'] } })",
-"A part's file sets window[ns] to { members(shared), seats(shared) }, as the",
-"launcher's kits do. openPart(key) runs the file the first time it is asked and lays the",
-"members on the component, so `this` is the component in every file. It answers",
-"whether the part is open, once its markup is drawn. seats() is that markup by",
-"name, and the component's template has the places:",
+"A part's file sets window[ns] to { members(shared), seats(shared) }. openPart(key) runs",
+"the file the first time it is asked and lays the members on the component, so `this` is",
+"the component in every file. It answers whether the part is open, once its markup is",
+"drawn. partIn[key] says so too. seats() is that markup by name, and the component's",
+"template has the places:",
 "  ${partSeat(table, 'reader', 'reader', 'readerAt(0)')}",
 "which also says there why a part did not load, with a button that makes that",
 "call again. Without a part's key and its call, a place says nothing.",
 "The component's own markup has an x-ref too: one asked for its $refs before it has",
 "any is given none from then on, and a part's come with the part.",
 "In the table:",
-"  needs  the parts whose members this one uses, opened with it",
+"  needs  the parts whose members this one uses, opened with it; two may need each other",
 "  doors  its methods another file calls first: the call opens the part, then runs",
 "  taps   doors a pointer opens: an event is handed on with the element it was heard on,",
 "         which it forgets before the part is open, and the last tap alone runs",
@@ -100649,18 +100696,27 @@
 "  ahead  library files it will ask for itself, started beside its own",
 "A part that did not load is said in a toast, partErr[key] keeps why, and the next",
 "ask tries again. A member another file sets, or reads before the part is open,",
-"stays on the component."
+"stays on the component.",
+"joinPart(key) opens a part at once if its files have run, and says whether it is open.",
+"The launcher (alpineComponents/fab.js) also gives its own way to read a file, what to say",
+"of one that did not come (`failed`, whose answer partErr keeps), and what follows a part's",
+"joining."
 ],[],[]],
+
+["comment","A part and each it needs, each once.",[],[]],
+
+["comment","One try at a time, and another after a failure.",[],[]],
 
 ["comment","the part says it, when it asks",[],[]],
 
-["comment","through the reactive view, so what has read the name draws again",[],[]],
+["comment","drawn before a caller hears it: joining queued Alpine's drawing first",[],[]],
 
 ["comment",[
-"Once a place, and out of the effect that asks for it: an x-init in the markup",
-"reads the component, and x-html would take each name it read for its own and",
-"draw the whole part again when one changed."
+"The markup follows its place, once: the effect that asks runs again when a name",
+"the markup read as it started changes."
 ],[],[]],
+
+["comment","through the reactive view, so what has read the name draws again",[],[]],
 
 ["comment",[
 "── loadAsset: a library's script or stylesheet, by its address ──",
@@ -104417,7 +104473,12 @@
 
 ["comment","the render's GitHub API tally line",[],[]],
 
-["comment","Parse \"loadedScripts ok (N)\" block from a screenshot log into a sorted list.",[],[]]
+["comment","Parse \"loadedScripts ok (N)\" block from a screenshot log into a sorted list.",[],[]],
+
+["comment",[
+"One start time for both: a page that shows a clock would differ when a minute",
+"passes between the pictures."
+],[],[]]
 ]],
 ["node/build/view-models.mjs",[
 ["header",[
@@ -115288,7 +115349,10 @@
 "  node node/render/screenshot.mjs <page-path> [--build] [--ref <ref>]",
 "      [--query <k=v&...>] [--hash <fragment>] [--out <png>] [--width N]",
 "      [--height N] [--wait MS] [--full] [--touch] [--scale N] [--script <file>]",
-"      [--eval <js>] [--measure] [--clip <selector>]",
+"      [--eval <js>] [--measure] [--clip <selector>] [--now <ISO time>]",
+"",
+"--now starts the page's clock at that time, and it runs on from there: two",
+"pictures of one page then show the same time, whenever each was taken.",
 "",
 "--eval runs a JS expression in the page after --script and before the shot,",
 "and prints its result as `eval: <json>`, as home's tools/screenshot.mjs does,",
@@ -115382,6 +115446,8 @@
 "stand-in is no credential, and nothing here sends it anywhere real unless",
 "SHOT_LIVE_API=1 lets the page's own requests out."
 ],[],[]],
+
+["comment","The date alone: Playwright's own clock takes over timers and frames too.",[],[]],
 
 ["comment",[
 "Intercept every request. Same-origin (loopback) goes to the static server;",
@@ -130003,9 +130069,7 @@
 "  - every tab and tool of the floor panel is drawn by a file of its own, or",
 "    by fab-floor.js while INLINE still names it. INLINE only shrinks: a new",
 "    tab gets a file, and a tab that moves out leaves the list.",
-"  - every kit registers what the table says, and no name is defined twice.",
-"  - a name one file reads or sets is there when it does: its own, fab.js's, that",
-"    of a kit it needs, or a door or a rest, which stand in until the kit joins.",
+"  - what holdParts (part-facts.mjs) holds of any component's parts.",
 "  - a launcher that starts with no kit loads each through its doors.",
 "No line limit applies: the owner declined one on 2026-12-11."
 ],[],[]],
@@ -130015,16 +130079,12 @@
 "mounts; Console and Peek are kits (console.js, peek.js) given a place here."
 ],[],[]],
 
-["comment","── What each file defines and reads (part-facts.mjs) ──────────────────────",[],[]],
-
 ["comment",[
 "A seat's markup is parsed on its own. A closing tag too many in one shuts the",
 "box it was put in, so what follows it in the sidebar is drawn outside."
 ],[],[]],
 
 ["comment","not makeWindow's, whose globals Alpine reads below",[],[]],
-
-["comment","A kit brings its members' starting values, so one set before it joins is lost.",[],[]],
 
 ["comment","── A launcher that starts with none of them ────────────────────────────────",[],[]],
 
@@ -133535,7 +133595,11 @@
 "opens one (inquiry refresh-shortcut-k8qopw)."
 ],[],[]],
 
-["comment","Found, absent or unread: what the shared reads make of each answer.",[],[]]
+["comment","Found, absent or unread: what the shared reads make of each answer.",[],[]],
+
+["comment","── A library file the API refuses ──────────────────────────────────────────",[],[]],
+
+["comment","What load() asked, in order: 'api quiet', 'api', or the raw address.",[],[]]
 ]],
 ["node/test/gh-auth.test.mjs",[
 ["header",[
@@ -140144,19 +140208,22 @@
 ["node/test/part-facts.mjs",[
 ["header",[
 "What the files of a component split in parts define and read, for the checks that",
-"hold them together (fab-kits.test.mjs, stage-parts.test.mjs,",
-"program-parts.test.mjs).",
+"hold them together (fab-kits.test.mjs and the *-parts.test.mjs of the views).",
 "",
 "holdParts(test, …) is those checks for a component that opens its parts with",
 "window.viewParts: no line limit applies, and",
 "  - the table and the files name the same parts, and each door, tap and rest is a",
-"    method of its part;",
+"    method of its part. The launcher's `opens` are doors too, and one of them may",
+"    have a stand-in of its own in fab.js;",
 "  - a library the component loads for one of them is that part's: `loads` are the",
 "    files the component may load itself, and `theirs` is what only a part may call,",
 "    such as the deck.",
 "  - no name is defined twice, and a name one file reads or sets is there when it",
 "    does: its own, the component's, that of a part it needs, or a door, a tap or a rest.",
 "    `uncalled` are members nothing but a test calls, so no part is opened for them.",
+"It answers what it read, for a check of the component's own: `core` and `parts` (facts),",
+"`owner` (a part's member -> the part), `stubs` (the doors, taps and rests) and `reach`",
+"(a part and those it needs).",
 "",
 "facts(file, find) reads one file: `defs` its members, by kind, `sets` and `reads`",
 "the names it writes and reads through `this` or in its markup (a read is `soft`",
@@ -155588,6 +155655,13 @@
 "date for an instant, and the day a record writes for a session's day."
 ],[],[]]
 ]],
+["node/test/told.test.mjs",[
+["header",[
+"Verifies kits/told.js, what a model is told at each stage, and the part",
+"kits/diagram-series.js gives it in a step: the instruction word for word with",
+"its slots named, one stage shown at a time, and the door to its real cases."
+],[],[]]
+]],
 ["node/test/tools-index.test.mjs",[
 ["header",[
 "node/build/tools-index.mjs, the builder of docs/harness.csv: the two parts",
@@ -158111,7 +158185,7 @@
 
 ["comment","One component, with a line that reads the part's `note` from the start.",[],[]],
 
-["comment","Places draw in the order they ask, so once a later one is drawn the earlier have had their turn.",[],[]],
+["comment","read as it started",[],[]],
 
 ["comment","as a browser does once the event is over",[],[]],
 
@@ -175104,7 +175178,11 @@
 "that can be read says so. For a sealed one this window's own focus says it:",
 "lost to the frame at the reveal, back when the new document replaces the old,",
 "and lost again when the reader clicks in. A click that comes quickly after the",
-"new document leaves it lost throughout."
+"new document leaves it lost throughout.",
+"",
+"That focus event can come just after the load it belongs to. The frame then",
+"seemed to have the keyboard at load and was passed over, so it is given it when",
+"the event comes. Only within a second, since a later one is the reader's own."
 ],[],[]],
 
 ["comment",[

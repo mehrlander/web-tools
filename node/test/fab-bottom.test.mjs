@@ -322,7 +322,7 @@ test('put away, the header stands as the footer: a tap or a drag up opens the pa
   const { d, host } = await mountFab();
   try {
     try { window.localStorage.clear(); } catch (e) {}
-    await tick(3);
+    await until(() => doc.body.style.paddingBottom, 'the footer to stand');
     const panel = host.querySelector('[data-fab-bottom]');
     const head = host.querySelector('[data-fab-bottom-head]');
     assert.equal(d.footerOn, true, 'the footer stands by default');
