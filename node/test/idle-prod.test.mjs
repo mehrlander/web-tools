@@ -141,7 +141,7 @@ test('the decision on an idle prod that was read: duplicate, early, recap, first
   const NOW = Date.parse('2026-11-16T20:15:00Z') / 1000;
   // With the action recap already run, unless a case says otherwise.
   const decide = (read, latest, minutes, ran, recapped = true, context = 400_000) =>
-    ['decide', [read, latest, minutes, ran, 'NEW', NOW, null, '', false, null, null, recapped, context]];
+    ['decide', [read, latest, minutes, ran, 'NEW', NOW, null, '', false, null, recapped, context]];
   const first = (n) => ['first', FIRST(n, 'NEW', '12:15pm', '1:10pm')];
   const cases = [
     [decide(A, B, 55, 0), ['duplicate', DUPLICATE], 'the state holds a later id'],
@@ -925,7 +925,7 @@ test('a program\'s standing session is armed, and its due idle prods never close
   } finally { s.done(); }
 });
 
-// ── A passed role, and a role held past its interval ───────────────────────
+// ── A passed role ───────────────────────
 
 test('a due idle prod read by an earlier holder of a role ends the practice with the wind-down words', () => {
   const s = scratch();
@@ -963,61 +963,43 @@ test('a due idle prod read by a holder that handed its role off takes no step, u
     };
     const said = due('01HolderCode0001');
     assert.match(said, /^This session gave the owner the prompt that hands its standing role on, .*Take no step of the role's work and arm no further idle prod\./);
-    assert.doesNotMatch(said, /send_later|reminder/);
+    assert.doesNotMatch(said, /send_later/);
     assert.match(due('01HolderCode0001', path.join(s.dir, 'none.json')), /^This session gave the owner the prompt/, 'nor where the declarations cannot be read');
     assert.match(due('01EarlierBach001'), /^This session held the standing role/, 'once the role is taken, the wind-down words');
   } finally { s.done(); }
 });
 
-test('a due idle prod read by a holder past seven days carries one reminder line naming the standard prompt', () => {
-  const home = scratch();
+test('a due idle prod says nothing of how long its reader has held a role', () => {
+  const s = scratch();
   try {
-    const DAY = 24 * 60 * MIN;
-    const manifest = path.join(home.dir, 'manifest.json');
-    const held = (ms) => writeFileSync(manifest, JSON.stringify({
-      standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_01HolderBach0001', since: ago(ms) }],
-      programs: [{ name: 'code', label: 'Code', emoji: '⚙️', session: 'session_01HolderCode0001' }] }));
-    // One armed idle prod, read when due, in a session of its own.
-    const due = (session) => {
-      const s = scratch();
-      try {
-        const env = { CLAUDE_CODE_REMOTE_SESSION_ID: session, WEB_TOOLS_PROGRAMS: manifest, CLAUDE_PROJECT_DIR: s.dir };
-        s.armedOn(env);
-        return s.due(env);
-      } finally { s.done(); }
+    const manifest = path.join(s.dir, 'manifest.json');
+    const held = (days) => {
+      writeFileSync(manifest, JSON.stringify({ programs: [],
+        standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_01HolderBach0001', since: ago(days * 24 * 60 * MIN) }] }));
+      const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01HolderBach0001', WEB_TOOLS_PROGRAMS: manifest, CLAUDE_PROJECT_DIR: s.dir };
+      s.armedOn(env);
+      return s.due(env);
     };
-    const REMINDER = /\nOne more line, a reminder for the owner: this session has held the standing role 🎼 Bach for 9 days, past the 7 after which a role is due to pass\. Add this line after the reply the steps above call for: «This session has held 🎼 Bach for 9 days\. Say “pass the baton” here for the prompt that starts its successor\.»$/;
-    held(9 * DAY + 60 * MIN);
-    const said = due('cse_01HolderBach0001');
+    const said = held(90);
     assert.match(said, /^Idle prod, first of two\./);
-    assert.match(said, REMINDER);
-    assert.equal(said.split('\n').filter(l => /reminder for the owner/.test(l)).length, 1);
-    held(6 * DAY);
-    assert.doesNotMatch(due('cse_01HolderBach0001'), /reminder for the owner/, 'not before the interval');
-    held(9 * DAY);
-    assert.doesNotMatch(due('cse_01SomeWorker0001'), /reminder for the owner/, 'not in a session that holds no role');
-    assert.doesNotMatch(due('cse_01HolderCode0001'), /reminder for the owner/, 'not for a holder whose entry has no since');
-    assert.match(due('cse_01HolderCode0001'), /^Idle prod \d+ of this program's standing session\./);
-  } finally { home.done(); }
+    assert.doesNotMatch(said, /baton|standing role|90 days/);
+  } finally { s.done(); }
 });
 
-test('the decision for a passed role and for a reminder: retired replaces a due instruction, the reminder follows one', () => {
+test('the decision for a passed role: retired replaces a due instruction and no other', () => {
   const now = Date.parse('2026-11-16T20:15:00Z') / 1000;
-  const [recap, early, retired, first, second, standing, duplicate] = rules([
-    ['decide', ['A', 'A', 20, 0, 'B', now, null, '', false, 'WIND', ' NAG']],
-    ['decide', ['A', 'A', 3, 0, 'B', now, null, '', false, 'WIND', ' NAG']],
-    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, 'WIND', null]],
-    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, null, ' NAG']],
-    ['decide', ['A', 'A', 60, 1, 'B', now, null, '', false, null, ' NAG']],
-    ['decide', ['A', 'A', 60, 3, 'B', now, null, '', true, null, ' NAG']],
-    ['decide', ['A', 'B', 60, 0, 'C', now, null, '', false, 'WIND', ' NAG']],
+  const [recap, early, retired, first, duplicate] = rules([
+    ['decide', ['A', 'A', 20, 0, 'B', now, null, '', false, 'WIND']],
+    ['decide', ['A', 'A', 3, 0, 'B', now, null, '', false, 'WIND']],
+    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, 'WIND']],
+    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, null]],
+    ['decide', ['A', 'B', 60, 0, 'C', now, null, '', false, 'WIND']],
   ]);
   assert.deepEqual(recap, ['retired', 'WIND'], 'an earlier holder writes no recap');
   assert.equal(early[0], 'early');
-  assert.doesNotMatch(early[1], /WIND|NAG/);
+  assert.doesNotMatch(early[1], /WIND/);
   assert.deepEqual(retired, ['retired', 'WIND']);
-  assert.deepEqual([first[0], second[0], standing[0]], ['first', 'second', 'standing']);
-  for (const [, text] of [first, second, standing]) assert.ok(text.endsWith(' NAG'));
+  assert.equal(first[0], 'first');
   assert.equal(duplicate[0], 'duplicate');
 });
 
