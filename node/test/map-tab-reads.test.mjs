@@ -196,7 +196,7 @@ test('Diagrams stand under the place each is drawn in, the Map\'s tabs first and
   await until(() => m.el.querySelectorAll('[data-diagram-group]').length === 5, 'the places');
   assert.deepEqual([...m.el.querySelectorAll('[data-diagram-group] h3 span:first-child')].map(words), ['Map › Connections', 'Map › Harness', 'Context', 'Sessions', 'Pages']);
   m.part.diagramQ = 'drawing 2';
-  await until(() => /1\s+of 5\s+diagram$/m.test(m.sees()), 'how many a search leaves');
+  await until(() => /1\s+of 5\s+diagrams$/m.test(m.sees()), 'how many a search leaves');
   m.done();
 });
 
