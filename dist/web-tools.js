@@ -111697,9 +111697,6 @@ window.EstateTable = {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
- \n\
         const count = () => { this.tableShown = this.tabulator?.getDataCount('active') ?? 0; };\n\
  \n\
 \n\
@@ -111716,7 +111713,7 @@ window.EstateTable = {\n\
 \n\
           this._tableGrain = this.tableGrain;\n\
         });\n\
-        this.tabulator.on('dataFiltered', () => queueMicrotask(count));\n\
+        this.tabulator.on('dataFiltered', count);\n\
         this.watchTableHeight();\n\
       },\n\
 \n\
