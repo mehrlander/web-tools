@@ -255,7 +255,9 @@ class GH {
       try {
         const res = await fetch(this.rawUrl(path), { cache: 'no-store' });
         if (res.ok) return { text: await res.text() };
-      } catch (last) { globalThis.__note?.(last, { where: 'gh-api.js', why: path + ' is asked for again' }); }
+      } catch (last) {
+        if (typeof window !== 'undefined') window.__note?.(last, { where: 'gh-api.js', why: path + ' is asked for again' });
+      }
     }
     return this.get(path);
   }
@@ -22240,7 +22242,9 @@ export default class GH {\n\
       try {\n\
         const res = await fetch(this.rawUrl(path), { cache: 'no-store' });\n\
         if (res.ok) return { text: await res.text() };\n\
-      } catch (last) { globalThis.__note?.(last, { where: 'gh-api.js', why: path + ' is asked for again' }); }\n\
+      } catch (last) {\n\
+        if (typeof window !== 'undefined') window.__note?.(last, { where: 'gh-api.js', why: path + ' is asked for again' });\n\
+      }\n\
     }\n\
     return this.get(path);\n\
   }\n\

@@ -262,7 +262,9 @@ class GH {
       try {
         const res = await fetch(this.rawUrl(path), { cache: 'no-store' });
         if (res.ok) return { text: await res.text() };
-      } catch (last) { globalThis.__note?.(last, { where: 'gh-api.js', why: path + ' is asked for again' }); }
+      } catch (last) {
+        if (typeof window !== 'undefined') window.__note?.(last, { where: 'gh-api.js', why: path + ' is asked for again' });
+      }
     }
     return this.get(path);
   }
