@@ -371,7 +371,7 @@ node/render/scenarios/session-topic-card.mjs,,node/render/scenarios,68,driver,,n
 node/render/scenarios/session-topic-map.mjs,,node/render/scenarios,44,driver,,no,no,no
 node/render/scenarios/session-topics.mjs,,node/render/scenarios,81,driver,,no,no,no
 node/render/scenarios/sheet-cell-links.mjs,,node/render/scenarios,130,driver,,no,no,no
-node/render/scenarios/sheet-pivot-panel.mjs,,node/render/scenarios,,,,,,
+node/render/scenarios/sheet-pivot-panel.mjs,,node/render/scenarios,60,driver,,no,no,no
 node/render/scenarios/sheet-range-notes.mjs,,node/render/scenarios,140,driver,,no,no,no
 node/render/scenarios/sheet-row-format.mjs,,node/render/scenarios,52,driver,,no,no,yes
 node/render/scenarios/shortcut-log-app-view.mjs,,node/render/scenarios,75,driver,,no,no,no

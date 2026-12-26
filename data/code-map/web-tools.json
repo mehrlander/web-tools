@@ -726,7 +726,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21103,
-   "tests": 134,
+   "tests": 135,
    "bundle": {
     "app": {
      "raw": 12987,
@@ -2967,17 +2967,17 @@
    "path": "lib/alpineComponents/viewer.js",
    "layer": "component",
    "family": "alpineComponents/viewer",
-   "lines": 1846,
-   "bytes": 104848,
-   "tests": 28,
+   "lines": 1847,
+   "bytes": 104940,
+   "tests": 29,
    "bundle": {
     "app": {
-     "raw": 61055,
-     "gz": 15994
+     "raw": 61150,
+     "gz": 16018
     },
     "lib": {
-     "raw": 61055,
-     "gz": 15994
+     "raw": 61150,
+     "gz": 16018
     }
    },
    "emits": [
@@ -7731,20 +7731,38 @@
    }
   },
   {
+   "path": "lib/kits/viewer-sheet-pivot.js",
+   "layer": "kit",
+   "family": "alpineComponents/viewer",
+   "lines": 128,
+   "bytes": 7342,
+   "tests": 2,
+   "bundle": {
+    "app": {
+     "raw": 6308,
+     "gz": 2359
+    },
+    "lib": {
+     "raw": 6308,
+     "gz": 2359
+    }
+   }
+  },
+  {
    "path": "lib/kits/viewer-sheet-select.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 726,
-   "bytes": 38900,
+   "lines": 728,
+   "bytes": 39050,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 28265,
-     "gz": 7803
+     "raw": 28334,
+     "gz": 7818
     },
     "lib": {
-     "raw": 28265,
-     "gz": 7803
+     "raw": 28334,
+     "gz": 7818
     }
    }
   },
@@ -7752,17 +7770,17 @@
    "path": "lib/kits/viewer-sheet.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 588,
-   "bytes": 31326,
+   "lines": 592,
+   "bytes": 31655,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 23855,
-     "gz": 6894
+     "raw": 24117,
+     "gz": 6971
     },
     "lib": {
-     "raw": 23855,
-     "gz": 6894
+     "raw": 24117,
+     "gz": 6971
     }
    }
   },
@@ -8009,13 +8027,13 @@
    "path": "lib/kits/xlsx.js",
    "layer": "kit",
    "family": "kits/xlsx-*",
-   "lines": 3538,
-   "bytes": 177910,
-   "tests": 10,
+   "lines": 3726,
+   "bytes": 191332,
+   "tests": 11,
    "bundle": {
     "lib": {
-     "raw": 126655,
-     "gz": 33325
+     "raw": 138576,
+     "gz": 36874
     }
    }
   },
@@ -8043,7 +8061,7 @@
    "family": "loader",
    "lines": 463,
    "bytes": 22889,
-   "tests": 144,
+   "tests": 145,
    "bundle": {
     "app": {
      "raw": 14362,
@@ -9141,7 +9159,7 @@
    "family": "scripts:node/testing",
    "lines": 193,
    "bytes": 10146,
-   "tests": 12,
+   "tests": 13,
    "invocation": "npm:test:browser"
   },
   {
@@ -11354,6 +11372,7 @@
     "lib/kits/viewer-pdf.js",
     "lib/kits/viewer-pptx.js",
     "lib/kits/viewer-sheet-draw.js",
+    "lib/kits/viewer-sheet-pivot.js",
     "lib/kits/viewer-sheet-select.js",
     "lib/kits/viewer-sheet.js",
     "lib/kits/viewer-structure.js",
@@ -15061,6 +15080,11 @@
   {
    "from": "lib/alpineComponents/viewer.js",
    "to": "lib/kits/viewer-sheet-draw.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/viewer.js",
+   "to": "lib/kits/viewer-sheet-pivot.js",
    "kind": "loads"
   },
   {

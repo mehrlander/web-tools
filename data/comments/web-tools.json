@@ -95493,6 +95493,47 @@
 "starts a row selection in the pane's handlers."
 ],[],[]]
 ]],
+["lib/kits/viewer-sheet-pivot.js",[
+["header",[
+"kits/viewer-sheet-pivot.js: the panel that shows how a PivotTable is set up",
+"while a cell of it is selected (window.ViewerSheetPivot), for the viewer's",
+"Sheet mode (kits/viewer-sheet.js).",
+"",
+"A kit of the viewer (alpineComponents/viewer.js, VIEW_KITS, which says when it",
+"loads and what it joins). kits/xlsx.js reads the setup (pivotSetup) and finds",
+"the pivot a cell stands in (pivotAt)."
+],[],[]],
+
+["comment",[
+"Excel's four areas, in its two-by-two order, each with the icon that marks",
+"its fields in the list above."
+],[],[]],
+
+["comment",[
+"EXCEL'S FIELD LIST, TO READ: every field of the source, then the four areas",
+"with their fields in order. It sits beside the sheet, or under it where the",
+"viewer is narrow, and is there while the active cell is in a pivot. Closing",
+"it holds until the selection leaves that pivot; the selection's menu opens",
+"it again before then.",
+"",
+"`ctx()` is mountSheetSelect's: { s, xl }. `go(place)` takes the reader to",
+"the source, `shown()` hears that the pane changed size. The return is",
+"{ on(range), items() }: `on` takes each selection, `items` the menu's."
+],[],[]],
+
+["comment",[
+"NOT UNDER A PRESS. A mouse selects on its way down, and a panel opened",
+"then would land under the pointer, which reads as a drag past the sheet's",
+"edge and scrolls it. So the panel waits for the button to come up."
+],[],[]],
+
+["comment","A field pointed at, or tapped, is marked in the list and in its areas.",[],[]],
+
+["comment",[
+"A page can hold an older reader for a while after a release, without",
+"pivotAt; selecting has to work all the same."
+],[],[]]
+]],
 ["lib/kits/viewer-sheet-select.js",[
 ["header",[
 "kits/viewer-sheet-select.js: selecting in a drawn worksheet, and the band under it",
@@ -95538,7 +95579,8 @@
 "`ctx()` answers which sheet is drawn: { s, xl, layout, name }, where",
 "`layout` is what drawSheet drew from. `onChange(range)` hears every change",
 "of selection, null when it clears. The return is { reset, select, range,",
-"tsv }: `reset` after a redraw, `select(td, to)` to put the selection where",
+"tsv, keepInView }: `keepInView()` scrolls the active cell back into a pane",
+"that has shrunk, `reset` after a redraw, `select(td, to)` to put the selection where",
 "a cite landed (`to` the far corner of a range, as `C9`), `range()` the",
 "selection as data (below). `opts.follow(ref)` takes a reference the",
 "active cell's formula reads (xlsxKit.cellRefs) to its place; without it",
@@ -95803,7 +95845,8 @@
 "",
 "A kit of the viewer (alpineComponents/viewer.js, VIEW_KITS, which says when it",
 "loads and what it joins). kits/viewer-workbook.js opens the file,",
-"viewer-sheet-draw.js draws a sheet, and viewer-sheet-select.js selects in it."
+"viewer-sheet-draw.js draws a sheet, viewer-sheet-select.js selects in it, and",
+"viewer-sheet-pivot.js shows the setup of the pivot table a selection is in."
 ],[],[]],
 
 ["comment",[
@@ -98766,7 +98809,9 @@
 ["comment",[
 "A part whose main tags are written with a prefix (<x:worksheet>, as the Open",
 "XML SDK and the tools built on it write) with the prefix taken off, so both",
-"readers see the one form."
+"readers see the one form. Read from the root only: Excel ends a pivot table",
+"with an <x14:pivotTableDefinition> of its own, which in a short part sat",
+"within reach and was read as the root, blanking the pivot's name and cache."
 ],[],[]],
 
 ["comment",[
@@ -98915,6 +98960,15 @@
 ],[],[]],
 
 ["comment","not a value element",[],[]],
+
+["comment","One element of a pivot table part into `setup`, which pivotSetup resolves.",[],[]],
+
+["comment","A calculation added after Excel 2007 is in the extension, and wins.",[],[]],
+
+["comment",[
+"A sort by a value names that value under the field number -2, which",
+"the file writes unsigned."
+],[],[]],
 
 ["comment",[
 "A pivot cache can hold every row of its source, so the records are capped",
@@ -99305,12 +99359,16 @@
 "does) or, for a cache over a table, by that table's name."
 ],[],[]],
 
+["comment","A relationship id means the range is in another workbook.",[],[]],
+
 ["comment",[
 "Parallel to `fields` by index, the shape the row record already",
 "uses for styles and types. A field with no <sharedItems> keeps an",
 "empty list, which is what a records part's <x> would then index",
 "into and miss, honestly."
 ],[],[]],
+
+["comment","A grouped field's own items (Jan, Feb…), kept beside the shared ones.",[],[]],
 
 ["comment",[
 "EXACTLY the shared-items path. A cacheField may also carry a",
@@ -99327,6 +99385,11 @@
 ],[],[]],
 
 ["comment","narrowed to its own sheet in finalize",[],[]],
+
+["comment",[
+"What pivotSetup reads: a field is its index in the cache, and -2",
+"in a row or column list is the values themselves."
+],[],[]],
 
 ["comment","The measures, which are the only fields with a name a reader wrote.",[],[]],
 
@@ -100040,6 +100103,42 @@
 "`total` is what the part actually contained and `declared` is what the",
 "definition claims. The two disagreeing is a fact about the file worth",
 "seeing rather than one to reconcile away."
+],[],[]],
+
+["comment",[
+"HOW A PIVOT TABLE IS SET UP, in the names a reader knows: what Excel's",
+"field list shows (which fields are in the filters, columns, rows and",
+"values), with what Excel keeps behind a menu, namely what is filtered out,",
+"the sort and how each value is computed. `part` is a key of",
+"xl.pivotTables. Every field entry carries `field`, its index in `fields`;",
+"the values standing on an axis are the entry `{ values: true }`."
+],[],[]],
+
+["comment","A field of the data model is `[Table].[Column].[Column]`: its last part.",[],[]],
+
+["comment","The relative dates (thisYear, Q1, M3) are said as words.",[],[]],
+
+["comment",[
+"The items a filter leaves, by name where three or fewer are shown or",
+"left out, else as a count. An item gone from the source is not counted."
+],[],[]],
+
+["comment",[
+"A sort the author set by hand shows only as an order that is neither up",
+"nor down. Months and weekdays have an order of their own."
+],[],[]],
+
+["comment","The two reserved base items: the item before and the item after.",[],[]],
+
+["comment",[
+"What a pivot cache was built from: `text` for a reader, `place` the range",
+"it stands for ({ sheet, ref }) where it is in this workbook, else null."
+],[],[]],
+
+["comment",[
+"The pivot table a cell stands in, as its part, or null. `row` from 1 and",
+"`col` from 0. The filters stand above the table's own range, a blank row",
+"between, each a name and a value with a column between two of them."
 ],[],[]],
 
 ["comment",[
@@ -114185,6 +114284,21 @@
 ["comment","5. Back on the formula's sheet, a filled-down cell reads its own row.",[],[]],
 
 ["comment","6. A reference on another sheet: the first one the cell left of it reads.",[],[]]
+]],
+["node/render/scenarios/sheet-pivot-panel.mjs",[
+["header",[
+"The panel that shows a PivotTable's setup while a cell of it is selected",
+"(kits/viewer-sheet-pivot.js), in the Sheet mode.",
+"",
+"  npm run shot -- app/index.html --query \"view=stage\" \\",
+"    --script node/render/scenarios/sheet-pivot-panel.mjs",
+"",
+"PIVOT_BOOK=<workbook> (default docs/examples/demonstration-workbooks.xlsx),",
+"PIVOT_AT=<sheet>!<cell> (default PivotSummary!B8) and PIVOT_OUT=<sheet>!<cell>",
+"for a cell outside every pivot. Prints the panel's text after each step; the",
+"frame shot is the last one with the panel open. PIVOT_TOUCH=1 with the shot's",
+"--touch taps instead of clicking."
+],[],[]]
 ]],
 ["node/render/scenarios/sheet-range-notes.mjs",[
 ["header",[
@@ -149019,6 +149133,19 @@
 ["comment","cross 640px while open",[],[]],
 
 ["comment","back to a sheet, still shown",[],[]]
+]],
+["node/test/sheet-pivot-panel.test.mjs",[
+["header",[
+"A PivotTable's setup: what kits/xlsx.js reads of it (pivotSetup, pivotAt) and",
+"the panel the Sheet mode shows while one of its cells is selected",
+"(kits/viewer-sheet-pivot.js). The workbook is written here, with an area",
+"filled in each way the reader words: filtered items, a page choice, a sort by",
+"a value, a share of a total, a calculated field and grouped dates."
+],[],[]],
+
+["comment","As Excel ends a short one: with an <x14:pivotTableDefinition> of its own.",[],[]],
+
+["comment","PIVOT_SAMPLE=<path> keeps the workbook, to look at the panel over it.",[],[]]
 ]],
 ["node/test/shell-app-view-identity.test.mjs",[
 ["header",[
