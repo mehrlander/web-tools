@@ -28,7 +28,7 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
       (one line per edit, what that edit does; the reading shows it as the
       edit's tooltip, and hold refuses a draft of several edits without one)
     doc-hold.py hold [DRAFT] (--matter ID[,ID] | --new-matter TITLE --matter-why WHY)
-                    [--replaces ID[,ID]] [--about TEXT] [--store D]
+                    [--replaces ID[,ID]] [--about TEXT] [--role NAME] [--store D]
       (with --replaces, an edit overlapping a replaced hold's edit keeps
       that edit's matters; the rest go under --matter or --new-matter,
       else under every matter inherited from the replaced holds)
@@ -59,13 +59,15 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
     doc-hold.py matter close ID released|dropped NOTE [--store D]
     doc-hold.py matter file --title T --why W --condition TEXT --spot PASSAGE [--spot ...]
                     --taken "PLACE: WHY" [--not-taken "PLACE: WHY" ...] [--note ID | --annotation ID]
-                    [--needs ID[,ID]] [--store D]
+                    [--needs ID[,ID]] [--role NAME] [--store D]
     doc-hold.py matter frame ID --condition TEXT --spot PASSAGE --taken "PLACE: WHY" ... [--store D]
     doc-hold.py matter frame --json FILE [--store D]
     doc-hold.py matter needs N NEED[,NEED]|none [--store D]
       (what must land before proposition N, in place of what it named: each a
       pull request, owner/repo#n, or another proposition)
     doc-hold.py matter title N TITLE [--store D]
+    doc-hold.py matter role N[,N] NAME|none [--store D]
+      (the standing role a proposition belongs to, in place of the one it had)
     doc-hold.py matter animals [--store D]
       (an animal for each open proposition that has none, in one commit)
 
@@ -77,6 +79,12 @@ number, `<n>-<entry>` for one document of it, or an old hold or matter id;
 one alone. `hold --replaces` rewrites a document in place, so its number stays
 and the decisions on the earlier draft no longer count. `hold`, `matter file`
 and `matter frame` take --pairs PAIR[,PAIR], what the change does.
+
+A new proposition records the standing role it belongs to (`role`): --role
+NAME, else the role of the proposition its wording moves from, else the role
+the session running the command holds, by standing-sessions.py's lookup of
+CLAUDE_CODE_REMOTE_SESSION_ID in the store's .web-tools.json on main. A session
+that holds no role files one without. Once filed, `matter role` alone changes it.
 """
 import csv
 import datetime
@@ -137,6 +145,14 @@ def _load_propositions():
 
 
 PR = _load_propositions()
+
+
+def _standing_sessions():
+    """skills/hooks/standing-sessions.py, which reads the declared roles."""
+    spec = importlib.util.spec_from_file_location("standing_sessions", HERE.parent / "hooks" / "standing-sessions.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def git(repo, *args, env=None, check=True, data=None):
@@ -498,9 +514,11 @@ class HoldStore:
         # else matters/ beside the hold folder.
         r = git(self.repo, "show", f"{self.ref}:.web-tools.json", check=False)
         try:
-            declared = json.loads(r.stdout).get("matters") if r.returncode == 0 else None
-        except (ValueError, AttributeError):
-            declared = None
+            config = json.loads(r.stdout) if r.returncode == 0 else {}
+        except ValueError:
+            config = {}
+        self.config = config if isinstance(config, dict) else {}
+        declared = self.config.get("matters")
         self.matters_path = (declared.strip("/") if isinstance(declared, str) and declared.strip("/")
                              else posixpath.join(posixpath.dirname(self.path), "matters"))
 
@@ -721,6 +739,22 @@ class HoldStore:
         r = git(self.repo, "show", f"{self.ref}:{self.at(rid, '.decisions.jsonl')}", check=False)
         text = r.stdout.decode("utf-8") if r.returncode == 0 else ""
         return [json.loads(l) for l in text.splitlines() if l.strip()]
+
+    # ── Roles ───────────────────────────────────────────────────────────
+
+    def role_named(self, name):
+        """`name` as a declared role's name; exits where none is."""
+        names = [x["name"] for group in ("standing", "programs") for x in self.config.get(group) or []
+                 if isinstance(x, dict) and x.get("name")]
+        if name not in names:
+            sys.exit(f"doc-hold: no standing role is named {name!r}; the roles are {', '.join(names) or 'none declared'}")
+        return name
+
+    def role_held(self):
+        """The name of the role the session running this holds, or ""."""
+        ss = _standing_sessions()
+        kind, row, _ = ss.role(ss.rows(self.config), os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
+        return row["name"] if kind == "holder" else ""
 
     def notes(self):
         r = git(self.repo, "show", f"{self.ref}:.web-tools.json", check=False)
@@ -1317,11 +1351,14 @@ def check_wording(r, existing, rid, replaces):
                  "owner reads on them: why DRAFT N \"<line>\" [N \"<line>\" ...]")
 
 
-def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs):
+def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role=None):
     """`hold` on a converted store: each edit goes to one proposition. A
     document --replaces names keeps its number and its entry, with the next
     draft; the same <session>-<slug> held again replaces its own."""
     check_record(store, r)
+    if role and not new_title:
+        sys.exit("doc-hold: --role is a new proposition's, with --new-matter; matter role N NAME changes one already filed")
+    filed_by = store.role_named(role) if role else store.role_held()
     rid, target = f"{r['session']}-{r['slug']}", target_key(r)
     where = lambda h: (lambda t: t and (t[0], t[2]))(target_key(h))
 
@@ -1391,7 +1428,9 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs):
                 sys.exit(f"doc-hold: matter {mid} is still in the old store; run convert-propositions.py again first")
             else:
                 n = PR.next_number({int(k): 1 for k in props}, ids)
-                p = props[str(n)] = PR.start(n, props.values(), now, m["title"], m["why"])
+                came = next((x["role"] for h in gone if (x := props[str(h["proposition"]["n"])]).get("role")), "")
+                mine_is = role or came or filed_by
+                p = props[str(n)] = PR.start(n, props.values(), now, m["title"], m["why"], **({"role": mine_is} if mine_is else {}))
                 started.append(n)
             if pairs:
                 p["pairs"] = pairs
@@ -1468,6 +1507,7 @@ def cmd_hold(argv, store_dir):
     argv, picked = UC.flag(argv, "--matter")
     argv, new_title = UC.flag(argv, "--new-matter")
     argv, new_why = UC.flag(argv, "--matter-why")
+    argv, role = UC.flag(argv, "--role")
     argv, pairs = pairs_flag(argv)
     picked = [x.strip() for x in (picked or "").split(",") if x.strip()]
     replaces = [x.strip() for x in (replaces or "").split(",") if x.strip()]
@@ -1498,7 +1538,9 @@ def cmd_hold(argv, store_dir):
     rid = f"{r['session']}-{r['slug']}"
     store = HoldStore(store_dir)
     if store.converted:
-        return hold_proposition(store, r, replaces, picked, new_title, new_why, pairs)
+        return hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role)
+    if role:
+        sys.exit("doc-hold: --role is a proposition's, and this store is not converted yet")
     if pairs:
         sys.exit("doc-hold: --pairs is a proposition's, and this store is not converted yet")
     existing = store.releases()
@@ -2382,11 +2424,11 @@ def cmd_matter(argv, store_dir):
     matter close ID released|dropped NOTE: set an open matter's status by
     hand, with the reason in its `note`."""
     sub = argv[2] if len(argv) > 2 else ""
-    if sub in ("assign", "close", "file", "frame", "needs", "title", "animals"):
+    if sub in ("assign", "close", "file", "frame", "needs", "title", "role", "animals"):
         store = HoldStore(store_dir)
         if store.converted:
             return cmd_proposition(argv, store, sub)
-        if sub in ("needs", "title", "animals"):
+        if sub in ("needs", "title", "role", "animals"):
             sys.exit(f"doc-hold: matter {sub} works on propositions, and this store has none")
     if sub == "assign":
         argv, picked = UC.flag(argv, "--matter")
@@ -2444,11 +2486,11 @@ def cmd_matter(argv, store_dir):
         return
     if sub in ("file", "frame"):
         return cmd_matter_frame(argv, store_dir, sub)
-    sys.exit("doc-hold: matter assign|close|file|frame|needs|title|animals ...")
+    sys.exit("doc-hold: matter assign|close|file|frame|needs|title|role|animals ...")
 
 
 def cmd_proposition(argv, store, sub):
-    """matter assign|close|file|frame|needs|title|animals on a converted store."""
+    """matter assign|close|file|frame|needs|title|role|animals on a converted store."""
     split = lambda t: [x.strip() for x in (t or "").split(",") if x.strip()]
 
     def opened(ref):
@@ -2477,7 +2519,8 @@ def cmd_proposition(argv, store, sub):
             src = props[str(at["n"])]
             if title:
                 n = PR.next_number(store.state[0], ids)
-                dst = PR.start(n, store.state[0].values(), now, title, why)
+                role = src.get("role") or store.role_held()
+                dst = PR.start(n, store.state[0].values(), now, title, why, **({"role": role} if role else {}))
             else:
                 dst = props.get(store.matter_id(picked[0]))
                 if not dst or dst["status"] != "open" or dst is src:
@@ -2542,6 +2585,21 @@ def cmd_proposition(argv, store, sub):
             what = ", ".join(str(v) for x in needs for v in x.values()) or "nothing"
             return store.prop_files([p]), f"proposition {p['n']}: needs {what}", [p]
         done = store.transact(build)
+    elif sub == "role":
+        if len(argv) != 5 or not split(argv[3]) or not argv[4].strip():
+            sys.exit("doc-hold: matter role N[,N] NAME|none")
+        name = argv[4].strip()
+        name = "" if name == "none" else store.role_named(name)
+
+        def build():
+            now, out = UC.stamp(), []
+            for ref in split(argv[3]):
+                p = opened(ref)
+                p.pop("role", None)
+                p.update({"updated": now, **({"role": name} if name else {})})
+                out.append(p)
+            return store.prop_files(out), f"proposition {', '.join(str(p['n']) for p in out)}: role {name or 'none'}", out
+        done = store.transact(build)
     elif sub == "animals":
         def build():
             props, given = dict(store.state[0]), []
@@ -2568,6 +2626,7 @@ def cmd_proposition(argv, store, sub):
         argv, note = UC.flag(argv, "--note")
         argv, ann = UC.flag(argv, "--annotation")
         argv, needs = UC.flag(argv, "--needs")
+        argv, role = UC.flag(argv, "--role")
         argv, pairs = pairs_flag(argv)
         argv, fr = frame_flags(argv)
         if sub == "file":
@@ -2579,6 +2638,7 @@ def cmd_proposition(argv, store, sub):
             if note and not any(x.get("id") == note for x in store.notes()):
                 sys.exit(f"doc-hold: no note {note} in the notes store")
             links = {k: v for k, v in (("note", note), ("annotation", ann)) if v}
+            role = store.role_named(role) if role else store.role_held()
 
             def build():
                 now, need = UC.stamp(), [store.matter_id(x) for x in split(needs)]
@@ -2586,10 +2646,12 @@ def cmd_proposition(argv, store, sub):
                 if missing:
                     sys.exit(f"doc-hold: --needs names no proposition {', '.join(missing)}")
                 n = PR.next_number(*store.state[:2])
-                p = PR.start(n, store.state[0].values(), now, title, why, pairs=pairs, drafted=True, **fr,
+                p = PR.start(n, store.state[0].values(), now, title, why, pairs=pairs, drafted=True, **fr, **({"role": role} if role else {}),
                              **({"links": links} if links else {}), **({"needs": [{"proposition": int(x)} for x in need]} if need else {}))
                 return store.prop_files([p]), f"proposition {n}: filed", [p]
         else:
+            if role:
+                sys.exit("doc-hold: matter frame takes no --role; matter role N NAME sets it")
             if jfile:
                 want = json.loads(Path(jfile).read_text(encoding="utf-8"))
             elif len(argv) > 3 and (fr or pairs):

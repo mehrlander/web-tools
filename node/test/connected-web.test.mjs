@@ -28,6 +28,17 @@ function build(files, priv) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+test('Markdown descriptions belong to the reference, not the destination', () => {
+  const { map } = build({
+    'a.md':'# A\n[The cost estimate](data.csv)\n[Source document](https://example.org/doc)\n',
+    'b.md':'# B\n[The funding row](data.csv)\n',
+    'data.csv':'amount\n4\n'
+  });
+  const rows = map.links.filter(l => l[3] === 'Markdown link');
+  assert.deepEqual(rows.map(l => l[5]).sort(), ['Source document', 'The cost estimate', 'The funding row']);
+  assert.equal(map.nodes.find(n => n[0] === 'home:data.csv')[2], '');
+});
+
 test('a thread names a chat, the catalog fills gaps and a turn keeps its own context', () => {
   const chat = id => 'https://claude.ai/chat/' + id;
   const { map } = build({

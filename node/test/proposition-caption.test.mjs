@@ -95,7 +95,7 @@ function sandbox(props, ids = {}) {
   const no = (rx, ...a) => { const r = run(...a); assert.equal(r.status, 1, a.join(' ') + '\n' + r.stdout); assert.match(r.stderr, rx); };
   const get = (n) => { git('fetch', '-q', 'origin'); return JSON.parse(git('show', `origin/main:propositions/${n}.json`)); };
   const commits = () => { git('fetch', '-q', 'origin'); return +git('rev-list', '--count', 'origin/main'); };
-  return { box, origin, git, S, run, ok, no, get, commits };
+  return { box, dir: work, origin, git, S, run, ok, no, get, commits };
 }
 const FR = ['--condition', 'c', '--spot', 's', '--taken', 'p: w'];
 const FILE = (t) => ['matter', 'file', '--title', t, '--why', 'w', ...FR];
@@ -157,6 +157,39 @@ test('matter needs and matter title change one open proposition', () => {
   s.no(/title is one line of 80/, 'matter', 'title', '2', 'x'.repeat(81));
   s.no(/proposition 3 is already dropped/, 'matter', 'title', '3', 'x');
   s.no(/matter title N TITLE/, 'matter', 'title', '2', 'Two', 'words');
+});
+
+test('a proposition records the role of the session that files it, or the one --role names, and matter role changes it', () => {
+  const s = sandbox([prop(1, { role: 'words', documents: [] }), prop(2, { documents: [] })]);
+  s.git('pull', '-q', 'origin', 'main');
+  put(s.dir, { '.web-tools.json': { 'doc-holds': 'doc-holds', programs: [{ name: 'words', session: 'session_01W', past: ['session_00W'] }], standing: [{ name: 'bach', session: 'session_01B' }] } });
+  s.git('commit', '-qam', 'roles'); s.git('push', '-q', 'origin', 'HEAD:main');
+  const as = (id, ...a) => { ENV.CLAUDE_CODE_REMOTE_SESSION_ID = id && 'cse_' + id; try { return s.ok(...a); } finally { delete ENV.CLAUDE_CODE_REMOTE_SESSION_ID; } };
+  as('01B', ...FILE('By the cast'));
+  as('01W', ...FILE('By a program'));
+  as('00W', ...FILE('By one who passed it on'));
+  as('', ...FILE('By nobody'));
+  as('01B', ...FILE('For another'), '--role', 'words');
+  assert.deepEqual([3, 4, 5, 6, 7].map((n) => s.get(n).role), ['bach', 'words', undefined, undefined, 'words']);
+  s.no(/no standing role is named 'word'; the roles are bach, words/, ...FILE('Typo'), '--role', 'word');
+  as('01B', 'matter', 'title', '4', 'Renamed');
+  assert.equal(s.get(4).role, 'words', 'a later change by another role leaves it');
+  s.ok('matter', 'role', '1,2', 'bach');
+  assert.deepEqual([s.get(1).role, s.get(2).role], ['bach', 'bach']);
+  s.ok('matter', 'role', '1', 'none');
+  assert.ok(!('role' in s.get(1)));
+  s.no(/no standing role is named 'x'/, 'matter', 'role', '1', 'x');
+  s.no(/matter role N\[,N\] NAME\|none/, 'matter', 'role', '1');
+});
+
+test('role is checked by the same words in both languages, and a held document carries it', () => {
+  const { window } = makeWindow();
+  runLib(window, 'lib/kits/matters.js', 'lib/kits/propositions.js');
+  const ps = ['words', 'drs-budget', '', 'Words', 'a b', null].map((role) => prop(1, { role }));
+  const want = ps.map((p, i) => i < 2 ? [] : ['role is the name of one standing role']);
+  assert.deepEqual(ps.map((p) => Array.from(window.Propositions.check(p))), want);
+  assert.deepEqual(py('[m.errors(p, lambda _: [], lambda _: []) for p in args]', ps), want);
+  assert.deepEqual(py('[[h["proposition"].get("role") for h in m.holds(p)] for p in args]', [ps[0], prop(1)]), [['words'], [null]]);
 });
 
 // cite.py from a copy of the files it reads, with a stand-in for `gh`.

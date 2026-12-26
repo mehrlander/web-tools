@@ -1092,7 +1092,7 @@
 
 ["comment",[
 "Props, Activity's tab of the propositions (?view=props): the held edits",
-"by proposition, its selection, session filter, grouping, the proposition",
+"by proposition, its selection, session and role filters, grouping, the proposition",
 "to bring into view and its filter picks, as the Docs list keeps its own."
 ],[],[]],
 
@@ -2031,7 +2031,8 @@
 
 ["comment",[
 "Props: `item` the selected hold or held document, `matter` the proposition",
-"brought into view, `session` the session whose holds alone it lists, and the",
+"brought into view, `session` the session whose holds alone it lists, `role` the",
+"standing role whose propositions alone it lists, and the",
 "list's `group` and picks."
 ],[],[]],
 
@@ -2598,7 +2599,7 @@
 ["comment",[
 "Props: every held edit, by the proposition that made it. opts.item is a hold's id",
 "or a held document (doc:owner/repo:path) to select; opts.session keeps one",
-"session's holds; opts.matter brings a proposition into view; opts.picks and",
+"session's holds and opts.role one standing role's propositions; opts.matter brings a proposition into view; opts.picks and",
 "opts.group are goDocs's."
 ],[],[]],
 
@@ -9450,6 +9451,8 @@
 
 ["comment","Other, the table's last column, stands for every type without one of its own.",[],[]],
 
+["comment","A document can cite the same item more than once. Show the citation the reader searched for.",[],[]],
+
 ["comment","The reason this side's own link gives. An item's words about the picked one are quoted.",[],[]],
 
 ["comment","Groups against groups: the references between two, printed and shaded.",[],[]],
@@ -10018,7 +10021,7 @@
 "  cfg.select(id)   a row was tapped: the host shows it",
 "  cfg.selected()   the id the host shows, marked in the list",
 "  cfg.onRows(ids, total)  the ids in the order the list draws them, on change",
-"  cfg.keep(call)   whether a call belongs in the list (Props' &session=)",
+"  cfg.keep(call)   whether a call belongs in the list (Props' &session= and &role=)",
 "  cfg.onAnswer(id, entry)  a group release answered call `id`"
 ],[],[]],
 
@@ -10580,11 +10583,11 @@
 ["comment",[
 "The rows a reader may see, before the picks: a repo the estate hides",
 "(the registry's .web-tools.json `hidden`) keeps its documents out, and",
-"Props' &session= keeps that session's calls alone. Drawn",
+"Props' &session= and &role= keep one session's or one role's calls. Drawn",
 "again only when what it reads changes."
 ],[],[]],
 
-["comment","A session filter names calls, so it keeps held rows alone.",[],[]],
+["comment","A session or role filter names calls, so it keeps held rows alone.",[],[]],
 
 ["comment",[
 "The filter rows, from the facet declaration: each filter facet's",
@@ -38584,6 +38587,8 @@
 "inquiry id -> its record's title, once read; '' for a record not found",
 "inquiry id -> its current record, null when unreadable",
 "canonical declarations from web-tools-private alone",
+"a standing role's name (&role=, Props): its propositions alone",
+"the declared roles, { name, label, emoji }, once a role is asked for",
 "a session's short id (&session=): its calls alone in every tab",
 "the Docs tab has been opened, so its list stays mounted",
 "what the Docs list (alpineComponents/docs-held.js) takes from here",
@@ -38616,11 +38621,16 @@
 "them."
 ],["data/ui-units/codebook.md"],[]],
 
-["comment","Grouping preserves the selected kind and session scope.",[],[]],
+["comment","Grouping preserves the selected kind, session and role.",[],[]],
 
 ["comment",[
 "&session=<short>: every tab holds that session's calls alone.",
 "The chip opens the session's page; its x shows every call."
+],[],[]],
+
+["comment",[
+"&role=<name>: Props holds that standing role's propositions",
+"alone; its x shows every one."
 ],[],[]],
 
 ["comment",[
@@ -39005,6 +39015,19 @@
 "names, or whose id leads with its short id. The shell's badge still",
 "counts every call (syncCount)."
 ],[],[]],
+
+["comment",[
+"`&role=<name>` keeps one standing role's propositions, by the `role`",
+"each records (kits/propositions.js), in Props alone."
+],[],[]],
+
+["comment",[
+"The propositions a session or role filter leaves in Props, which the",
+"session detail caption counts beside its link here",
+"(skills/hooks/session-detail-caption.py, open_items)."
+],[],[]],
+
+["comment","Drops the session filter, the role filter, or with no name both.",[],[]],
 
 ["comment",[
 "A merge call whose PR GitHub already merged or closed is SETTLED: still",
@@ -47716,6 +47739,11 @@
 "front matter's { program, status }, read from the records themselves: the",
 "index keeps no program. A pair is two inquiries where either one's",
 "Related section names the other, counted once, with the reason each side gave."
+],[],[]],
+
+["comment",[
+"The index clips external keys at 120 characters. An incomplete",
+"address could open a different document or drop a query parameter."
 ],[],[]],
 
 ["comment",[
@@ -78404,7 +78432,7 @@
 "this kit first and add what it gives to the old folders' records, so a view",
 "draws a proposition with the code it drew a matter and its holds with. Each",
 "record made here carries `proposition`: { n, title }, and for a document its",
-"place and `draft`.",
+"place and `draft`, and the proposition's `role` where it has one.",
 "",
 "AN APPROVAL REACHES ONE DRAFT. A redraft keeps the number, so a decision",
 "line names the document and the draft it was made on (UserCallForm",
@@ -120566,6 +120594,22 @@
 
 ["comment","A later refusal keeps what was read.",[],[]]
 ]],
+["node/test/caption-counts.test.mjs",[
+["header",[
+"The session detail caption's counts against what their links show. The same",
+"records are read by the hook (skills/hooks/session-detail-caption.py,",
+"open_items) from a scratch archive's origin/main, and by the real Props and",
+"Inquiries views from a fake GitHub, each view opened as its link opens it."
+],[],[]],
+
+["comment","two documents, one proposition",[],[]],
+
+["comment",[
+"decided, not landed",
+"one edit still open",
+"redrafted since"
+],[],[]]
+]],
 ["node/test/card-pdf.mjs",[
 ["header",[
 "A PDF among a branch's changed files, in the card that reviews it.",
@@ -134991,10 +135035,6 @@
 "guard stays silent when handed one."
 ],[],[]],
 
-["comment","── A passed role, and a role held past its interval ───────────────────────",[],[]],
-
-["comment","One armed idle prod, read when due, in a session of its own.",[],[]],
-
 ["comment","── A standing session's inquiry steps ─────────────────────────────────────",[],[]],
 
 ["comment","Once the store has an origin/main that moved on, that is what is listed.",[],[]],
@@ -147083,7 +147123,10 @@
 "clear of each boundary, and every line carries the same STAMP."
 ],[],[]],
 
-["comment","The ✍️ link: the app's Calls view on Docs, holding the session's calls.",[],[]],
+["comment",[
+"The 🗳️ mark: the Props view on one session's or one role's propositions, by",
+"proposition, and the 🎫 mark: a program's open inquiries."
+],[],[]],
 
 ["comment","The 💬 link: the turn page at an ask's instant, the session's own by default.",[],[]],
 
@@ -147091,10 +147134,8 @@
 
 ["comment",[
 "the declaration the mark reads",
-"The 🌿 mark: the app's Branches view as a deck on the session's branches."
+"between two code spans; one space between any other two parts"
 ],[],[]],
-
-["comment","between two code spans; one space between any other two parts",[],[]],
 
 ["comment","a prompt that is not the owner's, of no kind it names",[],[]],
 
@@ -147131,17 +147172,12 @@
 "What is left comes back with each GAP as a single space."
 ],[],[]],
 
-["comment","A committed change to each of `paths` on the checkout's branch.",[],[]],
-
 ["comment",[
-"A doc release in the scratch archive, as doc-release.py holds one: `open`",
-"is held, `closed` is released."
+"A proposition as doc-hold.py files one, with one held document unless the",
+"case names its own."
 ],[],[]],
 
-["comment",[
-"A documentation call in the archive's user-call store, as one was filed",
-"before doc releases: no longer read."
-],[],[]],
+["comment","The scratch archive as a repository whose origin/main holds what land() puts.",[],[]],
 
 ["comment","A queued remote notification's envelope, with the summary that names its origins.",[],[]],
 
@@ -147153,15 +147189,8 @@
 ],[],[]],
 
 ["comment",[
-"The 📄 mark: pages this session put on main, linking the floor panel's",
-"Pages list narrowed to the session's work."
-],[],[]],
-
-["comment",[
-"The installed plugin is a copy of skills/ alone, so python/ is not beside",
-"the hook there; the mark comes from a session checkout that holds the script.",
-"skills/default/ travels with it, since the hook fills its URLs from",
-"cite-kinds.csv there."
+"The installed plugin is a copy of skills/ alone, so python/ is not beside the",
+"hook there. The rule for what waits and the URLs come from skills/ too."
 ],[],[]],
 
 ["comment",[
@@ -148585,8 +148614,7 @@
 ["node/test/session-render-links.test.mjs",[
 ["header",[
 "python/session-render-links.py: what a reply carries for the session's",
-"branches now that the Branches deck rides the caption's 🌿 mark. Driven as a",
-"subprocess over a real checkout under a scratch estate, with GitHub skipped",
+"branches. Driven as a subprocess over a real checkout under a scratch estate, with GitHub skipped",
 "(SESSION_RENDER_LINKS_NO_GH) and TMPDIR pointed at the scratch folder."
 ],[],[]],
 
@@ -157805,7 +157833,7 @@
 "A user call's inquiry_record, the inquiry record and questions it answers:",
 "the form user-call.py's `check` holds it to, `add` refusing a record or a",
 "question the store's inquiries/ does not hold, `brief` grouping open",
-"calls by record with the caption hook's ✍️ figure, and inquiry_check.py",
+"calls by record with the caption hook's 🗳️ figure, and inquiry_check.py",
 "`state` naming an open call its record's Decisions section does not list."
 ],[],[]],
 
@@ -157816,8 +157844,8 @@
 ],[],[]],
 
 ["comment",[
-"The ✍️ figure counts held doc releases; a documentation call in the",
-"user-call store is listed as a call but not counted."
+"The 🗳️ figure counts the propositions on the store's origin/main; a",
+"documentation call in the user-call store is listed but not counted."
 ],[],[]]
 ]],
 ["node/test/user-call-list.test.mjs",[
@@ -178383,6 +178411,11 @@
 "that reference, not every topic of the session."
 ],[],[]],
 
+["comment",[
+"The author's words describe the link from this page.",
+"A different page may cite the same item for another reason."
+],[],[]],
+
 ["comment","\"id#3,4,5\" names three clauses of one inquiry.",[],[]],
 
 ["comment","The note's text is each edge's clause, so the label names the note instead.",[],[]],
@@ -180755,22 +180788,15 @@
 "session-render-links.py - the render lines a reply carries for this session's branches.",
 "",
 "A session works on one branch name in each repo it touches, and each checkout",
-"sits beside the others under the project root. The Web Tools app's Branches",
-"view opens as a swipe deck on exactly those branches",
-"(?view=branches&branches=owner/repo@branch,...), each card a branch-brief with",
-"its file-review diffs. That deck is no longer a line of this script's output:",
-"the session detail caption carries it as its 🌿N mark",
-"(skills/hooks/session-detail-caption.py), built by branch_mark() below, so it",
-"rides every reply without a closing link of its own. A branch whose pull",
-"request merged with no commits since is left out, as is a checkout whose",
-"branch has no commits origin/main lacks.",
+"sits beside the others under the project root. A branch whose pull request",
+"merged with no commits since is left out, as is a checkout whose branch has no",
+"commits origin/main lacks.",
 "",
-"What this prints is what the caption cannot carry: a `No render link:` line",
-"for each change the deck cannot reach (commits not pushed to GitHub, and",
-"whatever showing.py says no link reaches, such as a shell change to the",
-"top-level document or a file list it could not read), and, for a branch that",
-"changed a page (an .html file), showing.py's link for each page, so that a",
-"reply after a page change can carry it.",
+"It prints, for a branch that changed a page (an .html file), showing.py's link",
+"for each page, so that a reply after a page change can carry it, and a `No",
+"render link:` line for each change no link reaches (commits not pushed to",
+"GitHub, and whatever showing.py says no link reaches, such as a shell change to",
+"the top-level document or a file list it could not read).",
 "In the common case, a branch that changed no page and is fully pushed, it",
 "prints nothing. showing.py's other links and working notes print with --each",
 "and --notes.",
@@ -180780,16 +180806,10 @@
 "    python3 python/session-render-links.py --notes    # plus showing's notes",
 "    python3 python/session-render-links.py --json     # [{repo, slug, branch, merged, unpushed, lines, notes}]",
 "    python3 python/session-render-links.py --root DIR # the folder holding the checkouts",
-"    python3 python/session-render-links.py --refresh-merged   # refresh the merged cache only",
 "",
-"THE MERGED CACHE. Whether a branch's pull request merged is a GitHub question,",
-"and the caption runs on every prompt, so it never asks: it reads the verdicts",
-"this script keeps in a small JSON file under the temp directory, keyed by",
-"owner/repo@branch with the head they were taken at, and starts this script",
-"with --refresh-merged in the background when one is missing or stale. A",
-"merged verdict for a head is final; an unmerged one is asked again after",
-"MERGED_TTL seconds. SESSION_RENDER_LINKS_NO_GH set to 1 skips GitHub",
-"altogether, every branch then counting as unmerged (the tests).",
+"Whether a branch's pull request merged is asked of GitHub on each run.",
+"SESSION_RENDER_LINKS_NO_GH set to 1 skips that, every branch then counting as",
+"unmerged (the tests).",
 "",
 "A single checkout, a look link (--at) or an arbitrary file (--path) is",
 "showing.py's job; run it directly for those."
@@ -180799,10 +180819,7 @@
 
 ["comment","A showing.py link line whose label is a page.",[],[]],
 
-["docstring",[
-"git(cwd, *args) for each (cwd, args) in calls, run side by side, since the",
-"caption calls this on every prompt."
-],[],[]],
+["docstring","git(cwd, *args) for each (cwd, args) in calls, run side by side.",[],[]],
 
 ["docstring",[
 "(branch, head, origin/main, origin url) from the checkout's git files,",
@@ -180811,15 +180828,10 @@
 
 ["docstring",[
 "Each checkout under root whose branch has commits origin/main lacks, as",
-"{checkout, branch, head, url}. The caption calls this on every prompt, so",
-"branch, head and origin are read from the git files, and the ahead count is",
-"kept per (head, origin/main) pair in the temp folder: once a pair is",
-"counted, a prompt starts no git process at all."
+"{checkout, branch, head, url}."
 ],[],[]],
 
 ["comment","detached, a symbolic oddity, or files git reads differently: ask git",[],[]],
-
-["docstring","Checkouts under root whose branch has commits origin/main lacks, by name.",[],[]],
 
 ["docstring",[
 "Whether the branch's latest pull request merged with HEAD as its head,",
@@ -180827,22 +180839,7 @@
 "a branch left in is a slide too many, one left out is work unshown."
 ],[],[]],
 
-["docstring","Commits on HEAD that origin/<branch> lacks; all of them when it has none.",[],[]],
-
-["docstring",[
-"The merged cache, under tempfile.gettempdir()'s answer, read from the",
-"environment first since importing tempfile costs the caption a few ms."
-],[],[]],
-
-["docstring","Ask GitHub for each branch's verdict, and keep it in the cache.",[],[]],
-
-["docstring","The Branches deck as (number of branches, URL), or None when no branch is left to show.",[],[]],
-
-["docstring",[
-"The caption's 🌿N mark, as `[🌿N](deck URL)`, or \"\" with no branch to show.",
-"Git only: merged verdicts come from the cache, and a missing or stale one",
-"starts `--refresh-merged` in the background rather than waiting on GitHub."
-],[],[]]
+["docstring","Commits on HEAD that origin/<branch> lacks; all of them when it has none.",[],[]]
 ]],
 ["python/showing.py",[
 ["header",[
@@ -182936,7 +182933,7 @@
 "      (one line per edit, what that edit does; the reading shows it as the",
 "      edit's tooltip, and hold refuses a draft of several edits without one)",
 "    doc-hold.py hold [DRAFT] (--matter ID[,ID] | --new-matter TITLE --matter-why WHY)",
-"                    [--replaces ID[,ID]] [--about TEXT] [--store D]",
+"                    [--replaces ID[,ID]] [--about TEXT] [--role NAME] [--store D]",
 "      (with --replaces, an edit overlapping a replaced hold's edit keeps",
 "      that edit's matters; the rest go under --matter or --new-matter,",
 "      else under every matter inherited from the replaced holds)",
@@ -182967,13 +182964,15 @@
 "    doc-hold.py matter close ID released|dropped NOTE [--store D]",
 "    doc-hold.py matter file --title T --why W --condition TEXT --spot PASSAGE [--spot ...]",
 "                    --taken \"PLACE: WHY\" [--not-taken \"PLACE: WHY\" ...] [--note ID | --annotation ID]",
-"                    [--needs ID[,ID]] [--store D]",
+"                    [--needs ID[,ID]] [--role NAME] [--store D]",
 "    doc-hold.py matter frame ID --condition TEXT --spot PASSAGE --taken \"PLACE: WHY\" ... [--store D]",
 "    doc-hold.py matter frame --json FILE [--store D]",
 "    doc-hold.py matter needs N NEED[,NEED]|none [--store D]",
 "      (what must land before proposition N, in place of what it named: each a",
 "      pull request, owner/repo#n, or another proposition)",
 "    doc-hold.py matter title N TITLE [--store D]",
+"    doc-hold.py matter role N[,N] NAME|none [--store D]",
+"      (the standing role a proposition belongs to, in place of the one it had)",
 "    doc-hold.py matter animals [--store D]",
 "      (an animal for each open proposition that has none, in one commit)",
 "",
@@ -182984,7 +182983,13 @@
 "--matter takes a proposition, --new-matter starts one, and an edit belongs to",
 "one alone. `hold --replaces` rewrites a document in place, so its number stays",
 "and the decisions on the earlier draft no longer count. `hold`, `matter file`",
-"and `matter frame` take --pairs PAIR[,PAIR], what the change does."
+"and `matter frame` take --pairs PAIR[,PAIR], what the change does.",
+"",
+"A new proposition records the standing role it belongs to (`role`): --role",
+"NAME, else the role of the proposition its wording moves from, else the role",
+"the session running the command holds, by standing-sessions.py's lookup of",
+"CLAUDE_CODE_REMOTE_SESSION_ID in the store's .web-tools.json on main. A session",
+"that holds no role files one without. Once filed, `matter role` alone changes it."
 ],["docs/envelopes/doc-release.md","skills/documentation/SKILL.md","docs/doc-versions.csv"],[]],
 
 ["comment","written; \"doc-hold/1\" is read as the same format",[],[]],
@@ -183528,6 +183533,10 @@
 "              it is filed and no other open proposition's. It keeps it once it",
 "              is closed, when another may take it. Absent where every animal",
 "              was taken, and on one closed before animals were given",
+"    role      the standing role it belongs to, the `name` of an entry of",
+"              `standing` or `programs` in web-tools-private's .web-tools.json",
+"              (optional): the role the filing session held, which a baton pass",
+"              leaves as it is where a session id would go stale",
 "    pairs     what it does, the main one first: prescriptive or descriptive,",
 "              a hyphen, then new, correct or clarify",
 "    status    open | released | dropped",
@@ -183546,7 +183555,8 @@
 "its `decisions`. A line on an earlier draft decides nothing: lines() leaves it",
 "out, and a line naming neither.",
 "",
-"holds() and matter() give a proposition in the shapes doc-hold.py and the",
+"awaited() gives the documents that wait on the owner, by the rule the Props",
+"view lists a document by. holds() and matter() give a proposition in the shapes doc-hold.py and the",
 "views were written for. tags() and caption() give its mention in a reply,",
 "which python/cite.py prints; neither is stored."
 ],[],[]],
@@ -183570,6 +183580,8 @@
 "and `bulk`. Not yet confirmed by the owner (2026-12-24)."
 ],[],[]],
 
+["comment","The verdicts that settle an edit, as kits/doc-releases.js's DECIDED has them.",[],[]],
+
 ["docstring",[
 "Pair keys from a list or a `;` or `,` list; `correction` reads as",
 "`correct`. Raises ValueError on a word that is not one of the six."
@@ -183584,6 +183596,14 @@
 "The decision lines on one draft of one document. A line that does not",
 "name both is left out, so an approval reaches only the wording it was",
 "given on."
+],[],[]],
+
+["docstring",[
+"The numbers of the documents that wait on the owner's decision: held,",
+"and with an edit no line on the draft has settled. `rows` is the",
+"proposition's decision lines. The Props view lists a document by the same",
+"rule (kits/doc-releases.js `open` and `undecided`), so one the owner has",
+"decided and no session has landed yet is in neither."
 ],[],[]],
 
 ["docstring",[
@@ -184381,10 +184401,8 @@
 "governing-docs.py: the one test for whether a file is documentation, the",
 "governing prose an edit needs the owner's permission for. doc-route.py asks it",
 "of a file before its first edit, at a commit (through commit-consent.py, which",
-"also asks it of each file a commit stages) and in CI; session-detail-caption.py",
-"asks it of each file a session changed, to count the edits still waiting on the",
-"owner's sign-off. Each loads it by path, since the hyphenated name cannot be",
-"imported.",
+"also asks it of each file a commit stages) and in CI. Each loads it by path,",
+"since the hyphenated name cannot be imported.",
 "",
 "This docstring is the scope the documentation skill's Review section points to. A file is",
 "documentation when it is Markdown and one of these holds:",
@@ -184704,13 +184722,10 @@
 "`standing-pass.py hand-off` and whose successor has not taken the role yet",
 "(standing-sessions.py, HANDED OFF): its instruction is one line that takes no",
 "step and arms nothing. That mark is a local file, so it applies where GitHub",
-"does not answer too. A due idle prod read by any other holder of a role whose",
-"`since` is more than PASS_DAYS days old carries one more line, a reminder for",
-"the owner that names the standard prompt, \"pass the baton\". The reminder is all",
-"it is: nothing schedules or forces a pass. The wind-down and the reminder read",
-"the declarations on GitHub's main within ROLE_WAIT seconds and apply only where",
-"that read answers, since a checkout made before a pass still names the earlier",
-"holder.",
+"does not answer too. The wind-down reads the declarations on GitHub's main",
+"within ROLE_WAIT seconds and applies only where that read answers, since a",
+"checkout made before a pass still names the earlier holder. How long a session",
+"has held its role changes nothing here.",
 "",
 "A subagent's prompt or tool call is passed over. Silent and exit 0 on anything",
 "else: another event or tool, an unparseable payload, no session id, a transcript",
@@ -184733,10 +184748,6 @@
 ["comment","minutes a turn told to end at once may take to do so",[],[]],
 
 ["comment","inquiry steps a standing session's idle prod lists",[],[]],
-
-["comment","days a session holds a standing role before its idle prods remind the owner",[],[]],
-
-["comment","to pass it; the interval is the owner's to confirm (inquiry standing-baton-lystgi)",[],[]],
 
 ["comment","seconds a due idle prod gives GitHub for the declarations; hooks.json stops it at 5",[],[]],
 
@@ -184795,12 +184806,10 @@
 ],[],[]],
 
 ["docstring",[
-"What a passed or long-held standing role adds to a due idle prod:",
-"(retired, reminder). `retired` is the wind-down instruction for a session a",
-"role lists as an earlier holder, or the one-line instruction for a holder",
-"that has handed its role off, and `reminder` the line for a holder whose",
-"`since` is more than PASS_DAYS days old; each is None where it does not",
-"apply, and both where the declarations cannot be read."
+"The instruction a standing role that has passed gives in place of a due",
+"idle prod's: the wind-down for a session a role lists as an earlier holder,",
+"or the one-line instruction for a holder that has handed its role off. None",
+"for any other session, and where the declarations cannot be read."
 ],[],[]],
 
 ["docstring",[
@@ -184811,10 +184820,9 @@
 "read. `work` is the inquiry steps naming a standing session, as",
 "inquiry_work() finds them, and `sid` its id.",
 "`standing` says this is a program's standing session, which an idle prod",
-"never closes out. `retired` and `reminder` are baton()'s: the first",
-"replaces a due idle prod's instruction, the second follows it. `recapped`",
-"says the action recap has run since the owner last typed, and `context` is",
-"the session's context in tokens."
+"never closes out. `retired` is baton()'s, and replaces a due idle prod's",
+"instruction. `recapped` says the action recap has run since the owner last",
+"typed, and `context` is the session's context in tokens."
 ],[],[]],
 
 ["comment","the action recap is still to come",[],[]],
@@ -185307,8 +185315,8 @@
 "the line a reply closes with (docs/CONVERSATION.md, \"Session detail caption\"),",
 "so that no session works it out by hand.",
 "",
-"    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [✍️1](https://mehrlander.github.io/web-tools/app/?view=props&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)",
-"    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)",
+"    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [🗳️3](https://mehrlander.github.io/web-tools/app/?view=props&group=matter&role=sessions) [🎫5](https://mehrlander.github.io/web-tools/app/?view=inquiries&program=sessions&status=open) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)",
+"    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [🗳️1](https://mehrlander.github.io/web-tools/app/?view=props&group=matter&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)",
 "",
 "THE PARTS. The line opens with when this run printed it, as a code span, in",
 "the owner's time zone (OWNER_TZ below): month/day, then 12-hour time with a",
@@ -185330,34 +185338,37 @@
 "input_tokens + cache_read_input_tokens + cache_creation_input_tokens of the",
 "last main-conversation response in the transcript's tail, a code span of its",
 "own with a plain k. A zone that cannot be loaded gives UTC in 24-hour time and",
-"a plain Z, as 11/14 18:14Z. ✍️1 counts the documents whose wording waits on",
-"the owner's sign-off (THE SIGN-OFF, below), linked to the app's Calls view",
-"holding the session's calls. The changed ones are the files changed against main",
-"(`git diff origin/main...HEAD --name-only`) in the session's checkouts, which",
-"are the checkout the project root is in and each folder directly under the",
-"root that holds a .git, that are documentation, by governing-docs.py beside",
-"this file (the test warn-governing-docs.sh applies). After ✍️,",
-"🌿2 counts the session's branches and links the app's Branches view as a swipe",
-"deck on them; the count, the deck and the merged-branch rule are",
-"python/session-render-links.py's branch_mark(), loaded from the repository",
-"this plugin is a folder of or, in the installed plugin, which has no python/",
-"folder, from a session checkout that holds it; it asks git and never GitHub (its docstring, THE",
-"MERGED CACHE). Where that script is absent or fails, the mark is left off.",
-"After 🌿, 📄3 counts the HTML pages this session put on main, which 🌿 stops",
-"counting once a branch merges: pages a commit carrying the session's",
-"Claude-Session trailer added or changed, read from each checkout's origin/main",
-"with `git log --grep` and still there (landed(), below). It links the app's",
-"floor panel on its Pages list narrowed to the session's work,",
-"`app/?floor=new&floor.session=<id>`, the id being the",
-"claude.ai one (CLAUDE_CODE_REMOTE_SESSION_ID); with no such id there is no 📄.",
-"A prompt also fetches origin/main in the background, at most every ten",
-"minutes, so a merge made on GitHub reaches a later count. A",
+"a plain Z, as 11/14 18:14Z. 🗳️ and 🎫 are under WHAT IS OPEN, below. A",
 "zero count is left off, and so is a part the transcript cannot supply: the time",
 "before any owner message, the context before any response. The line closes,",
 "after those, with the Sessions program's emoji (🎙️, its `emoji` in the",
 "declarations below) linking that program's view (the `program` row of",
 "cite-kinds.csv), so that every line ends on the",
 "same mark; ‹⋯› as a code span stands in where the program has no emoji.",
+"",
+"WHAT IS OPEN. A standing session goes on without end, so what it touched says",
+"little of what is open now. A session that holds a role, an entry of `standing`",
+"or `programs` in the declarations below, is therefore counted by the role:",
+"",
+"    🗳️3   the role's open propositions with a document that waits on the owner's",
+"           decision, by the proposition's `role` (skills/documentation/",
+"           propositions.py), linked to the Props view filtered to that role",
+"    🎫5   the open inquiries whose `program` is the role, linked to the",
+"           Inquiries view filtered to that program; a program alone has these",
+"",
+"Any other session has 🗳️ alone, the propositions with a waiting document that",
+"the session itself wrote, linked to the Props view filtered to the session. A",
+"worker's propositions count for a role where it filed them with --role.",
+"",
+"Each number is what its link shows. A document waits by propositions.py's",
+"awaited(), the rule the Props view lists a document by: one the owner has",
+"decided and no session has landed yet is in neither, and a repository the",
+"estate hides (`hidden` in the archive's .web-tools.json) is left out of both.",
+"node/test/caption-counts.test.mjs holds the two together. The Props link groups",
+"by proposition, whatever grouping the browser last used, so its heads are the",
+"count. Both are read from the archive's last fetched origin/main, never its",
+"working tree, which is as old as its last pull; heard() below fetches it in the",
+"background. Without the archive there is neither.",
 "",
 "THE PROGRAM SESSION. A program's standing session, the one whose cloud id a",
 "program declaration in web-tools' .web-tools.json names as its `session`,",
@@ -185370,21 +185381,6 @@
 "reaches every session without a pull; WEB_TOOLS_PROGRAMS names another file, for",
 "the tests. standing() below is the lookup, and idle-prod.py loads it to arm no",
 "idle prod in such a session.",
-"",
-"THE SIGN-OFF is read from the session's held doc releases in the archive",
-"checkout, `doc-holds/<short>-<slug>.json` or `doc-releases/<short>-<slug>.json` (docs/envelopes/doc-release.md",
-"holds the schema). A release names its document as `owner/repo[@ref]:path`,",
-"and the latest release for a repo and path, by `created`, decides it: waiting",
-"while that release is `held`, signed off once it is not. ✍️ counts the paths",
-"whose latest release is held, whether or not the test above takes the path for",
-"documentation, and the changed documents no release names; documents with the",
-"same text in one checkout count once, so a copy the commit hook writes from its",
-"source goes with it. The ✍️ links the first held release in the Props view's",
-"Held tab, `app/?view=props&session=<short>&item=<short>-<slug>`, or with none",
-"held that view without `item`. In a converted store a release is a document of",
-"a proposition (`propositions/<n>.json`, skills/documentation/propositions.py):",
-"`propositions/ids.json` names those holding `<short>-<slug>`, and the item",
-"stays that id, which the Props view resolves. Without the archive there is no ✍️.",
 "",
 "NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never",
 "part of the caption, names each of the session's calls that gained an answer",
@@ -185439,38 +185435,37 @@
 "whose store holds tools/on-stop.sh, or SESSIONS_STORE, whose checkout is the",
 "nearest folder above it holding a .git. Without one the count",
 "links the branch page of the current checkout instead, under 🗨️ rather than",
-"💬 (not 🌿, which is the branch mark's alone): the one the working directory is",
+"💬: the one the working directory is",
 "in or, with that directory above the checkouts, the one with the most files",
 "changed. With no checkout to link either, the count stands alone.",
 "",
-"WHEN IT SPEAKS. On UserPromptSubmit, always. On PostToolUse only when the ✍️",
-"count differs from the one it last printed, so that a reply made after a",
-"commit of a document carries a fresh count. That second event follows every Bash call, so it first",
-"compares what a commit, a checkout or a fetch moves in each checkout (HEAD, its",
-"log, the branch's ref, origin/main, packed-refs) by stat, and stops there when",
-"nothing moved: no git process and no transcript read. UserPromptSubmit always",
-"asks git, so a move the mark missed is corrected at the next prompt. A",
+"WHEN IT SPEAKS. On UserPromptSubmit, always. On PostToolUse only when a count",
+"under WHAT IS OPEN differs from the one it last printed, so that a reply made",
+"after a proposition was filed carries a fresh count. That second event follows",
+"every Bash call, so it first compares what a commit or a fetch moves in the",
+"archive (HEAD, its log, the branch's ref, origin/main, packed-refs) by stat,",
+"and stops there when nothing moved: no git process and no transcript read.",
+"UserPromptSubmit always asks git, so a move the mark missed is corrected at the",
+"next prompt. A",
 "subagent's Bash call is passed over, since the caption belongs to the main",
 "conversation's reply. Between two lines the last one stands: a message the",
 "owner sends mid-turn, and the time and context a turn adds, show in the next.",
 "",
 "THE STATE is one small JSON file per session id under the temp directory, as",
-"context-size-hint.py keeps its marks: the ✍️ count last printed, the stat",
+"context-size-hint.py keeps its marks: the two counts last printed, the stat",
 "mark, and the owner-message count with the bytes it covers.",
 "",
 "Silent and exit 0 on anything else: an unparseable payload, no session id, or",
 "any failure along the way. It never blocks a prompt."
-],["docs/CONVERSATION.md","docs/envelopes/doc-release.md"],[]],
+],["docs/CONVERSATION.md"],[]],
 
 ["comment","The owner's time zone, the one setting the printed time reads.",[],[]],
 
 ["comment",[
 "Every URL the line carries is a row of skills/default/cite-kinds.csv, filled",
 "through cite_kinds.py beside it in the plugin: session, turn, branch,",
-"session-calls (✍️), session-pages (📄, the floor panel's Pages list narrowed",
-"to this session's work) and program (the closing link).",
-"How far back a session's landed commits are looked for, and how often the",
-"checkouts' origin/main is fetched for them in the background."
+"role-props and session-props (🗳️), program-inquiries (🎫) and program (the",
+"closing link)."
 ],[],[]],
 
 ["docstring",[
@@ -185478,9 +185473,19 @@
 "quarter to this script's start and would be paid after every Bash call."
 ],[],[]],
 
+["docstring",[
+"The declarations of `group`, programs or standing, or [] where they",
+"cannot be read."
+],[],[]],
+
 ["comment",[
 "standing-sessions.py saves what it last read from GitHub's main; the",
 "checkout's own manifest is as old as its last pull."
+],[],[]],
+
+["docstring",[
+"The program whose declared `session` is this cloud session, or None;",
+"with `group` \"standing\", the role of the owner's cast."
 ],[],[]],
 
 ["comment","── The checkouts, and what moved in them ───────────────────────────────────",[],[]],
@@ -185554,32 +185559,19 @@
 ],[],[]],
 
 ["docstring",[
-"A checkout's owner/repo, lowercased, read from its git config's origin",
-"without running git, or \"\"."
+"skills/documentation/propositions.py, whose awaited() says which",
+"documents wait on the owner."
 ],[],[]],
 
 ["docstring",[
-"The count of documents still waiting on the owner's sign-off, and the",
-"slug of the session's first held release, or \"\"."
+"What waits, as ([proposition numbers], [inquiry ids]), on the archive's",
+"fetched origin/main: for `role` where one is given, its open inquiries too",
+"where it is a `program`, else for the session `short`. One git grep names",
+"the files that hold the role or the session, and one cat-file reads those",
+"alone. ([], []) where git cannot answer."
 ],[],[]],
 
-["comment","doc-holds/ wins on a shared slug",[],[]],
-
-["docstring",[
-"The session's proposition documents in the archive checkout, keyed and",
-"named as its holds were; {} before the store is converted."
-],[],[]],
-
-["docstring",[
-"awaiting's count and slug from the session's doc-releases as parsed",
-"JSON, so user-call.py's `brief` counts ✍️ the way this line does."
-],[],[]],
-
-["comment",[
-"A changed document that no release names waits too. Documents with",
-"the same text in one checkout are one document: a copy the commit hook",
-"writes from its source (skills/default/ from docs/) is signed off with it."
-],[],[]],
+["comment","the view leaves out a record it cannot read, too",[],[]],
 
 ["comment","seconds between background fetches of the archive",[],[]],
 
@@ -185593,42 +185585,6 @@
 ["comment","The propositions holding this session's documents, by number.",[],[]],
 
 ["docstring","The branch page of the current checkout, or \"\" when none can be named.",[],[]],
-
-["docstring",[
-"This session's claude.ai id, the part after the prefix in",
-"CLAUDE_CODE_REMOTE_SESSION_ID (cse_<id>), which is the part after",
-"session_ in the Claude-Session trailer its commits carry; or \"\"."
-],[],[]],
-
-["docstring",[
-"The HTML pages on each checkout's origin/main that a commit carrying",
-"this session's trailer added or changed and that are still there, as",
-"(checkout, path) pairs, one per page across checkouts of one repository.",
-"Git only, two commands a checkout, the logs side by side."
-],[],[]],
-
-["docstring",[
-"Fetches origin/main in each checkout in the background, at most every",
-"LANDED_FETCH seconds, so a merge made on GitHub reaches the 📄 count by a",
-"later prompt without this run waiting on the network."
-],[],[]],
-
-["docstring",[
-"The 📄N mark: N pages this session put on main, linking the floor",
-"panel's Pages list narrowed to the session's work; or \"\"."
-],[],[]],
-
-["docstring",[
-"session-render-links.py: beside this file when it runs from a web-tools",
-"checkout (skills/hooks/ -> python/), else in one of the session's",
-"checkouts, since the installed plugin is a copy of skills/ alone and has",
-"no python/ folder beside it. None where neither holds it."
-],[],[]],
-
-["docstring",[
-"The 🌿N mark, from session-render-links.py's branch_mark(), or \"\" on",
-"any failure or where render_links_script() finds no copy of that script."
-],[],[]],
 
 ["docstring",[
 "A span as 45m under an hour, 7h under a day, 1d 2h after; the caption",
@@ -187349,9 +187305,9 @@
 "",
 "`brief` prints the open calls (of one session, given its short id) as one",
 "block per inquiry record, then a block for the calls naming none. With a",
-"session it first prints the session detail caption's ✍️ figure, counted by the",
-"caption hook's own function (skills/hooks/session-detail-caption.py, waiting);",
-"the changed documents no call names count only for the session running it.",
+"session it first prints the propositions holding that session's wording that",
+"wait on the owner, counted by the session detail caption's own function",
+"(skills/hooks/session-detail-caption.py, open_items).",
 "",
 "A draft may edit entries of a list instead of a document: its",
 "file names lists/<name>.json, with #<id> for one entry, and each edit names its",
@@ -187798,7 +187754,7 @@
 
 ["docstring",[
 "skills/hooks/session-detail-caption.py, loaded by path since its name is",
-"hyphenated, so brief counts ✍️ with the hook's own functions."
+"hyphenated, so brief counts 🗳️ with the hook's own function."
 ],[],[]],
 
 ["docstring",[
@@ -187807,7 +187763,7 @@
 ],[],[]],
 
 ["docstring",[
-"The chat blocks for `brief`: the ✍️ figure when given, then one block per",
+"The chat blocks for `brief`: the 🗳️ figure when given, then one block per",
 "inquiry record the open calls name, by id, and last the calls naming none.",
 "`titles` maps a record id to its title; `page(id)` is a call's page."
 ],[],[]],
@@ -187939,13 +187895,7 @@
 "answers with it."
 ],[],[]],
 
-["comment","Closing moves the call, and its answers, to closed/ (Store.closing).",[],[]],
-
-["comment",[
-"The caption counts this session's held doc releases, read from",
-"this store's checkout, and its changed documents that no held",
-"release names; another session's checkouts are not here to read."
-],[],[]]
+["comment","Closing moves the call, and its answers, to closed/ (Store.closing).",[],[]]
 ]],
 ["userscripts/lib/launcher.js",[
 ["header",[

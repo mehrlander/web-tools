@@ -22,6 +22,10 @@ A record:
               it is filed and no other open proposition's. It keeps it once it
               is closed, when another may take it. Absent where every animal
               was taken, and on one closed before animals were given
+    role      the standing role it belongs to, the `name` of an entry of
+              `standing` or `programs` in web-tools-private's .web-tools.json
+              (optional): the role the filing session held, which a baton pass
+              leaves as it is where a session id would go stale
     pairs     what it does, the main one first: prescriptive or descriptive,
               a hyphen, then new, correct or clarify
     status    open | released | dropped
@@ -40,7 +44,8 @@ A decision line names its `document` and `draft`, and so does each verdict in
 its `decisions`. A line on an earlier draft decides nothing: lines() leaves it
 out, and a line naming neither.
 
-holds() and matter() give a proposition in the shapes doc-hold.py and the
+awaited() gives the documents that wait on the owner, by the rule the Props
+view lists a document by. holds() and matter() give a proposition in the shapes doc-hold.py and the
 views were written for. tags() and caption() give its mention in a reply,
 which python/cite.py prints; neither is stored.
 """
@@ -70,6 +75,9 @@ ANIMAL = re.compile("[\U0001F400-\U0001F43C\U0001F43F\U0001F980-\U0001F9A9\U0001
 # and `bulk`. Not yet confirmed by the owner (2026-12-24).
 CUT_WORDS = 20
 BULK_WORDS = 250
+ROLE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+# The verdicts that settle an edit, as kits/doc-releases.js's DECIDED has them.
+DECIDED = ("confirmed", "discarded", "amended")
 NOT_DOC = ("schema", "id", "matters", "proposition")
 MATTER_KEYS = ("title", "why", "status", "created", "updated", "sessions", "drafted", "links", "condition", "spot",
                "placements", "note", "pairs")
@@ -116,7 +124,8 @@ def holds(p):
         if d.get("edits") and not d.get("new"):
             r["matters"] = [{"id": str(p["n"]), "title": p.get("title"),
                              "covers": [{"edit": k} for k in range(1, len(d["edits"]) + 1)]}]
-        r["proposition"] = {"n": p["n"], "title": p.get("title"), "document": i, "draft": d.get("draft", 1)}
+        r["proposition"] = {"n": p["n"], "title": p.get("title"), "document": i, "draft": d.get("draft", 1),
+                            **({"role": p["role"]} if p.get("role") else {})}
         out.append(r)
     return out
 
@@ -138,6 +147,24 @@ def lines(rows, document, draft):
     name both is left out, so an approval reaches only the wording it was
     given on."""
     return [x for x in rows if isinstance(x, dict) and x.get("document") == document and x.get("draft") == draft]
+
+
+def awaited(p, rows):
+    """The numbers of the documents that wait on the owner's decision: held,
+    and with an edit no line on the draft has settled. `rows` is the
+    proposition's decision lines. The Props view lists a document by the same
+    rule (kits/doc-releases.js `open` and `undecided`), so one the owner has
+    decided and no session has landed yet is in neither."""
+    out = []
+    for i, d in enumerate(p.get("documents") or [], 1):
+        if d.get("status") != "held":
+            continue
+        said = lines(rows, i, d.get("draft"))
+        by = {x.get("edit"): x.get("decision") for x in (said[-1].get("decisions") or [] if said else []) if isinstance(x, dict)}
+        edits = 0 if d.get("new") and "edits" not in d else len(d.get("edits") or [])
+        if not said or any(by.get(k) not in DECIDED for k in range(1, edits + 1)):
+            out.append(i)
+    return out
 
 
 def settle(p, now, note=""):
@@ -324,6 +351,8 @@ def errors(p, matter_errors, hold_errors):
         return errs + ["n is a whole number from 1"]
     if "animal" in p and not (isinstance(p["animal"], str) and ANIMAL.fullmatch(p["animal"])):
         errs.append("animal is one animal emoji")
+    if "role" in p and not (isinstance(p["role"], str) and ROLE.fullmatch(p["role"])):
+        errs.append("role is the name of one standing role")
     pairs = p.get("pairs")
     if not isinstance(pairs, list) or any(x not in PAIRS for x in pairs) or len(set(pairs)) != len(pairs):
         errs.append(f"pairs is a list from {', '.join(PAIRS)}, each once, the main one first")

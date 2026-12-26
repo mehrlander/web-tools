@@ -7120,13 +7120,14 @@ document.addEventListener('alpine:init', () => {\n\
         <div x-show=\"mode==='connections' && !selected\" class=\"flex flex-wrap items-center gap-2 mb-2\">\n\
           <label class=\"flex gap-2 items-center text-sm\">\n\
             <span>View by</span>\n\
-            <select class=\"select select-sm select-bordered w-32\" aria-label=\"View by\" :value=\"lens\" @change=\"changeLens($event.target.value)\">\n\
-              <option value=\"program\">Program</option><option value=\"items\">Most linked</option><option value=\"subject\">Subject</option>\n\
-              <option value=\"type\">Type</option><option value=\"project\">Project</option><option value=\"repo\">Repository</option><option value=\"role\">Role</option>\n\
+            <select class=\"select select-sm select-bordered w-36\" aria-label=\"View by\" :value=\"lens\" @change=\"changeLens($event.target.value)\">\n\
+              <option value=\"program\">Program</option><option value=\"items\">Most linked</option><option value=\"subject\">Home threads</option>\n\
+              <option value=\"type\">Type</option><option value=\"project\">Project</option><option value=\"repo\">Repository</option>\n\
+              <template x-if=\"lens==='role'\"><option value=\"role\" selected>Role (legacy)</option></template>\n\
             </select>\n\
           </label>\n\
-          <select aria-label=\"Choose a subject\" class=\"select select-sm select-bordered min-w-0 flex-1 max-w-sm\" @change=\"lens==='subject' ? compare($event.target.value) : chooseSubject($event.target.value)\">\n\
-            <option value=\"\" :selected=\"!subjectKey && !term\">All subjects</option>\n\
+          <select aria-label=\"Choose a Home thread\" class=\"select select-sm select-bordered min-w-0 flex-1 max-w-sm\" @change=\"lens==='subject' ? compare($event.target.value) : chooseSubject($event.target.value)\">\n\
+            <option value=\"\" :selected=\"!subjectKey && !term\">All Home threads</option>\n\
             <template x-if=\"term\"><option value=\"match\" selected x-text=\"term\"></option></template>\n\
             <template x-for=\"t in subjects\" :key=\"t.key\"><option :value=\"t.key\" :selected=\"subjectKey===t.key\" x-text=\"t.name\"></option></template>\n\
           </select>\n\
@@ -7139,7 +7140,7 @@ document.addEventListener('alpine:init', () => {\n\
           <div class=\"flex flex-wrap gap-2 items-center\">\n\
             <strong class=\"text-base break-words min-w-0\" x-text=\"scopeName\"></strong>\n\
             <a class=\"link link-primary\" x-show=\"threadUrl\" :href=\"threadUrl\">Open thread</a>\n\
-            <button class=\"btn btn-ghost btn-xs ml-auto\" type=\"button\" @click=\"chooseSubject('')\">Clear subject</button>\n\
+            <button class=\"btn btn-ghost btn-xs ml-auto\" type=\"button\" @click=\"chooseSubject('')\" x-text=\"term ? 'Clear search' : 'Clear thread'\"></button>\n\
           </div>\n\
           <p class=\"mt-1 break-words\" x-show=\"summary\" x-text=\"summary\"></p>\n\
           <div class=\"flex flex-wrap gap-x-4 gap-y-1 items-center mt-1\">\n\
@@ -7154,7 +7155,7 @@ document.addEventListener('alpine:init', () => {\n\
                 <span x-text=\"o.name\"></span><span x-text=\"number(o.count)\"></span>\n\
               </button>\n\
             </template>\n\
-            <p x-show=\"!options.length\" class=\"text-base-content/70\" x-text=\"lens==='project' ? 'No matching project paths. Try grouping by role.' : 'No items in this grouping.'\"></p>\n\
+            <p x-show=\"!options.length\" class=\"text-base-content/70\" x-text=\"lens==='project' ? 'No matching project paths. Try grouping by repository.' : 'No items in this grouping.'\"></p>\n\
           </div>\n\
         </div>\n\
         <div class=\"flex flex-wrap gap-2 items-center mb-3 min-w-0\" data-slot=\"frame:toolbar\">\n\
@@ -7187,7 +7188,7 @@ document.addEventListener('alpine:init', () => {\n\
             <p class=\"text-sm mt-1\" x-text=\"selected?.type\"></p>\n\
             <template x-for=\"t in memberships\" :key=\"t.key\"><button type=\"button\" class=\"btn btn-xs mt-1 mr-1\" @click=\"chooseSubject(t.key)\" x-text=\"t.name\"></button></template>\n\
           </div>\n\
-          <a x-show=\"address\" :href=\"address\" class=\"btn btn-sm btn-outline shrink-0\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-up-right\"></i></a>\n\
+          <a x-show=\"address\" :href=\"address\" rel=\"noreferrer\" class=\"btn btn-sm btn-outline shrink-0\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-up-right\"></i></a>\n\
         </div>\n\
         <template x-if=\"showOverlaps\">\n\
           <section data-at=\"subject-overlap\" class=\"grid gap-4 min-w-0 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]\">\n\
@@ -7196,10 +7197,10 @@ document.addEventListener('alpine:init', () => {\n\
                 <h2 class=\"font-semibold text-base\" x-text=\"networkTotals\"></h2>\n\
                 <button x-show=\"subjectKey || groupName\" type=\"button\" class=\"btn btn-xs btn-ghost text-primary\" @click=\"compare()\">Show all</button>\n\
               </div>\n\
-              <p class=\"text-sm text-base-content/70 mb-2\">Thicker lines mean more shared items. Choose a subject to highlight its connections, or a line to see the shared items.</p>\n\
+              <p class=\"text-sm text-base-content/70 mb-2\">Each dot is a reading list in Home. Choose a thread to see its connections or a line to see what two threads share.</p>\n\
               <button type=\"button\" x-show=\"firstSubject && !secondSubject\" class=\"btn btn-sm btn-soft btn-primary w-full mb-2 @4xl:hidden\"\n\
                       @click=\"$el.closest('section').querySelector('[data-overlap-results]').scrollIntoView({block:'center'})\"\n\
-                      x-text=\"'See related subjects ('+pairCount+') and shared items ('+itemCount+')'\"></button>\n\
+                      x-text=\"'See related threads ('+pairCount+') and shared items ('+itemCount+')'\"></button>\n\
               <div class=\"relative rounded-xl bg-base-200/30 border border-base-300 px-1 text-sm\" data-pattern=\"figure\" data-diagram=\"map-subject-overlap\">\n\
                 <div class=\"relative\" :style=\"{height:networkHeight+'px'}\">\n\
                   <div class=\"absolute inset-y-0 left-[31%] right-[31%] text-primary\" x-html=\"networkSvg\" aria-hidden=\"true\"\n\
@@ -7219,17 +7220,17 @@ document.addEventListener('alpine:init', () => {\n\
                   </template>\n\
                 </div>\n\
               </div>\n\
-              <p class=\"mt-2 text-xs text-base-content/70\">Each subject includes its thread page and the distinct items the thread links to. A shared item can connect several pairs. A gray dot with no lines has no overlap.</p>\n\
+              <p class=\"mt-2 text-xs text-base-content/70\">Thicker lines mean more shared items. Each list includes its own thread page and counts each linked item once.</p>\n\
             </div>\n\
             <div class=\"min-w-0 scroll-mt-4\" :class=\"secondSubject && 'order-first @4xl:order-last'\" data-overlap-results>\n\
               <div x-show=\"firstSubject\" class=\"pb-2 mb-2 border-b border-base-300\">\n\
                 <button type=\"button\" class=\"btn btn-xs btn-ghost mb-1\" @click=\"compare(secondSubject ? subjectKey : '')\">\n\
-                  <i aria-hidden=\"true\" class=\"ph ph-arrow-left\"></i><span x-text=\"secondSubject ? 'Related subjects' : 'All subjects'\"></span>\n\
+                  <i aria-hidden=\"true\" class=\"ph ph-arrow-left\"></i><span x-text=\"secondSubject ? 'Related threads' : 'All Home threads'\"></span>\n\
                 </button>\n\
                 <h3 class=\"text-lg font-semibold leading-tight break-words\" x-text=\"pairTitle\"></h3>\n\
                 <div class=\"flex flex-wrap gap-2 mt-2\">\n\
-                  <button type=\"button\" class=\"btn btn-xs\" @click=\"chooseSubject(subjectKey)\" x-text=\"secondSubject ? 'Explore first subject' : 'Explore subject'\"></button>\n\
-                  <button type=\"button\" class=\"btn btn-xs\" x-show=\"secondSubject\" @click=\"chooseSubject(groupName)\">Explore second subject</button>\n\
+                  <button type=\"button\" class=\"btn btn-xs\" @click=\"chooseSubject(subjectKey)\" x-text=\"secondSubject ? 'Explore first thread' : 'Explore thread'\"></button>\n\
+                  <button type=\"button\" class=\"btn btn-xs\" x-show=\"secondSubject\" @click=\"chooseSubject(groupName)\">Explore second thread</button>\n\
                   <button type=\"button\" class=\"btn btn-xs\" x-show=\"secondSubject\" @click=\"openLinks()\">View source links</button>\n\
                 </div>\n\
               </div>\n\
@@ -7283,7 +7284,7 @@ document.addEventListener('alpine:init', () => {\n\
                 <template x-for=\"t in memberships\" :key=\"t.key\"><button type=\"button\" class=\"btn btn-xs h-auto py-1\" @click=\"chooseSubject(t.key)\"><i aria-hidden=\"true\" class=\"ph\" :class=\"icon('Threads')\"></i><span x-text=\"t.name\"></span></button></template>\n\
               </div>\n\
               <div class=\"flex flex-wrap gap-2 mt-3\">\n\
-                <a x-show=\"address\" :href=\"address\" class=\"btn btn-sm btn-primary\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-square-out\"></i></a>\n\
+                <a x-show=\"address\" :href=\"address\" rel=\"noreferrer\" class=\"btn btn-sm btn-primary\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-square-out\"></i></a>\n\
                 <button type=\"button\" @click=\"openLinks()\" class=\"btn btn-sm\" x-text=\"'All '+number(selected.count)+' references'\"></button>\n\
               </div>\n\
               <p class=\"flex flex-wrap items-center gap-x-3 text-sm mt-3 pt-3 border-t border-base-300\"><strong class=\"font-semibold\" x-text=\"number(selected.linked)+(selected.linked===1 ? ' linked item' : ' linked items')\"></strong>\n\
@@ -7611,7 +7612,7 @@ document.addEventListener('alpine:init', () => {\n\
         this.firstSubject = a?.name || '';\n\
         this.secondSubject = b?.name || '';\n\
         this.pairTitle = b ? this.firstSubject+' × '+b.name : this.firstSubject;\n\
-        this.networkTotals = number(subjects.size)+' subjects · '+number(pairs.length)+' pairs · '+number(shared.length)+' shared items';\n\
+        this.networkTotals = number(subjects.size)+' threads · '+number(pairs.length)+' pairs · '+number(shared.length)+' shared items';\n\
         const match = p => !q || p.a.text.includes(q) || p.b.text.includes(q) || p.items.some(i => i.node.text.includes(q));\n\
         const options = invalid ? [] : (a ? a.pairs : pairs).filter(match);\n\
         const items = invalid ? [] : (b ? pair?.items || [] : a ? a.items : shared).filter(i => i.text.includes(q));\n\
@@ -7663,8 +7664,8 @@ document.addEventListener('alpine:init', () => {\n\
       get expanded() { return this.ctx.nearby === '1'; },\n\
       get hint() {\n\
         if (this.mode !== 'connections') return 'Search references, paths and reasons';\n\
-        if (this.selected) return 'Filter linked items';\n\
-        if (this.lens === 'subject') return 'Search subjects or shared items';\n\
+        if (this.selected) return 'Filter linked items and descriptions';\n\
+        if (this.lens === 'subject') return 'Search threads or shared items';\n\
         return 'Find a record or file';\n\
       },\n\
       get place() { return JSON.stringify([this.mode,this.lens,this.subjectKey,this.term,this.expanded,this.groupName]); },\n\
@@ -7786,7 +7787,7 @@ document.addEventListener('alpine:init', () => {\n\
         if (id !== scopeId) {\n\
           scope = index.scope(this.subjectKey,this.term,this.expanded);\n\
           scopeId = id;\n\
-          this.scopeName = scope.missing ? 'Subject unavailable' : scope.thread?.name || this.term;\n\
+          this.scopeName = scope.missing ? 'Home thread unavailable' : scope.thread?.name || this.term;\n\
           this.summary = scope.thread?.summary || '';\n\
           this.threadUrl = scope.thread ? window.ConnectionIndex.url(scope.thread.key,scope.thread.kind) : '';\n\
           this.scopeDetail = number(scope.direct) + (scope.thread ? ' items including the thread' : ' name or address matches') +\n\
@@ -7883,18 +7884,25 @@ document.addEventListener('alpine:init', () => {\n\
         this.itemTypes = Object.entries(types).map(([name,count]) => ({name,count})).sort((a,b) => b.count-a.count);\n\
  \n\
         const other = this.itemType === 'Other';\n\
-        const kept = near.filter(r => r.node.text.includes(q) && (!this.itemType || (other ? !COLUMNS.includes(r.node.type) : r.node.type===this.itemType)));\n\
+        const kept = near.filter(r => !this.itemType || (other ? !COLUMNS.includes(r.node.type) : r.node.type===this.itemType));\n\
         this.pages = this.page = 0;\n\
-        const side = (id,label,rows) => {\n\
+        const side = (id,label,direction) => {\n\
+          const reason = r => {\n\
+            const labels = r.reasons?.[direction] || [];\n\
+\n\
+            return this.plain((q && labels.find(s => this.plain(s).toLowerCase().includes(q))) || labels[0] || '');\n\
+          };\n\
+          const rows = kept.filter(r => r[direction] && (r.node.text.includes(q) || reason(r).toLowerCase().includes(q)));\n\
           const shown = this.more[id] ? rows : rows.slice(0,12), name = called(shown.map(r => r.node));\n\
           return {id,label,total:rows.length,rows:shown.map(r => {\n\
 \n\
-            const link = index.edges.find(e => e.resolution!=='missing' && e.why && (id==='in' ? e.a===r.node && e.b===focus : e.a===focus && e.b===r.node));\n\
+            const why = reason(r), title = name(r.node);\n\
             const program = records?.get(r.node.key)?.program;\n\
-            return {node:r.node,title:name(r.node),both:r.incoming && r.outgoing,program:program ? this.programOf(program) : null,why:!link ? '' : id==='in' ? '“'+this.plain(link.why)+'”' : this.plain(link.why)};\n\
+            return {node:r.node,title,both:r.incoming && r.outgoing,program:program ? this.programOf(program) : null,\n\
+              why:!why || why===title || why===r.node.key ? '' : id==='in' ? '“'+why+'”' : why};\n\
           })};\n\
         };\n\
-        this.sides = [side('in','Links here',kept.filter(r => r.incoming)),side('out','It links to',kept.filter(r => r.outgoing))];\n\
+        this.sides = [side('in','Links here','incoming'),side('out','It links to','outgoing')];\n\
       },\n\
       plain(text) { return window.InquiryRecords?.plain ? window.InquiryRecords.plain(text) : text; },\n\
 \n\
@@ -9279,7 +9287,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 (() => {\n\
   const FOLDER = 'docs/';\n\
@@ -10746,11 +10754,12 @@ ${ROWS('h')}\n\
  \n\
 \n\
     get queried() {\n\
-      const k = [this.calls, this.docRows, this.docIndex, this.branchHas, this.activity, this.programsAt, window.__app?.propsSession || '',\n\
+      const kept = [window.__app?.propsSession, window.__app?.propsRole].filter(Boolean).join();\n\
+      const k = [this.calls, this.docRows, this.docIndex, this.branchHas, this.activity, this.programsAt, kept,\n\
                  this.landed, this.sessionIndex, this.allCalls, this.authorsIndex, this.authorsAt, this.matters];\n\
       if (memo.q && k.every((x, i) => x === memo.k[i])) return memo.q;\n\
 \n\
-      const keep = PROPS && this.cfg.keep && window.__app?.propsSession ? this.cfg.keep : null;\n\
+      const keep = PROPS && this.cfg.keep && kept ? this.cfg.keep : null;\n\
       const rows = this.rows.filter((r) => !window.__app?.isRepoHidden?.(r.repo) && (!keep || (r.held && keep(r.call))));\n\
       const was = new Map(rows.length && memo.q ? memo.q.filter((r) => r.held).map((r) => [r.id, r]) : []);\n\
       memo.k = k; memo.q = rows.map((r) => { const w = was.get(r.id); return w && same(w, r) ? w : r; });\n\
@@ -79791,7 +79800,7 @@ else document.addEventListener('alpine:init', registerViewer);\n\
 \n\
     const PROPS = opts.mode === 'props', DOCS = PROPS || opts.mode === 'docs';\n\
     const K = PROPS\n\
-      ? { view: 'props', call: 'propsCall', group: 'propsGroup', session: 'propsSession', tab: '', ev: 'web-tools:props-' }\n\
+      ? { view: 'props', call: 'propsCall', group: 'propsGroup', session: 'propsSession', role: 'propsRole', tab: '', ev: 'web-tools:props-' }\n\
       : DOCS\n\
       ? { view: 'docs', call: 'docsCall', group: 'docsGroup', session: '', tab: '', ev: 'web-tools:docs-' }\n\
       : { view: 'calls', call: 'waitingCall', group: 'waitingGroup', session: 'waitingSession', tab: 'waitingTab', ev: 'web-tools:waiting-' };\n\
@@ -80314,6 +80323,8 @@ else document.addEventListener('alpine:init', registerViewer);\n\
       inqTitles: {},\n\
       inquiryContext: {},\n\
       callPrograms: null,\n\
+      role: '',\n\
+      roles: [],\n\
       session: '',\n\
       docsSeen: false,\n\
       docsCfg: null,\n\
@@ -80365,8 +80376,18 @@ else document.addEventListener('alpine:init', registerViewer);\n\
                 <i class=\"ph ph-chats-circle shrink-0 text-base\"></i>\n\
                 <span class=\"shrink-0 font-mono\" x-text=\"session\"></span>\n\
                 <span x-show=\"!!sessIdx[session]?.ask\" class=\"min-w-0 truncate text-base-content/60\" x-text=\"sessIdx[session]?.ask\"></span>\n\
+                <span x-show=\"!!keptText\" class=\"shrink-0 text-base-content/60\" data-waiting-kept-count x-text=\"keptText\"></span>\n\
               </a>\n\
-              <button type=\"button\" @click=\"clearSession()\" data-waiting-session-clear aria-label=\"Show every session's calls\"\n\
+              <button type=\"button\" @click=\"clearKept('session')\" data-waiting-session-clear aria-label=\"Show every session's calls\"\n\
+                      class=\"btn btn-ghost btn-xs btn-circle shrink-0 cursor-pointer hover:text-primary\"><i class=\"ph ph-x\"></i></button>\n\
+            </span>\n\
+\n\
+\n\
+            <span x-show=\"!!role\" x-cloak data-waiting-role-chip\n\
+                  class=\"flex min-w-0 max-w-full items-center gap-1 rounded-full border border-base-300 bg-base-100 py-0.5 pr-1 pl-2.5 text-sm\">\n\
+              <span class=\"min-w-0 truncate\" data-waiting-role x-text=\"roleTitle\"></span>\n\
+              <span x-show=\"!!keptText\" class=\"shrink-0 text-base-content/60\" data-waiting-kept-count x-text=\"keptText\"></span>\n\
+              <button type=\"button\" @click=\"clearKept('role')\" data-waiting-role-clear aria-label=\"Show every role's propositions\"\n\
                       class=\"btn btn-ghost btn-xs btn-circle shrink-0 cursor-pointer hover:text-primary\"><i class=\"ph ph-x\"></i></button>\n\
             </span>\n\
           </div>\n\
@@ -80544,7 +80565,7 @@ ${CARD}\n\
  \n\
  });\n\
         this.docsCfg = { list: K.view, bar: '[data-waiting-docs-bar=' + K.view + ']', query: () => '', registry: () => this.store,\n\
-                         keep: (c) => this.inSession(c),\n\
+                         keep: (c) => this.inKept(c),\n\
                          select: (id) => this.pickRow(id), selected: () => (this.lk === 'docs' ? this._wantDoc || this.picked.docs : ''),\n\
                          onRows: (ids, total) => { this.docOrder = ids; this.docTotal = total ?? null; },\n\
 \n\
@@ -80555,6 +80576,11 @@ ${CARD}\n\
                          onAnswer: (id, entry) => this.answered({ id }, entry) };\n\
         this.session = window.__app?.[K.session] || '';\n\
         on(document, K.ev + 'session', (e) => { this.session = e.detail?.session || ''; this.ensurePick(); });\n\
+        if (K.role) {\n\
+          const role = (name) => { this.role = name || ''; if (this.role && !this.roles.length) asJob('roles', () => this.loadCallPrograms()); };\n\
+          role(window.__app?.[K.role]);\n\
+          on(document, K.ev + 'role', (e) => { role(e.detail?.role); this.ensurePick(); });\n\
+        }\n\
         const want = K.tab ? window.__app?.[K.tab] : '';\n\
         if (TABS.includes(want)) { this.tab = want; this.tabChosen = true; }\n\
         if (this.tab === 'docs') this.docsSeen = true;\n\
@@ -80776,6 +80802,8 @@ ${CARD}\n\
           try {\n\
             const cfg = JSON.parse((await client(this.store, 'main').get('.web-tools.json', fresh ? window.GH.FRESH : undefined)).text);\n\
             this.callPrograms = Array.isArray(cfg.programs) ? cfg.programs.filter((p) => p?.name) : [];\n\
+            this.roles = [cfg.standing, cfg.programs].flatMap((l) => (Array.isArray(l) ? l : [])).filter((p) => p?.name)\n\
+              .map((p) => ({ name: p.name, label: p.label || p.name, emoji: p.emoji || '' }));\n\
           } catch (e) { window.__note?.(e, { where: WHERE, why: 'The programs the calls belong to are not named' }); }\n\
         })().finally(() => { programRead = null; });\n\
       },\n\
@@ -81044,7 +81072,7 @@ ${CARD}\n\
  \n\
  \n\
         if (DOCS && (!c || this.tabOf(c) === 'docs')) {\n\
-          if (c && !this.inSession(c)) this.clearSession();\n\
+          if (c && !this.inKept(c)) this.clearKept();\n\
           this._wantDoc = id;\n\
           if (!this.moved) { this.moved = true; this.stampCall(id); }\n\
           this.ensurePick();\n\
@@ -81052,7 +81080,7 @@ ${CARD}\n\
         }\n\
         if (!c) return this.loadingCalls ? undefined : this.findCall(id);\n\
 \n\
-        if (!this.inSession(c)) this.clearSession();\n\
+        if (!this.inKept(c)) this.clearKept();\n\
         const t = this.callsOf(this.tab, [c]).length ? this.tab : this.tabOf(c);\n\
  \n\
 \n\
@@ -81167,14 +81195,34 @@ ${CARD}\n\
  \n\
  \n\
       inSession(c) { return !this.session || c?.session === this.session || String(c?.id || '').startsWith(this.session + '-'); },\n\
-      clearSession() {\n\
-        this.session = '';\n\
+\n\
+ \n\
+      inRole(c) { return !this.role || c?.proposition?.role === this.role; },\n\
+      inKept(c) { return this.inSession(c) && this.inRole(c); },\n\
+      get roleTitle() { const r = this.roles.find((x) => x.name === this.role); return r ? (r.emoji + ' ' + r.label).trim() : this.role; },\n\
+\n\
+ \n\
+ \n\
+      get keptText() {\n\
+        if (!PROPS || !(this.session || this.role) || this.loadingCalls && !this.calls.length) return '';\n\
+        const n = new Set(this.calls.filter((c) => (c.open || c.undecided?.length) && c.proposition && this.inKept(c)\n\
+          && !window.__app?.isRepoHidden?.(this.repoOfCall(c))).map((c) => c.proposition.n)).size;\n\
+        return this.atLeast(n) + (n === 1 ? ' proposition' : ' propositions');\n\
+      },\n\
+ \n\
+      clearKept(which = '') {\n\
         const s = window.__app;\n\
-        if (s && s[K.session]) { s[K.session] = ''; s.syncUrl?.(); }\n\
+        let was = false;\n\
+        for (const k of ['session', 'role']) {\n\
+          if (which && k !== which) continue;\n\
+          this[k] = '';\n\
+          if (s && K[k] && s[K[k]]) { s[K[k]] = ''; was = true; }\n\
+        }\n\
+        if (was) s.syncUrl?.();\n\
         this.ensurePick();\n\
       },\n\
       inKindScope(c) { return !DOCS || c?.kind === 'documentation'; },\n\
-      get openCalls() { return this.liveCalls.filter((c) => this.inKindScope(c) && this.inSession(c)); },\n\
+      get openCalls() { return this.liveCalls.filter((c) => this.inKindScope(c) && this.inKept(c)); },\n\
 \n\
 \n\
 \n\
@@ -81452,7 +81500,7 @@ ${CARD}\n\
               tone: 'badge-ghost', tip: this.depsTip(c) });\n\
         return out;\n\
       },\n\
-      get answeredCalls() { return this.calls.filter((c) => !c.open && this.inKindScope(c) && this.inSession(c) && !window.__app?.isRepoHidden?.(this.repoOfCall(c))); },\n\
+      get answeredCalls() { return this.calls.filter((c) => !c.open && this.inKindScope(c) && this.inKept(c) && !window.__app?.isRepoHidden?.(this.repoOfCall(c))); },\n\
 \n\
       get tabs() {\n\
         if (DOCS) return [];\n\
@@ -95574,7 +95622,7 @@ return (async () => {\n\
       const words = (term || '').split('|').map(normalize).filter(Boolean);\n\
       const matched = new Map();\n\
       if (thread) {\n\
-        for (const n of manifests.get(subject)) matched.set(n, n === thread ? 'Subject thread' : 'Listed in the thread');\n\
+        for (const n of manifests.get(subject)) matched.set(n, n === thread ? 'Home thread' : 'Listed in the thread');\n\
       } else if (words.length) {\n\
         for (const n of ranked) {\n\
           const hit = words.find(w => n.terms.includes(w));\n\
@@ -95640,6 +95688,15 @@ return (async () => {\n\
   function url(key, kind) {\n\
     const site = 'https://mehrlander.github.io/web-tools/';\n\
     const enc = encodeURIComponent;\n\
+\n\
+\n\
+    if (kind === 'external') {\n\
+      if (key.length >= 120 || !/^https:\\/\\/[^/\\\\\\s]/i.test(key) || /[\\s\\\\\\x00-\\x1f\\x7f]/.test(key)) return '';\n\
+      try {\n\
+        const u = new URL(key);\n\
+        return u.protocol === 'https:' && !u.username && !u.password ? u.href : '';\n\
+      } catch { return ''; }\n\
+    }\n\
     const file = key.match(/^([\\w.-]+):(.+)$/);\n\
     if (kind === 'inquiry' && file) return site + 'app/?view=inquiries&item=' + enc(file[2].split('/').pop().replace(/\\.md$/, ''));\n\
     if (kind === 'user-call' && file) return site + 'pages/user-call.html#src=mehrlander/' + file[1] + ':' + window.GH.path(file[2]);\n\
@@ -95701,7 +95758,9 @@ return (async () => {\n\
         const other = e.a === n ? e.b : e.a;\n\
         if (!seen.has(other)) seen.set(other, { node: other, incoming: 0, outgoing: 0, first: e });\n\
         const row = seen.get(other);\n\
-        row[e.a === n ? 'outgoing' : 'incoming']++;\n\
+        const direction = e.a === n ? 'outgoing' : 'incoming';\n\
+        row[direction]++;\n\
+        if (e.why) ((row.reasons ||= {})[direction] ||= []).push(e.why);\n\
       }\n\
       if (n.folder && !seen.has(n.folder)) seen.set(n.folder, { node: n.folder, incoming: 1, outgoing: 0,\n\
         first: { a: n.folder, b: n, tier: 4, field: 'folder README', resolution: 'direct', why: '' } });\n\
@@ -159866,7 +159925,7 @@ window.ProgramTalk = {\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -159882,6 +159941,7 @@ window.ProgramTalk = {\n\
   const DOC_STATUSES = ['held', 'released', 'closed'];\n\
 \n\
   const ANIMAL = /^[\\u{1F400}-\\u{1F43C}\\u{1F43F}\\u{1F980}-\\u{1F9A9}\\u{1F9AB}-\\u{1F9AD}\\u{1FAB0}-\\u{1FAB3}\\u{1FABC}\\u{1FABF}]$/u;\n\
+  const ROLE = /^[a-z0-9]+(-[a-z0-9]+)*$/;\n\
   const NOT_DOC = ['schema', 'id', 'matters', 'proposition'];\n\
   const MATTER_KEYS = ['title', 'why', 'status', 'created', 'updated', 'sessions', 'drafted', 'links', 'condition', 'spot', 'placements', 'note', 'pairs'];\n\
   let cached = null, got = null;\n\
@@ -159898,7 +159958,7 @@ window.ProgramTalk = {\n\
     return (p?.documents || []).map((d, i) => {\n\
       const document = i + 1, n = p.n;\n\
       const r = { schema: 'doc-release/1', ...Object.fromEntries(Object.entries(d).filter(([k]) => !NOT_DOC.includes(k))), id: n + '-' + document,\n\
-        proposition: { n, title: p.title, document, draft: d.draft } };\n\
+        proposition: { n, title: p.title, document, draft: d.draft, ...(p.role ? { role: p.role } : {}) } };\n\
       if (d.edits && !d.new) r.matters = [{ id: String(n), title: p.title, covers: d.edits.map((_, k) => ({ edit: k + 1 })) }];\n\
       return { ...r, decisions: lines(rows, document, d.draft) };\n\
     });\n\
@@ -159921,6 +159981,7 @@ window.ProgramTalk = {\n\
     if (p.schema !== SCHEMA) errs.push(`schema must be ${SCHEMA}`);\n\
     if (!isNum(p.n)) return [...errs, 'n is a whole number from 1'];\n\
     if ('animal' in p && !(typeof p.animal === 'string' && ANIMAL.test(p.animal))) errs.push('animal is one animal emoji');\n\
+    if ('role' in p && !(typeof p.role === 'string' && ROLE.test(p.role))) errs.push('role is the name of one standing role');\n\
     if (!Array.isArray(p.pairs) || p.pairs.some((x) => !PAIRS.includes(x)) || new Set(p.pairs).size !== p.pairs.length)\n\
       errs.push(`pairs is a list from ${PAIRS.join(', ')}, each once, the main one first`);\n\
     if (!Array.isArray(p.documents) || p.documents.some((d) => !d || typeof d !== 'object' || Array.isArray(d)))\n\
