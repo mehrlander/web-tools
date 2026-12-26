@@ -176,13 +176,10 @@ in that session arms an idle prod as in any other. So does a holder that ran
 `standing-pass.py hand-off` and whose successor has not taken the role yet
 (standing-sessions.py, HANDED OFF): its instruction is one line that takes no
 step and arms nothing. That mark is a local file, so it applies where GitHub
-does not answer too. A due idle prod read by any other holder of a role whose
-`since` is more than PASS_DAYS days old carries one more line, a reminder for
-the owner that names the standard prompt, "pass the baton". The reminder is all
-it is: nothing schedules or forces a pass. The wind-down and the reminder read
-the declarations on GitHub's main within ROLE_WAIT seconds and apply only where
-that read answers, since a checkout made before a pass still names the earlier
-holder.
+does not answer too. The wind-down reads the declarations on GitHub's main
+within ROLE_WAIT seconds and applies only where that read answers, since a
+checkout made before a pass still names the earlier holder. How long a session
+has held its role changes nothing here.
 
 A subagent's prompt or tool call is passed over. Silent and exit 0 on anything
 else: another event or tool, an unparseable payload, no session id, a transcript
@@ -203,8 +200,6 @@ DUE = 50         # minutes of idleness from which an idle prod read counts as du
 GRACE = 10       # minutes past its time that an unread idle prod still counts as pending
 SLACK = 5        # minutes a turn told to end at once may take to do so
 WORK_ROWS = 3    # inquiry steps a standing session's idle prod lists
-PASS_DAYS = 7    # days a session holds a standing role before its idle prods remind the owner
-                 # to pass it; the interval is the owner's to confirm (inquiry standing-baton-lystgi)
 ROLE_WAIT = 2    # seconds a due idle prod gives GitHub for the declarations; hooks.json stops it at 5
 FOLDER = "idle-prod"      # the state files' folder under the temp directory
 OLD_FOLDER = "check-in"   # the same under the old name, read where the new one has no file
@@ -331,13 +326,11 @@ def shorten(text, n):
     return text if len(text) <= n else text[:n].rsplit(" ", 1)[0].rstrip(",;:") + "\u2026"
 
 
-def baton(environ, now):
-    """What a passed or long-held standing role adds to a due idle prod:
-    (retired, reminder). `retired` is the wind-down instruction for a session a
-    role lists as an earlier holder, or the one-line instruction for a holder
-    that has handed its role off, and `reminder` the line for a holder whose
-    `since` is more than PASS_DAYS days old; each is None where it does not
-    apply, and both where the declarations cannot be read."""
+def baton(environ):
+    """The instruction a standing role that has passed gives in place of a due
+    idle prod's: the wind-down for a session a role lists as an earlier holder,
+    or the one-line instruction for a holder that has handed its role off. None
+    for any other session, and where the declarations cannot be read."""
     try:
         import importlib.util
         spec = importlib.util.spec_from_file_location("standing_sessions", os.path.join(
@@ -346,20 +339,16 @@ def baton(environ, now):
         spec.loader.exec_module(ss)
         kind, row, entry = ss.role(ss.declared(environ, ROLE_WAIT), environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
         if kind == "past":
-            return wording("retired").format(wind=ss.wind_down(row, entry)), None
+            return wording("retired").format(wind=ss.wind_down(row, entry))
         if ss.title_check(environ, environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")).get("prompt"):
-            return wording("handed"), None
-        since = epoch(row["since"]) if kind == "holder" else None
-        if since is not None and now - since > PASS_DAYS * 86400:
-            return None, "\n" + wording("reminder").format(title=ss.title(row), days=int((now - since) // 86400),
-                                                           limit=PASS_DAYS)
+            return wording("handed")
     except Exception:
         pass
-    return None, None
+    return None
 
 
 def decide(read, latest, minutes, ran, fresh, now, work=None, sid="", standing=False,
-           retired=None, reminder=None, recapped=False, context=None):
+           retired=None, recapped=False, context=None):
     """What an idle prod that was just read calls for: its kind and the
     instruction. `read` is its id and `latest` the newest id the state holds;
     `minutes` is how long ago the session last responded before the wake; `ran`
@@ -367,10 +356,9 @@ def decide(read, latest, minutes, ran, fresh, now, work=None, sid="", standing=F
     read. `work` is the inquiry steps naming a standing session, as
     inquiry_work() finds them, and `sid` its id.
     `standing` says this is a program's standing session, which an idle prod
-    never closes out. `retired` and `reminder` are baton()'s: the first
-    replaces a due idle prod's instruction, the second follows it. `recapped`
-    says the action recap has run since the owner last typed, and `context` is
-    the session's context in tokens."""
+    never closes out. `retired` is baton()'s, and replaces a due idle prod's
+    instruction. `recapped` says the action recap has run since the owner last
+    typed, and `context` is the session's context in tokens."""
     if latest and read < latest:
         return "duplicate", wording("duplicate")
     minutes = max(0, minutes)
@@ -385,8 +373,7 @@ def decide(read, latest, minutes, ran, fresh, now, work=None, sid="", standing=F
         then = (wording("recap_next").format(delay=DELAY, msg=message(fresh)) if (context or 0) >= FLOOR
                 else wording("recap_last"))
         return "recap", wording("recap").format(n=minutes, next=then)
-    kind, text = due(minutes, ran, fresh, now, work, sid, standing)
-    return kind, text + (reminder or "")
+    return due(minutes, ran, fresh, now, work, sid, standing)
 
 
 def due(minutes, ran, fresh, now, work, sid, standing):
@@ -746,9 +733,9 @@ def on_read(payload, path, now):
     sid = str(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
     standing = not duplicate and minutes >= DUE and program_session(os.environ)
     live = not duplicate and minutes >= (DUE if recapped or ran else RECAP_DUE)
-    retired, reminder = baton(os.environ, now) if live else (None, None)
-    kind, text = decide(read, latest, minutes, ran, fresh, now, work, sid, standing, retired, reminder,
-                        recapped, context_size(transcript) if found else None)
+    retired = baton(os.environ) if live else None
+    kind, text = decide(read, latest, minutes, ran, fresh, now, work, sid, standing, retired, recapped,
+                        context_size(transcript) if found else None)
     if kind in ("duplicate", "early"):
         if last is not None:
             state["quiet"] = {"until": now + SLACK * 60, "since": last}
