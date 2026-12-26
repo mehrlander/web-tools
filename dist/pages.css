@@ -6250,6 +6250,9 @@
   .max-h-\[34dvh\] {
     max-height: 34dvh;
   }
+  .max-h-\[34vh\] {
+    max-height: 34vh;
+  }
   .max-h-\[35vh\] {
     max-height: 35vh;
   }
@@ -11343,6 +11346,9 @@
   }
   .pr-16 {
     padding-right: calc(var(--spacing) * 16);
+  }
+  .pr-24 {
+    padding-right: calc(var(--spacing) * 24);
   }
   .pr-px {
     padding-right: 1px;
@@ -16629,6 +16635,12 @@
     .lg\:top-\[var\(--deck-top\,0px\)\] {
       top: var(--deck-top,0px);
     }
+    .lg\:right-auto {
+      right: auto;
+    }
+    .lg\:left-4 {
+      left: calc(var(--spacing) * 4);
+    }
     .lg\:left-\[var\(--deck-left\,0px\)\] {
       left: var(--deck-left,0px);
     }
@@ -16691,6 +16703,9 @@
     }
     .lg\:w-\[32rem\] {
       width: 32rem;
+    }
+    .lg\:w-\[34rem\] {
+      width: 34rem;
     }
     .lg\:w-auto {
       width: auto;
@@ -16832,6 +16847,9 @@
     }
     .lg\:pr-3 {
       padding-right: calc(var(--spacing) * 3);
+    }
+    .lg\:pl-6 {
+      padding-left: calc(var(--spacing) * 6);
     }
     .lg\:text-2xl {
       font-size: var(--text-2xl);
