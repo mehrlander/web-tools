@@ -36521,10 +36521,7 @@
 "for the rest of the visit."
 ],[],[]],
 
-["comment",[
-"Clear of the bottom-right corner, where the app's floating button",
-"sits; the ✕ rides the bubble's own corner."
-],[],[]],
+["comment","The ✕ rides the bubble's own corner.",[],[]],
 
 ["comment","The two strips' drivers (swipeDeck.strip), outside Alpine's reactive state.",[],[]],
 
@@ -72477,10 +72474,7 @@
 
 ["comment","A main-only file (docs/commit-rules.csv, `written`) is not the branch's to regenerate.",["docs/commit-rules.csv"],[]],
 
-["comment",[
-"Bottom LEFT on a wide screen and lifted on a phone, because the corner the",
-"card would otherwise take is the FAB's."
-],[],[]],
+["comment","Bottom left on a wide screen, the full width on a phone, above the status bar.",[],[]],
 
 ["comment",[
 "The rules say what the repair MAY touch; the repair commit itself is",
@@ -130930,9 +130924,9 @@
 "fails on four signs of such room:",
 "  1. a padding, margin or scroll-margin class or style computed from --fab-bottom;",
 "  2. a constant or function named for the launcher's room (FAB_ROOM, fabRoom);",
-"  3. a comment line that names the launcher (FAB, launcher, floater,",
-"     floating panel button) and, on the same line, padding, margin or a",
-"     gutter, or a spacing class (pb-20, pr-16, mr-16 and the like);",
+"  3. a comment line that names the launcher (FAB, launcher, floater, floating",
+"     button, panel button, corner button) and, on the same line, padding,",
+"     margin or a gutter, or a spacing class (pb-20, pr-16, mr-16 and the like);",
 "  4. a comment that names the launcher, with 40px or more of padding or margin",
 "     on the right or bottom, as a class or a style, in one of the two lines",
 "     of code after it. The launcher is 56px wide and stands at the lower",
@@ -169319,8 +169313,6 @@
 
 ["comment","An input's blocks, each its label over its words.",[],[]],
 
-["comment","The foot clears the corner button, so the last card's note is reachable.",[],[]],
-
 ["comment",[
 "An output's picture at the card's width, on white as an image draws, a",
 "tall one capped so its words stay near; in the deck (full) at the",
@@ -172279,7 +172271,6 @@
 ["comment","── The strip and the takeover ───────────────────────────────────────",[],[]],
 
 ["comment",[
-"A card's end scrolls clear of the floating panel button on a phone.",
 "The card ends in its grading footer, so the slide and its inner",
 "wrapper are columns the card can fill to the lower edge, as the",
 "Lists view's snag cards are (estate.js listDetail)."
