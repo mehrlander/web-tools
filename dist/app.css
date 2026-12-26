@@ -15690,6 +15690,33 @@
       line-height: var(--tw-leading, var(--text-sm--line-height));
     }
   }
+  @container (width >= 75rem) {
+    .\@\[75rem\]\:size-6 {
+      width: calc(var(--spacing) * 6);
+      height: calc(var(--spacing) * 6);
+    }
+    .\@\[75rem\]\:shrink-0 {
+      flex-shrink: 0;
+    }
+    .\@\[75rem\]\:gap-2\.5 {
+      gap: calc(var(--spacing) * 2.5);
+    }
+    .\@\[75rem\]\:px-3 {
+      padding-inline: calc(var(--spacing) * 3);
+    }
+    .\@\[75rem\]\:text-base {
+      font-size: var(--text-base);
+      line-height: var(--tw-leading, var(--text-base--line-height));
+    }
+    .\@\[75rem\]\:text-sm {
+      font-size: var(--text-sm);
+      line-height: var(--tw-leading, var(--text-sm--line-height));
+    }
+    .\@\[75rem\]\:leading-6 {
+      --tw-leading: calc(var(--spacing) * 6);
+      line-height: calc(var(--spacing) * 6);
+    }
+  }
   @container (width >= 80rem) {
     .\@7xl\:relative {
       position: relative;
