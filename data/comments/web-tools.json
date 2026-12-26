@@ -148168,6 +148168,11 @@
 ],[],[]],
 
 ["comment",[
+"A session can outlive the checkout's tools by weeks, so the hook runs a copy",
+"of main's, made after one Stop for the next, and leaves the checkout alone."
+],[],[]],
+
+["comment",[
 "Everything below is the quiet path: the common case is a session with no store",
 "checked out at all, and it must cost nothing and say nothing."
 ],[],[]],
