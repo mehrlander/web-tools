@@ -193101,11 +193101,13 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
     ['values', 'Values', 'ph-sigma'],\n\
   ],\n\
 \n\
-\n\
-\n\
+ \n\
 \n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
 \n\
@@ -193122,47 +193124,128 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
     stage.append(panel);\n\
     const ROOM = ['bottom-[45%]', '@2xl:bottom-0', '@2xl:right-80'];\n\
 \n\
-    const note = (t) => t ? `<div class=\"text-xs text-base-content/60 wrap-anywhere\">${esc(t)}</div>` : '';\n\
-    const mark = (i) => i == null ? '' : ` data-pivot-field=\"${i}\"`;\n\
-    const HIT = 'data-hit:bg-primary/10';\n\
-    const entry = (f) => `<li${mark(f.field)} class=\"rounded px-1.5 py-0.5 ${HIT}\">` +\n\
-      `<div class=\"wrap-anywhere${f.values ? ' text-base-content/60' : ''}\">${f.values ? 'Σ ' : ''}${esc(f.name.trim())}</div>` +\n\
-      note([f.by && f.by + (f.formula ? ` (${f.formula})` : ''), f.show, f.filter, f.sort].filter(Boolean).join(' · ')) + '</li>';\n\
+    const MUTED = 'text-base-content/60';\n\
+    const HIT = 'data-hit:bg-primary/10 aria-expanded:bg-primary/10';\n\
+    const icon = Object.fromEntries(this.PIVOT_AREAS.map(([k, , i]) => [k, i]));\n\
+    const label = Object.fromEntries(this.PIVOT_AREAS.map(([k, l]) => [k, l]));\n\
+    const glyph = (i, name, cls = MUTED) => `<i class=\"${i} shrink-0 text-sm ${cls}\" role=\"img\" aria-label=\"${esc(name)}\"></i>`;\n\
+\n\
+\n\
+    const FUNNEL = glyph('ph-fill ph-funnel', 'Filtered', 'text-primary');\n\
+    const arrow = (s) => /^[↑↓]/.test(s || '') ? glyph(s[0] === '↓' ? 'ph ph-sort-descending' : 'ph ph-sort-ascending', 'Sorted: ' + s.slice(1).trim()) : '';\n\
+\n\
+\n\
+    const chip = (f, k, n, all) => {\n\
+      if (f.values) return `<li class=\"flex items-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1 ${MUTED}\"><i class=\"ph ph-sigma text-sm\" aria-hidden=\"true\"></i>Values</li>`;\n\
+      const under = [f.by, f.show, f.filter].filter(Boolean).join(' · ');\n\
+      return `<li><button type=\"button\" data-pivot-field=\"${f.field}\" data-pivot-open=\"${k}:${n}\" aria-expanded=\"false\"\n\
+        class=\"w-full cursor-pointer rounded-md border border-base-300 bg-base-100 px-2 py-1 text-left shadow-xs hover:border-primary/50 aria-expanded:border-primary ${HIT}\">\n\
+        <span class=\"flex items-center gap-1.5\"><span class=\"min-w-0 grow wrap-anywhere\">${esc(f.name.trim())}</span>${\n\
+          arrow(f.sort)}${k === 'filters' ? all[f.field]?.filtered ? FUNNEL : '' : f.filter ? FUNNEL : ''}<i class=\"ph ph-caret-down shrink-0 text-xs text-base-content/40\" aria-hidden=\"true\"></i></span>${\n\
+          under ? `<span class=\"block text-xs wrap-anywhere ${MUTED}\">${esc(under)}</span>` : ''}</button></li>`;\n\
+    };\n\
+    const line = (f) => {\n\
+      const used = f.areas.length;\n\
+      return `<li><button type=\"button\" data-pivot-field=\"${f.field}\" data-pivot-open=\"fields:${f.field}\" aria-expanded=\"false\"\n\
+        class=\"flex w-full cursor-pointer items-center gap-2 rounded px-1.5 py-0.5 text-left hover:bg-base-200/70 ${HIT}\">\n\
+        <i class=\"${used ? 'ph-fill ph-check-square text-primary' : 'ph ph-square text-base-content/30'} shrink-0 text-base\" aria-hidden=\"true\"></i>\n\
+        <span class=\"min-w-0 grow wrap-anywhere ${used ? 'font-semibold' : MUTED}\">${esc(f.name.trim())}</span>${\n\
+        f.calculated ? glyph('ph ph-function', 'Calculated field') : ''}${f.filtered ? FUNNEL : ''}${\n\
+        f.areas.map(a => glyph('ph ' + icon[a], label[a])).join('')}</button></li>`;\n\
+    };\n\
     const html = (p) => {\n\
-      const icon = Object.fromEntries(this.PIVOT_AREAS.map(([k, , i]) => [k, i]));\n\
-      const src = p.source;\n\
+      const src = p.source, all = p.fields;\n\
       const from = !src ? '' : src.place\n\
         ? `<button type=\"button\" data-pivot-go class=\"min-w-0 cursor-pointer text-left text-primary hover:underline wrap-anywhere\">${esc(src.text)}</button>`\n\
         : `<span class=\"min-w-0 wrap-anywhere\">${esc(src.text)}</span>`;\n\
-      return `<div class=\"flex shrink-0 items-start gap-2 border-b border-base-200 py-1.5 pl-3 pr-1.5\">\n\
-          <div class=\"min-w-0 grow\"><div class=\"font-semibold wrap-anywhere\">${esc(p.name || 'PivotTable')}</div>\n\
+      const totals = p.layout?.totals;\n\
+      const foot = p.layout ? [p.layout.form && `<span class=\"flex items-center gap-1.5\"><i class=\"ph ph-layout text-sm\" aria-hidden=\"true\"></i>${esc(p.layout.form[0].toUpperCase() + p.layout.form.slice(1))} layout</span>`,\n\
+        `<span class=\"flex items-center gap-1.5\"><i class=\"ph ph-equals text-sm\" aria-hidden=\"true\"></i>${totals === 'none' ? 'No grand totals' : `Grand totals for ${totals}`}</span>`].filter(Boolean).join('') : '';\n\
+      return `<div class=\"flex shrink-0 items-start gap-2 border-b border-base-200 py-2 pl-3 pr-1.5\">\n\
+          <div class=\"min-w-0 grow\"><div class=\"text-xs ${MUTED}\">PivotTable fields</div>\n\
+            <div class=\"text-base font-semibold leading-snug wrap-anywhere\">${esc(p.name || 'PivotTable')}</div>\n\
             ${src ? `<div class=\"flex items-baseline gap-2\">${from}${src.records\n\
-              ? `<span class=\"shrink-0 text-xs text-base-content/60\">${window.plural(src.records, 'record')}</span>` : ''}</div>` : ''}</div>\n\
+              ? `<span class=\"shrink-0 text-xs ${MUTED}\">${window.plural(src.records, 'record')}</span>` : ''}</div>` : ''}</div>\n\
           <button type=\"button\" data-pivot-close aria-label=\"Close\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-x text-base\"></i></button>\n\
         </div>\n\
-        <div class=\"flex min-h-0 grow flex-col overflow-auto @2xl:overflow-hidden\">\n\
-          <div class=\"order-1 grid shrink-0 grid-cols-2 border-b border-base-300 @2xl:order-2 @2xl:max-h-[65%] @2xl:overflow-auto @2xl:border-b-0 @2xl:border-t\">\n\
-            ${this.PIVOT_AREAS.map(([k, label, i]) => `<section data-pivot-area=\"${k}\" aria-label=\"${label}\" class=\"min-w-0 px-1.5 @2xl:min-h-20 py-1.5 even:border-l nth-[n+3]:border-t border-base-200\">\n\
-              <h3 class=\"flex items-center gap-1.5 px-1.5 text-xs font-semibold text-base-content/60\"><i class=\"ph ${i} text-sm\" aria-hidden=\"true\"></i>${label}</h3>\n\
-              <ul class=\"mt-0.5\">${p[k].map(entry).join('')}</ul></section>`).join('')}\n\
+        <div data-pivot-scroll class=\"flex min-h-0 grow flex-col overflow-auto @2xl:overflow-hidden\">\n\
+          <div class=\"order-1 shrink-0 border-b border-base-300 bg-base-200/60 p-2 @2xl:order-2 @2xl:max-h-[65%] @2xl:overflow-auto @2xl:border-b-0 @2xl:border-t\">\n\
+            <div class=\"grid grid-cols-2 gap-x-2 gap-y-2.5\">\n\
+            ${this.PIVOT_AREAS.map(([k, name, i]) => `<section data-pivot-area=\"${k}\" aria-label=\"${name}\" class=\"min-w-0 @2xl:min-h-16\">\n\
+              <h3 class=\"flex items-center gap-1.5 px-1 text-xs font-semibold ${MUTED}\"><i class=\"ph ${i} text-sm\" aria-hidden=\"true\"></i>${name}</h3>\n\
+              ${p[k].length ? `<ul class=\"mt-1 flex flex-col gap-1\">${p[k].map((f, n) => chip(f, k, n, all)).join('')}</ul>`\n\
+                : '<div data-pivot-none class=\"mt-1 h-7 rounded-md border border-dashed border-base-300\"></div>'}</section>`).join('')}\n\
+            </div>\n\
+            ${foot ? `<div data-pivot-layout class=\"mt-2.5 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs ${MUTED}\">${foot}</div>` : ''}\n\
           </div>\n\
-          <ul data-pivot-fields aria-label=\"Fields\" class=\"order-2 shrink-0 px-1.5 py-1.5 @2xl:order-1 @2xl:min-h-0 @2xl:shrink @2xl:grow @2xl:overflow-auto\">\n\
-            ${p.fields.map(f => `<li${mark(f.field)} class=\"flex items-baseline gap-2 rounded px-1.5 py-0.5 ${HIT}\">\n\
-              <span class=\"min-w-0 grow wrap-anywhere ${f.areas.length ? 'font-semibold' : 'text-base-content/60'}\">${esc(f.name.trim())}</span>${\n\
-              f.areas.map(a => `<i class=\"ph ${icon[a]} shrink-0 text-base-content/60\" aria-label=\"${this.PIVOT_AREAS.find(x => x[0] === a)[1]}\"></i>`).join('')}</li>`).join('')}\n\
-          </ul>\n\
+          <ul data-pivot-fields aria-label=\"Fields\" class=\"order-2 shrink-0 px-1.5 py-1.5 @2xl:order-1 @2xl:min-h-0 @2xl:shrink @2xl:grow @2xl:overflow-auto\">${all.map(line).join('')}</ul>\n\
         </div>`;\n\
+    };\n\
+\n\
+ \n\
+ \n\
+    const MOST = 300;\n\
+    const settings = (key) => {\n\
+      const [k, n] = key.split(':'), f = setup[k][n], field = setup.fields[f.field];\n\
+      const about = (k === 'values' ? f.about : field.about) || [], items = k === 'values' ? [] : field.items || [];\n\
+      const on = items.filter(x => x.on).length, where = k === 'fields' ? f.areas : [k];\n\
+      return `<div class=\"flex items-start gap-2 border-b border-base-200 px-3 py-2\">\n\
+          <div class=\"min-w-0 grow font-semibold wrap-anywhere\">${esc(f.name.trim())}</div>\n\
+          <div class=\"flex shrink-0 items-center gap-2 pt-0.5 text-xs ${MUTED}\">${where.map(a => `<span class=\"flex items-center gap-1\"><i class=\"ph ${icon[a]} text-sm\" aria-hidden=\"true\"></i>${label[a]}</span>`).join('') || 'Not in use'}</div></div>\n\
+        ${about.length ? `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-3 py-2\">${about.map(([l, v]) =>\n\
+          `<dt class=\"text-xs leading-5 ${MUTED}\">${esc(l)}</dt><dd class=\"wrap-anywhere\">${esc(v[0].toUpperCase() + v.slice(1))}</dd>`).join('')}</dl>` : ''}\n\
+        ${items.length ? `<div class=\"${about.length ? 'border-t border-base-200 ' : ''}px-3 py-2\"><div class=\"flex justify-between text-xs ${MUTED}\"><span>Items</span><span class=\"tabular-nums\">${\n\
+          on < items.length ? `${on} of ${items.length}` : items.length}</span></div>\n\
+          <ul class=\"mt-1\">${items.slice(0, MOST).map(x => `<li class=\"flex items-start gap-2 py-px\"${x.on ? '' : ' data-off'}>${where.length\n\
+            ? `<i class=\"ph ${x.on ? 'ph-check text-primary' : 'ph-minus text-base-content/30'} mt-1 shrink-0 text-xs\" role=\"img\" aria-label=\"${x.on ? 'Shown' : 'Filtered out'}\"></i>` : ''}<span class=\"min-w-0 wrap-anywhere ${x.on ? '' : 'text-base-content/50'}\">${esc(x.name)}</span></li>`).join('')}${\n\
+            items.length > MOST ? `<li class=\"text-xs ${MUTED}\">${items.length - MOST} more</li>` : ''}</ul></div>` : ''}\n\
+        ${about.length || items.length ? '' : `<div class=\"px-3 py-2 ${MUTED}\">No settings of its own</div>`}`;\n\
+    };\n\
+    let tip = null, opened = '';\n\
+    const shut = () => {\n\
+      if (!opened) return;\n\
+      opened = '';\n\
+      tip.hidden = true;\n\
+      for (const el of panel.querySelectorAll('[aria-expanded=\"true\"]')) el.setAttribute('aria-expanded', 'false');\n\
+    };\n\
+    const openField = async (el) => {\n\
+      const key = el.dataset.pivotOpen, again = opened === key;\n\
+      shut();\n\
+      if (again) return;\n\
+      if (!window.PanelTip) await ViewRegistry.loadLib?.('kits/panel-tip.js');\n\
+      if (!window.PanelTip || !el.isConnected || panel.hidden) return;\n\
+      if (!tip) {\n\
+        tip = document.createElement('div');\n\
+        tip.setAttribute('data-pivot-tip', '');\n\
+        tip.setAttribute('role', 'dialog');\n\
+        tip.className = 'fixed z-[90] overflow-auto rounded-box border border-base-300 bg-base-100 text-sm shadow-lg';\n\
+        document.body.append(tip);\n\
+        const wired = window.PanelTip.wire(tip, { onClose: shut, except: ['[data-pivot-open]'], stale: 'geometry', label: 'pivot field' });\n\
+        signal?.addEventListener('abort', () => { wired.detach(); tip.remove(); });\n\
+      }\n\
+      opened = key;\n\
+      tip.innerHTML = settings(key);\n\
+      tip.setAttribute('aria-label', el.textContent.trim());\n\
+      tip.hidden = false;\n\
+      tip.scrollTop = 0;\n\
+      el.setAttribute('aria-expanded', 'true');\n\
+      const W = 300, at = el.getBoundingClientRect(), side = panel.getBoundingClientRect().left - 8 - W;\n\
+      const beside = side >= 16;\n\
+      window.PanelTip.place(beside ? { left: side, right: side, top: at.bottom, bottom: at.top } : el, tip,\n\
+        { width: W, gap: beside ? 0 : 4, maxHeight: 460, apply: true });\n\
     };\n\
 \n\
     let at = null, setup = null, drawn = null, closed = false;\n\
     const open = (on) => {\n\
       if (panel.hidden === !on) return;\n\
       panel.hidden = !on;\n\
+      if (!on) shut();\n\
       for (const c of ROOM) pane.classList.toggle(c, on);\n\
       if (on) shown?.();\n\
     };\n\
     const draw = () => {\n\
       if (at && !closed && drawn !== at) {\n\
+        shut();\n\
         setup = kit.pivotSetup(ctx().xl, at);\n\
         panel.innerHTML = html(setup);\n\
         drawn = at;\n\
@@ -193183,6 +193266,8 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
 \n\
     panel.addEventListener('click', (e) => {\n\
       if (e.target.closest('[data-pivot-close]')) { closed = true; draw(); return; }\n\
+      const field = e.target.closest('[data-pivot-open]');\n\
+      if (field) { openField(field); return; }\n\
       if (!e.target.closest('[data-pivot-go]')) return;\n\
       const { sheet, ref } = setup.source.place;\n\
       const [cell, to] = ref.replace(/\\$/g, '').split(':');\n\
@@ -202166,6 +202251,9 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+  const PIVOT_SUBTOTALS = [['sumSubtotal', 'Sum'], ['countASubtotal', 'Count'], ['avgSubtotal', 'Average'], ['maxSubtotal', 'Max'], ['minSubtotal', 'Min'],\n\
+    ['productSubtotal', 'Product'], ['countSubtotal', 'Count of numbers'], ['stdDevSubtotal', 'StdDev'], ['stdDevPSubtotal', 'StdDevp'],\n\
+    ['varSubtotal', 'Var'], ['varPSubtotal', 'Varp']];\n\
   function readPivotSetup(node, path, setup) {\n\
     const at = (k) => node.getAttribute(k);\n\
     const num = (v) => v == null ? null : Number(v);\n\
@@ -202180,6 +202268,7 @@ return (async () => {\n\
       setup.values.push({\n\
         field: Number(at('fld')), name: unescapeXlsx(at('name') || ''), by: at('subtotal') || 'sum',\n\
         showAs: later || at('showDataAs') || 'normal', baseField: num(at('baseField')), baseItem: num(at('baseItem')),\n\
+        numFmtId: at('numFmtId') || '',\n\
       });\n\
     }\n\
     if (node.nodeName === 'pivotField' && path.endsWith('pivotFields.pivotField')) {\n\
@@ -202190,6 +202279,11 @@ return (async () => {\n\
       setup.fields.push({\n\
         name: unescapeXlsx(at('name') || ''), sort: at('sortType') || 'manual',\n\
         sortBy: by ? Number(kidNamed(by, 'x')?.getAttribute('v') || 0) : null,\n\
+\n\
+        ...Object.fromEntries(['compact', 'outline', 'subtotalTop', 'showAll'].map(k => [k, !/^(0|false)$/.test(at(k) || '')])),\n\
+        subtotals: PIVOT_SUBTOTALS.filter(([k]) => flag(k)).map(([, n]) => n),\n\
+        subtotal: !/^(0|false)$/.test(at('defaultSubtotal') || ''), blank: flag('insertBlankRow'),\n\
+        repeat: [...(node.getElementsByTagName?.('*') || [])].some(e => /^(1|true)$/.test(e.getAttribute('fillDownLabels') || '')),\n\
         items: kidsNamed(kidNamed(node, 'items'), 'item').map(i => {\n\
           const on = (k) => /^(1|true)$/.test(i.getAttribute(k) || '');\n\
           return { x: num(i.getAttribute('x')), kind: i.getAttribute('t') || 'data', name: unescapeXlsx(i.getAttribute('n') || ''), hidden: on('h'), gone: on('m') };\n\
@@ -203012,7 +203106,7 @@ return (async () => {\n\
         touch(fn, 'pivot-cache', ALL_SHEETS);\n\
         const cache = (xl.pivotCaches[fn] ??= {\n\
           recordCount: null, source: null, fields: [], sharedItems: [], recordsPart: null,\n\
-          connectionId: '', groupItems: [], formulas: [],\n\
+          connectionId: '', groupItems: [], formulas: [], groups: [], spans: [],\n\
         });\n\
         if (node.nodeName === 'cacheSource') cache.connectionId = node.getAttribute('connectionId') || '';\n\
         if (node.nodeName === 'pivotCacheDefinition') {\n\
@@ -203040,6 +203134,18 @@ return (async () => {\n\
           cache.sharedItems.push([]);\n\
           cache.groupItems.push([]);\n\
           cache.formulas.push(unescapeXlsx(node.getAttribute('formula') || ''));\n\
+\n\
+\n\
+          const group = kidNamed(node, 'fieldGroup'), step = kidNamed(group, 'rangePr');\n\
+          const made = group && (step || kidNamed(group, 'discretePr'));\n\
+          cache.groups.push(made ? {\n\
+            base: Number(group.getAttribute('base') ?? cache.fields.length - 1),\n\
+            by: step ? step.getAttribute('groupBy') || 'range' : '', every: Number(step?.getAttribute('groupInterval') || 1),\n\
+            from: step?.getAttribute('startDate') || step?.getAttribute('startNum') || '', to: step?.getAttribute('endDate') || step?.getAttribute('endNum') || '',\n\
+          } : null);\n\
+          const held = kidNamed(node, 'sharedItems');\n\
+          const ends = ['Date', 'Value'].map(k => [held?.getAttribute('min' + k), held?.getAttribute('max' + k)]).find(e => e[0] != null && e[1] != null);\n\
+          cache.spans.push(ends || null);\n\
         }\n\
 \n\
         if (path.endsWith(`cacheFields.cacheField.fieldGroup.groupItems.${node.nodeName}`)) {\n\
@@ -203116,7 +203222,7 @@ return (async () => {\n\
         const pt = (xl.pivotTables[fn] ??= {\n\
           name: '', cacheId: '', ref: '', sheet: null, cachePart: null,\n\
           rowFields: 0, colFields: 0, pageFields: 0, dataFields: [],\n\
-          firstHeaderRow: 1, firstDataRow: 1, firstDataCol: 1, styleInfo: null, rowGrandTotals: true,\n\
+          firstHeaderRow: 1, firstDataRow: 1, firstDataCol: 1, styleInfo: null, rowGrandTotals: true, colGrandTotals: true,\n\
 \n\
 \n\
           setup: { rows: [], columns: [], filters: [], values: [], fields: [], conditions: [] },\n\
@@ -203126,6 +203232,7 @@ return (async () => {\n\
           pt.name = unescapeXlsx(node.getAttribute('name') || '');\n\
           pt.cacheId = node.getAttribute('cacheId') || '';\n\
           pt.rowGrandTotals = node.getAttribute('rowGrandTotals') !== '0';\n\
+          pt.colGrandTotals = !/^(0|false)$/.test(node.getAttribute('colGrandTotals') || '');\n\
         }\n\
         if (node.nodeName === 'location') {\n\
           pt.ref = node.getAttribute('ref') || '';\n\
@@ -204857,10 +204964,10 @@ return (async () => {\n\
 \n\
     const short = (n) => /^\\[.*\\]$/.test(n) ? n.slice(1, -1).split('].[').pop() : n;\n\
     const nameOf = (i) => props[i]?.name || short(cache?.fields[i] || '') || `Field ${i + 1}`;\n\
-    const say = (v) => v == null || v === '' ? '(blank)' : v === true ? 'TRUE' : v === false ? 'FALSE'\n\
+    const say = (v) => v == null || !String(v).trim() ? '(blank)' : v === true ? 'TRUE' : v === false ? 'FALSE'\n\
       : String(v).replace(/^(\\d{4}-\\d\\d-\\d\\d)T00:00:00$/, '$1');\n\
     const itemName = (i, item) => {\n\
-      if (item?.name) return item.name;\n\
+      if (item?.name) return say(item.name);\n\
       const list = cache?.groupItems[i]?.length ? cache.groupItems[i] : cache?.sharedItems[i];\n\
       return item?.x != null && list && item.x < list.length ? say(list[item.x]) : null;\n\
     };\n\
@@ -204904,6 +205011,50 @@ return (async () => {\n\
       const way = (d) => list.every((n, k) => !k || cmp(list[k - 1], n) * d <= 0);\n\
       return way(1) || way(-1) ? '' : 'manual order';\n\
     };\n\
+\n\
+\n\
+ \n\
+    const said = (list) => list.filter(([, v]) => v);\n\
+    const renamed = (i) => { const from = short(cache?.fields[i] || ''); return from && from !== nameOf(i) ? from : ''; };\n\
+    const plain = (v) => String(v).replace(/T.*$/, '');\n\
+    const grouped = (i) => {\n\
+      const g = cache?.groups[i];\n\
+      if (!g) return '';\n\
+      if (!g.by) return 'by hand';\n\
+      const by = g.by === 'range' ? `by ${g.every}` : g.by === 'days' && g.every > 1 ? `every ${g.every} days` : 'by ' + g.by.replace(/s$/, '');\n\
+      return by + (g.base !== i && cache.fields[g.base] ? ` of ${nameOf(g.base)}` : '') + (g.from && g.to ? `, ${plain(g.from)} → ${plain(g.to)}` : '');\n\
+    };\n\
+    const form = (p) => !p.outline ? 'tabular' : p.compact ? 'compact' : 'outline';\n\
+    const about = (i, axis) => {\n\
+      const p = props[i], heads = p && axis && axis.filter(x => x >= 0).at(-1) !== i;\n\
+      const span = cache?.spans[i];\n\
+      return said([\n\
+        ['Source name', renamed(i)],\n\
+        ['Formula', cache?.formulas[i]],\n\
+        ['Grouped', grouped(i)],\n\
+        ['Sort', p && axis ? sortOf(i) : ''],\n\
+        ['Filter', conditions.filter(c => c.field === i).map(condition).join('; ')],\n\
+        ['Subtotals', !heads ? '' : p.subtotals.length ? p.subtotals.join(', ') : !p.subtotal ? 'none' : axis === rows && p.outline && p.subtotalTop ? 'above each group' : 'below each group'],\n\
+        ['Layout', heads && axis === rows ? [form(p), p.repeat && 'labels repeated', p.blank && 'blank row after each'].filter(Boolean).join(', ') : ''],\n\
+        ['Empty items', p && axis && p.showAll ? 'shown' : ''],\n\
+\n\
+        ['Range', !cache?.groups[i] && span?.every(v => isFinite(v)) ? span.map(v => Number(v).toLocaleString('en-US')).join(' → ') : ''],\n\
+      ]);\n\
+    };\n\
+\n\
+\n\
+    const itemsOf = (i) => {\n\
+      const list = (props[i]?.items || []).filter(x => x.kind === 'data' && !x.gone).map(x => ({ name: itemName(i, x), on: !x.hidden })).filter(x => x.name != null);\n\
+      const page = filters.find(f => f.field === i && f.item != null);\n\
+      const only = page && itemName(i, props[i]?.items[page.item]);\n\
+      return only != null && page ? list.map(x => ({ name: x.name, on: x.name === only }))\n\
+        : list.length ? list : (cache?.sharedItems[i] || []).map(v => ({ name: say(v), on: true }));\n\
+    };\n\
+\n\
+    const drawn = (id) => {\n\
+      const code = xl.numFmts[id] ?? BUILTIN_NUMFMT[Number(id)];\n\
+      return !id || id === '0' || !code ? '' : formatValue(1234.5, { code, numFmtId: id, kind: formatKind(code, id) }, xl.date1904);\n\
+    };\n\
     const placed = (i) => i === -2 ? { field: null, name: 'Values', values: true, filter: '', sort: '' }\n\
       : { field: i, name: nameOf(i), filter: filterOf(i), sort: sortOf(i) };\n\
     const out = {\n\
@@ -204920,12 +205071,18 @@ return (async () => {\n\
 \n\
         const from = !/^(percent|difference|percentDiff)$/.test(v.showAs) ? '' : v.baseItem === 1048828 ? ', the previous item'\n\
           : v.baseItem === 1048829 ? ', the next item' : ((n) => n != null ? ': ' + n : '')(itemName(v.baseField, props[v.baseField]?.items[v.baseItem]));\n\
-        return { field: v.field, name, by: name.trim().toLowerCase() === by.toLowerCase() ? '' : by, formula: cache?.formulas[v.field] || '', show: show ? show + base + from : '' };\n\
+        const how = show ? show + base + from : '';\n\
+        return { about: said([['Source field', nameOf(v.field)], ['Summary', PIVOT_BY[v.by] || v.by], ['Shown as', how], ['Formula', cache?.formulas[v.field]], ['Format', drawn(v.numFmtId)]]),\n\
+          field: v.field, name, by: name.trim().toLowerCase() === by.toLowerCase() ? '' : by, formula: cache?.formulas[v.field] || '', show: how };\n\
       }),\n\
     };\n\
     const area = {};\n\
     for (const k of ['filters', 'columns', 'rows', 'values']) for (const f of out[k]) if (f.field != null) (area[f.field] ??= []).push(k);\n\
-    out.fields = (cache?.fields || props).map((_, i) => ({ field: i, name: nameOf(i), areas: area[i] || [], filter: filterOf(i) }));\n\
+    out.fields = (cache?.fields || props).map((_, i) => ({ field: i, name: nameOf(i), areas: area[i] || [], filtered: !!filterOf(i) || filters.some(f => f.field === i && f.item != null),\n\
+      calculated: !!cache?.formulas[i], about: about(i, rows.includes(i) ? rows : columns.includes(i) ? columns : null), items: itemsOf(i) }));\n\
+    const forms = new Set((rows.length > 1 ? rows.slice(0, -1) : rows).filter(i => props[i]).map(i => form(props[i])));\n\
+    out.layout = { form: [...forms].join(' and '),\n\
+      totals: pt.rowGrandTotals && pt.colGrandTotals ? 'rows and columns' : pt.rowGrandTotals ? 'rows' : pt.colGrandTotals ? 'columns' : 'none' };\n\
     out.source = pivotSource(xl, cache);\n\
     return out;\n\
   }\n\

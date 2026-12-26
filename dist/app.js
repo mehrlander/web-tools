@@ -177205,11 +177205,13 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
     ['values', 'Values', 'ph-sigma'],\n\
   ],\n\
 \n\
-\n\
-\n\
+ \n\
 \n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
 \n\
@@ -177226,47 +177228,128 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
     stage.append(panel);\n\
     const ROOM = ['bottom-[45%]', '@2xl:bottom-0', '@2xl:right-80'];\n\
 \n\
-    const note = (t) => t ? `<div class=\"text-xs text-base-content/60 wrap-anywhere\">${esc(t)}</div>` : '';\n\
-    const mark = (i) => i == null ? '' : ` data-pivot-field=\"${i}\"`;\n\
-    const HIT = 'data-hit:bg-primary/10';\n\
-    const entry = (f) => `<li${mark(f.field)} class=\"rounded px-1.5 py-0.5 ${HIT}\">` +\n\
-      `<div class=\"wrap-anywhere${f.values ? ' text-base-content/60' : ''}\">${f.values ? 'Σ ' : ''}${esc(f.name.trim())}</div>` +\n\
-      note([f.by && f.by + (f.formula ? ` (${f.formula})` : ''), f.show, f.filter, f.sort].filter(Boolean).join(' · ')) + '</li>';\n\
+    const MUTED = 'text-base-content/60';\n\
+    const HIT = 'data-hit:bg-primary/10 aria-expanded:bg-primary/10';\n\
+    const icon = Object.fromEntries(this.PIVOT_AREAS.map(([k, , i]) => [k, i]));\n\
+    const label = Object.fromEntries(this.PIVOT_AREAS.map(([k, l]) => [k, l]));\n\
+    const glyph = (i, name, cls = MUTED) => `<i class=\"${i} shrink-0 text-sm ${cls}\" role=\"img\" aria-label=\"${esc(name)}\"></i>`;\n\
+\n\
+\n\
+    const FUNNEL = glyph('ph-fill ph-funnel', 'Filtered', 'text-primary');\n\
+    const arrow = (s) => /^[↑↓]/.test(s || '') ? glyph(s[0] === '↓' ? 'ph ph-sort-descending' : 'ph ph-sort-ascending', 'Sorted: ' + s.slice(1).trim()) : '';\n\
+\n\
+\n\
+    const chip = (f, k, n, all) => {\n\
+      if (f.values) return `<li class=\"flex items-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1 ${MUTED}\"><i class=\"ph ph-sigma text-sm\" aria-hidden=\"true\"></i>Values</li>`;\n\
+      const under = [f.by, f.show, f.filter].filter(Boolean).join(' · ');\n\
+      return `<li><button type=\"button\" data-pivot-field=\"${f.field}\" data-pivot-open=\"${k}:${n}\" aria-expanded=\"false\"\n\
+        class=\"w-full cursor-pointer rounded-md border border-base-300 bg-base-100 px-2 py-1 text-left shadow-xs hover:border-primary/50 aria-expanded:border-primary ${HIT}\">\n\
+        <span class=\"flex items-center gap-1.5\"><span class=\"min-w-0 grow wrap-anywhere\">${esc(f.name.trim())}</span>${\n\
+          arrow(f.sort)}${k === 'filters' ? all[f.field]?.filtered ? FUNNEL : '' : f.filter ? FUNNEL : ''}<i class=\"ph ph-caret-down shrink-0 text-xs text-base-content/40\" aria-hidden=\"true\"></i></span>${\n\
+          under ? `<span class=\"block text-xs wrap-anywhere ${MUTED}\">${esc(under)}</span>` : ''}</button></li>`;\n\
+    };\n\
+    const line = (f) => {\n\
+      const used = f.areas.length;\n\
+      return `<li><button type=\"button\" data-pivot-field=\"${f.field}\" data-pivot-open=\"fields:${f.field}\" aria-expanded=\"false\"\n\
+        class=\"flex w-full cursor-pointer items-center gap-2 rounded px-1.5 py-0.5 text-left hover:bg-base-200/70 ${HIT}\">\n\
+        <i class=\"${used ? 'ph-fill ph-check-square text-primary' : 'ph ph-square text-base-content/30'} shrink-0 text-base\" aria-hidden=\"true\"></i>\n\
+        <span class=\"min-w-0 grow wrap-anywhere ${used ? 'font-semibold' : MUTED}\">${esc(f.name.trim())}</span>${\n\
+        f.calculated ? glyph('ph ph-function', 'Calculated field') : ''}${f.filtered ? FUNNEL : ''}${\n\
+        f.areas.map(a => glyph('ph ' + icon[a], label[a])).join('')}</button></li>`;\n\
+    };\n\
     const html = (p) => {\n\
-      const icon = Object.fromEntries(this.PIVOT_AREAS.map(([k, , i]) => [k, i]));\n\
-      const src = p.source;\n\
+      const src = p.source, all = p.fields;\n\
       const from = !src ? '' : src.place\n\
         ? `<button type=\"button\" data-pivot-go class=\"min-w-0 cursor-pointer text-left text-primary hover:underline wrap-anywhere\">${esc(src.text)}</button>`\n\
         : `<span class=\"min-w-0 wrap-anywhere\">${esc(src.text)}</span>`;\n\
-      return `<div class=\"flex shrink-0 items-start gap-2 border-b border-base-200 py-1.5 pl-3 pr-1.5\">\n\
-          <div class=\"min-w-0 grow\"><div class=\"font-semibold wrap-anywhere\">${esc(p.name || 'PivotTable')}</div>\n\
+      const totals = p.layout?.totals;\n\
+      const foot = p.layout ? [p.layout.form && `<span class=\"flex items-center gap-1.5\"><i class=\"ph ph-layout text-sm\" aria-hidden=\"true\"></i>${esc(p.layout.form[0].toUpperCase() + p.layout.form.slice(1))} layout</span>`,\n\
+        `<span class=\"flex items-center gap-1.5\"><i class=\"ph ph-equals text-sm\" aria-hidden=\"true\"></i>${totals === 'none' ? 'No grand totals' : `Grand totals for ${totals}`}</span>`].filter(Boolean).join('') : '';\n\
+      return `<div class=\"flex shrink-0 items-start gap-2 border-b border-base-200 py-2 pl-3 pr-1.5\">\n\
+          <div class=\"min-w-0 grow\"><div class=\"text-xs ${MUTED}\">PivotTable fields</div>\n\
+            <div class=\"text-base font-semibold leading-snug wrap-anywhere\">${esc(p.name || 'PivotTable')}</div>\n\
             ${src ? `<div class=\"flex items-baseline gap-2\">${from}${src.records\n\
-              ? `<span class=\"shrink-0 text-xs text-base-content/60\">${window.plural(src.records, 'record')}</span>` : ''}</div>` : ''}</div>\n\
+              ? `<span class=\"shrink-0 text-xs ${MUTED}\">${window.plural(src.records, 'record')}</span>` : ''}</div>` : ''}</div>\n\
           <button type=\"button\" data-pivot-close aria-label=\"Close\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-x text-base\"></i></button>\n\
         </div>\n\
-        <div class=\"flex min-h-0 grow flex-col overflow-auto @2xl:overflow-hidden\">\n\
-          <div class=\"order-1 grid shrink-0 grid-cols-2 border-b border-base-300 @2xl:order-2 @2xl:max-h-[65%] @2xl:overflow-auto @2xl:border-b-0 @2xl:border-t\">\n\
-            ${this.PIVOT_AREAS.map(([k, label, i]) => `<section data-pivot-area=\"${k}\" aria-label=\"${label}\" class=\"min-w-0 px-1.5 @2xl:min-h-20 py-1.5 even:border-l nth-[n+3]:border-t border-base-200\">\n\
-              <h3 class=\"flex items-center gap-1.5 px-1.5 text-xs font-semibold text-base-content/60\"><i class=\"ph ${i} text-sm\" aria-hidden=\"true\"></i>${label}</h3>\n\
-              <ul class=\"mt-0.5\">${p[k].map(entry).join('')}</ul></section>`).join('')}\n\
+        <div data-pivot-scroll class=\"flex min-h-0 grow flex-col overflow-auto @2xl:overflow-hidden\">\n\
+          <div class=\"order-1 shrink-0 border-b border-base-300 bg-base-200/60 p-2 @2xl:order-2 @2xl:max-h-[65%] @2xl:overflow-auto @2xl:border-b-0 @2xl:border-t\">\n\
+            <div class=\"grid grid-cols-2 gap-x-2 gap-y-2.5\">\n\
+            ${this.PIVOT_AREAS.map(([k, name, i]) => `<section data-pivot-area=\"${k}\" aria-label=\"${name}\" class=\"min-w-0 @2xl:min-h-16\">\n\
+              <h3 class=\"flex items-center gap-1.5 px-1 text-xs font-semibold ${MUTED}\"><i class=\"ph ${i} text-sm\" aria-hidden=\"true\"></i>${name}</h3>\n\
+              ${p[k].length ? `<ul class=\"mt-1 flex flex-col gap-1\">${p[k].map((f, n) => chip(f, k, n, all)).join('')}</ul>`\n\
+                : '<div data-pivot-none class=\"mt-1 h-7 rounded-md border border-dashed border-base-300\"></div>'}</section>`).join('')}\n\
+            </div>\n\
+            ${foot ? `<div data-pivot-layout class=\"mt-2.5 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs ${MUTED}\">${foot}</div>` : ''}\n\
           </div>\n\
-          <ul data-pivot-fields aria-label=\"Fields\" class=\"order-2 shrink-0 px-1.5 py-1.5 @2xl:order-1 @2xl:min-h-0 @2xl:shrink @2xl:grow @2xl:overflow-auto\">\n\
-            ${p.fields.map(f => `<li${mark(f.field)} class=\"flex items-baseline gap-2 rounded px-1.5 py-0.5 ${HIT}\">\n\
-              <span class=\"min-w-0 grow wrap-anywhere ${f.areas.length ? 'font-semibold' : 'text-base-content/60'}\">${esc(f.name.trim())}</span>${\n\
-              f.areas.map(a => `<i class=\"ph ${icon[a]} shrink-0 text-base-content/60\" aria-label=\"${this.PIVOT_AREAS.find(x => x[0] === a)[1]}\"></i>`).join('')}</li>`).join('')}\n\
-          </ul>\n\
+          <ul data-pivot-fields aria-label=\"Fields\" class=\"order-2 shrink-0 px-1.5 py-1.5 @2xl:order-1 @2xl:min-h-0 @2xl:shrink @2xl:grow @2xl:overflow-auto\">${all.map(line).join('')}</ul>\n\
         </div>`;\n\
+    };\n\
+\n\
+ \n\
+ \n\
+    const MOST = 300;\n\
+    const settings = (key) => {\n\
+      const [k, n] = key.split(':'), f = setup[k][n], field = setup.fields[f.field];\n\
+      const about = (k === 'values' ? f.about : field.about) || [], items = k === 'values' ? [] : field.items || [];\n\
+      const on = items.filter(x => x.on).length, where = k === 'fields' ? f.areas : [k];\n\
+      return `<div class=\"flex items-start gap-2 border-b border-base-200 px-3 py-2\">\n\
+          <div class=\"min-w-0 grow font-semibold wrap-anywhere\">${esc(f.name.trim())}</div>\n\
+          <div class=\"flex shrink-0 items-center gap-2 pt-0.5 text-xs ${MUTED}\">${where.map(a => `<span class=\"flex items-center gap-1\"><i class=\"ph ${icon[a]} text-sm\" aria-hidden=\"true\"></i>${label[a]}</span>`).join('') || 'Not in use'}</div></div>\n\
+        ${about.length ? `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-3 py-2\">${about.map(([l, v]) =>\n\
+          `<dt class=\"text-xs leading-5 ${MUTED}\">${esc(l)}</dt><dd class=\"wrap-anywhere\">${esc(v[0].toUpperCase() + v.slice(1))}</dd>`).join('')}</dl>` : ''}\n\
+        ${items.length ? `<div class=\"${about.length ? 'border-t border-base-200 ' : ''}px-3 py-2\"><div class=\"flex justify-between text-xs ${MUTED}\"><span>Items</span><span class=\"tabular-nums\">${\n\
+          on < items.length ? `${on} of ${items.length}` : items.length}</span></div>\n\
+          <ul class=\"mt-1\">${items.slice(0, MOST).map(x => `<li class=\"flex items-start gap-2 py-px\"${x.on ? '' : ' data-off'}>${where.length\n\
+            ? `<i class=\"ph ${x.on ? 'ph-check text-primary' : 'ph-minus text-base-content/30'} mt-1 shrink-0 text-xs\" role=\"img\" aria-label=\"${x.on ? 'Shown' : 'Filtered out'}\"></i>` : ''}<span class=\"min-w-0 wrap-anywhere ${x.on ? '' : 'text-base-content/50'}\">${esc(x.name)}</span></li>`).join('')}${\n\
+            items.length > MOST ? `<li class=\"text-xs ${MUTED}\">${items.length - MOST} more</li>` : ''}</ul></div>` : ''}\n\
+        ${about.length || items.length ? '' : `<div class=\"px-3 py-2 ${MUTED}\">No settings of its own</div>`}`;\n\
+    };\n\
+    let tip = null, opened = '';\n\
+    const shut = () => {\n\
+      if (!opened) return;\n\
+      opened = '';\n\
+      tip.hidden = true;\n\
+      for (const el of panel.querySelectorAll('[aria-expanded=\"true\"]')) el.setAttribute('aria-expanded', 'false');\n\
+    };\n\
+    const openField = async (el) => {\n\
+      const key = el.dataset.pivotOpen, again = opened === key;\n\
+      shut();\n\
+      if (again) return;\n\
+      if (!window.PanelTip) await ViewRegistry.loadLib?.('kits/panel-tip.js');\n\
+      if (!window.PanelTip || !el.isConnected || panel.hidden) return;\n\
+      if (!tip) {\n\
+        tip = document.createElement('div');\n\
+        tip.setAttribute('data-pivot-tip', '');\n\
+        tip.setAttribute('role', 'dialog');\n\
+        tip.className = 'fixed z-[90] overflow-auto rounded-box border border-base-300 bg-base-100 text-sm shadow-lg';\n\
+        document.body.append(tip);\n\
+        const wired = window.PanelTip.wire(tip, { onClose: shut, except: ['[data-pivot-open]'], stale: 'geometry', label: 'pivot field' });\n\
+        signal?.addEventListener('abort', () => { wired.detach(); tip.remove(); });\n\
+      }\n\
+      opened = key;\n\
+      tip.innerHTML = settings(key);\n\
+      tip.setAttribute('aria-label', el.textContent.trim());\n\
+      tip.hidden = false;\n\
+      tip.scrollTop = 0;\n\
+      el.setAttribute('aria-expanded', 'true');\n\
+      const W = 300, at = el.getBoundingClientRect(), side = panel.getBoundingClientRect().left - 8 - W;\n\
+      const beside = side >= 16;\n\
+      window.PanelTip.place(beside ? { left: side, right: side, top: at.bottom, bottom: at.top } : el, tip,\n\
+        { width: W, gap: beside ? 0 : 4, maxHeight: 460, apply: true });\n\
     };\n\
 \n\
     let at = null, setup = null, drawn = null, closed = false;\n\
     const open = (on) => {\n\
       if (panel.hidden === !on) return;\n\
       panel.hidden = !on;\n\
+      if (!on) shut();\n\
       for (const c of ROOM) pane.classList.toggle(c, on);\n\
       if (on) shown?.();\n\
     };\n\
     const draw = () => {\n\
       if (at && !closed && drawn !== at) {\n\
+        shut();\n\
         setup = kit.pivotSetup(ctx().xl, at);\n\
         panel.innerHTML = html(setup);\n\
         drawn = at;\n\
@@ -177287,6 +177370,8 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
 \n\
     panel.addEventListener('click', (e) => {\n\
       if (e.target.closest('[data-pivot-close]')) { closed = true; draw(); return; }\n\
+      const field = e.target.closest('[data-pivot-open]');\n\
+      if (field) { openField(field); return; }\n\
       if (!e.target.closest('[data-pivot-go]')) return;\n\
       const { sheet, ref } = setup.source.place;\n\
       const [cell, to] = ref.replace(/\\$/g, '').split(':');\n\
