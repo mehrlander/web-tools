@@ -4104,6 +4104,9 @@
   .bottom-\[0\.2em\] {
     bottom: 0.2em;
   }
+  .bottom-\[calc\(\.75rem\+var\(--deck-bottom\,0px\)\)\] {
+    bottom: calc(.75rem + var(--deck-bottom,0px));
+  }
   .bottom-\[calc\(1\.25rem\+1px\+env\(safe-area-inset-bottom\)\)\] {
     bottom: calc(1.25rem + 1px + env(safe-area-inset-bottom));
   }

@@ -4254,6 +4254,9 @@
   .bottom-\[0\.2em\] {
     bottom: 0.2em;
   }
+  .bottom-\[calc\(\.75rem\+var\(--deck-bottom\,0px\)\)\] {
+    bottom: calc(.75rem + var(--deck-bottom,0px));
+  }
   .bottom-\[calc\(1\.25rem\+1px\+env\(safe-area-inset-bottom\)\)\] {
     bottom: calc(1.25rem + 1px + env(safe-area-inset-bottom));
   }
@@ -18663,8 +18666,8 @@
   .\[\&_\.md-diff-nav\]\:fixed .md-diff-nav {
     position: fixed;
   }
-  .\[\&_\.md-diff-nav\]\:bottom-\[calc\(\.75rem\+env\(safe-area-inset-bottom\,0px\)\)\] .md-diff-nav {
-    bottom: calc(.75rem + env(safe-area-inset-bottom,0px));
+  .\[\&_\.md-diff-nav\]\:bottom-\[calc\(\.5rem\+var\(--deck-bottom\,env\(safe-area-inset-bottom\,0px\)\)\)\] .md-diff-nav {
+    bottom: calc(.5rem + var(--deck-bottom,env(safe-area-inset-bottom,0px)));
   }
   .\[\&_\.md-diff-nav\]\:left-1\/2 .md-diff-nav {
     left: calc(1 / 2 * 100%);

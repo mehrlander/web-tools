@@ -24575,9 +24575,9 @@ if (boot) {\n\
     const outputs = outputsOf(touched).filter(p => p !== addr.path);\n\
     const repairs = isDefault && touched.some(r => r.repair === 'yes');\n\
 \n\
-    // Bottom left on a wide screen, the full width on a phone.\n\
+    // Bottom left on a wide screen, the full width on a phone, above the status bar.\n\
     const card = el('div', {\n\
-      class: 'not-prose fixed z-[85] bottom-3 left-3 right-3 sm:right-auto sm:w-96 rounded-box border border-base-300 '\n\
+      class: 'not-prose fixed z-[85] bottom-[calc(.75rem+var(--deck-bottom,0px))] left-3 right-3 sm:right-auto sm:w-96 rounded-box border border-base-300 '\n\
            + 'bg-base-100 p-3 text-sm shadow-xl text-base-content',\n\
       'data-annotate-ui': '', 'data-md-edit-receipt': '', role: 'status',\n\
     });\n\
