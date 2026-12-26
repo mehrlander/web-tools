@@ -6951,6 +6951,9 @@
   .min-w-2 {
     min-width: calc(var(--spacing) * 2);
   }
+  .min-w-2\/5 {
+    min-width: calc(2 / 5 * 100%);
+  }
   .min-w-3\.5 {
     min-width: calc(var(--spacing) * 3.5);
   }
@@ -16092,9 +16095,6 @@
     .sm\:mx-auto {
       margin-inline: auto;
     }
-    .sm\:-mt-1 {
-      margin-top: calc(var(--spacing) * -1);
-    }
     .sm\:mt-2 {
       margin-top: calc(var(--spacing) * 2);
     }
@@ -18679,6 +18679,9 @@
     .roomy\:overflow-hidden {
       overflow: hidden;
     }
+  }
+  .\[\&_\.btn-square\]\:\[--size\:2rem\] .btn-square {
+    --size: 2rem;
   }
   .\[\&_\.cm-editor\]\:h-full .cm-editor {
     height: 100%;

@@ -76941,7 +76941,9 @@ function registerViewer() {\n\
 \n\
 \n\
 \n\
-          <div class=\"flex flex-1 items-baseline gap-x-2 gap-y-0.5 min-w-0 flex-wrap\">\n\
+\n\
+\n\
+          <div class=\"flex flex-1 items-baseline gap-x-2 gap-y-0.5 flex-wrap\" :class=\"location ? 'min-w-2/5' : 'min-w-0'\">\n\
 \n\
 \n\
 \n\
@@ -76995,9 +76997,9 @@ function registerViewer() {\n\
 \n\
 \n\
 \n\
-            <span x-show=\"!statsInFab\" class=\"text-base text-base-content/50 font-mono min-w-0 sm:whitespace-nowrap sm:shrink-0\" x-text=\"stats\"></span>\n\
+            <span x-show=\"!statsInFab && !locationRepo\" class=\"text-base text-base-content/50 font-mono min-w-0 sm:whitespace-nowrap sm:shrink-0\" x-text=\"stats\"></span>\n\
           </div>\n\
-          <div class=\"relative z-[1] flex items-center gap-0.5 shrink-0\">\n\
+          <div class=\"relative z-[1] ml-auto flex items-center gap-0.5 shrink-0\" :class=\"location && '[&_.btn-square]:[--size:2rem]'\">\n\
 \n\
 \n\
 \n\
@@ -77060,14 +77062,20 @@ function registerViewer() {\n\
 \n\
 \n\
 \n\
-          <span x-show=\"locationRepo\" class=\"basis-full min-w-0 flex items-center gap-0.5 -mt-2 sm:-mt-1 text-sm text-base-content/70\"\n\
-                :data-title-tip=\"fullAddress\" data-viewer-location>\n\
+          <div x-show=\"locationRepo\" class=\"basis-full min-w-0 flex flex-wrap items-center gap-x-3 text-sm text-base-content/70\" data-viewer-location>\n\
+          <span class=\"min-w-0 flex items-center gap-1\" :data-title-tip=\"fullAddress\" data-viewer-address>\n\
             <span class=\"inline-flex shrink-0 items-center leading-none\" role=\"img\" :aria-label=\"locationRepo\" :data-title-tip=\"locationRepo\" data-viewer-repo-mark>\n\
               <span x-show=\"repoMarkHtml\" class=\"contents\" x-html=\"repoMarkHtml\"></span>\n\
               <span x-show=\"!repoMarkHtml\" class=\"font-mono\" x-text=\"locationRepo.split('/').pop()\"></span>\n\
             </span>\n\
             <span class=\"min-w-0 truncate\" x-text=\"locationLine\"></span>\n\
           </span>\n\
+          <span x-show=\"!statsInFab && stats\" class=\"tabular-nums\" x-text=\"stats\" data-viewer-stats></span>\n\
+          <a x-show=\"mapPage\" :href=\"mapPage?.href\" target=\"_top\" data-map-link\n\
+             class=\"inline-flex items-center gap-1 hover:text-primary\"\n\
+             :data-title-tip=\"'Open in the Map: ' + (mapPage?.label || '')\" :aria-label=\"'Open in the Map: ' + (mapPage?.label || '')\">\n\
+            <i class=\"ph ph-compass\"></i>Map</a>\n\
+          </div>\n\
         </div>\n\
         <div x-show=\"viewLoading\" class=\"flex justify-center py-20\">\n\
           <span class=\"loading loading-spinner loading-lg text-primary\"></span>\n\
@@ -77110,6 +77118,8 @@ function registerViewer() {\n\
  \n\
  \n\
       location: !!opts.location,\n\
+\n\
+      get mapPage() { return this.locationRepo ? opts.mapPage?.() || null : null; },\n\
       repoMarks: {},\n\
  \n\
  \n\
@@ -177274,11 +177284,10 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
       const totals = p.layout?.totals;\n\
       const foot = p.layout ? [p.layout.form && `<span class=\"flex items-center gap-1.5\"><i class=\"ph ph-layout text-sm\" aria-hidden=\"true\"></i>${esc(p.layout.form[0].toUpperCase() + p.layout.form.slice(1))} layout</span>`,\n\
         `<span class=\"flex items-center gap-1.5\"><i class=\"ph ph-equals text-sm\" aria-hidden=\"true\"></i>${totals === 'none' ? 'No grand totals' : `Grand totals for ${totals}`}</span>`].filter(Boolean).join('') : '';\n\
-      return `<div class=\"flex shrink-0 items-start gap-2 border-b border-base-200 py-2 pl-3 pr-1.5\">\n\
-          <div class=\"min-w-0 grow\"><div class=\"text-xs ${MUTED}\">PivotTable fields</div>\n\
-            <div class=\"text-base font-semibold leading-snug wrap-anywhere\">${esc(p.name || 'PivotTable')}</div>\n\
-            ${src ? `<div class=\"flex items-baseline gap-2\">${from}${src.records\n\
-              ? `<span class=\"shrink-0 text-xs ${MUTED}\">${window.plural(src.records, 'record')}</span>` : ''}</div>` : ''}</div>\n\
+      return `<div class=\"flex shrink-0 items-start gap-2 border-b border-base-200 py-1 pl-3 pr-1.5\">\n\
+          <div class=\"flex min-w-0 grow flex-wrap items-baseline gap-x-2\">\n\
+            <span class=\"font-semibold leading-6 wrap-anywhere\">${esc(p.name || 'PivotTable')}</span>${from}${src?.records\n\
+              ? `<span class=\"shrink-0 text-xs ${MUTED}\">${window.plural(src.records, 'record')}</span>` : ''}</div>\n\
           <button type=\"button\" data-pivot-close aria-label=\"Close\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-x text-base\"></i></button>\n\
         </div>\n\
         <div data-pivot-scroll class=\"flex min-h-0 grow flex-col overflow-auto @2xl:overflow-hidden\">\n\

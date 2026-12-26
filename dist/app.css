@@ -6496,6 +6496,9 @@
   .min-w-2 {
     min-width: calc(var(--spacing) * 2);
   }
+  .min-w-2\/5 {
+    min-width: calc(2 / 5 * 100%);
+  }
   .min-w-3\.5 {
     min-width: calc(var(--spacing) * 3.5);
   }
@@ -13939,9 +13942,6 @@
     .sm\:mx-auto {
       margin-inline: auto;
     }
-    .sm\:-mt-1 {
-      margin-top: calc(var(--spacing) * -1);
-    }
     .sm\:-mb-8 {
       margin-bottom: calc(var(--spacing) * -8);
     }
@@ -16153,6 +16153,9 @@
   }
   .\[\&_\*\:\:highlight\(find-pill\)\]\:bg-\[rgb\(250_204_21\/0\.45\)\] ::highlight(find-pill) {
     background-color: rgb(250 204 21/0.45);
+  }
+  .\[\&_\.btn-square\]\:\[--size\:2rem\] .btn-square {
+    --size: 2rem;
   }
   .\[\&_\.md-diff-change\]\:pt-3\.5 .md-diff-change {
     padding-top: calc(var(--spacing) * 3.5);

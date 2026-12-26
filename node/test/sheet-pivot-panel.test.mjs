@@ -145,7 +145,7 @@ test('the panel shows while a cell of the pivot is selected, and leaves with the
   assert.equal(panel().hidden, true);
   tap('B6');
   assert.equal(panel().hidden, false);
-  assert.match(text(panel()), /^PivotTable fields By fund Spending ?2 records/);
+  assert.match(text(panel()), /^By fund ?Spending ?2 records/);
   assert.match(area('filters'), /^Filters ?Status ?Closed ?Amount ?all$/);
   assert.match(area('values'), /Share ?Average of Net · % of row total$/);
   tap('A10');
